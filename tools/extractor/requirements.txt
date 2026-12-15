@@ -1,0 +1,5 @@
+# tools/extractor Python 依赖（Python 3.13）
+# 安装： .venv\Scripts\python.exe -m pip install -r tools/extractor/requirements.txt
+UnityPy==1.25.4
+Pillow==13.0.0
+pydantic==2.14.4

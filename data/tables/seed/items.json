@@ -1,0 +1,270 @@
+[
+  {
+    "id": "item_weapon_qinglong",
+    "name": "青龙偃月刀",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 45
+      }
+    ],
+    "basePrice": 1200,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_weapon_qinglong",
+    "description": "武圣关羽的成名神兵，攻击大幅提升。"
+  },
+  {
+    "id": "item_weapon_zhangba",
+    "name": "丈八蛇矛",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 40
+      },
+      {
+        "stat": "HP",
+        "value": 200
+      }
+    ],
+    "basePrice": 1100,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_weapon_zhangba",
+    "description": "燕人张飞所用长矛，攻守兼备。"
+  },
+  {
+    "id": "item_weapon_liangyin",
+    "name": "龙胆亮银枪",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 38
+      },
+      {
+        "stat": "SPEED",
+        "value": 8
+      }
+    ],
+    "basePrice": 1100,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_weapon_liangyin",
+    "description": "常山赵子龙的贴身银枪，轻灵迅捷。"
+  },
+  {
+    "id": "item_weapon_fangtian",
+    "name": "方天画戟",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 60
+      },
+      {
+        "stat": "CRIT_RATE",
+        "value": 0.05
+      }
+    ],
+    "basePrice": 2400,
+    "stackable": false,
+    "enhanceGrowthPct": 12,
+    "icon": "icon_item_weapon_fangtian",
+    "description": "飞将吕布的无双神兵，攻击与暴击兼备。"
+  },
+  {
+    "id": "item_armor_xuanwu",
+    "name": "玄武宝甲",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ARMOR",
+    "bonuses": [
+      {
+        "stat": "HP",
+        "value": 600
+      },
+      {
+        "stat": "DEF",
+        "value": 25
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_armor_xuanwu",
+    "description": "玄铁打造的厚重铠甲，大幅提升生命与防御。"
+  },
+  {
+    "id": "item_armor_tengjia",
+    "name": "藤甲",
+    "category": "EQUIPMENT",
+    "quality": "PURPLE",
+    "slot": "ARMOR",
+    "bonuses": [
+      {
+        "stat": "HP",
+        "value": 350
+      },
+      {
+        "stat": "DEF",
+        "value": 15
+      },
+      {
+        "stat": "BLOCK_RATE",
+        "value": 0.03
+      }
+    ],
+    "basePrice": 600,
+    "stackable": false,
+    "enhanceGrowthPct": 8,
+    "icon": "icon_item_armor_tengjia",
+    "description": "轻便坚韧的藤编战甲，提供基础格挡。"
+  },
+  {
+    "id": "item_accessory_yupei",
+    "name": "玉佩",
+    "category": "EQUIPMENT",
+    "quality": "PURPLE",
+    "slot": "ACCESSORY",
+    "bonuses": [
+      {
+        "stat": "HP",
+        "value": 200
+      },
+      {
+        "stat": "CRIT_RATE",
+        "value": 0.03
+      }
+    ],
+    "basePrice": 500,
+    "stackable": false,
+    "enhanceGrowthPct": 8,
+    "icon": "icon_item_accessory_yupei",
+    "description": "温润玉佩，小幅提升生命与暴击。"
+  },
+  {
+    "id": "item_accessory_hufu",
+    "name": "护心镜",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [
+      {
+        "stat": "DEF",
+        "value": 20
+      },
+      {
+        "stat": "BLOCK_RATE",
+        "value": 0.05
+      }
+    ],
+    "basePrice": 900,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_accessory_hufu",
+    "description": "护住心脉的宝镜，显著提升格挡。"
+  },
+  {
+    "id": "item_mount_chitu",
+    "name": "赤兔马",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "MOUNT",
+    "bonuses": [
+      {
+        "stat": "SPEED",
+        "value": 20
+      },
+      {
+        "stat": "DODGE_RATE",
+        "value": 0.05
+      }
+    ],
+    "basePrice": 2600,
+    "stackable": false,
+    "enhanceGrowthPct": 12,
+    "icon": "icon_item_mount_chitu",
+    "description": "日行千里的神驹，大幅提升速度与闪避。"
+  },
+  {
+    "id": "item_mount_dilu",
+    "name": "的卢马",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "MOUNT",
+    "bonuses": [
+      {
+        "stat": "SPEED",
+        "value": 12
+      },
+      {
+        "stat": "HP",
+        "value": 180
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_mount_dilu",
+    "description": "妨主却救主的骏马，提升速度与生命。"
+  },
+  {
+    "id": "item_mat_xuantie",
+    "name": "玄铁",
+    "category": "MATERIAL",
+    "quality": "PURPLE",
+    "bonuses": [],
+    "basePrice": 80,
+    "stackable": true,
+    "enhanceGrowthPct": 0,
+    "icon": "icon_item_mat_xuantie",
+    "description": "强化装备的基础材料。"
+  },
+  {
+    "id": "item_mat_xingchen",
+    "name": "星辰砂",
+    "category": "MATERIAL",
+    "quality": "GOLD",
+    "bonuses": [],
+    "basePrice": 200,
+    "stackable": true,
+    "enhanceGrowthPct": 0,
+    "icon": "icon_item_mat_xingchen",
+    "description": "星灵升阶所需的稀有材料。"
+  },
+  {
+    "id": "item_consumable_stamina",
+    "name": "军粮丸",
+    "category": "CONSUMABLE",
+    "quality": "BLUE",
+    "bonuses": [],
+    "basePrice": 100,
+    "stackable": true,
+    "enhanceGrowthPct": 0,
+    "icon": "icon_item_consumable_stamina",
+    "description": "使用后恢复 60 点粮草。"
+  },
+  {
+    "id": "item_treasure_mibao",
+    "name": "青铜秘宝匣",
+    "category": "TREASURE",
+    "quality": "PURPLE",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": true,
+    "enhanceGrowthPct": 0,
+    "icon": "icon_item_treasure_mibao",
+    "description": "开启后可获得随机养成资源。"
+  }
+]

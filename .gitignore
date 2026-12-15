@@ -62,8 +62,16 @@ android/app/build/
 android/.gradle/
 android/local.properties
 android/captures/
+apps/client/android/app/build/
+apps/client/android/.gradle/
+apps/client/android/local.properties
+apps/client/android/captures/
+apps/client/android/build/
 *.jks
 *.keystore
+
+# --- 6.1 原版 db_template 提取产物（仅本地使用，严禁入库；seed 脱敏基线入库） ---
+data/tables/extracted/
 
 # --- 7. 环境变量、密钥与系统垃圾文件 ---
 .env

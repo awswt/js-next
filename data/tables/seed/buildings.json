@@ -1,0 +1,1074 @@
+[
+  {
+    "id": "bld_main_hall",
+    "name": "主殿",
+    "type": "MAIN_HALL",
+    "description": "浮空岛核心建筑，决定其他建筑等级上限、武将等级上限与每日税收。",
+    "maxLevel": 10,
+    "icon": "icon_bld_main_hall",
+    "levels": [
+      {
+        "level": 1,
+        "upgradeCostCopper": 0,
+        "upgradeTimeSec": 0,
+        "productionPerHour": {
+          "copper": 120
+        },
+        "effects": [
+          {
+            "kind": "MAX_BUILDING_LEVEL",
+            "value": 1
+          },
+          {
+            "kind": "MAX_HERO_LEVEL",
+            "value": 5
+          },
+          {
+            "kind": "DEPLOY_SLOTS",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "upgradeCostCopper": 800,
+        "upgradeTimeSec": 120,
+        "productionPerHour": {
+          "copper": 240
+        },
+        "effects": [
+          {
+            "kind": "MAX_BUILDING_LEVEL",
+            "value": 2
+          },
+          {
+            "kind": "MAX_HERO_LEVEL",
+            "value": 10
+          },
+          {
+            "kind": "DEPLOY_SLOTS",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "upgradeCostCopper": 1160,
+        "upgradeTimeSec": 162,
+        "productionPerHour": {
+          "copper": 360
+        },
+        "effects": [
+          {
+            "kind": "MAX_BUILDING_LEVEL",
+            "value": 3
+          },
+          {
+            "kind": "MAX_HERO_LEVEL",
+            "value": 15
+          },
+          {
+            "kind": "DEPLOY_SLOTS",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "upgradeCostCopper": 1682,
+        "upgradeTimeSec": 219,
+        "productionPerHour": {
+          "copper": 480
+        },
+        "effects": [
+          {
+            "kind": "MAX_BUILDING_LEVEL",
+            "value": 4
+          },
+          {
+            "kind": "MAX_HERO_LEVEL",
+            "value": 20
+          },
+          {
+            "kind": "DEPLOY_SLOTS",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "upgradeCostCopper": 2439,
+        "upgradeTimeSec": 295,
+        "productionPerHour": {
+          "copper": 600
+        },
+        "effects": [
+          {
+            "kind": "MAX_BUILDING_LEVEL",
+            "value": 5
+          },
+          {
+            "kind": "MAX_HERO_LEVEL",
+            "value": 25
+          },
+          {
+            "kind": "DEPLOY_SLOTS",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "level": 6,
+        "upgradeCostCopper": 3536,
+        "upgradeTimeSec": 399,
+        "productionPerHour": {
+          "copper": 720
+        },
+        "effects": [
+          {
+            "kind": "MAX_BUILDING_LEVEL",
+            "value": 6
+          },
+          {
+            "kind": "MAX_HERO_LEVEL",
+            "value": 30
+          },
+          {
+            "kind": "DEPLOY_SLOTS",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "level": 7,
+        "upgradeCostCopper": 5128,
+        "upgradeTimeSec": 538,
+        "productionPerHour": {
+          "copper": 840
+        },
+        "effects": [
+          {
+            "kind": "MAX_BUILDING_LEVEL",
+            "value": 7
+          },
+          {
+            "kind": "MAX_HERO_LEVEL",
+            "value": 35
+          },
+          {
+            "kind": "DEPLOY_SLOTS",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "level": 8,
+        "upgradeCostCopper": 7435,
+        "upgradeTimeSec": 726,
+        "productionPerHour": {
+          "copper": 960
+        },
+        "effects": [
+          {
+            "kind": "MAX_BUILDING_LEVEL",
+            "value": 8
+          },
+          {
+            "kind": "MAX_HERO_LEVEL",
+            "value": 40
+          },
+          {
+            "kind": "DEPLOY_SLOTS",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "level": 9,
+        "upgradeCostCopper": 10781,
+        "upgradeTimeSec": 981,
+        "productionPerHour": {
+          "copper": 1080
+        },
+        "effects": [
+          {
+            "kind": "MAX_BUILDING_LEVEL",
+            "value": 9
+          },
+          {
+            "kind": "MAX_HERO_LEVEL",
+            "value": 45
+          },
+          {
+            "kind": "DEPLOY_SLOTS",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "level": 10,
+        "upgradeCostCopper": 15633,
+        "upgradeTimeSec": 1324,
+        "productionPerHour": {
+          "copper": 1200
+        },
+        "effects": [
+          {
+            "kind": "MAX_BUILDING_LEVEL",
+            "value": 10
+          },
+          {
+            "kind": "MAX_HERO_LEVEL",
+            "value": 50
+          },
+          {
+            "kind": "DEPLOY_SLOTS",
+            "value": 6
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bld_barracks",
+    "name": "兵营",
+    "type": "BARRACKS",
+    "description": "训练三军，提升出战人数上限与全军基础攻防血属性。",
+    "maxLevel": 10,
+    "icon": "icon_bld_barracks",
+    "levels": [
+      {
+        "level": 1,
+        "upgradeCostCopper": 0,
+        "upgradeTimeSec": 0,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "ARMY_ATK_PCT",
+            "value": 2
+          },
+          {
+            "kind": "ARMY_DEF_PCT",
+            "value": 2
+          },
+          {
+            "kind": "ARMY_HP_PCT",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "upgradeCostCopper": 500,
+        "upgradeTimeSec": 90,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "ARMY_ATK_PCT",
+            "value": 4
+          },
+          {
+            "kind": "ARMY_DEF_PCT",
+            "value": 4
+          },
+          {
+            "kind": "ARMY_HP_PCT",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "upgradeCostCopper": 700,
+        "upgradeTimeSec": 119,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "ARMY_ATK_PCT",
+            "value": 6
+          },
+          {
+            "kind": "ARMY_DEF_PCT",
+            "value": 6
+          },
+          {
+            "kind": "ARMY_HP_PCT",
+            "value": 9
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "upgradeCostCopper": 980,
+        "upgradeTimeSec": 157,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "ARMY_ATK_PCT",
+            "value": 8
+          },
+          {
+            "kind": "ARMY_DEF_PCT",
+            "value": 8
+          },
+          {
+            "kind": "ARMY_HP_PCT",
+            "value": 12
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "upgradeCostCopper": 1372,
+        "upgradeTimeSec": 207,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "ARMY_ATK_PCT",
+            "value": 10
+          },
+          {
+            "kind": "ARMY_DEF_PCT",
+            "value": 10
+          },
+          {
+            "kind": "ARMY_HP_PCT",
+            "value": 15
+          }
+        ]
+      },
+      {
+        "level": 6,
+        "upgradeCostCopper": 1921,
+        "upgradeTimeSec": 273,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "ARMY_ATK_PCT",
+            "value": 12
+          },
+          {
+            "kind": "ARMY_DEF_PCT",
+            "value": 12
+          },
+          {
+            "kind": "ARMY_HP_PCT",
+            "value": 18
+          },
+          {
+            "kind": "DEPLOY_SLOTS",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "level": 7,
+        "upgradeCostCopper": 2689,
+        "upgradeTimeSec": 361,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "ARMY_ATK_PCT",
+            "value": 14
+          },
+          {
+            "kind": "ARMY_DEF_PCT",
+            "value": 14
+          },
+          {
+            "kind": "ARMY_HP_PCT",
+            "value": 21
+          },
+          {
+            "kind": "DEPLOY_SLOTS",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "level": 8,
+        "upgradeCostCopper": 3765,
+        "upgradeTimeSec": 476,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "ARMY_ATK_PCT",
+            "value": 16
+          },
+          {
+            "kind": "ARMY_DEF_PCT",
+            "value": 16
+          },
+          {
+            "kind": "ARMY_HP_PCT",
+            "value": 24
+          },
+          {
+            "kind": "DEPLOY_SLOTS",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "level": 9,
+        "upgradeCostCopper": 5271,
+        "upgradeTimeSec": 628,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "ARMY_ATK_PCT",
+            "value": 18
+          },
+          {
+            "kind": "ARMY_DEF_PCT",
+            "value": 18
+          },
+          {
+            "kind": "ARMY_HP_PCT",
+            "value": 27
+          },
+          {
+            "kind": "DEPLOY_SLOTS",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "level": 10,
+        "upgradeCostCopper": 7379,
+        "upgradeTimeSec": 830,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "ARMY_ATK_PCT",
+            "value": 20
+          },
+          {
+            "kind": "ARMY_DEF_PCT",
+            "value": 20
+          },
+          {
+            "kind": "ARMY_HP_PCT",
+            "value": 30
+          },
+          {
+            "kind": "DEPLOY_SLOTS",
+            "value": 6
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bld_bank",
+    "name": "钱庄",
+    "type": "BANK",
+    "description": "日进斗金的领地金库，每小时产出铜钱并随时间累积税收。",
+    "maxLevel": 10,
+    "icon": "icon_bld_bank",
+    "levels": [
+      {
+        "level": 1,
+        "upgradeCostCopper": 0,
+        "upgradeTimeSec": 0,
+        "productionPerHour": {
+          "copper": 300
+        },
+        "effects": [
+          {
+            "kind": "COPPER_PER_HOUR",
+            "value": 300
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "upgradeCostCopper": 400,
+        "upgradeTimeSec": 80,
+        "productionPerHour": {
+          "copper": 1200
+        },
+        "effects": [
+          {
+            "kind": "COPPER_PER_HOUR",
+            "value": 1200
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "upgradeCostCopper": 552,
+        "upgradeTimeSec": 104,
+        "productionPerHour": {
+          "copper": 2700
+        },
+        "effects": [
+          {
+            "kind": "COPPER_PER_HOUR",
+            "value": 2700
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "upgradeCostCopper": 762,
+        "upgradeTimeSec": 135,
+        "productionPerHour": {
+          "copper": 4800
+        },
+        "effects": [
+          {
+            "kind": "COPPER_PER_HOUR",
+            "value": 4800
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "upgradeCostCopper": 1051,
+        "upgradeTimeSec": 176,
+        "productionPerHour": {
+          "copper": 7500
+        },
+        "effects": [
+          {
+            "kind": "COPPER_PER_HOUR",
+            "value": 7500
+          }
+        ]
+      },
+      {
+        "level": 6,
+        "upgradeCostCopper": 1451,
+        "upgradeTimeSec": 228,
+        "productionPerHour": {
+          "copper": 10800
+        },
+        "effects": [
+          {
+            "kind": "COPPER_PER_HOUR",
+            "value": 10800
+          }
+        ]
+      },
+      {
+        "level": 7,
+        "upgradeCostCopper": 2002,
+        "upgradeTimeSec": 297,
+        "productionPerHour": {
+          "copper": 14700
+        },
+        "effects": [
+          {
+            "kind": "COPPER_PER_HOUR",
+            "value": 14700
+          }
+        ]
+      },
+      {
+        "level": 8,
+        "upgradeCostCopper": 2763,
+        "upgradeTimeSec": 386,
+        "productionPerHour": {
+          "copper": 19200
+        },
+        "effects": [
+          {
+            "kind": "COPPER_PER_HOUR",
+            "value": 19200
+          }
+        ]
+      },
+      {
+        "level": 9,
+        "upgradeCostCopper": 3813,
+        "upgradeTimeSec": 502,
+        "productionPerHour": {
+          "copper": 24300
+        },
+        "effects": [
+          {
+            "kind": "COPPER_PER_HOUR",
+            "value": 24300
+          }
+        ]
+      },
+      {
+        "level": 10,
+        "upgradeCostCopper": 5261,
+        "upgradeTimeSec": 653,
+        "productionPerHour": {
+          "copper": 30000
+        },
+        "effects": [
+          {
+            "kind": "COPPER_PER_HOUR",
+            "value": 30000
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bld_spirit_spring",
+    "name": "灵泉",
+    "type": "SPIRIT_SPRING",
+    "description": "浮空岛灵脉汇聚之处，每小时产出灵气用于星灵与武将突破。",
+    "maxLevel": 10,
+    "icon": "icon_bld_spirit_spring",
+    "levels": [
+      {
+        "level": 1,
+        "upgradeCostCopper": 0,
+        "upgradeTimeSec": 0,
+        "productionPerHour": {
+          "spirit": 30
+        },
+        "effects": [
+          {
+            "kind": "SPIRIT_PER_HOUR",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "upgradeCostCopper": 450,
+        "upgradeTimeSec": 90,
+        "productionPerHour": {
+          "spirit": 120
+        },
+        "effects": [
+          {
+            "kind": "SPIRIT_PER_HOUR",
+            "value": 120
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "upgradeCostCopper": 630,
+        "upgradeTimeSec": 119,
+        "productionPerHour": {
+          "spirit": 270
+        },
+        "effects": [
+          {
+            "kind": "SPIRIT_PER_HOUR",
+            "value": 270
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "upgradeCostCopper": 882,
+        "upgradeTimeSec": 157,
+        "productionPerHour": {
+          "spirit": 480
+        },
+        "effects": [
+          {
+            "kind": "SPIRIT_PER_HOUR",
+            "value": 480
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "upgradeCostCopper": 1235,
+        "upgradeTimeSec": 207,
+        "productionPerHour": {
+          "spirit": 750
+        },
+        "effects": [
+          {
+            "kind": "SPIRIT_PER_HOUR",
+            "value": 750
+          }
+        ]
+      },
+      {
+        "level": 6,
+        "upgradeCostCopper": 1729,
+        "upgradeTimeSec": 273,
+        "productionPerHour": {
+          "spirit": 1080
+        },
+        "effects": [
+          {
+            "kind": "SPIRIT_PER_HOUR",
+            "value": 1080
+          }
+        ]
+      },
+      {
+        "level": 7,
+        "upgradeCostCopper": 2420,
+        "upgradeTimeSec": 361,
+        "productionPerHour": {
+          "spirit": 1470
+        },
+        "effects": [
+          {
+            "kind": "SPIRIT_PER_HOUR",
+            "value": 1470
+          }
+        ]
+      },
+      {
+        "level": 8,
+        "upgradeCostCopper": 3388,
+        "upgradeTimeSec": 476,
+        "productionPerHour": {
+          "spirit": 1920
+        },
+        "effects": [
+          {
+            "kind": "SPIRIT_PER_HOUR",
+            "value": 1920
+          }
+        ]
+      },
+      {
+        "level": 9,
+        "upgradeCostCopper": 4744,
+        "upgradeTimeSec": 628,
+        "productionPerHour": {
+          "spirit": 2430
+        },
+        "effects": [
+          {
+            "kind": "SPIRIT_PER_HOUR",
+            "value": 2430
+          }
+        ]
+      },
+      {
+        "level": 10,
+        "upgradeCostCopper": 6641,
+        "upgradeTimeSec": 830,
+        "productionPerHour": {
+          "spirit": 3000
+        },
+        "effects": [
+          {
+            "kind": "SPIRIT_PER_HOUR",
+            "value": 3000
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bld_forge",
+    "name": "铁匠铺",
+    "type": "FORGE",
+    "description": "打造与强化装备的工坊，提高装备强化收益并解锁高级锻造。",
+    "maxLevel": 10,
+    "icon": "icon_bld_forge",
+    "levels": [
+      {
+        "level": 1,
+        "upgradeCostCopper": 0,
+        "upgradeTimeSec": 0,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "EQUIP_ENHANCE_PCT",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "upgradeCostCopper": 420,
+        "upgradeTimeSec": 85,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "EQUIP_ENHANCE_PCT",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "upgradeCostCopper": 596,
+        "upgradeTimeSec": 113,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "EQUIP_ENHANCE_PCT",
+            "value": 15
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "upgradeCostCopper": 847,
+        "upgradeTimeSec": 150,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "EQUIP_ENHANCE_PCT",
+            "value": 20
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "upgradeCostCopper": 1203,
+        "upgradeTimeSec": 200,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "EQUIP_ENHANCE_PCT",
+            "value": 25
+          },
+          {
+            "kind": "UNLOCK_FEATURE",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "level": 6,
+        "upgradeCostCopper": 1708,
+        "upgradeTimeSec": 266,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "EQUIP_ENHANCE_PCT",
+            "value": 30
+          },
+          {
+            "kind": "UNLOCK_FEATURE",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "level": 7,
+        "upgradeCostCopper": 2425,
+        "upgradeTimeSec": 354,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "EQUIP_ENHANCE_PCT",
+            "value": 35
+          },
+          {
+            "kind": "UNLOCK_FEATURE",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "level": 8,
+        "upgradeCostCopper": 3443,
+        "upgradeTimeSec": 470,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "EQUIP_ENHANCE_PCT",
+            "value": 40
+          },
+          {
+            "kind": "UNLOCK_FEATURE",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "level": 9,
+        "upgradeCostCopper": 4890,
+        "upgradeTimeSec": 626,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "EQUIP_ENHANCE_PCT",
+            "value": 45
+          },
+          {
+            "kind": "UNLOCK_FEATURE",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "level": 10,
+        "upgradeCostCopper": 6943,
+        "upgradeTimeSec": 832,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "EQUIP_ENHANCE_PCT",
+            "value": 50
+          },
+          {
+            "kind": "UNLOCK_FEATURE",
+            "value": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bld_recruit_hall",
+    "name": "聚贤馆",
+    "type": "RECRUIT_HALL",
+    "description": "广纳天下英才的招贤之所，降低招募消耗并解锁高级招募。",
+    "maxLevel": 10,
+    "icon": "icon_bld_recruit_hall",
+    "levels": [
+      {
+        "level": 1,
+        "upgradeCostCopper": 0,
+        "upgradeTimeSec": 0,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "RECRUIT_DISCOUNT_PCT",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "upgradeCostCopper": 480,
+        "upgradeTimeSec": 90,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "RECRUIT_DISCOUNT_PCT",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "upgradeCostCopper": 682,
+        "upgradeTimeSec": 120,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "RECRUIT_DISCOUNT_PCT",
+            "value": 9
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "upgradeCostCopper": 968,
+        "upgradeTimeSec": 159,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "RECRUIT_DISCOUNT_PCT",
+            "value": 12
+          },
+          {
+            "kind": "UNLOCK_FEATURE",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "upgradeCostCopper": 1374,
+        "upgradeTimeSec": 212,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "RECRUIT_DISCOUNT_PCT",
+            "value": 15
+          },
+          {
+            "kind": "UNLOCK_FEATURE",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "level": 6,
+        "upgradeCostCopper": 1952,
+        "upgradeTimeSec": 282,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "RECRUIT_DISCOUNT_PCT",
+            "value": 18
+          },
+          {
+            "kind": "UNLOCK_FEATURE",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "level": 7,
+        "upgradeCostCopper": 2771,
+        "upgradeTimeSec": 375,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "RECRUIT_DISCOUNT_PCT",
+            "value": 21
+          },
+          {
+            "kind": "UNLOCK_FEATURE",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "level": 8,
+        "upgradeCostCopper": 3935,
+        "upgradeTimeSec": 498,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "RECRUIT_DISCOUNT_PCT",
+            "value": 24
+          },
+          {
+            "kind": "UNLOCK_FEATURE",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "level": 9,
+        "upgradeCostCopper": 5588,
+        "upgradeTimeSec": 663,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "RECRUIT_DISCOUNT_PCT",
+            "value": 27
+          },
+          {
+            "kind": "UNLOCK_FEATURE",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "level": 10,
+        "upgradeCostCopper": 7935,
+        "upgradeTimeSec": 881,
+        "productionPerHour": {},
+        "effects": [
+          {
+            "kind": "RECRUIT_DISCOUNT_PCT",
+            "value": 30
+          },
+          {
+            "kind": "UNLOCK_FEATURE",
+            "value": 3
+          }
+        ]
+      }
+    ]
+  }
+]

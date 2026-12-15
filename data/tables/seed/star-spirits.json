@@ -1,0 +1,496 @@
+[
+  {
+    "id": "spirit_qinglong",
+    "name": "青龙星灵",
+    "constellation": "东方青龙",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 5,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 100,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 8
+          },
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 160,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 16
+          },
+          {
+            "stat": "HP",
+            "value": 120
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 256,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 24
+          },
+          {
+            "stat": "HP",
+            "value": 180
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "spiritCost": 410,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 32
+          },
+          {
+            "stat": "HP",
+            "value": 240
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "spiritCost": 655,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 40
+          },
+          {
+            "stat": "HP",
+            "value": 300
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_qinglong",
+    "description": "东方七宿之首，提升全队攻击与生命。"
+  },
+  {
+    "id": "spirit_baihu",
+    "name": "白虎星灵",
+    "constellation": "西方白虎",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 5,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 100,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 6
+          },
+          {
+            "stat": "CRIT_RATE",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 160,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 12
+          },
+          {
+            "stat": "CRIT_RATE",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 256,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 18
+          },
+          {
+            "stat": "CRIT_RATE",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "spiritCost": 410,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 24
+          },
+          {
+            "stat": "CRIT_RATE",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "spiritCost": 655,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 30
+          },
+          {
+            "stat": "CRIT_RATE",
+            "value": 0
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_baihu",
+    "description": "主杀伐的白虎星灵，提升全队攻击与暴击。"
+  },
+  {
+    "id": "spirit_zhuque",
+    "name": "朱雀星灵",
+    "constellation": "南方朱雀",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 5,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 100,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 5
+          },
+          {
+            "stat": "SPEED",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 160,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 10
+          },
+          {
+            "stat": "SPEED",
+            "value": 8
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 256,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 15
+          },
+          {
+            "stat": "SPEED",
+            "value": 12
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "spiritCost": 410,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 20
+          },
+          {
+            "stat": "SPEED",
+            "value": 16
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "spiritCost": 655,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 25
+          },
+          {
+            "stat": "SPEED",
+            "value": 20
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_zhuque",
+    "description": "主火德的朱雀星灵，提升全队速度与攻击。"
+  },
+  {
+    "id": "spirit_xuanwu",
+    "name": "玄武星灵",
+    "constellation": "北方玄武",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 5,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 100,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 6
+          },
+          {
+            "stat": "HP",
+            "value": 80
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 160,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 12
+          },
+          {
+            "stat": "HP",
+            "value": 160
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 256,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 18
+          },
+          {
+            "stat": "HP",
+            "value": 240
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "spiritCost": 410,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 24
+          },
+          {
+            "stat": "HP",
+            "value": 320
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "spiritCost": 655,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 30
+          },
+          {
+            "stat": "HP",
+            "value": 400
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_xuanwu",
+    "description": "主守护的玄武星灵，提升全队防御与生命。"
+  },
+  {
+    "id": "spirit_qinglong_core",
+    "name": "青龙·心宿",
+    "constellation": "东方青龙",
+    "tier": 2,
+    "scope": "MAIN_HERO",
+    "maxLevel": 5,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 260,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 12
+          },
+          {
+            "stat": "CRIT_DAMAGE",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 442,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 24
+          },
+          {
+            "stat": "CRIT_DAMAGE",
+            "value": 0.1
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 751,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 36
+          },
+          {
+            "stat": "CRIT_DAMAGE",
+            "value": 0.1
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "spiritCost": 1277,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 48
+          },
+          {
+            "stat": "CRIT_DAMAGE",
+            "value": 0.1
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "spiritCost": 2172,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 60
+          },
+          {
+            "stat": "CRIT_DAMAGE",
+            "value": 0.2
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_qinglong_core",
+    "description": "点亮青龙主星后解锁，强化主角攻击与暴击伤害。",
+    "prerequisiteId": "spirit_qinglong"
+  },
+  {
+    "id": "spirit_xuanwu_core",
+    "name": "玄武·斗宿",
+    "constellation": "北方玄武",
+    "tier": 2,
+    "scope": "MAIN_HERO",
+    "maxLevel": 5,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 260,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 10
+          },
+          {
+            "stat": "BLOCK_RATE",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 442,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 20
+          },
+          {
+            "stat": "BLOCK_RATE",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 751,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 30
+          },
+          {
+            "stat": "BLOCK_RATE",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "spiritCost": 1277,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 40
+          },
+          {
+            "stat": "BLOCK_RATE",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "spiritCost": 2172,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "BLOCK_RATE",
+            "value": 0.1
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_xuanwu_core",
+    "description": "点亮玄武主星后解锁，强化主角防御与格挡。",
+    "prerequisiteId": "spirit_xuanwu"
+  }
+]

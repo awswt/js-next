@@ -1,0 +1,299 @@
+[
+  {
+    "id": "tech_military_atk",
+    "name": "兵器锻造",
+    "category": "MILITARY",
+    "maxLevel": 5,
+    "bonusKind": "ARMY_ATK_PCT",
+    "valuePerLevel": 2,
+    "levels": [
+      {
+        "level": 1,
+        "copperCost": 200,
+        "requiredMainHallLevel": 1,
+        "researchTimeSec": 60
+      },
+      {
+        "level": 2,
+        "copperCost": 360,
+        "requiredMainHallLevel": 2,
+        "researchTimeSec": 120
+      },
+      {
+        "level": 3,
+        "copperCost": 648,
+        "requiredMainHallLevel": 3,
+        "researchTimeSec": 180
+      },
+      {
+        "level": 4,
+        "copperCost": 1166,
+        "requiredMainHallLevel": 4,
+        "researchTimeSec": 240
+      },
+      {
+        "level": 5,
+        "copperCost": 2100,
+        "requiredMainHallLevel": 5,
+        "researchTimeSec": 300
+      }
+    ],
+    "icon": "icon_tech_military_atk",
+    "description": "每级提升全军攻击 2%。"
+  },
+  {
+    "id": "tech_military_def",
+    "name": "甲胄工艺",
+    "category": "MILITARY",
+    "maxLevel": 5,
+    "bonusKind": "ARMY_DEF_PCT",
+    "valuePerLevel": 2,
+    "levels": [
+      {
+        "level": 1,
+        "copperCost": 200,
+        "requiredMainHallLevel": 1,
+        "researchTimeSec": 60
+      },
+      {
+        "level": 2,
+        "copperCost": 360,
+        "requiredMainHallLevel": 2,
+        "researchTimeSec": 120
+      },
+      {
+        "level": 3,
+        "copperCost": 648,
+        "requiredMainHallLevel": 3,
+        "researchTimeSec": 180
+      },
+      {
+        "level": 4,
+        "copperCost": 1166,
+        "requiredMainHallLevel": 4,
+        "researchTimeSec": 240
+      },
+      {
+        "level": 5,
+        "copperCost": 2100,
+        "requiredMainHallLevel": 5,
+        "researchTimeSec": 300
+      }
+    ],
+    "icon": "icon_tech_military_def",
+    "description": "每级提升全军防御 2%。"
+  },
+  {
+    "id": "tech_military_hp",
+    "name": "兵员整编",
+    "category": "MILITARY",
+    "maxLevel": 5,
+    "bonusKind": "ARMY_HP_PCT",
+    "valuePerLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "copperCost": 200,
+        "requiredMainHallLevel": 1,
+        "researchTimeSec": 60
+      },
+      {
+        "level": 2,
+        "copperCost": 360,
+        "requiredMainHallLevel": 2,
+        "researchTimeSec": 120
+      },
+      {
+        "level": 3,
+        "copperCost": 648,
+        "requiredMainHallLevel": 3,
+        "researchTimeSec": 180
+      },
+      {
+        "level": 4,
+        "copperCost": 1166,
+        "requiredMainHallLevel": 4,
+        "researchTimeSec": 240
+      },
+      {
+        "level": 5,
+        "copperCost": 2100,
+        "requiredMainHallLevel": 5,
+        "researchTimeSec": 300
+      }
+    ],
+    "icon": "icon_tech_military_hp",
+    "description": "需先研习甲胄工艺，每级提升全军生命 3%。",
+    "prerequisiteId": "tech_military_def"
+  },
+  {
+    "id": "tech_economy_copper",
+    "name": "通商理财",
+    "category": "ECONOMY",
+    "maxLevel": 5,
+    "bonusKind": "COPPER_PRODUCTION_PCT",
+    "valuePerLevel": 5,
+    "levels": [
+      {
+        "level": 1,
+        "copperCost": 200,
+        "requiredMainHallLevel": 1,
+        "researchTimeSec": 60
+      },
+      {
+        "level": 2,
+        "copperCost": 360,
+        "requiredMainHallLevel": 2,
+        "researchTimeSec": 120
+      },
+      {
+        "level": 3,
+        "copperCost": 648,
+        "requiredMainHallLevel": 3,
+        "researchTimeSec": 180
+      },
+      {
+        "level": 4,
+        "copperCost": 1166,
+        "requiredMainHallLevel": 4,
+        "researchTimeSec": 240
+      },
+      {
+        "level": 5,
+        "copperCost": 2100,
+        "requiredMainHallLevel": 5,
+        "researchTimeSec": 300
+      }
+    ],
+    "icon": "icon_tech_economy_copper",
+    "description": "每级提升铜钱产出 5%。"
+  },
+  {
+    "id": "tech_economy_spirit",
+    "name": "聚灵阵",
+    "category": "ECONOMY",
+    "maxLevel": 5,
+    "bonusKind": "SPIRIT_PRODUCTION_PCT",
+    "valuePerLevel": 5,
+    "levels": [
+      {
+        "level": 1,
+        "copperCost": 200,
+        "requiredMainHallLevel": 1,
+        "researchTimeSec": 60
+      },
+      {
+        "level": 2,
+        "copperCost": 360,
+        "requiredMainHallLevel": 2,
+        "researchTimeSec": 120
+      },
+      {
+        "level": 3,
+        "copperCost": 648,
+        "requiredMainHallLevel": 3,
+        "researchTimeSec": 180
+      },
+      {
+        "level": 4,
+        "copperCost": 1166,
+        "requiredMainHallLevel": 4,
+        "researchTimeSec": 240
+      },
+      {
+        "level": 5,
+        "copperCost": 2100,
+        "requiredMainHallLevel": 5,
+        "researchTimeSec": 300
+      }
+    ],
+    "icon": "icon_tech_economy_spirit",
+    "description": "每级提升灵气产出 5%。",
+    "prerequisiteId": "tech_economy_copper"
+  },
+  {
+    "id": "tech_spirit_crit",
+    "name": "星辉淬体",
+    "category": "SPIRIT",
+    "maxLevel": 5,
+    "bonusKind": "CRIT_RATE_PCT",
+    "valuePerLevel": 1,
+    "levels": [
+      {
+        "level": 1,
+        "copperCost": 200,
+        "requiredMainHallLevel": 1,
+        "researchTimeSec": 60
+      },
+      {
+        "level": 2,
+        "copperCost": 360,
+        "requiredMainHallLevel": 2,
+        "researchTimeSec": 120
+      },
+      {
+        "level": 3,
+        "copperCost": 648,
+        "requiredMainHallLevel": 3,
+        "researchTimeSec": 180
+      },
+      {
+        "level": 4,
+        "copperCost": 1166,
+        "requiredMainHallLevel": 4,
+        "researchTimeSec": 240
+      },
+      {
+        "level": 5,
+        "copperCost": 2100,
+        "requiredMainHallLevel": 5,
+        "researchTimeSec": 300
+      }
+    ],
+    "icon": "icon_tech_spirit_crit",
+    "description": "每级提升全军暴击率 1%。"
+  },
+  {
+    "id": "tech_spirit_rage",
+    "name": "凝神聚气",
+    "category": "SPIRIT",
+    "maxLevel": 5,
+    "bonusKind": "RAGE_START",
+    "valuePerLevel": 4,
+    "levels": [
+      {
+        "level": 1,
+        "copperCost": 200,
+        "requiredMainHallLevel": 1,
+        "researchTimeSec": 60
+      },
+      {
+        "level": 2,
+        "copperCost": 360,
+        "requiredMainHallLevel": 2,
+        "researchTimeSec": 120
+      },
+      {
+        "level": 3,
+        "copperCost": 648,
+        "requiredMainHallLevel": 3,
+        "researchTimeSec": 180
+      },
+      {
+        "level": 4,
+        "copperCost": 1166,
+        "requiredMainHallLevel": 4,
+        "researchTimeSec": 240
+      },
+      {
+        "level": 5,
+        "copperCost": 2100,
+        "requiredMainHallLevel": 5,
+        "researchTimeSec": 300
+      }
+    ],
+    "icon": "icon_tech_spirit_rage",
+    "description": "每级提升开场初始怒气 4 点。",
+    "prerequisiteId": "tech_spirit_crit"
+  }
+]

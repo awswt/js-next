@@ -1,0 +1,11 @@
+/**
+ * @js/shared — 前后端共享内核入口
+ *
+ * 架构红线：本包为纯 TypeScript，零运行期环境依赖（仅 zod），
+ * 严禁引入 fs / node:crypto / window / three 等平台耦合模块。
+ */
+export * from './types/enums.js';
+export * from './schemas/tables.schema.js';
+
+/** 共享内核版本标识（便于联调时确认前后端包版本一致） */
+export const SHARED_KERNEL_VERSION = '0.1.0';

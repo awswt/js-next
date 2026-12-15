@@ -1,0 +1,573 @@
+[
+  {
+    "id": "stage_1_1",
+    "chapter": 1,
+    "chapterName": "封印之地",
+    "index": 1,
+    "name": "初入浮空岛",
+    "difficulty": "NORMAL",
+    "recommendedPower": 800,
+    "staminaCost": 5,
+    "enemies": [
+      {
+        "heroId": "hero_dianwei",
+        "level": 1,
+        "slot": 0,
+        "star": 1
+      },
+      {
+        "heroId": "hero_diaochan",
+        "level": 1,
+        "slot": 1,
+        "star": 1
+      }
+    ],
+    "firstClearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 450
+      },
+      {
+        "type": "ITEM",
+        "itemId": "item_mat_xuantie",
+        "amount": 3
+      }
+    ],
+    "clearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 230
+      },
+      {
+        "type": "PLAYER_EXP",
+        "amount": 60
+      }
+    ],
+    "description": "第 1 章《封印之地》第 1 关：初入浮空岛。"
+  },
+  {
+    "id": "stage_1_2",
+    "chapter": 1,
+    "chapterName": "封印之地",
+    "index": 2,
+    "name": "迷雾林缘",
+    "difficulty": "NORMAL",
+    "recommendedPower": 1150,
+    "staminaCost": 5,
+    "enemies": [
+      {
+        "heroId": "hero_diaochan",
+        "level": 2,
+        "slot": 0,
+        "star": 1
+      },
+      {
+        "heroId": "hero_guanyu",
+        "level": 2,
+        "slot": 1,
+        "star": 1
+      }
+    ],
+    "firstClearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 510
+      }
+    ],
+    "clearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 260
+      },
+      {
+        "type": "PLAYER_EXP",
+        "amount": 70
+      }
+    ],
+    "description": "第 1 章《封印之地》第 2 关：迷雾林缘。",
+    "unlockAfter": "stage_1_1"
+  },
+  {
+    "id": "stage_1_3",
+    "chapter": 1,
+    "chapterName": "封印之地",
+    "index": 3,
+    "name": "妖兽前哨",
+    "difficulty": "ELITE",
+    "recommendedPower": 1500,
+    "staminaCost": 6,
+    "enemies": [
+      {
+        "heroId": "hero_zhangfei",
+        "level": 3,
+        "slot": 0,
+        "star": 1
+      },
+      {
+        "heroId": "hero_dianwei",
+        "level": 3,
+        "slot": 1,
+        "star": 1
+      },
+      {
+        "heroId": "hero_diaochan",
+        "level": 3,
+        "slot": 3,
+        "star": 1
+      }
+    ],
+    "firstClearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 570
+      },
+      {
+        "type": "ITEM",
+        "itemId": "item_mat_xuantie",
+        "amount": 3
+      }
+    ],
+    "clearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 290
+      },
+      {
+        "type": "PLAYER_EXP",
+        "amount": 80
+      }
+    ],
+    "description": "第 1 章《封印之地》第 3 关：妖兽前哨。",
+    "unlockAfter": "stage_1_2"
+  },
+  {
+    "id": "stage_1_4",
+    "chapter": 1,
+    "chapterName": "封印之地",
+    "index": 4,
+    "name": "断桥险隘",
+    "difficulty": "NORMAL",
+    "recommendedPower": 1850,
+    "staminaCost": 5,
+    "enemies": [
+      {
+        "heroId": "hero_dianwei",
+        "level": 4,
+        "slot": 0,
+        "star": 1
+      },
+      {
+        "heroId": "hero_diaochan",
+        "level": 4,
+        "slot": 1,
+        "star": 1
+      }
+    ],
+    "firstClearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 630
+      }
+    ],
+    "clearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 320
+      },
+      {
+        "type": "PLAYER_EXP",
+        "amount": 90
+      }
+    ],
+    "description": "第 1 章《封印之地》第 4 关：断桥险隘。",
+    "unlockAfter": "stage_1_3"
+  },
+  {
+    "id": "stage_1_5",
+    "chapter": 1,
+    "chapterName": "封印之地",
+    "index": 5,
+    "name": "封印祭坛",
+    "difficulty": "ELITE",
+    "recommendedPower": 2200,
+    "staminaCost": 6,
+    "enemies": [
+      {
+        "heroId": "hero_diaochan",
+        "level": 5,
+        "slot": 0,
+        "star": 1
+      },
+      {
+        "heroId": "hero_guanyu",
+        "level": 5,
+        "slot": 1,
+        "star": 1
+      }
+    ],
+    "firstClearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 690
+      },
+      {
+        "type": "ITEM",
+        "itemId": "item_mat_xuantie",
+        "amount": 3
+      }
+    ],
+    "clearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 350
+      },
+      {
+        "type": "PLAYER_EXP",
+        "amount": 100
+      }
+    ],
+    "description": "第 1 章《封印之地》第 5 关：封印祭坛。",
+    "unlockAfter": "stage_1_4"
+  },
+  {
+    "id": "stage_1_6",
+    "chapter": 1,
+    "chapterName": "封印之地",
+    "index": 6,
+    "name": "守关魔将·张飞",
+    "difficulty": "BOSS",
+    "recommendedPower": 2550,
+    "staminaCost": 8,
+    "enemies": [
+      {
+        "heroId": "hero_zhangfei",
+        "level": 6,
+        "slot": 0,
+        "star": 2
+      },
+      {
+        "heroId": "hero_dianwei",
+        "level": 6,
+        "slot": 1,
+        "star": 2
+      },
+      {
+        "heroId": "hero_diaochan",
+        "level": 6,
+        "slot": 3,
+        "star": 2
+      }
+    ],
+    "firstClearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 750
+      },
+      {
+        "type": "GOLD",
+        "amount": 80
+      }
+    ],
+    "clearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 380
+      },
+      {
+        "type": "PLAYER_EXP",
+        "amount": 110
+      }
+    ],
+    "description": "第 1 章《封印之地》第 6 关：守关魔将·张飞。",
+    "unlockAfter": "stage_1_5"
+  },
+  {
+    "id": "stage_2_1",
+    "chapter": 2,
+    "chapterName": "董卓之乱",
+    "index": 1,
+    "name": "虎牢关前",
+    "difficulty": "NORMAL",
+    "recommendedPower": 1700,
+    "staminaCost": 5,
+    "enemies": [
+      {
+        "heroId": "hero_huangzhong",
+        "level": 6,
+        "slot": 0,
+        "star": 1
+      },
+      {
+        "heroId": "hero_caocao",
+        "level": 6,
+        "slot": 1,
+        "star": 1
+      }
+    ],
+    "firstClearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 600
+      },
+      {
+        "type": "ITEM",
+        "itemId": "item_mat_xuantie",
+        "amount": 4
+      }
+    ],
+    "clearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 310
+      },
+      {
+        "type": "PLAYER_EXP",
+        "amount": 80
+      }
+    ],
+    "description": "第 2 章《董卓之乱》第 1 关：虎牢关前。",
+    "unlockAfter": "stage_1_6"
+  },
+  {
+    "id": "stage_2_2",
+    "chapter": 2,
+    "chapterName": "董卓之乱",
+    "index": 2,
+    "name": "洛阳古道",
+    "difficulty": "NORMAL",
+    "recommendedPower": 2050,
+    "staminaCost": 5,
+    "enemies": [
+      {
+        "heroId": "hero_caocao",
+        "level": 7,
+        "slot": 0,
+        "star": 1
+      },
+      {
+        "heroId": "hero_zhouyu",
+        "level": 7,
+        "slot": 1,
+        "star": 1
+      }
+    ],
+    "firstClearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 660
+      }
+    ],
+    "clearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 340
+      },
+      {
+        "type": "PLAYER_EXP",
+        "amount": 90
+      }
+    ],
+    "description": "第 2 章《董卓之乱》第 2 关：洛阳古道。",
+    "unlockAfter": "stage_2_1"
+  },
+  {
+    "id": "stage_2_3",
+    "chapter": 2,
+    "chapterName": "董卓之乱",
+    "index": 3,
+    "name": "铁骑营寨",
+    "difficulty": "ELITE",
+    "recommendedPower": 2400,
+    "staminaCost": 6,
+    "enemies": [
+      {
+        "heroId": "hero_zhangliao",
+        "level": 8,
+        "slot": 0,
+        "star": 1
+      },
+      {
+        "heroId": "hero_sunshangxiang",
+        "level": 8,
+        "slot": 1,
+        "star": 1
+      },
+      {
+        "heroId": "hero_huangzhong",
+        "level": 8,
+        "slot": 3,
+        "star": 1
+      }
+    ],
+    "firstClearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 720
+      },
+      {
+        "type": "ITEM",
+        "itemId": "item_mat_xuantie",
+        "amount": 4
+      }
+    ],
+    "clearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 370
+      },
+      {
+        "type": "PLAYER_EXP",
+        "amount": 100
+      }
+    ],
+    "description": "第 2 章《董卓之乱》第 3 关：铁骑营寨。",
+    "unlockAfter": "stage_2_2"
+  },
+  {
+    "id": "stage_2_4",
+    "chapter": 2,
+    "chapterName": "董卓之乱",
+    "index": 4,
+    "name": "郿坞密道",
+    "difficulty": "NORMAL",
+    "recommendedPower": 2750,
+    "staminaCost": 5,
+    "enemies": [
+      {
+        "heroId": "hero_sunshangxiang",
+        "level": 9,
+        "slot": 0,
+        "star": 1
+      },
+      {
+        "heroId": "hero_huangzhong",
+        "level": 9,
+        "slot": 1,
+        "star": 1
+      }
+    ],
+    "firstClearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 780
+      }
+    ],
+    "clearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 400
+      },
+      {
+        "type": "PLAYER_EXP",
+        "amount": 110
+      }
+    ],
+    "description": "第 2 章《董卓之乱》第 4 关：郿坞密道。",
+    "unlockAfter": "stage_2_3"
+  },
+  {
+    "id": "stage_2_5",
+    "chapter": 2,
+    "chapterName": "董卓之乱",
+    "index": 5,
+    "name": "烈焰焚城",
+    "difficulty": "ELITE",
+    "recommendedPower": 3100,
+    "staminaCost": 6,
+    "enemies": [
+      {
+        "heroId": "hero_huangzhong",
+        "level": 10,
+        "slot": 0,
+        "star": 1
+      },
+      {
+        "heroId": "hero_caocao",
+        "level": 10,
+        "slot": 1,
+        "star": 1
+      },
+      {
+        "heroId": "hero_zhouyu",
+        "level": 10,
+        "slot": 3,
+        "star": 1
+      }
+    ],
+    "firstClearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 840
+      },
+      {
+        "type": "ITEM",
+        "itemId": "item_mat_xuantie",
+        "amount": 4
+      }
+    ],
+    "clearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 430
+      },
+      {
+        "type": "PLAYER_EXP",
+        "amount": 120
+      }
+    ],
+    "description": "第 2 章《董卓之乱》第 5 关：烈焰焚城。",
+    "unlockAfter": "stage_2_4"
+  },
+  {
+    "id": "stage_2_6",
+    "chapter": 2,
+    "chapterName": "董卓之乱",
+    "index": 6,
+    "name": "守关魔将·吕布",
+    "difficulty": "BOSS",
+    "recommendedPower": 3450,
+    "staminaCost": 8,
+    "enemies": [
+      {
+        "heroId": "hero_zhangfei",
+        "level": 11,
+        "slot": 0,
+        "star": 2
+      },
+      {
+        "heroId": "hero_dianwei",
+        "level": 11,
+        "slot": 1,
+        "star": 2
+      },
+      {
+        "heroId": "hero_diaochan",
+        "level": 11,
+        "slot": 3,
+        "star": 2
+      }
+    ],
+    "firstClearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 900
+      },
+      {
+        "type": "GOLD",
+        "amount": 110
+      }
+    ],
+    "clearRewards": [
+      {
+        "type": "COPPER",
+        "amount": 460
+      },
+      {
+        "type": "PLAYER_EXP",
+        "amount": 130
+      }
+    ],
+    "description": "第 2 章《董卓之乱》第 6 关：守关魔将·吕布。",
+    "unlockAfter": "stage_2_5"
+  }
+]
