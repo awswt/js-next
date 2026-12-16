@@ -2,7 +2,7 @@
  * /api/v1/auth/* — 游客、注册（scrypt 随机盐）、登录（JWT）。
  */
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import {
   GuestAuthRequestSchema,
   LoginRequestSchema,
@@ -15,10 +15,42 @@ import { issueAuthResponse } from '../lib/auth.js';
 import { AppError, appError, parseInput } from '../lib/errors.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
 
+interface RateBucket {
+  count: number;
+  resetAt: number;
+}
+
+const MAX_RATE_BUCKETS = 2048;
+
 export const authRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
+  const buckets = new Map<string, RateBucket>();
 
-  app.post('/auth/guest', async (request, reply) => {
+  const enforceAuthRateLimit = async (request: FastifyRequest): Promise<void> => {
+    const config = ctx.authRateLimit;
+    if (!config) return;
+    const now = ctx.now();
+    const key = request.ip || 'unknown';
+    const existing = buckets.get(key);
+    if (!existing || existing.resetAt <= now) {
+      if (buckets.size >= MAX_RATE_BUCKETS) {
+        for (const [bucketKey, bucket] of buckets) {
+          if (bucket.resetAt <= now) buckets.delete(bucketKey);
+        }
+        if (buckets.size >= MAX_RATE_BUCKETS) buckets.clear();
+      }
+      buckets.set(key, { count: 1, resetAt: now + config.windowMs });
+      return;
+    }
+    if (existing.count >= config.max) {
+      throw appError('RATE_LIMITED', '请求过于频繁，请稍后重试', {
+        retryAfterMs: Math.max(0, existing.resetAt - now),
+      });
+    }
+    existing.count += 1;
+  };
+
+  app.post('/auth/guest', { preHandler: enforceAuthRateLimit }, async (request, reply) => {
     parseInput(GuestAuthRequestSchema, request.body ?? {});
     const now = ctx.now();
     const userId = randomUUID();
@@ -54,7 +86,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(201).send(issueAuthResponse(ctx, user, playerId));
   });
 
-  app.post('/auth/register', async (request, reply) => {
+  app.post('/auth/register', { preHandler: enforceAuthRateLimit }, async (request, reply) => {
     const body = parseInput(RegisterRequestSchema, request.body);
     const passwordHash = await hashPassword(body.password);
     const now = ctx.now();
@@ -84,7 +116,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(201).send(issueAuthResponse(ctx, user, playerId));
   });
 
-  app.post('/auth/login', async (request, reply) => {
+  app.post('/auth/login', { preHandler: enforceAuthRateLimit }, async (request, reply) => {
     const body = parseInput(LoginRequestSchema, request.body);
     const reader = createRepositories(ctx.db.db);
     const user = await reader.users.findByUsername(body.username);

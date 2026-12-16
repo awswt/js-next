@@ -8,9 +8,11 @@
  */
 import { z } from 'zod';
 import {
+  BUILDING_TYPES,
   DEPLOY_SLOTS_HARD_CAP,
   computeHeroStats,
   type BuildingLevel,
+  type BuildingType,
   type ComputedStats,
   type PercentageModifiers,
   type StatBonus,
@@ -70,12 +72,19 @@ export interface BuildingEffectSummary {
   recruitDiscountPct: number;
 }
 
+const BUILDING_TYPE_SET = new Set<string>(BUILDING_TYPES);
+
+export function isBuildingType(value: string): value is BuildingType {
+  return BUILDING_TYPE_SET.has(value);
+}
+
 export function getBuildingLevelDefinition(
   tables: LoadedTables,
   buildingType: string,
   level: number,
 ): BuildingLevel | null {
-  const building = tables.buildingsByType.get(buildingType as never);
+  if (!isBuildingType(buildingType)) return null;
+  const building = tables.buildingsByType.get(buildingType);
   if (!building || !Number.isInteger(level) || level < 1 || level > building.maxLevel) return null;
   return building.levels[level - 1] ?? null;
 }

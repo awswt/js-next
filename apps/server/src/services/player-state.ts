@@ -10,6 +10,7 @@
  */
 import {
   CITY_EVENT_TARGET_ACTIVE,
+  CITY_EVENT_TTL_MS,
   calcBuildingUpgradeCost,
   calcOfflineProduction,
   calcStaminaRecovery,
@@ -43,6 +44,7 @@ import {
   computeHeroStatsForRow,
   getBuildingLevelDefinition,
   getProductionMultiplier,
+  isBuildingType,
   parseTechSpiritRow,
   type PlayerModifierSet,
   type TechSpiritState,
@@ -51,6 +53,8 @@ import { appError, parseStoredJson } from '../lib/errors.js';
 import { z } from 'zod';
 
 export const MS_PER_DAY = 86_400_000;
+/** 历史已完成/过期事件保留上限（保留最近 2 波，防止表与快照无限膨胀）。 */
+const MAX_RETAINED_FINISHED_EVENTS = CITY_EVENT_TARGET_ACTIVE * 2;
 
 export function utcDateString(nowMs: number): string {
   return new Date(nowMs).toISOString().slice(0, 10);
@@ -195,7 +199,7 @@ export function toBuildingState(
   row: PlayerBuildingRow,
   now: number,
 ): BuildingState {
-  const building = tables.buildingsByType.get(row.buildingType as never);
+  const building = isBuildingType(row.buildingType) ? tables.buildingsByType.get(row.buildingType) : undefined;
   const def = getBuildingLevelDefinition(tables, row.buildingType, row.level);
   if (!building || !def) {
     throw appError('INTERNAL_ERROR', `玩家建筑引用了不存在的配置: ${row.buildingType} Lv.${row.level}`);
@@ -230,12 +234,16 @@ function toInventoryState(row: PlayerInventoryRow): InventoryItemState {
   };
 }
 
-export function toCampaignProgress(row: PlayerCampaignRow): PlayerStateResponse['campaign'][number] {
+export function toCampaignProgress(
+  row: PlayerCampaignRow,
+  today?: string,
+): PlayerStateResponse['campaign'][number] {
+  const dailyAttempts = today !== undefined && utcDateString(row.updatedAt) !== today ? 0 : row.dailyAttempts;
   return {
     stageId: row.stageId,
     stars: row.stars,
     clearedAt: row.clearedAt,
-    dailyAttempts: row.dailyAttempts,
+    dailyAttempts,
     clears: row.clears,
   };
 }
@@ -304,7 +312,7 @@ export async function settlePlayerState(
   for (let i = 0; i < buildings.length; i += 1) {
     const row = buildings[i];
     if (!row || row.upgradeFinishAt === null || row.upgradeFinishAt > now) continue;
-    const buildingDef = tables.buildingsByType.get(row.buildingType as never);
+    const buildingDef = isBuildingType(row.buildingType) ? tables.buildingsByType.get(row.buildingType) : undefined;
     if (!buildingDef) continue;
     const nextLevel = Math.min(buildingDef.maxLevel, row.level + 1);
     const finished: PlayerBuildingRow = { ...row, level: nextLevel, upgradeFinishAt: null, updatedAt: now };
@@ -312,7 +320,7 @@ export async function settlePlayerState(
     buildings[i] = finished;
   }
 
-  // 3) 事件过期与按波次刷新：完成后不立即补刷，避免零成本无限领取奖励。
+  // 3) 事件过期、按波次刷新与历史裁剪：完成后不立即补刷，且仅保留最近 2 波历史记录。
   let events: PlayerCityEventRow[] = await repos.events.listByPlayer(playerId);
   let eventsChanged = false;
   for (let i = 0; i < events.length; i += 1) {
@@ -326,7 +334,15 @@ export async function settlePlayerState(
   const latestExpiresAt = events.reduce((max, event) => Math.max(max, event.expiresAt), 0);
   const waveDue = events.length === 0 || latestExpiresAt <= now;
   if (!hasActiveEvents && waveDue) {
-    const waveIndex = Math.floor(events.length / CITY_EVENT_TARGET_ACTIVE);
+    // 裁剪超出保留上限的历史事件，避免 player_city_events 表与状态快照无限增长。
+    const finishedEvents = events
+      .filter((event) => event.status !== 'ACTIVE')
+      .sort((a, b) => (b.finishedAt ?? b.createdAt) - (a.finishedAt ?? a.createdAt) || (b.id < a.id ? -1 : 1));
+    if (finishedEvents.length > MAX_RETAINED_FINISHED_EVENTS) {
+      const staleIds = finishedEvents.slice(MAX_RETAINED_FINISHED_EVENTS).map((event) => event.id);
+      await repos.events.deleteByIds(staleIds);
+    }
+    const waveIndex = Math.max(0, Math.floor(now / CITY_EVENT_TTL_MS));
     const rowsToAdd = buildCityEventWave(playerId, waveIndex, now, tables);
     await repos.events.createMany(rowsToAdd);
     eventsChanged = true;
@@ -368,7 +384,7 @@ export async function settlePlayerState(
     formation: roster.formation,
     inventory: inventoryRows.map(toInventoryState),
     events: eventsState,
-    campaign: campaignRows.map(toCampaignProgress),
+    campaign: campaignRows.map((row) => toCampaignProgress(row, today)),
     techSpirit: {
       techLevels: { ...techSpirit.techLevels },
       starSpiritNodes: { ...techSpirit.starSpiritNodes },

@@ -28,6 +28,14 @@ export interface BuildAppOptions {
   seedGenerator?: () => number;
   migrate?: boolean;
   heartbeatIntervalMs?: number;
+  /** WebSocket 单帧最大负载字节数（默认 64 KiB，防止默认 100 MiB 内存尖刺）。 */
+  wsMaxPayloadBytes?: number;
+  /** 单玩家并发 WebSocket 连接上限（默认 5）。 */
+  wsMaxConnectionsPerPlayer?: number;
+  /** 允许跨域的 Origin（'*' 或逗号分隔白名单；默认 '*'）。 */
+  corsOrigin?: string;
+  /** /api/v1/auth/* 固定窗口限流（默认每分钟 60 次/IP）。 */
+  authRateLimit?: { max: number; windowMs: number } | false;
 }
 
 const DEV_FALLBACK_JWT_SECRET = 'dev-only-insecure-jwt-secret-change-me';
@@ -95,6 +103,33 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     Number(process.env.WS_HEARTBEAT_MS ?? 30_000),
     'heartbeatIntervalMs',
   );
+  const wsMaxPayloadBytes = resolvePositiveInt(
+    options.wsMaxPayloadBytes,
+    Number(process.env.WS_MAX_PAYLOAD_BYTES ?? 64 * 1024),
+    'wsMaxPayloadBytes',
+  );
+  const wsMaxConnectionsPerPlayer = resolvePositiveInt(
+    options.wsMaxConnectionsPerPlayer,
+    Number(process.env.WS_MAX_CONNECTIONS_PER_PLAYER ?? 5),
+    'wsMaxConnectionsPerPlayer',
+  );
+  const corsOrigin = (options.corsOrigin ?? process.env.CORS_ORIGIN ?? '*').trim();
+  const corsAllowlist =
+    corsOrigin === '*'
+      ? null
+      : new Set(
+          corsOrigin
+            .split(',')
+            .map((item) => item.trim())
+            .filter((item) => item.length > 0),
+        );
+  const authRateLimit =
+    options.authRateLimit === false
+      ? false
+      : {
+          max: resolvePositiveInt(options.authRateLimit?.max, 60, 'authRateLimit.max'),
+          windowMs: resolvePositiveInt(options.authRateLimit?.windowMs, 60_000, 'authRateLimit.windowMs'),
+        };
 
   const rawDialect = options.dialect ?? process.env.DB_DIALECT ?? 'sqlite';
   const databaseUrl =
@@ -105,7 +140,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   const seedGenerator = options.seedGenerator ?? randomSeed32;
 
   let app: FastifyInstance | null = null;
-  const hub = createWsHub();
+  const hub = createWsHub({ maxConnectionsPerPlayer: wsMaxConnectionsPerPlayer });
   let handleClosed = false;
   const closeHandle = (): void => {
     if (handleClosed) return;
@@ -129,9 +164,28 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
         return seed;
       },
       heartbeatIntervalMs,
+      authRateLimit,
     };
 
     app = Fastify({ logger: options.logger ?? true, bodyLimit: 512 * 1024 });
+
+    // CORS 响应头与 OPTIONS 预检处理（兼容前端开发端口直连与 Capacitor 移动壳）。
+    if (corsOrigin.length > 0) {
+      app.addHook('onRequest', async (request, reply) => {
+        const requestOrigin = request.headers.origin;
+        if (corsAllowlist === null) {
+          reply.header('Access-Control-Allow-Origin', '*');
+        } else if (typeof requestOrigin === 'string' && corsAllowlist.has(requestOrigin)) {
+          reply.header('Access-Control-Allow-Origin', requestOrigin);
+          reply.header('Vary', 'Origin');
+        }
+        reply.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+        reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+        if (request.method === 'OPTIONS') {
+          return reply.code(204).send();
+        }
+      });
+    }
 
     // 统一错误体：{ code, message, details? }
     app.setErrorHandler((error: FastifyError, request, reply) => {
@@ -198,7 +252,9 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       reply.code(404).send(errorBody('NOT_FOUND', '接口不存在')),
     );
 
-    await app.register(websocket);
+    await app.register(websocket, {
+      options: { maxPayload: wsMaxPayloadBytes },
+    });
 
     app.decorateRequest('auth', null);
     app.decorate('context', ctx);

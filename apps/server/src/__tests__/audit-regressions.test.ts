@@ -428,4 +428,134 @@ describe('Phase 2 审计回归（真实 SQLite）', () => {
       await removeTempDir(dir, 5_000);
     }
   }, 15_000);
+
+  it('收菜保护：不足 1 单位时不清空余数进度，无产出建筑不写库', async () => {
+    const auth = await newGuest();
+    const initial = await getState(auth.token);
+    const springStart = initial.buildings.find((b) => b.buildingType === 'SPIRIT_SPRING')!;
+    const barracksStart = initial.buildings.find((b) => b.buildingType === 'BARRACKS')!;
+    expect(springStart.productionPerHour).toEqual({ spirit: 30 }); // 1 点需 120 秒
+
+    // 推进 60 秒（0.5 点灵气 < 1）：立即点收菜不应把灵泉 lastCollectedAt 推前。
+    env.clock.advance(60_000);
+    const earlyCollect = await call(env.app, 'POST', '/api/v1/capital/buildings/collect', {
+      token: auth.token,
+      body: {},
+    });
+    expect(earlyCollect.status).toBe(200);
+    const earlyBody = BuildingCollectResponseSchema.parse(earlyCollect.body);
+    expect(earlyBody.collected.some((item) => item.buildingType === 'SPIRIT_SPRING')).toBe(false);
+    expect(earlyBody.collected.some((item) => item.buildingType === 'BARRACKS')).toBe(false);
+    const springAfterEarly = earlyBody.playerState.buildings.find((b) => b.buildingType === 'SPIRIT_SPRING')!;
+    const barracksAfterEarly = earlyBody.playerState.buildings.find((b) => b.buildingType === 'BARRACKS')!;
+    expect(springAfterEarly.lastCollectedAt).toBe(springStart.lastCollectedAt);
+    expect(barracksAfterEarly.lastCollectedAt).toBe(barracksStart.lastCollectedAt);
+
+    // 再推进 60 秒（累计满 120 秒 = 1 点灵气）：应成功领到 1 点灵气。
+    env.clock.advance(60_000);
+    const fullCollect = await call(env.app, 'POST', '/api/v1/capital/buildings/collect', {
+      token: auth.token,
+      body: { buildingType: 'SPIRIT_SPRING' },
+    });
+    expect(fullCollect.status).toBe(200);
+    const fullBody = BuildingCollectResponseSchema.parse(fullCollect.body);
+    expect(fullBody.resources.spirit).toBe(1);
+    expect(fullBody.collected).toHaveLength(1);
+  });
+
+  it('主线进度不倒退 + dailyAttempts 跨 UTC 自然日自动重置', async () => {
+    const auth = await newGuest();
+
+    // 依次通关 1-1 与 1-2
+    const c1 = await call(env.app, 'POST', '/api/v1/campaign/challenge', {
+      token: auth.token,
+      body: { stageId: 'stage_1_1' },
+    });
+    expect(c1.status).toBe(200);
+    const r1 = CampaignResultResponseSchema.parse(c1.body);
+    expect(r1.battleReport?.summary.winnerSide).toBe('PLAYER');
+    expect(r1.playerState.player.mainStageId).toBe('stage_1_1');
+
+    const c2 = await call(env.app, 'POST', '/api/v1/campaign/challenge', {
+      token: auth.token,
+      body: { stageId: 'stage_1_2' },
+    });
+    expect(c2.status).toBe(200);
+    const r2 = CampaignResultResponseSchema.parse(c2.body);
+    expect(r2.battleReport?.summary.winnerSide).toBe('PLAYER');
+    expect(r2.playerState.player.mainStageId).toBe('stage_1_2');
+
+    // 回头重打 1-1：mainStageId 必须保持 stage_1_2，不得倒退。
+    const replayOld = await call(env.app, 'POST', '/api/v1/campaign/challenge', {
+      token: auth.token,
+      body: { stageId: 'stage_1_1' },
+    });
+    expect(replayOld.status).toBe(200);
+    const rOld = CampaignResultResponseSchema.parse(replayOld.body);
+    expect(rOld.playerState.player.mainStageId).toBe('stage_1_2');
+    expect(rOld.playerState.campaign.find((c) => c.stageId === 'stage_1_1')?.dailyAttempts).toBe(2);
+
+    // 跨过 UTC 零点：GET /state 显示 dailyAttempts 归零，次日再挑战计数从 1 起算。
+    env.clock.advance(24 * HOUR);
+    const nextDay = await getState(auth.token);
+    expect(nextDay.campaign.find((c) => c.stageId === 'stage_1_1')?.dailyAttempts).toBe(0);
+
+    const nextDayChallenge = await call(env.app, 'POST', '/api/v1/campaign/challenge', {
+      token: auth.token,
+      body: { stageId: 'stage_1_1' },
+    });
+    expect(nextDayChallenge.status).toBe(200);
+    const rNext = CampaignResultResponseSchema.parse(nextDayChallenge.body);
+    expect(rNext.playerState.campaign.find((c) => c.stageId === 'stage_1_1')?.dailyAttempts).toBe(1);
+  });
+
+  it('事件历史裁剪：跨 5 个波次后 DB 与快照均受限于 9 条（3 ACTIVE + 最多 6 条历史）', async () => {
+    const auth = await newGuest();
+    for (let wave = 0; wave < 5; wave += 1) {
+      env.clock.advance(CITY_EVENT_TTL_MS + 1);
+      await getState(auth.token);
+    }
+    const finalState = await getState(auth.token);
+    expect(finalState.events.filter((e) => e.status === 'ACTIVE')).toHaveLength(3);
+    expect(finalState.events.length).toBeLessThanOrEqual(9);
+  });
+
+  it('安全加固：CORS 预检 204 与认证接口 429 限流生效', async () => {
+    const preflight = await env.app.inject({
+      method: 'OPTIONS',
+      url: '/api/v1/player/state',
+      headers: { origin: 'http://localhost:5173' },
+    });
+    expect(preflight.statusCode).toBe(204);
+    expect(preflight.headers['access-control-allow-origin']).toBe('*');
+    expect(preflight.headers['access-control-allow-methods']).toContain('POST');
+
+    // 独立低阈值应用验证 /auth/* 429 限流与时间窗恢复
+    const dir = await mkdtemp(path.join(tmpdir(), 'js-rate-limit-'));
+    let now = BASE_TIME;
+    const limitedApp = await buildApp({
+      logger: false,
+      databaseUrl: `file:${path.join(dir, 'rl.db')}`,
+      jwtSecret: TEST_JWT_SECRET,
+      now: () => now,
+      authRateLimit: { max: 2, windowMs: 60_000 },
+    });
+    try {
+      const a = await call(limitedApp, 'POST', '/api/v1/auth/guest', { body: {} });
+      const b = await call(limitedApp, 'POST', '/api/v1/auth/guest', { body: {} });
+      const c = await call(limitedApp, 'POST', '/api/v1/auth/guest', { body: {} });
+      expect(a.status).toBe(201);
+      expect(b.status).toBe(201);
+      expect(c.status).toBe(429);
+      expect(ApiErrorResponseSchema.parse(c.body).code).toBe('RATE_LIMITED');
+
+      now += 60_001;
+      const afterWindow = await call(limitedApp, 'POST', '/api/v1/auth/guest', { body: {} });
+      expect(afterWindow.status).toBe(201);
+    } finally {
+      await limitedApp.close();
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await removeTempDir(dir, 5_000);
+    }
+  }, 15_000);
 });

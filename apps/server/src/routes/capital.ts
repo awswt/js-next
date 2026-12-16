@@ -197,12 +197,17 @@ export const capitalRoutes: FastifyPluginAsync = async (app) => {
             periodStart,
             now,
           );
+          let hasYield = false;
           for (const [resource, amount] of Object.entries(resources)) {
             if (amount <= 0) continue;
+            hasYield = true;
             totals[resource] = (totals[resource] ?? 0) + amount;
             const rewardType = RESOURCE_REWARD_TYPES[resource];
             if (rewardType) rewardList.push({ type: rewardType, amount });
           }
+          // 仅当有实际整数产出时才推进 lastCollectedAt：避免无产出建筑无效写库，
+          // 且避免累计不足 1 单位时频繁点击收菜把余数进度清零。
+          if (!hasYield) continue;
           await repos.buildings.update(row.id, { lastCollectedAt: now, updatedAt: now });
           collected.push({
             buildingType: row.buildingType as BuildingCollectItem['buildingType'],

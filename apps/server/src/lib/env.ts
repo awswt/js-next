@@ -2,6 +2,7 @@
  * 环境变量解析（仅入口与 seed CLI 使用；测试可直接给 buildApp 传 options）。
  */
 import path from 'node:path';
+import { SERVER_ROOT } from '../config/table-loader.js';
 import type { DbDialect } from '../db/client.js';
 
 export interface ServerEnv {
@@ -13,6 +14,7 @@ export interface ServerEnv {
   jwtTtlSec: number;
   tablesDir: string | undefined;
   heartbeatIntervalMs: number;
+  corsOrigin: string;
 }
 
 const DEV_FALLBACK_JWT_SECRET = 'dev-only-insecure-jwt-secret-change-me';
@@ -31,15 +33,20 @@ export function readServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
   }
   const jwtTtlSec = Number(env.JWT_TTL_SEC ?? 7 * 24 * 60 * 60);
   if (!Number.isInteger(jwtTtlSec) || jwtTtlSec < 60) throw new Error('JWT_TTL_SEC 非法');
+  const heartbeatIntervalMs = Number(env.WS_HEARTBEAT_MS ?? 30_000);
+  if (!Number.isInteger(heartbeatIntervalMs) || heartbeatIntervalMs <= 0) {
+    throw new Error(`WS_HEARTBEAT_MS 非法: ${env.WS_HEARTBEAT_MS}`);
+  }
   return {
     port,
     host: env.HOST ?? '0.0.0.0',
     dbDialect: rawDialect,
-    // 相对路径以 apps/server 为基准（与 @libsql/client 的 file: 相对 cwd 区分开，由 app 统一解析）
-    databaseUrl: env.DATABASE_URL ?? `file:${path.resolve(process.cwd(), 'data/jiangshen.db')}`,
+    // 与 app.ts 保持同一基准：默认 SQLite 文件位于 apps/server/data/jiangshen.db
+    databaseUrl: env.DATABASE_URL ?? `file:${path.resolve(SERVER_ROOT, 'data', 'jiangshen.db')}`,
     jwtSecret,
     jwtTtlSec,
     tablesDir: env.TABLES_DIR,
-    heartbeatIntervalMs: Number(env.WS_HEARTBEAT_MS ?? 30_000),
+    heartbeatIntervalMs,
+    corsOrigin: env.CORS_ORIGIN ?? '*',
   };
 }

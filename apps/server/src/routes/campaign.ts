@@ -21,8 +21,17 @@ import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { appError, parseInput, parseStoredJson } from '../lib/errors.js';
 import { loadPlayerBattleContext } from '../services/battle-context.js';
-import { settlePlayerState } from '../services/player-state.js';
+import { settlePlayerState, utcDateString } from '../services/player-state.js';
 import { applyRewards, mergeRewards, multiplyRewards } from '../services/rewards.js';
+
+function stageOrder(chapter: number, index: number): number {
+  return chapter * 1000 + index;
+}
+
+function nextDailyAttempts(progress: { dailyAttempts: number; updatedAt: number }, now: number, delta: number): number {
+  const base = utcDateString(progress.updatedAt) === utcDateString(now) ? progress.dailyAttempts : 0;
+  return base + delta;
+}
 
 export const campaignRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
@@ -101,7 +110,7 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
         await repos.campaign.update(progress.id, {
           stars: won ? Math.max(progress.stars, battleReport.summary.stars) : progress.stars,
           clearedAt: progress.clearedAt ?? (won ? now : null),
-          dailyAttempts: progress.dailyAttempts + 1,
+          dailyAttempts: nextDailyAttempts(progress, now, 1),
           clears: progress.clears + (won ? 1 : 0),
           updatedAt: now,
         });
@@ -109,7 +118,13 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
 
       if (won) {
         await applyRewards(repos, ctx.tables, auth.playerId, rewards, now);
-        await repos.players.update(auth.playerId, { mainStageId: stage.id });
+        const currentMainStage = player.mainStageId ? ctx.tables.stagesById.get(player.mainStageId) : undefined;
+        const shouldAdvanceMainStage =
+          !currentMainStage ||
+          stageOrder(stage.chapter, stage.index) > stageOrder(currentMainStage.chapter, currentMainStage.index);
+        if (shouldAdvanceMainStage) {
+          await repos.players.update(auth.playerId, { mainStageId: stage.id, updatedAt: now });
+        }
       }
 
       const replayId = randomUUID();
@@ -168,7 +183,7 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
       const rewards = multiplyRewards(stage.clearRewards, count);
       await applyRewards(repos, ctx.tables, auth.playerId, rewards, now);
       await repos.campaign.update(progress.id, {
-        dailyAttempts: progress.dailyAttempts + count,
+        dailyAttempts: nextDailyAttempts(progress, now, count),
         clears: progress.clears + count,
         updatedAt: now,
       });

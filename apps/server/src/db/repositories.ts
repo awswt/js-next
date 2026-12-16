@@ -2,7 +2,7 @@
  * Repository 层：全部数据访问唯一入口（路由/服务不直接写 SQL 或 query builder）。
  * 所有方法均运行在调用方提供的数据库执行器（Database 或事务 tx）上。
  */
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DbExecutor } from './client.js';
 import {
   arenaRankings,
@@ -251,6 +251,10 @@ export function createRepositories(exec: DbExecutor) {
     },
     async update(id: string, patch: EventPatch): Promise<void> {
       await exec.update(playerCityEvents).set(patch).where(eq(playerCityEvents.id, id));
+    },
+    async deleteByIds(ids: readonly string[]): Promise<void> {
+      if (ids.length === 0) return;
+      await exec.delete(playerCityEvents).where(inArray(playerCityEvents.id, [...ids]));
     },
   };
 

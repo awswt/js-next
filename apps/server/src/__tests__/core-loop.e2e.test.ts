@@ -270,7 +270,10 @@ describe('Phase 2 核心闭环（真实 SQLite + /api/v1）', () => {
     expect(collectResult.status).toBe(200);
     const collected = BuildingCollectResponseSchema.parse(collectResult.body);
     expect(collected.resources).toMatchObject({ copper: 420, spirit: 30 });
-    expect(collected.collected).toHaveLength(6);
+    expect(collected.collected).toHaveLength(3);
+    expect(new Set(collected.collected.map((item) => item.buildingType))).toEqual(
+      new Set(['MAIN_HALL', 'BANK', 'SPIRIT_SPRING']),
+    );
     expect(collected.collected.every((item) => item.periodEnd === clock.now())).toBe(true);
     expect(collected.playerState.player.copper).toBe(1920);
     expect(collected.playerState.player.spirit).toBe(130);

@@ -29,6 +29,12 @@ interface SocketLike {
 
 const WS_OPEN = 1;
 const DEFAULT_SUBSCRIBE_CHANNELS: readonly WsChannel[] = ['notifications'];
+const DEFAULT_MAX_CONNECTIONS_PER_PLAYER = 5;
+
+export interface WsHubOptions {
+  /** 单玩家允许同时保持的最大 WebSocket 连接数（超限时踢掉最早连接）。 */
+  maxConnectionsPerPlayer?: number;
+}
 
 export interface WsHub {
   /** 注册 GET /ws 路由（由 app 在装配阶段调用一次）。 */
@@ -76,7 +82,11 @@ function normalizeChannels(channels: readonly WsChannel[]): WsChannel[] {
   return [...new Set(channels)];
 }
 
-export function createWsHub(): WsHub {
+export function createWsHub(options: WsHubOptions = {}): WsHub {
+  const maxPerPlayer =
+    Number.isInteger(options.maxConnectionsPerPlayer) && (options.maxConnectionsPerPlayer ?? 0) > 0
+      ? (options.maxConnectionsPerPlayer as number)
+      : DEFAULT_MAX_CONNECTIONS_PER_PLAYER;
   const clients = new Set<ClientEntry>();
   let runtimeCtx: AppContext | null = null;
 
@@ -225,6 +235,23 @@ export function createWsHub(): WsHub {
             }
           }, heartbeatMs);
           entry.heartbeat.unref?.();
+
+          // 单玩家并发连接数上限保护：超限时平滑关闭最早建立的连接。
+          const samePlayer: ClientEntry[] = [];
+          for (const existing of clients) {
+            if (existing.auth.playerId === auth.playerId) samePlayer.push(existing);
+          }
+          while (samePlayer.length >= maxPerPlayer) {
+            const oldest = samePlayer.shift();
+            if (!oldest) break;
+            cleanup(oldest);
+            try {
+              oldest.socket.close(4009, 'too_many_connections');
+            } catch {
+              // 连接已断开
+            }
+          }
+
           clients.add(entry);
 
           safeSend(entry, {

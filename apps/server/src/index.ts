@@ -13,6 +13,7 @@ async function main(): Promise<void> {
     jwtTtlSec: env.jwtTtlSec,
     tablesDir: env.tablesDir,
     heartbeatIntervalMs: env.heartbeatIntervalMs,
+    corsOrigin: env.corsOrigin,
   });
 
   let closing = false;
