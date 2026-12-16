@@ -1,0 +1,273 @@
+import { useEffect, useState } from 'react';
+import {
+  Clock3,
+  CloudOff,
+  LoaderCircle,
+  Sprout,
+  Trophy,
+} from 'lucide-react';
+import type { BuildingType } from '@js/shared';
+import { BUILDING_TYPE_LABELS } from '@js/shared';
+import { usePlayerStore } from '../../stores/player-store';
+import { useUiStore } from '../../stores/ui-store';
+import {
+  formatCountdown,
+  formatDurationText,
+  formatNumber,
+} from '../../lib/format';
+import { BUILDING_DESCRIPTIONS, BUILDING_ICONS } from '../lib/building-visuals';
+import { ModalHeader } from '../components/ModalChrome';
+import { ResourceAmountChips } from '../components/ResourceChips';
+import { FOCUS_RING, TOUCH_TARGET } from '../lib/styles';
+
+function hasPositiveAmount(amounts: Record<string, number>): boolean {
+  return Object.values(amounts).some((value) => Number.isFinite(value) && value > 0);
+}
+
+export function BuildingModal({ buildingType }: { buildingType: BuildingType }) {
+  const snapshot = usePlayerStore((state) => state.snapshot);
+  const error = usePlayerStore((state) => state.error);
+  const pendingActions = usePlayerStore((state) => state.pendingActions);
+  const collectBuilding = usePlayerStore((state) => state.collectBuilding);
+  const upgradeBuilding = usePlayerStore((state) => state.upgradeBuilding);
+  const fetchState = usePlayerStore((state) => state.fetchState);
+  const closeModal = useUiStore((state) => state.closeModal);
+
+  const building = snapshot?.buildings.find((item) => item.buildingType === buildingType) ?? null;
+  const [now, setNow] = useState(() => Date.now());
+
+  const isUpgrading = building?.isUpgrading ?? false;
+  const finishAt = building?.upgradeFinishAt ?? null;
+  const remainingMs = isUpgrading && finishAt !== null ? Math.max(0, finishAt - now) : 0;
+
+  useEffect(() => {
+    if (!isUpgrading || finishAt === null) {
+      return;
+    }
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [isUpgrading, finishAt]);
+
+  // 到达完工时刻后静默拉取权威快照；若客户端时钟略快于服务端导致尚未完工，下一秒（now 更新）会自动重试。
+  useEffect(() => {
+    if (!isUpgrading || finishAt === null) return;
+    if (finishAt - now > 0) return;
+    const timer = window.setTimeout(() => {
+      void fetchState({ silent: true });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [isUpgrading, finishAt, now, fetchState]);
+
+  const label = BUILDING_TYPE_LABELS[buildingType];
+  const Icon = BUILDING_ICONS[buildingType];
+  const description = BUILDING_DESCRIPTIONS[buildingType];
+
+  if (!building) {
+    return (
+      <div className="flex max-h-[calc(100dvh_-_16px)] min-h-0 w-full flex-col">
+        <ModalHeader
+          eyebrow="浮空主城 · 建筑"
+          title={label}
+          subtitle="建筑详情"
+          icon={<Icon size={20} strokeWidth={1.9} aria-hidden="true" />}
+          onClose={closeModal}
+        />
+        <div className="thin-scroll flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 overflow-y-auto px-4 py-6 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-gold-300/30 bg-ink-950/50 text-gold-300">
+            <CloudOff size={22} strokeWidth={1.8} aria-hidden="true" />
+          </span>
+          <p className="font-display text-base font-semibold text-gold-200">
+            未找到「{label}」的建筑数据
+          </p>
+          <p className="max-w-sm text-xs leading-relaxed text-mist-300">
+            云城可能尚未同步或已离线。请稍后重试，或重新入籍后查看主城建筑。
+          </p>
+          <button
+            type="button"
+            onClick={() => closeModal()}
+            className={`ghost-button mt-1 inline-flex items-center justify-center rounded-xl px-5 text-sm font-semibold ${TOUCH_TARGET} ${FOCUS_RING} transition-transform duration-150 active:scale-[0.97]`}
+          >
+            知道了
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const collecting = Boolean(pendingActions[`collect:${buildingType}`]);
+  const upgradingPending = Boolean(pendingActions[`upgrade:${buildingType}`]);
+  const hasPending = hasPositiveAmount(building.pendingProduction);
+  const copper = snapshot?.player.copper ?? 0;
+  const nextUpgrade = building.nextUpgrade;
+  const copperCost = nextUpgrade?.copperCost ?? 0;
+  const insufficientCopper = nextUpgrade !== null && copper < copperCost;
+  const upgradeLevel = nextUpgrade?.level ?? building.level + 1;
+  const collectDisabled = collecting || !hasPending;
+  const upgradeDisabled =
+    isUpgrading || upgradingPending || nextUpgrade === null || insufficientCopper;
+
+  return (
+    <div className="flex max-h-[calc(100dvh_-_16px)] min-h-0 w-full flex-col">
+      <ModalHeader
+        eyebrow="浮空主城 · 建筑"
+        title={label}
+        badge={
+          <span className="tabular rounded-lg border border-gold-300/40 bg-gold-400/10 px-2 py-0.5 text-[11px] font-semibold leading-none text-gold-200">
+            Lv.{building.level}
+          </span>
+        }
+        subtitle={description}
+        icon={<Icon size={20} strokeWidth={1.9} aria-hidden="true" />}
+        onClose={closeModal}
+      />
+
+      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-3.5">
+        {error ? (
+          <p
+            role="alert"
+            className="mb-2 rounded-xl border border-cinnabar-500/40 bg-cinnabar-600/10 px-2.5 py-2 text-[11px] leading-snug text-cinnabar-400 sm:text-xs"
+          >
+            {error}
+          </p>
+        ) : null}
+
+        <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
+          <div className="flex flex-col gap-2.5">
+            <section className="rounded-xl border border-gold-300/20 bg-ink-950/30 p-2.5">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold tracking-wide text-mist-100">当前产出</h3>
+                <span className="text-[10px] text-mist-500">每小时</span>
+              </div>
+              <ResourceAmountChips
+                amounts={building.productionPerHour}
+                suffix="/时"
+                emptyText="当前无产出"
+              />
+            </section>
+
+            <section className="rounded-xl border border-jade-400/25 bg-jade-700/10 p-2.5">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold tracking-wide text-mist-100">待收产出</h3>
+                {hasPending ? (
+                  <span className="rounded-full border border-jade-400/30 bg-jade-500/10 px-1.5 py-0.5 text-[9px] leading-none text-jade-300">
+                    可收取
+                  </span>
+                ) : null}
+              </div>
+              <ResourceAmountChips
+                amounts={building.pendingProduction}
+                emptyText="暂无可收产出"
+              />
+            </section>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            <section className="rounded-xl border border-gold-300/20 bg-ink-950/30 p-2.5">
+              <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-mist-100">升级信息</h3>
+              {nextUpgrade ? (
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px] sm:text-xs">
+                  <dt className="text-mist-500">目标等级</dt>
+                  <dd className="tabular text-right font-medium text-gold-200">
+                    Lv.{nextUpgrade.level}
+                  </dd>
+                  <dt className="text-mist-500">所需铜钱</dt>
+                  <dd
+                    className={`tabular text-right font-medium ${
+                      insufficientCopper ? 'text-cinnabar-400' : 'text-mist-100'
+                    }`}
+                  >
+                    {formatNumber(nextUpgrade.copperCost)}
+                  </dd>
+                  <dt className="text-mist-500">持有铜钱</dt>
+                  <dd
+                    className={`tabular text-right ${
+                      insufficientCopper ? 'text-cinnabar-400' : 'text-mist-300'
+                    }`}
+                  >
+                    {formatNumber(copper)}
+                  </dd>
+                  <dt className="text-mist-500">升级耗时</dt>
+                  <dd className="tabular text-right text-mist-100">
+                    {formatDurationText(nextUpgrade.timeSec)}
+                  </dd>
+                  {insufficientCopper ? (
+                    <>
+                      <dt className="text-cinnabar-400">铜钱不足</dt>
+                      <dd className="tabular text-right text-cinnabar-400">
+                        还差 {formatNumber(Math.max(0, copperCost - copper))}
+                      </dd>
+                    </>
+                  ) : null}
+                </dl>
+              ) : (
+                <p className="flex items-center gap-1.5 text-xs text-gold-200">
+                  <Trophy size={14} strokeWidth={1.9} aria-hidden="true" />
+                  已达当前上限
+                </p>
+              )}
+            </section>
+
+            {isUpgrading ? (
+              <section className="rounded-xl border border-gold-300/30 bg-gold-400/10 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-gold-200">
+                    <Clock3 size={13} strokeWidth={2} aria-hidden="true" />
+                    升级进行中
+                  </h3>
+                  <span className="tabular text-base font-semibold leading-none text-gold-200 sm:text-lg">
+                    {remainingMs > 0 ? formatCountdown(remainingMs) : '即将完成'}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[10px] leading-snug text-mist-500">
+                  倒计时结束后将自动刷新建筑状态，无需手动操作。
+                </p>
+              </section>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      <div className="shrink-0 border-t border-gold-300/10 bg-ink-950/25 p-2.5 sm:p-3">
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => void collectBuilding(buildingType)}
+            disabled={collectDisabled}
+            aria-busy={collecting}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold tracking-wide disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-150 active:scale-[0.97] ${
+              hasPending && !collecting
+                ? 'jade-button shadow-[0_0_18px_rgba(63,165,142,0.18)]'
+                : 'ghost-button'
+            }`}
+          >
+            {collecting ? (
+              <LoaderCircle size={15} strokeWidth={2} aria-hidden="true" className="animate-spin" />
+            ) : (
+              <Sprout size={15} strokeWidth={2} aria-hidden="true" />
+            )}
+            {collecting ? '收取中…' : '收取产出'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void upgradeBuilding(buildingType)}
+            disabled={upgradeDisabled}
+            aria-busy={upgradingPending && !isUpgrading}
+            className={`ghost-button inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold tracking-wide disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-150 active:scale-[0.97] ${
+              nextUpgrade && !insufficientCopper && !isUpgrading
+                ? 'border-gold-300/50 text-gold-200'
+                : 'border-gold-300/20'
+            }`}
+          >
+            {upgradingPending && !isUpgrading ? (
+              <LoaderCircle size={15} strokeWidth={2} aria-hidden="true" className="animate-spin" />
+            ) : null}
+            {nextUpgrade ? `升级至 Lv.${upgradeLevel}` : '已达当前上限'}
+          </button>
+        </div>
+
+      </div>
+    </div>
+  );
+}

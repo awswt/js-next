@@ -1,0 +1,258 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import {
+  AdditiveBlending,
+  Color,
+  DoubleSide,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  ShaderMaterial,
+} from 'three';
+import type { CityEventState, CityEventType } from '@js/shared';
+import {
+  createEventModel,
+  createProceduralMaterials,
+  type ProceduralMaterials,
+} from '../../assets/procedural-meshes';
+import { isDragGestureActive } from './CameraRig';
+import { registerBubbleAnchor, unregisterBubbleAnchor } from './bubble-registry';
+import { interactWithCityEvent } from './event-actions';
+import { GROUND_Y } from './layout';
+import { EVENT_PILLAR_FRAGMENT, EVENT_PILLAR_VERTEX } from './shaders';
+
+export interface CityEventNodeProps {
+  event: CityEventState;
+}
+
+interface EventVisual {
+  /** 地面光环/光柱主色（sRGB 十六进制，用于加色 MeshBasicMaterial） */
+  accent: string;
+  /** 光柱 HDR 线性色（在 composer ACES + Bloom 下发光） */
+  pillarRgb: readonly [number, number, number];
+  ringRadius: number;
+  pillarHeight: number;
+  pillarOpacity: number;
+  /** 上下浮动振幅与频率 */
+  amplitude: number;
+  speed: number;
+  phase: number;
+  /** 轻微自转（rad/s）；为 0 时改为左右轻摆 */
+  spin: number;
+  sway: number;
+  lift: number;
+  actionLabel: string;
+  actionClass: string;
+}
+
+export const EVENT_VISUALS: Record<CityEventType, EventVisual> = {
+  TREASURE: {
+    accent: '#ffd166',
+    pillarRgb: [1.45, 0.95, 0.38],
+    ringRadius: 1.15,
+    pillarHeight: 2.6,
+    pillarOpacity: 0.5,
+    amplitude: 0.06,
+    speed: 1.7,
+    phase: 0.6,
+    spin: 0,
+    sway: 0.14,
+    lift: 0.05,
+    actionLabel: '开启宝箱',
+    actionClass: 'border-amber-200/80 from-amber-500 to-amber-700 text-amber-50',
+  },
+  ORE: {
+    accent: '#6fe3ff',
+    pillarRgb: [0.32, 1.0, 1.55],
+    ringRadius: 1.2,
+    pillarHeight: 3.2,
+    pillarOpacity: 0.46,
+    amplitude: 0.075,
+    speed: 1.25,
+    phase: 1.9,
+    spin: 0.28,
+    sway: 0,
+    lift: 0.07,
+    actionLabel: '采集灵矿',
+    actionClass: 'border-cyan-200/80 from-cyan-500 to-sky-700 text-cyan-50',
+  },
+  BEAST: {
+    accent: '#ff8a5c',
+    pillarRgb: [1.65, 0.5, 0.3],
+    ringRadius: 1.55,
+    pillarHeight: 3.8,
+    pillarOpacity: 0.42,
+    amplitude: 0.1,
+    speed: 2.1,
+    phase: 3.1,
+    spin: 0,
+    sway: 0.22,
+    lift: 0.1,
+    actionLabel: '迎战灵兽',
+    actionClass: 'border-rose-200/80 from-rose-500 to-red-700 text-rose-50',
+  },
+};
+
+/**
+ * 浮空岛动态事件节点（宝箱 / 灵矿 / 灵兽）。
+ * - 模型几何体来自共享缓存；节点只自建并释放自己的材质
+ * - 浮动/自转/光环脉动/光柱全部在 useFrame 里直接改 ref 与 uniforms
+ * - 3D 点击（含透明放大命中球）或 DOM 气泡按钮（world-bubbles）触发权威服务端交互
+ * - 本节点只注册气泡锚点世界坐标，不直接渲染 DOM
+ */
+export function CityEventNode({ event }: CityEventNodeProps) {
+  const eventType = event.eventType;
+  const visual = EVENT_VISUALS[eventType];
+  const model = useMemo(() => createEventModel(eventType), [eventType]);
+
+  const materialsRef = useRef<ProceduralMaterials | null>(null);
+  if (materialsRef.current === null) {
+    materialsRef.current = createProceduralMaterials();
+  }
+  const materials = materialsRef.current;
+
+  const pillarUniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uColor: { value: new Color().setRGB(visual.pillarRgb[0], visual.pillarRgb[1], visual.pillarRgb[2]) },
+      uOpacity: { value: visual.pillarOpacity },
+    }),
+    [visual],
+  );
+
+  const pillarMaterial = useMemo(
+    () =>
+      new ShaderMaterial({
+        uniforms: pillarUniforms,
+        vertexShader: EVENT_PILLAR_VERTEX,
+        fragmentShader: EVENT_PILLAR_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        side: DoubleSide,
+      }),
+    [pillarUniforms],
+  );
+
+  // StrictMode 安全：延迟释放，若已重新挂载则取消
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    const owned = materials;
+    const shader = pillarMaterial;
+    return () => {
+      aliveRef.current = false;
+      window.setTimeout(() => {
+        if (aliveRef.current) return;
+        owned.base.dispose();
+        owned.glow.dispose();
+        shader.dispose();
+      }, 0);
+    };
+  }, [materials, pillarMaterial]);
+
+  const floatRef = useRef<Group>(null);
+  const ringRef = useRef<Mesh>(null);
+  const ringMatRef = useRef<MeshBasicMaterial>(null);
+
+  const modelHeight = useMemo(() => {
+    const baseTop = model.base.boundingBox?.max.y ?? 1.2;
+    const glowTop = model.glow.boundingBox?.max.y ?? 0;
+    return Math.max(baseTop, glowTop);
+  }, [model]);
+
+  const hitCenterY = modelHeight * 0.42;
+  const hitRadius = Math.max(1.05, modelHeight * 0.58);
+  const bubbleY = modelHeight + 0.72;
+  const bubbleId = `event:${event.id}`;
+
+  // 把气泡锚点的世界坐标交给注册表（DOM 气泡由 BubbleProjector 每帧投影定位）
+  useEffect(() => {
+    if (event.status !== 'ACTIVE') return undefined;
+    registerBubbleAnchor(bubbleId, [event.posX, GROUND_Y + bubbleY, event.posZ]);
+    return () => unregisterBubbleAnchor(bubbleId);
+  }, [bubbleId, event.status, event.posX, event.posZ, bubbleY]);
+
+  useFrame((state, delta) => {
+    const t = state.clock.elapsedTime;
+    pillarUniforms.uTime.value = t;
+    pillarUniforms.uOpacity.value = visual.pillarOpacity + Math.sin(t * 1.8 + visual.phase) * 0.08;
+
+    const float = floatRef.current;
+    if (float) {
+      float.position.y = visual.lift + Math.sin(t * visual.speed + visual.phase) * visual.amplitude;
+      if (visual.spin !== 0) {
+        float.rotation.y += delta * visual.spin;
+      } else {
+        float.rotation.y = Math.sin(t * visual.speed * 0.55 + visual.phase) * visual.sway;
+      }
+    }
+
+    const ring = ringRef.current;
+    if (ring) {
+      ring.rotation.z += delta * 0.4;
+      const wave = Math.sin(t * 2.4 + visual.phase);
+      ring.scale.setScalar(1 + wave * 0.07);
+      const ringMat = ringMatRef.current;
+      if (ringMat) ringMat.opacity = 0.68 + wave * 0.22;
+    }
+  });
+
+  // 父级已过滤 ACTIVE；这里再做一次防御（hooks 之后返回 null，保持 hooks 调用顺序稳定）
+  if (event.status !== 'ACTIVE') return null;
+
+  const handleModelClick = (clickEvent: ThreeEvent<MouseEvent>): void => {
+    if (clickEvent.delta > 8 || isDragGestureActive()) return;
+    clickEvent.stopPropagation();
+    void interactWithCityEvent(event);
+  };
+
+  return (
+    <group position={[event.posX, GROUND_Y, event.posZ]} name={`event-${eventType}`}>
+      {/* 底部加色光环 */}
+      <mesh ref={ringRef} position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+        <ringGeometry args={[visual.ringRadius * 0.62, visual.ringRadius, 48]} />
+        <meshBasicMaterial
+          ref={ringMatRef}
+          color={visual.accent}
+          transparent
+          opacity={0.75}
+          blending={AdditiveBlending}
+          depthWrite={false}
+          side={DoubleSide}
+          toneMapped={false}
+          fog={false}
+        />
+      </mesh>
+
+      {/* 柔光光柱：向上渐隐，加色混合 */}
+      <mesh
+        position={[0, visual.pillarHeight * 0.5 + 0.03, 0]}
+        material={pillarMaterial}
+        renderOrder={3}
+      >
+        <cylinderGeometry
+          args={[visual.ringRadius * 0.6, visual.ringRadius * 0.94, visual.pillarHeight, 24, 1, true]}
+        />
+      </mesh>
+
+      {/* 浮动 + 自转的模型组；整组可点，命中球放大触控面积 */}
+      <group
+        ref={floatRef}
+        position={[0, visual.lift, 0]}
+        onClick={handleModelClick}
+        name={`event-model-${eventType}`}
+      >
+        <mesh geometry={model.base} material={materials.base} castShadow receiveShadow />
+        <mesh geometry={model.glow} material={materials.glow} />
+        <mesh position={[0, hitCenterY, 0]}>
+          <sphereGeometry args={[hitRadius, 12, 8]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} fog={false} />
+        </mesh>
+      </group>
+
+    </group>
+  );
+}
+
+export default CityEventNode;
