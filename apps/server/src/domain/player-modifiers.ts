@@ -1,0 +1,280 @@
+/**
+ * 玩家养成修正聚合（建筑效果 / 科技 / 星灵 / 装备 / 护符）。
+ *
+ * 所有数值均来自配置表，不硬编码平衡参数：
+ * - 建筑效果 effects.value 为当前等级最终值；百分比类以百分数计（2 = +2%）。
+ * - 科技加成 = 等级 × valuePerLevel；百分比类以百分数计，RAGE_START 为怒气点数。
+ * - 星灵取当前节点等级对应 levels[level-1].bonuses（最终值，不累加低等级）。
+ */
+import { z } from 'zod';
+import {
+  DEPLOY_SLOTS_HARD_CAP,
+  computeHeroStats,
+  type BuildingLevel,
+  type ComputedStats,
+  type PercentageModifiers,
+  type StatBonus,
+  type TechBonusKind,
+} from '@js/shared';
+import type { LoadedTables } from '../config/table-loader.js';
+import type { PlayerBuildingRow, PlayerHeroRow, PlayerTechSpiritRow } from '../db/schema.js';
+import { parseStoredJson } from '../lib/errors.js';
+
+export interface TechSpiritState {
+  techLevels: Record<string, number>;
+  starSpiritNodes: Record<string, number>;
+}
+
+export const LevelMapSchema = z.record(z.string(), z.number().int().min(0));
+const TechSpiritRowSchema = z
+  .object({
+    techLevelsJson: z.string(),
+    starSpiritNodesJson: z.string(),
+  })
+  .passthrough();
+
+export function emptyTechSpiritState(): TechSpiritState {
+  return { techLevels: {}, starSpiritNodes: {} };
+}
+
+export function parseTechSpiritRow(row: PlayerTechSpiritRow | null): TechSpiritState {
+  if (!row) return emptyTechSpiritState();
+  const raw = parseStoredJson(TechSpiritRowSchema, JSON.stringify(row), 'player_tech_spirit');
+  const techLevels: Record<string, number> = {};
+  const starSpiritNodes: Record<string, number> = {};
+  try {
+    const parsed = JSON.parse(raw.techLevelsJson) as unknown;
+    const result = LevelMapSchema.safeParse(parsed);
+    if (result.success) Object.assign(techLevels, result.data);
+  } catch {
+    // 损坏的可选养成字段按未研习处理，不阻断主流程
+  }
+  try {
+    const parsed = JSON.parse(raw.starSpiritNodesJson) as unknown;
+    const result = LevelMapSchema.safeParse(parsed);
+    if (result.success) Object.assign(starSpiritNodes, result.data);
+  } catch {
+    // 同上
+  }
+  return { techLevels, starSpiritNodes };
+}
+
+export interface BuildingEffectSummary {
+  maxBuildingLevel: number | null;
+  maxHeroLevel: number | null;
+  deploySlots: number;
+  armyAtkPct: number;
+  armyDefPct: number;
+  armyHpPct: number;
+  equipEnhancePct: number;
+  recruitDiscountPct: number;
+}
+
+export function getBuildingLevelDefinition(
+  tables: LoadedTables,
+  buildingType: string,
+  level: number,
+): BuildingLevel | null {
+  const building = tables.buildingsByType.get(buildingType as never);
+  if (!building || !Number.isInteger(level) || level < 1 || level > building.maxLevel) return null;
+  return building.levels[level - 1] ?? null;
+}
+
+export function summarizeBuildingEffects(
+  tables: LoadedTables,
+  buildings: readonly PlayerBuildingRow[],
+): BuildingEffectSummary {
+  let maxBuildingLevel: number | null = null;
+  let maxHeroLevel: number | null = null;
+  let deploySlotsRaw = 0;
+  let armyAtkPct = 0;
+  let armyDefPct = 0;
+  let armyHpPct = 0;
+  let equipEnhancePct = 0;
+  let recruitDiscountPct = 0;
+
+  for (const row of buildings) {
+    const def = getBuildingLevelDefinition(tables, row.buildingType, row.level);
+    if (!def) continue;
+    for (const effect of def.effects) {
+      switch (effect.kind) {
+        case 'MAX_BUILDING_LEVEL':
+          maxBuildingLevel = Math.max(maxBuildingLevel ?? 0, Math.floor(effect.value));
+          break;
+        case 'MAX_HERO_LEVEL':
+          maxHeroLevel = Math.max(maxHeroLevel ?? 0, Math.floor(effect.value));
+          break;
+        case 'DEPLOY_SLOTS':
+          deploySlotsRaw = Math.max(deploySlotsRaw, Math.floor(effect.value));
+          break;
+        case 'ARMY_ATK_PCT':
+          armyAtkPct += effect.value;
+          break;
+        case 'ARMY_DEF_PCT':
+          armyDefPct += effect.value;
+          break;
+        case 'ARMY_HP_PCT':
+          armyHpPct += effect.value;
+          break;
+        case 'EQUIP_ENHANCE_PCT':
+          equipEnhancePct += effect.value;
+          break;
+        case 'RECRUIT_DISCOUNT_PCT':
+          recruitDiscountPct += effect.value;
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
+  const deploySlots = Math.min(
+    DEPLOY_SLOTS_HARD_CAP,
+    Math.max(1, deploySlotsRaw > 0 ? deploySlotsRaw : 3),
+  );
+
+  return {
+    maxBuildingLevel,
+    maxHeroLevel,
+    deploySlots,
+    armyAtkPct,
+    armyDefPct,
+    armyHpPct,
+    equipEnhancePct,
+    recruitDiscountPct,
+  };
+}
+
+export function getTechLevel(tables: LoadedTables, techLevels: Record<string, number>, techId: string): number {
+  const tech = tables.techById.get(techId);
+  if (!tech) return 0;
+  const raw = techLevels[techId] ?? 0;
+  if (!Number.isFinite(raw)) return 0;
+  return Math.min(tech.maxLevel, Math.max(0, Math.floor(raw)));
+}
+
+/** 某类科技加成合计（百分比类返回百分点，RAGE_START 返回点数）。 */
+export function sumTechBonus(tables: LoadedTables, techLevels: Record<string, number>, kind: TechBonusKind): number {
+  let total = 0;
+  for (const tech of tables.techTree) {
+    if (tech.bonusKind !== kind) continue;
+    const level = getTechLevel(tables, techLevels, tech.id);
+    total += level * tech.valuePerLevel;
+  }
+  return total;
+}
+
+export function getProductionMultiplier(
+  tables: LoadedTables,
+  techLevels: Record<string, number>,
+  resource: string,
+): number {
+  let pct = 0;
+  if (resource === 'copper') pct = sumTechBonus(tables, techLevels, 'COPPER_PRODUCTION_PCT');
+  else if (resource === 'spirit') pct = sumTechBonus(tables, techLevels, 'SPIRIT_PRODUCTION_PCT');
+  else return 1;
+  return Math.max(0, 1 + pct / 100);
+}
+
+export function parseEquipmentJson(raw: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    // 损坏的装备字段按空装备处理
+  }
+  return {};
+}
+
+export interface PlayerModifierSet {
+  tables: LoadedTables;
+  buildingEffects: BuildingEffectSummary;
+  techSpirit: TechSpiritState;
+  percentage: PercentageModifiers;
+}
+
+export function buildPlayerModifierSet(
+  tables: LoadedTables,
+  buildings: readonly PlayerBuildingRow[],
+  techSpirit: TechSpiritState,
+): PlayerModifierSet {
+  const buildingEffects = summarizeBuildingEffects(tables, buildings);
+  const techLevels = techSpirit.techLevels;
+  const percentage: PercentageModifiers = {
+    hpPct: (buildingEffects.armyHpPct + sumTechBonus(tables, techLevels, 'ARMY_HP_PCT')) / 100,
+    atkPct: (buildingEffects.armyAtkPct + sumTechBonus(tables, techLevels, 'ARMY_ATK_PCT')) / 100,
+    defPct: (buildingEffects.armyDefPct + sumTechBonus(tables, techLevels, 'ARMY_DEF_PCT')) / 100,
+    critRateBonus: sumTechBonus(tables, techLevels, 'CRIT_RATE_PCT') / 100,
+    initRage: sumTechBonus(tables, techLevels, 'RAGE_START'),
+  };
+  return { tables, buildingEffects, techSpirit, percentage };
+}
+
+function itemBonuses(tables: LoadedTables, itemId: string, enhanceLevel = 0): StatBonus[] {
+  const item = tables.itemsById.get(itemId);
+  if (!item) return [];
+  const level = Number.isFinite(enhanceLevel) ? Math.max(0, Math.floor(enhanceLevel)) : 0;
+  const factor = 1 + (item.enhanceGrowthPct / 100) * level;
+  return item.bonuses.map((bonus) => ({ stat: bonus.stat, value: bonus.value * factor }));
+}
+
+export function collectHeroEquipmentBonuses(heroRow: PlayerHeroRow, tables: LoadedTables): StatBonus[] {
+  const bonuses: StatBonus[] = [];
+  const equipment = parseEquipmentJson(heroRow.equipmentJson);
+  for (const raw of Object.values(equipment)) {
+    if (typeof raw === 'string') {
+      bonuses.push(...itemBonuses(tables, raw, 0));
+      continue;
+    }
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      const record = raw as Record<string, unknown>;
+      if (typeof record.itemId === 'string') {
+        const enhance = typeof record.enhanceLevel === 'number' ? record.enhanceLevel : 0;
+        bonuses.push(...itemBonuses(tables, record.itemId, enhance));
+      }
+    }
+  }
+  if (heroRow.amuletId) bonuses.push(...itemBonuses(tables, heroRow.amuletId, 0));
+  return bonuses;
+}
+
+export function collectStarSpiritBonuses(
+  heroRow: PlayerHeroRow,
+  tables: LoadedTables,
+  starSpiritNodes: Record<string, number>,
+): StatBonus[] {
+  const bonuses: StatBonus[] = [];
+  for (const [spiritId, rawLevel] of Object.entries(starSpiritNodes)) {
+    const spirit = tables.starSpiritsById.get(spiritId);
+    if (!spirit) continue;
+    if (spirit.scope === 'MAIN_HERO' && !heroRow.isMainHero) continue;
+    const level = Math.min(spirit.maxLevel, Math.max(0, Math.floor(rawLevel)));
+    if (level <= 0) continue;
+    const levelDef = spirit.levels[level - 1];
+    if (!levelDef) continue;
+    for (const bonus of levelDef.bonuses) bonuses.push({ stat: bonus.stat, value: bonus.value });
+  }
+  return bonuses;
+}
+
+export function computeHeroStatsForRow(
+  heroRow: PlayerHeroRow,
+  tables: LoadedTables,
+  mods: Pick<PlayerModifierSet, 'percentage' | 'techSpirit'>,
+): ComputedStats {
+  const hero = tables.heroesById.get(heroRow.templateId);
+  if (!hero) throw new Error(`玩家武将 ${heroRow.id} 引用了不存在的配置模板 ${heroRow.templateId}`);
+  const equipmentBonuses: StatBonus[] = [
+    ...collectHeroEquipmentBonuses(heroRow, tables),
+    ...collectStarSpiritBonuses(heroRow, tables, mods.techSpirit.starSpiritNodes),
+  ];
+  return computeHeroStats({
+    hero,
+    level: Math.max(1, Math.floor(heroRow.level)),
+    star: Math.max(1, Math.floor(heroRow.star)),
+    equipmentBonuses,
+    percentageBonuses: mods.percentage,
+  });
+}

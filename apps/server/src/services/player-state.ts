@@ -1,0 +1,387 @@
+/**
+ * 玩家状态快照与惰性结算。
+ *
+ * GET /player/state 以及所有写操作都会先调用 settlePlayerState：
+ * - 体力按 5 分钟恢复 1 点，保留未满周期的余数锚点；
+ * - 到点的建筑升级自动完成（一次只排一级）；
+ * - 过期岛屿事件标记 EXPIRED，并补足至 3 个 ACTIVE；
+ * - 按当前建筑/科技/星灵/装备修正重算每名武将属性与上阵战力。
+ * 该函数必须在 withTransaction 中调用。
+ */
+import {
+  CITY_EVENT_TARGET_ACTIVE,
+  calcBuildingUpgradeCost,
+  calcOfflineProduction,
+  calcStaminaRecovery,
+  computeCombatPower,
+  type BuildingState,
+  type CityEventState,
+  type ComputedStats,
+  type FormationSlot,
+  type HeroState,
+  type InventoryItemState,
+  type PlayerStateResponse,
+} from '@js/shared';
+import type { LoadedTables } from '../config/table-loader.js';
+import type { DatabaseHandle } from '../db/client.js';
+import {
+  createRepositories,
+  type Repositories,
+} from '../db/repositories.js';
+import type {
+  PlayerBuildingRow,
+  PlayerCampaignRow,
+  PlayerCityEventRow,
+  PlayerFormationRow,
+  PlayerHeroRow,
+  PlayerInventoryRow,
+  PlayerRow,
+} from '../db/schema.js';
+import { buildCityEventWave, toCityEventState } from '../domain/city-events.js';
+import {
+  buildPlayerModifierSet,
+  computeHeroStatsForRow,
+  getBuildingLevelDefinition,
+  getProductionMultiplier,
+  parseTechSpiritRow,
+  type PlayerModifierSet,
+  type TechSpiritState,
+} from '../domain/player-modifiers.js';
+import { appError, parseStoredJson } from '../lib/errors.js';
+import { z } from 'zod';
+
+export const MS_PER_DAY = 86_400_000;
+
+export function utcDateString(nowMs: number): string {
+  return new Date(nowMs).toISOString().slice(0, 10);
+}
+
+export function isYesterday(previousDate: string | null, nowMs: number): boolean {
+  if (!previousDate) return false;
+  return previousDate === utcDateString(nowMs - MS_PER_DAY);
+}
+
+const ExtraStatsSchema = z.record(z.string(), z.unknown());
+
+function parseExtraStats(raw: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    const result = ExtraStatsSchema.safeParse(parsed);
+    return result.success ? result.data : {};
+  } catch {
+    return {};
+  }
+}
+
+export function formationFromRow(row: PlayerFormationRow | null): FormationSlot[] {
+  if (!row) return [];
+  const slots: string[] = [
+    row.slot0,
+    row.slot1,
+    row.slot2,
+    row.slot3,
+    row.slot4,
+    row.slot5,
+    row.slot6,
+    row.slot7,
+    row.slot8,
+  ].map((value) => value ?? '');
+  const result: FormationSlot[] = [];
+  for (let slot = 0; slot < slots.length; slot += 1) {
+    const heroId = slots[slot];
+    if (heroId) result.push({ slot, heroId });
+  }
+  return result;
+}
+
+export function formationSlotsToArray(row: PlayerFormationRow | null): (string | null)[] {
+  if (!row) return new Array<string | null>(9).fill(null);
+  return [row.slot0, row.slot1, row.slot2, row.slot3, row.slot4, row.slot5, row.slot6, row.slot7, row.slot8];
+}
+
+export interface ComputedPlayerRoster {
+  heroStates: HeroState[];
+  statsByHeroId: Map<string, ComputedStats>;
+  formation: FormationSlot[];
+  combatPower: number;
+  mods: PlayerModifierSet;
+  techSpirit: TechSpiritState;
+}
+
+/** 纯计算：基于已加载的武将行与阵位，产出 HeroState 列表、战力与修正集合。 */
+export function computeRoster(
+  tables: LoadedTables,
+  buildingRows: readonly PlayerBuildingRow[],
+  techSpirit: TechSpiritState,
+  heroRows: readonly PlayerHeroRow[],
+  formationRow: PlayerFormationRow | null,
+): ComputedPlayerRoster {
+  const mods = buildPlayerModifierSet(tables, buildingRows, techSpirit);
+  const heroStates: HeroState[] = [];
+  const statsByHeroId = new Map<string, ComputedStats>();
+  const heroById = new Map<string, PlayerHeroRow>();
+
+  for (const heroRow of heroRows) {
+    heroById.set(heroRow.id, heroRow);
+    const heroDef = tables.heroesById.get(heroRow.templateId);
+    if (!heroDef) {
+      throw appError('INTERNAL_ERROR', `玩家武将引用了不存在的配置模板: ${heroRow.templateId}`);
+    }
+    const stats = computeHeroStatsForRow(heroRow, tables, mods);
+    statsByHeroId.set(heroRow.id, stats);
+    let equipment: Record<string, unknown> = {};
+    try {
+      const parsed = JSON.parse(heroRow.equipmentJson) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        equipment = parsed as Record<string, unknown>;
+      }
+    } catch {
+      equipment = {};
+    }
+    heroStates.push({
+      id: heroRow.id,
+      templateId: heroRow.templateId,
+      name: heroDef.name,
+      title: heroDef.title,
+      quality: heroDef.quality,
+      faction: heroDef.faction,
+      heroClass: heroDef.heroClass,
+      level: heroRow.level,
+      star: heroRow.star,
+      exp: heroRow.exp,
+      isMainHero: heroRow.isMainHero,
+      equipment,
+      amuletId: heroRow.amuletId,
+      skillIds: [...heroDef.skillIds],
+      stats,
+    });
+  }
+
+  const formation = formationFromRow(formationRow).filter((slot) => heroById.has(slot.heroId));
+  const formedStats = formation
+    .map((slot) => statsByHeroId.get(slot.heroId))
+    .filter((stats): stats is ComputedStats => stats !== undefined);
+  const combatPower = formedStats.length > 0 ? computeCombatPower(formedStats) : 0;
+  return { heroStates, statsByHeroId, formation, combatPower, mods, techSpirit };
+}
+
+export function pendingProductionForBuilding(
+  tables: LoadedTables,
+  techLevels: Record<string, number>,
+  productionPerHour: Readonly<Record<string, number>>,
+  lastCollectedAt: number,
+  now: number,
+): Record<string, number> {
+  const pending: Record<string, number> = {};
+  for (const [resource, rate] of Object.entries(productionPerHour)) {
+    if (!Number.isFinite(rate) || rate <= 0) continue;
+    const result = calcOfflineProduction(
+      {
+        productionPerHour: { [resource]: rate },
+        lastCollectedAt,
+        multiplier: getProductionMultiplier(tables, techLevels, resource),
+      },
+      now,
+    );
+    const amount = result.resources[resource] ?? 0;
+    if (amount > 0) pending[resource] = amount;
+  }
+  return pending;
+}
+
+export function toBuildingState(
+  tables: LoadedTables,
+  techLevels: Record<string, number>,
+  row: PlayerBuildingRow,
+  now: number,
+): BuildingState {
+  const building = tables.buildingsByType.get(row.buildingType as never);
+  const def = getBuildingLevelDefinition(tables, row.buildingType, row.level);
+  if (!building || !def) {
+    throw appError('INTERNAL_ERROR', `玩家建筑引用了不存在的配置: ${row.buildingType} Lv.${row.level}`);
+  }
+  const productionPerHour = { ...def.productionPerHour };
+  return {
+    id: row.id,
+    buildingType: row.buildingType as BuildingState['buildingType'],
+    level: row.level,
+    lastCollectedAt: row.lastCollectedAt,
+    upgradeFinishAt: row.upgradeFinishAt,
+    productionPerHour,
+    pendingProduction: pendingProductionForBuilding(tables, techLevels, productionPerHour, row.lastCollectedAt, now),
+    isUpgrading: row.upgradeFinishAt !== null,
+    nextUpgrade:
+      row.level < building.maxLevel
+        ? (() => {
+            const cost = calcBuildingUpgradeCost(building, row.level + 1);
+            return { level: cost.level, copperCost: cost.copperCost, timeSec: cost.timeSec };
+          })()
+        : null,
+  };
+}
+
+function toInventoryState(row: PlayerInventoryRow): InventoryItemState {
+  return {
+    id: row.id,
+    itemId: row.itemId,
+    quantity: row.quantity,
+    enhanceLevel: row.enhanceLevel,
+    extraStats: parseExtraStats(row.extraStatsJson),
+  };
+}
+
+export function toCampaignProgress(row: PlayerCampaignRow): PlayerStateResponse['campaign'][number] {
+  return {
+    stageId: row.stageId,
+    stars: row.stars,
+    clearedAt: row.clearedAt,
+    dailyAttempts: row.dailyAttempts,
+    clears: row.clears,
+  };
+}
+
+export function toPlayerProfile(
+  player: PlayerRow,
+  stamina: number,
+  lastStaminaAt: number,
+  nextStaminaAt: number | null,
+  checkedInToday: boolean,
+): PlayerStateResponse['player'] {
+  return {
+    id: player.id,
+    userId: player.userId,
+    name: player.name,
+    level: player.level,
+    exp: player.exp,
+    vipLevel: player.vipLevel,
+    copper: player.copper,
+    gold: player.gold,
+    spirit: player.spirit,
+    stamina,
+    maxStamina: player.maxStamina,
+    friendship: player.friendship,
+    combatPower: player.combatPower,
+    lastStaminaAt,
+    nextStaminaAt,
+    checkedInToday,
+    checkinStreak: player.checkinStreak,
+    lastCheckinDate: player.lastCheckinDate,
+    mainStageId: player.mainStageId,
+    createdAt: player.createdAt,
+    updatedAt: player.updatedAt,
+  };
+}
+
+/**
+ * 惰性结算并返回完整玩家状态；所有落库更新均发生在调用方事务中。
+ */
+export async function settlePlayerState(
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  now: number,
+): Promise<PlayerStateResponse> {
+  let player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+
+  const patch: Partial<typeof player> = {};
+  const techSpiritRow = await repos.techSpirit.findByPlayerId(playerId);
+  const techSpirit = parseTechSpiritRow(techSpiritRow);
+
+  // 1) 体力恢复
+  const staminaResult = calcStaminaRecovery(player.stamina, player.maxStamina, player.lastStaminaAt, now);
+  if (staminaResult.stamina !== player.stamina) {
+    patch.stamina = staminaResult.stamina;
+    // 体力未满时保留恢复周期的余数锚点；达到上限时无需把锚点改写为 now（避免满体力空转写库），
+    // 下次消耗粮草时由业务路由把锚点重置为消耗时刻。
+    if (staminaResult.stamina < player.maxStamina && staminaResult.lastAtMs !== player.lastStaminaAt) {
+      patch.lastStaminaAt = staminaResult.lastAtMs;
+    }
+  }
+
+  // 2) 建筑升级完工
+  let buildings = await repos.buildings.listByPlayer(playerId);
+  for (let i = 0; i < buildings.length; i += 1) {
+    const row = buildings[i];
+    if (!row || row.upgradeFinishAt === null || row.upgradeFinishAt > now) continue;
+    const buildingDef = tables.buildingsByType.get(row.buildingType as never);
+    if (!buildingDef) continue;
+    const nextLevel = Math.min(buildingDef.maxLevel, row.level + 1);
+    const finished: PlayerBuildingRow = { ...row, level: nextLevel, upgradeFinishAt: null, updatedAt: now };
+    await repos.buildings.update(row.id, { level: nextLevel, upgradeFinishAt: null, updatedAt: now });
+    buildings[i] = finished;
+  }
+
+  // 3) 事件过期与按波次刷新：完成后不立即补刷，避免零成本无限领取奖励。
+  let events: PlayerCityEventRow[] = await repos.events.listByPlayer(playerId);
+  let eventsChanged = false;
+  for (let i = 0; i < events.length; i += 1) {
+    const event = events[i];
+    if (!event || event.status !== 'ACTIVE' || event.expiresAt > now) continue;
+    await repos.events.update(event.id, { status: 'EXPIRED', finishedAt: now });
+    events[i] = { ...event, status: 'EXPIRED', finishedAt: now };
+    eventsChanged = true;
+  }
+  const hasActiveEvents = events.some((event) => event.status === 'ACTIVE');
+  const latestExpiresAt = events.reduce((max, event) => Math.max(max, event.expiresAt), 0);
+  const waveDue = events.length === 0 || latestExpiresAt <= now;
+  if (!hasActiveEvents && waveDue) {
+    const waveIndex = Math.floor(events.length / CITY_EVENT_TARGET_ACTIVE);
+    const rowsToAdd = buildCityEventWave(playerId, waveIndex, now, tables);
+    await repos.events.createMany(rowsToAdd);
+    eventsChanged = true;
+  }
+  if (eventsChanged) {
+    events = await repos.events.listByPlayer(playerId);
+  }
+
+  // 4) 武将属性与战力
+  const heroRows = await repos.heroes.listByPlayer(playerId);
+  const formationRow = await repos.formations.findByPlayerId(playerId);
+  const roster = computeRoster(tables, buildings, techSpirit, heroRows, formationRow);
+  if (roster.combatPower !== player.combatPower) patch.combatPower = roster.combatPower;
+
+  if (Object.keys(patch).length > 0) {
+    patch.updatedAt = now;
+    await repos.players.update(playerId, patch);
+    const refreshed = await repos.players.findById(playerId);
+    if (refreshed) player = refreshed;
+  }
+
+  const inventoryRows = await repos.inventory.listByPlayer(playerId);
+  const campaignRows = await repos.campaign.listByPlayer(playerId);
+  const today = utcDateString(now);
+
+  const eventsState: CityEventState[] = events.map((event) => toCityEventState(event));
+  const buildingStates = buildings.map((row) => toBuildingState(tables, techSpirit.techLevels, row, now));
+
+  return {
+    player: toPlayerProfile(
+      player,
+      staminaResult.stamina,
+      staminaResult.lastAtMs,
+      staminaResult.nextRecoveryAt,
+      player.lastCheckinDate === today,
+    ),
+    buildings: buildingStates,
+    heroes: roster.heroStates,
+    formation: roster.formation,
+    inventory: inventoryRows.map(toInventoryState),
+    events: eventsState,
+    campaign: campaignRows.map(toCampaignProgress),
+    techSpirit: {
+      techLevels: { ...techSpirit.techLevels },
+      starSpiritNodes: { ...techSpirit.starSpiritNodes },
+    },
+  };
+}
+
+/** 事务包装：独立加载玩家全量快照。 */
+export async function getPlayerState(
+  handle: DatabaseHandle,
+  tables: LoadedTables,
+  playerId: string,
+  now: number,
+): Promise<PlayerStateResponse> {
+  return handle.withTransaction((tx) => settlePlayerState(createRepositories(tx), tables, playerId, now));
+}

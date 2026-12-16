@@ -9,9 +9,13 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "dev": "tsx watch src/index.ts",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "db:push": "drizzle-kit push --force --config drizzle.config.ts",
+    "db:generate": "drizzle-kit generate --config drizzle.config.ts",
+    "db:seed": "tsx src/db/seed.ts"
   },
   "dependencies": {
+    "@fastify/websocket": "^11.3.8",
     "@js/shared": "workspace:*",
     "@libsql/client": "0.18.0",
     "drizzle-orm": "0.45.4",
@@ -20,6 +24,7 @@
   },
   "devDependencies": {
     "@types/node": "22.20.8",
+    "drizzle-kit": "^0.31.11",
     "tsx": "4.23.16",
     "typescript": "5.9.3",
     "vitest": "3.2.7"

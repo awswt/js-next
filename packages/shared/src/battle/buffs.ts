@@ -1,0 +1,288 @@
+/**
+ * Buff / Debuff 生命周期管理器（只读取入参快照，操作战斗内部可变状态）。
+ *
+ * 规则：
+ * - 百分比增减益：同名同类不叠加，刷新为较长持续时间并保留更强数值（value 更大者）；
+ * - 护盾：多来源可叠加，各自独立消耗；
+ * - DOT / HOT：同名同类刷新为较长持续时间并保留更强每回合数值；
+ * - 眩晕 / 沉默：不叠加，刷新为较长持续时间；
+ * - 怒气增减（RAGE_UP / RAGE_BOOST / RAGE_DOWN）：即时结算，不进入持续 Buff 列表。
+ * - remainingTurns 表示目标【自己未来承受的回合数】：限时效果在受影响单位自己的回合末衰减，
+ *   因此无论施法者速度高低，duration=1 的眩晕都恰好跳过目标 1 次行动、DOT/HOT 恰好结算 1 次；
+ *   remainingTurns = 0 表示永久（直到战斗结束）。
+ */
+import { DOT_BUFF_TYPES, type BuffType } from '../types/enums.js';
+import type { ActiveBuff, BattleUnitState } from './types.js';
+
+const PERCENT_BUFF_TYPES: readonly BuffType[] = [
+  'ATK_UP',
+  'ATK_DOWN',
+  'DEF_UP',
+  'DEF_DOWN',
+  'CRIT_UP',
+  'CRIT_DOWN',
+  'DODGE_UP',
+  'DODGE_DOWN',
+];
+const CONTROL_BUFF_TYPES: readonly BuffType[] = ['STUN', 'SILENCE'];
+const TICK_BUFF_TYPES: readonly BuffType[] = ['HEAL_OVER_TIME', ...DOT_BUFF_TYPES];
+
+export function isDotBuffType(buffType: BuffType): boolean {
+  return (DOT_BUFF_TYPES as readonly string[]).includes(buffType);
+}
+
+export function isHotBuffType(buffType: BuffType): boolean {
+  return buffType === 'HEAL_OVER_TIME';
+}
+
+export function isControlBuffType(buffType: BuffType): boolean {
+  return (CONTROL_BUFF_TYPES as readonly string[]).includes(buffType);
+}
+
+export function isPercentBuffType(buffType: BuffType): boolean {
+  return (PERCENT_BUFF_TYPES as readonly string[]).includes(buffType);
+}
+
+export function isRageBuffType(buffType: BuffType): boolean {
+  return buffType === 'RAGE_UP' || buffType === 'RAGE_BOOST' || buffType === 'RAGE_DOWN';
+}
+
+export function isTimedActiveBuff(buffType: BuffType): boolean {
+  return buffType === 'SHIELD' || isPercentBuffType(buffType) || isControlBuffType(buffType) || isHotBuffType(buffType) || isDotBuffType(buffType);
+}
+
+/** 将技能表中的效果值转换为可执行的持续 Buff。 */
+export function buildActiveBuff(
+  buffType: BuffType,
+  value: number,
+  duration: number,
+  sourceId: string,
+  sourceAtk: number,
+  sourceMaxHp: number,
+): ActiveBuff {
+  let shieldAmount = 0;
+  let tickAmount = 0;
+  if (buffType === 'SHIELD') {
+    shieldAmount = Math.max(0, Math.floor(sourceMaxHp * value));
+  } else if (isDotBuffType(buffType) || isHotBuffType(buffType)) {
+    tickAmount = Math.max(0, Math.floor(sourceAtk * value));
+  }
+  return {
+    buffType,
+    value: isControlBuffType(buffType) ? 0 : value,
+    remainingTurns: Math.max(0, Math.floor(duration)),
+    sourceId,
+    shieldAmount,
+    tickAmount,
+  };
+}
+
+function mergeDuration(existing: number, incoming: number): number {
+  if (existing === 0 || incoming === 0) return 0;
+  return Math.max(existing, incoming);
+}
+
+/**
+ * 应用 Buff 到目标单位（原地修改 target.buffs）。
+ * @returns 是否真的生效（例如 0 点护盾不生效）
+ */
+export function applyBuff(target: BattleUnitState, incoming: ActiveBuff): boolean {
+  if (!target.alive) return false;
+  const { buffType } = incoming;
+
+  if (buffType === 'SHIELD') {
+    if (incoming.shieldAmount <= 0) return false;
+    // 护盾可叠加，每个来源独立存在
+    target.buffs.push({ ...incoming });
+    return true;
+  }
+
+  const existing = target.buffs.find((buff) => buff.buffType === buffType);
+  if (!existing) {
+    target.buffs.push({ ...incoming });
+    return true;
+  }
+
+  if (isControlBuffType(buffType)) {
+    existing.remainingTurns = mergeDuration(existing.remainingTurns, incoming.remainingTurns);
+    existing.value = 0;
+    existing.sourceId = incoming.sourceId;
+    return true;
+  }
+
+  if (isPercentBuffType(buffType)) {
+    // 同类增减益取更强数值并刷新持续时间
+    if (incoming.value > existing.value) {
+      existing.value = incoming.value;
+      existing.sourceId = incoming.sourceId;
+    }
+    existing.remainingTurns = mergeDuration(existing.remainingTurns, incoming.remainingTurns);
+    return true;
+  }
+
+  if (isDotBuffType(buffType) || isHotBuffType(buffType)) {
+    if (incoming.tickAmount > existing.tickAmount) {
+      existing.tickAmount = incoming.tickAmount;
+      existing.value = incoming.value;
+      existing.sourceId = incoming.sourceId;
+    }
+    existing.remainingTurns = mergeDuration(existing.remainingTurns, incoming.remainingTurns);
+    return true;
+  }
+
+  return false;
+}
+
+export function hasControl(target: BattleUnitState, buffType: 'STUN' | 'SILENCE'): boolean {
+  return target.alive && target.buffs.some((buff) => buff.buffType === buffType);
+}
+
+/** 有效攻击力：基础攻击 × (1 + ATK_UP - ATK_DOWN)，同类不叠加。 */
+export function getEffectiveAtk(unit: BattleUnitState): number {
+  let pct = 0;
+  for (const buff of unit.buffs) {
+    if (buff.buffType === 'ATK_UP') pct += buff.value;
+    else if (buff.buffType === 'ATK_DOWN') pct -= buff.value;
+  }
+  return Math.max(0, unit.atk * Math.max(0, 1 + pct));
+}
+
+/** 有效防御力：基础防御 × (1 + DEF_UP - DEF_DOWN)。 */
+export function getEffectiveDef(unit: BattleUnitState): number {
+  let pct = 0;
+  for (const buff of unit.buffs) {
+    if (buff.buffType === 'DEF_UP') pct += buff.value;
+    else if (buff.buffType === 'DEF_DOWN') pct -= buff.value;
+  }
+  return Math.max(0, unit.def * Math.max(0, 1 + pct));
+}
+
+export function getEffectiveCritRate(unit: BattleUnitState): number {
+  let delta = 0;
+  for (const buff of unit.buffs) {
+    if (buff.buffType === 'CRIT_UP') delta += buff.value;
+    else if (buff.buffType === 'CRIT_DOWN') delta -= buff.value;
+  }
+  return Math.min(1, Math.max(0, unit.critRate + delta));
+}
+
+export function getEffectiveDodgeRate(unit: BattleUnitState): number {
+  let delta = 0;
+  for (const buff of unit.buffs) {
+    if (buff.buffType === 'DODGE_UP') delta += buff.value;
+    else if (buff.buffType === 'DODGE_DOWN') delta -= buff.value;
+  }
+  return Math.min(1, Math.max(0, unit.dodgeRate + delta));
+}
+
+export function getEffectiveBlockRate(unit: BattleUnitState): number {
+  return Math.min(1, Math.max(0, unit.blockRate));
+}
+
+export function getTotalShield(unit: BattleUnitState): number {
+  return unit.buffs.reduce((sum, buff) => sum + (buff.buffType === 'SHIELD' ? buff.shieldAmount : 0), 0);
+}
+
+/**
+ * 护盾吸收 + 生命扣减 + 阵亡判定。原地修改单位状态。
+ * @param amount 护盾结算前的最终伤害（整数，>=1）
+ */
+export function absorbAndApplyDamage(
+  target: BattleUnitState,
+  amount: number,
+): { hpDamage: number; shieldAbsorbed: number; killed: boolean } {
+  let remaining = Math.max(0, Math.floor(amount));
+  let shieldAbsorbed = 0;
+
+  for (const buff of target.buffs) {
+    if (buff.buffType !== 'SHIELD' || buff.shieldAmount <= 0 || remaining <= 0) continue;
+    const absorbed = Math.min(buff.shieldAmount, remaining);
+    buff.shieldAmount -= absorbed;
+    shieldAbsorbed += absorbed;
+    remaining -= absorbed;
+  }
+  if (shieldAbsorbed > 0) {
+    target.buffs = target.buffs.filter((buff) => buff.buffType !== 'SHIELD' || buff.shieldAmount > 0);
+  }
+
+  const hpDamage = Math.min(target.hp, remaining);
+  target.hp -= hpDamage;
+  const killed = target.hp <= 0;
+  if (killed) {
+    target.hp = 0;
+    target.alive = false;
+  }
+  return { hpDamage, shieldAbsorbed, killed };
+}
+
+export interface BuffTickResult {
+  kind: 'DOT' | 'HOT';
+  buff: ActiveBuff;
+  amount: number;
+  hpAfter: number;
+  killed: boolean;
+}
+
+/**
+ * 回合初结算目标身上的 DOT / HOT（按 buffs 顺序依次进行）。
+ * DOT 扣血可致死；死亡后停止后续结算；HOT 不会超过最大生命。
+ */
+export function resolveTurnStartTicks(target: BattleUnitState): BuffTickResult[] {
+  const ticks: BuffTickResult[] = [];
+  if (!target.alive) return ticks;
+
+  for (const buff of target.buffs) {
+    if (!target.alive) break;
+    if (isDotBuffType(buff.buffType)) {
+      const amount = Math.min(target.hp, Math.max(0, Math.floor(buff.tickAmount)));
+      if (amount <= 0) continue;
+      target.hp -= amount;
+      const killed = target.hp <= 0;
+      if (killed) {
+        target.hp = 0;
+        target.alive = false;
+      }
+      ticks.push({ kind: 'DOT', buff, amount, hpAfter: target.hp, killed });
+    } else if (isHotBuffType(buff.buffType)) {
+      const amount = Math.min(target.maxHp - target.hp, Math.max(0, Math.floor(buff.tickAmount)));
+      if (amount <= 0) continue;
+      target.hp += amount;
+      ticks.push({ kind: 'HOT', buff, amount, hpAfter: target.hp, killed: false });
+    }
+  }
+  return ticks;
+}
+
+/**
+ * 受影响单位自身回合结束时衰减：所有剩余回合数 > 0 的 Buff 递减 1。
+ * 这样持续时间按“目标实际经历的回合”计数，不受行动速度顺序影响：
+ * - 敌方在目标行动前/后施加的 STUN(1) 都会让目标恰好跳过 1 次行动；
+ * - DOT/HOT(duration=N) 都会在目标接下来的 N 个回合开始时各结算一次；
+ * - 友方增益(duration=N) 让目标接下来的 N 次行动享受加成。
+ *
+ * `graceBuffs` 是引擎内部的本回合自施法宽限集合：单位在自己回合内刚刚施加给
+ * 自己的正向/持续 Buff 不在当回合末立即扣 1，保证 duration=N 的自增益真正覆盖
+ * 之后的 N 个自身回合（只宽限一次，下次自身回合末正常衰减）。
+ * 永久 Buff（remainingTurns=0）不受影响。
+ * @returns 本回合到期的 Buff 列表（已从 target.buffs 移除）
+ */
+export function expireTurnBuffs(target: BattleUnitState, graceBuffs?: WeakSet<ActiveBuff>): ActiveBuff[] {
+  const expired: ActiveBuff[] = [];
+  const kept: ActiveBuff[] = [];
+  for (const buff of target.buffs) {
+    if (buff.remainingTurns > 0) {
+      if (graceBuffs?.delete(buff)) {
+        kept.push(buff);
+        continue;
+      }
+      buff.remainingTurns -= 1;
+      if (buff.remainingTurns === 0) {
+        expired.push(buff);
+        continue;
+      }
+    }
+    kept.push(buff);
+  }
+  target.buffs = kept;
+  return expired;
+}

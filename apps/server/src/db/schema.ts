@@ -1,0 +1,295 @@
+/**
+ * Drizzle ORM 数据库 Schema（12 张核心表，Phase 2 权威持久化模型）。
+ *
+ * 约定：
+ * - 时间戳统一为 Unix 毫秒整数；布尔值使用 integer(mode:'boolean')。
+ * - 所有玩家附属表以 playerId 归属，并带联合索引/唯一约束避免脏数据。
+ * - 九宫格阵位只使用 slot 0..8（slot = rank * 3 + lane，列名为 slot0..slot8）。
+ */
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+/* -------------------------------------------------------------------------- */
+/* 1. users                                                                     */
+/* -------------------------------------------------------------------------- */
+export const users = sqliteTable(
+  'users',
+  {
+    id: text('id').primaryKey(),
+    username: text('username').notNull(),
+    passwordHash: text('password_hash'),
+    isGuest: integer('is_guest', { mode: 'boolean' }).notNull().default(true),
+    createdAt: integer('created_at').notNull(),
+    lastLoginAt: integer('last_login_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_users_username').on(t.username)],
+);
+
+/* -------------------------------------------------------------------------- */
+/* 2. players                                                                   */
+/* -------------------------------------------------------------------------- */
+export const players = sqliteTable(
+  'players',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    level: integer('level').notNull().default(1),
+    exp: integer('exp').notNull().default(0),
+    vipLevel: integer('vip_level').notNull().default(0),
+    copper: integer('copper').notNull().default(0),
+    gold: integer('gold').notNull().default(0),
+    spirit: integer('spirit').notNull().default(0),
+    stamina: integer('stamina').notNull().default(0),
+    maxStamina: integer('max_stamina').notNull().default(120),
+    friendship: integer('friendship').notNull().default(0),
+    combatPower: integer('combat_power').notNull().default(0),
+    lastStaminaAt: integer('last_stamina_at').notNull(),
+    checkinStreak: integer('checkin_streak').notNull().default(0),
+    lastCheckinDate: text('last_checkin_date'),
+    mainStageId: text('main_stage_id'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [index('idx_players_user').on(t.userId)],
+);
+
+/* -------------------------------------------------------------------------- */
+/* 3. player_buildings                                                          */
+/* -------------------------------------------------------------------------- */
+export const playerBuildings = sqliteTable(
+  'player_buildings',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    buildingType: text('building_type').notNull(),
+    level: integer('level').notNull().default(1),
+    lastCollectedAt: integer('last_collected_at').notNull(),
+    upgradeFinishAt: integer('upgrade_finish_at'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_buildings_player_type').on(t.playerId, t.buildingType),
+    index('idx_buildings_player_upgrade').on(t.playerId, t.upgradeFinishAt),
+  ],
+);
+
+/* -------------------------------------------------------------------------- */
+/* 4. player_heroes                                                             */
+/* -------------------------------------------------------------------------- */
+export const playerHeroes = sqliteTable(
+  'player_heroes',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    templateId: text('template_id').notNull(),
+    level: integer('level').notNull().default(1),
+    star: integer('star').notNull().default(1),
+    exp: integer('exp').notNull().default(0),
+    isMainHero: integer('is_main_hero', { mode: 'boolean' }).notNull().default(false),
+    equipmentJson: text('equipment_json').notNull().default('{}'),
+    amuletId: text('amulet_id'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_heroes_player_template').on(t.playerId, t.templateId),
+    index('idx_heroes_player_main').on(t.playerId, t.isMainHero),
+  ],
+);
+
+/* -------------------------------------------------------------------------- */
+/* 5. player_formations                                                         */
+/* -------------------------------------------------------------------------- */
+export const playerFormations = sqliteTable('player_formations', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  slot0: text('slot0').references(() => playerHeroes.id, { onDelete: 'set null' }),
+  slot1: text('slot1').references(() => playerHeroes.id, { onDelete: 'set null' }),
+  slot2: text('slot2').references(() => playerHeroes.id, { onDelete: 'set null' }),
+  slot3: text('slot3').references(() => playerHeroes.id, { onDelete: 'set null' }),
+  slot4: text('slot4').references(() => playerHeroes.id, { onDelete: 'set null' }),
+  slot5: text('slot5').references(() => playerHeroes.id, { onDelete: 'set null' }),
+  slot6: text('slot6').references(() => playerHeroes.id, { onDelete: 'set null' }),
+  slot7: text('slot7').references(() => playerHeroes.id, { onDelete: 'set null' }),
+  slot8: text('slot8').references(() => playerHeroes.id, { onDelete: 'set null' }),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+/* -------------------------------------------------------------------------- */
+/* 6. player_inventory                                                          */
+/* -------------------------------------------------------------------------- */
+export const playerInventory = sqliteTable(
+  'player_inventory',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    itemId: text('item_id').notNull(),
+    quantity: integer('quantity').notNull().default(0),
+    enhanceLevel: integer('enhance_level').notNull().default(0),
+    extraStatsJson: text('extra_stats_json').notNull().default('{}'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_inventory_player_item').on(t.playerId, t.itemId, t.enhanceLevel),
+    index('idx_inventory_player').on(t.playerId),
+  ],
+);
+
+/* -------------------------------------------------------------------------- */
+/* 7. player_campaign                                                           */
+/* -------------------------------------------------------------------------- */
+export const playerCampaign = sqliteTable(
+  'player_campaign',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    stageId: text('stage_id').notNull(),
+    stars: integer('stars').notNull().default(0),
+    clearedAt: integer('cleared_at'),
+    dailyAttempts: integer('daily_attempts').notNull().default(0),
+    clears: integer('clears').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_campaign_player_stage').on(t.playerId, t.stageId),
+    index('idx_campaign_player_cleared').on(t.playerId, t.clearedAt),
+  ],
+);
+
+/* -------------------------------------------------------------------------- */
+/* 8. player_city_events                                                        */
+/* -------------------------------------------------------------------------- */
+export const playerCityEvents = sqliteTable(
+  'player_city_events',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    templateId: text('template_id').notNull(),
+    eventType: text('event_type').notNull(),
+    posX: real('pos_x').notNull(),
+    posZ: real('pos_z').notNull(),
+    status: text('status').notNull().default('ACTIVE'),
+    rewardsJson: text('rewards_json').notNull(),
+    payloadJson: text('payload_json').notNull(),
+    createdAt: integer('created_at').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+    finishedAt: integer('finished_at'),
+  },
+  (t) => [
+    index('idx_city_events_player_status').on(t.playerId, t.status),
+    index('idx_city_events_player_expires').on(t.playerId, t.expiresAt),
+  ],
+);
+
+/* -------------------------------------------------------------------------- */
+/* 9. player_tech_spirit                                                        */
+/* -------------------------------------------------------------------------- */
+export const playerTechSpirit = sqliteTable('player_tech_spirit', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  techLevelsJson: text('tech_levels_json').notNull().default('{}'),
+  starSpiritNodesJson: text('star_spirit_nodes_json').notNull().default('{}'),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+/* -------------------------------------------------------------------------- */
+/* 10. battle_replays                                                           */
+/* -------------------------------------------------------------------------- */
+export const battleReplays = sqliteTable(
+  'battle_replays',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    opponentId: text('opponent_id'),
+    mode: text('mode').notNull(),
+    stageId: text('stage_id'),
+    seed: integer('seed').notNull(),
+    won: integer('won', { mode: 'boolean' }).notNull(),
+    reportJson: text('report_json').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_replays_player_created').on(t.playerId, t.createdAt),
+    index('idx_replays_player_stage').on(t.playerId, t.stageId),
+  ],
+);
+
+/* -------------------------------------------------------------------------- */
+/* 11. arena_rankings（Phase 3+ 竞技场预留；结构先落库）                         */
+/* -------------------------------------------------------------------------- */
+export const arenaRankings = sqliteTable(
+  'arena_rankings',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .unique()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    rank: integer('rank').notNull(),
+    defenseFormationJson: text('defense_formation_json').notNull().default('[]'),
+    combatPower: integer('combat_power').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_arena_rank').on(t.rank),
+    index('idx_arena_power').on(t.combatPower),
+  ],
+);
+
+/* -------------------------------------------------------------------------- */
+/* 12. chat_messages（世界/系统聊天预留；结构先落库）                            */
+/* -------------------------------------------------------------------------- */
+export const chatMessages = sqliteTable(
+  'chat_messages',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    channel: text('channel').notNull(),
+    senderId: text('sender_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    senderName: text('sender_name').notNull(),
+    content: text('content').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('idx_chat_channel_created').on(t.channel, t.createdAt)],
+);
+
+/* -------------------------------------------------------------------------- */
+/* 行类型导出                                                                   */
+/* -------------------------------------------------------------------------- */
+export type UserRow = typeof users.$inferSelect;
+export type NewUserRow = typeof users.$inferInsert;
+export type PlayerRow = typeof players.$inferSelect;
+export type NewPlayerRow = typeof players.$inferInsert;
+export type PlayerBuildingRow = typeof playerBuildings.$inferSelect;
+export type NewPlayerBuildingRow = typeof playerBuildings.$inferInsert;
+export type PlayerHeroRow = typeof playerHeroes.$inferSelect;
+export type NewPlayerHeroRow = typeof playerHeroes.$inferInsert;
+export type PlayerFormationRow = typeof playerFormations.$inferSelect;
+export type PlayerInventoryRow = typeof playerInventory.$inferSelect;
+export type PlayerCampaignRow = typeof playerCampaign.$inferSelect;
+export type PlayerCityEventRow = typeof playerCityEvents.$inferSelect;
+export type NewPlayerCityEventRow = typeof playerCityEvents.$inferInsert;
+export type PlayerTechSpiritRow = typeof playerTechSpirit.$inferSelect;
+export type BattleReplayRow = typeof battleReplays.$inferSelect;
+export type ArenaRankingRow = typeof arenaRankings.$inferSelect;
+export type ChatMessageRow = typeof chatMessages.$inferSelect;

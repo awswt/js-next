@@ -1,0 +1,284 @@
+/**
+ * WebSocket 实时通道（GET /ws）。
+ *
+ * 决策 D3：Fastify 5 + @fastify/websocket + Zod 统一协议，不引入 Colyseus。
+ * - 握手前通过 JWT 鉴权（Authorization: Bearer <jwt> 或 ?token=<jwt>，兼容浏览器 WebSocket API）。
+ * - 30 秒心跳保活：服务端 ping，客户端 pong 或应用层 {"type":"ping"} 均可续命。
+ * - 事件推送骨架：subscribe / unsubscribe 频道，向同玩家或同频道广播 notification。
+ */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import {
+  WsClientMessageSchema,
+  WsServerMessageSchema,
+  type WsChannel,
+  type WsClientMessage,
+  type WsServerMessage,
+} from '@js/shared';
+import type { AppContext, AuthContext } from '../context.js';
+import { authenticateToken, extractBearerToken } from '../lib/auth.js';
+
+/** 仅依赖 ws 的最小结构接口，避免把底层 ws 包变成服务端直接依赖。 */
+interface SocketLike {
+  readonly readyState: number;
+  send(data: string): void;
+  ping(): void;
+  terminate(): void;
+  close(code?: number, reason?: string): void;
+  on(event: string, listener: (...args: unknown[]) => void): unknown;
+}
+
+const WS_OPEN = 1;
+const DEFAULT_SUBSCRIBE_CHANNELS: readonly WsChannel[] = ['notifications'];
+
+export interface WsHub {
+  /** 注册 GET /ws 路由（由 app 在装配阶段调用一次）。 */
+  register(app: FastifyInstance, ctx: AppContext): void;
+  /** 向指定玩家的全部已订阅连接推送事件；返回实际发送连接数。 */
+  sendToPlayer(playerId: string, channel: WsChannel, event: string, payload: unknown): number;
+  /** 向订阅某频道的全部在线连接广播事件；返回实际发送连接数。 */
+  broadcast(channel: WsChannel, event: string, payload: unknown): number;
+  /** 在线连接数（观测/测试用）。 */
+  connectionCount(): number;
+  /** 关闭全部连接并清理心跳定时器（应用关闭时调用）。 */
+  close(): void;
+}
+
+interface ClientEntry {
+  socket: SocketLike;
+  auth: AuthContext;
+  channels: Set<WsChannel>;
+  isAlive: boolean;
+  heartbeat: NodeJS.Timeout | null;
+}
+
+function extractWsToken(request: FastifyRequest): string | null {
+  const headerToken = extractBearerToken(request.headers.authorization);
+  if (headerToken) return headerToken;
+  const query = request.query as Record<string, unknown> | undefined;
+  const candidate = query?.token;
+  return typeof candidate === 'string' && candidate.length > 0 ? candidate : null;
+}
+
+function rawMessageToString(raw: unknown, isBinary?: boolean): string | null {
+  if (isBinary === true) return null;
+  if (typeof raw === 'string') return raw;
+  if (raw instanceof ArrayBuffer) return Buffer.from(raw).toString('utf8');
+  if (ArrayBuffer.isView(raw)) {
+    return Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength).toString('utf8');
+  }
+  if (Array.isArray(raw) && raw.every((part) => part instanceof Uint8Array)) {
+    return Buffer.concat(raw).toString('utf8');
+  }
+  return null;
+}
+
+function normalizeChannels(channels: readonly WsChannel[]): WsChannel[] {
+  return [...new Set(channels)];
+}
+
+export function createWsHub(): WsHub {
+  const clients = new Set<ClientEntry>();
+  let runtimeCtx: AppContext | null = null;
+
+  const safeSend = (entry: ClientEntry, message: WsServerMessage): boolean => {
+    if (entry.socket.readyState !== WS_OPEN) return false;
+    try {
+      const validated = WsServerMessageSchema.parse(message);
+      entry.socket.send(JSON.stringify(validated));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const sendError = (entry: ClientEntry, code: string, message: string): void => {
+    safeSend(entry, { type: 'error', code, message });
+  };
+
+  const cleanup = (entry: ClientEntry): void => {
+    if (entry.heartbeat) clearInterval(entry.heartbeat);
+    entry.heartbeat = null;
+    clients.delete(entry);
+  };
+
+  const handleClientMessage = (entry: ClientEntry, text: string): void => {
+    let value: unknown;
+    try {
+      value = JSON.parse(text);
+    } catch {
+      sendError(entry, 'VALIDATION_ERROR', '消息不是合法的 JSON');
+      return;
+    }
+    const parsed = WsClientMessageSchema.safeParse(value);
+    if (!parsed.success) {
+      sendError(entry, 'VALIDATION_ERROR', '消息不符合统一 WS 协议');
+      return;
+    }
+    const message: WsClientMessage = parsed.data;
+    const ctx = runtimeCtx;
+    if (!ctx) return;
+
+    switch (message.type) {
+      case 'ping': {
+        // 应用层心跳同样表明连接存活，避免下一次 native ping 超时误踢。
+        entry.isAlive = true;
+        safeSend(entry, {
+          type: 'pong',
+          serverTime: ctx.now(),
+          ...(message.clientTime !== undefined ? { clientTime: message.clientTime } : {}),
+        });
+        break;
+      }
+      case 'subscribe': {
+        const channels = normalizeChannels(message.channels);
+        for (const channel of channels) entry.channels.add(channel);
+        safeSend(entry, { type: 'subscribed', channels });
+        break;
+      }
+      case 'unsubscribe': {
+        const channels = normalizeChannels(message.channels);
+        for (const channel of channels) entry.channels.delete(channel);
+        safeSend(entry, { type: 'unsubscribed', channels });
+        break;
+      }
+      default: {
+        const exhaustive: never = message;
+        void exhaustive;
+      }
+    }
+  };
+
+  const pushNotification = (
+    predicate: (entry: ClientEntry) => boolean,
+    channel: WsChannel,
+    event: string,
+    payload: unknown,
+  ): number => {
+    if (!runtimeCtx) return 0;
+    const serverTime = runtimeCtx.now();
+    const message: WsServerMessage = {
+      type: 'notification',
+      channel,
+      event,
+      payload: payload === undefined ? null : payload,
+      serverTime,
+    };
+    let delivered = 0;
+    for (const entry of [...clients]) {
+      if (!predicate(entry)) continue;
+      if (safeSend(entry, message)) delivered += 1;
+    }
+    return delivered;
+  };
+
+  return {
+    register(app: FastifyInstance, ctx: AppContext): void {
+      runtimeCtx = ctx;
+      const heartbeatMs =
+        Number.isInteger(ctx.heartbeatIntervalMs) && ctx.heartbeatIntervalMs > 0
+          ? ctx.heartbeatIntervalMs
+          : 30_000;
+
+      app.get(
+        '/ws',
+        {
+          websocket: true,
+          preValidation: async (request) => {
+            // 校验失败会抛出 AppError，由全局错误处理器返回 401 JSON，连接不会升级。
+            request.auth = authenticateToken(ctx, extractWsToken(request));
+          },
+        },
+        (socket, request) => {
+          const auth = request.auth;
+          if (!auth) {
+            socket.close(4401, 'unauthorized');
+            return;
+          }
+          const clientSocket = socket as unknown as SocketLike;
+          const entry: ClientEntry = {
+            socket: clientSocket,
+            auth,
+            channels: new Set<WsChannel>(DEFAULT_SUBSCRIBE_CHANNELS),
+            isAlive: true,
+            heartbeat: null,
+          };
+          entry.heartbeat = setInterval(() => {
+            if (!entry.isAlive) {
+              cleanup(entry);
+              try {
+                clientSocket.terminate();
+              } catch {
+                // 连接已断开
+              }
+              return;
+            }
+            entry.isAlive = false;
+            try {
+              clientSocket.ping();
+            } catch {
+              cleanup(entry);
+              try {
+                clientSocket.terminate();
+              } catch {
+                // 连接已断开
+              }
+            }
+          }, heartbeatMs);
+          entry.heartbeat.unref?.();
+          clients.add(entry);
+
+          safeSend(entry, {
+            type: 'hello',
+            userId: auth.userId,
+            playerId: auth.playerId,
+            heartbeatIntervalMs: heartbeatMs,
+            serverTime: ctx.now(),
+          });
+
+          clientSocket.on('pong', () => {
+            entry.isAlive = true;
+          });
+          clientSocket.on('message', (...args: unknown[]) => {
+            const text = rawMessageToString(args[0], args[1] === true);
+            if (text === null) {
+              sendError(entry, 'VALIDATION_ERROR', '仅支持 UTF-8 文本帧');
+              return;
+            }
+            handleClientMessage(entry, text);
+          });
+          clientSocket.on('close', () => cleanup(entry));
+          clientSocket.on('error', () => cleanup(entry));
+        },
+      );
+    },
+
+    sendToPlayer(playerId: string, channel: WsChannel, event: string, payload: unknown): number {
+      return pushNotification(
+        (entry) => entry.auth.playerId === playerId && entry.channels.has(channel),
+        channel,
+        event,
+        payload,
+      );
+    },
+
+    broadcast(channel: WsChannel, event: string, payload: unknown): number {
+      return pushNotification((entry) => entry.channels.has(channel), channel, event, payload);
+    },
+
+    connectionCount(): number {
+      return clients.size;
+    },
+
+    close(): void {
+      for (const entry of [...clients]) {
+        cleanup(entry);
+        try {
+          entry.socket.terminate();
+        } catch {
+          // 忽略已断开连接
+        }
+      }
+      clients.clear();
+    },
+  };
+}

@@ -1,0 +1,62 @@
+/**
+ * /api/v1/player/* — 玩家全量快照（惰性结算）与七日签到。
+ */
+import type { FastifyPluginAsync } from 'fastify';
+import {
+  PlayerCheckinRequestSchema,
+  calcCheckinRewards,
+  type PlayerCheckinResponse,
+} from '@js/shared';
+import { createRepositories } from '../db/repositories.js';
+import { getAuth, requireAuth } from '../lib/auth.js';
+import { appError, parseInput } from '../lib/errors.js';
+import {
+  getPlayerState,
+  isYesterday,
+  settlePlayerState,
+  utcDateString,
+} from '../services/player-state.js';
+import { applyRewards } from '../services/rewards.js';
+
+export const playerRoutes: FastifyPluginAsync = async (app) => {
+  const ctx = app.context;
+
+  app.get('/player/state', { preHandler: requireAuth(ctx) }, async (request) => {
+    const auth = getAuth(request);
+    return getPlayerState(ctx.db, ctx.tables, auth.playerId, ctx.now());
+  });
+
+  app.post('/player/checkin', { preHandler: requireAuth(ctx) }, async (request) => {
+    const auth = getAuth(request);
+    parseInput(PlayerCheckinRequestSchema, request.body ?? {});
+    const now = ctx.now();
+    const today = utcDateString(now);
+
+    const response: PlayerCheckinResponse = await ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      const settled = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+      if (settled.player.checkedInToday) {
+        throw appError('CONFLICT', '今日已签到，请明天再来');
+      }
+      const player = await repos.players.findById(auth.playerId);
+      if (!player) throw appError('NOT_FOUND', '玩家不存在');
+
+      const streak = isYesterday(player.lastCheckinDate, now) ? player.checkinStreak + 1 : 1;
+      const rewards = calcCheckinRewards(streak);
+      await repos.players.update(auth.playerId, {
+        checkinStreak: streak,
+        lastCheckinDate: today,
+        updatedAt: now,
+      });
+      await applyRewards(repos, ctx.tables, auth.playerId, rewards, now);
+      const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+      return {
+        day: ((streak - 1) % 7) + 1,
+        streak,
+        rewards,
+        playerState,
+      };
+    });
+    return response;
+  });
+};

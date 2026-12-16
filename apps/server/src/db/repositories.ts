@@ -1,0 +1,347 @@
+/**
+ * Repository 层：全部数据访问唯一入口（路由/服务不直接写 SQL 或 query builder）。
+ * 所有方法均运行在调用方提供的数据库执行器（Database 或事务 tx）上。
+ */
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import type { DbExecutor } from './client.js';
+import {
+  arenaRankings,
+  battleReplays,
+  chatMessages,
+  playerBuildings,
+  playerCampaign,
+  playerCityEvents,
+  playerFormations,
+  playerHeroes,
+  playerInventory,
+  playerTechSpirit,
+  players,
+  users,
+  type ArenaRankingRow,
+  type BattleReplayRow,
+  type ChatMessageRow,
+  type NewPlayerBuildingRow,
+  type NewPlayerCityEventRow,
+  type NewPlayerHeroRow,
+  type NewPlayerRow,
+  type NewUserRow,
+  type PlayerBuildingRow,
+  type PlayerCampaignRow,
+  type PlayerCityEventRow,
+  type PlayerFormationRow,
+  type PlayerHeroRow,
+  type PlayerInventoryRow,
+  type PlayerRow,
+  type PlayerTechSpiritRow,
+  type UserRow,
+} from './schema.js';
+
+type PlayerPatch = Partial<Omit<NewPlayerRow, 'id'>>;
+type BuildingPatch = Partial<Omit<NewPlayerBuildingRow, 'id' | 'playerId'>>;
+type HeroPatch = Partial<Omit<NewPlayerHeroRow, 'id' | 'playerId'>>;
+type EventPatch = Partial<Omit<NewPlayerCityEventRow, 'id' | 'playerId'>>;
+type CampaignPatch = Partial<Omit<PlayerCampaignRow, 'id' | 'playerId' | 'stageId'>>;
+
+function first<T>(rows: T[]): T | null {
+  return rows[0] ?? null;
+}
+
+export function createRepositories(exec: DbExecutor) {
+  const usersRepo = {
+    async findById(id: string): Promise<UserRow | null> {
+      return first(await exec.select().from(users).where(eq(users.id, id)).limit(1));
+    },
+    async findByUsername(username: string): Promise<UserRow | null> {
+      return first(await exec.select().from(users).where(eq(users.username, username)).limit(1));
+    },
+    async create(row: NewUserRow): Promise<void> {
+      await exec.insert(users).values(row);
+    },
+    async update(id: string, patch: Partial<Omit<NewUserRow, 'id'>>): Promise<void> {
+      await exec.update(users).set(patch).where(eq(users.id, id));
+    },
+  };
+
+  const playersRepo = {
+    async findById(id: string): Promise<PlayerRow | null> {
+      return first(await exec.select().from(players).where(eq(players.id, id)).limit(1));
+    },
+    async findByUserId(userId: string): Promise<PlayerRow | null> {
+      return first(await exec.select().from(players).where(eq(players.userId, userId)).limit(1));
+    },
+    async create(row: NewPlayerRow): Promise<void> {
+      await exec.insert(players).values(row);
+    },
+    async update(id: string, patch: PlayerPatch): Promise<void> {
+      await exec.update(players).set(patch).where(eq(players.id, id));
+    },
+  };
+
+  const buildingsRepo = {
+    async listByPlayer(playerId: string): Promise<PlayerBuildingRow[]> {
+      return exec.select().from(playerBuildings).where(eq(playerBuildings.playerId, playerId)).orderBy(asc(playerBuildings.id));
+    },
+    async findByPlayerAndType(playerId: string, buildingType: string): Promise<PlayerBuildingRow | null> {
+      return first(
+        await exec
+          .select()
+          .from(playerBuildings)
+          .where(and(eq(playerBuildings.playerId, playerId), eq(playerBuildings.buildingType, buildingType)))
+          .limit(1),
+      );
+    },
+    async createMany(rows: NewPlayerBuildingRow[]): Promise<void> {
+      if (rows.length === 0) return;
+      await exec.insert(playerBuildings).values(rows);
+    },
+    async update(id: number, patch: BuildingPatch): Promise<void> {
+      await exec.update(playerBuildings).set(patch).where(eq(playerBuildings.id, id));
+    },
+  };
+
+  const heroesRepo = {
+    async listByPlayer(playerId: string): Promise<PlayerHeroRow[]> {
+      return exec.select().from(playerHeroes).where(eq(playerHeroes.playerId, playerId)).orderBy(asc(playerHeroes.createdAt), asc(playerHeroes.id));
+    },
+    async findById(id: string): Promise<PlayerHeroRow | null> {
+      return first(await exec.select().from(playerHeroes).where(eq(playerHeroes.id, id)).limit(1));
+    },
+    async findByPlayerAndTemplate(playerId: string, templateId: string): Promise<PlayerHeroRow | null> {
+      return first(
+        await exec
+          .select()
+          .from(playerHeroes)
+          .where(and(eq(playerHeroes.playerId, playerId), eq(playerHeroes.templateId, templateId)))
+          .limit(1),
+      );
+    },
+    async createMany(rows: NewPlayerHeroRow[]): Promise<void> {
+      if (rows.length === 0) return;
+      await exec.insert(playerHeroes).values(rows);
+    },
+    async update(id: string, patch: HeroPatch): Promise<void> {
+      await exec.update(playerHeroes).set(patch).where(eq(playerHeroes.id, id));
+    },
+  };
+
+  const formationsRepo = {
+    async findByPlayerId(playerId: string): Promise<PlayerFormationRow | null> {
+      return first(await exec.select().from(playerFormations).where(eq(playerFormations.playerId, playerId)).limit(1));
+    },
+    async upsert(playerId: string, slots: ReadonlyArray<string | null>, now: number): Promise<void> {
+      const values = {
+        playerId,
+        slot0: slots[0] ?? null,
+        slot1: slots[1] ?? null,
+        slot2: slots[2] ?? null,
+        slot3: slots[3] ?? null,
+        slot4: slots[4] ?? null,
+        slot5: slots[5] ?? null,
+        slot6: slots[6] ?? null,
+        slot7: slots[7] ?? null,
+        slot8: slots[8] ?? null,
+        updatedAt: now,
+      };
+      await exec.insert(playerFormations).values(values).onConflictDoUpdate({
+        target: playerFormations.playerId,
+        set: {
+          slot0: values.slot0,
+          slot1: values.slot1,
+          slot2: values.slot2,
+          slot3: values.slot3,
+          slot4: values.slot4,
+          slot5: values.slot5,
+          slot6: values.slot6,
+          slot7: values.slot7,
+          slot8: values.slot8,
+          updatedAt: now,
+        },
+      });
+    },
+  };
+
+  const inventoryRepo = {
+    async listByPlayer(playerId: string): Promise<PlayerInventoryRow[]> {
+      return exec.select().from(playerInventory).where(eq(playerInventory.playerId, playerId)).orderBy(asc(playerInventory.id));
+    },
+    async findByPlayerItem(playerId: string, itemId: string, enhanceLevel = 0): Promise<PlayerInventoryRow | null> {
+      return first(
+        await exec
+          .select()
+          .from(playerInventory)
+          .where(
+            and(
+              eq(playerInventory.playerId, playerId),
+              eq(playerInventory.itemId, itemId),
+              eq(playerInventory.enhanceLevel, enhanceLevel),
+            ),
+          )
+          .limit(1),
+      );
+    },
+    async add(playerId: string, itemId: string, quantity: number, now: number, enhanceLevel = 0): Promise<void> {
+      if (quantity <= 0) return;
+      await exec
+        .insert(playerInventory)
+        .values({
+          playerId,
+          itemId,
+          quantity,
+          enhanceLevel,
+          extraStatsJson: '{}',
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [playerInventory.playerId, playerInventory.itemId, playerInventory.enhanceLevel],
+          set: {
+            quantity: sql`${playerInventory.quantity} + ${quantity}`,
+            updatedAt: now,
+          },
+        });
+    },
+  };
+
+  const campaignRepo = {
+    async listByPlayer(playerId: string): Promise<PlayerCampaignRow[]> {
+      return exec.select().from(playerCampaign).where(eq(playerCampaign.playerId, playerId)).orderBy(asc(playerCampaign.id));
+    },
+    async findByPlayerAndStage(playerId: string, stageId: string): Promise<PlayerCampaignRow | null> {
+      return first(
+        await exec
+          .select()
+          .from(playerCampaign)
+          .where(and(eq(playerCampaign.playerId, playerId), eq(playerCampaign.stageId, stageId)))
+          .limit(1),
+      );
+    },
+    async create(row: typeof playerCampaign.$inferInsert): Promise<void> {
+      await exec.insert(playerCampaign).values(row);
+    },
+    async update(id: number, patch: CampaignPatch): Promise<void> {
+      await exec.update(playerCampaign).set(patch).where(eq(playerCampaign.id, id));
+    },
+  };
+
+  const eventsRepo = {
+    async listByPlayer(playerId: string): Promise<PlayerCityEventRow[]> {
+      return exec
+        .select()
+        .from(playerCityEvents)
+        .where(eq(playerCityEvents.playerId, playerId))
+        .orderBy(asc(playerCityEvents.createdAt), asc(playerCityEvents.id));
+    },
+    async findById(id: string): Promise<PlayerCityEventRow | null> {
+      return first(await exec.select().from(playerCityEvents).where(eq(playerCityEvents.id, id)).limit(1));
+    },
+    async findByIdForPlayer(id: string, playerId: string): Promise<PlayerCityEventRow | null> {
+      return first(
+        await exec
+          .select()
+          .from(playerCityEvents)
+          .where(and(eq(playerCityEvents.id, id), eq(playerCityEvents.playerId, playerId)))
+          .limit(1),
+      );
+    },
+    async create(row: NewPlayerCityEventRow): Promise<void> {
+      await exec.insert(playerCityEvents).values(row);
+    },
+    async createMany(rows: NewPlayerCityEventRow[]): Promise<void> {
+      if (rows.length === 0) return;
+      await exec.insert(playerCityEvents).values(rows);
+    },
+    async update(id: string, patch: EventPatch): Promise<void> {
+      await exec.update(playerCityEvents).set(patch).where(eq(playerCityEvents.id, id));
+    },
+  };
+
+  const techSpiritRepo = {
+    async findByPlayerId(playerId: string): Promise<PlayerTechSpiritRow | null> {
+      return first(await exec.select().from(playerTechSpirit).where(eq(playerTechSpirit.playerId, playerId)).limit(1));
+    },
+    async upsert(
+      playerId: string,
+      techLevelsJson: string,
+      starSpiritNodesJson: string,
+      now: number,
+    ): Promise<void> {
+      await exec
+        .insert(playerTechSpirit)
+        .values({ playerId, techLevelsJson, starSpiritNodesJson, updatedAt: now })
+        .onConflictDoUpdate({
+          target: playerTechSpirit.playerId,
+          set: { techLevelsJson, starSpiritNodesJson, updatedAt: now },
+        });
+    },
+  };
+
+  const replaysRepo = {
+    async findById(id: string): Promise<BattleReplayRow | null> {
+      return first(await exec.select().from(battleReplays).where(eq(battleReplays.id, id)).limit(1));
+    },
+    async listByPlayer(playerId: string, limit = 50): Promise<BattleReplayRow[]> {
+      return exec
+        .select()
+        .from(battleReplays)
+        .where(eq(battleReplays.playerId, playerId))
+        .orderBy(desc(battleReplays.createdAt), desc(battleReplays.id))
+        .limit(limit);
+    },
+    async create(row: typeof battleReplays.$inferInsert): Promise<void> {
+      await exec.insert(battleReplays).values(row);
+    },
+  };
+
+  const arenaRepo = {
+    async findByPlayerId(playerId: string): Promise<ArenaRankingRow | null> {
+      return first(await exec.select().from(arenaRankings).where(eq(arenaRankings.playerId, playerId)).limit(1));
+    },
+    async listTop(limit = 50): Promise<ArenaRankingRow[]> {
+      return exec.select().from(arenaRankings).orderBy(asc(arenaRankings.rank)).limit(limit);
+    },
+    async upsert(row: typeof arenaRankings.$inferInsert): Promise<void> {
+      await exec
+        .insert(arenaRankings)
+        .values(row)
+        .onConflictDoUpdate({
+          target: arenaRankings.playerId,
+          set: {
+            rank: row.rank,
+            defenseFormationJson: row.defenseFormationJson,
+            combatPower: row.combatPower,
+            updatedAt: row.updatedAt,
+          },
+        });
+    },
+  };
+
+  const chatRepo = {
+    async listRecent(channel: string, limit = 50): Promise<ChatMessageRow[]> {
+      return exec
+        .select()
+        .from(chatMessages)
+        .where(eq(chatMessages.channel, channel))
+        .orderBy(desc(chatMessages.createdAt), desc(chatMessages.id))
+        .limit(limit);
+    },
+    async create(row: typeof chatMessages.$inferInsert): Promise<void> {
+      await exec.insert(chatMessages).values(row);
+    },
+  };
+
+  return {
+    users: usersRepo,
+    players: playersRepo,
+    buildings: buildingsRepo,
+    heroes: heroesRepo,
+    formations: formationsRepo,
+    inventory: inventoryRepo,
+    campaign: campaignRepo,
+    events: eventsRepo,
+    techSpirit: techSpiritRepo,
+    replays: replaysRepo,
+    arena: arenaRepo,
+    chat: chatRepo,
+  };
+}
+
+export type Repositories = ReturnType<typeof createRepositories>;

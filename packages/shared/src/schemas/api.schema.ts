@@ -1,0 +1,483 @@
+/**
+ * REST / WebSocket 公共契约（单一数据源）。
+ *
+ * - 所有 REST 入参在服务端用这里的 Zod Schema 校验；客户端可直接复用同一 Schema 校验响应。
+ * - 统一错误体：{ code, message, details? }。
+ * - 九宫格只使用 slot = rank * 3 + lane（0..8），不暴露 row/col。
+ */
+import { z } from 'zod';
+import {
+  BUILDING_TYPES,
+  CITY_EVENT_STATUSES,
+  CITY_EVENT_TYPES,
+  REWARD_TYPES,
+} from '../types/enums.js';
+import { RewardSchema, StageEnemySchema } from './tables.schema.js';
+import { ComputedStatsSchema } from '../formulas/stats.js';
+import { BattleModeSchema, BattleReportSchema } from '../battle/types.js';
+
+/* -------------------------------------------------------------------------- */
+/* 错误体与基础约束                                                            */
+/* -------------------------------------------------------------------------- */
+
+export const API_ERROR_CODES = [
+  'VALIDATION_ERROR',
+  'UNAUTHORIZED',
+  'FORBIDDEN',
+  'NOT_FOUND',
+  'CONFLICT',
+  'USERNAME_TAKEN',
+  'INVALID_CREDENTIALS',
+  'INSUFFICIENT_RESOURCES',
+  'STAMINA_INSUFFICIENT',
+  'BUILDING_UPGRADING',
+  'BUILDING_MAX_LEVEL',
+  'BUILDING_NOT_FOUND',
+  'PREREQUISITE_NOT_MET',
+  'FORMATION_INVALID',
+  'STAGE_LOCKED',
+  'STAGE_NOT_CLEARED',
+  'EVENT_EXPIRED',
+  'EVENT_ALREADY_CLAIMED',
+  'EVENT_NOT_FOUND',
+  'HERO_NOT_OWNED',
+  'REPLAY_NOT_FOUND',
+  'PAYLOAD_TOO_LARGE',
+  'UNSUPPORTED_MEDIA_TYPE',
+  'RATE_LIMITED',
+  'INTERNAL_ERROR',
+] as const;
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+export const ApiErrorSchema = z.object({
+  code: z.enum(API_ERROR_CODES),
+  message: z.string().min(1),
+  details: z.unknown().optional(),
+});
+export type ApiErrorBody = z.infer<typeof ApiErrorSchema>;
+
+/** 统一错误响应体即 `{ code, message, details? }` 本身，不再外包一层。 */
+export const ApiErrorResponseSchema = ApiErrorSchema;
+
+export const IsoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式必须为 YYYY-MM-DD');
+export const TimestampSchema = z.number().int().nonnegative();
+export const SlotSchema = z.number().int().min(0).max(8);
+export const HeroIdSchema = z.string().min(1).max(96);
+export const BuildingTypeSchema = z.enum(BUILDING_TYPES);
+export const RewardListSchema = z.array(RewardSchema);
+
+export const UsernameSchema = z
+  .string()
+  .min(3, '用户名至少 3 个字符')
+  .max(32, '用户名最多 32 个字符')
+  .regex(/^[A-Za-z0-9_]+$/, '用户名只能包含字母、数字和下划线');
+export const PasswordSchema = z.string().min(6, '密码至少 6 位').max(128, '密码最长 128 位');
+export const PlayerNameSchema = z.string().min(1).max(24);
+
+/* -------------------------------------------------------------------------- */
+/* 鉴权                                                                         */
+/* -------------------------------------------------------------------------- */
+
+export const GuestAuthRequestSchema = z.object({}).strict();
+export type GuestAuthRequest = z.infer<typeof GuestAuthRequestSchema>;
+
+export const RegisterRequestSchema = z
+  .object({
+    username: UsernameSchema,
+    password: PasswordSchema,
+    name: PlayerNameSchema.optional(),
+  })
+  .strict();
+export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
+
+export const LoginRequestSchema = z
+  .object({
+    username: UsernameSchema,
+    password: PasswordSchema,
+  })
+  .strict();
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+export const AuthUserSchema = z.object({
+  id: z.string().min(1),
+  username: z.string().min(1),
+  isGuest: z.boolean(),
+});
+export type AuthUser = z.infer<typeof AuthUserSchema>;
+
+export const AuthResponseSchema = z.object({
+  token: z.string().min(1),
+  tokenType: z.literal('Bearer'),
+  /** JWT 过期时间（Unix 毫秒） */
+  expiresAt: TimestampSchema,
+  user: AuthUserSchema,
+  playerId: z.string().min(1),
+});
+export type AuthResponse = z.infer<typeof AuthResponseSchema>;
+
+export const JwtPayloadSchema = z.object({
+  sub: z.string().min(1),
+  playerId: z.string().min(1),
+  /** 游客/注册用户标识（仅作展示，不参与鉴权判断） */
+  isGuest: z.boolean(),
+  iat: z.number().int().nonnegative(),
+  exp: z.number().int().positive(),
+  jti: z.string().min(1).optional(),
+});
+export type JwtPayload = z.infer<typeof JwtPayloadSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* 玩家全量快照                                                                */
+/* -------------------------------------------------------------------------- */
+
+export const PlayerProfileSchema = z.object({
+  id: z.string().min(1),
+  userId: z.string().min(1),
+  name: z.string().min(1),
+  level: z.number().int().min(1),
+  exp: z.number().int().min(0),
+  vipLevel: z.number().int().min(0),
+  copper: z.number().int().min(0),
+  gold: z.number().int().min(0),
+  spirit: z.number().int().min(0),
+  stamina: z.number().int().min(0),
+  maxStamina: z.number().int().min(1),
+  friendship: z.number().int().min(0),
+  combatPower: z.number().int().min(0),
+  lastStaminaAt: TimestampSchema,
+  /** 下一点体力恢复时间；满体力时为 null */
+  nextStaminaAt: TimestampSchema.nullable(),
+  /** 今日是否已签到（按服务端 UTC 自然日） */
+  checkedInToday: z.boolean(),
+  checkinStreak: z.number().int().min(0),
+  lastCheckinDate: IsoDateSchema.nullable(),
+  mainStageId: z.string().min(1).nullable(),
+  createdAt: TimestampSchema,
+  updatedAt: TimestampSchema,
+});
+export type PlayerProfile = z.infer<typeof PlayerProfileSchema>;
+
+export const BuildingStateSchema = z.object({
+  id: z.number().int().positive(),
+  buildingType: BuildingTypeSchema,
+  level: z.number().int().min(1),
+  lastCollectedAt: TimestampSchema,
+  upgradeFinishAt: TimestampSchema.nullable(),
+  /** 当前等级每小时产量（配置表只读副本） */
+  productionPerHour: z.record(z.string(), z.number()),
+  /** 惰性结算后的待领取产量（封顶 12 小时） */
+  pendingProduction: z.record(z.string(), z.number().int().min(0)),
+  isUpgrading: z.boolean(),
+  /** 下一级所需铜钱与时间；已满级为 null */
+  nextUpgrade: z
+    .object({
+      level: z.number().int().positive(),
+      copperCost: z.number().int().min(0),
+      timeSec: z.number().int().min(0),
+    })
+    .nullable(),
+});
+export type BuildingState = z.infer<typeof BuildingStateSchema>;
+
+export const HeroStateSchema = z.object({
+  id: z.string().min(1),
+  templateId: z.string().min(1),
+  name: z.string().min(1),
+  title: z.string().min(1),
+  quality: z.string().min(1),
+  faction: z.string().min(1),
+  heroClass: z.string().min(1),
+  level: z.number().int().min(1),
+  star: z.number().int().min(1),
+  exp: z.number().int().min(0),
+  isMainHero: z.boolean(),
+  equipment: z.record(z.string(), z.unknown()),
+  amuletId: z.string().min(1).nullable(),
+  skillIds: z.array(z.string().min(1)),
+  stats: ComputedStatsSchema,
+});
+export type HeroState = z.infer<typeof HeroStateSchema>;
+
+export const FormationSlotSchema = z.object({
+  slot: SlotSchema,
+  heroId: HeroIdSchema,
+});
+export type FormationSlot = z.infer<typeof FormationSlotSchema>;
+
+export const FormationStateSchema = z.array(FormationSlotSchema).max(9);
+
+export const InventoryItemStateSchema = z.object({
+  id: z.number().int().positive(),
+  itemId: z.string().min(1),
+  quantity: z.number().int().min(0),
+  enhanceLevel: z.number().int().min(0),
+  extraStats: z.record(z.string(), z.unknown()),
+});
+export type InventoryItemState = z.infer<typeof InventoryItemStateSchema>;
+
+export const CityEventStateSchema = z.object({
+  id: z.string().min(1),
+  eventType: z.enum(CITY_EVENT_TYPES),
+  templateId: z.string().min(1),
+  posX: z.number(),
+  posZ: z.number(),
+  status: z.enum(CITY_EVENT_STATUSES),
+  rewards: RewardListSchema,
+  enemies: z.array(StageEnemySchema).optional(),
+  createdAt: TimestampSchema,
+  expiresAt: TimestampSchema,
+  finishedAt: TimestampSchema.nullable(),
+});
+export type CityEventState = z.infer<typeof CityEventStateSchema>;
+
+export const CampaignProgressSchema = z.object({
+  stageId: z.string().min(1),
+  stars: z.number().int().min(0).max(3),
+  clearedAt: TimestampSchema.nullable(),
+  dailyAttempts: z.number().int().min(0),
+  clears: z.number().int().min(0),
+});
+export type CampaignProgress = z.infer<typeof CampaignProgressSchema>;
+
+export const TechSpiritStateSchema = z.object({
+  techLevels: z.record(z.string(), z.number().int().min(0)),
+  starSpiritNodes: z.record(z.string(), z.number().int().min(0)),
+});
+export type TechSpiritState = z.infer<typeof TechSpiritStateSchema>;
+
+export const PlayerStateResponseSchema = z.object({
+  player: PlayerProfileSchema,
+  buildings: z.array(BuildingStateSchema),
+  heroes: z.array(HeroStateSchema),
+  formation: FormationStateSchema,
+  inventory: z.array(InventoryItemStateSchema),
+  events: z.array(CityEventStateSchema),
+  campaign: z.array(CampaignProgressSchema),
+  techSpirit: TechSpiritStateSchema,
+});
+export type PlayerStateResponse = z.infer<typeof PlayerStateResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* 签到                                                                         */
+/* -------------------------------------------------------------------------- */
+
+export const PlayerCheckinRequestSchema = z.object({}).strict();
+export type PlayerCheckinRequest = z.infer<typeof PlayerCheckinRequestSchema>;
+
+export const PlayerCheckinResponseSchema = z.object({
+  day: z.number().int().min(1).max(7),
+  streak: z.number().int().min(1),
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+});
+export type PlayerCheckinResponse = z.infer<typeof PlayerCheckinResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* 领地 / 建筑 / 事件                                                          */
+/* -------------------------------------------------------------------------- */
+
+export const BuildingUpgradeParamsSchema = z.object({ type: BuildingTypeSchema }).strict();
+export type BuildingUpgradeParams = z.infer<typeof BuildingUpgradeParamsSchema>;
+
+export const BuildingUpgradeRequestSchema = z
+  .object({
+    /** 免费加速：为 true 时立即完成本次升级（仍须支付升级铜钱） */
+    accelerate: z.boolean().optional(),
+  })
+  .strict();
+export type BuildingUpgradeRequest = z.infer<typeof BuildingUpgradeRequestSchema>;
+
+export const BuildingUpgradeResponseSchema = z.object({
+  building: BuildingStateSchema,
+  cost: z.object({
+    copper: z.number().int().min(0),
+    timeSec: z.number().int().min(0),
+    finishAt: TimestampSchema,
+  }),
+  playerState: PlayerStateResponseSchema,
+});
+export type BuildingUpgradeResponse = z.infer<typeof BuildingUpgradeResponseSchema>;
+
+export const BuildingCollectRequestSchema = z
+  .object({
+    /** 省略表示一键领取全部建筑 */
+    buildingType: BuildingTypeSchema.optional(),
+  })
+  .strict();
+export type BuildingCollectRequest = z.infer<typeof BuildingCollectRequestSchema>;
+
+export const BuildingCollectItemSchema = z.object({
+  buildingType: BuildingTypeSchema,
+  resources: z.record(z.string(), z.number().int().min(0)),
+  periodStart: TimestampSchema,
+  periodEnd: TimestampSchema,
+});
+export type BuildingCollectItem = z.infer<typeof BuildingCollectItemSchema>;
+
+export const BuildingCollectResponseSchema = z.object({
+  collected: z.array(BuildingCollectItemSchema),
+  /** 本次领取的资源合计 */
+  resources: z.record(z.string(), z.number().int().min(0)),
+  playerState: PlayerStateResponseSchema,
+});
+export type BuildingCollectResponse = z.infer<typeof BuildingCollectResponseSchema>;
+
+export const CityEventInteractParamsSchema = z.object({ eventId: z.string().min(1).max(96) }).strict();
+export type CityEventInteractParams = z.infer<typeof CityEventInteractParamsSchema>;
+
+/** 事件交互无需客户端提交任何随机数：战斗 seed 一律由权威服务端生成。 */
+export const CityEventInteractRequestSchema = z.object({}).strict();
+export type CityEventInteractRequest = z.infer<typeof CityEventInteractRequestSchema>;
+
+export const CityEventInteractResponseSchema = z.object({
+  event: CityEventStateSchema,
+  rewards: RewardListSchema,
+  battleReport: BattleReportSchema.nullable(),
+  replayId: z.string().min(1).nullable(),
+  playerState: PlayerStateResponseSchema,
+});
+export type CityEventInteractResponse = z.infer<typeof CityEventInteractResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* 布阵                                                                         */
+/* -------------------------------------------------------------------------- */
+
+export const FormationUpdateRequestSchema = z
+  .object({
+    formation: z.array(FormationSlotSchema).min(1, '至少上阵 1 名武将').max(9, '最多上阵 9 名武将'),
+  })
+  .strict();
+export type FormationUpdateRequest = z.infer<typeof FormationUpdateRequestSchema>;
+
+export const FormationUpdateResponseSchema = z.object({
+  formation: FormationStateSchema,
+  combatPower: z.number().int().min(0),
+  playerState: PlayerStateResponseSchema,
+});
+export type FormationUpdateResponse = z.infer<typeof FormationUpdateResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* 征战                                                                         */
+/* -------------------------------------------------------------------------- */
+
+export const ReplayIdSchema = z.string().min(1).max(96);
+
+export const CampaignChallengeRequestSchema = z
+  .object({
+    stageId: z.string().min(1).max(96),
+  })
+  .strict();
+export type CampaignChallengeRequest = z.infer<typeof CampaignChallengeRequestSchema>;
+
+export const CampaignSweepRequestSchema = z
+  .object({
+    stageId: z.string().min(1).max(96),
+    count: z.number().int().min(1).max(10).optional(),
+  })
+  .strict();
+export type CampaignSweepRequest = z.infer<typeof CampaignSweepRequestSchema>;
+
+export const CampaignResultResponseSchema = z.object({
+  battleReport: BattleReportSchema.nullable(),
+  replayId: ReplayIdSchema.nullable(),
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+});
+export type CampaignResultResponse = z.infer<typeof CampaignResultResponseSchema>;
+
+export const CampaignSweepResponseSchema = z.object({
+  stageId: z.string().min(1),
+  count: z.number().int().min(1),
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+});
+export type CampaignSweepResponse = z.infer<typeof CampaignSweepResponseSchema>;
+
+export const ReplayParamsSchema = z.object({ id: ReplayIdSchema }).strict();
+export type ReplayParams = z.infer<typeof ReplayParamsSchema>;
+
+export const ReplayResponseSchema = z.object({
+  id: ReplayIdSchema,
+  playerId: z.string().min(1),
+  opponentId: z.string().min(1).nullable(),
+  mode: BattleModeSchema,
+  stageId: z.string().min(1).nullable(),
+  seed: z.number().int().nonnegative(),
+  won: z.boolean(),
+  report: BattleReportSchema,
+  rewards: RewardListSchema,
+  createdAt: TimestampSchema,
+});
+export type ReplayResponse = z.infer<typeof ReplayResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* 奖励（对外统一使用配置表 Reward 结构；服务端内部再映射到玩家资产）             */
+/* -------------------------------------------------------------------------- */
+
+export const RewardTypeSchema = z.enum(REWARD_TYPES);
+
+/* -------------------------------------------------------------------------- */
+/* WebSocket 协议                                                              */
+/* -------------------------------------------------------------------------- */
+
+export const WS_CHANNELS = ['notifications', 'chat', 'arena', 'battle'] as const;
+export const WsChannelSchema = z.enum(WS_CHANNELS);
+export type WsChannel = z.infer<typeof WsChannelSchema>;
+
+export const WsClientMessageSchema = z.discriminatedUnion('type', [
+  z
+    .object({
+      type: z.literal('ping'),
+      clientTime: TimestampSchema.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('subscribe'),
+      channels: z.array(WsChannelSchema).min(1).max(WS_CHANNELS.length),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('unsubscribe'),
+      channels: z.array(WsChannelSchema).min(1).max(WS_CHANNELS.length),
+    })
+    .strict(),
+]);
+export type WsClientMessage = z.infer<typeof WsClientMessageSchema>;
+
+export const WsServerMessageSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('hello'),
+    userId: z.string().min(1),
+    playerId: z.string().min(1),
+    heartbeatIntervalMs: z.number().int().positive(),
+    serverTime: TimestampSchema,
+  }),
+  z.object({
+    type: z.literal('pong'),
+    serverTime: TimestampSchema,
+    clientTime: TimestampSchema.optional(),
+  }),
+  z.object({
+    type: z.literal('subscribed'),
+    channels: z.array(WsChannelSchema),
+  }),
+  z.object({
+    type: z.literal('unsubscribed'),
+    channels: z.array(WsChannelSchema),
+  }),
+  z.object({
+    type: z.literal('notification'),
+    channel: WsChannelSchema,
+    event: z.string().min(1),
+    payload: z.unknown(),
+    serverTime: TimestampSchema,
+  }),
+  z.object({
+    type: z.literal('error'),
+    code: z.string().min(1),
+    message: z.string().min(1),
+  }),
+]);
+export type WsServerMessage = z.infer<typeof WsServerMessageSchema>;

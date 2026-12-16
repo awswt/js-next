@@ -1,36 +1,51 @@
 /**
- * @js/server — Phase 1 最小可编译入口。
- * Phase 2 将在此接入 Fastify 5 + WebSocket + Drizzle 权威服务端核心。
+ * 权威服务端入口：读取环境变量并监听（默认 0.0.0.0:3001）。
  */
-import Fastify from 'fastify';
-import { SHARED_KERNEL_VERSION } from '@js/shared';
+import { buildApp } from './app.js';
+import { readServerEnv } from './lib/env.js';
 
-export function buildServer() {
-  const app = Fastify({ logger: false });
+async function main(): Promise<void> {
+  const env = readServerEnv();
+  const app = await buildApp({
+    databaseUrl: env.databaseUrl,
+    dialect: env.dbDialect,
+    jwtSecret: env.jwtSecret,
+    jwtTtlSec: env.jwtTtlSec,
+    tablesDir: env.tablesDir,
+    heartbeatIntervalMs: env.heartbeatIntervalMs,
+  });
 
-  app.get('/health', async () => ({
-    ok: true,
-    service: '@js/server',
-    sharedKernelVersion: SHARED_KERNEL_VERSION,
-    phase: 1,
-  }));
+  let closing = false;
+  const shutdown = (signal: string) => {
+    if (closing) return;
+    closing = true;
+    app.log.info({ signal }, '正在关闭权威服务端');
+    void app.close().then(
+      () => process.exit(0),
+      (error: unknown) => {
+        app.log.error({ err: error }, '关闭失败');
+        process.exit(1);
+      },
+    );
+  };
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
 
-  return app;
+  try {
+    await app.listen({ port: env.port, host: env.host });
+  } catch (error) {
+    app.log.error({ err: error }, '权威服务端启动失败');
+    try {
+      await app.close();
+    } catch {
+      // 忽略二次错误
+    }
+    process.exitCode = 1;
+  }
 }
 
-const isDirectRun = process.argv[1]?.endsWith('index.ts') || process.argv[1]?.endsWith('index.js');
-
-if (isDirectRun) {
-  const app = buildServer();
-  const port = Number(process.env.PORT ?? 3001);
-  const host = process.env.HOST ?? '0.0.0.0';
-  app
-    .listen({ port, host })
-    .then((address) => {
-      console.log(`[js-server] listening on ${address}`);
-    })
-    .catch((err: unknown) => {
-      console.error('[js-server] failed to start', err);
-      process.exitCode = 1;
-    });
-}
+void main().catch((error: unknown) => {
+  // 配置表非法、JWT_SECRET 缺失、数据库不可用等启动失败都在这里显式退出码 1。
+  console.error('[server] 启动失败:', error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});

@@ -39,6 +39,9 @@ apps/client/public/assets/
 apps/server/data/*.db
 apps/server/data/*.db-shm
 apps/server/data/*.db-wal
+*.db
+*.db-shm
+*.db-wal
 *.sqlite
 *.sqlite3
 *.apk

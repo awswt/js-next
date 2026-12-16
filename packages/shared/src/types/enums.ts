@@ -82,7 +82,8 @@ export type BuffTarget = (typeof BUFF_TARGETS)[number];
  * - 百分比类（ATK_UP/DOWN、DEF_UP/DOWN、CRIT_UP/DOWN、DODGE_UP/DOWN）：value 为比例，0.2 = +20%
  * - SHIELD：value 为施法者最大生命值的比例（0.3 = 30% 护盾）
  * - RAGE_UP / RAGE_DOWN：value 为怒气点数
- * - HEAL_OVER_TIME / POISON：value 为施法者攻击力的比例（每回合结算）
+ * - HEAL_OVER_TIME：value 为施法者攻击力的比例（每回合治疗）
+ * - POISON / POISON_DOT / BURN_DOT：value 为施法者攻击力的比例（每回合持续伤害）
  * - STUN / SILENCE：value 忽略（填 0）
  */
 export const BUFF_TYPES = [
@@ -96,13 +97,20 @@ export const BUFF_TYPES = [
   'DODGE_DOWN',
   'SHIELD',
   'RAGE_UP',
+  'RAGE_BOOST',
   'RAGE_DOWN',
   'HEAL_OVER_TIME',
   'POISON',
+  'POISON_DOT',
+  'BURN_DOT',
   'STUN',
   'SILENCE',
 ] as const;
 export type BuffType = (typeof BUFF_TYPES)[number];
+
+/** 可以按回合持续造成伤害的 Buff 类型（DOT） */
+export const DOT_BUFF_TYPES = ['POISON', 'POISON_DOT', 'BURN_DOT'] as const;
+export type DotBuffType = (typeof DOT_BUFF_TYPES)[number];
 
 /* -------------------------------------------------------------------------- */
 /* 领地建筑                                                                    */
@@ -220,3 +228,18 @@ export const TECH_BONUS_KINDS = [
   'RAGE_START',
 ] as const;
 export type TechBonusKind = (typeof TECH_BONUS_KINDS)[number];
+
+/* -------------------------------------------------------------------------- */
+/* 浮空岛动态事件                                                              */
+/* -------------------------------------------------------------------------- */
+
+export const CITY_EVENT_TYPES = ['BEAST', 'TREASURE', 'ORE'] as const;
+export type CityEventType = (typeof CITY_EVENT_TYPES)[number];
+export const CITY_EVENT_TYPE_LABELS: Record<CityEventType, string> = {
+  BEAST: '灵兽来袭',
+  TREASURE: '遗落宝箱',
+  ORE: '灵矿采集',
+};
+
+export const CITY_EVENT_STATUSES = ['ACTIVE', 'COMPLETED', 'EXPIRED'] as const;
+export type CityEventStatus = (typeof CITY_EVENT_STATUSES)[number];

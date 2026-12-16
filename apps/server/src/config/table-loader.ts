@@ -1,0 +1,246 @@
+/**
+ * 配置表加载器（启动时一次加载，Zod 全量校验，校验失败直接拒绝启动）。
+ *
+ * 默认源：TABLES_DIR=../../data/tables/seed（相对 apps/server）。
+ * 加载结果 `LoadedTables` 为只读视图，所有行/数组冻结；业务代码不得修改配置。
+ */
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  TABLE_FILES,
+  TableFileSchemas,
+  type BuildingTableRow,
+  type BuildingType,
+  type HeroTableRow,
+  type ItemTableRow,
+  type Reward,
+  type SkillTableRow,
+  type StageTableRow,
+  type StarSpiritTableRow,
+  type TableName,
+  type TechTreeTableRow,
+} from '@js/shared';
+
+export const SERVER_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+export const DEFAULT_TABLES_DIR = '../../data/tables/seed';
+
+export class TableLoadError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'TableLoadError';
+  }
+}
+
+export interface LoadedTables {
+  readonly dir: string;
+  readonly heroes: readonly HeroTableRow[];
+  readonly skills: readonly SkillTableRow[];
+  readonly stages: readonly StageTableRow[];
+  readonly buildings: readonly BuildingTableRow[];
+  readonly items: readonly ItemTableRow[];
+  readonly starSpirits: readonly StarSpiritTableRow[];
+  readonly techTree: readonly TechTreeTableRow[];
+  readonly heroesById: ReadonlyMap<string, HeroTableRow>;
+  readonly skillsById: ReadonlyMap<string, SkillTableRow>;
+  readonly stagesById: ReadonlyMap<string, StageTableRow>;
+  readonly buildingsByType: ReadonlyMap<BuildingType, BuildingTableRow>;
+  readonly itemsById: ReadonlyMap<string, ItemTableRow>;
+  readonly starSpiritsById: ReadonlyMap<string, StarSpiritTableRow>;
+  readonly techById: ReadonlyMap<string, TechTreeTableRow>;
+}
+
+export interface LoadTablesOptions {
+  tablesDir?: string;
+}
+
+const TABLE_NAMES = Object.keys(TABLE_FILES) as TableName[];
+
+function deepFreeze<T>(value: T): T {
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child);
+  }
+  return value;
+}
+
+/** 不可变 Map 视图：Object.freeze 无法阻止 Map.set，这里只暴露 ReadonlyMap 读取接口。 */
+function immutableMap<K, V>(source: ReadonlyMap<K, V>): ReadonlyMap<K, V> {
+  const inner = new Map(source);
+  const view: ReadonlyMap<K, V> = {
+    get size() {
+      return inner.size;
+    },
+    get(key: K) {
+      return inner.get(key);
+    },
+    has(key: K) {
+      return inner.has(key);
+    },
+    entries: () => inner.entries(),
+    keys: () => inner.keys(),
+    values: () => inner.values(),
+    forEach(callbackfn, thisArg) {
+      inner.forEach((value, key) => callbackfn.call(thisArg, value, key, view));
+    },
+    [Symbol.iterator]: () => inner.entries(),
+  };
+  return Object.freeze(view);
+}
+
+function assertUniqueIds(rows: readonly { id: string }[], tableName: TableName): Map<string, never> {
+  const map = new Map<string, never>();
+  for (const row of rows) {
+    if (map.has(row.id)) throw new TableLoadError(`配置表 ${TABLE_FILES[tableName]} 存在重复 ID: ${row.id}`);
+    map.set(row.id, row as never);
+  }
+  return map;
+}
+
+function validateRewards(
+  rewards: readonly Reward[],
+  itemsById: ReadonlyMap<string, ItemTableRow>,
+  context: string,
+): void {
+  for (const reward of rewards) {
+    if (reward.type === 'ITEM') {
+      if (!reward.itemId || !itemsById.has(reward.itemId)) {
+        throw new TableLoadError(`${context} 的奖励引用了不存在的道具: ${reward.itemId ?? '<missing>'}`);
+      }
+    }
+  }
+}
+
+export async function loadTables(options: LoadTablesOptions = {}): Promise<LoadedTables> {
+  const configuredDir = options.tablesDir ?? process.env.TABLES_DIR ?? DEFAULT_TABLES_DIR;
+  const dir = path.isAbsolute(configuredDir) ? configuredDir : path.resolve(SERVER_ROOT, configuredDir);
+
+  const parsed: Partial<Record<TableName, unknown[]>> = {};
+  for (const name of TABLE_NAMES) {
+    const file = path.join(dir, TABLE_FILES[name]);
+    let raw: string;
+    try {
+      raw = await readFile(file, 'utf8');
+    } catch (error) {
+      throw new TableLoadError(`无法读取配置表 ${TABLE_FILES[name]}（${file}）`, { cause: error });
+    }
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch (error) {
+      throw new TableLoadError(`配置表 ${TABLE_FILES[name]} JSON 解析失败`, { cause: error });
+    }
+    const result = TableFileSchemas[name].safeParse(json);
+    if (!result.success) {
+      const issues = result.error.issues
+        .slice(0, 8)
+        .map((issue) => `${issue.path.join('.') || '<root>'}: ${issue.message}`)
+        .join('; ');
+      throw new TableLoadError(`配置表 ${TABLE_FILES[name]} 格式校验失败：${issues}`);
+    }
+    if (result.data.length === 0) throw new TableLoadError(`配置表 ${TABLE_FILES[name]} 不得为空`);
+    parsed[name] = result.data;
+  }
+
+  const heroes = parsed.heroes as HeroTableRow[];
+  const skills = parsed.skills as SkillTableRow[];
+  const stages = parsed.stages as StageTableRow[];
+  const buildings = parsed.buildings as BuildingTableRow[];
+  const items = parsed.items as ItemTableRow[];
+  const starSpirits = parsed.starSpirits as StarSpiritTableRow[];
+  const techTree = parsed.techTree as TechTreeTableRow[];
+
+  const heroesById = assertUniqueIds(heroes, 'heroes') as unknown as Map<string, HeroTableRow>;
+  const skillsById = assertUniqueIds(skills, 'skills') as unknown as Map<string, SkillTableRow>;
+  const stagesById = assertUniqueIds(stages, 'stages') as unknown as Map<string, StageTableRow>;
+  const itemsById = assertUniqueIds(items, 'items') as unknown as Map<string, ItemTableRow>;
+  const starSpiritsById = assertUniqueIds(starSpirits, 'starSpirits') as unknown as Map<string, StarSpiritTableRow>;
+  const techById = assertUniqueIds(techTree, 'techTree') as unknown as Map<string, TechTreeTableRow>;
+
+  const buildingsByType = new Map<BuildingType, BuildingTableRow>();
+  for (const building of buildings) {
+    if (buildingsByType.has(building.type)) {
+      throw new TableLoadError(`配置表 buildings.json 的 type 重复: ${building.type}`);
+    }
+    buildingsByType.set(building.type, building);
+  }
+
+  // 跨表引用一致性校验
+  for (const hero of heroes) {
+    for (const skillId of hero.skillIds) {
+      if (!skillsById.has(skillId)) {
+        throw new TableLoadError(`heroes.json: 武将 ${hero.id} 引用了不存在的技能 ${skillId}`);
+      }
+    }
+  }
+  for (const stage of stages) {
+    if (stage.unlockAfter && !stagesById.has(stage.unlockAfter)) {
+      throw new TableLoadError(`stages.json: 关卡 ${stage.id} 的 unlockAfter 不存在: ${stage.unlockAfter}`);
+    }
+    const slots = new Set<number>();
+    for (const enemy of stage.enemies) {
+      if (!heroesById.has(enemy.heroId)) {
+        throw new TableLoadError(`stages.json: 关卡 ${stage.id} 引用了不存在的敌方武将 ${enemy.heroId}`);
+      }
+      if (slots.has(enemy.slot)) {
+        throw new TableLoadError(`stages.json: 关卡 ${stage.id} 敌方槽位重复: ${enemy.slot}`);
+      }
+      slots.add(enemy.slot);
+    }
+    validateRewards(stage.firstClearRewards, itemsById, `stages.json: 关卡 ${stage.id} firstClearRewards`);
+    validateRewards(stage.clearRewards, itemsById, `stages.json: 关卡 ${stage.id} clearRewards`);
+  }
+  for (const spirit of starSpirits) {
+    if (spirit.prerequisiteId && !starSpiritsById.has(spirit.prerequisiteId)) {
+      throw new TableLoadError(`star-spirits.json: 星灵 ${spirit.id} 的前置不存在: ${spirit.prerequisiteId}`);
+    }
+    if (spirit.levels.length !== spirit.maxLevel) {
+      throw new TableLoadError(`star-spirits.json: 星灵 ${spirit.id} 的等级数量必须等于 maxLevel`);
+    }
+    spirit.levels.forEach((level, index) => {
+      if (level.level !== index + 1) {
+        throw new TableLoadError(`star-spirits.json: 星灵 ${spirit.id} 的等级必须从 1 连续递增`);
+      }
+    });
+  }
+  for (const tech of techTree) {
+    if (tech.prerequisiteId && !techById.has(tech.prerequisiteId)) {
+      throw new TableLoadError(`tech-tree.json: 科技 ${tech.id} 的前置不存在: ${tech.prerequisiteId}`);
+    }
+    if (tech.levels.length !== tech.maxLevel) {
+      throw new TableLoadError(`tech-tree.json: 科技 ${tech.id} 的等级数量必须等于 maxLevel`);
+    }
+    tech.levels.forEach((level, index) => {
+      if (level.level !== index + 1) {
+        throw new TableLoadError(`tech-tree.json: 科技 ${tech.id} 的等级必须从 1 连续递增`);
+      }
+    });
+  }
+
+  // 运行时只读快照：深度冻结所有配置行与数组
+  deepFreeze(heroes);
+  deepFreeze(skills);
+  deepFreeze(stages);
+  deepFreeze(buildings);
+  deepFreeze(items);
+  deepFreeze(starSpirits);
+  deepFreeze(techTree);
+
+  return Object.freeze({
+    dir,
+    heroes,
+    skills,
+    stages,
+    buildings,
+    items,
+    starSpirits,
+    techTree,
+    heroesById: immutableMap(heroesById),
+    skillsById: immutableMap(skillsById),
+    stagesById: immutableMap(stagesById),
+    buildingsByType: immutableMap(buildingsByType),
+    itemsById: immutableMap(itemsById),
+    starSpiritsById: immutableMap(starSpiritsById),
+    techById: immutableMap(techById),
+  });
+}

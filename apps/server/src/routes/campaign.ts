@@ -1,0 +1,207 @@
+/**
+ * /api/v1/campaign/* 与 /api/v1/replays/:id — 征战挑战、扫荡、战报回放。
+ * 战斗演算完全由 @js/shared 的确定性引擎完成；服务端不信任客户端提交的结果。
+ */
+import { randomUUID } from 'node:crypto';
+import type { FastifyPluginAsync } from 'fastify';
+import {
+  BattleReportSchema,
+  CampaignChallengeRequestSchema,
+  CampaignSweepRequestSchema,
+  ReplayParamsSchema,
+  RewardListSchema,
+  simulateBattle,
+  type CampaignResultResponse,
+  type CampaignSweepResponse,
+  type ReplayResponse,
+} from '@js/shared';
+import { createRepositories } from '../db/repositories.js';
+import { buildEnemyUnits } from '../domain/battle-units.js';
+import { parseTechSpiritRow } from '../domain/player-modifiers.js';
+import { getAuth, requireAuth } from '../lib/auth.js';
+import { appError, parseInput, parseStoredJson } from '../lib/errors.js';
+import { loadPlayerBattleContext } from '../services/battle-context.js';
+import { settlePlayerState } from '../services/player-state.js';
+import { applyRewards, mergeRewards, multiplyRewards } from '../services/rewards.js';
+
+export const campaignRoutes: FastifyPluginAsync = async (app) => {
+  const ctx = app.context;
+
+  app.post('/campaign/challenge', { preHandler: requireAuth(ctx) }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(CampaignChallengeRequestSchema, request.body);
+    const now = ctx.now();
+
+    const response: CampaignResultResponse = await ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+      const player = await repos.players.findById(auth.playerId);
+      if (!player) throw appError('NOT_FOUND', '玩家不存在');
+
+      const stage = ctx.tables.stagesById.get(body.stageId);
+      if (!stage) throw appError('NOT_FOUND', '关卡不存在');
+
+      if (stage.unlockAfter) {
+        const previous = await repos.campaign.findByPlayerAndStage(auth.playerId, stage.unlockAfter);
+        if (!previous || previous.clearedAt === null) {
+          throw appError('STAGE_LOCKED', '请先通关前置关卡', { unlockAfter: stage.unlockAfter });
+        }
+      }
+
+      if (player.stamina < stage.staminaCost) {
+        throw appError('STAMINA_INSUFFICIENT', '粮草不足，无法挑战', {
+          required: stage.staminaCost,
+          current: player.stamina,
+        });
+      }
+
+      const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(auth.playerId));
+      const battleContext = await loadPlayerBattleContext(repos, ctx.tables, auth.playerId, techSpirit);
+      if (battleContext.units.length === 0) {
+        throw appError('FORMATION_INVALID', '请先布阵再挑战关卡');
+      }
+      const enemyUnits = buildEnemyUnits(stage.enemies, ctx.tables);
+      // seed 只能由权威服务端生成（生产为 crypto 随机 uint32，测试可注入确定性种子源）。
+      const seed = ctx.nextSeed();
+      const battleReport = simulateBattle({
+        mode: 'PVE',
+        seed,
+        units: [...battleContext.units, ...enemyUnits],
+      });
+      const won = battleReport.summary.winnerSide === 'PLAYER';
+
+      // 扣除粮草：从满体力开始消耗时把恢复锚点重置为当前时刻（满体力期间不落库锚点）。
+      const startedFromFullStamina = player.stamina >= player.maxStamina;
+      await repos.players.update(auth.playerId, {
+        stamina: player.stamina - stage.staminaCost,
+        ...(startedFromFullStamina ? { lastStaminaAt: now } : {}),
+        updatedAt: now,
+      });
+
+      const progress = await repos.campaign.findByPlayerAndStage(auth.playerId, stage.id);
+      const firstClear = won && (!progress || progress.clearedAt === null);
+      const rewards = won
+        ? mergeRewards([
+            ...(firstClear ? stage.firstClearRewards : []),
+            ...stage.clearRewards,
+          ])
+        : [];
+
+      if (!progress) {
+        await repos.campaign.create({
+          playerId: auth.playerId,
+          stageId: stage.id,
+          stars: won ? battleReport.summary.stars : 0,
+          clearedAt: won ? now : null,
+          dailyAttempts: 1,
+          clears: won ? 1 : 0,
+          updatedAt: now,
+        });
+      } else {
+        await repos.campaign.update(progress.id, {
+          stars: won ? Math.max(progress.stars, battleReport.summary.stars) : progress.stars,
+          clearedAt: progress.clearedAt ?? (won ? now : null),
+          dailyAttempts: progress.dailyAttempts + 1,
+          clears: progress.clears + (won ? 1 : 0),
+          updatedAt: now,
+        });
+      }
+
+      if (won) {
+        await applyRewards(repos, ctx.tables, auth.playerId, rewards, now);
+        await repos.players.update(auth.playerId, { mainStageId: stage.id });
+      }
+
+      const replayId = randomUUID();
+      await repos.replays.create({
+        id: replayId,
+        playerId: auth.playerId,
+        opponentId: stage.id,
+        mode: 'PVE',
+        stageId: stage.id,
+        seed,
+        won,
+        reportJson: JSON.stringify(battleReport),
+        rewardsJson: JSON.stringify(rewards),
+        createdAt: now,
+      });
+
+      const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+      return { battleReport, replayId, rewards, playerState };
+    });
+
+    return response;
+  });
+
+  app.post('/campaign/sweep', { preHandler: requireAuth(ctx) }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(CampaignSweepRequestSchema, request.body);
+    const now = ctx.now();
+    const count = body.count ?? 1;
+
+    const response: CampaignSweepResponse = await ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+      const player = await repos.players.findById(auth.playerId);
+      if (!player) throw appError('NOT_FOUND', '玩家不存在');
+      const stage = ctx.tables.stagesById.get(body.stageId);
+      if (!stage) throw appError('NOT_FOUND', '关卡不存在');
+
+      const progress = await repos.campaign.findByPlayerAndStage(auth.playerId, stage.id);
+      if (!progress || progress.clearedAt === null) {
+        throw appError('STAGE_NOT_CLEARED', '通关该关卡后才能扫荡');
+      }
+      const staminaCost = stage.staminaCost * count;
+      if (player.stamina < staminaCost) {
+        throw appError('STAMINA_INSUFFICIENT', '粮草不足，无法扫荡', {
+          required: staminaCost,
+          current: player.stamina,
+        });
+      }
+
+      const startedFromFullStamina = player.stamina >= player.maxStamina;
+      await repos.players.update(auth.playerId, {
+        stamina: player.stamina - staminaCost,
+        ...(startedFromFullStamina ? { lastStaminaAt: now } : {}),
+        updatedAt: now,
+      });
+      const rewards = multiplyRewards(stage.clearRewards, count);
+      await applyRewards(repos, ctx.tables, auth.playerId, rewards, now);
+      await repos.campaign.update(progress.id, {
+        dailyAttempts: progress.dailyAttempts + count,
+        clears: progress.clears + count,
+        updatedAt: now,
+      });
+
+      const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+      return { stageId: stage.id, count, rewards, playerState };
+    });
+
+    return response;
+  });
+
+  app.get('/replays/:id', { preHandler: requireAuth(ctx) }, async (request) => {
+    const auth = getAuth(request);
+    const params = parseInput(ReplayParamsSchema, request.params);
+    const repos = createRepositories(ctx.db.db);
+    const replay = await repos.replays.findById(params.id);
+    if (!replay || replay.playerId !== auth.playerId) {
+      throw appError('REPLAY_NOT_FOUND', '战报不存在');
+    }
+    const report = parseStoredJson(BattleReportSchema, replay.reportJson, 'battle_replays.report_json');
+    const rewards = parseStoredJson(RewardListSchema, replay.rewardsJson, 'battle_replays.rewards_json');
+    const response: ReplayResponse = {
+      id: replay.id,
+      playerId: replay.playerId,
+      opponentId: replay.opponentId,
+      mode: replay.mode as ReplayResponse['mode'],
+      stageId: replay.stageId,
+      seed: replay.seed,
+      won: replay.won,
+      report,
+      rewards,
+      createdAt: replay.createdAt,
+    };
+    return response;
+  });
+};

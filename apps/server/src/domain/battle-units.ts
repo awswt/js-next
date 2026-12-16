@@ -1,0 +1,93 @@
+/**
+ * 配置表 → 战斗单位快照。战斗引擎只接收纯数据快照，不接触数据库/配置加载器。
+ */
+import {
+  computeHeroStats,
+  type BattleSide,
+  type BattleSkill,
+  type BattleUnitSnapshot,
+  type ComputedStats,
+  type HeroTableRow,
+  type SkillTableRow,
+  type StageEnemy,
+} from '@js/shared';
+import type { LoadedTables } from '../config/table-loader.js';
+
+export function toBattleSkill(skill: SkillTableRow): BattleSkill {
+  return {
+    id: skill.id,
+    name: skill.name,
+    type: skill.type,
+    range: skill.range,
+    damageType: skill.damageType,
+    multiplier: skill.multiplier,
+    ...(skill.maxTargets !== undefined ? { maxTargets: skill.maxTargets } : {}),
+    rageCost: skill.rageCost,
+    rageGainOnHit: skill.rageGainOnHit,
+    effects: skill.effects.map((effect) => ({ ...effect })),
+    description: skill.description,
+  };
+}
+
+export interface CreateBattleUnitInput {
+  id: string;
+  side: BattleSide;
+  slot: number;
+  hero: HeroTableRow;
+  stats: ComputedStats;
+  tables: LoadedTables;
+  name?: string;
+}
+
+export function createBattleUnitSnapshot(input: CreateBattleUnitInput): BattleUnitSnapshot {
+  const { hero, stats, tables } = input;
+  const skills = hero.skillIds
+    .map((skillId) => tables.skillsById.get(skillId))
+    .filter((skill): skill is SkillTableRow => skill !== undefined);
+  const normal = skills.find((skill) => skill.type === 'NORMAL') ?? skills[0];
+  if (!normal) throw new Error(`武将 ${hero.id} 未配置可用技能`);
+  const ultimate = skills.find((skill) => skill.type === 'ULTIMATE');
+  const passives = skills.filter((skill) => skill.type === 'PASSIVE');
+
+  return {
+    id: input.id,
+    side: input.side,
+    slot: input.slot,
+    templateId: hero.id,
+    name: input.name ?? hero.name,
+    maxHp: stats.hp,
+    atk: stats.atk,
+    def: stats.def,
+    speed: stats.speed,
+    critRate: stats.critRate,
+    critDamage: stats.critDamage,
+    blockRate: stats.blockRate,
+    dodgeRate: stats.dodgeRate,
+    dmgBonus: stats.dmgBonus,
+    dmgReduction: stats.dmgReduction,
+    initRage: stats.initRage,
+    normalSkill: toBattleSkill(normal),
+    ...(ultimate ? { ultimateSkill: toBattleSkill(ultimate) } : {}),
+    ...(passives.length > 0 ? { passiveSkills: passives.map(toBattleSkill) } : {}),
+  };
+}
+
+export function buildEnemyUnits(enemies: readonly StageEnemy[], tables: LoadedTables): BattleUnitSnapshot[] {
+  return enemies.map((enemy) => {
+    const hero = tables.heroesById.get(enemy.heroId);
+    if (!hero) throw new Error(`关卡敌方武将不存在: ${enemy.heroId}`);
+    const stats = computeHeroStats({
+      hero,
+      level: Math.max(1, enemy.level),
+      star: Math.max(1, enemy.star),
+    });
+    return createBattleUnitSnapshot({
+      id: `enemy_${enemy.slot}_${enemy.heroId}`,
+      side: 'ENEMY',
+      slot: enemy.slot,
+      hero,
+      stats,
+      tables,
+    });
+  });
+}

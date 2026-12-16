@@ -1,0 +1,17 @@
+/**
+ * /api/v1 路由聚合（由 app.ts 统一挂载 prefix=/api/v1）。
+ */
+import type { FastifyPluginAsync } from 'fastify';
+import { authRoutes } from './auth.js';
+import { campaignRoutes } from './campaign.js';
+import { capitalRoutes } from './capital.js';
+import { heroRoutes } from './hero.js';
+import { playerRoutes } from './player.js';
+
+export const apiRoutes: FastifyPluginAsync = async (app) => {
+  await app.register(authRoutes);
+  await app.register(playerRoutes);
+  await app.register(capitalRoutes);
+  await app.register(heroRoutes);
+  await app.register(campaignRoutes);
+};

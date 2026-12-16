@@ -1,0 +1,143 @@
+/**
+ * 奖励合并与落库（全部在调用方事务内执行）。
+ * 所有奖励均来自配置表；服务端只负责把抽象 Reward 映射到玩家资产。
+ */
+import type { Reward } from '@js/shared';
+import type { LoadedTables } from '../config/table-loader.js';
+import type { Repositories } from '../db/repositories.js';
+import { appError } from '../lib/errors.js';
+
+export const MAX_PLAYER_LEVEL = 999;
+
+/** 玩家升级所需经验：level * 100。 */
+export function playerExpToNext(level: number): number {
+  return Math.max(1, Math.floor(level)) * 100;
+}
+
+/** 按 type（ITEM 再按 itemId）合并同种奖励，保留首次出现顺序。 */
+export function mergeRewards(rewards: readonly Reward[]): Reward[] {
+  const merged = new Map<string, Reward>();
+  for (const reward of rewards) {
+    const key = reward.type === 'ITEM' ? `ITEM:${reward.itemId ?? ''}` : reward.type;
+    const existing = merged.get(key);
+    if (existing) {
+      merged.set(key, { ...existing, amount: existing.amount + reward.amount });
+    } else {
+      merged.set(key, { ...reward });
+    }
+  }
+  return [...merged.values()].filter((reward) => reward.amount > 0);
+}
+
+export function multiplyRewards(rewards: readonly Reward[], times: number): Reward[] {
+  return mergeRewards(rewards.map((reward) => ({ ...reward, amount: reward.amount * times })));
+}
+
+/**
+ * 把奖励应用到玩家资产并落库；返回实际发放的奖励副本。
+ * 调用方必须在 withTransaction 中调用。
+ */
+export async function applyRewards(
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  rewards: readonly Reward[],
+  now: number,
+): Promise<Reward[]> {
+  if (rewards.length === 0) return [];
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+
+  const patch: Partial<typeof player> = {};
+  let copper = player.copper;
+  let gold = player.gold;
+  let spirit = player.spirit;
+  let friendship = player.friendship;
+  let stamina = player.stamina;
+  let lastStaminaAt = player.lastStaminaAt;
+  let level = player.level;
+  let exp = player.exp;
+  let heroExpDelta = 0;
+  let touched = false;
+
+  for (const raw of rewards) {
+    const reward = { ...raw };
+    if (reward.amount <= 0) continue;
+    switch (reward.type) {
+      case 'COPPER':
+        copper += reward.amount;
+        touched = true;
+        break;
+      case 'GOLD':
+        gold += reward.amount;
+        touched = true;
+        break;
+      case 'SPIRIT':
+        spirit += reward.amount;
+        touched = true;
+        break;
+      case 'FRIENDSHIP':
+        friendship += reward.amount;
+        touched = true;
+        break;
+      case 'STAMINA': {
+        const before = stamina;
+        stamina = Math.min(player.maxStamina, stamina + reward.amount);
+        if (stamina >= player.maxStamina && before < player.maxStamina) {
+          lastStaminaAt = now;
+        }
+        if (stamina !== before) touched = true;
+        break;
+      }
+      case 'PLAYER_EXP': {
+        exp += reward.amount;
+        while (level < MAX_PLAYER_LEVEL && exp >= playerExpToNext(level)) {
+          exp -= playerExpToNext(level);
+          level += 1;
+        }
+        if (level >= MAX_PLAYER_LEVEL) exp = Math.max(0, exp);
+        touched = true;
+        break;
+      }
+      case 'HERO_EXP':
+        heroExpDelta += reward.amount;
+        touched = true;
+        break;
+      case 'ITEM': {
+        if (!reward.itemId || !tables.itemsById.has(reward.itemId)) break;
+        await repos.inventory.add(playerId, reward.itemId, reward.amount, now, 0);
+        touched = true;
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  if (heroExpDelta > 0) {
+    const formation = await repos.formations.findByPlayerId(playerId);
+    const formedIds = formation
+      ? [formation.slot0, formation.slot1, formation.slot2, formation.slot3, formation.slot4, formation.slot5, formation.slot6, formation.slot7, formation.slot8].filter(
+          (id): id is string => typeof id === 'string' && id.length > 0,
+        )
+      : [];
+    const heroes = await repos.heroes.listByPlayer(playerId);
+    const targets = formedIds.length > 0 ? heroes.filter((hero) => formedIds.includes(hero.id)) : heroes;
+    const fallback = targets.length > 0 ? targets : heroes;
+    for (const hero of fallback) {
+      await repos.heroes.update(hero.id, { exp: hero.exp + heroExpDelta, updatedAt: now });
+    }
+  }
+
+  if (copper !== player.copper) patch.copper = copper;
+  if (gold !== player.gold) patch.gold = gold;
+  if (spirit !== player.spirit) patch.spirit = spirit;
+  if (friendship !== player.friendship) patch.friendship = friendship;
+  if (stamina !== player.stamina) patch.stamina = stamina;
+  if (lastStaminaAt !== player.lastStaminaAt) patch.lastStaminaAt = lastStaminaAt;
+  if (level !== player.level) patch.level = level;
+  if (exp !== player.exp) patch.exp = exp;
+  if (touched) patch.updatedAt = now;
+  if (Object.keys(patch).length > 0) await repos.players.update(playerId, patch);
+  return rewards.map((reward) => ({ ...reward }));
+}

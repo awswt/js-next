@@ -12,8 +12,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:watch": "pnpm --filter @js/shared test:watch",
-    "db:push": "echo \"[db:push] Phase 2 will wire drizzle-kit push for apps/server\"",
-    "db:seed": "echo \"[db:seed] Phase 2 will wire the new-player seed factory\"",
+    "db:push": "pnpm --filter @js/server db:push",
+    "db:seed": "pnpm --filter @js/server db:seed",
     "lint": "echo \"[lint] typecheck + test are the Phase 1 quality gate\""
   },
   "devDependencies": {

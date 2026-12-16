@@ -6,6 +6,14 @@
  */
 export * from './types/enums.js';
 export * from './schemas/tables.schema.js';
+export * from './schemas/api.schema.js';
+export * from './math/prng.js';
+export * from './formulas/stats.js';
+export * from './formulas/economy.js';
+export * from './battle/types.js';
+export * from './battle/targeting.js';
+export * from './battle/buffs.js';
+export * from './battle/engine.js';
 
 /** 共享内核版本标识（便于联调时确认前后端包版本一致） */
-export const SHARED_KERNEL_VERSION = '0.1.0';
+export const SHARED_KERNEL_VERSION = '0.2.0';
