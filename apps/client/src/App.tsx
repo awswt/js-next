@@ -117,7 +117,7 @@ export function App({ sharedVersion }: AppProps) {
 
   return (
     <main
-      className="relative h-[100dvh] w-[100dvw] overflow-hidden bg-ink-950 text-mist-100 antialiased"
+      className="relative h-[100dvh] w-[100dvw] overflow-hidden bg-[#79bce8] text-mist-100 antialiased"
       data-kernel={sharedVersion}
     >
       <div className="absolute inset-0 z-0">

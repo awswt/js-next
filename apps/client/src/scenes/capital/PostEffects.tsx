@@ -21,12 +21,12 @@ export function PostEffects({ quality }: PostEffectsProps) {
     <EffectComposer multisampling={quality === 'ultra' ? 4 : 0} frameBufferType={HalfFloatType}>
       <Bloom
         mipmapBlur
-        luminanceThreshold={0.85}
-        luminanceSmoothing={0.25}
-        intensity={meta.bloomIntensity}
+        luminanceThreshold={0.96}
+        luminanceSmoothing={0.26}
+        intensity={meta.bloomIntensity * 0.78}
       />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      <Vignette eskil={false} offset={0.3} darkness={0.42} />
+      <Vignette eskil={false} offset={0.34} darkness={0.28} />
     </EffectComposer>
   );
 }

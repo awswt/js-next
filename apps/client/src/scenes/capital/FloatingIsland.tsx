@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
+  BoxGeometry,
   BufferGeometry,
   CatmullRomCurve3,
   Color,
@@ -10,8 +11,8 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
+  OctahedronGeometry,
   ShaderMaterial,
-  SphereGeometry,
   TubeGeometry,
   Vector3,
   type Group,
@@ -19,6 +20,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createSeededRng } from '@js/shared';
+import { getProceduralTextureSet } from '../../assets/procedural-textures';
 import {
   GROUND_Y,
   ISLAND_SEGMENTS,
@@ -44,9 +46,10 @@ import {
   WATERFALL_VERTEX,
 } from './shaders';
 
-const ROCK_COUNT = 16;
+const ROCK_COUNT = 18;
 const ROCK_SEED = 20261216;
 const TREE_SEED = 771206;
+const TREE_COUNT = 24;
 
 const STREAM_CURVE = new CatmullRomCurve3(
   STREAM_PATH.map(([x, z]) => new Vector3(x, 0, z)),
@@ -66,20 +69,38 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
 }
 
 /* -------------------------------------------------------------------------- */
-/*                              地形几何构建器                                  */
+/*                       1. 写实仙山主峰地形与青岩峭壁                          */
 /* -------------------------------------------------------------------------- */
 
-/** 顶部草地圆盘：径向环 + 低频色斑顶点色，岛缘做 0.42 的圆角下压。 */
+function finishGeometry(
+  positions: number[],
+  colors: number[],
+  uvs: number[],
+  indices: number[],
+): BufferGeometry {
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geo.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+/** 仙山顶部台地：苍翠墨青苔草 + 青石岩脉过渡，远离塑料荧光绿。 */
 function buildIslandTopGeometry(): BufferGeometry {
-  const rings = 16;
+  const rings = 18;
   const segments = ISLAND_SEGMENTS;
   const positions: number[] = [];
   const colors: number[] = [];
+  const uvs: number[] = [];
   const indices: number[] = [];
-  const grassDeep = new Color('#235e52');
-  const grassMid = new Color('#3d8a6c');
-  const grassLight = new Color('#7fbf8f');
-  const grassWarm = new Color('#b7b478');
+
+  const mossDeep = new Color('#1e3d35');
+  const mossMid = new Color('#2e5846');
+  const mossSun = new Color('#4d7352');
+  const rimRock = new Color('#5a626a');
   const tmp = new Color();
 
   for (let i = 0; i <= rings; i += 1) {
@@ -90,15 +111,17 @@ function buildIslandTopGeometry(): BufferGeometry {
       const r = rim * t;
       const x = Math.cos(theta) * r;
       const z = Math.sin(theta) * r;
-      const lip = smoothstep(0.88, 1.0, t);
-      const y = GROUND_Y - 0.42 * Math.pow(lip, 1.35);
+      const lip = smoothstep(0.84, 1.0, t);
+      const undulate = (1 - lip) * 0.045 * Math.sin(x * 0.45) * Math.cos(z * 0.45);
+      const y = GROUND_Y + undulate - 0.56 * Math.pow(lip, 1.3);
       positions.push(x, y, z);
+      uvs.push(x * 0.08 + 0.5, z * 0.08 + 0.5);
 
-      const patch = 0.5 + 0.5 * Math.sin(x * 0.62 + 1.3) * Math.cos(z * 0.55 - 0.4);
-      const grain = 0.5 + 0.5 * Math.sin(x * 2.7 + z * 1.9 + Math.sin(z * 3.1) * 1.4);
-      tmp.copy(grassDeep).lerp(grassMid, clamp01(0.22 + patch * 0.55 + grain * 0.2));
-      tmp.lerp(grassLight, clamp01((patch - 0.55) * 1.6 + grain * 0.15) * 0.62);
-      tmp.lerp(grassWarm, lip * 0.52 * (0.6 + 0.4 * patch));
+      const patch = 0.5 + 0.5 * Math.sin(x * 0.58 + 1.1) * Math.cos(z * 0.52 - 0.3);
+      const grain = 0.5 + 0.5 * Math.sin(x * 2.4 + z * 1.8);
+      tmp.copy(mossDeep).lerp(mossMid, clamp01(0.28 + patch * 0.52 + grain * 0.16));
+      tmp.lerp(mossSun, clamp01((patch - 0.52) * 1.6) * 0.45);
+      tmp.lerp(rimRock, lip * 0.78);
       colors.push(tmp.r, tmp.g, tmp.b);
     }
   }
@@ -113,40 +136,31 @@ function buildIslandTopGeometry(): BufferGeometry {
     }
   }
 
-  return finishGeometry(positions, colors, indices);
+  return finishGeometry(positions, colors, uvs, indices);
 }
 
-function finishGeometry(positions: number[], colors: number[], indices: number[]): BufferGeometry {
-  const geo = new BufferGeometry();
-  geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geo.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
-  return geo;
-}
-
-/** 岛底倒锥岩体：上宽下尖的分层岩壁，顶点色随深度变暗，flatShading 出岩面。 */
+/** 巍峨悬空青岩山体：陡峭嶙峋的深青灰仙山绝壁，自上而下渐隐入云海。 */
 function buildCliffGeometry(): BufferGeometry {
   const segments = ISLAND_SEGMENTS;
   const layers = [
-    { y: GROUND_Y - 0.42, scale: 1.0, color: '#3a6a58' },
-    { y: -0.35, scale: 1.035, color: '#33525a' },
-    { y: -1.2, scale: 0.975, color: '#3b4d5b' },
-    { y: -2.15, scale: 0.85, color: '#324351' },
-    { y: -3.2, scale: 0.67, color: '#293946' },
-    { y: -4.35, scale: 0.47, color: '#21303c' },
-    { y: -5.5, scale: 0.29, color: '#1a2732' },
-    { y: -6.5, scale: 0.13, color: '#141f29' },
+    { y: GROUND_Y - 0.56, scale: 1.0, color: '#465259' },
+    { y: -0.6, scale: 1.05, color: '#4e555e' },
+    { y: -1.8, scale: 0.98, color: '#404854' },
+    { y: -3.2, scale: 0.86, color: '#333d4b' },
+    { y: -4.8, scale: 0.68, color: '#273140' },
+    { y: -6.5, scale: 0.48, color: '#1e2836' },
+    { y: -8.2, scale: 0.28, color: '#161f2d' },
+    { y: -9.8, scale: 0.12, color: '#101723' },
   ] as const;
+
   const positions: number[] = [];
   const colors: number[] = [];
+  const uvs: number[] = [];
   const indices: number[] = [];
   const tmp = new Color();
 
   for (let li = 0; li < layers.length; li += 1) {
-    const layer = layers[li];
-    if (!layer) continue;
+    const layer = layers[li]!;
     const baseColor = new Color(layer.color);
     for (let j = 0; j < segments; j += 1) {
       const theta = (j / segments) * Math.PI * 2;
@@ -155,16 +169,17 @@ function buildCliffGeometry(): BufferGeometry {
       const rockNoise = isTop
         ? 1
         : 1 +
-          0.055 * Math.sin(3 * theta + layer.y * 1.3 + 0.7) +
-          0.035 * Math.sin(7 * theta - layer.y * 1.9 + 1.1) +
-          0.02 * Math.sin(13 * theta + layer.y * 2.7);
+          0.085 * Math.sin(3 * theta + layer.y * 1.1 + 0.5) +
+          0.055 * Math.sin(7 * theta - layer.y * 1.6 + 1.2) +
+          0.03 * Math.sin(13 * theta + layer.y * 2.4);
       const radius = rim * layer.scale * rockNoise;
-      const y = isTop ? layer.y : layer.y + 0.12 * Math.sin(4 * theta + li * 1.7);
+      const y = isTop ? layer.y : layer.y + 0.18 * Math.sin(5 * theta + li * 1.6);
       positions.push(Math.cos(theta) * radius, y, Math.sin(theta) * radius);
+      uvs.push(j / segments, li / (layers.length - 1));
 
-      const shade = 0.8 + 0.36 * (0.5 + 0.5 * Math.sin(5 * theta + layer.y * 2.1 + 0.9));
+      const shade = 0.78 + 0.4 * (0.5 + 0.5 * Math.sin(6 * theta + layer.y * 1.8));
       tmp.copy(baseColor).multiplyScalar(shade);
-      if (isTop) tmp.lerp(new Color('#4d8f6a'), 0.35 + 0.25 * Math.sin(3 * theta + 0.6));
+      if (isTop) tmp.lerp(new Color('#325444'), 0.35);
       colors.push(tmp.r, tmp.g, tmp.b);
     }
   }
@@ -179,34 +194,132 @@ function buildCliffGeometry(): BufferGeometry {
       indices.push(a, b, c, b, d, c);
     }
   }
-  // 底部尖锥
+
   const tipIndex = positions.length / 3;
-  positions.push(0.35, -7.4, -0.25);
-  colors.push(0.05, 0.085, 0.12);
+  positions.push(0.4, -11.2, -0.3);
+  colors.push(0.06, 0.09, 0.14);
+  uvs.push(0.5, 1);
   const lastRow = (rows - 1) * segments;
   for (let j = 0; j < segments; j += 1) {
-    const a = lastRow + j;
-    const b = lastRow + ((j + 1) % segments);
-    indices.push(a, b, tipIndex);
+    indices.push(lastRow + j, lastRow + ((j + 1) % segments), tipIndex);
   }
 
-  return finishGeometry(positions, colors, indices);
+  return finishGeometry(positions, colors, uvs, indices);
 }
 
-/** 环岛金边：沿岛缘轮廓的闭合金绳。 */
+/* -------------------------------------------------------------------------- */
+/*               2. 殿前蜿蜒入云的白玉长阶 & 两侧幽蓝长明灯                     */
+/* -------------------------------------------------------------------------- */
+
+interface GrandStairResult {
+  stairsGeo: BufferGeometry;
+  lampPositions: readonly (readonly [number, number, number])[];
+}
+
+/**
+ * 殿前白玉长阶：从主殿丹陛前出发，蜿蜒绵延跨过岛缘并盘旋没入云海深处；
+ * 同步返回沿长阶两侧排布的幽蓝长明灯精确世界坐标。
+ */
+function buildGrandJadeStairs(): GrandStairResult {
+  const pieces: BufferGeometry[] = [];
+  const lampPositions: [number, number, number][] = [];
+
+  const stepCount = 30;
+  for (let i = 0; i < stepCount; i += 1) {
+    const t = i / (stepCount - 1);
+    const z = -0.35 + t * 17.8;
+    // 前段中轴笔直庄严，越过岛缘后呈仙道优雅蜿蜒入云
+    const curveFactor = smoothstep(0.45, 1.0, t);
+    const x = Math.sin(curveFactor * Math.PI * 1.15) * 1.65;
+    const drop = Math.pow(smoothstep(0.42, 1.0, t), 1.35) * 6.2;
+    const y = GROUND_Y + 0.06 - drop;
+    const width = 2.65 - t * 0.42;
+
+    const step = new BoxGeometry(width, 0.22, 0.64);
+    step.translate(x, y, z);
+    pieces.push(step);
+    // 每级台阶下沿微缩暗阶基座，拉出清晰的逐级石阶立体阴影
+    const riser = new BoxGeometry(width * 0.96, 0.12, 0.52);
+    riser.translate(x, y - 0.16, z - 0.05);
+    pieces.push(riser);
+
+    // 每隔 2 级立汉白玉雕栏望柱，前 14 处安放幽蓝长明灯座
+    if (i % 2 === 0) {
+      const railOffset = width * 0.5 + 0.14;
+      for (const sx of [-1, 1]) {
+        const post = new BoxGeometry(0.16, 0.56, 0.16);
+        post.translate(x + sx * railOffset, y + 0.34, z);
+        pieces.push(post);
+      }
+      if (i % 4 === 0 && lampPositions.length < 14) {
+        const lampOffset = width * 0.5 + 0.42;
+        lampPositions.push([x - lampOffset, y + 0.1, z]);
+        lampPositions.push([x + lampOffset, y + 0.1, z]);
+      }
+    }
+  }
+
+  const merged = mergeGeometries(pieces, false);
+  for (const p of pieces) p.dispose();
+  const stairsGeo = merged ?? new BufferGeometry();
+  stairsGeo.computeBoundingSphere();
+
+  return { stairsGeo, lampPositions };
+}
+
+/* -------------------------------------------------------------------------- */
+/*                     3. 东方迎客古松几何体（彻底替代球树）                    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * 写实国风五层错落苍劲迎客古松树冠（枝盘层次丰富，剪影优雅）。
+ */
+function buildPineCanopyGeometry(): BufferGeometry {
+  const tiers: BufferGeometry[] = [];
+
+  const t1 = new CylinderGeometry(0.45, 1.32, 0.24, 9);
+  t1.translate(0.18, 0.05, 0.08);
+  tiers.push(t1);
+
+  const t2 = new CylinderGeometry(0.38, 1.02, 0.22, 9);
+  t2.translate(-0.24, 0.32, -0.1);
+  tiers.push(t2);
+
+  const t3 = new CylinderGeometry(0.32, 0.88, 0.22, 8);
+  t3.translate(0.14, 0.56, -0.06);
+  tiers.push(t3);
+
+  const t4 = new CylinderGeometry(0.24, 0.68, 0.2, 8);
+  t4.translate(-0.08, 0.8, 0.08);
+  tiers.push(t4);
+
+  const t5 = new CylinderGeometry(0.08, 0.46, 0.18, 7);
+  t5.translate(0.02, 1.0, 0.0);
+  tiers.push(t5);
+
+  const merged = mergeGeometries(tiers, false);
+  for (const t of tiers) t.dispose();
+  if (merged) {
+    merged.computeVertexNormals();
+    merged.computeBoundingSphere();
+    return merged;
+  }
+  return new BufferGeometry();
+}
+
+/** 环岛汉白玉鎏金护栏边圈 */
 function buildGoldRingGeometry(): BufferGeometry {
   const points: Vector3[] = [];
   const count = 72;
   for (let i = 0; i < count; i += 1) {
     const theta = (i / count) * Math.PI * 2;
-    const r = islandRadius(theta) * 1.05;
-    points.push(new Vector3(Math.cos(theta) * r, GROUND_Y - 0.52, Math.sin(theta) * r));
+    const r = islandRadius(theta) * 1.02;
+    points.push(new Vector3(Math.cos(theta) * r, GROUND_Y - 0.58, Math.sin(theta) * r));
   }
   const curve = new CatmullRomCurve3(points, true, 'catmullrom', 0.5);
-  return new TubeGeometry(curve, 160, 0.06, 6, true);
+  return new TubeGeometry(curve, 160, 0.055, 6, true);
 }
 
-/** 石径条带：从广场中心指向各建筑，略收腰的梯形带。 */
 function buildPathRibbon(
   from: readonly [number, number],
   to: readonly [number, number],
@@ -227,7 +340,7 @@ function buildPathRibbon(
     const t = i / steps;
     const cx = from[0] + dx * t;
     const cz = from[1] + dz * t;
-    const w = halfWidth * (0.9 + 0.1 * Math.sin(t * Math.PI));
+    const w = halfWidth * (0.92 + 0.08 * Math.sin(t * Math.PI));
     positions.push(cx + nx * w, y, cz + nz * w, cx - nx * w, y, cz - nz * w);
     normals.push(0, 1, 0, 0, 1, 0);
     uvs.push(0, t, 1, t);
@@ -250,7 +363,7 @@ function buildPathRibbon(
 function buildPathsGeometry(): BufferGeometry {
   const pieces: BufferGeometry[] = [];
   for (const target of PATH_TARGETS) {
-    pieces.push(buildPathRibbon(PLAZA_CENTER, target, 0.42, GROUND_Y + 0.018, 5));
+    pieces.push(buildPathRibbon(PLAZA_CENTER, target, 0.44, GROUND_Y + 0.025, 5));
   }
   const merged = mergeGeometries(pieces, false);
   for (const piece of pieces) piece.dispose();
@@ -261,7 +374,6 @@ function buildPathsGeometry(): BufferGeometry {
   return new BufferGeometry();
 }
 
-/** 灵泉溪流带：沿 CatmullRom 中心线展开的带状网格，uv.x 沿流向，uv.y 横跨水面。 */
 function buildStreamGeometry(): BufferGeometry {
   const samples = 48;
   const positions: number[] = [];
@@ -284,7 +396,7 @@ function buildStreamGeometry(): BufferGeometry {
     const w0 = widths[i0] ?? 0.45;
     const w1 = widths[i0 + 1] ?? w0;
     const w = w0 + (w1 - w0) * frac;
-    const y = GROUND_Y + 0.036;
+    const y = GROUND_Y + 0.04;
     positions.push(point.x + nx * w, y, point.z + nz * w, point.x - nx * w, y, point.z - nz * w);
     uvs.push(t, 0, t, 1);
   }
@@ -303,11 +415,11 @@ function buildStreamGeometry(): BufferGeometry {
   return geo;
 }
 
-/** 岛缘瀑布水帘：从瀑布口向外下方抛出的弧面，底部加宽并雾化。 */
+/** 殿基倾泻的百丈银白仙瀑：大幅加宽加长，直落下方云海深渊。 */
 function buildWaterfallGeometry(): BufferGeometry {
-  const rows = 20;
-  const cols = 6;
-  const y0 = GROUND_Y + 0.03;
+  const rows = 24;
+  const cols = 8;
+  const y0 = GROUND_Y + 0.04;
   const height = y0 - WATERFALL_BOTTOM_Y;
   const positions: number[] = [];
   const uvs: number[] = [];
@@ -316,15 +428,14 @@ function buildWaterfallGeometry(): BufferGeometry {
   const [tx, tz] = WATERFALL_TANGENT;
   for (let i = 0; i <= rows; i += 1) {
     const v = i / rows;
-    // 先快速外抛避开岩壁外凸，再随下落略微外扩
-    const out = 0.02 + 0.5 * smoothstep(0, 0.14, v) + 0.72 * Math.pow(v, 1.5);
-    const width = 1.02 + 1.0 * Math.pow(v, 1.25);
+    const out = 0.04 + 0.56 * smoothstep(0, 0.14, v) + 0.92 * Math.pow(v, 1.45);
+    const width = 1.45 + 1.55 * Math.pow(v, 1.2);
     const y = y0 - v * height;
     const cx = WATERFALL_MOUTH[0] + ox * out;
     const cz = WATERFALL_MOUTH[1] + oz * out;
     for (let j = 0; j <= cols; j += 1) {
       const across = j / cols - 0.5;
-      const bulge = Math.cos(across * Math.PI) * 0.12 * (0.3 + v);
+      const bulge = Math.cos(across * Math.PI) * 0.15 * (0.3 + v);
       positions.push(cx + tx * across * width + ox * bulge, y, cz + tz * across * width + oz * bulge);
       uvs.push(j / cols, v);
     }
@@ -350,19 +461,15 @@ function buildWaterfallGeometry(): BufferGeometry {
 /*                              世界悬浮容器                                    */
 /* -------------------------------------------------------------------------- */
 
-/**
- * 整座浮空城（地形 + 建筑 + 事件节点）的共同父级：整体缓慢上下呼吸并带极轻微倾斜。
- * 仅修改 group.position / rotation，不触发任何 React 状态更新。
- */
 export function FloatingWorld({ children }: { children: ReactNode }) {
   const groupRef = useRef<Group>(null);
   useFrame((state) => {
     const group = groupRef.current;
     if (!group) return;
     const t = state.clock.elapsedTime;
-    group.position.y = Math.sin(t * 0.55) * 0.14;
-    group.rotation.z = Math.sin(t * 0.37) * 0.006;
-    group.rotation.x = Math.cos(t * 0.29) * 0.005;
+    group.position.y = Math.sin(t * 0.45) * 0.12;
+    group.rotation.z = Math.sin(t * 0.31) * 0.004;
+    group.rotation.x = Math.cos(t * 0.25) * 0.003;
   });
   return (
     <group ref={groupRef} name="floating-world">
@@ -375,10 +482,8 @@ export function FloatingWorld({ children }: { children: ReactNode }) {
 /*                              主岛地形组件                                    */
 /* -------------------------------------------------------------------------- */
 
-const TREE_COUNT = 24;
-const LANTERN_COUNT = LANTERN_POSITIONS.length;
-
 export function FloatingIsland() {
+  const textures = useMemo(() => getProceduralTextureSet(), []);
   const rocksRef = useRef<InstancedMesh | null>(null);
   const trunkRef = useRef<InstancedMesh | null>(null);
   const canopyRef = useRef<InstancedMesh | null>(null);
@@ -390,6 +495,19 @@ export function FloatingIsland() {
 
   const rocks = useMemo(() => buildRockSpecs(createSeededRng(ROCK_SEED), ROCK_COUNT), []);
   const trees = useMemo(() => buildTreeSpecs(createSeededRng(TREE_SEED), TREE_COUNT), []);
+  const { stairsGeo, lampPositions } = useMemo(() => buildGrandJadeStairs(), []);
+
+  // 合并殿前白玉长阶幽蓝长明灯与环岛灵灯位置
+  const allLampCoords = useMemo(() => {
+    const coords: [number, number, number, boolean][] = [];
+    for (const [lx, ly, lz] of lampPositions) {
+      coords.push([lx, ly, lz, true]); // 殿前长阶幽蓝长明灯
+    }
+    for (const [x, z] of LANTERN_POSITIONS) {
+      coords.push([x, GROUND_Y, z, false]);
+    }
+    return coords;
+  }, [lampPositions]);
 
   const topGeo = useMemo(() => buildIslandTopGeometry(), []);
   const cliffGeo = useMemo(() => buildCliffGeometry(), []);
@@ -397,50 +515,75 @@ export function FloatingIsland() {
   const pathsGeo = useMemo(() => buildPathsGeometry(), []);
   const streamGeo = useMemo(() => buildStreamGeometry(), []);
   const waterfallGeo = useMemo(() => buildWaterfallGeometry(), []);
+  const pineCanopyGeo = useMemo(() => buildPineCanopyGeometry(), []);
   const trunkGeo = useMemo(() => {
-    const geo = new CylinderGeometry(0.07, 0.12, 1, 6);
+    const geo = new CylinderGeometry(0.06, 0.13, 1, 7);
     geo.translate(0, 0.5, 0);
     return geo;
   }, []);
   const lanternPostGeo = useMemo(() => {
-    const geo = new CylinderGeometry(0.04, 0.06, 1.55, 6);
-    geo.translate(0, 0.775, 0);
+    const geo = new CylinderGeometry(0.055, 0.085, 1.05, 7);
+    geo.translate(0, 0.525, 0);
     return geo;
   }, []);
-  const lanternLampGeo = useMemo(() => new SphereGeometry(0.16, 8, 6), []);
+  const lanternLampGeo = useMemo(() => new OctahedronGeometry(0.145, 0), []);
 
   const topMat = useMemo(
-    () => new MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.02 }),
-    [],
+    () =>
+      new MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.88,
+        metalness: 0.05,
+        bumpMap: textures?.terrainBump ?? null,
+        bumpScale: 0.04,
+      }),
+    [textures],
   );
   const cliffMat = useMemo(
     () =>
       new MeshStandardMaterial({
         vertexColors: true,
-        roughness: 0.94,
-        metalness: 0.04,
+        roughness: 0.9,
+        metalness: 0.08,
         flatShading: true,
+        bumpMap: textures?.cliffBump ?? null,
+        bumpScale: 0.065,
       }),
-    [],
+    [textures],
+  );
+  const jadeStoneMat = useMemo(
+    () =>
+      new MeshStandardMaterial({
+        color: '#cbc2b2',
+        roughness: 0.68,
+        metalness: 0.06,
+        envMapIntensity: 0.72,
+        bumpMap: textures?.palaceBump ?? null,
+        bumpScale: 0.028,
+      }),
+    [textures],
   );
   const goldMat = useMemo(
     () =>
       new MeshStandardMaterial({
-        color: '#e2b25f',
+        color: '#dca848',
         roughness: 0.3,
-        metalness: 0.88,
-        emissive: new Color('#5a370c'),
-        emissiveIntensity: 0.55,
+        metalness: 0.85,
+        emissive: new Color('#5c380e'),
+        emissiveIntensity: 0.38,
       }),
     [],
   );
   const pathMat = useMemo(
-    () => new MeshStandardMaterial({ color: '#b9ab92', roughness: 0.8, metalness: 0.03 }),
-    [],
-  );
-  const plazaMat = useMemo(
-    () => new MeshStandardMaterial({ color: '#a99b83', roughness: 0.76, metalness: 0.04 }),
-    [],
+    () =>
+      new MeshStandardMaterial({
+        color: '#dfd6c6',
+        roughness: 0.52,
+        metalness: 0.08,
+        bumpMap: textures?.terrainBump ?? null,
+        bumpScale: 0.02,
+      }),
+    [textures],
   );
   const streamMat = useMemo(
     () =>
@@ -451,9 +594,9 @@ export function FloatingIsland() {
         uniforms: {
           uTime: { value: 0 },
           uLength: { value: STREAM_LENGTH },
-          uDeep: { value: new Color('#145e6e') },
-          uShallow: { value: new Color('#39b3b0') },
-          uFoam: { value: new Color('#e8fff8') },
+          uDeep: { value: new Color('#135f78') },
+          uShallow: { value: new Color('#4ac4d4') },
+          uFoam: { value: new Color('#eefbff') },
         },
         transparent: true,
         depthWrite: false,
@@ -470,9 +613,9 @@ export function FloatingIsland() {
         fragmentShader: WATERFALL_FRAGMENT,
         uniforms: {
           uTime: { value: 0 },
-          uDeep: { value: new Color('#1c7a8a') },
-          uBright: { value: new Color('#7fe3dc') },
-          uFoam: { value: new Color('#f2fffb') },
+          uDeep: { value: new Color('#247fa0') },
+          uBright: { value: new Color('#a6ecfa') },
+          uFoam: { value: new Color('#ffffff') },
         },
         transparent: true,
         depthWrite: false,
@@ -484,24 +627,23 @@ export function FloatingIsland() {
   const lampMat = useMemo(
     () =>
       new MeshBasicMaterial({
-        color: new Color().setRGB(2.1, 1.25, 0.52),
-        toneMapped: true,
+        color: '#ffffff',
+        toneMapped: false,
         fog: false,
       }),
     [],
   );
 
-  // 静态实例矩阵：浮石初始姿态、树干/树冠、灯笼柱/灯球
   useLayoutEffect(() => {
     const rockMesh = rocksRef.current;
     if (rockMesh) {
       rocks.forEach((rock, i) => {
         dummy.position.set(rock.x, rock.y, rock.z);
         dummy.rotation.set(rock.rotX, rock.rotY, rock.rotZ);
-        dummy.scale.set(rock.scaleX, rock.scaleY, rock.scaleZ);
+        dummy.scale.set(rock.scaleX * 1.15, rock.scaleY * 1.5, rock.scaleZ * 1.15);
         dummy.updateMatrix();
         rockMesh.setMatrixAt(i, dummy.matrix);
-        scratchColor.setHSL(0.5 - rock.tone * 0.07, 0.16 + rock.tone * 0.12, 0.25 + rock.tone * 0.13);
+        scratchColor.setHSL(0.58 - rock.tone * 0.06, 0.14 + rock.tone * 0.06, 0.24 + rock.tone * 0.12);
         rockMesh.setColorAt(i, scratchColor);
       });
       rockMesh.instanceMatrix.needsUpdate = true;
@@ -509,27 +651,35 @@ export function FloatingIsland() {
       rockMesh.computeBoundingSphere();
     }
 
+    // 苍劲东方迎客古松（多层平展青松云盘，避开中轴白玉长阶 x ∈ [-2.4, 2.4] && z > -2）
     const trunkMesh = trunkRef.current;
     const canopyMesh = canopyRef.current;
     if (trunkMesh && canopyMesh) {
       trees.forEach((tree, i) => {
-        const trunkScale = tree.trunkRadius / 0.09;
-        dummy.position.set(tree.x, GROUND_Y, tree.z);
-        dummy.rotation.set(0, tree.rotY, 0);
-        dummy.scale.set(trunkScale, tree.trunkHeight, trunkScale);
+        const blocksStairs = Math.abs(tree.x) < 2.6 && tree.z > -1.5;
+        const tx = blocksStairs ? (tree.x >= 0 ? tree.x + 3.2 : tree.x - 3.2) : tree.x;
+        const tz = tree.z;
+        const tilt = (i % 2 === 0 ? 1 : -1) * 0.12;
+        const trunkScale = tree.trunkRadius / 0.085;
+
+        dummy.position.set(tx, GROUND_Y - 0.05, tz);
+        dummy.rotation.set(tilt * 0.5, tree.rotY, tilt);
+        dummy.scale.set(trunkScale, tree.trunkHeight * 1.25, trunkScale);
         dummy.updateMatrix();
         trunkMesh.setMatrixAt(i, dummy.matrix);
 
-        dummy.position.set(tree.x, GROUND_Y + tree.trunkHeight + tree.canopyRadius * 0.7, tree.z);
-        dummy.rotation.set(0, tree.rotY, 0);
-        dummy.scale.set(tree.canopyRadius, tree.canopyRadius * 1.22, tree.canopyRadius);
+        dummy.position.set(tx + Math.sin(tilt) * 0.25, GROUND_Y + tree.trunkHeight * 1.12, tz);
+        dummy.rotation.set(0, tree.rotY, tilt * 0.35);
+        const s = tree.canopyRadius * 1.28;
+        dummy.scale.set(s, s * 0.85, s);
         dummy.updateMatrix();
         canopyMesh.setMatrixAt(i, dummy.matrix);
 
-        if (tree.tone > 0.9) {
-          scratchColor.set('#c99a4e');
+        // 仙山苍翠墨松与极少量晨霜秋枫点缀，彻底消除廉价糖果色
+        if (tree.tone > 0.86) {
+          scratchColor.set('#9e5f34');
         } else {
-          scratchColor.setHSL(0.36 + tree.tone * 0.08, 0.36 + tree.tone * 0.16, 0.25 + tree.tone * 0.13);
+          scratchColor.setHSL(0.39 + tree.tone * 0.05, 0.34 + tree.tone * 0.12, 0.19 + tree.tone * 0.1);
         }
         canopyMesh.setColorAt(i, scratchColor);
       });
@@ -540,30 +690,40 @@ export function FloatingIsland() {
       canopyMesh.computeBoundingSphere();
     }
 
+    // 幽蓝长明灯柱与灯焰（长阶两侧冷幽蓝，环岛偏青金）
     const postMesh = postRef.current;
     const lampMesh = lampRef.current;
     if (postMesh && lampMesh) {
-      LANTERN_POSITIONS.forEach(([x, z], i) => {
-        dummy.position.set(x, GROUND_Y, z);
+      allLampCoords.forEach(([x, y, z, isStairLamp], i) => {
+        dummy.position.set(x, y, z);
         dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(1, 1, 1);
+        dummy.scale.set(1, isStairLamp ? 1.0 : 1.25, 1);
         dummy.updateMatrix();
         postMesh.setMatrixAt(i, dummy.matrix);
 
-        dummy.position.set(x, GROUND_Y + 1.68, z);
-        dummy.rotation.set(0, i * 0.7, 0);
-        dummy.scale.set(0.95, 1.3, 0.95);
+        dummy.position.set(x, y + (isStairLamp ? 1.18 : 1.45), z);
+        dummy.rotation.set(0, i * 0.55, 0);
+        dummy.scale.set(0.85, 1.38, 0.85);
         dummy.updateMatrix();
         lampMesh.setMatrixAt(i, dummy.matrix);
+
+        if (isStairLamp) {
+          // 幽蓝长明灯：HDR 冷冽青蓝焰心
+          scratchColor.setRGB(0.28, 1.55, 2.45);
+        } else {
+          // 殿侧幽青仙火
+          scratchColor.setRGB(0.45, 1.38, 2.05);
+        }
+        lampMesh.setColorAt(i, scratchColor);
       });
       postMesh.instanceMatrix.needsUpdate = true;
       lampMesh.instanceMatrix.needsUpdate = true;
+      if (lampMesh.instanceColor) lampMesh.instanceColor.needsUpdate = true;
       postMesh.computeBoundingSphere();
       lampMesh.computeBoundingSphere();
     }
-  }, [rocks, trees, dummy, scratchColor]);
+  }, [rocks, trees, allLampCoords, dummy, scratchColor]);
 
-  // 卸载时只释放本组件自建的材质/几何体（延迟到宏任务，避开 StrictMode 的假卸载）
   const mountedRef = useRef(false);
   useEffect(() => {
     mountedRef.current = true;
@@ -571,10 +731,22 @@ export function FloatingIsland() {
       mountedRef.current = false;
       window.setTimeout(() => {
         if (mountedRef.current) return;
-        for (const geo of [topGeo, cliffGeo, goldRingGeo, pathsGeo, streamGeo, waterfallGeo, trunkGeo, lanternPostGeo, lanternLampGeo]) {
+        for (const geo of [
+          topGeo,
+          cliffGeo,
+          stairsGeo,
+          goldRingGeo,
+          pathsGeo,
+          streamGeo,
+          waterfallGeo,
+          pineCanopyGeo,
+          trunkGeo,
+          lanternPostGeo,
+          lanternLampGeo,
+        ]) {
           geo.dispose();
         }
-        for (const mat of [topMat, cliffMat, goldMat, pathMat, plazaMat, streamMat, waterfallMat, lampMat]) {
+        for (const mat of [topMat, cliffMat, jadeStoneMat, goldMat, pathMat, streamMat, waterfallMat, lampMat]) {
           mat.dispose();
         }
       }, 0);
@@ -582,18 +754,20 @@ export function FloatingIsland() {
   }, [
     topGeo,
     cliffGeo,
+    stairsGeo,
     goldRingGeo,
     pathsGeo,
     streamGeo,
     waterfallGeo,
+    pineCanopyGeo,
     trunkGeo,
     lanternPostGeo,
     lanternLampGeo,
     topMat,
     cliffMat,
+    jadeStoneMat,
     goldMat,
     pathMat,
-    plazaMat,
     streamMat,
     waterfallMat,
     lampMat,
@@ -601,26 +775,22 @@ export function FloatingIsland() {
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
-
-    // 水流动画：只写 uniform
     const streamTime = streamMat.uniforms.uTime;
     if (streamTime) streamTime.value = t;
     const fallTime = waterfallMat.uniforms.uTime;
     if (fallTime) fallTime.value = t;
 
-    // 外围浮石：缓慢上下呼吸 + 轻微自转（直接改 instanceMatrix）
     const rockMesh = rocksRef.current;
     if (rockMesh) {
       for (let i = 0; i < rocks.length; i += 1) {
-        const rock = rocks[i];
-        if (!rock) continue;
+        const rock = rocks[i]!;
         dummy.position.set(rock.x, rock.y + Math.sin(t * rock.bobSpeed + rock.phase) * rock.bobAmp, rock.z);
         dummy.rotation.set(
-          rock.rotX + Math.sin(t * 0.31 + rock.phase) * 0.09,
+          rock.rotX + Math.sin(t * 0.28 + rock.phase) * 0.08,
           rock.rotY + t * rock.spin,
-          rock.rotZ + Math.cos(t * 0.23 + rock.phase) * 0.07,
+          rock.rotZ + Math.cos(t * 0.21 + rock.phase) * 0.06,
         );
-        dummy.scale.set(rock.scaleX, rock.scaleY, rock.scaleZ);
+        dummy.scale.set(rock.scaleX * 1.15, rock.scaleY * 1.5, rock.scaleZ * 1.15);
         dummy.updateMatrix();
         rockMesh.setMatrixAt(i, dummy.matrix);
       }
@@ -630,44 +800,32 @@ export function FloatingIsland() {
 
   return (
     <group name="floating-island">
-      {/* 顶部草地 */}
+      {/* 仙山台地与陡峭青岩绝壁 */}
       <mesh name="island-top" geometry={topGeo} material={topMat} receiveShadow dispose={null} />
-      {/* 岛底倒锥岩体 */}
       <mesh name="island-cliff" geometry={cliffGeo} material={cliffMat} castShadow receiveShadow dispose={null} />
-      {/* 金边环 */}
       <mesh name="island-gold-ring" geometry={goldRingGeo} material={goldMat} dispose={null} />
-      {/* 中央广场 */}
+
+      {/* 殿前蜿蜒入云的汉白玉长阶与白玉雕栏 */}
+      <mesh name="grand-jade-stairs" geometry={stairsGeo} material={jadeStoneMat} castShadow receiveShadow dispose={null} />
+
+      {/* 中央汉白玉玉坪广场 */}
       <mesh
         name="island-plaza"
-        position={[PLAZA_CENTER[0], GROUND_Y + 0.022, PLAZA_CENTER[1]]}
+        position={[PLAZA_CENTER[0], GROUND_Y + 0.025, PLAZA_CENTER[1]]}
         rotation={[-Math.PI / 2, 0, 0]}
-        material={plazaMat}
+        material={jadeStoneMat}
         receiveShadow
         dispose={null}
       >
         <ringGeometry args={[PLAZA_INNER_RADIUS, PLAZA_OUTER_RADIUS, 56]} />
       </mesh>
-      {/* 石径 */}
       <mesh name="island-paths" geometry={pathsGeo} material={pathMat} receiveShadow dispose={null} />
-      {/* 灵泉溪流 */}
-      <mesh
-        name="spirit-stream"
-        geometry={streamGeo}
-        material={streamMat}
-        renderOrder={2}
-        frustumCulled={false}
-        dispose={null}
-      />
-      {/* 岛缘瀑布 */}
-      <mesh
-        name="spirit-waterfall"
-        geometry={waterfallGeo}
-        material={waterfallMat}
-        renderOrder={3}
-        dispose={null}
-      />
 
-      {/* 外围浮石（InstancedMesh × 16） */}
+      {/* 灵泉溪流与自殿基倾泻的百丈白练飞瀑 */}
+      <mesh name="spirit-stream" geometry={streamGeo} material={streamMat} renderOrder={2} frustumCulled={false} dispose={null} />
+      <mesh name="spirit-waterfall" geometry={waterfallGeo} material={waterfallMat} renderOrder={3} dispose={null} />
+
+      {/* 外围小浮石群 */}
       <instancedMesh
         ref={rocksRef}
         name="floating-rocks"
@@ -676,11 +834,11 @@ export function FloatingIsland() {
         receiveShadow
         frustumCulled={false}
       >
-        <icosahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.95} metalness={0.05} flatShading />
+        <dodecahedronGeometry args={[1, 0]} />
+        <meshStandardMaterial color="#ffffff" roughness={0.9} metalness={0.08} flatShading />
       </instancedMesh>
 
-      {/* 树干（InstancedMesh × 24） */}
+      {/* 东方迎客古松树干与多层平展松针云盘 */}
       <instancedMesh
         ref={trunkRef}
         name="tree-trunks"
@@ -689,36 +847,34 @@ export function FloatingIsland() {
         castShadow
         receiveShadow
       >
-        <meshStandardMaterial color="#4b3528" roughness={0.9} metalness={0.02} />
+        <meshStandardMaterial color="#3c261c" roughness={0.92} metalness={0.04} />
       </instancedMesh>
-      {/* 树冠（InstancedMesh × 24） */}
       <instancedMesh
         ref={canopyRef}
-        name="tree-canopies"
+        name="pine-canopies"
         args={[undefined, undefined, TREE_COUNT]}
+        geometry={pineCanopyGeo}
         castShadow
         receiveShadow
         frustumCulled={false}
       >
-        <icosahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.82} metalness={0.02} flatShading />
+        <meshStandardMaterial color="#ffffff" roughness={0.78} metalness={0.04} flatShading />
       </instancedMesh>
 
-      {/* 灯笼柱（InstancedMesh × 12） */}
+      {/* 青铜灯柱与幽蓝长明灯焰（InstancedMesh） */}
       <instancedMesh
         ref={postRef}
         name="lantern-posts"
-        args={[undefined, undefined, LANTERN_COUNT]}
+        args={[undefined, undefined, allLampCoords.length]}
         geometry={lanternPostGeo}
         castShadow
       >
-        <meshStandardMaterial color="#3d2a20" roughness={0.78} metalness={0.12} />
+        <meshStandardMaterial color="#374238" roughness={0.48} metalness={0.62} />
       </instancedMesh>
-      {/* 灯笼灯球（InstancedMesh × 12，HDR 暖光供 Bloom 拾取） */}
       <instancedMesh
         ref={lampRef}
         name="lantern-lamps"
-        args={[undefined, undefined, LANTERN_COUNT]}
+        args={[undefined, undefined, allLampCoords.length]}
         geometry={lanternLampGeo}
         material={lampMat}
         frustumCulled={false}

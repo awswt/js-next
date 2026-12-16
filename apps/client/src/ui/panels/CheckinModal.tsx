@@ -44,11 +44,11 @@ export function CheckinModal({ result }: { result: PlayerCheckinResponse }) {
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-gold-300/10 bg-ink-950/25 p-2.5 sm:p-3">
+      <div className="shrink-0 border-t border-gold-300/16 bg-ink-950/20 p-3 sm:p-3.5">
         <button
           type="button"
           onClick={() => closeModal()}
-          className={`jade-button inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold tracking-wide ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-150 active:scale-[0.98]`}
+          className={`gold-cta inline-flex w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-bold tracking-wide ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]`}
         >
           收下福礼
         </button>

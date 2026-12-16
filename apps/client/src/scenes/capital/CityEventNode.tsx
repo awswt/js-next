@@ -59,7 +59,7 @@ export const EVENT_VISUALS: Record<CityEventType, EventVisual> = {
     sway: 0.14,
     lift: 0.05,
     actionLabel: '开启宝箱',
-    actionClass: 'border-amber-200/80 from-amber-500 to-amber-700 text-amber-50',
+    actionClass: 'border-gold-200/75 from-[#523b1c]/88 to-[#2c1e0e]/92 text-gold-200 backdrop-blur-md',
   },
   ORE: {
     accent: '#6fe3ff',
@@ -74,7 +74,7 @@ export const EVENT_VISUALS: Record<CityEventType, EventVisual> = {
     sway: 0,
     lift: 0.07,
     actionLabel: '采集灵矿',
-    actionClass: 'border-cyan-200/80 from-cyan-500 to-sky-700 text-cyan-50',
+    actionClass: 'border-sky-300/70 from-[#163d54]/88 to-[#0c2233]/92 text-sky-100 backdrop-blur-md',
   },
   BEAST: {
     accent: '#ff8a5c',
@@ -89,7 +89,7 @@ export const EVENT_VISUALS: Record<CityEventType, EventVisual> = {
     sway: 0.22,
     lift: 0.1,
     actionLabel: '迎战灵兽',
-    actionClass: 'border-rose-200/80 from-rose-500 to-red-700 text-rose-50',
+    actionClass: 'border-rose-300/70 from-[#5e1f26]/88 to-[#351016]/92 text-rose-100 backdrop-blur-md',
   },
 };
 

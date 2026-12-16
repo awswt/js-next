@@ -64,16 +64,16 @@ export function QualityMenu({ className = '' }: { className?: string }) {
         aria-expanded={open}
         aria-controls="hud-quality-panel"
         title={`画质设置 · 当前：${meta.label}`}
-        className={`pointer-events-auto relative inline-flex flex-col items-center justify-center gap-0.5 rounded-2xl border bg-ink-950/50 px-2 text-mist-100 backdrop-blur-md transition-[background-color,border-color,transform] duration-150 active:scale-[0.96] ${TOUCH_TARGET} ${FOCUS_RING} ${
-          open ? 'border-gold-300/60 bg-jade-600/25' : 'border-gold-300/30 hover:border-gold-300/50'
+        className={`pointer-events-auto relative inline-flex flex-col items-center justify-center gap-0.5 rounded-full border bg-ink-950/48 px-2.5 text-mist-100 backdrop-blur-md shadow-[0_6px_18px_rgba(12,24,48,0.22)] transition-[background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.95] ${TOUCH_TARGET} ${FOCUS_RING} ${
+          open ? 'border-gold-200/75 bg-ink-800/75' : 'border-gold-200/38 hover:border-gold-200/68'
         }`}
       >
         <span
           aria-hidden="true"
-          className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${wsMeta.dot}`}
+          className={`absolute right-2 top-2 h-1.5 w-1.5 rounded-full ${wsMeta.dot}`}
         />
         <Settings2 size={18} strokeWidth={1.9} aria-hidden="true" className="text-gold-200" />
-        <span className="text-[9px] font-medium leading-none tracking-wider text-mist-300">
+        <span className="text-[10px] font-medium leading-none tracking-wider text-mist-100/90">
           画质
         </span>
       </button>

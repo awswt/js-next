@@ -16,9 +16,9 @@ export function ModalCloseButton({
       onClick={() => onClick()}
       aria-label={label}
       title={label}
-      className={`cinnabar-button pointer-events-auto inline-flex shrink-0 items-center justify-center rounded-xl ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-150 active:scale-95`}
+      className={`pointer-events-auto inline-flex shrink-0 items-center justify-center rounded-full border border-gold-300/45 bg-ink-900/75 text-gold-200 shadow-[0_4px_14px_rgba(9,16,32,0.38)] transition-[transform,background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold-300/80 hover:bg-ink-800/90 active:scale-95 ${TOUCH_TARGET} ${FOCUS_RING}`}
     >
-      <X size={20} strokeWidth={2.3} aria-hidden="true" />
+      <X size={19} strokeWidth={2.2} aria-hidden="true" />
     </button>
   );
 }
@@ -33,7 +33,6 @@ export interface ModalHeaderProps {
 }
 
 export function ModalHeader({
-  eyebrow,
   title,
   subtitle,
   icon,
@@ -41,24 +40,21 @@ export function ModalHeader({
   onClose,
 }: ModalHeaderProps) {
   return (
-    <header className="relative flex shrink-0 items-start gap-2.5 border-b border-gold-300/10 px-3 pb-2.5 pt-3 sm:gap-3 sm:px-4 sm:pb-3 sm:pt-3.5">
+    <header className="relative flex shrink-0 items-center gap-3 border-b border-gold-300/18 px-4 pb-3 pt-3.5 sm:px-5 sm:pb-3.5 sm:pt-4">
       {icon ? (
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gold-300/30 bg-jade-600/25 text-gold-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gold-300/40 bg-gold-400/12 text-gold-200 shadow-[inset_0_1px_0_rgba(255,248,230,0.18)]">
           {icon}
         </div>
       ) : null}
       <div className="min-w-0 flex-1">
-        {eyebrow ? (
-          <p className="text-[10px] font-medium tracking-[0.24em] text-jade-300/80">{eyebrow}</p>
-        ) : null}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <h2 className="gold-text font-display text-lg font-semibold leading-tight tracking-wide sm:text-xl">
             {title}
           </h2>
           {badge}
         </div>
         {subtitle ? (
-          <p className="mt-0.5 text-[11px] leading-snug text-mist-300 sm:text-xs">{subtitle}</p>
+          <p className="mt-0.5 text-xs leading-snug text-mist-300 sm:text-[13px]">{subtitle}</p>
         ) : null}
       </div>
       <ModalCloseButton onClick={onClose} />

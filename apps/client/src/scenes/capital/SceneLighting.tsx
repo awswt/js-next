@@ -47,44 +47,44 @@ export function SceneLighting({ quality }: SceneLightingProps) {
 
   return (
     <>
-      {/* 主光：右前上方暖色晨光 */}
+      {/* 主光：右后上方破晓暖金朝阳，营造强烈逆光/侧逆光仙宫立体层次与长投影 */}
       <directionalLight
         ref={sunRef}
         castShadow
-        color="#ffe7c2"
-        intensity={2.5}
-        position={[13, 21, 12]}
+        color="#ffca7a"
+        intensity={2.65}
+        position={[17, 15, -14]}
       />
 
-      {/* 半球天光：冷青天空 + 深青绿地面反射 */}
-      <hemisphereLight color="#bfe9ff" groundColor="#244c42" intensity={1.0} />
+      {/* 前侧柔暖补光：柔和勾勒九根白玉柱盘龙纹理，绝不过曝白玉长阶 */}
+      <directionalLight color="#f5dec0" intensity={0.62} position={[-10, 9, 16]} />
 
-      {/* 青绿轮廓背光：从岛后左侧勾出屋脊与岩壁边缘 */}
-      <directionalLight color="#59e0d6" intensity={0.9} position={[-12, 9, -14]} />
+      {/* 半球天光：冷青晨穹 + 幽深松石谷底反射，拉出 UE5 电影级冷暖反差 */}
+      <hemisphereLight color="#7db2e8" groundColor="#1a2738" intensity={0.78} />
 
-      {/* 灵泉暖点光 / 铁匠铺炉火点光（不投影，控制数量 ≤ 2） */}
-      <pointLight color="#ffb45e" intensity={6} distance={6.5} decay={2} position={[-3.4, 2.6, 5.0]} />
-      <pointLight color="#ff9a4d" intensity={5} distance={6} decay={2} position={[5.4, 2.4, 4.6]} />
+      {/* 殿前幽蓝长明灯氛围冷点光（与金色晨雾形成电影级冷暖冲撞，不投影） */}
+      <pointLight color="#38d8ff" intensity={11} distance={13} decay={1.8} position={[0, 2.2, 5.4]} />
+      <pointLight color="#ffb05c" intensity={4.8} distance={9} decay={2.0} position={[0, 5.2, -3.2]} />
 
-      {/* 程序化 IBL：不使用任何远程 HDR / CDN */}
-      <Environment resolution={128} frames={1} background={false} environmentIntensity={0.6}>
+      {/* 电影级晨曦 IBL：暖金旭日 + 冷蓝天穹反射，让鎏金琉璃瓦与汉白玉泛起温润真光泽 */}
+      <Environment resolution={128} frames={1} background={false} environmentIntensity={0.78}>
         <group>
-          <Lightformer form="rect" intensity={2.4} color="#fff0d6" position={[0, 9, -13]} scale={[16, 7, 1]} />
-          <Lightformer form="circle" intensity={1.8} color="#ffc27a" position={[11, 3, 7]} scale={6} />
+          <Lightformer form="circle" intensity={3.8} color="#ffd896" position={[10, 6, -15]} scale={8} />
+          <Lightformer form="rect" intensity={1.8} color="#fff0d4" position={[-8, 9, 10]} scale={[14, 6, 1]} />
           <Lightformer
             form="rect"
-            intensity={1.0}
-            color="#7fe3ff"
-            position={[-11, 4, -4]}
-            scale={[10, 8, 1]}
-            rotation={[0, Math.PI / 2, 0]}
+            intensity={1.5}
+            color="#6ca6e8"
+            position={[0, 14, 0]}
+            scale={[24, 24, 1]}
+            rotation={[Math.PI / 2, 0, 0]}
           />
           <Lightformer
             form="rect"
-            intensity={0.6}
-            color="#2a9a8e"
-            position={[0, -7, 0]}
-            scale={[26, 26, 1]}
+            intensity={0.7}
+            color="#2b5578"
+            position={[0, -8, 0]}
+            scale={[28, 28, 1]}
             rotation={[-Math.PI / 2, 0, 0]}
           />
         </group>

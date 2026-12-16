@@ -9,28 +9,28 @@ export const ISLAND_RADIUS = 11.5;
 /** 主岛轮廓的角向分段数。 */
 export const ISLAND_SEGMENTS = 96;
 
-/** 相机初始/限位参数。 */
-export const CAMERA_FOV = 38;
+/** 电影级低角度广角仰拍相机参数（留出主殿顶天际呼吸感，兼顾桌面与移动横屏）。 */
+export const CAMERA_FOV = 46;
 export const CAMERA_NEAR = 0.1;
-export const CAMERA_FAR = 180;
-export const CAMERA_LOOK_Y = 1.5;
-export const CAMERA_MIN_DISTANCE = 13;
-export const CAMERA_MAX_DISTANCE = 28;
-export const CAMERA_INITIAL_DISTANCE = 22.5;
-export const CAMERA_INITIAL_ELEVATION = 0.44;
-export const CAMERA_MIN_ELEVATION = 0.24;
-export const CAMERA_MAX_ELEVATION = 0.78;
-export const CAMERA_FOCUS_BOX = 4.5;
-export const CAMERA_FOCUS_RADIUS = 5.2;
+export const CAMERA_FAR = 220;
+export const CAMERA_LOOK_Y = 2.55;
+export const CAMERA_MIN_DISTANCE = 13.5;
+export const CAMERA_MAX_DISTANCE = 34;
+export const CAMERA_INITIAL_DISTANCE = 22.8;
+export const CAMERA_INITIAL_ELEVATION = 0.22;
+export const CAMERA_MIN_ELEVATION = 0.12;
+export const CAMERA_MAX_ELEVATION = 0.72;
+export const CAMERA_FOCUS_BOX = 5.5;
+export const CAMERA_FOCUS_RADIUS = 6.2;
 
-/** 六大建筑在岛面上的 [x, z] 布局（不重叠，距岛心均 < 7.2）。 */
+/** 六大建筑中轴尊位布局：主殿坐镇中轴制高，前方让出蜿蜒白玉长阶，东西配殿弧形错开不重影。 */
 export const BUILDING_LAYOUT = {
-  MAIN_HALL: [0, -0.5],
-  BARRACKS: [-5.2, -2.6],
-  BANK: [6.2, 1.4],
-  SPIRIT_SPRING: [-3.4, 5.0],
-  FORGE: [5.4, 4.6],
-  RECRUIT_HALL: [0, 3.9],
+  MAIN_HALL: [0, -3.5],
+  BARRACKS: [-6.9, -2.1],
+  BANK: [7.0, -2.5],
+  SPIRIT_SPRING: [-5.6, 3.7],
+  FORGE: [5.4, 5.2],
+  RECRUIT_HALL: [7.4, 1.4],
 } as const satisfies Record<BuildingType, readonly [number, number]>;
 
 export const BUILDING_ORDER: readonly BuildingType[] = [
@@ -42,17 +42,17 @@ export const BUILDING_ORDER: readonly BuildingType[] = [
   'RECRUIT_HALL',
 ];
 
-/** 云海三层平面（上→下：越深越暗越慢，制造体积层次）。 */
+/** 云海三层平面（电影级晨曦破晓：深幽蓝灰云谷 → 暖雾青蓝 → 翻涌亮白云峰 → 熔金朝阳云脊）。 */
 export const CLOUD_SEA_LAYERS = [
-  { y: -5.0, scale: 0.085, speed: 0.55, opacity: 0.94, seed: 0.0, deep: '#0c3444', mid: '#1d6272', light: '#9fe6dd', sun: '#ffd9a0' },
-  { y: -6.4, scale: 0.06, speed: 0.38, opacity: 0.86, seed: 31.7, deep: '#092a39', mid: '#174c5c', light: '#7ac6c8', sun: '#f4c48b' },
-  { y: -7.8, scale: 0.042, speed: 0.26, opacity: 0.8, seed: 73.1, deep: '#061f2c', mid: '#0f3747', light: '#589ca8', sun: '#dfa877' },
+  { y: -4.2, scale: 0.08, speed: 0.56, opacity: 0.94, seed: 0.0, deep: '#243a59', mid: '#56769d', light: '#dfe9f5', sun: '#ffbe6b' },
+  { y: -5.8, scale: 0.056, speed: 0.38, opacity: 0.9, seed: 31.7, deep: '#1b2e49', mid: '#416085', light: '#bfd3ea', sun: '#f2a957' },
+  { y: -7.5, scale: 0.038, speed: 0.24, opacity: 0.86, seed: 73.1, deep: '#122138', mid: '#2d4769', light: '#95b2d4', sun: '#d98e46' },
 ] as const;
 
-export const CLOUD_SEA_PLANE_SIZE = 170;
+export const CLOUD_SEA_PLANE_SIZE = 210;
 
 /** 天幕球半径（须小于相机 far）。 */
-export const SKY_DOME_RADIUS = 135;
+export const SKY_DOME_RADIUS = 165;
 
 /**
  * 岛屿基准轮廓半径：两个低频瓣叠加，形成有机的非正圆岛形。
@@ -61,8 +61,8 @@ export function islandBaseRadius(theta: number): number {
   return 11.0 + 0.45 * Math.cos(2 * theta - 0.5) + 0.3 * Math.cos(5 * theta + 1.1);
 }
 
-/** 瀑布口所在的岛缘点（岛面 [x, z]）。 */
-export const WATERFALL_MOUTH = [7.1, 6.85] as const;
+/** 瀑布口所在的岛缘点（岛面左前侧，自殿基灵泉倾泻直落云海，在低角度广角构图中一览无余）。 */
+export const WATERFALL_MOUTH = [-6.8, 7.1] as const;
 export const WATERFALL_ANGLE = Math.atan2(WATERFALL_MOUTH[1], WATERFALL_MOUTH[0]);
 export const WATERFALL_MOUTH_RADIUS = Math.hypot(WATERFALL_MOUTH[0], WATERFALL_MOUTH[1]);
 /** 瀑布口处的单位外法线（XZ 平面）。 */
@@ -72,7 +72,7 @@ export const WATERFALL_OUTWARD = [
 ] as const;
 /** 瀑布口处的水平切线（XZ 平面，与法线垂直）。 */
 export const WATERFALL_TANGENT = [WATERFALL_OUTWARD[1], -WATERFALL_OUTWARD[0]] as const;
-export const WATERFALL_BOTTOM_Y = -7.0;
+export const WATERFALL_BOTTOM_Y = -9.5;
 
 function wrapAngle(angle: number): number {
   let value = angle;
@@ -92,28 +92,27 @@ export function islandRadius(theta: number): number {
   return base - notch;
 }
 
-/** 灵泉溪流中心线（[x, z]，从灵泉池畔流向瀑布口）。 */
+/** 灵泉溪流中心线（从主殿西侧与灵泉汇流直奔悬崖瀑布口）。 */
 export const STREAM_PATH = [
-  [-2.36, 5.49],
-  [-1.3, 6.25],
-  [0.2, 6.95],
-  [2.2, 7.4],
-  [4.3, 7.55],
-  [6.0, 7.32],
-  [7.1, 6.85],
+  [-2.6, -1.2],
+  [-4.2, 0.8],
+  [-5.2, 2.8],
+  [-5.8, 4.6],
+  [-6.3, 6.0],
+  [-6.8, 7.1],
 ] as const;
 
 /** 溪流各控制点处的半宽。 */
-export const STREAM_HALF_WIDTHS = [0.42, 0.52, 0.5, 0.46, 0.44, 0.46, 0.52] as const;
+export const STREAM_HALF_WIDTHS = [0.44, 0.56, 0.62, 0.66, 0.68, 0.78] as const;
 
 /** 石径的六个方向（从广场中心指向各建筑中心）。 */
 export const PATH_TARGETS = [
-  [0, -0.5],
-  [-5.2, -2.6],
-  [6.2, 1.4],
-  [-3.4, 5.0],
+  [0, -3.4],
+  [-6.4, -1.6],
+  [6.4, -1.6],
+  [-5.4, 3.6],
   [5.4, 4.6],
-  [0, 3.9],
+  [6.0, 1.4],
 ] as const;
 
 /** 广场中心与内外半径。 */

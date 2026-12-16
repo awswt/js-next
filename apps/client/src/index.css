@@ -4,26 +4,35 @@
   --font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-display: "Noto Serif SC", "Songti SC", "STZhongsong", "SimSun", serif;
 
-  --color-ink-950: #051619;
-  --color-ink-900: #082327;
-  --color-ink-800: #0d3035;
-  --color-ink-700: #15444a;
-  --color-jade-300: #9ce6cf;
-  --color-jade-400: #6bd0b5;
-  --color-jade-500: #3fa58e;
-  --color-jade-600: #237d6e;
-  --color-jade-700: #145c55;
-  --color-gold-200: #f8e7be;
-  --color-gold-300: #f0d28f;
-  --color-gold-400: #dfb15d;
-  --color-gold-500: #c6923f;
-  --color-gold-600: #9c6d2c;
-  --color-cinnabar-400: #e2674f;
-  --color-cinnabar-500: #c44733;
-  --color-cinnabar-600: #9f3226;
-  --color-mist-100: #eef7f1;
-  --color-mist-300: #b8d2c9;
-  --color-mist-500: #7b9d94;
+  /* 清透星穹曜石系（替代旧版暗沉深墨绿，保证昼景 HUD 轻盈高对比） */
+  --color-ink-950: #11192b;
+  --color-ink-900: #182338;
+  --color-ink-800: #22304a;
+  --color-ink-700: #314466;
+
+  /* 璃月清翠玉石系 */
+  --color-jade-300: #93ebd5;
+  --color-jade-400: #5fd5bc;
+  --color-jade-500: #3db59f;
+  --color-jade-600: #288d7e;
+  --color-jade-700: #1a6860;
+
+  /* 琉璃暖金系（原神核心高亮与细线点缀） */
+  --color-gold-200: #fcf0cf;
+  --color-gold-300: #f2d58f;
+  --color-gold-400: #e2b862;
+  --color-gold-500: #c89742;
+  --color-gold-600: #9f722b;
+
+  /* 朱砂赤霞系（仅用于暴击/警示/关闭） */
+  --color-cinnabar-400: #f07b67;
+  --color-cinnabar-500: #d65541;
+  --color-cinnabar-600: #ab3b2b;
+
+  /* 象牙柔雾文字系 */
+  --color-mist-100: #f8f5ec;
+  --color-mist-300: #d5dceb;
+  --color-mist-500: #96a4bd;
 }
 
 @layer base {
@@ -37,12 +46,12 @@
   }
 
   html {
-    background: #051619;
+    background: #7bc0ec;
     color-scheme: dark;
   }
 
   body {
-    background: radial-gradient(circle at 50% 28%, #164c4e 0%, #082327 45%, #051619 100%);
+    background: linear-gradient(180deg, #4b9ae0 0%, #8bc9f2 52%, #f4e4c7 100%);
     color: var(--color-mist-100);
     font-family: var(--font-sans);
     overscroll-behavior: none;
@@ -88,75 +97,99 @@
   padding-left: env(safe-area-inset-left, 0px);
 }
 
+/* 浅昼轻雾悬浮玻璃（主城 HUD / 轻提示：高通透、1px 暖金细边、不压暗蓝天） */
 .glass-card {
-  background:
-    linear-gradient(145deg, rgba(19, 62, 63, 0.82) 0%, rgba(8, 35, 39, 0.88) 58%, rgba(6, 26, 30, 0.92) 100%);
-  border: 1px solid rgba(240, 210, 143, 0.34);
+  background: linear-gradient(
+    145deg,
+    rgba(24, 35, 58, 0.56) 0%,
+    rgba(17, 26, 44, 0.66) 100%
+  );
+  border: 1px solid rgba(242, 213, 143, 0.34);
   box-shadow:
-    0 10px 30px rgba(0, 0, 0, 0.32),
-    inset 0 1px 0 rgba(248, 231, 190, 0.16),
-    inset 0 0 24px rgba(63, 165, 142, 0.08);
-  backdrop-filter: blur(14px) saturate(125%);
-  -webkit-backdrop-filter: blur(14px) saturate(125%);
+    0 8px 24px rgba(13, 27, 52, 0.24),
+    inset 0 1px 0 rgba(255, 248, 230, 0.2);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
 }
 
+/* 星穹曜石高雅弹窗层（信息密集弹窗：柔和丝绒蓝灰底 + 精致暖金细线） */
 .glass-card-strong {
   background:
-    radial-gradient(circle at 12% 0%, rgba(63, 165, 142, 0.24), transparent 42%),
-    linear-gradient(150deg, rgba(15, 54, 56, 0.97) 0%, rgba(8, 34, 38, 0.98) 56%, rgba(5, 24, 28, 0.99) 100%);
-  border: 1px solid rgba(240, 210, 143, 0.45);
+    radial-gradient(ellipse 80% 42% at 50% 0%, rgba(242, 213, 143, 0.14), transparent 65%),
+    linear-gradient(160deg, rgba(28, 39, 63, 0.94) 0%, rgba(19, 27, 45, 0.97) 100%);
+  border: 1px solid rgba(242, 213, 143, 0.44);
   box-shadow:
-    0 24px 80px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(248, 231, 190, 0.2),
-    inset 0 0 40px rgba(63, 165, 142, 0.1);
-  backdrop-filter: blur(18px) saturate(125%);
-  -webkit-backdrop-filter: blur(18px) saturate(125%);
+    0 24px 68px rgba(9, 17, 34, 0.52),
+    inset 0 1px 0 rgba(255, 246, 224, 0.24);
+  backdrop-filter: blur(20px) saturate(130%);
+  -webkit-backdrop-filter: blur(20px) saturate(130%);
 }
 
 .gold-edge {
-  border: 1px solid rgba(240, 210, 143, 0.55);
+  border: 1px solid rgba(242, 213, 143, 0.5);
   box-shadow:
-    inset 0 0 0 1px rgba(8, 35, 39, 0.75),
-    0 0 0 1px rgba(223, 177, 93, 0.12);
+    inset 0 0 0 1px rgba(17, 25, 43, 0.55),
+    0 0 0 1px rgba(226, 184, 98, 0.14);
+}
+
+/* 原神风标志性象牙暖金主行动按钮 */
+.gold-cta {
+  background: linear-gradient(180deg, #faf0d2 0%, #ebd08c 54%, #d5ac56 100%);
+  border: 1px solid rgba(255, 250, 235, 0.88);
+  box-shadow:
+    0 8px 22px rgba(28, 22, 10, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  color: #2b2113;
+}
+
+.gold-cta:hover:not(:disabled) {
+  filter: brightness(1.04);
 }
 
 .jade-button {
-  background:
-    linear-gradient(180deg, rgba(107, 208, 181, 0.95) 0%, rgba(35, 125, 110, 0.98) 100%);
-  border: 1px solid rgba(248, 231, 190, 0.78);
+  background: linear-gradient(180deg, #63d7be 0%, #33a390 100%);
+  border: 1px solid rgba(252, 240, 207, 0.75);
   box-shadow:
-    0 8px 22px rgba(9, 49, 48, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.34);
-  color: #f7fbf6;
-  text-shadow: 0 1px 2px rgba(4, 34, 35, 0.55);
+    0 8px 20px rgba(14, 52, 56, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  color: #f9fdfb;
+  text-shadow: 0 1px 2px rgba(8, 36, 40, 0.45);
+}
+
+.jade-button:hover:not(:disabled) {
+  filter: brightness(1.05);
 }
 
 .cinnabar-button {
-  background:
-    linear-gradient(180deg, #e16b52 0%, #b53e2d 62%, #8f2a21 100%);
-  border: 1px solid rgba(248, 231, 190, 0.72);
+  background: linear-gradient(180deg, #ea7862 0%, #c64b38 100%);
+  border: 1px solid rgba(252, 240, 207, 0.72);
   box-shadow:
-    0 8px 22px rgba(74, 17, 13, 0.42),
-    inset 0 1px 0 rgba(255, 233, 211, 0.35);
-  color: #fff8ed;
-  text-shadow: 0 1px 2px rgba(71, 15, 11, 0.55);
+    0 8px 20px rgba(68, 20, 16, 0.34),
+    inset 0 1px 0 rgba(255, 238, 224, 0.38);
+  color: #fffaf2;
+  text-shadow: 0 1px 2px rgba(64, 16, 12, 0.45);
 }
 
 .ghost-button {
-  background: rgba(9, 40, 43, 0.62);
-  border: 1px solid rgba(240, 210, 143, 0.3);
+  background: rgba(25, 36, 58, 0.56);
+  border: 1px solid rgba(242, 213, 143, 0.34);
   color: var(--color-mist-100);
 }
 
+.ghost-button:hover:not(:disabled) {
+  background: rgba(36, 51, 80, 0.72);
+  border-color: rgba(242, 213, 143, 0.56);
+}
+
 .gold-text {
-  background: linear-gradient(180deg, #fff2cd 0%, #e8bf72 55%, #b88338 100%);
+  background: linear-gradient(180deg, #fff8e2 0%, #f1d082 58%, #cda04c 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 .ink-text-shadow {
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+  text-shadow: 0 2px 10px rgba(12, 22, 42, 0.55);
 }
 
 .tabular {
@@ -164,19 +197,63 @@
   font-feature-settings: "tnum";
 }
 
+/* 全身修长立绘轻边缘融混遮罩：完整保留头顶至高跟鞋大长腿全身线条，仅轻柔羽化左右边缘 */
+.hero-portrait-full {
+  -webkit-mask-image: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.96) 0%,
+      #000 5%,
+      #000 92%,
+      transparent 100%
+    ),
+    linear-gradient(
+      to right,
+      transparent 0%,
+      #000 8%,
+      #000 92%,
+      transparent 100%
+    );
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.96) 0%,
+      #000 5%,
+      #000 92%,
+      transparent 100%
+    ),
+    linear-gradient(
+      to right,
+      transparent 0%,
+      #000 8%,
+      #000 92%,
+      transparent 100%
+    );
+  mask-composite: intersect;
+}
+
+/* 璃月细金菱形微标 */
+.liyue-diamond {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: #f4d68c;
+  box-shadow: 0 0 8px rgba(244, 214, 140, 0.7);
+}
+
 .thin-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(223, 177, 93, 0.55) rgba(5, 22, 25, 0.4);
+  scrollbar-color: rgba(242, 213, 143, 0.45) rgba(17, 25, 43, 0.25);
 }
 
 .thin-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 .thin-scroll::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: rgba(223, 177, 93, 0.5);
+  background: rgba(242, 213, 143, 0.48);
 }
 
 .scrollbar-none {
@@ -187,25 +264,13 @@
   display: none;
 }
 
-@keyframes resource-pulse {
-  0% {
-    transform: translateY(0) scale(1);
-  }
-  35% {
-    transform: translateY(-3px) scale(1.07);
-  }
-  100% {
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes float-soft {
+@keyframes hero-breathe {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translateY(-4px);
+    transform: translate3d(0, -6px, 0) scale(1.012);
   }
 }
 
@@ -224,25 +289,12 @@
   }
 }
 
-.animate-resource-pulse {
-  animation: resource-pulse 420ms ease-out;
-}
-
-.animate-float-soft {
-  animation: float-soft 4.2s ease-in-out infinite;
+.animate-hero-breathe {
+  animation: hero-breathe 5.6s ease-in-out infinite;
 }
 
 .animate-spin-slow {
-  animation: spin-slow 12s linear infinite;
-}
-
-.shimmer-text {
-  background: linear-gradient(100deg, #b88a4b 0%, #fff1c9 40%, #d5a657 58%, #a8783c 100%);
-  background-size: 220% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: shimmer-sweep 5s linear infinite;
+  animation: spin-slow 16s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -3,15 +3,17 @@ import { Canvas, useThree, type GLProps, type RootState } from '@react-three/fib
 import { PCFShadowMap } from 'three';
 import { disposeObject3D } from '../../assets/asset-registry';
 import { disposeProceduralModels } from '../../assets/procedural-meshes';
+import { disposeProceduralTextures } from '../../assets/procedural-textures';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { createGameRenderer } from '../renderer-factory';
 import { BuildingNode } from './BuildingNode';
 import { CameraRig } from './CameraRig';
+import { CelestialWonders } from './CelestialWonders';
 import { CityEventNode } from './CityEventNode';
 import { CloudSea } from './CloudSeaShader';
 import { FloatingIsland, FloatingWorld } from './FloatingIsland';
-import { BUILDING_LAYOUT } from './layout';
+import { BUILDING_LAYOUT, CAMERA_FAR, CAMERA_FOV, CAMERA_NEAR } from './layout';
 import { PostEffects } from './PostEffects';
 import { SceneLighting } from './SceneLighting';
 import { SkyDome } from './SkyDome';
@@ -21,11 +23,12 @@ export interface CapitalSceneProps {
   onReady?: () => void;
 }
 
+/** 低角度电影级广角仰拍初始机位：白玉长阶蜿蜒入云，九柱盘龙主殿高耸凌霄且顶部留足呼吸感。 */
 const CAMERA_CONFIG = {
-  position: [0, 14.5, 20] as [number, number, number],
-  fov: 38,
-  near: 0.1,
-  far: 180,
+  position: [0, 7.55, 22.2] as [number, number, number],
+  fov: CAMERA_FOV,
+  near: CAMERA_NEAR,
+  far: CAMERA_FAR,
 };
 
 /**
@@ -59,6 +62,7 @@ function SceneDisposal() {
         if (aliveRef.current) return;
         disposeObject3D(scene);
         disposeProceduralModels();
+        disposeProceduralTextures();
       }, 0);
     };
   }, [scene]);
@@ -91,7 +95,7 @@ export function CapitalScene({ onReady }: CapitalSceneProps) {
   const activeEvents = (snapshot?.events ?? []).filter((event) => event.status === 'ACTIVE');
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#071f27]">
+    <div className="relative h-full w-full overflow-hidden bg-[#1e3a63]">
       <Canvas
         className="h-full w-full"
         dpr={[1, 2]}
@@ -101,9 +105,9 @@ export function CapitalScene({ onReady }: CapitalSceneProps) {
       >
         <SceneDisposal />
 
-        {/* 深青墨色背景与同色系雾，突出云海与金色灯火 */}
-        <color attach="background" args={['#071f27']} />
-        <fog attach="fog" args={['#0a2731', 38, 125]} />
+        {/* 电影级破晓晨雾空气透视（暖烟青蓝渐融天际） */}
+        <color attach="background" args={['#527aa8']} />
+        <fog attach="fog" args={['#7ba0c4', 44, 152]} />
 
         <CameraRig />
         {/* 必须排在 CameraRig 之后：同一帧内先更新相机，再把气泡锚点投影为屏幕坐标 */}
@@ -114,6 +118,7 @@ export function CapitalScene({ onReady }: CapitalSceneProps) {
 
         <FloatingWorld>
           <FloatingIsland />
+          <CelestialWonders />
           {buildings.map((building) => (
             <BuildingNode
               key={building.buildingType}

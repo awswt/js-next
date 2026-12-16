@@ -11,6 +11,7 @@ export { AuthModal } from './panels/AuthModal';
 export { BuildingModal } from './panels/BuildingModal';
 export { EventResultModal } from './panels/EventResultModal';
 export { CheckinModal } from './panels/CheckinModal';
+export { HeroStagePanel } from './panels/HeroStagePanel';
 export { QualityModal } from './panels/QualityModal';
 export { SoonModal } from './panels/SoonModal';
 export type { SoonModalProps } from './panels/SoonModal';

@@ -84,11 +84,11 @@ void main() {
   float crest = smoothstep(0.5, 0.95, f + 0.3 * r.x);
   vec3 col = mix(cool, uLight, crest * 0.72);
 
-  // 朝向晨光方向的云脊染上暖金
-  vec3 surfaceDir = normalize(vec3(vWorldPos.x, 7.0, vWorldPos.z - 5.0));
-  float sunFacing = max(dot(surfaceDir, normalize(uSunDir)), 0.0);
-  float sheen = crest * pow(sunFacing, 3.0);
-  col = mix(col, uSun, clamp(sheen * 0.72, 0.0, 1.0));
+  // 朝向晴空暖阳方向的云脊染上柔和鎏金（NaN-safe）
+  vec3 surfaceDir = normalize(vec3(vWorldPos.x, 7.0, vWorldPos.z - 5.0) + vec3(1e-5));
+  float sunFacing = max(dot(surfaceDir, normalize(uSunDir + vec3(1e-5))), 0.0);
+  float sheen = crest * pow(max(0.0001, sunFacing), 2.6);
+  col = mix(col, uSun, clamp(sheen * 0.78, 0.0, 1.0));
 
   float alpha = density * edge * uOpacity;
   if (alpha < 0.004) discard;
@@ -117,31 +117,54 @@ uniform vec3 uSunDir;
 
 varying vec3 vDir;
 
-float hash31(vec3 p) {
-  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-  p += dot(p, p.yzx + 33.33);
-  return fract((p.x + p.y) * p.z);
+float hash21Sky(vec2 p) {
+  p = fract(p * vec2(127.1, 311.7));
+  p += dot(p, p + 34.5);
+  return fract(p.x * p.y);
+}
+
+float skyNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21Sky(i), hash21Sky(i + vec2(1.0, 0.0)), u.x),
+    mix(hash21Sky(i + vec2(0.0, 1.0)), hash21Sky(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float skyFbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+  for (int i = 0; i < 4; i++) {
+    v += a * skyNoise(p);
+    p = rot * p * 2.02 + vec2(11.3, 5.7);
+    a *= 0.5;
+  }
+  return v;
 }
 
 void main() {
-  vec3 dir = normalize(vDir);
+  vec3 dir = normalize(vDir + vec3(1e-5));
   float h = clamp(dir.y, -1.0, 1.0);
-  vec3 col = mix(uHorizon, uMid, smoothstep(-0.02, 0.3, h));
-  col = mix(col, uZenith, smoothstep(0.24, 0.86, h));
+  vec3 col = mix(uHorizon, uMid, smoothstep(-0.04, 0.34, h));
+  col = mix(col, uZenith, smoothstep(0.28, 0.88, h));
 
-  // 晨光方向的柔和辉光与地平线暖带
-  float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-  col += uGlow * pow(sunDot, 6.0) * 0.42;
-  col += uGlow * exp(-abs(h) * 7.0) * 0.1;
+  // 璃月晴空柔云丝絮（仅在高空铺展，轻盈飘动）
+  if (h > 0.04) {
+    vec2 cloudUv = dir.xz / (h + 0.32) * 1.45 + vec2(uTime * 0.012, -uTime * 0.008);
+    float wisp = skyFbm(cloudUv);
+    float wispMask = smoothstep(0.48, 0.82, wisp) * smoothstep(0.04, 0.24, h) * (1.0 - smoothstep(0.68, 0.96, h));
+    col = mix(col, vec3(0.99, 0.98, 0.95), wispMask * 0.45);
+  }
 
-  // 高空稀疏星点（程序化，无贴图）
-  vec3 sp = dir * 118.0;
-  vec3 cell = floor(sp);
-  vec3 fp = fract(sp) - 0.5;
-  float rnd = hash31(cell);
-  float star = smoothstep(0.9962, 1.0, rnd) * smoothstep(0.38, 0.04, length(fp));
-  float twinkle = 0.62 + 0.38 * sin(uTime * 1.7 + rnd * 90.0);
-  col += vec3(0.72, 0.9, 1.0) * star * twinkle * smoothstep(0.06, 0.3, h) * 1.8;
+  // 晴空暖阳日轮与柔和金霞地平光带（NaN-safe）
+  float sunDot = max(dot(dir, normalize(uSunDir + vec3(1e-5))), 0.0);
+  col += uGlow * pow(max(0.0001, sunDot), 5.0) * 0.38;
+  col += vec3(1.0, 0.97, 0.88) * pow(max(0.0001, sunDot), 240.0) * 0.85;
+  col += uGlow * exp(-abs(h) * 6.5) * 0.16;
 
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -214,7 +237,7 @@ void main() {
   vec3 col = mix(uDeep, uShallow, smoothstep(0.28, 0.72, n));
   col = mix(col, uFoam, clamp(foam, 0.0, 1.0) * 0.85);
 
-  float glint = pow(max(0.0, vnoise(vec2(x * 5.0 - t * 2.2, vUv.y * 14.0))), 6.0);
+  float glint = pow(max(0.0001, vnoise(vec2(x * 5.0 - t * 2.2, vUv.y * 14.0))), 6.0);
   col += vec3(1.0, 0.95, 0.82) * glint * 0.85;
 
   float alpha = (0.78 + 0.2 * n) * edge;
@@ -326,7 +349,7 @@ varying vec3 vWorldPos;
 void main() {
   // 圆柱 uv.y：1 为顶部、0 为底部；底部最亮，向上渐隐
   float rise = 1.0 - clamp(vUv.y, 0.0, 1.0);
-  float baseFade = pow(rise, 2.2);
+  float baseFade = pow(max(0.0001, rise), 2.2);
   float bands = 0.82 + 0.18 * sin(vUv.y * 14.0 - uTime * 2.4 + vUv.x * 6.2831);
   float alpha = baseFade * bands * uOpacity;
   gl_FragColor = vec4(uColor * (0.9 + 0.5 * baseFade), alpha);

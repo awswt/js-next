@@ -3,15 +3,15 @@ import { motion } from 'framer-motion';
 import { ShieldCheck, UserRound } from 'lucide-react';
 import { RESOURCE_KEYS, RESOURCE_LABELS } from '@js/shared';
 import type { ResourceKey } from '@js/shared';
-import { resolveAssetUrl } from '../../net/endpoints';
+import { getHeroAvatarUrl } from '../../assets/hero-visuals';
 import { useAuthStore } from '../../stores/auth-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { formatNumber } from '../../lib/format';
 import { RESOURCE_ICONS, RESOURCE_TONES } from '../lib/resource-visuals';
-import { FOCUS_RING, TOUCH_TARGET } from '../lib/styles';
+import { FOCUS_RING } from '../lib/styles';
 
-const AVATAR_SRC = resolveAssetUrl('textures/faces/face1268.webp');
+const MAIN_HERO_AVATAR = getHeroAvatarUrl('hero_main');
 
 function ResourceItem({
   resourceKey,
@@ -44,28 +44,28 @@ function ResourceItem({
       : formatNumber(value);
 
   return (
-    <div className="relative flex min-h-[36px] shrink-0 items-center gap-1 overflow-hidden rounded-xl border border-gold-300/10 bg-ink-950/40 px-1.5 py-1 sm:gap-1.5 sm:px-2">
+    <div className="relative flex min-h-[38px] shrink-0 items-center gap-1.5 overflow-hidden rounded-full border border-gold-200/28 bg-ink-950/48 px-2.5 py-1 backdrop-blur-md shadow-[0_4px_14px_rgba(12,24,48,0.2)] sm:gap-2 sm:px-3">
       {pulseId > 0 ? (
         <motion.span
           key={pulseId}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-xl bg-[radial-gradient(circle_at_50%_30%,rgba(244,213,141,0.5),transparent_72%)]"
+          className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_50%_30%,rgba(248,225,164,0.58),transparent_72%)]"
           initial={{ opacity: 0.95, scale: 1.04 }}
-          animate={{ opacity: 0, scale: 1.18 }}
-          transition={{ duration: 0.55, ease: 'easeOut' }}
+          animate={{ opacity: 0, scale: 1.16 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         />
       ) : null}
-      <Icon size={13} strokeWidth={1.9} aria-hidden="true" className={`relative shrink-0 ${tone}`} />
+      <Icon size={14} strokeWidth={2} aria-hidden="true" className={`relative shrink-0 ${tone}`} />
       <span className="relative min-w-0">
-        <span className="block text-[9px] leading-none text-mist-500 sm:text-[10px]">
+        <span className="block text-[10px] leading-none text-mist-300/80">
           {RESOURCE_LABELS[resourceKey]}
         </span>
         <motion.span
           key={pulseId}
-          className="tabular mt-0.5 block whitespace-nowrap text-[10px] font-semibold leading-none text-mist-100 sm:text-xs"
-          initial={pulseId > 0 ? { scale: 1.22, y: rising ? -1.5 : 1.5 } : false}
+          className="tabular mt-0.5 block whitespace-nowrap text-xs font-semibold leading-none text-mist-100"
+          initial={pulseId > 0 ? { scale: 1.2, y: rising ? -1.5 : 1.5 } : false}
           animate={{ scale: 1, y: 0 }}
-          transition={{ type: 'spring', stiffness: 520, damping: 18 }}
+          transition={{ type: 'spring', stiffness: 520, damping: 20 }}
         >
           {displayValue}
         </motion.span>
@@ -104,16 +104,16 @@ export function TopResourceBar({ className = '' }: { className?: string }) {
             : '未入籍，点击入籍或登录'
         }
         title="账号 / 服务器设置"
-        className={`pointer-events-auto flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-2xl border border-gold-300/25 bg-ink-950/50 px-1.5 py-1 text-left backdrop-blur-md transition-[background-color,border-color,transform] duration-150 hover:border-gold-300/40 active:scale-[0.98] ${FOCUS_RING}`}
+        className={`pointer-events-auto flex min-h-[50px] shrink-0 items-center gap-2 rounded-full border border-gold-200/42 bg-ink-950/48 py-1 pl-1.5 pr-3.5 text-left backdrop-blur-md shadow-[0_6px_20px_rgba(12,24,48,0.22)] transition-[background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold-200/75 hover:bg-ink-900/62 active:scale-[0.97] ${FOCUS_RING}`}
       >
-        <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-gold-300/80 bg-ink-800 text-gold-200 shadow-[0_0_0_1px_rgba(240,210,143,0.25),0_2px_8px_rgba(0,0,0,0.35)] sm:h-10 sm:w-10">
-          {player && !avatarFailed ? (
+        <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-gold-200/90 bg-ink-800 text-gold-200 shadow-[0_0_0_2px_rgba(242,213,143,0.22),0_4px_12px_rgba(12,24,48,0.36)] sm:h-11 sm:w-11">
+          {!avatarFailed ? (
             <img
-              src={AVATAR_SRC}
+              src={MAIN_HERO_AVATAR}
               alt=""
               draggable={false}
               onError={() => setAvatarFailed(true)}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover object-top"
             />
           ) : player ? (
             <span className="font-display text-base font-semibold sm:text-lg">{firstChar}</span>
@@ -122,24 +122,24 @@ export function TopResourceBar({ className = '' }: { className?: string }) {
           )}
         </span>
         <span className="min-w-0">
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-1.5">
             <span
-              className={`max-w-[74px] truncate text-[11px] font-semibold leading-tight sm:max-w-[128px] sm:text-xs ${
+              className={`max-w-[82px] truncate font-display text-xs font-semibold leading-tight tracking-wide sm:max-w-[132px] sm:text-sm ${
                 player ? 'text-mist-100' : 'text-mist-300'
               }`}
             >
               {displayName}
             </span>
             {player ? (
-              <span className="tabular rounded bg-gold-400/10 px-1 py-px text-[9px] font-medium leading-none text-gold-200">
+              <span className="tabular text-[11px] font-semibold leading-none text-gold-300">
                 Lv.{player.level}
               </span>
             ) : null}
           </span>
-          <span className="mt-0.5 flex items-center gap-1 text-[9px] leading-none text-mist-500 sm:text-[10px]">
+          <span className="mt-1 flex items-center gap-1 text-[11px] leading-none text-mist-300/90">
             {player ? (
               <ShieldCheck
-                size={11}
+                size={12}
                 strokeWidth={2}
                 aria-hidden="true"
                 className="shrink-0 text-gold-300"

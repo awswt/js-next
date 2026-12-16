@@ -59,7 +59,7 @@ function UpgradeCountdown({ finishAt }: { finishAt: number }) {
   return (
     <div
       style={{ pointerEvents: 'none' }}
-      className="mt-1.5 flex items-center gap-1.5 whitespace-nowrap rounded-full border border-sky-300/45 bg-[#06202b]/90 px-2.5 py-1 text-[11px] font-medium text-sky-50 shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
+      className="mt-1.5 flex items-center gap-1.5 whitespace-nowrap rounded-full border border-sky-200/55 bg-ink-900/72 px-2.5 py-1 text-[11px] font-medium text-sky-50 backdrop-blur-md shadow-[0_4px_14px_rgba(12,24,48,0.28)]"
     >
       <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-sky-300" />
       {remaining > 0 ? `升级中 ${formatCountdown(remaining)}` : '升级即将完成…'}
@@ -138,8 +138,10 @@ function BuildingBubble({ building }: { building: BuildingState }) {
         style={{ pointerEvents: 'none', transform: 'translate(-50%, -50%)' }}
         className="flex select-none flex-col items-center"
       >
-        <div className="whitespace-nowrap rounded-full border border-amber-200/45 bg-[#071b22]/85 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-amber-50 shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
-          {label} <span className="text-amber-300">Lv.{building.level}</span>
+        <div className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-gold-200/60 bg-ink-900/68 px-3 py-1 text-[11px] font-semibold tracking-wide text-mist-100 backdrop-blur-md shadow-[0_4px_14px_rgba(12,24,48,0.24)]">
+          <span className="liyue-diamond shrink-0" aria-hidden="true" />
+          <span>{label}</span>
+          <span className="tabular text-gold-300">Lv.{building.level}</span>
         </div>
 
         {showCountdown && upgradeFinishAt !== null && (
@@ -153,7 +155,7 @@ function BuildingBubble({ building }: { building: BuildingState }) {
             disabled={collecting}
             title={pending.detail}
             style={{ pointerEvents: 'auto' }}
-            className="pointer-events-auto mt-1.5 flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-amber-200/80 bg-gradient-to-b from-amber-500 to-amber-700 px-3.5 py-2 text-xs font-bold text-amber-50 shadow-[0_4px_14px_rgba(0,0,0,0.5)] transition active:scale-95 disabled:cursor-wait disabled:opacity-60"
+            className="gold-cta pointer-events-auto mt-1.5 flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-bold transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 disabled:cursor-wait disabled:opacity-60"
           >
             {collecting ? '收取中…' : `可收菜 +${formatCompactNumber(pending.total)}`}
           </button>
@@ -194,8 +196,8 @@ function EventBubble({ event }: { event: CityEventState }) {
         className="flex select-none flex-col items-center"
       >
         <div
-          className="whitespace-nowrap rounded-full border bg-[#071b22]/85 px-2.5 py-1 text-[11px] font-semibold tracking-wide shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
-          style={{ color: visual.accent, borderColor: `${visual.accent}66` }}
+          className="whitespace-nowrap rounded-full border bg-ink-900/68 px-3 py-1 text-[11px] font-semibold tracking-wide backdrop-blur-md shadow-[0_4px_14px_rgba(12,24,48,0.24)]"
+          style={{ color: visual.accent, borderColor: `${visual.accent}88` }}
         >
           {typeLabel}
         </div>
@@ -204,7 +206,7 @@ function EventBubble({ event }: { event: CityEventState }) {
           onClick={handleButtonClick}
           disabled={busy}
           style={{ pointerEvents: 'auto' }}
-          className={`pointer-events-auto mt-1.5 flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center whitespace-nowrap rounded-full border bg-gradient-to-b px-4 py-2 text-xs font-bold shadow-[0_4px_14px_rgba(0,0,0,0.5)] transition active:scale-95 disabled:cursor-wait disabled:opacity-60 ${visual.actionClass}`}
+          className={`pointer-events-auto mt-1.5 flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center whitespace-nowrap rounded-full border bg-gradient-to-b px-4 py-2 text-xs font-bold shadow-[0_6px_18px_rgba(14,24,46,0.34)] transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 disabled:cursor-wait disabled:opacity-60 ${visual.actionClass}`}
         >
           {busy ? '处理中…' : visual.actionLabel}
         </button>

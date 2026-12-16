@@ -228,17 +228,15 @@ export function BuildingModal({ buildingType }: { buildingType: BuildingType }) 
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-gold-300/10 bg-ink-950/25 p-2.5 sm:p-3">
-        <div className="grid grid-cols-2 gap-2">
+      <div className="shrink-0 border-t border-gold-300/16 bg-ink-950/20 p-3 sm:p-3.5">
+        <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => void collectBuilding(buildingType)}
             disabled={collectDisabled}
             aria-busy={collecting}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold tracking-wide disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-150 active:scale-[0.97] ${
-              hasPending && !collecting
-                ? 'jade-button shadow-[0_0_18px_rgba(63,165,142,0.18)]'
-                : 'ghost-button'
+            className={`inline-flex items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold tracking-wide disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] ${
+              hasPending && !collecting ? 'gold-cta' : 'ghost-button'
             }`}
           >
             {collecting ? (
@@ -254,10 +252,10 @@ export function BuildingModal({ buildingType }: { buildingType: BuildingType }) 
             onClick={() => void upgradeBuilding(buildingType)}
             disabled={upgradeDisabled}
             aria-busy={upgradingPending && !isUpgrading}
-            className={`ghost-button inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold tracking-wide disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-150 active:scale-[0.97] ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold tracking-wide disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] ${
               nextUpgrade && !insufficientCopper && !isUpgrading
-                ? 'border-gold-300/50 text-gold-200'
-                : 'border-gold-300/20'
+                ? 'jade-button'
+                : 'ghost-button border-gold-300/20'
             }`}
           >
             {upgradingPending && !isUpgrading ? (

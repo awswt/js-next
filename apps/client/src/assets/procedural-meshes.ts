@@ -19,6 +19,8 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuildingType, CityEventType } from '@js/shared';
+import { applyCelShading } from '../scenes/stylized-materials';
+import { getProceduralTextureSet } from './procedural-textures';
 
 type Group = 'base' | 'glow';
 type Vec3 = readonly [number, number, number];
@@ -28,29 +30,39 @@ const HALF_PI = Math.PI / 2;
 const GLOW_GAIN = 2.3;
 
 const PALETTE = {
-  stone: '#cfc2a9',
-  stoneLight: '#e6dac1',
-  stoneDark: '#9e9483',
-  jade: '#1f6a63',
-  jadeLight: '#2b8478',
-  jadeDeep: '#164b48',
-  jadeGlow: '#4fd9c0',
-  vermilion: '#a83d2d',
-  wood: '#6b3a28',
-  woodDark: '#3d241d',
-  wall: '#e9dcc0',
-  ink: '#1b2c33',
-  gold: '#dfb15d',
-  goldLight: '#f6d68c',
-  lantern: '#ff9c4a',
-  warmGlow: '#ffd27a',
-  furnace: '#ff7a3a',
-  crystal: '#6fe9ff',
-  crystalViolet: '#a18cff',
-  beastBody: '#294552',
-  beastDark: '#1b303a',
-  beastLight: '#3d6b6a',
-  bone: '#ead9b5',
+  stone: '#ddd5c5',
+  stoneLight: '#f2ece0',
+  stoneDark: '#a39a8a',
+  jade: '#1d5e66',
+  jadeLight: '#2b7c84',
+  jadeDeep: '#123e45',
+  jadeGlow: '#5ce8dc',
+  glazeGold: '#c98e2c',
+  glazeGoldBright: '#e8b54c',
+  glazeGoldDeep: '#8c5d18',
+  vermilion: '#9b2922',
+  bannerRed: '#c22922',
+  wood: '#5c2d1f',
+  woodDark: '#361b14',
+  wall: '#ede5d5',
+  ink: '#202d3a',
+  bronze: '#66715e',
+  bronzeDark: '#3c4538',
+  vineDark: '#234f36',
+  vineLeaf: '#3b7d52',
+  vineGlow: '#6df0ba',
+  gold: '#dca642',
+  goldLight: '#f6d27d',
+  lantern: '#ffb860',
+  lanternBlue: '#4ee6ff',
+  warmGlow: '#ffd884',
+  furnace: '#ff8038',
+  crystal: '#6ce8ff',
+  crystalViolet: '#a78fff',
+  beastBody: '#354858',
+  beastDark: '#202e3a',
+  beastLight: '#506f78',
+  bone: '#ede0c4',
 } as const;
 
 interface Placement {
@@ -224,19 +236,113 @@ export interface ProceduralMaterials {
 }
 
 export function createProceduralMaterials(): ProceduralMaterials {
-  return {
-    base: new MeshStandardMaterial({
+  const textures = getProceduralTextureSet();
+  const base = applyCelShading(
+    new MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.72,
-      metalness: 0.1,
-      envMapIntensity: 0.7,
+      roughness: 0.44,
+      metalness: 0.24,
+      envMapIntensity: 1.18,
+      bumpMap: textures?.palaceBump ?? null,
+      bumpScale: 0.032,
     }),
+    {
+      shadowTint: '#4f73a8',
+      shadowLift: 0.08,
+      rimColor: '#ffdfa0',
+      rimPower: 3.0,
+      rimStrength: 0.42,
+      cacheKey: 'js-ue5-palace-pbr-v2',
+    },
+  );
+  return {
+    base,
     glow: new MeshBasicMaterial({
       vertexColors: true,
       toneMapped: false,
       fog: false,
     }),
   };
+}
+
+/**
+ * 写实重檐歇山飞檐屋顶：
+ * - 分层叠坡营造真实反宇弧度（下缓上陡）
+ * - 鎏金正脊 + 两端螭吻脊兽 + 四角飞翘翼角
+ * - 檐下斗拱暗层 + 可选青铜风铃与朱红灵幡
+ */
+function addXieshanRoof(
+  b: ModelBuilder,
+  tileColor: string,
+  width: number,
+  depth: number,
+  height: number,
+  x: number,
+  y: number,
+  z: number,
+  options: {
+    trim?: string;
+    bells?: boolean;
+    banners?: boolean;
+    ridgeOrnaments?: boolean;
+  } = {},
+): void {
+  const trim = options.trim ?? PALETTE.goldLight;
+  const eaveY = y - height * 0.5;
+
+  // 檐下深木斗拱结构层（强光影纵深，消除积木感）
+  b.box('base', PALETTE.woodDark, width * 0.86, 0.12, depth * 0.84, x, eaveY - 0.06, z);
+  b.box('base', PALETTE.gold, width * 0.92, 0.045, depth * 0.9, x, eaveY + 0.015, z);
+
+  // 分层反宇坡面：下层宽缓出檐 + 中层收拢 + 顶层歇山正脊
+  b.roof('base', tileColor, width * 1.04, depth * 1.04, height * 0.42, x, eaveY + height * 0.21, z);
+  b.roof('base', tileColor, width * 0.84, depth * 0.82, height * 0.44, x, eaveY + height * 0.56, z);
+  b.roof('base', PALETTE.glazeGoldDeep, width * 0.64, depth * 0.56, height * 0.28, x, eaveY + height * 0.84, z);
+
+  // 鎏金正脊与两端高耸螭吻脊兽
+  const ridgeLen = width * 0.48;
+  const ridgeY = eaveY + height * 0.97;
+  b.box('base', trim, ridgeLen, 0.11, 0.12, x, ridgeY, z);
+  if (options.ridgeOrnaments !== false) {
+    for (const sx of [-1, 1]) {
+      b.box('base', trim, 0.14, 0.28, 0.15, x + sx * (ridgeLen * 0.48), ridgeY + 0.13, z, [0, 0, -sx * 0.22]);
+      b.cone('base', PALETTE.goldLight, 0.08, 0.2, 4, x + sx * (ridgeLen * 0.52), ridgeY + 0.28, z, [0, 0, -sx * 0.36]);
+    }
+  }
+
+  // 四角翘起飞檐翼角 + 垂脊 + 檐角青铜风铃 + 朱红灵幡
+  const cornerX = width * 0.5;
+  const cornerZ = depth * 0.49;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const cx = x + sx * cornerX;
+      const cz = z + sz * cornerZ;
+      // 向上反翘的飞檐翼尖
+      b.box('base', tileColor, 0.28, 0.07, 0.28, cx, eaveY + 0.08, cz, [sz * 0.32, 0, -sx * 0.32]);
+      b.cone('base', trim, 0.075, 0.34, 4, cx + sx * 0.1, eaveY + 0.22, cz + sz * 0.1, [
+        sz * 0.68,
+        0,
+        -sx * 0.68,
+      ]);
+
+      // 檐角青铜风铃
+      if (options.bells) {
+        b.cyl('base', PALETTE.bronzeDark, 0.012, 0.012, 0.22, 5, cx, eaveY - 0.11, cz);
+        b.cone('base', PALETTE.bronze, 0.07, 0.14, 7, cx, eaveY - 0.24, cz);
+        b.sphere('glow', PALETTE.warmGlow, 0.025, cx, eaveY - 0.32, cz, [1, 1, 1], 6, 4);
+      }
+
+      // 檐角朱红灵幡
+      if (options.banners) {
+        const bx = cx - sx * 0.24;
+        const bz = cz - sz * 0.08;
+        b.cyl('base', PALETTE.gold, 0.018, 0.018, 0.18, 6, bx, eaveY - 0.06, bz);
+        b.box('base', PALETTE.bannerRed, 0.16, 0.78, 0.025, bx, eaveY - 0.5, bz, [0.06, 0, sx * 0.08]);
+        b.box('base', PALETTE.goldLight, 0.17, 0.045, 0.032, bx, eaveY - 0.15, bz);
+        b.box('base', PALETTE.goldLight, 0.17, 0.045, 0.032, bx, eaveY - 0.86, bz);
+      }
+    }
+  }
 }
 
 function addPagodaRoof(
@@ -250,22 +356,59 @@ function addPagodaRoof(
   z: number,
   trim: string = PALETTE.gold,
 ): void {
-  b.roof('base', color, width, depth, height, x, y, z);
-  const eaveY = y - height * 0.5;
-  b.box('base', PALETTE.jadeDeep, width * 0.9, 0.07, depth * 0.9, x, eaveY - 0.035, z);
-  b.box('base', trim, width * 0.97, 0.05, depth * 0.97, x, eaveY + 0.025, z);
+  addXieshanRoof(b, color, width, depth, height, x, y, z, {
+    trim,
+    bells: true,
+    banners: false,
+    ridgeOrnaments: true,
+  });
+}
 
-  const cornerX = width * 0.46;
-  const cornerZ = depth * 0.46;
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      b.cone('base', trim, 0.07, 0.22, 4, x + sx * cornerX, eaveY + 0.07, z + sz * cornerZ, [
-        sz * 0.75,
-        0,
-        -sx * 0.75,
-      ]);
+/** 盘龙白玉柱：修长汉白玉柱身 + 鎏金莲花柱础斗拱 + 三圈螺旋升腾鎏金盘龙浮雕 */
+function addDragonJadePillar(b: ModelBuilder, x: number, baseY: number, z: number, height: number): void {
+  // 汉白玉柱础与鎏金莲座
+  b.cyl('base', PALETTE.stoneDark, 0.2, 0.24, 0.14, 10, x, baseY + 0.07, z);
+  b.cyl('base', PALETTE.gold, 0.16, 0.19, 0.09, 10, x, baseY + 0.17, z);
+  // 白玉巨柱主体
+  b.cyl('base', PALETTE.stoneLight, 0.135, 0.148, height, 12, x, baseY + height * 0.5, z);
+  // 螺旋缠绕柱身的鎏金盘龙浮雕（3 圈斜绕金龙带 + 龙脊鳞纹）
+  for (let i = 0; i < 3; i += 1) {
+    const py = baseY + height * (0.24 + i * 0.25);
+    b.torus('base', PALETTE.gold, 0.158, 0.032, x, py, z, [Math.PI * 0.34, i * 1.1, 0.28], 6, 14);
+    b.sphere('base', PALETTE.goldLight, 0.048, x + Math.cos(i * 2.1) * 0.16, py + 0.05, z + Math.sin(i * 2.1) * 0.16);
+  }
+  // 顶部鎏金斗拱与额枋垫块
+  b.box('base', PALETTE.gold, 0.34, 0.11, 0.34, x, baseY + height - 0.04, z);
+  b.box('base', PALETTE.vermilion, 0.42, 0.09, 0.42, x, baseY + height + 0.05, z);
+}
+
+/** 飞檐缠绕千年灵藤：沿巨柱攀爬至飞檐角的青碧藤蔓与荧光灵叶 */
+function addSpiritVine(b: ModelBuilder, startX: number, startY: number, startZ: number, endX: number, endY: number, endZ: number): void {
+  const steps = 10;
+  for (let i = 0; i < steps; i += 1) {
+    const t = i / (steps - 1);
+    const swirl = Math.sin(t * Math.PI * 3.5) * 0.24;
+    const vx = startX + (endX - startX) * t + swirl;
+    const vy = startY + (endY - startY) * t;
+    const vz = startZ + (endZ - startZ) * t + Math.cos(t * Math.PI * 3.5) * 0.2;
+    const r = 0.055 * (1 - t * 0.45);
+    b.sphere('base', i % 2 === 0 ? PALETTE.vineDark : PALETTE.vineLeaf, r, vx, vy, vz, [1.3, 0.9, 1.3], 6, 5);
+    if (i % 3 === 1) {
+      b.sphere('base', PALETTE.vineLeaf, 0.11, vx + 0.08, vy + 0.04, vz + 0.06, [1.5, 0.55, 1.1], 6, 4);
+    }
+    if (i % 4 === 2) {
+      b.sphere('glow', PALETTE.vineGlow, 0.045, vx - 0.06, vy + 0.06, vz + 0.07, [1, 1, 1], 6, 4);
     }
   }
+}
+
+/** 幽蓝长明灯座（殿前御阶冷光点缀） */
+function addBlueEternalLamp(b: ModelBuilder, x: number, y: number, z: number): void {
+  b.cyl('base', PALETTE.stoneLight, 0.16, 0.22, 0.14, 8, x, y + 0.07, z);
+  b.cyl('base', PALETTE.bronzeDark, 0.065, 0.09, 0.62, 8, x, y + 0.44, z);
+  b.cyl('base', PALETTE.gold, 0.14, 0.09, 0.09, 8, x, y + 0.78, z);
+  b.octa('glow', PALETTE.lanternBlue, 0.125, x, y + 0.96, z, [0.75, 1.35, 0.75]);
+  b.cone('base', PALETTE.bronze, 0.17, 0.16, 6, x, y + 1.18, z);
 }
 
 function addLantern(b: ModelBuilder, x: number, y: number, z: number, scale = 1, color: string = PALETTE.lantern): void {
@@ -283,73 +426,115 @@ function addWindow(b: ModelBuilder, x: number, y: number, z: number, width = 0.3
   b.box('base', PALETTE.woodDark, width + 0.1, 0.04, 0.07, x, y, z + 0.008);
 }
 
+/**
+ * 悬空仙宫核心主殿：
+ * - 三层高耸汉白玉须弥座台基 + 汉白玉雕栏 + 御道丹陛
+ * - 九根盘龙白玉巨柱（前廊 5 根 + 侧/后廊 4 根）撑起殿宇
+ * - 双层重檐歇山顶覆鎏金琉璃瓦，四角翘檐悬青铜风铃与朱红灵幡
+ * - 千年灵藤沿柱攀附飞檐，殿前幽蓝长明灯映照白玉长阶
+ */
 function buildMainHall(): ProceduralModel {
   const b = new ModelBuilder();
 
-  // 三层白玉石台基与御道台阶
-  b.box('base', PALETTE.stone, 3.7, 0.3, 3.1, 0, 0.15, 0);
-  b.box('base', PALETTE.stoneLight, 3.25, 0.28, 2.7, 0, 0.44, 0);
-  b.box('base', PALETTE.stone, 2.85, 0.26, 2.3, 0, 0.71, 0);
-  b.box('base', PALETTE.gold, 3.3, 0.045, 2.74, 0, 0.585, 0);
-  b.box('base', PALETTE.stoneLight, 1.5, 0.22, 0.42, 0, 0.11, 1.8);
-  b.box('base', PALETTE.stoneLight, 1.5, 0.44, 0.42, 0, 0.22, 1.38);
-  b.box('base', PALETTE.stoneLight, 1.5, 0.64, 0.42, 0, 0.32, 0.96);
-  b.box('base', PALETTE.gold, 1.56, 0.035, 0.06, 0, 0.63, 1.18);
+  // 一、三层高耸汉白玉须弥座台基（总高 1.56）
+  b.box('base', PALETTE.stoneDark, 5.6, 0.48, 4.5, 0, 0.24, 0);
+  b.box('base', PALETTE.stone, 5.1, 0.44, 4.05, 0, 0.7, 0);
+  b.box('base', PALETTE.stoneLight, 4.65, 0.42, 3.65, 0, 1.13, 0);
+  b.box('base', PALETTE.gold, 4.72, 0.055, 3.72, 0, 1.36, 0);
 
-  // 一层殿身
-  b.box('base', PALETTE.wood, 2.2, 1.2, 1.6, 0, 1.44, 0);
-  b.box('base', PALETTE.vermilion, 2.24, 0.14, 1.64, 0, 2.02, 0);
-  b.box('base', PALETTE.wall, 0.52, 0.82, 0.07, -0.72, 1.46, 0.82);
-  b.box('base', PALETTE.wall, 0.52, 0.82, 0.07, 0.72, 1.46, 0.82);
-  b.box('base', PALETTE.wall, 0.52, 0.82, 0.07, -0.72, 1.46, -0.82);
-  b.box('base', PALETTE.wall, 0.52, 0.82, 0.07, 0.72, 1.46, -0.82);
-
-  for (const x of [-1.02, -0.34, 0.34, 1.02]) {
-    for (const z of [-0.82, 0.82]) {
-      b.cyl('base', PALETTE.vermilion, 0.085, 0.095, 1.3, 8, x, 1.44, z);
-      b.box('base', PALETTE.gold, 0.2, 0.07, 0.2, x, 2.08, z);
+  // 白玉雕栏望柱（环绕须弥座台缘）
+  for (let i = -3; i <= 3; i += 1) {
+    if (Math.abs(i) <= 1) continue; // 前方预留御道入口
+    b.cyl('base', PALETTE.stoneLight, 0.055, 0.065, 0.36, 6, i * 0.7, 1.52, 1.78);
+    b.sphere('base', PALETTE.goldLight, 0.065, i * 0.7, 1.73, 1.78);
+  }
+  for (const sx of [-2.26, 2.26]) {
+    for (let j = -2; j <= 2; j += 1) {
+      b.cyl('base', PALETTE.stoneLight, 0.055, 0.065, 0.36, 6, sx, 1.52, j * 0.8);
+      b.sphere('base', PALETTE.goldLight, 0.065, sx, 1.73, j * 0.8);
     }
   }
 
-  // 正门、匾额与暖光窗
-  b.box('base', PALETTE.woodDark, 0.56, 0.86, 0.08, 0, 1.34, 0.84);
-  b.box('base', PALETTE.vermilion, 0.72, 0.12, 0.11, 0, 1.82, 0.85);
-  b.box('glow', PALETTE.warmGlow, 0.04, 0.62, 0.04, 0, 1.36, 0.9);
-  b.box('base', PALETTE.gold, 0.72, 0.28, 0.08, 0, 1.95, 0.88);
-  b.box('base', PALETTE.jadeDeep, 0.58, 0.16, 0.04, 0, 1.95, 0.93);
-  addWindow(b, -0.72, 1.48, 0.86, 0.28, 0.34);
-  addWindow(b, 0.72, 1.48, 0.86, 0.28, 0.34);
-  addWindow(b, -0.72, 1.48, -0.86, 0.28, 0.34);
-  addWindow(b, 0.72, 1.48, -0.86, 0.28, 0.34);
+  // 殿前丹陛御道台阶（衔接地面与主殿平台）
+  for (let s = 0; s < 5; s += 1) {
+    const stepY = 0.14 + s * 0.24;
+    const stepZ = 2.75 - s * 0.32;
+    b.box('base', PALETTE.stoneLight, 1.85, 0.26, 0.42, 0, stepY, stepZ);
+  }
+  b.box('base', PALETTE.gold, 0.56, 0.07, 1.85, 0, 0.82, 2.1, [0.58, 0, 0]);
 
-  // 下层重檐
-  addPagodaRoof(b, PALETTE.jade, 3.25, 2.65, 0.82, 0, 2.46, 0);
-
-  // 二层楼阁
-  b.box('base', PALETTE.vermilion, 1.45, 0.72, 1.1, 0, 3.02, 0);
-  b.box('base', PALETTE.wall, 0.5, 0.46, 0.06, 0, 3.02, 0.56);
-  addWindow(b, 0, 3.04, 0.6, 0.3, 0.3);
-  addWindow(b, -0.62, 3.02, 0.52, 0.2, 0.28);
-  addWindow(b, 0.62, 3.02, 0.52, 0.2, 0.28);
-  b.box('base', PALETTE.gold, 1.62, 0.09, 1.25, 0, 2.84, 0);
-  for (const x of [-0.66, 0.66]) {
-    for (const z of [-0.48, 0.48]) {
-      b.cyl('base', PALETTE.vermilion, 0.06, 0.07, 0.78, 8, x, 3.04, z);
-    }
+  // 二、九根盘龙白玉巨柱（前廊 5 柱 + 中侧 2 柱 + 后侧 2 柱 = 严格 9 根）
+  const pillarBaseY = 1.36;
+  const pillarHeight = 2.38;
+  const ninePillars: readonly (readonly [number, number])[] = [
+    [-1.92, 1.52],
+    [-0.96, 1.52],
+    [0.0, 1.52],
+    [0.96, 1.52],
+    [1.92, 1.52],
+    [-1.92, 0.05],
+    [1.92, 0.05],
+    [-1.92, -1.42],
+    [1.92, -1.42],
+  ];
+  for (const [px, pz] of ninePillars) {
+    addDragonJadePillar(b, px, pillarBaseY, pz, pillarHeight);
   }
 
-  // 上层屋顶、金脊与宝珠
-  addPagodaRoof(b, PALETTE.jadeLight, 2.4, 1.95, 0.8, 0, 3.72, 0);
-  b.cyl('base', PALETTE.gold, 0.075, 0.11, 0.32, 8, 0, 4.28, 0);
-  b.sphere('base', PALETTE.gold, 0.15, 0, 4.5, 0);
-  b.cone('base', PALETTE.goldLight, 0.07, 0.26, 6, 0, 4.72, 0);
-  b.sphere('glow', PALETTE.warmGlow, 0.1, 0, 4.86, 0, [1, 1, 1], 8, 6);
+  // 三、一层朱红雕梁大殿核心
+  b.box('base', PALETTE.wood, 3.25, 2.05, 2.25, 0, pillarBaseY + 1.04, -0.15);
+  b.box('base', PALETTE.vermilion, 3.36, 0.24, 2.36, 0, pillarBaseY + 2.15, -0.15);
+  // 朱红正门与鎏金匾额
+  b.box('base', PALETTE.woodDark, 0.96, 1.38, 0.1, 0, pillarBaseY + 0.72, 1.0);
+  b.box('glow', PALETTE.warmGlow, 0.16, 1.15, 0.05, 0, pillarBaseY + 0.72, 1.06);
+  b.box('base', PALETTE.gold, 1.18, 0.36, 0.12, 0, pillarBaseY + 1.72, 1.05);
+  b.box('base', PALETTE.ink, 0.96, 0.22, 0.06, 0, pillarBaseY + 1.72, 1.12);
+  addWindow(b, -1.08, pillarBaseY + 1.0, 1.02, 0.44, 0.56);
+  addWindow(b, 1.08, pillarBaseY + 1.0, 1.02, 0.44, 0.56);
+  addWindow(b, -1.08, pillarBaseY + 1.0, -1.3, 0.44, 0.56);
+  addWindow(b, 1.08, pillarBaseY + 1.0, -1.3, 0.44, 0.56);
 
-  // 檐角宫灯
-  addLantern(b, -1.45, 2.06, 1.02, 0.9);
-  addLantern(b, 1.45, 2.06, 1.02, 0.9);
-  addLantern(b, -1.45, 2.06, -1.02, 0.75);
-  addLantern(b, 1.45, 2.06, -1.02, 0.75);
+  // 四、下层重檐歇山鎏金琉璃瓦顶（宽 5.9 × 深 4.6，悬青铜风铃与朱红灵幡）
+  addXieshanRoof(b, PALETTE.glazeGold, 5.9, 4.6, 1.18, 0, 4.32, 0, {
+    trim: PALETTE.goldLight,
+    bells: true,
+    banners: true,
+    ridgeOrnaments: true,
+  });
+
+  // 飞檐缠绕千年灵藤（沿左右白玉巨柱攀上飞檐角）
+  addSpiritVine(b, -1.96, 1.5, 1.56, -2.75, 4.15, 2.12);
+  addSpiritVine(b, 1.96, 1.5, 1.56, 2.75, 4.15, 2.12);
+  addSpiritVine(b, -1.96, 1.6, -1.42, -2.68, 4.05, -2.02);
+
+  // 五、二层凌霄重楼高阁
+  b.box('base', PALETTE.stoneLight, 2.95, 0.18, 2.2, 0, 4.98, -0.05);
+  b.box('base', PALETTE.vermilion, 2.42, 1.08, 1.72, 0, 5.56, -0.05);
+  for (const x of [-1.08, -0.36, 0.36, 1.08]) {
+    for (const z of [-0.78, 0.68]) {
+      b.cyl('base', PALETTE.stoneLight, 0.075, 0.085, 1.1, 8, x, 5.56, z);
+      b.box('base', PALETTE.gold, 0.16, 0.06, 0.16, x, 6.12, z);
+    }
+  }
+  addWindow(b, 0, 5.56, 0.84, 0.48, 0.44);
+  addWindow(b, -0.78, 5.56, 0.84, 0.28, 0.38);
+  addWindow(b, 0.78, 5.56, 0.84, 0.28, 0.38);
+
+  // 六、上层鎏金琉璃瓦歇山大顶 + 聚灵金顶宝珠（总高约 7.75）
+  addXieshanRoof(b, PALETTE.glazeGoldBright, 4.35, 3.4, 1.15, 0, 6.66, -0.05, {
+    trim: PALETTE.goldLight,
+    bells: true,
+    banners: true,
+    ridgeOrnaments: true,
+  });
+  b.cyl('base', PALETTE.gold, 0.11, 0.16, 0.42, 10, 0, 7.4, -0.05);
+  b.sphere('base', PALETTE.goldLight, 0.22, 0, 7.66, -0.05);
+  b.cone('base', PALETTE.goldLight, 0.09, 0.36, 8, 0, 7.98, -0.05);
+  b.sphere('glow', PALETTE.warmGlow, 0.16, 0, 8.2, -0.05, [1, 1, 1], 10, 8);
+
+  // 七、殿前左右幽蓝长明灯柱（冷蓝光点映衬白玉御阶）
+  addBlueEternalLamp(b, -1.45, 0.0, 2.95);
+  addBlueEternalLamp(b, 1.45, 0.0, 2.95);
 
   return b.build();
 }

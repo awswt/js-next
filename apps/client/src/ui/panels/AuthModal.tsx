@@ -15,6 +15,7 @@ import {
   PlayerNameSchema,
   UsernameSchema,
 } from '@js/shared';
+import { getHeroAvatarUrl } from '../../assets/hero-visuals';
 import { useAuthStore } from '../../stores/auth-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
@@ -35,8 +36,10 @@ interface ServerMessage {
   text: string;
 }
 
+const AUTH_AVATAR = getHeroAvatarUrl('hero_main');
+
 const INPUT_CLASS =
-  'min-h-[48px] w-full rounded-xl border bg-ink-950/50 px-3 text-sm text-mist-100 placeholder:text-mist-500 outline-none transition-[border-color,background-color,box-shadow] duration-150 focus:border-gold-300/60 focus:bg-ink-950/75 focus:ring-2 focus:ring-gold-300/30';
+  'min-h-[48px] w-full rounded-xl border bg-ink-950/45 px-3.5 text-sm text-mist-100 placeholder:text-mist-500 outline-none transition-[border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-gold-300/70 focus:bg-ink-950/70 focus:ring-2 focus:ring-gold-300/25';
 
 export function AuthModal() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -186,8 +189,16 @@ export function AuthModal() {
         {isAuthenticated ? (
           <section aria-label="当前账号" className="rounded-2xl border border-gold-300/25 bg-ink-950/40 p-3">
             <div className="flex items-center gap-3">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-gold-300/75 bg-jade-600/30 font-display text-lg font-semibold text-gold-200">
-                {displayName.trim().charAt(0) || '将'}
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-gold-200/85 bg-ink-800 font-display text-lg font-semibold text-gold-200">
+                <img
+                  src={AUTH_AVATAR}
+                  alt=""
+                  draggable={false}
+                  className="h-full w-full object-cover object-top"
+                  onError={(event) => {
+                    event.currentTarget.style.display = 'none';
+                  }}
+                />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -224,7 +235,7 @@ export function AuthModal() {
               type="button"
               onClick={() => void handleGuest()}
               disabled={busy}
-              className={`jade-button inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold tracking-wide disabled:cursor-wait disabled:opacity-65 ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-150 active:scale-[0.98]`}
+              className={`gold-cta inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold tracking-wide disabled:cursor-wait disabled:opacity-65 ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]`}
             >
               {busy ? (
                 <LoaderCircle size={17} strokeWidth={2} aria-hidden="true" className="animate-spin" />
@@ -396,7 +407,7 @@ export function AuthModal() {
               <button
                 type="submit"
                 disabled={busy}
-                className={`cinnabar-button inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold tracking-wide disabled:cursor-wait disabled:opacity-65 ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-150 active:scale-[0.98]`}
+                className={`jade-button inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold tracking-wide disabled:cursor-wait disabled:opacity-65 ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]`}
               >
                 {busy ? (
                   <LoaderCircle size={16} strokeWidth={2} aria-hidden="true" className="animate-spin" />

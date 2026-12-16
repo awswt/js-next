@@ -6,6 +6,7 @@ import {
   CAMERA_FOCUS_RADIUS,
   CAMERA_FOV,
   CAMERA_INITIAL_DISTANCE,
+  CAMERA_INITIAL_ELEVATION,
   CAMERA_LOOK_Y,
   CAMERA_MAX_DISTANCE,
   CAMERA_MAX_ELEVATION,
@@ -65,7 +66,7 @@ export function CameraRig() {
     focusZ: 0,
     targetDistance: CAMERA_INITIAL_DISTANCE,
     distance: CAMERA_INITIAL_DISTANCE,
-    elevation: 0.44,
+    elevation: CAMERA_INITIAL_ELEVATION,
     lastTime: 0,
   });
 
