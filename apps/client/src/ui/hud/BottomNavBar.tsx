@@ -5,7 +5,7 @@ import { useUiStore } from '../../stores/ui-store';
 import { FOCUS_RING } from '../lib/styles';
 
 interface NavItem {
-  key: 'capital' | 'campaign' | 'heroes' | 'bag' | 'more';
+  key: 'capital' | 'campaign' | 'heroes' | 'equipment' | 'more';
   label: string;
   icon: LucideIcon;
   unlocked?: boolean;
@@ -27,16 +27,16 @@ const NAV_ITEMS: readonly NavItem[] = [
     unlocked: true,
   },
   {
-    key: 'bag',
+    key: 'equipment',
     label: '灵囊',
     icon: Backpack,
-    soonDetail: '后续阶段开放灵囊背包，用于收纳灵宝、材料与道具。',
+    unlocked: true,
   },
   {
     key: 'more',
     label: '更多',
     icon: Ellipsis,
-    soonDetail: '后续阶段开放更多云城玩法与便捷设置，敬请期待。',
+    unlocked: true,
   },
 ];
 
@@ -49,6 +49,12 @@ export function BottomNavBar({ className = '' }: { className?: string }) {
   const campaignOpen = useUiStore((state) =>
     state.modalStack.some((entry) => entry.type === 'campaign'),
   );
+  const equipmentOpen = useUiStore((state) =>
+    state.modalStack.some((entry) => entry.type === 'equipment'),
+  );
+  const moreOpen = useUiStore((state) =>
+    state.modalStack.some((entry) => entry.type === 'more'),
+  );
   const closeAllModals = useUiStore((state) => state.closeAllModals);
 
   return (
@@ -59,14 +65,16 @@ export function BottomNavBar({ className = '' }: { className?: string }) {
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         const active =
-          (item.key === 'capital' && !heroStageOpen && !campaignOpen) ||
+          (item.key === 'capital' && !heroStageOpen && !campaignOpen && !equipmentOpen && !moreOpen) ||
           (item.key === 'heroes' && heroStageOpen) ||
-          (item.key === 'campaign' && campaignOpen);
+          (item.key === 'campaign' && campaignOpen) ||
+          (item.key === 'equipment' && equipmentOpen) ||
+          (item.key === 'more' && moreOpen);
         const unlocked = item.unlocked === true;
 
         const handleClick = () => {
           if (item.key === 'capital') {
-            if (campaignOpen || heroStageOpen) {
+            if (campaignOpen || heroStageOpen || equipmentOpen || moreOpen) {
               closeAllModals();
             }
             pushToast({
@@ -82,6 +90,14 @@ export function BottomNavBar({ className = '' }: { className?: string }) {
           }
           if (item.key === 'campaign') {
             openModal({ type: 'campaign' });
+            return;
+          }
+          if (item.key === 'equipment') {
+            openModal({ type: 'equipment' });
+            return;
+          }
+          if (item.key === 'more') {
+            openModal({ type: 'more' });
             return;
           }
           openModal({

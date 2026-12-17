@@ -4,6 +4,7 @@ import { frameDelayMs, type DirectorSpeed } from '../../scenes/battle/battle-dir
 import { selectCurrentFrame, useBattleStore } from '../../stores/battle-store';
 import { useCampaignStore } from '../../stores/campaign-store';
 import { useUiStore } from '../../stores/ui-store';
+import { BattleCutin } from './BattleCutin';
 import { BattleHud } from './BattleHud';
 import { BattleResultModal } from './BattleResultModal';
 
@@ -126,6 +127,7 @@ export function BattleOverlay(): ReactElement | null {
         quality={quality}
         onReady={handleReady}
       />
+      <BattleCutin action={frame.isTerminal ? null : frame.action} templateByUnitId={session.templateByUnitId} frameKey={frame.cursor} />
       <BattleHud
         session={session}
         frame={frame}

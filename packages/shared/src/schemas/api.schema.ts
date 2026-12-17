@@ -16,6 +16,7 @@ import {
 import { RewardSchema, StageEnemySchema } from './tables.schema.js';
 import { ComputedStatsSchema } from '../formulas/stats.js';
 import { BattleModeSchema, BattleReportSchema } from '../battle/types.js';
+import { PvpDraftSchema, PvpMatchResultSchema, PvpRoomViewSchema } from './pvp.schema.js';
 
 /* -------------------------------------------------------------------------- */
 /* 错误体与基础约束                                                            */
@@ -496,6 +497,13 @@ export const WsClientMessageSchema = z.discriminatedUnion('type', [
       channels: z.array(WsChannelSchema).min(1).max(WS_CHANNELS.length),
     })
     .strict(),
+  z.object({ type: z.literal('chat:send'), content: z.string().min(1).max(200) }).strict(),
+  z.object({ type: z.literal('pvp:queue:join') }).strict(),
+  z.object({ type: z.literal('pvp:queue:leave') }).strict(),
+  z.object({ type: z.literal('pvp:room:create') }).strict(),
+  z.object({ type: z.literal('pvp:room:join'), roomCode: z.string().min(1).max(16) }).strict(),
+  z.object({ type: z.literal('pvp:room:leave') }).strict(),
+  z.object({ type: z.literal('pvp:formation:set'), formation: PvpDraftSchema }).strict(),
 ]);
 export type WsClientMessage = z.infer<typeof WsClientMessageSchema>;
 
@@ -532,5 +540,25 @@ export const WsServerMessageSchema = z.discriminatedUnion('type', [
     code: z.string().min(1),
     message: z.string().min(1),
   }),
+  z.object({
+    type: z.literal('chat:message'),
+    message: z.object({
+      id: z.number().int().positive(),
+      channel: z.literal('world'),
+      senderPlayerId: z.string().min(1),
+      senderName: z.string().min(1),
+      content: z.string().min(1),
+      createdAt: TimestampSchema,
+    }),
+  }),
+  z.object({
+    type: z.literal('pvp:queue:status'),
+    status: z.enum(['IDLE', 'QUEUED', 'MATCHED']),
+    searchingCount: z.number().int().min(0).optional(),
+  }),
+  z.object({ type: z.literal('pvp:room:update'), room: PvpRoomViewSchema }),
+  z.object({ type: z.literal('pvp:match:result'), result: PvpMatchResultSchema }),
+  z.object({ type: z.literal('pvp:error'), code: z.string().min(1), message: z.string().min(1) }),
+  z.object({ type: z.literal('pvp:room:closed'), reason: z.string().min(1) }),
 ]);
 export type WsServerMessage = z.infer<typeof WsServerMessageSchema>;

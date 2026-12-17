@@ -50,6 +50,10 @@ export const players = sqliteTable(
     checkinStreak: integer('checkin_streak').notNull().default(0),
     lastCheckinDate: text('last_checkin_date'),
     mainStageId: text('main_stage_id'),
+    /** Phase 5：已契约出战的灵兽 ID（null 表示未出战） */
+    fairyId: text('fairy_id'),
+    /** Phase 5：聚贤馆各卡池保底状态 JSON（poolId -> { pulls, pity }） */
+    recruitStateJson: text('recruit_state_json').notNull().default('{}'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
@@ -263,9 +267,10 @@ export const chatMessages = sqliteTable(
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     channel: text('channel').notNull(),
+    // 聊天发送者即玩家：Phase 5 起 sender_id 存 playerId，外键指向 players.id
     senderId: text('sender_id')
       .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+      .references(() => players.id, { onDelete: 'cascade' }),
     senderName: text('sender_name').notNull(),
     content: text('content').notNull(),
     createdAt: integer('created_at').notNull(),
@@ -293,3 +298,105 @@ export type PlayerTechSpiritRow = typeof playerTechSpirit.$inferSelect;
 export type BattleReplayRow = typeof battleReplays.$inferSelect;
 export type ArenaRankingRow = typeof arenaRankings.$inferSelect;
 export type ChatMessageRow = typeof chatMessages.$inferSelect;
+
+/* -------------------------------------------------------------------------- */
+/* Phase 5：养成 / 竞技 / 社交日常                                             */
+/* -------------------------------------------------------------------------- */
+
+export const playerFragments = sqliteTable(
+  'player_fragments',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id').notNull().references(() => players.id, { onDelete: 'cascade' }),
+    templateId: text('template_id').notNull(),
+    quantity: integer('quantity').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_fragments_player_template').on(t.playerId, t.templateId)],
+);
+
+export const playerEquipment = sqliteTable(
+  'player_equipment',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id').notNull().references(() => players.id, { onDelete: 'cascade' }),
+    itemId: text('item_id').notNull(),
+    enhanceLevel: integer('enhance_level').notNull().default(0),
+    extraStatsJson: text('extra_stats_json').notNull().default('[]'),
+    equippedHeroId: text('equipped_hero_id'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_equipment_player').on(t.playerId),
+    index('idx_equipment_hero').on(t.playerId, t.equippedHeroId),
+  ],
+);
+
+export const playerAmulets = sqliteTable(
+  'player_amulets',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id').notNull().references(() => players.id, { onDelete: 'cascade' }),
+    amuletId: text('amulet_id').notNull(),
+    equippedHeroId: text('equipped_hero_id'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('idx_amulets_player').on(t.playerId)],
+);
+
+export const playerWelfare = sqliteTable('player_welfare', {
+  playerId: text('player_id').primaryKey().references(() => players.id, { onDelete: 'cascade' }),
+  claimedAchievementIdsJson: text('claimed_achievement_ids_json').notNull().default('[]'),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const playerMaze = sqliteTable('player_maze', {
+  playerId: text('player_id').primaryKey().references(() => players.id, { onDelete: 'cascade' }),
+  dateKey: text('date_key').notNull(),
+  seed: integer('seed').notNull(),
+  stateJson: text('state_json').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const playerYabiao = sqliteTable('player_yabiao', {
+  playerId: text('player_id').primaryKey().references(() => players.id, { onDelete: 'cascade' }),
+  status: text('status').notNull().default('IDLE'),
+  qualityId: text('quality_id'),
+  startedAt: integer('started_at'),
+  endsAt: integer('ends_at'),
+  rewardCopper: integer('reward_copper').notNull().default(0),
+  lastResetDate: text('last_reset_date'),
+  escortsStartedToday: integer('escorts_started_today').notNull().default(0),
+  raidsDoneToday: integer('raids_done_today').notNull().default(0),
+  raidsReceivedToday: integer('raids_received_today').notNull().default(0),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const arenaNpcRanks = sqliteTable('arena_npc_ranks', {
+  npcId: text('npc_id').primaryKey(),
+  rank: integer('rank').notNull().unique(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const arenaClaims = sqliteTable(
+  'arena_claims',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id').notNull().references(() => players.id, { onDelete: 'cascade' }),
+    claimDate: text('claim_date').notNull(),
+    rank: integer('rank').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_arena_claims_player_date').on(t.playerId, t.claimDate)],
+);
+
+export type PlayerFragmentRow = typeof playerFragments.$inferSelect;
+export type PlayerEquipmentRow = typeof playerEquipment.$inferSelect;
+export type PlayerAmuletRow = typeof playerAmulets.$inferSelect;
+export type PlayerWelfareRow = typeof playerWelfare.$inferSelect;
+export type PlayerMazeRow = typeof playerMaze.$inferSelect;
+export type PlayerYabiaoRow = typeof playerYabiao.$inferSelect;
+export type ArenaNpcRankRow = typeof arenaNpcRanks.$inferSelect;
+export type ArenaClaimRow = typeof arenaClaims.$inferSelect;

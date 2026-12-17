@@ -119,8 +119,27 @@ export function computeRoster(
   techSpirit: TechSpiritState,
   heroRows: readonly PlayerHeroRow[],
   formationRow: PlayerFormationRow | null,
+  fairyId: string | null = null,
 ): ComputedPlayerRoster {
   const mods = buildPlayerModifierSet(tables, buildingRows, techSpirit);
+  // 灵兽助战光环：已契约出战的灵兽为全队每名武将提供固定属性加成
+  if (fairyId) {
+    const fairy = tables.gameConfig.fairies.find((row) => row.id === fairyId);
+    if (fairy) {
+      for (const bonus of fairy.aura) mods.teamBonuses.push({ stat: bonus.stat, value: bonus.value });
+    }
+  }
+  // 将谱图鉴收集里程碑：按拥有的不同武将模板数激活全队百分比加成
+  const ownedTemplateCount = new Set(heroRows.map((row) => row.templateId)).size;
+  let activeCodexTier: (typeof tables.gameConfig.growth.codex.tiers)[number] | null = null;
+  for (const tier of tables.gameConfig.growth.codex.tiers) {
+    if (ownedTemplateCount >= tier.ownedCount) activeCodexTier = tier;
+  }
+  if (activeCodexTier) {
+    mods.percentage.atkPct = (mods.percentage.atkPct ?? 0) + activeCodexTier.atkPct / 100;
+    mods.percentage.hpPct = (mods.percentage.hpPct ?? 0) + activeCodexTier.hpPct / 100;
+    mods.percentage.defPct = (mods.percentage.defPct ?? 0) + activeCodexTier.defPct / 100;
+  }
   const heroStates: HeroState[] = [];
   const statsByHeroId = new Map<string, ComputedStats>();
   const heroById = new Map<string, PlayerHeroRow>();
@@ -354,7 +373,7 @@ export async function settlePlayerState(
   // 4) 武将属性与战力
   const heroRows = await repos.heroes.listByPlayer(playerId);
   const formationRow = await repos.formations.findByPlayerId(playerId);
-  const roster = computeRoster(tables, buildings, techSpirit, heroRows, formationRow);
+  const roster = computeRoster(tables, buildings, techSpirit, heroRows, formationRow, player.fairyId ?? null);
   if (roster.combatPower !== player.combatPower) patch.combatPower = roster.combatPower;
 
   if (Object.keys(patch).length > 0) {

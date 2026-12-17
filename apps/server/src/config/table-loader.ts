@@ -8,8 +8,11 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  GAME_CONFIG_FILE,
+  GameConfigFileSchema,
   TABLE_FILES,
   TableFileSchemas,
+  type GameConfig,
   type BuildingTableRow,
   type BuildingType,
   type HeroTableRow,
@@ -48,6 +51,8 @@ export interface LoadedTables {
   readonly itemsById: ReadonlyMap<string, ItemTableRow>;
   readonly starSpiritsById: ReadonlyMap<string, StarSpiritTableRow>;
   readonly techById: ReadonlyMap<string, TechTreeTableRow>;
+  /** Phase 5 玩法数值总表（单行数组，缺省从 seed 目录加载） */
+  readonly gameConfig: GameConfig;
 }
 
 export interface LoadTablesOptions {
@@ -217,6 +222,62 @@ export async function loadTables(options: LoadTablesOptions = {}): Promise<Loade
     });
   }
 
+  // Phase 5 玩法总表：优先读取 tablesDir 下的 game-config.json，缺失时回退到 seed 目录
+  let configRaw: string | undefined;
+  let configSource = path.join(dir, GAME_CONFIG_FILE);
+  try {
+    configRaw = await readFile(configSource, 'utf8');
+  } catch (error) {
+    const fallback = path.resolve(SERVER_ROOT, DEFAULT_TABLES_DIR, GAME_CONFIG_FILE);
+    configSource = fallback;
+    try {
+      configRaw = await readFile(fallback, 'utf8');
+    } catch {
+      throw new TableLoadError(`无法读取配置表 ${GAME_CONFIG_FILE}（${configSource}）`, { cause: error });
+    }
+  }
+  let configJson: unknown;
+  try {
+    configJson = JSON.parse(configRaw);
+  } catch (error) {
+    throw new TableLoadError(`配置表 ${GAME_CONFIG_FILE} JSON 解析失败`, { cause: error });
+  }
+  const configResult = GameConfigFileSchema.safeParse(configJson);
+  if (!configResult.success) {
+    const issues = configResult.error.issues
+      .slice(0, 8)
+      .map((issue) => `${issue.path.join('.') || '<root>'}: ${issue.message}`)
+      .join('; ');
+    throw new TableLoadError(`配置表 ${GAME_CONFIG_FILE} 格式校验失败：${issues}`);
+  }
+  const gameConfig = configResult.data[0];
+  if (!gameConfig) throw new TableLoadError('配置表 game-config.json 为空');
+  for (const itemId of gameConfig.equipment.starterItems) {
+    const item = itemsById.get(itemId);
+    if (!item || item.category !== 'EQUIPMENT') {
+      throw new TableLoadError(`game-config.json: starterItems 引用了不存在的装备模板: ${itemId}`);
+    }
+  }
+  for (const npc of gameConfig.arena.npcMirrors) {
+    for (const hero of npc.heroes) {
+      if (!heroesById.has(hero.templateId)) {
+        throw new TableLoadError(`game-config.json: 神将榜镜像 ${npc.id} 引用了不存在的武将 ${hero.templateId}`);
+      }
+    }
+  }
+  for (const guard of gameConfig.maze.guardPool) {
+    if (!heroesById.has(guard.templateId)) {
+      throw new TableLoadError(`game-config.json: 迷宫守卫引用了不存在的武将 ${guard.templateId}`);
+    }
+  }
+  validateRewards(gameConfig.arena.winRewards, itemsById, 'game-config.json: arena.winRewards');
+  validateRewards(gameConfig.arena.lossRewards, itemsById, 'game-config.json: arena.lossRewards');
+  for (const tier of gameConfig.arena.dailyRewards) validateRewards(tier.rewards, itemsById, 'game-config.json: arena.dailyRewards');
+  for (const ach of gameConfig.achievements) validateRewards(ach.rewards, itemsById, `game-config.json: ${ach.id}`);
+  for (const key of ['treasureRewards', 'blessingRewards', 'guardRewards', 'clearRewards'] as const) {
+    validateRewards(gameConfig.maze[key], itemsById, `game-config.json: maze.${key}`);
+  }
+
   // 运行时只读快照：深度冻结所有配置行与数组
   deepFreeze(heroes);
   deepFreeze(skills);
@@ -225,6 +286,7 @@ export async function loadTables(options: LoadTablesOptions = {}): Promise<Loade
   deepFreeze(items);
   deepFreeze(starSpirits);
   deepFreeze(techTree);
+  deepFreeze(gameConfig);
 
   return Object.freeze({
     dir,
@@ -242,5 +304,6 @@ export async function loadTables(options: LoadTablesOptions = {}): Promise<Loade
     itemsById: immutableMap(itemsById),
     starSpiritsById: immutableMap(starSpiritsById),
     techById: immutableMap(techById),
+    gameConfig,
   });
 }

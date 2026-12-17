@@ -4,6 +4,7 @@
  */
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DbExecutor } from './client.js';
+import { createPhase5Repositories } from './phase5-repos.js';
 import {
   arenaRankings,
   battleReplays,
@@ -348,6 +349,7 @@ export function createRepositories(exec: DbExecutor) {
     replays: replaysRepo,
     arena: arenaRepo,
     chat: chatRepo,
+    p5: createPhase5Repositories(exec),
   };
 }
 

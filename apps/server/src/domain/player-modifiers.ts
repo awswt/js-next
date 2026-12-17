@@ -202,6 +202,8 @@ export interface PlayerModifierSet {
   buildingEffects: BuildingEffectSummary;
   techSpirit: TechSpiritState;
   percentage: PercentageModifiers;
+  /** 全队额外固定加成（灵兽助战光环 / 图鉴收集等团队型效果） */
+  teamBonuses: StatBonus[];
 }
 
 export function buildPlayerModifierSet(
@@ -218,7 +220,7 @@ export function buildPlayerModifierSet(
     critRateBonus: sumTechBonus(tables, techLevels, 'CRIT_RATE_PCT') / 100,
     initRage: sumTechBonus(tables, techLevels, 'RAGE_START'),
   };
-  return { tables, buildingEffects, techSpirit, percentage };
+  return { tables, buildingEffects, techSpirit, percentage, teamBonuses: [] };
 }
 
 function itemBonuses(tables: LoadedTables, itemId: string, enhanceLevel = 0): StatBonus[] {
@@ -242,10 +244,24 @@ export function collectHeroEquipmentBonuses(heroRow: PlayerHeroRow, tables: Load
       if (typeof record.itemId === 'string') {
         const enhance = typeof record.enhanceLevel === 'number' ? record.enhanceLevel : 0;
         bonuses.push(...itemBonuses(tables, record.itemId, enhance));
+        if (Array.isArray(record.extraStats)) {
+          for (const affix of record.extraStats) {
+            if (affix && typeof affix === 'object' && typeof (affix as StatBonus).stat === 'string' && typeof (affix as StatBonus).value === 'number') {
+              bonuses.push({ stat: (affix as StatBonus).stat, value: (affix as StatBonus).value });
+            }
+          }
+        }
       }
     }
   }
-  if (heroRow.amuletId) bonuses.push(...itemBonuses(tables, heroRow.amuletId, 0));
+  if (heroRow.amuletId) {
+    const amulet = tables.gameConfig.amulets.list.find((row) => row.id === heroRow.amuletId);
+    if (amulet) {
+      for (const bonus of amulet.bonuses) bonuses.push({ stat: bonus.stat, value: bonus.value });
+    } else {
+      bonuses.push(...itemBonuses(tables, heroRow.amuletId, 0));
+    }
+  }
   return bonuses;
 }
 
@@ -271,19 +287,31 @@ export function collectStarSpiritBonuses(
 export function computeHeroStatsForRow(
   heroRow: PlayerHeroRow,
   tables: LoadedTables,
-  mods: Pick<PlayerModifierSet, 'percentage' | 'techSpirit'>,
+  mods: Pick<PlayerModifierSet, 'percentage' | 'techSpirit'> & { teamBonuses?: StatBonus[] },
 ): ComputedStats {
   const hero = tables.heroesById.get(heroRow.templateId);
   if (!hero) throw new Error(`玩家武将 ${heroRow.id} 引用了不存在的配置模板 ${heroRow.templateId}`);
   const equipmentBonuses: StatBonus[] = [
     ...collectHeroEquipmentBonuses(heroRow, tables),
     ...collectStarSpiritBonuses(heroRow, tables, mods.techSpirit.starSpiritNodes),
+    ...(mods.teamBonuses ?? []),
   ];
+  const percentage: PercentageModifiers = { ...mods.percentage };
+  if (heroRow.amuletId) {
+    const amulet = tables.gameConfig.amulets.list.find((row) => row.id === heroRow.amuletId);
+    if (amulet) {
+      if (amulet.special.dmgBonus > 0) percentage.dmgBonus = (percentage.dmgBonus ?? 0) + amulet.special.dmgBonus;
+      if (amulet.special.dmgReduction > 0) {
+        percentage.dmgReduction = Math.min(1, (percentage.dmgReduction ?? 0) + amulet.special.dmgReduction);
+      }
+      if (amulet.special.initRage > 0) percentage.initRage = (percentage.initRage ?? 0) + amulet.special.initRage;
+    }
+  }
   return computeHeroStats({
     hero,
     level: Math.max(1, Math.floor(heroRow.level)),
     star: Math.max(1, Math.floor(heroRow.star)),
     equipmentBonuses,
-    percentageBonuses: mods.percentage,
+    percentageBonuses: percentage,
   });
 }

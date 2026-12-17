@@ -8,7 +8,8 @@ import {
 } from '../../scenes/battle/battle-director';
 
 export interface BattleHudProps {
-  session: BattleSession;
+  /** 只读取铭牌与胜负文案；征战/灵兽/神将榜/实时 PK 观战会话均满足此结构 */
+  session: Pick<BattleSession, 'chapterName' | 'stageName' | 'won'>;
   frame: DirectorFrame;
   totalActions: number;
   status: DirectorStatus;

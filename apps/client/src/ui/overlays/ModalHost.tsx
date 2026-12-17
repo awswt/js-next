@@ -1,16 +1,43 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BUILDING_TYPE_LABELS, CITY_EVENT_TYPE_LABELS } from '@js/shared';
 import { useUiStore } from '../../stores/ui-store';
 import type { ModalEntry } from '../../stores/ui-store';
 import { AuthModal } from '../panels/AuthModal';
 import { BuildingModal } from '../panels/BuildingModal';
-import { CampaignPanel } from '../panels/CampaignPanel';
 import { CheckinModal } from '../panels/CheckinModal';
 import { EventResultModal } from '../panels/EventResultModal';
-import { HeroStagePanel } from '../panels/HeroStagePanel';
 import { QualityModal } from '../panels/QualityModal';
 import { SoonModal } from '../panels/SoonModal';
+
+// 重量级全屏面板按需拆包：首屏只加载入籍/城建等轻量弹窗，点击入口时再拉取对应 chunk。
+const CampaignPanel = lazy(() => import('../panels/CampaignPanel').then((m) => ({ default: m.CampaignPanel })));
+const HeroStagePanel = lazy(() => import('../panels/HeroStagePanel').then((m) => ({ default: m.HeroStagePanel })));
+const RecruitHallPanel = lazy(() => import('../panels/RecruitHallPanel').then((m) => ({ default: m.RecruitHallPanel })));
+const RosterPanel = lazy(() => import('../panels/RosterPanel').then((m) => ({ default: m.RosterPanel })));
+const EquipmentPanel = lazy(() => import('../panels/EquipmentPanel').then((m) => ({ default: m.EquipmentPanel })));
+const GrowthPanel = lazy(() => import('../panels/GrowthPanel').then((m) => ({ default: m.GrowthPanel })));
+const ArenaPanel = lazy(() => import('../panels/ArenaPanel').then((m) => ({ default: m.ArenaPanel })));
+const PvpPanel = lazy(() => import('../panels/PvpPanel').then((m) => ({ default: m.PvpPanel })));
+const SocialPanel = lazy(() => import('../panels/SocialPanel').then((m) => ({ default: m.SocialPanel })));
+const MorePanel = lazy(() => import('../panels/MorePanel').then((m) => ({ default: m.MorePanel })));
+
+function ModalLazyFallback() {
+  return (
+    <div
+      className="flex h-full min-h-[220px] w-full flex-col items-center justify-center gap-3 bg-ink-950/40"
+      data-testid="modal-lazy-loading"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="relative h-10 w-10">
+        <div className="absolute inset-0 rounded-full border-2 border-gold-300/20" />
+        <div className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-gold-300" />
+      </div>
+      <div className="text-xs font-semibold tracking-[0.3em] text-gold-200/80">灵脉载入中…</div>
+    </div>
+  );
+}
 
 const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   auth: 'max-w-[540px]',
@@ -21,7 +48,28 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   'hero-stage': 'max-w-none',
   campaign: 'max-w-none',
   soon: 'max-w-[460px]',
+  recruit: 'max-w-[860px]',
+  roster: 'max-w-[900px]',
+  equipment: 'max-w-[900px]',
+  growth: 'max-w-[820px]',
+  arena: 'max-w-[860px]',
+  pvp: 'max-w-[860px]',
+  social: 'max-w-[820px]',
+  more: 'max-w-[820px]',
 };
+
+const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
+  'hero-stage',
+  'campaign',
+  'recruit',
+  'roster',
+  'equipment',
+  'growth',
+  'arena',
+  'pvp',
+  'social',
+  'more',
+];
 
 function getModalLabel(entry: ModalEntry): string {
   switch (entry.type) {
@@ -41,6 +89,22 @@ function getModalLabel(entry: ModalEntry): string {
       return '征战天下';
     case 'soon':
       return entry.title || '即将开放';
+    case 'recruit':
+      return '聚贤馆';
+    case 'roster':
+      return '武将 · 将谱';
+    case 'equipment':
+      return '装备 · 行囊';
+    case 'growth':
+      return '星灵 · 科技';
+    case 'arena':
+      return '神将榜';
+    case 'pvp':
+      return '实时在线 PK';
+    case 'social':
+      return '社交 · 日常';
+    case 'more':
+      return '更多玩法';
   }
 }
 
@@ -62,6 +126,22 @@ function renderModalContent(entry: ModalEntry) {
       return <CampaignPanel />;
     case 'soon':
       return <SoonModal title={entry.title} detail={entry.detail} />;
+    case 'recruit':
+      return <RecruitHallPanel />;
+    case 'roster':
+      return <RosterPanel />;
+    case 'equipment':
+      return <EquipmentPanel />;
+    case 'growth':
+      return <GrowthPanel />;
+    case 'arena':
+      return <ArenaPanel />;
+    case 'pvp':
+      return <PvpPanel />;
+    case 'social':
+      return <SocialPanel />;
+    case 'more':
+      return <MorePanel />;
   }
 }
 
@@ -81,7 +161,7 @@ export function ModalHost() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [active, closeModal]);
 
-  const isFullscreen = active?.type === 'hero-stage' || active?.type === 'campaign';
+  const isFullscreen = active ? FULLSCREEN_TYPES.includes(active.type) : false;
 
   return (
     <AnimatePresence mode="wait">
@@ -120,7 +200,7 @@ export function ModalHost() {
               onPointerDown={(event) => event.stopPropagation()}
               onWheel={(event) => event.stopPropagation()}
             >
-              {renderModalContent(active)}
+              <Suspense fallback={<ModalLazyFallback />}>{renderModalContent(active)}</Suspense>
             </motion.div>
           ) : (
             <motion.div
@@ -140,7 +220,7 @@ export function ModalHost() {
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-10 top-0 z-20 h-px bg-gradient-to-r from-transparent via-gold-200/85 to-transparent"
               />
-              {renderModalContent(active)}
+              <Suspense fallback={<ModalLazyFallback />}>{renderModalContent(active)}</Suspense>
             </motion.div>
           )}
         </motion.div>

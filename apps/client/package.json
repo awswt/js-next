@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "assets:heroes": "node scripts/build-hero-glb.mjs",
+    "prebuild": "node scripts/build-hero-glb.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",

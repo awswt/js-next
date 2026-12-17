@@ -8,6 +8,20 @@
       "when": 1797360074875,
       "tag": "0000_brown_quasar",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797474881027,
+      "tag": "0001_curved_gideon",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797476321678,
+      "tag": "0002_chat_sender_player",
+      "breakpoints": true
     }
   ]
 }

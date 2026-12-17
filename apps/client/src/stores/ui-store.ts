@@ -50,6 +50,14 @@ export type ModalEntry =
   | { id: string; type: 'quality' }
   | { id: string; type: 'hero-stage'; initialTemplateId?: string }
   | { id: string; type: 'campaign' }
+  | { id: string; type: 'recruit' }
+  | { id: string; type: 'roster' }
+  | { id: string; type: 'equipment' }
+  | { id: string; type: 'growth' }
+  | { id: string; type: 'arena' }
+  | { id: string; type: 'pvp' }
+  | { id: string; type: 'social' }
+  | { id: string; type: 'more' }
   | { id: string; type: 'soon'; title: string; detail?: string };
 
 export type ModalInput =
@@ -60,6 +68,14 @@ export type ModalInput =
   | { type: 'quality' }
   | { type: 'hero-stage'; initialTemplateId?: string }
   | { type: 'campaign' }
+  | { type: 'recruit' }
+  | { type: 'roster' }
+  | { type: 'equipment' }
+  | { type: 'growth' }
+  | { type: 'arena' }
+  | { type: 'pvp' }
+  | { type: 'social' }
+  | { type: 'more' }
   | { type: 'soon'; title: string; detail?: string };
 
 export type ToastTone = 'success' | 'error' | 'info' | 'reward';

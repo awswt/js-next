@@ -32,8 +32,9 @@ export function buildPlayerBattleContext(
   techSpirit: TechSpiritState,
   heroRows: readonly PlayerHeroRow[],
   formationRow: PlayerFormationRow | null,
+  fairyId: string | null = null,
 ): PlayerBattleContext {
-  const roster = computeRoster(tables, buildings, techSpirit, heroRows, formationRow);
+  const roster = computeRoster(tables, buildings, techSpirit, heroRows, formationRow, fairyId);
   const heroRowById = new Map(heroRows.map((row) => [row.id, row]));
   const units: BattleUnitSnapshot[] = [];
 
@@ -69,11 +70,13 @@ export async function loadPlayerBattleContext(
   tables: LoadedTables,
   playerId: string,
   techSpirit: TechSpiritState,
+  options: { fairyId?: string | null; formationRowOverride?: PlayerFormationRow | null } = {},
 ): Promise<PlayerBattleContext> {
   const [buildings, heroRows, formationRow] = await Promise.all([
     repos.buildings.listByPlayer(playerId),
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
   ]);
-  return buildPlayerBattleContext(tables, buildings, techSpirit, heroRows, formationRow);
+  const effectiveFormation = options.formationRowOverride !== undefined ? options.formationRowOverride : formationRow;
+  return buildPlayerBattleContext(tables, buildings, techSpirit, heroRows, effectiveFormation, options.fairyId ?? null);
 }

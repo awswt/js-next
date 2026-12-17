@@ -360,6 +360,37 @@
   text-shadow: 0 2px 10px rgba(2, 6, 23, 0.92), 0 1px 2px rgba(2, 6, 23, 0.9);
 }
 
+/* 立绘 Cut-in：绝技帧斜切入场（Phase 4/5 回放共用） */
+@keyframes battle-cutin-in {
+  from {
+    opacity: 0;
+    transform: translateX(7%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes battle-cutin-art-in {
+  from {
+    opacity: 0;
+    transform: translateX(16%) scale(1.04);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.battle-cutin-enter {
+  animation: battle-cutin-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.battle-cutin-art {
+  animation: battle-cutin-art-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* ===== Phase 4 手机横屏短视口布阵自适应（P4-1 实机 E2E 修复） =====
  * 横屏且高度 ≤ 480px 时，九宫格按可用高度等比收缩，保证九宫格与下方操作条完整落入视口，不裁切、不横向溢出。 */
 @media (orientation: landscape) and (max-height: 480px) {

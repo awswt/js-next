@@ -16,6 +16,9 @@ import {
 } from '@js/shared';
 import type { AppContext, AuthContext } from '../context.js';
 import { authenticateToken, extractBearerToken } from '../lib/auth.js';
+import { createRepositories } from '../db/repositories.js';
+import { appendChatMessage } from '../services/social.js';
+import { createPvpManager, type PvpManager } from './pvp.js';
 
 /** 仅依赖 ws 的最小结构接口，避免把底层 ws 包变成服务端直接依赖。 */
 interface SocketLike {
@@ -55,6 +58,8 @@ interface ClientEntry {
   channels: Set<WsChannel>;
   isAlive: boolean;
   heartbeat: NodeJS.Timeout | null;
+  /** 世界聊天限流窗口（服务端本地时间戳）。 */
+  chatTimes: number[];
 }
 
 function extractWsToken(request: FastifyRequest): string | null {
@@ -89,6 +94,7 @@ export function createWsHub(options: WsHubOptions = {}): WsHub {
       : DEFAULT_MAX_CONNECTIONS_PER_PLAYER;
   const clients = new Set<ClientEntry>();
   let runtimeCtx: AppContext | null = null;
+  let pvp: PvpManager | null = null;
 
   const safeSend = (entry: ClientEntry, message: WsServerMessage): boolean => {
     if (entry.socket.readyState !== WS_OPEN) return false;
@@ -109,9 +115,20 @@ export function createWsHub(options: WsHubOptions = {}): WsHub {
     if (entry.heartbeat) clearInterval(entry.heartbeat);
     entry.heartbeat = null;
     clients.delete(entry);
+    if (pvp && ![...clients].some((other) => other.auth.playerId === entry.auth.playerId)) {
+      pvp.leaveAll(entry.auth.playerId);
+    }
   };
 
-  const handleClientMessage = (entry: ClientEntry, text: string): void => {
+  const sendToAll = (message: WsServerMessage): number => {
+    let delivered = 0;
+    for (const entry of [...clients]) {
+      if (safeSend(entry, message)) delivered += 1;
+    }
+    return delivered;
+  };
+
+  const handleClientMessage = async (entry: ClientEntry, text: string): Promise<void> => {
     let value: unknown;
     try {
       value = JSON.parse(text);
@@ -151,6 +168,38 @@ export function createWsHub(options: WsHubOptions = {}): WsHub {
         safeSend(entry, { type: 'unsubscribed', channels });
         break;
       }
+      case 'chat:send': {
+        const chatCfg = ctx.tables.gameConfig.chat;
+        const nowMs = ctx.now();
+        entry.chatTimes = entry.chatTimes.filter((ts) => nowMs - ts < 60_000);
+        const last = entry.chatTimes.length > 0 ? entry.chatTimes[entry.chatTimes.length - 1]! : -Infinity;
+        if (nowMs - last < chatCfg.minIntervalMs || entry.chatTimes.length >= chatCfg.maxMessagesPerMinute) {
+          sendError(entry, 'RATE_LIMITED', '发言过于频繁，请稍后再试');
+          break;
+        }
+        // 仅在校验通过并成功落库后计入限流窗口：空白/超长消息不消耗发言配额
+        try {
+          const repos = createRepositories(ctx.db.db);
+          const saved = await appendChatMessage(repos, ctx.tables, entry.auth.playerId, message.content, nowMs);
+          entry.chatTimes.push(nowMs);
+          sendToAll({ type: 'chat:message', message: saved });
+        } catch (error) {
+          const code = typeof (error as { code?: unknown })?.code === 'string' ? (error as { code: string }).code : 'INTERNAL_ERROR';
+          const text = error instanceof Error ? error.message : '消息发送失败';
+          sendError(entry, code, text);
+        }
+        break;
+      }
+      case 'pvp:queue:join':
+      case 'pvp:queue:leave':
+      case 'pvp:room:create':
+      case 'pvp:room:join':
+      case 'pvp:room:leave':
+      case 'pvp:formation:set': {
+        if (pvp) await pvp.handle(entry.auth.playerId, message as unknown as Record<string, unknown>);
+        else sendError(entry, 'INTERNAL_ERROR', '实时对战服务尚未就绪');
+        break;
+      }
       default: {
         const exhaustive: never = message;
         void exhaustive;
@@ -184,6 +233,11 @@ export function createWsHub(options: WsHubOptions = {}): WsHub {
   return {
     register(app: FastifyInstance, ctx: AppContext): void {
       runtimeCtx = ctx;
+      pvp = createPvpManager(ctx, (playerId, message) => {
+        for (const entry of [...clients]) {
+          if (entry.auth.playerId === playerId) safeSend(entry, message);
+        }
+      });
       const heartbeatMs =
         Number.isInteger(ctx.heartbeatIntervalMs) && ctx.heartbeatIntervalMs > 0
           ? ctx.heartbeatIntervalMs
@@ -211,6 +265,7 @@ export function createWsHub(options: WsHubOptions = {}): WsHub {
             channels: new Set<WsChannel>(DEFAULT_SUBSCRIBE_CHANNELS),
             isAlive: true,
             heartbeat: null,
+            chatTimes: [],
           };
           entry.heartbeat = setInterval(() => {
             if (!entry.isAlive) {
@@ -271,7 +326,7 @@ export function createWsHub(options: WsHubOptions = {}): WsHub {
               sendError(entry, 'VALIDATION_ERROR', '仅支持 UTF-8 文本帧');
               return;
             }
-            handleClientMessage(entry, text);
+            void handleClientMessage(entry, text);
           });
           clientSocket.on('close', () => cleanup(entry));
           clientSocket.on('error', () => cleanup(entry));
@@ -297,6 +352,7 @@ export function createWsHub(options: WsHubOptions = {}): WsHub {
     },
 
     close(): void {
+      pvp?.close();
       for (const entry of [...clients]) {
         cleanup(entry);
         try {

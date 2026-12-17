@@ -1,0 +1,327 @@
+[
+  {
+    "id": "phase5",
+    "version": 1,
+    "recruit": {
+      "pools": [
+        {
+          "id": "pool_normal",
+          "name": "铜钱招贤",
+          "description": "以铜钱结缘天下英才，十连必得紫色及以上武将。",
+          "currency": "COPPER",
+          "singleCost": 3000,
+          "tenCost": 27000,
+          "applyRecruitDiscount": true,
+          "weights": [
+            { "quality": "BLUE", "weight": 55 },
+            { "quality": "PURPLE", "weight": 32 },
+            { "quality": "GOLD", "weight": 11 },
+            { "quality": "RED", "weight": 1.8 },
+            { "quality": "GOD", "weight": 0.2 }
+          ],
+          "pity": { "every": 10, "minQuality": "GOLD" },
+          "tenGuaranteeQuality": "PURPLE",
+          "excludeTemplateIds": ["hero_main"]
+        },
+        {
+          "id": "pool_gold",
+          "name": "元宝求贤",
+          "description": "以元宝广纳豪杰，十连必得金色及以上武将，概率更高。",
+          "currency": "GOLD",
+          "singleCost": 88,
+          "tenCost": 880,
+          "applyRecruitDiscount": false,
+          "weights": [
+            { "quality": "BLUE", "weight": 20 },
+            { "quality": "PURPLE", "weight": 45 },
+            { "quality": "GOLD", "weight": 28 },
+            { "quality": "RED", "weight": 6 },
+            { "quality": "GOD", "weight": 1 }
+          ],
+          "pity": { "every": 10, "minQuality": "GOLD" },
+          "tenGuaranteeQuality": "GOLD",
+          "excludeTemplateIds": ["hero_main"]
+        }
+      ]
+    },
+    "growth": {
+      "heroLevel": { "copperBase": 120, "copperPerLevel": 80, "maxLevelCap": 100 },
+      "ascend": {
+        "maxStar": 6,
+        "steps": [
+          { "star": 1, "fragments": 20, "spirit": 200, "copper": 2000 },
+          { "star": 2, "fragments": 40, "spirit": 500, "copper": 5000 },
+          { "star": 3, "fragments": 80, "spirit": 1200, "copper": 12000 },
+          { "star": 4, "fragments": 160, "spirit": 3000, "copper": 30000 },
+          { "star": 5, "fragments": 300, "spirit": 8000, "copper": 80000 }
+        ]
+      },
+      "duplicateFragments": [
+        { "quality": "BLUE", "amount": 20 },
+        { "quality": "PURPLE", "amount": 30 },
+        { "quality": "GOLD", "amount": 40 },
+        { "quality": "RED", "amount": 80 },
+        { "quality": "GOD", "amount": 120 }
+      ],
+      "codex": {
+        "tiers": [
+          { "ownedCount": 5, "atkPct": 1, "hpPct": 1, "defPct": 1 },
+          { "ownedCount": 8, "atkPct": 2, "hpPct": 2, "defPct": 2 },
+          { "ownedCount": 11, "atkPct": 3.5, "hpPct": 3.5, "defPct": 3.5 },
+          { "ownedCount": 13, "atkPct": 5, "hpPct": 5, "defPct": 5 }
+        ]
+      }
+    },
+    "equipment": {
+      "maxEnhancePerForgeLevel": 2,
+      "maxEnhanceLevel": 20,
+      "enhanceCostFactorBase": 0.5,
+      "enhanceCostFactorPerLevel": 0.25,
+      "reforgeCostFactor": 1.2,
+      "reforgeCostPerLevel": 0.15,
+      "lockExtraPct": 60,
+      "affixCount": 2,
+      "affixPool": [
+        { "stat": "ATK", "min": 6, "max": 16, "weight": 3 },
+        { "stat": "DEF", "min": 4, "max": 12, "weight": 3 },
+        { "stat": "HP", "min": 60, "max": 180, "weight": 3 },
+        { "stat": "SPEED", "min": 2, "max": 6, "weight": 1 },
+        { "stat": "CRIT_RATE", "min": 0.01, "max": 0.04, "weight": 1 },
+        { "stat": "CRIT_DAMAGE", "min": 0.03, "max": 0.1, "weight": 1 },
+        { "stat": "DODGE_RATE", "min": 0.01, "max": 0.03, "weight": 1 },
+        { "stat": "BLOCK_RATE", "min": 0.01, "max": 0.03, "weight": 1 }
+      ],
+      "sellRatePct": 40,
+      "starterItems": ["item_weapon_liangyin", "item_armor_tengjia", "item_accessory_yupei", "item_mount_dilu"]
+    },
+    "amulets": {
+      "starterAmuletId": "amulet_qingxin",
+      "list": [
+        {
+          "id": "amulet_qingxin",
+          "name": "青心护符",
+          "quality": "BLUE",
+          "bonuses": [{ "stat": "HP", "value": 150 }, { "stat": "DEF", "value": 8 }],
+          "special": { "dmgBonus": 0, "dmgReduction": 0, "initRage": 0 },
+          "description": "青玉雕成的安心护符，温养气血。"
+        },
+        {
+          "id": "amulet_chiyan",
+          "name": "赤焰战符",
+          "quality": "PURPLE",
+          "bonuses": [{ "stat": "ATK", "value": 24 }, { "stat": "CRIT_RATE", "value": 0.03 }],
+          "special": { "dmgBonus": 0.04, "dmgReduction": 0, "initRage": 0 },
+          "description": "烈焰纹路流转，出手更添杀伐之气。"
+        },
+        {
+          "id": "amulet_xuanbing",
+          "name": "玄冰护符",
+          "quality": "GOLD",
+          "bonuses": [{ "stat": "DEF", "value": 30 }, { "stat": "HP", "value": 260 }],
+          "special": { "dmgBonus": 0, "dmgReduction": 0.06, "initRage": 0 },
+          "description": "寒冰凝成护壁，削弱来犯之敌的伤害。"
+        },
+        {
+          "id": "amulet_zhuque",
+          "name": "朱雀灵符",
+          "quality": "RED",
+          "bonuses": [{ "stat": "ATK", "value": 45 }, { "stat": "CRIT_DAMAGE", "value": 0.15 }, { "stat": "HP", "value": 300 }],
+          "special": { "dmgBonus": 0.08, "dmgReduction": 0, "initRage": 20 },
+          "description": "朱雀南明离火所铸，开局即蓄怒气。"
+        },
+        {
+          "id": "amulet_taichu",
+          "name": "太初神符",
+          "quality": "GOD",
+          "bonuses": [{ "stat": "ATK", "value": 80 }, { "stat": "DEF", "value": 40 }, { "stat": "HP", "value": 600 }, { "stat": "CRIT_RATE", "value": 0.05 }],
+          "special": { "dmgBonus": 0.12, "dmgReduction": 0.08, "initRage": 30 },
+          "description": "太初之气凝聚的至宝，攻守兼备。"
+        }
+      ]
+    },
+    "fairies": [
+      {
+        "id": "fairy_xuanwu",
+        "name": "玄武灵龟",
+        "quality": "BLUE",
+        "requiredPlayerLevel": 1,
+        "aura": [{ "stat": "DEF", "value": 10 }, { "stat": "HP", "value": 120 }],
+        "description": "沉稳厚重的灵兽，为全队提供防御与生命。"
+      },
+      {
+        "id": "fairy_qingluan",
+        "name": "青鸾",
+        "quality": "BLUE",
+        "requiredPlayerLevel": 1,
+        "aura": [{ "stat": "SPEED", "value": 4 }, { "stat": "HP", "value": 100 }],
+        "description": "展翅生风的灵禽，提升全队速度。"
+      },
+      {
+        "id": "fairy_baihu",
+        "name": "白虎灵兽",
+        "quality": "GOLD",
+        "requiredPlayerLevel": 10,
+        "aura": [{ "stat": "ATK", "value": 30 }, { "stat": "CRIT_RATE", "value": 0.02 }],
+        "description": "杀伐果决的西方神兽，强化全队攻击与暴击。"
+      },
+      {
+        "id": "fairy_qilin",
+        "name": "麒麟",
+        "quality": "GOLD",
+        "requiredPlayerLevel": 20,
+        "aura": [{ "stat": "ATK", "value": 45 }, { "stat": "DEF", "value": 25 }, { "stat": "HP", "value": 300 }],
+        "description": "祥瑞仁兽，均衡增强攻防。"
+      },
+      {
+        "id": "fairy_yinglong",
+        "name": "应龙",
+        "quality": "GOD",
+        "requiredPlayerLevel": 35,
+        "aura": [{ "stat": "ATK", "value": 80 }, { "stat": "DEF", "value": 40 }, { "stat": "HP", "value": 600 }, { "stat": "SPEED", "value": 8 }],
+        "description": "上古神龙，全方位光环庇佑全军。"
+      }
+    ],
+    "arena": {
+      "targetRange": 2,
+      "winRewards": [{ "type": "COPPER", "amount": 800 }, { "type": "SPIRIT", "amount": 60 }],
+      "lossRewards": [{ "type": "COPPER", "amount": 200 }],
+      "dailyRewards": [
+        { "fromRank": 1, "toRank": 1, "rewards": [{ "type": "GOLD", "amount": 200 }, { "type": "SPIRIT", "amount": 300 }] },
+        { "fromRank": 2, "toRank": 3, "rewards": [{ "type": "GOLD", "amount": 120 }, { "type": "SPIRIT", "amount": 200 }] },
+        { "fromRank": 4, "toRank": 6, "rewards": [{ "type": "GOLD", "amount": 80 }, { "type": "SPIRIT", "amount": 150 }] },
+        { "fromRank": 7, "toRank": 15, "rewards": [{ "type": "COPPER", "amount": 5000 }, { "type": "SPIRIT", "amount": 100 }] },
+        { "fromRank": 16, "toRank": 99999, "rewards": [{ "type": "COPPER", "amount": 2500 }, { "type": "SPIRIT", "amount": 50 }] }
+      ],
+      "npcMirrors": [
+        {
+          "id": "npc_arena_1",
+          "name": "无双战神",
+          "level": 40,
+          "rank": 1,
+          "heroes": [
+            { "templateId": "hero_lvbu", "level": 40, "star": 5, "slot": 0 },
+            { "templateId": "hero_zhugeliang", "level": 40, "star": 5, "slot": 3 },
+            { "templateId": "hero_zhaoyun", "level": 40, "star": 5, "slot": 6 }
+          ]
+        },
+        {
+          "id": "npc_arena_2",
+          "name": "江东都督",
+          "level": 30,
+          "rank": 2,
+          "heroes": [
+            { "templateId": "hero_guanyu", "level": 30, "star": 4, "slot": 0 },
+            { "templateId": "hero_zhouyu", "level": 30, "star": 4, "slot": 3 },
+            { "templateId": "hero_sunshangxiang", "level": 30, "star": 4, "slot": 6 }
+          ]
+        },
+        {
+          "id": "npc_arena_3",
+          "name": "魏武霸业",
+          "level": 22,
+          "rank": 3,
+          "heroes": [
+            { "templateId": "hero_dianwei", "level": 22, "star": 3, "slot": 0 },
+            { "templateId": "hero_caocao", "level": 22, "star": 3, "slot": 3 },
+            { "templateId": "hero_zhangliao", "level": 22, "star": 3, "slot": 6 }
+          ]
+        },
+        {
+          "id": "npc_arena_4",
+          "name": "常山枪王",
+          "level": 15,
+          "rank": 4,
+          "heroes": [
+            { "templateId": "hero_zhangfei", "level": 15, "star": 2, "slot": 0 },
+            { "templateId": "hero_zhaoyun", "level": 15, "star": 2, "slot": 3 },
+            { "templateId": "hero_huangzhong", "level": 15, "star": 2, "slot": 6 }
+          ]
+        },
+        {
+          "id": "npc_arena_5",
+          "name": "虎牢新秀",
+          "level": 8,
+          "rank": 5,
+          "heroes": [
+            { "templateId": "hero_dianwei", "level": 8, "star": 1, "slot": 0 },
+            { "templateId": "hero_diaochan", "level": 8, "star": 1, "slot": 3 },
+            { "templateId": "hero_huangzhong", "level": 8, "star": 1, "slot": 6 }
+          ]
+        }
+      ]
+    },
+    "achievements": [
+      {
+        "id": "ach_level_10",
+        "name": "初露锋芒",
+        "description": "主公等级达到 10 级",
+        "condition": { "kind": "PLAYER_LEVEL", "target": 10 },
+        "rewards": [{ "type": "COPPER", "amount": 3000 }, { "type": "GOLD", "amount": 20 }]
+      },
+      {
+        "id": "ach_owned_5",
+        "name": "群英荟萃",
+        "description": "拥有 5 名不同武将",
+        "condition": { "kind": "OWNED_HEROES", "target": 5 },
+        "rewards": [{ "type": "GOLD", "amount": 50 }, { "type": "SPIRIT", "amount": 200 }]
+      },
+      {
+        "id": "ach_power_5000",
+        "name": "战力初成",
+        "description": "阵容总战力达到 5000",
+        "condition": { "kind": "COMBAT_POWER", "target": 5000 },
+        "rewards": [{ "type": "GOLD", "amount": 30 }, { "type": "COPPER", "amount": 4000 }]
+      },
+      {
+        "id": "ach_clears_10",
+        "name": "百战之师",
+        "description": "累计通关战役 10 次",
+        "condition": { "kind": "TOTAL_STAGE_CLEARS", "target": 10 },
+        "rewards": [{ "type": "COPPER", "amount": 5000 }, { "type": "SPIRIT", "amount": 150 }]
+      },
+      {
+        "id": "ach_tech_5",
+        "name": "格物致知",
+        "description": "科技累计研习等级达到 5 级",
+        "condition": { "kind": "TECH_LEVELS_TOTAL", "target": 5 },
+        "rewards": [{ "type": "SPIRIT", "amount": 300 }, { "type": "GOLD", "amount": 20 }]
+      },
+      {
+        "id": "ach_level_30",
+        "name": "一方霸主",
+        "description": "主公等级达到 30 级",
+        "condition": { "kind": "PLAYER_LEVEL", "target": 30 },
+        "rewards": [{ "type": "GOLD", "amount": 100 }, { "type": "SPIRIT", "amount": 500 }]
+      }
+    ],
+    "maze": {
+      "width": 5,
+      "height": 5,
+      "startX": 0,
+      "startY": 2,
+      "stepsPerDay": 8,
+      "weights": { "EMPTY": 22, "TREASURE": 30, "BLESSING": 18, "GUARD": 20 },
+      "treasureRewards": [{ "type": "COPPER", "amount": 1200 }, { "type": "SPIRIT", "amount": 40 }],
+      "blessingRewards": [{ "type": "COPPER", "amount": 600 }, { "type": "GOLD", "amount": 8 }, { "type": "SPIRIT", "amount": 60 }],
+      "guardRewards": [{ "type": "COPPER", "amount": 800 }, { "type": "SPIRIT", "amount": 80 }],
+      "clearRewards": [{ "type": "COPPER", "amount": 3000 }, { "type": "GOLD", "amount": 30 }, { "type": "SPIRIT", "amount": 120 }],
+      "guardPool": [
+        { "templateId": "hero_huangzhong", "level": 5, "star": 1, "slot": 0 },
+        { "templateId": "hero_diaochan", "level": 5, "star": 1, "slot": 1 }
+      ]
+    },
+    "yabiao": {
+      "qualities": [
+        { "id": "yabiao_common", "name": "普通镖车", "durationSec": 300, "rewardCopper": 6000, "requiredPlayerLevel": 1 },
+        { "id": "yabiao_rich", "name": "富商镖车", "durationSec": 900, "rewardCopper": 24000, "requiredPlayerLevel": 5 },
+        { "id": "yabiao_royal", "name": "皇商镖车", "durationSec": 1800, "rewardCopper": 60000, "requiredPlayerLevel": 15 }
+      ],
+      "dailyStartLimit": 3,
+      "dailyRaidLimit": 3,
+      "dailyRaidsReceivedLimit": 2,
+      "raidLootPct": 25,
+      "defenderLossPct": 10
+    },
+    "chat": { "minIntervalMs": 1500, "maxLength": 120, "historyLimit": 50, "maxMessagesPerMinute": 15 }
+  }
+]

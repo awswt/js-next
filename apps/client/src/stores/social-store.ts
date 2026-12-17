@@ -1,0 +1,61 @@
+import { create } from 'zustand';
+import type { ChatMessageState, WsServerMessage } from '@js/shared';
+import { phase5Api } from '../net/phase5-api';
+import { sendGameMessage } from '../net/socket-bridge';
+import { useUiStore } from './ui-store';
+
+const MAX_MESSAGES = 100;
+
+interface SocialStoreState {
+  messages: ChatMessageState[];
+  loaded: boolean;
+  loading: boolean;
+  sending: boolean;
+  /** 从权威服务端拉取最近世界频道历史消息 */
+  fetchHistory: () => Promise<void>;
+  /** 通过 WS 发送世界频道消息（服务端负责敏感词/长度/限流校验） */
+  sendChat: (content: string) => boolean;
+  /** App WS 分发入口：仅处理 chat:message */
+  handleWsMessage: (message: WsServerMessage) => void;
+}
+
+export const useSocialStore = create<SocialStoreState>()((set) => ({
+  messages: [],
+  loaded: false,
+  loading: false,
+  sending: false,
+
+  fetchHistory: async () => {
+    set({ loading: true });
+    try {
+      const response = await phase5Api.chatHistory();
+      set({ messages: response.messages.slice(-MAX_MESSAGES), loaded: true });
+    } catch {
+      // http 层已统一 toast
+    } finally {
+      set({ loading: false });
+    }
+  },
+
+  sendChat: (content) => {
+    const text = content.trim();
+    if (text.length === 0) return false;
+    const ok = sendGameMessage({ type: 'chat:send', content: text });
+    if (!ok) {
+      useUiStore.getState().pushToast({
+        tone: 'error',
+        title: '灵脉连接中',
+        message: '世界频道需要在线连接，请稍候片刻再发送',
+      });
+    }
+    return ok;
+  },
+
+  handleWsMessage: (message) => {
+    if (message.type !== 'chat:message') return;
+    set((state) => {
+      if (state.messages.some((item) => item.id === message.message.id)) return state;
+      return { messages: [...state.messages, message.message].slice(-MAX_MESSAGES) };
+    });
+  },
+}));

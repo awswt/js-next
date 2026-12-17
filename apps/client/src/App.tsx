@@ -1,18 +1,44 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { WsServerMessage } from '@js/shared';
 import { assetRegistry } from './assets/asset-registry';
 import { SceneErrorBoundary } from './components/SceneErrorBoundary';
 import { GameSocket } from './net/ws';
+import { clearGameSocket, setGameSocket } from './net/socket-bridge';
 import { CapitalScene } from './scenes/capital/CapitalScene';
 import { useAuthStore } from './stores/auth-store';
 import { useCampaignStore } from './stores/campaign-store';
 import { usePlayerStore } from './stores/player-store';
+import { usePvpStore } from './stores/pvp-store';
+import { useSocialStore } from './stores/social-store';
+import { useSpectateStore } from './stores/spectate-store';
 import { useUiStore } from './stores/ui-store';
 import { HudRoot } from './ui/hud/HudRoot';
-import { BattleOverlay } from './ui/overlays/BattleOverlay';
 import { LoadingOverlay } from './ui/overlays/LoadingOverlay';
 import { ModalHost } from './ui/overlays/ModalHost';
 import { ToastViewport } from './ui/overlays/ToastViewport';
+
+// 3D 战斗舞台（征战 / 观战）按需加载：首屏主城阶段不拉取战斗导演与舞台代码。
+const BattleOverlay = lazy(() => import('./ui/overlays/BattleOverlay').then((m) => ({ default: m.BattleOverlay })));
+const SpectateBattleOverlay = lazy(() =>
+  import('./ui/overlays/SpectateBattleOverlay').then((m) => ({ default: m.SpectateBattleOverlay })),
+);
+
+function BattleLazyFallback({ label }: { label: string }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-[#0b1220] text-amber-100"
+      data-testid="battle-lazy-loading"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="relative h-12 w-12">
+        <div className="absolute inset-0 rounded-full border-2 border-amber-200/20" />
+        <div className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-amber-300" />
+      </div>
+      <div className="text-xs font-bold tracking-[0.32em] text-amber-100/85">{label}</div>
+    </div>
+  );
+}
 
 export interface AppProps {
   sharedVersion: string;
@@ -34,6 +60,7 @@ export function App({ sharedVersion }: AppProps) {
   const wasAuthenticatedRef = useRef(isAuthenticated);
   const activeScene = useUiStore((state) => state.activeScene);
   const hasBattleSession = useCampaignStore((state) => state.session !== null);
+  const hasSpectateSession = useSpectateStore((state) => state.session !== null);
 
   // 刷新页面后若持久化的场景是 battle 但内存中已无战报会话，回落到主城。
   useEffect(() => {
@@ -79,6 +106,8 @@ export function App({ sharedVersion }: AppProps) {
     if (!isAuthenticated && wasAuthenticated) {
       const ui = useUiStore.getState();
       useCampaignStore.getState().reset();
+      usePvpStore.getState().reset();
+      useSpectateStore.getState().reset();
       ui.setScene('capital');
       if (!ui.modalStack.some((entry) => entry.type === 'auth')) {
         ui.openModal({ type: 'auth' });
@@ -100,6 +129,8 @@ export function App({ sharedVersion }: AppProps) {
     }
 
     const handleMessage = (message: WsServerMessage): void => {
+      useSocialStore.getState().handleWsMessage(message);
+      usePvpStore.getState().handleWsMessage(message);
       if (message.type === 'notification' && message.channel === 'notifications') {
         useUiStore.getState().pushToast({
           tone: 'info',
@@ -116,9 +147,11 @@ export function App({ sharedVersion }: AppProps) {
       onMessage: handleMessage,
     });
     socketRef.current = socket;
+    setGameSocket(socket);
     socket.connect();
 
     return () => {
+      clearGameSocket(socket);
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
     };
@@ -149,7 +182,19 @@ export function App({ sharedVersion }: AppProps) {
         <div className="fixed inset-0 z-50">
           {/* 战斗舞台是独立 Canvas：与主城一样用 SceneErrorBoundary 兜底渲染异常与 webglcontextlost */}
           <SceneErrorBoundary variant="battle">
-            <BattleOverlay />
+            <Suspense fallback={<BattleLazyFallback label="战场载入中…" />}>
+              <BattleOverlay />
+            </Suspense>
+          </SceneErrorBoundary>
+        </div>
+      ) : null}
+      {hasSpectateSession ? (
+        <div className="fixed inset-0 z-[70]">
+          {/* Phase 5 观战回放（神将榜 / 实时 PK）：覆盖在面板之上，使用同一套 3D 舞台与导演状态机 */}
+          <SceneErrorBoundary variant="battle">
+            <Suspense fallback={<BattleLazyFallback label="战报演算中…" />}>
+              <SpectateBattleOverlay />
+            </Suspense>
           </SceneErrorBoundary>
         </div>
       ) : null}
