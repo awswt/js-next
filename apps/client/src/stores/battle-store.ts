@@ -6,6 +6,8 @@
  */
 import { create } from 'zustand';
 import type { BattleReport } from '@js/shared';
+import { audioManager } from '../audio/AudioManager';
+import { soundForFrame } from '../audio/cues';
 import {
   advance,
   createDirector,
@@ -52,7 +54,11 @@ export const useBattleStore = create<BattleStoreState>()((set, get) => ({
     const { director } = get();
     if (!director) return;
     const next = advance(director);
-    if (next !== director) set({ director: next });
+    if (next !== director) {
+      set({ director: next });
+      const cue = soundForFrame(currentFrame(next));
+      if (cue) audioManager.playSfx(cue);
+    }
   },
 
   togglePlay: () => {

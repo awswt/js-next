@@ -1,0 +1,20 @@
+# 覆盖文件：把权威服务端切到 PostgreSQL + Redis（需启用 --profile pg，或使用 scripts/deploy.ps1 -Mode postgres）
+#
+#   docker compose --profile pg -f docker-compose.yml -f docker-compose.postgres.yml up -d --build
+#
+# 说明：
+# - 仅覆盖 server 的 DB_DIALECT / DATABASE_URL / REDIS_URL 与启动依赖，其余配置继承 docker-compose.yml。
+# - POSTGRES_PASSWORD 建议使用字母数字随机串（避免连接串 URL 编码问题）；生产环境务必通过环境变量或 .env 覆盖默认开发口令。
+# - postgres 首次启动时创建数据库；server 启动后由 migrateDatabase 自动执行 drizzle-pg 初始迁移（幂等，记录于 drizzle.__drizzle_migrations）。
+# - SQLite 的 sqlite-data 卷挂载仍保留在 server 上但 PG 模式不会写入，可忽略。
+services:
+  server:
+    environment:
+      DB_DIALECT: postgres
+      DATABASE_URL: postgresql://${POSTGRES_USER:-jsnext}:${POSTGRES_PASSWORD:-jsnext_p6_dev_only}@postgres:5432/${POSTGRES_DB:-jsnext}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy

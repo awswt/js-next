@@ -21,6 +21,7 @@ const ArenaPanel = lazy(() => import('../panels/ArenaPanel').then((m) => ({ defa
 const PvpPanel = lazy(() => import('../panels/PvpPanel').then((m) => ({ default: m.PvpPanel })));
 const SocialPanel = lazy(() => import('../panels/SocialPanel').then((m) => ({ default: m.SocialPanel })));
 const MorePanel = lazy(() => import('../panels/MorePanel').then((m) => ({ default: m.MorePanel })));
+const GmConsolePanel = lazy(() => import('../panels/GmConsolePanel').then((m) => ({ default: m.GmConsolePanel })));
 
 function ModalLazyFallback() {
   return (
@@ -56,6 +57,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   pvp: 'max-w-[860px]',
   social: 'max-w-[820px]',
   more: 'max-w-[820px]',
+  gm: 'max-w-[980px]',
 };
 
 const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
@@ -69,6 +71,7 @@ const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'pvp',
   'social',
   'more',
+  'gm',
 ];
 
 function getModalLabel(entry: ModalEntry): string {
@@ -105,6 +108,8 @@ function getModalLabel(entry: ModalEntry): string {
       return '社交 · 日常';
     case 'more':
       return '更多玩法';
+    case 'gm':
+      return '天机阁 · 调试与存档';
   }
 }
 
@@ -142,6 +147,8 @@ function renderModalContent(entry: ModalEntry) {
       return <SocialPanel />;
     case 'more':
       return <MorePanel />;
+    case 'gm':
+      return <GmConsolePanel />;
   }
 }
 

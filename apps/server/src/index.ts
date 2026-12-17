@@ -14,6 +14,8 @@ async function main(): Promise<void> {
     tablesDir: env.tablesDir,
     heartbeatIntervalMs: env.heartbeatIntervalMs,
     corsOrigin: env.corsOrigin,
+    enableGm: env.enableGm,
+    redisUrl: env.redisUrl,
   });
 
   let closing = false;

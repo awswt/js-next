@@ -72,6 +72,8 @@ apps/client/android/captures/
 apps/client/android/build/
 *.jks
 *.keystore
+apps/client/android/keystore/
+apps/client/android/keystore.properties
 
 # --- 6.1 原版 db_template 提取产物（仅本地使用，严禁入库；seed 脱敏基线入库） ---
 data/tables/extracted/

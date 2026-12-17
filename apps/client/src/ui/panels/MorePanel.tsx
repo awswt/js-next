@@ -1,11 +1,11 @@
 import { useEffect, useState, type ComponentType } from 'react';
-import { Backpack, BookMarked, Castle, Sparkles, Swords, Users, UsersRound, Wifi, type LucideIcon } from 'lucide-react';
+import { Backpack, BookMarked, Castle, Sparkles, Swords, Users, UsersRound, Wifi, Wrench, type LucideIcon } from 'lucide-react';
 import { useUiStore } from '../../stores/ui-store';
 import { phase5Api } from '../../net/phase5-api';
 import { P5Card, P5Chip, P5Shell } from '../phase5/kit';
 
 export interface MoreMenuEntry {
-  modal: 'recruit' | 'roster' | 'equipment' | 'growth' | 'arena' | 'pvp' | 'social';
+  modal: 'recruit' | 'roster' | 'equipment' | 'growth' | 'arena' | 'pvp' | 'social' | 'gm';
   title: string;
   description: string;
   icon: LucideIcon;
@@ -20,6 +20,7 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
   { modal: 'arena', title: '神将榜', description: '异步 PK：挑战真实玩家防守阵容、排名奖励与战报回放', icon: Swords, accent: 'from-rose-400/25 to-orange-500/10' },
   { modal: 'pvp', title: '实时在线 PK', description: '随机匹配 / 好友房、30 秒盲选调阵、同步 3D 演出', icon: Wifi, accent: 'from-cyan-400/25 to-blue-500/10' },
   { modal: 'social', title: '社交 · 日常', description: '世界聊天、每日签到、福利成就、秘宝迷宫、押镖劫镖', icon: UsersRound, accent: 'from-lime-400/25 to-emerald-500/10' },
+  { modal: 'gm', title: '天机阁 · 调试与存档', description: 'GM 调试指令（受服务端开关保护）与 JSON 存档导出 / 导入', icon: Wrench, accent: 'from-slate-300/25 to-cyan-500/10' },
 ];
 
 export function MorePanel({ onNavigate }: { onNavigate?: (modal: MoreMenuEntry['modal']) => void }) {

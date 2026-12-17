@@ -58,6 +58,7 @@ export type ModalEntry =
   | { id: string; type: 'pvp' }
   | { id: string; type: 'social' }
   | { id: string; type: 'more' }
+  | { id: string; type: 'gm' }
   | { id: string; type: 'soon'; title: string; detail?: string };
 
 export type ModalInput =
@@ -76,6 +77,7 @@ export type ModalInput =
   | { type: 'pvp' }
   | { type: 'social' }
   | { type: 'more' }
+  | { type: 'gm' }
   | { type: 'soon'; title: string; detail?: string };
 
 export type ToastTone = 'success' | 'error' | 'info' | 'reward';

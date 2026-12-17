@@ -1,0 +1,110 @@
+# js-next Phase 6 容器编排（项目名固定为 js-next-p6，容器/网络/卷全部带该前缀，不影响本机其它项目）
+#
+# 默认模式（SQLite）：
+#   $env:JWT_SECRET = '<至少 16 字符随机串>'
+#   docker compose up -d --build
+#   → Web: http://localhost:8080（nginx 静态站 + /api + /ws 反代）  Server 直连: http://localhost:3001/health
+#
+# PostgreSQL + Redis 模式（覆盖文件）：
+#   docker compose --profile pg -f docker-compose.yml -f docker-compose.postgres.yml up -d --build
+#   → server 以 DB_DIALECT=postgres 连接 postgres 服务，并通过 REDIS_URL 接入 redis（/health 显示 db/redis 状态）
+#
+# 推荐直接用一键脚本：scripts/deploy.ps1 -Action up [-Mode postgres]
+name: js-next-p6
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    image: js-next-p6-server:local
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      HOST: 0.0.0.0
+      # 默认 SQLite 持久卷模式；PG 模式由 docker-compose.postgres.yml 覆盖
+      DB_DIALECT: sqlite
+      DATABASE_URL: file:/app/data/db/jiangshen.db
+      JWT_SECRET: ${JWT_SECRET:?请设置 JWT_SECRET（至少 16 个字符的随机串，可写入仓库根 .env 或当前环境变量）}
+      # GM 调试台：生产默认显式关闭，只有严格字符串 'true' 才开启，生产部署请保持 false
+      ENABLE_GM: ${ENABLE_GM:-false}
+      TABLES_DIR: /app/data/tables/seed
+      # 可选 Redis；默认空串 = 不创建任何连接（/health 显示 redis: disabled）
+      REDIS_URL: ${REDIS_URL:-}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+    volumes:
+      - sqlite-data:/app/data/db
+    ports:
+      - "${SERVER_PORT:-3001}:3001"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["pg"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-jsnext}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jsnext_p6_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-jsnext}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    # 仅绑定本机回环，供调试/集成测试使用；不暴露到公网
+    ports:
+      - "127.0.0.1:${PG_HOST_PORT:-55432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    # pg 模式下随 --profile pg 一并启动；也可单独 --profile redis 用于 SQLite + Redis 探活
+    profiles: ["pg", "redis"]
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-56379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  nginx:
+    build:
+      context: .
+      dockerfile: apps/client/Dockerfile
+    image: js-next-p6-web:local
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+
+volumes:
+  sqlite-data:
+  pg-data:
+  redis-data:

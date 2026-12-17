@@ -13,6 +13,7 @@ import { loadTables, SERVER_ROOT } from './config/table-loader.js';
 import type { AppContext } from './context.js';
 import { createDatabase, migrateDatabase, type DbDialect } from './db/client.js';
 import { AppError } from './lib/errors.js';
+import { createOptionalRedis, normalizeRedisUrl, type RedisHandle } from './lib/redis.js';
 import { apiRoutes } from './routes/index.js';
 import { ensureGmPlayer, resolveGmAccountConfig, type GmAccountOptions } from './services/gm-account.js';
 import { createWsHub } from './ws/hub.js';
@@ -42,6 +43,15 @@ export interface BuildAppOptions {
    * 传 false 强制关闭；未传且未设置 GM_PASSWORD 时不启用。
    */
   gmAccount?: GmAccountOptions | false;
+  /** Phase 6：GM 调试台总开关；缺省读取 ENABLE_GM，只有字符串 'true' 才开启。 */
+  gmEnabled?: boolean;
+  /** 同 gmEnabled 的别名（部署/测试契约字段）。两者都传时 gmEnabled 优先；都缺省时读取 ENABLE_GM。 */
+  enableGm?: boolean;
+  /**
+   * 可选 Redis 连接串。undefined 表示读取环境变量 REDIS_URL；null 表示显式禁用（即使环境变量已设置）；
+   * 空串/纯空白视为未配置。非法 URL（非 redis://|rediss://）在构建阶段抛错。
+   */
+  redisUrl?: string | null;
 }
 
 const DEV_FALLBACK_JWT_SECRET = 'dev-only-insecure-jwt-secret-change-me';
@@ -145,13 +155,29 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   const handle = await createDatabase({ dialect: rawDialect, url: databaseUrl });
   const seedGenerator = options.seedGenerator ?? randomSeed32;
 
+  // 可选 Redis：仅当显式传入或环境变量提供非空 REDIS_URL 时才创建客户端；null 时零连接。
+  let redisUrl: string | null;
+  try {
+    redisUrl = normalizeRedisUrl(options.redisUrl !== undefined ? options.redisUrl : process.env.REDIS_URL);
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
+  const redisHandle: RedisHandle | null = createOptionalRedis(redisUrl);
+
   let app: FastifyInstance | null = null;
   const hub = createWsHub({ maxConnectionsPerPlayer: wsMaxConnectionsPerPlayer });
   let handleClosed = false;
-  const closeHandle = (): void => {
+  const closeHandle = async (): Promise<void> => {
     if (handleClosed) return;
     handleClosed = true;
-    handle.close();
+    await handle.close();
+  };
+  let redisClosed = false;
+  const closeRedis = async (): Promise<void> => {
+    if (redisClosed || !redisHandle) return;
+    redisClosed = true;
+    await redisHandle.close();
   };
   try {
     if (options.migrate !== false) await migrateDatabase(handle);
@@ -171,6 +197,11 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       },
       heartbeatIntervalMs,
       authRateLimit,
+      // 优先级：gmEnabled ?? enableGm ?? ENABLE_GM==='true'；默认 false，保留既有 GM 测试账号逻辑不变。
+      gmEnabled: options.gmEnabled ?? options.enableGm ?? process.env.ENABLE_GM === 'true',
+      enableGm: options.gmEnabled ?? options.enableGm ?? process.env.ENABLE_GM === 'true',
+      redisUrl,
+      redis: redisHandle,
     };
 
     const gmAccount = resolveGmAccountConfig(options.gmAccount);
@@ -179,6 +210,19 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     }
 
     app = Fastify({ logger: options.logger ?? true, bodyLimit: 512 * 1024 });
+
+    // 可选 Redis 连通性探测：失败不阻断启动（fail-soft），仅记录警告；/health 会如实报告 up/down。
+    if (redisHandle) {
+      const connected = await redisHandle.connect();
+      if (connected) {
+        app.log.info({ redis: redisHandle.target }, '可选 Redis 已连接（当前仅用于健康检查/优雅关闭）');
+      } else {
+        app.log.warn(
+          { redis: redisHandle.target, reason: redisHandle.lastError() },
+          '可选 Redis 暂不可达，服务继续启动；/health 的 redis 字段将报告 down',
+        );
+      }
+    }
 
     // CORS 响应头与 OPTIONS 预检处理（兼容前端开发端口直连与 Capacitor 移动壳）。
     if (corsOrigin.length > 0) {
@@ -221,7 +265,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
           return reply.code(409).send(errorBody('CONFLICT', '服务繁忙，请稍后重试'));
         }
         if (code === 'SQLITE_CONSTRAINT_UNIQUE' || code === 'SQLITE_CONSTRAINT_PRIMARYKEY' || code === '23505') {
-          if (dbError.message.includes('users.username')) {
+          // SQLite 唯一索引报错含表列名 users.username；PostgreSQL 报约束名 idx_users_username。
+          if (dbError.message.includes('users.username') || dbError.message.includes('idx_users_username')) {
             return reply.code(409).send(errorBody('USERNAME_TAKEN', '用户名已被占用'));
           }
           return reply.code(409).send(errorBody('CONFLICT', '数据冲突，请重试'));
@@ -276,6 +321,9 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       service: '@js/server',
       phase: 2,
       time: ctx.now(),
+      // 以下为部署可观测字段（向后兼容的追加字段）：db 为实际生效方言；redis 为可选依赖状态。
+      db: handle.dialect,
+      redis: redisHandle ? await redisHandle.status() : 'disabled',
     }));
 
     hub.register(app, ctx);
@@ -283,7 +331,11 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
     app.addHook('onClose', async () => {
       hub.close();
-      closeHandle();
+      try {
+        await closeRedis();
+      } finally {
+        await closeHandle();
+      }
     });
 
     return app;
@@ -296,7 +348,12 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
         // close 失败不覆盖原始启动错误
       }
     }
-    closeHandle();
+    try {
+      await closeRedis();
+    } catch {
+      // 关闭 Redis 失败不覆盖原始启动错误
+    }
+    await closeHandle();
     throw error;
   }
 }

@@ -10,6 +10,7 @@ export * from './schemas/game-config.schema.js';
 export * from './schemas/pvp.schema.js';
 export * from './schemas/api.schema.js';
 export * from './schemas/phase5.schema.js';
+export * from './schemas/phase6.schema.js';
 export * from './math/prng.js';
 export * from './formulas/stats.js';
 export * from './formulas/economy.js';

@@ -12,6 +12,7 @@
     "start": "node dist/index.js",
     "db:push": "drizzle-kit push --force --config drizzle.config.ts",
     "db:generate": "drizzle-kit generate --config drizzle.config.ts",
+    "db:generate:pg": "drizzle-kit generate --config drizzle.pg.config.ts",
     "db:seed": "tsx src/db/seed.ts"
   },
   "dependencies": {
@@ -20,10 +21,13 @@
     "@libsql/client": "0.18.0",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.9",
+    "pg": "^8.23.1",
+    "redis": "^6.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "22.20.8",
+    "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
     "tsx": "4.23.16",
     "typescript": "5.9.3",

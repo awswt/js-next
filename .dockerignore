@@ -1,0 +1,35 @@
+# Docker 构建上下文排除项（构建上下文 = 仓库根目录）
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+.git
+.github
+.vscode
+.idea
+
+# 本地环境与密钥：绝不进入镜像层
+.env
+.env.*
+!.env.example
+
+# 本地数据库与运行时数据（镜像只内置 data/tables/seed 配置表）
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+apps/server/data
+data/tables/extracted
+
+# 移动端原生工程与打包产物（与 Web 镜像无关，体量大）
+apps/client/android
+apps/client/.gradle
+**/*.apk
+**/*.aab
+
+# 临时/探索文件与原始资产
+_scratch_*
+raw_assets
+*.log

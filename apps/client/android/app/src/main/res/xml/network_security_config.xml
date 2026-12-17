@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  「将神」局域网联调 / 自建服务器模式：
+  客户端 D5 允许在登录页填写任意 http://<局域网IP或模拟器宿主机>:3001 的权威服务器地址，
+  Debug 与 Release 都需要能访问明文 HTTP / WS，因此这里显式允许 cleartext。
+  仅信任系统 CA，不信任用户安装的证书，TLS 校验强度不变。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

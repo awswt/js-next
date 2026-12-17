@@ -3,6 +3,7 @@
  */
 import type { LoadedTables } from './config/table-loader.js';
 import type { DatabaseHandle } from './db/client.js';
+import type { RedisHandle } from './lib/redis.js';
 import type { WsHub } from './ws/hub.js';
 
 export interface AuthContext {
@@ -27,6 +28,14 @@ export interface AppContext {
   heartbeatIntervalMs: number;
   /** /api/v1/auth/* 固定窗口限流配置；传 false 可在特殊压测场景关闭。 */
   authRateLimit: RateLimitConfig | false;
+  /** 怀旧 GM 调试台总开关：仅 ENABLE_GM=true（或 buildApp 显式注入）时开放。 */
+  gmEnabled: boolean;
+  /** 与 gmEnabled 同值的别名（部署/测试契约字段）。 */
+  enableGm: boolean;
+  /** 可选 Redis 连接串（已规范化）；null 表示未配置、不建立连接。 */
+  redisUrl: string | null;
+  /** 已配置 REDIS_URL 时的可选 Redis 句柄；未配置为 null（或 undefined）。当前仅用于健康检查与优雅关闭。 */
+  redis?: RedisHandle | null;
 }
 
 declare module 'fastify' {

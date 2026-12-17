@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { WsServerMessage } from '@js/shared';
 import { assetRegistry } from './assets/asset-registry';
+import { audioManager } from './audio/AudioManager';
+import { soundForToast } from './audio/cues';
+import { initNativeShell } from './lib/native-shell';
 import { SceneErrorBoundary } from './components/SceneErrorBoundary';
 import { GameSocket } from './net/ws';
 import { clearGameSocket, setGameSocket } from './net/socket-bridge';
@@ -68,6 +71,23 @@ export function App({ sharedVersion }: AppProps) {
       useUiStore.getState().setScene('capital');
     }
   }, [activeScene, hasBattleSession]);
+
+  // 全局音频：只安装一次手势解锁/按钮点击音效，并把 Toast 结果音与场景 BGM 接到权威状态上。
+  useEffect(() => {
+    audioManager.install();
+    return useUiStore.subscribe((state, previous) => {
+      const latest = state.toasts[state.toasts.length - 1];
+      const previousLatest = previous.toasts[previous.toasts.length - 1];
+      if (latest && latest.id !== previousLatest?.id) audioManager.playSfx(soundForToast(latest.tone));
+    });
+  }, []);
+
+  // Android 原生壳：物理返回键逐层关弹窗/退战斗，主城双击才退出；浏览器下是空操作。
+  useEffect(() => initNativeShell(), []);
+
+  useEffect(() => {
+    audioManager.setScene(activeScene === 'battle' || hasSpectateSession ? 'battle' : 'capital');
+  }, [activeScene, hasSpectateSession]);
 
   // 首屏：预读资产清单、兜底加载超时、未登录时自动弹出入籍/游客开局面板。
   useEffect(() => {

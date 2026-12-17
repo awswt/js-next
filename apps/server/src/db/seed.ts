@@ -293,7 +293,8 @@ async function runSeedCli(): Promise<void> {
       `[db:seed] ${result.created ? '已创建' : '已存在'}演示游客账号：username=${result.username} userId=${result.userId} playerId=${result.playerId}`,
     );
   } finally {
-    handle.close();
+    // PostgreSQL 的 close() 返回 Promise（结束连接池）；SQLite 为同步释放，await 对两者都安全。
+    await handle.close();
   }
 }
 

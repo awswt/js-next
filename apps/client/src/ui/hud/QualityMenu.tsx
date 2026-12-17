@@ -4,6 +4,7 @@ import { Settings2 } from 'lucide-react';
 import { QUALITY_META, useUiStore } from '../../stores/ui-store';
 import type { QualityLevel, WsStatus } from '../../stores/ui-store';
 import { QualityOptionList } from '../components/QualityOptionList';
+import { AudioControls } from '../components/AudioControls';
 import { FOCUS_RING, TOUCH_TARGET } from '../lib/styles';
 
 const WS_META: Record<WsStatus, { label: string; dot: string }> = {
@@ -59,11 +60,11 @@ export function QualityMenu({ className = '' }: { className?: string }) {
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((value) => !value)}
-        aria-label={`画质设置，当前${meta.label}`}
+        aria-label={`音画设置，当前画质${meta.label}`}
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls="hud-quality-panel"
-        title={`画质设置 · 当前：${meta.label}`}
+        title={`音画设置 · 当前画质：${meta.label}`}
         className={`pointer-events-auto relative inline-flex flex-col items-center justify-center gap-0.5 rounded-full border bg-ink-950/48 px-2.5 text-mist-100 backdrop-blur-md shadow-[0_6px_18px_rgba(12,24,48,0.22)] transition-[background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.95] ${TOUCH_TARGET} ${FOCUS_RING} ${
           open ? 'border-gold-200/75 bg-ink-800/75' : 'border-gold-200/38 hover:border-gold-200/68'
         }`}
@@ -74,7 +75,7 @@ export function QualityMenu({ className = '' }: { className?: string }) {
         />
         <Settings2 size={18} strokeWidth={1.9} aria-hidden="true" className="text-gold-200" />
         <span className="text-[10px] font-medium leading-none tracking-wider text-mist-100/90">
-          画质
+          设置
         </span>
       </button>
 
@@ -92,10 +93,10 @@ export function QualityMenu({ className = '' }: { className?: string }) {
             <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
               <div>
                 <p className="font-display text-sm font-semibold tracking-wide text-gold-200">
-                  画质设置
+                  音画设置
                 </p>
                 <p className="mt-0.5 text-[10px] leading-none text-mist-500">
-                  当前档位：{meta.label}
+                  当前画质：{meta.label}
                 </p>
               </div>
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-gold-300/10 bg-ink-950/40 px-1.5 py-1 text-[9px] leading-none text-mist-300">
@@ -103,6 +104,8 @@ export function QualityMenu({ className = '' }: { className?: string }) {
                 {wsMeta.label}
               </span>
             </div>
+            <AudioControls compact />
+            <div className="my-2 h-px bg-gradient-to-r from-transparent via-gold-300/25 to-transparent" />
             <QualityOptionList quality={quality} onSelect={handleSelect} />
           </motion.div>
         ) : null}

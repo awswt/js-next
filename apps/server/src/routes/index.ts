@@ -7,6 +7,7 @@ import { campaignRoutes } from './campaign.js';
 import { capitalRoutes } from './capital.js';
 import { heroRoutes } from './hero.js';
 import { phase5Routes } from './phase5.js';
+import { phase6Routes } from './phase6.js';
 import { playerRoutes } from './player.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
@@ -16,4 +17,5 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(heroRoutes);
   await app.register(campaignRoutes);
   await app.register(phase5Routes);
+  await app.register(phase6Routes);
 };
