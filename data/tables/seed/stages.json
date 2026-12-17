@@ -18,7 +18,7 @@
       {
         "heroId": "hero_diaochan",
         "level": 1,
-        "slot": 1,
+        "slot": 2,
         "star": 1
       }
     ],
@@ -98,20 +98,20 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhangfei",
-        "level": 3,
+        "heroId": "hero_huangzhong",
+        "level": 1,
         "slot": 0,
         "star": 1
       },
       {
-        "heroId": "hero_dianwei",
-        "level": 3,
+        "heroId": "hero_diaochan",
+        "level": 1,
         "slot": 1,
         "star": 1
       },
       {
-        "heroId": "hero_diaochan",
-        "level": 3,
+        "heroId": "hero_zhangfei",
+        "level": 1,
         "slot": 3,
         "star": 1
       }
@@ -152,13 +152,13 @@
     "enemies": [
       {
         "heroId": "hero_dianwei",
-        "level": 4,
+        "level": 1,
         "slot": 0,
         "star": 1
       },
       {
         "heroId": "hero_diaochan",
-        "level": 4,
+        "level": 1,
         "slot": 1,
         "star": 1
       }
@@ -194,13 +194,13 @@
     "enemies": [
       {
         "heroId": "hero_diaochan",
-        "level": 5,
+        "level": 3,
         "slot": 0,
         "star": 1
       },
       {
         "heroId": "hero_guanyu",
-        "level": 5,
+        "level": 3,
         "slot": 1,
         "star": 1
       }
@@ -240,20 +240,20 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_zhangfei",
-        "level": 6,
+        "heroId": "hero_huangzhong",
+        "level": 1,
         "slot": 0,
         "star": 2
       },
       {
-        "heroId": "hero_dianwei",
-        "level": 6,
+        "heroId": "hero_diaochan",
+        "level": 1,
         "slot": 1,
         "star": 2
       },
       {
-        "heroId": "hero_diaochan",
-        "level": 6,
+        "heroId": "hero_zhangfei",
+        "level": 1,
         "slot": 3,
         "star": 2
       }

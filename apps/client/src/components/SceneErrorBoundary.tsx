@@ -7,6 +7,8 @@ interface SceneErrorBoundaryProps {
   onReset?: () => void;
   onError?: (kind: 'error' | 'context-lost', message: string) => void;
   className?: string;
+  /** 兜底文案语境：主城或战斗舞台（默认主城，兼容既有用法） */
+  variant?: 'capital' | 'battle';
 }
 
 interface SceneErrorBoundaryState {
@@ -101,6 +103,23 @@ export class SceneErrorBoundary extends Component<SceneErrorBoundaryProps, Scene
     }
 
     const isContextLost = this.state.kind === 'context-lost';
+    const isBattle = this.props.variant === 'battle';
+    const title = isContextLost
+      ? isBattle
+        ? '战场灵光中断'
+        : '灵境显化中断'
+      : isBattle
+        ? '战斗舞台暂时中断'
+        : '主城暂时云雾遮蔽';
+    const description = isContextLost
+      ? 'WebGL 渲染上下文已丢失，可能是显存不足或页面切到后台时间较长。'
+      : isBattle
+        ? '战斗回放在渲染时遇到异常，战报与已结算数据仍安全保存在权威服务端。'
+        : '场景在渲染时遇到异常，你的主城数据仍安全保存在权威服务端。';
+    const retryLabel = isBattle ? '重新进入战场' : '重新显化主城';
+    const fallbackNote = isBattle
+      ? '若仍无法恢复，请刷新页面（将返回主城），或检查设备是否支持 WebGL2。'
+      : '若仍无法恢复，请在画质菜单切换到「省电」后重试，或检查设备是否支持 WebGL2。';
     return (
       <div
         ref={(node) => {
@@ -123,10 +142,10 @@ export class SceneErrorBoundary extends Component<SceneErrorBoundaryProps, Scene
           </div>
           <div>
             <p className="font-display text-xl font-semibold tracking-[0.12em] text-[#f8e7be]">
-              {isContextLost ? '灵境显化中断' : '主城暂时云雾遮蔽'}
+              {title}
             </p>
             <p className="mt-2 text-sm leading-6 text-[#b8d2c9]">
-              {this.state.message ?? '场景在渲染时遇到异常，你的主城数据仍安全保存在权威服务端。'}
+              {this.state.message ?? description}
             </p>
           </div>
           <div className="flex w-full flex-col gap-2 sm:flex-row">
@@ -135,7 +154,7 @@ export class SceneErrorBoundary extends Component<SceneErrorBoundaryProps, Scene
               onClick={this.handleRetry}
               className="jade-button min-h-[48px] min-w-[48px] flex-1 rounded-xl px-4 text-sm font-semibold tracking-wide transition-transform active:scale-[0.98]"
             >
-              重新显化主城
+              {retryLabel}
             </button>
             <button
               type="button"
@@ -146,7 +165,7 @@ export class SceneErrorBoundary extends Component<SceneErrorBoundaryProps, Scene
             </button>
           </div>
           <p className="text-xs text-[#7b9d94]">
-            若仍无法恢复，请在画质菜单切换到「省电」后重试，或检查设备是否支持 WebGL2。
+            {fallbackNote}
           </p>
         </div>
       </div>

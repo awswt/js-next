@@ -37,6 +37,8 @@ interface PlayerStoreState {
   ) => Promise<BuildingUpgradeResponse | null>;
   interactEvent: (eventId: string) => Promise<CityEventInteractResponse | null>;
   checkin: () => Promise<PlayerCheckinResponse | null>;
+  /** 用权威接口返回的 playerState 覆盖本地快照（战斗/布阵/扫荡结算后调用） */
+  applySnapshot: (snapshot: PlayerStateResponse) => void;
   clear: () => void;
   isPending: (key: string) => boolean;
 }
@@ -126,6 +128,12 @@ export const usePlayerStore = create<PlayerStoreState>()((set, get) => {
       });
       fetchInFlight = request;
       return request;
+    },
+
+    applySnapshot: (snapshot) => {
+      // 权威响应到达即覆盖本地投影；清空进行中的旧请求结果以免回退。
+      fetchEpoch += 1;
+      set(readyPatch(snapshot));
     },
 
     collectAll: async () => {

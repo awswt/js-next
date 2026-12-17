@@ -245,15 +245,15 @@
         "effects": [
           {
             "kind": "ARMY_ATK_PCT",
-            "value": 2
+            "value": 15
           },
           {
             "kind": "ARMY_DEF_PCT",
-            "value": 2
+            "value": 12
           },
           {
             "kind": "ARMY_HP_PCT",
-            "value": 3
+            "value": 12
           }
         ]
       },
@@ -265,15 +265,15 @@
         "effects": [
           {
             "kind": "ARMY_ATK_PCT",
-            "value": 4
+            "value": 20
           },
           {
             "kind": "ARMY_DEF_PCT",
-            "value": 4
+            "value": 17
           },
           {
             "kind": "ARMY_HP_PCT",
-            "value": 6
+            "value": 17
           }
         ]
       },
@@ -285,15 +285,15 @@
         "effects": [
           {
             "kind": "ARMY_ATK_PCT",
-            "value": 6
+            "value": 25
           },
           {
             "kind": "ARMY_DEF_PCT",
-            "value": 6
+            "value": 22
           },
           {
             "kind": "ARMY_HP_PCT",
-            "value": 9
+            "value": 22
           }
         ]
       },
@@ -305,15 +305,15 @@
         "effects": [
           {
             "kind": "ARMY_ATK_PCT",
-            "value": 8
+            "value": 30
           },
           {
             "kind": "ARMY_DEF_PCT",
-            "value": 8
+            "value": 27
           },
           {
             "kind": "ARMY_HP_PCT",
-            "value": 12
+            "value": 27
           }
         ]
       },
@@ -325,15 +325,15 @@
         "effects": [
           {
             "kind": "ARMY_ATK_PCT",
-            "value": 10
+            "value": 35
           },
           {
             "kind": "ARMY_DEF_PCT",
-            "value": 10
+            "value": 32
           },
           {
             "kind": "ARMY_HP_PCT",
-            "value": 15
+            "value": 32
           }
         ]
       },
@@ -345,15 +345,15 @@
         "effects": [
           {
             "kind": "ARMY_ATK_PCT",
-            "value": 12
+            "value": 40
           },
           {
             "kind": "ARMY_DEF_PCT",
-            "value": 12
+            "value": 37
           },
           {
             "kind": "ARMY_HP_PCT",
-            "value": 18
+            "value": 37
           },
           {
             "kind": "DEPLOY_SLOTS",
@@ -369,15 +369,15 @@
         "effects": [
           {
             "kind": "ARMY_ATK_PCT",
-            "value": 14
+            "value": 45
           },
           {
             "kind": "ARMY_DEF_PCT",
-            "value": 14
+            "value": 42
           },
           {
             "kind": "ARMY_HP_PCT",
-            "value": 21
+            "value": 42
           },
           {
             "kind": "DEPLOY_SLOTS",
@@ -393,15 +393,15 @@
         "effects": [
           {
             "kind": "ARMY_ATK_PCT",
-            "value": 16
+            "value": 50
           },
           {
             "kind": "ARMY_DEF_PCT",
-            "value": 16
+            "value": 47
           },
           {
             "kind": "ARMY_HP_PCT",
-            "value": 24
+            "value": 47
           },
           {
             "kind": "DEPLOY_SLOTS",
@@ -417,15 +417,15 @@
         "effects": [
           {
             "kind": "ARMY_ATK_PCT",
-            "value": 18
+            "value": 55
           },
           {
             "kind": "ARMY_DEF_PCT",
-            "value": 18
+            "value": 52
           },
           {
             "kind": "ARMY_HP_PCT",
-            "value": 27
+            "value": 52
           },
           {
             "kind": "DEPLOY_SLOTS",
@@ -441,15 +441,15 @@
         "effects": [
           {
             "kind": "ARMY_ATK_PCT",
-            "value": 20
+            "value": 60
           },
           {
             "kind": "ARMY_DEF_PCT",
-            "value": 20
+            "value": 57
           },
           {
             "kind": "ARMY_HP_PCT",
-            "value": 30
+            "value": 57
           },
           {
             "kind": "DEPLOY_SLOTS",

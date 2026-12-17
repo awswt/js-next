@@ -1,0 +1,17 @@
+{
+  "name": "测试GM",
+  "playerLevel": 99,
+  "playerExp": 99999999,
+  "vipLevel": 18,
+  "copper": 999999999,
+  "gold": 999999,
+  "spirit": 999999999,
+  "maxStamina": 9999,
+  "stamina": 9999,
+  "friendship": 9999,
+  "checkinStreak": 7,
+  "heroStar": 5,
+  "heroExp": 9999999,
+  "equipEnhanceLevel": 20,
+  "inventoryQuantity": 9999
+}

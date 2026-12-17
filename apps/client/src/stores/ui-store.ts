@@ -49,6 +49,7 @@ export type ModalEntry =
   | { id: string; type: 'checkin'; result: PlayerCheckinResponse }
   | { id: string; type: 'quality' }
   | { id: string; type: 'hero-stage'; initialTemplateId?: string }
+  | { id: string; type: 'campaign' }
   | { id: string; type: 'soon'; title: string; detail?: string };
 
 export type ModalInput =
@@ -58,6 +59,7 @@ export type ModalInput =
   | { type: 'checkin'; result: PlayerCheckinResponse }
   | { type: 'quality' }
   | { type: 'hero-stage'; initialTemplateId?: string }
+  | { type: 'campaign' }
   | { type: 'soon'; title: string; detail?: string };
 
 export type ToastTone = 'success' | 'error' | 'info' | 'reward';

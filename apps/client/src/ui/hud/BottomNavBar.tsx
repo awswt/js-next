@@ -24,7 +24,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     key: 'campaign',
     label: '征战',
     icon: Swords,
-    soonDetail: 'Phase 4 开放 3D 战场与关卡挑战，届时可派将出征、逐鹿云海。',
+    unlocked: true,
   },
   {
     key: 'bag',
@@ -46,6 +46,10 @@ export function BottomNavBar({ className = '' }: { className?: string }) {
   const heroStageOpen = useUiStore((state) =>
     state.modalStack.some((entry) => entry.type === 'hero-stage'),
   );
+  const campaignOpen = useUiStore((state) =>
+    state.modalStack.some((entry) => entry.type === 'campaign'),
+  );
+  const closeAllModals = useUiStore((state) => state.closeAllModals);
 
   return (
     <nav
@@ -55,12 +59,16 @@ export function BottomNavBar({ className = '' }: { className?: string }) {
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         const active =
-          (item.key === 'capital' && !heroStageOpen) ||
-          (item.key === 'heroes' && heroStageOpen);
+          (item.key === 'capital' && !heroStageOpen && !campaignOpen) ||
+          (item.key === 'heroes' && heroStageOpen) ||
+          (item.key === 'campaign' && campaignOpen);
         const unlocked = item.unlocked === true;
 
         const handleClick = () => {
           if (item.key === 'capital') {
+            if (campaignOpen || heroStageOpen) {
+              closeAllModals();
+            }
             pushToast({
               tone: 'info',
               title: '已在浮空仙城',
@@ -70,6 +78,10 @@ export function BottomNavBar({ className = '' }: { className?: string }) {
           }
           if (item.key === 'heroes') {
             openModal({ type: 'hero-stage' });
+            return;
+          }
+          if (item.key === 'campaign') {
+            openModal({ type: 'campaign' });
             return;
           }
           openModal({

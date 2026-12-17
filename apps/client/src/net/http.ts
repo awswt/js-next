@@ -4,9 +4,14 @@ import {
   AuthResponseSchema,
   BuildingCollectResponseSchema,
   BuildingUpgradeResponseSchema,
+  CampaignResultResponseSchema,
+  CampaignStagesResponseSchema,
+  CampaignSweepResponseSchema,
   CityEventInteractResponseSchema,
+  FormationUpdateResponseSchema,
   PlayerCheckinResponseSchema,
   PlayerStateResponseSchema,
+  ReplayResponseSchema,
 } from '@js/shared';
 import type {
   AuthResponse,
@@ -14,11 +19,16 @@ import type {
   BuildingType,
   BuildingUpgradeRequest,
   BuildingUpgradeResponse,
+  CampaignResultResponse,
+  CampaignStagesResponse,
+  CampaignSweepResponse,
   CityEventInteractResponse,
+  FormationUpdateResponse,
   LoginRequest,
   PlayerCheckinResponse,
   PlayerStateResponse,
   RegisterRequest,
+  ReplayResponse,
 } from '@js/shared';
 import { resolveApiUrl } from './endpoints';
 import { useUiStore } from '../stores/ui-store';
@@ -225,5 +235,47 @@ export const capitalApi = {
       method: 'POST',
       body: {},
       schema: CityEventInteractResponseSchema,
+    }),
+};
+
+export const formationApi = {
+  /** 更新上阵阵容（服务端校验主角必上阵、槽位唯一、人数上限） */
+  update: (formation: ReadonlyArray<{ slot: number; heroId: string }>): Promise<FormationUpdateResponse> =>
+    apiRequest('/formation', {
+      method: 'PUT',
+      body: { formation: formation.map((item) => ({ slot: item.slot, heroId: item.heroId })) },
+      schema: FormationUpdateResponseSchema,
+    }),
+};
+
+export const campaignApi = {
+  /** 只读关卡目录（配置表投影，无需登录） */
+  listStages: (silentError?: boolean): Promise<CampaignStagesResponse> =>
+    apiRequest('/campaign/stages', {
+      schema: CampaignStagesResponseSchema,
+      auth: false,
+      ...(silentError !== undefined ? { silentError } : {}),
+    }),
+
+  /** 权威挑战：服务端结算战斗、掉落与关卡进度 */
+  challenge: (stageId: string): Promise<CampaignResultResponse> =>
+    apiRequest('/campaign/challenge', {
+      method: 'POST',
+      body: { stageId },
+      schema: CampaignResultResponseSchema,
+    }),
+
+  /** 已通关关卡的权威扫荡 */
+  sweep: (stageId: string, count?: number): Promise<CampaignSweepResponse> =>
+    apiRequest('/campaign/sweep', {
+      method: 'POST',
+      body: count !== undefined ? { stageId, count } : { stageId },
+      schema: CampaignSweepResponseSchema,
+    }),
+
+  /** 读取历史战报（用于回放） */
+  getReplay: (replayId: string): Promise<ReplayResponse> =>
+    apiRequest(`/replays/${encodeURIComponent(replayId)}`, {
+      schema: ReplayResponseSchema,
     }),
 };

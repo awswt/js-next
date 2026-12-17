@@ -14,6 +14,7 @@ import type { AppContext } from './context.js';
 import { createDatabase, migrateDatabase, type DbDialect } from './db/client.js';
 import { AppError } from './lib/errors.js';
 import { apiRoutes } from './routes/index.js';
+import { ensureGmPlayer, resolveGmAccountConfig, type GmAccountOptions } from './services/gm-account.js';
 import { createWsHub } from './ws/hub.js';
 
 export interface BuildAppOptions {
@@ -36,6 +37,11 @@ export interface BuildAppOptions {
   corsOrigin?: string;
   /** /api/v1/auth/* 固定窗口限流（默认每分钟 60 次/IP）。 */
   authRateLimit?: { max: number; windowMs: number } | false;
+  /**
+   * 内置 GM 测试账号：显式配置或读取环境变量 GM_PASSWORD/GM_USERNAME/GM_NAME/GM_RESET_PROGRESS。
+   * 传 false 强制关闭；未传且未设置 GM_PASSWORD 时不启用。
+   */
+  gmAccount?: GmAccountOptions | false;
 }
 
 const DEV_FALLBACK_JWT_SECRET = 'dev-only-insecure-jwt-secret-change-me';
@@ -166,6 +172,11 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       heartbeatIntervalMs,
       authRateLimit,
     };
+
+    const gmAccount = resolveGmAccountConfig(options.gmAccount);
+    if (gmAccount) {
+      await ensureGmPlayer(handle, tables, gmAccount, ctx.now());
+    }
 
     app = Fastify({ logger: options.logger ?? true, bodyLimit: 512 * 1024 });
 

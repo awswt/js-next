@@ -7,14 +7,18 @@ import type { FastifyPluginAsync } from 'fastify';
 import {
   BattleReportSchema,
   CampaignChallengeRequestSchema,
+  CampaignStagesResponseSchema,
   CampaignSweepRequestSchema,
   ReplayParamsSchema,
   RewardListSchema,
   simulateBattle,
   type CampaignResultResponse,
+  type CampaignStage,
+  type CampaignStagesResponse,
   type CampaignSweepResponse,
   type ReplayResponse,
 } from '@js/shared';
+import type { LoadedTables } from '../config/table-loader.js';
 import { createRepositories } from '../db/repositories.js';
 import { buildEnemyUnits } from '../domain/battle-units.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
@@ -33,8 +37,67 @@ function nextDailyAttempts(progress: { dailyAttempts: number; updatedAt: number 
   return base + delta;
 }
 
+/**
+ * 把关卡配置表投影为只读的征战目录：敌方名称/阵营/头像映射均来自 heroes 表，
+ * 前端不硬编码任何关卡或敌将数据。
+ */
+export function buildCampaignStagesResponse(tables: LoadedTables): CampaignStagesResponse {
+  const sorted = [...tables.stages].sort((a, b) => a.chapter - b.chapter || a.index - b.index);
+  const stages: CampaignStage[] = sorted.map((stage) => ({
+    stageId: stage.id,
+    chapter: stage.chapter,
+    chapterName: stage.chapterName,
+    index: stage.index,
+    name: stage.name,
+    difficulty: stage.difficulty,
+    recommendedPower: stage.recommendedPower,
+    staminaCost: stage.staminaCost,
+    description: stage.description,
+    unlockAfter: stage.unlockAfter ?? null,
+    enemies: stage.enemies
+      .slice()
+      .sort((a, b) => a.slot - b.slot)
+      .map((enemy) => {
+        const hero = tables.heroesById.get(enemy.heroId);
+        return {
+          heroId: enemy.heroId,
+          name: hero?.name ?? enemy.heroId,
+          title: hero?.title ?? '守关敌将',
+          faction: hero?.faction ?? 'QUN',
+          heroClass: hero?.heroClass ?? 'WARRIOR',
+          quality: hero?.quality ?? 'GOLD',
+          level: enemy.level,
+          star: enemy.star,
+          slot: enemy.slot,
+        };
+      }),
+    firstClearRewards: stage.firstClearRewards,
+    normalRewards: stage.clearRewards,
+  }));
+
+  const chapterMap = new Map<number, { chapter: number; chapterName: string; stages: CampaignStage[] }>();
+  for (const stage of stages) {
+    let chapter = chapterMap.get(stage.chapter);
+    if (!chapter) {
+      chapter = { chapter: stage.chapter, chapterName: stage.chapterName, stages: [] };
+      chapterMap.set(stage.chapter, chapter);
+    }
+    chapter.stages.push(stage);
+  }
+
+  const source = tables.dir.split(/[\\/]/).filter(Boolean).pop() ?? 'unknown';
+  return CampaignStagesResponseSchema.parse({
+    source,
+    chapters: [...chapterMap.values()],
+    stages,
+  });
+}
+
 export const campaignRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
+
+  // 只读配置投影：无需登录即可读取关卡目录（与战斗结算无关，不涉及玩家数据）。
+  app.get('/campaign/stages', async () => buildCampaignStagesResponse(ctx.tables));
 
   app.post('/campaign/challenge', { preHandler: requireAuth(ctx) }, async (request) => {
     const auth = getAuth(request);
@@ -165,6 +228,12 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
       const progress = await repos.campaign.findByPlayerAndStage(auth.playerId, stage.id);
       if (!progress || progress.clearedAt === null) {
         throw appError('STAGE_NOT_CLEARED', '通关该关卡后才能扫荡');
+      }
+      if (progress.stars < 3) {
+        throw appError('STAGE_NOT_CLEARED', '三星通关该关卡后才能扫荡', {
+          requiredStars: 3,
+          currentStars: progress.stars,
+        });
       }
       const staminaCost = stage.staminaCost * count;
       if (player.stamina < staminaCost) {

@@ -18,19 +18,19 @@ export function NextUnlockCard({ className = '' }: { className?: string }) {
   const progressPercent = Math.round(progress * 100);
 
   const handleOpen = () => {
-    openModal({
-      type: 'soon',
-      title: '征战天下',
-      detail:
-        'Phase 4 接入 3D 战场与关卡挑战。将主殿升至 Lv.3，即可整军出征，在云海之上迎战四方强敌。',
-    });
+    if (!isAuthenticated) {
+      openModal({ type: 'auth' });
+      return;
+    }
+    openModal({ type: 'campaign' });
   };
 
   return (
     <button
       type="button"
       onClick={handleOpen}
-      aria-label={`即将开放：征战天下 · 3D 战场，当前进度 ${progressPercent}%，点击查看详情`}
+      data-testid="open-campaign-card"
+      aria-label={`进入征战天下 · 3D 战场，主殿当前进度 ${progressPercent}%`}
       className={`glass-card pointer-events-auto flex min-h-[48px] w-[176px] flex-col rounded-2xl px-3 py-2.5 text-left transition-[border-color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold-200/65 active:scale-[0.98] sm:w-[196px] ${FOCUS_RING} ${className}`}
     >
       <span className="flex items-center justify-between gap-1.5">
@@ -58,9 +58,7 @@ export function NextUnlockCard({ className = '' }: { className?: string }) {
         <span className="tabular">
           主殿 Lv.{isAuthenticated && mainHall ? displayLevel : 0}/{UNLOCK_LEVEL}
         </span>
-        <span className="text-gold-200/90">
-          {isAuthenticated && mainHall ? `Lv.${UNLOCK_LEVEL} 解锁` : 'Phase 4'}
-        </span>
+        <span className="text-gold-200/90">{isAuthenticated && mainHall ? `Lv.${UNLOCK_LEVEL} 解锁` : '入籍后可征战'}</span>
       </span>
     </button>
   );

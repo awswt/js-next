@@ -205,6 +205,9 @@ export function createRepositories(exec: DbExecutor) {
     async listByPlayer(playerId: string): Promise<PlayerCampaignRow[]> {
       return exec.select().from(playerCampaign).where(eq(playerCampaign.playerId, playerId)).orderBy(asc(playerCampaign.id));
     },
+    async clearByPlayer(playerId: string): Promise<void> {
+      await exec.delete(playerCampaign).where(eq(playerCampaign.playerId, playerId));
+    },
     async findByPlayerAndStage(playerId: string, stageId: string): Promise<PlayerCampaignRow | null> {
       return first(
         await exec

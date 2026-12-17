@@ -11,6 +11,7 @@ import {
   CITY_EVENT_STATUSES,
   CITY_EVENT_TYPES,
   REWARD_TYPES,
+  STAGE_DIFFICULTIES,
 } from '../types/enums.js';
 import { RewardSchema, StageEnemySchema } from './tables.schema.js';
 import { ComputedStatsSchema } from '../formulas/stats.js';
@@ -415,6 +416,58 @@ export type ReplayResponse = z.infer<typeof ReplayResponseSchema>;
 /* -------------------------------------------------------------------------- */
 
 export const RewardTypeSchema = z.enum(REWARD_TYPES);
+
+/* -------------------------------------------------------------------------- */
+/* 征战关卡目录（只读配置投影，单一数据源为服务端加载的 stages 表）               */
+/* -------------------------------------------------------------------------- */
+
+export const CampaignStageEnemySchema = z.object({
+  /** 敌方武将模板 ID（heroes 表主键），前端据此映射头像与阵营配色 */
+  heroId: z.string().min(1),
+  name: z.string().min(1),
+  title: z.string().min(1),
+  faction: z.string().min(1),
+  heroClass: z.string().min(1),
+  quality: z.string().min(1),
+  level: z.number().int().min(1),
+  star: z.number().int().min(1),
+  /** 九宫格坐标：slot = rank * 3 + lane（0..8） */
+  slot: SlotSchema,
+});
+export type CampaignStageEnemy = z.infer<typeof CampaignStageEnemySchema>;
+
+export const CampaignStageSchema = z.object({
+  stageId: z.string().min(1),
+  chapter: z.number().int().min(1),
+  chapterName: z.string().min(1),
+  index: z.number().int().min(1),
+  name: z.string().min(1),
+  difficulty: z.enum(STAGE_DIFFICULTIES),
+  recommendedPower: z.number().int().min(0),
+  staminaCost: z.number().int().min(0),
+  description: z.string(),
+  unlockAfter: z.string().min(1).nullable(),
+  enemies: z.array(CampaignStageEnemySchema).min(1).max(9),
+  firstClearRewards: RewardListSchema,
+  normalRewards: RewardListSchema,
+});
+export type CampaignStage = z.infer<typeof CampaignStageSchema>;
+
+export const CampaignChapterSchema = z.object({
+  chapter: z.number().int().min(1),
+  chapterName: z.string().min(1),
+  stages: z.array(CampaignStageSchema).min(1),
+});
+export type CampaignChapter = z.infer<typeof CampaignChapterSchema>;
+
+export const CampaignStagesResponseSchema = z.object({
+  /** 当前服务端配置表来源目录名（seed / extracted） */
+  source: z.string().min(1),
+  chapters: z.array(CampaignChapterSchema).min(1),
+  /** 按 chapter、index 升序展开的全量关卡 */
+  stages: z.array(CampaignStageSchema).min(1),
+});
+export type CampaignStagesResponse = z.infer<typeof CampaignStagesResponseSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* WebSocket 协议                                                              */

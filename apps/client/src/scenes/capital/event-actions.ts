@@ -1,5 +1,6 @@
 import type { CityEventState, CityEventType } from '@js/shared';
 import { formatRewards } from '../../lib/format';
+import { useCampaignStore } from '../../stores/campaign-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { isDragGestureActive } from './CameraRig';
@@ -21,6 +22,16 @@ export async function interactWithCityEvent(event: CityEventState): Promise<void
   const response = await usePlayerStore.getState().interactEvent(event.id);
   if (!response) return;
   const ui = useUiStore.getState();
+  // 灵兽来袭：权威服务端已演算完成，直接接入与征战相同的 3D 战场播放器（不再弹旧版文字战报）。
+  if (event.eventType === 'BEAST' && response.battleReport) {
+    const entered = useCampaignStore.getState().startBeastBattle(event, response);
+    if (entered) {
+      if (response.rewards.length > 0) {
+        ui.pushToast({ tone: 'reward', title: '战利品已入库', message: formatRewards(response.rewards) });
+      }
+      return;
+    }
+  }
   ui.openModal({ type: 'event', result: response });
   if (response.rewards.length > 0) {
     ui.pushToast({ tone: 'reward', title: '战利品已入库', message: formatRewards(response.rewards) });

@@ -5,6 +5,7 @@ import { useUiStore } from '../../stores/ui-store';
 import type { ModalEntry } from '../../stores/ui-store';
 import { AuthModal } from '../panels/AuthModal';
 import { BuildingModal } from '../panels/BuildingModal';
+import { CampaignPanel } from '../panels/CampaignPanel';
 import { CheckinModal } from '../panels/CheckinModal';
 import { EventResultModal } from '../panels/EventResultModal';
 import { HeroStagePanel } from '../panels/HeroStagePanel';
@@ -18,6 +19,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   checkin: 'max-w-[460px]',
   quality: 'max-w-[460px]',
   'hero-stage': 'max-w-none',
+  campaign: 'max-w-none',
   soon: 'max-w-[460px]',
 };
 
@@ -35,6 +37,8 @@ function getModalLabel(entry: ModalEntry): string {
       return '画质设置';
     case 'hero-stage':
       return '武将总览';
+    case 'campaign':
+      return '征战天下';
     case 'soon':
       return entry.title || '即将开放';
   }
@@ -54,6 +58,8 @@ function renderModalContent(entry: ModalEntry) {
       return <QualityModal />;
     case 'hero-stage':
       return <HeroStagePanel initialTemplateId={entry.initialTemplateId} />;
+    case 'campaign':
+      return <CampaignPanel />;
     case 'soon':
       return <SoonModal title={entry.title} detail={entry.detail} />;
   }
@@ -75,7 +81,7 @@ export function ModalHost() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [active, closeModal]);
 
-  const isFullscreen = active?.type === 'hero-stage';
+  const isFullscreen = active?.type === 'hero-stage' || active?.type === 'campaign';
 
   return (
     <AnimatePresence mode="wait">

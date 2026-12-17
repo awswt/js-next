@@ -5,9 +5,11 @@ import { SceneErrorBoundary } from './components/SceneErrorBoundary';
 import { GameSocket } from './net/ws';
 import { CapitalScene } from './scenes/capital/CapitalScene';
 import { useAuthStore } from './stores/auth-store';
+import { useCampaignStore } from './stores/campaign-store';
 import { usePlayerStore } from './stores/player-store';
 import { useUiStore } from './stores/ui-store';
 import { HudRoot } from './ui/hud/HudRoot';
+import { BattleOverlay } from './ui/overlays/BattleOverlay';
 import { LoadingOverlay } from './ui/overlays/LoadingOverlay';
 import { ModalHost } from './ui/overlays/ModalHost';
 import { ToastViewport } from './ui/overlays/ToastViewport';
@@ -30,6 +32,15 @@ export function App({ sharedVersion }: AppProps) {
   const [assetsReady, setAssetsReady] = useState(false);
   const socketRef = useRef<GameSocket | null>(null);
   const wasAuthenticatedRef = useRef(isAuthenticated);
+  const activeScene = useUiStore((state) => state.activeScene);
+  const hasBattleSession = useCampaignStore((state) => state.session !== null);
+
+  // 刷新页面后若持久化的场景是 battle 但内存中已无战报会话，回落到主城。
+  useEffect(() => {
+    if (activeScene === 'battle' && !hasBattleSession) {
+      useUiStore.getState().setScene('capital');
+    }
+  }, [activeScene, hasBattleSession]);
 
   // 首屏：预读资产清单、兜底加载超时、未登录时自动弹出入籍/游客开局面板。
   useEffect(() => {
@@ -67,6 +78,8 @@ export function App({ sharedVersion }: AppProps) {
     wasAuthenticatedRef.current = isAuthenticated;
     if (!isAuthenticated && wasAuthenticated) {
       const ui = useUiStore.getState();
+      useCampaignStore.getState().reset();
+      ui.setScene('capital');
       if (!ui.modalStack.some((entry) => entry.type === 'auth')) {
         ui.openModal({ type: 'auth' });
       }
@@ -122,12 +135,24 @@ export function App({ sharedVersion }: AppProps) {
     >
       <div className="absolute inset-0 z-0">
         <SceneErrorBoundary onReset={handleSceneReset} onError={() => setSceneReady(true)}>
-          <CapitalScene onReady={() => setSceneReady(true)} />
+          {activeScene === 'capital' ? (
+            <div className="h-full w-full">
+              <CapitalScene onReady={() => setSceneReady(true)} />
+            </div>
+          ) : null}
         </SceneErrorBoundary>
       </div>
 
       <HudRoot />
       <ModalHost />
+      {activeScene === 'battle' && hasBattleSession ? (
+        <div className="fixed inset-0 z-50">
+          {/* 战斗舞台是独立 Canvas：与主城一样用 SceneErrorBoundary 兜底渲染异常与 webglcontextlost */}
+          <SceneErrorBoundary variant="battle">
+            <BattleOverlay />
+          </SceneErrorBoundary>
+        </div>
+      ) : null}
       <ToastViewport />
       <LoadingOverlay
         visible={!sceneReady || !assetsReady}
