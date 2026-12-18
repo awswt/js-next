@@ -1,9 +1,14 @@
+import { useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { LoaderCircle, Sprout, UserPlus } from 'lucide-react';
+import { Flame, Gem, Gift, LoaderCircle, Sparkles, UserPlus } from 'lucide-react';
+import { CITY_EVENT_TYPE_LABELS } from '@js/shared';
+import { interactWithCityEvent } from '../../scenes/capital/event-actions';
+import { EVENT_VISUALS } from '../../scenes/capital/CityEventNode';
 import { useAuthStore } from '../../stores/auth-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
-import { FOCUS_RING, TOUCH_TARGET } from '../lib/styles';
+import { formatCompactNumber } from '../../lib/format';
+import { FOCUS_RING } from '../lib/styles';
 import { BottomNavBar } from './BottomNavBar';
 import { NextUnlockCard } from './NextUnlockCard';
 import { QualityMenu } from './QualityMenu';
@@ -12,11 +17,28 @@ import { TopResourceBar } from './TopResourceBar';
 export function HudRoot() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const authStatus = useAuthStore((state) => state.status);
+  const snapshot = usePlayerStore((state) => state.snapshot);
   const collectAll = usePlayerStore((state) => state.collectAll);
   const collecting = usePlayerStore((state) => Boolean(state.pendingActions['collect:all']));
   const openModal = useUiStore((state) => state.openModal);
 
   const authLoading = authStatus === 'loading';
+
+  const pendingTotal = useMemo(() => {
+    let total = 0;
+    for (const b of snapshot?.buildings ?? []) {
+      if (b.isUpgrading) continue;
+      for (const amount of Object.values(b.pendingProduction)) {
+        if (Number.isFinite(amount) && amount > 0) total += Math.floor(amount);
+      }
+    }
+    return total;
+  }, [snapshot?.buildings]);
+
+  const activeEvents = useMemo(
+    () => (snapshot?.events ?? []).filter((ev) => ev.status === 'ACTIVE').slice(0, 3),
+    [snapshot?.events],
+  );
 
   const handleCollect = () => {
     if (collecting) return;
@@ -29,77 +51,88 @@ export function HudRoot() {
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20 hud-safe">
-      <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex h-full w-full flex-col justify-between p-2 sm:p-3">
+        {/* 顶部通栏：主公头像 + 合并资源条 + 静音/设置 */}
         <motion.div
-          initial={{ opacity: 0, y: -10 }}
+          initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-          className="flex shrink-0 items-start gap-1.5 px-2.5 pt-2 sm:gap-2.5 sm:px-4 sm:pt-3"
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          className="flex shrink-0 items-center gap-1.5 sm:gap-2"
         >
           <TopResourceBar />
           <QualityMenu />
         </motion.div>
 
-        <motion.div
-          initial={{ opacity: 0, x: -10 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.24, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-          className="mt-2 shrink-0 px-2.5 sm:mt-2.5 sm:px-4"
-        >
+        {/* 中段：左贴边任务条 + 右贴边快捷奇遇事件，中心 75% 空间完整留给 3D 仙城 */}
+        <div className="flex min-h-0 flex-1 items-start justify-between pt-1.5 sm:pt-2">
           <NextUnlockCard />
-        </motion.div>
 
-        <div className="min-h-0 flex-1" aria-hidden="true" />
+          {activeEvents.length > 0 ? (
+            <div className="flex flex-col items-end gap-1.5" aria-label="城中奇遇">
+              {activeEvents.map((ev) => {
+                const visual = EVENT_VISUALS[ev.eventType];
+                const Icon =
+                  ev.eventType === 'TREASURE' ? Gift : ev.eventType === 'ORE' ? Gem : Flame;
+                return (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    onClick={() => void interactWithCityEvent(ev)}
+                    className={`game-glass pointer-events-auto flex h-7 items-center gap-1.5 rounded-md px-2 text-[10px] font-semibold text-mist-100 transition-[border-color,transform] duration-150 hover:border-gold-200/70 active:scale-95 ${FOCUS_RING}`}
+                    style={{ borderRightWidth: 2, borderRightColor: visual.accent }}
+                  >
+                    <Icon size={12} style={{ color: visual.accent }} aria-hidden="true" />
+                    <span>{CITY_EVENT_TYPE_LABELS[ev.eventType]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
 
-        {!isAuthenticated ? (
-          <div className="flex shrink-0 justify-center px-2 pb-2">
+        {/* 底部栏：未入籍提示 + 居中紧凑底栏 + 右下角一键收取 */}
+        <div className="relative flex shrink-0 items-end justify-center">
+          {!isAuthenticated ? (
             <button
               type="button"
               onClick={() => openModal({ type: 'auth' })}
               disabled={authLoading}
-              aria-busy={authLoading}
-              className={`gold-cta pointer-events-auto inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold tracking-wide disabled:cursor-wait disabled:opacity-70 ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97]`}
+              className={`gold-cta pointer-events-auto absolute bottom-[calc(100%_+_6px)] inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-xs font-bold active:scale-95 disabled:opacity-65 ${FOCUS_RING}`}
             >
               {authLoading ? (
-                <LoaderCircle size={17} strokeWidth={2} aria-hidden="true" className="animate-spin" />
+                <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
               ) : (
-                <UserPlus size={17} strokeWidth={2} aria-hidden="true" />
+                <UserPlus size={14} aria-hidden="true" />
               )}
-              <span>{authLoading ? '入籍中…' : '游客一键开局 / 入籍'}</span>
+              <span>{authLoading ? '入籍中…' : '快速开局 / 登录'}</span>
             </button>
-          </div>
-        ) : null}
+          ) : null}
 
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.24, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-          className="relative flex shrink-0 items-center justify-center px-2.5 pb-2 sm:pb-3.5"
-        >
           <BottomNavBar />
+
           <button
             type="button"
             onClick={handleCollect}
             disabled={collecting || (!isAuthenticated && authLoading)}
             aria-busy={collecting}
-            aria-label={collecting ? '正在收取全部建筑产出' : '一键收菜'}
-            className={`gold-cta pointer-events-auto absolute bottom-[calc(100%_+_8px)] right-2.5 inline-flex items-center gap-2 rounded-full px-4 py-2 disabled:cursor-wait disabled:opacity-75 sm:right-5 sm:px-5 ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96]`}
+            aria-label={collecting ? '正在收取全部产出' : '一键收取灵脉产出'}
+            className={`pointer-events-auto absolute bottom-0 right-0 flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-bold transition-[transform,filter] duration-150 active:scale-95 disabled:opacity-60 sm:h-10 sm:px-3.5 sm:text-xs ${
+              pendingTotal > 0 ? 'gold-cta text-[#2b1e0d]' : 'game-glass text-gold-200'
+            } ${FOCUS_RING}`}
           >
             {collecting ? (
-              <LoaderCircle size={17} strokeWidth={2.2} aria-hidden="true" className="animate-spin" />
+              <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
             ) : (
-              <Sprout size={17} strokeWidth={2.2} aria-hidden="true" />
+              <Sparkles size={14} strokeWidth={2.2} aria-hidden="true" />
             )}
-            <span className="flex flex-col items-start leading-none">
-              <span className="text-xs font-bold tracking-wide sm:text-sm">
-                {collecting ? '收取中' : '一键收菜'}
+            <span>{collecting ? '收取中' : '收取'}</span>
+            {pendingTotal > 0 ? (
+              <span className="tabular rounded bg-ink-950/20 px-1 text-[10px] font-extrabold">
+                +{formatCompactNumber(pendingTotal)}
               </span>
-              <span className="mt-0.5 text-[10px] font-medium text-[#523d1f]">
-                {isAuthenticated ? '收齐灵脉产出' : '入籍后可用'}
-              </span>
-            </span>
+            ) : null}
           </button>
-        </motion.div>
+        </div>
       </div>
     </div>
   );

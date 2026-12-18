@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { FOCUS_RING, TOUCH_TARGET } from '../lib/styles';
+import { FOCUS_RING } from '../lib/styles';
 
 export function ModalCloseButton({
   onClick,
@@ -16,9 +16,9 @@ export function ModalCloseButton({
       onClick={() => onClick()}
       aria-label={label}
       title={label}
-      className={`pointer-events-auto inline-flex shrink-0 items-center justify-center rounded-full border border-gold-300/45 bg-ink-900/75 text-gold-200 shadow-[0_4px_14px_rgba(9,16,32,0.38)] transition-[transform,background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold-300/80 hover:bg-ink-800/90 active:scale-95 ${TOUCH_TARGET} ${FOCUS_RING}`}
+      className={`pointer-events-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-gold-300/45 bg-ink-900/80 text-gold-200 transition-[transform,background-color,border-color] duration-150 hover:border-gold-300/85 hover:bg-ink-800/90 active:scale-95 sm:h-8 sm:w-8 ${FOCUS_RING}`}
     >
-      <X size={19} strokeWidth={2.2} aria-hidden="true" />
+      <X size={15} strokeWidth={2.4} aria-hidden="true" />
     </button>
   );
 }

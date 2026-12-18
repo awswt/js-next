@@ -190,15 +190,17 @@ export function AuthModal() {
           <section aria-label="当前账号" className="rounded-2xl border border-gold-300/25 bg-ink-950/40 p-3">
             <div className="flex items-center gap-3">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-gold-200/85 bg-ink-800 font-display text-lg font-semibold text-gold-200">
-                <img
-                  src={AUTH_AVATAR}
-                  alt=""
-                  draggable={false}
-                  className="h-full w-full object-cover object-top"
-                  onError={(event) => {
-                    event.currentTarget.style.display = 'none';
-                  }}
-                />
+                {AUTH_AVATAR ? (
+                  <img
+                    src={AUTH_AVATAR}
+                    alt=""
+                    draggable={false}
+                    className="h-full w-full object-cover object-top"
+                    onError={(event) => {
+                      event.currentTarget.style.display = 'none';
+                    }}
+                  />
+                ) : null}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

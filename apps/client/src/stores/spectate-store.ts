@@ -18,7 +18,7 @@ export interface SpectateStoreState {
 export const useSpectateStore = create<SpectateStoreState>()((set) => ({
   session: null,
   open: (session) => {
-    useBattleStore.getState().start(session.report);
+    useBattleStore.getState().start(session.report, { templateByUnitId: session.templateByUnitId });
     set({ session });
   },
   close: () => {

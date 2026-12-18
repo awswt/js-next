@@ -1,8 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { HeroState } from '@js/shared';
 import {
   ASCENSION_TIERS,
   HERO_VISUAL_CATALOG,
+  TRANSITION_13_ART_IDS,
   buildHeroDisplayList,
   getFactionTheme,
   getHeroAvatarUrl,
@@ -11,6 +14,26 @@ import {
   getHeroPortraitUrlForTier,
   getUnlockedAscensionTier,
 } from '../assets/hero-visuals';
+import { BUILT_HERO_GLB_IDS, getHeroGlbAssetId } from '../scenes/battle/hero3d/HeroGlbCache';
+
+const CLIENT_SRC_DIR = path.resolve(__dirname, '..');
+const DESIGN_CARDS_PATH = path.resolve(
+  CLIENT_SRC_DIR,
+  '../../../data/tables/seed/hero-design-cards.json',
+);
+
+function walkSourceFiles(dir: string, out: string[] = []): string[] {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === '__tests__' || entry.name === 'node_modules') continue;
+      walkSourceFiles(full, out);
+    } else if (/\.(ts|tsx|css)$/.test(entry.name)) {
+      out.push(full);
+    }
+  }
+  return out;
+}
 
 function makeOwnedHero(overrides: Partial<HeroState>): HeroState {
   return {
@@ -45,17 +68,112 @@ function makeOwnedHero(overrides: Partial<HeroState>): HeroState {
   };
 }
 
-describe('hero-visuals', () => {
-  it('覆盖全部 13 位核心种子武将并解析规范二次元 WebP 路径', () => {
-    expect(HERO_VISUAL_CATALOG).toHaveLength(13);
-    expect(getHeroPortraitUrl('hero_main')).toBe('/anime-heroes/portraits/hero_main.webp');
-    expect(getHeroAvatarUrl('hero_zhaoyun')).toBe('/anime-heroes/avatars/hero_zhaoyun.webp');
-    expect(getHeroCutinUrl('hero_diaochan')).toBe('/anime-heroes/cutins/hero_diaochan.webp');
-    // 未知 ID 自动平滑回退主角，避免裂图
-    expect(getHeroPortraitUrl('unknown_id')).toBe('/anime-heroes/portraits/hero_main.webp');
+describe('hero-visuals (F-01 & F-02 anti-borrowing)', () => {
+  it('覆盖全量 395 名武将并绑定 hero-design-cards.json 权威字段（零正则猜性别）', () => {
+    expect(HERO_VISUAL_CATALOG).toHaveLength(395);
+
+    const heroVisualsSource = fs.readFileSync(
+      path.join(CLIENT_SRC_DIR, 'assets/hero-visuals.ts'),
+      'utf8',
+    );
+    expect(heroVisualsSource).not.toContain('FEMALE_HINT_RE');
+    expect(heroVisualsSource).not.toContain('resolveArtKey');
+    expect(heroVisualsSource).not.toContain('artHueRotate');
+
+    const rawCards = JSON.parse(fs.readFileSync(DESIGN_CARDS_PATH, 'utf8')) as Array<{
+      heroId: string;
+      genderProfile: string;
+      weaponFamily: string;
+      quality: string;
+      faction: string;
+      silhouetteHook: string;
+    }>;
+    const cardById = new Map(rawCards.map((c) => [c.heroId, c]));
+    expect(rawCards).toHaveLength(395);
+
+    for (const entry of HERO_VISUAL_CATALOG) {
+      const card = cardById.get(entry.templateId);
+      expect(card).toBeDefined();
+      expect(entry.genderProfile).toBe(card!.genderProfile);
+      expect(entry.weaponFamily).toBe(card!.weaponFamily);
+      expect(entry.quality).toBe(card!.quality);
+      expect(entry.faction).toBe(card!.faction);
+      expect(entry.silhouetteHook).toBe(card!.silhouetteHook);
+    }
   });
 
-  it('合并已拥有武将并按主角首位、已拥有优先排序，同时动态接纳扩展武将', () => {
+  it('全量 395 名武将零跨武将立绘/头像/特写借图，未落盘武将严格返回 null', () => {
+    const seenPortraits = new Set<string>();
+    const seenAvatars = new Set<string>();
+    const seenCutins = new Set<string>();
+    let producedCount = 0;
+    let unproducedCount = 0;
+
+    for (const entry of HERO_VISUAL_CATALOG) {
+      const portrait = getHeroPortraitUrl(entry.templateId);
+      const avatar = getHeroAvatarUrl(entry.templateId);
+      const cutin = getHeroCutinUrl(entry.templateId);
+
+      if (TRANSITION_13_ART_IDS.has(entry.templateId)) {
+        producedCount += 1;
+        expect(entry.hasPortrait).toBe(true);
+        expect(portrait).toBe(`/anime-heroes/portraits/${entry.templateId}.webp`);
+        expect(avatar).toBe(`/anime-heroes/avatars/${entry.templateId}.webp`);
+        expect(cutin).toBe(`/anime-heroes/cutins/${entry.templateId}.webp`);
+        expect(seenPortraits.has(portrait!)).toBe(false);
+        expect(seenAvatars.has(avatar!)).toBe(false);
+        expect(seenCutins.has(cutin!)).toBe(false);
+        seenPortraits.add(portrait!);
+        seenAvatars.add(avatar!);
+        seenCutins.add(cutin!);
+      } else {
+        unproducedCount += 1;
+        expect(entry.hasPortrait).toBe(false);
+        expect(portrait).toBeNull();
+        expect(avatar).toBeNull();
+        expect(cutin).toBeNull();
+        expect(getHeroPortraitUrlForTier(entry.templateId, 1)).toBeNull();
+        expect(getHeroPortraitUrlForTier(entry.templateId, 2)).toBeNull();
+        expect(getHeroPortraitUrlForTier(entry.templateId, 3)).toBeNull();
+      }
+    }
+
+    expect(producedCount).toBe(13);
+    expect(unproducedCount).toBe(382);
+    // 未知 ID 严禁回退 hero_main
+    expect(getHeroPortraitUrl('unknown_id')).toBeNull();
+    expect(getHeroAvatarUrl('unknown_id')).toBeNull();
+    expect(getHeroCutinUrl('unknown_id')).toBeNull();
+  });
+
+  it('apps/client/src 源码中零 hue-rotate 与零 artHueRotate', () => {
+    const files = walkSourceFiles(CLIENT_SRC_DIR);
+    const violations: string[] = [];
+    for (const file of files) {
+      const content = fs.readFileSync(file, 'utf8');
+      if (content.includes('hue-rotate') || content.includes('artHueRotate')) {
+        violations.push(path.relative(CLIENT_SRC_DIR, file));
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('HeroGlbCache.getHeroGlbAssetId 严禁为非 hero_main 武将回退 hero_main', () => {
+    expect(getHeroGlbAssetId('hero_main')).toBe('hero_main');
+    for (const entry of HERO_VISUAL_CATALOG) {
+      const assetId = getHeroGlbAssetId(entry.templateId);
+      if (BUILT_HERO_GLB_IDS.has(entry.templateId)) {
+        expect(assetId).toBe(entry.templateId);
+      } else {
+        expect(assetId).toBeNull();
+        expect(assetId).not.toBe('hero_main');
+      }
+    }
+    expect(getHeroGlbAssetId('hero_gen_2')).toBeNull();
+    expect(getHeroGlbAssetId('unknown_hero_999')).toBeNull();
+  });
+
+  it('合并已拥有武将并按主角首位、已拥有优先排序，同时动态接纳扩展武将且不借图', () => {
     const owned: HeroState[] = [
       makeOwnedHero({
         id: 'h-zy',
@@ -70,26 +188,45 @@ describe('hero-visuals', () => {
         templateId: 'hero_gen_2',
         name: '哪吒',
         title: '莲花太子',
-        faction: 'WU',
+        faction: 'SHEN',
         heroClass: 'WARRIOR',
         isMainHero: false,
         level: 22,
+      }),
+      makeOwnedHero({
+        id: 'h-custom',
+        templateId: 'hero_custom_999',
+        name: '神秘仙将',
+        title: '云海客',
+        faction: 'SHEN',
+        heroClass: 'STRATEGIST',
+        isMainHero: false,
+        level: 30,
       }),
       makeOwnedHero({ id: 'h-main', templateId: 'hero_main', level: 20 }),
     ];
 
     const list = buildHeroDisplayList(owned);
-    expect(list).toHaveLength(14);
+    expect(list).toHaveLength(HERO_VISUAL_CATALOG.length + 1);
     expect(list[0]?.templateId).toBe('hero_main');
     expect(list[0]?.owned).toBe(true);
     expect(list[0]?.level).toBe(20);
-    // 已拥有的扩展武将（哪吒）也能动态接入且保留真实等级
+    expect(list[0]?.portraitUrl).toBe('/anime-heroes/portraits/hero_main.webp');
+
     const nezha = list.find((item) => item.templateId === 'hero_gen_2');
     expect(nezha).toBeDefined();
     expect(nezha?.owned).toBe(true);
     expect(nezha?.level).toBe(22);
     expect(nezha?.catalog.name).toBe('哪吒');
-    expect(nezha?.portraitUrl).toMatch(/^\/anime-heroes\/portraits\/hero_.*\.webp$/);
+    expect(nezha?.hasPortrait).toBe(false);
+    expect(nezha?.portraitUrl).toBeNull();
+    expect(nezha?.avatarUrl).toBeNull();
+
+    const custom = list.find((item) => item.templateId === 'hero_custom_999');
+    expect(custom?.owned).toBe(true);
+    expect(custom?.level).toBe(30);
+    expect(custom?.portraitUrl).toBeNull();
+    expect(custom?.avatarUrl).toBeNull();
   });
 
   it('五大阵营均返回完整的星穹渐变与粒子配色', () => {

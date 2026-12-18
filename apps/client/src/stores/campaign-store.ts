@@ -193,7 +193,7 @@ export const useCampaignStore = create<CampaignState>()((set, get) => ({
           templateByUnitId,
         },
       });
-      useBattleStore.getState().start(report);
+      useBattleStore.getState().start(report, { templateByUnitId });
       // 进入战斗场景：先清空弹窗栈，避免回城时残留旧面板
       const ui = useUiStore.getState();
       ui.closeAllModals();
@@ -294,7 +294,7 @@ export const useCampaignStore = create<CampaignState>()((set, get) => ({
           templateByUnitId,
         },
       });
-      useBattleStore.getState().start(replay.report);
+      useBattleStore.getState().start(replay.report, { templateByUnitId });
       const ui = useUiStore.getState();
       ui.closeAllModals();
       ui.setScene('battle');

@@ -35,7 +35,6 @@ notes/
 
 # --- 4. 原版资产、转换后媒体资源与本地存档数据库 ---
 raw_assets/
-apps/client/public/assets/
 apps/server/data/*.db
 apps/server/data/*.db-shm
 apps/server/data/*.db-wal
@@ -52,6 +51,9 @@ apps/server/data/*.db-wal
 *.glb
 *.gltf
 *.ktx2
+!apps/client/public/assets/**/*.glb
+!apps/client/public/assets/**/*.gltf
+!apps/client/public/assets/**/*.ktx2
 
 # --- 5. Python 提取工具虚拟环境 ---
 .venv/

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactElement } from 'react';
 import { Canvas, useFrame, useThree, type GLProps, type RootState } from '@react-three/fiber';
+import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
   DoubleSide,
   InstancedMesh,
   MeshBasicMaterial,
+  PerspectiveCamera,
+  Vector3,
 } from 'three';
 import type { BattleReport } from '@js/shared';
 import { disposeObject3D } from '../../assets/asset-registry';
@@ -22,6 +25,7 @@ import {
 import { BattleArena } from './BattleArena';
 import { BattleUnitNode, type PlaybackClockState } from './BattleUnitNode';
 import { BattleVfxLayer } from './BattleVfxLayer';
+import { BattleTelegraphLayer } from './vfx/BattleTelegraphLayer';
 
 export interface BattleStageProps {
   /** 权威战报（只读回放数据源） */
@@ -42,9 +46,9 @@ const QUALITY_DPR: Record<QualityLevel, [number, number]> = {
   saver: [1, 1],
 };
 
-const BASE_CAMERA_POS = [-1.25, 11.1, 13.4] as const;
-const BASE_CAMERA_TARGET = [0.15, 0.85, -0.1] as const;
-const CAMERA_FOV = 42;
+const BASE_CAMERA_POS = [-0.35, 9.7, 12.6] as const;
+const BASE_CAMERA_TARGET = [0.0, 0.95, -0.1] as const;
+const CAMERA_FOV = 41;
 
 const createBattleRenderer: GLProps = (defaultProps) => {
   const canvas = defaultProps.canvas;
@@ -57,47 +61,108 @@ const createBattleRenderer: GLProps = (defaultProps) => {
 };
 
 /**
- * 战场镜头与自适应视口控制器：
- * - 根据宽高比动态补偿推拉距离，保证桌面宽屏与移动竖/横屏均完整框入双方 3×3 九宫格
- * - 响应暴击与绝技产生的轻量 Trauma Shake，并在毫秒内阻尼收敛归零
+ * 战场动态电影运镜控制器：
+ * - 低俯角英雄构图 + 自适应宽高比框入双方九宫格；
+ * - 绝技释放时蓄力推近特写施法者、爆发期猛然拉回俯瞰全景并叠加 FOV Punch + Trauma 震屏；
+ * - 普攻命中时叠加轻度推镜与冲击震屏，彻底告别僵硬定机位。
  */
-function BattleCameraController({ traumaRef }: { traumaRef: MutableRefObject<number> }) {
+function BattleCameraController({
+  traumaRef,
+  clockRef,
+}: {
+  traumaRef: MutableRefObject<number>;
+  clockRef: MutableRefObject<PlaybackClockState>;
+}) {
   const { camera, size } = useThree();
+  const smoothPos = useMemo(() => new Vector3(BASE_CAMERA_POS[0], BASE_CAMERA_POS[1], BASE_CAMERA_POS[2]), []);
+  const smoothTarget = useMemo(() => new Vector3(BASE_CAMERA_TARGET[0], BASE_CAMERA_TARGET[1], BASE_CAMERA_TARGET[2]), []);
+  const desiredPos = useMemo(() => new Vector3(), []);
+  const desiredTarget = useMemo(() => new Vector3(), []);
 
   useLayoutEffect(() => {
     const aspect = size.width / Math.max(1, size.height);
-    const distanceScale = aspect < 1.48 ? Math.min(1.85, 1.48 / Math.max(0.62, aspect)) : 1.0;
-    camera.position.set(
+    const distanceScale = aspect < 1.55 ? Math.min(1.65, 1.55 / Math.max(0.68, aspect)) : 1.0;
+    smoothPos.set(
       BASE_CAMERA_POS[0] * distanceScale,
       BASE_CAMERA_POS[1] * distanceScale,
       BASE_CAMERA_POS[2] * distanceScale,
     );
-    camera.lookAt(BASE_CAMERA_TARGET[0], BASE_CAMERA_TARGET[1], BASE_CAMERA_TARGET[2]);
-  }, [camera, size.width, size.height]);
+    smoothTarget.set(BASE_CAMERA_TARGET[0], BASE_CAMERA_TARGET[1], BASE_CAMERA_TARGET[2]);
+    camera.position.copy(smoothPos);
+    camera.lookAt(smoothTarget);
+  }, [camera, size.width, size.height, smoothPos, smoothTarget]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
     const aspect = size.width / Math.max(1, size.height);
-    const distanceScale = aspect < 1.48 ? Math.min(1.85, 1.48 / Math.max(0.62, aspect)) : 1.0;
+    const distanceScale = aspect < 1.55 ? Math.min(1.65, 1.55 / Math.max(0.68, aspect)) : 1.0;
 
     let shakeX = 0;
     let shakeY = 0;
+    let fovPunch = 0;
     if (traumaRef.current > 0.002) {
       const power = traumaRef.current;
-      const seed = state.clock.elapsedTime * 52;
-      shakeX = Math.sin(seed * 1.7) * power;
-      shakeY = Math.cos(seed * 2.3) * power * 0.75;
-      traumaRef.current = Math.max(0, power - dt * 1.35);
+      const seed = state.clock.elapsedTime * 58;
+      shakeX = Math.sin(seed * 1.7) * power * 0.85;
+      shakeY = Math.cos(seed * 2.3) * power * 0.68;
+      fovPunch = power * 4.5;
+      traumaRef.current = Math.max(0, power - dt * 1.45);
     } else {
       traumaRef.current = 0;
     }
 
-    camera.position.set(
-      BASE_CAMERA_POS[0] * distanceScale + shakeX,
-      BASE_CAMERA_POS[1] * distanceScale + shakeY,
+    const clock = clockRef.current;
+    const action = clock.activeAction;
+    const age = clock.age;
+
+    desiredPos.set(
+      BASE_CAMERA_POS[0] * distanceScale,
+      BASE_CAMERA_POS[1] * distanceScale,
       BASE_CAMERA_POS[2] * distanceScale,
     );
-    camera.lookAt(BASE_CAMERA_TARGET[0], BASE_CAMERA_TARGET[1], BASE_CAMERA_TARGET[2]);
+    desiredTarget.set(BASE_CAMERA_TARGET[0], BASE_CAMERA_TARGET[1], BASE_CAMERA_TARGET[2]);
+
+    if (action && action.actionType === 'ULTIMATE_SKILL') {
+      const actorPos = clock.unitPositions[action.actorId];
+      if (actorPos && age < 0.34) {
+        desiredPos.set(
+          actorPos[0] * 0.52,
+          (BASE_CAMERA_POS[1] - 2.1) * distanceScale,
+          (BASE_CAMERA_POS[2] - 2.8) * distanceScale,
+        );
+        desiredTarget.set(actorPos[0] * 0.55, 1.55, actorPos[2] * 0.4);
+        fovPunch -= 3.2;
+      } else if (age < 0.72) {
+        desiredPos.set(
+          BASE_CAMERA_POS[0] * distanceScale,
+          (BASE_CAMERA_POS[1] + 0.5) * distanceScale,
+          (BASE_CAMERA_POS[2] + 0.6) * distanceScale,
+        );
+        fovPunch += 2.2;
+      }
+    } else if (action && action.actionType === 'NORMAL_ATTACK' && age < 0.42) {
+      const firstTarget = action.targetIds[0] ? clock.unitPositions[action.targetIds[0]] : undefined;
+      if (firstTarget) {
+        desiredPos.x += firstTarget[0] * 0.12;
+        desiredPos.z -= 0.55;
+        desiredTarget.x += firstTarget[0] * 0.14;
+      }
+    }
+
+    const followSpeed = Math.min(1, dt * 7.5);
+    smoothPos.lerp(desiredPos, followSpeed);
+    smoothTarget.lerp(desiredTarget, followSpeed);
+
+    camera.position.set(smoothPos.x + shakeX, smoothPos.y + shakeY, smoothPos.z);
+    camera.lookAt(smoothTarget);
+
+    if (camera instanceof PerspectiveCamera) {
+      const nextFov = CAMERA_FOV + fovPunch;
+      if (Math.abs(camera.fov - nextFov) > 0.05) {
+        camera.fov += (nextFov - camera.fov) * Math.min(1, dt * 10);
+        camera.updateProjectionMatrix();
+      }
+    }
   });
 
   return null;
@@ -301,7 +366,7 @@ export function BattleStage({
         <BattleSceneDisposal geometries={sharedGeometries} textureManager={textureManager} />
         <FirstFrameNotifier onReady={onReady} />
         <ActionClockDriver clockRef={clockRef} />
-        <BattleCameraController traumaRef={traumaRef} />
+        <BattleCameraController traumaRef={traumaRef} clockRef={clockRef} />
 
         <color attach="background" args={['#14233f']} />
         <fog attach="fog" args={['#384e73', 28, 92]} />
@@ -344,11 +409,23 @@ export function BattleStage({
           })}
         </group>
 
+        <BattleTelegraphLayer clockRef={clockRef} />
         <BattleVfxLayer
           clockRef={clockRef}
           templateByUnitId={templateByUnitId}
           traumaRef={traumaRef}
         />
+
+        {quality !== 'saver' ? (
+          <EffectComposer multisampling={0}>
+            <Bloom
+              mipmapBlur
+              luminanceThreshold={1.15}
+              intensity={quality === 'ultra' ? 0.36 : 0.26}
+              radius={0.34}
+            />
+          </EffectComposer>
+        ) : null}
 
       </Canvas>
     </div>

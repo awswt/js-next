@@ -360,35 +360,69 @@
   text-shadow: 0 2px 10px rgba(2, 6, 23, 0.92), 0 1px 2px rgba(2, 6, 23, 0.9);
 }
 
-/* 立绘 Cut-in：绝技帧斜切入场（Phase 4/5 回放共用） */
+/* 立绘 Cut-in：绝技帧斜切疾入并在 720ms 后自动淡出让出 3D 大招爆发视野 */
 @keyframes battle-cutin-in {
-  from {
+  0% {
     opacity: 0;
-    transform: translateX(7%);
+    transform: translateX(8%) scale(1.02);
   }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes battle-cutin-art-in {
-  from {
-    opacity: 0;
-    transform: translateX(16%) scale(1.04);
-  }
-  to {
+  18% {
     opacity: 1;
     transform: translateX(0) scale(1);
+  }
+  72% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-6%) scale(0.98);
   }
 }
 
 .battle-cutin-enter {
-  animation: battle-cutin-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: battle-cutin-in 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .battle-cutin-art {
   animation: battle-cutin-art-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ===== 当代国潮 3D 手游视觉组件基座（低占地、锐利切角、1px 鎏金描边） ===== */
+.game-glass {
+  background: linear-gradient(155deg, rgba(16, 24, 42, 0.72) 0%, rgba(10, 16, 30, 0.84) 100%);
+  border: 1px solid rgba(242, 213, 143, 0.34);
+  box-shadow:
+    0 6px 20px rgba(6, 12, 26, 0.36),
+    inset 0 1px 0 rgba(255, 248, 224, 0.16);
+  backdrop-filter: blur(12px) saturate(135%);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+}
+
+.game-panel {
+  background:
+    radial-gradient(ellipse 75% 40% at 50% 0%, rgba(242, 213, 143, 0.1), transparent 62%),
+    linear-gradient(170deg, rgba(18, 26, 44, 0.96) 0%, rgba(10, 15, 28, 0.98) 100%);
+  border: 1px solid rgba(242, 213, 143, 0.32);
+  box-shadow:
+    0 18px 48px rgba(4, 9, 20, 0.62),
+    inset 0 1px 0 rgba(255, 246, 220, 0.16);
+}
+
+.game-chamfer {
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+
+.game-slash-tag {
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+
+/* 横屏紧凑手机视口适配（如 640×360 / 800×360 / 844×390） */
+@media (max-height: 460px) {
+  .mobile-compact-pad {
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+  }
 }
 
 /* ===== Phase 4 手机横屏短视口布阵自适应（P4-1 实机 E2E 修复） =====

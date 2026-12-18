@@ -193,45 +193,50 @@ export function BattleArena({
     const stone = applyCelShading(
       new MeshStandardMaterial({
         vertexColors: true,
-        roughness: 0.54,
-        metalness: 0.14,
-        envMapIntensity: 0.85,
+        color: '#20304d',
+        roughness: 0.42,
+        metalness: 0.28,
+        envMapIntensity: 1.05,
         bumpMap: textures?.palaceBump ?? null,
-        bumpScale: 0.025,
+        bumpScale: 0.035,
       }),
       {
-        shadowTint: '#4f73a8',
-        shadowLift: 0.1,
-        rimColor: '#ffe2aa',
-        rimPower: 3.1,
-        rimStrength: 0.35,
-        cacheKey: 'battle-arena-stone-v1',
+        shadowTint: '#162540',
+        shadowLift: 0.16,
+        rimColor: '#f5d27a',
+        rimPower: 2.8,
+        rimStrength: 0.42,
+        cacheKey: 'battle-arena-obsidian-v2',
       },
     );
 
     const rimGold = new MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.28,
-      metalness: 0.86,
-      emissive: new Color('#684110'),
-      emissiveIntensity: 0.34,
-      envMapIntensity: 1.25,
+      roughness: 0.24,
+      metalness: 0.9,
+      emissive: new Color('#9a681c'),
+      emissiveIntensity: 0.48,
+      envMapIntensity: 1.35,
     });
 
     const cliff = new MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.9,
-      metalness: 0.08,
+      roughness: 0.88,
+      metalness: 0.12,
       flatShading: true,
       bumpMap: textures?.cliffBump ?? null,
       bumpScale: 0.055,
     });
 
     const padBase = new MeshStandardMaterial({
-      color: '#253449',
-      roughness: 0.48,
-      metalness: 0.32,
-      envMapIntensity: 0.9,
+      color: '#1b2b48',
+      roughness: 0.36,
+      metalness: 0.45,
+      emissive: new Color('#13233d'),
+      emissiveIntensity: 0.32,
+      transparent: true,
+      opacity: 0.62,
+      envMapIntensity: 1.0,
     });
 
     const playerPadFrame = new MeshBasicMaterial({

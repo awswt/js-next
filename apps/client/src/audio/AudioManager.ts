@@ -1,11 +1,13 @@
 /**
- * 全局 Web Audio 管理器（单例）。
+ * 基于 goldfire/howler.js 的全局游戏音频管理器（单例）。
  *
- * - 全站唯一允许创建 AudioContext / 解码 / 播放音频的位置，组件不得自行 new Audio()。
- * - 首次用户手势前不创建上下文（满足浏览器自动播放策略）；之后按需恢复。
- * - BGM 使用独立循环 BufferSource + 包络 GainNode 交叉淡入淡出；SFX 走并发 BufferSource。
- * - 设置变更只调整 GainNode（无爆音斜坡），并持久化到 localStorage。
+ * - 严格使用 Howl / Howler 驱动 BGM 与 SFX：
+ *   - BGM 采用 WebAudio（html5: false）实现采样级无缝循环 + 3 层战斗分层（base / tension / release）+ Cut-in -6 dB duck（80ms 压低 / 250ms 恢复）；
+ *   - Stinger（stinger.victory / stinger.defeat）独立非循环播放并压低 BGM；
+ *   - SFX 采用 sfx_v2 预加载并发池 + rate() 音高微调 + 延迟节拍编排，支持 395 武将“起手 → 爆发 → 命中”三段音效；
+ * - 设置变更实时同步至 Howler 全局静音与各通道音量，并持久化到 localStorage。
  */
+import { Howl, Howler } from 'howler';
 import { resolveAssetUrl } from '../net/endpoints';
 import {
   clampVolume,
@@ -13,48 +15,56 @@ import {
   persistAudioSettings,
   type AudioSettings,
 } from './audio-settings';
-import { BGM_CATALOG, SFX_CATALOG, SFX_GAIN, type BgmTrack, type SfxName } from './cues';
+import {
+  BATTLE_BGM_LAYERS,
+  BGM_CATALOG,
+  SFX_CATALOG,
+  SFX_GAIN,
+  STINGER_CATALOG,
+  type BattleBgmLayer,
+  type BgmTrack,
+  type ScheduledSfxCue,
+  type SfxName,
+  type StingerTrack,
+} from './cues';
+
+export const CUTIN_DUCK_DB = -6;
+export const CUTIN_DUCK_GAIN = Math.pow(10, CUTIN_DUCK_DB / 20);
+export const CUTIN_DUCK_ATTACK_MS = 80;
+export const CUTIN_DUCK_RELEASE_MS = 250;
 
 export interface AudioSnapshot extends AudioSettings {
   unlocked: boolean;
   bgmTrack: BgmTrack | null;
-  /** 已解码并缓存成功的资源数（调试用） */
+  battleLayer: BattleBgmLayer;
+  bgmDucked: boolean;
+  /** 已创建并缓存的 Howl 音源数量（调试用） */
   decodedCount: number;
 }
 
-type AudioContextCtor = new () => AudioContext;
-type WindowWithWebkitAudio = Window & { AudioContext?: AudioContextCtor; webkitAudioContext?: AudioContextCtor };
-
-function getAudioContextCtor(): AudioContextCtor | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as WindowWithWebkitAudio;
-  return w.AudioContext ?? w.webkitAudioContext ?? null;
+export interface PlaySfxOptions {
+  delayMs?: number;
+  volumeScale?: number;
+  playbackRate?: number;
 }
 
 class AudioManager {
-  // 注意：字段顺序即生产构建（esbuild 会提升字段初始化）的真执行顺序。
-  // 首个 snapshot 依赖 settings/unlocked/currentTrack/buffers，必须全部先初始化，再声明 snapshot。
   private settings: AudioSettings = loadAudioSettings();
   private readonly listeners = new Set<() => void>();
-  private readonly buffers = new Map<string, AudioBuffer>();
-  private readonly pending = new Map<string, Promise<AudioBuffer | null>>();
-  private readonly failed = new Set<string>();
-  private ctx: AudioContext | null = null;
-  private masterGain: GainNode | null = null;
-  private bgmGain: GainNode | null = null;
-  private sfxGain: GainNode | null = null;
+  private readonly sfxHowls = new Map<SfxName, Howl>();
+  private readonly bgmHowls = new Map<BgmTrack, Howl>();
+  private readonly stingerHowls = new Map<StingerTrack, Howl>();
+  private readonly scheduledTimers = new Set<number>();
+  private duckReleaseTimer: number | null = null;
   private installed = false;
   private unlocked = false;
   private desiredTrack: BgmTrack | null = null;
   private currentTrack: BgmTrack | null = null;
-  private source: AudioBufferSourceNode | null = null;
-  private envelope: GainNode | null = null;
-  private playToken = 0;
-  private socketToken = 0;
-  private sfxToken = 0;
+  private currentBgmId: number | null = null;
+  private battleLayer: BattleBgmLayer = 'base';
+  private bgmDucked = false;
   private snapshot: AudioSnapshot = this.makeSnapshot();
 
-  // —— React useSyncExternalStore 接口（箭头函数保持 this 绑定） ——
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -69,7 +79,9 @@ class AudioManager {
       ...this.settings,
       unlocked: this.unlocked,
       bgmTrack: this.currentTrack,
-      decodedCount: this.buffers.size,
+      battleLayer: this.battleLayer,
+      bgmDucked: this.bgmDucked,
+      decodedCount: this.sfxHowls.size + this.bgmHowls.size + this.stingerHowls.size,
     };
   }
 
@@ -78,12 +90,31 @@ class AudioManager {
     for (const listener of this.listeners) listener();
   }
 
-  /** 在 App 根挂载一次：任意点击/按键都会解锁 WebAudio。幂等。 */
+  private effectiveBgmVolume(): number {
+    if (this.settings.muted) return 0;
+    return this.settings.bgmVolume * (this.bgmDucked ? CUTIN_DUCK_GAIN : 1);
+  }
+
+  private activeBattleLayerTracks(): BgmTrack[] {
+    if (this.currentTrack !== 'battle') return [];
+    if (this.battleLayer === 'release') return ['battle.tension', 'battle.release'];
+    if (this.battleLayer === 'tension') return ['battle.tension'];
+    return [];
+  }
+
+  /** 在 App 根挂载一次：初始化 Howler、尝试立即解锁并监听用户交互。幂等。 */
   install(): void {
     if (this.installed || typeof window === 'undefined') return;
     this.installed = true;
-    const unlock = (event: Event): void => {
-      void this.unlock();
+
+    Howler.autoUnlock = true;
+    Howler.mute(this.settings.muted);
+
+    // Android WebView 开启 setMediaPlaybackRequiresUserGesture(false) 时可直接解锁起播
+    this.markUnlockedAndSync();
+
+    const handleGesture = (event: Event): void => {
+      this.markUnlockedAndSync();
       if (event.type !== 'pointerdown') return;
       const target = event.target;
       if (!(target instanceof Element)) return;
@@ -93,184 +124,374 @@ class AudioManager {
       if (control.getAttribute('aria-disabled') === 'true') return;
       this.playSfx('ui.click');
     };
-    window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
-    window.addEventListener('keydown', unlock, { capture: true });
-    window.addEventListener('touchstart', unlock, { capture: true, passive: true });
+
+    window.addEventListener('pointerdown', handleGesture, { capture: true, passive: true });
+    window.addEventListener('touchend', handleGesture, { capture: true, passive: true });
+    window.addEventListener('click', handleGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', handleGesture, { capture: true });
+
     document.addEventListener('visibilitychange', () => {
-      const ctx = this.ctx;
-      if (!ctx) return;
       if (document.visibilityState === 'hidden') {
-        void ctx.suspend().catch(() => undefined);
-      } else if (this.unlocked) {
-        void ctx.resume().catch(() => undefined);
+        if (this.currentTrack) {
+          this.bgmHowls.get(this.currentTrack)?.pause();
+          for (const overlay of this.activeBattleLayerTracks()) {
+            this.bgmHowls.get(overlay)?.pause();
+          }
+        }
+      } else if (this.unlocked && !this.settings.muted && this.currentTrack) {
+        const howl = this.bgmHowls.get(this.currentTrack);
+        if (howl && !howl.playing()) {
+          this.currentBgmId = howl.play(this.currentBgmId ?? undefined);
+        }
+        for (const overlay of this.activeBattleLayerTracks()) {
+          const oh = this.bgmHowls.get(overlay);
+          if (oh && !oh.playing()) oh.play();
+        }
       }
     });
   }
 
-  private async unlock(): Promise<void> {
+  private markUnlockedAndSync(): void {
     try {
-      if (!this.ctx) {
-        const Ctor = getAudioContextCtor();
-        if (!Ctor) return;
-        const ctx = new Ctor();
-        this.ctx = ctx;
-        this.masterGain = ctx.createGain();
-        this.bgmGain = ctx.createGain();
-        this.sfxGain = ctx.createGain();
-        this.bgmGain.connect(this.masterGain);
-        this.sfxGain.connect(this.masterGain);
-        this.masterGain.connect(ctx.destination);
-        this.applyGainsToNodes(0);
+      if (Howler.ctx && Howler.ctx.state === 'suspended') {
+        void Howler.ctx.resume().catch(() => undefined);
       }
-      const ctx = this.ctx;
-      if (!ctx) return;
-      if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
-      if (ctx.state !== 'running') return;
-      if (!this.unlocked) {
-        this.unlocked = true;
-        this.emit();
-        // 手势后就绪：预解码高频 UI 音效，首次点击即可发声。
-        for (const name of ['ui.click', 'ui.success', 'ui.notify', 'ui.error'] as SfxName[]) {
-          void this.loadBuffer(SFX_CATALOG[name]);
-        }
-      }
-      if (this.desiredTrack && this.currentTrack === null) this.startTrack(this.desiredTrack);
     } catch {
-      // 无音频设备 / 被浏览器策略拦截时静默降级，游戏流程不受影响。
+      // 无 WebAudio 环境安全忽略
+    }
+    if (!this.unlocked) {
+      this.unlocked = true;
+      for (const name of [
+        'ui.click',
+        'ui.success',
+        'ui.notify',
+        'ui.error',
+        'battle.cast.blade',
+        'battle.hit',
+        'battle.crit',
+        'battle.ultimate.cast',
+      ] as SfxName[]) {
+        this.ensureSfxHowl(name);
+      }
+      this.emit();
+    }
+    if (this.desiredTrack && this.currentTrack !== this.desiredTrack) {
+      this.startTrack(this.desiredTrack);
     }
   }
 
-  /** 场景绑定：capital 播放主城 BGM，battle 播放征战 BGM。 */
-  setScene(scene: 'capital' | 'battle'): void {
-    this.playBgm(scene === 'capital' ? 'capital' : 'campaign');
+  private ensureBgmHowl(track: BgmTrack): Howl | null {
+    if (typeof window === 'undefined') return null;
+    const cached = this.bgmHowls.get(track);
+    if (cached) return cached;
+    const isStinger = track === 'stinger.victory' || track === 'stinger.defeat';
+    try {
+      const howl = new Howl({
+        src: [resolveAssetUrl(BGM_CATALOG[track])],
+        format: ['mp3'],
+        loop: !isStinger,
+        html5: false,
+        preload: true,
+        volume: 0,
+      });
+      this.bgmHowls.set(track, howl);
+      this.emit();
+      return howl;
+    } catch {
+      return null;
+    }
+  }
+
+  private ensureStingerHowl(stinger: StingerTrack): Howl | null {
+    if (typeof window === 'undefined') return null;
+    const cached = this.stingerHowls.get(stinger);
+    if (cached) return cached;
+    try {
+      const howl = new Howl({
+        src: [resolveAssetUrl(STINGER_CATALOG[stinger])],
+        format: ['mp3'],
+        loop: false,
+        html5: false,
+        preload: true,
+        volume: this.settings.muted ? 0 : this.settings.bgmVolume,
+      });
+      this.stingerHowls.set(stinger, howl);
+      this.emit();
+      return howl;
+    } catch {
+      return null;
+    }
+  }
+
+  private ensureSfxHowl(name: SfxName): Howl | null {
+    if (typeof window === 'undefined') return null;
+    const cached = this.sfxHowls.get(name);
+    if (cached) return cached;
+    try {
+      const howl = new Howl({
+        src: [resolveAssetUrl(SFX_CATALOG[name])],
+        format: ['mp3'],
+        preload: true,
+        pool: 8,
+        volume: SFX_GAIN[name] * this.settings.sfxVolume,
+      });
+      this.sfxHowls.set(name, howl);
+      return howl;
+    } catch {
+      return null;
+    }
+  }
+
+  setScene(scene: 'capital' | 'campaign' | 'battle'): void {
+    if (scene === 'battle') {
+      this.playBgm('battle');
+    } else if (scene === 'campaign') {
+      this.playBgm('campaign');
+    } else {
+      this.playBgm('capital');
+    }
   }
 
   playBgm(track: BgmTrack): void {
     this.desiredTrack = track;
-    if (!this.unlocked || !this.ctx) return;
-    if (this.currentTrack === track && this.source) return;
+    if (track !== 'battle') {
+      this.stopBattleOverlays(240);
+      this.battleLayer = 'base';
+    }
+    if (!this.unlocked) {
+      this.currentTrack = track;
+      this.emit();
+      return;
+    }
+    if (this.currentTrack === track && this.bgmHowls.get(track)?.playing()) return;
     this.startTrack(track);
   }
 
-  private startTrack(track: BgmTrack): void {
-    const ctx = this.ctx;
-    const bgmBus = this.bgmGain;
-    if (!ctx || !bgmBus) return;
-    const token = ++this.playToken;
-    this.stopSource(0.35);
-    this.currentTrack = null;
+  /**
+   * 切换战斗 BGM 分层（base / tension / release）。
+   * 仅通过增益淡入淡出叠加同步层，保持小节相位一致。
+   */
+  setBattleLayer(layer: BattleBgmLayer): void {
+    const prev = this.battleLayer;
+    this.battleLayer = layer;
+    if (this.currentTrack !== 'battle') {
+      if (prev !== layer) this.emit();
+      return;
+    }
+    const targetVol = this.effectiveBgmVolume();
+    const baseHowl = this.bgmHowls.get('battle');
+    const baseSeek = baseHowl && typeof baseHowl.seek() === 'number' ? (baseHowl.seek() as number) : 0;
+
+    for (const overlayLayer of ['tension', 'release'] as const) {
+      const overlayTrack = BATTLE_BGM_LAYERS[overlayLayer];
+      const shouldPlay =
+        (overlayLayer === 'tension' && (layer === 'tension' || layer === 'release')) ||
+        (overlayLayer === 'release' && layer === 'release');
+      const howl = shouldPlay ? this.ensureBgmHowl(overlayTrack) : this.bgmHowls.get(overlayTrack);
+      if (!howl) continue;
+      try {
+        if (shouldPlay) {
+          if (!howl.playing()) {
+            const id = howl.play();
+            if (baseSeek > 0) howl.seek(baseSeek, id);
+            howl.fade(0, targetVol, 320, id);
+          } else {
+            howl.fade(howl.volume(), targetVol, 280);
+          }
+        } else if (howl.playing()) {
+          howl.fade(howl.volume(), 0, 280);
+          if (typeof window !== 'undefined') {
+            window.setTimeout(() => {
+              if (!this.activeBattleLayerTracks().includes(overlayTrack)) {
+                howl.stop();
+              }
+            }, 320);
+          }
+        }
+      } catch {
+        // 静默容错
+      }
+    }
     this.emit();
-    void this.loadBuffer(BGM_CATALOG[track])
-      .then((buffer) => {
-        if (!buffer || token !== this.playToken || !this.unlocked || this.ctx !== ctx) return;
-        if (this.desiredTrack !== track) return;
-        const source = ctx.createBufferSource();
-        source.buffer = buffer;
-        source.loop = true;
-        const envelope = ctx.createGain();
-        source.connect(envelope);
-        envelope.connect(bgmBus);
-        const now = ctx.currentTime;
-        envelope.gain.setValueAtTime(0.0001, now);
-        envelope.gain.exponentialRampToValueAtTime(1, now + 0.6);
-        source.start(now);
-        this.source = source;
-        this.envelope = envelope;
-        this.currentTrack = track;
-        this.emit();
-      })
-      .catch(() => undefined);
   }
 
-  private stopSource(fadeSec: number): void {
-    const ctx = this.ctx;
-    const source = this.source;
-    const envelope = this.envelope;
-    this.source = null;
-    this.envelope = null;
-    if (!ctx || !source) return;
-    try {
-      const now = ctx.currentTime;
-      if (envelope) {
-        envelope.gain.cancelScheduledValues(now);
-        envelope.gain.setValueAtTime(Math.max(0.0001, envelope.gain.value), now);
-        envelope.gain.exponentialRampToValueAtTime(0.0001, now + fadeSec);
-      }
-      source.stop(now + fadeSec + 0.03);
-    } catch {
-      // 已停止的 source 再次 stop 会抛错，忽略即可。
+  /** Cut-in / 绝技演出时将 BGM 组压低 -6 dB（80ms 压低 / 250ms 恢复）。 */
+  duckBgm(holdMs?: number): void {
+    if (this.duckReleaseTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.duckReleaseTimer);
+      this.duckReleaseTimer = null;
+    }
+    this.bgmDucked = true;
+    this.fadeActiveBgmTo(this.effectiveBgmVolume(), CUTIN_DUCK_ATTACK_MS);
+    this.emit();
+    if (typeof holdMs === 'number' && holdMs > 0 && typeof window !== 'undefined') {
+      this.duckReleaseTimer = window.setTimeout(() => {
+        this.duckReleaseTimer = null;
+        this.unduckBgm();
+      }, holdMs);
     }
   }
 
-  private loadBuffer(path: string): Promise<AudioBuffer | null> {
-    const ctx = this.ctx;
-    if (!ctx) return Promise.resolve(null);
-    const cached = this.buffers.get(path);
-    if (cached) return Promise.resolve(cached);
-    const inflight = this.pending.get(path);
-    if (inflight) return inflight;
-    if (this.failed.has(path)) return Promise.resolve(null);
-    const task = fetch(resolveAssetUrl(path), { method: 'GET' })
-      .then((response) => {
-        if (!response.ok) throw new Error(`audio HTTP ${response.status}`);
-        return response.arrayBuffer();
-      })
-      .then((data) => ctx.decodeAudioData(data))
-      .then((buffer) => {
-        this.buffers.set(path, buffer);
-        this.pending.delete(path);
-        this.emit();
-        return buffer;
-      })
-      .catch(() => {
-        this.failed.add(path);
-        this.pending.delete(path);
-        return null;
-      });
-    this.pending.set(path, task);
-    return task;
+  /** 恢复被 Cut-in 压低的 BGM 音量（250ms 淡回）。 */
+  unduckBgm(): void {
+    if (this.duckReleaseTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.duckReleaseTimer);
+      this.duckReleaseTimer = null;
+    }
+    if (!this.bgmDucked) return;
+    this.bgmDucked = false;
+    this.fadeActiveBgmTo(this.effectiveBgmVolume(), CUTIN_DUCK_RELEASE_MS);
+    this.emit();
   }
 
-  /** 单次音效；未解锁时为空操作，资源缺失/解码失败静默忽略。 */
-  playSfx(name: SfxName): void {
-    const ctx = this.ctx;
-    const sfxBus = this.sfxGain;
-    if (!ctx || !sfxBus || !this.unlocked || ctx.state !== 'running') return;
-    if (this.settings.muted || this.settings.sfxVolume <= 0) return;
-    const path = SFX_CATALOG[name];
-    const ticket = ++this.sfxToken;
-    void this.loadBuffer(path).then((buffer) => {
-      if (!buffer || ticket < this.sfxToken - 12) return; // 极端连点时限流，避免 30 个源同时启动
-      if (!this.ctx || this.ctx.state !== 'running' || this.settings.muted || this.settings.sfxVolume <= 0) return;
+  /** 触发绝技 Cut-in 音效并自动对 BGM 做 -6 dB duck。 */
+  playCutIn(holdMs = 900): void {
+    this.duckBgm(holdMs);
+    this.playSfx('battle.cutin.in');
+  }
+
+  /** 播放胜负 Stinger（非循环），播放期间短暂压低当前 BGM。 */
+  playStinger(stinger: StingerTrack): void {
+    if (this.settings.muted || this.settings.bgmVolume <= 0) return;
+    this.duckBgm(2800);
+    const howl = this.ensureStingerHowl(stinger);
+    if (!howl) return;
+    try {
+      howl.stop();
+      howl.volume(this.settings.bgmVolume);
+      howl.play();
+    } catch {
+      // 静默容错
+    }
+  }
+
+  private fadeActiveBgmTo(targetVol: number, durationMs: number): void {
+    if (!this.currentTrack) return;
+    const tracks: BgmTrack[] = [this.currentTrack, ...this.activeBattleLayerTracks()];
+    for (const track of tracks) {
+      const howl = this.bgmHowls.get(track);
+      if (!howl) continue;
       try {
-        const source = this.ctx.createBufferSource();
-        source.buffer = buffer;
-        const gain = this.ctx.createGain();
-        gain.gain.value = SFX_GAIN[name];
-        source.connect(gain);
-        gain.connect(sfxBus);
-        source.start();
+        const cur = typeof howl.volume() === 'number' ? howl.volume() : targetVol;
+        howl.fade(cur, targetVol, durationMs);
       } catch {
-        // 忽略瞬时资源错误
+        // 静默容错
       }
-    });
+    }
   }
 
-  private effectiveMaster(settings: AudioSettings): number {
-    return settings.muted ? 0 : 1;
+  private stopBattleOverlays(fadeMs: number): void {
+    for (const overlay of ['battle.tension', 'battle.release'] as const) {
+      const howl = this.bgmHowls.get(overlay);
+      if (!howl) continue;
+      try {
+        if (howl.playing()) {
+          howl.fade(howl.volume(), 0, fadeMs);
+          if (typeof window !== 'undefined') {
+            window.setTimeout(() => {
+              if (this.currentTrack !== 'battle') howl.stop();
+            }, fadeMs + 40);
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
   }
 
-  private applyGainsToNodes(rampSec = 0.08): void {
-    const ctx = this.ctx;
-    if (!ctx || !this.masterGain || !this.bgmGain || !this.sfxGain) return;
-    const now = ctx.currentTime;
-    const set = (param: AudioParam, value: number): void => {
-      param.cancelScheduledValues(now);
-      param.setTargetAtTime(value, now, Math.max(0.005, rampSec / 3));
-    };
-    set(this.masterGain.gain, this.effectiveMaster(this.settings));
-    set(this.bgmGain.gain, this.settings.bgmVolume);
-    set(this.sfxGain.gain, this.settings.sfxVolume);
+  private startTrack(track: BgmTrack): void {
+    const prevTrack = this.currentTrack;
+    if (prevTrack && prevTrack !== track) {
+      const prevHowl = this.bgmHowls.get(prevTrack);
+      if (prevHowl) {
+        const prevVol = prevHowl.volume();
+        prevHowl.fade(prevVol, 0, 320);
+        if (typeof window !== 'undefined') {
+          window.setTimeout(() => {
+            if (this.currentTrack !== prevTrack) prevHowl.stop();
+          }, 360);
+        }
+      }
+      if (prevTrack === 'battle') {
+        this.stopBattleOverlays(240);
+      }
+    }
+
+    const nextHowl = this.ensureBgmHowl(track);
+    if (!nextHowl) {
+      this.currentTrack = track;
+      this.emit();
+      return;
+    }
+
+    this.currentTrack = track;
+    const targetVol = this.effectiveBgmVolume();
+    try {
+      nextHowl.stop();
+      const id = nextHowl.play();
+      this.currentBgmId = id;
+      nextHowl.fade(0, targetVol, 550, id);
+    } catch {
+      // 忽略瞬时播放拦截
+    }
+    this.emit();
+  }
+
+  playSfx(name: SfxName, options: PlaySfxOptions = {}): void {
+    if (this.settings.muted || this.settings.sfxVolume <= 0) return;
+    const delayMs = options.delayMs ?? 0;
+    if (delayMs > 0 && typeof window !== 'undefined') {
+      const timer = window.setTimeout(() => {
+        this.scheduledTimers.delete(timer);
+        this.playSfx(name, { ...options, delayMs: 0 });
+      }, delayMs);
+      this.scheduledTimers.add(timer);
+      return;
+    }
+
+    if (!this.unlocked) this.markUnlockedAndSync();
+    const howl = this.ensureSfxHowl(name);
+    if (!howl) return;
+
+    const volumeScale = options.volumeScale ?? 1;
+    const playbackRate = options.playbackRate ?? 1;
+    try {
+      const id = howl.play();
+      howl.volume(Math.min(1, Math.max(0, SFX_GAIN[name] * this.settings.sfxVolume * volumeScale)), id);
+      if (playbackRate !== 1) howl.rate(playbackRate, id);
+    } catch {
+      // 静默容错
+    }
+  }
+
+  playSfxPlan(plan: readonly ScheduledSfxCue[], speed = 1): void {
+    const divisor = speed > 0 ? speed : 1;
+    for (const cue of plan) {
+      this.playSfx(cue.name, {
+        delayMs: Math.round(cue.delayMs / divisor),
+        volumeScale: cue.volumeScale,
+        playbackRate: cue.playbackRate,
+      });
+    }
+  }
+
+  private applyVolumes(): void {
+    try {
+      Howler.mute(this.settings.muted);
+    } catch {
+      // 测试环境无 DOM Audio 时安全跳过
+    }
+    const bgmVol = this.effectiveBgmVolume();
+    if (this.currentTrack) {
+      const bgm = this.bgmHowls.get(this.currentTrack);
+      if (bgm) bgm.volume(bgmVol);
+      for (const overlay of this.activeBattleLayerTracks()) {
+        this.bgmHowls.get(overlay)?.volume(bgmVol);
+      }
+    }
+    for (const [name, howl] of this.sfxHowls.entries()) {
+      howl.volume(SFX_GAIN[name] * this.settings.sfxVolume);
+    }
   }
 
   setBgmVolume(value: number): void {
@@ -292,26 +513,50 @@ class AudioManager {
   private updateSettings(next: AudioSettings): void {
     this.settings = next;
     persistAudioSettings(next);
-    this.applyGainsToNodes();
+    this.applyVolumes();
     this.emit();
   }
 
-  /** 测试/热更新使用：释放全部音频资源并复位。 */
   dispose(): void {
-    this.playToken += 1;
-    this.stopSource(0.01);
+    if (this.duckReleaseTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.duckReleaseTimer);
+      this.duckReleaseTimer = null;
+    }
+    for (const timer of this.scheduledTimers) {
+      if (typeof window !== 'undefined') window.clearTimeout(timer);
+    }
+    this.scheduledTimers.clear();
+    for (const howl of this.bgmHowls.values()) {
+      try {
+        howl.unload();
+      } catch {
+        // ignore
+      }
+    }
+    for (const howl of this.stingerHowls.values()) {
+      try {
+        howl.unload();
+      } catch {
+        // ignore
+      }
+    }
+    for (const howl of this.sfxHowls.values()) {
+      try {
+        howl.unload();
+      } catch {
+        // ignore
+      }
+    }
+    this.bgmHowls.clear();
+    this.stingerHowls.clear();
+    this.sfxHowls.clear();
+    this.desiredTrack = null;
     this.currentTrack = null;
-    const ctx = this.ctx;
-    this.ctx = null;
-    this.masterGain = null;
-    this.bgmGain = null;
-    this.sfxGain = null;
+    this.currentBgmId = null;
+    this.battleLayer = 'base';
+    this.bgmDucked = false;
     this.unlocked = false;
     this.installed = false;
-    this.buffers.clear();
-    this.pending.clear();
-    this.failed.clear();
-    if (ctx) void ctx.close().catch(() => undefined);
     this.emit();
   }
 }

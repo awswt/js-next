@@ -1,562 +1,652 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
-import { AnimatePresence, motion, useMotionValue, useSpring } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   ArrowLeft,
+  ArrowUpCircle,
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
-  Compass,
+  ChevronUp,
+  Search,
   Shield,
   Sparkles,
   Star,
-  Sword,
   Swords,
-  X,
 } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { computeHeroCombatPower, type CodexResponse, type HeroState } from '@js/shared';
 import {
   ASCENSION_TIERS,
   buildHeroDisplayList,
   getHeroClassLabel,
   getHeroPortraitUrlForTier,
   getUnlockedAscensionTier,
+  getWeaponFamilyLabel,
   type AscensionTier,
+  type FactionKey,
   type MergedHeroDisplayItem,
 } from '../../assets/hero-visuals';
-import { formatNumber, formatPercent } from '../../lib/format';
+import { formatNumber, formatPercent, formatRewards } from '../../lib/format';
+import { phase5Api } from '../../net/phase5-api';
 import { HeroBackdropCanvas } from '../../scenes/hero/HeroBackdropCanvas';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
-import { FOCUS_RING, TOUCH_TARGET } from '../lib/styles';
+import { FOCUS_RING } from '../lib/styles';
 
-type StageTabKey = 'stats' | 'skills' | 'weapon' | 'spirit' | 'bio';
+type StageTabKey = 'growth' | 'skills' | 'ascend' | 'bio';
+type FilterKey = 'OWNED' | 'ALL' | FactionKey;
 
-interface StageTabDef {
-  key: StageTabKey;
-  label: string;
-  icon: LucideIcon;
-}
-
-const STAGE_TABS: readonly StageTabDef[] = [
-  { key: 'stats', label: '属性', icon: Shield },
-  { key: 'skills', label: '技能', icon: Swords },
-  { key: 'weapon', label: '武器', icon: Sword },
-  { key: 'spirit', label: '星灵', icon: Sparkles },
-  { key: 'bio', label: '传记', icon: BookOpen },
+const FILTER_OPTIONS: readonly { key: FilterKey; label: string }[] = [
+  { key: 'OWNED', label: '已拥有' },
+  { key: 'ALL', label: '全图鉴' },
+  { key: 'SHEN', label: '神域' },
+  { key: 'SHU', label: '蜀汉' },
+  { key: 'WEI', label: '曹魏' },
+  { key: 'WU', label: '东吴' },
+  { key: 'QUN', label: '群雄' },
 ];
 
 export interface HeroStagePanelProps {
   initialTemplateId?: string;
 }
 
-function StatRow({ label, value, highlight = false }: { label: string; value: string; highlight?: boolean }) {
-  return (
-    <div className="flex items-center justify-between border-b border-gold-300/12 py-2 last:border-b-0">
-      <span className="text-[13px] text-mist-300">{label}</span>
-      <span
-        className={`tabular text-sm font-semibold ${
-          highlight ? 'text-gold-200' : 'text-mist-100'
-        }`}
-      >
-        {value}
-      </span>
-    </div>
-  );
-}
-
 /**
- * 原神 / 璃月式全屏角色展示与养成预览舞台：
- * - 顶部：返回主城 + 横向二次元武将头像队列（支持任意数量武将动态接入）
- * - 左侧：极简无框纵向功能页签（Framer Motion 共享元素菱形高亮跟随）
- * - 中央：高清二次元立绘 + 2.5D 呼吸与鼠标视差微动 + 60fps 阵营星轨粒子画布
- * - 右侧：通透克制属性/技能/武器/星灵/传记面板 + 单一暖金主行动按钮
+ * 全量 395 名武将沉浸式全屏养成与三阶突破舞台（适配 640×360 手机横屏）：
+ * - 顶部：返回 + 阵营/已拥有筛选 + 关键词快搜 + 流畅头像列；
+ * - 左侧：全屏二次元国潮立绘舞台 + 三阶形态实时演化（初阶 / 升阶华服 / 封神神环）；
+ * - 右侧：真实服务端权威升级（+1 / +10）、升星突破、专属绝技查看、全量将谱收录进度与传记。
  */
+const EMPTY_HEROES: readonly HeroState[] = [];
+
 export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
-  const ownedHeroes = usePlayerStore((state) => state.snapshot?.heroes ?? []);
+  const ownedHeroes = usePlayerStore((state) => state.snapshot?.heroes ?? EMPTY_HEROES);
+  const player = usePlayerStore((state) => state.snapshot?.player ?? null);
   const closeModal = useUiStore((state) => state.closeModal);
-  const pushToast = useUiStore((state) => state.pushToast);
+  const openModal = useUiStore((state) => state.openModal);
 
-  const heroList = useMemo(() => buildHeroDisplayList(ownedHeroes), [ownedHeroes]);
+  const allHeroes = useMemo(() => buildHeroDisplayList(ownedHeroes), [ownedHeroes]);
 
+  const [filter, setFilter] = useState<FilterKey>('OWNED');
+  const [searchText, setSearchText] = useState('');
   const [selectedId, setSelectedId] = useState<string>(() => {
-    if (initialTemplateId && heroList.some((h) => h.templateId === initialTemplateId)) {
+    if (initialTemplateId && allHeroes.some((h) => h.templateId === initialTemplateId)) {
       return initialTemplateId;
     }
-    return heroList[0]?.templateId ?? 'hero_main';
+    return allHeroes[0]?.templateId ?? 'hero_main';
   });
-  const [activeTab, setActiveTab] = useState<StageTabKey>('stats');
-  const [selectedTier, setSelectedTier] = useState<AscensionTier>(1);
-  const [slideDir, setSlideDir] = useState<1 | -1>(1);
+  const [activeTab, setActiveTab] = useState<StageTabKey>('growth');
+  const [previewTier, setPreviewTier] = useState<AscensionTier>(1);
   const [tierFallback, setTierFallback] = useState<Record<string, boolean>>({});
-  const [imgFailed, setImgFailed] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [codex, setCodex] = useState<CodexResponse | null>(null);
 
-  // 2.5D 轻视差跟随（纯 MotionValue，不触发 React 重渲染）
-  const rawX = useMotionValue(0);
-  const rawY = useMotionValue(0);
-  const parallaxX = useSpring(rawX, { stiffness: 120, damping: 22, mass: 0.6 });
-  const parallaxY = useSpring(rawY, { stiffness: 120, damping: 22, mass: 0.6 });
-
-  const currentIndex = Math.max(
-    0,
-    heroList.findIndex((item) => item.templateId === selectedId),
-  );
-  const current: MergedHeroDisplayItem = heroList[currentIndex] ?? heroList[0]!;
-
-  const selectHeroByIndex = (nextIndex: number) => {
-    if (heroList.length === 0) return;
-    const wrapped = (nextIndex + heroList.length) % heroList.length;
-    const nextHero = heroList[wrapped];
-    if (!nextHero || nextHero.templateId === current.templateId) return;
-    setSlideDir(nextIndex >= currentIndex ? 1 : -1);
-    setSelectedId(nextHero.templateId);
-    setSelectedTier(getUnlockedAscensionTier(nextHero.star));
-  };
-
-  // 支持左右方向键切换武将
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        selectHeroByIndex(currentIndex - 1);
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        selectHeroByIndex(currentIndex + 1);
+    void phase5Api
+      .codex()
+      .then((data) => setCodex(data))
+      .catch(() => undefined);
+  }, [ownedHeroes.length]);
+
+  const filteredHeroes = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    const list = allHeroes.filter((h) => {
+      if (filter === 'OWNED' && !h.owned) return false;
+      if (filter !== 'OWNED' && filter !== 'ALL' && h.catalog.faction !== filter) return false;
+      if (q && !h.catalog.name.toLowerCase().includes(q) && !h.catalog.title.toLowerCase().includes(q)) {
+        return false;
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  });
-
-  const handleStagePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'touch') return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const nx = (event.clientX - rect.left) / rect.width - 0.5;
-    const ny = (event.clientY - rect.top) / rect.height - 0.5;
-    rawX.set(-nx * 18);
-    rawY.set(-ny * 10);
-  };
-
-  const handleStagePointerLeave = () => {
-    rawX.set(0);
-    rawY.set(0);
-  };
-
-  const handlePrimaryAction = () => {
-    pushToast({
-      tone: 'info',
-      title: current.owned ? `${current.catalog.name} · 养成强化` : `${current.catalog.name} · 聚贤结缘`,
-      message: current.owned
-        ? 'Phase 5 将开放武将升级、升星突破与神兵强化实操。'
-        : 'Phase 5 将开放聚贤馆招募演播，届时可与该名将结缘同行。',
+      return true;
     });
+    return list.length > 0 ? list : allHeroes.slice(0, 20);
+  }, [allHeroes, filter, searchText]);
+
+  const current: MergedHeroDisplayItem = useMemo(() => {
+    return (
+      allHeroes.find((item) => item.templateId === selectedId) ??
+      filteredHeroes[0] ??
+      allHeroes[0]!
+    );
+  }, [allHeroes, filteredHeroes, selectedId]);
+
+  const unlockedTier = getUnlockedAscensionTier(current.star);
+  useEffect(() => {
+    setPreviewTier(unlockedTier);
+  }, [current.templateId, unlockedTier]);
+
+  const codexEntry = useMemo(
+    () => codex?.entries.find((e) => e.templateId === current.templateId) ?? null,
+    [codex, current.templateId],
+  );
+
+  const handleLevelUp = async (steps: number) => {
+    if (!current.ownedState || busy) return;
+    setBusy(`lv:${steps}`);
+    try {
+      const response = await phase5Api.heroLevelUp(current.ownedState.id, steps);
+      usePlayerStore.getState().applySnapshot(response.playerState);
+      useUiStore.getState().pushToast({
+        tone: 'success',
+        title: `${response.hero.name} 升至 Lv.${response.hero.level}`,
+        message: `提升 ${response.levelsGained} 级 · 消耗 ${formatRewards(response.cost)}`,
+      });
+    } catch {
+      // http 层已提示
+    } finally {
+      setBusy(null);
+    }
   };
 
-  const portraitFailed = Boolean(imgFailed[current.templateId]);
-  const tierMeta = ASCENSION_TIERS[selectedTier - 1] ?? ASCENSION_TIERS[0]!;
-  const tierKey = `${current.templateId}:t${selectedTier}`;
-  const tierCandidateUrl = getHeroPortraitUrlForTier(current.templateId, selectedTier);
+  const handleAscend = async () => {
+    if (!current.ownedState || busy) return;
+    setBusy('ascend');
+    try {
+      const response = await phase5Api.heroAscend(current.ownedState.id);
+      usePlayerStore.getState().applySnapshot(response.playerState);
+      useUiStore.getState().pushToast({
+        tone: 'reward',
+        title: `${response.hero.name} 突破至 ${response.toStar} 星`,
+        message: `形态进阶 · 消耗 ${formatRewards(response.cost)}`,
+      });
+      void phase5Api.codex().then((data) => setCodex(data)).catch(() => undefined);
+    } catch {
+      // http 层已提示
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const tierMeta = ASCENSION_TIERS[previewTier - 1] ?? ASCENSION_TIERS[0]!;
+  const tierKey = `${current.templateId}:t${previewTier}`;
   const activePortraitUrl =
-    selectedTier === 1 || tierFallback[tierKey] ? current.portraitUrl : tierCandidateUrl;
-  const unlockedTier = getUnlockedAscensionTier(current.star);
+    previewTier === 1 || tierFallback[tierKey]
+      ? current.portraitUrl
+      : getHeroPortraitUrlForTier(current.templateId, previewTier);
+  const portraitFilter = tierMeta.filterCss !== 'none' ? tierMeta.filterCss : '';
+  const heroPower = computeHeroCombatPower(
+    current.ownedState?.stats ?? { ...current.stats, dmgBonus: 0, dmgReduction: 0, initRage: 0 },
+  );
+  // 控制顶部横滚列表渲染上限以保持 60fps 丝滑（搜索或筛选后直接展示前 60 位）
+  const visibleAvatarStrip = filteredHeroes.slice(0, 60);
+
+  const qualityFrameStyle =
+    current.catalog.quality === 'GOD'
+      ? {
+          borderColor: 'rgba(253, 224, 71, 0.82)',
+          boxShadow: 'inset 0 0 28px rgba(250, 204, 21, 0.22), 0 0 24px rgba(250, 204, 21, 0.2)',
+        }
+      : current.catalog.quality === 'RED'
+        ? {
+            borderColor: 'rgba(251, 113, 133, 0.72)',
+            boxShadow: 'inset 0 0 22px rgba(244, 63, 94, 0.18)',
+          }
+        : current.catalog.quality === 'GOLD'
+          ? {
+              borderColor: 'rgba(244, 211, 130, 0.52)',
+              boxShadow: 'inset 0 0 14px rgba(244, 211, 130, 0.12)',
+            }
+          : current.catalog.quality === 'PURPLE'
+            ? { borderColor: 'rgba(192, 132, 252, 0.48)' }
+            : { borderColor: 'rgba(125, 211, 252, 0.35)' };
 
   return (
     <div
-      className="relative flex h-full w-full flex-col overflow-hidden bg-[#0c1428] text-mist-100 select-none hud-safe"
-      onPointerMove={handleStagePointerMove}
-      onPointerLeave={handleStagePointerLeave}
+      data-testid="hero-stage-panel"
+      className="relative flex h-full w-full flex-col overflow-hidden bg-[#0a1224] text-mist-100 select-none hud-safe"
     >
-      {/* 随阵营丝滑过渡的全屏不透明星穹底幕（彻底隔绝底层主城） */}
+      {/* 随阵营过渡的全屏底幕 */}
       <motion.div
         key={`bg-${current.theme.key}`}
         aria-hidden="true"
-        initial={{ opacity: 0.65 }}
+        initial={{ opacity: 0.7 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.25 }}
         className="pointer-events-none absolute inset-0"
-        style={{
-          backgroundColor: '#0c1428',
-          backgroundImage: current.theme.stageGradient,
-        }}
+        style={{ backgroundImage: current.theme.stageGradient }}
       />
-
-      {/* 60fps 动态阵营星轨法阵与元素光尘粒子层 */}
       <HeroBackdropCanvas
         accentHex={current.theme.accentHex}
         secondaryHex={current.theme.secondaryHex}
         particleHex={current.theme.particleHex}
       />
 
-      {/* 顶部柔和渐隐晕层，增强头像列可读性 */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#0b1224]/70 to-transparent"
-      />
-
-      {/* 顶部导航 + 横向二次元武将头像队列 */}
-      <header className="relative z-20 flex shrink-0 items-center gap-2 px-3 pb-2 pt-2.5 sm:gap-4 sm:px-6 sm:pt-3.5">
+      {/* 顶部紧凑导航与筛选条（单行 38px） */}
+      <header className="relative z-20 flex h-10 shrink-0 items-center gap-1.5 border-b border-gold-300/20 bg-ink-950/65 px-2.5 sm:h-11 sm:gap-2 sm:px-4">
         <button
           type="button"
           onClick={() => closeModal()}
-          aria-label="返回浮空主城"
-          className={`inline-flex shrink-0 items-center gap-2 rounded-full border border-gold-300/35 bg-ink-900/55 px-3.5 text-sm font-medium text-mist-100 backdrop-blur-md transition-[background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold-300/70 hover:bg-ink-800/70 active:scale-95 ${TOUCH_TARGET} ${FOCUS_RING}`}
+          aria-label="返回主城"
+          className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-gold-300/35 bg-ink-900/75 px-2 text-xs font-bold text-mist-100 hover:border-gold-200/70 active:scale-95 ${FOCUS_RING}`}
         >
-          <ArrowLeft size={17} strokeWidth={2} aria-hidden="true" className="text-gold-300" />
-          <span className="hidden sm:inline">返回主城</span>
+          <ArrowLeft size={14} className="text-gold-300" aria-hidden="true" />
+          <span className="hidden sm:inline">主城</span>
         </button>
 
-        <div className="hidden shrink-0 items-center gap-2 lg:flex">
-          <span className="liyue-diamond" aria-hidden="true" />
-          <h2 className="font-display text-base font-semibold tracking-wider text-gold-200">
-            武将总览
-          </h2>
-          <span className="text-xs text-mist-300/80">
-            {current.theme.elementLabel}
-          </span>
-        </div>
-
-        {/* 横向头像队列：禁止在窄横屏用 justify-center 导致左侧头像被挤出可滚区 */}
-        <div
-          role="listbox"
-          aria-label="切换武将"
-          className="scrollbar-none flex min-w-0 flex-1 items-center justify-start gap-2 overflow-x-auto px-2 py-1.5 xl:justify-center xl:gap-2.5"
-        >
-          {heroList.map((hero, idx) => {
-            const isSelected = hero.templateId === current.templateId;
+        {/* 阵营/拥有筛选 */}
+        <div className="scrollbar-none flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+          {FILTER_OPTIONS.map((opt) => {
+            const active = filter === opt.key;
             return (
               <button
-                key={hero.templateId}
+                key={opt.key}
                 type="button"
-                role="option"
-                aria-selected={isSelected}
-                aria-label={`${hero.catalog.name} · ${hero.catalog.title}${hero.owned ? '（已拥有）' : '（图鉴）'}`}
-                onClick={() => selectHeroByIndex(idx)}
-                className={`group relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 transition-[transform,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${FOCUS_RING} ${
-                  isSelected
-                    ? 'scale-108 border-gold-200 shadow-[0_0_18px_rgba(244,214,140,0.62)]'
-                    : 'border-white/25 opacity-80 hover:border-gold-300/65 hover:opacity-100'
+                onClick={() => setFilter(opt.key)}
+                className={`h-6 shrink-0 rounded px-2 text-[10px] font-bold transition-colors ${
+                  active
+                    ? 'bg-gold-300/25 text-gold-200 ring-1 ring-gold-300/50'
+                    : 'bg-ink-900/55 text-mist-300 hover:text-mist-100'
                 }`}
-                style={{
-                  backgroundColor: isSelected ? `${hero.theme.accentHex}33` : 'rgba(17,25,43,0.65)',
-                }}
               >
-                {isSelected ? (
-                  <motion.span
-                    layoutId="hero-roster-diamond"
-                    aria-hidden="true"
-                    className="liyue-diamond absolute -top-2 left-1/2 -translate-x-1/2"
-                  />
-                ) : null}
-                <img
-                  src={hero.avatarUrl}
-                  alt=""
-                  draggable={false}
-                  className="h-full w-full rounded-full object-cover object-top"
-                  onError={(event) => {
-                    event.currentTarget.style.display = 'none';
-                  }}
-                />
-                {hero.owned ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute -bottom-0.5 right-0 h-2.5 w-2.5 rounded-full border border-ink-950 bg-jade-300 shadow-[0_0_6px_rgba(147,235,213,0.9)]"
-                  />
-                ) : null}
+                {opt.label}
               </button>
             );
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => closeModal()}
-          aria-label="关闭武将总览"
-          className={`inline-flex shrink-0 items-center justify-center rounded-full border border-gold-300/35 bg-ink-900/55 text-gold-200 backdrop-blur-md transition-[background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold-300/75 hover:bg-ink-800/75 active:scale-95 ${TOUCH_TARGET} ${FOCUS_RING}`}
-        >
-          <X size={19} strokeWidth={2.2} aria-hidden="true" />
-        </button>
+        {/* 快速搜索（395 位名将秒找） */}
+        <label className="relative flex h-7 w-24 shrink-0 items-center sm:w-36">
+          <Search size={11} className="pointer-events-none absolute left-2 text-mist-400" aria-hidden="true" />
+          <input
+            type="text"
+            value={searchText}
+            onChange={(e) => {
+              setSearchText(e.target.value);
+              if (e.target.value.trim() && filter === 'OWNED') setFilter('ALL');
+            }}
+            placeholder={`搜${allHeroes.length}名将`}
+            className="h-full w-full rounded-md border border-white/15 bg-ink-950/80 pl-6 pr-2 text-[10px] text-mist-100 placeholder:text-mist-500 focus:border-gold-300/60 focus:outline-none"
+          />
+        </label>
+
+        {player ? (
+          <div className="tabular hidden shrink-0 items-center gap-2 text-[10px] text-gold-200 md:flex">
+            <span>铜 {formatNumber(player.copper)}</span>
+            <span>灵 {formatNumber(player.spirit)}</span>
+          </div>
+        ) : null}
       </header>
 
-      {/* 主体三栏全屏角色舞台 */}
-      <div className="relative z-10 flex min-h-0 flex-1 items-stretch px-2 pb-2 sm:px-6 sm:pb-5">
-        {/* 左侧：原神风极简无框纵向页签 */}
-        <nav
-          aria-label="武将信息分类"
-          className="z-20 flex shrink-0 flex-col justify-center gap-0.5 pr-2 sm:w-32 sm:gap-1.5 sm:pr-3 lg:w-36"
+      {/* 主体：左 46% 全屏立绘与三阶突破舞台 + 右 54% 一站式养成面板 */}
+      <div className="relative z-10 flex min-h-0 flex-1 flex-row gap-2 overflow-hidden p-2 sm:gap-3 sm:p-3">
+        {/* 左：武将立绘舞台（按品阶分层鎏金/炽焰/神域边框 + 无缝羽化立绘） */}
+        <div
+          className="relative flex w-[45%] min-w-[230px] flex-col justify-between overflow-hidden rounded-xl border-2 bg-ink-950/35"
+          style={qualityFrameStyle}
         >
-          {STAGE_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setActiveTab(tab.key)}
-                aria-current={active ? 'page' : undefined}
-                className={`relative flex min-h-[44px] items-center gap-2 rounded-xl px-2.5 text-left transition-[color,transform,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] sm:min-h-[48px] sm:gap-2.5 sm:px-3.5 ${FOCUS_RING} ${
-                  active
-                    ? 'translate-x-1 bg-white/12 text-gold-200'
-                    : 'text-mist-300/80 hover:bg-white/6 hover:text-mist-100'
-                }`}
-              >
-                {active ? (
-                  <motion.span
-                    layoutId="hero-stage-tab-indicator"
-                    aria-hidden="true"
-                    className="liyue-diamond shrink-0"
-                  />
-                ) : (
-                  <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-white/25" />
-                )}
-                <Icon size={16} strokeWidth={1.9} aria-hidden="true" className="shrink-0" />
-                <span className="hidden text-sm font-medium tracking-wider sm:inline">
-                  {tab.label}
+          {/* 左上名号与阶位星级 */}
+          <div className="relative z-20 flex items-start justify-between gap-2 p-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span
+                  className="rounded px-1.5 py-0.5 text-[9px] font-black"
+                  style={{ backgroundColor: current.theme.badgeBg, color: current.theme.badgeText }}
+                >
+                  {current.theme.label} · {current.qualityMeta.label}
                 </span>
-              </button>
-            );
-          })}
-        </nav>
+                {!current.owned ? (
+                  <span className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-mist-300">未收录</span>
+                ) : null}
+              </div>
+              <h1 className="gold-text mt-0.5 truncate font-display text-lg font-black tracking-wide sm:text-2xl">
+                {current.catalog.name}
+              </h1>
+              <div className="flex items-center gap-1.5 text-[10px] text-mist-300">
+                <span className="truncate">{current.catalog.title}</span>
+                <span className="text-gold-300">{'★'.repeat(Math.min(current.star, 6))}</span>
+              </div>
+            </div>
 
-        {/* 中央：全屏二次元角色展示舞台 */}
-        <div className="relative flex min-w-0 flex-1 items-center justify-center overflow-hidden">
-          {/* 切将左箭头 */}
-          <button
-            type="button"
-            onClick={() => selectHeroByIndex(currentIndex - 1)}
-            aria-label="上一位武将"
-            className={`absolute left-1 top-1/2 z-20 inline-flex -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-ink-950/35 text-mist-100 backdrop-blur-sm transition-[background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold-300/65 hover:bg-ink-900/60 active:scale-95 sm:left-3 ${TOUCH_TARGET} ${FOCUS_RING}`}
-          >
-            <ChevronLeft size={22} strokeWidth={2} aria-hidden="true" />
-          </button>
-
-          {/* 角色全身立绘 + 三阶形态突破光效 + 2.5D 视差呼吸容器 */}
-          <AnimatePresence mode="wait" custom={slideDir}>
-            <motion.div
-              key={`${current.templateId}-t${selectedTier}`}
-              custom={slideDir}
-              initial={{ opacity: 0, x: slideDir * 32, scale: 0.96 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: -slideDir * 24, scale: 0.98 }}
-              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              style={{ x: parallaxX, y: parallaxY }}
-              className="relative flex h-full w-full items-center justify-center pb-12 sm:pb-14"
-            >
-              {/* 角色背后阵营主题 + 阶位强化光晕（升阶/封神时辉光明显扩张） */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute h-[78%] aspect-square rounded-full blur-3xl transition-opacity duration-300"
-                style={{
-                  opacity: tierMeta.auraBoost,
-                  background: `radial-gradient(circle, ${current.theme.accentHex} 0%, ${tierMeta.rimTint} 44%, transparent 72%)`,
-                }}
-              />
-
-              {!portraitFailed ? (
-                <img
-                  src={activePortraitUrl}
-                  alt={`${current.catalog.name} · ${current.catalog.title} · ${tierMeta.label}形态`}
-                  draggable={false}
-                  onError={() => {
-                    if (selectedTier > 1 && !tierFallback[tierKey]) {
-                      setTierFallback((prev) => ({ ...prev, [tierKey]: true }));
-                    } else {
-                      setImgFailed((prev) => ({ ...prev, [current.templateId]: true }));
-                    }
-                  }}
-                  className="hero-portrait-full animate-hero-breathe relative z-10 max-h-[96%] w-auto max-w-[92%] object-contain object-bottom drop-shadow-[0_18px_42px_rgba(8,14,32,0.58)]"
-                />
-              ) : (
-                <div className="relative z-10 flex h-64 w-48 flex-col items-center justify-center rounded-3xl border border-gold-300/30 bg-ink-900/50 text-center">
-                  <Compass size={32} className="text-gold-300" aria-hidden="true" />
-                  <p className="mt-3 font-display text-2xl text-gold-200">{current.catalog.name}</p>
-                  <p className="mt-1 text-xs text-mist-300">{current.catalog.title}</p>
-                </div>
-              )}
-            </motion.div>
-          </AnimatePresence>
-
-          {/* 切将右箭头 */}
-          <button
-            type="button"
-            onClick={() => selectHeroByIndex(currentIndex + 1)}
-            aria-label="下一位武将"
-            className={`absolute right-1 top-1/2 z-20 inline-flex -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-ink-950/35 text-mist-100 backdrop-blur-sm transition-[background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold-300/65 hover:bg-ink-900/60 active:scale-95 sm:right-3 ${TOUCH_TARGET} ${FOCUS_RING}`}
-          >
-            <ChevronRight size={22} strokeWidth={2} aria-hidden="true" />
-          </button>
-
-          {/* 舞台底部：三阶突破立绘形态切换器（初阶 / 升阶 / 封神） */}
-          <div className="absolute bottom-1.5 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1">
-            <div
-              role="tablist"
-              aria-label="切换武将突破形态"
-              className="flex items-center gap-1 rounded-full border border-gold-300/30 bg-ink-950/65 p-1 backdrop-blur-md"
-            >
+            {/* 三阶升阶/突破形态实时预览切换 */}
+            <div className="flex flex-col gap-1">
               {ASCENSION_TIERS.map((tier) => {
-                const active = selectedTier === tier.tier;
-                const unlocked = tier.tier <= unlockedTier;
+                const active = previewTier === tier.tier;
+                const locked = current.owned && tier.tier > unlockedTier;
                 return (
                   <button
                     key={tier.tier}
                     type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setSelectedTier(tier.tier)}
-                    title={`${tier.label} · ${tier.subtitle}（${tier.unlockRequirement}）`}
-                    className={`relative min-h-[36px] rounded-full px-3.5 text-xs font-medium tracking-wider transition-[color,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${FOCUS_RING} ${
+                    onClick={() => setPreviewTier(tier.tier)}
+                    className={`rounded px-1.5 py-0.5 text-[9px] font-bold transition-colors ${
                       active
-                        ? 'bg-gold-300/24 text-gold-200'
-                        : unlocked
-                          ? 'text-mist-100/85 hover:bg-white/8'
-                          : 'text-mist-500 hover:text-mist-300'
+                        ? 'bg-gold-300 text-ink-950'
+                        : 'border border-white/15 bg-ink-950/70 text-mist-300 hover:border-gold-300/50'
                     }`}
                   >
                     {tier.label}
+                    {locked ? '·锁' : ''}
                   </button>
                 );
               })}
             </div>
-            <p className="pointer-events-none hidden whitespace-nowrap font-display text-xs tracking-[0.16em] text-gold-200/85 ink-text-shadow md:block">
-              「{current.catalog.quote}」
-            </p>
+          </div>
+
+          {/* 中央二次元全身立绘 + 深层暗角无缝融混 + 三阶封神光环 */}
+          <div className="pointer-events-none relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+            {previewTier >= 2 ? (
+              <div
+                aria-hidden="true"
+                className="animate-spin-slow absolute h-48 w-48 rounded-full border-2 border-dashed opacity-60 sm:h-60 sm:w-60"
+                style={{
+                  borderColor: tierMeta.frameAccent,
+                  boxShadow: `0 0 38px ${tierMeta.rimTint}`,
+                }}
+              />
+            ) : null}
+            {activePortraitUrl ? (
+              <img
+                key={`${current.templateId}-${previewTier}`}
+                src={activePortraitUrl}
+                alt={current.catalog.name}
+                draggable={false}
+                onError={() => {
+                  if (previewTier > 1 && !tierFallback[tierKey]) {
+                    setTierFallback((prev) => ({ ...prev, [tierKey]: true }));
+                  }
+                }}
+                className="animate-hero-breathe relative z-10 h-full w-full object-cover object-top"
+                style={{
+                  filter: portraitFilter || undefined,
+                  WebkitMaskImage:
+                    'linear-gradient(180deg, transparent 0%, #000 18%, #000 76%, transparent 100%)',
+                  maskImage:
+                    'linear-gradient(180deg, transparent 0%, #000 18%, #000 76%, transparent 100%)',
+                }}
+              />
+            ) : (
+              <div
+                key={`${current.templateId}-placeholder`}
+                data-testid="hero-portrait-placeholder"
+                className="relative z-10 flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center"
+              >
+                <div
+                  className="flex h-20 w-20 items-center justify-center rounded-full border-2 font-display text-3xl font-black shadow-lg sm:h-24 sm:w-24 sm:text-4xl"
+                  style={{
+                    borderColor: `${current.theme.accentHex}b3`,
+                    background: `radial-gradient(circle at 35% 30%, ${current.theme.accentHex}38, rgba(10,18,36,0.92))`,
+                    color: current.theme.badgeText,
+                    boxShadow: `0 0 28px ${current.theme.accentHex}33`,
+                  }}
+                >
+                  {current.catalog.name.slice(0, 1)}
+                </div>
+                <div className="space-y-0.5">
+                  <div className="font-display text-base font-black tracking-wider text-mist-100 sm:text-lg">
+                    {current.catalog.name}
+                  </div>
+                  <div className="text-[11px] font-medium" style={{ color: current.theme.accentHex }}>
+                    {current.catalog.title}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-1.5 text-[10px]">
+                  <span
+                    className="rounded-full border px-2 py-0.5 font-bold"
+                    style={{
+                      borderColor: `${current.theme.accentHex}55`,
+                      backgroundColor: current.theme.badgeBg,
+                      color: current.theme.badgeText,
+                    }}
+                  >
+                    {current.theme.label} · {current.theme.elementLabel}
+                  </span>
+                  <span className="rounded-full border border-white/15 bg-ink-900/75 px-2 py-0.5 font-medium text-mist-200">
+                    兵器 · {getWeaponFamilyLabel(current.catalog.weaponFamily)}
+                  </span>
+                </div>
+                <span className="mt-1 rounded-full border border-gold-300/35 bg-gold-300/12 px-2.5 py-0.5 text-[10px] font-bold tracking-widest text-gold-200">
+                  立绘排产中
+                </span>
+              </div>
+            )}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 z-10"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(10,18,36,0.75) 0%, transparent 18%, transparent 78%, rgba(10,18,36,0.92) 100%)',
+              }}
+            />
+          </div>
+
+          {/* 底部头像快捷切换条 */}
+          <div className="scrollbar-none relative z-20 flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-white/10 bg-ink-950/75 px-2 py-1.5">
+            {visibleAvatarStrip.map((hero) => {
+              const selected = hero.templateId === current.templateId;
+              return (
+                <button
+                  key={hero.templateId}
+                  type="button"
+                  onClick={() => setSelectedId(hero.templateId)}
+                  title={`${hero.catalog.name} · ${hero.catalog.title}`}
+                  className={`relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border-2 transition-transform active:scale-95 ${
+                    selected
+                      ? 'border-gold-200 shadow-[0_0_12px_rgba(244,211,130,0.65)]'
+                      : hero.owned
+                        ? 'border-white/25 opacity-90 hover:border-gold-300/60'
+                        : 'border-white/10 opacity-45 hover:opacity-80'
+                  }`}
+                >
+                  {hero.avatarUrl ? (
+                    <img
+                      src={hero.avatarUrl}
+                      alt={hero.catalog.name}
+                      draggable={false}
+                      className="h-full w-full object-cover object-top"
+                    />
+                  ) : (
+                    <div
+                      className="flex h-full w-full items-center justify-center pb-2 font-display text-xs font-black"
+                      style={{
+                        background: `radial-gradient(circle at 50% 30%, ${hero.theme.accentHex}38, rgba(10,18,36,0.95))`,
+                        color: hero.theme.badgeText,
+                      }}
+                    >
+                      {hero.catalog.name.slice(0, 1)}
+                    </div>
+                  )}
+                  <span className="absolute inset-x-0 bottom-0 truncate bg-ink-950/80 text-center text-[8px] font-bold leading-tight text-mist-100">
+                    {hero.catalog.name}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* 右侧：原神风通透无套娃信息与属性栏 */}
-        <aside className="z-20 flex w-[250px] shrink-0 flex-col justify-between py-0.5 pl-2 sm:w-[292px] sm:py-1 sm:pl-4 lg:w-[336px]">
-          <div className="thin-scroll min-h-0 flex-1 overflow-y-auto pr-1">
-            {/* 武将姓名、星级与阵营定位 */}
-            <div className="border-b border-gold-300/24 pb-2 sm:pb-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <h1 className="gold-text font-display text-xl font-semibold tracking-wide sm:text-3xl">
-                  {current.catalog.name}
-                </h1>
-                <span className="tabular text-xs font-medium text-gold-200 sm:text-sm">
-                  {current.owned ? `Lv.${current.level}` : '图鉴预览'}
-                </span>
-              </div>
-              <p className="mt-0.5 text-xs text-mist-300 sm:mt-1 sm:text-sm">
-                {current.catalog.title} · {current.theme.label}
-              </p>
+        {/* 右：紧凑养成/绝技/突破/传记面板 */}
+        <div className="game-panel flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl">
+          {/* 页签条 */}
+          <div className="flex shrink-0 items-center justify-between gap-1 border-b border-gold-300/20 bg-ink-950/60 px-2.5 py-1.5">
+            <div className="flex items-center gap-1">
+              {[
+                { key: 'growth' as const, label: '养成', icon: Shield },
+                { key: 'skills' as const, label: '绝技', icon: Swords },
+                { key: 'ascend' as const, label: '突破', icon: Sparkles },
+                { key: 'bio' as const, label: '图鉴', icon: BookOpen },
+              ].map((t) => {
+                const Icon = t.icon;
+                const active = activeTab === t.key;
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => setActiveTab(t.key)}
+                    className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-bold transition-colors ${
+                      active
+                        ? 'bg-gold-300/22 text-gold-200 ring-1 ring-gold-300/45'
+                        : 'text-mist-300 hover:bg-white/8'
+                    }`}
+                  >
+                    <Icon size={12} aria-hidden="true" />
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="tabular text-[11px] font-bold text-gold-200">
+              战力 {formatNumber(heroPower)}
+            </div>
+          </div>
 
-              <div className="mt-1.5 flex items-center justify-between gap-2 sm:mt-2">
-                <div className="flex items-center gap-1" aria-label={`${current.star} 星`}>
-                  {Array.from({ length: Math.min(5, Math.max(3, current.star)) }).map((_, i) => (
-                    <Star
-                      key={i}
-                      size={14}
-                      strokeWidth={1.8}
-                      aria-hidden="true"
-                      className="text-gold-300"
-                      fill="currentColor"
-                    />
+          {/* 内容滚动区 */}
+          <div className="thin-scroll min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-3">
+            {activeTab === 'growth' ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between rounded-lg border border-white/10 bg-ink-900/55 px-2.5 py-1.5 text-xs">
+                  <span className="text-mist-300">
+                    {getHeroClassLabel(current.catalog.heroClass)} · {current.catalog.weaponLabel}
+                  </span>
+                  <span className="tabular font-bold text-gold-200">
+                    Lv.{current.level} · {current.star}★（{tierMeta.label}）
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { label: '生命', val: formatNumber(current.stats.hp) },
+                    { label: '攻击', val: formatNumber(current.stats.atk) },
+                    { label: '防御', val: formatNumber(current.stats.def) },
+                    { label: '速度', val: formatNumber(current.stats.speed) },
+                    { label: '暴击', val: formatPercent(current.stats.critRate) },
+                    { label: '暴伤', val: formatPercent(current.stats.critDamage) },
+                  ].map((s) => (
+                    <div key={s.label} className="rounded-lg border border-white/8 bg-white/[0.04] px-2 py-1.5">
+                      <div className="text-[10px] text-mist-400">{s.label}</div>
+                      <div className="tabular text-xs font-bold text-mist-100 sm:text-sm">{s.val}</div>
+                    </div>
                   ))}
                 </div>
-                <span className="text-xs text-mist-300">
-                  {getHeroClassLabel(current.catalog.heroClass)}
-                </span>
               </div>
-            </div>
+            ) : null}
 
-            {/* 随左侧页签切换的内容区 */}
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={`${current.templateId}-${activeTab}`}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                className="pt-3"
-              >
-                {activeTab === 'stats' ? (
-                  <div>
-                    <StatRow label="生命上限" value={formatNumber(current.stats.hp)} highlight />
-                    <StatRow label="基础攻击" value={formatNumber(current.stats.atk)} highlight />
-                    <StatRow label="基础防御" value={formatNumber(current.stats.def)} />
-                    <StatRow label="出手速度" value={formatNumber(current.stats.speed)} />
-                    <StatRow label="暴击率" value={formatPercent(current.stats.critRate)} />
-                    <StatRow label="暴击伤害" value={formatPercent(current.stats.critDamage)} />
-                    <StatRow label="格挡率" value={formatPercent(current.stats.blockRate)} />
-                    <StatRow label="闪避率" value={formatPercent(current.stats.dodgeRate)} />
+            {activeTab === 'skills' ? (
+              <div className="space-y-1.5">
+                {current.catalog.skills.map((sk) => (
+                  <div
+                    key={sk.id}
+                    className="rounded-lg border border-gold-300/20 bg-ink-900/60 p-2"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`rounded px-1.5 py-px text-[9px] font-black ${
+                          sk.kind === '绝技'
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'bg-white/12 text-gold-200'
+                        }`}
+                      >
+                        {sk.kind}
+                      </span>
+                      <span className="text-xs font-bold text-mist-100">{sk.name}</span>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-mist-300">{sk.summary}</p>
                   </div>
-                ) : null}
+                ))}
+              </div>
+            ) : null}
 
-                {activeTab === 'skills' ? (
-                  <div className="space-y-3">
-                    {current.catalog.skills.map((skill) => (
-                      <div key={skill.id} className="border-b border-gold-300/14 pb-3 last:border-b-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-display text-sm font-semibold text-gold-200">
-                            {skill.name}
-                          </span>
-                          <span className="text-xs text-mist-300">{skill.kind}</span>
-                        </div>
-                        <p className="mt-1 text-[13px] leading-relaxed text-mist-300">
-                          {skill.summary}
-                        </p>
-                      </div>
+            {activeTab === 'ascend' ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between rounded-lg border border-gold-300/25 bg-gold-400/[0.08] px-2.5 py-2 text-xs">
+                  <div>
+                    <div className="font-bold text-gold-200">
+                      当前形态：{ASCENSION_TIERS[unlockedTier - 1]?.label} · {ASCENSION_TIERS[unlockedTier - 1]?.subtitle}
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-mist-300">
+                      持有同名将魂碎片：<b className="tabular text-gold-100">{codexEntry?.fragments ?? 0}</b>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-0.5 text-gold-300">
+                    {Array.from({ length: 6 }, (_, i) => (
+                      <Star
+                        key={i}
+                        size={12}
+                        className={i < current.star ? 'fill-gold-300 text-gold-300' : 'text-mist-500/40'}
+                      />
                     ))}
                   </div>
-                ) : null}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {ASCENSION_TIERS.map((tier) => {
+                    const reached = current.owned && unlockedTier >= tier.tier;
+                    return (
+                      <button
+                        key={tier.tier}
+                        type="button"
+                        onClick={() => setPreviewTier(tier.tier)}
+                        className={`rounded-lg border p-2 text-left transition-colors ${
+                          previewTier === tier.tier
+                            ? 'border-gold-300 bg-gold-300/15'
+                            : 'border-white/10 bg-ink-900/55'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-[11px] font-bold">
+                          <span style={{ color: tier.frameAccent }}>{tier.label}</span>
+                          <span className="text-[9px] text-mist-400">{reached ? '已觉醒' : '预览'}</span>
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-mist-200">{tier.subtitle}</div>
+                        <div className="mt-0.5 text-[9px] text-mist-400">{tier.unlockRequirement}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
 
-                {activeTab === 'weapon' ? (
-                  <div className="space-y-3">
-                    <div className="border-b border-gold-300/16 pb-3">
-                      <p className="text-xs text-mist-300">专属神兵</p>
-                      <p className="mt-1 font-display text-lg font-semibold text-gold-200">
-                        {current.catalog.weaponLabel}
-                      </p>
-                    </div>
-                    <p className="text-[13px] leading-relaxed text-mist-300">
-                      Phase 5 将打通铁匠铺强化、进阶洗练与一键穿戴，神兵属性将实时联动全队战力与 3D 战场演算。
-                    </p>
-                  </div>
-                ) : null}
-
-                {activeTab === 'spirit' ? (
-                  <div className="space-y-3">
-                    <div className="border-b border-gold-300/16 pb-3">
-                      <p className="text-xs text-mist-300">星轨共鸣</p>
-                      <p className="mt-1 font-display text-lg font-semibold text-gold-200">
-                        {current.theme.elementLabel}
-                      </p>
-                    </div>
-                    <p className="text-[13px] leading-relaxed text-mist-300">
-                      点亮对应阵营星灵命座与佩戴护符，可赋予初始怒气、暴击增伤与全队灵脉光环加成。
-                    </p>
-                  </div>
-                ) : null}
-
-                {activeTab === 'bio' ? (
-                  <div className="space-y-3">
-                    <p className="font-display text-sm leading-relaxed text-gold-200">
-                      「{current.catalog.quote}」
-                    </p>
-                    <p className="text-[13px] leading-relaxed text-mist-300">
-                      {current.catalog.bio}
-                    </p>
-                    <p className="border-t border-gold-300/14 pt-3 text-xs text-mist-500">
-                      当前图鉴已收录首批 13 位核心名将高清二次元立绘，架构已兼容全量 448 条原版角色模板动态扩展。
-                    </p>
-                  </div>
-                ) : null}
-              </motion.div>
-            </AnimatePresence>
+            {activeTab === 'bio' ? (
+              <div className="space-y-2 text-xs">
+                <div className="rounded-lg border border-gold-300/20 bg-ink-900/55 p-2.5">
+                  <div className="text-[11px] italic text-gold-200">「{current.catalog.quote}」</div>
+                  <p className="mt-1.5 leading-relaxed text-mist-300">{current.catalog.bio}</p>
+                </div>
+                <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[11px]">
+                  <span className="text-mist-300">全服将谱收录进度</span>
+                  <span className="tabular font-bold text-gold-200">
+                    {codex?.ownedCount ?? ownedHeroes.length} / {codex?.totalCount ?? allHeroes.length}
+                  </span>
+                </div>
+              </div>
+            ) : null}
           </div>
 
-          {/* 底部单一暖金主行动按钮 */}
-          <div className="shrink-0 pt-3">
-            <button
-              type="button"
-              onClick={handlePrimaryAction}
-              className={`gold-cta inline-flex w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold tracking-wider transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] ${TOUCH_TARGET} ${FOCUS_RING}`}
-            >
-              <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
-              {current.owned ? '强化培养' : '前往聚贤馆结缘'}
-            </button>
+          {/* 底部真实养成操作条（按钮自带透明消耗预期，单行绝不折行） */}
+          <div className="flex shrink-0 items-center justify-end gap-1.5 border-t border-gold-300/20 bg-ink-950/88 px-2.5 py-1.5 sm:gap-2 sm:px-3">
+            {current.owned ? (
+              <>
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => void handleLevelUp(1)}
+                  className={`inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-sky-300/40 bg-sky-500/20 px-2 text-[10px] font-bold text-sky-100 hover:bg-sky-500/30 active:scale-95 disabled:opacity-45 sm:px-2.5 sm:text-[11px] ${FOCUS_RING}`}
+                >
+                  <ChevronUp size={12} aria-hidden="true" />
+                  升1级({formatNumber(120 + 80 * Math.max(0, current.level - 1))}铜)
+                </button>
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => void handleLevelUp(10)}
+                  className={`inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-jade-300/40 bg-jade-500/20 px-2 text-[10px] font-bold text-jade-200 hover:bg-jade-500/30 active:scale-95 disabled:opacity-45 sm:px-2.5 sm:text-[11px] ${FOCUS_RING}`}
+                >
+                  <ArrowUpCircle size={12} aria-hidden="true" />
+                  +10级
+                </button>
+                <button
+                  type="button"
+                  disabled={busy !== null || current.star >= 6}
+                  onClick={() => void handleAscend()}
+                  className={`gold-cta inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-3 text-[10px] font-black active:scale-95 disabled:opacity-45 sm:text-[11px] ${FOCUS_RING}`}
+                >
+                  <Sparkles size={12} aria-hidden="true" />
+                  {current.star >= 6 ? '已封神' : `突破(${codexEntry?.fragments ?? 0}片)`}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openModal({ type: 'recruit' })}
+                className={`gold-cta inline-flex h-8 items-center gap-1.5 rounded-lg px-4 text-xs font-black active:scale-95 ${FOCUS_RING}`}
+              >
+                <Sparkles size={13} aria-hidden="true" />
+                前往聚贤馆结缘招募
+              </button>
+            )}
           </div>
-        </aside>
+        </div>
       </div>
     </div>
   );

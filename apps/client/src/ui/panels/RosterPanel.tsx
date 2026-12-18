@@ -36,9 +36,11 @@ const STAT_ROWS: ReadonlyArray<{ key: keyof HeroState['stats']; label: string }>
   { key: 'critDamage', label: '暴击伤害' },
 ];
 
+const EMPTY_HEROES: readonly HeroState[] = [];
+
 export function RosterPanel() {
   const onClose = useUiStore.getState().closeModal;
-  const heroes = usePlayerStore((state) => state.snapshot?.heroes ?? []);
+  const heroes = usePlayerStore((state) => state.snapshot?.heroes ?? EMPTY_HEROES);
   const player = usePlayerStore((state) => state.snapshot?.player ?? null);
   const [tab, setTab] = useState('roster');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -159,16 +161,39 @@ export function RosterPanel() {
               <div className="space-y-3">
                 <P5Card className="flex flex-col gap-4 sm:flex-row">
                   <div className="relative mx-auto h-56 w-44 shrink-0 overflow-hidden rounded-2xl border border-gold-300/30 bg-[radial-gradient(circle_at_50%_25%,rgba(92,110,220,0.45),rgba(10,16,32,0.95))] sm:mx-0">
-                    <img
-                      src={getHeroPortraitUrlForTier(selected.templateId, getUnlockedAscensionTier(selected.star))}
-                      alt={selected.name}
-                      className="h-full w-full object-cover object-top"
-                      onError={(event) => {
-                        const img = event.currentTarget;
-                        img.onerror = null;
-                        img.src = getHeroPortraitUrlForTier(selected.templateId, 1);
-                      }}
-                    />
+                    {(() => {
+                      const selectedPortrait = getHeroPortraitUrlForTier(
+                        selected.templateId,
+                        getUnlockedAscensionTier(selected.star),
+                      );
+                      return selectedPortrait ? (
+                        <img
+                          src={selectedPortrait}
+                          alt={selected.name}
+                          className="h-full w-full object-cover object-top"
+                          onError={(event) => {
+                            const img = event.currentTarget;
+                            img.onerror = null;
+                            const t1 = getHeroPortraitUrlForTier(selected.templateId, 1);
+                            if (t1 && img.src !== t1) {
+                              img.src = t1;
+                            } else {
+                              img.style.display = 'none';
+                            }
+                          }}
+                        />
+                      ) : (
+                        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 pb-8 text-center">
+                          <div className="flex h-16 w-16 items-center justify-center rounded-full border border-gold-300/50 bg-ink-900/80 font-display text-2xl font-black text-gold-200">
+                            {selected.name.slice(0, 1)}
+                          </div>
+                          <span className="text-xs font-bold text-mist-100">{selected.name}</span>
+                          <span className="rounded-full border border-gold-300/35 bg-gold-300/12 px-2 py-0.5 text-[10px] font-bold text-gold-200">
+                            立绘排产中
+                          </span>
+                        </div>
+                      );
+                    })()}
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink-900 to-transparent px-3 pb-2 pt-8 text-center text-xs text-gold-100">
                       {selected.title}
                     </div>

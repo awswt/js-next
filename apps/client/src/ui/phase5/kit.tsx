@@ -1,6 +1,13 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import { getHeroAvatarUrl, getHeroPortraitUrlForTier, getUnlockedAscensionTier } from '../../assets/hero-visuals';
+import {
+  getFactionTheme,
+  getHeroAvatarUrl,
+  getHeroCatalogEntry,
+  getHeroPortraitUrlForTier,
+  getUnlockedAscensionTier,
+  getWeaponFamilyLabel,
+} from '../../assets/hero-visuals';
 import { FOCUS_RING, TOUCH_TARGET } from '../lib/styles';
 import { ModalCloseButton } from '../components/ModalChrome';
 
@@ -80,25 +87,65 @@ export function HeroAvatar({
   className?: string;
 }) {
   const tier = getUnlockedAscensionTier(star);
+  const entry = getHeroCatalogEntry(templateId);
+  const theme = getFactionTheme(entry.faction);
+  const tierUrl = getHeroPortraitUrlForTier(templateId, tier);
+  const avatarUrl = getHeroAvatarUrl(templateId);
+  const [stage, setStage] = useState<'tier' | 'avatar' | 'badge'>(
+    tierUrl ? 'tier' : avatarUrl ? 'avatar' : 'badge',
+  );
+
+  useEffect(() => {
+    setStage(tierUrl ? 'tier' : avatarUrl ? 'avatar' : 'badge');
+  }, [tierUrl, avatarUrl]);
+
+  const activeSrc = stage === 'tier' ? tierUrl : stage === 'avatar' ? avatarUrl : null;
   const dims = size === 'sm' ? 'h-10 w-10' : size === 'lg' ? 'h-24 w-24' : 'h-14 w-14';
+  const weaponLabel = getWeaponFamilyLabel(entry.weaponFamily);
+
   return (
     <div
       className={`${dims} shrink-0 overflow-hidden rounded-full border border-gold-300/45 bg-gradient-to-br from-indigo-900/70 to-ink-900 ${className}`}
+      title={activeSrc ? `${entry.name} · ${entry.title}` : `${entry.name} · ${theme.label} · ${weaponLabel} · 立绘排产中`}
     >
-      <img
-        src={getHeroPortraitUrlForTier(templateId, tier)}
-        onError={(event) => {
-          const img = event.currentTarget;
-          const fallback = getHeroAvatarUrl(templateId);
-          if (img.src !== fallback && !img.dataset.fallback) {
-            img.dataset.fallback = '1';
-            img.src = fallback;
-          }
-        }}
-        alt={templateId}
-        className="h-full w-full object-cover object-top"
-        loading="lazy"
-      />
+      {activeSrc ? (
+        <img
+          src={activeSrc}
+          onError={() => {
+            if (stage === 'tier' && avatarUrl && avatarUrl !== tierUrl) {
+              setStage('avatar');
+            } else {
+              setStage('badge');
+            }
+          }}
+          alt={entry.name}
+          className="h-full w-full object-cover object-top"
+          loading="lazy"
+        />
+      ) : (
+        <div
+          data-testid="hero-avatar-placeholder"
+          className="flex h-full w-full flex-col items-center justify-center text-center leading-tight"
+          style={{
+            background: `radial-gradient(circle at 35% 30%, ${theme.accentHex}3d, rgba(10,18,36,0.96))`,
+            color: theme.badgeText,
+          }}
+        >
+          <span className={size === 'lg' ? 'font-display text-2xl font-black' : size === 'sm' ? 'font-display text-sm font-black' : 'font-display text-base font-black'}>
+            {entry.name.slice(0, 1)}
+          </span>
+          {size === 'lg' ? (
+            <>
+              <span className="mt-0.5 text-[9px] font-bold opacity-90">
+                {theme.label} · {weaponLabel}
+              </span>
+              <span className="text-[8px] text-gold-200/85">立绘排产中</span>
+            </>
+          ) : size === 'md' ? (
+            <span className="text-[8px] font-bold opacity-85">{theme.label}</span>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }
@@ -136,9 +183,9 @@ export function P5Button({
       onClick={onClick}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      className={`pointer-events-auto inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-wide transition disabled:cursor-not-allowed disabled:opacity-45 ${styles[tone]} ${TOUCH_TARGET} ${FOCUS_RING} ${className}`}
+      className={`pointer-events-auto inline-flex h-8 items-center justify-center gap-1 rounded-lg px-3 text-xs font-bold tracking-wide transition-[transform,filter,background-color] duration-150 disabled:cursor-not-allowed disabled:opacity-45 sm:h-9 sm:px-3.5 ${styles[tone]} ${FOCUS_RING} ${className}`}
     >
-      {busy ? <LoaderCircle size={14} className="animate-spin" aria-hidden="true" /> : null}
+      {busy ? <LoaderCircle size={13} className="animate-spin" aria-hidden="true" /> : null}
       {children}
     </button>
   );
@@ -181,7 +228,7 @@ export interface P5Tab {
   badge?: string | number;
 }
 
-/** Phase 5 所有全屏玩法面板的统一外壳：星夜墨色底 + 金纹标题栏 + 分页条 + 可滚动内容区 */
+/** 全屏玩法面板的统一国潮手游外壳：紧凑 38px 鎏金顶栏 + 纤细页签条 + 高占比可滚内容区 */
 export function P5Shell({
   title,
   subtitle,
@@ -204,22 +251,27 @@ export function P5Shell({
   return (
     <section
       aria-label={title}
-      className="pointer-events-auto relative flex h-full w-full flex-col overflow-hidden bg-[radial-gradient(circle_at_20%_0%,rgba(46,66,120,0.92),rgba(10,16,32,0.98)_55%,rgba(6,10,20,1))] text-mist-100"
+      className="pointer-events-auto relative flex h-full w-full flex-col overflow-hidden bg-[#090f1e] text-mist-100 hud-safe"
+      style={{
+        backgroundImage:
+          'radial-gradient(ellipse 75% 48% at 18% 0%, rgba(44, 68, 122, 0.55) 0%, rgba(11, 18, 34, 0.96) 56%, #070c18 100%)',
+      }}
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-24 top-10 h-72 w-72 rounded-full bg-gold-300/10 blur-3xl"
-      />
-      <header className="relative z-10 flex shrink-0 flex-wrap items-center gap-2 border-b border-gold-300/20 px-4 py-3 sm:gap-3 sm:px-6">
-        <div className="min-w-0 flex-1">
-          <h2 className="gold-text font-display text-lg font-semibold tracking-wide sm:text-2xl">{title}</h2>
-          {subtitle ? <p className="mt-0.5 text-[11px] text-mist-300 sm:text-xs">{subtitle}</p> : null}
+      <header className="relative z-10 flex h-10 shrink-0 items-center justify-between gap-2 border-b border-gold-300/22 bg-ink-950/65 px-3 sm:h-12 sm:px-5">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="liyue-diamond shrink-0 self-center" aria-hidden="true" />
+          <h2 className="gold-text truncate font-display text-sm font-bold tracking-wider sm:text-lg">{title}</h2>
+          {subtitle ? (
+            <p className="hidden truncate text-[11px] text-mist-300/85 md:block">{subtitle}</p>
+          ) : null}
         </div>
-        {headerRight}
-        <ModalCloseButton onClick={onClose} label={`关闭${title}`} />
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {headerRight}
+          <ModalCloseButton onClick={onClose} label={`关闭${title}`} />
+        </div>
       </header>
       {tabs && tabs.length > 0 ? (
-        <nav className="relative z-10 flex shrink-0 gap-1.5 overflow-x-auto border-b border-white/10 px-3 py-2 sm:px-6">
+        <nav className="scrollbar-none relative z-10 flex shrink-0 gap-1 overflow-x-auto border-b border-white/10 bg-ink-950/40 px-3 py-1 sm:px-5 sm:py-1.5">
           {tabs.map((tab) => {
             const active = tab.key === activeTab;
             return (
@@ -228,15 +280,15 @@ export function P5Shell({
                 type="button"
                 onClick={() => onTab?.(tab.key)}
                 aria-pressed={active}
-                className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${FOCUS_RING} ${
+                className={`relative inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2.5 text-[11px] font-bold transition-colors sm:h-8 sm:px-3.5 sm:text-xs ${FOCUS_RING} ${
                   active
-                    ? 'bg-gold-300/20 text-gold-100 shadow-[inset_0_0_0_1px_rgba(255,214,130,0.45)]'
+                    ? 'bg-gold-300/20 text-gold-100 ring-1 ring-gold-300/45'
                     : 'text-mist-300 hover:bg-white/8 hover:text-mist-100'
                 }`}
               >
                 {tab.label}
                 {tab.badge !== undefined && tab.badge !== 0 ? (
-                  <span className="rounded-full bg-rose-500/80 px-1.5 text-[10px] font-bold text-white">
+                  <span className="rounded-full bg-rose-500/90 px-1.5 text-[9px] font-bold text-white">
                     {tab.badge}
                   </span>
                 ) : null}
@@ -245,7 +297,7 @@ export function P5Shell({
           })}
         </nav>
       ) : null}
-      <div className="phase5-scroll relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-6 sm:py-4">
+      <div className="phase5-scroll thin-scroll relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2 sm:px-5 sm:py-3">
         {children}
       </div>
     </section>

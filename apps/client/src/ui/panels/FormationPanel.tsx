@@ -20,6 +20,7 @@ import { formatNumber } from '../../lib/format';
 import {
   getFactionTheme,
   getHeroAvatarUrl,
+  getHeroCatalogEntry,
   getHeroClassLabel,
   getHeroQualityMeta,
 } from '../../assets/hero-visuals';
@@ -72,7 +73,25 @@ function buildInitialDraft(formation: ReadonlyArray<{ slot: number; heroId: stri
 
 function HeroAvatar({ templateId, size = 56 }: { templateId: string; size?: number }) {
   const [failed, setFailed] = useState(false);
-  const src = failed ? getHeroAvatarUrl('hero_main') : getHeroAvatarUrl(templateId);
+  const src = failed ? null : getHeroAvatarUrl(templateId);
+  if (!src) {
+    const entry = getHeroCatalogEntry(templateId);
+    const theme = getFactionTheme(entry.faction);
+    return (
+      <div
+        className="flex shrink-0 items-center justify-center rounded-xl border border-gold-300/35 font-display text-base font-black"
+        style={{
+          width: size,
+          height: size,
+          background: `radial-gradient(circle at 35% 30%, ${theme.accentHex}38, rgba(10,18,36,0.95))`,
+          color: theme.badgeText,
+        }}
+        title={`${entry.name} · 立绘排产中`}
+      >
+        {entry.name.slice(0, 1)}
+      </div>
+    );
+  }
   return (
     <img
       src={src}
@@ -563,14 +582,23 @@ export function FormationPanel({ onClose }: FormationPanelProps) {
               className="pointer-events-none fixed z-[120] flex -translate-x-1/2 -translate-y-1/2 scale-105 items-center gap-2 rounded-xl border border-gold-300/70 bg-ink-950/90 px-2.5 py-1.5 shadow-[0_12px_36px_rgba(2,6,23,0.65)]"
               style={{ left: dragVisual.x, top: dragVisual.y }}
             >
-              <img
-                src={getHeroAvatarUrl(dragVisual.templateId)}
-                alt=""
-                width={40}
-                height={40}
-                draggable={false}
-                className="h-10 w-10 rounded-lg border border-gold-300/40 object-cover object-top"
-              />
+              {(() => {
+                const dragAvatarUrl = getHeroAvatarUrl(dragVisual.templateId);
+                return dragAvatarUrl ? (
+                  <img
+                    src={dragAvatarUrl}
+                    alt=""
+                    width={40}
+                    height={40}
+                    draggable={false}
+                    className="h-10 w-10 rounded-lg border border-gold-300/40 object-cover object-top"
+                  />
+                ) : (
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-gold-300/40 bg-ink-900 font-display text-sm font-black text-gold-200">
+                    {dragVisual.name.slice(0, 1)}
+                  </div>
+                );
+              })()}
               <span className="whitespace-nowrap text-xs font-semibold text-gold-100">{dragVisual.name}</span>
             </div>,
             document.body,

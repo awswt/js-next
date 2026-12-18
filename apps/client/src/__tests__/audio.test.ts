@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { TurnActionFrame } from '@js/shared';
 import {
   AUDIO_STORAGE_KEY,
   DEFAULT_AUDIO_SETTINGS,
@@ -10,8 +11,22 @@ import {
   serializeAudioSettings,
   volumeToPercent,
 } from '../audio/audio-settings';
-import { audioManager } from '../audio/AudioManager';
-import { BGM_CATALOG, SFX_CATALOG, soundForFrame, soundForToast } from '../audio/cues';
+import {
+  CUTIN_DUCK_ATTACK_MS,
+  CUTIN_DUCK_DB,
+  CUTIN_DUCK_GAIN,
+  CUTIN_DUCK_RELEASE_MS,
+  audioManager,
+} from '../audio/AudioManager';
+import {
+  BGM_CATALOG,
+  HERO_AUDIO_PROFILES,
+  HERO_AUDIO_PROFILE_COUNT,
+  SFX_CATALOG,
+  soundForFrame,
+  soundForToast,
+  soundPlanForHeroAction,
+} from '../audio/cues';
 import type { DirectorFrame } from '../scenes/battle/battle-director';
 
 function frameOf(actionType: string, events: Array<Record<string, unknown>>): DirectorFrame {
@@ -26,6 +41,25 @@ function frameOf(actionType: string, events: Array<Record<string, unknown>>): Di
     isUltimate: actionType === 'ULTIMATE_SKILL',
     isTerminal: false,
   } as unknown as DirectorFrame;
+}
+
+function actionOf(
+  actionType: TurnActionFrame['actionType'],
+  events: Array<Record<string, unknown>>,
+  skillName = '技能',
+): TurnActionFrame {
+  return {
+    actorId: 'u1',
+    actorSide: 'PLAYER',
+    actorSlot: 0,
+    actionType,
+    skillId: 'sk_1',
+    skillName,
+    targetIds: ['e1'],
+    events,
+    actorHpAfter: 100,
+    actorRageAfter: 0,
+  } as unknown as TurnActionFrame;
 }
 
 describe('audio-settings 纯函数', () => {
@@ -57,33 +91,131 @@ describe('audio-settings 纯函数', () => {
   });
 });
 
-describe('cues 目录与事件映射', () => {
-  it('所有目录条目指向 public/assets 下真实存在的文件', () => {
+describe('cues 目录、v2 资产与事件映射', () => {
+  it('所有 BGM_CATALOG 与 SFX_CATALOG 条目均指向 v2 真实存在的文件（无旧破损/重复音频）', () => {
     const assetRoot = resolve(process.cwd(), 'public', 'assets');
-    for (const relative of [...Object.values(BGM_CATALOG), ...Object.values(SFX_CATALOG)]) {
+    for (const relative of Object.values(BGM_CATALOG)) {
+      expect(relative.startsWith('audio/bgm_v2/'), relative).toBe(true);
       expect(existsSync(resolve(assetRoot, relative)), relative).toBe(true);
     }
+    for (const relative of Object.values(SFX_CATALOG)) {
+      expect(
+        relative.startsWith('audio/sfx_v2/') || relative.startsWith('audio/bgm_v2/stinger_'),
+        relative,
+      ).toBe(true);
+      expect(existsSync(resolve(assetRoot, relative)), relative).toBe(true);
+    }
+    expect(SFX_CATALOG['ui.error']).toBe('audio/sfx_v2/ui_error.mp3');
+    expect(SFX_CATALOG['ui.click']).toBe('audio/sfx_v2/ui_click.mp3');
+    expect(SFX_CATALOG['ui.success']).toBe('audio/sfx_v2/ui_success.mp3');
+    expect(SFX_CATALOG['ui.reward']).toBe('audio/sfx_v2/battle_reward.mp3');
   });
 
-  it('按权威帧事件优先级选择音效', () => {
+  it('public/assets/manifest.json 准确注册全部 47 个 v2 音频资产（38 sfx_v2 + 9 bgm_v2）', () => {
+    const manifestPath = resolve(process.cwd(), 'public', 'assets', 'manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8')) as {
+      counts: { audio: number; audioV2?: number };
+      assets: Array<{ bundle?: string; path?: string }>;
+    };
+    const sfxV2 = manifest.assets.filter((a) => a.bundle === 'sfx_v2');
+    const bgmV2 = manifest.assets.filter((a) => a.bundle === 'bgm_v2');
+    expect(sfxV2.length).toBe(38);
+    expect(bgmV2.length).toBe(9);
+    expect(manifest.counts.audioV2).toBe(47);
+  });
+
+  it('按权威帧事件优先级选择音效（含 stun/dot/block/debuff/shield/death 语义修复）', () => {
     expect(soundForFrame(null)).toBeNull();
     expect(soundForFrame({ action: null } as unknown as DirectorFrame)).toBeNull();
     expect(soundForFrame(frameOf('NORMAL_ATTACK', []))).toBeNull();
     expect(soundForFrame(frameOf('ULTIMATE_SKILL', [{ kind: 'DAMAGE', critical: true }]))).toBe('battle.ultimate');
-    expect(soundForFrame(frameOf('STUN_SKIP', []))).toBe('battle.heal');
-    expect(soundForFrame(frameOf('NORMAL_ATTACK', [{ kind: 'DAMAGE', critical: false }, { kind: 'DODGE' }]))).toBe('battle.dodge');
+    expect(soundForFrame(frameOf('STUN_SKIP', []))).toBe('battle.stun');
+    expect(soundForFrame(frameOf('DEFEATED_BY_DOT', []))).toBe('battle.dot');
+    expect(soundForFrame(frameOf('NORMAL_ATTACK', [{ kind: 'DAMAGE', critical: false }, { kind: 'DODGE' }]))).toBe(
+      'battle.dodge',
+    );
     expect(soundForFrame(frameOf('NORMAL_ATTACK', [{ kind: 'DAMAGE', critical: true }]))).toBe('battle.crit');
+    expect(soundForFrame(frameOf('NORMAL_ATTACK', [{ kind: 'DAMAGE', critical: false, blocked: true }]))).toBe(
+      'battle.block',
+    );
+    expect(soundForFrame(frameOf('NORMAL_ATTACK', [{ kind: 'DAMAGE', critical: false, killed: true }]))).toBe(
+      'battle.death',
+    );
     expect(soundForFrame(frameOf('NORMAL_ATTACK', [{ kind: 'DAMAGE', critical: false }]))).toBe('battle.hit');
+    expect(soundForFrame(frameOf('NORMAL_ATTACK', [{ kind: 'DOT' }]))).toBe('battle.dot');
     expect(soundForFrame(frameOf('NORMAL_ATTACK', [{ kind: 'HOT' }]))).toBe('battle.heal');
-    expect(soundForFrame(frameOf('NORMAL_ATTACK', [{ kind: 'BUFF_APPLIED' }]))).toBe('battle.buff');
+    expect(soundForFrame(frameOf('NORMAL_ATTACK', [{ kind: 'BUFF_APPLIED', buffType: 'SHIELD' }]))).toBe(
+      'battle.shield',
+    );
+    expect(soundForFrame(frameOf('NORMAL_ATTACK', [{ kind: 'BUFF_APPLIED', buffType: 'ATK_DOWN' }]))).toBe(
+      'battle.debuff',
+    );
+    expect(soundForFrame(frameOf('NORMAL_ATTACK', [{ kind: 'BUFF_APPLIED', buffType: 'ATK_UP' }]))).toBe(
+      'battle.buff',
+    );
     expect(soundForToast('error')).toBe('ui.error');
-    expect(soundForToast('reward')).toBe('ui.success');
+    expect(soundForToast('reward')).toBe('ui.reward');
     expect(soundForToast('success')).toBe('ui.success');
     expect(soundForToast('info')).toBe('ui.notify');
   });
+
+  it('soundPlanForHeroAction 统一处理 STUN_SKIP / DEFEATED_BY_DOT / block / debuff / death', () => {
+    const stunPlan = soundPlanForHeroAction(actionOf('STUN_SKIP', []), 'hero_main');
+    expect(stunPlan.map((c) => c.name)).toEqual(['battle.stun']);
+
+    const dotDeathPlan = soundPlanForHeroAction(actionOf('DEFEATED_BY_DOT', []), 'hero_main');
+    expect(dotDeathPlan.map((c) => c.name)).toEqual(['battle.dot', 'battle.death']);
+
+    const blockPlan = soundPlanForHeroAction(
+      actionOf('NORMAL_ATTACK', [{ kind: 'DAMAGE', critical: false, blocked: true, killed: false }]),
+      'hero_zhaoyun',
+    );
+    expect(blockPlan.map((c) => c.name)).toEqual(['battle.cast.spear', 'battle.block']);
+
+    const debuffPlan = soundPlanForHeroAction(
+      actionOf('NORMAL_ATTACK', [{ kind: 'BUFF_APPLIED', buffType: 'DEF_DOWN' }]),
+      'hero_caocao',
+    );
+    expect(debuffPlan.map((c) => c.name)).toEqual(['battle.cast.decree', 'battle.debuff']);
+
+    const killPlan = soundPlanForHeroAction(
+      actionOf('NORMAL_ATTACK', [{ kind: 'DAMAGE', critical: false, blocked: false, killed: true }]),
+      'hero_guanyu',
+    );
+    expect(killPlan.map((c) => c.name)).toEqual(['battle.cast.blade', 'battle.hit', 'battle.death']);
+  });
+
+  it('395/395 武将显式 audioProfile 解析完整三段音效（cast -> burst -> hit），零正则回退', () => {
+    expect(HERO_AUDIO_PROFILE_COUNT).toBe(395);
+    const cardsPath = resolve(process.cwd(), '..', '..', 'data', 'tables', 'seed', 'hero-design-cards.json');
+    const cards = JSON.parse(readFileSync(cardsPath, 'utf-8')) as Array<{ heroId: string }>;
+    expect(cards.length).toBe(395);
+
+    for (const card of cards) {
+      expect(HERO_AUDIO_PROFILES[card.heroId], card.heroId).toBeDefined();
+
+      const ultPlanA = soundPlanForHeroAction(
+        actionOf('ULTIMATE_SKILL', [{ kind: 'DAMAGE', critical: false, blocked: false, killed: false }], '普通名'),
+        card.heroId,
+      );
+      const ultPlanB = soundPlanForHeroAction(
+        actionOf(
+          'ULTIMATE_SKILL',
+          [{ kind: 'DAMAGE', critical: false, blocked: false, killed: false }],
+          '雷电火炎箭弓愈花盾龙',
+        ),
+        card.heroId,
+      );
+      // 零技能名正则回退：不同技能名产生完全一致的显式三段计划
+      expect(ultPlanA).toEqual(ultPlanB);
+      expect(ultPlanA.some((c) => c.name.startsWith('battle.cast.')), `${card.heroId} cast`).toBe(true);
+      expect(ultPlanA.some((c) => c.name.startsWith('battle.burst.')), `${card.heroId} burst`).toBe(true);
+      expect(ultPlanA.some((c) => c.name === 'battle.hit_heavy'), `${card.heroId} hit`).toBe(true);
+    }
+  });
 });
 
-describe('AudioManager 增益设置与持久化', () => {
+describe('AudioManager 增益设置、场景切换、战斗分层与 Cut-in Duck', () => {
   const memory = new Map<string, string>();
   const originalWindow = (globalThis as { window?: unknown }).window;
 
@@ -94,6 +226,8 @@ describe('AudioManager 增益设置与持久化', () => {
         setItem: (key: string, value: string) => void memory.set(key, value),
         removeItem: (key: string) => void memory.delete(key),
       },
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
     };
   });
 
@@ -106,7 +240,11 @@ describe('AudioManager 增益设置与持久化', () => {
     audioManager.setBgmVolume(0.3);
     audioManager.setSfxVolume(2);
     expect(audioManager.getSnapshot()).toMatchObject({ bgmVolume: 0.3, sfxVolume: 1, muted: false });
-    expect(JSON.parse(memory.get(AUDIO_STORAGE_KEY) ?? '{}')).toMatchObject({ bgmVolume: 0.3, sfxVolume: 1, muted: false });
+    expect(JSON.parse(memory.get(AUDIO_STORAGE_KEY) ?? '{}')).toMatchObject({
+      bgmVolume: 0.3,
+      sfxVolume: 1,
+      muted: false,
+    });
 
     audioManager.setBgmVolume(Number.NaN);
     expect(audioManager.getSnapshot().bgmVolume).toBe(0.3);
@@ -117,10 +255,45 @@ describe('AudioManager 增益设置与持久化', () => {
     expect(audioManager.getSnapshot().muted).toBe(false);
 
     let notifications = 0;
-    const unsubscribe = audioManager.subscribe(() => { notifications += 1; });
+    const unsubscribe = audioManager.subscribe(() => {
+      notifications += 1;
+    });
     audioManager.setSfxVolume(0.5);
     unsubscribe();
     expect(notifications).toBe(1);
     expect(audioManager.getSnapshot().sfxVolume).toBe(0.5);
+  });
+
+  it('支持 capital / campaign / battle BGM 切换、三层战斗分层与 Cut-in -6 dB duck', () => {
+    expect(CUTIN_DUCK_DB).toBe(-6);
+    expect(CUTIN_DUCK_GAIN).toBeCloseTo(0.5012, 3);
+    expect(CUTIN_DUCK_ATTACK_MS).toBe(80);
+    expect(CUTIN_DUCK_RELEASE_MS).toBe(250);
+
+    audioManager.setScene('capital');
+    expect(audioManager.getSnapshot().bgmTrack).toBe('capital');
+    expect(audioManager.getSnapshot().battleLayer).toBe('base');
+
+    audioManager.setScene('campaign');
+    expect(audioManager.getSnapshot().bgmTrack).toBe('campaign');
+
+    audioManager.setScene('battle');
+    expect(audioManager.getSnapshot().bgmTrack).toBe('battle');
+
+    audioManager.setBattleLayer('tension');
+    expect(audioManager.getSnapshot().battleLayer).toBe('tension');
+
+    audioManager.setBattleLayer('release');
+    expect(audioManager.getSnapshot().battleLayer).toBe('release');
+
+    audioManager.duckBgm();
+    expect(audioManager.getSnapshot().bgmDucked).toBe(true);
+
+    audioManager.unduckBgm();
+    expect(audioManager.getSnapshot().bgmDucked).toBe(false);
+
+    audioManager.setScene('capital');
+    expect(audioManager.getSnapshot().bgmTrack).toBe('capital');
+    expect(audioManager.getSnapshot().battleLayer).toBe('base');
   });
 });

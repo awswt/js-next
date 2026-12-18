@@ -7,7 +7,7 @@
 import { create } from 'zustand';
 import type { BattleReport } from '@js/shared';
 import { audioManager } from '../audio/AudioManager';
-import { soundForFrame } from '../audio/cues';
+import { soundForFrame, soundPlanForHeroAction } from '../audio/cues';
 import {
   advance,
   createDirector,
@@ -29,7 +29,17 @@ export interface BattleStoreState {
   report: BattleReport | null;
   director: DirectorState | null;
   /** 启动（或替换）一场回放：默认从开场帧自动播放 */
-  start: (report: BattleReport, options?: { speed?: DirectorSpeed; names?: Readonly<Record<string, string>>; autoplay?: boolean }) => void;
+  start: (
+    report: BattleReport,
+    options?: {
+      speed?: DirectorSpeed;
+      names?: Readonly<Record<string, string>>;
+      templateByUnitId?: Readonly<Record<string, string>>;
+      autoplay?: boolean;
+    },
+  ) => void;
+  /** unitId -> templateId 映射，供战斗分阶段专属技能音效使用 */
+  templateByUnitId: Readonly<Record<string, string>>;
   /** 时间轴计时器到点：推进一帧 */
   tick: () => void;
   togglePlay: () => void;
@@ -45,18 +55,32 @@ export interface BattleStoreState {
 export const useBattleStore = create<BattleStoreState>()((set, get) => ({
   report: null,
   director: null,
+  templateByUnitId: {},
 
   start: (report, options = {}) => {
-    set({ report, director: createDirector(report, options) });
+    set({
+      report,
+      director: createDirector(report, options),
+      templateByUnitId: options.templateByUnitId ?? {},
+    });
   },
 
   tick: () => {
-    const { director } = get();
+    const { director, templateByUnitId } = get();
     if (!director) return;
     const next = advance(director);
     if (next !== director) {
       set({ director: next });
-      const cue = soundForFrame(currentFrame(next));
+      const nextFrame = currentFrame(next);
+      if (nextFrame.action) {
+        const tplId = templateByUnitId[nextFrame.action.actorId] ?? 'hero_main';
+        const plan = soundPlanForHeroAction(nextFrame.action, tplId);
+        if (plan.length > 0) {
+          audioManager.playSfxPlan(plan, next.speed);
+          return;
+        }
+      }
+      const cue = soundForFrame(nextFrame);
       if (cue) audioManager.playSfx(cue);
     }
   },

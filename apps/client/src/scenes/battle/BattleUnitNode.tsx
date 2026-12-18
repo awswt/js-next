@@ -1,29 +1,33 @@
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending,
+  AnimationAction,
+  AnimationMixer,
   CanvasTexture,
   ClampToEdgeWrapping,
   Color,
+  CylinderGeometry,
   DoubleSide,
   Group,
+  IcosahedronGeometry,
   InstancedMesh,
   LinearFilter,
+  LoopOnce,
+  LoopRepeat,
+  Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
+  OctahedronGeometry,
+  RingGeometry,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
-  type Texture,
+  TorusGeometry,
 } from 'three';
 import type { TurnActionFrame } from '@js/shared';
-import {
-  getFactionTheme,
-  getHeroCatalogEntry,
-  getHeroQualityMeta,
-} from '../../assets/hero-visuals';
-import { applyCelShading } from '../stylized-materials';
+import { getHeroCatalogEntry, getHeroQualityMeta } from '../../assets/hero-visuals';
 import type { BattleSharedGeometries } from './battle-geometries';
 import { drawOverheadCanvas, type BattleTextureManager } from './battle-textures';
 import {
@@ -31,6 +35,8 @@ import {
   slotToBattleWorldPosition,
   type BattleUnitFrameState,
 } from './battle-timeline';
+import { getHero3DBlueprint } from './hero3d/hero3d-blueprints';
+import { acquireClonedHeroGlb, type LoadedHeroGlb } from './hero3d/HeroGlbCache';
 
 export interface PlaybackClockState {
   actionIndex: number;
@@ -48,14 +54,13 @@ export interface BattleUnitNodeProps {
   clockRef: MutableRefObject<PlaybackClockState>;
   isActing: boolean;
   isTargeted: boolean;
-  /** 全场共享的光环实例化网格（见 BattleStage），本组件只负责写回自己槽位的矩阵与颜色。 */
   auraMeshRef: MutableRefObject<InstancedMesh | null>;
   unitIndex: number;
 }
 
 const WHITE_COLOR = new Color('#ffffff');
 const CRIT_FLASH_COLOR = new Color('#ffe070');
-const DOT_FLASH_COLOR = new Color('#b55cff');
+const DOT_FLASH_COLOR = new Color('#c084fc');
 const HEAL_FLASH_COLOR = new Color('#5effad');
 const ZERO_COLOR = new Color('#000000');
 
@@ -69,17 +74,15 @@ function easeOutCubic(t: number): number {
 }
 
 /**
- * 3D 武将棋子 + 立牌头像 + 头顶血条/怒气条组件：
- * - 依据 heroClass 展示不同低模剪影（披风/光环/头冠/武器）与阵营配色
- * - 头像通过 BattleTextureManager 安全加载，失败自动回退纯色纹章，绝不崩溃
- * - 头顶名牌/血条/怒气条使用 Sprite + CanvasTexture 绘制，零外部字体请求
- * - 全部逐帧位移动画、受击闪白、闪避残影与阵亡倒地均在 useFrame 内零分配驱动
+ * 真·高精 3D 骨骼动画武将战斗节点（Hunyuan3D-2 + Blender 绑定骨骼 .glb）：
+ * - 通过 GLTFLoader + SkeletonUtils.clone 加载独立带 PBR 贴图与人形骨骼的 .glb 角色；
+ * - 使用 THREE.AnimationMixer 驱动 5 条独立骨骼动画（idle / attack / ultimate / hit / die）；
+ * - 品阶专属竖直背光神环（RED / GOD 专属）+ 清晰可辨的 3D 持续护盾/Buff/Debuff/眩晕特效。
  */
 export function BattleUnitNode({
   unit,
   templateId,
   geometries,
-  textureManager,
   clockRef,
   isActing,
   isTargeted,
@@ -87,89 +90,173 @@ export function BattleUnitNode({
   unitIndex,
 }: BattleUnitNodeProps) {
   const catalog = useMemo(() => getHeroCatalogEntry(templateId), [templateId]);
-  const theme = useMemo(() => getFactionTheme(catalog.faction), [catalog.faction]);
   const qualityMeta = useMemo(() => getHeroQualityMeta(catalog.quality), [catalog.quality]);
-  const classKit = geometries.classKits[catalog.heroClass];
+  const bp = useMemo(() => getHero3DBlueprint(templateId), [templateId]);
+
+  const [loadedGlb, setLoadedGlb] = useState<LoadedHeroGlb | null>(null);
+  const mixerRef = useRef<AnimationMixer | null>(null);
+  const actionsRef = useRef<Record<string, AnimationAction>>({});
+  const currentClipRef = useRef<string>('idle');
+  const meshMatsRef = useRef<MeshStandardMaterial[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void acquireClonedHeroGlb(templateId).then((res) => {
+      if (!active || !res) return;
+      // 收集实例专属 PBR 材质，用于受击闪白与绝技高光
+      const mats: MeshStandardMaterial[] = [];
+      res.scene.traverse((obj) => {
+        if (obj instanceof Mesh) {
+          if (Array.isArray(obj.material)) {
+            obj.material = obj.material.map((m) => m.clone());
+            for (const m of obj.material) {
+              if (m instanceof MeshStandardMaterial) mats.push(m);
+            }
+          } else if (obj.material) {
+            obj.material = obj.material.clone();
+            if (obj.material instanceof MeshStandardMaterial) mats.push(obj.material);
+          }
+        }
+      });
+      meshMatsRef.current = mats;
+
+      const mixer = new AnimationMixer(res.scene);
+      const map: Record<string, AnimationAction> = {};
+      for (const clip of res.animations) {
+        const key = clip.name.toLowerCase();
+        const act = mixer.clipAction(clip);
+        if (key === 'idle') {
+          act.setLoop(LoopRepeat, Infinity);
+        } else {
+          act.setLoop(LoopOnce, 1);
+          act.clampWhenFinished = key === 'die';
+        }
+        map[key] = act;
+      }
+      mixerRef.current = mixer;
+      actionsRef.current = map;
+      currentClipRef.current = 'idle';
+      map.idle?.reset().play();
+      setLoadedGlb(res);
+    });
+    return () => {
+      active = false;
+      mixerRef.current?.stopAllAction();
+      mixerRef.current = null;
+      actionsRef.current = {};
+      for (const m of meshMatsRef.current) m.dispose();
+      meshMatsRef.current = [];
+    };
+  }, [templateId]);
 
   const homePos = useMemo(
     () => slotToBattleWorldPosition(unit.side, unit.slot),
     [unit.side, unit.slot],
   );
   const facingDir = unit.side === 'PLAYER' ? 1 : -1;
-  const baseYaw = unit.side === 'PLAYER' ? 0 : Math.PI;
-  const isMelee = catalog.heroClass === 'WARRIOR' || catalog.heroClass === 'GUARDIAN';
+  const baseYaw = unit.side === 'PLAYER' ? Math.PI / 2 : -Math.PI / 2;
 
-  // 单位专属材质（随受击闪白、阵亡透明与满怒状态动态调节，卸载时释放）
-  const materials = useMemo(() => {
-    const factionCol = new Color(theme.accentHex);
-    const bodyTint = new Color('#eef2f7').lerp(factionCol, 0.24);
+  const statusAssets = useMemo(() => {
+    const pedestalGeo = new CylinderGeometry(0.62, 0.72, 0.1, 8);
+    const shadowGeo = new RingGeometry(0.01, 0.78, 20);
+    const shieldSphereGeo = new IcosahedronGeometry(1.16, 1);
+    const buffRingGeo = new TorusGeometry(0.84, 0.032, 6, 24);
+    const debuffRingGeo = new TorusGeometry(0.76, 0.042, 5, 16);
+    const haloRingGeo = new TorusGeometry(0.62, 0.024, 8, 32);
+    const haloOuterGeo = new TorusGeometry(0.78, 0.016, 6, 36);
+    const haloGemGeo = new OctahedronGeometry(0.065, 0);
 
-    const body = applyCelShading(
-      new MeshStandardMaterial({
-        vertexColors: true,
-        color: bodyTint,
-        roughness: 0.48,
-        metalness: 0.22,
-        envMapIntensity: 0.9,
-        side: DoubleSide,
-      }),
-      {
-        shadowTint: '#5572a6',
-        shadowLift: 0.14,
-        rimColor: theme.accentHex,
-        rimPower: 2.6,
-        rimStrength: 0.45,
-        cacheKey: `battle-unit-body-${catalog.faction}`,
-      },
-    );
-
-    const bezel = new MeshStandardMaterial({
-      color: qualityMeta.ringHex,
-      roughness: 0.25,
-      metalness: 0.85,
-      emissive: new Color(theme.accentHex),
-      emissiveIntensity: 0.25,
+    const pedestalMat = new MeshStandardMaterial({
+      color: '#18243b',
+      roughness: 0.35,
+      metalness: 0.75,
+      emissive: new Color(qualityMeta.ringHex),
+      emissiveIntensity: bp.quality === 'GOD' ? 0.44 : bp.quality === 'RED' ? 0.32 : 0.2,
     });
-
-    const portrait = new MeshBasicMaterial({
-      color: '#ffffff',
-      side: DoubleSide,
-      toneMapped: false,
-    });
-
-    const ghost = new MeshBasicMaterial({
-      color: '#9ceeff',
+    const shadowMat = new MeshBasicMaterial({
+      color: '#030712',
       transparent: true,
-      opacity: 0,
+      opacity: 0.56,
+      depthWrite: false,
+      side: DoubleSide,
+    });
+    const shieldMat = new MeshBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0.34,
+      wireframe: true,
       blending: AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
     });
-
-    const stunHalo = new MeshBasicMaterial({
-      color: '#ffe45e',
+    const shieldInnerMat = new MeshBasicMaterial({
+      color: '#0ea5e9',
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.14,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+      toneMapped: false,
+    });
+    const buffMat = new MeshBasicMaterial({
+      color: '#facc15',
+      transparent: true,
+      opacity: 0.85,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const debuffMat = new MeshBasicMaterial({
+      color: '#c026d3',
+      transparent: true,
+      opacity: 0.88,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const haloMat = new MeshBasicMaterial({
+      color: bp.palette.glow,
+      transparent: true,
+      opacity: 0.78,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+      toneMapped: false,
+    });
+    const stunMat = new MeshBasicMaterial({
+      color: '#fde047',
+      transparent: true,
+      opacity: 0.95,
       blending: AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
     });
 
     return {
-      body,
-      bezel,
-      portrait,
-      ghost,
-      stunHalo,
+      pedestalGeo,
+      shadowGeo,
+      shieldSphereGeo,
+      buffRingGeo,
+      debuffRingGeo,
+      haloRingGeo,
+      haloOuterGeo,
+      haloGemGeo,
+      pedestalMat,
+      shadowMat,
+      shieldMat,
+      shieldInnerMat,
+      buffMat,
+      debuffMat,
+      haloMat,
+      stunMat,
     };
-  }, [theme.accentHex, catalog.faction, qualityMeta.ringHex]);
+  }, [qualityMeta.ringHex, bp.quality, bp.palette.glow]);
 
-  // 头顶名牌/血条/怒气条 Sprite CanvasTexture
   const overheadBundle = useMemo(() => {
     if (typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 96;
+    canvas.width = 288;
+    canvas.height = 104;
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
     texture.minFilter = LinearFilter;
@@ -186,53 +273,37 @@ export function BattleUnitNode({
     return { canvas, texture, material };
   }, []);
 
-  // 安全加载英雄头像纹理（带纯色纹章兜底）
-  useEffect(() => {
-    let active = true;
-    const initialTex: Texture | null = textureManager.acquireAvatar(
-      templateId,
-      unit.name,
-      theme.accentHex,
-      theme.secondaryHex,
-      (loadedTex) => {
-        if (!active) return;
-        materials.portrait.map = loadedTex;
-        materials.portrait.needsUpdate = true;
-      },
-    );
-    if (initialTex) {
-      materials.portrait.map = initialTex;
-      materials.portrait.needsUpdate = true;
-    }
-    return () => {
-      active = false;
-    };
-  }, [textureManager, templateId, unit.name, theme.accentHex, theme.secondaryHex, materials]);
-
-  // StrictMode 安全清理材质与头顶 CanvasTexture
   const mountedRef = useRef(false);
   useEffect(() => {
     mountedRef.current = true;
-    const mats = materials;
-    const bundle = overheadBundle;
     return () => {
       mountedRef.current = false;
       window.setTimeout(() => {
         if (mountedRef.current) return;
-        mats.body.dispose();
-        mats.bezel.dispose();
-        mats.portrait.dispose();
-        mats.ghost.dispose();
-        mats.stunHalo.dispose();
-        if (bundle) {
-          bundle.material.dispose();
-          bundle.texture.dispose();
+        statusAssets.pedestalGeo.dispose();
+        statusAssets.shadowGeo.dispose();
+        statusAssets.shieldSphereGeo.dispose();
+        statusAssets.buffRingGeo.dispose();
+        statusAssets.debuffRingGeo.dispose();
+        statusAssets.haloRingGeo.dispose();
+        statusAssets.haloOuterGeo.dispose();
+        statusAssets.haloGemGeo.dispose();
+        statusAssets.pedestalMat.dispose();
+        statusAssets.shadowMat.dispose();
+        statusAssets.shieldMat.dispose();
+        statusAssets.shieldInnerMat.dispose();
+        statusAssets.buffMat.dispose();
+        statusAssets.debuffMat.dispose();
+        statusAssets.haloMat.dispose();
+        statusAssets.stunMat.dispose();
+        if (overheadBundle) {
+          overheadBundle.material.dispose();
+          overheadBundle.texture.dispose();
         }
       }, 0);
     };
-  }, [materials, overheadBundle]);
+  }, [statusAssets, overheadBundle]);
 
-  // 状态变化时重绘头顶血条与怒气条，并同步缓动血量起点
   const displayHpRef = useRef(unit.hp);
   const lastRedrawAgeRef = useRef(0);
   const latestDisplayRef = useRef({ unit, isActing, isTargeted });
@@ -240,10 +311,7 @@ export function BattleUnitNode({
 
   useEffect(() => {
     if (!overheadBundle) return;
-    // 若血量突增（回退/重置/治疗），直接对齐显示血量
-    if (unit.hp >= displayHpRef.current) {
-      displayHpRef.current = unit.hp;
-    }
+    if (unit.hp >= displayHpRef.current) displayHpRef.current = unit.hp;
     drawOverheadCanvas(overheadBundle.canvas, {
       unit,
       displayHp: displayHpRef.current,
@@ -251,25 +319,32 @@ export function BattleUnitNode({
       isTargeted,
     });
     overheadBundle.texture.needsUpdate = true;
-  }, [
-    overheadBundle,
-    unit,
-    isActing,
-    isTargeted,
-  ]);
+  }, [overheadBundle, unit, isActing, isTargeted]);
 
   const rootRef = useRef<Group>(null);
-  const bodyGroupRef = useRef<Group>(null);
-  const medallionGroupRef = useRef<Group>(null);
+  const modelWrapRef = useRef<Group>(null);
+  const backHaloRef = useRef<Group>(null);
+  const shieldGroupRef = useRef<Group>(null);
+  const buffGroupRef = useRef<Group>(null);
+  const debuffGroupRef = useRef<Group>(null);
   const stunGroupRef = useRef<Group>(null);
-  const ghostGroupRef = useRef<Group>(null);
   const overheadSpriteRef = useRef<Sprite>(null);
-  // 光环实例化写入复用的临时对象/颜色，逐帧零分配
   const auraDummy = useMemo(() => new Object3D(), []);
   const auraColorScratch = useMemo(() => new Color(), []);
-
   const deathBlendRef = useRef(unit.alive ? 0 : 1);
-  const prevActionKeyRef = useRef<number>(-999);
+  const prevActionKeyRef = useRef(-999);
+  const triggeredHitTokenRef = useRef(-999);
+
+  const playClip = (name: string) => {
+    const acts = actionsRef.current;
+    const next = acts[name] ?? acts.idle;
+    if (!next) return;
+    if (currentClipRef.current === name && name === 'idle') return;
+    const prev = acts[currentClipRef.current];
+    if (prev && prev !== next) prev.fadeOut(0.12);
+    next.reset().fadeIn(0.1).play();
+    currentClipRef.current = name;
+  };
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -280,30 +355,8 @@ export function BattleUnitNode({
     const currentState = latestDisplayRef.current;
     const currentUnit = currentState.unit;
 
-    if (prevActionKeyRef.current !== clock.triggerToken) {
-      prevActionKeyRef.current = clock.triggerToken;
-      lastRedrawAgeRef.current = 0;
-    }
+    mixerRef.current?.update(dt);
 
-    // 1. 缓动白条扣血残影（仅在差值显著时节流重绘 CanvasTexture）
-    if (overheadBundle && currentUnit.alive && displayHpRef.current > currentUnit.hp + 0.5) {
-      displayHpRef.current += (currentUnit.hp - displayHpRef.current) * Math.min(1, dt * 6.5);
-      if (Math.abs(displayHpRef.current - currentUnit.hp) <= 0.8) {
-        displayHpRef.current = currentUnit.hp;
-      }
-      if (t - lastRedrawAgeRef.current > 0.05 || displayHpRef.current === currentUnit.hp) {
-        lastRedrawAgeRef.current = t;
-        drawOverheadCanvas(overheadBundle.canvas, {
-          unit: currentUnit,
-          displayHp: displayHpRef.current,
-          isActing: currentState.isActing,
-          isTargeted: currentState.isTargeted,
-        });
-        overheadBundle.texture.needsUpdate = true;
-      }
-    }
-
-    // 2. 分析当前动作针对本单位的事件
     let hasDamage = false;
     let hasCrit = false;
     let hasDodge = false;
@@ -328,198 +381,211 @@ export function BattleUnitNode({
       }
     }
 
-    // 3. 阵亡渐隐 / 下沉过渡
+    const isActorNow = Boolean(
+      action &&
+      action.actorId === currentUnit.id &&
+      (action.actionType === 'NORMAL_ATTACK' || action.actionType === 'ULTIMATE_SKILL'),
+    );
+    const isUltNow = Boolean(isActorNow && action?.actionType === 'ULTIMATE_SKILL');
+
+    // 动作帧切换时触发对应骨骼 AnimationClip
+    if (prevActionKeyRef.current !== clock.triggerToken) {
+      prevActionKeyRef.current = clock.triggerToken;
+      lastRedrawAgeRef.current = 0;
+      if (!currentUnit.alive) {
+        playClip('die');
+      } else if (isUltNow) {
+        playClip('ultimate');
+      } else if (isActorNow) {
+        playClip('attack');
+      }
+    }
+
+    const hitStart = action?.actionType === 'ULTIMATE_SKILL' ? 0.26 : 0.16;
+    const hitAge = age - hitStart;
+    if (currentUnit.alive && hasDamage && hitAge >= 0 && triggeredHitTokenRef.current !== clock.triggerToken) {
+      triggeredHitTokenRef.current = clock.triggerToken;
+      playClip('hit');
+    }
+
+    // 招式播完自动丝滑过渡回 idle
+    if (currentUnit.alive) {
+      const curAct = actionsRef.current[currentClipRef.current];
+      if (currentClipRef.current !== 'idle' && curAct && !curAct.isRunning()) {
+        playClip('idle');
+      }
+    } else if (currentClipRef.current !== 'die') {
+      playClip('die');
+    }
+
+    // 血条缓动残影
+    if (overheadBundle && currentUnit.alive && displayHpRef.current > currentUnit.hp + 0.5) {
+      displayHpRef.current += (currentUnit.hp - displayHpRef.current) * Math.min(1, dt * 6.5);
+      if (Math.abs(displayHpRef.current - currentUnit.hp) <= 0.8) displayHpRef.current = currentUnit.hp;
+      if (t - lastRedrawAgeRef.current > 0.045 || displayHpRef.current === currentUnit.hp) {
+        lastRedrawAgeRef.current = t;
+        drawOverheadCanvas(overheadBundle.canvas, {
+          unit: currentUnit,
+          displayHp: displayHpRef.current,
+          isActing: currentState.isActing,
+          isTargeted: currentState.isTargeted,
+        });
+        overheadBundle.texture.needsUpdate = true;
+      }
+    }
+
     const targetDead = currentUnit.alive ? 0 : 1;
-    deathBlendRef.current += (targetDead - deathBlendRef.current) * Math.min(1, dt * 7.5);
+    deathBlendRef.current += (targetDead - deathBlendRef.current) * Math.min(1, dt * 6.0);
     const deadFactor = deathBlendRef.current;
 
-    const opaque = deadFactor < 0.02;
-    const unitOpacity = 1 - deadFactor * 0.72;
-    for (const mat of [materials.body, materials.bezel, materials.portrait]) {
-      if (mat.transparent !== !opaque) {
-        mat.transparent = !opaque;
-        mat.depthWrite = opaque;
-        mat.needsUpdate = true;
-      }
-      mat.opacity = unitOpacity;
-    }
-
-    // 4. 位置与肢体动画计算
-    const root = rootRef.current;
-    const bodyGroup = bodyGroupRef.current;
-
+    // 冲锋位移与面向目标
     let offsetX = 0;
-    let offsetY = 0;
     let offsetZ = 0;
-    let tiltZ = 0;
-    let weaponSwing = Math.sin(t * 2.4 + currentUnit.slot) * 0.05;
-    let capeWave = Math.sin(t * 3.1 + currentUnit.slot * 0.7) * 0.07;
-
-    // 存活待机呼吸悬浮
-    if (currentUnit.alive) {
-      offsetY += Math.sin(t * 2.2 + currentUnit.slot * 0.85) * 0.04;
-    }
-
-    // 当前行动者动效（约 600ms 节拍）
-    if (action && action.actorId === currentUnit.id) {
-      if (action.actionType === 'NORMAL_ATTACK' || action.actionType === 'ULTIMATE_SKILL') {
-        const isUlt = action.actionType === 'ULTIMATE_SKILL';
-        const firstTargetId = action.targetIds[0];
-        const targetPos = firstTargetId ? clock.unitPositions[firstTargetId] : undefined;
-        const dashFactor = isMelee ? 0.56 : 0.2;
-        const targetX = targetPos ? targetPos[0] : facingDir * 2.35;
-        const targetZ = targetPos ? targetPos[2] : 0;
-        const dx = (targetX - homePos[0]) * dashFactor;
-        const dz = (targetZ - homePos[2]) * dashFactor;
-
-        if (age < 0.2) {
-          const p = easeOutCubic(age / 0.2);
-          offsetX += dx * p;
-          offsetZ += dz * p;
-          offsetY += Math.sin(p * Math.PI) * (isUlt ? 0.68 : 0.24);
-          tiltZ -= 0.16 * p;
-          weaponSwing = -0.75 * p;
-          capeWave -= 0.35 * p;
-        } else if (age < 0.34) {
-          const p = clamp01((age - 0.2) / 0.14);
-          offsetX += dx;
-          offsetZ += dz;
-          offsetY += isUlt ? 0.38 * (1 - p) : 0.05;
-          tiltZ += 0.22 * Math.sin(p * Math.PI);
-          weaponSwing = -0.75 + 1.95 * easeOutCubic(p);
-          capeWave -= 0.45;
-        } else if (age < 0.6) {
-          const p = easeOutCubic((age - 0.34) / 0.26);
-          offsetX += dx * (1 - p);
-          offsetZ += dz * (1 - p);
-          offsetY += (1 - p) * 0.06;
-          weaponSwing = 1.2 * (1 - p);
-          capeWave -= 0.2 * (1 - p);
-        }
-      } else if (action.actionType === 'STUN_SKIP' && age < 0.55) {
-        const p = age / 0.55;
-        offsetZ += Math.sin(p * Math.PI * 6) * 0.12 * (1 - p);
-        tiltZ += Math.sin(p * Math.PI * 6) * 0.08 * (1 - p);
+    let dynamicYaw = baseYaw;
+    if (isActorNow && action) {
+      const firstTargetId = action.targetIds[0];
+      const targetPos = firstTargetId ? clock.unitPositions[firstTargetId] : undefined;
+      if (targetPos) {
+        const toX = targetPos[0] - homePos[0];
+        const toZ = targetPos[2] - homePos[2];
+        const dist = Math.hypot(toX, toZ);
+        if (dist > 0.2) dynamicYaw = Math.atan2(toX, toZ);
+        const dashDist = bp.isMelee ? Math.max(0, dist - 1.55) : 0.32;
+        const dx = dist > 0.01 ? (toX / dist) * dashDist : facingDir * 1.6;
+        const dz = dist > 0.01 ? (toZ / dist) * dashDist : 0;
+        const dur = isUltNow ? 0.95 : 0.62;
+        const p = clamp01(age / dur);
+        let dashWeight = 0;
+        if (p < 0.26) dashWeight = easeOutCubic(p / 0.26);
+        else if (p < 0.68) dashWeight = 1;
+        else dashWeight = 1 - easeOutCubic((p - 0.68) / 0.32);
+        offsetX += dx * dashWeight;
+        offsetZ += dz * dashWeight;
       }
     }
 
-    // 受击反应（含受击抖动、闪白）
+    // 受击击退、闪白与闪避
     let flashIntensity = 0;
-    const flashTargetColor = ZERO_COLOR;
-    flashTargetColor.copy(ZERO_COLOR);
-
-    if (hasDamage && age >= 0.16 && age < 0.55) {
-      const hitAge = age - 0.16;
-      const decay = Math.exp(-hitAge * 9.0);
-      const recoil = (hasCrit ? 0.38 : 0.22) * decay;
-      offsetX -= facingDir * recoil;
+    let flashColor = ZERO_COLOR;
+    if (hasDamage && hitAge >= 0 && hitAge < 0.42) {
+      const decay = Math.exp(-hitAge * 8.5);
+      offsetX -= facingDir * (hasCrit ? 0.5 : 0.26) * decay;
       offsetZ += Math.sin(hitAge * 58) * (hasCrit ? 0.14 : 0.08) * decay;
-      tiltZ += 0.26 * decay;
-      if (hitAge < 0.16) {
-        flashIntensity = (1 - hitAge / 0.16) * (hasCrit ? 1.8 : 1.15);
-        flashTargetColor.copy(hasCrit ? CRIT_FLASH_COLOR : WHITE_COLOR);
+      if (hitAge < 0.18) {
+        flashIntensity = (1 - hitAge / 0.18) * (hasCrit ? 1.35 : 0.85);
+        flashColor = hasCrit ? CRIT_FLASH_COLOR : WHITE_COLOR;
       }
-    } else if (hasDot && age < 0.48) {
-      const decay = Math.exp(-age * 7.5);
-      offsetZ += Math.sin(age * 45) * 0.08 * decay;
-      flashIntensity = 0.85 * decay;
-      flashTargetColor.copy(DOT_FLASH_COLOR);
+    } else if (hasDot && age < 0.45) {
+      flashIntensity = Math.exp(-age * 7) * 0.78;
+      flashColor = DOT_FLASH_COLOR;
     } else if (hasHeal && age < 0.48) {
-      const p = age / 0.48;
-      offsetY += Math.sin(p * Math.PI) * 0.14;
-      flashIntensity = 0.65 * (1 - p);
-      flashTargetColor.copy(HEAL_FLASH_COLOR);
+      flashIntensity = (1 - age / 0.48) * 0.65;
+      flashColor = HEAL_FLASH_COLOR;
     }
 
-    // 闪避身法错步 + 青色残影
-    const ghostGroup = ghostGroupRef.current;
     if (hasDodge && age >= 0.14 && age < 0.56) {
-      const dodgeProgress = (age - 0.14) / 0.42;
-      const sideSign = currentUnit.slot % 3 === 0 ? 1 : -1;
-      const shift = Math.sin(dodgeProgress * Math.PI) * 0.72 * sideSign;
-      offsetZ += shift;
-      if (ghostGroup) {
-        ghostGroup.visible = true;
-        ghostGroup.position.set(homePos[0], ARENA_DECK_Y, homePos[2]);
-        materials.ghost.opacity = (1 - dodgeProgress) * 0.55;
+      const dp = (age - 0.14) / 0.42;
+      offsetZ += Math.sin(dp * Math.PI) * 0.85 * (currentUnit.slot % 2 === 0 ? 1 : -1);
+    }
+
+    for (const mat of meshMatsRef.current) {
+      if (isUltNow && age < 0.68) {
+        mat.emissive.set(bp.palette.glow);
+        mat.emissiveIntensity = Math.max(flashIntensity, 0.38 * Math.sin(clamp01(age / 0.68) * Math.PI));
+      } else if (flashIntensity > 0.02) {
+        mat.emissive.copy(flashColor);
+        mat.emissiveIntensity = flashIntensity;
+      } else {
+        mat.emissive.copy(ZERO_COLOR);
+        mat.emissiveIntensity = 0;
       }
-    } else if (ghostGroup && ghostGroup.visible) {
-      ghostGroup.visible = false;
-      materials.ghost.opacity = 0;
     }
 
-    // 应用发光闪白（若当前正在放绝技则叠加强化金辉）
-    if (action && action.actorId === currentUnit.id && action.actionType === 'ULTIMATE_SKILL' && age < 0.52) {
-      const ultGlow = Math.sin(clamp01(age / 0.52) * Math.PI) * 0.65;
-      materials.body.emissive.copy(CRIT_FLASH_COLOR);
-      materials.body.emissiveIntensity = Math.max(flashIntensity, ultGlow);
-    } else {
-      materials.body.emissive.copy(flashTargetColor);
-      materials.body.emissiveIntensity = flashIntensity;
+    if (rootRef.current) {
+      rootRef.current.position.set(homePos[0] + offsetX, homePos[1], homePos[2] + offsetZ);
+      rootRef.current.rotation.set(0, dynamicYaw, 0);
+      rootRef.current.visible = deadFactor < 0.96;
     }
 
-    if (root) {
-      root.position.set(
-        homePos[0] + offsetX,
-        homePos[1] + offsetY - deadFactor * 0.2,
-        homePos[2] + offsetZ,
-      );
-      root.rotation.set(0, baseYaw, 0);
+    // 竖直悬浮于角色正后方的 RED / GOD 神环
+    if (backHaloRef.current) {
+      backHaloRef.current.rotation.z = t * (bp.quality === 'GOD' ? 1.3 : 0.85);
     }
 
-    if (bodyGroup) {
-      // 整件棋子绕脚底倾斜；攻击挥砍与前倾动势以轻微的全身摆动表达
-      bodyGroup.rotation.z = tiltZ - deadFactor * 1.15 + weaponSwing * 0.045 + capeWave * 0.03;
+    if (shieldGroupRef.current) {
+      const show = currentUnit.alive && currentUnit.hasShield;
+      shieldGroupRef.current.visible = show;
+      if (show) {
+        shieldGroupRef.current.rotation.y = t * 1.2;
+        shieldGroupRef.current.rotation.x = Math.sin(t * 1.5) * 0.14;
+      }
     }
 
-    // 头像立牌始终面向摄像机，清晰可读
-    if (medallionGroupRef.current) {
-      medallionGroupRef.current.lookAt(state.camera.position);
+    if (buffGroupRef.current) {
+      const show = currentUnit.alive && currentUnit.hasPositiveBuff;
+      buffGroupRef.current.visible = show;
+      if (show) {
+        buffGroupRef.current.rotation.y = t * 2.5;
+        buffGroupRef.current.position.y = 0.45 + ((t * 0.9) % 1.2);
+        statusAssets.buffMat.opacity = 0.85 * Math.sin((((t * 0.9) % 1.2) / 1.2) * Math.PI);
+      }
     }
 
-    // 底座光环：全场共用一个实例化网格，写回本单位槽位的矩阵/颜色（阵亡零缩放隐藏）
+    if (debuffGroupRef.current) {
+      const show = currentUnit.alive && currentUnit.hasNegativeBuff;
+      debuffGroupRef.current.visible = show;
+      if (show) {
+        debuffGroupRef.current.rotation.y = -t * 3.0;
+        debuffGroupRef.current.rotation.z = Math.sin(t * 4) * 0.16;
+      }
+    }
+
+    if (stunGroupRef.current) {
+      const show = currentUnit.alive && (currentUnit.isStunned || (hasStunSkipped && age < 0.65));
+      stunGroupRef.current.visible = show;
+      if (show) {
+        stunGroupRef.current.rotation.y = t * 4.8;
+        stunGroupRef.current.position.y = 2.28 + Math.sin(t * 4) * 0.05;
+      }
+    }
+
+    if (overheadSpriteRef.current) {
+      overheadSpriteRef.current.visible = currentUnit.alive;
+      // 贴脸行动时微微抬高行动者血条，避免与受击目标血条重合
+      overheadSpriteRef.current.position.y = isActorNow && bp.isMelee ? 2.72 : 2.38;
+    }
+
     const auraMesh = auraMeshRef.current;
     if (auraMesh) {
-      let auraHex = currentUnit.side === 'PLAYER' ? '#5ce8dc' : '#f27862';
-      let auraOpacity = 0.26;
-      let auraScale = 1.0;
+      const dummy = auraDummy;
       if (currentUnit.alive) {
         const fullRage = currentUnit.rage >= currentUnit.maxRage;
         const pulse = 0.5 + 0.5 * Math.sin(t * (isActing || fullRage ? 5.2 : 2.2) + currentUnit.slot);
+        let auraHex = currentUnit.side === 'PLAYER' ? '#38e8c6' : '#f87171';
+        let auraOpacity = 0.34 + pulse * 0.14;
+        let auraScale = 1.12;
         if (isActing) {
-          auraHex = '#ffe48a';
-          auraOpacity = 0.62 + pulse * 0.3;
-          auraScale = 1.08 + pulse * 0.08;
-        } else if (fullRage) {
-          auraHex = '#f5c95e';
-          auraOpacity = 0.52 + pulse * 0.34;
-          auraScale = 1.04 + pulse * 0.07;
+          auraHex = '#fde047';
+          auraOpacity = 0.84;
+          auraScale = 1.3 + pulse * 0.08;
         } else if (isTargeted) {
-          auraHex = '#ff7a61';
-          auraOpacity = 0.65;
-          auraScale = 1.08;
-        } else {
-          auraOpacity = 0.26 + pulse * 0.14;
+          auraHex = '#fb7185';
+          auraOpacity = 0.86;
+          auraScale = 1.26;
+        } else if (fullRage) {
+          auraHex = '#f59e0b';
+          auraOpacity = 0.72;
+          auraScale = 1.22;
         }
-      }
-
-      const dummy = auraDummy;
-      if (currentUnit.alive) {
-        dummy.position.set(
-          homePos[0] + offsetX,
-          homePos[1] + offsetY - deadFactor * 0.2 + 0.035,
-          homePos[2] + offsetZ,
-        );
-        dummy.rotation.set(-Math.PI / 2, 0, Math.PI / 8);
+        dummy.position.set(homePos[0] + offsetX, ARENA_DECK_Y + 0.04, homePos[2] + offsetZ);
+        dummy.rotation.set(-Math.PI / 2, 0, t * 0.45);
         dummy.scale.setScalar(auraScale);
         dummy.updateMatrix();
         auraMesh.setMatrixAt(unitIndex, dummy.matrix);
-        // 共享材质 opacity 固定为 1，使用实例颜色亮度承载原透明度，保持 Additive 发光层次
         auraColorScratch.set(auraHex).multiplyScalar(auraOpacity);
         auraMesh.setColorAt(unitIndex, auraColorScratch);
       } else {
         dummy.position.set(0, -999, 0);
-        dummy.rotation.set(0, 0, 0);
         dummy.scale.setScalar(0);
         dummy.updateMatrix();
         auraMesh.setMatrixAt(unitIndex, dummy.matrix);
@@ -527,95 +593,107 @@ export function BattleUnitNode({
       auraMesh.instanceMatrix.needsUpdate = true;
       if (auraMesh.instanceColor) auraMesh.instanceColor.needsUpdate = true;
     }
-
-    // 眩晕星环动画
-    const stunGroup = stunGroupRef.current;
-    const showStun = currentUnit.alive && (currentUnit.isStunned || (hasStunSkipped && age < 0.65));
-    if (stunGroup) {
-      stunGroup.visible = showStun;
-      if (showStun) {
-        stunGroup.rotation.y = t * 4.2;
-        stunGroup.position.y = 1.98 + Math.sin(t * 3.5) * 0.04;
-      }
-    }
-
-    // 阵亡后微调头顶血条高度
-    if (overheadSpriteRef.current) {
-      overheadSpriteRef.current.position.y = currentUnit.alive ? 2.26 : 1.35;
-    }
   });
 
   return (
-    <>
-      <group
-        ref={rootRef}
-        name={`battle-unit-${unit.id}`}
-        position={[homePos[0], homePos[1], homePos[2]]}
-        rotation={[0, baseYaw, 0]}
-      >
-        {/* 武将整件棋子（八角底座 + 躯干/披风/头冠 + 武器一次合批；光环在全场实例化网格中绘制） */}
-        <group ref={bodyGroupRef}>
-          <mesh
-            geometry={classKit.core}
-            material={materials.body}
-            dispose={null}
-          />
+    <group
+      ref={rootRef}
+      name={`battle-unit-${unit.id}`}
+      position={[homePos[0], homePos[1], homePos[2]]}
+      rotation={[0, baseYaw, 0]}
+    >
+      {/* 接地软阴影 + 品阶鎏金底座 */}
+      <mesh
+        geometry={statusAssets.shadowGeo}
+        material={statusAssets.shadowMat}
+        position={[0, 0.02, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        dispose={null}
+      />
+      <mesh
+        geometry={statusAssets.pedestalGeo}
+        material={statusAssets.pedestalMat}
+        position={[0, 0.05, 0]}
+        dispose={null}
+      />
 
-          {/* 面向镜头的二次元武将头像徽章立牌 */}
-          <group ref={medallionGroupRef} position={[0.06, 1.24, 0]}>
-            <mesh geometry={geometries.portraitBezel} material={materials.bezel} dispose={null} />
+      {/* 真·高精 3D 骨骼动画角色模型（Hunyuan3D-2 + Blender 绑定骨骼） */}
+      <group ref={modelWrapRef} position={[0, 0.1, 0]}>
+        {loadedGlb ? <primitive object={loadedGlb.scene} /> : null}
+      </group>
+
+      {/* RED / GOD 品阶专属竖直背光神环（立于背后正中，绝不斜套腰间） */}
+      {bp.hasBackHalo ? (
+        <group ref={backHaloRef} position={[0, 1.38, -0.34]}>
+          <mesh geometry={statusAssets.haloRingGeo} material={statusAssets.haloMat} dispose={null} />
+          {bp.quality === 'GOD' ? (
+            <>
+              <mesh geometry={statusAssets.haloOuterGeo} material={statusAssets.haloMat} dispose={null} />
+              {[0, 1, 2, 3, 4, 5].map((i) => {
+                const ang = (i / 6) * Math.PI * 2;
+                return (
+                  <mesh
+                    key={i}
+                    geometry={statusAssets.haloGemGeo}
+                    material={statusAssets.haloMat}
+                    position={[Math.cos(ang) * 0.78, Math.sin(ang) * 0.78, 0]}
+                    dispose={null}
+                  />
+                );
+              })}
+            </>
+          ) : null}
+        </group>
+      ) : null}
+
+      {/* 持续 3D 护盾球壳 */}
+      <group ref={shieldGroupRef} visible={false} position={[0, 1.1, 0]}>
+        <mesh geometry={statusAssets.shieldSphereGeo} material={statusAssets.shieldMat} dispose={null} />
+        <mesh geometry={statusAssets.shieldSphereGeo} material={statusAssets.shieldInnerMat} dispose={null} />
+      </group>
+
+      {/* 持续 3D 正面增益上升金环 */}
+      <group ref={buffGroupRef} visible={false} position={[0, 0.5, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <mesh geometry={statusAssets.buffRingGeo} material={statusAssets.buffMat} dispose={null} />
+      </group>
+
+      {/* 持续 3D 负面减益暗紫禁锢环 */}
+      <group ref={debuffGroupRef} visible={false} position={[0, 0.96, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <mesh geometry={statusAssets.debuffRingGeo} material={statusAssets.debuffMat} dispose={null} />
+      </group>
+
+      {/* 眩晕旋转三金星环 */}
+      <group ref={stunGroupRef} visible={false} position={[0, 2.28, 0]} rotation={[0.2, 0, 0.08]}>
+        <mesh
+          geometry={geometries.stunHaloRing}
+          material={statusAssets.stunMat}
+          rotation={[Math.PI / 2, 0, 0]}
+          dispose={null}
+        />
+        {[0, 1, 2].map((idx) => {
+          const angle = (idx / 3) * Math.PI * 2;
+          return (
             <mesh
-              geometry={geometries.portraitDisc}
-              material={materials.portrait}
-              position={[0, 0, 0.015]}
+              key={idx}
+              geometry={geometries.stunStar}
+              material={statusAssets.stunMat}
+              position={[Math.cos(angle) * 0.4, 0.04, Math.sin(angle) * 0.4]}
               dispose={null}
             />
-          </group>
-        </group>
-
-        {/* 眩晕星环（三枚旋转金星 + 倾斜光环） */}
-        <group ref={stunGroupRef} visible={false} position={[0, 1.98, 0]} rotation={[0.25, 0, 0.1]}>
-          <mesh
-            geometry={geometries.stunHaloRing}
-            material={materials.stunHalo}
-            rotation={[Math.PI / 2, 0, 0]}
-            dispose={null}
-          />
-          {[0, 1, 2].map((idx) => {
-            const angle = (idx / 3) * Math.PI * 2;
-            return (
-              <mesh
-                key={idx}
-                geometry={geometries.stunStar}
-                material={materials.stunHalo}
-                position={[Math.cos(angle) * 0.36, 0.04, Math.sin(angle) * 0.36]}
-                dispose={null}
-              />
-            );
-          })}
-        </group>
-
-        {/* 头顶名牌、血条与怒气条（Sprite + CanvasTexture，零外网字体） */}
-        {overheadBundle && (
-          <sprite
-            ref={overheadSpriteRef}
-            material={overheadBundle.material}
-            position={[0, 2.26, 0]}
-            scale={[1.85, 0.7, 1]}
-            renderOrder={20}
-          />
-        )}
+          );
+        })}
       </group>
 
-      {/* 闪避残影（位于原位） */}
-      <group
-        ref={ghostGroupRef}
-        visible={false}
-        position={[homePos[0], homePos[1], homePos[2]]}
-        rotation={[0, baseYaw, 0]}
-      >
-        <mesh geometry={classKit.figure} material={materials.ghost} dispose={null} />
-      </group>
-    </>
+      {/* 清晰加粗头顶血怒条 */}
+      {overheadBundle && (
+        <sprite
+          ref={overheadSpriteRef}
+          material={overheadBundle.material}
+          position={[0, 2.38, 0]}
+          scale={[1.82, 0.66, 1]}
+          renderOrder={24}
+        />
+      )}
+    </group>
   );
 }

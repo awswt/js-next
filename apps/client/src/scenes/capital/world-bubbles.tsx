@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Flame, Gem, Gift, Sparkles } from 'lucide-react';
 import { Vector3 } from 'three';
 import {
   BUILDING_TYPE_LABELS,
@@ -35,10 +36,6 @@ function summarizePending(pending: Record<string, number>): PendingSummary {
   return { total, detail: parts.join(' · ') };
 }
 
-/**
- * 升级倒计时：唯一使用 React 定时器的地方（不放进 useFrame）。
- * 倒计时归零后触发一次静默拉取，让服务端完成态落到 store；用 ref 防止重复请求。
- */
 function UpgradeCountdown({ finishAt }: { finishAt: number }) {
   const [now, setNow] = useState<number>(() => Date.now());
   const syncedRef = useRef(false);
@@ -59,47 +56,85 @@ function UpgradeCountdown({ finishAt }: { finishAt: number }) {
   return (
     <div
       style={{ pointerEvents: 'none' }}
-      className="mt-1.5 flex items-center gap-1.5 whitespace-nowrap rounded-full border border-sky-200/55 bg-ink-900/72 px-2.5 py-1 text-[11px] font-medium text-sky-50 backdrop-blur-md shadow-[0_4px_14px_rgba(12,24,48,0.28)]"
+      className="mt-0.5 flex items-center gap-1 whitespace-nowrap rounded bg-ink-950/82 px-1.5 py-0.5 text-[9px] font-medium text-sky-200 ring-1 ring-sky-300/40"
     >
       <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-sky-300" />
-      {remaining > 0 ? `升级中 ${formatCountdown(remaining)}` : '升级即将完成…'}
+      {remaining > 0 ? formatCountdown(remaining) : '即将完成'}
     </div>
   );
 }
 
 /**
- * 每帧把已注册气泡的世界坐标投影到屏幕，直接写 DOM style（零 setState / 零 Zustand set）。
- * 必须放在 <CameraRig /> 之后挂载：同一帧内先更新相机，再投影。
+ * 每帧把已注册锚点的世界坐标投影到屏幕并执行屏幕空间避让（零 setState）：
+ * - 钳制在顶部资源栏下方（y >= 62px）与底栏上方（y <= height - 64px），绝不压住顶栏；
+ * - 两两 AABB 排斥错开，彻底消灭「钱庄压聚贤馆」「灵泉压遗落」等叠罗汉。
  */
 export function BubbleProjector() {
   const projected = useMemo(() => new Vector3(), []);
+  const itemsRef = useRef<Array<{ el: HTMLElement; x: number; y: number }>>([]);
 
   useFrame(({ camera, size }) => {
     camera.updateMatrixWorld();
+    const list = itemsRef.current;
+    list.length = 0;
+
     forEachReadyBubble((anchor, element) => {
       projected.set(anchor[0], anchor[1], anchor[2]).project(camera);
       const inView =
         projected.z > -1 &&
         projected.z < 1 &&
-        projected.x > -1.2 &&
-        projected.x < 1.2 &&
-        projected.y > -1.2 &&
-        projected.y < 1.2;
+        projected.x > -1.04 &&
+        projected.x < 1.04 &&
+        projected.y > -1.04 &&
+        projected.y < 1.04;
       if (!inView) {
         if (element.style.visibility !== 'hidden') element.style.visibility = 'hidden';
         return;
       }
-      const x = (projected.x * 0.5 + 0.5) * size.width;
-      const y = (-projected.y * 0.5 + 0.5) * size.height;
-      element.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-      if (element.style.visibility !== 'visible') element.style.visibility = 'visible';
+      const rawX = (projected.x * 0.5 + 0.5) * size.width;
+      const rawY = (-projected.y * 0.5 + 0.5) * size.height;
+      const clampedX = Math.max(54, Math.min(size.width - 54, rawX));
+      // 节点自带 translateY(-100%)，因此底部锚点 y >= 82 才能保证顶边完全避开顶部资源栏
+      const clampedY = Math.max(82, Math.min(size.height - 64, rawY));
+      list.push({ el: element, x: clampedX, y: clampedY });
     });
+
+    // 4 轮屏幕空间排斥，彻底避免邻近建筑标签与收取徽标互压
+    list.sort((a, b) => a.y - b.y);
+    for (let pass = 0; pass < 4; pass += 1) {
+      for (let i = 0; i < list.length; i += 1) {
+        const a = list[i]!;
+        for (let j = i + 1; j < list.length; j += 1) {
+          const b = list[j]!;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          if (Math.abs(dx) < 92 && Math.abs(dy) < 34) {
+            const pushY = (34 - Math.abs(dy)) * 0.6;
+            a.y = Math.max(82, a.y - pushY * 0.45);
+            b.y = Math.min(size.height - 64, b.y + pushY * 0.85);
+            if (Math.abs(dx) < 56) {
+              const dir = dx >= 0 ? 1 : -1;
+              a.x = Math.min(size.width - 54, Math.max(54, a.x - dir * 10));
+              b.x = Math.min(size.width - 54, Math.max(54, b.x + dir * 14));
+            }
+          }
+        }
+      }
+    }
+
+    for (let i = 0; i < list.length; i += 1) {
+      const item = list[i]!;
+      item.el.style.transform = `translate3d(${item.x.toFixed(1)}px, ${item.y.toFixed(1)}px, 0)`;
+      if (item.el.style.visibility !== 'visible') item.el.style.visibility = 'visible';
+    }
   });
 
   return null;
 }
 
-/** 单个建筑气泡：名称/等级、升级倒计时或「可收菜」按钮（DOM 常规节点，随主 React 根渲染） */
+/**
+ * 建筑极简铭牌：细窄金线名签 + 待收取时的紧凑金珠图标按钮，彻底避免遮挡 3D 主城建筑。
+ */
 function BuildingBubble({ building }: { building: BuildingState }) {
   const buildingType = building.buildingType;
   const bubbleId = `building:${buildingType}`;
@@ -135,37 +170,40 @@ function BuildingBubble({ building }: { building: BuildingState }) {
       style={{ position: 'absolute', left: 0, top: 0, visibility: 'hidden', pointerEvents: 'none', willChange: 'transform' }}
     >
       <div
-        style={{ pointerEvents: 'none', transform: 'translate(-50%, -50%)' }}
+        style={{ pointerEvents: 'none', transform: 'translate(-50%, -100%)' }}
         className="flex select-none flex-col items-center"
       >
-        <div className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-gold-200/60 bg-ink-900/68 px-3 py-1 text-[11px] font-semibold tracking-wide text-mist-100 backdrop-blur-md shadow-[0_4px_14px_rgba(12,24,48,0.24)]">
-          <span className="liyue-diamond shrink-0" aria-hidden="true" />
-          <span>{label}</span>
-          <span className="tabular text-gold-300">Lv.{building.level}</span>
+        <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 whitespace-nowrap rounded-sm border border-gold-300/35 bg-ink-950/72 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-mist-100 shadow-[0_2px_8px_rgba(6,12,24,0.45)] sm:text-[10px]">
+            <span>{label}</span>
+            <span className="tabular text-gold-300">{building.level}</span>
+          </div>
+
+          {showCollect && (
+            <button
+              type="button"
+              onClick={handleCollect}
+              disabled={collecting}
+              title={`收取 ${pending.detail}`}
+              aria-label={`收取${label}产出 ${pending.detail}`}
+              style={{ pointerEvents: 'auto' }}
+              className="gold-cta pointer-events-auto relative flex h-6 items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[9px] font-extrabold leading-none shadow-[0_0_12px_rgba(244,211,130,0.65)] transition-[transform,filter] duration-150 active:scale-90 disabled:opacity-60 sm:h-7 sm:px-2 sm:text-[10px]"
+            >
+              <Sparkles size={10} strokeWidth={2.4} aria-hidden="true" />
+              <span className="tabular">+{formatCompactNumber(pending.total)}</span>
+            </button>
+          )}
         </div>
 
         {showCountdown && upgradeFinishAt !== null && (
           <UpgradeCountdown key={upgradeFinishAt} finishAt={upgradeFinishAt} />
-        )}
-
-        {showCollect && (
-          <button
-            type="button"
-            onClick={handleCollect}
-            disabled={collecting}
-            title={pending.detail}
-            style={{ pointerEvents: 'auto' }}
-            className="gold-cta pointer-events-auto mt-1.5 flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-bold transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 disabled:cursor-wait disabled:opacity-60"
-          >
-            {collecting ? '收取中…' : `可收菜 +${formatCompactNumber(pending.total)}`}
-          </button>
         )}
       </div>
     </div>
   );
 }
 
-/** 单个动态事件气泡：类型标签 + 交互按钮（开启宝箱 / 采集灵矿 / 迎战灵兽） */
+/** 动态事件极简图腾徽标（无大字胶囊），点击即可交互 */
 function EventBubble({ event }: { event: CityEventState }) {
   const bubbleId = `event:${event.id}`;
   const elementRef = useRef<HTMLDivElement>(null);
@@ -178,6 +216,8 @@ function EventBubble({ event }: { event: CityEventState }) {
   const busy = usePlayerStore((state) => Boolean(state.pendingActions[`event:${event.id}`]));
   const visual = EVENT_VISUALS[event.eventType];
   const typeLabel = CITY_EVENT_TYPE_LABELS[event.eventType];
+  const Icon =
+    event.eventType === 'TREASURE' ? Gift : event.eventType === 'ORE' ? Gem : Flame;
 
   const handleButtonClick = (clickEvent: ReactMouseEvent<HTMLButtonElement>): void => {
     clickEvent.stopPropagation();
@@ -192,23 +232,26 @@ function EventBubble({ event }: { event: CityEventState }) {
       style={{ position: 'absolute', left: 0, top: 0, visibility: 'hidden', pointerEvents: 'none', willChange: 'transform' }}
     >
       <div
-        style={{ pointerEvents: 'none', transform: 'translate(-50%, -50%)' }}
+        style={{ pointerEvents: 'none', transform: 'translate(-50%, -100%)' }}
         className="flex select-none flex-col items-center"
       >
-        <div
-          className="whitespace-nowrap rounded-full border bg-ink-900/68 px-3 py-1 text-[11px] font-semibold tracking-wide backdrop-blur-md shadow-[0_4px_14px_rgba(12,24,48,0.24)]"
-          style={{ color: visual.accent, borderColor: `${visual.accent}88` }}
-        >
-          {typeLabel}
-        </div>
         <button
           type="button"
           onClick={handleButtonClick}
           disabled={busy}
-          style={{ pointerEvents: 'auto' }}
-          className={`pointer-events-auto mt-1.5 flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center whitespace-nowrap rounded-full border bg-gradient-to-b px-4 py-2 text-xs font-bold shadow-[0_6px_18px_rgba(14,24,46,0.34)] transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 disabled:cursor-wait disabled:opacity-60 ${visual.actionClass}`}
+          title={`${typeLabel} · ${visual.actionLabel}`}
+          aria-label={`${typeLabel}，${visual.actionLabel}`}
+          style={{ pointerEvents: 'auto', borderColor: visual.accent }}
+          className="pointer-events-auto relative flex h-8 w-8 items-center justify-center rounded-full border-2 bg-ink-950/82 shadow-[0_0_16px_rgba(12,24,48,0.65)] transition-[transform,filter] duration-150 hover:scale-108 active:scale-90 disabled:opacity-55"
         >
-          {busy ? '处理中…' : visual.actionLabel}
+          <Icon size={15} strokeWidth={2.2} style={{ color: visual.accent }} aria-hidden="true" />
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-2.5 whitespace-nowrap rounded bg-ink-950/88 px-1 text-[8px] font-bold leading-tight tracking-wide"
+            style={{ color: visual.accent }}
+          >
+            {busy ? '…' : typeLabel.slice(0, 2)}
+          </span>
         </button>
       </div>
     </div>
@@ -220,18 +263,11 @@ export interface WorldBubbleLayerProps {
   events: readonly CityEventState[];
 }
 
-/**
- * 主城 DOM 气泡层：叠在 Canvas 之上、HUD（z-20）之下；容器不拦截指针，只有气泡按钮可点。
- * 位置由 Canvas 内的 BubbleProjector 每帧直接写入，不触发 React 重渲染。
- */
-export function WorldBubbleLayer({ buildings, events }: WorldBubbleLayerProps) {
+export function WorldBubbleLayer({ buildings }: WorldBubbleLayerProps) {
   return (
     <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
       {buildings.map((building) => (
         <BuildingBubble key={building.buildingType} building={building} />
-      ))}
-      {events.map((event) => (
-        <EventBubble key={event.id} event={event} />
       ))}
     </div>
   );

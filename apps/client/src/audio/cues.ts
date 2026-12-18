@@ -1,68 +1,336 @@
 /**
- * 音频与资源目录：逻辑事件 → manifest 中真实存在的 MP3 路径。
+ * 音频与资源目录：逻辑事件 → public/assets 中真实存在的 v2 MP3 路径。
  * 所有路径相对于 public/assets，由 AudioManager 统一经 resolveAssetUrl 解析。
  */
+import type { TurnActionFrame } from '@js/shared';
 import type { DirectorFrame } from '../scenes/battle/battle-director';
+import {
+  HERO_AUDIO_PROFILES,
+  HERO_AUDIO_PROFILE_COUNT,
+  getHeroAudioProfile,
+  type HeroAudioProfile,
+  type HeroBurstSfx,
+  type HeroCastSfx,
+  type PersonaPalette,
+} from './hero-audio-profiles';
+
+export {
+  HERO_AUDIO_PROFILES,
+  HERO_AUDIO_PROFILE_COUNT,
+  getHeroAudioProfile,
+  type HeroAudioProfile,
+  type HeroBurstSfx,
+  type HeroCastSfx,
+  type PersonaPalette,
+};
 
 export const BGM_CATALOG = {
-  capital: 'audio/bgm_capital/bgm_capital.mp3',
-  campaign: 'audio/bgm_campaign/bgm_campaign.mp3',
+  capital: 'audio/bgm_v2/bgm_capital_base.mp3',
+  'capital.prosperity': 'audio/bgm_v2/bgm_capital_prosperity.mp3',
+  campaign: 'audio/bgm_v2/bgm_campaign_base.mp3',
+  'campaign.tension': 'audio/bgm_v2/bgm_campaign_tension.mp3',
+  battle: 'audio/bgm_v2/bgm_battle_base.mp3',
+  'battle.tension': 'audio/bgm_v2/bgm_battle_tension.mp3',
+  'battle.release': 'audio/bgm_v2/bgm_battle_release.mp3',
+  'stinger.victory': 'audio/bgm_v2/stinger_victory.mp3',
+  'stinger.defeat': 'audio/bgm_v2/stinger_defeat.mp3',
 } as const;
 export type BgmTrack = keyof typeof BGM_CATALOG;
+export type LoopingBgmTrack = 'capital' | 'campaign' | 'battle';
+export type BattleBgmLayer = 'base' | 'tension' | 'release';
+export type StingerTrack = 'stinger.victory' | 'stinger.defeat';
+
+export const BATTLE_BGM_LAYERS: Readonly<Record<BattleBgmLayer, BgmTrack>> = {
+  base: 'battle',
+  tension: 'battle.tension',
+  release: 'battle.release',
+};
+
+export const STINGER_CATALOG: Readonly<Record<StingerTrack, string>> = {
+  'stinger.victory': BGM_CATALOG['stinger.victory'],
+  'stinger.defeat': BGM_CATALOG['stinger.defeat'],
+};
 
 export const SFX_CATALOG = {
-  'ui.click': 'audio/ui_sound/pickup.mp3',
-  'ui.success': 'audio/ui_sound/pass.mp3',
-  'ui.notify': 'audio/ui_sound/notify.mp3',
-  'ui.error': 'audio/battle_sound/dodge_01.mp3',
-  'battle.hit': 'audio/battle_sound/hittarget_00.mp3',
-  'battle.crit': 'audio/battle_sound/special_01.mp3',
-  'battle.dodge': 'audio/battle_sound/dodge_01.mp3',
-  'battle.heal': 'audio/battle_sound/recover_01.mp3',
-  'battle.ultimate': 'audio/battle_sound/roar_01.mp3',
-  'battle.buff': 'audio/battle_sound/magic_01.mp3',
-  'battle.thunder': 'audio/battle_sound/thunder_01.mp3',
+  'ui.click': 'audio/sfx_v2/ui_click.mp3',
+  'ui.success': 'audio/sfx_v2/ui_success.mp3',
+  'ui.notify': 'audio/sfx_v2/ui_notify.mp3',
+  'ui.error': 'audio/sfx_v2/ui_error.mp3',
+  'ui.reward': 'audio/sfx_v2/battle_reward.mp3',
+  'battle.start': 'audio/sfx_v2/battle_start.mp3',
+  'battle.cast.blade': 'audio/sfx_v2/battle_cast_blade.mp3',
+  'battle.cast.spear': 'audio/sfx_v2/battle_cast_spear.mp3',
+  'battle.cast.halberd': 'audio/sfx_v2/battle_cast_halberd.mp3',
+  'battle.cast.bow': 'audio/sfx_v2/battle_cast_bow.mp3',
+  'battle.cast.fan': 'audio/sfx_v2/battle_cast_fan.mp3',
+  'battle.cast.dance': 'audio/sfx_v2/battle_cast_dance.mp3',
+  'battle.cast.twin': 'audio/sfx_v2/battle_cast_twin.mp3',
+  'battle.cast.decree': 'audio/sfx_v2/battle_cast_decree.mp3',
+  'battle.ultimate': 'audio/sfx_v2/battle_ultimate_cast.mp3',
+  'battle.ultimate.cast': 'audio/sfx_v2/battle_ultimate_cast.mp3',
+  'battle.cutin.in': 'audio/sfx_v2/battle_cutin_in.mp3',
+  'battle.burst.blade': 'audio/sfx_v2/battle_burst_blade.mp3',
+  'battle.burst.spear': 'audio/sfx_v2/battle_burst_spear.mp3',
+  'battle.burst.arrow': 'audio/sfx_v2/battle_burst_arrow.mp3',
+  'battle.burst.fire': 'audio/sfx_v2/battle_burst_fire.mp3',
+  'battle.burst.thunder': 'audio/sfx_v2/battle_burst_thunder.mp3',
+  'battle.burst.wind': 'audio/sfx_v2/battle_burst_wind.mp3',
+  'battle.burst.star': 'audio/sfx_v2/battle_burst_star.mp3',
+  'battle.burst.petal': 'audio/sfx_v2/battle_burst_petal.mp3',
+  'battle.burst.stone': 'audio/sfx_v2/battle_burst_stone.mp3',
+  'battle.burst.lvbu_ult': 'audio/sfx_v2/battle_burst_lvbu_ult.mp3',
+  'battle.hit': 'audio/sfx_v2/battle_hit.mp3',
+  'battle.hit_heavy': 'audio/sfx_v2/battle_hit_heavy.mp3',
+  'battle.crit': 'audio/sfx_v2/battle_crit.mp3',
+  'battle.block': 'audio/sfx_v2/battle_block.mp3',
+  'battle.dodge': 'audio/sfx_v2/battle_dodge.mp3',
+  'battle.heal': 'audio/sfx_v2/battle_heal.mp3',
+  'battle.buff': 'audio/sfx_v2/battle_buff.mp3',
+  'battle.debuff': 'audio/sfx_v2/battle_debuff.mp3',
+  'battle.shield': 'audio/sfx_v2/battle_shield.mp3',
+  'battle.stun': 'audio/sfx_v2/battle_stun.mp3',
+  'battle.dot': 'audio/sfx_v2/battle_dot.mp3',
+  'battle.death': 'audio/sfx_v2/battle_death.mp3',
+  'battle.reward': 'audio/sfx_v2/battle_reward.mp3',
+  'battle.victory': 'audio/bgm_v2/stinger_victory.mp3',
+  'battle.defeat': 'audio/bgm_v2/stinger_defeat.mp3',
 } as const;
 export type SfxName = keyof typeof SFX_CATALOG;
 
-/** 每种音效的相对增益，避免受击叠音盖过技能与 UI。 */
+/** 每种音效的相对增益（sfx_v2 已按 -12/-6/-3 dBFS 分档母带，这里仅做细微混音平衡）。 */
 export const SFX_GAIN: Readonly<Record<SfxName, number>> = {
-  'ui.click': 0.55,
-  'ui.success': 0.85,
-  'ui.notify': 0.7,
-  'ui.error': 0.8,
-  'battle.hit': 0.72,
-  'battle.crit': 1,
-  'battle.dodge': 0.6,
-  'battle.heal': 0.75,
-  'battle.ultimate': 1,
-  'battle.buff': 0.55,
-  'battle.thunder': 0.9,
+  'ui.click': 0.72,
+  'ui.success': 0.88,
+  'ui.notify': 0.8,
+  'ui.error': 0.85,
+  'ui.reward': 0.9,
+  'battle.start': 0.95,
+  'battle.cast.blade': 0.82,
+  'battle.cast.spear': 0.82,
+  'battle.cast.halberd': 0.86,
+  'battle.cast.bow': 0.82,
+  'battle.cast.fan': 0.8,
+  'battle.cast.dance': 0.8,
+  'battle.cast.twin': 0.82,
+  'battle.cast.decree': 0.82,
+  'battle.ultimate': 0.96,
+  'battle.ultimate.cast': 0.96,
+  'battle.cutin.in': 0.95,
+  'battle.burst.blade': 0.96,
+  'battle.burst.spear': 0.96,
+  'battle.burst.arrow': 0.94,
+  'battle.burst.fire': 0.96,
+  'battle.burst.thunder': 0.98,
+  'battle.burst.wind': 0.92,
+  'battle.burst.star': 0.96,
+  'battle.burst.petal': 0.92,
+  'battle.burst.stone': 0.96,
+  'battle.burst.lvbu_ult': 1.0,
+  'battle.hit': 0.78,
+  'battle.hit_heavy': 0.9,
+  'battle.crit': 1.0,
+  'battle.block': 0.82,
+  'battle.dodge': 0.72,
+  'battle.heal': 0.82,
+  'battle.buff': 0.75,
+  'battle.debuff': 0.78,
+  'battle.shield': 0.82,
+  'battle.stun': 0.82,
+  'battle.dot': 0.8,
+  'battle.death': 0.9,
+  'battle.reward': 0.9,
+  'battle.victory': 0.95,
+  'battle.defeat': 0.92,
 };
+
+export interface ScheduledSfxCue {
+  name: SfxName;
+  delayMs: number;
+  volumeScale?: number;
+  playbackRate?: number;
+}
+
+const DEBUFF_BUFF_TYPES = new Set<string>([
+  'ATK_DOWN',
+  'DEF_DOWN',
+  'CRIT_DOWN',
+  'DODGE_DOWN',
+  'RAGE_DOWN',
+  'POISON',
+  'POISON_DOT',
+  'BURN_DOT',
+  'STUN',
+  'SILENCE',
+]);
 
 /**
  * 纯函数：把权威战报回放的当前帧映射成一次音效提示（不做任何战斗演算）。
- * 优先级：大招/暴击/闪避/治疗 > 普攻命中 > 增益；无事件返回 null。
+ * 优先级：大招/眩晕/DOT致死 > 闪避/暴击/格挡/阵亡 > 治疗/DOT/普攻命中 > 护盾/减益/增益；无事件返回 null。
  */
 export function soundForFrame(frame: DirectorFrame | null | undefined): SfxName | null {
   if (!frame || !frame.action) return null;
   const action = frame.action;
   if (action.actionType === 'ULTIMATE_SKILL') return 'battle.ultimate';
-  if (action.actionType === 'STUN_SKIP' || action.actionType === 'DEFEATED_BY_DOT') return 'battle.heal';
-  const kinds = new Set(action.events.map((event) => event.kind));
-  if (kinds.has('DODGE')) return 'battle.dodge';
+  if (action.actionType === 'STUN_SKIP') return 'battle.stun';
+  if (action.actionType === 'DEFEATED_BY_DOT') return 'battle.dot';
+
+  let hasStunSkipped = false;
+  let hasDodge = false;
+  let hasCrit = false;
+  let hasBlock = false;
+  let hasKill = false;
+  let hasHeal = false;
+  let hasDot = false;
+  let hasDamage = false;
+  let hasShield = false;
+  let hasDebuff = false;
+  let hasBuff = false;
+
   for (const event of action.events) {
-    if (event.kind === 'DAMAGE' && event.critical) return 'battle.crit';
+    if (event.kind === 'STUN_SKIPPED') {
+      hasStunSkipped = true;
+    } else if (event.kind === 'DODGE') {
+      hasDodge = true;
+    } else if (event.kind === 'DAMAGE') {
+      hasDamage = true;
+      if (event.critical) hasCrit = true;
+      if (event.blocked) hasBlock = true;
+      if (event.killed) hasKill = true;
+    } else if (event.kind === 'HEAL' || event.kind === 'HOT') {
+      hasHeal = true;
+    } else if (event.kind === 'DOT') {
+      hasDot = true;
+      if (event.killed) hasKill = true;
+    } else if (event.kind === 'BUFF_APPLIED') {
+      if (event.buffType === 'SHIELD') {
+        hasShield = true;
+      } else if (DEBUFF_BUFF_TYPES.has(event.buffType)) {
+        hasDebuff = true;
+      } else {
+        hasBuff = true;
+      }
+    }
   }
-  if (kinds.has('HEAL') || kinds.has('HOT')) return 'battle.heal';
-  if (kinds.has('DAMAGE') || kinds.has('DOT')) return 'battle.hit';
-  if (kinds.has('BUFF_APPLIED')) return 'battle.buff';
+
+  if (hasStunSkipped) return 'battle.stun';
+  if (hasDodge) return 'battle.dodge';
+  if (hasCrit) return 'battle.crit';
+  if (hasBlock) return 'battle.block';
+  if (hasKill && !hasDamage && hasDot) return 'battle.death';
+  if (hasKill && hasDamage) return 'battle.death';
+  if (hasHeal) return 'battle.heal';
+  if (hasDot) return 'battle.dot';
+  if (hasDamage) return 'battle.hit';
+  if (hasShield) return 'battle.shield';
+  if (hasDebuff) return 'battle.debuff';
+  if (hasBuff) return 'battle.buff';
   return null;
+}
+
+/**
+ * 按 395 武将显式 audioProfile 编排多段层次音效（起手 cast → 爆发 burst → 命中/状态反馈 hit）。
+ * 零技能名正则回退，所有武将均从 hero-design-cards.json 生成的显式画像表解析。
+ */
+export function soundPlanForHeroAction(
+  action: TurnActionFrame | null | undefined,
+  templateId: string,
+): ScheduledSfxCue[] {
+  if (!action) return [];
+
+  if (action.actionType === 'STUN_SKIP') {
+    return [{ name: 'battle.stun', delayMs: 0, volumeScale: 0.85 }];
+  }
+  if (action.actionType === 'DEFEATED_BY_DOT') {
+    return [
+      { name: 'battle.dot', delayMs: 0, volumeScale: 0.88 },
+      { name: 'battle.death', delayMs: 180, volumeScale: 0.9 },
+    ];
+  }
+
+  const isUlt = action.actionType === 'ULTIMATE_SKILL';
+  const profile = getHeroAudioProfile(templateId);
+  const cues: ScheduledSfxCue[] = [];
+
+  // Stage 1: 起手音（cast）
+  if (isUlt) {
+    cues.push(
+      { name: 'battle.ultimate.cast', delayMs: 0, volumeScale: 0.92 },
+      { name: profile.cast, delayMs: 35, playbackRate: profile.pitchScale },
+    );
+    // Stage 2: 绝技爆发音（burst）
+    cues.push({ name: profile.burst, delayMs: 200, playbackRate: profile.pitchScale });
+  } else {
+    cues.push({ name: profile.cast, delayMs: 40, playbackRate: profile.pitchScale });
+  }
+
+  // Stage 3: 命中 / 暴击 / 格挡 / 闪避 / 治疗 / 持续伤害 / 护盾 / 减益 / 增益 / 阵亡反馈音
+  let hasCrit = false;
+  let hasBlock = false;
+  let hasDamage = false;
+  let hasDodge = false;
+  let hasHeal = false;
+  let hasDot = false;
+  let hasShield = false;
+  let hasDebuff = false;
+  let hasBuff = false;
+  let hasKill = false;
+
+  for (const event of action.events) {
+    if (event.kind === 'DAMAGE') {
+      hasDamage = true;
+      if (event.critical) hasCrit = true;
+      if (event.blocked) hasBlock = true;
+      if (event.killed) hasKill = true;
+    } else if (event.kind === 'DODGE') {
+      hasDodge = true;
+    } else if (event.kind === 'HEAL' || event.kind === 'HOT') {
+      hasHeal = true;
+    } else if (event.kind === 'DOT') {
+      hasDot = true;
+      if (event.killed) hasKill = true;
+    } else if (event.kind === 'BUFF_APPLIED') {
+      if (event.buffType === 'SHIELD') {
+        hasShield = true;
+      } else if (DEBUFF_BUFF_TYPES.has(event.buffType)) {
+        hasDebuff = true;
+      } else {
+        hasBuff = true;
+      }
+    }
+  }
+
+  const impactDelay = isUlt ? 300 : 185;
+  if (hasCrit) {
+    cues.push({ name: 'battle.crit', delayMs: impactDelay, volumeScale: 0.95 });
+  } else if (hasBlock) {
+    cues.push({ name: 'battle.block', delayMs: impactDelay, volumeScale: 0.9 });
+  } else if (hasDamage) {
+    cues.push({ name: isUlt ? 'battle.hit_heavy' : 'battle.hit', delayMs: impactDelay, volumeScale: 0.85 });
+  } else if (hasDodge) {
+    cues.push({ name: 'battle.dodge', delayMs: impactDelay });
+  } else if (hasHeal) {
+    cues.push({ name: 'battle.heal', delayMs: impactDelay });
+  } else if (hasDot) {
+    cues.push({ name: 'battle.dot', delayMs: impactDelay });
+  } else if (hasShield) {
+    cues.push({ name: 'battle.shield', delayMs: impactDelay });
+  } else if (hasDebuff) {
+    cues.push({ name: 'battle.debuff', delayMs: impactDelay });
+  } else if (hasBuff) {
+    cues.push({ name: 'battle.buff', delayMs: impactDelay });
+  }
+
+  if (hasKill) {
+    cues.push({ name: 'battle.death', delayMs: impactDelay + 120, volumeScale: 0.9 });
+  }
+
+  return cues;
 }
 
 /** Toast 语气 → 音效。 */
 export function soundForToast(tone: 'success' | 'error' | 'info' | 'reward'): SfxName {
   if (tone === 'error') return 'ui.error';
-  if (tone === 'success' || tone === 'reward') return 'ui.success';
+  if (tone === 'reward') return 'ui.reward';
+  if (tone === 'success') return 'ui.success';
   return 'ui.notify';
 }

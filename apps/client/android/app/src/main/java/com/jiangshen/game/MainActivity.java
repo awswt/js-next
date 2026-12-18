@@ -4,6 +4,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
 
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -47,6 +49,13 @@ public class MainActivity extends BridgeActivity {
 
         // 关闭「系统栏占位」的适配：内容区域扩展到整屏（Android 15 强制 edge-to-edge，这里主动显式声明）。
         WindowCompat.setDecorFitsSystemWindows(window, false);
+
+        // 允许游戏 WebView 立即播放背景音乐与首击音效，无需等待二次手势拦截。
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            WebView webView = getBridge().getWebView();
+            WebSettings settings = webView.getSettings();
+            settings.setMediaPlaybackRequiresUserGesture(false);
+        }
 
         applyImmersiveMode();
     }

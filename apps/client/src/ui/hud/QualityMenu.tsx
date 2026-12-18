@@ -1,18 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Settings2 } from 'lucide-react';
+import { Settings2, Volume2, VolumeX } from 'lucide-react';
+import { audioManager } from '../../audio/AudioManager';
 import { QUALITY_META, useUiStore } from '../../stores/ui-store';
 import type { QualityLevel, WsStatus } from '../../stores/ui-store';
 import { QualityOptionList } from '../components/QualityOptionList';
 import { AudioControls } from '../components/AudioControls';
-import { FOCUS_RING, TOUCH_TARGET } from '../lib/styles';
+import { FOCUS_RING } from '../lib/styles';
 
 const WS_META: Record<WsStatus, { label: string; dot: string }> = {
   idle: { label: '未连接', dot: 'bg-mist-500' },
   connecting: { label: '连接中', dot: 'bg-gold-300' },
-  connected: { label: '已连接', dot: 'bg-jade-300' },
-  reconnecting: { label: '重连中', dot: 'bg-gold-300 animate-pulse' },
-  disconnected: { label: '已断开', dot: 'bg-cinnabar-500' },
+  connected: { label: '在线', dot: 'bg-jade-300' },
+  reconnecting: { label: '重连', dot: 'bg-gold-300 animate-pulse' },
+  disconnected: { label: '离线', dot: 'bg-cinnabar-500' },
 };
 
 export function QualityMenu({ className = '' }: { className?: string }) {
@@ -21,6 +22,11 @@ export function QualityMenu({ className = '' }: { className?: string }) {
   const setQuality = useUiStore((state) => state.setQuality);
   const pushToast = useUiStore((state) => state.pushToast);
   const wsStatus = useUiStore((state) => state.wsStatus);
+  const audioSnap = useSyncExternalStore(
+    audioManager.subscribe,
+    audioManager.getSnapshot,
+    audioManager.getServerSnapshot,
+  );
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -55,7 +61,21 @@ export function QualityMenu({ className = '' }: { className?: string }) {
   };
 
   return (
-    <div ref={rootRef} className={`pointer-events-none relative z-30 shrink-0 ${className}`}>
+    <div ref={rootRef} className={`pointer-events-none relative z-30 flex shrink-0 items-center gap-1.5 ${className}`}>
+      <button
+        type="button"
+        onClick={() => audioManager.toggleMuted()}
+        aria-label={audioSnap.muted ? '取消静音' : '开启静音'}
+        title={audioSnap.muted ? '取消静音' : '开启静音'}
+        className={`game-glass pointer-events-auto flex h-8 w-8 items-center justify-center rounded-md text-gold-200 transition-[border-color,transform] duration-150 hover:border-gold-200/70 active:scale-95 ${FOCUS_RING}`}
+      >
+        {audioSnap.muted ? (
+          <VolumeX size={15} strokeWidth={2} className="text-cinnabar-400" aria-hidden="true" />
+        ) : (
+          <Volume2 size={15} strokeWidth={2} aria-hidden="true" />
+        )}
+      </button>
+
       <button
         ref={triggerRef}
         type="button"
@@ -64,19 +84,16 @@ export function QualityMenu({ className = '' }: { className?: string }) {
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls="hud-quality-panel"
-        title={`音画设置 · 当前画质：${meta.label}`}
-        className={`pointer-events-auto relative inline-flex flex-col items-center justify-center gap-0.5 rounded-full border bg-ink-950/48 px-2.5 text-mist-100 backdrop-blur-md shadow-[0_6px_18px_rgba(12,24,48,0.22)] transition-[background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.95] ${TOUCH_TARGET} ${FOCUS_RING} ${
-          open ? 'border-gold-200/75 bg-ink-800/75' : 'border-gold-200/38 hover:border-gold-200/68'
+        title={`音画设置 · ${meta.label}`}
+        className={`game-glass pointer-events-auto relative flex h-8 w-8 items-center justify-center rounded-md text-gold-200 transition-[border-color,transform] duration-150 active:scale-95 ${FOCUS_RING} ${
+          open ? 'border-gold-200/80 bg-ink-800/85' : 'hover:border-gold-200/70'
         }`}
       >
         <span
           aria-hidden="true"
-          className={`absolute right-2 top-2 h-1.5 w-1.5 rounded-full ${wsMeta.dot}`}
+          className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${wsMeta.dot}`}
         />
-        <Settings2 size={18} strokeWidth={1.9} aria-hidden="true" className="text-gold-200" />
-        <span className="text-[10px] font-medium leading-none tracking-wider text-mist-100/90">
-          设置
-        </span>
+        <Settings2 size={15} strokeWidth={2} aria-hidden="true" />
       </button>
 
       <AnimatePresence>
@@ -87,19 +104,19 @@ export function QualityMenu({ className = '' }: { className?: string }) {
             initial={{ opacity: 0, y: -6, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 30, mass: 0.7 }}
-            className="glass-card-strong pointer-events-auto absolute right-0 top-[calc(100%_+_6px)] w-[248px] rounded-2xl border border-gold-300/40 p-2.5 shadow-2xl sm:w-[276px]"
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className="game-panel pointer-events-auto absolute right-0 top-[calc(100%_+_6px)] w-[236px] rounded-xl p-2.5 shadow-2xl sm:w-[264px]"
           >
             <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
               <div>
-                <p className="font-display text-sm font-semibold tracking-wide text-gold-200">
+                <p className="font-display text-xs font-semibold tracking-wide text-gold-200 sm:text-sm">
                   音画设置
                 </p>
                 <p className="mt-0.5 text-[10px] leading-none text-mist-500">
                   当前画质：{meta.label}
                 </p>
               </div>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-gold-300/10 bg-ink-950/40 px-1.5 py-1 text-[9px] leading-none text-mist-300">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded bg-ink-950/60 px-1.5 py-0.5 text-[9px] leading-none text-mist-300 ring-1 ring-gold-300/15">
                 <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${wsMeta.dot}`} />
                 {wsMeta.label}
               </span>

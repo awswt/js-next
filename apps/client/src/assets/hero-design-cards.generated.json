@@ -1,0 +1,2767 @@
+{
+  "hero_main": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "云策专属头冠发式 + 星穹神环与鎏金云纹肩甲 + blade主兵剪影"
+  },
+  "hero_guanyu": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "GOLD",
+    "faction": "SHU",
+    "silhouetteHook": "关羽专属头冠发式 + 翠玉麟甲与青风战袍披风 + blade主兵剪影"
+  },
+  "hero_zhangfei": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOLD",
+    "faction": "SHU",
+    "silhouetteHook": "张飞专属头冠发式 + 翠玉麟甲与青风战袍披风 + spear主兵剪影"
+  },
+  "hero_zhaoyun": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOLD",
+    "faction": "SHU",
+    "silhouetteHook": "赵云专属头冠发式 + 翠玉麟甲与青风战袍披风 + spear主兵剪影"
+  },
+  "hero_zhugeliang": {
+    "genderProfile": "MALE",
+    "weaponFamily": "fan",
+    "quality": "GOD",
+    "faction": "SHU",
+    "silhouetteHook": "诸葛亮专属头冠发式 + 翠玉麟甲与青风战袍披风 + fan主兵剪影"
+  },
+  "hero_huangzhong": {
+    "genderProfile": "MALE",
+    "weaponFamily": "bow",
+    "quality": "GOLD",
+    "faction": "SHU",
+    "silhouetteHook": "黄忠专属头冠发式 + 翠玉麟甲与青风战袍披风 + bow主兵剪影"
+  },
+  "hero_caocao": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "RED",
+    "faction": "WEI",
+    "silhouetteHook": "曹操专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + decree主兵剪影"
+  },
+  "hero_dianwei": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "GOLD",
+    "faction": "WEI",
+    "silhouetteHook": "典韦专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + twin主兵剪影"
+  },
+  "hero_zhangliao": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOLD",
+    "faction": "WEI",
+    "silhouetteHook": "张辽专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + halberd主兵剪影"
+  },
+  "hero_zhouyu": {
+    "genderProfile": "MALE",
+    "weaponFamily": "fan",
+    "quality": "RED",
+    "faction": "WU",
+    "silhouetteHook": "周瑜专属头冠发式 + 丹霞赤焰轻甲与流火战巾 + fan主兵剪影"
+  },
+  "hero_sunshangxiang": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "bow",
+    "quality": "GOLD",
+    "faction": "WU",
+    "silhouetteHook": "高马尾双翎冠 + 单侧赤金长披帛 + 烈焰雕弓"
+  },
+  "hero_lvbu": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOD",
+    "faction": "QUN",
+    "silhouetteHook": "吕布专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_diaochan": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "dance",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "双环流光月轮 + 曳地冰蓝透纱广袖 + 蝶形金步摇"
+  },
+  "hero_gen_2": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "哪吒专属头冠发式 + 星穹神环与鎏金云纹肩甲 + spear主兵剪影"
+  },
+  "hero_gen_3": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "SHEN",
+    "silhouetteHook": "金吒专属头冠发式 + 星穹神环与鎏金云纹肩甲 + spear主兵剪影"
+  },
+  "hero_gen_4": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "PURPLE",
+    "faction": "SHEN",
+    "silhouetteHook": "木吒专属头冠发式 + 星穹神环与鎏金云纹肩甲 + twin主兵剪影"
+  },
+  "hero_gen_5": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOLD",
+    "faction": "SHEN",
+    "silhouetteHook": "黄飞虎专属头冠发式 + 星穹神环与鎏金云纹肩甲 + spear主兵剪影"
+  },
+  "hero_gen_6": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "PURPLE",
+    "faction": "SHEN",
+    "silhouetteHook": "魔礼寿专属头冠发式 + 星穹神环与鎏金云纹肩甲 + twin主兵剪影"
+  },
+  "hero_gen_7": {
+    "genderProfile": "MALE",
+    "weaponFamily": "dance",
+    "quality": "GOLD",
+    "faction": "SHEN",
+    "silhouetteHook": "魔礼海专属头冠发式 + 星穹神环与鎏金云纹肩甲 + dance主兵剪影"
+  },
+  "hero_gen_8": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "PURPLE",
+    "faction": "SHEN",
+    "silhouetteHook": "魔礼红专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_9": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "SHEN",
+    "silhouetteHook": "魔礼青专属头冠发式 + 星穹神环与鎏金云纹肩甲 + blade主兵剪影"
+  },
+  "hero_gen_14": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "GOLD",
+    "faction": "SHEN",
+    "silhouetteHook": "闻仲专属头冠发式 + 星穹神环与鎏金云纹肩甲 + twin主兵剪影"
+  },
+  "hero_gen_15": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOLD",
+    "faction": "SHEN",
+    "silhouetteHook": "杨戬专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影"
+  },
+  "hero_gen_16": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "SHEN",
+    "silhouetteHook": "雷震子专属头冠发式 + 星穹神环与鎏金云纹肩甲 + twin主兵剪影"
+  },
+  "hero_gen_17": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "PURPLE",
+    "faction": "SHEN",
+    "silhouetteHook": "土行孙专属头冠发式 + 星穹神环与鎏金云纹肩甲 + blade主兵剪影"
+  },
+  "hero_gen_18": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOLD",
+    "faction": "SHEN",
+    "silhouetteHook": "殷郊专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影"
+  },
+  "hero_gen_19": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "PURPLE",
+    "faction": "SHEN",
+    "silhouetteHook": "殷洪专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_20": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "方弼专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_21": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "方相专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_22": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "dance",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "星月双环发髻 + 浮空青玉灵拂 + 飘带云环"
+  },
+  "hero_gen_23": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "清风专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_24": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "崇黑虎专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_25": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "黄天祥专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  },
+  "hero_gen_26": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "黄滚专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_27": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "陈桐专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_28": {
+    "genderProfile": "MALE",
+    "weaponFamily": "bow",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "晁田专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + bow主兵剪影"
+  },
+  "hero_gen_29": {
+    "genderProfile": "MALE",
+    "weaponFamily": "bow",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "晁雷专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + bow主兵剪影"
+  },
+  "hero_gen_30": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "张桂芳专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_31": {
+    "genderProfile": "MALE",
+    "weaponFamily": "bow",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "龙须虎专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + bow主兵剪影"
+  },
+  "hero_gen_32": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "黄天化专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_33": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "辛环专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_34": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "金光背轮 + 镂空鎏金肩披 + 高开衩星纹战裙"
+  },
+  "hero_gen_35": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "fan",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "双髻青羽发饰 + 浮空风袋彩带 + 轻纱长摆"
+  },
+  "hero_gen_36": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "dance",
+    "quality": "PURPLE",
+    "faction": "SHEN",
+    "silhouetteHook": "彩云飘带光环 + 垂坠珠帘头冠 + 单侧长袖"
+  },
+  "hero_gen_37": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "bow",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "高束马尾红缨 + 五色神石悬浮环 + 利落短披风"
+  },
+  "hero_gen_38": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "邓九公专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_39": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "苏全忠专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_40": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "郑伦专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_41": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "苏护专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_42": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "韦护专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_43": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "马元专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_44": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "罗宣专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_45": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "凤冠青鸾羽饰 + 水波纹曳地拖尾 + 双鸾长剑"
+  },
+  "hero_gen_46": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "洪锦专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  },
+  "hero_gen_47": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "高继能专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_48": {
+    "genderProfile": "MALE",
+    "weaponFamily": "fan",
+    "quality": "GOLD",
+    "faction": "SHEN",
+    "silhouetteHook": "孔宣专属头冠发式 + 星穹神环与鎏金云纹肩甲 + fan主兵剪影"
+  },
+  "hero_gen_49": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "decree",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "赤焰金霞冠 + 背后火轮飘带 + 鎏金高开衩长袍"
+  },
+  "hero_gen_50": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "陈奇专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_51": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "丘引专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_52": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "余元专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_53": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "法戒专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_54": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "周信专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_55": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "杨任专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_56": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "余德专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_57": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "张奎专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_58": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "twin",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "利落高髻金钗 + 十字日月双刀 + 猩红腰封长尾"
+  },
+  "hero_gen_59": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "袁洪专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_60": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "dance",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "九尾灵狐虚影 + 绯红透纱长披帛 + 鎏金狐面发饰"
+  },
+  "hero_gen_61": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "SHEN",
+    "silhouetteHook": "纣王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_62": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "敖丙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_63": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "dance",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "珠贝冠冕 + 碧波半透水袖 + 珍珠垂坠腰链"
+  },
+  "hero_gen_70": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "PURPLE",
+    "faction": "WEI",
+    "silhouetteHook": "夏侯惇专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + blade主兵剪影"
+  },
+  "hero_gen_71": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "PURPLE",
+    "faction": "WEI",
+    "silhouetteHook": "张郃专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + spear主兵剪影"
+  },
+  "hero_gen_72": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "GOLD",
+    "faction": "SHU",
+    "silhouetteHook": "徐庶专属头冠发式 + 翠玉麟甲与青风战袍披风 + blade主兵剪影"
+  },
+  "hero_gen_73": {
+    "genderProfile": "MALE",
+    "weaponFamily": "bow",
+    "quality": "PURPLE",
+    "faction": "WEI",
+    "silhouetteHook": "夏侯渊专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + bow主兵剪影"
+  },
+  "hero_gen_74": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "fan",
+    "quality": "PURPLE",
+    "faction": "WU",
+    "silhouetteHook": "双丫灵髻 + 丹霞羽扇 + 蝶尾短披肩"
+  },
+  "hero_gen_75": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOLD",
+    "faction": "WEI",
+    "silhouetteHook": "许褚专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + halberd主兵剪影"
+  },
+  "hero_gen_78": {
+    "genderProfile": "MALE",
+    "weaponFamily": "fan",
+    "quality": "GOLD",
+    "faction": "WEI",
+    "silhouetteHook": "贾诩专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + fan主兵剪影"
+  },
+  "hero_gen_79": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "fan",
+    "quality": "GOLD",
+    "faction": "WU",
+    "silhouetteHook": "端庄玉兰步摇 + 双面云锦团扇 + 曳地长纱裙摆"
+  },
+  "hero_gen_80": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "PURPLE",
+    "faction": "SHU",
+    "silhouetteHook": "魏延专属头冠发式 + 翠玉麟甲与青风战袍披风 + blade主兵剪影"
+  },
+  "hero_gen_81": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "PURPLE",
+    "faction": "WEI",
+    "silhouetteHook": "荀彧专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + decree主兵剪影"
+  },
+  "hero_gen_82": {
+    "genderProfile": "MALE",
+    "weaponFamily": "fan",
+    "quality": "GOLD",
+    "faction": "SHU",
+    "silhouetteHook": "庞统专属头冠发式 + 翠玉麟甲与青风战袍披风 + fan主兵剪影"
+  },
+  "hero_gen_84": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "fan",
+    "quality": "PURPLE",
+    "faction": "SHU",
+    "silhouetteHook": "机巧金羽发簪 + 浮空木牛流马星轨环 + 不对称长袖"
+  },
+  "hero_gen_85": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "twin",
+    "quality": "PURPLE",
+    "faction": "SHU",
+    "silhouetteHook": "南蛮赤羽冠 + 烈焰双飞刀 + 兽牙鎏金腰饰"
+  },
+  "hero_gen_87": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "WEI",
+    "silhouetteHook": "郭嘉专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + decree主兵剪影"
+  },
+  "hero_gen_88": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOLD",
+    "faction": "SHU",
+    "silhouetteHook": "姜维专属头冠发式 + 翠玉麟甲与青风战袍披风 + spear主兵剪影"
+  },
+  "hero_gen_89": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOLD",
+    "faction": "WU",
+    "silhouetteHook": "孙策专属头冠发式 + 丹霞赤焰轻甲与流火战巾 + spear主兵剪影"
+  },
+  "hero_gen_90": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOLD",
+    "faction": "SHU",
+    "silhouetteHook": "孟获专属头冠发式 + 翠玉麟甲与青风战袍披风 + halberd主兵剪影"
+  },
+  "hero_gen_91": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "华佗专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  },
+  "hero_gen_92": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "PURPLE",
+    "faction": "WU",
+    "silhouetteHook": "陆逊专属头冠发式 + 丹霞赤焰轻甲与流火战巾 + blade主兵剪影"
+  },
+  "hero_gen_93": {
+    "genderProfile": "MALE",
+    "weaponFamily": "bow",
+    "quality": "PURPLE",
+    "faction": "WEI",
+    "silhouetteHook": "庞德专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + bow主兵剪影"
+  },
+  "hero_gen_94": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "张角专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  },
+  "hero_gen_97": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "dance",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "古琴虚影背饰 + 垂髻玉钗 + 素雅流云广袖"
+  },
+  "hero_gen_98": {
+    "genderProfile": "MALE",
+    "weaponFamily": "fan",
+    "quality": "GOLD",
+    "faction": "WEI",
+    "silhouetteHook": "司马懿专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + fan主兵剪影"
+  },
+  "hero_gen_100": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOLD",
+    "faction": "SHU",
+    "silhouetteHook": "马超专属头冠发式 + 翠玉麟甲与青风战袍披风 + spear主兵剪影"
+  },
+  "hero_gen_103": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "dance",
+    "quality": "GOLD",
+    "faction": "WEI",
+    "silhouetteHook": "洛神凌波双环披帛 + 银蝶发冠 + 曳地冰纱尾摆"
+  },
+  "hero_gen_104": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "廖化专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_105": {
+    "genderProfile": "MALE",
+    "weaponFamily": "bow",
+    "quality": "PURPLE",
+    "faction": "SHU",
+    "silhouetteHook": "关平专属头冠发式 + 翠玉麟甲与青风战袍披风 + bow主兵剪影"
+  },
+  "hero_gen_106": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "神秘人专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_107": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "WEI",
+    "silhouetteHook": "曹洪专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + halberd主兵剪影"
+  },
+  "hero_gen_108": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "WEI",
+    "silhouetteHook": "曹仁专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + twin主兵剪影"
+  },
+  "hero_gen_109": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "WEI",
+    "silhouetteHook": "乐进专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + decree主兵剪影"
+  },
+  "hero_gen_110": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "曹休专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_111": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "曹纯专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_112": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "WEI",
+    "silhouetteHook": "于禁专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + decree主兵剪影"
+  },
+  "hero_gen_113": {
+    "genderProfile": "MALE",
+    "weaponFamily": "bow",
+    "quality": "PURPLE",
+    "faction": "WU",
+    "silhouetteHook": "甘宁专属头冠发式 + 丹霞赤焰轻甲与流火战巾 + bow主兵剪影"
+  },
+  "hero_gen_114": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "WU",
+    "silhouetteHook": "鲁肃专属头冠发式 + 丹霞赤焰轻甲与流火战巾 + blade主兵剪影"
+  },
+  "hero_gen_115": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "GOD",
+    "faction": "SHU",
+    "silhouetteHook": "刘备专属头冠发式 + 翠玉麟甲与青风战袍披风 + twin主兵剪影"
+  },
+  "hero_gen_116": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "程昱专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  },
+  "hero_gen_117": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "于吉专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_118": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "董袭专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_119": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "蒋钦专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_120": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "陈武专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_121": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "WU",
+    "silhouetteHook": "凌统专属头冠发式 + 丹霞赤焰轻甲与流火战巾 + halberd主兵剪影"
+  },
+  "hero_gen_122": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "WU",
+    "silhouetteHook": "周泰专属头冠发式 + 丹霞赤焰轻甲与流火战巾 + twin主兵剪影"
+  },
+  "hero_gen_123": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "WU",
+    "silhouetteHook": "孙权专属头冠发式 + 丹霞赤焰轻甲与流火战巾 + blade主兵剪影"
+  },
+  "hero_gen_124": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "刘晔专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_125": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "WEI",
+    "silhouetteHook": "荀攸专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + halberd主兵剪影"
+  },
+  "hero_gen_126": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "金环三结专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_127": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "阿会喃专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_128": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "董荼奴专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_129": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "兀突骨专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_130": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "SHEN",
+    "silhouetteHook": "朱雀专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影"
+  },
+  "hero_gen_131": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "邓贤专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_132": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "泠苞专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_133": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "吴兰专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_134": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "雷铜专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_135": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "吴懿专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_136": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "刘璝专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_137": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "张任专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_138": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "俞步专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_139": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "刘三刀专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_140": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "潘凤专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_141": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "华雄专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_142": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "武安国专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_143": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "穆顺专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_144": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "李肃专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_145": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "樊稠专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_146": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "牛辅专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_147": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "董越专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_148": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "胡轸专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_149": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "徐荣专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_150": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "李儒专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_151": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "董卓专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_152": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "王允专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_153": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "邓艾专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_154": {
+    "genderProfile": "MALE",
+    "weaponFamily": "bow",
+    "quality": "PURPLE",
+    "faction": "WU",
+    "silhouetteHook": "太史慈专属头冠发式 + 丹霞赤焰轻甲与流火战巾 + bow主兵剪影"
+  },
+  "hero_gen_155": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "PURPLE",
+    "faction": "SHU",
+    "silhouetteHook": "马岱专属头冠发式 + 翠玉麟甲与青风战袍披风 + decree主兵剪影"
+  },
+  "hero_gen_157": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "GOLD",
+    "faction": "WU",
+    "silhouetteHook": "孙坚专属头冠发式 + 丹霞赤焰轻甲与流火战巾 + blade主兵剪影"
+  },
+  "hero_gen_158": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "twin",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "双翎战冠 + 十字双戟 + 凌厉红黑不对称披风"
+  },
+  "hero_gen_159": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "胡车儿专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_160": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "张绣专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_161": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "曹安民专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_162": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "曹昂专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_163": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "妖王专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_164": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "邓忠专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_165": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "卫瓘专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_166": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "田续专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_167": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "钟会专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_168": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "沙摩柯专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_169": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "马忠专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_170": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "WU",
+    "silhouetteHook": "徐盛专属头冠发式 + 丹霞赤焰轻甲与流火战巾 + halberd主兵剪影"
+  },
+  "hero_gen_171": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "WU",
+    "silhouetteHook": "丁奉专属头冠发式 + 丹霞赤焰轻甲与流火战巾 + twin主兵剪影"
+  },
+  "hero_gen_172": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "孙恒专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_173": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "杨秋专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_174": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "马玩专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_175": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "梁兴专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_176": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "李堪专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_177": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "侯选专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_178": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "成宜专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_179": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "张横专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_180": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "程银专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_181": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "韩遂专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_182": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "曹性专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_183": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "郝萌专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_184": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "高顺专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_185": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "陈宫专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_186": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "马元义专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_187": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "邓茂专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_188": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "管亥专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_189": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "张曼成专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_190": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "赵弘专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_191": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "波才专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_192": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "祖茂专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_193": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "WU",
+    "silhouetteHook": "程普专属头冠发式 + 丹霞赤焰轻甲与流火战巾 + twin主兵剪影"
+  },
+  "hero_gen_194": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "纪灵专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_195": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "张勋专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_196": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "袁绍专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_197": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "颜良专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  },
+  "hero_gen_198": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "文丑专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_200": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "皇甫嵩专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_201": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "张梁专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_202": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "张宝专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_203": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "南宫适专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_204": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "SHEN",
+    "silhouetteHook": "黑金双马尾 + 浮空噬心咒符阵 + 狐尾腰饰"
+  },
+  "hero_gen_205": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "龙？？专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_206": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "杨？？专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_207": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "WEI",
+    "silhouetteHook": "司马昭专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + twin主兵剪影"
+  },
+  "hero_gen_208": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "张角冤魂专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_209": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "南华老仙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_210": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "周武王专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_211": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "dance",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "满月星辉神环 + 曳地星纱仙裙 + 玉磬流光飘带"
+  },
+  "hero_gen_212": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "RED",
+    "faction": "QUN",
+    "silhouetteHook": "关圣帝君专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_214": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "王魔专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_217": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "南极仙翁专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  },
+  "hero_gen_219": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "大娃专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_220": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "二娃专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_221": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "三娃专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_222": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "四娃专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_223": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "五娃专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_224": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "六娃专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_225": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "七娃专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_226": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "金蛇盘髻冠 + 刚柔阴阳双剑 + 翠鳞高开衩长摆"
+  },
+  "hero_gen_227": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "金成专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_228": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "梅德专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_229": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "崇应彪专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_230": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "赵丙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_232": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "鲁雄专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_234": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "赵子龙专属头冠发式 + 星穹神环与鎏金云纹肩甲 + spear主兵剪影"
+  },
+  "hero_gen_235": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "淳于琼专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_236": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOLD",
+    "faction": "WEI",
+    "silhouetteHook": "徐晃专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + halberd主兵剪影"
+  },
+  "hero_gen_237": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "许攸专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  },
+  "hero_gen_238": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "战神吕布专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影"
+  },
+  "hero_gen_239": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "twin",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "疾风双马尾战盔 + 雷弧十字双戟 + 破空光翼"
+  },
+  "hero_gen_240": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "太鸾专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_241": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "邓秀专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_242": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "庞弘专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_243": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "毕环专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_244": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "decree",
+    "quality": "BLUE",
+    "faction": "SHEN",
+    "silhouetteHook": "伪装黑金兜帽披风 + 悬浮暗符令 + 细链腰饰"
+  },
+  "hero_gen_246": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "马善专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_247": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "RED",
+    "faction": "SHEN",
+    "silhouetteHook": "二郎真君专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影"
+  },
+  "hero_gen_248": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "邬文化专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_249": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "戴礼专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_250": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "dance",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "雉鸡赤羽冠 + 绯紫半透舞绫 + 凤尾高开衩裙摆"
+  },
+  "hero_gen_251": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "高明专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_252": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "沉香专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_253": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "天天专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_254": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "朱子真专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_255": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "常昊专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_257": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "杨显专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_258": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "金大升专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_259": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "吴龙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_260": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "dance",
+    "quality": "BLUE",
+    "faction": "SHEN",
+    "silhouetteHook": "华贵商宫凤冠 + 赤金曳地狐尾纱 + 鎏金护甲长袖"
+  },
+  "hero_gen_261": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "少年专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_262": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "守卫天神专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_263": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "SHEN",
+    "silhouetteHook": "少年杨戬专属头冠发式 + 星穹神环与鎏金云纹肩甲 + spear主兵剪影"
+  },
+  "hero_gen_264": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "巡海夜叉李艮专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_265": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "SHEN",
+    "silhouetteHook": "东海龙王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + twin主兵剪影"
+  },
+  "hero_gen_266": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "SHEN",
+    "silhouetteHook": "北海龙王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + blade主兵剪影"
+  },
+  "hero_gen_267": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "SHEN",
+    "silhouetteHook": "西海龙王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + spear主兵剪影"
+  },
+  "hero_gen_268": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "SHEN",
+    "silhouetteHook": "南海龙王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影"
+  },
+  "hero_gen_269": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "龟丞相专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_270": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "李靖专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_273": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "定光仙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  },
+  "hero_gen_274": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "乌云仙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_275": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "dance",
+    "quality": "GOLD",
+    "faction": "SHEN",
+    "silhouetteHook": "碧玉云髻 + 浮空九曲水绫 + 莲瓣不对称裙摆"
+  },
+  "hero_gen_276": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "SHEN",
+    "silhouetteHook": "混元金斗悬浮背轮 + 玉冠长飘带 + 仙风广袖"
+  },
+  "hero_gen_277": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "紫金道冠 + 浮空龙虎玉如意 + 星斗披风"
+  },
+  "hero_gen_278": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "？？？专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_283": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "爱马士大仙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_284": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "护马者专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_285": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "鹿台护卫专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_286": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "众仙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_287": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "众妖专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_288": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "旁白专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_293": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "鸡祥大仙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_1101": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "黄龙真人专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_1102": {
+    "genderProfile": "MALE",
+    "weaponFamily": "bow",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "韩毒龙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + bow主兵剪影"
+  },
+  "hero_gen_1103": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "薛恶虎专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_1104": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "灵宝法师专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_1105": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "道行天尊专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_1106": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "道德真君专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_1107": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "惧留孙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_1108": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "云中子专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  },
+  "hero_gen_1109": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "南极仙翁（魔化）专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  },
+  "hero_gen_1110": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "广成子专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  },
+  "hero_gen_1111": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "文殊天尊专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_1112": {
+    "genderProfile": "MALE",
+    "weaponFamily": "bow",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "普贤真人专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + bow主兵剪影"
+  },
+  "hero_gen_1113": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "赤精子专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  },
+  "hero_gen_1114": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "SHEN",
+    "silhouetteHook": "太乙真人专属头冠发式 + 星穹神环与鎏金云纹肩甲 + spear主兵剪影"
+  },
+  "hero_gen_1115": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "玉鼎真人专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_1116": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "白玉莲华背光 + 清净琉璃瓶 + 素金飘逸天衣"
+  },
+  "hero_gen_1117": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "SHEN",
+    "silhouetteHook": "燃灯道人专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1118": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "BLUE",
+    "faction": "SHEN",
+    "silhouetteHook": "元始天尊专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1119": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "陆压专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_1201": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "玄晶骨钗发髻 + 八卦云光帕披帛 + 暗紫高开衩长裙"
+  },
+  "hero_gen_1204": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "灵牙仙专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影"
+  },
+  "hero_gen_1205": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "虬首仙专属头冠发式 + 星穹神环与鎏金云纹肩甲 + blade主兵剪影"
+  },
+  "hero_gen_1206": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "金光仙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  },
+  "hero_gen_1207": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "SHEN",
+    "silhouetteHook": "赵公明专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1208": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "twin",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "双金蛟剪浮空背饰 + 鎏金仙冠 + 锐利长披帛"
+  },
+  "hero_gen_1209": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "玉磬浮空仙环 + 青金道冠 + 曳地仙音长袖"
+  },
+  "hero_gen_1210": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "PURPLE",
+    "faction": "QUN",
+    "silhouetteHook": "余化专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_1211": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "玄甲金纹肩饰 + 浮空龟甲法盾 + 利落长战摆"
+  },
+  "hero_gen_1214": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "吕岳专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_1215": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "羽翼仙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_1216": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "多宝道人专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_1218": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "SHEN",
+    "silhouetteHook": "通天教主专属头冠发式 + 星穹神环与鎏金云纹肩甲 + blade主兵剪影"
+  },
+  "hero_gen_1220": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "decree",
+    "quality": "RED",
+    "faction": "QUN",
+    "silhouetteHook": "九重星辰天环 + 紫微帝冠 + 曳地星河披风"
+  },
+  "hero_gen_1222": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "黑暗调味师专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_1223": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "黑暗配菜师专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_1224": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "黑暗包粽师专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_1225": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "黑暗上级厨专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_1226": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "黑暗特级厨专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_1228": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "龙王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1229": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "敖广专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  },
+  "hero_gen_1230": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "fan",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "芭蕉宝扇大轮廓 + 翠金凤冠 + 旋风丝带长裙"
+  },
+  "hero_gen_1231": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "牛魔王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影"
+  },
+  "hero_gen_1232": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "银角大王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1233": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "金角大王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + blade主兵剪影"
+  },
+  "hero_gen_1234": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "巨灵神专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影"
+  },
+  "hero_gen_1235": {
+    "genderProfile": "MALE",
+    "weaponFamily": "bow",
+    "quality": "PURPLE",
+    "faction": "SHEN",
+    "silhouetteHook": "阎罗王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + bow主兵剪影"
+  },
+  "hero_gen_1236": {
+    "genderProfile": "MALE",
+    "weaponFamily": "bow",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "十殿阎王专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + bow主兵剪影"
+  },
+  "hero_gen_1237": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "GOD",
+    "faction": "WEI",
+    "silhouetteHook": "夏侯惇【异界】专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + blade主兵剪影"
+  },
+  "hero_gen_1239": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "鬼神吕布专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影"
+  },
+  "hero_gen_1241": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "红孩儿专属头冠发式 + 星穹神环与鎏金云纹肩甲 + spear主兵剪影"
+  },
+  "hero_gen_1243": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "度厄真人专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1245": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "dance",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "广寒满月玉轮 + 冰晶仙冠 + 曳地霜白广袖"
+  },
+  "hero_gen_1247": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "镇元大仙专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1248": {
+    "genderProfile": "MALE",
+    "weaponFamily": "bow",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "大羿专属头冠发式 + 星穹神环与鎏金云纹肩甲 + bow主兵剪影"
+  },
+  "hero_gen_1249": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "spear",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "琵琶金钗双马尾 + 紫毒流光三股叉 + 蝎尾腰饰"
+  },
+  "hero_gen_1250": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "子龙·凶专属头冠发式 + 星穹神环与鎏金云纹肩甲 + spear主兵剪影"
+  },
+  "hero_gen_1251": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "blade",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "霜澜破浪水环 + 冰晶鸾冠 + 冰蓝双刃曳地披帛"
+  },
+  "hero_gen_1252": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "牛魔王·凶专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影"
+  },
+  "hero_gen_1253": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "龙王·凶专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1254": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "fan",
+    "quality": "GOD",
+    "faction": "SHU",
+    "silhouetteHook": "暗金机关羽翼 + 铁扇星轨环 + 不对称玄青长裙"
+  },
+  "hero_gen_1255": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "twin",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "绯雷断龙双翼 + 魔纹十字双戟 + 撕裂感猩红披风"
+  },
+  "hero_gen_1256": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "dance",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "九尾妖焰实影 + 暗金妖狐冠 + 绯黑半透长绫"
+  },
+  "hero_gen_1257": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "bow",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "五色流光悬浮轮 + 炽金长马尾 + 战损鎏金披帛"
+  },
+  "hero_gen_1258": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "twin",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "破空双蛟龙虚影 + 裂海玄金冠 + 锐利暗金长摆"
+  },
+  "hero_gen_1259": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "巨灵神·凶专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影"
+  },
+  "hero_gen_1260": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "雷震子·凶专属头冠发式 + 星穹神环与鎏金云纹肩甲 + twin主兵剪影"
+  },
+  "hero_gen_1261": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "bow",
+    "quality": "GOD",
+    "faction": "WU",
+    "silhouetteHook": "朱雀赤焰光翼 + 贯通赤金长弓 + 飘扬红金缎带"
+  },
+  "hero_gen_1263": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "辟尘大王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1264": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "卷帘大将专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影"
+  },
+  "hero_gen_1265": {
+    "genderProfile": "MALE",
+    "weaponFamily": "fan",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "黄风大圣专属头冠发式 + 星穹神环与鎏金云纹肩甲 + fan主兵剪影"
+  },
+  "hero_gen_1266": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "齐天大圣专属头冠发式 + 星穹神环与鎏金云纹肩甲 + spear主兵剪影"
+  },
+  "hero_gen_1267": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "灵宝天尊专属头冠发式 + 星穹神环与鎏金云纹肩甲 + blade主兵剪影"
+  },
+  "hero_gen_1268": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "玄坛财神专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1269": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "金蝉子专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1270": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "玉帝专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1272": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "猪刚鬣专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影"
+  },
+  "hero_gen_1273": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "真武大帝专属头冠发式 + 星穹神环与鎏金云纹肩甲 + blade主兵剪影"
+  },
+  "hero_gen_1274": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "帝辛专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1275": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "fan",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "孔雀开屏炽焰尾羽 + 佛母金莲冠 + 鎏金大羽扇"
+  },
+  "hero_gen_1276": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "太乙天尊专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1277": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "六耳猕猴专属头冠发式 + 星穹神环与鎏金云纹肩甲 + spear主兵剪影"
+  },
+  "hero_gen_1278": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "黑风大王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + spear主兵剪影"
+  },
+  "hero_gen_1279": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "黄眉大王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1280": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "蚩尤专属头冠发式 + 星穹神环与鎏金云纹肩甲 + blade主兵剪影"
+  },
+  "hero_gen_1281": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "炎帝·神农专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1282": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "烛九阴专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1283": {
+    "genderProfile": "MALE",
+    "weaponFamily": "fan",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "九头鸟专属头冠发式 + 星穹神环与鎏金云纹肩甲 + fan主兵剪影"
+  },
+  "hero_gen_1284": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "刑天专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影"
+  },
+  "hero_gen_1285": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "水神·共工专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_1286": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "雷祖·闻仲专属头冠发式 + 星穹神环与鎏金云纹肩甲 + twin主兵剪影"
+  },
+  "hero_gen_2001": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "步兵统帅专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_2002": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "枪兵统帅专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_2003": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "骑兵统帅专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_2004": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "法师统帅专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_2005": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "医师统帅专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_2006": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "敌方大将专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_2007": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "妖兽首领专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_2008": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "鸟人首领专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_2009": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "妖兵首领专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_2010": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "魔兵首领专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_2011": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "弓兵统帅专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_2012": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "可疑士兵专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_2013": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "蜀国卫兵专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_2014": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "银面伪鸾冠 + 寒水长剑 + 雾蓝单侧披风"
+  },
+  "hero_gen_2015": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "碧云童子专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_2016": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "护庭总兵专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_2017": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "dance",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "圣光双翼神环 + 纯金月桂冠 + 曳地流光白纱"
+  },
+  "hero_gen_2019": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "文殊道人专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_2022": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "碧游宫修士专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_2023": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "鸿钧老祖专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_2025": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "猴兵专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_2026": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "猴将专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_2027": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "禺狨王专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_2028": {
+    "genderProfile": "MALE",
+    "weaponFamily": "halberd",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "六耳猕猴王专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
+  },
+  "hero_gen_2029": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "蛟魔王专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_2030": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "狮驼王专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_2031": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "鹏魔王专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_2032": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "犬王专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_2033": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "无双赵子龙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_2034": {
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "关二爷专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影"
+  },
+  "hero_gen_2035": {
+    "genderProfile": "MALE",
+    "weaponFamily": "bow",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "箭神吕布专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + bow主兵剪影"
+  },
+  "hero_gen_3001": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "山精专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_3002": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "水精专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影"
+  },
+  "hero_gen_3004": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "dance",
+    "quality": "GOD",
+    "faction": "SHEN",
+    "silhouetteHook": "妖焰九尾神轮 + 绯金珠帘凤冠 + 魅影赤绫"
+  },
+  "hero_gen_3005": {
+    "genderProfile": "FEMALE",
+    "weaponFamily": "decree",
+    "quality": "BLUE",
+    "faction": "SHEN",
+    "silhouetteHook": "五色补天神石星环 + 创世蛇尾光纹 + 圣金长披帛"
+  },
+  "hero_gen_3006": {
+    "genderProfile": "MALE",
+    "weaponFamily": "twin",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "恶妖专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
+  },
+  "hero_gen_3007": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "美猴王专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_3008": {
+    "genderProfile": "MALE",
+    "weaponFamily": "spear",
+    "quality": "GOLD",
+    "faction": "QUN",
+    "silhouetteHook": "猕猴王专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影"
+  },
+  "hero_gen_3014": {
+    "genderProfile": "MALE",
+    "weaponFamily": "decree",
+    "quality": "BLUE",
+    "faction": "QUN",
+    "silhouetteHook": "太白金星专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
+  }
+}

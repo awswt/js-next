@@ -5,24 +5,55 @@ import {
   CanvasTexture,
   ClampToEdgeWrapping,
   Color,
-  CylinderGeometry,
   DoubleSide,
   InstancedMesh,
   LinearFilter,
   Mesh,
   MeshBasicMaterial,
-  OctahedronGeometry,
   Object3D,
-  RingGeometry,
+  PlaneGeometry,
+  Quaternion,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
+  Vector3,
 } from 'three';
-import type { BattleEvent, TurnActionFrame } from '@js/shared';
-import { getFactionTheme, getHeroCatalogEntry } from '../../assets/hero-visuals';
+import {
+  BatchedRenderer,
+  ConstantColor,
+  ConstantValue,
+  IntervalValue,
+  ParticleSystem,
+  RenderMode,
+  SphereEmitter,
+  Vector4,
+} from 'three.quarks';
+import type { TurnActionFrame } from '@js/shared';
+import { getHeroCatalogEntry, type HeroQualityKey } from '../../assets/hero-visuals';
 import { drawFloatingCalloutCanvas } from './battle-textures';
 import { ARENA_DECK_Y } from './battle-timeline';
 import type { PlaybackClockState } from './BattleUnitNode';
+import { createVfxTextureAtlas } from './vfx/ProceduralVfxTextures';
+import {
+  createArcRibbonGeometry,
+  createBeamGeometry,
+  createBeamHelixGeometry,
+  createEnergyDomeGeometry,
+  createLightningStrip,
+  createPolarRingGeometry,
+  createShardGeometry,
+  createSkyPillarGeometry,
+  type DynamicLightningStrip,
+} from './vfx/VfxGeometry';
+import {
+  createEnergyDomeMaterial,
+  createEnergyRibbonMaterial,
+  createGroundVortexMaterial,
+  createSdfSigilMaterial,
+  createSkyPillarMaterial,
+} from './vfx/VfxShaders';
+import { clamp01, createSeededRng, easeOutExpo, pulseEnvelope } from './vfx/VfxTimeline';
+import { getHeroVfxProfile, type HeroVfxProfile } from './vfx/hero-vfx-profiles';
 
 export interface BattleVfxLayerProps {
   clockRef: MutableRefObject<PlaybackClockState>;
@@ -30,46 +61,69 @@ export interface BattleVfxLayerProps {
   traumaRef: MutableRefObject<number>;
 }
 
-const SLASH_POOL_SIZE = 6;
-const RING_POOL_SIZE = 16;
-const SPARK_POOL_SIZE = 32;
-const SHIELD_POOL_SIZE = 8;
-const CALLOUT_POOL_SIZE = 32;
+const SLASH_POOL = 6;
+const BEAM_POOL = 6;
+const PILLAR_POOL = 6;
+const LIGHTNING_POOL = 5;
+const SHARD_POOL = 64;
+const CALLOUT_POOL = 28;
 
 interface SlashSlot {
   active: boolean;
   age: number;
-  duration: number;
   delay: number;
+  duration: number;
   x: number;
   y: number;
   z: number;
   rotY: number;
+  tiltX: number;
   tiltZ: number;
-  maxScale: number;
-  color: Color;
-}
-
-interface RingSlot {
-  active: boolean;
-  age: number;
-  duration: number;
-  delay: number;
-  x: number;
-  y: number;
-  z: number;
   startScale: number;
   endScale: number;
-  riseY: number;
-  tiltX: number;
-  color: Color;
+  sweepSpin: number;
 }
 
-interface SparkSlot {
+interface BeamSlot {
   active: boolean;
   age: number;
-  duration: number;
   delay: number;
+  duration: number;
+  from: Vector3;
+  to: Vector3;
+  radius: number;
+  helix: boolean;
+}
+
+interface PillarSlot {
+  active: boolean;
+  age: number;
+  delay: number;
+  duration: number;
+  x: number;
+  z: number;
+  height: number;
+  radius: number;
+  riseMode: boolean;
+}
+
+interface LightningSlot {
+  active: boolean;
+  age: number;
+  delay: number;
+  duration: number;
+  start: Vector3;
+  end: Vector3;
+  jitter: number;
+  width: number;
+  seedOffset: number;
+}
+
+interface ShardSlot {
+  active: boolean;
+  age: number;
+  delay: number;
+  duration: number;
   x: number;
   y: number;
   z: number;
@@ -77,104 +131,114 @@ interface SparkSlot {
   vy: number;
   vz: number;
   scale: number;
-  color: Color;
-}
-
-interface ShieldSlot {
-  active: boolean;
-  age: number;
-  duration: number;
-  delay: number;
-  x: number;
-  y: number;
-  z: number;
-  rotY: number;
+  spin: number;
   color: Color;
 }
 
 interface CalloutSlot {
   active: boolean;
   age: number;
-  duration: number;
   delay: number;
+  duration: number;
   x: number;
   y: number;
   z: number;
   emphasize: boolean;
 }
 
-function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
+const UP_AXIS = new Vector3(0, 1, 0);
+const Z_AXIS = new Vector3(0, 0, 1);
+const TMP_DIR = new Vector3();
+const TMP_QUAT = new Quaternion();
 
-function easeOutExpo(t: number): number {
-  const c = clamp01(t);
-  return c === 1 ? 1 : 1 - Math.pow(2, -10 * c);
-}
+const QUALITY_VFX_SCALE: Readonly<Record<HeroQualityKey, { scale: number; burstCount: number; pillarCount: number }>> = {
+  BLUE: { scale: 0.78, burstCount: 12, pillarCount: 2 },
+  PURPLE: { scale: 0.9, burstCount: 18, pillarCount: 3 },
+  GOLD: { scale: 1.02, burstCount: 28, pillarCount: 4 },
+  RED: { scale: 1.18, burstCount: 44, pillarCount: 5 },
+  GOD: { scale: 1.32, burstCount: 64, pillarCount: 6 },
+};
 
 /**
- * 零 GC 预分配 3D 战斗特效池：
- * - 斩击弧光（普攻/绝技扇形剑气）
- * - 扩散光环（暴击金环、护盾青环、Buff/Debuff 升降环、DOT 紫环）
- * - 立体光点粒子（治疗绿色上升光点、暴击金星迸溅、DOT 紫色腐蚀）
- * - 悬浮战报飘字池（暴击、伤害、格挡、闪避、治疗、眩晕）
+ * AAA 级零分配 3D 战斗特效编排层（集成开源 three.quarks 批处理粒子 + 定制风格化 3D Shader）：
+ * - 启动一次性烘焙无缝噪声/流场/星芒贴图，零外部请求
+ * - 13 位核心武将各自拥有专属拓扑组合（书法刀弧、螺旋贯通枪束、天降神剑/陨星光柱、
+ *   24fps 动态分形闪电链、极坐标流场火海/星涡、6 种 SDF 阵法印记、菲涅尔能量护盾穹顶）
+ * - 与权威战报事件严格同步，暴击/绝技精准驱动震屏 Trauma 与悬浮战报飘字
  */
 export function BattleVfxLayer({
   clockRef,
   templateByUnitId,
   traumaRef,
 }: BattleVfxLayerProps) {
-  const shared = useMemo(() => {
-    const slashGeo = new RingGeometry(0.58, 1.18, 20, 1, -Math.PI * 0.45, Math.PI * 0.9);
-    const ringGeo = new RingGeometry(0.42, 0.56, 24);
-    const sparkGeo = new OctahedronGeometry(0.085, 0);
-    const shieldGeo = new CylinderGeometry(0.68, 0.72, 1.35, 16, 1, true, -Math.PI * 0.42, Math.PI * 0.84);
-
-    const slashMat = new MeshBasicMaterial({
-      color: '#ffffff',
+  const kit = useMemo(() => {
+    const atlas = createVfxTextureAtlas();
+    const quarksBatch = new BatchedRenderer();
+    const quarksMat = new MeshBasicMaterial({
+      map: atlas.starGlint,
       transparent: true,
-      opacity: 0.92,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      side: DoubleSide,
-      toneMapped: false,
-    });
-
-    // 扩散光环 16 枚、立体光点 32 枚：同几何同混合模式，实例化合批为各 1 次 DrawCall。
-    const ringMat = new MeshBasicMaterial({
-      color: '#ffffff',
-      transparent: true,
-      opacity: 0.88,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      side: DoubleSide,
-      toneMapped: false,
-    });
-
-    const sparkMat = new MeshBasicMaterial({
-      color: '#ffffff',
-      transparent: true,
-      opacity: 0.95,
       blending: AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
     });
+    const quarksBurst = new ParticleSystem({
+      duration: 0.65,
+      looping: false,
+      startLife: new IntervalValue(0.28, 0.58),
+      startSpeed: new IntervalValue(2.4, 6.2),
+      startSize: new IntervalValue(0.22, 0.52),
+      startColor: new ConstantColor(new Vector4(1, 0.9, 0.65, 1)),
+      worldSpace: true,
+      emissionOverTime: new ConstantValue(0),
+      emissionBursts: [{ time: 0, count: new ConstantValue(28), cycle: 1, interval: 0.01, probability: 1 }],
+      shape: new SphereEmitter({ radius: 0.35, thickness: 1 }),
+      material: quarksMat,
+      renderMode: RenderMode.BillBoard,
+      renderOrder: 20,
+    });
+    quarksBurst.pause();
+    quarksBatch.addSystem(quarksBurst);
 
-    const shieldMat = new MeshBasicMaterial({
+    const arcGeo = createArcRibbonGeometry({
+      radiusStart: 0.78,
+      radiusEnd: 1.18,
+      width: 0.58,
+      arcAngle: Math.PI * 1.15,
+      yArch: 0.18,
+      bankAngle: 0.28,
+    });
+    const vortexGeo = createPolarRingGeometry(0.15, 3.6, 56, 8, 0.08);
+    const sigilGeo = new PlaneGeometry(4.8, 4.8);
+    const beamGeo = createBeamGeometry(1.0, 0.09, 0.19, 12, 8);
+    const helixGeo = createBeamHelixGeometry(1.0, 0.34, 3.2, 0.2, 40);
+    const pillarGeo = createSkyPillarGeometry(0.62, 0.26);
+    const domeGeo = createEnergyDomeGeometry(1.5, 32, 16);
+    const shardGeo = createShardGeometry();
+
+    const vortexMat = createGroundVortexMaterial(atlas.noise, atlas.flowmap);
+    const sigilMat = createSdfSigilMaterial();
+    const domeMat = createEnergyDomeMaterial(atlas.noise);
+
+    const slashMats = Array.from({ length: SLASH_POOL }, () => createEnergyRibbonMaterial(atlas.noise));
+    const beamMats = Array.from({ length: BEAM_POOL }, () => createEnergyRibbonMaterial(atlas.noise));
+    const pillarMats = Array.from({ length: PILLAR_POOL }, () => createSkyPillarMaterial(atlas.noise));
+    const lightningMats = Array.from({ length: LIGHTNING_POOL }, () => createEnergyRibbonMaterial(atlas.noise));
+    const lightnings: DynamicLightningStrip[] = lightningMats.map((mat) => createLightningStrip(16, mat));
+
+    const shardMat = new MeshBasicMaterial({
       color: '#ffffff',
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.96,
       blending: AdditiveBlending,
       depthWrite: false,
-      side: DoubleSide,
       toneMapped: false,
     });
 
-    const calloutItems = Array.from({ length: CALLOUT_POOL_SIZE }, () => {
+    const calloutItems = Array.from({ length: CALLOUT_POOL }, () => {
       const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
       if (canvas) {
-        canvas.width = 320;
-        canvas.height = 84;
+        canvas.width = 340;
+        canvas.height = 96;
       }
       const texture = canvas ? new CanvasTexture(canvas) : null;
       if (texture) {
@@ -196,14 +260,27 @@ export function BattleVfxLayer({
     });
 
     return {
-      slashGeo,
-      ringGeo,
-      sparkGeo,
-      shieldGeo,
-      slashMat,
-      ringMat,
-      sparkMat,
-      shieldMat,
+      atlas,
+      quarksBatch,
+      quarksBurst,
+      quarksMat,
+      arcGeo,
+      vortexGeo,
+      sigilGeo,
+      beamGeo,
+      helixGeo,
+      pillarGeo,
+      domeGeo,
+      shardGeo,
+      vortexMat,
+      sigilMat,
+      domeMat,
+      slashMats,
+      beamMats,
+      pillarMats,
+      lightningMats,
+      lightnings,
+      shardMat,
       calloutItems,
     };
   }, []);
@@ -215,703 +292,1269 @@ export function BattleVfxLayer({
       mountedRef.current = false;
       window.setTimeout(() => {
         if (mountedRef.current) return;
-        shared.slashGeo.dispose();
-        shared.ringGeo.dispose();
-        shared.sparkGeo.dispose();
-        shared.shieldGeo.dispose();
-        shared.slashMat.dispose();
-        shared.ringMat.dispose();
-        shared.sparkMat.dispose();
-        shared.shieldMat.dispose();
-        for (const c of shared.calloutItems) {
+        kit.atlas.dispose();
+        kit.quarksBurst.dispose();
+        kit.quarksMat.dispose();
+        kit.arcGeo.dispose();
+        kit.vortexGeo.dispose();
+        kit.sigilGeo.dispose();
+        kit.beamGeo.dispose();
+        kit.helixGeo.dispose();
+        kit.pillarGeo.dispose();
+        kit.domeGeo.dispose();
+        kit.shardGeo.dispose();
+        kit.vortexMat.dispose();
+        kit.sigilMat.dispose();
+        kit.domeMat.dispose();
+        kit.shardMat.dispose();
+        for (const m of kit.slashMats) m.dispose();
+        for (const m of kit.beamMats) m.dispose();
+        for (const m of kit.pillarMats) m.dispose();
+        for (const m of kit.lightningMats) m.dispose();
+        for (const l of kit.lightnings) l.dispose();
+        for (const c of kit.calloutItems) {
           c.material.dispose();
           c.texture?.dispose();
         }
       }, 0);
     };
-  }, [shared]);
+  }, [kit]);
 
-  const slashMeshRef = useRef<InstancedMesh>(null);
-  const ringMeshRef = useRef<InstancedMesh>(null);
-  const sparkMeshRef = useRef<InstancedMesh>(null);
-  const vfxDummy = useMemo(() => new Object3D(), []);
-  const shieldMeshRef = useRef<InstancedMesh>(null);
+  const vortexRef = useRef<Mesh>(null);
+  const sigilRef = useRef<Mesh>(null);
+  const domeRef = useRef<Mesh>(null);
+  const slashRefs = useRef<(Mesh | null)[]>([]);
+  const beamCoreRefs = useRef<(Mesh | null)[]>([]);
+  const beamHelixRefs = useRef<(Mesh | null)[]>([]);
+  const pillarRefs = useRef<(Mesh | null)[]>([]);
+  const shardMeshRef = useRef<InstancedMesh>(null);
   const calloutSpritesRef = useRef<(Sprite | null)[]>([]);
+  const dummy = useMemo(() => new Object3D(), []);
+
+  // 舞台级特效状态（旋涡、法阵、能量盾）
+  const stageStateRef = useRef({
+    vortex: { active: false, age: 0, delay: 0, duration: 0.7, x: 0, z: 0, scale: 1 },
+    sigil: { active: false, age: 0, delay: 0, duration: 0.75, x: 0, z: 0, scale: 1 },
+    dome: { active: false, age: 0, delay: 0, duration: 0.85, x: 0, z: 0, scale: 1 },
+  });
 
   const slashSlotsRef = useRef<SlashSlot[]>(
-    Array.from({ length: SLASH_POOL_SIZE }, () => ({
+    Array.from({ length: SLASH_POOL }, () => ({
       active: false,
       age: 0,
-      duration: 0.35,
       delay: 0,
+      duration: 0.4,
       x: 0,
-      y: 0,
+      y: 1.2,
       z: 0,
       rotY: 0,
+      tiltX: 0,
       tiltZ: 0,
-      maxScale: 1,
-      color: new Color('#ffe399'),
+      startScale: 0.8,
+      endScale: 1.8,
+      sweepSpin: 2.2,
     })),
   );
-  const ringSlotsRef = useRef<RingSlot[]>(
-    Array.from({ length: RING_POOL_SIZE }, () => ({
+
+  const beamSlotsRef = useRef<BeamSlot[]>(
+    Array.from({ length: BEAM_POOL }, () => ({
       active: false,
       age: 0,
-      duration: 0.45,
       delay: 0,
-      x: 0,
-      y: 0,
-      z: 0,
-      startScale: 0.5,
-      endScale: 2,
-      riseY: 0,
-      tiltX: -Math.PI / 2,
-      color: new Color('#ffffff'),
+      duration: 0.4,
+      from: new Vector3(),
+      to: new Vector3(),
+      radius: 1,
+      helix: true,
     })),
   );
-  const sparkSlotsRef = useRef<SparkSlot[]>(
-    Array.from({ length: SPARK_POOL_SIZE }, () => ({
+
+  const pillarSlotsRef = useRef<PillarSlot[]>(
+    Array.from({ length: PILLAR_POOL }, () => ({
       active: false,
       age: 0,
+      delay: 0,
       duration: 0.55,
+      x: 0,
+      z: 0,
+      height: 7,
+      radius: 1,
+      riseMode: false,
+    })),
+  );
+
+  const lightningSlotsRef = useRef<LightningSlot[]>(
+    Array.from({ length: LIGHTNING_POOL }, () => ({
+      active: false,
+      age: 0,
       delay: 0,
+      duration: 0.42,
+      start: new Vector3(),
+      end: new Vector3(),
+      jitter: 0.55,
+      width: 0.24,
+      seedOffset: 1,
+    })),
+  );
+
+  const shardSlotsRef = useRef<ShardSlot[]>(
+    Array.from({ length: SHARD_POOL }, () => ({
+      active: false,
+      age: 0,
+      delay: 0,
+      duration: 0.6,
       x: 0,
       y: 0,
       z: 0,
       vx: 0,
-      vy: 1,
+      vy: 0,
       vz: 0,
       scale: 1,
+      spin: 4,
       color: new Color('#ffffff'),
     })),
   );
-  const shieldSlotsRef = useRef<ShieldSlot[]>(
-    Array.from({ length: SHIELD_POOL_SIZE }, () => ({
-      active: false,
-      age: 0,
-      duration: 0.45,
-      delay: 0,
-      x: 0,
-      y: 0,
-      z: 0,
-      rotY: 0,
-      color: new Color('#6ce8ff'),
-    })),
-  );
+
   const calloutSlotsRef = useRef<CalloutSlot[]>(
-    Array.from({ length: CALLOUT_POOL_SIZE }, () => ({
+    Array.from({ length: CALLOUT_POOL }, () => ({
       active: false,
       age: 0,
-      duration: 0.65,
       delay: 0,
+      duration: 0.9,
       x: 0,
-      y: 0,
+      y: 2.5,
       z: 0,
       emphasize: false,
     })),
   );
 
-  const lastTriggeredTokenRef = useRef<number>(-1);
-  const templateMapRef = useRef(templateByUnitId);
-  templateMapRef.current = templateByUnitId;
-
-  useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.05);
-    const clock = clockRef.current;
-
-    // 动作切换时精确触发本回合所有事件的特效（零 React 重渲染）
-    if (lastTriggeredTokenRef.current !== clock.triggerToken) {
-      lastTriggeredTokenRef.current = clock.triggerToken;
-
-      if (!clock.activeAction) {
-        // 退回开场或跳至终局时清空瞬态特效
-        for (const s of slashSlotsRef.current) s.active = false;
-        for (const r of ringSlotsRef.current) r.active = false;
-        for (const p of sparkSlotsRef.current) p.active = false;
-        for (const sh of shieldSlotsRef.current) sh.active = false;
-        for (const c of calloutSlotsRef.current) c.active = false;
-      } else {
-        spawnEffectsForAction(clock.activeAction, clock.unitPositions, templateMapRef.current);
-      }
-    }
-
-    updateSlashPool(dt);
-    updateRingPool(dt);
-    updateSparkPool(dt);
-    updateShieldPool(dt);
-    updateCalloutPool(dt);
+  const cursorsRef = useRef({
+    slash: 0,
+    beam: 0,
+    pillar: 0,
+    lightning: 0,
+    shard: 0,
+    callout: 0,
   });
 
-  function allocateSlash(): SlashSlot | null {
-    return slashSlotsRef.current.find((s) => !s.active) ?? slashSlotsRef.current[0] ?? null;
-  }
-  function allocateRing(): RingSlot | null {
-    return ringSlotsRef.current.find((r) => !r.active) ?? ringSlotsRef.current[0] ?? null;
-  }
-  function allocateSpark(): SparkSlot | null {
-    return sparkSlotsRef.current.find((s) => !s.active) ?? sparkSlotsRef.current[0] ?? null;
-  }
-  function allocateShield(): ShieldSlot | null {
-    return shieldSlotsRef.current.find((s) => !s.active) ?? shieldSlotsRef.current[0] ?? null;
-  }
-  function allocateCallout(): { slot: CalloutSlot; idx: number } | null {
-    for (let i = 0; i < CALLOUT_POOL_SIZE; i += 1) {
-      const slot = calloutSlotsRef.current[i];
-      if (slot && !slot.active) return { slot, idx: i };
-    }
-    return null;
-  }
+  const lastTokenRef = useRef(-1);
 
-  function spawnEffectsForAction(
-    action: TurnActionFrame,
-    unitPositions: Record<string, readonly [number, number, number]>,
-    templates: Record<string, string>,
-  ): void {
-    const actorPos = unitPositions[action.actorId];
-    const actorTemplate = templates[action.actorId] ?? 'hero_main';
-    const actorTheme = getFactionTheme(getHeroCatalogEntry(actorTemplate).faction);
-    const isUlt = action.actionType === 'ULTIMATE_SKILL';
-    const impactDelay = action.actionType === 'NORMAL_ATTACK' || isUlt ? 0.17 : 0.04;
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const t = state.clock.elapsedTime;
+    const clock = clockRef.current;
 
-    if (isUlt && actorPos) {
-      traumaRef.current = Math.max(traumaRef.current, 0.22);
-      // 绝技蓄力脚底金色星环 + 上升光点
-      const castRing = allocateRing();
-      if (castRing) {
-        castRing.active = true;
-        castRing.age = 0;
-        castRing.delay = 0;
-        castRing.duration = 0.42;
-        castRing.x = actorPos[0];
-        castRing.y = ARENA_DECK_Y + 0.06;
-        castRing.z = actorPos[2];
-        castRing.startScale = 0.8;
-        castRing.endScale = 2.8;
-        castRing.riseY = 0.5;
-        castRing.tiltX = -Math.PI / 2;
-        castRing.color.set(actorTheme.accentHex).multiplyScalar(1.4);
+    const applyProfilePalette = (mat: { uniforms: Record<string, { value: unknown }> }, profile: HeroVfxProfile) => {
+      (mat.uniforms.uColorOuter?.value as Color | undefined)?.set(profile.outerHex);
+      (mat.uniforms.uColorMid?.value as Color | undefined)?.set(profile.midHex);
+      (mat.uniforms.uColorHot?.value as Color | undefined)?.set(profile.hotHex);
+    };
+
+    const spawnSlash = (
+      profile: HeroVfxProfile,
+      opts: Omit<SlashSlot, 'active' | 'age'>,
+    ) => {
+      const idx = cursorsRef.current.slash % SLASH_POOL;
+      cursorsRef.current.slash += 1;
+      const slot = slashSlotsRef.current[idx]!;
+      Object.assign(slot, opts, { active: true, age: 0 });
+      applyProfilePalette(kit.slashMats[idx]!, profile);
+    };
+
+    const spawnBeam = (
+      profile: HeroVfxProfile,
+      from: readonly [number, number, number],
+      to: readonly [number, number, number],
+      opts: { delay: number; duration: number; radius: number; helix: boolean },
+    ) => {
+      const idx = cursorsRef.current.beam % BEAM_POOL;
+      cursorsRef.current.beam += 1;
+      const slot = beamSlotsRef.current[idx]!;
+      slot.active = true;
+      slot.age = 0;
+      slot.delay = opts.delay;
+      slot.duration = opts.duration;
+      slot.from.set(from[0], from[1], from[2]);
+      slot.to.set(to[0], to[1], to[2]);
+      slot.radius = opts.radius;
+      slot.helix = opts.helix;
+      applyProfilePalette(kit.beamMats[idx]!, profile);
+    };
+
+    const spawnPillar = (
+      profile: HeroVfxProfile,
+      opts: Omit<PillarSlot, 'active' | 'age'>,
+    ) => {
+      const idx = cursorsRef.current.pillar % PILLAR_POOL;
+      cursorsRef.current.pillar += 1;
+      const slot = pillarSlotsRef.current[idx]!;
+      Object.assign(slot, opts, { active: true, age: 0 });
+      const mat = kit.pillarMats[idx]!;
+      applyProfilePalette(mat, profile);
+      mat.uniforms.uDirection!.value = opts.riseMode ? 1.0 : -1.0;
+    };
+
+    const spawnLightning = (
+      profile: HeroVfxProfile,
+      start: readonly [number, number, number],
+      end: readonly [number, number, number],
+      opts: { delay: number; duration: number; jitter: number; width: number; seedOffset: number },
+    ) => {
+      const idx = cursorsRef.current.lightning % LIGHTNING_POOL;
+      cursorsRef.current.lightning += 1;
+      const slot = lightningSlotsRef.current[idx]!;
+      slot.active = true;
+      slot.age = 0;
+      slot.delay = opts.delay;
+      slot.duration = opts.duration;
+      slot.start.set(start[0], start[1], start[2]);
+      slot.end.set(end[0], end[1], end[2]);
+      slot.jitter = opts.jitter;
+      slot.width = opts.width;
+      slot.seedOffset = opts.seedOffset;
+      applyProfilePalette(kit.lightningMats[idx]!, profile);
+    };
+
+    const spawnShards = (
+      x: number,
+      y: number,
+      z: number,
+      count: number,
+      delay: number,
+      colorHex: string,
+      seed: number,
+      riseOnly = false,
+    ) => {
+      const rng = createSeededRng(seed);
+      for (let i = 0; i < count; i += 1) {
+        const idx = cursorsRef.current.shard % SHARD_POOL;
+        cursorsRef.current.shard += 1;
+        const s = shardSlotsRef.current[idx]!;
+        const ang = rng() * Math.PI * 2;
+        const spd = riseOnly ? 0.5 + rng() * 1.1 : 2.2 + rng() * 4.2;
+        s.active = true;
+        s.age = 0;
+        s.delay = delay + rng() * 0.08;
+        s.duration = 0.45 + rng() * 0.35;
+        s.x = x + (rng() - 0.5) * 0.6;
+        s.y = y + rng() * 0.6;
+        s.z = z + (rng() - 0.5) * 0.6;
+        s.vx = Math.cos(ang) * spd;
+        s.vy = riseOnly ? 2.4 + rng() * 2.2 : 1.6 + rng() * 3.8;
+        s.vz = Math.sin(ang) * spd;
+        s.scale = 0.22 + rng() * 0.32;
+        s.spin = (rng() - 0.5) * 14;
+        s.color.set(colorHex);
       }
-    }
-
-    // 主体攻击斩击弧（面向首目标）
-    if ((action.actionType === 'NORMAL_ATTACK' || isUlt) && action.targetIds.length > 0) {
-      const primaryPos = unitPositions[action.targetIds[0] ?? ''];
-      if (primaryPos) {
-        const slash = allocateSlash();
-        if (slash) {
-          slash.active = true;
-          slash.age = 0;
-          slash.delay = impactDelay * 0.85;
-          slash.duration = isUlt ? 0.42 : 0.3;
-          slash.x = primaryPos[0];
-          slash.y = ARENA_DECK_Y + 0.95;
-          slash.z = primaryPos[2];
-          slash.rotY = action.actorSide === 'PLAYER' ? 0 : Math.PI;
-          slash.tiltZ = isUlt ? 0.28 : -0.35;
-          slash.maxScale = isUlt ? 2.4 : 1.35;
-          slash.color.set(isUlt ? '#ffe48f' : actorTheme.accentHex).multiplyScalar(1.35);
-        }
-      }
-    }
-
-    const perTargetStack = new Map<string, number>();
-    const nextYOffset = (unitId: string): number => {
-      const count = perTargetStack.get(unitId) ?? 0;
-      perTargetStack.set(unitId, count + 1);
-      return count * 0.44;
     };
 
     const spawnCallout = (
-      unitId: string,
+      x: number,
+      y: number,
+      z: number,
       text: string,
       fillHex: string,
       strokeHex: string,
       emphasize: boolean,
       delay: number,
-    ): void => {
-      const pos = unitPositions[unitId];
-      const alloc = allocateCallout();
-      if (!pos || !alloc) return;
-      const item = shared.calloutItems[alloc.idx];
-      if (item?.canvas && item.texture) {
+    ) => {
+      const idx = cursorsRef.current.callout % CALLOUT_POOL;
+      cursorsRef.current.callout += 1;
+      const slot = calloutSlotsRef.current[idx]!;
+      const item = kit.calloutItems[idx]!;
+      if (item.canvas && item.texture) {
         drawFloatingCalloutCanvas(item.canvas, text, fillHex, strokeHex, emphasize);
         item.texture.needsUpdate = true;
       }
-      alloc.slot.active = true;
-      alloc.slot.age = 0;
-      alloc.slot.delay = delay;
-      alloc.slot.duration = emphasize ? 0.72 : 0.58;
-      alloc.slot.x = pos[0];
-      alloc.slot.y = ARENA_DECK_Y + 2.0 + nextYOffset(unitId);
-      alloc.slot.z = pos[2];
-      alloc.slot.emphasize = emphasize;
+      slot.active = true;
+      slot.age = 0;
+      slot.delay = delay;
+      slot.duration = emphasize ? 1.05 : 0.85;
+      slot.x = x;
+      slot.y = y;
+      slot.z = z;
+      slot.emphasize = emphasize;
     };
 
-    const spawnBurstSparks = (
-      pos: readonly [number, number, number],
-      count: number,
-      colorHex: string,
-      upwardOnly: boolean,
-      delay: number,
-      seedBase: number,
-    ): void => {
-      for (let i = 0; i < count; i += 1) {
-        const sp = allocateSpark();
-        if (!sp) break;
-        const angle = ((i + seedBase) / Math.max(1, count)) * Math.PI * 2;
-        const speed = upwardOnly ? 0.55 + (i % 3) * 0.25 : 2.1 + (i % 3) * 0.85;
-        sp.active = true;
-        sp.age = 0;
-        sp.delay = delay;
-        sp.duration = upwardOnly ? 0.62 : 0.42;
-        sp.x = pos[0] + Math.cos(angle) * (upwardOnly ? 0.45 : 0.12);
-        sp.y = ARENA_DECK_Y + (upwardOnly ? 0.4 : 0.95);
-        sp.z = pos[2] + Math.sin(angle) * (upwardOnly ? 0.45 : 0.12);
-        sp.vx = upwardOnly ? Math.cos(angle) * 0.35 : Math.cos(angle) * speed;
-        sp.vy = upwardOnly ? 1.8 + (i % 4) * 0.45 : 0.8 + (i % 3) * 0.75;
-        sp.vz = upwardOnly ? Math.sin(angle) * 0.35 : Math.sin(angle) * speed;
-        sp.scale = upwardOnly ? 0.9 : 1.15;
-        sp.color.set(colorHex).multiplyScalar(1.3);
+    const triggerHeroAction = (action: TurnActionFrame, token: number) => {
+      const actorTpl = templateByUnitId[action.actorId] ?? 'hero_main';
+      const actorCatalog = getHeroCatalogEntry(actorTpl);
+      const qScale = QUALITY_VFX_SCALE[actorCatalog.quality] ?? QUALITY_VFX_SCALE.GOLD;
+      const profile = getHeroVfxProfile(actorTpl, action.skillName ?? '');
+      const actorPos = clock.unitPositions[action.actorId] ?? [-3.5, ARENA_DECK_Y, 0];
+      const isPlayerActor = actorPos[0] < 0;
+      const facing = isPlayerActor ? 1 : -1;
+      const isUlt = action.actionType === 'ULTIMATE_SKILL';
+
+      // 收集目标坐标列表与敌阵中心
+      const targetCoords: Array<readonly [number, number, number]> = [];
+      for (const tid of action.targetIds) {
+        const p = clock.unitPositions[tid];
+        if (p) targetCoords.push(p);
       }
-    };
-
-    for (let i = 0; i < action.events.length; i += 1) {
-      const ev: BattleEvent | undefined = action.events[i];
-      if (!ev) continue;
-
-      switch (ev.kind) {
-        case 'DAMAGE': {
-          const pos = unitPositions[ev.targetId];
-          if (!pos) break;
-          traumaRef.current = Math.max(traumaRef.current, ev.critical ? 0.2 : 0.08);
-
-          // 冲击光环（暴击金光显著增强）
-          const ring = allocateRing();
-          if (ring) {
-            ring.active = true;
-            ring.age = 0;
-            ring.delay = impactDelay;
-            ring.duration = ev.critical ? 0.48 : 0.34;
-            ring.x = pos[0];
-            ring.y = ARENA_DECK_Y + 0.85;
-            ring.z = pos[2];
-            ring.startScale = 0.45;
-            ring.endScale = ev.critical ? 2.65 : 1.55;
-            ring.riseY = 0;
-            ring.tiltX = -Math.PI / 2;
-            ring.color.set(ev.critical ? '#ffde6b' : '#ffaa70').multiplyScalar(ev.critical ? 1.6 : 1.15);
+      if (targetCoords.length === 0) {
+        for (const ev of action.events) {
+          if ('targetId' in ev) {
+            const p = clock.unitPositions[ev.targetId];
+            if (p) targetCoords.push(p);
           }
+        }
+      }
+      const primaryTarget = targetCoords[0] ?? [facing * 3.8, ARENA_DECK_Y, 0];
+      let centerX = 0;
+      let centerZ = 0;
+      if (targetCoords.length > 0) {
+        for (const p of targetCoords) {
+          centerX += p[0];
+          centerZ += p[2];
+        }
+        centerX /= targetCoords.length;
+        centerZ /= targetCoords.length;
+      } else {
+        centerX = facing * 4.2;
+        centerZ = 0;
+      }
 
+      const stage = stageStateRef.current;
+
+      const triggerQuarksBurst = (bx: number, by: number, bz: number, hex: string, count: number) => {
+        const c = new Color(hex);
+        kit.quarksBurst.emitter.position.set(bx, by, bz);
+        kit.quarksBurst.startColor = new ConstantColor(new Vector4(c.r, c.g, c.b, 1));
+        if (kit.quarksBurst.emissionBursts[0]) {
+          kit.quarksBurst.emissionBursts[0].count = new ConstantValue(count);
+        }
+        kit.quarksBurst.restart();
+      };
+
+      if (action.actionType === 'NORMAL_ATTACK') {
+        const yaw = Math.atan2(primaryTarget[0] - actorPos[0], primaryTarget[2] - actorPos[2]);
+        triggerQuarksBurst(primaryTarget[0], ARENA_DECK_Y + 1.1, primaryTarget[2], profile.hotHex, Math.round(qScale.burstCount * 0.45));
+        switch (profile.normalKind) {
+          case 'spear_lance':
+          case 'arrow_bolt':
+            spawnBeam(
+              profile,
+              [actorPos[0] + facing * 0.55, ARENA_DECK_Y + 1.15, actorPos[2]],
+              [primaryTarget[0], ARENA_DECK_Y + 1.05, primaryTarget[2]],
+              { delay: 0.06, duration: 0.48, radius: profile.normalKind === 'spear_lance' ? 1.1 : 0.72, helix: true },
+            );
+            spawnShards(primaryTarget[0], ARENA_DECK_Y + 1.0, primaryTarget[2], 12, 0.14, profile.hotHex, token * 19 + 3);
+            break;
+          case 'thunder_strike':
+            spawnLightning(
+              profile,
+              [primaryTarget[0], ARENA_DECK_Y + 7.2, primaryTarget[2]],
+              [primaryTarget[0], ARENA_DECK_Y + 0.4, primaryTarget[2]],
+              { delay: 0.08, duration: 0.48, jitter: 0.52, width: 0.34, seedOffset: token * 13 },
+            );
+            spawnShards(primaryTarget[0], ARENA_DECK_Y + 1.0, primaryTarget[2], 12, 0.14, profile.midHex, token * 23);
+            break;
+          case 'cross_cleave':
+            spawnSlash(profile, {
+              delay: 0.08,
+              duration: 0.46,
+              x: primaryTarget[0],
+              y: ARENA_DECK_Y + 1.1,
+              z: primaryTarget[2],
+              rotY: yaw,
+              tiltX: 0.65,
+              tiltZ: 0.55,
+              startScale: 0.65,
+              endScale: 1.25 * qScale.scale,
+              sweepSpin: 2.2,
+            });
+            spawnSlash(profile, {
+              delay: 0.14,
+              duration: 0.46,
+              x: primaryTarget[0],
+              y: ARENA_DECK_Y + 1.1,
+              z: primaryTarget[2],
+              rotY: yaw,
+              tiltX: -0.65,
+              tiltZ: -0.55,
+              startScale: 0.65,
+              endScale: 1.25 * qScale.scale,
+              sweepSpin: -2.2,
+            });
+            spawnShards(primaryTarget[0], ARENA_DECK_Y + 1.05, primaryTarget[2], 10, 0.15, profile.hotHex, token * 29);
+            break;
+          default:
+            spawnSlash(profile, {
+              delay: 0.08,
+              duration: 0.48,
+              x: primaryTarget[0],
+              y: ARENA_DECK_Y + 1.1,
+              z: primaryTarget[2],
+              rotY: yaw,
+              tiltX: profile.normalKind === 'heavy_cleave' ? 0.32 : 0.18,
+              tiltZ: profile.normalKind === 'wind_arc' ? -0.45 : 0.28,
+              startScale: 0.62,
+              endScale: (profile.normalKind === 'heavy_cleave' ? 1.38 : 1.15) * qScale.scale,
+              sweepSpin: facing * 2.4,
+            });
+            spawnShards(primaryTarget[0], ARENA_DECK_Y + 1.05, primaryTarget[2], 10, 0.14, profile.midHex, token * 17);
+            break;
+        }
+        traumaRef.current = Math.max(traumaRef.current, 0.14 * qScale.scale);
+      } else if (isUlt) {
+        triggerQuarksBurst(centerX, ARENA_DECK_Y + 1.25, centerZ, profile.hotHex, qScale.burstCount);
+        // 绝技统一配置法阵 & 旋涡色彩
+        applyProfilePalette(kit.vortexMat, profile);
+        (kit.sigilMat.uniforms.uPrimaryColor!.value as Color).set(profile.midHex);
+        (kit.sigilMat.uniforms.uSecondaryColor!.value as Color).set(profile.outerHex);
+        (kit.sigilMat.uniforms.uCoreColor!.value as Color).set(profile.hotHex);
+        kit.sigilMat.uniforms.uStyle!.value = profile.sigilStyle;
+        (kit.domeMat.uniforms.uColorBase!.value as Color).set(profile.outerHex);
+        (kit.domeMat.uniforms.uColorRim!.value as Color).set(profile.midHex);
+        (kit.domeMat.uniforms.uColorHot!.value as Color).set(profile.hotHex);
+
+        // 脚下或目标区展开专属 SDF 阵法（持续饱满 1.25s，绝不瞬间消失）
+        stage.sigil = {
+          active: true,
+          age: 0,
+          delay: 0.0,
+          duration: 1.25,
+          x: profile.ultKind === 'lunar_blossom' || profile.ultKind === 'roar_bastion' ? actorPos[0] : centerX,
+          z: profile.ultKind === 'lunar_blossom' || profile.ultKind === 'roar_bastion' ? actorPos[2] : centerZ,
+          scale: targetCoords.length >= 3 ? 1.75 : 1.35,
+        };
+        // 绝技保底追加地面流场旋涡，增强视觉层次
+        stage.vortex = {
+          active: true,
+          age: 0,
+          delay: 0.08,
+          duration: 1.15,
+          x: centerX,
+          z: centerZ,
+          scale: 1.55,
+        };
+
+        traumaRef.current = Math.max(traumaRef.current, profile.ultTrauma);
+
+        switch (profile.ultKind) {
+          case 'starfall_swords': {
+            // 云策：星穹破云斩 — 巨幅交叉星穹剑气 + 天降星剑光柱
+            spawnSlash(profile, {
+              delay: 0.18,
+              duration: 0.5,
+              x: centerX,
+              y: ARENA_DECK_Y + 1.5,
+              z: centerZ,
+              rotY: facing > 0 ? 0.3 : Math.PI - 0.3,
+              tiltX: 0.65,
+              tiltZ: 0.4,
+              startScale: 1.0,
+              endScale: 2.8,
+              sweepSpin: facing * 3.2,
+            });
+            spawnSlash(profile, {
+              delay: 0.26,
+              duration: 0.48,
+              x: centerX,
+              y: ARENA_DECK_Y + 1.4,
+              z: centerZ,
+              rotY: facing > 0 ? -0.3 : Math.PI + 0.3,
+              tiltX: -0.58,
+              tiltZ: -0.35,
+              startScale: 1.0,
+              endScale: 2.6,
+              sweepSpin: -facing * 3.0,
+            });
+            targetCoords.slice(0, 4).forEach((pos, idx) => {
+              spawnPillar(profile, {
+                delay: 0.16 + idx * 0.06,
+                duration: 0.56,
+                x: pos[0],
+                z: pos[2],
+                height: 8.5,
+                radius: 1.15,
+                riseMode: false,
+              });
+            });
+            stage.vortex = { active: true, age: 0, delay: 0.2, duration: 0.72, x: centerX, z: centerZ, scale: 1.35 };
+            spawnShards(centerX, ARENA_DECK_Y + 1.5, centerZ, 26, 0.22, profile.hotHex, token * 31);
+            break;
+          }
+          case 'dragon_pierce': {
+            // 赵云：龙胆破阵 — 青龙贯通纵列螺旋枪束 + 双重螺旋斩
+            const endX = facing * 7.2;
+            spawnBeam(
+              profile,
+              [actorPos[0], ARENA_DECK_Y + 1.3, actorPos[2]],
+              [endX, ARENA_DECK_Y + 1.3, primaryTarget[2]],
+              { delay: 0.14, duration: 0.56, radius: 2.4, helix: true },
+            );
+            spawnBeam(
+              profile,
+              [actorPos[0], ARENA_DECK_Y + 1.5, actorPos[2]],
+              [endX, ARENA_DECK_Y + 1.1, primaryTarget[2]],
+              { delay: 0.2, duration: 0.48, radius: 1.6, helix: true },
+            );
+            spawnSlash(profile, {
+              delay: 0.22,
+              duration: 0.45,
+              x: centerX,
+              y: ARENA_DECK_Y + 1.4,
+              z: centerZ,
+              rotY: 0,
+              tiltX: 1.25,
+              tiltZ: 0.2,
+              startScale: 0.8,
+              endScale: 2.3,
+              sweepSpin: 5.5,
+            });
+            stage.vortex = { active: true, age: 0, delay: 0.18, duration: 0.65, x: centerX, z: centerZ, scale: 1.15 };
+            spawnShards(centerX, ARENA_DECK_Y + 1.3, centerZ, 24, 0.2, profile.midHex, token * 37);
+            break;
+          }
+          case 'bagua_meteors': {
+            // 诸葛亮：八阵星落 — 巨型八卦阵 + 多道天降翠金星柱轰击
+            stage.vortex = { active: true, age: 0, delay: 0.1, duration: 0.85, x: centerX, z: centerZ, scale: 1.7 };
+            const targets = targetCoords.length > 0 ? targetCoords : [[centerX, ARENA_DECK_Y, centerZ] as const];
+            targets.slice(0, 6).forEach((pos, idx) => {
+              spawnPillar(profile, {
+                delay: 0.16 + idx * 0.055,
+                duration: 0.58,
+                x: pos[0],
+                z: pos[2],
+                height: 9.5,
+                radius: 1.2,
+                riseMode: false,
+              });
+              spawnShards(pos[0], ARENA_DECK_Y + 1.0, pos[2], 8, 0.24 + idx * 0.05, profile.hotHex, token * 41 + idx);
+            });
+            break;
+          }
+          case 'azure_moon_sweep': {
+            // 关羽：青龙斩月 — 三重超巨幅横扫青龙偃月刀弧
+            for (let k = 0; k < 3; k += 1) {
+              spawnSlash(profile, {
+                delay: 0.16 + k * 0.07,
+                duration: 0.48,
+                x: centerX,
+                y: ARENA_DECK_Y + 1.15 + k * 0.35,
+                z: centerZ,
+                rotY: facing > 0 ? -0.4 + k * 0.3 : Math.PI + 0.4 - k * 0.3,
+                tiltX: 0.18 + k * 0.12,
+                tiltZ: (k - 1) * 0.25,
+                startScale: 1.15,
+                endScale: 3.1 + k * 0.35,
+                sweepSpin: facing * (3.6 + k * 0.6),
+              });
+            }
+            stage.vortex = { active: true, age: 0, delay: 0.22, duration: 0.7, x: centerX, z: centerZ, scale: 1.45 };
+            spawnShards(centerX, ARENA_DECK_Y + 1.3, centerZ, 26, 0.22, profile.hotHex, token * 43);
+            break;
+          }
+          case 'lunar_blossom': {
+            // 貂蝉：闭月霓裳舞 — 全队治愈光柱 + 月华旋舞穹顶 + 上升花瓣星光
+            stage.dome = { active: true, age: 0, delay: 0.12, duration: 0.82, x: actorPos[0], z: actorPos[2], scale: 1.65 };
+            stage.vortex = { active: true, age: 0, delay: 0.1, duration: 0.85, x: actorPos[0], z: actorPos[2], scale: 1.45 };
+            const allies = targetCoords.length > 0 ? targetCoords : [actorPos];
+            allies.slice(0, 5).forEach((pos, idx) => {
+              spawnPillar(profile, {
+                delay: 0.14 + idx * 0.05,
+                duration: 0.65,
+                x: pos[0],
+                z: pos[2],
+                height: 5.5,
+                radius: 0.95,
+                riseMode: true,
+              });
+              spawnShards(pos[0], ARENA_DECK_Y + 0.6, pos[2], 7, 0.18 + idx * 0.04, profile.midHex, token * 47 + idx, true);
+            });
+            break;
+          }
+          case 'demonic_halberd': {
+            // 吕布：天下无双 — 魔神血红雷霆天降 + 狂暴画戟裂空双斩 + 全场红黑震波
+            stage.vortex = { active: true, age: 0, delay: 0.18, duration: 0.82, x: centerX, z: centerZ, scale: 1.8 };
+            spawnSlash(profile, {
+              delay: 0.18,
+              duration: 0.5,
+              x: centerX,
+              y: ARENA_DECK_Y + 1.4,
+              z: centerZ,
+              rotY: 0,
+              tiltX: 0.4,
+              tiltZ: 0.5,
+              startScale: 1.2,
+              endScale: 3.4,
+              sweepSpin: facing * 4.2,
+            });
+            const targets = targetCoords.length > 0 ? targetCoords : [[centerX, ARENA_DECK_Y, centerZ] as const];
+            targets.slice(0, 4).forEach((pos, idx) => {
+              spawnLightning(
+                profile,
+                [pos[0] + (idx - 1.5) * 0.8, ARENA_DECK_Y + 9.0, pos[2]],
+                [pos[0], ARENA_DECK_Y + 0.3, pos[2]],
+                { delay: 0.18 + idx * 0.05, duration: 0.52, jitter: 0.72, width: 0.34, seedOffset: token * 53 + idx * 7 },
+              );
+            });
+            spawnPillar(profile, { delay: 0.2, duration: 0.62, x: centerX, z: centerZ, height: 9.5, radius: 1.8, riseMode: false });
+            spawnShards(centerX, ARENA_DECK_Y + 1.4, centerZ, 34, 0.22, profile.hotHex, token * 59);
+            break;
+          }
+          case 'phoenix_barrage': {
+            // 孙尚香：凤舞连珠箭 — 多支交错烈焰箭束齐射 + 凤凰翼展赤焰弧
+            const targets = targetCoords.length > 0 ? targetCoords : [primaryTarget];
+            for (let i = 0; i < 5; i += 1) {
+              const tp = targets[i % targets.length]!;
+              spawnBeam(
+                profile,
+                [actorPos[0] + facing * 0.5, ARENA_DECK_Y + 1.4 + (i % 3 - 1) * 0.25, actorPos[2] + (i - 2) * 0.28],
+                [tp[0], ARENA_DECK_Y + 1.15, tp[2] + (i - 2) * 0.18],
+                { delay: 0.12 + i * 0.05, duration: 0.38, radius: 1.15, helix: true },
+              );
+            }
+            spawnSlash(profile, {
+              delay: 0.24,
+              duration: 0.45,
+              x: centerX,
+              y: ARENA_DECK_Y + 1.3,
+              z: centerZ,
+              rotY: facing > 0 ? 0 : Math.PI,
+              tiltX: 0.15,
+              tiltZ: 0,
+              startScale: 1.0,
+              endScale: 2.6,
+              sweepSpin: facing * 3.0,
+            });
+            spawnShards(centerX, ARENA_DECK_Y + 1.3, centerZ, 26, 0.2, profile.hotHex, token * 61);
+            break;
+          }
+          case 'chibi_inferno': {
+            // 周瑜：赤壁业火 — 铺满敌阵的翻滚业火旋涡 + 多道炎柱喷发 + 火星余烬
+            stage.vortex = { active: true, age: 0, delay: 0.12, duration: 0.9, x: centerX, z: centerZ, scale: 1.85 };
+            const targets = targetCoords.length > 0 ? targetCoords : [[centerX, ARENA_DECK_Y, centerZ] as const];
+            targets.slice(0, 6).forEach((pos, idx) => {
+              spawnPillar(profile, {
+                delay: 0.18 + idx * 0.05,
+                duration: 0.62,
+                x: pos[0],
+                z: pos[2],
+                height: 7.2,
+                radius: 1.3,
+                riseMode: true,
+              });
+            });
+            spawnShards(centerX, ARENA_DECK_Y + 0.8, centerZ, 30, 0.2, profile.hotHex, token * 67, true);
+            break;
+          }
+          case 'imperial_thunder': {
+            // 曹操：魏武霸业 — 紫微天罚多道分形紫雷齐劈 + 君王暗紫旋涡
+            stage.vortex = { active: true, age: 0, delay: 0.14, duration: 0.84, x: centerX, z: centerZ, scale: 1.65 };
+            const targets = targetCoords.length > 0 ? targetCoords : [[centerX, ARENA_DECK_Y, centerZ] as const];
+            targets.slice(0, 5).forEach((pos, idx) => {
+              spawnLightning(
+                profile,
+                [pos[0], ARENA_DECK_Y + 9.2, pos[2]],
+                [pos[0], ARENA_DECK_Y + 0.35, pos[2]],
+                { delay: 0.15 + idx * 0.055, duration: 0.5, jitter: 0.65, width: 0.32, seedOffset: token * 71 + idx * 11 },
+              );
+              spawnShards(pos[0], ARENA_DECK_Y + 1.0, pos[2], 7, 0.2 + idx * 0.05, profile.midHex, token * 73 + idx);
+            });
+            break;
+          }
+          case 'roar_bastion': {
+            // 张飞：当阳雷吼 — 巨型音爆双层旋涡横扫 + 自身玄甲金钟穹顶
+            stage.vortex = { active: true, age: 0, delay: 0.16, duration: 0.78, x: actorPos[0] + facing * 1.4, z: actorPos[2], scale: 1.95 };
+            stage.dome = { active: true, age: 0, delay: 0.14, duration: 0.85, x: actorPos[0], z: actorPos[2], scale: 1.25 };
+            spawnSlash(profile, {
+              delay: 0.18,
+              duration: 0.48,
+              x: centerX,
+              y: ARENA_DECK_Y + 1.3,
+              z: centerZ,
+              rotY: 0,
+              tiltX: 0.08,
+              tiltZ: 0,
+              startScale: 1.2,
+              endScale: 3.3,
+              sweepSpin: 2.8,
+            });
+            spawnShards(actorPos[0], ARENA_DECK_Y + 1.2, actorPos[2], 22, 0.18, profile.hotHex, token * 79);
+            break;
+          }
+          case 'solar_snipe': {
+            // 黄忠：百步裂日 — 蓄力超粗螺旋裂日贯通箭束 + 太阳爆破光柱
+            spawnBeam(
+              profile,
+              [actorPos[0] + facing * 0.5, ARENA_DECK_Y + 1.4, actorPos[2]],
+              [primaryTarget[0], ARENA_DECK_Y + 1.3, primaryTarget[2]],
+              { delay: 0.14, duration: 0.55, radius: 2.5, helix: true },
+            );
+            spawnPillar(profile, {
+              delay: 0.22,
+              duration: 0.58,
+              x: primaryTarget[0],
+              z: primaryTarget[2],
+              height: 8.5,
+              radius: 1.5,
+              riseMode: false,
+            });
+            stage.vortex = { active: true, age: 0, delay: 0.22, duration: 0.68, x: primaryTarget[0], z: primaryTarget[2], scale: 1.45 };
+            spawnShards(primaryTarget[0], ARENA_DECK_Y + 1.4, primaryTarget[2], 28, 0.22, profile.hotHex, token * 83);
+            break;
+          }
+          case 'thunder_aegis': {
+            // 典韦：恶来雷盾 — 交叉双戟重劈 + 自身六边形紫雷晶盾穹顶 + 双道天雷劈落
+            stage.dome = { active: true, age: 0, delay: 0.06, duration: 1.25, x: actorPos[0], z: actorPos[2], scale: 1.45 };
+            spawnSlash(profile, {
+              delay: 0.08,
+              duration: 0.95,
+              x: primaryTarget[0],
+              y: ARENA_DECK_Y + 1.15,
+              z: primaryTarget[2],
+              rotY: 0,
+              tiltX: 0.6,
+              tiltZ: 0.5,
+              startScale: 1.05,
+              endScale: 2.85,
+              sweepSpin: 3.2,
+            });
+            spawnSlash(profile, {
+              delay: 0.16,
+              duration: 0.95,
+              x: primaryTarget[0],
+              y: ARENA_DECK_Y + 1.15,
+              z: primaryTarget[2],
+              rotY: 0,
+              tiltX: -0.6,
+              tiltZ: -0.5,
+              startScale: 1.05,
+              endScale: 2.85,
+              sweepSpin: -3.2,
+            });
+            spawnLightning(
+              profile,
+              [primaryTarget[0], ARENA_DECK_Y + 8.5, primaryTarget[2]],
+              [primaryTarget[0], ARENA_DECK_Y + 0.35, primaryTarget[2]],
+              { delay: 0.1, duration: 0.92, jitter: 0.68, width: 0.48, seedOffset: token * 89 },
+            );
+            spawnLightning(
+              profile,
+              [actorPos[0], ARENA_DECK_Y + 7.5, actorPos[2]],
+              [primaryTarget[0], ARENA_DECK_Y + 1.1, primaryTarget[2]],
+              { delay: 0.18, duration: 0.85, jitter: 0.6, width: 0.38, seedOffset: token * 91 },
+            );
+            spawnPillar(profile, {
+              delay: 0.12,
+              duration: 0.95,
+              x: primaryTarget[0],
+              z: primaryTarget[2],
+              height: 7.5,
+              radius: 1.35,
+              riseMode: false,
+            });
+            spawnShards(primaryTarget[0], ARENA_DECK_Y + 1.1, primaryTarget[2], 28, 0.14, profile.hotHex, token * 97);
+            break;
+          }
+          case 'chain_lightning': {
+            // 张辽：逍遥断怒斩 — 横扫雷弧斩 + 敌将间跳跃的连锁分形闪电
+            spawnSlash(profile, {
+              delay: 0.16,
+              duration: 0.48,
+              x: centerX,
+              y: ARENA_DECK_Y + 1.3,
+              z: centerZ,
+              rotY: facing > 0 ? 0 : Math.PI,
+              tiltX: 0.2,
+              tiltZ: 0.15,
+              startScale: 1.1,
+              endScale: 2.9,
+              sweepSpin: facing * 4.0,
+            });
+            const chain = [actorPos, ...targetCoords.slice(0, 4)];
+            for (let i = 0; i < chain.length - 1; i += 1) {
+              const a = chain[i]!;
+              const b = chain[i + 1]!;
+              spawnLightning(
+                profile,
+                [a[0], ARENA_DECK_Y + 1.35, a[2]],
+                [b[0], ARENA_DECK_Y + 1.35, b[2]],
+                { delay: 0.14 + i * 0.06, duration: 0.48, jitter: 0.52, width: 0.26, seedOffset: token * 101 + i * 9 },
+              );
+            }
+            stage.vortex = { active: true, age: 0, delay: 0.2, duration: 0.68, x: centerX, z: centerZ, scale: 1.35 };
+            spawnShards(centerX, ARENA_DECK_Y + 1.3, centerZ, 24, 0.22, profile.hotHex, token * 103);
+            break;
+          }
+        }
+      }
+
+      // 遍历事件：生成战报悬浮飘字与精准暴击/治疗/格挡反馈
+      const hitDelay = isUlt ? 0.24 : 0.16;
+      const offsetByUnit = new Map<string, number>();
+      const nextStackY = (uid: string) => {
+        const count = offsetByUnit.get(uid) ?? 0;
+        offsetByUnit.set(uid, count + 1);
+        return ARENA_DECK_Y + 2.65 + count * 0.56;
+      };
+
+      for (const ev of action.events) {
+        if (ev.kind === 'DAMAGE') {
+          const pos = clock.unitPositions[ev.targetId];
+          if (!pos) continue;
+          const y = nextStackY(ev.targetId);
           if (ev.critical) {
-            // 暴击强光冲击内环 + 金星火花
-            const innerCrit = allocateRing();
-            if (innerCrit) {
-              innerCrit.active = true;
-              innerCrit.age = 0;
-              innerCrit.delay = impactDelay;
-              innerCrit.duration = 0.38;
-              innerCrit.x = pos[0];
-              innerCrit.y = ARENA_DECK_Y + 1.05;
-              innerCrit.z = pos[2];
-              innerCrit.startScale = 0.3;
-              innerCrit.endScale = 2.0;
-              innerCrit.riseY = 0.25;
-              innerCrit.tiltX = 0;
-              innerCrit.color.set('#fff2a6').multiplyScalar(1.8);
-            }
-            spawnBurstSparks(pos, 6, '#ffd866', false, impactDelay, i + 1);
+            traumaRef.current = Math.max(traumaRef.current, 0.36);
+            spawnCallout(pos[0], y, pos[2], `暴击 -${ev.amount}`, '#fde047', '#581c0c', true, hitDelay);
+          } else if (ev.blocked) {
+            spawnCallout(pos[0], y, pos[2], `格挡 -${ev.amount}`, '#67e8f9', '#082f49', false, hitDelay);
+          } else {
+            spawnCallout(pos[0], y, pos[2], `-${ev.amount}`, '#fca5a5', '#450a0a', false, hitDelay);
           }
+        } else if (ev.kind === 'DODGE') {
+          const pos = clock.unitPositions[ev.targetId];
+          if (pos) spawnCallout(pos[0], nextStackY(ev.targetId), pos[2], '闪避', '#67e8f9', '#0c4a6e', false, hitDelay);
+        } else if (ev.kind === 'HEAL' || ev.kind === 'HOT') {
+          const pos = clock.unitPositions[ev.targetId];
+          if (pos) spawnCallout(pos[0], nextStackY(ev.targetId), pos[2], `+${ev.amount}`, '#6ee7b7', '#064e3b', false, hitDelay);
+        } else if (ev.kind === 'DOT') {
+          const pos = clock.unitPositions[ev.targetId];
+          if (pos) spawnCallout(pos[0], nextStackY(ev.targetId), pos[2], `灼蚀 -${ev.amount}`, '#d8b4fe', '#3b0764', false, 0.08);
+        } else if (ev.kind === 'STUN_SKIPPED') {
+          const pos = clock.unitPositions[ev.actorId];
+          if (pos) spawnCallout(pos[0], nextStackY(ev.actorId), pos[2], '眩晕', '#fde047', '#422006', false, 0.05);
+        }
+      }
+    };
 
-          // 格挡 / 护盾吸收：青色护盾环
-          if (ev.blocked || ev.shieldAbsorbed > 0) {
-            const shield = allocateShield();
-            if (shield) {
-              shield.active = true;
-              shield.age = 0;
-              shield.delay = impactDelay;
-              shield.duration = 0.42;
-              shield.x = pos[0];
-              shield.y = ARENA_DECK_Y + 0.88;
-              shield.z = pos[2];
-              shield.rotY = action.actorSide === 'PLAYER' ? -Math.PI / 2 : Math.PI / 2;
-              shield.color.set('#5ce8dc').multiplyScalar(1.45);
-            }
-          }
-
-          const dmgLabel = ev.critical
-            ? `暴击 -${ev.amount}`
-            : ev.blocked
-              ? `格挡 -${ev.amount}`
-              : `-${ev.amount}`;
-          spawnCallout(
-            ev.targetId,
-            dmgLabel,
-            ev.critical ? '#ffe46e' : ev.blocked ? '#8bf2ea' : '#fff5e6',
-            ev.critical ? '#7c1912' : '#121c2e',
-            ev.critical,
-            impactDelay,
-          );
-          break;
-        }
-        case 'DODGE': {
-          const pos = unitPositions[ev.targetId];
-          if (!pos) break;
-          const dodgeRing = allocateRing();
-          if (dodgeRing) {
-            dodgeRing.active = true;
-            dodgeRing.age = 0;
-            dodgeRing.delay = impactDelay * 0.8;
-            dodgeRing.duration = 0.36;
-            dodgeRing.x = pos[0];
-            dodgeRing.y = ARENA_DECK_Y + 0.7;
-            dodgeRing.z = pos[2];
-            dodgeRing.startScale = 0.7;
-            dodgeRing.endScale = 1.65;
-            dodgeRing.riseY = 0.2;
-            dodgeRing.tiltX = -Math.PI / 2;
-            dodgeRing.color.set('#96f0ff').multiplyScalar(1.3);
-          }
-          spawnCallout(ev.targetId, '闪避', '#9ef5ff', '#112a3d', false, impactDelay * 0.8);
-          break;
-        }
-        case 'HEAL':
-        case 'HOT': {
-          const pos = unitPositions[ev.targetId];
-          if (!pos) break;
-          const healDelay = ev.kind === 'HOT' ? 0.02 : impactDelay;
-          spawnBurstSparks(pos, 5, '#52f59d', true, healDelay, i + 3);
-          const healRing = allocateRing();
-          if (healRing) {
-            healRing.active = true;
-            healRing.age = 0;
-            healRing.delay = healDelay;
-            healRing.duration = 0.5;
-            healRing.x = pos[0];
-            healRing.y = ARENA_DECK_Y + 0.18;
-            healRing.z = pos[2];
-            healRing.startScale = 0.75;
-            healRing.endScale = 1.45;
-            healRing.riseY = 1.25;
-            healRing.tiltX = -Math.PI / 2;
-            healRing.color.set('#5effad').multiplyScalar(1.3);
-          }
-          spawnCallout(ev.targetId, `+${ev.amount}`, '#6effb0', '#0c2f21', false, healDelay);
-          break;
-        }
-        case 'DOT': {
-          const pos = unitPositions[ev.targetId];
-          if (!pos) break;
-          spawnBurstSparks(pos, 5, '#c06bff', true, 0.02, i + 5);
-          const dotRing = allocateRing();
-          if (dotRing) {
-            dotRing.active = true;
-            dotRing.age = 0;
-            dotRing.delay = 0.02;
-            dotRing.duration = 0.45;
-            dotRing.x = pos[0];
-            dotRing.y = ARENA_DECK_Y + 1.0;
-            dotRing.z = pos[2];
-            dotRing.startScale = 1.4;
-            dotRing.endScale = 0.55;
-            dotRing.riseY = -0.35;
-            dotRing.tiltX = -Math.PI / 2;
-            dotRing.color.set('#b85cff').multiplyScalar(1.35);
-          }
-          spawnCallout(ev.targetId, `-${ev.amount}`, '#d894ff', '#2c0f3d', false, 0.02);
-          break;
-        }
-        case 'BUFF_APPLIED': {
-          const pos = unitPositions[ev.targetId];
-          if (!pos) break;
-          const isPositive =
-            ev.buffType === 'ATK_UP' ||
-            ev.buffType === 'DEF_UP' ||
-            ev.buffType === 'CRIT_UP' ||
-            ev.buffType === 'DODGE_UP' ||
-            ev.buffType === 'SHIELD' ||
-            ev.buffType === 'RAGE_UP' ||
-            ev.buffType === 'RAGE_BOOST' ||
-            ev.buffType === 'HEAL_OVER_TIME';
-          const auraRing = allocateRing();
-          if (auraRing) {
-            auraRing.active = true;
-            auraRing.age = 0;
-            auraRing.delay = 0.18;
-            auraRing.duration = 0.45;
-            auraRing.x = pos[0];
-            auraRing.y = ARENA_DECK_Y + 0.15;
-            auraRing.z = pos[2];
-            auraRing.startScale = 0.85;
-            auraRing.endScale = 1.25;
-            auraRing.riseY = 1.1;
-            auraRing.tiltX = -Math.PI / 2;
-            auraRing.color.set(isPositive ? '#f4d382' : '#b77aff').multiplyScalar(1.25);
-          }
-          break;
-        }
-        case 'BUFF_EXPIRED': {
-          const pos = unitPositions[ev.targetId];
-          if (!pos) break;
-          const expRing = allocateRing();
-          if (expRing) {
-            expRing.active = true;
-            expRing.age = 0;
-            expRing.delay = 0.05;
-            expRing.duration = 0.38;
-            expRing.x = pos[0];
-            expRing.y = ARENA_DECK_Y + 0.55;
-            expRing.z = pos[2];
-            expRing.startScale = 0.9;
-            expRing.endScale = 1.65;
-            expRing.riseY = 0.15;
-            expRing.tiltX = -Math.PI / 2;
-            expRing.color.set('#93acc9');
-          }
-          break;
-        }
-        case 'STUN_SKIPPED': {
-          spawnCallout(ev.actorId, '眩晕', '#ffe45e', '#402c06', false, 0.02);
-          break;
-        }
-        case 'RAGE_CHANGED':
-          break;
+    if (clock.triggerToken !== lastTokenRef.current) {
+      lastTokenRef.current = clock.triggerToken;
+      if (clock.activeAction) {
+        triggerHeroAction(clock.activeAction, clock.triggerToken);
       }
     }
-  }
 
-  function updateSlashPool(dt: number): void {
-    const mesh = slashMeshRef.current;
-    if (!mesh) return;
-    const dummy = vfxDummy;
-    for (let i = 0; i < SLASH_POOL_SIZE; i += 1) {
-      const slot = slashSlotsRef.current[i];
-      if (!slot) continue;
-      let drawable = slot.active;
-      if (drawable && slot.delay > 0) {
-        slot.delay -= dt;
-        drawable = false;
-      } else if (drawable) {
-        slot.age += dt;
-        const p = slot.age / slot.duration;
-        if (p >= 1) {
-          slot.active = false;
-          drawable = false;
-        } else {
-          const ease = easeOutExpo(p);
-          const fade = Math.sin(p * Math.PI);
-          dummy.position.set(slot.x, slot.y, slot.z);
-          dummy.rotation.set(Math.PI * 0.28, slot.rotY, slot.tiltZ + (ease - 0.5) * 1.45);
-          dummy.scale.setScalar((0.5 + (slot.maxScale - 0.5) * ease) * (0.4 + 0.6 * fade));
-          dummy.updateMatrix();
-          mesh.setMatrixAt(i, dummy.matrix);
-          mesh.setColorAt(i, slot.color);
+    // —— 逐帧驱动全部 VFX 池 + 开源 three.quarks 批处理粒子引擎 ——
+    kit.quarksBatch.update(dt);
+    const stage = stageStateRef.current;
+
+    // 1. 地面流场旋涡
+    const vortexMesh = vortexRef.current;
+    if (vortexMesh) {
+      const v = stage.vortex;
+      if (v.active) {
+        v.age += dt;
+        const localT = v.age - v.delay;
+        if (localT >= v.duration) {
+          v.active = false;
+          vortexMesh.visible = false;
+        } else if (localT >= 0) {
+          const p = clamp01(localT / v.duration);
+          vortexMesh.visible = true;
+          vortexMesh.position.set(v.x, ARENA_DECK_Y + 0.09, v.z);
+          const s = v.scale * (0.45 + easeOutExpo(p) * 0.85);
+          vortexMesh.scale.set(s, 1, s);
+          kit.vortexMat.uniforms.uTime!.value = t;
+          kit.vortexMat.uniforms.uOpacity!.value = pulseEnvelope(p, 0, 0.14, 0.6, 1.0) * 0.95;
+          kit.vortexMat.uniforms.uDissolve!.value = p > 0.55 ? (p - 0.55) * 1.8 : 0;
         }
-      }
-      if (!drawable) {
-        dummy.position.set(0, 0, 0);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.setScalar(0);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
-        mesh.setColorAt(i, slot.color);
+      } else if (vortexMesh.visible) {
+        vortexMesh.visible = false;
       }
     }
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }
 
-  function updateRingPool(dt: number): void {
-    const mesh = ringMeshRef.current;
-    if (!mesh) return;
-    const dummy = vfxDummy;
-    for (let i = 0; i < RING_POOL_SIZE; i += 1) {
-      const slot = ringSlotsRef.current[i];
-      if (!slot) continue;
-      let drawable = slot.active;
-      if (drawable && slot.delay > 0) {
-        slot.delay -= dt;
-        drawable = false;
-      } else if (drawable) {
-        slot.age += dt;
-        const p = slot.age / slot.duration;
-        if (p >= 1) {
-          slot.active = false;
-          drawable = false;
-        } else {
-          const ease = easeOutExpo(p);
-          dummy.position.set(slot.x, slot.y + slot.riseY * ease, slot.z);
-          dummy.rotation.set(slot.tiltX, 0, 0);
-          dummy.scale.setScalar((slot.startScale + (slot.endScale - slot.startScale) * ease) * (0.55 + 0.45 * (1 - p)));
-          dummy.updateMatrix();
-          mesh.setMatrixAt(i, dummy.matrix);
-          mesh.setColorAt(i, slot.color);
+    // 2. 地面 SDF 阵法印记
+    const sigilMesh = sigilRef.current;
+    if (sigilMesh) {
+      const s = stage.sigil;
+      if (s.active) {
+        s.age += dt;
+        const localT = s.age - s.delay;
+        if (localT >= s.duration) {
+          s.active = false;
+          sigilMesh.visible = false;
+        } else if (localT >= 0) {
+          const p = clamp01(localT / s.duration);
+          sigilMesh.visible = true;
+          sigilMesh.position.set(s.x, ARENA_DECK_Y + 0.06, s.z);
+          const sc = s.scale * (0.7 + easeOutExpo(p) * 0.45);
+          sigilMesh.scale.set(sc, sc, 1);
+          kit.sigilMat.uniforms.uTime!.value = t;
+          kit.sigilMat.uniforms.uIntensity!.value = pulseEnvelope(p, 0, 0.15, 0.65, 1.0) * 1.2;
         }
-      }
-      if (!drawable) {
-        dummy.position.set(0, 0, 0);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.setScalar(0);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
-        mesh.setColorAt(i, slot.color);
+      } else if (sigilMesh.visible) {
+        sigilMesh.visible = false;
       }
     }
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }
 
-  function updateSparkPool(dt: number): void {
-    const mesh = sparkMeshRef.current;
-    if (!mesh) return;
-    const dummy = vfxDummy;
-    for (let i = 0; i < SPARK_POOL_SIZE; i += 1) {
-      const slot = sparkSlotsRef.current[i];
-      if (!slot) continue;
-      let drawable = slot.active;
-      if (drawable && slot.delay > 0) {
-        slot.delay -= dt;
-        drawable = false;
-      } else if (drawable) {
-        slot.age += dt;
-        const p = slot.age / slot.duration;
-        if (p >= 1) {
-          slot.active = false;
-          drawable = false;
-        } else {
-          const fade = Math.sin(p * Math.PI);
-          dummy.position.set(
-            slot.x + slot.vx * slot.age,
-            slot.y + slot.vy * slot.age,
-            slot.z + slot.vz * slot.age,
-          );
-          dummy.rotation.set(0, slot.age * 6, 0);
-          dummy.scale.setScalar(slot.scale * (1 - p * 0.55) * (0.35 + 0.65 * fade));
-          dummy.updateMatrix();
-          mesh.setMatrixAt(i, dummy.matrix);
-          mesh.setColorAt(i, slot.color);
+    // 3. 菲涅尔能量盾/治愈穹顶
+    const domeMesh = domeRef.current;
+    if (domeMesh) {
+      const d = stage.dome;
+      if (d.active) {
+        d.age += dt;
+        const localT = d.age - d.delay;
+        if (localT >= d.duration) {
+          d.active = false;
+          domeMesh.visible = false;
+        } else if (localT >= 0) {
+          const p = clamp01(localT / d.duration);
+          domeMesh.visible = true;
+          domeMesh.position.set(d.x, ARENA_DECK_Y + 0.04, d.z);
+          const sc = d.scale * (0.65 + easeOutExpo(p) * 0.45);
+          domeMesh.scale.setScalar(sc);
+          kit.domeMat.uniforms.uTime!.value = t;
+          kit.domeMat.uniforms.uOpacity!.value = pulseEnvelope(p, 0, 0.16, 0.62, 1.0);
         }
-      }
-      if (!drawable) {
-        dummy.position.set(0, 0, 0);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.setScalar(0);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
-        mesh.setColorAt(i, slot.color);
+      } else if (domeMesh.visible) {
+        domeMesh.visible = false;
       }
     }
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }
 
-  function updateShieldPool(dt: number): void {
-    const mesh = shieldMeshRef.current;
-    if (!mesh) return;
-    const dummy = vfxDummy;
-    for (let i = 0; i < SHIELD_POOL_SIZE; i += 1) {
-      const slot = shieldSlotsRef.current[i];
-      if (!slot) continue;
-      let drawable = slot.active;
-      if (drawable && slot.delay > 0) {
-        slot.delay -= dt;
-        drawable = false;
-      } else if (drawable) {
-        slot.age += dt;
-        const p = slot.age / slot.duration;
-        if (p >= 1) {
-          slot.active = false;
-          drawable = false;
-        } else {
-          const fade = Math.sin(p * Math.PI);
-          dummy.position.set(slot.x, slot.y, slot.z);
-          dummy.rotation.set(0, slot.rotY, 0);
-          dummy.scale.setScalar((0.85 + 0.25 * easeOutExpo(p)) * (0.55 + 0.45 * fade));
-          dummy.updateMatrix();
-          mesh.setMatrixAt(i, dummy.matrix);
-          mesh.setColorAt(i, slot.color);
-        }
-      }
-      if (!drawable) {
-        dummy.position.set(0, 0, 0);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.setScalar(0);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
-        mesh.setColorAt(i, slot.color);
-      }
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }
-
-  function updateCalloutPool(dt: number): void {
-    for (let i = 0; i < CALLOUT_POOL_SIZE; i += 1) {
-      const slot = calloutSlotsRef.current[i];
-      const sprite = calloutSpritesRef.current[i];
-      const item = shared.calloutItems[i];
-      if (!slot || !sprite || !item) continue;
-
+    // 4. 书法能量刀气弧光池
+    for (let i = 0; i < SLASH_POOL; i += 1) {
+      const slot = slashSlotsRef.current[i]!;
+      const mesh = slashRefs.current[i];
+      const mat = kit.slashMats[i]!;
+      if (!mesh) continue;
       if (!slot.active) {
-        sprite.visible = false;
-        continue;
-      }
-      if (slot.delay > 0) {
-        slot.delay -= dt;
-        sprite.visible = false;
+        if (mesh.visible) mesh.visible = false;
         continue;
       }
       slot.age += dt;
-      const p = slot.age / slot.duration;
-      if (p >= 1) {
+      const localT = slot.age - slot.delay;
+      if (localT < 0) {
+        mesh.visible = false;
+        continue;
+      }
+      if (localT >= slot.duration) {
+        slot.active = false;
+        mesh.visible = false;
+        continue;
+      }
+      const p = clamp01(localT / slot.duration);
+      mesh.visible = true;
+      mesh.position.set(slot.x, slot.y, slot.z);
+      mesh.rotation.set(slot.tiltX, slot.rotY + p * slot.sweepSpin, slot.tiltZ);
+      const sc = slot.startScale + (slot.endScale - slot.startScale) * easeOutExpo(p);
+      mesh.scale.setScalar(sc);
+      mat.uniforms.uTime!.value = t;
+      mat.uniforms.uOpacity!.value = pulseEnvelope(p, 0, 0.12, 0.45, 1.0);
+      mat.uniforms.uDissolve!.value = p > 0.45 ? (p - 0.45) * 1.7 : 0;
+    }
+
+    // 5. 螺旋光束/枪芒/箭束池
+    for (let i = 0; i < BEAM_POOL; i += 1) {
+      const slot = beamSlotsRef.current[i]!;
+      const coreMesh = beamCoreRefs.current[i];
+      const helixMesh = beamHelixRefs.current[i];
+      const mat = kit.beamMats[i]!;
+      if (!coreMesh || !helixMesh) continue;
+      if (!slot.active) {
+        if (coreMesh.visible) coreMesh.visible = false;
+        if (helixMesh.visible) helixMesh.visible = false;
+        continue;
+      }
+      slot.age += dt;
+      const localT = slot.age - slot.delay;
+      if (localT < 0) {
+        coreMesh.visible = false;
+        helixMesh.visible = false;
+        continue;
+      }
+      if (localT >= slot.duration) {
+        slot.active = false;
+        coreMesh.visible = false;
+        helixMesh.visible = false;
+        continue;
+      }
+      const p = clamp01(localT / slot.duration);
+      TMP_DIR.subVectors(slot.to, slot.from);
+      const dist = Math.max(0.1, TMP_DIR.length());
+      TMP_DIR.divideScalar(dist);
+      TMP_QUAT.setFromUnitVectors(Z_AXIS, TMP_DIR);
+
+      const grow = easeOutExpo(Math.min(1, p * 3.2));
+      const thickness = slot.radius * pulseEnvelope(p, 0, 0.15, 0.55, 1.0);
+
+      coreMesh.visible = true;
+      coreMesh.position.copy(slot.from);
+      coreMesh.quaternion.copy(TMP_QUAT);
+      coreMesh.scale.set(thickness, thickness, dist * grow);
+
+      helixMesh.visible = slot.helix;
+      if (slot.helix) {
+        helixMesh.position.copy(slot.from);
+        helixMesh.quaternion.copy(TMP_QUAT);
+        helixMesh.rotateZ(t * 14);
+        helixMesh.scale.set(thickness * 1.15, thickness * 1.15, dist * grow);
+      }
+
+      mat.uniforms.uTime!.value = t;
+      mat.uniforms.uOpacity!.value = pulseEnvelope(p, 0, 0.1, 0.6, 1.0);
+      mat.uniforms.uDissolve!.value = p > 0.6 ? (p - 0.6) * 2.2 : 0;
+    }
+
+    // 6. 天降神剑/陨星/业火/治愈光柱池
+    for (let i = 0; i < PILLAR_POOL; i += 1) {
+      const slot = pillarSlotsRef.current[i]!;
+      const mesh = pillarRefs.current[i];
+      const mat = kit.pillarMats[i]!;
+      if (!mesh) continue;
+      if (!slot.active) {
+        if (mesh.visible) mesh.visible = false;
+        continue;
+      }
+      slot.age += dt;
+      const localT = slot.age - slot.delay;
+      if (localT < 0) {
+        mesh.visible = false;
+        continue;
+      }
+      if (localT >= slot.duration) {
+        slot.active = false;
+        mesh.visible = false;
+        continue;
+      }
+      const p = clamp01(localT / slot.duration);
+      const env = pulseEnvelope(p, 0, 0.14, 0.58, 1.0);
+      mesh.visible = true;
+      mesh.position.set(slot.x, ARENA_DECK_Y + 0.04, slot.z);
+      mesh.rotation.y = t * 4.5 + i;
+      const rScale = slot.radius * (0.5 + env * 0.7);
+      const hScale = slot.height * (slot.riseMode ? easeOutExpo(p) : 1.0);
+      mesh.scale.set(rScale, hScale, rScale);
+      mat.uniforms.uTime!.value = t;
+      mat.uniforms.uOpacity!.value = env * 0.95;
+    }
+
+    // 7. 24fps 分形闪电链池
+    const stepSeed = Math.floor(t * 24);
+    for (let i = 0; i < LIGHTNING_POOL; i += 1) {
+      const slot = lightningSlotsRef.current[i]!;
+      const strip = kit.lightnings[i]!;
+      const mat = kit.lightningMats[i]!;
+      if (!slot.active) {
+        if (strip.mesh.visible) strip.mesh.visible = false;
+        continue;
+      }
+      slot.age += dt;
+      const localT = slot.age - slot.delay;
+      if (localT < 0) {
+        strip.mesh.visible = false;
+        continue;
+      }
+      if (localT >= slot.duration) {
+        slot.active = false;
+        strip.mesh.visible = false;
+        continue;
+      }
+      const p = clamp01(localT / slot.duration);
+      const env = pulseEnvelope(p, 0, 0.08, 0.55, 1.0);
+      strip.update(slot.start, slot.end, {
+        cameraPos: state.camera.position,
+        seed: stepSeed + slot.seedOffset,
+        jitter: slot.jitter,
+        widthStart: slot.width * env,
+        widthEnd: slot.width * 0.4 * env,
+      });
+      mat.uniforms.uTime!.value = t;
+      mat.uniforms.uOpacity!.value = env;
+      mat.uniforms.uDissolve!.value = 0;
+    }
+
+    // 8. 实例化晶碎/火星/花瓣粒子池（1 DrawCall）
+    const shardMesh = shardMeshRef.current;
+    if (shardMesh) {
+      let dirty = false;
+      for (let i = 0; i < SHARD_POOL; i += 1) {
+        const s = shardSlotsRef.current[i]!;
+        if (!s.active) {
+          dummy.position.set(0, -999, 0);
+          dummy.scale.setScalar(0);
+          dummy.updateMatrix();
+          shardMesh.setMatrixAt(i, dummy.matrix);
+          continue;
+        }
+        s.age += dt;
+        const localT = s.age - s.delay;
+        if (localT < 0) {
+          dummy.position.set(0, -999, 0);
+          dummy.scale.setScalar(0);
+          dummy.updateMatrix();
+          shardMesh.setMatrixAt(i, dummy.matrix);
+          continue;
+        }
+        if (localT >= s.duration) {
+          s.active = false;
+          dummy.position.set(0, -999, 0);
+          dummy.scale.setScalar(0);
+          dummy.updateMatrix();
+          shardMesh.setMatrixAt(i, dummy.matrix);
+          dirty = true;
+          continue;
+        }
+        const p = clamp01(localT / s.duration);
+        const curX = s.x + s.vx * localT;
+        const curY = s.y + s.vy * localT - 3.6 * localT * localT;
+        const curZ = s.z + s.vz * localT;
+        dummy.position.set(curX, Math.max(ARENA_DECK_Y + 0.05, curY), curZ);
+        dummy.rotation.set(localT * s.spin, localT * s.spin * 0.7, 0);
+        dummy.scale.setScalar(s.scale * (1 - p * 0.85));
+        dummy.updateMatrix();
+        shardMesh.setMatrixAt(i, dummy.matrix);
+        shardMesh.setColorAt(i, s.color);
+        dirty = true;
+      }
+      if (dirty) {
+        shardMesh.instanceMatrix.needsUpdate = true;
+        if (shardMesh.instanceColor) shardMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    // 9. 战报飘字池
+    for (let i = 0; i < CALLOUT_POOL; i += 1) {
+      const slot = calloutSlotsRef.current[i]!;
+      const sprite = calloutSpritesRef.current[i];
+      const item = kit.calloutItems[i]!;
+      if (!sprite) continue;
+      if (!slot.active) {
+        if (sprite.visible) sprite.visible = false;
+        continue;
+      }
+      slot.age += dt;
+      const localT = slot.age - slot.delay;
+      if (localT < 0) {
+        sprite.visible = false;
+        continue;
+      }
+      if (localT >= slot.duration) {
         slot.active = false;
         sprite.visible = false;
         continue;
       }
-      const ease = easeOutExpo(p);
+      const p = clamp01(localT / slot.duration);
+      const pop = p < 0.16 ? 0.6 + easeOutExpo(p / 0.16) * 0.65 : 1.25 - (p - 0.16) * 0.25;
       sprite.visible = true;
-      sprite.position.set(slot.x, slot.y + ease * 0.85, slot.z);
-      const popScale = slot.emphasize ? 1.25 + Math.sin(clamp01(p * 3.5) * Math.PI) * 0.25 : 1.0;
-      sprite.scale.set(2.2 * popScale, 0.58 * popScale, 1);
+      sprite.position.set(slot.x, slot.y + easeOutExpo(p) * 1.15, slot.z);
+      const baseW = slot.emphasize ? 2.65 : 2.05;
+      const baseH = slot.emphasize ? 0.75 : 0.58;
+      sprite.scale.set(baseW * pop, baseH * pop, 1);
       item.material.opacity = p < 0.72 ? 1 : 1 - (p - 0.72) / 0.28;
     }
-  }
+
+    void UP_AXIS;
+  });
 
   return (
     <group name="battle-vfx-layer">
-      {/* 6 道斩击弧光实例化为 1 次 DrawCall；8 面护盾同理 */}
-      <instancedMesh
-        ref={slashMeshRef}
-        args={[shared.slashGeo, shared.slashMat, SLASH_POOL_SIZE]}
-        frustumCulled={false}
-        renderOrder={12}
-        dispose={null}
-      />
-
-      {/* 16 枚扩散光环实例化为 1 次 DrawCall；32 枚立体光点实例化为 1 次 DrawCall */}
-      <instancedMesh
-        ref={ringMeshRef}
-        args={[shared.ringGeo, shared.ringMat, RING_POOL_SIZE]}
-        frustumCulled={false}
+      {/* 开源 three.quarks 高性能粒子批处理渲染器 */}
+      <primitive object={kit.quarksBatch} />
+      <primitive object={kit.quarksBurst.emitter} />
+      {/* 极坐标流场地面旋涡 */}
+      <mesh
+        ref={vortexRef}
+        visible={false}
+        geometry={kit.vortexGeo}
+        material={kit.vortexMat}
         renderOrder={11}
-        dispose={null}
-      />
-      <instancedMesh
-        ref={sparkMeshRef}
-        args={[shared.sparkGeo, shared.sparkMat, SPARK_POOL_SIZE]}
         frustumCulled={false}
-        renderOrder={13}
         dispose={null}
       />
 
-      <instancedMesh
-        ref={shieldMeshRef}
-        args={[shared.shieldGeo, shared.shieldMat, SHIELD_POOL_SIZE]}
+      {/* 地面 SDF 阵法印记 */}
+      <mesh
+        ref={sigilRef}
+        visible={false}
+        geometry={kit.sigilGeo}
+        material={kit.sigilMat}
+        rotation={[-Math.PI / 2, 0, 0]}
+        renderOrder={10}
         frustumCulled={false}
-        renderOrder={12}
         dispose={null}
       />
 
-      {shared.calloutItems.map((item, idx) => (
+      {/* 菲涅尔能量盾/治愈穹顶 */}
+      <mesh
+        ref={domeRef}
+        visible={false}
+        geometry={kit.domeGeo}
+        material={kit.domeMat}
+        renderOrder={14}
+        frustumCulled={false}
+        dispose={null}
+      />
+
+      {/* 书法能量刀气弧光池 */}
+      {kit.slashMats.map((mat, idx) => (
+        <mesh
+          key={`slash-${idx}`}
+          ref={(el) => {
+            slashRefs.current[idx] = el;
+          }}
+          visible={false}
+          geometry={kit.arcGeo}
+          material={mat}
+          renderOrder={15}
+          frustumCulled={false}
+          dispose={null}
+        />
+      ))}
+
+      {/* 贯通光束 + 螺旋枪气池 */}
+      {kit.beamMats.map((mat, idx) => (
+        <group key={`beam-${idx}`}>
+          <mesh
+            ref={(el) => {
+              beamCoreRefs.current[idx] = el;
+            }}
+            visible={false}
+            geometry={kit.beamGeo}
+            material={mat}
+            renderOrder={15}
+            frustumCulled={false}
+            dispose={null}
+          />
+          <mesh
+            ref={(el) => {
+              beamHelixRefs.current[idx] = el;
+            }}
+            visible={false}
+            geometry={kit.helixGeo}
+            material={mat}
+            renderOrder={16}
+            frustumCulled={false}
+            dispose={null}
+          />
+        </group>
+      ))}
+
+      {/* 天降神剑/陨星/业火/治愈光柱池 */}
+      {kit.pillarMats.map((mat, idx) => (
+        <mesh
+          key={`pillar-${idx}`}
+          ref={(el) => {
+            pillarRefs.current[idx] = el;
+          }}
+          visible={false}
+          geometry={kit.pillarGeo}
+          material={mat}
+          renderOrder={14}
+          frustumCulled={false}
+          dispose={null}
+        />
+      ))}
+
+      {/* 24fps 分形闪电链池 */}
+      {kit.lightnings.map((strip, idx) => (
+        <primitive key={`lightning-${idx}`} object={strip.mesh} renderOrder={17} />
+      ))}
+
+      {/* 晶碎/火星/花瓣实例化粒子池 */}
+      <instancedMesh
+        ref={shardMeshRef}
+        args={[kit.shardGeo, kit.shardMat, SHARD_POOL]}
+        renderOrder={18}
+        frustumCulled={false}
+        dispose={null}
+      />
+
+      {/* 战报悬浮飘字池 */}
+      {kit.calloutItems.map((item, idx) => (
         <sprite
           key={`callout-${idx}`}
           ref={(el) => {
@@ -919,7 +1562,7 @@ export function BattleVfxLayer({
           }}
           visible={false}
           material={item.material}
-          renderOrder={25}
+          renderOrder={30}
         />
       ))}
     </group>

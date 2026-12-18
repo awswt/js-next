@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "vite",
     "assets:heroes": "node scripts/build-hero-glb.mjs",
-    "prebuild": "node scripts/build-hero-glb.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -24,17 +23,20 @@
     "@react-three/fiber": "9.8.2",
     "@react-three/postprocessing": "3.2.2",
     "framer-motion": "15.0.3",
+    "howler": "^2.2.4",
     "lucide-react": "1.93.0",
     "postprocessing": "6.39.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.187.0",
+    "three.quarks": "^0.18.0",
     "zod": "4.6.7",
     "zustand": "5.1.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.6.11",
     "@tailwindcss/vite": "4.3.5",
+    "@types/howler": "^2.2.13",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@types/three": "0.187.0",

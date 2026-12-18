@@ -130,25 +130,35 @@ export function RecruitHallPanel() {
           {/* 立绘舞台 */}
           <div className="relative min-h-[300px] flex-1 overflow-hidden rounded-3xl border border-gold-300/25 bg-[radial-gradient(circle_at_50%_20%,rgba(92,110,220,0.55),rgba(14,20,44,0.96)_70%)]">
             <AnimatePresence mode="wait">
-              <motion.img
-                key={showcaseId}
-                src={
+              {(() => {
+                const showcaseUrl =
                   showcaseId === 'hero_main'
                     ? getHeroAvatarUrl(showcaseId)
-                    : getHeroPortraitUrlForTier(showcaseId, showcaseIndex % 2 === 0 ? 2 : 1)
-                }
-                onError={(event) => {
-                  const img = event.currentTarget;
-                  img.onerror = null;
-                  img.src = getHeroAvatarUrl(showcaseId);
-                }}
-                alt="聚贤馆武将立绘"
-                initial={{ opacity: 0, scale: 1.04 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.98 }}
-                transition={{ duration: 0.5 }}
-                className="absolute inset-0 h-full w-full object-contain object-bottom drop-shadow-[0_18px_40px_rgba(10,14,40,0.7)]"
-              />
+                    : getHeroPortraitUrlForTier(showcaseId, showcaseIndex % 2 === 0 ? 2 : 1);
+                if (!showcaseUrl) return null;
+                return (
+                  <motion.img
+                    key={showcaseId}
+                    src={showcaseUrl}
+                    onError={(event) => {
+                      const img = event.currentTarget;
+                      img.onerror = null;
+                      const fallback = getHeroAvatarUrl(showcaseId);
+                      if (fallback) {
+                        img.src = fallback;
+                      } else {
+                        img.style.display = 'none';
+                      }
+                    }}
+                    alt="聚贤馆武将立绘"
+                    initial={{ opacity: 0, scale: 1.04 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.98 }}
+                    transition={{ duration: 0.5 }}
+                    className="absolute inset-0 h-full w-full object-contain object-bottom drop-shadow-[0_18px_40px_rgba(10,14,40,0.7)]"
+                  />
+                );
+              })()}
             </AnimatePresence>
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-900 via-transparent to-transparent" />
             <div className="absolute left-4 top-4 max-w-[70%] space-y-1.5">
@@ -207,17 +217,34 @@ export function RecruitHallPanel() {
                       className={`relative overflow-hidden rounded-xl border p-1.5 text-center ${qualityTone(item.quality)}`}
                       data-testid="recruit-result"
                     >
-                      <div className="mx-auto h-14 w-14 overflow-hidden rounded-lg bg-ink-900/60">
-                        <img
-                          src={getHeroPortraitUrlForTier(item.templateId, 1)}
-                          onError={(event) => {
-                            const img = event.currentTarget;
-                            img.onerror = null;
-                            img.src = getHeroAvatarUrl(item.templateId);
-                          }}
-                          alt={item.name}
-                          className="h-full w-full object-cover object-top"
-                        />
+                      <div className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-lg bg-ink-900/60">
+                        {(() => {
+                          const resultPortrait = getHeroPortraitUrlForTier(item.templateId, 1);
+                          return resultPortrait ? (
+                            <img
+                              src={resultPortrait}
+                              onError={(event) => {
+                                const img = event.currentTarget;
+                                img.onerror = null;
+                                const fallback = getHeroAvatarUrl(item.templateId);
+                                if (fallback) {
+                                  img.src = fallback;
+                                } else {
+                                  img.style.display = 'none';
+                                }
+                              }}
+                              alt={item.name}
+                              className="h-full w-full object-cover object-top"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full flex-col items-center justify-center text-center">
+                              <span className="font-display text-lg font-black text-gold-200">
+                                {item.name.slice(0, 1)}
+                              </span>
+                              <span className="text-[8px] text-mist-300">排产中</span>
+                            </div>
+                          );
+                        })()}
                       </div>
                       <div className="mt-1 truncate text-[11px] font-bold">{item.name}</div>
                       <div className="text-[10px] opacity-80">

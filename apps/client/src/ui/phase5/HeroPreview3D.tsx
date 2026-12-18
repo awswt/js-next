@@ -3,20 +3,34 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { HeroState } from '@js/shared';
 
-/** 首批三渲二骨骼 GLB：仅云策 / 赵云 / 貂蝉，其余武将回退展示云策造型 */
-export const HERO_GLB_MAP: Record<string, string> = {
-  hero_main: 'yunce',
-  hero_zhaoyun: 'zhaoyun',
-  hero_diaochan: 'diaochan',
-};
+/** 已完成 15 骨绑骨与 PBR 贴图导出的武将模型清单（随 Phase 3 量产持续扩充） */
+export const BUILT_HERO_GLB_IDS: ReadonlySet<string> = new Set([
+  'hero_main',
+  'hero_zhaoyun',
+  'hero_zhugeliang',
+  'hero_guanyu',
+  'hero_diaochan',
+  'hero_lvbu',
+  'hero_sunshangxiang',
+  'hero_zhouyu',
+  'hero_caocao',
+  'hero_zhangfei',
+  'hero_huangzhong',
+  'hero_dianwei',
+  'hero_zhangliao',
+]);
 
-export function getHeroGlbSlug(templateId: string): string {
-  return HERO_GLB_MAP[templateId] ?? 'yunce';
+export function hasBuiltHeroGlb(heroId: string): boolean {
+  return BUILT_HERO_GLB_IDS.has(heroId);
 }
 
-/** 4 阶卡通渐变贴图：让 GLB 的 PBR 材质在预览里呈现三渲二明暗分层 */
+export function getHeroModelUrl(heroId: string): string {
+  return `/assets/models/heroes/${heroId}.glb`;
+}
+
+/** 4 阶卡通渐变贴图：在保留 PBR 贴图的前提下叠加三渲二明暗色阶 */
 function makeToonGradient(): THREE.DataTexture {
-  const data = new Uint8Array([70, 70, 70, 255, 140, 140, 140, 255, 205, 205, 205, 255, 255, 255, 255, 255]);
+  const data = new Uint8Array([95, 95, 95, 255, 160, 160, 160, 255, 215, 215, 215, 255, 255, 255, 255, 255]);
   const texture = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
   texture.minFilter = THREE.NearestFilter;
   texture.magFilter = THREE.NearestFilter;
@@ -29,12 +43,45 @@ function applyToonMaterial(root: THREE.Object3D, gradient: THREE.DataTexture): v
   root.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
     const source = Array.isArray(object.material) ? object.material[0] : object.material;
-    const color = source instanceof THREE.MeshStandardMaterial ? source.color.clone() : new THREE.Color(0xcccccc);
-    const toon = new THREE.MeshToonMaterial({ color, gradientMap: gradient });
+    const isStandard = source instanceof THREE.MeshStandardMaterial;
+    const map = isStandard ? source.map : null;
+    const color = map
+      ? new THREE.Color(0xffffff)
+      : isStandard
+        ? source.color.clone()
+        : new THREE.Color(0xcccccc);
+    const toon = new THREE.MeshToonMaterial({
+      color,
+      map,
+      gradientMap: gradient,
+      transparent: isStandard ? source.transparent : false,
+      alphaTest: isStandard ? source.alphaTest : 0,
+      side: isStandard ? source.side : THREE.FrontSide,
+    });
     object.material = toon;
-    if (source) source.dispose();
+    if (source) {
+      // 保留转移给 MeshToonMaterial 的主贴图引用，避免误释放
+      if (isStandard && map) {
+        source.map = null;
+      }
+      source.dispose();
+    }
     object.castShadow = true;
     object.frustumCulled = false;
+  });
+}
+
+function disposeObjectTree(root: THREE.Object3D): void {
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const item of materials) {
+      if ('map' in item && item.map instanceof THREE.Texture) {
+        item.map.dispose();
+      }
+      item.dispose();
+    }
+    object.geometry.dispose();
   });
 }
 
@@ -44,18 +91,32 @@ interface HeroPreview3DProps {
 
 export function HeroPreview3D({ hero }: HeroPreview3DProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const templateId = hero?.templateId ?? 'hero_main';
-  const slug = getHeroGlbSlug(templateId);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [fallbackNote, setFallbackNote] = useState(false);
-  const rotationRef = useRef({ y: 0.35, x: -0.08, targetY: 0.35, targetX: -0.08, zoom: 1, dragging: false, lastX: 0, lastY: 0 });
+  const heroId = hero?.templateId ?? 'hero_main';
+  const modelBuilt = hasBuiltHeroGlb(heroId);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'unbuilt' | 'error'>(
+    modelBuilt ? 'loading' : 'unbuilt',
+  );
+  const rotationRef = useRef({
+    y: 0.35,
+    x: -0.08,
+    targetY: 0.35,
+    targetX: -0.08,
+    zoom: 1,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+  });
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    if (!modelBuilt) {
+      setStatus('unbuilt');
+      return;
+    }
+
     let disposed = false;
     setStatus('loading');
-    setFallbackNote(!HERO_GLB_MAP[templateId]);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -108,13 +169,7 @@ export function HeroPreview3D({ hero }: HeroPreview3DProps) {
 
     const mount = (gltf: GLTF) => {
       if (disposed) {
-        gltf.scene.traverse((object) => {
-          if (object instanceof THREE.Mesh) {
-            const material = Array.isArray(object.material) ? object.material : [object.material];
-            material.forEach((item) => item.dispose());
-            object.geometry.dispose();
-          }
-        });
+        disposeObjectTree(gltf.scene);
         return;
       }
       modelRoot = gltf.scene;
@@ -131,9 +186,9 @@ export function HeroPreview3D({ hero }: HeroPreview3DProps) {
       pivot.add(modelRoot);
       mixer = new THREE.AnimationMixer(modelRoot);
       const clips = gltf.animations;
-        const firstClip = clips[0];
-        if (firstClip) {
-          const action = mixer.clipAction(firstClip);
+      const idleClip = clips.find((clip) => clip.name === 'idle') ?? clips[0];
+      if (idleClip) {
+        const action = mixer.clipAction(idleClip);
         action.setLoop(THREE.LoopRepeat, Infinity);
         action.play();
       }
@@ -141,7 +196,7 @@ export function HeroPreview3D({ hero }: HeroPreview3DProps) {
     };
 
     loader.load(
-      `/assets/models/heroes/${slug}.glb`,
+      getHeroModelUrl(heroId),
       mount,
       undefined,
       () => {
@@ -224,13 +279,7 @@ export function HeroPreview3D({ hero }: HeroPreview3DProps) {
       canvas.removeEventListener('wheel', onWheel);
       if (mixer) mixer.stopAllAction();
       mixer = null;
-      modelRoot?.traverse((object) => {
-        if (object instanceof THREE.Mesh) {
-          const material = Array.isArray(object.material) ? object.material : [object.material];
-          material.forEach((item) => item.dispose());
-          object.geometry.dispose();
-        }
-      });
+      if (modelRoot) disposeObjectTree(modelRoot);
       gradient.dispose();
       ring.geometry.dispose();
       (ring.material as THREE.Material).dispose();
@@ -239,7 +288,7 @@ export function HeroPreview3D({ hero }: HeroPreview3DProps) {
       renderer.dispose();
       if (canvas.parentElement === host) host.removeChild(canvas);
     };
-  }, [slug, templateId]);
+  }, [heroId, modelBuilt]);
 
   return (
     <div className="relative h-full w-full" data-testid="hero-preview-3d">
@@ -249,6 +298,16 @@ export function HeroPreview3D({ hero }: HeroPreview3DProps) {
           正在加载 3D 模型…
         </div>
       ) : null}
+      {status === 'unbuilt' ? (
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center">
+          <div className="rounded-full border border-gold-300/35 bg-ink-900/75 px-3 py-1 text-xs font-medium text-gold-100">
+            {hero?.name ?? heroId} · 3D 模型待制作
+          </div>
+          <div className="text-[11px] text-mist-300">
+            专属 15 骨高精模型排产中（不借用其他武将模型）
+          </div>
+        </div>
+      ) : null}
       {status === 'error' ? (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-rose-200">
           模型加载失败，请稍后重试
@@ -256,7 +315,7 @@ export function HeroPreview3D({ hero }: HeroPreview3DProps) {
       ) : null}
       {status === 'ready' ? (
         <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-gold-300/30 bg-ink-900/70 px-3 py-1 text-[11px] text-gold-100">
-          {hero?.name ?? '云策'} · {slug}.glb{fallbackNote ? '（首批模型暂未收录该武将，展示云策造型）' : ''}
+          {hero?.name ?? '云策'} · {heroId}.glb
         </div>
       ) : null}
     </div>

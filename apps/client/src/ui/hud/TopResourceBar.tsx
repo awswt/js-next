@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ShieldCheck, UserRound } from 'lucide-react';
+import { Shield, UserRound } from 'lucide-react';
 import { RESOURCE_KEYS, RESOURCE_LABELS } from '@js/shared';
 import type { ResourceKey } from '@js/shared';
 import { getHeroAvatarUrl } from '../../assets/hero-visuals';
 import { useAuthStore } from '../../stores/auth-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
-import { formatNumber } from '../../lib/format';
+import { formatCompactNumber, formatNumber } from '../../lib/format';
 import { RESOURCE_ICONS, RESOURCE_TONES } from '../lib/resource-visuals';
 import { FOCUS_RING } from '../lib/styles';
 
 const MAIN_HERO_AVATAR = getHeroAvatarUrl('hero_main');
 
-function ResourceItem({
+function ResourceCell({
   resourceKey,
   value,
   maxValue,
@@ -26,50 +26,54 @@ function ResourceItem({
 }) {
   const previousRef = useRef(value);
   const [pulseId, setPulseId] = useState(0);
-  const [rising, setRising] = useState(true);
 
   useEffect(() => {
     if (previousRef.current === value) return;
-    setRising(value > previousRef.current);
     previousRef.current = value;
     setPulseId((id) => id + 1);
   }, [value]);
 
   const Icon = RESOURCE_ICONS[resourceKey];
   const tone = RESOURCE_TONES[resourceKey];
-  const displayValue = syncing
-    ? '…'
-    : resourceKey === 'stamina'
+  const label = RESOURCE_LABELS[resourceKey];
+  const fullValue =
+    resourceKey === 'stamina'
       ? `${formatNumber(value)}/${formatNumber(maxValue ?? 0)}`
       : formatNumber(value);
+  const compactValue = syncing
+    ? '…'
+    : resourceKey === 'stamina'
+      ? `${value}/${maxValue ?? 0}`
+      : value >= 10000
+        ? formatCompactNumber(value)
+        : formatNumber(value);
 
   return (
-    <div className="relative flex min-h-[38px] shrink-0 items-center gap-1.5 overflow-hidden rounded-full border border-gold-200/28 bg-ink-950/48 px-2.5 py-1 backdrop-blur-md shadow-[0_4px_14px_rgba(12,24,48,0.2)] sm:gap-2 sm:px-3">
+    <div
+      title={`${label}：${fullValue}`}
+      aria-label={`${label} ${fullValue}`}
+      className="relative flex items-center gap-1 px-1.5 py-0.5 sm:gap-1.5 sm:px-2.5"
+    >
       {pulseId > 0 ? (
         <motion.span
           key={pulseId}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_50%_30%,rgba(248,225,164,0.58),transparent_72%)]"
-          initial={{ opacity: 0.95, scale: 1.04 }}
-          animate={{ opacity: 0, scale: 1.16 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          className="pointer-events-none absolute inset-0 bg-gold-300/20"
+          initial={{ opacity: 0.9 }}
+          animate={{ opacity: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
         />
       ) : null}
-      <Icon size={14} strokeWidth={2} aria-hidden="true" className={`relative shrink-0 ${tone}`} />
-      <span className="relative min-w-0">
-        <span className="block text-[10px] leading-none text-mist-300/80">
-          {RESOURCE_LABELS[resourceKey]}
-        </span>
-        <motion.span
-          key={pulseId}
-          className="tabular mt-0.5 block whitespace-nowrap text-xs font-semibold leading-none text-mist-100"
-          initial={pulseId > 0 ? { scale: 1.2, y: rising ? -1.5 : 1.5 } : false}
-          animate={{ scale: 1, y: 0 }}
-          transition={{ type: 'spring', stiffness: 520, damping: 20 }}
-        >
-          {displayValue}
-        </motion.span>
-      </span>
+      <Icon size={12} strokeWidth={2.2} aria-hidden="true" className={`relative shrink-0 ${tone}`} />
+      <motion.span
+        key={pulseId}
+        className="tabular relative whitespace-nowrap text-[11px] font-bold leading-none text-mist-100 sm:text-xs"
+        initial={pulseId > 0 ? { scale: 1.15 } : false}
+        animate={{ scale: 1 }}
+        transition={{ type: 'spring', stiffness: 480, damping: 22 }}
+      >
+        {compactValue}
+      </motion.span>
     </div>
   );
 }
@@ -86,28 +90,27 @@ export function TopResourceBar({ className = '' }: { className?: string }) {
   const displayName = player?.name ?? '未入籍';
   const firstChar = player?.name.trim().charAt(0) || '将';
   const subline = player
-    ? `战力 ${formatNumber(player.combatPower)}`
+    ? formatNumber(player.combatPower)
     : syncing
-      ? '云城同步中…'
-      : '点击入籍';
+      ? '同步中…'
+      : '点击登录';
 
   return (
-    <div
-      className={`pointer-events-none flex min-w-0 flex-1 items-center gap-1 sm:gap-1.5 ${className}`}
-    >
+    <div className={`pointer-events-none flex min-w-0 flex-1 items-center justify-between gap-2 ${className}`}>
+      {/* 左上主公铭牌：紧凑手游比例（高 36px） */}
       <button
         type="button"
         onClick={() => openModal({ type: 'auth' })}
         aria-label={
           player
-            ? `账号与服务器设置：${player.name}，等级 ${player.level}，${subline}`
+            ? `账号与服务器设置：${player.name}，等级 ${player.level}，战力 ${subline}`
             : '未入籍，点击入籍或登录'
         }
-        title="账号 / 服务器设置"
-        className={`pointer-events-auto flex min-h-[50px] shrink-0 items-center gap-2 rounded-full border border-gold-200/42 bg-ink-950/48 py-1 pl-1.5 pr-3.5 text-left backdrop-blur-md shadow-[0_6px_20px_rgba(12,24,48,0.22)] transition-[background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold-200/75 hover:bg-ink-900/62 active:scale-[0.97] ${FOCUS_RING}`}
+        title="账号与服务器设置"
+        className={`game-glass pointer-events-auto flex h-9 shrink-0 items-center gap-1.5 rounded-lg py-0.5 pl-1 pr-2.5 text-left transition-[border-color,transform] duration-150 hover:border-gold-200/70 active:scale-[0.97] sm:h-10 sm:gap-2 sm:pr-3 ${FOCUS_RING}`}
       >
-        <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-gold-200/90 bg-ink-800 text-gold-200 shadow-[0_0_0_2px_rgba(242,213,143,0.22),0_4px_12px_rgba(12,24,48,0.36)] sm:h-11 sm:w-11">
-          {!avatarFailed ? (
+        <span className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-gold-300/80 bg-ink-800 text-gold-200 sm:h-8 sm:w-8">
+          {!avatarFailed && MAIN_HERO_AVATAR ? (
             <img
               src={MAIN_HERO_AVATAR}
               alt=""
@@ -116,47 +119,40 @@ export function TopResourceBar({ className = '' }: { className?: string }) {
               className="h-full w-full object-cover object-top"
             />
           ) : player ? (
-            <span className="font-display text-base font-semibold sm:text-lg">{firstChar}</span>
+            <span className="font-display text-xs font-bold">{firstChar}</span>
           ) : (
-            <UserRound size={18} strokeWidth={1.8} aria-hidden="true" />
+            <UserRound size={15} strokeWidth={1.8} aria-hidden="true" />
           )}
-        </span>
-        <span className="min-w-0">
-          <span className="flex items-center gap-1.5">
-            <span
-              className={`max-w-[82px] truncate font-display text-xs font-semibold leading-tight tracking-wide sm:max-w-[132px] sm:text-sm ${
-                player ? 'text-mist-100' : 'text-mist-300'
-              }`}
-            >
-              {displayName}
+          {player ? (
+            <span className="tabular absolute bottom-0 right-0 rounded-tl bg-ink-950/90 px-1 text-[8px] font-bold leading-tight text-gold-300">
+              {player.level}
             </span>
-            {player ? (
-              <span className="tabular text-[11px] font-semibold leading-none text-gold-300">
-                Lv.{player.level}
-              </span>
-            ) : null}
+          ) : null}
+        </span>
+
+        <span className="min-w-0">
+          <span
+            className={`block max-w-[78px] truncate font-display text-[11px] font-bold leading-tight tracking-wide sm:max-w-[120px] sm:text-xs ${
+              player ? 'text-mist-100' : 'text-mist-300'
+            }`}
+          >
+            {displayName}
           </span>
-          <span className="mt-1 flex items-center gap-1 text-[11px] leading-none text-mist-300/90">
-            {player ? (
-              <ShieldCheck
-                size={12}
-                strokeWidth={2}
-                aria-hidden="true"
-                className="shrink-0 text-gold-300"
-              />
-            ) : null}
-            <span className="tabular whitespace-nowrap">{subline}</span>
+          <span className="mt-0.5 flex items-center gap-0.5 text-[10px] leading-none text-gold-200/95">
+            {player ? <Shield size={10} strokeWidth={2.2} aria-hidden="true" className="shrink-0 text-gold-300" /> : null}
+            <span className="tabular whitespace-nowrap font-semibold">{subline}</span>
           </span>
         </span>
       </button>
 
+      {/* 顶部合并单条资源栏：不分散、不肥大、一眼看清 */}
       <div
-        className="flex min-w-0 flex-1 items-center gap-1 sm:gap-1.5"
+        className="game-glass pointer-events-auto flex h-7 shrink-0 items-center divide-x divide-gold-300/20 overflow-hidden rounded-md sm:h-8"
         role="group"
         aria-label="资源概览"
       >
         {RESOURCE_KEYS.map((key) => (
-          <ResourceItem
+          <ResourceCell
             key={key}
             resourceKey={key}
             value={player ? player[key] : 0}
