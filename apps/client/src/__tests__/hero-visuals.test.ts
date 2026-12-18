@@ -5,7 +5,8 @@ import type { HeroState } from '@js/shared';
 import {
   ASCENSION_TIERS,
   HERO_VISUAL_CATALOG,
-  TRANSITION_13_ART_IDS,
+  PRODUCED_CUTIN_ART_IDS,
+  PRODUCED_TIERED_ART_IDS,
   buildHeroDisplayList,
   getFactionTheme,
   getHeroAvatarUrl,
@@ -102,44 +103,49 @@ describe('hero-visuals (F-01 & F-02 anti-borrowing)', () => {
     }
   });
 
-  it('全量 395 名武将零跨武将立绘/头像/特写借图，未落盘武将严格返回 null', () => {
+  it('全量 395 名武将零跨武将立绘/头像/特写借图，未知武将严格返回 null', () => {
     const seenPortraits = new Set<string>();
     const seenAvatars = new Set<string>();
     const seenCutins = new Set<string>();
     let producedCount = 0;
-    let unproducedCount = 0;
+    let cutinCount = 0;
 
     for (const entry of HERO_VISUAL_CATALOG) {
       const portrait = getHeroPortraitUrl(entry.templateId);
       const avatar = getHeroAvatarUrl(entry.templateId);
       const cutin = getHeroCutinUrl(entry.templateId);
 
-      if (TRANSITION_13_ART_IDS.has(entry.templateId)) {
-        producedCount += 1;
-        expect(entry.hasPortrait).toBe(true);
-        expect(portrait).toBe(`/anime-heroes/portraits/${entry.templateId}.webp`);
-        expect(avatar).toBe(`/anime-heroes/avatars/${entry.templateId}.webp`);
+      expect(PRODUCED_TIERED_ART_IDS.has(entry.templateId)).toBe(true);
+      producedCount += 1;
+      expect(entry.hasPortrait).toBe(true);
+      expect(portrait).toBe(`/anime-heroes/portraits/${entry.templateId}_t1.webp`);
+      expect(getHeroPortraitUrlForTier(entry.templateId, 1)).toBe(
+        `/anime-heroes/portraits/${entry.templateId}_t1.webp`,
+      );
+      expect(getHeroPortraitUrlForTier(entry.templateId, 2)).toBe(
+        `/anime-heroes/portraits/${entry.templateId}_t2.webp`,
+      );
+      expect(getHeroPortraitUrlForTier(entry.templateId, 3)).toBe(
+        `/anime-heroes/portraits/${entry.templateId}_t3.webp`,
+      );
+      expect(avatar).toBe(`/anime-heroes/avatars/${entry.templateId}.webp`);
+      expect(seenPortraits.has(portrait!)).toBe(false);
+      expect(seenAvatars.has(avatar!)).toBe(false);
+      seenPortraits.add(portrait!);
+      seenAvatars.add(avatar!);
+
+      if (PRODUCED_CUTIN_ART_IDS.has(entry.templateId)) {
+        cutinCount += 1;
         expect(cutin).toBe(`/anime-heroes/cutins/${entry.templateId}.webp`);
-        expect(seenPortraits.has(portrait!)).toBe(false);
-        expect(seenAvatars.has(avatar!)).toBe(false);
         expect(seenCutins.has(cutin!)).toBe(false);
-        seenPortraits.add(portrait!);
-        seenAvatars.add(avatar!);
         seenCutins.add(cutin!);
       } else {
-        unproducedCount += 1;
-        expect(entry.hasPortrait).toBe(false);
-        expect(portrait).toBeNull();
-        expect(avatar).toBeNull();
         expect(cutin).toBeNull();
-        expect(getHeroPortraitUrlForTier(entry.templateId, 1)).toBeNull();
-        expect(getHeroPortraitUrlForTier(entry.templateId, 2)).toBeNull();
-        expect(getHeroPortraitUrlForTier(entry.templateId, 3)).toBeNull();
       }
     }
 
-    expect(producedCount).toBe(13);
-    expect(unproducedCount).toBe(382);
+    expect(producedCount).toBe(395);
+    expect(cutinCount).toBe(70);
     // 未知 ID 严禁回退 hero_main
     expect(getHeroPortraitUrl('unknown_id')).toBeNull();
     expect(getHeroAvatarUrl('unknown_id')).toBeNull();
@@ -211,16 +217,16 @@ describe('hero-visuals (F-01 & F-02 anti-borrowing)', () => {
     expect(list[0]?.templateId).toBe('hero_main');
     expect(list[0]?.owned).toBe(true);
     expect(list[0]?.level).toBe(20);
-    expect(list[0]?.portraitUrl).toBe('/anime-heroes/portraits/hero_main.webp');
+    expect(list[0]?.portraitUrl).toBe('/anime-heroes/portraits/hero_main_t1.webp');
 
     const nezha = list.find((item) => item.templateId === 'hero_gen_2');
     expect(nezha).toBeDefined();
     expect(nezha?.owned).toBe(true);
     expect(nezha?.level).toBe(22);
     expect(nezha?.catalog.name).toBe('哪吒');
-    expect(nezha?.hasPortrait).toBe(false);
-    expect(nezha?.portraitUrl).toBeNull();
-    expect(nezha?.avatarUrl).toBeNull();
+    expect(nezha?.hasPortrait).toBe(true);
+    expect(nezha?.portraitUrl).toBe('/anime-heroes/portraits/hero_gen_2_t1.webp');
+    expect(nezha?.avatarUrl).toBe('/anime-heroes/avatars/hero_gen_2.webp');
 
     const custom = list.find((item) => item.templateId === 'hero_custom_999');
     expect(custom?.owned).toBe(true);
@@ -243,7 +249,7 @@ describe('hero-visuals (F-01 & F-02 anti-borrowing)', () => {
     expect(getUnlockedAscensionTier(1)).toBe(1);
     expect(getUnlockedAscensionTier(3)).toBe(2);
     expect(getUnlockedAscensionTier(5)).toBe(3);
-    expect(getHeroPortraitUrlForTier('hero_diaochan', 1)).toBe('/anime-heroes/portraits/hero_diaochan.webp');
+    expect(getHeroPortraitUrlForTier('hero_diaochan', 1)).toBe('/anime-heroes/portraits/hero_diaochan_t1.webp');
     expect(getHeroPortraitUrlForTier('hero_diaochan', 2)).toBe('/anime-heroes/portraits/hero_diaochan_t2.webp');
     expect(getHeroPortraitUrlForTier('hero_diaochan', 3)).toBe('/anime-heroes/portraits/hero_diaochan_t3.webp');
   });

@@ -214,29 +214,26 @@ export interface HeroVisualCatalogEntry {
 }
 
 /**
- * 13 位过渡期已落盘旧命名 `<heroId>.webp` 资产集合（作为 `_t1` 过渡别名，不改现存文件名）。
+ * 早期 13 核心试点过渡集合（Phase 2 全量 395 武将三阶立绘落盘后已由 PRODUCED_TIERED_ART_IDS 全面取代）。
  */
-export const TRANSITION_13_ART_IDS: ReadonlySet<string> = new Set([
-  'hero_main',
-  'hero_zhaoyun',
-  'hero_zhugeliang',
-  'hero_guanyu',
-  'hero_diaochan',
-  'hero_lvbu',
-  'hero_sunshangxiang',
-  'hero_zhouyu',
-  'hero_caocao',
-  'hero_zhangfei',
-  'hero_huangzhong',
-  'hero_dianwei',
-  'hero_zhangliao',
-]);
+export const TRANSITION_13_ART_IDS: ReadonlySet<string> = new Set([]);
 
 /**
- * 新产线按 `<heroId>_t1.webp` / `_t2.webp` / `_t3.webp` 规范落盘的专属立绘集合。
- * 随 Phase 2 产线批次验收通过后逐批登记，严禁登记未落盘或跨武将资产。
+ * 全量 395 位武将新产线三阶立绘 (`_t1/_t2/_t3.webp`) 与 1:1 头像 (`avatars/<heroId>.webp`) 落盘集合。
+ * 由 hero-design-cards.generated.json 权威键驱动，严禁跨武将借图。
  */
-export const PRODUCED_TIERED_ART_IDS: ReadonlySet<string> = new Set<string>([]);
+export const PRODUCED_TIERED_ART_IDS: ReadonlySet<string> = new Set<string>(
+  Object.keys(HERO_DESIGN_CARDS_RAW),
+);
+
+/**
+ * RED / GOD 70 位高阶武将宽屏必杀 Cut-in (`cutins/<heroId>.webp`) 落盘集合。
+ */
+export const PRODUCED_CUTIN_ART_IDS: ReadonlySet<string> = new Set<string>(
+  Object.entries(HERO_DESIGN_CARDS_RAW as Record<string, { quality: string }>)
+    .filter(([, card]) => card.quality === 'RED' || card.quality === 'GOD')
+    .map(([id]) => id),
+);
 
 const CORE_OVERRIDES: Record<string, { weaponLabel: string; quote: string }> = {
   hero_main: { weaponLabel: '琉璃星穹剑', quote: '云海万千，皆归剑下星芒。' },
@@ -364,24 +361,15 @@ export function getHeroPortraitUrl(templateId: string): string | null {
   if (PRODUCED_TIERED_ART_IDS.has(templateId)) {
     return `/anime-heroes/portraits/${templateId}_t1.webp`;
   }
-  if (TRANSITION_13_ART_IDS.has(templateId)) {
-    return `/anime-heroes/portraits/${templateId}.webp`;
-  }
   return null;
 }
 
 /**
- * 返回武将指定突破阶位立绘路径；
- * - 新产线武将：`<heroId>_t1.webp` / `_t2.webp` / `_t3.webp`
- * - 13 位过渡武将：`tier === 1` 返回 `<heroId>.webp` 过渡别名，`tier === 2/3` 返回 `<heroId>_t2/t3.webp`
- * - 未落盘武将：严格返回 `null`
+ * 返回武将指定突破阶位立绘路径：`<heroId>_t1.webp` / `_t2.webp` / `_t3.webp`；
+ * 未落盘武将严格返回 `null`。
  */
 export function getHeroPortraitUrlForTier(templateId: string, tier: AscensionTier): string | null {
   if (PRODUCED_TIERED_ART_IDS.has(templateId)) {
-    return `/anime-heroes/portraits/${templateId}_t${tier}.webp`;
-  }
-  if (TRANSITION_13_ART_IDS.has(templateId)) {
-    if (tier === 1) return `/anime-heroes/portraits/${templateId}.webp`;
     return `/anime-heroes/portraits/${templateId}_t${tier}.webp`;
   }
   return null;
@@ -390,20 +378,14 @@ export function getHeroPortraitUrlForTier(templateId: string, tier: AscensionTie
 /** 返回武将专属 1:1 头像路径；未落盘武将严格返回 `null` */
 export function getHeroAvatarUrl(templateId: string): string | null {
   if (PRODUCED_TIERED_ART_IDS.has(templateId)) {
-    return `/anime-heroes/avatars/${templateId}_t1.webp`;
-  }
-  if (TRANSITION_13_ART_IDS.has(templateId)) {
     return `/anime-heroes/avatars/${templateId}.webp`;
   }
   return null;
 }
 
-/** 返回武将专属宽屏大招特写横幅路径；未落盘武将严格返回 `null` */
+/** 返回 RED/GOD 武将专属宽屏大招特写横幅路径；非 RED/GOD 或未落盘武将严格返回 `null` */
 export function getHeroCutinUrl(templateId: string): string | null {
-  if (PRODUCED_TIERED_ART_IDS.has(templateId)) {
-    return `/anime-heroes/cutins/${templateId}_t1.webp`;
-  }
-  if (TRANSITION_13_ART_IDS.has(templateId)) {
+  if (PRODUCED_CUTIN_ART_IDS.has(templateId)) {
     return `/anime-heroes/cutins/${templateId}.webp`;
   }
   return null;
