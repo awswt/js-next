@@ -2,6 +2,27 @@
   "name": "js-next",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "description": "Modern 3D full-stack TypeScript remake tribute featuring a React 19 + Three.js (R3F) client, authoritative Fastify + WebSocket server, deterministic 3x3 battle engine, and Capacitor 7 Android support.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/awswt/js-next.git"
+  },
+  "homepage": "https://github.com/awswt/js-next#readme",
+  "bugs": {
+    "url": "https://github.com/awswt/js-next/issues"
+  },
+  "keywords": [
+    "threejs",
+    "react-three-fiber",
+    "typescript",
+    "monorepo",
+    "fastify",
+    "websocket",
+    "capacitor",
+    "turn-based-rpg",
+    "webgl"
+  ],
   "packageManager": "pnpm@11.25.0",
   "engines": {
     "node": ">=22"

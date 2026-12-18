@@ -23,10 +23,10 @@ coverage/
 npm-debug.log*
 pnpm-debug.log*
 
-# --- 3. 内部说明文档与代理笔记（仅保留仓库根目录 README.md） ---
-*.md
-!README.md
-docs/
+# --- 3. 开源与工程文档放行；隔离本地代理与私有笔记 ---
+!*.md
+!docs/
+!docs/**
 notes/
 .agents/
 .claude/

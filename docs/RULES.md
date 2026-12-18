@@ -1,0 +1,61 @@
+# RULES.md — 工程规范、架构红线与合规准则
+
+本文件为《将神》现代重制项目的强制性规则，所有人类开发者与 AI 代理（Gemini / Antigravity）均须严格遵守。
+
+---
+
+## 1. 合法性与个人纪念边界
+
+1. **严格限定个人学习与纪念用途**：本项目仅用于个人技术研究、经典游戏机制复刻与怀旧体验，**禁止**任何形式的商业化发行、收费充值系统接入、公网私服运营或对外分发原版受版权保护的美术/音频资源包。
+2. **原始资产隔离与开源边界**：从原版 APK 提取的原始文件统一存放于 `raw_assets/`，解析产生的中间数据存放在 `data/tables/extracted/`；两者均严格纳入 `.gitignore`，绝不入库或对外分发。Git 开源仓库仅托管自主编写的源代码、脱敏示例配置、工程文档（`docs/`）以及经 Git LFS 托管的自制/AI 重绘衍生游戏资产。
+3. **无充值逻辑**：原版中的「充值活动」「VIP 付费解锁」在复刻版中统一改造为**纯游戏内免费成就/进度解锁**（保留 UI 怀旧感，移除所有支付 SDK 与氪金门槛）。
+
+---
+
+## 2. 架构与核心设计红线
+
+1. **前后端统一语言（TypeScript Strict）**：
+   - `apps/client`、`apps/server`、`packages/shared` 全部启用 `"strict": true`、`noUncheckedIndexedAccess: true`，禁止滥用 `any`（必要时须用 `unknown` + Zod 校验）。
+2. **单一数据源（Single Source of Truth）**：
+   - 所有协议 DTO、枚举（阵营、兵种、技能类型、建筑类型、品质）、数值常量与战斗公式必须定义在 `packages/shared`，严禁在前端和后端各写一份重复逻辑。
+3. **服务端权威（Server-Authoritative）**：
+   - 资源增减（铜钱、金币、灵气、粮草）、建筑升级、武将招募、装备强化、战斗胜负与掉落**全部由服务端计算并落库**。
+   - 战斗采用**确定性伪随机数（Seeded PRNG）**在服务端演算生成 `BattleReport`，客户端负责 3D 演绎回放，彻底杜绝状态不同步。
+4. **数据驱动（Data-Driven）**：
+   - 武将、技能、关卡、建筑、星灵、装备数据全部来自 `data/tables/*.json`（由原版 `db_template` 解析或标准化生成），**严禁把具体武将数值硬编码在业务代码里**。
+5. **零运维本地存档**：
+   - 服务端默认使用 SQLite（WAL 模式）+ Drizzle ORM，数据文件存放在 `apps/server/data/jiangshen.db`，支持一键导出/导入 JSON 存档备份，防止开发期重置丢失进度。
+
+---
+
+## 3. 代码质量与工程习惯
+
+- **文件与模块粒度**：单个源码文件尽量不超过 400 行；3D 渲染组件、UI 面板、状态 Store、API 路由严格分层，不把业务逻辑写进 React JSX 里。
+- **错误处理**：
+  - 后端所有 REST/WebSocket 请求必须经过 Zod 入参校验，返回统一错误码格式 `{ code, message, details? }`。
+  - 前端全局捕获网络断开、3D 模型加载失败（自动回退到几何占位体 + 提示，绝不白屏崩溃）。
+- **命名规范**：
+  - 目录/普通文件：`kebab-case`（如 `battle-engine.ts`）
+  - React 组件：`PascalCase`（如 `FormationGrid.tsx`）
+  - 常量/枚举：`UPPER_SNAKE_CASE`
+  - 业务领域术语中英对照统一（见 `DESIGN.md` 附录）。
+- **资源性能规范**：
+  - 贴图优先转为 `.webp`（带 alpha 通道）或 `.png`，3D 模型统一为 `.glb`（Draco/Meshopt 压缩可选），确保浏览器首屏加载 < 3 秒、战斗稳定 60 FPS。
+
+---
+
+## 4. 测试与验收门禁
+
+1. **战斗引擎必测**：`packages/shared` 的九宫格站位目标选择、怒气积攒/释放、伤害/暴击/格挡/闪避、Buff/Debuff、胜负判定必须具备高覆盖率单元测试（Vitest），且同一输入 + 同一 Seed 多次运行结果 100% 一致。
+2. **服务端核心流必测**：建号 → 领地收菜/升级建筑 → 布阵 → 发起征战 → 结算发奖 → 存档持久化，需有自动化集成测试。
+3. **禁止“盲改盲交”**：每次改动后必须执行对应包的类型检查与测试命令，确认通过后再提交。
+
+---
+
+## 5. Git 与目录管理规范
+
+- **代码仓库路径**：所有源码、开源文档与提交统一在 `E:\google\workspace\js\js-next`（`https://github.com/awswt/js-next`，已于 2026-12-19 设为 Public 开源）进行；原始资产 `raw_assets/` 物理隔离在父目录 `E:\google\workspace\js\raw_assets\`，绝不进入仓库。
+- **文档与 LFS 托管**：项目全部非逆向资产类文档统一同步在 `js-next/docs/` 并随仓库提交；客户端生产衍生美术/音频资产（`apps/client/public/assets/` 与 `anime-heroes/`）经 Git LFS 托管。
+- 提交信息遵循 Conventional Commits：`feat:`、`fix:`、`docs:`、`refactor:`、`test:`、`chore:`。
+- 严禁提交以下内容：`node_modules/`、`dist/`、`raw_assets/`、`data/tables/extracted/`、`apps/server/data/*.db*`、`.env`、签名密钥（`*.keystore` / `*.jks` / `keystore.properties`）以及本地代理笔记目录（`.agents/` / `.claude/` / `.dsh/` / `.gemini/`）。
+- 对模拟器内原版游戏只做**只读提取**，绝不向模拟器推送修改包或清理其游戏数据。
