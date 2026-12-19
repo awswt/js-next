@@ -7,6 +7,7 @@
  */
 import { z } from 'zod';
 import {
+  BUILDING_EFFECT_KINDS,
   BUILDING_TYPES,
   CITY_EVENT_STATUSES,
   CITY_EVENT_TYPES,
@@ -159,6 +160,12 @@ export const PlayerProfileSchema = z.object({
 });
 export type PlayerProfile = z.infer<typeof PlayerProfileSchema>;
 
+export const BuildingEffectSchema = z.object({
+  kind: z.enum(BUILDING_EFFECT_KINDS),
+  value: z.number(),
+});
+export type BuildingEffect = z.infer<typeof BuildingEffectSchema>;
+
 export const BuildingStateSchema = z.object({
   id: z.number().int().positive(),
   buildingType: BuildingTypeSchema,
@@ -169,13 +176,16 @@ export const BuildingStateSchema = z.object({
   productionPerHour: z.record(z.string(), z.number()),
   /** 惰性结算后的待领取产量（封顶 12 小时） */
   pendingProduction: z.record(z.string(), z.number().int().min(0)),
+  /** 当前等级生效的建筑效果 */
+  effects: z.array(BuildingEffectSchema).default([]),
   isUpgrading: z.boolean(),
-  /** 下一级所需铜钱与时间；已满级为 null */
+  /** 下一级所需铜钱、时间与升级后效果；已满级为 null */
   nextUpgrade: z
     .object({
       level: z.number().int().positive(),
       copperCost: z.number().int().min(0),
       timeSec: z.number().int().min(0),
+      effects: z.array(BuildingEffectSchema).default([]),
     })
     .nullable(),
 });

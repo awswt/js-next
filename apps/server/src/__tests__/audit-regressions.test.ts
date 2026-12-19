@@ -558,4 +558,104 @@ describe('Phase 2 审计回归（真实 SQLite）', () => {
       await removeTempDir(dir, 5_000);
     }
   }, 15_000);
+
+  it('主城功能建筑：返回当前与下级 effects（过滤 UNLOCK_FEATURE）且铁匠铺 EQUIP_ENHANCE_PCT 实际提升强化装备属性', async () => {
+    const auth = await newGuest();
+    const initial = await getState(auth.token);
+
+    const barracks = initial.buildings.find((b) => b.buildingType === 'BARRACKS')!;
+    const forge = initial.buildings.find((b) => b.buildingType === 'FORGE')!;
+    const recruit = initial.buildings.find((b) => b.buildingType === 'RECRUIT_HALL')!;
+
+    expect(barracks.effects).toEqual(
+      expect.arrayContaining([
+        { kind: 'ARMY_ATK_PCT', value: 15 },
+        { kind: 'ARMY_DEF_PCT', value: 12 },
+        { kind: 'ARMY_HP_PCT', value: 12 },
+      ]),
+    );
+    expect(barracks.nextUpgrade?.effects).toEqual(
+      expect.arrayContaining([
+        { kind: 'ARMY_ATK_PCT', value: 20 },
+        { kind: 'ARMY_DEF_PCT', value: 17 },
+        { kind: 'ARMY_HP_PCT', value: 17 },
+      ]),
+    );
+
+    expect(forge.effects).toEqual(
+      expect.arrayContaining([
+        { kind: 'EQUIP_ENHANCE_CAP', value: 2 },
+        { kind: 'EQUIP_ENHANCE_PCT', value: 5 },
+      ]),
+    );
+    expect(forge.nextUpgrade?.effects).toEqual(
+      expect.arrayContaining([
+        { kind: 'EQUIP_ENHANCE_CAP', value: 4 },
+        { kind: 'EQUIP_ENHANCE_PCT', value: 10 },
+      ]),
+    );
+    expect(forge.effects.some((e) => e.kind === 'UNLOCK_FEATURE')).toBe(false);
+    expect(recruit.effects).toEqual([{ kind: 'RECRUIT_DISCOUNT_PCT', value: 3 }]);
+    expect(recruit.nextUpgrade?.effects).toEqual([{ kind: 'RECRUIT_DISCOUNT_PCT', value: 6 }]);
+
+    // 装备一把武器并强化到 +2，对比铁匠铺 Lv.1 与升级到 Lv.2 后主角攻击力与装备评分均提升
+    const equipListRes = await call(env.app, 'GET', '/api/v1/equipment', { token: auth.token });
+    expect(equipListRes.status).toBe(200);
+    const instances = (equipListRes.body as { instances: Array<{ id: string; slot: string; powerScore: number }> }).instances;
+    const weapon = instances.find((item) => item.slot === 'WEAPON') ?? instances[0]!;
+    const mainHero = initial.heroes.find((h) => h.isMainHero)!;
+
+    await call(env.app, 'POST', '/api/v1/equipment/equip', {
+      token: auth.token,
+      body: { heroId: mainHero.id, equipmentId: weapon.id },
+    });
+    await call(env.app, 'POST', '/api/v1/equipment/enhance', {
+      token: auth.token,
+      body: { equipmentId: weapon.id },
+    });
+    await call(env.app, 'POST', '/api/v1/equipment/enhance', {
+      token: auth.token,
+      body: { equipmentId: weapon.id },
+    });
+
+    const beforeForgeUpgrade = await getState(auth.token);
+    const heroBefore = beforeForgeUpgrade.heroes.find((h) => h.id === mainHero.id)!;
+    const equipBefore = (
+      (await call(env.app, 'GET', '/api/v1/equipment', { token: auth.token })).body as {
+        instances: Array<{ id: string; powerScore: number }>;
+      }
+    ).instances.find((item) => item.id === weapon.id)!;
+
+    // 挂机收菜补充铜钱后，升级主殿到 Lv.2（解锁其它建筑 Lv.2），再升级铁匠铺到 Lv.2（EQUIP_ENHANCE_PCT 5% -> 10%）
+    env.clock.advance(10 * HOUR);
+    await call(env.app, 'POST', '/api/v1/capital/buildings/collect', {
+      token: auth.token,
+      body: {},
+    });
+    const mainUp = await call(env.app, 'POST', '/api/v1/capital/buildings/MAIN_HALL/upgrade', {
+      token: auth.token,
+      body: {},
+    });
+    expect(mainUp.status).toBe(200);
+    env.clock.advance(5 * 60_000);
+    await getState(auth.token);
+
+    const forgeUp = await call(env.app, 'POST', '/api/v1/capital/buildings/FORGE/upgrade', {
+      token: auth.token,
+      body: {},
+    });
+    expect(forgeUp.status).toBe(200);
+    env.clock.advance(5 * 60_000);
+
+    const afterForgeUpgrade = await getState(auth.token);
+    const heroAfter = afterForgeUpgrade.heroes.find((h) => h.id === mainHero.id)!;
+    const equipAfter = (
+      (await call(env.app, 'GET', '/api/v1/equipment', { token: auth.token })).body as {
+        instances: Array<{ id: string; powerScore: number }>;
+      }
+    ).instances.find((item) => item.id === weapon.id)!;
+
+    expect(heroAfter.stats.atk).toBeGreaterThan(heroBefore.stats.atk);
+    expect(equipAfter.powerScore).toBeGreaterThan(equipBefore.powerScore);
+  }, 15_000);
 });

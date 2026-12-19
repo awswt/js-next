@@ -212,6 +212,23 @@ export function pendingProductionForBuilding(
   return pending;
 }
 
+function buildEffectiveBuildingEffects(
+  tables: LoadedTables,
+  buildingType: string,
+  level: number,
+  rawEffects: readonly { kind: BuildingState['effects'][number]['kind']; value: number }[],
+): BuildingState['effects'] {
+  const effects = rawEffects
+    .filter((effect) => effect.kind !== 'UNLOCK_FEATURE')
+    .map((effect) => ({ kind: effect.kind, value: effect.value }));
+  if (buildingType === 'FORGE') {
+    const cfg = tables.gameConfig.equipment;
+    const cap = Math.min(cfg.maxEnhanceLevel, level * cfg.maxEnhancePerForgeLevel);
+    effects.unshift({ kind: 'EQUIP_ENHANCE_CAP', value: cap });
+  }
+  return effects;
+}
+
 export function toBuildingState(
   tables: LoadedTables,
   techLevels: Record<string, number>,
@@ -224,6 +241,9 @@ export function toBuildingState(
     throw appError('INTERNAL_ERROR', `玩家建筑引用了不存在的配置: ${row.buildingType} Lv.${row.level}`);
   }
   const productionPerHour = { ...def.productionPerHour };
+  const effects = buildEffectiveBuildingEffects(tables, row.buildingType, row.level, def.effects);
+  const nextLevelDef =
+    row.level < building.maxLevel ? getBuildingLevelDefinition(tables, row.buildingType, row.level + 1) : null;
   return {
     id: row.id,
     buildingType: row.buildingType as BuildingState['buildingType'],
@@ -232,12 +252,20 @@ export function toBuildingState(
     upgradeFinishAt: row.upgradeFinishAt,
     productionPerHour,
     pendingProduction: pendingProductionForBuilding(tables, techLevels, productionPerHour, row.lastCollectedAt, now),
+    effects,
     isUpgrading: row.upgradeFinishAt !== null,
     nextUpgrade:
       row.level < building.maxLevel
         ? (() => {
             const cost = calcBuildingUpgradeCost(building, row.level + 1);
-            return { level: cost.level, copperCost: cost.copperCost, timeSec: cost.timeSec };
+            return {
+              level: cost.level,
+              copperCost: cost.copperCost,
+              timeSec: cost.timeSec,
+              effects: nextLevelDef
+                ? buildEffectiveBuildingEffects(tables, row.buildingType, cost.level, nextLevelDef.effects)
+                : [],
+            };
           })()
         : null,
   };

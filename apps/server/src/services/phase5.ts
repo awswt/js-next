@@ -154,13 +154,18 @@ function affixScore(affixes: readonly Affix[]): number {
 
 /* ------------------------------ 装备实例视图 ------------------------------ */
 
-export function toEquipmentState(tables: LoadedTables, row: PlayerEquipmentRow): EquipmentInstanceState {
+export function toEquipmentState(
+  tables: LoadedTables,
+  row: PlayerEquipmentRow,
+  equipEnhancePct = 0,
+): EquipmentInstanceState {
   const item = tables.itemsById.get(row.itemId);
   if (!item || item.category !== 'EQUIPMENT' || !item.slot) {
     throw appError('INTERNAL_ERROR', `装备实例 ${row.id} 引用了无效的装备模板 ${row.itemId}`);
   }
   const extraStats = parseExtraStats(row.extraStatsJson);
-  const factor = 1 + (item.enhanceGrowthPct / 100) * row.enhanceLevel;
+  const enhanceBonusMultiplier = 1 + Math.max(0, equipEnhancePct) / 100;
+  const factor = 1 + (item.enhanceGrowthPct / 100) * row.enhanceLevel * enhanceBonusMultiplier;
   const baseScore = item.bonuses.reduce((sum, bonus) => sum + bonus.value * factor * (STAT_SCORE_WEIGHT[bonus.stat] ?? 1), 0);
   return {
     id: row.id,
@@ -177,8 +182,12 @@ export function toEquipmentState(tables: LoadedTables, row: PlayerEquipmentRow):
 }
 
 export async function listEquipmentViews(repos: Repositories, tables: LoadedTables, playerId: string): Promise<EquipmentInstanceState[]> {
-  const rows = await repos.p5.equipment.listByPlayer(playerId);
-  return rows.map((row) => toEquipmentState(tables, row));
+  const [rows, buildings] = await Promise.all([
+    repos.p5.equipment.listByPlayer(playerId),
+    repos.buildings.listByPlayer(playerId),
+  ]);
+  const { equipEnhancePct } = summarizeBuildingEffects(tables, buildings);
+  return rows.map((row) => toEquipmentState(tables, row, equipEnhancePct));
 }
 
 /** 由装备实例行重建某武将的 equipmentJson（按槽位索引，保留客户端依赖的 itemId/enhanceLevel/extraStats）。 */
@@ -516,7 +525,8 @@ export async function enhanceEquipment(repos: Repositories, tables: LoadedTables
   if (target.equippedHeroId) hero = stateAfter.heroes.find((row) => row.id === target.equippedHeroId) ?? null;
   const refreshed = await repos.p5.equipment.findById(playerId, target.id);
   if (!refreshed) throw appError('INTERNAL_ERROR', '强化后的装备实例丢失');
-  return { instance: toEquipmentState(tables, refreshed), cost, hero, playerState: stateAfter };
+  const { equipEnhancePct } = summarizeBuildingEffects(tables, buildings);
+  return { instance: toEquipmentState(tables, refreshed, equipEnhancePct), cost, hero, playerState: stateAfter };
 }
 
 export function rollAffixes(tables: LoadedTables, seed: number, previous: Affix[], lockIndices: readonly number[]): Affix[] {
@@ -576,7 +586,9 @@ export async function reforgeEquipment(repos: Repositories, tables: LoadedTables
   if (target.equippedHeroId) hero = stateAfter.heroes.find((row) => row.id === target.equippedHeroId) ?? null;
   const refreshed = await repos.p5.equipment.findById(playerId, target.id);
   if (!refreshed) throw appError('INTERNAL_ERROR', '洗练后的装备实例丢失');
-  return { instance: toEquipmentState(tables, refreshed), before, after, cost, hero, playerState: stateAfter };
+  const buildings = await repos.buildings.listByPlayer(playerId);
+  const { equipEnhancePct } = summarizeBuildingEffects(tables, buildings);
+  return { instance: toEquipmentState(tables, refreshed, equipEnhancePct), before, after, cost, hero, playerState: stateAfter };
 }
 
 export async function autoEquip(repos: Repositories, tables: LoadedTables, playerId: string, now: number): Promise<AutoEquipResponse> {

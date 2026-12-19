@@ -223,27 +223,37 @@ export function buildPlayerModifierSet(
   return { tables, buildingEffects, techSpirit, percentage, teamBonuses: [] };
 }
 
-function itemBonuses(tables: LoadedTables, itemId: string, enhanceLevel = 0): StatBonus[] {
+function itemBonuses(
+  tables: LoadedTables,
+  itemId: string,
+  enhanceLevel = 0,
+  equipEnhancePct = 0,
+): StatBonus[] {
   const item = tables.itemsById.get(itemId);
   if (!item) return [];
   const level = Number.isFinite(enhanceLevel) ? Math.max(0, Math.floor(enhanceLevel)) : 0;
-  const factor = 1 + (item.enhanceGrowthPct / 100) * level;
+  const enhanceBonusMultiplier = 1 + Math.max(0, equipEnhancePct) / 100;
+  const factor = 1 + (item.enhanceGrowthPct / 100) * level * enhanceBonusMultiplier;
   return item.bonuses.map((bonus) => ({ stat: bonus.stat, value: bonus.value * factor }));
 }
 
-export function collectHeroEquipmentBonuses(heroRow: PlayerHeroRow, tables: LoadedTables): StatBonus[] {
+export function collectHeroEquipmentBonuses(
+  heroRow: PlayerHeroRow,
+  tables: LoadedTables,
+  equipEnhancePct = 0,
+): StatBonus[] {
   const bonuses: StatBonus[] = [];
   const equipment = parseEquipmentJson(heroRow.equipmentJson);
   for (const raw of Object.values(equipment)) {
     if (typeof raw === 'string') {
-      bonuses.push(...itemBonuses(tables, raw, 0));
+      bonuses.push(...itemBonuses(tables, raw, 0, equipEnhancePct));
       continue;
     }
     if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
       const record = raw as Record<string, unknown>;
       if (typeof record.itemId === 'string') {
         const enhance = typeof record.enhanceLevel === 'number' ? record.enhanceLevel : 0;
-        bonuses.push(...itemBonuses(tables, record.itemId, enhance));
+        bonuses.push(...itemBonuses(tables, record.itemId, enhance, equipEnhancePct));
         if (Array.isArray(record.extraStats)) {
           for (const affix of record.extraStats) {
             if (affix && typeof affix === 'object' && typeof (affix as StatBonus).stat === 'string' && typeof (affix as StatBonus).value === 'number') {
@@ -259,7 +269,7 @@ export function collectHeroEquipmentBonuses(heroRow: PlayerHeroRow, tables: Load
     if (amulet) {
       for (const bonus of amulet.bonuses) bonuses.push({ stat: bonus.stat, value: bonus.value });
     } else {
-      bonuses.push(...itemBonuses(tables, heroRow.amuletId, 0));
+      bonuses.push(...itemBonuses(tables, heroRow.amuletId, 0, 0));
     }
   }
   return bonuses;
@@ -287,12 +297,16 @@ export function collectStarSpiritBonuses(
 export function computeHeroStatsForRow(
   heroRow: PlayerHeroRow,
   tables: LoadedTables,
-  mods: Pick<PlayerModifierSet, 'percentage' | 'techSpirit'> & { teamBonuses?: StatBonus[] },
+  mods: Pick<PlayerModifierSet, 'percentage' | 'techSpirit'> & {
+    buildingEffects?: Pick<BuildingEffectSummary, 'equipEnhancePct'>;
+    teamBonuses?: StatBonus[];
+  },
 ): ComputedStats {
   const hero = tables.heroesById.get(heroRow.templateId);
   if (!hero) throw new Error(`玩家武将 ${heroRow.id} 引用了不存在的配置模板 ${heroRow.templateId}`);
+  const equipEnhancePct = mods.buildingEffects?.equipEnhancePct ?? 0;
   const equipmentBonuses: StatBonus[] = [
-    ...collectHeroEquipmentBonuses(heroRow, tables),
+    ...collectHeroEquipmentBonuses(heroRow, tables, equipEnhancePct),
     ...collectStarSpiritBonuses(heroRow, tables, mods.techSpirit.starSpiritNodes),
     ...(mods.teamBonuses ?? []),
   ];
