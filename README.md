@@ -109,6 +109,22 @@ pnpm build
 
 双击或命令行运行仓库根目录的 [`start-jiangshen.bat`](./start-jiangshen.bat)：自动检测 Node.js 与 pnpm、首次运行自动安装依赖、分别拉起权威服务端（`:3001`）与前端（`:5173`）并在健康检查通过后打开浏览器。设置环境变量 `JS_NEXT_CHECK_ONLY=1` 可执行干跑检查。
 
+### 组件工坊（Storybook 11）
+
+客户端内置 Storybook，用于脱离权威服务端与 Three.js 场景，快速调试和验收界面组件：
+
+```bash
+# 开发模式：http://127.0.0.1:6006 （热更新，无需启动 :3001 / :5173）
+pnpm --filter @js/client storybook
+
+# 构建静态站点到 apps/client/storybook-static（已在 .gitignore 中忽略）
+pnpm --filter @js/client build-storybook
+```
+
+- 故事文件位于 `apps/client/src/stories/`，配置位于 `apps/client/.storybook/`（`preview.tsx` 已注入真实的 `src/index.css` 主题与全局样式）。
+- 已覆盖：主城 HUD（顶栏、底部导航、音画设置、提示条、整栏合成预览）、弹窗与面板（弹窗骨架、画质设置、奖励/资源标签、音量控制）、战斗（战报回放、结算弹窗）、Phase5 组件套件，以及主题色板与玻璃材质速查。
+- 故事通过 `src/stories/fixtures/` 的固定夹具（`midGamePlayerState`、`victoryReport`、`defeatReport` 等）与 `src/stories/helpers/seed.ts` 注入 Zustand 状态，不依赖网络与数据库；桌面（1440×900）与手机横屏（844×390）视口可在工具栏直接切换。
+
 ---
 
 ## Docker 一键部署

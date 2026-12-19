@@ -55,14 +55,33 @@ export interface HeroStagePanelProps {
  * - 右侧：真实服务端权威升级（+1 / +10）、升星突破、专属绝技查看、全量将谱收录进度与传记。
  */
 const EMPTY_HEROES: readonly HeroState[] = [];
+const EMPTY_FORMATION: readonly { slot: number; heroId: string }[] = [];
 
 export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
   const ownedHeroes = usePlayerStore((state) => state.snapshot?.heroes ?? EMPTY_HEROES);
+  const formation = usePlayerStore((state) => state.snapshot?.formation ?? EMPTY_FORMATION);
   const player = usePlayerStore((state) => state.snapshot?.player ?? null);
   const closeModal = useUiStore((state) => state.closeModal);
   const openModal = useUiStore((state) => state.openModal);
 
-  const allHeroes = useMemo(() => buildHeroDisplayList(ownedHeroes), [ownedHeroes]);
+  const deployedHeroIds = useMemo(() => new Set(formation.map((item) => item.heroId)), [formation]);
+  const deployedSlotMap = useMemo(() => new Map(formation.map((item) => [item.heroId, item.slot])), [formation]);
+
+  const allHeroes = useMemo(() => {
+    const base = buildHeroDisplayList(ownedHeroes);
+    return [...base].sort((a, b) => {
+      const aDeployed = a.ownedState ? deployedHeroIds.has(a.ownedState.id) : false;
+      const bDeployed = b.ownedState ? deployedHeroIds.has(b.ownedState.id) : false;
+      if (aDeployed !== bDeployed) return Number(bDeployed) - Number(aDeployed);
+      if (aDeployed && bDeployed) {
+        const aMain = Boolean(a.ownedState?.isMainHero);
+        const bMain = Boolean(b.ownedState?.isMainHero);
+        if (aMain !== bMain) return Number(bMain) - Number(aMain);
+        return (deployedSlotMap.get(a.ownedState!.id) ?? 99) - (deployedSlotMap.get(b.ownedState!.id) ?? 99);
+      }
+      return 0;
+    });
+  }, [ownedHeroes, deployedHeroIds, deployedSlotMap]);
 
   const [filter, setFilter] = useState<FilterKey>('OWNED');
   const [searchText, setSearchText] = useState('');
@@ -286,6 +305,11 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
               <span style={{ color: current.theme.badgeText }}>
                 {current.theme.label} · {current.qualityMeta.label}
               </span>
+              {current.ownedState && deployedHeroIds.has(current.ownedState.id) ? (
+                <span className="rounded bg-jade-400/25 px-1.5 py-px text-[9px] font-black text-jade-200 ring-1 ring-jade-300/50">
+                  上阵中
+                </span>
+              ) : null}
               {!current.owned ? <span className="text-mist-400">未收录</span> : null}
             </div>
             <h1 className="gold-text mt-0.5 truncate font-display text-base font-black tracking-tight sm:text-xl">
@@ -558,20 +582,28 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
           <div className="scrollbar-none flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-white/10 bg-ink-950/65 px-2.5 py-1.5">
             {visibleAvatarStrip.map((hero) => {
               const selected = hero.templateId === current.templateId;
+              const isDeployed = Boolean(hero.ownedState && deployedHeroIds.has(hero.ownedState.id));
               return (
                 <button
                   key={hero.templateId}
                   type="button"
                   onClick={() => setSelectedId(hero.templateId)}
-                  title={`${hero.catalog.name} · ${hero.catalog.title}`}
+                  title={`${hero.catalog.name} · ${hero.catalog.title}${isDeployed ? '（已上阵）' : ''}`}
                   className={`relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border-2 transition-transform active:scale-95 ${
                     selected
                       ? 'border-gold-200 shadow-[0_0_12px_rgba(244,211,130,0.65)]'
-                      : hero.owned
-                        ? 'border-white/25 opacity-90 hover:border-gold-300/60'
-                        : 'border-white/10 opacity-45 hover:opacity-80'
+                      : isDeployed
+                        ? 'border-jade-300/80 opacity-100 hover:border-gold-300/70'
+                        : hero.owned
+                          ? 'border-white/25 opacity-90 hover:border-gold-300/60'
+                          : 'border-white/10 opacity-45 hover:opacity-80'
                   }`}
                 >
+                  {isDeployed ? (
+                    <span className="pointer-events-none absolute right-0 top-0 z-10 rounded-bl bg-jade-500/90 px-1 text-[7px] font-black leading-tight text-slate-950">
+                      阵
+                    </span>
+                  ) : null}
                   {hero.avatarUrl ? (
                     <img
                       src={hero.avatarUrl}

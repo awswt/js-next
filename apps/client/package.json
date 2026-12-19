@@ -13,7 +13,9 @@
     "test": "vitest run --passWithNoTests",
     "android:sync": "cap sync android",
     "android:apk": "pnpm run android:sync && cd android && gradlew.bat assembleDebug",
-    "android:apk:release": "pnpm run android:sync && cd android && gradlew.bat assembleRelease"
+    "android:apk:release": "pnpm run android:sync && cd android && gradlew.bat assembleRelease",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
@@ -45,6 +47,10 @@
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "vite": "6.4.6",
-    "vitest": "3.2.7"
+    "vitest": "3.2.7",
+    "storybook": "^11.0.7",
+    "@storybook/react-vite": "^11.0.7",
+    "@storybook/addon-a11y": "^11.0.7",
+    "@storybook/addon-docs": "^11.0.7"
   }
 }

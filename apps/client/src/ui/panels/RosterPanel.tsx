@@ -37,10 +37,12 @@ const STAT_ROWS: ReadonlyArray<{ key: keyof HeroState['stats']; label: string }>
 ];
 
 const EMPTY_HEROES: readonly HeroState[] = [];
+const EMPTY_FORMATION: readonly { slot: number; heroId: string }[] = [];
 
 export function RosterPanel() {
   const onClose = useUiStore.getState().closeModal;
   const heroes = usePlayerStore((state) => state.snapshot?.heroes ?? EMPTY_HEROES);
+  const formation = usePlayerStore((state) => state.snapshot?.formation ?? EMPTY_FORMATION);
   const player = usePlayerStore((state) => state.snapshot?.player ?? null);
   const [tab, setTab] = useState('roster');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -48,12 +50,22 @@ export function RosterPanel() {
   const [codex, setCodex] = useState<CodexResponse | null>(null);
   const [codexLoading, setCodexLoading] = useState(false);
 
+  const deployedHeroIds = useMemo(() => new Set(formation.map((item) => item.heroId)), [formation]);
+  const deployedSlotMap = useMemo(() => new Map(formation.map((item) => [item.heroId, item.slot])), [formation]);
+
   const sortedHeroes = useMemo(
     () =>
-      [...heroes].sort(
-        (a, b) => Number(b.isMainHero) - Number(a.isMainHero) || b.star - a.star || b.level - a.level,
-      ),
-    [heroes],
+      [...heroes].sort((a, b) => {
+        const aDeployed = deployedHeroIds.has(a.id);
+        const bDeployed = deployedHeroIds.has(b.id);
+        if (aDeployed !== bDeployed) return Number(bDeployed) - Number(aDeployed);
+        if (aDeployed && bDeployed) {
+          if (a.isMainHero !== b.isMainHero) return Number(b.isMainHero) - Number(a.isMainHero);
+          return (deployedSlotMap.get(a.id) ?? 99) - (deployedSlotMap.get(b.id) ?? 99);
+        }
+        return Number(b.isMainHero) - Number(a.isMainHero) || b.star - a.star || b.level - a.level;
+      }),
+    [heroes, deployedHeroIds, deployedSlotMap],
   );
   const selected = sortedHeroes.find((hero) => hero.id === selectedId) ?? sortedHeroes[0] ?? null;
 
@@ -146,6 +158,7 @@ export function RosterPanel() {
                       <span className={`shrink-0 rounded-full border px-1.5 text-[10px] ${qualityTone(hero.quality)}`}>
                         {qualityLabel(hero.quality)}
                       </span>
+                      {deployedHeroIds.has(hero.id) ? <P5Chip tone="ok">上阵</P5Chip> : null}
                       {hero.isMainHero ? <P5Chip tone="ok">主角</P5Chip> : null}
                     </div>
                     <div className="mt-0.5 text-[11px] text-mist-300">

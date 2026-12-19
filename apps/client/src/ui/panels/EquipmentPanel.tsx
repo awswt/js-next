@@ -77,10 +77,30 @@ export function EquipmentPanel() {
   const onClose = useUiStore.getState().closeModal;
   const snapshot = usePlayerStore((state) => state.snapshot);
   const applySnapshot = usePlayerStore((state) => state.applySnapshot);
-  const heroes = snapshot?.heroes ?? [];
+  const deployedHeroIds = useMemo(
+    () => new Set((snapshot?.formation ?? []).map((item) => item.heroId)),
+    [snapshot?.formation],
+  );
+  const deployedSlotMap = useMemo(
+    () => new Map((snapshot?.formation ?? []).map((item) => [item.heroId, item.slot])),
+    [snapshot?.formation],
+  );
+  const heroes = useMemo(() => {
+    const raw = snapshot?.heroes ?? [];
+    return [...raw].sort((a, b) => {
+      const aDeployed = deployedHeroIds.has(a.id);
+      const bDeployed = deployedHeroIds.has(b.id);
+      if (aDeployed !== bDeployed) return Number(bDeployed) - Number(aDeployed);
+      if (aDeployed && bDeployed) {
+        if (a.isMainHero !== b.isMainHero) return Number(b.isMainHero) - Number(a.isMainHero);
+        return (deployedSlotMap.get(a.id) ?? 99) - (deployedSlotMap.get(b.id) ?? 99);
+      }
+      return Number(b.isMainHero) - Number(a.isMainHero) || b.star - a.star || b.level - a.level;
+    });
+  }, [snapshot?.heroes, deployedHeroIds, deployedSlotMap]);
   const [tab, setTab] = useState('equip');
   const [instances, setInstances] = useState<EquipmentInstanceState[] | null>(null);
-  const [targetHeroId, setTargetHeroId] = useState<string | null>(heroes[0]?.id ?? null);
+  const [targetHeroId, setTargetHeroId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [inv, setInv] = useState<InventoryViewResponse | null>(null);
   const [sortBy, setSortBy] = useState<InventorySortBy>('QUALITY');
@@ -232,7 +252,7 @@ export function EquipmentPanel() {
                       activeHero?.id === hero.id ? 'border-gold-300/70 bg-gold-300/15 text-gold-100' : 'border-white/10 bg-ink-900/60 text-mist-200'
                     }`}
                   >
-                    {hero.name} Lv.{hero.level}
+                    {deployedHeroIds.has(hero.id) ? '[阵] ' : ''}{hero.name} Lv.{hero.level}
                   </button>
                 ))}
               </div>
