@@ -7,11 +7,16 @@ import {
   Color,
   CylinderGeometry,
   DoubleSide,
+  Euler,
   Float32BufferAttribute,
+  IcosahedronGeometry,
+  Matrix4,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
   OctahedronGeometry,
+  Quaternion,
+  RingGeometry,
   ShaderMaterial,
   TubeGeometry,
   Vector3,
@@ -21,7 +26,12 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createSeededRng } from '@js/shared';
 import { getProceduralTextureSet } from '../../assets/procedural-textures';
-import { loadNormalizedCapitalGlb } from './creature-glb-cache';
+import {
+  buildPackedPbrGeometryFromScene,
+  getSharedCapitalPbrMaterial,
+  mergeNormalizedGeometries,
+} from './capital-batch';
+import { loadRawCapitalGltf } from './creature-glb-cache';
 import {
   GROUND_Y,
   ISLAND_SEGMENTS,
@@ -37,7 +47,6 @@ import {
   WATERFALL_OUTWARD,
   WATERFALL_TANGENT,
   buildRockSpecs,
-  buildTreeSpecs,
   islandRadius,
 } from './layout';
 import {
@@ -49,8 +58,6 @@ import {
 
 const ROCK_COUNT = 18;
 const ROCK_SEED = 20261216;
-const TREE_SEED = 771206;
-const TREE_COUNT = 24;
 
 const STREAM_CURVE = new CatmullRomCurve3(
   STREAM_PATH.map(([x, z]) => new Vector3(x, 0, z)),
@@ -268,46 +275,6 @@ function buildGrandJadeStairs(): GrandStairResult {
   return { stairsGeo, lampPositions };
 }
 
-/* -------------------------------------------------------------------------- */
-/*                     3. 东方迎客古松几何体（彻底替代球树）                    */
-/* -------------------------------------------------------------------------- */
-
-/**
- * 写实国风五层错落苍劲迎客古松树冠（枝盘层次丰富，剪影优雅）。
- */
-function buildPineCanopyGeometry(): BufferGeometry {
-  const tiers: BufferGeometry[] = [];
-
-  const t1 = new CylinderGeometry(0.45, 1.32, 0.24, 9);
-  t1.translate(0.18, 0.05, 0.08);
-  tiers.push(t1);
-
-  const t2 = new CylinderGeometry(0.38, 1.02, 0.22, 9);
-  t2.translate(-0.24, 0.32, -0.1);
-  tiers.push(t2);
-
-  const t3 = new CylinderGeometry(0.32, 0.88, 0.22, 8);
-  t3.translate(0.14, 0.56, -0.06);
-  tiers.push(t3);
-
-  const t4 = new CylinderGeometry(0.24, 0.68, 0.2, 8);
-  t4.translate(-0.08, 0.8, 0.08);
-  tiers.push(t4);
-
-  const t5 = new CylinderGeometry(0.08, 0.46, 0.18, 7);
-  t5.translate(0.02, 1.0, 0.0);
-  tiers.push(t5);
-
-  const merged = mergeGeometries(tiers, false);
-  for (const t of tiers) t.dispose();
-  if (merged) {
-    merged.computeVertexNormals();
-    merged.computeBoundingSphere();
-    return merged;
-  }
-  return new BufferGeometry();
-}
-
 /** 环岛汉白玉鎏金护栏边圈 */
 function buildGoldRingGeometry(): BufferGeometry {
   const points: Vector3[] = [];
@@ -486,8 +453,6 @@ export function FloatingWorld({ children }: { children: ReactNode }) {
 export function FloatingIsland() {
   const textures = useMemo(() => getProceduralTextureSet(), []);
   const rocksRef = useRef<InstancedMesh | null>(null);
-  const trunkRef = useRef<InstancedMesh | null>(null);
-  const canopyRef = useRef<InstancedMesh | null>(null);
   const postRef = useRef<InstancedMesh | null>(null);
   const lampRef = useRef<InstancedMesh | null>(null);
 
@@ -495,7 +460,6 @@ export function FloatingIsland() {
   const scratchColor = useMemo(() => new Color(), []);
 
   const rocks = useMemo(() => buildRockSpecs(createSeededRng(ROCK_SEED), ROCK_COUNT), []);
-  const trees = useMemo(() => buildTreeSpecs(createSeededRng(TREE_SEED), TREE_COUNT), []);
   const { stairsGeo, lampPositions } = useMemo(() => buildGrandJadeStairs(), []);
 
   // 合并殿前白玉长阶幽蓝长明灯与环岛灵灯位置
@@ -513,15 +477,11 @@ export function FloatingIsland() {
   const topGeo = useMemo(() => buildIslandTopGeometry(), []);
   const cliffGeo = useMemo(() => buildCliffGeometry(), []);
   const goldRingGeo = useMemo(() => buildGoldRingGeometry(), []);
+  const plazaGeo = useMemo(() => new RingGeometry(PLAZA_INNER_RADIUS, PLAZA_OUTER_RADIUS, 56), []);
   const pathsGeo = useMemo(() => buildPathsGeometry(), []);
   const streamGeo = useMemo(() => buildStreamGeometry(), []);
   const waterfallGeo = useMemo(() => buildWaterfallGeometry(), []);
-  const pineCanopyGeo = useMemo(() => buildPineCanopyGeometry(), []);
-  const trunkGeo = useMemo(() => {
-    const geo = new CylinderGeometry(0.06, 0.13, 1, 7);
-    geo.translate(0, 0.5, 0);
-    return geo;
-  }, []);
+  const rocksGeo = useMemo(() => new IcosahedronGeometry(1, 2), []);
   const lanternPostGeo = useMemo(() => {
     const geo = new CylinderGeometry(0.055, 0.085, 1.05, 7);
     geo.translate(0, 0.525, 0);
@@ -602,6 +562,7 @@ export function FloatingIsland() {
         transparent: true,
         depthWrite: false,
         side: DoubleSide,
+        forceSinglePass: true,
         toneMapped: true,
       }),
     [],
@@ -621,8 +582,17 @@ export function FloatingIsland() {
         transparent: true,
         depthWrite: false,
         side: DoubleSide,
+        forceSinglePass: true,
         toneMapped: true,
       }),
+    [],
+  );
+  const rocksMat = useMemo(
+    () => new MeshStandardMaterial({ color: '#ffffff', roughness: 0.86, metalness: 0.05 }),
+    [],
+  );
+  const postMat = useMemo(
+    () => new MeshStandardMaterial({ color: '#374238', roughness: 0.48, metalness: 0.62 }),
     [],
   );
   const lampMat = useMemo(
@@ -650,45 +620,6 @@ export function FloatingIsland() {
       rockMesh.instanceMatrix.needsUpdate = true;
       if (rockMesh.instanceColor) rockMesh.instanceColor.needsUpdate = true;
       rockMesh.computeBoundingSphere();
-    }
-
-    // 苍劲东方迎客古松（多层平展青松云盘，避开中轴白玉长阶 x ∈ [-2.4, 2.4] && z > -2）
-    const trunkMesh = trunkRef.current;
-    const canopyMesh = canopyRef.current;
-    if (trunkMesh && canopyMesh) {
-      trees.forEach((tree, i) => {
-        const blocksStairs = Math.abs(tree.x) < 2.6 && tree.z > -1.5;
-        const tx = blocksStairs ? (tree.x >= 0 ? tree.x + 3.2 : tree.x - 3.2) : tree.x;
-        const tz = tree.z;
-        const tilt = (i % 2 === 0 ? 1 : -1) * 0.12;
-        const trunkScale = tree.trunkRadius / 0.085;
-
-        dummy.position.set(tx, GROUND_Y - 0.05, tz);
-        dummy.rotation.set(tilt * 0.5, tree.rotY, tilt);
-        dummy.scale.set(trunkScale, tree.trunkHeight * 1.25, trunkScale);
-        dummy.updateMatrix();
-        trunkMesh.setMatrixAt(i, dummy.matrix);
-
-        dummy.position.set(tx + Math.sin(tilt) * 0.25, GROUND_Y + tree.trunkHeight * 1.12, tz);
-        dummy.rotation.set(0, tree.rotY, tilt * 0.35);
-        const s = tree.canopyRadius * 1.28;
-        dummy.scale.set(s, s * 0.85, s);
-        dummy.updateMatrix();
-        canopyMesh.setMatrixAt(i, dummy.matrix);
-
-        // 仙山苍翠墨松与极少量晨霜秋枫点缀，彻底消除廉价糖果色
-        if (tree.tone > 0.86) {
-          scratchColor.set('#9e5f34');
-        } else {
-          scratchColor.setHSL(0.39 + tree.tone * 0.05, 0.34 + tree.tone * 0.12, 0.19 + tree.tone * 0.1);
-        }
-        canopyMesh.setColorAt(i, scratchColor);
-      });
-      trunkMesh.instanceMatrix.needsUpdate = true;
-      canopyMesh.instanceMatrix.needsUpdate = true;
-      if (canopyMesh.instanceColor) canopyMesh.instanceColor.needsUpdate = true;
-      trunkMesh.computeBoundingSphere();
-      canopyMesh.computeBoundingSphere();
     }
 
     // 幽蓝长明灯柱与灯焰（长阶两侧冷幽蓝，环岛偏青金）
@@ -723,7 +654,7 @@ export function FloatingIsland() {
       postMesh.computeBoundingSphere();
       lampMesh.computeBoundingSphere();
     }
-  }, [rocks, trees, allLampCoords, dummy, scratchColor]);
+  }, [rocks, allLampCoords, dummy, scratchColor]);
 
   const mountedRef = useRef(false);
   useEffect(() => {
@@ -737,17 +668,28 @@ export function FloatingIsland() {
           cliffGeo,
           stairsGeo,
           goldRingGeo,
+          plazaGeo,
           pathsGeo,
           streamGeo,
           waterfallGeo,
-          pineCanopyGeo,
-          trunkGeo,
+          rocksGeo,
           lanternPostGeo,
           lanternLampGeo,
         ]) {
           geo.dispose();
         }
-        for (const mat of [topMat, cliffMat, jadeStoneMat, goldMat, pathMat, streamMat, waterfallMat, lampMat]) {
+        for (const mat of [
+          topMat,
+          cliffMat,
+          jadeStoneMat,
+          goldMat,
+          pathMat,
+          streamMat,
+          waterfallMat,
+          rocksMat,
+          postMat,
+          lampMat,
+        ]) {
           mat.dispose();
         }
       }, 0);
@@ -757,11 +699,11 @@ export function FloatingIsland() {
     cliffGeo,
     stairsGeo,
     goldRingGeo,
+    plazaGeo,
     pathsGeo,
     streamGeo,
     waterfallGeo,
-    pineCanopyGeo,
-    trunkGeo,
+    rocksGeo,
     lanternPostGeo,
     lanternLampGeo,
     topMat,
@@ -771,6 +713,8 @@ export function FloatingIsland() {
     pathMat,
     streamMat,
     waterfallMat,
+    rocksMat,
+    postMat,
     lampMat,
   ]);
 
@@ -803,7 +747,7 @@ export function FloatingIsland() {
     <group name="floating-island">
       {/* 仙山台地与陡峭青岩绝壁 */}
       <mesh name="island-top" geometry={topGeo} material={topMat} receiveShadow dispose={null} />
-      <mesh name="island-cliff" geometry={cliffGeo} material={cliffMat} castShadow receiveShadow dispose={null} />
+      <mesh name="island-cliff" geometry={cliffGeo} material={cliffMat} receiveShadow dispose={null} />
       <mesh name="island-gold-ring" geometry={goldRingGeo} material={goldMat} dispose={null} />
 
       {/* 殿前蜿蜒入云的汉白玉长阶与白玉雕栏 */}
@@ -814,12 +758,11 @@ export function FloatingIsland() {
         name="island-plaza"
         position={[PLAZA_CENTER[0], GROUND_Y + 0.025, PLAZA_CENTER[1]]}
         rotation={[-Math.PI / 2, 0, 0]}
+        geometry={plazaGeo}
         material={jadeStoneMat}
         receiveShadow
         dispose={null}
-      >
-        <ringGeometry args={[PLAZA_INNER_RADIUS, PLAZA_OUTER_RADIUS, 56]} />
-      </mesh>
+      />
       <mesh name="island-paths" geometry={pathsGeo} material={pathMat} receiveShadow dispose={null} />
 
       {/* 灵泉溪流与自殿基倾泻的百丈白练飞瀑 */}
@@ -830,35 +773,30 @@ export function FloatingIsland() {
       <instancedMesh
         ref={rocksRef}
         name="floating-rocks"
-        args={[undefined, undefined, ROCK_COUNT]}
+        args={[rocksGeo, rocksMat, ROCK_COUNT]}
         castShadow
         receiveShadow
         frustumCulled={false}
-      >
-        <icosahedronGeometry args={[1, 2]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.86} metalness={0.05} />
-      </instancedMesh>
+        dispose={null}
+      />
 
-      {/* 仙境实景园林：盛放仙梅古树、翠玉竹林、镇殿石狮、玉坪铜鼎与溪上白玉拱桥 */}
+      {/* 仙境实景园林：InstancedMesh 仙梅/翠竹 + 合批地标 */}
       <FairylandGardenLayer />
 
       {/* 青铜灯柱与幽蓝长明灯焰（InstancedMesh） */}
       <instancedMesh
         ref={postRef}
         name="lantern-posts"
-        args={[undefined, undefined, allLampCoords.length]}
-        geometry={lanternPostGeo}
+        args={[lanternPostGeo, postMat, allLampCoords.length]}
         castShadow
-      >
-        <meshStandardMaterial color="#374238" roughness={0.48} metalness={0.62} />
-      </instancedMesh>
+        dispose={null}
+      />
       <instancedMesh
         ref={lampRef}
         name="lantern-lamps"
-        args={[undefined, undefined, allLampCoords.length]}
-        geometry={lanternLampGeo}
-        material={lampMat}
+        args={[lanternLampGeo, lampMat, allLampCoords.length]}
         frustumCulled={false}
+        dispose={null}
       />
     </group>
   );
@@ -872,9 +810,7 @@ interface GardenPlacement {
   fitAxis?: 'height' | 'footprint' | 'max';
 }
 
-/** 仙境园林真 3D 植被与古建点缀（避开六大建筑与白玉长阶中轴） */
-const FAIRYLAND_PLACEMENTS: readonly GardenPlacement[] = [
-  // 盛放仙梅古树（环绕主殿左右、玉坪边与悬崖迎客位）
+const PLUM_PLACEMENTS: readonly GardenPlacement[] = [
   { path: 'models/capital/plum_blossom.glb', pos: [-4.1, GROUND_Y, -5.2], rotY: 0.4, targetSize: 3.4, fitAxis: 'height' },
   { path: 'models/capital/plum_blossom.glb', pos: [4.2, GROUND_Y, -5.1], rotY: -0.9, targetSize: 3.5, fitAxis: 'height' },
   { path: 'models/capital/plum_blossom.glb', pos: [-8.6, GROUND_Y, 1.4], rotY: 1.5, targetSize: 3.0, fitAxis: 'height' },
@@ -883,8 +819,9 @@ const FAIRYLAND_PLACEMENTS: readonly GardenPlacement[] = [
   { path: 'models/capital/plum_blossom.glb', pos: [8.8, GROUND_Y, 4.4], rotY: 0.8, targetSize: 2.8, fitAxis: 'height' },
   { path: 'models/capital/plum_blossom.glb', pos: [-7.8, GROUND_Y, -6.2], rotY: 2.8, targetSize: 3.2, fitAxis: 'height' },
   { path: 'models/capital/plum_blossom.glb', pos: [7.6, GROUND_Y, -6.0], rotY: -2.4, targetSize: 3.2, fitAxis: 'height' },
+];
 
-  // 翠玉仙竹林（点缀灵泉溪畔与配殿庭院）
+const BAMBOO_PLACEMENTS: readonly GardenPlacement[] = [
   { path: 'models/capital/bamboo_clump.glb', pos: [-3.8, GROUND_Y, 1.4], rotY: 0.3, targetSize: 2.8, fitAxis: 'height' },
   { path: 'models/capital/bamboo_clump.glb', pos: [-7.4, GROUND_Y, 5.2], rotY: 1.2, targetSize: 3.1, fitAxis: 'height' },
   { path: 'models/capital/bamboo_clump.glb', pos: [-9.0, GROUND_Y, -0.4], rotY: 2.1, targetSize: 2.9, fitAxis: 'height' },
@@ -892,53 +829,152 @@ const FAIRYLAND_PLACEMENTS: readonly GardenPlacement[] = [
   { path: 'models/capital/bamboo_clump.glb', pos: [9.2, GROUND_Y, -0.6], rotY: -1.9, targetSize: 3.0, fitAxis: 'height' },
   { path: 'models/capital/bamboo_clump.glb', pos: [2.8, GROUND_Y, -7.8], rotY: 0.7, targetSize: 3.2, fitAxis: 'height' },
   { path: 'models/capital/bamboo_clump.glb', pos: [-2.8, GROUND_Y, -7.8], rotY: -0.7, targetSize: 3.2, fitAxis: 'height' },
+];
 
-  // 仙宫礼制地标：主殿前镇殿石狮、中央玉坪青铜香鼎、灵泉溪上汉白玉拱桥
+const LANDMARK_PLACEMENTS: readonly GardenPlacement[] = [
   { path: 'models/capital/guardian_lions.glb', pos: [0, GROUND_Y, -0.4], rotY: 0, targetSize: 2.1, fitAxis: 'footprint' },
   { path: 'models/capital/bronze_cauldron.glb', pos: [0, GROUND_Y + 0.03, 0.35], rotY: 0, targetSize: 1.05, fitAxis: 'height' },
   { path: 'models/capital/arched_bridge.glb', pos: [-4.75, GROUND_Y - 0.06, 1.85], rotY: 0.52, targetSize: 2.5, fitAxis: 'footprint' },
 ];
 
+function applyPlacementMatrices(
+  mesh: InstancedMesh,
+  placements: readonly GardenPlacement[],
+): void {
+  const dummy = new Object3D();
+  for (let i = 0; i < placements.length; i += 1) {
+    const spec = placements[i]!;
+    dummy.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
+    dummy.rotation.set(0, spec.rotY, 0);
+    dummy.scale.setScalar(spec.targetSize);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
+}
+
 function FairylandGardenLayer() {
-  const [items, setItems] = useState<Array<{ spec: GardenPlacement; root: Object3D }>>([]);
+  const pbrMaterial = useMemo(() => getSharedCapitalPbrMaterial(), []);
+  const plumRef = useRef<InstancedMesh | null>(null);
+  const bambooRef = useRef<InstancedMesh | null>(null);
+
+  const [gardenGeos, setGardenGeos] = useState<{
+    plum: BufferGeometry | null;
+    bamboo: BufferGeometry | null;
+    landmarks: BufferGeometry | null;
+  }>({ plum: null, bamboo: null, landmarks: null });
 
   useEffect(() => {
     let cancelled = false;
-    void Promise.all(
-      FAIRYLAND_PLACEMENTS.map((spec) =>
-        loadNormalizedCapitalGlb(spec.path, {
-          targetSize: spec.targetSize,
-          fitAxis: spec.fitAxis ?? 'height',
-          groundY: true,
-          castShadow: true,
-          receiveShadow: true,
-        }),
-      ),
-    ).then((results) => {
+    void Promise.all([
+      loadRawCapitalGltf('models/capital/plum_blossom.glb'),
+      loadRawCapitalGltf('models/capital/bamboo_clump.glb'),
+      ...LANDMARK_PLACEMENTS.map((spec) => loadRawCapitalGltf(spec.path)),
+    ]).then(([plumGltf, bambooGltf, ...landmarkGltfs]) => {
       if (cancelled) return;
-      const loadedList: Array<{ spec: GardenPlacement; root: Object3D }> = [];
-      results.forEach((loaded, idx) => {
-        if (!loaded) return;
-        loadedList.push({ spec: FAIRYLAND_PLACEMENTS[idx]!, root: loaded.root });
+      const plum = plumGltf
+        ? buildPackedPbrGeometryFromScene(plumGltf.scene, {
+            targetSize: 1,
+            fitAxis: 'height',
+            groundY: true,
+          })
+        : null;
+      const bamboo = bambooGltf
+        ? buildPackedPbrGeometryFromScene(bambooGltf.scene, {
+            targetSize: 1,
+            fitAxis: 'height',
+            groundY: true,
+          })
+        : null;
+
+      const landmarkParts: BufferGeometry[] = [];
+      const quat = new Quaternion();
+      const euler = new Euler();
+      const pos = new Vector3();
+      const one = new Vector3(1, 1, 1);
+      LANDMARK_PLACEMENTS.forEach((spec, idx) => {
+        const gltf = landmarkGltfs[idx];
+        if (!gltf) return;
+        pos.set(spec.pos[0], spec.pos[1], spec.pos[2]);
+        euler.set(0, spec.rotY, 0);
+        quat.setFromEuler(euler);
+        const worldMatrix = new Matrix4().compose(pos, quat, one);
+        const geo = buildPackedPbrGeometryFromScene(gltf.scene, {
+          targetSize: spec.targetSize,
+          fitAxis: spec.fitAxis ?? 'footprint',
+          groundY: true,
+          worldMatrix,
+        });
+        if (geo) landmarkParts.push(geo);
       });
-      setItems(loadedList);
+
+      const landmarks =
+        landmarkParts.length > 0 ? mergeNormalizedGeometries(landmarkParts) : null;
+      setGardenGeos({ plum, bamboo, landmarks });
     });
     return () => {
       cancelled = true;
     };
   }, []);
 
+  useLayoutEffect(() => {
+    if (plumRef.current && gardenGeos.plum) {
+      applyPlacementMatrices(plumRef.current, PLUM_PLACEMENTS);
+    }
+    if (bambooRef.current && gardenGeos.bamboo) {
+      applyPlacementMatrices(bambooRef.current, BAMBOO_PLACEMENTS);
+    }
+  }, [gardenGeos]);
+
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      window.setTimeout(() => {
+        if (mountedRef.current) return;
+        gardenGeos.plum?.dispose();
+        gardenGeos.bamboo?.dispose();
+        gardenGeos.landmarks?.dispose();
+      }, 0);
+    };
+  }, [gardenGeos]);
+
   return (
     <group name="fairyland-garden-glbs">
-      {items.map((item, idx) => (
-        <group
-          key={`garden-${idx}`}
-          position={[item.spec.pos[0], item.spec.pos[1], item.spec.pos[2]]}
-          rotation={[0, item.spec.rotY, 0]}
-        >
-          <primitive object={item.root} />
-        </group>
-      ))}
+      {gardenGeos.plum ? (
+        <instancedMesh
+          ref={plumRef}
+          name="plum-blossoms"
+          args={[gardenGeos.plum, pbrMaterial, PLUM_PLACEMENTS.length]}
+          castShadow
+          receiveShadow
+          frustumCulled={false}
+          dispose={null}
+        />
+      ) : null}
+      {gardenGeos.bamboo ? (
+        <instancedMesh
+          ref={bambooRef}
+          name="bamboo-clumps"
+          args={[gardenGeos.bamboo, pbrMaterial, BAMBOO_PLACEMENTS.length]}
+          castShadow
+          receiveShadow
+          frustumCulled={false}
+          dispose={null}
+        />
+      ) : null}
+      {gardenGeos.landmarks ? (
+        <mesh
+          name="fairyland-landmarks"
+          geometry={gardenGeos.landmarks}
+          material={pbrMaterial}
+          castShadow
+          receiveShadow
+          dispose={null}
+        />
+      ) : null}
     </group>
   );
 }

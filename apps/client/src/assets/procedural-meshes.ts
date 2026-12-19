@@ -936,6 +936,16 @@ function buildEvent(type: CityEventType): ProceduralModel {
   }
 }
 
+let sharedProceduralMaterials: ProceduralMaterials | null = null;
+
+/** 主城所有程序化回退建筑与事件共用的共享材质实例，减少重复着色器编译与材质切换。 */
+export function getSharedProceduralMaterials(): ProceduralMaterials {
+  if (!sharedProceduralMaterials) {
+    sharedProceduralMaterials = createProceduralMaterials();
+  }
+  return sharedProceduralMaterials;
+}
+
 export function createBuildingModel(type: BuildingType): ProceduralModel {
   const cached = buildingCache.get(type);
   if (cached) return cached;
@@ -964,4 +974,9 @@ export function disposeProceduralModels(): void {
   }
   buildingCache.clear();
   eventCache.clear();
+  if (sharedProceduralMaterials) {
+    sharedProceduralMaterials.base.dispose();
+    sharedProceduralMaterials.glow.dispose();
+    sharedProceduralMaterials = null;
+  }
 }

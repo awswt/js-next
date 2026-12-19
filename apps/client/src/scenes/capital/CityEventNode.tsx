@@ -4,25 +4,35 @@ import {
   AdditiveBlending,
   AnimationMixer,
   Color,
+  CylinderGeometry,
   DoubleSide,
+  FrontSide,
   Group,
   Mesh,
   MeshBasicMaterial,
   Object3D,
+  RingGeometry,
   ShaderMaterial,
 } from 'three';
 import type { CityEventState, CityEventType } from '@js/shared';
 import {
   createEventModel,
-  createProceduralMaterials,
-  type ProceduralMaterials,
+  getSharedProceduralMaterials,
 } from '../../assets/procedural-meshes';
 import { isDragGestureActive } from './CameraRig';
 import { registerBubbleAnchor, unregisterBubbleAnchor } from './bubble-registry';
+import { getSharedHitResources } from './capital-batch';
 import { loadNormalizedCapitalGlb } from './creature-glb-cache';
 import { interactWithCityEvent } from './event-actions';
 import { GROUND_Y } from './layout';
 import { EVENT_PILLAR_FRAGMENT, EVENT_PILLAR_VERTEX } from './shaders';
+
+const SHARED_EVENT_RING_GEO = new RingGeometry(0.62, 1, 48);
+const SHARED_EVENT_PILLAR_GEO = (() => {
+  const geo = new CylinderGeometry(0.6, 0.94, 1, 24, 1, true);
+  geo.translate(0, 0.5, 0);
+  return geo;
+})();
 
 export interface CityEventNodeProps {
   event: CityEventState;
@@ -107,12 +117,8 @@ export function CityEventNode({ event }: CityEventNodeProps) {
   const eventType = event.eventType;
   const visual = EVENT_VISUALS[eventType];
   const model = useMemo(() => createEventModel(eventType), [eventType]);
-
-  const materialsRef = useRef<ProceduralMaterials | null>(null);
-  if (materialsRef.current === null) {
-    materialsRef.current = createProceduralMaterials();
-  }
-  const materials = materialsRef.current;
+  const materials = useMemo(() => getSharedProceduralMaterials(), []);
+  const hitResources = useMemo(() => getSharedHitResources(), []);
 
   const pillarUniforms = useMemo(
     () => ({
@@ -133,30 +139,44 @@ export function CityEventNode({ event }: CityEventNodeProps) {
         depthWrite: false,
         blending: AdditiveBlending,
         side: DoubleSide,
+        forceSinglePass: true,
       }),
     [pillarUniforms],
+  );
+
+  const ringMat = useMemo(
+    () =>
+      new MeshBasicMaterial({
+        color: visual.accent,
+        transparent: true,
+        opacity: 0.75,
+        blending: AdditiveBlending,
+        depthWrite: false,
+        side: FrontSide,
+        toneMapped: false,
+        fog: false,
+      }),
+    [visual.accent],
   );
 
   // StrictMode 安全：延迟释放，若已重新挂载则取消
   const aliveRef = useRef(true);
   useEffect(() => {
     aliveRef.current = true;
-    const owned = materials;
     const shader = pillarMaterial;
+    const ringMaterial = ringMat;
     return () => {
       aliveRef.current = false;
       window.setTimeout(() => {
         if (aliveRef.current) return;
-        owned.base.dispose();
-        owned.glow.dispose();
         shader.dispose();
+        ringMaterial.dispose();
       }, 0);
     };
-  }, [materials, pillarMaterial]);
+  }, [pillarMaterial, ringMat]);
 
   const floatRef = useRef<Group>(null);
   const ringRef = useRef<Mesh>(null);
-  const ringMatRef = useRef<MeshBasicMaterial>(null);
   const [beastGlb, setBeastGlb] = useState<Object3D | null>(null);
   const beastMixerRef = useRef<AnimationMixer | null>(null);
 
@@ -170,6 +190,7 @@ export function CityEventNode({ event }: CityEventNodeProps) {
       groundY: true,
       castShadow: true,
       receiveShadow: true,
+      activeAnimationPattern: null,
     }).then((loaded) => {
       if (cancelled || !loaded) return;
       const clip = loaded.animations[0];
@@ -231,9 +252,9 @@ export function CityEventNode({ event }: CityEventNodeProps) {
     if (ring) {
       ring.rotation.z += delta * 0.4;
       const wave = Math.sin(t * 2.4 + visual.phase);
-      ring.scale.setScalar(1 + wave * 0.07);
-      const ringMat = ringMatRef.current;
-      if (ringMat) ringMat.opacity = 0.68 + wave * 0.22;
+      const scale = visual.ringRadius * (1 + wave * 0.07);
+      ring.scale.set(scale, scale, 1);
+      ringMat.opacity = 0.68 + wave * 0.22;
     }
   });
 
@@ -249,33 +270,28 @@ export function CityEventNode({ event }: CityEventNodeProps) {
   return (
     <group position={[event.posX, GROUND_Y, event.posZ]} name={`event-${eventType}`}>
       {/* 底部加色光环 */}
-      <mesh ref={ringRef} position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
-        <ringGeometry args={[visual.ringRadius * 0.62, visual.ringRadius, 48]} />
-        <meshBasicMaterial
-          ref={ringMatRef}
-          color={visual.accent}
-          transparent
-          opacity={0.75}
-          blending={AdditiveBlending}
-          depthWrite={false}
-          side={DoubleSide}
-          toneMapped={false}
-          fog={false}
-        />
-      </mesh>
-
-      {/* 柔光光柱：向上渐隐，加色混合 */}
       <mesh
-        position={[0, visual.pillarHeight * 0.5 + 0.03, 0]}
+        ref={ringRef}
+        position={[0, 0.06, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        scale={[visual.ringRadius, visual.ringRadius, 1]}
+        geometry={SHARED_EVENT_RING_GEO}
+        material={ringMat}
+        renderOrder={2}
+        dispose={null}
+      />
+
+      {/* 柔光光柱：向上渐隐，加色混合（forceSinglePass 避免 DoubleSide 透明重复绘制） */}
+      <mesh
+        position={[0, 0.03, 0]}
+        scale={[visual.ringRadius, visual.pillarHeight, visual.ringRadius]}
+        geometry={SHARED_EVENT_PILLAR_GEO}
         material={pillarMaterial}
         renderOrder={3}
-      >
-        <cylinderGeometry
-          args={[visual.ringRadius * 0.6, visual.ringRadius * 0.94, visual.pillarHeight, 24, 1, true]}
-        />
-      </mesh>
+        dispose={null}
+      />
 
-      {/* 浮动 + 自转的模型组；整组可点，命中球放大触控面积 */}
+      {/* 浮动 + 自转的模型组；整组可点，命中球 material.visible=false 跳过渲染且保留射线命中 */}
       <group
         ref={floatRef}
         position={[0, eventType === 'BEAST' && beastGlb ? 0 : visual.lift, 0]}
@@ -286,14 +302,17 @@ export function CityEventNode({ event }: CityEventNodeProps) {
           <primitive object={beastGlb} />
         ) : (
           <>
-            <mesh geometry={model.base} material={materials.base} castShadow receiveShadow />
-            <mesh geometry={model.glow} material={materials.glow} />
+            <mesh geometry={model.base} material={materials.base} castShadow receiveShadow dispose={null} />
+            <mesh geometry={model.glow} material={materials.glow} dispose={null} />
           </>
         )}
-        <mesh position={[0, hitCenterY, 0]}>
-          <sphereGeometry args={[hitRadius, 12, 8]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} fog={false} />
-        </mesh>
+        <mesh
+          position={[0, hitCenterY, 0]}
+          scale={hitRadius}
+          geometry={hitResources.sphereGeo}
+          material={hitResources.hitMat}
+          dispose={null}
+        />
       </group>
 
     </group>
