@@ -1,0 +1,467 @@
+import {
+  AdditiveBlending,
+  AnimationClip,
+  AnimationMixer,
+  Box3,
+  Color,
+  DoubleSide,
+  Group,
+  LoopOnce,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  Object3D,
+  ShaderMaterial,
+  Texture,
+  Vector3,
+} from 'three';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { HeroNormalVfxKind, HeroUltVfxKind, HeroVfxProfile } from './hero-vfx-profiles';
+import ORIGINAL_VFX_PRO_RAW from './original-vfx-pro.generated.json';
+
+interface NormalFxEntry {
+  fxId: string;
+  glbUrl: string;
+  durationSec: number;
+  targetRadius: number;
+  yOffset: number;
+  hdrBoost: number;
+  flowSpeed: number;
+  anchor: string;
+  sparkBoost: number;
+}
+
+interface UltFxEntry {
+  castFxId: string;
+  castGlbUrl: string;
+  castDurationSec: number;
+  impactFxId: string;
+  impactGlbUrl: string;
+  impactDurationSec: number;
+  targetRadius: number;
+  yOffset: number;
+  hdrBoost: number;
+  flowSpeed: number;
+  sparkBoost: number;
+}
+
+interface OriginalVfxProManifest {
+  schemaVersion: string;
+  glbCount: number;
+  totalBytes: number;
+  normal: Record<HeroNormalVfxKind, NormalFxEntry>;
+  ult: Record<HeroUltVfxKind, UltFxEntry>;
+  preloadUrls: string[];
+}
+
+const MANIFEST = ORIGINAL_VFX_PRO_RAW as unknown as OriginalVfxProManifest;
+
+interface CachedFxAsset {
+  scene: Group;
+  animations: AnimationClip[];
+  normalizeScale: number;
+  centerOffset: Vector3;
+}
+
+interface ActiveFxInstance {
+  root: Group;
+  mixer: AnimationMixer;
+  materials: ShaderMaterial[];
+  age: number;
+  delay: number;
+  duration: number;
+  baseScale: number;
+}
+
+const PRO_VFX_VERT = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vNormalW;
+  varying vec3 vViewDir;
+
+  void main() {
+    vUv = uv;
+    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    vec3 nW = mat3(modelMatrix) * normal;
+    float nLen = length(nW);
+    vNormalW = nLen > 1e-4 ? (nW / nLen) : vec3(0.0, 1.0, 0.0);
+    vec3 vD = cameraPosition - worldPos.xyz;
+    float vLen = length(vD);
+    vViewDir = vLen > 1e-4 ? (vD / vLen) : vec3(0.0, 0.0, 1.0);
+    gl_Position = projectionMatrix * viewMatrix * worldPos;
+  }
+`;
+
+const PRO_VFX_FRAG = /* glsl */ `
+  uniform sampler2D uMap;
+  uniform float uHasMap;
+  uniform float uTime;
+  uniform float uProgress;
+  uniform float uFlowSpeed;
+  uniform float uHdrBoost;
+  uniform vec3 uOuterColor;
+  uniform vec3 uHotColor;
+
+  varying vec2 vUv;
+  varying vec3 vNormalW;
+  varying vec3 vViewDir;
+
+  float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+
+  void main() {
+    // Subtle animated UV energy flow so baked 2013 FX meshes surge like modern shaders
+    vec2 flowUv = vUv;
+    float wave = vnoise(vUv * 4.5 + vec2(uTime * uFlowSpeed * 0.55, -uTime * uFlowSpeed * 0.85));
+    flowUv += (wave - 0.5) * 0.045;
+
+    vec4 tex = vec4(1.0);
+    if (uHasMap > 0.5) {
+      tex = texture2D(uMap, flowUv);
+    } else {
+      float r = length(vUv - vec2(0.5)) * 2.0;
+      float radial = smoothstep(1.0, 0.12, r);
+      tex = vec4(vec3(radial), radial);
+    }
+
+    float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+    // Luma-keyed alpha converts legacy black-backed Unity FX textures into clean glowing additive energy
+    float baseAlpha = uHasMap > 0.5 ? max(tex.a * smoothstep(0.04, 0.22, luma), smoothstep(0.10, 0.55, luma)) : tex.a;
+
+    // Safe Fresnel energy rim (guarded against zero-length normals / negative pow base -> NaN in Bloom mipmapBlur)
+    float nLen = length(vNormalW);
+    vec3 nDir = nLen > 1e-4 ? (vNormalW / nLen) : vec3(0.0, 1.0, 0.0);
+    float vLen = length(vViewDir);
+    vec3 vDir = vLen > 1e-4 ? (vViewDir / vLen) : vec3(0.0, 0.0, 1.0);
+    float ndotv = clamp(abs(dot(nDir, vDir)), 0.0, 1.0);
+    float fresnel = pow(max(0.0, 1.0 - ndotv), 1.75);
+
+    // Ease-in (0..10%) + soft energy dissolve fade-out (72..100%)
+    float fadeIn = smoothstep(0.0, 0.10, uProgress);
+    float dissolveMask = smoothstep(0.72, 1.0, uProgress);
+    float dissolveEdge = smoothstep(dissolveMask - 0.12, dissolveMask + 0.08, wave * 0.7 + luma * 0.5);
+    float fadeOut = 1.0 - smoothstep(0.78, 1.0, uProgress);
+    float alpha = baseAlpha * fadeIn * mix(1.0, dissolveEdge, smoothstep(0.68, 0.95, uProgress)) * fadeOut;
+
+    if (alpha < 0.015) discard;
+
+    // Pro dual-tone HDR color grading: preserve original detail while harmonizing with hero palette
+    vec3 graded = mix(uOuterColor, uHotColor, smoothstep(0.25, 0.88, luma + fresnel * 0.35));
+    vec3 finalRgb = mix(tex.rgb * graded * 1.45, graded, 0.32) + uHotColor * fresnel * 0.45;
+    finalRgb *= uHdrBoost * (0.92 + 0.16 * sin(uTime * 14.0 + wave * 6.2831));
+    finalRgb = clamp(finalRgb, vec3(0.0), vec3(6.0));
+
+    gl_FragColor = vec4(finalRgb, clamp(alpha, 0.0, 1.0));
+  }
+`;
+
+function extractPrimaryTexture(mat: unknown): Texture | null {
+  if (!mat || typeof mat !== 'object') return null;
+  const candidate = mat as MeshBasicMaterial | MeshStandardMaterial;
+  return candidate.map ?? (candidate as MeshStandardMaterial).emissiveMap ?? null;
+}
+
+function createProVfxMaterial(
+  sourceMap: Texture | null,
+  outerHex: string,
+  hotHex: string,
+  hdrBoost: number,
+  flowSpeed: number,
+): ShaderMaterial {
+  return new ShaderMaterial({
+    vertexShader: PRO_VFX_VERT,
+    fragmentShader: PRO_VFX_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+    blending: AdditiveBlending,
+    toneMapped: false,
+    uniforms: {
+      uMap: { value: sourceMap },
+      uHasMap: { value: sourceMap ? 1.0 : 0.0 },
+      uTime: { value: 0 },
+      uProgress: { value: 0 },
+      uFlowSpeed: { value: flowSpeed },
+      uHdrBoost: { value: hdrBoost },
+      uOuterColor: { value: new Color(outerHex) },
+      uHotColor: { value: new Color(hotHex) },
+    },
+  });
+}
+
+const MAX_ACTIVE_FX = 10;
+
+/**
+ * 原版烘焙 3D 战斗特效 → 现代 Pro 级渲染器：
+ * - 加载 `public/assets/vfx/original_pro/*.glb` 真实原版 3D 网格与 TRS 对象动画；
+ * - 自动替换老旧材质为 HDR Bloom + UV 流动扰动 + Fresnel + 软溶解 Shader；
+ * - 自动按包围盒归一化尺度并按战斗节拍时间缩放播放，零 GC 泄露。
+ */
+export class OriginalFxProPlayer {
+  public readonly group = new Group();
+  private readonly loader = new GLTFLoader();
+  private readonly cache = new Map<string, CachedFxAsset>();
+  private readonly inflight = new Map<string, Promise<CachedFxAsset | null>>();
+  private readonly active: ActiveFxInstance[] = [];
+  private disposed = false;
+
+  constructor() {
+    this.group.name = 'OriginalFxProLayer';
+  }
+
+  public preloadAll(): void {
+    if (typeof window === 'undefined') return;
+    for (const url of MANIFEST.preloadUrls) {
+      void this.loadAsset(url);
+    }
+  }
+
+  private loadAsset(url: string): Promise<CachedFxAsset | null> {
+    const existing = this.cache.get(url);
+    if (existing) return Promise.resolve(existing);
+    const pending = this.inflight.get(url);
+    if (pending) return pending;
+
+    const promise = new Promise<CachedFxAsset | null>((resolve) => {
+      this.loader.load(
+        url,
+        (gltf: GLTF) => {
+          if (this.disposed) {
+            resolve(null);
+            return;
+          }
+          const scene = gltf.scene;
+          scene.updateMatrixWorld(true);
+          const box = new Box3().setFromObject(scene);
+          const size = new Vector3();
+          const center = new Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+          const maxDim = Math.max(size.x, size.y, size.z, 0.25);
+          const cached: CachedFxAsset = {
+            scene,
+            animations: gltf.animations ?? [],
+            normalizeScale: 1.0 / maxDim,
+            centerOffset: center,
+          };
+          this.cache.set(url, cached);
+          this.inflight.delete(url);
+          resolve(cached);
+        },
+        undefined,
+        () => {
+          this.inflight.delete(url);
+          resolve(null);
+        },
+      );
+    });
+    this.inflight.set(url, promise);
+    return promise;
+  }
+
+  public spawnNormal(
+    profile: HeroVfxProfile,
+    x: number,
+    y: number,
+    z: number,
+    rotY: number,
+    qualityScale: number,
+    delay = 0.06,
+  ): void {
+    const entry = MANIFEST.normal[profile.normalKind];
+    if (!entry) return;
+    this.spawnByUrl(
+      entry.glbUrl,
+      profile.outerHex,
+      profile.hotHex,
+      x,
+      y + entry.yOffset,
+      z,
+      rotY,
+      entry.targetRadius * qualityScale,
+      Math.min(Math.max(entry.durationSec, 0.45), 1.15),
+      delay,
+      entry.hdrBoost,
+      entry.flowSpeed,
+    );
+  }
+
+  public spawnUlt(
+    profile: HeroVfxProfile,
+    actorX: number,
+    actorY: number,
+    actorZ: number,
+    centerX: number,
+    centerY: number,
+    centerZ: number,
+    rotY: number,
+    qualityScale: number,
+  ): void {
+    const entry = MANIFEST.ult[profile.ultKind];
+    if (!entry) return;
+    // 1. 施法者脚下/周身原版蓄力起手特效
+    this.spawnByUrl(
+      entry.castGlbUrl,
+      profile.outerHex,
+      profile.accentHex,
+      actorX,
+      actorY + 0.35,
+      actorZ,
+      rotY,
+      2.6 * qualityScale,
+      0.85,
+      0.0,
+      entry.hdrBoost * 0.9,
+      entry.flowSpeed,
+    );
+    // 2. 目标区域原版 Pro 级终结爆发特效（旗舰大招强化尺度与 HDR 辉光）
+    this.spawnByUrl(
+      entry.impactGlbUrl,
+      profile.outerHex,
+      profile.hotHex,
+      centerX,
+      centerY + entry.yOffset,
+      centerZ,
+      rotY,
+      entry.targetRadius * qualityScale * 1.18,
+      Math.min(Math.max(entry.impactDurationSec, 0.95), 1.65),
+      0.16,
+      entry.hdrBoost * 1.15,
+      entry.flowSpeed,
+    );
+  }
+
+  private spawnByUrl(
+    url: string,
+    outerHex: string,
+    hotHex: string,
+    x: number,
+    y: number,
+    z: number,
+    rotY: number,
+    targetRadius: number,
+    duration: number,
+    delay: number,
+    hdrBoost: number,
+    flowSpeed: number,
+  ): void {
+    if (this.disposed) return;
+    const cached = this.cache.get(url);
+    if (!cached) {
+      // Trigger lazy load for next cast without stalling current frame
+      void this.loadAsset(url);
+      return;
+    }
+
+    if (this.active.length >= MAX_ACTIVE_FX) {
+      const oldest = this.active.shift();
+      if (oldest) this.cleanupInstance(oldest);
+    }
+
+    const clone = cached.scene.clone(true);
+    const materials: ShaderMaterial[] = [];
+
+    clone.traverse((obj: Object3D) => {
+      if ((obj as Mesh).isMesh) {
+        const mesh = obj as Mesh;
+        mesh.frustumCulled = false;
+        mesh.renderOrder = 19;
+        const srcMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+        const tex = extractPrimaryTexture(srcMat);
+        const proMat = createProVfxMaterial(tex, outerHex, hotHex, hdrBoost, flowSpeed);
+        mesh.material = proMat;
+        materials.push(proMat);
+      }
+    });
+
+    const root = new Group();
+    const baseScale = cached.normalizeScale * targetRadius;
+    clone.position.set(
+      -cached.centerOffset.x * cached.normalizeScale * targetRadius,
+      -cached.centerOffset.y * cached.normalizeScale * targetRadius * 0.45,
+      -cached.centerOffset.z * cached.normalizeScale * targetRadius,
+    );
+    clone.scale.setScalar(baseScale);
+    root.add(clone);
+    root.position.set(x, y, z);
+    root.rotation.y = rotY;
+    root.visible = delay <= 0;
+    this.group.add(root);
+
+    const mixer = new AnimationMixer(clone);
+    for (const clip of cached.animations) {
+      if (clip.duration <= 0.02) continue;
+      const action = mixer.clipAction(clip);
+      action.setLoop(LoopOnce, 1);
+      action.clampWhenFinished = true;
+      action.timeScale = Math.max(0.5, Math.min(3.0, clip.duration / Math.max(duration, 0.35)));
+      action.play();
+    }
+
+    this.active.push({
+      root,
+      mixer,
+      materials,
+      age: 0,
+      delay,
+      duration,
+      baseScale,
+    });
+  }
+
+  public update(dt: number): void {
+    if (this.disposed || this.active.length === 0) return;
+    for (let i = this.active.length - 1; i >= 0; i--) {
+      const inst = this.active[i]!;
+      inst.age += dt;
+      if (inst.age < inst.delay) {
+        inst.root.visible = false;
+        continue;
+      }
+      const localAge = inst.age - inst.delay;
+      if (localAge >= inst.duration) {
+        this.cleanupInstance(inst);
+        this.active.splice(i, 1);
+        continue;
+      }
+      inst.root.visible = true;
+      const progress = Math.min(1, localAge / inst.duration);
+      inst.mixer.update(dt);
+      for (const mat of inst.materials) {
+        mat.uniforms.uTime!.value = localAge;
+        mat.uniforms.uProgress!.value = progress;
+      }
+    }
+  }
+
+  private cleanupInstance(inst: ActiveFxInstance): void {
+    inst.mixer.stopAllAction();
+    this.group.remove(inst.root);
+    for (const mat of inst.materials) {
+      mat.dispose();
+    }
+  }
+
+  public dispose(): void {
+    this.disposed = true;
+    for (const inst of this.active) {
+      this.cleanupInstance(inst);
+    }
+    this.active.length = 0;
+    this.cache.clear();
+    this.inflight.clear();
+  }
+}

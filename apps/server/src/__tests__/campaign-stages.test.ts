@@ -76,9 +76,9 @@ describe('GET /api/v1/campaign/stages', () => {
     const body = CampaignStagesResponseSchema.parse(JSON.parse(response.body) as unknown);
 
     expect(body.source).toBe('seed');
-    expect(body.chapters).toHaveLength(2);
-    expect(body.chapters.map((chapter) => chapter.chapter)).toEqual([1, 2]);
-    expect(body.chapters.map((chapter) => chapter.chapterName)).toEqual(['封印之地', '董卓之乱']);
+    expect(body.chapters.length).toBeGreaterThanOrEqual(2);
+    expect(body.chapters.slice(0, 2).map((chapter) => chapter.chapter)).toEqual([1, 2]);
+    expect(body.chapters.slice(0, 2).map((chapter) => chapter.chapterName)).toEqual(['封印之地', '董卓之乱']);
     expect(body.stages).toHaveLength(tables.stages.length);
     expect(body.stages.map((stage) => stage.stageId)).toEqual(
       [...tables.stages]

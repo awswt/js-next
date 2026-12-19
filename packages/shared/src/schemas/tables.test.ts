@@ -77,10 +77,12 @@ describe('data/tables/seed 脱敏基线：Zod 校验与外键完整性', () => {
     expect(tables.buildings).toHaveLength(6);
     expect(new Set(tables.buildings.map((b) => b.type))).toEqual(new Set(BUILDING_TYPES));
     for (const b of tables.buildings) {
-      expect(b.levels.map((l) => l.level)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      expect(b.levels.length).toBeGreaterThanOrEqual(10);
+      expect(b.levels.map((l) => l.level)).toEqual(Array.from({ length: b.levels.length }, (_, i) => i + 1));
     }
-    expect(tables.stages).toHaveLength(12);
-    expect(new Set(tables.stages.map((s) => s.chapter))).toEqual(new Set([1, 2]));
+    expect(tables.stages.length).toBeGreaterThanOrEqual(12);
+    const chapters = new Set(tables.stages.map((s) => s.chapter));
+    expect(chapters.has(1) && chapters.has(2)).toBe(true);
     expect(new Set(tables.heroes.map((h) => h.heroClass))).toEqual(new Set(HERO_CLASSES));
   });
 

@@ -198,7 +198,7 @@ describe('内置 GM 账号启动夹具', () => {
       const hero = state.heroes.find((item) => item.templateId === def.id);
       expect(hero, `武将 ${def.id} 应存在`).toBeDefined();
       expect(hero).toMatchObject({
-        level: 50,
+        level: 120,
         star: profile.heroStar,
         exp: profile.heroExp,
         isMainHero: def.isMainHero,
@@ -223,10 +223,13 @@ describe('内置 GM 账号启动夹具', () => {
       expect(owned?.quantity).toBeGreaterThanOrEqual(profile.inventoryQuantity);
     }
 
-    // 6) 满员 6 人上阵且槽位 0..5 连续，主角必上阵
+    // 6) 满员上阵且槽位连续，主角必上阵
     const formationHeroIds = state.formation.map((slot) => slot.heroId);
-    expect(state.formation.map((slot) => slot.slot)).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(new Set(formationHeroIds).size).toBe(6);
+    expect(state.formation.length).toBeGreaterThanOrEqual(6);
+    expect(state.formation.map((slot) => slot.slot)).toEqual(
+      Array.from({ length: state.formation.length }, (_, i) => i),
+    );
+    expect(new Set(formationHeroIds).size).toBe(state.formation.length);
     expect(formationHeroIds).toContain(state.heroes.find((hero) => hero.isMainHero)?.id);
     expect(state.campaign).toEqual([]);
 
@@ -260,9 +263,10 @@ describe('内置 GM 账号启动夹具', () => {
     const catalogResponse = await secondApp.inject({ method: 'GET', url: '/api/v1/campaign/stages' });
     expect(catalogResponse.statusCode).toBe(200);
     const catalog = CampaignStagesResponseSchema.parse(JSON.parse(catalogResponse.body) as unknown);
-    expect(catalog.stages).toHaveLength(12);
+    expect(catalog.stages.length).toBeGreaterThanOrEqual(12);
+    const firstTwelve = catalog.stages.slice(0, 12);
     const starsByStage: Record<string, number> = {};
-    for (const stage of catalog.stages) {
+    for (const stage of firstTwelve) {
       const challenge = await secondApp.inject({
         method: 'POST',
         url: '/api/v1/campaign/challenge',
@@ -277,12 +281,12 @@ describe('内置 GM 账号启动夹具', () => {
       const progress = result.playerState.campaign.find((item) => item.stageId === stage.stageId);
       expect(progress?.clearedAt, `${stage.stageId} 应记录通关时间`).not.toBeNull();
     }
-    // GM 全满属性应当对全部 12 关取得三星，从而开放所有扫荡。
-    expect(starsByStage).toEqual(Object.fromEntries(catalog.stages.map((stage) => [stage.stageId, 3])));
+    // GM 全满属性应当对前 12 关取得三星，从而开放所有扫荡。
+    expect(starsByStage).toEqual(Object.fromEntries(firstTwelve.map((stage) => [stage.stageId, 3])));
     const clearedState = await readState(secondApp, secondAuth.token);
     expect(clearedState.campaign.filter((item) => item.clearedAt !== null)).toHaveLength(12);
     expect(clearedState.player.mainStageId).toBe('stage_2_6');
-    expect(clearedState.player.stamina).toBe(profile.stamina - catalog.stages.reduce((sum, stage) => sum + stage.staminaCost, 0));
+    expect(clearedState.player.stamina).toBe(profile.stamina - firstTwelve.reduce((sum, stage) => sum + stage.staminaCost, 0));
 
     // 通关后可扫荡（三星门禁放行），走同一权威扣体力/发奖路径。
     const sweep = await secondApp.inject({

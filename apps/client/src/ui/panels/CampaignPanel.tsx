@@ -149,6 +149,31 @@ export function CampaignPanel() {
   const currentChapter = chapters.find((chapter) => chapter.chapter === activeChapter) ?? chapters[0];
   const chapterStages = currentChapter?.stages ?? [];
 
+  const SAGA_RANGES = [
+    { key: 'sanguo', label: '三国篇', min: 1, max: 24 },
+    { key: 'fengshen', label: '封神篇', min: 25, max: 56 },
+    { key: 'xiyou', label: '西游终章', min: 57, max: 70 },
+    { key: 'realm', label: '秘境试炼', min: 71, max: 999 },
+  ] as const;
+
+  const activeSaga =
+    SAGA_RANGES.find(
+      (s) => (currentChapter?.chapter ?? 1) >= s.min && (currentChapter?.chapter ?? 1) <= s.max,
+    ) ?? SAGA_RANGES[0];
+
+  const visibleChapters = useMemo(() => {
+    if (chapters.length <= 12) return chapters;
+    return chapters.filter((ch) => ch.chapter >= activeSaga.min && ch.chapter <= activeSaga.max);
+  }, [chapters, activeSaga]);
+
+  const handleJumpLatest = () => {
+    const nextUnlocked = stages.find((st) => !isCleared(st.stageId) && !isLocked(st)) ?? stages[stages.length - 1];
+    if (nextUnlocked) {
+      setActiveChapter(nextUnlocked.chapter);
+      selectStage(nextUnlocked.stageId);
+    }
+  };
+
   const handleChapterTab = (chapter: number) => {
     setActiveChapter(chapter);
     const target = chapters.find((item) => item.chapter === chapter);
@@ -245,10 +270,43 @@ export function CampaignPanel() {
               </div>
             ) : (
               <div className="flex min-h-0 flex-1 flex-row gap-2 overflow-hidden p-2 sm:gap-3 sm:p-3.5">
-                {/* 左栏：章节 + 关卡清单 */}
+                {/* 左栏：篇章切换 + 章节 + 关卡清单 */}
                 <div className="flex w-[39%] min-w-[205px] max-w-[320px] shrink-0 flex-col gap-1.5">
+                  {chapters.length > 12 ? (
+                    <div className="flex items-center justify-between gap-1">
+                      <div className="flex items-center gap-1">
+                        {SAGA_RANGES.map((saga) => {
+                          const isCur = saga.key === activeSaga.key;
+                          const firstInSaga = chapters.find((c) => c.chapter >= saga.min && c.chapter <= saga.max);
+                          if (!firstInSaga) return null;
+                          return (
+                            <button
+                              key={saga.key}
+                              type="button"
+                              onClick={() => handleChapterTab(firstInSaga.chapter)}
+                              className={`rounded border px-1.5 py-0.5 text-[10px] font-bold transition-colors ${FOCUS_RING} ${
+                                isCur
+                                  ? 'border-gold-300/70 bg-gold-400/20 text-gold-200'
+                                  : 'border-white/10 bg-ink-950/60 text-mist-400 hover:text-mist-200'
+                              }`}
+                            >
+                              {saga.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleJumpLatest}
+                        className={`shrink-0 rounded border border-jade-300/40 bg-jade-500/15 px-1.5 py-0.5 text-[10px] font-bold text-jade-300 hover:bg-jade-500/25 ${FOCUS_RING}`}
+                      >
+                        当前进度
+                      </button>
+                    </div>
+                  ) : null}
+
                   <div className="scrollbar-none flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="章节">
-                    {chapters.map((chapter) => {
+                    {visibleChapters.map((chapter) => {
                       const active = chapter.chapter === currentChapter?.chapter;
                       const clearedCount = chapter.stages.filter((stage) => isCleared(stage.stageId)).length;
                       return (
@@ -266,6 +324,9 @@ export function CampaignPanel() {
                           }`}
                         >
                           <span>第{chapter.chapter}章</span>
+                          <span className="max-w-[68px] truncate text-[10px] font-normal opacity-85">
+                            {chapter.chapterName}
+                          </span>
                           <span className="tabular text-[9px] text-mist-300/80">
                             {clearedCount}/{chapter.stages.length}
                           </span>

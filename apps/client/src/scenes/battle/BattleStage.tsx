@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactElement } from 'react';
 import { Canvas, useFrame, useThree, type GLProps, type RootState } from '@react-three/fiber';
-import { Bloom, EffectComposer } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing';
+import { ToneMappingMode } from 'postprocessing';
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
   DoubleSide,
+  HalfFloatType,
   InstancedMesh,
   MeshBasicMaterial,
   PerspectiveCamera,
@@ -13,6 +15,7 @@ import {
 import type { BattleReport } from '@js/shared';
 import { disposeObject3D } from '../../assets/asset-registry';
 import type { QualityLevel } from '../../stores/ui-store';
+import { useCampaignStore } from '../../stores/campaign-store';
 import { createGameRenderer } from '../renderer-factory';
 import { createBattleSharedGeometries, type BattleSharedGeometries } from './battle-geometries';
 import { createBattleTextureManager, type BattleTextureManager } from './battle-textures';
@@ -49,6 +52,23 @@ const QUALITY_DPR: Record<QualityLevel, [number, number]> = {
 const BASE_CAMERA_POS = [-0.35, 9.7, 12.6] as const;
 const BASE_CAMERA_TARGET = [0.0, 0.95, -0.1] as const;
 const CAMERA_FOV = 41;
+const BATTLE_MIN_DISTANCE = 8.5;
+const BATTLE_MAX_DISTANCE = 26;
+const BATTLE_MIN_ELEVATION = 0.18;
+const BATTLE_MAX_ELEVATION = 1.28;
+const BATTLE_PAN_LIMIT_X = 6.5;
+const BATTLE_PAN_LIMIT_Z = 5.5;
+
+let battleCameraResetCount = 0;
+
+/** 供战斗 HUD 一键平滑重置战场视角（零 React 重渲染）。 */
+export function requestBattleCameraReset(): void {
+  battleCameraResetCount += 1;
+}
+
+function clampBattle(value: number, min: number, max: number): number {
+  return value < min ? min : value > max ? max : value;
+}
 
 const createBattleRenderer: GLProps = (defaultProps) => {
   const canvas = defaultProps.canvas;
@@ -61,10 +81,11 @@ const createBattleRenderer: GLProps = (defaultProps) => {
 };
 
 /**
- * 战场动态电影运镜控制器：
- * - 低俯角英雄构图 + 自适应宽高比框入双方九宫格；
- * - 绝技释放时蓄力推近特写施法者、爆发期猛然拉回俯瞰全景并叠加 FOV Punch + Trauma 震屏；
- * - 普攻命中时叠加轻度推镜与冲击震屏，彻底告别僵硬定机位。
+ * 战场自由拖转 + 电影震屏叠加相机控制器：
+ * - 单指 / 鼠标左键拖拽：360° 自由旋转与俯仰观察整个战台；
+ * - 双指拖拽 / 鼠标右键或中键拖拽 / Shift+左键：自由平移战台焦点；
+ * - 双指捏合 / 滚轮：自由缩放远近；
+ * - 大招与受击的 Trauma 震屏与 FOV Punch 纯增量叠加在玩家当前视角之上，不与手势抢镜。
  */
 function BattleCameraController({
   traumaRef,
@@ -73,29 +94,241 @@ function BattleCameraController({
   traumaRef: MutableRefObject<number>;
   clockRef: MutableRefObject<PlaybackClockState>;
 }) {
-  const { camera, size } = useThree();
-  const smoothPos = useMemo(() => new Vector3(BASE_CAMERA_POS[0], BASE_CAMERA_POS[1], BASE_CAMERA_POS[2]), []);
-  const smoothTarget = useMemo(() => new Vector3(BASE_CAMERA_TARGET[0], BASE_CAMERA_TARGET[1], BASE_CAMERA_TARGET[2]), []);
-  const desiredPos = useMemo(() => new Vector3(), []);
-  const desiredTarget = useMemo(() => new Vector3(), []);
+  const { camera, gl, size } = useThree();
+  const baseDistance = Math.hypot(
+    BASE_CAMERA_POS[0] - BASE_CAMERA_TARGET[0],
+    BASE_CAMERA_POS[1] - BASE_CAMERA_TARGET[1],
+    BASE_CAMERA_POS[2] - BASE_CAMERA_TARGET[2],
+  );
+  const baseElevation = Math.asin((BASE_CAMERA_POS[1] - BASE_CAMERA_TARGET[1]) / baseDistance);
+  const baseAzimuth = Math.atan2(
+    BASE_CAMERA_POS[0] - BASE_CAMERA_TARGET[0],
+    BASE_CAMERA_POS[2] - BASE_CAMERA_TARGET[2],
+  );
+
+  const rigRef = useRef({
+    targetX: BASE_CAMERA_TARGET[0] as number,
+    targetY: BASE_CAMERA_TARGET[1] as number,
+    targetZ: BASE_CAMERA_TARGET[2] as number,
+    focusX: BASE_CAMERA_TARGET[0] as number,
+    focusY: BASE_CAMERA_TARGET[1] as number,
+    focusZ: BASE_CAMERA_TARGET[2] as number,
+    targetAzimuth: baseAzimuth,
+    azimuth: baseAzimuth,
+    targetElevation: baseElevation,
+    elevation: baseElevation,
+    targetDistance: baseDistance,
+    distance: baseDistance,
+    userControlled: false,
+    seenResetCount: battleCameraResetCount,
+  });
+  const cinemaOffsetPos = useMemo(() => new Vector3(), []);
+  const cinemaOffsetTarget = useMemo(() => new Vector3(), []);
+  const lookVec = useMemo(() => new Vector3(), []);
 
   useLayoutEffect(() => {
     const aspect = size.width / Math.max(1, size.height);
-    const distanceScale = aspect < 1.55 ? Math.min(1.65, 1.55 / Math.max(0.68, aspect)) : 1.0;
-    smoothPos.set(
-      BASE_CAMERA_POS[0] * distanceScale,
-      BASE_CAMERA_POS[1] * distanceScale,
-      BASE_CAMERA_POS[2] * distanceScale,
-    );
-    smoothTarget.set(BASE_CAMERA_TARGET[0], BASE_CAMERA_TARGET[1], BASE_CAMERA_TARGET[2]);
-    camera.position.copy(smoothPos);
-    camera.lookAt(smoothTarget);
-  }, [camera, size.width, size.height, smoothPos, smoothTarget]);
+    const distanceScale = aspect < 1.55 ? Math.min(1.55, 1.55 / Math.max(0.68, aspect)) : 1.0;
+    const rig = rigRef.current;
+    if (!rig.userControlled) {
+      const scaled = clampBattle(baseDistance * distanceScale, BATTLE_MIN_DISTANCE, BATTLE_MAX_DISTANCE);
+      rig.targetDistance = scaled;
+      rig.distance = scaled;
+    }
+  }, [baseDistance, size.width, size.height]);
+
+  useEffect(() => {
+    const dom = gl.domElement;
+    const rig = rigRef.current;
+    dom.style.touchAction = 'none';
+    const prevCursor = dom.style.cursor;
+    dom.style.cursor = 'grab';
+
+    const pointers = new Map<number, { x: number; y: number }>();
+    let activeId: number | null = null;
+    let mode: 'orbit' | 'pan' = 'orbit';
+    let lastX = 0;
+    let lastY = 0;
+    let pinchStartDist = 1;
+    let pinchStartTargetDist = rig.targetDistance;
+    let lastMidX = 0;
+    let lastMidY = 0;
+
+    const applyPan = (dx: number, dy: number): void => {
+      const height = Math.max(1, dom.clientHeight);
+      const fovDeg = camera instanceof PerspectiveCamera ? camera.fov : CAMERA_FOV;
+      const worldPerPixel = (2 * rig.distance * Math.tan((fovDeg * Math.PI) / 360)) / height;
+      const sinAz = Math.sin(rig.azimuth);
+      const cosAz = Math.cos(rig.azimuth);
+      const rightX = cosAz;
+      const rightZ = -sinAz;
+      const forwardX = -sinAz;
+      const forwardZ = -cosAz;
+
+      rig.targetX = clampBattle(
+        rig.targetX + (-dx * rightX + dy * forwardX) * worldPerPixel,
+        -BATTLE_PAN_LIMIT_X,
+        BATTLE_PAN_LIMIT_X,
+      );
+      rig.targetZ = clampBattle(
+        rig.targetZ + (-dx * rightZ + dy * forwardZ) * worldPerPixel,
+        -BATTLE_PAN_LIMIT_Z,
+        BATTLE_PAN_LIMIT_Z,
+      );
+      rig.userControlled = true;
+    };
+
+    const onPointerDown = (event: PointerEvent): void => {
+      if (event.pointerType === 'mouse' && event.button !== 0 && event.button !== 1 && event.button !== 2) {
+        return;
+      }
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      try {
+        dom.setPointerCapture(event.pointerId);
+      } catch {
+        // 忽略合成事件环境
+      }
+
+      if (pointers.size === 1) {
+        activeId = event.pointerId;
+        mode =
+          event.pointerType === 'mouse' && (event.button === 1 || event.button === 2 || event.shiftKey)
+            ? 'pan'
+            : 'orbit';
+        lastX = event.clientX;
+        lastY = event.clientY;
+        dom.style.cursor = 'grabbing';
+      } else if (pointers.size === 2) {
+        activeId = null;
+        const [a, b] = [...pointers.values()];
+        if (a && b) {
+          pinchStartDist = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+          pinchStartTargetDist = rig.targetDistance;
+          lastMidX = (a.x + b.x) * 0.5;
+          lastMidY = (a.y + b.y) * 0.5;
+        }
+      }
+    };
+
+    const onPointerMove = (event: PointerEvent): void => {
+      const sample = pointers.get(event.pointerId);
+      if (!sample) return;
+      sample.x = event.clientX;
+      sample.y = event.clientY;
+
+      if (pointers.size >= 2) {
+        const [a, b] = [...pointers.values()];
+        if (a && b) {
+          const dist = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+          rig.targetDistance = clampBattle(
+            pinchStartTargetDist * (pinchStartDist / dist),
+            BATTLE_MIN_DISTANCE,
+            BATTLE_MAX_DISTANCE,
+          );
+          const midX = (a.x + b.x) * 0.5;
+          const midY = (a.y + b.y) * 0.5;
+          const midDx = midX - lastMidX;
+          const midDy = midY - lastMidY;
+          lastMidX = midX;
+          lastMidY = midY;
+          if (Math.hypot(midDx, midDy) > 0.4) applyPan(midDx, midDy);
+          rig.userControlled = true;
+        }
+        return;
+      }
+
+      if (event.pointerId !== activeId) return;
+      const dx = event.clientX - lastX;
+      const dy = event.clientY - lastY;
+      lastX = event.clientX;
+      lastY = event.clientY;
+
+      if (mode === 'pan') {
+        applyPan(dx, dy);
+      } else {
+        rig.targetAzimuth -= dx * 0.0068;
+        rig.targetElevation = clampBattle(
+          rig.targetElevation + dy * 0.0048,
+          BATTLE_MIN_ELEVATION,
+          BATTLE_MAX_ELEVATION,
+        );
+        rig.userControlled = true;
+      }
+    };
+
+    const onPointerEnd = (event: PointerEvent): void => {
+      if (!pointers.has(event.pointerId)) return;
+      pointers.delete(event.pointerId);
+      try {
+        if (dom.hasPointerCapture(event.pointerId)) dom.releasePointerCapture(event.pointerId);
+      } catch {
+        // 忽略
+      }
+
+      if (pointers.size === 1) {
+        const remaining = [...pointers.entries()][0];
+        if (remaining) {
+          activeId = remaining[0];
+          mode = 'orbit';
+          lastX = remaining[1].x;
+          lastY = remaining[1].y;
+        }
+        return;
+      }
+
+      activeId = null;
+      dom.style.cursor = 'grab';
+    };
+
+    const onWheel = (event: WheelEvent): void => {
+      event.preventDefault();
+      const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+      const factor = Math.exp(clampBattle(delta, -240, 240) * 0.0014);
+      rig.targetDistance = clampBattle(rig.targetDistance * factor, BATTLE_MIN_DISTANCE, BATTLE_MAX_DISTANCE);
+      rig.userControlled = true;
+    };
+
+    const onContextMenu = (event: MouseEvent): void => {
+      event.preventDefault();
+    };
+
+    dom.addEventListener('pointerdown', onPointerDown);
+    dom.addEventListener('pointermove', onPointerMove);
+    dom.addEventListener('pointerup', onPointerEnd);
+    dom.addEventListener('pointercancel', onPointerEnd);
+    dom.addEventListener('lostpointercapture', onPointerEnd);
+    dom.addEventListener('wheel', onWheel, { passive: false });
+    dom.addEventListener('contextmenu', onContextMenu);
+
+    return () => {
+      dom.removeEventListener('pointerdown', onPointerDown);
+      dom.removeEventListener('pointermove', onPointerMove);
+      dom.removeEventListener('pointerup', onPointerEnd);
+      dom.removeEventListener('pointercancel', onPointerEnd);
+      dom.removeEventListener('lostpointercapture', onPointerEnd);
+      dom.removeEventListener('wheel', onWheel);
+      dom.removeEventListener('contextmenu', onContextMenu);
+      dom.style.cursor = prevCursor;
+      dom.style.touchAction = '';
+    };
+  }, [camera, gl]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
-    const aspect = size.width / Math.max(1, size.height);
-    const distanceScale = aspect < 1.55 ? Math.min(1.65, 1.55 / Math.max(0.68, aspect)) : 1.0;
+    const rig = rigRef.current;
+
+    if (rig.seenResetCount !== battleCameraResetCount) {
+      rig.seenResetCount = battleCameraResetCount;
+      const aspect = size.width / Math.max(1, size.height);
+      const distanceScale = aspect < 1.55 ? Math.min(1.55, 1.55 / Math.max(0.68, aspect)) : 1.0;
+      rig.targetX = BASE_CAMERA_TARGET[0];
+      rig.targetY = BASE_CAMERA_TARGET[1];
+      rig.targetZ = BASE_CAMERA_TARGET[2];
+      rig.targetAzimuth = baseAzimuth;
+      rig.targetElevation = baseElevation;
+      rig.targetDistance = clampBattle(baseDistance * distanceScale, BATTLE_MIN_DISTANCE, BATTLE_MAX_DISTANCE);
+      rig.userControlled = false;
+    }
 
     let shakeX = 0;
     let shakeY = 0;
@@ -103,58 +336,82 @@ function BattleCameraController({
     if (traumaRef.current > 0.002) {
       const power = traumaRef.current;
       const seed = state.clock.elapsedTime * 58;
-      shakeX = Math.sin(seed * 1.7) * power * 0.85;
-      shakeY = Math.cos(seed * 2.3) * power * 0.68;
-      fovPunch = power * 4.5;
+      shakeX = Math.sin(seed * 1.7) * power * 0.72;
+      shakeY = Math.cos(seed * 2.3) * power * 0.56;
+      fovPunch = power * 4.2;
       traumaRef.current = Math.max(0, power - dt * 1.45);
     } else {
       traumaRef.current = 0;
     }
 
-    const clock = clockRef.current;
-    const action = clock.activeAction;
-    const age = clock.age;
+    const alpha = 1 - Math.exp(-11 * dt);
+    rig.focusX += (rig.targetX - rig.focusX) * alpha;
+    rig.focusY += (rig.targetY - rig.focusY) * alpha;
+    rig.focusZ += (rig.targetZ - rig.focusZ) * alpha;
+    rig.azimuth += (rig.targetAzimuth - rig.azimuth) * alpha;
+    rig.elevation += (rig.targetElevation - rig.elevation) * alpha;
+    rig.distance += (rig.targetDistance - rig.distance) * alpha;
 
-    desiredPos.set(
-      BASE_CAMERA_POS[0] * distanceScale,
-      BASE_CAMERA_POS[1] * distanceScale,
-      BASE_CAMERA_POS[2] * distanceScale,
-    );
-    desiredTarget.set(BASE_CAMERA_TARGET[0], BASE_CAMERA_TARGET[1], BASE_CAMERA_TARGET[2]);
-
-    if (action && action.actionType === 'ULTIMATE_SKILL') {
-      const actorPos = clock.unitPositions[action.actorId];
-      if (actorPos && age < 0.34) {
-        desiredPos.set(
-          actorPos[0] * 0.52,
-          (BASE_CAMERA_POS[1] - 2.1) * distanceScale,
-          (BASE_CAMERA_POS[2] - 2.8) * distanceScale,
-        );
-        desiredTarget.set(actorPos[0] * 0.55, 1.55, actorPos[2] * 0.4);
-        fovPunch -= 3.2;
-      } else if (age < 0.72) {
-        desiredPos.set(
-          BASE_CAMERA_POS[0] * distanceScale,
-          (BASE_CAMERA_POS[1] + 0.5) * distanceScale,
-          (BASE_CAMERA_POS[2] + 0.6) * distanceScale,
-        );
-        fovPunch += 2.2;
-      }
-    } else if (action && action.actionType === 'NORMAL_ATTACK' && age < 0.42) {
-      const firstTarget = action.targetIds[0] ? clock.unitPositions[action.targetIds[0]] : undefined;
-      if (firstTarget) {
-        desiredPos.x += firstTarget[0] * 0.12;
-        desiredPos.z -= 0.55;
-        desiredTarget.x += firstTarget[0] * 0.14;
+    // 仅在玩家未手动接管视角时施加轻量大招/攻击动态推镜，绝不与自由拖动对抗
+    let wantPosX = 0;
+    let wantPosY = 0;
+    let wantPosZ = 0;
+    let wantTgtX = 0;
+    let wantTgtY = 0;
+    let wantTgtZ = 0;
+    if (!rig.userControlled) {
+      const clock = clockRef.current;
+      const action = clock.activeAction;
+      const age = clock.age;
+      if (action && action.actionType === 'ULTIMATE_SKILL') {
+        const actorPos = clock.unitPositions[action.actorId];
+        if (actorPos && age < 0.34) {
+          wantPosX = actorPos[0] * 0.35;
+          wantPosY = -1.6;
+          wantPosZ = -2.1;
+          wantTgtX = actorPos[0] * 0.42;
+          wantTgtY = 0.45;
+          wantTgtZ = actorPos[2] * 0.3;
+          fovPunch -= 2.8;
+        } else if (age < 0.72) {
+          wantPosY = 0.35;
+          wantPosZ = 0.45;
+          fovPunch += 2.0;
+        }
+      } else if (action && action.actionType === 'NORMAL_ATTACK' && age < 0.4) {
+        const firstTarget = action.targetIds[0] ? clock.unitPositions[action.targetIds[0]] : undefined;
+        if (firstTarget) {
+          wantPosX = firstTarget[0] * 0.1;
+          wantPosZ = -0.45;
+          wantTgtX = firstTarget[0] * 0.12;
+        }
       }
     }
 
-    const followSpeed = Math.min(1, dt * 7.5);
-    smoothPos.lerp(desiredPos, followSpeed);
-    smoothTarget.lerp(desiredTarget, followSpeed);
+    const cinemaAlpha = 1 - Math.exp(-7.5 * dt);
+    cinemaOffsetPos.x += (wantPosX - cinemaOffsetPos.x) * cinemaAlpha;
+    cinemaOffsetPos.y += (wantPosY - cinemaOffsetPos.y) * cinemaAlpha;
+    cinemaOffsetPos.z += (wantPosZ - cinemaOffsetPos.z) * cinemaAlpha;
+    cinemaOffsetTarget.x += (wantTgtX - cinemaOffsetTarget.x) * cinemaAlpha;
+    cinemaOffsetTarget.y += (wantTgtY - cinemaOffsetTarget.y) * cinemaAlpha;
+    cinemaOffsetTarget.z += (wantTgtZ - cinemaOffsetTarget.z) * cinemaAlpha;
 
-    camera.position.set(smoothPos.x + shakeX, smoothPos.y + shakeY, smoothPos.z);
-    camera.lookAt(smoothTarget);
+    const sinEl = Math.sin(rig.elevation);
+    const cosEl = Math.cos(rig.elevation);
+    const sinAz = Math.sin(rig.azimuth);
+    const cosAz = Math.cos(rig.azimuth);
+
+    camera.position.set(
+      rig.focusX + sinAz * cosEl * rig.distance + cinemaOffsetPos.x + shakeX,
+      rig.focusY + sinEl * rig.distance + cinemaOffsetPos.y + shakeY,
+      rig.focusZ + cosAz * cosEl * rig.distance + cinemaOffsetPos.z,
+    );
+    lookVec.set(
+      rig.focusX + cinemaOffsetTarget.x,
+      rig.focusY + cinemaOffsetTarget.y,
+      rig.focusZ + cinemaOffsetTarget.z,
+    );
+    camera.lookAt(lookVec);
 
     if (camera instanceof PerspectiveCamera) {
       const nextFov = CAMERA_FOV + fovPunch;
@@ -345,9 +602,20 @@ export function BattleStage({
       .filter((u): u is NonNullable<typeof u> => u !== undefined);
   }, [report.finalUnits, snapshot.unitsById]);
 
+  const selectedStageId = useCampaignStore((state) => state.selectedStageId);
+  const arenaMood = useMemo(() => {
+    const match = selectedStageId ? /^stage_(\d+)_/.exec(selectedStageId) : null;
+    const ch = match ? Number(match[1]) : 1;
+    if (ch >= 71) return { bg: '#0c2329', fog: '#20525c', bloomBoost: 1.15 }; // 秘境试炼（镇妖塔/地宫/无尽幻境）
+    if (ch >= 57) return { bg: '#26131c', fog: '#61333b', bloomBoost: 1.18 }; // 西游终章（大闹天宫/地府）
+    if (ch >= 25) return { bg: '#1a1536', fog: '#483b75', bloomBoost: 1.12 }; // 封神篇（十绝阵/诛仙阵/万仙阵）
+    return { bg: '#14233f', fog: '#384e73', bloomBoost: 1.0 }; // 三国篇（落日烽火）
+  }, [selectedStageId]);
+
   return (
     <div
-      className="absolute inset-0 overflow-hidden bg-[#111c36]"
+      className="absolute inset-0 overflow-hidden"
+      style={{ backgroundColor: arenaMood.bg }}
       data-battle-round={playbackInfo.round}
       data-battle-phase={playbackInfo.phase}
     >
@@ -368,8 +636,8 @@ export function BattleStage({
         <ActionClockDriver clockRef={clockRef} />
         <BattleCameraController traumaRef={traumaRef} clockRef={clockRef} />
 
-        <color attach="background" args={['#14233f']} />
-        <fog attach="fog" args={['#384e73', 28, 92]} />
+        <color attach="background" args={[arenaMood.bg]} />
+        <fog attach="fog" args={[arenaMood.fog, 28, 92]} />
 
         <BattleArena
           quality={quality}
@@ -417,13 +685,15 @@ export function BattleStage({
         />
 
         {quality !== 'saver' ? (
-          <EffectComposer multisampling={0}>
+          <EffectComposer multisampling={0} frameBufferType={HalfFloatType}>
             <Bloom
               mipmapBlur
               luminanceThreshold={1.15}
-              intensity={quality === 'ultra' ? 0.36 : 0.26}
-              radius={0.34}
+              luminanceSmoothing={0.22}
+              intensity={quality === 'ultra' ? 0.42 : 0.28}
+              radius={0.38}
             />
+            <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
           </EffectComposer>
         ) : null}
 

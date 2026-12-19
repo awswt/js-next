@@ -54,6 +54,7 @@ import {
 } from './vfx/VfxShaders';
 import { clamp01, createSeededRng, easeOutExpo, pulseEnvelope } from './vfx/VfxTimeline';
 import { getHeroVfxProfile, type HeroVfxProfile } from './vfx/hero-vfx-profiles';
+import { OriginalFxProPlayer } from './vfx/OriginalFxProPlayer';
 
 export interface BattleVfxLayerProps {
   clockRef: MutableRefObject<PlaybackClockState>;
@@ -439,8 +440,17 @@ export function BattleVfxLayer({
 
   const lastTokenRef = useRef(-1);
 
+  const proFxPlayer = useMemo(() => new OriginalFxProPlayer(), []);
+  useEffect(() => {
+    proFxPlayer.preloadAll();
+    return () => {
+      proFxPlayer.dispose();
+    };
+  }, [proFxPlayer]);
+
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
+    proFxPlayer.update(dt);
     const t = state.clock.elapsedTime;
     const clock = clockRef.current;
 
@@ -629,6 +639,7 @@ export function BattleVfxLayer({
 
       if (action.actionType === 'NORMAL_ATTACK') {
         const yaw = Math.atan2(primaryTarget[0] - actorPos[0], primaryTarget[2] - actorPos[2]);
+        proFxPlayer.spawnNormal(profile, primaryTarget[0], ARENA_DECK_Y, primaryTarget[2], yaw, qScale.scale, 0.05);
         triggerQuarksBurst(primaryTarget[0], ARENA_DECK_Y + 1.1, primaryTarget[2], profile.hotHex, Math.round(qScale.burstCount * 0.45));
         switch (profile.normalKind) {
           case 'spear_lance':
@@ -731,6 +742,19 @@ export function BattleVfxLayer({
         };
 
         traumaRef.current = Math.max(traumaRef.current, profile.ultTrauma);
+
+        const ultYaw = Math.atan2(centerX - actorPos[0], centerZ - actorPos[2]);
+        proFxPlayer.spawnUlt(
+          profile,
+          actorPos[0],
+          ARENA_DECK_Y,
+          actorPos[2],
+          centerX,
+          ARENA_DECK_Y,
+          centerZ,
+          ultYaw,
+          qScale.scale,
+        );
 
         switch (profile.ultKind) {
           case 'starfall_swords': {
@@ -1467,6 +1491,9 @@ export function BattleVfxLayer({
         frustumCulled={false}
         dispose={null}
       />
+
+      {/* 原版烘焙 3D 战斗特效 → 现代 Pro 级 Shader 渲染层 */}
+      <primitive object={proFxPlayer.group} />
 
       {/* 菲涅尔能量盾/治愈穹顶 */}
       <mesh

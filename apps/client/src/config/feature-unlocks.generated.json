@@ -1,0 +1,246 @@
+{
+  "milestones": [
+    {
+      "id": "unlock_campaign",
+      "level": 1,
+      "chapter": 1,
+      "title": "主线征战",
+      "desc": "开启七十章原版主线战役（三国→封神→西游）",
+      "targetModal": "campaign",
+      "category": "主线"
+    },
+    {
+      "id": "unlock_roster",
+      "level": 3,
+      "chapter": 1,
+      "title": "将谱图鉴",
+      "desc": "收集 395 名将，解锁武将升级与升星突破",
+      "targetModal": "roster",
+      "category": "养成"
+    },
+    {
+      "id": "unlock_growth",
+      "level": 4,
+      "chapter": 1,
+      "title": "观星秘术 · 星灵科技",
+      "desc": "原版 4 级开放：星座护符、灵兽研习与科技树",
+      "targetModal": "growth",
+      "category": "养成"
+    },
+    {
+      "id": "unlock_capital",
+      "level": 6,
+      "chapter": 1,
+      "title": "仙城经营",
+      "desc": "原版 6 级开放：主殿/钱庄/灵泉/兵营最高升至 30 级",
+      "targetModal": "campaign",
+      "category": "经营"
+    },
+    {
+      "id": "unlock_slot4",
+      "level": 7,
+      "chapter": 2,
+      "title": "阵型扩展（4 将出战）",
+      "desc": "原版 7 级开放：主殿升级扩展上阵人数",
+      "targetModal": "campaign",
+      "category": "布阵"
+    },
+    {
+      "id": "unlock_equipment",
+      "level": 8,
+      "chapter": 2,
+      "title": "神兵行囊 · 装备强化",
+      "desc": "原版 8 级开放：装备打造、强化与词条洗练",
+      "targetModal": "equipment",
+      "category": "装备"
+    },
+    {
+      "id": "unlock_recruit",
+      "level": 10,
+      "chapter": 2,
+      "title": "聚贤馆 · 名将招募",
+      "desc": "广纳三国封神名将，铜钱/元宝十连保底",
+      "targetModal": "recruit",
+      "category": "招募"
+    },
+    {
+      "id": "unlock_social",
+      "level": 12,
+      "chapter": 3,
+      "title": "仙城日常 · 押镖与签到",
+      "desc": "原版 12 级开放：每日签到、成就福利与秘宝押镖",
+      "targetModal": "social",
+      "category": "日常"
+    },
+    {
+      "id": "unlock_arena",
+      "level": 13,
+      "chapter": 3,
+      "title": "神将榜 · 演武竞技场",
+      "desc": "原版 13 级开放：挑战全服演武榜，赢取排名元宝",
+      "targetModal": "arena",
+      "category": "竞技"
+    },
+    {
+      "id": "unlock_pvp",
+      "level": 18,
+      "chapter": 5,
+      "title": "实时对决 · 巅峰斗阵",
+      "desc": "原版 18 级开放：实时匹配九宫格策略对决",
+      "targetModal": "pvp",
+      "category": "竞技"
+    },
+    {
+      "id": "unlock_slot7",
+      "level": 26,
+      "chapter": 12,
+      "title": "高阶阵法（7 将大阵）",
+      "desc": "主殿 15 级解锁 7 将出战，征讨虎牢关与白门楼",
+      "targetModal": "campaign",
+      "category": "布阵"
+    },
+    {
+      "id": "unlock_fengshen",
+      "level": 34,
+      "chapter": 25,
+      "title": "封神篇开启 · 穿越千年",
+      "desc": "通关三国篇，跨入西岐伐纣、十绝阵与诛仙剑阵",
+      "targetModal": "campaign",
+      "category": "篇章"
+    },
+    {
+      "id": "unlock_slot8",
+      "level": 45,
+      "chapter": 40,
+      "title": "八门金锁（8 将大阵）",
+      "desc": "主殿 22 级解锁 8 将出战，挑战万仙阵与摘星楼",
+      "targetModal": "campaign",
+      "category": "布阵"
+    },
+    {
+      "id": "unlock_xiyou",
+      "level": 60,
+      "chapter": 57,
+      "title": "西游篇开启 · 龙宫与地府",
+      "desc": "踏入花果山、龙宫取宝、十八层地狱与大闹天宫",
+      "targetModal": "campaign",
+      "category": "篇章"
+    },
+    {
+      "id": "unlock_slot9",
+      "level": 75,
+      "chapter": 65,
+      "title": "九宫满编（9 将终极阵）",
+      "desc": "主殿 28 级解锁满编 9 将，迎战大闹天宫与封印终章",
+      "targetModal": "campaign",
+      "category": "布阵"
+    }
+  ],
+  "levelAwards": [
+    {
+      "level": 10,
+      "copper": 40000,
+      "spirit": 0
+    },
+    {
+      "level": 20,
+      "copper": 50000,
+      "spirit": 100
+    },
+    {
+      "level": 30,
+      "copper": 60000,
+      "spirit": 800
+    },
+    {
+      "level": 35,
+      "copper": 70000,
+      "spirit": 1200
+    },
+    {
+      "level": 40,
+      "copper": 80000,
+      "spirit": 1600
+    },
+    {
+      "level": 45,
+      "copper": 90000,
+      "spirit": 2000
+    },
+    {
+      "level": 50,
+      "copper": 100000,
+      "spirit": 2400
+    },
+    {
+      "level": 55,
+      "copper": 110000,
+      "spirit": 2800
+    },
+    {
+      "level": 60,
+      "copper": 120000,
+      "spirit": 3200
+    },
+    {
+      "level": 65,
+      "copper": 130000,
+      "spirit": 3600
+    },
+    {
+      "level": 70,
+      "copper": 140000,
+      "spirit": 4000
+    },
+    {
+      "level": 75,
+      "copper": 150000,
+      "spirit": 4400
+    },
+    {
+      "level": 80,
+      "copper": 160000,
+      "spirit": 4800
+    },
+    {
+      "level": 85,
+      "copper": 170000,
+      "spirit": 5200
+    },
+    {
+      "level": 90,
+      "copper": 180000,
+      "spirit": 5600
+    },
+    {
+      "level": 92,
+      "copper": 200000,
+      "spirit": 0
+    },
+    {
+      "level": 94,
+      "copper": 400000,
+      "spirit": 0
+    },
+    {
+      "level": 96,
+      "copper": 600000,
+      "spirit": 0
+    },
+    {
+      "level": 98,
+      "copper": 800000,
+      "spirit": 0
+    },
+    {
+      "level": 100,
+      "copper": 1000000,
+      "spirit": 0
+    },
+    {
+      "level": 102,
+      "copper": 1200000,
+      "spirit": 0
+    }
+  ]
+}
