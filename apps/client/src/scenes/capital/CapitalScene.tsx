@@ -7,12 +7,13 @@ import { disposeProceduralTextures } from '../../assets/procedural-textures';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { createGameRenderer } from '../renderer-factory';
-import { BuildingNode } from './BuildingNode';
+import { BuildingNode, BuildingRingsLayer } from './BuildingNode';
 import { CameraRig } from './CameraRig';
 import { CelestialWonders } from './CelestialWonders';
 import { CityEventNode } from './CityEventNode';
 import { CloudSea } from './CloudSeaShader';
 import { FloatingIsland, FloatingWorld } from './FloatingIsland';
+import { disposeSharedCapitalResources } from './capital-batch';
 import { BUILDING_LAYOUT, CAMERA_FAR, CAMERA_FOV, CAMERA_NEAR } from './layout';
 import { PostEffects } from './PostEffects';
 import { SceneLighting } from './SceneLighting';
@@ -61,6 +62,7 @@ function SceneDisposal() {
       window.setTimeout(() => {
         if (aliveRef.current) return;
         disposeObject3D(scene);
+        disposeSharedCapitalResources();
         disposeProceduralModels();
         disposeProceduralTextures();
       }, 0);
@@ -124,8 +126,10 @@ export function CapitalScene({ onReady }: CapitalSceneProps) {
               key={building.buildingType}
               building={building}
               position={BUILDING_LAYOUT[building.buildingType]}
+              showRing={false}
             />
           ))}
+          <BuildingRingsLayer buildings={buildings} />
           {activeEvents.map((event) => (
             <CityEventNode key={event.id} event={event} />
           ))}

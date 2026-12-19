@@ -5,8 +5,11 @@ import {
   BufferGeometry,
   CatmullRomCurve3,
   Color,
+  CylinderGeometry,
   DoubleSide,
+  Euler,
   Float32BufferAttribute,
+  Matrix4,
   MeshStandardMaterial,
   Object3D,
   Quaternion,
@@ -17,18 +20,26 @@ import {
 } from 'three';
 import { createSeededRng } from '@js/shared';
 import { getProceduralTextureSet } from '../../assets/procedural-textures';
+import { mergeNormalizedGeometries } from './capital-batch';
 
 /* -------------------------------------------------------------------------- */
 /*                    1. 晨雾金色体积光柱 (God Rays Shader)                    */
 /* -------------------------------------------------------------------------- */
 
 const GOD_RAY_VERTEX = /* glsl */ `
+attribute float aRayOpacity;
+attribute float aRaySeed;
+
 varying vec2 vUv;
 varying vec3 vNormalView;
 varying vec3 vViewPos;
+varying float vOpacity;
+varying float vSeed;
 
 void main() {
   vUv = uv;
+  vOpacity = aRayOpacity;
+  vSeed = aRaySeed;
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   vViewPos = -mvPosition.xyz;
   vNormalView = normalize(normalMatrix * normal);
@@ -39,23 +50,23 @@ void main() {
 const GOD_RAY_FRAGMENT = /* glsl */ `
 uniform float uTime;
 uniform vec3 uColor;
-uniform float uOpacity;
-uniform float uSeed;
 
 varying vec2 vUv;
 varying vec3 vNormalView;
 varying vec3 vViewPos;
+varying float vOpacity;
+varying float vSeed;
 
 void main() {
   vec3 n = normalize(vNormalView + vec3(1e-5));
   vec3 v = normalize(vViewPos + vec3(1e-5));
   float edgeFade = pow(max(0.0001, abs(dot(n, v))), 1.75);
   float verticalFade = smoothstep(0.0, 0.28, vUv.y) * (1.0 - smoothstep(0.72, 1.0, vUv.y));
-  float streak1 = 0.72 + 0.28 * sin(vUv.x * 18.84 + uTime * 0.35 + uSeed);
-  float streak2 = 0.8 + 0.2 * sin(vUv.x * 31.4 - uTime * 0.22 + vUv.y * 5.0 + uSeed * 2.1);
-  float shimmer = 0.85 + 0.15 * sin(uTime * 0.6 + uSeed * 4.0);
+  float streak1 = 0.72 + 0.28 * sin(vUv.x * 18.84 + uTime * 0.35 + vSeed);
+  float streak2 = 0.8 + 0.2 * sin(vUv.x * 31.4 - uTime * 0.22 + vUv.y * 5.0 + vSeed * 2.1);
+  float shimmer = 0.85 + 0.15 * sin(uTime * 0.6 + vSeed * 4.0);
 
-  float alpha = edgeFade * verticalFade * streak1 * streak2 * shimmer * uOpacity;
+  float alpha = edgeFade * verticalFade * streak1 * streak2 * shimmer * vOpacity;
   if (alpha < 0.002) discard;
   gl_FragColor = vec4(uColor * (1.1 + 0.4 * vUv.y), alpha);
   #include <tonemapping_fragment>
@@ -165,17 +176,44 @@ const GOD_RAYS_CONFIG = [
 const CHAIN_LINKS_PER_PEAK = 28;
 const TOTAL_CHAIN_LINKS = FLOATING_PEAKS.length * CHAIN_LINKS_PER_PEAK;
 
+/** 将 6 座外围浮空仙峰合并为单份静态几何体，从 6–12 DrawCall 降至 1 DrawCall。 */
+export function buildMergedPeaksGeometry(): BufferGeometry {
+  const parts = FLOATING_PEAKS.map((peak, idx) => {
+    const geo = buildSmoothPeakGeometry(peak.radius, peak.height, 4401 + idx * 97);
+    geo.translate(peak.pos[0], peak.pos[1], peak.pos[2]);
+    return geo;
+  });
+  return mergeNormalizedGeometries(parts);
+}
+
+/** 将 4 道体积光柱合并为单份静态几何体，用顶点属性区分透明度与相位，从 8 DrawCall 降至 1 DrawCall。 */
+export function buildMergedGodRaysGeometry(): BufferGeometry {
+  const parts = GOD_RAYS_CONFIG.map((cfg) => {
+    const geo = new CylinderGeometry(cfg.rTop, cfg.rBot, cfg.h, 20, 1, true);
+    const matrix = new Matrix4().compose(
+      new Vector3(cfg.pos[0], cfg.pos[1], cfg.pos[2]),
+      new Quaternion().setFromEuler(new Euler(cfg.rot[0], cfg.rot[1], cfg.rot[2])),
+      new Vector3(1, 1, 1),
+    );
+    geo.applyMatrix4(matrix);
+    const count = geo.getAttribute('position').count;
+    const opacities = new Float32Array(count).fill(cfg.opacity);
+    const seeds = new Float32Array(count).fill(cfg.seed);
+    geo.setAttribute('aRayOpacity', new Float32BufferAttribute(opacities, 1));
+    geo.setAttribute('aRaySeed', new Float32BufferAttribute(seeds, 1));
+    return geo;
+  });
+  return mergeNormalizedGeometries(parts);
+}
+
 /**
  * 悬空仙宫纯净氛围奇观层：
- * - 6 座平滑青绿山水浮空仙峰 + 垂坠玄铁巨锁链
- * - 4 道穿透晨雾的电影级金色体积光柱（God Rays）
+ * - 6 座平滑青绿山水浮空仙峰合批为 1 网格 + 垂坠玄铁巨锁链（InstancedMesh）
+ * - 4 道穿透晨雾的电影级金色体积光柱合批为 1 网格与 1 个 ShaderMaterial
  */
 export function CelestialWonders() {
   const textures = useMemo(() => getProceduralTextureSet(), []);
-  const peakGeos = useMemo(
-    () => FLOATING_PEAKS.map((p, idx) => buildSmoothPeakGeometry(p.radius, p.height, 4401 + idx * 97)),
-    [],
-  );
+  const peaksGeo = useMemo(() => buildMergedPeaksGeometry(), []);
   const peakMat = useMemo(
     () =>
       new MeshStandardMaterial({
@@ -202,26 +240,23 @@ export function CelestialWonders() {
   );
   const chainMeshRef = useRef<InstancedMesh | null>(null);
 
-  const godRayMats = useMemo(
+  const godRaysGeo = useMemo(() => buildMergedGodRaysGeometry(), []);
+  const godRayMat = useMemo(
     () =>
-      GOD_RAYS_CONFIG.map(
-        (cfg) =>
-          new ShaderMaterial({
-            vertexShader: GOD_RAY_VERTEX,
-            fragmentShader: GOD_RAY_FRAGMENT,
-            uniforms: {
-              uTime: { value: 0 },
-              uColor: { value: new Color('#ffd994') },
-              uOpacity: { value: cfg.opacity },
-              uSeed: { value: cfg.seed },
-            },
-            transparent: true,
-            depthWrite: false,
-            blending: AdditiveBlending,
-            side: DoubleSide,
-            fog: false,
-          }),
-      ),
+      new ShaderMaterial({
+        vertexShader: GOD_RAY_VERTEX,
+        fragmentShader: GOD_RAY_FRAGMENT,
+        uniforms: {
+          uTime: { value: 0 },
+          uColor: { value: new Color('#ffd994') },
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        side: DoubleSide,
+        forceSinglePass: true,
+        fog: false,
+      }),
     [],
   );
 
@@ -269,60 +304,46 @@ export function CelestialWonders() {
       mountedRef.current = false;
       window.setTimeout(() => {
         if (mountedRef.current) return;
-        for (const g of peakGeos) g.dispose();
+        peaksGeo.dispose();
         peakMat.dispose();
         chainGeo.dispose();
         chainMat.dispose();
-        for (const m of godRayMats) m.dispose();
+        godRaysGeo.dispose();
+        godRayMat.dispose();
       }, 0);
     };
-  }, [peakGeos, peakMat, chainGeo, chainMat, godRayMats]);
+  }, [peaksGeo, peakMat, chainGeo, chainMat, godRaysGeo, godRayMat]);
 
   useFrame((state) => {
-    const t = state.clock.elapsedTime;
-    for (const mat of godRayMats) {
-      const u = mat.uniforms.uTime;
-      if (u) u.value = t;
-    }
+    const u = godRayMat.uniforms.uTime;
+    if (u) u.value = state.clock.elapsedTime;
   });
 
   return (
     <group name="celestial-wonders">
-      {FLOATING_PEAKS.map((peak, idx) => (
-        <mesh
-          key={`peak-${idx}`}
-          name={`floating-peak-${idx}`}
-          position={[peak.pos[0], peak.pos[1], peak.pos[2]]}
-          geometry={peakGeos[idx]}
-          material={peakMat}
-          castShadow
-          receiveShadow
-          dispose={null}
-        />
-      ))}
+      <mesh
+        name="floating-peaks"
+        geometry={peaksGeo}
+        material={peakMat}
+        receiveShadow
+        dispose={null}
+      />
 
       <instancedMesh
         ref={chainMeshRef}
         name="iron-chains"
         args={[chainGeo, chainMat, TOTAL_CHAIN_LINKS]}
-        castShadow
         frustumCulled={false}
       />
 
-      {GOD_RAYS_CONFIG.map((cfg, idx) => (
-        <mesh
-          key={`god-ray-${idx}`}
-          name={`god-ray-${idx}`}
-          position={[cfg.pos[0], cfg.pos[1], cfg.pos[2]]}
-          rotation={[cfg.rot[0], cfg.rot[1], cfg.rot[2]]}
-          material={godRayMats[idx]}
-          renderOrder={7}
-          frustumCulled={false}
-          dispose={null}
-        >
-          <cylinderGeometry args={[cfg.rTop, cfg.rBot, cfg.h, 20, 1, true]} />
-        </mesh>
-      ))}
+      <mesh
+        name="god-rays"
+        geometry={godRaysGeo}
+        material={godRayMat}
+        renderOrder={7}
+        frustumCulled={false}
+        dispose={null}
+      />
     </group>
   );
 }

@@ -35,6 +35,7 @@ export function CloudSea() {
             transparent: true,
             depthWrite: false,
             side: DoubleSide,
+            forceSinglePass: true,
             fog: false,
             toneMapped: true,
           }),

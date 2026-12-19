@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { resolveAssetUrl } from '../../net/endpoints';
+import { batchNormalizedHierarchy } from './capital-batch';
 
 export interface NormalizedCapitalGlb {
   root: THREE.Group;
@@ -20,6 +21,9 @@ export interface NormalizeGlbOptions {
   groundY?: boolean;
   castShadow?: boolean;
   receiveShadow?: boolean;
+  /** 是否对静态同材质子网格进行合批（默认 true）；传入正则时仅保留匹配动画片段的目标节点不被合批 */
+  batchStatic?: boolean;
+  activeAnimationPattern?: RegExp | null;
 }
 
 export interface WingFlapShaderOptions {
@@ -49,7 +53,7 @@ export interface DragonSwimShaderOptions {
 const loader = new GLTFLoader();
 const rawGltfCache = new Map<string, Promise<GLTF | null>>();
 
-function loadRawGltf(relativePath: string): Promise<GLTF | null> {
+export function loadRawCapitalGltf(relativePath: string): Promise<GLTF | null> {
   const existing = rawGltfCache.get(relativePath);
   if (existing) return existing;
   const url = resolveAssetUrl(relativePath);
@@ -80,20 +84,45 @@ function loadRawGltf(relativePath: string): Promise<GLTF | null> {
   return task;
 }
 
+function collectAnimatedNodeNames(
+  animations: readonly THREE.AnimationClip[],
+  pattern?: RegExp | null,
+): Set<string> {
+  const names = new Set<string>();
+  if (!pattern) return names;
+  for (const clip of animations) {
+    if (!pattern.test(clip.name)) continue;
+    for (const track of clip.tracks) {
+      const nodeName = track.name.split('.')[0];
+      if (nodeName) names.add(nodeName);
+    }
+  }
+  return names;
+}
+
 /**
  * 加载、独立克隆并按包围盒自动居中、贴地与等比缩放任意主城 GLB 模型。
+ * 默认会将静态子网格合并为极少 DrawCall（仅保留 activeAnimationPattern 命中的动画节点）。
  */
 export async function loadNormalizedCapitalGlb(
   relativePath: string,
   options: NormalizeGlbOptions,
 ): Promise<NormalizedCapitalGlb | null> {
-  const gltf = await loadRawGltf(relativePath);
+  const gltf = await loadRawCapitalGltf(relativePath);
   if (!gltf) return null;
 
   const cloned = SkeletonUtils.clone(gltf.scene);
-  cloned.updateMatrixWorld(true);
+  const shouldBatch = options.batchStatic !== false;
+  const preserveNodeNames = collectAnimatedNodeNames(
+    gltf.animations,
+    options.activeAnimationPattern,
+  );
+  const modelRoot = shouldBatch
+    ? batchNormalizedHierarchy(cloned, { preserveNodeNames })
+    : cloned;
+  modelRoot.updateMatrixWorld(true);
 
-  const rawBox = new THREE.Box3().setFromObject(cloned);
+  const rawBox = new THREE.Box3().setFromObject(modelRoot);
   const rawSize = new THREE.Vector3();
   const rawCenter = new THREE.Vector3();
   rawBox.getSize(rawSize);
@@ -109,8 +138,8 @@ export async function loadNormalizedCapitalGlb(
   const scale = options.targetSize / refSpan;
 
   const groundY = options.groundY ?? true;
-  cloned.scale.setScalar(scale);
-  cloned.position.set(
+  modelRoot.scale.setScalar(scale);
+  modelRoot.position.set(
     -rawCenter.x * scale,
     groundY ? -rawBox.min.y * scale : -rawCenter.y * scale,
     -rawCenter.z * scale,
@@ -118,16 +147,18 @@ export async function loadNormalizedCapitalGlb(
 
   const castShadow = options.castShadow ?? false;
   const receiveShadow = options.receiveShadow ?? false;
-  cloned.traverse((obj) => {
+  modelRoot.traverse((obj) => {
     if (obj instanceof THREE.Mesh) {
-      obj.castShadow = castShadow;
+      const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      const isTransparent = Boolean(mat?.transparent);
+      obj.castShadow = castShadow && !isTransparent;
       obj.receiveShadow = receiveShadow;
       obj.frustumCulled = false;
     }
   });
 
   const root = new THREE.Group();
-  root.add(cloned);
+  root.add(modelRoot);
   return {
     root,
     animations: gltf.animations,
