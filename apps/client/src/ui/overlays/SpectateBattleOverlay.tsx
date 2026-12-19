@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { FileText, RotateCcw, X } from 'lucide-react';
-import BattleStage from '../../scenes/battle/BattleStage';
+import BattleStage, { requestBattleCameraReset } from '../../scenes/battle/BattleStage';
 import { frameDelayMs, type DirectorSpeed } from '../../scenes/battle/battle-director';
 import { selectCurrentFrame, useBattleStore } from '../../stores/battle-store';
 import { useSpectateStore } from '../../stores/spectate-store';
@@ -157,6 +157,7 @@ export function SpectateBattleOverlay(): ReactElement | null {
         onSpeed={handleSpeed}
         onTogglePause={handleTogglePause}
         onSkip={handleSkip}
+        onResetCamera={requestBattleCameraReset}
       />
 
       {/* 观战工具条：文本战报（快速跳过/详情兜底）与退出回放 */}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import BattleStage from '../../scenes/battle/BattleStage';
+import BattleStage, { requestBattleCameraReset } from '../../scenes/battle/BattleStage';
 import { frameDelayMs, type DirectorSpeed } from '../../scenes/battle/battle-director';
 import { selectCurrentFrame, useBattleStore } from '../../stores/battle-store';
 import { useCampaignStore } from '../../stores/campaign-store';
@@ -138,6 +138,7 @@ export function BattleOverlay(): ReactElement | null {
         onSpeed={handleSpeed}
         onTogglePause={handleTogglePause}
         onSkip={handleSkip}
+        onResetCamera={requestBattleCameraReset}
       />
       {showResult ? (
         <BattleResultModal

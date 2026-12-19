@@ -13,6 +13,8 @@ import {
 } from '@js/shared';
 import { formatCompactNumber, formatCountdown } from '../../lib/format';
 import { usePlayerStore } from '../../stores/player-store';
+import { useUiStore } from '../../stores/ui-store';
+import { BUILDING_ICONS } from '../../ui/lib/building-visuals';
 import { isDragGestureActive } from './CameraRig';
 import { EVENT_VISUALS } from './CityEventNode';
 import { forEachReadyBubble, registerBubbleElement } from './bubble-registry';
@@ -93,9 +95,8 @@ export function BubbleProjector() {
       }
       const rawX = (projected.x * 0.5 + 0.5) * size.width;
       const rawY = (-projected.y * 0.5 + 0.5) * size.height;
-      const clampedX = Math.max(54, Math.min(size.width - 54, rawX));
-      // 节点自带 translateY(-100%)，因此底部锚点 y >= 82 才能保证顶边完全避开顶部资源栏
-      const clampedY = Math.max(82, Math.min(size.height - 64, rawY));
+      const clampedX = Math.max(48, Math.min(size.width - 48, rawX));
+      const clampedY = Math.max(54, Math.min(size.height - 52, rawY));
       list.push({ el: element, x: clampedX, y: clampedY });
     });
 
@@ -108,14 +109,14 @@ export function BubbleProjector() {
           const b = list[j]!;
           const dx = b.x - a.x;
           const dy = b.y - a.y;
-          if (Math.abs(dx) < 92 && Math.abs(dy) < 34) {
-            const pushY = (34 - Math.abs(dy)) * 0.6;
-            a.y = Math.max(82, a.y - pushY * 0.45);
-            b.y = Math.min(size.height - 64, b.y + pushY * 0.85);
-            if (Math.abs(dx) < 56) {
+          if (Math.abs(dx) < 82 && Math.abs(dy) < 28) {
+            const pushY = (28 - Math.abs(dy)) * 0.6;
+            a.y = Math.max(54, a.y - pushY * 0.45);
+            b.y = Math.min(size.height - 52, b.y + pushY * 0.85);
+            if (Math.abs(dx) < 52) {
               const dir = dx >= 0 ? 1 : -1;
-              a.x = Math.min(size.width - 54, Math.max(54, a.x - dir * 10));
-              b.x = Math.min(size.width - 54, Math.max(54, b.x + dir * 14));
+              a.x = Math.min(size.width - 48, Math.max(48, a.x - dir * 9));
+              b.x = Math.min(size.width - 48, Math.max(48, b.x + dir * 12));
             }
           }
         }
@@ -154,6 +155,13 @@ function BuildingBubble({ building }: { building: BuildingState }) {
   const showCountdown = building.isUpgrading && upgradeFinishAt !== null;
   const showCollect = !building.isUpgrading && pending.total > 0;
   const label = BUILDING_TYPE_LABELS[buildingType];
+  const BuildingIcon = BUILDING_ICONS[buildingType];
+
+  const handleOpenBuilding = (event: ReactMouseEvent<HTMLButtonElement>): void => {
+    event.stopPropagation();
+    if (isDragGestureActive()) return;
+    useUiStore.getState().openModal({ type: 'building', buildingType });
+  };
 
   const handleCollect = (event: ReactMouseEvent<HTMLButtonElement>): void => {
     event.stopPropagation();
@@ -174,10 +182,19 @@ function BuildingBubble({ building }: { building: BuildingState }) {
         className="flex select-none flex-col items-center"
       >
         <div className="flex items-center gap-1">
-          <div className="flex items-center gap-1 whitespace-nowrap rounded-sm border border-gold-300/35 bg-ink-950/72 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-mist-100 shadow-[0_2px_8px_rgba(6,12,24,0.45)] sm:text-[10px]">
+          <button
+            type="button"
+            onClick={handleOpenBuilding}
+            aria-label={`进入${label}（${building.level}级）`}
+            style={{ pointerEvents: 'auto' }}
+            className="pointer-events-auto flex h-6 items-center gap-1 whitespace-nowrap rounded-full border border-gold-300/55 bg-ink-950/82 px-2 text-[10px] font-semibold tracking-wide text-mist-100 shadow-[0_3px_10px_rgba(6,12,24,0.55)] backdrop-blur-sm transition-[transform,border-color,background-color] duration-150 hover:border-gold-200 hover:bg-ink-900/95 active:scale-92"
+          >
+            <BuildingIcon size={10} strokeWidth={2.2} className="shrink-0 text-gold-300" aria-hidden="true" />
             <span>{label}</span>
-            <span className="tabular text-gold-300">{building.level}</span>
-          </div>
+            <span className="tabular rounded bg-gold-400/20 px-1 py-px text-[9px] font-bold leading-none text-gold-200">
+              Lv.{building.level}
+            </span>
+          </button>
 
           {showCollect && (
             <button
@@ -187,13 +204,15 @@ function BuildingBubble({ building }: { building: BuildingState }) {
               title={`收取 ${pending.detail}`}
               aria-label={`收取${label}产出 ${pending.detail}`}
               style={{ pointerEvents: 'auto' }}
-              className="gold-cta pointer-events-auto relative flex h-6 items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[9px] font-extrabold leading-none shadow-[0_0_12px_rgba(244,211,130,0.65)] transition-[transform,filter] duration-150 active:scale-90 disabled:opacity-60 sm:h-7 sm:px-2 sm:text-[10px]"
+              className="gold-cta pointer-events-auto relative flex h-6 items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[9px] font-extrabold leading-none shadow-[0_0_12px_rgba(244,211,130,0.65)] transition-[transform,filter] duration-150 active:scale-90 disabled:opacity-60"
             >
               <Sparkles size={10} strokeWidth={2.4} aria-hidden="true" />
               <span className="tabular">+{formatCompactNumber(pending.total)}</span>
             </button>
           )}
         </div>
+
+        <span aria-hidden="true" className="h-1.5 w-px bg-gradient-to-b from-gold-300/70 to-transparent" />
 
         {showCountdown && upgradeFinishAt !== null && (
           <UpgradeCountdown key={upgradeFinishAt} finishAt={upgradeFinishAt} />

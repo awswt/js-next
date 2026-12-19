@@ -64,10 +64,10 @@ function ResourceCell({
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
         />
       ) : null}
-      <Icon size={12} strokeWidth={2.2} aria-hidden="true" className={`relative shrink-0 ${tone}`} />
+      <Icon size={11} strokeWidth={2.2} aria-hidden="true" className={`relative shrink-0 ${tone}`} />
       <motion.span
         key={pulseId}
-        className="tabular relative whitespace-nowrap text-[11px] font-bold leading-none text-mist-100 sm:text-xs"
+        className="tabular relative whitespace-nowrap text-[10px] font-bold leading-none text-mist-100 sm:text-[11px]"
         initial={pulseId > 0 ? { scale: 1.15 } : false}
         animate={{ scale: 1 }}
         transition={{ type: 'spring', stiffness: 480, damping: 22 }}
@@ -107,9 +107,9 @@ export function TopResourceBar({ className = '' }: { className?: string }) {
             : '未入籍，点击入籍或登录'
         }
         title="账号与服务器设置"
-        className={`game-glass pointer-events-auto flex h-9 shrink-0 items-center gap-1.5 rounded-lg py-0.5 pl-1 pr-2.5 text-left transition-[border-color,transform] duration-150 hover:border-gold-200/70 active:scale-[0.97] sm:h-10 sm:gap-2 sm:pr-3 ${FOCUS_RING}`}
+        className={`game-glass pointer-events-auto flex h-8 shrink-0 items-center gap-1.5 rounded-lg py-0.5 pl-1 pr-2 text-left transition-[border-color,transform] duration-150 hover:border-gold-200/70 active:scale-[0.97] sm:h-9 sm:pr-2.5 ${FOCUS_RING}`}
       >
-        <span className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-gold-300/80 bg-ink-800 text-gold-200 sm:h-8 sm:w-8">
+        <span className="relative flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-md border border-gold-300/80 bg-ink-800 text-gold-200 sm:h-7 sm:w-7">
           {!avatarFailed && MAIN_HERO_AVATAR ? (
             <img
               src={MAIN_HERO_AVATAR}
@@ -119,12 +119,12 @@ export function TopResourceBar({ className = '' }: { className?: string }) {
               className="h-full w-full object-cover object-top"
             />
           ) : player ? (
-            <span className="font-display text-xs font-bold">{firstChar}</span>
+            <span className="font-display text-[11px] font-bold">{firstChar}</span>
           ) : (
-            <UserRound size={15} strokeWidth={1.8} aria-hidden="true" />
+            <UserRound size={13} strokeWidth={1.8} aria-hidden="true" />
           )}
           {player ? (
-            <span className="tabular absolute bottom-0 right-0 rounded-tl bg-ink-950/90 px-1 text-[8px] font-bold leading-tight text-gold-300">
+            <span className="tabular absolute bottom-0 right-0 rounded-tl bg-ink-950/90 px-0.5 text-[8px] font-bold leading-tight text-gold-300">
               {player.level}
             </span>
           ) : null}
@@ -132,22 +132,22 @@ export function TopResourceBar({ className = '' }: { className?: string }) {
 
         <span className="min-w-0">
           <span
-            className={`block max-w-[78px] truncate font-display text-[11px] font-bold leading-tight tracking-wide sm:max-w-[120px] sm:text-xs ${
+            className={`block max-w-[70px] truncate font-display text-[10px] font-bold leading-tight tracking-wide sm:max-w-[104px] sm:text-[11px] ${
               player ? 'text-mist-100' : 'text-mist-300'
             }`}
           >
             {displayName}
           </span>
-          <span className="mt-0.5 flex items-center gap-0.5 text-[10px] leading-none text-gold-200/95">
-            {player ? <Shield size={10} strokeWidth={2.2} aria-hidden="true" className="shrink-0 text-gold-300" /> : null}
+          <span className="mt-0.5 flex items-center gap-0.5 text-[9px] leading-none text-gold-200/95">
+            {player ? <Shield size={9} strokeWidth={2.2} aria-hidden="true" className="shrink-0 text-gold-300" /> : null}
             <span className="tabular whitespace-nowrap font-semibold">{subline}</span>
           </span>
         </span>
       </button>
 
-      {/* 顶部合并单条资源栏：不分散、不肥大、一眼看清 */}
+      {/* 顶部合并单条资源栏：手游紧凑比例，不遮挡 3D 主城 */}
       <div
-        className="game-glass pointer-events-auto flex h-7 shrink-0 items-center divide-x divide-gold-300/20 overflow-hidden rounded-md sm:h-8"
+        className="game-glass pointer-events-auto flex h-6 shrink-0 items-center divide-x divide-gold-300/20 overflow-hidden rounded-md sm:h-7"
         role="group"
         aria-label="资源概览"
       >

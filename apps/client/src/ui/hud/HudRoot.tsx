@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Flame, Gem, Gift, LoaderCircle, Sparkles, UserPlus } from 'lucide-react';
+import { Compass, Flame, Gem, Gift, LoaderCircle, Sparkles, UserPlus } from 'lucide-react';
 import { CITY_EVENT_TYPE_LABELS } from '@js/shared';
+import { requestCapitalCameraReset } from '../../scenes/capital/CameraRig';
 import { interactWithCityEvent } from '../../scenes/capital/event-actions';
 import { EVENT_VISUALS } from '../../scenes/capital/CityEventNode';
 import { useAuthStore } from '../../stores/auth-store';
@@ -51,24 +52,24 @@ export function HudRoot() {
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20 hud-safe">
-      <div className="relative flex h-full w-full flex-col justify-between p-2 sm:p-3">
+      <div className="relative flex h-full w-full flex-col justify-between p-1.5 sm:p-2.5">
         {/* 顶部通栏：主公头像 + 合并资源条 + 静音/设置 */}
         <motion.div
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-          className="flex shrink-0 items-center gap-1.5 sm:gap-2"
+          className="flex shrink-0 items-center gap-1 sm:gap-1.5"
         >
           <TopResourceBar />
           <QualityMenu />
         </motion.div>
 
-        {/* 中段：左贴边任务条 + 右贴边快捷奇遇事件，中心 75% 空间完整留给 3D 仙城 */}
-        <div className="flex min-h-0 flex-1 items-start justify-between pt-1.5 sm:pt-2">
+        {/* 中段：左贴边任务条 + 右贴边快捷奇遇事件，中心 80%+ 空间完整留给 3D 仙城 */}
+        <div className="flex min-h-0 flex-1 items-start justify-between pt-1 sm:pt-1.5">
           <NextUnlockCard />
 
           {activeEvents.length > 0 ? (
-            <div className="flex flex-col items-end gap-1.5" aria-label="城中奇遇">
+            <div className="flex flex-col items-end gap-1" aria-label="城中奇遇">
               {activeEvents.map((ev) => {
                 const visual = EVENT_VISUALS[ev.eventType];
                 const Icon =
@@ -78,10 +79,10 @@ export function HudRoot() {
                     key={ev.id}
                     type="button"
                     onClick={() => void interactWithCityEvent(ev)}
-                    className={`game-glass pointer-events-auto flex h-7 items-center gap-1.5 rounded-md px-2 text-[10px] font-semibold text-mist-100 transition-[border-color,transform] duration-150 hover:border-gold-200/70 active:scale-95 ${FOCUS_RING}`}
+                    className={`game-glass pointer-events-auto flex h-6 items-center gap-1 rounded px-2 text-[10px] font-semibold text-mist-100 transition-[border-color,transform] duration-150 hover:border-gold-200/70 active:scale-95 ${FOCUS_RING}`}
                     style={{ borderRightWidth: 2, borderRightColor: visual.accent }}
                   >
-                    <Icon size={12} style={{ color: visual.accent }} aria-hidden="true" />
+                    <Icon size={11} style={{ color: visual.accent }} aria-hidden="true" />
                     <span>{CITY_EVENT_TYPE_LABELS[ev.eventType]}</span>
                   </button>
                 );
@@ -90,19 +91,30 @@ export function HudRoot() {
           ) : null}
         </div>
 
-        {/* 底部栏：未入籍提示 + 居中紧凑底栏 + 右下角一键收取 */}
+        {/* 底部栏：左下回正视角 + 居中紧凑底栏 + 右下角一键收取 */}
         <div className="relative flex shrink-0 items-end justify-center">
+          <button
+            type="button"
+            onClick={() => requestCapitalCameraReset()}
+            aria-label="回正主城视角"
+            title="回正主城视角（单指拖动可旋转，双指缩放平移）"
+            className={`game-glass pointer-events-auto absolute bottom-0 left-0 flex h-8 items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-gold-200/95 transition-[border-color,transform] duration-150 hover:border-gold-200/70 active:scale-95 ${FOCUS_RING}`}
+          >
+            <Compass size={13} strokeWidth={2} aria-hidden="true" />
+            <span className="hidden sm:inline">回正</span>
+          </button>
+
           {!isAuthenticated ? (
             <button
               type="button"
               onClick={() => openModal({ type: 'auth' })}
               disabled={authLoading}
-              className={`gold-cta pointer-events-auto absolute bottom-[calc(100%_+_6px)] inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-xs font-bold active:scale-95 disabled:opacity-65 ${FOCUS_RING}`}
+              className={`gold-cta pointer-events-auto absolute bottom-[calc(100%_+_6px)] inline-flex h-7 items-center gap-1 rounded-full px-3 text-[11px] font-bold active:scale-95 disabled:opacity-65 ${FOCUS_RING}`}
             >
               {authLoading ? (
-                <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
+                <LoaderCircle size={12} className="animate-spin" aria-hidden="true" />
               ) : (
-                <UserPlus size={14} aria-hidden="true" />
+                <UserPlus size={12} aria-hidden="true" />
               )}
               <span>{authLoading ? '入籍中…' : '快速开局 / 登录'}</span>
             </button>
@@ -116,18 +128,18 @@ export function HudRoot() {
             disabled={collecting || (!isAuthenticated && authLoading)}
             aria-busy={collecting}
             aria-label={collecting ? '正在收取全部产出' : '一键收取灵脉产出'}
-            className={`pointer-events-auto absolute bottom-0 right-0 flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-bold transition-[transform,filter] duration-150 active:scale-95 disabled:opacity-60 sm:h-10 sm:px-3.5 sm:text-xs ${
+            className={`pointer-events-auto absolute bottom-0 right-0 flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-bold transition-[transform,filter] duration-150 active:scale-95 disabled:opacity-60 sm:px-3 ${
               pendingTotal > 0 ? 'gold-cta text-[#2b1e0d]' : 'game-glass text-gold-200'
             } ${FOCUS_RING}`}
           >
             {collecting ? (
-              <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
+              <LoaderCircle size={13} className="animate-spin" aria-hidden="true" />
             ) : (
-              <Sparkles size={14} strokeWidth={2.2} aria-hidden="true" />
+              <Sparkles size={13} strokeWidth={2.2} aria-hidden="true" />
             )}
             <span>{collecting ? '收取中' : '收取'}</span>
             {pendingTotal > 0 ? (
-              <span className="tabular rounded bg-ink-950/20 px-1 text-[10px] font-extrabold">
+              <span className="tabular rounded bg-ink-950/20 px-1 text-[9px] font-extrabold">
                 +{formatCompactNumber(pendingTotal)}
               </span>
             ) : null}

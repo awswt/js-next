@@ -866,35 +866,35 @@ function buildOre(): ProceduralModel {
 function buildBeast(): ProceduralModel {
   const b = new ModelBuilder();
 
-  // 灵兽躯干与四足
-  b.ico('base', PALETTE.beastBody, 0.56, 1, 0, 0.78, -0.04, [0.95, 0.82, 1.28]);
-  b.sphere('base', PALETTE.beastLight, 0.43, 0, 0.72, 0.36, [0.78, 0.85, 0.52]);
+  // 灵兽流线躯干与圆润四足（无方块硬边）
+  b.sphere('base', PALETTE.beastBody, 0.56, 0, 0.78, -0.04, [0.95, 0.82, 1.32], 14, 10);
+  b.sphere('base', PALETTE.beastLight, 0.43, 0, 0.72, 0.36, [0.78, 0.85, 0.56], 12, 8);
   for (const x of [-0.32, 0.32]) {
     for (const z of [-0.36, 0.38]) {
-      b.cyl('base', PALETTE.beastDark, 0.13, 0.15, 0.58, 8, x, 0.34, z);
-      b.box('base', PALETTE.beastDark, 0.31, 0.14, 0.38, x, 0.07, z + 0.04);
+      b.cyl('base', PALETTE.beastDark, 0.11, 0.15, 0.56, 10, x, 0.34, z);
+      b.sphere('base', PALETTE.beastDark, 0.16, x, 0.08, z + 0.06, [1.05, 0.52, 1.32], 10, 8);
     }
   }
 
-  // 兽首、口鼻与双角
-  b.ico('base', '#30505c', 0.4, 1, 0, 1.12, 0.52, [1.02, 0.95, 1.0]);
-  b.sphere('base', '#426874', 0.23, 0, 1.02, 0.84, [1.12, 0.72, 0.95]);
-  b.box('base', PALETTE.ink, 0.22, 0.06, 0.08, 0, 1.02, 1.05);
+  // 兽首、吻部与双角
+  b.sphere('base', '#30505c', 0.4, 0, 1.12, 0.52, [1.02, 0.94, 1.04], 12, 10);
+  b.sphere('base', '#426874', 0.23, 0, 1.02, 0.84, [1.1, 0.72, 0.98], 10, 8);
+  b.sphere('base', PALETTE.ink, 0.085, 0, 1.04, 1.04, [1.25, 0.65, 0.8], 8, 6);
   for (const side of [-1, 1]) {
-    b.cone('base', PALETTE.bone, 0.09, 0.46, 6, side * 0.24, 1.47, 0.46, [-0.22, 0, -side * 0.32]);
-    b.cone('base', PALETTE.gold, 0.055, 0.24, 5, side * 0.1, 1.47, 0.56, [-0.3, 0, -side * 0.15]);
+    b.cone('base', PALETTE.bone, 0.085, 0.48, 8, side * 0.24, 1.47, 0.46, [-0.22, 0, -side * 0.32]);
+    b.cone('base', PALETTE.gold, 0.055, 0.26, 7, side * 0.1, 1.47, 0.56, [-0.3, 0, -side * 0.15]);
     b.sphere('glow', '#ff8b4c', 0.072, side * 0.16, 1.18, 0.87, [1, 0.72, 0.7], 8, 6);
-    b.cone('base', PALETTE.bone, 0.045, 0.16, 5, side * 0.1, 0.93, 0.99, [0, 0, Math.PI]);
+    b.cone('base', PALETTE.bone, 0.042, 0.16, 6, side * 0.1, 0.93, 0.99, [0, 0, Math.PI]);
   }
 
   // 金鬃与背脊灵纹
-  b.torus('base', PALETTE.gold, 0.34, 0.065, 0, 1.0, 0.4, [HALF_PI - 0.25, 0, 0], 6, 16);
+  b.torus('base', PALETTE.gold, 0.34, 0.065, 0, 1.0, 0.4, [HALF_PI - 0.25, 0, 0], 8, 18);
   for (let i = 0; i < 4; i += 1) {
-    b.cone('base', i % 2 === 0 ? PALETTE.gold : PALETTE.vermilion, 0.11, 0.32, 5, 0, 1.2 - i * 0.07, 0.22 - i * 0.22, [-0.55, 0, 0]);
+    b.cone('base', i % 2 === 0 ? PALETTE.gold : PALETTE.vermilion, 0.11, 0.32, 7, 0, 1.2 - i * 0.07, 0.22 - i * 0.22, [-0.55, 0, 0]);
   }
   for (const side of [-1, 1]) {
     b.sphere('glow', '#ffb347', 0.06, side * 0.4, 0.94, 0.2);
-    b.box('glow', '#ffb347', 0.2, 0.035, 0.04, side * 0.38, 0.86, -0.05, [0, 0, side * 0.35]);
+    b.sphere('glow', '#ffb347', 0.055, side * 0.38, 0.86, -0.05, [1.8, 0.55, 0.65], 8, 6);
   }
 
   // 火焰尾

@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import {
   AdditiveBlending,
+  AnimationMixer,
   Color,
   DoubleSide,
   Group,
   Mesh,
   MeshBasicMaterial,
+  Object3D,
   ShaderMaterial,
 } from 'three';
 import type { CityEventState, CityEventType } from '@js/shared';
@@ -17,6 +19,7 @@ import {
 } from '../../assets/procedural-meshes';
 import { isDragGestureActive } from './CameraRig';
 import { registerBubbleAnchor, unregisterBubbleAnchor } from './bubble-registry';
+import { loadNormalizedCapitalGlb } from './creature-glb-cache';
 import { interactWithCityEvent } from './event-actions';
 import { GROUND_Y } from './layout';
 import { EVENT_PILLAR_FRAGMENT, EVENT_PILLAR_VERTEX } from './shaders';
@@ -154,6 +157,35 @@ export function CityEventNode({ event }: CityEventNodeProps) {
   const floatRef = useRef<Group>(null);
   const ringRef = useRef<Mesh>(null);
   const ringMatRef = useRef<MeshBasicMaterial>(null);
+  const [beastGlb, setBeastGlb] = useState<Object3D | null>(null);
+  const beastMixerRef = useRef<AnimationMixer | null>(null);
+
+  // 岛屿灵兽使用 20,068 面高精毛发贴图写实灰狼 GLB，彻底告别低模几何怪兽
+  useEffect(() => {
+    if (eventType !== 'BEAST') return undefined;
+    let cancelled = false;
+    void loadNormalizedCapitalGlb('models/creatures/wolf_hd.glb', {
+      targetSize: 2.15,
+      fitAxis: 'footprint',
+      groundY: true,
+      castShadow: true,
+      receiveShadow: true,
+    }).then((loaded) => {
+      if (cancelled || !loaded) return;
+      const clip = loaded.animations[0];
+      if (clip) {
+        const mixer = new AnimationMixer(loaded.root);
+        mixer.clipAction(clip).play();
+        beastMixerRef.current = mixer;
+      }
+      setBeastGlb(loaded.root);
+    });
+    return () => {
+      cancelled = true;
+      beastMixerRef.current?.stopAllAction();
+      beastMixerRef.current = null;
+    };
+  }, [eventType]);
 
   const modelHeight = useMemo(() => {
     const baseTop = model.base.boundingBox?.max.y ?? 1.2;
@@ -175,16 +207,23 @@ export function CityEventNode({ event }: CityEventNodeProps) {
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
+    beastMixerRef.current?.update(Math.min(delta, 0.05));
     pillarUniforms.uTime.value = t;
     pillarUniforms.uOpacity.value = visual.pillarOpacity + Math.sin(t * 1.8 + visual.phase) * 0.08;
 
     const float = floatRef.current;
     if (float) {
-      float.position.y = visual.lift + Math.sin(t * visual.speed + visual.phase) * visual.amplitude;
-      if (visual.spin !== 0) {
-        float.rotation.y += delta * visual.spin;
+      if (eventType === 'BEAST' && beastGlb) {
+        // 真实魔狼稳稳踏在岛面上，缓慢巡视摆首而非悬空飘浮
+        float.position.y = 0;
+        float.rotation.y = Math.sin(t * 0.75 + visual.phase) * 0.35;
       } else {
-        float.rotation.y = Math.sin(t * visual.speed * 0.55 + visual.phase) * visual.sway;
+        float.position.y = visual.lift + Math.sin(t * visual.speed + visual.phase) * visual.amplitude;
+        if (visual.spin !== 0) {
+          float.rotation.y += delta * visual.spin;
+        } else {
+          float.rotation.y = Math.sin(t * visual.speed * 0.55 + visual.phase) * visual.sway;
+        }
       }
     }
 
@@ -239,12 +278,18 @@ export function CityEventNode({ event }: CityEventNodeProps) {
       {/* 浮动 + 自转的模型组；整组可点，命中球放大触控面积 */}
       <group
         ref={floatRef}
-        position={[0, visual.lift, 0]}
+        position={[0, eventType === 'BEAST' && beastGlb ? 0 : visual.lift, 0]}
         onClick={handleModelClick}
         name={`event-model-${eventType}`}
       >
-        <mesh geometry={model.base} material={materials.base} castShadow receiveShadow />
-        <mesh geometry={model.glow} material={materials.glow} />
+        {eventType === 'BEAST' && beastGlb ? (
+          <primitive object={beastGlb} />
+        ) : (
+          <>
+            <mesh geometry={model.base} material={materials.base} castShadow receiveShadow />
+            <mesh geometry={model.glow} material={materials.glow} />
+          </>
+        )}
         <mesh position={[0, hitCenterY, 0]}>
           <sphereGeometry args={[hitRadius, 12, 8]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} fog={false} />

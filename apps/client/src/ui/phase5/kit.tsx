@@ -183,9 +183,9 @@ export function P5Button({
       onClick={onClick}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      className={`pointer-events-auto inline-flex h-8 items-center justify-center gap-1 rounded-lg px-3 text-xs font-bold tracking-wide transition-[transform,filter,background-color] duration-150 disabled:cursor-not-allowed disabled:opacity-45 sm:h-9 sm:px-3.5 ${styles[tone]} ${FOCUS_RING} ${className}`}
+      className={`pointer-events-auto inline-flex h-7 items-center justify-center gap-1 rounded-md px-2.5 text-[11px] font-bold tracking-wide transition-[transform,filter,background-color] duration-150 disabled:cursor-not-allowed disabled:opacity-45 sm:h-8 sm:px-3 sm:text-xs ${styles[tone]} ${FOCUS_RING} ${className}`}
     >
-      {busy ? <LoaderCircle size={13} className="animate-spin" aria-hidden="true" /> : null}
+      {busy ? <LoaderCircle size={12} className="animate-spin" aria-hidden="true" /> : null}
       {children}
     </button>
   );
@@ -228,7 +228,7 @@ export interface P5Tab {
   badge?: string | number;
 }
 
-/** 全屏玩法面板的统一国潮手游外壳：紧凑 38px 鎏金顶栏 + 纤细页签条 + 高占比可滚内容区 */
+/** 玩法悬浮窗统一紧凑国潮手游外壳：36px 鎏金顶栏 + 28px 页签条 + 自适应滚动内容区 */
 export function P5Shell({
   title,
   subtitle,
@@ -251,27 +251,23 @@ export function P5Shell({
   return (
     <section
       aria-label={title}
-      className="pointer-events-auto relative flex h-full w-full flex-col overflow-hidden bg-[#090f1e] text-mist-100 hud-safe"
-      style={{
-        backgroundImage:
-          'radial-gradient(ellipse 75% 48% at 18% 0%, rgba(44, 68, 122, 0.55) 0%, rgba(11, 18, 34, 0.96) 56%, #070c18 100%)',
-      }}
+      className="pointer-events-auto relative flex h-full min-h-0 w-full flex-col overflow-hidden text-mist-100"
     >
-      <header className="relative z-10 flex h-10 shrink-0 items-center justify-between gap-2 border-b border-gold-300/22 bg-ink-950/65 px-3 sm:h-12 sm:px-5">
-        <div className="flex min-w-0 items-baseline gap-2">
+      <header className="relative z-10 flex h-9 shrink-0 items-center justify-between gap-2 border-b border-gold-300/20 bg-ink-950/55 px-3 sm:h-10 sm:px-4">
+        <div className="flex min-w-0 items-baseline gap-1.5">
           <span className="liyue-diamond shrink-0 self-center" aria-hidden="true" />
-          <h2 className="gold-text truncate font-display text-sm font-bold tracking-wider sm:text-lg">{title}</h2>
+          <h2 className="gold-text truncate font-display text-xs font-bold tracking-wider sm:text-sm">{title}</h2>
           {subtitle ? (
-            <p className="hidden truncate text-[11px] text-mist-300/85 md:block">{subtitle}</p>
+            <p className="hidden truncate text-[10px] text-mist-300/80 md:block">{subtitle}</p>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           {headerRight}
           <ModalCloseButton onClick={onClose} label={`关闭${title}`} />
         </div>
       </header>
       {tabs && tabs.length > 0 ? (
-        <nav className="scrollbar-none relative z-10 flex shrink-0 gap-1 overflow-x-auto border-b border-white/10 bg-ink-950/40 px-3 py-1 sm:px-5 sm:py-1.5">
+        <nav className="scrollbar-none relative z-10 flex shrink-0 gap-1 overflow-x-auto border-b border-white/10 bg-ink-950/35 px-2.5 py-1 sm:px-4">
           {tabs.map((tab) => {
             const active = tab.key === activeTab;
             return (
@@ -280,15 +276,15 @@ export function P5Shell({
                 type="button"
                 onClick={() => onTab?.(tab.key)}
                 aria-pressed={active}
-                className={`relative inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2.5 text-[11px] font-bold transition-colors sm:h-8 sm:px-3.5 sm:text-xs ${FOCUS_RING} ${
+                className={`relative inline-flex h-6 shrink-0 items-center gap-1 rounded px-2 text-[11px] font-bold transition-colors sm:h-7 sm:px-2.5 ${FOCUS_RING} ${
                   active
-                    ? 'bg-gold-300/20 text-gold-100 ring-1 ring-gold-300/45'
+                    ? 'bg-gold-300/22 text-gold-100 ring-1 ring-gold-300/45'
                     : 'text-mist-300 hover:bg-white/8 hover:text-mist-100'
                 }`}
               >
                 {tab.label}
                 {tab.badge !== undefined && tab.badge !== 0 ? (
-                  <span className="rounded-full bg-rose-500/90 px-1.5 text-[9px] font-bold text-white">
+                  <span className="rounded-full bg-rose-500/90 px-1 text-[9px] font-bold text-white">
                     {tab.badge}
                   </span>
                 ) : null}
@@ -297,7 +293,7 @@ export function P5Shell({
           })}
         </nav>
       ) : null}
-      <div className="phase5-scroll thin-scroll relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2 sm:px-5 sm:py-3">
+      <div className="phase5-scroll thin-scroll relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-2 sm:px-4 sm:py-2.5">
         {children}
       </div>
     </section>
@@ -312,7 +308,7 @@ export function P5Card({
   className?: string;
 }) {
   return (
-    <div className={`rounded-2xl border border-gold-300/18 bg-ink-900/60 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-sm sm:p-4 ${className}`}>
+    <div className={`rounded-xl border border-gold-300/18 bg-ink-900/58 p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-sm sm:p-3 ${className}`}>
       {children}
     </div>
   );

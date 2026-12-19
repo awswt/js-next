@@ -25,10 +25,37 @@ import {
   type DirectorState,
 } from '../scenes/battle/battle-director';
 
+export const BATTLE_SPEED_STORAGE_KEY = 'js_next_battle_speed';
+
+function isValidDirectorSpeed(value: unknown): value is DirectorSpeed {
+  return value === 1 || value === 2 || value === 3;
+}
+
+export function loadPreferredBattleSpeed(): DirectorSpeed {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 1;
+    const raw = Number(window.localStorage.getItem(BATTLE_SPEED_STORAGE_KEY));
+    return isValidDirectorSpeed(raw) ? raw : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function savePreferredBattleSpeed(speed: DirectorSpeed): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(BATTLE_SPEED_STORAGE_KEY, String(speed));
+  } catch {
+    // 隐私模式或存储受限时静默忽略
+  }
+}
+
 export interface BattleStoreState {
   report: BattleReport | null;
   director: DirectorState | null;
-  /** 启动（或替换）一场回放：默认从开场帧自动播放 */
+  /** 玩家上次选择的战斗倍速（跨战斗与刷新持久化记忆） */
+  preferredSpeed: DirectorSpeed;
+  /** 启动（或替换）一场回放：默认继承玩家记忆倍速 */
   start: (
     report: BattleReport,
     options?: {
@@ -55,12 +82,14 @@ export interface BattleStoreState {
 export const useBattleStore = create<BattleStoreState>()((set, get) => ({
   report: null,
   director: null,
+  preferredSpeed: loadPreferredBattleSpeed(),
   templateByUnitId: {},
 
   start: (report, options = {}) => {
+    const resolvedSpeed = options.speed ?? get().preferredSpeed;
     set({
       report,
-      director: createDirector(report, options),
+      director: createDirector(report, { ...options, speed: resolvedSpeed }),
       templateByUnitId: options.templateByUnitId ?? {},
     });
   },
@@ -107,10 +136,14 @@ export const useBattleStore = create<BattleStoreState>()((set, get) => ({
   },
 
   setSpeed: (speed) => {
+    savePreferredBattleSpeed(speed);
     const { director } = get();
-    if (!director) return;
+    if (!director) {
+      set({ preferredSpeed: speed });
+      return;
+    }
     const next = setDirectorSpeed(director, speed);
-    if (next !== director) set({ director: next });
+    set(next !== director ? { director: next, preferredSpeed: speed } : { preferredSpeed: speed });
   },
 
   skip: () => {

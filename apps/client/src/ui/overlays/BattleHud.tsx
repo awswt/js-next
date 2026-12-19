@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { Compass } from 'lucide-react';
 import type { BattleSession } from '../../stores/campaign-store';
 import {
   DIRECTOR_SPEEDS,
@@ -17,6 +18,7 @@ export interface BattleHudProps {
   onSpeed: (speed: DirectorSpeed) => void;
   onTogglePause: () => void;
   onSkip: () => void;
+  onResetCamera?: () => void;
 }
 
 function phaseLabel(frame: DirectorFrame): string {
@@ -50,6 +52,7 @@ export function BattleHud({
   onSpeed,
   onTogglePause,
   onSkip,
+  onResetCamera,
 }: BattleHudProps): ReactElement {
   const phase = phaseLabel(frame);
   const vitals = Object.values(frame.vitals);
@@ -96,60 +99,60 @@ export function BattleHud({
         />
       ) : null}
 
-      {/* 顶部单行通栏：左回合 + 中血量天平 + 右控制组 */}
-      <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 bg-gradient-to-b from-[#070d1a]/88 via-[#070d1a]/48 to-transparent px-2.5 pb-2 pt-1.5 sm:px-4 sm:pt-2.5">
-        {/* 左：回合 + 关卡 */}
-        <div className="flex min-w-0 items-center gap-1.5">
+      {/* 顶部手游极简通栏：左回合 + 中血量天平 + 右紧凑控制组 */}
+      <header className="relative z-10 flex shrink-0 items-center justify-between gap-1.5 bg-gradient-to-b from-[#070d1a]/82 via-[#070d1a]/36 to-transparent px-2 pb-1.5 pt-1 sm:px-3 sm:pt-1.5">
+        {/* 左：回合 + 阶段 */}
+        <div className="flex min-w-0 items-center gap-1">
           <span
-            className="battle-hud-shadow shrink-0 font-display text-sm font-black tracking-wide text-gold-200 sm:text-base"
+            className="battle-hud-shadow shrink-0 font-display text-xs font-black tracking-wide text-gold-200 sm:text-sm"
             data-testid="battle-round-label"
           >
             {frame.actionIndex < 0 ? '列阵' : `第${frame.round}回合`}
           </span>
           <span
-            className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black tracking-wider"
+            className="shrink-0 rounded px-1 py-px text-[9px] font-bold tracking-wider"
             style={
               phase === '绝技'
-                ? { background: 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)', color: '#0f172a', boxShadow: '0 0 10px rgba(251,191,36,0.55)' }
+                ? { background: 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)', color: '#0f172a', boxShadow: '0 0 8px rgba(251,191,36,0.5)' }
                 : phase === '终局'
                   ? { background: '#e11d48', color: '#fffbeb' }
-                  : { background: 'rgba(15, 23, 42, 0.85)', color: '#fef3c7', border: '1px solid rgba(253, 230, 138, 0.3)' }
+                  : { background: 'rgba(15, 23, 42, 0.78)', color: '#fef3c7', border: '1px solid rgba(253, 230, 138, 0.28)' }
             }
             data-testid="battle-phase-label"
           >
             {phase}
           </span>
-          <span className="hidden truncate text-[10px] text-amber-100/70 md:inline">
+          <span className="hidden truncate text-[10px] text-amber-100/65 md:inline">
             {session.chapterName} · {session.stageName}
           </span>
         </div>
 
-        {/* 中：纤细双方血量天平（全分辨率常驻零遮挡） */}
-        <div className="flex w-[148px] shrink-0 flex-col gap-0.5 sm:w-[210px] lg:w-[260px]">
-          <div className="flex items-center justify-between text-[9px] font-bold tracking-wider text-amber-100/90">
+        {/* 中：纤细双方血量天平 */}
+        <div className="flex w-[124px] shrink-0 flex-col gap-0.5 sm:w-[176px] lg:w-[220px]">
+          <div className="flex items-center justify-between text-[9px] font-bold leading-none tracking-wider text-amber-100/90">
             <span className="tabular text-jade-300">我 {playerPct}%</span>
             <span className="tabular text-rose-300">敌 {enemyPct}%</span>
           </div>
-          <div className="flex h-2 w-full items-center gap-1" data-testid="battle-hp-balance">
+          <div className="flex h-1.5 w-full items-center gap-1" data-testid="battle-hp-balance">
             <div className="relative h-full flex-1 overflow-hidden rounded-l-full bg-[#091224] ring-1 ring-jade-300/35">
               <div
                 className="absolute bottom-0 right-0 top-0 rounded-l-full transition-[width] duration-200"
                 style={{
                   width: `${playerPct}%`,
                   background: 'linear-gradient(270deg, #6ee7b7 0%, #14b8a6 55%, #0ea5e9 100%)',
-                  boxShadow: '0 0 8px rgba(45, 212, 191, 0.55)',
+                  boxShadow: '0 0 6px rgba(45, 212, 191, 0.5)',
                 }}
                 data-testid="battle-hp-player"
               />
             </div>
-            <span className="h-3 w-[2px] rotate-12 bg-gold-200" aria-hidden />
+            <span className="h-2.5 w-[2px] rotate-12 bg-gold-200" aria-hidden />
             <div className="relative h-full flex-1 overflow-hidden rounded-r-full bg-[#091224] ring-1 ring-cinnabar-400/35">
               <div
                 className="absolute bottom-0 left-0 top-0 rounded-r-full transition-[width] duration-200"
                 style={{
                   width: `${enemyPct}%`,
                   background: 'linear-gradient(90deg, #f43f5e 0%, #fb7185 55%, #fbbf24 100%)',
-                  boxShadow: '0 0 8px rgba(244, 63, 94, 0.55)',
+                  boxShadow: '0 0 6px rgba(244, 63, 94, 0.5)',
                 }}
                 data-testid="battle-hp-enemy"
               />
@@ -157,23 +160,36 @@ export function BattleHud({
           </div>
         </div>
 
-        {/* 右：紧凑控制组（30px 高度，单行绝不压住血条） */}
-        <div className="pointer-events-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+        {/* 右：紧凑手游控制组（24px 高，不遮挡战场） */}
+        <div className="pointer-events-auto flex shrink-0 items-center gap-1">
+          {onResetCamera ? (
+            <button
+              type="button"
+              onClick={onResetCamera}
+              className="flex h-6 w-6 items-center justify-center rounded border border-amber-200/30 bg-slate-950/72 text-amber-100/90 hover:bg-slate-900 active:scale-95"
+              aria-label="重置战场视角"
+              title="重置战场视角（支持拖动旋转与双指缩放）"
+              data-testid="battle-reset-camera-btn"
+            >
+              <Compass size={12} strokeWidth={2.1} aria-hidden="true" />
+            </button>
+          ) : null}
+
           <button
             type="button"
             onClick={onTogglePause}
             disabled={finished}
-            className="flex h-7 w-7 items-center justify-center rounded-md border border-amber-200/35 bg-slate-950/75 text-amber-100 hover:bg-slate-900 active:scale-95 disabled:opacity-40 sm:h-8 sm:w-8"
+            className="flex h-6 w-6 items-center justify-center rounded border border-amber-200/30 bg-slate-950/72 text-amber-100 hover:bg-slate-900 active:scale-95 disabled:opacity-40"
             aria-label={paused ? '继续播放' : '暂停播放'}
             data-testid="battle-pause-btn"
             data-paused={paused ? 'true' : 'false'}
           >
             {paused ? (
-              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current" aria-hidden>
+              <svg viewBox="0 0 24 24" className="h-3 w-3 fill-current" aria-hidden>
                 <path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z" />
               </svg>
             ) : (
-              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current" aria-hidden>
+              <svg viewBox="0 0 24 24" className="h-3 w-3 fill-current" aria-hidden>
                 <rect x="6" y="5" width="4" height="14" rx="1" />
                 <rect x="14" y="5" width="4" height="14" rx="1" />
               </svg>
@@ -181,7 +197,7 @@ export function BattleHud({
           </button>
 
           <div
-            className="flex items-center rounded-md border border-amber-200/30 bg-slate-950/75 p-0.5"
+            className="flex items-center rounded border border-amber-200/30 bg-slate-950/72 p-0.5"
             role="group"
             aria-label="播放倍速"
           >
@@ -192,13 +208,13 @@ export function BattleHud({
                   key={item}
                   type="button"
                   onClick={() => onSpeed(item)}
-                  className="h-6 min-w-[26px] rounded px-1.5 text-[10px] font-black active:scale-95 sm:h-7 sm:min-w-[30px] sm:text-xs"
+                  className="h-5 min-w-[22px] rounded-sm px-1 text-[10px] font-black leading-none active:scale-95 sm:min-w-[25px]"
                   style={
                     active
                       ? {
                           background: 'linear-gradient(180deg, #fef08a 0%, #eab308 100%)',
                           color: '#111827',
-                          boxShadow: '0 0 10px rgba(250, 204, 21, 0.5)',
+                          boxShadow: '0 0 8px rgba(250, 204, 21, 0.45)',
                         }
                       : { color: 'rgba(254, 243, 199, 0.78)' }
                   }
@@ -216,7 +232,7 @@ export function BattleHud({
             type="button"
             onClick={onSkip}
             disabled={finished}
-            className="gold-cta h-7 rounded-md px-2.5 text-[11px] font-black tracking-wider text-slate-950 active:scale-95 disabled:opacity-40 sm:h-8 sm:px-3 sm:text-xs"
+            className="gold-cta h-6 rounded px-2 text-[10px] font-black tracking-wider text-slate-950 active:scale-95 disabled:opacity-40"
             data-testid="battle-skip-btn"
           >
             跳过
@@ -227,27 +243,27 @@ export function BattleHud({
       {/* 暂停提示 */}
       {paused ? (
         <div
-          className="battle-caption-enter self-center rounded-full border border-amber-200/45 bg-slate-950/82 px-4 py-1 text-xs font-bold tracking-[0.24em] text-amber-100 shadow-xl"
+          className="battle-caption-enter self-center rounded-full border border-amber-200/45 bg-slate-950/82 px-3 py-0.5 text-[11px] font-bold tracking-[0.2em] text-amber-100 shadow-xl"
           data-testid="battle-paused-banner"
         >
           已暂停
         </div>
       ) : null}
 
-      {/* 底部极简单行动态招式播报条（贴底不挡英雄） */}
-      <footer className="relative z-10 flex shrink-0 items-center justify-center bg-gradient-to-t from-[#060b16]/85 via-[#060b16]/35 to-transparent px-3 pb-1.5 pt-2 sm:pb-2.5">
+      {/* 底部极简纤细招式播报条 */}
+      <footer className="relative z-10 flex shrink-0 items-center justify-center bg-gradient-to-t from-[#060b16]/75 via-[#060b16]/25 to-transparent px-2 pb-1 pt-1">
         <div
-          className="flex max-w-full items-center gap-2 rounded-full border border-gold-300/25 bg-ink-950/72 px-3 py-1 text-[11px] shadow-lg backdrop-blur-sm sm:text-xs"
+          className="flex max-w-full items-center gap-1.5 rounded-full border border-gold-300/25 bg-ink-950/72 px-2.5 py-0.5 text-[10px] shadow-md backdrop-blur-sm"
           data-testid="battle-caption"
         >
           {frame.actionIndex < 0 ? (
             <span className="font-semibold tracking-wider text-gold-200">
-              双方列阵 · 战局即启
+              双方列阵 · 拖动屏幕可自由转动视角
             </span>
           ) : caption ? (
             <>
               <span
-                className="shrink-0 rounded px-1.5 py-px text-[9px] font-black"
+                className="shrink-0 rounded px-1 py-px text-[9px] font-black leading-none"
                 style={
                   caption.tone === 'ultimate'
                     ? { background: 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)', color: '#0f172a' }
@@ -262,7 +278,7 @@ export function BattleHud({
               {caption.detail ? (
                 <span className="hidden truncate text-amber-100/75 sm:inline">{caption.detail}</span>
               ) : null}
-              <span className="tabular shrink-0 text-[10px] text-amber-200/60">
+              <span className="tabular shrink-0 text-[9px] text-amber-200/60">
                 {Math.min(frame.actionIndex + 1, totalActions)}/{totalActions}
               </span>
             </>

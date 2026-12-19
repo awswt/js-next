@@ -5,6 +5,7 @@ import {
   CAMERA_FOCUS_BOX,
   CAMERA_FOCUS_RADIUS,
   CAMERA_FOV,
+  CAMERA_INITIAL_AZIMUTH,
   CAMERA_INITIAL_DISTANCE,
   CAMERA_INITIAL_ELEVATION,
   CAMERA_LOOK_Y,
@@ -17,16 +18,25 @@ import {
 /** 位移超过该像素数即锁定为拖拽态（同时与 R3F 的 event.delta 阈值保持一致）。 */
 export const CAMERA_DRAG_THRESHOLD = 8;
 
-const CLICK_SUPPRESS_MS = 260;
+const CLICK_SUPPRESS_MS = 240;
+const ORBIT_SMOOTHING = 11;
 const PAN_SMOOTHING = 11;
-const ZOOM_SMOOTHING = 8;
+const ZOOM_SMOOTHING = 9;
+const ORBIT_YAW_SPEED = 0.0064;
+const ORBIT_PITCH_SPEED = 0.0046;
 
-/** 模块级手势状态：拖拽进行中或刚结束的抑制窗口内为 true，供场景交互节点查询。 */
+/** 模块级手势状态：拖拽进行中或刚结束的抑制窗口内为 true，供场景交互节点与气泡查询。 */
 let dragGestureActive = false;
 let suppressClickUntil = 0;
+let resetRequestCount = 0;
 
 export function isDragGestureActive(): boolean {
   return dragGestureActive || performance.now() < suppressClickUntil;
+}
+
+/** 供 HUD 一键回正主城视角（零 React 重渲染）。 */
+export function requestCapitalCameraReset(): void {
+  resetRequestCount += 1;
 }
 
 interface PointerSample {
@@ -39,10 +49,14 @@ interface RigState {
   targetFocusZ: number;
   focusX: number;
   focusZ: number;
+  targetAzimuth: number;
+  azimuth: number;
+  targetElevation: number;
+  elevation: number;
   targetDistance: number;
   distance: number;
-  elevation: number;
   lastTime: number;
+  seenResetCount: number;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -50,11 +64,11 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * 原生 Pointer Events 相机操控：
- * - 单指 / 鼠标左键拖拽：沿相机右/前方向在 XZ 平面平移焦点（限位 ±4.5 且半径 ≤ 5.2）
- * - 双指捏合 / 滚轮：缩放观察距离（13 ~ 28）
- * - 位移 > 8px 锁定拖拽态；拖拽结束后 260ms 内抑制 click；双指期间不 pan
- * 全部高频状态存 ref，useFrame 内指数阻尼 lerp，绝不 setState / Zustand set。
+ * 手游级 360° 浮空仙城环视相机操控（原生 Pointer Events，兼容手机触屏与桌面键鼠）：
+ * - 单指 / 鼠标左键拖拽：360° 水平旋转 + 平滑俯仰角调节
+ * - 双指拖拽 / 鼠标右键或中键拖拽 / Shift+左键：沿当前镜头朝向在 XZ 平面平移
+ * - 双指捏合 / 滚轮：缩放观察距离
+ * - 位移 > 8px 锁定拖拽态，拖拽后 240ms 内抑制误点击；useFrame 指数阻尼零 setState
  */
 export function CameraRig() {
   const gl = useThree((state) => state.gl);
@@ -64,31 +78,41 @@ export function CameraRig() {
     targetFocusZ: 0,
     focusX: 0,
     focusZ: 0,
+    targetAzimuth: CAMERA_INITIAL_AZIMUTH,
+    azimuth: CAMERA_INITIAL_AZIMUTH,
+    targetElevation: CAMERA_INITIAL_ELEVATION,
+    elevation: CAMERA_INITIAL_ELEVATION,
     targetDistance: CAMERA_INITIAL_DISTANCE,
     distance: CAMERA_INITIAL_DISTANCE,
-    elevation: CAMERA_INITIAL_ELEVATION,
     lastTime: 0,
+    seenResetCount: resetRequestCount,
   });
 
   useEffect(() => {
     const dom = gl.domElement;
     const rig = rigRef.current;
 
-    // 以 Canvas 传入的相机初始姿态为起点（避免首帧跳变）
+    const offsetX = camera.position.x;
     const offsetY = camera.position.y - CAMERA_LOOK_Y;
     const offsetZ = camera.position.z;
     const initialDistance = clamp(
-      Math.hypot(camera.position.x, offsetY, offsetZ),
+      Math.hypot(offsetX, offsetY, offsetZ),
       CAMERA_MIN_DISTANCE,
       CAMERA_MAX_DISTANCE,
     );
-    rig.targetDistance = initialDistance;
-    rig.distance = initialDistance;
-    rig.elevation = clamp(
+    const initialElevation = clamp(
       Math.asin(clamp(offsetY / initialDistance, -1, 1)),
       CAMERA_MIN_ELEVATION,
       CAMERA_MAX_ELEVATION,
     );
+    const initialAzimuth = Math.atan2(offsetX, offsetZ);
+
+    rig.targetDistance = initialDistance;
+    rig.distance = initialDistance;
+    rig.targetElevation = initialElevation;
+    rig.elevation = initialElevation;
+    rig.targetAzimuth = initialAzimuth;
+    rig.azimuth = initialAzimuth;
     rig.targetFocusX = 0;
     rig.focusX = 0;
     rig.targetFocusZ = 0;
@@ -99,28 +123,47 @@ export function CameraRig() {
     dom.style.cursor = 'grab';
 
     const pointers = new Map<number, PointerSample>();
-    let panPointerId: number | null = null;
-    let panStartX = 0;
-    let panStartY = 0;
+    let activePointerId: number | null = null;
+    let activeMode: 'orbit' | 'pan' = 'orbit';
+    let startX = 0;
+    let startY = 0;
     let lastX = 0;
     let lastY = 0;
-    let panMoved = false;
+    let moved = false;
     let pinchActive = false;
     let pinchStartDistance = 1;
     let pinchStartTargetDistance = initialDistance;
+    let lastPinchMidX = 0;
+    let lastPinchMidY = 0;
     let gestureMoved = false;
 
     const updateCursor = (): void => {
-      dom.style.cursor = panMoved && !pinchActive ? 'grabbing' : 'grab';
+      dom.style.cursor = moved && !pinchActive ? 'grabbing' : 'grab';
+    };
+
+    const applyOrbit = (dx: number, dy: number): void => {
+      rig.targetAzimuth -= dx * ORBIT_YAW_SPEED;
+      rig.targetElevation = clamp(
+        rig.targetElevation + dy * ORBIT_PITCH_SPEED,
+        CAMERA_MIN_ELEVATION,
+        CAMERA_MAX_ELEVATION,
+      );
     };
 
     const applyPan = (dx: number, dy: number): void => {
       const height = Math.max(1, dom.clientHeight);
       const fovDeg = camera instanceof PerspectiveCamera ? camera.fov : CAMERA_FOV;
       const worldPerPixel = (2 * rig.distance * Math.tan((fovDeg * Math.PI) / 360)) / height;
-      // 方位角固定为 0：相机在 +Z 方向俯视；屏幕右 = +X，屏幕前（远离相机）= -Z
-      let nextX = rig.targetFocusX - dx * worldPerPixel;
-      let nextZ = rig.targetFocusZ + dy * worldPerPixel;
+      const sinAz = Math.sin(rig.azimuth);
+      const cosAz = Math.cos(rig.azimuth);
+      // 相机当前水平右向量 = (cosAz, -sinAz)，屏幕上方指向相机前方 = (-sinAz, -cosAz)
+      const rightX = cosAz;
+      const rightZ = -sinAz;
+      const forwardX = -sinAz;
+      const forwardZ = -cosAz;
+
+      let nextX = rig.targetFocusX + (-dx * rightX + dy * forwardX) * worldPerPixel;
+      let nextZ = rig.targetFocusZ + (-dx * rightZ + dy * forwardZ) * worldPerPixel;
       nextX = clamp(nextX, -CAMERA_FOCUS_BOX, CAMERA_FOCUS_BOX);
       nextZ = clamp(nextZ, -CAMERA_FOCUS_BOX, CAMERA_FOCUS_BOX);
       const length = Math.hypot(nextX, nextZ);
@@ -133,42 +176,48 @@ export function CameraRig() {
       rig.targetFocusZ = nextZ;
     };
 
-    const beginPan = (id: number, sample: PointerSample): void => {
-      panPointerId = id;
-      panStartX = sample.x;
-      panStartY = sample.y;
+    const beginSingleDrag = (id: number, sample: PointerSample, mode: 'orbit' | 'pan'): void => {
+      activePointerId = id;
+      activeMode = mode;
+      startX = sample.x;
+      startY = sample.y;
       lastX = sample.x;
       lastY = sample.y;
-      panMoved = false;
+      moved = false;
     };
 
     const onPointerDown = (event: PointerEvent): void => {
-      // 鼠标仅响应左键；中键/右键不参与拖拽
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (event.pointerType === 'mouse' && event.button !== 0 && event.button !== 1 && event.button !== 2) {
+        return;
+      }
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       try {
         dom.setPointerCapture(event.pointerId);
       } catch {
-        // 某些合成事件环境不支持 pointer capture，忽略即可
+        // 合成事件环境不支持 pointer capture 时忽略
       }
+
       if (pointers.size === 1) {
         pinchActive = false;
         gestureMoved = false;
-        panMoved = false;
+        moved = false;
         dragGestureActive = false;
-        beginPan(event.pointerId, { x: event.clientX, y: event.clientY });
+        const isPanButton =
+          event.pointerType === 'mouse' && (event.button === 1 || event.button === 2 || event.shiftKey);
+        beginSingleDrag(event.pointerId, { x: event.clientX, y: event.clientY }, isPanButton ? 'pan' : 'orbit');
         updateCursor();
       } else if (pointers.size === 2) {
-        // 进入捏合：立即停止 pan，记录起始指距
         pinchActive = true;
-        panMoved = false;
-        panPointerId = null;
+        moved = false;
+        activePointerId = null;
         const samples = [...pointers.values()];
         const first = samples[0];
         const second = samples[1];
         if (first && second) {
           pinchStartDistance = Math.max(1, Math.hypot(first.x - second.x, first.y - second.y));
           pinchStartTargetDistance = rig.targetDistance;
+          lastPinchMidX = (first.x + second.x) * 0.5;
+          lastPinchMidY = (first.y + second.y) * 0.5;
         }
         updateCursor();
       }
@@ -192,30 +241,47 @@ export function CameraRig() {
             CAMERA_MAX_DISTANCE,
           );
           rig.targetDistance = next;
-          if (Math.abs(next - pinchStartTargetDistance) > 0.15) gestureMoved = true;
+
+          const midX = (first.x + second.x) * 0.5;
+          const midY = (first.y + second.y) * 0.5;
+          const midDx = midX - lastPinchMidX;
+          const midDy = midY - lastPinchMidY;
+          lastPinchMidX = midX;
+          lastPinchMidY = midY;
+          if (Math.hypot(midDx, midDy) > 0.5) {
+            applyPan(midDx, midDy);
+            gestureMoved = true;
+            dragGestureActive = true;
+          }
+          if (Math.abs(next - pinchStartTargetDistance) > 0.15) {
+            gestureMoved = true;
+            dragGestureActive = true;
+          }
         }
-        return; // 双指期间不 pan
+        return;
       }
 
-      if (event.pointerId !== panPointerId) return;
-      if (!panMoved) {
-        const movedX = event.clientX - panStartX;
-        const movedY = event.clientY - panStartY;
+      if (event.pointerId !== activePointerId) return;
+      if (!moved) {
+        const movedX = event.clientX - startX;
+        const movedY = event.clientY - startY;
         if (Math.hypot(movedX, movedY) <= CAMERA_DRAG_THRESHOLD) return;
-        panMoved = true;
+        moved = true;
         gestureMoved = true;
         dragGestureActive = true;
         lastX = event.clientX;
         lastY = event.clientY;
         updateCursor();
-        applyPan(movedX, movedY);
+        if (activeMode === 'pan') applyPan(movedX, movedY);
+        else applyOrbit(movedX, movedY);
         return;
       }
       const dx = event.clientX - lastX;
       const dy = event.clientY - lastY;
       lastX = event.clientX;
       lastY = event.clientY;
-      applyPan(dx, dy);
+      if (activeMode === 'pan') applyPan(dx, dy);
+      else applyOrbit(dx, dy);
     };
 
     const onPointerEnd = (event: PointerEvent): void => {
@@ -228,23 +294,22 @@ export function CameraRig() {
       }
 
       if (pointers.size === 1) {
-        // 双指降为单指：以剩余指针为新起点继续 pan，不触发拖拽锁定
         pinchActive = false;
-        panMoved = false;
+        moved = false;
         const entry = [...pointers.entries()][0];
-        if (entry) beginPan(entry[0], entry[1]);
+        if (entry) beginSingleDrag(entry[0], entry[1], 'orbit');
         updateCursor();
         return;
       }
 
       if (pointers.size === 0) {
-        if (gestureMoved || panMoved) {
+        if (gestureMoved || moved) {
           suppressClickUntil = performance.now() + CLICK_SUPPRESS_MS;
         }
         dragGestureActive = false;
-        panPointerId = null;
+        activePointerId = null;
         pinchActive = false;
-        panMoved = false;
+        moved = false;
         updateCursor();
       }
     };
@@ -254,6 +319,10 @@ export function CameraRig() {
       const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
       const factor = Math.exp(clamp(delta, -240, 240) * 0.0014);
       rig.targetDistance = clamp(rig.targetDistance * factor, CAMERA_MIN_DISTANCE, CAMERA_MAX_DISTANCE);
+    };
+
+    const onContextMenu = (event: MouseEvent): void => {
+      event.preventDefault();
     };
 
     const onClickCapture = (event: MouseEvent): void => {
@@ -269,6 +338,7 @@ export function CameraRig() {
     dom.addEventListener('pointercancel', onPointerEnd);
     dom.addEventListener('lostpointercapture', onPointerEnd);
     dom.addEventListener('wheel', onWheel, { passive: false });
+    dom.addEventListener('contextmenu', onContextMenu);
     dom.addEventListener('click', onClickCapture, true);
 
     return () => {
@@ -278,6 +348,7 @@ export function CameraRig() {
       dom.removeEventListener('pointercancel', onPointerEnd);
       dom.removeEventListener('lostpointercapture', onPointerEnd);
       dom.removeEventListener('wheel', onWheel);
+      dom.removeEventListener('contextmenu', onContextMenu);
       dom.removeEventListener('click', onClickCapture, true);
       for (const id of pointers.keys()) {
         try {
@@ -299,15 +370,35 @@ export function CameraRig() {
     const dt = rig.lastTime === 0 ? 1 / 60 : Math.min(0.05, Math.max(0, now - rig.lastTime));
     rig.lastTime = now;
 
+    if (rig.seenResetCount !== resetRequestCount) {
+      rig.seenResetCount = resetRequestCount;
+      rig.targetFocusX = 0;
+      rig.targetFocusZ = 0;
+      rig.targetAzimuth = CAMERA_INITIAL_AZIMUTH;
+      rig.targetElevation = CAMERA_INITIAL_ELEVATION;
+      rig.targetDistance = CAMERA_INITIAL_DISTANCE;
+    }
+
+    const orbitAlpha = 1 - Math.exp(-ORBIT_SMOOTHING * dt);
     const panAlpha = 1 - Math.exp(-PAN_SMOOTHING * dt);
     const zoomAlpha = 1 - Math.exp(-ZOOM_SMOOTHING * dt);
+
     rig.focusX += (rig.targetFocusX - rig.focusX) * panAlpha;
     rig.focusZ += (rig.targetFocusZ - rig.focusZ) * panAlpha;
+    rig.azimuth += (rig.targetAzimuth - rig.azimuth) * orbitAlpha;
+    rig.elevation += (rig.targetElevation - rig.elevation) * orbitAlpha;
     rig.distance += (rig.targetDistance - rig.distance) * zoomAlpha;
 
     const sinEl = Math.sin(rig.elevation);
     const cosEl = Math.cos(rig.elevation);
-    camera.position.set(rig.focusX, CAMERA_LOOK_Y + sinEl * rig.distance, rig.focusZ + cosEl * rig.distance);
+    const sinAz = Math.sin(rig.azimuth);
+    const cosAz = Math.cos(rig.azimuth);
+
+    camera.position.set(
+      rig.focusX + sinAz * cosEl * rig.distance,
+      CAMERA_LOOK_Y + sinEl * rig.distance,
+      rig.focusZ + cosAz * cosEl * rig.distance,
+    );
     camera.lookAt(rig.focusX, CAMERA_LOOK_Y, rig.focusZ);
     camera.updateMatrixWorld();
   });

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
   BoxGeometry,
@@ -21,6 +21,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createSeededRng } from '@js/shared';
 import { getProceduralTextureSet } from '../../assets/procedural-textures';
+import { loadNormalizedCapitalGlb } from './creature-glb-cache';
 import {
   GROUND_Y,
   ISLAND_SEGMENTS,
@@ -825,7 +826,7 @@ export function FloatingIsland() {
       <mesh name="spirit-stream" geometry={streamGeo} material={streamMat} renderOrder={2} frustumCulled={false} dispose={null} />
       <mesh name="spirit-waterfall" geometry={waterfallGeo} material={waterfallMat} renderOrder={3} dispose={null} />
 
-      {/* 外围小浮石群 */}
+      {/* 外围小浮石群（高细分柔和山石，消除硬棱十二面体） */}
       <instancedMesh
         ref={rocksRef}
         name="floating-rocks"
@@ -834,32 +835,12 @@ export function FloatingIsland() {
         receiveShadow
         frustumCulled={false}
       >
-        <dodecahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.9} metalness={0.08} flatShading />
+        <icosahedronGeometry args={[1, 2]} />
+        <meshStandardMaterial color="#ffffff" roughness={0.86} metalness={0.05} />
       </instancedMesh>
 
-      {/* 东方迎客古松树干与多层平展松针云盘 */}
-      <instancedMesh
-        ref={trunkRef}
-        name="tree-trunks"
-        args={[undefined, undefined, TREE_COUNT]}
-        geometry={trunkGeo}
-        castShadow
-        receiveShadow
-      >
-        <meshStandardMaterial color="#3c261c" roughness={0.92} metalness={0.04} />
-      </instancedMesh>
-      <instancedMesh
-        ref={canopyRef}
-        name="pine-canopies"
-        args={[undefined, undefined, TREE_COUNT]}
-        geometry={pineCanopyGeo}
-        castShadow
-        receiveShadow
-        frustumCulled={false}
-      >
-        <meshStandardMaterial color="#ffffff" roughness={0.78} metalness={0.04} flatShading />
-      </instancedMesh>
+      {/* 仙境实景园林：盛放仙梅古树、翠玉竹林、镇殿石狮、玉坪铜鼎与溪上白玉拱桥 */}
+      <FairylandGardenLayer />
 
       {/* 青铜灯柱与幽蓝长明灯焰（InstancedMesh） */}
       <instancedMesh
@@ -879,6 +860,85 @@ export function FloatingIsland() {
         material={lampMat}
         frustumCulled={false}
       />
+    </group>
+  );
+}
+
+interface GardenPlacement {
+  path: string;
+  pos: readonly [number, number, number];
+  rotY: number;
+  targetSize: number;
+  fitAxis?: 'height' | 'footprint' | 'max';
+}
+
+/** 仙境园林真 3D 植被与古建点缀（避开六大建筑与白玉长阶中轴） */
+const FAIRYLAND_PLACEMENTS: readonly GardenPlacement[] = [
+  // 盛放仙梅古树（环绕主殿左右、玉坪边与悬崖迎客位）
+  { path: 'models/capital/plum_blossom.glb', pos: [-4.1, GROUND_Y, -5.2], rotY: 0.4, targetSize: 3.4, fitAxis: 'height' },
+  { path: 'models/capital/plum_blossom.glb', pos: [4.2, GROUND_Y, -5.1], rotY: -0.9, targetSize: 3.5, fitAxis: 'height' },
+  { path: 'models/capital/plum_blossom.glb', pos: [-8.6, GROUND_Y, 1.4], rotY: 1.5, targetSize: 3.0, fitAxis: 'height' },
+  { path: 'models/capital/plum_blossom.glb', pos: [-3.4, GROUND_Y, 6.8], rotY: 2.2, targetSize: 2.9, fitAxis: 'height' },
+  { path: 'models/capital/plum_blossom.glb', pos: [3.2, GROUND_Y, 7.2], rotY: -1.6, targetSize: 3.1, fitAxis: 'height' },
+  { path: 'models/capital/plum_blossom.glb', pos: [8.8, GROUND_Y, 4.4], rotY: 0.8, targetSize: 2.8, fitAxis: 'height' },
+  { path: 'models/capital/plum_blossom.glb', pos: [-7.8, GROUND_Y, -6.2], rotY: 2.8, targetSize: 3.2, fitAxis: 'height' },
+  { path: 'models/capital/plum_blossom.glb', pos: [7.6, GROUND_Y, -6.0], rotY: -2.4, targetSize: 3.2, fitAxis: 'height' },
+
+  // 翠玉仙竹林（点缀灵泉溪畔与配殿庭院）
+  { path: 'models/capital/bamboo_clump.glb', pos: [-3.8, GROUND_Y, 1.4], rotY: 0.3, targetSize: 2.8, fitAxis: 'height' },
+  { path: 'models/capital/bamboo_clump.glb', pos: [-7.4, GROUND_Y, 5.2], rotY: 1.2, targetSize: 3.1, fitAxis: 'height' },
+  { path: 'models/capital/bamboo_clump.glb', pos: [-9.0, GROUND_Y, -0.4], rotY: 2.1, targetSize: 2.9, fitAxis: 'height' },
+  { path: 'models/capital/bamboo_clump.glb', pos: [4.0, GROUND_Y, 1.8], rotY: -0.6, targetSize: 2.7, fitAxis: 'height' },
+  { path: 'models/capital/bamboo_clump.glb', pos: [9.2, GROUND_Y, -0.6], rotY: -1.9, targetSize: 3.0, fitAxis: 'height' },
+  { path: 'models/capital/bamboo_clump.glb', pos: [2.8, GROUND_Y, -7.8], rotY: 0.7, targetSize: 3.2, fitAxis: 'height' },
+  { path: 'models/capital/bamboo_clump.glb', pos: [-2.8, GROUND_Y, -7.8], rotY: -0.7, targetSize: 3.2, fitAxis: 'height' },
+
+  // 仙宫礼制地标：主殿前镇殿石狮、中央玉坪青铜香鼎、灵泉溪上汉白玉拱桥
+  { path: 'models/capital/guardian_lions.glb', pos: [0, GROUND_Y, -0.4], rotY: 0, targetSize: 2.1, fitAxis: 'footprint' },
+  { path: 'models/capital/bronze_cauldron.glb', pos: [0, GROUND_Y + 0.03, 0.35], rotY: 0, targetSize: 1.05, fitAxis: 'height' },
+  { path: 'models/capital/arched_bridge.glb', pos: [-4.75, GROUND_Y - 0.06, 1.85], rotY: 0.52, targetSize: 2.5, fitAxis: 'footprint' },
+];
+
+function FairylandGardenLayer() {
+  const [items, setItems] = useState<Array<{ spec: GardenPlacement; root: Object3D }>>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all(
+      FAIRYLAND_PLACEMENTS.map((spec) =>
+        loadNormalizedCapitalGlb(spec.path, {
+          targetSize: spec.targetSize,
+          fitAxis: spec.fitAxis ?? 'height',
+          groundY: true,
+          castShadow: true,
+          receiveShadow: true,
+        }),
+      ),
+    ).then((results) => {
+      if (cancelled) return;
+      const loadedList: Array<{ spec: GardenPlacement; root: Object3D }> = [];
+      results.forEach((loaded, idx) => {
+        if (!loaded) return;
+        loadedList.push({ spec: FAIRYLAND_PLACEMENTS[idx]!, root: loaded.root });
+      });
+      setItems(loadedList);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <group name="fairyland-garden-glbs">
+      {items.map((item, idx) => (
+        <group
+          key={`garden-${idx}`}
+          position={[item.spec.pos[0], item.spec.pos[1], item.spec.pos[2]]}
+          rotation={[0, item.spec.rotY, 0]}
+        >
+          <primitive object={item.root} />
+        </group>
+      ))}
     </group>
   );
 }

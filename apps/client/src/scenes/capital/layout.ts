@@ -13,15 +13,16 @@ export const ISLAND_SEGMENTS = 96;
 export const CAMERA_FOV = 46;
 export const CAMERA_NEAR = 0.1;
 export const CAMERA_FAR = 220;
-export const CAMERA_LOOK_Y = 2.55;
-export const CAMERA_MIN_DISTANCE = 13.5;
+export const CAMERA_LOOK_Y = 2.45;
+export const CAMERA_MIN_DISTANCE = 11.5;
 export const CAMERA_MAX_DISTANCE = 34;
 export const CAMERA_INITIAL_DISTANCE = 22.8;
-export const CAMERA_INITIAL_ELEVATION = 0.22;
-export const CAMERA_MIN_ELEVATION = 0.12;
-export const CAMERA_MAX_ELEVATION = 0.72;
-export const CAMERA_FOCUS_BOX = 5.5;
-export const CAMERA_FOCUS_RADIUS = 6.2;
+export const CAMERA_INITIAL_AZIMUTH = 0;
+export const CAMERA_INITIAL_ELEVATION = 0.24;
+export const CAMERA_MIN_ELEVATION = 0.14;
+export const CAMERA_MAX_ELEVATION = 0.98;
+export const CAMERA_FOCUS_BOX = 6.5;
+export const CAMERA_FOCUS_RADIUS = 7.2;
 
 /** 六大建筑中轴尊位布局：主殿坐镇中轴制高，前方让出蜿蜒白玉长阶，东西配殿弧形错开不重影。 */
 export const BUILDING_LAYOUT = {

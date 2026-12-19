@@ -39,7 +39,7 @@ export function BottomNavBar({ className = '' }: { className?: string }) {
   return (
     <nav
       aria-label="主城导航"
-      className={`game-glass pointer-events-auto flex items-center gap-0.5 rounded-xl px-1.5 py-1 sm:gap-1 sm:px-2 ${className}`}
+      className={`game-glass pointer-events-auto flex items-center gap-0.5 rounded-lg px-1 py-0.5 sm:gap-1 sm:px-1.5 ${className}`}
     >
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
@@ -58,7 +58,7 @@ export function BottomNavBar({ className = '' }: { className?: string }) {
               pushToast({
                 tone: 'info',
                 title: '浮空仙城',
-                message: '滑动屏幕环视主城，点击殿宇可升级或收取灵脉。',
+                message: '单指滑动可 360° 旋转俯仰，双指缩放平移；点击建筑或其铭牌即可进入。',
               });
             }
             return;
@@ -85,7 +85,7 @@ export function BottomNavBar({ className = '' }: { className?: string }) {
             onClick={handleClick}
             aria-current={active ? 'page' : undefined}
             aria-label={active ? `${item.label}（当前）` : `打开${item.label}`}
-            className={`pointer-events-auto relative flex h-9 min-w-[52px] items-center justify-center gap-1 rounded-lg px-2.5 transition-[background-color,color,transform] duration-150 active:scale-95 sm:h-10 sm:min-w-[66px] sm:px-3 ${FOCUS_RING} ${
+            className={`pointer-events-auto relative flex h-8 min-w-[48px] items-center justify-center gap-1 rounded-md px-2 transition-[background-color,color,transform] duration-150 active:scale-95 sm:min-w-[58px] sm:px-2.5 ${FOCUS_RING} ${
               item.featured
                 ? 'gold-cta text-[#2b1e0d]'
                 : active
@@ -97,11 +97,11 @@ export function BottomNavBar({ className = '' }: { className?: string }) {
               <motion.span
                 layoutId="nav-active-diamond"
                 aria-hidden="true"
-                className="absolute bottom-0.5 left-1/2 h-[2px] w-5 -translate-x-1/2 rounded-full bg-gold-300 shadow-[0_0_8px_rgba(244,211,130,0.9)]"
+                className="absolute bottom-0.5 left-1/2 h-[2px] w-4 -translate-x-1/2 rounded-full bg-gold-300 shadow-[0_0_8px_rgba(244,211,130,0.9)]"
               />
             ) : null}
-            <Icon size={15} strokeWidth={item.featured ? 2.3 : 1.9} aria-hidden="true" />
-            <span className="text-[11px] font-bold leading-none tracking-wide sm:text-xs">
+            <Icon size={13} strokeWidth={item.featured ? 2.3 : 1.9} aria-hidden="true" />
+            <span className="text-[10px] font-bold leading-none tracking-wide sm:text-[11px]">
               {item.label}
             </span>
           </button>

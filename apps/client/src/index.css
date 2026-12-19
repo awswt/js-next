@@ -48,6 +48,20 @@
   html {
     background: #7bc0ec;
     color-scheme: dark;
+    font-size: 14px;
+  }
+
+  /* 手游横屏矮视口根字号等比收敛，杜绝手机上字体与按钮巨大臃肿 */
+  @media (max-height: 540px), (max-width: 960px) {
+    html {
+      font-size: 13px;
+    }
+  }
+
+  @media (max-height: 430px), (max-width: 720px) {
+    html {
+      font-size: 12px;
+    }
   }
 
   body {

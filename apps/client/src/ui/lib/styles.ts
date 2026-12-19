@@ -2,4 +2,4 @@
 export const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950';
 
-export const TOUCH_TARGET = 'min-h-[48px] min-w-[48px]';
+export const TOUCH_TARGET = 'min-h-[34px] min-w-[34px]';
