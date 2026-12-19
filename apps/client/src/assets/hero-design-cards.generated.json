@@ -43,7 +43,7 @@
   },
   "hero_caocao": {
     "genderProfile": "MALE",
-    "weaponFamily": "decree",
+    "weaponFamily": "blade",
     "quality": "RED",
     "faction": "WEI",
     "silhouetteHook": "曹操专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + decree主兵剪影"
@@ -127,7 +127,7 @@
   },
   "hero_gen_7": {
     "genderProfile": "MALE",
-    "weaponFamily": "dance",
+    "weaponFamily": "decree",
     "quality": "GOLD",
     "faction": "SHEN",
     "silhouetteHook": "魔礼海专属头冠发式 + 星穹神环与鎏金云纹肩甲 + dance主兵剪影"
@@ -162,7 +162,7 @@
   },
   "hero_gen_16": {
     "genderProfile": "MALE",
-    "weaponFamily": "twin",
+    "weaponFamily": "spear",
     "quality": "BLUE",
     "faction": "SHEN",
     "silhouetteHook": "雷震子专属头冠发式 + 星穹神环与鎏金云纹肩甲 + twin主兵剪影"
@@ -309,7 +309,7 @@
   },
   "hero_gen_37": {
     "genderProfile": "FEMALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "twin",
     "quality": "GOD",
     "faction": "SHEN",
     "silhouetteHook": "高束马尾红缨 + 五色神石悬浮环 + 利落短披风"
@@ -631,7 +631,7 @@
   },
   "hero_gen_93": {
     "genderProfile": "MALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "blade",
     "quality": "PURPLE",
     "faction": "WEI",
     "silhouetteHook": "庞德专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + bow主兵剪影"
@@ -680,7 +680,7 @@
   },
   "hero_gen_105": {
     "genderProfile": "MALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "blade",
     "quality": "PURPLE",
     "faction": "SHU",
     "silhouetteHook": "关平专属头冠发式 + 翠玉麟甲与青风战袍披风 + bow主兵剪影"
@@ -708,7 +708,7 @@
   },
   "hero_gen_109": {
     "genderProfile": "MALE",
-    "weaponFamily": "decree",
+    "weaponFamily": "twin",
     "quality": "GOLD",
     "faction": "WEI",
     "silhouetteHook": "乐进专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + decree主兵剪影"
@@ -729,14 +729,14 @@
   },
   "hero_gen_112": {
     "genderProfile": "MALE",
-    "weaponFamily": "decree",
+    "weaponFamily": "blade",
     "quality": "GOLD",
     "faction": "WEI",
     "silhouetteHook": "于禁专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + decree主兵剪影"
   },
   "hero_gen_113": {
     "genderProfile": "MALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "blade",
     "quality": "PURPLE",
     "faction": "WU",
     "silhouetteHook": "甘宁专属头冠发式 + 丹霞赤焰轻甲与流火战巾 + bow主兵剪影"
@@ -1030,7 +1030,7 @@
   },
   "hero_gen_155": {
     "genderProfile": "MALE",
-    "weaponFamily": "decree",
+    "weaponFamily": "spear",
     "quality": "PURPLE",
     "faction": "SHU",
     "silhouetteHook": "马岱专属头冠发式 + 翠玉麟甲与青风战袍披风 + decree主兵剪影"
@@ -1317,7 +1317,7 @@
   },
   "hero_gen_197": {
     "genderProfile": "MALE",
-    "weaponFamily": "decree",
+    "weaponFamily": "blade",
     "quality": "GOLD",
     "faction": "QUN",
     "silhouetteHook": "颜良专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影"
@@ -1358,8 +1358,8 @@
     "silhouetteHook": "南宫适专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影"
   },
   "hero_gen_204": {
-    "genderProfile": "FEMALE",
-    "weaponFamily": "decree",
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
     "quality": "GOLD",
     "faction": "SHEN",
     "silhouetteHook": "黑金双马尾 + 浮空噬心咒符阵 + 狐尾腰饰"
@@ -1765,7 +1765,7 @@
   },
   "hero_gen_270": {
     "genderProfile": "MALE",
-    "weaponFamily": "twin",
+    "weaponFamily": "decree",
     "quality": "BLUE",
     "faction": "QUN",
     "silhouetteHook": "李靖专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影"
@@ -1940,7 +1940,7 @@
   },
   "hero_gen_1112": {
     "genderProfile": "MALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "decree",
     "quality": "BLUE",
     "faction": "QUN",
     "silhouetteHook": "普贤真人专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + bow主兵剪影"
@@ -2178,14 +2178,14 @@
   },
   "hero_gen_1235": {
     "genderProfile": "MALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "decree",
     "quality": "PURPLE",
     "faction": "SHEN",
     "silhouetteHook": "阎罗王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + bow主兵剪影"
   },
   "hero_gen_1236": {
     "genderProfile": "MALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "decree",
     "quality": "GOLD",
     "faction": "QUN",
     "silhouetteHook": "十殿阎王专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + bow主兵剪影"
@@ -2297,7 +2297,7 @@
   },
   "hero_gen_1257": {
     "genderProfile": "FEMALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "twin",
     "quality": "GOD",
     "faction": "SHEN",
     "silhouetteHook": "五色流光悬浮轮 + 炽金长马尾 + 战损鎏金披帛"
@@ -2318,7 +2318,7 @@
   },
   "hero_gen_1260": {
     "genderProfile": "MALE",
-    "weaponFamily": "twin",
+    "weaponFamily": "spear",
     "quality": "GOD",
     "faction": "SHEN",
     "silhouetteHook": "雷震子·凶专属头冠发式 + 星穹神环与鎏金云纹肩甲 + twin主兵剪影"

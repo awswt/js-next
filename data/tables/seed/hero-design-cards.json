@@ -47,7 +47,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face201.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "FIERCE",
     "weaponHand": "左手反握刃柄，右手引气",
@@ -225,7 +225,7 @@
     "name": "曹操",
     "quality": "RED",
     "genderProfile": "MALE",
-    "weaponFamily": "decree",
+    "weaponFamily": "blade",
     "faction": "WEI",
     "productionPriority": 67,
     "faceId": "face208",
@@ -307,7 +307,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face212.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "LUNGE_READY",
     "moodTag": "COMMANDING",
     "weaponHand": "右手重戟点地，左手握拳",
@@ -420,7 +420,7 @@
       "raw_assets/original_art/avatars_96/face232.png",
       "raw_assets/original_art/generalbook_portraits_307x312/ui_face232.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "TRAGIC",
     "weaponHand": "双手握戟斜扛肩头",
@@ -495,7 +495,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face58.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "FIERCE",
     "weaponHand": "双手横枪蓄势，枪尖朝前",
@@ -606,7 +606,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face19.png"
     ],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "LUNGE_READY",
     "moodTag": "COMMANDING",
     "weaponHand": "右臂平举长枪直刺阵前",
@@ -672,7 +672,7 @@
     "name": "魔礼海",
     "quality": "GOLD",
     "genderProfile": "MALE",
-    "weaponFamily": "dance",
+    "weaponFamily": "decree",
     "faction": "SHEN",
     "productionPriority": 90,
     "faceId": "face63",
@@ -680,7 +680,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face63.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "FLOATING_SPELL",
     "moodTag": "ALOOF",
     "weaponHand": "双手翻飞丝绫环绕周身",
@@ -791,7 +791,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face22.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "TWIST_S_CURVE",
     "moodTag": "WILD",
     "weaponHand": "双手正反握双兵交叉胸前",
@@ -858,7 +858,7 @@
     "name": "雷震子",
     "quality": "BLUE",
     "genderProfile": "MALE",
-    "weaponFamily": "twin",
+    "weaponFamily": "spear",
     "faction": "SHEN",
     "productionPriority": 179,
     "faceId": "face51",
@@ -942,7 +942,7 @@
     ],
     "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
-    "moodTag": "FIERCE",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手单手擎戟立于身侧",
     "silhouetteHook": "殷郊专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影",
     "hosiery": null,
@@ -977,7 +977,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face46.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "COMMANDING",
     "weaponHand": "双手合印召出浮空神阵",
@@ -1088,7 +1088,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face264.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "THRONE_LEAN",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "双手翻飞丝绫环绕周身",
@@ -1199,7 +1199,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face12.png"
     ],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "FLOATING_SPELL",
     "moodTag": "SERENE",
     "weaponHand": "左手持玉简/法杖，右手挥敕",
@@ -1236,7 +1236,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face88.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "LUNGE_READY",
     "moodTag": "COMMANDING",
     "weaponHand": "双手横挥画戟破空",
@@ -1273,7 +1273,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face43.png"
     ],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "LUNGE_READY",
     "moodTag": "WILD",
     "weaponHand": "左右双兵分展两侧蓄力",
@@ -1531,7 +1531,7 @@
       "raw_assets/original_art/avatars_96/face28.png",
       "raw_assets/original_art/generalbook_portraits_307x312/ui_face28.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "双手合印召出浮空神阵",
@@ -1607,7 +1607,7 @@
     ],
     "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "FLOATING_SPELL",
-    "moodTag": "CONFIDENT_SMILE",
+    "moodTag": "COMMANDING",
     "weaponHand": "单手抛起月轮，另一手引袖",
     "silhouetteHook": "彩云飘带光环 + 垂坠珠帘头冠 + 单侧长袖",
     "hosiery": "过膝星金流光半透丝袜，星轨暗纹提花，仙韵透肉光泽",
@@ -1634,7 +1634,7 @@
     "name": "邓婵玉",
     "quality": "GOD",
     "genderProfile": "FEMALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "twin",
     "faction": "SHEN",
     "productionPriority": 1,
     "faceId": "face53",
@@ -1786,7 +1786,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARCHED_BOW",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "双兵旋握于腰际随时突袭",
@@ -1967,7 +1967,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face116.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "THRONE_LEAN",
     "moodTag": "COMMANDING",
     "weaponHand": "左手持玉简/法杖，右手挥敕",
@@ -2226,7 +2226,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face72.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "FIERCE",
     "weaponHand": "右手重戟点地，左手握拳",
@@ -2263,7 +2263,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face11.png"
     ],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "双手正反握双兵交叉胸前",
@@ -2300,7 +2300,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face93.png"
     ],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "WILD",
     "weaponHand": "双手持刀斜指前方",
@@ -2411,7 +2411,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face74.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "ARCHED_BOW",
     "moodTag": "ALOOF",
     "weaponHand": "双手正反握双兵交叉胸前",
@@ -2448,7 +2448,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face67.png"
     ],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "COMMANDING",
     "weaponHand": "双手持刀斜指前方",
@@ -2522,7 +2522,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face69.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "ALOOF",
     "weaponHand": "左手持玉简/法杖，右手挥敕",
@@ -2707,7 +2707,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face207.png"
     ],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "ALOOF",
     "weaponHand": "右手斜提长刀，左手按剑诀",
@@ -2930,7 +2930,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face206.png"
     ],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "右手拖刀垂地，重心微沉",
@@ -2967,7 +2967,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face214.png"
     ],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "FLOATING_SPELL",
     "moodTag": "TRAGIC",
     "weaponHand": "右手高举神令，灵光垂落",
@@ -3004,7 +3004,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face205.png"
     ],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "TWIST_S_CURVE",
     "moodTag": "ALOOF",
     "weaponHand": "右手展扇斜指，左手负背",
@@ -3041,7 +3041,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face228.png"
     ],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "THRONE_LEAN",
     "moodTag": "COMMANDING",
     "weaponHand": "右手轻摇羽扇半掩下颌",
@@ -3078,7 +3078,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face225.png"
     ],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "ARCHED_BOW",
     "moodTag": "WILD",
     "weaponHand": "右手高举主刃，左手低垂副刃",
@@ -3117,7 +3117,7 @@
     ],
     "viewTag": "SIDE_PROFILE",
     "postureTag": "THRONE_LEAN",
-    "moodTag": "ALOOF",
+    "moodTag": "COMMANDING",
     "weaponHand": "左手持玉简/法杖，右手挥敕",
     "silhouetteHook": "郭嘉专属头冠发式 + 紫微玄雷重甲与暗金虎头护肩 + decree主兵剪影",
     "hosiery": null,
@@ -3152,7 +3152,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face237.png"
     ],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "WILD",
     "weaponHand": "右臂平举长枪直刺阵前",
@@ -3265,7 +3265,7 @@
     ],
     "viewTag": "HIGH_3Q",
     "postureTag": "THRONE_LEAN",
-    "moodTag": "COMMANDING",
+    "moodTag": "FIERCE",
     "weaponHand": "右手托举法宝敕令，左手结印",
     "silhouetteHook": "华佗专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影",
     "hosiery": null,
@@ -3329,7 +3329,7 @@
     "name": "庞德",
     "quality": "PURPLE",
     "genderProfile": "MALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "blade",
     "faction": "WEI",
     "productionPriority": 150,
     "faceId": "face245",
@@ -3337,7 +3337,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face245.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "ALOOF",
     "weaponHand": "左手持弓满弦，右手扣箭",
@@ -3485,7 +3485,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face243.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "双手横枪蓄势，枪尖朝前",
@@ -3588,7 +3588,7 @@
     "name": "关平",
     "quality": "PURPLE",
     "genderProfile": "MALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "blade",
     "faction": "SHU",
     "productionPriority": 153,
     "faceId": "face223",
@@ -3596,7 +3596,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face223.png"
     ],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "ARCHED_BOW",
     "moodTag": "WILD",
     "weaponHand": "右手斜挎长弓，左手拈羽箭",
@@ -3635,7 +3635,7 @@
     ],
     "viewTag": "FRONT_3Q_LOW",
     "postureTag": "TWIST_S_CURVE",
-    "moodTag": "COMMANDING",
+    "moodTag": "FIERCE",
     "weaponHand": "右臂平举长枪直刺阵前",
     "silhouetteHook": "神秘人专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影",
     "hosiery": null,
@@ -3670,7 +3670,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face256.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "COMMANDING",
     "weaponHand": "双手握戟斜扛肩头",
@@ -3736,7 +3736,7 @@
     "name": "乐进",
     "quality": "GOLD",
     "genderProfile": "MALE",
-    "weaponFamily": "decree",
+    "weaponFamily": "twin",
     "faction": "WEI",
     "productionPriority": 109,
     "faceId": "face259",
@@ -3781,7 +3781,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2205.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "ALOOF",
     "weaponHand": "双手持刀斜指前方",
@@ -3820,7 +3820,7 @@
     ],
     "viewTag": "SIDE_PROFILE",
     "postureTag": "TWIST_S_CURVE",
-    "moodTag": "FIERCE",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手单持长枪斜指苍穹",
     "silhouetteHook": "曹纯专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影",
     "hosiery": null,
@@ -3847,7 +3847,7 @@
     "name": "于禁",
     "quality": "GOLD",
     "genderProfile": "MALE",
-    "weaponFamily": "decree",
+    "weaponFamily": "blade",
     "faction": "WEI",
     "productionPriority": 110,
     "faceId": "face262",
@@ -3884,7 +3884,7 @@
     "name": "甘宁",
     "quality": "PURPLE",
     "genderProfile": "MALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "blade",
     "faction": "WU",
     "productionPriority": 154,
     "faceId": "face218",
@@ -3964,7 +3964,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face226.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARCHED_BOW",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "双手正反握双兵交叉胸前",
@@ -4001,7 +4001,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face230.png"
     ],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "THRONE_LEAN",
     "moodTag": "TRAGIC",
     "weaponHand": "双手合印召出浮空神阵",
@@ -4073,7 +4073,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "LUNGE_READY",
     "moodTag": "WILD",
     "weaponHand": "双手持刀斜指前方",
@@ -4108,7 +4108,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "ALOOF",
     "weaponHand": "右手单持长枪斜指苍穹",
@@ -4178,9 +4178,9 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "ELEVATED_STEP",
-    "moodTag": "COMMANDING",
+    "moodTag": "FIERCE",
     "weaponHand": "双手横挥画戟破空",
     "silhouetteHook": "凌统专属头冠发式 + 丹霞赤焰轻甲与流火战巾 + halberd主兵剪影",
     "hosiery": null,
@@ -4213,7 +4213,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "左右双兵分展两侧蓄力",
@@ -4287,7 +4287,7 @@
     "referencePngs": [],
     "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "TWIST_S_CURVE",
-    "moodTag": "COMMANDING",
+    "moodTag": "FIERCE",
     "weaponHand": "双手横枪蓄势，枪尖朝前",
     "silhouetteHook": "刘晔专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影",
     "hosiery": null,
@@ -4322,7 +4322,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face240.png"
     ],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "WILD",
     "weaponHand": "双手横挥画戟破空",
@@ -4357,7 +4357,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "ALOOF",
     "weaponHand": "左右双兵分展两侧蓄力",
@@ -4392,7 +4392,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "COMMANDING",
     "weaponHand": "左手反握刃柄，右手引气",
@@ -4462,7 +4462,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "ALOOF",
     "weaponHand": "双手横挥画戟破空",
@@ -4499,7 +4499,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2020.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "TRAGIC",
     "weaponHand": "右手单手擎戟立于身侧",
@@ -4639,7 +4639,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "FIERCE",
     "weaponHand": "右手单手擎戟立于身侧",
@@ -4814,7 +4814,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "WILD",
     "weaponHand": "右手高举主刃，左手低垂副刃",
@@ -4919,7 +4919,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "FIERCE",
     "weaponHand": "右臂平举长枪直刺阵前",
@@ -4989,7 +4989,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "LUNGE_READY",
     "moodTag": "COMMANDING",
     "weaponHand": "双兵旋握于腰际随时突袭",
@@ -5024,7 +5024,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "右手拖刀垂地，重心微沉",
@@ -5059,7 +5059,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "WILD",
     "weaponHand": "右臂平举长枪直刺阵前",
@@ -5094,7 +5094,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "THRONE_LEAN",
     "moodTag": "FIERCE",
     "weaponHand": "双手握戟斜扛肩头",
@@ -5129,7 +5129,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "TWIST_S_CURVE",
     "moodTag": "FIERCE",
     "weaponHand": "双兵旋握于腰际随时突袭",
@@ -5164,7 +5164,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "TWIST_S_CURVE",
     "moodTag": "WILD",
     "weaponHand": "右手拖刀垂地，重心微沉",
@@ -5201,7 +5201,7 @@
     "referencePngs": [],
     "viewTag": "SIDE_PROFILE",
     "postureTag": "ELEVATED_STEP",
-    "moodTag": "WILD",
+    "moodTag": "COMMANDING",
     "weaponHand": "双手持刀斜指前方",
     "silhouetteHook": "李儒专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影",
     "hosiery": null,
@@ -5347,7 +5347,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face241.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "COMMANDING",
     "weaponHand": "双手侧身拉弓瞄准远方",
@@ -5376,7 +5376,7 @@
     "name": "马岱",
     "quality": "PURPLE",
     "genderProfile": "MALE",
-    "weaponFamily": "decree",
+    "weaponFamily": "spear",
     "faction": "SHU",
     "productionPriority": 158,
     "faceId": "face244",
@@ -5493,7 +5493,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "TWIST_S_CURVE",
     "moodTag": "FIERCE",
     "weaponHand": "右臂平举长枪直刺阵前",
@@ -5528,9 +5528,9 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
-    "moodTag": "FIERCE",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手单持长枪斜指苍穹",
     "silhouetteHook": "张绣专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影",
     "hosiery": null,
@@ -5670,7 +5670,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "TWIST_S_CURVE",
     "moodTag": "WILD",
     "weaponHand": "右手单持长枪斜指苍穹",
@@ -5705,7 +5705,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "TRAGIC",
     "weaponHand": "右手重戟点地，左手握拳",
@@ -5810,7 +5810,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "ALOOF",
     "weaponHand": "右手单持长枪斜指苍穹",
@@ -5845,7 +5845,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "COMMANDING",
     "weaponHand": "右手重戟点地，左手握拳",
@@ -6022,7 +6022,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "WILD",
     "weaponHand": "双手横挥画戟破空",
@@ -6057,7 +6057,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "ALOOF",
     "weaponHand": "左右双兵分展两侧蓄力",
@@ -6092,7 +6092,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "LUNGE_READY",
     "moodTag": "FIERCE",
     "weaponHand": "左手反握刃柄，右手引气",
@@ -6127,7 +6127,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "双手横枪蓄势，枪尖朝前",
@@ -6162,7 +6162,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "TRAGIC",
     "weaponHand": "双手横挥画戟破空",
@@ -6197,7 +6197,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "COMMANDING",
     "weaponHand": "左右双兵分展两侧蓄力",
@@ -6232,9 +6232,9 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARMS_CROSS_COOL",
-    "moodTag": "COMMANDING",
+    "moodTag": "FIERCE",
     "weaponHand": "右手高举主刃，左手低垂副刃",
     "silhouetteHook": "程银专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影",
     "hosiery": null,
@@ -6372,7 +6372,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "右手高举主刃，左手低垂副刃",
@@ -6407,7 +6407,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "WILD",
     "weaponHand": "右手斜提长刀，左手按剑诀",
@@ -6442,7 +6442,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "COMMANDING",
     "weaponHand": "右手倒提银枪，左手负后",
@@ -6477,7 +6477,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "WILD",
     "weaponHand": "右手单手擎戟立于身侧",
@@ -6547,7 +6547,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "TWIST_S_CURVE",
     "moodTag": "COMMANDING",
     "weaponHand": "右手斜提长刀，左手按剑诀",
@@ -6582,7 +6582,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "TWIST_S_CURVE",
     "moodTag": "FIERCE",
     "weaponHand": "右手拖刀垂地，重心微沉",
@@ -6652,7 +6652,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "ALOOF",
     "weaponHand": "双手握戟斜扛肩头",
@@ -6722,7 +6722,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "TWIST_S_CURVE",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "右手拖刀垂地，重心微沉",
@@ -6794,7 +6794,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face255.png"
     ],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "FIERCE",
     "weaponHand": "双手握戟斜扛肩头",
@@ -6823,7 +6823,7 @@
     "name": "颜良",
     "quality": "GOLD",
     "genderProfile": "MALE",
-    "weaponFamily": "decree",
+    "weaponFamily": "blade",
     "faction": "QUN",
     "productionPriority": 112,
     "faceId": "face248",
@@ -6831,7 +6831,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face248.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "THRONE_LEAN",
     "moodTag": "ALOOF",
     "weaponHand": "右手高举神令，灵光垂落",
@@ -6942,7 +6942,7 @@
     ],
     "viewTag": "FRONT_3Q_LOW",
     "postureTag": "LUNGE_READY",
-    "moodTag": "WILD",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手单持长枪斜指苍穹",
     "silhouetteHook": "张梁专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影",
     "hosiery": null,
@@ -7042,8 +7042,8 @@
     "heroId": "hero_gen_204",
     "name": "申公豹",
     "quality": "GOLD",
-    "genderProfile": "FEMALE",
-    "weaponFamily": "decree",
+    "genderProfile": "MALE",
+    "weaponFamily": "blade",
     "faction": "SHEN",
     "productionPriority": 75,
     "faceId": "face2",
@@ -7052,13 +7052,13 @@
       "raw_assets/original_art/avatars_96/face2.png",
       "raw_assets/original_art/generalbook_portraits_307x312/ui_face2.png"
     ],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "FLOATING_SPELL",
-    "moodTag": "ALOOF",
+    "moodTag": "COMMANDING",
     "weaponHand": "双手合印召出浮空神阵",
     "silhouetteHook": "黑金双马尾 + 浮空噬心咒符阵 + 狐尾腰饰",
-    "hosiery": "过膝鎏金半透墨丝，神纹暗花纵线，高贵缎面微光",
-    "footwear": "高跟镂空皮质箭手靴，内藏钢芯细跟，鎏金护趾",
+    "hosiery": null,
+    "footwear": null,
     "cutinView": "【GOLD女将预留】动态侧颜斜切推进，发丝与披帛横扫画幅，脸部落于中央安全区",
     "stageCamera": "平视微俯三分之四机位，完整收纳头饰、武器与脚踝鞋跟，支持360°拖拽",
     "animationNotes": {
@@ -7089,9 +7089,9 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face38.png"
     ],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "TWIST_S_CURVE",
-    "moodTag": "COMMANDING",
+    "moodTag": "FIERCE",
     "weaponHand": "右手单持长枪斜指苍穹",
     "silhouetteHook": "龙？？专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影",
     "hosiery": null,
@@ -7126,9 +7126,9 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face70.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
-    "moodTag": "COMMANDING",
+    "moodTag": "FIERCE",
     "weaponHand": "右手重戟点地，左手握拳",
     "silhouetteHook": "杨？？专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影",
     "hosiery": null,
@@ -7161,7 +7161,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "WILD",
     "weaponHand": "双手正反握双兵交叉胸前",
@@ -7235,9 +7235,9 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2046.png"
     ],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "ARMS_CROSS_COOL",
-    "moodTag": "FIERCE",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手单持长枪斜指苍穹",
     "silhouetteHook": "南华老仙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影",
     "hosiery": null,
@@ -7387,7 +7387,7 @@
     ],
     "viewTag": "SIDE_PROFILE",
     "postureTag": "LUNGE_READY",
-    "moodTag": "COMMANDING",
+    "moodTag": "FIERCE",
     "weaponHand": "右手单手擎戟立于身侧",
     "silhouetteHook": "王魔专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影",
     "hosiery": null,
@@ -7459,9 +7459,9 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face4001.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "LUNGE_READY",
-    "moodTag": "FIERCE",
+    "moodTag": "COMMANDING",
     "weaponHand": "双手横挥画戟破空",
     "silhouetteHook": "大娃专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影",
     "hosiery": null,
@@ -7496,7 +7496,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face4002.png"
     ],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "FIERCE",
     "weaponHand": "右手单手擎戟立于身侧",
@@ -7533,7 +7533,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face4003.png"
     ],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "右手高举主刃，左手低垂副刃",
@@ -7570,7 +7570,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face4004.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "WILD",
     "weaponHand": "右手斜提长刀，左手按剑诀",
@@ -7607,7 +7607,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face4005.png"
     ],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "COMMANDING",
     "weaponHand": "右手倒提银枪，左手负后",
@@ -7644,7 +7644,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face4006.png"
     ],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "COMMANDING",
     "weaponHand": "右手单手擎戟立于身侧",
@@ -7681,7 +7681,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face4007.png"
     ],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "ARCHED_BOW",
     "moodTag": "WILD",
     "weaponHand": "右手高举主刃，左手低垂副刃",
@@ -7753,7 +7753,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "FIERCE",
     "weaponHand": "右手倒提银枪，左手负后",
@@ -7788,7 +7788,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "LUNGE_READY",
     "moodTag": "ALOOF",
     "weaponHand": "右手单手擎戟立于身侧",
@@ -7858,7 +7858,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARCHED_BOW",
     "moodTag": "COMMANDING",
     "weaponHand": "双兵旋握于腰际随时突袭",
@@ -7893,9 +7893,9 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "UPRIGHT_COMMAND",
-    "moodTag": "FIERCE",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手倒提银枪，左手负后",
     "silhouetteHook": "鲁雄专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影",
     "hosiery": null,
@@ -7969,7 +7969,7 @@
     ],
     "viewTag": "HIGH_3Q",
     "postureTag": "ELEVATED_STEP",
-    "moodTag": "FIERCE",
+    "moodTag": "COMMANDING",
     "weaponHand": "双手横挥画戟破空",
     "silhouetteHook": "淳于琼专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影",
     "hosiery": null,
@@ -8041,9 +8041,9 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face261.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
-    "moodTag": "CONFIDENT_SMILE",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手高举神令，灵光垂落",
     "silhouetteHook": "许攸专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影",
     "hosiery": null,
@@ -8118,7 +8118,7 @@
     ],
     "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "TWIST_S_CURVE",
-    "moodTag": "CONFIDENT_SMILE",
+    "moodTag": "COMMANDING",
     "weaponHand": "双兵旋握于腰际随时突袭",
     "silhouetteHook": "疾风双马尾战盔 + 雷弧十字双戟 + 破空光翼",
     "hosiery": "吊带星夜玄蓝丝袜，银金星宿刺绣，冷艳高透光泽",
@@ -8151,7 +8151,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "FIERCE",
     "weaponHand": "右手斜提长刀，左手按剑诀",
@@ -8328,7 +8328,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "FIERCE",
     "weaponHand": "双手横挥画戟破空",
@@ -8439,7 +8439,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face82.png"
     ],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "LUNGE_READY",
     "moodTag": "COMMANDING",
     "weaponHand": "双手横枪蓄势，枪尖朝前",
@@ -8511,7 +8511,7 @@
     "faceId": null,
     "faceMappingStatus": "inferred-rejected",
     "referencePngs": [],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "LUNGE_READY",
     "moodTag": "COMMANDING",
     "weaponHand": "右手单手擎戟立于身侧",
@@ -8659,7 +8659,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face77.png"
     ],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "THRONE_LEAN",
     "moodTag": "ALOOF",
     "weaponHand": "右手单手擎戟立于身侧",
@@ -8696,7 +8696,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face78.png"
     ],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "COMMANDING",
     "weaponHand": "左手反握刃柄，右手引气",
@@ -8733,7 +8733,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face79.png"
     ],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "双手横枪蓄势，枪尖朝前",
@@ -8807,7 +8807,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face91.png"
     ],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "FLOATING_SPELL",
     "moodTag": "ALOOF",
     "weaponHand": "双臂舒展牵引流光长绫",
@@ -8918,7 +8918,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face87.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "WILD",
     "weaponHand": "右手倒提银枪，左手负后",
@@ -8957,7 +8957,7 @@
     ],
     "viewTag": "SIDE_PROFILE",
     "postureTag": "LUNGE_READY",
-    "moodTag": "TRAGIC",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手单手擎戟立于身侧",
     "silhouetteHook": "巡海夜叉李艮专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影",
     "hosiery": null,
@@ -8992,7 +8992,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face93.png"
     ],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "FIERCE",
     "weaponHand": "右手高举主刃，左手低垂副刃",
@@ -9029,7 +9029,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face94.png"
     ],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "LUNGE_READY",
     "moodTag": "WILD",
     "weaponHand": "右手斜提长刀，左手按剑诀",
@@ -9066,7 +9066,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face100.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "ALOOF",
     "weaponHand": "右手倒提银枪，左手负后",
@@ -9103,9 +9103,9 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face101.png"
     ],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ELEVATED_STEP",
-    "moodTag": "COMMANDING",
+    "moodTag": "FIERCE",
     "weaponHand": "右手单手擎戟立于身侧",
     "silhouetteHook": "南海龙王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影",
     "hosiery": null,
@@ -9140,7 +9140,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2051.png"
     ],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "右手高举主刃，左手低垂副刃",
@@ -9169,7 +9169,7 @@
     "name": "李靖",
     "quality": "BLUE",
     "genderProfile": "MALE",
-    "weaponFamily": "twin",
+    "weaponFamily": "decree",
     "faction": "QUN",
     "productionPriority": 332,
     "faceId": "face92",
@@ -9177,7 +9177,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face92.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "双兵旋握于腰际随时突袭",
@@ -9214,9 +9214,9 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face105.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "UPRIGHT_COMMAND",
-    "moodTag": "TRAGIC",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手高举神令，灵光垂落",
     "silhouetteHook": "定光仙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影",
     "hosiery": null,
@@ -9399,7 +9399,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2014.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARCHED_BOW",
     "moodTag": "WILD",
     "weaponHand": "左右双兵分展两侧蓄力",
@@ -9438,7 +9438,7 @@
     ],
     "viewTag": "SIDE_PROFILE",
     "postureTag": "LUNGE_READY",
-    "moodTag": "WILD",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手高举主刃，左手低垂副刃",
     "silhouetteHook": "爱马士大仙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影",
     "hosiery": null,
@@ -9473,7 +9473,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2003.png"
     ],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "LUNGE_READY",
     "moodTag": "COMMANDING",
     "weaponHand": "右手斜提长刀，左手按剑诀",
@@ -9547,7 +9547,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2015.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "ALOOF",
     "weaponHand": "右手单手擎戟立于身侧",
@@ -9584,9 +9584,9 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2016.png"
     ],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ELEVATED_STEP",
-    "moodTag": "COMMANDING",
+    "moodTag": "FIERCE",
     "weaponHand": "右手高举主刃，左手低垂副刃",
     "silhouetteHook": "众妖专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影",
     "hosiery": null,
@@ -9621,7 +9621,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face4014.png"
     ],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "FIERCE",
     "weaponHand": "右手斜提长刀，左手按剑诀",
@@ -9806,7 +9806,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face36.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "FIERCE",
     "weaponHand": "右手拖刀垂地，重心微沉",
@@ -9843,7 +9843,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face45.png"
     ],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "LUNGE_READY",
     "moodTag": "WILD",
     "weaponHand": "右臂平举长枪直刺阵前",
@@ -9919,7 +9919,7 @@
     ],
     "viewTag": "HIGH_3Q",
     "postureTag": "LUNGE_READY",
-    "moodTag": "FIERCE",
+    "moodTag": "COMMANDING",
     "weaponHand": "双兵旋握于腰际随时突袭",
     "silhouetteHook": "惧留孙专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + twin主兵剪影",
     "hosiery": null,
@@ -9991,7 +9991,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face45.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "ALOOF",
     "weaponHand": "右手高举神令，灵光垂落",
@@ -10028,9 +10028,9 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face55.png"
     ],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "FLOATING_SPELL",
-    "moodTag": "ALOOF",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手托举法宝敕令，左手结印",
     "silhouetteHook": "广成子专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + decree主兵剪影",
     "hosiery": null,
@@ -10094,7 +10094,7 @@
     "name": "普贤真人",
     "quality": "BLUE",
     "genderProfile": "MALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "decree",
     "faction": "QUN",
     "productionPriority": 352,
     "faceId": "face124",
@@ -10102,7 +10102,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face124.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "TWIST_S_CURVE",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "左手持弓满弦，右手扣箭",
@@ -10250,7 +10250,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face123.png"
     ],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "THRONE_LEAN",
     "moodTag": "TRAGIC",
     "weaponHand": "右手托举法宝敕令，左手结印",
@@ -10435,7 +10435,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face110.png"
     ],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "COMMANDING",
     "weaponHand": "双手横挥画戟破空",
@@ -10584,9 +10584,9 @@
       "raw_assets/original_art/avatars_96/face25.png",
       "raw_assets/original_art/generalbook_portraits_307x312/ui_face25.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "TWIST_S_CURVE",
-    "moodTag": "COMMANDING",
+    "moodTag": "FIERCE",
     "weaponHand": "双兵旋握于腰际随时突袭",
     "silhouetteHook": "双金蛟剪浮空背饰 + 鎏金仙冠 + 锐利长披帛",
     "hosiery": "连裤天穹淡青渐变丝袜，星尘微粒织纹，修长流光",
@@ -10660,7 +10660,7 @@
     ],
     "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ELEVATED_STEP",
-    "moodTag": "ALOOF",
+    "moodTag": "COMMANDING",
     "weaponHand": "双手持刀斜指前方",
     "silhouetteHook": "余化专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影",
     "hosiery": null,
@@ -10695,7 +10695,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face120.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "FIERCE",
     "weaponHand": "右手托举法宝敕令，左手结印",
@@ -10732,9 +10732,9 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face66.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "ARMS_CROSS_COOL",
-    "moodTag": "WILD",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手单手擎戟立于身侧",
     "silhouetteHook": "吕岳专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + halberd主兵剪影",
     "hosiery": null,
@@ -10919,7 +10919,7 @@
     ],
     "viewTag": "FRONT_3Q_LOW",
     "postureTag": "TWIST_S_CURVE",
-    "moodTag": "COMMANDING",
+    "moodTag": "FIERCE",
     "weaponHand": "右手单持长枪斜指苍穹",
     "silhouetteHook": "黑暗调味师专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影",
     "hosiery": null,
@@ -10954,7 +10954,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2022.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "COMMANDING",
     "weaponHand": "右手重戟点地，左手握拳",
@@ -10991,7 +10991,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2024.png"
     ],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ELEVATED_STEP",
     "moodTag": "WILD",
     "weaponHand": "双手正反握双兵交叉胸前",
@@ -11067,7 +11067,7 @@
     ],
     "viewTag": "HIGH_3Q",
     "postureTag": "ARMS_CROSS_COOL",
-    "moodTag": "FIERCE",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手单持长枪斜指苍穹",
     "silhouetteHook": "黑暗特级厨专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影",
     "hosiery": null,
@@ -11176,9 +11176,9 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face302.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "TWIST_S_CURVE",
-    "moodTag": "TRAGIC",
+    "moodTag": "COMMANDING",
     "weaponHand": "双手轻合玉扇于胸前",
     "silhouetteHook": "芭蕉宝扇大轮廓 + 翠金凤冠 + 旋风丝带长裙",
     "hosiery": "连裤曜影烟灰丝袜，侧缝银线织纹，高透哑光质感",
@@ -11252,7 +11252,7 @@
     ],
     "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "ELEVATED_STEP",
-    "moodTag": "CONFIDENT_SMILE",
+    "moodTag": "COMMANDING",
     "weaponHand": "双手合印召出浮空神阵",
     "silhouetteHook": "银角大王专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影",
     "hosiery": null,
@@ -11324,7 +11324,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face305.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "LUNGE_READY",
     "moodTag": "COMMANDING",
     "weaponHand": "右手重戟点地，左手握拳",
@@ -11353,7 +11353,7 @@
     "name": "阎罗王",
     "quality": "PURPLE",
     "genderProfile": "MALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "decree",
     "faction": "SHEN",
     "productionPriority": 165,
     "faceId": null,
@@ -11390,7 +11390,7 @@
     "name": "十殿阎王",
     "quality": "GOLD",
     "genderProfile": "MALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "decree",
     "faction": "QUN",
     "productionPriority": 124,
     "faceId": "face306",
@@ -11398,7 +11398,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face306.png"
     ],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "LUNGE_READY",
     "moodTag": "ALOOF",
     "weaponHand": "双手侧身拉弓瞄准远方",
@@ -11509,7 +11509,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face309.png"
     ],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "TWIST_S_CURVE",
     "moodTag": "ALOOF",
     "weaponHand": "双手横枪蓄势，枪尖朝前",
@@ -11583,7 +11583,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2059.png"
     ],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "THRONE_LEAN",
     "moodTag": "PLAYFUL",
     "weaponHand": "双手翻飞丝绫环绕周身",
@@ -11620,7 +11620,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face314.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "THRONE_LEAN",
     "moodTag": "ALOOF",
     "weaponHand": "双手合印召出浮空神阵",
@@ -11731,7 +11731,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face317.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "FIERCE",
     "weaponHand": "右臂平举长枪直刺阵前",
@@ -11879,7 +11879,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face320.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "THRONE_LEAN",
     "moodTag": "COMMANDING",
     "weaponHand": "右手挥扇引风，左手掐诀",
@@ -11918,7 +11918,7 @@
     ],
     "viewTag": "SIDE_PROFILE",
     "postureTag": "ELEVATED_STEP",
-    "moodTag": "FIERCE",
+    "moodTag": "COMMANDING",
     "weaponHand": "左右双兵分展两侧蓄力",
     "silhouetteHook": "绯雷断龙双翼 + 魔纹十字双戟 + 撕裂感猩红披风",
     "hosiery": "过膝霞光渐变丝袜，金羽暗纹提花，仙姿修长",
@@ -11982,7 +11982,7 @@
     "name": "邓婵玉·凶",
     "quality": "GOD",
     "genderProfile": "FEMALE",
-    "weaponFamily": "bow",
+    "weaponFamily": "twin",
     "faction": "SHEN",
     "productionPriority": 12,
     "faceId": "face2214",
@@ -12064,7 +12064,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2215.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "COMMANDING",
     "weaponHand": "双手握戟斜扛肩头",
@@ -12093,7 +12093,7 @@
     "name": "雷震子·凶",
     "quality": "GOD",
     "genderProfile": "MALE",
-    "weaponFamily": "twin",
+    "weaponFamily": "spear",
     "faction": "SHEN",
     "productionPriority": 41,
     "faceId": "face2216",
@@ -12103,7 +12103,7 @@
     ],
     "viewTag": "HIGH_3Q",
     "postureTag": "ARCHED_BOW",
-    "moodTag": "FIERCE",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手高举主刃，左手低垂副刃",
     "silhouetteHook": "雷震子·凶专属头冠发式 + 星穹神环与鎏金云纹肩甲 + twin主兵剪影",
     "hosiery": null,
@@ -12214,7 +12214,7 @@
     ],
     "viewTag": "HIGH_3Q",
     "postureTag": "LUNGE_READY",
-    "moodTag": "COMMANDING",
+    "moodTag": "FIERCE",
     "weaponHand": "双手握戟斜扛肩头",
     "silhouetteHook": "卷帘大将专属头冠发式 + 星穹神环与鎏金云纹肩甲 + halberd主兵剪影",
     "hosiery": null,
@@ -12249,7 +12249,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2222.png"
     ],
-    "viewTag": "FRONT_3Q_LOW",
+    "viewTag": "HIGH_3Q",
     "postureTag": "FAN_HALF_COVER",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "右手挥扇引风，左手掐诀",
@@ -12288,7 +12288,7 @@
     ],
     "viewTag": "SIDE_PROFILE",
     "postureTag": "LUNGE_READY",
-    "moodTag": "COMMANDING",
+    "moodTag": "FIERCE",
     "weaponHand": "双手横枪蓄势，枪尖朝前",
     "silhouetteHook": "齐天大圣专属头冠发式 + 星穹神环与鎏金云纹肩甲 + spear主兵剪影",
     "hosiery": null,
@@ -12471,7 +12471,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2225.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "COMMANDING",
     "weaponHand": "双手横挥画戟破空",
@@ -12582,9 +12582,9 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face1275.png"
     ],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "TWIST_S_CURVE",
-    "moodTag": "CONFIDENT_SMILE",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手展扇斜指，左手负背",
     "silhouetteHook": "孔雀开屏炽焰尾羽 + 佛母金莲冠 + 鎏金大羽扇",
     "hosiery": "连裤天穹淡青渐变丝袜，星尘微粒织纹，修长流光",
@@ -12656,7 +12656,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face1277.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "ALOOF",
     "weaponHand": "双手横枪蓄势，枪尖朝前",
@@ -12767,7 +12767,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face1280.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "TWIST_S_CURVE",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "双手持刀斜指前方",
@@ -12915,7 +12915,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face1284.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "LUNGE_READY",
     "moodTag": "TRAGIC",
     "weaponHand": "右手重戟点地，左手握拳",
@@ -12954,7 +12954,7 @@
     ],
     "viewTag": "SIDE_PROFILE",
     "postureTag": "FLOATING_SPELL",
-    "moodTag": "ALOOF",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手托举法宝敕令，左手结印",
     "silhouetteHook": "水神·共工专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影",
     "hosiery": null,
@@ -13026,7 +13026,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2002.png"
     ],
-    "viewTag": "HIGH_3Q",
+    "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "LUNGE_READY",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "双手横枪蓄势，枪尖朝前",
@@ -13100,7 +13100,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2001.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "TWIST_S_CURVE",
     "moodTag": "ALOOF",
     "weaponHand": "左右双兵分展两侧蓄力",
@@ -13285,7 +13285,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2028.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "TWIST_S_CURVE",
     "moodTag": "CONFIDENT_SMILE",
     "weaponHand": "左手反握刃柄，右手引气",
@@ -13361,7 +13361,7 @@
     ],
     "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ELEVATED_STEP",
-    "moodTag": "ALOOF",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手倒提银枪，左手负后",
     "silhouetteHook": "魔兵首领专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + spear主兵剪影",
     "hosiery": null,
@@ -13544,7 +13544,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face50.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "LUNGE_READY",
     "moodTag": "WILD",
     "weaponHand": "右手单手擎戟立于身侧",
@@ -13655,7 +13655,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face122.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "ALOOF",
     "weaponHand": "双手横挥画戟破空",
@@ -13694,7 +13694,7 @@
     ],
     "viewTag": "LOW_WIDE_DYNAMIC",
     "postureTag": "UPRIGHT_COMMAND",
-    "moodTag": "CONFIDENT_SMILE",
+    "moodTag": "COMMANDING",
     "weaponHand": "双手持刀斜指前方",
     "silhouetteHook": "碧游宫修士专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影",
     "hosiery": null,
@@ -13766,7 +13766,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2057.png"
     ],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "FIERCE",
     "weaponHand": "双兵旋握于腰际随时突袭",
@@ -13803,7 +13803,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2032.png"
     ],
-    "viewTag": "LOW_WIDE_DYNAMIC",
+    "viewTag": "SIDE_PROFILE",
     "postureTag": "TWIST_S_CURVE",
     "moodTag": "WILD",
     "weaponHand": "右手拖刀垂地，重心微沉",
@@ -13877,7 +13877,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2056.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "LUNGE_READY",
     "moodTag": "COMMANDING",
     "weaponHand": "双手握戟斜扛肩头",
@@ -13988,7 +13988,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face57.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "ARMS_CROSS_COOL",
     "moodTag": "ALOOF",
     "weaponHand": "双手持刀斜指前方",
@@ -14101,7 +14101,7 @@
     ],
     "viewTag": "HIGH_3Q",
     "postureTag": "LUNGE_READY",
-    "moodTag": "ALOOF",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手斜提长刀，左手按剑诀",
     "silhouetteHook": "关二爷专属头冠发式 + 霜华兽首肩甲与狂放不对称战披 + blade主兵剪影",
     "hosiery": null,
@@ -14173,9 +14173,9 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face103.png"
     ],
-    "viewTag": "SIDE_PROFILE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "FAN_HALF_COVER",
-    "moodTag": "COMMANDING",
+    "moodTag": "FIERCE",
     "weaponHand": "左手持玉简/法杖，右手挥敕",
     "silhouetteHook": "山精专属头冠发式 + 星穹神环与鎏金云纹肩甲 + decree主兵剪影",
     "hosiery": null,
@@ -14247,7 +14247,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face68.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "FRONT_3Q_LOW",
     "postureTag": "THRONE_LEAN",
     "moodTag": "SERENE",
     "weaponHand": "单手抛起月轮，另一手引袖",
@@ -14286,7 +14286,7 @@
     ],
     "viewTag": "SIDE_PROFILE",
     "postureTag": "THRONE_LEAN",
-    "moodTag": "CONFIDENT_SMILE",
+    "moodTag": "COMMANDING",
     "weaponHand": "右手托举法宝敕令，左手结印",
     "silhouetteHook": "五色补天神石星环 + 创世蛇尾光纹 + 圣金长披帛",
     "hosiery": "半透绯金仙纱过膝袜，莲纹金线蕾丝口，轻盈透肤",
@@ -14395,7 +14395,7 @@
     "referencePngs": [
       "raw_assets/original_art/avatars_96/face2056.png"
     ],
-    "viewTag": "BACK_GLANCE",
+    "viewTag": "HIGH_3Q",
     "postureTag": "UPRIGHT_COMMAND",
     "moodTag": "FIERCE",
     "weaponHand": "右手倒提银枪，左手负后",

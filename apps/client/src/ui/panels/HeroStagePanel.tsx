@@ -5,11 +5,13 @@ import {
   ArrowUpCircle,
   BookOpen,
   ChevronUp,
+  Maximize2,
   Search,
   Shield,
   Sparkles,
   Star,
   Swords,
+  X,
 } from 'lucide-react';
 import { computeHeroCombatPower, type CodexResponse, type HeroState } from '@js/shared';
 import {
@@ -18,7 +20,6 @@ import {
   getHeroClassLabel,
   getHeroPortraitUrlForTier,
   getUnlockedAscensionTier,
-  getWeaponFamilyLabel,
   type AscensionTier,
   type FactionKey,
   type MergedHeroDisplayItem,
@@ -74,8 +75,18 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
   const [activeTab, setActiveTab] = useState<StageTabKey>('growth');
   const [previewTier, setPreviewTier] = useState<AscensionTier>(1);
   const [tierFallback, setTierFallback] = useState<Record<string, boolean>>({});
+  const [inspectOpen, setInspectOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [codex, setCodex] = useState<CodexResponse | null>(null);
+
+  useEffect(() => {
+    if (!inspectOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setInspectOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [inspectOpen]);
 
   useEffect(() => {
     void phase5Api
@@ -262,38 +273,33 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
         ) : null}
       </header>
 
-      {/* 主体：左 46% 全屏立绘与三阶突破舞台 + 右 54% 一站式养成面板 */}
+      {/* 主体：左 46% 全身立绘陈列舞台（完整展示头冠至鞋靴与兵器，零裁切） + 右 54% 养成与名将切换 */}
       <div className="relative z-10 flex min-h-0 flex-1 flex-row gap-2 overflow-hidden p-2 sm:gap-3 sm:p-3">
-        {/* 左：武将立绘舞台（按品阶分层鎏金/炽焰/神域边框 + 无缝羽化立绘） */}
+        {/* 左：全高全身立绘陈列台 */}
         <div
-          className="relative flex w-[45%] min-w-[230px] flex-col justify-between overflow-hidden rounded-xl border-2 bg-ink-950/35"
+          className="relative flex w-[46%] min-w-[240px] flex-col overflow-hidden rounded-xl border bg-[#0d1629]/85"
           style={qualityFrameStyle}
         >
-          {/* 左上名号与阶位星级 */}
-          <div className="relative z-20 flex items-start justify-between gap-2 p-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span
-                  className="rounded px-1.5 py-0.5 text-[9px] font-black"
-                  style={{ backgroundColor: current.theme.badgeBg, color: current.theme.badgeText }}
-                >
-                  {current.theme.label} · {current.qualityMeta.label}
-                </span>
-                {!current.owned ? (
-                  <span className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-mist-300">未收录</span>
-                ) : null}
-              </div>
-              <h1 className="gold-text mt-0.5 truncate font-display text-lg font-black tracking-wide sm:text-2xl">
-                {current.catalog.name}
-              </h1>
-              <div className="flex items-center gap-1.5 text-[10px] text-mist-300">
-                <span className="truncate">{current.catalog.title}</span>
-                <span className="text-gold-300">{'★'.repeat(Math.min(current.star, 6))}</span>
-              </div>
+          {/* 悬浮左上角名号卡（紧凑半透明，不遮挡人物主体） */}
+          <div className="pointer-events-none absolute left-2 top-2 z-20 max-w-[62%] rounded-lg border border-white/12 bg-ink-950/72 px-2.5 py-1.5 backdrop-blur-md">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold">
+              <span style={{ color: current.theme.badgeText }}>
+                {current.theme.label} · {current.qualityMeta.label}
+              </span>
+              {!current.owned ? <span className="text-mist-400">未收录</span> : null}
             </div>
+            <h1 className="gold-text mt-0.5 truncate font-display text-base font-black tracking-tight sm:text-xl">
+              {current.catalog.name}
+            </h1>
+            <div className="flex items-center gap-1.5 text-[10px] text-mist-300">
+              <span className="truncate">{current.catalog.title}</span>
+              <span className="text-gold-300">{'★'.repeat(Math.min(current.star, 6))}</span>
+            </div>
+          </div>
 
-            {/* 三阶升阶/突破形态实时预览切换 */}
-            <div className="flex flex-col gap-1">
+          {/* 悬浮右上角：三阶分段切换 + 全屏全身鉴赏按钮 */}
+          <div className="absolute right-2 top-2 z-20 flex flex-col items-end gap-1.5">
+            <div className="inline-flex flex-col overflow-hidden rounded-lg border border-white/15 bg-ink-950/78 backdrop-blur-md">
               {ASCENSION_TIERS.map((tier) => {
                 const active = previewTier === tier.tier;
                 const locked = current.owned && tier.tier > unlockedTier;
@@ -302,10 +308,10 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
                     key={tier.tier}
                     type="button"
                     onClick={() => setPreviewTier(tier.tier)}
-                    className={`rounded px-1.5 py-0.5 text-[9px] font-bold transition-colors ${
+                    className={`px-2 py-1 text-[10px] font-bold transition-colors ${
                       active
                         ? 'bg-gold-300 text-ink-950'
-                        : 'border border-white/15 bg-ink-950/70 text-mist-300 hover:border-gold-300/50'
+                        : 'text-mist-200 hover:bg-white/10'
                     }`}
                   >
                     {tier.label}
@@ -314,40 +320,55 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
                 );
               })}
             </div>
+            {activePortraitUrl ? (
+              <button
+                type="button"
+                onClick={() => setInspectOpen(true)}
+                aria-label="全屏查看全身立绘"
+                title="全屏查看全身立绘"
+                className={`inline-flex h-7 items-center gap-1 rounded-lg border border-white/20 bg-ink-950/78 px-2 text-[10px] font-bold text-mist-100 backdrop-blur-md transition-colors hover:border-gold-300/60 hover:text-gold-200 ${FOCUS_RING}`}
+              >
+                <Maximize2 size={11} aria-hidden="true" />
+                <span className="hidden sm:inline">全身</span>
+              </button>
+            ) : null}
           </div>
 
-          {/* 中央二次元全身立绘 + 深层暗角无缝融混 + 三阶封神光环 */}
-          <div className="pointer-events-none relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+          {/* 全高全身立绘展示区（object-contain 完整呈现头顶至脚底，零遮罩截断） */}
+          <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-1.5 sm:p-2">
             {previewTier >= 2 ? (
               <div
                 aria-hidden="true"
-                className="animate-spin-slow absolute h-48 w-48 rounded-full border-2 border-dashed opacity-60 sm:h-60 sm:w-60"
+                className="animate-spin-slow pointer-events-none absolute h-52 w-52 rounded-full border-2 border-dashed opacity-45 sm:h-64 sm:w-64"
                 style={{
                   borderColor: tierMeta.frameAccent,
-                  boxShadow: `0 0 38px ${tierMeta.rimTint}`,
+                  boxShadow: `0 0 36px ${tierMeta.rimTint}`,
                 }}
               />
             ) : null}
             {activePortraitUrl ? (
-              <img
-                key={`${current.templateId}-${previewTier}`}
-                src={activePortraitUrl}
-                alt={current.catalog.name}
-                draggable={false}
-                onError={() => {
-                  if (previewTier > 1 && !tierFallback[tierKey]) {
-                    setTierFallback((prev) => ({ ...prev, [tierKey]: true }));
-                  }
-                }}
-                className="animate-hero-breathe relative z-10 h-full w-full object-cover object-top"
-                style={{
-                  filter: portraitFilter || undefined,
-                  WebkitMaskImage:
-                    'linear-gradient(180deg, transparent 0%, #000 18%, #000 76%, transparent 100%)',
-                  maskImage:
-                    'linear-gradient(180deg, transparent 0%, #000 18%, #000 76%, transparent 100%)',
-                }}
-              />
+              <button
+                type="button"
+                onClick={() => setInspectOpen(true)}
+                aria-label={`点击放大查看${current.catalog.name}全身立绘`}
+                className="relative z-10 flex h-full w-full cursor-zoom-in items-center justify-center focus:outline-none"
+              >
+                <img
+                  key={`${current.templateId}-${previewTier}`}
+                  src={activePortraitUrl}
+                  alt={current.catalog.name}
+                  draggable={false}
+                  onError={() => {
+                    if (previewTier > 1 && !tierFallback[tierKey]) {
+                      setTierFallback((prev) => ({ ...prev, [tierKey]: true }));
+                    }
+                  }}
+                  className="animate-hero-breathe max-h-full max-w-full rounded-lg object-contain shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
+                  style={{
+                    filter: portraitFilter || undefined,
+                  }}
+                />
+              </button>
             ) : (
               <div
                 key={`${current.templateId}-placeholder`}
@@ -373,82 +394,12 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
                     {current.catalog.title}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-center gap-1.5 text-[10px]">
-                  <span
-                    className="rounded-full border px-2 py-0.5 font-bold"
-                    style={{
-                      borderColor: `${current.theme.accentHex}55`,
-                      backgroundColor: current.theme.badgeBg,
-                      color: current.theme.badgeText,
-                    }}
-                  >
-                    {current.theme.label} · {current.theme.elementLabel}
-                  </span>
-                  <span className="rounded-full border border-white/15 bg-ink-900/75 px-2 py-0.5 font-medium text-mist-200">
-                    兵器 · {getWeaponFamilyLabel(current.catalog.weaponFamily)}
-                  </span>
-                </div>
-                <span className="mt-1 rounded-full border border-gold-300/35 bg-gold-300/12 px-2.5 py-0.5 text-[10px] font-bold tracking-widest text-gold-200">
-                  立绘排产中
-                </span>
               </div>
             )}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 z-10"
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(10,18,36,0.75) 0%, transparent 18%, transparent 78%, rgba(10,18,36,0.92) 100%)',
-              }}
-            />
-          </div>
-
-          {/* 底部头像快捷切换条 */}
-          <div className="scrollbar-none relative z-20 flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-white/10 bg-ink-950/75 px-2 py-1.5">
-            {visibleAvatarStrip.map((hero) => {
-              const selected = hero.templateId === current.templateId;
-              return (
-                <button
-                  key={hero.templateId}
-                  type="button"
-                  onClick={() => setSelectedId(hero.templateId)}
-                  title={`${hero.catalog.name} · ${hero.catalog.title}`}
-                  className={`relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border-2 transition-transform active:scale-95 ${
-                    selected
-                      ? 'border-gold-200 shadow-[0_0_12px_rgba(244,211,130,0.65)]'
-                      : hero.owned
-                        ? 'border-white/25 opacity-90 hover:border-gold-300/60'
-                        : 'border-white/10 opacity-45 hover:opacity-80'
-                  }`}
-                >
-                  {hero.avatarUrl ? (
-                    <img
-                      src={hero.avatarUrl}
-                      alt={hero.catalog.name}
-                      draggable={false}
-                      className="h-full w-full object-cover object-top"
-                    />
-                  ) : (
-                    <div
-                      className="flex h-full w-full items-center justify-center pb-2 font-display text-xs font-black"
-                      style={{
-                        background: `radial-gradient(circle at 50% 30%, ${hero.theme.accentHex}38, rgba(10,18,36,0.95))`,
-                        color: hero.theme.badgeText,
-                      }}
-                    >
-                      {hero.catalog.name.slice(0, 1)}
-                    </div>
-                  )}
-                  <span className="absolute inset-x-0 bottom-0 truncate bg-ink-950/80 text-center text-[8px] font-bold leading-tight text-mist-100">
-                    {hero.catalog.name}
-                  </span>
-                </button>
-              );
-            })}
           </div>
         </div>
 
-        {/* 右：紧凑养成/绝技/突破/传记面板 */}
+        {/* 右：紧凑养成/绝技/突破/传记面板 + 底部武将头像快捷栏 */}
         <div className="game-panel flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl">
           {/* 页签条 */}
           <div className="flex shrink-0 items-center justify-between gap-1 border-b border-gold-300/20 bg-ink-950/60 px-2.5 py-1.5">
@@ -603,6 +554,50 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
             ) : null}
           </div>
 
+          {/* 右栏底部：紧凑武将头像快捷切换条（释放左侧 100% 纵高给全身立绘） */}
+          <div className="scrollbar-none flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-white/10 bg-ink-950/65 px-2.5 py-1.5">
+            {visibleAvatarStrip.map((hero) => {
+              const selected = hero.templateId === current.templateId;
+              return (
+                <button
+                  key={hero.templateId}
+                  type="button"
+                  onClick={() => setSelectedId(hero.templateId)}
+                  title={`${hero.catalog.name} · ${hero.catalog.title}`}
+                  className={`relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border-2 transition-transform active:scale-95 ${
+                    selected
+                      ? 'border-gold-200 shadow-[0_0_12px_rgba(244,211,130,0.65)]'
+                      : hero.owned
+                        ? 'border-white/25 opacity-90 hover:border-gold-300/60'
+                        : 'border-white/10 opacity-45 hover:opacity-80'
+                  }`}
+                >
+                  {hero.avatarUrl ? (
+                    <img
+                      src={hero.avatarUrl}
+                      alt={hero.catalog.name}
+                      draggable={false}
+                      className="h-full w-full object-cover object-top"
+                    />
+                  ) : (
+                    <div
+                      className="flex h-full w-full items-center justify-center pb-2 font-display text-xs font-black"
+                      style={{
+                        background: `radial-gradient(circle at 50% 30%, ${hero.theme.accentHex}38, rgba(10,18,36,0.95))`,
+                        color: hero.theme.badgeText,
+                      }}
+                    >
+                      {hero.catalog.name.slice(0, 1)}
+                    </div>
+                  )}
+                  <span className="absolute inset-x-0 bottom-0 truncate bg-ink-950/80 text-center text-[8px] font-bold leading-tight text-mist-100">
+                    {hero.catalog.name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           {/* 底部真实养成操作条（按钮自带透明消耗预期，单行绝不折行） */}
           <div className="flex shrink-0 items-center justify-end gap-1.5 border-t border-gold-300/20 bg-ink-950/88 px-2.5 py-1.5 sm:gap-2 sm:px-3">
             {current.owned ? (
@@ -648,6 +643,64 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
           </div>
         </div>
       </div>
+
+      {/* 全屏全身立绘鉴赏灯箱（点击立绘或“全身”按钮开启，ESC/点击空白关闭） */}
+      {inspectOpen && activePortraitUrl ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${current.catalog.name}全身立绘鉴赏`}
+          onClick={() => setInspectOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#060b16]/92 p-3 backdrop-blur-md sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex h-full max-h-full w-full max-w-4xl flex-col items-center justify-center"
+          >
+            <div className="absolute left-2 top-2 z-20 rounded-lg border border-white/15 bg-ink-950/80 px-3 py-1.5 backdrop-blur-md">
+              <div className="font-display text-base font-black text-gold-200">
+                {current.catalog.name} · {tierMeta.label}
+              </div>
+              <div className="text-[11px] text-mist-300">
+                {current.catalog.title} · {current.catalog.weaponLabel}
+              </div>
+            </div>
+            <div className="absolute right-2 top-2 z-20 flex items-center gap-1.5">
+              <div className="inline-flex overflow-hidden rounded-lg border border-white/15 bg-ink-950/80 backdrop-blur-md">
+                {ASCENSION_TIERS.map((tier) => (
+                  <button
+                    key={tier.tier}
+                    type="button"
+                    onClick={() => setPreviewTier(tier.tier)}
+                    className={`px-2.5 py-1 text-xs font-bold transition-colors ${
+                      previewTier === tier.tier
+                        ? 'bg-gold-300 text-ink-950'
+                        : 'text-mist-200 hover:bg-white/10'
+                    }`}
+                  >
+                    {tier.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectOpen(false)}
+                aria-label="关闭全屏鉴赏"
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-ink-950/85 text-mist-100 hover:border-gold-300/60 hover:text-gold-200 ${FOCUS_RING}`}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+            <img
+              src={activePortraitUrl}
+              alt={current.catalog.name}
+              draggable={false}
+              className="max-h-full max-w-full rounded-xl object-contain shadow-[0_16px_48px_rgba(0,0,0,0.65)]"
+              style={{ filter: portraitFilter || undefined }}
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -108,7 +108,7 @@
     "cameraZoom": 0.76,
     "particleBudget": 44,
     "timingOffsetMs": 30,
-    "weaponFamily": "decree",
+    "weaponFamily": "blade",
     "quality": "RED"
   },
   "hero_dianwei": {
@@ -300,7 +300,7 @@
     "cameraZoom": 0.78,
     "particleBudget": 28,
     "timingOffsetMs": -61,
-    "weaponFamily": "dance",
+    "weaponFamily": "decree",
     "quality": "GOLD"
   },
   "hero_gen_8": {
@@ -380,7 +380,7 @@
     "cameraZoom": 0.854,
     "particleBudget": 12,
     "timingOffsetMs": -51,
-    "weaponFamily": "twin",
+    "weaponFamily": "spear",
     "quality": "BLUE"
   },
   "hero_gen_17": {
@@ -716,7 +716,7 @@
     "cameraZoom": 0.722,
     "particleBudget": 64,
     "timingOffsetMs": -58,
-    "weaponFamily": "bow",
+    "weaponFamily": "twin",
     "quality": "GOD"
   },
   "hero_gen_38": {
@@ -1452,7 +1452,7 @@
     "cameraZoom": 0.832,
     "particleBudget": 18,
     "timingOffsetMs": -47,
-    "weaponFamily": "bow",
+    "weaponFamily": "blade",
     "quality": "PURPLE"
   },
   "hero_gen_94": {
@@ -1564,7 +1564,7 @@
     "cameraZoom": 0.824,
     "particleBudget": 18,
     "timingOffsetMs": -27,
-    "weaponFamily": "bow",
+    "weaponFamily": "blade",
     "quality": "PURPLE"
   },
   "hero_gen_106": {
@@ -1628,7 +1628,7 @@
     "cameraZoom": 0.792,
     "particleBudget": 28,
     "timingOffsetMs": -30,
-    "weaponFamily": "decree",
+    "weaponFamily": "twin",
     "quality": "GOLD"
   },
   "hero_gen_110": {
@@ -1676,7 +1676,7 @@
     "cameraZoom": 0.779,
     "particleBudget": 28,
     "timingOffsetMs": -11,
-    "weaponFamily": "decree",
+    "weaponFamily": "blade",
     "quality": "GOLD"
   },
   "hero_gen_113": {
@@ -1692,7 +1692,7 @@
     "cameraZoom": 0.821,
     "particleBudget": 18,
     "timingOffsetMs": -27,
-    "weaponFamily": "bow",
+    "weaponFamily": "blade",
     "quality": "PURPLE"
   },
   "hero_gen_114": {
@@ -2364,7 +2364,7 @@
     "cameraZoom": 0.825,
     "particleBudget": 18,
     "timingOffsetMs": -3,
-    "weaponFamily": "decree",
+    "weaponFamily": "spear",
     "quality": "PURPLE"
   },
   "hero_gen_157": {
@@ -3020,7 +3020,7 @@
     "cameraZoom": 0.794,
     "particleBudget": 28,
     "timingOffsetMs": -5,
-    "weaponFamily": "decree",
+    "weaponFamily": "blade",
     "quality": "GOLD"
   },
   "hero_gen_198": {
@@ -3116,7 +3116,7 @@
     "cameraZoom": 0.796,
     "particleBudget": 28,
     "timingOffsetMs": 2,
-    "weaponFamily": "decree",
+    "weaponFamily": "blade",
     "quality": "GOLD"
   },
   "hero_gen_205": {
@@ -4044,7 +4044,7 @@
     "cameraZoom": 0.872,
     "particleBudget": 12,
     "timingOffsetMs": -1,
-    "weaponFamily": "twin",
+    "weaponFamily": "decree",
     "quality": "BLUE"
   },
   "hero_gen_273": {
@@ -4444,7 +4444,7 @@
     "cameraZoom": 0.853,
     "particleBudget": 12,
     "timingOffsetMs": -39,
-    "weaponFamily": "bow",
+    "weaponFamily": "decree",
     "quality": "BLUE"
   },
   "hero_gen_1113": {
@@ -4988,7 +4988,7 @@
     "cameraZoom": 0.856,
     "particleBudget": 18,
     "timingOffsetMs": -13,
-    "weaponFamily": "bow",
+    "weaponFamily": "decree",
     "quality": "PURPLE"
   },
   "hero_gen_1236": {
@@ -5004,7 +5004,7 @@
     "cameraZoom": 0.799,
     "particleBudget": 28,
     "timingOffsetMs": -36,
-    "weaponFamily": "bow",
+    "weaponFamily": "decree",
     "quality": "GOLD"
   },
   "hero_gen_1237": {
@@ -5260,7 +5260,7 @@
     "cameraZoom": 0.759,
     "particleBudget": 64,
     "timingOffsetMs": -42,
-    "weaponFamily": "bow",
+    "weaponFamily": "twin",
     "quality": "GOD"
   },
   "hero_gen_1258": {
@@ -5308,7 +5308,7 @@
     "cameraZoom": 0.753,
     "particleBudget": 64,
     "timingOffsetMs": -12,
-    "weaponFamily": "twin",
+    "weaponFamily": "spear",
     "quality": "GOD"
   },
   "hero_gen_1261": {
