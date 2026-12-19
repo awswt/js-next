@@ -1,8 +1,8 @@
-import fs from 'node:fs';
+﻿import fs from 'node:fs';
 import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { ScenarioEntry } from '../../../../packages/shared/src/schemas/p7-scenarios.schema';
+import type { ScenarioEntry } from '@js/shared';
 import {
   ScenarioOverlay,
   advancePlaybackCursor,

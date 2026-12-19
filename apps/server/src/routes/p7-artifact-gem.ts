@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Phase 7 WT-2 REST 路由：神器/法宝 + 宝石镶嵌合成与套装 + 符文合成装配。
  * 所有写操作都在事务内调用权威服务完成，前端仅提交意图。
  */
@@ -16,7 +16,7 @@ import {
   P7UpgradeArtifactRequestSchema,
   type P7CatalogResponse,
   type P7StateResponse,
-} from '../../../../packages/shared/src/schemas/p7-artifact-gem.schema.js';
+} from '@js/shared';
 import { ensureP7Schema } from '../db/p7-artifact-gem.schema.js';
 import { createRepositories } from '../db/repositories.js';
 import { getAuth, requireAuth } from '../lib/auth.js';

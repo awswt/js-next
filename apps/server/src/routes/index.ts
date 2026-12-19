@@ -8,6 +8,9 @@ import { capitalRoutes } from './capital.js';
 import { heroRoutes } from './hero.js';
 import { phase5Routes } from './phase5.js';
 import { phase6Routes } from './phase6.js';
+import { p7ScenariosRoutes } from './p7-scenarios.js';
+import { p7ArtifactGemRoutes } from './p7-artifact-gem.js';
+import { p7PveTowersRoutes } from './p7-pve-towers.js';
 import { playerRoutes } from './player.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
@@ -18,4 +21,7 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(campaignRoutes);
   await app.register(phase5Routes);
   await app.register(phase6Routes);
+  await app.register(p7ScenariosRoutes);
+  await app.register(p7ArtifactGemRoutes);
+  await app.register(p7PveTowersRoutes);
 };

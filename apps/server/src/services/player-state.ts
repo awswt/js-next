@@ -21,6 +21,7 @@ import {
   type FormationSlot,
   type HeroState,
   type InventoryItemState,
+  type P7ComputedBonusSummary,
   type PlayerStateResponse,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
@@ -50,6 +51,7 @@ import {
   type TechSpiritState,
 } from '../domain/player-modifiers.js';
 import { appError, parseStoredJson } from '../lib/errors.js';
+import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { z } from 'zod';
 
 export const MS_PER_DAY = 86_400_000;
@@ -120,8 +122,12 @@ export function computeRoster(
   heroRows: readonly PlayerHeroRow[],
   formationRow: PlayerFormationRow | null,
   fairyId: string | null = null,
+  p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>,
 ): ComputedPlayerRoster {
   const mods = buildPlayerModifierSet(tables, buildingRows, techSpirit);
+  if (p7BonusesByHeroId && p7BonusesByHeroId.size > 0) {
+    mods.p7BonusesByHeroId = p7BonusesByHeroId;
+  }
   // 灵兽助战光环：已契约出战的灵兽为全队每名武将提供固定属性加成
   if (fairyId) {
     const fairy = tables.gameConfig.fairies.find((row) => row.id === fairyId);
@@ -398,10 +404,21 @@ export async function settlePlayerState(
     events = await repos.events.listByPlayer(playerId);
   }
 
-  // 4) 武将属性与战力
-  const heroRows = await repos.heroes.listByPlayer(playerId);
-  const formationRow = await repos.formations.findByPlayerId(playerId);
-  const roster = computeRoster(tables, buildings, techSpirit, heroRows, formationRow, player.fairyId ?? null);
+  // 4) 武将属性与战力（叠加 P7 神器/宝石/套装/符文聚合加成）
+  const [heroRows, formationRow, p7BonusesByHeroId] = await Promise.all([
+    repos.heroes.listByPlayer(playerId),
+    repos.formations.findByPlayerId(playerId),
+    loadP7HeroBonusesMap(repos, tables.dir, playerId),
+  ]);
+  const roster = computeRoster(
+    tables,
+    buildings,
+    techSpirit,
+    heroRows,
+    formationRow,
+    player.fairyId ?? null,
+    p7BonusesByHeroId,
+  );
   if (roster.combatPower !== player.combatPower) patch.combatPower = roster.combatPower;
 
   if (Object.keys(patch).length > 0) {

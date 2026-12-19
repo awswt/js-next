@@ -11,9 +11,11 @@ import {
   BUILDING_TYPES,
   DEPLOY_SLOTS_HARD_CAP,
   computeHeroStats,
+  mergeP7PercentageModifiers,
   type BuildingLevel,
   type BuildingType,
   type ComputedStats,
+  type P7ComputedBonusSummary,
   type PercentageModifiers,
   type StatBonus,
   type TechBonusKind,
@@ -204,6 +206,8 @@ export interface PlayerModifierSet {
   percentage: PercentageModifiers;
   /** 全队额外固定加成（灵兽助战光环 / 图鉴收集等团队型效果） */
   teamBonuses: StatBonus[];
+  /** Phase 7 单武将神器/宝石/套装/符文聚合加成 */
+  p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>;
 }
 
 export function buildPlayerModifierSet(
@@ -300,17 +304,20 @@ export function computeHeroStatsForRow(
   mods: Pick<PlayerModifierSet, 'percentage' | 'techSpirit'> & {
     buildingEffects?: Pick<BuildingEffectSummary, 'equipEnhancePct'>;
     teamBonuses?: StatBonus[];
+    p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>;
   },
 ): ComputedStats {
   const hero = tables.heroesById.get(heroRow.templateId);
   if (!hero) throw new Error(`玩家武将 ${heroRow.id} 引用了不存在的配置模板 ${heroRow.templateId}`);
   const equipEnhancePct = mods.buildingEffects?.equipEnhancePct ?? 0;
+  const p7Bonus = mods.p7BonusesByHeroId?.get(heroRow.id);
   const equipmentBonuses: StatBonus[] = [
     ...collectHeroEquipmentBonuses(heroRow, tables, equipEnhancePct),
     ...collectStarSpiritBonuses(heroRow, tables, mods.techSpirit.starSpiritNodes),
     ...(mods.teamBonuses ?? []),
+    ...(p7Bonus?.flatBonuses ?? []),
   ];
-  const percentage: PercentageModifiers = { ...mods.percentage };
+  let percentage: PercentageModifiers = { ...mods.percentage };
   if (heroRow.amuletId) {
     const amulet = tables.gameConfig.amulets.list.find((row) => row.id === heroRow.amuletId);
     if (amulet) {
@@ -320,6 +327,9 @@ export function computeHeroStatsForRow(
       }
       if (amulet.special.initRage > 0) percentage.initRage = (percentage.initRage ?? 0) + amulet.special.initRage;
     }
+  }
+  if (p7Bonus) {
+    percentage = mergeP7PercentageModifiers(percentage, p7Bonus.percentageBonuses);
   }
   return computeHeroStats({
     hero,

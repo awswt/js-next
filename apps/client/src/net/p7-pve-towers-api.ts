@@ -1,4 +1,4 @@
-import {
+﻿import {
   P7PveTowersStateResponseSchema,
   P7SealDevilChallengeResponseSchema,
   P7SealDevilClaimResponseSchema,
@@ -17,7 +17,7 @@ import {
   type P7TowerLotteryRemoveResponse,
   type P7TowerSweepResponse,
   type P7TrialChallengeResponse,
-} from '../../../../packages/shared/src/schemas/p7-pve-towers.schema.js';
+} from '@js/shared';
 import { apiRequest } from './http';
 
 /**

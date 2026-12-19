@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Phase 7 WT-2 权威服务端逻辑：神器铸造/升阶/佩戴、宝石镶嵌/合成/套装激活、符文合成与装配。
  *
  * 所有资源校验、扣减与状态变更均在调用方事务内完成，前端仅提交意图。
@@ -15,6 +15,7 @@ import {
   createP7TableLookup,
   doesHeroSatisfyGemSuit,
   type P7ArtifactInstance,
+  type P7ComputedBonusSummary,
   type P7Cost,
   type P7GemInstance,
   type P7HeroActiveSuit,
@@ -23,7 +24,7 @@ import {
   type P7PlayerState,
   type P7RuneInstance,
   type P7TablesData,
-} from '../../../../packages/shared/src/schemas/p7-artifact-gem.schema.js';
+} from '@js/shared';
 import { SERVER_ROOT, type LoadedTables } from '../config/table-loader.js';
 import type { DbExecutor } from '../db/client.js';
 import {
@@ -213,6 +214,77 @@ export async function buildP7PlayerState(
     heroActiveSuits,
     heroBonuses,
   };
+}
+
+/**
+ * 供 player-state / battle-context 统一调用：按玩家 ID 聚合每名已佩戴 P7 神器/宝石/符文武将的加成映射。
+ * 若运行在尚未初始化 P7 表的孤立单测库中，自动降级为空 Map，不阻断核心链路。
+ */
+export async function loadP7HeroBonusesMap(
+  repos: Repositories,
+  tablesDir: string,
+  playerId: string,
+): Promise<Map<string, P7ComputedBonusSummary>> {
+  const result = new Map<string, P7ComputedBonusSummary>();
+  let artifactRows: P7ArtifactRow[];
+  let gemRows: P7GemRow[];
+  let runeRows: P7RuneRow[];
+  let suitRows: { heroId: string; activeSuitId: string }[];
+  try {
+    [artifactRows, gemRows, runeRows, suitRows] = await Promise.all([
+      repos.p7ArtifactGem.artifacts.listByPlayer(playerId),
+      repos.p7ArtifactGem.gems.listByPlayer(playerId),
+      repos.p7ArtifactGem.runes.listByPlayer(playerId),
+      repos.p7ArtifactGem.gemSuits.listByPlayer(playerId),
+    ]);
+  } catch {
+    return result;
+  }
+
+  const heroIds = new Set<string>();
+  const artifactByHero = new Map<string, P7ArtifactInstance>();
+  for (const row of artifactRows) {
+    if (!row.equippedHeroId) continue;
+    heroIds.add(row.equippedHeroId);
+    artifactByHero.set(row.equippedHeroId, toArtifactInstance(row));
+  }
+  const gemsByHero = new Map<string, P7GemInstance[]>();
+  for (const row of gemRows) {
+    if (!row.equippedHeroId) continue;
+    heroIds.add(row.equippedHeroId);
+    const list = gemsByHero.get(row.equippedHeroId) ?? [];
+    list.push(toGemInstance(row));
+    gemsByHero.set(row.equippedHeroId, list);
+  }
+  const runesByHero = new Map<string, P7RuneInstance[]>();
+  for (const row of runeRows) {
+    if (!row.equippedHeroId) continue;
+    heroIds.add(row.equippedHeroId);
+    const list = runesByHero.get(row.equippedHeroId) ?? [];
+    list.push(toRuneInstance(row));
+    runesByHero.set(row.equippedHeroId, list);
+  }
+  const suitByHero = new Map<string, string>();
+  for (const row of suitRows) {
+    heroIds.add(row.heroId);
+    suitByHero.set(row.heroId, row.activeSuitId);
+  }
+
+  if (heroIds.size === 0) return result;
+  const p7Tables = await loadP7Tables(tablesDir);
+  for (const heroId of heroIds) {
+    result.set(
+      heroId,
+      computeArtifactGemRuneBonuses({
+        tables: p7Tables,
+        artifact: artifactByHero.get(heroId) ?? null,
+        gems: gemsByHero.get(heroId) ?? [],
+        activeSuitId: suitByHero.get(heroId) ?? null,
+        runes: runesByHero.get(heroId) ?? [],
+      }),
+    );
+  }
+  return result;
 }
 
 async function finalizeMutation(

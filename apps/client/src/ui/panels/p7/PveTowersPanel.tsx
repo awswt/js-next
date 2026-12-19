@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Flame, Gift, Lock, Sparkles, X } from 'lucide-react';
 import type { BattleReport } from '@js/shared';
 import type {
@@ -7,7 +7,7 @@ import type {
   TowerChestItem,
   TowerFloorView,
   TrialStageView,
-} from '../../../../../../packages/shared/src/schemas/p7-pve-towers.schema.js';
+} from '@js/shared';
 import { p7PveTowersApi } from '../../../net/p7-pve-towers-api';
 import { formatNumber, formatReward } from '../../../lib/format';
 import { buildSpectateTemplateMap } from '../../../scenes/battle/spectate';

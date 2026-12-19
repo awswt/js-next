@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Phase 7 WT-1：原版 919 段剧情只读拉取与进度记录客户端接口。
  *
  * 合并提醒：若已将 `p7-scenarios.schema.ts` 纳入 `packages/shared/src/index.ts` 统一导出，
@@ -18,7 +18,7 @@ import {
   type ScenarioSummaryResponse,
   type ScenarioTrigger,
   type StageScenariosResponse,
-} from '../../../../packages/shared/src/schemas/p7-scenarios.schema';
+} from '@js/shared';
 
 export interface StageScenariosQuery {
   trigger?: ScenarioTrigger;

@@ -1,6 +1,7 @@
 import { Heart, Play, ShieldAlert, Swords, Trophy, Zap } from 'lucide-react';
 import type { CampaignStage } from '@js/shared';
 import { formatNumber } from '../../../lib/format';
+import { getChapterMapUrl } from '../../../lib/p7-assets';
 import { RewardChips } from '../../components/RewardChips';
 import { FOCUS_RING } from '../../lib/styles';
 import { DIFFICULTY_META } from './campaign-constants';
@@ -48,22 +49,31 @@ export function StageDetailPane({
       className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-gold-300/25 bg-ink-950/65"
     >
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto p-2 sm:p-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-baseline gap-2">
-            <h2 className="gold-text truncate font-display text-sm font-bold sm:text-lg">{stage.name}</h2>
-            <span className="hidden shrink-0 items-center gap-1 text-[10px] text-gold-300/85 sm:inline-flex">
-              <Trophy size={10} aria-hidden="true" />
-              第{stage.chapter}章·第{stage.index}关
-            </span>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded border border-white/10 bg-ink-900/70 px-1.5 py-0.5 text-[10px] text-mist-100">
-              推战 <b className="tabular text-gold-200">{formatNumber(stage.recommendedPower)}</b>
-            </span>
-            <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${DIFFICULTY_META[stage.difficulty].className}`}>
-              {DIFFICULTY_META[stage.difficulty].label}
-            </span>
-            {stageCleared ? <StageStars count={selectedStars} size={12} /> : null}
+        <div className="relative mb-1.5 h-16 w-full overflow-hidden rounded-lg border border-gold-300/30 sm:h-20">
+          <img
+            src={getChapterMapUrl(stage.chapter)}
+            alt={`第${stage.chapter}章地图`}
+            className="h-full w-full object-cover object-center"
+            loading="lazy"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0b1326]/90 via-[#0b1326]/45 to-[#0b1326]/80" />
+          <div className="absolute inset-0 flex items-center justify-between gap-2 px-2.5">
+            <div className="flex min-w-0 items-baseline gap-2">
+              <h2 className="gold-text truncate font-display text-sm font-bold sm:text-lg">{stage.name}</h2>
+              <span className="hidden shrink-0 items-center gap-1 text-[10px] text-gold-300/90 sm:inline-flex">
+                <Trophy size={10} aria-hidden="true" />
+                第{stage.chapter}章·第{stage.index}关
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded border border-white/15 bg-ink-950/75 px-1.5 py-0.5 text-[10px] text-mist-100">
+                推战 <b className="tabular text-gold-200">{formatNumber(stage.recommendedPower)}</b>
+              </span>
+              <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${DIFFICULTY_META[stage.difficulty].className}`}>
+                {DIFFICULTY_META[stage.difficulty].label}
+              </span>
+              {stageCleared ? <StageStars count={selectedStars} size={12} /> : null}
+            </div>
           </div>
         </div>
 

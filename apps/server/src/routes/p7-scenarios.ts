@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Phase 7 WT-1：原版 919 段剧情只读查询与玩家进度记录路由（独立插件，待 DSH 挂载至 routes/index.ts）。
  *
  * 合并提醒：若已将 `p7-scenarios.schema.ts` 纳入 `packages/shared/src/index.ts` 统一导出，
@@ -25,7 +25,7 @@ import {
   StageScenariosResponseSchema,
   type ScenarioEntry,
   type ScenarioProgressRecord,
-} from '../../../../packages/shared/src/schemas/p7-scenarios.schema.js';
+} from '@js/shared';
 
 interface ScenarioIndex {
   readonly all: readonly ScenarioEntry[];

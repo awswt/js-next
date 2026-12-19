@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactElement } from 'react';
+﻿import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { FastForward, History, Play, Pause, Sparkles, X } from 'lucide-react';
 import {
   getFactionTheme,
@@ -14,7 +14,7 @@ import {
   type ScenarioEntry,
   type ScenarioLine,
   type ScenarioSide,
-} from '../../../../../../packages/shared/src/schemas/p7-scenarios.schema';
+} from '@js/shared';
 
 export interface ScenarioPlaybackCursor {
   scenarioIndex: number;

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from 'react';
-import { Backpack, BookMarked, BookOpen, Lock, Sparkles, Swords, UsersRound, Wifi, Wrench, type LucideIcon } from 'lucide-react';
+import { Backpack, BookMarked, BookOpen, Crown, Flame, Lock, Sparkles, Swords, UsersRound, Wifi, Wrench, type LucideIcon } from 'lucide-react';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { phase5Api } from '../../net/phase5-api';
@@ -7,7 +7,7 @@ import FEATURE_UNLOCKS_RAW from '../../config/feature-unlocks.generated.json';
 import { P5Chip, P5Shell } from '../phase5/kit';
 
 export interface MoreMenuEntry {
-  modal: 'recruit' | 'roster' | 'equipment' | 'growth' | 'arena' | 'pvp' | 'social' | 'gm';
+  modal: 'recruit' | 'roster' | 'equipment' | 'growth' | 'artifact-gem' | 'p7-pve-towers' | 'arena' | 'pvp' | 'social' | 'gm';
   title: string;
   description: string;
   unlockLevel: number;
@@ -52,6 +52,24 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     icon: BookMarked,
     tone: 'from-emerald-500/22 via-teal-950/30 to-ink-950/90 border-jade-300/30',
     iconColor: 'text-jade-300',
+  },
+  {
+    modal: 'artifact-gem',
+    title: '神器符石',
+    description: '神器铸造 · 宝石符文',
+    unlockLevel: 1,
+    icon: Crown,
+    tone: 'from-amber-400/22 via-yellow-950/30 to-ink-950/90 border-gold-300/35',
+    iconColor: 'text-gold-200',
+  },
+  {
+    modal: 'p7-pve-towers',
+    title: '通天降魔',
+    description: '通天塔 · 封魔 · 试炼',
+    unlockLevel: 1,
+    icon: Flame,
+    tone: 'from-orange-500/22 via-rose-950/30 to-ink-950/90 border-orange-300/35',
+    iconColor: 'text-orange-200',
   },
   {
     modal: 'arena',
@@ -123,7 +141,7 @@ export function MorePanel({ onNavigate }: { onNavigate?: (modal: MoreMenuEntry['
         </div>
       }
     >
-      <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+      <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
         {MORE_MENU.map((entry) => {
           const Icon: ComponentType<{ size?: number; className?: string }> = entry.icon;
           const hasBadge = entry.modal === 'social' && openCount !== null && openCount > 0;

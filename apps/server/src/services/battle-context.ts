@@ -1,7 +1,7 @@
 /**
  * 从玩家持久化数据组装战斗单位快照（供 PVE 关卡与岛屿妖兽事件复用）。
  */
-import type { BattleUnitSnapshot } from '@js/shared';
+import type { BattleUnitSnapshot, P7ComputedBonusSummary } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
 import type {
@@ -10,6 +10,7 @@ import type {
   PlayerHeroRow,
 } from '../db/schema.js';
 import { createBattleUnitSnapshot } from '../domain/battle-units.js';
+import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import {
   computeRoster,
   type ComputedPlayerRoster,
@@ -33,8 +34,9 @@ export function buildPlayerBattleContext(
   heroRows: readonly PlayerHeroRow[],
   formationRow: PlayerFormationRow | null,
   fairyId: string | null = null,
+  p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>,
 ): PlayerBattleContext {
-  const roster = computeRoster(tables, buildings, techSpirit, heroRows, formationRow, fairyId);
+  const roster = computeRoster(tables, buildings, techSpirit, heroRows, formationRow, fairyId, p7BonusesByHeroId);
   const heroRowById = new Map(heroRows.map((row) => [row.id, row]));
   const units: BattleUnitSnapshot[] = [];
 
@@ -72,11 +74,20 @@ export async function loadPlayerBattleContext(
   techSpirit: TechSpiritState,
   options: { fairyId?: string | null; formationRowOverride?: PlayerFormationRow | null } = {},
 ): Promise<PlayerBattleContext> {
-  const [buildings, heroRows, formationRow] = await Promise.all([
+  const [buildings, heroRows, formationRow, p7BonusesByHeroId] = await Promise.all([
     repos.buildings.listByPlayer(playerId),
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
+    loadP7HeroBonusesMap(repos, tables.dir, playerId),
   ]);
   const effectiveFormation = options.formationRowOverride !== undefined ? options.formationRowOverride : formationRow;
-  return buildPlayerBattleContext(tables, buildings, techSpirit, heroRows, effectiveFormation, options.fairyId ?? null);
+  return buildPlayerBattleContext(
+    tables,
+    buildings,
+    techSpirit,
+    heroRows,
+    effectiveFormation,
+    options.fairyId ?? null,
+    p7BonusesByHeroId,
+  );
 }

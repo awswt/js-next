@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Phase 7 WT-1 服务端路由集成测试：验证 919 段剧情只读查询与玩家进度落库（不改动公共 routes/index.ts）。
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -8,14 +8,13 @@ import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { AuthResponseSchema } from '@js/shared';
 import { buildApp } from '../app.js';
-import { p7ScenariosRoutes } from '../routes/p7-scenarios.js';
 import {
   ChapterScenariosResponseSchema,
   ScenarioMarkReadResponseSchema,
   ScenarioProgressListResponseSchema,
   ScenarioSummaryResponseSchema,
   StageScenariosResponseSchema,
-} from '../../../../packages/shared/src/schemas/p7-scenarios.schema.js';
+} from '@js/shared';
 
 const TEST_JWT_SECRET = 'p7-scenarios-test-secret-0123456789abcdef';
 const cleanupApps = new Set<FastifyInstance>();
@@ -31,7 +30,6 @@ async function openTestApp(): Promise<FastifyInstance> {
     seedGenerator: () => 1,
     heartbeatIntervalMs: 40,
   });
-  await app.register(p7ScenariosRoutes, { prefix: '/api/v1' });
   cleanupApps.add(app);
   return app;
 }

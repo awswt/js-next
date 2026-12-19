@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Phase 7 WT-2 服务端权威校验与双方言 Schema 单元测试：
  * - 验证 SQLite / PostgreSQL 双方言表定义与动态切换（非静态单方言绑定）；
  * - 验证神器铸造/升阶/极品突破/佩戴、宝石雕琢/孔位校验/镶嵌/同阶与升品合成/套装激活与失效、
@@ -17,11 +17,10 @@ import {
   P7MutationResponseSchema,
   P7StateResponseSchema,
   type P7CatalogResponse,
-} from '../../../../packages/shared/src/schemas/p7-artifact-gem.schema.js';
+} from '@js/shared';
 import { buildApp } from '../app.js';
 import { getActiveSchemaDialect, setActiveSchemaDialect } from '../db/schema.js';
 import { getP7Tables, p7PgTables, p7SqliteTables } from '../db/p7-artifact-gem.schema.js';
-import { p7ArtifactGemRoutes } from '../routes/p7-artifact-gem.js';
 
 const TEST_JWT_SECRET = 'p7-artifact-gem-test-secret-0123456789abcdef';
 
@@ -69,7 +68,6 @@ beforeAll(async () => {
     seedGenerator: () => 54321,
     heartbeatIntervalMs: 60,
   });
-  await app.register(p7ArtifactGemRoutes, { prefix: '/api/v1' });
   const catRes = await app.inject({ method: 'GET', url: '/api/v1/p7/catalog' });
   expect(catRes.statusCode).toBe(200);
   catalog = P7CatalogResponseSchema.parse(JSON.parse(catRes.body) as unknown);

@@ -57,6 +57,8 @@ export type ModalEntry =
   | { id: string; type: 'arena' }
   | { id: string; type: 'pvp' }
   | { id: string; type: 'social' }
+  | { id: string; type: 'artifact-gem' }
+  | { id: string; type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
   | { id: string; type: 'more' }
   | { id: string; type: 'gm' }
   | { id: string; type: 'soon'; title: string; detail?: string };
@@ -76,6 +78,8 @@ export type ModalInput =
   | { type: 'arena' }
   | { type: 'pvp' }
   | { type: 'social' }
+  | { type: 'artifact-gem' }
+  | { type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
   | { type: 'more' }
   | { type: 'gm' }
   | { type: 'soon'; title: string; detail?: string };

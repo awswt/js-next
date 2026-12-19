@@ -3,6 +3,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { BUILDING_TYPE_LABELS, CITY_EVENT_TYPE_LABELS } from '@js/shared';
 import { useUiStore } from '../../stores/ui-store';
 import type { ModalEntry } from '../../stores/ui-store';
+import { usePlayerStore } from '../../stores/player-store';
+import { useSpectateStore } from '../../stores/spectate-store';
+import { buildSpectateTemplateMap } from '../../scenes/battle/spectate';
 import { AuthModal } from '../panels/AuthModal';
 import { BuildingModal } from '../panels/BuildingModal';
 import { CheckinModal } from '../panels/CheckinModal';
@@ -20,6 +23,12 @@ const GrowthPanel = lazy(() => import('../panels/GrowthPanel').then((m) => ({ de
 const ArenaPanel = lazy(() => import('../panels/ArenaPanel').then((m) => ({ default: m.ArenaPanel })));
 const PvpPanel = lazy(() => import('../panels/PvpPanel').then((m) => ({ default: m.PvpPanel })));
 const SocialPanel = lazy(() => import('../panels/SocialPanel').then((m) => ({ default: m.SocialPanel })));
+const ArtifactGemRunePanel = lazy(() =>
+  import('../panels/p7/ArtifactGemRunePanel').then((m) => ({ default: m.ArtifactGemRunePanel })),
+);
+const PveTowersPanel = lazy(() =>
+  import('../panels/p7/PveTowersPanel').then((m) => ({ default: m.PveTowersPanel })),
+);
 const MorePanel = lazy(() => import('../panels/MorePanel').then((m) => ({ default: m.MorePanel })));
 const GmConsolePanel = lazy(() => import('../panels/GmConsolePanel').then((m) => ({ default: m.GmConsolePanel })));
 
@@ -57,6 +66,8 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   arena: 'h-[86dvh] max-h-[480px] max-w-[740px]',
   pvp: 'h-[86dvh] max-h-[480px] max-w-[740px]',
   social: 'h-[86dvh] max-h-[480px] max-w-[720px]',
+  'artifact-gem': 'h-[88dvh] max-h-[540px] max-w-[820px]',
+  'p7-pve-towers': 'h-[88dvh] max-h-[540px] max-w-[820px]',
   gm: 'h-[86dvh] max-h-[500px] max-w-[760px]',
 };
 
@@ -98,6 +109,10 @@ function getModalLabel(entry: ModalEntry): string {
       return '实时在线 PK';
     case 'social':
       return '社交 · 日常';
+    case 'artifact-gem':
+      return '神器 · 宝石 · 符文';
+    case 'p7-pve-towers':
+      return '通天降魔录';
     case 'more':
       return '更多玩法';
     case 'gm':
@@ -137,6 +152,30 @@ function renderModalContent(entry: ModalEntry) {
       return <PvpPanel />;
     case 'social':
       return <SocialPanel />;
+    case 'artifact-gem':
+      return <ArtifactGemRunePanel />;
+    case 'p7-pve-towers':
+      return (
+        <PveTowersPanel
+          initialTab={entry.initialTab}
+          onLaunchBattle={(report) => {
+            const heroes = usePlayerStore.getState().snapshot?.heroes ?? [];
+            useSpectateStore.getState().open({
+              source: 'arena',
+              title: '通天降魔 · 战报',
+              chapterName: '单人深度 PVE',
+              stageName: '降魔试炼',
+              difficulty: 'ELITE',
+              won: report.summary.winnerSide === 'PLAYER',
+              rewards: [],
+              opponentName: '镇守妖将',
+              report,
+              authoritativeReport: report,
+              templateByUnitId: buildSpectateTemplateMap(report, heroes),
+            });
+          }}
+        />
+      );
     case 'more':
       return <MorePanel />;
     case 'gm':

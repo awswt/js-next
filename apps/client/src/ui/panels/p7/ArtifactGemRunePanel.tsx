@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Gem, Shield, Sparkles, Swords } from 'lucide-react';
 import type { HeroState, Quality, StatKey } from '@js/shared';
 import {
@@ -10,7 +10,7 @@ import {
   type P7GemSuit,
   type P7PlayerState,
   type P7RuneInstance,
-} from '../../../../../../packages/shared/src/schemas/p7-artifact-gem.schema.js';
+} from '@js/shared';
 import { getHeroAvatarUrl, getHeroCatalogEntry, getFactionTheme } from '../../../assets/hero-visuals';
 import { formatNumber } from '../../../lib/format';
 import { p7ArtifactGemApi } from '../../../net/p7-artifact-gem-api';

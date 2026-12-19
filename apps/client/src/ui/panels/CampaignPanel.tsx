@@ -1,18 +1,27 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ShieldAlert, Sparkles, Swords, Users, Zap } from 'lucide-react';
+import type { ScenarioEntry } from '@js/shared';
+import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { formatNumber } from '../../lib/format';
+import { p7ScenariosApi } from '../../net/p7-scenarios-api';
 import { ModalCloseButton } from '../components/ModalChrome';
 import { FOCUS_RING } from '../lib/styles';
 import { FormationPanel } from './FormationPanel';
 import { StageDetailPane } from './campaign/StageDetailPane';
 import { StageSidebar } from './campaign/StageSidebar';
 import { useCampaignPanel } from './campaign/useCampaignPanel';
+import { ScenarioOverlay } from './p7/ScenarioOverlay';
 
 export function CampaignPanel() {
   const closeModal = useUiStore((state) => state.closeModal);
+  const playerName = usePlayerStore((state) => state.snapshot?.player.name ?? '云策');
   const [showFormation, setShowFormation] = useState(false);
+  const [pendingScenario, setPendingScenario] = useState<{
+    stageId: string;
+    scenarios: ScenarioEntry[];
+  } | null>(null);
 
   const {
     catalog,
@@ -46,6 +55,27 @@ export function CampaignPanel() {
     sweep,
     watchReplay,
   } = useCampaignPanel();
+
+  const handleChallengeWithScenario = useCallback(
+    async (stageId: string) => {
+      try {
+        const res = await p7ScenariosApi.getStage(stageId, {
+          trigger: 'PRE_BATTLE',
+          includeFailure: false,
+        });
+        const viewedSet = new Set(res.viewedScenarioIds);
+        const unread = res.preBattle.filter((item) => !viewedSet.has(item.id));
+        if (unread.length > 0) {
+          setPendingScenario({ stageId, scenarios: unread });
+          return;
+        }
+      } catch {
+        // 剧情查询失败时静默降级直进战斗，绝不阻断推图主链路
+      }
+      await challenge(stageId);
+    },
+    [challenge],
+  );
 
   return (
     <div
@@ -152,13 +182,31 @@ export function CampaignPanel() {
                   selectedReplayId={selectedReplayId}
                   onReplay={(stageId) => void watchReplay(stageId)}
                   onSweep={(stageId) => void sweep(stageId, 1)}
-                  onChallenge={(stageId) => void challenge(stageId)}
+                  onChallenge={(stageId) => void handleChallengeWithScenario(stageId)}
                 />
               </div>
             )}
           </motion.div>
         )}
       </AnimatePresence>
+
+      {pendingScenario && (
+        <ScenarioOverlay
+          scenarios={pendingScenario.scenarios}
+          playerName={playerName}
+          onScenarioFinished={(scenario, { skipped }) => {
+            void p7ScenariosApi.markRead(scenario.id, skipped);
+          }}
+          onComplete={({ skipped, completedIds }) => {
+            for (const scenarioId of completedIds) {
+              void p7ScenariosApi.markRead(scenarioId, skipped);
+            }
+            const nextStageId = pendingScenario.stageId;
+            setPendingScenario(null);
+            void challenge(nextStageId);
+          }}
+        />
+      )}
     </div>
   );
 }

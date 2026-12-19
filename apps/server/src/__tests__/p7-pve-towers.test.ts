@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Phase 7 WT-3 服务端权威集成测试（真实 Fastify + 临时 SQLite）：
  * 覆盖通天塔（逐层挑战 / 宝箱剔除与抽奖 / 一键扫荡 / 跨日重置）、
  * 封魔/降魔（鼓舞 / Boss 波次战斗 / 伤害累计领奖 / 次数上限）、
@@ -22,7 +22,7 @@ import {
   P7TowerLotteryRemoveResponseSchema,
   P7TowerSweepResponseSchema,
   P7TrialChallengeResponseSchema,
-} from '../../../../packages/shared/src/schemas/p7-pve-towers.schema.js';
+} from '@js/shared';
 import { buildApp } from '../app.js';
 import {
   P7_PVE_TOWERS_PG_DDL,
@@ -34,7 +34,6 @@ import {
   playerP7TrialProgressPg,
   playerP7TrialProgressSqlite,
 } from '../db/p7-pve-towers.schema.js';
-import { p7PveTowersRoutes } from '../routes/p7-pve-towers.js';
 
 const TEST_JWT_SECRET = 'p7-pve-towers-test-secret-0123456789';
 
@@ -101,7 +100,6 @@ beforeAll(async () => {
     now: () => currentNowMs,
     heartbeatIntervalMs: 40,
   });
-  await app.register(p7PveTowersRoutes, { prefix: '/api/v1' });
 }, 30_000);
 
 afterAll(async () => {

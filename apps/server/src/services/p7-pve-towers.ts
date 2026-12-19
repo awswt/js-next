@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Phase 7 WT-3 权威服务：通天塔 + 封魔/降魔 + 精英试炼副本。
  *
  * 架构红线：
@@ -40,7 +40,7 @@ import {
   type TrialStageConfig,
   type TrialStageView,
   type TrialsStateView,
-} from '../../../../packages/shared/src/schemas/p7-pve-towers.schema.js';
+} from '@js/shared';
 import { DEFAULT_TABLES_DIR, SERVER_ROOT, TableLoadError, type LoadedTables } from '../config/table-loader.js';
 import type { DbExecutor } from '../db/client.js';
 import {

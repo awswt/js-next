@@ -1,11 +1,11 @@
-import {
+﻿import {
   P7CatalogResponseSchema,
   P7MutationResponseSchema,
   P7StateResponseSchema,
   type P7CatalogResponse,
   type P7MutationResponse,
   type P7StateResponse,
-} from '../../../../packages/shared/src/schemas/p7-artifact-gem.schema.js';
+} from '@js/shared';
 import { apiRequest } from './http';
 
 /**
