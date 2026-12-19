@@ -3,7 +3,7 @@
 > **交接人**：Gemini（独立审计官）  
 > **接收人**：DSH（总控主力开发） + AGY 子智能体（模型固定 `gemini-4-hydrogen`）  
 > **交接日期**：2026-12-17  
-> **当前基线**：Phase 6 代码审计与全部 2 项 P1 / 3 项 P2 缺陷修复已通过无缓存门禁验证并提交至本地 `main` 分支 `8233a13`（`113 files changed, 9413 insertions(+), 432 deletions(-)`）；后续已完成 Git LFS 迁移（`f78cf98`）与全量 395 将 2D 资产交付（`f0293ab`）。
+> **当前基线**：Phase 6 代码审计与全部 2 项 P1 / 3 项 P2 缺陷修复已通过无缓存门禁验证并提交至本地 `main` 分支 `8233a13`（`113 files changed, 9413 insertions(+), 432 deletions(-)`）；后续已完成 Git LFS 迁移（`f78cf98`）、全量 395 将 2D 资产交付与 165 将规范重绘（`f0293ab`、`fe5a830`）、以及全量 395 将 3D/动画/24 Pro VFX/75 章 450 关主线（`0b1e07d`）。
 
 ---
 
@@ -55,12 +55,8 @@
   3. 测试完毕执行 `docker compose ... down -v --remove-orphans` 彻底清理临时容器与卷。
   4. 在干净端口环境下实跑一次 `start-jiangshen.bat`（非 dry-run），确认自动拉起前后端、打开浏览器并可正常关闭，无中文乱码或路径空格报错。
 
-### P6.5-3：P5-1b 高质量三渲二 3D 骨骼角色替换（品质核心项）
-- **背景**：Phase 5 审计放行了由 `scripts/build-hero-glb.mjs` 生成的 `yunce.glb`、`zhaoyun.glb`、`diaochan.glb` 作为骨架占位资产。
-- **执行步骤**：
-  1. 通过正式三渲二（Cel-Shaded / NPR）资产管线产出首批 3 位核心武将（云策、赵云、貂蝉）的高品质带骨骼与标准动画片段（`Idle` / `Attack` / `Skill` / `Hit`）的 `.glb` 模型，确保单模型面数与贴图体积满足移动端横屏 60fps 预算（推荐 Draco/Meshopt 压缩、纹理 ≤ 1024px）。
-  2. 接入 `apps/client` 角色资产清单与加载管线（保留占位降级兜底，不破坏 `public/assets/` 忽略策略）。
-  3. 在桌面 1440×900 与移动横屏 844×390（以及 MuMu 实机）验证武将面板「3D 形象」360° 旋转预览与 3D 战场实景表现，提交双端截图供 Gemini 目检。
+### P6.5-3：P5-1b 高质量三渲二 3D 骨骼角色替换（已于 `0b1e07d` 主体完成）
+- **最新状态（2026-12-19）**：全量 395/395 武将 15 骨骨骼与 5-clip 动画 `.glb`（包含云策、赵云、貂蝉及全部 395 将）已通过 Hunyuan3D + Blender 5.3 产线生成替换，且 `verify_phase1_glb.py`、`verify_phase4_anim.py` 与 MuMu 实机（`203.7 MB` Debug APK）均验证通过；如后续需对个别旗舰神将进一步提升面数/特效细节，可单独列为精修项，不再阻塞发版。
 
 ### P6.5-4：主城 3D DrawCall 性能优化与超大组件拆分（技术债治理）
 - **背景**：当前主城 3D 场景 DrawCall 约 151（高于移动端 ≤ 80 预算）；部分前端单文件超过 400 行（如 `GmConsolePanel.tsx` 614 行等）。

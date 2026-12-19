@@ -40,6 +40,8 @@
 - **Phase 4（九宫格布阵 & 3D 怒气回合制战斗 & 第一章征战）**：已完成并推送 `3fb2e90`（2026-12-17，Gemini 独立审计通过，9/9 门禁 + 148 测试 + 双视口 E2E 286/286 全绿，完成 `SceneErrorBoundary` 与 StrictMode 释放 2 项 P2 修复）。
 - **Phase 5（完整养成系统 + 联网 PK + 社交日常）**：已完成并提交 `87fce44`（2026-12-17，Gemini 独立审计通过，完成 `React.lazy` 分包及神将榜/实时 PK 3D 观战回放接入，修复 3 P1 / 2 P2 缺陷，20 文件 / 167 测试全绿）。
 - **Phase 6（视听打磨、GM/存档、Capacitor 7 Android 壳、PG/Redis Docker 部署）**：已完成并提交 `8233a13`（2026-12-17，Gemini 代码层审计通过，修复存档级联清库与 HMAC 防篡改签名等 2 P1 / 3 P2 缺陷，24 文件 / 212 测试全绿）；MuMu Release APK 实机终验、Docker 镜像重建与 P5-1b 品质升级移交 [`PHASE6_5_KICKOFF_HANDOFF.md`](./PHASE6_5_KICKOFF_HANDOFF.md)。
-- **美术与音频全量整改（Phase 0–6 收口，2026-12-18 进行中）**：
+- **美术、音频与全量内容升级（2026-12-18 至 2026-12-19，已提交 `f78cf98` / `f0293ab` / `fe5a830` / `0b1e07d`）**：
   - 提交 `f78cf98`：建立 `art/` 文档体系、395 将设计卡与音频档案单一事实源（`hero-design-cards.json`）、15 骨重绑 13 核心武将、8 武器家族动作库、`sfx_v2` 38 + `bgm_v2` 9 无缝循环接入、`hero-vfx-profiles` 395 显式档案，并启用 Git LFS（618 个 LFS 指针）；
-  - 提交 `f0293ab`：全量 395 将 2D WebP 资产（LFS）落地；当前 Gemini 后台运行 `tools_2d/run_rebuild_canonical_165.py` 进行 165 名问题武将立绘重绘，DSH 已在本地 `raw_assets/original_motion_fx_baked/` 完成 3,533 个原版参考 GLB / 4,347 个 FBX 烘焙（仅本地参考，不入库）。
+  - 提交 `f0293ab` & `fe5a830`：全量 395 将 2D WebP 资产（1,185 张三阶立绘 + 395 头像 + 70 Cut-in）与 165 名将规范兵器/视角重绘及全身 `HeroStagePanel` 落地，`verify_2d_assets.py --strict` 通过（`pHash min_dist=12, violations=0`）；DSH 在本地 `raw_assets/original_motion_fx_baked/` 完成 3,533 个原版参考 GLB / 4,347 个 FBX 烘焙（仅本地参考，不入库）；
+  - 提交 `0b1e07d`：全量 395/395 武将 15 骨 5-clip 动画 GLB 交付与机检双 PASS（`verify_phase1_glb.py` 395/395、`verify_phase4_anim.py` 126 GOLD+ 7,875 对全绿）；升级 24 份原版 Pro VFX（`OriginalFxProPlayer.ts` + NaN-safe Bloom 黑屏根治）；从原版解码表迁齐 70 章主线 + 5 章秘境试炼（75 章 / 450 关、建筑 Lv.30、上阵 9 人、15 项成长解锁）；203.7 MB 完整 Debug APK 已通过 MuMu 真机终验（`art/STATUS_REPORT.md` v1.0、`art/audits/AUDIT_2026-12-18_美术音频资产独立审计.md` v1.9）。
+  - 文档开源同步：已提交 `25f421f`，清理 Phase 2–6 历史交接单及过期预研文档，补充 MIT `LICENSE` 与开源指南并将全部非逆向资产文档收录至 `js-next/docs/`。

@@ -2,8 +2,8 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v0.8（对应 §8 变更记录：Phase 0/1/5/6/LFS 收口，全量 395 将 2D 资产已落盘 `f0293ab`，165 问题将重绘进行中） |
-| 日期 | 2026-12-18 |
+| 文档版本 | v1.0（Phase 3 全量 395 将 3D 绑骨与 Phase 4 动画机检 100% PASS + 原版特效升级 Pro + 75 章/450 关含秘境试炼 + MuMu 真机终验通过） |
+| 日期 | 2026-12-19 |
 | 编制角色 | 美术与音频总监（DSH） |
 | 文档位置 | `art/STATUS_REPORT.md`（美术/音频统一文档目录见 [README.md](README.md)） |
 | 适用范围 | 全量 395 将美术/音频升级；第 1–5 节保留首批试产基线对照，最新收口见第 8 节变更记录 |
@@ -16,7 +16,7 @@
 
 ## 1. 执行摘要
 
-> **最新进展速览（2026-12-18 晚，见 §8 v0.6–v0.8 及后续进展）**：Phase 0（395 设计卡与映射）、Phase 1（13 核心武将 15 骨重导）、Phase 4 动作库与 395 显式 VFX 档案、Phase 5（`sfx_v2`/`bgm_v2` 无缝循环接线）、Phase 6 Git LFS（`f78cf98`，618 个 LFS 指针）及全量 395 将 2D WebP 资产（`f0293ab`）已落地；当前后台正在重绘 165 位历史兵器/构图异常武将，剩余待办为 382 将 3D 量产（T-03）与 MuMu 真机终验（T-12）。以下 §1–§7 为首批 13 将试产审计基线留档，可供历史比对：
+> **最新进展速览（2026-12-19，对应 §8 v1.0）**：全量 395 将 2D 资产（1,185 三阶立绘 / 395 头像 / 70 Cut-in，含 165 名将兵器视角重绘，`fe5a830`）、全量 395 将 3D 15 骨模型与 5-clip 动画（`verify_phase1_glb.py` 与 `verify_phase4_anim.py` 100% PASS）、24 份原版升级 Pro 战斗特效（`ultra` 黑屏修复）、75 章 450 关全主线与秘境试炼、以及 203.7 MB 完整 APK MuMu 真机实测均已完成并本地提交（`0b1e07d`）。以下 §1–§7 为首批 13 将试产审计基线留档，可供历史比对：
 >
 > - **首批共 13 位核心武将**已走完「raw GLB → 绑骨 + 5 条动画 → 成品 hero_*.glb」：13/13 raw、13/13 成品落盘（raw 合计 49,396,632 B ≈ 47.11 MiB；成品合计 13,090,064 B ≈ 12.48 MiB）。
 - **首版音频包**已生成：BGM 9 个 MP3 + manifest、SFX 38 个 MP3 + manifest；两路独立校验脚本均通过。
@@ -218,3 +218,23 @@ $env:PYTHONUTF8 = '1'
 | 2026-12-18 | v0.6 | **首日必交项完成（主代理实测复核通过，非代理自报）**：① **Phase 0 (T-01 / F-18)**：`art/phase0_face_mapping.csv`（78,798 B，SHA-256 `a697d45604ec...`）、`art/phase0_face_mapping_summary.json`（1,505 B）、`js-next/data/tables/seed/hero-design-cards.json`（594,329 B，SHA-256 `2ba78a0e292a...`，395/395 单一事实源）、`js-next/packages/shared/src/schemas/hero-design-cards.schema.ts`（10,783 B）全部落地；`verify_phase0.py`（exit 0，395/395，269 唯一 faceId、0 重复组违规、FEMALE 50 / MALE 345、70/70 RED+GOD Cut-in/Sting）与 `@js/shared` `typecheck` + `test`（4 文件 / 75 用例）全绿。② **Phase 1 (T-09 / F-11 + T-10 试点 / F-10)**：`tools_3d/rig_and_animate_blender.py` 升级为标准 **15 骨工作契约**（`Pelvis/Spine/Chest/Neck/Head/UpperArm.L/R/Forearm.L/R/Hand.L/R/Thigh.L/R/Shin.L/R`）、增加网格合法性修复与按品阶参数化面数（3000/4500/6500/8500/10000）及贴图降采样（BLUE/PURPLE 512、GOLD+ 1024，零 2048²）；`hero_zhaoyun` 单将冒烟与 `hero_dianwei` 网格修复过关后，完成 13/13 重绑重导；`verify_phase1_glb.py`（exit 0）确认 13/13 全部 15 骨、`neutral_bone=0`、权重和 `[1.0000,1.0000]`、零权重顶点 0、身高 1.950m、脚底 Y=0.0000、POSITION/贴图全库唯一。本轮未 commit/push。 |
 | 2026-12-18 | v0.7 | **第二波五路 Swarm 全部完成（主代理全量独立复核通过）**：① **Phase 5 音频整改（T-06 + T-08 / F-07, F-08, F-09, F-13, F-17）**：`tools_audio/bgm/synth_bgm.py` 改用 `ffmpeg libmp3lame` + `align_loop_seam()` 写入 LAME `Info` gapless 标签，全部 7 条循环 BGM 解码后首尾 20ms RMS 差压至 `0.14–2.46 dB`（≤3 dB）、边界跳变 `≤0.00898`（≤0.01）、LUFS `-18.19~-18.88`、`verify_bgm.py` 349/349 PASS + `verify_output.py` 38/38 OK；`cues.ts`/`AudioManager.ts` 切到 `sfx_v2`/`bgm_v2`（WebAudio 无缝循环 + 战斗三层 + Cut-in duck -6 dB）与 395 显式 `HERO_AUDIO_PROFILES`，清理损坏/重复/挪用，根 `assets/manifest.json` 补齐 47 条 v2 登记。② **Phase 4 动作库与 395 显式特效（T-04 + T-05 / F-03, F-04）**：新增 `tools_3d/animation_library.py`（8 兵器家族库 + GOLD+/RED/GOD 专属编排），13 将重导后 `verify_phase1_glb.py` 13/13 PASS、`verify_phase4_anim.py` 确认 66 对 GOLD+ `attack` 旋转均值距离 `0.06338–0.18488`（全 >0.05）且 12/12 时长/拍点唯一、`hero_diaochan` 4 条 clip 个人重音 >0.01；`hero-vfx-profiles.ts` 切换为 395/395 全库唯一显式档案、零中文技能名正则。③ **前端防借图与旧模型迁移（F-01/F-02 代码层 + F-16）**：删除 `resolveArtKey`/`FEMALE_HINT_RE`/`artHueRotate`（`apps/client/src` 内 `hue-rotate` 为 0）、删除 `HeroGlbCache` 回退 `hero_main`、`HeroPreview3D.tsx` 迁移至新 15 骨 `hero_*.glb`（旧 3 GLB 引用为 0）。④ **量产工具与质检清单（T-02/T-03 基础设施 + F-17 + Phase 6 预检）**：落地 `generate_heroes_3d.py`、`prepare_cutouts.py`、`verify_2d_assets.py`、`render_qc_frames.py`（`hero_zhaoyun_qc.png` 冒烟过检）、重生成 `models-manifest.json`（`processed=13`, `9,468,184 B`）与 LFS 预检（预检文档 `phase6_lfs_readiness.md` 已在后续 `f78cf98` 落地后清理）。主代理全仓复测：`pnpm -r typecheck` 3/3、`pnpm --filter @js/client test` 14 文件 74 用例、`pnpm --filter @js/client build` 全部退出码 0。本轮未 commit/push。 |
 | 2026-12-18 | v0.8 | **波次三、Phase 6 Git LFS 落地提交与全量 2D 原版参考无人值守量产启动（主控实测复核通过）**：① **Phase 6 工程卫生 & Git LFS（T-11 / F-15 / F-16 终结）**：13/13 核心英雄 5-clip 极限姿态 QC 拼图（`art/qc_renders/hero_*_qc.png`，`1600×764`）齐全；移除 `apps/client/package.json` `prebuild` 并彻底删除 3 个旧无贴图 GLB（磁盘 13/13 `hero_*.glb`）；4 个零引用旧音频目录移出仓库至 `raw_assets/_legacy_audio/`（仅保留 `bgm_v2`/`sfx_v2` 共 47 个 MP3）；完成 Git LFS 配置（`.gitattributes` + `.gitignore` 反排除 `!*.glb/.gltf/.ktx2`）并经负责人批准创建本地提交 **`f78cf98`**（678 files，`git lfs ls-files` 实测 **618 个 LFS 指针**：13 GLB + 47 MP3 + 5 `hero_gen_37` WebP + 553 UI/贴图，`git show HEAD:...hero_main.glb` 验证为标准 LFS 指针；未执行 push/历史重写）。② **手游双轨 2D 规格拍板与本地原版参考生图管线（T-02 / T-07 启动）**：落地 `art-bible.md` v1.5 §0 第 10 条（离线母版 `1024×1536` / `1280×720` PNG 不入包，手游运行时 WebP `680×1024` RED/GOD ≤180 KB、`512×768` BLUE/PURPLE/GOLD ≤120 KB、`256×256` 头像 ≤60 KB、`960×540` RGBA Cut-in ≤160 KB）；部署 `waiNSFWIllustrious_v140.safetensors`（6.46 GB）+ **`IP-Adapter Plus SDXL ViT-H`**（直连 `phase0_face_mapping.csv` 269 名武将原版 `avatars_96/face*.png`），`hero_gen_37`（邓婵玉 ← `face53.png`）经负责人目检对照图 `art/qc_renders/hero_gen_37_ref_compare.png` 与 `verify_2d_assets.py --strict` 双过关后，已启动全量 395 将后台常驻无人值守跑批（`pid=29984`，日志 `tools_2d/batch_2d.log`，`--resume` 逐将落盘，峰值显存 `6.22 GB`）。 |
+
+### v0.9（2026-12-19 11:25 · 165 名将兵器/视角重绘封板 `fe5a830` + Phase 3 GPU/CPU 满载并发启动）
+- **2D 规范兵器与全身 UI 闭环**：完成 165 位核心名将及全部 76 个原背身视角武将的规范重绘（含关羽青龙偃月刀、张飞丈八蛇矛、吕布方天画戟、杨戬三尖两刃刀、齐天大圣金箍棒等 100+ 专属词条，参考图内裁 74% 消除绿框），并补抽清零 4 组 pHash 边界冲突。`art/verify_2d_assets.py --strict` 返回 **`Overall Phase 2 Gate: PASS`**（`395/395` 三阶立绘/头像/母版 PNG、`70/70` RED/GOD Cut-in、`pHash min_dist=12, violations=0`）。
+- **前端全身展示与测试**：`HeroStagePanel.tsx` 改为无裁切 `object-contain` 全身展示台 + 全屏三阶鉴赏灯箱；`@js/shared`（4/75）、`@js/client`（15/76）与 `client build` 全绿，已本地提交至 `main`（**`fe5a830`**，`714` 文件，未 `git push`）。
+- **165 将 2D 审核图板**：16 路 CPU 并行输出 `art/qc_2d_canonical165/`（9 张 T1 网格图 + 6 张 Top-30 旗舰三阶对比图）。
+- **Phase 3 3D 全量并发 Swarm**：GPU 单进程 `generate_heroes_3d.py --resume`（382 剩余武将，女性 GOD/RED 优先）+ 后台 **8 路 CPU Blender 5.3 Turbo 守护**（`run_phase3_cpu_turbo.py`，文件锁防冲突 + 每 15 将自动跑 `models-manifest` / `verify_phase1_glb` / `verify_phase4_anim`）已全速运行。
+
+### v1.0（2026-12-19 · 全量 395 将 3D/动画 100% PASS + 原版特效升级 Pro + 75 章全主线/秘境试炼 + MuMu 真机终验通过）
+- **Phase 3 & Phase 4 全量 395 将 3D 终结**：RTX 3080 Ti GPU 完成剩余 `382/382` 建模与贴图烘焙，16 路 CPU Blender 5.3 Turbo 完成全量 **`395/395`** 15 骨绑骨与 5-clip 动画导出（`rig_fail=0`）。
+  - `verify_phase1_glb.py`：**`395/395 PASS`**（`unique_pos=True | unique_tex=True`，零权重顶点 0，`neutral_bone=0`）。
+  - `verify_phase4_anim.py`（归档 `art/phase4_anim_check.txt`）：**`[PASS] All Phase 4 animation machine gates PASSED!`**（GOLD+ 126 将 7,875 对旋转距离 min/median/max = `0.05176 / 0.09544 / 0.20255`）。
+- **原版动作/特效升级 Pro 与极清黑屏根治**：
+  - 筛选并升级 24 份原版核心战斗特效至 `apps/client/public/assets/vfx/original_pro/*.glb`（2.82 MB），由 `OriginalFxProPlayer.ts` 挂载双层发光/菲涅尔边缘光/动态追踪，并对旗舰必杀放大冲击范围（`1.18x`）与 HDR 辉光（`1.15x`）。
+  - 根治 `ultra`/`balanced` 战斗黑屏：修复 `OriginalFxProPlayer.ts` GLSL 零缩放法线与 `pow()` NaN 污染 `<Bloom mipmapBlur />`，并在 `BattleStage.tsx` 补齐 `EffectComposer` `HalfFloatType` 与 `ACES_FILMIC` 色调映射。
+- **全量原版进度迁移与玩法深化（75 章 / 450 关）**：
+  - `tools_data/migrate_original_progression.py` 从原版 551 张解码表迁齐 70 章主线（含第 3 章《五丈原风云突变》至第 70 章《封印》）+ 5 章可玩秘境试炼（第 71–75 章：《镇妖塔》《地宫探宝》《英雄外传·赤壁》《英雄外传·封神》《无尽幻境》，通关 2-6 解锁），建筑上限扩至 `Lv.30`（武将等级上限 `120`、上阵槽位 `9`）。
+  - `CampaignPanel` 升级 4 篇切换（`三国篇 / 封神篇 / 西游终章 / 秘境试炼` + `当前进度` 跳转），`BattleStage` 按篇章动态切换战场氛围/雾效，`NextUnlockCard` 与 `MorePanel` 接入 15 项原版等级开放里程碑。
+- **全量测试 & 203.7 MB 完整 APK MuMu 真机终验（PASS）**：
+  - `@js/shared`（75/75）、`@js/client typecheck`（0 错）、`@js/client test`（76/76）、`@js/server` campaign/gm 测试（6/6）全绿；打包 395 将 3D + 24 Pro VFX 完整 APK（**`203.7 MB`**）安装至本机 MuMu（`127.0.0.1:16448`）。
+  - 真机实测（`ultra` 画质进入 `71-1 镇妖塔·初层试炼`，`art/qc_mumu_final_realm_battle_1~2.png`）：画面 `mean_rgb=[128.0, 130.1, 120.5]` / `[126.1, 116.5, 104.6]`，黑屏占比 **`0.19%–1.15%`**（彻底归零原 64.8% 黑屏），`hero_*.glb` 3/3 + `original_pro/*.glb` **24/24 全部 `200 OK`**，`failed_reqs=0`、`console_errors=0`、`js_exceptions=0`。

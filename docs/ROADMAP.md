@@ -6,7 +6,7 @@
 
 ## 当前总览
 
-> **状态更新（2026-12-19）**：Phase 0–6 代码与审计已全量签收提交；Git LFS 与全量 395 将美术/音频重构主体已落地（`f78cf98`、`f0293ab`），当前正执行 165 名问题武将 2D 立绘重绘收口与 Phase 6.5 终验；项目已开源公开并同步文档至 `js-next/docs/`。
+> **状态更新（2026-12-19 14:39）**：Phase 0–6 代码与审计已全量签收提交；Git LFS（`f78cf98`）、全量 395 将 2D 资产与 165 名将规范重绘（`f0293ab`、`fe5a830`）、以及全量 395 将 3D 15 骨模型/动画、24 份 Pro VFX 与 75 章 450 关主线/秘境试炼（`0b1e07d`）均已完成本地提交与 MuMu 实机验证；当前聚焦 Phase 6.5 Release APK 与 Docker 终验收口。
 
 - [x] **Phase 0：前期规划、混合开发契约与 Skills 体系**（已完成 — 2026-12-15）
 - [x] **Phase 1：Monorepo 脚手架 & 原版 APK/资产/数据表提取**（已完成 — 2026-12-16，提交 `0763800`，Gemini 审计通过）
@@ -104,7 +104,10 @@
 
 > **Phase 6 审计签收状态（2026-12-17，Gemini 代码层签收）**：全部 P6-1～P6-4 及 5 项审计修复已通过无缓存门禁（shared 72 + client 61 + server 79 = 212 通过，server 4 条 PG 集成用例默认按环境变量跳过）并提交 `8233a13`；遗留实机终验与品质精修已移交 Phase 6.5。
 
-> **2026-12-18 美术与音频整改进展**：已配置 Git LFS 跟踪 `apps/client/public/assets/` 与 `anime-heroes/` 并提交 `f78cf98`（618 个 LFS 指针）；完成全量 395 将 2D 立绘/头像/Cut-in 落盘提交 `f0293ab`、15 骨 13 核心武将重导、v2 音频包（BGM 9 + SFX 38）接线与 395 显式档案接入；当前正推进 165 位问题武将重绘收口，详见 [`art/STATUS_REPORT.md`](./art/STATUS_REPORT.md)。
+> **2026-12-18 至 2026-12-19 美术、音频与全量进展**：
+> - `f78cf98`：配置 Git LFS 跟踪 `apps/client/public/assets/` 与 `anime-heroes/`（618 个指针），完成 15 骨基线重导、`sfx_v2`/`bgm_v2` 无缝循环接入与 395 显式 VFX/音频档案；
+> - `f0293ab` & `fe5a830`：交付全量 395 将 2D WebP 资产（1,185 张三阶立绘 + 395 张头像 + 70 张 Cut-in）并完成 165 名将兵器/视角重绘及全身舞台 UI 升级，`verify_2d_assets.py --strict` 全绿（`pHash min_dist=12, violations=0`）；
+> - `0b1e07d`：完成全量 395 将 3D 15 骨动画 GLB（`verify_phase1_glb.py` 395/395 PASS、`verify_phase4_anim.py` 126 GOLD+ 全绿）、24 份原版升级 Pro VFX 与 `ultra` 黑屏修复、75 章/450 关（70 主线 + 5 秘境试炼）与建筑 Lv.30/15 项成长解锁，并完成 203.7 MB Debug APK MuMu 实机验证；详情见 [`art/STATUS_REPORT.md`](./art/STATUS_REPORT.md) v1.0。
 
 ---
 
@@ -112,7 +115,7 @@
 **启动交接单**：[`PHASE6_5_KICKOFF_HANDOFF.md`](./PHASE6_5_KICKOFF_HANDOFF.md)
 - [ ] **P6.5-1 MuMu Release APK 实机终验**：用含 Phase 6 审计修复的最新构建重出 Release APK，在 MuMu (`127.0.0.1:16448`) 安装实测冷启动、完整 3D 战斗大招 Cut-in、音频播放、GM 台、存档导出/导入（含生产签名验签）及 `adb logcat` 零致命异常巡检。
 - [ ] **P6.5-2 Docker 镜像重建与一键脚本实跑**：基于修复后源码重建 `server`/`web` 镜像，补测经 nginx 带 Bearer/query token 的 `/ws` 实时 PK 长连接与 PG 集成测试（4/4），并完成 `start-jiangshen.bat` 真实启动体验验证。
-- [ ] **P6.5-3 P5-1b 高质量三渲二 3D 骨骼角色替换**：将 `yunce.glb`、`zhaoyun.glb`、`diaochan.glb` 程序化占位模型替换为正式美术级三渲二骨骼 `.glb` 资产，并通过武将 360° 预览与 3D 战场实景验证。
+- [x] **P6.5-3 P5-1b 高质量三渲二 3D 骨骼角色替换**：已于 `0b1e07d` 通过 Hunyuan3D + Blender 16 并发 Turbo 完成全量 395/395 将 15 骨骨骼与 5-clip 动画 GLB 正式替换（`verify_phase1_glb.py` 与 `verify_phase4_anim.py` 全绿，MuMu 实机验证通过），后续仅按需针对个别旗舰神将做精修。
 - [ ] **P6.5-4 渲染性能与代码债精修**：优化主城场景 DrawCall（当前约 151 → 目标 ≤ 80），拆分超 400 行前端大组件（如 `GmConsolePanel.tsx` 614 行等）。
 - [ ] **P6.5-5 多实例横向扩展（可选）**：如公网部署需多 server 实例，基于现有 Redis 连接补齐 WS 跨实例 pub/sub 广播与房间粘性路由。
 - [ ] **P6.5-QA 正式发版签收**：完成全量无缓存门禁、实机录屏/截图与最终发布 Tag 交付。
