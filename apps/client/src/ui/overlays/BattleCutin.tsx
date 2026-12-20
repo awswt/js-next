@@ -6,6 +6,7 @@ import {
   getHeroCutinUrl,
   getWeaponFamilyLabel,
 } from '../../assets/hero-visuals';
+import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
 
 export interface BattleCutinProps {
   action: TurnActionFrame | null;
@@ -17,11 +18,12 @@ export interface BattleCutinProps {
  * 绝技奥义斜切特写横带（当代二次元手游风格：窄斜带闪现，不遮死全屏 3D 特效）。
  */
 export function BattleCutin({ action, templateByUnitId, frameKey }: BattleCutinProps): ReactElement | null {
+  const heroGender = useHeroGenderStore((state) => state.gender);
   if (!action || action.actionType !== 'ULTIMATE_SKILL') return null;
   const templateId = templateByUnitId[action.actorId] ?? 'hero_main';
   const entry = getHeroCatalogEntry(templateId);
   const theme = getFactionTheme(entry.faction);
-  const cutinUrl = getHeroCutinUrl(entry.templateId);
+  const cutinUrl = getHeroCutinUrl(resolveHeroVisualId(entry.templateId, heroGender));
   const skillName = action.skillName ?? '无双绝技';
 
   return (

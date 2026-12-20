@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
   "source": "raw_assets/original_motion_fx_baked (Pro-upgraded with HDR Bloom + UV Flow + Fresnel + Dissolve)",
-  "glbCount": 24,
-  "totalBytes": 2954760,
+  "glbCount": 34,
+  "totalBytes": 5618148,
   "normal": {
     "slash_arc": {
       "fxId": "xiahou_slash__xiahou_slash",
@@ -275,6 +275,108 @@
       "sparkBoost": 35
     }
   },
+  "heroSignatures": {
+    "shenguanyu_cleave": {
+      "fxId": "shenguanyu_hit2__shenguanyu_hit2",
+      "glbUrl": "/assets/vfx/original_pro/shenguanyu_hit2__shenguanyu_hit2.glb",
+      "durationSec": 1.333,
+      "targetRadius": 4.6,
+      "yOffset": 0.75,
+      "hdrBoost": 2.75,
+      "flowSpeed": 1.65,
+      "sparkBoost": 39
+    },
+    "nezha_ring": {
+      "fxId": "nezha2_bqhit__nezha2_bqhit",
+      "glbUrl": "/assets/vfx/original_pro/nezha2_bqhit__nezha2_bqhit.glb",
+      "durationSec": 3.0,
+      "targetRadius": 4.4,
+      "yOffset": 0.85,
+      "hdrBoost": 2.7,
+      "flowSpeed": 1.85,
+      "sparkBoost": 42
+    },
+    "qiankun_ring": {
+      "fxId": "qiankunquan_do__qiankunquan_do",
+      "glbUrl": "/assets/vfx/original_pro/qiankunquan_do__qiankunquan_do.glb",
+      "durationSec": 2.5,
+      "targetRadius": 4.5,
+      "yOffset": 0.85,
+      "hdrBoost": 2.65,
+      "flowSpeed": 1.75,
+      "sparkBoost": 42
+    },
+    "taishan_crush": {
+      "fxId": "taishanyading__taishanyading",
+      "glbUrl": "/assets/vfx/original_pro/taishanyading__taishanyading.glb",
+      "durationSec": 3.75,
+      "targetRadius": 4.8,
+      "yOffset": 0.55,
+      "hdrBoost": 2.8,
+      "flowSpeed": 1.4,
+      "sparkBoost": 39
+    },
+    "luori_strike": {
+      "fxId": "luori_hit__luori_hit",
+      "glbUrl": "/assets/vfx/original_pro/luori_hit__luori_hit.glb",
+      "durationSec": 4.5,
+      "targetRadius": 4.3,
+      "yOffset": 0.95,
+      "hdrBoost": 2.6,
+      "flowSpeed": 1.9,
+      "sparkBoost": 42
+    },
+    "great_impact": {
+      "fxId": "hit_impact_great__hit_impact_great",
+      "glbUrl": "/assets/vfx/original_pro/hit_impact_great__hit_impact_great.glb",
+      "durationSec": 10.0,
+      "targetRadius": 4.2,
+      "yOffset": 0.65,
+      "hdrBoost": 2.7,
+      "flowSpeed": 1.5,
+      "sparkBoost": 54
+    },
+    "tianjue_art": {
+      "fxId": "tianjueshu__tianjueshu",
+      "glbUrl": "/assets/vfx/original_pro/tianjueshu__tianjueshu.glb",
+      "durationSec": 1.5,
+      "targetRadius": 4.5,
+      "yOffset": 0.6,
+      "hdrBoost": 2.65,
+      "flowSpeed": 1.55,
+      "sparkBoost": 42
+    },
+    "wuse_crimson": {
+      "fxId": "wuseshengshi_hong__wuseshengshi_hong",
+      "glbUrl": "/assets/vfx/original_pro/wuseshengshi_hong__wuseshengshi_hong.glb",
+      "durationSec": 1.133,
+      "targetRadius": 4.5,
+      "yOffset": 0.6,
+      "hdrBoost": 2.6,
+      "flowSpeed": 1.35,
+      "sparkBoost": 42
+    },
+    "zhujiao_lkp": {
+      "fxId": "zhujiao_lkp__zhujiao_lkp",
+      "glbUrl": "/assets/vfx/original_pro/zhujiao_lkp__zhujiao_lkp.glb",
+      "durationSec": 1.25,
+      "targetRadius": 4.3,
+      "yOffset": 0.75,
+      "hdrBoost": 2.65,
+      "flowSpeed": 1.7,
+      "sparkBoost": 48
+    },
+    "zhujiao_plz": {
+      "fxId": "zhujiao_plz__zhujiao_plz",
+      "glbUrl": "/assets/vfx/original_pro/zhujiao_plz__zhujiao_plz.glb",
+      "durationSec": 1.833,
+      "targetRadius": 4.4,
+      "yOffset": 0.8,
+      "hdrBoost": 2.7,
+      "flowSpeed": 1.8,
+      "sparkBoost": 42
+    }
+  },
   "preloadUrls": [
     "/assets/vfx/original_pro/5secast_01__5secast_01.glb",
     "/assets/vfx/original_pro/5sehit_01__5sehit_01.glb",
@@ -283,22 +385,32 @@
     "/assets/vfx/original_pro/allstart_cast__allstart_cast.glb",
     "/assets/vfx/original_pro/fabaofengbao_2__fabaofengbao_2.glb",
     "/assets/vfx/original_pro/hit_arrow_point__hit_arrow_point.glb",
+    "/assets/vfx/original_pro/hit_impact_great__hit_impact_great.glb",
     "/assets/vfx/original_pro/hundun_act02cast__hundun_act02cast.glb",
     "/assets/vfx/original_pro/huolongbiao__huolongbiao.glb",
     "/assets/vfx/original_pro/judujianyu__judujianyu.glb",
     "/assets/vfx/original_pro/leiguangdianshan_hit__leiguangdianshan_hit.glb",
     "/assets/vfx/original_pro/leiguangdianshan_hit__light_di.glb",
+    "/assets/vfx/original_pro/luori_hit__luori_hit.glb",
     "/assets/vfx/original_pro/luyafeidao_hit__luyafeidao_hit.glb",
     "/assets/vfx/original_pro/mingyue_dazhao__mingyue_dazhao.glb",
+    "/assets/vfx/original_pro/nezha2_bqhit__nezha2_bqhit.glb",
+    "/assets/vfx/original_pro/qiankunquan_do__qiankunquan_do.glb",
     "/assets/vfx/original_pro/qiongxiao_cast__qiongxiao_cast.glb",
     "/assets/vfx/original_pro/qiongxiao_hit02__qiongxiao_hit02.glb",
+    "/assets/vfx/original_pro/shenguanyu_hit2__shenguanyu_hit2.glb",
     "/assets/vfx/original_pro/shenyangjian_acc2hit__shenyangjian_acc2hit.glb",
     "/assets/vfx/original_pro/swordman_9zhuan__swordman_9zhuan.glb",
+    "/assets/vfx/original_pro/taishanyading__taishanyading.glb",
+    "/assets/vfx/original_pro/tianjueshu__tianjueshu.glb",
     "/assets/vfx/original_pro/wuliehongding__light_di.glb",
+    "/assets/vfx/original_pro/wuseshengshi_hong__wuseshengshi_hong.glb",
     "/assets/vfx/original_pro/wuxingfengjin__wuxingfengjin.glb",
     "/assets/vfx/original_pro/xiahou_slash__xiahou_slash.glb",
     "/assets/vfx/original_pro/zhao_drbufflv3__zhao_drbufflv3.glb",
     "/assets/vfx/original_pro/zhaoyun_qiang__zhaoyun_qiang.glb",
-    "/assets/vfx/original_pro/zhujiao_icelinehit__zhujiao_icelinehit.glb"
+    "/assets/vfx/original_pro/zhujiao_icelinehit__zhujiao_icelinehit.glb",
+    "/assets/vfx/original_pro/zhujiao_lkp__zhujiao_lkp.glb",
+    "/assets/vfx/original_pro/zhujiao_plz__zhujiao_plz.glb"
   ]
 }

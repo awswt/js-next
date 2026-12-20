@@ -148,8 +148,10 @@ export function buildGmEquipment(
 ): Record<EquipmentSlot, { itemId: string; enhanceLevel: number }> {
   const result = {} as Record<EquipmentSlot, { itemId: string; enhanceLevel: number }>;
   for (const slot of EQUIPMENT_SLOTS) {
-    const candidates = tables.items
-      .filter((item) => item.category === 'EQUIPMENT' && item.slot === slot)
+    const slotItems = tables.items.filter((item) => item.category === 'EQUIPMENT' && item.slot === slot);
+    const coreSlotItems = slotItems.filter((item) => !item.id.startsWith('item_orig_'));
+    const pool = coreSlotItems.length > 0 ? coreSlotItems : slotItems;
+    const candidates = pool
       .sort((a, b) => {
         const qualityDiff = QUALITIES.indexOf(b.quality) - QUALITIES.indexOf(a.quality);
         if (qualityDiff !== 0) return qualityDiff;

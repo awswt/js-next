@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpCircle, BookOpen, Box, ChevronUp } from 'lucide-react';
-import { computeHeroCombatPower, type CodexResponse, type HeroState } from '@js/shared';
+import { ArrowUpCircle, BookOpen, ChevronUp } from 'lucide-react';
+import {
+  computeHeroCombatPower,
+  type CodexResponse,
+  type HeroState,
+} from '@js/shared';
 import { usePlayerStore } from '../../stores/player-store';
+import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
 import { useUiStore } from '../../stores/ui-store';
 import { phase5Api } from '../../net/phase5-api';
 import { formatNumber, formatRewards } from '../../lib/format';
-import { HERO_CLASS_LABELS, getHeroPortraitUrlForTier, getUnlockedAscensionTier } from '../../assets/hero-visuals';
+import { HERO_CLASS_LABELS, getUnlockedAscensionTier } from '../../assets/hero-visuals';
 import {
   AffixChips,
   HeroAvatar,
@@ -19,12 +24,13 @@ import {
   qualityTone,
 } from '../phase5/kit';
 import type { P5Tab } from '../phase5/kit';
-import { HeroPreview3D } from '../phase5/HeroPreview3D';
+import { HeroVisualSlot } from '../visual/HeroVisualSlot';
+import { HeroModelGallery } from '../visual/HeroModelGallery';
 
 const TABS: readonly P5Tab[] = [
   { key: 'roster', label: '武将养成' },
   { key: 'codex', label: '将谱图鉴' },
-  { key: 'model', label: '3D 形象' },
+  { key: 'model', label: '形象品鉴' },
 ];
 
 const STAT_ROWS: ReadonlyArray<{ key: keyof HeroState['stats']; label: string }> = [
@@ -44,6 +50,7 @@ export function RosterPanel() {
   const heroes = usePlayerStore((state) => state.snapshot?.heroes ?? EMPTY_HEROES);
   const formation = usePlayerStore((state) => state.snapshot?.formation ?? EMPTY_FORMATION);
   const player = usePlayerStore((state) => state.snapshot?.player ?? null);
+  const heroGender = useHeroGenderStore((state) => state.gender);
   const [tab, setTab] = useState('roster');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -174,39 +181,13 @@ export function RosterPanel() {
               <div className="space-y-3">
                 <P5Card className="flex flex-col gap-4 sm:flex-row">
                   <div className="relative mx-auto h-56 w-44 shrink-0 overflow-hidden rounded-2xl border border-gold-300/30 bg-[radial-gradient(circle_at_50%_25%,rgba(92,110,220,0.45),rgba(10,16,32,0.95))] sm:mx-0">
-                    {(() => {
-                      const selectedPortrait = getHeroPortraitUrlForTier(
-                        selected.templateId,
-                        getUnlockedAscensionTier(selected.star),
-                      );
-                      return selectedPortrait ? (
-                        <img
-                          src={selectedPortrait}
-                          alt={selected.name}
-                          className="h-full w-full object-cover object-top"
-                          onError={(event) => {
-                            const img = event.currentTarget;
-                            img.onerror = null;
-                            const t1 = getHeroPortraitUrlForTier(selected.templateId, 1);
-                            if (t1 && img.src !== t1) {
-                              img.src = t1;
-                            } else {
-                              img.style.display = 'none';
-                            }
-                          }}
-                        />
-                      ) : (
-                        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 pb-8 text-center">
-                          <div className="flex h-16 w-16 items-center justify-center rounded-full border border-gold-300/50 bg-ink-900/80 font-display text-2xl font-black text-gold-200">
-                            {selected.name.slice(0, 1)}
-                          </div>
-                          <span className="text-xs font-bold text-mist-100">{selected.name}</span>
-                          <span className="rounded-full border border-gold-300/35 bg-gold-300/12 px-2 py-0.5 text-[10px] font-bold text-gold-200">
-                            立绘排产中
-                          </span>
-                        </div>
-                      );
-                    })()}
+                    <HeroVisualSlot
+                      key={`${resolveHeroVisualId(selected.templateId, heroGender)}-roster`}
+                      heroId={resolveHeroVisualId(selected.templateId, heroGender)}
+                      surface="roster"
+                      tier={`tier${getUnlockedAscensionTier(selected.star)}` as 'tier1' | 'tier2' | 'tier3'}
+                      alt={selected.name}
+                    />
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink-900 to-transparent px-3 pb-2 pt-8 text-center text-xs text-gold-100">
                       {selected.title}
                     </div>
@@ -304,13 +285,16 @@ export function RosterPanel() {
                 )}
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {codex.fragments
-                  .filter((fragment) => fragment.quantity > 0)
-                  .map((fragment) => (
-                    <P5Chip key={fragment.templateId}>
-                      {fragment.templateId} 碎片 ×{fragment.quantity}
-                    </P5Chip>
-                  ))}
+                {(() => {
+                  const nameByTemplateId = new Map(codex.entries.map((entry) => [entry.templateId, entry.name]));
+                  return codex.fragments
+                    .filter((fragment) => fragment.quantity > 0)
+                    .map((fragment) => (
+                      <P5Chip key={fragment.templateId}>
+                        {nameByTemplateId.get(fragment.templateId) ?? fragment.templateId} 碎片 ×{fragment.quantity}
+                      </P5Chip>
+                    ));
+                })()}
               </div>
             </P5Card>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -348,39 +332,7 @@ export function RosterPanel() {
       ) : null}
 
       {tab === 'model' ? (
-        sortedHeroes.length === 0 ? (
-          <P5Empty>拥有武将后可在此 360° 品鉴三渲二 3D 形象。</P5Empty>
-        ) : (
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_260px]">
-            <div className="relative h-[52vh] min-h-[320px] overflow-hidden rounded-2xl border border-gold-300/25 bg-[radial-gradient(circle_at_50%_30%,rgba(60,80,160,0.6),rgba(8,12,24,0.98))]">
-              <HeroPreview3D hero={selected} />
-              <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5 text-[11px] text-gold-100">
-                <Box size={13} aria-hidden="true" /> 拖拽 360° 旋转 · 双指/滚轮缩放
-              </div>
-            </div>
-            <div className="space-y-2">
-              <div className="text-xs font-semibold text-gold-200">首批三渲二骨骼角色：云策 / 赵云 / 貂蝉</div>
-              <p className="text-[11px] leading-relaxed text-mist-300">
-                角色模型为带骨骼与待机/挥击动画的 GLB（卡通渐变着色 + 轮廓光），自动播放骨架动画；切换武将即可预览其对应形象，未收录的武将回退展示默认造型。
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {sortedHeroes.map((hero) => (
-                  <button
-                    key={hero.id}
-                    type="button"
-                    onClick={() => setSelectedId(hero.id)}
-                    className={`flex items-center gap-2 rounded-xl border p-1.5 text-left text-xs ${
-                      selected?.id === hero.id ? 'border-gold-300/60 bg-gold-300/10' : 'border-white/10 bg-ink-900/50'
-                    }`}
-                  >
-                    <HeroAvatar templateId={hero.templateId} star={hero.star} size="sm" />
-                    <span className="truncate font-semibold">{hero.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )
+        <HeroModelGallery heroes={heroes} />
       ) : null}
     </P5Shell>
   );

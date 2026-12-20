@@ -1,9 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getFactionTheme, getHeroAvatarUrl, getHeroCatalogEntry } from '../../../assets/hero-visuals';
+import { resolveHeroVisualId, useHeroGenderStore } from '../../../stores/hero-gender-store';
 
 export function HeroAvatar({ templateId, size = 56 }: { templateId: string; size?: number }) {
+  const heroGender = useHeroGenderStore((state) => state.gender);
+  const visualTemplateId = resolveHeroVisualId(templateId, heroGender);
   const [failed, setFailed] = useState(false);
-  const src = failed ? null : getHeroAvatarUrl(templateId);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [visualTemplateId]);
+
+  const src = failed ? null : getHeroAvatarUrl(visualTemplateId);
   if (!src) {
     const entry = getHeroCatalogEntry(templateId);
     const theme = getFactionTheme(entry.faction);

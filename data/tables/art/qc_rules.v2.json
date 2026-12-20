@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "qc-rules.v2",
+  "version": "0.2.0",
+  "status": "initial-proposal-pending-pilot-calibration",
+  "updatedAt": "2026-12-20T02:20:00+08:00",
+  "decisions": ["D-01", "D-02", "D-03", "D-04", "D-05", "D-06", "D-07", "D-08"],
+  "calibrationSet": {
+    "path": "art/qc/calibration_v0_2/manifest.json",
+    "minPositives": 3,
+    "minNegatives": 15,
+    "maxFalseAutoPassNegatives": 0
+  },
+  "portrait2d": {
+    "G0_fileContract": {
+      "hardFail": true,
+      "minWidth": 768,
+      "minHeight": 1024,
+      "allowedFormats": ["png", "webp"],
+      "requireUniqueShaAcrossTiers": true,
+      "minSharpnessLaplacianVar": 25.0,
+      "requireAlphaForCore": false
+    },
+    "G1_identity": {
+      "hardFail": true,
+      "minFaceEmbeddingCosine": 0.85,
+      "maxPaletteDeltaE2000": 8.0
+    },
+    "G2_tierDiff": {
+      "hardFail": true,
+      "stripVfxBeforeCompare": true,
+      "minAxesPassedAdjacent": 2,
+      "requireD2OutfitStructure": true,
+      "D1_poseKeypointDeltaPct": 2.5,
+      "D2_torsoSilhouetteMaxIoU": 0.90,
+      "D2_minStructuralDiffRatio": 0.12,
+      "D3_headwearSilhouetteMinDiffRatio": 0.08,
+      "D4_accessoryHullMinDiffRatio": 0.05,
+      "rejectVfxOnly": true
+    },
+    "G3_progression": {
+      "hardFail": false,
+      "routeOnWarn": "HUMAN_REVIEW",
+      "minVlmRubricScore": 3.5
+    },
+    "G4_anatomyAndMatting": {
+      "hardFail": true,
+      "maxBorderHaloRatio": 0.18,
+      "maxInternalHoleRatio": 0.005
+    },
+    "G5_dedup": {
+      "hardFail": true,
+      "minPhashHammingDistance": 11,
+      "maxEmbeddingCosineCrossHero": 0.97
+    }
+  },
+  "live2d": {
+    "G0_layerIntegrity": {
+      "hardFail": true,
+      "minStaticSsim": 0.96,
+      "maxBodyHolePixels": 0,
+      "maxAtlasDim": 2048,
+      "maxDeformTriangles": 15000,
+      "rejectRigidShared": true
+    },
+    "G1_motionFidelity": {
+      "hardFail": true,
+      "recordSeconds": 5,
+      "maxAllLayerIdenticalTransformFrames": 0,
+      "requireBlinkCycle": true,
+      "blinkDurationMsRange": [90, 220],
+      "requireGazeFollow": true,
+      "minGazeDirectionsPassed": 6,
+      "requireSecondaryLagMsRange": [50, 240],
+      "requireIndependentBackgroundMotion": true
+    }
+  },
+  "model3d": {
+    "G0_topologyAndBudget": {
+      "hardFail": true,
+      "allowNonManifold": false,
+      "requireNormalizedWeights": true,
+      "weightSumTolerance": 0.02,
+      "battleBudget": {
+        "maxTriangles": 12000,
+        "maxTextureSize": 1024,
+        "expectedBones": 15
+      },
+      "flagshipPilotBudget": {
+        "maxTriangles": 28000,
+        "maxTextureSize": 2048,
+        "expectedBones": 23,
+        "minMorphTargets": 8
+      },
+      "requiredActions": ["idle", "attack", "hit", "ultimate", "die"],
+      "optionalShowcaseAction": "showcase_idle"
+    }
+  }
+}

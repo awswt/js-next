@@ -54,6 +54,13 @@ export function initNativeShell(): () => void {
       return;
     }
 
+    // 1.5) 右侧玩法抽屉已展开时优先收起抽屉，不直接触发退出确认。
+    if (ui.gameplayMenuOpen) {
+      lastBackAt = 0;
+      ui.setGameplayMenuOpen(false);
+      return;
+    }
+
     // 2) 观战回放（App.tsx 中独立于 activeScene 的 z-[70] 覆盖层）：先结束观战。
     const spectate = useSpectateStore.getState();
     if (spectate.session !== null) {

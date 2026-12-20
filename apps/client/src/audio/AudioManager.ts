@@ -9,6 +9,7 @@
  */
 import { Howl, Howler } from 'howler';
 import { resolveAssetUrl } from '../net/endpoints';
+import { getClassicBgmUrl, type ClassicBgmKey } from '../lib/p7-assets';
 import {
   clampVolume,
   loadAudioSettings,
@@ -508,6 +509,11 @@ class AudioManager {
 
   toggleMuted(): void {
     this.setMuted(!this.settings.muted);
+  }
+
+  /** 获取原版怀旧经典 BGM URL（接入 P7 资产解析器）。 */
+  getClassicBgmTrackUrl(track: ClassicBgmKey): string {
+    return getClassicBgmUrl(track);
   }
 
   private updateSettings(next: AudioSettings): void {

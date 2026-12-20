@@ -25,6 +25,7 @@
 - **2026-12-15（实施计划审计定稿）**：锁定九宫格 `rank`/`lane` 命名、P1-1 `@libsql/client` 冒烟校验、PVP 20 回合超时裁决链，同步写入 `ARCHITECTURE.md`（早期详案 `IMPLEMENTATION_PLAN.md` 已在 Phase 6 完成后清理）。
 - **2026-12-18（美术音频全量整改与 Git LFS 裁决）**：创意总监与负责人拍板全量 395 将分档投入（BLUE/PURPLE 可复用共享库+个人化变体，GOLD 待机+绝技专属，RED/GOD 五条全专属）、强制标准 15 骨、原版参考升级重构禁直接入包、手游双轨 2D 规格，并采用 Git LFS 跟踪生产衍生资产（`apps/client/public/assets/` 与 `anime-heroes/`）。
 - **2026-12-19（仓库开源公开与文档整理）**：GitHub 仓库 `awswt/js-next` 转为 Public 开源；清理 Phase 2–6 已完成历史交接单与过期预研文档，将工程、策划、美术与音频文档统一同步至 `js-next/docs/` 并补齐 `LICENSE`（MIT）与开源社区指南；原版逆向提取产物（`raw_assets/`、`data/tables/extracted/`）仍严格隔离不入库。
+- **2026-12-19（武将视觉资产管线落地）**：确立「美术工坊离线生产 → 审核通过后导出运行包 → `js-next` 导入器校验投放并生成唯一索引 → 客户端按外置策略选型、缺席自动降级」边界；插件新增 `builtin_runtime_bundle`，真实走通 `hero_gen_1208@rev-6ba12d222ca0` 的 2D/3D 运行包导出与导入；Live2D 真实渲染适配器尚未接入（当前可缺席并降级，见 `art/hero-visual-pipeline.md`）。
 
 ## 里程碑进度
 - **Phase 0（前期文档与规划）**：已完成（2026-12-15）。
@@ -45,3 +46,4 @@
   - 提交 `f0293ab` & `fe5a830`：全量 395 将 2D WebP 资产（1,185 张三阶立绘 + 395 头像 + 70 Cut-in）与 165 名将规范兵器/视角重绘及全身 `HeroStagePanel` 落地，`verify_2d_assets.py --strict` 通过（`pHash min_dist=12, violations=0`）；DSH 在本地 `raw_assets/original_motion_fx_baked/` 完成 3,533 个原版参考 GLB / 4,347 个 FBX 烘焙（仅本地参考，不入库）；
   - 提交 `0b1e07d`：全量 395/395 武将 15 骨 5-clip 动画 GLB 交付与机检双 PASS（`verify_phase1_glb.py` 395/395、`verify_phase4_anim.py` 126 GOLD+ 7,875 对全绿）；升级 24 份原版 Pro VFX（`OriginalFxProPlayer.ts` + NaN-safe Bloom 黑屏根治）；从原版解码表迁齐 70 章主线 + 5 章秘境试炼（75 章 / 450 关、建筑 Lv.30、上阵 9 人、15 项成长解锁）；203.7 MB 完整 Debug APK 已通过 MuMu 真机终验（`art/STATUS_REPORT.md` v1.0、`art/audits/AUDIT_2026-12-18_美术音频资产独立审计.md` v1.9）。
   - 文档开源同步：已提交 `25f421f`，清理 Phase 2–6 历史交接单及过期预研文档，补充 MIT `LICENSE` 与开源指南并将全部非逆向资产文档收录至 `js-next/docs/`。
+- **2026-12-19（视觉资产管线补强，待 Gemini 审计）**：新增美术工坊运行包导出器与项目配置、共享 Zod 契约、`tools/art-ingest` 导入器及单测、客户端索引/选型/可缺席 Live2D 宿主/GLB 缓存接入；补齐战斗特效缺席容错（`VfxIsolationBoundary` 仅隔离特效子树、`BattleVfxLayer` 帧更新熔断、`OriginalFxProPlayer` 缺包/解析/同步加载异常安全跳过，`vfx-resilience.test.ts` 3 项回归）；`hero_gen_1208` 实测导出导入通过，`typecheck`/`test`（客户端 22 文件 118 项）/`build` 全绿。

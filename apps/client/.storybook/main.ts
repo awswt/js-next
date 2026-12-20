@@ -18,4 +18,28 @@ export default defineMain({
   ],
   framework: getAbsolutePath('@storybook/react-vite'),
   docs: { defaultName: '说明文档' },
+  async viteFinal(config) {
+    // 避免监听构建产物、Android 工程与编辑器原子保存产生的临时目录：
+    // 既减少无意义的整页刷新，也规避 Windows 上临时文件被占用导致的 EBUSY watcher 崩溃。
+    const ignoredByUs = [
+      '**/storybook-static/**',
+      '**/android/**',
+      '**/dist/**',
+      '**/*.tmp',
+      '**/*.tmpdir/**',
+      '**/.~*',
+    ];
+    const existing = config.server?.watch?.ignored;
+    const existingList = existing == null ? [] : Array.isArray(existing) ? existing : [existing];
+    return {
+      ...config,
+      server: {
+        ...config.server,
+        watch: {
+          ...config.server?.watch,
+          ignored: [...existingList, ...ignoredByUs],
+        },
+      },
+    };
+  },
 });

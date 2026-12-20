@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "surfaces": {
+    "stage": ["live2d", "portrait2d", "model3d"],
+    "roster": ["portrait2d", "live2d", "model3d"],
+    "battle": ["model3d", "live2d", "portrait2d"],
+    "portrait": ["portrait2d", "live2d", "model3d"],
+    "model": ["model3d", "live2d", "portrait2d"]
+  }
+}

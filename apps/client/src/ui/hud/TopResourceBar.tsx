@@ -5,13 +5,12 @@ import { RESOURCE_KEYS, RESOURCE_LABELS } from '@js/shared';
 import type { ResourceKey } from '@js/shared';
 import { getHeroAvatarUrl } from '../../assets/hero-visuals';
 import { useAuthStore } from '../../stores/auth-store';
+import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { formatCompactNumber, formatNumber } from '../../lib/format';
 import { RESOURCE_ICONS, RESOURCE_TONES } from '../lib/resource-visuals';
 import { FOCUS_RING } from '../lib/styles';
-
-const MAIN_HERO_AVATAR = getHeroAvatarUrl('hero_main');
 
 function ResourceCell({
   resourceKey,
@@ -82,8 +81,20 @@ export function TopResourceBar({ className = '' }: { className?: string }) {
   const player = usePlayerStore((state) => state.snapshot?.player ?? null);
   const playerStatus = usePlayerStore((state) => state.status);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const heroGender = useHeroGenderStore((state) => state.gender);
+  const syncGender = useHeroGenderStore((state) => state.syncFromServer);
   const openModal = useUiStore((state) => state.openModal);
   const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    if (isAuthenticated) void syncGender();
+  }, [isAuthenticated, syncGender]);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [heroGender]);
+
+  const mainHeroAvatar = getHeroAvatarUrl(resolveHeroVisualId('hero_main', heroGender));
 
   const syncing =
     isAuthenticated && !player && (playerStatus === 'idle' || playerStatus === 'loading');
@@ -110,9 +121,9 @@ export function TopResourceBar({ className = '' }: { className?: string }) {
         className={`game-glass pointer-events-auto flex h-8 shrink-0 items-center gap-1.5 rounded-lg py-0.5 pl-1 pr-2 text-left transition-[border-color,transform] duration-150 hover:border-gold-200/70 active:scale-[0.97] sm:h-9 sm:pr-2.5 ${FOCUS_RING}`}
       >
         <span className="relative flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-md border border-gold-300/80 bg-ink-800 text-gold-200 sm:h-7 sm:w-7">
-          {!avatarFailed && MAIN_HERO_AVATAR ? (
+          {!avatarFailed && mainHeroAvatar ? (
             <img
-              src={MAIN_HERO_AVATAR}
+              src={mainHeroAvatar}
               alt=""
               draggable={false}
               onError={() => setAvatarFailed(true)}

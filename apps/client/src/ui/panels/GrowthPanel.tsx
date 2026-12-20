@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { z } from 'zod';
 import type { Affix, AmuletInstanceState, CatalogResponse } from '@js/shared';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { phase5Api } from '../../net/phase5-api';
+import { apiRequest } from '../../net/http';
 import { formatNumber } from '../../lib/format';
 import { AffixChips, HeroAvatar, P5Button, P5Card, P5Chip, P5Empty, P5Loading, P5Shell, qualityLabel, qualityTone } from '../phase5/kit';
 import type { P5Tab } from '../phase5/kit';
@@ -12,7 +14,28 @@ const TABS: readonly P5Tab[] = [
   { key: 'amulet', label: '护符' },
   { key: 'fairy', label: '灵兽' },
   { key: 'tech', label: '科技树' },
+  { key: 'progression', label: '兵书·升阶·星盘' },
 ];
+
+const ProgressionResponseSchema = z.object({
+  summary: z.object({
+    books: z.number(),
+    shengjieTemplates: z.number(),
+    shengjieResonances: z.number(),
+    shengjieUpgradeRows: z.number(),
+    divineTrees: z.number(),
+    divineStars: z.number(),
+  }),
+  books: z.array(z.object({ id: z.string(), origId: z.number(), bonusValue: z.number(), unlockLevel: z.number(), generalLimit: z.number() })),
+  shengjie: z.object({
+    resonances: z.array(z.object({ id: z.string(), shengjieLevel: z.number(), needCount: z.number(), statType: z.string(), bonusValue: z.number() })),
+  }),
+  divineStarBoard: z.object({
+    trees: z.array(z.object({ id: z.string(), treeId: z.number(), startId: z.number(), maxId: z.number(), icon: z.string() })),
+    stars: z.array(z.object({ id: z.string(), spec: z.string(), param: z.number(), skillPointCost: z.number(), powerValue: z.number() })),
+  }),
+});
+type ProgressionData = z.infer<typeof ProgressionResponseSchema>;
 
 interface SpiritDef {
   id: string;
@@ -42,12 +65,24 @@ export function GrowthPanel() {
   const [fairy, setFairy] = useState<{ fairyId: string | null; unlockedIds: string[] } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [selectedAmuletHero, setSelectedAmuletHero] = useState<string | null>(snapshot?.heroes[0]?.id ?? null);
+  const [techCategory, setTechCategory] = useState<string>('ALL');
+  const [selectedConstellation, setSelectedConstellation] = useState<string>('ALL');
+  const [progression, setProgression] = useState<ProgressionData | null>(null);
+  const [progressionError, setProgressionError] = useState(false);
+  const [progressionRetryTick, setProgressionRetryTick] = useState(0);
 
   useEffect(() => {
     void phase5Api.catalog().then(setCatalog).catch(() => undefined);
     void phase5Api.amulets().then((data) => setAmulets(data.owned)).catch(() => undefined);
     void phase5Api.fairies().then(setFairy).catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    setProgressionError(false);
+    void apiRequest('/p7/progression', { auth: false, schema: ProgressionResponseSchema })
+      .then(setProgression)
+      .catch(() => setProgressionError(true));
+  }, [progressionRetryTick]);
 
   const run = async (key: string, fn: () => Promise<void>) => {
     if (busy) return;
@@ -119,7 +154,36 @@ export function GrowthPanel() {
           <P5Loading label="正在观星…" />
         ) : (
           <div className="space-y-4">
-            {constellations.map((name) => {
+            {constellations.length > 4 ? (
+              <div className="flex max-h-24 flex-wrap items-center gap-1.5 overflow-y-auto rounded-2xl border border-white/10 bg-ink-900/50 p-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedConstellation('ALL')}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] transition ${
+                    selectedConstellation === 'ALL'
+                      ? 'border-gold-300/60 bg-gold-300/15 text-gold-100'
+                      : 'border-white/10 bg-ink-950/60 text-mist-300 hover:border-white/25'
+                  }`}
+                >
+                  全部星座 ({constellations.length})
+                </button>
+                {constellations.map((cName) => (
+                  <button
+                    key={cName}
+                    type="button"
+                    onClick={() => setSelectedConstellation(cName)}
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] transition ${
+                      selectedConstellation === cName
+                        ? 'border-gold-300/60 bg-gold-300/15 text-gold-100'
+                        : 'border-white/10 bg-ink-950/60 text-mist-300 hover:border-white/25'
+                    }`}
+                  >
+                    {cName}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {(selectedConstellation === 'ALL' ? constellations : constellations.filter((c) => c === selectedConstellation)).map((name) => {
               const nodes = starDefs.filter((def) => def.constellation === name).sort((a, b) => a.tier - b.tier);
               return (
                 <P5Card key={name}>
@@ -129,16 +193,7 @@ export function GrowthPanel() {
                       已点亮 {nodes.filter((def) => (techSpirit?.starSpiritNodes?.[def.id] ?? 0) > 0).length} / {nodes.length}
                     </P5Chip>
                   </div>
-                  <div className="relative flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
-                    <svg className="pointer-events-none absolute inset-x-6 top-1/2 hidden h-2 w-[calc(100%-3rem)] -translate-y-1/2 sm:block" viewBox="0 0 100 2" preserveAspectRatio="none" aria-hidden="true">
-                      <defs>
-                        <linearGradient id="spirit-line" x1="0" x2="1">
-                          <stop offset="0%" stopColor="#ffd88a" />
-                          <stop offset="100%" stopColor="#7fc7ff" />
-                        </linearGradient>
-                      </defs>
-                      <line x1="0" y1="1" x2="100" y2="1" stroke="url(#spirit-line)" strokeWidth="0.6" strokeDasharray="2 1.2" />
-                    </svg>
+                  <div className="relative grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {nodes.map((def) => {
                       const level = techSpirit?.starSpiritNodes?.[def.id] ?? 0;
                       const next = def.levels.find((item) => item.level === level + 1);
@@ -311,40 +366,133 @@ export function GrowthPanel() {
         catalog === null ? (
           <P5Loading label="正在翻阅科技典籍…" />
         ) : (
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {techDefs.map((def) => {
-              const level = techSpirit?.techLevels?.[def.id] ?? 0;
-              const next = def.levels.find((item) => item.level === level + 1);
+          <div className="space-y-3">
+            {(() => {
+              const categories = Array.from(new Set(techDefs.map((def) => def.category)));
+              const filteredTechs = techCategory === 'ALL' ? techDefs : techDefs.filter((def) => def.category === techCategory);
               return (
-                <div key={def.id} className="rounded-2xl border border-white/10 bg-ink-900/60 p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-bold text-mist-100">{def.name}</div>
-                      <div className="text-[11px] text-mist-300">{def.category} · 每级 {def.bonusKind} +{def.valuePerLevel}%</div>
+                <>
+                  {categories.length > 1 ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setTechCategory('ALL')}
+                        className={`rounded-full border px-2.5 py-1 text-xs transition ${
+                          techCategory === 'ALL'
+                            ? 'border-gold-300/60 bg-gold-300/15 text-gold-100'
+                            : 'border-white/10 bg-ink-900/60 text-mist-300 hover:border-white/25'
+                        }`}
+                      >
+                        全部 ({techDefs.length})
+                      </button>
+                      {categories.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setTechCategory(cat)}
+                          className={`rounded-full border px-2.5 py-1 text-xs transition ${
+                            techCategory === cat
+                              ? 'border-gold-300/60 bg-gold-300/15 text-gold-100'
+                              : 'border-white/10 bg-ink-900/60 text-mist-300 hover:border-white/25'
+                          }`}
+                        >
+                          {cat} ({techDefs.filter((d) => d.category === cat).length})
+                        </button>
+                      ))}
                     </div>
-                    <P5Chip tone={level > 0 ? 'ok' : 'muted'}>
-                      Lv.{level}/{def.maxLevel}
-                    </P5Chip>
+                  ) : null}
+                  <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {filteredTechs.map((def) => {
+                      const level = techSpirit?.techLevels?.[def.id] ?? 0;
+                      const next = def.levels.find((item) => item.level === level + 1);
+                      return (
+                        <div key={def.id} className="rounded-2xl border border-white/10 bg-ink-900/60 p-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="text-sm font-bold text-mist-100">{def.name}</div>
+                              <div className="text-[11px] text-mist-300">{def.category} · 每级 {def.bonusKind} +{def.valuePerLevel}%</div>
+                            </div>
+                            <P5Chip tone={level > 0 ? 'ok' : 'muted'}>
+                              Lv.{level}/{def.maxLevel}
+                            </P5Chip>
+                          </div>
+                          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+                            <div className="h-full rounded-full bg-gradient-to-r from-gold-300 to-gold-100" style={{ width: `${(level / def.maxLevel) * 100}%` }} />
+                          </div>
+                          {next ? (
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                              <div className="text-[11px] text-mist-300">
+                                下级：铜钱 {formatNumber(next.copperCost)} · 主城 {next.requiredMainHallLevel} 级 · 研习 {next.researchTimeSec}s
+                              </div>
+                              <P5Button tone="gold" busy={busy === `tech:${def.id}`} disabled={busy !== null} onClick={() => void research(def)}>
+                                研习升级
+                              </P5Button>
+                            </div>
+                          ) : (
+                            <div className="mt-2 text-[11px] text-emerald-200">已研习至满级</div>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {filteredTechs.length === 0 ? <P5Empty>暂无科技配置。</P5Empty> : null}
                   </div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
-                    <div className="h-full rounded-full bg-gradient-to-r from-gold-300 to-gold-100" style={{ width: `${(level / def.maxLevel) * 100}%` }} />
-                  </div>
-                  {next ? (
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-[11px] text-mist-300">
-                        下级：铜钱 {formatNumber(next.copperCost)} · 主城 {next.requiredMainHallLevel} 级 · 研习 {next.researchTimeSec}s
-                      </div>
-                      <P5Button tone="gold" busy={busy === `tech:${def.id}`} disabled={busy !== null} onClick={() => void research(def)}>
-                        研习升级
-                      </P5Button>
-                    </div>
-                  ) : (
-                    <div className="mt-2 text-[11px] text-emerald-200">已研习至满级</div>
-                  )}
-                </div>
+                </>
               );
-            })}
-            {techDefs.length === 0 ? <P5Empty>暂无科技配置。</P5Empty> : null}
+            })()}
+          </div>
+        )
+      ) : null}
+
+      {tab === 'progression' ? (
+        progression === null ? (
+          progressionError ? (
+            <P5Card className="space-y-2 text-center">
+              <div className="text-xs text-rose-300">兵书、升阶与星盘配置加载失败，请重试。</div>
+              <P5Button tone="gold" onClick={() => setProgressionRetryTick((n) => n + 1)}>重新加载</P5Button>
+            </P5Card>
+          ) : (
+            <P5Loading label="正在加载原版兵书、武将升阶与神将星盘…" />
+          )
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              <P5Chip tone="ok">兵书模板 {progression.summary.books} 卷</P5Chip>
+              <P5Chip tone="ok">武将升阶卡 {progression.summary.shengjieTemplates} 阶 / {progression.summary.shengjieUpgradeRows} 节点</P5Chip>
+              <P5Chip tone="ok">神将星盘 {progression.summary.divineTrees} 树 / {progression.summary.divineStars} 星点</P5Chip>
+            </div>
+            <P5Card className="space-y-2">
+              <div className="text-sm font-bold text-gold-100">原版兵书研读（展示前 12 卷，共 {progression.books.length} 卷）</div>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {progression.books.slice(0, 12).map((b) => (
+                  <div key={b.id} className="rounded-xl border border-white/10 bg-ink-900/60 p-2.5 text-xs">
+                    <div className="font-bold text-mist-100">兵书 #{b.origId}</div>
+                    <div className="text-mist-300">解锁 Lv.{b.unlockLevel} · 加成 +{b.bonusValue} · 限 {b.generalLimit} 将</div>
+                  </div>
+                ))}
+              </div>
+            </P5Card>
+            <P5Card className="space-y-2">
+              <div className="text-sm font-bold text-gold-100">武将升阶全员共鸣（共 {progression.shengjie.resonances.length} 档）</div>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {progression.shengjie.resonances.slice(0, 9).map((r) => (
+                  <div key={r.id} className="rounded-xl border border-white/10 bg-ink-900/60 p-2.5 text-xs">
+                    <div className="font-bold text-mist-100">{r.shengjieLevel} 阶共鸣（需 {r.needCount} 名）</div>
+                    <div className="text-emerald-200">{r.statType} +{r.bonusValue}</div>
+                  </div>
+                ))}
+              </div>
+            </P5Card>
+            <P5Card className="space-y-2">
+              <div className="text-sm font-bold text-gold-100">神将星盘（{progression.divineStarBoard.trees.length} 脉 · {progression.divineStarBoard.stars.length} 星点）</div>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {progression.divineStarBoard.trees.map((t) => (
+                  <div key={t.id} className="rounded-xl border border-white/10 bg-ink-900/60 p-2.5 text-xs">
+                    <div className="font-bold text-gold-200">星脉 #{t.treeId}</div>
+                    <div className="text-mist-300">星点区间 {t.startId} ~ {t.maxId}</div>
+                  </div>
+                ))}
+              </div>
+            </P5Card>
           </div>
         )
       ) : null}

@@ -1,72 +1,65 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { HeroState } from '@js/shared';
+import {
+  getHeroModel3DBinding,
+  getHeroModel3DUrl,
+  hasHeroModel3D,
+} from '../../assets/hero-visual-registry';
+import { resolvePublicAssetUrl } from '../../net/endpoints';
 
-/** 已完成 15 骨绑骨与 PBR 贴图导出的武将模型清单（随 Phase 3 量产持续扩充） */
-export const BUILT_HERO_GLB_IDS: ReadonlySet<string> = new Set([
-  'hero_main',
-  'hero_zhaoyun',
-  'hero_zhugeliang',
-  'hero_guanyu',
-  'hero_diaochan',
-  'hero_lvbu',
-  'hero_sunshangxiang',
-  'hero_zhouyu',
-  'hero_caocao',
-  'hero_zhangfei',
-  'hero_huangzhong',
-  'hero_dianwei',
-  'hero_zhangliao',
-]);
+export { BUILT_HERO_GLB_IDS } from '../../scenes/battle/hero3d/HeroGlbCache';
 
 export function hasBuiltHeroGlb(heroId: string): boolean {
-  return BUILT_HERO_GLB_IDS.has(heroId);
+  return hasHeroModel3D(heroId);
 }
 
-export function getHeroModelUrl(heroId: string): string {
-  return `/assets/models/heroes/${heroId}.glb`;
+/** 返回该武将专属 3D 模型的站内 URL；未绑定索引时返回 null（绝不借用他人模型）。 */
+export function getHeroModelUrl(heroId: string): string | null {
+  return getHeroModel3DUrl(heroId);
 }
 
-/** 4 阶卡通渐变贴图：在保留 PBR 贴图的前提下叠加三渲二明暗色阶 */
-function makeToonGradient(): THREE.DataTexture {
-  const data = new Uint8Array([95, 95, 95, 255, 160, 160, 160, 255, 215, 215, 215, 255, 255, 255, 255, 255]);
-  const texture = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
-  texture.minFilter = THREE.NearestFilter;
-  texture.magFilter = THREE.NearestFilter;
-  texture.generateMipmaps = false;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-function applyToonMaterial(root: THREE.Object3D, gradient: THREE.DataTexture): void {
+/** 保留完整 PBR 贴图通道，通过 onBeforeCompile 叠加柔和三渲二色阶与边缘轮廓光 */
+function applyStylizedPbrMaterial(root: THREE.Object3D): void {
   root.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
-    const source = Array.isArray(object.material) ? object.material[0] : object.material;
-    const isStandard = source instanceof THREE.MeshStandardMaterial;
-    const map = isStandard ? source.map : null;
-    const color = map
-      ? new THREE.Color(0xffffff)
-      : isStandard
-        ? source.color.clone()
-        : new THREE.Color(0xcccccc);
-    const toon = new THREE.MeshToonMaterial({
-      color,
-      map,
-      gradientMap: gradient,
-      transparent: isStandard ? source.transparent : false,
-      alphaTest: isStandard ? source.alphaTest : 0,
-      side: isStandard ? source.side : THREE.FrontSide,
-    });
-    object.material = toon;
-    if (source) {
-      // 保留转移给 MeshToonMaterial 的主贴图引用，避免误释放
-      if (isStandard && map) {
-        source.map = null;
+    const mats = Array.isArray(object.material) ? object.material : [object.material];
+    for (const mat of mats) {
+      if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
+      // 关键修复：glTF 2.0 省略 metallicFactor 时 Three.js 默认 metalness=1.0（纯金属导致整身发黑），
+      // 仅在无 metalnessMap 且命中默认 1.0 时回落为 0.08；有 roughnessMap/metalnessMap 时严格尊重 PBR 贴图
+      if (!mat.metalnessMap && mat.metalness >= 0.95) {
+        mat.metalness = 0.08;
       }
-      source.dispose();
+      if (!mat.roughnessMap && mat.roughness >= 0.85) {
+        mat.roughness = 0.68;
+      }
+      mat.envMapIntensity = 1.1;
+      mat.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <dithering_fragment>',
+          `
+          // 轻度三渲二明暗分段 + 柔和菲涅尔边缘轮廓光（NaN-safe 保护，完整保留 PBR Normal/ORM 细节）
+          float nLen = length(vNormal);
+          vec3 nrm = nLen > 1e-5 ? (vNormal / nLen) : vec3(0.0, 1.0, 0.0);
+          float vLen = length(vViewPosition);
+          vec3 viewDir = vLen > 1e-5 ? (vViewPosition / vLen) : vec3(0.0, 0.0, 1.0);
+          float fresnel = pow(max(0.0, 1.0 - clamp(dot(nrm, viewDir), 0.0, 1.0)), 3.2);
+          float lum = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
+          float band = smoothstep(0.18, 0.24, lum) * 0.05 + smoothstep(0.55, 0.62, lum) * 0.04;
+          gl_FragColor.rgb += gl_FragColor.rgb * band;
+          gl_FragColor.rgb += vec3(0.58, 0.72, 0.96) * fresnel * 0.18;
+          #include <dithering_fragment>
+          `,
+        );
+      };
+      mat.customProgramCacheKey = () => 'js-hero-preview-stylized-pbr-v2';
+      mat.needsUpdate = true;
     }
     object.castShadow = true;
+    object.receiveShadow = true;
     object.frustumCulled = false;
   });
 }
@@ -76,7 +69,14 @@ function disposeObjectTree(root: THREE.Object3D): void {
     if (!(object instanceof THREE.Mesh)) return;
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     for (const item of materials) {
-      if ('map' in item && item.map instanceof THREE.Texture) {
+      if (item instanceof THREE.MeshStandardMaterial) {
+        item.map?.dispose();
+        item.normalMap?.dispose();
+        item.roughnessMap?.dispose();
+        item.metalnessMap?.dispose();
+        item.aoMap?.dispose();
+        item.emissiveMap?.dispose();
+      } else if ('map' in item && item.map instanceof THREE.Texture) {
         item.map.dispose();
       }
       item.dispose();
@@ -86,13 +86,29 @@ function disposeObjectTree(root: THREE.Object3D): void {
 }
 
 interface HeroPreview3DProps {
-  hero: HeroState | null;
+  hero?: HeroState | null;
+  /** 无完整 HeroState 时（例如图鉴/舞台占位）仅按 templateId 加载。 */
+  templateId?: string;
+  className?: string;
+  /** 是否显示底部文件名胶囊（嵌入舞台/画廊时默认关闭，避免与底部形态切换条重叠）。 */
+  showCaption?: boolean;
+  /** 3D 不可用（无 WebGL / 模型加载失败）时通知上层自动降级到下一视觉形态。 */
+  onUnavailable?: (reason: string) => void;
 }
 
-export function HeroPreview3D({ hero }: HeroPreview3DProps) {
+export function HeroPreview3D({ hero = null, templateId, className, showCaption = false, onUnavailable }: HeroPreview3DProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const heroId = hero?.templateId ?? 'hero_main';
-  const modelBuilt = hasBuiltHeroGlb(heroId);
+  const onUnavailableRef = useRef(onUnavailable);
+  onUnavailableRef.current = onUnavailable;
+  const heroId = hero?.templateId ?? templateId ?? 'hero_main';
+  const modelBinding = getHeroModel3DBinding(heroId);
+  const modelUrl = getHeroModel3DUrl(heroId);
+  const modelBuilt = Boolean(modelBinding && modelUrl);
+  const showcaseIdleClipName = modelBinding?.actions?.showcase_idle?.clip ?? null;
+  const idleClipName = modelBinding?.actions?.idle?.clip ?? 'idle';
+  const fitScale = modelBinding?.fit?.scale ?? 1;
+  const fitOffsetX = modelBinding?.fit?.offsetX ?? 0;
+  const fitOffsetY = modelBinding?.fit?.offsetY ?? 0;
   const [status, setStatus] = useState<'loading' | 'ready' | 'unbuilt' | 'error'>(
     modelBuilt ? 'loading' : 'unbuilt',
   );
@@ -110,7 +126,7 @@ export function HeroPreview3D({ hero }: HeroPreview3DProps) {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    if (!modelBuilt) {
+    if (!modelBuilt || !modelUrl) {
       setStatus('unbuilt');
       return;
     }
@@ -118,7 +134,15 @@ export function HeroPreview3D({ hero }: HeroPreview3DProps) {
     let disposed = false;
     setStatus('loading');
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch (error) {
+      console.warn('[HeroPreview3D] WebGL 渲染器创建失败，已降级为无 3D 预览：', error);
+      setStatus('error');
+      onUnavailableRef.current?.('webgl-unavailable');
+      return;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -131,20 +155,30 @@ export function HeroPreview3D({ hero }: HeroPreview3DProps) {
     renderer.domElement.style.cursor = 'grab';
 
     const scene = new THREE.Scene();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmrem.fromScene(roomEnv, 0.04);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 1.15;
+    roomEnv.dispose();
+    pmrem.dispose();
+
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
     camera.position.set(0, 1.25, 4.6);
     camera.lookAt(0, 1.0, 0);
 
-    const hemi = new THREE.HemisphereLight(0xbcd2ff, 0x2a2140, 1.35);
+    const hemi = new THREE.HemisphereLight(0xdcebff, 0x5c6680, 1.55);
     scene.add(hemi);
-    const key = new THREE.DirectionalLight(0xfff1d6, 2.4);
-    key.position.set(2.5, 4, 3.5);
+    const key = new THREE.DirectionalLight(0xfff4e0, 2.6);
+    key.position.set(2.5, 4, 3.8);
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0x8fb6ff, 2.0);
+    const fill = new THREE.DirectionalLight(0xd2e4ff, 1.1);
+    fill.position.set(-2.8, 2.2, 3.2);
+    scene.add(fill);
+    const rim = new THREE.DirectionalLight(0x9ac0ff, 2.0);
     rim.position.set(-3, 2.5, -3);
     scene.add(rim);
 
-    const gradient = makeToonGradient();
     const pivot = new THREE.Group();
     scene.add(pivot);
 
@@ -173,20 +207,25 @@ export function HeroPreview3D({ hero }: HeroPreview3DProps) {
         return;
       }
       modelRoot = gltf.scene;
-      applyToonMaterial(modelRoot, gradient);
+      applyStylizedPbrMaterial(modelRoot);
       const box = new THREE.Box3().setFromObject(modelRoot);
       const size = box.getSize(new THREE.Vector3());
       const height = Math.max(size.y, 0.001);
-      const scale = 1.9 / height;
+      const scale = (1.9 / height) * fitScale;
       modelRoot.scale.setScalar(scale);
       box.setFromObject(modelRoot);
-      modelRoot.position.y -= box.min.y;
-      modelRoot.position.x -= (box.min.x + box.max.x) / 2;
+      modelRoot.position.y += -box.min.y + fitOffsetY * 0.01;
+      modelRoot.position.x += -(box.min.x + box.max.x) / 2 + fitOffsetX * 0.01;
       modelRoot.position.z -= (box.min.z + box.max.z) / 2;
       pivot.add(modelRoot);
       mixer = new THREE.AnimationMixer(modelRoot);
       const clips = gltf.animations;
-      const idleClip = clips.find((clip) => clip.name === 'idle') ?? clips[0];
+      const idleClip =
+        (showcaseIdleClipName ? clips.find((clip) => clip.name === showcaseIdleClipName) : undefined) ??
+        clips.find((clip) => clip.name.toLowerCase() === 'showcase_idle') ??
+        clips.find((clip) => clip.name === idleClipName) ??
+        clips.find((clip) => clip.name.toLowerCase() === 'idle') ??
+        clips[0];
       if (idleClip) {
         const action = mixer.clipAction(idleClip);
         action.setLoop(THREE.LoopRepeat, Infinity);
@@ -196,12 +235,13 @@ export function HeroPreview3D({ hero }: HeroPreview3DProps) {
     };
 
     loader.load(
-      getHeroModelUrl(heroId),
+      resolvePublicAssetUrl(modelUrl),
       mount,
       undefined,
       () => {
         if (disposed) return;
         setStatus('error');
+        onUnavailableRef.current?.('model-load-failed');
       },
     );
 
@@ -280,18 +320,19 @@ export function HeroPreview3D({ hero }: HeroPreview3DProps) {
       if (mixer) mixer.stopAllAction();
       mixer = null;
       if (modelRoot) disposeObjectTree(modelRoot);
-      gradient.dispose();
       ring.geometry.dispose();
       (ring.material as THREE.Material).dispose();
       pedestal.geometry.dispose();
       (pedestal.material as THREE.Material).dispose();
+      scene.environment = null;
+      envRT.dispose();
       renderer.dispose();
       if (canvas.parentElement === host) host.removeChild(canvas);
     };
-  }, [heroId, modelBuilt]);
+  }, [heroId, modelBuilt, modelUrl, showcaseIdleClipName, idleClipName, fitScale, fitOffsetX, fitOffsetY]);
 
   return (
-    <div className="relative h-full w-full" data-testid="hero-preview-3d">
+    <div className={className ? `relative h-full w-full ${className}` : 'relative h-full w-full'} data-testid="hero-preview-3d">
       <div ref={hostRef} className="h-full w-full" />
       {status === 'loading' ? (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-mist-200">
@@ -313,9 +354,9 @@ export function HeroPreview3D({ hero }: HeroPreview3DProps) {
           模型加载失败，请稍后重试
         </div>
       ) : null}
-      {status === 'ready' ? (
+      {status === 'ready' && showCaption ? (
         <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-gold-300/30 bg-ink-900/70 px-3 py-1 text-[11px] text-gold-100">
-          {hero?.name ?? '云策'} · {heroId}.glb
+          {hero?.name ?? '云策'} · {modelUrl?.split('/').pop() ?? `${heroId}.glb`}
         </div>
       ) : null}
     </div>

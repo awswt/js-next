@@ -266,5 +266,957 @@
     "enhanceGrowthPct": 0,
     "icon": "icon_item_treasure_mibao",
     "description": "开启后可获得随机养成资源。"
+  },
+  {
+    "id": "item_orig_main_1",
+    "name": "古锭刀",
+    "category": "EQUIPMENT",
+    "quality": "BLUE",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 100
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_519",
+    "description": "最常见的铁矿石，打造成最基本的武器。"
+  },
+  {
+    "id": "item_orig_main_2",
+    "name": "冷钢刃",
+    "category": "EQUIPMENT",
+    "quality": "PURPLE",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 200
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_521",
+    "description": "白银常用作宝剑的装饰，有破邪作用。"
+  },
+  {
+    "id": "item_orig_main_3",
+    "name": "青霜剑",
+    "category": "EQUIPMENT",
+    "quality": "PURPLE",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 300
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_523",
+    "description": "黑色的铁矿打造，既重且坚，远胜凡铁。"
+  },
+  {
+    "id": "item_orig_main_4",
+    "name": "紫电斧",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 400
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_525",
+    "description": "锋锐夺目的矿石打造而成的重兵器。"
+  },
+  {
+    "id": "item_orig_main_5",
+    "name": "乌光戟",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 500
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_527",
+    "description": "来自幽冥之地，暗藏怨毒的神秘矿石打造的杀器。"
+  },
+  {
+    "id": "item_orig_main_6",
+    "name": "落雷钩",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 600
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_529",
+    "description": "蕴含着神秘力量的发光碎片。"
+  },
+  {
+    "id": "item_orig_main_7",
+    "name": "山河棒",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 700
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_531",
+    "description": "-"
+  },
+  {
+    "id": "item_orig_main_8",
+    "name": "乾坤鞭",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 800
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_533",
+    "description": "-"
+  },
+  {
+    "id": "item_orig_main_9",
+    "name": "金缕锤",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 900
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_535",
+    "description": "-"
+  },
+  {
+    "id": "item_orig_main_10",
+    "name": "阴阳拂",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 1000
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_537",
+    "description": "-"
+  },
+  {
+    "id": "item_orig_main_11",
+    "name": "龟纹甲",
+    "category": "EQUIPMENT",
+    "quality": "BLUE",
+    "slot": "ARMOR",
+    "bonuses": [
+      {
+        "stat": "DEF",
+        "value": 100
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_520",
+    "description": "杂质较少的铁矿石，适合打造笨重的盔甲。"
+  },
+  {
+    "id": "item_orig_main_12",
+    "name": "明光铠",
+    "category": "EQUIPMENT",
+    "quality": "PURPLE",
+    "slot": "ARMOR",
+    "bonuses": [
+      {
+        "stat": "DEF",
+        "value": 200
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_522",
+    "description": "精纯的铁矿石，可打造成纯钢的铠甲。"
+  },
+  {
+    "id": "item_orig_main_13",
+    "name": "缄灵衣",
+    "category": "EQUIPMENT",
+    "quality": "PURPLE",
+    "slot": "ARMOR",
+    "bonuses": [
+      {
+        "stat": "DEF",
+        "value": 300
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_524",
+    "description": "矿石生就的奇异花纹列成日月星辰之象。"
+  },
+  {
+    "id": "item_orig_main_14",
+    "name": "护持袍",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ARMOR",
+    "bonuses": [
+      {
+        "stat": "DEF",
+        "value": 400
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_526",
+    "description": "华美而坚硬的玉石，适合佩戴在衣袂左右。"
+  },
+  {
+    "id": "item_orig_main_15",
+    "name": "鹤羽氅",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ARMOR",
+    "bonuses": [
+      {
+        "stat": "DEF",
+        "value": 500
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_528",
+    "description": "饱含能量的玉石之精华加持的破邪衣。"
+  },
+  {
+    "id": "item_orig_main_16",
+    "name": "王霸裳",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ARMOR",
+    "bonuses": [
+      {
+        "stat": "DEF",
+        "value": 600
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_530",
+    "description": "铺满龙身鳞片的幻彩之服。"
+  },
+  {
+    "id": "item_orig_main_17",
+    "name": "锦绣袄",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ARMOR",
+    "bonuses": [
+      {
+        "stat": "DEF",
+        "value": 700
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_532",
+    "description": "-"
+  },
+  {
+    "id": "item_orig_main_18",
+    "name": "地理裙",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ARMOR",
+    "bonuses": [
+      {
+        "stat": "DEF",
+        "value": 800
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_534",
+    "description": "-"
+  },
+  {
+    "id": "item_orig_main_19",
+    "name": "云丝衫",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ARMOR",
+    "bonuses": [
+      {
+        "stat": "DEF",
+        "value": 900
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_536",
+    "description": "-"
+  },
+  {
+    "id": "item_orig_main_20",
+    "name": "水合服",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ARMOR",
+    "bonuses": [
+      {
+        "stat": "DEF",
+        "value": 1000
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_538",
+    "description": "-"
+  },
+  {
+    "id": "item_orig_main_21",
+    "name": "幻鳞匕",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 1100
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_539",
+    "description": "-"
+  },
+  {
+    "id": "item_orig_main_22",
+    "name": "古电矛",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "WEAPON",
+    "bonuses": [
+      {
+        "stat": "ATK",
+        "value": 1200
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_541",
+    "description": "-"
+  },
+  {
+    "id": "item_orig_main_23",
+    "name": "幻神罩",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "ARMOR",
+    "bonuses": [
+      {
+        "stat": "DEF",
+        "value": 1100
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_540",
+    "description": "-"
+  },
+  {
+    "id": "item_orig_main_24",
+    "name": "苍天盾",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "ARMOR",
+    "bonuses": [
+      {
+        "stat": "DEF",
+        "value": 1200
+      }
+    ],
+    "basePrice": 1000,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_item_542",
+    "description": "-"
+  },
+  {
+    "id": "item_orig_acc_1",
+    "name": "潇湘魂",
+    "category": "EQUIPMENT",
+    "quality": "BLUE",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_3001",
+    "description": "韧性十足的竹子，轻灵飘逸。"
+  },
+  {
+    "id": "item_orig_acc_2",
+    "name": "花刺魂",
+    "category": "EQUIPMENT",
+    "quality": "PURPLE",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_3002",
+    "description": "制作兵器的基本材料，长有尖锐的刺。"
+  },
+  {
+    "id": "item_orig_acc_3",
+    "name": "红木魂",
+    "category": "EQUIPMENT",
+    "quality": "PURPLE",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_3003",
+    "description": "艳红胜火，坚硬如钢的稀有树木。"
+  },
+  {
+    "id": "item_orig_acc_4",
+    "name": "铁脊魂",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_3004",
+    "description": "可用来当做宝剑的奇异之木。"
+  },
+  {
+    "id": "item_orig_acc_5",
+    "name": "筋木魂",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_3005",
+    "description": "不会腐蚀，无比柔韧，枪棒的首选。"
+  },
+  {
+    "id": "item_orig_acc_6",
+    "name": "铁黎魂",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_3006",
+    "description": "坚不可摧的奇迹之木。"
+  },
+  {
+    "id": "item_orig_acc_7",
+    "name": "饰品7",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品7"
+  },
+  {
+    "id": "item_orig_acc_8",
+    "name": "饰品8",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品8"
+  },
+  {
+    "id": "item_orig_acc_9",
+    "name": "饰品9",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品9"
+  },
+  {
+    "id": "item_orig_acc_10",
+    "name": "饰品10",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品10"
+  },
+  {
+    "id": "item_orig_acc_11",
+    "name": "古锭石",
+    "category": "EQUIPMENT",
+    "quality": "BLUE",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_2001",
+    "description": "天外来的矿石，有着非同一般的神奇力量。"
+  },
+  {
+    "id": "item_orig_acc_12",
+    "name": "珊瑚石",
+    "category": "EQUIPMENT",
+    "quality": "PURPLE",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_2002",
+    "description": "兽骨历经海水锤炼，去芜存菁而成。"
+  },
+  {
+    "id": "item_orig_acc_13",
+    "name": "蓝宝石",
+    "category": "EQUIPMENT",
+    "quality": "PURPLE",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_2003",
+    "description": "幽蓝的宝石，散发出凛人的光芒。"
+  },
+  {
+    "id": "item_orig_acc_14",
+    "name": "紫牙乌",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_2004",
+    "description": "深红化紫，据说是鲜血所化的宝石。"
+  },
+  {
+    "id": "item_orig_acc_15",
+    "name": "月长石",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_2005",
+    "description": "和传说中的“和氏璧”一般如同月一样皎洁的宝石。"
+  },
+  {
+    "id": "item_orig_acc_16",
+    "name": "电气石",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_2006",
+    "description": "吸收闪电的力量，有着雷电般光芒的宝石。"
+  },
+  {
+    "id": "item_orig_acc_17",
+    "name": "饰品17",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品17"
+  },
+  {
+    "id": "item_orig_acc_18",
+    "name": "饰品18",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品18"
+  },
+  {
+    "id": "item_orig_acc_19",
+    "name": "饰品19",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品19"
+  },
+  {
+    "id": "item_orig_acc_20",
+    "name": "饰品20",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品20"
+  },
+  {
+    "id": "item_orig_acc_21",
+    "name": "辟邪魂",
+    "category": "EQUIPMENT",
+    "quality": "BLUE",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_3101",
+    "description": "普通的桃木，有辟邪的作用。"
+  },
+  {
+    "id": "item_orig_acc_22",
+    "name": "檀香魂",
+    "category": "EQUIPMENT",
+    "quality": "PURPLE",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_3102",
+    "description": "坚硬的檀木，其香气让能使人安定。"
+  },
+  {
+    "id": "item_orig_acc_23",
+    "name": "忘忧魂",
+    "category": "EQUIPMENT",
+    "quality": "PURPLE",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_3103",
+    "description": "传说菩提能让人忘记忧愁，启迪智慧。"
+  },
+  {
+    "id": "item_orig_acc_24",
+    "name": "沉香魂",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_3104",
+    "description": "树木中心的精华所化，是非常珍贵的材料。"
+  },
+  {
+    "id": "item_orig_acc_25",
+    "name": "藤甲魂",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_3105",
+    "description": "乌戈国特产的藤蔓，水火不侵，坚韧无比。"
+  },
+  {
+    "id": "item_orig_acc_26",
+    "name": "火桐魂",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_3106",
+    "description": "凤凰栖息过的梧桐，传说中的不死神木。"
+  },
+  {
+    "id": "item_orig_acc_27",
+    "name": "饰品27",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品27"
+  },
+  {
+    "id": "item_orig_acc_28",
+    "name": "饰品28",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品28"
+  },
+  {
+    "id": "item_orig_acc_29",
+    "name": "饰品29",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品29"
+  },
+  {
+    "id": "item_orig_acc_30",
+    "name": "饰品30",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品30"
+  },
+  {
+    "id": "item_orig_acc_31",
+    "name": "龟纹壳",
+    "category": "EQUIPMENT",
+    "quality": "BLUE",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_2101",
+    "description": "神龟之甲所化，有很强的防御力。"
+  },
+  {
+    "id": "item_orig_acc_32",
+    "name": "明光石",
+    "category": "EQUIPMENT",
+    "quality": "PURPLE",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_2102",
+    "description": "水之精华凝结成的晶体，流光溢彩。"
+  },
+  {
+    "id": "item_orig_acc_33",
+    "name": "琥珀晶",
+    "category": "EQUIPMENT",
+    "quality": "PURPLE",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_2103",
+    "description": "紧缚着远古生物肉体与灵魂的牢笼。"
+  },
+  {
+    "id": "item_orig_acc_34",
+    "name": "七宝矿",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_2104",
+    "description": "散发着炫目的七彩光芒，十分美丽的宝石。"
+  },
+  {
+    "id": "item_orig_acc_35",
+    "name": "寒冰魄",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_2105",
+    "description": "亘古不化的冰之精魄。"
+  },
+  {
+    "id": "item_orig_acc_36",
+    "name": "寿山石",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_2106",
+    "description": "色泽明黄、质地温润，被誉为石中之王。"
+  },
+  {
+    "id": "item_orig_acc_37",
+    "name": "饰品37",
+    "category": "EQUIPMENT",
+    "quality": "GOLD",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品37"
+  },
+  {
+    "id": "item_orig_acc_38",
+    "name": "饰品38",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品38"
+  },
+  {
+    "id": "item_orig_acc_39",
+    "name": "饰品39",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品39"
+  },
+  {
+    "id": "item_orig_acc_40",
+    "name": "饰品40",
+    "category": "EQUIPMENT",
+    "quality": "RED",
+    "slot": "ACCESSORY",
+    "bonuses": [],
+    "basePrice": 0,
+    "stackable": false,
+    "enhanceGrowthPct": 10,
+    "icon": "icon_acc_16",
+    "description": "饰品40"
   }
 ]

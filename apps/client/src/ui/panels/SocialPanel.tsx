@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarCheck, Compass, Gift, MapPin, MessageCircle, Send, ShieldCheck, Swords, Truck, Trophy } from 'lucide-react';
+import { z } from 'zod';
+import { PlayerStateResponseSchema } from '@js/shared';
 import type { BattleReport, CatalogResponse, MazeMoveResponse, WelfareResponse, YabiaoRaidResponse, YabiaoViewResponse } from '@js/shared';
 import { usePlayerStore } from '../../stores/player-store';
 import { useSocialStore } from '../../stores/social-store';
 import { useUiStore } from '../../stores/ui-store';
 import { phase5Api } from '../../net/phase5-api';
+import { apiRequest } from '../../net/http';
 import { formatNumber, formatRewards } from '../../lib/format';
 import { P5Button, P5Card, P5Chip, P5Empty, P5Loading, P5Shell } from '../phase5/kit';
 import type { P5Tab } from '../phase5/kit';
@@ -16,7 +19,74 @@ const TABS: readonly P5Tab[] = [
   { key: 'welfare', label: '福利成就' },
   { key: 'maze', label: '秘宝迷宫' },
   { key: 'yabiao', label: '押镖劫镖' },
+  { key: 'quiz', label: '科举答题' },
+  { key: 'dongtian', label: '洞天·皇陵' },
+  { key: 'guildnation', label: '军团·国战·多人' },
 ];
+
+const DongtianGraveResponseSchema = z.object({
+  dongtians: z.array(z.object({ id: z.string(), name: z.string(), difficulty: z.string().optional(), unlockLevel: z.number().optional() })),
+  graves: z.array(z.object({ id: z.string(), name: z.string(), minLevel: z.number().optional(), unlockLevel: z.number().optional() })),
+});
+
+const ExploreResponseSchema = z.object({
+  kind: z.enum(['dongtian', 'grave']),
+  id: z.string(),
+  name: z.string(),
+  rewardCopper: z.number(),
+  rewardSpirit: z.number(),
+  dailyUsed: z.number().optional(),
+  dailyLimit: z.number().optional(),
+  playerState: PlayerStateResponseSchema,
+});
+
+const GuildNationResponseSchema = z.object({
+  guild: z.object({
+    campaigns: z.array(z.object({ id: z.number().optional(), name: z.string().optional(), boss_name: z.string().optional(), desc: z.string().optional() })),
+    techs: z.array(z.object({ id: z.number().optional(), name: z.string().optional(), desc: z.string().optional() })),
+    shops: z.array(z.object({ id: z.number().optional(), name: z.string().optional(), contribution_cost: z.number().optional() })),
+  }),
+  nation: z.object({
+    maps: z.array(z.object({ id: z.number().optional(), name: z.string().optional(), desc: z.string().optional() })),
+    cities: z.array(z.object({ id: z.number().optional(), name: z.string().optional(), defence: z.number().optional() })),
+    cards: z.array(z.object({ id: z.number().optional(), name: z.string().optional(), desc: z.string().optional() })),
+  }),
+});
+
+const PvpCoopResponseSchema = z.object({
+  ladder: z.object({ rankTiers: z.array(z.unknown()), rankingBonuses: z.array(z.unknown()) }),
+  brawl: z.object({ heartenings: z.array(z.unknown()), rankBonuses: z.array(z.unknown()) }),
+  teamfight: z.object({ cities: z.array(z.unknown()), buffers: z.array(z.unknown()) }),
+  assault: z.object({ levels: z.array(z.unknown()), monsters: z.array(z.unknown()) }),
+  rescue: z.object({ quests: z.array(z.unknown()), npcs: z.array(z.unknown()) }),
+});
+
+const QuizItemSchema = z.object({
+  id: z.string(),
+  difficulty: z.number(),
+  question: z.string(),
+  options: z.array(z.object({ aid: z.number(), text: z.string() })),
+  rewardCopper: z.number(),
+  rewardSpirit: z.number(),
+});
+
+const QuizQuestionsResponseSchema = z.object({
+  totalBank: z.number(),
+  questions: z.array(QuizItemSchema),
+});
+
+const QuizAnswerResponseSchema = z.object({
+  questionId: z.string(),
+  correct: z.boolean(),
+  correctAid: z.number(),
+  rewardCopper: z.number(),
+  rewardSpirit: z.number(),
+  dailyAnswered: z.number().optional(),
+  dailyLimit: z.number().optional(),
+  playerState: PlayerStateResponseSchema,
+});
+
+type QuizItem = z.infer<typeof QuizItemSchema>;
 
 const TILE_META: Record<string, { label: string; className: string }> = {
   UNKNOWN: { label: '？', className: 'bg-ink-950/80 text-mist-300 border-white/10' },
@@ -51,6 +121,15 @@ export function SocialPanel() {
   const [yabiaoResult, setYabiaoResult] = useState<{ report: BattleReport; won: boolean; text: string } | null>(null);
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [quizBankTotal, setQuizBankTotal] = useState<number>(500);
+  const [quizList, setQuizList] = useState<QuizItem[] | null>(null);
+  const [quizIdx, setQuizIdx] = useState<number>(0);
+  const [quizFeedback, setQuizFeedback] = useState<{ correct: boolean; correctAid: number; rewardCopper: number; rewardSpirit: number } | null>(null);
+  const [dongtianGrave, setDongtianGrave] = useState<z.infer<typeof DongtianGraveResponseSchema> | null>(null);
+  const [guildNation, setGuildNation] = useState<z.infer<typeof GuildNationResponseSchema> | null>(null);
+  const [pvpCoop, setPvpCoop] = useState<z.infer<typeof PvpCoopResponseSchema> | null>(null);
+  const [p7LoadError, setP7LoadError] = useState<Record<string, boolean>>({});
+  const [p7RetryTick, setP7RetryTick] = useState(0);
 
   // 聊天
   const messages = useSocialStore((state) => state.messages);
@@ -69,7 +148,37 @@ export function SocialPanel() {
       void phase5Api.yabiao().then(setYabiao).catch(() => undefined);
       if (!catalog) void phase5Api.catalog().then(setCatalog).catch(() => undefined);
     }
-  }, [tab]);
+    if (tab === 'quiz' && !quizList) {
+      setP7LoadError((prev) => ({ ...prev, quiz: false }));
+      void apiRequest('/p7/quiz/questions?count=10', { auth: false, schema: QuizQuestionsResponseSchema })
+        .then((data) => {
+          setQuizBankTotal(data.totalBank);
+          setQuizList(data.questions);
+          setQuizIdx(0);
+          setQuizFeedback(null);
+        })
+        .catch(() => setP7LoadError((prev) => ({ ...prev, quiz: true })));
+    }
+    if (tab === 'dongtian' && !dongtianGrave) {
+      setP7LoadError((prev) => ({ ...prev, dongtian: false }));
+      void apiRequest('/p7/dongtian-grave', { auth: false, schema: DongtianGraveResponseSchema })
+        .then(setDongtianGrave)
+        .catch(() => setP7LoadError((prev) => ({ ...prev, dongtian: true })));
+    }
+    if (tab === 'guildnation') {
+      setP7LoadError((prev) => ({ ...prev, guildnation: false }));
+      if (!guildNation) {
+        void apiRequest('/p7/guild-nation', { auth: false, schema: GuildNationResponseSchema })
+          .then(setGuildNation)
+          .catch(() => setP7LoadError((prev) => ({ ...prev, guildnation: true })));
+      }
+      if (!pvpCoop) {
+        void apiRequest('/p7/pvp-coop', { auth: false, schema: PvpCoopResponseSchema })
+          .then(setPvpCoop)
+          .catch(() => setP7LoadError((prev) => ({ ...prev, guildnation: true })));
+      }
+    }
+  }, [tab, p7RetryTick]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -500,6 +609,277 @@ export function SocialPanel() {
                 </div>
               )}
             </div>
+          </div>
+        )
+      ) : null}
+
+      {tab === 'quiz' ? (
+        quizList === null ? (
+          p7LoadError.quiz ? (
+            <P5Card className="space-y-2 text-center">
+              <div className="text-xs text-rose-300">科举题库加载失败，请检查服务连接后重试。</div>
+              <P5Button tone="gold" onClick={() => setP7RetryTick((n) => n + 1)}>重新加载</P5Button>
+            </P5Card>
+          ) : (
+            <P5Loading label="正在抽取原版科举题库…" />
+          )
+        ) : (
+          (() => {
+            const current = quizList[quizIdx];
+            const reloadQuiz = () =>
+              run('quiz:reload', async () => {
+                const data = await apiRequest('/p7/quiz/questions?count=10', {
+                  auth: false,
+                  schema: QuizQuestionsResponseSchema,
+                });
+                setQuizBankTotal(data.totalBank);
+                setQuizList(data.questions);
+                setQuizIdx(0);
+                setQuizFeedback(null);
+              });
+            const submitAnswer = (aid: number) =>
+              run(`quiz:${current?.id}`, async () => {
+                if (!current) return;
+                const res = await apiRequest('/p7/quiz/answer', {
+                  method: 'POST',
+                  body: { questionId: current.id, aid },
+                  schema: QuizAnswerResponseSchema,
+                });
+                setQuizFeedback({
+                  correct: res.correct,
+                  correctAid: res.correctAid,
+                  rewardCopper: res.rewardCopper,
+                  rewardSpirit: res.rewardSpirit,
+                });
+                applySnapshot(res.playerState);
+                useUiStore.getState().pushToast({
+                  tone: res.correct ? 'reward' : 'info',
+                  title: res.correct ? '回答正确！' : '惜败，再接再厉',
+                  message: res.correct
+                    ? `获得 铜钱 +${formatNumber(res.rewardCopper)} · 灵晶 +${formatNumber(res.rewardSpirit)}`
+                    : undefined,
+                });
+              });
+            if (!current) {
+              return (
+                <P5Card className="space-y-3 text-center">
+                  <div className="text-sm font-bold text-gold-100">本轮 10 题已作答完毕</div>
+                  <P5Button tone="gold" busy={busy === 'quiz:reload'} disabled={busy !== null} onClick={() => void reloadQuiz()}>
+                    再抽一轮（原版 {quizBankTotal} 题库）
+                  </P5Button>
+                </P5Card>
+              );
+            }
+            return (
+              <P5Card className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-sm font-bold text-gold-100">
+                    原版科举答题 · 第 {quizIdx + 1} / {quizList.length} 题
+                  </div>
+                  <P5Chip>
+                    题库 {quizBankTotal} 题 · 难度 {current.difficulty} · 答对奖 铜钱 {formatNumber(current.rewardCopper)} / 灵晶 {current.rewardSpirit}
+                  </P5Chip>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-ink-950/70 p-4 text-sm leading-relaxed text-mist-100">
+                  {current.question}
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {current.options.map((opt) => {
+                    const isCorrectOpt = quizFeedback && opt.aid === quizFeedback.correctAid;
+                    return (
+                      <button
+                        key={opt.aid}
+                        type="button"
+                        disabled={busy !== null || quizFeedback !== null}
+                        onClick={() => void submitAnswer(opt.aid)}
+                        className={`rounded-2xl border p-3 text-left text-xs transition ${
+                          isCorrectOpt
+                            ? 'border-emerald-300/70 bg-emerald-500/20 text-emerald-100'
+                            : 'border-white/10 bg-ink-900/60 text-mist-200 hover:border-gold-300/50 hover:bg-gold-300/10'
+                        }`}
+                      >
+                        <span className="mr-2 font-bold text-gold-200">{String.fromCharCode(64 + opt.aid)}.</span>
+                        {opt.text}
+                      </button>
+                    );
+                  })}
+                </div>
+                {quizFeedback ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-ink-900/70 p-3">
+                    <div className={`text-xs font-semibold ${quizFeedback.correct ? 'text-emerald-300' : 'text-rose-300'}`}>
+                      {quizFeedback.correct
+                        ? `回答正确！获得 铜钱 +${formatNumber(quizFeedback.rewardCopper)}、灵晶 +${formatNumber(quizFeedback.rewardSpirit)}`
+                        : `正确答案：${String.fromCharCode(64 + quizFeedback.correctAid)}`}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <P5Button
+                        tone="gold"
+                        onClick={() => {
+                          setQuizFeedback(null);
+                          setQuizIdx((i) => i + 1);
+                        }}
+                      >
+                        下一题
+                      </P5Button>
+                      <P5Button tone="ghost" busy={busy === 'quiz:reload'} disabled={busy !== null} onClick={() => void reloadQuiz()}>
+                        换一组
+                      </P5Button>
+                    </div>
+                  </div>
+                ) : null}
+              </P5Card>
+            );
+          })()
+        )
+      ) : null}
+
+      {tab === 'dongtian' ? (
+        dongtianGrave === null ? (
+          p7LoadError.dongtian ? (
+            <P5Card className="space-y-2 text-center">
+              <div className="text-xs text-rose-300">洞天与皇陵配置加载失败，请重试。</div>
+              <P5Button tone="gold" onClick={() => setP7RetryTick((n) => n + 1)}>重新加载</P5Button>
+            </P5Card>
+          ) : (
+            <P5Loading label="正在加载洞天福地与皇陵探宝…" />
+          )
+        ) : (
+          <div className="space-y-4">
+            <P5Card className="space-y-2.5">
+              <div className="text-sm font-bold text-gold-100">洞天福地（原版 {dongtianGrave.dongtians.length} 境）</div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {dongtianGrave.dongtians.map((d) => (
+                  <div key={d.id} className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-ink-900/60 p-2.5 text-xs">
+                    <div>
+                      <div className="font-bold text-mist-100">{d.name}</div>
+                      <div className="text-mist-300">{d.difficulty ?? '秘境'} · 推荐 Lv.{d.unlockLevel ?? 10}</div>
+                    </div>
+                    <P5Button
+                      tone="gold"
+                      busy={busy === `dt:${d.id}`}
+                      disabled={busy !== null}
+                      onClick={() =>
+                        void run(`dt:${d.id}`, async () => {
+                          const res = await apiRequest('/p7/dongtian-grave/explore', {
+                            method: 'POST',
+                            body: { kind: 'dongtian', id: d.id },
+                            schema: ExploreResponseSchema,
+                          });
+                          applySnapshot(res.playerState);
+                          useUiStore.getState().pushToast({
+                            tone: 'reward',
+                            title: `探索「${res.name}」成功`,
+                            message: `铜钱 +${formatNumber(res.rewardCopper)} · 灵晶 +${formatNumber(res.rewardSpirit)}`,
+                          });
+                        })
+                      }
+                    >
+                      探索
+                    </P5Button>
+                  </div>
+                ))}
+              </div>
+            </P5Card>
+            <P5Card className="space-y-2.5">
+              <div className="text-sm font-bold text-gold-100">皇陵探宝（原版 {dongtianGrave.graves.length} 冢）</div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {dongtianGrave.graves.map((g) => (
+                  <div key={g.id} className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-ink-900/60 p-2.5 text-xs">
+                    <div>
+                      <div className="font-bold text-mist-100">{g.name}</div>
+                      <div className="text-mist-300">推荐 Lv.{g.minLevel ?? g.unlockLevel ?? 20}</div>
+                    </div>
+                    <P5Button
+                      tone="gold"
+                      busy={busy === `gr:${g.id}`}
+                      disabled={busy !== null}
+                      onClick={() =>
+                        void run(`gr:${g.id}`, async () => {
+                          const res = await apiRequest('/p7/dongtian-grave/explore', {
+                            method: 'POST',
+                            body: { kind: 'grave', id: g.id },
+                            schema: ExploreResponseSchema,
+                          });
+                          applySnapshot(res.playerState);
+                          useUiStore.getState().pushToast({
+                            tone: 'reward',
+                            title: `探宝「${res.name}」成功`,
+                            message: `铜钱 +${formatNumber(res.rewardCopper)} · 灵晶 +${formatNumber(res.rewardSpirit)}`,
+                          });
+                        })
+                      }
+                    >
+                      探宝
+                    </P5Button>
+                  </div>
+                ))}
+              </div>
+            </P5Card>
+          </div>
+        )
+      ) : null}
+
+      {tab === 'guildnation' ? (
+        guildNation === null || pvpCoop === null ? (
+          p7LoadError.guildnation ? (
+            <P5Card className="space-y-2 text-center">
+              <div className="text-xs text-rose-300">军团与国战配置加载失败，请重试。</div>
+              <P5Button tone="gold" onClick={() => setP7RetryTick((n) => n + 1)}>重新加载</P5Button>
+            </P5Card>
+          ) : (
+            <P5Loading label="正在加载军团、官渡之战与多人竞技原版配置…" />
+          )
+        ) : (
+          <div className="space-y-4">
+            <P5Card className="space-y-2">
+              <div className="text-sm font-bold text-gold-100">
+                同盟军团（{guildNation.guild.campaigns.length} 军演 · {guildNation.guild.techs.length} 科技 · {guildNation.guild.shops.length} 商店）
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {guildNation.guild.campaigns.map((c, idx) => (
+                  <div key={c.id ?? idx} className="rounded-xl border border-white/10 bg-ink-900/60 p-3 text-xs">
+                    <div className="font-bold text-gold-200">{c.name} · 主将 {c.boss_name}</div>
+                    <div className="mt-1 text-mist-300">{c.desc}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {guildNation.guild.techs.map((t, idx) => (
+                  <P5Chip key={t.id ?? idx}>{t.name}</P5Chip>
+                ))}
+                {guildNation.guild.shops.map((s, idx) => (
+                  <P5Chip key={`shop-${s.id ?? idx}`} tone="ok">{s.name}</P5Chip>
+                ))}
+              </div>
+            </P5Card>
+            <P5Card className="space-y-2">
+              <div className="text-sm font-bold text-gold-100">
+                国家战：{guildNation.nation.maps[0]?.name ?? '官渡之战'}（{guildNation.nation.cities.length} 城 · {guildNation.nation.cards.length} 战卡）
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {guildNation.nation.cities.slice(0, 18).map((city, idx) => (
+                  <P5Chip key={city.id ?? idx}>{city.name}</P5Chip>
+                ))}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {guildNation.nation.cards.slice(0, 6).map((card, idx) => (
+                  <div key={card.id ?? idx} className="rounded-xl border border-white/10 bg-ink-900/60 p-2.5 text-xs">
+                    <div className="font-bold text-mist-100">{card.name}</div>
+                    <div className="text-mist-300">{card.desc}</div>
+                  </div>
+                ))}
+              </div>
+            </P5Card>
+            <P5Card className="space-y-2">
+              <div className="text-sm font-bold text-gold-100">多人竞技与合作玩法（全量原版表已接入）</div>
+              <div className="flex flex-wrap gap-2">
+                <P5Chip tone="ok">天梯：{pvpCoop.ladder.rankTiers.length} 段位 / {pvpCoop.ladder.rankingBonuses.length} 排名奖</P5Chip>
+                <P5Chip tone="ok">乱斗：{pvpCoop.brawl.heartenings.length} 级鼓舞 / {pvpCoop.brawl.rankBonuses.length} 排名奖</P5Chip>
+                <P5Chip tone="ok">团战战场：{pvpCoop.teamfight.cities.length} 城点 / {pvpCoop.teamfight.buffers.length} BUFF</P5Chip>
+                <P5Chip tone="ok">突袭据点：{pvpCoop.assault.levels.length} 级 / {pvpCoop.assault.monsters.length} 敌兵</P5Chip>
+                <P5Chip tone="ok">营救行动：{pvpCoop.rescue.quests.length} 关 / {pvpCoop.rescue.npcs.length} NPC</P5Chip>
+              </div>
+            </P5Card>
           </div>
         )
       ) : null}

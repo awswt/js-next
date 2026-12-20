@@ -1,0 +1,2107 @@
+{
+  "schemaVersion": 1,
+  "ladder": {
+    "rankTiers": [
+      {
+        "idrank": 1,
+        "percent": 5
+      },
+      {
+        "idrank": 2,
+        "percent": 10
+      },
+      {
+        "idrank": 3,
+        "percent": 10
+      },
+      {
+        "idrank": 4,
+        "percent": 10
+      },
+      {
+        "idrank": 5,
+        "percent": 10
+      },
+      {
+        "idrank": 6,
+        "percent": 10
+      },
+      {
+        "idrank": 7,
+        "percent": 10
+      },
+      {
+        "idrank": 8,
+        "percent": 10
+      },
+      {
+        "idrank": 9,
+        "percent": 10
+      },
+      {
+        "idrank": 10,
+        "percent": 15
+      }
+    ],
+    "rankingBonuses": [
+      {
+        "id": 1,
+        "min_ranking": 1,
+        "max_ranking": 1,
+        "treasure_type": 198,
+        "param1": 10000
+      },
+      {
+        "id": 2,
+        "min_ranking": 2,
+        "max_ranking": 2,
+        "treasure_type": 198,
+        "param1": 8000
+      },
+      {
+        "id": 3,
+        "min_ranking": 3,
+        "max_ranking": 3,
+        "treasure_type": 198,
+        "param1": 7000
+      },
+      {
+        "id": 4,
+        "min_ranking": 4,
+        "max_ranking": 10,
+        "treasure_type": 198,
+        "param1": 6000
+      },
+      {
+        "id": 5,
+        "min_ranking": 11,
+        "max_ranking": 20,
+        "treasure_type": 198,
+        "param1": 5000
+      },
+      {
+        "id": 6,
+        "min_ranking": 21,
+        "max_ranking": 30,
+        "treasure_type": 198,
+        "param1": 4000
+      },
+      {
+        "id": 7,
+        "min_ranking": 31,
+        "max_ranking": 40,
+        "treasure_type": 198,
+        "param1": 3600
+      },
+      {
+        "id": 8,
+        "min_ranking": 41,
+        "max_ranking": 50,
+        "treasure_type": 198,
+        "param1": 3200
+      },
+      {
+        "id": 9,
+        "min_ranking": 51,
+        "max_ranking": 60,
+        "treasure_type": 198,
+        "param1": 2800
+      },
+      {
+        "id": 10,
+        "min_ranking": 61,
+        "max_ranking": 70,
+        "treasure_type": 198,
+        "param1": 2600
+      },
+      {
+        "id": 11,
+        "min_ranking": 71,
+        "max_ranking": 80,
+        "treasure_type": 198,
+        "param1": 2400
+      },
+      {
+        "id": 12,
+        "min_ranking": 81,
+        "max_ranking": 90,
+        "treasure_type": 198,
+        "param1": 2200
+      },
+      {
+        "id": 13,
+        "min_ranking": 91,
+        "max_ranking": 100,
+        "treasure_type": 198,
+        "param1": 2000
+      }
+    ],
+    "streakBonuses": [
+      {
+        "consecutive_wins": 4,
+        "additional_score": 1
+      },
+      {
+        "consecutive_wins": 6,
+        "additional_score": 2
+      },
+      {
+        "consecutive_wins": 8,
+        "additional_score": 3
+      },
+      {
+        "consecutive_wins": 10,
+        "additional_score": 4
+      }
+    ],
+    "staminaRecovers": [
+      {
+        "day": 4,
+        "stamina_recover": 15
+      },
+      {
+        "day": 5,
+        "stamina_recover": 15
+      },
+      {
+        "day": 6,
+        "stamina_recover": 15
+      },
+      {
+        "day": 7,
+        "stamina_recover": 15
+      },
+      {
+        "day": 8,
+        "stamina_recover": 15
+      },
+      {
+        "day": 9,
+        "stamina_recover": 15
+      },
+      {
+        "day": 10,
+        "stamina_recover": 15
+      },
+      {
+        "day": 11,
+        "stamina_recover": 15
+      },
+      {
+        "day": 12,
+        "stamina_recover": 15
+      },
+      {
+        "day": 13,
+        "stamina_recover": 15
+      },
+      {
+        "day": 14,
+        "stamina_recover": 15
+      },
+      {
+        "day": 15,
+        "stamina_recover": 15
+      }
+    ]
+  },
+  "brawl": {
+    "heartenings": [
+      {
+        "id": 1,
+        "effect": 20
+      },
+      {
+        "id": 2,
+        "effect": 15
+      },
+      {
+        "id": 3,
+        "effect": 15
+      },
+      {
+        "id": 4,
+        "effect": 10
+      },
+      {
+        "id": 5,
+        "effect": 10
+      },
+      {
+        "id": 6,
+        "effect": 10
+      },
+      {
+        "id": 7,
+        "effect": 5
+      },
+      {
+        "id": 8,
+        "effect": 5
+      },
+      {
+        "id": 9,
+        "effect": 5
+      },
+      {
+        "id": 10,
+        "effect": 5
+      }
+    ],
+    "rankBonuses": [
+      {
+        "id": 1,
+        "fame": 350,
+        "money": 100000
+      },
+      {
+        "id": 2,
+        "fame": 340,
+        "money": 90000
+      },
+      {
+        "id": 3,
+        "fame": 330,
+        "money": 80000
+      },
+      {
+        "id": 4,
+        "fame": 320,
+        "money": 70000
+      },
+      {
+        "id": 5,
+        "fame": 310,
+        "money": 60000
+      },
+      {
+        "id": 6,
+        "fame": 300,
+        "money": 55000
+      },
+      {
+        "id": 7,
+        "fame": 290,
+        "money": 50000
+      },
+      {
+        "id": 8,
+        "fame": 280,
+        "money": 45000
+      },
+      {
+        "id": 9,
+        "fame": 270,
+        "money": 40000
+      },
+      {
+        "id": 10,
+        "fame": 260,
+        "money": 35000
+      },
+      {
+        "id": 11,
+        "fame": 250,
+        "money": 32000
+      },
+      {
+        "id": 12,
+        "fame": 240,
+        "money": 30000
+      },
+      {
+        "id": 13,
+        "fame": 230,
+        "money": 28000
+      },
+      {
+        "id": 14,
+        "fame": 220,
+        "money": 26000
+      },
+      {
+        "id": 15,
+        "fame": 210,
+        "money": 24000
+      },
+      {
+        "id": 16,
+        "fame": 200,
+        "money": 22000
+      },
+      {
+        "id": 17,
+        "fame": 190,
+        "money": 20000
+      },
+      {
+        "id": 18,
+        "fame": 180,
+        "money": 18000
+      },
+      {
+        "id": 19,
+        "fame": 170,
+        "money": 16000
+      },
+      {
+        "id": 20,
+        "fame": 150,
+        "money": 12000
+      },
+      {
+        "id": 21,
+        "fame": 50,
+        "money": 10000
+      }
+    ],
+    "streakBonuses": [
+      {
+        "id": 2,
+        "streak": 6,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 4,
+        "streak": 7,
+        "bonus_type": 48,
+        "param1": 4
+      },
+      {
+        "id": 6,
+        "streak": 8,
+        "bonus_type": 48,
+        "param1": 6
+      },
+      {
+        "id": 8,
+        "streak": 9,
+        "bonus_type": 49,
+        "param1": 2
+      },
+      {
+        "id": 10,
+        "streak": 9,
+        "bonus_type": 48,
+        "param1": 4
+      },
+      {
+        "id": 12,
+        "streak": 10,
+        "bonus_type": 49,
+        "param1": 4
+      },
+      {
+        "id": 14,
+        "streak": 10,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 16,
+        "streak": 11,
+        "bonus_type": 49,
+        "param1": 6
+      },
+      {
+        "id": 18,
+        "streak": 12,
+        "bonus_type": 50,
+        "param1": 2
+      },
+      {
+        "id": 20,
+        "streak": 12,
+        "bonus_type": 49,
+        "param1": 2
+      },
+      {
+        "id": 22,
+        "streak": 12,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 24,
+        "streak": 13,
+        "bonus_type": 50,
+        "param1": 2
+      },
+      {
+        "id": 26,
+        "streak": 13,
+        "bonus_type": 49,
+        "param1": 4
+      },
+      {
+        "id": 28,
+        "streak": 14,
+        "bonus_type": 50,
+        "param1": 4
+      },
+      {
+        "id": 30,
+        "streak": 14,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 32,
+        "streak": 15,
+        "bonus_type": 50,
+        "param1": 4
+      },
+      {
+        "id": 34,
+        "streak": 15,
+        "bonus_type": 49,
+        "param1": 2
+      },
+      {
+        "id": 36,
+        "streak": 16,
+        "bonus_type": 50,
+        "param1": 6
+      },
+      {
+        "id": 38,
+        "streak": 17,
+        "bonus_type": 51,
+        "param1": 2
+      },
+      {
+        "id": 40,
+        "streak": 17,
+        "bonus_type": 49,
+        "param1": 4
+      },
+      {
+        "id": 42,
+        "streak": 18,
+        "bonus_type": 51,
+        "param1": 2
+      },
+      {
+        "id": 44,
+        "streak": 18,
+        "bonus_type": 50,
+        "param1": 4
+      },
+      {
+        "id": 46,
+        "streak": 19,
+        "bonus_type": 51,
+        "param1": 4
+      },
+      {
+        "id": 48,
+        "streak": 19,
+        "bonus_type": 49,
+        "param1": 2
+      },
+      {
+        "id": 50,
+        "streak": 20,
+        "bonus_type": 51,
+        "param1": 4
+      },
+      {
+        "id": 52,
+        "streak": 20,
+        "bonus_type": 50,
+        "param1": 2
+      },
+      {
+        "id": 54,
+        "streak": 21,
+        "bonus_type": 51,
+        "param1": 6
+      },
+      {
+        "id": 56,
+        "streak": 22,
+        "bonus_type": 49,
+        "param1": 2
+      },
+      {
+        "id": 58,
+        "streak": 22,
+        "bonus_type": 51,
+        "param1": 6
+      },
+      {
+        "id": 60,
+        "streak": 23,
+        "bonus_type": 50,
+        "param1": 2
+      },
+      {
+        "id": 62,
+        "streak": 23,
+        "bonus_type": 51,
+        "param1": 6
+      },
+      {
+        "id": 64,
+        "streak": 24,
+        "bonus_type": 51,
+        "param1": 8
+      },
+      {
+        "id": 66,
+        "streak": 25,
+        "bonus_type": 51,
+        "param1": 10
+      }
+    ],
+    "winBonuses": [
+      {
+        "id": 2,
+        "win": 1,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 4,
+        "win": 2,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 6,
+        "win": 3,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 8,
+        "win": 4,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 10,
+        "win": 5,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 12,
+        "win": 6,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 14,
+        "win": 7,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 16,
+        "win": 8,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 18,
+        "win": 9,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 20,
+        "win": 10,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 22,
+        "win": 11,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 24,
+        "win": 12,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 26,
+        "win": 13,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 28,
+        "win": 14,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 30,
+        "win": 15,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 32,
+        "win": 16,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 34,
+        "win": 17,
+        "bonus_type": 48,
+        "param1": 4
+      },
+      {
+        "id": 36,
+        "win": 18,
+        "bonus_type": 49,
+        "param1": 2
+      },
+      {
+        "id": 38,
+        "win": 19,
+        "bonus_type": 49,
+        "param1": 4
+      },
+      {
+        "id": 40,
+        "win": 20,
+        "bonus_type": 50,
+        "param1": 2
+      },
+      {
+        "id": 42,
+        "win": 21,
+        "bonus_type": 50,
+        "param1": 4
+      },
+      {
+        "id": 44,
+        "win": 22,
+        "bonus_type": 51,
+        "param1": 2
+      },
+      {
+        "id": 46,
+        "win": 23,
+        "bonus_type": 51,
+        "param1": 4
+      },
+      {
+        "id": 48,
+        "win": 24,
+        "bonus_type": 51,
+        "param1": 4
+      },
+      {
+        "id": 50,
+        "win": 25,
+        "bonus_type": 51,
+        "param1": 6
+      },
+      {
+        "id": 52,
+        "win": 18,
+        "bonus_type": 48,
+        "param1": 2
+      },
+      {
+        "id": 54,
+        "win": 20,
+        "bonus_type": 49,
+        "param1": 2
+      },
+      {
+        "id": 56,
+        "win": 22,
+        "bonus_type": 50,
+        "param1": 2
+      },
+      {
+        "id": 58,
+        "win": 24,
+        "bonus_type": 50,
+        "param1": 2
+      }
+    ]
+  },
+  "teamfight": {
+    "maps": [
+      {
+        "id": 1,
+        "name": "团战战场",
+        "desc": "团战战场"
+      }
+    ],
+    "cities": [
+      {
+        "id": 1,
+        "idmap": 1,
+        "type": 2,
+        "idcampaign": 691,
+        "idtroop": 1,
+        "side": 6,
+        "name": "蓝方大本营",
+        "icon": "ui_judiantu6",
+        "mini_x": 98,
+        "mini_y": 502
+      },
+      {
+        "id": 2,
+        "idmap": 1,
+        "type": 4,
+        "side": 6,
+        "name": "蓝方墓地",
+        "icon": "ui_judiantu1",
+        "mini_x": 136,
+        "mini_y": 428
+      },
+      {
+        "id": 3,
+        "idmap": 1,
+        "type": 8,
+        "side": 6,
+        "name": "矿场",
+        "icon": "ui_judiantu3",
+        "mini_x": 330,
+        "mini_y": 166
+      },
+      {
+        "id": 4,
+        "idmap": 1,
+        "type": 16,
+        "side": 6,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 346,
+        "mini_y": 254
+      },
+      {
+        "id": 5,
+        "idmap": 1,
+        "type": 16,
+        "side": 6,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 256,
+        "mini_y": 306
+      },
+      {
+        "id": 6,
+        "idmap": 1,
+        "type": 10,
+        "side": 6,
+        "name": "铁匠铺",
+        "icon": "ui_judiantu4",
+        "mini_x": 236,
+        "mini_y": 358
+      },
+      {
+        "id": 7,
+        "idmap": 1,
+        "type": 16,
+        "side": 6,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 258,
+        "mini_y": 448
+      },
+      {
+        "id": 8,
+        "idmap": 1,
+        "type": 16,
+        "side": 6,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 258,
+        "mini_y": 520
+      },
+      {
+        "id": 9,
+        "idmap": 1,
+        "type": 16,
+        "side": 6,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 258,
+        "mini_y": 582
+      },
+      {
+        "id": 10,
+        "idmap": 1,
+        "type": 12,
+        "side": 6,
+        "name": "西南传送点",
+        "icon": "ui_judiantu5",
+        "mini_x": 248,
+        "mini_y": 628
+      },
+      {
+        "id": 11,
+        "idmap": 1,
+        "type": 16,
+        "side": 6,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 356,
+        "mini_y": 646
+      },
+      {
+        "id": 12,
+        "idmap": 1,
+        "type": 14,
+        "side": 6,
+        "name": "西北关隘",
+        "icon": "ui_judiantu8",
+        "mini_x": 422,
+        "mini_y": 282
+      },
+      {
+        "id": 13,
+        "idmap": 1,
+        "type": 14,
+        "side": 6,
+        "name": "西南关隘",
+        "icon": "ui_judiantu8",
+        "mini_x": 422,
+        "mini_y": 564
+      },
+      {
+        "id": 14,
+        "idmap": 1,
+        "type": 2,
+        "idcampaign": 691,
+        "idtroop": 1,
+        "side": 4,
+        "name": "红方大本营",
+        "icon": "ui_judiantu7",
+        "mini_x": 1056,
+        "mini_y": 350
+      },
+      {
+        "id": 15,
+        "idmap": 1,
+        "type": 4,
+        "side": 4,
+        "name": "红方墓地",
+        "icon": "ui_judiantu1",
+        "mini_x": 1090,
+        "mini_y": 436
+      },
+      {
+        "id": 16,
+        "idmap": 1,
+        "type": 8,
+        "side": 4,
+        "name": "矿场",
+        "icon": "ui_judiantu3",
+        "mini_x": 908,
+        "mini_y": 698
+      },
+      {
+        "id": 17,
+        "idmap": 1,
+        "type": 16,
+        "side": 4,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 920,
+        "mini_y": 640
+      },
+      {
+        "id": 18,
+        "idmap": 1,
+        "type": 16,
+        "side": 4,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 1004,
+        "mini_y": 584
+      },
+      {
+        "id": 19,
+        "idmap": 1,
+        "type": 10,
+        "side": 4,
+        "name": "铁匠铺",
+        "icon": "ui_judiantu4",
+        "mini_x": 988,
+        "mini_y": 496
+      },
+      {
+        "id": 20,
+        "idmap": 1,
+        "type": 16,
+        "side": 4,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 1004,
+        "mini_y": 446
+      },
+      {
+        "id": 21,
+        "idmap": 1,
+        "type": 16,
+        "side": 4,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 1004,
+        "mini_y": 374
+      },
+      {
+        "id": 22,
+        "idmap": 1,
+        "type": 16,
+        "side": 4,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 1004,
+        "mini_y": 306
+      },
+      {
+        "id": 23,
+        "idmap": 1,
+        "type": 12,
+        "side": 4,
+        "name": "东北传送点",
+        "icon": "ui_judiantu5",
+        "mini_x": 992,
+        "mini_y": 226
+      },
+      {
+        "id": 24,
+        "idmap": 1,
+        "type": 16,
+        "side": 4,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 912,
+        "mini_y": 248
+      },
+      {
+        "id": 25,
+        "idmap": 1,
+        "type": 14,
+        "side": 4,
+        "name": "东南关隘",
+        "icon": "ui_judiantu8",
+        "mini_x": 804,
+        "mini_y": 564
+      },
+      {
+        "id": 26,
+        "idmap": 1,
+        "type": 14,
+        "side": 4,
+        "name": "东北关隘",
+        "icon": "ui_judiantu8",
+        "mini_x": 804,
+        "mini_y": 282
+      },
+      {
+        "id": 27,
+        "idmap": 1,
+        "type": 6,
+        "side": 2,
+        "name": "西南炮台",
+        "icon": "ui_judiantu2",
+        "mini_x": 332,
+        "mini_y": 702
+      },
+      {
+        "id": 28,
+        "idmap": 1,
+        "type": 6,
+        "side": 2,
+        "name": "东北炮台",
+        "icon": "ui_judiantu2",
+        "mini_x": 896,
+        "mini_y": 164
+      },
+      {
+        "id": 29,
+        "idmap": 1,
+        "type": 6,
+        "side": 2,
+        "name": "北炮台",
+        "icon": "ui_judiantu2",
+        "mini_x": 614,
+        "mini_y": 178
+      },
+      {
+        "id": 30,
+        "idmap": 1,
+        "type": 6,
+        "side": 2,
+        "name": "中央炮台",
+        "icon": "ui_judiantu2",
+        "mini_x": 606,
+        "mini_y": 432
+      },
+      {
+        "id": 31,
+        "idmap": 1,
+        "type": 6,
+        "side": 2,
+        "name": "南炮台",
+        "icon": "ui_judiantu2",
+        "mini_x": 606,
+        "mini_y": 682
+      },
+      {
+        "id": 32,
+        "idmap": 1,
+        "type": 12,
+        "side": 2,
+        "name": "西传送点",
+        "icon": "ui_judiantu5",
+        "mini_x": 430,
+        "mini_y": 426
+      },
+      {
+        "id": 33,
+        "idmap": 1,
+        "type": 12,
+        "side": 2,
+        "name": "东传送点",
+        "icon": "ui_judiantu5",
+        "mini_x": 810,
+        "mini_y": 426
+      },
+      {
+        "id": 34,
+        "idmap": 1,
+        "type": 16,
+        "side": 2,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 440,
+        "mini_y": 374
+      },
+      {
+        "id": 35,
+        "idmap": 1,
+        "type": 16,
+        "side": 2,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 440,
+        "mini_y": 516
+      },
+      {
+        "id": 36,
+        "idmap": 1,
+        "type": 16,
+        "side": 2,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 822,
+        "mini_y": 516
+      },
+      {
+        "id": 37,
+        "idmap": 1,
+        "type": 16,
+        "side": 2,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 820,
+        "mini_y": 374
+      },
+      {
+        "id": 38,
+        "idmap": 1,
+        "type": 16,
+        "side": 2,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 522,
+        "mini_y": 194
+      },
+      {
+        "id": 39,
+        "idmap": 1,
+        "type": 16,
+        "side": 2,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 530,
+        "mini_y": 446
+      },
+      {
+        "id": 40,
+        "idmap": 1,
+        "type": 16,
+        "side": 2,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 522,
+        "mini_y": 698
+      },
+      {
+        "id": 41,
+        "idmap": 1,
+        "type": 16,
+        "side": 2,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 742,
+        "mini_y": 698
+      },
+      {
+        "id": 42,
+        "idmap": 1,
+        "type": 16,
+        "side": 2,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 730,
+        "mini_y": 446
+      },
+      {
+        "id": 43,
+        "idmap": 1,
+        "type": 16,
+        "side": 2,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 744,
+        "mini_y": 194
+      },
+      {
+        "id": 44,
+        "idmap": 1,
+        "type": 16,
+        "side": 2,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 630,
+        "mini_y": 306
+      },
+      {
+        "id": 45,
+        "idmap": 1,
+        "type": 16,
+        "side": 2,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 630,
+        "mini_y": 372
+      },
+      {
+        "id": 46,
+        "idmap": 1,
+        "type": 16,
+        "side": 2,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 630,
+        "mini_y": 520
+      },
+      {
+        "id": 47,
+        "idmap": 1,
+        "type": 16,
+        "side": 2,
+        "name": "据点",
+        "icon": "ui_judiantu9",
+        "mini_x": 630,
+        "mini_y": 584
+      }
+    ],
+    "neighbors": [
+      {
+        "id": 1,
+        "idcity_left": 1,
+        "idcity_right": 2,
+        "move_time": 5
+      },
+      {
+        "id": 2,
+        "idcity_left": 1,
+        "idcity_right": 8,
+        "move_time": 5
+      },
+      {
+        "id": 3,
+        "idcity_left": 2,
+        "idcity_right": 7,
+        "move_time": 5
+      },
+      {
+        "id": 4,
+        "idcity_left": 3,
+        "idcity_right": 4,
+        "move_time": 5
+      },
+      {
+        "id": 5,
+        "idcity_left": 4,
+        "idcity_right": 5,
+        "move_time": 5
+      },
+      {
+        "id": 6,
+        "idcity_left": 4,
+        "idcity_right": 12,
+        "move_time": 5
+      },
+      {
+        "id": 7,
+        "idcity_left": 5,
+        "idcity_right": 6,
+        "move_time": 5
+      },
+      {
+        "id": 8,
+        "idcity_left": 5,
+        "idcity_right": 12,
+        "move_time": 5
+      },
+      {
+        "id": 9,
+        "idcity_left": 6,
+        "idcity_right": 7,
+        "move_time": 5
+      },
+      {
+        "id": 10,
+        "idcity_left": 7,
+        "idcity_right": 8,
+        "move_time": 5
+      },
+      {
+        "id": 11,
+        "idcity_left": 8,
+        "idcity_right": 9,
+        "move_time": 5
+      },
+      {
+        "id": 12,
+        "idcity_left": 9,
+        "idcity_right": 10,
+        "move_time": 5
+      },
+      {
+        "id": 13,
+        "idcity_left": 9,
+        "idcity_right": 13,
+        "move_time": 5
+      },
+      {
+        "id": 14,
+        "idcity_left": 10,
+        "idcity_right": 11,
+        "move_time": 5
+      },
+      {
+        "id": 15,
+        "idcity_left": 11,
+        "idcity_right": 13,
+        "move_time": 5
+      },
+      {
+        "id": 16,
+        "idcity_left": 11,
+        "idcity_right": 27,
+        "move_time": 5
+      },
+      {
+        "id": 17,
+        "idcity_left": 12,
+        "idcity_right": 34,
+        "move_time": 5
+      },
+      {
+        "id": 18,
+        "idcity_left": 12,
+        "idcity_right": 38,
+        "move_time": 5
+      },
+      {
+        "id": 19,
+        "idcity_left": 12,
+        "idcity_right": 44,
+        "move_time": 5
+      },
+      {
+        "id": 20,
+        "idcity_left": 13,
+        "idcity_right": 35,
+        "move_time": 5
+      },
+      {
+        "id": 21,
+        "idcity_left": 13,
+        "idcity_right": 40,
+        "move_time": 5
+      },
+      {
+        "id": 22,
+        "idcity_left": 13,
+        "idcity_right": 47,
+        "move_time": 5
+      },
+      {
+        "id": 23,
+        "idcity_left": 14,
+        "idcity_right": 15,
+        "move_time": 5
+      },
+      {
+        "id": 24,
+        "idcity_left": 14,
+        "idcity_right": 21,
+        "move_time": 5
+      },
+      {
+        "id": 25,
+        "idcity_left": 15,
+        "idcity_right": 20,
+        "move_time": 5
+      },
+      {
+        "id": 26,
+        "idcity_left": 16,
+        "idcity_right": 17,
+        "move_time": 5
+      },
+      {
+        "id": 27,
+        "idcity_left": 17,
+        "idcity_right": 18,
+        "move_time": 5
+      },
+      {
+        "id": 28,
+        "idcity_left": 17,
+        "idcity_right": 25,
+        "move_time": 5
+      },
+      {
+        "id": 29,
+        "idcity_left": 18,
+        "idcity_right": 19,
+        "move_time": 5
+      },
+      {
+        "id": 30,
+        "idcity_left": 18,
+        "idcity_right": 25,
+        "move_time": 5
+      },
+      {
+        "id": 31,
+        "idcity_left": 19,
+        "idcity_right": 20,
+        "move_time": 5
+      },
+      {
+        "id": 32,
+        "idcity_left": 20,
+        "idcity_right": 21,
+        "move_time": 5
+      },
+      {
+        "id": 33,
+        "idcity_left": 21,
+        "idcity_right": 22,
+        "move_time": 5
+      },
+      {
+        "id": 34,
+        "idcity_left": 22,
+        "idcity_right": 23,
+        "move_time": 5
+      },
+      {
+        "id": 35,
+        "idcity_left": 22,
+        "idcity_right": 26,
+        "move_time": 5
+      },
+      {
+        "id": 36,
+        "idcity_left": 23,
+        "idcity_right": 24,
+        "move_time": 5
+      },
+      {
+        "id": 37,
+        "idcity_left": 24,
+        "idcity_right": 26,
+        "move_time": 5
+      },
+      {
+        "id": 38,
+        "idcity_left": 24,
+        "idcity_right": 28,
+        "move_time": 5
+      },
+      {
+        "id": 39,
+        "idcity_left": 25,
+        "idcity_right": 36,
+        "move_time": 5
+      },
+      {
+        "id": 40,
+        "idcity_left": 25,
+        "idcity_right": 41,
+        "move_time": 5
+      },
+      {
+        "id": 41,
+        "idcity_left": 25,
+        "idcity_right": 47,
+        "move_time": 5
+      },
+      {
+        "id": 42,
+        "idcity_left": 26,
+        "idcity_right": 37,
+        "move_time": 5
+      },
+      {
+        "id": 43,
+        "idcity_left": 26,
+        "idcity_right": 43,
+        "move_time": 5
+      },
+      {
+        "id": 44,
+        "idcity_left": 26,
+        "idcity_right": 44,
+        "move_time": 5
+      },
+      {
+        "id": 45,
+        "idcity_left": 29,
+        "idcity_right": 38,
+        "move_time": 5
+      },
+      {
+        "id": 46,
+        "idcity_left": 29,
+        "idcity_right": 43,
+        "move_time": 5
+      },
+      {
+        "id": 47,
+        "idcity_left": 29,
+        "idcity_right": 44,
+        "move_time": 5
+      },
+      {
+        "id": 48,
+        "idcity_left": 30,
+        "idcity_right": 39,
+        "move_time": 5
+      },
+      {
+        "id": 49,
+        "idcity_left": 30,
+        "idcity_right": 42,
+        "move_time": 5
+      },
+      {
+        "id": 50,
+        "idcity_left": 30,
+        "idcity_right": 45,
+        "move_time": 5
+      },
+      {
+        "id": 51,
+        "idcity_left": 30,
+        "idcity_right": 46,
+        "move_time": 5
+      },
+      {
+        "id": 52,
+        "idcity_left": 31,
+        "idcity_right": 40,
+        "move_time": 5
+      },
+      {
+        "id": 53,
+        "idcity_left": 31,
+        "idcity_right": 41,
+        "move_time": 5
+      },
+      {
+        "id": 54,
+        "idcity_left": 31,
+        "idcity_right": 47,
+        "move_time": 5
+      },
+      {
+        "id": 55,
+        "idcity_left": 32,
+        "idcity_right": 34,
+        "move_time": 5
+      },
+      {
+        "id": 56,
+        "idcity_left": 32,
+        "idcity_right": 35,
+        "move_time": 5
+      },
+      {
+        "id": 57,
+        "idcity_left": 32,
+        "idcity_right": 39,
+        "move_time": 5
+      },
+      {
+        "id": 58,
+        "idcity_left": 33,
+        "idcity_right": 36,
+        "move_time": 5
+      },
+      {
+        "id": 59,
+        "idcity_left": 33,
+        "idcity_right": 37,
+        "move_time": 5
+      },
+      {
+        "id": 60,
+        "idcity_left": 33,
+        "idcity_right": 42,
+        "move_time": 5
+      },
+      {
+        "id": 61,
+        "idcity_left": 44,
+        "idcity_right": 45,
+        "move_time": 5
+      },
+      {
+        "id": 62,
+        "idcity_left": 46,
+        "idcity_right": 47,
+        "move_time": 5
+      }
+    ],
+    "buffers": [
+      {
+        "id": 1,
+        "type": 2,
+        "desc": "资源BUFF（贡献值达200）：获得伤害、免伤+10%效果",
+        "resource": 200,
+        "rank_attack": 20,
+        "rank_defence": 20
+      },
+      {
+        "id": 2,
+        "type": 2,
+        "desc": "资源BUFF（贡献值达500）：获得伤害、免伤+20%效果",
+        "resource": 500,
+        "rank_attack": 40,
+        "rank_defence": 40
+      },
+      {
+        "id": 3,
+        "type": 2,
+        "desc": "资源BUFF（贡献值达1000）：获得伤害、免伤+30%效果",
+        "resource": 1000,
+        "rank_attack": 60,
+        "rank_defence": 60
+      },
+      {
+        "id": 4,
+        "type": 2,
+        "desc": "资源BUFF（贡献值达1500）：获得伤害、免伤+40%效果",
+        "resource": 1500,
+        "rank_attack": 80,
+        "rank_defence": 80
+      },
+      {
+        "id": 5,
+        "type": 2,
+        "desc": "资源BUFF（贡献值达2000）：获得伤害、免伤+50%效果",
+        "resource": 2000,
+        "rank_attack": 100,
+        "rank_defence": 100
+      },
+      {
+        "id": 6,
+        "type": 2,
+        "desc": "资源BUFF（贡献值达2500）：获得伤害、免伤+50%效果,固伤、固免+500",
+        "resource": 2500,
+        "rank_attack": 100,
+        "rank_defence": 100,
+        "fixeddamage": 1000,
+        "fixedprotection": 1000
+      },
+      {
+        "id": 7,
+        "type": 2,
+        "desc": "资源BUFF（贡献值达3000）：获得伤害、免伤+50%效果,固伤、固免+1000",
+        "resource": 3000,
+        "rank_attack": 100,
+        "rank_defence": 100,
+        "fixeddamage": 2000,
+        "fixedprotection": 2000
+      },
+      {
+        "id": 8,
+        "type": 2,
+        "desc": "资源BUFF（贡献值达4000）：获得伤害、免伤+50%效果,固伤、固免+1500",
+        "resource": 4000,
+        "rank_attack": 100,
+        "rank_defence": 100,
+        "fixeddamage": 3000,
+        "fixedprotection": 3000
+      },
+      {
+        "id": 9,
+        "type": 2,
+        "desc": "资源BUFF（贡献值达5000）：获得伤害、免伤+50%效果,固伤、固免+2000",
+        "resource": 5000,
+        "rank_attack": 100,
+        "rank_defence": 100,
+        "fixeddamage": 4000,
+        "fixedprotection": 4000
+      },
+      {
+        "id": 10,
+        "type": 2,
+        "desc": "资源BUFF（贡献值达6000）：获得伤害、免伤+50%效果,固伤、固免+2500",
+        "resource": 6000,
+        "rank_attack": 100,
+        "rank_defence": 100,
+        "fixeddamage": 5000,
+        "fixedprotection": 5000
+      },
+      {
+        "id": 11,
+        "type": 4,
+        "desc": "勇气BUFF:伤害+{0}%、免伤+{1}%、固伤+{2}、固免+{3}",
+        "rank_attack": 4,
+        "rank_defence": 4,
+        "fixeddamage": 200,
+        "fixedprotection": 200
+      },
+      {
+        "id": 12,
+        "type": 6,
+        "desc": "伤害、免伤+30%",
+        "rank_attack": 60,
+        "rank_defence": 60
+      }
+    ],
+    "turrets": [
+      {
+        "turret_count": 1,
+        "life_drain": 2
+      },
+      {
+        "turret_count": 2,
+        "life_drain": 5
+      },
+      {
+        "turret_count": 3,
+        "life_drain": 10
+      },
+      {
+        "turret_count": 4,
+        "life_drain": 20
+      },
+      {
+        "turret_count": 5,
+        "life_drain": 30
+      }
+    ],
+    "shops": [
+      {
+        "id": 2,
+        "item_treasure_type": 138,
+        "item_param1": 1,
+        "cost_honor_point": 50
+      },
+      {
+        "id": 4,
+        "item_treasure_type": 138,
+        "item_param1": 2,
+        "cost_honor_point": 100
+      },
+      {
+        "id": 6,
+        "item_treasure_type": 138,
+        "item_param1": 4,
+        "cost_honor_point": 200
+      },
+      {
+        "id": 8,
+        "item_treasure_type": 138,
+        "item_param1": 6,
+        "cost_honor_point": 300
+      },
+      {
+        "id": 10,
+        "item_treasure_type": 138,
+        "item_param1": 10,
+        "cost_honor_point": 500
+      }
+    ]
+  },
+  "assault": {
+    "levels": [
+      {
+        "idlevel": 1,
+        "troop_campaign": 711,
+        "stamina_cost": 200,
+        "battle_cost": 120,
+        "battle_cost_boss": 650,
+        "boss_chance": 30,
+        "boss_troop_id": 5
+      },
+      {
+        "idlevel": 2,
+        "troop_campaign": 713,
+        "stamina_cost": 220,
+        "battle_cost": 200,
+        "battle_cost_boss": 650,
+        "boss_chance": 30,
+        "boss_troop_id": 5
+      },
+      {
+        "idlevel": 3,
+        "troop_campaign": 714,
+        "stamina_cost": 240,
+        "battle_cost": 350,
+        "battle_cost_boss": 650,
+        "boss_chance": 30,
+        "boss_troop_id": 5
+      },
+      {
+        "idlevel": 4,
+        "troop_campaign": 715,
+        "stamina_cost": 260,
+        "battle_cost": 400,
+        "battle_cost_boss": 650,
+        "boss_chance": 30,
+        "boss_troop_id": 5
+      },
+      {
+        "idlevel": 5,
+        "troop_campaign": 716,
+        "stamina_cost": 280,
+        "battle_cost": 450,
+        "battle_cost_boss": 650,
+        "boss_chance": 30,
+        "boss_troop_id": 5
+      },
+      {
+        "idlevel": 6,
+        "troop_campaign": 717,
+        "stamina_cost": 300,
+        "battle_cost": 500,
+        "battle_cost_boss": 650,
+        "boss_chance": 30,
+        "boss_troop_id": 5
+      },
+      {
+        "idlevel": 7,
+        "troop_campaign": 718,
+        "stamina_cost": 320,
+        "battle_cost": 550,
+        "battle_cost_boss": 650,
+        "boss_chance": 30,
+        "boss_troop_id": 5
+      },
+      {
+        "idlevel": 8,
+        "troop_campaign": 719,
+        "stamina_cost": 340,
+        "battle_cost": 600,
+        "battle_cost_boss": 650,
+        "boss_chance": 30,
+        "boss_troop_id": 5
+      },
+      {
+        "idlevel": 9,
+        "troop_campaign": 720,
+        "stamina_cost": 360,
+        "battle_cost": 650,
+        "battle_cost_boss": 650,
+        "boss_chance": 30,
+        "boss_troop_id": 5
+      },
+      {
+        "idlevel": 10,
+        "troop_campaign": 721,
+        "stamina_cost": 400,
+        "battle_cost": 700,
+        "battle_cost_boss": 650,
+        "boss_chance": 30,
+        "boss_troop_id": 5
+      }
+    ],
+    "monsters": [
+      {
+        "id": 2,
+        "troopid": 1,
+        "wave": 1,
+        "desc": "一场战斗就必须解决的敌兵，5回合内没有击败会逃跑。"
+      },
+      {
+        "id": 4,
+        "troopid": 2,
+        "wave": 2,
+        "desc": "两波连续战斗的敌兵，较容易对付。"
+      },
+      {
+        "id": 6,
+        "troopid": 3,
+        "wave": 3,
+        "desc": "三波连续战斗的敌兵，战斗力一般。"
+      },
+      {
+        "id": 8,
+        "troopid": 4,
+        "wave": 4,
+        "desc": "四波连续战斗的敌兵，战斗力很强。"
+      },
+      {
+        "id": 10,
+        "troopid": 5,
+        "wave": 1,
+        "desc": "一波超强敌兵，击败后会有超丰厚奖励。（额外挑战，无须击败也可升层）"
+      },
+      {
+        "id": 12,
+        "troopid": 6,
+        "wave": 1,
+        "desc": "一场战斗，通过击杀敌方将领获取积分。"
+      },
+      {
+        "id": 14,
+        "troopid": 7,
+        "wave": 1,
+        "desc": "限定回合内，抵挡住敌方的进攻获取积分。"
+      },
+      {
+        "id": 16,
+        "troopid": 8,
+        "wave": 1,
+        "desc": "一场战斗，消灭敌方兵力获取积分。"
+      }
+    ]
+  },
+  "rescue": {
+    "settings": {
+      "id": 1,
+      "refight_free_times": 2,
+      "refresh_free_times": 3,
+      "one_click_vip_require": 6,
+      "gold_refight": 10,
+      "gold_refresh": 60,
+      "gold_one_click": 2000
+    },
+    "quests": [
+      {
+        "id": 1,
+        "rescueid": 1,
+        "troopid": 1,
+        "battle_field": 3
+      },
+      {
+        "id": 2,
+        "rescueid": 1,
+        "troopid": 2,
+        "battle_field": 3
+      },
+      {
+        "id": 3,
+        "rescueid": 1,
+        "troopid": 3,
+        "battle_field": 3
+      },
+      {
+        "id": 4,
+        "rescueid": 1,
+        "troopid": 4,
+        "battle_field": 6
+      },
+      {
+        "id": 5,
+        "rescueid": 1,
+        "troopid": 5,
+        "battle_field": 6
+      },
+      {
+        "id": 6,
+        "rescueid": 1,
+        "troopid": 6,
+        "battle_field": 6
+      },
+      {
+        "id": 7,
+        "rescueid": 1,
+        "troopid": 7,
+        "battle_field": 9
+      },
+      {
+        "id": 8,
+        "rescueid": 1,
+        "troopid": 8,
+        "battle_field": 9
+      },
+      {
+        "id": 9,
+        "rescueid": 1,
+        "troopid": 9,
+        "battle_field": 9
+      },
+      {
+        "id": 10,
+        "rescueid": 1,
+        "troopid": 10,
+        "battle_field": 18
+      },
+      {
+        "id": 11,
+        "rescueid": 1,
+        "troopid": 11,
+        "battle_field": 18
+      },
+      {
+        "id": 12,
+        "rescueid": 1,
+        "troopid": 12,
+        "battle_field": 18
+      }
+    ],
+    "npcs": [
+      {
+        "id": 1,
+        "questid": 1,
+        "genrealid": 10002
+      },
+      {
+        "id": 2,
+        "questid": 1,
+        "genrealid": 10003
+      },
+      {
+        "id": 3,
+        "questid": 1,
+        "genrealid": 10004
+      },
+      {
+        "id": 4,
+        "questid": 2,
+        "genrealid": 10003
+      },
+      {
+        "id": 5,
+        "questid": 2,
+        "genrealid": 10004
+      },
+      {
+        "id": 6,
+        "questid": 3,
+        "genrealid": 10003
+      },
+      {
+        "id": 7,
+        "questid": 4,
+        "genrealid": 10002
+      },
+      {
+        "id": 8,
+        "questid": 4,
+        "genrealid": 10003
+      },
+      {
+        "id": 9,
+        "questid": 4,
+        "genrealid": 10003
+      },
+      {
+        "id": 10,
+        "questid": 5,
+        "genrealid": 10003
+      },
+      {
+        "id": 11,
+        "questid": 5,
+        "genrealid": 10003
+      },
+      {
+        "id": 12,
+        "questid": 6,
+        "genrealid": 10003
+      },
+      {
+        "id": 13,
+        "questid": 7,
+        "genrealid": 10001
+      },
+      {
+        "id": 14,
+        "questid": 7,
+        "genrealid": 10001
+      },
+      {
+        "id": 15,
+        "questid": 7,
+        "genrealid": 10004
+      },
+      {
+        "id": 16,
+        "questid": 8,
+        "genrealid": 10001
+      },
+      {
+        "id": 17,
+        "questid": 8,
+        "genrealid": 10001
+      },
+      {
+        "id": 18,
+        "questid": 9,
+        "genrealid": 10001
+      },
+      {
+        "id": 19,
+        "questid": 10,
+        "genrealid": 10004
+      },
+      {
+        "id": 20,
+        "questid": 10,
+        "genrealid": 10004
+      },
+      {
+        "id": 21,
+        "questid": 10,
+        "genrealid": 10005
+      },
+      {
+        "id": 22,
+        "questid": 11,
+        "genrealid": 10004
+      },
+      {
+        "id": 23,
+        "questid": 11,
+        "genrealid": 10005
+      },
+      {
+        "id": 24,
+        "questid": 12,
+        "genrealid": 10004
+      }
+    ]
+  }
+}

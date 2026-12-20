@@ -132,3 +132,11 @@ export function resolveAssetUrl(assetPath: string): string {
   const normalizedPath = assetPath.replace(/^\/+/, '');
   return `${normalizedBase}assets/${normalizedPath}`;
 }
+
+/** 将索引中的站内绝对 URL（如 `/anime-heroes/...`、`/assets/models/...`）挂到部署 BASE_URL 下。 */
+export function resolvePublicAssetUrl(publicUrl: string): string {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(publicUrl) || publicUrl.startsWith('//')) return publicUrl;
+  const base = import.meta.env.BASE_URL || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${normalizedBase}${publicUrl.replace(/^\/+/, '')}`;
+}

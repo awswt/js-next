@@ -49,7 +49,14 @@ export function seedPlayer(snapshot: PlayerStateResponse | null, options: SeedPl
   }
 }
 
-/** 故事专用：重置界面 store 的可见数据字段（弹窗栈 / 提示 / 画质 / 连接状态） */
-export function seedUi(patch: Partial<Pick<ReturnType<typeof useUiStore.getState>, 'modalStack' | 'toasts' | 'quality' | 'wsStatus'>> = {}): void {
-  useUiStore.setState({ modalStack: [], toasts: [], ...patch });
+/** 故事专用：重置界面 store 的可见数据字段（弹窗栈 / 玩法抽屉 / 提示 / 画质 / 连接状态） */
+export function seedUi(
+  patch: Partial<
+    Pick<
+      ReturnType<typeof useUiStore.getState>,
+      'modalStack' | 'gameplayMenuOpen' | 'toasts' | 'quality' | 'wsStatus'
+    >
+  > = {},
+): void {
+  useUiStore.setState({ modalStack: [], gameplayMenuOpen: false, toasts: [], ...patch });
 }

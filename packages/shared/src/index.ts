@@ -15,6 +15,7 @@ export * from './schemas/p7-scenarios.schema.js';
 export * from './schemas/p7-artifact-gem.schema.js';
 export * from './schemas/p7-pve-towers.schema.js';
 export * from './schemas/hero-design-cards.schema.js';
+export * from './schemas/hero-visual.schema.js';
 export * from './math/prng.js';
 export * from './formulas/stats.js';
 export * from './formulas/economy.js';

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CampaignStage } from '@js/shared';
 import { useCampaignStore } from '../../../stores/campaign-store';
 import { usePlayerStore } from '../../../stores/player-store';
@@ -20,6 +20,7 @@ export function useCampaignPanel() {
 
   const snapshot = usePlayerStore((state) => state.snapshot);
   const [activeChapter, setActiveChapter] = useState<number | null>(null);
+  const hasAutoJumpedRef = useRef(false);
 
   useEffect(() => {
     void loadCatalog();
@@ -72,14 +73,22 @@ export function useCampaignPanel() {
     return chapters.filter((ch) => ch.chapter >= activeSaga.min && ch.chapter <= activeSaga.max);
   }, [chapters, activeSaga]);
 
-  const handleJumpLatest = () => {
+  const handleJumpLatest = useCallback(() => {
     const nextUnlocked =
       stages.find((st) => !isCleared(st.stageId) && !isLocked(st)) ?? stages[stages.length - 1];
     if (nextUnlocked) {
       setActiveChapter(nextUnlocked.chapter);
       selectStage(nextUnlocked.stageId);
     }
-  };
+  }, [stages, isCleared, isLocked, selectStage]);
+
+  // 每次打开征战面板、关卡目录与玩家进度就绪后，自动定位到最新可挑战关卡（不再从第一章手动翻找）
+  useEffect(() => {
+    if (hasAutoJumpedRef.current) return;
+    if (stages.length === 0 || !snapshot) return;
+    hasAutoJumpedRef.current = true;
+    handleJumpLatest();
+  }, [stages.length, snapshot, handleJumpLatest]);
 
   const handleChapterTab = (chapter: number) => {
     setActiveChapter(chapter);

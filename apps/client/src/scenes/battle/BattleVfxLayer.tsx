@@ -34,6 +34,7 @@ import { drawFloatingCalloutCanvas } from './battle-textures';
 import { ARENA_DECK_Y } from './battle-timeline';
 import type { PlaybackClockState } from './BattleUnitNode';
 import { createVfxTextureAtlas } from './vfx/ProceduralVfxTextures';
+import { OriginalParticlePulsePlayer } from './vfx/OriginalParticlePulsePlayer';
 import {
   createArcRibbonGeometry,
   createBeamGeometry,
@@ -173,15 +174,23 @@ export function BattleVfxLayer({
   traumaRef,
 }: BattleVfxLayerProps) {
   const kit = useMemo(() => {
-    const atlas = createVfxTextureAtlas();
+    let quarksMatRef: MeshBasicMaterial | null = null;
+    const atlas = createVfxTextureAtlas((key, tex) => {
+      // 原版 APK 战斗星芒粒子加载完成后无缝替换程序化兜底贴图
+      if (key === 'starLight' && quarksMatRef) {
+        quarksMatRef.map = tex;
+        quarksMatRef.needsUpdate = true;
+      }
+    });
     const quarksBatch = new BatchedRenderer();
     const quarksMat = new MeshBasicMaterial({
-      map: atlas.starGlint,
+      map: atlas.originalParticles.starLight ?? atlas.starGlint,
       transparent: true,
       blending: AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
     });
+    quarksMatRef = quarksMat;
     const quarksBurst = new ParticleSystem({
       duration: 0.65,
       looping: false,
@@ -260,8 +269,11 @@ export function BattleVfxLayer({
       return { canvas, texture, material };
     });
 
+    const pulsePlayer = new OriginalParticlePulsePlayer(atlas.originalParticles);
+
     return {
       atlas,
+      pulsePlayer,
       quarksBatch,
       quarksBurst,
       quarksMat,
@@ -294,6 +306,7 @@ export function BattleVfxLayer({
       window.setTimeout(() => {
         if (mountedRef.current) return;
         kit.atlas.dispose();
+        kit.pulsePlayer.dispose();
         kit.quarksBurst.dispose();
         kit.quarksMat.dispose();
         kit.arcGeo.dispose();
@@ -439,6 +452,7 @@ export function BattleVfxLayer({
   });
 
   const lastTokenRef = useRef(-1);
+  const vfxRuntimeFailedRef = useRef(false);
 
   const proFxPlayer = useMemo(() => new OriginalFxProPlayer(), []);
   useEffect(() => {
@@ -449,8 +463,11 @@ export function BattleVfxLayer({
   }, [proFxPlayer]);
 
   useFrame((state, delta) => {
+    if (vfxRuntimeFailedRef.current) return;
+    try {
     const dt = Math.min(delta, 0.05);
     proFxPlayer.update(dt);
+    kit.pulsePlayer.update(dt, state.camera.quaternion);
     const t = state.clock.elapsedTime;
     const clock = clockRef.current;
 
@@ -640,6 +657,19 @@ export function BattleVfxLayer({
       if (action.actionType === 'NORMAL_ATTACK') {
         const yaw = Math.atan2(primaryTarget[0] - actorPos[0], primaryTarget[2] - actorPos[2]);
         proFxPlayer.spawnNormal(profile, primaryTarget[0], ARENA_DECK_Y, primaryTarget[2], yaw, qScale.scale, 0.05);
+        kit.pulsePlayer.spawn({
+          kind: 'rageSpark',
+          x: primaryTarget[0],
+          y: ARENA_DECK_Y + 0.95,
+          z: primaryTarget[2],
+          outerHex: profile.outerHex,
+          hotHex: profile.hotHex,
+          startScale: 0.55 * qScale.scale,
+          endScale: 2.05 * qScale.scale,
+          duration: 0.36,
+          hdrBoost: 1.75,
+          isGround: false,
+        });
         triggerQuarksBurst(primaryTarget[0], ARENA_DECK_Y + 1.1, primaryTarget[2], profile.hotHex, Math.round(qScale.burstCount * 0.45));
         switch (profile.normalKind) {
           case 'spear_lance':
@@ -710,6 +740,32 @@ export function BattleVfxLayer({
         traumaRef.current = Math.max(traumaRef.current, 0.14 * qScale.scale);
       } else if (isUlt) {
         triggerQuarksBurst(centerX, ARENA_DECK_Y + 1.25, centerZ, profile.hotHex, qScale.burstCount);
+      kit.pulsePlayer.spawn({
+        kind: 'baguaRune',
+        x: centerX,
+        y: ARENA_DECK_Y + 0.09,
+        z: centerZ,
+        outerHex: profile.outerHex,
+        hotHex: profile.accentHex,
+        startScale: 1.4 * qScale.scale,
+        endScale: 4.8 * qScale.scale,
+        duration: 0.95,
+        hdrBoost: 1.85,
+        isGround: true,
+      });
+      kit.pulsePlayer.spawn({
+        kind: 'blastwave',
+        x: centerX,
+        y: ARENA_DECK_Y + 0.14,
+        z: centerZ,
+        outerHex: profile.outerHex,
+        hotHex: profile.hotHex,
+        startScale: 0.9 * qScale.scale,
+        endScale: 5.4 * qScale.scale,
+        duration: 0.62,
+        hdrBoost: 2.15,
+        isGround: true,
+      });
         // 绝技统一配置法阵 & 旋涡色彩
         applyProfilePalette(kit.vortexMat, profile);
         (kit.sigilMat.uniforms.uPrimaryColor!.value as Color).set(profile.midHex);
@@ -1462,6 +1518,16 @@ export function BattleVfxLayer({
     }
 
     void UP_AXIS;
+    } catch (error) {
+      // 特效帧内任何异常（缺粒子、坏 Shader、异常场景图）都只停用特效更新，绝不影响战斗节拍与结算。
+      vfxRuntimeFailedRef.current = true;
+      console.warn('[BattleVfxLayer] 特效更新异常，已仅停用本场特效更新，不影响战斗流程与结算：', error);
+      try {
+        proFxPlayer.dispose();
+      } catch {
+        // dispose 失败不应继续向外冒泡。
+      }
+    }
   });
 
   return (
@@ -1494,6 +1560,8 @@ export function BattleVfxLayer({
 
       {/* 原版烘焙 3D 战斗特效 → 现代 Pro 级 Shader 渲染层 */}
       <primitive object={proFxPlayer.group} />
+      {/* 原版 2D 粒子贴图 → 现代国风仙侠风格化冲击波/八卦阵脉冲池 */}
+      <primitive object={kit.pulsePlayer.group} />
 
       {/* 菲涅尔能量盾/治愈穹顶 */}
       <mesh

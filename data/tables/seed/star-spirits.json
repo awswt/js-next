@@ -492,5 +492,8909 @@
     "icon": "icon_spirit_xuanwu_core",
     "description": "点亮玄武主星后解锁，强化主角防御与格挡。",
     "prerequisiteId": "spirit_xuanwu"
+  },
+  {
+    "id": "spirit_orig_2",
+    "name": "角宿一",
+    "constellation": "角宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 5,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 8,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 11,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 3
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_2",
+    "description": "二十八星宿·角宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_4",
+    "name": "角宿二",
+    "constellation": "角宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 5,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 8,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 11,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_4",
+    "description": "二十八星宿·角宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_6",
+    "name": "角宿三",
+    "constellation": "角宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 5,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 8,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 11,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_6",
+    "description": "二十八星宿·角宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_8",
+    "name": "角宿四",
+    "constellation": "角宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 5,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 8,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 11,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_8",
+    "description": "二十八星宿·角宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_10",
+    "name": "角宿五",
+    "constellation": "角宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 10,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 16,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 22,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_10",
+    "description": "二十八星宿·角宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_12",
+    "name": "角宿六",
+    "constellation": "角宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 10,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 16,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 22,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_12",
+    "description": "二十八星宿·角宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_14",
+    "name": "角宿七",
+    "constellation": "角宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 20,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 32,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 44,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_14",
+    "description": "二十八星宿·角宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_16",
+    "name": "亢宿一",
+    "constellation": "亢宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 50,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 80,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 110,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_16",
+    "description": "二十八星宿·亢宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_18",
+    "name": "亢宿二",
+    "constellation": "亢宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 60,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 96,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 132,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_18",
+    "description": "二十八星宿·亢宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_20",
+    "name": "亢宿三",
+    "constellation": "亢宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 70,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 112,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 154,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_20",
+    "description": "二十八星宿·亢宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_22",
+    "name": "亢宿四",
+    "constellation": "亢宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 80,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 128,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 176,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_22",
+    "description": "二十八星宿·亢宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_24",
+    "name": "亢宿五",
+    "constellation": "亢宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 90,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 144,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 198,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_24",
+    "description": "二十八星宿·亢宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_26",
+    "name": "亢宿六",
+    "constellation": "亢宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 100,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 160,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 220,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_26",
+    "description": "二十八星宿·亢宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_28",
+    "name": "亢宿七",
+    "constellation": "亢宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 150,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 14
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 240,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 28
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 330,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 42
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_28",
+    "description": "二十八星宿·亢宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_30",
+    "name": "氐宿一",
+    "constellation": "氐宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 80,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 128,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 176,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_30",
+    "description": "二十八星宿·氐宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_32",
+    "name": "氐宿二",
+    "constellation": "氐宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 85,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 136,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 187,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_32",
+    "description": "二十八星宿·氐宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_34",
+    "name": "氐宿三",
+    "constellation": "氐宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 90,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 144,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 198,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_34",
+    "description": "二十八星宿·氐宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_36",
+    "name": "氐宿四",
+    "constellation": "氐宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 95,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 152,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 209,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_36",
+    "description": "二十八星宿·氐宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_38",
+    "name": "氐宿五",
+    "constellation": "氐宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 100,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 160,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 220,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_38",
+    "description": "二十八星宿·氐宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_40",
+    "name": "氐宿六",
+    "constellation": "氐宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 105,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 168,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 231,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_40",
+    "description": "二十八星宿·氐宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_42",
+    "name": "氐宿七",
+    "constellation": "氐宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 110,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 21
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 176,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 42
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 242,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 63
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_42",
+    "description": "二十八星宿·氐宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_44",
+    "name": "房宿一",
+    "constellation": "房宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 130,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 208,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 286,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_44",
+    "description": "二十八星宿·房宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_46",
+    "name": "房宿二",
+    "constellation": "房宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 135,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 216,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 297,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_46",
+    "description": "二十八星宿·房宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_48",
+    "name": "房宿三",
+    "constellation": "房宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 140,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 224,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 308,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_48",
+    "description": "二十八星宿·房宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_50",
+    "name": "房宿四",
+    "constellation": "房宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 145,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 232,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 319,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_50",
+    "description": "二十八星宿·房宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_52",
+    "name": "房宿五",
+    "constellation": "房宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 150,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 240,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 330,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_52",
+    "description": "二十八星宿·房宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_54",
+    "name": "房宿六",
+    "constellation": "房宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 155,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 248,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 341,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_54",
+    "description": "二十八星宿·房宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_56",
+    "name": "房宿七",
+    "constellation": "房宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 300,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 28
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 480,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 56
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 660,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 84
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_56",
+    "description": "二十八星宿·房宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_58",
+    "name": "心宿一",
+    "constellation": "心宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 140,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 224,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 308,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_58",
+    "description": "二十八星宿·心宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_60",
+    "name": "心宿二",
+    "constellation": "心宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 145,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 232,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 319,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_60",
+    "description": "二十八星宿·心宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_62",
+    "name": "心宿三",
+    "constellation": "心宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 150,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 240,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 330,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_62",
+    "description": "二十八星宿·心宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_64",
+    "name": "心宿四",
+    "constellation": "心宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 155,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 248,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 341,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_64",
+    "description": "二十八星宿·心宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_66",
+    "name": "心宿五",
+    "constellation": "心宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 160,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 256,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 352,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_66",
+    "description": "二十八星宿·心宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_68",
+    "name": "心宿六",
+    "constellation": "心宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 165,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 264,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 363,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_68",
+    "description": "二十八星宿·心宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_70",
+    "name": "心宿七",
+    "constellation": "心宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 310,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 35
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 496,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 70
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 682,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 105
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_70",
+    "description": "二十八星宿·心宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_72",
+    "name": "尾宿一",
+    "constellation": "尾宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 150,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 240,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 330,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_72",
+    "description": "二十八星宿·尾宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_74",
+    "name": "尾宿二",
+    "constellation": "尾宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 155,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 248,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 341,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_74",
+    "description": "二十八星宿·尾宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_76",
+    "name": "尾宿三",
+    "constellation": "尾宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 160,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 256,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 352,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_76",
+    "description": "二十八星宿·尾宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_78",
+    "name": "尾宿四",
+    "constellation": "尾宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 165,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 264,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 363,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_78",
+    "description": "二十八星宿·尾宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_80",
+    "name": "尾宿五",
+    "constellation": "尾宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 170,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 272,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 374,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_80",
+    "description": "二十八星宿·尾宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_82",
+    "name": "尾宿六",
+    "constellation": "尾宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 175,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 280,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 385,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_82",
+    "description": "二十八星宿·尾宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_84",
+    "name": "尾宿七",
+    "constellation": "尾宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 320,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 42
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 512,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 84
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 704,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 126
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_84",
+    "description": "二十八星宿·尾宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_86",
+    "name": "箕宿一",
+    "constellation": "箕宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 160,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 256,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 352,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_86",
+    "description": "二十八星宿·箕宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_88",
+    "name": "箕宿二",
+    "constellation": "箕宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 165,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 264,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 363,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_88",
+    "description": "二十八星宿·箕宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_90",
+    "name": "箕宿三",
+    "constellation": "箕宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 170,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 272,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 374,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_90",
+    "description": "二十八星宿·箕宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_92",
+    "name": "箕宿四",
+    "constellation": "箕宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 175,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 280,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 385,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_92",
+    "description": "二十八星宿·箕宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_94",
+    "name": "箕宿五",
+    "constellation": "箕宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 180,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 288,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 396,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_94",
+    "description": "二十八星宿·箕宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_96",
+    "name": "箕宿六",
+    "constellation": "箕宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 185,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 296,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 407,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_96",
+    "description": "二十八星宿·箕宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_98",
+    "name": "箕宿七",
+    "constellation": "箕宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 330,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 49
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 528,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 98
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 726,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 147
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_98",
+    "description": "二十八星宿·箕宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_100",
+    "name": "斗宿一",
+    "constellation": "斗宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 170,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 272,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 374,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_100",
+    "description": "二十八星宿·斗宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_102",
+    "name": "斗宿二",
+    "constellation": "斗宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 175,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 280,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 385,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_102",
+    "description": "二十八星宿·斗宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_104",
+    "name": "斗宿三",
+    "constellation": "斗宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 180,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 288,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 396,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_104",
+    "description": "二十八星宿·斗宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_106",
+    "name": "斗宿四",
+    "constellation": "斗宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 185,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 296,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 407,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_106",
+    "description": "二十八星宿·斗宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_108",
+    "name": "斗宿五",
+    "constellation": "斗宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 190,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 304,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 418,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_108",
+    "description": "二十八星宿·斗宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_110",
+    "name": "斗宿六",
+    "constellation": "斗宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 195,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 312,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 429,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_110",
+    "description": "二十八星宿·斗宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_112",
+    "name": "斗宿七",
+    "constellation": "斗宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 340,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 56
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 544,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 112
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 748,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 168
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_112",
+    "description": "二十八星宿·斗宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_114",
+    "name": "牛宿一",
+    "constellation": "牛宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 180,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 288,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 396,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_114",
+    "description": "二十八星宿·牛宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_116",
+    "name": "牛宿二",
+    "constellation": "牛宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 185,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 296,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 407,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_116",
+    "description": "二十八星宿·牛宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_118",
+    "name": "牛宿三",
+    "constellation": "牛宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 190,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 304,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 418,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_118",
+    "description": "二十八星宿·牛宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_120",
+    "name": "牛宿四",
+    "constellation": "牛宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 195,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 312,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 429,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_120",
+    "description": "二十八星宿·牛宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_122",
+    "name": "牛宿五",
+    "constellation": "牛宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 200,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 320,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 440,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_122",
+    "description": "二十八星宿·牛宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_124",
+    "name": "牛宿六",
+    "constellation": "牛宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 205,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 328,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 451,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_124",
+    "description": "二十八星宿·牛宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_126",
+    "name": "牛宿七",
+    "constellation": "牛宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 350,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 63
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 560,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 126
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 770,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 189
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_126",
+    "description": "二十八星宿·牛宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_128",
+    "name": "女宿一",
+    "constellation": "女宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 190,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 304,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 418,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_128",
+    "description": "二十八星宿·女宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_130",
+    "name": "女宿二",
+    "constellation": "女宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 195,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 312,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 429,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_130",
+    "description": "二十八星宿·女宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_132",
+    "name": "女宿三",
+    "constellation": "女宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 200,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 320,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 440,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_132",
+    "description": "二十八星宿·女宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_134",
+    "name": "女宿四",
+    "constellation": "女宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 205,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 328,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 451,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_134",
+    "description": "二十八星宿·女宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_136",
+    "name": "女宿五",
+    "constellation": "女宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 210,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 336,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 462,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_136",
+    "description": "二十八星宿·女宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_138",
+    "name": "女宿六",
+    "constellation": "女宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 215,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 344,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 473,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_138",
+    "description": "二十八星宿·女宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_140",
+    "name": "女宿七",
+    "constellation": "女宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 360,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 70
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 576,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 140
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 792,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 210
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_140",
+    "description": "二十八星宿·女宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_142",
+    "name": "虚宿一",
+    "constellation": "虚宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 200,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 320,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 440,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_142",
+    "description": "二十八星宿·虚宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_144",
+    "name": "虚宿二",
+    "constellation": "虚宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 205,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 328,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 451,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_144",
+    "description": "二十八星宿·虚宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_146",
+    "name": "虚宿三",
+    "constellation": "虚宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 210,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 336,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 462,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_146",
+    "description": "二十八星宿·虚宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_148",
+    "name": "虚宿四",
+    "constellation": "虚宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 215,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 344,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 473,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_148",
+    "description": "二十八星宿·虚宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_150",
+    "name": "虚宿五",
+    "constellation": "虚宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 220,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 352,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 484,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_150",
+    "description": "二十八星宿·虚宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_152",
+    "name": "虚宿六",
+    "constellation": "虚宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 225,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 360,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 495,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_152",
+    "description": "二十八星宿·虚宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_154",
+    "name": "虚宿七",
+    "constellation": "虚宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 370,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 77
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 592,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 154
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 814,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 231
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_154",
+    "description": "二十八星宿·虚宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_156",
+    "name": "危宿一",
+    "constellation": "危宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 210,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 336,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 462,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_156",
+    "description": "二十八星宿·危宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_158",
+    "name": "危宿二",
+    "constellation": "危宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 215,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 344,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 473,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_158",
+    "description": "二十八星宿·危宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_160",
+    "name": "危宿三",
+    "constellation": "危宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 220,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 352,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 484,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_160",
+    "description": "二十八星宿·危宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_162",
+    "name": "危宿四",
+    "constellation": "危宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 225,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 360,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 495,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_162",
+    "description": "二十八星宿·危宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_164",
+    "name": "危宿五",
+    "constellation": "危宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 230,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 368,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 506,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_164",
+    "description": "二十八星宿·危宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_166",
+    "name": "危宿六",
+    "constellation": "危宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 235,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 376,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 517,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_166",
+    "description": "二十八星宿·危宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_168",
+    "name": "危宿七",
+    "constellation": "危宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 380,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 84
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 608,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 168
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 836,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 252
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_168",
+    "description": "二十八星宿·危宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_170",
+    "name": "室宿一",
+    "constellation": "室宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 220,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 352,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 484,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_170",
+    "description": "二十八星宿·室宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_172",
+    "name": "室宿二",
+    "constellation": "室宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 225,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 360,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 495,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_172",
+    "description": "二十八星宿·室宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_174",
+    "name": "室宿三",
+    "constellation": "室宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 230,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 368,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 506,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_174",
+    "description": "二十八星宿·室宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_176",
+    "name": "室宿四",
+    "constellation": "室宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 235,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 376,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 517,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_176",
+    "description": "二十八星宿·室宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_178",
+    "name": "室宿五",
+    "constellation": "室宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 240,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 384,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 528,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_178",
+    "description": "二十八星宿·室宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_180",
+    "name": "室宿六",
+    "constellation": "室宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 245,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 392,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 539,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_180",
+    "description": "二十八星宿·室宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_182",
+    "name": "室宿七",
+    "constellation": "室宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 390,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 91
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 624,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 182
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 858,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 273
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_182",
+    "description": "二十八星宿·室宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_184",
+    "name": "壁宿一",
+    "constellation": "壁宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 230,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 368,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 506,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_184",
+    "description": "二十八星宿·壁宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_186",
+    "name": "壁宿二",
+    "constellation": "壁宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 235,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 376,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 517,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_186",
+    "description": "二十八星宿·壁宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_188",
+    "name": "壁宿三",
+    "constellation": "壁宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 240,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 384,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 528,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_188",
+    "description": "二十八星宿·壁宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_190",
+    "name": "壁宿四",
+    "constellation": "壁宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 245,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 392,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 539,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_190",
+    "description": "二十八星宿·壁宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_192",
+    "name": "壁宿五",
+    "constellation": "壁宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 250,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 400,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 550,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_192",
+    "description": "二十八星宿·壁宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_194",
+    "name": "壁宿六",
+    "constellation": "壁宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 255,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 408,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 561,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_194",
+    "description": "二十八星宿·壁宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_196",
+    "name": "壁宿七",
+    "constellation": "壁宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 400,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 98
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 640,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 196
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 880,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 294
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_196",
+    "description": "二十八星宿·壁宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_198",
+    "name": "奎宿一",
+    "constellation": "奎宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 240,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 384,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 528,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_198",
+    "description": "二十八星宿·奎宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_200",
+    "name": "奎宿二",
+    "constellation": "奎宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 245,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 392,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 539,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_200",
+    "description": "二十八星宿·奎宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_202",
+    "name": "奎宿三",
+    "constellation": "奎宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 250,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 400,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 550,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_202",
+    "description": "二十八星宿·奎宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_204",
+    "name": "奎宿四",
+    "constellation": "奎宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 255,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 408,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 561,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_204",
+    "description": "二十八星宿·奎宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_206",
+    "name": "奎宿五",
+    "constellation": "奎宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 260,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 416,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 572,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_206",
+    "description": "二十八星宿·奎宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_208",
+    "name": "奎宿六",
+    "constellation": "奎宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 265,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 424,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 583,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_208",
+    "description": "二十八星宿·奎宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_210",
+    "name": "奎宿七",
+    "constellation": "奎宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 410,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 105
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 656,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 210
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 902,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 315
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_210",
+    "description": "二十八星宿·奎宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_212",
+    "name": "娄宿一",
+    "constellation": "娄宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 250,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 400,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 550,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_212",
+    "description": "二十八星宿·娄宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_214",
+    "name": "娄宿二",
+    "constellation": "娄宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 255,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 408,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 561,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_214",
+    "description": "二十八星宿·娄宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_216",
+    "name": "娄宿三",
+    "constellation": "娄宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 260,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 416,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 572,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_216",
+    "description": "二十八星宿·娄宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_218",
+    "name": "娄宿四",
+    "constellation": "娄宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 265,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 424,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 583,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_218",
+    "description": "二十八星宿·娄宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_220",
+    "name": "娄宿五",
+    "constellation": "娄宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 270,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 432,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 594,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_220",
+    "description": "二十八星宿·娄宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_222",
+    "name": "娄宿六",
+    "constellation": "娄宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 275,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 440,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 605,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_222",
+    "description": "二十八星宿·娄宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_224",
+    "name": "娄宿七",
+    "constellation": "娄宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 420,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 112
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 672,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 224
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 924,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 336
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_224",
+    "description": "二十八星宿·娄宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_226",
+    "name": "胃宿一",
+    "constellation": "胃宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 260,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 416,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 572,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_226",
+    "description": "二十八星宿·胃宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_228",
+    "name": "胃宿二",
+    "constellation": "胃宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 265,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 424,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 583,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_228",
+    "description": "二十八星宿·胃宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_230",
+    "name": "胃宿三",
+    "constellation": "胃宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 270,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 432,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 594,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_230",
+    "description": "二十八星宿·胃宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_232",
+    "name": "胃宿四",
+    "constellation": "胃宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 275,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 440,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 605,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_232",
+    "description": "二十八星宿·胃宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_234",
+    "name": "胃宿五",
+    "constellation": "胃宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 280,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 448,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 616,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_234",
+    "description": "二十八星宿·胃宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_236",
+    "name": "胃宿六",
+    "constellation": "胃宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 285,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 456,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 627,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_236",
+    "description": "二十八星宿·胃宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_238",
+    "name": "胃宿七",
+    "constellation": "胃宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 430,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 119
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 688,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 238
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 946,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 357
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_238",
+    "description": "二十八星宿·胃宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_240",
+    "name": "昴宿一",
+    "constellation": "昴宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 270,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 432,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 594,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_240",
+    "description": "二十八星宿·昴宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_242",
+    "name": "昴宿二",
+    "constellation": "昴宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 275,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 440,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 605,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_242",
+    "description": "二十八星宿·昴宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_244",
+    "name": "昴宿三",
+    "constellation": "昴宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 280,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 448,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 616,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_244",
+    "description": "二十八星宿·昴宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_246",
+    "name": "昴宿四",
+    "constellation": "昴宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 285,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 456,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 627,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_246",
+    "description": "二十八星宿·昴宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_248",
+    "name": "昴宿五",
+    "constellation": "昴宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 290,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 464,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 638,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_248",
+    "description": "二十八星宿·昴宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_250",
+    "name": "昴宿六",
+    "constellation": "昴宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 295,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 472,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 649,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_250",
+    "description": "二十八星宿·昴宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_252",
+    "name": "昴宿七",
+    "constellation": "昴宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 440,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 126
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 704,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 252
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 968,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 378
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_252",
+    "description": "二十八星宿·昴宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_254",
+    "name": "毕宿一",
+    "constellation": "毕宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 280,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 448,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 616,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_254",
+    "description": "二十八星宿·毕宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_256",
+    "name": "毕宿二",
+    "constellation": "毕宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 285,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 456,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 627,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_256",
+    "description": "二十八星宿·毕宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_258",
+    "name": "毕宿三",
+    "constellation": "毕宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 290,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 464,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 638,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_258",
+    "description": "二十八星宿·毕宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_260",
+    "name": "毕宿四",
+    "constellation": "毕宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 295,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 472,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 649,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_260",
+    "description": "二十八星宿·毕宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_262",
+    "name": "毕宿五",
+    "constellation": "毕宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 300,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 480,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 660,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_262",
+    "description": "二十八星宿·毕宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_264",
+    "name": "毕宿六",
+    "constellation": "毕宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 305,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 488,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 671,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_264",
+    "description": "二十八星宿·毕宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_266",
+    "name": "毕宿七",
+    "constellation": "毕宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 450,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 133
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 720,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 266
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 990,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 399
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_266",
+    "description": "二十八星宿·毕宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_268",
+    "name": "觜宿一",
+    "constellation": "觜宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 290,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 464,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 638,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_268",
+    "description": "二十八星宿·觜宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_270",
+    "name": "觜宿二",
+    "constellation": "觜宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 295,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 472,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 649,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_270",
+    "description": "二十八星宿·觜宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_272",
+    "name": "觜宿三",
+    "constellation": "觜宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 300,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 480,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 660,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_272",
+    "description": "二十八星宿·觜宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_274",
+    "name": "觜宿四",
+    "constellation": "觜宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 305,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 488,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 671,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_274",
+    "description": "二十八星宿·觜宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_276",
+    "name": "觜宿五",
+    "constellation": "觜宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 310,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 496,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 682,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_276",
+    "description": "二十八星宿·觜宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_278",
+    "name": "觜宿六",
+    "constellation": "觜宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 315,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 504,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 693,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_278",
+    "description": "二十八星宿·觜宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_280",
+    "name": "觜宿七",
+    "constellation": "觜宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 460,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 140
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 736,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 280
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 1012,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 420
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_280",
+    "description": "二十八星宿·觜宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_282",
+    "name": "参宿一",
+    "constellation": "参宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 300,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 480,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 660,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_282",
+    "description": "二十八星宿·参宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_284",
+    "name": "参宿二",
+    "constellation": "参宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 305,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 488,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 671,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_284",
+    "description": "二十八星宿·参宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_286",
+    "name": "参宿三",
+    "constellation": "参宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 310,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 496,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 682,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_286",
+    "description": "二十八星宿·参宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_288",
+    "name": "参宿四",
+    "constellation": "参宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 315,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 504,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 693,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_288",
+    "description": "二十八星宿·参宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_290",
+    "name": "参宿五",
+    "constellation": "参宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 320,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 512,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 704,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_290",
+    "description": "二十八星宿·参宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_292",
+    "name": "参宿六",
+    "constellation": "参宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 325,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 520,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 715,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_292",
+    "description": "二十八星宿·参宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_294",
+    "name": "参宿七",
+    "constellation": "参宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 470,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 147
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 752,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 294
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 1034,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 441
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_294",
+    "description": "二十八星宿·参宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_296",
+    "name": "井宿一",
+    "constellation": "井宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 310,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 496,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 682,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_296",
+    "description": "二十八星宿·井宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_298",
+    "name": "井宿二",
+    "constellation": "井宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 315,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 504,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 693,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_298",
+    "description": "二十八星宿·井宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_300",
+    "name": "井宿三",
+    "constellation": "井宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 320,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 512,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 704,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_300",
+    "description": "二十八星宿·井宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_302",
+    "name": "井宿四",
+    "constellation": "井宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 325,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 520,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 715,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_302",
+    "description": "二十八星宿·井宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_304",
+    "name": "井宿五",
+    "constellation": "井宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 330,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 528,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 726,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_304",
+    "description": "二十八星宿·井宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_306",
+    "name": "井宿六",
+    "constellation": "井宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 335,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 536,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 737,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_306",
+    "description": "二十八星宿·井宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_308",
+    "name": "井宿七",
+    "constellation": "井宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 480,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 154
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 768,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 308
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 1056,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 462
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_308",
+    "description": "二十八星宿·井宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_310",
+    "name": "鬼宿一",
+    "constellation": "鬼宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 320,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 512,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 704,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_310",
+    "description": "二十八星宿·鬼宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_312",
+    "name": "鬼宿二",
+    "constellation": "鬼宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 325,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 520,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 715,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_312",
+    "description": "二十八星宿·鬼宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_314",
+    "name": "鬼宿三",
+    "constellation": "鬼宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 330,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 528,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 726,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_314",
+    "description": "二十八星宿·鬼宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_316",
+    "name": "鬼宿四",
+    "constellation": "鬼宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 335,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 536,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 737,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_316",
+    "description": "二十八星宿·鬼宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_318",
+    "name": "鬼宿五",
+    "constellation": "鬼宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 340,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 544,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 748,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_318",
+    "description": "二十八星宿·鬼宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_320",
+    "name": "鬼宿六",
+    "constellation": "鬼宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 345,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 552,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 759,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_320",
+    "description": "二十八星宿·鬼宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_322",
+    "name": "鬼宿七",
+    "constellation": "鬼宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 490,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 161
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 784,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 322
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 1078,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 483
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_322",
+    "description": "二十八星宿·鬼宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_324",
+    "name": "柳宿一",
+    "constellation": "柳宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 330,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 528,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 726,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_324",
+    "description": "二十八星宿·柳宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_326",
+    "name": "柳宿二",
+    "constellation": "柳宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 335,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 536,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 737,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_326",
+    "description": "二十八星宿·柳宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_328",
+    "name": "柳宿三",
+    "constellation": "柳宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 340,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 544,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 748,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_328",
+    "description": "二十八星宿·柳宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_330",
+    "name": "柳宿四",
+    "constellation": "柳宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 345,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 552,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 759,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_330",
+    "description": "二十八星宿·柳宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_332",
+    "name": "柳宿五",
+    "constellation": "柳宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 350,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 560,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 770,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_332",
+    "description": "二十八星宿·柳宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_334",
+    "name": "柳宿六",
+    "constellation": "柳宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 355,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 568,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 781,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_334",
+    "description": "二十八星宿·柳宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_336",
+    "name": "柳宿七",
+    "constellation": "柳宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 500,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 168
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 800,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 336
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 1100,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 504
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_336",
+    "description": "二十八星宿·柳宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_338",
+    "name": "星宿一",
+    "constellation": "星宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 340,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 544,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 748,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_338",
+    "description": "二十八星宿·星宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_340",
+    "name": "星宿二",
+    "constellation": "星宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 345,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 552,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 759,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_340",
+    "description": "二十八星宿·星宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_342",
+    "name": "星宿三",
+    "constellation": "星宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 350,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 560,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 770,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_342",
+    "description": "二十八星宿·星宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_344",
+    "name": "星宿四",
+    "constellation": "星宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 355,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 568,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 781,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_344",
+    "description": "二十八星宿·星宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_346",
+    "name": "星宿五",
+    "constellation": "星宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 360,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 576,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 792,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_346",
+    "description": "二十八星宿·星宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_348",
+    "name": "星宿六",
+    "constellation": "星宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 365,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 584,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 803,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_348",
+    "description": "二十八星宿·星宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_350",
+    "name": "星宿七",
+    "constellation": "星宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 510,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 175
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 816,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 350
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 1122,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 525
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_350",
+    "description": "二十八星宿·星宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_352",
+    "name": "张宿一",
+    "constellation": "张宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 350,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 560,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 770,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_352",
+    "description": "二十八星宿·张宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_354",
+    "name": "张宿二",
+    "constellation": "张宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 355,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 568,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 781,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_354",
+    "description": "二十八星宿·张宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_356",
+    "name": "张宿三",
+    "constellation": "张宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 360,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 576,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 792,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_356",
+    "description": "二十八星宿·张宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_358",
+    "name": "张宿四",
+    "constellation": "张宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 365,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 584,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 803,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_358",
+    "description": "二十八星宿·张宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_360",
+    "name": "张宿五",
+    "constellation": "张宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 370,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 592,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 814,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_360",
+    "description": "二十八星宿·张宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_362",
+    "name": "张宿六",
+    "constellation": "张宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 375,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 600,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 825,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_362",
+    "description": "二十八星宿·张宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_364",
+    "name": "张宿七",
+    "constellation": "张宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 520,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 182
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 832,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 364
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 1144,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 546
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_364",
+    "description": "二十八星宿·张宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_366",
+    "name": "翼宿一",
+    "constellation": "翼宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 360,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 576,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 792,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_366",
+    "description": "二十八星宿·翼宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_368",
+    "name": "翼宿二",
+    "constellation": "翼宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 365,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 584,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 803,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_368",
+    "description": "二十八星宿·翼宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_370",
+    "name": "翼宿三",
+    "constellation": "翼宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 370,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 592,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 814,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_370",
+    "description": "二十八星宿·翼宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_372",
+    "name": "翼宿四",
+    "constellation": "翼宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 375,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 600,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 825,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_372",
+    "description": "二十八星宿·翼宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_374",
+    "name": "翼宿五",
+    "constellation": "翼宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 380,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 608,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 836,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_374",
+    "description": "二十八星宿·翼宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_376",
+    "name": "翼宿六",
+    "constellation": "翼宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 385,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 616,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 847,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_376",
+    "description": "二十八星宿·翼宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_378",
+    "name": "翼宿七",
+    "constellation": "翼宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 530,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 189
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 848,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 378
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 1166,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 567
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_378",
+    "description": "二十八星宿·翼宿（第7星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_380",
+    "name": "轸宿一",
+    "constellation": "轸宿",
+    "tier": 1,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 370,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 592,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 814,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_380",
+    "description": "二十八星宿·轸宿（第1星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_382",
+    "name": "轸宿二",
+    "constellation": "轸宿",
+    "tier": 2,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 375,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 600,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 825,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_382",
+    "description": "二十八星宿·轸宿（第2星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_384",
+    "name": "轸宿三",
+    "constellation": "轸宿",
+    "tier": 3,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 380,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 608,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 836,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_384",
+    "description": "二十八星宿·轸宿（第3星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_386",
+    "name": "轸宿四",
+    "constellation": "轸宿",
+    "tier": 4,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 385,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 616,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 847,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 225
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_386",
+    "description": "二十八星宿·轸宿（第4星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_388",
+    "name": "轸宿五",
+    "constellation": "轸宿",
+    "tier": 5,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 390,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 50
+          },
+          {
+            "stat": "ATK",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 624,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 100
+          },
+          {
+            "stat": "ATK",
+            "value": 50
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 858,
+        "bonuses": [
+          {
+            "stat": "DEF",
+            "value": 150
+          },
+          {
+            "stat": "ATK",
+            "value": 75
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_388",
+    "description": "二十八星宿·轸宿（第5星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_390",
+    "name": "轸宿六",
+    "constellation": "轸宿",
+    "tier": 6,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 395,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 30
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 632,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 60
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 869,
+        "bonuses": [
+          {
+            "stat": "HP",
+            "value": 90
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_390",
+    "description": "二十八星宿·轸宿（第6星），点亮后永久提升全队属性。"
+  },
+  {
+    "id": "spirit_orig_392",
+    "name": "轸宿七",
+    "constellation": "轸宿",
+    "tier": 7,
+    "scope": "ALL_HEROES",
+    "maxLevel": 3,
+    "levels": [
+      {
+        "level": 1,
+        "spiritCost": 540,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 392
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "spiritCost": 864,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 784
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "spiritCost": 1188,
+        "bonuses": [
+          {
+            "stat": "ATK",
+            "value": 1176
+          }
+        ]
+      }
+    ],
+    "icon": "icon_spirit_orig_392",
+    "description": "二十八星宿·轸宿（第7星），点亮后永久提升全队属性。"
   }
 ]

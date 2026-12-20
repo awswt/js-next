@@ -6,6 +6,7 @@ import {
   getHeroCatalogEntry,
   getHeroPortraitUrlForTier,
 } from '../../../assets/hero-visuals';
+import { resolveHeroVisualId, useHeroGenderStore } from '../../../stores/hero-gender-store';
 import { FOCUS_RING } from '../../lib/styles';
 import {
   formatScenarioText,
@@ -215,17 +216,19 @@ function PortraitStageFigure({
   side: ScenarioSide;
   active: boolean;
 }): ReactElement | null {
+  const heroGender = useHeroGenderStore((state) => state.gender);
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
     setImgFailed(false);
-  }, [slot?.heroId]);
+  }, [slot?.heroId, heroGender]);
 
   if (!slot) return null;
 
   const entry = getHeroCatalogEntry(slot.heroId);
   const theme = getFactionTheme(slot.faction);
-  const portraitUrl = imgFailed ? null : getHeroPortraitUrlForTier(slot.heroId, 1);
+  const visualHeroId = resolveHeroVisualId(slot.heroId, heroGender);
+  const portraitUrl = imgFailed ? null : getHeroPortraitUrlForTier(visualHeroId, 1);
 
   const alignClass = side === 'LEFT' ? 'left-[4%] sm:left-[7%]' : 'right-[4%] sm:right-[7%]';
   const motionClass = active
@@ -299,6 +302,7 @@ export function ScenarioOverlay({
   initialShowHistory = false,
   initialRevealFull = false,
 }: ScenarioOverlayProps): ReactElement | null {
+  const heroGender = useHeroGenderStore((state) => state.gender);
   const [cursor, setCursor] = useState<ScenarioPlaybackCursor>(createInitialCursor);
   const [autoPlay, setAutoPlay] = useState(initialAutoPlay);
   const [showHistory, setShowHistory] = useState(initialShowHistory);
@@ -414,7 +418,9 @@ export function ScenarioOverlay({
 
   const theme = getFactionTheme(activeLine.faction);
   const visibleText = isTypingComplete ? fullText : fullText.slice(0, revealedCount);
-  const avatarUrl = activeLine.heroId ? getHeroAvatarUrl(activeLine.heroId) : null;
+  const avatarUrl = activeLine.heroId
+    ? getHeroAvatarUrl(resolveHeroVisualId(activeLine.heroId, heroGender))
+    : null;
   const totalLinesInStage = activeScenario.lines.length;
 
   return (

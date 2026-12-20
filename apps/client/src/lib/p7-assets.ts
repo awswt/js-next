@@ -282,6 +282,71 @@ const ITEM_EXACT_MAP: Readonly<Record<string, number>> = {
   icon_item_consumable_stamina: 90068,
   item_treasure_mibao: 90029,
   icon_item_treasure_mibao: 90029,
+  // Phase 7.5 迁移的 64 件原版装备（item_orig_* 命名空间精确映射）
+  item_orig_main_1: 519,
+  item_orig_main_2: 521,
+  item_orig_main_3: 523,
+  item_orig_main_4: 525,
+  item_orig_main_5: 527,
+  item_orig_main_6: 529,
+  item_orig_main_7: 531,
+  item_orig_main_8: 533,
+  item_orig_main_9: 535,
+  item_orig_main_10: 537,
+  item_orig_main_11: 520,
+  item_orig_main_12: 522,
+  item_orig_main_13: 524,
+  item_orig_main_14: 526,
+  item_orig_main_15: 528,
+  item_orig_main_16: 530,
+  item_orig_main_17: 532,
+  item_orig_main_18: 534,
+  item_orig_main_19: 536,
+  item_orig_main_20: 538,
+  item_orig_main_21: 539,
+  item_orig_main_22: 541,
+  item_orig_main_23: 540,
+  item_orig_main_24: 542,
+  item_orig_acc_1: 3001,
+  item_orig_acc_2: 3002,
+  item_orig_acc_3: 3003,
+  item_orig_acc_4: 3004,
+  item_orig_acc_5: 3005,
+  item_orig_acc_6: 3006,
+  item_orig_acc_7: 16,
+  item_orig_acc_8: 16,
+  item_orig_acc_9: 16,
+  item_orig_acc_10: 16,
+  item_orig_acc_11: 2001,
+  item_orig_acc_12: 2002,
+  item_orig_acc_13: 2003,
+  item_orig_acc_14: 2004,
+  item_orig_acc_15: 2005,
+  item_orig_acc_16: 2006,
+  item_orig_acc_17: 16,
+  item_orig_acc_18: 16,
+  item_orig_acc_19: 16,
+  item_orig_acc_20: 16,
+  item_orig_acc_21: 3101,
+  item_orig_acc_22: 3102,
+  item_orig_acc_23: 3103,
+  item_orig_acc_24: 3104,
+  item_orig_acc_25: 3105,
+  item_orig_acc_26: 3106,
+  item_orig_acc_27: 16,
+  item_orig_acc_28: 16,
+  item_orig_acc_29: 16,
+  item_orig_acc_30: 16,
+  item_orig_acc_31: 2101,
+  item_orig_acc_32: 2102,
+  item_orig_acc_33: 2103,
+  item_orig_acc_34: 2104,
+  item_orig_acc_35: 2105,
+  item_orig_acc_36: 2106,
+  item_orig_acc_37: 16,
+  item_orig_acc_38: 16,
+  item_orig_acc_39: 16,
+  item_orig_acc_40: 16,
 };
 
 export const DEFAULT_ITEM_ID = 0;
@@ -368,6 +433,7 @@ function buildResolution(
 /**
  * 解析章节地图缩略图（63 张真实地图 + 第 1~2/66~75 章专题优雅降级）。
  * 支持章节数字（如 `6`）、关卡前缀（`'stage_6_1'`）或包名/slug（`'chapter_chibi_s'` / `'chibi'`）。
+ * @planned P7.5 保留供需要 isFallback 元数据的地图调试/图鉴视图消费，常规 UI 已接入 getChapterMapUrl。
  */
 export function resolveChapterMap(chapter: number | string | null | undefined): P7AssetResolution {
   if (typeof chapter === 'number') {
@@ -418,6 +484,7 @@ export function getChapterMapUrl(chapter: number | string | null | undefined): s
 /**
  * 解析技能图标（121 个真实图标 + 核心名将/原表直查 + 语义确定性降级）。
  * 支持 `'skill_main_ult'`、`'skill_gen_ult_1266'`、`'skill42'`、`'icon_skill_42'` 或数字 `0..120`。
+ * @planned P7.5 保留供需要 isFallback 元数据的技能图鉴视图消费，常规 UI 已接入 getSkillIconUrl。
  */
 export function resolveSkillIcon(skillId: string | number | null | undefined): P7AssetResolution {
   if (typeof skillId === 'number') {
@@ -494,6 +561,7 @@ export function getSkillIconUrl(skillId: string | number | null | undefined): st
 /**
  * 解析建筑图标（61 个真实图标 + 6 大现代建筑类型/ID 映射 + 优雅降级）。
  * 支持 `'MAIN_HALL'`、`'bld_main_hall'`、`'icon_bld_main_hall'`、`'bld_orig_1'`、`'building22'` 或数字 `0..63`。
+ * @planned P7.5 保留供需要 isFallback 元数据的主城建筑图鉴视图消费，常规 UI 已接入 getBuildingIconUrl。
  */
 export function resolveBuildingIcon(
   buildingId: BuildingType | string | number | null | undefined,
@@ -543,6 +611,7 @@ export function getBuildingIconUrl(
 /**
  * 解析道具图标（273 个真实图标 + 14 个核心 seed 道具映射 + 语义确定性降级）。
  * 支持 `'item_weapon_qinglong'`、`'icon_item_weapon_qinglong'`、`'item519'`、`'equip_main_1'` 或数字 ID。
+ * @planned P7.5 保留供需要 isFallback 元数据的道具图鉴视图消费，常规 UI 已接入 getItemIconUrl。
  */
 export function resolveItemIcon(itemId: string | number | null | undefined): P7AssetResolution {
   if (typeof itemId === 'number') {
@@ -561,7 +630,7 @@ export function resolveItemIcon(itemId: string | number | null | undefined): P7A
     return buildResolution('items', `item${exact}`, false);
   }
 
-  const numMatch = /^(?:icon_)?(?:item_?)?(\d+)$/.exec(lower);
+  const numMatch = /^(?:icon_)?(?:(?:item|acc)_?)?(\d+)$/.exec(lower);
   if (numMatch && numMatch[1]) {
     const id = Number.parseInt(numMatch[1], 10);
     if (ITEM_ID_SET.has(id)) {

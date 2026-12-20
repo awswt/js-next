@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "production-profiles.v2",
+  "version": "0.2.0",
+  "updatedAt": "2026-12-20T02:20:00+08:00",
+  "styleBaseline": {
+    "decisionRef": "D-06",
+    "proportions": "7.5-head stylized eastern xianxia semi-impasto",
+    "genderPolicy": "distinct male, female, and elder silhouettes (legacy all-genderbend clause abolished)",
+    "flagshipFemaleNotes": "graceful xianxia flowing skirts, delicate silk/gauze texture, classical immortal heels; strictly no modern anachronisms"
+  },
+  "profiles": {
+    "flagship": {
+      "label": "重点档 / 旗舰 (T0)",
+      "qualities": ["GOD", "RED", "S"],
+      "portrait2d": {
+        "candidatesPerTier": 6,
+        "maxAutoRepairRounds": 2,
+        "humanReviewCoverage": 1.0,
+        "coreFirstThenVfx": true
+      },
+      "live2d": {
+        "enabled": true,
+        "runtime": "webgl-rig-v2",
+        "splitter": "ComfyUI-See-through",
+        "humanReviewCoverage": 1.0
+      },
+      "model3d": {
+        "battleMaxTriangles": 12000,
+        "battleMaxTextureSize": 1024,
+        "battleBones": 15,
+        "flagshipPilotEnabled": true,
+        "flagshipPilotBones": 23,
+        "flagshipPilotMorphs": 8,
+        "keepEditableBlend": true
+      }
+    },
+    "standard": {
+      "label": "标准档 (T1)",
+      "qualities": ["GOLD", "PURPLE", "A"],
+      "portrait2d": {
+        "candidatesPerTier": 4,
+        "maxAutoRepairRounds": 2,
+        "humanReviewCoverage": 0.2,
+        "batchReviewRequired": true,
+        "coreFirstThenVfx": true
+      },
+      "live2d": {
+        "enabled": false,
+        "fallbackMode": "static-with-particles-or-parallax"
+      },
+      "model3d": {
+        "battleMaxTriangles": 8500,
+        "battleMaxTextureSize": 1024,
+        "battleBones": 15,
+        "flagshipPilotEnabled": false,
+        "keepEditableBlend": true
+      }
+    },
+    "mass": {
+      "label": "量产档 (T2)",
+      "qualities": ["BLUE", "B"],
+      "portrait2d": {
+        "candidatesPerTier": 2,
+        "maxAutoRepairRounds": 1,
+        "humanReviewCoverage": 0.2,
+        "batchReviewRequired": true,
+        "coreFirstThenVfx": true
+      },
+      "live2d": {
+        "enabled": false,
+        "fallbackMode": "static-portrait"
+      },
+      "model3d": {
+        "battleMaxTriangles": 5000,
+        "battleMaxTextureSize": 512,
+        "battleBones": 15,
+        "flagshipPilotEnabled": false,
+        "keepEditableBlend": true
+      }
+    }
+  }
+}
