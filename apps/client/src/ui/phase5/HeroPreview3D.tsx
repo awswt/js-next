@@ -28,11 +28,15 @@ function applyStylizedPbrMaterial(root: THREE.Object3D): void {
     const mats = Array.isArray(object.material) ? object.material : [object.material];
     for (const mat of mats) {
       if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
-      // 有 roughnessMap 时严格尊重贴图；无贴图时仅避免纯 1.0 死哑光，不压平布料与皮肤
-      if (!mat.roughnessMap && mat.roughness >= 0.99) {
-        mat.roughness = 0.85;
+      // 关键修复：glTF 2.0 省略 metallicFactor 时 Three.js 默认 metalness=1.0（纯金属导致整身发黑），
+      // 仅在无 metalnessMap 且命中默认 1.0 时回落为 0.08；有 roughnessMap/metalnessMap 时严格尊重 PBR 贴图
+      if (!mat.metalnessMap && mat.metalness >= 0.95) {
+        mat.metalness = 0.08;
       }
-      mat.envMapIntensity = 1.05;
+      if (!mat.roughnessMap && mat.roughness >= 0.85) {
+        mat.roughness = 0.68;
+      }
+      mat.envMapIntensity = 1.1;
       mat.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <dithering_fragment>',

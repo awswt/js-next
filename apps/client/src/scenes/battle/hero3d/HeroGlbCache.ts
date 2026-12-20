@@ -82,28 +82,29 @@ function loadRawGltf(assetId: string, entry: string): Promise<GLTF | null> {
               const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
               for (const mat of mats) {
                 if (mat instanceof THREE.MeshStandardMaterial) {
-                  if (!mat.roughnessMap && mat.roughness >= 0.99) {
-                    mat.roughness = 0.85;
+                  // 关键修复：glTF 2.0 省略 metallicFactor 时 Three.js 默认 metalness=1.0（纯金属无漫反射），
+                  // 会导致单材质烘焙贴图武将（脸/皮肤/衣袍）整身发黑！无 metalnessMap 且命中默认 1.0 时回落为 0.08 柔和介质。
+                  if (!mat.metalnessMap && mat.metalness >= 0.95) {
+                    mat.metalness = 0.08;
                   }
-                  if (!mat.metalnessMap && mat.metalness > 0.65) {
-                    mat.metalness = 0.55;
+                  if (!mat.roughnessMap && mat.roughness >= 0.85) {
+                    mat.roughness = 0.68;
                   }
-                  mat.envMapIntensity = 1.45;
-                  // 轻度战台可读性提亮与柔和边缘轮廓光：保留完整 PBR Normal/ORM 通道，防止深色甲胄在暗色战场发黑糊成一团
+                  mat.envMapIntensity = 1.15;
+                  // 轻度战台轮廓光：保留完整 PBR Normal/ORM 通道，拉出武将辨识度
                   mat.onBeforeCompile = (shader) => {
                     shader.fragmentShader = shader.fragmentShader.replace(
                       '#include <dithering_fragment>',
                       `
                       vec3 bNrm = normalize(vNormal);
                       vec3 bView = normalize(vViewPosition);
-                      float bRim = pow(1.0 - clamp(dot(bNrm, bView), 0.0, 1.0), 2.8);
-                      gl_FragColor.rgb = gl_FragColor.rgb * 1.12 + vec3(0.03, 0.035, 0.045);
-                      gl_FragColor.rgb += vec3(0.68, 0.80, 1.0) * bRim * 0.22;
+                      float bRim = pow(1.0 - clamp(dot(bNrm, bView), 0.0, 1.0), 3.0);
+                      gl_FragColor.rgb += vec3(0.72, 0.84, 1.0) * bRim * 0.16;
                       #include <dithering_fragment>
                       `,
                     );
                   };
-                  mat.customProgramCacheKey = () => 'js-battle-hero-pbr-readability-v1';
+                  mat.customProgramCacheKey = () => 'js-battle-hero-pbr-readability-v2';
                   mat.needsUpdate = true;
                 }
               }
