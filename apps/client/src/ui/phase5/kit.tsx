@@ -8,6 +8,7 @@ import {
   getUnlockedAscensionTier,
   getWeaponFamilyLabel,
 } from '../../assets/hero-visuals';
+import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
 import { FOCUS_RING, TOUCH_TARGET } from '../lib/styles';
 import { ModalCloseButton } from '../components/ModalChrome';
 
@@ -86,11 +87,13 @@ export function HeroAvatar({
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }) {
+  const heroGender = useHeroGenderStore((state) => state.gender);
+  const visualTemplateId = resolveHeroVisualId(templateId, heroGender);
   const tier = getUnlockedAscensionTier(star);
   const entry = getHeroCatalogEntry(templateId);
   const theme = getFactionTheme(entry.faction);
-  const tierUrl = getHeroPortraitUrlForTier(templateId, tier);
-  const avatarUrl = getHeroAvatarUrl(templateId);
+  const tierUrl = getHeroPortraitUrlForTier(visualTemplateId, tier);
+  const avatarUrl = getHeroAvatarUrl(visualTemplateId);
   const [stage, setStage] = useState<'tier' | 'avatar' | 'badge'>(
     tierUrl ? 'tier' : avatarUrl ? 'avatar' : 'badge',
   );

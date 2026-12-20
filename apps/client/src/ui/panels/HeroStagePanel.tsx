@@ -17,6 +17,7 @@ import { computeHeroCombatPower, type CodexResponse, type HeroState } from '@js/
 import {
   ASCENSION_TIERS,
   buildHeroDisplayList,
+  getHeroAvatarUrl,
   getHeroClassLabel,
   getHeroPortraitUrlForTier,
   getUnlockedAscensionTier,
@@ -24,12 +25,17 @@ import {
   type FactionKey,
   type MergedHeroDisplayItem,
 } from '../../assets/hero-visuals';
+import type { HeroPortraitTier } from '../../assets/hero-visual-resolver';
 import { formatNumber, formatPercent, formatRewards } from '../../lib/format';
 import { phase5Api } from '../../net/phase5-api';
 import { HeroBackdropCanvas } from '../../scenes/hero/HeroBackdropCanvas';
+import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
 import { usePlayerStore } from '../../stores/player-store';
+import { getSkillIconUrl } from '../../lib/p7-assets';
 import { useUiStore } from '../../stores/ui-store';
 import { FOCUS_RING } from '../lib/styles';
+import { HeroShowcaseSlot, HeroVisualModeSwitch, useHeroShowcase } from '../visual/HeroVisualShowcase';
+import { STAGE_DEFAULT_ORDER, type ShowcaseMode } from '../visual/hero-showcase';
 
 type StageTabKey = 'growth' | 'skills' | 'ascend' | 'bio';
 type FilterKey = 'OWNED' | 'ALL' | FactionKey;
@@ -46,6 +52,8 @@ const FILTER_OPTIONS: readonly { key: FilterKey; label: string }[] = [
 
 export interface HeroStagePanelProps {
   initialTemplateId?: string;
+  /** 初始请求的展示形态（测试/外部直达用）；不可用时按舞台默认优先级回退。 */
+  initialMode?: ShowcaseMode | null;
 }
 
 /**
@@ -57,7 +65,7 @@ export interface HeroStagePanelProps {
 const EMPTY_HEROES: readonly HeroState[] = [];
 const EMPTY_FORMATION: readonly { slot: number; heroId: string }[] = [];
 
-export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
+export function HeroStagePanel({ initialTemplateId, initialMode = null }: HeroStagePanelProps) {
   const ownedHeroes = usePlayerStore((state) => state.snapshot?.heroes ?? EMPTY_HEROES);
   const formation = usePlayerStore((state) => state.snapshot?.formation ?? EMPTY_FORMATION);
   const player = usePlayerStore((state) => state.snapshot?.player ?? null);
@@ -93,6 +101,7 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
   });
   const [activeTab, setActiveTab] = useState<StageTabKey>('growth');
   const [previewTier, setPreviewTier] = useState<AscensionTier>(1);
+  const [requestedStageMode, setRequestedStageMode] = useState<ShowcaseMode | null>(initialMode);
   const [tierFallback, setTierFallback] = useState<Record<string, boolean>>({});
   const [inspectOpen, setInspectOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -140,6 +149,14 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
     setPreviewTier(unlockedTier);
   }, [current.templateId, unlockedTier]);
 
+  const heroGender = useHeroGenderStore((state) => state.gender);
+  const genderSaving = useHeroGenderStore((state) => state.saving);
+  const setHeroGender = useHeroGenderStore((state) => state.setGender);
+  const visualHeroId = resolveHeroVisualId(current.templateId, heroGender);
+
+  const stageTier = `tier${previewTier}` as HeroPortraitTier;
+  const stageShowcase = useHeroShowcase(visualHeroId, stageTier, requestedStageMode, STAGE_DEFAULT_ORDER);
+
   const codexEntry = useMemo(
     () => codex?.entries.find((e) => e.templateId === current.templateId) ?? null,
     [codex, current.templateId],
@@ -183,12 +200,17 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
   };
 
   const tierMeta = ASCENSION_TIERS[previewTier - 1] ?? ASCENSION_TIERS[0]!;
-  const tierKey = `${current.templateId}:t${previewTier}`;
+  const tierKey = `${visualHeroId}:t${previewTier}`;
   const activePortraitUrl =
     previewTier === 1 || tierFallback[tierKey]
-      ? current.portraitUrl
-      : getHeroPortraitUrlForTier(current.templateId, previewTier);
+      ? (getHeroPortraitUrlForTier(visualHeroId, 1) ?? current.portraitUrl)
+      : (getHeroPortraitUrlForTier(visualHeroId, previewTier) ?? getHeroPortraitUrlForTier(visualHeroId, 1) ?? current.portraitUrl);
   const portraitFilter = tierMeta.filterCss !== 'none' ? tierMeta.filterCss : '';
+  const hasStageVisual = stageShowcase.selection.mode !== null;
+  const activeStageMode =
+    stageShowcase.resolvedKind && stageShowcase.resolvedKind !== 'none'
+      ? stageShowcase.resolvedKind
+      : stageShowcase.selection.mode;
   const heroPower = computeHeroCombatPower(
     current.ownedState?.stats ?? { ...current.stats, dmgBonus: 0, dmgReduction: 0, initRage: 0 },
   );
@@ -323,6 +345,32 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
 
           {/* 悬浮右上角：三阶分段切换 + 全屏全身鉴赏按钮 */}
           <div className="absolute right-2 top-2 z-20 flex flex-col items-end gap-1.5">
+            {current.templateId === 'hero_main' ? (
+              <div className="inline-flex overflow-hidden rounded-lg border border-gold-300/45 bg-ink-950/85 backdrop-blur-md">
+                {(['MALE', 'FEMALE'] as const).map((g) => {
+                  const active = heroGender === g;
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      disabled={genderSaving}
+                      onClick={() => {
+                        void setHeroGender(g);
+                        useUiStore.getState().pushToast({
+                          tone: 'info',
+                          title: g === 'FEMALE' ? '已切换为女主形象（云策）' : '已切换为男主形象（云策）',
+                        });
+                      }}
+                      className={`px-2 py-1 text-[10px] font-bold transition-colors ${
+                        active ? 'bg-gold-300 text-ink-950' : 'text-mist-200 hover:bg-white/10'
+                      }`}
+                    >
+                      {g === 'MALE' ? '男主' : '女主'}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
             <div className="inline-flex flex-col overflow-hidden rounded-lg border border-white/15 bg-ink-950/78 backdrop-blur-md">
               {ASCENSION_TIERS.map((tier) => {
                 const active = previewTier === tier.tier;
@@ -347,7 +395,9 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
             {activePortraitUrl ? (
               <button
                 type="button"
-                onClick={() => setInspectOpen(true)}
+                onClick={() => {
+                  if (activePortraitUrl) setInspectOpen(true);
+                }}
                 aria-label="全屏查看全身立绘"
                 title="全屏查看全身立绘"
                 className={`inline-flex h-7 items-center gap-1 rounded-lg border border-white/20 bg-ink-950/78 px-2 text-[10px] font-bold text-mist-100 backdrop-blur-md transition-colors hover:border-gold-300/60 hover:text-gold-200 ${FOCUS_RING}`}
@@ -370,29 +420,41 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
                 }}
               />
             ) : null}
-            {activePortraitUrl ? (
-              <button
-                type="button"
-                onClick={() => setInspectOpen(true)}
-                aria-label={`点击放大查看${current.catalog.name}全身立绘`}
-                className="relative z-10 flex h-full w-full cursor-zoom-in items-center justify-center focus:outline-none"
-              >
-                <img
-                  key={`${current.templateId}-${previewTier}`}
-                  src={activePortraitUrl}
-                  alt={current.catalog.name}
-                  draggable={false}
-                  onError={() => {
-                    if (previewTier > 1 && !tierFallback[tierKey]) {
-                      setTierFallback((prev) => ({ ...prev, [tierKey]: true }));
-                    }
+            {hasStageVisual ? (
+              stageShowcase.selection.mode === 'portrait2d' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activePortraitUrl) setInspectOpen(true);
                   }}
-                  className="animate-hero-breathe max-h-full max-w-full rounded-lg object-contain shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
-                  style={{
-                    filter: portraitFilter || undefined,
-                  }}
-                />
-              </button>
+                  aria-label={`点击放大查看${current.catalog.name}完整形象`}
+                  className={`relative z-10 flex h-full w-full items-center justify-center focus:outline-none ${
+                    activePortraitUrl ? 'cursor-zoom-in' : 'cursor-default'
+                  }`}
+                >
+                  <HeroShowcaseSlot
+                    heroId={visualHeroId}
+                    tier={stageTier}
+                    selection={stageShowcase.selection}
+                    alt={current.catalog.name}
+                    className="flex h-full w-full items-center justify-center"
+                    portraitClassName="animate-hero-breathe h-full w-full rounded-lg object-contain shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
+                    portraitStyle={{ filter: portraitFilter || undefined }}
+                    onResolved={stageShowcase.handleResolved}
+                  />
+                </button>
+              ) : (
+                <div className="relative z-10 flex h-full w-full items-center justify-center">
+                  <HeroShowcaseSlot
+                    heroId={visualHeroId}
+                    tier={stageTier}
+                    selection={stageShowcase.selection}
+                    alt={current.catalog.name}
+                    className="flex h-full w-full items-center justify-center"
+                    onResolved={stageShowcase.handleResolved}
+                  />
+                </div>
+              )
             ) : (
               <div
                 key={`${current.templateId}-placeholder`}
@@ -420,6 +482,25 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
                 </div>
               </div>
             )}
+          </div>
+
+          {/* 底部：展示形态手动切换（Live2D / 3D / 2D，缺失模式置灰）+ 实际渲染形态提示 */}
+          <div className="pointer-events-none absolute inset-x-2 bottom-2 z-30 flex flex-col items-center gap-1">
+            <div className="pointer-events-auto max-w-full">
+              <HeroVisualModeSwitch
+                plan={stageShowcase.plan}
+                value={activeStageMode}
+                onChange={(mode) => setRequestedStageMode(mode)}
+                size="sm"
+              />
+            </div>
+            <div
+              data-testid="stage-visual-status"
+              data-fell-back={stageShowcase.status.fellBack ? 'true' : 'false'}
+              className="max-w-full truncate rounded-full border border-white/10 bg-ink-950/72 px-2 py-0.5 text-[9px] font-medium text-gold-100 backdrop-blur-md"
+            >
+              {stageShowcase.status.text}
+            </div>
           </div>
         </div>
 
@@ -496,7 +577,13 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
                     key={sk.id}
                     className="rounded-lg border border-gold-300/20 bg-ink-900/60 p-2"
                   >
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
+                      <img
+                        src={getSkillIconUrl(sk.id)}
+                        alt={sk.name}
+                        className="h-7 w-7 shrink-0 rounded-md border border-gold-300/30 bg-black/35 object-cover"
+                        loading="lazy"
+                      />
                       <span
                         className={`rounded px-1.5 py-px text-[9px] font-black ${
                           sk.kind === '绝技'
@@ -604,24 +691,28 @@ export function HeroStagePanel({ initialTemplateId }: HeroStagePanelProps) {
                       阵
                     </span>
                   ) : null}
-                  {hero.avatarUrl ? (
-                    <img
-                      src={hero.avatarUrl}
-                      alt={hero.catalog.name}
-                      draggable={false}
-                      className="h-full w-full object-cover object-top"
-                    />
-                  ) : (
-                    <div
-                      className="flex h-full w-full items-center justify-center pb-2 font-display text-xs font-black"
-                      style={{
-                        background: `radial-gradient(circle at 50% 30%, ${hero.theme.accentHex}38, rgba(10,18,36,0.95))`,
-                        color: hero.theme.badgeText,
-                      }}
-                    >
-                      {hero.catalog.name.slice(0, 1)}
-                    </div>
-                  )}
+                  {(() => {
+                    const thumbAvatarUrl =
+                      getHeroAvatarUrl(resolveHeroVisualId(hero.templateId, heroGender)) ?? hero.avatarUrl;
+                    return thumbAvatarUrl ? (
+                      <img
+                        src={thumbAvatarUrl}
+                        alt={hero.catalog.name}
+                        draggable={false}
+                        className="h-full w-full object-cover object-top"
+                      />
+                    ) : (
+                      <div
+                        className="flex h-full w-full items-center justify-center pb-2 font-display text-xs font-black"
+                        style={{
+                          background: `radial-gradient(circle at 50% 30%, ${hero.theme.accentHex}38, rgba(10,18,36,0.95))`,
+                          color: hero.theme.badgeText,
+                        }}
+                      >
+                        {hero.catalog.name.slice(0, 1)}
+                      </div>
+                    );
+                  })()}
                   <span className="absolute inset-x-0 bottom-0 truncate bg-ink-950/80 text-center text-[8px] font-bold leading-tight text-mist-100">
                     {hero.catalog.name}
                   </span>

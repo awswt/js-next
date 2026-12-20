@@ -12,8 +12,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "android:sync": "cap sync android",
-    "android:apk": "pnpm run android:sync && cd android && gradlew.bat assembleDebug",
-    "android:apk:release": "pnpm run android:sync && cd android && gradlew.bat assembleRelease",
+    "android:apk": "pnpm run build && pnpm run android:sync && node scripts/run-android-gradle.mjs assembleDebug",
+    "android:apk:release": "pnpm run build && pnpm run android:sync && node scripts/run-android-gradle.mjs assembleRelease",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },

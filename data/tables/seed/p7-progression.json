@@ -1,0 +1,6138 @@
+{
+  "schemaVersion": 1,
+  "summary": {
+    "books": 83,
+    "shengjieTemplates": 165,
+    "shengjieResonances": 18,
+    "shengjieUpgradeRows": 4940,
+    "divineTrees": 9,
+    "divineStars": 450
+  },
+  "bookCopySettings": {
+    "id": 2,
+    "free_copy_times": 5,
+    "free_copy_time": 600,
+    "free_copy_number": 2,
+    "free_copy_crit_chance": 10,
+    "free_copy_crit_ratio": 2,
+    "gold_copy_cost": 100,
+    "gold_copy_number": 2,
+    "gold_copy_crit_chance": 20,
+    "gold_copy_crit_ratio": 3
+  },
+  "books": [
+    {
+      "id": "book_5",
+      "origId": 5,
+      "paramType": 10,
+      "bonusValue": 360,
+      "enemyId": 51,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_14",
+      "origId": 14,
+      "paramType": 8,
+      "bonusValue": 420,
+      "enemyId": 56,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_15",
+      "origId": 15,
+      "paramType": 8,
+      "bonusValue": 360,
+      "enemyId": 48,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_18",
+      "origId": 18,
+      "paramType": 8,
+      "bonusValue": 420,
+      "enemyId": 59,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_19",
+      "origId": 19,
+      "paramType": 12,
+      "bonusValue": 100,
+      "enemyId": 58,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_22",
+      "origId": 22,
+      "paramType": 12,
+      "bonusValue": 20,
+      "enemyId": 10,
+      "unlockLevel": 200,
+      "generalLimit": 4
+    },
+    {
+      "id": "book_25",
+      "origId": 25,
+      "paramType": 10,
+      "bonusValue": 50,
+      "enemyId": 53,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_31",
+      "origId": 31,
+      "paramType": 8,
+      "bonusValue": 50,
+      "enemyId": 50,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_34",
+      "origId": 34,
+      "paramType": 30,
+      "bonusValue": 180,
+      "enemyId": 82,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_36",
+      "origId": 36,
+      "paramType": 12,
+      "bonusValue": 100,
+      "enemyId": 55,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_48",
+      "origId": 48,
+      "paramType": 30,
+      "bonusValue": 180,
+      "enemyId": 83,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_52",
+      "origId": 52,
+      "paramType": 10,
+      "bonusValue": 420,
+      "enemyId": 60,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_57",
+      "origId": 57,
+      "paramType": 28,
+      "bonusValue": 180,
+      "enemyId": 69,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_58",
+      "origId": 58,
+      "paramType": 28,
+      "bonusValue": 60,
+      "enemyId": 62,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_61",
+      "origId": 61,
+      "paramType": 28,
+      "bonusValue": 180,
+      "enemyId": 70,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_67",
+      "origId": 67,
+      "paramType": 8,
+      "bonusValue": 60,
+      "enemyId": 2,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_68",
+      "origId": 68,
+      "paramType": 8,
+      "bonusValue": 60,
+      "enemyId": 4,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_69",
+      "origId": 69,
+      "paramType": 10,
+      "bonusValue": 60,
+      "enemyId": 1,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_70",
+      "origId": 70,
+      "paramType": 14,
+      "bonusValue": 20,
+      "enemyId": 31,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_71",
+      "origId": 71,
+      "paramType": 14,
+      "bonusValue": 20,
+      "enemyId": 11,
+      "unlockLevel": 200,
+      "generalLimit": 3
+    },
+    {
+      "id": "book_73",
+      "origId": 73,
+      "paramType": 14,
+      "bonusValue": 20,
+      "enemyId": 32,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_74",
+      "origId": 74,
+      "paramType": 10,
+      "bonusValue": 30,
+      "enemyId": 25,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_75",
+      "origId": 75,
+      "paramType": 8,
+      "bonusValue": 60,
+      "enemyId": 27,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_76",
+      "origId": 76,
+      "paramType": 8,
+      "bonusValue": 60,
+      "enemyId": 21,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_77",
+      "origId": 77,
+      "paramType": 14,
+      "bonusValue": 60,
+      "enemyId": 23,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_78",
+      "origId": 78,
+      "paramType": 10,
+      "bonusValue": 180,
+      "enemyId": 17,
+      "unlockLevel": 200,
+      "generalLimit": 6
+    },
+    {
+      "id": "book_79",
+      "origId": 79,
+      "paramType": 14,
+      "bonusValue": 180,
+      "enemyId": 24,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_81",
+      "origId": 81,
+      "paramType": 10,
+      "bonusValue": 30,
+      "enemyId": 14,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_82",
+      "origId": 82,
+      "paramType": 12,
+      "bonusValue": 180,
+      "enemyId": 8,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_83",
+      "origId": 83,
+      "paramType": 8,
+      "bonusValue": 30,
+      "enemyId": 38,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_84",
+      "origId": 84,
+      "paramType": 12,
+      "bonusValue": 30,
+      "enemyId": 36,
+      "unlockLevel": 200,
+      "generalLimit": 6
+    },
+    {
+      "id": "book_86",
+      "origId": 86,
+      "paramType": 8,
+      "bonusValue": 180,
+      "enemyId": 19,
+      "unlockLevel": 200,
+      "generalLimit": 6
+    },
+    {
+      "id": "book_87",
+      "origId": 87,
+      "paramType": 12,
+      "bonusValue": 180,
+      "enemyId": 18,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_88",
+      "origId": 88,
+      "paramType": 14,
+      "bonusValue": 180,
+      "enemyId": 6,
+      "unlockLevel": 200,
+      "generalLimit": 6
+    },
+    {
+      "id": "book_89",
+      "origId": 89,
+      "paramType": 8,
+      "bonusValue": 180,
+      "enemyId": 26,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_91",
+      "origId": 91,
+      "paramType": 12,
+      "bonusValue": 300,
+      "enemyId": 37,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_92",
+      "origId": 92,
+      "paramType": 12,
+      "bonusValue": 30,
+      "enemyId": 30,
+      "unlockLevel": 200,
+      "generalLimit": 7
+    },
+    {
+      "id": "book_93",
+      "origId": 93,
+      "paramType": 8,
+      "bonusValue": 30,
+      "enemyId": 45,
+      "unlockLevel": 200,
+      "generalLimit": 7
+    },
+    {
+      "id": "book_95",
+      "origId": 95,
+      "paramType": 8,
+      "bonusValue": 30,
+      "enemyId": 28,
+      "unlockLevel": 200,
+      "generalLimit": 6
+    },
+    {
+      "id": "book_96",
+      "origId": 96,
+      "paramType": 10,
+      "bonusValue": 180,
+      "enemyId": 5,
+      "unlockLevel": 200,
+      "generalLimit": 7
+    },
+    {
+      "id": "book_97",
+      "origId": 97,
+      "paramType": 10,
+      "bonusValue": 30,
+      "enemyId": 39,
+      "unlockLevel": 200,
+      "generalLimit": 6
+    },
+    {
+      "id": "book_98",
+      "origId": 98,
+      "paramType": 12,
+      "bonusValue": 300,
+      "enemyId": 9,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_99",
+      "origId": 99,
+      "paramType": 10,
+      "bonusValue": 180,
+      "enemyId": 22,
+      "unlockLevel": 200,
+      "generalLimit": 6
+    },
+    {
+      "id": "book_100",
+      "origId": 100,
+      "paramType": 8,
+      "bonusValue": 180,
+      "enemyId": 3,
+      "unlockLevel": 200,
+      "generalLimit": 7
+    },
+    {
+      "id": "book_101",
+      "origId": 101,
+      "paramType": 12,
+      "bonusValue": 300,
+      "enemyId": 7,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_102",
+      "origId": 102,
+      "paramType": 8,
+      "bonusValue": 300,
+      "enemyId": 29,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_103",
+      "origId": 103,
+      "paramType": 12,
+      "bonusValue": 300,
+      "enemyId": 40,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_104",
+      "origId": 104,
+      "paramType": 10,
+      "bonusValue": 20,
+      "enemyId": 12,
+      "unlockLevel": 200,
+      "generalLimit": 4
+    },
+    {
+      "id": "book_105",
+      "origId": 105,
+      "paramType": 8,
+      "bonusValue": 20,
+      "enemyId": 13,
+      "unlockLevel": 200,
+      "generalLimit": 3
+    },
+    {
+      "id": "book_109",
+      "origId": 109,
+      "paramType": 12,
+      "bonusValue": 360,
+      "enemyId": 41,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_112",
+      "origId": 112,
+      "paramType": 8,
+      "bonusValue": 360,
+      "enemyId": 42,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_113",
+      "origId": 113,
+      "paramType": 12,
+      "bonusValue": 40,
+      "enemyId": 35,
+      "unlockLevel": 200,
+      "generalLimit": 7
+    },
+    {
+      "id": "book_116",
+      "origId": 116,
+      "paramType": 12,
+      "bonusValue": 30,
+      "enemyId": 15,
+      "unlockLevel": 200,
+      "generalLimit": 5
+    },
+    {
+      "id": "book_154",
+      "origId": 154,
+      "paramType": 8,
+      "bonusValue": 40,
+      "enemyId": 34,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_155",
+      "origId": 155,
+      "paramType": 8,
+      "bonusValue": 40,
+      "enemyId": 44,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_156",
+      "origId": 156,
+      "paramType": 10,
+      "bonusValue": 40,
+      "enemyId": 16,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_157",
+      "origId": 157,
+      "paramType": 10,
+      "bonusValue": 300,
+      "enemyId": 33,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_158",
+      "origId": 158,
+      "paramType": 10,
+      "bonusValue": 40,
+      "enemyId": 20,
+      "unlockLevel": 200,
+      "generalLimit": 7
+    },
+    {
+      "id": "book_197",
+      "origId": 197,
+      "paramType": 12,
+      "bonusValue": 360,
+      "enemyId": 46,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_198",
+      "origId": 198,
+      "paramType": 10,
+      "bonusValue": 360,
+      "enemyId": 47,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_204",
+      "origId": 204,
+      "paramType": 12,
+      "bonusValue": 360,
+      "enemyId": 49,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_215",
+      "origId": 215,
+      "paramType": 8,
+      "bonusValue": 360,
+      "enemyId": 52,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_216",
+      "origId": 216,
+      "paramType": 28,
+      "bonusValue": 180,
+      "enemyId": 80,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_217",
+      "origId": 217,
+      "paramType": 30,
+      "bonusValue": 180,
+      "enemyId": 81,
+      "unlockLevel": 200,
+      "generalLimit": 10
+    },
+    {
+      "id": "book_233",
+      "origId": 233,
+      "paramType": 12,
+      "bonusValue": 100,
+      "enemyId": 54,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_236",
+      "origId": 236,
+      "paramType": 10,
+      "bonusValue": 360,
+      "enemyId": 43,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_248",
+      "origId": 248,
+      "paramType": 28,
+      "bonusValue": 60,
+      "enemyId": 63,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_250",
+      "origId": 250,
+      "paramType": 28,
+      "bonusValue": 60,
+      "enemyId": 64,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_272",
+      "origId": 272,
+      "paramType": 30,
+      "bonusValue": 60,
+      "enemyId": 65,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_273",
+      "origId": 273,
+      "paramType": 30,
+      "bonusValue": 60,
+      "enemyId": 66,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_274",
+      "origId": 274,
+      "paramType": 30,
+      "bonusValue": 60,
+      "enemyId": 67,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_275",
+      "origId": 275,
+      "paramType": 30,
+      "bonusValue": 180,
+      "enemyId": 71,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_276",
+      "origId": 276,
+      "paramType": 30,
+      "bonusValue": 180,
+      "enemyId": 72,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_277",
+      "origId": 277,
+      "paramType": 30,
+      "bonusValue": 180,
+      "enemyId": 73,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_1116",
+      "origId": 1116,
+      "paramType": 30,
+      "bonusValue": 180,
+      "enemyId": 78,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_1117",
+      "origId": 1117,
+      "paramType": 30,
+      "bonusValue": 180,
+      "enemyId": 79,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_1119",
+      "origId": 1119,
+      "paramType": 30,
+      "bonusValue": 180,
+      "enemyId": 77,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_1206",
+      "origId": 1206,
+      "paramType": 28,
+      "bonusValue": 180,
+      "enemyId": 74,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_1207",
+      "origId": 1207,
+      "paramType": 12,
+      "bonusValue": 420,
+      "enemyId": 57,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_1209",
+      "origId": 1209,
+      "paramType": 28,
+      "bonusValue": 180,
+      "enemyId": 75,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_1210",
+      "origId": 1210,
+      "paramType": 8,
+      "bonusValue": 100,
+      "enemyId": 61,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_1211",
+      "origId": 1211,
+      "paramType": 28,
+      "bonusValue": 180,
+      "enemyId": 76,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    },
+    {
+      "id": "book_1214",
+      "origId": 1214,
+      "paramType": 28,
+      "bonusValue": 180,
+      "enemyId": 68,
+      "unlockLevel": 200,
+      "generalLimit": 8
+    }
+  ],
+  "shengjie": {
+    "templates": [
+      {
+        "id": "sj_tpl_2001",
+        "startId": 2001,
+        "maxId": 2100,
+        "cardRank": 1,
+        "cardNameId": 99405,
+        "cardIcon": 5,
+        "colorId": 5
+      },
+      {
+        "id": "sj_tpl_6001",
+        "startId": 6001,
+        "maxId": 6100,
+        "cardRank": 1,
+        "cardNameId": 100210,
+        "cardIcon": 58,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_11901",
+        "startId": 11901,
+        "maxId": 11930,
+        "cardRank": 3,
+        "cardNameId": 100490,
+        "cardIcon": 30,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_6401",
+        "startId": 6401,
+        "maxId": 6500,
+        "cardRank": 3,
+        "cardNameId": 100214,
+        "cardIcon": 19,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_2401",
+        "startId": 2401,
+        "maxId": 2500,
+        "cardRank": 2,
+        "cardNameId": 99672,
+        "cardIcon": 22,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_12101",
+        "startId": 12101,
+        "maxId": 12200,
+        "cardRank": 4,
+        "cardNameId": 102049,
+        "cardIcon": 62,
+        "colorId": 5
+      },
+      {
+        "id": "sj_tpl_10701",
+        "startId": 10701,
+        "maxId": 10730,
+        "cardRank": 3,
+        "cardNameId": 100478,
+        "cardIcon": 42,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_9401",
+        "startId": 9401,
+        "maxId": 9500,
+        "cardRank": 3,
+        "cardNameId": 100375,
+        "cardIcon": 47,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_13101",
+        "startId": 13101,
+        "maxId": 13200,
+        "cardRank": 3,
+        "cardNameId": 102042,
+        "cardIcon": 46,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_1901",
+        "startId": 1901,
+        "maxId": 2000,
+        "cardRank": 1,
+        "cardNameId": 99403,
+        "cardIcon": 254,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_9801",
+        "startId": 9801,
+        "maxId": 9900,
+        "cardRank": 3,
+        "cardNameId": 100379,
+        "cardIcon": 12,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_3401",
+        "startId": 3401,
+        "maxId": 3500,
+        "cardRank": 2,
+        "cardNameId": 99683,
+        "cardIcon": 38,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_6101",
+        "startId": 6101,
+        "maxId": 6200,
+        "cardRank": 2,
+        "cardNameId": 100211,
+        "cardIcon": 28,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_11801",
+        "startId": 11801,
+        "maxId": 11830,
+        "cardRank": 3,
+        "cardNameId": 100489,
+        "cardIcon": 33,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_9001",
+        "startId": 9001,
+        "maxId": 9100,
+        "cardRank": 1,
+        "cardNameId": 100371,
+        "cardIcon": 53,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_6201",
+        "startId": 6201,
+        "maxId": 6300,
+        "cardRank": 2,
+        "cardNameId": 100212,
+        "cardIcon": 48,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_2501",
+        "startId": 2501,
+        "maxId": 2600,
+        "cardRank": 2,
+        "cardNameId": 99673,
+        "cardIcon": 43,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_7201",
+        "startId": 7201,
+        "maxId": 7300,
+        "cardRank": 2,
+        "cardNameId": 100222,
+        "cardIcon": 73,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_13301",
+        "startId": 13301,
+        "maxId": 13400,
+        "cardRank": 3,
+        "cardNameId": 102040,
+        "cardIcon": 74,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_6301",
+        "startId": 6301,
+        "maxId": 6400,
+        "cardRank": 2,
+        "cardNameId": 100213,
+        "cardIcon": 69,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_7001",
+        "startId": 7001,
+        "maxId": 7100,
+        "cardRank": 4,
+        "cardNameId": 100220,
+        "cardIcon": 201,
+        "colorId": 5
+      },
+      {
+        "id": "sj_tpl_501",
+        "startId": 501,
+        "maxId": 600,
+        "cardRank": 3,
+        "cardNameId": 99296,
+        "cardIcon": 202,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_9101",
+        "startId": 9101,
+        "maxId": 9200,
+        "cardRank": 2,
+        "cardNameId": 100372,
+        "cardIcon": 203,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_1001",
+        "startId": 1001,
+        "maxId": 1100,
+        "cardRank": 3,
+        "cardNameId": 99394,
+        "cardIcon": 209,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_1",
+        "startId": 1,
+        "maxId": 100,
+        "cardRank": 3,
+        "cardNameId": 99291,
+        "cardIcon": 213,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_1301",
+        "startId": 1301,
+        "maxId": 1400,
+        "cardRank": 3,
+        "cardNameId": 99397,
+        "cardIcon": 207,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_1101",
+        "startId": 1101,
+        "maxId": 1200,
+        "cardRank": 3,
+        "cardNameId": 99395,
+        "cardIcon": 210,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_2901",
+        "startId": 2901,
+        "maxId": 3000,
+        "cardRank": 3,
+        "cardNameId": 99678,
+        "cardIcon": 221,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_1501",
+        "startId": 1501,
+        "maxId": 1600,
+        "cardRank": 3,
+        "cardNameId": 99399,
+        "cardIcon": 211,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_1401",
+        "startId": 1401,
+        "maxId": 1500,
+        "cardRank": 3,
+        "cardNameId": 99398,
+        "cardIcon": 212,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_301",
+        "startId": 301,
+        "maxId": 400,
+        "cardRank": 3,
+        "cardNameId": 99294,
+        "cardIcon": 217,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_2801",
+        "startId": 2801,
+        "maxId": 2900,
+        "cardRank": 3,
+        "cardNameId": 99677,
+        "cardIcon": 215,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_601",
+        "startId": 601,
+        "maxId": 700,
+        "cardRank": 2,
+        "cardNameId": 99297,
+        "cardIcon": 220,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_1601",
+        "startId": 1601,
+        "maxId": 1700,
+        "cardRank": 2,
+        "cardNameId": 99400,
+        "cardIcon": 206,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_3001",
+        "startId": 3001,
+        "maxId": 3100,
+        "cardRank": 3,
+        "cardNameId": 99679,
+        "cardIcon": 214,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_2601",
+        "startId": 2601,
+        "maxId": 2700,
+        "cardRank": 3,
+        "cardNameId": 99675,
+        "cardIcon": 205,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_2201",
+        "startId": 2201,
+        "maxId": 2300,
+        "cardRank": 3,
+        "cardNameId": 99674,
+        "cardIcon": 224,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_4001",
+        "startId": 4001,
+        "maxId": 4100,
+        "cardRank": 3,
+        "cardNameId": 99684,
+        "cardIcon": 228,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_3801",
+        "startId": 3801,
+        "maxId": 3900,
+        "cardRank": 3,
+        "cardNameId": 99688,
+        "cardIcon": 225,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_801",
+        "startId": 801,
+        "maxId": 900,
+        "cardRank": 2,
+        "cardNameId": 99299,
+        "cardIcon": 232,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_1201",
+        "startId": 1201,
+        "maxId": 1300,
+        "cardRank": 3,
+        "cardNameId": 99396,
+        "cardIcon": 235,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_3501",
+        "startId": 3501,
+        "maxId": 3600,
+        "cardRank": 3,
+        "cardNameId": 99685,
+        "cardIcon": 237,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_401",
+        "startId": 401,
+        "maxId": 500,
+        "cardRank": 3,
+        "cardNameId": 99295,
+        "cardIcon": 219,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_701",
+        "startId": 701,
+        "maxId": 800,
+        "cardRank": 2,
+        "cardNameId": 99298,
+        "cardIcon": 234,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_3301",
+        "startId": 3301,
+        "maxId": 3400,
+        "cardRank": 2,
+        "cardNameId": 99682,
+        "cardIcon": 239,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_6701",
+        "startId": 6701,
+        "maxId": 6800,
+        "cardRank": 3,
+        "cardNameId": 100217,
+        "cardIcon": 233,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_6801",
+        "startId": 6801,
+        "maxId": 6900,
+        "cardRank": 3,
+        "cardNameId": 100218,
+        "cardIcon": 245,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_8701",
+        "startId": 8701,
+        "maxId": 8800,
+        "cardRank": 3,
+        "cardNameId": 100368,
+        "cardIcon": 222,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_7701",
+        "startId": 7701,
+        "maxId": 7800,
+        "cardRank": 3,
+        "cardNameId": 100227,
+        "cardIcon": 227,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_3601",
+        "startId": 3601,
+        "maxId": 3700,
+        "cardRank": 3,
+        "cardNameId": 99686,
+        "cardIcon": 236,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_6901",
+        "startId": 6901,
+        "maxId": 7000,
+        "cardRank": 3,
+        "cardNameId": 100219,
+        "cardIcon": 229,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_7601",
+        "startId": 7601,
+        "maxId": 7700,
+        "cardRank": 3,
+        "cardNameId": 100225,
+        "cardIcon": 242,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_1801",
+        "startId": 1801,
+        "maxId": 1900,
+        "cardRank": 2,
+        "cardNameId": 99402,
+        "cardIcon": 231,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_3701",
+        "startId": 3701,
+        "maxId": 3800,
+        "cardRank": 3,
+        "cardNameId": 99687,
+        "cardIcon": 243,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_2301",
+        "startId": 2301,
+        "maxId": 2400,
+        "cardRank": 2,
+        "cardNameId": 99671,
+        "cardIcon": 204,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_3201",
+        "startId": 3201,
+        "maxId": 3300,
+        "cardRank": 2,
+        "cardNameId": 99681,
+        "cardIcon": 208,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_2701",
+        "startId": 2701,
+        "maxId": 2800,
+        "cardRank": 3,
+        "cardNameId": 99676,
+        "cardIcon": 216,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_101",
+        "startId": 101,
+        "maxId": 200,
+        "cardRank": 3,
+        "cardNameId": 99292,
+        "cardIcon": 21,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_201",
+        "startId": 201,
+        "maxId": 300,
+        "cardRank": 3,
+        "cardNameId": 99293,
+        "cardIcon": 223,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_11501",
+        "startId": 11501,
+        "maxId": 11530,
+        "cardRank": 3,
+        "cardNameId": 100486,
+        "cardIcon": 259,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_10201",
+        "startId": 10201,
+        "maxId": 10230,
+        "cardRank": 2,
+        "cardNameId": 100473,
+        "cardIcon": 262,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_7801",
+        "startId": 7801,
+        "maxId": 7900,
+        "cardRank": 3,
+        "cardNameId": 100228,
+        "cardIcon": 218,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_10001",
+        "startId": 10001,
+        "maxId": 10030,
+        "cardRank": 1,
+        "cardNameId": 100471,
+        "cardIcon": 226,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_3901",
+        "startId": 3901,
+        "maxId": 4000,
+        "cardRank": 3,
+        "cardNameId": 99689,
+        "cardIcon": 230,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_7901",
+        "startId": 7901,
+        "maxId": 8000,
+        "cardRank": 3,
+        "cardNameId": 100229,
+        "cardIcon": 246,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_8801",
+        "startId": 8801,
+        "maxId": 8900,
+        "cardRank": 3,
+        "cardNameId": 100369,
+        "cardIcon": 241,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_1701",
+        "startId": 1701,
+        "maxId": 1800,
+        "cardRank": 2,
+        "cardNameId": 99401,
+        "cardIcon": 244,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_9701",
+        "startId": 9701,
+        "maxId": 9800,
+        "cardRank": 3,
+        "cardNameId": 100378,
+        "cardIcon": 240,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_8301",
+        "startId": 8301,
+        "maxId": 8400,
+        "cardRank": 2,
+        "cardNameId": 100364,
+        "cardIcon": 238,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_10101",
+        "startId": 10101,
+        "maxId": 10130,
+        "cardRank": 2,
+        "cardNameId": 100472,
+        "cardIcon": 247,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_10501",
+        "startId": 10501,
+        "maxId": 10530,
+        "cardRank": 3,
+        "cardNameId": 100476,
+        "cardIcon": 248,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_13701",
+        "startId": 13701,
+        "maxId": 13800,
+        "cardRank": 2,
+        "cardNameId": 102036,
+        "cardIcon": 249,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_11301",
+        "startId": 11301,
+        "maxId": 11330,
+        "cardRank": 2,
+        "cardNameId": 100484,
+        "cardIcon": 255,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_8901",
+        "startId": 8901,
+        "maxId": 9000,
+        "cardRank": 3,
+        "cardNameId": 100370,
+        "cardIcon": 1,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_7401",
+        "startId": 7401,
+        "maxId": 7500,
+        "cardRank": 3,
+        "cardNameId": 100223,
+        "cardIcon": 2,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_11701",
+        "startId": 11701,
+        "maxId": 11730,
+        "cardRank": 3,
+        "cardNameId": 100488,
+        "cardIcon": 11,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_10901",
+        "startId": 10901,
+        "maxId": 10930,
+        "cardRank": 3,
+        "cardNameId": 100480,
+        "cardIcon": 10,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_6501",
+        "startId": 6501,
+        "maxId": 6600,
+        "cardRank": 3,
+        "cardNameId": 100215,
+        "cardIcon": 7,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_9601",
+        "startId": 9601,
+        "maxId": 9700,
+        "cardRank": 3,
+        "cardNameId": 100377,
+        "cardIcon": 64,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_6601",
+        "startId": 6601,
+        "maxId": 6700,
+        "cardRank": 3,
+        "cardNameId": 100216,
+        "cardIcon": 13,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_9901",
+        "startId": 9901,
+        "maxId": 10000,
+        "cardRank": 3,
+        "cardNameId": 100380,
+        "cardIcon": 15,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_10801",
+        "startId": 10801,
+        "maxId": 10830,
+        "cardRank": 3,
+        "cardNameId": 100479,
+        "cardIcon": 32,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_7501",
+        "startId": 7501,
+        "maxId": 7600,
+        "cardRank": 3,
+        "cardNameId": 100224,
+        "cardIcon": 258,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_11601",
+        "startId": 11601,
+        "maxId": 11630,
+        "cardRank": 3,
+        "cardNameId": 100487,
+        "cardIcon": 260,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_10601",
+        "startId": 10601,
+        "maxId": 10630,
+        "cardRank": 3,
+        "cardNameId": 100477,
+        "cardIcon": 261,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_13401",
+        "startId": 13401,
+        "maxId": 13500,
+        "cardRank": 3,
+        "cardNameId": 102039,
+        "cardIcon": 72,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_10301",
+        "startId": 10301,
+        "maxId": 10330,
+        "cardRank": 2,
+        "cardNameId": 100474,
+        "cardIcon": 75,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_2101",
+        "startId": 2101,
+        "maxId": 2200,
+        "cardRank": 1,
+        "cardNameId": 99670,
+        "cardIcon": 102,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_7301",
+        "startId": 7301,
+        "maxId": 7400,
+        "cardRank": 2,
+        "cardNameId": 100226,
+        "cardIcon": 106,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_13501",
+        "startId": 13501,
+        "maxId": 13600,
+        "cardRank": 3,
+        "cardNameId": 102038,
+        "cardIcon": 105,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_13601",
+        "startId": 13601,
+        "maxId": 13700,
+        "cardRank": 3,
+        "cardNameId": 102037,
+        "cardIcon": 107,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_7101",
+        "startId": 7101,
+        "maxId": 7200,
+        "cardRank": 2,
+        "cardNameId": 100221,
+        "cardIcon": 8,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_8601",
+        "startId": 8601,
+        "maxId": 8700,
+        "cardRank": 3,
+        "cardNameId": 100367,
+        "cardIcon": 20,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_12201",
+        "startId": 12201,
+        "maxId": 12300,
+        "cardRank": 1,
+        "cardNameId": 101000,
+        "cardIcon": 112,
+        "colorId": 5
+      },
+      {
+        "id": "sj_tpl_8201",
+        "startId": 8201,
+        "maxId": 8300,
+        "cardRank": 2,
+        "cardNameId": 100363,
+        "cardIcon": 123,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_11201",
+        "startId": 11201,
+        "maxId": 11230,
+        "cardRank": 2,
+        "cardNameId": 100483,
+        "cardIcon": 39,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_8101",
+        "startId": 8101,
+        "maxId": 8200,
+        "cardRank": 2,
+        "cardNameId": 100362,
+        "cardIcon": 115,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_8001",
+        "startId": 8001,
+        "maxId": 8100,
+        "cardRank": 1,
+        "cardNameId": 100361,
+        "cardIcon": 110,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_11001",
+        "startId": 11001,
+        "maxId": 11030,
+        "cardRank": 1,
+        "cardNameId": 100481,
+        "cardIcon": 109,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_9201",
+        "startId": 9201,
+        "maxId": 9300,
+        "cardRank": 2,
+        "cardNameId": 100373,
+        "cardIcon": 108,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_8501",
+        "startId": 8501,
+        "maxId": 8600,
+        "cardRank": 3,
+        "cardNameId": 100366,
+        "cardIcon": 17,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_901",
+        "startId": 901,
+        "maxId": 1000,
+        "cardRank": 1,
+        "cardNameId": 99300,
+        "cardIcon": 25,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_8401",
+        "startId": 8401,
+        "maxId": 8500,
+        "cardRank": 3,
+        "cardNameId": 100365,
+        "cardIcon": 80,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_13201",
+        "startId": 13201,
+        "maxId": 13300,
+        "cardRank": 3,
+        "cardNameId": 102041,
+        "cardIcon": 89,
+        "colorId": 3
+      },
+      {
+        "id": "sj_tpl_9301",
+        "startId": 9301,
+        "maxId": 9400,
+        "cardRank": 2,
+        "cardNameId": 100374,
+        "cardIcon": 120,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_9501",
+        "startId": 9501,
+        "maxId": 9600,
+        "cardRank": 3,
+        "cardNameId": 100376,
+        "cardIcon": 66,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_11401",
+        "startId": 11401,
+        "maxId": 11430,
+        "cardRank": 3,
+        "cardNameId": 100485,
+        "cardIcon": 2052,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_14001",
+        "startId": 14001,
+        "maxId": 14100,
+        "cardRank": 1,
+        "cardNameId": 102033,
+        "cardIcon": 93,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_13901",
+        "startId": 13901,
+        "maxId": 14000,
+        "cardRank": 2,
+        "cardNameId": 102043,
+        "cardIcon": 302,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_5001",
+        "startId": 5001,
+        "maxId": 5100,
+        "cardRank": 1,
+        "cardNameId": 99706,
+        "cardIcon": 2058,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_14801",
+        "startId": 14801,
+        "maxId": 14900,
+        "cardRank": 1,
+        "cardNameId": 101010,
+        "cardIcon": 304,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_14901",
+        "startId": 14901,
+        "maxId": 15000,
+        "cardRank": 1,
+        "cardNameId": 101014,
+        "cardIcon": 303,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_5101",
+        "startId": 5101,
+        "maxId": 5200,
+        "cardRank": 1,
+        "cardNameId": 100385,
+        "cardIcon": 124,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_13801",
+        "startId": 13801,
+        "maxId": 13900,
+        "cardRank": 2,
+        "cardNameId": 102035,
+        "cardIcon": 306,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_14401",
+        "startId": 14401,
+        "maxId": 14500,
+        "cardRank": 1,
+        "cardNameId": 102068,
+        "cardIcon": 307,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_12001",
+        "startId": 12001,
+        "maxId": 12100,
+        "cardRank": 1,
+        "cardNameId": 100900,
+        "cardIcon": 308,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_14501",
+        "startId": 14501,
+        "maxId": 14600,
+        "cardRank": 1,
+        "cardNameId": 102075,
+        "cardIcon": 267,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_13001",
+        "startId": 13001,
+        "maxId": 13100,
+        "cardRank": 1,
+        "cardNameId": 100491,
+        "cardIcon": 58,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_14101",
+        "startId": 14101,
+        "maxId": 14200,
+        "cardRank": 1,
+        "cardNameId": 102048,
+        "cardIcon": 310,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_14201",
+        "startId": 14201,
+        "maxId": 14300,
+        "cardRank": 1,
+        "cardNameId": 102057,
+        "cardIcon": 311,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_14301",
+        "startId": 14301,
+        "maxId": 14400,
+        "cardRank": 1,
+        "cardNameId": 102061,
+        "cardIcon": 2059,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_14601",
+        "startId": 14601,
+        "maxId": 14700,
+        "cardRank": 1,
+        "cardNameId": 102079,
+        "cardIcon": 313,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_14701",
+        "startId": 14701,
+        "maxId": 14800,
+        "cardRank": 1,
+        "cardNameId": 102080,
+        "cardIcon": 314,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_15001",
+        "startId": 15001,
+        "maxId": 15100,
+        "cardRank": 1,
+        "cardNameId": 102081,
+        "cardIcon": 315,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_15101",
+        "startId": 15101,
+        "maxId": 15200,
+        "cardRank": 1,
+        "cardNameId": 100993,
+        "cardIcon": 302,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_15201",
+        "startId": 15201,
+        "maxId": 15300,
+        "cardRank": 1,
+        "cardNameId": 102082,
+        "cardIcon": 203,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_15301",
+        "startId": 15301,
+        "maxId": 15400,
+        "cardRank": 1,
+        "cardNameId": 101027,
+        "cardIcon": 826,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_15401",
+        "startId": 15401,
+        "maxId": 15500,
+        "cardRank": 1,
+        "cardNameId": 101028,
+        "cardIcon": 319,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_15501",
+        "startId": 15501,
+        "maxId": 15600,
+        "cardRank": 1,
+        "cardNameId": 99723,
+        "cardIcon": 100,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_15601",
+        "startId": 15601,
+        "maxId": 15700,
+        "cardRank": 1,
+        "cardNameId": 99724,
+        "cardIcon": 320,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_15701",
+        "startId": 15701,
+        "maxId": 15800,
+        "cardRank": 1,
+        "cardNameId": 101035,
+        "cardIcon": 321,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_15801",
+        "startId": 15801,
+        "maxId": 15900,
+        "cardRank": 1,
+        "cardNameId": 100986,
+        "cardIcon": 1256,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_15901",
+        "startId": 15901,
+        "maxId": 16000,
+        "cardRank": 1,
+        "cardNameId": 101042,
+        "cardIcon": 53,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_16001",
+        "startId": 16001,
+        "maxId": 17000,
+        "cardRank": 1,
+        "cardNameId": 102108,
+        "cardIcon": 1258,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_17001",
+        "startId": 17001,
+        "maxId": 18000,
+        "cardRank": 1,
+        "cardNameId": 102121,
+        "cardIcon": 1259,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_18101",
+        "startId": 18101,
+        "maxId": 18200,
+        "cardRank": 1,
+        "cardNameId": 102134,
+        "cardIcon": 2216,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_18201",
+        "startId": 18201,
+        "maxId": 18300,
+        "cardRank": 1,
+        "cardNameId": 102147,
+        "cardIcon": 263,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_18301",
+        "startId": 18301,
+        "maxId": 18400,
+        "cardRank": 1,
+        "cardNameId": 102160,
+        "cardIcon": 307,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_18401",
+        "startId": 18401,
+        "maxId": 18500,
+        "cardRank": 1,
+        "cardNameId": 102189,
+        "cardIcon": 2220,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_18501",
+        "startId": 18501,
+        "maxId": 18600,
+        "cardRank": 1,
+        "cardNameId": 102201,
+        "cardIcon": 2221,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_18601",
+        "startId": 18601,
+        "maxId": 18700,
+        "cardRank": 1,
+        "cardNameId": 102214,
+        "cardIcon": 100,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_18701",
+        "startId": 18701,
+        "maxId": 18800,
+        "cardRank": 1,
+        "cardNameId": 102225,
+        "cardIcon": 317,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_18801",
+        "startId": 18801,
+        "maxId": 18900,
+        "cardRank": 1,
+        "cardNameId": 102238,
+        "cardIcon": 2224,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_18901",
+        "startId": 18901,
+        "maxId": 19000,
+        "cardRank": 1,
+        "cardNameId": 102244,
+        "cardIcon": 46,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_19001",
+        "startId": 19001,
+        "maxId": 19100,
+        "cardRank": 1,
+        "cardNameId": 102277,
+        "cardIcon": 102,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_19101",
+        "startId": 19101,
+        "maxId": 19200,
+        "cardRank": 1,
+        "cardNameId": 102287,
+        "cardIcon": 203,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_19201",
+        "startId": 19201,
+        "maxId": 19300,
+        "cardRank": 1,
+        "cardNameId": 102297,
+        "cardIcon": 314,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_19301",
+        "startId": 19301,
+        "maxId": 19400,
+        "cardRank": 1,
+        "cardNameId": 102309,
+        "cardIcon": 109,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_19401",
+        "startId": 19401,
+        "maxId": 19500,
+        "cardRank": 1,
+        "cardNameId": 102321,
+        "cardIcon": 317,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_19501",
+        "startId": 19501,
+        "maxId": 19600,
+        "cardRank": 1,
+        "cardNameId": 102334,
+        "cardIcon": 1274,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_19601",
+        "startId": 19601,
+        "maxId": 19700,
+        "cardRank": 1,
+        "cardNameId": 102358,
+        "cardIcon": 1275,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_19701",
+        "startId": 19701,
+        "maxId": 19800,
+        "cardRank": 1,
+        "cardNameId": 102371,
+        "cardIcon": 1276,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_19801",
+        "startId": 19801,
+        "maxId": 19900,
+        "cardRank": 1,
+        "cardNameId": 102375,
+        "cardIcon": 1277,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_19901",
+        "startId": 19901,
+        "maxId": 20000,
+        "cardRank": 1,
+        "cardNameId": 103052,
+        "cardIcon": 1278,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_20001",
+        "startId": 20001,
+        "maxId": 20100,
+        "cardRank": 1,
+        "cardNameId": 103062,
+        "cardIcon": 1279,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_21001",
+        "startId": 21001,
+        "maxId": 21100,
+        "cardRank": 1,
+        "cardNameId": 103068,
+        "cardIcon": 1280,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_21101",
+        "startId": 21101,
+        "maxId": 21200,
+        "cardRank": 1,
+        "cardNameId": 103087,
+        "cardIcon": 1281,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_21201",
+        "startId": 21201,
+        "maxId": 21300,
+        "cardRank": 1,
+        "cardNameId": 103096,
+        "cardIcon": 1282,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_21301",
+        "startId": 21301,
+        "maxId": 21400,
+        "cardRank": 1,
+        "cardNameId": 103104,
+        "cardIcon": 1283,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_21401",
+        "startId": 21401,
+        "maxId": 21500,
+        "cardRank": 1,
+        "cardNameId": 103111,
+        "cardIcon": 1284,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_21501",
+        "startId": 21501,
+        "maxId": 21600,
+        "cardRank": 1,
+        "cardNameId": 103120,
+        "cardIcon": 1285,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_21601",
+        "startId": 21601,
+        "maxId": 21700,
+        "cardRank": 1,
+        "cardNameId": 103127,
+        "cardIcon": 1286,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_3101",
+        "startId": 3101,
+        "maxId": 3200,
+        "cardRank": 1,
+        "cardNameId": 99680,
+        "cardIcon": 68,
+        "colorId": 7
+      },
+      {
+        "id": "sj_tpl_11101",
+        "startId": 11101,
+        "maxId": 11130,
+        "cardRank": 2,
+        "cardNameId": 100482,
+        "cardIcon": 301,
+        "colorId": 4
+      },
+      {
+        "id": "sj_tpl_10401",
+        "startId": 10401,
+        "maxId": 10430,
+        "cardRank": 3,
+        "cardNameId": 100475,
+        "cardIcon": 2056,
+        "colorId": 4
+      }
+    ],
+    "resonances": [
+      {
+        "id": "sj_all_1",
+        "shengjieLevel": 5,
+        "needCount": 10,
+        "statType": "spec_hp",
+        "bonusValue": 400
+      },
+      {
+        "id": "sj_all_2",
+        "shengjieLevel": 10,
+        "needCount": 15,
+        "statType": "spec_attack",
+        "bonusValue": 400
+      },
+      {
+        "id": "sj_all_3",
+        "shengjieLevel": 15,
+        "needCount": 20,
+        "statType": "spec_defence",
+        "bonusValue": 400
+      },
+      {
+        "id": "sj_all_4",
+        "shengjieLevel": 15,
+        "needCount": 25,
+        "statType": "spec_spell",
+        "bonusValue": 400
+      },
+      {
+        "id": "sj_all_5",
+        "shengjieLevel": 15,
+        "needCount": 30,
+        "statType": "spec_fixeddamage",
+        "bonusValue": 300
+      },
+      {
+        "id": "sj_all_6",
+        "shengjieLevel": 20,
+        "needCount": 35,
+        "statType": "spec_fixedprotection",
+        "bonusValue": 300
+      },
+      {
+        "id": "sj_all_7",
+        "shengjieLevel": 20,
+        "needCount": 40,
+        "statType": "spec_hp",
+        "bonusValue": 800
+      },
+      {
+        "id": "sj_all_8",
+        "shengjieLevel": 20,
+        "needCount": 45,
+        "statType": "spec_attack",
+        "bonusValue": 800
+      },
+      {
+        "id": "sj_all_9",
+        "shengjieLevel": 20,
+        "needCount": 50,
+        "statType": "spec_defence",
+        "bonusValue": 800
+      },
+      {
+        "id": "sj_all_10",
+        "shengjieLevel": 20,
+        "needCount": 55,
+        "statType": "spec_spell",
+        "bonusValue": 800
+      },
+      {
+        "id": "sj_all_11",
+        "shengjieLevel": 20,
+        "needCount": 60,
+        "statType": "spec_fixeddamage",
+        "bonusValue": 500
+      },
+      {
+        "id": "sj_all_12",
+        "shengjieLevel": 25,
+        "needCount": 65,
+        "statType": "spec_fixedprotection",
+        "bonusValue": 500
+      },
+      {
+        "id": "sj_all_13",
+        "shengjieLevel": 25,
+        "needCount": 70,
+        "statType": "spec_hp",
+        "bonusValue": 1200
+      },
+      {
+        "id": "sj_all_14",
+        "shengjieLevel": 25,
+        "needCount": 75,
+        "statType": "spec_attack",
+        "bonusValue": 1200
+      },
+      {
+        "id": "sj_all_15",
+        "shengjieLevel": 25,
+        "needCount": 80,
+        "statType": "spec_defence",
+        "bonusValue": 1200
+      },
+      {
+        "id": "sj_all_16",
+        "shengjieLevel": 25,
+        "needCount": 90,
+        "statType": "spec_spell",
+        "bonusValue": 1200
+      },
+      {
+        "id": "sj_all_17",
+        "shengjieLevel": 30,
+        "needCount": 100,
+        "statType": "spec_fixeddamage",
+        "bonusValue": 700
+      },
+      {
+        "id": "sj_all_18",
+        "shengjieLevel": 30,
+        "needCount": 110,
+        "statType": "spec_fixedprotection",
+        "bonusValue": 700
+      }
+    ],
+    "sets": [
+      {
+        "rank": 1,
+        "disassemble_num": 80,
+        "buy_num": 400,
+        "chances": 50
+      },
+      {
+        "rank": 2,
+        "disassemble_num": 40,
+        "buy_num": 200,
+        "chances": 290
+      },
+      {
+        "rank": 3,
+        "disassemble_num": 20,
+        "buy_num": 100,
+        "chances": 660
+      },
+      {
+        "rank": 4,
+        "disassemble_num": 100,
+        "buy_num": 3000,
+        "chances": 16
+      }
+    ],
+    "lotteryCosts": [
+      {
+        "times": 1,
+        "money_cost": 20000,
+        "gold_cost": 50
+      },
+      {
+        "times": 2,
+        "money_cost": 20000,
+        "gold_cost": 100
+      },
+      {
+        "times": 3,
+        "money_cost": 40000,
+        "gold_cost": 200
+      },
+      {
+        "times": 4,
+        "money_cost": 40000,
+        "gold_cost": 300
+      },
+      {
+        "times": 5,
+        "money_cost": 80000,
+        "gold_cost": 400
+      }
+    ]
+  },
+  "divineStarBoard": {
+    "trees": [
+      {
+        "id": "divine_tree_1",
+        "origId": 1,
+        "origin": 64,
+        "treeId": 1,
+        "startId": 1,
+        "maxId": 50,
+        "icon": "icon_shenyun1_1",
+        "zi": "icon_zi1_1"
+      },
+      {
+        "id": "divine_tree_2",
+        "origId": 2,
+        "origin": 64,
+        "treeId": 2,
+        "startId": 1001,
+        "maxId": 1050,
+        "icon": "icon_shenyun1_2",
+        "zi": "icon_zi1_2"
+      },
+      {
+        "id": "divine_tree_3",
+        "origId": 3,
+        "origin": 64,
+        "treeId": 3,
+        "startId": 2001,
+        "maxId": 2050,
+        "icon": "icon_shenyun1_3",
+        "zi": "icon_zi1_3"
+      },
+      {
+        "id": "divine_tree_4",
+        "origId": 4,
+        "origin": 15,
+        "treeId": 1,
+        "startId": 3001,
+        "maxId": 3050,
+        "icon": "icon_shenyun1_1",
+        "zi": "icon_zi1_1"
+      },
+      {
+        "id": "divine_tree_5",
+        "origId": 5,
+        "origin": 15,
+        "treeId": 3,
+        "startId": 4001,
+        "maxId": 4050,
+        "icon": "icon_shenyun1_2",
+        "zi": "icon_zi1_2"
+      },
+      {
+        "id": "divine_tree_6",
+        "origId": 6,
+        "origin": 15,
+        "treeId": 2,
+        "startId": 5001,
+        "maxId": 5050,
+        "icon": "icon_shenyun1_3",
+        "zi": "icon_zi1_3"
+      },
+      {
+        "id": "divine_tree_7",
+        "origId": 7,
+        "origin": 277,
+        "treeId": 1,
+        "startId": 6001,
+        "maxId": 6050,
+        "icon": "icon_shenyun1_1",
+        "zi": "icon_zi1_1"
+      },
+      {
+        "id": "divine_tree_8",
+        "origId": 8,
+        "origin": 277,
+        "treeId": 2,
+        "startId": 7001,
+        "maxId": 7050,
+        "icon": "icon_shenyun1_2",
+        "zi": "icon_zi1_2"
+      },
+      {
+        "id": "divine_tree_9",
+        "origId": 9,
+        "origin": 277,
+        "treeId": 3,
+        "startId": 8001,
+        "maxId": 8050,
+        "icon": "icon_shenyun1_3",
+        "zi": "icon_zi1_3"
+      }
+    ],
+    "stars": [
+      {
+        "id": "divine_star_2",
+        "origId": 2,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 50
+      },
+      {
+        "id": "divine_star_4",
+        "origId": 4,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_6",
+        "origId": 6,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 150
+      },
+      {
+        "id": "divine_star_8",
+        "origId": 8,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 200
+      },
+      {
+        "id": "divine_star_10",
+        "origId": 10,
+        "spec": "spec_attack",
+        "param": 400,
+        "skillPointCost": 400,
+        "powerValue": 400
+      },
+      {
+        "id": "divine_star_12",
+        "origId": 12,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 450
+      },
+      {
+        "id": "divine_star_14",
+        "origId": 14,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 500
+      },
+      {
+        "id": "divine_star_16",
+        "origId": 16,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 550
+      },
+      {
+        "id": "divine_star_18",
+        "origId": 18,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 600
+      },
+      {
+        "id": "divine_star_20",
+        "origId": 20,
+        "spec": "spec_defence",
+        "param": 400,
+        "skillPointCost": 400,
+        "powerValue": 800
+      },
+      {
+        "id": "divine_star_22",
+        "origId": 22,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 850
+      },
+      {
+        "id": "divine_star_24",
+        "origId": 24,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 900
+      },
+      {
+        "id": "divine_star_26",
+        "origId": 26,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 950
+      },
+      {
+        "id": "divine_star_28",
+        "origId": 28,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 1000
+      },
+      {
+        "id": "divine_star_30",
+        "origId": 30,
+        "spec": "spec_hp",
+        "param": 600,
+        "skillPointCost": 400,
+        "powerValue": 1200
+      },
+      {
+        "id": "divine_star_32",
+        "origId": 32,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 1250
+      },
+      {
+        "id": "divine_star_34",
+        "origId": 34,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 1300
+      },
+      {
+        "id": "divine_star_36",
+        "origId": 36,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 1350
+      },
+      {
+        "id": "divine_star_38",
+        "origId": 38,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 1400
+      },
+      {
+        "id": "divine_star_40",
+        "origId": 40,
+        "spec": "spec_attack",
+        "param": 400,
+        "skillPointCost": 400,
+        "powerValue": 1600
+      },
+      {
+        "id": "divine_star_42",
+        "origId": 42,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 1650
+      },
+      {
+        "id": "divine_star_44",
+        "origId": 44,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 1700
+      },
+      {
+        "id": "divine_star_46",
+        "origId": 46,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 1750
+      },
+      {
+        "id": "divine_star_48",
+        "origId": 48,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 1800
+      },
+      {
+        "id": "divine_star_50",
+        "origId": 50,
+        "spec": "spec_defence",
+        "param": 400,
+        "skillPointCost": 400,
+        "powerValue": 2000
+      },
+      {
+        "id": "divine_star_52",
+        "origId": 52,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 2050
+      },
+      {
+        "id": "divine_star_54",
+        "origId": 54,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 2100
+      },
+      {
+        "id": "divine_star_56",
+        "origId": 56,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 2150
+      },
+      {
+        "id": "divine_star_58",
+        "origId": 58,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 2200
+      },
+      {
+        "id": "divine_star_60",
+        "origId": 60,
+        "spec": "skill_mod",
+        "param": 14002,
+        "skillPointCost": 4000,
+        "powerValue": 4200
+      },
+      {
+        "id": "divine_star_62",
+        "origId": 62,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 4250
+      },
+      {
+        "id": "divine_star_64",
+        "origId": 64,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 4300
+      },
+      {
+        "id": "divine_star_66",
+        "origId": 66,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 4350
+      },
+      {
+        "id": "divine_star_68",
+        "origId": 68,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 4400
+      },
+      {
+        "id": "divine_star_70",
+        "origId": 70,
+        "spec": "spec_attack",
+        "param": 400,
+        "skillPointCost": 400,
+        "powerValue": 4600
+      },
+      {
+        "id": "divine_star_72",
+        "origId": 72,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 4650
+      },
+      {
+        "id": "divine_star_74",
+        "origId": 74,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 4700
+      },
+      {
+        "id": "divine_star_76",
+        "origId": 76,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 4750
+      },
+      {
+        "id": "divine_star_78",
+        "origId": 78,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 4800
+      },
+      {
+        "id": "divine_star_80",
+        "origId": 80,
+        "spec": "spec_defence",
+        "param": 400,
+        "skillPointCost": 400,
+        "powerValue": 5000
+      },
+      {
+        "id": "divine_star_82",
+        "origId": 82,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 5050
+      },
+      {
+        "id": "divine_star_84",
+        "origId": 84,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 5100
+      },
+      {
+        "id": "divine_star_86",
+        "origId": 86,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 5150
+      },
+      {
+        "id": "divine_star_88",
+        "origId": 88,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 5200
+      },
+      {
+        "id": "divine_star_90",
+        "origId": 90,
+        "spec": "spec_hp",
+        "param": 600,
+        "skillPointCost": 400,
+        "powerValue": 5400
+      },
+      {
+        "id": "divine_star_92",
+        "origId": 92,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 5450
+      },
+      {
+        "id": "divine_star_94",
+        "origId": 94,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 5500
+      },
+      {
+        "id": "divine_star_96",
+        "origId": 96,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 5550
+      },
+      {
+        "id": "divine_star_98",
+        "origId": 98,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 5600
+      },
+      {
+        "id": "divine_star_100",
+        "origId": 100,
+        "spec": "skill_mod",
+        "param": 14004,
+        "skillPointCost": 4000,
+        "powerValue": 7600
+      },
+      {
+        "id": "divine_star_2002",
+        "origId": 2002,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 50
+      },
+      {
+        "id": "divine_star_2004",
+        "origId": 2004,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_2006",
+        "origId": 2006,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 150
+      },
+      {
+        "id": "divine_star_2008",
+        "origId": 2008,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 200
+      },
+      {
+        "id": "divine_star_2010",
+        "origId": 2010,
+        "spec": "spec",
+        "param": 4118,
+        "skillPointCost": 400,
+        "powerValue": 400
+      },
+      {
+        "id": "divine_star_2012",
+        "origId": 2012,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 450
+      },
+      {
+        "id": "divine_star_2014",
+        "origId": 2014,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 500
+      },
+      {
+        "id": "divine_star_2016",
+        "origId": 2016,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 550
+      },
+      {
+        "id": "divine_star_2018",
+        "origId": 2018,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 600
+      },
+      {
+        "id": "divine_star_2020",
+        "origId": 2020,
+        "spec": "skill_mod",
+        "param": 14006,
+        "skillPointCost": 1000,
+        "powerValue": 1100
+      },
+      {
+        "id": "divine_star_2022",
+        "origId": 2022,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 1150
+      },
+      {
+        "id": "divine_star_2024",
+        "origId": 2024,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 1200
+      },
+      {
+        "id": "divine_star_2026",
+        "origId": 2026,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 1250
+      },
+      {
+        "id": "divine_star_2028",
+        "origId": 2028,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 1300
+      },
+      {
+        "id": "divine_star_2030",
+        "origId": 2030,
+        "spec": "spec",
+        "param": 4120,
+        "skillPointCost": 400,
+        "powerValue": 1500
+      },
+      {
+        "id": "divine_star_2032",
+        "origId": 2032,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 1550
+      },
+      {
+        "id": "divine_star_2034",
+        "origId": 2034,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 1600
+      },
+      {
+        "id": "divine_star_2036",
+        "origId": 2036,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 1650
+      },
+      {
+        "id": "divine_star_2038",
+        "origId": 2038,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 1700
+      },
+      {
+        "id": "divine_star_2040",
+        "origId": 2040,
+        "spec": "skill_mod",
+        "param": 14008,
+        "skillPointCost": 1500,
+        "powerValue": 2450
+      },
+      {
+        "id": "divine_star_2042",
+        "origId": 2042,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 2500
+      },
+      {
+        "id": "divine_star_2044",
+        "origId": 2044,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 2550
+      },
+      {
+        "id": "divine_star_2046",
+        "origId": 2046,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 2600
+      },
+      {
+        "id": "divine_star_2048",
+        "origId": 2048,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 2650
+      },
+      {
+        "id": "divine_star_2050",
+        "origId": 2050,
+        "spec": "spec",
+        "param": 4122,
+        "skillPointCost": 400,
+        "powerValue": 2850
+      },
+      {
+        "id": "divine_star_2052",
+        "origId": 2052,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 2900
+      },
+      {
+        "id": "divine_star_2054",
+        "origId": 2054,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 2950
+      },
+      {
+        "id": "divine_star_2056",
+        "origId": 2056,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 3000
+      },
+      {
+        "id": "divine_star_2058",
+        "origId": 2058,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 3050
+      },
+      {
+        "id": "divine_star_2060",
+        "origId": 2060,
+        "spec": "skill_mod",
+        "param": 14010,
+        "skillPointCost": 2500,
+        "powerValue": 4300
+      },
+      {
+        "id": "divine_star_2062",
+        "origId": 2062,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 4350
+      },
+      {
+        "id": "divine_star_2064",
+        "origId": 2064,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 4400
+      },
+      {
+        "id": "divine_star_2066",
+        "origId": 2066,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 4450
+      },
+      {
+        "id": "divine_star_2068",
+        "origId": 2068,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 4500
+      },
+      {
+        "id": "divine_star_2070",
+        "origId": 2070,
+        "spec": "spec",
+        "param": 4124,
+        "skillPointCost": 400,
+        "powerValue": 4700
+      },
+      {
+        "id": "divine_star_2072",
+        "origId": 2072,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 4750
+      },
+      {
+        "id": "divine_star_2074",
+        "origId": 2074,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 4800
+      },
+      {
+        "id": "divine_star_2076",
+        "origId": 2076,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 4850
+      },
+      {
+        "id": "divine_star_2078",
+        "origId": 2078,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 4900
+      },
+      {
+        "id": "divine_star_2080",
+        "origId": 2080,
+        "spec": "skill_mod",
+        "param": 14012,
+        "skillPointCost": 3000,
+        "powerValue": 6400
+      },
+      {
+        "id": "divine_star_2082",
+        "origId": 2082,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 6450
+      },
+      {
+        "id": "divine_star_2084",
+        "origId": 2084,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 6500
+      },
+      {
+        "id": "divine_star_2086",
+        "origId": 2086,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 6550
+      },
+      {
+        "id": "divine_star_2088",
+        "origId": 2088,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 6600
+      },
+      {
+        "id": "divine_star_2090",
+        "origId": 2090,
+        "spec": "spec",
+        "param": 4126,
+        "skillPointCost": 400,
+        "powerValue": 6800
+      },
+      {
+        "id": "divine_star_2092",
+        "origId": 2092,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 6850
+      },
+      {
+        "id": "divine_star_2094",
+        "origId": 2094,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 6900
+      },
+      {
+        "id": "divine_star_2096",
+        "origId": 2096,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 6950
+      },
+      {
+        "id": "divine_star_2098",
+        "origId": 2098,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 7000
+      },
+      {
+        "id": "divine_star_2100",
+        "origId": 2100,
+        "spec": "skill_mod",
+        "param": 14014,
+        "skillPointCost": 4000,
+        "powerValue": 9000
+      },
+      {
+        "id": "divine_star_4002",
+        "origId": 4002,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 50
+      },
+      {
+        "id": "divine_star_4004",
+        "origId": 4004,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_4006",
+        "origId": 4006,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 150
+      },
+      {
+        "id": "divine_star_4008",
+        "origId": 4008,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 200
+      },
+      {
+        "id": "divine_star_4010",
+        "origId": 4010,
+        "spec": "spec_spell",
+        "param": 300,
+        "skillPointCost": 400,
+        "powerValue": 400
+      },
+      {
+        "id": "divine_star_4012",
+        "origId": 4012,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 450
+      },
+      {
+        "id": "divine_star_4014",
+        "origId": 4014,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 500
+      },
+      {
+        "id": "divine_star_4016",
+        "origId": 4016,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 550
+      },
+      {
+        "id": "divine_star_4018",
+        "origId": 4018,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 600
+      },
+      {
+        "id": "divine_star_4020",
+        "origId": 4020,
+        "spec": "skill_mod",
+        "param": 14016,
+        "skillPointCost": 600,
+        "powerValue": 900
+      },
+      {
+        "id": "divine_star_4022",
+        "origId": 4022,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 950
+      },
+      {
+        "id": "divine_star_4024",
+        "origId": 4024,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 1000
+      },
+      {
+        "id": "divine_star_4026",
+        "origId": 4026,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 1050
+      },
+      {
+        "id": "divine_star_4028",
+        "origId": 4028,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 1100
+      },
+      {
+        "id": "divine_star_4030",
+        "origId": 4030,
+        "spec": "spec_spell",
+        "param": 300,
+        "skillPointCost": 400,
+        "powerValue": 1300
+      },
+      {
+        "id": "divine_star_4032",
+        "origId": 4032,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 1350
+      },
+      {
+        "id": "divine_star_4034",
+        "origId": 4034,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 1400
+      },
+      {
+        "id": "divine_star_4036",
+        "origId": 4036,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 1450
+      },
+      {
+        "id": "divine_star_4038",
+        "origId": 4038,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 1500
+      },
+      {
+        "id": "divine_star_4040",
+        "origId": 4040,
+        "spec": "skill_mod",
+        "param": 14018,
+        "skillPointCost": 1200,
+        "powerValue": 2100
+      },
+      {
+        "id": "divine_star_4042",
+        "origId": 4042,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 2150
+      },
+      {
+        "id": "divine_star_4044",
+        "origId": 4044,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 2200
+      },
+      {
+        "id": "divine_star_4046",
+        "origId": 4046,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 2250
+      },
+      {
+        "id": "divine_star_4048",
+        "origId": 4048,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 2300
+      },
+      {
+        "id": "divine_star_4050",
+        "origId": 4050,
+        "spec": "spec_spell",
+        "param": 300,
+        "skillPointCost": 400,
+        "powerValue": 2500
+      },
+      {
+        "id": "divine_star_4052",
+        "origId": 4052,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 2550
+      },
+      {
+        "id": "divine_star_4054",
+        "origId": 4054,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 2600
+      },
+      {
+        "id": "divine_star_4056",
+        "origId": 4056,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 2650
+      },
+      {
+        "id": "divine_star_4058",
+        "origId": 4058,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 2700
+      },
+      {
+        "id": "divine_star_4060",
+        "origId": 4060,
+        "spec": "skill_mod",
+        "param": 14020,
+        "skillPointCost": 1800,
+        "powerValue": 3600
+      },
+      {
+        "id": "divine_star_4062",
+        "origId": 4062,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 3650
+      },
+      {
+        "id": "divine_star_4064",
+        "origId": 4064,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 3700
+      },
+      {
+        "id": "divine_star_4066",
+        "origId": 4066,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 3750
+      },
+      {
+        "id": "divine_star_4068",
+        "origId": 4068,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 3800
+      },
+      {
+        "id": "divine_star_4070",
+        "origId": 4070,
+        "spec": "spec_spell",
+        "param": 300,
+        "skillPointCost": 400,
+        "powerValue": 4000
+      },
+      {
+        "id": "divine_star_4072",
+        "origId": 4072,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 4050
+      },
+      {
+        "id": "divine_star_4074",
+        "origId": 4074,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 4100
+      },
+      {
+        "id": "divine_star_4076",
+        "origId": 4076,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 4150
+      },
+      {
+        "id": "divine_star_4078",
+        "origId": 4078,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 4200
+      },
+      {
+        "id": "divine_star_4080",
+        "origId": 4080,
+        "spec": "skill_mod",
+        "param": 14022,
+        "skillPointCost": 2400,
+        "powerValue": 5400
+      },
+      {
+        "id": "divine_star_4082",
+        "origId": 4082,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 5450
+      },
+      {
+        "id": "divine_star_4084",
+        "origId": 4084,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 5500
+      },
+      {
+        "id": "divine_star_4086",
+        "origId": 4086,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 5550
+      },
+      {
+        "id": "divine_star_4088",
+        "origId": 4088,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 5600
+      },
+      {
+        "id": "divine_star_4090",
+        "origId": 4090,
+        "spec": "skill_mod",
+        "param": 14024,
+        "skillPointCost": 3000,
+        "powerValue": 7100
+      },
+      {
+        "id": "divine_star_4092",
+        "origId": 4092,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 7150
+      },
+      {
+        "id": "divine_star_4094",
+        "origId": 4094,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 7200
+      },
+      {
+        "id": "divine_star_4096",
+        "origId": 4096,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 100,
+        "powerValue": 7250
+      },
+      {
+        "id": "divine_star_4098",
+        "origId": 4098,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 100,
+        "powerValue": 7300
+      },
+      {
+        "id": "divine_star_4100",
+        "origId": 4100,
+        "spec": "skill_mod",
+        "param": 14026,
+        "skillPointCost": 3600,
+        "powerValue": 9100
+      },
+      {
+        "id": "divine_star_6002",
+        "origId": 6002,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6004",
+        "origId": 6004,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6006",
+        "origId": 6006,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6008",
+        "origId": 6008,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6010",
+        "origId": 6010,
+        "spec": "spec_attack",
+        "param": 400,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_6012",
+        "origId": 6012,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6014",
+        "origId": 6014,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6016",
+        "origId": 6016,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6018",
+        "origId": 6018,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6020",
+        "origId": 6020,
+        "spec": "spec_defence",
+        "param": 400,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_6022",
+        "origId": 6022,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6024",
+        "origId": 6024,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6026",
+        "origId": 6026,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6028",
+        "origId": 6028,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6030",
+        "origId": 6030,
+        "spec": "spec_hp",
+        "param": 600,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_6032",
+        "origId": 6032,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6034",
+        "origId": 6034,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6036",
+        "origId": 6036,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6038",
+        "origId": 6038,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6040",
+        "origId": 6040,
+        "spec": "spec_attack",
+        "param": 400,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_6042",
+        "origId": 6042,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6044",
+        "origId": 6044,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6046",
+        "origId": 6046,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6048",
+        "origId": 6048,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6050",
+        "origId": 6050,
+        "spec": "spec_defence",
+        "param": 400,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_6052",
+        "origId": 6052,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6054",
+        "origId": 6054,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6056",
+        "origId": 6056,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6058",
+        "origId": 6058,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6060",
+        "origId": 6060,
+        "spec": "skill_mod",
+        "param": 14202,
+        "skillPointCost": 6000,
+        "powerValue": 3000
+      },
+      {
+        "id": "divine_star_6062",
+        "origId": 6062,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6064",
+        "origId": 6064,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6066",
+        "origId": 6066,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6068",
+        "origId": 6068,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6070",
+        "origId": 6070,
+        "spec": "spec_attack",
+        "param": 400,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_6072",
+        "origId": 6072,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6074",
+        "origId": 6074,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6076",
+        "origId": 6076,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6078",
+        "origId": 6078,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6080",
+        "origId": 6080,
+        "spec": "spec_defence",
+        "param": 400,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_6082",
+        "origId": 6082,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6084",
+        "origId": 6084,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6086",
+        "origId": 6086,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6088",
+        "origId": 6088,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6090",
+        "origId": 6090,
+        "spec": "spec_hp",
+        "param": 600,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_6092",
+        "origId": 6092,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6094",
+        "origId": 6094,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6096",
+        "origId": 6096,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6098",
+        "origId": 6098,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_6100",
+        "origId": 6100,
+        "spec": "skill_mod",
+        "param": 14204,
+        "skillPointCost": 6000,
+        "powerValue": 3000
+      },
+      {
+        "id": "divine_star_8002",
+        "origId": 8002,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8004",
+        "origId": 8004,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8006",
+        "origId": 8006,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8008",
+        "origId": 8008,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8010",
+        "origId": 8010,
+        "spec": "spec",
+        "param": 4118,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_8012",
+        "origId": 8012,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8014",
+        "origId": 8014,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8016",
+        "origId": 8016,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8018",
+        "origId": 8018,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8020",
+        "origId": 8020,
+        "spec": "skill_mod",
+        "param": 0,
+        "skillPointCost": 1500,
+        "powerValue": 750
+      },
+      {
+        "id": "divine_star_8022",
+        "origId": 8022,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8024",
+        "origId": 8024,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8026",
+        "origId": 8026,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8028",
+        "origId": 8028,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8030",
+        "origId": 8030,
+        "spec": "spec",
+        "param": 4120,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_8032",
+        "origId": 8032,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8034",
+        "origId": 8034,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8036",
+        "origId": 8036,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8038",
+        "origId": 8038,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8040",
+        "origId": 8040,
+        "spec": "skill_mod",
+        "param": 0,
+        "skillPointCost": 2250,
+        "powerValue": 1125
+      },
+      {
+        "id": "divine_star_8042",
+        "origId": 8042,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8044",
+        "origId": 8044,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8046",
+        "origId": 8046,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8048",
+        "origId": 8048,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8050",
+        "origId": 8050,
+        "spec": "spec",
+        "param": 4122,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_8052",
+        "origId": 8052,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8054",
+        "origId": 8054,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8056",
+        "origId": 8056,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8058",
+        "origId": 8058,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8060",
+        "origId": 8060,
+        "spec": "skill_mod",
+        "param": 0,
+        "skillPointCost": 3750,
+        "powerValue": 1875
+      },
+      {
+        "id": "divine_star_8062",
+        "origId": 8062,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8064",
+        "origId": 8064,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8066",
+        "origId": 8066,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8068",
+        "origId": 8068,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8070",
+        "origId": 8070,
+        "spec": "spec",
+        "param": 4124,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_8072",
+        "origId": 8072,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8074",
+        "origId": 8074,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8076",
+        "origId": 8076,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8078",
+        "origId": 8078,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8080",
+        "origId": 8080,
+        "spec": "skill_mod",
+        "param": 0,
+        "skillPointCost": 4500,
+        "powerValue": 2250
+      },
+      {
+        "id": "divine_star_8082",
+        "origId": 8082,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8084",
+        "origId": 8084,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8086",
+        "origId": 8086,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8088",
+        "origId": 8088,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8090",
+        "origId": 8090,
+        "spec": "spec",
+        "param": 4126,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_8092",
+        "origId": 8092,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8094",
+        "origId": 8094,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8096",
+        "origId": 8096,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8098",
+        "origId": 8098,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_8100",
+        "origId": 8100,
+        "spec": "skill_mod",
+        "param": 0,
+        "skillPointCost": 6000,
+        "powerValue": 3000
+      },
+      {
+        "id": "divine_star_10002",
+        "origId": 10002,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10004",
+        "origId": 10004,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10006",
+        "origId": 10006,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10008",
+        "origId": 10008,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10010",
+        "origId": 10010,
+        "spec": "spec_spell",
+        "param": 300,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_10012",
+        "origId": 10012,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10014",
+        "origId": 10014,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10016",
+        "origId": 10016,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10018",
+        "origId": 10018,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10020",
+        "origId": 10020,
+        "spec": "skill_mod",
+        "param": 14216,
+        "skillPointCost": 900,
+        "powerValue": 450
+      },
+      {
+        "id": "divine_star_10022",
+        "origId": 10022,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10024",
+        "origId": 10024,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10026",
+        "origId": 10026,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10028",
+        "origId": 10028,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10030",
+        "origId": 10030,
+        "spec": "spec_spell",
+        "param": 300,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_10032",
+        "origId": 10032,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10034",
+        "origId": 10034,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10036",
+        "origId": 10036,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10038",
+        "origId": 10038,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10040",
+        "origId": 10040,
+        "spec": "skill_mod",
+        "param": 14218,
+        "skillPointCost": 1800,
+        "powerValue": 900
+      },
+      {
+        "id": "divine_star_10042",
+        "origId": 10042,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10044",
+        "origId": 10044,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10046",
+        "origId": 10046,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10048",
+        "origId": 10048,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10050",
+        "origId": 10050,
+        "spec": "spec_spell",
+        "param": 300,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_10052",
+        "origId": 10052,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10054",
+        "origId": 10054,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10056",
+        "origId": 10056,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10058",
+        "origId": 10058,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10060",
+        "origId": 10060,
+        "spec": "skill_mod",
+        "param": 14220,
+        "skillPointCost": 2700,
+        "powerValue": 1350
+      },
+      {
+        "id": "divine_star_10062",
+        "origId": 10062,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10064",
+        "origId": 10064,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10066",
+        "origId": 10066,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10068",
+        "origId": 10068,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10070",
+        "origId": 10070,
+        "spec": "spec_spell",
+        "param": 300,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_10072",
+        "origId": 10072,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10074",
+        "origId": 10074,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10076",
+        "origId": 10076,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10078",
+        "origId": 10078,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10080",
+        "origId": 10080,
+        "spec": "skill_mod",
+        "param": 14222,
+        "skillPointCost": 3600,
+        "powerValue": 1800
+      },
+      {
+        "id": "divine_star_10082",
+        "origId": 10082,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10084",
+        "origId": 10084,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10086",
+        "origId": 10086,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10088",
+        "origId": 10088,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10090",
+        "origId": 10090,
+        "spec": "skill_mod",
+        "param": 14224,
+        "skillPointCost": 4500,
+        "powerValue": 2250
+      },
+      {
+        "id": "divine_star_10092",
+        "origId": 10092,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10094",
+        "origId": 10094,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10096",
+        "origId": 10096,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10098",
+        "origId": 10098,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 150,
+        "powerValue": 75
+      },
+      {
+        "id": "divine_star_10100",
+        "origId": 10100,
+        "spec": "skill_mod",
+        "param": 14226,
+        "skillPointCost": 5400,
+        "powerValue": 2700
+      },
+      {
+        "id": "divine_star_12002",
+        "origId": 12002,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12004",
+        "origId": 12004,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12006",
+        "origId": 12006,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12008",
+        "origId": 12008,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12010",
+        "origId": 12010,
+        "spec": "spec_defence",
+        "param": 200,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_12012",
+        "origId": 12012,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12014",
+        "origId": 12014,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12016",
+        "origId": 12016,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12018",
+        "origId": 12018,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12020",
+        "origId": 12020,
+        "spec": "spec",
+        "param": 16044,
+        "skillPointCost": 2000,
+        "powerValue": 1000
+      },
+      {
+        "id": "divine_star_12022",
+        "origId": 12022,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12024",
+        "origId": 12024,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12026",
+        "origId": 12026,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12028",
+        "origId": 12028,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12030",
+        "origId": 12030,
+        "spec": "spec_defence",
+        "param": 200,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_12032",
+        "origId": 12032,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12034",
+        "origId": 12034,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12036",
+        "origId": 12036,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12038",
+        "origId": 12038,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12040",
+        "origId": 12040,
+        "spec": "spec_defence",
+        "param": 200,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_12042",
+        "origId": 12042,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12044",
+        "origId": 12044,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12046",
+        "origId": 12046,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12048",
+        "origId": 12048,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12050",
+        "origId": 12050,
+        "spec": "skill_mod",
+        "param": 16040,
+        "skillPointCost": 8000,
+        "powerValue": 4000
+      },
+      {
+        "id": "divine_star_12052",
+        "origId": 12052,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12054",
+        "origId": 12054,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12056",
+        "origId": 12056,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12058",
+        "origId": 12058,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12060",
+        "origId": 12060,
+        "spec": "spec",
+        "param": 16056,
+        "skillPointCost": 6000,
+        "powerValue": 3000
+      },
+      {
+        "id": "divine_star_12062",
+        "origId": 12062,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12064",
+        "origId": 12064,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12066",
+        "origId": 12066,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12068",
+        "origId": 12068,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12070",
+        "origId": 12070,
+        "spec": "spec_defence",
+        "param": 200,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_12072",
+        "origId": 12072,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12074",
+        "origId": 12074,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12076",
+        "origId": 12076,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12078",
+        "origId": 12078,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12080",
+        "origId": 12080,
+        "spec": "spec_attack",
+        "param": 400,
+        "skillPointCost": 1200,
+        "powerValue": 600
+      },
+      {
+        "id": "divine_star_12082",
+        "origId": 12082,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12084",
+        "origId": 12084,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12086",
+        "origId": 12086,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12088",
+        "origId": 12088,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12090",
+        "origId": 12090,
+        "spec": "spec",
+        "param": 16058,
+        "skillPointCost": 10000,
+        "powerValue": 5000
+      },
+      {
+        "id": "divine_star_12092",
+        "origId": 12092,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12094",
+        "origId": 12094,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12096",
+        "origId": 12096,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12098",
+        "origId": 12098,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_12100",
+        "origId": 12100,
+        "spec": "skill_mod",
+        "param": 16042,
+        "skillPointCost": 8000,
+        "powerValue": 4000
+      },
+      {
+        "id": "divine_star_14002",
+        "origId": 14002,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14004",
+        "origId": 14004,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14006",
+        "origId": 14006,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14008",
+        "origId": 14008,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14010",
+        "origId": 14010,
+        "spec": "spec_attack",
+        "param": 200,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_14012",
+        "origId": 14012,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14014",
+        "origId": 14014,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14016",
+        "origId": 14016,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14018",
+        "origId": 14018,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14020",
+        "origId": 14020,
+        "spec": "spec_defence",
+        "param": 400,
+        "skillPointCost": 1200,
+        "powerValue": 600
+      },
+      {
+        "id": "divine_star_14022",
+        "origId": 14022,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14024",
+        "origId": 14024,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14026",
+        "origId": 14026,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14028",
+        "origId": 14028,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14030",
+        "origId": 14030,
+        "spec": "spec_attack",
+        "param": 200,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_14032",
+        "origId": 14032,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14034",
+        "origId": 14034,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14036",
+        "origId": 14036,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14038",
+        "origId": 14038,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14040",
+        "origId": 14040,
+        "spec": "skill_mod",
+        "param": 16060,
+        "skillPointCost": 2400,
+        "powerValue": 1200
+      },
+      {
+        "id": "divine_star_14042",
+        "origId": 14042,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14044",
+        "origId": 14044,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14046",
+        "origId": 14046,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14048",
+        "origId": 14048,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14050",
+        "origId": 14050,
+        "spec": "spec_spell",
+        "param": 300,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_14052",
+        "origId": 14052,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14054",
+        "origId": 14054,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14056",
+        "origId": 14056,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14058",
+        "origId": 14058,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14060",
+        "origId": 14060,
+        "spec": "spec_attack",
+        "param": 400,
+        "skillPointCost": 1200,
+        "powerValue": 600
+      },
+      {
+        "id": "divine_star_14062",
+        "origId": 14062,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14064",
+        "origId": 14064,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14066",
+        "origId": 14066,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14068",
+        "origId": 14068,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14070",
+        "origId": 14070,
+        "spec": "spec_hp",
+        "param": 300,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_14072",
+        "origId": 14072,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14074",
+        "origId": 14074,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14076",
+        "origId": 14076,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14078",
+        "origId": 14078,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14080",
+        "origId": 14080,
+        "spec": "skill_mod",
+        "param": 0,
+        "skillPointCost": 4800,
+        "powerValue": 2400
+      },
+      {
+        "id": "divine_star_14082",
+        "origId": 14082,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14084",
+        "origId": 14084,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14086",
+        "origId": 14086,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14088",
+        "origId": 14088,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14090",
+        "origId": 14090,
+        "spec": "spec_hp",
+        "param": 300,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_14092",
+        "origId": 14092,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14094",
+        "origId": 14094,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14096",
+        "origId": 14096,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14098",
+        "origId": 14098,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_14100",
+        "origId": 14100,
+        "spec": "skill_mod",
+        "param": 0,
+        "skillPointCost": 7200,
+        "powerValue": 3600
+      },
+      {
+        "id": "divine_star_16002",
+        "origId": 16002,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16004",
+        "origId": 16004,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16006",
+        "origId": 16006,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16008",
+        "origId": 16008,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16010",
+        "origId": 16010,
+        "spec": "spec_spell",
+        "param": 300,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_16012",
+        "origId": 16012,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16014",
+        "origId": 16014,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16016",
+        "origId": 16016,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16018",
+        "origId": 16018,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16020",
+        "origId": 16020,
+        "spec": "skill_mod",
+        "param": 16046,
+        "skillPointCost": 2000,
+        "powerValue": 1000
+      },
+      {
+        "id": "divine_star_16022",
+        "origId": 16022,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16024",
+        "origId": 16024,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16026",
+        "origId": 16026,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16028",
+        "origId": 16028,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16030",
+        "origId": 16030,
+        "spec": "spec_spell",
+        "param": 300,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_16032",
+        "origId": 16032,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16034",
+        "origId": 16034,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16036",
+        "origId": 16036,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16038",
+        "origId": 16038,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16040",
+        "origId": 16040,
+        "spec": "skill_mod",
+        "param": 16048,
+        "skillPointCost": 3000,
+        "powerValue": 1500
+      },
+      {
+        "id": "divine_star_16042",
+        "origId": 16042,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16044",
+        "origId": 16044,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16046",
+        "origId": 16046,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16048",
+        "origId": 16048,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16050",
+        "origId": 16050,
+        "spec": "spec_hp",
+        "param": 300,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_16052",
+        "origId": 16052,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16054",
+        "origId": 16054,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16056",
+        "origId": 16056,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16058",
+        "origId": 16058,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16060",
+        "origId": 16060,
+        "spec": "skill_mod",
+        "param": 16050,
+        "skillPointCost": 4000,
+        "powerValue": 2000
+      },
+      {
+        "id": "divine_star_16062",
+        "origId": 16062,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16064",
+        "origId": 16064,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16066",
+        "origId": 16066,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16068",
+        "origId": 16068,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16070",
+        "origId": 16070,
+        "spec": "spec_hp",
+        "param": 300,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_16072",
+        "origId": 16072,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16074",
+        "origId": 16074,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16076",
+        "origId": 16076,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16078",
+        "origId": 16078,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16080",
+        "origId": 16080,
+        "spec": "skill_mod",
+        "param": 16052,
+        "skillPointCost": 5000,
+        "powerValue": 2500
+      },
+      {
+        "id": "divine_star_16082",
+        "origId": 16082,
+        "spec": "spec_attack",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16084",
+        "origId": 16084,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16086",
+        "origId": 16086,
+        "spec": "spec_defence",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16088",
+        "origId": 16088,
+        "spec": "spec_strength",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16090",
+        "origId": 16090,
+        "spec": "spec_spell",
+        "param": 300,
+        "skillPointCost": 600,
+        "powerValue": 300
+      },
+      {
+        "id": "divine_star_16092",
+        "origId": 16092,
+        "spec": "spec_spell",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16094",
+        "origId": 16094,
+        "spec": "spec_leadership",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16096",
+        "origId": 16096,
+        "spec": "spec_hp",
+        "param": 120,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16098",
+        "origId": 16098,
+        "spec": "spec_power",
+        "param": 2,
+        "skillPointCost": 200,
+        "powerValue": 100
+      },
+      {
+        "id": "divine_star_16100",
+        "origId": 16100,
+        "spec": "skill_mod",
+        "param": 16054,
+        "skillPointCost": 6000,
+        "powerValue": 3000
+      }
+    ]
+  }
+}

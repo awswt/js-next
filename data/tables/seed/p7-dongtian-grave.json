@@ -1,0 +1,453 @@
+{
+  "dongtians": [
+    {
+      "id": "dongtian_1",
+      "origId": 1,
+      "name": "幻境天门·初",
+      "difficulty": "简单",
+      "visibleLevel": 1,
+      "unlockLevel": 10,
+      "campaignId": 9,
+      "dimension": 4,
+      "drops": [
+        301030,
+        401030,
+        501030
+      ]
+    },
+    {
+      "id": "dongtian_2",
+      "origId": 2,
+      "name": "幻境天门·练",
+      "difficulty": "普通",
+      "visibleLevel": 18,
+      "unlockLevel": 20,
+      "campaignId": 20,
+      "dimension": 5,
+      "drops": [
+        302530,
+        402530,
+        502530
+      ]
+    },
+    {
+      "id": "dongtian_3",
+      "origId": 3,
+      "name": "幻境天门·精",
+      "difficulty": "普通",
+      "visibleLevel": 25,
+      "unlockLevel": 30,
+      "campaignId": 10,
+      "dimension": 6,
+      "drops": [
+        303530,
+        403530,
+        503530
+      ]
+    },
+    {
+      "id": "dongtian_4",
+      "origId": 4,
+      "name": "幻境天门·纯",
+      "difficulty": "普通",
+      "visibleLevel": 35,
+      "unlockLevel": 40,
+      "campaignId": 22,
+      "dimension": 7,
+      "drops": [
+        304530,
+        404530,
+        504530
+      ]
+    },
+    {
+      "id": "dongtian_5",
+      "origId": 5,
+      "name": "幻境天门·地",
+      "difficulty": "普通",
+      "visibleLevel": 45,
+      "unlockLevel": 50,
+      "campaignId": 21,
+      "dimension": 8,
+      "drops": [
+        305530,
+        405530,
+        505530
+      ]
+    },
+    {
+      "id": "dongtian_6",
+      "origId": 6,
+      "name": "幻境天门·天",
+      "difficulty": "普通",
+      "visibleLevel": 55,
+      "unlockLevel": 60,
+      "campaignId": 17,
+      "dimension": 8,
+      "drops": [
+        306530,
+        406530,
+        506530
+      ]
+    },
+    {
+      "id": "dongtian_7",
+      "origId": 7,
+      "name": "幻境·金亭山",
+      "difficulty": "困难",
+      "visibleLevel": 40,
+      "unlockLevel": 45,
+      "campaignId": 46,
+      "dimension": 7,
+      "drops": [
+        304540,
+        404540,
+        504540
+      ]
+    },
+    {
+      "id": "dongtian_8",
+      "origId": 8,
+      "name": "幻境·二仙山",
+      "difficulty": "普通",
+      "visibleLevel": 20,
+      "unlockLevel": 25,
+      "campaignId": 44,
+      "dimension": 5,
+      "drops": [
+        302540,
+        402540,
+        502540
+      ]
+    },
+    {
+      "id": "dongtian_9",
+      "origId": 9,
+      "name": "幻境·青峰山",
+      "difficulty": "困难",
+      "visibleLevel": 30,
+      "unlockLevel": 35,
+      "campaignId": 45,
+      "dimension": 6,
+      "drops": [
+        303540,
+        403540,
+        503540
+      ]
+    },
+    {
+      "id": "dongtian_10",
+      "origId": 10,
+      "name": "幻境·崆峒山",
+      "difficulty": "困难",
+      "visibleLevel": 50,
+      "unlockLevel": 55,
+      "campaignId": 49,
+      "dimension": 8,
+      "drops": [
+        305540,
+        405540,
+        505540
+      ]
+    },
+    {
+      "id": "dongtian_11",
+      "origId": 11,
+      "name": "26~35",
+      "difficulty": "普通",
+      "visibleLevel": 25,
+      "unlockLevel": 25,
+      "campaignId": 123,
+      "dimension": 3,
+      "drops": []
+    },
+    {
+      "id": "dongtian_12",
+      "origId": 12,
+      "name": "36~45",
+      "difficulty": "普通",
+      "visibleLevel": 25,
+      "unlockLevel": 25,
+      "campaignId": 124,
+      "dimension": 3,
+      "drops": []
+    },
+    {
+      "id": "dongtian_13",
+      "origId": 13,
+      "name": "46~55",
+      "difficulty": "普通",
+      "visibleLevel": 30,
+      "unlockLevel": 30,
+      "campaignId": 126,
+      "dimension": 3,
+      "drops": []
+    },
+    {
+      "id": "dongtian_14",
+      "origId": 14,
+      "name": "56~80",
+      "difficulty": "普通",
+      "visibleLevel": 35,
+      "unlockLevel": 35,
+      "campaignId": 127,
+      "dimension": 3,
+      "drops": []
+    }
+  ],
+  "graves": [
+    {
+      "id": "grave_1",
+      "origId": 1,
+      "name": "梁孝王冢",
+      "campaignId": 162,
+      "nextId": "grave_2",
+      "minLevel": 80,
+      "maxLevel": 100,
+      "soldierBase": 160000,
+      "icon": "icon_digong0_1"
+    },
+    {
+      "id": "grave_2",
+      "origId": 2,
+      "name": "文帝霸陵",
+      "campaignId": 173,
+      "nextId": "grave_3",
+      "minLevel": 80,
+      "maxLevel": 100,
+      "soldierBase": 160000,
+      "icon": "icon_digong1_1"
+    },
+    {
+      "id": "grave_3",
+      "origId": 3,
+      "name": "景帝阳陵",
+      "campaignId": 174,
+      "nextId": "grave_4",
+      "minLevel": 80,
+      "maxLevel": 100,
+      "soldierBase": 160000,
+      "icon": "icon_digong2_1"
+    },
+    {
+      "id": "grave_4",
+      "origId": 4,
+      "name": "武帝茂陵",
+      "campaignId": 175,
+      "nextId": "grave_5",
+      "minLevel": 80,
+      "maxLevel": 100,
+      "soldierBase": 160000,
+      "icon": "icon_digong3_1"
+    },
+    {
+      "id": "grave_5",
+      "origId": 5,
+      "name": "高帝长陵",
+      "campaignId": 176,
+      "nextId": "grave_6",
+      "minLevel": 80,
+      "maxLevel": 100,
+      "soldierBase": 160000,
+      "icon": "icon_digong4_1"
+    },
+    {
+      "id": "grave_6",
+      "origId": 6,
+      "name": "陪葬坑",
+      "campaignId": 177,
+      "nextId": "grave_7",
+      "minLevel": 100,
+      "maxLevel": 110,
+      "soldierBase": 180000,
+      "icon": "icon_digong5_1"
+    },
+    {
+      "id": "grave_7",
+      "origId": 7,
+      "name": "文官俑坑",
+      "campaignId": 178,
+      "nextId": "grave_8",
+      "minLevel": 100,
+      "maxLevel": 110,
+      "soldierBase": 180000,
+      "icon": "icon_digong0_2"
+    },
+    {
+      "id": "grave_8",
+      "origId": 8,
+      "name": "兵马俑坑",
+      "campaignId": 179,
+      "nextId": "grave_9",
+      "minLevel": 100,
+      "maxLevel": 110,
+      "soldierBase": 180000,
+      "icon": "icon_digong1_2"
+    },
+    {
+      "id": "grave_9",
+      "origId": 9,
+      "name": "殷墟入口",
+      "campaignId": 180,
+      "nextId": "grave_10",
+      "minLevel": 110,
+      "maxLevel": 120,
+      "soldierBase": 200000,
+      "icon": "icon_digong2_2"
+    },
+    {
+      "id": "grave_10",
+      "origId": 10,
+      "name": "甲骨坑",
+      "campaignId": 181,
+      "nextId": "grave_11",
+      "minLevel": 110,
+      "maxLevel": 120,
+      "soldierBase": 200000,
+      "icon": "icon_digong3_2"
+    },
+    {
+      "id": "grave_11",
+      "origId": 11,
+      "name": "禹王墓",
+      "campaignId": 182,
+      "nextId": "grave_12",
+      "minLevel": 110,
+      "maxLevel": 120,
+      "soldierBase": 200000,
+      "icon": "icon_digong4_2"
+    },
+    {
+      "id": "grave_12",
+      "origId": 12,
+      "name": "上古秘境",
+      "campaignId": 202,
+      "nextId": "grave_13",
+      "minLevel": 120,
+      "maxLevel": 130,
+      "soldierBase": 220000,
+      "icon": "icon_digong0_3"
+    },
+    {
+      "id": "grave_13",
+      "origId": 13,
+      "name": "女娲遗宫",
+      "campaignId": 203,
+      "nextId": "grave_14",
+      "minLevel": 120,
+      "maxLevel": 130,
+      "soldierBase": 220000,
+      "icon": "icon_digong1_3"
+    },
+    {
+      "id": "grave_14",
+      "origId": 14,
+      "name": "女娲神殿",
+      "campaignId": 204,
+      "nextId": "grave_15",
+      "minLevel": 120,
+      "maxLevel": 130,
+      "soldierBase": 220000,
+      "icon": "icon_digong2_3"
+    },
+    {
+      "id": "grave_15",
+      "origId": 15,
+      "name": "上古遗迹",
+      "campaignId": 205,
+      "nextId": "grave_16",
+      "minLevel": 130,
+      "maxLevel": 140,
+      "soldierBase": 240000,
+      "icon": "icon_digong3_3"
+    },
+    {
+      "id": "grave_16",
+      "origId": 16,
+      "name": "黄帝陵",
+      "campaignId": 206,
+      "nextId": "grave_17",
+      "minLevel": 130,
+      "maxLevel": 140,
+      "soldierBase": 240000,
+      "icon": "icon_digong4_3"
+    },
+    {
+      "id": "grave_17",
+      "origId": 17,
+      "name": "黄帝秘藏",
+      "campaignId": 207,
+      "nextId": "grave_18",
+      "minLevel": 130,
+      "maxLevel": 140,
+      "soldierBase": 240000,
+      "icon": "icon_digong5_3"
+    },
+    {
+      "id": "grave_18",
+      "origId": 18,
+      "name": "神农遗迹",
+      "campaignId": 208,
+      "nextId": "grave_19",
+      "minLevel": 140,
+      "maxLevel": 150,
+      "soldierBase": 260000,
+      "icon": "icon_digong5_1"
+    },
+    {
+      "id": "grave_19",
+      "origId": 19,
+      "name": "神农陵",
+      "campaignId": 209,
+      "nextId": "grave_20",
+      "minLevel": 140,
+      "maxLevel": 150,
+      "soldierBase": 260000,
+      "icon": "icon_digong5_2"
+    },
+    {
+      "id": "grave_20",
+      "origId": 20,
+      "name": "神农秘藏",
+      "campaignId": 210,
+      "nextId": "grave_21",
+      "minLevel": 140,
+      "maxLevel": 150,
+      "soldierBase": 260000,
+      "icon": "icon_digong5_3"
+    },
+    {
+      "id": "grave_21",
+      "origId": 21,
+      "name": "伏羲遗迹",
+      "campaignId": 211,
+      "nextId": "grave_22",
+      "minLevel": 150,
+      "maxLevel": 160,
+      "soldierBase": 300000,
+      "icon": "icon_digong5_1"
+    },
+    {
+      "id": "grave_22",
+      "origId": 22,
+      "name": "伏羲陵",
+      "campaignId": 212,
+      "nextId": "grave_23",
+      "minLevel": 150,
+      "maxLevel": 160,
+      "soldierBase": 300000,
+      "icon": "icon_digong5_2"
+    },
+    {
+      "id": "grave_23",
+      "origId": 23,
+      "name": "伏羲秘藏",
+      "campaignId": 213,
+      "nextId": null,
+      "minLevel": 150,
+      "maxLevel": 160,
+      "soldierBase": 300000,
+      "icon": "icon_digong5_3"
+    }
+  ]
+}

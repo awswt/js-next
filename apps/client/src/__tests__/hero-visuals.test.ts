@@ -175,7 +175,8 @@ describe('hero-visuals (F-01 & F-02 anti-borrowing)', () => {
         expect(assetId).not.toBe('hero_main');
       }
     }
-    expect(getHeroGlbAssetId('hero_gen_2')).toBeNull();
+    expect(BUILT_HERO_GLB_IDS.has('hero_gen_2')).toBe(true);
+    expect(getHeroGlbAssetId('hero_gen_2')).toBe('hero_gen_2');
     expect(getHeroGlbAssetId('unknown_hero_999')).toBeNull();
   });
 

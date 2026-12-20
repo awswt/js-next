@@ -1,5 +1,7 @@
 import preview from '../../.storybook/preview';
 import { BottomNavBar } from '../ui/hud/BottomNavBar';
+import { GameplayMenuDock } from '../ui/hud/GameplayMenuDock';
+import { NextUnlockCard } from '../ui/hud/NextUnlockCard';
 import { QualityMenu } from '../ui/hud/QualityMenu';
 import { TopResourceBar } from '../ui/hud/TopResourceBar';
 import { ToastViewport } from '../ui/overlays/ToastViewport';
@@ -9,7 +11,7 @@ import { SkyStage } from './helpers/StoryFrames';
 
 /**
  * 合成预览：按 HudRoot 的真实布局摆放 TopResourceBar + QualityMenu（顶部通栏）、
- * BottomNavBar（底部居中）与 ToastViewport（全局提示）。
+ * 左侧 NextUnlockCard + 右侧可收纳 GameplayMenuDock（中段）、BottomNavBar（底部居中）与 ToastViewport。
  * 背景为纯 CSS 装饰舞台，不加载 Three.js 场景，因此可脱离 WebGL 环境秒开。
  */
 function HudStagePreview() {
@@ -20,6 +22,12 @@ function HudStagePreview() {
           <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             <TopResourceBar />
             <QualityMenu />
+          </div>
+          <div className="flex min-h-0 flex-1 items-stretch justify-between pt-1 sm:pt-1.5">
+            <NextUnlockCard className="self-start" />
+            <div className="flex flex-col items-end justify-end pb-1.5">
+              <GameplayMenuDock />
+            </div>
           </div>
           <div className="relative flex shrink-0 items-end justify-center">
             <BottomNavBar />
@@ -99,7 +107,22 @@ export const PhoneLandscape = meta.story({
       quality: 'balanced',
       wsStatus: 'connected',
       modalStack: [],
+      gameplayMenuOpen: false,
       toasts: [{ id: 'stage-toast-mobile', tone: 'success', title: '收取成功', message: '灵田产出已入库' }],
+    });
+  },
+});
+
+export const GameplayDrawerExpanded = meta.story({
+  name: '右侧玩法抽屉展开',
+  globals: { viewport: { value: 'gamePhoneLandscape', isRotated: false } },
+  beforeEach: () => {
+    seedPlayer(midGamePlayerState);
+    seedUi({
+      quality: 'balanced',
+      wsStatus: 'connected',
+      modalStack: [],
+      gameplayMenuOpen: true,
     });
   },
 });

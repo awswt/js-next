@@ -16,6 +16,7 @@ import {
   Vector3,
 } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { resolvePublicAssetUrl } from '../../../net/endpoints';
 import type { HeroNormalVfxKind, HeroUltVfxKind, HeroVfxProfile } from './hero-vfx-profiles';
 import ORIGINAL_VFX_PRO_RAW from './original-vfx-pro.generated.json';
 
@@ -74,6 +75,7 @@ const HERO_SIGNATURE_BINDINGS: Readonly<Record<string, string>> = {
   hero_guanyu: 'shenguanyu_cleave',
   hero_gen_2: 'nezha_ring',
   hero_main: 'zhujiao_lkp',
+  hero_main_female: 'zhujiao_lkp',
   hero_huangzhong: 'luori_strike',
   hero_sunshangxiang: 'luori_strike',
   hero_gen_1261: 'luori_strike',
@@ -282,7 +284,7 @@ export class OriginalFxProPlayer {
       };
       try {
         this.loader.load(
-          url,
+          resolvePublicAssetUrl(url),
           (gltf: GLTF) => {
             if (this.disposed) {
               finish(null);
@@ -525,6 +527,21 @@ export class OriginalFxProPlayer {
       this.cleanupInstance(inst);
     }
     this.active.length = 0;
+    for (const cached of this.cache.values()) {
+      cached.scene.traverse((obj: Object3D) => {
+        if ((obj as Mesh).isMesh) {
+          const mesh = obj as Mesh;
+          mesh.geometry?.dispose();
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const mat of mats) {
+            if (!mat) continue;
+            const tex = extractPrimaryTexture(mat);
+            tex?.dispose();
+            mat.dispose();
+          }
+        }
+      });
+    }
     this.cache.clear();
     this.inflight.clear();
   }

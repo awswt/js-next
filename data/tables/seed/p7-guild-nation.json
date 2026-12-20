@@ -1,0 +1,1960 @@
+{
+  "schemaVersion": 1,
+  "guild": {
+    "campaigns": [
+      {
+        "id": 1,
+        "idcampaign": 27,
+        "name": "西岐军演",
+        "hitpoint": 20000,
+        "valid_time": 172800,
+        "army_categorys": "3",
+        "refresh_cd": 172800,
+        "desc": "为了与朝歌大军抗衡，西岐军邀请你们同盟进行军演。推荐玩家挑战等级30。",
+        "boss_name": "姜子牙",
+        "boss_icon": 90,
+        "army_name": "西岐部队"
+      },
+      {
+        "id": 2,
+        "start_level": 4,
+        "idcampaign": 27,
+        "name": "轩辕坟群妖之乱",
+        "hitpoint": 30000,
+        "valid_time": 345600,
+        "army_categorys": "10",
+        "refresh_cd": 1209600,
+        "desc": "轩辕坟群妖在受到招妖幡的鼓动后狂性大发，组成联军为祸人间。你的同盟为民除害而全体出动。推荐玩家挑战等级45。",
+        "boss_name": "妖魔之首",
+        "boss_icon": 6000,
+        "army_name": "妖兵部队"
+      }
+    ],
+    "bosses": [
+      {
+        "id": 1,
+        "idguild_campaign": 1,
+        "name": "西岐军统",
+        "hitpoint": 4000,
+        "count": 60
+      },
+      {
+        "id": 2,
+        "idguild_campaign": 1,
+        "idboss": 1,
+        "name": "西岐军统",
+        "hitpoint": 10000,
+        "count": 60
+      },
+      {
+        "id": 3,
+        "idguild_campaign": 1,
+        "idboss": 2,
+        "idarmy_category": 1,
+        "name": "姜子牙",
+        "hitpoint": 19000,
+        "count": 1
+      },
+      {
+        "id": 4,
+        "idguild_campaign": 2,
+        "idarmy_category": 2,
+        "name": "妖族首领",
+        "hitpoint": 10000,
+        "count": 60
+      },
+      {
+        "id": 5,
+        "idguild_campaign": 2,
+        "idboss": 1,
+        "idarmy_category": 3,
+        "name": "玄武",
+        "hitpoint": 28000,
+        "count": 1
+      },
+      {
+        "id": 6,
+        "idguild_campaign": 2,
+        "idboss": 2,
+        "idarmy_category": 2,
+        "name": "妖族首领",
+        "hitpoint": 18000,
+        "count": 100
+      }
+    ],
+    "techs": [
+      {
+        "id": 1,
+        "name": "同盟等级",
+        "desc": "决定同盟等级，同盟等级决定同盟技能上限，同盟等级增加同盟人数上限",
+        "param1": 100.0
+      },
+      {
+        "id": 4,
+        "name": "炼宝",
+        "desc": "增加上缴火玉、玄铁、琉璃时获得的钱币回报",
+        "param1": 0.5
+      },
+      {
+        "id": 5,
+        "name": "真火淬炼",
+        "desc": "增加资源紧缺时，上缴资源的钱币回报",
+        "param1": 0.30000001192092896
+      },
+      {
+        "id": 6,
+        "name": "兵器强化",
+        "desc": "按百分比提升同盟战、国战时玩家攻击能力",
+        "param1": 0.30000001192092896
+      },
+      {
+        "id": 7,
+        "name": "防具强化",
+        "desc": "按百分比提升同盟战、国战时玩家防御能力",
+        "param1": 0.30000001192092896
+      }
+    ],
+    "shops": [
+      {
+        "id": 1,
+        "contribution_cost": 2000,
+        "name": "金吒增援包"
+      },
+      {
+        "id": 2,
+        "guild_level_req": 1,
+        "contribution_req": 3000,
+        "contribution_cost": 3000,
+        "name": "木吒增援包"
+      },
+      {
+        "id": 3,
+        "guild_level_req": 3,
+        "contribution_req": 12000,
+        "contribution_cost": 4000,
+        "name": "龙须虎增援包"
+      },
+      {
+        "id": 4,
+        "guild_level_req": 5,
+        "contribution_req": 12000,
+        "contribution_cost": 4000,
+        "name": "黄天化增援包"
+      },
+      {
+        "id": 5,
+        "guild_level_req": 8,
+        "reputation_req": 200,
+        "contribution_req": 40000,
+        "contribution_cost": 6000,
+        "name": "雷震子增援包"
+      },
+      {
+        "id": 6,
+        "guild_level_req": 10,
+        "reputation_req": 200,
+        "contribution_req": 40000,
+        "contribution_cost": 8000,
+        "name": "杨戬增援包"
+      },
+      {
+        "id": 7,
+        "guild_level_req": 13,
+        "reputation_req": 300,
+        "contribution_req": 60000,
+        "contribution_cost": 12000,
+        "name": "轩辕坟白银包"
+      },
+      {
+        "id": 8,
+        "guild_level_req": 15,
+        "reputation_req": 400,
+        "contribution_req": 80000,
+        "contribution_cost": 16000,
+        "name": "轩辕坟黄金包"
+      }
+    ],
+    "classes": [
+      {
+        "class_name": "普通成员",
+        "color": "FFFFFFFF"
+      },
+      {
+        "id": 1,
+        "color": "FFFFFFFF"
+      },
+      {
+        "id": 2,
+        "class_name": "精英",
+        "color": "FFFFFFFF"
+      },
+      {
+        "id": 3,
+        "babge_mark": true,
+        "request_requirement": true,
+        "request_approve": true,
+        "guild_desc": true,
+        "tech_emergent": true,
+        "guild_announcement": true,
+        "master_change": true,
+        "kick_class_0": true,
+        "kick_class_2": true,
+        "declare_war": true,
+        "start_raid": true,
+        "class_name": "官员",
+        "color": "FFFFFFFF"
+      },
+      {
+        "id": 4,
+        "babge_mark": true,
+        "request_requirement": true,
+        "request_approve": true,
+        "guild_desc": true,
+        "tech_emergent": true,
+        "guild_announcement": true,
+        "master_resign": true,
+        "kick_class_0": true,
+        "kick_class_2": true,
+        "kick_class_3": true,
+        "set_class_3": true,
+        "declare_war": true,
+        "start_raid": true,
+        "class_name": "盟主",
+        "color": "FFFFFFFF"
+      }
+    ],
+    "salaryMods": [
+      {
+        "id": 1,
+        "guild_rank_requirement": 2,
+        "salary_mod": 80,
+        "enchant_perc": 60,
+        "enchant_min": 4,
+        "enchant_max": 10,
+        "reforge_perc": 20,
+        "reforge_min": 2,
+        "reforge_max": 2,
+        "desc": "有较高概率获得强化石和灵石"
+      },
+      {
+        "id": 2,
+        "guild_rank_requirement": 6,
+        "salary_mod": 70,
+        "enchant_perc": 60,
+        "enchant_min": 2,
+        "enchant_max": 8,
+        "reforge_perc": 10,
+        "reforge_min": 2,
+        "reforge_max": 2,
+        "desc": "有较高概率获得强化石和灵石"
+      },
+      {
+        "id": 3,
+        "guild_rank_requirement": 26,
+        "salary_mod": 60,
+        "enchant_perc": 60,
+        "enchant_min": 2,
+        "enchant_max": 8,
+        "desc": "有较高概率获得强化石"
+      },
+      {
+        "id": 4,
+        "guild_rank_requirement": 66,
+        "salary_mod": 40,
+        "enchant_perc": 40,
+        "enchant_min": 2,
+        "enchant_max": 6,
+        "desc": "有概率获得强化石"
+      },
+      {
+        "id": 5,
+        "guild_rank_requirement": 146,
+        "salary_mod": 20,
+        "enchant_perc": 20,
+        "enchant_min": 2,
+        "enchant_max": 4,
+        "desc": "有小概率获得强化石"
+      }
+    ]
+  },
+  "nation": {
+    "maps": [
+      {
+        "id": 1,
+        "name": "官渡之战",
+        "desc": "1v1地图",
+        "city_count_1": 39,
+        "city_count_2": 42,
+        "city_count_3": 47
+      }
+    ],
+    "cities": [
+      {
+        "id": 1,
+        "idmap": 1,
+        "type": 2,
+        "idcampaign": 296,
+        "idtroop": 1,
+        "side": 4,
+        "resource": 120,
+        "defence": 50000,
+        "soldier": 100000000,
+        "name": "邺城",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "idcard_set": 1,
+        "icon": "basecamp",
+        "battle_effect": "war_fire",
+        "mini_x": 318,
+        "mini_y": 82,
+        "soldier_add": 2000000,
+        "battle_score": 3000000,
+        "battle_score_add": 60000
+      },
+      {
+        "id": 2,
+        "idmap": 1,
+        "type": 2,
+        "idcampaign": 296,
+        "idtroop": 1,
+        "side": 6,
+        "resource": 120,
+        "defence": 50000,
+        "soldier": 100000000,
+        "name": "许都",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "idcard_set": 1,
+        "icon": "basecamp",
+        "battle_effect": "war_fire",
+        "mini_x": 382,
+        "mini_y": 636,
+        "soldier_add": 2000000,
+        "battle_score": 3000000,
+        "battle_score_add": 60000
+      },
+      {
+        "id": 3,
+        "idmap": 1,
+        "type": 8,
+        "idcampaign": 296,
+        "idtroop": 2,
+        "side": 4,
+        "resource": 120,
+        "defence": 30000,
+        "soldier": 30000000,
+        "name": "朝歌",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "idcard_set": 1,
+        "icon": "fortress2",
+        "battle_effect": "war_fire",
+        "mini_x": 284,
+        "mini_y": 240,
+        "soldier_add": 600000,
+        "battle_score": 2500000,
+        "battle_score_add": 50000
+      },
+      {
+        "id": 4,
+        "idmap": 1,
+        "type": 8,
+        "idcampaign": 296,
+        "idtroop": 2,
+        "side": 6,
+        "resource": 120,
+        "defence": 30000,
+        "soldier": 30000000,
+        "name": "阳翟",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "idcard_set": 1,
+        "icon": "fortress1",
+        "battle_effect": "war_fire",
+        "mini_x": 286,
+        "mini_y": 616,
+        "soldier_add": 600000,
+        "battle_score": 2500000,
+        "battle_score_add": 50000
+      },
+      {
+        "id": 5,
+        "idmap": 1,
+        "type": 6,
+        "idcampaign": 296,
+        "idtroop": 2,
+        "side": 4,
+        "resource": 120,
+        "defence": 30000,
+        "soldier": 30000000,
+        "name": "河内",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "idcard_set": 1,
+        "icon": "fortress2",
+        "battle_effect": "war_fire",
+        "mini_x": 196,
+        "mini_y": 364,
+        "soldier_add": 600000,
+        "battle_score": 2500000,
+        "battle_score_add": 50000
+      },
+      {
+        "id": 6,
+        "idmap": 1,
+        "type": 6,
+        "idcampaign": 296,
+        "idtroop": 2,
+        "side": 6,
+        "resource": 120,
+        "defence": 30000,
+        "soldier": 30000000,
+        "name": "阳城",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "idcard_set": 1,
+        "icon": "fortress1",
+        "battle_effect": "war_fire",
+        "mini_x": 210,
+        "mini_y": 554,
+        "soldier_add": 600000,
+        "battle_score": 2500000,
+        "battle_score_add": 50000
+      },
+      {
+        "id": 7,
+        "idmap": 1,
+        "type": 8,
+        "idcampaign": 296,
+        "idtroop": 2,
+        "side": 4,
+        "resource": 120,
+        "defence": 30000,
+        "soldier": 30000000,
+        "name": "濮阳",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "idcard_set": 1,
+        "icon": "fortress2",
+        "battle_effect": "war_fire",
+        "mini_x": 490,
+        "mini_y": 232,
+        "soldier_add": 600000,
+        "battle_score": 2500000,
+        "battle_score_add": 50000
+      },
+      {
+        "id": 8,
+        "idmap": 1,
+        "type": 8,
+        "idcampaign": 296,
+        "idtroop": 2,
+        "side": 6,
+        "resource": 120,
+        "defence": 30000,
+        "soldier": 30000000,
+        "name": "己吾",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "idcard_set": 1,
+        "icon": "fortress1",
+        "battle_effect": "war_fire",
+        "mini_x": 554,
+        "mini_y": 536,
+        "soldier_add": 600000,
+        "battle_score": 2500000,
+        "battle_score_add": 50000
+      },
+      {
+        "id": 9,
+        "idmap": 1,
+        "type": 6,
+        "idcampaign": 296,
+        "idtroop": 2,
+        "side": 4,
+        "resource": 120,
+        "defence": 30000,
+        "soldier": 30000000,
+        "name": "黎阳",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "idcard_set": 1,
+        "icon": "fortress2",
+        "battle_effect": "war_fire",
+        "mini_x": 394,
+        "mini_y": 222,
+        "soldier_add": 600000,
+        "battle_score": 2500000,
+        "battle_score_add": 50000
+      },
+      {
+        "id": 10,
+        "idmap": 1,
+        "type": 6,
+        "idcampaign": 296,
+        "idtroop": 2,
+        "side": 6,
+        "resource": 120,
+        "defence": 30000,
+        "soldier": 30000000,
+        "name": "陈留",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "idcard_set": 1,
+        "icon": "fortress1",
+        "battle_effect": "war_fire",
+        "mini_x": 460,
+        "mini_y": 496,
+        "soldier_add": 600000,
+        "battle_score": 2500000,
+        "battle_score_add": 50000
+      },
+      {
+        "id": 11,
+        "idmap": 1,
+        "type": 6,
+        "idcampaign": 296,
+        "idtroop": 2,
+        "side": 4,
+        "resource": 120,
+        "defence": 30000,
+        "soldier": 30000000,
+        "name": "禀丘",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "idcard_set": 1,
+        "icon": "fortress2",
+        "battle_effect": "war_fire",
+        "mini_x": 596,
+        "mini_y": 210,
+        "soldier_add": 600000,
+        "battle_score": 2500000,
+        "battle_score_add": 50000
+      },
+      {
+        "id": 12,
+        "idmap": 1,
+        "type": 6,
+        "idcampaign": 296,
+        "idtroop": 2,
+        "side": 6,
+        "resource": 120,
+        "defence": 30000,
+        "soldier": 30000000,
+        "name": "定陶",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "idcard_set": 1,
+        "icon": "fortress1",
+        "battle_effect": "war_fire",
+        "mini_x": 576,
+        "mini_y": 306,
+        "soldier_add": 600000,
+        "battle_score": 2500000,
+        "battle_score_add": 50000
+      },
+      {
+        "id": 13,
+        "idmap": 1,
+        "type": 4,
+        "idcampaign": 296,
+        "idtroop": 2,
+        "side": 2,
+        "resource": 120,
+        "defence": 3000,
+        "soldier": 3000000,
+        "name": "官渡",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "idcard_set": 1,
+        "icon": "fortress2",
+        "battle_effect": "war_fire",
+        "mini_x": 348,
+        "mini_y": 446,
+        "soldier_add": 60000,
+        "battle_score": 2500000,
+        "battle_score_add": 50000
+      },
+      {
+        "id": 14,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 4,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "修武",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 252,
+        "mini_y": 324,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 15,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 6,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "颖阴",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 330,
+        "mini_y": 638,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 16,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 2,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "成皋",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town2",
+        "battle_effect": "war_fire",
+        "mini_x": 202,
+        "mini_y": 468,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 17,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 4,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "卷县",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 284,
+        "mini_y": 388,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 18,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 6,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "扶乐",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 484,
+        "mini_y": 578,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 19,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 2,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "荥阳",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town2",
+        "battle_effect": "war_fire",
+        "mini_x": 266,
+        "mini_y": 460,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 20,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 4,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "燕县",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 404,
+        "mini_y": 344,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 21,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 6,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "密县",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 282,
+        "mini_y": 556,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 22,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 4,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "荡阴",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 304,
+        "mini_y": 178,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 23,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 6,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "京县",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 266,
+        "mini_y": 510,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 24,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 4,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "阴安",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 456,
+        "mini_y": 124,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 25,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 6,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "偃师",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 142,
+        "mini_y": 500,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 26,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 4,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "鄄城",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 558,
+        "mini_y": 204,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 27,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 6,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "襄邑",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 514,
+        "mini_y": 510,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 28,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 4,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "句阳",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 558,
+        "mini_y": 260,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 29,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 6,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "考城",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 582,
+        "mini_y": 400,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 30,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 4,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "原武",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 348,
+        "mini_y": 374,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 31,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 6,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "外黄",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 504,
+        "mini_y": 426,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 32,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 4,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "黎阳西",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town3",
+        "battle_effect": "war_fire",
+        "mini_x": 356,
+        "mini_y": 236,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 33,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 6,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "阳城南",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town3",
+        "battle_effect": "war_fire",
+        "mini_x": 230,
+        "mini_y": 596,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 34,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 2,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "平丘",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town2",
+        "battle_effect": "war_fire",
+        "mini_x": 460,
+        "mini_y": 334,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 35,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 4,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "阳武",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 344,
+        "mini_y": 408,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 36,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 6,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "官渡南",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town3",
+        "battle_effect": "war_fire",
+        "mini_x": 370,
+        "mini_y": 484,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 37,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 2,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "乌巢泽",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town2",
+        "battle_effect": "war_fire",
+        "mini_x": 444,
+        "mini_y": 396,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 38,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 4,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "白马",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 440,
+        "mini_y": 264,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 39,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 6,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "陈留西",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town3",
+        "battle_effect": "war_fire",
+        "mini_x": 410,
+        "mini_y": 510,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 40,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 2,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "封丘",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town2",
+        "battle_effect": "war_fire",
+        "mini_x": 400,
+        "mini_y": 428,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 41,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 6,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "雍丘",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town1",
+        "battle_effect": "war_fire",
+        "mini_x": 502,
+        "mini_y": 470,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 42,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 6,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "苑陵",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "town3",
+        "battle_effect": "war_fire",
+        "mini_x": 328,
+        "mini_y": 572,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 43,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 4,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "延津",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "ferry1",
+        "battle_effect": "war_fire",
+        "mini_x": 376,
+        "mini_y": 322,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 44,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 2,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "孟津",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "ferry1",
+        "battle_effect": "war_fire",
+        "mini_x": 160,
+        "mini_y": 432,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 45,
+        "idmap": 1,
+        "type": 10,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 4,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "白马津",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "ferry1",
+        "battle_effect": "war_fire",
+        "mini_x": 442,
+        "mini_y": 220,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 46,
+        "idmap": 1,
+        "type": 12,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 2,
+        "idbuffer": 1002,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "乌巢",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "strategy2",
+        "battle_effect": "war_fire",
+        "mini_x": 398,
+        "mini_y": 388,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      },
+      {
+        "id": 47,
+        "idmap": 1,
+        "type": 12,
+        "idcampaign": 296,
+        "idtroop": 3,
+        "side": 2,
+        "idbuffer": 1003,
+        "resource": 240,
+        "defence": 1000,
+        "soldier": 500000,
+        "name": "敖仓",
+        "bonus1": 1,
+        "bonus2": 2,
+        "bonus3": 3,
+        "icon": "strategy2",
+        "battle_effect": "war_fire",
+        "mini_x": 248,
+        "mini_y": 428,
+        "soldier_add": 10000,
+        "battle_score": 1000000,
+        "battle_score_add": 20000
+      }
+    ],
+    "neighbors": [
+      {
+        "id": 1,
+        "idcity_left": 1,
+        "idcity_right": 22,
+        "move_time": 120
+      },
+      {
+        "id": 2,
+        "idcity_left": 1,
+        "idcity_right": 24,
+        "move_time": 120
+      },
+      {
+        "id": 3,
+        "idcity_left": 2,
+        "idcity_right": 15,
+        "move_time": 120
+      },
+      {
+        "id": 4,
+        "idcity_left": 2,
+        "idcity_right": 18,
+        "move_time": 120
+      },
+      {
+        "id": 5,
+        "idcity_left": 3,
+        "idcity_right": 22,
+        "move_time": 120
+      },
+      {
+        "id": 6,
+        "idcity_left": 3,
+        "idcity_right": 32,
+        "move_time": 120
+      },
+      {
+        "id": 7,
+        "idcity_left": 3,
+        "idcity_right": 14,
+        "move_time": 120
+      },
+      {
+        "id": 8,
+        "idcity_left": 4,
+        "idcity_right": 15,
+        "move_time": 120
+      },
+      {
+        "id": 9,
+        "idcity_left": 4,
+        "idcity_right": 33,
+        "move_time": 120
+      },
+      {
+        "id": 10,
+        "idcity_left": 4,
+        "idcity_right": 42,
+        "move_time": 120
+      },
+      {
+        "id": 11,
+        "idcity_left": 5,
+        "idcity_right": 14,
+        "move_time": 120
+      },
+      {
+        "id": 12,
+        "idcity_left": 5,
+        "idcity_right": 44,
+        "move_time": 120
+      },
+      {
+        "id": 13,
+        "idcity_left": 6,
+        "idcity_right": 23,
+        "move_time": 120
+      },
+      {
+        "id": 14,
+        "idcity_left": 6,
+        "idcity_right": 25,
+        "move_time": 120
+      },
+      {
+        "id": 15,
+        "idcity_left": 6,
+        "idcity_right": 33,
+        "move_time": 120
+      },
+      {
+        "id": 16,
+        "idcity_left": 7,
+        "idcity_right": 24,
+        "move_time": 120
+      },
+      {
+        "id": 17,
+        "idcity_left": 7,
+        "idcity_right": 26,
+        "move_time": 120
+      },
+      {
+        "id": 18,
+        "idcity_left": 7,
+        "idcity_right": 45,
+        "move_time": 120
+      },
+      {
+        "id": 19,
+        "idcity_left": 8,
+        "idcity_right": 18,
+        "move_time": 120
+      },
+      {
+        "id": 20,
+        "idcity_left": 8,
+        "idcity_right": 27,
+        "move_time": 120
+      },
+      {
+        "id": 21,
+        "idcity_left": 8,
+        "idcity_right": 29,
+        "move_time": 120
+      },
+      {
+        "id": 22,
+        "idcity_left": 9,
+        "idcity_right": 32,
+        "move_time": 120
+      },
+      {
+        "id": 23,
+        "idcity_left": 9,
+        "idcity_right": 30,
+        "move_time": 120
+      },
+      {
+        "id": 24,
+        "idcity_left": 9,
+        "idcity_right": 45,
+        "move_time": 120
+      },
+      {
+        "id": 25,
+        "idcity_left": 10,
+        "idcity_right": 27,
+        "move_time": 120
+      },
+      {
+        "id": 26,
+        "idcity_left": 10,
+        "idcity_right": 39,
+        "move_time": 120
+      },
+      {
+        "id": 27,
+        "idcity_left": 10,
+        "idcity_right": 42,
+        "move_time": 120
+      },
+      {
+        "id": 28,
+        "idcity_left": 11,
+        "idcity_right": 26,
+        "move_time": 120
+      },
+      {
+        "id": 29,
+        "idcity_left": 11,
+        "idcity_right": 28,
+        "move_time": 120
+      },
+      {
+        "id": 30,
+        "idcity_left": 12,
+        "idcity_right": 29,
+        "move_time": 120
+      },
+      {
+        "id": 31,
+        "idcity_left": 12,
+        "idcity_right": 34,
+        "move_time": 120
+      },
+      {
+        "id": 32,
+        "idcity_left": 13,
+        "idcity_right": 19,
+        "move_time": 120
+      },
+      {
+        "id": 33,
+        "idcity_left": 13,
+        "idcity_right": 35,
+        "move_time": 120
+      },
+      {
+        "id": 34,
+        "idcity_left": 13,
+        "idcity_right": 36,
+        "move_time": 120
+      },
+      {
+        "id": 35,
+        "idcity_left": 13,
+        "idcity_right": 40,
+        "move_time": 120
+      },
+      {
+        "id": 36,
+        "idcity_left": 14,
+        "idcity_right": 17,
+        "move_time": 120
+      },
+      {
+        "id": 37,
+        "idcity_left": 16,
+        "idcity_right": 19,
+        "move_time": 120
+      },
+      {
+        "id": 38,
+        "idcity_left": 16,
+        "idcity_right": 44,
+        "move_time": 120
+      },
+      {
+        "id": 39,
+        "idcity_left": 17,
+        "idcity_right": 19,
+        "move_time": 120
+      },
+      {
+        "id": 40,
+        "idcity_left": 17,
+        "idcity_right": 30,
+        "move_time": 120
+      },
+      {
+        "id": 41,
+        "idcity_left": 17,
+        "idcity_right": 43,
+        "move_time": 120
+      },
+      {
+        "id": 42,
+        "idcity_left": 19,
+        "idcity_right": 23,
+        "move_time": 120
+      },
+      {
+        "id": 43,
+        "idcity_left": 19,
+        "idcity_right": 47,
+        "move_time": 120
+      },
+      {
+        "id": 44,
+        "idcity_left": 20,
+        "idcity_right": 30,
+        "move_time": 120
+      },
+      {
+        "id": 45,
+        "idcity_left": 20,
+        "idcity_right": 38,
+        "move_time": 120
+      },
+      {
+        "id": 46,
+        "idcity_left": 20,
+        "idcity_right": 40,
+        "move_time": 120
+      },
+      {
+        "id": 47,
+        "idcity_left": 21,
+        "idcity_right": 23,
+        "move_time": 120
+      },
+      {
+        "id": 48,
+        "idcity_left": 21,
+        "idcity_right": 42,
+        "move_time": 120
+      },
+      {
+        "id": 49,
+        "idcity_left": 25,
+        "idcity_right": 44,
+        "move_time": 120
+      },
+      {
+        "id": 50,
+        "idcity_left": 27,
+        "idcity_right": 41,
+        "move_time": 120
+      },
+      {
+        "id": 51,
+        "idcity_left": 28,
+        "idcity_right": 34,
+        "move_time": 120
+      },
+      {
+        "id": 52,
+        "idcity_left": 29,
+        "idcity_right": 31,
+        "move_time": 120
+      },
+      {
+        "id": 53,
+        "idcity_left": 30,
+        "idcity_right": 35,
+        "move_time": 120
+      },
+      {
+        "id": 54,
+        "idcity_left": 31,
+        "idcity_right": 40,
+        "move_time": 120
+      },
+      {
+        "id": 55,
+        "idcity_left": 31,
+        "idcity_right": 41,
+        "move_time": 120
+      },
+      {
+        "id": 56,
+        "idcity_left": 32,
+        "idcity_right": 43,
+        "move_time": 120
+      },
+      {
+        "id": 57,
+        "idcity_left": 34,
+        "idcity_right": 37,
+        "move_time": 120
+      },
+      {
+        "id": 58,
+        "idcity_left": 36,
+        "idcity_right": 39,
+        "move_time": 120
+      },
+      {
+        "id": 59,
+        "idcity_left": 37,
+        "idcity_right": 40,
+        "move_time": 120
+      },
+      {
+        "id": 60,
+        "idcity_left": 37,
+        "idcity_right": 46,
+        "move_time": 120
+      },
+      {
+        "id": 61,
+        "idcity_left": 38,
+        "idcity_right": 45,
+        "move_time": 120
+      }
+    ],
+    "cards": [
+      {
+        "id": 1,
+        "name": "强攻卡",
+        "type": 2,
+        "desc": "攻城战、突围战前可使用。下一次攻城战、突围战时伤害、免伤提高20%。（效果可叠加）",
+        "resource": 2000,
+        "time": 30,
+        "stack": true
+      },
+      {
+        "id": 2,
+        "name": "舍身卡",
+        "type": 2,
+        "desc": "攻城战、突围战前可使用。战斗结束时，我军全员将自爆，对全场造成伤害。",
+        "resource": 3000,
+        "time": 30,
+        "idskill": 2408
+      },
+      {
+        "id": 3,
+        "name": "援兵卡",
+        "type": 2,
+        "desc": "攻城战、突围战前可使用。战斗结束时，我军全员获得一次治疗。",
+        "resource": 2000,
+        "time": 30,
+        "idskill": 2409
+      },
+      {
+        "id": 4,
+        "name": "破城卡",
+        "type": 4,
+        "desc": "攻城战、突围战前可使用。下一次攻城战将造成2倍城防值伤害。",
+        "resource": 3000,
+        "time": 30
+      },
+      {
+        "id": 5,
+        "name": "斩将卡",
+        "type": 4,
+        "desc": "攻城战、突围战前可使用。下一次攻城战对NPC守将造成的伤害翻倍。",
+        "resource": 5000,
+        "time": 30
+      },
+      {
+        "id": 6,
+        "name": "神行卡",
+        "type": 4,
+        "desc": "立刻到达下一个目标城市。（移动后使用加速时自动消耗）",
+        "resource": 10000,
+        "time": 30
+      },
+      {
+        "id": 7,
+        "name": "复苏卡",
+        "type": 4,
+        "desc": "立刻复活，并回复100%总兵力。（使用“复活”指令时自动消耗）",
+        "resource": 10000,
+        "time": 30
+      },
+      {
+        "id": 8,
+        "name": "天眼卡",
+        "type": 4,
+        "desc": "攻城战、突围战前可查看敌人阵型。（使用“查看”指令时自动消耗）",
+        "resource": 1000,
+        "time": 30
+      },
+      {
+        "id": 1000,
+        "name": "碧血丹心",
+        "type": 6,
+        "desc": "碧血丹心：通过日常捐献获得的加成。\n本阵营所有玩家伤害+10%，免伤+10%。"
+      },
+      {
+        "id": 1001,
+        "name": "众志成城",
+        "type": 6,
+        "desc": "众志成城：完成阵营捐献进度后获得的加成。\n本阵营所有玩家伤害+10%，免伤+10%。"
+      },
+      {
+        "id": 1002,
+        "name": "五谷丰登",
+        "type": 6,
+        "desc": "五谷丰登：占领“乌巢”后，本方所有城市中自动产生的战略资源+50%。\n同时占领\"乌巢\"和“敖仓”后，进入敌方版图不会出现粮草短缺状态。\n粮草短缺：由于战线过长，导致粮草补给不足。受到伤害时，损失总兵力额外增加100%。\n敌方版图：国战开始时预设的敌方领土为敌方版图。"
+      },
+      {
+        "id": 1003,
+        "name": "兵强马壮",
+        "type": 6,
+        "desc": "兵强马壮：占领“敖仓”后，本方所有玩家防守时，伤害+10%，免伤+10%。\n同时占领\"乌巢\"和“敖仓”后，进入敌方版图不会出现粮草短缺状态。\n粮草短缺：由于战线过长，导致粮草补给不足。受到伤害时，损失总兵力额外增加100%。\n敌方版图：国战开始时预设的敌方领土为敌方版图。"
+      },
+      {
+        "id": 1004,
+        "name": "决战指令",
+        "type": 6,
+        "desc": "决战指令：国战活动中，由本方玩家主动施放的加成。\n本城中我方玩家的伤害、免伤+15%。"
+      }
+    ],
+    "eventTemplates": [
+      {
+        "id": 1,
+        "name": "开疆扩土"
+      },
+      {
+        "id": 2,
+        "name": "杀敌斩将"
+      },
+      {
+        "id": 3,
+        "name": "攻守城池"
+      }
+    ],
+    "killBonuses": [
+      {
+        "rank": 2,
+        "reputation": 8000
+      },
+      {
+        "rank": 4,
+        "reputation": 7000
+      },
+      {
+        "rank": 6,
+        "reputation": 6000
+      },
+      {
+        "rank": 8,
+        "reputation": 5000
+      },
+      {
+        "rank": 10,
+        "reputation": 4000
+      },
+      {
+        "rank": 12,
+        "reputation": 3000
+      },
+      {
+        "rank": 14,
+        "reputation": 2000
+      },
+      {
+        "rank": 16,
+        "reputation": 1800
+      },
+      {
+        "rank": 18,
+        "reputation": 1600
+      },
+      {
+        "rank": 20,
+        "reputation": 1400
+      },
+      {
+        "rank": 22,
+        "reputation": 1200
+      },
+      {
+        "rank": 24,
+        "reputation": 1100
+      },
+      {
+        "rank": 26,
+        "reputation": 1000
+      },
+      {
+        "rank": 28,
+        "reputation": 900
+      },
+      {
+        "rank": 30,
+        "reputation": 800
+      },
+      {
+        "rank": 32,
+        "reputation": 700
+      },
+      {
+        "rank": 34,
+        "reputation": 600
+      },
+      {
+        "rank": 36,
+        "reputation": 500
+      },
+      {
+        "rank": 38,
+        "reputation": 400
+      },
+      {
+        "rank": 40,
+        "reputation": 300
+      },
+      {
+        "rank": 42,
+        "reputation": 200
+      }
+    ],
+    "rankChests": [
+      {
+        "id": 2,
+        "cost": 2000,
+        "isopen": true,
+        "desc": 41828
+      },
+      {
+        "id": 4,
+        "require_rank": 100000,
+        "cost": 3000,
+        "isopen": true,
+        "desc": 41828
+      },
+      {
+        "id": 6,
+        "require_rank": 240000,
+        "cost": 4000,
+        "isopen": true,
+        "desc": 41828
+      },
+      {
+        "id": 8,
+        "require_rank": 500000,
+        "cost": 5000,
+        "isopen": true,
+        "desc": 41828
+      },
+      {
+        "id": 10,
+        "require_rank": 1000000,
+        "cost": 6000,
+        "isopen": true,
+        "desc": 41828
+      },
+      {
+        "id": 12,
+        "require_rank": 2000000,
+        "cost": 8000,
+        "isopen": true,
+        "desc": 41828
+      },
+      {
+        "id": 14,
+        "require_rank": 4000000,
+        "cost": 10000,
+        "isopen": true,
+        "desc": 41828
+      }
+    ]
+  }
+}

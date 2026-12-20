@@ -16,6 +16,7 @@ import {
   Vector2,
 } from 'three';
 import type { BuildingState, BuildingType } from '@js/shared';
+import { resolvePublicAssetUrl } from '../../net/endpoints';
 import { useUiStore } from '../../stores/ui-store';
 import { BUILDING_LAYOUT, GROUND_Y } from './layout';
 
@@ -133,7 +134,7 @@ function createCapitalFxMaterial(opts: {
 function loadOriginalTexture(url: string, onLoad?: (tex: Texture) => void): Texture | null {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
   const loader = new TextureLoader();
-  const tex = loader.load(url, (loaded) => {
+  const tex = loader.load(resolvePublicAssetUrl(url), (loaded) => {
     loaded.colorSpace = SRGBColorSpace;
     loaded.needsUpdate = true;
     onLoad?.(loaded);
@@ -252,17 +253,24 @@ export function CapitalOriginalFxLayer({
     return { petalMat: pMat, splashMat: sMat, beamMat: bMat, auraMats: aMats, textures: loadedTex };
   }, []);
 
+  const mountedRef = useRef(true);
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
-      petalGeo.dispose();
-      splashGeo.dispose();
-      beamGeo.dispose();
-      auraGeo.dispose();
-      petalMat.dispose();
-      splashMat.dispose();
-      beamMat.dispose();
-      Object.values(auraMats).forEach((m) => m.dispose());
-      textures.forEach((t) => t.dispose());
+      mountedRef.current = false;
+      // 延迟释放，兼容 React 18 StrictMode 同步 cleanup + remount 复用 useMemo 资源的场景
+      window.setTimeout(() => {
+        if (mountedRef.current) return;
+        petalGeo.dispose();
+        splashGeo.dispose();
+        beamGeo.dispose();
+        auraGeo.dispose();
+        petalMat.dispose();
+        splashMat.dispose();
+        beamMat.dispose();
+        Object.values(auraMats).forEach((m) => m.dispose());
+        textures.forEach((t) => t.dispose());
+      }, 0);
     };
   }, [petalGeo, splashGeo, beamGeo, auraGeo, petalMat, splashMat, beamMat, auraMats, textures]);
 

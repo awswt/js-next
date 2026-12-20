@@ -380,6 +380,678 @@
             "initRage": 30
           },
           "description": "太初之气凝聚的至宝，攻守兼备。"
+        },
+        {
+          "id": "amulet_orig_1",
+          "name": "灵龟护符",
+          "quality": "BLUE",
+          "bonuses": [
+            {
+              "stat": "HP",
+              "value": 192
+            },
+            {
+              "stat": "DEF",
+              "value": 13
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.0,
+            "dmgReduction": 0.0,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 1），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_2",
+          "name": "灵龟桃符",
+          "quality": "BLUE",
+          "bonuses": [
+            {
+              "stat": "ATK",
+              "value": 29
+            },
+            {
+              "stat": "HP",
+              "value": 128
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.0,
+            "dmgReduction": 0.0,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 2），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_3",
+          "name": "灵龟银符",
+          "quality": "BLUE",
+          "bonuses": [
+            {
+              "stat": "DEF",
+              "value": 22
+            },
+            {
+              "stat": "HP",
+              "value": 160
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.0,
+            "dmgReduction": 0.0,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 3），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_4",
+          "name": "灵龟金符",
+          "quality": "BLUE",
+          "bonuses": [
+            {
+              "stat": "ATK",
+              "value": 38
+            },
+            {
+              "stat": "CRIT_RATE",
+              "value": 0.032
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.0,
+            "dmgReduction": 0.0,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 4），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_5",
+          "name": "灵龟碧符",
+          "quality": "BLUE",
+          "bonuses": [
+            {
+              "stat": "SPEED",
+              "value": 6
+            },
+            {
+              "stat": "ATK",
+              "value": 26
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.0,
+            "dmgReduction": 0.0,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 5），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_6",
+          "name": "灵龟玉符",
+          "quality": "BLUE",
+          "bonuses": [
+            {
+              "stat": "HP",
+              "value": 288
+            },
+            {
+              "stat": "ATK",
+              "value": 32
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.0,
+            "dmgReduction": 0.0,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 6），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_7",
+          "name": "灵龟秘符",
+          "quality": "BLUE",
+          "bonuses": [
+            {
+              "stat": "HP",
+              "value": 192
+            },
+            {
+              "stat": "DEF",
+              "value": 13
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.0,
+            "dmgReduction": 0.0,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 7），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_8",
+          "name": "灵龟神符",
+          "quality": "BLUE",
+          "bonuses": [
+            {
+              "stat": "ATK",
+              "value": 29
+            },
+            {
+              "stat": "HP",
+              "value": 128
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.0,
+            "dmgReduction": 0.0,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 8），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_9",
+          "name": "祥龙护符",
+          "quality": "PURPLE",
+          "bonuses": [
+            {
+              "stat": "HP",
+              "value": 246
+            },
+            {
+              "stat": "DEF",
+              "value": 16
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.02,
+            "dmgReduction": 0.015,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 1），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_10",
+          "name": "祥龙桃符",
+          "quality": "PURPLE",
+          "bonuses": [
+            {
+              "stat": "ATK",
+              "value": 37
+            },
+            {
+              "stat": "HP",
+              "value": 164
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.02,
+            "dmgReduction": 0.015,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 2），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_11",
+          "name": "祥龙银符",
+          "quality": "PURPLE",
+          "bonuses": [
+            {
+              "stat": "DEF",
+              "value": 29
+            },
+            {
+              "stat": "HP",
+              "value": 205
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.02,
+            "dmgReduction": 0.015,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 3），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_12",
+          "name": "祥龙金符",
+          "quality": "PURPLE",
+          "bonuses": [
+            {
+              "stat": "ATK",
+              "value": 49
+            },
+            {
+              "stat": "CRIT_RATE",
+              "value": 0.041
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.02,
+            "dmgReduction": 0.015,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 4），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_13",
+          "name": "祥龙碧符",
+          "quality": "PURPLE",
+          "bonuses": [
+            {
+              "stat": "SPEED",
+              "value": 8
+            },
+            {
+              "stat": "ATK",
+              "value": 33
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.02,
+            "dmgReduction": 0.015,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 5），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_14",
+          "name": "祥龙玉符",
+          "quality": "PURPLE",
+          "bonuses": [
+            {
+              "stat": "HP",
+              "value": 369
+            },
+            {
+              "stat": "ATK",
+              "value": 41
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.02,
+            "dmgReduction": 0.015,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 6），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_15",
+          "name": "祥龙秘符",
+          "quality": "PURPLE",
+          "bonuses": [
+            {
+              "stat": "HP",
+              "value": 246
+            },
+            {
+              "stat": "DEF",
+              "value": 16
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.02,
+            "dmgReduction": 0.015,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 7），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_16",
+          "name": "祥龙神符",
+          "quality": "PURPLE",
+          "bonuses": [
+            {
+              "stat": "ATK",
+              "value": 37
+            },
+            {
+              "stat": "HP",
+              "value": 164
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.02,
+            "dmgReduction": 0.015,
+            "initRage": 0
+          },
+          "description": "原版经典护符（孔位 8），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_17",
+          "name": "瑞凤护符",
+          "quality": "GOLD",
+          "bonuses": [
+            {
+              "stat": "HP",
+              "value": 300
+            },
+            {
+              "stat": "DEF",
+              "value": 20
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.04,
+            "dmgReduction": 0.03,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 1），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_18",
+          "name": "瑞凤桃符",
+          "quality": "GOLD",
+          "bonuses": [
+            {
+              "stat": "ATK",
+              "value": 45
+            },
+            {
+              "stat": "HP",
+              "value": 200
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.04,
+            "dmgReduction": 0.03,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 2），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_19",
+          "name": "瑞凤银符",
+          "quality": "GOLD",
+          "bonuses": [
+            {
+              "stat": "DEF",
+              "value": 35
+            },
+            {
+              "stat": "HP",
+              "value": 250
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.04,
+            "dmgReduction": 0.03,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 3），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_20",
+          "name": "瑞凤金符",
+          "quality": "GOLD",
+          "bonuses": [
+            {
+              "stat": "ATK",
+              "value": 60
+            },
+            {
+              "stat": "CRIT_RATE",
+              "value": 0.05
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.04,
+            "dmgReduction": 0.03,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 4），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_21",
+          "name": "瑞凤碧符",
+          "quality": "GOLD",
+          "bonuses": [
+            {
+              "stat": "SPEED",
+              "value": 10
+            },
+            {
+              "stat": "ATK",
+              "value": 40
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.04,
+            "dmgReduction": 0.03,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 5），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_22",
+          "name": "瑞凤玉符",
+          "quality": "GOLD",
+          "bonuses": [
+            {
+              "stat": "HP",
+              "value": 450
+            },
+            {
+              "stat": "ATK",
+              "value": 50
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.04,
+            "dmgReduction": 0.03,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 6），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_23",
+          "name": "瑞凤秘符",
+          "quality": "GOLD",
+          "bonuses": [
+            {
+              "stat": "HP",
+              "value": 300
+            },
+            {
+              "stat": "DEF",
+              "value": 20
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.04,
+            "dmgReduction": 0.03,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 7），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_24",
+          "name": "瑞凤神符",
+          "quality": "GOLD",
+          "bonuses": [
+            {
+              "stat": "ATK",
+              "value": 45
+            },
+            {
+              "stat": "HP",
+              "value": 200
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.04,
+            "dmgReduction": 0.03,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 8），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_25",
+          "name": "圣麟护符",
+          "quality": "RED",
+          "bonuses": [
+            {
+              "stat": "HP",
+              "value": 354
+            },
+            {
+              "stat": "DEF",
+              "value": 24
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.06,
+            "dmgReduction": 0.045,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 1），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_26",
+          "name": "圣麟桃符",
+          "quality": "RED",
+          "bonuses": [
+            {
+              "stat": "ATK",
+              "value": 53
+            },
+            {
+              "stat": "HP",
+              "value": 236
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.06,
+            "dmgReduction": 0.045,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 2），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_27",
+          "name": "圣麟银符",
+          "quality": "RED",
+          "bonuses": [
+            {
+              "stat": "DEF",
+              "value": 41
+            },
+            {
+              "stat": "HP",
+              "value": 295
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.06,
+            "dmgReduction": 0.045,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 3），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_28",
+          "name": "圣麟金符",
+          "quality": "RED",
+          "bonuses": [
+            {
+              "stat": "ATK",
+              "value": 71
+            },
+            {
+              "stat": "CRIT_RATE",
+              "value": 0.059
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.06,
+            "dmgReduction": 0.045,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 4），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_29",
+          "name": "圣麟碧符",
+          "quality": "RED",
+          "bonuses": [
+            {
+              "stat": "SPEED",
+              "value": 12
+            },
+            {
+              "stat": "ATK",
+              "value": 47
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.06,
+            "dmgReduction": 0.045,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 5），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_30",
+          "name": "圣麟玉符",
+          "quality": "RED",
+          "bonuses": [
+            {
+              "stat": "HP",
+              "value": 531
+            },
+            {
+              "stat": "ATK",
+              "value": 59
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.06,
+            "dmgReduction": 0.045,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 6），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_31",
+          "name": "圣麟秘符",
+          "quality": "RED",
+          "bonuses": [
+            {
+              "stat": "HP",
+              "value": 354
+            },
+            {
+              "stat": "DEF",
+              "value": 24
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.06,
+            "dmgReduction": 0.045,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 7），温养将魂、增幅全军战力。"
+        },
+        {
+          "id": "amulet_orig_32",
+          "name": "圣麟神符",
+          "quality": "RED",
+          "bonuses": [
+            {
+              "stat": "ATK",
+              "value": 53
+            },
+            {
+              "stat": "HP",
+              "value": 236
+            }
+          ],
+          "special": {
+            "dmgBonus": 0.06,
+            "dmgReduction": 0.045,
+            "initRage": 10
+          },
+          "description": "原版经典护符（孔位 8），温养将魂、增幅全军战力。"
         }
       ]
     },

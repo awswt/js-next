@@ -28,6 +28,7 @@ import {
 import { BattleArena } from './BattleArena';
 import { BattleUnitNode, type PlaybackClockState } from './BattleUnitNode';
 import { BattleVfxLayer } from './BattleVfxLayer';
+import { VfxIsolationBoundary } from './VfxIsolationBoundary';
 import { BattleTelegraphLayer } from './vfx/BattleTelegraphLayer';
 
 export interface BattleStageProps {
@@ -678,11 +679,13 @@ export function BattleStage({
         </group>
 
         <BattleTelegraphLayer clockRef={clockRef} />
-        <BattleVfxLayer
-          clockRef={clockRef}
-          templateByUnitId={templateByUnitId}
-          traumaRef={traumaRef}
-        />
+        <VfxIsolationBoundary>
+          <BattleVfxLayer
+            clockRef={clockRef}
+            templateByUnitId={templateByUnitId}
+            traumaRef={traumaRef}
+          />
+        </VfxIsolationBoundary>
 
         {quality !== 'saver' ? (
           <EffectComposer multisampling={0} frameBufferType={HalfFloatType}>

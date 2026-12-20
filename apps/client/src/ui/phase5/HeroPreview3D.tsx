@@ -41,10 +41,12 @@ function applyStylizedPbrMaterial(root: THREE.Object3D): void {
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <dithering_fragment>',
           `
-          // 轻度三渲二明暗分段 + 柔和菲涅尔边缘轮廓光（完整保留 PBR Normal/ORM 细节）
-          vec3 nrm = normalize(vNormal);
-          vec3 viewDir = normalize(vViewPosition);
-          float fresnel = pow(1.0 - clamp(dot(nrm, viewDir), 0.0, 1.0), 3.2);
+          // 轻度三渲二明暗分段 + 柔和菲涅尔边缘轮廓光（NaN-safe 保护，完整保留 PBR Normal/ORM 细节）
+          float nLen = length(vNormal);
+          vec3 nrm = nLen > 1e-5 ? (vNormal / nLen) : vec3(0.0, 1.0, 0.0);
+          float vLen = length(vViewPosition);
+          vec3 viewDir = vLen > 1e-5 ? (vViewPosition / vLen) : vec3(0.0, 0.0, 1.0);
+          float fresnel = pow(max(0.0, 1.0 - clamp(dot(nrm, viewDir), 0.0, 1.0)), 3.2);
           float lum = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
           float band = smoothstep(0.18, 0.24, lum) * 0.05 + smoothstep(0.55, 0.62, lum) * 0.04;
           gl_FragColor.rgb += gl_FragColor.rgb * band;
@@ -53,7 +55,7 @@ function applyStylizedPbrMaterial(root: THREE.Object3D): void {
           `,
         );
       };
-      mat.customProgramCacheKey = () => 'js-hero-preview-stylized-pbr-v1';
+      mat.customProgramCacheKey = () => 'js-hero-preview-stylized-pbr-v2';
       mat.needsUpdate = true;
     }
     object.castShadow = true;
@@ -88,11 +90,13 @@ interface HeroPreview3DProps {
   /** 无完整 HeroState 时（例如图鉴/舞台占位）仅按 templateId 加载。 */
   templateId?: string;
   className?: string;
+  /** 是否显示底部文件名胶囊（嵌入舞台/画廊时默认关闭，避免与底部形态切换条重叠）。 */
+  showCaption?: boolean;
   /** 3D 不可用（无 WebGL / 模型加载失败）时通知上层自动降级到下一视觉形态。 */
   onUnavailable?: (reason: string) => void;
 }
 
-export function HeroPreview3D({ hero = null, templateId, className, onUnavailable }: HeroPreview3DProps) {
+export function HeroPreview3D({ hero = null, templateId, className, showCaption = false, onUnavailable }: HeroPreview3DProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
@@ -350,7 +354,7 @@ export function HeroPreview3D({ hero = null, templateId, className, onUnavailabl
           模型加载失败，请稍后重试
         </div>
       ) : null}
-      {status === 'ready' ? (
+      {status === 'ready' && showCaption ? (
         <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-gold-300/30 bg-ink-900/70 px-3 py-1 text-[11px] text-gold-100">
           {hero?.name ?? '云策'} · {modelUrl?.split('/').pop() ?? `${heroId}.glb`}
         </div>

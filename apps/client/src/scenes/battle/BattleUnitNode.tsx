@@ -36,7 +36,9 @@ import {
   type BattleUnitFrameState,
 } from './battle-timeline';
 import { getHero3DBlueprint } from './hero3d/hero3d-blueprints';
+import { buildHero3DRig } from './hero3d/Hero3DModelFactory';
 import { acquireClonedHeroGlb, type LoadedHeroGlb } from './hero3d/HeroGlbCache';
+import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
 
 export interface PlaybackClockState {
   actionIndex: number;
@@ -92,8 +94,11 @@ export function BattleUnitNode({
   const catalog = useMemo(() => getHeroCatalogEntry(templateId), [templateId]);
   const qualityMeta = useMemo(() => getHeroQualityMeta(catalog.quality), [catalog.quality]);
   const bp = useMemo(() => getHero3DBlueprint(templateId), [templateId]);
+  const heroGender = useHeroGenderStore((state) => state.gender);
+  const visualTemplateId = resolveHeroVisualId(templateId, heroGender);
 
   const [loadedGlb, setLoadedGlb] = useState<LoadedHeroGlb | null>(null);
+  const [glbUnavailable, setGlbUnavailable] = useState(false);
   const mixerRef = useRef<AnimationMixer | null>(null);
   const actionsRef = useRef<Record<string, AnimationAction>>({});
   const currentClipRef = useRef<string>('idle');
@@ -101,8 +106,15 @@ export function BattleUnitNode({
 
   useEffect(() => {
     let active = true;
-    void acquireClonedHeroGlb(templateId).then((res) => {
-      if (!active || !res) return;
+    setLoadedGlb(null);
+    setGlbUnavailable(false);
+    void acquireClonedHeroGlb(visualTemplateId).then((res) => {
+      if (!active) return;
+      if (!res) {
+        // 专属 GLB 缺席：退回程序化关节占位模型，保证战斗站位/动作节奏仍可读，绝不借用他人模型。
+        setGlbUnavailable(true);
+        return;
+      }
       // 收集实例专属 PBR 材质，用于受击闪白与绝技高光
       const mats: MeshStandardMaterial[] = [];
       res.scene.traverse((obj) => {
@@ -122,8 +134,12 @@ export function BattleUnitNode({
 
       const mixer = new AnimationMixer(res.scene);
       const map: Record<string, AnimationAction> = {};
-      for (const clip of res.animations) {
-        const key = clip.name.toLowerCase();
+      const clipByName = new Map(res.animations.map((clip) => [clip.name, clip] as const));
+      for (const logical of ['idle', 'attack', 'hit', 'ultimate', 'die'] as const) {
+        const clipName = res.actionClipNames[logical];
+        const clip = clipName ? clipByName.get(clipName) : undefined;
+        if (!clip) continue;
+        const key = logical;
         const act = mixer.clipAction(clip);
         if (key === 'idle') {
           act.setLoop(LoopRepeat, Infinity);
@@ -147,7 +163,24 @@ export function BattleUnitNode({
       for (const m of meshMatsRef.current) m.dispose();
       meshMatsRef.current = [];
     };
-  }, [templateId]);
+  }, [visualTemplateId]);
+
+  const fallbackRig = useMemo(() => {
+    if (!glbUnavailable) return null;
+    try {
+      return buildHero3DRig(bp);
+    } catch (error) {
+      console.warn('[BattleUnitNode] 程序化兜底模型构建失败，仅保留底座与战斗数值：', error);
+      return null;
+    }
+  }, [glbUnavailable, bp]);
+
+  useEffect(
+    () => () => {
+      fallbackRig?.dispose();
+    },
+    [fallbackRig],
+  );
 
   const homePos = useMemo(
     () => slotToBattleWorldPosition(unit.side, unit.slot),
@@ -337,13 +370,14 @@ export function BattleUnitNode({
 
   const playClip = (name: string) => {
     const acts = actionsRef.current;
-    const next = acts[name] ?? acts.idle;
+    const resolvedKey = acts[name] ? name : 'idle';
+    const next = acts[resolvedKey];
     if (!next) return;
-    if (currentClipRef.current === name && name === 'idle') return;
+    if (currentClipRef.current === resolvedKey && resolvedKey === 'idle') return;
     const prev = acts[currentClipRef.current];
     if (prev && prev !== next) prev.fadeOut(0.12);
     next.reset().fadeIn(0.1).play();
-    currentClipRef.current = name;
+    currentClipRef.current = resolvedKey;
   };
 
   useFrame((state, delta) => {
@@ -619,7 +653,11 @@ export function BattleUnitNode({
 
       {/* 真·高精 3D 骨骼动画角色模型（Hunyuan3D-2 + Blender 绑定骨骼） */}
       <group ref={modelWrapRef} position={[0, 0.1, 0]}>
-        {loadedGlb ? <primitive object={loadedGlb.scene} /> : null}
+        {loadedGlb ? (
+          <primitive object={loadedGlb.scene} />
+        ) : fallbackRig ? (
+          <primitive object={fallbackRig.root} />
+        ) : null}
       </group>
 
       {/* RED / GOD 品阶专属竖直背光神环（立于背后正中，绝不斜套腰间） */}

@@ -19,6 +19,7 @@ import {
   formatNumber,
 } from '../../lib/format';
 import { BUILDING_DESCRIPTIONS, BUILDING_ICONS } from '../lib/building-visuals';
+import { getBuildingIconUrl } from '../../lib/p7-assets';
 import { ModalHeader } from '../components/ModalChrome';
 import { ResourceAmountChips } from '../components/ResourceChips';
 import { FOCUS_RING, TOUCH_TARGET } from '../lib/styles';
@@ -194,7 +195,16 @@ export function BuildingModal({ buildingType }: { buildingType: BuildingType }) 
           </span>
         }
         subtitle={description}
-        icon={<Icon size={20} strokeWidth={1.9} aria-hidden="true" />}
+        icon={
+          <img
+            src={getBuildingIconUrl(buildingType)}
+            alt={label}
+            className="h-7 w-7 rounded-lg object-cover"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+          />
+        }
         onClose={closeModal}
       />
 

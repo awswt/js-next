@@ -33,6 +33,10 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:watch": "pnpm --filter @js/shared test:watch",
+    "art:ingest": "node tools/art-ingest/hero-visual-import.mjs",
+    "art:test": "node --test tools/art-ingest/hero-visual-import.test.mjs",
+    "art:apk": "pnpm art:ingest && pnpm --filter @js/client run android:apk",
+    "art:apk:release": "pnpm art:ingest && pnpm --filter @js/client run android:apk:release",
     "db:push": "pnpm --filter @js/server db:push",
     "db:seed": "pnpm --filter @js/server db:seed",
     "lint": "echo \"[lint] typecheck + test are the Phase 1 quality gate\""

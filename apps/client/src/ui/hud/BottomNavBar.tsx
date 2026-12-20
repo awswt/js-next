@@ -1,11 +1,11 @@
 import { motion } from 'framer-motion';
-import { Backpack, Castle, Compass, Sparkles, Swords } from 'lucide-react';
+import { Backpack, Castle, Sparkles, Swords } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useUiStore } from '../../stores/ui-store';
 import { FOCUS_RING } from '../lib/styles';
 
 interface NavItem {
-  key: 'capital' | 'campaign' | 'heroes' | 'equipment' | 'more';
+  key: 'capital' | 'campaign' | 'heroes' | 'equipment';
   label: string;
   icon: LucideIcon;
   featured?: boolean;
@@ -16,7 +16,6 @@ const NAV_ITEMS: readonly NavItem[] = [
   { key: 'heroes', label: '武将', icon: Sparkles },
   { key: 'campaign', label: '征战', icon: Swords, featured: true },
   { key: 'equipment', label: '灵囊', icon: Backpack },
-  { key: 'more', label: '玩法', icon: Compass },
 ];
 
 export function BottomNavBar({ className = '' }: { className?: string }) {
@@ -31,9 +30,7 @@ export function BottomNavBar({ className = '' }: { className?: string }) {
   const equipmentOpen = useUiStore((state) =>
     state.modalStack.some((entry) => entry.type === 'equipment'),
   );
-  const moreOpen = useUiStore((state) =>
-    state.modalStack.some((entry) => entry.type === 'more'),
-  );
+  const gameplayMenuOpen = useUiStore((state) => state.gameplayMenuOpen);
   const closeAllModals = useUiStore((state) => state.closeAllModals);
 
   return (
@@ -44,15 +41,14 @@ export function BottomNavBar({ className = '' }: { className?: string }) {
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         const active =
-          (item.key === 'capital' && !heroStageOpen && !campaignOpen && !equipmentOpen && !moreOpen) ||
+          (item.key === 'capital' && !heroStageOpen && !campaignOpen && !equipmentOpen) ||
           (item.key === 'heroes' && heroStageOpen) ||
           (item.key === 'campaign' && campaignOpen) ||
-          (item.key === 'equipment' && equipmentOpen) ||
-          (item.key === 'more' && moreOpen);
+          (item.key === 'equipment' && equipmentOpen);
 
         const handleClick = () => {
           if (item.key === 'capital') {
-            if (campaignOpen || heroStageOpen || equipmentOpen || moreOpen) {
+            if (campaignOpen || heroStageOpen || equipmentOpen || gameplayMenuOpen) {
               closeAllModals();
             } else {
               pushToast({
@@ -71,11 +67,7 @@ export function BottomNavBar({ className = '' }: { className?: string }) {
             openModal({ type: 'campaign' });
             return;
           }
-          if (item.key === 'equipment') {
-            openModal({ type: 'equipment' });
-            return;
-          }
-          openModal({ type: 'more' });
+          openModal({ type: 'equipment' });
         };
 
         return (

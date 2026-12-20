@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { resolvePublicAssetUrl } from '../../../net/endpoints';
 
 /**
  * 启动一次性烘焙的无缝程序化 VFX 贴图套件（零外网贴图请求，全场景共享）。
@@ -247,7 +248,7 @@ export function createVfxTextureAtlas(
   if (canLoadBrowserImages) {
     const loader = new THREE.TextureLoader();
     (Object.keys(ORIGINAL_PARTICLE_URLS) as Array<keyof OriginalBattleParticleTextures>).forEach((key) => {
-      const url = ORIGINAL_PARTICLE_URLS[key];
+      const url = resolvePublicAssetUrl(ORIGINAL_PARTICLE_URLS[key]);
       loader.load(
         url,
         (tex) => {

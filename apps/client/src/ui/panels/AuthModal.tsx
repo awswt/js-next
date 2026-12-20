@@ -17,6 +17,7 @@ import {
 } from '@js/shared';
 import { getHeroAvatarUrl } from '../../assets/hero-visuals';
 import { useAuthStore } from '../../stores/auth-store';
+import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { formatNumber } from '../../lib/format';
@@ -36,13 +37,15 @@ interface ServerMessage {
   text: string;
 }
 
-const AUTH_AVATAR = getHeroAvatarUrl('hero_main');
-
 const INPUT_CLASS =
   'min-h-[48px] w-full rounded-xl border bg-ink-950/45 px-3.5 text-sm text-mist-100 placeholder:text-mist-500 outline-none transition-[border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-gold-300/70 focus:bg-ink-950/70 focus:ring-2 focus:ring-gold-300/25';
 
 export function AuthModal() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const heroGender = useHeroGenderStore((state) => state.gender);
+  const genderSaving = useHeroGenderStore((state) => state.saving);
+  const setHeroGender = useHeroGenderStore((state) => state.setGender);
+  const authAvatarUrl = getHeroAvatarUrl(resolveHeroVisualId('hero_main', heroGender));
   const status = useAuthStore((state) => state.status);
   const error = useAuthStore((state) => state.error);
   const user = useAuthStore((state) => state.user);
@@ -190,9 +193,10 @@ export function AuthModal() {
           <section aria-label="当前账号" className="rounded-2xl border border-gold-300/25 bg-ink-950/40 p-3">
             <div className="flex items-center gap-3">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-gold-200/85 bg-ink-800 font-display text-lg font-semibold text-gold-200">
-                {AUTH_AVATAR ? (
+                {authAvatarUrl ? (
                   <img
-                    src={AUTH_AVATAR}
+                    key={authAvatarUrl}
+                    src={authAvatarUrl}
                     alt=""
                     draggable={false}
                     className="h-full w-full object-cover object-top"
@@ -220,6 +224,33 @@ export function AuthModal() {
                     服务器：{serverUrl || '同源代理'}
                   </span>
                 </p>
+                <div className="mt-2 flex items-center gap-2">
+                  <span className="text-[11px] text-mist-400">主角形象</span>
+                  <div className="inline-flex overflow-hidden rounded-lg border border-gold-300/40 bg-ink-950/75">
+                    {(['MALE', 'FEMALE'] as const).map((g) => {
+                      const active = heroGender === g;
+                      return (
+                        <button
+                          key={g}
+                          type="button"
+                          disabled={genderSaving}
+                          onClick={() => {
+                            void setHeroGender(g);
+                            useUiStore.getState().pushToast({
+                              tone: 'info',
+                              title: g === 'FEMALE' ? '已切换为女主形象（云策）' : '已切换为男主形象（云策）',
+                            });
+                          }}
+                          className={`px-2.5 py-0.5 text-[11px] font-bold transition-colors ${
+                            active ? 'bg-gold-300 text-ink-950' : 'text-mist-200 hover:bg-white/10'
+                          }`}
+                        >
+                          {g === 'MALE' ? '男主' : '女主'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             </div>
             <button

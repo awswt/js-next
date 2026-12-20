@@ -11,6 +11,7 @@ import { useUiStore } from '../../stores/ui-store';
 import { formatCompactNumber } from '../../lib/format';
 import { FOCUS_RING } from '../lib/styles';
 import { BottomNavBar } from './BottomNavBar';
+import { GameplayMenuDock } from './GameplayMenuDock';
 import { NextUnlockCard } from './NextUnlockCard';
 import { QualityMenu } from './QualityMenu';
 import { TopResourceBar } from './TopResourceBar';
@@ -64,31 +65,37 @@ export function HudRoot() {
           <QualityMenu />
         </motion.div>
 
-        {/* 中段：左贴边任务条 + 右贴边快捷奇遇事件，中心 80%+ 空间完整留给 3D 仙城 */}
-        <div className="flex min-h-0 flex-1 items-start justify-between pt-1 sm:pt-1.5">
-          <NextUnlockCard />
+        {/* 中段：左上任务条 + 右上奇遇事件 + 右下侧栏单一玩法入口，中心 80%+ 空间完整留给 3D 仙城 */}
+        <div className="flex min-h-0 flex-1 items-stretch justify-between pt-1 sm:pt-1.5">
+          <NextUnlockCard className="self-start" />
 
-          {activeEvents.length > 0 ? (
-            <div className="flex flex-col items-end gap-1" aria-label="城中奇遇">
-              {activeEvents.map((ev) => {
-                const visual = EVENT_VISUALS[ev.eventType];
-                const Icon =
-                  ev.eventType === 'TREASURE' ? Gift : ev.eventType === 'ORE' ? Gem : Flame;
-                return (
-                  <button
-                    key={ev.id}
-                    type="button"
-                    onClick={() => void interactWithCityEvent(ev)}
-                    className={`game-glass pointer-events-auto flex h-6 items-center gap-1 rounded px-2 text-[10px] font-semibold text-mist-100 transition-[border-color,transform] duration-150 hover:border-gold-200/70 active:scale-95 ${FOCUS_RING}`}
-                    style={{ borderRightWidth: 2, borderRightColor: visual.accent }}
-                  >
-                    <Icon size={11} style={{ color: visual.accent }} aria-hidden="true" />
-                    <span>{CITY_EVENT_TYPE_LABELS[ev.eventType]}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
+          <div className="flex flex-col items-end justify-between pb-1.5">
+            {activeEvents.length > 0 ? (
+              <div className="flex flex-col items-end gap-1" aria-label="城中奇遇">
+                {activeEvents.map((ev) => {
+                  const visual = EVENT_VISUALS[ev.eventType];
+                  const Icon =
+                    ev.eventType === 'TREASURE' ? Gift : ev.eventType === 'ORE' ? Gem : Flame;
+                  return (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={() => void interactWithCityEvent(ev)}
+                      className={`game-glass pointer-events-auto flex h-6 items-center gap-1 rounded px-2 text-[10px] font-semibold text-mist-100 transition-[border-color,transform] duration-150 hover:border-gold-200/70 active:scale-95 ${FOCUS_RING}`}
+                      style={{ borderRightWidth: 2, borderRightColor: visual.accent }}
+                    >
+                      <Icon size={11} style={{ color: visual.accent }} aria-hidden="true" />
+                      <span>{CITY_EVENT_TYPE_LABELS[ev.eventType]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <span aria-hidden="true" />
+            )}
+
+            <GameplayMenuDock />
+          </div>
         </div>
 
         {/* 底部栏：左下回正视角 + 居中紧凑底栏 + 右下角一键收取 */}

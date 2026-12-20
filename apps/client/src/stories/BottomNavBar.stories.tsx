@@ -11,7 +11,7 @@ const meta = preview.meta({
     docs: {
       description: {
         component:
-          '主城底部五格导航：仙城 / 武将 / 征战（鎏金主按钮）/ 灵囊 / 玩法。当前激活项由 `ui-store.modalStack` 推导，选中态带鎏金菱形指示与 `aria-current="page"`。点击会调用 `openModal()` 或 `pushToast()`（故事中不渲染 ModalHost，因此只更新 store）。',
+          '主城底部四格核心导航：仙城 / 武将 / 征战（鎏金主按钮）/ 灵囊。玩法集合入口已迁移至右侧可收纳侧栏抽屉 GameplayMenuDock。当前激活项由 `ui-store.modalStack` 推导，选中态带鎏金菱形指示与 `aria-current="page"`。',
       },
     },
   },
@@ -42,11 +42,6 @@ export const CampaignActive = meta.story({
 export const EquipmentActive = meta.story({
   name: '灵囊面板打开',
   beforeEach: () => seedUi({ modalStack: [{ id: 'story-equipment', type: 'equipment' }] }),
-});
-
-export const MoreActive = meta.story({
-  name: '玩法面板打开',
-  beforeEach: () => seedUi({ modalStack: [{ id: 'story-more', type: 'more' }] }),
 });
 
 export const PhoneLandscape = meta.story({

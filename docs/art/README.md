@@ -11,6 +11,8 @@
 | [art-bible.md](art-bible.md) | 美术圣经：视觉总锚、品阶投入阶梯、资产规范、UI/特效规格 | 上游规范基线 v1.4（2026-12-18 负责人裁决补记 §0 第 6/7/8 条 + 解包结论采纳第 9 条：低品阶复用、原版参考升级重构、15 骨重绑、Git LFS、映射/设定稿先行、三档投入、全量动作/特效参考管线） |
 | [sound-bible.md](sound-bible.md) | 声音圣经：声音身份、品阶听觉阶梯、玩法事件表、混音组与预算 | 上游规范基线（已落盘） |
 | [ART_REMEDIATION_HANDOFF.md](ART_REMEDIATION_HANDOFF.md) | 美术整改与生产交接：供下一个 Agent 直接开工（阶段任务/命令/并发红线/机检验收阈值/汇报纪律） | v1.1 · 2026-12-18（依据审计 v1.4 与全部裁决；含全量动作/特效参考库） |
+| [hero-visual-pipeline.md](hero-visual-pipeline.md) | 武将 Live2D / 3D / 2D 视觉资产运行管线：插件运行包 → 导入器 → 客户端选型/降级 | v1.0 · 2026-12-19（实现与接入说明） |
+| [ART_SEMI_AUTO_REFINEMENT_SPEC.md](ART_SEMI_AUTO_REFINEMENT_SPEC.md) | 武将美术精细化半自动生产与验收规范提案：2D 三档 / 动态立绘 v2 / 3D 模板化管线、程序判定、人工门禁、审计矩阵 | v0.1 · 2026-12-20（**提案草案，待负责人与独立审计；不覆盖现行基线**） |
 
 上游项目文档（留在上一级目录）：`../ART_DIRECTION.md`、`../DESIGN.md`。
 

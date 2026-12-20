@@ -291,8 +291,14 @@ function defaultWeaponFamilyForClass(heroClass: HeroClassKey): WeaponFamily {
   return 'blade';
 }
 
+const MAIN_HERO_FEMALE_VISUAL_ID = 'hero_main_female';
+
 export function hasHeroArt(templateId: string): boolean {
-  return PRODUCED_TIERED_ART_IDS.has(templateId) || TRANSITION_13_ART_IDS.has(templateId);
+  return (
+    templateId === MAIN_HERO_FEMALE_VISUAL_ID ||
+    PRODUCED_TIERED_ART_IDS.has(templateId) ||
+    TRANSITION_13_ART_IDS.has(templateId)
+  );
 }
 
 interface RawCatalogRow {
@@ -358,6 +364,9 @@ export function getHeroCatalogEntry(templateId: string): HeroVisualCatalogEntry 
  * 返回武将专属全身立绘路径；未落盘武将严格返回 `null`（禁止跨武将借图）。
  */
 export function getHeroPortraitUrl(templateId: string): string | null {
+  if (templateId === MAIN_HERO_FEMALE_VISUAL_ID) {
+    return '/anime-heroes/portraits/hero_main_female_t1.webp';
+  }
   if (PRODUCED_TIERED_ART_IDS.has(templateId)) {
     return `/anime-heroes/portraits/${templateId}_t1.webp`;
   }
@@ -369,6 +378,9 @@ export function getHeroPortraitUrl(templateId: string): string | null {
  * 未落盘武将严格返回 `null`。
  */
 export function getHeroPortraitUrlForTier(templateId: string, tier: AscensionTier): string | null {
+  if (templateId === MAIN_HERO_FEMALE_VISUAL_ID) {
+    return '/anime-heroes/portraits/hero_main_female_t1.webp';
+  }
   if (PRODUCED_TIERED_ART_IDS.has(templateId)) {
     return `/anime-heroes/portraits/${templateId}_t${tier}.webp`;
   }
@@ -377,6 +389,9 @@ export function getHeroPortraitUrlForTier(templateId: string, tier: AscensionTie
 
 /** 返回武将专属 1:1 头像路径；未落盘武将严格返回 `null` */
 export function getHeroAvatarUrl(templateId: string): string | null {
+  if (templateId === MAIN_HERO_FEMALE_VISUAL_ID) {
+    return '/anime-heroes/avatars/hero_main_female.webp';
+  }
   if (PRODUCED_TIERED_ART_IDS.has(templateId)) {
     return `/anime-heroes/avatars/${templateId}.webp`;
   }
@@ -385,6 +400,9 @@ export function getHeroAvatarUrl(templateId: string): string | null {
 
 /** 返回 RED/GOD 武将专属宽屏大招特写横幅路径；非 RED/GOD 或未落盘武将严格返回 `null` */
 export function getHeroCutinUrl(templateId: string): string | null {
+  if (templateId === MAIN_HERO_FEMALE_VISUAL_ID) {
+    return '/anime-heroes/cutins/hero_main_female.webp';
+  }
   if (PRODUCED_CUTIN_ART_IDS.has(templateId)) {
     return `/anime-heroes/cutins/${templateId}.webp`;
   }

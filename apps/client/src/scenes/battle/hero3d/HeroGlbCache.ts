@@ -91,20 +91,22 @@ function loadRawGltf(assetId: string, entry: string): Promise<GLTF | null> {
                     mat.roughness = 0.68;
                   }
                   mat.envMapIntensity = 1.15;
-                  // 轻度战台轮廓光：保留完整 PBR Normal/ORM 通道，拉出武将辨识度
+                  // 轻度战台轮廓光：保留完整 PBR Normal/ORM 通道，拉出武将辨识度（NaN-safe 保护，防止 HDR Bloom 黑屏）
                   mat.onBeforeCompile = (shader) => {
                     shader.fragmentShader = shader.fragmentShader.replace(
                       '#include <dithering_fragment>',
                       `
-                      vec3 bNrm = normalize(vNormal);
-                      vec3 bView = normalize(vViewPosition);
-                      float bRim = pow(1.0 - clamp(dot(bNrm, bView), 0.0, 1.0), 3.0);
+                      float bNLen = length(vNormal);
+                      vec3 bNrm = bNLen > 1e-5 ? (vNormal / bNLen) : vec3(0.0, 1.0, 0.0);
+                      float bVLen = length(vViewPosition);
+                      vec3 bView = bVLen > 1e-5 ? (vViewPosition / bVLen) : vec3(0.0, 0.0, 1.0);
+                      float bRim = pow(max(0.0, 1.0 - clamp(dot(bNrm, bView), 0.0, 1.0)), 3.0);
                       gl_FragColor.rgb += vec3(0.72, 0.84, 1.0) * bRim * 0.16;
                       #include <dithering_fragment>
                       `,
                     );
                   };
-                  mat.customProgramCacheKey = () => 'js-battle-hero-pbr-readability-v2';
+                  mat.customProgramCacheKey = () => 'js-battle-hero-pbr-readability-v3';
                   mat.needsUpdate = true;
                 }
               }

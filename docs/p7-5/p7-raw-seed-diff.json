@@ -1,0 +1,155 @@
+{
+  "generatedAt": "2026-12-20T07:50:34.205Z",
+  "normalizationRule": "trim + fullwidth-to-halfwidth + toLowerCase()",
+  "heroSkillIntegrity": {
+    "totalHeroes": 395,
+    "uniqueSkillIdsReferencedByHeroes": 415,
+    "missingFromSeedSkills": 0,
+    "missingSample": []
+  },
+  "systems": [
+    {
+      "label": "skills",
+      "extractedRows": 3165,
+      "extractedUniqueNames": 3002,
+      "seedRows": 3307,
+      "seedUniqueNames": 2949,
+      "overlap": 2747,
+      "extOnlyCount": 255,
+      "seedOnlyCount": 202,
+      "coveragePct": 91.5,
+      "extDupGroupCount": 122,
+      "seedDupGroupCount": 271,
+      "seedOnlySample": [
+        "破空斩",
+        "天命·万剑归宗",
+        "天命护体",
+        "青龙偃月",
+        "武圣·青龙横斩",
+        "丈八蛇矛",
+        "当阳桥·怒吼",
+        "龙胆亮银枪",
+        "羽扇清风",
+        "八阵图·星落"
+      ]
+    },
+    {
+      "label": "heroes (extracted 31 sample vs seed 395)",
+      "extractedRows": 31,
+      "extractedUniqueNames": 31,
+      "seedRows": 395,
+      "seedUniqueNames": 395,
+      "overlap": 25,
+      "extOnlyCount": 6,
+      "seedOnlyCount": 370,
+      "coveragePct": 80.6,
+      "extDupGroupCount": 0,
+      "seedDupGroupCount": 0,
+      "seedOnlySample": [
+        "云策",
+        "关羽",
+        "张飞",
+        "赵云",
+        "诸葛亮",
+        "黄忠",
+        "曹操",
+        "典韦",
+        "张辽",
+        "周瑜"
+      ]
+    },
+    {
+      "label": "buildings",
+      "extractedRows": 6,
+      "extractedUniqueNames": 6,
+      "seedRows": 6,
+      "seedUniqueNames": 6,
+      "overlap": 0,
+      "extOnlyCount": 6,
+      "seedOnlyCount": 6,
+      "coveragePct": 0,
+      "extDupGroupCount": 0,
+      "seedDupGroupCount": 0,
+      "seedOnlySample": [
+        "主殿",
+        "兵营",
+        "钱庄",
+        "灵泉",
+        "铁匠铺",
+        "聚贤馆"
+      ]
+    },
+    {
+      "label": "star_spirits",
+      "extractedRows": 24,
+      "extractedUniqueNames": 24,
+      "seedRows": 202,
+      "seedUniqueNames": 202,
+      "overlap": 24,
+      "extOnlyCount": 0,
+      "seedOnlyCount": 178,
+      "coveragePct": 100,
+      "extDupGroupCount": 0,
+      "seedDupGroupCount": 0,
+      "seedOnlySample": [
+        "青龙星灵",
+        "白虎星灵",
+        "朱雀星灵",
+        "玄武星灵",
+        "青龙·心宿",
+        "玄武·斗宿",
+        "房宿四",
+        "房宿五",
+        "房宿六",
+        "房宿七"
+      ]
+    },
+    {
+      "label": "tech_tree",
+      "extractedRows": 34,
+      "extractedUniqueNames": 34,
+      "seedRows": 41,
+      "seedUniqueNames": 41,
+      "overlap": 34,
+      "extOnlyCount": 0,
+      "seedOnlyCount": 7,
+      "coveragePct": 100,
+      "extDupGroupCount": 0,
+      "seedDupGroupCount": 0,
+      "seedOnlySample": [
+        "兵器锻造",
+        "甲胄工艺",
+        "兵员整编",
+        "通商理财",
+        "聚灵阵",
+        "星辉淬体",
+        "凝神聚气"
+      ]
+    },
+    {
+      "label": "items",
+      "extractedRows": 64,
+      "extractedUniqueNames": 64,
+      "seedRows": 78,
+      "seedUniqueNames": 78,
+      "overlap": 64,
+      "extOnlyCount": 0,
+      "seedOnlyCount": 14,
+      "coveragePct": 100,
+      "extDupGroupCount": 0,
+      "seedDupGroupCount": 0,
+      "seedOnlySample": [
+        "青龙偃月刀",
+        "丈八蛇矛",
+        "龙胆亮银枪",
+        "方天画戟",
+        "玄武宝甲",
+        "藤甲",
+        "玉佩",
+        "护心镜",
+        "赤兔马",
+        "的卢马"
+      ]
+    }
+  ]
+}

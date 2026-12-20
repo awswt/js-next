@@ -98,12 +98,15 @@ export type ToastInput = Omit<ToastMessage, 'id'> & { durationMs?: number };
 interface UiState {
   activeScene: ActiveScene;
   modalStack: ModalEntry[];
+  gameplayMenuOpen: boolean;
   quality: QualityLevel;
   toasts: ToastMessage[];
   wsStatus: WsStatus;
   openModal: (entry: ModalInput) => string;
   closeModal: (id?: string) => void;
   closeAllModals: () => void;
+  setGameplayMenuOpen: (open: boolean) => void;
+  toggleGameplayMenu: () => void;
   setScene: (scene: ActiveScene) => void;
   setQuality: (quality: QualityLevel) => void;
   pushToast: (toast: ToastInput) => string;
@@ -171,15 +174,22 @@ const initialPersisted = loadPersistedUi();
 export const useUiStore = create<UiState>()((set, get) => ({
   activeScene: initialPersisted.activeScene,
   modalStack: [],
+  gameplayMenuOpen: false,
   quality: initialPersisted.quality,
   toasts: [],
   wsStatus: 'idle',
 
   openModal: (entry) => {
+    // 兼容旧版 openModal({ type: 'more' }) 调用：直接弹出右侧可收纳玩法抽屉而非平铺模态窗。
+    if (entry.type === 'more') {
+      set({ gameplayMenuOpen: true });
+      return 'gameplay-menu-drawer';
+    }
     const id = nextId('modal');
     const key = modalKey(entry);
     const nextEntry = { ...entry, id } as ModalEntry;
     set((state) => ({
+      gameplayMenuOpen: false,
       modalStack: [...state.modalStack.filter((item) => modalKey(item) !== key), nextEntry],
     }));
     return id;
@@ -195,7 +205,11 @@ export const useUiStore = create<UiState>()((set, get) => ({
     });
   },
 
-  closeAllModals: () => set({ modalStack: [] }),
+  closeAllModals: () => set({ modalStack: [], gameplayMenuOpen: false }),
+
+  setGameplayMenuOpen: (gameplayMenuOpen) => set({ gameplayMenuOpen }),
+
+  toggleGameplayMenu: () => set((state) => ({ gameplayMenuOpen: !state.gameplayMenuOpen })),
 
   setScene: (scene) => {
     set({ activeScene: scene });
