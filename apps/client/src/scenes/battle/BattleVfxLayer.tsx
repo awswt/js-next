@@ -173,15 +173,23 @@ export function BattleVfxLayer({
   traumaRef,
 }: BattleVfxLayerProps) {
   const kit = useMemo(() => {
-    const atlas = createVfxTextureAtlas();
+    let quarksMatRef: MeshBasicMaterial | null = null;
+    const atlas = createVfxTextureAtlas((key, tex) => {
+      // 原版 APK 战斗星芒粒子加载完成后无缝替换程序化兜底贴图
+      if (key === 'starLight' && quarksMatRef) {
+        quarksMatRef.map = tex;
+        quarksMatRef.needsUpdate = true;
+      }
+    });
     const quarksBatch = new BatchedRenderer();
     const quarksMat = new MeshBasicMaterial({
-      map: atlas.starGlint,
+      map: atlas.originalParticles.starLight ?? atlas.starGlint,
       transparent: true,
       blending: AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
     });
+    quarksMatRef = quarksMat;
     const quarksBurst = new ParticleSystem({
       duration: 0.65,
       looping: false,
@@ -439,6 +447,7 @@ export function BattleVfxLayer({
   });
 
   const lastTokenRef = useRef(-1);
+  const vfxRuntimeFailedRef = useRef(false);
 
   const proFxPlayer = useMemo(() => new OriginalFxProPlayer(), []);
   useEffect(() => {
@@ -449,6 +458,8 @@ export function BattleVfxLayer({
   }, [proFxPlayer]);
 
   useFrame((state, delta) => {
+    if (vfxRuntimeFailedRef.current) return;
+    try {
     const dt = Math.min(delta, 0.05);
     proFxPlayer.update(dt);
     const t = state.clock.elapsedTime;
@@ -1462,6 +1473,16 @@ export function BattleVfxLayer({
     }
 
     void UP_AXIS;
+    } catch (error) {
+      // 特效帧内任何异常（缺粒子、坏 Shader、异常场景图）都只停用特效更新，绝不影响战斗节拍与结算。
+      vfxRuntimeFailedRef.current = true;
+      console.warn('[BattleVfxLayer] 特效更新异常，已仅停用本场特效更新，不影响战斗流程与结算：', error);
+      try {
+        proFxPlayer.dispose();
+      } catch {
+        // dispose 失败不应继续向外冒泡。
+      }
+    }
   });
 
   return (

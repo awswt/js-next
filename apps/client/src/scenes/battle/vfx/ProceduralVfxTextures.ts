@@ -188,25 +188,101 @@ export function createStarGlintTexture(size = 96): THREE.DataTexture {
   return finalizeDataTexture(data, size, THREE.ClampToEdgeWrapping);
 }
 
+export interface OriginalBattleParticleTextures {
+  blastwave: THREE.Texture | null;
+  energyOrb: THREE.Texture | null;
+  colorFlare: THREE.Texture | null;
+  iceShard: THREE.Texture | null;
+  starLight: THREE.Texture | null;
+  stunRing: THREE.Texture | null;
+  skyBeam: THREE.Texture | null;
+  rageSpark: THREE.Texture | null;
+  healOrb: THREE.Texture | null;
+  baguaRune: THREE.Texture | null;
+}
+
 export interface VfxTextureAtlas {
   noise: THREE.DataTexture;
   flowmap: THREE.DataTexture;
   starGlint: THREE.DataTexture;
+  originalParticles: OriginalBattleParticleTextures;
   dispose: () => void;
 }
 
-export function createVfxTextureAtlas(): VfxTextureAtlas {
+const ORIGINAL_PARTICLE_URLS: Record<keyof OriginalBattleParticleTextures, string> = {
+  blastwave: '/assets/vfx/original_particles/blastwave.webp',
+  energyOrb: '/assets/vfx/original_particles/energy_orb.webp',
+  colorFlare: '/assets/vfx/original_particles/color_flare.webp',
+  iceShard: '/assets/vfx/original_particles/ice_shard.webp',
+  starLight: '/assets/vfx/original_particles/star_light.webp',
+  stunRing: '/assets/vfx/original_particles/stun_ring.webp',
+  skyBeam: '/assets/vfx/original_particles/sky_beam.webp',
+  rageSpark: '/assets/vfx/original_particles/rage_spark.webp',
+  healOrb: '/assets/vfx/original_particles/heal_orb.webp',
+  baguaRune: '/assets/vfx/original_particles/bagua_rune.webp',
+};
+
+export function createVfxTextureAtlas(
+  onOriginalParticleReady?: (key: keyof OriginalBattleParticleTextures, tex: THREE.Texture) => void,
+): VfxTextureAtlas {
   const noise = createVfxNoiseAtlas(192);
   const flowmap = createFlowmapTexture(128);
   const starGlint = createStarGlintTexture(96);
+
+  const originalParticles: OriginalBattleParticleTextures = {
+    blastwave: null,
+    energyOrb: null,
+    colorFlare: null,
+    iceShard: null,
+    starLight: null,
+    stunRing: null,
+    skyBeam: null,
+    rageSpark: null,
+    healOrb: null,
+    baguaRune: null,
+  };
+
+  let disposed = false;
+  const canLoadBrowserImages = typeof window !== 'undefined' && typeof Image !== 'undefined';
+  if (canLoadBrowserImages) {
+    const loader = new THREE.TextureLoader();
+    (Object.keys(ORIGINAL_PARTICLE_URLS) as Array<keyof OriginalBattleParticleTextures>).forEach((key) => {
+      const url = ORIGINAL_PARTICLE_URLS[key];
+      loader.load(
+        url,
+        (tex) => {
+          if (disposed) {
+            tex.dispose();
+            return;
+          }
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.wrapS = THREE.ClampToEdgeWrapping;
+          tex.wrapT = THREE.ClampToEdgeWrapping;
+          tex.needsUpdate = true;
+          originalParticles[key] = tex;
+          onOriginalParticleReady?.(key, tex);
+        },
+        undefined,
+        () => {
+          // 离线/单测回退：保持 null，调用方继续使用程序化贴图兜底
+        },
+      );
+    });
+  }
+
   return {
     noise,
     flowmap,
     starGlint,
+    originalParticles,
     dispose() {
+      disposed = true;
       noise.dispose();
       flowmap.dispose();
       starGlint.dispose();
+      for (const tex of Object.values(originalParticles)) {
+        tex?.dispose();
+      }
     },
   };
 }
