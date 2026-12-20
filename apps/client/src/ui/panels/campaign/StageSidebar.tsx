@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { ChevronRight, Coins, Lock, Zap } from 'lucide-react';
 import type { CampaignChapter, CampaignProgress, CampaignStage } from '@js/shared';
 import { formatNumber } from '../../../lib/format';
@@ -34,6 +35,19 @@ export function StageSidebar({
   onJumpLatest,
   onSelectStage,
 }: StageSidebarProps) {
+  const chapterListRef = useRef<HTMLDivElement | null>(null);
+  const stageListRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const tab = chapterListRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    tab?.scrollIntoView?.({ behavior: 'auto', block: 'nearest', inline: 'center' });
+  }, [currentChapter?.chapter, activeSagaKey]);
+
+  useEffect(() => {
+    const card = stageListRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    card?.scrollIntoView?.({ behavior: 'auto', block: 'nearest' });
+  }, [selectedStageId, currentChapter?.chapter]);
+
   return (
     <div className="flex w-[39%] min-w-[205px] max-w-[320px] shrink-0 flex-col gap-1.5">
       {chapters.length > 12 ? (
@@ -69,7 +83,7 @@ export function StageSidebar({
         </div>
       ) : null}
 
-      <div className="scrollbar-none flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="章节">
+      <div ref={chapterListRef} className="scrollbar-none flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="章节">
         {visibleChapters.map((chapter) => {
           const active = chapter.chapter === currentChapter?.chapter;
           const clearedCount = chapter.stages.filter((stage) => isCleared(stage.stageId)).length;
@@ -100,6 +114,7 @@ export function StageSidebar({
       </div>
 
       <div
+        ref={stageListRef}
         data-testid="stage-list"
         className="thin-scroll flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5"
       >

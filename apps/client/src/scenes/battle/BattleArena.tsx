@@ -84,26 +84,31 @@ export interface BattleArenaProps {
 const BattleLighting = memo(function BattleLighting() {
   return (
     <>
-      <directionalLight color="#ffd296" intensity={2.35} position={[11, 14, -9]} />
-      <directionalLight color="#7db2e8" intensity={0.78} position={[-11, 9, 12]} />
-      <hemisphereLight color="#95bdf0" groundColor="#1c2940" intensity={0.72} />
+      {/* 正侧 3/4 暖昼主光（位于相机同侧 +Z），确保双方武将正面五官、甲胄与武器清晰可读，不再逆光发黑 */}
+      <directionalLight color="#fff1d8" intensity={2.6} position={[8, 13, 13]} />
+      {/* 左侧柔光补光，消除面部与战袍死黑阴影 */}
+      <directionalLight color="#d6e8ff" intensity={1.15} position={[-11, 9, 10]} />
+      {/* 背侧冷青轮廓光，拉出武将剪影与战场背景层次 */}
+      <directionalLight color="#9cc8ff" intensity={1.35} position={[-6, 10, -11]} />
+      <hemisphereLight color="#dbeafe" groundColor="#4b607c" intensity={1.15} />
 
-      <Environment resolution={64} frames={1} background={false} environmentIntensity={0.68}>
+      <Environment resolution={64} frames={1} background={false} environmentIntensity={1.25}>
         <group>
-          <Lightformer form="circle" intensity={3.4} color="#ffd591" position={[8, 6, -14]} scale={7} />
-          <Lightformer form="rect" intensity={1.5} color="#dbeeff" position={[-8, 9, 10]} scale={[14, 6, 1]} />
+          <Lightformer form="rect" intensity={3.2} color="#fff4de" position={[4, 7, 14]} scale={[18, 9, 1]} />
+          <Lightformer form="circle" intensity={2.6} color="#ffd89c" position={[10, 8, -12]} scale={8} />
+          <Lightformer form="rect" intensity={1.8} color="#dbeeff" position={[-10, 9, 10]} scale={[14, 7, 1]} />
           <Lightformer
             form="rect"
-            intensity={1.3}
-            color="#659de2"
+            intensity={1.6}
+            color="#8bbcf2"
             position={[0, 12, 0]}
-            scale={[20, 20, 1]}
+            scale={[22, 22, 1]}
             rotation={[Math.PI / 2, 0, 0]}
           />
           <Lightformer
             form="rect"
-            intensity={0.6}
-            color="#294868"
+            intensity={1.1}
+            color="#5b7290"
             position={[0, -8, 0]}
             scale={[22, 22, 1]}
             rotation={[-Math.PI / 2, 0, 0]}
