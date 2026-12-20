@@ -2,15 +2,18 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending,
+  Color,
   DoubleSide,
   InstancedMesh,
   Mesh,
   MeshBasicMaterial,
   Object3D,
   PlaneGeometry,
+  ShaderMaterial,
   SRGBColorSpace,
   Texture,
   TextureLoader,
+  Vector2,
 } from 'three';
 import type { BuildingState, BuildingType } from '@js/shared';
 import { useUiStore } from '../../stores/ui-store';
@@ -18,9 +21,9 @@ import { BUILDING_LAYOUT, GROUND_Y } from './layout';
 
 /**
  * 原版 APK 主城粒子与建筑特效底座接入层（CapitalOriginalFxLayer）：
- * - 飘落桃花瓣：raw_assets/original_motion_fx/textures/zhucheng_huaban/hua_zhucheng.png -> petal_peach.webp（InstancedMesh 1 DrawCall）
- * - 灵泉水花 3x3 序列帧：WaterSplash3x3.png -> water_splash_3x3.webp
- * - 建筑专属原版光环与灵气光柱：ui_buildingeffect/ui_zhucheng_*.png + championRing_beam_diff.png
+ * - 飘落桃花瓣：hua_zhucheng.png -> petal_peach.webp（InstancedMesh 1 DrawCall，接入破晓暖粉调色与场景色调映射）
+ * - 灵泉水花 3x3 序列帧：WaterSplash3x3.png -> water_splash_3x3.webp（风格化 Shader：亮度抠像 + 边缘羽化 + 仙侠天青调色）
+ * - 建筑专属原版光环与灵气光柱：ui_zhucheng_*.webp + beam_pillar.webp（风格化 Shader：去除 2013 黑底/硬边/旧色偏，统一映射到暖玉仙金 HDR 辉光）
  */
 
 const BUILDING_FX_TEXTURES: Record<BuildingType, string> = {
@@ -44,6 +47,87 @@ interface PetalSeed {
   phase: number;
   scale: number;
   spin: number;
+}
+
+const CAPITAL_FX_VERT = /* glsl */ `
+  uniform vec2 uUvRepeat;
+  uniform vec2 uUvOffset;
+  varying vec2 vUv;
+  varying vec2 vLocalUv;
+  void main() {
+    vLocalUv = uv;
+    vUv = uv * uUvRepeat + uUvOffset;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const CAPITAL_FX_FRAG = /* glsl */ `
+  uniform sampler2D uMap;
+  uniform float uHasMap;
+  uniform float uOpacity;
+  uniform float uHdrGain;
+  uniform float uRadialFeather;
+  uniform vec3 uOuterColor;
+  uniform vec3 uHotColor;
+
+  varying vec2 vUv;
+  varying vec2 vLocalUv;
+
+  void main() {
+    vec2 centered = vLocalUv - vec2(0.5);
+    float r = length(centered) * 2.0;
+    float edgeMask = uRadialFeather > 0.5
+      ? smoothstep(1.0, 0.66, r)
+      : smoothstep(0.0, 0.14, vLocalUv.y) * smoothstep(1.0, 0.72, vLocalUv.y)
+        * smoothstep(0.0, 0.18, vLocalUv.x) * smoothstep(1.0, 0.82, vLocalUv.x);
+    if (edgeMask < 0.005) discard;
+
+    vec4 tex = uHasMap > 0.5 ? texture2D(uMap, vUv) : vec4(0.0);
+    float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+    // 亮度抠像：清除 2013 原版贴图残留暗底与锯齿半透边
+    float lumaAlpha = smoothstep(0.06, 0.32, luma);
+    float alpha = max(tex.a * lumaAlpha, smoothstep(0.16, 0.64, luma)) * edgeMask * uOpacity;
+    if (alpha < 0.012) discard;
+
+    // 保留原版纹样明度骨架，重映射到破晓仙侠暖金/玉青双色阶，避免旧版高饱和杂色违和
+    float softLuma = pow(clamp(luma, 0.0, 1.0), 0.88);
+    vec3 graded = mix(uOuterColor, uHotColor, smoothstep(0.22, 0.85, softLuma));
+    vec3 finalRgb = graded * (0.45 + 0.85 * softLuma) * uHdrGain;
+    finalRgb = clamp(finalRgb, vec3(0.0), vec3(4.5));
+
+    gl_FragColor = vec4(finalRgb, clamp(alpha, 0.0, 1.0));
+  }
+`;
+
+function createCapitalFxMaterial(opts: {
+  map: Texture | null;
+  outerHex: string;
+  hotHex: string;
+  opacity: number;
+  hdrGain: number;
+  radialFeather: boolean;
+  uvRepeat?: [number, number];
+}): ShaderMaterial {
+  return new ShaderMaterial({
+    vertexShader: CAPITAL_FX_VERT,
+    fragmentShader: CAPITAL_FX_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+    blending: AdditiveBlending,
+    toneMapped: false,
+    uniforms: {
+      uMap: { value: opts.map },
+      uHasMap: { value: opts.map ? 1.0 : 0.0 },
+      uOpacity: { value: opts.opacity },
+      uHdrGain: { value: opts.hdrGain },
+      uRadialFeather: { value: opts.radialFeather ? 1.0 : 0.0 },
+      uOuterColor: { value: new Color(opts.outerHex) },
+      uHotColor: { value: new Color(opts.hotHex) },
+      uUvRepeat: { value: new Vector2(opts.uvRepeat?.[0] ?? 1, opts.uvRepeat?.[1] ?? 1) },
+      uUvOffset: { value: new Vector2(0, 0) },
+    },
+  });
 }
 
 function loadOriginalTexture(url: string, onLoad?: (tex: Texture) => void): Texture | null {
@@ -111,62 +195,57 @@ export function CapitalOriginalFxLayer({
     const petalTex = loadOriginalTexture('/assets/vfx/capital/petal_peach.webp');
     if (petalTex) loadedTex.push(petalTex);
 
-    const splashTex = loadOriginalTexture('/assets/vfx/capital/water_splash_3x3.webp', (t) => {
-      t.repeat.set(1 / 3, 1 / 3);
-    });
-    if (splashTex) {
-      splashTex.repeat.set(1 / 3, 1 / 3);
-      loadedTex.push(splashTex);
-    }
+    const splashTex = loadOriginalTexture('/assets/vfx/capital/water_splash_3x3.webp');
+    if (splashTex) loadedTex.push(splashTex);
 
     const beamTex = loadOriginalTexture('/assets/vfx/capital/beam_pillar.webp');
     if (beamTex) loadedTex.push(beamTex);
 
+    // 桃花瓣接入主城 ACESFilmic 场景光照色调与雾化，柔和暖粉不刺眼
     const pMat = new MeshBasicMaterial({
       map: petalTex,
-      color: '#ffdbe6',
+      color: '#ffe5ee',
       transparent: true,
-      opacity: 0.82,
+      alphaTest: 0.08,
+      opacity: 0.84,
       depthWrite: false,
       side: DoubleSide,
-      toneMapped: false,
+      toneMapped: true,
     });
 
-    const sMat = new MeshBasicMaterial({
+    // 灵泉水花 3x3 序列帧：风格化天青玉光 Shader
+    const sMat = createCapitalFxMaterial({
       map: splashTex,
-      color: '#bfefff',
-      transparent: true,
-      opacity: 0.62,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      side: DoubleSide,
-      toneMapped: false,
+      outerHex: '#7dd3fc',
+      hotHex: '#e0f7ff',
+      opacity: 0.56,
+      hdrGain: 1.35,
+      radialFeather: true,
+      uvRepeat: [1 / 3, 1 / 3],
     });
 
-    const bMat = new MeshBasicMaterial({
+    // 灵气光柱：柔和仙金竖向衰减 Shader
+    const bMat = createCapitalFxMaterial({
       map: beamTex,
-      color: '#ffe299',
-      transparent: true,
-      opacity: 0.42,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      side: DoubleSide,
-      toneMapped: false,
+      outerHex: '#eab308',
+      hotHex: '#fef3c7',
+      opacity: 0.38,
+      hdrGain: 1.45,
+      radialFeather: false,
     });
 
-    const aMats = {} as Record<BuildingType, MeshBasicMaterial>;
+    // 建筑原版专属光环：保留原版纹样骨架，重映射暖玉仙金色板并羽化边缘
+    const aMats = {} as Record<BuildingType, ShaderMaterial>;
     (Object.keys(BUILDING_FX_TEXTURES) as BuildingType[]).forEach((bt) => {
       const tex = loadOriginalTexture(BUILDING_FX_TEXTURES[bt]);
       if (tex) loadedTex.push(tex);
-      aMats[bt] = new MeshBasicMaterial({
+      aMats[bt] = createCapitalFxMaterial({
         map: tex,
-        color: '#fff4d4',
-        transparent: true,
-        opacity: 0.68,
-        blending: AdditiveBlending,
-        depthWrite: false,
-        side: DoubleSide,
-        toneMapped: false,
+        outerHex: bt === 'SPIRIT_SPRING' ? '#5eead4' : '#f59e0b',
+        hotHex: bt === 'SPIRIT_SPRING' ? '#ecfeff' : '#fffbeb',
+        opacity: 0.58,
+        hdrGain: 1.4,
+        radialFeather: true,
       });
     });
 
@@ -218,14 +297,11 @@ export function CapitalOriginalFxLayer({
       petalMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // 2. 灵泉 3x3 原版水花序列帧（10 fps 循环）
-    const splashTex = splashMat.map;
-    if (splashTex) {
-      const frame = Math.floor(t * 10) % 9;
-      const col = frame % 3;
-      const row = 2 - Math.floor(frame / 3);
-      splashTex.offset.set(col / 3, row / 3);
-    }
+    // 2. 灵泉 3x3 原版水花序列帧（10 fps 循环，Shader UV offset 驱动）
+    const frame = Math.floor(t * 10) % 9;
+    const col = frame % 3;
+    const row = 2 - Math.floor(frame / 3);
+    (splashMat.uniforms.uUvOffset!.value as Vector2).set(col / 3, row / 3);
     if (splashMeshRef.current) {
       splashMeshRef.current.lookAt(state.camera.position.x, groundY + 0.95, state.camera.position.z);
     }
@@ -234,13 +310,13 @@ export function CapitalOriginalFxLayer({
     const pulse = 0.5 + 0.5 * Math.sin(t * 2.6);
     if (beamMeshRef.current) {
       beamMeshRef.current.lookAt(state.camera.position.x, groundY + 3.2, state.camera.position.z);
-      beamMat.opacity = selectedBuildingType ? 0.34 + pulse * 0.24 : 0.12 + pulse * 0.08;
+      beamMat.uniforms.uOpacity!.value = selectedBuildingType ? 0.34 + pulse * 0.22 : 0.14 + pulse * 0.08;
     }
     if (auraMeshRef.current) {
       auraMeshRef.current.rotation.z = Math.sin(t * 0.9) * 0.06;
       const mat = auraMats[activeBuilding];
       if (mat) {
-        mat.opacity = selectedBuildingType ? 0.55 + pulse * 0.3 : 0.22 + pulse * 0.1;
+        mat.uniforms.uOpacity!.value = selectedBuildingType ? 0.54 + pulse * 0.28 : 0.22 + pulse * 0.1;
       }
     }
   });

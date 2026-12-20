@@ -45,14 +45,49 @@ interface UltFxEntry {
   sparkBoost: number;
 }
 
+interface HeroSignatureFxEntry {
+  fxId: string;
+  glbUrl: string;
+  durationSec: number;
+  targetRadius: number;
+  yOffset: number;
+  hdrBoost: number;
+  flowSpeed: number;
+  sparkBoost: number;
+}
+
 interface OriginalVfxProManifest {
   schemaVersion: string;
   glbCount: number;
   totalBytes: number;
   normal: Record<HeroNormalVfxKind, NormalFxEntry>;
   ult: Record<HeroUltVfxKind, UltFxEntry>;
+  heroSignatures?: Record<string, HeroSignatureFxEntry>;
   preloadUrls: string[];
 }
+
+/**
+ * 核心武将专属原版 P0 签名大招绑定表：
+ * 优先命中原版 APK 中对应的专属烘焙 GLB，仍经 PRO_VFX_FRAG 做现代 HDR/色板/消散风格化适配。
+ */
+const HERO_SIGNATURE_BINDINGS: Readonly<Record<string, string>> = {
+  hero_guanyu: 'shenguanyu_cleave',
+  hero_gen_2: 'nezha_ring',
+  hero_main: 'zhujiao_lkp',
+  hero_huangzhong: 'luori_strike',
+  hero_sunshangxiang: 'luori_strike',
+  hero_gen_1261: 'luori_strike',
+  hero_zhangfei: 'taishan_crush',
+  hero_lvbu: 'great_impact',
+  hero_gen_238: 'taishan_crush',
+  hero_zhugeliang: 'tianjue_art',
+  hero_gen_1208: 'tianjue_art',
+  hero_gen_1258: 'tianjue_art',
+  hero_gen_1275: 'wuse_crimson',
+  hero_gen_60: 'wuse_crimson',
+  hero_gen_3004: 'wuse_crimson',
+  hero_zhouyu: 'wuse_crimson',
+};
 
 const MANIFEST = ORIGINAL_VFX_PRO_RAW as unknown as OriginalVfxProManifest;
 
@@ -158,9 +193,10 @@ const PRO_VFX_FRAG = /* glsl */ `
 
     if (alpha < 0.015) discard;
 
-    // Pro dual-tone HDR color grading: preserve original detail while harmonizing with hero palette
+    // Pro dual-tone HDR color grading: desaturate legacy 2013 RGB cast and remap into modern hero palette
     vec3 graded = mix(uOuterColor, uHotColor, smoothstep(0.25, 0.88, luma + fresnel * 0.35));
-    vec3 finalRgb = mix(tex.rgb * graded * 1.45, graded, 0.32) + uHotColor * fresnel * 0.45;
+    vec3 detailTint = mix(vec3(luma), tex.rgb, 0.22);
+    vec3 finalRgb = mix(detailTint * graded * 1.45, graded * (0.55 + 0.75 * luma), 0.58) + uHotColor * fresnel * 0.48;
     finalRgb *= uHdrBoost * (0.92 + 0.16 * sin(uTime * 14.0 + wave * 6.2831));
     finalRgb = clamp(finalRgb, vec3(0.0), vec3(6.0));
 
@@ -234,41 +270,60 @@ export class OriginalFxProPlayer {
     if (existing) return Promise.resolve(existing);
     const pending = this.inflight.get(url);
     if (pending) return pending;
+    if (this.disposed) return Promise.resolve(null);
 
+    let settled = false;
     const promise = new Promise<CachedFxAsset | null>((resolve) => {
-      this.loader.load(
-        url,
-        (gltf: GLTF) => {
-          if (this.disposed) {
-            resolve(null);
-            return;
-          }
-          const scene = gltf.scene;
-          scene.updateMatrixWorld(true);
-          const box = new Box3().setFromObject(scene);
-          const size = new Vector3();
-          const center = new Vector3();
-          box.getSize(size);
-          box.getCenter(center);
-          const maxDim = Math.max(size.x, size.y, size.z, 0.25);
-          const cached: CachedFxAsset = {
-            scene,
-            animations: gltf.animations ?? [],
-            normalizeScale: 1.0 / maxDim,
-            centerOffset: center,
-          };
-          this.cache.set(url, cached);
-          this.inflight.delete(url);
-          resolve(cached);
-        },
-        undefined,
-        () => {
-          this.inflight.delete(url);
-          resolve(null);
-        },
-      );
+      const finish = (value: CachedFxAsset | null) => {
+        if (settled) return;
+        settled = true;
+        this.inflight.delete(url);
+        resolve(value);
+      };
+      try {
+        this.loader.load(
+          url,
+          (gltf: GLTF) => {
+            if (this.disposed) {
+              finish(null);
+              return;
+            }
+            try {
+              const scene = gltf.scene;
+              scene.updateMatrixWorld(true);
+              const box = new Box3().setFromObject(scene);
+              const size = new Vector3();
+              const center = new Vector3();
+              box.getSize(size);
+              box.getCenter(center);
+              const maxDim = Math.max(size.x, size.y, size.z, 0.25);
+              const cached: CachedFxAsset = {
+                scene,
+                animations: gltf.animations ?? [],
+                normalizeScale: 1.0 / maxDim,
+                centerOffset: center,
+              };
+              this.cache.set(url, cached);
+              finish(cached);
+            } catch (error) {
+              // 单个粒子包结构异常只跳过该特效，不向战斗帧继续冒泡。
+              console.warn('[OriginalFxProPlayer] 特效资源解析失败，已跳过该粒子：', url, error);
+              finish(null);
+            }
+          },
+          undefined,
+          () => {
+            // 缺失/404/解析失败：静默降级为无此烘焙粒子，保留其余程序化特效与战斗流程。
+            finish(null);
+          },
+        );
+      } catch (error) {
+        // 某些运行环境会在发起加载时同步抛错（离线/相对地址/缓存层异常），同样按缺席处理。
+        console.warn('[OriginalFxProPlayer] 特效资源加载启动失败，已跳过该粒子：', url, error);
+        finish(null);
+      }
     });
-    this.inflight.set(url, promise);
+    if (!settled) this.inflight.set(url, promise);
     return promise;
   }
 
@@ -327,20 +382,29 @@ export class OriginalFxProPlayer {
       entry.hdrBoost * 0.9,
       entry.flowSpeed,
     );
-    // 2. 目标区域原版 Pro 级终结爆发特效（旗舰大招强化尺度与 HDR 辉光）
+    // 2. 目标区域原版 Pro 级终结爆发特效（优先命中核心武将专属 P0 签名 GLB，仍套用现代色板与 HDR 辉光）
+    const sigKey = HERO_SIGNATURE_BINDINGS[profile.templateId];
+    const sigEntry = sigKey ? MANIFEST.heroSignatures?.[sigKey] : undefined;
+    const impactUrl = sigEntry?.glbUrl ?? entry.impactGlbUrl;
+    const impactYOffset = sigEntry?.yOffset ?? entry.yOffset;
+    const impactRadius = (sigEntry?.targetRadius ?? entry.targetRadius) * qualityScale * 1.18;
+    const impactDuration = Math.min(Math.max(sigEntry?.durationSec ?? entry.impactDurationSec, 0.95), 1.65);
+    const impactHdr = (sigEntry?.hdrBoost ?? entry.hdrBoost) * 1.15;
+    const impactFlow = sigEntry?.flowSpeed ?? entry.flowSpeed;
+
     this.spawnByUrl(
-      entry.impactGlbUrl,
+      impactUrl,
       profile.outerHex,
       profile.hotHex,
       centerX,
-      centerY + entry.yOffset,
+      centerY + impactYOffset,
       centerZ,
       rotY,
-      entry.targetRadius * qualityScale * 1.18,
-      Math.min(Math.max(entry.impactDurationSec, 0.95), 1.65),
+      impactRadius,
+      impactDuration,
       0.16,
-      entry.hdrBoost * 1.15,
-      entry.flowSpeed,
+      impactHdr,
+      impactFlow,
     );
   }
 
