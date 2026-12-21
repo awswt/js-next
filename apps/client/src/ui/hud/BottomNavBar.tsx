@@ -195,7 +195,7 @@ export function BottomNavBar({
               disabled={collecting}
               aria-busy={collecting || undefined}
               data-testid="hud-collect-all"
-              className={`absolute bottom-full right-0 mb-2 inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full bg-ink-900/72 px-3 text-[12px] font-semibold text-gold-100 shadow-[0_8px_24px_rgba(5,12,25,0.32)] backdrop-blur-lg transition-[background-color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-ink-800/82 active:opacity-75 disabled:cursor-wait disabled:opacity-65 motion-reduce:transition-none motion-reduce:active:opacity-100 ${FOCUS_RING}`}
+              className={`absolute bottom-full right-[68px] mb-2 inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full bg-ink-900/72 px-3 text-[12px] font-semibold text-gold-100 shadow-[0_8px_24px_rgba(5,12,25,0.32)] backdrop-blur-lg transition-[background-color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-ink-800/82 active:opacity-75 disabled:cursor-wait disabled:opacity-65 motion-reduce:transition-none motion-reduce:active:opacity-100 ${FOCUS_RING}`}
             >
               {collecting ? (
                 <LoaderCircle
