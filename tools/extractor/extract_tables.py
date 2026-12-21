@@ -793,7 +793,11 @@ def build_items(src: dict[str, list[dict[str, Any]]], report: dict[str, Any]) ->
         aid = _int(r.get("id"), 0)
         if aid <= 0:
             continue
-        name = _clip(r.get("name"), 32, f"饰品{aid}")
+        raw_name = str(r.get("name") or "").strip()
+        icon_id = _int(r.get("icon"), 0)
+        if not raw_name or icon_id <= 0 or icon_id == 16:
+            continue
+        name = _clip(raw_name, 32, f"饰品{aid}")
         rows.append(
             ItemRow(
                 id=f"equip_acc_{aid}",
@@ -805,7 +809,7 @@ def build_items(src: dict[str, list[dict[str, Any]]], report: dict[str, Any]) ->
                 basePrice=0,
                 stackable=False,
                 enhanceGrowthPct=10.0,
-                icon=f"icon_acc_{_int(r.get('icon'), aid)}",
+                icon=f"icon_acc_{icon_id}",
                 description=_clip(r.get("desc"), 200, name),
             ).model_dump()
         )

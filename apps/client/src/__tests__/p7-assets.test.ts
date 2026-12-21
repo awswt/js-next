@@ -163,8 +163,10 @@ describe('p7-assets 建筑与道具图标解析与优雅降级', () => {
 
     const items = JSON.parse(fs.readFileSync(path.join(SEED_DIR, 'items.json'), 'utf8')) as Array<{
       id: string;
+      name: string;
       icon: string;
     }>;
+    expect(items.some((item) => /^饰品\d+$/.test(item.name))).toBe(false);
     for (const item of items) {
       const fromId = resolveItemIcon(item.id);
       const fromIcon = resolveItemIcon(item.icon);
@@ -175,6 +177,7 @@ describe('p7-assets 建筑与道具图标解析与优雅降级', () => {
 
     expect(resolveItemIcon('equip_main_1').isFallback).toBe(true);
     expect(resolveItemIcon('equip_acc_3').isFallback).toBe(true);
+    expect(resolveItemIcon('equip_acc_7')).toMatchObject({ assetKey: 'item3001', isFallback: true });
     expect(resolveItemIcon('mystery_treasure_chest').assetKey).toBe('item90029');
 
     for (const bad of [-1, 999999, NaN, '', '   ', null, undefined]) {

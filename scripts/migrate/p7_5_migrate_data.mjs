@@ -6,7 +6,7 @@
  *   - 绝不覆盖既有手写/武将绑定条目；
  *   - Skills 以 rawId (skill_<N>) 为唯一主键，先分级过滤怪物/测试/空描述条目并产出
  *     docs/p7-5/skills-classification.csv、skills-denylist.json、p7-skills-absorb-report.md；
- *   - Star Spirits (6 -> 30)、Tech Tree (7 -> 41)、Items (14 -> 78) 幂等迁移。
+ *   - Star Spirits (6 -> 30)、Tech Tree (7 -> 41)、有效 Items (14 -> 62) 幂等迁移。
  * - 二次运行 diff = 0。
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -128,14 +128,19 @@ for (const tc of extTech) {
 }
 const techChanged = saveJsonIfChanged(seedTechPath, seedTech);
 
-// 4) P2-1: Items (14 -> 78) — preserve authentic extracted rarities in item_orig_* namespace (GM BIS selector prefers core items)
+// 4) P2-1: Items (14 -> 62) — preserve authentic extracted rarities, skipping unimplemented placeholder accessories.
 const seedItemsPath = join(SEED_DIR, 'items.json');
-const seedItems = loadJson(seedItemsPath).filter((x) => !/^equip_(?:main|acc)_/.test(x.id));
+const isPlaceholderAccessory = (it) =>
+  /^(?:equip|item_orig)_acc_\d+$/.test(String(it.id || '')) &&
+  (String(it.icon || '').toLowerCase() === 'icon_acc_16' || /^饰品\d+$/.test(String(it.name || '').trim()));
+const seedItems = loadJson(seedItemsPath).filter(
+  (x) => !/^equip_(?:main|acc)_/.test(x.id) && !isPlaceholderAccessory(x),
+);
 const extItems = loadJson(join(EXT_DIR, 'items.json'));
 const itemIds = new Set(seedItems.map((x) => x.id));
 let itemsAdded = 0;
 for (const it of extItems) {
-  if (!it.id) continue;
+  if (!it.id || isPlaceholderAccessory(it)) continue;
   const normalizedId = it.id.replace(/^equip_/, 'item_orig_');
   const adapted = { ...it, id: normalizedId };
   const idx = seedItems.findIndex((x) => x.id === adapted.id);

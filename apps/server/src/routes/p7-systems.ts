@@ -241,7 +241,7 @@ export const p7SystemsRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  // 全量物品与装备图鉴（708 项：seed 核心 + 原版装备 + 原版材料 + 原版道具/符石/玉符）
+  // 全量物品与装备图鉴（692 项：seed 核心 + 有效原版装备 + 原版材料 + 原版道具/符石/玉符）
   app.get('/p7/items-codex', async () => {
     return loadSeedJson<Record<string, unknown>>(ctx.tables.dir, 'p7-items-codex.json');
   });

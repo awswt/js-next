@@ -43,6 +43,9 @@ describe('Batch 3 深度养成去表格化', () => {
     expect(source).toContain('data-testid="p7-gem-disc"');
     expect(source).toContain('socketGem(activeHero.id, selectedSocket, gem.id)');
     expect(source).toContain('socketGem(activeHero.id, selectedSocket, null)');
+    expect(source).toContain('getArtifactIconUrl');
+    expect(source).toContain('computeArtifactAttribSummary');
+    expect(source).toContain('点击右侧神器卡片可查看完整属性');
   });
 
   it('星灵科技使用星轨节点抽屉与轮播检视，不残留 P5Shell 厚框', () => {

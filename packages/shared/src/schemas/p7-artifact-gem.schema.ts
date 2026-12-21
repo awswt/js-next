@@ -534,6 +534,63 @@ function roundStatValue(stat: StatKey, value: number): number {
   return Math.round(value * 10000) / 10000;
 }
 
+export interface P7ArtifactAttribSummary {
+  flatBonuses: StatBonus[];
+  dmgBonus: number;
+  dmgReduction: number;
+  specialTags: string[];
+}
+
+/** 计算单件神器在指定阶位与等级已解锁的累计词条，供权威结算与图鉴预览共用。 */
+export function computeArtifactAttribSummary(
+  template: P7ArtifactTemplate,
+  tier: P7ArtifactForgeTier,
+  level: number,
+): P7ArtifactAttribSummary {
+  const flat = new Map<StatKey, number>();
+  let dmgBonus = 0;
+  let dmgReduction = 0;
+  const specialTags: string[] = [];
+  const tagSet = new Set<string>();
+
+  const addParam = (param: P7ArtifactForgeTier['attribParams'][number]) => {
+    for (const bonus of param.bonuses) {
+      if (Number.isFinite(bonus.value) && bonus.value !== 0) {
+        flat.set(bonus.stat, (flat.get(bonus.stat) ?? 0) + bonus.value);
+      }
+    }
+    dmgBonus += param.dmgBonus;
+    dmgReduction += param.dmgReduction;
+    if (param.specialTag && !tagSet.has(param.specialTag)) {
+      tagSet.add(param.specialTag);
+      specialTags.push(param.specialTag);
+    }
+  };
+
+  if (tier.forgeLevel === 1) {
+    for (const param of template.baseTier.attribParams) {
+      addParam(param);
+    }
+  }
+
+  const effectiveLevel = Math.min(tier.maxLevel, Math.max(1, Math.floor(level)));
+  for (const param of tier.attribParams) {
+    if (param.level <= effectiveLevel) {
+      addParam(param);
+    }
+  }
+
+  return {
+    flatBonuses: STAT_KEYS.map((stat) => ({
+      stat,
+      value: flat.get(stat) ?? 0,
+    })).filter((bonus) => bonus.value > 0),
+    dmgBonus,
+    dmgReduction,
+    specialTags,
+  };
+}
+
 /**
  * 纯函数聚合计算单个武将从 神器 + 宝石(含套装) + 符文(含共鸣) 获得的全部属性加成。
  * 可直接在服务端 `player-modifiers.ts::computeHeroStatsForRow` 合并后接入。
@@ -571,28 +628,14 @@ export function computeArtifactGemRuneBonuses(
     if (tmpl) {
       const tier =
         input.artifact.forgeTier >= 1 && tmpl.forgedTier ? tmpl.forgedTier : tmpl.baseTier;
-      const effLevel = Math.min(tier.maxLevel, Math.max(1, Math.floor(input.artifact.level)));
-      // 若已进阶极品，保留基础满阶底蕴并按极品等级解锁高阶词条
-      if (tier.forgeLevel === 1) {
-        for (const p of tmpl.baseTier.attribParams) {
-          addFlat(p.bonuses);
-          dmgBonus += p.dmgBonus;
-          dmgReduction += p.dmgReduction;
-          if (p.specialTag && !tagSet.has(p.specialTag)) {
-            tagSet.add(p.specialTag);
-            specialTags.push(p.specialTag);
-          }
-        }
-      }
-      for (const p of tier.attribParams) {
-        if (p.level <= effLevel) {
-          addFlat(p.bonuses);
-          dmgBonus += p.dmgBonus;
-          dmgReduction += p.dmgReduction;
-          if (p.specialTag && !tagSet.has(p.specialTag)) {
-            tagSet.add(p.specialTag);
-            specialTags.push(p.specialTag);
-          }
+      const summary = computeArtifactAttribSummary(tmpl, tier, input.artifact.level);
+      addFlat(summary.flatBonuses);
+      dmgBonus += summary.dmgBonus;
+      dmgReduction += summary.dmgReduction;
+      for (const tag of summary.specialTags) {
+        if (!tagSet.has(tag)) {
+          tagSet.add(tag);
+          specialTags.push(tag);
         }
       }
     }

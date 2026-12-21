@@ -252,18 +252,69 @@ export const P7_ITEM_IDS = [
 
 const ITEM_ID_SET = new Set<number>(P7_ITEM_IDS);
 
-/** seed/items.json 全量 14 件核心道具与 icon_* 键精确映射 */
-const ITEM_EXACT_MAP: Readonly<Record<string, number>> = {
-  item_weapon_qinglong: 519,
-  icon_item_weapon_qinglong: 519,
-  item_weapon_zhangba: 90036,
-  icon_item_weapon_zhangba: 90036,
-  item_weapon_liangyin: 8,
-  icon_item_weapon_liangyin: 8,
-  item_weapon_fangtian: 527,
-  icon_item_weapon_fangtian: 527,
-  item_armor_xuanwu: 524,
-  icon_item_armor_xuanwu: 524,
+/**
+ * 208 个从原版 Unity 贴图按分类真实提取的命名道具图标键（对应 public/assets/p7/items/<key>.webp）：
+ * - 90 张原版符石：rune1..rune90
+ * - 28 张原版宝石：baoshi2_1..baoshi5_7
+ * - 16 张原版护符：hufu2_1..hufu5_4
+ * - 36 张原版锻造材料：weapon_material/soul/gem + armor_material/soul/gem
+ * - 38 张原版基础道具与资源（对应 treasure_types）
+ */
+const AUTHENTIC_NAMED_ITEM_KEYS: readonly string[] = [
+  ...Array.from({ length: 90 }, (_, i) => `rune${i + 1}`),
+  ...[2, 3, 4, 5].flatMap((tier) => [1, 2, 3, 4, 5, 6, 7].map((t) => `baoshi${tier}_${t}`)),
+  ...[2, 3, 4, 5].flatMap((q) => [1, 2, 3, 4].map((s) => `hufu${q}_${s}`)),
+  'weapon_material_1', 'weapon_material2', 'weapon_material3', 'weapon_material4', 'weapon_material5', 'weapon_material6',
+  'weapon_soul_1', 'weapon_soul2', 'weapon_soul3', 'weapon_soul4', 'weapon_soul5', 'weapon_soul6',
+  'weapon_gem_1', 'weapon_gem2', 'weapon_gem3', 'weapon_gem4', 'weapon_gem5', 'weapon_gem6',
+  'armor_material2', 'armor_material3', 'armor_material4', 'armor_material5', 'armor_material6', 'armor_material7',
+  'armor_soul_1', 'armor_soul2', 'armor_soul3', 'armor_soul4', 'armor_soul5', 'armor_soul6',
+  'armor_gem2', 'armor_gem3', 'armor_gem4', 'armor_gem5', 'armor_gem6', 'armor_gem7',
+  'amulet', 'building_material', 'dark_iron', 'diamond', 'enchant_pick', 'enchant_stone',
+  'energy', 'formation_set', 'fruit1', 'fruit2', 'fruit3', 'fruit4', 'fruit5',
+  'gem', 'gem_essence', 'gem_shard',
+  'generalsoul_blue', 'generalsoul_orange', 'generalsoul_purple', 'generalsoul_red',
+  'glass', 'guild_contribution', 'guild_exp', 'hero_token', 'high_stone', 'iron', 'jade',
+  'ladder_gift', 'nation_contribution', 'nation_reputation', 'nation_resource',
+  'reforge', 'relic', 'spirit_food', 'spirit_skill_money', 'stamina', 'stone', 'tech_book',
+];
+
+const AUTHENTIC_NAMED_ITEM_SET = new Set<string>(AUTHENTIC_NAMED_ITEM_KEYS);
+
+/** 原版 equipment_mains (id 1..24) 精确 icon 序列 */
+const EQUIP_MAIN_EXACT_ICONS: readonly number[] = [
+  519, 521, 523, 525, 527, 529, 531, 533, 535, 537,
+  520, 522, 524, 526, 528, 530, 532, 534, 536, 538,
+  539, 541, 540, 542,
+];
+
+/** 原版 equipment_accessorys：真实装备的 icon 序列，未实装占位行保持 null */
+const EQUIP_ACC_EXACT_ICONS: readonly (number | null)[] = [
+  3001, 3002, 3003, 3004, 3005, 3006, null, null, null, null,
+  2001, 2002, 2003, 2004, 2005, 2006, null, null, null, null,
+  3101, 3102, 3103, 3104, 3105, 3106, null, null, null, null,
+  2101, 2102, 2103, 2104, 2105, 2106, null, null, null, null,
+];
+
+/**
+ * seed/items.json 全量 14 件重制版核心道具与 48 件有效原版装备精确映射。
+ * 核心装备不是原版 equipment_mains 条目，贴图统一选用未被物品图鉴占用的原版
+ * 武器/铠甲/坐骑/神器贴图，避免与同图鉴内的原版条目撞图：
+ *   青龙偃月刀 item16、丈八蛇矛 item17、龙胆亮银枪 item90036（同名神器龙胆银枪）、
+ *   方天画戟 item90099、玄武宝甲 item103、藤甲 item101、玉佩 item90026、
+ *   护心镜 item90030、赤兔马 item90035（原版战神驹即吕布赤兔）、的卢马 item90053。
+ */
+const ITEM_EXACT_MAP: Readonly<Record<string, number | string>> = {
+  item_weapon_qinglong: 16,
+  icon_item_weapon_qinglong: 16,
+  item_weapon_zhangba: 17,
+  icon_item_weapon_zhangba: 17,
+  item_weapon_liangyin: 90036,
+  icon_item_weapon_liangyin: 90036,
+  item_weapon_fangtian: 90099,
+  icon_item_weapon_fangtian: 90099,
+  item_armor_xuanwu: 103,
+  icon_item_armor_xuanwu: 103,
   item_armor_tengjia: 101,
   icon_item_armor_tengjia: 101,
   item_accessory_yupei: 90026,
@@ -274,14 +325,14 @@ const ITEM_EXACT_MAP: Readonly<Record<string, number>> = {
   icon_item_mount_chitu: 90035,
   item_mount_dilu: 90053,
   icon_item_mount_dilu: 90053,
-  item_mat_xuantie: 2102,
-  icon_item_mat_xuantie: 2102,
-  item_mat_xingchen: 2104,
-  icon_item_mat_xingchen: 2104,
-  item_consumable_stamina: 90068,
-  icon_item_consumable_stamina: 90068,
-  item_treasure_mibao: 90029,
-  icon_item_treasure_mibao: 90029,
+  item_mat_xuantie: 'dark_iron',
+  icon_item_mat_xuantie: 'dark_iron',
+  item_mat_xingchen: 'high_stone',
+  icon_item_mat_xingchen: 'high_stone',
+  item_consumable_stamina: 'spirit_food',
+  icon_item_consumable_stamina: 'spirit_food',
+  item_treasure_mibao: 'ladder_gift',
+  icon_item_treasure_mibao: 'ladder_gift',
   // Phase 7.5 迁移的 64 件原版装备（item_orig_* 命名空间精确映射）
   item_orig_main_1: 519,
   item_orig_main_2: 521,
@@ -313,40 +364,24 @@ const ITEM_EXACT_MAP: Readonly<Record<string, number>> = {
   item_orig_acc_4: 3004,
   item_orig_acc_5: 3005,
   item_orig_acc_6: 3006,
-  item_orig_acc_7: 16,
-  item_orig_acc_8: 16,
-  item_orig_acc_9: 16,
-  item_orig_acc_10: 16,
   item_orig_acc_11: 2001,
   item_orig_acc_12: 2002,
   item_orig_acc_13: 2003,
   item_orig_acc_14: 2004,
   item_orig_acc_15: 2005,
   item_orig_acc_16: 2006,
-  item_orig_acc_17: 16,
-  item_orig_acc_18: 16,
-  item_orig_acc_19: 16,
-  item_orig_acc_20: 16,
   item_orig_acc_21: 3101,
   item_orig_acc_22: 3102,
   item_orig_acc_23: 3103,
   item_orig_acc_24: 3104,
   item_orig_acc_25: 3105,
   item_orig_acc_26: 3106,
-  item_orig_acc_27: 16,
-  item_orig_acc_28: 16,
-  item_orig_acc_29: 16,
-  item_orig_acc_30: 16,
   item_orig_acc_31: 2101,
   item_orig_acc_32: 2102,
   item_orig_acc_33: 2103,
   item_orig_acc_34: 2104,
   item_orig_acc_35: 2105,
   item_orig_acc_36: 2106,
-  item_orig_acc_37: 16,
-  item_orig_acc_38: 16,
-  item_orig_acc_39: 16,
-  item_orig_acc_40: 16,
 };
 
 export const DEFAULT_ITEM_ID = 0;
@@ -627,7 +662,12 @@ export function resolveItemIcon(itemId: string | number | null | undefined): P7A
   const lower = raw.toLowerCase().replace(/\.webp$/i, '');
   const exact = ITEM_EXACT_MAP[lower];
   if (exact !== undefined) {
-    return buildResolution('items', `item${exact}`, false);
+    const assetKey = typeof exact === 'number' ? `item${exact}` : exact;
+    return buildResolution('items', assetKey, false);
+  }
+
+  if (AUTHENTIC_NAMED_ITEM_SET.has(lower)) {
+    return buildResolution('items', lower, false);
   }
 
   const numMatch = /^(?:icon_)?(?:(?:item|acc)_?)?(\d+)$/.exec(lower);
@@ -638,11 +678,12 @@ export function resolveItemIcon(itemId: string | number | null | undefined): P7A
     }
   }
 
-  // 原版提取装备 ID（equip_main_<n> / equip_acc_<n>）与语义分类优雅降级
+  // 原版提取装备 ID（equip_main_<n> / equip_acc_<n>）按原表精确 icon 序列查表
   const equipMainMatch = /^equip_main_(\d+)$/.exec(lower);
   if (equipMainMatch && equipMainMatch[1]) {
     const eid = Number.parseInt(equipMainMatch[1], 10);
-    const candidate = 519 + ((Math.max(1, eid) - 1) % 24);
+    const idx = (Math.max(1, eid) - 1) % EQUIP_MAIN_EXACT_ICONS.length;
+    const candidate = EQUIP_MAIN_EXACT_ICONS[idx] ?? 519;
     if (ITEM_ID_SET.has(candidate)) {
       return buildResolution('items', `item${candidate}`, true);
     }
@@ -650,9 +691,12 @@ export function resolveItemIcon(itemId: string | number | null | undefined): P7A
   const equipAccMatch = /^equip_acc_(\d+)$/.exec(lower);
   if (equipAccMatch && equipAccMatch[1]) {
     const aid = Number.parseInt(equipAccMatch[1], 10);
-    const accPool = [2001, 2002, 2003, 2004, 2005, 2006, 2101, 2102, 2103, 3001, 3002, 3003];
-    const picked = accPool[(Math.max(1, aid) - 1) % accPool.length] ?? 2001;
-    return buildResolution('items', `item${picked}`, true);
+    const idx = (Math.max(1, aid) - 1) % EQUIP_ACC_EXACT_ICONS.length;
+    const picked = EQUIP_ACC_EXACT_ICONS[idx];
+    if (picked !== null && picked !== undefined) {
+      return buildResolution('items', `item${picked}`, true);
+    }
+    return buildResolution('items', 'item3001', true);
   }
 
   if (lower.includes('weapon') || lower.includes('sword') || lower.includes('blade')) {
@@ -686,6 +730,27 @@ export function resolveItemIcon(itemId: string | number | null | undefined): P7A
  */
 export function getItemIconUrl(itemId: string | number | null | undefined): string {
   return resolveItemIcon(itemId).url;
+}
+
+/**
+ * 原版神器图标解析：artifact_forge_info.icon 与道具贴图包编号严格满足 item = icon / 2。
+ * 例：龙胆银枪 icon=180072 -> item90036（长枪），焦尾七弦琴 180024 -> item90012。
+ */
+export function resolveArtifactIcon(
+  artifactIcon: string | number | null | undefined,
+): P7AssetResolution {
+  const numeric =
+    typeof artifactIcon === 'number'
+      ? artifactIcon
+      : Number.parseInt(String(artifactIcon ?? '').trim(), 10);
+  if (Number.isInteger(numeric) && numeric > 0 && numeric % 2 === 0) {
+    return buildResolution('items', `item${numeric / 2}`, false);
+  }
+  return resolveItemIcon(artifactIcon);
+}
+
+export function getArtifactIconUrl(artifactIcon: string | number | null | undefined): string {
+  return resolveArtifactIcon(artifactIcon).url;
 }
 
 /**

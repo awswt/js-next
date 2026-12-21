@@ -181,7 +181,8 @@ describe('Phase 7.5 权威路由（科举、性别、秘境与 Wave 5 配置）'
     const codexRes = await app.inject({ method: 'GET', url: '/api/v1/p7/items-codex' });
     expect(codexRes.statusCode).toBe(200);
     const codex = JSON.parse(codexRes.body) as { summary: { total: number }; items: Array<{ id: string; name: string }> };
-    expect(codex.summary.total).toBeGreaterThanOrEqual(700);
+    expect(codex.summary.total).toBeGreaterThanOrEqual(690);
+    expect(codex.items.some((item) => /^饰品\d+$/.test(item.name))).toBe(false);
     expect(codex.items.find((i) => i.id === 'item_mat_xuantie')?.name).toBe('玄铁');
   });
 });

@@ -6,7 +6,8 @@ import { TableFileSchemas } from '../index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SEED_DIR = resolve(here, '../../../../data/tables/seed');
-const loadSeed = (file: string) => JSON.parse(readFileSync(resolve(SEED_DIR, file), 'utf-8')) as Array<{ id: string }>;
+const loadSeed = (file: string) =>
+  JSON.parse(readFileSync(resolve(SEED_DIR, file), 'utf-8')) as Array<{ id: string; name?: string }>;
 
 describe('Phase 7.5 迁移数据主键唯一性与 schema 回归', () => {
   it('skills.json 扩量后 >= 3000 条、主键 100% 唯一且全部通过 TableFileSchemas.skills', () => {
@@ -30,7 +31,8 @@ describe('Phase 7.5 迁移数据主键唯一性与 schema 回归', () => {
     expect(TableFileSchemas.techTree.safeParse(techs).success).toBe(true);
 
     const items = loadSeed('items.json');
-    expect(items.length).toBeGreaterThanOrEqual(75);
+    expect(items.length).toBeGreaterThanOrEqual(60);
+    expect(items.some((item) => /^饰品\d+$/.test(item.name ?? ''))).toBe(false);
     expect(new Set(items.map((x) => x.id)).size).toBe(items.length);
     expect(TableFileSchemas.items.safeParse(items).success).toBe(true);
   });

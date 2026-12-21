@@ -2,9 +2,12 @@
 import { ArrowLeft, ChevronLeft, ChevronRight, Gem, Shield, Sparkles, Swords, X } from 'lucide-react';
 import type { HeroState, Quality, StatKey } from '@js/shared';
 import {
+  computeArtifactAttribSummary,
   doesHeroSatisfyGemSuit,
   gemSuitColorPoints,
   type P7ArtifactInstance,
+  type P7ArtifactAttribSummary,
+  type P7ArtifactTemplate,
   type P7CatalogResponse,
   type P7GemInstance,
   type P7GemSuit,
@@ -13,6 +16,7 @@ import {
 } from '@js/shared';
 import { getHeroAvatarUrl, getHeroCatalogEntry, getFactionTheme } from '../../../assets/hero-visuals';
 import { formatNumber } from '../../../lib/format';
+import { getArtifactIconUrl } from '../../../lib/p7-assets';
 import { p7ArtifactGemApi } from '../../../net/p7-artifact-gem-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
@@ -95,6 +99,41 @@ function formatStatVal(stat: StatKey, val: number): string {
   return `+${formatNumber(val)}`;
 }
 
+function ArtifactAttribBlock({
+  title,
+  summary,
+}: {
+  title: string;
+  summary: P7ArtifactAttribSummary;
+}) {
+  const hasValue =
+    summary.flatBonuses.length > 0 || summary.dmgBonus > 0 || summary.dmgReduction > 0;
+  return (
+    <div className="rounded-lg border border-[#ecd9ad]/15 bg-white/[0.035] p-2">
+      <div className="text-[12px] font-semibold text-[#e8c982]">{title}</div>
+      <div className="tabular mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[12px] text-[#f8f5ec]">
+        {summary.flatBonuses.map((bonus) => (
+          <span key={bonus.stat}>
+            {STAT_NAMES[bonus.stat]} {formatStatVal(bonus.stat, bonus.value)}
+          </span>
+        ))}
+        {summary.dmgBonus > 0 ? (
+          <span className="text-[#e8c982]">增伤 +{(summary.dmgBonus * 100).toFixed(1)}%</span>
+        ) : null}
+        {summary.dmgReduction > 0 ? (
+          <span className="text-[#5ec4b6]">免伤 +{(summary.dmgReduction * 100).toFixed(1)}%</span>
+        ) : null}
+        {!hasValue ? <span className="text-[#96a4bd]">暂无属性</span> : null}
+      </div>
+      {summary.specialTags.length > 0 ? (
+        <div className="mt-1 text-[12px] text-[#5ec4b6]">
+          秘纹：{summary.specialTags.join(' · ')}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function HeroChipAvatar({ hero }: { hero: HeroState }) {
   const [failed, setFailed] = useState(false);
   const url = failed ? null : getHeroAvatarUrl(hero.templateId);
@@ -145,6 +184,7 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
   const [artMode, setArtMode] = useState<ArtifactViewMode>('owned');
   const [artQuality, setArtQuality] = useState<'ALL' | Quality>('ALL');
   const [artPage, setArtPage] = useState(0);
+  const [artifactDetailTemplateId, setArtifactDetailTemplateId] = useState<string | null>(null);
 
   // 宝石子状态
   const [gemMode, setGemMode] = useState<GemViewMode>('socket');
@@ -175,6 +215,18 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
       })
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (!artifactDetailTemplateId) return undefined;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setArtifactDetailTemplateId(null);
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [artifactDetailTemplateId]);
 
   const activeHero = heroes.find((h) => h.id === selectedHeroId) ?? heroes[0] ?? null;
 
@@ -335,6 +387,74 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
       heroArtifact.forgeTier === 0 &&
       heroArtifact.level >= activeArtifactTmpl.forgeRequiredLevel,
   );
+
+  const artifactDetailTemplate = artifactDetailTemplateId
+    ? artTmplById.get(artifactDetailTemplateId) ?? null
+    : null;
+  const artifactDetailOwned =
+    artifactDetailTemplate
+      ? (p7State?.artifacts.find(
+          (artifact) =>
+            artifact.templateId === artifactDetailTemplate.id &&
+            artifact.equippedHeroId === activeHero?.id,
+        ) ??
+        p7State?.artifacts.find((artifact) => artifact.templateId === artifactDetailTemplate.id) ??
+        null)
+      : null;
+  const artifactDetailOwnedTier =
+    artifactDetailTemplate && artifactDetailOwned
+      ? artifactDetailOwned.forgeTier >= 1 && artifactDetailTemplate.forgedTier
+        ? artifactDetailTemplate.forgedTier
+        : artifactDetailTemplate.baseTier
+      : null;
+  const artifactDetailSummaries =
+    artifactDetailTemplate && artifactDetailOwnedTier && artifactDetailOwned
+      ? {
+          current: computeArtifactAttribSummary(
+            artifactDetailTemplate,
+            artifactDetailOwnedTier,
+            artifactDetailOwned.level,
+          ),
+          baseFirst: computeArtifactAttribSummary(
+            artifactDetailTemplate,
+            artifactDetailTemplate.baseTier,
+            1,
+          ),
+          baseMax: computeArtifactAttribSummary(
+            artifactDetailTemplate,
+            artifactDetailTemplate.baseTier,
+            artifactDetailTemplate.baseTier.maxLevel,
+          ),
+          forgedMax: artifactDetailTemplate.forgedTier
+            ? computeArtifactAttribSummary(
+                artifactDetailTemplate,
+                artifactDetailTemplate.forgedTier,
+                artifactDetailTemplate.forgedTier.maxLevel,
+              )
+            : null,
+        }
+      : artifactDetailTemplate
+        ? {
+            current: null,
+            baseFirst: computeArtifactAttribSummary(
+              artifactDetailTemplate,
+              artifactDetailTemplate.baseTier,
+              1,
+            ),
+            baseMax: computeArtifactAttribSummary(
+              artifactDetailTemplate,
+              artifactDetailTemplate.baseTier,
+              artifactDetailTemplate.baseTier.maxLevel,
+            ),
+            forgedMax: artifactDetailTemplate.forgedTier
+              ? computeArtifactAttribSummary(
+                  artifactDetailTemplate,
+                  artifactDetailTemplate.forgedTier,
+                  artifactDetailTemplate.forgedTier.maxLevel,
+                )
+              : null,
+          }
+        : null;
 
   const selectedSocketGem = heroGemsBySocket.get(selectedSocket) ?? null;
   const selectedRuneInSlot = heroRunesBySlot.get(selectedRuneSlot) ?? null;
@@ -606,6 +726,7 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                   <Sparkles size={20} className="text-[#e8c982]/75" aria-hidden="true" />
                   <span>当前武将尚未佩戴神器</span>
                   <span className="text-[#e8c982]">请在右侧铸造或选择已有神器佩戴</span>
+                  <span className="text-[#5ec4b6]">点击右侧神器卡片可查看完整属性</span>
                 </div>
               )}
             </div>
@@ -1034,19 +1155,32 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                         isEquippedHere ? 'ring-1 ring-[#5ec4b6]' : ''
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className={`truncate text-[13px] font-semibold ${QUALITY_ACCENT[tier.quality].text}`}>
-                            {tier.name}
+                      <button
+                        type="button"
+                        onClick={() => setArtifactDetailTemplateId(tmpl.id)}
+                        aria-label={`查看${tier.name}属性`}
+                        className={`flex min-h-[44px] w-full min-w-0 items-center gap-1.5 rounded-md p-0 text-left ${FOCUS_RING}`}
+                      >
+                        <img
+                          src={getArtifactIconUrl(tier.icon || tmpl.icon)}
+                          alt=""
+                          draggable={false}
+                          className="h-10 w-10 shrink-0 rounded-lg border border-[#ecd9ad]/20 bg-ink-950/45 object-contain"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center justify-between gap-1">
+                            <span className={`truncate text-[13px] font-semibold ${QUALITY_ACCENT[tier.quality].text}`}>
+                              {tier.name}
+                            </span>
+                            <span className="tabular shrink-0 text-[12px] text-[#e8c982]">Lv.{inst.level}</span>
                           </span>
-                          <span className="tabular shrink-0 text-[12px] text-[#e8c982]">Lv.{inst.level}</span>
-                        </div>
-                        <div className="truncate text-[12px] text-[#d5dceb]/75">
-                          {inst.equippedHeroId
-                            ? heroes.find((h) => h.id === inst.equippedHeroId)?.name ?? '已佩戴'
-                            : '闲置'}
-                        </div>
-                      </div>
+                          <span className="block truncate text-[12px] text-[#d5dceb]/75">
+                            {inst.equippedHeroId
+                              ? heroes.find((h) => h.id === inst.equippedHeroId)?.name ?? '已佩戴'
+                              : '闲置'}
+                          </span>
+                        </span>
+                      </button>
                       <button
                         type="button"
                         disabled={busy !== null || !activeHero || isEquippedHere}
@@ -1071,14 +1205,27 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                 const tmpl = entry as P7CatalogResponse['artifacts']['templates'][number];
                 return (
                   <div key={tmpl.id} className="flex flex-col justify-between rounded-lg bg-white/[0.04] p-2">
-                    <div className="min-w-0">
-                      <div className={`truncate text-[13px] font-semibold ${QUALITY_ACCENT[tmpl.quality].text}`}>
-                        {tmpl.name}
-                      </div>
-                      <div className="tabular truncate text-[12px] text-[#d5dceb]/80">
-                        铜 {formatNumber(tmpl.unlockCost.copper)} · 灵 {formatNumber(tmpl.unlockCost.spirit)}
-                      </div>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setArtifactDetailTemplateId(tmpl.id)}
+                      aria-label={`查看${tmpl.name}属性`}
+                      className={`flex min-h-[44px] w-full min-w-0 items-center gap-1.5 rounded-md p-0 text-left ${FOCUS_RING}`}
+                    >
+                      <img
+                        src={getArtifactIconUrl(tmpl.baseTier.icon || tmpl.icon)}
+                        alt=""
+                        draggable={false}
+                        className="h-10 w-10 shrink-0 rounded-lg border border-[#ecd9ad]/20 bg-ink-950/45 object-contain"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className={`block truncate text-[13px] font-semibold ${QUALITY_ACCENT[tmpl.quality].text}`}>
+                          {tmpl.name}
+                        </span>
+                        <span className="tabular block truncate text-[12px] text-[#d5dceb]/80">
+                          铜 {formatNumber(tmpl.unlockCost.copper)} · 灵 {formatNumber(tmpl.unlockCost.spirit)}
+                        </span>
+                      </span>
+                    </button>
                     <button
                       type="button"
                       disabled={busy !== null}
@@ -1322,7 +1469,7 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
             {tab === 'artifact' ? (
               <>
                 <span className="text-[12px] text-[#d5dceb]/80">
-                  {artMode === 'owned' ? '点击佩戴至当前选中武将' : '消耗铜钱与灵玉铸造神兵'}
+                  {artMode === 'owned' ? '点卡片看属性 · 佩戴至当前武将' : '点卡片看属性 · 铸造消耗铜钱与灵玉'}
                 </span>
                 <div className="tabular flex items-center gap-1.5 text-[13px]">
                   <button
@@ -1492,6 +1639,92 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
           </footer>
         </section>
       </main>
+
+      {artifactDetailTemplate && artifactDetailSummaries ? (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-ink-950/72 p-3 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setArtifactDetailTemplateId(null);
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${artifactDetailTemplate.name}属性`}
+            className="game-panel relative flex max-h-[calc(100dvh-24px)] min-h-0 w-full max-w-[720px] flex-col overflow-hidden rounded-2xl"
+          >
+            <header className="flex shrink-0 items-start gap-3 border-b border-[#ecd9ad]/18 px-3 py-2.5">
+              <img
+                src={getArtifactIconUrl(artifactDetailTemplate.baseTier.icon || artifactDetailTemplate.icon)}
+                alt=""
+                draggable={false}
+                className="h-16 w-16 shrink-0 rounded-xl border border-[#ecd9ad]/30 bg-ink-950/50 object-contain"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className={`font-display text-[18px] font-semibold ${QUALITY_ACCENT[artifactDetailTemplate.quality].text}`}>
+                    {artifactDetailTemplate.name}
+                  </h3>
+                  <span className="rounded-full border border-[#ecd9ad]/25 bg-white/[0.05] px-2 py-0.5 text-[12px] text-[#d5dceb]">
+                    {QUALITY_ACCENT[artifactDetailTemplate.quality].label}品
+                  </span>
+                  <span className="text-[12px] text-[#5ec4b6]">
+                    {artifactDetailOwned
+                      ? `${artifactDetailOwned.equippedHeroId ? '装备中' : '已持有'} · Lv.${artifactDetailOwned.level}`
+                      : '图鉴预览'}
+                  </span>
+                </div>
+                <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-[#d5dceb]/80">
+                  {artifactDetailTemplate.description}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setArtifactDetailTemplateId(null)}
+                aria-label="关闭神器属性"
+                title="关闭神器属性"
+                className={`inline-flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-md border border-[#ecd9ad]/35 bg-white/[0.04] text-[#fcf0cf] hover:bg-white/[0.1] ${FOCUS_RING}`}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </header>
+            <div className="thin-scroll min-h-0 flex-1 overflow-y-auto p-3">
+              {artifactDetailSummaries.current ? (
+                <div className="mb-2">
+                  <ArtifactAttribBlock
+                    title={`当前 ${artifactDetailOwnedTier?.name ?? artifactDetailTemplate.name} · Lv.${artifactDetailOwned?.level ?? 1}`}
+                    summary={artifactDetailSummaries.current}
+                  />
+                </div>
+              ) : null}
+              <div className="grid gap-2 sm:grid-cols-2">
+                <ArtifactAttribBlock
+                  title="普通形态 · Lv.1"
+                  summary={artifactDetailSummaries.baseFirst}
+                />
+                <ArtifactAttribBlock
+                  title={`普通形态 · 满级 Lv.${artifactDetailTemplate.baseTier.maxLevel}`}
+                  summary={artifactDetailSummaries.baseMax}
+                />
+                {artifactDetailTemplate.forgedTier && artifactDetailSummaries.forgedMax ? (
+                  <div className="sm:col-span-2">
+                    <ArtifactAttribBlock
+                      title={`极阶 · ${artifactDetailTemplate.forgedTier.name} · 满级 Lv.${artifactDetailTemplate.forgedTier.maxLevel}`}
+                      summary={artifactDetailSummaries.forgedMax}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            </div>
+            <footer className="flex min-h-[40px] shrink-0 items-center justify-between gap-2 border-t border-[#ecd9ad]/18 px-3 py-1.5 text-[12px] text-[#96a4bd]">
+              <span>属性按等级逐级解锁，极阶继承普通满级属性</span>
+              <span>Esc 关闭</span>
+            </footer>
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }

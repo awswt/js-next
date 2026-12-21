@@ -9,6 +9,7 @@ import {
 } from '../index.js';
 import {
   P7TablesDataSchema,
+  computeArtifactAttribSummary,
   computeArtifactGemRuneBonuses,
   doesHeroSatisfyGemSuit,
   mergeP7PercentageModifiers,
@@ -86,6 +87,33 @@ describe('computeArtifactGemRuneBonuses 纯函数聚合计算器', () => {
     expect(b32.powerDelta).toBeGreaterThan(b1.powerDelta);
     expect(bf.powerDelta).toBeGreaterThan(b32.powerDelta);
     expect(bf.specialTags.length).toBeGreaterThan(0);
+  });
+
+  it('图鉴属性预览与服务端神器结算共用同一累计结果', () => {
+    const tmpl = p7Tables.artifacts.templates.find((t) => t.id === 'artifact_28')!;
+    const preview = computeArtifactAttribSummary(tmpl, tmpl.baseTier, 32);
+    const settled = computeArtifactGemRuneBonuses({
+      tables: p7Tables,
+      artifact: {
+        id: 'preview',
+        templateId: tmpl.id,
+        level: 32,
+        forgeTier: 0,
+        equippedHeroId: null,
+      },
+    });
+
+    expect(preview.flatBonuses.map((bonus) => bonus.stat)).toEqual(
+      settled.flatBonuses.map((bonus) => bonus.stat),
+    );
+    for (const bonus of preview.flatBonuses) {
+      expect(bonus.value).toBeCloseTo(
+        settled.flatBonuses.find((settledBonus) => settledBonus.stat === bonus.stat)?.value ?? NaN,
+      );
+    }
+    expect(preview.dmgBonus).toBeCloseTo(settled.percentageBonuses.dmgBonus);
+    expect(preview.dmgReduction).toBeCloseTo(settled.percentageBonuses.dmgReduction);
+    expect(preview.specialTags).toEqual(settled.specialTags);
   });
 
   it('宝石镶嵌、满级全孔加成、套装条件判定与百搭彩石逻辑正确', () => {
