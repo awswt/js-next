@@ -1,51 +1,81 @@
+import { fn } from 'storybook/test';
 import preview from '../../.storybook/preview';
+import { useSocialStore } from '../stores/social-store';
 import { BottomNavBar } from '../ui/hud/BottomNavBar';
-import { seedUi } from './helpers/seed';
+import { midGamePlayerState } from './fixtures/player';
+import { seedPlayer, seedUi } from './helpers/seed';
 import { SkyStage } from './helpers/StoryFrames';
 
+function seedWorldChat() {
+  useSocialStore.setState({
+    messages: [
+      {
+        id: 701,
+        channel: 'world',
+        senderPlayerId: 'p-qinglan',
+        senderName: '青岚',
+        content: '今晚一起挑战通天塔',
+        createdAt: Date.UTC(2026, 11, 20, 9, 30),
+      },
+    ],
+    loaded: true,
+    loading: false,
+    sending: false,
+  });
+}
+
 const meta = preview.meta({
-  title: '主城 HUD/底部导航 BottomNavBar',
+  title: '主城 HUD/非对称底部操作区 BottomNavBar',
   component: BottomNavBar,
   tags: ['autodocs'],
   parameters: {
     docs: {
       description: {
         component:
-          '主城底部四格核心导航：仙城 / 武将 / 征战（鎏金主按钮）/ 灵囊。玩法集合入口已迁移至右侧可收纳侧栏抽屉 GameplayMenuDock。当前激活项由 `ui-store.modalStack` 推导，选中态带鎏金菱形指示与 `aria-current="page"`。',
+          'Batch 1 非对称 HUD：左下为 44px 回正键与世界聊天摘要，右下为武将/布阵/神兵/聚贤四枚圆形快捷键与 64px 鎏金征战主键。底部中轴保持空白，收菜浮标只在 pendingTotal > 0 时出现在征战上方。',
       },
     },
   },
+  args: {
+    pendingTotal: 0,
+    collecting: false,
+    onCollect: fn(),
+  },
   render: (args) => (
     <SkyStage>
-      <div className="absolute inset-0 z-20 flex items-end justify-center p-1.5 sm:p-2.5">
+      <div className="absolute inset-0 z-20 flex items-end p-2 sm:p-3">
         <BottomNavBar {...args} />
       </div>
     </SkyStage>
   ),
 });
 
-export const CapitalActive = meta.story({
-  name: '仙城（默认选中）',
-  beforeEach: () => seedUi({ modalStack: [] }),
+export const CapitalClear = meta.story({
+  name: '主城 · 底部中轴留白',
+  beforeEach: () => {
+    seedPlayer(midGamePlayerState);
+    seedUi();
+    useSocialStore.setState({ messages: [], loaded: true, loading: false, sending: false });
+  },
 });
 
-export const HeroesActive = meta.story({
-  name: '武将面板打开',
-  beforeEach: () => seedUi({ modalStack: [{ id: 'story-hero-stage', type: 'hero-stage' }] }),
-});
-
-export const CampaignActive = meta.story({
-  name: '征战面板打开',
-  beforeEach: () => seedUi({ modalStack: [{ id: 'story-campaign', type: 'campaign' }] }),
-});
-
-export const EquipmentActive = meta.story({
-  name: '灵囊面板打开',
-  beforeEach: () => seedUi({ modalStack: [{ id: 'story-equipment', type: 'equipment' }] }),
+export const PendingCollect = meta.story({
+  name: '有待领取产出 · 征战上方收菜浮标',
+  args: { pendingTotal: 12800 },
+  beforeEach: () => {
+    seedPlayer(midGamePlayerState);
+    seedUi();
+    seedWorldChat();
+  },
 });
 
 export const PhoneLandscape = meta.story({
   name: '手机横屏 844×390',
+  args: { pendingTotal: 8600 },
   globals: { viewport: { value: 'gamePhoneLandscape', isRotated: false } },
-  beforeEach: () => seedUi({ modalStack: [] }),
+  beforeEach: () => {
+    seedPlayer(midGamePlayerState);
+    seedUi();
+    seedWorldChat();
+  },
 });

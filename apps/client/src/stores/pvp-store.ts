@@ -18,6 +18,8 @@ interface PvpStoreState {
   error: string | null;
   /** 最近一次提交的盲选阵容 */
   lastSubmitted: Array<{ slot: number; heroId: string }> | null;
+  /** 面板关闭后忽略迟到的房间 / 结果推送，直到下一次主动开局。 */
+  sessionClosed: boolean;
   joinQueue: () => boolean;
   leaveQueue: () => void;
   createRoom: () => boolean;
@@ -25,6 +27,7 @@ interface PvpStoreState {
   leaveRoom: () => void;
   submitFormation: (formation: Array<{ slot: number; heroId: string }>) => boolean;
   clearResult: () => void;
+  cleanupSession: () => void;
   reset: () => void;
   handleWsMessage: (message: WsServerMessage) => void;
 }
@@ -49,21 +52,39 @@ export const usePvpStore = create<PvpStoreState>()((set, get) => ({
   result: null,
   error: null,
   lastSubmitted: null,
+  sessionClosed: false,
 
   joinQueue: () => {
     if (!requireOnline()) return false;
-    set({ phase: 'searching', error: null, result: null, room: null });
+    set({
+      phase: 'searching',
+      queueStatus: 'QUEUED',
+      searchingCount: 0,
+      error: null,
+      result: null,
+      room: null,
+      lastSubmitted: null,
+      sessionClosed: false,
+    });
     return sendGameMessage({ type: 'pvp:queue:join' });
   },
 
   leaveQueue: () => {
     sendGameMessage({ type: 'pvp:queue:leave' });
-    set({ phase: 'lobby', queueStatus: 'IDLE' });
+    set({ phase: 'lobby', queueStatus: 'IDLE', lastSubmitted: null });
   },
 
   createRoom: () => {
     if (!requireOnline()) return false;
-    set({ error: null, result: null });
+    set({
+      phase: 'lobby',
+      queueStatus: 'IDLE',
+      error: null,
+      result: null,
+      room: null,
+      lastSubmitted: null,
+      sessionClosed: false,
+    });
     return sendGameMessage({ type: 'pvp:room:create' });
   },
 
@@ -71,14 +92,22 @@ export const usePvpStore = create<PvpStoreState>()((set, get) => ({
     const trimmed = code.trim().toUpperCase();
     if (trimmed.length === 0) return false;
     if (!requireOnline()) return false;
-    set({ error: null, result: null });
+    set({
+      phase: 'lobby',
+      queueStatus: 'IDLE',
+      error: null,
+      result: null,
+      room: null,
+      lastSubmitted: null,
+      sessionClosed: false,
+    });
     return sendGameMessage({ type: 'pvp:room:join', roomCode: trimmed });
   },
 
   leaveRoom: () => {
     sendGameMessage({ type: 'pvp:room:leave' });
     const { result } = get();
-    set({ phase: result ? 'result' : 'lobby', room: null, queueStatus: 'IDLE' });
+    set({ phase: result ? 'result' : 'lobby', room: null, queueStatus: 'IDLE', lastSubmitted: null });
   },
 
   submitFormation: (formation) => {
@@ -88,7 +117,29 @@ export const usePvpStore = create<PvpStoreState>()((set, get) => ({
     return ok;
   },
 
-  clearResult: () => set({ result: null, phase: 'lobby' }),
+  clearResult: () =>
+    set({ result: null, room: null, phase: 'lobby', queueStatus: 'IDLE', lastSubmitted: null }),
+
+  cleanupSession: () => {
+    const state = get();
+    set({ sessionClosed: true });
+    if (state.phase === 'searching' || state.queueStatus === 'QUEUED') {
+      state.leaveQueue();
+    } else if (state.phase === 'room' || state.room !== null) {
+      state.leaveRoom();
+    } else if (state.phase === 'result' || state.result !== null) {
+      state.clearResult();
+    }
+    set({
+      phase: 'idle',
+      queueStatus: 'IDLE',
+      room: null,
+      result: null,
+      lastSubmitted: null,
+      error: null,
+      sessionClosed: true,
+    });
+  },
 
   reset: () =>
     set({
@@ -99,9 +150,11 @@ export const usePvpStore = create<PvpStoreState>()((set, get) => ({
       result: null,
       error: null,
       lastSubmitted: null,
+      sessionClosed: false,
     }),
 
   handleWsMessage: (message) => {
+    if (get().sessionClosed) return;
     switch (message.type) {
       case 'pvp:queue:status': {
         const status = message.status;
@@ -125,10 +178,12 @@ export const usePvpStore = create<PvpStoreState>()((set, get) => ({
       }
       case 'pvp:room:update': {
         const room = message.room;
+        const current = get();
         set({
           room,
-          phase: room.phase === 'CLOSED' ? (get().result ? 'result' : 'lobby') : 'room',
+          phase: room.phase === 'CLOSED' ? (current.result ? 'result' : 'lobby') : 'room',
           error: null,
+          ...(current.room?.roomId !== room.roomId ? { lastSubmitted: null } : {}),
         });
         break;
       }
@@ -141,7 +196,7 @@ export const usePvpStore = create<PvpStoreState>()((set, get) => ({
         break;
       }
       case 'pvp:match:result': {
-        set({ result: message.result, room: null, phase: 'result', error: null });
+        set({ result: message.result, room: null, phase: 'result', error: null, lastSubmitted: null });
         break;
       }
       case 'pvp:error': {

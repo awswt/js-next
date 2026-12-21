@@ -54,9 +54,15 @@ export function seedUi(
   patch: Partial<
     Pick<
       ReturnType<typeof useUiStore.getState>,
-      'modalStack' | 'gameplayMenuOpen' | 'toasts' | 'quality' | 'wsStatus'
+      'modalStack' | 'gameplayMenuOpen' | 'worldChatOpen' | 'toasts' | 'quality' | 'wsStatus'
     >
   > = {},
 ): void {
-  useUiStore.setState({ modalStack: [], gameplayMenuOpen: false, toasts: [], ...patch });
+  useUiStore.setState({
+    modalStack: [],
+    gameplayMenuOpen: false,
+    worldChatOpen: false,
+    toasts: [],
+    ...patch,
+  });
 }

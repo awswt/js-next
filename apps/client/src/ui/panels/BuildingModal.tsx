@@ -1,49 +1,45 @@
-import { useEffect, useState } from 'react';
-import {
-  ArrowRight,
-  Clock3,
-  CloudOff,
-  LoaderCircle,
-  Sparkles,
-  Sprout,
-  Trophy,
-} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Clock3, CloudOff, Sprout, Trophy } from 'lucide-react';
 import type { BuildingEffectKind, BuildingType } from '@js/shared';
-import { BUILDING_TYPE_LABELS } from '@js/shared';
+import { BUILDING_TYPE_LABELS, RESOURCE_LABELS } from '@js/shared';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import type { ModalInput } from '../../stores/ui-store';
-import {
-  formatCountdown,
-  formatDurationText,
-  formatNumber,
-} from '../../lib/format';
+import { formatCountdown, formatDurationText, formatNumber } from '../../lib/format';
 import { BUILDING_DESCRIPTIONS, BUILDING_ICONS } from '../lib/building-visuals';
 import { getBuildingIconUrl } from '../../lib/p7-assets';
-import { ModalHeader } from '../components/ModalChrome';
-import { ResourceAmountChips } from '../components/ResourceChips';
-import { FOCUS_RING, TOUCH_TARGET } from '../lib/styles';
+import { FloatingDrawer, SealButton, StatLine } from '../kit';
 
 function hasPositiveAmount(amounts: Record<string, number>): boolean {
   return Object.values(amounts).some((value) => Number.isFinite(value) && value > 0);
+}
+
+function formatAmounts(amounts: Record<string, number>, suffix = ''): string {
+  const values = Object.entries(amounts)
+    .filter(([, value]) => Number.isFinite(value) && value > 0)
+    .map(
+      ([key, value]) =>
+        `${RESOURCE_LABELS[key as keyof typeof RESOURCE_LABELS] ?? key} ${formatNumber(value)}${suffix}`,
+    );
+  return values.length > 0 ? values.join(' · ') : '无';
 }
 
 const BUILDING_EFFECT_META: Record<
   BuildingEffectKind,
   { label: string; format: (value: number) => string }
 > = {
-  MAX_BUILDING_LEVEL: { label: '建筑等级上限', format: (v) => `Lv.${v}` },
-  MAX_HERO_LEVEL: { label: '武将等级上限', format: (v) => `Lv.${v}` },
-  DEPLOY_SLOTS: { label: '上阵人数上限', format: (v) => `${v} 人` },
-  ARMY_ATK_PCT: { label: '全军攻击加成', format: (v) => `+${v}%` },
-  ARMY_DEF_PCT: { label: '全军防御加成', format: (v) => `+${v}%` },
-  ARMY_HP_PCT: { label: '全军生命加成', format: (v) => `+${v}%` },
-  COPPER_PER_HOUR: { label: '铜钱产出', format: (v) => `${formatNumber(v)}/时` },
-  SPIRIT_PER_HOUR: { label: '灵晶产出', format: (v) => `${formatNumber(v)}/时` },
-  EQUIP_ENHANCE_CAP: { label: '装备强化上限', format: (v) => `+${v} 级` },
-  EQUIP_ENHANCE_PCT: { label: '装备强化收益', format: (v) => `+${v}%` },
-  RECRUIT_DISCOUNT_PCT: { label: '铜钱招贤折扣', format: (v) => `-${v}%` },
-  UNLOCK_FEATURE: { label: '功能解锁', format: (v) => `阶段 ${v}` },
+  MAX_BUILDING_LEVEL: { label: '建筑等级上限', format: (value) => `Lv.${value}` },
+  MAX_HERO_LEVEL: { label: '武将等级上限', format: (value) => `Lv.${value}` },
+  DEPLOY_SLOTS: { label: '上阵人数上限', format: (value) => `${value} 人` },
+  ARMY_ATK_PCT: { label: '全军攻击加成', format: (value) => `+${value}%` },
+  ARMY_DEF_PCT: { label: '全军防御加成', format: (value) => `+${value}%` },
+  ARMY_HP_PCT: { label: '全军生命加成', format: (value) => `+${value}%` },
+  COPPER_PER_HOUR: { label: '铜钱产出', format: (value) => `${formatNumber(value)}/时` },
+  SPIRIT_PER_HOUR: { label: '灵晶产出', format: (value) => `${formatNumber(value)}/时` },
+  EQUIP_ENHANCE_CAP: { label: '装备强化上限', format: (value) => `+${value} 级` },
+  EQUIP_ENHANCE_PCT: { label: '装备强化收益', format: (value) => `+${value}%` },
+  RECRUIT_DISCOUNT_PCT: { label: '铜钱招贤折扣', format: (value) => `-${value}%` },
+  UNLOCK_FEATURE: { label: '功能解锁', format: (value) => `阶段 ${value}` },
 };
 
 const BUILDING_SHORTCUT: Partial<Record<BuildingType, { label: string; modal: ModalInput }>> = {
@@ -66,27 +62,30 @@ function buildEffectRows(
 ): EffectComparisonRow[] {
   const currentMap = new Map<BuildingEffectKind, number>();
   const order: BuildingEffectKind[] = [];
-  for (const eff of currentEffects) {
-    if (eff.kind === 'UNLOCK_FEATURE') continue;
-    if (!currentMap.has(eff.kind)) order.push(eff.kind);
-    currentMap.set(eff.kind, eff.value);
+  for (const effect of currentEffects) {
+    if (effect.kind === 'UNLOCK_FEATURE') continue;
+    if (!currentMap.has(effect.kind)) order.push(effect.kind);
+    currentMap.set(effect.kind, effect.value);
   }
   const nextMap = new Map<BuildingEffectKind, number>();
   if (nextEffects) {
-    for (const eff of nextEffects) {
-      if (eff.kind === 'UNLOCK_FEATURE') continue;
-      if (!currentMap.has(eff.kind) && !nextMap.has(eff.kind)) order.push(eff.kind);
-      nextMap.set(eff.kind, eff.value);
+    for (const effect of nextEffects) {
+      if (effect.kind === 'UNLOCK_FEATURE') continue;
+      if (!currentMap.has(effect.kind) && !nextMap.has(effect.kind)) order.push(effect.kind);
+      nextMap.set(effect.kind, effect.value);
     }
   }
   return order.map((kind) => {
     const meta = BUILDING_EFFECT_META[kind];
-    const cur = currentMap.get(kind);
+    const current = currentMap.get(kind);
     const next = nextMap.get(kind);
-    const currentText = cur !== undefined ? meta.format(cur) : '未解锁';
-    const nextText = next !== undefined ? meta.format(next) : null;
-    const changed = next !== undefined && next !== cur;
-    return { kind, label: meta.label, currentText, nextText, changed };
+    return {
+      kind,
+      label: meta.label,
+      currentText: current !== undefined ? meta.format(current) : '未解锁',
+      nextText: next !== undefined ? meta.format(next) : null,
+      changed: next !== undefined && next !== current,
+    };
   });
 }
 
@@ -102,29 +101,46 @@ export function BuildingModal({ buildingType }: { buildingType: BuildingType }) 
 
   const building = snapshot?.buildings.find((item) => item.buildingType === buildingType) ?? null;
   const [now, setNow] = useState(() => Date.now());
-
+  const [drawerOpen, setDrawerOpen] = useState(true);
+  const closingRef = useRef(false);
+  const closeTimerRef = useRef<number | null>(null);
   const isUpgrading = building?.isUpgrading ?? false;
   const finishAt = building?.upgradeFinishAt ?? null;
   const remainingMs = isUpgrading && finishAt !== null ? Math.max(0, finishAt - now) : 0;
 
   useEffect(() => {
-    if (!isUpgrading || finishAt === null) {
-      return;
-    }
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const closeWithTransition = () => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    setDrawerOpen(false);
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      closeModal();
+    }, 160);
+  };
+
+  useEffect(() => {
+    if (!isUpgrading || finishAt === null) return;
     setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [isUpgrading, finishAt]);
+  }, [finishAt, isUpgrading]);
 
-  // 到达完工时刻后静默拉取权威快照；若客户端时钟略快于服务端导致尚未完工，下一秒（now 更新）会自动重试。
   useEffect(() => {
-    if (!isUpgrading || finishAt === null) return;
-    if (finishAt - now > 0) return;
+    if (!isUpgrading || finishAt === null || finishAt - now > 0) return;
     const timer = window.setTimeout(() => {
       void fetchState({ silent: true });
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [isUpgrading, finishAt, now, fetchState]);
+  }, [fetchState, finishAt, isUpgrading, now]);
 
   const label = BUILDING_TYPE_LABELS[buildingType];
   const Icon = BUILDING_ICONS[buildingType];
@@ -132,33 +148,26 @@ export function BuildingModal({ buildingType }: { buildingType: BuildingType }) 
 
   if (!building) {
     return (
-      <div className="flex max-h-[calc(100dvh_-_16px)] min-h-0 w-full flex-col">
-        <ModalHeader
-          eyebrow="浮空主城 · 建筑"
-          title={label}
-          subtitle="建筑详情"
-          icon={<Icon size={20} strokeWidth={1.9} aria-hidden="true" />}
-          onClose={closeModal}
-        />
-        <div className="thin-scroll flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 overflow-y-auto px-4 py-6 text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-gold-300/30 bg-ink-950/50 text-gold-300">
-            <CloudOff size={22} strokeWidth={1.8} aria-hidden="true" />
-          </span>
-          <p className="font-display text-base font-semibold text-gold-200">
-            未找到「{label}」的建筑数据
-          </p>
-          <p className="max-w-sm text-xs leading-relaxed text-mist-300">
-            云城可能尚未同步或已离线。请稍后重试，或重新入籍后查看主城建筑。
-          </p>
-          <button
-            type="button"
-            onClick={() => closeModal()}
-            className={`ghost-button mt-1 inline-flex items-center justify-center rounded-xl px-5 text-sm font-semibold ${TOUCH_TARGET} ${FOCUS_RING} transition-transform duration-150 active:scale-[0.97]`}
-          >
+      <FloatingDrawer
+        open={drawerOpen}
+        side="right"
+        title={label}
+        width={320}
+        onClose={closeWithTransition}
+        footer={
+          <SealButton className="w-full" onClick={closeWithTransition}>
             知道了
-          </button>
+          </SealButton>
+        }
+      >
+        <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-center">
+          <CloudOff size={28} className="text-gold-200" aria-hidden="true" />
+          <p className="text-[14px] text-mist-100">未找到「{label}」的建筑数据</p>
+          <p className="text-[12px] leading-5 text-mist-300">
+            云城可能尚未同步或已离线，请稍后重试。
+          </p>
         </div>
-      </div>
+      </FloatingDrawer>
     );
   }
 
@@ -171,7 +180,6 @@ export function BuildingModal({ buildingType }: { buildingType: BuildingType }) 
   const nextUpgrade = building.nextUpgrade;
   const copperCost = nextUpgrade?.copperCost ?? 0;
   const insufficientCopper = nextUpgrade !== null && copper < copperCost;
-  const upgradeLevel = nextUpgrade?.level ?? building.level + 1;
   const collectDisabled = collecting || !hasPending;
   const upgradeDisabled =
     isUpgrading || upgradingPending || nextUpgrade === null || insufficientCopper;
@@ -180,234 +188,169 @@ export function BuildingModal({ buildingType }: { buildingType: BuildingType }) 
 
   const handleShortcut = () => {
     if (!shortcut) return;
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    closingRef.current = true;
     closeModal();
     openModal(shortcut.modal);
   };
 
   return (
-    <div className="flex max-h-[calc(100dvh_-_16px)] min-h-0 w-full flex-col">
-      <ModalHeader
-        eyebrow="浮空主城 · 建筑"
-        title={label}
-        badge={
-          <span className="tabular rounded-lg border border-gold-300/40 bg-gold-400/10 px-2 py-0.5 text-[11px] font-semibold leading-none text-gold-200">
-            Lv.{building.level}
-          </span>
-        }
-        subtitle={description}
-        icon={
-          <img
-            src={getBuildingIconUrl(buildingType)}
-            alt={label}
-            className="h-7 w-7 rounded-lg object-cover"
-            onError={(e) => {
-              e.currentTarget.style.display = 'none';
-            }}
-          />
-        }
-        onClose={closeModal}
-      />
-
-      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-3.5">
-        {error ? (
-          <p
-            role="alert"
-            className="mb-2 rounded-xl border border-cinnabar-500/40 bg-cinnabar-600/10 px-2.5 py-2 text-[11px] leading-snug text-cinnabar-400 sm:text-xs"
+    <FloatingDrawer
+      open={drawerOpen}
+      side="right"
+      title={`${label} · Lv.${building.level}`}
+      width={340}
+      bodyClassName="px-3.5 py-2"
+      onClose={closeWithTransition}
+      footer={
+        <div className="flex items-center gap-2">
+          {showProductionPanel ? (
+            <SealButton
+              variant="secondary"
+              loading={collecting}
+              loadingLabel="收取中"
+              disabled={collectDisabled}
+              onClick={() => void collectBuilding(buildingType)}
+              className="shrink-0 px-3"
+            >
+              <Sprout size={15} aria-hidden="true" />
+              收取
+            </SealButton>
+          ) : shortcut ? (
+            <SealButton
+              variant="secondary"
+              onClick={handleShortcut}
+              className="shrink-0 px-3"
+            >
+              <Icon size={15} aria-hidden="true" />
+              {shortcut.label}
+            </SealButton>
+          ) : null}
+          <SealButton
+            loading={upgradingPending && !isUpgrading}
+            loadingLabel="升级中"
+            disabled={upgradeDisabled}
+            onClick={() => void upgradeBuilding(buildingType)}
+            className="min-w-0 flex-1 px-3"
           >
-            {error}
-          </p>
-        ) : null}
+            <Trophy size={16} aria-hidden="true" />
+            {isUpgrading
+              ? '升级中'
+              : nextUpgrade
+                ? insufficientCopper
+                  ? '铜钱不足'
+                  : `升级 Lv.${nextUpgrade.level}`
+                : '已满级'}
+          </SealButton>
+        </div>
+      }
+    >
+      <div className="flex items-center gap-2.5 pb-1">
+        <img
+          src={getBuildingIconUrl(buildingType)}
+          alt=""
+          className="h-[40px] w-[40px] shrink-0 rounded-[12px] bg-white/[0.05] object-cover"
+          onError={(event) => {
+            event.currentTarget.style.display = 'none';
+          }}
+        />
+        <p className="min-w-0 flex-1 line-clamp-2 text-[12px] leading-4 text-mist-300">
+          {description}
+        </p>
+      </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
-          <div className="flex flex-col gap-2.5">
-            {showProductionPanel ? (
-              <>
-                <section className="rounded-xl border border-gold-300/20 bg-ink-950/30 p-2.5">
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold tracking-wide text-mist-100">当前产出</h3>
-                    <span className="text-[10px] text-mist-500">每小时</span>
-                  </div>
-                  <ResourceAmountChips
-                    amounts={building.productionPerHour}
-                    suffix="/时"
-                    emptyText="当前无产出"
-                  />
-                </section>
+      {error ? (
+        <p role="alert" className="mt-1.5 text-[12px] leading-4 text-cinnabar-400">
+          {error}
+        </p>
+      ) : null}
 
-                <section className="rounded-xl border border-jade-400/25 bg-jade-700/10 p-2.5">
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold tracking-wide text-mist-100">待收产出</h3>
-                    {hasPending ? (
-                      <span className="rounded-full border border-jade-400/30 bg-jade-500/10 px-1.5 py-0.5 text-[9px] leading-none text-jade-300">
-                        可收取
-                      </span>
-                    ) : null}
-                  </div>
-                  <ResourceAmountChips
-                    amounts={building.pendingProduction}
-                    emptyText="暂无可收产出"
-                  />
-                </section>
-              </>
-            ) : null}
+      {showProductionPanel ? (
+        <section className="mt-1">
+          {hasProduction ? (
+            <StatLine
+              label="当前产出"
+              value={formatAmounts(building.productionPerHour, '/时')}
+              className="py-1"
+            />
+          ) : null}
+          <StatLine
+            label="待收产出"
+            value={hasPending ? formatAmounts(building.pendingProduction) : '暂无可收产出'}
+            className="py-1"
+          />
+        </section>
+      ) : null}
 
-            {effectRows.length > 0 ? (
-              <section className="rounded-xl border border-gold-300/25 bg-gold-400/[0.06] p-2.5">
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-gold-200">
-                    <Sparkles size={13} strokeWidth={2} aria-hidden="true" />
-                    建筑效果
-                  </h3>
-                  {nextUpgrade ? (
-                    <span className="text-[10px] text-mist-400">
-                      当前 → Lv.{nextUpgrade.level}
-                    </span>
-                  ) : (
-                    <span className="text-[10px] text-gold-300/80">已满级</span>
-                  )}
-                </div>
-                <dl className="flex flex-col gap-1.5 text-[11px] sm:text-xs">
-                  {effectRows.map((row) => (
-                    <div
-                      key={row.kind}
-                      className="flex items-center justify-between gap-2 rounded-lg bg-ink-950/35 px-2 py-1"
-                    >
-                      <dt className="text-mist-300">{row.label}</dt>
-                      <dd className="tabular flex items-center gap-1 text-right font-medium text-mist-100">
-                        <span>{row.currentText}</span>
-                        {row.changed && row.nextText ? (
-                          <>
-                            <ArrowRight
-                              size={11}
-                              strokeWidth={2.2}
-                              aria-hidden="true"
-                              className="text-jade-400/80"
-                            />
-                            <span className="font-semibold text-jade-300">{row.nextText}</span>
-                          </>
-                        ) : null}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
-            ) : null}
-          </div>
-
-          <div className="flex flex-col gap-2.5">
-            <section className="rounded-xl border border-gold-300/20 bg-ink-950/30 p-2.5">
-              <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-mist-100">升级信息</h3>
-              {nextUpgrade ? (
-                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px] sm:text-xs">
-                  <dt className="text-mist-500">目标等级</dt>
-                  <dd className="tabular text-right font-medium text-gold-200">
-                    Lv.{nextUpgrade.level}
-                  </dd>
-                  <dt className="text-mist-500">所需铜钱</dt>
-                  <dd
-                    className={`tabular text-right font-medium ${
-                      insufficientCopper ? 'text-cinnabar-400' : 'text-mist-100'
-                    }`}
-                  >
-                    {formatNumber(nextUpgrade.copperCost)}
-                  </dd>
-                  <dt className="text-mist-500">持有铜钱</dt>
-                  <dd
-                    className={`tabular text-right ${
-                      insufficientCopper ? 'text-cinnabar-400' : 'text-mist-300'
-                    }`}
-                  >
-                    {formatNumber(copper)}
-                  </dd>
-                  <dt className="text-mist-500">升级耗时</dt>
-                  <dd className="tabular text-right text-mist-100">
-                    {formatDurationText(nextUpgrade.timeSec)}
-                  </dd>
-                  {insufficientCopper ? (
+      {effectRows.length > 0 ? (
+        <section className="mt-1.5">
+          <h3 className="text-[12px] font-semibold text-gold-200">
+            建筑效果{nextUpgrade ? ` · 当前 → Lv.${nextUpgrade.level}` : ''}
+          </h3>
+          {effectRows.map((row) => (
+            <StatLine
+              key={row.kind}
+              label={row.label}
+              className="py-1"
+              value={
+                <span className="inline-flex items-center gap-1">
+                  <span>{row.currentText}</span>
+                  {row.changed && row.nextText ? (
                     <>
-                      <dt className="text-cinnabar-400">铜钱不足</dt>
-                      <dd className="tabular text-right text-cinnabar-400">
-                        还差 {formatNumber(Math.max(0, copperCost - copper))}
-                      </dd>
+                      <ArrowRight size={13} className="text-jade-300" aria-hidden="true" />
+                      <span className="text-jade-300">{row.nextText}</span>
                     </>
                   ) : null}
-                </dl>
-              ) : (
-                <p className="flex items-center gap-1.5 text-xs text-gold-200">
-                  <Trophy size={14} strokeWidth={1.9} aria-hidden="true" />
-                  已达当前上限
-                </p>
-              )}
-            </section>
+                </span>
+              }
+            />
+          ))}
+        </section>
+      ) : null}
 
-            {isUpgrading ? (
-              <section className="rounded-xl border border-gold-300/30 bg-gold-400/10 p-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-gold-200">
-                    <Clock3 size={13} strokeWidth={2} aria-hidden="true" />
-                    升级进行中
-                  </h3>
-                  <span className="tabular text-base font-semibold leading-none text-gold-200 sm:text-lg">
-                    {remainingMs > 0 ? formatCountdown(remainingMs) : '即将完成'}
+      <section className="mt-1.5">
+        {nextUpgrade ? (
+          <>
+            <StatLine
+              label={`升级至 Lv.${nextUpgrade.level} 消耗`}
+              className="py-1"
+              value={
+                <span className={insufficientCopper ? 'text-cinnabar-400' : 'text-gold-100'}>
+                  铜钱 {formatNumber(nextUpgrade.copperCost)}
+                  <span className="ml-1 text-[12px] text-mist-400">
+                    （持有 {formatNumber(copper)}）
                   </span>
-                </div>
-                <p className="mt-1.5 text-[10px] leading-snug text-mist-500">
-                  倒计时结束后将自动刷新建筑状态，无需手动操作。
-                </p>
-              </section>
-            ) : null}
-          </div>
-        </div>
-      </div>
+                </span>
+              }
+            />
+            <StatLine
+              label="升级耗时"
+              value={formatDurationText(nextUpgrade.timeSec)}
+              className="py-1"
+            />
+          </>
+        ) : (
+          <StatLine label="建筑品阶" value="已达当前上限" className="py-1" />
+        )}
+      </section>
 
-      <div className="shrink-0 border-t border-gold-300/16 bg-ink-950/20 p-3 sm:p-3.5">
-        <div className={showProductionPanel || shortcut ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-1'}>
-          {showProductionPanel ? (
-            <button
-              type="button"
-              onClick={() => void collectBuilding(buildingType)}
-              disabled={collectDisabled}
-              aria-busy={collecting}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold tracking-wide disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] ${
-                hasPending && !collecting ? 'gold-cta' : 'ghost-button'
-              }`}
-            >
-              {collecting ? (
-                <LoaderCircle size={15} strokeWidth={2} aria-hidden="true" className="animate-spin" />
-              ) : (
-                <Sprout size={15} strokeWidth={2} aria-hidden="true" />
-              )}
-              {collecting ? '收取中…' : '收取产出'}
-            </button>
-          ) : shortcut ? (
-            <button
-              type="button"
-              onClick={handleShortcut}
-              className={`ghost-button inline-flex items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold tracking-wide sm:text-sm ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97]`}
-            >
-              <Icon size={15} strokeWidth={2} aria-hidden="true" />
-              {shortcut.label}
-            </button>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={() => void upgradeBuilding(buildingType)}
-            disabled={upgradeDisabled}
-            aria-busy={upgradingPending && !isUpgrading}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold tracking-wide disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] ${
-              nextUpgrade && !insufficientCopper && !isUpgrading
-                ? 'jade-button'
-                : 'ghost-button border-gold-300/20'
-            }`}
-          >
-            {upgradingPending && !isUpgrading ? (
-              <LoaderCircle size={15} strokeWidth={2} aria-hidden="true" className="animate-spin" />
-            ) : null}
-            {nextUpgrade ? `升级至 Lv.${upgradeLevel}` : '已达当前上限'}
-          </button>
-        </div>
-      </div>
-    </div>
+      {isUpgrading ? (
+        <section className="mt-1.5">
+          <StatLine
+            label={
+              <span className="inline-flex items-center gap-1 text-gold-200">
+                <Clock3 size={13} aria-hidden="true" />
+                升级剩余
+              </span>
+            }
+            value={remainingMs > 0 ? formatCountdown(remainingMs) : '即将完成'}
+            className="py-1"
+          />
+        </section>
+      ) : null}
+    </FloatingDrawer>
   );
 }

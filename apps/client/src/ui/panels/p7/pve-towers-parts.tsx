@@ -6,7 +6,7 @@ import { getFactionTheme, getHeroAvatarUrl, getHeroQualityMeta } from '../../../
 import { formatNumber, formatReward } from '../../../lib/format';
 import { FOCUS_RING } from '../../lib/styles';
 
-/** D9 统一非 transition-all 显式过渡类（140-240ms + cubic-bezier(0.22,1,0.36,1)）。 */
+/** D9 统一显式属性过渡类（140-240ms + cubic-bezier(0.22,1,0.36,1)）。 */
 export const D9_TRANSITION =
   'transition-[transform,opacity,border-color,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none';
 
@@ -40,7 +40,7 @@ export function EnemyUnitTile({ enemy }: { enemy: P7EnemyView }) {
         />
       ) : (
         <div
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[rgba(236,217,173,0.35)] bg-[#141d2c] font-display text-sm font-bold"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[rgba(236,217,173,0.35)] bg-[#141d2c] font-display text-[14px] font-bold"
           style={{ color: quality.textHex }}
         >
           {enemy.name.slice(0, 1)}
@@ -65,6 +65,77 @@ export function EnemyFormationStrip({ enemies }: { enemies: readonly P7EnemyView
       {enemies.map((enemy) => (
         <EnemyUnitTile key={`${enemy.slot}-${enemy.heroId}`} enemy={enemy} />
       ))}
+    </div>
+  );
+}
+
+/** 通天塔 / 封魔主舞台：大幅首领立绘 + 战力对比 + 精简守军条。 */
+export function BossStage({
+  enemies,
+  name,
+  subtitle,
+  recommendedPower,
+  playerPower,
+}: {
+  enemies: readonly P7EnemyView[];
+  name: string;
+  subtitle: string;
+  recommendedPower: number;
+  playerPower: number;
+}) {
+  const [failed, setFailed] = useState(false);
+  const lead = enemies[0];
+  const src = !failed && lead ? getHeroAvatarUrl(lead.heroId) : null;
+  const theme = lead ? getFactionTheme(lead.faction) : null;
+  const enough = playerPower >= recommendedPower;
+
+  return (
+    <div
+      className="relative flex min-h-[154px] overflow-hidden rounded-[22px] px-3 py-2"
+      style={{
+        background: theme
+          ? `radial-gradient(circle at 18% 28%, ${theme.accentHex}36, rgba(8,17,34,0.46) 46%, rgba(5,11,24,0.68) 100%)`
+          : 'rgba(8,17,34,0.52)',
+      }}
+    >
+      <div className="relative flex w-[132px] shrink-0 items-end justify-center">
+        {src ? (
+          <img
+            src={src}
+            alt={lead?.name ?? name}
+            loading="lazy"
+            draggable={false}
+            onError={() => setFailed(true)}
+            className="h-[166px] w-[132px] object-cover object-top drop-shadow-[0_12px_22px_rgba(3,8,18,0.58)]"
+          />
+        ) : (
+          <div className="flex h-[132px] w-[112px] items-center justify-center rounded-full border border-gold-200/35 bg-ink-950/50 font-display text-[52px] font-semibold text-gold-100">
+            {name.slice(0, 1)}
+          </div>
+        )}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-ink-950/80 to-transparent"
+        />
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col justify-center pl-2">
+        <div className="text-[12px] font-semibold text-gold-200">{subtitle}</div>
+        <h3 className="truncate font-display text-[20px] font-semibold text-mist-100">
+          {name}
+        </h3>
+        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
+          <PowerMetric recommended={recommendedPower} mine={playerPower} />
+          <span className={enough ? 'text-[#5ec4b6]' : 'text-[#e05a47]'}>
+            我方 {formatNumber(playerPower)}
+          </span>
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+          {enemies.slice(0, 3).map((enemy) => (
+            <EnemyUnitTile key={`${enemy.slot}-${enemy.heroId}`} enemy={enemy} />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

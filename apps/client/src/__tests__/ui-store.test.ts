@@ -31,4 +31,12 @@ describe('ui-store 弹窗栈', () => {
     useUiStore.getState().closeModal(fakeEvent);
     expect(useUiStore.getState().modalStack).toEqual([]);
   });
+
+  it('旧 roster 路由统一收敛为 hero-stage，并默认展开全量图鉴抽屉', () => {
+    useUiStore.getState().openModal({ type: 'roster' });
+    expect(useUiStore.getState().modalStack[0]).toMatchObject({
+      type: 'hero-stage',
+      initialCollectionOpen: true,
+    });
+  });
 });

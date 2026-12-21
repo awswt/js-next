@@ -45,14 +45,14 @@ export function NextUnlockCard({ className = '' }: { className?: string }) {
       onClick={handleOpen}
       data-testid="open-campaign-card"
       aria-label={`主线征战与下阶段解锁：${nextMilestone.title}，当前进度 ${progressPercent}%`}
-      className={`game-glass pointer-events-auto flex w-[132px] flex-col rounded-md border-l-2 border-l-gold-300 px-2 py-1 text-left transition-[border-color,transform] duration-150 hover:border-gold-200/70 active:scale-[0.98] sm:w-[152px] ${FOCUS_RING} ${className}`}
+      className={`game-glass pointer-events-auto flex min-h-[44px] w-[156px] flex-col rounded-md border-l-2 border-l-gold-300 px-2 py-1 text-left transition-[border-color,transform] duration-150 hover:border-gold-200/70 active:scale-[0.98] ${FOCUS_RING} ${className}`}
     >
       <span className="flex items-center justify-between gap-1">
-        <span className="flex min-w-0 items-center gap-1 font-display text-[10px] font-bold leading-none tracking-wide text-gold-200">
-          <Swords size={10} strokeWidth={2.2} className="shrink-0" aria-hidden="true" />
+        <span className="flex min-w-0 items-center gap-1 font-display text-[12px] font-bold leading-none tracking-wide text-gold-200">
+          <Swords size={12} strokeWidth={2.2} className="shrink-0" aria-hidden="true" />
           <span className="truncate">{allUnlocked ? '七十章征战' : nextMilestone.title}</span>
         </span>
-        <ChevronRight size={11} strokeWidth={2} aria-hidden="true" className="shrink-0 text-gold-300/80" />
+        <ChevronRight size={14} strokeWidth={2} aria-hidden="true" className="shrink-0 text-gold-300/80" />
       </span>
       <span
         aria-hidden="true"
@@ -63,7 +63,7 @@ export function NextUnlockCard({ className = '' }: { className?: string }) {
           style={{ width: `${progressPercent}%` }}
         />
       </span>
-      <span className="mt-1 flex items-center justify-between gap-1.5 text-[9px] leading-none text-mist-300">
+      <span className="mt-1 flex items-center justify-between gap-1.5 text-[12px] leading-none text-mist-300">
         <span className="tabular shrink-0">
           {allUnlocked ? `已通 ${clearedCount}/420` : `Lv.${playerLevel}/${targetLv}`}
         </span>

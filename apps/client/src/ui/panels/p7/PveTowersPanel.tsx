@@ -1,5 +1,5 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Flame, Gift, Lock, Sparkles, X } from 'lucide-react';
+import { Check, Flame, Gift, Lock, RefreshCw, Sparkles, X } from 'lucide-react';
 import type { BattleReport } from '@js/shared';
 import type {
   P7PveTowersStateResponse,
@@ -8,16 +8,19 @@ import type {
   TowerFloorView,
   TrialStageView,
 } from '@js/shared';
+import { getHeroAvatarUrl } from '../../../assets/hero-visuals';
 import { p7PveTowersApi } from '../../../net/p7-pve-towers-api';
 import { formatNumber, formatReward } from '../../../lib/format';
 import { buildSpectateTemplateMap } from '../../../scenes/battle/spectate';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useSpectateStore } from '../../../stores/spectate-store';
 import { useUiStore } from '../../../stores/ui-store';
+import { SealButton } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
 import {
   D9_GLASS_SURFACE,
   D9_TRANSITION,
+  BossStage,
   EnemyFormationStrip,
   PowerMetric,
   PrimaryChallengeButton,
@@ -71,19 +74,18 @@ export function PveTowersPanel({
   const [tab, setTab] = useState<PveTowersTab>(initialTab);
   const [state, setState] = useState<P7PveTowersStateResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
   // 通天塔选择状态
   const [selectedTowerIdx, setSelectedTowerIdx] = useState(1);
   const [selectedFloorNum, setSelectedFloorNum] = useState(1);
 
-  // 封魔选择状态
-  const [selectedBossId, setSelectedBossId] = useState('seal_boss_1');
+  // 封魔波次难度（1=普通 / 2=精英 / 3=英雄）
   const [selectedWave, setSelectedWave] = useState<1 | 2 | 3>(1);
 
-  // 试炼选择状态
+  // 试炼筛选状态
   const [trialFilter, setTrialFilter] = useState<'ALL' | 'ELITE' | 'HERO'>('ALL');
-  const [selectedTrialId, setSelectedTrialId] = useState<string>('');
 
   const handleClose = useCallback(() => {
     if (onClose) onClose();
@@ -92,6 +94,7 @@ export function PveTowersPanel({
 
   const loadState = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const data = await p7PveTowersApi.getState();
       setState(data);
@@ -99,10 +102,8 @@ export function PveTowersPanel({
       const curFloorMeta = data.tower.floors.find((f) => f.floor === curFloor);
       setSelectedFloorNum(curFloor);
       if (curFloorMeta) setSelectedTowerIdx(curFloorMeta.towerIndex);
-      if (data.sealDevil.bosses.length > 0) setSelectedBossId(data.sealDevil.bosses[0]!.id);
-      if (data.trials.stages.length > 0) setSelectedTrialId(data.trials.stages[0]!.id);
     } catch {
-      // apiRequest 已统一弹出 Toast
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -171,14 +172,6 @@ export function PveTowersPanel({
 
   /* ------------------------------ 封魔计算 ------------------------------ */
   const sealState = state?.sealDevil ?? null;
-  const selectedBoss: SealDevilBossView | null = useMemo(
-    () => sealState?.bosses.find((b) => b.id === selectedBossId) ?? sealState?.bosses[0] ?? null,
-    [sealState, selectedBossId],
-  );
-  const selectedBossWave = useMemo(
-    () => selectedBoss?.waves.find((w) => w.waveIndex === selectedWave) ?? selectedBoss?.waves[0] ?? null,
-    [selectedBoss, selectedWave],
-  );
   const sealDailyRemain = sealState ? Math.max(0, sealState.challengesLimit - sealState.challengesUsed) : 0;
 
   /* ------------------------------ 试炼计算 ------------------------------ */
@@ -188,10 +181,6 @@ export function PveTowersPanel({
     if (trialFilter === 'ALL') return all;
     return all.filter((s) => s.category === trialFilter);
   }, [trialsState, trialFilter]);
-  const selectedTrial: TrialStageView | null = useMemo(
-    () => filteredTrials.find((t) => t.id === selectedTrialId) ?? filteredTrials[0] ?? null,
-    [filteredTrials, selectedTrialId],
-  );
 
   /* ------------------------------ 行动处理器 ------------------------------ */
   const handleTowerChallenge = () => {
@@ -271,18 +260,20 @@ export function PveTowersPanel({
     });
   };
 
-  const handleSealChallenge = () => {
-    if (!selectedBoss || !selectedBossWave) return;
+  const handleSealTargetChallenge = (
+    boss: SealDevilBossView,
+    wave: SealDevilBossView['waves'][number],
+  ) => {
     void runAction('seal:challenge', async () => {
-      const res = await p7PveTowersApi.challengeSealDevil(selectedBoss.id, selectedBossWave.waveIndex);
+      const res = await p7PveTowersApi.challengeSealDevil(boss.id, wave.waveIndex);
       applySnapshot(res.playerState);
       setState((prev) => (prev ? { ...prev, sealDevil: res.sealDevil } : prev));
       launchBattle(
         res.battleReport,
-        `封魔降魔 · ${selectedBoss.name}`,
-        selectedBoss.title,
-        selectedBossWave.name,
-        selectedBossWave.difficulty,
+        `封魔降魔 · ${boss.name}`,
+        boss.title,
+        wave.name,
+        wave.difficulty,
         res.rewards,
       );
     });
@@ -301,18 +292,17 @@ export function PveTowersPanel({
     });
   };
 
-  const handleTrialChallenge = () => {
-    if (!selectedTrial) return;
+  const handleTrialTargetChallenge = (trial: TrialStageView) => {
     void runAction('trial:challenge', async () => {
-      const res = await p7PveTowersApi.challengeTrial(selectedTrial.id);
+      const res = await p7PveTowersApi.challengeTrial(trial.id);
       applySnapshot(res.playerState);
       setState((prev) => (prev ? { ...prev, trials: res.trials } : prev));
       launchBattle(
         res.battleReport,
-        `精英试炼 · ${selectedTrial.name}`,
-        selectedTrial.category === 'ELITE' ? '精英外传' : '英雄试炼',
-        selectedTrial.name,
-        selectedTrial.difficulty,
+        `精英试炼 · ${trial.name}`,
+        trial.category === 'ELITE' ? '精英外传' : '英雄试炼',
+        trial.name,
+        trial.difficulty,
         res.rewards,
       );
     });
@@ -387,17 +377,33 @@ export function PveTowersPanel({
 
       {/* 主体：左右紧凑分栏，横屏零全局溢出 */}
       {loading || !state ? (
-        <div className="flex flex-1 items-center justify-center text-[14px] text-[#d5dceb]">
-          正在调取天塔降魔卷宗…
-        </div>
+        loadError && !loading ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
+            <p className="text-[14px] text-[#e05a47]">天塔降魔卷宗加载失败，请重试</p>
+            <SealButton variant="secondary" onClick={() => void loadState()} className="px-4">
+              <RefreshCw size={15} aria-hidden="true" />
+              重新加载
+            </SealButton>
+          </div>
+        ) : (
+          <div className="flex flex-1 items-center justify-center text-[14px] text-[#d5dceb]">
+            正在调取天塔降魔卷宗…
+          </div>
+        )
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(190px,31%)_1fr] overflow-hidden">
+        <div
+          className={
+            tab === 'tower'
+              ? 'grid min-h-0 flex-1 grid-cols-[minmax(190px,31%)_1fr] overflow-hidden'
+              : 'relative flex min-h-0 flex-1 overflow-hidden'
+          }
+        >
           {/* ============================================================== */}
           {/* 页签 1：通天塔                                                   */}
           {/* ============================================================== */}
           {tab === 'tower' && towerState ? (
             <>
-              <aside className="flex min-h-0 flex-col border-r border-[rgba(236,217,173,0.22)] bg-[rgba(20,29,44,0.34)]">
+              <aside className="flex min-h-0 flex-col bg-gradient-to-r from-ink-950/32 to-transparent">
                 {/* 5 重天分段切换 */}
                 <div className="grid shrink-0 grid-cols-5 border-b border-[rgba(236,217,173,0.2)]">
                   {towerState.towers.map((tg) => {
@@ -424,20 +430,32 @@ export function PveTowersPanel({
                 </div>
 
                 <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-2 py-1.5 space-y-1">
-                  {towerFloorsInGroup.map((floor) => {
+                  {towerFloorsInGroup.map((floor, index) => {
                     const selected = floor.floor === selectedFloor?.floor;
+                    const bossStep = floor.floor % 5 === 0;
                     return (
                       <button
                         key={floor.floor}
                         type="button"
                         onClick={() => setSelectedFloorNum(floor.floor)}
                         data-testid={`p7-tower-floor-${floor.floor}`}
-                        className={`flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg border px-3 text-left ${D9_TRANSITION} ${FOCUS_RING} ${
+                        className={`relative flex min-h-[48px] w-full items-center justify-between gap-2 border-l-2 py-1 pl-4 pr-2 text-left ${D9_TRANSITION} ${FOCUS_RING} ${
                           selected
-                            ? 'border-[#e8c982]/65 bg-[#e8c982]/14 text-[#f8f5ec]'
-                            : 'border-transparent bg-white/[0.03] text-[#d5dceb] hover:bg-white/[0.07]'
-                        }`}
+                            ? 'border-[#f2d58f] bg-[#e8c982]/14 text-[#f8f5ec]'
+                            : 'border-[rgba(236,217,173,0.28)] bg-transparent text-[#d5dceb] hover:bg-white/[0.05]'
+                        } ${bossStep ? 'text-[#f08b7a]' : ''}`}
+                        style={{ marginLeft: `${Math.min(index, 5) * 5}px`, width: `calc(100% - ${Math.min(index, 5) * 5}px)` }}
                       >
+                        <span
+                          aria-hidden="true"
+                          className={`absolute -left-[7px] top-1/2 h-[12px] w-[12px] -translate-y-1/2 rotate-45 border ${
+                            bossStep
+                              ? 'border-[#f08b7a] bg-[#d65541] shadow-[0_0_10px_rgba(214,85,65,0.7)]'
+                              : selected
+                                ? 'border-[#fcf0cf] bg-[#e8c982] shadow-[0_0_10px_rgba(232,201,130,0.65)]'
+                                : 'border-[#b9c4d8]/45 bg-ink-950'
+                          }`}
+                        />
                         <div className="min-w-0">
                           <div className="truncate text-[13px] font-semibold">{floor.name}</div>
                           <div className="tabular text-[13px] text-[#d5dceb]/70">
@@ -463,17 +481,13 @@ export function PveTowersPanel({
                 {selectedFloor ? (
                   <>
                     <div className="thin-scroll min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[rgba(236,217,173,0.2)] pb-2">
-                        <div className="flex items-baseline gap-2.5">
-                          <h3 className="font-display text-[16px] font-bold text-[#e8c982]">
-                            {selectedFloor.name}
-                          </h3>
-                          <span className="text-[13px] text-[#d5dceb]/75">{selectedFloor.towerName}</span>
-                        </div>
-                        <PowerMetric recommended={selectedFloor.recommendedPower} mine={playerCombatPower} />
-                      </div>
-
-                      <EnemyFormationStrip enemies={selectedFloor.enemies} />
+                      <BossStage
+                        enemies={selectedFloor.enemies}
+                        name={selectedFloor.name}
+                        subtitle={selectedFloor.towerName}
+                        recommendedPower={selectedFloor.recommendedPower}
+                        playerPower={playerCombatPower}
+                      />
 
                       <div className="space-y-1 pt-0.5">
                         <RewardLine
@@ -583,264 +597,259 @@ export function PveTowersPanel({
           {/* 页签 2：封魔降魔                                                 */}
           {/* ============================================================== */}
           {tab === 'sealDevil' && sealState ? (
-            <>
-              <aside className="thin-scroll min-h-0 overflow-y-auto border-r border-[rgba(236,217,173,0.22)] bg-[rgba(20,29,44,0.34)] px-2 py-2 space-y-1">
-                {sealState.bosses.map((boss) => {
-                  const selected = boss.id === selectedBoss?.id;
+            <div className="flex min-h-0 w-full flex-col gap-2 overflow-hidden px-3 py-2">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5 text-[12px] text-[#d5dceb]">
+                  <span className="font-semibold text-[#e8c982]">封魔悬赏</span>
+                  <span className="tabular">伤害 {formatNumber(sealState.dailyDamageTotal)}</span>
+                  <span className="tabular">余 {sealDailyRemain}/{sealState.challengesLimit}</span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {/* 1/2/3 难度波次分段切换器（恢复精英与英雄难度） */}
+                  <div
+                    role="group"
+                    aria-label="封魔波次难度"
+                    className="inline-flex items-center rounded-full bg-ink-950/55 p-0.5 ring-1 ring-[#ecd9ad]/24"
+                  >
+                    {(
+                      [
+                        { wave: 1 as const, label: '普通' },
+                        { wave: 2 as const, label: '精英' },
+                        { wave: 3 as const, label: '英雄' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = selectedWave === opt.wave;
+                      return (
+                        <button
+                          key={opt.wave}
+                          type="button"
+                          aria-pressed={active}
+                          data-testid={`p7-seal-wave-${opt.wave}`}
+                          onClick={() => setSelectedWave(opt.wave)}
+                          className={`min-h-[44px] rounded-full px-3 text-[12px] font-semibold ${D9_TRANSITION} ${FOCUS_RING} ${
+                            active
+                              ? 'bg-[#e8c982]/24 text-[#fcf0cf]'
+                              : 'text-[#d5dceb]/75 hover:text-[#f8f5ec]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <SecondaryActionButton
+                    onClick={handleSealInspire}
+                    busy={busyKey === 'seal:inspire'}
+                    disabled={
+                      sealState.inspireStacks >= sealState.inspireMaxStacks ||
+                      playerGold < sealState.inspireCostGold ||
+                      busyKey !== null
+                    }
+                    testId="p7-seal-inspire-btn"
+                  >
+                    <Flame size={14} className="text-[#e8c982]" aria-hidden="true" />
+                    助威 {sealState.inspireStacks}/{sealState.inspireMaxStacks}
+                  </SecondaryActionButton>
+                </div>
+              </div>
+
+              <div className="grid min-h-0 flex-1 grid-cols-3 gap-3">
+                {sealState.bosses.slice(0, 3).map((boss) => {
+                  const wave =
+                    boss.waves.find((item) => item.waveIndex === selectedWave) ?? boss.waves[0];
+                  if (!wave) return null;
+                  const avatar = getHeroAvatarUrl(boss.bossHeroId);
+                  return (
+                    <article
+                      key={boss.id}
+                      data-testid={`p7-seal-boss-${boss.id}`}
+                      className="relative flex min-h-0 flex-col overflow-hidden rounded-[24px] bg-[radial-gradient(circle_at_50%_8%,rgba(214,85,65,0.28),rgba(13,23,40,0.58)_52%,rgba(5,11,24,0.82)_100%)]"
+                    >
+                      <div className="relative min-h-0 flex-1 overflow-hidden">
+                        {avatar ? (
+                          <img
+                            src={avatar}
+                            alt={boss.bossName}
+                            loading="lazy"
+                            draggable={false}
+                            className="absolute inset-x-0 bottom-0 mx-auto h-[112%] max-h-[200px] w-auto object-contain object-bottom drop-shadow-[0_12px_22px_rgba(3,8,18,0.6)]"
+                          />
+                        ) : (
+                          <div className="absolute inset-0 flex items-center justify-center font-display text-[56px] font-semibold text-[#e8c982]/70">
+                            {boss.bossName.slice(0, 1)}
+                          </div>
+                        )}
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-ink-950/50 via-transparent to-ink-950/86"
+                        />
+                        <div className="pointer-events-none absolute left-3 top-2">
+                          <div className="font-display text-[18px] font-semibold text-[#fcf0cf]">
+                            {boss.name}
+                          </div>
+                          <div className="text-[12px] text-[#e8c982]">
+                            {boss.bossName} · {DIFFICULTY_TEXT[wave.difficulty]}
+                          </div>
+                        </div>
+                        <span className="absolute right-2 top-2 rounded-full bg-ink-950/62 px-2 py-1 text-[12px] tabular-nums text-[#d5dceb]">
+                          余 {sealDailyRemain}/{sealState.challengesLimit}
+                        </span>
+                      </div>
+                      <div className="shrink-0 px-3 pb-2.5">
+                        <div className="truncate text-[12px] text-[#d5dceb]/80">
+                          奖励 {wave.clearRewards.slice(0, 2).map(formatReward).join(' · ')}
+                        </div>
+                        <div className="mt-1 flex items-center justify-between gap-2">
+                          <span className="text-[12px] tabular-nums text-[#5ec4b6]">
+                            战力 {formatNumber(wave.recommendedPower)}
+                          </span>
+                          <SealButton
+                            variant="secondary"
+                            loading={busyKey === 'seal:challenge'}
+                            disabled={!boss.unlocked || sealDailyRemain <= 0 || busyKey !== null}
+                            onClick={() => handleSealTargetChallenge(boss, wave)}
+                            className="min-w-[94px] px-3"
+                          >
+                            直接讨伐
+                          </SealButton>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              <div className="scrollbar-none flex shrink-0 gap-1 overflow-x-auto">
+                {sealState.damageTiers.map((tier) => {
+                  const canClaim = tier.reached && !tier.claimed;
                   return (
                     <button
-                      key={boss.id}
+                      key={tier.id}
                       type="button"
-                      onClick={() => setSelectedBossId(boss.id)}
-                      data-testid={`p7-seal-boss-${boss.id}`}
-                      className={`flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg border px-3 text-left ${D9_TRANSITION} ${FOCUS_RING} ${
-                        selected
-                          ? 'border-[#e8c982]/65 bg-[#e8c982]/14 text-[#f8f5ec]'
-                          : 'border-transparent bg-white/[0.03] text-[#d5dceb] hover:bg-white/[0.07]'
-                      }`}
+                      disabled={!canClaim || busyKey !== null}
+                      onClick={() => handleSealClaim(tier.id)}
+                      data-testid={`p7-seal-tier-${tier.id}`}
+                      className={`min-h-[44px] shrink-0 rounded-full px-3 text-[12px] tabular-nums ${
+                        tier.claimed
+                          ? 'text-[#93ebd5]/65'
+                          : canClaim
+                            ? 'bg-[#e8c982]/18 text-[#e8c982]'
+                            : 'text-[#d5dceb]/65'
+                      } ${FOCUS_RING}`}
                     >
-                      <div className="min-w-0">
-                        <div className="truncate text-[13px] font-semibold">{boss.name}</div>
-                        <div className="truncate text-[13px] text-[#d5dceb]/70">{boss.title}</div>
-                      </div>
-                      <span className="tabular shrink-0 text-[13px]">
-                        {boss.unlocked ? `Lv.${boss.unlockLevel}` : `需Lv.${boss.unlockLevel}`}
-                      </span>
+                      {formatNumber(tier.minDamage)} · {tier.claimed ? '已领' : canClaim ? '可领' : tier.label}
                     </button>
                   );
                 })}
-              </aside>
-
-              <main className="flex min-h-0 flex-col justify-between overflow-hidden px-4 py-2 sm:px-5 sm:py-3">
-                {selectedBoss && selectedBossWave ? (
-                  <>
-                    <div className="thin-scroll min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(236,217,173,0.2)] pb-2">
-                        <div className="flex items-baseline gap-2.5">
-                          <h3 className="font-display text-[16px] font-bold text-[#e8c982]">
-                            {selectedBoss.name}
-                          </h3>
-                          <span className="text-[13px] text-[#d5dceb]/75">{selectedBoss.title}</span>
-                        </div>
-
-                        {/* 波次难度分段滑块（非按钮墙） */}
-                        <div
-                          role="group"
-                          aria-label="封魔波次难度"
-                          className="inline-flex rounded-lg border border-[rgba(236,217,173,0.28)] bg-[rgba(20,29,44,0.65)] p-0.5"
-                        >
-                          {selectedBoss.waves.map((wave) => {
-                            const active = wave.waveIndex === selectedBossWave.waveIndex;
-                            return (
-                              <button
-                                key={wave.waveIndex}
-                                type="button"
-                                onClick={() => setSelectedWave(wave.waveIndex as 1 | 2 | 3)}
-                                className={`min-h-[48px] rounded-md px-3 text-[13px] font-semibold ${D9_TRANSITION} ${FOCUS_RING} ${
-                                  active ? 'bg-[#e8c982]/25 text-[#e8c982]' : 'text-[#d5dceb]/75 hover:text-[#f8f5ec]'
-                                }`}
-                              >
-                                {DIFFICULTY_TEXT[wave.difficulty]}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-                        <PowerMetric recommended={selectedBossWave.recommendedPower} mine={playerCombatPower} />
-                        <span className="tabular text-[#5ec4b6]">
-                          今日累计伤害：{formatNumber(sealState.dailyDamageTotal)}
-                        </span>
-                      </div>
-
-                      <EnemyFormationStrip enemies={selectedBossWave.enemies} />
-
-                      <RewardLine label="击破奖励" rewards={selectedBossWave.clearRewards} />
-
-                      {/* 每日伤害档位领奖条 */}
-                      <div className="border-t border-[rgba(236,217,173,0.2)] pt-2">
-                        <div className="mb-1.5 text-[13px] font-semibold text-[#e8c982]">
-                          每日封魔功勋档位
-                        </div>
-                        <div className="grid grid-cols-5 gap-1.5">
-                          {sealState.damageTiers.map((tier) => {
-                            const canClaim = tier.reached && !tier.claimed;
-                            return (
-                              <button
-                                key={tier.id}
-                                type="button"
-                                disabled={!canClaim || busyKey !== null}
-                                onClick={() => handleSealClaim(tier.id)}
-                                data-testid={`p7-seal-tier-${tier.id}`}
-                                className={`min-h-[48px] rounded-md border px-1.5 py-1 text-center text-[13px] ${D9_TRANSITION} ${FOCUS_RING} ${
-                                  tier.claimed
-                                    ? 'border-[#5ec4b6]/35 bg-[#5ec4b6]/10 text-[#93ebd5]/70'
-                                    : canClaim
-                                      ? 'border-[#e8c982]/75 bg-[#e8c982]/18 text-[#e8c982] hover:bg-[#e8c982]/28'
-                                      : 'border-[rgba(236,217,173,0.2)] bg-[rgba(25,36,54,0.45)] text-[#d5dceb]/75'
-                                }`}
-                              >
-                                <div className="tabular font-semibold">{formatNumber(tier.minDamage)}</div>
-                                <div className="truncate text-[13px]">
-                                  {tier.claimed ? '已领' : canClaim ? '点击领取' : tier.label}
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-
-                    <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-[rgba(236,217,173,0.22)] pt-2.5">
-                      <SecondaryActionButton
-                        onClick={handleSealInspire}
-                        busy={busyKey === 'seal:inspire'}
-                        disabled={
-                          sealState.inspireStacks >= sealState.inspireMaxStacks ||
-                          playerGold < sealState.inspireCostGold ||
-                          busyKey !== null
-                        }
-                        testId="p7-seal-inspire-btn"
-                      >
-                        <Flame size={14} className="text-[#e8c982]" aria-hidden="true" />
-                        <span className="tabular">
-                          玄鼓助威 {sealState.inspireStacks}/{sealState.inspireMaxStacks}（{sealState.inspireCostGold}元宝）
-                        </span>
-                      </SecondaryActionButton>
-
-                      <PrimaryChallengeButton
-                        onClick={handleSealChallenge}
-                        busy={busyKey === 'seal:challenge'}
-                        disabled={!selectedBoss.unlocked || sealDailyRemain <= 0 || busyKey !== null}
-                      />
-                    </footer>
-                  </>
-                ) : null}
-              </main>
-            </>
+              </div>
+            </div>
           ) : null}
 
           {/* ============================================================== */}
-          {/* 页签 3：精英试炼                                                 */}
+          {/* 页签 3：精英试炼（全量关卡横向卡片带，不硬截前 3 关）               */}
           {/* ============================================================== */}
           {tab === 'trials' && trialsState ? (
-            <>
-              <aside className="flex min-h-0 flex-col border-r border-[rgba(236,217,173,0.22)] bg-[rgba(20,29,44,0.34)]">
-                {/* 分类分段筛选 */}
-                <div className="grid shrink-0 grid-cols-3 border-b border-[rgba(236,217,173,0.2)]">
-                  {(
-                    [
-                      { key: 'ALL', label: '全部' },
-                      { key: 'ELITE', label: '精英' },
-                      { key: 'HERO', label: '英雄' },
-                    ] as const
-                  ).map((cat) => {
-                    const active = trialFilter === cat.key;
-                    return (
-                      <button
-                        key={cat.key}
-                        type="button"
-                        onClick={() => setTrialFilter(cat.key)}
-                        className={`min-h-[48px] text-[13px] font-semibold ${D9_TRANSITION} ${FOCUS_RING} ${
-                          active
-                            ? 'bg-[#e8c982]/16 text-[#e8c982] border-b-2 border-[#e8c982]'
-                            : 'text-[#d5dceb]/75 hover:text-[#f8f5ec]'
-                        }`}
-                      >
-                        {cat.label}
-                      </button>
-                    );
-                  })}
-                </div>
+            <div className="flex min-h-0 w-full flex-col gap-2 overflow-hidden px-3 py-2">
+              <div className="flex shrink-0 items-center gap-1">
+                {(
+                  [
+                    { key: 'ALL', label: '全部悬赏' },
+                    { key: 'ELITE', label: '精英' },
+                    { key: 'HERO', label: '英雄' },
+                  ] as const
+                ).map((category) => {
+                  const active = trialFilter === category.key;
+                  return (
+                    <button
+                      key={category.key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setTrialFilter(category.key)}
+                      className={`min-h-[44px] rounded-full px-3 text-[12px] font-semibold ${
+                        active
+                          ? 'bg-[#e8c982]/18 text-[#e8c982]'
+                          : 'text-[#d5dceb]/70 hover:bg-white/[0.06]'
+                      } ${FOCUS_RING}`}
+                    >
+                      {category.label}
+                    </button>
+                  );
+                })}
+                <span className="ml-auto text-[12px] text-[#d5dceb]/70">
+                  共 {filteredTrials.length} 关 · 每日 0 点重置
+                </span>
+              </div>
 
-                <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-2 py-1.5 space-y-1">
-                  {filteredTrials.map((trial) => {
-                    const selected = trial.id === selectedTrial?.id;
-                    const remain = Math.max(0, trial.dailyLimit - trial.dailyUsed);
-                    return (
-                      <button
-                        key={trial.id}
-                        type="button"
-                        onClick={() => setSelectedTrialId(trial.id)}
-                        data-testid={`p7-trial-${trial.id}`}
-                        className={`flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg border px-3 text-left ${D9_TRANSITION} ${FOCUS_RING} ${
-                          selected
-                            ? 'border-[#e8c982]/65 bg-[#e8c982]/14 text-[#f8f5ec]'
-                            : 'border-transparent bg-white/[0.03] text-[#d5dceb] hover:bg-white/[0.07]'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate text-[13px] font-semibold">{trial.name}</div>
-                          <div className="tabular text-[13px] text-[#d5dceb]/70">
-                            推荐 Lv.{trial.recommendedLevel}
+              <div className="thin-scroll flex min-h-0 flex-1 gap-3 overflow-x-auto pb-1">
+                {filteredTrials.map((trial) => {
+                  const remain = Math.max(0, trial.dailyLimit - trial.dailyUsed);
+                  const avatar = getHeroAvatarUrl(trial.bossHeroId);
+                  return (
+                    <article
+                      key={trial.id}
+                      data-testid={`p7-trial-${trial.id}`}
+                      className="relative flex min-h-0 w-[calc((100%_-_24px)/3)] min-w-[248px] shrink-0 flex-col overflow-hidden rounded-[24px] bg-[radial-gradient(circle_at_50%_8%,rgba(94,196,182,0.28),rgba(13,23,40,0.58)_52%,rgba(5,11,24,0.82)_100%)]"
+                    >
+                      <div className="relative min-h-0 flex-1 overflow-hidden">
+                        {avatar ? (
+                          <img
+                            src={avatar}
+                            alt={trial.bossName}
+                            loading="lazy"
+                            draggable={false}
+                            className="absolute inset-x-0 bottom-0 mx-auto h-[112%] max-h-[200px] w-auto object-contain object-bottom drop-shadow-[0_12px_22px_rgba(3,8,18,0.6)]"
+                          />
+                        ) : (
+                          <div className="absolute inset-0 flex items-center justify-center font-display text-[56px] font-semibold text-[#e8c982]/70">
+                            {trial.bossName.slice(0, 1)}
+                          </div>
+                        )}
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-ink-950/46 via-transparent to-ink-950/88"
+                        />
+                        <div className="pointer-events-none absolute left-3 top-2">
+                          <div className="font-display text-[18px] font-semibold text-[#fcf0cf]">
+                            {trial.name}
+                          </div>
+                          <div className="text-[12px] text-[#e8c982]">
+                            {trial.bossName} · {DIFFICULTY_TEXT[trial.difficulty]}
                           </div>
                         </div>
-                        <span className={`tabular shrink-0 text-[13px] ${remain > 0 ? 'text-[#5ec4b6]' : 'text-[#e05a47]'}`}>
-                          {remain}/{trial.dailyLimit}
+                        <span
+                          className={`absolute right-2 top-2 rounded-full bg-ink-950/64 px-2 py-1 text-[12px] tabular-nums ${
+                            remain > 0 ? 'text-[#5ec4b6]' : 'text-[#e05a47]'
+                          }`}
+                        >
+                          余 {remain}/{trial.dailyLimit}
                         </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </aside>
-
-              <main className="flex min-h-0 flex-col justify-between overflow-hidden px-4 py-2 sm:px-5 sm:py-3">
-                {selectedTrial ? (
-                  <>
-                    <div className="thin-scroll min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[rgba(236,217,173,0.2)] pb-2">
-                        <div className="flex items-baseline gap-2.5">
-                          <h3 className="font-display text-[16px] font-bold text-[#e8c982]">
-                            {selectedTrial.name}
-                          </h3>
-                          <span className="text-[13px] text-[#d5dceb]/75">
-                            {DIFFICULTY_TEXT[selectedTrial.difficulty]} · 守将 {selectedTrial.bossName}
-                          </span>
+                      </div>
+                      <div className="shrink-0 px-3 pb-2.5">
+                        <div className="truncate text-[12px] text-[#d5dceb]/80">
+                          奖励 {trial.clearRewards.slice(0, 2).map(formatReward).join(' · ')}
                         </div>
-                        <PowerMetric recommended={selectedTrial.recommendedPower} mine={playerCombatPower} />
+                        <div className="mt-1 flex items-center justify-between gap-2">
+                          <span className="truncate text-[12px] tabular-nums text-[#5ec4b6]">
+                            Lv.{trial.recommendedLevel} · 战力 {formatNumber(trial.recommendedPower)}
+                          </span>
+                          <SealButton
+                            variant="secondary"
+                            loading={busyKey === 'trial:challenge'}
+                            disabled={remain <= 0 || playerStamina < trial.staminaCost || busyKey !== null}
+                            onClick={() => handleTrialTargetChallenge(trial)}
+                            className="min-w-[94px] shrink-0 px-3"
+                          >
+                            直接开战
+                          </SealButton>
+                        </div>
                       </div>
-
-                      <p className="text-[13px] leading-relaxed text-[#d5dceb]/90">
-                        {selectedTrial.description}
-                      </p>
-
-                      <EnemyFormationStrip enemies={selectedTrial.enemies} />
-
-                      <div className="space-y-1 pt-0.5">
-                        <RewardLine
-                          label={selectedTrial.cleared ? '首通已领' : '首通奖励'}
-                          rewards={selectedTrial.firstClearRewards}
-                          highlight={!selectedTrial.cleared}
-                        />
-                        <RewardLine label="试炼掉落" rewards={selectedTrial.clearRewards} />
-                      </div>
-                    </div>
-
-                    <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-[rgba(236,217,173,0.22)] pt-2.5">
-                      <div className="tabular flex items-center gap-4 text-[13px] text-[#d5dceb]">
-                        <span>
-                          今日次数 {Math.max(0, selectedTrial.dailyLimit - selectedTrial.dailyUsed)}/{selectedTrial.dailyLimit}
-                        </span>
-                        <span className={playerStamina >= selectedTrial.staminaCost ? 'text-[#5ec4b6]' : 'text-[#e05a47]'}>
-                          消耗粮草 {selectedTrial.staminaCost}
-                        </span>
-                      </div>
-
-                      <PrimaryChallengeButton
-                        onClick={handleTrialChallenge}
-                        busy={busyKey === 'trial:challenge'}
-                        disabled={
-                          selectedTrial.dailyUsed >= selectedTrial.dailyLimit ||
-                          playerStamina < selectedTrial.staminaCost ||
-                          busyKey !== null
-                        }
-                      />
-                    </footer>
-                  </>
-                ) : null}
-              </main>
-            </>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
           ) : null}
         </div>
       )}

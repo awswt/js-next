@@ -67,6 +67,28 @@ export function isYesterday(previousDate: string | null, nowMs: number): boolean
   return previousDate === utcDateString(nowMs - MS_PER_DAY);
 }
 
+export interface CheckinProgress {
+  checkedInToday: boolean;
+  /** 当前仍然有效的连续签到天数；断签（上次签到早于昨天）归零，不沿用历史累计值。 */
+  effectiveStreak: number;
+  /** 七日轮中今天对应的权威档位：已签=今日发奖档，未签=今天签到将发的档。 */
+  nextCheckinDay: number;
+}
+
+/** 纯计算：只依据服务端自然日与玩家签到历史，避免客户端自行推导断签后的档位。 */
+export function resolveCheckinProgress(
+  player: Pick<PlayerRow, 'checkinStreak' | 'lastCheckinDate'>,
+  nowMs: number,
+): CheckinProgress {
+  const checkedInToday = player.lastCheckinDate === utcDateString(nowMs);
+  const stillActive = checkedInToday || isYesterday(player.lastCheckinDate, nowMs);
+  const effectiveStreak = stillActive ? Math.max(0, player.checkinStreak) : 0;
+  const nextCheckinDay = checkedInToday
+    ? ((Math.max(1, effectiveStreak) - 1) % 7) + 1
+    : (effectiveStreak % 7) + 1;
+  return { checkedInToday, effectiveStreak, nextCheckinDay };
+}
+
 const ExtraStatsSchema = z.record(z.string(), z.unknown());
 
 function parseExtraStats(raw: string): Record<string, unknown> {
@@ -306,8 +328,9 @@ export function toPlayerProfile(
   stamina: number,
   lastStaminaAt: number,
   nextStaminaAt: number | null,
-  checkedInToday: boolean,
+  nowMs: number,
 ): PlayerStateResponse['player'] {
+  const checkinProgress = resolveCheckinProgress(player, nowMs);
   return {
     id: player.id,
     userId: player.userId,
@@ -324,8 +347,10 @@ export function toPlayerProfile(
     combatPower: player.combatPower,
     lastStaminaAt,
     nextStaminaAt,
-    checkedInToday,
+    checkedInToday: checkinProgress.checkedInToday,
     checkinStreak: player.checkinStreak,
+    effectiveStreak: checkinProgress.effectiveStreak,
+    nextCheckinDay: checkinProgress.nextCheckinDay,
     lastCheckinDate: player.lastCheckinDate,
     mainStageId: player.mainStageId,
     createdAt: player.createdAt,
@@ -441,7 +466,7 @@ export async function settlePlayerState(
       staminaResult.stamina,
       staminaResult.lastAtMs,
       staminaResult.nextRecoveryAt,
-      player.lastCheckinDate === today,
+      now,
     ),
     buildings: buildingStates,
     heroes: roster.heroStates,

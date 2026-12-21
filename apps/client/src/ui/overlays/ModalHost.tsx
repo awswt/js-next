@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BUILDING_TYPE_LABELS, CITY_EVENT_TYPE_LABELS } from '@js/shared';
 import { useUiStore } from '../../stores/ui-store';
@@ -17,19 +17,18 @@ import { SoonModal } from '../panels/SoonModal';
 const CampaignPanel = lazy(() => import('../panels/CampaignPanel').then((m) => ({ default: m.CampaignPanel })));
 const HeroStagePanel = lazy(() => import('../panels/HeroStagePanel').then((m) => ({ default: m.HeroStagePanel })));
 const RecruitHallPanel = lazy(() => import('../panels/RecruitHallPanel').then((m) => ({ default: m.RecruitHallPanel })));
-const RosterPanel = lazy(() => import('../panels/RosterPanel').then((m) => ({ default: m.RosterPanel })));
 const EquipmentPanel = lazy(() => import('../panels/EquipmentPanel').then((m) => ({ default: m.EquipmentPanel })));
 const GrowthPanel = lazy(() => import('../panels/GrowthPanel').then((m) => ({ default: m.GrowthPanel })));
 const ArenaPanel = lazy(() => import('../panels/ArenaPanel').then((m) => ({ default: m.ArenaPanel })));
 const PvpPanel = lazy(() => import('../panels/PvpPanel').then((m) => ({ default: m.PvpPanel })));
-const SocialPanel = lazy(() => import('../panels/SocialPanel').then((m) => ({ default: m.SocialPanel })));
+const WelfarePanel = lazy(() => import('../panels/WelfarePanel').then((m) => ({ default: m.WelfarePanel })));
+const AdventurePanel = lazy(() => import('../panels/AdventurePanel').then((m) => ({ default: m.AdventurePanel })));
 const ArtifactGemRunePanel = lazy(() =>
   import('../panels/p7/ArtifactGemRunePanel').then((m) => ({ default: m.ArtifactGemRunePanel })),
 );
 const PveTowersPanel = lazy(() =>
   import('../panels/p7/PveTowersPanel').then((m) => ({ default: m.PveTowersPanel })),
 );
-const MorePanel = lazy(() => import('../panels/MorePanel').then((m) => ({ default: m.MorePanel })));
 const GmConsolePanel = lazy(() => import('../panels/GmConsolePanel').then((m) => ({ default: m.GmConsolePanel })));
 
 function ModalLazyFallback() {
@@ -58,23 +57,31 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   'hero-stage': 'max-w-none',
   campaign: 'max-w-none',
   soon: 'max-w-[360px]',
-  more: 'max-w-[560px]',
   recruit: 'h-[86dvh] max-h-[480px] max-w-[740px]',
-  roster: 'h-[86dvh] max-h-[500px] max-w-[760px]',
   equipment: 'h-[86dvh] max-h-[500px] max-w-[760px]',
   growth: 'h-[86dvh] max-h-[480px] max-w-[720px]',
   arena: 'h-[86dvh] max-h-[480px] max-w-[740px]',
   pvp: 'h-[86dvh] max-h-[480px] max-w-[740px]',
   social: 'h-[86dvh] max-h-[480px] max-w-[720px]',
+  adventure: 'h-[86dvh] max-h-[480px] max-w-[720px]',
   'artifact-gem': 'h-[88dvh] max-h-[540px] max-w-[820px]',
   'p7-pve-towers': 'h-[88dvh] max-h-[540px] max-w-[820px]',
   gm: 'h-[86dvh] max-h-[500px] max-w-[760px]',
 };
 
-/** 仅保留真正需要沉浸式舞台的 2 个界面全屏，其余设置与玩法统一为手游居中悬浮窗 */
+/** 沉浸式玩法、抽屉式详情与轻量弹窗以外的设置/提示仍使用居中悬浮窗。 */
 const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'hero-stage',
   'campaign',
+  'equipment',
+  'growth',
+  'artifact-gem',
+  'p7-pve-towers',
+  'arena',
+  'pvp',
+  'social',
+  'adventure',
+  'building',
 ];
 
 function getModalLabel(entry: ModalEntry): string {
@@ -97,8 +104,6 @@ function getModalLabel(entry: ModalEntry): string {
       return entry.title || '即将开放';
     case 'recruit':
       return '聚贤馆';
-    case 'roster':
-      return '武将 · 将谱';
     case 'equipment':
       return '装备 · 行囊';
     case 'growth':
@@ -108,13 +113,13 @@ function getModalLabel(entry: ModalEntry): string {
     case 'pvp':
       return '实时在线 PK';
     case 'social':
-      return '社交 · 日常';
+      return '仙缘礼册';
+    case 'adventure':
+      return '历练奇遇';
     case 'artifact-gem':
       return '神器 · 宝石 · 符文';
     case 'p7-pve-towers':
       return '通天降魔录';
-    case 'more':
-      return '更多玩法';
     case 'gm':
       return '天机阁 · 调试与存档';
   }
@@ -133,15 +138,18 @@ function renderModalContent(entry: ModalEntry) {
     case 'quality':
       return <QualityModal />;
     case 'hero-stage':
-      return <HeroStagePanel initialTemplateId={entry.initialTemplateId} />;
+      return (
+        <HeroStagePanel
+          initialTemplateId={entry.initialTemplateId}
+          initialCollectionOpen={entry.initialCollectionOpen}
+        />
+      );
     case 'campaign':
-      return <CampaignPanel />;
+      return <CampaignPanel initialMode={entry.initialMode} />;
     case 'soon':
       return <SoonModal title={entry.title} detail={entry.detail} />;
     case 'recruit':
       return <RecruitHallPanel />;
-    case 'roster':
-      return <RosterPanel />;
     case 'equipment':
       return <EquipmentPanel />;
     case 'growth':
@@ -151,7 +159,9 @@ function renderModalContent(entry: ModalEntry) {
     case 'pvp':
       return <PvpPanel />;
     case 'social':
-      return <SocialPanel />;
+      return <WelfarePanel />;
+    case 'adventure':
+      return <AdventurePanel />;
     case 'artifact-gem':
       return <ArtifactGemRunePanel />;
     case 'p7-pve-towers':
@@ -176,8 +186,6 @@ function renderModalContent(entry: ModalEntry) {
           }}
         />
       );
-    case 'more':
-      return <MorePanel />;
     case 'gm':
       return <GmConsolePanel />;
   }
@@ -187,16 +195,27 @@ export function ModalHost() {
   const modalStack = useUiStore((state) => state.modalStack);
   const closeModal = useUiStore((state) => state.closeModal);
   const active = modalStack[modalStack.length - 1];
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!active) return;
+    const frame = window.requestAnimationFrame(() => {
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      if (!dialog.contains(document.activeElement)) {
+        dialog.focus({ preventScroll: true });
+      }
+    });
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
       event.preventDefault();
       closeModal();
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [active, closeModal]);
 
   const isFullscreen = active ? FULLSCREEN_TYPES.includes(active.type) : false;
@@ -226,10 +245,12 @@ export function ModalHost() {
 
           {isFullscreen ? (
             <motion.div
+              ref={dialogRef}
+              tabIndex={-1}
               role="dialog"
               aria-modal="true"
               aria-label={getModalLabel(active)}
-              className="pointer-events-auto relative z-10 h-full w-full overflow-hidden"
+              className="pointer-events-auto relative z-10 h-full w-full overflow-hidden outline-none"
               initial={{ opacity: 0, scale: 1.01 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.99 }}
@@ -242,10 +263,12 @@ export function ModalHost() {
             </motion.div>
           ) : (
             <motion.div
+              ref={dialogRef}
+              tabIndex={-1}
               role="dialog"
               aria-modal="true"
               aria-label={getModalLabel(active)}
-              className={`glass-card-strong pointer-events-auto relative z-10 flex w-[92vw] ${MODAL_SIZE[active.type]} max-h-[calc(100dvh_-_20px)] flex-col overflow-hidden rounded-xl border border-gold-300/42 shadow-2xl sm:rounded-2xl`}
+              className={`glass-card-strong pointer-events-auto relative z-10 flex w-[92vw] ${MODAL_SIZE[active.type]} max-h-[calc(100dvh_-_20px)] flex-col overflow-hidden rounded-xl border border-gold-300/42 shadow-2xl outline-none sm:rounded-2xl`}
               initial={{ opacity: 0, y: 12, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.97 }}

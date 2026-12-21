@@ -42,6 +42,7 @@ export const playerRoutes: FastifyPluginAsync = async (app) => {
       if (!player) throw appError('NOT_FOUND', '玩家不存在');
 
       const streak = isYesterday(player.lastCheckinDate, now) ? player.checkinStreak + 1 : 1;
+      const nextCheckinDay = ((streak - 1) % 7) + 1;
       const rewards = calcCheckinRewards(streak);
       await repos.players.update(auth.playerId, {
         checkinStreak: streak,
@@ -51,8 +52,10 @@ export const playerRoutes: FastifyPluginAsync = async (app) => {
       await applyRewards(repos, ctx.tables, auth.playerId, rewards, now);
       const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
       return {
-        day: ((streak - 1) % 7) + 1,
+        day: nextCheckinDay,
         streak,
+        effectiveStreak: streak,
+        nextCheckinDay,
         rewards,
         playerState,
       };

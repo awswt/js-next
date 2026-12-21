@@ -48,18 +48,22 @@ export type ModalEntry =
   | { id: string; type: 'event'; result: CityEventInteractResponse }
   | { id: string; type: 'checkin'; result: PlayerCheckinResponse }
   | { id: string; type: 'quality' }
-  | { id: string; type: 'hero-stage'; initialTemplateId?: string }
-  | { id: string; type: 'campaign' }
+  | {
+      id: string;
+      type: 'hero-stage';
+      initialTemplateId?: string;
+      initialCollectionOpen?: boolean;
+    }
+  | { id: string; type: 'campaign'; initialMode?: 'map' | 'formation' }
   | { id: string; type: 'recruit' }
-  | { id: string; type: 'roster' }
   | { id: string; type: 'equipment' }
   | { id: string; type: 'growth' }
   | { id: string; type: 'arena' }
   | { id: string; type: 'pvp' }
-  | { id: string; type: 'social' }
+  | { id: string; type: 'social'; initialTab?: 'chat' | 'welfare' }
+  | { id: string; type: 'adventure' }
   | { id: string; type: 'artifact-gem' }
   | { id: string; type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
-  | { id: string; type: 'more' }
   | { id: string; type: 'gm' }
   | { id: string; type: 'soon'; title: string; detail?: string };
 
@@ -69,15 +73,20 @@ export type ModalInput =
   | { type: 'event'; result: CityEventInteractResponse }
   | { type: 'checkin'; result: PlayerCheckinResponse }
   | { type: 'quality' }
-  | { type: 'hero-stage'; initialTemplateId?: string }
-  | { type: 'campaign' }
+  | {
+      type: 'hero-stage';
+      initialTemplateId?: string;
+      initialCollectionOpen?: boolean;
+    }
+  | { type: 'campaign'; initialMode?: 'map' | 'formation' }
   | { type: 'recruit' }
   | { type: 'roster' }
   | { type: 'equipment' }
   | { type: 'growth' }
   | { type: 'arena' }
   | { type: 'pvp' }
-  | { type: 'social' }
+  | { type: 'social'; initialTab?: 'chat' | 'welfare' }
+  | { type: 'adventure' }
   | { type: 'artifact-gem' }
   | { type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
   | { type: 'more' }
@@ -99,6 +108,7 @@ interface UiState {
   activeScene: ActiveScene;
   modalStack: ModalEntry[];
   gameplayMenuOpen: boolean;
+  worldChatOpen: boolean;
   quality: QualityLevel;
   toasts: ToastMessage[];
   wsStatus: WsStatus;
@@ -107,6 +117,7 @@ interface UiState {
   closeAllModals: () => void;
   setGameplayMenuOpen: (open: boolean) => void;
   toggleGameplayMenu: () => void;
+  setWorldChatOpen: (open: boolean) => void;
   setScene: (scene: ActiveScene) => void;
   setQuality: (quality: QualityLevel) => void;
   pushToast: (toast: ToastInput) => string;
@@ -175,6 +186,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   activeScene: initialPersisted.activeScene,
   modalStack: [],
   gameplayMenuOpen: false,
+  worldChatOpen: false,
   quality: initialPersisted.quality,
   toasts: [],
   wsStatus: 'idle',
@@ -182,14 +194,33 @@ export const useUiStore = create<UiState>()((set, get) => ({
   openModal: (entry) => {
     // 兼容旧版 openModal({ type: 'more' }) 调用：直接弹出右侧可收纳玩法抽屉而非平铺模态窗。
     if (entry.type === 'more') {
-      set({ gameplayMenuOpen: true });
+      set({ gameplayMenuOpen: true, worldChatOpen: false });
       return 'gameplay-menu-drawer';
+    }
+    // 旧 roster 入口统一收敛为武将殿，并直接展开全量图鉴抽屉。
+    if (entry.type === 'roster') {
+      const id = nextId('modal');
+      const nextEntry: ModalEntry = {
+        id,
+        type: 'hero-stage',
+        initialCollectionOpen: true,
+      };
+      set((state) => ({
+        gameplayMenuOpen: false,
+        worldChatOpen: false,
+        modalStack: [
+          ...state.modalStack.filter((item) => modalKey(item) !== 'hero-stage'),
+          nextEntry,
+        ],
+      }));
+      return id;
     }
     const id = nextId('modal');
     const key = modalKey(entry);
     const nextEntry = { ...entry, id } as ModalEntry;
     set((state) => ({
       gameplayMenuOpen: false,
+      worldChatOpen: false,
       modalStack: [...state.modalStack.filter((item) => modalKey(item) !== key), nextEntry],
     }));
     return id;
@@ -205,11 +236,28 @@ export const useUiStore = create<UiState>()((set, get) => ({
     });
   },
 
-  closeAllModals: () => set({ modalStack: [], gameplayMenuOpen: false }),
+  closeAllModals: () => set({ modalStack: [], gameplayMenuOpen: false, worldChatOpen: false }),
 
-  setGameplayMenuOpen: (gameplayMenuOpen) => set({ gameplayMenuOpen }),
+  setGameplayMenuOpen: (gameplayMenuOpen) =>
+    set((state) => ({
+      gameplayMenuOpen,
+      worldChatOpen: gameplayMenuOpen ? false : state.worldChatOpen,
+    })),
 
-  toggleGameplayMenu: () => set((state) => ({ gameplayMenuOpen: !state.gameplayMenuOpen })),
+  toggleGameplayMenu: () =>
+    set((state) => {
+      const gameplayMenuOpen = !state.gameplayMenuOpen;
+      return {
+        gameplayMenuOpen,
+        worldChatOpen: gameplayMenuOpen ? false : state.worldChatOpen,
+      };
+    }),
+
+  setWorldChatOpen: (worldChatOpen) =>
+    set((state) => ({
+      worldChatOpen,
+      gameplayMenuOpen: worldChatOpen ? false : state.gameplayMenuOpen,
+    })),
 
   setScene: (scene) => {
     set({ activeScene: scene });

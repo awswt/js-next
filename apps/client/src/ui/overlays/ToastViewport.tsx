@@ -49,7 +49,7 @@ export function ToastViewport() {
       role="region"
       aria-label="提示消息"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-1.5 px-3"
+      className="pointer-events-none fixed inset-x-0 z-[100] flex flex-col items-center gap-1.5 px-3"
       style={{ top: 'calc(env(safe-area-inset-top, 0px) + 4.25rem)' }}
     >
       <AnimatePresence initial={false}>

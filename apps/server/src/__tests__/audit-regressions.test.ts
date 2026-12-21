@@ -17,6 +17,7 @@ import {
   CITY_EVENT_TTL_MS,
   CampaignResultResponseSchema,
   CityEventInteractResponseSchema,
+  PlayerCheckinResponseSchema,
   PlayerStateResponseSchema,
   type AuthResponse,
   type PlayerStateResponse,
@@ -657,5 +658,43 @@ describe('Phase 2 审计回归（真实 SQLite）', () => {
 
     expect(heroAfter.stats.atk).toBeGreaterThan(heroBefore.stats.atk);
     expect(equipAfter.powerScore).toBeGreaterThan(equipBefore.powerScore);
+  }, 15_000);
+
+  it('断签后签到展示与发奖档位由服务端权威给出：历史 streak 保留，有效 streak 归零且从第 1 天发奖', async () => {
+    const auth = await newGuest();
+    const brokenDate = new Date(env.clock.now() - 3 * 24 * HOUR).toISOString().slice(0, 10);
+    await env.app.context.db.withTransaction((tx) =>
+      createRepositories(tx).players.update(auth.playerId, {
+        checkinStreak: 6,
+        lastCheckinDate: brokenDate,
+      }),
+    );
+
+    const brokenState = await getState(auth.token);
+    expect(brokenState.player).toMatchObject({
+      checkedInToday: false,
+      checkinStreak: 6,
+      effectiveStreak: 0,
+      nextCheckinDay: 1,
+    });
+
+    const checkinRes = await call(env.app, 'POST', '/api/v1/player/checkin', { token: auth.token, body: {} });
+    expect(checkinRes.status).toBe(200);
+    const checkin = PlayerCheckinResponseSchema.parse(checkinRes.body);
+    expect(checkin).toMatchObject({ day: 1, streak: 1, effectiveStreak: 1, nextCheckinDay: 1 });
+    expect(checkin.playerState.player).toMatchObject({
+      checkedInToday: true,
+      checkinStreak: 1,
+      effectiveStreak: 1,
+      nextCheckinDay: 1,
+    });
+
+    env.clock.advance(24 * HOUR);
+    const nextDayState = await getState(auth.token);
+    expect(nextDayState.player).toMatchObject({
+      checkedInToday: false,
+      effectiveStreak: 1,
+      nextCheckinDay: 2,
+    });
   }, 15_000);
 });

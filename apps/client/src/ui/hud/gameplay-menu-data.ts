@@ -3,6 +3,7 @@ import {
   BookMarked,
   BookOpen,
   Crown,
+  Compass,
   Flame,
   Sparkles,
   Swords,
@@ -19,6 +20,7 @@ export type GameplayModalType =
   | 'growth'
   | 'artifact-gem'
   | 'p7-pve-towers'
+  | 'adventure'
   | 'arena'
   | 'pvp'
   | 'social'
@@ -115,6 +117,18 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     accentBar: 'from-orange-300/85 via-amber-300/85 to-rose-400/85',
   },
   {
+    modal: 'adventure',
+    title: '历练奇遇',
+    shortTitle: '奇遇',
+    description: '押镖 · 迷宫 · 答题 · 洞天',
+    unlockLevel: 5,
+    icon: Compass,
+    tone: 'from-teal-500/22 via-emerald-950/30 to-ink-950/90 border-teal-300/30',
+    iconColor: 'text-teal-200',
+    iconBg: 'bg-teal-400/18 border-teal-300/40',
+    accentBar: 'from-teal-300/80 via-emerald-300/85 to-jade-300/85',
+  },
+  {
     modal: 'arena',
     title: '神将榜',
     shortTitle: '神将榜',
@@ -140,9 +154,9 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
   },
   {
     modal: 'social',
-    title: '仙城日常',
-    shortTitle: '日常',
-    description: '签到福利 · 秘宝押镖',
+    title: '仙缘礼册',
+    shortTitle: '礼册',
+    description: '签到福利 · 成就领取',
     unlockLevel: 12,
     icon: UsersRound,
     tone: 'from-lime-500/22 via-emerald-950/30 to-ink-950/90 border-emerald-300/30',
@@ -161,5 +175,45 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     iconColor: 'text-slate-200',
     iconBg: 'bg-slate-400/18 border-slate-300/35',
     accentBar: 'from-slate-200/75 via-slate-300/80 to-slate-400/75',
+  },
+];
+
+export type GameplayDrawerGroupKey = 'experience' | 'competition' | 'social';
+
+export interface GameplayDrawerGroup {
+  key: GameplayDrawerGroupKey;
+  label: string;
+  description: string;
+  entries: readonly MoreMenuEntry[];
+}
+
+const DRAWER_ENTRY_BY_MODAL = new Map(MORE_MENU.map((entry) => [entry.modal, entry]));
+
+function pickDrawerEntries(modals: readonly GameplayModalType[]): readonly MoreMenuEntry[] {
+  return modals.flatMap((modal) => {
+    const entry = DRAWER_ENTRY_BY_MODAL.get(modal);
+    return entry ? [entry] : [];
+  });
+}
+
+/** 右侧玩法抽屉只收纳未在主城 HUD 直接露出的玩法，避免与快捷入口重复。 */
+export const GAMEPLAY_DRAWER_GROUPS: readonly GameplayDrawerGroup[] = [
+  {
+    key: 'experience',
+    label: '历练',
+    description: '降魔 · 星灵 · 神器',
+    entries: pickDrawerEntries(['p7-pve-towers', 'adventure', 'growth', 'artifact-gem']),
+  },
+  {
+    key: 'competition',
+    label: '竞技',
+    description: '演武排名 · 实时对决',
+    entries: pickDrawerEntries(['arena', 'pvp']),
+  },
+  {
+    key: 'social',
+    label: '社交',
+    description: '礼册福利 · 天机阁',
+    entries: pickDrawerEntries(['social', 'gm']),
   },
 ];
