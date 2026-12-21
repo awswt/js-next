@@ -1,104 +1,261 @@
-import { motion } from 'framer-motion';
-import { Backpack, Castle, Sparkles, Swords } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import {
+  Backpack,
+  Compass,
+  Grid3X3,
+  LoaderCircle,
+  MessageCircle,
+  Sparkles,
+  Swords,
+  UserPlus,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
+import { useAuthStore } from '../../stores/auth-store';
+import { usePlayerStore } from '../../stores/player-store';
+import { useSocialStore } from '../../stores/social-store';
 import { useUiStore } from '../../stores/ui-store';
+import { formatCompactNumber } from '../../lib/format';
+import { requestCapitalCameraReset } from '../../scenes/capital/CameraRig';
+import { ChatDrawer } from '../panels/ChatDrawer';
 import { FOCUS_RING } from '../lib/styles';
+import { formatWorldChatPreview } from './world-chat-preview';
 
-interface NavItem {
-  key: 'capital' | 'campaign' | 'heroes' | 'equipment';
-  label: string;
-  icon: LucideIcon;
-  featured?: boolean;
+export interface BottomNavBarProps {
+  className?: string;
+  pendingTotal?: number;
+  collecting?: boolean;
+  onCollect?: () => void;
 }
 
-const NAV_ITEMS: readonly NavItem[] = [
-  { key: 'capital', label: '仙城', icon: Castle },
-  { key: 'heroes', label: '武将', icon: Sparkles },
-  { key: 'campaign', label: '征战', icon: Swords, featured: true },
-  { key: 'equipment', label: '灵囊', icon: Backpack },
+interface QuickAction {
+  key: 'heroes' | 'formation' | 'equipment' | 'recruit';
+  label: string;
+  ariaLabel: string;
+  icon: LucideIcon;
+}
+
+const QUICK_ACTIONS: readonly QuickAction[] = [
+  { key: 'heroes', label: '武将', ariaLabel: '打开武将殿', icon: UsersRound },
+  { key: 'formation', label: '布阵', ariaLabel: '打开排兵布阵', icon: Grid3X3 },
+  { key: 'equipment', label: '神兵', ariaLabel: '打开神兵行囊', icon: Backpack },
+  { key: 'recruit', label: '聚贤', ariaLabel: '打开聚贤馆', icon: UserPlus },
 ];
 
-export function BottomNavBar({ className = '' }: { className?: string }) {
+const TOTAL_CAMPAIGN_STAGES = 420;
+const HUD_LABEL_SHADOW =
+  '[text-shadow:0_2px_6px_rgba(8,14,28,0.96),0_0_5px_rgba(8,14,28,0.85)]';
+
+export function getMainStageProgress(
+  mainStageId: string | null | undefined,
+  clearedCount: number,
+  totalStages: number = TOTAL_CAMPAIGN_STAGES,
+): number {
+  if (clearedCount > 0 && Number.isFinite(totalStages) && totalStages > 0) {
+    return Math.min(1, Math.max(0, clearedCount / totalStages));
+  }
+  const match = /^stage_(\d+)_(\d+)$/.exec(mainStageId ?? '');
+  if (!match) return 0;
+  const chapter = Number(match[1]);
+  const stage = Number(match[2]);
+  if (!Number.isFinite(chapter) || !Number.isFinite(stage) || chapter < 1 || stage < 1) return 0;
+  const done = Math.max(0, (chapter - 1) * 6 + (stage - 1));
+  return Math.min(1, done / Math.max(1, totalStages));
+}
+
+export function BottomNavBar({
+  className = '',
+  pendingTotal = 0,
+  collecting = false,
+  onCollect,
+}: BottomNavBarProps) {
+  const snapshot = usePlayerStore((state) => state.snapshot);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const openModal = useUiStore((state) => state.openModal);
-  const pushToast = useUiStore((state) => state.pushToast);
-  const heroStageOpen = useUiStore((state) =>
-    state.modalStack.some((entry) => entry.type === 'hero-stage'),
+  const chatDrawerOpen = useUiStore((state) => state.worldChatOpen);
+  const setChatDrawerOpen = useUiStore((state) => state.setWorldChatOpen);
+  const messages = useSocialStore((state) => state.messages);
+  const chatLoaded = useSocialStore((state) => state.loaded);
+  const chatLoading = useSocialStore((state) => state.loading);
+  const fetchChatHistory = useSocialStore((state) => state.fetchHistory);
+  const chatFetchAttemptedRef = useRef(false);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      chatFetchAttemptedRef.current = false;
+      return;
+    }
+    if (chatLoaded || chatLoading || chatFetchAttemptedRef.current) return;
+    chatFetchAttemptedRef.current = true;
+    void fetchChatHistory();
+  }, [chatLoaded, chatLoading, fetchChatHistory, isAuthenticated]);
+
+  const chatPreview = formatWorldChatPreview(messages);
+  const clearedStageCount =
+    snapshot?.campaign.filter((entry) => entry.clearedAt !== null).length ?? 0;
+  const campaignProgress = getMainStageProgress(
+    snapshot?.player.mainStageId,
+    clearedStageCount,
+    TOTAL_CAMPAIGN_STAGES,
   );
-  const campaignOpen = useUiStore((state) =>
-    state.modalStack.some((entry) => entry.type === 'campaign'),
-  );
-  const equipmentOpen = useUiStore((state) =>
-    state.modalStack.some((entry) => entry.type === 'equipment'),
-  );
-  const gameplayMenuOpen = useUiStore((state) => state.gameplayMenuOpen);
-  const closeAllModals = useUiStore((state) => state.closeAllModals);
+  const campaignPercent = Math.round(campaignProgress * 100);
+
+  const handleQuickAction = (key: QuickAction['key']) => {
+    if (key === 'heroes') {
+      openModal({ type: 'hero-stage' });
+      return;
+    }
+    if (key === 'formation') {
+      openModal({ type: 'campaign', initialMode: 'formation' });
+      return;
+    }
+    if (key === 'equipment') {
+      openModal({ type: 'equipment' });
+      return;
+    }
+    openModal({ type: 'recruit' });
+  };
 
   return (
-    <nav
-      aria-label="主城导航"
-      className={`game-glass pointer-events-auto flex items-center gap-0.5 rounded-lg px-1 py-0.5 sm:gap-1 sm:px-1.5 ${className}`}
+    <section
+      aria-label="主城底部操作区"
+      data-testid="hud-bottom-controls"
+      className={`pointer-events-none relative flex w-full min-w-0 shrink-0 items-end justify-between gap-3 ${className}`}
     >
-      {NAV_ITEMS.map((item) => {
-        const Icon = item.icon;
-        const active =
-          (item.key === 'capital' && !heroStageOpen && !campaignOpen && !equipmentOpen) ||
-          (item.key === 'heroes' && heroStageOpen) ||
-          (item.key === 'campaign' && campaignOpen) ||
-          (item.key === 'equipment' && equipmentOpen);
+      <div
+        data-testid="hud-left-utilities"
+        className="pointer-events-none flex min-w-0 flex-1 items-center gap-2"
+      >
+        <button
+          type="button"
+          onClick={() => requestCapitalCameraReset()}
+          aria-label="回正主城视角"
+          title="回正主城视角（单指拖动旋转，双指缩放平移）"
+          className={`game-glass pointer-events-auto inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full text-gold-200/95 transition-[border-color,background-color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold-200/70 hover:bg-ink-900/65 active:opacity-75 motion-reduce:transition-none motion-reduce:active:opacity-100 ${FOCUS_RING}`}
+        >
+          <Compass size={18} strokeWidth={2} aria-hidden="true" />
+        </button>
 
-        const handleClick = () => {
-          if (item.key === 'capital') {
-            if (campaignOpen || heroStageOpen || equipmentOpen || gameplayMenuOpen) {
-              closeAllModals();
-            } else {
-              pushToast({
-                tone: 'info',
-                title: '浮空仙城',
-                message: '单指滑动可 360° 旋转俯仰，双指缩放平移；点击建筑或其铭牌即可进入。',
-              });
-            }
-            return;
-          }
-          if (item.key === 'heroes') {
-            openModal({ type: 'hero-stage' });
-            return;
-          }
-          if (item.key === 'campaign') {
-            openModal({ type: 'campaign' });
-            return;
-          }
-          openModal({ type: 'equipment' });
-        };
-
-        return (
-          <button
-            key={item.key}
-            type="button"
-            onClick={handleClick}
-            aria-current={active ? 'page' : undefined}
-            aria-label={active ? `${item.label}（当前）` : `打开${item.label}`}
-            className={`pointer-events-auto relative flex h-8 min-w-[48px] items-center justify-center gap-1 rounded-md px-2 transition-[background-color,color,transform] duration-150 active:scale-95 sm:min-w-[58px] sm:px-2.5 ${FOCUS_RING} ${
-              item.featured
-                ? 'gold-cta text-[#2b1e0d]'
-                : active
-                  ? 'bg-gold-300/20 text-gold-200 ring-1 ring-gold-300/40'
-                  : 'text-mist-100/90 hover:bg-white/10 hover:text-gold-200'
-            }`}
+        <button
+          type="button"
+          onClick={() => setChatDrawerOpen(true)}
+          aria-label={`打开世界聊天，${chatPreview}`}
+          data-testid="hud-world-chat"
+          className={`pointer-events-auto flex h-[44px] min-w-0 max-w-[min(240px,32vw)] items-center gap-2 rounded-full bg-ink-950/32 px-3 text-left backdrop-blur-md transition-[background-color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-ink-950/52 active:opacity-75 motion-reduce:transition-none motion-reduce:active:opacity-100 ${FOCUS_RING}`}
+        >
+          <MessageCircle size={16} className="shrink-0 text-gold-200" aria-hidden="true" />
+          <span className="sr-only">世界聊天</span>
+          <span
+            className={`min-w-0 flex-1 truncate text-[12px] font-medium text-mist-100 ${HUD_LABEL_SHADOW}`}
           >
-            {active && !item.featured ? (
-              <motion.span
-                layoutId="nav-active-diamond"
-                aria-hidden="true"
-                className="absolute bottom-0.5 left-1/2 h-[2px] w-4 -translate-x-1/2 rounded-full bg-gold-300 shadow-[0_0_8px_rgba(244,211,130,0.9)]"
+            {chatPreview}
+          </span>
+        </button>
+      </div>
+
+      <div
+        data-testid="hud-center-clear"
+        aria-hidden="true"
+        className="min-w-2 flex-1 self-stretch"
+      />
+
+      <div
+        data-testid="hud-quick-actions"
+        className="pointer-events-auto flex shrink-0 items-end gap-1.5"
+      >
+        {QUICK_ACTIONS.map((action) => {
+          const Icon = action.icon;
+          return (
+            <button
+              key={action.key}
+              type="button"
+              onClick={() => handleQuickAction(action.key)}
+              aria-label={action.ariaLabel}
+              title={action.ariaLabel}
+              data-testid={`hud-quick-action-${action.key}`}
+              className={`flex h-[56px] w-[48px] shrink-0 flex-col items-center justify-center gap-1 rounded-full bg-transparent p-0 active:opacity-75 motion-reduce:active:opacity-100 ${FOCUS_RING}`}
+            >
+              <span className="flex h-[40px] w-[40px] items-center justify-center rounded-full bg-ink-950/34 text-mist-100 shadow-[0_3px_12px_rgba(6,12,24,0.32)] backdrop-blur-md">
+                <Icon size={17} strokeWidth={1.9} aria-hidden="true" />
+              </span>
+              <span
+                className={`font-display text-[12px] font-semibold leading-none tracking-wide text-mist-100 ${HUD_LABEL_SHADOW}`}
+              >
+                {action.label}
+              </span>
+            </button>
+          );
+        })}
+
+        <div className="relative ml-1">
+          {pendingTotal > 0 ? (
+            <button
+              type="button"
+              onClick={() => onCollect?.()}
+              disabled={collecting}
+              aria-busy={collecting || undefined}
+              data-testid="hud-collect-all"
+              className={`absolute bottom-full right-0 mb-2 inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full bg-ink-900/72 px-3 text-[12px] font-semibold text-gold-100 shadow-[0_8px_24px_rgba(5,12,25,0.32)] backdrop-blur-lg transition-[background-color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-ink-800/82 active:opacity-75 disabled:cursor-wait disabled:opacity-65 motion-reduce:transition-none motion-reduce:active:opacity-100 ${FOCUS_RING}`}
+            >
+              {collecting ? (
+                <LoaderCircle
+                  size={15}
+                  className="animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Sparkles size={15} strokeWidth={2.1} aria-hidden="true" />
+              )}
+              <span>{collecting ? '收取中…' : '一键收菜'}</span>
+              <span className="tabular-nums text-gold-200">
+                +{formatCompactNumber(pendingTotal)}
+              </span>
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => openModal({ type: 'campaign' })}
+            aria-label={`打开征战天下，当前主线进度 ${clearedStageCount}/${TOTAL_CAMPAIGN_STAGES}，${campaignPercent}%`}
+            title="征战天下"
+            data-testid="hud-primary-campaign"
+            className={`relative flex h-[64px] w-[64px] flex-col items-center justify-center rounded-full gold-cta text-[#2b1e0d] active:scale-[0.96] motion-reduce:active:scale-100 ${FOCUS_RING}`}
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 80 80"
+              className="pointer-events-none absolute -inset-1.5 h-[76px] w-[76px] -rotate-90 overflow-visible"
+            >
+              <circle
+                cx="40"
+                cy="40"
+                r="36"
+                fill="none"
+                stroke="rgba(252,240,207,0.2)"
+                strokeWidth="2"
               />
-            ) : null}
-            <Icon size={13} strokeWidth={item.featured ? 2.3 : 1.9} aria-hidden="true" />
-            <span className="text-[10px] font-bold leading-none tracking-wide sm:text-[11px]">
-              {item.label}
+              <circle
+                cx="40"
+                cy="40"
+                r="36"
+                pathLength="100"
+                fill="none"
+                stroke="#f2d58f"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeDasharray={`${campaignProgress * 100} 100`}
+                style={{ filter: 'drop-shadow(0 0 3px rgba(242,213,143,0.72))' }}
+              />
+            </svg>
+            <Swords size={19} strokeWidth={2.2} aria-hidden="true" />
+            <span className="mt-0.5 font-display text-[14px] font-bold leading-none tracking-wide">
+              征战
             </span>
           </button>
-        );
-      })}
-    </nav>
+        </div>
+      </div>
+
+      <ChatDrawer open={chatDrawerOpen} onClose={() => setChatDrawerOpen(false)} />
+    </section>
   );
 }

@@ -4,6 +4,8 @@ export { QualityMenu } from './hud/QualityMenu';
 export { NextUnlockCard } from './hud/NextUnlockCard';
 export { GameplayMenuDock } from './hud/GameplayMenuDock';
 export { BottomNavBar } from './hud/BottomNavBar';
+export { ChatDrawer } from './panels/ChatDrawer';
+export type { ChatDrawerProps } from './panels/ChatDrawer';
 export { ModalHost } from './overlays/ModalHost';
 export { ToastViewport } from './overlays/ToastViewport';
 export { LoadingOverlay } from './overlays/LoadingOverlay';

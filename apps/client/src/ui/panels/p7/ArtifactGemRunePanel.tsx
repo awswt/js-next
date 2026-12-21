@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Gem, Shield, Sparkles, Swords } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Gem, Shield, Sparkles, Swords, X } from 'lucide-react';
 import type { HeroState, Quality, StatKey } from '@js/shared';
 import {
   doesHeroSatisfyGemSuit,
@@ -161,11 +161,19 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
   const [runeTypeFilter, setRuneTypeFilter] = useState<number | 'ALL'>('ALL');
   const [runePage, setRunePage] = useState(0);
   const [synthPrimaryRuneId, setSynthPrimaryRuneId] = useState<string | null>(null);
-  const [synthMatRuneId, setSynthMatRuneId] = useState<string | null>(null);
+  const [synthMatRuneIds, setSynthMatRuneIds] = useState<string[]>([]);
 
   useEffect(() => {
     void p7ArtifactGemApi.catalog().then(setCatalog).catch(() => undefined);
-    void p7ArtifactGemApi.state().then((res) => setP7State(res.state)).catch(() => undefined);
+    void p7ArtifactGemApi
+      .state()
+      .then((res) => {
+        setP7State(res.state);
+        if (res.state.artifacts.length === 0) {
+          setArtMode('forge');
+        }
+      })
+      .catch(() => undefined);
   }, []);
 
   const activeHero = heroes.find((h) => h.id === selectedHeroId) ?? heroes[0] ?? null;
@@ -224,16 +232,22 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
     return counts;
   }, [heroGemsBySocket, gemTmplById]);
 
-  const runAction = async (key: string, fn: () => Promise<{ state: P7PlayerState; playerState: NonNullable<typeof snapshot>; message: string }>) => {
-    if (busy) return;
+  // 修 #19：返回成功布尔值，仅服务端确认成功时才清空主石/耗材选择
+  const runAction = async (
+    key: string,
+    fn: () => Promise<{ state: P7PlayerState; playerState: NonNullable<typeof snapshot>; message: string }>,
+  ): Promise<boolean> => {
+    if (busy) return false;
     setBusy(key);
     try {
       const res = await fn();
       setP7State(res.state);
       applySnapshot(res.playerState);
       useUiStore.getState().pushToast({ tone: 'success', title: res.message });
+      return true;
     } catch {
       // http 层已统一提示
+      return false;
     } finally {
       setBusy(null);
     }
@@ -325,31 +339,83 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
   const selectedSocketGem = heroGemsBySocket.get(selectedSocket) ?? null;
   const selectedRuneInSlot = heroRunesBySlot.get(selectedRuneSlot) ?? null;
 
+  // 修 #17 & #18：耗材数量从配置读取并校验主材与耗材兼容性
   const primaryGemObj = unequippedGems.find((g) => g.id === synthPrimaryGemId) ?? null;
-  const needMatCount = synthMode === 'UPGRADE' ? 1 : 2;
-  const canExecuteGemSynth = Boolean(primaryGemObj && synthMatGemIds.length === needMatCount);
+  const primaryGemTmpl = primaryGemObj ? gemTmplById.get(primaryGemObj.templateId) ?? null : null;
+  const primaryGemGrowRule = useMemo(() => {
+    const grows = catalog?.gems.grows ?? [];
+    if (primaryGemTmpl) {
+      return grows.find((g) => g.quality === primaryGemTmpl.quality) ?? grows[0] ?? null;
+    }
+    return grows[0] ?? null;
+  }, [catalog?.gems.grows, primaryGemTmpl]);
 
+  const needMatCount =
+    synthMode === 'UPGRADE'
+      ? 1
+      : Math.max(1, (primaryGemGrowRule?.promoteCount ?? 3) - 1);
+
+  const isGemPrimaryValid = (g: P7GemInstance): boolean => {
+    const tmpl = gemTmplById.get(g.templateId);
+    if (!tmpl) return false;
+    const rule = (catalog?.gems.grows ?? []).find((r) => r.quality === tmpl.quality);
+    if (synthMode === 'UPGRADE') {
+      return g.level < (rule?.maxLevel ?? 10);
+    }
+    return g.equippedHeroId === null && tmpl.qualityNum < 5;
+  };
+
+  const isGemMaterialCompatible = (g: P7GemInstance): boolean => {
+    if (!primaryGemObj || !primaryGemTmpl || g.id === primaryGemObj.id || g.equippedHeroId !== null) {
+      return false;
+    }
+    const tmpl = gemTmplById.get(g.templateId);
+    if (!tmpl) return false;
+    return synthMode === 'UPGRADE'
+      ? g.templateId === primaryGemObj.templateId
+      : tmpl.qualityNum === primaryGemTmpl.qualityNum;
+  };
+
+  const validGemMats = synthMatGemIds
+    .map((id) => unequippedGems.find((g) => g.id === id))
+    .filter((g): g is P7GemInstance => Boolean(g && isGemMaterialCompatible(g)));
+
+  const canExecuteGemSynth = Boolean(
+    primaryGemObj && isGemPrimaryValid(primaryGemObj) && validGemMats.length === needMatCount,
+  );
+
+  const needRuneMatCount = Math.max(1, (catalog?.runes.synthCount ?? 2) - 1);
   const primaryRuneObj = (p7State?.runes ?? []).find((r) => r.id === synthPrimaryRuneId) ?? null;
-  const canExecuteRuneSynth = Boolean(primaryRuneObj && synthMatRuneId);
+  const isRunePrimaryValid = (r: P7RuneInstance): boolean => r.rank < 10;
+  const isRuneMaterialCompatible = (r: P7RuneInstance): boolean => {
+    if (!primaryRuneObj || r.id === primaryRuneObj.id || r.equippedHeroId !== null) return false;
+    return r.runeType === primaryRuneObj.runeType && r.rank === primaryRuneObj.rank;
+  };
+  const validRuneMats = synthMatRuneIds
+    .map((id) => (p7State?.runes ?? []).find((r) => r.id === id))
+    .filter((r): r is P7RuneInstance => Boolean(r && isRuneMaterialCompatible(r)));
+  const canExecuteRuneSynth = Boolean(
+    primaryRuneObj && isRunePrimaryValid(primaryRuneObj) && validRuneMats.length === needRuneMatCount,
+  );
 
   return (
     <div
       data-testid="p7-artifact-gem-rune-panel"
-      className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-[radial-gradient(ellipse_85%_52%_at_50%_0%,rgba(232,201,130,0.14),transparent_65%),linear-gradient(160deg,rgba(20,29,44,0.72)_0%,rgba(25,36,54,0.82)_100%)] text-[#f8f5ec] backdrop-blur-xl select-none hud-safe"
+      className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-[radial-gradient(ellipse_85%_52%_at_50%_0%,rgba(232,201,130,0.14),transparent_65%),linear-gradient(160deg,rgba(20,29,44,0.72)_0%,rgba(25,36,54,0.82)_100%)] text-[#f8f5ec] backdrop-blur-xl select-none hud-safe [&_button]:min-h-[44px] [&_button]:min-w-[44px]"
     >
       {/* 顶部栏：返回 · 标题 · 三页签下划线 · 资源余额 */}
-      <header className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[#ecd9ad]/25 px-3">
+      <header className="flex h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[#ecd9ad]/25 px-3">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => closeHandler()}
             aria-label="返回主城"
-            className={`inline-flex h-7 items-center gap-1 rounded-md border border-[#ecd9ad]/35 bg-white/[0.06] px-2 text-[13px] font-medium text-[#f8f5ec] transition-[border-color,opacity] duration-150 hover:border-[#e8c982]/70 ${FOCUS_RING}`}
+            className={`inline-flex h-[44px] items-center gap-1 rounded-full bg-white/[0.06] px-3 text-[14px] font-medium text-[#f8f5ec] transition-[background-color,opacity] duration-200 hover:bg-white/10 motion-reduce:transition-none ${FOCUS_RING}`}
           >
             <ArrowLeft size={14} className="text-[#e8c982]" aria-hidden="true" />
             <span className="hidden sm:inline">返回</span>
           </button>
-          <h2 className="gold-text font-display text-[15px] font-semibold tracking-wide">
+          <h2 className="gold-text font-display text-[20px] font-semibold tracking-wide">
             神兵宝鉴
           </h2>
         </div>
@@ -363,7 +429,7 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                 key={item.key}
                 type="button"
                 onClick={() => setTab(item.key)}
-                className={`relative flex items-center border-b-2 px-1 text-[13px] font-semibold transition-[border-color,opacity] duration-150 ${
+                className={`relative flex min-h-[44px] items-center border-b-2 px-2 text-[14px] font-semibold transition-[border-color,opacity] duration-200 motion-reduce:transition-none ${
                   active
                     ? 'border-[#e8c982] text-[#fcf0cf]'
                     : 'border-transparent text-[#d5dceb]/70 hover:text-[#f8f5ec]'
@@ -376,7 +442,7 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
         </nav>
 
         {/* 资源读数（tabular-nums） */}
-        <div className="tabular flex items-center gap-3 text-[13px]">
+        <div className="tabular flex items-center gap-3 text-[12px]">
           <span className="text-[#e8c982]">
             铜 {formatNumber(snapshot?.player.copper ?? 0)}
           </span>
@@ -389,7 +455,7 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
       {/* 武将选择器：上阵优先置顶（主角 → 阵位升序 → 未上阵），显示绿框 / 阵标识 */}
       <div
         data-testid="p7-hero-selector"
-        className="flex h-11 shrink-0 items-center gap-1.5 overflow-x-auto overflow-y-hidden border-b border-[#ecd9ad]/18 bg-white/[0.03] px-3"
+        className="flex h-[56px] shrink-0 items-center gap-1.5 overflow-x-auto overflow-y-hidden border-b border-[#ecd9ad]/18 bg-white/[0.03] px-3"
       >
         {heroes.map((hero) => {
           const isDeployed = deployedIds.has(hero.id);
@@ -404,20 +470,20 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                 setSelectedHeroId(hero.id);
                 setGemPage(0);
               }}
-              className={`relative flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2 text-[13px] transition-[border-color,transform] duration-150 active:scale-[0.98] ${
+              className={`relative flex h-[48px] shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-[14px] transition-[background-color,opacity] duration-200 active:opacity-75 motion-reduce:transition-none ${
                 isDeployed
                   ? isSelected
-                    ? 'border-[#5ec4b6] bg-[#5ec4b6]/15 ring-1 ring-[#e8c982]'
-                    : 'border-[#5ec4b6]/80 bg-[#5ec4b6]/10 hover:border-[#5ec4b6]'
+                    ? 'bg-[#5ec4b6]/18 ring-1 ring-[#e8c982]'
+                    : 'bg-[#5ec4b6]/10 hover:bg-[#5ec4b6]/16'
                   : isSelected
-                    ? 'border-[#e8c982] bg-[#e8c982]/14'
-                    : 'border-[#ecd9ad]/20 bg-white/[0.03] hover:border-[#ecd9ad]/45'
+                    ? 'bg-[#e8c982]/16'
+                    : 'hover:bg-white/[0.06]'
               } ${FOCUS_RING}`}
             >
               <HeroChipAvatar hero={hero} />
               <span className="max-w-[72px] truncate font-medium text-[#f8f5ec]">{hero.name}</span>
               {isDeployed ? (
-                <span className="rounded bg-[#5ec4b6] px-1 text-[11px] font-bold leading-tight text-[#0d1c24]">
+                <span className="rounded bg-[#5ec4b6] px-1 text-[12px] font-bold leading-tight text-[#0d1c24]">
                   阵
                 </span>
               ) : null}
@@ -429,7 +495,7 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
       {/* 主工作区：横屏紧凑双栏，零纵向滚动条 */}
       <main className="grid min-h-0 flex-1 grid-cols-[minmax(225px,38%)_minmax(0,1fr)] gap-3 overflow-hidden px-3 py-2">
         {/* 左栏：当前选中武将装备状态与聚合战力 */}
-        <section className="flex min-h-0 flex-col justify-between overflow-hidden rounded-xl border border-[#ecd9ad]/28 bg-[rgba(22,33,54,0.46)] px-3 py-2.5">
+        <section className="flex min-h-0 flex-col justify-between overflow-hidden bg-gradient-to-b from-white/[0.04] to-transparent px-3 py-2">
           {/* 武将增益总览行 */}
           <div className="flex items-center justify-between gap-2 border-b border-[#ecd9ad]/18 pb-1.5">
             <div className="min-w-0">
@@ -547,40 +613,79 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
 
           {tab === 'gem' ? (
             <div className="flex min-h-0 flex-1 flex-col justify-between py-1.5">
-              {/* 4x2 宝石孔位 */}
-              <div className="grid grid-cols-4 gap-1.5">
-                {(catalog?.gems.sockets ?? Array.from({ length: 8 }, (_, i) => ({ socket: i, name: `孔${i + 1}` }))).map(
-                  (sk) => {
-                    const g = heroGemsBySocket.get(sk.socket);
-                    const tmpl = g ? gemTmplById.get(g.templateId) : null;
-                    const colorMeta = tmpl ? GEM_COLOR_STYLE[tmpl.colorId] : null;
-                    const isSel = selectedSocket === sk.socket;
-                    return (
-                      <button
-                        key={sk.socket}
-                        type="button"
-                        onClick={() => setSelectedSocket(sk.socket)}
-                        className={`flex h-11 flex-col items-center justify-center rounded-lg border px-1 transition-[border-color] duration-150 ${
-                          isSel
-                            ? 'border-[#e8c982] bg-[#e8c982]/14'
-                            : g
-                              ? 'border-[#5ec4b6]/50 bg-white/[0.05]'
-                              : 'border-[#ecd9ad]/20 bg-white/[0.02]'
-                        } ${FOCUS_RING}`}
-                      >
-                        <span className="text-[11px] text-[#d5dceb]/80">{sk.name}</span>
-                        {g && tmpl ? (
-                          <span className={`tabular flex items-center gap-1 text-[13px] font-semibold ${colorMeta?.text ?? 'text-[#f8f5ec]'}`}>
-                            <span className={`h-1.5 w-1.5 rounded-full ${colorMeta?.dot ?? 'bg-white'}`} />
-                            Lv.{g.level}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-[#96a4bd]">空槽</span>
-                        )}
-                      </button>
-                    );
-                  },
-                )}
+              {/* 可视化宝石孔位圆盘：八孔沿星轨排布，点击孔位切换右侧镶嵌目标 */}
+              <div className="flex min-h-0 flex-1 items-center justify-center py-1">
+                {(() => {
+                  const sockets =
+                    catalog?.gems.sockets ??
+                    Array.from({ length: 8 }, (_, index) => ({
+                      socket: index,
+                      name: `孔${index + 1}`,
+                    }));
+                  const selectedSocketMeta =
+                    sockets.find((socket) => socket.socket === selectedSocket) ?? sockets[0];
+                  const selectedGemTemplate = selectedSocketGem
+                    ? gemTmplById.get(selectedSocketGem.templateId) ?? null
+                    : null;
+                  return (
+                    <div
+                      data-testid="p7-gem-disc"
+                      className="relative h-[178px] w-[178px] shrink-0 rounded-full border border-[#e8c982]/30 bg-[radial-gradient(circle_at_50%_45%,rgba(94,196,182,0.14),rgba(9,18,34,0.46)_58%,rgba(5,11,24,0.7)_100%)] shadow-[0_0_36px_rgba(94,196,182,0.16),inset_0_0_34px_rgba(232,201,130,0.08)]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-[24px] rounded-full border border-dashed border-[#e8c982]/24"
+                      />
+                      <div className="pointer-events-none absolute inset-[48px] flex flex-col items-center justify-center rounded-full bg-ink-950/36 text-center">
+                        <span className="text-[12px] text-[#d5dceb]/75">
+                          {selectedSocketMeta?.name ?? `孔位${selectedSocket + 1}`}
+                        </span>
+                        <span className="mt-0.5 text-[14px] font-semibold text-[#fcf0cf]">
+                          {selectedSocketGem && selectedGemTemplate
+                            ? `${GEM_COLOR_STYLE[selectedGemTemplate.colorId]?.label ?? ''} · Lv.${selectedSocketGem.level}`
+                            : '空孔待嵌'}
+                        </span>
+                      </div>
+                      {sockets.map((socket, index) => {
+                        const gem = heroGemsBySocket.get(socket.socket);
+                        const template = gem ? gemTmplById.get(gem.templateId) : null;
+                        const colorMeta = template ? GEM_COLOR_STYLE[template.colorId] : null;
+                        const selected = selectedSocket === socket.socket;
+                        const angle = -Math.PI / 2 + (index * Math.PI * 2) / sockets.length;
+                        const left = 50 + Math.cos(angle) * 36;
+                        const top = 50 + Math.sin(angle) * 36;
+                        return (
+                          <button
+                            key={socket.socket}
+                            type="button"
+                            onClick={() => setSelectedSocket(socket.socket)}
+                            aria-label={`${socket.name}${gem && template ? `，${template.name} ${gem.level} 级` : '，空孔'}`}
+                            aria-pressed={selected}
+                            title={gem && template ? `${template.name} Lv.${gem.level}` : socket.name}
+                            className={`absolute flex h-[44px] w-[44px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full transition-[background-color,border-color,opacity] duration-200 active:opacity-75 motion-reduce:transition-none ${
+                              selected
+                                ? 'bg-[#e8c982]/16 ring-2 ring-[#fcf0cf]'
+                                : 'bg-ink-950/44 ring-1 ring-[#ecd9ad]/24 hover:bg-white/[0.08]'
+                            } ${FOCUS_RING}`}
+                            style={{ left: `${left}%`, top: `${top}%` }}
+                          >
+                            {gem && template ? (
+                              <span
+                                className={`flex h-[24px] w-[24px] rotate-45 items-center justify-center rounded-[5px] shadow-[0_0_14px_currentColor] ${colorMeta?.dot ?? 'bg-white'}`}
+                              >
+                                <span className="h-[10px] w-[10px] -rotate-45 text-center text-[12px] font-bold leading-none text-ink-950">
+                                  {gem.level}
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="h-[18px] w-[18px] rotate-45 rounded-[4px] border border-dashed border-[#d5dceb]/35" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* 颜色点数统计与套装共鸣状态 */}
@@ -651,13 +756,13 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                             : 'border-[#ecd9ad]/20 bg-white/[0.02]'
                       } ${FOCUS_RING}`}
                     >
-                      <span className="text-[11px] text-[#d5dceb]/80">符位{slot + 1}</span>
+                      <span className="text-[12px] text-[#d5dceb]/80">符位{slot + 1}</span>
                       {r && tmpl ? (
                         <span className={`tabular text-[13px] font-semibold ${QUALITY_ACCENT[tmpl.quality].text}`}>
                           {r.rank}阶
                         </span>
                       ) : (
-                        <span className="text-[11px] text-[#96a4bd]">空槽</span>
+                        <span className="text-[12px] text-[#96a4bd]">空槽</span>
                       )}
                     </button>
                   );
@@ -697,9 +802,9 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
         </section>
 
         {/* 右栏：操作列表 / 合成 / 套装 / 铸造（分页零滚动条） */}
-        <section className="flex min-h-0 flex-col justify-between overflow-hidden rounded-xl border border-[#ecd9ad]/28 bg-[rgba(22,33,54,0.46)] px-3 py-2">
+        <section className="flex min-h-0 flex-col justify-between overflow-hidden bg-gradient-to-b from-white/[0.035] to-transparent px-3 py-2">
           {/* 子模式与筛选条 */}
-          <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-[#ecd9ad]/18 pb-1">
+          <div className="flex min-h-[44px] shrink-0 items-center justify-between gap-2 border-b border-[#ecd9ad]/18 pb-1">
             {tab === 'artifact' ? (
               <>
                 <div className="flex items-center gap-3">
@@ -855,8 +960,65 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
             ) : null}
           </div>
 
-          {/* 3x2 紧凑网格内容区 */}
-          <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-3 gap-2 py-2 sm:grid-cols-3 sm:grid-rows-2">
+          {/* 3x2 紧凑网格内容区（窄/矮横屏允许自然滚动，杜绝按钮被 44px 撑爆裁切） */}
+          <div className="thin-scroll grid min-h-0 flex-1 grid-cols-2 content-start gap-2 overflow-y-auto py-1.5 sm:grid-cols-3">
+            {tab === 'gem' && gemMode === 'socket' ? (
+              <div className="thin-scroll col-span-full row-span-full grid grid-cols-4 content-start gap-2 overflow-y-auto px-1 py-1 sm:grid-cols-5">
+                {gemSlice.map((entry) => {
+                  const gem = entry as P7GemInstance;
+                  const template = gemTmplById.get(gem.templateId);
+                  if (!template) return null;
+                  const colorMeta = GEM_COLOR_STYLE[template.colorId];
+                  const compatible = ((template.socketMask >> selectedSocket) & 1) === 1;
+                  const equippedElsewhere = gem.equippedHeroId !== null;
+                  return (
+                    <button
+                      key={gem.id}
+                      type="button"
+                      disabled={busy !== null || !activeHero || !compatible || equippedElsewhere}
+                      onClick={() =>
+                        activeHero &&
+                        void runAction(`sock:${gem.id}`, () =>
+                          p7ArtifactGemApi.socketGem(activeHero.id, selectedSocket, gem.id),
+                        )
+                      }
+                      aria-label={`${template.name} ${gem.level} 级，${QUALITY_ACCENT[template.quality].label}品${equippedElsewhere ? '，已镶嵌' : compatible ? '，可镶嵌' : '，孔位不符'}`}
+                      title={`${template.name} Lv.${gem.level} · ${equippedElsewhere ? '已镶嵌' : compatible ? '点击镶嵌' : '孔位不符'}`}
+                      className={`relative flex h-[68px] w-[68px] items-center justify-center rounded-[18px] transition-[background-color,opacity] duration-200 hover:bg-white/[0.07] active:opacity-75 disabled:cursor-not-allowed disabled:opacity-35 motion-reduce:transition-none ${FOCUS_RING}`}
+                    >
+                      <span
+                        className={`flex h-[34px] w-[34px] rotate-45 items-center justify-center rounded-[8px] shadow-[0_0_18px_currentColor] ${colorMeta?.dot ?? 'bg-white'}`}
+                      >
+                        <span
+                          className={`h-[17px] w-[17px] -rotate-45 rounded-[3px] border border-white/30 ${QUALITY_ACCENT[template.quality].dot}`}
+                        />
+                      </span>
+                      <span className="absolute bottom-0.5 right-1 rounded-full bg-ink-950/78 px-1.5 text-[12px] font-semibold leading-[18px] tabular-nums text-[#fcf0cf]">
+                        Lv.{gem.level}
+                      </span>
+                    </button>
+                  );
+                })}
+                {selectedSocketGem ? (
+                  <button
+                    type="button"
+                    disabled={busy !== null || !activeHero}
+                    onClick={() =>
+                      activeHero &&
+                      void runAction('gem-un', () =>
+                        p7ArtifactGemApi.socketGem(activeHero.id, selectedSocket, null),
+                      )
+                    }
+                    aria-label="卸下当前孔位宝石"
+                    className={`flex h-[68px] w-[68px] flex-col items-center justify-center gap-0.5 rounded-[18px] bg-cinnabar-600/14 text-cinnabar-400 hover:bg-cinnabar-600/22 disabled:opacity-40 ${FOCUS_RING}`}
+                  >
+                    <X size={20} aria-hidden="true" />
+                    <span className="text-[12px] font-semibold">卸下</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
             {tab === 'artifact' &&
               artSlice.map((entry) => {
                 if (artMode === 'owned') {
@@ -932,6 +1094,7 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
               })}
 
             {tab === 'gem' &&
+              gemMode !== 'socket' &&
               gemSlice.map((entry) => {
                 if (gemMode === 'suit') {
                   const { suit, satisfied } = entry as { suit: P7GemSuit; satisfied: boolean };
@@ -981,7 +1144,6 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                 const colorMeta = GEM_COLOR_STYLE[tmpl.colorId];
                 const isPrimary = synthPrimaryGemId === g.id;
                 const isMat = synthMatGemIds.includes(g.id);
-                const compatible = ((tmpl.socketMask >> selectedSocket) & 1) === 1;
                 return (
                   <div
                     key={g.id}
@@ -1004,38 +1166,43 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                         {QUALITY_ACCENT[tmpl.quality].label}品 · {g.equippedHeroId ? '已镶嵌' : '闲置'}
                       </div>
                     </div>
-                    {gemMode === 'socket' ? (
-                      <button
-                        type="button"
-                        disabled={busy !== null || !activeHero || !compatible}
-                        onClick={() =>
-                          activeHero &&
-                          void runAction(`sock:${g.id}`, () =>
-                            p7ArtifactGemApi.socketGem(activeHero.id, selectedSocket, g.id),
-                          )
-                        }
-                        className="h-7 rounded border border-[#ecd9ad]/35 text-[12px] font-semibold text-[#fcf0cf] hover:border-[#e8c982] disabled:opacity-45"
-                      >
-                        {compatible ? '镶嵌此孔' : '孔位不符'}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!synthPrimaryGemId || synthPrimaryGemId === g.id) {
-                            setSynthPrimaryGemId(isPrimary ? null : g.id);
-                            setSynthMatGemIds([]);
-                          } else if (isMat) {
-                            setSynthMatGemIds((prev) => prev.filter((id) => id !== g.id));
-                          } else if (synthMatGemIds.length < needMatCount) {
-                            setSynthMatGemIds((prev) => [...prev, g.id]);
-                          }
-                        }}
-                        className="h-7 rounded border border-[#ecd9ad]/35 text-[12px] font-semibold text-[#fcf0cf]"
-                      >
-                        {isPrimary ? '主石(点击取消)' : isMat ? '耗材(已选)' : !synthPrimaryGemId ? '设为主石' : '选为耗材'}
-                      </button>
-                    )}
+                    {(() => {
+                      const canPickAsPrimary = !synthPrimaryGemId && isGemPrimaryValid(g);
+                      const canPickAsMat =
+                        Boolean(synthPrimaryGemId) &&
+                        !isPrimary &&
+                        (isMat || (isGemMaterialCompatible(g) && synthMatGemIds.length < needMatCount));
+                      const disabledPick = !isPrimary && !canPickAsPrimary && !canPickAsMat;
+                      return (
+                        <button
+                          type="button"
+                          disabled={disabledPick}
+                          onClick={() => {
+                            if (!synthPrimaryGemId || synthPrimaryGemId === g.id) {
+                              setSynthPrimaryGemId(isPrimary ? null : g.id);
+                              setSynthMatGemIds([]);
+                            } else if (isMat) {
+                              setSynthMatGemIds((prev) => prev.filter((id) => id !== g.id));
+                            } else if (isGemMaterialCompatible(g) && synthMatGemIds.length < needMatCount) {
+                              setSynthMatGemIds((prev) => [...prev, g.id]);
+                            }
+                          }}
+                          className="h-7 rounded border border-[#ecd9ad]/35 text-[12px] font-semibold text-[#fcf0cf] disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          {isPrimary
+                            ? '主石(取消)'
+                            : isMat
+                              ? '耗材(已选)'
+                              : !synthPrimaryGemId
+                                ? canPickAsPrimary
+                                  ? '设为主石'
+                                  : '不可作主石'
+                                : isGemMaterialCompatible(g)
+                                  ? '选为耗材'
+                                  : '不兼容'}
+                        </button>
+                      );
+                    })()}
                   </div>
                 );
               })}
@@ -1072,7 +1239,7 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                 const tmpl = runeTmplById.get(r.templateId);
                 if (!tmpl) return null;
                 const isPrimary = synthPrimaryRuneId === r.id;
-                const isMat = synthMatRuneId === r.id;
+                const isMat = synthMatRuneIds.includes(r.id);
                 return (
                   <div
                     key={r.id}
@@ -1107,20 +1274,43 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                         装配至槽{selectedRuneSlot + 1}
                       </button>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!synthPrimaryRuneId || synthPrimaryRuneId === r.id) {
-                            setSynthPrimaryRuneId(isPrimary ? null : r.id);
-                            setSynthMatRuneId(null);
-                          } else {
-                            setSynthMatRuneId(isMat ? null : r.id);
-                          }
-                        }}
-                        className="h-7 rounded border border-[#ecd9ad]/35 text-[12px] font-semibold text-[#fcf0cf]"
-                      >
-                        {isPrimary ? '主符(取消)' : isMat ? '耗材(取消)' : !synthPrimaryRuneId ? '设为主符' : '选为耗材'}
-                      </button>
+                      (() => {
+                        const canPickAsPrimary = !synthPrimaryRuneId && isRunePrimaryValid(r);
+                        const canPickAsMat =
+                          Boolean(synthPrimaryRuneId) &&
+                          !isPrimary &&
+                          (isMat || (isRuneMaterialCompatible(r) && synthMatRuneIds.length < needRuneMatCount));
+                        const disabledPick = !isPrimary && !canPickAsPrimary && !canPickAsMat;
+                        return (
+                          <button
+                            type="button"
+                            disabled={disabledPick}
+                            onClick={() => {
+                              if (!synthPrimaryRuneId || synthPrimaryRuneId === r.id) {
+                                setSynthPrimaryRuneId(isPrimary ? null : r.id);
+                                setSynthMatRuneIds([]);
+                              } else if (isMat) {
+                                setSynthMatRuneIds((prev) => prev.filter((id) => id !== r.id));
+                              } else if (isRuneMaterialCompatible(r) && synthMatRuneIds.length < needRuneMatCount) {
+                                setSynthMatRuneIds((prev) => [...prev, r.id]);
+                              }
+                            }}
+                            className="h-7 rounded border border-[#ecd9ad]/35 text-[12px] font-semibold text-[#fcf0cf] disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            {isPrimary
+                              ? '主符(取消)'
+                              : isMat
+                                ? '耗材(已选)'
+                                : !synthPrimaryRuneId
+                                  ? canPickAsPrimary
+                                    ? '设为主符'
+                                    : '已满阶'
+                                  : isRuneMaterialCompatible(r)
+                                    ? '选为耗材'
+                                    : '不兼容'}
+                          </button>
+                        );
+                      })()
                     )}
                   </div>
                 );
@@ -1128,7 +1318,7 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
           </div>
 
           {/* 底部操作与分页条 */}
-          <footer className="flex h-8 shrink-0 items-center justify-between gap-2 border-t border-[#ecd9ad]/18 pt-1">
+          <footer className="flex min-h-[44px] shrink-0 items-center justify-between gap-2 border-t border-[#ecd9ad]/18 pt-1">
             {tab === 'artifact' ? (
               <>
                 <span className="text-[12px] text-[#d5dceb]/80">
@@ -1172,7 +1362,7 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                       }}
                       className="rounded border border-[#ecd9ad]/35 px-2 py-0.5 text-[12px] text-[#fcf0cf]"
                     >
-                      {synthMode === 'UPGRADE' ? '同阶2合1' : '升品3合1'}
+                      {synthMode === 'UPGRADE' ? `同阶${needMatCount + 1}合1` : `升品${needMatCount + 1}合1`}
                     </button>
                     <button
                       type="button"
@@ -1183,16 +1373,18 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                           p7ArtifactGemApi.synthesizeGem({
                             mode: synthMode,
                             primaryGemId: primaryGemObj.id,
-                            materialGemIds: synthMatGemIds,
+                            materialGemIds: validGemMats.map((g) => g.id),
                           }),
-                        ).then(() => {
-                          setSynthPrimaryGemId(null);
-                          setSynthMatGemIds([]);
+                        ).then((ok) => {
+                          if (ok) {
+                            setSynthPrimaryGemId(null);
+                            setSynthMatGemIds([]);
+                          }
                         })
                       }
                       className="gold-cta h-7 rounded px-3 text-[12px] font-bold disabled:opacity-45"
                     >
-                      合成 ({synthMatGemIds.length}/{needMatCount})
+                      合成 ({validGemMats.length}/{needMatCount})
                     </button>
                   </div>
                 ) : (
@@ -1247,18 +1439,23 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                     disabled={busy !== null || !canExecuteRuneSynth}
                     onClick={() =>
                       primaryRuneObj &&
-                      synthMatRuneId &&
+                      canExecuteRuneSynth &&
                       void runAction('rune-synth', () =>
-                        p7ArtifactGemApi.synthesizeRune(primaryRuneObj.id, [synthMatRuneId]),
-                      ).then(() => {
-                        setSynthPrimaryRuneId(null);
-                        setSynthMatRuneId(null);
+                        p7ArtifactGemApi.synthesizeRune(
+                          primaryRuneObj.id,
+                          validRuneMats.map((r) => r.id),
+                        ),
+                      ).then((ok) => {
+                        if (ok) {
+                          setSynthPrimaryRuneId(null);
+                          setSynthMatRuneIds([]);
+                        }
                       })
                     }
                     className="gold-cta inline-flex h-7 items-center gap-1 rounded px-3 text-[12px] font-bold disabled:opacity-45"
                   >
                     <Swords size={12} aria-hidden="true" />
-                    二合一晋阶
+                    {needRuneMatCount + 1}合1晋阶 ({validRuneMats.length}/{needRuneMatCount})
                   </button>
                 ) : (
                   <span className="inline-flex items-center gap-1 text-[12px] text-[#5ec4b6]">

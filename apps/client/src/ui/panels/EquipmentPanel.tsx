@@ -1,16 +1,31 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
+import { Backpack, RefreshCw, Search, Shield, Sparkles, Swords } from 'lucide-react';
 import type { EquipmentInstanceState, InventoryViewResponse } from '@js/shared';
+import {
+  getHeroAvatarUrl,
+  getHeroPortraitUrlForTier,
+  getUnlockedAscensionTier,
+} from '../../assets/hero-visuals';
+import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { apiRequest } from '../../net/http';
 import { phase5Api, type InventorySortBy } from '../../net/phase5-api';
 import { formatNumber } from '../../lib/format';
 import { getItemIconUrl } from '../../lib/p7-assets';
-import { AffixChips, P5Button, P5Card, P5Chip, P5Empty, P5Loading, P5Shell, qualityLabel, qualityTone } from '../phase5/kit';
-import type { P5Tab } from '../phase5/kit';
+import {
+  ItemSlot,
+  SealButton,
+  StageShell,
+  StatLine,
+  ToggleSwitch,
+  type ItemQuality,
+  type StageTab,
+} from '../kit';
+import { FOCUS_RING } from '../lib/styles';
 
-const TABS: readonly P5Tab[] = [
+const TABS: readonly StageTab[] = [
   { key: 'equip', label: '装备强化' },
   { key: 'bag', label: '背包整理' },
   { key: 'codex', label: '物品图鉴' },
@@ -53,80 +68,74 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 const CODEX_CATEGORIES = ['ALL', 'EQUIPMENT', 'MATERIAL', 'TREASURE', 'CONSUMABLE', 'GEM_RUNE'] as const;
-
 const SLOTS = ['WEAPON', 'ARMOR', 'ACCESSORY', 'MOUNT'] as const;
-const SLOT_LABEL: Record<string, string> = { WEAPON: '武器', ARMOR: '防具', ACCESSORY: '饰品', MOUNT: '坐骑' };
+type EquipmentSlotKey = (typeof SLOTS)[number];
+const SLOT_LABEL: Record<string, string> = {
+  WEAPON: '武器',
+  ARMOR: '护甲',
+  ACCESSORY: '饰品',
+  MOUNT: '坐骑',
+};
 const SORTS: ReadonlyArray<{ key: InventorySortBy; label: string }> = [
   { key: 'QUALITY', label: '按品质' },
   { key: 'CATEGORY', label: '按类别' },
   { key: 'QUANTITY', label: '按数量' },
 ];
+const QUALITY_LABEL: Record<string, string> = {
+  BLUE: '蓝',
+  PURPLE: '紫',
+  GOLD: '金',
+  RED: '红',
+  GOD: '神',
+};
+const AFFIX_LABEL: Record<string, string> = {
+  HP: '生命',
+  ATK: '攻击',
+  DEF: '防御',
+  SPEED: '速度',
+  CRIT_RATE: '暴击',
+  CRIT_DAMAGE: '暴伤',
+  DODGE_RATE: '闪避',
+  BLOCK_RATE: '格挡',
+  DAMAGE_BONUS: '增伤',
+  DAMAGE_REDUCTION: '减伤',
+  HEAL_BONUS: '治疗',
+  ALL_ATK_PCT: '全体攻击',
+  ALL_HP_PCT: '全体生命',
+  ALL_DEF_PCT: '全体防御',
+};
+const SLOT_POSITION: Record<EquipmentSlotKey, string> = {
+  WEAPON: 'left-[7%] top-[18%]',
+  ARMOR: 'right-[7%] top-[18%]',
+  ACCESSORY: 'left-[7%] bottom-[20%]',
+  MOUNT: 'right-[7%] bottom-[20%]',
+};
 
-function EquipmentCard({
-  instance,
-  busy,
-  onEnhance,
-  onReforge,
-  onSell,
-}: {
-  instance: EquipmentInstanceState;
-  busy: boolean;
-  onEnhance?: () => void;
-  onReforge?: () => void;
-  onSell?: () => void;
-}) {
-  return (
-    <div className={`rounded-2xl border p-3 ${qualityTone(instance.quality)}`} data-testid="equipment-card">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <img
-            src={getItemIconUrl(instance.itemId)}
-            alt={instance.name}
-            className="h-10 w-10 shrink-0 rounded-xl border border-white/15 bg-black/30 object-cover"
-            loading="lazy"
-          />
-          <div className="min-w-0">
-            <div className="truncate text-sm font-bold">
-              {instance.name} <span className="text-[11px] opacity-80">+{instance.enhanceLevel}</span>
-            </div>
-            <div className="text-[11px] opacity-80">
-              {qualityLabel(instance.quality)} · {SLOT_LABEL[instance.slot] ?? instance.slot} · 评分 {formatNumber(instance.powerScore)}
-              {instance.equippedHeroId ? ' · 已穿戴' : ''}
-            </div>
-          </div>
-        </div>
-        <span className="shrink-0 rounded-full bg-black/25 px-2 py-0.5 text-[10px]">基础价 {formatNumber(instance.basePrice)}</span>
-      </div>
-      <div className="mt-2">
-        <AffixChips affixes={instance.extraStats} />
-      </div>
-      {onEnhance || onReforge || onSell ? (
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {onEnhance ? (
-            <P5Button tone="gold" busy={busy} disabled={busy} onClick={onEnhance}>
-              强化
-            </P5Button>
-          ) : null}
-          {onReforge ? (
-            <P5Button busy={busy} disabled={busy} onClick={onReforge}>
-              洗练
-            </P5Button>
-          ) : null}
-          {onSell ? (
-            <P5Button tone="danger" busy={busy} disabled={busy} onClick={onSell}>
-              出售
-            </P5Button>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  );
+function qualityLabel(value: string): string {
+  return QUALITY_LABEL[value] ?? value;
+}
+
+function toItemQuality(value: string): ItemQuality | undefined {
+  return value === 'BLUE' ||
+    value === 'PURPLE' ||
+    value === 'GOLD' ||
+    value === 'RED' ||
+    value === 'GOD'
+    ? value
+    : undefined;
+}
+
+function formatAffixValue(affix: EquipmentInstanceState['extraStats'][number]): string {
+  const label = AFFIX_LABEL[affix.stat] ?? affix.stat;
+  const value = Number.isInteger(affix.value) ? affix.value : affix.value.toFixed(2);
+  return `${label} +${value}`;
 }
 
 export function EquipmentPanel() {
-  const onClose = useUiStore.getState().closeModal;
+  const closeModal = useUiStore((state) => state.closeModal);
   const snapshot = usePlayerStore((state) => state.snapshot);
   const applySnapshot = usePlayerStore((state) => state.applySnapshot);
+  const heroGender = useHeroGenderStore((state) => state.gender);
   const deployedHeroIds = useMemo(
     () => new Set((snapshot?.formation ?? []).map((item) => item.heroId)),
     [snapshot?.formation],
@@ -148,12 +157,18 @@ export function EquipmentPanel() {
       return Number(b.isMainHero) - Number(a.isMainHero) || b.star - a.star || b.level - a.level;
     });
   }, [snapshot?.heroes, deployedHeroIds, deployedSlotMap]);
+
   const [tab, setTab] = useState('equip');
   const [instances, setInstances] = useState<EquipmentInstanceState[] | null>(null);
+  const [equipError, setEquipError] = useState(false);
   const [targetHeroId, setTargetHeroId] = useState<string | null>(null);
+  const [activeSlot, setActiveSlot] = useState<EquipmentSlotKey | null>(null);
+  const [selectedEquipmentId, setSelectedEquipmentId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [inv, setInv] = useState<InventoryViewResponse | null>(null);
+  const [invError, setInvError] = useState(false);
   const [sortBy, setSortBy] = useState<InventorySortBy>('QUALITY');
+  const invRequestIdRef = useRef(0);
   const [lockFirst, setLockFirst] = useState(true);
   const [itemCodex, setItemCodex] = useState<ItemCodexData | null>(null);
   const [codexError, setCodexError] = useState(false);
@@ -162,16 +177,23 @@ export function EquipmentPanel() {
   const [codexShowAll, setCodexShowAll] = useState(false);
 
   const loadEquipment = () => {
+    setEquipError(false);
     void phase5Api
       .equipmentList()
       .then((data) => setInstances(data.instances))
-      .catch(() => undefined);
+      .catch(() => setEquipError(true));
   };
   const loadInventory = (by: InventorySortBy) => {
+    const reqId = ++invRequestIdRef.current;
+    setInvError(false);
     void phase5Api
       .inventory(by)
-      .then((data) => setInv(data))
-      .catch(() => undefined);
+      .then((data) => {
+        if (reqId === invRequestIdRef.current) setInv(data);
+      })
+      .catch(() => {
+        if (reqId === invRequestIdRef.current) setInvError(true);
+      });
   };
 
   useEffect(loadEquipment, []);
@@ -181,49 +203,68 @@ export function EquipmentPanel() {
       .then(setItemCodex)
       .catch(() => setCodexError(true));
   }, []);
+  // 修 #29：仅切入背包/图鉴时加载，不再监听 sortBy 避免与 sortInventory POST 竞态
   useEffect(() => {
     if (tab === 'bag' || tab === 'codex') loadInventory(sortBy);
-  }, [tab, sortBy]);
+  }, [tab]);
 
   const itemMetaById = useMemo(() => {
     const map = new Map<string, ItemCodexEntry>();
-    for (const entry of itemCodex?.items ?? []) {
-      map.set(entry.id, entry);
-    }
+    for (const entry of itemCodex?.items ?? []) map.set(entry.id, entry);
     return map;
   }, [itemCodex]);
 
   const ownedCountByItemId = useMemo(() => {
     const map = new Map<string, number>();
-    for (const it of inv?.items ?? []) {
-      map.set(it.itemId, (map.get(it.itemId) ?? 0) + it.quantity);
+    for (const item of inv?.items ?? []) {
+      map.set(item.itemId, (map.get(item.itemId) ?? 0) + item.quantity);
     }
-    for (const eq of instances ?? []) {
-      map.set(eq.itemId, (map.get(eq.itemId) ?? 0) + 1);
+    for (const equipment of instances ?? []) {
+      map.set(equipment.itemId, (map.get(equipment.itemId) ?? 0) + 1);
     }
     return map;
   }, [inv?.items, instances]);
 
   const filteredCodexItems = useMemo(() => {
-    const all = itemCodex?.items ?? [];
-    const q = codexQuery.trim().toLowerCase();
-    return all.filter((entry) => {
+    const query = codexQuery.trim().toLowerCase();
+    return (itemCodex?.items ?? []).filter((entry) => {
       if (codexCategory !== 'ALL' && entry.category !== codexCategory) return false;
-      if (q && !entry.name.toLowerCase().includes(q) && !(entry.description ?? '').toLowerCase().includes(q)) {
+      if (
+        query &&
+        !entry.name.toLowerCase().includes(query) &&
+        !(entry.description ?? '').toLowerCase().includes(query)
+      ) {
         return false;
       }
       return true;
     });
-  }, [itemCodex, codexCategory, codexQuery]);
+  }, [codexCategory, codexQuery, itemCodex]);
 
   const activeHero = heroes.find((hero) => hero.id === targetHeroId) ?? heroes[0] ?? null;
+  useEffect(() => {
+    setActiveSlot(null);
+    setSelectedEquipmentId(null);
+  }, [activeHero?.id]);
+
   const equippedBySlot = useMemo(() => {
-    const map: Record<string, EquipmentInstanceState | undefined> = {};
+    const map: Partial<Record<EquipmentSlotKey, EquipmentInstanceState>> = {};
     for (const instance of instances ?? []) {
-      if (activeHero && instance.equippedHeroId === activeHero.id) map[instance.slot] = instance;
+      if (activeHero && instance.equippedHeroId === activeHero.id && SLOTS.includes(instance.slot)) {
+        map[instance.slot] = instance;
+      }
     }
     return map;
-  }, [instances, activeHero]);
+  }, [activeHero, instances]);
+
+  const selectedEquipment =
+    (instances ?? []).find((instance) => instance.id === selectedEquipmentId) ?? null;
+  const compareEquipped = selectedEquipment
+    ? equippedBySlot[selectedEquipment.slot] ?? null
+    : null;
+  const equipmentPowerDelta =
+    selectedEquipment && compareEquipped && compareEquipped.id !== selectedEquipment.id
+      ? selectedEquipment.powerScore - compareEquipped.powerScore
+      : null;
 
   const run = async (key: string, fn: () => Promise<void>) => {
     if (busy) return;
@@ -246,7 +287,7 @@ export function EquipmentPanel() {
       useUiStore.getState().pushToast({ tone: 'success', title: `${response.hero.name} 已穿戴 ${instance.name}` });
     });
 
-  const unequip = (slot: (typeof SLOTS)[number]) =>
+  const unequip = (slot: EquipmentSlotKey) =>
     run(`un:${slot}`, async () => {
       if (!activeHero) return;
       const response = await phase5Api.unequip(activeHero.id, slot);
@@ -287,10 +328,16 @@ export function EquipmentPanel() {
 
   const sortInventory = (by: InventorySortBy) => {
     setSortBy(by);
+    const reqId = ++invRequestIdRef.current;
+    setInvError(false);
     void phase5Api
       .sortInventory(by)
-      .then((data) => setInv(data))
-      .catch(() => undefined);
+      .then((data) => {
+        if (reqId === invRequestIdRef.current) setInv(data);
+      })
+      .catch(() => {
+        if (reqId === invRequestIdRef.current) setInvError(true);
+      });
   };
 
   const sellItem = (itemId: string, quantity: number) =>
@@ -310,339 +357,518 @@ export function EquipmentPanel() {
       useUiStore.getState().pushToast({ tone: 'success', title: `出售获得 ${formatNumber(response.copperGained)} 铜钱` });
     });
 
-  const unequipped = (instances ?? []).filter((instance) => !instance.equippedHeroId);
-  const ownedAmulets: Record<string, unknown> = {};
+  const visibleEquipment = (instances ?? []).filter((instance) => !activeSlot || instance.slot === activeSlot);
+  const heroPortrait =
+    activeHero
+      ? (getHeroPortraitUrlForTier(
+          resolveHeroVisualId(activeHero.templateId, heroGender),
+          getUnlockedAscensionTier(activeHero.star),
+        ) ?? getHeroAvatarUrl(activeHero.templateId))
+      : null;
 
   return (
-    <P5Shell
-      title="装备 · 行囊"
-      subtitle="穿戴、强化、洗练与背包整理，属性变化由服务端权威结算"
-      tabs={TABS}
-      activeTab={tab}
-      onTab={setTab}
-      onClose={onClose}
-      headerRight={
-        snapshot ? (
-          <P5Chip>
-            铜钱 {formatNumber(snapshot.player.copper)} · 灵晶 {formatNumber(snapshot.player.spirit)}
-          </P5Chip>
-        ) : null
-      }
+    <div
+      data-testid="equipment-panel"
+      className="h-full w-full bg-[radial-gradient(ellipse_at_50%_8%,rgba(242,213,143,0.12),rgba(9,17,32,0.9)_50%,rgba(5,11,24,0.96))] backdrop-blur-md"
     >
-      {tab === 'equip' ? (
-        <div className="space-y-3">
-          <P5Card className="space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-gold-200">选择武将</span>
-              <div className="flex flex-wrap gap-1.5">
-                {heroes.map((hero) => (
-                  <button
-                    key={hero.id}
-                    type="button"
-                    onClick={() => setTargetHeroId(hero.id)}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] ${
-                      activeHero?.id === hero.id ? 'border-gold-300/70 bg-gold-300/15 text-gold-100' : 'border-white/10 bg-ink-900/60 text-mist-200'
-                    }`}
-                  >
-                    {deployedHeroIds.has(hero.id) ? '[阵] ' : ''}{hero.name} Lv.{hero.level}
-                  </button>
-                ))}
-              </div>
-              <div className="ml-auto flex gap-1.5">
-                <P5Button tone="gold" busy={busy === 'auto'} disabled={busy !== null || heroes.length === 0} onClick={() => void autoEquip()}>
-                  一键装备
-                </P5Button>
-              </div>
-            </div>
-            {activeHero ? (
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                {SLOTS.map((slot) => {
-                  const instance = equippedBySlot[slot];
-                  const rawEquipped = (activeHero.equipment as Record<string, unknown> | undefined)?.[slot];
-                  void rawEquipped;
-                  void ownedAmulets;
+      <StageShell
+        title="神兵行囊"
+        tabs={TABS}
+        activeTab={tab}
+        onTabChange={setTab}
+        onClose={() => closeModal()}
+        resources={
+          snapshot ? (
+            <span className="text-[12px] tabular-nums text-gold-100">
+              铜钱 {formatNumber(snapshot.player.copper)} · 灵晶 {formatNumber(snapshot.player.spirit)}
+            </span>
+          ) : null
+        }
+      >
+        {tab === 'equip' ? (
+          <div className="thin-scroll grid h-full min-h-0 grid-cols-1 gap-3 overflow-y-auto p-2 sm:p-3 md:grid-cols-[minmax(270px,0.9fr)_minmax(310px,1.1fr)] md:overflow-hidden">
+            <section
+              aria-label="当前武将装备检视台"
+              className="relative flex min-h-[340px] flex-col overflow-hidden md:min-h-0"
+            >
+              <div className="scrollbar-none flex shrink-0 items-center gap-1.5 overflow-x-auto pb-1">
+                {heroes.map((hero) => {
+                  const selected = activeHero?.id === hero.id;
+                  const avatar = getHeroAvatarUrl(resolveHeroVisualId(hero.templateId, heroGender));
                   return (
-                    <div key={slot} className="rounded-xl border border-white/10 bg-ink-950/50 p-2">
-                      <div className="mb-1 flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-gold-200">{SLOT_LABEL[slot]}</span>
-                        {instance ? (
-                          <button type="button" className="text-[10px] text-rose-200 underline" disabled={busy !== null} onClick={() => void unequip(slot)}>
-                            卸下
-                          </button>
-                        ) : null}
-                      </div>
-                      {instance ? (
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-2">
-                            <img
-                              src={getItemIconUrl(instance.itemId)}
-                              alt={instance.name}
-                              className={`h-9 w-9 shrink-0 rounded-lg border bg-black/30 object-cover ${qualityTone(instance.quality)}`}
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate text-xs font-bold text-mist-100">
-                                {instance.name} +{instance.enhanceLevel}
-                              </div>
-                              <div className="text-[10px] text-mist-300">
-                                {qualityLabel(instance.quality)} · 评分 {formatNumber(instance.powerScore)}
-                              </div>
-                            </div>
-                          </div>
-                          <AffixChips affixes={instance.extraStats} />
-                        </div>
+                    <button
+                      key={hero.id}
+                      type="button"
+                      onClick={() => setTargetHeroId(hero.id)}
+                      aria-label={`${hero.name} Lv.${hero.level}${deployedHeroIds.has(hero.id) ? '，已上阵' : ''}`}
+                      aria-pressed={selected}
+                      title={`${hero.name} Lv.${hero.level}`}
+                      className={`relative h-[48px] w-[48px] shrink-0 overflow-hidden rounded-[12px] bg-ink-950/40 ${FOCUS_RING}`}
+                      style={{
+                        boxShadow: selected
+                          ? '0 0 0 2px rgba(252,240,207,0.92), 0 0 14px rgba(242,213,143,0.35)'
+                          : 'inset 0 -2px 0 rgba(242,213,143,0.28)',
+                      }}
+                    >
+                      {avatar ? (
+                        <img src={avatar} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover object-top" />
                       ) : (
-                        <div className="py-2 text-center text-[11px] text-mist-300/70">未穿戴</div>
+                        <span className="flex h-full w-full items-center justify-center font-display text-[14px] text-gold-100">
+                          {hero.name.slice(0, 1)}
+                        </span>
                       )}
-                    </div>
+                      {deployedHeroIds.has(hero.id) ? (
+                        <span className="absolute right-0 top-0 h-[10px] w-[10px] rounded-bl bg-jade-300" />
+                      ) : null}
+                    </button>
                   );
                 })}
+                <SealButton
+                  variant="secondary"
+                  loading={busy === 'auto'}
+                  disabled={busy !== null || heroes.length === 0}
+                  onClick={() => void autoEquip()}
+                  className="ml-auto shrink-0 px-3"
+                >
+                  <Sparkles size={16} aria-hidden="true" />
+                  一键装备
+                </SealButton>
               </div>
-            ) : (
-              <P5Empty>暂无武将，请先前往聚贤馆招贤。</P5Empty>
-            )}
-            <label className="flex items-center gap-1.5 text-[11px] text-mist-300">
-              <input type="checkbox" checked={lockFirst} onChange={(event) => setLockFirst(event.target.checked)} />
-              洗练时锁定第一条词条（消耗更高）
-            </label>
-          </P5Card>
 
-          {instances === null ? (
-            <P5Loading label="正在整理装备…" />
-          ) : instances.length === 0 ? (
-            <P5Empty>还没有装备，推图或活动可获得装备。</P5Empty>
-          ) : (
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {(activeHero ? instances.filter((item) => item.equippedHeroId !== activeHero.id || !item.equippedHeroId) : instances).map((instance) => (
-                <div key={instance.id} className="space-y-1.5">
-                  <EquipmentCard
-                    instance={instance}
-                    busy={busy !== null}
-                    onEnhance={() => void enhance(instance)}
-                    onReforge={() => void reforge(instance)}
+              {activeHero ? (
+                <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgba(242,213,143,0.14),transparent_58%)]"
                   />
-                  <div className="flex flex-wrap gap-1.5">
-                    {!instance.equippedHeroId && activeHero ? (
-                      <P5Button disabled={busy !== null} onClick={() => void equip(instance)}>
-                        装备给 {activeHero.name}
-                      </P5Button>
-                    ) : null}
-                    {instance.equippedHeroId && instance.equippedHeroId !== activeHero?.id ? (
-                      <P5Button tone="ghost" disabled={busy !== null} onClick={() => void equip(instance)}>
-                        转给 {activeHero?.name}
-                      </P5Button>
-                    ) : null}
+                  {heroPortrait ? (
+                    <img
+                      src={heroPortrait}
+                      alt={activeHero.name}
+                      draggable={false}
+                      className="relative h-full max-h-full w-auto max-w-[62%] object-contain drop-shadow-[0_18px_32px_rgba(4,10,22,0.46)]"
+                    />
+                  ) : (
+                    <div className="font-display text-[56px] font-semibold text-gold-100">
+                      {activeHero.name.slice(0, 1)}
+                    </div>
+                  )}
+                  <div className="pointer-events-none absolute left-2 top-2 text-mist-100">
+                    <div className="font-display text-[18px] font-semibold text-gold-100">
+                      {activeHero.name}
+                    </div>
+                    <div className="text-[12px] text-mist-300">Lv.{activeHero.level} · {activeHero.star}★</div>
+                  </div>
+
+                  {SLOTS.map((slot) => {
+                    const instance = equippedBySlot[slot];
+                    const selected = activeSlot === slot;
+                    return (
+                      <div key={slot} className={`absolute z-20 ${SLOT_POSITION[slot]}`}>
+                        <ItemSlot
+                          label={
+                            instance
+                              ? `${SLOT_LABEL[slot]}：${instance.name} +${instance.enhanceLevel}`
+                              : `${SLOT_LABEL[slot]}：未装备`
+                          }
+                          imageSrc={instance ? getItemIconUrl(instance.itemId) : undefined}
+                          fallback={<span className="font-display text-[18px]">{SLOT_LABEL[slot]?.slice(0, 1)}</span>}
+                          quality={instance ? toItemQuality(instance.quality) : undefined}
+                          enhancement={instance?.enhanceLevel}
+                          selected={selected}
+                          onClick={() => {
+                            setActiveSlot((current) => (current === slot ? null : slot));
+                            setSelectedEquipmentId(instance?.id ?? null);
+                          }}
+                        />
+                        <div className="mt-1 text-center text-[12px] font-semibold text-gold-100 [text-shadow:0_2px_6px_rgba(5,10,22,0.95)]">
+                          {SLOT_LABEL[slot]}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="flex flex-1 items-center justify-center text-[14px] text-mist-300">
+                  暂无武将，请先前往聚贤馆招贤
+                </div>
+              )}
+            </section>
+
+            <section className="flex min-h-[320px] min-w-0 flex-col md:min-h-0">
+              <div className="mb-1 flex shrink-0 items-center justify-between gap-2 px-1">
+                <div className="flex items-center gap-2">
+                  <Backpack size={17} className="text-gold-200" aria-hidden="true" />
+                  <span className="text-[14px] font-semibold text-gold-100">
+                    {activeSlot ? `${SLOT_LABEL[activeSlot]}装备` : '全部装备'}
+                  </span>
+                  {activeSlot ? (
+                    <button
+                      type="button"
+                      onClick={() => setActiveSlot(null)}
+                      className="min-h-[44px] px-2 text-[12px] text-mist-300 hover:text-gold-100"
+                    >
+                      清除筛选
+                    </button>
+                  ) : null}
+                </div>
+                <span className="text-[12px] tabular-nums text-mist-400">
+                  {visibleEquipment.length} 件
+                </span>
+              </div>
+
+              {instances === null ? (
+                equipError ? (
+                  <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
+                    <p className="text-[13px] text-cinnabar-400">装备数据加载失败</p>
+                    <SealButton variant="secondary" onClick={loadEquipment} className="px-4">
+                      <RefreshCw size={15} aria-hidden="true" />
+                      重试
+                    </SealButton>
+                  </div>
+                ) : (
+                  <div className="flex flex-1 items-center justify-center text-[14px] text-mist-300">
+                    正在整理装备…
+                  </div>
+                )
+              ) : visibleEquipment.length === 0 ? (
+                <div className="flex flex-1 items-center justify-center text-center text-[14px] text-mist-300">
+                  当前部位还没有装备，推图或活动可获得神兵。
+                </div>
+              ) : (
+                <div className="thin-scroll min-h-[148px] flex-1 overflow-y-auto px-1 py-1">
+                  <div className="grid grid-cols-4 gap-x-2 gap-y-2.5 sm:grid-cols-5 lg:grid-cols-6">
+                    {visibleEquipment.map((instance) => {
+                      const worn = Boolean(instance.equippedHeroId);
+                      return (
+                        <div key={instance.id} className="relative flex justify-center">
+                          <ItemSlot
+                            label={`${instance.name} +${instance.enhanceLevel}，评分 ${instance.powerScore}${worn ? '，已穿戴' : ''}`}
+                            imageSrc={getItemIconUrl(instance.itemId)}
+                            fallback={<Swords size={22} aria-hidden="true" />}
+                            quality={toItemQuality(instance.quality)}
+                            enhancement={instance.enhanceLevel}
+                            selected={selectedEquipmentId === instance.id}
+                            onClick={() => setSelectedEquipmentId(instance.id)}
+                          />
+                          {worn ? (
+                            <span className="pointer-events-none absolute -top-1 left-1/2 z-10 -translate-x-1/2 rounded-full bg-jade-500 px-1.5 text-[12px] font-semibold leading-[18px] text-slate-950">
+                              装
+                            </span>
+                          ) : null}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-          {unequipped.length === 0 && instances !== null && instances.length > 0 ? (
-            <div className="text-center text-[11px] text-mist-300/80">所有装备均已穿戴。</div>
-          ) : null}
-        </div>
-      ) : null}
+              )}
 
-      {tab === 'bag' ? (
-        <div className="space-y-3">
-          <P5Card className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-gold-200">整理方式</span>
-            {SORTS.map((sort) => (
-              <button
-                key={sort.key}
-                type="button"
-                onClick={() => sortInventory(sort.key)}
-                className={`rounded-full border px-3 py-1 text-[11px] ${
-                  sortBy === sort.key ? 'border-gold-300/70 bg-gold-300/15 text-gold-100' : 'border-white/10 bg-ink-900/60 text-mist-200'
-                }`}
-              >
-                {sort.label}
-              </button>
-            ))}
-            {inv ? <P5Chip>排序键：{inv.orderKey}</P5Chip> : null}
-          </P5Card>
-          {inv === null ? (
-            <P5Loading label="正在读取行囊…" />
-          ) : (
-            <div className="grid gap-3 lg:grid-cols-2">
-              <P5Card>
-                <div className="mb-2 text-xs font-semibold text-gold-200">材料与消耗品（{inv.items.length}）</div>
-                {inv.items.length === 0 ? (
-                  <P5Empty>行囊空空如也。</P5Empty>
-                ) : (
+              {/* 紧凑双列底部操作横条（高度压在 ~116px 内，保证上方装备图标网格至少 2-3 行完整可见） */}
+              <div className="relative mt-1 shrink-0 bg-gradient-to-b from-transparent to-ink-950/38 px-1 pb-1 pt-1.5 after:pointer-events-none after:absolute after:inset-x-2 after:top-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-gold-200/55 after:to-transparent">
+                {selectedEquipment ? (
                   <div className="space-y-1.5">
-                    {inv.items.map((item) => {
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="truncate text-[14px] font-semibold text-mist-100">
+                            {selectedEquipment.name} +{selectedEquipment.enhanceLevel}
+                          </span>
+                          <span className="shrink-0 text-[12px] text-mist-300">
+                            {qualityLabel(selectedEquipment.quality)}·{SLOT_LABEL[selectedEquipment.slot] ?? selectedEquipment.slot}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12px]">
+                          <span className="tabular-nums text-gold-200">
+                            评分 {formatNumber(selectedEquipment.powerScore)}
+                          </span>
+                          {equipmentPowerDelta !== null ? (
+                            <span
+                              className={`tabular-nums font-semibold ${
+                                equipmentPowerDelta >= 0 ? 'text-jade-300' : 'text-cinnabar-400'
+                              }`}
+                            >
+                              {equipmentPowerDelta >= 0 ? `↑+${formatNumber(equipmentPowerDelta)}` : `↓-${formatNumber(Math.abs(equipmentPowerDelta))}`}
+                            </span>
+                          ) : null}
+                          {selectedEquipment.extraStats.slice(0, 2).map((affix, index) => (
+                            <span key={`${affix.stat}-${index}`} className="text-gold-100/90">
+                              {formatAffixValue(affix)}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="shrink-0">
+                        <ToggleSwitch
+                          checked={lockFirst}
+                          onCheckedChange={setLockFirst}
+                          label="锁首条"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <SealButton
+                        variant="secondary"
+                        loading={busy === `en:${selectedEquipment.id}`}
+                        disabled={busy !== null}
+                        onClick={() => void enhance(selectedEquipment)}
+                        className="flex-1 px-2"
+                      >
+                        强化
+                      </SealButton>
+                      <SealButton
+                        variant="secondary"
+                        loading={busy === `rf:${selectedEquipment.id}`}
+                        disabled={busy !== null}
+                        onClick={() => void reforge(selectedEquipment)}
+                        className="flex-1 px-2"
+                      >
+                        洗练
+                      </SealButton>
+                      <SealButton
+                        loading={busy === `eq:${selectedEquipment.id}` || busy === `un:${selectedEquipment.slot}`}
+                        disabled={busy !== null || !activeHero}
+                        onClick={() => {
+                          if (selectedEquipment.equippedHeroId === activeHero?.id) {
+                            void unequip(selectedEquipment.slot);
+                          } else {
+                            void equip(selectedEquipment);
+                          }
+                        }}
+                        className="min-w-[88px] flex-1 px-3"
+                      >
+                        {selectedEquipment.equippedHeroId === activeHero?.id ? '卸下' : '穿戴'}
+                      </SealButton>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex min-h-[56px] items-center justify-center text-center text-[12px] text-mist-300">
+                    点击上方装备查看属性对比、强化、洗练与穿戴操作
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+        ) : null}
+
+        {tab === 'bag' ? (
+          <div className="flex h-full min-h-0 flex-col gap-2 p-3">
+            <div className="flex shrink-0 flex-wrap items-center gap-1">
+              <span className="mr-2 text-[14px] font-semibold text-gold-100">整理方式</span>
+              {SORTS.map((sort) => (
+                <button
+                  key={sort.key}
+                  type="button"
+                  aria-pressed={sortBy === sort.key}
+                  onClick={() => sortInventory(sort.key)}
+                  className={`min-h-[44px] rounded-full px-3 text-[12px] font-semibold ${
+                    sortBy === sort.key ? 'bg-gold-300/20 text-gold-100' : 'text-mist-300 hover:bg-white/[0.06]'
+                  } ${FOCUS_RING}`}
+                >
+                  {sort.label}
+                </button>
+              ))}
+              {inv ? <span className="text-[12px] text-mist-400">排序键：{inv.orderKey}</span> : null}
+            </div>
+            {inv === null ? (
+              invError ? (
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
+                  <p className="text-[13px] text-cinnabar-400">行囊数据加载失败</p>
+                  <SealButton
+                    variant="secondary"
+                    onClick={() => loadInventory(sortBy)}
+                    className="px-4"
+                  >
+                    <RefreshCw size={15} aria-hidden="true" />
+                    重试
+                  </SealButton>
+                </div>
+              ) : (
+                <div className="flex flex-1 items-center justify-center text-[14px] text-mist-300">
+                  正在读取行囊…
+                </div>
+              )
+            ) : (
+              <div className="grid min-h-0 flex-1 grid-cols-2 gap-4 overflow-hidden">
+                <section className="thin-scroll min-h-0 overflow-y-auto pr-1">
+                  <h3 className="mb-1 text-[14px] font-semibold text-gold-100">
+                    材料与消耗品 · {inv.items.length}
+                  </h3>
+                  {inv.items.length === 0 ? (
+                    <p className="py-8 text-center text-[14px] text-mist-300">行囊空空如也。</p>
+                  ) : (
+                    inv.items.map((item) => {
                       const meta = itemMetaById.get(item.itemId);
-                      const displayName = meta?.name ?? item.itemId;
-                      const iconKey = meta?.icon ?? item.itemId;
+                      const name = meta?.name ?? item.itemId;
                       return (
                         <div
                           key={item.id}
-                          className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-xs ${
-                            meta ? qualityTone(meta.quality) : 'border-white/10 bg-ink-950/50'
-                          }`}
+                          className="relative flex min-h-[56px] items-center gap-2.5 py-2 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-gold-300/22 after:to-transparent"
                         >
-                          <img
-                            src={getItemIconUrl(iconKey)}
-                            alt={displayName}
-                            className="h-9 w-9 shrink-0 rounded-lg border border-white/15 bg-black/30 object-cover"
-                            loading="lazy"
+                          <ItemSlot
+                            label={`${name}，数量 ${item.quantity}`}
+                            imageSrc={getItemIconUrl(meta?.icon ?? item.itemId)}
+                            fallback={<span className="font-display text-[14px]">{name.slice(0, 1)}</span>}
+                            quality={meta ? toItemQuality(meta.quality) : undefined}
+                            quantity={item.quantity}
+                            size="sm"
+                            onClick={() => undefined}
                           />
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="truncate font-bold text-mist-100">{displayName}</span>
-                              {meta ? (
-                                <span className="shrink-0 rounded-full bg-black/30 px-1.5 py-0.5 text-[10px]">
-                                  {qualityLabel(meta.quality)}
-                                </span>
-                              ) : null}
+                            <div className="truncate text-[14px] font-semibold text-mist-100">{name}</div>
+                            <div className="truncate text-[12px] text-mist-300">
+                              {meta?.description ?? CATEGORY_LABEL[meta?.category ?? ''] ?? '行囊物品'}
                             </div>
-                            {meta?.description ? (
-                              <div className="truncate text-[10px] opacity-80">{meta.description}</div>
-                            ) : null}
                           </div>
-                          <span className="shrink-0 font-semibold text-gold-100">×{item.quantity}</span>
-                          <P5Button tone="danger" disabled={busy !== null} onClick={() => void sellItem(item.itemId, 1)}>
-                            卖 1
-                          </P5Button>
+                          <SealButton
+                            variant="secondary"
+                            disabled={busy !== null}
+                            onClick={() => void sellItem(item.itemId, 1)}
+                            className="min-w-[68px] px-2 text-cinnabar-400"
+                          >
+                            卖1
+                          </SealButton>
                         </div>
                       );
-                    })}
-                  </div>
-                )}
-              </P5Card>
-              <P5Card>
-                <div className="mb-2 text-xs font-semibold text-gold-200">未穿戴装备（{inv.equipment.filter((item) => !item.equippedHeroId).length}）</div>
-                {inv.equipment.filter((item) => !item.equippedHeroId).length === 0 ? (
-                  <P5Empty>没有可出售的闲置装备。</P5Empty>
-                ) : (
-                  <div className="space-y-2">
-                    {inv.equipment
+                    })
+                  )}
+                </section>
+                <section className="thin-scroll min-h-0 overflow-y-auto pr-1">
+                  <h3 className="mb-1 text-[14px] font-semibold text-gold-100">
+                    闲置装备 · {inv.equipment.filter((item) => !item.equippedHeroId).length}
+                  </h3>
+                  {inv.equipment.filter((item) => !item.equippedHeroId).length === 0 ? (
+                    <p className="py-8 text-center text-[14px] text-mist-300">没有可出售的闲置装备。</p>
+                  ) : (
+                    inv.equipment
                       .filter((item) => !item.equippedHeroId)
                       .map((instance) => (
-                        <EquipmentCard
-                          key={instance.id}
-                          instance={instance}
-                          busy={busy !== null}
-                          onSell={() => void sellEquipment(instance)}
-                        />
-                      ))}
-                  </div>
-                )}
-              </P5Card>
-            </div>
-          )}
-        </div>
-      ) : null}
+                        <div key={instance.id} className="flex items-center gap-2.5 py-2">
+                          <ItemSlot
+                            label={instance.name}
+                            imageSrc={getItemIconUrl(instance.itemId)}
+                            fallback={<Shield size={20} aria-hidden="true" />}
+                            quality={toItemQuality(instance.quality)}
+                            enhancement={instance.enhanceLevel}
+                            size="sm"
+                            onClick={() => undefined}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-[14px] font-semibold text-mist-100">
+                              {instance.name} +{instance.enhanceLevel}
+                            </div>
+                            <div className="text-[12px] text-mist-300">
+                              评分 {formatNumber(instance.powerScore)}
+                            </div>
+                          </div>
+                          <SealButton
+                            variant="secondary"
+                            disabled={busy !== null}
+                            onClick={() => void sellEquipment(instance)}
+                            className="min-w-[68px] px-2 text-cinnabar-400"
+                          >
+                            出售
+                          </SealButton>
+                        </div>
+                      ))
+                  )}
+                </section>
+              </div>
+            )}
+          </div>
+        ) : null}
 
-      {tab === 'codex' ? (
-        <div className="space-y-3">
-          {codexError ? (
-            <P5Empty>物品图鉴数据加载失败，请稍后重试。</P5Empty>
-          ) : !itemCodex ? (
-            <P5Loading label="正在载入全量物品图鉴…" />
-          ) : (
-            <>
-              <P5Card className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    <P5Chip>全量收录 {itemCodex.summary.total} 件</P5Chip>
-                    <P5Chip>装备 {itemCodex.summary.equipment}</P5Chip>
-                    <P5Chip>材料 {itemCodex.summary.material}</P5Chip>
-                    <P5Chip>珍宝 {itemCodex.summary.treasure}</P5Chip>
-                    <P5Chip>消耗 {itemCodex.summary.consumable}</P5Chip>
-                    <P5Chip>玉符·符石 {itemCodex.summary.gemRune}</P5Chip>
-                  </div>
-                  <input
-                    type="search"
-                    value={codexQuery}
-                    onChange={(event) => {
-                      setCodexQuery(event.target.value);
-                      setCodexShowAll(false);
-                    }}
-                    placeholder="搜索物品名或说明…"
-                    className="w-44 rounded-lg border border-white/15 bg-ink-950/70 px-2.5 py-1 text-xs text-mist-100 placeholder:text-mist-300/50 focus:border-gold-300/70 focus:outline-none"
-                  />
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {CODEX_CATEGORIES.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => {
-                        setCodexCategory(cat);
+        {tab === 'codex' ? (
+          <div className="flex h-full min-h-0 flex-col gap-2 p-3">
+            {codexError ? (
+              <div className="flex flex-1 items-center justify-center text-[14px] text-mist-300">
+                物品图鉴数据加载失败，请稍后重试。
+              </div>
+            ) : !itemCodex ? (
+              <div className="flex flex-1 items-center justify-center text-[14px] text-mist-300">
+                正在载入全量物品图鉴…
+              </div>
+            ) : (
+              <>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <div className="flex min-h-[44px] min-w-[220px] flex-1 items-center gap-2 rounded-full bg-white/[0.05] px-3">
+                    <Search size={16} className="text-gold-200" aria-hidden="true" />
+                    <label htmlFor="equipment-codex-search" className="sr-only">搜索物品</label>
+                    <input
+                      id="equipment-codex-search"
+                      type="search"
+                      value={codexQuery}
+                      onChange={(event) => {
+                        setCodexQuery(event.target.value);
                         setCodexShowAll(false);
                       }}
-                      className={`rounded-full border px-3 py-1 text-[11px] ${
-                        codexCategory === cat
-                          ? 'border-gold-300/70 bg-gold-300/15 text-gold-100'
-                          : 'border-white/10 bg-ink-900/60 text-mist-200'
-                      }`}
+                      placeholder="搜索物品名或说明"
+                      className="min-h-[44px] min-w-0 flex-1 bg-transparent text-[14px] text-mist-100 outline-none placeholder:text-mist-500"
+                    />
+                  </div>
+                  <span className="text-[12px] tabular-nums text-mist-300">
+                    全量 {itemCodex.summary.total} · 装备 {itemCodex.summary.equipment} · 材料 {itemCodex.summary.material}
+                  </span>
+                </div>
+                <div className="scrollbar-none flex shrink-0 gap-1 overflow-x-auto">
+                  {CODEX_CATEGORIES.map((category) => (
+                    <button
+                      key={category}
+                      type="button"
+                      aria-pressed={codexCategory === category}
+                      onClick={() => {
+                        setCodexCategory(category);
+                        setCodexShowAll(false);
+                      }}
+                      className={`min-h-[44px] shrink-0 rounded-full px-3 text-[12px] font-semibold ${
+                        codexCategory === category ? 'bg-gold-300/20 text-gold-100' : 'text-mist-300 hover:bg-white/[0.06]'
+                      } ${FOCUS_RING}`}
                     >
-                      {CATEGORY_LABEL[cat] ?? cat}
+                      {CATEGORY_LABEL[category] ?? category}
                     </button>
                   ))}
                 </div>
-              </P5Card>
-
-              {filteredCodexItems.length === 0 ? (
-                <P5Empty>未找到匹配的物品。</P5Empty>
-              ) : (
-                <>
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {(codexShowAll ? filteredCodexItems : filteredCodexItems.slice(0, 80)).map((entry) => {
-                      const ownedQty = ownedCountByItemId.get(entry.id) ?? 0;
-                      return (
-                        <div
-                          key={entry.id}
-                          className={`flex items-start gap-2.5 rounded-2xl border p-2.5 ${qualityTone(entry.quality)}`}
-                          data-testid="item-codex-card"
-                        >
-                          <img
-                            src={getItemIconUrl(entry.icon ?? entry.id)}
-                            alt={entry.name}
-                            className="h-10 w-10 shrink-0 rounded-xl border border-white/15 bg-black/30 object-cover"
-                            loading="lazy"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="truncate text-xs font-bold">{entry.name}</span>
-                              <span className="shrink-0 rounded-full bg-black/30 px-1.5 py-0.5 text-[10px]">
-                                {qualityLabel(entry.quality)}
-                              </span>
-                              {ownedQty > 0 ? (
-                                <span className="ml-auto shrink-0 rounded-full bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-100">
-                                  持有 ×{ownedQty}
-                                </span>
-                              ) : null}
-                            </div>
-                            <div className="mt-0.5 text-[10px] opacity-80">
-                              {CATEGORY_LABEL[entry.category] ?? entry.category}
-                              {entry.slot ? ` · ${SLOT_LABEL[entry.slot] ?? entry.slot}` : ''}
-                              {entry.basePrice ? ` · 售价 ${formatNumber(entry.basePrice)}` : ''}
-                            </div>
-                            {entry.description ? (
-                              <div className="mt-1 line-clamp-2 text-[10px] leading-relaxed opacity-85">
-                                {entry.description}
-                              </div>
-                            ) : null}
+                <div className="thin-scroll min-h-0 flex-1 overflow-y-auto pr-1">
+                  {filteredCodexItems.length === 0 ? (
+                    <p className="py-10 text-center text-[14px] text-mist-300">未找到匹配的物品。</p>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-x-3 gap-y-3 sm:grid-cols-4 lg:grid-cols-6">
+                      {(codexShowAll ? filteredCodexItems : filteredCodexItems.slice(0, 120)).map((entry) => {
+                        const ownedQty = ownedCountByItemId.get(entry.id) ?? 0;
+                        return (
+                          <div key={entry.id} data-testid="item-codex-card" className="flex min-w-0 flex-col items-center text-center">
+                            <ItemSlot
+                              label={`${entry.name}，${qualityLabel(entry.quality)}${ownedQty > 0 ? `，持有 ${ownedQty}` : ''}`}
+                              imageSrc={getItemIconUrl(entry.icon ?? entry.id)}
+                              fallback={<span className="font-display text-[14px]">{entry.name.slice(0, 1)}</span>}
+                              quality={toItemQuality(entry.quality)}
+                              size="md"
+                              onClick={() => undefined}
+                            />
+                            <span className="mt-1 w-full truncate text-[12px] font-semibold text-mist-100">
+                              {entry.name}
+                            </span>
+                            <span className="w-full truncate text-[12px] text-mist-400">
+                              {ownedQty > 0 ? `持有 ×${ownedQty}` : CATEGORY_LABEL[entry.category] ?? entry.category}
+                            </span>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  {!codexShowAll && filteredCodexItems.length > 80 ? (
-                    <div className="flex justify-center">
-                      <P5Button onClick={() => setCodexShowAll(true)}>
-                        展开全部（当前 80 / {filteredCodexItems.length} 件）
-                      </P5Button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {!codexShowAll && filteredCodexItems.length > 120 ? (
+                    <div className="flex justify-center py-4">
+                      <SealButton variant="secondary" onClick={() => setCodexShowAll(true)}>
+                        展开全部 · {filteredCodexItems.length}
+                      </SealButton>
                     </div>
                   ) : null}
-                </>
-              )}
-            </>
-          )}
-        </div>
-      ) : null}
-    </P5Shell>
+                </div>
+              </>
+            )}
+          </div>
+        ) : null}
+      </StageShell>
+    </div>
   );
 }

@@ -1,13 +1,11 @@
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { CampaignChapter, CampaignStage, HeroState, PlayerBackup } from '@js/shared';
+import type { HeroState, PlayerBackup } from '@js/shared';
 import { makePlayerState } from '../stories/fixtures/player';
 import { CampaignPanel } from '../ui/panels/CampaignPanel';
 import { FormationPanel } from '../ui/panels/FormationPanel';
 import { GmConsolePanel } from '../ui/panels/GmConsolePanel';
-import { StageDetailPane } from '../ui/panels/campaign/StageDetailPane';
-import { StageSidebar } from '../ui/panels/campaign/StageSidebar';
 import { buildInitialDraft, slotLabel } from '../ui/panels/formation/formation-utils';
 import { FormationGrid } from '../ui/panels/formation/FormationGrid';
 import { FormationRoster } from '../ui/panels/formation/FormationRoster';
@@ -50,28 +48,6 @@ const SAMPLE_HERO: HeroState = {
     dmgReduction: 0,
     initRage: 0,
   },
-};
-
-const SAMPLE_STAGE: CampaignStage = {
-  stageId: 'stage_1_1',
-  chapter: 1,
-  chapterName: '黄巾起义',
-  index: 1,
-  name: '颖川初战',
-  difficulty: 'NORMAL',
-  recommendedPower: 1200,
-  staminaCost: 6,
-  description: '黄巾初起，挥师破敌。',
-  unlockAfter: null,
-  enemies: [],
-  firstClearRewards: [],
-  normalRewards: [],
-};
-
-const SAMPLE_CHAPTER: CampaignChapter = {
-  chapter: 1,
-  chapterName: '黄巾起义',
-  stages: [SAMPLE_STAGE],
 };
 
 describe('拆分后大面板组件导出、子模块与工具函数回归', () => {
@@ -187,52 +163,11 @@ describe('拆分后大面板组件导出、子模块与工具函数回归', () =
     expect(rosterHtml).toContain('已上阵');
   });
 
-  it('CampaignPanel 与 campaign 子模块章节及关卡详情正常', () => {
+  it('CampaignPanel 仍提供全屏沙盘、资源槽、布阵入口与关卡节点容器', () => {
     const rootHtml = renderToStaticMarkup(createElement(CampaignPanel));
     expect(rootHtml).toContain('data-testid="campaign-panel"');
     expect(rootHtml).toContain('data-testid="campaign-stamina"');
     expect(rootHtml).toContain('data-testid="open-formation-btn"');
     expect(rootHtml).toContain('data-testid="stage-list"');
-
-    const sidebarHtml = renderToStaticMarkup(
-      createElement(StageSidebar, {
-        chapters: [SAMPLE_CHAPTER],
-        visibleChapters: [SAMPLE_CHAPTER],
-        currentChapter: SAMPLE_CHAPTER,
-        chapterStages: [SAMPLE_STAGE],
-        activeSagaKey: 'sanguo',
-        selectedStageId: 'stage_1_1',
-        progressByStage: new Map(),
-        isCleared: () => false,
-        isLocked: () => false,
-        onChapterTab: () => undefined,
-        onJumpLatest: () => undefined,
-        onSelectStage: () => undefined,
-      }),
-    );
-    expect(sidebarHtml).toContain('data-testid="chapter-tab-1"');
-    expect(sidebarHtml).toContain('data-testid="stage-card-stage_1_1"');
-    expect(sidebarHtml).toContain('颖川初战');
-
-    const detailHtml = renderToStaticMarkup(
-      createElement(StageDetailPane, {
-        stage: SAMPLE_STAGE,
-        combatPower: 9500,
-        stageLocked: false,
-        stageCleared: false,
-        staminaEnough: true,
-        challenging: false,
-        sweeping: false,
-        anyPending: false,
-        selectedStars: 0,
-        selectedReplayId: undefined,
-        onReplay: () => undefined,
-        onSweep: () => undefined,
-        onChallenge: () => undefined,
-      }),
-    );
-    expect(detailHtml).toContain('data-testid="stage-detail"');
-    expect(detailHtml).toContain('data-testid="challenge-btn"');
-    expect(detailHtml).toContain('颖川初战');
   });
 });

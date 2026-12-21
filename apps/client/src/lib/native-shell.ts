@@ -47,17 +47,23 @@ export function initNativeShell(): () => void {
   const onBackButton = (): void => {
     const ui = useUiStore.getState();
 
-    // 1) 弹窗优先：逐层关闭栈顶，不退出。
-    if (ui.modalStack.length > 0) {
+    // 1) 顶层 HUD 悬浮抽屉（z-[80]）优先收起，保证返回顺序与视觉层级一致。
+    if (ui.worldChatOpen) {
       lastBackAt = 0;
-      ui.closeModal();
+      ui.setWorldChatOpen(false);
       return;
     }
 
-    // 1.5) 右侧玩法抽屉已展开时优先收起抽屉，不直接触发退出确认。
     if (ui.gameplayMenuOpen) {
       lastBackAt = 0;
       ui.setGameplayMenuOpen(false);
+      return;
+    }
+
+    // 1.5) 弹窗栈（z-40）：逐层关闭栈顶，不退出。
+    if (ui.modalStack.length > 0) {
+      lastBackAt = 0;
+      ui.closeModal();
       return;
     }
 

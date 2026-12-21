@@ -1,31 +1,39 @@
 import { useEffect, useState } from 'react';
-import { Award, Crosshair, Shield, Swords } from 'lucide-react';
-import type { ArenaChallengeResponse, ArenaEntryState, ArenaHistoryResponse, ArenaRankingResponse } from '@js/shared';
+import { Award, Crosshair, List, RefreshCw, Shield, Swords } from 'lucide-react';
+import type {
+  ArenaChallengeResponse,
+  ArenaEntryState,
+  ArenaHistoryResponse,
+  ArenaRankingResponse,
+} from '@js/shared';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { useSpectateStore } from '../../stores/spectate-store';
 import { buildArenaSpectateSession } from '../../scenes/battle/spectate';
 import { phase5Api } from '../../net/phase5-api';
 import { formatNumber, formatRewards } from '../../lib/format';
-import { HeroAvatar, P5Button, P5Card, P5Chip, P5Empty, P5Loading, P5Shell } from '../phase5/kit';
-import type { P5Tab } from '../phase5/kit';
+import { FloatingDrawer, SealButton, StageShell, type StageTab } from '../kit';
+import { HeroAvatar } from '../phase5/kit';
 import { BattleReportView } from '../phase5/BattleReportView';
+import { FOCUS_RING } from '../lib/styles';
 
-const TABS: readonly P5Tab[] = [
-  { key: 'rank', label: '神将榜' },
+const TABS: readonly StageTab[] = [
+  { key: 'rank', label: '演武台' },
   { key: 'defense', label: '防守阵容' },
   { key: 'history', label: '征战记录' },
 ];
 
 export function ArenaPanel() {
-  const onClose = useUiStore.getState().closeModal;
+  const closeModal = useUiStore((state) => state.closeModal);
   const snapshot = usePlayerStore((state) => state.snapshot);
   const applySnapshot = usePlayerStore((state) => state.applySnapshot);
   const heroes = snapshot?.heroes ?? [];
   const [tab, setTab] = useState('rank');
   const [ranking, setRanking] = useState<ArenaRankingResponse | null>(null);
+  const [rankingStatus, setRankingStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('loading');
   const [history, setHistory] = useState<ArenaHistoryResponse | null>(null);
   const [challenge, setChallenge] = useState<ArenaChallengeResponse | null>(null);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [defenseDraft, setDefenseDraft] = useState<Record<number, string>>({});
 
@@ -36,16 +44,20 @@ export function ArenaPanel() {
     setDefenseDraft(draft);
   }, [snapshot]);
 
-  const loadRanking = () =>
+  const loadRanking = () => {
+    setRankingStatus('loading');
     void phase5Api
       .arenaRanking()
-      .then((data) => setRanking(data))
-      .catch(() => undefined);
+      .then((data) => {
+        setRanking(data);
+        setRankingStatus('ready');
+      })
+      .catch(() => {
+        setRankingStatus('error');
+      });
+  };
   const loadHistory = () =>
-    void phase5Api
-      .arenaHistory()
-      .then((data) => setHistory(data))
-      .catch(() => undefined);
+    void phase5Api.arenaHistory().then(setHistory).catch(() => undefined);
 
   useEffect(loadRanking, []);
   useEffect(() => {
@@ -69,6 +81,7 @@ export function ArenaPanel() {
       const response = await phase5Api.challengeArena(target.kind, target.id);
       applySnapshot(response.playerState);
       setChallenge(response);
+      setLeaderboardOpen(false);
       loadRanking();
       useUiStore.getState().pushToast({
         tone: response.won ? 'reward' : 'info',
@@ -84,7 +97,11 @@ export function ArenaPanel() {
         .map(([slot, heroId]) => ({ slot: Number(slot), heroId }));
       const response = await phase5Api.setArenaDefense(formation);
       applySnapshot(response.playerState);
-      useUiStore.getState().pushToast({ tone: 'success', title: '防守阵容已保存', message: `战力 ${formatNumber(response.myEntry.combatPower)}` });
+      useUiStore.getState().pushToast({
+        tone: 'success',
+        title: '防守阵容已保存',
+        message: `战力 ${formatNumber(response.myEntry.combatPower)}`,
+      });
     });
 
   const claim = () =>
@@ -100,186 +117,306 @@ export function ArenaPanel() {
     });
 
   const toggleDefenseHero = (heroId: string) => {
-    setDefenseDraft((prev) => {
-      const existing = Object.entries(prev).find(([, id]) => id === heroId);
+    setDefenseDraft((previous) => {
+      const existing = Object.entries(previous).find(([, id]) => id === heroId);
       if (existing) {
-        const next = { ...prev };
+        const next = { ...previous };
         delete next[Number(existing[0])];
         return next;
       }
       for (let slot = 0; slot < 9; slot += 1) {
-        if (!prev[slot]) return { ...prev, [slot]: heroId };
+        if (!previous[slot]) return { ...previous, [slot]: heroId };
       }
-      return prev;
+      return previous;
     });
   };
 
+  const targetCards = (ranking?.targets ?? []).slice(0, 3);
+
   return (
-    <P5Shell
-      title="神将榜"
-      subtitle="异步 PK：挑战真实玩家防守阵容，争夺排名与每日段位奖励"
-      tabs={TABS}
-      activeTab={tab}
-      onTab={setTab}
-      onClose={onClose}
-          headerRight={ranking ? <P5Chip tone="ok">我的排名 第 {ranking.myRank} 名</P5Chip> : null}
-    >
-      {challenge ? (
-        <div className="mb-3 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className={`text-sm font-bold ${challenge.won ? 'text-emerald-200' : 'text-rose-200'}`}>
-              {challenge.won ? '胜利' : '惜败'} · 对手 {challenge.opponent.name} · 排名 {challenge.rankBefore} → {challenge.rankAfter}
-            </div>
-            <div className="flex items-center gap-2">
-              <P5Button
-                tone="gold"
-                onClick={() => useSpectateStore.getState().open(buildArenaSpectateSession(challenge, heroes))}
-              >
-                <span data-testid="arena-replay-3d-btn">3D 回放</span>
-              </P5Button>
-              <P5Button tone="ghost" onClick={() => setChallenge(null)}>
-                收起战报
-              </P5Button>
-            </div>
-          </div>
-          <BattleReportView report={challenge.battleReport} defaultPlayerWon={challenge.won} />
-        </div>
-      ) : null}
-
-      {tab === 'rank' ? (
-        ranking === null ? (
-          <P5Loading label="正在拉取神将榜…" />
-        ) : (
-          <div className="space-y-3">
-            <P5Card className="flex flex-wrap items-center gap-3">
-              <Award size={18} className="text-gold-200" aria-hidden="true" />
-              <div className="text-xs text-mist-200">
-                当前段位：第 {ranking.currentTier.fromRank}–{ranking.currentTier.toRank} 名 · 奖励：{formatRewards(ranking.currentTier.rewards)}
+    <div className="h-full w-full bg-[radial-gradient(ellipse_at_50%_8%,rgba(242,213,143,0.12),rgba(9,17,32,0.88)_48%,rgba(5,11,24,0.96))] backdrop-blur-md">
+      <StageShell
+        title="神将榜"
+        tabs={TABS}
+        activeTab={tab}
+        onTabChange={(nextTab) => {
+          setChallenge(null);
+          setLeaderboardOpen(false);
+          setTab(nextTab);
+        }}
+        onClose={() => closeModal()}
+        resources={
+          ranking ? (
+            <span className="text-[12px] tabular-nums text-gold-100">
+              我的排名 · 第 {ranking.myRank} 名
+            </span>
+          ) : null
+        }
+        actions={
+          tab === 'rank' ? (
+            <SealButton
+              variant="secondary"
+              onClick={() => setLeaderboardOpen(true)}
+              className="min-w-[92px] px-3"
+            >
+              <List size={16} aria-hidden="true" />
+              榜单
+            </SealButton>
+          ) : null
+        }
+      >
+        {tab === 'rank' ? (
+          ranking === null ? (
+            rankingStatus === 'error' ? (
+              <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+                <p className="text-[14px] text-cinnabar-400">演武榜拉取失败，请检查灵脉连接后重试</p>
+                <SealButton variant="secondary" onClick={loadRanking} className="px-4">
+                  <RefreshCw size={15} aria-hidden="true" />
+                  重试
+                </SealButton>
               </div>
-              <div className="ml-auto">
-                <P5Button tone="gold" busy={busy === 'claim'} disabled={busy !== null || ranking.claimedToday} onClick={() => void claim()}>
-                  {ranking.claimedToday ? '今日已领' : '领取排名奖励'}
-                </P5Button>
+            ) : (
+              <div className="flex h-full items-center justify-center text-[14px] text-mist-300">
+                正在拉取演武榜…
               </div>
-            </P5Card>
+            )
+          ) : (
+            <div className="flex h-full min-h-0 flex-col gap-2 px-3 pb-3">
+              <div className="flex min-h-[52px] shrink-0 items-center gap-3">
+                <Award size={20} className="shrink-0 text-gold-200" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[14px] font-semibold text-gold-100">
+                    当前段位 · 第 {ranking.currentTier.fromRank}–{ranking.currentTier.toRank} 名
+                  </div>
+                  <div className="truncate text-[12px] text-mist-300">
+                    奖励：{formatRewards(ranking.currentTier.rewards)}
+                  </div>
+                </div>
+                <SealButton
+                  loading={busy === 'claim'}
+                  disabled={busy !== null || ranking.claimedToday}
+                  onClick={() => void claim()}
+                  className="min-w-[112px] shrink-0 px-3"
+                >
+                  {ranking.claimedToday ? '今日已领' : '领取奖励'}
+                </SealButton>
+              </div>
 
-            <div>
-              <div className="mb-1.5 text-xs font-semibold text-gold-200">可挑战对手</div>
-              {ranking.targets.length === 0 ? (
-                <P5Empty>暂无可挑战的对手。</P5Empty>
-              ) : (
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {ranking.targets.map((target) => (
-                    <div key={`${target.kind}:${target.id}`} className="rounded-2xl border border-white/10 bg-ink-900/60 p-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-bold text-mist-100">{target.name}</div>
-                          <div className="text-[11px] text-mist-300">
-                            第 {target.rank} 名 · Lv.{target.level} · 战力 {formatNumber(target.combatPower)}
-                          </div>
-                        </div>
-                        <P5Chip tone={target.kind === 'NPC' ? 'muted' : 'ok'}>{target.kind === 'NPC' ? 'NPC' : '玩家'}</P5Chip>
-                      </div>
-                      <div className="mt-2">
-                        <P5Button
-                          tone="gold"
-                          busy={busy === `fight:${target.id}`}
-                          disabled={busy !== null || !ranking.targets.some((item) => item.id === target.id)}
-                          onClick={() => void fight(target)}
-                        >
-                          <Swords size={14} aria-hidden="true" /> 挑战
-                        </P5Button>
-                      </div>
+              {challenge ? (
+                <div className="thin-scroll min-h-0 flex-1 overflow-y-auto pr-1">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div
+                      className={`text-[16px] font-semibold ${
+                        challenge.won ? 'text-jade-300' : 'text-cinnabar-400'
+                      }`}
+                    >
+                      {challenge.won ? '胜利' : '惜败'} · {challenge.opponent.name} · 排名{' '}
+                      {challenge.rankBefore} → {challenge.rankAfter}
                     </div>
+                    <div className="flex items-center gap-2">
+                      <SealButton
+                        variant="secondary"
+                        onClick={() =>
+                          useSpectateStore
+                            .getState()
+                            .open(buildArenaSpectateSession(challenge, heroes))
+                        }
+                        className="px-3"
+                      >
+                        <span data-testid="arena-replay-3d-btn">3D 回放</span>
+                      </SealButton>
+                      <SealButton
+                        variant="ghost"
+                        onClick={() => setChallenge(null)}
+                        className="px-3"
+                      >
+                        返回对手
+                      </SealButton>
+                    </div>
+                  </div>
+                  <BattleReportView
+                    report={challenge.battleReport}
+                    defaultPlayerWon={challenge.won}
+                  />
+                </div>
+              ) : (
+                <div className="grid min-h-0 flex-1 grid-cols-3 gap-3">
+                  {targetCards.map((target, index) => (
+                    <article
+                      key={`${target.kind}:${target.id}`}
+                      className="relative flex min-h-0 flex-col overflow-hidden rounded-[24px] bg-[radial-gradient(circle_at_50%_10%,rgba(242,213,143,0.2),rgba(15,25,43,0.5)_50%,rgba(5,11,24,0.82)_100%)]"
+                    >
+                      <div className="relative flex min-h-0 flex-1 items-end justify-center overflow-hidden">
+                        <div
+                          aria-hidden="true"
+                          className="absolute bottom-0 h-[72%] w-[72%] rounded-t-full bg-[radial-gradient(circle_at_50%_30%,rgba(242,213,143,0.32),rgba(7,15,30,0.25)_62%,transparent_70%)]"
+                        />
+                        <div
+                          className="relative mb-3 flex h-[112px] w-[112px] items-center justify-center rounded-full border border-gold-200/45 bg-[radial-gradient(circle_at_34%_28%,rgba(242,213,143,0.46),rgba(10,18,36,0.9))] font-display text-[48px] font-semibold text-gold-100 shadow-[0_0_30px_rgba(242,213,143,0.18)]"
+                        >
+                          {target.name.slice(0, 1)}
+                        </div>
+                        <span className="absolute left-3 top-3 rounded-full bg-gold-300/18 px-2.5 py-1 text-[12px] font-semibold text-gold-100">
+                          #{target.rank}
+                        </span>
+                        <span className="absolute right-3 top-3 text-[12px] text-mist-300">
+                          {target.kind === 'NPC' ? '演武傀儡' : '真实玩家'}
+                        </span>
+                      </div>
+                      <div className="shrink-0 px-3 pb-3 text-center">
+                        <div className="truncate font-display text-[18px] font-semibold text-mist-100">
+                          {target.name}
+                        </div>
+                        <div className="text-[12px] tabular-nums text-mist-300">
+                          Lv.{target.level} · 战力 {formatNumber(target.combatPower)}
+                        </div>
+                        <SealButton
+                          variant="secondary"
+                          loading={busy === `fight:${target.id}`}
+                          disabled={busy !== null}
+                          onClick={() => void fight(target)}
+                          className="mt-2 w-full"
+                        >
+                          <Swords size={16} aria-hidden="true" />
+                          挑战
+                        </SealButton>
+                      </div>
+                    </article>
                   ))}
+                  {targetCards.length === 0 ? (
+                    <div className="col-span-3 flex items-center justify-center text-[14px] text-mist-300">
+                      暂无可挑战的对手
+                    </div>
+                  ) : null}
                 </div>
               )}
             </div>
+          )
+        ) : null}
 
-            <div>
-              <div className="mb-1.5 text-xs font-semibold text-gold-200">排行榜</div>
-              <div className="overflow-hidden rounded-2xl border border-white/10">
-                {ranking.entries.map((entry) => (
-                  <div
-                    key={`${entry.kind}:${entry.id}`}
-                    className={`flex items-center gap-3 border-b border-white/5 px-3 py-2 text-xs ${
-                      entry.id === ranking.myEntry.id ? 'bg-gold-300/10' : 'bg-ink-950/50'
-                    }`}
-                  >
-                    <span className="w-10 text-center font-bold text-gold-200">{entry.rank}</span>
-                    <span className="min-w-0 flex-1 truncate font-semibold text-mist-100">
-                      {entry.name}
-                      {entry.id === ranking.myEntry.id ? '（我）' : ''}
-                    </span>
-                    <P5Chip tone={entry.kind === 'NPC' ? 'muted' : 'ok'}>{entry.kind === 'NPC' ? 'NPC' : '玩家'}</P5Chip>
-                    <span className="w-16 text-right text-mist-300">Lv.{entry.level}</span>
-                    <span className="w-24 text-right text-gold-100">战力 {formatNumber(entry.combatPower)}</span>
-                  </div>
-                ))}
+        {tab === 'defense' ? (
+          <div className="flex h-full min-h-0 flex-col px-3 pb-3">
+            <div className="flex min-h-[48px] shrink-0 items-center gap-2 text-[14px] font-semibold text-gold-100">
+              <Shield size={17} aria-hidden="true" />
+              布置防守阵容 · 已选 {Object.keys(defenseDraft).length}/9
+            </div>
+            <div className="thin-scroll min-h-0 flex-1 overflow-y-auto pr-1">
+              <div className="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-6 lg:grid-cols-8">
+                {heroes.map((hero) => {
+                  const slotEntry = Object.entries(defenseDraft).find(([, id]) => id === hero.id);
+                  return (
+                    <button
+                      key={hero.id}
+                      type="button"
+                      onClick={() => toggleDefenseHero(hero.id)}
+                      aria-pressed={Boolean(slotEntry)}
+                      className={`relative flex min-h-[88px] flex-col items-center gap-1 rounded-xl px-1 py-1 text-center ${
+                        slotEntry ? 'bg-gold-300/16' : 'hover:bg-white/[0.05]'
+                      } ${FOCUS_RING}`}
+                    >
+                      <HeroAvatar templateId={hero.templateId} star={hero.star} size="sm" />
+                      <span className="w-full truncate text-[12px] font-semibold text-mist-100">
+                        {hero.name}
+                      </span>
+                      <span className="text-[12px] text-mist-400">
+                        {slotEntry ? `槽 ${Number(slotEntry[0]) + 1}` : `Lv.${hero.level}`}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          </div>
-        )
-      ) : null}
-
-      {tab === 'defense' ? (
-        <div className="space-y-3">
-          <P5Card>
-            <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-gold-200">
-              <Shield size={14} aria-hidden="true" /> 布置防守阵容（最多 9 个槽位，点击武将上阵/下阵）
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-              {heroes.map((hero) => {
-                const slotEntry = Object.entries(defenseDraft).find(([, id]) => id === hero.id);
-                return (
-                  <button
-                    key={hero.id}
-                    type="button"
-                    onClick={() => toggleDefenseHero(hero.id)}
-                    className={`flex items-center gap-2 rounded-2xl border p-2 text-left text-xs ${
-                      slotEntry ? 'border-gold-300/60 bg-gold-300/10' : 'border-white/10 bg-ink-950/50 hover:border-gold-300/30'
-                    }`}
-                  >
-                    <HeroAvatar templateId={hero.templateId} star={hero.star} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold text-mist-100">{hero.name}</div>
-                      <div className="text-[10px] text-mist-300">
-                        {slotEntry ? `槽位 ${slotEntry[0]}` : `Lv.${hero.level}`}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="mt-3 flex items-center gap-2">
-              <P5Button tone="gold" busy={busy === 'defense'} disabled={busy !== null || Object.keys(defenseDraft).length === 0} onClick={() => void saveDefense()}>
+            <div className="flex shrink-0 items-center justify-between gap-3 pt-2">
+              <span className="text-[12px] text-mist-300">
+                其他玩家挑战时会以此阵容应战并生成权威战报。
+              </span>
+              <SealButton
+                loading={busy === 'defense'}
+                disabled={busy !== null || Object.keys(defenseDraft).length === 0}
+                onClick={() => void saveDefense()}
+                className="min-w-[132px] shrink-0"
+              >
                 保存防守阵容
-              </P5Button>
-              <span className="text-[11px] text-mist-300">其他玩家挑战时会以此阵容应战并自动生成战报。</span>
+              </SealButton>
             </div>
-          </P5Card>
-        </div>
-      ) : null}
-
-      {tab === 'history' ? (
-        history === null ? (
-          <P5Loading label="正在读取征战记录…" />
-        ) : history.replays.length === 0 ? (
-          <P5Empty>尚无征战记录。</P5Empty>
-        ) : (
-          <div className="space-y-1.5">
-            {history.replays.map((item) => (
-              <div key={item.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-ink-950/50 px-3 py-2 text-xs">
-                <Crosshair size={14} className={item.won ? 'text-emerald-300' : 'text-rose-300'} aria-hidden="true" />
-                <span className={`font-bold ${item.won ? 'text-emerald-200' : 'text-rose-200'}`}>{item.won ? '胜' : '负'}</span>
-                <span className="min-w-0 flex-1 truncate text-mist-200">对手 {item.opponentId}</span>
-                <span className="text-mist-300">种子 {item.seed}</span>
-                <span className="text-mist-300">{new Date(item.createdAt).toLocaleString()}</span>
-              </div>
-            ))}
           </div>
-        )
-      ) : null}
-    </P5Shell>
+        ) : null}
+
+        {tab === 'history' ? (
+          <div className="thin-scroll h-full min-h-0 overflow-y-auto px-3 pb-3">
+            {history === null ? (
+              <div className="flex h-full items-center justify-center text-[14px] text-mist-300">
+                正在读取征战记录…
+              </div>
+            ) : history.replays.length === 0 ? (
+              <div className="flex h-full items-center justify-center text-[14px] text-mist-300">
+                尚无征战记录
+              </div>
+            ) : (
+              history.replays.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex min-h-[52px] items-center gap-3 py-2 text-[12px] after:pointer-events-none after:ml-3 after:block after:h-px after:flex-1 after:bg-gradient-to-r after:from-transparent after:via-gold-300/20 after:to-transparent"
+                >
+                  <Crosshair
+                    size={16}
+                    className={item.won ? 'text-jade-300' : 'text-cinnabar-400'}
+                    aria-hidden="true"
+                  />
+                  <b className={item.won ? 'text-jade-300' : 'text-cinnabar-400'}>
+                    {item.won ? '胜' : '负'}
+                  </b>
+                  <span className="min-w-0 flex-1 truncate text-mist-200">
+                    对手 {item.opponentId}
+                  </span>
+                  <span className="text-mist-400">种子 {item.seed}</span>
+                  <span className="text-mist-400">
+                    {new Date(item.createdAt).toLocaleString()}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        ) : null}
+      </StageShell>
+
+      <FloatingDrawer
+        open={leaderboardOpen}
+        side="right"
+        title="演武排行榜"
+        width={340}
+        onClose={() => setLeaderboardOpen(false)}
+      >
+        {ranking === null ? (
+          <p className="text-[14px] text-mist-300">榜单读取中…</p>
+        ) : (
+          ranking.entries.map((entry) => (
+            <div
+              key={`${entry.kind}:${entry.id}`}
+              className={`flex min-h-[48px] items-center gap-2 py-2 text-[12px] ${
+                entry.id === ranking.myEntry.id ? 'text-gold-100' : 'text-mist-200'
+              }`}
+            >
+              <span className="w-9 shrink-0 text-center font-semibold tabular-nums text-gold-200">
+                {entry.rank}
+              </span>
+              <span className="min-w-0 flex-1 truncate font-semibold">
+                {entry.name}
+                {entry.id === ranking.myEntry.id ? '（我）' : ''}
+              </span>
+              <span className="w-10 shrink-0 text-mist-400">
+                {entry.kind === 'NPC' ? 'NPC' : '玩家'}
+              </span>
+              <span className="w-12 shrink-0 text-right tabular-nums text-mist-300">
+                Lv.{entry.level}
+              </span>
+              <span className="w-20 shrink-0 text-right tabular-nums text-gold-100">
+                {formatNumber(entry.combatPower)}
+              </span>
+            </div>
+          ))
+        )}
+      </FloatingDrawer>
+    </div>
   );
 }

@@ -152,7 +152,12 @@ export const PlayerProfileSchema = z.object({
   nextStaminaAt: TimestampSchema.nullable(),
   /** 今日是否已签到（按服务端 UTC 自然日） */
   checkedInToday: z.boolean(),
+  /** 历史累计签到天数（保留兼容）；断签后展示请以 effectiveStreak 为准 */
   checkinStreak: z.number().int().min(0),
+  /** 当前有效的连续签到天数；断签归零。可选以兼容尚未升级的旧服务响应 */
+  effectiveStreak: z.number().int().min(0).optional(),
+  /** 七日轮中今天对应的权威档位（已签为今日档，未签为今日将发档） */
+  nextCheckinDay: z.number().int().min(1).max(7).optional(),
   lastCheckinDate: IsoDateSchema.nullable(),
   mainStageId: z.string().min(1).nullable(),
   createdAt: TimestampSchema,
@@ -279,6 +284,8 @@ export type PlayerCheckinRequest = z.infer<typeof PlayerCheckinRequestSchema>;
 export const PlayerCheckinResponseSchema = z.object({
   day: z.number().int().min(1).max(7),
   streak: z.number().int().min(1),
+  effectiveStreak: z.number().int().min(1).optional(),
+  nextCheckinDay: z.number().int().min(1).max(7).optional(),
   rewards: RewardListSchema,
   playerState: PlayerStateResponseSchema,
 });

@@ -43,7 +43,10 @@ export function HeroVisualModeSwitch({
   locked = false,
   className = '',
 }: HeroVisualModeSwitchProps) {
-  const sizeClass = size === 'md' ? 'min-h-10 px-3 text-xs' : 'min-h-8 px-2 text-[10px] sm:text-[11px]';
+  const sizeClass =
+    size === 'md'
+      ? 'min-h-[44px] px-3 text-[14px]'
+      : 'min-h-[44px] px-2 text-[12px]';
   return (
     <div
       role="group"
