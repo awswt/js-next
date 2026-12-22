@@ -1001,3 +1001,108 @@ export type Wp7MysteryShopStateRow = typeof wp7MysteryShopState.$inferSelect;
 export type Wp7BuybackRow = typeof wp7Buyback.$inferSelect;
 export type Wp7GodCollectRow = typeof wp7GodCollects.$inferSelect;
 export type Wp7DepotRow = typeof wp7Depot.$inferSelect;
+
+/* -------------------------------------------------------------------------- */
+/* Phase 9 WP8: 将星录 / 神将录 / 名将升阶 / 神将星图 / 残卷抄录             */
+/* -------------------------------------------------------------------------- */
+export const playerGeneralBook = sqliteTable(
+  'player_general_book',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    bookId: text('book_id').notNull(),
+    deployedSlot: integer('deployed_slot'),
+    acquiredAt: integer('acquired_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_general_book_player_book').on(t.playerId, t.bookId),
+    index('idx_general_book_player_slot').on(t.playerId, t.deployedSlot),
+  ],
+);
+
+export const playerGeneralStar = sqliteTable('player_general_star', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  starLevel: integer('star_level').notNull().default(0),
+  starExp: integer('star_exp').notNull().default(0),
+  dailyDateKey: text('daily_date_key').notNull().default(''),
+  dailyUsed: integer('daily_used').notNull().default(0),
+  refreshUsed: integer('refresh_used').notNull().default(0),
+  poolJson: text('pool_json').notNull().default('[]'),
+  selectedPoolId: text('selected_pool_id'),
+  activeChallengeJson: text('active_challenge_json').notNull().default('null'),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const playerShengjieCards = sqliteTable(
+  'player_shengjie_cards',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    templateId: text('template_id').notNull(),
+    upgradeId: integer('upgrade_id').notNull(),
+    source: text('source').notNull().default('free'),
+    acquiredDateKey: text('acquired_date_key').notNull().default(''),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_shengjie_cards_player_instance').on(t.playerId, t.id),
+    index('idx_shengjie_cards_player_template').on(t.playerId, t.templateId),
+    index('idx_shengjie_cards_player_date').on(t.playerId, t.acquiredDateKey),
+  ],
+);
+
+export const playerDivineGeneral = sqliteTable('player_divine_general', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  level: integer('level').notNull().default(1),
+  exp: integer('exp').notNull().default(0),
+  skillPoints: integer('skill_points').notNull().default(0),
+  soul: integer('soul').notNull().default(0),
+  ownedNodesJson: text('owned_nodes_json').notNull().default('[]'),
+  completedQuestsJson: text('completed_quests_json').notNull().default('{}'),
+  lastResetDate: text('last_reset_date').notNull().default(''),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const playerGeneralUpgrades = sqliteTable(
+  'player_general_upgrades',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    generalId: text('general_id').notNull(),
+    level: integer('level').notNull().default(1),
+    exp: integer('exp').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_general_upgrades_player_general').on(t.playerId, t.generalId)],
+);
+
+export const playerBookCopy = sqliteTable('player_book_copy', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  dateKey: text('date_key').notNull().default(''),
+  freeUsed: integer('free_used').notNull().default(0),
+  lastFreeAt: integer('last_free_at'),
+  queueJson: text('queue_json').notNull().default('[]'),
+  scrolls: integer('scrolls').notNull().default(0),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export type PlayerGeneralBookRow = typeof playerGeneralBook.$inferSelect;
+export type PlayerGeneralStarRow = typeof playerGeneralStar.$inferSelect;
+export type PlayerShengjieCardRow = typeof playerShengjieCards.$inferSelect;
+export type PlayerDivineGeneralRow = typeof playerDivineGeneral.$inferSelect;
+export type PlayerGeneralUpgradeRow = typeof playerGeneralUpgrades.$inferSelect;
+export type PlayerBookCopyRow = typeof playerBookCopy.$inferSelect;

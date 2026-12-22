@@ -92,6 +92,12 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   wp7Buyback = bind(sqliteSchema.wp7Buyback, pgSchema.wp7Buyback);
   wp7GodCollects = bind(sqliteSchema.wp7GodCollects, pgSchema.wp7GodCollects);
   wp7Depot = bind(sqliteSchema.wp7Depot, pgSchema.wp7Depot);
+  playerGeneralBook = bind(sqliteSchema.playerGeneralBook, pgSchema.playerGeneralBook);
+  playerGeneralStar = bind(sqliteSchema.playerGeneralStar, pgSchema.playerGeneralStar);
+  playerShengjieCards = bind(sqliteSchema.playerShengjieCards, pgSchema.playerShengjieCards);
+  playerDivineGeneral = bind(sqliteSchema.playerDivineGeneral, pgSchema.playerDivineGeneral);
+  playerGeneralUpgrades = bind(sqliteSchema.playerGeneralUpgrades, pgSchema.playerGeneralUpgrades);
+  playerBookCopy = bind(sqliteSchema.playerBookCopy, pgSchema.playerBookCopy);
 }
 
 /**
@@ -165,3 +171,9 @@ export let wp7MysteryShopState: typeof sqliteSchema.wp7MysteryShopState = bind(s
 export let wp7Buyback: typeof sqliteSchema.wp7Buyback = bind(sqliteSchema.wp7Buyback, pgSchema.wp7Buyback);
 export let wp7GodCollects: typeof sqliteSchema.wp7GodCollects = bind(sqliteSchema.wp7GodCollects, pgSchema.wp7GodCollects);
 export let wp7Depot: typeof sqliteSchema.wp7Depot = bind(sqliteSchema.wp7Depot, pgSchema.wp7Depot);
+export let playerGeneralBook: typeof sqliteSchema.playerGeneralBook = bind(sqliteSchema.playerGeneralBook, pgSchema.playerGeneralBook);
+export let playerGeneralStar: typeof sqliteSchema.playerGeneralStar = bind(sqliteSchema.playerGeneralStar, pgSchema.playerGeneralStar);
+export let playerShengjieCards: typeof sqliteSchema.playerShengjieCards = bind(sqliteSchema.playerShengjieCards, pgSchema.playerShengjieCards);
+export let playerDivineGeneral: typeof sqliteSchema.playerDivineGeneral = bind(sqliteSchema.playerDivineGeneral, pgSchema.playerDivineGeneral);
+export let playerGeneralUpgrades: typeof sqliteSchema.playerGeneralUpgrades = bind(sqliteSchema.playerGeneralUpgrades, pgSchema.playerGeneralUpgrades);
+export let playerBookCopy: typeof sqliteSchema.playerBookCopy = bind(sqliteSchema.playerBookCopy, pgSchema.playerBookCopy);

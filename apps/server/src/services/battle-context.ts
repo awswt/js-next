@@ -10,6 +10,7 @@ import {
   type BattleUnitSnapshot,
   type MainHeroTalentBonus,
   type P7ComputedBonusSummary,
+  type Wp8ModifierSummary,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
@@ -22,6 +23,7 @@ import { createBattleUnitSnapshot } from '../domain/battle-units.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { buildPlayerSpiritBeastSnapshot, loadSpiritsParity } from './spirits-config.js';
+import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import {
   computeRoster,
   type ComputedPlayerRoster,
@@ -51,6 +53,7 @@ export function buildPlayerBattleContext(
   p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>,
   mainHeroSelection?: { formId: string; activeSkillId: string },
   mainHeroTalentBonuses?: MainHeroTalentBonus,
+  wp8ModifierSummary?: Wp8ModifierSummary,
 ): PlayerBattleContext {
   const roster = computeRoster(
     tables,
@@ -61,6 +64,7 @@ export function buildPlayerBattleContext(
     fairyId,
     p7BonusesByHeroId,
     mainHeroTalentBonuses,
+    wp8ModifierSummary,
   );
   const heroRowById = new Map(heroRows.map((row) => [row.id, row]));
   const units: BattleUnitSnapshot[] = [];
@@ -123,7 +127,7 @@ export async function loadPlayerBattleContext(
   techSpirit: TechSpiritState,
   options: { fairyId?: string | null; formationRowOverride?: PlayerFormationRow | null } = {},
 ): Promise<PlayerBattleContext> {
-  const [player, buildings, heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, spiritRow, parity] = await Promise.all([
+  const [player, buildings, heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, spiritRow, parity, wp8ModifierSummary] = await Promise.all([
     repos.players.findById(playerId),
     repos.buildings.listByPlayer(playerId),
     repos.heroes.listByPlayer(playerId),
@@ -132,6 +136,7 @@ export async function loadPlayerBattleContext(
     loadMainHeroTalentBonuses(repos, playerId),
     repos.spiritStates.findByPlayerId(playerId),
     loadSpiritsParity(tables.dir),
+    loadWp8ModifierSummary(repos, tables, playerId),
   ]);
   const effectiveFormation = options.formationRowOverride !== undefined ? options.formationRowOverride : formationRow;
   const mainHeroSelection = player
@@ -147,6 +152,7 @@ export async function loadPlayerBattleContext(
     p7BonusesByHeroId,
     mainHeroSelection,
     mainHeroTalentBonuses,
+    wp8ModifierSummary,
   );
   const spiritBeast = spiritRow ? buildPlayerSpiritBeastSnapshot(parity, spiritRow) : undefined;
   return spiritBeast ? { ...context, spiritBeast } : context;

@@ -7,11 +7,11 @@ import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gende
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { phase5Api } from '../../net/phase5-api';
-import { apiRequest } from '../../net/http';
 import { formatNumber } from '../../lib/format';
 import { SealButton, StageShell, StatLine, type StageTab } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
 import { SpiritPanel } from './spirit/SpiritPanel';
+import { Wp8ProgressionPanel } from './p7/Wp8ProgressionPanel';
 
 const FOUR_SYMBOLS: ReadonlyArray<{ key: string; label: string; patterns: readonly string[] }> = [
   { key: 'AZURE_DRAGON', label: '东方青龙', patterns: ['青龙', '角', '亢', '氐', '房', '心', '尾', '箕'] },
@@ -36,58 +36,6 @@ const TABS: readonly StageTab[] = [
   { key: 'tech', label: '科技树' },
   { key: 'progression', label: '兵书·升阶·星盘' },
 ];
-
-const ProgressionResponseSchema = z.object({
-  summary: z.object({
-    books: z.number(),
-    shengjieTemplates: z.number(),
-    shengjieResonances: z.number(),
-    shengjieUpgradeRows: z.number(),
-    divineTrees: z.number(),
-    divineStars: z.number(),
-  }),
-  books: z.array(
-    z.object({
-      id: z.string(),
-      origId: z.number(),
-      bonusValue: z.number(),
-      unlockLevel: z.number(),
-      generalLimit: z.number(),
-    }),
-  ),
-  shengjie: z.object({
-    resonances: z.array(
-      z.object({
-        id: z.string(),
-        shengjieLevel: z.number(),
-        needCount: z.number(),
-        statType: z.string(),
-        bonusValue: z.number(),
-      }),
-    ),
-  }),
-  divineStarBoard: z.object({
-    trees: z.array(
-      z.object({
-        id: z.string(),
-        treeId: z.number(),
-        startId: z.number(),
-        maxId: z.number(),
-        icon: z.string(),
-      }),
-    ),
-    stars: z.array(
-      z.object({
-        id: z.string(),
-        spec: z.string(),
-        param: z.number(),
-        skillPointCost: z.number(),
-        powerValue: z.number(),
-      }),
-    ),
-  }),
-});
-type ProgressionData = z.infer<typeof ProgressionResponseSchema>;
 
 interface SpiritDef {
   id: string;
@@ -162,9 +110,6 @@ export function GrowthPanel() {
   const [selectedAmuletIndex, setSelectedAmuletIndex] = useState(0);
   const [catalogError, setCatalogError] = useState(false);
   const [amuletsError, setAmuletsError] = useState(false);
-  const [progression, setProgression] = useState<ProgressionData | null>(null);
-  const [progressionError, setProgressionError] = useState(false);
-  const [progressionRetryTick, setProgressionRetryTick] = useState(0);
 
   const loadBaseData = () => {
     setCatalogError(false);
@@ -174,13 +119,6 @@ export function GrowthPanel() {
   };
 
   useEffect(loadBaseData, []);
-
-  useEffect(() => {
-    setProgressionError(false);
-    void apiRequest('/p7/progression', { auth: false, schema: ProgressionResponseSchema })
-      .then(setProgression)
-      .catch(() => setProgressionError(true));
-  }, [progressionRetryTick]);
 
   const run = async (key: string, fn: () => Promise<void>) => {
     if (busy) return;
@@ -776,65 +714,7 @@ export function GrowthPanel() {
         ) : null}
 
         {tab === 'progression' ? (
-          progression === null ? (
-            progressionError ? (
-              <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-                <p className="text-[14px] text-cinnabar-400">兵书、升阶与星盘配置加载失败</p>
-                <SealButton
-                  variant="secondary"
-                  onClick={() => setProgressionRetryTick((tick) => tick + 1)}
-                >
-                  重新加载
-                </SealButton>
-              </div>
-            ) : (
-              <div className="flex h-full items-center justify-center text-[14px] text-mist-300">
-                正在加载兵书、武将升阶与神将星盘…
-              </div>
-            )
-          ) : (
-            <div className="grid h-full min-h-0 grid-cols-3 gap-4 overflow-hidden px-3 pb-3">
-              <section className="thin-scroll min-h-0 overflow-y-auto pr-1">
-                <h3 className="mb-1 flex items-center gap-2 font-display text-[16px] font-semibold text-gold-100">
-                  <BookOpen size={17} aria-hidden="true" />
-                  原版兵书 · {progression.summary.books}
-                </h3>
-                {progression.books.slice(0, 12).map((book) => (
-                  <StatLine
-                    key={book.id}
-                    label={`兵书 #${book.origId} · Lv.${book.unlockLevel}`}
-                    value={`+${book.bonusValue} / ${book.generalLimit}将`}
-                  />
-                ))}
-              </section>
-              <section className="thin-scroll min-h-0 overflow-y-auto pr-1">
-                <h3 className="mb-1 flex items-center gap-2 font-display text-[16px] font-semibold text-gold-100">
-                  <Shield size={17} aria-hidden="true" />
-                  武将升阶共鸣 · {progression.summary.shengjieResonances}
-                </h3>
-                {progression.shengjie.resonances.slice(0, 9).map((resonance) => (
-                  <StatLine
-                    key={resonance.id}
-                    label={`${resonance.shengjieLevel} 阶共鸣 · 需 ${resonance.needCount} 将`}
-                    value={`${resonance.statType} +${resonance.bonusValue}`}
-                  />
-                ))}
-              </section>
-              <section className="thin-scroll min-h-0 overflow-y-auto pr-1">
-                <h3 className="mb-1 flex items-center gap-2 font-display text-[16px] font-semibold text-gold-100">
-                  <Sparkles size={17} aria-hidden="true" />
-                  神将星盘 · {progression.summary.divineTrees} 脉
-                </h3>
-                {progression.divineStarBoard.trees.map((tree) => (
-                  <StatLine
-                    key={tree.id}
-                    label={`星脉 #${tree.treeId}`}
-                    value={`${tree.startId} – ${tree.maxId}`}
-                  />
-                ))}
-              </section>
-            </div>
-          )
+          <Wp8ProgressionPanel />
         ) : null}
       </StageShell>
     </div>

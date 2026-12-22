@@ -911,3 +911,89 @@ export const wp7Depot = pgTable('wp7_depot', {
   purchasedTiers: int64('purchased_tiers').notNull().default(0),
   updatedAt: int64('updated_at').notNull(),
 });
+
+/* -------------------------------------------------------------------------- */
+/* Phase 9 WP8: 将星录 / 神将录 / 名将升阶 / 神将星图 / 残卷抄录             */
+/* -------------------------------------------------------------------------- */
+export const playerGeneralBook = pgTable(
+  'player_general_book',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id').notNull().references(() => players.id, { onDelete: 'cascade' }),
+    bookId: text('book_id').notNull(),
+    deployedSlot: int64('deployed_slot'),
+    acquiredAt: int64('acquired_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_general_book_player_book').on(t.playerId, t.bookId),
+    index('idx_general_book_player_slot').on(t.playerId, t.deployedSlot),
+  ],
+);
+
+export const playerGeneralStar = pgTable('player_general_star', {
+  playerId: text('player_id').primaryKey().references(() => players.id, { onDelete: 'cascade' }),
+  starLevel: int64('star_level').notNull().default(0),
+  starExp: int64('star_exp').notNull().default(0),
+  dailyDateKey: text('daily_date_key').notNull().default(''),
+  dailyUsed: int64('daily_used').notNull().default(0),
+  refreshUsed: int64('refresh_used').notNull().default(0),
+  poolJson: text('pool_json').notNull().default('[]'),
+  selectedPoolId: text('selected_pool_id'),
+  activeChallengeJson: text('active_challenge_json').notNull().default('null'),
+  updatedAt: int64('updated_at').notNull(),
+});
+
+export const playerShengjieCards = pgTable(
+  'player_shengjie_cards',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id').notNull().references(() => players.id, { onDelete: 'cascade' }),
+    templateId: text('template_id').notNull(),
+    upgradeId: int64('upgrade_id').notNull(),
+    source: text('source').notNull().default('free'),
+    acquiredDateKey: text('acquired_date_key').notNull().default(''),
+    createdAt: int64('created_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_shengjie_cards_player_instance').on(t.playerId, t.id),
+    index('idx_shengjie_cards_player_template').on(t.playerId, t.templateId),
+    index('idx_shengjie_cards_player_date').on(t.playerId, t.acquiredDateKey),
+  ],
+);
+
+export const playerDivineGeneral = pgTable('player_divine_general', {
+  playerId: text('player_id').primaryKey().references(() => players.id, { onDelete: 'cascade' }),
+  level: int64('level').notNull().default(1),
+  exp: int64('exp').notNull().default(0),
+  skillPoints: int64('skill_points').notNull().default(0),
+  soul: int64('soul').notNull().default(0),
+  ownedNodesJson: text('owned_nodes_json').notNull().default('[]'),
+  completedQuestsJson: text('completed_quests_json').notNull().default('{}'),
+  lastResetDate: text('last_reset_date').notNull().default(''),
+  updatedAt: int64('updated_at').notNull(),
+});
+
+export const playerGeneralUpgrades = pgTable(
+  'player_general_upgrades',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id').notNull().references(() => players.id, { onDelete: 'cascade' }),
+    generalId: text('general_id').notNull(),
+    level: int64('level').notNull().default(1),
+    exp: int64('exp').notNull().default(0),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_general_upgrades_player_general').on(t.playerId, t.generalId)],
+);
+
+export const playerBookCopy = pgTable('player_book_copy', {
+  playerId: text('player_id').primaryKey().references(() => players.id, { onDelete: 'cascade' }),
+  dateKey: text('date_key').notNull().default(''),
+  freeUsed: int64('free_used').notNull().default(0),
+  lastFreeAt: int64('last_free_at'),
+  queueJson: text('queue_json').notNull().default('[]'),
+  scrolls: int64('scrolls').notNull().default(0),
+  updatedAt: int64('updated_at').notNull(),
+});

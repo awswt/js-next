@@ -20,6 +20,7 @@ import {
   type PercentageModifiers,
   type StatBonus,
   type TechBonusKind,
+  type Wp8ModifierSummary,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { PlayerBuildingRow, PlayerHeroRow, PlayerTechSpiritRow } from '../db/schema.js';
@@ -211,6 +212,8 @@ export interface PlayerModifierSet {
   p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>;
   /** Phase 9 WP7 (P1-b) 主角四形态天赋累计加成（仅作用于主角） */
   mainHeroTalentBonuses?: MainHeroTalentBonus;
+  /** Phase 9 WP8 将星录/神将录/名将升阶/神将星图/将星挑战聚合加成 */
+  wp8?: Wp8ModifierSummary;
 }
 
 export function buildPlayerModifierSet(
@@ -309,6 +312,7 @@ export function computeHeroStatsForRow(
     teamBonuses?: StatBonus[];
     p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>;
     mainHeroTalentBonuses?: MainHeroTalentBonus;
+    wp8?: Wp8ModifierSummary;
   },
 ): ComputedStats {
   const hero = tables.heroesById.get(heroRow.templateId);
@@ -320,6 +324,7 @@ export function computeHeroStatsForRow(
     ...collectStarSpiritBonuses(heroRow, tables, mods.techSpirit.starSpiritNodes),
     ...(mods.teamBonuses ?? []),
     ...(p7Bonus?.flatBonuses ?? []),
+    ...(mods.wp8?.flatBonuses ?? []),
   ];
   let percentage: PercentageModifiers = { ...mods.percentage };
   if (heroRow.amuletId) {
@@ -334,6 +339,23 @@ export function computeHeroStatsForRow(
   }
   if (p7Bonus) {
     percentage = mergeP7PercentageModifiers(percentage, p7Bonus.percentageBonuses);
+  }
+  if (mods.wp8) {
+    const wp = mods.wp8.percentage;
+    percentage = {
+      ...percentage,
+      hpPct: (percentage.hpPct ?? 0) + (wp.hpPct ?? 0),
+      atkPct: (percentage.atkPct ?? 0) + (wp.atkPct ?? 0),
+      defPct: (percentage.defPct ?? 0) + (wp.defPct ?? 0),
+      speedPct: (percentage.speedPct ?? 0) + (wp.speedPct ?? 0),
+      critRateBonus: (percentage.critRateBonus ?? 0) + (wp.critRateBonus ?? 0),
+      critDamageBonus: (percentage.critDamageBonus ?? 0) + (wp.critDamageBonus ?? 0),
+      blockRateBonus: (percentage.blockRateBonus ?? 0) + (wp.blockRateBonus ?? 0),
+      dodgeRateBonus: (percentage.dodgeRateBonus ?? 0) + (wp.dodgeRateBonus ?? 0),
+      dmgBonus: (percentage.dmgBonus ?? 0) + (wp.dmgBonus ?? 0),
+      dmgReduction: Math.min(0.95, (percentage.dmgReduction ?? 0) + (wp.dmgReduction ?? 0)),
+      initRage: (percentage.initRage ?? 0) + (wp.initRage ?? 0),
+    };
   }
   if (heroRow.isMainHero && mods.mainHeroTalentBonuses) {
     const tb = mods.mainHeroTalentBonuses;
