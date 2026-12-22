@@ -1106,3 +1106,80 @@ export type PlayerShengjieCardRow = typeof playerShengjieCards.$inferSelect;
 export type PlayerDivineGeneralRow = typeof playerDivineGeneral.$inferSelect;
 export type PlayerGeneralUpgradeRow = typeof playerGeneralUpgrades.$inferSelect;
 export type PlayerBookCopyRow = typeof playerBookCopy.$inferSelect;
+
+/* -------------------------------------------------------------------------- */
+/* Phase 9.5 WP11: 高阶 PVE 副本群状态（p9_wp11_*）                             */
+/* -------------------------------------------------------------------------- */
+export const p9Wp11Daily = sqliteTable(
+  'p9_wp11_daily',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    mode: text('mode').notNull(),
+    dateKey: text('date_key').notNull(),
+    attemptsUsed: integer('attempts_used').notNull().default(0),
+    sweepUsed: integer('sweep_used').notNull().default(0),
+    extraJson: text('extra_json').notNull().default('{}'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.playerId, t.mode, t.dateKey] }),
+    index('idx_p9_wp11_daily_player').on(t.playerId, t.mode),
+  ],
+);
+
+export const p9Wp11Progress = sqliteTable(
+  'p9_wp11_progress',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    mode: text('mode').notNull(),
+    targetKey: text('target_key').notNull(),
+    cleared: integer('cleared').notNull().default(0),
+    clears: integer('clears').notNull().default(0),
+    bestScore: integer('best_score').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp11_progress_unique').on(t.playerId, t.mode, t.targetKey),
+    index('idx_p9_wp11_progress_player').on(t.playerId, t.mode),
+  ],
+);
+
+export const p9Wp11Claims = sqliteTable(
+  'p9_wp11_claims',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    mode: text('mode').notNull(),
+    claimKey: text('claim_key').notNull(),
+    claimedAt: integer('claimed_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp11_claims_unique').on(t.playerId, t.mode, t.claimKey),
+    index('idx_p9_wp11_claims_player').on(t.playerId, t.mode),
+  ],
+);
+
+export const p9Wp11ModeState = sqliteTable(
+  'p9_wp11_mode_state',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    mode: text('mode').notNull(),
+    stateJson: text('state_json').notNull().default('{}'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.mode] })],
+);
+
+export type P9Wp11DailyRow = typeof p9Wp11Daily.$inferSelect;
+export type P9Wp11ProgressRow = typeof p9Wp11Progress.$inferSelect;
+export type P9Wp11ClaimRow = typeof p9Wp11Claims.$inferSelect;
+export type P9Wp11ModeStateRow = typeof p9Wp11ModeState.$inferSelect;

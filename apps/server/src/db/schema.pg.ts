@@ -997,3 +997,75 @@ export const playerBookCopy = pgTable('player_book_copy', {
   scrolls: int64('scrolls').notNull().default(0),
   updatedAt: int64('updated_at').notNull(),
 });
+
+/* -------------------------------------------------------------------------- */
+/* Phase 9.5 WP11: 高阶 PVE 副本群状态（p9_wp11_*）                             */
+/* -------------------------------------------------------------------------- */
+export const p9Wp11Daily = pgTable(
+  'p9_wp11_daily',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    mode: text('mode').notNull(),
+    dateKey: text('date_key').notNull(),
+    attemptsUsed: int64('attempts_used').notNull().default(0),
+    sweepUsed: int64('sweep_used').notNull().default(0),
+    extraJson: text('extra_json').notNull().default('{}'),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.playerId, t.mode, t.dateKey] }),
+    index('idx_p9_wp11_daily_player').on(t.playerId, t.mode),
+  ],
+);
+
+export const p9Wp11Progress = pgTable(
+  'p9_wp11_progress',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    mode: text('mode').notNull(),
+    targetKey: text('target_key').notNull(),
+    cleared: int64('cleared').notNull().default(0),
+    clears: int64('clears').notNull().default(0),
+    bestScore: int64('best_score').notNull().default(0),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp11_progress_unique').on(t.playerId, t.mode, t.targetKey),
+    index('idx_p9_wp11_progress_player').on(t.playerId, t.mode),
+  ],
+);
+
+export const p9Wp11Claims = pgTable(
+  'p9_wp11_claims',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    mode: text('mode').notNull(),
+    claimKey: text('claim_key').notNull(),
+    claimedAt: int64('claimed_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp11_claims_unique').on(t.playerId, t.mode, t.claimKey),
+    index('idx_p9_wp11_claims_player').on(t.playerId, t.mode),
+  ],
+);
+
+export const p9Wp11ModeState = pgTable(
+  'p9_wp11_mode_state',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    mode: text('mode').notNull(),
+    stateJson: text('state_json').notNull().default('{}'),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.mode] })],
+);

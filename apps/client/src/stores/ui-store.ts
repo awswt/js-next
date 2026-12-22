@@ -76,7 +76,7 @@ export type ModalEntry =
   | { id: string; type: 'adventure' }
   | { id: string; type: 'artifact-gem' }
   | { id: string; type: 'wp10-equipment' }
-  | { id: string; type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
+  | { id: string; type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' | 'dungeons' }
   | { id: string; type: 'mail' }
   | { id: string; type: 'shop'; initialTab?: ShopModalTab }
   | { id: string; type: 'wp9-hub' }
@@ -106,7 +106,7 @@ export type ModalInput =
   | { type: 'adventure' }
   | { type: 'artifact-gem' }
   | { type: 'wp10-equipment' }
-  | { type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
+  | { type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' | 'dungeons' }
   | { type: 'mail' }
   | { type: 'shop'; initialTab?: ShopModalTab }
   | { type: 'wp9-hub' }

@@ -134,6 +134,10 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   wp9Faction = bind(wp9SqliteTables.playerFaction, wp9PgTables.playerFaction);
   wp9GeneralQuests = bind(wp9SqliteTables.playerGeneralQuests, wp9PgTables.playerGeneralQuests);
   wp9Claims = bind(wp9SqliteTables.wp9Claims, wp9PgTables.wp9Claims);
+  p9Wp11Daily = bind(sqliteSchema.p9Wp11Daily, pgSchema.p9Wp11Daily);
+  p9Wp11Progress = bind(sqliteSchema.p9Wp11Progress, pgSchema.p9Wp11Progress);
+  p9Wp11Claims = bind(sqliteSchema.p9Wp11Claims, pgSchema.p9Wp11Claims);
+  p9Wp11ModeState = bind(sqliteSchema.p9Wp11ModeState, pgSchema.p9Wp11ModeState);
 }
 
 /**
@@ -226,3 +230,7 @@ export let wp9Claims: typeof wp9SqliteTables.wp9Claims = bind(wp9SqliteTables.wp
 
 /* Phase 9.5 WP10：装备/护符/法宝/宝石符石/科技树新表（p9_wp10_ 前缀） */
 export * from './wp10-equipment-tech.schema.js';
+export let p9Wp11Daily: typeof sqliteSchema.p9Wp11Daily = bind(sqliteSchema.p9Wp11Daily, pgSchema.p9Wp11Daily);
+export let p9Wp11Progress: typeof sqliteSchema.p9Wp11Progress = bind(sqliteSchema.p9Wp11Progress, pgSchema.p9Wp11Progress);
+export let p9Wp11Claims: typeof sqliteSchema.p9Wp11Claims = bind(sqliteSchema.p9Wp11Claims, pgSchema.p9Wp11Claims);
+export let p9Wp11ModeState: typeof sqliteSchema.p9Wp11ModeState = bind(sqliteSchema.p9Wp11ModeState, pgSchema.p9Wp11ModeState);
