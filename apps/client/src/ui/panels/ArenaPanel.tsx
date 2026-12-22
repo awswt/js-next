@@ -8,9 +8,11 @@ import type {
 } from '@js/shared';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
+import { useMailStore } from '../../stores/mail-store';
 import { useSpectateStore } from '../../stores/spectate-store';
 import { buildArenaSpectateSession } from '../../scenes/battle/spectate';
 import { phase5Api } from '../../net/phase5-api';
+import { questsApi } from '../../net/quests-mail-api';
 import { formatNumber, formatRewards } from '../../lib/format';
 import { FloatingDrawer, SealButton, StageShell, type StageTab } from '../kit';
 import { HeroAvatar } from '../phase5/kit';
@@ -36,6 +38,7 @@ export function ArenaPanel() {
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [defenseDraft, setDefenseDraft] = useState<Record<number, string>>({});
+  const [equippedTitleName, setEquippedTitleName] = useState<string | null>(null);
 
   useEffect(() => {
     if (!snapshot) return;
@@ -60,6 +63,18 @@ export function ArenaPanel() {
     void phase5Api.arenaHistory().then(setHistory).catch(() => undefined);
 
   useEffect(loadRanking, []);
+  useEffect(() => {
+    let cancelled = false;
+    void questsApi
+      .titles()
+      .then((result) => {
+        if (!cancelled) setEquippedTitleName(result.equippedTitleName);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   useEffect(() => {
     if (tab === 'history') loadHistory();
   }, [tab]);
@@ -108,6 +123,7 @@ export function ArenaPanel() {
     run('claim', async () => {
       const response = await phase5Api.claimArenaReward();
       applySnapshot(response.playerState);
+      void useMailStore.getState().syncUnread();
       useUiStore.getState().pushToast({
         tone: 'reward',
         title: `第 ${response.rank} 名段位奖励`,
@@ -147,8 +163,16 @@ export function ArenaPanel() {
         onClose={() => closeModal()}
         resources={
           ranking ? (
-            <span className="text-[12px] tabular-nums text-gold-100">
-              我的排名 · 第 {ranking.myRank} 名
+            <span className="flex items-center gap-2 text-[12px] tabular-nums text-gold-100">
+              <span>我的排名 · 第 {ranking.myRank} 名</span>
+              {equippedTitleName ? (
+                <span
+                  data-testid="arena-equipped-title"
+                  className="rounded-full border border-gold-300/35 bg-gold-300/12 px-2 py-0.5 text-[12px] font-semibold text-gold-100"
+                >
+                  {equippedTitleName}
+                </span>
+              ) : null}
             </span>
           ) : null
         }

@@ -158,3 +158,38 @@ export async function applyRewards(
   if (Object.keys(patch).length > 0) await repos.players.update(playerId, patch);
   return rewards.map((reward) => ({ ...reward }));
 }
+
+export interface LedgeredRewardOptions {
+  sourceType: string;
+  sourceId: string;
+  idempotencyKey: string;
+  vipConfig?: VipConfigStore;
+}
+
+/**
+ * Atomically reserve a reward-ledger idempotency key and apply rewards.
+ * Callers must run inside the same transaction; duplicate settlement throws
+ * instead of silently granting twice.
+ */
+export async function applyRewardsWithLedger(
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  rewards: readonly Reward[],
+  now: number,
+  options: LedgeredRewardOptions,
+): Promise<Reward[]> {
+  if (rewards.length === 0) return [];
+  const inserted = await repos.rewardLedger.insertIfAbsent({
+    playerId,
+    sourceType: options.sourceType,
+    sourceId: options.sourceId,
+    idempotencyKey: options.idempotencyKey,
+    rewardsJson: JSON.stringify(rewards),
+    createdAt: now,
+  });
+  if (!inserted) {
+    throw appError('EVENT_ALREADY_CLAIMED', '该奖励已结算，请勿重复领取');
+  }
+  return applyRewards(repos, tables, playerId, rewards, now, options.vipConfig);
+}

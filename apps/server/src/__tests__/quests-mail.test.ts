@@ -1,0 +1,471 @@
+import { describe, expect, it } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import {
+  ActivityClaimResponseSchema,
+  ActivityResponseSchema,
+  AuthResponseSchema,
+  MailActionResponseSchema,
+  MailClaimAllResponseSchema,
+  MailClaimResponseSchema,
+  MailClearReadResponseSchema,
+  MailListResponseSchema,
+  NewbieQuestClaimResponseSchema,
+  NewbieQuestsResponseSchema,
+  QuestClaimResponseSchema,
+  QuestsResponseSchema,
+  TitleClaimResponseSchema,
+  TitlesResponseSchema,
+} from '@js/shared';
+import { getTableConfig as getPgTableConfig } from 'drizzle-orm/pg-core';
+import { getTableConfig as getSqliteTableConfig } from 'drizzle-orm/sqlite-core';
+import { buildApp } from '../app.js';
+import { createRepositories } from '../db/repositories.js';
+import * as pgSchema from '../db/schema.pg.js';
+import * as sqliteSchema from '../db/schema.sqlite.js';
+import { sendPlayerMail } from '../services/mail.js';
+
+const TEST_JWT_SECRET = 'p9-wp5-wp6-quests-mail-test-secret-012345';
+
+describe('Phase 9.5 WP5/WP6 dual-dialect schema parity', () => {
+  it('SQLite and PostgreSQL expose identical columns and unique-key tables', () => {
+    const pairs = [
+      ['playerQuests', sqliteSchema.playerQuests, pgSchema.playerQuests],
+      ['playerNewbieQuests', sqliteSchema.playerNewbieQuests, pgSchema.playerNewbieQuests],
+      ['playerActivityEvents', sqliteSchema.playerActivityEvents, pgSchema.playerActivityEvents],
+      ['playerActivityClaims', sqliteSchema.playerActivityClaims, pgSchema.playerActivityClaims],
+      ['playerTitles', sqliteSchema.playerTitles, pgSchema.playerTitles],
+      ['playerMails', sqliteSchema.playerMails, pgSchema.playerMails],
+      ['rewardLedger', sqliteSchema.rewardLedger, pgSchema.rewardLedger],
+    ] as const;
+    for (const [name, sqliteTable, pgTable] of pairs) {
+      const sqliteConfig = getSqliteTableConfig(sqliteTable);
+      const pgConfig = getPgTableConfig(pgTable as never);
+      expect(sqliteConfig.name, name).toBe(pgConfig.name);
+      expect(
+        sqliteConfig.columns.map((column) => column.name),
+        name,
+      ).toEqual(pgConfig.columns.map((column) => column.name));
+      expect(sqliteConfig.indexes.length, name).toBeGreaterThan(0);
+      expect(pgConfig.indexes.length, name).toBeGreaterThan(0);
+    }
+  });
+});
+
+async function createTestApp(nowFn: () => number): Promise<FastifyInstance> {
+  return buildApp({
+    logger: false,
+    databaseUrl: ':memory:',
+    jwtSecret: TEST_JWT_SECRET,
+    jwtTtlSec: 30 * 86_400,
+    now: nowFn,
+    authRateLimit: false,
+    gmEnabled: false,
+    gmAccount: false,
+    redisUrl: null,
+  });
+}
+
+async function registerPlayer(app: FastifyInstance, username: string) {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/register',
+    payload: { username, password: 'quests-mail-password' },
+  });
+  expect(res.statusCode).toBe(201);
+  return AuthResponseSchema.parse(res.json());
+}
+
+describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
+  it('serves all 159 quests, claims by server progress and blocks duplicate claims', async () => {
+    let now = Date.UTC(2026, 11, 22, 10, 0, 0);
+    const app = await createTestApp(() => now);
+    try {
+      const auth = await registerPlayer(app, 'wp5_quest_tester');
+      const headers = { authorization: `Bearer ${auth.token}` };
+
+      const initialRes = await app.inject({ method: 'GET', url: '/api/v1/quests', headers });
+      expect(initialRes.statusCode).toBe(200);
+      const initial = QuestsResponseSchema.parse(initialRes.json());
+      expect(initial.quests).toHaveLength(159);
+      expect(new Set(initial.quests.map((quest) => quest.questTypeId))).toEqual(
+        new Set([1, 2, 3, 5, 7]),
+      );
+      const first = initial.quests.find((quest) => quest.id === '1');
+      expect(first?.target).toBe(10);
+      expect(first?.claimable).toBe(false);
+      expect(initial.quests.find((quest) => quest.id === '2001')?.periodKey).toBe('2026-12-22');
+      expect(initial.quests.find((quest) => quest.id === '1001')?.periodKey).toBe('2026-12-22:08');
+
+      await app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        await repos.players.update(auth.playerId, { level: 10, updatedAt: now });
+      });
+
+      const readyRes = await app.inject({ method: 'GET', url: '/api/v1/quests', headers });
+      const ready = QuestsResponseSchema.parse(readyRes.json());
+      const readyFirst = ready.quests.find((quest) => quest.id === '1');
+      expect(readyFirst).toMatchObject({ progress: 10, target: 10, claimable: true, status: 'COMPLETE' });
+
+      const claimRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/quests/1/claim',
+        headers,
+        payload: {},
+      });
+      expect(claimRes.statusCode).toBe(200);
+      const claimed = QuestClaimResponseSchema.parse(claimRes.json());
+      expect(claimed.quest.claimed).toBe(true);
+      expect(claimed.rewards.some((reward) => reward.type === 'COPPER')).toBe(true);
+      expect(claimed.playerState.player.copper).toBeGreaterThan(0);
+
+      const duplicate = await app.inject({
+        method: 'POST',
+        url: '/api/v1/quests/1/claim',
+        headers,
+        payload: {},
+      });
+      expect(duplicate.statusCode).toBe(409);
+      expect(duplicate.json().code).toBe('EVENT_ALREADY_CLAIMED');
+
+      const ledger = await app.context.db.withTransaction(async (tx) =>
+        createRepositories(tx).rewardLedger.listByPlayer(auth.playerId),
+      );
+      expect(ledger.some((entry) => entry.sourceType === 'QUEST' && entry.sourceId === '1')).toBe(true);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('tracks 24 activity rows, scales six reward tracks and atomically claims four chest tiers', async () => {
+    const now = Date.UTC(2026, 11, 22, 10, 0, 0);
+    const app = await createTestApp(() => now);
+    try {
+      const auth = await registerPlayer(app, 'wp5_activity_tester');
+      const headers = { authorization: `Bearer ${auth.token}` };
+
+      const emptyRes = await app.inject({ method: 'GET', url: '/api/v1/activity', headers });
+      const empty = ActivityResponseSchema.parse(emptyRes.json());
+      expect(empty.tasks).toHaveLength(24);
+      expect(empty.rewardTracks).toHaveLength(6);
+      expect(empty.chests).toHaveLength(4);
+      expect(empty.questTemplates).toHaveLength(21);
+      expect(empty.chests.map((chest) => chest.requiredScore)).toEqual([20, 100, 160, 200]);
+
+      const mismatch = await app.inject({
+        method: 'POST',
+        url: '/api/v1/activity',
+        headers,
+        payload: { activityId: 14, uiButtonId: 1 },
+      });
+      expect(mismatch.statusCode).toBe(400);
+      expect(mismatch.json().code).toBe('VALIDATION_ERROR');
+
+      const recordRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/activity',
+        headers,
+        payload: { activityId: 14, uiButtonId: 44 },
+      });
+      expect(recordRes.statusCode).toBe(200);
+      const recorded = ActivityResponseSchema.parse(recordRes.json());
+      expect(recorded.score).toBe(20);
+      expect(recorded.tasks.find((task) => task.id === '14')).toMatchObject({
+        dailyCount: 1,
+        dailyPoints: 20,
+      });
+      expect(recorded.rewardTracks.find((track) => track.id === '4')?.claimable).toBe(true);
+      expect(recorded.chests.find((chest) => chest.id === '1')?.claimable).toBe(true);
+
+      const chestRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/quests/activity-chest/1/claim',
+        headers,
+        payload: {},
+      });
+      expect(chestRes.statusCode).toBe(200);
+      const chestClaimed = ActivityClaimResponseSchema.parse(chestRes.json());
+      expect(chestClaimed.rewards).toEqual([{ type: 'COPPER', amount: 10000 }]);
+      expect(chestClaimed.activity.chests.find((chest) => chest.id === '1')?.claimed).toBe(true);
+
+      const duplicateChest = await app.inject({
+        method: 'POST',
+        url: '/api/v1/activity/chests/1/claim',
+        headers,
+        payload: {},
+      });
+      expect(duplicateChest.statusCode).toBe(409);
+
+      const trackRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/activity/rewards/4/claim',
+        headers,
+        payload: {},
+      });
+      expect(trackRes.statusCode).toBe(200);
+      const trackClaimed = ActivityClaimResponseSchema.parse(trackRes.json());
+      expect(trackClaimed.rewards.length).toBeGreaterThan(0);
+      const duplicateTrack = await app.inject({
+        method: 'POST',
+        url: '/api/v1/activity/rewards/4/claim',
+        headers,
+        payload: {},
+      });
+      expect(duplicateTrack.statusCode).toBe(409);
+
+      // Five 20-point events hit exactly 100 and unlock chest 2.
+      for (let index = 0; index < 4; index += 1) {
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/activity',
+          headers,
+          payload: { activityId: 14, uiButtonId: 44 },
+        });
+      }
+      const hundredRes = await app.inject({ method: 'GET', url: '/api/v1/activity', headers });
+      const hundred = ActivityResponseSchema.parse(hundredRes.json());
+      expect(hundred.score).toBe(100);
+      expect(hundred.chests.find((chest) => chest.id === '2')?.claimable).toBe(true);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('tracks 22 newbie quests and enforces title claim/equip prerequisites', async () => {
+    const now = Date.UTC(2026, 11, 22, 10, 0, 0);
+    const app = await createTestApp(() => now);
+    try {
+      const auth = await registerPlayer(app, 'wp5_newbie_title_tester');
+      const headers = { authorization: `Bearer ${auth.token}` };
+
+      const newbieRes = await app.inject({ method: 'GET', url: '/api/v1/newbie-quests', headers });
+      const newbie = NewbieQuestsResponseSchema.parse(newbieRes.json());
+      expect(newbie.quests).toHaveLength(22);
+      expect(new Set(newbie.quests.map((quest) => quest.typeId)).size).toBeGreaterThanOrEqual(12);
+      expect(newbie.quests.find((quest) => quest.id === '2')?.typeName).toBe('升级星灵');
+
+      // id 34 is type 10 (build in the capital) and is immediately satisfiable.
+      const firstClaimable = newbie.quests.find((quest) => quest.id === '34');
+      expect(firstClaimable?.claimable).toBe(true);
+
+      const newbieClaimRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/newbie-quests/34/claim',
+        headers,
+        payload: {},
+      });
+      expect(newbieClaimRes.statusCode).toBe(200);
+      const newbieClaim = NewbieQuestClaimResponseSchema.parse(newbieClaimRes.json());
+      expect(newbieClaim.quest.claimed).toBe(true);
+      expect(newbieClaim.rewards.length).toBeGreaterThan(0);
+
+      const duplicateNewbie = await app.inject({
+        method: 'POST',
+        url: '/api/v1/newbie-quests',
+        headers,
+        payload: { questId: '34' },
+      });
+      expect(duplicateNewbie.statusCode).toBe(409);
+
+      const titleRes = await app.inject({ method: 'GET', url: '/api/v1/titles', headers });
+      const titleList = TitlesResponseSchema.parse(titleRes.json());
+      expect(titleList.titles).toHaveLength(14);
+
+      const earlyClaim = await app.inject({
+        method: 'POST',
+        url: '/api/v1/titles/1/claim',
+        headers,
+        payload: {},
+      });
+      expect(earlyClaim.statusCode).toBe(400);
+      expect(earlyClaim.json().code).toBe('PREREQUISITE_NOT_MET');
+
+      await app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        await repos.arena.upsert({
+          playerId: auth.playerId,
+          rank: 1,
+          defenseFormationJson: '[]',
+          combatPower: 100,
+          updatedAt: now,
+        });
+      });
+
+      const claimTitleRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/titles/1/claim',
+        headers,
+        payload: {},
+      });
+      expect(claimTitleRes.statusCode).toBe(200);
+      const claimedTitle = TitleClaimResponseSchema.parse(claimTitleRes.json());
+      expect(claimedTitle.title.claimed).toBe(true);
+
+      const equipRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/titles/1/equip',
+        headers,
+        payload: {},
+      });
+      expect(equipRes.statusCode).toBe(200);
+      const equipped = TitlesResponseSchema.parse(equipRes.json());
+      expect(equipped.equippedTitleId).toBe('1');
+      expect(equipped.equippedTitleName).toBe('天下第一');
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe('Phase 9.5 WP6: mailbox, frozen attachments and idempotent claims', () => {
+  it('supports send helper idempotency, inbox/read/claim/claim-all/clear-read with server ledger', async () => {
+    const now = Date.UTC(2026, 11, 22, 10, 0, 0);
+    const app = await createTestApp(() => now);
+    try {
+      const auth = await registerPlayer(app, 'wp6_mail_tester');
+      const headers = { authorization: `Bearer ${auth.token}` };
+      const before = (
+        await app.inject({ method: 'GET', url: '/api/v1/player/state', headers })
+      ).json() as { player: { copper: number; gold: number } };
+      const attachments = [{ type: 'COPPER' as const, amount: 123 }];
+
+      const firstMail = await app.context.db.withTransaction(async (tx) =>
+        sendPlayerMail(createRepositories(tx), app.context.tables, {
+          playerId: auth.playerId,
+          senderName: '系统信使',
+          category: 'REWARD',
+          title: '每日奖励',
+          body: '奖励已封装为附件快照',
+          attachments,
+          createdAt: now,
+          expiresAt: now + 86_400_000,
+          idempotencyKey: 'daily-reward-2026-12-22',
+        }),
+      );
+      // Mutating the caller object must not alter the frozen stored attachment.
+      attachments[0] = { type: 'COPPER', amount: 999 };
+
+      const duplicateSend = await app.context.db.withTransaction(async (tx) =>
+        sendPlayerMail(createRepositories(tx), app.context.tables, {
+          playerId: auth.playerId,
+          senderName: '系统信使',
+          category: 'REWARD',
+          title: '每日奖励',
+          attachments: [{ type: 'COPPER', amount: 123 }],
+          createdAt: now + 10,
+          idempotencyKey: 'daily-reward-2026-12-22',
+        }),
+      );
+      expect(duplicateSend.id).toBe(firstMail.id);
+
+      await app.context.db.withTransaction(async (tx) =>
+        sendPlayerMail(createRepositories(tx), app.context.tables, {
+          playerId: auth.playerId,
+          senderName: '活动执事',
+          category: 'EVENT',
+          title: '活动补发',
+          attachments: [{ type: 'GOLD', amount: 5 }],
+          createdAt: now + 20,
+        }),
+      );
+
+      const listRes = await app.inject({ method: 'GET', url: '/api/v1/mails', headers });
+      expect(listRes.statusCode).toBe(200);
+      const list = MailListResponseSchema.parse(listRes.json());
+      expect(list.total).toBe(2);
+      expect(list.unreadCount).toBe(2);
+      const mail = list.mails.find((item) => item.id === firstMail.id);
+      expect(mail?.attachments).toEqual([{ type: 'COPPER', amount: 123 }]);
+
+      const readRes = await app.inject({
+        method: 'POST',
+        url: `/api/v1/mails/${firstMail.id}/read`,
+        headers,
+        payload: {},
+      });
+      expect(readRes.statusCode).toBe(200);
+      const read = MailActionResponseSchema.parse(readRes.json());
+      expect(read.mail.isRead).toBe(true);
+      expect(read.unreadCount).toBe(1);
+
+      const claimRes = await app.inject({
+        method: 'POST',
+        url: `/api/v1/mails/${firstMail.id}/claim`,
+        headers,
+        payload: {},
+      });
+      expect(claimRes.statusCode).toBe(200);
+      const claimed = MailClaimResponseSchema.parse(claimRes.json());
+      expect(claimed.rewards).toEqual([{ type: 'COPPER', amount: 123 }]);
+      expect(claimed.playerState.player.copper).toBe(before.player.copper + 123);
+      expect(claimed.unreadCount).toBe(1);
+
+      const duplicateClaim = await app.inject({
+        method: 'POST',
+        url: `/api/v1/mails/${firstMail.id}/claim`,
+        headers,
+        payload: {},
+      });
+      expect(duplicateClaim.statusCode).toBe(409);
+      expect(duplicateClaim.json().code).toBe('EVENT_ALREADY_CLAIMED');
+
+      const claimAllRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/mails/claim-all',
+        headers,
+        payload: {},
+      });
+      expect(claimAllRes.statusCode).toBe(200);
+      const claimAll = MailClaimAllResponseSchema.parse(claimAllRes.json());
+      expect(claimAll.claimedCount).toBe(1);
+      expect(claimAll.rewards).toEqual([{ type: 'GOLD', amount: 5 }]);
+      expect(claimAll.playerState.player.gold).toBe(before.player.gold + 5);
+      expect(claimAll.unreadCount).toBe(0);
+
+      const claimAllAgain = await app.inject({
+        method: 'POST',
+        url: '/api/v1/mails/claim-all',
+        headers,
+        payload: {},
+      });
+      expect(MailClaimAllResponseSchema.parse(claimAllAgain.json()).claimedCount).toBe(0);
+
+      // A read mail with an unclaimed attachment must survive clear-read.
+      const protectedMail = await app.context.db.withTransaction(async (tx) =>
+        sendPlayerMail(createRepositories(tx), app.context.tables, {
+          playerId: auth.playerId,
+          title: '未领附件',
+          attachments: [{ type: 'SPIRIT', amount: 7 }],
+          createdAt: now + 30,
+        }),
+      );
+      await app.inject({
+        method: 'POST',
+        url: `/api/v1/mails/${protectedMail.id}/read`,
+        headers,
+        payload: {},
+      });
+
+      const clearRes = await app.inject({
+        method: 'DELETE',
+        url: '/api/v1/mails/clear-read',
+        headers,
+      });
+      expect(clearRes.statusCode).toBe(200);
+      const cleared = MailClearReadResponseSchema.parse(clearRes.json());
+      expect(cleared.deletedCount).toBe(2);
+
+      const remaining = MailListResponseSchema.parse(
+        (await app.inject({ method: 'GET', url: '/api/v1/mails', headers })).json(),
+      );
+      expect(remaining.total).toBe(1);
+      expect(remaining.mails[0]?.id).toBe(protectedMail.id);
+
+      const ledger = await app.context.db.withTransaction(async (tx) =>
+        createRepositories(tx).rewardLedger.listByPlayer(auth.playerId),
+      );
+      expect(ledger.filter((entry) => entry.sourceType === 'MAIL')).toHaveLength(2);
+    } finally {
+      await app.close();
+    }
+  });
+});

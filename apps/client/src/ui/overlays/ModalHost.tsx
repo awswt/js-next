@@ -22,6 +22,7 @@ const GrowthPanel = lazy(() => import('../panels/GrowthPanel').then((m) => ({ de
 const ArenaPanel = lazy(() => import('../panels/ArenaPanel').then((m) => ({ default: m.ArenaPanel })));
 const PvpPanel = lazy(() => import('../panels/PvpPanel').then((m) => ({ default: m.PvpPanel })));
 const WelfarePanel = lazy(() => import('../panels/WelfarePanel').then((m) => ({ default: m.WelfarePanel })));
+const MailModal = lazy(() => import('../panels/MailModal').then((m) => ({ default: m.MailModal })));
 const AdventurePanel = lazy(() => import('../panels/AdventurePanel').then((m) => ({ default: m.AdventurePanel })));
 const ArtifactGemRunePanel = lazy(() =>
   import('../panels/p7/ArtifactGemRunePanel').then((m) => ({ default: m.ArtifactGemRunePanel })),
@@ -69,6 +70,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   'artifact-gem': 'h-[88dvh] max-h-[540px] max-w-[820px]',
   'p7-pve-towers': 'h-[88dvh] max-h-[540px] max-w-[820px]',
   gm: 'h-[86dvh] max-h-[500px] max-w-[760px]',
+  mail: 'h-[86dvh] max-h-[520px] max-w-[760px]',
 };
 
 /** 沉浸式玩法、抽屉式详情与轻量弹窗以外的设置/提示仍使用居中悬浮窗。 */
@@ -124,6 +126,8 @@ function getModalLabel(entry: ModalEntry): string {
       return '神器 · 宝石 · 符文';
     case 'p7-pve-towers':
       return '通天降魔录';
+    case 'mail':
+      return '飞书信箱';
     case 'gm':
       return '天机阁 · 调试与存档';
   }
@@ -192,6 +196,8 @@ function renderModalContent(entry: ModalEntry) {
           }}
         />
       );
+    case 'mail':
+      return <MailModal />;
     case 'gm':
       return <GmConsolePanel />;
   }

@@ -515,6 +515,162 @@ export const vipClaims = sqliteTable(
   ],
 );
 
+/* -------------------------------------------------------------------------- */
+/* Phase 9.5 WP5/WP6: quests, activity, titles, mail and reward ledger        */
+/* -------------------------------------------------------------------------- */
+
+export const playerQuests = sqliteTable(
+  'player_quests',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    questId: text('quest_id').notNull(),
+    periodKey: text('period_key').notNull(),
+    progress: integer('progress').notNull().default(0),
+    claimedAt: integer('claimed_at'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_player_quests_unique').on(t.playerId, t.questId, t.periodKey),
+    index('idx_player_quests_player_period').on(t.playerId, t.periodKey),
+  ],
+);
+
+export const playerNewbieQuests = sqliteTable(
+  'player_newbie_quests',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    questId: text('quest_id').notNull(),
+    progress: integer('progress').notNull().default(0),
+    claimedAt: integer('claimed_at'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_player_newbie_quests_unique').on(t.playerId, t.questId),
+    index('idx_player_newbie_quests_player').on(t.playerId, t.updatedAt),
+  ],
+);
+
+export const playerActivityEvents = sqliteTable(
+  'player_activity_events',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    activityId: integer('activity_id').notNull(),
+    periodKind: text('period_kind').notNull(),
+    periodKey: text('period_key').notNull(),
+    count: integer('count').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_player_activity_events_unique').on(
+      t.playerId,
+      t.activityId,
+      t.periodKind,
+      t.periodKey,
+    ),
+    index('idx_player_activity_events_player_period').on(t.playerId, t.periodKind, t.periodKey),
+  ],
+);
+
+export const playerActivityClaims = sqliteTable(
+  'player_activity_claims',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    claimType: text('claim_type').notNull(),
+    targetId: integer('target_id').notNull(),
+    periodKey: text('period_key').notNull(),
+    scoreSnapshot: integer('score_snapshot').notNull().default(0),
+    rewardsJson: text('rewards_json').notNull(),
+    claimedAt: integer('claimed_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_player_activity_claims_unique').on(
+      t.playerId,
+      t.claimType,
+      t.targetId,
+      t.periodKey,
+    ),
+    index('idx_player_activity_claims_player_period').on(t.playerId, t.periodKey),
+  ],
+);
+
+export const playerTitles = sqliteTable(
+  'player_titles',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    titleId: integer('title_id').notNull(),
+    claimedAt: integer('claimed_at').notNull(),
+    equippedAt: integer('equipped_at'),
+    isEquipped: integer('is_equipped', { mode: 'boolean' }).notNull().default(false),
+  },
+  (t) => [
+    uniqueIndex('idx_player_titles_unique').on(t.playerId, t.titleId),
+    index('idx_player_titles_equipped').on(t.playerId, t.isEquipped),
+  ],
+);
+
+export const playerMails = sqliteTable(
+  'player_mails',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    senderType: text('sender_type').notNull().default('SYSTEM'),
+    senderId: text('sender_id'),
+    senderName: text('sender_name').notNull(),
+    category: text('category').notNull().default('SYSTEM'),
+    title: text('title').notNull(),
+    body: text('body').notNull().default(''),
+    attachmentsJson: text('attachments_json').notNull().default('[]'),
+    isRead: integer('is_read', { mode: 'boolean' }).notNull().default(false),
+    isClaimed: integer('is_claimed', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at').notNull(),
+    expiresAt: integer('expires_at'),
+    claimedAt: integer('claimed_at'),
+    idempotencyKey: text('idempotency_key'),
+  },
+  (t) => [
+    uniqueIndex('idx_player_mails_idempotency').on(t.playerId, t.idempotencyKey),
+    index('idx_player_mails_player_created').on(t.playerId, t.createdAt),
+    index('idx_player_mails_player_unread').on(t.playerId, t.isRead),
+    index('idx_player_mails_expires').on(t.expiresAt),
+  ],
+);
+
+export const rewardLedger = sqliteTable(
+  'reward_ledger',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    sourceType: text('source_type').notNull(),
+    sourceId: text('source_id').notNull(),
+    idempotencyKey: text('idempotency_key').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_reward_ledger_idempotency').on(t.playerId, t.idempotencyKey),
+    index('idx_reward_ledger_player_created').on(t.playerId, t.createdAt),
+  ],
+);
+
 export type PlayerFragmentRow = typeof playerFragments.$inferSelect;
 export type PlayerEquipmentRow = typeof playerEquipment.$inferSelect;
 export type PlayerAmuletRow = typeof playerAmulets.$inferSelect;
@@ -532,3 +688,13 @@ export type PlayerMainHeroSkillRow = typeof playerMainHeroSkills.$inferSelect;
 export type PlayerMainHeroTalentRow = typeof playerMainHeroTalents.$inferSelect;
 export type PlayerMainHeroCurrencyRow = typeof playerMainHeroCurrencies.$inferSelect;
 export type VipClaimRow = typeof vipClaims.$inferSelect;
+export type PlayerQuestRow = typeof playerQuests.$inferSelect;
+export type NewPlayerQuestRow = typeof playerQuests.$inferInsert;
+export type PlayerNewbieQuestRow = typeof playerNewbieQuests.$inferSelect;
+export type NewPlayerNewbieQuestRow = typeof playerNewbieQuests.$inferInsert;
+export type PlayerActivityEventRow = typeof playerActivityEvents.$inferSelect;
+export type PlayerActivityClaimRow = typeof playerActivityClaims.$inferSelect;
+export type PlayerTitleRow = typeof playerTitles.$inferSelect;
+export type PlayerMailRow = typeof playerMails.$inferSelect;
+export type NewPlayerMailRow = typeof playerMails.$inferInsert;
+export type RewardLedgerRow = typeof rewardLedger.$inferSelect;

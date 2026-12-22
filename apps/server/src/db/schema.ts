@@ -68,6 +68,13 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
   playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
   vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+  playerQuests = bind(sqliteSchema.playerQuests, pgSchema.playerQuests);
+  playerNewbieQuests = bind(sqliteSchema.playerNewbieQuests, pgSchema.playerNewbieQuests);
+  playerActivityEvents = bind(sqliteSchema.playerActivityEvents, pgSchema.playerActivityEvents);
+  playerActivityClaims = bind(sqliteSchema.playerActivityClaims, pgSchema.playerActivityClaims);
+  playerTitles = bind(sqliteSchema.playerTitles, pgSchema.playerTitles);
+  playerMails = bind(sqliteSchema.playerMails, pgSchema.playerMails);
+  rewardLedger = bind(sqliteSchema.rewardLedger, pgSchema.rewardLedger);
 }
 
 /**
@@ -105,3 +112,10 @@ export let playerMainHeroSkills: typeof sqliteSchema.playerMainHeroSkills = bind
 export let playerMainHeroTalents: typeof sqliteSchema.playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
 export let playerMainHeroCurrencies: typeof sqliteSchema.playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
 export let vipClaims: typeof sqliteSchema.vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+export let playerQuests: typeof sqliteSchema.playerQuests = bind(sqliteSchema.playerQuests, pgSchema.playerQuests);
+export let playerNewbieQuests: typeof sqliteSchema.playerNewbieQuests = bind(sqliteSchema.playerNewbieQuests, pgSchema.playerNewbieQuests);
+export let playerActivityEvents: typeof sqliteSchema.playerActivityEvents = bind(sqliteSchema.playerActivityEvents, pgSchema.playerActivityEvents);
+export let playerActivityClaims: typeof sqliteSchema.playerActivityClaims = bind(sqliteSchema.playerActivityClaims, pgSchema.playerActivityClaims);
+export let playerTitles: typeof sqliteSchema.playerTitles = bind(sqliteSchema.playerTitles, pgSchema.playerTitles);
+export let playerMails: typeof sqliteSchema.playerMails = bind(sqliteSchema.playerMails, pgSchema.playerMails);
+export let rewardLedger: typeof sqliteSchema.rewardLedger = bind(sqliteSchema.rewardLedger, pgSchema.rewardLedger);

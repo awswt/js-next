@@ -75,6 +75,8 @@ import {
   raidYabiao,
   startYabiao,
 } from '../services/social.js';
+import { sendPlayerMail } from '../services/mail.js';
+import { recordQuestEvent } from '../services/quests.js';
 
 export const phase5Routes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
@@ -99,7 +101,14 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     const seed = ctx.nextSeed();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return recruitHeroes(repos, ctx.tables, auth.playerId, body.poolId, body.count, now, seed);
+      const result = await recruitHeroes(repos, ctx.tables, auth.playerId, body.poolId, body.count, now, seed);
+      await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+        conditionType: 46,
+        newbieType: 6,
+        delta: body.count,
+        now,
+      });
+      return result;
     });
   });
 
@@ -145,7 +154,13 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     const now = ctx.now();
     const result: EquipResponse = await ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return equipItem(repos, ctx.tables, auth.playerId, body.heroId, body.equipmentId, now);
+      const equipped = await equipItem(repos, ctx.tables, auth.playerId, body.heroId, body.equipmentId, now);
+      await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+        conditionType: 40,
+        newbieType: 2,
+        now,
+      });
+      return equipped;
     });
     return result;
   });
@@ -166,7 +181,12 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     const now = ctx.now();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return enhanceEquipment(repos, ctx.tables, auth.playerId, body.equipmentId, now);
+      const result = await enhanceEquipment(repos, ctx.tables, auth.playerId, body.equipmentId, now);
+      await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+        conditionType: 41,
+        now,
+      });
+      return result;
     });
   });
 
@@ -187,7 +207,13 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     const now = ctx.now();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return autoEquip(repos, ctx.tables, auth.playerId, now);
+      const result = await autoEquip(repos, ctx.tables, auth.playerId, now);
+      await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+        conditionType: 40,
+        newbieType: 2,
+        now,
+      });
+      return result;
     });
   });
 
@@ -271,7 +297,12 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     const now = ctx.now();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return researchTech(repos, ctx.tables, auth.playerId, params.techId, now);
+      const result = await researchTech(repos, ctx.tables, auth.playerId, params.techId, now);
+      await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+        conditionType: 44,
+        now,
+      });
+      return result;
     });
   });
 
@@ -303,7 +334,14 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     const seed = ctx.nextSeed();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return challengeArena(repos, ctx.tables, auth.playerId, body.defenderKind, body.defenderId, now, seed);
+      const result = await challengeArena(repos, ctx.tables, auth.playerId, body.defenderKind, body.defenderId, now, seed);
+      await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+        activityId: 9,
+        uiButtonId: 21,
+        conditionType: 32,
+        now,
+      });
+      return result;
     });
   });
 
@@ -313,7 +351,24 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     const now = ctx.now();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return claimArenaDaily(repos, ctx.tables, auth.playerId, now);
+      const result = await claimArenaDaily(repos, ctx.tables, auth.playerId, now);
+      await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+        activityId: 3,
+        uiButtonId: 21,
+        conditionType: 43,
+        now,
+      });
+      await sendPlayerMail(repos, ctx.tables, {
+        playerId: auth.playerId,
+        senderType: 'SYSTEM',
+        senderName: '神将榜执事',
+        category: 'ARENA',
+        title: '神将榜每日结算通知',
+        body: `第 ${result.rank} 名每日奖励已直接入账，请继续挑战更高名次。`,
+        createdAt: now,
+        idempotencyKey: `arena-daily:${result.date}`,
+      });
+      return result;
     });
   });
 
