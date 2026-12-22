@@ -18,6 +18,7 @@ import { RewardSchema, StageEnemySchema } from './tables.schema.js';
 import { ComputedStatsSchema } from '../formulas/stats.js';
 import { BattleModeSchema, BattleReportSchema } from '../battle/types.js';
 import { PvpDraftSchema, PvpMatchResultSchema, PvpRoomViewSchema } from './pvp.schema.js';
+import { CampaignConditionResultSchema } from './campaign-condition.schema.js';
 
 /* -------------------------------------------------------------------------- */
 /* 错误体与基础约束                                                            */
@@ -422,6 +423,13 @@ export const CampaignResultResponseSchema = z.object({
   battleReport: BattleReportSchema.nullable(),
   replayId: ReplayIdSchema.nullable(),
   rewards: RewardListSchema,
+  /** 计入特殊通关条件后的最终评星（0..3）。 */
+  awardedStars: z.number().int().min(0).max(3),
+  /** 仅特殊条件/首通相关额外奖励；条件未达成时为空数组。 */
+  conditionalRewards: RewardListSchema,
+  /** 本关绑定的全部特殊通关条件结算结果（无绑定时为空数组）。 */
+  conditionResults: z.array(CampaignConditionResultSchema),
+  allConditionsMet: z.boolean(),
   playerState: PlayerStateResponseSchema,
 });
 export type CampaignResultResponse = z.infer<typeof CampaignResultResponseSchema>;

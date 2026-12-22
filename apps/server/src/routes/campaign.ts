@@ -6,24 +6,44 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import {
   BattleReportSchema,
+  CampaignChapterExtrasQuerySchema,
   CampaignChallengeRequestSchema,
   CampaignStagesResponseSchema,
   CampaignSweepRequestSchema,
+  CampaignEntityIdParamsSchema,
+  ClaimAllCampaignStarAwardsRequestSchema,
+  ClaimCampaignStarAwardRequestSchema,
   ReplayParamsSchema,
   RewardListSchema,
+  evaluateCampaignConditions,
   simulateBattle,
+  type CampaignChapterExtrasResponse,
   type CampaignResultResponse,
   type CampaignStage,
   type CampaignStagesResponse,
+  type CampaignStarAwardDefinition,
   type CampaignSweepResponse,
+  type ClaimCampaignBountyResponse,
+  type ClaimCampaignChestResponse,
+  type ClaimCampaignStarAwardResponse,
+  type ClaimedCampaignStarAward,
   type ReplayResponse,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import { createRepositories } from '../db/repositories.js';
 import { buildEnemyUnits } from '../domain/battle-units.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
-import { getAuth, requireAuth } from '../lib/auth.js';
+import { getAuth } from '../lib/auth.js';
 import { appError, parseInput, parseStoredJson } from '../lib/errors.js';
+import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
+import {
+  awardedStarsWithConditions,
+  campaignProgressStars,
+  getStageSpecialConditions,
+  loadCampaignChapterExtrasResponse,
+  loadCampaignStarAwardsResponse,
+  persistCampaignConditionResults,
+} from '../services/campaign-parity.js';
 import { loadPlayerBattleContext } from '../services/battle-context.js';
 import { settlePlayerState, utcDateString } from '../services/player-state.js';
 import { applyRewards, mergeRewards, multiplyRewards } from '../services/rewards.js';
@@ -35,6 +55,19 @@ function stageOrder(chapter: number, index: number): number {
 function nextDailyAttempts(progress: { dailyAttempts: number; updatedAt: number }, now: number, delta: number): number {
   const base = utcDateString(progress.updatedAt) === utcDateString(now) ? progress.dailyAttempts : 0;
   return base + delta;
+}
+
+function chapterHasClearedStage(
+  tables: LoadedTables,
+  progressRows: readonly { stageId: string; clearedAt: number | null }[],
+  chapter: number,
+): boolean {
+  const chapterStageIds = new Set(
+    tables.stages.filter((stage) => stage.chapter === chapter).map((stage) => stage.id),
+  );
+  return progressRows.some(
+    (progress) => chapterStageIds.has(progress.stageId) && progress.clearedAt !== null,
+  );
 }
 
 /**
@@ -99,7 +132,7 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
   // 只读配置投影：无需登录即可读取关卡目录（与战斗结算无关，不涉及玩家数据）。
   app.get('/campaign/stages', async () => buildCampaignStagesResponse(ctx.tables));
 
-  app.post('/campaign/challenge', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/campaign/challenge', { preHandler: requireAuthAndUnlock(ctx, 'campaign') }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(CampaignChallengeRequestSchema, request.body);
     const now = ctx.now();
@@ -141,6 +174,19 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
         units: [...battleContext.units, ...enemyUnits],
       });
       const won = battleReport.summary.winnerSide === 'PLAYER';
+      const stageConditions = getStageSpecialConditions(ctx.tables, stage.id);
+      const conditionEvaluation = evaluateCampaignConditions(stageConditions, {
+        report: battleReport,
+        mainHeroFormId: player.mainHeroFormId,
+        playerUnits: battleContext.units.map((unit) => ({
+          id: unit.id,
+          templateId: unit.templateId ?? '',
+        })),
+      });
+      const allConditionsMet = conditionEvaluation.allMet;
+      const awardedStars = won
+        ? awardedStarsWithConditions(battleReport.summary.stars, allConditionsMet)
+        : 0;
 
       // 扣除粮草：从满体力开始消耗时把恢复锚点重置为当前时刻（满体力期间不落库锚点）。
       const startedFromFullStamina = player.stamina >= player.maxStamina;
@@ -151,28 +197,38 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
       });
 
       const progress = await repos.campaign.findByPlayerAndStage(auth.playerId, stage.id);
-      const firstClear = won && (!progress || progress.clearedAt === null);
+      // 首通额外奖励只在该关特殊条件全部达成时发放；条件未达成仍可通关拿常规掉落。
+      const firstClearRewardEligible = won && (!progress || progress.firstClearRewardedAt === null);
+      const conditionalRewards =
+        firstClearRewardEligible && allConditionsMet ? mergeRewards(stage.firstClearRewards) : [];
       const rewards = won
-        ? mergeRewards([
-            ...(firstClear ? stage.firstClearRewards : []),
-            ...stage.clearRewards,
-          ])
+        ? mergeRewards([...stage.clearRewards, ...conditionalRewards])
         : [];
+      await persistCampaignConditionResults(
+        repos,
+        auth.playerId,
+        stage.id,
+        conditionEvaluation.results,
+        now,
+      );
 
       if (!progress) {
         await repos.campaign.create({
           playerId: auth.playerId,
           stageId: stage.id,
-          stars: won ? battleReport.summary.stars : 0,
+          stars: awardedStars,
           clearedAt: won ? now : null,
+          firstClearRewardedAt: conditionalRewards.length > 0 ? now : null,
           dailyAttempts: 1,
           clears: won ? 1 : 0,
           updatedAt: now,
         });
       } else {
         await repos.campaign.update(progress.id, {
-          stars: won ? Math.max(progress.stars, battleReport.summary.stars) : progress.stars,
+          stars: won ? Math.max(progress.stars, awardedStars) : progress.stars,
           clearedAt: progress.clearedAt ?? (won ? now : null),
+          firstClearRewardedAt:
+            progress.firstClearRewardedAt ?? (conditionalRewards.length > 0 ? now : null),
           dailyAttempts: nextDailyAttempts(progress, now, 1),
           clears: progress.clears + (won ? 1 : 0),
           updatedAt: now,
@@ -205,13 +261,22 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
       });
 
       const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
-      return { battleReport, replayId, rewards, playerState };
+      return {
+        battleReport,
+        replayId,
+        rewards,
+        awardedStars,
+        conditionalRewards,
+        conditionResults: conditionEvaluation.results,
+        allConditionsMet,
+        playerState,
+      };
     });
 
     return response;
   });
 
-  app.post('/campaign/sweep', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/campaign/sweep', { preHandler: requireAuthAndUnlock(ctx, 'campaign') }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(CampaignSweepRequestSchema, request.body);
     const now = ctx.now();
@@ -264,7 +329,7 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
     return response;
   });
 
-  app.get('/replays/:id', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.get('/replays/:id', { preHandler: requireAuthAndUnlock(ctx, 'campaign') }, async (request) => {
     const auth = getAuth(request);
     const params = parseInput(ReplayParamsSchema, request.params);
     const repos = createRepositories(ctx.db.db);
@@ -288,4 +353,195 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
     };
     return response;
   });
+
+  app.get(
+    '/campaign/star-awards',
+    { preHandler: requireAuthAndUnlock(ctx, 'campaign') },
+    async (request) => {
+      const auth = getAuth(request);
+      const repos = createRepositories(ctx.db.db);
+      return loadCampaignStarAwardsResponse(repos, ctx.tables, auth.playerId);
+    },
+  );
+
+  app.post(
+    '/campaign/star-awards/claim',
+    { preHandler: requireAuthAndUnlock(ctx, 'campaign') },
+    async (request) => {
+      const auth = getAuth(request);
+      const body = parseInput(ClaimCampaignStarAwardRequestSchema, request.body);
+      const award = ctx.tables.campaignParity.starAwards.find((item) => item.id === body.awardId);
+      if (!award) throw appError('EVENT_NOT_FOUND', '星级奖励档位不存在');
+      const now = ctx.now();
+      const response: ClaimCampaignStarAwardResponse = await ctx.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+        const existing = await repos.campaignParity.findStarClaim(auth.playerId, award.id);
+        if (existing) throw appError('EVENT_ALREADY_CLAIMED', '该星级奖励已领取');
+        const progressRows = await repos.campaign.listByPlayer(auth.playerId);
+        const totalStars = campaignProgressStars(ctx.tables, progressRows);
+        if (totalStars < award.needStars) {
+          throw appError('CONFLICT', '累计星级不足，无法领取该档奖励', {
+            requiredStars: award.needStars,
+            currentStars: totalStars,
+          });
+        }
+        await repos.campaignParity.createStarClaim({
+          id: randomUUID(),
+          playerId: auth.playerId,
+          awardId: award.id,
+          claimedAt: now,
+        });
+        const rewards = await applyRewards(repos, ctx.tables, auth.playerId, [award.reward], now);
+        const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+        const starAwards = await loadCampaignStarAwardsResponse(repos, ctx.tables, auth.playerId);
+        const awarded: ClaimedCampaignStarAward = {
+          awardId: award.id,
+          needStars: award.needStars,
+          reward: award.reward,
+        };
+        return { awarded: [awarded], rewards, playerState, starAwards };
+      });
+      return response;
+    },
+  );
+
+  app.post(
+    '/campaign/star-awards/claim-all',
+    { preHandler: requireAuthAndUnlock(ctx, 'campaign') },
+    async (request) => {
+      const auth = getAuth(request);
+      parseInput(ClaimAllCampaignStarAwardsRequestSchema, request.body ?? {});
+      const now = ctx.now();
+      const response: ClaimCampaignStarAwardResponse = await ctx.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+        const before = await loadCampaignStarAwardsResponse(repos, ctx.tables, auth.playerId);
+        const definitions = before.awards
+          .filter((award) => award.claimable)
+          .map((award) => ctx.tables.campaignParity.starAwards.find((def) => def.id === award.id))
+          .filter((def): def is CampaignStarAwardDefinition => def !== undefined);
+        if (definitions.length === 0) {
+          const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+          return { awarded: [], rewards: [], playerState, starAwards: before };
+        }
+        for (const definition of definitions) {
+          await repos.campaignParity.createStarClaim({
+            id: randomUUID(),
+            playerId: auth.playerId,
+            awardId: definition.id,
+            claimedAt: now,
+          });
+        }
+        const rewards = await applyRewards(
+          repos,
+          ctx.tables,
+          auth.playerId,
+          mergeRewards(definitions.map((definition) => definition.reward)),
+          now,
+        );
+        const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+        const starAwards = await loadCampaignStarAwardsResponse(repos, ctx.tables, auth.playerId);
+        const awarded: ClaimedCampaignStarAward[] = definitions.map((definition) => ({
+          awardId: definition.id,
+          needStars: definition.needStars,
+          reward: definition.reward,
+        }));
+        return { awarded, rewards, playerState, starAwards };
+      });
+      return response;
+    },
+  );
+
+  app.get(
+    '/campaign/chapter-extras',
+    { preHandler: requireAuthAndUnlock(ctx, 'campaign') },
+    async (request) => {
+      const auth = getAuth(request);
+      const query = parseInput(CampaignChapterExtrasQuerySchema, request.query);
+      const repos = createRepositories(ctx.db.db);
+      const extras: CampaignChapterExtrasResponse | null =
+        await loadCampaignChapterExtrasResponse(repos, ctx.tables, auth.playerId, query.chapter);
+      if (!extras) throw appError('NOT_FOUND', '章节不存在');
+      return extras;
+    },
+  );
+
+  app.post(
+    '/campaign/chests/:id/claim',
+    { preHandler: requireAuthAndUnlock(ctx, 'campaign') },
+    async (request) => {
+      const auth = getAuth(request);
+      const params = parseInput(CampaignEntityIdParamsSchema, request.params);
+      const chest = ctx.tables.campaignParity.chests.find((item) => item.id === params.id);
+      if (!chest) throw appError('EVENT_NOT_FOUND', '宝箱不存在');
+      const now = ctx.now();
+      const response: ClaimCampaignChestResponse = await ctx.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+        const existing = await repos.campaignParity.findChestClaim(auth.playerId, chest.id);
+        if (existing) throw appError('EVENT_ALREADY_CLAIMED', '该宝箱已开启');
+        const progressRows = await repos.campaign.listByPlayer(auth.playerId);
+        if (!chapterHasClearedStage(ctx.tables, progressRows, chest.chapter)) {
+          throw appError('CONFLICT', '请先通关本章任意关卡再开启宝箱');
+        }
+        await repos.campaignParity.createChestClaim({
+          id: randomUUID(),
+          playerId: auth.playerId,
+          chestId: chest.id,
+          claimedAt: now,
+        });
+        const rewards = await applyRewards(repos, ctx.tables, auth.playerId, chest.rewards, now);
+        const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+        const chapterExtras = await loadCampaignChapterExtrasResponse(
+          repos,
+          ctx.tables,
+          auth.playerId,
+          chest.chapter,
+        );
+        if (!chapterExtras) throw appError('NOT_FOUND', '章节不存在');
+        return { chestId: chest.id, rewards, playerState, chapterExtras };
+      });
+      return response;
+    },
+  );
+
+  app.post(
+    '/campaign/bounties/:id/claim',
+    { preHandler: requireAuthAndUnlock(ctx, 'campaign') },
+    async (request) => {
+      const auth = getAuth(request);
+      const params = parseInput(CampaignEntityIdParamsSchema, request.params);
+      const bounty = ctx.tables.campaignParity.bounties.find((item) => item.id === params.id);
+      if (!bounty) throw appError('EVENT_NOT_FOUND', '首杀悬赏不存在');
+      const now = ctx.now();
+      const response: ClaimCampaignBountyResponse = await ctx.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+        const existing = await repos.campaignParity.findBountyClaim(auth.playerId, bounty.id);
+        if (existing) throw appError('EVENT_ALREADY_CLAIMED', '该首杀悬赏已领取');
+        const progress = await repos.campaign.findByPlayerAndStage(auth.playerId, bounty.stageId);
+        if (!progress || progress.clearedAt === null) {
+          throw appError('STAGE_NOT_CLEARED', '通关对应关卡后才能领取首杀悬赏');
+        }
+        await repos.campaignParity.createBountyClaim({
+          id: randomUUID(),
+          playerId: auth.playerId,
+          bountyId: bounty.id,
+          claimedAt: now,
+        });
+        const rewards = await applyRewards(repos, ctx.tables, auth.playerId, [bounty.reward], now);
+        const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
+        const chapterExtras = await loadCampaignChapterExtrasResponse(
+          repos,
+          ctx.tables,
+          auth.playerId,
+          bounty.chapter,
+        );
+        if (!chapterExtras) throw appError('NOT_FOUND', '章节不存在');
+        return { bountyId: bounty.id, rewards, playerState, chapterExtras };
+      });
+      return response;
+    },
+  );
 };

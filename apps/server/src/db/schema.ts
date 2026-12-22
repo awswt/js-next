@@ -68,6 +68,13 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
   playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
   vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+  playerCampaignStarClaims = bind(sqliteSchema.playerCampaignStarClaims, pgSchema.playerCampaignStarClaims);
+  playerCampaignChestClaims = bind(sqliteSchema.playerCampaignChestClaims, pgSchema.playerCampaignChestClaims);
+  playerCampaignBountyClaims = bind(sqliteSchema.playerCampaignBountyClaims, pgSchema.playerCampaignBountyClaims);
+  playerCampaignConditionResults = bind(
+    sqliteSchema.playerCampaignConditionResults,
+    pgSchema.playerCampaignConditionResults,
+  );
 }
 
 /**
@@ -105,3 +112,19 @@ export let playerMainHeroSkills: typeof sqliteSchema.playerMainHeroSkills = bind
 export let playerMainHeroTalents: typeof sqliteSchema.playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
 export let playerMainHeroCurrencies: typeof sqliteSchema.playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
 export let vipClaims: typeof sqliteSchema.vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+export let playerCampaignStarClaims: typeof sqliteSchema.playerCampaignStarClaims = bind(
+  sqliteSchema.playerCampaignStarClaims,
+  pgSchema.playerCampaignStarClaims,
+);
+export let playerCampaignChestClaims: typeof sqliteSchema.playerCampaignChestClaims = bind(
+  sqliteSchema.playerCampaignChestClaims,
+  pgSchema.playerCampaignChestClaims,
+);
+export let playerCampaignBountyClaims: typeof sqliteSchema.playerCampaignBountyClaims = bind(
+  sqliteSchema.playerCampaignBountyClaims,
+  pgSchema.playerCampaignBountyClaims,
+);
+export let playerCampaignConditionResults: typeof sqliteSchema.playerCampaignConditionResults = bind(
+  sqliteSchema.playerCampaignConditionResults,
+  pgSchema.playerCampaignConditionResults,
+);

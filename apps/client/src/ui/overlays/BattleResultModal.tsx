@@ -241,7 +241,7 @@ export function BattleResultModal({
   onReturnCampaign,
 }: BattleResultModalProps): ReactElement {
   const [showStats, setShowStats] = useState(false);
-  const { report, won, stars } = session;
+  const { report, won, stars, starsDelta, conditionResults, allConditionsMet } = session;
   const summary = report.summary;
 
   const { players, enemies, maxima, mvp, totalActions } = useMemo(() => {
@@ -354,6 +354,40 @@ export function BattleResultModal({
                   <div className="text-[11px] text-amber-100/75" data-testid="battle-result-subtitle">
                     {won ? '星穹战线告捷，战利品已收入行囊' : '胜败兵家常事，调整阵型再战'}
                   </div>
+                  {isCampaign ? (
+                    <div
+                      className="rounded-lg border border-amber-200/15 bg-amber-300/[0.05] px-2.5 py-1 text-[10px] leading-snug text-amber-100/75"
+                      data-testid="battle-star-rule"
+                    >
+                      评星：0阵亡=3★ · 1阵亡=2★ · 2+阵亡=1★
+                      {typeof starsDelta === 'number' && starsDelta > 0
+                        ? ` · 本次新增 +${starsDelta}★`
+                        : ''}
+                      {conditionResults && conditionResults.length > 0 && !allConditionsMet
+                        ? ' · 特殊条件未达成'
+                        : ''}
+                    </div>
+                  ) : null}
+                  {conditionResults && conditionResults.length > 0 ? (
+                    <div
+                      className="space-y-0.5 rounded-lg border border-amber-200/20 bg-ink-950/45 px-2.5 py-1.5"
+                      data-testid="battle-condition-results"
+                    >
+                      <div className="text-[10px] font-bold tracking-wide text-amber-200/90">
+                        特殊通关条件
+                      </div>
+                      {conditionResults.map((item) => (
+                        <div
+                          key={item.conditionId}
+                          className={`text-[10px] leading-snug ${
+                            item.met ? 'text-emerald-300' : 'text-rose-300'
+                          }`}
+                        >
+                          {item.met ? '已达成' : '未达成'} · {item.description}（{item.actual}）
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
 
                   {/* 战局精简数据条 */}
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-white/10 bg-ink-950/55 px-2.5 py-1.5 text-[10px] font-semibold text-amber-100/85">

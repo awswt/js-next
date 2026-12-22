@@ -14,6 +14,10 @@ import {
   chatMessages,
   playerBuildings,
   playerCampaign,
+  playerCampaignBountyClaims,
+  playerCampaignChestClaims,
+  playerCampaignConditionResults,
+  playerCampaignStarClaims,
   playerCityEvents,
   playerFormations,
   playerHeroes,
@@ -34,12 +38,20 @@ import {
   type NewCdkCodeRow,
   type NewCdkRedemptionRow,
   type NewPlayerBuildingRow,
+  type NewPlayerCampaignBountyClaimRow,
+  type NewPlayerCampaignChestClaimRow,
+  type NewPlayerCampaignConditionResultRow,
+  type NewPlayerCampaignStarClaimRow,
   type NewPlayerCityEventRow,
   type NewPlayerHeroRow,
   type NewPlayerRow,
   type NewUserRow,
   type PlayerBuildingRow,
+  type PlayerCampaignBountyClaimRow,
   type PlayerCampaignRow,
+  type PlayerCampaignChestClaimRow,
+  type PlayerCampaignConditionResultRow,
+  type PlayerCampaignStarClaimRow,
   type PlayerCityEventRow,
   type PlayerFormationRow,
   type PlayerHeroRow,
@@ -60,6 +72,9 @@ type BuildingPatch = Partial<Omit<NewPlayerBuildingRow, 'id' | 'playerId'>>;
 type HeroPatch = Partial<Omit<NewPlayerHeroRow, 'id' | 'playerId'>>;
 type EventPatch = Partial<Omit<NewPlayerCityEventRow, 'id' | 'playerId'>>;
 type CampaignPatch = Partial<Omit<PlayerCampaignRow, 'id' | 'playerId' | 'stageId'>>;
+type ConditionResultPatch = Partial<
+  Omit<NewPlayerCampaignConditionResultRow, 'id' | 'playerId' | 'stageId' | 'conditionId'>
+>;
 
 function first<T>(rows: T[]): T | null {
   return rows[0] ?? null;
@@ -592,6 +607,134 @@ export function createRepositories(exec: DbExecutor) {
     },
   };
 
+  const campaignParityRepo = {
+    async listStarClaimsByPlayer(playerId: string): Promise<PlayerCampaignStarClaimRow[]> {
+      return exec
+        .select()
+        .from(playerCampaignStarClaims)
+        .where(eq(playerCampaignStarClaims.playerId, playerId))
+        .orderBy(asc(playerCampaignStarClaims.claimedAt));
+    },
+    async findStarClaim(playerId: string, awardId: string): Promise<PlayerCampaignStarClaimRow | null> {
+      return first(
+        await exec
+          .select()
+          .from(playerCampaignStarClaims)
+          .where(
+            and(
+              eq(playerCampaignStarClaims.playerId, playerId),
+              eq(playerCampaignStarClaims.awardId, awardId),
+            ),
+          )
+          .limit(1),
+      );
+    },
+    async createStarClaim(row: NewPlayerCampaignStarClaimRow): Promise<void> {
+      await exec.insert(playerCampaignStarClaims).values(row);
+    },
+
+    async listChestClaimsByPlayer(playerId: string): Promise<PlayerCampaignChestClaimRow[]> {
+      return exec
+        .select()
+        .from(playerCampaignChestClaims)
+        .where(eq(playerCampaignChestClaims.playerId, playerId))
+        .orderBy(asc(playerCampaignChestClaims.claimedAt));
+    },
+    async findChestClaim(playerId: string, chestId: string): Promise<PlayerCampaignChestClaimRow | null> {
+      return first(
+        await exec
+          .select()
+          .from(playerCampaignChestClaims)
+          .where(
+            and(
+              eq(playerCampaignChestClaims.playerId, playerId),
+              eq(playerCampaignChestClaims.chestId, chestId),
+            ),
+          )
+          .limit(1),
+      );
+    },
+    async createChestClaim(row: NewPlayerCampaignChestClaimRow): Promise<void> {
+      await exec.insert(playerCampaignChestClaims).values(row);
+    },
+
+    async listBountyClaimsByPlayer(playerId: string): Promise<PlayerCampaignBountyClaimRow[]> {
+      return exec
+        .select()
+        .from(playerCampaignBountyClaims)
+        .where(eq(playerCampaignBountyClaims.playerId, playerId))
+        .orderBy(asc(playerCampaignBountyClaims.claimedAt));
+    },
+    async findBountyClaim(playerId: string, bountyId: string): Promise<PlayerCampaignBountyClaimRow | null> {
+      return first(
+        await exec
+          .select()
+          .from(playerCampaignBountyClaims)
+          .where(
+            and(
+              eq(playerCampaignBountyClaims.playerId, playerId),
+              eq(playerCampaignBountyClaims.bountyId, bountyId),
+            ),
+          )
+          .limit(1),
+      );
+    },
+    async createBountyClaim(row: NewPlayerCampaignBountyClaimRow): Promise<void> {
+      await exec.insert(playerCampaignBountyClaims).values(row);
+    },
+
+    async listConditionResultsByStage(
+      playerId: string,
+      stageId: string,
+    ): Promise<PlayerCampaignConditionResultRow[]> {
+      return exec
+        .select()
+        .from(playerCampaignConditionResults)
+        .where(
+          and(
+            eq(playerCampaignConditionResults.playerId, playerId),
+            eq(playerCampaignConditionResults.stageId, stageId),
+          ),
+        )
+        .orderBy(asc(playerCampaignConditionResults.conditionId));
+    },
+    async listConditionResultsByPlayer(playerId: string): Promise<PlayerCampaignConditionResultRow[]> {
+      return exec
+        .select()
+        .from(playerCampaignConditionResults)
+        .where(eq(playerCampaignConditionResults.playerId, playerId))
+        .orderBy(asc(playerCampaignConditionResults.stageId), asc(playerCampaignConditionResults.conditionId));
+    },
+    async findConditionResult(
+      playerId: string,
+      stageId: string,
+      conditionId: string,
+    ): Promise<PlayerCampaignConditionResultRow | null> {
+      return first(
+        await exec
+          .select()
+          .from(playerCampaignConditionResults)
+          .where(
+            and(
+              eq(playerCampaignConditionResults.playerId, playerId),
+              eq(playerCampaignConditionResults.stageId, stageId),
+              eq(playerCampaignConditionResults.conditionId, conditionId),
+            ),
+          )
+          .limit(1),
+      );
+    },
+    async createConditionResult(row: NewPlayerCampaignConditionResultRow): Promise<void> {
+      await exec.insert(playerCampaignConditionResults).values(row);
+    },
+    async updateConditionResult(id: string, patch: ConditionResultPatch): Promise<void> {
+      await exec
+        .update(playerCampaignConditionResults)
+        .set(patch)
+        .where(eq(playerCampaignConditionResults.id, id));
+    },
+  };
+
   return {
     users: usersRepo,
     players: playersRepo,
@@ -607,6 +750,7 @@ export function createRepositories(exec: DbExecutor) {
     chat: chatRepo,
     cdk: cdkRepo,
     vipClaims: vipClaimsRepo,
+    campaignParity: campaignParityRepo,
     mainHero: mainHeroRepo,
     p5: createPhase5Repositories(exec),
     p7ArtifactGem: createP7Repositories(exec),

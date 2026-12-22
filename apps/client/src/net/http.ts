@@ -4,10 +4,15 @@ import {
   AuthResponseSchema,
   BuildingCollectResponseSchema,
   BuildingUpgradeResponseSchema,
+  CampaignChapterExtrasResponseSchema,
   CampaignResultResponseSchema,
+  CampaignStarAwardsResponseSchema,
   CampaignStagesResponseSchema,
   CampaignSweepResponseSchema,
   CdkRedeemResponseSchema,
+  ClaimCampaignBountyResponseSchema,
+  ClaimCampaignChestResponseSchema,
+  ClaimCampaignStarAwardResponseSchema,
   CityEventInteractResponseSchema,
   FormationUpdateResponseSchema,
   MainHeroFormsResponseSchema,
@@ -27,11 +32,16 @@ import type {
   BuildingType,
   BuildingUpgradeRequest,
   BuildingUpgradeResponse,
+  CampaignChapterExtrasResponse,
   CampaignResultResponse,
+  CampaignStarAwardsResponse,
   CampaignStagesResponse,
   CampaignSweepResponse,
   CdkRedeemRequest,
   CdkRedeemResponse,
+  ClaimCampaignBountyResponse,
+  ClaimCampaignChestResponse,
+  ClaimCampaignStarAwardResponse,
   CityEventInteractResponse,
   FormationUpdateResponse,
   LoginRequest,
@@ -359,6 +369,46 @@ export const campaignApi = {
       method: 'POST',
       body: count !== undefined ? { stageId, count } : { stageId },
       schema: CampaignSweepResponseSchema,
+    }),
+
+  getStarAwards: (silentError = true): Promise<CampaignStarAwardsResponse> =>
+    apiRequest('/campaign/star-awards', {
+      schema: CampaignStarAwardsResponseSchema,
+      silentError,
+    }),
+
+  claimStarAward: (awardId: string): Promise<ClaimCampaignStarAwardResponse> =>
+    apiRequest('/campaign/star-awards/claim', {
+      method: 'POST',
+      body: { awardId },
+      schema: ClaimCampaignStarAwardResponseSchema,
+    }),
+
+  claimAllStarAwards: (): Promise<ClaimCampaignStarAwardResponse> =>
+    apiRequest('/campaign/star-awards/claim-all', {
+      method: 'POST',
+      body: {},
+      schema: ClaimCampaignStarAwardResponseSchema,
+    }),
+
+  getChapterExtras: (chapter: number, silentError = true): Promise<CampaignChapterExtrasResponse> =>
+    apiRequest(`/campaign/chapter-extras?chapter=${encodeURIComponent(String(chapter))}`, {
+      schema: CampaignChapterExtrasResponseSchema,
+      silentError,
+    }),
+
+  claimChest: (chestId: string): Promise<ClaimCampaignChestResponse> =>
+    apiRequest(`/campaign/chests/${encodeURIComponent(chestId)}/claim`, {
+      method: 'POST',
+      body: {},
+      schema: ClaimCampaignChestResponseSchema,
+    }),
+
+  claimBounty: (bountyId: string): Promise<ClaimCampaignBountyResponse> =>
+    apiRequest(`/campaign/bounties/${encodeURIComponent(bountyId)}/claim`, {
+      method: 'POST',
+      body: {},
+      schema: ClaimCampaignBountyResponseSchema,
     }),
 
   /** 读取历史战报（用于回放） */

@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  Gift,
   Grid3X3,
   List,
   LocateFixed,
   ShieldAlert,
   Sparkles,
+  Star,
   Swords,
   X,
   Zap,
@@ -20,6 +22,7 @@ import { p7ScenariosApi } from '../../net/p7-scenarios-api';
 import { FloatingDrawer, SealButton } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
 import { CampaignMapStage } from './campaign/CampaignMapStage';
+import { CampaignStarAwardsModal } from './campaign/CampaignStarAwardsModal';
 import { SAGA_RANGES } from './campaign/campaign-constants';
 import { StageBriefingDrawer } from './campaign/StageBriefingDrawer';
 import { useCampaignPanel } from './campaign/useCampaignPanel';
@@ -40,6 +43,7 @@ export function CampaignPanel({
   const [briefingOpen, setBriefingOpen] = useState(false);
   const autoOpenedRef = useRef(false);
   const [chapterChooserOpen, setChapterChooserOpen] = useState(false);
+  const [starAwardsOpen, setStarAwardsOpen] = useState(false);
   const [pendingScenario, setPendingScenario] = useState<{
     stageId: string;
     scenarios: ScenarioEntry[];
@@ -52,6 +56,21 @@ export function CampaignPanel({
     chapters,
     currentChapter,
     chapterStages,
+    chapterStars,
+    totalStars,
+    chapterExtras,
+    starAwards,
+    starAwardsLoading,
+    refreshStarAwards,
+    claimingStarAwardId,
+    claimAllStarAwardsBusy,
+    claimingChestId,
+    claimingBountyId,
+    claimStarAward,
+    claimAllStarAwards,
+    claimChest,
+    claimBounty,
+    getStars,
     selectedStage,
     selectStage,
     isCleared,
@@ -131,6 +150,11 @@ export function CampaignPanel({
   const currentStageId =
     chapterStages.find((stage) => !isCleared(stage.stageId) && !isLocked(stage))?.stageId ??
     chapterStages[chapterStages.length - 1]?.stageId;
+  const extrasForChapter =
+    chapterExtras?.chapter === currentChapter?.chapter ? chapterExtras : null;
+  const selectedStageExtras = extrasForChapter?.stageExtras.find(
+    (item) => item.stageId === selectedStage?.stageId,
+  );
 
   return (
     <div
@@ -187,6 +211,34 @@ export function CampaignPanel({
               <b className="font-semibold text-gold-200">{stamina}</b>
               <span className="text-mist-300">/{maxStamina}</span>
             </span>
+            <span
+              data-testid="campaign-chapter-stars"
+              className="tabular inline-flex min-h-[36px] items-center gap-1 rounded-full bg-ink-950/42 px-2.5 text-[12px] text-mist-100 backdrop-blur-md"
+            >
+              <Star size={13} className="fill-gold-300 text-gold-300" aria-hidden="true" />
+              <b className="font-semibold text-gold-200">
+                {chapterStars.earned}/{chapterStars.max}
+              </b>
+              <span className="text-mist-300">★</span>
+            </span>
+            <button
+              type="button"
+              data-testid="open-star-awards-btn"
+              onClick={() => setStarAwardsOpen(true)}
+              aria-label={`打开累计星级奖励，当前总星数 ${starAwards?.totalStars ?? totalStars}`}
+              title="累计星级奖励"
+              className={`pointer-events-auto relative inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-ink-950/42 px-2.5 text-[12px] font-semibold text-gold-100 backdrop-blur-md hover:bg-ink-900/60 ${FOCUS_RING}`}
+            >
+              <Gift size={14} className="text-gold-300" aria-hidden="true" />
+              <span className="tabular">{starAwards?.totalStars ?? totalStars}★</span>
+              {(starAwards?.claimableCount ?? 0) > 0 ? (
+                <span
+                  data-testid="star-awards-red-dot"
+                  aria-label={`${starAwards?.claimableCount ?? 0} 档奖励可领取`}
+                  className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border border-ink-950 bg-cinnabar-400 shadow-[0_0_8px_rgba(214,85,65,0.9)]"
+                />
+              ) : null}
+            </button>
             <span className="tabular hidden min-h-[36px] items-center gap-1.5 rounded-full bg-ink-950/42 px-3 text-[12px] text-mist-100 backdrop-blur-md md:inline-flex">
               <Sparkles size={14} className="text-jade-300" aria-hidden="true" />
               <b className="font-semibold text-jade-300">{formatNumber(combatPower)}</b>
@@ -233,6 +285,12 @@ export function CampaignPanel({
                   currentStageId={currentStageId}
                   isCleared={isCleared}
                   isLocked={isLocked}
+                  getStars={getStars}
+                  chests={extrasForChapter?.chests ?? []}
+                  claimingChestId={claimingChestId}
+                  onClaimChest={(chestId) => {
+                    void claimChest(chestId);
+                  }}
                   onSelect={selectStageAndBrief}
                 />
               </div>
@@ -305,6 +363,9 @@ export function CampaignPanel({
             anyPending={anyPending}
             selectedStars={selectedStars}
             selectedReplayId={selectedReplayId}
+            bounties={extrasForChapter?.bounties ?? []}
+            conditions={selectedStageExtras?.conditions ?? []}
+            claimingBountyId={claimingBountyId}
             onClose={() => setBriefingOpen(false)}
             onFormation={openFormation}
             onReplay={(stageId) => {
@@ -315,6 +376,9 @@ export function CampaignPanel({
             onChallenge={(stageId) => {
               setBriefingOpen(false);
               void handleChallengeWithScenario(stageId);
+            }}
+            onClaimBounty={(bountyId) => {
+              void claimBounty(bountyId);
             }}
           />
 
@@ -398,6 +462,24 @@ export function CampaignPanel({
           }}
         />
       ) : null}
+
+      <CampaignStarAwardsModal
+        open={starAwardsOpen}
+        data={starAwards}
+        loading={starAwardsLoading}
+        claimingAwardId={claimingStarAwardId}
+        claimAllBusy={claimAllStarAwardsBusy}
+        onClose={() => setStarAwardsOpen(false)}
+        onClaim={(awardId) => {
+          void claimStarAward(awardId);
+        }}
+        onClaimAll={() => {
+          void claimAllStarAwards();
+        }}
+        onRetry={() => {
+          void refreshStarAwards();
+        }}
+      />
     </div>
   );
 }

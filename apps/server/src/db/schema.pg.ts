@@ -173,6 +173,7 @@ export const playerCampaign = pgTable(
     stageId: text('stage_id').notNull(),
     stars: int64('stars').notNull().default(0),
     clearedAt: int64('cleared_at'),
+    firstClearRewardedAt: int64('first_clear_rewarded_at'),
     dailyAttempts: int64('daily_attempts').notNull().default(0),
     clears: int64('clears').notNull().default(0),
     updatedAt: int64('updated_at').notNull(),
@@ -489,5 +490,74 @@ export const vipClaims = pgTable(
   (t) => [
     uniqueIndex('idx_vip_claims_unique').on(t.playerId, t.kind, t.claimDateKey),
     index('idx_vip_claims_player').on(t.playerId, t.claimedAt),
+  ],
+);
+
+export const playerCampaignStarClaims = pgTable(
+  'player_campaign_star_claims',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    awardId: text('award_id').notNull(),
+    claimedAt: int64('claimed_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_campaign_star_claims_player_award').on(t.playerId, t.awardId),
+    index('idx_campaign_star_claims_player_claimed').on(t.playerId, t.claimedAt),
+  ],
+);
+
+export const playerCampaignChestClaims = pgTable(
+  'player_campaign_chest_claims',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    chestId: text('chest_id').notNull(),
+    claimedAt: int64('claimed_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_campaign_chest_claims_player_chest').on(t.playerId, t.chestId),
+    index('idx_campaign_chest_claims_player_claimed').on(t.playerId, t.claimedAt),
+  ],
+);
+
+export const playerCampaignBountyClaims = pgTable(
+  'player_campaign_bounty_claims',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    bountyId: text('bounty_id').notNull(),
+    claimedAt: int64('claimed_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_campaign_bounty_claims_player_bounty').on(t.playerId, t.bountyId),
+    index('idx_campaign_bounty_claims_player_claimed').on(t.playerId, t.claimedAt),
+  ],
+);
+
+export const playerCampaignConditionResults = pgTable(
+  'player_campaign_condition_results',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    stageId: text('stage_id').notNull(),
+    conditionId: text('condition_id').notNull(),
+    met: boolean('met').notNull().default(false),
+    attempts: int64('attempts').notNull().default(0),
+    firstMetAt: int64('first_met_at'),
+    lastEvaluatedAt: int64('last_evaluated_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_campaign_condition_results_unique').on(t.playerId, t.stageId, t.conditionId),
+    index('idx_campaign_condition_results_player_stage').on(t.playerId, t.stageId),
   ],
 );

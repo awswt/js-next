@@ -47,7 +47,7 @@ describe.skipIf(!enabled)('PostgreSQL + Redis 实连（需要 TEST_DATABASE_URL�
     delete process.env.DB_DIALECT;
   });
 
-  it('启动迁移生效：20 张业务表全部存在于 public schema，且迁移幂等', async () => {
+  it('启动迁移生效：31 张业务表全部存在于 public schema，且迁移幂等', async () => {
     const pool = new live.pg.Pool({ connectionString: PG_URL });
     try {
       const tables = await pool.query<{ table_name: string }>(
@@ -66,10 +66,14 @@ describe.skipIf(!enabled)('PostgreSQL + Redis 实连（需要 TEST_DATABASE_URL�
           'player_maze',
           'player_yabiao',
           'arena_rankings',
+          'player_campaign_star_claims',
+          'player_campaign_chest_claims',
+          'player_campaign_bounty_claims',
+          'player_campaign_condition_results',
         ]),
       );
-      // drizzle-pg 初始迁移应恰好建出 20 张业务表（与 SQLite 迁移的表集合一一对应）
-      expect(names.length).toBe(20);
+      // drizzle-pg 迁移应恰好建出 31 张业务表（与 SQLite 迁移的表集合一一对应）
+      expect(names.length).toBe(31);
 
       // 关键列类型：PG 侧必须是 bigint / boolean / serial，而不是 SQLite 声明
       const cols = await pool.query<{ table_name: string; column_name: string; data_type: string; is_nullable: string }>(

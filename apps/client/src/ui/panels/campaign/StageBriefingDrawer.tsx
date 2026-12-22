@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import {
+  CheckCircle2,
+  Circle,
   Flag,
   Grid3X3,
   Play,
@@ -8,7 +10,13 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
-import type { CampaignStage, CampaignStageEnemy, Reward } from '@js/shared';
+import type {
+  CampaignBountyView,
+  CampaignConditionStateView,
+  CampaignStage,
+  CampaignStageEnemy,
+  Reward,
+} from '@js/shared';
 import {
   getFactionTheme,
   getHeroAvatarUrl,
@@ -32,11 +40,15 @@ interface StageBriefingDrawerProps {
   anyPending: boolean;
   selectedStars: number;
   selectedReplayId: string | undefined;
+  bounties?: readonly CampaignBountyView[];
+  conditions?: readonly CampaignConditionStateView[];
+  claimingBountyId?: string | null;
   onClose: () => void;
   onFormation: () => void;
   onReplay: (stageId: string) => void;
   onSweep: (stageId: string) => void;
   onChallenge: (stageId: string) => void;
+  onClaimBounty?: (bountyId: string) => void;
 }
 
 function EnemyRibbonItem({
@@ -133,11 +145,15 @@ export function StageBriefingDrawer({
   anyPending,
   selectedStars,
   selectedReplayId,
+  bounties = [],
+  conditions = [],
+  claimingBountyId = null,
   onClose,
   onFormation,
   onReplay,
   onSweep,
   onChallenge,
+  onClaimBounty,
 }: StageBriefingDrawerProps) {
   if (!stage) return null;
 
@@ -148,6 +164,7 @@ export function StageBriefingDrawer({
     : !staminaEnough
       ? `粮草不足，需要 ${stage.staminaCost}`
       : `消耗 ${stage.staminaCost} 粮草`;
+  const stageBounties = bounties.filter((bounty) => bounty.stageId === stage.stageId);
 
   return (
     <FloatingDrawer
@@ -274,6 +291,94 @@ export function StageBriefingDrawer({
           <RewardLine label="首通奖励" rewards={stage.firstClearRewards} />
           <RewardLine label="常规掉落" rewards={stage.normalRewards} />
         </section>
+
+        {conditions.length > 0 ? (
+          <section aria-labelledby="briefing-conditions-title">
+            <h4
+              id="briefing-conditions-title"
+              className="mb-1 text-[13px] font-semibold text-gold-100"
+            >
+              特殊通关条件
+            </h4>
+            <div className="space-y-1">
+              {conditions.map((condition) => (
+                <div
+                  key={condition.conditionId}
+                  data-testid={`stage-condition-${condition.conditionId}`}
+                  data-met={condition.met ? 'true' : 'false'}
+                  className={`flex items-start gap-1.5 rounded-lg border px-2 py-1.5 text-[12px] leading-snug ${
+                    condition.met
+                      ? 'border-jade-400/28 bg-jade-500/10 text-jade-200'
+                      : 'border-gold-300/18 bg-ink-950/40 text-mist-200'
+                  }`}
+                >
+                  {condition.met ? (
+                    <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-jade-300" aria-hidden="true" />
+                  ) : (
+                    <Circle size={14} className="mt-0.5 shrink-0 text-gold-300/70" aria-hidden="true" />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    {condition.description}
+                    {condition.met ? (
+                      <span className="ml-1 font-semibold text-jade-300">已达成</span>
+                    ) : (
+                      <span className="ml-1 text-mist-400">未达成时评星受限</span>
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {stageBounties.length > 0 ? (
+          <section aria-labelledby="briefing-bounties-title">
+            <h4
+              id="briefing-bounties-title"
+              className="mb-1 text-[13px] font-semibold text-gold-100"
+            >
+              首杀悬赏
+            </h4>
+            <div className="space-y-1">
+              {stageBounties.map((bounty) => {
+                const busy = claimingBountyId === bounty.id;
+                return (
+                  <div
+                    key={bounty.id}
+                    data-testid={`stage-bounty-${bounty.id}`}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-gold-300/18 bg-ink-950/40 px-2 py-1.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-[12px] font-semibold text-gold-100">
+                        {bounty.description}
+                      </div>
+                      <div className="text-[12px] text-jade-300">
+                        {formatReward(bounty.reward)}
+                      </div>
+                    </div>
+                    {bounty.claimed ? (
+                      <span className="shrink-0 rounded-full border border-jade-400/30 bg-jade-500/10 px-2 py-1 text-[12px] font-semibold text-jade-300">
+                        已领取
+                      </span>
+                    ) : (
+                      <SealButton
+                        variant="secondary"
+                        data-testid={`claim-bounty-${bounty.id}`}
+                        disabled={!bounty.claimable || busy || !onClaimBounty}
+                        loading={busy}
+                        loadingLabel="领取中…"
+                        onClick={() => onClaimBounty?.(bounty.id)}
+                        className="min-h-[40px] shrink-0 px-2.5 text-[12px]"
+                      >
+                        {bounty.claimable ? '领取' : '通关后领'}
+                      </SealButton>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
       </div>
     </FloatingDrawer>
   );

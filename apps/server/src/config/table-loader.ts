@@ -8,10 +8,13 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  CAMPAIGN_PARITY_FILE,
+  CampaignParityFileSchema,
   GAME_CONFIG_FILE,
   GameConfigFileSchema,
   TABLE_FILES,
   TableFileSchemas,
+  type CampaignParityFile,
   type GameConfig,
   type BuildingTableRow,
   type BuildingType,
@@ -53,6 +56,8 @@ export interface LoadedTables {
   readonly techById: ReadonlyMap<string, TechTreeTableRow>;
   /** Phase 5 玩法数值总表（单行数组，缺省从 seed 目录加载） */
   readonly gameConfig: GameConfig;
+  /** Phase 9.5 WP1/WP2：征战星级奖励、地图宝箱、首杀悬赏与特殊通关条件 */
+  readonly campaignParity: CampaignParityFile;
 }
 
 export interface LoadTablesOptions {
@@ -222,6 +227,67 @@ export async function loadTables(options: LoadTablesOptions = {}): Promise<Loade
     });
   }
 
+  // Phase 9.5 WP1/WP2：征战原版对齐表（星级奖励 / 宝箱 / 首杀悬赏 / 特殊条件）
+  const parityFile = path.join(dir, CAMPAIGN_PARITY_FILE);
+  let parityRaw: string;
+  try {
+    parityRaw = await readFile(parityFile, 'utf8');
+  } catch (error) {
+    throw new TableLoadError(`无法读取配置表 ${CAMPAIGN_PARITY_FILE}（${parityFile}）`, { cause: error });
+  }
+  let parityJson: unknown;
+  try {
+    parityJson = JSON.parse(parityRaw);
+  } catch (error) {
+    throw new TableLoadError(`配置表 ${CAMPAIGN_PARITY_FILE} JSON 解析失败`, { cause: error });
+  }
+  const parityResult = CampaignParityFileSchema.safeParse(parityJson);
+  if (!parityResult.success) {
+    const issues = parityResult.error.issues
+      .slice(0, 8)
+      .map((issue) => `${issue.path.join('.') || '<root>'}: ${issue.message}`)
+      .join('; ');
+    throw new TableLoadError(`配置表 ${CAMPAIGN_PARITY_FILE} 格式校验失败：${issues}`);
+  }
+  const campaignParity = parityResult.data;
+  const validateParityReward = (reward: Reward, context: string): void => {
+    if (reward.type === 'ITEM' && (!reward.itemId || !itemsById.has(reward.itemId))) {
+      throw new TableLoadError(`${context} 引用了不存在的道具: ${reward.itemId ?? '<missing>'}`);
+    }
+  };
+  campaignParity.starAwards.forEach((award) =>
+    validateParityReward(award.reward, `campaign-parity.json: starAwards ${award.id}`),
+  );
+  campaignParity.chests.forEach((chest) => {
+    chest.rewards.forEach((reward) => validateParityReward(reward, `campaign-parity.json: chests ${chest.id}`));
+  });
+  campaignParity.chestDrops.forEach((drop) =>
+    validateParityReward(drop.reward, `campaign-parity.json: chestDrops ${drop.id}`),
+  );
+  campaignParity.bounties.forEach((bounty) => {
+    validateParityReward(bounty.reward, `campaign-parity.json: bounties ${bounty.id}`);
+    if (!stagesById.has(bounty.stageId)) {
+      throw new TableLoadError(
+        `campaign-parity.json: 首杀悬赏 ${bounty.id} 引用了不存在的关卡 ${bounty.stageId}`,
+      );
+    }
+  });
+  for (const condition of campaignParity.specialConditions) {
+    if (condition.stageId !== null && !stagesById.has(condition.stageId)) {
+      throw new TableLoadError(
+        `campaign-parity.json: 特殊条件 ${condition.id} 引用了不存在的关卡 ${condition.stageId}`,
+      );
+    }
+  }
+  for (const mapping of campaignParity.equipmentMappings) {
+    const item = itemsById.get(mapping.itemId);
+    if (!item || item.category !== 'EQUIPMENT') {
+      throw new TableLoadError(
+        `campaign-parity.json: 原版装备 ${mapping.originalEquipmentId} 映射的 ${mapping.itemId} 不是有效装备`,
+      );
+    }
+  }
+
   // Phase 5 玩法总表：优先读取 tablesDir 下的 game-config.json，缺失时回退到 seed 目录
   let configRaw: string | undefined;
   let configSource = path.join(dir, GAME_CONFIG_FILE);
@@ -286,6 +352,7 @@ export async function loadTables(options: LoadTablesOptions = {}): Promise<Loade
   deepFreeze(items);
   deepFreeze(starSpirits);
   deepFreeze(techTree);
+  deepFreeze(campaignParity);
   deepFreeze(gameConfig);
 
   return Object.freeze({
@@ -305,5 +372,6 @@ export async function loadTables(options: LoadTablesOptions = {}): Promise<Loade
     starSpiritsById: immutableMap(starSpiritsById),
     techById: immutableMap(techById),
     gameConfig,
+    campaignParity,
   });
 }

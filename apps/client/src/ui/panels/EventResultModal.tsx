@@ -244,6 +244,12 @@ export function EventResultModal({ result }: { result: CityEventInteractResponse
               <HpRow label="我方剩余血量" pct={summary.playerHpPct} tone="player" />
               <HpRow label="敌方剩余血量" pct={summary.enemyHpPct} tone="enemy" />
             </div>
+            <p
+              data-testid="event-star-rule"
+              className="mt-2 rounded-lg border border-gold-300/12 bg-ink-950/35 px-2 py-1 text-[11px] leading-snug text-mist-300"
+            >
+              评星规则：0阵亡=3★ · 1阵亡=2★ · 2+阵亡=1★
+            </p>
           </section>
         ) : null}
       </div>
