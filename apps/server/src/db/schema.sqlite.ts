@@ -6,7 +6,7 @@
  * - 所有玩家附属表以 playerId 归属，并带联合索引/唯一约束避免脏数据。
  * - 九宫格阵位只使用 slot 0..8（slot = rank * 3 + lane，列名为 slot0..slot8）。
  */
-import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /* -------------------------------------------------------------------------- */
 /* 1. users                                                                     */
@@ -515,6 +515,78 @@ export const vipClaims = sqliteTable(
   ],
 );
 
+/* -------------------------------------------------------------------------- */
+/* Phase 9.5 WP11: 高阶 PVE 副本群状态（p9_wp11_*）                             */
+/* -------------------------------------------------------------------------- */
+export const p9Wp11Daily = sqliteTable(
+  'p9_wp11_daily',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    mode: text('mode').notNull(),
+    dateKey: text('date_key').notNull(),
+    attemptsUsed: integer('attempts_used').notNull().default(0),
+    sweepUsed: integer('sweep_used').notNull().default(0),
+    extraJson: text('extra_json').notNull().default('{}'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.playerId, t.mode, t.dateKey] }),
+    index('idx_p9_wp11_daily_player').on(t.playerId, t.mode),
+  ],
+);
+
+export const p9Wp11Progress = sqliteTable(
+  'p9_wp11_progress',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    mode: text('mode').notNull(),
+    targetKey: text('target_key').notNull(),
+    cleared: integer('cleared').notNull().default(0),
+    clears: integer('clears').notNull().default(0),
+    bestScore: integer('best_score').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp11_progress_unique').on(t.playerId, t.mode, t.targetKey),
+    index('idx_p9_wp11_progress_player').on(t.playerId, t.mode),
+  ],
+);
+
+export const p9Wp11Claims = sqliteTable(
+  'p9_wp11_claims',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    mode: text('mode').notNull(),
+    claimKey: text('claim_key').notNull(),
+    claimedAt: integer('claimed_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp11_claims_unique').on(t.playerId, t.mode, t.claimKey),
+    index('idx_p9_wp11_claims_player').on(t.playerId, t.mode),
+  ],
+);
+
+export const p9Wp11ModeState = sqliteTable(
+  'p9_wp11_mode_state',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    mode: text('mode').notNull(),
+    stateJson: text('state_json').notNull().default('{}'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.mode] })],
+);
+
 export type PlayerFragmentRow = typeof playerFragments.$inferSelect;
 export type PlayerEquipmentRow = typeof playerEquipment.$inferSelect;
 export type PlayerAmuletRow = typeof playerAmulets.$inferSelect;
@@ -532,3 +604,7 @@ export type PlayerMainHeroSkillRow = typeof playerMainHeroSkills.$inferSelect;
 export type PlayerMainHeroTalentRow = typeof playerMainHeroTalents.$inferSelect;
 export type PlayerMainHeroCurrencyRow = typeof playerMainHeroCurrencies.$inferSelect;
 export type VipClaimRow = typeof vipClaims.$inferSelect;
+export type P9Wp11DailyRow = typeof p9Wp11Daily.$inferSelect;
+export type P9Wp11ProgressRow = typeof p9Wp11Progress.$inferSelect;
+export type P9Wp11ClaimRow = typeof p9Wp11Claims.$inferSelect;
+export type P9Wp11ModeStateRow = typeof p9Wp11ModeState.$inferSelect;

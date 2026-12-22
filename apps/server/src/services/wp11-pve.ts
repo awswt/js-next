@@ -1,0 +1,973 @@
+/**
+ * Phase 9.5 WP11 权威服务：高阶 PVE 副本群（木人巷 / 镇妖塔 200 层 / 试炼塔 46 关 / 八卦塔 /
+ * 地阁 / 斩妖训练 / 兑泽寺）。
+ *
+ * 架构红线：
+ * - 所有战斗复用 @js/shared 的确定性九宫格引擎 simulateBattle（种子由路由 ctx.nextSeed() 注入）；
+ * - 体力/元宝扣除、进度推进、首通判定、里程碑/宝箱领取全部在事务内由权威服务完成；
+ * - 首通与领取写入 `p9_wp11_claims` 唯一索引 `(player_id, mode, claim_key)` 防重领；
+ * - 每日次数写入 `p9_wp11_daily`（player_id, mode, date_key 唯一），跨日自动重置；
+ * - 配置数据全部来自 `data/tables/seed/wp11-pve.json`（由 scripts/extract/build-wp11-pve.py 生成）。
+ */
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { and, desc, eq } from 'drizzle-orm';
+import {
+  createSeededRng,
+  simulateBattle,
+  wp11BaguaBuyQuote,
+  wp11BestScore,
+  wp11BuildEnemyViews,
+  wp11CheckChallenge,
+  wp11CheckSweep,
+  wp11ClaimKey,
+  wp11EvaluateBattle,
+  wp11EvaluateDummyReport,
+  wp11EvaluateLakeTempleCondition,
+  wp11ModeLabelFor,
+  wp11ModeStages,
+  wp11NextStageIndex,
+  wp11RefreshGoldCost,
+  wp11ResolveStage,
+  wp11SelectRewards,
+  wp11SealMonsterExp,
+  wp11SweepRewards,
+  wp11WeightedPick,
+  Wp11PveSeedSchema,
+  type BattleUnitSnapshot,
+  type PlayerStateResponse,
+  type Reward,
+  type Wp11ActionResponse,
+  type Wp11AnyModeConfig,
+  type Wp11BaguaConfig,
+  type Wp11ChallengeResponse,
+  type Wp11ClaimResponse,
+  type Wp11DummyConfig,
+  type Wp11DummyLeaderboardResponse,
+  type Wp11ModeAction,
+  type Wp11ModeDetailResponse,
+  type Wp11ModeStateView,
+  type Wp11PveMode,
+  type Wp11PveSeed,
+  type Wp11PveStateResponse,
+  type Wp11StageConfig,
+  type Wp11StageView,
+  type Wp11SweepResponse,
+} from '@js/shared';
+import { DEFAULT_TABLES_DIR, SERVER_ROOT, TableLoadError, type LoadedTables } from '../config/table-loader.js';
+import type { DbExecutor } from '../db/client.js';
+import {
+  p9Wp11Claims,
+  p9Wp11Daily,
+  p9Wp11Progress,
+  type P9Wp11ClaimRow,
+  type P9Wp11DailyRow,
+  type P9Wp11ProgressRow,
+} from '../db/schema.js';
+import type { Repositories } from '../db/repositories.js';
+import { buildEnemyUnits } from '../domain/battle-units.js';
+import { parseTechSpiritRow } from '../domain/player-modifiers.js';
+import { appError } from '../lib/errors.js';
+import { loadPlayerBattleContext } from './battle-context.js';
+import { settlePlayerState, utcDateString } from './player-state.js';
+import { applyRewards } from './rewards.js';
+
+const WP11_TABLE_FILE = 'wp11-pve.json';
+const seedCache = new Map<string, Promise<Wp11PveSeed>>();
+
+function deepFreeze<T>(value: T): T {
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child);
+  }
+  return value;
+}
+
+function modeSection(seed: Wp11PveSeed, mode: Wp11PveMode): Wp11AnyModeConfig {
+  switch (mode) {
+    case 'dummy':
+      return seed.config.dummy;
+    case 'zhenyaota':
+      return seed.config.zhenyaota;
+    case 'trials':
+      return seed.config.trials;
+    case 'bagua':
+      return seed.config.bagua;
+    case 'earthPavilion':
+      return seed.config.earthPavilion;
+    case 'sealMonster':
+      return seed.config.sealMonster;
+    case 'lakeTemple':
+      return seed.config.lakeTemple;
+  }
+}
+
+function validateSeedRefs(seed: Wp11PveSeed, tables: LoadedTables): void {
+  const checkRewards = (rewards: readonly Reward[], label: string) => {
+    for (const reward of rewards) {
+      if (reward.type === 'ITEM' && (!reward.itemId || !tables.itemsById.has(reward.itemId))) {
+        throw new TableLoadError(`${WP11_TABLE_FILE}: ${label} 引用了不存在的道具 ${reward.itemId ?? '<missing>'}`);
+      }
+    }
+  };
+  const modes: Wp11PveMode[] = ['dummy', 'zhenyaota', 'trials', 'bagua', 'earthPavilion', 'sealMonster', 'lakeTemple'];
+  for (const mode of modes) {
+    for (const stage of wp11ModeStages(modeSection(seed, mode))) {
+      for (const enemy of stage.enemies) {
+        if (!tables.heroesById.has(enemy.heroId)) {
+          throw new TableLoadError(`${WP11_TABLE_FILE}: ${stage.id} 引用了不存在的武将 ${enemy.heroId}`);
+        }
+      }
+      checkRewards(stage.firstClearRewards, `${stage.id} 首通奖励`);
+      checkRewards(stage.repeatRewards, `${stage.id} 重复奖励`);
+      for (const chest of stage.chestPool ?? []) checkRewards([chest.reward], `${stage.id} 宝箱 ${chest.id}`);
+    }
+  }
+  for (const milestone of seed.config.dummy.damageMilestones) {
+    checkRewards(milestone.rewards, `木人巷里程碑 ${milestone.id}`);
+  }
+}
+
+async function readAndParseSeed(tables: LoadedTables): Promise<Wp11PveSeed> {
+  const primaryPath = path.join(tables.dir, WP11_TABLE_FILE);
+  const fallbackPath = path.resolve(SERVER_ROOT, DEFAULT_TABLES_DIR, WP11_TABLE_FILE);
+  let raw: string;
+  try {
+    raw = await readFile(primaryPath, 'utf8');
+  } catch {
+    try {
+      raw = await readFile(fallbackPath, 'utf8');
+    } catch (error) {
+      throw new TableLoadError(`无法读取配置表 ${WP11_TABLE_FILE}`, { cause: error });
+    }
+  }
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch (error) {
+    throw new TableLoadError(`配置表 ${WP11_TABLE_FILE} JSON 解析失败`, { cause: error });
+  }
+  const parsed = Wp11PveSeedSchema.safeParse(json);
+  if (!parsed.success) {
+    const issues = parsed.error.issues
+      .slice(0, 8)
+      .map((issue) => `${issue.path.join('.') || '<root>'}: ${issue.message}`)
+      .join('; ');
+    throw new TableLoadError(`配置表 ${WP11_TABLE_FILE} 校验失败: ${issues}`);
+  }
+  validateSeedRefs(parsed.data, tables);
+  return deepFreeze(parsed.data);
+}
+
+/** 加载并缓存 WP11 配置（随 LoadedTables.dir 隔离缓存）。 */
+export async function loadWp11PveSeed(tables: LoadedTables): Promise<Wp11PveSeed> {
+  const cacheKey = tables.dir;
+  let pending = seedCache.get(cacheKey);
+  if (!pending) {
+    pending = readAndParseSeed(tables).catch((error) => {
+      seedCache.delete(cacheKey);
+      throw error;
+    });
+    seedCache.set(cacheKey, pending);
+  }
+  return pending;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 行解析与持久化辅助                                                          */
+/* -------------------------------------------------------------------------- */
+
+function parseExtraNumbers(raw: string | null | undefined): Record<string, number> {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
+    const out: Record<string, number> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value === 'number' && Number.isFinite(value)) out[key] = value;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+interface ModeRuntime {
+  section: Wp11AnyModeConfig;
+  stages: readonly Wp11StageConfig[];
+  daily: P9Wp11DailyRow | null;
+  progress: P9Wp11ProgressRow[];
+  claims: P9Wp11ClaimRow[];
+  dailyExtra: Record<string, number>;
+}
+
+async function findDaily(exec: DbExecutor, playerId: string, mode: Wp11PveMode, dateKey: string): Promise<P9Wp11DailyRow | null> {
+  const rows = await exec
+    .select()
+    .from(p9Wp11Daily)
+    .where(and(eq(p9Wp11Daily.playerId, playerId), eq(p9Wp11Daily.mode, mode), eq(p9Wp11Daily.dateKey, dateKey)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+async function saveDaily(
+  exec: DbExecutor,
+  playerId: string,
+  mode: Wp11PveMode,
+  dateKey: string,
+  patch: { attemptsUsed: number; sweepUsed: number; extra?: Record<string, number> },
+  existing: P9Wp11DailyRow | null,
+  now: number,
+): Promise<void> {
+  const extraJson = JSON.stringify(patch.extra ?? (existing ? parseExtraNumbers(existing.extraJson) : {}));
+  if (existing) {
+    await exec
+      .update(p9Wp11Daily)
+      .set({ attemptsUsed: patch.attemptsUsed, sweepUsed: patch.sweepUsed, extraJson, updatedAt: now })
+      .where(and(eq(p9Wp11Daily.playerId, playerId), eq(p9Wp11Daily.mode, mode), eq(p9Wp11Daily.dateKey, dateKey)));
+  } else {
+    await exec.insert(p9Wp11Daily).values({
+      playerId,
+      mode,
+      dateKey,
+      attemptsUsed: patch.attemptsUsed,
+      sweepUsed: patch.sweepUsed,
+      extraJson,
+      updatedAt: now,
+    });
+  }
+}
+
+async function listProgress(exec: DbExecutor, playerId: string, mode: Wp11PveMode): Promise<P9Wp11ProgressRow[]> {
+  return exec
+    .select()
+    .from(p9Wp11Progress)
+    .where(and(eq(p9Wp11Progress.playerId, playerId), eq(p9Wp11Progress.mode, mode)));
+}
+
+async function findProgress(
+  exec: DbExecutor,
+  playerId: string,
+  mode: Wp11PveMode,
+  targetKey: string,
+): Promise<P9Wp11ProgressRow | null> {
+  const rows = await exec
+    .select()
+    .from(p9Wp11Progress)
+    .where(
+      and(
+        eq(p9Wp11Progress.playerId, playerId),
+        eq(p9Wp11Progress.mode, mode),
+        eq(p9Wp11Progress.targetKey, targetKey),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+async function saveProgress(
+  exec: DbExecutor,
+  playerId: string,
+  mode: Wp11PveMode,
+  targetKey: string,
+  next: { cleared: boolean; clears: number; bestScore: number },
+  existing: P9Wp11ProgressRow | null,
+  now: number,
+): Promise<void> {
+  const cleared = next.cleared ? 1 : 0;
+  if (existing) {
+    await exec
+      .update(p9Wp11Progress)
+      .set({ cleared, clears: next.clears, bestScore: next.bestScore, updatedAt: now })
+      .where(eq(p9Wp11Progress.id, existing.id));
+  } else {
+    await exec.insert(p9Wp11Progress).values({
+      playerId,
+      mode,
+      targetKey,
+      cleared,
+      clears: next.clears,
+      bestScore: next.bestScore,
+      updatedAt: now,
+    });
+  }
+}
+
+async function listClaims(exec: DbExecutor, playerId: string, mode: Wp11PveMode): Promise<P9Wp11ClaimRow[]> {
+  return exec
+    .select()
+    .from(p9Wp11Claims)
+    .where(and(eq(p9Wp11Claims.playerId, playerId), eq(p9Wp11Claims.mode, mode)));
+}
+
+async function hasClaim(exec: DbExecutor, playerId: string, mode: Wp11PveMode, claimKey: string): Promise<boolean> {
+  const rows = await exec
+    .select({ id: p9Wp11Claims.id })
+    .from(p9Wp11Claims)
+    .where(
+      and(
+        eq(p9Wp11Claims.playerId, playerId),
+        eq(p9Wp11Claims.mode, mode),
+        eq(p9Wp11Claims.claimKey, claimKey),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+async function insertClaim(exec: DbExecutor, playerId: string, mode: Wp11PveMode, claimKey: string, now: number): Promise<void> {
+  await exec.insert(p9Wp11Claims).values({ playerId, mode, claimKey, claimedAt: now });
+}
+
+async function loadRuntime(
+  exec: DbExecutor,
+  seed: Wp11PveSeed,
+  playerId: string,
+  mode: Wp11PveMode,
+  dateKey: string,
+): Promise<ModeRuntime> {
+  const section = modeSection(seed, mode);
+  const stages = wp11ModeStages(section);
+  const [daily, progress, claims] = await Promise.all([
+    findDaily(exec, playerId, mode, dateKey),
+    listProgress(exec, playerId, mode),
+    listClaims(exec, playerId, mode),
+  ]);
+  return { section, stages, daily, progress, claims, dailyExtra: parseExtraNumbers(daily?.extraJson) };
+}
+
+function buildModeState(
+  mode: Wp11PveMode,
+  playerLevel: number,
+  rt: ModeRuntime,
+): Wp11ModeStateView {
+  const section = rt.section;
+  const stages = rt.stages;
+  let maxCleared = 0;
+  let bestScore = 0;
+  let clearedCount = 0;
+  const indexById = new Map(stages.map((stage) => [stage.id, stage.index]));
+  for (const row of rt.progress) {
+    bestScore = Math.max(bestScore, row.bestScore);
+    if (row.cleared > 0) {
+      clearedCount += 1;
+      const idx = indexById.get(row.targetKey) ?? 0;
+      if (idx > maxCleared) maxCleared = idx;
+    }
+  }
+  const extraAttempts = Math.max(0, Math.floor(rt.dailyExtra.extraAttempts ?? 0));
+  const nextIndex = wp11NextStageIndex(maxCleared, stages.length);
+  const nextStage = maxCleared >= stages.length ? null : (stages[nextIndex - 1] ?? null);
+  return {
+    mode,
+    label: wp11ModeLabelFor(mode),
+    unlocked: playerLevel >= section.openLevel,
+    openLevel: section.openLevel,
+    tower: section.tower,
+    totalStages: stages.length,
+    maxCleared,
+    nextIndex,
+    nextStageId: nextStage?.id ?? null,
+    dailyUsed: rt.daily?.attemptsUsed ?? 0,
+    dailyLimit: section.dailyChallengeLimit + extraAttempts,
+    sweepUsed: rt.daily?.sweepUsed ?? 0,
+    sweepLimit: section.sweepDailyLimit,
+    clearedCount,
+    claimedKeys: rt.claims.map((row) => row.claimKey),
+    bestScore,
+    dailyExtra: rt.dailyExtra,
+  };
+}
+
+function buildStageView(
+  stage: Wp11StageConfig,
+  rt: ModeRuntime,
+  heroNameById: ReadonlyMap<string, string>,
+): Wp11StageView {
+  const row = rt.progress.find((item) => item.targetKey === stage.id);
+  const claimed = new Set(rt.claims.map((item) => item.claimKey));
+  return {
+    id: stage.id,
+    index: stage.index,
+    name: stage.name,
+    recommendedLevel: stage.recommendedLevel,
+    recommendedPower: stage.recommendedPower,
+    staminaCost: stage.staminaCost,
+    enemies: wp11BuildEnemyViews(stage.enemies, heroNameById),
+    firstClearRewards: stage.firstClearRewards.map((reward) => ({ ...reward })),
+    repeatRewards: stage.repeatRewards.map((reward) => ({ ...reward })),
+    cleared: (row?.cleared ?? 0) > 0,
+    clears: row?.clears ?? 0,
+    bestScore: row?.bestScore ?? 0,
+    firstClearClaimed: claimed.has(wp11ClaimKey('first', stage.id)),
+    chestClaimed: claimed.has(wp11ClaimKey('chest', stage.id)),
+    ...(stage.maxTurn !== undefined ? { maxTurn: stage.maxTurn } : {}),
+    ...(stage.condition !== undefined ? { condition: stage.condition } : {}),
+    ...(stage.chestPool !== undefined
+      ? { chestPool: stage.chestPool.map((item) => ({ ...item, reward: { ...item.reward } })) }
+      : {}),
+  };
+}
+
+function heroNameMap(tables: LoadedTables): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const [id, hero] of tables.heroesById) map.set(id, hero.name);
+  return map;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 资源扣除与战斗装载                                                          */
+/* -------------------------------------------------------------------------- */
+
+async function chargeGold(repos: Repositories, playerId: string, goldCost: number, now: number): Promise<void> {
+  if (goldCost <= 0) return;
+  const player = await repos.players.findByIdForUpdate(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  if (player.gold < goldCost) {
+    throw appError('INSUFFICIENT_RESOURCES', `元宝不足（需要 ${goldCost}，当前 ${player.gold}）`, {
+      resource: 'GOLD',
+      required: goldCost,
+      available: player.gold,
+    });
+  }
+  await repos.players.update(playerId, { gold: player.gold - goldCost, updatedAt: now });
+}
+
+async function consumeStamina(repos: Repositories, playerId: string, staminaCost: number, now: number): Promise<void> {
+  if (staminaCost <= 0) return;
+  const player = await repos.players.findByIdForUpdate(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  if (player.stamina < staminaCost) {
+    throw appError('STAMINA_INSUFFICIENT', '粮草不足，无法出征', {
+      required: staminaCost,
+      current: player.stamina,
+    });
+  }
+  const startedFromFull = player.stamina >= player.maxStamina;
+  await repos.players.update(playerId, {
+    stamina: player.stamina - staminaCost,
+    ...(startedFromFull ? { lastStaminaAt: now } : {}),
+    updatedAt: now,
+  });
+}
+
+async function loadPlayerUnits(repos: Repositories, tables: LoadedTables, playerId: string): Promise<BattleUnitSnapshot[]> {
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
+  const ctx = await loadPlayerBattleContext(repos, tables, playerId, techSpirit, { fairyId: player.fairyId ?? null });
+  if (ctx.units.length === 0) throw appError('FORMATION_INVALID', '请先布阵再发起挑战');
+  return ctx.units;
+}
+
+function requireUnlocked(mode: Wp11PveMode, section: Wp11AnyModeConfig, playerLevel: number): void {
+  if (playerLevel < section.openLevel) {
+    throw appError('PREREQUISITE_NOT_MET', `${wp11ModeLabelFor(mode)}需要主公达到 Lv.${section.openLevel} 开启`, {
+      openLevel: section.openLevel,
+      playerLevel,
+    });
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* 1. 总览 / 详情 / 木人巷伤害榜                                               */
+/* -------------------------------------------------------------------------- */
+
+export async function getWp11PveState(
+  exec: DbExecutor,
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  now: number,
+): Promise<Wp11PveStateResponse> {
+  const seed = await loadWp11PveSeed(tables);
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  const today = utcDateString(now);
+  const modes: Wp11ModeStateView[] = [];
+  const allModes: Wp11PveMode[] = ['dummy', 'zhenyaota', 'trials', 'bagua', 'earthPavilion', 'sealMonster', 'lakeTemple'];
+  for (const mode of allModes) {
+    const rt = await loadRuntime(exec, seed, playerId, mode, today);
+    modes.push(buildModeState(mode, player.level, rt));
+  }
+  return { date: today, playerLevel: player.level, modes };
+}
+
+export async function getWp11ModeDetail(
+  exec: DbExecutor,
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  mode: Wp11PveMode,
+  now: number,
+): Promise<Wp11ModeDetailResponse> {
+  const seed = await loadWp11PveSeed(tables);
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  const today = utcDateString(now);
+  const rt = await loadRuntime(exec, seed, playerId, mode, today);
+  const names = heroNameMap(tables);
+  const modeState = buildModeState(mode, player.level, rt);
+  const claimed = new Set(rt.claims.map((row) => row.claimKey));
+  const milestones =
+    mode === 'dummy'
+      ? (seed.config.dummy as Wp11DummyConfig).damageMilestones.map((milestone) => ({
+          id: milestone.id,
+          minDamage: milestone.minDamage,
+          rewards: milestone.rewards.map((reward) => ({ ...reward })),
+          reached: modeState.bestScore >= milestone.minDamage,
+          claimed: claimed.has(wp11ClaimKey('milestone', milestone.id)),
+        }))
+      : [];
+  const section = rt.section;
+  return {
+    date: today,
+    mode: modeState,
+    stages: rt.stages.map((stage) => buildStageView(stage, rt, names)),
+    milestones,
+    ...(mode === 'lakeTemple'
+      ? { conditionTypes: (section as import('@js/shared').Wp11LakeTempleConfig).conditionTypes.map((c) => ({ ...c })) }
+      : {}),
+    ...(mode === 'bagua'
+      ? { templates: (section as Wp11BaguaConfig).templates.map((t) => ({ ...t })) }
+      : {}),
+    ...(mode === 'sealMonster'
+      ? {
+          buffs: (section as import('@js/shared').Wp11SealMonsterConfig).buffs.map((b) => ({ ...b })),
+          refreshGolds: (section as import('@js/shared').Wp11SealMonsterConfig).refreshGolds.map((r) => ({ ...r })),
+        }
+      : {}),
+  };
+}
+
+export async function getWp11DummyLeaderboard(
+  exec: DbExecutor,
+  repos: Repositories,
+  limit = 10,
+): Promise<Wp11DummyLeaderboardResponse> {
+  const rows = await exec
+    .select()
+    .from(p9Wp11Progress)
+    .where(eq(p9Wp11Progress.mode, 'dummy'))
+    .orderBy(desc(p9Wp11Progress.bestScore))
+    .limit(Math.max(1, Math.min(50, limit * 3)));
+  const seen = new Set<string>();
+  const entries: Wp11DummyLeaderboardResponse['entries'] = [];
+  for (const row of rows) {
+    if (seen.has(row.playerId)) continue;
+    if (row.bestScore <= 0) continue;
+    seen.add(row.playerId);
+    const player = await repos.players.findById(row.playerId);
+    entries.push({
+      rank: entries.length + 1,
+      playerId: row.playerId,
+      name: player?.name ?? '神秘主公',
+      bestScore: row.bestScore,
+      maxCleared: 0,
+    });
+    if (entries.length >= limit) break;
+  }
+  return { entries };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 2. 挑战                                                                     */
+/* -------------------------------------------------------------------------- */
+
+export interface Wp11ChallengeTarget {
+  targetId?: string;
+  targetIndex?: number;
+}
+
+export async function challengeWp11Stage(
+  exec: DbExecutor,
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  mode: Wp11PveMode,
+  target: Wp11ChallengeTarget,
+  now: number,
+  battleSeed: number,
+): Promise<Wp11ChallengeResponse> {
+  await settlePlayerState(repos, tables, playerId, now);
+  const seed = await loadWp11PveSeed(tables);
+  const section = modeSection(seed, mode);
+  const stages = wp11ModeStages(section);
+  const stage = wp11ResolveStage(stages, target);
+  if (!stage) {
+    throw appError('NOT_FOUND', `未找到 ${wp11ModeLabelFor(mode)} 目标关卡`, { target });
+  }
+
+  const today = utcDateString(now);
+  const rt = await loadRuntime(exec, seed, playerId, mode, today);
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  requireUnlocked(mode, section, player.level);
+
+  const modeStateBefore = buildModeState(mode, player.level, rt);
+  const check = wp11CheckChallenge({
+    tower: section.tower,
+    maxCleared: modeStateBefore.maxCleared,
+    stageIndex: stage.index,
+    dailyUsed: modeStateBefore.dailyUsed,
+    dailyLimit: modeStateBefore.dailyLimit,
+  });
+  if (!check.ok) {
+    if (check.reason === 'LOCKED') {
+      throw appError('STAGE_LOCKED', `请先通关前置关卡（当前进度第 ${modeStateBefore.maxCleared} 层）`, {
+        maxCleared: modeStateBefore.maxCleared,
+        stageIndex: stage.index,
+      });
+    }
+    throw appError('CONFLICT', `今日 ${wp11ModeLabelFor(mode)} 挑战次数已用完`, {
+      used: modeStateBefore.dailyUsed,
+      limit: modeStateBefore.dailyLimit,
+    });
+  }
+
+  await consumeStamina(repos, playerId, stage.staminaCost, now);
+  const playerUnits = await loadPlayerUnits(repos, tables, playerId);
+  const enemyUnits = buildEnemyUnits(stage.enemies, tables);
+  const maxRounds = Math.min(200, Math.max(1, stage.maxTurn ?? 20));
+  const battleReport = simulateBattle({
+    mode: 'PVE',
+    seed: battleSeed,
+    maxRounds,
+    units: [...playerUnits, ...enemyUnits],
+  });
+
+  const baseEval = wp11EvaluateBattle(battleReport);
+  let completed = baseEval.won;
+  let conditionMet = baseEval.won;
+  if (mode === 'dummy') {
+    const dummyEval = wp11EvaluateDummyReport(battleReport, maxRounds);
+    completed = dummyEval.completed;
+    conditionMet = dummyEval.withinTurnLimit;
+  } else if (mode === 'lakeTemple' && stage.condition) {
+    conditionMet = wp11EvaluateLakeTempleCondition(stage.condition, battleReport, {
+      playerUnitCount: playerUnits.length,
+      enemyUnitCount: enemyUnits.length,
+    });
+    completed = baseEval.won && conditionMet;
+  }
+
+  const progressRow = await findProgress(exec, playerId, mode, stage.id);
+  const firstKey = wp11ClaimKey('first', stage.id);
+  let firstClear = false;
+  const rewards: Reward[] = [];
+  if (completed) {
+    const alreadyClaimed = await hasClaim(exec, playerId, mode, firstKey);
+    firstClear = !alreadyClaimed;
+    if (!alreadyClaimed) await insertClaim(exec, playerId, mode, firstKey, now);
+    rewards.push(...wp11SelectRewards(stage, firstClear));
+    if (mode === 'sealMonster' && stage.expReward) {
+      const buffStacks = Math.max(0, Math.floor(rt.dailyExtra.buffStacks ?? 0));
+      const expResult = wp11SealMonsterExp(stage.expReward, buffStacks, (section as import('@js/shared').Wp11SealMonsterConfig).buffs);
+      if (expResult.bonusExp > 0) rewards.push({ type: 'HERO_EXP', amount: expResult.bonusExp });
+    }
+  }
+
+  const nextProgress = {
+    cleared: (progressRow?.cleared ?? 0) > 0 || completed,
+    clears: (progressRow?.clears ?? 0) + (completed ? 1 : 0),
+    bestScore: wp11BestScore(progressRow?.bestScore ?? 0, baseEval.damageDealt),
+  };
+  await saveProgress(exec, playerId, mode, stage.id, nextProgress, progressRow, now);
+
+  let bestScoreAfter = Math.max(...rt.progress.map((p) => p.bestScore), 0, baseEval.damageDealt);
+  if (progressRow) bestScoreAfter = Math.max(bestScoreAfter, nextProgress.bestScore);
+  const unlockedMilestoneIds: string[] = [];
+  if (mode === 'dummy') {
+    for (const milestone of (section as Wp11DummyConfig).damageMilestones) {
+      if (bestScoreAfter >= milestone.minDamage) {
+        const mKey = wp11ClaimKey('milestone', milestone.id);
+        if (!(await hasClaim(exec, playerId, mode, mKey))) unlockedMilestoneIds.push(milestone.id);
+      }
+    }
+  }
+
+  await saveDaily(
+    exec,
+    playerId,
+    mode,
+    today,
+    {
+      attemptsUsed: modeStateBefore.dailyUsed + 1,
+      sweepUsed: rt.daily?.sweepUsed ?? 0,
+    },
+    rt.daily,
+    now,
+  );
+
+  if (rewards.length > 0) {
+    await applyRewards(repos, tables, playerId, rewards, now);
+  }
+  const playerState: PlayerStateResponse = await settlePlayerState(repos, tables, playerId, now);
+
+  const rtAfter = await loadRuntime(exec, seed, playerId, mode, today);
+  const names = heroNameMap(tables);
+  return {
+    mode,
+    targetId: stage.id,
+    won: baseEval.won,
+    completed,
+    firstClear,
+    conditionMet,
+    damageDealt: baseEval.damageDealt,
+    turns: baseEval.turns,
+    battleReport,
+    rewards,
+    unlockedMilestoneIds,
+    modeState: buildModeState(mode, playerState.player.level, rtAfter),
+    stage: buildStageView(stage, rtAfter, names),
+    playerState,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 3. 扫荡 / 快速通关                                                          */
+/* -------------------------------------------------------------------------- */
+
+export async function sweepWp11Stages(
+  exec: DbExecutor,
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  mode: Wp11PveMode,
+  toIndex: number | undefined,
+  now: number,
+): Promise<Wp11SweepResponse> {
+  await settlePlayerState(repos, tables, playerId, now);
+  const seed = await loadWp11PveSeed(tables);
+  const section = modeSection(seed, mode);
+  const stages = wp11ModeStages(section);
+  const today = utcDateString(now);
+  const rt = await loadRuntime(exec, seed, playerId, mode, today);
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  requireUnlocked(mode, section, player.level);
+  const before = buildModeState(mode, player.level, rt);
+
+  const check = wp11CheckSweep({
+    tower: section.tower,
+    maxCleared: before.maxCleared,
+    sweepUsed: before.sweepUsed,
+    sweepLimit: before.sweepLimit,
+    ...(toIndex !== undefined ? { toIndex } : {}),
+  });
+  if (!check.ok) {
+    switch (check.reason) {
+      case 'SWEEP_DISABLED':
+        throw appError('CONFLICT', `${wp11ModeLabelFor(mode)}不支持扫荡`);
+      case 'SWEEP_LIMIT':
+        throw appError('CONFLICT', `今日 ${wp11ModeLabelFor(mode)} 扫荡次数已用完`, {
+          used: before.sweepUsed,
+          limit: before.sweepLimit,
+        });
+      case 'NO_CLEAR':
+        throw appError('PREREQUISITE_NOT_MET', `请先通关至少 1 层后再扫荡 ${wp11ModeLabelFor(mode)}`);
+      case 'LOCKED':
+      default:
+        throw appError('STAGE_LOCKED', `目标超出已通关进度（最高 ${before.maxCleared} 层）`, {
+          maxCleared: before.maxCleared,
+          toIndex,
+        });
+    }
+  }
+
+  await consumeStamina(repos, playerId, section.sweepStaminaCost, now);
+  const swept = stages.slice(0, check.targetIndex);
+  const rewards = wp11SweepRewards(swept);
+  await saveDaily(
+    exec,
+    playerId,
+    mode,
+    today,
+    {
+      attemptsUsed: before.dailyUsed,
+      sweepUsed: before.sweepUsed + 1,
+    },
+    rt.daily,
+    now,
+  );
+  if (rewards.length > 0) {
+    await applyRewards(repos, tables, playerId, rewards, now);
+  }
+  const playerState = await settlePlayerState(repos, tables, playerId, now);
+  const rtAfter = await loadRuntime(exec, seed, playerId, mode, today);
+  return {
+    mode,
+    sweptIds: swept.map((stage) => stage.id),
+    rewards,
+    modeState: buildModeState(mode, playerState.player.level, rtAfter),
+    playerState,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4. 领奖：木人巷里程碑 / 八卦塔宝箱                                           */
+/* -------------------------------------------------------------------------- */
+
+export async function claimWp11Reward(
+  exec: DbExecutor,
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  mode: Wp11PveMode,
+  claimKey: string,
+  now: number,
+  rollSeed: number,
+): Promise<Wp11ClaimResponse> {
+  await settlePlayerState(repos, tables, playerId, now);
+  const seed = await loadWp11PveSeed(tables);
+  const section = modeSection(seed, mode);
+  const stages = wp11ModeStages(section);
+  const today = utcDateString(now);
+  const rt = await loadRuntime(exec, seed, playerId, mode, today);
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  requireUnlocked(mode, section, player.level);
+
+  let normalizedKey = claimKey;
+  let rewards: Reward[] = [];
+
+  if (mode === 'dummy' && (claimKey.startsWith('milestone:') || claimKey.startsWith('dummy_milestone_'))) {
+    const milestoneId = claimKey.replace(/^milestone:/, '');
+    const milestone = (section as Wp11DummyConfig).damageMilestones.find((item) => item.id === milestoneId);
+    if (!milestone) throw appError('NOT_FOUND', `未找到木人巷里程碑 ${milestoneId}`);
+    normalizedKey = wp11ClaimKey('milestone', milestone.id);
+    const before = buildModeState(mode, player.level, rt);
+    if (before.bestScore < milestone.minDamage) {
+      throw appError('PREREQUISITE_NOT_MET', `最高伤害 ${before.bestScore} 未达到里程碑要求 ${milestone.minDamage}`, {
+        bestScore: before.bestScore,
+        minDamage: milestone.minDamage,
+      });
+    }
+    if (await hasClaim(exec, playerId, mode, normalizedKey)) {
+      throw appError('CONFLICT', '该里程碑奖励已领取');
+    }
+    await insertClaim(exec, playerId, mode, normalizedKey, now);
+    rewards = milestone.rewards.map((reward) => ({ ...reward }));
+  } else if (mode === 'bagua' && claimKey.startsWith('chest:')) {
+    const stageId = claimKey.slice('chest:'.length);
+    const stage = stages.find((item) => item.id === stageId);
+    if (!stage) throw appError('NOT_FOUND', `未找到八卦塔宝箱关卡 ${stageId}`);
+    if (!stage.chestPool || stage.chestPool.length === 0) {
+      throw appError('NOT_FOUND', `第 ${stage.index} 层没有可抽取的宝箱`);
+    }
+    const progress = rt.progress.find((item) => item.targetKey === stage.id);
+    if (!progress || progress.cleared <= 0) {
+      throw appError('STAGE_LOCKED', `请先通关第 ${stage.index} 层再开启宝箱`);
+    }
+    normalizedKey = wp11ClaimKey('chest', stage.id);
+    if (await hasClaim(exec, playerId, mode, normalizedKey)) {
+      throw appError('CONFLICT', '该层宝箱奖励已领取');
+    }
+    await insertClaim(exec, playerId, mode, normalizedKey, now);
+    const rng = createSeededRng(rollSeed >>> 0);
+    const picked = wp11WeightedPick(stage.chestPool, rng.next());
+    if (!picked) throw appError('INTERNAL_ERROR', '宝箱抽奖池为空');
+    rewards = [{ ...picked.reward }];
+  } else {
+    throw appError('NOT_FOUND', `未找到可领取奖励 ${claimKey}`);
+  }
+
+  if (rewards.length > 0) {
+    await applyRewards(repos, tables, playerId, rewards, now);
+  }
+  const playerState = await settlePlayerState(repos, tables, playerId, now);
+  const rtAfter = await loadRuntime(exec, seed, playerId, mode, today);
+  return {
+    mode,
+    claimKey: normalizedKey,
+    rewards,
+    modeState: buildModeState(mode, playerState.player.level, rtAfter),
+    playerState,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5. 玩法动作：斩妖鼓舞/刷新、八卦塔购买次数                                   */
+/* -------------------------------------------------------------------------- */
+
+export async function applyWp11ModeAction(
+  exec: DbExecutor,
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  mode: Wp11PveMode,
+  action: Wp11ModeAction,
+  now: number,
+): Promise<Wp11ActionResponse> {
+  await settlePlayerState(repos, tables, playerId, now);
+  const seed = await loadWp11PveSeed(tables);
+  const section = modeSection(seed, mode);
+  const today = utcDateString(now);
+  const rt = await loadRuntime(exec, seed, playerId, mode, today);
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  requireUnlocked(mode, section, player.level);
+
+  const extra: Record<string, number> = { ...rt.dailyExtra };
+  let costGold = 0;
+  let applied = false;
+
+  if (mode === 'sealMonster') {
+    const cfg = section as import('@js/shared').Wp11SealMonsterConfig;
+    if (action === 'inspire') {
+      const stacks = Math.max(0, Math.floor(extra.buffStacks ?? 0));
+      if (stacks >= cfg.buffs.length) {
+        throw appError('CONFLICT', '今日鼓舞层数已达上限', { stacks, max: cfg.buffs.length });
+      }
+      costGold = stacks === 0 ? 0 : wp11RefreshGoldCost(stacks, cfg.refreshGolds);
+      await chargeGold(repos, playerId, costGold, now);
+      extra.buffStacks = stacks + 1;
+      applied = true;
+    } else if (action === 'refresh') {
+      const refreshCount = Math.max(0, Math.floor(extra.refreshCount ?? 0));
+      costGold = wp11RefreshGoldCost(refreshCount + 1, cfg.refreshGolds);
+      await chargeGold(repos, playerId, costGold, now);
+      extra.buffStacks = 0;
+      extra.refreshCount = refreshCount + 1;
+      applied = true;
+    } else {
+      throw appError('PREREQUISITE_NOT_MET', '斩妖训练仅支持鼓舞与刷新');
+    }
+  } else if (mode === 'bagua') {
+    const cfg = section as Wp11BaguaConfig;
+    if (action !== 'buy_attempts') {
+      throw appError('PREREQUISITE_NOT_MET', '八卦塔仅支持购买挑战次数');
+    }
+    const purchased = Math.max(0, Math.floor(extra.extraAttempts ?? 0));
+    const quote = wp11BaguaBuyQuote(cfg.challengeTimeBuys, purchased);
+    if (!quote) {
+      throw appError('CONFLICT', '今日购买挑战次数已达上限', { purchased });
+    }
+    costGold = quote.costGold;
+    await chargeGold(repos, playerId, costGold, now);
+    extra.extraAttempts = purchased + 1;
+    applied = true;
+  } else {
+    throw appError('PREREQUISITE_NOT_MET', `${wp11ModeLabelFor(mode)}不支持该操作`);
+  }
+
+  await saveDaily(
+    exec,
+    playerId,
+    mode,
+    today,
+    { attemptsUsed: rt.daily?.attemptsUsed ?? 0, sweepUsed: rt.daily?.sweepUsed ?? 0, extra },
+    rt.daily,
+    now,
+  );
+  const playerState = await settlePlayerState(repos, tables, playerId, now);
+  const rtAfter = await loadRuntime(exec, seed, playerId, mode, today);
+  return {
+    mode,
+    action,
+    applied,
+    costGold,
+    modeState: buildModeState(mode, playerState.player.level, rtAfter),
+    playerState,
+  };
+}

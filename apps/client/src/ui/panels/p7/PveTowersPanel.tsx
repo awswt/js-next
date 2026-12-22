@@ -27,8 +27,9 @@ import {
   RewardLine,
   SecondaryActionButton,
 } from './pve-towers-parts';
+import { Wp11PvePanel } from './Wp11PvePanel';
 
-export type PveTowersTab = 'tower' | 'sealDevil' | 'trials';
+export type PveTowersTab = 'tower' | 'sealDevil' | 'trials' | 'dungeons';
 
 export interface PveTowersPanelProps {
   onLaunchBattle?: (report: BattleReport) => void;
@@ -40,6 +41,7 @@ const TABS: ReadonlyArray<{ key: PveTowersTab; label: string }> = [
   { key: 'tower', label: '通天塔' },
   { key: 'sealDevil', label: '封魔降魔' },
   { key: 'trials', label: '精英试炼' },
+  { key: 'dungeons', label: '高阶副本' },
 ];
 
 const DIFFICULTY_TEXT: Record<'NORMAL' | 'ELITE' | 'BOSS', string> = {
@@ -314,7 +316,9 @@ export function PveTowersPanel({
       ? `今日次数 ${towerDailyRemain}/${towerState.dailyChallengesLimit}`
       : tab === 'sealDevil' && sealState
         ? `今日次数 ${sealDailyRemain}/${sealState.challengesLimit}`
-        : `粮草 ${formatNumber(playerStamina)} · 元宝 ${formatNumber(playerGold)}`;
+        : tab === 'dungeons'
+          ? '木人巷 · 镇妖塔 · 试炼塔 · 八卦塔'
+          : `粮草 ${formatNumber(playerStamina)} · 元宝 ${formatNumber(playerGold)}`;
 
   return (
     <section
@@ -398,6 +402,7 @@ export function PveTowersPanel({
               : 'relative flex min-h-0 flex-1 overflow-hidden'
           }
         >
+          {tab === 'dungeons' ? <Wp11PvePanel onLaunchBattle={onLaunchBattle} /> : null}
           {/* ============================================================== */}
           {/* 页签 1：通天塔                                                   */}
           {/* ============================================================== */}

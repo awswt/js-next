@@ -29,6 +29,13 @@
       "when": 1797950000000,
       "tag": "0003_p9_sprint5_talents_vip_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797960000000,
+      "tag": "0005_p9_wp11_pve",
+      "breakpoints": true
     }
   ]
 }
