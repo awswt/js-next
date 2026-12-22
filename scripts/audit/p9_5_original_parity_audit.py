@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import pickle
 import sys
+import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Iterable
@@ -28,6 +29,9 @@ RAW_ROOT = WORKSPACE_ROOT / "raw_assets"
 PLAN_PATH = JS_ROOT / "docs" / "P9.5-ORIGINAL-PARITY-PLAN.md"
 PKL_PATH = RAW_ROOT / "_decoded_tables.pkl"
 DBDATA_DLL = RAW_ROOT / "apk_unpacked" / "assets" / "bin" / "Data" / "Managed" / "dbdata.dll"
+FIRSTPASS_DLL = RAW_ROOT / "apk_unpacked" / "assets" / "bin" / "Data" / "Managed" / "Assembly-CSharp-firstpass.dll"
+MAIN_DLL = RAW_ROOT / "apk_unpacked" / "assets" / "bin" / "Data" / "Managed" / "Assembly-CSharp.dll"
+APK_PATH = RAW_ROOT / "apk" / "base.apk"
 
 
 def starts(name: str, prefixes: Iterable[str]) -> bool:
@@ -385,7 +389,7 @@ BUTTON_BUCKETS: dict[int, str] = {
     61: "WP3",
     62: "WP14",
     63: "WP12",
-    64: "WP0",
+    64: "WP11",
     65: "WP8",
     66: "WP9",
     67: "WP14",
@@ -714,6 +718,74 @@ EXPECTED_DB_SCHEMA_ONLY = {
     "tooltip",
 }
 
+FIRSTPASS_REQUIRED = {
+    "AmuletForgeUI",
+    "AmuletForger",
+    "AmuletUp",
+    "ArmyStarRefineUI",
+    "BattleReportInterpreter2",
+    "BattleResultUI",
+    "BetUI",
+    "BonusGetUI",
+    "BonusUI",
+    "BrawlBattleControl2",
+    "BrawlBattleInterpreter",
+    "BuddyFlowerUI",
+    "ChestLotUI",
+    "ChestRoomUI",
+    "ChestTotemBaseUI",
+    "ChestTotemUI",
+    "ChineseNewYearUI",
+    "ChristmasUI",
+    "ConsumeUI",
+    "EightGraphicUI",
+    "EnchantUI",
+    "EventUI",
+    "ExchangeUI",
+    "FameHallUI",
+    "FriendLotteryUI",
+    "GemTrainUI",
+    "GeneralSelectUI",
+    "GraveChooseUI",
+    "InspectUI",
+    "LakeTempleFormationUI",
+    "LakeTempleWishGodUI",
+    "MailUI",
+    "NoticeUI",
+    "OptionUI",
+    "PopupUI",
+    "QuizUI",
+    "RechargeUI",
+    "ReputationUI",
+    "RescueUI",
+    "RescureFormationUI",
+    "RootBase",
+    "RuneComposeUI",
+    "SealDevilGroupUI",
+    "ShareUI",
+    "ShopDiamondUI",
+    "ShopSelectorUI",
+    "ShopUI",
+    "SkyTowerLotteryUI",
+    "SkyTowerUI",
+    "SpecialGetUI",
+    "SpecialItemShopUI",
+    "SpiritAscendCampaignUI",
+    "SpiritBeastUI",
+    "SpiritExchangeUI",
+    "SpiritFairyGatherUI",
+    "SpiritFairyUI",
+    "SpiritRankupUI",
+    "SpiritSkillUpgradeUI",
+    "SpiritUI",
+    "SpiritUI_3",
+    "TechTreeBuycdUI",
+    "TechTreeUI",
+    "TooltipUI",
+    "TreasuryUI",
+    "VipUI",
+}
+
 
 def dbdata_schema_names() -> set[str]:
     try:
@@ -730,6 +802,37 @@ def dbdata_schema_names() -> set[str]:
     return out
 
 
+def firstpass_inventory() -> tuple[int, int, set[str], set[str]]:
+    try:
+        import dnfile  # type: ignore
+    except Exception:  # pragma: no cover - 可选依赖
+        return 0, 0, set()
+    pe = dnfile.dnPE(str(FIRSTPASS_DLL))
+    type_count = len(pe.net.mdtables.TypeDef.rows)
+    all_names = {str(row.TypeName) for row in pe.net.mdtables.TypeDef.rows}
+    ui_names = {
+        str(row.TypeName)
+        for row in pe.net.mdtables.TypeDef.rows
+        if str(row.TypeName).endswith(("UI", "MgrUI", "Draw"))
+    }
+    return type_count, len(ui_names), all_names, ui_names
+
+
+def main_assembly_inventory() -> tuple[int, int]:
+    try:
+        import dnfile  # type: ignore
+    except Exception:  # pragma: no cover - 可选依赖
+        return 0, 0
+    pe = dnfile.dnPE(str(MAIN_DLL))
+    type_count = len(pe.net.mdtables.TypeDef.rows)
+    ui_count = sum(
+        1
+        for row in pe.net.mdtables.TypeDef.rows
+        if str(row.TypeName).endswith(("UI", "MgrUI", "Draw"))
+    )
+    return type_count, ui_count
+
+
 def between(text: str, start: str, end: str) -> str:
     left = text.index(start) + len(start)
     right = text.index(end, left)
@@ -744,6 +847,7 @@ def main() -> int:
     appendix_db = between(plan, "### B", "### C")
     appendix_buttons = between(plan, "### C", "### D")
     appendix_actions = between(plan, "### D", "\n---\n\n## 7.")
+    appendix_firstpass = between(plan, "### E", "\n---\n\n## 7.")
 
     by_table_bucket: dict[str, list[str]] = defaultdict(list)
     for name in sorted(tables):
@@ -783,8 +887,8 @@ def main() -> int:
                 for candidate in (name, f"{name}s", f"{name}es", name.replace("y", "ies"))
             )
         }
-        # 三个容器类、creates 聚合容器与 loader 不承载独立表结构，单独排除。
-        unmatched -= {"templates1", "templates2", "templates3", "creates", "loader"}
+        # 三个模板容器与 creates 聚合容器不承载独立表结构，单独排除。
+        unmatched -= {"templates1", "templates2", "templates3", "creates"}
         expected = EXPECTED_DB_SCHEMA_ONLY | {
             "assault_stronghold_mainchar",
             "battle_wave_unit",
@@ -815,11 +919,64 @@ def main() -> int:
             if name not in appendix_db:
                 errors.append(f"附录 B 未登记 dbdata 差集 schema: {name}")
 
+    firstpass_types, firstpass_ui, firstpass_names, firstpass_ui_names = firstpass_inventory()
+    if firstpass_types:
+        if firstpass_types != 755:
+            errors.append(f"Assembly-CSharp-firstpass TypeDef 数变化: {firstpass_types} != 755")
+        missing_required = sorted(FIRSTPASS_REQUIRED - firstpass_names)
+        if missing_required:
+            errors.append(f"firstpass UI 清单变化，未找到: {missing_required}")
+        nondelegate_ui = {name for name in firstpass_ui_names if not name.startswith("delegate_")}
+        uncovered_ui = nondelegate_ui - FIRSTPASS_REQUIRED - {"Draw", "TooltipDraw", "__BaseUI"}
+        if uncovered_ui:
+            errors.append(f"firstpass 新增未分类 UI: {sorted(uncovered_ui)}")
+        for name in sorted(FIRSTPASS_REQUIRED):
+            if name not in appendix_firstpass:
+                errors.append(f"附录 E 未登记 firstpass 类: {name}")
+
+    main_types, main_ui = main_assembly_inventory()
+    if main_types and (main_types != 761 or main_ui != 250):
+        errors.append(f"主程序集清单变化: types={main_types} ui={main_ui} (期望 761/250)")
+
+    apk_counts = {"entries": 0, "unity3d": 0, "dll": 0, "so": 0}
+    if APK_PATH.exists():
+        with zipfile.ZipFile(APK_PATH) as archive:
+            names = archive.namelist()
+        apk_counts = {
+            "entries": len(names),
+            "unity3d": sum(name.lower().endswith(".unity3d") for name in names),
+            "dll": sum(name.lower().endswith(".dll") for name in names),
+            "so": sum(name.lower().endswith(".so") for name in names),
+        }
+        if apk_counts != {"entries": 3323, "unity3d": 2884, "dll": 22, "so": 10}:
+            errors.append(f"APK 清单变化: {apk_counts}")
+
     for row in actions:
         if f"#{row['id']}" not in appendix_actions:
             errors.append(f"附录 D 缺少 action #{row['id']} {row.get('name')}")
 
-    print(f"tables={len(tables)} buttons={len(buttons)} actions={len(actions)} db_schemas={len(schemas) or 'SKIP'}")
+    slot_names: list[str] = []
+    slot_path = RAW_ROOT / "_table_names.json"
+    if slot_path.exists():
+        import json
+
+        raw_slots = json.loads(slot_path.read_text(encoding="utf-8"))
+        for names in raw_slots.values():
+            slot_names.extend(names)
+        empty_slots = set(slot_names) - set(tables)
+        if len(slot_names) != 571 or len(set(slot_names)) != 571 or len(empty_slots) != 20:
+            errors.append(
+                f"表名槽变化: total={len(slot_names)}, unique={len(set(slot_names))}, "
+                f"empty={len(empty_slots)} (期望 571/571/20)"
+            )
+
+    print(
+        f"tables={len(tables)} empty_schema_slots={len(set(slot_names) - set(tables)) if slot_names else 'SKIP'} "
+        f"buttons={len(buttons)} actions={len(actions)} db_schemas={len(schemas) or 'SKIP'} "
+        f"main_types={main_types or 'SKIP'}/{main_ui or 'SKIP'} "
+        f"firstpass_types={firstpass_types or 'SKIP'}/{firstpass_ui or 'SKIP'} "
+        f"apk_entries={apk_counts['entries'] or 'SKIP'}"
+    )
     print("table buckets:")
     for bucket in ["WP0", "WP1", "WP2", "WP3", "WP4", "WP5", "WP7", "WP8", "WP9", "WP10", "WP11", "WP12", "WP13", "WP14", "WP15", "BASE", "OUT"]:
         print(f"  {bucket:5s} {len(by_table_bucket.get(bucket, [])):3d}")
@@ -830,7 +987,10 @@ def main() -> int:
         for error in errors:
             print(f"  - {error}")
         return 1
-    print("PASS: 551/551 tables, 92/92 buttons, 269/269 actions, dbdata schema delta all accounted for.")
+    print(
+        "PASS: 551/551 payload tables (+20/20 empty schema slots), 92/92 buttons, "
+        "269/269 actions, dbdata delta + firstpass 755 types accounted for."
+    )
     return 0
 
 
