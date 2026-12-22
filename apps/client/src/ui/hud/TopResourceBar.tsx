@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Shield, UserRound } from 'lucide-react';
+import { Mail, Shield, UserRound } from 'lucide-react';
 import { RESOURCE_KEYS, RESOURCE_LABELS } from '@js/shared';
 import type { ResourceKey } from '@js/shared';
 import { getHeroAvatarUrl } from '../../assets/hero-visuals';
@@ -8,6 +8,7 @@ import { useAuthStore } from '../../stores/auth-store';
 import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
+import { useMailStore } from '../../stores/mail-store';
 import { formatCompactNumber, formatNumber } from '../../lib/format';
 import { RESOURCE_ICONS, RESOURCE_TONES } from '../lib/resource-visuals';
 import { FOCUS_RING } from '../lib/styles';
@@ -92,7 +93,13 @@ export function ResourceCell({
   );
 }
 
-export function TopResourceBar({ className = '' }: { className?: string }) {
+export function TopResourceBar({
+  className = '',
+  unreadMailCountOverride,
+}: {
+  className?: string;
+  unreadMailCountOverride?: number;
+}) {
   const player = usePlayerStore((state) => state.snapshot?.player ?? null);
   const playerStatus = usePlayerStore((state) => state.status);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -101,6 +108,9 @@ export function TopResourceBar({ className = '' }: { className?: string }) {
   const openModal = useUiStore((state) => state.openModal);
   const selectedResource = useUiStore((state) => state.resourcePopover);
   const setSelectedResource = useUiStore((state) => state.setResourcePopover);
+  const unreadMailCount = useMailStore((state) => state.unreadCount);
+  const displayedUnreadMailCount = unreadMailCountOverride ?? unreadMailCount;
+  const syncUnreadMail = useMailStore((state) => state.syncUnread);
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   const resourceGroupRef = useRef<HTMLDivElement | null>(null);
@@ -110,6 +120,10 @@ export function TopResourceBar({ className = '' }: { className?: string }) {
   useEffect(() => {
     if (isAuthenticated) void syncGender();
   }, [isAuthenticated, syncGender]);
+
+  useEffect(() => {
+    if (isAuthenticated) void syncUnreadMail();
+  }, [isAuthenticated, syncUnreadMail]);
 
   useEffect(() => {
     setAvatarFailed(false);
@@ -219,39 +233,67 @@ export function TopResourceBar({ className = '' }: { className?: string }) {
       </button>
 
       {/* 顶部合并单条可点资源栏：视觉 32px，按钮热区 ≥44px，点击弹出说明与获取途径 */}
-      <div ref={resourceGroupRef} className="pointer-events-auto relative shrink-0">
-        <div
-          className="game-glass flex h-[32px] items-center divide-x divide-gold-300/20 rounded-md"
-          role="group"
-          aria-label="资源概览"
-        >
-          {RESOURCE_KEYS.map((key) => (
-            <ResourceCell
-              key={key}
-              resourceKey={key}
-              value={player ? player[key] : 0}
-              maxValue={key === 'stamina' ? (player?.maxStamina ?? 0) : undefined}
-              syncing={syncing}
-              active={selectedResource === key}
-              buttonRef={(node) => {
-                cellButtonRefs.current[key] = node;
-              }}
-              onSelect={() => setSelectedResource(selectedResource === key ? null : key)}
-            />
-          ))}
+      <div className="pointer-events-auto flex shrink-0 items-center gap-1">
+        <div ref={resourceGroupRef} className="relative">
+          <div
+            className="game-glass flex h-[32px] items-center divide-x divide-gold-300/20 rounded-md"
+            role="group"
+            aria-label="资源概览"
+          >
+            {RESOURCE_KEYS.map((key) => (
+              <ResourceCell
+                key={key}
+                resourceKey={key}
+                value={player ? player[key] : 0}
+                maxValue={key === 'stamina' ? (player?.maxStamina ?? 0) : undefined}
+                syncing={syncing}
+                active={selectedResource === key}
+                buttonRef={(node) => {
+                  cellButtonRefs.current[key] = node;
+                }}
+                onSelect={() => setSelectedResource(selectedResource === key ? null : key)}
+              />
+            ))}
+          </div>
+
+          <AnimatePresence>
+            {selectedResource ? (
+              <ResourceInfoPopover
+                resourceKey={selectedResource}
+                value={player ? player[selectedResource] : 0}
+                maxValue={selectedResource === 'stamina' ? (player?.maxStamina ?? 0) : undefined}
+                syncing={syncing}
+                onClose={() => setSelectedResource(null)}
+              />
+            ) : null}
+          </AnimatePresence>
         </div>
 
-        <AnimatePresence>
-          {selectedResource ? (
-            <ResourceInfoPopover
-              resourceKey={selectedResource}
-              value={player ? player[selectedResource] : 0}
-              maxValue={selectedResource === 'stamina' ? (player?.maxStamina ?? 0) : undefined}
-              syncing={syncing}
-              onClose={() => setSelectedResource(null)}
-            />
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedResource(null);
+            openModal({ type: 'mail' });
+          }}
+          aria-label={
+            displayedUnreadMailCount > 0
+              ? `打开飞书信箱，${displayedUnreadMailCount} 封未读邮件`
+              : '打开飞书信箱'
+          }
+          title="飞书信箱"
+          data-testid="hud-mail-button"
+          className={`game-glass relative inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-md text-gold-200 transition-[border-color,background-color,transform] duration-150 hover:border-gold-200/70 hover:bg-ink-800/65 active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 ${FOCUS_RING}`}
+        >
+          <Mail size={17} strokeWidth={2} aria-hidden="true" />
+          {displayedUnreadMailCount > 0 ? (
+            <span
+              data-testid="hud-mail-badge"
+              className="tabular absolute -right-1 -top-1 inline-flex min-h-[16px] min-w-[16px] items-center justify-center rounded-full border border-ink-950/70 bg-cinnabar-500 px-1 text-[12px] font-bold leading-none text-white"
+            >
+              {displayedUnreadMailCount > 99 ? '99+' : displayedUnreadMailCount}
+            </span>
           ) : null}
-        </AnimatePresence>
+        </button>
       </div>
     </div>
   );

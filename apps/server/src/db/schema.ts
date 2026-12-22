@@ -78,6 +78,13 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
     pgSchema.playerCampaignConditionResults,
   );
   playerSpiritState = bind(sqliteSchema.playerSpiritState, pgSchema.playerSpiritState);
+  playerQuests = bind(sqliteSchema.playerQuests, pgSchema.playerQuests);
+  playerNewbieQuests = bind(sqliteSchema.playerNewbieQuests, pgSchema.playerNewbieQuests);
+  playerActivityEvents = bind(sqliteSchema.playerActivityEvents, pgSchema.playerActivityEvents);
+  playerActivityClaims = bind(sqliteSchema.playerActivityClaims, pgSchema.playerActivityClaims);
+  playerTitles = bind(sqliteSchema.playerTitles, pgSchema.playerTitles);
+  playerMails = bind(sqliteSchema.playerMails, pgSchema.playerMails);
+  rewardLedger = bind(sqliteSchema.rewardLedger, pgSchema.rewardLedger);
 }
 
 /**
@@ -137,3 +144,10 @@ export let playerSpiritState: typeof sqliteSchema.playerSpiritState = bind(
   sqliteSchema.playerSpiritState,
   pgSchema.playerSpiritState,
 );
+export let playerQuests: typeof sqliteSchema.playerQuests = bind(sqliteSchema.playerQuests, pgSchema.playerQuests);
+export let playerNewbieQuests: typeof sqliteSchema.playerNewbieQuests = bind(sqliteSchema.playerNewbieQuests, pgSchema.playerNewbieQuests);
+export let playerActivityEvents: typeof sqliteSchema.playerActivityEvents = bind(sqliteSchema.playerActivityEvents, pgSchema.playerActivityEvents);
+export let playerActivityClaims: typeof sqliteSchema.playerActivityClaims = bind(sqliteSchema.playerActivityClaims, pgSchema.playerActivityClaims);
+export let playerTitles: typeof sqliteSchema.playerTitles = bind(sqliteSchema.playerTitles, pgSchema.playerTitles);
+export let playerMails: typeof sqliteSchema.playerMails = bind(sqliteSchema.playerMails, pgSchema.playerMails);
+export let rewardLedger: typeof sqliteSchema.rewardLedger = bind(sqliteSchema.rewardLedger, pgSchema.rewardLedger);

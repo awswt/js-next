@@ -18,6 +18,7 @@ import type { CdkRedeemResponse, VipMeResponse } from '@js/shared';
 import { getHeroAvatarUrl } from '../../assets/hero-visuals';
 import { formatNumber } from '../../lib/format';
 import { ApiClientError, cdkApi, vipApi } from '../../net/http';
+import { questsApi } from '../../net/quests-mail-api';
 import { useAuthStore } from '../../stores/auth-store';
 import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
 import { usePlayerStore } from '../../stores/player-store';
@@ -168,6 +169,7 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
     text: string;
   } | null>(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [equippedTitleName, setEquippedTitleName] = useState<string | null>(null);
 
   // CDK 兑换状态
   const [cdkCode, setCdkCode] = useState('');
@@ -176,6 +178,25 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
   const [cdkResult, setCdkResult] = useState<CdkRedeemResponse | null>(null);
   // 同一兑换码重试（例如请求超时）必须复用 requestId，由服务端按幂等键回放。
   const cdkPendingRef = useRef<{ code: string; requestId: string } | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setEquippedTitleName(null);
+      return;
+    }
+    let cancelled = false;
+    void questsApi
+      .titles()
+      .then((result) => {
+        if (!cancelled) setEquippedTitleName(result.equippedTitleName);
+      })
+      .catch(() => {
+        if (!cancelled) setEquippedTitleName(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, sessionPlayerId]);
 
   // 账号、角色或服务器任一变化都是新作用域；旧快照、错误和幂等键绝不能跨作用域展示或复用。
   const scopeKey =
@@ -451,6 +472,14 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
             <span className="rounded-full border border-jade-400/35 bg-jade-500/15 px-2 py-0.5 text-[11px] font-semibold text-jade-200">
               VIP {displayedVipLevel}
             </span>
+            {equippedTitleName ? (
+              <span
+                data-testid="player-hub-equipped-title"
+                className="rounded-full border border-gold-300/45 bg-gold-300/15 px-2 py-0.5 text-[11px] font-semibold text-gold-100"
+              >
+                {equippedTitleName}
+              </span>
+            ) : null}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-3 text-[12px] text-mist-300">
             <span>Lv.{player?.level ?? 1}</span>

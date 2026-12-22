@@ -643,3 +643,158 @@ export const playerSpiritState = pgTable('player_spirit_state', {
   ascendSalaryDate: text('ascend_salary_date'),
   updatedAt: int64('updated_at').notNull(),
 });
+/* -------------------------------------------------------------------------- */
+/* Phase 9.5 WP5/WP6: quests, activity, titles, mail and reward ledger        */
+/* -------------------------------------------------------------------------- */
+
+export const playerQuests = pgTable(
+  'player_quests',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    questId: text('quest_id').notNull(),
+    periodKey: text('period_key').notNull(),
+    progress: int64('progress').notNull().default(0),
+    claimedAt: int64('claimed_at'),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_player_quests_unique').on(t.playerId, t.questId, t.periodKey),
+    index('idx_player_quests_player_period').on(t.playerId, t.periodKey),
+  ],
+);
+
+export const playerNewbieQuests = pgTable(
+  'player_newbie_quests',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    questId: text('quest_id').notNull(),
+    progress: int64('progress').notNull().default(0),
+    claimedAt: int64('claimed_at'),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_player_newbie_quests_unique').on(t.playerId, t.questId),
+    index('idx_player_newbie_quests_player').on(t.playerId, t.updatedAt),
+  ],
+);
+
+export const playerActivityEvents = pgTable(
+  'player_activity_events',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    activityId: int64('activity_id').notNull(),
+    periodKind: text('period_kind').notNull(),
+    periodKey: text('period_key').notNull(),
+    count: int64('count').notNull().default(0),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_player_activity_events_unique').on(
+      t.playerId,
+      t.activityId,
+      t.periodKind,
+      t.periodKey,
+    ),
+    index('idx_player_activity_events_player_period').on(t.playerId, t.periodKind, t.periodKey),
+  ],
+);
+
+export const playerActivityClaims = pgTable(
+  'player_activity_claims',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    claimType: text('claim_type').notNull(),
+    targetId: int64('target_id').notNull(),
+    periodKey: text('period_key').notNull(),
+    scoreSnapshot: int64('score_snapshot').notNull().default(0),
+    rewardsJson: text('rewards_json').notNull(),
+    claimedAt: int64('claimed_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_player_activity_claims_unique').on(
+      t.playerId,
+      t.claimType,
+      t.targetId,
+      t.periodKey,
+    ),
+    index('idx_player_activity_claims_player_period').on(t.playerId, t.periodKey),
+  ],
+);
+
+export const playerTitles = pgTable(
+  'player_titles',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    titleId: int64('title_id').notNull(),
+    claimedAt: int64('claimed_at').notNull(),
+    equippedAt: int64('equipped_at'),
+    isEquipped: boolean('is_equipped').notNull().default(false),
+  },
+  (t) => [
+    uniqueIndex('idx_player_titles_unique').on(t.playerId, t.titleId),
+    index('idx_player_titles_equipped').on(t.playerId, t.isEquipped),
+  ],
+);
+
+export const playerMails = pgTable(
+  'player_mails',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    senderType: text('sender_type').notNull().default('SYSTEM'),
+    senderId: text('sender_id'),
+    senderName: text('sender_name').notNull(),
+    category: text('category').notNull().default('SYSTEM'),
+    title: text('title').notNull(),
+    body: text('body').notNull().default(''),
+    attachmentsJson: text('attachments_json').notNull().default('[]'),
+    isRead: boolean('is_read').notNull().default(false),
+    isClaimed: boolean('is_claimed').notNull().default(false),
+    createdAt: int64('created_at').notNull(),
+    expiresAt: int64('expires_at'),
+    claimedAt: int64('claimed_at'),
+    idempotencyKey: text('idempotency_key'),
+  },
+  (t) => [
+    uniqueIndex('idx_player_mails_idempotency').on(t.playerId, t.idempotencyKey),
+    index('idx_player_mails_player_created').on(t.playerId, t.createdAt),
+    index('idx_player_mails_player_unread').on(t.playerId, t.isRead),
+    index('idx_player_mails_expires').on(t.expiresAt),
+  ],
+);
+
+export const rewardLedger = pgTable(
+  'reward_ledger',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    sourceType: text('source_type').notNull(),
+    sourceId: text('source_id').notNull(),
+    idempotencyKey: text('idempotency_key').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    createdAt: int64('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_reward_ledger_idempotency').on(t.playerId, t.idempotencyKey),
+    index('idx_reward_ledger_player_created').on(t.playerId, t.createdAt),
+  ],
+);

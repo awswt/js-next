@@ -11,7 +11,8 @@ import { createRepositories } from '../db/repositories.js';
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
 import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
-import { getPlayerState, settlePlayerState, utcDateString } from '../services/player-state.js';
+import { settlePlayerState, utcDateString } from '../services/player-state.js';
+import { recordQuestEvent } from '../services/quests.js';
 
 interface QuizOption {
   aid: number;
@@ -179,9 +180,9 @@ export const p7QuizRoutes: FastifyPluginAsync = async (app) => {
     const rewardCopper = correct ? q.rewardCopper : 0;
     const rewardSpirit = correct ? q.rewardSpirit : 0;
 
-    const playerState = correct
-      ? await ctx.db.withTransaction(async (tx) => {
-          const repos = createRepositories(tx);
+    const playerState = await ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      if (correct) {
           const row = await repos.players.findByIdForUpdate(auth.playerId);
           if (!row) throw appError('NOT_FOUND', '玩家不存在');
           await repos.players.update(auth.playerId, {
@@ -189,9 +190,14 @@ export const p7QuizRoutes: FastifyPluginAsync = async (app) => {
             spirit: row.spirit + rewardSpirit,
             updatedAt: now,
           });
-          return settlePlayerState(repos, ctx.tables, auth.playerId, now);
-        })
-      : await getPlayerState(ctx.db, ctx.tables, auth.playerId, now);
+      }
+      await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+        activityId: 12,
+        uiButtonId: 40,
+        now,
+      });
+      return settlePlayerState(repos, ctx.tables, auth.playerId, now);
+    });
 
     return {
       questionId: q.id,

@@ -1,0 +1,5057 @@
+{
+  "schemaVersion": 1,
+  "source": "_decoded_tables.pkl (read-only)",
+  "counts": {
+    "quests": 159,
+    "questTypes": 8,
+    "questRewards": 166,
+    "questConditionTypes": 63,
+    "questRefreshTypes": 12,
+    "questRequireTypes": 3,
+    "newbieQuests": 22,
+    "newbieQuestTypes": 12,
+    "activitys": 24,
+    "activityQuestTemplates": 21,
+    "activityRanks": 4,
+    "activityRewards": 6,
+    "activityRewardRates": 110,
+    "activityTreasures": 6,
+    "achievements": 14
+  },
+  "quests": [
+    {
+      "id": 1,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 26,
+      "condition_param1": 20,
+      "desc_condition": "提升玩家等级到10",
+      "desc_mission": "提升玩家等级到10",
+      "desc_detail": "提升玩家等级到10",
+      "name": "初出茅庐",
+      "req_param1": 2,
+      "req_type": 1,
+      "version": 9
+    },
+    {
+      "id": 2,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 26,
+      "condition_param1": 40,
+      "desc_condition": "提升玩家等级到20",
+      "desc_mission": "提升玩家等级到20",
+      "desc_detail": "提升玩家等级到20",
+      "name": "略有小成",
+      "req_param1": 20,
+      "req_type": 1,
+      "version": 9
+    },
+    {
+      "id": 3,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 29,
+      "desc_condition": "加入任意门派",
+      "desc_mission": "加入任意门派",
+      "desc_detail": "加入任意门派",
+      "name": "拜师学艺",
+      "version": 9
+    },
+    {
+      "id": 4,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 30,
+      "desc_condition": "加入任意国家",
+      "desc_mission": "加入任意国家",
+      "desc_detail": "#c=33ff33#加入任意国家",
+      "name": "定国安邦",
+      "version": 9
+    },
+    {
+      "id": 5,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 31,
+      "desc_condition": "加入任意同盟",
+      "desc_mission": "加入任意同盟",
+      "desc_detail": "#c=33ff33#加入任意同盟",
+      "name": "加入同盟",
+      "version": 9
+    },
+    {
+      "id": 6,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 2,
+      "condition_param1": 2,
+      "desc_condition": "击败放哨小妖",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《废城斩妖》#c=33ff33#地图的#c=ffff33#[放哨小妖]#c=33ff33#。",
+      "name": "英雄平妖1",
+      "req_param1": 2,
+      "req_type": 1,
+      "version": 9
+    },
+    {
+      "id": 7,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 28,
+      "condition_param0": 2,
+      "desc_condition": "以任何方式获得桃木剑",
+      "desc_mission": "以任何方式获得桃木剑",
+      "desc_detail": "#c=33ff33#以任何方式获得桃木剑",
+      "name": "获得兵器",
+      "req_param1": 12,
+      "req_type": 2,
+      "version": 9
+    },
+    {
+      "id": 8,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 2,
+      "condition_param1": 8,
+      "desc_condition": "击败全部队烧抢的妖兵",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《废城斩妖》#c=33ff33#地图中全部#c=ffff33#[烧抢的妖兵]#c=33ff33#。",
+      "name": "英雄平妖2",
+      "req_param1": 2,
+      "req_param2": 2,
+      "req_type": 3,
+      "version": 9
+    },
+    {
+      "id": 9,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 2,
+      "condition_param1": 20,
+      "desc_condition": "击败妖兵头目",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《废城斩妖》#c=33ff33#地图的#c=ffff33#[妖兵头目]#c=33ff33#。",
+      "name": "英雄平妖3",
+      "version": 9
+    },
+    {
+      "id": 10,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 2,
+      "condition_param1": 30,
+      "desc_condition": "击败全部精锐妖兵",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《废城斩妖》#c=33ff33#地图中全部#c=ffff33#[精锐妖兵]#c=33ff33#。",
+      "name": "英雄平妖4",
+      "version": 9
+    },
+    {
+      "id": 11,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 2,
+      "condition_param1": 40,
+      "desc_condition": "击败妖王",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《废城斩妖》#c=33ff33#地图的#c=ffff33#[妖王]#c=33ff33#。",
+      "name": "英雄平妖5",
+      "version": 9
+    },
+    {
+      "id": 12,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 6,
+      "condition_param1": 4,
+      "desc_condition": "击败张凤",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《黄飞虎过五关》#c=33ff33#地图的#c=ffff33#[张凤]#c=33ff33#。",
+      "name": "五关飞虎1",
+      "version": 9
+    },
+    {
+      "id": 13,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 6,
+      "condition_param1": 16,
+      "desc_condition": "击败全部太师追兵",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《黄飞虎过五关》#c=33ff33#地图中全部#c=ffff33#[太师追兵]#c=33ff33#。",
+      "name": "五关飞虎2",
+      "version": 9
+    },
+    {
+      "id": 14,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 6,
+      "condition_param1": 22,
+      "desc_condition": "击败陈桐",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《黄飞虎过五关》#c=33ff33#地图的#c=ffff33#[陈桐]#c=33ff33#。",
+      "name": "五关飞虎3",
+      "version": 9
+    },
+    {
+      "id": 15,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 6,
+      "condition_param1": 28,
+      "desc_condition": "击败陈梧",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《黄飞虎过五关》#c=33ff33#地图的#c=ffff33#[成梧]#c=33ff33#。",
+      "name": "五关飞虎4",
+      "version": 9
+    },
+    {
+      "id": 16,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 6,
+      "condition_param1": 32,
+      "desc_condition": "击败黄滚",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《黄飞虎过五关》#c=33ff33#地图的#c=ffff33#[黄滚]#c=33ff33#。",
+      "name": "五关飞虎5",
+      "version": 9
+    },
+    {
+      "id": 17,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 6,
+      "condition_param1": 40,
+      "desc_condition": "击败韩荣",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《黄飞虎过五关》#c=33ff33#地图的#c=ffff33#[韩荣]#c=33ff33#。",
+      "name": "五关飞虎6",
+      "version": 9
+    },
+    {
+      "id": 18,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 4,
+      "condition_param1": 4,
+      "desc_condition": "击败全部崇城哨探",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《兵伐崇侯虎》#c=33ff33#地图中全部#c=ffff33#[崇城哨探]#c=33ff33#。",
+      "name": "崇城伏虎1",
+      "version": 9
+    },
+    {
+      "id": 19,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 4,
+      "condition_param1": 12,
+      "desc_condition": "击败黄元继",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《兵伐崇侯虎》#c=33ff33#地图的#c=ffff33#[黄元继]#c=33ff33#。",
+      "name": "崇城伏虎2",
+      "version": 9
+    },
+    {
+      "id": 20,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 4,
+      "condition_param1": 24,
+      "desc_condition": "击败梅德",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《兵伐崇侯虎》#c=33ff33#地图的#c=ffff33#[梅德]#c=33ff33#。",
+      "name": "崇城伏虎3",
+      "version": 9
+    },
+    {
+      "id": 21,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 4,
+      "condition_param1": 28,
+      "desc_condition": "击败崇黑虎",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《兵伐崇侯虎》#c=33ff33#地图的#c=ffff33#[崇黑虎]#c=33ff33#。",
+      "name": "崇城伏虎4",
+      "version": 9
+    },
+    {
+      "id": 22,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 4,
+      "condition_param1": 40,
+      "desc_condition": "击败崇侯虎",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《兵伐崇侯虎》#c=33ff33#地图的#c=ffff33#[崇侯虎]#c=33ff33#。",
+      "name": "崇城伏虎5",
+      "version": 9
+    },
+    {
+      "id": 23,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 96,
+      "condition_param1": 8,
+      "desc_condition": "突破青龙营",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《西岐军演》#c=33ff33#地图中全部#c=ffff33#[青龙营]#c=33ff33#部队。",
+      "name": "西岐军演1",
+      "version": 9
+    },
+    {
+      "id": 24,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 96,
+      "condition_param1": 16,
+      "desc_condition": "突破玄武石阵",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《西岐军演》#c=33ff33#地图中全部#c=ffff33#[玄武石阵]#c=33ff33#部队。",
+      "name": "西岐军演2",
+      "version": 9
+    },
+    {
+      "id": 25,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 96,
+      "condition_param1": 24,
+      "desc_condition": "突破白虎营",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《西岐军演》#c=33ff33#地图中全部#c=ffff33#[白虎营]#c=33ff33#部队。",
+      "name": "西岐军演3",
+      "version": 9
+    },
+    {
+      "id": 26,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 96,
+      "condition_param1": 32,
+      "desc_condition": "突破朱雀营",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《西岐军演》#c=33ff33#地图中全部#c=ffff33#[朱雀营]#c=33ff33#部队。",
+      "name": "西岐军演4",
+      "version": 9
+    },
+    {
+      "id": 27,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 96,
+      "condition_param1": 40,
+      "desc_condition": "击败姜子牙",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《西岐军演》#c=33ff33#地图中的#c=ffff33#[姜子牙]#c=33ff33#。",
+      "name": "西岐军演5",
+      "version": 9
+    },
+    {
+      "id": 28,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 14,
+      "condition_param1": 10,
+      "desc_condition": "击败晁田",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《张桂芳伐西岐》#c=33ff33#地图中的#c=ffff33#[晁田]#c=33ff33#。",
+      "name": "西岐之围1",
+      "version": 9
+    },
+    {
+      "id": 29,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 14,
+      "condition_param1": 20,
+      "desc_condition": "击败晁雷",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《张桂芳伐西岐》#c=33ff33#地图中的#c=ffff33#[晁雷]#c=33ff33#。",
+      "name": "西岐之围2",
+      "version": 9
+    },
+    {
+      "id": 30,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 14,
+      "condition_param1": 30,
+      "desc_condition": "击败风林",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《张桂芳伐西岐》#c=33ff33#地图中的#c=ffff33#[风林]#c=33ff33#。",
+      "name": "西岐之围3",
+      "version": 9
+    },
+    {
+      "id": 31,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 26,
+      "condition_param1": 60,
+      "desc_condition": "提升玩家等级到30",
+      "desc_mission": "提升玩家等级到30",
+      "desc_detail": "#c=33ff33#提升玩家等级到30",
+      "name": "再接再厉",
+      "version": 9
+    },
+    {
+      "id": 32,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 26,
+      "condition_param1": 80,
+      "desc_condition": "提升玩家等级到40",
+      "desc_mission": "提升玩家等级到40",
+      "desc_detail": "#c=33ff33#提升玩家等级到40",
+      "name": "出类拔萃",
+      "version": 9
+    },
+    {
+      "id": 33,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 26,
+      "condition_param1": 100,
+      "desc_condition": "提升玩家等级到50",
+      "desc_mission": "提升玩家等级到50",
+      "desc_detail": "#c=33ff33#提升玩家等级到50",
+      "name": "统领众仙",
+      "version": 9
+    },
+    {
+      "id": 34,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 28,
+      "condition_param0": 8,
+      "desc_condition": "获得一把完整的铁齿剑",
+      "desc_mission": "获得2片铁齿剑碎片即可合成一把铁齿剑。",
+      "desc_detail": "#c=33ff33#获得2片铁齿剑碎片即可组成一把铁齿剑。可以从《兵伐崇侯虎》章节中崇侯虎处获得。",
+      "name": "铁齿剑",
+      "version": 9
+    },
+    {
+      "id": 35,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 28,
+      "condition_param0": 76,
+      "desc_condition": "获得一件完整的炼银甲",
+      "desc_mission": "获得2片炼银甲碎片即可合成一件炼银甲。",
+      "desc_detail": "#c=33ff33#获得2片炼银甲碎片即可合成一件炼银甲。可以从《兵伐崇侯虎》章节中崇应彪处获得。",
+      "name": "炼银甲",
+      "version": 9
+    },
+    {
+      "id": 36,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 28,
+      "condition_param0": 16,
+      "desc_condition": "获得一杆完整的乌金枪",
+      "desc_mission": "获得3片乌金枪碎片即可合成一杆乌金枪。",
+      "desc_detail": "#c=33ff33#获得3片乌金枪碎片即可合成一杆乌金枪。可以从《闻太师西征》章节中赵公明处获得。",
+      "name": "乌金枪",
+      "version": 9
+    },
+    {
+      "id": 37,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 28,
+      "condition_param0": 84,
+      "desc_condition": "获得一件完整的乌金战甲",
+      "desc_mission": "获得3片乌金战甲碎片即可合成一件乌金甲。",
+      "desc_detail": "#c=33ff33#获得3片乌金战甲碎片即可合成一件乌金甲。可以从《闻太师西征》章节中陈九公处获得。",
+      "name": "乌金战甲",
+      "version": 9
+    },
+    {
+      "id": 38,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 28,
+      "condition_param0": 24,
+      "desc_condition": "获得一把完整的雷鸣",
+      "desc_mission": "获得4片雷鸣碎片即可合成一把雷鸣。",
+      "desc_detail": "#c=33ff33#获得4片雷鸣碎片即可合成一把雷鸣。可以从《九曲天河阵》章节中闻仲处获得。",
+      "name": "雷鸣",
+      "version": 9
+    },
+    {
+      "id": 39,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 28,
+      "condition_param0": 92,
+      "desc_condition": "获得一件完整的灵火战衣",
+      "desc_mission": "获得4片灵火战衣碎片即可合成一件灵火战衣。",
+      "desc_detail": "#c=33ff33#获得4片灵火战衣碎片即可合成一件灵火战衣。可以从《九曲天河阵》章节中陶荣处获得。",
+      "name": "灵火战衣",
+      "version": 9
+    },
+    {
+      "id": 40,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 40,
+      "desc_condition": "装备武将",
+      "desc_mission": "装备武将",
+      "desc_detail": "装备武将",
+      "name": "装备武将",
+      "version": 9
+    },
+    {
+      "id": 41,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 41,
+      "condition_param0": 20,
+      "condition_param1": 4,
+      "desc_condition": "强化装备",
+      "desc_mission": "强化装备",
+      "desc_detail": "强化装备",
+      "name": "强化装备",
+      "version": 9
+    },
+    {
+      "id": 42,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 44,
+      "condition_param0": 32,
+      "condition_param1": 20,
+      "desc_condition": "升级科技",
+      "desc_mission": "升级科技",
+      "desc_detail": "升级科技",
+      "name": "升级科技",
+      "version": 9
+    },
+    {
+      "id": 43,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 46,
+      "condition_param0": 16,
+      "desc_condition": "得到武将",
+      "desc_mission": "得到武将",
+      "desc_detail": "得到武将",
+      "name": "得到武将",
+      "version": 9
+    },
+    {
+      "id": 44,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 47,
+      "condition_param0": 20,
+      "condition_param1": 90,
+      "desc_condition": "升级建筑",
+      "desc_mission": "升级建筑",
+      "desc_detail": "升级建筑",
+      "name": "升级建筑",
+      "version": 9
+    },
+    {
+      "id": 45,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 52,
+      "condition_param0": 80,
+      "condition_param1": 10,
+      "desc_condition": "主角修炼",
+      "desc_mission": "主角修炼",
+      "desc_detail": "主角修炼",
+      "name": "主角修炼",
+      "version": 9
+    },
+    {
+      "id": 46,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 53,
+      "condition_param1": 20,
+      "desc_condition": "爵位达成",
+      "desc_mission": "爵位达成",
+      "desc_detail": "爵位达成",
+      "name": "爵位达成",
+      "version": 9
+    },
+    {
+      "id": 47,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 42,
+      "condition_param1": 2,
+      "desc_condition": "门派抽奖",
+      "desc_mission": "门派抽奖",
+      "desc_detail": "门派抽奖",
+      "name": "门派抽奖",
+      "version": 9
+    },
+    {
+      "id": 48,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 43,
+      "condition_param1": 2,
+      "desc_condition": "领取俸禄",
+      "desc_mission": "领取俸禄",
+      "desc_detail": "领取俸禄",
+      "name": "领取俸禄",
+      "version": 9
+    },
+    {
+      "id": 49,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 60,
+      "condition_param1": 2,
+      "desc_condition": "发起同盟战",
+      "desc_mission": "发起同盟战",
+      "desc_detail": "发起同盟战",
+      "name": "发起同盟战",
+      "version": 9
+    },
+    {
+      "id": 50,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 61,
+      "condition_param1": 2,
+      "desc_condition": "同盟副本",
+      "desc_mission": "同盟副本",
+      "desc_detail": "同盟副本",
+      "name": "同盟副本",
+      "version": 9
+    },
+    {
+      "id": 51,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 62,
+      "condition_param0": 2,
+      "desc_condition": "初级活跃度",
+      "desc_mission": "初级活跃度",
+      "desc_detail": "初级活跃度",
+      "name": "初级活跃度",
+      "version": 9
+    },
+    {
+      "id": 52,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 65,
+      "condition_param1": 2,
+      "desc_condition": "更换主角兵种",
+      "desc_mission": "更换主角兵种",
+      "desc_detail": "更换主角兵种",
+      "name": "更换主角兵种",
+      "version": 9
+    },
+    {
+      "id": 53,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 45,
+      "condition_param1": 2,
+      "desc_condition": "将领特训",
+      "desc_mission": "将领特训",
+      "desc_detail": "#c=33ff33#特训任意将领，使其获得获得大量经验。",
+      "name": "将领特训",
+      "version": 9
+    },
+    {
+      "id": 54,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 41,
+      "condition_param0": 2,
+      "condition_param1": 20,
+      "desc_condition": "强化武器",
+      "desc_mission": "强化武器",
+      "desc_detail": "#c=33ff33#将桃木剑强化到10级。强化消费钱币，较好的装备需要消费强化石。",
+      "name": "强化武器",
+      "version": 9
+    },
+    {
+      "id": 55,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 41,
+      "condition_param0": 70,
+      "condition_param1": 20,
+      "desc_condition": "强化盔甲",
+      "desc_mission": "强化盔甲",
+      "desc_detail": "#c=33ff33#将木甲强化到10级。强化消费钱币，较好的装备需要消费强化石。",
+      "name": "强化盔甲",
+      "version": 9
+    },
+    {
+      "id": 56,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 47,
+      "condition_param0": 100,
+      "condition_param1": 20,
+      "desc_condition": "主城建设",
+      "desc_mission": "主城建设",
+      "desc_detail": "#c=33ff33#将建筑“封神台”升级至10级。",
+      "name": "主城建设",
+      "version": 9
+    },
+    {
+      "id": 57,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 41,
+      "condition_param0": 12002,
+      "condition_param1": 20,
+      "desc_condition": "英雄武装",
+      "desc_mission": "英雄武装",
+      "desc_detail": "#c=33ff33#将英雄剑强化到10级。",
+      "name": "英雄武装",
+      "version": 9
+    },
+    {
+      "id": 58,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 40,
+      "desc_condition": "武装全军",
+      "desc_mission": "武装全军",
+      "desc_detail": "#c=33ff33#为将领穿上装备。",
+      "name": "武装全军",
+      "version": 9
+    },
+    {
+      "id": 59,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 44,
+      "condition_param0": 32,
+      "condition_param1": 10,
+      "desc_condition": "升级阵法",
+      "desc_mission": "升级阵法",
+      "desc_detail": "#c=33ff33#将天覆阵升级至5级。阵型每升5级增加一个将领出战位。",
+      "name": "升级阵法",
+      "version": 9
+    },
+    {
+      "id": 60,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 50,
+      "condition_param1": 2,
+      "desc_condition": "灵气采集",
+      "desc_mission": "灵气采集",
+      "desc_detail": "#c=33ff33#玩1次灵气采集小游戏，并兑换灵气。",
+      "name": "灵气采集",
+      "version": 9
+    },
+    {
+      "id": 61,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 51,
+      "condition_param1": 2,
+      "desc_condition": "灵气兑换",
+      "desc_mission": "灵气兑换",
+      "desc_detail": "#c=33ff33#进行1次钱币-灵气兑换。",
+      "name": "灵气兑换",
+      "version": 9
+    },
+    {
+      "id": 62,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 48,
+      "condition_param1": 2,
+      "desc_condition": "城市巡查",
+      "desc_mission": "城市巡查",
+      "desc_detail": "#c=33ff33#进行1次巡查，并获得钱币奖励。",
+      "name": "城市巡查",
+      "version": 9
+    },
+    {
+      "id": 63,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 63,
+      "condition_param1": 20,
+      "desc_condition": "挑战无限洞天",
+      "desc_mission": "挑战无限洞天",
+      "desc_detail": "#c=33ff33#进行10次无限洞天的战斗。",
+      "name": "挑战无限洞天",
+      "version": 9
+    },
+    {
+      "id": 64,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 65,
+      "condition_param1": 2,
+      "desc_condition": "主角更换兵种",
+      "desc_mission": "主角更换兵种",
+      "desc_detail": "#c=33ff33#先从门派宝物兑换中获得一个主角兵种。然后在主角界面中更换主角兵种。",
+      "name": "主角更换兵种",
+      "version": 9
+    },
+    {
+      "id": 65,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 42,
+      "condition_param1": 2,
+      "desc_condition": "门派宝物兑换",
+      "desc_mission": "门派宝物兑换",
+      "desc_detail": "#c=33ff33#兑换1次门派宝物。兑换需要消费同盟贡献。同盟声望越高可兑换的宝物等级越高。",
+      "name": "门派宝物兑换",
+      "version": 9
+    },
+    {
+      "id": 66,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 37,
+      "condition_param1": 2,
+      "desc_condition": "参加钱币擂台",
+      "desc_mission": "参加钱币擂台",
+      "desc_detail": "#c=33ff33#参加1次钱币擂台。",
+      "name": "参加钱币擂台",
+      "version": 9
+    },
+    {
+      "id": 67,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 38,
+      "condition_param1": 2,
+      "desc_condition": "参加金币擂台",
+      "desc_mission": "参加金币擂台",
+      "desc_detail": "#c=33ff33#参加1次金币擂台。",
+      "name": "参加金币擂台",
+      "version": 9
+    },
+    {
+      "id": 68,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 32,
+      "condition_param1": 10,
+      "desc_condition": "参加竞技场",
+      "desc_mission": "参加竞技场",
+      "desc_detail": "#c=33ff33#参加5次竞技场对战。",
+      "name": "参加竞技场",
+      "version": 9
+    },
+    {
+      "id": 69,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 62,
+      "condition_param0": 2,
+      "condition_param1": 2,
+      "desc_condition": "活跃奖励一",
+      "desc_mission": "活跃奖励一",
+      "desc_detail": "#c=33ff33#取得10点活跃度，获得第一个活跃度宝箱奖励。",
+      "name": "活跃奖励一",
+      "version": 9
+    },
+    {
+      "id": 70,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 62,
+      "condition_param0": 4,
+      "condition_param1": 2,
+      "desc_condition": "活跃奖励二",
+      "desc_mission": "活跃奖励二",
+      "desc_detail": "#c=33ff33#取得50点活跃度，获得第二个活跃度宝箱奖励。",
+      "name": "活跃奖励二",
+      "version": 9
+    },
+    {
+      "id": 71,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 62,
+      "condition_param0": 6,
+      "condition_param1": 2,
+      "desc_condition": "活跃奖励三",
+      "desc_mission": "活跃奖励三",
+      "desc_detail": "#c=33ff33#取得80点活跃度，获得第三个活跃度宝箱奖励。",
+      "name": "活跃奖励三",
+      "version": 9
+    },
+    {
+      "id": 72,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 62,
+      "condition_param0": 8,
+      "condition_param1": 2,
+      "desc_condition": "活跃奖励四",
+      "desc_mission": "活跃奖励四",
+      "desc_detail": "#c=33ff33#取得100点活跃度，获得第四个活跃度宝箱奖励。",
+      "name": "活跃奖励四",
+      "version": 9
+    },
+    {
+      "id": 73,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 36,
+      "condition_param1": 2,
+      "desc_condition": "洞天幻境",
+      "desc_mission": "洞天幻境",
+      "desc_detail": "#c=33ff33#通关1次任意洞天幻境副本。进入洞天幻境副本需要“洞天幻境门”建筑等级18。",
+      "name": "洞天幻境",
+      "version": 9
+    },
+    {
+      "id": 74,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 33,
+      "condition_param1": 2,
+      "desc_condition": "家园平妖",
+      "desc_mission": "家园平妖",
+      "desc_detail": "#c=33ff33#进入区域地图，消灭1个妖魔。",
+      "name": "家园平妖",
+      "version": 9
+    },
+    {
+      "id": 75,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 52,
+      "condition_param0": 4,
+      "condition_param1": 10,
+      "desc_condition": "修炼精进",
+      "desc_mission": "修炼精进",
+      "desc_detail": "#c=33ff33#将“兵法修炼”升至5级。进入主角界面的修炼页进行修炼。",
+      "name": "修炼精进",
+      "version": 9
+    },
+    {
+      "id": 76,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 60,
+      "condition_param1": 20,
+      "desc_condition": "同盟大战",
+      "desc_mission": "同盟大战",
+      "desc_detail": "#c=33ff33#参加10次同盟战。同盟战需要盟主发起。",
+      "name": "同盟大战",
+      "version": 9
+    },
+    {
+      "id": 77,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 61,
+      "condition_param1": 20,
+      "desc_condition": "同盟副本",
+      "desc_mission": "同盟副本",
+      "desc_detail": "#c=33ff33#参加10次同盟副本战。同盟副本需要盟主发起。",
+      "name": "同盟副本",
+      "version": 9
+    },
+    {
+      "id": 78,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 58,
+      "condition_param1": 2,
+      "desc_condition": "中立资源点",
+      "desc_mission": "中立资源点",
+      "desc_detail": "#c=33ff33#占领1个无人的资源点。",
+      "name": "中立资源点",
+      "version": 9
+    },
+    {
+      "id": 79,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 59,
+      "condition_param1": 2,
+      "desc_condition": "抢夺资源",
+      "desc_mission": "抢夺资源",
+      "desc_detail": "#c=33ff33#抢夺1个有主的资源点，获取他人的资源。",
+      "name": "抢夺资源",
+      "version": 9
+    },
+    {
+      "id": 80,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 36,
+      "condition_param1": 40,
+      "desc_condition": "幻境大师",
+      "desc_mission": "幻境大师",
+      "desc_detail": "#c=33ff33#通关20次洞天幻境副本。",
+      "name": "幻境大师",
+      "version": 9
+    },
+    {
+      "id": 81,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 33,
+      "condition_param1": 40,
+      "desc_condition": "平妖大师",
+      "desc_mission": "平妖大师",
+      "desc_detail": "#c=33ff33#在区域地图中，消灭20个妖魔。",
+      "name": "平妖大师",
+      "version": 9
+    },
+    {
+      "id": 82,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 38,
+      "condition_param1": 40,
+      "desc_condition": "擂台大师",
+      "desc_mission": "擂台大师",
+      "desc_detail": "#c=33ff33#参加20次金币擂台。",
+      "name": "擂台大师",
+      "version": 9
+    },
+    {
+      "id": 83,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 47,
+      "condition_param0": 164,
+      "condition_param1": 40,
+      "desc_condition": "建造集市",
+      "desc_mission": "建造集市",
+      "desc_detail": "#c=33ff33#升级#c=ffff33#[集市]#c=33ff33#到20级。",
+      "name": "开市通商",
+      "version": 9
+    },
+    {
+      "id": 84,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 47,
+      "condition_param0": 170,
+      "condition_param1": 40,
+      "desc_condition": "建造园艺",
+      "desc_mission": "建造园艺",
+      "desc_detail": "#c=33ff33#升级#c=ffff33#[园艺]#c=33ff33#到20级。",
+      "name": "欣欣向荣",
+      "version": 9
+    },
+    {
+      "id": 85,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 44,
+      "condition_param0": 24,
+      "condition_param1": 2,
+      "desc_condition": "升级兵法科技",
+      "desc_mission": "升级兵法科技",
+      "desc_detail": "#c=33ff33#升级1级#c=ffff33#[兵法]#c=33ff33#科技。",
+      "name": "熟读兵法",
+      "version": 9
+    },
+    {
+      "id": 86,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 47,
+      "condition_param0": 166,
+      "condition_param1": 40,
+      "desc_condition": "建造日用品商铺",
+      "desc_mission": "建造日用品商铺",
+      "desc_detail": "#c=33ff33#升级#c=ffff33#[日用品商铺]#c=33ff33#到20级。",
+      "name": "安居乐业",
+      "version": 9
+    },
+    {
+      "id": 87,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 44,
+      "condition_param0": 74,
+      "condition_param1": 2,
+      "desc_condition": "升级读书百卷科技",
+      "desc_mission": "升级读书百卷科技",
+      "desc_detail": "#c=33ff33#升级1级#c=ffff33#[读书百卷]#c=33ff33#科技。",
+      "name": "读书百卷",
+      "version": 9
+    },
+    {
+      "id": 88,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 47,
+      "condition_param0": 168,
+      "condition_param1": 40,
+      "desc_condition": "建造奢侈品商铺",
+      "desc_mission": "建造奢侈品商铺",
+      "desc_detail": "#c=33ff33#升级#c=ffff33#[奢侈品商铺]#c=33ff33#到20级。",
+      "name": "珠光宝气",
+      "version": 9
+    },
+    {
+      "id": 89,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 44,
+      "condition_param0": 14,
+      "condition_param1": 2,
+      "desc_condition": "升级盔甲附魔科技",
+      "desc_mission": "升级盔甲附魔科技",
+      "desc_detail": "#c=33ff33#升级1级#c=ffff33#[盔甲附魔]#c=33ff33#科技。",
+      "name": "盔甲附魔",
+      "version": 9
+    },
+    {
+      "id": 90,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 44,
+      "condition_param0": 20,
+      "condition_param1": 2,
+      "desc_condition": "升级结阵训练科技",
+      "desc_mission": "升级结阵训练科技",
+      "desc_detail": "#c=33ff33#升级1级#c=ffff33#[结阵训练]#c=33ff33#科技。",
+      "name": "结阵训练",
+      "version": 9
+    },
+    {
+      "id": 91,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 14,
+      "condition_param1": 40,
+      "desc_condition": "击败张桂芳",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《张桂芳伐西岐》#c=33ff33#地图中的#c=ffff33#[张桂芳]#c=33ff33#。",
+      "name": "西岐之围4",
+      "version": 9
+    },
+    {
+      "id": 92,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 100,
+      "condition_param1": 8,
+      "desc_condition": "击败高友乾",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《九龙岛四圣》#c=33ff33#地图中的#c=ffff33#[高友乾]#c=33ff33#。",
+      "name": "四圣狂兽1",
+      "version": 9
+    },
+    {
+      "id": 93,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 100,
+      "condition_param1": 16,
+      "desc_condition": "击败李兴霸",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《九龙岛四圣》#c=33ff33#地图中的#c=ffff33#[李兴霸]#c=33ff33#。",
+      "name": "四圣狂兽2",
+      "version": 9
+    },
+    {
+      "id": 94,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 100,
+      "condition_param1": 24,
+      "desc_condition": "击败杨森",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《九龙岛四圣》#c=33ff33#地图中的#c=ffff33#[杨森]#c=33ff33#。",
+      "name": "四圣狂兽3",
+      "version": 9
+    },
+    {
+      "id": 95,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 100,
+      "condition_param1": 32,
+      "desc_condition": "击败四圣",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《九龙岛四圣》#c=33ff33#地图中的#c=ffff33#[九龙岛四圣]#c=33ff33#。",
+      "name": "四圣狂兽4",
+      "version": 9
+    },
+    {
+      "id": 96,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 100,
+      "condition_param1": 40,
+      "desc_condition": "决战张桂芳",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《九龙岛四圣》#c=33ff33#地图中的#c=ffff33#[张桂芳]#c=33ff33#。",
+      "name": "四圣狂兽5",
+      "version": 9
+    },
+    {
+      "id": 97,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 102,
+      "condition_param1": 8,
+      "desc_condition": "突破鲁雄前军",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《九龙岛四圣》#c=33ff33#地图中全部#c=ffff33#[鲁雄前军]#c=33ff33#部队。",
+      "name": "冰封岐山1",
+      "version": 9
+    },
+    {
+      "id": 98,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 102,
+      "condition_param1": 30,
+      "desc_condition": "突破鲁雄本阵",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《九龙岛四圣》#c=33ff33#地图中的#c=ffff33#[鲁雄本阵]#c=33ff33#。",
+      "name": "冰封岐山2",
+      "version": 9
+    },
+    {
+      "id": 99,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 102,
+      "condition_param1": 40,
+      "desc_condition": "击败鲁雄",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《九龙岛四圣》#c=33ff33#地图中的#c=ffff33#[鲁雄]#c=33ff33#。",
+      "name": "冰封岐山3",
+      "version": 9
+    },
+    {
+      "id": 100,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 16,
+      "condition_param1": 10,
+      "desc_condition": "击败魔礼寿",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《魔家四将西征》#c=33ff33#地图中的#c=ffff33#[魔礼寿]#c=33ff33#。",
+      "name": "魔家四将1",
+      "version": 9
+    },
+    {
+      "id": 101,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 16,
+      "condition_param1": 18,
+      "desc_condition": "击败魔礼海",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《魔家四将西征》#c=33ff33#地图中的#c=ffff33#[魔礼海]#c=33ff33#。",
+      "name": "魔家四将2",
+      "version": 9
+    },
+    {
+      "id": 102,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 16,
+      "condition_param1": 26,
+      "desc_condition": "击败魔力红",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《魔家四将西征》#c=33ff33#地图中的#c=ffff33#[魔礼红]#c=33ff33#。",
+      "name": "魔家四将3",
+      "version": 9
+    },
+    {
+      "id": 103,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 16,
+      "condition_param1": 34,
+      "desc_condition": "击败魔礼青",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《魔家四将西征》#c=33ff33#地图中的#c=ffff33#[魔礼青]#c=33ff33#。",
+      "name": "魔家四将4",
+      "version": 9
+    },
+    {
+      "id": 104,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 16,
+      "condition_param1": 40,
+      "desc_condition": "击败魔家四将",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《魔家四将西征》#c=33ff33#地图中的#c=ffff33#[魔家四将]#c=33ff33#。",
+      "name": "魔家四将5",
+      "version": 9
+    },
+    {
+      "id": 105,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 22,
+      "condition_param1": 22,
+      "desc_condition": "击败陶荣",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《闻太师西征》#c=33ff33#地图中的#c=ffff33#[陶荣]#c=33ff33#。",
+      "name": "太师西征1",
+      "version": 9
+    },
+    {
+      "id": 106,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 22,
+      "condition_param1": 28,
+      "desc_condition": "击败辛环",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《闻太师西征》#c=33ff33#地图中的#c=ffff33#[辛环]#c=33ff33#。",
+      "name": "太师西征2",
+      "version": 9
+    },
+    {
+      "id": 107,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 22,
+      "condition_param1": 40,
+      "desc_condition": "击败闻仲",
+      "desc_detail": "#c=33ff33#击败#c=3399ff#《闻太师西征》#c=33ff33#地图中的#c=ffff33#[闻仲]#c=33ff33#。",
+      "name": "太师西征3",
+      "version": 9
+    },
+    {
+      "id": 1001,
+      "idquest_type": 2,
+      "refresh_type": 2,
+      "condition_type": 27,
+      "condition_param1": 2,
+      "condition_param2": 2,
+      "desc_condition": "进行1次剧情地图征战并击败敌人",
+      "desc_mission": "进行1次剧情地图征战，并成功击败敌人",
+      "desc_detail": "进行1次剧情地图征战，并成功击败敌人",
+      "name": "征战四方",
+      "version": 9
+    },
+    {
+      "id": 1002,
+      "idquest_type": 2,
+      "refresh_type": 2,
+      "condition_type": 34,
+      "condition_param1": 6,
+      "desc_condition": "进行3次攻城战",
+      "desc_mission": "进行3次攻城战",
+      "desc_detail": "进行3次攻城战",
+      "name": "攻城拔寨",
+      "version": 9
+    },
+    {
+      "id": 1003,
+      "idquest_type": 2,
+      "refresh_type": 2,
+      "condition_type": 34,
+      "condition_param1": 20,
+      "desc_condition": "进行10次攻城战",
+      "desc_mission": "进行10次攻城战",
+      "desc_detail": "进行10次攻城战",
+      "name": "烽火连城",
+      "version": 9
+    },
+    {
+      "id": 1004,
+      "idquest_type": 2,
+      "refresh_type": 2,
+      "condition_type": 58,
+      "condition_param1": 2,
+      "desc_condition": "进入资源区域抢占1个资源点",
+      "desc_mission": "进入中立资源区域，抢占1个资源点",
+      "desc_detail": "进入中立资源区域，抢占1个资源点",
+      "name": "资源抢占",
+      "version": 9
+    },
+    {
+      "id": 1005,
+      "idquest_type": 2,
+      "refresh_type": 2,
+      "condition_type": 36,
+      "condition_param1": 2,
+      "condition_param2": 2,
+      "desc_condition": "通关1次任意洞天副本",
+      "desc_mission": "通关1次任意洞天副本",
+      "desc_detail": "通关1次任意洞天副本",
+      "name": "洞天试炼",
+      "version": 9
+    },
+    {
+      "id": 1006,
+      "idquest_type": 2,
+      "refresh_type": 2,
+      "condition_type": 32,
+      "condition_param1": 2,
+      "condition_param2": 2,
+      "desc_condition": "在比武大会中胜出1场",
+      "desc_mission": "在比武大会中胜出1场",
+      "desc_detail": "在比武大会中胜出1场",
+      "name": "以武会友",
+      "version": 9
+    },
+    {
+      "id": 1007,
+      "idquest_type": 2,
+      "refresh_type": 2,
+      "condition_type": 38,
+      "condition_param1": 2,
+      "desc_condition": "挑战金币擂台一次",
+      "desc_mission": "挑战金币擂台一次",
+      "desc_detail": "挑战金币擂台一次",
+      "name": "威震天下",
+      "version": 9
+    },
+    {
+      "id": 1008,
+      "idquest_type": 2,
+      "refresh_type": 2,
+      "condition_type": 37,
+      "condition_param1": 2,
+      "desc_condition": "挑战钱币擂台一次",
+      "desc_mission": "挑战钱币擂台一次",
+      "desc_detail": "挑战钱币擂台一次",
+      "name": "擂台挑战",
+      "version": 9
+    },
+    {
+      "id": 1009,
+      "idquest_type": 2,
+      "refresh_type": 2,
+      "condition_type": 33,
+      "condition_param1": 2,
+      "condition_param2": 2,
+      "desc_condition": "在区域地图成功进行1次巡逻",
+      "desc_mission": "在区域地图成功进行1次巡逻",
+      "desc_detail": "在区域地图成功进行1次巡逻",
+      "name": "降妖除魔",
+      "version": 9
+    },
+    {
+      "id": 1010,
+      "idquest_type": 2,
+      "refresh_type": 2,
+      "condition_type": 33,
+      "condition_param1": 6,
+      "condition_param2": 2,
+      "desc_condition": "在区域地图成功进行3次巡逻",
+      "desc_mission": "在区域地图成功进行3次巡逻",
+      "desc_detail": "在区域地图成功进行3次巡逻",
+      "name": "一方平安",
+      "version": 9
+    },
+    {
+      "id": 1011,
+      "idquest_type": 2,
+      "refresh_type": 2,
+      "condition_type": 33,
+      "condition_param1": 12,
+      "condition_param2": 2,
+      "desc_condition": "在区域地图成功进行6次巡逻",
+      "desc_mission": "在区域地图成功进行6次巡逻",
+      "desc_detail": "在区域地图成功进行6次巡逻",
+      "name": "天下太平",
+      "version": 9
+    },
+    {
+      "id": 1012,
+      "idquest_type": 2,
+      "refresh_type": 2,
+      "condition_type": 38,
+      "condition_param1": 4,
+      "desc_condition": "挑战金币擂台2次",
+      "desc_mission": "挑战金币擂台2次",
+      "desc_detail": "挑战金币擂台2次",
+      "name": "威震天下（二）",
+      "version": 9
+    },
+    {
+      "id": 1013,
+      "idquest_type": 2,
+      "refresh_type": 2,
+      "condition_type": 38,
+      "condition_param1": 6,
+      "desc_condition": "挑战金币擂台3次",
+      "desc_mission": "挑战金币擂台3次",
+      "desc_detail": "挑战金币擂台3次",
+      "name": "威震天下（三）",
+      "version": 9
+    },
+    {
+      "id": 1014,
+      "idquest_type": 2,
+      "refresh_type": 2,
+      "condition_type": 38,
+      "condition_param1": 10,
+      "desc_condition": "挑战金币擂台5次",
+      "desc_mission": "挑战金币擂台5次",
+      "desc_detail": "挑战金币擂台5次",
+      "name": "威震天下（四）",
+      "version": 9
+    },
+    {
+      "id": 1015,
+      "idquest_type": 2,
+      "refresh_type": 2,
+      "condition_type": 38,
+      "condition_param1": 20,
+      "desc_condition": "挑战金币擂台10次",
+      "desc_mission": "挑战金币擂台10次",
+      "desc_detail": "挑战金币擂台10次",
+      "name": "威震天下（五）",
+      "version": 9
+    },
+    {
+      "id": 2001,
+      "idquest_type": 3,
+      "refresh_type": 4,
+      "condition_type": 2,
+      "condition_param1": 10000,
+      "desc_condition": "向师门捐献5000钱币",
+      "desc_mission": "向师门捐献5000钱币",
+      "desc_detail": "向师门捐献5000钱币",
+      "name": "捐献钱币",
+      "version": 9
+    },
+    {
+      "id": 2002,
+      "idquest_type": 3,
+      "refresh_type": 4,
+      "condition_type": 7,
+      "condition_param1": 10000,
+      "desc_condition": "向师门捐献5000灵气",
+      "desc_mission": "向师门捐献5000灵气",
+      "desc_detail": "向师门捐献5000灵气",
+      "name": "捐献灵气",
+      "version": 9
+    },
+    {
+      "id": 2003,
+      "idquest_type": 3,
+      "refresh_type": 4,
+      "condition_type": 39,
+      "condition_param1": 2000,
+      "desc_condition": "向师门捐献1000历练",
+      "desc_mission": "向师门捐献1000历练",
+      "desc_detail": "向师门捐献1000历练",
+      "name": "捐献历练",
+      "version": 9
+    },
+    {
+      "id": 2004,
+      "idquest_type": 3,
+      "refresh_type": 4,
+      "condition_type": 6,
+      "condition_param1": 2,
+      "desc_condition": "向师门捐献1个珠宝。",
+      "desc_mission": "向师门捐献1个珠宝。珠宝为稀有掉落。",
+      "desc_detail": "向师门捐献1个珠宝。珠宝为稀有掉落。",
+      "name": "捐献珠宝",
+      "version": 9
+    },
+    {
+      "id": 2005,
+      "idquest_type": 3,
+      "refresh_type": 4,
+      "condition_type": 5,
+      "condition_param1": 2,
+      "desc_condition": "向师门捐献1个文物古籍。",
+      "desc_mission": "向师门捐献1个文物古籍。文物古籍可以从洞天副本中获得。",
+      "desc_detail": "向师门捐献1个文物古籍。文物古籍可以从洞天副本中获得。",
+      "name": "捐献古籍",
+      "version": 9
+    },
+    {
+      "id": 2006,
+      "idquest_type": 3,
+      "refresh_type": 4,
+      "condition_type": 39,
+      "condition_param1": 2000,
+      "desc_condition": "用1000历练向师门换取特训符。",
+      "desc_mission": "用1000历练向师门换取特训符。",
+      "desc_detail": "用1000历练向师门换取特训符。",
+      "name": "历练兑换",
+      "version": 9
+    },
+    {
+      "id": 3001,
+      "idquest_type": 5,
+      "refresh_type": 4,
+      "condition_type": 2,
+      "condition_param1": 10000,
+      "desc_condition": "向国家捐献5000钱币",
+      "desc_mission": "向国家捐献5000钱币",
+      "desc_detail": "向国家捐献5000钱币",
+      "name": "进贡钱币",
+      "version": 9
+    },
+    {
+      "id": 3002,
+      "idquest_type": 5,
+      "refresh_type": 4,
+      "condition_type": 7,
+      "condition_param1": 10000,
+      "desc_condition": "向国家捐献5000灵气",
+      "desc_mission": "向国家捐献5000灵气",
+      "desc_detail": "向国家捐献5000灵气",
+      "name": "进贡灵气",
+      "version": 9
+    },
+    {
+      "id": 3003,
+      "idquest_type": 5,
+      "refresh_type": 4,
+      "condition_type": 39,
+      "condition_param1": 2000,
+      "desc_condition": "向国家捐献1000历练",
+      "desc_mission": "向国家捐献1000历练",
+      "desc_detail": "向国家捐献1000历练",
+      "name": "进贡历练",
+      "version": 9
+    },
+    {
+      "id": 3004,
+      "idquest_type": 5,
+      "refresh_type": 4,
+      "condition_type": 6,
+      "condition_param1": 2,
+      "desc_condition": "向国家捐献1个珠宝。",
+      "desc_mission": "向国家捐献1个珠宝。珠宝为稀有掉落。",
+      "desc_detail": "向国家捐献1个珠宝。珠宝为稀有掉落。",
+      "name": "进贡珠宝",
+      "version": 9
+    },
+    {
+      "id": 3005,
+      "idquest_type": 5,
+      "refresh_type": 4,
+      "condition_type": 5,
+      "condition_param1": 2,
+      "desc_condition": "向国家捐献1个文物古籍。",
+      "desc_mission": "向国家捐献1个文物古籍。文物古籍可以从洞天副本中获得。",
+      "desc_detail": "向国家捐献1个文物古籍。文物古籍可以从洞天副本中获得。",
+      "name": "进贡古籍",
+      "version": 9
+    },
+    {
+      "id": 4001,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 26,
+      "condition_param1": 40,
+      "desc_condition": "冲级活动礼包I",
+      "desc_mission": "冲级活动礼包I",
+      "desc_detail": "#c=33ff33#玩家等级达到20级，即可免费获得价值RMB200Y的游戏金币！",
+      "name": "冲级活动礼包I",
+      "version": 9
+    },
+    {
+      "id": 4002,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 26,
+      "condition_param1": 56,
+      "desc_condition": "冲级活动礼包II",
+      "desc_mission": "冲级活动礼包II",
+      "desc_detail": "#c=33ff33#玩家等级达到28级，即可免费获得价值RMB500Y的游戏金币！",
+      "name": "冲级活动礼包II",
+      "version": 9
+    },
+    {
+      "id": 4003,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 26,
+      "condition_param1": 70,
+      "desc_condition": "冲级活动礼包III",
+      "desc_mission": "冲级活动礼包III",
+      "desc_detail": "#c=33ff33#玩家等级达到35级，还可额外获得5000金币！",
+      "name": "冲级活动礼包III",
+      "version": 9
+    },
+    {
+      "id": 5001,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 44,
+      "condition_param0": 32,
+      "condition_param1": 10,
+      "desc_condition": "科技研发",
+      "desc_mission": "desc_mission1",
+      "desc_detail": "将【天覆阵】升至5级。",
+      "name": "科技研发",
+      "desc_pic": "ui_tutorial1",
+      "version": 9
+    },
+    {
+      "id": 5002,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 45,
+      "condition_param1": 2,
+      "desc_condition": "特训将领",
+      "desc_mission": "desc_mission2",
+      "desc_detail": "为将领特训1次。",
+      "name": "特训将领",
+      "desc_pic": "ui_tutorial2",
+      "version": 9
+    },
+    {
+      "id": 5003,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 66,
+      "condition_param0": 2,
+      "desc_condition": "装备强化",
+      "desc_mission": "desc_mission3",
+      "desc_detail": "强化装备1次。",
+      "name": "装备强化",
+      "desc_pic": "ui_tutorial3",
+      "version": 9
+    },
+    {
+      "id": 5004,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 47,
+      "condition_param0": 100,
+      "condition_param1": 4,
+      "desc_condition": "城市建设",
+      "desc_mission": "desc_mission4",
+      "desc_detail": "将【封神台】升至2级。",
+      "name": "城市建设",
+      "desc_pic": "ui_tutorial4",
+      "version": 9
+    },
+    {
+      "id": 5005,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 48,
+      "condition_param1": 2,
+      "desc_condition": "城市巡查",
+      "desc_mission": "desc_mission5",
+      "desc_detail": "进行1次巡查。",
+      "name": "城市巡查",
+      "desc_pic": "ui_tutorial5",
+      "version": 9
+    },
+    {
+      "id": 5006,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 50,
+      "condition_param1": 2,
+      "desc_condition": "灵气采集",
+      "desc_mission": "desc_mission6",
+      "desc_detail": "进行1次灵气采集。",
+      "name": "灵气采集",
+      "desc_pic": "ui_tutorial6",
+      "version": 9
+    },
+    {
+      "id": 5007,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 66,
+      "condition_param0": 2,
+      "desc_condition": "洞天探宝",
+      "desc_mission": "desc_mission7",
+      "desc_detail": "挑战1次洞天探宝。",
+      "name": "洞天探宝",
+      "desc_pic": "ui_tutorial7",
+      "version": 9
+    },
+    {
+      "id": 5008,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 66,
+      "condition_param0": 2,
+      "desc_condition": "无限洞天",
+      "desc_mission": "desc_mission8",
+      "desc_detail": "挑战1次无限洞天。",
+      "name": "无限洞天",
+      "desc_pic": "ui_tutorial8",
+      "version": 9
+    },
+    {
+      "id": 5009,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 32,
+      "condition_param1": 2,
+      "desc_condition": "竞技挑战",
+      "desc_mission": "desc_mission9",
+      "desc_detail": "进行1次竞技挑战。",
+      "name": "竞技挑战",
+      "desc_pic": "ui_tutorial9",
+      "version": 9
+    },
+    {
+      "id": 5010,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 66,
+      "condition_param0": 2,
+      "desc_condition": "排兵布阵",
+      "desc_mission": "desc_mission10",
+      "desc_detail": "把将领配置到阵上。",
+      "name": "排兵布阵",
+      "desc_pic": "ui_tutorial10",
+      "version": 9
+    },
+    {
+      "id": 5011,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 67,
+      "condition_param1": 2,
+      "desc_condition": "将领培养",
+      "desc_mission": "desc_mission11",
+      "desc_detail": "对将领进行1次培养。",
+      "name": "将领培养",
+      "desc_pic": "ui_tutorial11",
+      "version": 9
+    },
+    {
+      "id": 5012,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 40,
+      "desc_condition": "武装起来",
+      "desc_mission": "desc_mission12",
+      "desc_detail": "为将领装备武器。",
+      "name": "武装起来",
+      "desc_pic": "ui_tutorial12",
+      "version": 9
+    },
+    {
+      "id": 5013,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 26,
+      "condition_param1": 12,
+      "desc_condition": "手动升级",
+      "desc_mission": "desc_mission13",
+      "desc_detail": "手动升级主角。",
+      "name": "手动升级",
+      "desc_pic": "ui_tutorial13",
+      "version": 9
+    },
+    {
+      "id": 5014,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 52,
+      "condition_param0": 4,
+      "condition_param1": 2,
+      "desc_condition": "主角修炼",
+      "desc_mission": "desc_mission14",
+      "desc_detail": "将主角的【兵法修炼】提升一级。",
+      "name": "主角修炼",
+      "desc_pic": "ui_tutorial14",
+      "version": 9
+    },
+    {
+      "id": 5015,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 66,
+      "condition_param0": 2,
+      "desc_condition": "门派宝箱",
+      "desc_mission": "desc_mission15",
+      "desc_detail": "兑换1个【门派宝箱】。",
+      "name": "门派宝箱",
+      "desc_pic": "ui_tutorial15",
+      "version": 9
+    },
+    {
+      "id": 5016,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 66,
+      "condition_param0": 2,
+      "desc_condition": "自动探索",
+      "desc_mission": "desc_mission16",
+      "desc_detail": "进行1次自动探索。",
+      "name": "自动探索",
+      "desc_pic": "ui_tutorial16",
+      "version": 9
+    },
+    {
+      "id": 5017,
+      "idquest_type": 7,
+      "refresh_type": 1,
+      "condition_type": 58,
+      "condition_param1": 2,
+      "desc_condition": "资源抢占",
+      "desc_mission": "desc_mission17",
+      "desc_detail": "占领1个资源点。",
+      "name": "资源抢占",
+      "desc_pic": "ui_tutorial17",
+      "version": 9
+    },
+    {
+      "id": 5019,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 140,
+      "condition_param1": 10,
+      "desc_condition": "通关《五丈原诸葛禳星》剧情",
+      "desc_detail": "击败挡在你面前的所有敌人，通关《五丈原诸葛禳星》剧情！",
+      "name": "主线五丈原",
+      "req_param1": 2,
+      "req_type": 1,
+      "version": 68
+    },
+    {
+      "id": 5020,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 114,
+      "condition_param1": 40,
+      "desc_condition": "通关《顾草庐卧龙无踪》剧情",
+      "desc_detail": "横扫盘踞茅庐的曹军，通关《顾草庐卧龙无踪》剧情！",
+      "name": "主线茅庐之战",
+      "req_param1": 140,
+      "req_param2": 10,
+      "req_type": 3,
+      "version": 70
+    },
+    {
+      "id": 5021,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 116,
+      "condition_param1": 40,
+      "desc_condition": "通关《火计失夜战新野》剧情",
+      "desc_detail": "击破新野城中的敌人，通关《火计失夜战新野》！",
+      "name": "主线夜战新野",
+      "req_param1": 114,
+      "req_param2": 40,
+      "req_type": 3,
+      "version": 69
+    },
+    {
+      "id": 5022,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 120,
+      "condition_param1": 40,
+      "desc_condition": "通关《连环计赤壁鏖兵》剧情",
+      "desc_detail": "一鼓作气，战通《连环计赤壁鏖兵》剧情！",
+      "name": "主线赤壁风云",
+      "req_param1": 116,
+      "req_param2": 40,
+      "req_type": 3,
+      "version": 72
+    },
+    {
+      "id": 5023,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 142,
+      "condition_param1": 80,
+      "desc_condition": "通关《小霸王怒斩于吉》剧情",
+      "desc_mission": "通关《小霸王怒斩于吉》剧情",
+      "desc_detail": "通关《小霸王怒斩于吉》剧情",
+      "name": "主线东吴霸王",
+      "req_param1": 120,
+      "req_param2": 40,
+      "req_type": 3,
+      "version": 71
+    },
+    {
+      "id": 5024,
+      "idquest_type": 1,
+      "refresh_type": 1,
+      "condition_type": 3,
+      "condition_param0": 114,
+      "condition_param1": 40,
+      "desc_condition": "击败夏侯惇",
+      "desc_detail": "通关1-20，击败夏侯惇",
+      "name": "主线草庐6",
+      "req_param1": 10038,
+      "req_type": 2,
+      "version": 32
+    }
+  ],
+  "questTypes": [
+    {
+      "id": 1,
+      "name": "主线任务"
+    },
+    {
+      "id": 2,
+      "name": "紧急任务"
+    },
+    {
+      "id": 3,
+      "name": "师门任务"
+    },
+    {
+      "id": 4,
+      "name": "同盟任务"
+    },
+    {
+      "id": 5,
+      "name": "国家任务"
+    },
+    {
+      "id": 6,
+      "name": "活跃度任务"
+    },
+    {
+      "id": 7,
+      "name": "教学任务"
+    },
+    {
+      "id": 8,
+      "name": "支线任务"
+    }
+  ],
+  "questRewards": [
+    {
+      "id": 1,
+      "idquest": 1,
+      "reward_type": 4,
+      "param1": 10000
+    },
+    {
+      "id": 2,
+      "idquest": 2,
+      "reward_type": 4,
+      "param1": 20000
+    },
+    {
+      "id": 3,
+      "idquest": 3,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 4,
+      "idquest": 4,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 5,
+      "idquest": 5,
+      "reward_type": 12,
+      "param1": 40
+    },
+    {
+      "id": 6,
+      "idquest": 6,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 7,
+      "idquest": 7,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 8,
+      "idquest": 8,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 9,
+      "idquest": 9,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 10,
+      "idquest": 10,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 11,
+      "idquest": 11,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 12,
+      "idquest": 12,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 13,
+      "idquest": 13,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 14,
+      "idquest": 14,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 15,
+      "idquest": 15,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 16,
+      "idquest": 16,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 17,
+      "idquest": 17,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 18,
+      "idquest": 18,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 19,
+      "idquest": 19,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 20,
+      "idquest": 20,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 21,
+      "idquest": 21,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 22,
+      "idquest": 22,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 23,
+      "idquest": 23,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 24,
+      "idquest": 24,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 25,
+      "idquest": 25,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 26,
+      "idquest": 26,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 27,
+      "idquest": 27,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 28,
+      "idquest": 28,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 29,
+      "idquest": 29,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 30,
+      "idquest": 30,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 31,
+      "idquest": 31,
+      "reward_type": 4,
+      "param1": 40000
+    },
+    {
+      "id": 32,
+      "idquest": 32,
+      "reward_type": 4,
+      "param1": 60000
+    },
+    {
+      "id": 33,
+      "idquest": 33,
+      "reward_type": 4,
+      "param1": 80000
+    },
+    {
+      "id": 34,
+      "idquest": 34,
+      "reward_type": 9,
+      "param1": 10
+    },
+    {
+      "id": 35,
+      "idquest": 35,
+      "reward_type": 9,
+      "param1": 10
+    },
+    {
+      "id": 36,
+      "idquest": 36,
+      "reward_type": 9,
+      "param1": 20
+    },
+    {
+      "id": 37,
+      "idquest": 37,
+      "reward_type": 9,
+      "param1": 20
+    },
+    {
+      "id": 38,
+      "idquest": 38,
+      "reward_type": 9,
+      "param1": 20
+    },
+    {
+      "id": 39,
+      "idquest": 39,
+      "reward_type": 9,
+      "param1": 20
+    },
+    {
+      "id": 53,
+      "idquest": 53,
+      "reward_type": 10,
+      "param1": 20
+    },
+    {
+      "id": 54,
+      "idquest": 54,
+      "reward_type": 4,
+      "param1": 6000
+    },
+    {
+      "id": 55,
+      "idquest": 55,
+      "reward_type": 4,
+      "param1": 6000
+    },
+    {
+      "id": 56,
+      "idquest": 56,
+      "reward_type": 4,
+      "param1": 6000
+    },
+    {
+      "id": 57,
+      "idquest": 57,
+      "reward_type": 9,
+      "param1": 40
+    },
+    {
+      "id": 58,
+      "idquest": 58,
+      "reward_type": 10,
+      "param1": 10
+    },
+    {
+      "id": 59,
+      "idquest": 59,
+      "reward_type": 6,
+      "param1": 400
+    },
+    {
+      "id": 60,
+      "idquest": 60,
+      "reward_type": 5,
+      "param1": 2000
+    },
+    {
+      "id": 61,
+      "idquest": 61,
+      "reward_type": 4,
+      "param1": 2000
+    },
+    {
+      "id": 62,
+      "idquest": 62,
+      "reward_type": 4,
+      "param1": 2000
+    },
+    {
+      "id": 63,
+      "idquest": 63,
+      "reward_type": 4,
+      "param1": 6000
+    },
+    {
+      "id": 64,
+      "idquest": 64,
+      "reward_type": 6,
+      "param1": 2000
+    },
+    {
+      "id": 65,
+      "idquest": 65,
+      "reward_type": 21,
+      "param1": 600
+    },
+    {
+      "id": 66,
+      "idquest": 66,
+      "reward_type": 4,
+      "param1": 4000
+    },
+    {
+      "id": 67,
+      "idquest": 67,
+      "reward_type": 7,
+      "param1": 20
+    },
+    {
+      "id": 68,
+      "idquest": 68,
+      "reward_type": 21,
+      "param1": 600
+    },
+    {
+      "id": 69,
+      "idquest": 69,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 70,
+      "idquest": 70,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 71,
+      "idquest": 71,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 72,
+      "idquest": 72,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 73,
+      "idquest": 73,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 74,
+      "idquest": 74,
+      "reward_type": 10,
+      "param1": 20
+    },
+    {
+      "id": 75,
+      "idquest": 75,
+      "reward_type": 11,
+      "param1": 6
+    },
+    {
+      "id": 76,
+      "idquest": 76,
+      "reward_type": 12,
+      "param1": 40
+    },
+    {
+      "id": 77,
+      "idquest": 77,
+      "reward_type": 12,
+      "param1": 40
+    },
+    {
+      "id": 78,
+      "idquest": 78,
+      "reward_type": 4,
+      "param1": 6000
+    },
+    {
+      "id": 79,
+      "idquest": 79,
+      "reward_type": 4,
+      "param1": 6000
+    },
+    {
+      "id": 80,
+      "idquest": 80,
+      "reward_type": 3,
+      "param0": 12006,
+      "param1": 8
+    },
+    {
+      "id": 81,
+      "idquest": 81,
+      "reward_type": 3,
+      "param0": 12008,
+      "param1": 8
+    },
+    {
+      "id": 82,
+      "idquest": 82,
+      "reward_type": 3,
+      "param0": 12010,
+      "param1": 8
+    },
+    {
+      "id": 83,
+      "idquest": 83,
+      "reward_type": 4,
+      "param1": 20000
+    },
+    {
+      "id": 84,
+      "idquest": 84,
+      "reward_type": 4,
+      "param1": 20000
+    },
+    {
+      "id": 85,
+      "idquest": 85,
+      "reward_type": 4,
+      "param1": 20000
+    },
+    {
+      "id": 87,
+      "idquest": 87,
+      "reward_type": 4,
+      "param1": 20000
+    },
+    {
+      "id": 88,
+      "idquest": 88,
+      "reward_type": 4,
+      "param1": 20000
+    },
+    {
+      "id": 89,
+      "idquest": 89,
+      "reward_type": 4,
+      "param1": 20000
+    },
+    {
+      "id": 90,
+      "idquest": 90,
+      "reward_type": 4,
+      "param1": 20000
+    },
+    {
+      "id": 91,
+      "idquest": 91,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 92,
+      "idquest": 92,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 93,
+      "idquest": 93,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 94,
+      "idquest": 94,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 95,
+      "idquest": 95,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 96,
+      "idquest": 96,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 97,
+      "idquest": 97,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 98,
+      "idquest": 98,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 99,
+      "idquest": 99,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 100,
+      "idquest": 100,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 101,
+      "idquest": 101,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 102,
+      "idquest": 102,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 103,
+      "idquest": 103,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 104,
+      "idquest": 104,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 105,
+      "idquest": 105,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 106,
+      "idquest": 106,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 107,
+      "idquest": 107,
+      "reward_type": 11,
+      "param1": 4
+    },
+    {
+      "id": 4001,
+      "idquest": 4001,
+      "reward_type": 7,
+      "param1": 4000
+    },
+    {
+      "id": 4002,
+      "idquest": 4002,
+      "reward_type": 7,
+      "param1": 10000
+    },
+    {
+      "id": 4003,
+      "idquest": 4003,
+      "reward_type": 7,
+      "param1": 10000
+    },
+    {
+      "id": 5001,
+      "idquest": 5001,
+      "reward_type": 6,
+      "param1": 4000
+    },
+    {
+      "id": 5002,
+      "idquest": 5002,
+      "reward_type": 10,
+      "param1": 40
+    },
+    {
+      "id": 5003,
+      "idquest": 5003,
+      "reward_type": 9,
+      "param1": 40
+    },
+    {
+      "id": 5004,
+      "idquest": 5004,
+      "reward_type": 4,
+      "param1": 20000
+    },
+    {
+      "id": 5005,
+      "idquest": 5005,
+      "reward_type": 4,
+      "param1": 20000
+    },
+    {
+      "id": 5006,
+      "idquest": 5006,
+      "reward_type": 5,
+      "param1": 20000
+    },
+    {
+      "id": 5007,
+      "idquest": 5007,
+      "reward_type": 11,
+      "param1": 10
+    },
+    {
+      "id": 5008,
+      "idquest": 5008,
+      "reward_type": 11,
+      "param1": 10
+    },
+    {
+      "id": 5009,
+      "idquest": 5009,
+      "reward_type": 21,
+      "param1": 2000
+    },
+    {
+      "id": 5010,
+      "idquest": 5010,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 5011,
+      "idquest": 5011,
+      "reward_type": 10,
+      "param1": 40
+    },
+    {
+      "id": 5012,
+      "idquest": 5012,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 5013,
+      "idquest": 5013,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 5014,
+      "idquest": 5014,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 5015,
+      "idquest": 5015,
+      "reward_type": 21,
+      "param1": 2000
+    },
+    {
+      "id": 5016,
+      "idquest": 5016,
+      "reward_type": 8,
+      "param1": 20000
+    },
+    {
+      "id": 5017,
+      "idquest": 5017,
+      "reward_type": 4,
+      "param1": 40000
+    },
+    {
+      "id": 10001,
+      "idquest": 1001,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 10002,
+      "idquest": 1002,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 10003,
+      "idquest": 1003,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 10004,
+      "idquest": 1004,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 10005,
+      "idquest": 1005,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 10006,
+      "idquest": 1005,
+      "reward_type": 9,
+      "param1": 6
+    },
+    {
+      "id": 10008,
+      "idquest": 1006,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 10009,
+      "idquest": 1006,
+      "reward_type": 18,
+      "param1": 200
+    },
+    {
+      "id": 10010,
+      "idquest": 1006,
+      "reward_type": 21,
+      "param1": 200
+    },
+    {
+      "id": 10011,
+      "idquest": 1007,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 10012,
+      "idquest": 1007,
+      "reward_type": 18,
+      "param1": 200
+    },
+    {
+      "id": 10013,
+      "idquest": 1007,
+      "reward_type": 21,
+      "param1": 200
+    },
+    {
+      "id": 10014,
+      "idquest": 1008,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 10015,
+      "idquest": 1008,
+      "reward_type": 18,
+      "param1": 200
+    },
+    {
+      "id": 10016,
+      "idquest": 1008,
+      "reward_type": 21,
+      "param1": 200
+    },
+    {
+      "id": 10017,
+      "idquest": 1009,
+      "reward_type": 12,
+      "param1": 20
+    },
+    {
+      "id": 10018,
+      "idquest": 1010,
+      "reward_type": 12,
+      "param1": 20
+    },
+    {
+      "id": 10019,
+      "idquest": 1011,
+      "reward_type": 12,
+      "param1": 20
+    },
+    {
+      "id": 10020,
+      "idquest": 1012,
+      "reward_type": 12,
+      "param1": 20
+    },
+    {
+      "id": 10021,
+      "idquest": 1013,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 10022,
+      "idquest": 1014,
+      "reward_type": 12,
+      "param1": 20
+    },
+    {
+      "id": 10023,
+      "idquest": 1015,
+      "reward_type": 11,
+      "param1": 2
+    },
+    {
+      "id": 10101,
+      "idquest": 2001,
+      "reward_type": 18,
+      "param1": 100
+    },
+    {
+      "id": 10102,
+      "idquest": 2001,
+      "reward_type": 21,
+      "param1": 100
+    },
+    {
+      "id": 10103,
+      "idquest": 2002,
+      "reward_type": 18,
+      "param1": 100
+    },
+    {
+      "id": 10104,
+      "idquest": 2002,
+      "reward_type": 21,
+      "param1": 100
+    },
+    {
+      "id": 10105,
+      "idquest": 2003,
+      "reward_type": 18,
+      "param1": 100
+    },
+    {
+      "id": 10106,
+      "idquest": 2003,
+      "reward_type": 21,
+      "param1": 100
+    },
+    {
+      "id": 10107,
+      "idquest": 2004,
+      "reward_type": 18,
+      "param1": 200
+    },
+    {
+      "id": 10108,
+      "idquest": 2004,
+      "reward_type": 21,
+      "param1": 200
+    },
+    {
+      "id": 10109,
+      "idquest": 2005,
+      "reward_type": 18,
+      "param1": 200
+    },
+    {
+      "id": 10110,
+      "idquest": 2005,
+      "reward_type": 21,
+      "param1": 200
+    },
+    {
+      "id": 10111,
+      "idquest": 3001,
+      "reward_type": 19,
+      "param1": 200
+    },
+    {
+      "id": 10112,
+      "idquest": 3002,
+      "reward_type": 19,
+      "param1": 200
+    },
+    {
+      "id": 10113,
+      "idquest": 3003,
+      "reward_type": 19,
+      "param1": 200
+    },
+    {
+      "id": 10114,
+      "idquest": 3004,
+      "reward_type": 19,
+      "param1": 600
+    },
+    {
+      "id": 10115,
+      "idquest": 3005,
+      "reward_type": 19,
+      "param1": 600
+    },
+    {
+      "id": 10116,
+      "idquest": 2006,
+      "reward_type": 10,
+      "param1": 2
+    },
+    {
+      "id": 10117,
+      "idquest": 1002,
+      "reward_type": 9,
+      "param1": 6
+    },
+    {
+      "id": 10118,
+      "idquest": 1001,
+      "reward_type": 8,
+      "param1": 2000
+    },
+    {
+      "id": 10119,
+      "idquest": 1005,
+      "reward_type": 8,
+      "param1": 2000
+    },
+    {
+      "id": 10120,
+      "idquest": 1002,
+      "reward_type": 8,
+      "param1": 2000
+    },
+    {
+      "id": 10121,
+      "idquest": 1003,
+      "reward_type": 8,
+      "param1": 2000
+    },
+    {
+      "id": 10122,
+      "idquest": 1004,
+      "reward_type": 8,
+      "param1": 2000
+    },
+    {
+      "id": 10128,
+      "idquest": 86,
+      "reward_type": 4,
+      "param1": 20000
+    },
+    {
+      "id": 10186,
+      "idquest": 5024,
+      "reward_type": 4,
+      "param1": 2000
+    },
+    {
+      "id": 10261,
+      "idquest": 5019,
+      "reward_type": 4,
+      "param1": 20000
+    },
+    {
+      "id": 10262,
+      "idquest": 5021,
+      "reward_type": 4,
+      "param1": 40000
+    },
+    {
+      "id": 10263,
+      "idquest": 5021,
+      "reward_type": 11,
+      "param1": 20
+    },
+    {
+      "id": 10264,
+      "idquest": 5020,
+      "reward_type": 4,
+      "param1": 40000
+    },
+    {
+      "id": 10265,
+      "idquest": 5020,
+      "reward_type": 11,
+      "param1": 20
+    },
+    {
+      "id": 10266,
+      "idquest": 5023,
+      "reward_type": 4,
+      "param1": 40000
+    },
+    {
+      "id": 10267,
+      "idquest": 5022,
+      "reward_type": 4,
+      "param1": 40000
+    }
+  ],
+  "questConditionTypes": [
+    {
+      "id": 1,
+      "auto_condition": true,
+      "name": "mainchar_levelup"
+    },
+    {
+      "id": 2,
+      "name": "cost_money",
+      "param1_name": "money",
+      "param1_type": "int"
+    },
+    {
+      "id": 3,
+      "auto_condition": true,
+      "name": "campaign_battle_win",
+      "param0_name": "campaign",
+      "param0_type": "int",
+      "param1_name": "troop",
+      "param1_type": "int",
+      "param2_name": "battle_performance",
+      "param2_type": "int"
+    },
+    {
+      "id": 4,
+      "auto_condition": true,
+      "name": "shop_item_buy",
+      "param0_name": "equipment",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 5,
+      "name": "cost_relic",
+      "param1_name": "relic",
+      "param1_type": "int"
+    },
+    {
+      "id": 6,
+      "name": "cost_gem",
+      "param1_name": "gem",
+      "param1_type": "int"
+    },
+    {
+      "id": 7,
+      "name": "cost_mana",
+      "param1_name": "mana",
+      "param1_type": "int"
+    },
+    {
+      "id": 8,
+      "auto_condition": true,
+      "name": "activity_login",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 9,
+      "auto_condition": true,
+      "name": "activity_campaign_win",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "param2_name": "need_win",
+      "param2_type": "bool",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 10,
+      "auto_condition": true,
+      "name": "activity_patrol",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 11,
+      "auto_condition": true,
+      "name": "activity_mana_collect",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 12,
+      "auto_condition": true,
+      "name": "activity_save_neighbor",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 13,
+      "auto_condition": true,
+      "name": "activity_attack_player",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "param2_name": "need_win",
+      "param2_type": "bool",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 14,
+      "auto_condition": true,
+      "name": "activity_arena_battle",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "param2_name": "need_win",
+      "param2_type": "bool",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 15,
+      "auto_condition": true,
+      "name": "activity_area_patrol",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 16,
+      "auto_condition": true,
+      "name": "activity_attack_city",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "param2_name": "need_win",
+      "param2_type": "bool",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 17,
+      "auto_condition": true,
+      "name": "activity_neutral_resource",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "param2_name": "need_win",
+      "param2_type": "bool",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 18,
+      "auto_condition": true,
+      "name": "activity_random_city_event",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 19,
+      "auto_condition": true,
+      "name": "activity_dongtian_clear",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 20,
+      "auto_condition": true,
+      "name": "activity_money_tournament",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "param2_name": "need_win",
+      "param2_type": "bool",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 21,
+      "auto_condition": true,
+      "name": "activity_equipment_enchant",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 22,
+      "auto_condition": true,
+      "name": "activity_gold_patrol",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 23,
+      "auto_condition": true,
+      "name": "activity_gold_training",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 24,
+      "auto_condition": true,
+      "name": "activity_gold_cd_clear",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 25,
+      "auto_condition": true,
+      "name": "activity_gold_tournament",
+      "param0_name": "basescore",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "param2_name": "need_win",
+      "param2_type": "bool",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 26,
+      "name": "mainchar_level",
+      "param1_name": "level",
+      "param1_type": "int"
+    },
+    {
+      "id": 27,
+      "auto_condition": true,
+      "name": "campaign_battle",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "param2_name": "need_win",
+      "param2_type": "bool",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 28,
+      "name": "have_equipment",
+      "param0_name": "equipment_id",
+      "param0_type": "int"
+    },
+    {
+      "id": 29,
+      "name": "join_faction",
+      "param1_name": "faction_side",
+      "param1_type": "int"
+    },
+    {
+      "id": 30,
+      "name": "join_nation",
+      "param1_name": "nation_side",
+      "param1_type": "int"
+    },
+    {
+      "id": 31,
+      "name": "join_alliance",
+      "param1_name": "idguild",
+      "param1_type": "int"
+    },
+    {
+      "id": 32,
+      "auto_condition": true,
+      "name": "arena_battle",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "param2_name": "need_win",
+      "param2_type": "bool",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 33,
+      "auto_condition": true,
+      "name": "area_patrol",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "param2_name": "need_win",
+      "param2_type": "bool",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 34,
+      "auto_condition": true,
+      "name": "attack_city",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "param2_name": "need_win",
+      "param2_type": "bool",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 35,
+      "auto_condition": true,
+      "name": "neutrual_resource",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "param2_name": "need_win",
+      "param2_type": "bool",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 36,
+      "auto_condition": true,
+      "name": "dongtian_clear",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "param2_name": "need_win",
+      "param2_type": "bool",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 37,
+      "auto_condition": true,
+      "name": "money_tournament",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "param2_name": "need_win",
+      "param2_type": "bool",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 38,
+      "auto_condition": true,
+      "name": "gold_tournament",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "param2_name": "need_win",
+      "param2_type": "bool",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 39,
+      "name": "cost_practice",
+      "param1_name": "practice",
+      "param1_type": "int"
+    },
+    {
+      "id": 40,
+      "name": "equip_general"
+    },
+    {
+      "id": 41,
+      "name": "enchant_equipment",
+      "param0_name": "equipment_id",
+      "param0_type": "int",
+      "param1_name": "level",
+      "param1_type": "int"
+    },
+    {
+      "id": 42,
+      "auto_condition": true,
+      "name": "faction_lottery",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 43,
+      "auto_condition": true,
+      "name": "get_salary",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 44,
+      "name": "upgrade_tech",
+      "param0_name": "tech_id",
+      "param0_type": "int",
+      "param1_name": "level",
+      "param1_type": "int"
+    },
+    {
+      "id": 45,
+      "auto_condition": true,
+      "name": "rapid_training",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 46,
+      "name": "grant_general",
+      "param0_name": "general_id",
+      "param0_type": "int"
+    },
+    {
+      "id": 47,
+      "name": "upgrade_building",
+      "param0_name": "building_id",
+      "param0_type": "int",
+      "param1_name": "level",
+      "param1_type": "int"
+    },
+    {
+      "id": 48,
+      "auto_condition": true,
+      "name": "money_patrol",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 49,
+      "auto_condition": true,
+      "name": "gold_patrol",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 50,
+      "auto_condition": true,
+      "name": "mana_collect",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 51,
+      "auto_condition": true,
+      "name": "mana_exchange",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 52,
+      "name": "upgrade_mainchar_tech",
+      "param0_name": "mainchar_tech_id",
+      "param0_type": "int",
+      "param1_name": "level",
+      "param1_type": "int"
+    },
+    {
+      "id": 53,
+      "name": "reach_rank",
+      "param1_name": "rank",
+      "param1_type": "int"
+    },
+    {
+      "id": 58,
+      "auto_condition": true,
+      "name": "occupy_resource",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 59,
+      "auto_condition": true,
+      "name": "raid_resource",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 60,
+      "auto_condition": true,
+      "name": "guild_war_battle",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 61,
+      "auto_condition": true,
+      "name": "guild_raid_battle",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 62,
+      "auto_condition": true,
+      "name": "activity_bonus",
+      "param0_name": "level",
+      "param0_type": "int",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 63,
+      "auto_condition": true,
+      "name": "unlimited_instance",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 64,
+      "auto_condition": true,
+      "name": "bookmark"
+    },
+    {
+      "id": 65,
+      "auto_condition": true,
+      "name": "change_armytype",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    },
+    {
+      "id": 66,
+      "auto_condition": true,
+      "name": "tutorial",
+      "param0_name": "tutorial_id",
+      "param0_type": "int"
+    },
+    {
+      "id": 67,
+      "auto_condition": true,
+      "name": "raise_general",
+      "param1_name": "maxcount",
+      "param1_type": "int",
+      "condition_param_name": "count",
+      "condition_param_type": "int"
+    }
+  ],
+  "questRefreshTypes": [
+    {
+      "id": 1,
+      "idquest_refresh_type": 1,
+      "name": "never_refresh",
+      "refresh_time_type": "now"
+    },
+    {
+      "id": 2,
+      "idquest_refresh_type": 2,
+      "name": "emergency",
+      "refresh_time_type": "hour",
+      "refresh_hour": 16
+    },
+    {
+      "id": 3,
+      "idquest_refresh_type": 2,
+      "name": "emergency",
+      "refresh_time_type": "hour",
+      "refresh_hour": 24
+    },
+    {
+      "id": 4,
+      "idquest_refresh_type": 2,
+      "name": "emergency",
+      "refresh_time_type": "hour",
+      "refresh_hour": 34
+    },
+    {
+      "id": 5,
+      "idquest_refresh_type": 3,
+      "name": "daliy",
+      "refresh_time_type": "hour"
+    },
+    {
+      "id": 6,
+      "idquest_refresh_type": 4,
+      "name": "always",
+      "refresh_time_type": "now"
+    },
+    {
+      "id": 7,
+      "idquest_refresh_type": 5,
+      "name": "activity(no_use)",
+      "refresh_time_type": "hour",
+      "refresh_condition": true
+    },
+    {
+      "id": 8,
+      "idquest_refresh_type": 6,
+      "name": "weekly",
+      "refresh_time_type": "wday",
+      "refresh_wday": "tuesday"
+    },
+    {
+      "id": 9,
+      "idquest_refresh_type": 7,
+      "name": "monthly(not_supported)",
+      "refresh_time_type": "mday",
+      "refresh_mday": 2
+    },
+    {
+      "id": 10,
+      "idquest_refresh_type": 7,
+      "name": "monthly(not_supported)",
+      "refresh_time_type": "mday",
+      "refresh_mday": 30
+    },
+    {
+      "id": 11,
+      "idquest_refresh_type": 8,
+      "name": "activity",
+      "refresh_time_type": "hour",
+      "refresh_hour": 10
+    },
+    {
+      "id": 13,
+      "idquest_refresh_type": 2,
+      "name": "emergency",
+      "refresh_time_type": "hour",
+      "refresh_hour": 42
+    }
+  ],
+  "questRequireTypes": [
+    {
+      "id": 2,
+      "name": "level",
+      "param1_desc": "req_level"
+    },
+    {
+      "id": 4,
+      "name": "prequest",
+      "param1_desc": "pre_req_idquest"
+    },
+    {
+      "id": 6,
+      "name": "campaign",
+      "param1_desc": "idcampaign",
+      "param2_desc": "idtroop"
+    }
+  ],
+  "newbieQuests": [
+    {
+      "idnewbie_quest": 2,
+      "newbie_quest_type": 1,
+      "param0": 2,
+      "money": 40000,
+      "name": "星斗神力，强化全军",
+      "desc": "击败关卡中的敌人可以获得战魂。使用战魂激活星灵，可使全军能力提升，还可习得全新主角战技。将星灵升级到1级。"
+    },
+    {
+      "idnewbie_quest": 4,
+      "newbie_quest_type": 2,
+      "exp": 200,
+      "money": 40000,
+      "name": "穿上装备，武装将领",
+      "desc": "为主角和将领穿上装备，提升实力。"
+    },
+    {
+      "idnewbie_quest": 6,
+      "newbie_quest_type": 3,
+      "param0": 10,
+      "exp": 200,
+      "money": 40000,
+      "name": "装备强化，提升属性",
+      "desc": "强化主角的武器，使主角的攻击力大幅提升。"
+    },
+    {
+      "idnewbie_quest": 8,
+      "newbie_quest_type": 4,
+      "exp": 10000,
+      "money": 40000,
+      "name": "法宝加身，斗气一贯",
+      "desc": "获得声望后可购买法宝。为主角购买一件法宝，并为主角装备法宝。"
+    },
+    {
+      "idnewbie_quest": 10,
+      "newbie_quest_type": 5,
+      "exp": 10000,
+      "money": 40000,
+      "name": "天地之气，汇聚将魂",
+      "desc": "进行一次聚魂玩法，获得将魂。将魂是用以招募将领的必要资源。"
+    },
+    {
+      "idnewbie_quest": 12,
+      "newbie_quest_type": 6,
+      "exp": 20000,
+      "money": 40000,
+      "name": "招募将领，名士出山",
+      "desc": "继续收集将魂，招募第五名将领。"
+    },
+    {
+      "idnewbie_quest": 14,
+      "newbie_quest_type": 7,
+      "param0": 52,
+      "exp": 10000,
+      "money": 40000,
+      "name": "提升等级至26级",
+      "desc": "将主角等级提升至26级后，方可挑战《小霸王怒斩于吉》关卡。你可以前往“挑战关卡”获得经验值，还可获得装备强化素材。"
+    },
+    {
+      "idnewbie_quest": 16,
+      "newbie_quest_type": 8,
+      "param0": 142,
+      "param1": 40,
+      "exp": 20000,
+      "money": 40000,
+      "name": "击败孙策，强化法宝",
+      "desc": "击败《小霸王怒斩于吉》中的孙策后，开放“天神赐宝”系统，可获取铭石强化法宝。"
+    },
+    {
+      "idnewbie_quest": 18,
+      "newbie_quest_type": 9,
+      "param0": 208,
+      "param1": 2,
+      "exp": 200,
+      "money": 40000,
+      "name": "名将出阵，排兵布阵",
+      "desc": "你已招募了廖化将军。把廖化配置到阵上，出战御敌。廖化擅长防御，放到阵前可抵御敌人猛烈的攻击。"
+    },
+    {
+      "idnewbie_quest": 20,
+      "newbie_quest_type": 7,
+      "param0": 54,
+      "exp": 10000,
+      "money": 40000,
+      "name": "提升等级至27级",
+      "desc": "将主角等级提升至27级后，方可挑战《郭奉孝遗计定策》关卡。你可以前往“挑战关卡”获得经验值，还可获得装备强化素材。"
+    },
+    {
+      "idnewbie_quest": 22,
+      "newbie_quest_type": 7,
+      "param0": 60,
+      "exp": 10000,
+      "money": 40000,
+      "name": "提升等级至30级",
+      "desc": "将主角等级提升至30级后，方可挑战《寻火精深入不毛》关卡。你可以前往“挑战关卡”获得经验值，还可获得装备强化素材。"
+    },
+    {
+      "idnewbie_quest": 24,
+      "newbie_quest_type": 7,
+      "param0": 64,
+      "exp": 10000,
+      "money": 40000,
+      "name": "提升等级至32级",
+      "desc": "将主角等级提升至32级后，方可挑战《落凤坡凤雏中箭》关卡。你可以前往“挑战关卡”获得经验值，还可获得装备强化素材。"
+    },
+    {
+      "idnewbie_quest": 26,
+      "newbie_quest_type": 7,
+      "param0": 70,
+      "exp": 10000,
+      "money": 40000,
+      "name": "提升等级至35级",
+      "desc": "将主角等级提升至35级后，方可挑战《虎牢关猛将混战》关卡。你可以前往“挑战关卡”获得经验值，还可获得装备强化素材。"
+    },
+    {
+      "idnewbie_quest": 28,
+      "newbie_quest_type": 7,
+      "param0": 74,
+      "exp": 10000,
+      "money": 40000,
+      "name": "提升等级至37级",
+      "desc": "将主角等级提升至37级后，方可挑战《除暴凶诛杀董卓》关卡。你可以前往“挑战关卡”获得经验值，还可获得装备强化素材。"
+    },
+    {
+      "idnewbie_quest": 30,
+      "newbie_quest_type": 7,
+      "param0": 80,
+      "exp": 10000,
+      "money": 40000,
+      "name": "更多名将，吕布登场",
+      "desc": "通关《除暴凶诛杀董卓》关卡，且主角等级达到40后，你可以招募更多将领，其中包括三国名将吕布。"
+    },
+    {
+      "idnewbie_quest": 32,
+      "newbie_quest_type": 9,
+      "param0": 44,
+      "param1": 6,
+      "exp": 4000,
+      "money": 40000,
+      "name": "明月登场，援护救场",
+      "desc": "明月已成为可用将领。将明月配置到阵上。明月擅长回复法术，放在我军后方可以为前锋部队恢复兵力。"
+    },
+    {
+      "idnewbie_quest": 34,
+      "newbie_quest_type": 10,
+      "exp": 20,
+      "money": 40000,
+      "name": "空岛现世，建设家园",
+      "desc": "在空岛家园上建造各种建筑。你可以从建筑中定期收获资源，增加经验值和钱币。"
+    },
+    {
+      "idnewbie_quest": 36,
+      "newbie_quest_type": 11,
+      "param0": 132,
+      "exp": 10000,
+      "money": 40000,
+      "name": "通关挑战，实力精进",
+      "desc": "通关精英难度挑战关卡《扬威名张辽止啼》。"
+    },
+    {
+      "idnewbie_quest": 38,
+      "newbie_quest_type": 9,
+      "param0": 210,
+      "param1": 8,
+      "exp": 10000,
+      "money": 40000,
+      "name": "飞矢穿心，关平登场",
+      "desc": "关平已成为可用将领。将关平配置到阵上。关平是弓箭部队，可直接攻击后排敌人，是歼灭敌人法师的利器。"
+    },
+    {
+      "idnewbie_quest": 40,
+      "newbie_quest_type": 12,
+      "exp": 10000,
+      "money": 40000,
+      "name": "装备升阶，实力大增",
+      "desc": "将主角的武器和盔甲升阶。装备升阶可使武器、盔甲的属性大幅上升。通关挑战关卡可获得装备升阶材料。"
+    },
+    {
+      "idnewbie_quest": 42,
+      "newbie_quest_type": 13,
+      "exp": 20,
+      "money": 40000,
+      "name": "空岛现世，采集资源",
+      "desc": "在空岛家园上采集各类资源，地块会在采集后变成空地，为新建筑留有空间。"
+    },
+    {
+      "idnewbie_quest": 44,
+      "newbie_quest_type": 14,
+      "exp": 20,
+      "money": 40000,
+      "name": "建设家园，完善主城",
+      "desc": "在空岛家园上建造各种建筑。你可以从建筑中定期收获资源，增加经验值和钱币。"
+    }
+  ],
+  "newbieQuestTypes": [
+    {
+      "idnewbie_quest_type": 2,
+      "name": "升级星灵",
+      "desc": "将星灵升级到%0级。"
+    },
+    {
+      "idnewbie_quest_type": 4,
+      "name": "装备武器",
+      "desc": "为武将装备一件武器或防具。"
+    },
+    {
+      "idnewbie_quest_type": 6,
+      "name": "升级装备",
+      "desc": "将一件武器或防具升级到%0级"
+    },
+    {
+      "idnewbie_quest_type": 8,
+      "name": "购买法宝，装备法宝",
+      "desc": "购买一件法宝并且装备上。"
+    },
+    {
+      "idnewbie_quest_type": 10,
+      "name": "聚魂学习",
+      "desc": "使用一次聚魂。"
+    },
+    {
+      "idnewbie_quest_type": 12,
+      "name": "招募将领",
+      "desc": "招募第五位将领。"
+    },
+    {
+      "idnewbie_quest_type": 14,
+      "name": "主角升级",
+      "desc": "升级到%0级。"
+    },
+    {
+      "idnewbie_quest_type": 16,
+      "name": "关卡通关",
+      "desc": "通关至%0章%1点。"
+    },
+    {
+      "idnewbie_quest_type": 18,
+      "name": "排兵布阵",
+      "desc": "将廖化放置到阵上，出战御敌。"
+    },
+    {
+      "idnewbie_quest_type": 20,
+      "name": "主城建设",
+      "desc": "在主城建造一座蟠桃园"
+    },
+    {
+      "idnewbie_quest_type": 22,
+      "name": "通关外传",
+      "desc": "通关外传%0"
+    },
+    {
+      "idnewbie_quest_type": 24,
+      "name": "装备升阶",
+      "desc": "使用材料为主角的武器升阶"
+    }
+  ],
+  "activitys": [
+    {
+      "id": 1,
+      "idreward": 1,
+      "id_uibutton": 1,
+      "active": true,
+      "cond_param": 6,
+      "name": "生产物品",
+      "desc": "生产物品",
+      "note": "主城生产物品"
+    },
+    {
+      "id": 2,
+      "idreward": 1,
+      "id_uibutton": 45,
+      "active": true,
+      "cond_param": 2,
+      "name": "领取声望俸禄",
+      "desc": "领取声望俸禄",
+      "note": "领取声望俸禄"
+    },
+    {
+      "id": 3,
+      "idreward": 6,
+      "id_uibutton": 21,
+      "active": true,
+      "cond_param": 2,
+      "name": "领取竞技宝箱",
+      "desc": "领取竞技宝箱",
+      "note": "领取竞技宝箱"
+    },
+    {
+      "id": 4,
+      "idreward": 1,
+      "id_uibutton": 18,
+      "active": true,
+      "cond_param": 2,
+      "name": "招财进宝",
+      "desc": "招财进宝",
+      "note": "消耗金币获得钱币。"
+    },
+    {
+      "id": 5,
+      "idreward": 2,
+      "id_uibutton": 43,
+      "active": true,
+      "cond_param": 4,
+      "name": "聚魂",
+      "desc": "聚魂",
+      "note": "收获将魂"
+    },
+    {
+      "id": 6,
+      "idreward": 2,
+      "id_uibutton": 17,
+      "active": true,
+      "cond_param": 10,
+      "name": "培养灵兽",
+      "desc": "培养灵兽",
+      "note": "培养灵兽"
+    },
+    {
+      "id": 7,
+      "idreward": 2,
+      "id_uibutton": 20,
+      "active": true,
+      "cond_param": 2,
+      "name": "收获铭石",
+      "desc": "收获铭石",
+      "note": "收获铭石"
+    },
+    {
+      "id": 8,
+      "idreward": 2,
+      "id_uibutton": 20,
+      "active": true,
+      "cond_param": 2,
+      "name": "击败天神",
+      "desc": "击败天神",
+      "note": "击败巡游天神"
+    },
+    {
+      "id": 9,
+      "idreward": 3,
+      "id_uibutton": 21,
+      "active": true,
+      "cond_param": 10,
+      "name": "竞技对战",
+      "desc": "竞技对战",
+      "note": "竞技对战"
+    },
+    {
+      "id": 10,
+      "idreward": 4,
+      "id_uibutton": 23,
+      "active": true,
+      "cond_param": 4,
+      "name": "协助好友降妖",
+      "desc": "协助好友降妖",
+      "note": "击败好友城中妖怪"
+    },
+    {
+      "id": 11,
+      "idreward": 3,
+      "id_uibutton": 23,
+      "active": true,
+      "cond_param": 2,
+      "name": "送花献礼",
+      "desc": "送花献礼",
+      "note": "送花后即完成。"
+    },
+    {
+      "id": 12,
+      "idreward": 3,
+      "id_uibutton": 40,
+      "active": true,
+      "cond_param": 2,
+      "name": "参加答题",
+      "desc": "参加答题",
+      "note": "点击“开始答题”。"
+    },
+    {
+      "id": 13,
+      "idreward": 6,
+      "id_uibutton": 41,
+      "active": true,
+      "cond_param": 2,
+      "name": "参加比武大会",
+      "desc": "参加比武大会",
+      "note": "点击“参加”。"
+    },
+    {
+      "id": 14,
+      "idreward": 4,
+      "id_uibutton": 44,
+      "active": true,
+      "cond_param": 20,
+      "name": "名将试炼",
+      "desc": "名将试炼",
+      "note": "通关"
+    },
+    {
+      "id": 15,
+      "idreward": 4,
+      "id_uibutton": 1,
+      "active": true,
+      "cond_param": 2,
+      "name": "主城降妖",
+      "desc": "主城降妖",
+      "note": "击败自己主城内的妖怪"
+    },
+    {
+      "id": 16,
+      "idreward": 2,
+      "id_uibutton": 48,
+      "active": true,
+      "cond_param": 2,
+      "name": "采石",
+      "desc": "采石",
+      "note": "采石"
+    },
+    {
+      "id": 17,
+      "idreward": 2,
+      "id_uibutton": 50,
+      "active": true,
+      "cond_param": 2,
+      "name": "地宫探宝",
+      "desc": "地宫探宝",
+      "note": "地宫探宝"
+    },
+    {
+      "id": 18,
+      "idreward": 5,
+      "id_uibutton": 22,
+      "active": true,
+      "cond_param": 2,
+      "name": "同盟抽奖",
+      "desc": "同盟抽奖",
+      "note": "同盟抽奖"
+    },
+    {
+      "id": 19,
+      "idreward": 5,
+      "id_uibutton": 22,
+      "cond_param": 2,
+      "name": "浇灌仙树",
+      "desc": "浇灌仙树",
+      "note": "浇灌仙树"
+    },
+    {
+      "id": 20,
+      "idreward": 5,
+      "id_uibutton": 22,
+      "active": true,
+      "cond_param": 2,
+      "name": "同盟捐献",
+      "desc": "同盟捐献",
+      "note": "同盟捐献"
+    },
+    {
+      "id": 21,
+      "idreward": 2,
+      "id_uibutton": 57,
+      "active": true,
+      "cond_param": 2,
+      "name": "炼魂",
+      "desc": "炼魂",
+      "note": "炼魂"
+    },
+    {
+      "id": 22,
+      "idreward": 3,
+      "id_uibutton": 54,
+      "active": true,
+      "cond_param": 2,
+      "name": "木人试炼",
+      "desc": "木人试炼",
+      "note": "木人试炼"
+    },
+    {
+      "id": 23,
+      "idreward": 4,
+      "id_uibutton": 60,
+      "active": true,
+      "cond_param": 2,
+      "name": "消灭训练妖魔",
+      "desc": "消灭训练妖魔",
+      "note": "消灭训练妖魔"
+    },
+    {
+      "id": 24,
+      "idreward": 6,
+      "id_uibutton": 1,
+      "active": true,
+      "cond_param": 2,
+      "name": "击败复仇魔王",
+      "desc": "击败复仇魔王",
+      "note": "击败复仇魔王"
+    }
+  ],
+  "activityQuestTemplates": [
+    {
+      "id": 1,
+      "questday_index": 2,
+      "need_clear_times": 10,
+      "award_type": 132,
+      "award_param": 40,
+      "tips": "添加好友",
+      "desc": 30165
+    },
+    {
+      "id": 2,
+      "questday_index": 2,
+      "need_clear_times": 6,
+      "award_type": 10,
+      "award_param": 480,
+      "tips": "击杀主城妖魔",
+      "desc": 30166
+    },
+    {
+      "id": 3,
+      "questday_index": 2,
+      "need_clear_times": 2,
+      "award_type": 12,
+      "award_param": 400,
+      "tips": "升级星灵-青龙5层",
+      "desc": 30167
+    },
+    {
+      "id": 4,
+      "questday_index": 2,
+      "need_clear_times": 2,
+      "award_type": 36,
+      "award_param": 320,
+      "tips": "同盟高级捐献",
+      "desc": 30168
+    },
+    {
+      "id": 5,
+      "questday_index": 2,
+      "need_clear_times": 2,
+      "award_type": 36,
+      "award_param": 200,
+      "tips": "送鲜花99朵",
+      "desc": 30169
+    },
+    {
+      "id": 6,
+      "questday_index": 2,
+      "need_clear_times": 2,
+      "award_type": 16,
+      "award_param": 80000,
+      "tips": "参加比武大会",
+      "desc": 30170
+    },
+    {
+      "id": 7,
+      "questday_index": 4,
+      "need_clear_times": 2,
+      "award_type": 36,
+      "award_param": 200,
+      "tips": "送花99朵",
+      "desc": 30171
+    },
+    {
+      "id": 8,
+      "questday_index": 4,
+      "need_clear_times": 2,
+      "award_type": 36,
+      "award_param": 320,
+      "tips": "同盟高级捐献",
+      "desc": 30172
+    },
+    {
+      "id": 9,
+      "questday_index": 4,
+      "need_clear_times": 2,
+      "award_type": 10,
+      "award_param": 960,
+      "tips": "击杀复仇魔王",
+      "desc": 30173
+    },
+    {
+      "id": 10,
+      "questday_index": 4,
+      "need_clear_times": 2,
+      "award_type": 76,
+      "award_param": 400,
+      "tips": "通关四象封魔-普通白虎",
+      "desc": 30174
+    },
+    {
+      "id": 11,
+      "questday_index": 4,
+      "need_clear_times": 4,
+      "award_type": 8,
+      "award_param": 200000,
+      "tips": "强化两件装备至40级",
+      "desc": 30175
+    },
+    {
+      "id": 12,
+      "questday_index": 4,
+      "need_clear_times": 2,
+      "award_type": 16,
+      "award_param": 160000,
+      "tips": "神将录-明月联军",
+      "desc": 30176
+    },
+    {
+      "id": 13,
+      "questday_index": 6,
+      "need_clear_times": 2,
+      "award_type": 36,
+      "award_param": 200,
+      "tips": "送花99朵",
+      "desc": 30177
+    },
+    {
+      "id": 14,
+      "questday_index": 6,
+      "need_clear_times": 2,
+      "award_type": 36,
+      "award_param": 320,
+      "tips": "同盟高级捐献",
+      "desc": 30178
+    },
+    {
+      "id": 15,
+      "questday_index": 6,
+      "need_clear_times": 2,
+      "award_type": 90,
+      "award_param": 400,
+      "tips": "地宫打通第一关",
+      "desc": 30179
+    },
+    {
+      "id": 16,
+      "questday_index": 6,
+      "need_clear_times": 2,
+      "award_type": 16,
+      "award_param": 240000,
+      "tips": "木人等级突破第二层",
+      "desc": 30180
+    },
+    {
+      "id": 17,
+      "questday_index": 6,
+      "need_clear_times": 2,
+      "award_type": 8,
+      "award_param": 200000,
+      "tips": "挑战-明月3星英雄难度通关",
+      "desc": 30181
+    },
+    {
+      "id": 18,
+      "questday_index": 6,
+      "need_clear_times": 2,
+      "award_type": 74,
+      "award_param": 40,
+      "tips": "寻游25级通关",
+      "desc": 30182
+    },
+    {
+      "id": 19,
+      "questday_index": 2,
+      "need_clear_times": 2,
+      "award_type": 122,
+      "award_param": 200,
+      "tips": "第一批任务全部完成"
+    },
+    {
+      "id": 20,
+      "questday_index": 4,
+      "need_clear_times": 2,
+      "award_type": 122,
+      "award_param": 200,
+      "tips": "第二批任务全部完成"
+    },
+    {
+      "id": 21,
+      "questday_index": 6,
+      "need_clear_times": 2,
+      "award_type": 122,
+      "award_param": 200,
+      "tips": "第三批任务全部完成"
+    }
+  ],
+  "activityRanks": [
+    {
+      "id": 1,
+      "req": 20,
+      "desc": "可获得大量钱币！"
+    },
+    {
+      "id": 2,
+      "req": 100,
+      "desc": "可获得大量金币！"
+    },
+    {
+      "id": 3,
+      "req": 160,
+      "desc": "可获得大量强化石！"
+    },
+    {
+      "id": 4,
+      "req": 200,
+      "desc": "可获得5点体力！"
+    }
+  ],
+  "activityRewards": [
+    {
+      "id": 1,
+      "name": "zhuanqian",
+      "active": true
+    },
+    {
+      "id": 2,
+      "name": "bianqiang",
+      "active": true
+    },
+    {
+      "id": 3,
+      "name": "chengming",
+      "active": true
+    },
+    {
+      "id": 4,
+      "name": "shengji",
+      "active": true
+    },
+    {
+      "id": 5,
+      "name": "ui_tmhd",
+      "active": true
+    },
+    {
+      "id": 6,
+      "name": "ui_dsrw",
+      "active": true
+    }
+  ],
+  "activityRewardRates": [
+    {
+      "id": 1,
+      "rate": 200
+    },
+    {
+      "id": 2,
+      "rate": 200
+    },
+    {
+      "id": 3,
+      "rate": 200
+    },
+    {
+      "id": 4,
+      "rate": 200
+    },
+    {
+      "id": 5,
+      "rate": 200
+    },
+    {
+      "id": 6,
+      "rate": 200
+    },
+    {
+      "id": 7,
+      "rate": 200
+    },
+    {
+      "id": 8,
+      "rate": 200
+    },
+    {
+      "id": 9,
+      "rate": 200
+    },
+    {
+      "id": 10,
+      "rate": 200
+    },
+    {
+      "id": 11,
+      "rate": 200
+    },
+    {
+      "id": 12,
+      "rate": 200
+    },
+    {
+      "id": 13,
+      "rate": 200
+    },
+    {
+      "id": 14,
+      "rate": 200
+    },
+    {
+      "id": 15,
+      "rate": 200
+    },
+    {
+      "id": 16,
+      "rate": 200
+    },
+    {
+      "id": 17,
+      "rate": 200
+    },
+    {
+      "id": 18,
+      "rate": 200
+    },
+    {
+      "id": 19,
+      "rate": 200
+    },
+    {
+      "id": 20,
+      "rate": 200
+    },
+    {
+      "id": 21,
+      "rate": 200
+    },
+    {
+      "id": 22,
+      "rate": 200
+    },
+    {
+      "id": 23,
+      "rate": 200
+    },
+    {
+      "id": 24,
+      "rate": 200
+    },
+    {
+      "id": 25,
+      "rate": 200
+    },
+    {
+      "id": 26,
+      "rate": 200
+    },
+    {
+      "id": 27,
+      "rate": 200
+    },
+    {
+      "id": 28,
+      "rate": 200
+    },
+    {
+      "id": 29,
+      "rate": 200
+    },
+    {
+      "id": 30,
+      "rate": 200
+    },
+    {
+      "id": 31,
+      "rate": 240
+    },
+    {
+      "id": 32,
+      "rate": 240
+    },
+    {
+      "id": 33,
+      "rate": 240
+    },
+    {
+      "id": 34,
+      "rate": 240
+    },
+    {
+      "id": 35,
+      "rate": 240
+    },
+    {
+      "id": 36,
+      "rate": 240
+    },
+    {
+      "id": 37,
+      "rate": 240
+    },
+    {
+      "id": 38,
+      "rate": 240
+    },
+    {
+      "id": 39,
+      "rate": 240
+    },
+    {
+      "id": 40,
+      "rate": 240
+    },
+    {
+      "id": 41,
+      "rate": 280
+    },
+    {
+      "id": 42,
+      "rate": 280
+    },
+    {
+      "id": 43,
+      "rate": 280
+    },
+    {
+      "id": 44,
+      "rate": 280
+    },
+    {
+      "id": 45,
+      "rate": 280
+    },
+    {
+      "id": 46,
+      "rate": 280
+    },
+    {
+      "id": 47,
+      "rate": 280
+    },
+    {
+      "id": 48,
+      "rate": 280
+    },
+    {
+      "id": 49,
+      "rate": 280
+    },
+    {
+      "id": 50,
+      "rate": 280
+    },
+    {
+      "id": 51,
+      "rate": 320
+    },
+    {
+      "id": 52,
+      "rate": 320
+    },
+    {
+      "id": 53,
+      "rate": 320
+    },
+    {
+      "id": 54,
+      "rate": 320
+    },
+    {
+      "id": 55,
+      "rate": 320
+    },
+    {
+      "id": 56,
+      "rate": 320
+    },
+    {
+      "id": 57,
+      "rate": 320
+    },
+    {
+      "id": 58,
+      "rate": 320
+    },
+    {
+      "id": 59,
+      "rate": 320
+    },
+    {
+      "id": 60,
+      "rate": 320
+    },
+    {
+      "id": 61,
+      "rate": 400
+    },
+    {
+      "id": 62,
+      "rate": 400
+    },
+    {
+      "id": 63,
+      "rate": 400
+    },
+    {
+      "id": 64,
+      "rate": 400
+    },
+    {
+      "id": 65,
+      "rate": 400
+    },
+    {
+      "id": 66,
+      "rate": 400
+    },
+    {
+      "id": 67,
+      "rate": 400
+    },
+    {
+      "id": 68,
+      "rate": 400
+    },
+    {
+      "id": 69,
+      "rate": 400
+    },
+    {
+      "id": 70,
+      "rate": 400
+    },
+    {
+      "id": 71,
+      "rate": 600
+    },
+    {
+      "id": 72,
+      "rate": 600
+    },
+    {
+      "id": 73,
+      "rate": 600
+    },
+    {
+      "id": 74,
+      "rate": 600
+    },
+    {
+      "id": 75,
+      "rate": 600
+    },
+    {
+      "id": 76,
+      "rate": 600
+    },
+    {
+      "id": 77,
+      "rate": 600
+    },
+    {
+      "id": 78,
+      "rate": 600
+    },
+    {
+      "id": 79,
+      "rate": 600
+    },
+    {
+      "id": 80,
+      "rate": 600
+    },
+    {
+      "id": 81,
+      "rate": 800
+    },
+    {
+      "id": 82,
+      "rate": 800
+    },
+    {
+      "id": 83,
+      "rate": 800
+    },
+    {
+      "id": 84,
+      "rate": 800
+    },
+    {
+      "id": 85,
+      "rate": 800
+    },
+    {
+      "id": 86,
+      "rate": 800
+    },
+    {
+      "id": 87,
+      "rate": 800
+    },
+    {
+      "id": 88,
+      "rate": 800
+    },
+    {
+      "id": 89,
+      "rate": 800
+    },
+    {
+      "id": 90,
+      "rate": 800
+    },
+    {
+      "id": 91,
+      "rate": 1000
+    },
+    {
+      "id": 92,
+      "rate": 1000
+    },
+    {
+      "id": 93,
+      "rate": 1000
+    },
+    {
+      "id": 94,
+      "rate": 1000
+    },
+    {
+      "id": 95,
+      "rate": 1000
+    },
+    {
+      "id": 96,
+      "rate": 1000
+    },
+    {
+      "id": 97,
+      "rate": 1000
+    },
+    {
+      "id": 98,
+      "rate": 1000
+    },
+    {
+      "id": 99,
+      "rate": 1000
+    },
+    {
+      "id": 100,
+      "rate": 1000
+    },
+    {
+      "id": 101,
+      "rate": 1200
+    },
+    {
+      "id": 102,
+      "rate": 1200
+    },
+    {
+      "id": 103,
+      "rate": 1200
+    },
+    {
+      "id": 104,
+      "rate": 1200
+    },
+    {
+      "id": 105,
+      "rate": 1200
+    },
+    {
+      "id": 106,
+      "rate": 1200
+    },
+    {
+      "id": 107,
+      "rate": 1200
+    },
+    {
+      "id": 108,
+      "rate": 1200
+    },
+    {
+      "id": 109,
+      "rate": 1200
+    },
+    {
+      "id": 110,
+      "rate": 1200
+    }
+  ],
+  "activityTreasures": [
+    {
+      "id": 1,
+      "idactivity_reward": 1,
+      "treasure_type": 4,
+      "base_num": 20000
+    },
+    {
+      "id": 3,
+      "idactivity_reward": 2,
+      "treasure_type": 6,
+      "base_num": 50
+    },
+    {
+      "id": 5,
+      "idactivity_reward": 3,
+      "treasure_type": 18,
+      "base_num": 100
+    },
+    {
+      "id": 7,
+      "idactivity_reward": 4,
+      "treasure_type": 8,
+      "base_num": 8000
+    },
+    {
+      "id": 8,
+      "idactivity_reward": 5,
+      "treasure_type": 39,
+      "base_num": 10
+    },
+    {
+      "id": 9,
+      "idactivity_reward": 6,
+      "treasure_type": 4,
+      "base_num": 8000
+    }
+  ],
+  "achievements": [
+    {
+      "idachievement": 1,
+      "name": "天下第一",
+      "desc": "赢得争霸赛冠军",
+      "color": 5,
+      "param0": 2,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 2,
+      "name": "万王之王",
+      "desc": "在天下第一武道会中击败来自所有服务器的争霸赛冠军们，夺得总冠军所获的终极称号",
+      "color": 5,
+      "param0": 2,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 3,
+      "name": "将神神策",
+      "desc": "在将神战术精英赛中击败来自所有服务器的争霸赛冠军们，夺得总冠军所获的终极称号",
+      "color": 5,
+      "param0": 2,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 4,
+      "name": "盖世英雄",
+      "desc": "在天下第一武道会中获得亚军",
+      "color": 5,
+      "param0": 2,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 5,
+      "name": "登峰造极",
+      "desc": "在天下第一武道会中获得第3到第4名",
+      "color": 5,
+      "param0": 2,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 6,
+      "name": "超凡入圣",
+      "desc": "在天下第一武道会中获得第5到第8名",
+      "color": 5,
+      "param0": 2,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 7,
+      "name": "威震八方",
+      "desc": "在天下第一武道会中获得第9到第16名",
+      "color": 5,
+      "param0": 2,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 8,
+      "name": "王者之师",
+      "desc": "在天下第一武道会中获得第17到第32名",
+      "color": 5,
+      "param0": 2,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 9,
+      "name": "巅峰主宰",
+      "desc": "在全网巅峰赛中击败来自所有服务器的争霸赛冠军们，夺得总冠军所获的终极称号",
+      "color": 5,
+      "param0": 2,
+      "time_limit": 31536000
+    },
+    {
+      "idachievement": 10,
+      "name": "独领风骚",
+      "desc": "在全网巅峰赛中获得亚军",
+      "color": 5,
+      "param0": 2,
+      "time_limit": 31536000
+    },
+    {
+      "idachievement": 11,
+      "name": "威震寰宇",
+      "desc": "在全网巅峰赛中获得第3到第4名",
+      "color": 5,
+      "param0": 2,
+      "time_limit": 31536000
+    },
+    {
+      "idachievement": 12,
+      "name": "旷世英豪",
+      "desc": "在全网巅峰赛中获得第5到第8名",
+      "color": 5,
+      "param0": 2,
+      "time_limit": 31536000
+    },
+    {
+      "idachievement": 13,
+      "name": "一代豪杰",
+      "desc": "在全网巅峰赛中获得第9到第16名",
+      "color": 5,
+      "param0": 2,
+      "time_limit": 31536000
+    },
+    {
+      "idachievement": 14,
+      "name": "天降雄狮",
+      "desc": "在全网巅峰赛中获得第17到第32名",
+      "color": 5,
+      "param0": 2,
+      "time_limit": 31536000
+    }
+  ]
+}

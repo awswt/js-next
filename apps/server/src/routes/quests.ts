@@ -1,0 +1,167 @@
+/**
+ * WP5 routes: quests, activity, newbie quests and honor titles.
+ */
+import type { FastifyPluginAsync } from 'fastify';
+import {
+  ActivityChestParamsSchema,
+  ActivityClaimParamsSchema,
+  ActivityRecordRequestSchema,
+  NewbieQuestClaimRequestSchema,
+  QuestIdParamsSchema,
+  TitleIdParamsSchema,
+  type ActivityClaimResponse,
+  type ActivityResponse,
+  type NewbieQuestClaimResponse,
+  type NewbieQuestsResponse,
+  type QuestClaimResponse,
+  type QuestsResponse,
+  type TitleClaimResponse,
+  type TitlesResponse,
+} from '@js/shared';
+import { createRepositories } from '../db/repositories.js';
+import { getAuth } from '../lib/auth.js';
+import { appError, parseInput } from '../lib/errors.js';
+import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
+import {
+  claimActivityChest,
+  claimActivityReward,
+  claimNewbieQuest,
+  claimQuest,
+  claimTitle,
+  equipTitle,
+  getActivity,
+  getNewbieQuests,
+  getQuests,
+  getTitles,
+  recordActivityByButton,
+} from '../services/quests.js';
+
+export const questsRoutes: FastifyPluginAsync = async (app) => {
+  const ctx = app.context;
+  const guard = requireAuthAndUnlock(ctx, 'quests');
+
+  app.get('/quests', { preHandler: guard }, async (request): Promise<QuestsResponse> => {
+    const auth = getAuth(request);
+    const repos = createRepositories(ctx.db.db);
+    return getQuests(repos, ctx.tables, auth.playerId, ctx.now());
+  });
+
+  app.post('/quests/activity-chest/:rankId/claim', { preHandler: guard }, async (request): Promise<ActivityClaimResponse> => {
+    const auth = getAuth(request);
+    const params = parseInput(ActivityChestParamsSchema, request.params);
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return claimActivityChest(repos, ctx.tables, auth.playerId, params.rankId, now);
+    });
+  });
+
+  app.post('/quests/:id/claim', { preHandler: guard }, async (request): Promise<QuestClaimResponse> => {
+    const auth = getAuth(request);
+    const params = parseInput(QuestIdParamsSchema, request.params);
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return claimQuest(repos, ctx.tables, auth.playerId, params.id, now);
+    });
+  });
+
+  app.get('/activity', { preHandler: guard }, async (request): Promise<ActivityResponse> => {
+    const auth = getAuth(request);
+    const repos = createRepositories(ctx.db.db);
+    return getActivity(repos, ctx.tables, auth.playerId, ctx.now());
+  });
+
+  app.post('/activity', { preHandler: guard }, async (request): Promise<ActivityResponse> => {
+    const auth = getAuth(request);
+    const body = parseInput(ActivityRecordRequestSchema, request.body ?? {});
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return recordActivityByButton(
+        repos,
+        ctx.tables,
+        auth.playerId,
+        body.activityId,
+        body.uiButtonId,
+        body.amount,
+        now,
+      );
+    });
+  });
+
+  app.post('/activity/rewards/:id/claim', { preHandler: guard }, async (request): Promise<ActivityClaimResponse> => {
+    const auth = getAuth(request);
+    const params = parseInput(ActivityClaimParamsSchema, request.params);
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return claimActivityReward(repos, ctx.tables, auth.playerId, params.id, now);
+    });
+  });
+
+  app.post('/activity/chests/:rankId/claim', { preHandler: guard }, async (request): Promise<ActivityClaimResponse> => {
+    const auth = getAuth(request);
+    const params = parseInput(ActivityChestParamsSchema, request.params);
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return claimActivityChest(repos, ctx.tables, auth.playerId, params.rankId, now);
+    });
+  });
+
+  app.get('/newbie-quests', { preHandler: guard }, async (request): Promise<NewbieQuestsResponse> => {
+    const auth = getAuth(request);
+    const repos = createRepositories(ctx.db.db);
+    return getNewbieQuests(repos, ctx.tables, auth.playerId, ctx.now());
+  });
+
+  app.post('/newbie-quests', { preHandler: guard }, async (request): Promise<NewbieQuestClaimResponse> => {
+    const auth = getAuth(request);
+    const body = parseInput(NewbieQuestClaimRequestSchema, request.body ?? {});
+    if (body.questId === undefined) {
+      throw appError('VALIDATION_ERROR', '缺少 questId');
+    }
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return claimNewbieQuest(repos, ctx.tables, auth.playerId, String(body.questId), now);
+    });
+  });
+
+  app.post('/newbie-quests/:id/claim', { preHandler: guard }, async (request): Promise<NewbieQuestClaimResponse> => {
+    const auth = getAuth(request);
+    const params = parseInput(QuestIdParamsSchema, request.params);
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return claimNewbieQuest(repos, ctx.tables, auth.playerId, params.id, now);
+    });
+  });
+
+  app.get('/titles', { preHandler: guard }, async (request): Promise<TitlesResponse> => {
+    const auth = getAuth(request);
+    const repos = createRepositories(ctx.db.db);
+    return getTitles(repos, ctx.tables, auth.playerId);
+  });
+
+  app.post('/titles/:id/claim', { preHandler: guard }, async (request): Promise<TitleClaimResponse> => {
+    const auth = getAuth(request);
+    const params = parseInput(TitleIdParamsSchema, request.params);
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return claimTitle(repos, ctx.tables, auth.playerId, params.id, now);
+    });
+  });
+
+  app.post('/titles/:id/equip', { preHandler: guard }, async (request): Promise<TitlesResponse> => {
+    const auth = getAuth(request);
+    const params = parseInput(TitleIdParamsSchema, request.params);
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return equipTitle(repos, ctx.tables, auth.playerId, params.id, now);
+    });
+  });
+};

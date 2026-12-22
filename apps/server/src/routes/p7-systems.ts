@@ -17,6 +17,7 @@ import { getAuth, requireAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
 import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import { settlePlayerState, utcDateString } from '../services/player-state.js';
+import { recordQuestEvent } from '../services/quests.js';
 
 const DAILY_EXPLORE_LIMIT = 10;
 
@@ -226,6 +227,12 @@ export const p7SystemsRoutes: FastifyPluginAsync = async (app) => {
         copper: row.copper + rewardCopper,
         spirit: row.spirit + rewardSpirit,
         updatedAt: now,
+      });
+      await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+        activityId: 17,
+        uiButtonId: 50,
+        conditionType: 36,
+        now,
       });
       return settlePlayerState(repos, ctx.tables, auth.playerId, now);
     });

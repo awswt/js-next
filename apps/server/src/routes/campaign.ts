@@ -47,6 +47,7 @@ import {
 import { loadPlayerBattleContext } from '../services/battle-context.js';
 import { settlePlayerState, utcDateString } from '../services/player-state.js';
 import { applyRewards, mergeRewards, multiplyRewards } from '../services/rewards.js';
+import { recordQuestEvent } from '../services/quests.js';
 
 function stageOrder(chapter: number, index: number): number {
   return chapter * 1000 + index;
@@ -238,6 +239,15 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
 
       if (won) {
         await applyRewards(repos, ctx.tables, auth.playerId, rewards, now);
+        await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+          conditionType: 3,
+          newbieType: 8,
+          now,
+        });
+        await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+          conditionType: 27,
+          now,
+        });
         const currentMainStage = player.mainStageId ? ctx.tables.stagesById.get(player.mainStageId) : undefined;
         const shouldAdvanceMainStage =
           !currentMainStage ||
@@ -321,6 +331,17 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
         dailyAttempts: nextDailyAttempts(progress, now, count),
         clears: progress.clears + count,
         updatedAt: now,
+      });
+      await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+        conditionType: 3,
+        newbieType: 8,
+        now,
+        delta: 1,
+      });
+      await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+        conditionType: 27,
+        now,
+        delta: 1,
       });
 
       const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);

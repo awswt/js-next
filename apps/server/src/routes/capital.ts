@@ -34,6 +34,7 @@ import {
   settlePlayerState,
 } from '../services/player-state.js';
 import { applyRewards } from '../services/rewards.js';
+import { recordQuestEvent } from '../services/quests.js';
 
 const RESOURCE_REWARD_TYPES: Readonly<Record<string, Reward['type']>> = {
   copper: 'COPPER',
@@ -139,6 +140,11 @@ export const capitalRoutes: FastifyPluginAsync = async (app) => {
           lastCollectedAt: finishAt,
           updatedAt: now,
         });
+        await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+          conditionType: 47,
+          newbieType: 10,
+          now,
+        });
 
         // 加速/零耗时升级通过立即再次惰性结算完成；普通升级保留升级中状态。
         const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
@@ -220,6 +226,15 @@ export const capitalRoutes: FastifyPluginAsync = async (app) => {
         if (rewardList.length > 0) {
           await applyRewards(repos, ctx.tables, auth.playerId, rewardList, now);
         }
+        if (collected.length > 0) {
+          await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+            activityId: 1,
+            uiButtonId: 1,
+            conditionType: 50,
+            newbieType: 13,
+            now,
+          });
+        }
         const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
         return { collected, resources: totals, playerState };
       });
@@ -274,6 +289,12 @@ export const capitalRoutes: FastifyPluginAsync = async (app) => {
             : [];
           if (won) {
             await repos.events.update(eventRow.id, { status: 'COMPLETED', finishedAt: now });
+            await recordQuestEvent(repos, ctx.tables, auth.playerId, {
+              activityId: 15,
+              uiButtonId: 1,
+              conditionType: 34,
+              now,
+            });
           }
           const replayId = randomUUID();
           await repos.replays.create({

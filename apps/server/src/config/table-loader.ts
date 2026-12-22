@@ -13,11 +13,13 @@ import {
   GAME_CONFIG_FILE,
   FormationsParityFileSchema,
   GameConfigFileSchema,
+  QuestsParityFileSchema,
   TABLE_FILES,
   TableFileSchemas,
   type CampaignParityFile,
   type GameConfig,
   type FormationsParityFile,
+  type QuestsParityFile,
   type BuildingTableRow,
   type BuildingType,
   type HeroTableRow,
@@ -63,6 +65,8 @@ export interface LoadedTables {
   readonly campaignParity: CampaignParityFile;
   /** Phase 9.5 WP4 原版 8 阵与新手固定阵（formations-parity.json） */
   readonly formationsParity: FormationsParityFile;
+  /** WP5 原版任务/活跃/称号 15 表快照（幂等脚本从只读 pkl 导出） */
+  readonly questsParity: QuestsParityFile;
 }
 
 export interface LoadTablesOptions {
@@ -195,6 +199,30 @@ export async function loadTables(options: LoadTablesOptions = {}): Promise<Loade
     throw new TableLoadError(`配置表 ${FORMATIONS_PARITY_FILE} 格式校验失败：${issues}`);
   }
   const formationsParity = formationsParityResult.data;
+
+  // WP5 原版任务/活跃/称号 15 表：独立对象文件，严格校验原始行数与字段。
+  const questsParityPath = path.join(dir, 'quests-parity.json');
+  let questsParityRaw: string;
+  try {
+    questsParityRaw = await readFile(questsParityPath, 'utf8');
+  } catch (error) {
+    throw new TableLoadError(`无法读取配置表 quests-parity.json（${questsParityPath}）`, { cause: error });
+  }
+  let questsParityJson: unknown;
+  try {
+    questsParityJson = JSON.parse(questsParityRaw);
+  } catch (error) {
+    throw new TableLoadError(`配置表 quests-parity.json JSON 解析失败`, { cause: error });
+  }
+  const questsParityResult = QuestsParityFileSchema.safeParse(questsParityJson);
+  if (!questsParityResult.success) {
+    const issues = questsParityResult.error.issues
+      .slice(0, 8)
+      .map((issue) => `${issue.path.join('.') || '<root>'}: ${issue.message}`)
+      .join('; ');
+    throw new TableLoadError(`配置表 quests-parity.json 格式校验失败：${issues}`);
+  }
+  const questsParity = questsParityResult.data;
 
   const buildingsByType = new Map<BuildingType, BuildingTableRow>();
   for (const building of buildings) {
@@ -382,6 +410,7 @@ export async function loadTables(options: LoadTablesOptions = {}): Promise<Loade
   deepFreeze(starSpirits);
   deepFreeze(techTree);
   deepFreeze(campaignParity);
+  deepFreeze(questsParity);
   deepFreeze(gameConfig);
   deepFreeze(formationsParity);
 
@@ -404,5 +433,6 @@ export async function loadTables(options: LoadTablesOptions = {}): Promise<Loade
     gameConfig,
     campaignParity,
     formationsParity,
+    questsParity,
   });
 }
