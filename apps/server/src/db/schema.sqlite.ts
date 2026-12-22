@@ -166,6 +166,7 @@ export const playerCampaign = sqliteTable(
     stageId: text('stage_id').notNull(),
     stars: integer('stars').notNull().default(0),
     clearedAt: integer('cleared_at'),
+    firstClearRewardedAt: integer('first_clear_rewarded_at'),
     dailyAttempts: integer('daily_attempts').notNull().default(0),
     clears: integer('clears').notNull().default(0),
     updatedAt: integer('updated_at').notNull(),
@@ -515,6 +516,78 @@ export const vipClaims = sqliteTable(
   ],
 );
 
+/* -------------------------------------------------------------------------- */
+/* Phase 9.5 WP1/WP2: campaign parity claims & condition tracking             */
+/* -------------------------------------------------------------------------- */
+export const playerCampaignStarClaims = sqliteTable(
+  'player_campaign_star_claims',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    awardId: text('award_id').notNull(),
+    claimedAt: integer('claimed_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_campaign_star_claims_player_award').on(t.playerId, t.awardId),
+    index('idx_campaign_star_claims_player_claimed').on(t.playerId, t.claimedAt),
+  ],
+);
+
+export const playerCampaignChestClaims = sqliteTable(
+  'player_campaign_chest_claims',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    chestId: text('chest_id').notNull(),
+    claimedAt: integer('claimed_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_campaign_chest_claims_player_chest').on(t.playerId, t.chestId),
+    index('idx_campaign_chest_claims_player_claimed').on(t.playerId, t.claimedAt),
+  ],
+);
+
+export const playerCampaignBountyClaims = sqliteTable(
+  'player_campaign_bounty_claims',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    bountyId: text('bounty_id').notNull(),
+    claimedAt: integer('claimed_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_campaign_bounty_claims_player_bounty').on(t.playerId, t.bountyId),
+    index('idx_campaign_bounty_claims_player_claimed').on(t.playerId, t.claimedAt),
+  ],
+);
+
+export const playerCampaignConditionResults = sqliteTable(
+  'player_campaign_condition_results',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    stageId: text('stage_id').notNull(),
+    conditionId: text('condition_id').notNull(),
+    met: integer('met', { mode: 'boolean' }).notNull().default(false),
+    attempts: integer('attempts').notNull().default(0),
+    firstMetAt: integer('first_met_at'),
+    lastEvaluatedAt: integer('last_evaluated_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_campaign_condition_results_unique').on(t.playerId, t.stageId, t.conditionId),
+    index('idx_campaign_condition_results_player_stage').on(t.playerId, t.stageId),
+  ],
+);
+
 export type PlayerFragmentRow = typeof playerFragments.$inferSelect;
 export type PlayerEquipmentRow = typeof playerEquipment.$inferSelect;
 export type PlayerAmuletRow = typeof playerAmulets.$inferSelect;
@@ -532,3 +605,11 @@ export type PlayerMainHeroSkillRow = typeof playerMainHeroSkills.$inferSelect;
 export type PlayerMainHeroTalentRow = typeof playerMainHeroTalents.$inferSelect;
 export type PlayerMainHeroCurrencyRow = typeof playerMainHeroCurrencies.$inferSelect;
 export type VipClaimRow = typeof vipClaims.$inferSelect;
+export type PlayerCampaignStarClaimRow = typeof playerCampaignStarClaims.$inferSelect;
+export type NewPlayerCampaignStarClaimRow = typeof playerCampaignStarClaims.$inferInsert;
+export type PlayerCampaignChestClaimRow = typeof playerCampaignChestClaims.$inferSelect;
+export type NewPlayerCampaignChestClaimRow = typeof playerCampaignChestClaims.$inferInsert;
+export type PlayerCampaignBountyClaimRow = typeof playerCampaignBountyClaims.$inferSelect;
+export type NewPlayerCampaignBountyClaimRow = typeof playerCampaignBountyClaims.$inferInsert;
+export type PlayerCampaignConditionResultRow = typeof playerCampaignConditionResults.$inferSelect;
+export type NewPlayerCampaignConditionResultRow = typeof playerCampaignConditionResults.$inferInsert;

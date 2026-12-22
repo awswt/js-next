@@ -1010,5 +1010,29 @@
     "enhanceGrowthPct": 10,
     "icon": "icon_acc_2106",
     "description": "色泽明黄、质地温润，被誉为石中之王。"
+  },
+  {
+    "id": "item_mat_enhance_stone",
+    "name": "强化石",
+    "category": "MATERIAL",
+    "quality": "BLUE",
+    "bonuses": [],
+    "basePrice": 500,
+    "stackable": true,
+    "enhanceGrowthPct": 0,
+    "icon": "icon_item_mat_enhance_stone",
+    "description": "原版装备强化所用的基础灵石。"
+  },
+  {
+    "id": "item_consumable_spirit_food",
+    "name": "灵兽仙果",
+    "category": "CONSUMABLE",
+    "quality": "BLUE",
+    "bonuses": [],
+    "basePrice": 500,
+    "stackable": true,
+    "enhanceGrowthPct": 0,
+    "icon": "icon_item_consumable_spirit_food",
+    "description": "原版灵兽培育所用的仙果。"
   }
 ]

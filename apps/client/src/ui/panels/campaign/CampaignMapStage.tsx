@@ -1,6 +1,7 @@
-import { Flag, Flame, Lock, Star, Swords } from 'lucide-react';
-import type { CampaignStage } from '@js/shared';
+import { Check, Flag, Flame, Gift, Lock, Swords } from 'lucide-react';
+import type { CampaignChestView, CampaignStage } from '@js/shared';
 import { FOCUS_RING } from '../../lib/styles';
+import { StageStars } from './StageStars';
 
 interface CampaignMapStageProps {
   stages: readonly CampaignStage[];
@@ -8,6 +9,10 @@ interface CampaignMapStageProps {
   currentStageId: string | undefined;
   isCleared: (stageId: string) => boolean;
   isLocked: (stage: CampaignStage) => boolean;
+  getStars?: (stageId: string) => number;
+  chests?: readonly CampaignChestView[];
+  claimingChestId?: string | null;
+  onClaimChest?: (chestId: string) => void;
   onSelect: (stageId: string) => void;
 }
 
@@ -25,6 +30,19 @@ const NODE_POSITIONS: readonly NodePosition[] = [
   { left: 82, top: 27 },
 ];
 
+const CHEST_POSITIONS: readonly NodePosition[] = [
+  { left: 20, top: 57 },
+  { left: 79, top: 56 },
+  { left: 32, top: 27 },
+  { left: 69, top: 26 },
+  { left: 50, top: 82 },
+  { left: 13, top: 35 },
+];
+
+function getCampaignChestPosition(index: number): NodePosition {
+  return CHEST_POSITIONS[index % CHEST_POSITIONS.length] ?? CHEST_POSITIONS[0]!;
+}
+
 export function getCampaignNodePosition(index: number): NodePosition {
   const base = NODE_POSITIONS[index % NODE_POSITIONS.length] ?? NODE_POSITIONS[0]!;
   const rowOffset = Math.floor(index / NODE_POSITIONS.length) * 9;
@@ -40,6 +58,10 @@ export function CampaignMapStage({
   currentStageId,
   isCleared,
   isLocked,
+  getStars,
+  chests = [],
+  claimingChestId = null,
+  onClaimChest,
   onSelect,
 }: CampaignMapStageProps) {
   const positions = stages.map((_, index) => getCampaignNodePosition(index));
@@ -78,6 +100,7 @@ export function CampaignMapStage({
           const locked = isLocked(stage);
           const current = stage.stageId === currentStageId;
           const boss = stage.difficulty === 'BOSS';
+          const stars = cleared ? Math.max(1, Math.min(3, getStars?.(stage.stageId) ?? 1)) : 0;
           return (
             <button
               key={stage.stageId}
@@ -115,7 +138,7 @@ export function CampaignMapStage({
                 {locked ? (
                   <Lock size={18} aria-hidden="true" />
                 ) : cleared ? (
-                  <Star size={20} className="fill-gold-300" aria-hidden="true" />
+                  <Check size={20} strokeWidth={2.3} aria-hidden="true" />
                 ) : boss ? (
                   <Flag size={20} aria-hidden="true" />
                 ) : current ? (
@@ -127,8 +150,70 @@ export function CampaignMapStage({
                   {stage.index}
                 </span>
               </span>
-              <span className="pointer-events-none absolute left-1/2 top-full mt-1.5 max-w-[112px] -translate-x-1/2 whitespace-nowrap text-center font-display text-[12px] font-semibold text-mist-100 [text-shadow:0_2px_7px_rgba(5,10,22,0.98),0_0_4px_rgba(5,10,22,0.9)]">
+              {cleared ? (
+                <span
+                  data-testid={`campaign-stage-stars-${stage.stageId}`}
+                  className="pointer-events-none absolute left-1/2 top-full mt-1 flex -translate-x-1/2 items-center justify-center rounded-full bg-ink-950/72 px-1.5 py-0.5 ring-1 ring-gold-300/25"
+                >
+                  <StageStars count={stars} size={10} />
+                </span>
+              ) : null}
+              <span
+                className={`pointer-events-none absolute left-1/2 top-full ${cleared ? 'mt-[18px]' : 'mt-1.5'} max-w-[112px] -translate-x-1/2 whitespace-nowrap text-center font-display text-[12px] font-semibold text-mist-100 [text-shadow:0_2px_7px_rgba(5,10,22,0.98),0_0_4px_rgba(5,10,22,0.9)]`}
+              >
                 {stage.name}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div data-testid="campaign-chest-layer" className="absolute inset-0">
+        {chests.map((chest, index) => {
+          const position = getCampaignChestPosition(index);
+          const busy = claimingChestId === chest.id;
+          const gold = chest.kind === 'GOLD';
+          return (
+            <button
+              key={chest.id}
+              type="button"
+              data-testid={`campaign-chest-node-${chest.id}`}
+              data-kind={chest.kind}
+              data-claimed={chest.claimed ? 'true' : 'false'}
+              data-claimable={chest.claimable ? 'true' : 'false'}
+              disabled={!chest.claimable || busy || !onClaimChest}
+              onClick={() => onClaimChest?.(chest.id)}
+              aria-label={`${chest.name}${chest.claimed ? '，已开启' : chest.claimable ? '，可开启' : '，通关本章后开启'}`}
+              title={
+                chest.claimed
+                  ? `${chest.name} · 已开启`
+                  : chest.claimable
+                    ? `开启${chest.name}`
+                    : `${chest.name} · 先通关本章任意关卡`
+              }
+              className={`group pointer-events-auto absolute flex h-[44px] w-[44px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-xl border backdrop-blur-md transition-[background-color,border-color,opacity,transform] duration-200 active:scale-95 disabled:cursor-not-allowed ${FOCUS_RING} ${
+                chest.claimed
+                  ? 'border-white/10 bg-ink-950/40 text-mist-500 opacity-55'
+                  : gold
+                    ? 'border-gold-200/75 bg-gold-500/22 text-gold-100 shadow-[0_0_18px_rgba(242,213,143,0.42)] hover:bg-gold-400/32'
+                    : 'border-mist-200/55 bg-slate-200/14 text-mist-100 shadow-[0_0_16px_rgba(203,213,225,0.28)] hover:bg-slate-200/22'
+              } ${!chest.claimable && !chest.claimed ? 'opacity-55' : ''}`}
+              style={{ left: `${position.left}%`, top: `${position.top}%` }}
+            >
+              {chest.claimed ? (
+                <Check size={18} strokeWidth={2.2} aria-hidden="true" />
+              ) : (
+                <Gift size={18} strokeWidth={2} aria-hidden="true" />
+              )}
+              {busy ? (
+                <span className="absolute inset-0 animate-pulse rounded-xl bg-white/10" aria-hidden="true" />
+              ) : null}
+              <span
+                className={`absolute -bottom-1 -right-1 rounded-full px-1 text-[11px] font-bold leading-tight ring-1 ring-ink-950 ${
+                  gold ? 'bg-gold-300 text-ink-950' : 'bg-slate-200 text-ink-950'
+                }`}
+              >
+                {gold ? '金' : '银'}
               </span>
             </button>
           );

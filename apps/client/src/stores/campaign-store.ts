@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type {
   BattleReport,
+  CampaignConditionResult,
   CampaignStage,
   CampaignStagesResponse,
   CityEventInteractResponse,
@@ -31,7 +32,13 @@ export interface BattleSession {
   replayId: string | null;
   rewards: Reward[];
   won: boolean;
+  /** 计入特殊通关条件后的最终评星（0..3）。 */
   stars: number;
+  /** 本次挑战相比历史最高星数新增的星数（0..3）。 */
+  starsDelta?: number;
+  conditionResults?: CampaignConditionResult[];
+  allConditionsMet?: boolean;
+  conditionalRewards?: Reward[];
   /** unitId → 英雄模板 ID（heroes 表主键），驱动头像与阵营配色 */
   templateByUnitId: Record<string, string>;
 }
@@ -161,6 +168,10 @@ export const useCampaignStore = create<CampaignState>()((set, get) => ({
     }
     set({ pendingStageId: stageId });
     try {
+      const previousStars =
+        usePlayerStore
+          .getState()
+          .snapshot?.campaign.find((item) => item.stageId === stageId)?.stars ?? 0;
       const result = await campaignApi.challenge(stageId);
       usePlayerStore.getState().applySnapshot(result.playerState);
       const report = result.battleReport;
@@ -189,7 +200,11 @@ export const useCampaignStore = create<CampaignState>()((set, get) => ({
           replayId: result.replayId,
           rewards: result.rewards,
           won,
-          stars: report.summary.stars,
+          stars: result.awardedStars,
+          starsDelta: Math.max(0, result.awardedStars - previousStars),
+          conditionResults: result.conditionResults,
+          allConditionsMet: result.allConditionsMet,
+          conditionalRewards: result.conditionalRewards,
           templateByUnitId,
         },
       });

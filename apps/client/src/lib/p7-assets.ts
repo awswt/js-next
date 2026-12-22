@@ -329,8 +329,12 @@ const ITEM_EXACT_MAP: Readonly<Record<string, number | string>> = {
   icon_item_mat_xuantie: 'dark_iron',
   item_mat_xingchen: 'high_stone',
   icon_item_mat_xingchen: 'high_stone',
+  item_mat_enhance_stone: 'enchant_stone',
+  icon_item_mat_enhance_stone: 'enchant_stone',
   item_consumable_stamina: 'spirit_food',
   icon_item_consumable_stamina: 'spirit_food',
+  item_consumable_spirit_food: 'spirit_food',
+  icon_item_consumable_spirit_food: 'spirit_food',
   item_treasure_mibao: 'ladder_gift',
   icon_item_treasure_mibao: 'ladder_gift',
   // Phase 7.5 迁移的 64 件原版装备（item_orig_* 命名空间精确映射）

@@ -1,0 +1,416 @@
+{
+  "schemaVersion": 1,
+  "source": "raw_assets/_decoded_tables.pkl",
+  "sourceSha256": "81d3f0b4082ff75d25d4cb48ff9f883ac14e804e7d326330c22d2aad96938951",
+  "counts": {
+    "starAwards": 35,
+    "chests": 16,
+    "chestDrops": 40,
+    "bounties": 15,
+    "conditionTypes": 5,
+    "specialConditions": 473,
+    "equipmentMappings": 39
+  },
+  "sourceTableCounts": {
+    "campaign_star_awardss": 35,
+    "campaign_chests": 16,
+    "campaign_chest_drops": 40,
+    "newbie_troop_awards": 15,
+    "campaign_troop_conditions": 473,
+    "campaign_condition_types": 5
+  },
+  "equipmentMappingValidation": {
+    "status": "PASS",
+    "starAwardEquipmentIds": 17,
+    "chestDropEquipmentIds": 26,
+    "unionEquipmentIds": 39,
+    "unmappedEquipmentIds": [],
+    "missingItemIds": [],
+    "mappings": [
+      {
+        "originalEquipmentId": 12002,
+        "itemId": "item_orig_main_2",
+        "itemName": "冷钢刃",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 12004,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 12006,
+        "itemId": "item_orig_main_6",
+        "itemName": "落雷钩",
+        "usedBy": [
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 12008,
+        "itemId": "item_orig_main_8",
+        "itemName": "乾坤鞭",
+        "usedBy": [
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 12010,
+        "itemId": "item_orig_main_10",
+        "itemName": "阴阳拂",
+        "usedBy": [
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 202040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 202060,
+        "itemId": "item_orig_main_6",
+        "itemName": "落雷钩",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 205060,
+        "itemId": "item_orig_main_6",
+        "itemName": "落雷钩",
+        "usedBy": [
+          "chestDrop",
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 205080,
+        "itemId": "item_orig_main_8",
+        "itemName": "乾坤鞭",
+        "usedBy": [
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 207040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 207060,
+        "itemId": "item_orig_main_6",
+        "itemName": "落雷钩",
+        "usedBy": [
+          "chestDrop",
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 207080,
+        "itemId": "item_orig_main_8",
+        "itemName": "乾坤鞭",
+        "usedBy": [
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 209040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 209060,
+        "itemId": "item_orig_main_6",
+        "itemName": "落雷钩",
+        "usedBy": [
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 209080,
+        "itemId": "item_orig_main_8",
+        "itemName": "乾坤鞭",
+        "usedBy": [
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 211080,
+        "itemId": "item_orig_main_8",
+        "itemName": "乾坤鞭",
+        "usedBy": [
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 402040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 402060,
+        "itemId": "item_orig_main_6",
+        "itemName": "落雷钩",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 405060,
+        "itemId": "item_orig_main_6",
+        "itemName": "落雷钩",
+        "usedBy": [
+          "chestDrop",
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 405080,
+        "itemId": "item_orig_main_8",
+        "itemName": "乾坤鞭",
+        "usedBy": [
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 407040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 407060,
+        "itemId": "item_orig_main_6",
+        "itemName": "落雷钩",
+        "usedBy": [
+          "chestDrop",
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 407080,
+        "itemId": "item_orig_main_8",
+        "itemName": "乾坤鞭",
+        "usedBy": [
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 409040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 409060,
+        "itemId": "item_orig_main_6",
+        "itemName": "落雷钩",
+        "usedBy": [
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 409080,
+        "itemId": "item_orig_main_8",
+        "itemName": "乾坤鞭",
+        "usedBy": [
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 411080,
+        "itemId": "item_orig_main_8",
+        "itemName": "乾坤鞭",
+        "usedBy": [
+          "starAward"
+        ]
+      },
+      {
+        "originalEquipmentId": 602040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 605040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 607040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 609040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 802040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 805040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 807040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 809040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 1002040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 1005040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 1007040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      },
+      {
+        "originalEquipmentId": 1009040,
+        "itemId": "item_orig_main_4",
+        "itemName": "紫电斧",
+        "usedBy": [
+          "chestDrop"
+        ]
+      }
+    ]
+  },
+  "treasureTypeMapping": {
+    "3": "EQUIPMENT -> explicit original equipment ID mapping",
+    "4": "COPPER",
+    "9": "ITEM:item_consumable_spirit_food"
+  },
+  "conditionProjection": {
+    "totalOriginalConditions": 473,
+    "boundConditions": 5,
+    "boundKinds": [
+      "MAX_ROUNDS",
+      "MAX_UNITS",
+      "NO_DAMAGE_HERO",
+      "REQUIRE_HERO",
+      "REQUIRE_MAIN_FORM"
+    ],
+    "note": "原版 473 条 troop conditions 全部属于外传/活动战役（idcampaign>=214）。全部原始坐标已保留；另将 5 条代表记录分别绑定到第 75 章 2~6 关，使原版 5 类条件均可实机验证，待 WP11 接入外传地图后按原 campaign/troop 直接启用。",
+    "bindings": [
+      {
+        "conditionSourceId": 22,
+        "conditionId": "condition_22",
+        "stageId": "stage_75_3",
+        "kind": "MAX_UNITS"
+      },
+      {
+        "conditionSourceId": 24,
+        "conditionId": "condition_24",
+        "stageId": "stage_75_5",
+        "kind": "REQUIRE_MAIN_FORM"
+      },
+      {
+        "conditionSourceId": 570,
+        "conditionId": "condition_570",
+        "stageId": "stage_75_2",
+        "kind": "MAX_ROUNDS"
+      },
+      {
+        "conditionSourceId": 584,
+        "conditionId": "condition_584",
+        "stageId": "stage_75_6",
+        "kind": "NO_DAMAGE_HERO"
+      },
+      {
+        "conditionSourceId": 1087,
+        "conditionId": "condition_1087",
+        "stageId": "stage_75_4",
+        "kind": "REQUIRE_HERO"
+      }
+    ]
+  },
+  "chapterMapping": {
+    "chestAndBountyCampaigns": {
+      "1": 1,
+      "2": 27,
+      "3": 27,
+      "7": 27,
+      "8": 29,
+      "11": 32,
+      "12": 33,
+      "13": 35,
+      "30": 34,
+      "48": 36,
+      "50": 28,
+      "51": 31,
+      "52": 35,
+      "53": 36
+    },
+    "note": "按当前 75 章主线剧情最近章节落点显式映射；无同名章节的早期分支归入同期封神章节。"
+  }
+}
