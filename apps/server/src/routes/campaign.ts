@@ -139,6 +139,7 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
         mode: 'PVE',
         seed,
         units: [...battleContext.units, ...enemyUnits],
+        ...(battleContext.spiritBeast ? { spiritBeasts: { PLAYER: battleContext.spiritBeast } } : {}),
       });
       const won = battleReport.summary.winnerSide === 'PLAYER';
 

@@ -28,10 +28,13 @@ import {
   type BattleRoundFrame,
   type BattleSide,
   type BattleSkill,
+  type BattleSpiritBeastSnapshot,
+  type BattleSpiritSkill,
   type BattleSummary,
   type BattleUnitResult,
   type BattleUnitSnapshot,
   type BattleUnitState,
+  type SpiritActionFrame,
   type TurnActionFrame,
 } from './types.js';
 import {
@@ -98,6 +101,185 @@ function normalizeUnit(snapshot: BattleUnitSnapshot, maxRage: number): BattleUni
 
 function totalSpeed(units: readonly BattleUnitState[], side: BattleSide): number {
   return units.filter((unit) => unit.side === side).reduce((sum, unit) => sum + unit.speed, 0);
+}
+
+/* -------------------------------------------------------------------------- */
+/* WP3 灵兽开场技能（回合开始、先于武将行动）                                    */
+/* -------------------------------------------------------------------------- */
+
+/** 灵兽基础攻击：仅由等级派生，保证战报 100% 可复现。 */
+export function spiritBattleAttack(level: number): number {
+  return 300 + Math.max(1, Math.floor(level)) * 20;
+}
+
+/** 灵兽基础生命：用于护盾/治疗类技能换算。 */
+export function spiritBattleMaxHp(level: number): number {
+  return 4000 + Math.max(1, Math.floor(level)) * 80;
+}
+
+interface SpiritResolutionContext {
+  units: BattleUnitState[];
+  rng: SeededRng;
+  maxRage: number;
+  totals: Record<BattleSide, number>;
+}
+
+function bySlotThenId(a: BattleUnitState, b: BattleUnitState): number {
+  if (a.slot !== b.slot) return a.slot - b.slot;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+function selectSpiritTargets(skill: BattleSpiritSkill, side: BattleSide, units: readonly BattleUnitState[]): BattleUnitState[] {
+  const allies = units.filter((unit) => unit.alive && unit.side === side).sort(bySlotThenId);
+  const enemies = units.filter((unit) => unit.alive && unit.side !== side).sort(bySlotThenId);
+  switch (skill.target) {
+    case 'ALL_ENEMY':
+      return enemies;
+    case 'ALL_ALLY':
+      return allies;
+    case 'FRONT_ROW_ENEMY': {
+      if (enemies.length === 0) return [];
+      const minRank = Math.min(...enemies.map((unit) => Math.floor(unit.slot / 3)));
+      return enemies.filter((unit) => Math.floor(unit.slot / 3) === minRank);
+    }
+    case 'SINGLE_ENEMY':
+      return enemies.length > 0 ? [enemies[0]!] : [];
+    case 'SINGLE_ALLY': {
+      if (allies.length === 0) return [];
+      const sorted = [...allies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp || bySlotThenId(a, b));
+      return [sorted[0]!];
+    }
+    case 'SELF':
+      return allies.slice(0, 1);
+    default:
+      return [];
+  }
+}
+
+/** 过滤超出灵格总消耗上限的技能槽；保留原 0..4 槽位下标用于轮换记录。 */
+function selectCastableSpiritSlots(
+  beast: BattleSpiritBeastSnapshot,
+): Array<{ skill: BattleSpiritSkill; slotIndex: number }> {
+  const out: Array<{ skill: BattleSpiritSkill; slotIndex: number }> = [];
+  let totalCost = 0;
+  beast.skills.slice(0, 5).forEach((skill, slotIndex) => {
+    if (beast.maxEnergyCost !== undefined && totalCost + skill.cost > beast.maxEnergyCost) return;
+    totalCost += skill.cost;
+    out.push({ skill, slotIndex });
+  });
+  return out;
+}
+
+function sideOfSourceId(sourceId: string, units: readonly BattleUnitState[]): BattleSide | null {
+  const unit = units.find((candidate) => candidate.id === sourceId);
+  if (unit) return unit.side;
+  if (sourceId.startsWith('spirit:PLAYER:')) return 'PLAYER';
+  if (sourceId.startsWith('spirit:ENEMY:')) return 'ENEMY';
+  return null;
+}
+
+function resolveSpiritCast(
+  side: BattleSide,
+  beast: BattleSpiritBeastSnapshot,
+  slotIndex: number,
+  skill: BattleSpiritSkill,
+  ctx: SpiritResolutionContext,
+): SpiritActionFrame {
+  const spiritId = `spirit:${side}:${beast.id}`;
+  const spiritAtk = spiritBattleAttack(beast.level);
+  const spiritHp = spiritBattleMaxHp(beast.level);
+  const events: BattleEvent[] = [];
+  const targets = selectSpiritTargets(skill, side, ctx.units);
+  const targetIds = targets.map((target) => target.id);
+
+  for (const target of targets) {
+    if (!target.alive) continue;
+    if (skill.damageKind === 'HEAL') {
+      const amount = Math.max(0, Math.round(skill.flat + skill.perLevel * beast.level));
+      const actual = Math.min(target.maxHp - target.hp, amount);
+      if (actual > 0) {
+        target.hp += actual;
+        events.push({ kind: 'HEAL', sourceId: spiritId, targetId: target.id, amount: actual, hpAfter: target.hp });
+      }
+    } else if (skill.damageKind !== 'NONE') {
+      let base = skill.flat + skill.perLevel * beast.level + skill.attackRatio * spiritAtk;
+      if (skill.damageKind === 'PHYSICAL' || skill.damageKind === 'MAGICAL') {
+        base = Math.max(1, base - getEffectiveDef(target) * DEFENSE_DAMAGE_FACTOR);
+      }
+      const amount = Math.max(1, Math.floor(base * ctx.rng.range(DAMAGE_VARIANCE_MIN, DAMAGE_VARIANCE_MAX)));
+      const { hpDamage, shieldAbsorbed, killed } = absorbAndApplyDamage(target, amount);
+      events.push({
+        kind: 'DAMAGE',
+        sourceId: spiritId,
+        targetId: target.id,
+        amount,
+        hpDamage,
+        shieldAbsorbed,
+        critical: false,
+        blocked: false,
+        killed,
+        hpAfter: target.hp,
+      });
+      ctx.totals[side] += amount;
+    }
+
+    if (skill.buffType && target.alive) {
+      const value = skill.buffValue ?? 0;
+      if (skill.buffType === 'RAGE_DOWN') {
+        changeRage(target, -Math.abs(value), 'SKILL', events, ctx.maxRage);
+      } else if (skill.buffType === 'RAGE_UP' || skill.buffType === 'RAGE_BOOST') {
+        changeRage(target, Math.max(0, value), 'SKILL', events, ctx.maxRage);
+      } else {
+        const chance = skill.buffChance ?? 1;
+        const rolled = chance >= 1 ? true : chance <= 0 ? false : ctx.rng.chance(chance);
+        if (rolled) {
+          const buff = buildActiveBuff(
+            skill.buffType,
+            value,
+            skill.buffDuration ?? 2,
+            spiritId,
+            spiritAtk,
+            spiritHp,
+          );
+          if (applyBuff(target, buff)) {
+            events.push({
+              kind: 'BUFF_APPLIED',
+              sourceId: spiritId,
+              targetId: target.id,
+              buffType: buff.buffType,
+              value: buff.value,
+              duration: buff.remainingTurns,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  if (skill.rageDelta && skill.rageDelta !== 0) {
+    const targetsEnemySide =
+      skill.target === 'ALL_ENEMY' || skill.target === 'FRONT_ROW_ENEMY' || skill.target === 'SINGLE_ENEMY';
+    const rageTargets = ctx.units
+      .filter((unit) => unit.alive && (targetsEnemySide ? unit.side !== side : unit.side === side))
+      .sort(bySlotThenId);
+    for (const unit of rageTargets) {
+      changeRage(unit, skill.rageDelta, 'SKILL', events, ctx.maxRage);
+    }
+  }
+
+  return {
+    spiritId,
+    side,
+    beastId: beast.beastId ?? 1,
+    beastName: beast.name,
+    slotIndex,
+    skillId: skill.id,
+    originalSkillId: skill.skillId,
+    skillName: skill.name,
+    skillType: skill.skillType,
+    targetIds,
+    events,
+  };
 }
 
 /** 未显式指定先手时的确定性规则：总速度高者先手；同速 PVE 玩家先手 / PVP 由 seed 低位公平掷币。 */
@@ -386,6 +568,10 @@ function performTurn(
       });
       const sourceUnit = ctx.units.find((unit) => unit.id === tick.buff.sourceId);
       if (sourceUnit) ctx.totals[sourceUnit.side] += tick.amount;
+      else {
+        const sourceSide = sideOfSourceId(tick.buff.sourceId, ctx.units);
+        if (sourceSide) ctx.totals[sourceSide] += tick.amount;
+      }
     } else {
       events.push({
         kind: 'HOT',
@@ -583,6 +769,22 @@ export function simulateBattle(input: BattleInput): BattleReport {
   for (let round = 1; round <= maxRounds; round += 1) {
     if (battleIsOver(units)) break;
 
+    // WP3：回合开始先结算双方灵兽开场技能（先手方先施放；清场则不再进入武将行动）
+    const spiritActions: SpiritActionFrame[] = [];
+    if (parsed.spiritBeasts) {
+      const castOrder: BattleSide[] = firstMover === 'PLAYER' ? ['PLAYER', 'ENEMY'] : ['ENEMY', 'PLAYER'];
+      const spiritCtx: SpiritResolutionContext = { units, rng, maxRage, totals };
+      for (const side of castOrder) {
+        if (battleIsOver(units)) break;
+        const beast = parsed.spiritBeasts[side];
+        if (!beast) continue;
+        const castable = selectCastableSpiritSlots(beast);
+        if (castable.length === 0) continue;
+        const chosen = castable[(round - 1) % castable.length]!;
+        spiritActions.push(resolveSpiritCast(side, beast, chosen.slotIndex, chosen.skill, spiritCtx));
+      }
+    }
+
     // 行动队列：speed 降序 → firstMover 优先 → slot 升序 → id 字典序兜底
     const order = units
       .filter((unit) => unit.alive)
@@ -595,7 +797,11 @@ export function simulateBattle(input: BattleInput): BattleReport {
         return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
       });
 
-    const frame: BattleRoundFrame = { round, actions: [] };
+    const frame: BattleRoundFrame = {
+      round,
+      actions: [],
+      ...(spiritActions.length > 0 ? { spiritActions } : {}),
+    };
     for (const actor of order) {
       if (!actor.alive) continue;
       if (battleIsOver(units)) break;
@@ -673,6 +879,15 @@ export function simulateBattle(input: BattleInput): BattleReport {
         targetIds: [...action.targetIds],
         events: action.events.map(cloneEvent),
       })),
+      ...(round.spiritActions
+        ? {
+            spiritActions: round.spiritActions.map((spiritAction) => ({
+              ...spiritAction,
+              targetIds: [...spiritAction.targetIds],
+              events: spiritAction.events.map(cloneEvent),
+            })),
+          }
+        : {}),
     })),
     finalUnits,
     summary,

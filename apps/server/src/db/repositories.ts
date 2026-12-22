@@ -22,6 +22,7 @@ import {
   playerMainHeroSkills,
   playerMainHeroTalents,
   playerMainHeroCurrencies,
+  playerSpiritState,
   playerTechSpirit,
   players,
   users,
@@ -48,6 +49,7 @@ import {
   type PlayerMainHeroSkillRow,
   type PlayerMainHeroTalentRow,
   type PlayerMainHeroCurrencyRow,
+  type PlayerSpiritStateRow,
   type PlayerRow,
   type PlayerTechSpiritRow,
   type UserRow,
@@ -592,6 +594,27 @@ export function createRepositories(exec: DbExecutor) {
     },
   };
 
+  const spiritStatesRepo = {
+    async findByPlayerId(playerId: string): Promise<PlayerSpiritStateRow | null> {
+      return first(
+        await exec
+          .select()
+          .from(playerSpiritState)
+          .where(eq(playerSpiritState.playerId, playerId))
+          .limit(1),
+      );
+    },
+    async insert(row: Omit<PlayerSpiritStateRow, 'ascendSalaryDate'> & { ascendSalaryDate?: string | null }): Promise<void> {
+      await exec.insert(playerSpiritState).values(row);
+    },
+    async update(
+      playerId: string,
+      patch: Partial<Omit<PlayerSpiritStateRow, 'playerId'>>,
+    ): Promise<void> {
+      await exec.update(playerSpiritState).set(patch).where(eq(playerSpiritState.playerId, playerId));
+    },
+  };
+
   return {
     users: usersRepo,
     players: playersRepo,
@@ -607,6 +630,7 @@ export function createRepositories(exec: DbExecutor) {
     chat: chatRepo,
     cdk: cdkRepo,
     vipClaims: vipClaimsRepo,
+    spiritStates: spiritStatesRepo,
     mainHero: mainHeroRepo,
     p5: createPhase5Repositories(exec),
     p7ArtifactGem: createP7Repositories(exec),

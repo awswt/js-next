@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import type { SpiritActionFrame } from '@js/shared';
 import BattleStage, { requestBattleCameraReset } from '../../scenes/battle/BattleStage';
 import { frameDelayMs, type DirectorSpeed } from '../../scenes/battle/battle-director';
 import { selectCurrentFrame, useBattleStore } from '../../stores/battle-store';
@@ -7,6 +8,7 @@ import { useUiStore } from '../../stores/ui-store';
 import { BattleCutin } from './BattleCutin';
 import { BattleHud } from './BattleHud';
 import { BattleResultModal } from './BattleResultModal';
+import { SpiritCastBanner } from './SpiritCastBanner';
 
 /**
  * Phase 4 战斗回放总控（挂载于 activeScene === 'battle' 且存在征战会话时）：
@@ -24,6 +26,9 @@ export function BattleOverlay(): ReactElement | null {
   const [ready, setReady] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [spiritBanner, setSpiritBanner] = useState<{ key: string; actions: SpiritActionFrame[] } | null>(null);
+  const shownRoundRef = useRef<number>(-1);
+  const playGenRef = useRef(0);
 
   const status = director?.status ?? 'finished';
   const speed = director?.speed ?? 1;
@@ -34,7 +39,33 @@ export function BattleOverlay(): ReactElement | null {
     setReady(false);
     setShowResult(false);
     setBusy(false);
+    setSpiritBanner(null);
   }, [sessionKey]);
+
+  // 每回合开始（含开场列阵帧与回放重启）播报该回合的灵兽开场技能
+  useEffect(() => {
+    if (!report || !frame) return;
+    if (frame.actionIndex < 0) {
+      if (shownRoundRef.current !== -1) playGenRef.current += 1;
+      shownRoundRef.current = 0;
+      const firstRound = report.rounds.find((round) => round.round === 1);
+      setSpiritBanner(
+        firstRound?.spiritActions?.length
+          ? { key: `g${playGenRef.current}-r1`, actions: firstRound.spiritActions }
+          : null,
+      );
+      return;
+    }
+    if (frame.round > 0 && frame.round !== shownRoundRef.current) {
+      shownRoundRef.current = frame.round;
+      const roundFrame = report.rounds.find((round) => round.round === frame.round);
+      setSpiritBanner(
+        roundFrame?.spiritActions?.length
+          ? { key: `g${playGenRef.current}-r${frame.round}`, actions: roundFrame.spiritActions }
+          : null,
+      );
+    }
+  }, [frame, report]);
 
   // 节拍推进：每个动作帧按倍速停留 frameDelayMs 后进入下一帧
   useEffect(() => {
@@ -128,6 +159,9 @@ export function BattleOverlay(): ReactElement | null {
         onReady={handleReady}
       />
       <BattleCutin action={frame.isTerminal ? null : frame.action} templateByUnitId={session.templateByUnitId} frameKey={frame.cursor} />
+      {spiritBanner && !showResult ? (
+        <SpiritCastBanner key={spiritBanner.key} actions={spiritBanner.actions} speed={speed} />
+      ) : null}
       <BattleHud
         session={session}
         frame={frame}

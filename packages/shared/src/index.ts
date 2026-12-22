@@ -11,6 +11,7 @@ export * from './schemas/pvp.schema.js';
 export * from './schemas/api.schema.js';
 export * from './schemas/phase5.schema.js';
 export * from './schemas/phase6.schema.js';
+export * from './schemas/spirits-parity.schema.js';
 export * from './schemas/p7-scenarios.schema.js';
 export * from './schemas/p7-artifact-gem.schema.js';
 export * from './schemas/p7-pve-towers.schema.js';
