@@ -25,6 +25,7 @@ import {
   type BattleMode,
   type BattleOutcomeReason,
   type BattleReport,
+  type BattleFieldReport,
   type BattleRoundFrame,
   type BattleSide,
   type BattleSkill,
@@ -35,8 +36,9 @@ import {
   type TurnActionFrame,
 } from './types.js';
 import {
-  applyBuff,
+  applyBuffLifecycle,
   buildActiveBuff,
+  dispelBuffs,
   expireTurnBuffs,
   getEffectiveAtk,
   getEffectiveBlockRate,
@@ -45,9 +47,17 @@ import {
   getEffectiveDodgeRate,
   absorbAndApplyDamage,
   hasControl,
+  isImmuneToBuff,
   isRageBuffType,
   resolveTurnStartTicks,
 } from './buffs.js';
+import { getBattleFieldBehavior } from './parity.js';
+import { resolveSpecialitySnapshotTraits } from './parity.js';
+import {
+  createEmptyParityTraits,
+  mergeParityTraits,
+  type ResolvedParityTraits,
+} from './parity-effects.js';
 import { selectTargets } from './targeting.js';
 
 export { DEFAULT_MAX_ROUNDS, DEFAULT_MAX_RAGE };
@@ -93,6 +103,10 @@ function normalizeUnit(snapshot: BattleUnitSnapshot, maxRage: number): BattleUni
     normalSkill: clonePlain(snapshot.normalSkill),
     ...(snapshot.ultimateSkill ? { ultimateSkill: clonePlain(snapshot.ultimateSkill) } : {}),
     passiveSkills: (snapshot.passiveSkills ?? []).map((skill) => clonePlain(skill)),
+    ...(snapshot.army ? { army: clonePlain(snapshot.army) } : {}),
+    specialities: clonePlain(snapshot.specialities ?? []),
+    reviveTriggered: false,
+    fatalGuardUsed: false,
   };
 }
 
@@ -101,11 +115,17 @@ function totalSpeed(units: readonly BattleUnitState[], side: BattleSide): number
 }
 
 /** 未显式指定先手时的确定性规则：总速度高者先手；同速 PVE 玩家先手 / PVP 由 seed 低位公平掷币。 */
-function decideFirstMover(input: BattleInput, units: readonly BattleUnitState[]): BattleSide {
+function decideFirstMover(
+  input: BattleInput,
+  units: readonly BattleUnitState[],
+  tieBreaker?: 'SEED' | 'PLAYER_ON_TIE',
+): BattleSide {
   const playerSpeed = totalSpeed(units, 'PLAYER');
   const enemySpeed = totalSpeed(units, 'ENEMY');
   if (playerSpeed !== enemySpeed) return playerSpeed > enemySpeed ? 'PLAYER' : 'ENEMY';
-  if (input.mode === 'PVE') return 'PLAYER';
+  if (tieBreaker === 'PLAYER_ON_TIE' || (tieBreaker === undefined && input.mode === 'PVE')) {
+    return 'PLAYER';
+  }
   return (input.seed & 1) === 0 ? 'PLAYER' : 'ENEMY';
 }
 
@@ -121,6 +141,235 @@ function cloneEvent(event: BattleEvent): BattleEvent {
   return clonePlain(event);
 }
 
+type TraitMap = ReadonlyMap<string, ResolvedParityTraits>;
+
+function buildParityTraitsMap(units: readonly BattleUnitState[]): Map<string, ResolvedParityTraits> {
+  const traits = new Map<string, ResolvedParityTraits>();
+  for (const unit of units) {
+    let merged = createEmptyParityTraits();
+    for (const speciality of unit.specialities) {
+      merged = mergeParityTraits(merged, resolveSpecialitySnapshotTraits(speciality));
+    }
+    traits.set(unit.id, merged);
+  }
+  return traits;
+}
+
+function randomIndex(rng: SeededRng, length: number): number {
+  if (length <= 1) return 0;
+  return Math.min(length - 1, Math.max(0, Math.floor(rng.next() * length)));
+}
+
+/**
+ * 战前特技/光环/护盾落点。无 specialities 的单位完全跳过，保证旧输入数值路径不变。
+ */
+function applyPreBattleParity(
+  units: readonly BattleUnitState[],
+  traitsMap: TraitMap,
+  setupEvents: BattleEvent[],
+): void {
+  for (const unit of units) {
+    if (unit.specialities.length === 0) continue;
+    const traits = traitsMap.get(unit.id)!;
+    unit.maxHp = Math.max(1, Math.floor((unit.maxHp + traits.hpFlat) * Math.max(0, 1 + traits.hpPct)));
+    unit.hp = unit.maxHp;
+    unit.atk = Math.max(0, (unit.atk + traits.attackFlat) * Math.max(0, 1 + traits.attackPct));
+    unit.def = Math.max(0, (unit.def + traits.defenceFlat) * Math.max(0, 1 + traits.defencePct));
+    unit.critRate = Math.min(1, Math.max(0, unit.critRate + traits.critDelta));
+    unit.dodgeRate = Math.min(1, Math.max(0, unit.dodgeRate + traits.dodgeDelta));
+    unit.blockRate = Math.min(1, Math.max(0, unit.blockRate + traits.blockDelta));
+    unit.dmgBonus = Math.max(0, unit.dmgBonus + traits.damageBonus);
+    unit.dmgReduction = Math.min(0.95, Math.max(0, unit.dmgReduction + traits.damageReduction));
+  }
+
+  // 阵型/全队光环：每个来源按自身原表百分比给同阵营存活单位增加最大兵力。
+  for (const source of units) {
+    if (!source.alive) continue;
+    const auraPct = traitsMap.get(source.id)?.formationHpPct ?? 0;
+    if (auraPct <= 0) continue;
+    for (const ally of units) {
+      if (!ally.alive || ally.side !== source.side) continue;
+      const bonus = Math.floor(ally.maxHp * auraPct);
+      if (bonus <= 0) continue;
+      ally.maxHp += bonus;
+      ally.hp += bonus;
+    }
+  }
+
+  for (const unit of units) {
+    for (const speciality of unit.specialities) {
+      for (let index = 0; index < speciality.startShields.length; index += 1) {
+        const grant = speciality.startShields[index]!;
+        if (grant.amount <= 0) continue;
+        const incoming: ActiveBuff = {
+          buffType: 'SHIELD',
+          value: 0,
+          remainingTurns: Math.max(0, Math.floor(grant.duration)),
+          sourceId: unit.id,
+          shieldAmount: Math.floor(grant.amount),
+          tickAmount: 0,
+          id: `start_shield:${speciality.id}:${index}`,
+          dispellable: false,
+          sourceSpecialityId: speciality.id,
+        };
+        const result = applyBuffLifecycle(unit, incoming);
+        if (result.applied) {
+          setupEvents.push({
+            kind: 'BUFF_APPLIED',
+            sourceId: unit.id,
+            targetId: unit.id,
+            buffType: 'SHIELD',
+            value: 0,
+            duration: incoming.remainingTurns,
+          });
+        }
+      }
+    }
+  }
+}
+
+function applyInitialBuffs(
+  units: readonly BattleUnitState[],
+  snapshots: readonly BattleUnitSnapshot[],
+  traitsMap: TraitMap,
+  setupEvents: BattleEvent[],
+): void {
+  const snapshotById = new Map(snapshots.map((snapshot) => [snapshot.id, snapshot]));
+  for (const unit of units) {
+    const snapshot = snapshotById.get(unit.id);
+    if (!snapshot?.initialBuffs?.length) continue;
+    for (const rawBuff of snapshot.initialBuffs) {
+      const incoming = clonePlain(rawBuff);
+      const result = applyBuffLifecycle(unit, incoming, {
+        immunities: traitsMap.get(unit.id)?.immunities,
+      });
+      if (result.applied) {
+        setupEvents.push({
+          kind: 'BUFF_APPLIED',
+          sourceId: incoming.sourceId,
+          targetId: unit.id,
+          buffType: incoming.buffType,
+          value: incoming.value,
+          duration: incoming.remainingTurns,
+        });
+      }
+    }
+  }
+}
+
+function applyBattleFieldPreBattle(
+  field: NonNullable<BattleInput['battleField']>,
+  units: readonly BattleUnitState[],
+  setupEvents: BattleEvent[],
+  maxRage: number,
+): { report: BattleFieldReport; tieBreaker: 'SEED' | 'PLAYER_ON_TIE' } {
+  const behavior = getBattleFieldBehavior(field.type);
+  const params = field.params ?? {};
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined) continue;
+    if (!(behavior.acceptedParams as readonly string[]).includes(key)) {
+      throw new RangeError(`战斗场 ${field.type} 不接受参数 ${key}`);
+    }
+  }
+  const defenderSide: BattleSide = field.defenderSide ?? 'ENEMY';
+  const attackerSide: BattleSide = defenderSide === 'ENEMY' ? 'PLAYER' : 'ENEMY';
+  const defenders = units
+    .filter((unit) => unit.side === defenderSide && unit.alive)
+    .sort((a, b) => a.slot - b.slot);
+  const attackers = units.filter((unit) => unit.side === attackerSide && unit.alive);
+  const accepted = behavior.acceptedParams;
+  const applied: BattleFieldReport['applied'] = {
+    tieBreaker: behavior.tieBreaker,
+  };
+
+  if (accepted.includes('wallHp') && (params.wallHp ?? 0) > 0 && defenders.length > 0) {
+    const totalWall = Math.floor(params.wallHp!);
+    const base = Math.floor(totalWall / defenders.length);
+    const remainder = totalWall % defenders.length;
+    for (let index = 0; index < defenders.length; index += 1) {
+      const unit = defenders[index]!;
+      const amount = base + (index < remainder ? 1 : 0);
+      if (amount <= 0) continue;
+      const incoming: ActiveBuff = {
+        buffType: 'SHIELD',
+        value: 0,
+        remainingTurns: 0,
+        sourceId: `battle_field:${field.type}`,
+        shieldAmount: amount,
+        tickAmount: 0,
+        id: `battle_field_wall:${field.type}`,
+        dispellable: false,
+      };
+      const result = applyBuffLifecycle(unit, incoming);
+      if (result.applied) {
+        setupEvents.push({
+          kind: 'BUFF_APPLIED',
+          sourceId: incoming.sourceId,
+          targetId: unit.id,
+          buffType: 'SHIELD',
+          value: 0,
+          duration: 0,
+        });
+      }
+    }
+    applied.wallHp = totalWall;
+  }
+
+  if (
+    accepted.includes('defenderDamageReduction') &&
+    (params.defenderDamageReduction ?? 0) > 0
+  ) {
+    const reduction = Math.min(0.95, params.defenderDamageReduction!);
+    for (const defender of defenders) {
+      defender.dmgReduction = Math.min(0.95, defender.dmgReduction + reduction);
+    }
+    applied.defenderDamageReduction = reduction;
+  }
+
+  if (
+    accepted.includes('attackerDamageBonus') &&
+    (params.attackerDamageBonus ?? 0) > 0
+  ) {
+    const bonus = params.attackerDamageBonus!;
+    for (const attacker of attackers) attacker.dmgBonus += bonus;
+    applied.attackerDamageBonus = bonus;
+  }
+
+  if (
+    accepted.includes('reinforcementRage') &&
+    (params.reinforcementRage ?? 0) > 0
+  ) {
+    const gain = Math.floor(params.reinforcementRage!);
+    for (const unit of units) {
+      if (!unit.alive) continue;
+      const before = unit.rage;
+      unit.rage = Math.min(maxRage, unit.rage + gain);
+      const actual = unit.rage - before;
+      if (actual !== 0) {
+        setupEvents.push({
+          kind: 'RAGE_CHANGED',
+          targetId: unit.id,
+          amount: actual,
+          rageAfter: unit.rage,
+          reason: 'PASSIVE',
+        });
+      }
+    }
+    applied.reinforcementRage = gain;
+  }
+
+  return {
+    tieBreaker: behavior.tieBreaker,
+    report: {
+      type: field.type,
+      ...(field.fieldMask !== undefined ? { fieldMask: field.fieldMask } : {}),
+      preBattleHooks: [...behavior.preBattleHooks],
+      inBattleHooks: [...behavior.inBattleHooks],
+      applied,
+    },
+  };
+}
+
 /* -------------------------------------------------------------------------- */
 /* 怒气与 Buff 应用                                                            */
 /* -------------------------------------------------------------------------- */
@@ -128,7 +377,7 @@ function cloneEvent(event: BattleEvent): BattleEvent {
 function changeRage(
   unit: BattleUnitState,
   delta: number,
-  reason: 'NORMAL_ATTACK' | 'HIT_TAKEN' | 'SKILL' | 'ULTIMATE_COST',
+  reason: 'NORMAL_ATTACK' | 'HIT_TAKEN' | 'SKILL' | 'ULTIMATE_COST' | 'PASSIVE',
   events: BattleEvent[],
   maxRage: number,
 ): void {
@@ -149,18 +398,23 @@ function applyEffectToUnit(
   maxRage: number,
   durationOverride?: number,
   graceBuffs?: WeakSet<ActiveBuff>,
+  traitsMap?: TraitMap,
 ): void {
   if (!target.alive) return;
   if (effect.chance < 1 && effect.chance <= 0) return;
+  const targetTraits = traitsMap?.get(target.id);
 
   if (isRageBuffType(effect.buffType)) {
     if (effect.buffType === 'RAGE_DOWN') {
+      if (targetTraits?.immuneRageDown) return;
       changeRage(target, -Math.abs(effect.value), 'SKILL', events, maxRage);
     } else {
+      if (targetTraits?.immuneRageGain || targetTraits?.rageGainBlocked) return;
       changeRage(target, Math.max(0, effect.value), 'SKILL', events, maxRage);
     }
     return;
   }
+  if (isImmuneToBuff(effect.buffType, targetTraits?.immunities)) return;
 
   const duration = durationOverride ?? effect.duration;
   const buff = buildActiveBuff(
@@ -171,7 +425,7 @@ function applyEffectToUnit(
     getEffectiveAtk(source),
     source.maxHp,
   );
-  if (applyBuff(target, buff)) {
+  if (applyBuffLifecycle(target, buff, { immunities: targetTraits?.immunities }).applied) {
     // 自身回合内施加给自己的限时 Buff：标记一次宽限，本回合末不衰减。
     if (graceBuffs && target.id === source.id && buff.remainingTurns > 0) {
       const applied =
@@ -216,6 +470,7 @@ function applySkillEffects(
   durationOverride?: number,
   targetFilter: 'ENEMY_ONLY' | 'NON_ENEMY_ONLY' | 'ALL' = 'ALL',
   graceBuffs?: WeakSet<ActiveBuff>,
+  traitsMap?: TraitMap,
 ): void {
   for (const effect of skill.effects ?? []) {
     if (!source.alive) break;
@@ -227,7 +482,16 @@ function applySkillEffects(
       // chance=0 不消耗随机数；chance>=1 直接命中；其余按种子 RNG 掷骰
       const rolled = effect.chance >= 1 ? true : effect.chance <= 0 ? false : rng.chance(effect.chance);
       if (!rolled) continue;
-      applyEffectToUnit(source, target, effect, events, maxRage, durationOverride, graceBuffs);
+      applyEffectToUnit(
+        source,
+        target,
+        effect,
+        events,
+        maxRage,
+        durationOverride,
+        graceBuffs,
+        traitsMap,
+      );
     }
   }
 }
@@ -238,6 +502,7 @@ function applyPassives(
   rng: SeededRng,
   maxRage: number,
   setupEvents: BattleEvent[],
+  traitsMap: TraitMap,
 ): void {
   for (const unit of units) {
     if (!unit.alive) continue;
@@ -250,7 +515,7 @@ function applyPassives(
           if (!target.alive) continue;
           const rolled = effect.chance >= 1 ? true : effect.chance <= 0 ? false : rng.chance(effect.chance);
           if (!rolled) continue;
-          applyEffectToUnit(unit, target, effect, setupEvents, maxRage, 0);
+          applyEffectToUnit(unit, target, effect, setupEvents, maxRage, 0, undefined, traitsMap);
         }
       }
     }
@@ -268,35 +533,98 @@ interface SkillResolutionContext {
   maxRage: number;
   totals: Record<BattleSide, number>;
   graceBuffs: WeakSet<ActiveBuff>;
+  traits: TraitMap;
+  round: number;
+  depth: number;
+  counteredPairs: Set<string>;
+}
+
+function handleDeathTriggers(fallen: BattleUnitState, ctx: SkillResolutionContext): void {
+  const traits = ctx.traits.get(fallen.id);
+  if (!traits || fallen.reviveTriggered) return;
+  if (traits.reviveFriendPct <= 0 && traits.recoverAllFriendsOnDeathPct <= 0) return;
+  fallen.reviveTriggered = true;
+
+  if (traits.reviveFriendPct > 0) {
+    const candidates = ctx.units.filter(
+      (unit) => unit.id !== fallen.id && unit.side === fallen.side && !unit.alive,
+    );
+    if (candidates.length > 0) {
+      const chosen = candidates[randomIndex(ctx.rng, candidates.length)]!;
+      const restored = Math.max(
+        1,
+        Math.min(chosen.maxHp, Math.floor(chosen.maxHp * traits.reviveFriendPct)),
+      );
+      chosen.hp = restored;
+      chosen.alive = true;
+      ctx.events.push({
+        kind: 'HEAL',
+        sourceId: fallen.id,
+        targetId: chosen.id,
+        amount: restored,
+        hpAfter: chosen.hp,
+      });
+    }
+  }
+
+  if (traits.recoverAllFriendsOnDeathPct > 0) {
+    for (const ally of ctx.units) {
+      if (!ally.alive || ally.side !== fallen.side || ally.id === fallen.id) continue;
+      const amount = Math.min(
+        ally.maxHp - ally.hp,
+        Math.floor(fallen.maxHp * traits.recoverAllFriendsOnDeathPct),
+      );
+      if (amount <= 0) continue;
+      ally.hp += amount;
+      ctx.events.push({
+        kind: 'HEAL',
+        sourceId: fallen.id,
+        targetId: ally.id,
+        amount,
+        hpAfter: ally.hp,
+      });
+    }
+  }
 }
 
 /**
  * 对单个目标结算一次技能。
  * 伤害流水线（严格按序）：闪避 → 基础伤害 max(1, atk*mult - def*defFactor) → 增伤/免伤
  * → 暴击 → 格挡 → 浮动 0.95~1.05 → 向下取整并最小 1 → 护盾吸收 → 生命扣减 → 阵亡判定。
- * @returns 是否命中（闪避返回 false；治疗/纯效果技能返回 true）
+ * @returns hit=是否命中；killed=本次是否造成阵亡（供追击判定）
  */
 function resolveOnTarget(
   source: BattleUnitState,
   target: BattleUnitState,
   skill: BattleSkill,
   ctx: SkillResolutionContext,
-): boolean {
-  if (!target.alive) return false;
+): { hit: boolean; killed: boolean } {
+  if (!target.alive) return { hit: false, killed: false };
 
   if (skill.damageType === 'PHYSICAL' || skill.damageType === 'MAGICAL') {
     // 1) 闪避判定（未命中不触发后续任何伤害、怒气或附带效果）
     if (ctx.rng.chance(getEffectiveDodgeRate(target))) {
       ctx.events.push({ kind: 'DODGE', sourceId: source.id, targetId: target.id });
-      return false;
+      return { hit: false, killed: false };
     }
 
+    const sourceTraits = ctx.traits.get(source.id);
+    const targetTraits = ctx.traits.get(target.id);
+
     // 2) 基础伤害（先应用攻防增减益，再计算 defFactor=0.5）
-    const rawBase = getEffectiveAtk(source) * skill.multiplier - getEffectiveDef(target) * DEFENSE_DAMAGE_FACTOR;
+    const spellFactor =
+      skill.damageType === 'MAGICAL' ? Math.max(0, 1 + (sourceTraits?.spellPct ?? 0)) : 1;
+    const rawBase =
+      getEffectiveAtk(source) * skill.multiplier * spellFactor -
+      getEffectiveDef(target) * DEFENSE_DAMAGE_FACTOR;
     let damage = Math.max(1, rawBase);
 
     // 3) 增伤 / 免伤（DESIGN.md 3.3：同一乘区内按 (1 + 增伤% - 免伤%) 合并计算）
-    damage *= Math.max(0, 1 + source.dmgBonus - target.dmgReduction);
+    const typedReduction =
+      skill.damageType === 'MAGICAL'
+        ? targetTraits?.damageReductionByType.spell ?? 0
+        : targetTraits?.damageReductionByType.physical ?? 0;
+    damage *= Math.max(0, 1 + source.dmgBonus - target.dmgReduction - typedReduction);
 
     // 4) 暴击（默认 1.5x，可快照覆盖）
     const critical = ctx.rng.chance(getEffectiveCritRate(source));
@@ -313,7 +641,62 @@ function resolveOnTarget(
     const finalAmount = Math.max(1, Math.floor(damage));
 
     // 8) 护盾吸收 → 生命扣减 → 阵亡判定
-    const { hpDamage, shieldAbsorbed, killed } = absorbAndApplyDamage(target, finalAmount);
+    const hpBefore = target.hp;
+    const hitResult = absorbAndApplyDamage(target, finalAmount);
+    let hpDamage = hitResult.hpDamage;
+    const shieldAbsorbed = hitResult.shieldAbsorbed;
+    let killed = hitResult.killed;
+    let fatalGuardTriggered = false;
+
+    if (killed && targetTraits?.fatalGuard && !target.fatalGuardUsed) {
+      target.fatalGuardUsed = true;
+      target.alive = true;
+      target.hp = 1;
+      hpDamage = Math.max(0, hpBefore - 1);
+      killed = false;
+      fatalGuardTriggered = true;
+      const fatalShield = targetTraits.fatalShield;
+      if (fatalShield && fatalShield.amount > 0) {
+        const incoming: ActiveBuff = {
+          buffType: 'SHIELD',
+          value: 0,
+          remainingTurns: Math.max(0, Math.floor(fatalShield.duration)),
+          sourceId: target.id,
+          shieldAmount: Math.floor(fatalShield.amount),
+          tickAmount: 0,
+          id: `fatal_shield:${target.id}`,
+          dispellable: true,
+        };
+        if (applyBuffLifecycle(target, incoming).applied) {
+          ctx.events.push({
+            kind: 'BUFF_APPLIED',
+            sourceId: target.id,
+            targetId: target.id,
+            buffType: 'SHIELD',
+            value: 0,
+            duration: incoming.remainingTurns,
+          });
+        }
+      }
+    }
+
+    if (
+      !killed &&
+      !fatalGuardTriggered &&
+      target.alive &&
+      sourceTraits &&
+      sourceTraits.executionThreshold > 0 &&
+      target.hp > 0 &&
+      target.hp / target.maxHp < sourceTraits.executionThreshold &&
+      !targetTraits?.immunities.includes('EXECUTE')
+    ) {
+      const remainingHp = target.hp;
+      target.hp = 0;
+      target.alive = false;
+      hpDamage += remainingHp;
+      killed = true;
+    }
+
     ctx.events.push({
       kind: 'DAMAGE',
       sourceId: source.id,
@@ -328,9 +711,119 @@ function resolveOnTarget(
     });
     ctx.totals[source.side] += finalAmount;
 
-    // 9) 受击回怒 +25（存活才记录）
+    if (killed) {
+      handleDeathTriggers(target, ctx);
+    }
+
+    // 9) 受击回怒 +25（存活才记录；可被原版怒气被动锁定）
     if (target.alive) {
-      changeRage(target, RAGE_ON_HIT_TAKEN, 'HIT_TAKEN', ctx.events, ctx.maxRage);
+      if (!targetTraits?.immuneRageGain && !targetTraits?.rageGainBlocked) {
+        changeRage(target, RAGE_ON_HIT_TAKEN, 'HIT_TAKEN', ctx.events, ctx.maxRage);
+      }
+    }
+
+    if (source.alive && sourceTraits && sourceTraits.vampiricPct > 0 && hpDamage > 0) {
+      let heal = Math.floor(hpDamage * sourceTraits.vampiricPct);
+      if (sourceTraits.vampiricCap > 0) heal = Math.min(heal, sourceTraits.vampiricCap);
+      heal = Math.min(source.maxHp - source.hp, Math.max(0, heal));
+      if (heal > 0) {
+        source.hp += heal;
+        ctx.events.push({
+          kind: 'HEAL',
+          sourceId: source.id,
+          targetId: source.id,
+          amount: heal,
+          hpAfter: source.hp,
+        });
+      }
+    }
+
+    if (
+      target.alive &&
+      source.alive &&
+      ctx.depth === 0 &&
+      targetTraits &&
+      targetTraits.counterChance > 0 &&
+      !targetTraits.immunities.includes('COUNTER')
+    ) {
+      const pairKey = `${source.id}->${target.id}`;
+      if (!ctx.counteredPairs.has(pairKey)) {
+        ctx.counteredPairs.add(pairKey);
+        if (ctx.rng.chance(targetTraits.counterChance)) {
+          resolveOnTarget(target, source, target.normalSkill, {
+            ...ctx,
+            depth: ctx.depth + 1,
+          });
+        }
+      }
+    }
+
+    if (
+      target.alive &&
+      source.alive &&
+      ctx.depth === 0 &&
+      targetTraits?.reflect &&
+      targetTraits.reflect.pct > 0 &&
+      finalAmount > 0
+    ) {
+      let reflected = Math.floor(finalAmount * targetTraits.reflect.pct);
+      if (targetTraits.reflect.cap > 0) reflected = Math.min(reflected, targetTraits.reflect.cap);
+      if (reflected > 0) {
+        const reflectedResult = absorbAndApplyDamage(source, reflected);
+        ctx.events.push({
+          kind: 'DAMAGE',
+          sourceId: target.id,
+          targetId: source.id,
+          amount: reflected,
+          hpDamage: reflectedResult.hpDamage,
+          shieldAbsorbed: reflectedResult.shieldAbsorbed,
+          critical: false,
+          blocked: false,
+          killed: reflectedResult.killed,
+          hpAfter: source.hp,
+        });
+        ctx.totals[target.side] += reflected;
+        if (reflectedResult.killed) handleDeathTriggers(source, ctx);
+      }
+    }
+
+    if (target.alive && targetTraits?.lowHpRecover) {
+      const recover = targetTraits.lowHpRecover;
+      const canTrigger = !recover.oncePerRound || target.lowHpRecoverRound !== ctx.round;
+      if (
+        canTrigger &&
+        target.hp > 0 &&
+        target.hp / target.maxHp < recover.thresholdPct
+      ) {
+        target.lowHpRecoverRound = ctx.round;
+        if (recover.cleanse) {
+          const removed = dispelBuffs(target, {
+            polarity: 'NEGATIVE',
+            immunities: targetTraits.immunities,
+          });
+          for (const buff of removed) {
+            ctx.events.push({
+              kind: 'BUFF_EXPIRED',
+              targetId: target.id,
+              buffType: buff.buffType,
+            });
+          }
+        }
+        const heal = Math.min(
+          target.maxHp - target.hp,
+          Math.max(0, Math.floor(target.maxHp * recover.healPct)),
+        );
+        if (heal > 0) {
+          target.hp += heal;
+          ctx.events.push({
+            kind: 'HEAL',
+            sourceId: target.id,
+            targetId: target.id,
+            amount: heal,
+            hpAfter: target.hp,
+          });
+        }
+      }
     }
   } else if (skill.damageType === 'HEAL') {
     const healAmount = Math.max(
@@ -356,8 +849,9 @@ function resolveOnTarget(
     undefined,
     'ENEMY_ONLY',
     ctx.graceBuffs,
+    ctx.traits,
   );
-  return true;
+  return { hit: true, killed: !target.alive };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -413,6 +907,16 @@ function performTurn(
     };
   }
 
+  const actorTraits = ctx.traits.get(actor.id);
+  if (
+    actorTraits &&
+    actorTraits.ragePerTurn > 0 &&
+    !actorTraits.rageGainBlocked &&
+    !actorTraits.immuneRageGain
+  ) {
+    changeRage(actor, actorTraits.ragePerTurn, 'PASSIVE', events, ctx.maxRage);
+  }
+
   // 眩晕：跳过本次行动（DOT/HOT 已结算）
   if (hasControl(actor, 'STUN')) {
     events.push({ kind: 'STUN_SKIPPED', actorId: actor.id });
@@ -450,11 +954,14 @@ function performTurn(
   const targets = selectTargets(ctx.units, actor.id, skill.range, skill.maxTargets);
   const targetIds = targets.map((target) => target.id);
   let anyHit = false;
+  let killedAny = false;
 
   for (const target of targets) {
     if (!actor.alive) break;
     if (!target.alive) continue;
-    if (resolveOnTarget(actor, target, skill, turnCtx)) anyHit = true;
+    const result = resolveOnTarget(actor, target, skill, turnCtx);
+    if (result.hit) anyHit = true;
+    if (result.killed) killedAny = true;
   }
 
   // SELF / ALLY 附带效果每个技能动作只结算一次，避免群攻技能按命中数重复叠盾或重复记录。
@@ -470,15 +977,42 @@ function performTurn(
       undefined,
       'NON_ENEMY_ONLY',
       ctx.graceBuffs,
+      ctx.traits,
     );
+  }
+
+  // 原版 spec_chase：击杀后按参数概率/次数继续普攻；深度>0 时禁止递归追击。
+  if (
+    killedAny &&
+    ctx.depth === 0 &&
+    actor.alive &&
+    actorTraits &&
+    actorTraits.chaseCount > 0
+  ) {
+    for (let chase = 0; chase < actorTraits.chaseCount; chase += 1) {
+      if (!actor.alive || battleIsOver(ctx.units)) break;
+      if (!ctx.rng.chance(actorTraits.chaseChance)) break;
+      const chaseTarget = selectTargets(ctx.units, actor.id, 'SINGLE_FRONT')[0];
+      if (!chaseTarget) break;
+      if (!targetIds.includes(chaseTarget.id)) targetIds.push(chaseTarget.id);
+      const chaseResult = resolveOnTarget(actor, chaseTarget, actor.normalSkill, {
+        ...turnCtx,
+        depth: ctx.depth + 1,
+      });
+      if (!chaseResult.hit || !chaseResult.killed) break;
+    }
   }
 
   if (anyHit) {
     if (actionType === 'NORMAL_ATTACK') {
       const gain = skill.rageGainOnHit ?? RAGE_ON_NORMAL_ATTACK_HIT;
-      if (gain > 0) changeRage(actor, gain, 'NORMAL_ATTACK', events, ctx.maxRage);
+      if (gain > 0 && !actorTraits?.rageGainBlocked && !actorTraits?.immuneRageGain) {
+        changeRage(actor, gain, 'NORMAL_ATTACK', events, ctx.maxRage);
+      }
     } else if ((skill.rageGainOnHit ?? 0) > 0) {
-      changeRage(actor, skill.rageGainOnHit ?? 0, 'SKILL', events, ctx.maxRage);
+      if (!actorTraits?.rageGainBlocked && !actorTraits?.immuneRageGain) {
+        changeRage(actor, skill.rageGainOnHit ?? 0, 'SKILL', events, ctx.maxRage);
+      }
     }
   }
 
@@ -571,10 +1105,16 @@ export function simulateBattle(input: BattleInput): BattleReport {
 
   // 深拷贝初始快照并归一化，绝不修改调用方对象
   const units = parsed.units.map((snapshot) => normalizeUnit(snapshot, maxRage));
-  const firstMover = parsed.firstMover ?? decideFirstMover(parsed, units);
-
+  const traitsMap = buildParityTraitsMap(units);
   const setupEvents: BattleEvent[] = [];
-  applyPassives(units, rng, maxRage, setupEvents);
+  applyPreBattleParity(units, traitsMap, setupEvents);
+  const fieldResult = parsed.battleField
+    ? applyBattleFieldPreBattle(parsed.battleField, units, setupEvents, maxRage)
+    : undefined;
+  applyInitialBuffs(units, parsed.units, traitsMap, setupEvents);
+  const firstMover =
+    parsed.firstMover ?? decideFirstMover(parsed, units, fieldResult?.tieBreaker);
+  applyPassives(units, rng, maxRage, setupEvents, traitsMap);
 
   const totals: Record<BattleSide, number> = { PLAYER: 0, ENEMY: 0 };
   const rounds: BattleRoundFrame[] = [];
@@ -599,7 +1139,18 @@ export function simulateBattle(input: BattleInput): BattleReport {
     for (const actor of order) {
       if (!actor.alive) continue;
       if (battleIsOver(units)) break;
-      const ctx: SkillResolutionContext = { units, events: [], rng, maxRage, totals, graceBuffs };
+      const ctx: SkillResolutionContext = {
+        units,
+        events: [],
+        rng,
+        maxRage,
+        totals,
+        graceBuffs,
+        traits: traitsMap,
+        round,
+        depth: 0,
+        counteredPairs: new Set<string>(),
+      };
       const action = performTurn(actor, ctx);
       // 衰减只作用于刚行动的单位：duration 按受影响单位自身回合计数，与速度顺序无关。
       for (const buff of expireTurnBuffs(actor, graceBuffs)) {
@@ -676,6 +1227,7 @@ export function simulateBattle(input: BattleInput): BattleReport {
     })),
     finalUnits,
     summary,
+    ...(fieldResult ? { battleField: fieldResult.report } : {}),
   };
 
   // 输出也过一遍 Schema：保证事件/数值/枚举始终合法

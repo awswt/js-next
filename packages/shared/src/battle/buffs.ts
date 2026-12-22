@@ -26,6 +26,43 @@ const PERCENT_BUFF_TYPES: readonly BuffType[] = [
 ];
 const CONTROL_BUFF_TYPES: readonly BuffType[] = ['STUN', 'SILENCE'];
 const TICK_BUFF_TYPES: readonly BuffType[] = ['HEAL_OVER_TIME', ...DOT_BUFF_TYPES];
+const POSITIVE_BUFF_TYPES: readonly BuffType[] = [
+  'ATK_UP',
+  'DEF_UP',
+  'CRIT_UP',
+  'DODGE_UP',
+  'SHIELD',
+  'RAGE_UP',
+  'RAGE_BOOST',
+  'HEAL_OVER_TIME',
+];
+const NEGATIVE_BUFF_TYPES: readonly BuffType[] = [
+  'ATK_DOWN',
+  'DEF_DOWN',
+  'CRIT_DOWN',
+  'DODGE_DOWN',
+  'RAGE_DOWN',
+  'POISON',
+  'POISON_DOT',
+  'BURN_DOT',
+  'STUN',
+  'SILENCE',
+];
+export type BuffPolarity = 'POSITIVE' | 'NEGATIVE';
+
+export function getBuffPolarity(buffType: BuffType): BuffPolarity {
+  return (POSITIVE_BUFF_TYPES as readonly string[]).includes(buffType)
+    ? 'POSITIVE'
+    : 'NEGATIVE';
+}
+
+export function isNegativeBuffType(buffType: BuffType): boolean {
+  return (NEGATIVE_BUFF_TYPES as readonly string[]).includes(buffType);
+}
+
+export function isPositiveBuffType(buffType: BuffType): boolean {
+  return (POSITIVE_BUFF_TYPES as readonly string[]).includes(buffType);
+}
 
 export function isDotBuffType(buffType: BuffType): boolean {
   return (DOT_BUFF_TYPES as readonly string[]).includes(buffType);
@@ -59,6 +96,9 @@ export function buildActiveBuff(
   sourceId: string,
   sourceAtk: number,
   sourceMaxHp: number,
+  meta: Partial<
+    Pick<ActiveBuff, 'id' | 'stacks' | 'maxStacks' | 'dispellable' | 'trigger' | 'sourceSpecialityId'>
+  > = {},
 ): ActiveBuff {
   let shieldAmount = 0;
   let tickAmount = 0;
@@ -67,7 +107,7 @@ export function buildActiveBuff(
   } else if (isDotBuffType(buffType) || isHotBuffType(buffType)) {
     tickAmount = Math.max(0, Math.floor(sourceAtk * value));
   }
-  return {
+  const buff: ActiveBuff = {
     buffType,
     value: isControlBuffType(buffType) ? 0 : value,
     remainingTurns: Math.max(0, Math.floor(duration)),
@@ -75,6 +115,13 @@ export function buildActiveBuff(
     shieldAmount,
     tickAmount,
   };
+  if (meta.id !== undefined) buff.id = meta.id;
+  if (meta.stacks !== undefined) buff.stacks = Math.max(1, Math.floor(meta.stacks));
+  if (meta.maxStacks !== undefined) buff.maxStacks = Math.max(1, Math.floor(meta.maxStacks));
+  if (meta.dispellable !== undefined) buff.dispellable = meta.dispellable;
+  if (meta.trigger !== undefined) buff.trigger = meta.trigger;
+  if (meta.sourceSpecialityId !== undefined) buff.sourceSpecialityId = meta.sourceSpecialityId;
+  return buff;
 }
 
 function mergeDuration(existing: number, incoming: number): number {
@@ -92,14 +139,44 @@ export function applyBuff(target: BattleUnitState, incoming: ActiveBuff): boolea
 
   if (buffType === 'SHIELD') {
     if (incoming.shieldAmount <= 0) return false;
+    if (incoming.id) {
+      const same = target.buffs.find((buff) => buff.buffType === 'SHIELD' && buff.id === incoming.id);
+      if (same) {
+        same.shieldAmount += incoming.shieldAmount;
+        same.remainingTurns = mergeDuration(same.remainingTurns, incoming.remainingTurns);
+        if (incoming.stacks !== undefined) {
+          same.stacks = Math.min(
+            incoming.maxStacks ?? same.maxStacks ?? Number.MAX_SAFE_INTEGER,
+            (same.stacks ?? 1) + Math.max(1, Math.floor(incoming.stacks)),
+          );
+        }
+        return true;
+      }
+    }
     // 护盾可叠加，每个来源独立存在
     target.buffs.push({ ...incoming });
     return true;
   }
 
-  const existing = target.buffs.find((buff) => buff.buffType === buffType);
+  const existing = target.buffs.find((buff) =>
+    incoming.id ? buff.id === incoming.id : buff.buffType === buffType,
+  );
   if (!existing) {
     target.buffs.push({ ...incoming });
+    return true;
+  }
+
+  if (incoming.stacks !== undefined) {
+    const maxStacks = incoming.maxStacks ?? existing.maxStacks ?? Number.MAX_SAFE_INTEGER;
+    existing.stacks = Math.min(
+      maxStacks,
+      (existing.stacks ?? 1) + Math.max(1, Math.floor(incoming.stacks)),
+    );
+    if (existing.maxStacks === undefined && incoming.maxStacks !== undefined) {
+      existing.maxStacks = incoming.maxStacks;
+    }
+    existing.remainingTurns = mergeDuration(existing.remainingTurns, incoming.remainingTurns);
+    if (incoming.sourceId) existing.sourceId = incoming.sourceId;
     return true;
   }
 
@@ -141,8 +218,9 @@ export function hasControl(target: BattleUnitState, buffType: 'STUN' | 'SILENCE'
 export function getEffectiveAtk(unit: BattleUnitState): number {
   let pct = 0;
   for (const buff of unit.buffs) {
-    if (buff.buffType === 'ATK_UP') pct += buff.value;
-    else if (buff.buffType === 'ATK_DOWN') pct -= buff.value;
+    const value = buff.value * (buff.stacks ?? 1);
+    if (buff.buffType === 'ATK_UP') pct += value;
+    else if (buff.buffType === 'ATK_DOWN') pct -= value;
   }
   return Math.max(0, unit.atk * Math.max(0, 1 + pct));
 }
@@ -151,8 +229,9 @@ export function getEffectiveAtk(unit: BattleUnitState): number {
 export function getEffectiveDef(unit: BattleUnitState): number {
   let pct = 0;
   for (const buff of unit.buffs) {
-    if (buff.buffType === 'DEF_UP') pct += buff.value;
-    else if (buff.buffType === 'DEF_DOWN') pct -= buff.value;
+    const value = buff.value * (buff.stacks ?? 1);
+    if (buff.buffType === 'DEF_UP') pct += value;
+    else if (buff.buffType === 'DEF_DOWN') pct -= value;
   }
   return Math.max(0, unit.def * Math.max(0, 1 + pct));
 }
@@ -160,8 +239,9 @@ export function getEffectiveDef(unit: BattleUnitState): number {
 export function getEffectiveCritRate(unit: BattleUnitState): number {
   let delta = 0;
   for (const buff of unit.buffs) {
-    if (buff.buffType === 'CRIT_UP') delta += buff.value;
-    else if (buff.buffType === 'CRIT_DOWN') delta -= buff.value;
+    const value = buff.value * (buff.stacks ?? 1);
+    if (buff.buffType === 'CRIT_UP') delta += value;
+    else if (buff.buffType === 'CRIT_DOWN') delta -= value;
   }
   return Math.min(1, Math.max(0, unit.critRate + delta));
 }
@@ -169,8 +249,9 @@ export function getEffectiveCritRate(unit: BattleUnitState): number {
 export function getEffectiveDodgeRate(unit: BattleUnitState): number {
   let delta = 0;
   for (const buff of unit.buffs) {
-    if (buff.buffType === 'DODGE_UP') delta += buff.value;
-    else if (buff.buffType === 'DODGE_DOWN') delta -= buff.value;
+    const value = buff.value * (buff.stacks ?? 1);
+    if (buff.buffType === 'DODGE_UP') delta += value;
+    else if (buff.buffType === 'DODGE_DOWN') delta -= value;
   }
   return Math.min(1, Math.max(0, unit.dodgeRate + delta));
 }
@@ -233,8 +314,10 @@ export function resolveTurnStartTicks(target: BattleUnitState): BuffTickResult[]
 
   for (const buff of target.buffs) {
     if (!target.alive) break;
+    if (buff.trigger !== undefined && buff.trigger !== 'TURN_START') continue;
     if (isDotBuffType(buff.buffType)) {
-      const amount = Math.min(target.hp, Math.max(0, Math.floor(buff.tickAmount)));
+      const tick = buff.tickAmount * (buff.stacks ?? 1);
+      const amount = Math.min(target.hp, Math.max(0, Math.floor(tick)));
       if (amount <= 0) continue;
       target.hp -= amount;
       const killed = target.hp <= 0;
@@ -244,7 +327,8 @@ export function resolveTurnStartTicks(target: BattleUnitState): BuffTickResult[]
       }
       ticks.push({ kind: 'DOT', buff, amount, hpAfter: target.hp, killed });
     } else if (isHotBuffType(buff.buffType)) {
-      const amount = Math.min(target.maxHp - target.hp, Math.max(0, Math.floor(buff.tickAmount)));
+      const tick = buff.tickAmount * (buff.stacks ?? 1);
+      const amount = Math.min(target.maxHp - target.hp, Math.max(0, Math.floor(tick)));
       if (amount <= 0) continue;
       target.hp += amount;
       ticks.push({ kind: 'HOT', buff, amount, hpAfter: target.hp, killed: false });
@@ -285,4 +369,109 @@ export function expireTurnBuffs(target: BattleUnitState, graceBuffs?: WeakSet<Ac
   }
   target.buffs = kept;
   return expired;
+}
+
+export type BuffApplyOutcome = 'APPLIED' | 'STACKED' | 'REFRESHED' | 'IMMUNE' | 'REJECTED';
+
+export interface BuffApplyLifecycleResult {
+  applied: boolean;
+  outcome: BuffApplyOutcome;
+  buff?: ActiveBuff;
+}
+
+/** 扩展 Buff 生命周期：先判免疫/驱散保护，再复用原 applyBuff 合并规则。 */
+export function applyBuffLifecycle(
+  target: BattleUnitState,
+  incoming: ActiveBuff,
+  options: { immunities?: readonly string[]; maxStacks?: number } = {},
+): BuffApplyLifecycleResult {
+  if (!target.alive) return { applied: false, outcome: 'REJECTED' };
+  if (isImmuneToBuff(incoming.buffType, options.immunities)) {
+    return { applied: false, outcome: 'IMMUNE' };
+  }
+  const before = target.buffs.find((buff) =>
+    incoming.id ? buff.id === incoming.id : buff.buffType === incoming.buffType,
+  );
+  const beforeStacks = before ? (before.stacks ?? 1) : undefined;
+  const normalized: ActiveBuff = { ...incoming };
+  if (options.maxStacks !== undefined) {
+    normalized.maxStacks = Math.max(1, Math.floor(options.maxStacks));
+    normalized.stacks = Math.min(
+      normalized.maxStacks,
+      Math.max(1, Math.floor(normalized.stacks ?? 1)),
+    );
+  }
+  const applied = applyBuff(target, normalized);
+  if (!applied) return { applied: false, outcome: 'REJECTED' };
+  const after = target.buffs.find((buff) =>
+    normalized.id ? buff.id === normalized.id : buff.buffType === normalized.buffType,
+  );
+  if (!before) return { applied: true, outcome: 'APPLIED', ...(after ? { buff: after } : {}) };
+  if (beforeStacks !== undefined && (after?.stacks ?? 1) > beforeStacks) {
+    return { applied: true, outcome: 'STACKED', ...(after ? { buff: after } : {}) };
+  }
+  return { applied: true, outcome: 'REFRESHED', ...(after ? { buff: after } : {}) };
+}
+
+export function isImmuneToBuff(
+  buffType: BuffType,
+  immunities: readonly string[] | undefined,
+): boolean {
+  if (!immunities || immunities.length === 0) return false;
+  const set = new Set(immunities);
+  if (set.has(buffType)) return true;
+  if (isControlBuffType(buffType) && set.has('CONTROL')) return true;
+  if (isDotBuffType(buffType) && (set.has('DOT') || set.has('POISON'))) return true;
+  if (buffType === 'RAGE_DOWN' && set.has('RAGE_DOWN')) return true;
+  if (buffType === 'STUN' && set.has('STUN')) return true;
+  if (buffType === 'SILENCE' && set.has('SILENCE')) return true;
+  return false;
+}
+
+export interface DispelBuffOptions {
+  polarity?: 'POSITIVE' | 'NEGATIVE' | 'ALL';
+  maxCount?: number;
+  immunities?: readonly string[];
+  includeUndispellable?: boolean;
+}
+
+/**
+ * 驱散/净化：默认移除全部可驱散 Buff；可按正负极性、最大数量与免疫标签过滤。
+ * `dispellable === false` 的 Buff 默认保留（除非显式 includeUndispellable）。
+ */
+export function dispelBuffs(
+  target: BattleUnitState,
+  options: DispelBuffOptions = {},
+): ActiveBuff[] {
+  if (!target.alive) return [];
+  if (options.immunities?.includes('DISPEL')) return [];
+  const polarity = options.polarity ?? 'ALL';
+  const maxCount = options.maxCount ?? Number.POSITIVE_INFINITY;
+  const removed: ActiveBuff[] = [];
+  const kept: ActiveBuff[] = [];
+  for (const buff of target.buffs) {
+    const polarityMatch =
+      polarity === 'ALL' || getBuffPolarity(buff.buffType) === polarity;
+    const protectedByFlag = buff.dispellable === false && !options.includeUndispellable;
+    const protectedByImmunity = isImmuneToBuff(buff.buffType, options.immunities);
+    if (
+      removed.length < maxCount &&
+      polarityMatch &&
+      !protectedByFlag &&
+      !protectedByImmunity
+    ) {
+      removed.push(buff);
+    } else {
+      kept.push(buff);
+    }
+  }
+  target.buffs = kept;
+  return removed;
+}
+
+export function shouldTriggerBuff(
+  buff: ActiveBuff,
+  phase: NonNullable<ActiveBuff['trigger']>,
+): boolean {
+  return buff.trigger === undefined || buff.trigger === phase;
 }

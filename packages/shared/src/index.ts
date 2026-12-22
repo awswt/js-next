@@ -16,6 +16,7 @@ export * from './schemas/p7-artifact-gem.schema.js';
 export * from './schemas/p7-pve-towers.schema.js';
 export * from './schemas/hero-design-cards.schema.js';
 export * from './schemas/hero-visual.schema.js';
+export * from './schemas/battle-parity.schema.js';
 export * from './math/prng.js';
 export * from './formulas/stats.js';
 export * from './formulas/economy.js';
@@ -23,9 +24,13 @@ export * from './formulas/vip.js';
 export * from './formulas/main-hero-forms.js';
 export * from './formulas/main-hero-talents.js';
 export * from './formulas/gameplay-unlocks.js';
+export * from './formulas/star-progression.js';
+export * from './formulas/battle-value.js';
 export * from './battle/types.js';
 export * from './battle/targeting.js';
 export * from './battle/buffs.js';
+export * from './battle/parity-effects.js';
+export * from './battle/parity.js';
 export * from './battle/engine.js';
 
 /** 共享内核版本标识（便于联调时确认前后端包版本一致） */
