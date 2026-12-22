@@ -43,6 +43,9 @@ const Wp9HubPanel = lazy(() => import('../panels/wp9/Wp9HubPanel').then((m) => (
 const Wp15ParityPanel = lazy(() =>
   import('../panels/wp15/Wp15ParityPanel').then((m) => ({ default: m.Wp15ParityPanel })),
 );
+const Wp13GuildNationPanel = lazy(() =>
+  import('../panels/wp13/Wp13GuildNationPanel').then((m) => ({ default: m.Wp13GuildNationPanel })),
+);
 
 function ModalLazyFallback() {
   return (
@@ -85,6 +88,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   'wp9-hub': 'max-w-[860px]',
   wp12: 'h-[88vh] max-h-[560px] max-w-[900px]',
   'wp15-social': 'h-[88vh] max-h-[560px] max-w-[920px]',
+  wp13: 'h-full max-w-none',
   gm: 'h-[86dvh] max-h-[500px] max-w-[760px]',
   mail: 'h-[86dvh] max-h-[520px] max-w-[760px]',
 };
@@ -101,6 +105,7 @@ const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'shop',
   'wp12',
   'wp15-social',
+  'wp13',
   'arena',
   'pvp',
   'social',
@@ -158,6 +163,8 @@ function getModalLabel(entry: ModalEntry): string {
       return '珍宝图鉴 · 仙城指引';
     case 'wp15-social':
       return '多元社交';
+    case 'wp13':
+      return '同盟 · 国战 · 跨服';
     case 'gm':
       return '天机阁 · 调试与存档';
   }
@@ -236,6 +243,8 @@ function renderModalContent(entry: ModalEntry) {
       return <Wp12ContentPanel initialTab={entry.initialTab} />;
     case 'wp15-social':
       return <Wp15ParityPanel initialTab={entry.initialTab} />;
+    case 'wp13':
+      return <Wp13GuildNationPanel initialTab={entry.initialTab} />;
     case 'gm':
       return <GmConsolePanel />;
     case 'shop':

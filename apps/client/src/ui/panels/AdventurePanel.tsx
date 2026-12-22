@@ -27,6 +27,7 @@ import { formatNumber, formatRewards } from '../../lib/format';
 import { SealButton, StageShell, StatLine, type StageTab } from '../kit';
 import { BattleReportView } from '../phase5/BattleReportView';
 import { FOCUS_RING } from '../lib/styles';
+import { Wp13EntryAction } from './wp13/Wp13GuildNationPanel';
 
 const TABS: readonly StageTab[] = [
   { key: 'maze', label: '秘宝迷宫' },
@@ -925,9 +926,16 @@ export function AdventurePanel({
           ) : (
             <div className="grid h-full min-h-0 grid-cols-3 gap-4 overflow-hidden px-3 pb-3">
               <section className="thin-scroll min-h-0 overflow-y-auto pr-1">
-                <h3 className="mb-1 font-display text-[18px] font-semibold text-gold-100">
-                  同盟军团
-                </h3>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="font-display text-[18px] font-semibold text-gold-100">
+                    同盟军团
+                  </h3>
+                  <Wp13EntryAction
+                    label="进入同盟国战"
+                    initialTab="guild"
+                    testId="open-wp13-guild"
+                  />
+                </div>
                 <p className="text-[12px] text-mist-300">
                   {guildNation.guild.campaigns.length} 军演 · {guildNation.guild.techs.length}{' '}
                   科技 · {guildNation.guild.shops.length} 商店

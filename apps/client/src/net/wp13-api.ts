@@ -1,0 +1,264 @@
+import {
+  Wp13ArenaChestClaimResponseSchema,
+  Wp13ArenaStateResponseSchema,
+  Wp13AssaultBattleResponseSchema,
+  Wp13AssaultBuyDoubleResponseSchema,
+  Wp13AssaultBuyStaminaResponseSchema,
+  Wp13AssaultClaimResponseSchema,
+  Wp13AssaultStateResponseSchema,
+  Wp13BrawlClaimResponseSchema,
+  Wp13BrawlFightResponseSchema,
+  Wp13BrawlHeartenResponseSchema,
+  Wp13BrawlStateResponseSchema,
+  Wp13CatalogSchema,
+  Wp13ClaimRewardResponseSchema,
+  Wp13CraftStateResponseSchema,
+  Wp13DonateGuildResponseSchema,
+  Wp13GodListSummaryResponseSchema,
+  Wp13GuildListResponseSchema,
+  Wp13GuildRankingResponseSchema,
+  Wp13GuildStateResponseSchema,
+  Wp13GuildTaskClaimResponseSchema,
+  Wp13JoinGuildResponseSchema,
+  Wp13LadderClaimResponseSchema,
+  Wp13LadderMatchResponseSchema,
+  Wp13LadderStateResponseSchema,
+  Wp13ModeSummaryResponseSchema,
+  Wp13NationBattleResponseSchema,
+  Wp13NationGarrisonResponseSchema,
+  Wp13NationStateResponseSchema,
+  Wp13PointRaceChallengeResponseSchema,
+  Wp13PointRaceClaimResponseSchema,
+  Wp13PointRaceRefreshResponseSchema,
+  Wp13PointRaceStateResponseSchema,
+  Wp13RescueChallengeResponseSchema,
+  Wp13RescueStateResponseSchema,
+  Wp13TeamfightStateResponseSchema,
+  Wp13UpgradeTechResponseSchema,
+  type Wp13CreateGuildRequest,
+  type Wp13DonateGuildRequest,
+  type Wp13NationBattleRequest,
+} from '@js/shared';
+import { apiRequest } from './http';
+
+export const wp13Api = {
+  catalog: () => apiRequest('/wp13/catalog', { schema: Wp13CatalogSchema }),
+  summary: () => apiRequest('/wp13/summary', { schema: Wp13ModeSummaryResponseSchema }),
+  godList: () =>
+    apiRequest('/wp13/god-list/summary', { schema: Wp13GodListSummaryResponseSchema }),
+
+  guildList: (q = '') =>
+    apiRequest(`/wp13/guilds${q ? `?q=${encodeURIComponent(q)}` : ''}`, {
+      schema: Wp13GuildListResponseSchema,
+    }),
+  guildRanking: () =>
+    apiRequest('/wp13/guilds/ranking', { schema: Wp13GuildRankingResponseSchema }),
+  guildState: () =>
+    apiRequest('/wp13/guilds/me', { schema: Wp13GuildStateResponseSchema }),
+  createGuild: (body: Wp13CreateGuildRequest) =>
+    apiRequest('/wp13/guilds', {
+      method: 'POST',
+      body,
+      schema: Wp13GuildStateResponseSchema,
+    }),
+  joinGuild: (guildId: string) =>
+    apiRequest(`/wp13/guilds/${encodeURIComponent(guildId)}/join`, {
+      method: 'POST',
+      body: {},
+      schema: Wp13JoinGuildResponseSchema,
+    }),
+  leaveGuild: () =>
+    apiRequest('/wp13/guilds/leave', {
+      method: 'POST',
+      body: {},
+      schema: Wp13GuildStateResponseSchema,
+    }),
+  donateGuild: (body: Wp13DonateGuildRequest) =>
+    apiRequest('/wp13/guilds/me/donate', {
+      method: 'POST',
+      body,
+      schema: Wp13DonateGuildResponseSchema,
+    }),
+  upgradeTech: (techId: number) =>
+    apiRequest(`/wp13/guilds/me/tech/${techId}/upgrade`, {
+      method: 'POST',
+      body: {},
+      schema: Wp13UpgradeTechResponseSchema,
+    }),
+  claimGuildTask: (taskId: string) =>
+    apiRequest(`/wp13/guilds/me/tasks/${encodeURIComponent(taskId)}/claim`, {
+      method: 'POST',
+      body: {},
+      schema: Wp13GuildTaskClaimResponseSchema,
+    }),
+  approveApplication: (applicationId: string) =>
+    apiRequest(`/wp13/guilds/applications/${encodeURIComponent(applicationId)}/approve`, {
+      method: 'POST',
+      body: {},
+      schema: Wp13GuildStateResponseSchema,
+    }),
+  rejectApplication: (applicationId: string) =>
+    apiRequest(`/wp13/guilds/applications/${encodeURIComponent(applicationId)}/reject`, {
+      method: 'POST',
+      body: {},
+      schema: Wp13GuildStateResponseSchema,
+    }),
+  setMemberRole: (playerId: string, role: 'OFFICER' | 'ELITE' | 'MEMBER') =>
+    apiRequest(`/wp13/guilds/members/${encodeURIComponent(playerId)}/role`, {
+      method: 'POST',
+      body: { role },
+      schema: Wp13GuildStateResponseSchema,
+    }),
+  transferLeader: (playerId: string) =>
+    apiRequest('/wp13/guilds/transfer-leader', {
+      method: 'POST',
+      body: { playerId },
+      schema: Wp13GuildStateResponseSchema,
+    }),
+  kickMember: (playerId: string) =>
+    apiRequest(`/wp13/guilds/members/${encodeURIComponent(playerId)}/kick`, {
+      method: 'POST',
+      body: {},
+      schema: Wp13GuildStateResponseSchema,
+    }),
+
+  nationState: () =>
+    apiRequest('/wp13/nation/state', { schema: Wp13NationStateResponseSchema }),
+  nationBattle: (cityId: number, body: Wp13NationBattleRequest = {}) =>
+    apiRequest(`/wp13/nation/cities/${cityId}/battle`, {
+      method: 'POST',
+      body,
+      schema: Wp13NationBattleResponseSchema,
+    }),
+  nationGarrison: (cityId: number, troops: number) =>
+    apiRequest(`/wp13/nation/cities/${cityId}/garrison`, {
+      method: 'POST',
+      body: { troops },
+      schema: Wp13NationGarrisonResponseSchema,
+    }),
+  nationSettle: (cityId: number) =>
+    apiRequest(`/wp13/nation/cities/${cityId}/settle`, {
+      method: 'POST',
+      body: {},
+      schema: Wp13ClaimRewardResponseSchema,
+    }),
+
+  ladderState: () =>
+    apiRequest('/wp13/ladder/state', { schema: Wp13LadderStateResponseSchema }),
+  ladderMatch: (opponentId?: string | null) =>
+    apiRequest('/wp13/ladder/match', {
+      method: 'POST',
+      body: opponentId ? { opponentId } : {},
+      schema: Wp13LadderMatchResponseSchema,
+    }),
+  ladderClaim: (kind: 'DAILY' | 'SEASON') =>
+    apiRequest('/wp13/ladder/claim', {
+      method: 'POST',
+      body: { kind },
+      schema: Wp13LadderClaimResponseSchema,
+    }),
+
+  brawlState: () =>
+    apiRequest('/wp13/brawl/state', { schema: Wp13BrawlStateResponseSchema }),
+  brawlJoin: () =>
+    apiRequest('/wp13/brawl/join', {
+      method: 'POST',
+      body: {},
+      schema: Wp13BrawlStateResponseSchema,
+    }),
+  brawlFight: () =>
+    apiRequest('/wp13/brawl/fight', {
+      method: 'POST',
+      body: {},
+      schema: Wp13BrawlFightResponseSchema,
+    }),
+  brawlHearten: () =>
+    apiRequest('/wp13/brawl/hearten', {
+      method: 'POST',
+      body: {},
+      schema: Wp13BrawlHeartenResponseSchema,
+    }),
+  brawlClaim: (kind: 'WIN' | 'STREAK' | 'RANK') =>
+    apiRequest('/wp13/brawl/claim', {
+      method: 'POST',
+      body: { kind },
+      schema: Wp13BrawlClaimResponseSchema,
+    }),
+
+  assaultState: () =>
+    apiRequest('/wp13/assault/state', { schema: Wp13AssaultStateResponseSchema }),
+  assaultBattle: (level: number, boss?: boolean) =>
+    apiRequest('/wp13/assault/battle', {
+      method: 'POST',
+      body: boss === undefined ? { level } : { level, boss },
+      schema: Wp13AssaultBattleResponseSchema,
+    }),
+  assaultBuyStamina: () =>
+    apiRequest('/wp13/assault/buy-stamina', {
+      method: 'POST',
+      body: {},
+      schema: Wp13AssaultBuyStaminaResponseSchema,
+    }),
+  assaultBuyDouble: () =>
+    apiRequest('/wp13/assault/buy-double', {
+      method: 'POST',
+      body: {},
+      schema: Wp13AssaultBuyDoubleResponseSchema,
+    }),
+  assaultClaim: (level?: number) =>
+    apiRequest('/wp13/assault/claim', {
+      method: 'POST',
+      body: level === undefined ? {} : { level },
+      schema: Wp13AssaultClaimResponseSchema,
+    }),
+
+  pointraceState: () =>
+    apiRequest('/wp13/pointrace/state', { schema: Wp13PointRaceStateResponseSchema }),
+  pointraceChallenge: (opponentId?: string | null) =>
+    apiRequest('/wp13/pointrace/challenge', {
+      method: 'POST',
+      body: opponentId ? { opponentId } : {},
+      schema: Wp13PointRaceChallengeResponseSchema,
+    }),
+  pointraceRefresh: () =>
+    apiRequest('/wp13/pointrace/refresh', {
+      method: 'POST',
+      body: {},
+      schema: Wp13PointRaceRefreshResponseSchema,
+    }),
+  pointraceClaim: () =>
+    apiRequest('/wp13/pointrace/claim', {
+      method: 'POST',
+      body: {},
+      schema: Wp13PointRaceClaimResponseSchema,
+    }),
+
+  rescueState: () =>
+    apiRequest('/wp13/rescue/state', { schema: Wp13RescueStateResponseSchema }),
+  rescueChallenge: (questId: number) =>
+    apiRequest(`/wp13/rescue/quests/${questId}/challenge`, {
+      method: 'POST',
+      body: {},
+      schema: Wp13RescueChallengeResponseSchema,
+    }),
+  rescueClaimDaily: () =>
+    apiRequest('/wp13/rescue/claim-daily', {
+      method: 'POST',
+      body: {},
+      schema: Wp13ClaimRewardResponseSchema,
+    }),
+
+  teamfightState: () =>
+    apiRequest('/wp13/teamfight/state', { schema: Wp13TeamfightStateResponseSchema }),
+  craftState: () =>
+    apiRequest('/wp13/craft/state', { schema: Wp13CraftStateResponseSchema }),
+
+  arenaState: () =>
+    apiRequest('/wp13/arena/state', { schema: Wp13ArenaStateResponseSchema }),
+  arenaChestClaim: () =>
+    apiRequest('/wp13/arena/chest/claim', {
+      method: 'POST',
+      body: {},
+      schema: Wp13ArenaChestClaimResponseSchema,
+    }),
+};

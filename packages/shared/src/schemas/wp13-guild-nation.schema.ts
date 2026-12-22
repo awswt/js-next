@@ -1,0 +1,856 @@
+/**
+ * Phase 9.5 WP13：同盟 / 国战 47 城 / 天梯 / 乱斗 / 要塞 / 驰援 / 争霸赛 /
+ * 积分赛 / 神将榜投影 的共享契约。
+ *
+ * 所有写玩法均以服务端为准：本文件的响应结构会被服务端 Zod 校验，并由客户端
+ * 复用同一 Schema 解析 HTTP 响应。
+ */
+import { z } from 'zod';
+import { PlayerStateResponseSchema, RewardListSchema, TimestampSchema } from './api.schema.js';
+
+const Id = z.string().min(1).max(128);
+const NonNegInt = z.number().int().min(0);
+const PosInt = z.number().int().positive();
+
+export const WP13_GUILD_ROLES = ['LEADER', 'OFFICER', 'ELITE', 'MEMBER'] as const;
+export type Wp13GuildRole = (typeof WP13_GUILD_ROLES)[number];
+
+export const WP13_JOIN_POLICIES = ['OPEN', 'APPROVAL'] as const;
+export type Wp13JoinPolicy = (typeof WP13_JOIN_POLICIES)[number];
+
+export const WP13_DONATION_RESOURCES = ['COPPER', 'GOLD', 'SPIRIT'] as const;
+export type Wp13DonationResource = (typeof WP13_DONATION_RESOURCES)[number];
+
+export const WP13_LADDER_COLORS = ['GREY', 'WHITE', 'GREEN', 'BLUE', 'PURPLE', 'ORANGE', 'RED'] as const;
+export type Wp13LadderColor = (typeof WP13_LADDER_COLORS)[number];
+
+export const WP13_CLAIM_TYPES = [
+  'guild_task',
+  'nation_settle',
+  'ladder_daily',
+  'ladder_season',
+  'brawl_win',
+  'brawl_streak',
+  'brawl_rank',
+  'assault_level',
+  'assault_daily',
+  'pointrace_refresh',
+  'pointrace_claim',
+  'arena_chest',
+  'rescue_daily',
+  'rescue_exchange',
+] as const;
+export type Wp13ClaimType = (typeof WP13_CLAIM_TYPES)[number];
+
+/* --------------------------- 配置表容器 ---------------------------------- */
+
+export const Wp13TableRowSchema = z.record(z.string(), z.unknown());
+export type Wp13TableRow = z.infer<typeof Wp13TableRowSchema>;
+
+export const Wp13CatalogSchema = z.object({
+  schemaVersion: z.literal(1),
+  meta: z.record(z.string(), z.unknown()),
+  tables: z.record(z.string(), z.array(Wp13TableRowSchema)),
+});
+export type Wp13Catalog = z.infer<typeof Wp13CatalogSchema>;
+
+/* ------------------------------ 同盟 ------------------------------------- */
+
+export const Wp13GuildSummarySchema = z.object({
+  id: Id,
+  name: z.string().min(1).max(24),
+  tag: z.string().max(8),
+  description: z.string().max(160),
+  leaderPlayerId: Id,
+  leaderName: z.string().min(1),
+  joinPolicy: z.enum(WP13_JOIN_POLICIES),
+  level: PosInt,
+  exp: NonNegInt,
+  expToNext: PosInt,
+  contribution: NonNegInt,
+  reputation: NonNegInt,
+  memberCount: NonNegInt,
+  capacity: PosInt,
+  createdAt: TimestampSchema,
+  updatedAt: TimestampSchema,
+});
+export type Wp13GuildSummary = z.infer<typeof Wp13GuildSummarySchema>;
+
+export const Wp13GuildMemberSchema = z.object({
+  playerId: Id,
+  name: z.string().min(1),
+  level: PosInt,
+  role: z.enum(WP13_GUILD_ROLES),
+  contribution: NonNegInt,
+  joinedAt: TimestampSchema,
+});
+export type Wp13GuildMember = z.infer<typeof Wp13GuildMemberSchema>;
+
+export const Wp13GuildTechSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string().min(1),
+  description: z.string(),
+  level: NonNegInt,
+  nextLevel: PosInt,
+  nextRequirement: PosInt.nullable(),
+  maxLevel: PosInt,
+});
+export type Wp13GuildTech = z.infer<typeof Wp13GuildTechSchema>;
+
+export const Wp13GuildTaskSchema = z.object({
+  id: Id,
+  title: z.string().min(1),
+  description: z.string(),
+  progress: NonNegInt,
+  target: PosInt,
+  claimable: z.boolean(),
+  claimed: z.boolean(),
+  rewards: RewardListSchema,
+});
+export type Wp13GuildTask = z.infer<typeof Wp13GuildTaskSchema>;
+
+export const Wp13GuildApplicationSchema = z.object({
+  id: Id,
+  guildId: Id,
+  playerId: Id,
+  playerName: z.string().min(1),
+  status: z.enum(['PENDING', 'APPROVED', 'REJECTED']),
+  createdAt: TimestampSchema,
+});
+export type Wp13GuildApplication = z.infer<typeof Wp13GuildApplicationSchema>;
+
+export const Wp13GuildStateResponseSchema = z.object({
+  guild: Wp13GuildSummarySchema.nullable(),
+  membership: z
+    .object({
+      role: z.enum(WP13_GUILD_ROLES),
+      contribution: NonNegInt,
+      donationsToday: NonNegInt,
+      donationsLimit: PosInt,
+      canManage: z.boolean(),
+    })
+    .nullable(),
+  members: z.array(Wp13GuildMemberSchema),
+  techs: z.array(Wp13GuildTechSchema),
+  tasks: z.array(Wp13GuildTaskSchema),
+  applications: z.array(Wp13GuildApplicationSchema),
+  pendingApplicationGuildId: Id.nullable(),
+});
+export type Wp13GuildStateResponse = z.infer<typeof Wp13GuildStateResponseSchema>;
+
+export const Wp13GuildListResponseSchema = z.object({
+  guilds: z.array(Wp13GuildSummarySchema),
+});
+export type Wp13GuildListResponse = z.infer<typeof Wp13GuildListResponseSchema>;
+
+export const Wp13CreateGuildRequestSchema = z
+  .object({
+    name: z.string().trim().min(2).max(24),
+    tag: z.string().trim().max(8).optional(),
+    description: z.string().trim().max(160).optional(),
+    joinPolicy: z.enum(WP13_JOIN_POLICIES).optional(),
+  })
+  .strict();
+export type Wp13CreateGuildRequest = z.infer<typeof Wp13CreateGuildRequestSchema>;
+
+export const Wp13JoinGuildRequestSchema = z.object({}).strict();
+export type Wp13JoinGuildRequest = z.infer<typeof Wp13JoinGuildRequestSchema>;
+
+export const Wp13JoinGuildResponseSchema = z.object({
+  status: z.enum(['JOINED', 'PENDING']),
+  guild: Wp13GuildSummarySchema,
+  state: Wp13GuildStateResponseSchema,
+});
+export type Wp13JoinGuildResponse = z.infer<typeof Wp13JoinGuildResponseSchema>;
+
+export const Wp13UpdateMemberRoleRequestSchema = z
+  .object({
+    role: z.enum(['OFFICER', 'ELITE', 'MEMBER']),
+  })
+  .strict();
+export type Wp13UpdateMemberRoleRequest = z.infer<typeof Wp13UpdateMemberRoleRequestSchema>;
+
+export const Wp13GuildMemberActionResponseSchema = z.object({
+  ok: z.literal(true),
+  state: Wp13GuildStateResponseSchema,
+});
+export type Wp13GuildMemberActionResponse = z.infer<typeof Wp13GuildMemberActionResponseSchema>;
+
+export const Wp13DonateGuildRequestSchema = z
+  .object({
+    resource: z.enum(WP13_DONATION_RESOURCES),
+    amount: z.number().int().min(100).max(100_000),
+  })
+  .strict();
+export type Wp13DonateGuildRequest = z.infer<typeof Wp13DonateGuildRequestSchema>;
+
+export const Wp13DonateGuildResponseSchema = z.object({
+  guild: Wp13GuildSummarySchema,
+  contributionGained: PosInt,
+  guildExpGained: PosInt,
+  donationsToday: PosInt,
+  donationsLimit: PosInt,
+  resource: z.enum(WP13_DONATION_RESOURCES),
+  amount: PosInt,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13DonateGuildResponse = z.infer<typeof Wp13DonateGuildResponseSchema>;
+
+export const Wp13UpgradeTechResponseSchema = z.object({
+  guild: Wp13GuildSummarySchema,
+  tech: Wp13GuildTechSchema,
+  contributionSpent: PosInt,
+  previousLevel: NonNegInt,
+});
+export type Wp13UpgradeTechResponse = z.infer<typeof Wp13UpgradeTechResponseSchema>;
+
+export const Wp13ClaimRewardResponseSchema = z.object({
+  claimType: z.enum(WP13_CLAIM_TYPES),
+  claimKey: Id,
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13ClaimRewardResponse = z.infer<typeof Wp13ClaimRewardResponseSchema>;
+
+export const Wp13GuildTaskClaimResponseSchema = Wp13ClaimRewardResponseSchema.extend({
+  task: Wp13GuildTaskSchema,
+  guild: Wp13GuildSummarySchema,
+});
+export type Wp13GuildTaskClaimResponse = z.infer<typeof Wp13GuildTaskClaimResponseSchema>;
+
+export const Wp13GuildRankingEntrySchema = z.object({
+  rank: PosInt,
+  guildId: Id,
+  name: z.string().min(1),
+  tag: z.string(),
+  level: PosInt,
+  exp: NonNegInt,
+  contribution: NonNegInt,
+  reputation: NonNegInt,
+  memberCount: NonNegInt,
+});
+export type Wp13GuildRankingEntry = z.infer<typeof Wp13GuildRankingEntrySchema>;
+
+export const Wp13GuildRankingResponseSchema = z.object({
+  entries: z.array(Wp13GuildRankingEntrySchema),
+});
+export type Wp13GuildRankingResponse = z.infer<typeof Wp13GuildRankingResponseSchema>;
+
+/* ------------------------------ 国战 ------------------------------------- */
+
+export const Wp13NationCitySchema = z.object({
+  id: PosInt,
+  mapId: PosInt,
+  type: z.number().int(),
+  side: z.number().int(),
+  name: z.string().min(1),
+  icon: z.string(),
+  baseDefence: NonNegInt,
+  effectiveDefence: NonNegInt,
+  adjacentCityIds: z.array(PosInt),
+  ownerGuildId: Id.nullable(),
+  ownerGuildName: z.string().nullable(),
+  ownerPlayerId: Id.nullable(),
+  ownerPlayerName: z.string().nullable(),
+  garrison: NonNegInt,
+  captureCount: NonNegInt,
+  capturedAt: TimestampSchema.nullable(),
+  settledToday: z.boolean(),
+});
+export type Wp13NationCity = z.infer<typeof Wp13NationCitySchema>;
+
+export const Wp13NationStateResponseSchema = z.object({
+  seasonKey: z.string().min(1),
+  dateKey: z.string().min(1),
+  map: z.object({ id: PosInt, name: z.string().min(1), desc: z.string() }),
+  cities: z.array(Wp13NationCitySchema),
+  cards: z.array(
+    z.object({
+      id: PosInt,
+      name: z.string().min(1),
+      type: z.number().int(),
+      desc: z.string(),
+      resource: NonNegInt,
+      time: NonNegInt,
+    }),
+  ),
+  events: z.array(
+    z.object({
+      id: PosInt,
+      day: PosInt,
+      eventId: PosInt,
+      name: z.string(),
+    }),
+  ),
+  myGuildId: Id.nullable(),
+  myContribution: NonNegInt,
+  myReputation: NonNegInt,
+  myWins: NonNegInt,
+  myLosses: NonNegInt,
+  ownedCityCount: NonNegInt,
+});
+export type Wp13NationStateResponse = z.infer<typeof Wp13NationStateResponseSchema>;
+
+export const Wp13NationBattleRequestSchema = z
+  .object({
+    fromCityId: PosInt.nullable().optional(),
+    requestId: z.string().min(1).max(64).optional(),
+  })
+  .strict();
+export type Wp13NationBattleRequest = z.infer<typeof Wp13NationBattleRequestSchema>;
+
+export const Wp13NationBattleResponseSchema = z.object({
+  city: Wp13NationCitySchema,
+  won: z.boolean(),
+  seed: NonNegInt,
+  attackPower: PosInt,
+  defensePower: PosInt,
+  contributionGained: NonNegInt,
+  reputationGained: NonNegInt,
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13NationBattleResponse = z.infer<typeof Wp13NationBattleResponseSchema>;
+
+export const Wp13NationGarrisonRequestSchema = z
+  .object({
+    troops: z.number().int().min(100).max(1_000_000),
+  })
+  .strict();
+export type Wp13NationGarrisonRequest = z.infer<typeof Wp13NationGarrisonRequestSchema>;
+
+export const Wp13NationGarrisonResponseSchema = z.object({
+  city: Wp13NationCitySchema,
+  troopsAdded: PosInt,
+  copperCost: NonNegInt,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13NationGarrisonResponse = z.infer<typeof Wp13NationGarrisonResponseSchema>;
+
+/* ------------------------------ 天梯 ------------------------------------- */
+
+export const Wp13LadderTierSchema = z.object({
+  id: PosInt,
+  name: z.string().min(1),
+  color: z.string().min(1),
+  minScore: NonNegInt,
+  maxScore: NonNegInt,
+});
+export type Wp13LadderTier = z.infer<typeof Wp13LadderTierSchema>;
+
+export const Wp13LadderProfileSchema = z.object({
+  playerId: Id,
+  seasonKey: z.string().min(1),
+  score: NonNegInt,
+  wins: NonNegInt,
+  losses: NonNegInt,
+  streak: NonNegInt,
+  bestStreak: NonNegInt,
+  matchesToday: NonNegInt,
+  lastMatchDate: z.string().nullable(),
+  rank: PosInt,
+  tier: Wp13LadderTierSchema,
+  dailyClaimed: z.boolean(),
+  seasonClaimed: z.boolean(),
+});
+export type Wp13LadderProfile = z.infer<typeof Wp13LadderProfileSchema>;
+
+export const Wp13LadderStateResponseSchema = z.object({
+  seasonKey: z.string().min(1),
+  profile: Wp13LadderProfileSchema,
+  tiers: z.array(Wp13LadderTierSchema),
+  ranking: z.array(
+    z.object({
+      rank: PosInt,
+      playerId: Id,
+      name: z.string().min(1),
+      level: PosInt,
+      score: NonNegInt,
+      tierName: z.string().min(1),
+    }),
+  ),
+  recentMatches: z.array(
+    z.object({
+      id: Id,
+      opponentName: z.string().min(1),
+      opponentKind: z.enum(['PLAYER', 'BOT']),
+      won: z.boolean(),
+      scoreDelta: z.number().int(),
+      createdAt: TimestampSchema,
+    }),
+  ),
+  dailyChallengeReward: RewardListSchema,
+  dailyClaimed: z.boolean(),
+  seasonClaimed: z.boolean(),
+});
+export type Wp13LadderStateResponse = z.infer<typeof Wp13LadderStateResponseSchema>;
+
+export const Wp13LadderMatchRequestSchema = z
+  .object({
+    opponentId: Id.nullable().optional(),
+    requestId: z.string().min(1).max(64).optional(),
+  })
+  .strict();
+export type Wp13LadderMatchRequest = z.infer<typeof Wp13LadderMatchRequestSchema>;
+
+export const Wp13LadderMatchResponseSchema = z.object({
+  matchId: Id,
+  won: z.boolean(),
+  seed: NonNegInt,
+  opponent: z.object({
+    id: Id,
+    name: z.string().min(1),
+    kind: z.enum(['PLAYER', 'BOT']),
+    score: NonNegInt,
+    power: PosInt,
+  }),
+  scoreBefore: NonNegInt,
+  scoreAfter: NonNegInt,
+  scoreDelta: z.number().int(),
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+  profile: Wp13LadderProfileSchema,
+});
+export type Wp13LadderMatchResponse = z.infer<typeof Wp13LadderMatchResponseSchema>;
+
+export const Wp13LadderClaimRequestSchema = z
+  .object({
+    kind: z.enum(['DAILY', 'SEASON']),
+  })
+  .strict();
+export type Wp13LadderClaimRequest = z.infer<typeof Wp13LadderClaimRequestSchema>;
+
+export const Wp13LadderClaimResponseSchema = z.object({
+  kind: z.enum(['DAILY', 'SEASON']),
+  claimKey: Id,
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+  profile: Wp13LadderProfileSchema,
+});
+export type Wp13LadderClaimResponse = z.infer<typeof Wp13LadderClaimResponseSchema>;
+
+/* ------------------------------ 乱斗 ------------------------------------- */
+
+export const Wp13BrawlProfileSchema = z.object({
+  dateKey: z.string().min(1),
+  roundNo: NonNegInt,
+  roundTotal: PosInt,
+  wins: NonNegInt,
+  streak: NonNegInt,
+  bestStreak: NonNegInt,
+  score: NonNegInt,
+  heartenLevel: NonNegInt,
+  active: z.boolean(),
+  finished: z.boolean(),
+  rankPreview: PosInt,
+  winClaimed: z.boolean(),
+  streakClaimed: z.boolean(),
+  rankClaimed: z.boolean(),
+});
+export type Wp13BrawlProfile = z.infer<typeof Wp13BrawlProfileSchema>;
+
+export const Wp13BrawlStateResponseSchema = z.object({
+  profile: Wp13BrawlProfileSchema,
+  heartenMaxLevel: PosInt,
+  heartenCost: NonNegInt,
+  rewards: z.object({
+    win: RewardListSchema,
+    streak: RewardListSchema,
+    rank: RewardListSchema,
+  }),
+});
+export type Wp13BrawlStateResponse = z.infer<typeof Wp13BrawlStateResponseSchema>;
+
+export const Wp13BrawlFightRequestSchema = z
+  .object({
+    requestId: z.string().min(1).max(64).optional(),
+  })
+  .strict();
+export type Wp13BrawlFightRequest = z.infer<typeof Wp13BrawlFightRequestSchema>;
+
+export const Wp13BrawlFightResponseSchema = z.object({
+  roundNo: PosInt,
+  won: z.boolean(),
+  seed: NonNegInt,
+  scoreGained: NonNegInt,
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+  state: Wp13BrawlStateResponseSchema,
+});
+export type Wp13BrawlFightResponse = z.infer<typeof Wp13BrawlFightResponseSchema>;
+
+export const Wp13BrawlHeartenResponseSchema = z.object({
+  level: PosInt,
+  goldCost: NonNegInt,
+  effect: z.string(),
+  playerState: PlayerStateResponseSchema,
+  state: Wp13BrawlStateResponseSchema,
+});
+export type Wp13BrawlHeartenResponse = z.infer<typeof Wp13BrawlHeartenResponseSchema>;
+
+export const Wp13BrawlClaimRequestSchema = z
+  .object({
+    kind: z.enum(['WIN', 'STREAK', 'RANK']),
+  })
+  .strict();
+export type Wp13BrawlClaimRequest = z.infer<typeof Wp13BrawlClaimRequestSchema>;
+
+export const Wp13BrawlClaimResponseSchema = z.object({
+  kind: z.enum(['WIN', 'STREAK', 'RANK']),
+  claimKey: Id,
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+  state: Wp13BrawlStateResponseSchema,
+});
+export type Wp13BrawlClaimResponse = z.infer<typeof Wp13BrawlClaimResponseSchema>;
+
+/* ------------------------------ 要塞 ------------------------------------- */
+
+export const Wp13AssaultLevelSchema = z.object({
+  level: PosInt,
+  unlocked: z.boolean(),
+  cleared: z.boolean(),
+  bossChance: NonNegInt,
+  staminaCost: PosInt,
+  scoreTarget: PosInt,
+  monsterCount: NonNegInt,
+  rewardPreview: RewardListSchema,
+});
+export type Wp13AssaultLevel = z.infer<typeof Wp13AssaultLevelSchema>;
+
+export const Wp13AssaultStateResponseSchema = z.object({
+  seasonKey: z.string().min(1),
+  profile: z.object({
+    maxLevel: PosInt,
+    score: NonNegInt,
+    stamina: NonNegInt,
+    doubleRemaining: NonNegInt,
+    battlesToday: NonNegInt,
+  }),
+  levels: z.array(Wp13AssaultLevelSchema),
+  dailyClaim: z.object({
+    claimable: z.boolean(),
+    claimed: z.boolean(),
+    rewards: RewardListSchema,
+  }),
+});
+export type Wp13AssaultStateResponse = z.infer<typeof Wp13AssaultStateResponseSchema>;
+
+export const Wp13AssaultBattleRequestSchema = z
+  .object({
+    level: z.number().int().min(1).max(10),
+    boss: z.boolean().optional(),
+    requestId: z.string().min(1).max(64).optional(),
+  })
+  .strict();
+export type Wp13AssaultBattleRequest = z.infer<typeof Wp13AssaultBattleRequestSchema>;
+
+export const Wp13AssaultBattleResponseSchema = z.object({
+  battleId: Id,
+  level: PosInt,
+  boss: z.boolean(),
+  seed: NonNegInt,
+  scoreGained: NonNegInt,
+  doubled: z.boolean(),
+  unlockedLevel: PosInt,
+  cleared: z.boolean(),
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+  state: Wp13AssaultStateResponseSchema,
+});
+export type Wp13AssaultBattleResponse = z.infer<typeof Wp13AssaultBattleResponseSchema>;
+
+export const Wp13AssaultBuyStaminaResponseSchema = z.object({
+  staminaAdded: PosInt,
+  goldCost: PosInt,
+  playerState: PlayerStateResponseSchema,
+  state: Wp13AssaultStateResponseSchema,
+});
+export type Wp13AssaultBuyStaminaResponse = z.infer<typeof Wp13AssaultBuyStaminaResponseSchema>;
+
+export const Wp13AssaultBuyDoubleResponseSchema = z.object({
+  doubleRemaining: PosInt,
+  goldCost: PosInt,
+  playerState: PlayerStateResponseSchema,
+  state: Wp13AssaultStateResponseSchema,
+});
+export type Wp13AssaultBuyDoubleResponse = z.infer<typeof Wp13AssaultBuyDoubleResponseSchema>;
+
+export const Wp13AssaultClaimRequestSchema = z
+  .object({
+    level: z.number().int().min(1).max(10).optional(),
+  })
+  .strict();
+export type Wp13AssaultClaimRequest = z.infer<typeof Wp13AssaultClaimRequestSchema>;
+
+export const Wp13AssaultClaimResponseSchema = z.object({
+  claimType: z.enum(WP13_CLAIM_TYPES),
+  claimKey: Id,
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+  state: Wp13AssaultStateResponseSchema,
+});
+export type Wp13AssaultClaimResponse = z.infer<typeof Wp13AssaultClaimResponseSchema>;
+
+/* ------------------------------ 积分赛 ----------------------------------- */
+
+export const Wp13PointRaceStateResponseSchema = z.object({
+  seasonKey: z.string().min(1),
+  profile: z.object({
+    points: NonNegInt,
+    wins: NonNegInt,
+    losses: NonNegInt,
+    fightsToday: NonNegInt,
+    refreshUsed: NonNegInt,
+    level: PosInt,
+    rank: PosInt,
+    tierReward: RewardListSchema,
+    claimableLevel: PosInt,
+    claimedLevel: NonNegInt,
+  }),
+  opponents: z.array(
+    z.object({
+      id: Id,
+      name: z.string().min(1),
+      level: PosInt,
+      power: PosInt,
+    }),
+  ),
+});
+export type Wp13PointRaceStateResponse = z.infer<typeof Wp13PointRaceStateResponseSchema>;
+
+export const Wp13PointRaceChallengeRequestSchema = z
+  .object({
+    opponentId: Id.nullable().optional(),
+    requestId: z.string().min(1).max(64).optional(),
+  })
+  .strict();
+export type Wp13PointRaceChallengeRequest = z.infer<typeof Wp13PointRaceChallengeRequestSchema>;
+
+export const Wp13PointRaceChallengeResponseSchema = z.object({
+  matchId: Id,
+  won: z.boolean(),
+  seed: NonNegInt,
+  opponentName: z.string().min(1),
+  pointsDelta: z.number().int(),
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+  state: Wp13PointRaceStateResponseSchema,
+});
+export type Wp13PointRaceChallengeResponse = z.infer<typeof Wp13PointRaceChallengeResponseSchema>;
+
+export const Wp13PointRaceRefreshResponseSchema = z.object({
+  refreshUsed: PosInt,
+  copperCost: PosInt,
+  opponents: Wp13PointRaceStateResponseSchema.shape.opponents,
+  playerState: PlayerStateResponseSchema,
+  state: Wp13PointRaceStateResponseSchema,
+});
+export type Wp13PointRaceRefreshResponse = z.infer<typeof Wp13PointRaceRefreshResponseSchema>;
+
+export const Wp13PointRaceClaimResponseSchema = z.object({
+  claimType: z.literal('pointrace_claim'),
+  claimKey: Id,
+  level: PosInt,
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+  state: Wp13PointRaceStateResponseSchema,
+});
+export type Wp13PointRaceClaimResponse = z.infer<typeof Wp13PointRaceClaimResponseSchema>;
+
+/* -------------------------- 驰援 / 团战 / 争霸赛 ------------------------- */
+
+export const Wp13RescueStateResponseSchema = z.object({
+  dateKey: z.string().min(1),
+  quests: z.array(
+    z.object({
+      id: PosInt,
+      name: z.string().min(1),
+      troopId: NonNegInt,
+      battleField: PosInt,
+      cleared: z.boolean(),
+      rewardPreview: RewardListSchema,
+    }),
+  ),
+  tokens: z.object({
+    green: NonNegInt,
+    blue: NonNegInt,
+    purple: NonNegInt,
+    orange: NonNegInt,
+  }),
+  dailyClaimable: z.boolean(),
+  dailyClaimed: z.boolean(),
+});
+export type Wp13RescueStateResponse = z.infer<typeof Wp13RescueStateResponseSchema>;
+
+export const Wp13RescueChallengeResponseSchema = z.object({
+  questId: PosInt,
+  won: z.boolean(),
+  seed: NonNegInt,
+  tokenType: z.enum(['green', 'blue', 'purple', 'orange']),
+  tokenGained: NonNegInt,
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+  state: Wp13RescueStateResponseSchema,
+});
+export type Wp13RescueChallengeResponse = z.infer<typeof Wp13RescueChallengeResponseSchema>;
+
+export const Wp13TeamfightStateResponseSchema = z.object({
+  map: z.object({ id: PosInt, name: z.string().min(1), desc: z.string() }),
+  cities: z.array(
+    z.object({
+      id: PosInt,
+      name: z.string().min(1),
+      type: z.number().int(),
+      side: z.number().int(),
+      icon: z.string(),
+      adjacentCityIds: z.array(PosInt),
+    }),
+  ),
+  buffers: z.array(
+    z.object({
+      id: PosInt,
+      type: z.number().int(),
+      desc: z.string(),
+      resource: z.number(),
+      rankAttack: z.number(),
+      rankDefence: z.number(),
+    }),
+  ),
+  mines: z.array(z.object({ id: PosInt, gatherTime: NonNegInt })),
+  turrets: z.array(
+    z.object({
+      id: PosInt,
+      turretCount: NonNegInt,
+      lifeDrain: z.number(),
+    }),
+  ),
+  buffCount: NonNegInt,
+  shopCount: NonNegInt,
+});
+export type Wp13TeamfightStateResponse = z.infer<typeof Wp13TeamfightStateResponseSchema>;
+
+export const Wp13CraftStateResponseSchema = z.object({
+  times: z.array(
+    z.object({
+      id: PosInt,
+      name: z.string(),
+      signTime: NonNegInt,
+      signOverTime: NonNegInt,
+      trialTime: NonNegInt,
+      knockoutTime: NonNegInt,
+    }),
+  ),
+  bets: z.array(
+    z.object({
+      id: PosInt,
+      betType: NonNegInt,
+      choiceCount: PosInt,
+      openDay: PosInt,
+    }),
+  ),
+  supportBonuses: z.array(
+    z.object({
+      id: PosInt,
+      type: z.number().int(),
+      level: z.number(),
+      bonus: z.number(),
+      diamond: z.number(),
+    }),
+  ),
+  shopItemCount: NonNegInt,
+  craftGeneralCount: NonNegInt,
+});
+export type Wp13CraftStateResponse = z.infer<typeof Wp13CraftStateResponseSchema>;
+
+/* --------------------------- 神将榜 / 封神榜投影 ------------------------- */
+
+export const Wp13ArenaEntrySchema = z.object({
+  rank: PosInt,
+  kind: z.enum(['PLAYER', 'NPC']),
+  id: Id,
+  name: z.string().min(1),
+  level: PosInt,
+  combatPower: NonNegInt,
+  updatedAt: TimestampSchema,
+});
+export type Wp13ArenaEntry = z.infer<typeof Wp13ArenaEntrySchema>;
+
+export const Wp13ArenaChestSchema = z.object({
+  tierId: PosInt,
+  name: z.string().min(1),
+  minRank: PosInt,
+  maxRank: PosInt,
+  rewards: RewardListSchema,
+  isCurrentTier: z.boolean(),
+  claimable: z.boolean(),
+  claimed: z.boolean(),
+});
+export type Wp13ArenaChest = z.infer<typeof Wp13ArenaChestSchema>;
+
+export const Wp13ArenaStateResponseSchema = z.object({
+  seasonKey: z.string().min(1),
+  myRank: PosInt,
+  myEntry: Wp13ArenaEntrySchema,
+  entries: z.array(Wp13ArenaEntrySchema),
+  chests: z.array(Wp13ArenaChestSchema),
+  currentChest: Wp13ArenaChestSchema.nullable(),
+  buyChallengeCosts: z.array(z.object({ times: PosInt, gold: PosInt })),
+  cooldownCost: z.object({ name: z.string(), goldConsume: NonNegInt }),
+});
+export type Wp13ArenaStateResponse = z.infer<typeof Wp13ArenaStateResponseSchema>;
+
+export const Wp13ArenaChestClaimResponseSchema = z.object({
+  claimKey: Id,
+  tierId: PosInt,
+  rewards: RewardListSchema,
+  playerState: PlayerStateResponseSchema,
+  state: Wp13ArenaStateResponseSchema,
+});
+export type Wp13ArenaChestClaimResponse = z.infer<typeof Wp13ArenaChestClaimResponseSchema>;
+
+export const Wp13GodListSummaryResponseSchema = z.object({
+  slotTemplateCount: NonNegInt,
+  slotUpgradeCount: NonNegInt,
+  slotGeneralCount: NonNegInt,
+  elementCount: NonNegInt,
+  achievementCount: NonNegInt,
+  framePositionCount: NonNegInt,
+  linePositionCount: NonNegInt,
+  slots: z.array(
+    z.object({
+      id: PosInt,
+      name: z.string(),
+      slotType: z.number().optional(),
+      slotRank: z.number().optional(),
+      quality: z.number().optional(),
+    }),
+  ),
+});
+export type Wp13GodListSummaryResponse = z.infer<typeof Wp13GodListSummaryResponseSchema>;
+
+/* ------------------------------ 聚合响应 --------------------------------- */
+
+export const Wp13ModeSummaryResponseSchema = z.object({
+  catalog: z.object({
+    schemaVersion: z.literal(1),
+    tableCount: NonNegInt,
+    rowCount: NonNegInt,
+    missing: z.array(z.string()),
+    presetDuelGenerals: NonNegInt,
+  }),
+  overview: z.object({
+    guildTables: NonNegInt,
+    nationCities: NonNegInt,
+    ladderTiers: NonNegInt,
+    brawlRounds: PosInt,
+    teamfightCities: NonNegInt,
+    assaultLevels: NonNegInt,
+    rescueQuests: NonNegInt,
+    craftBets: NonNegInt,
+    pointRaceBonuses: NonNegInt,
+    arenaTiers: NonNegInt,
+    godListSlots: NonNegInt,
+  }),
+});
+export type Wp13ModeSummaryResponse = z.infer<typeof Wp13ModeSummaryResponseSchema>;

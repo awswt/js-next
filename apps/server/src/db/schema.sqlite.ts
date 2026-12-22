@@ -1557,3 +1557,356 @@ export type P9Wp15DuelRow = typeof p9Wp15Duels.$inferSelect;
 export type P9Wp15PresetMatchRow = typeof p9Wp15PresetMatches.$inferSelect;
 export type P9Wp15StatueWorshipRow = typeof p9Wp15StatueWorship.$inferSelect;
 export type P9Wp15ReportLinkRow = typeof p9Wp15ReportLinks.$inferSelect;
+
+/* -------------------------------------------------------------------------- */
+/* Phase 9.5 WP13: 同盟 / 国战 / 天梯 / 多人跨服（统一 p9_wp13_ 前缀）          */
+/* -------------------------------------------------------------------------- */
+
+export const p9Wp13Guilds = sqliteTable(
+  'p9_wp13_guilds',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    nameKey: text('name_key').notNull(),
+    tag: text('tag').notNull().default(''),
+    description: text('description').notNull().default(''),
+    leaderPlayerId: text('leader_player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    joinPolicy: text('join_policy').notNull().default('OPEN'),
+    level: integer('level').notNull().default(1),
+    exp: integer('exp').notNull().default(0),
+    contribution: integer('contribution').notNull().default(0),
+    reputation: integer('reputation').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp13_guilds_name_key').on(t.nameKey),
+    index('idx_p9_wp13_guilds_ranking').on(t.level, t.exp, t.reputation),
+  ],
+);
+
+export const p9Wp13GuildMembers = sqliteTable(
+  'p9_wp13_guild_members',
+  {
+    guildId: text('guild_id')
+      .notNull()
+      .references(() => p9Wp13Guilds.id, { onDelete: 'cascade' }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    role: text('role').notNull().default('MEMBER'),
+    contribution: integer('contribution').notNull().default(0),
+    donationsToday: integer('donations_today').notNull().default(0),
+    lastDonateDate: text('last_donate_date'),
+    joinedAt: integer('joined_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.guildId, t.playerId] }),
+    uniqueIndex('idx_p9_wp13_guild_members_player').on(t.playerId),
+    index('idx_p9_wp13_guild_members_guild').on(t.guildId, t.role),
+  ],
+);
+
+export const p9Wp13GuildApplications = sqliteTable(
+  'p9_wp13_guild_applications',
+  {
+    id: text('id').primaryKey(),
+    guildId: text('guild_id')
+      .notNull()
+      .references(() => p9Wp13Guilds.id, { onDelete: 'cascade' }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('PENDING'),
+    createdAt: integer('created_at').notNull(),
+    resolvedAt: integer('resolved_at'),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp13_guild_apps_guild_player').on(t.guildId, t.playerId),
+    index('idx_p9_wp13_guild_apps_status').on(t.guildId, t.status),
+  ],
+);
+
+export const p9Wp13GuildTechs = sqliteTable(
+  'p9_wp13_guild_techs',
+  {
+    guildId: text('guild_id')
+      .notNull()
+      .references(() => p9Wp13Guilds.id, { onDelete: 'cascade' }),
+    techId: integer('tech_id').notNull(),
+    level: integer('level').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.guildId, t.techId] })],
+);
+
+export const p9Wp13GuildDonations = sqliteTable(
+  'p9_wp13_guild_donations',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    guildId: text('guild_id')
+      .notNull()
+      .references(() => p9Wp13Guilds.id, { onDelete: 'cascade' }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    resource: text('resource').notNull(),
+    amount: integer('amount').notNull(),
+    contribution: integer('contribution').notNull(),
+    guildExp: integer('guild_exp').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_p9_wp13_guild_donations_player').on(t.playerId, t.createdAt),
+    index('idx_p9_wp13_guild_donations_guild').on(t.guildId, t.createdAt),
+  ],
+);
+
+export const p9Wp13ClaimLedger = sqliteTable(
+  'p9_wp13_claim_ledger',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    claimType: text('claim_type').notNull(),
+    claimKey: text('claim_key').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp13_claims_unique').on(t.playerId, t.claimType, t.claimKey),
+    index('idx_p9_wp13_claims_player').on(t.playerId, t.createdAt),
+  ],
+);
+
+export const p9Wp13NationCities = sqliteTable('p9_wp13_nation_cities', {
+  cityId: integer('city_id').primaryKey(),
+  mapId: integer('map_id').notNull(),
+  ownerGuildId: text('owner_guild_id'),
+  ownerPlayerId: text('owner_player_id'),
+  defenseCurrent: integer('defense_current').notNull().default(0),
+  garrison: integer('garrison').notNull().default(0),
+  captureCount: integer('capture_count').notNull().default(0),
+  capturedAt: integer('captured_at'),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const p9Wp13NationParticipants = sqliteTable(
+  'p9_wp13_nation_participants',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    seasonKey: text('season_key').notNull(),
+    contribution: integer('contribution').notNull().default(0),
+    reputation: integer('reputation').notNull().default(0),
+    wins: integer('wins').notNull().default(0),
+    losses: integer('losses').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.playerId, t.seasonKey] }),
+    index('idx_p9_wp13_nation_participants_season').on(t.seasonKey, t.contribution),
+  ],
+);
+
+export const p9Wp13NationMarches = sqliteTable(
+  'p9_wp13_nation_marches',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    guildId: text('guild_id'),
+    cityId: integer('city_id').notNull(),
+    fromCityId: integer('from_city_id'),
+    seed: integer('seed').notNull(),
+    won: integer('won', { mode: 'boolean' }).notNull(),
+    attackPower: integer('attack_power').notNull(),
+    defensePower: integer('defense_power').notNull(),
+    contribution: integer('contribution').notNull().default(0),
+    rewardsJson: text('rewards_json').notNull(),
+    requestId: text('request_id'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp13_marches_player_request').on(t.playerId, t.requestId),
+    index('idx_p9_wp13_marches_city').on(t.cityId, t.createdAt),
+  ],
+);
+
+export const p9Wp13LadderProfiles = sqliteTable(
+  'p9_wp13_ladder_profiles',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    seasonKey: text('season_key').notNull(),
+    score: integer('score').notNull().default(1000),
+    wins: integer('wins').notNull().default(0),
+    losses: integer('losses').notNull().default(0),
+    streak: integer('streak').notNull().default(0),
+    bestStreak: integer('best_streak').notNull().default(0),
+    matchesToday: integer('matches_today').notNull().default(0),
+    lastMatchDate: text('last_match_date'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.playerId, t.seasonKey] }),
+    index('idx_p9_wp13_ladder_score').on(t.seasonKey, t.score),
+  ],
+);
+
+export const p9Wp13LadderMatches = sqliteTable(
+  'p9_wp13_ladder_matches',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    seasonKey: text('season_key').notNull(),
+    opponentId: text('opponent_id').notNull(),
+    opponentName: text('opponent_name').notNull(),
+    opponentKind: text('opponent_kind').notNull().default('BOT'),
+    seed: integer('seed').notNull(),
+    won: integer('won', { mode: 'boolean' }).notNull(),
+    scoreBefore: integer('score_before').notNull(),
+    scoreAfter: integer('score_after').notNull(),
+    scoreDelta: integer('score_delta').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    requestId: text('request_id'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_p9_wp13_ladder_matches_request').on(t.playerId, t.requestId)],
+);
+
+export const p9Wp13BrawlProfiles = sqliteTable(
+  'p9_wp13_brawl_profiles',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    dateKey: text('date_key').notNull(),
+    roundNo: integer('round_no').notNull().default(0),
+    wins: integer('wins').notNull().default(0),
+    streak: integer('streak').notNull().default(0),
+    bestStreak: integer('best_streak').notNull().default(0),
+    score: integer('score').notNull().default(0),
+    heartenLevel: integer('hearten_level').notNull().default(0),
+    active: integer('active', { mode: 'boolean' }).notNull().default(false),
+    winClaimed: integer('win_claimed', { mode: 'boolean' }).notNull().default(false),
+    streakClaimed: integer('streak_claimed', { mode: 'boolean' }).notNull().default(false),
+    rankClaimed: integer('rank_claimed', { mode: 'boolean' }).notNull().default(false),
+    lastRoundAt: integer('last_round_at'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.dateKey] })],
+);
+
+export const p9Wp13AssaultProfiles = sqliteTable(
+  'p9_wp13_assault_profiles',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    seasonKey: text('season_key').notNull(),
+    maxLevel: integer('max_level').notNull().default(1),
+    score: integer('score').notNull().default(0),
+    stamina: integer('stamina').notNull().default(200),
+    doubleRemaining: integer('double_remaining').notNull().default(0),
+    battlesToday: integer('battles_today').notNull().default(0),
+    lastResetDate: text('last_reset_date'),
+    claimedDailyDate: text('claimed_daily_date'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.seasonKey] })],
+);
+
+export const p9Wp13AssaultBattles = sqliteTable(
+  'p9_wp13_assault_battles',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    seasonKey: text('season_key').notNull(),
+    level: integer('level').notNull(),
+    boss: integer('boss', { mode: 'boolean' }).notNull().default(false),
+    seed: integer('seed').notNull(),
+    scoreGained: integer('score_gained').notNull(),
+    doubled: integer('doubled', { mode: 'boolean' }).notNull().default(false),
+    rewardsJson: text('rewards_json').notNull(),
+    requestId: text('request_id'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_p9_wp13_assault_battles_request').on(t.playerId, t.requestId)],
+);
+
+export const p9Wp13PointRaceProfiles = sqliteTable(
+  'p9_wp13_pointrace_profiles',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    seasonKey: text('season_key').notNull(),
+    points: integer('points').notNull().default(0),
+    wins: integer('wins').notNull().default(0),
+    losses: integer('losses').notNull().default(0),
+    fightsToday: integer('fights_today').notNull().default(0),
+    refreshUsed: integer('refresh_used').notNull().default(0),
+    claimedLevel: integer('claimed_level').notNull().default(0),
+    lastFightDate: text('last_fight_date'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.seasonKey] })],
+);
+
+export const p9Wp13PointRaceMatches = sqliteTable(
+  'p9_wp13_pointrace_matches',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    seasonKey: text('season_key').notNull(),
+    opponentId: text('opponent_id').notNull(),
+    opponentName: text('opponent_name').notNull(),
+    seed: integer('seed').notNull(),
+    won: integer('won', { mode: 'boolean' }).notNull(),
+    pointsDelta: integer('points_delta').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    requestId: text('request_id'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_p9_wp13_pointrace_matches_request').on(t.playerId, t.requestId)],
+);
+
+export const p9Wp13RescueProfiles = sqliteTable(
+  'p9_wp13_rescue_profiles',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    dateKey: text('date_key').notNull(),
+    tokensJson: text('tokens_json').notNull().default('{"green":0,"blue":0,"purple":0,"orange":0}'),
+    clearedJson: text('cleared_json').notNull().default('[]'),
+    claimedDaily: integer('claimed_daily', { mode: 'boolean' }).notNull().default(false),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.dateKey] })],
+);
+
+export type P9Wp13GuildRow = typeof p9Wp13Guilds.$inferSelect;
+export type P9Wp13GuildMemberRow = typeof p9Wp13GuildMembers.$inferSelect;
+export type P9Wp13ClaimLedgerRow = typeof p9Wp13ClaimLedger.$inferSelect;
+export type P9Wp13NationCityRow = typeof p9Wp13NationCities.$inferSelect;
+export type P9Wp13LadderProfileRow = typeof p9Wp13LadderProfiles.$inferSelect;
+export type P9Wp13BrawlProfileRow = typeof p9Wp13BrawlProfiles.$inferSelect;
+export type P9Wp13AssaultProfileRow = typeof p9Wp13AssaultProfiles.$inferSelect;
+export type P9Wp13PointRaceProfileRow = typeof p9Wp13PointRaceProfiles.$inferSelect;
+export type P9Wp13RescueProfileRow = typeof p9Wp13RescueProfiles.$inferSelect;

@@ -10,6 +10,7 @@ import { SealButton, StageShell } from '../kit';
 import { HeroAvatar } from '../phase5/kit';
 import { BattleReportView } from '../phase5/BattleReportView';
 import { FOCUS_RING } from '../lib/styles';
+import { Wp13EntryAction } from './wp13/Wp13GuildNationPanel';
 
 const DRAFT_SECONDS = 30;
 
@@ -122,6 +123,13 @@ export function PvpPanel() {
                 ? '已匹配'
                 : '灵脉已连接'}
           </span>
+        }
+        actions={
+          <Wp13EntryAction
+            label="跨服竞技"
+            initialTab="ladder"
+            testId="open-wp13-cross"
+          />
         }
         className="[&_button]:min-h-[44px]"
       >

@@ -20,6 +20,7 @@ import { p7QuizRoutes } from './p7-quiz.js';
 import { p7SystemsRoutes } from './p7-systems.js';
 import { p7Wp8ProgressionRoutes } from './p7-wp8-progression.js';
 import { wp10EquipmentTechRoutes } from './wp10-equipment-tech.js';
+import { wp13GuildNationRoutes } from './wp13-guild-nation.js';
 import { playerRoutes } from './player.js';
 import { spiritRoutes } from './spirits.js';
 import { questsRoutes } from './quests.js';
@@ -45,6 +46,7 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(spiritRoutes);
   await app.register(p7Wp8ProgressionRoutes);
   await app.register(wp10EquipmentTechRoutes);
+  await app.register(wp13GuildNationRoutes);
   await app.register(cdkVipRoutes);
   await app.register(mainHeroRoutes);
   await app.register(questsRoutes);

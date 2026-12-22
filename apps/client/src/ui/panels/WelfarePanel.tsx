@@ -26,6 +26,7 @@ import { questsApi } from '../../net/quests-mail-api';
 import { formatRewards } from '../../lib/format';
 import { SealButton, StageShell, type StageTab } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
+import { Wp13EntryAction } from './wp13/Wp13GuildNationPanel';
 
 type WelfareTab = 'activity' | 'main' | 'emergency' | 'newbie' | 'titles' | 'checkin';
 
@@ -447,6 +448,11 @@ export function WelfarePanel() {
             >
               战报收藏
             </SealButton>
+            <Wp13EntryAction
+              label="同盟 · 跨服"
+              initialTab="guild"
+              testId="open-wp13-social"
+            />
           </>
         }
         className="[&_button]:min-h-[44px]"
