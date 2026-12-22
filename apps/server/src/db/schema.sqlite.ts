@@ -6,7 +6,7 @@
  * - 所有玩家附属表以 playerId 归属，并带联合索引/唯一约束避免脏数据。
  * - 九宫格阵位只使用 slot 0..8（slot = rank * 3 + lane，列名为 slot0..slot8）。
  */
-import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /* -------------------------------------------------------------------------- */
 /* 1. users                                                                     */
@@ -795,6 +795,111 @@ export const playerTitles = sqliteTable(
   ],
 );
 
+/* -------------------------------------------------------------------------- */
+/* Phase 9.5 WP7: 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库扩容 / VIP 权益         */
+/* -------------------------------------------------------------------------- */
+
+export const wp7PlayerCurrencies = sqliteTable(
+  'wp7_player_currencies',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    currency: text('currency').notNull(),
+    amount: integer('amount').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.currency] })],
+);
+
+export const wp7ShopPurchases = sqliteTable(
+  'wp7_shop_purchases',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    requestId: text('request_id').notNull(),
+    shopType: text('shop_type').notNull(),
+    offerId: text('offer_id').notNull(),
+    quantity: integer('quantity').notNull().default(1),
+    costJson: text('cost_json').notNull().default('[]'),
+    rewardsJson: text('rewards_json').notNull().default('[]'),
+    resultJson: text('result_json').notNull().default('{}'),
+    dateKey: text('date_key').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_wp7_purchases_player_request').on(t.playerId, t.requestId),
+    index('idx_wp7_purchases_player_offer').on(t.playerId, t.shopType, t.offerId, t.dateKey),
+  ],
+);
+
+export const wp7DailyCounters = sqliteTable(
+  'wp7_daily_counters',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    dateKey: text('date_key').notNull(),
+    counterKey: text('counter_key').notNull(),
+    used: integer('used').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.dateKey, t.counterKey] })],
+);
+
+export const wp7MysteryShopState = sqliteTable('wp7_mystery_shop_state', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  dateKey: text('date_key').notNull(),
+  refreshCount: integer('refresh_count').notNull().default(0),
+  rollSeed: integer('roll_seed').notNull().default(0),
+  specialDayOffset: integer('special_day_offset'),
+  stockJson: text('stock_json').notNull().default('[]'),
+  specialStockJson: text('special_stock_json').notNull().default('[]'),
+  specialRollSeed: integer('special_roll_seed'),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const wp7Buyback = sqliteTable(
+  'wp7_buyback',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    itemId: text('item_id').notNull(),
+    quantity: integer('quantity').notNull().default(1),
+    paidCopper: integer('paid_copper').notNull().default(0),
+    backPrice: integer('back_price').notNull().default(0),
+    soldAt: integer('sold_at').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+    boughtBackAt: integer('bought_back_at'),
+  },
+  (t) => [index('idx_wp7_buyback_player').on(t.playerId, t.boughtBackAt, t.expiresAt)],
+);
+
+export const rewardLedger = sqliteTable(
+  'reward_ledger',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    sourceType: text('source_type').notNull(),
+    sourceId: text('source_id').notNull(),
+    idempotencyKey: text('idempotency_key').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_reward_ledger_idempotency').on(t.playerId, t.idempotencyKey),
+    index('idx_reward_ledger_player_created').on(t.playerId, t.createdAt),
+  ],
+);
+
 export const playerMails = sqliteTable(
   'player_mails',
   {
@@ -824,24 +929,33 @@ export const playerMails = sqliteTable(
   ],
 );
 
-export const rewardLedger = sqliteTable(
-  'reward_ledger',
+export const wp7GodCollects = sqliteTable(
+  'wp7_god_collects',
   {
-    id: integer('id').primaryKey({ autoIncrement: true }),
+    id: text('id').primaryKey(),
     playerId: text('player_id')
       .notNull()
       .references(() => players.id, { onDelete: 'cascade' }),
-    sourceType: text('source_type').notNull(),
-    sourceId: text('source_id').notNull(),
-    idempotencyKey: text('idempotency_key').notNull(),
-    rewardsJson: text('rewards_json').notNull(),
+    requestId: text('request_id').notNull(),
+    dateKey: text('date_key').notNull(),
+    level: integer('level').notNull(),
+    stone: integer('stone').notNull().default(0),
+    bonusStone: integer('bonus_stone').notNull().default(0),
     createdAt: integer('created_at').notNull(),
   },
   (t) => [
-    uniqueIndex('idx_reward_ledger_idempotency').on(t.playerId, t.idempotencyKey),
-    index('idx_reward_ledger_player_created').on(t.playerId, t.createdAt),
+    uniqueIndex('idx_wp7_god_collects_request').on(t.playerId, t.requestId),
+    index('idx_wp7_god_collects_player_date').on(t.playerId, t.dateKey),
   ],
 );
+
+export const wp7Depot = sqliteTable('wp7_depot', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  purchasedTiers: integer('purchased_tiers').notNull().default(0),
+  updatedAt: integer('updated_at').notNull(),
+});
 
 export type PlayerFragmentRow = typeof playerFragments.$inferSelect;
 export type PlayerEquipmentRow = typeof playerEquipment.$inferSelect;
@@ -879,3 +993,11 @@ export type PlayerTitleRow = typeof playerTitles.$inferSelect;
 export type PlayerMailRow = typeof playerMails.$inferSelect;
 export type NewPlayerMailRow = typeof playerMails.$inferInsert;
 export type RewardLedgerRow = typeof rewardLedger.$inferSelect;
+export type Wp7PlayerCurrencyRow = typeof wp7PlayerCurrencies.$inferSelect;
+export type Wp7ShopPurchaseRow = typeof wp7ShopPurchases.$inferSelect;
+export type NewWp7ShopPurchaseRow = typeof wp7ShopPurchases.$inferInsert;
+export type Wp7DailyCounterRow = typeof wp7DailyCounters.$inferSelect;
+export type Wp7MysteryShopStateRow = typeof wp7MysteryShopState.$inferSelect;
+export type Wp7BuybackRow = typeof wp7Buyback.$inferSelect;
+export type Wp7GodCollectRow = typeof wp7GodCollects.$inferSelect;
+export type Wp7DepotRow = typeof wp7Depot.$inferSelect;

@@ -7,6 +7,7 @@ import type { DbExecutor } from './client.js';
 import { createPhase5Repositories } from './phase5-repos.js';
 import { createP7Repositories } from './p7-artifact-gem.schema.js';
 import { createQuestMailRepositories } from './quests-mail-repos.js';
+import { createWp7Repositories } from './wp7-repositories.js';
 import {
   arenaRankings,
   battleReplays,
@@ -894,6 +895,7 @@ export function createRepositories(exec: DbExecutor) {
     p5: createPhase5Repositories(exec),
     p7ArtifactGem: createP7Repositories(exec),
     ...createQuestMailRepositories(exec),
+    wp7: createWp7Repositories(exec),
   };
 }
 

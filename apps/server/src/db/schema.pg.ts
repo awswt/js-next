@@ -10,7 +10,7 @@
  *
  * 运行期由 `schema.ts`（活动方言 facade）按 DB_DIALECT 切换到本文件导出的 pgTable 对象。
  */
-import { bigint, boolean, doublePrecision, index, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { bigint, boolean, doublePrecision, index, pgTable, primaryKey, serial, text, uniqueIndex } from 'drizzle-orm/pg-core';
 
 /** 64 位整数列（drizzle 以 number 读写，超过 2^53 会丢精度；本项目的毫秒时间戳/资源数均远低于该上限）。 */
 const int64 = (name: string) => bigint(name, { mode: 'number' });
@@ -780,6 +780,92 @@ export const playerMails = pgTable(
   ],
 );
 
+/* -------------------------------------------------------------------------- */
+/* Phase 9.5 WP7: 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库扩容 / VIP 权益         */
+/* -------------------------------------------------------------------------- */
+
+export const wp7PlayerCurrencies = pgTable(
+  'wp7_player_currencies',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    currency: text('currency').notNull(),
+    amount: int64('amount').notNull().default(0),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.currency] })],
+);
+
+export const wp7ShopPurchases = pgTable(
+  'wp7_shop_purchases',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    requestId: text('request_id').notNull(),
+    shopType: text('shop_type').notNull(),
+    offerId: text('offer_id').notNull(),
+    quantity: int64('quantity').notNull().default(1),
+    costJson: text('cost_json').notNull().default('[]'),
+    rewardsJson: text('rewards_json').notNull().default('[]'),
+    resultJson: text('result_json').notNull().default('{}'),
+    dateKey: text('date_key').notNull(),
+    createdAt: int64('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_wp7_purchases_player_request').on(t.playerId, t.requestId),
+    index('idx_wp7_purchases_player_offer').on(t.playerId, t.shopType, t.offerId, t.dateKey),
+  ],
+);
+
+export const wp7DailyCounters = pgTable(
+  'wp7_daily_counters',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    dateKey: text('date_key').notNull(),
+    counterKey: text('counter_key').notNull(),
+    used: int64('used').notNull().default(0),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.dateKey, t.counterKey] })],
+);
+
+export const wp7MysteryShopState = pgTable('wp7_mystery_shop_state', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  dateKey: text('date_key').notNull(),
+  refreshCount: int64('refresh_count').notNull().default(0),
+  rollSeed: int64('roll_seed').notNull().default(0),
+  specialDayOffset: int64('special_day_offset'),
+  stockJson: text('stock_json').notNull().default('[]'),
+  specialStockJson: text('special_stock_json').notNull().default('[]'),
+  specialRollSeed: int64('special_roll_seed'),
+  updatedAt: int64('updated_at').notNull(),
+});
+
+export const wp7Buyback = pgTable(
+  'wp7_buyback',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    itemId: text('item_id').notNull(),
+    quantity: int64('quantity').notNull().default(1),
+    paidCopper: int64('paid_copper').notNull().default(0),
+    backPrice: int64('back_price').notNull().default(0),
+    soldAt: int64('sold_at').notNull(),
+    expiresAt: int64('expires_at').notNull(),
+    boughtBackAt: int64('bought_back_at'),
+  },
+  (t) => [index('idx_wp7_buyback_player').on(t.playerId, t.boughtBackAt, t.expiresAt)],
+);
+
 export const rewardLedger = pgTable(
   'reward_ledger',
   {
@@ -798,3 +884,30 @@ export const rewardLedger = pgTable(
     index('idx_reward_ledger_player_created').on(t.playerId, t.createdAt),
   ],
 );
+export const wp7GodCollects = pgTable(
+  'wp7_god_collects',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    requestId: text('request_id').notNull(),
+    dateKey: text('date_key').notNull(),
+    level: int64('level').notNull(),
+    stone: int64('stone').notNull().default(0),
+    bonusStone: int64('bonus_stone').notNull().default(0),
+    createdAt: int64('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_wp7_god_collects_request').on(t.playerId, t.requestId),
+    index('idx_wp7_god_collects_player_date').on(t.playerId, t.dateKey),
+  ],
+);
+
+export const wp7Depot = pgTable('wp7_depot', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  purchasedTiers: int64('purchased_tiers').notNull().default(0),
+  updatedAt: int64('updated_at').notNull(),
+});

@@ -20,6 +20,7 @@ import { p7SystemsRoutes } from './p7-systems.js';
 import { playerRoutes } from './player.js';
 import { spiritRoutes } from './spirits.js';
 import { questsRoutes } from './quests.js';
+import { shopRoutes } from './shop.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(authRoutes);
@@ -40,4 +41,5 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(questsRoutes);
   await app.register(mailRoutes);
   await app.register(adminApiRoutes);
+  await app.register(shopRoutes);
 };

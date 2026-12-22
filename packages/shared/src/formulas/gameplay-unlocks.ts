@@ -20,6 +20,7 @@ export const GAMEPLAY_FEATURE_KEYS = [
   'p7-pve-towers',
   'quests',
   'mail',
+  'shop',
 ] as const;
 
 export type GameplayFeatureKey = (typeof GAMEPLAY_FEATURE_KEYS)[number];
@@ -32,6 +33,7 @@ export const GAMEPLAY_UNLOCKS: Readonly<Record<GameplayFeatureKey, number>> = Ob
   'p7-pve-towers': 1,
   quests: 1,
   mail: 1,
+  shop: 1,
   roster: 3,
   growth: 4,
   adventure: 5,
@@ -58,6 +60,7 @@ export const GAMEPLAY_FEATURE_LABELS: Readonly<Record<GameplayFeatureKey, string
   'p7-pve-towers': '通天降魔',
   quests: '任务活跃',
   mail: '飞书传信',
+  shop: '坊市',
 });
 
 export function getGameplayUnlockLevel(feature: GameplayFeatureKey): number {

@@ -2,7 +2,3 @@
 # independent work packages can keep their own entries without manual conflicts.
 packages/shared/src/index.ts merge=union
 apps/server/src/routes/index.ts merge=union
-apps/server/src/db/schema.sqlite.ts merge=union
-apps/server/src/db/schema.pg.ts merge=union
-apps/server/src/db/schema.ts merge=union
-apps/server/src/db/repositories.ts merge=union
