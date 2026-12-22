@@ -1,5 +1,15 @@
-import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { computeCombatPower, type HeroState } from '@js/shared';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  computeCombatPower,
+  computeFormationCombatPower,
+  evaluateFormationUnlock,
+  normalizeFormationTemplateId,
+  previewFormationPower,
+  type FormationOption,
+  type FormationSet,
+  type FormationTemplateId,
+  type HeroState,
+} from '@js/shared';
 import { formationApi } from '../../../net/http';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
@@ -7,6 +17,7 @@ import { formatNumber } from '../../../lib/format';
 import {
   DRAG_THRESHOLD_PX,
   buildInitialDraft,
+  buildFallbackFormationOptions,
   type ActiveDrag,
   type DragOver,
   type DragSource,
@@ -19,6 +30,7 @@ export function useFormationState() {
   const pushToast = useUiStore((state) => state.pushToast);
 
   const heroes = snapshot?.heroes ?? [];
+  const playerLevel = snapshot?.player.level ?? 1;
   const [draft, setDraft] = useState<Record<number, string>>(() =>
     buildInitialDraft(snapshot?.formation ?? []),
   );
@@ -27,8 +39,56 @@ export function useFormationState() {
   const [hint, setHint] = useState<string | null>(null);
   const [dragVisual, setDragVisual] = useState<DragVisual | null>(null);
   const [dragOver, setDragOver] = useState<DragOver>(null);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<FormationTemplateId>(() =>
+    normalizeFormationTemplateId(snapshot?.formationTemplateId),
+  );
+  const [serverFormations, setServerFormations] = useState<readonly FormationOption[] | null>(null);
+  const [newbieFormationIds, setNewbieFormationIds] = useState<readonly number[]>([]);
+  const [sets, setSets] = useState<readonly FormationSet[]>([]);
+  const [activeSetId, setActiveSetId] = useState<string | null>(null);
+  const [presetName, setPresetName] = useState('');
+  const [presetBusy, setPresetBusy] = useState(false);
   const dragRef = useRef<ActiveDrag | null>(null);
   const suppressClickUntilRef = useRef(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [options, setsResponse] = await Promise.all([formationApi.options(), formationApi.listSets()]);
+        if (cancelled) return;
+        setServerFormations(options.formations);
+        setNewbieFormationIds(options.newbieFormations.map((item) => item.id));
+        setSelectedTemplateId(options.currentTemplateId);
+        setSets(setsResponse.sets);
+        setActiveSetId(setsResponse.activeSetId);
+      } catch {
+        // apiRequest 已提示具体错误；保留共享定义的首屏降级投影
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (snapshot?.formationTemplateId) {
+      setSelectedTemplateId(normalizeFormationTemplateId(snapshot.formationTemplateId));
+    }
+  }, [snapshot?.formationTemplateId]);
+
+  const formations = useMemo<readonly FormationOption[]>(() => {
+    const base = serverFormations ?? buildFallbackFormationOptions(playerLevel);
+    return base.map((option) => ({
+      ...option,
+      unlocked: evaluateFormationUnlock(option.id, playerLevel).unlocked,
+    }));
+  }, [serverFormations, playerLevel]);
+
+  const selectedTemplate = useMemo(
+    () => formations.find((option) => option.id === selectedTemplateId) ?? formations[0],
+    [formations, selectedTemplateId],
+  );
 
   const heroById = useMemo(() => new Map(heroes.map((hero) => [hero.id, hero])), [heroes]);
   const deployedSlotByHero = useMemo(() => {
@@ -40,14 +100,34 @@ export function useFormationState() {
   const selectedHero: HeroState | null = selectedHeroId ? (heroById.get(selectedHeroId) ?? null) : null;
   const deployedCount = Object.keys(draft).length;
 
-  const draftPower = useMemo(() => {
+  const draftStats = useMemo(() => {
     const statsList: Array<HeroState['stats']> = [];
     for (const heroId of Object.values(draft)) {
       const hero = heroById.get(heroId);
       if (hero) statsList.push(hero.stats);
     }
-    return computeCombatPower(statsList);
+    return statsList;
   }, [draft, heroById]);
+
+  const draftBasePower = useMemo(() => computeCombatPower(draftStats), [draftStats]);
+  const draftPower = useMemo(
+    () => computeFormationCombatPower(draftStats, selectedTemplateId),
+    [draftStats, selectedTemplateId],
+  );
+  const powerPreview = useMemo(() => {
+    const preview = previewFormationPower(draftStats, selectedTemplateId);
+    if (preview) return preview;
+    return {
+      templateId: selectedTemplateId,
+      templateName: selectedTemplate?.name ?? '',
+      basePower: draftBasePower,
+      power: draftPower,
+      delta: draftPower - draftBasePower,
+      deltaPct: draftBasePower > 0 ? (draftPower - draftBasePower) / draftBasePower : 0,
+      effectText: selectedTemplate?.effectText ?? '无阵型加成',
+      effects: selectedTemplate?.effects ?? {},
+    };
+  }, [draftStats, selectedTemplateId, selectedTemplate, draftBasePower, draftPower]);
 
   /** 先手值预览：与战斗引擎默认规则一致，总速度高的一方先手 */
   const draftInitiative = useMemo(() => {
@@ -215,7 +295,19 @@ export function useFormationState() {
 
   const handleReset = () => {
     setDraft(buildInitialDraft(snapshot?.formation ?? []));
+    setSelectedTemplateId(normalizeFormationTemplateId(snapshot?.formationTemplateId));
     setSelectedHeroId(null);
+    setHint(null);
+  };
+
+  const handleSelectTemplate = (templateId: FormationTemplateId) => {
+    const option = formations.find((item) => item.id === templateId);
+    if (!option) return;
+    if (!option.unlocked) {
+      setHint(`阵型「${option.name}」尚未解锁：需要玩家等级 Lv.${option.requiredLevel}（当前 Lv.${playerLevel}）`);
+      return;
+    }
+    setSelectedTemplateId(templateId);
     setHint(null);
   };
 
@@ -235,20 +327,89 @@ export function useFormationState() {
     }
     setSaving(true);
     try {
-      const response = await formationApi.update(formation);
+      const response = await formationApi.update(formation, selectedTemplateId);
       applySnapshot(response.playerState);
       setDraft(buildInitialDraft(response.formation));
+      setSelectedTemplateId(response.formationTemplateId);
+      setSets((prev) => prev.map((item) => ({ ...item, active: false })));
+      setActiveSetId(null);
       setSelectedHeroId(null);
       setHint(null);
       pushToast({
         tone: 'success',
         title: '布阵已保存',
-        message: `上阵 ${response.formation.length} 人 · 战力 ${formatNumber(response.combatPower)}`,
+        message: `上阵 ${response.formation.length} 人 · 阵型 ${selectedTemplate?.name ?? response.formationTemplateId} · 战力 ${formatNumber(response.combatPower)}`,
       });
     } catch {
       // apiRequest 已提示具体错误
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSavePreset = async () => {
+    if (presetBusy) return;
+    const name = presetName.trim();
+    if (!name) {
+      setHint('请输入阵容预设名称');
+      return;
+    }
+    const formation = Object.entries(draft)
+      .map(([slotKey, heroId]) => ({ slot: Number(slotKey), heroId }))
+      .sort((a, b) => a.slot - b.slot);
+    if (formation.length === 0) {
+      setHint('至少需要上阵 1 名武将');
+      return;
+    }
+    const mainHero = heroes.find((hero) => hero.isMainHero);
+    if (mainHero && !formation.some((item) => item.heroId === mainHero.id)) {
+      setHint('主角必须上阵，请把主角放入任意阵位');
+      return;
+    }
+    setPresetBusy(true);
+    try {
+      const response = await formationApi.saveSet({
+        name,
+        formationTemplateId: selectedTemplateId,
+        heroes: formation,
+      });
+      setSets(response.sets);
+      setActiveSetId(response.sets.find((item) => item.active)?.id ?? null);
+      setPresetName('');
+      setHint(null);
+      pushToast({
+        tone: 'success',
+        title: '阵容预设已保存',
+        message: `「${name}」· 上阵 ${formation.length} 人 · 阵型 ${selectedTemplate?.name ?? selectedTemplateId}`,
+      });
+    } catch {
+      // apiRequest 已提示具体错误
+    } finally {
+      setPresetBusy(false);
+    }
+  };
+
+  const handleActivateSet = async (setId: string) => {
+    if (presetBusy) return;
+    setPresetBusy(true);
+    try {
+      const response = await formationApi.activateSet(setId);
+      applySnapshot(response.playerState);
+      setDraft(buildInitialDraft(response.formation));
+      setSelectedTemplateId(response.formationTemplateId);
+      setSets((prev) => prev.map((item) => ({ ...item, active: item.id === response.set.id })));
+      setActiveSetId(response.set.id);
+      setSelectedHeroId(null);
+      setHint(null);
+      pushToast({
+        tone: 'success',
+        title: '阵容预设已切换',
+        message: `「${response.set.name}」· 阵型 ${response.formationTemplateId} · 战力 ${formatNumber(response.combatPower)}`,
+      });
+    } catch {
+      // apiRequest 已提示具体错误
+    } finally {
+      setPresetBusy(false);
     }
   };
 
@@ -260,7 +421,18 @@ export function useFormationState() {
     selectedHeroId,
     selectedHero,
     deployedCount,
+    formations,
+    selectedTemplateId,
+    selectedTemplate,
+    draftBasePower,
     draftPower,
+    powerPreview,
+    sets,
+    activeSetId,
+    presetName,
+    setPresetName,
+    presetBusy,
+    newbieFormationIds,
     draftInitiative,
     saving,
     hint,
@@ -275,5 +447,8 @@ export function useFormationState() {
     handleDragPointerCancel,
     handleReset,
     handleSave,
+    handleSelectTemplate,
+    handleSavePreset,
+    handleActivateSet,
   };
 }

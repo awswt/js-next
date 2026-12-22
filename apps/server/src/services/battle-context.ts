@@ -4,6 +4,7 @@
 import {
   DEFAULT_MAIN_HERO_ACTIVE_SKILL_ID,
   DEFAULT_MAIN_HERO_FORM_ID,
+  normalizeFormationTemplateId,
   resolveMainHeroBattleSkills,
   type BattleUnitSnapshot,
   type MainHeroTalentBonus,
@@ -32,6 +33,7 @@ export interface PlayerBattleContext {
   heroRows: PlayerHeroRow[];
   buildings: PlayerBuildingRow[];
   formationRow: PlayerFormationRow | null;
+  formationTemplateId: string;
 }
 
 /** 当前玩家上阵武将 → BattleUnitSnapshot[]（id = player_hero.id，slot = 0..8）。 */
@@ -58,6 +60,7 @@ export function buildPlayerBattleContext(
   );
   const heroRowById = new Map(heroRows.map((row) => [row.id, row]));
   const units: BattleUnitSnapshot[] = [];
+  const formationTemplateId = normalizeFormationTemplateId(formationRow?.formationTemplateId);
   const mainHeroSkills = mainHeroSelection
     ? resolveMainHeroBattleSkills(mainHeroSelection.formId, mainHeroSelection.activeSkillId)
     : null;
@@ -93,6 +96,7 @@ export function buildPlayerBattleContext(
         stats,
         tables,
         name: hero.name,
+        formationTemplateId,
         ...(applyMigratedOverride
           ? {
               normalSkillOverride: mainHeroSkills!.normalSkill!,
@@ -104,7 +108,7 @@ export function buildPlayerBattleContext(
   }
 
   units.sort((a, b) => a.slot - b.slot);
-  return { units, roster, heroRows: [...heroRows], buildings: [...buildings], formationRow };
+  return { units, roster, heroRows: [...heroRows], buildings: [...buildings], formationRow, formationTemplateId };
 }
 
 /** 事务内加载玩家战斗所需数据（调用前应先 settle 完成升级/事件结算）。 */

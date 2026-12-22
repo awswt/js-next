@@ -61,6 +61,12 @@ export const BattleUnitSnapshotSchema = z.object({
   critDamage: z.number().min(1).optional(),
   blockRate: z.number().min(0).max(1).optional(),
   dodgeRate: z.number().min(0).max(1).optional(),
+  /** 命中加成（0..1）：抵消目标闪避率；缺省 0，不改变既有战斗随机序列。 */
+  hitRate: z.number().min(0).max(1).optional(),
+  /** 免爆（0..1）：降低攻击方暴击率；缺省 0。 */
+  critResist: z.number().min(0).max(1).optional(),
+  /** 反击率（0..1）：受击存活后按种子 RNG 反击一次普攻；缺省 0。 */
+  counterRate: z.number().min(0).max(1).optional(),
   dmgBonus: z.number().min(0).optional(),
   dmgReduction: z.number().min(0).max(1).optional(),
   /** 初始怒气；未显式放大 maxRage 时会在引擎归一化阶段 clamp 到 maxRage。 */
@@ -71,6 +77,14 @@ export const BattleUnitSnapshotSchema = z.object({
 });
 export type BattleUnitSnapshot = z.infer<typeof BattleUnitSnapshotSchema>;
 
+const BattleFormationIdSchema = z.string().regex(/^[1-8]$/, '阵型 ID 必须为 1..8');
+
+export const BattleFormationAssignmentSchema = z.object({
+  side: BattleSideSchema,
+  templateId: BattleFormationIdSchema,
+});
+export type BattleFormationAssignment = z.infer<typeof BattleFormationAssignmentSchema>;
+
 export const BattleInputSchema = z
   .object({
     mode: BattleModeSchema,
@@ -79,6 +93,10 @@ export const BattleInputSchema = z
     firstMover: BattleSideSchema.optional(),
     maxRounds: z.number().int().min(1).max(200).optional(),
     maxRage: z.number().int().min(ULTIMATE_RAGE_THRESHOLD).max(999).optional(),
+    /** 可选：为 PLAYER 阵营应用阵型效果的简写（等价于 formations 中 side=PLAYER）。 */
+    formationId: BattleFormationIdSchema.optional(),
+    /** 可选：双方阵型效果；缺省时战斗输出与 RNG 序列完全不变。 */
+    formations: z.array(BattleFormationAssignmentSchema).max(2).optional(),
     units: z.array(BattleUnitSnapshotSchema).min(1).max(18),
   })
   .superRefine((input, ctx) => {
@@ -109,6 +127,24 @@ export const BattleInputSchema = z
     if (enemyCount === 0) {
       ctx.addIssue({ code: 'custom', path: ['units'], message: 'ENEMY 阵营至少需要 1 个单位' });
     }
+    const formationSides = new Set<string>();
+    input.formations?.forEach((assignment, index) => {
+      if (formationSides.has(assignment.side)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['formations', index, 'side'],
+          message: `同一阵营只能指定一个阵型: ${assignment.side}`,
+        });
+      }
+      formationSides.add(assignment.side);
+      if (assignment.side === 'PLAYER' && input.formationId !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['formations', index, 'side'],
+          message: 'formationId 与 formations 中 PLAYER 阵型重复指定',
+        });
+      }
+    });
   });
 export type BattleInput = z.infer<typeof BattleInputSchema>;
 
@@ -293,6 +329,9 @@ export interface BattleUnitState {
   critDamage: number;
   blockRate: number;
   dodgeRate: number;
+  hitRate: number;
+  critResist: number;
+  counterRate: number;
   dmgBonus: number;
   dmgReduction: number;
   initRage: number;

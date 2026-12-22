@@ -135,8 +135,63 @@ export const playerFormations = pgTable('player_formations', {
   slot6: text('slot6').references(() => playerHeroes.id, { onDelete: 'set null' }),
   slot7: text('slot7').references(() => playerHeroes.id, { onDelete: 'set null' }),
   slot8: text('slot8').references(() => playerHeroes.id, { onDelete: 'set null' }),
+  formationTemplateId: text('formation_template_id').notNull().default('1'),
+  luoshuLevel: int64('luoshu_level').notNull().default(0),
   updatedAt: int64('updated_at').notNull(),
 });
+
+/* -------------------------------------------------------------------------- */
+/* 5.1 formation_sets / formation_set_heroes（Phase 9.5 WP4 多套阵容）           */
+/* -------------------------------------------------------------------------- */
+export const formationSets = pgTable(
+  'formation_sets',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    idset: int64('idset').notNull(),
+    name: text('name').notNull(),
+    formationTemplateId: text('formation_template_id').notNull().default('1'),
+    maincharArmyId: text('mainchar_army_id'),
+    maincharSkillId: text('mainchar_skill_id'),
+    isActive: boolean('is_active').notNull().default(false),
+    createdAt: int64('created_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_formation_sets_player_idset').on(t.playerId, t.idset),
+    index('idx_formation_sets_player_active').on(t.playerId, t.isActive),
+  ],
+);
+
+export const formationSetHeroes = pgTable(
+  'formation_set_heroes',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    setId: text('set_id')
+      .notNull()
+      .references(() => formationSets.id, { onDelete: 'cascade' }),
+    heroId: text('hero_id')
+      .notNull()
+      .references(() => playerHeroes.id, { onDelete: 'cascade' }),
+    slot: int64('slot').notNull(),
+    weaponEquipmentId: text('weapon_equipment_id'),
+    armorEquipmentId: text('armor_equipment_id'),
+    amuletInstanceId: text('amulet_instance_id'),
+    artifactId: text('artifact_id'),
+    godListSlotId: text('god_list_slot_id'),
+    createdAt: int64('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_formation_set_heroes_set_slot').on(t.setId, t.slot),
+    uniqueIndex('idx_formation_set_heroes_set_hero').on(t.setId, t.heroId),
+    index('idx_formation_set_heroes_player').on(t.playerId),
+  ],
+);
 
 /* -------------------------------------------------------------------------- */
 /* 6. player_inventory                                                          */

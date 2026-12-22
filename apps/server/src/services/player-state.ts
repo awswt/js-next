@@ -14,11 +14,14 @@ import {
   calcBuildingUpgradeCost,
   calcOfflineProduction,
   calcStaminaRecovery,
-  computeCombatPower,
+  computeFormationCombatPower,
+  getFormationEffects,
+  normalizeFormationTemplateId,
   type BuildingState,
   type CityEventState,
   type ComputedStats,
   type FormationSlot,
+  type FormationTemplateId,
   type HeroState,
   type InventoryItemState,
   type MainHeroTalentBonus,
@@ -136,6 +139,8 @@ export interface ComputedPlayerRoster {
   combatPower: number;
   mods: PlayerModifierSet;
   techSpirit: TechSpiritState;
+  formationTemplateId: FormationTemplateId;
+  formationEffects: ReturnType<typeof getFormationEffects>;
 }
 
 /** 纯计算：基于已加载的武将行与阵位，产出 HeroState 列表、战力与修正集合。 */
@@ -218,8 +223,18 @@ export function computeRoster(
   const formedStats = formation
     .map((slot) => statsByHeroId.get(slot.heroId))
     .filter((stats): stats is ComputedStats => stats !== undefined);
-  const combatPower = formedStats.length > 0 ? computeCombatPower(formedStats) : 0;
-  return { heroStates, statsByHeroId, formation, combatPower, mods, techSpirit };
+  const formationTemplateId = normalizeFormationTemplateId(formationRow?.formationTemplateId);
+  const combatPower = formedStats.length > 0 ? computeFormationCombatPower(formedStats, formationTemplateId) : 0;
+  return {
+    heroStates,
+    statsByHeroId,
+    formation,
+    combatPower,
+    mods,
+    techSpirit,
+    formationTemplateId,
+    formationEffects: getFormationEffects(formationTemplateId),
+  };
 }
 
 export function pendingProductionForBuilding(
@@ -483,6 +498,9 @@ export async function settlePlayerState(
     buildings: buildingStates,
     heroes: roster.heroStates,
     formation: roster.formation,
+    formationTemplateId: roster.formationTemplateId,
+    luoshuLevel: formationRow?.luoshuLevel ?? 0,
+    formationEffects: { ...roster.formationEffects },
     inventory: inventoryRows.map(toInventoryState),
     events: eventsState,
     campaign: campaignRows.map((row) => toCampaignProgress(row, today)),

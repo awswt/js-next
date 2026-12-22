@@ -18,6 +18,11 @@ import { RewardSchema, StageEnemySchema } from './tables.schema.js';
 import { ComputedStatsSchema } from '../formulas/stats.js';
 import { BattleModeSchema, BattleReportSchema } from '../battle/types.js';
 import { PvpDraftSchema, PvpMatchResultSchema, PvpRoomViewSchema } from './pvp.schema.js';
+import {
+  FormationEffectsSchema,
+  FormationSetSchema,
+  FormationTemplateIdSchema,
+} from './formations.schema.js';
 
 /* -------------------------------------------------------------------------- */
 /* 错误体与基础约束                                                            */
@@ -289,6 +294,12 @@ export const PlayerStateResponseSchema = z.object({
   buildings: z.array(BuildingStateSchema),
   heroes: z.array(HeroStateSchema),
   formation: FormationStateSchema,
+  /** Phase 9.5 WP4：当前阵型（缺省视为天覆阵，供旧快照兼容） */
+  formationTemplateId: FormationTemplateIdSchema.optional(),
+  /** Phase 9.5 WP4：洛书等级（原版协议预留字段，当前仅持久化） */
+  luoshuLevel: z.number().int().min(0).optional(),
+  /** Phase 9.5 WP4：当前阵型生效的战斗加成投影 */
+  formationEffects: FormationEffectsSchema.optional(),
   inventory: z.array(InventoryItemStateSchema),
   events: z.array(CityEventStateSchema),
   campaign: z.array(CampaignProgressSchema),
@@ -386,16 +397,30 @@ export type CityEventInteractResponse = z.infer<typeof CityEventInteractResponse
 export const FormationUpdateRequestSchema = z
   .object({
     formation: z.array(FormationSlotSchema).min(1, '至少上阵 1 名武将').max(9, '最多上阵 9 名武将'),
+    /** 可选：切换阵型（1..8）；缺省时保留当前阵型。 */
+    formationTemplateId: FormationTemplateIdSchema.optional(),
   })
   .strict();
 export type FormationUpdateRequest = z.infer<typeof FormationUpdateRequestSchema>;
 
 export const FormationUpdateResponseSchema = z.object({
   formation: FormationStateSchema,
+  formationTemplateId: FormationTemplateIdSchema,
+  formationEffects: FormationEffectsSchema,
   combatPower: z.number().int().min(0),
   playerState: PlayerStateResponseSchema,
 });
 export type FormationUpdateResponse = z.infer<typeof FormationUpdateResponseSchema>;
+
+export const FormationSetActivateResponseSchema = z.object({
+  set: FormationSetSchema,
+  formation: FormationStateSchema,
+  formationTemplateId: FormationTemplateIdSchema,
+  luoshuLevel: z.number().int().min(0),
+  combatPower: z.number().int().min(0),
+  playerState: PlayerStateResponseSchema,
+});
+export type FormationSetActivateResponse = z.infer<typeof FormationSetActivateResponseSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* 征战                                                                         */

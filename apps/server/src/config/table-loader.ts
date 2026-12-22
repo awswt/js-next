@@ -9,10 +9,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   GAME_CONFIG_FILE,
+  FormationsParityFileSchema,
   GameConfigFileSchema,
   TABLE_FILES,
   TableFileSchemas,
   type GameConfig,
+  type FormationsParityFile,
   type BuildingTableRow,
   type BuildingType,
   type HeroTableRow,
@@ -27,6 +29,7 @@ import {
 
 export const SERVER_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 export const DEFAULT_TABLES_DIR = '../../data/tables/seed';
+export const FORMATIONS_PARITY_FILE = 'formations-parity.json';
 
 export class TableLoadError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
@@ -53,6 +56,8 @@ export interface LoadedTables {
   readonly techById: ReadonlyMap<string, TechTreeTableRow>;
   /** Phase 5 玩法数值总表（单行数组，缺省从 seed 目录加载） */
   readonly gameConfig: GameConfig;
+  /** Phase 9.5 WP4 原版 8 阵与新手固定阵（formations-parity.json） */
+  readonly formationsParity: FormationsParityFile;
 }
 
 export interface LoadTablesOptions {
@@ -161,6 +166,30 @@ export async function loadTables(options: LoadTablesOptions = {}): Promise<Loade
   const itemsById = assertUniqueIds(items, 'items') as unknown as Map<string, ItemTableRow>;
   const starSpiritsById = assertUniqueIds(starSpirits, 'starSpirits') as unknown as Map<string, StarSpiritTableRow>;
   const techById = assertUniqueIds(techTree, 'techTree') as unknown as Map<string, TechTreeTableRow>;
+
+  // Phase 9.5 WP4：阵型 parity 文件（对象结构，不放进 TABLE_FILES 的数组表集合）
+  const formationsParityPath = path.join(dir, FORMATIONS_PARITY_FILE);
+  let formationsParityRaw: string;
+  try {
+    formationsParityRaw = await readFile(formationsParityPath, 'utf8');
+  } catch (error) {
+    throw new TableLoadError(`无法读取配置表 ${FORMATIONS_PARITY_FILE}（${formationsParityPath}）`, { cause: error });
+  }
+  let formationsParityJson: unknown;
+  try {
+    formationsParityJson = JSON.parse(formationsParityRaw);
+  } catch {
+    throw new TableLoadError(`配置表 ${FORMATIONS_PARITY_FILE} JSON 解析失败`);
+  }
+  const formationsParityResult = FormationsParityFileSchema.safeParse(formationsParityJson);
+  if (!formationsParityResult.success) {
+    const issues = formationsParityResult.error.issues
+      .slice(0, 8)
+      .map((issue) => `${issue.path.join('.') || '<root>'}: ${issue.message}`)
+      .join('; ');
+    throw new TableLoadError(`配置表 ${FORMATIONS_PARITY_FILE} 格式校验失败：${issues}`);
+  }
+  const formationsParity = formationsParityResult.data;
 
   const buildingsByType = new Map<BuildingType, BuildingTableRow>();
   for (const building of buildings) {
@@ -287,6 +316,7 @@ export async function loadTables(options: LoadTablesOptions = {}): Promise<Loade
   deepFreeze(starSpirits);
   deepFreeze(techTree);
   deepFreeze(gameConfig);
+  deepFreeze(formationsParity);
 
   return Object.freeze({
     dir,
@@ -305,5 +335,6 @@ export async function loadTables(options: LoadTablesOptions = {}): Promise<Loade
     starSpiritsById: immutableMap(starSpiritsById),
     techById: immutableMap(techById),
     gameConfig,
+    formationsParity,
   });
 }
