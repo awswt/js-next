@@ -33,6 +33,7 @@ import { getTechLevel, parseTechSpiritRow } from '../domain/player-modifiers.js'
 import { appError } from '../lib/errors.js';
 import { applyRewards } from './rewards.js';
 import { settle, utcDay } from './phase5.js';
+import { lockPlayersInOrder } from './player-locks.js';
 
 const MAZE_WEIGHT_KEYS: readonly MazeTileType[] = ['EMPTY', 'TREASURE', 'BLESSING', 'GUARD'];
 
@@ -469,17 +470,19 @@ export async function claimYabiao(repos: Repositories, tables: LoadedTables, pla
 }
 
 export async function raidYabiao(repos: Repositories, tables: LoadedTables, playerId: string, targetPlayerId: string, now: number, seed: number): Promise<YabiaoRaidResponse> {
-  await settle(repos, tables, playerId, now);
   if (targetPlayerId === playerId) throw appError('CONFLICT', '不能劫自己的镖车');
-  const cfg = tables.gameConfig.yabiao;
-  const attacker = await repos.players.findById(playerId);
+  // 先按固定顺序锁住双方玩家，再读取镖车并战斗结算；目标领奖、其他玩家劫同一镖车均被串行化。
+  const lockedPlayers = await lockPlayersInOrder(repos, [playerId, targetPlayerId]);
+  const attacker = lockedPlayers.get(playerId);
   if (!attacker) throw appError('NOT_FOUND', '玩家不存在');
+  const target = lockedPlayers.get(targetPlayerId);
+  if (!target) throw appError('NOT_FOUND', '目标玩家不存在', { targetPlayerId });
+  await settle(repos, tables, playerId, now);
+  const cfg = tables.gameConfig.yabiao;
   const attackerRow = await normalizeYabiaoRow(repos, playerId, now);
   if (attackerRow.raidsDoneToday >= cfg.dailyRaidLimit) {
     throw appError('PREREQUISITE_NOT_MET', `今日劫镖次数已用完（${cfg.dailyRaidLimit} 次）`, { limit: cfg.dailyRaidLimit });
   }
-  const target = await repos.players.findById(targetPlayerId);
-  if (!target) throw appError('NOT_FOUND', '目标玩家不存在', { targetPlayerId });
   const targetRow = await normalizeYabiaoRow(repos, targetPlayerId, now);
   if (targetRow.status !== 'ESCORTING' || targetRow.endsAt === null || now >= targetRow.endsAt) {
     throw appError('PREREQUISITE_NOT_MET', '目标镖车已抵达终点或不在押运中', { targetPlayerId });

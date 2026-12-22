@@ -13,7 +13,7 @@ import type {
   PlayerStateResponse,
 } from '@js/shared';
 import { ApiClientError, capitalApi, playerApi } from '../net/http';
-import { useUiStore } from './ui-store';
+import { setGameplayLevelProvider, useUiStore } from './ui-store';
 import { formatNumber, formatRewards, formatDurationText } from '../lib/format';
 
 export type PlayerLoadStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -280,3 +280,5 @@ export const usePlayerStore = create<PlayerStoreState>()((set, get) => {
     isPending: (key) => Boolean(get().pendingActions[key]),
   };
 });
+
+setGameplayLevelProvider(() => usePlayerStore.getState().snapshot?.player.level ?? null);

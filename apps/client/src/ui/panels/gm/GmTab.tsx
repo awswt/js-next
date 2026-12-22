@@ -143,7 +143,7 @@ export function GmTab() {
                 disabled={anyBusy}
                 onClick={() => void grantResource(resource, quick)}
                 data-testid={`gm-quick-${quick}`}
-                className={`rounded-full border border-gold-300/30 bg-gold-400/10 px-3 py-1.5 text-xs font-semibold text-gold-100 transition-colors duration-150 hover:border-gold-300/70 hover:bg-gold-400/20 disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS_RING}`}
+                className={`min-h-[44px] rounded-full border border-gold-300/30 bg-gold-400/10 px-3 py-1.5 text-xs font-semibold text-gold-100 transition-colors duration-150 hover:border-gold-300/70 hover:bg-gold-400/20 disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS_RING}`}
               >
                 +{formatCount(quick)}
               </button>

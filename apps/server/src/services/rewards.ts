@@ -2,10 +2,11 @@
  * 奖励合并与落库（全部在调用方事务内执行）。
  * 所有奖励均来自配置表；服务端只负责把抽象 Reward 映射到玩家资产。
  */
-import type { Reward } from '@js/shared';
+import { calcVipLevelFromGrowth, type Reward } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
 import { appError } from '../lib/errors.js';
+import type { VipConfigStore } from './vip-config.js';
 
 export const MAX_PLAYER_LEVEL = 999;
 
@@ -43,9 +44,11 @@ export async function applyRewards(
   playerId: string,
   rewards: readonly Reward[],
   now: number,
+  vipConfig?: VipConfigStore,
 ): Promise<Reward[]> {
   if (rewards.length === 0) return [];
-  const player = await repos.players.findById(playerId);
+  // 同一玩家的并发发奖（不同 CDK、签到/结算或后台发放）必须串行读取余额再写回。
+  const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
 
   const patch: Partial<typeof player> = {};
@@ -57,6 +60,8 @@ export async function applyRewards(
   let lastStaminaAt = player.lastStaminaAt;
   let level = player.level;
   let exp = player.exp;
+  let vipGrowth = player.vipGrowth;
+  let vipLevel = player.vipLevel;
   let heroExpDelta = 0;
   let touched = false;
 
@@ -109,6 +114,16 @@ export async function applyRewards(
         touched = true;
         break;
       }
+      case 'VIP_GROWTH': {
+        vipGrowth += reward.amount;
+        const computedLevel = vipConfig
+          ? vipConfig.calcLevelFromGrowth(vipGrowth)
+          : calcVipLevelFromGrowth(vipGrowth);
+        // 等级是成长值相对当前阈值表的派生值；配置调高门槛后不得被旧等级永久抬高。
+        vipLevel = computedLevel;
+        touched = true;
+        break;
+      }
       default:
         break;
     }
@@ -137,6 +152,8 @@ export async function applyRewards(
   if (lastStaminaAt !== player.lastStaminaAt) patch.lastStaminaAt = lastStaminaAt;
   if (level !== player.level) patch.level = level;
   if (exp !== player.exp) patch.exp = exp;
+  if (vipGrowth !== player.vipGrowth) patch.vipGrowth = vipGrowth;
+  if (vipLevel !== player.vipLevel) patch.vipLevel = vipLevel;
   if (touched) patch.updatedAt = now;
   if (Object.keys(patch).length > 0) await repos.players.update(playerId, patch);
   return rewards.map((reward) => ({ ...reward }));

@@ -41,11 +41,13 @@ import {
   type HeroOwnershipFilter,
   type HeroQualityFilter,
 } from './hero/HeroCollectionDrawer';
+import { MainHeroFormSection } from './hero/MainHeroFormSection';
 
-type StageTabKey = 'overview' | 'equipment' | 'skills' | 'ascend' | 'bio';
+type StageTabKey = 'overview' | 'forms' | 'equipment' | 'skills' | 'ascend' | 'bio';
 
-const STAGE_TABS: readonly { key: StageTabKey; label: string }[] = [
+const STAGE_TABS: readonly { key: StageTabKey; label: string; mainHeroOnly?: boolean }[] = [
   { key: 'overview', label: '总览' },
+  { key: 'forms', label: '流派', mainHeroOnly: true },
   { key: 'equipment', label: '装备' },
   { key: 'skills', label: '绝技' },
   { key: 'ascend', label: '突破' },
@@ -408,12 +410,13 @@ export function HeroStagePanel({
           aria-label="武将功能页签"
           className="absolute left-2 top-1/2 z-30 flex -translate-y-1/2 flex-col items-start gap-0.5"
         >
-          {STAGE_TABS.map((tab) => {
+          {STAGE_TABS.filter((tab) => !tab.mainHeroOnly || current.templateId === 'hero_main').map((tab) => {
             const active = activeTab === tab.key;
             return (
               <button
                 key={tab.key}
                 type="button"
+                data-testid={`hero-stage-tab-${tab.key}`}
                 onClick={() => setActiveTab(tab.key)}
                 aria-current={active ? 'page' : undefined}
                 className={`relative inline-flex min-h-[44px] min-w-[56px] items-center justify-center px-2 font-display text-[14px] font-semibold tracking-wide ${
@@ -434,7 +437,8 @@ export function HeroStagePanel({
 
         <section
           aria-label={`${current.catalog.name}展示舞台`}
-          className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden pl-[68px] pr-1"
+          data-testid="hero-stage-canvas"
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pl-[68px] pr-2 py-2"
           onTouchStart={(event) => {
             // 修 #25：多指缩放、点击按钮或 3D Canvas 旋转时不触发左右切人
             if (event.touches.length !== 1) {
@@ -461,73 +465,80 @@ export function HeroStagePanel({
             }
           }}
         >
-          <div className="pointer-events-none absolute left-[72px] top-2 z-20 max-w-[62%]">
-            <div className="flex items-center gap-2 text-[12px] font-semibold">
-              <span style={{ color: current.theme.badgeText }}>
-                {current.theme.label} · {current.qualityMeta.label}
-              </span>
-              {current.ownedState && deployedHeroIds.has(current.ownedState.id) ? (
-                <span className="text-jade-300">已上阵</span>
-              ) : null}
-              {!current.owned ? <span className="text-mist-400">未收录</span> : null}
-            </div>
-            <h1 className="gold-text mt-0.5 truncate font-display text-[20px] font-semibold leading-tight tracking-wide">
-              {current.catalog.name}
-            </h1>
-            <div className="mt-0.5 flex items-center gap-2 text-[12px] text-mist-200">
-              <span className="truncate">{current.catalog.title}</span>
-              <span className="shrink-0 text-gold-300">
-                {'★'.repeat(Math.min(current.star, 6))}
-              </span>
-            </div>
-          </div>
-
-          <div className="absolute right-2 top-2 z-30 flex items-center gap-1.5">
-            {current.templateId === 'hero_main' ? (
-              <div className="inline-flex">
-                {(['MALE', 'FEMALE'] as const).map((gender) => {
-                  const active = heroGender === gender;
-                  return (
-                    <button
-                      key={gender}
-                      type="button"
-                      disabled={genderSaving}
-                      onClick={() => {
-                        void setHeroGender(gender);
-                        useUiStore.getState().pushToast({
-                          tone: 'info',
-                          title: gender === 'FEMALE' ? '已切换为女主形象（云策）' : '已切换为男主形象（云策）',
-                        });
-                      }}
-                      className={`min-h-[44px] min-w-[48px] px-2 text-[12px] font-semibold ${
-                        active ? 'text-gold-100' : 'text-mist-300 hover:text-mist-100'
-                      } ${FOCUS_RING}`}
-                    >
-                      {gender === 'MALE' ? '男主' : '女主'}
-                    </button>
-                  );
-                })}
+          {/* 顶部标题区：独立占位，绝不与中部立绘重叠 */}
+          <div
+            data-testid="hero-stage-header"
+            className="flex shrink-0 items-start justify-between gap-2 pb-1"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2 text-[12px] font-semibold">
+                <span style={{ color: current.theme.badgeText }}>
+                  {current.theme.label} · {current.qualityMeta.label}
+                </span>
+                {current.ownedState && deployedHeroIds.has(current.ownedState.id) ? (
+                  <span className="text-jade-300">已上阵</span>
+                ) : null}
+                {!current.owned ? <span className="text-mist-400">未收录</span> : null}
               </div>
-            ) : null}
-            {activePortraitUrl ? (
-              <button
-                ref={inspectTriggerRef}
-                type="button"
-                onClick={() => setInspectOpen(true)}
-                aria-label="全屏查看全身立绘"
-                title="全屏查看全身立绘"
-                className={`inline-flex h-[44px] w-[44px] items-center justify-center rounded-full bg-ink-950/30 text-mist-100 backdrop-blur-md hover:bg-ink-900/55 hover:text-gold-100 ${FOCUS_RING}`}
-              >
-                <Maximize2 size={18} aria-hidden="true" />
-              </button>
-            ) : null}
+              <h1 className="gold-text mt-0.5 truncate font-display text-[20px] font-semibold leading-tight tracking-wide">
+                {current.catalog.name}
+              </h1>
+              <div className="mt-0.5 flex items-center gap-2 text-[12px] text-mist-200">
+                <span className="truncate">{current.catalog.title}</span>
+                <span className="shrink-0 text-gold-300">
+                  {'★'.repeat(Math.min(current.star, 6))}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              {current.templateId === 'hero_main' ? (
+                <div className="inline-flex rounded-lg border border-gold-300/30 bg-ink-950/55 p-0.5">
+                  {(['MALE', 'FEMALE'] as const).map((gender) => {
+                    const active = heroGender === gender;
+                    return (
+                      <button
+                        key={gender}
+                        type="button"
+                        disabled={genderSaving}
+                        onClick={() => {
+                          void setHeroGender(gender);
+                          useUiStore.getState().pushToast({
+                            tone: 'info',
+                            title: gender === 'FEMALE' ? '已切换为女主形象（云策）' : '已切换为男主形象（云策）',
+                          });
+                        }}
+                        className={`min-h-[44px] min-w-[48px] rounded-md px-2 text-[12px] font-semibold transition-colors ${
+                          active ? 'bg-gold-300/20 text-gold-100' : 'text-mist-300 hover:text-mist-100'
+                        } ${FOCUS_RING}`}
+                      >
+                        {gender === 'MALE' ? '男主' : '女主'}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+              {activePortraitUrl ? (
+                <button
+                  ref={inspectTriggerRef}
+                  type="button"
+                  onClick={() => setInspectOpen(true)}
+                  aria-label="全屏查看全身立绘"
+                  title="全屏查看全身立绘"
+                  className={`inline-flex h-[44px] w-[44px] items-center justify-center rounded-full bg-ink-950/35 text-mist-100 backdrop-blur-md hover:bg-ink-900/55 hover:text-gold-100 ${FOCUS_RING}`}
+                >
+                  <Maximize2 size={18} aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
           </div>
 
-          <div className="relative flex h-full w-full items-center justify-center px-2 pb-[76px] pt-3">
+          {/* 中部立绘区：硬预算外框，所有模式（2D/3D/Live2D/占位）共用尺寸不跳动 */}
+          <div className="relative flex min-h-0 flex-1 items-center justify-center py-1">
             {previewTier >= 2 ? (
               <div
                 aria-hidden="true"
-                className="animate-spin-slow pointer-events-none absolute h-52 w-52 rounded-full border-2 border-dashed opacity-40 sm:h-64 sm:w-64"
+                className="animate-spin-slow pointer-events-none absolute h-48 w-48 rounded-full border-2 border-dashed opacity-35 sm:h-60 sm:w-60"
                 style={{
                   borderColor: tierMeta.frameAccent,
                   boxShadow: `0 0 36px ${tierMeta.rimTint}`,
@@ -535,64 +546,75 @@ export function HeroStagePanel({
               />
             ) : null}
 
-            {hasStageVisual ? (
-              stageShowcase.selection.mode === 'portrait2d' ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (activePortraitUrl) setInspectOpen(true);
-                  }}
-                  aria-label={`点击放大查看${current.catalog.name}完整形象`}
-                  className={`relative z-10 flex h-full w-full items-center justify-center rounded-xl ${FOCUS_RING}`}
-                >
-                  <HeroShowcaseSlot
-                    heroId={visualHeroId}
-                    tier={stageTier}
-                    selection={stageShowcase.selection}
-                    alt={current.catalog.name}
-                    className="flex h-full w-full items-center justify-center"
-                    portraitClassName="animate-hero-breathe h-full w-full rounded-lg object-contain shadow-[0_8px_28px_rgba(0,0,0,0.42)]"
-                    portraitStyle={{ filter: portraitFilter || undefined }}
-                    onResolved={stageShowcase.handleResolved}
-                  />
-                </button>
+            <div
+              data-testid="hero-stage-art"
+              className={`hero-stage-art relative z-10 flex items-center justify-center ${
+                stageShowcase.selection.mode === 'portrait2d' ? 'hero-stage-art-frame' : ''
+              }`}
+            >
+              {hasStageVisual ? (
+                stageShowcase.selection.mode === 'portrait2d' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (activePortraitUrl) setInspectOpen(true);
+                    }}
+                    aria-label={`点击放大查看${current.catalog.name}完整形象`}
+                    className={`relative flex h-full w-full items-end justify-center ${FOCUS_RING}`}
+                  >
+                    <HeroShowcaseSlot
+                      heroId={visualHeroId}
+                      tier={stageTier}
+                      selection={stageShowcase.selection}
+                      alt={current.catalog.name}
+                      className="flex h-full w-full items-end justify-center"
+                      portraitClassName="animate-hero-breathe h-full w-full object-contain object-bottom"
+                      portraitStyle={{ filter: portraitFilter || undefined }}
+                      onResolved={stageShowcase.handleResolved}
+                    />
+                  </button>
+                ) : (
+                  <div className="relative flex h-full w-full items-center justify-center">
+                    <HeroShowcaseSlot
+                      heroId={visualHeroId}
+                      tier={stageTier}
+                      selection={stageShowcase.selection}
+                      alt={current.catalog.name}
+                      className="flex h-full w-full items-center justify-center"
+                      onResolved={stageShowcase.handleResolved}
+                    />
+                  </div>
+                )
               ) : (
-                <div className="relative z-10 flex h-full w-full items-center justify-center">
-                  <HeroShowcaseSlot
-                    heroId={visualHeroId}
-                    tier={stageTier}
-                    selection={stageShowcase.selection}
-                    alt={current.catalog.name}
-                    className="flex h-full w-full items-center justify-center"
-                    onResolved={stageShowcase.handleResolved}
-                  />
-                </div>
-              )
-            ) : (
-              <div
-                key={`${current.templateId}-placeholder`}
-                data-testid="hero-portrait-placeholder"
-                className="relative z-10 flex h-full w-full flex-col items-center justify-center gap-2 text-center"
-              >
                 <div
-                  className="flex h-[80px] w-[80px] items-center justify-center rounded-full border-2 font-display text-[28px] font-bold"
-                  style={{
-                    borderColor: `${current.theme.accentHex}b3`,
-                    background: `radial-gradient(circle at 35% 30%, ${current.theme.accentHex}38, rgba(10,18,36,0.92))`,
-                    color: current.theme.badgeText,
-                  }}
+                  key={`${current.templateId}-placeholder`}
+                  data-testid="hero-portrait-placeholder"
+                  className="hero-stage-art-frame relative flex h-full w-full flex-col items-center justify-center gap-2 text-center"
                 >
-                  {current.catalog.name.slice(0, 1)}
+                  <div
+                    className="flex h-[80px] w-[80px] items-center justify-center rounded-full border-2 font-display text-[28px] font-bold"
+                    style={{
+                      borderColor: `${current.theme.accentHex}b3`,
+                      background: `radial-gradient(circle at 35% 30%, ${current.theme.accentHex}38, rgba(10,18,36,0.92))`,
+                      color: current.theme.badgeText,
+                    }}
+                  >
+                    {current.catalog.name.slice(0, 1)}
+                  </div>
+                  <div className="font-display text-[20px] font-semibold text-mist-100">
+                    {current.catalog.name}
+                  </div>
                 </div>
-                <div className="font-display text-[20px] font-semibold text-mist-100">
-                  {current.catalog.name}
-                </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
-          <div className="pointer-events-none absolute inset-x-0 bottom-2 z-30 flex flex-col items-center gap-1">
-            <div className="pointer-events-auto max-w-full">
+          {/* 底部形态切换区：独立一行，不覆盖立绘 */}
+          <div
+            data-testid="hero-stage-footer"
+            className="flex shrink-0 flex-col items-center gap-0.5 pt-1"
+          >
+            <div className="max-w-full">
               <HeroVisualModeSwitch
                 plan={stageShowcase.plan}
                 value={activeStageMode}
@@ -647,6 +669,10 @@ export function HeroStagePanel({
                   Lv.{current.level} · {current.star}★
                 </p>
               </div>
+            ) : null}
+
+            {activeTab === 'forms' && current.templateId === 'hero_main' ? (
+              <MainHeroFormSection />
             ) : null}
 
             {activeTab === 'equipment' ? (

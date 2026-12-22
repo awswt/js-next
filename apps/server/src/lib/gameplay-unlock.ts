@@ -1,0 +1,60 @@
+/**
+ * Phase 9 WP5a：玩法等级硬锁统一校验（与客户端共用 @js/shared 的 GAMEPLAY_UNLOCKS）。
+ * 未达到目标等级时统一返回 HTTP 403 + code='PREREQUISITE_NOT_MET' + { feature, requiredLevel, currentLevel }。
+ */
+import type { FastifyRequest } from 'fastify';
+import {
+  GAMEPLAY_FEATURE_LABELS,
+  getGameplayUnlockLevel,
+  isGameplayUnlocked,
+  type GameplayFeatureKey,
+} from '@js/shared';
+import type { AppContext } from '../context.js';
+import { createRepositories } from '../db/repositories.js';
+import { getAuth, requireAuth } from './auth.js';
+import { AppError, appError } from './errors.js';
+
+export async function assertGameplayUnlocked(
+  ctx: Pick<AppContext, 'db'>,
+  playerId: string,
+  feature: GameplayFeatureKey,
+): Promise<void> {
+  const requiredLevel = getGameplayUnlockLevel(feature);
+  if (requiredLevel <= 1) return;
+
+  const repos = createRepositories(ctx.db.db);
+  const player = await repos.players.findById(playerId);
+  if (!player) {
+    throw appError('NOT_FOUND', '玩家不存在');
+  }
+  if (!isGameplayUnlocked(feature, player.level)) {
+    const label = GAMEPLAY_FEATURE_LABELS[feature] ?? feature;
+    throw new AppError(
+      'PREREQUISITE_NOT_MET',
+      `需要主公达到 Lv.${requiredLevel} 解锁「${label}」（当前 Lv.${player.level}）`,
+      403,
+      {
+        feature,
+        requiredLevel,
+        currentLevel: player.level,
+      },
+    );
+  }
+}
+
+export function requireGameplayUnlock(
+  ctx: Pick<AppContext, 'db'>,
+  feature: GameplayFeatureKey,
+) {
+  return async (request: FastifyRequest): Promise<void> => {
+    const auth = getAuth(request);
+    await assertGameplayUnlocked(ctx, auth.playerId, feature);
+  };
+}
+
+export function requireAuthAndUnlock(
+  ctx: Pick<AppContext, 'db' | 'jwtSecret' | 'now'>,
+  feature: GameplayFeatureKey,
+) {
+  return [requireAuth(ctx), requireGameplayUnlock(ctx, feature)];
+}

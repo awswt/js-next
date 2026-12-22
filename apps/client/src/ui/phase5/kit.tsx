@@ -186,7 +186,7 @@ export function P5Button({
       onClick={onClick}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      className={`pointer-events-auto inline-flex h-7 items-center justify-center gap-1 rounded-md px-2.5 text-[11px] font-bold tracking-wide transition-[transform,filter,background-color] duration-150 disabled:cursor-not-allowed disabled:opacity-45 sm:h-8 sm:px-3 sm:text-xs ${styles[tone]} ${FOCUS_RING} ${className}`}
+      className={`pointer-events-auto inline-flex min-h-[44px] items-center justify-center gap-1 rounded-md px-3 text-[12px] font-bold tracking-wide transition-[transform,filter,background-color] duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${styles[tone]} ${FOCUS_RING} ${className}`}
     >
       {busy ? <LoaderCircle size={12} className="animate-spin" aria-hidden="true" /> : null}
       {children}
@@ -256,7 +256,7 @@ export function P5Shell({
       aria-label={title}
       className="pointer-events-auto relative flex h-full min-h-0 w-full flex-col overflow-hidden text-mist-100"
     >
-      <header className="relative z-10 flex h-9 shrink-0 items-center justify-between gap-2 border-b border-gold-300/20 bg-ink-950/55 px-3 sm:h-10 sm:px-4">
+      <header className="relative z-10 flex min-h-[48px] shrink-0 items-center justify-between gap-2 border-b border-gold-300/20 bg-ink-950/55 px-3 py-0.5 sm:px-4">
         <div className="flex min-w-0 items-baseline gap-1.5">
           <span className="liyue-diamond shrink-0 self-center" aria-hidden="true" />
           <h2 className="gold-text truncate font-display text-xs font-bold tracking-wider sm:text-sm">{title}</h2>
@@ -270,7 +270,7 @@ export function P5Shell({
         </div>
       </header>
       {tabs && tabs.length > 0 ? (
-        <nav className="scrollbar-none relative z-10 flex shrink-0 gap-1 overflow-x-auto border-b border-white/10 bg-ink-950/35 px-2.5 py-1 sm:px-4">
+        <nav className="scrollbar-none relative z-10 flex shrink-0 gap-1 overflow-x-auto border-b border-white/10 bg-ink-950/35 px-2.5 py-0.5 sm:px-4">
           {tabs.map((tab) => {
             const active = tab.key === activeTab;
             return (
@@ -279,7 +279,7 @@ export function P5Shell({
                 type="button"
                 onClick={() => onTab?.(tab.key)}
                 aria-pressed={active}
-                className={`relative inline-flex h-6 shrink-0 items-center gap-1 rounded px-2 text-[11px] font-bold transition-colors sm:h-7 sm:px-2.5 ${FOCUS_RING} ${
+                className={`relative inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded px-3 text-[12px] font-bold transition-colors ${FOCUS_RING} ${
                   active
                     ? 'bg-gold-300/22 text-gold-100 ring-1 ring-gold-300/45'
                     : 'text-mist-300 hover:bg-white/8 hover:text-mist-100'

@@ -197,6 +197,7 @@ export const REWARD_TYPES = [
   'PLAYER_EXP',
   'HERO_EXP',
   'ITEM',
+  'VIP_GROWTH',
 ] as const;
 export type RewardType = (typeof REWARD_TYPES)[number];
 

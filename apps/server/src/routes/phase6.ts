@@ -14,7 +14,7 @@ import {
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { parseInput } from '../lib/errors.js';
 import { exportPlayerBackup, importPlayerBackup } from '../services/backup.js';
-import { grantResource, isGmEnabled, refillStamina, setPlayerLevel } from '../services/gm.js';
+import { grantResource, isGmEnabled, refillStamina, setPlayerLevel, unlockMainHeroStarters } from '../services/gm.js';
 
 const BACKUP_BODY_LIMIT = 4 * 1024 * 1024;
 
@@ -39,6 +39,10 @@ export const phase6Routes: FastifyPluginAsync = async (app) => {
   app.post('/gm/stamina', { preHandler: auth }, async (request): Promise<GmActionResponse> => {
     parseInput(GmEmptyRequestSchema, request.body ?? {});
     return refillStamina(ctx, getAuth(request), ctx.now());
+  });
+  app.post('/gm/main-hero-unlock-starters', { preHandler: auth }, async (request): Promise<GmActionResponse> => {
+    parseInput(GmEmptyRequestSchema, request.body ?? {});
+    return unlockMainHeroStarters(ctx, getAuth(request), ctx.now());
   });
 
   app.get('/backup/export', { preHandler: auth }, async (request) => {

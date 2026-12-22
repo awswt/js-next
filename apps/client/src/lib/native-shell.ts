@@ -60,6 +60,13 @@ export function initNativeShell(): () => void {
       return;
     }
 
+    // 1.4) 顶栏资源说明：只收起弹层，不落入主城双击退出流程；顶栏监听状态回焦触发按钮。
+    if (ui.resourcePopover !== null) {
+      lastBackAt = 0;
+      ui.setResourcePopover(null);
+      return;
+    }
+
     // 1.5) 弹窗栈（z-40）：逐层关闭栈顶，不退出。
     if (ui.modalStack.length > 0) {
       lastBackAt = 0;

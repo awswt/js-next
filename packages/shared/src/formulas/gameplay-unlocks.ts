@@ -1,0 +1,63 @@
+/**
+ * Phase 9 WP5a: 全系统玩法等级解锁单一数据源（前后端共用）。
+ *
+ * 严格与原版解锁表对齐（含解决聚贤馆 Lv.1/Lv.10 冲突，统一为 Lv.10）。
+ * 客户端按钮禁用与服务端 403 硬锁均必须引用本表，禁止各写一套。
+ */
+export const GAMEPLAY_FEATURE_KEYS = [
+  'campaign',
+  'heroes',
+  'formation',
+  'roster',
+  'growth',
+  'adventure',
+  'equipment',
+  'recruit',
+  'social',
+  'arena',
+  'pvp',
+  'artifact-gem',
+  'p7-pve-towers',
+] as const;
+
+export type GameplayFeatureKey = (typeof GAMEPLAY_FEATURE_KEYS)[number];
+
+export const GAMEPLAY_UNLOCKS: Readonly<Record<GameplayFeatureKey, number>> = Object.freeze({
+  campaign: 1,
+  heroes: 1,
+  formation: 1,
+  'artifact-gem': 1,
+  'p7-pve-towers': 1,
+  roster: 3,
+  growth: 4,
+  adventure: 5,
+  equipment: 8,
+  recruit: 10,
+  social: 12,
+  arena: 13,
+  pvp: 18,
+});
+
+export const GAMEPLAY_FEATURE_LABELS: Readonly<Record<GameplayFeatureKey, string>> = Object.freeze({
+  campaign: '征战天下',
+  heroes: '武将殿',
+  formation: '排兵布阵',
+  roster: '将谱图鉴',
+  growth: '星灵科技',
+  adventure: '历练奇遇',
+  equipment: '神兵行囊',
+  recruit: '聚贤馆',
+  social: '仙缘礼册',
+  arena: '神将榜',
+  pvp: '实时对决',
+  'artifact-gem': '神器符石',
+  'p7-pve-towers': '通天降魔',
+});
+
+export function getGameplayUnlockLevel(feature: GameplayFeatureKey): number {
+  return GAMEPLAY_UNLOCKS[feature];
+}
+
+export function isGameplayUnlocked(feature: GameplayFeatureKey, playerLevel: number): boolean {
+  return playerLevel >= GAMEPLAY_UNLOCKS[feature];
+}

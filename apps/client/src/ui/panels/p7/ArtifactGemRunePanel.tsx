@@ -950,29 +950,31 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                     </button>
                   ))}
                 </div>
-                <div className="flex items-center gap-1">
-                  {QUALITY_FILTER.map((qf) => (
-                    <button
-                      key={qf.key}
-                      type="button"
-                      onClick={() => {
-                        setArtQuality(qf.key);
-                        setArtPage(0);
-                      }}
-                      className={`rounded px-1.5 py-0.5 text-[12px] ${
-                        artQuality === qf.key ? 'bg-[#e8c982]/22 text-[#fcf0cf]' : 'text-[#d5dceb]/70'
-                      }`}
-                    >
-                      {qf.label}
-                    </button>
-                  ))}
+                <div className="scrollbar-none flex min-w-0 flex-1 items-center overflow-x-auto">
+                  <div className="ml-auto flex shrink-0 items-center gap-1">
+                    {QUALITY_FILTER.map((qf) => (
+                      <button
+                        key={qf.key}
+                        type="button"
+                        onClick={() => {
+                          setArtQuality(qf.key);
+                          setArtPage(0);
+                        }}
+                        className={`shrink-0 rounded px-2 py-0.5 text-[12px] ${
+                          artQuality === qf.key ? 'bg-[#e8c982]/22 text-[#fcf0cf]' : 'text-[#d5dceb]/70'
+                        }`}
+                      >
+                        {qf.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </>
             ) : null}
 
             {tab === 'gem' ? (
               <>
-                <div className="flex items-center gap-3">
+                <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                   {(
                     [
                       ['socket', '镶嵌'],
@@ -987,7 +989,7 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                         setGemMode(k);
                         setGemPage(0);
                       }}
-                      className={`border-b-2 pb-0.5 text-[13px] font-semibold transition-[border-color] duration-150 ${
+                      className={`shrink-0 border-b-2 px-1 pb-0.5 text-[13px] font-semibold transition-[border-color] duration-150 ${
                         gemMode === k ? 'border-[#e8c982] text-[#fcf0cf]' : 'border-transparent text-[#d5dceb]/70'
                       }`}
                     >
@@ -996,22 +998,24 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                   ))}
                 </div>
                 {gemMode !== 'suit' ? (
-                  <div className="flex items-center gap-1">
-                    {(['ALL', 0, 1, 2, 3] as const).map((cid) => (
-                      <button
-                        key={String(cid)}
-                        type="button"
-                        onClick={() => {
-                          setGemColorFilter(cid);
-                          setGemPage(0);
-                        }}
-                        className={`rounded px-1.5 py-0.5 text-[12px] ${
-                          gemColorFilter === cid ? 'bg-[#e8c982]/22 text-[#fcf0cf]' : 'text-[#d5dceb]/70'
-                        }`}
-                      >
-                        {cid === 'ALL' ? '全部' : GEM_COLOR_STYLE[cid]?.label}
-                      </button>
-                    ))}
+                  <div className="scrollbar-none flex min-w-0 flex-1 items-center overflow-x-auto">
+                    <div className="ml-auto flex shrink-0 items-center gap-1">
+                      {(['ALL', 0, 1, 2, 3] as const).map((cid) => (
+                        <button
+                          key={String(cid)}
+                          type="button"
+                          onClick={() => {
+                            setGemColorFilter(cid);
+                            setGemPage(0);
+                          }}
+                          className={`shrink-0 rounded px-2 py-0.5 text-[12px] ${
+                            gemColorFilter === cid ? 'bg-[#e8c982]/22 text-[#fcf0cf]' : 'text-[#d5dceb]/70'
+                          }`}
+                        >
+                          {cid === 'ALL' ? '全部' : GEM_COLOR_STYLE[cid]?.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 ) : (
                   <span className="text-[12px] text-[#5ec4b6]">已达标套装优先置顶</span>
@@ -1021,7 +1025,7 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
 
             {tab === 'rune' ? (
               <>
-                <div className="flex items-center gap-3">
+                <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                   {(
                     [
                       ['equip', '装配'],
@@ -1036,7 +1040,7 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                         setRuneMode(k);
                         setRunePage(0);
                       }}
-                      className={`border-b-2 pb-0.5 text-[13px] font-semibold transition-[border-color] duration-150 ${
+                      className={`shrink-0 border-b-2 px-1 pb-0.5 text-[13px] font-semibold transition-[border-color] duration-150 ${
                         runeMode === k ? 'border-[#e8c982] text-[#fcf0cf]' : 'border-transparent text-[#d5dceb]/70'
                       }`}
                     >
@@ -1045,34 +1049,36 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
                   ))}
                 </div>
                 {runeMode !== 'craft' ? (
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRuneTypeFilter('ALL');
-                        setRunePage(0);
-                      }}
-                      className={`rounded px-1.5 py-0.5 text-[12px] ${
-                        runeTypeFilter === 'ALL' ? 'bg-[#e8c982]/22 text-[#fcf0cf]' : 'text-[#d5dceb]/70'
-                      }`}
-                    >
-                      全部
-                    </button>
-                    {(catalog?.runes.types ?? []).slice(0, 4).map((rt) => (
+                  <div className="scrollbar-none flex min-w-0 flex-1 items-center overflow-x-auto">
+                    <div className="ml-auto flex shrink-0 items-center gap-1">
                       <button
-                        key={rt.runeType}
                         type="button"
                         onClick={() => {
-                          setRuneTypeFilter(rt.runeType);
+                          setRuneTypeFilter('ALL');
                           setRunePage(0);
                         }}
-                        className={`hidden rounded px-1.5 py-0.5 text-[12px] sm:inline-block ${
-                          runeTypeFilter === rt.runeType ? 'bg-[#e8c982]/22 text-[#fcf0cf]' : 'text-[#d5dceb]/70'
+                        className={`shrink-0 rounded px-2 py-0.5 text-[12px] ${
+                          runeTypeFilter === 'ALL' ? 'bg-[#e8c982]/22 text-[#fcf0cf]' : 'text-[#d5dceb]/70'
                         }`}
                       >
-                        {rt.name.slice(0, 2)}
+                        全部
                       </button>
-                    ))}
+                      {(catalog?.runes.types ?? []).slice(0, 4).map((rt) => (
+                        <button
+                          key={rt.runeType}
+                          type="button"
+                          onClick={() => {
+                            setRuneTypeFilter(rt.runeType);
+                            setRunePage(0);
+                          }}
+                          className={`hidden shrink-0 rounded px-2 py-0.5 text-[12px] sm:inline-block ${
+                            runeTypeFilter === rt.runeType ? 'bg-[#e8c982]/22 text-[#fcf0cf]' : 'text-[#d5dceb]/70'
+                          }`}
+                        >
+                          {rt.name.slice(0, 2)}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 ) : (
                   <span className="text-[12px] text-[#e8c982]">点击铭刻 1 阶符石</span>

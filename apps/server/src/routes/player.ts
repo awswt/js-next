@@ -10,6 +10,7 @@ import {
 import { createRepositories } from '../db/repositories.js';
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
+import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import {
   getPlayerState,
   isYesterday,
@@ -26,7 +27,7 @@ export const playerRoutes: FastifyPluginAsync = async (app) => {
     return getPlayerState(ctx.db, ctx.tables, auth.playerId, ctx.now());
   });
 
-  app.post('/player/checkin', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/player/checkin', { preHandler: requireAuthAndUnlock(ctx, 'social') }, async (request) => {
     const auth = getAuth(request);
     parseInput(PlayerCheckinRequestSchema, request.body ?? {});
     const now = ctx.now();
@@ -38,7 +39,7 @@ export const playerRoutes: FastifyPluginAsync = async (app) => {
       if (settled.player.checkedInToday) {
         throw appError('CONFLICT', '今日已签到，请明天再来');
       }
-      const player = await repos.players.findById(auth.playerId);
+      const player = await repos.players.findByIdForUpdate(auth.playerId);
       if (!player) throw appError('NOT_FOUND', '玩家不存在');
 
       const streak = isYesterday(player.lastCheckinDate, now) ? player.checkinStreak + 1 : 1;
@@ -49,7 +50,7 @@ export const playerRoutes: FastifyPluginAsync = async (app) => {
         lastCheckinDate: today,
         updatedAt: now,
       });
-      await applyRewards(repos, ctx.tables, auth.playerId, rewards, now);
+      await applyRewards(repos, ctx.tables, auth.playerId, rewards, now, ctx.vipConfig);
       const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
       return {
         day: nextCheckinDay,

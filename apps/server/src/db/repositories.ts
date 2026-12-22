@@ -9,6 +9,8 @@ import { createP7Repositories } from './p7-artifact-gem.schema.js';
 import {
   arenaRankings,
   battleReplays,
+  cdkCodes,
+  cdkRedemptions,
   chatMessages,
   playerBuildings,
   playerCampaign,
@@ -16,12 +18,21 @@ import {
   playerFormations,
   playerHeroes,
   playerInventory,
+  playerMainHeroForms,
+  playerMainHeroSkills,
+  playerMainHeroTalents,
+  playerMainHeroCurrencies,
   playerTechSpirit,
   players,
   users,
+  vipClaims,
   type ArenaRankingRow,
   type BattleReplayRow,
+  type CdkCodeRow,
+  type CdkRedemptionRow,
   type ChatMessageRow,
+  type NewCdkCodeRow,
+  type NewCdkRedemptionRow,
   type NewPlayerBuildingRow,
   type NewPlayerCityEventRow,
   type NewPlayerHeroRow,
@@ -33,10 +44,16 @@ import {
   type PlayerFormationRow,
   type PlayerHeroRow,
   type PlayerInventoryRow,
+  type PlayerMainHeroFormRow,
+  type PlayerMainHeroSkillRow,
+  type PlayerMainHeroTalentRow,
+  type PlayerMainHeroCurrencyRow,
   type PlayerRow,
   type PlayerTechSpiritRow,
   type UserRow,
+  type VipClaimRow,
 } from './schema.js';
+import { getActiveSchemaDialect } from './schema.js';
 
 type PlayerPatch = Partial<Omit<NewPlayerRow, 'id'>>;
 type BuildingPatch = Partial<Omit<NewPlayerBuildingRow, 'id' | 'playerId'>>;
@@ -48,9 +65,25 @@ function first<T>(rows: T[]): T | null {
   return rows[0] ?? null;
 }
 
+async function lockRowForUpdate(exec: DbExecutor, table: typeof users | typeof players, id: string): Promise<void> {
+  if (getActiveSchemaDialect() !== 'postgres') return;
+  // DbExecutor 的静态类型沿用 libSQL；PostgreSQL 事务运行时是 NodePgDatabase/tx（提供 execute）。
+  const pgExec = exec as unknown as { execute(query: ReturnType<typeof sql>): Promise<unknown> };
+  await pgExec.execute(sql`select 1 from ${table} where ${table.id} = ${id} for update`);
+}
+
+/** 供跨玩家事务按固定顺序先锁玩家行，再读写奖励、镖车或排名。 */
+export async function lockPlayerRowForUpdate(exec: DbExecutor, playerId: string): Promise<void> {
+  await lockRowForUpdate(exec, players, playerId);
+}
+
 export function createRepositories(exec: DbExecutor) {
   const usersRepo = {
     async findById(id: string): Promise<UserRow | null> {
+      return first(await exec.select().from(users).where(eq(users.id, id)).limit(1));
+    },
+    async findByIdForUpdate(id: string): Promise<UserRow | null> {
+      await lockRowForUpdate(exec, users, id);
       return first(await exec.select().from(users).where(eq(users.id, id)).limit(1));
     },
     async findByUsername(username: string): Promise<UserRow | null> {
@@ -65,7 +98,17 @@ export function createRepositories(exec: DbExecutor) {
   };
 
   const playersRepo = {
+    /** 普通读取不加锁；只读资料、战斗快照与跨玩家对手查询不得因此阻塞或制造锁环。 */
     async findById(id: string): Promise<PlayerRow | null> {
+      return first(await exec.select().from(players).where(eq(players.id, id)).limit(1));
+    },
+    /**
+     * 事务内锁定玩家行后再读取最新余额。
+     * PostgreSQL 的 SELECT ... FOR UPDATE 会串行化同一玩家的并发奖励结算，避免读改写丢失；
+     * SQLite 写事务本身由数据库串行化，无需也不支持该子句。
+     */
+    async findByIdForUpdate(id: string): Promise<PlayerRow | null> {
+      await lockRowForUpdate(exec, players, id);
       return first(await exec.select().from(players).where(eq(players.id, id)).limit(1));
     },
     async findByUserId(userId: string): Promise<PlayerRow | null> {
@@ -76,6 +119,49 @@ export function createRepositories(exec: DbExecutor) {
     },
     async update(id: string, patch: PlayerPatch): Promise<void> {
       await exec.update(players).set(patch).where(eq(players.id, id));
+    },
+    /** 后台 VIP 门槛变更时按稳定主键顺序逐行加锁重算，避免与奖励结算互相覆盖。 */
+    async listAllIds(): Promise<string[]> {
+      const rows = await exec.select({ id: players.id }).from(players).orderBy(asc(players.id));
+      return rows.map((row) => row.id);
+    },
+    async listRecentWithUsers(limit = 100): Promise<
+      Array<{
+        playerId: string;
+        userId: string;
+        username: string;
+        isGuest: boolean;
+        name: string;
+        level: number;
+        vipLevel: number;
+        vipGrowth: number;
+        copper: number;
+        gold: number;
+        spirit: number;
+        stamina: number;
+        updatedAt: number;
+      }>
+    > {
+      return exec
+        .select({
+          playerId: players.id,
+          userId: players.userId,
+          username: users.username,
+          isGuest: users.isGuest,
+          name: players.name,
+          level: players.level,
+          vipLevel: players.vipLevel,
+          vipGrowth: players.vipGrowth,
+          copper: players.copper,
+          gold: players.gold,
+          spirit: players.spirit,
+          stamina: players.stamina,
+          updatedAt: players.updatedAt,
+        })
+        .from(players)
+        .innerJoin(users, eq(players.userId, users.id))
+        .orderBy(desc(players.updatedAt))
+        .limit(limit);
     },
   };
 
@@ -337,6 +423,175 @@ export function createRepositories(exec: DbExecutor) {
     },
   };
 
+  const cdkRepo = {
+    async findCodeByHash(codeHash: string): Promise<CdkCodeRow | null> {
+      return first(await exec.select().from(cdkCodes).where(eq(cdkCodes.codeHash, codeHash)).limit(1));
+    },
+    async createCode(row: NewCdkCodeRow): Promise<void> {
+      await exec.insert(cdkCodes).values(row);
+    },
+    async incrementRedeemedCountAtomic(codeId: string, now: number): Promise<boolean> {
+      const updated = await exec
+        .update(cdkCodes)
+        .set({
+          redeemedCount: sql`${cdkCodes.redeemedCount} + 1`,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(cdkCodes.id, codeId),
+            eq(cdkCodes.enabled, true),
+            sql`${cdkCodes.redeemedCount} < ${cdkCodes.maxRedemptions}`,
+          ),
+        )
+        .returning({ id: cdkCodes.id });
+      return updated.length > 0;
+    },
+    async findRedemptionByCodeAndPlayer(codeId: string, playerId: string): Promise<CdkRedemptionRow | null> {
+      return first(
+        await exec
+          .select()
+          .from(cdkRedemptions)
+          .where(and(eq(cdkRedemptions.codeId, codeId), eq(cdkRedemptions.playerId, playerId)))
+          .limit(1),
+      );
+    },
+    async createRedemption(row: NewCdkRedemptionRow): Promise<void> {
+      await exec.insert(cdkRedemptions).values(row);
+    },
+    async listRedemptionsByPlayer(playerId: string, limit = 20): Promise<CdkRedemptionRow[]> {
+      return exec
+        .select()
+        .from(cdkRedemptions)
+        .where(eq(cdkRedemptions.playerId, playerId))
+        .orderBy(desc(cdkRedemptions.redeemedAt))
+        .limit(limit);
+    },
+    async listCodes(limit = 100): Promise<CdkCodeRow[]> {
+      return exec
+        .select()
+        .from(cdkCodes)
+        .orderBy(desc(cdkCodes.createdAt))
+        .limit(limit);
+    },
+    async setCodeEnabled(codeId: string, enabled: boolean, now: number): Promise<boolean> {
+      const updated = await exec
+        .update(cdkCodes)
+        .set({ enabled, updatedAt: now })
+        .where(eq(cdkCodes.id, codeId))
+        .returning({ id: cdkCodes.id });
+      return updated.length > 0;
+    },
+  };
+
+  const mainHeroRepo = {
+    async listForms(playerId: string): Promise<PlayerMainHeroFormRow[]> {
+      return exec
+        .select()
+        .from(playerMainHeroForms)
+        .where(eq(playerMainHeroForms.playerId, playerId))
+        .orderBy(asc(playerMainHeroForms.id));
+    },
+    async addForm(playerId: string, formId: string, source: string, unlockedAt: number): Promise<void> {
+      await exec
+        .insert(playerMainHeroForms)
+        .values({ playerId, formId, source, unlockedAt })
+        .onConflictDoNothing();
+    },
+    async listSkills(playerId: string): Promise<PlayerMainHeroSkillRow[]> {
+      return exec
+        .select()
+        .from(playerMainHeroSkills)
+        .where(eq(playerMainHeroSkills.playerId, playerId))
+        .orderBy(asc(playerMainHeroSkills.id));
+    },
+    async addSkill(playerId: string, skillId: string, source: string, unlockedAt: number): Promise<void> {
+      await exec
+        .insert(playerMainHeroSkills)
+        .values({ playerId, skillId, source, unlockedAt })
+        .onConflictDoNothing();
+    },
+    async listTalents(playerId: string): Promise<PlayerMainHeroTalentRow[]> {
+      return exec
+        .select()
+        .from(playerMainHeroTalents)
+        .where(eq(playerMainHeroTalents.playerId, playerId))
+        .orderBy(asc(playerMainHeroTalents.id));
+    },
+    async upsertTalent(playerId: string, formId: string, stars: number, updatedAt: number): Promise<void> {
+      const existing = first(
+        await exec
+          .select()
+          .from(playerMainHeroTalents)
+          .where(and(eq(playerMainHeroTalents.playerId, playerId), eq(playerMainHeroTalents.formId, formId)))
+          .limit(1),
+      );
+      if (existing) {
+        await exec
+          .update(playerMainHeroTalents)
+          .set({ stars, updatedAt })
+          .where(eq(playerMainHeroTalents.id, existing.id));
+      } else {
+        await exec
+          .insert(playerMainHeroTalents)
+          .values({ playerId, formId, stars, updatedAt });
+      }
+    },
+    async getCurrencies(playerId: string): Promise<PlayerMainHeroCurrencyRow | null> {
+      return first(
+        await exec
+          .select()
+          .from(playerMainHeroCurrencies)
+          .where(eq(playerMainHeroCurrencies.playerId, playerId))
+          .limit(1),
+      );
+    },
+    async upsertCurrencies(
+      playerId: string,
+      practice: number,
+      divineSoul: number,
+      updatedAt: number,
+    ): Promise<PlayerMainHeroCurrencyRow> {
+      const existing = first(
+        await exec
+          .select()
+          .from(playerMainHeroCurrencies)
+          .where(eq(playerMainHeroCurrencies.playerId, playerId))
+          .limit(1),
+      );
+      if (existing) {
+        await exec
+          .update(playerMainHeroCurrencies)
+          .set({ practice, divineSoul, updatedAt })
+          .where(eq(playerMainHeroCurrencies.playerId, playerId));
+      } else {
+        await exec
+          .insert(playerMainHeroCurrencies)
+          .values({ playerId, practice, divineSoul, updatedAt });
+      }
+      return { playerId, practice, divineSoul, updatedAt };
+    },
+  };
+
+  const vipClaimsRepo = {
+    async listByPlayer(playerId: string): Promise<VipClaimRow[]> {
+      return exec
+        .select()
+        .from(vipClaims)
+        .where(eq(vipClaims.playerId, playerId))
+        .orderBy(asc(vipClaims.id));
+    },
+    async insert(row: {
+      playerId: string;
+      level: number;
+      kind: 'LEVEL_GIFT' | 'DAILY';
+      claimDateKey: string;
+      claimedAt: number;
+    }): Promise<void> {
+      await exec.insert(vipClaims).values(row);
+    },
+  };
+
   return {
     users: usersRepo,
     players: playersRepo,
@@ -350,6 +605,9 @@ export function createRepositories(exec: DbExecutor) {
     replays: replaysRepo,
     arena: arenaRepo,
     chat: chatRepo,
+    cdk: cdkRepo,
+    vipClaims: vipClaimsRepo,
+    mainHero: mainHeroRepo,
     p5: createPhase5Repositories(exec),
     p7ArtifactGem: createP7Repositories(exec),
   };

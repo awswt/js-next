@@ -25,11 +25,14 @@ import type { ArenaNpcRankRow, PlayerFormationRow, PlayerHeroRow, PlayerRow } fr
 import { syntheticFormationRow } from '../db/phase5-repos.js';
 import { computeRoster } from './player-state.js';
 import { loadPlayerBattleContext } from './battle-context.js';
+import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
+import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { parseTechSpiritRow, summarizeBuildingEffects } from '../domain/player-modifiers.js';
 import { createBattleUnitSnapshot, toBattleSkill } from '../domain/battle-units.js';
 import { appError, parseStoredJson } from '../lib/errors.js';
 import { applyRewards } from './rewards.js';
 import { settle } from './phase5.js';
+import { lockPlayersInOrder } from './player-locks.js';
 
 export const ARENA_STAGE_ID = 'arena';
 
@@ -217,8 +220,22 @@ export async function buildOwnRosterSummary(repos: Repositories, tables: LoadedT
   const slots: (string | null)[] = Array.from({ length: 9 }, () => null);
   for (const item of formation) slots[item.slot] = item.heroId;
   const formationRow = { ...syntheticFormationRow(player.id, slots, 0), updatedAt: 0 };
-  const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(player.id));
-  return computeRoster(tables, buildingRows, techSpirit, heroRows, formationRow as unknown as PlayerFormationRow, player.fairyId ?? null);
+  const [techSpiritRow, p7BonusesByHeroId, mainHeroTalentBonuses] = await Promise.all([
+    repos.techSpirit.findByPlayerId(player.id),
+    loadP7HeroBonusesMap(repos, tables.dir, player.id),
+    loadMainHeroTalentBonuses(repos, player.id),
+  ]);
+  const techSpirit = parseTechSpiritRow(techSpiritRow);
+  return computeRoster(
+    tables,
+    buildingRows,
+    techSpirit,
+    heroRows,
+    formationRow as unknown as PlayerFormationRow,
+    player.fairyId ?? null,
+    p7BonusesByHeroId,
+    mainHeroTalentBonuses,
+  );
 }
 
 export async function saveArenaDefense(repos: Repositories, tables: LoadedTables, playerId: string, formation: readonly FormationSlot[], now: number): Promise<ArenaDefenseResponse> {
@@ -263,10 +280,15 @@ export async function challengeArena(
   now: number,
   seed: number,
 ): Promise<ArenaChallengeResponse> {
-  await settle(repos, tables, playerId, now);
-  const challenger = await repos.players.findById(playerId);
-  if (!challenger) throw appError('NOT_FOUND', '玩家不存在');
   if (defenderKind === 'PLAYER' && defenderId === playerId) throw appError('CONFLICT', '不能挑战自己');
+  // 双方玩家行先按固定顺序锁定，排名交换及双方其他写入在同账号并发挑战下串行执行。
+  const lockedPlayers = await lockPlayersInOrder(
+    repos,
+    defenderKind === 'PLAYER' ? [playerId, defenderId] : [playerId],
+  );
+  await settle(repos, tables, playerId, now);
+  const challenger = lockedPlayers.get(playerId);
+  if (!challenger) throw appError('NOT_FOUND', '玩家不存在');
   const myEntry = await ensurePlayerEntry(repos, tables, challenger, now);
   const rankBefore = myEntry.rank;
   const range = tables.gameConfig.arena.targetRange;
@@ -274,13 +296,16 @@ export async function challengeArena(
   let defenderState: ArenaEntryState;
   let defenderUnits: BattleUnitSnapshot[];
   if (defenderKind === 'NPC') {
+    // NPC 排名也是共享写资源：与玩家对手一样，读取前先锁目标行，避免两名挑战者基于旧名次并发交换。
+    const lockedNpc = await repos.p5.arena.findNpcRankForUpdate(defenderId);
+    if (!lockedNpc) throw appError('NOT_FOUND', '守榜镜像不存在', { defenderId });
     const view = await listArenaEntries(repos, tables, now);
     const found = view.npcs.find((npc) => npc.npc.id === defenderId);
     if (!found) throw appError('NOT_FOUND', '守榜镜像不存在', { defenderId });
     defenderState = found.state;
     defenderUnits = buildNpcUnits(tables, defenderId);
   } else {
-    const defender = await repos.players.findById(defenderId);
+    const defender = lockedPlayers.get(defenderId);
     if (!defender) throw appError('NOT_FOUND', '挑战对象不存在', { defenderId });
     const defenderEntry = await ensurePlayerEntry(repos, tables, defender, now);
     defenderState = playerEntryState(defender, defenderEntry);

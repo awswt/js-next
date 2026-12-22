@@ -31,6 +31,10 @@ const AUTO_INCREMENT_TABLES: ReadonlySet<BackupTableName> = new Set([
   'campaign',
   'fragments',
   'arenaClaims',
+  'mainHeroForms',
+  'mainHeroSkills',
+  'mainHeroTalents',
+  'vipClaims',
 ]);
 
 const MAX_BACKUP_RESOURCE = 2_000_000_000;
@@ -178,7 +182,9 @@ export async function importPlayerBackup(
 
   // 每张表只允许出现当前玩家的行；清除跨账号引用。
   for (const key of Object.keys(rows) as BackupTableName[]) {
-    for (const [index, raw] of rows[key].entries()) {
+    const list = rows[key];
+    if (!list) continue;
+    for (const [index, raw] of list.entries()) {
       const row = raw as BackupRow;
       if (key !== 'players' && row.playerId !== auth.playerId) invalid(`${key}[${index}] 不属于当前玩家`);
       if (key === 'players') row.userId = auth.userId;

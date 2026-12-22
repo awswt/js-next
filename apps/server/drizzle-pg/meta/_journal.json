@@ -8,6 +8,27 @@
       "when": 1797512418897,
       "tag": "0000_brave_mister_sinister",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797930000000,
+      "tag": "0001_p9_cdk_vip",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797940000000,
+      "tag": "0002_p9_wp7_main_hero",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797950000000,
+      "tag": "0003_p9_sprint5_talents_vip_claims",
+      "breakpoints": true
     }
   ]
 }

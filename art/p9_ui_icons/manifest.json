@@ -1,0 +1,632 @@
+{
+  "pipeline": "original_png -> promptOptimizer_mcp(image2image-general-optimize) -> comfyui(krea2-turbo-ref-edit) -> pillow_rgba_256_webp",
+  "updatedAt": "2026-12-22T12:01:57Z",
+  "icons": {
+    "p7-pve-towers": {
+      "id": "p7-pve-towers",
+      "label": "通天降魔",
+      "group": "pve",
+      "tone": "teal-jade",
+      "source": {
+        "bundle": "ui_skytower",
+        "texture": "button_fengmo_normal",
+        "path": "E:\\google\\workspace\\js\\raw_assets\\original_motion_fx\\textures\\ui_skytower\\button_fengmo_normal.png",
+        "sha256": "2c3d89eeab1e831e4d8ddc7736a4fe3b39a24b0a8ab825c9542442402741853b"
+      },
+      "po": {
+        "runId": "7495f9af-f7c9-4b6e-a635-03b1e83eb3dd",
+        "requestKey": "p9-icon-p7-pve-towers-20261222-1797930382968",
+        "templateId": "image2image-general-optimize",
+        "modelKey": "text_magpie_1797742318789_c3ayhlg5_0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "targetPrompt": "保留原图圆形封魔剑盾徽章的主体轮廓与剑盾构图，升级为现代高质感国风仙侠手游图标：青金翠玉镶嵌鎏金浮雕剑盾、锐利金属倒角高光、微弱青色灵韵光晕；严格去除原图底部所有烘焙汉字、文字与水印；居中孤立在纯白无纹理背景上，轮廓清晰完整，缩小至40px仍一目了然。",
+        "optimizedPrompt": "保留原图圆形剑盾徽章的圆形主体轮廓、剑盾交叉构图与居中布局，将徽章整体升级为现代高质感国风仙侠手游图标：增强青金翠玉镶嵌与鎏金浮雕的层次感，加入锐利金属倒角高光与微弱青色灵韵光晕。删除徽章内所有烘焙汉字、文字和水印，彻底移除原文字区域，并自然补全其下方的剑盾与玉石纹样，不残留任何字形或痕迹。将原有橙色背景替换为纯白无纹理背景，使徽章居中孤立、轮廓清晰完整，缩小至40px仍一目了然。新旧材质、光线与透视自然统一，除剑盾徽章与灵韵光晕外不添加其他元素。"
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit-1024x1024",
+        "model": "krea2_turbo_fp8_scaled.safetensors",
+        "promptId": "518ff9cb-92bc-4332-a437-40b23a98c686",
+        "seed": 90101,
+        "rawOutputFile": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\comfy\\p7-pve-towers_comfy.png"
+      },
+      "output": {
+        "file": "art/p9_ui_icons/preview/p7-pve-towers_256.png",
+        "previewPng": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\preview\\p7-pve-towers_256.png",
+        "size": [
+          256,
+          256
+        ],
+        "bytes": 106386,
+        "coverage": 0.7445,
+        "sha256": "e2855322a37933a1da266c88b192b53522ec6b78f66c9efdf7c602576e6dac30",
+        "delivered": false,
+        "withheldDraft": {
+          "clientTargetPath": "apps/client/public/assets/ui/gameplay/p7-pve-towers.webp",
+          "sha256": "b0af4fbb48f68ba414c0afb01cac8878e9d29f63dd08623fd690301024a1c5f9",
+          "bytes": 18330,
+          "delivered": false
+        }
+      },
+      "review": {
+        "status": "rejected",
+        "reason": "2026-12-22 审查拒收：自动生成不等于验收；整块橙色圆角底板未透明",
+        "updatedAt": "2026-12-22T11:40:00Z"
+      }
+    },
+    "arena": {
+      "id": "arena",
+      "label": "神将榜",
+      "group": "pvp",
+      "tone": "crimson-gold",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_fengshenbang_normal",
+        "path": "E:\\google\\workspace\\js\\raw_assets\\original_motion_fx\\textures\\ui_main\\icon_fengshenbang_normal.png",
+        "sha256": "a524da2aa0ac8f51d8744e872cadf08684bfe55ad21d5da1804e2dad1bd7eccd"
+      },
+      "po": {
+        "runId": "f48a17ab-0482-4c51-a9e6-eae383b30295",
+        "requestKey": "p9-icon-arena-20261222-1797930531779",
+        "templateId": "image2image-general-optimize",
+        "modelKey": "text_magpie_1797742318789_c3ayhlg5_0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "targetPrompt": "保留原图封神榜金色卷轴与荣耀徽章的主体轮廓和构图，升级为现代高质感国风仙侠手游图标：朱砂红绸与紫金鎏金浮雕卷轴、精致金属高光、庄重竞技气息；严格去除原图底部所有烘焙汉字、文字与水印；居中孤立在纯白无纹理背景上，轮廓清晰完整，缩小至40px仍一目了然。",
+        "optimizedPrompt": "保留原图中央卷轴与荣耀徽章的主体轮廓、相互位置和整体构图比例，将原图样式升级替换为现代高质感国风仙侠手游图标：以朱砂红绸搭配紫金鎏金浮雕卷轴，强化精致金属高光与庄重的竞技气息。严格删除原图底部所有烘焙的汉字、文字与水印，并自然补全被文字遮挡的卷轴与徽章细节，使主体轮廓清晰完整。将原图背景整体替换为纯白无纹理背景，使主体居中孤立呈现，边缘干净利落，缩小至40px仍一目了然。"
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit-1024x1024",
+        "model": "krea2_turbo_fp8_scaled.safetensors",
+        "promptId": "cae75e68-4699-4eb6-a027-81d6fa9474a6",
+        "seed": 90102,
+        "rawOutputFile": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\comfy\\arena_comfy.png"
+      },
+      "output": {
+        "file": "art/p9_ui_icons/preview/arena_256.png",
+        "previewPng": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\preview\\arena_256.png",
+        "size": [
+          256,
+          256
+        ],
+        "bytes": 104211,
+        "coverage": 0.6184,
+        "sha256": "d237e98cafc4041c789e379bac71a2f3350cf7f79ea19720f1b313286153eae1",
+        "delivered": false,
+        "withheldDraft": {
+          "clientTargetPath": "apps/client/public/assets/ui/gameplay/arena.webp",
+          "sha256": "dfd18756917ecc1bdc99ea65e61a42a8f528ba14ecb31fb5dc3122d27a9bdacf",
+          "bytes": 22592,
+          "delivered": false
+        }
+      },
+      "review": {
+        "status": "rejected",
+        "reason": "2026-12-22 审查拒收：自动生成不等于验收；伪汉字残留在卷轴下部",
+        "updatedAt": "2026-12-22T11:40:00Z"
+      }
+    },
+    "growth": {
+      "id": "growth",
+      "label": "星灵科技",
+      "group": "pve",
+      "tone": "teal-jade",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_xingling_normal",
+        "path": "E:\\google\\workspace\\js\\raw_assets\\original_motion_fx\\textures\\ui_main\\icon_xingling_normal.png",
+        "sha256": "b3a7da848237183102f5f295aa5e77789b4b27a6b709d34635db5204a829257f"
+      },
+      "po": {
+        "runId": "d6529e69-8838-417b-9c49-593c79f57649",
+        "requestKey": "p9-icon-growth-20261222-1797930563288",
+        "templateId": "image2image-general-optimize",
+        "modelKey": "text_magpie_1797742318789_c3ayhlg5_0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "targetPrompt": "保留原图星灵圆徽与星芒核心的主体轮廓和构图，升级为现代高质感国风仙侠手游图标：青金翠玉星轨罗盘与璀璨星晶核心、清晰金属描边与层次光影；严格去除原图底部所有烘焙汉字、文字与水印；居中孤立在纯白无纹理背景上，轮廓清晰完整，缩小至40px仍一目了然。",
+        "optimizedPrompt": "保留原图中星灵圆徽与金色星芒核心的主体轮廓和画面构图，将原本的圆形徽章整体增强并升级为现代高质感国风仙侠手游图标：把圆环结构替换为青金色翡翠质感的星轨罗盘，把中心星核替换为通透明亮的星晶核心，并增强金属描边、层叠光晕与清晰层次光影，使整体更具玉雕与鎏金工艺的精致感。严格删除原图底部的所有烘焙汉字、文字与水印，删除处自然填补背景使其与整体无痕融合。将徽章居中孤立放置在纯白无纹理背景上，移除原背景残留杂色与边缘脏点，保持轮廓清晰完整、缩小至40px时仍一目了然。除上述调整外不新增其他元素、装饰或文字。"
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit-1024x1024",
+        "model": "krea2_turbo_fp8_scaled.safetensors",
+        "promptId": "16154af0-7aec-4890-90f3-13044a8aac9e",
+        "seed": 90103,
+        "rawOutputFile": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\comfy\\growth_comfy.png"
+      },
+      "output": {
+        "file": "art/p9_ui_icons/preview/growth_256.png",
+        "previewPng": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\preview\\growth_256.png",
+        "size": [
+          256,
+          256
+        ],
+        "bytes": 73873,
+        "coverage": 0.3683,
+        "sha256": "4007c6a3605bd8bf0e9c80db600e4ed8e98d5e9eb984a19722f840feafcf967f",
+        "delivered": false,
+        "withheldDraft": {
+          "clientTargetPath": "apps/client/public/assets/ui/gameplay/growth.webp",
+          "sha256": "1f63b17cc18aa532f5a322ad155d933ac5bfd49664ee35ad13a83acdd49a02f2",
+          "bytes": 17400,
+          "delivered": false
+        }
+      },
+      "review": {
+        "status": "rejected",
+        "reason": "2026-12-22 审查拒收：自动生成不等于验收；成品字节不能由登记RAW+当前脚本复现",
+        "updatedAt": "2026-12-22T11:40:00Z"
+      }
+    },
+    "adventure": {
+      "id": "adventure",
+      "label": "历练奇遇",
+      "group": "pve",
+      "tone": "teal-jade",
+      "source": {
+        "bundle": "ui_maze",
+        "texture": "button_touzi1_normal",
+        "path": "E:\\google\\workspace\\js\\raw_assets\\original_motion_fx\\textures\\ui_maze\\button_touzi1_normal.png",
+        "sha256": "278e033552b48bbdf52cbc1c01c3b3a2bba1da872259c5973ab7d4f380de45f0"
+      },
+      "po": {
+        "runId": "9447f074-e990-400a-a3ec-470a83f8004e",
+        "requestKey": "p9-icon-adventure-20261222-1797930664280",
+        "templateId": "image2image-general-optimize",
+        "modelKey": "text_magpie_1797742318789_c3ayhlg5_0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "targetPrompt": "保留原图立体奇遇灵骰的主体轮廓与3/4视角构图，升级为现代高质感国风仙侠手游图标：白玉鎏金雕花灵骰配青金翠玉光韵、精致倒角高光与神秘探索感；严格去除原图所有烘焙汉字、文字与水印；居中孤立在纯白无纹理背景上，轮廓清晰完整，缩小至40px仍一目了然。",
+        "optimizedPrompt": "保留原图中灵骰的主体轮廓与3/4视角构图，将骰子升级为现代高质感国风仙侠手游图标：白玉材质配鎏金雕花，融入青金与翠玉光韵、精致倒角高光和神秘探索感，同时保持骰子结构与点数布局清晰可辨。严格去除原图中所有烘焙汉字、文字与水印，并将背景替换为纯白无纹理背景，使灵骰居中孤立、轮廓清晰完整。确保新材质、光效与背景自然衔接，缩小至40px仍一目了然。"
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit-1024x1024",
+        "model": "krea2_turbo_fp8_scaled.safetensors",
+        "promptId": "a745ff9a-f072-4d55-a029-b475b4620568",
+        "seed": 90104,
+        "rawOutputFile": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\comfy\\adventure_comfy.png"
+      },
+      "output": {
+        "file": "art/p9_ui_icons/preview/adventure_256.png",
+        "previewPng": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\preview\\adventure_256.png",
+        "size": [
+          256,
+          256
+        ],
+        "bytes": 103598,
+        "coverage": 0.7379,
+        "sha256": "cb6db2886e0ec09988803abd8734f4221bcf4a32ca63914feb33b0ab38c0b310",
+        "delivered": false,
+        "withheldDraft": {
+          "clientTargetPath": "apps/client/public/assets/ui/gameplay/adventure.webp",
+          "sha256": "484eb2cf0535a903e713e776402d232bddc617a9c7032bcd3d00054651e2d57c",
+          "bytes": 18174,
+          "delivered": false
+        }
+      },
+      "review": {
+        "status": "rejected",
+        "reason": "2026-12-22 审查拒收：自动生成不等于验收；底部变形伪字",
+        "updatedAt": "2026-12-22T11:40:00Z"
+      }
+    },
+    "artifact-gem": {
+      "id": "artifact-gem",
+      "label": "神器符石",
+      "group": "pve",
+      "tone": "teal-jade",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_ronglian_normal",
+        "path": "E:\\google\\workspace\\js\\raw_assets\\original_motion_fx\\textures\\ui_main\\icon_ronglian_normal.png",
+        "sha256": "90a34fe58b8795331bf8c3fa0d2636b6783cd8b6d8718c577ce096169cf07c79"
+      },
+      "po": {
+        "runId": "cd6e7f96-714b-41de-a8eb-e7d3b1e89614",
+        "requestKey": "p9-icon-artifact-gem-20261222-1797930700248",
+        "templateId": "image2image-general-optimize",
+        "modelKey": "text_magpie_1797742318789_c3ayhlg5_0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "targetPrompt": "保留原图炼宝熔炉与灵石的主体轮廓和构图，升级为现代高质感国风仙侠手游图标：青铜鎏金八卦炼宝炉配翠玉晶石流光、细腻材质层次与金属光泽；严格去除原图底部所有烘焙汉字、文字与水印；居中孤立在纯白无纹理背景上，轮廓清晰完整，缩小至40px仍一目了然。",
+        "optimizedPrompt": "保留原图中炼宝熔炉与灵石的主体轮廓和整体构图，仅对该主体进行升级与增强：将熔炉强化为青铜鎏金八卦炼宝炉，增强翠玉晶石的流光效果、细腻的材质层次与金属光泽。严格删除原图底部所有已经烘焙进画面的汉字、文字与水印，并自然补全被文字遮挡的炉体部分，保持主体完整。将原有背景替换为纯白无纹理背景，使主体居中孤立呈现，轮廓清晰完整，缩小至40px仍一目了然。新增的材质与光效需与原主体的形体透视、轮廓和构图自然衔接，不改变炼宝熔炉与灵石的基本形态和位置关系。"
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit-1024x1024",
+        "model": "krea2_turbo_fp8_scaled.safetensors",
+        "promptId": "b0a71183-b99c-470f-877a-ca471b2dea10",
+        "seed": 90105,
+        "rawOutputFile": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\comfy\\artifact-gem_comfy.png"
+      },
+      "output": {
+        "file": "art/p9_ui_icons/preview/artifact-gem_256.png",
+        "previewPng": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\preview\\artifact-gem_256.png",
+        "size": [
+          256,
+          256
+        ],
+        "bytes": 103864,
+        "coverage": 0.6714,
+        "sha256": "6aa93e9050ff1b272320ea1a4035c2f3ddaca18bc77ef1cf866df210d90ffad1",
+        "delivered": false,
+        "withheldDraft": {
+          "clientTargetPath": "apps/client/public/assets/ui/gameplay/artifact-gem.webp",
+          "sha256": "f85949c5f89535943a49094af01aae64524e2e092b9300996174a95cda81c2a4",
+          "bytes": 21262,
+          "delivered": false
+        }
+      },
+      "review": {
+        "status": "rejected",
+        "reason": "2026-12-22 审查拒收：自动生成不等于验收；丹炉下部变形字形",
+        "updatedAt": "2026-12-22T11:40:00Z"
+      }
+    },
+    "pvp": {
+      "id": "pvp",
+      "label": "实时对决",
+      "group": "pvp",
+      "tone": "crimson-gold",
+      "source": {
+        "bundle": "ui_duel",
+        "texture": "icon_jcds2",
+        "path": "E:\\google\\workspace\\js\\raw_assets\\original_motion_fx\\textures\\ui_duel\\icon_jcds2.png",
+        "sha256": "2c84de1fcba8cb7d5002de1a659a8c279e7f03ca501ccbe82382fd1979b5e363"
+      },
+      "po": {
+        "runId": "629d1daf-52d8-45c7-81ef-d4a7ba9e8937",
+        "requestKey": "p9-icon-pvp-20261222-1797930733219",
+        "templateId": "image2image-general-optimize",
+        "modelKey": "text_magpie_1797742318789_c3ayhlg5_0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "targetPrompt": "保留原图双刃交锋对决徽章的主体轮廓和构图，升级为现代高质感国风仙侠手游图标：紫金与朱砂双剑交叉配锋利寒光、炽烈竞技金属质感与清晰轮廓；严格去除原图所有烘焙汉字、文字与水印；居中孤立在纯白无纹理背景上，轮廓清晰完整，缩小至40px仍一目了然。",
+        "optimizedPrompt": "保留原图双刃交锋对决徽章的主体轮廓与构图，将徽章升级为现代高质感国风仙侠手游图标：紫金与朱砂双剑交叉，剑刃带有锋利寒光，增强炽烈的竞技金属质感与清晰锐利轮廓。严格删除原图所有已固化进图像的汉字、文字和水印，删除后自然补全徽章表面，不新增任何文字。将背景替换为纯白无纹理，徽章居中孤立呈现，轮廓清晰完整，缩小至40px仍一目了然。"
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit-1024x1024",
+        "model": "krea2_turbo_fp8_scaled.safetensors",
+        "promptId": "6b9f6318-55c5-4621-8e41-dee9622764bd",
+        "seed": 90106,
+        "rawOutputFile": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\comfy\\pvp_comfy.png"
+      },
+      "output": {
+        "file": "art/p9_ui_icons/preview/pvp_256.png",
+        "previewPng": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\preview\\pvp_256.png",
+        "size": [
+          256,
+          256
+        ],
+        "bytes": 88774,
+        "coverage": 0.6453,
+        "sha256": "45723cf3843edd14075ecf8ea038c8318ce9d8db5b058b4296033f4fd4d2c823",
+        "delivered": false,
+        "withheldDraft": {
+          "clientTargetPath": "apps/client/public/assets/ui/gameplay/pvp.webp",
+          "sha256": "4266e72251c0687fb8469fffab59be79a5c598f6a745b47d1bd9f3f8a73fc918",
+          "bytes": 19760,
+          "delivered": false
+        }
+      },
+      "review": {
+        "status": "rejected",
+        "reason": "2026-12-22 审查拒收：自动生成不等于验收；低分辨率像素块风格不一致",
+        "updatedAt": "2026-12-22T11:40:00Z"
+      }
+    },
+    "social": {
+      "id": "social",
+      "label": "仙缘礼册",
+      "group": "social",
+      "tone": "warm-gold",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_fuliqiandao_normal",
+        "path": "E:\\google\\workspace\\js\\raw_assets\\original_motion_fx\\textures\\ui_main\\icon_fuliqiandao_normal.png",
+        "sha256": "81745e7c85e2059c0b1e034c38c2a8dfaa926116ecdd0d382d3408765871e4f2"
+      },
+      "po": {
+        "runId": "cc658c17-8f18-4ebd-8445-244f162bc669",
+        "requestKey": "p9-icon-social-20261222-1797930769184",
+        "templateId": "image2image-general-optimize",
+        "modelKey": "text_magpie_1797742318789_c3ayhlg5_0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "targetPrompt": "保留原图仙缘礼盒/福利宝匣的主体轮廓和构图，升级为现代高质感国风仙侠手游图标：暖金玉白雕花祥云礼匣配朱红丝带、温润玉石与鎏金高光；严格去除原图底部所有烘焙汉字、文字与水印；居中孤立在纯白无纹理背景上，轮廓清晰完整，缩小至40px仍一目了然。",
+        "optimizedPrompt": "这张图是一枚小尺寸手游道具图标。请保留原图礼匣（签卷/宝匣）的主体轮廓与整体构图，将其升级为现代高质感国风仙侠手游图标：盒体改为暖金与玉白色雕花祥云纹样，配朱红丝带与鎏金高光，表面呈现温润玉石质感与柔和金属反光，细节精致但仍服务小尺寸识别。同时删除原图底部所有烘焙进图像的中文文字、笔画与任何水印，彻底清除文字区域并自然补全匣体与背景，不得残留字迹或涂抹痕迹。将主体居中孤立地置于纯白无纹理背景上，边缘与轮廓清晰完整、无杂散光晕，整体缩至 40px 仍能一眼辨认。原图的构图比例与主体朝向保持不变，仅做上述材质、风格升级与文字清除，不新增其他元素或装饰。"
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit-1024x1024",
+        "model": "krea2_turbo_fp8_scaled.safetensors",
+        "promptId": "4ef600f3-400b-4586-b49c-fcb4f46d69f8",
+        "seed": 90107,
+        "rawOutputFile": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\comfy\\social_comfy.png"
+      },
+      "output": {
+        "file": "art/p9_ui_icons/preview/social_256.png",
+        "previewPng": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\preview\\social_256.png",
+        "size": [
+          256,
+          256
+        ],
+        "bytes": 77971,
+        "coverage": 0.7325,
+        "sha256": "91f1b4211e8365aabb32cb37f9aa9eff03669254555dbb3400262dbd615097ca",
+        "delivered": false,
+        "withheldDraft": {
+          "clientTargetPath": "apps/client/public/assets/ui/gameplay/social.webp",
+          "sha256": "5df54ae6c1fe73f4d5cb8d95ca077e1bb4f78531676d378f43e15e8bcc2ce664",
+          "bytes": 15420,
+          "delivered": false
+        }
+      },
+      "review": {
+        "status": "rejected",
+        "reason": "2026-12-22 审查拒收：自动生成不等于验收；成品字节不可复现且整块纯黑不透明底板",
+        "updatedAt": "2026-12-22T11:40:00Z"
+      }
+    },
+    "heroes": {
+      "id": "heroes",
+      "label": "武将",
+      "group": "bottom-nav",
+      "tone": "warm-gold",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "phone_icon_shenjianglu_normal",
+        "path": "E:\\google\\workspace\\js\\raw_assets\\original_motion_fx\\textures\\ui_main\\phone_icon_shenjianglu_normal.png",
+        "sha256": "2235f18a2b8c62153b70a476400bb96bf5e43a2e19de10ff5f2e31b97b683098"
+      },
+      "po": {
+        "runId": "0bd38fc7-68cc-43fa-b9b6-0675ab23fe6b",
+        "requestKey": "p9-icon-heroes-20261222-1797930803490",
+        "templateId": "image2image-general-optimize",
+        "modelKey": "text_magpie_1797742318789_c3ayhlg5_0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "targetPrompt": "保留原图神将录战盔/名将徽章的主体轮廓和构图，升级为现代高质感国风仙侠手游图标：鎏金玄铁战盔与朱红缨穗、精致金属浮雕与锐利轮廓；严格去除原图底部所有烘焙汉字、文字与水印；居中孤立在纯白无纹理背景上，轮廓清晰完整，缩小至40px仍一目了然。",
+        "optimizedPrompt": "在保留原图中央名将徽章的战盔、铠甲、坐骑，以及整体外轮廓、构图和朝向的前提下，将主体升级为现代高质感国风仙侠手游图标风格；增强鎏金玄铁战盔与朱红缨穗的细节，强化精致金属浮雕与锐利清晰的轮廓，不改变主体身份、姿态和数量。严格删除原图底部所有烘焙汉字（包括“神将录”）、文字与水印，并将被遮挡区域自然补全为徽章主体或纯白背景，不留残影。去除原有的深色底板、边框和蓝色光效，让徽章居中并单独置于纯白无纹理背景上，使轮廓完整干净。升级后的战盔、缨穗与浮雕细节需与原主体在透视、光线、材质及国风仙侠图标风格上自然衔接。最终图像缩小至40px仍能一目了然。"
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit-1024x1024",
+        "model": "krea2_turbo_fp8_scaled.safetensors",
+        "promptId": "cf695f76-1192-4999-8087-8df63ae555c7",
+        "seed": 90108,
+        "rawOutputFile": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\comfy\\heroes_comfy.png"
+      },
+      "output": {
+        "file": "art/p9_ui_icons/preview/heroes_256.png",
+        "previewPng": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\preview\\heroes_256.png",
+        "size": [
+          256,
+          256
+        ],
+        "bytes": 117065,
+        "coverage": 0.7293,
+        "sha256": "c6f44767fa602b0828506f83f76088f2b69c516a163e61eac0b658fd0563ea4b",
+        "delivered": false,
+        "withheldDraft": {
+          "clientTargetPath": "apps/client/public/assets/ui/gameplay/heroes.webp",
+          "sha256": "28c5c5e844f40d168f1b977bdad4401c5269d1a2d3cd2eab90ca4719877a9aa4",
+          "bytes": 22996,
+          "delivered": false
+        }
+      },
+      "review": {
+        "status": "rejected",
+        "reason": "2026-12-22 审查拒收：自动生成不等于验收；底部畸变字形",
+        "updatedAt": "2026-12-22T11:40:00Z"
+      }
+    },
+    "formation": {
+      "id": "formation",
+      "label": "布阵",
+      "group": "bottom-nav",
+      "tone": "teal-jade",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_buzhen_normal",
+        "path": "E:\\google\\workspace\\js\\raw_assets\\original_motion_fx\\textures\\ui_main\\icon_buzhen_normal.png",
+        "sha256": "ea90ec536e106a930b8e2cad1e004b95ef9aae1137c1a7dd78f0573c13ff3dce"
+      },
+      "po": {
+        "runId": "f7076459-6a6a-4c62-a2e5-6264cf1b9912",
+        "requestKey": "p9-icon-formation-20261222-1797930867971",
+        "templateId": "image2image-general-optimize",
+        "modelKey": "text_magpie_1797742318789_c3ayhlg5_0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "targetPrompt": "保留原图布阵令旗与八卦阵盘的主体轮廓和构图，升级为现代高质感国风仙侠手游图标：青金玉石阵盘配鎏金军旗棋子、立体层次与清晰几何轮廓；严格去除原图底部所有烘焙汉字、文字与水印；居中孤立在纯白无纹理背景上，轮廓清晰完整，缩小至40px仍一目了然。",
+        "optimizedPrompt": "将原图布阵令旗与八卦阵盘的主体轮廓和整体构图保留下来，把图标整体替换为现代高质感国风仙侠手游图标风格：阵盘改为青金玉石质感，令旗与棋子改为鎏金材质，补上清晰的立体层次与几何轮廓。严格删除原图底部烘焙的全部汉字“布阵”、文字及任何水印，确保文字残留完全清除，不留痕迹。将主体居中孤立置于纯白、无纹理、无渐变的背景上，主体外轮廓完整清晰、与白底干净分离。保持构图基本不变，缩小到40px仍能一眼分辨阵盘与令旗剪影。"
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit-1024x1024",
+        "model": "krea2_turbo_fp8_scaled.safetensors",
+        "promptId": "507d63db-324b-492d-a50b-d8551f0bfef8",
+        "seed": 90109,
+        "rawOutputFile": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\comfy\\formation_comfy.png"
+      },
+      "output": {
+        "file": "art/p9_ui_icons/preview/formation_256.png",
+        "previewPng": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\preview\\formation_256.png",
+        "size": [
+          256,
+          256
+        ],
+        "bytes": 91606,
+        "coverage": 0.7403,
+        "sha256": "4ec92278afe7073d88ae319adf1975589f8747a7a33bc4c7bd2da3f69b895746",
+        "delivered": false,
+        "withheldDraft": {
+          "clientTargetPath": "apps/client/public/assets/ui/gameplay/formation.webp",
+          "sha256": "5dc596eebd8f13f95de04c9150410d0001941725e144312119193be3586e4506",
+          "bytes": 16008,
+          "delivered": false
+        }
+      },
+      "review": {
+        "status": "rejected",
+        "reason": "2026-12-22 审查拒收：自动生成不等于验收；底部变形字形",
+        "updatedAt": "2026-12-22T11:40:00Z"
+      }
+    },
+    "equipment": {
+      "id": "equipment",
+      "label": "神兵",
+      "group": "bottom-nav",
+      "tone": "warm-gold",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_zhuangbei_normal",
+        "path": "E:\\google\\workspace\\js\\raw_assets\\original_motion_fx\\textures\\ui_main\\icon_zhuangbei_normal.png",
+        "sha256": "d0c010c98035a91be6d9202c3b46b0b77dcc1534606b66f39c88cd829fed61ce"
+      },
+      "po": {
+        "runId": "6f669566-5ad9-4be5-a21b-676ed67db015",
+        "requestKey": "p9-icon-equipment-20261222-1797930909800",
+        "templateId": "image2image-general-optimize",
+        "modelKey": "text_magpie_1797742318789_c3ayhlg5_0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "targetPrompt": "保留原图神兵宝甲/长剑护盾的主体轮廓和构图，升级为现代高质感国风仙侠手游图标：寒铁鎏金神兵战甲与利刃、细腻金属拉丝与锐利倒角高光；严格去除原图底部所有烘焙汉字、文字与水印；居中孤立在纯白无纹理背景上，轮廓清晰完整，缩小至40px仍一目了然。",
+        "optimizedPrompt": "保留原图中神兵战甲的完整主体轮廓与构图，包括顶部红色羽饰的造型；将主体升级为现代高质感国风仙侠手游图标中的寒铁鎏金神兵战甲，并加入利刃细节、细腻金属拉丝纹理和锐利倒角高光，使甲片层次与金属质感更精致。严格删除原图底部所有预先烘焙好的汉字、文字与水印，将其自然修补，不留文字痕迹；同时移除原有暗色圆形背景与外围光环，使战甲主体居中、孤立呈现在纯白无纹理背景上。保持轮廓清晰完整、边缘干净，缩小至40px仍一目了然；主体比例、朝向与侠气姿态不变，新金属质感、光线和阴影与主体结构自然衔接。"
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit-1024x1024",
+        "model": "krea2_turbo_fp8_scaled.safetensors",
+        "promptId": "69369e66-925b-406f-b400-90b47e301612",
+        "seed": 90110,
+        "rawOutputFile": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\comfy\\equipment_comfy.png"
+      },
+      "output": {
+        "file": "art/p9_ui_icons/preview/equipment_256.png",
+        "previewPng": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\preview\\equipment_256.png",
+        "size": [
+          256,
+          256
+        ],
+        "bytes": 73057,
+        "coverage": 0.4745,
+        "sha256": "72712996ed1d533019ebffc14aed9b54b0c6cf9bdc5a992e79b204eed707887a",
+        "delivered": false,
+        "withheldDraft": {
+          "clientTargetPath": "apps/client/public/assets/ui/gameplay/equipment.webp",
+          "sha256": "0be4b2f908b1ce786db6199554ec50318c121bd33dfe30ac59f08873c6382f45",
+          "bytes": 14298,
+          "delivered": false
+        }
+      },
+      "review": {
+        "status": "rejected",
+        "reason": "2026-12-22 审查拒收：自动生成不等于验收；自动生成未经人工批准且未做透明/小尺寸验收",
+        "updatedAt": "2026-12-22T11:40:00Z"
+      }
+    },
+    "recruit": {
+      "id": "recruit",
+      "label": "聚贤",
+      "group": "bottom-nav",
+      "tone": "warm-gold",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_zhaomu_normal",
+        "path": "E:\\google\\workspace\\js\\raw_assets\\original_motion_fx\\textures\\ui_main\\icon_zhaomu_normal.png",
+        "sha256": "47961ed77db9cbf3633c3c638d089f97f06bf4c54281f6252744f9e71dfb93b2"
+      },
+      "po": {
+        "runId": "fb82c849-774b-4921-9bb2-e2a9638ed41d",
+        "requestKey": "p9-icon-recruit-20261222-1797930939889",
+        "templateId": "image2image-general-optimize",
+        "modelKey": "text_magpie_1797742318789_c3ayhlg5_0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "targetPrompt": "保留原图聚贤招募令/招贤宝灯的主体轮廓和构图，升级为现代高质感国风仙侠手游图标：暖金雕花招贤令牌与祥云流光、华贵玉石与鎏金细节；严格去除原图底部所有烘焙汉字、文字与水印；居中孤立在纯白无纹理背景上，轮廓清晰完整，缩小至40px仍一目了然。",
+        "optimizedPrompt": "保留原图聚贤招募令/招贤宝灯的主体轮廓与整体构图比例，将其升级为现代高质感国风仙侠手游图标：增强暖金雕花招贤令牌的金属雕刻质感，添加祥云流光环绕、华贵玉石镶嵌与鎏金细节，使主体层次更精致立体。严格删除原图底部所有烘焙汉字、文字与水印，并将原背景替换为纯白无纹理背景，使主体居中孤立、轮廓清晰完整。保持图标简洁醒目，缩小至40px仍能一目了然，整体风格统一为高质感国风仙侠手游图标。"
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit-1024x1024",
+        "model": "krea2_turbo_fp8_scaled.safetensors",
+        "promptId": "93b805f4-f100-4377-9ace-8d6ece0cd06d",
+        "seed": 90111,
+        "rawOutputFile": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\comfy\\recruit_comfy.png"
+      },
+      "output": {
+        "file": "art/p9_ui_icons/preview/recruit_256.png",
+        "previewPng": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\preview\\recruit_256.png",
+        "size": [
+          256,
+          256
+        ],
+        "bytes": 97309,
+        "coverage": 0.7248,
+        "sha256": "01d6c12370413cc9cb0ff30bf422b472dcfcdc807ca3d8ee47b70ab1e4762a34",
+        "delivered": false,
+        "withheldDraft": {
+          "clientTargetPath": "apps/client/public/assets/ui/gameplay/recruit.webp",
+          "sha256": "ec7ac4ece7188fe2d70e54dbc7cd071713963fd02c03f7428039426eb7744074",
+          "bytes": 17518,
+          "delivered": false
+        }
+      },
+      "review": {
+        "status": "rejected",
+        "reason": "2026-12-22 审查拒收：自动生成不等于验收；深蓝圆角底板残留",
+        "updatedAt": "2026-12-22T11:40:00Z"
+      }
+    },
+    "campaign": {
+      "id": "campaign",
+      "label": "征战",
+      "group": "bottom-nav",
+      "tone": "crimson-gold",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_zhengzhan_normal",
+        "path": "E:\\google\\workspace\\js\\raw_assets\\original_motion_fx\\textures\\ui_main\\icon_zhengzhan_normal.png",
+        "sha256": "23081f4938892b38bd7035bd52d4334047de4eb6609d44db470f1d0959943406"
+      },
+      "po": {
+        "runId": "3ac2ca07-ed22-4e63-8c3c-3e20327dd5fb",
+        "requestKey": "p9-icon-campaign-20261222-1797930974288",
+        "templateId": "image2image-general-optimize",
+        "modelKey": "text_magpie_1797742318789_c3ayhlg5_0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "targetPrompt": "保留原图征战交锋战剑/战旗的主体轮廓和构图，升级为现代高质感国风仙侠手游图标：耀眼鎏金双剑与朱红战旗、霸气主按钮徽章质感与清晰边缘高光；严格去除原图底部所有烘焙汉字、文字与水印；居中孤立在纯白无纹理背景上，轮廓清晰完整，缩小至40px仍一目了然。",
+        "optimizedPrompt": "以原图主体为基准，保留双剑交错、战旗相连的轮廓与构图，不重排比例和位置关系。将双剑与战旗从原图的深色底框中分离出来，移除底部所有已经画进图里的汉字、文字与水印；被遮挡的剑身与旗面自然补全，确保轮廓连续完整。把银灰剑身升级为高光锐利的鎏金双剑，战旗改为饱和朱红，整体升级为现代高质感国风仙侠手游图标：徽章质感、金属反光层次、清晰边缘高光与干净描边，去除原有深蓝绿色底框与边缘杂边。将孤立后的双剑战旗徽章居中放在纯白无纹理背景上，外轮廓清晰完整，缩小至 40px 仍一目了然。"
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit-1024x1024",
+        "model": "krea2_turbo_fp8_scaled.safetensors",
+        "promptId": "059bda2b-68ff-4d71-95d2-0ddc2492536c",
+        "seed": 90112,
+        "rawOutputFile": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\comfy\\campaign_comfy.png"
+      },
+      "output": {
+        "file": "art/p9_ui_icons/preview/campaign_256.png",
+        "previewPng": "E:\\google\\workspace\\js\\js-next\\art\\p9_ui_icons\\preview\\campaign_256.png",
+        "size": [
+          256,
+          256
+        ],
+        "bytes": 90010,
+        "coverage": 0.5793,
+        "sha256": "4b3da724112766f82a98cb2c37af926f3d1cb8ee9bc31939566dd65203c9d3f2",
+        "delivered": false,
+        "withheldDraft": {
+          "clientTargetPath": "apps/client/public/assets/ui/gameplay/campaign.webp",
+          "sha256": "4b10bf956c083d6a2534c4980166f3c7d435a38204b6f3d9664db2e39606ec3d",
+          "bytes": 17588,
+          "delivered": false
+        }
+      },
+      "review": {
+        "status": "rejected",
+        "reason": "2026-12-22 审查拒收：自动生成不等于验收；底部歪斜伪字",
+        "updatedAt": "2026-12-22T11:40:00Z"
+      }
+    }
+  },
+  "delivery": "withheld_from_client_pending_art_review",
+  "reviewSummary": "12 枚均为未通过草稿；客户端已恢复 Lucide 矢量图标。output.file/sha256/bytes 指向 art/p9_ui_icons/preview 下保留的拒收预览 PNG，原 WebP 草稿的客户端目标路径与哈希仅记入 withheldDraft，且已从客户端及 Android 生成产物清除。"
+}

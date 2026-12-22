@@ -1,4 +1,4 @@
-import { Coins, Gem, Heart, Sparkles, Zap, type LucideIcon } from 'lucide-react';
+import { Coins, Flame, Gem, Heart, Sparkles, Star, Zap, type LucideIcon } from 'lucide-react';
 import type { BackupRow, GmResource, PlayerBackup } from '@js/shared';
 import { FOCUS_RING } from '../../lib/styles';
 
@@ -13,6 +13,8 @@ export const RESOURCE_META: Record<
   spirit: { label: '灵气', hint: '科技研习与突破', icon: Sparkles, tone: 'from-sky-400/20 to-indigo-600/5 text-sky-200' },
   stamina: { label: '体力', hint: '征战与扫荡消耗', icon: Zap, tone: 'from-emerald-400/20 to-teal-600/5 text-emerald-200' },
   friendship: { label: '友情点', hint: '好友互助与社交', icon: Heart, tone: 'from-pink-400/20 to-rose-600/5 text-pink-200' },
+  practice: { label: '修为', hint: '主角四形态天赋升星', icon: Star, tone: 'from-amber-300/20 to-orange-600/5 text-amber-100' },
+  divineSoul: { label: '神魂', hint: '主角天赋高阶突破', icon: Flame, tone: 'from-teal-400/20 to-cyan-600/5 text-teal-200' },
 };
 
 export const QUICK_AMOUNTS = [100, 1_000, 10_000, 100_000] as const;

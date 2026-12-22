@@ -733,7 +733,11 @@ describe('Phase 2 鉴权传输与持久化配置（真实 SQLite + HTTP + WS）'
     expect(bobState.player).toMatchObject({ id: bob.playerId, userId: bob.user.id, name: '鲍勃' });
     expect(aliceState.player.id).not.toBe(bobState.player.id);
 
-    // A 签到只改变 A 的资产，B 的读取结果必须保持初始值。
+    // A 签到只改变 A 的资产，B 的读取结果必须保持初始值（WP5a 社交签到需 Lv.12）。
+    await app.context.db.client.execute({
+      sql: 'UPDATE players SET level = 12 WHERE id = ?',
+      args: [alice.playerId],
+    });
     const checkinRes = await call(app, 'POST', '/api/v1/player/checkin', { token: alice.token, body: {} });
     expect(checkinRes.status).toBe(200);
     const checkin = PlayerCheckinResponseSchema.parse(checkinRes.body);

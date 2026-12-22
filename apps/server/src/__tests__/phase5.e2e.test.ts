@@ -83,10 +83,16 @@ interface Guest {
   headers: Record<string, string>;
 }
 
-async function createGuest(): Promise<Guest> {
+async function createGuest(level = 20): Promise<Guest> {
   const res = await app.inject({ method: 'POST', url: '/api/v1/auth/guest', payload: {} });
   expect(res.statusCode).toBe(201);
   const auth = AuthResponseSchema.parse(JSON.parse(res.body) as unknown);
+  if (level > 1) {
+    await app.context.db.client.execute({
+      sql: 'UPDATE players SET level = ? WHERE id = ?',
+      args: [level, auth.playerId],
+    });
+  }
   return { token: auth.token, playerId: auth.playerId, userId: auth.user.id, headers: { authorization: `Bearer ${auth.token}` } };
 }
 
@@ -357,8 +363,8 @@ describe('Phase 5 神将榜 / 福利 / 聊天历史 / 秘宝迷宫 / 押镖', ()
       const badRes = await app.inject({ method: 'POST', url: '/api/v1/welfare/claim', headers: g.headers, payload: { achievementId: notReady.id } });
       expect(badRes.statusCode).toBeGreaterThanOrEqual(400);
     }
-    // 将玩家等级调到 10 级以满足 ach_level_10（配置表驱动）
-    await app.context.db.client.execute({ sql: 'UPDATE players SET level = 10 WHERE id = ?', args: [g.playerId] });
+    // 将玩家等级调到 12 级以满足 ach_level_10 且解锁仙缘礼册（WP5a social Lv.12）
+    await app.context.db.client.execute({ sql: 'UPDATE players SET level = 12 WHERE id = ?', args: [g.playerId] });
     const welfare2 = parse(WelfareResponseSchema, await app.inject({ method: 'GET', url: '/api/v1/welfare', headers: g.headers }));
     const ready = welfare2.achievements.find((a) => a.id === 'ach_level_10');
     expect(ready?.claimable).toBe(true);

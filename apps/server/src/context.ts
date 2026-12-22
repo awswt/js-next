@@ -4,6 +4,7 @@
 import type { LoadedTables } from './config/table-loader.js';
 import type { DatabaseHandle } from './db/client.js';
 import type { RedisHandle } from './lib/redis.js';
+import type { VipConfigStore } from './services/vip-config.js';
 import type { WsHub } from './ws/hub.js';
 
 export interface AuthContext {
@@ -32,10 +33,14 @@ export interface AppContext {
   gmEnabled: boolean;
   /** 与 gmEnabled 同值的别名（部署/测试契约字段）。 */
   enableGm: boolean;
+  /** 可选的显式 GM 用户名白名单（测试/部署注入）；未设置时仅认已启用的内置 GM 账号。 */
+  gmAllowedUsernames?: readonly string[];
   /** 可选 Redis 连接串（已规范化）；null 表示未配置、不建立连接。 */
   redisUrl: string | null;
   /** 已配置 REDIS_URL 时的可选 Redis 句柄；未配置为 null（或 undefined）。当前仅用于健康检查与优雅关闭。 */
   redis?: RedisHandle | null;
+  /** Phase 9 WP6+: 可持久化、可热更新的 VIP 后台配置存储。 */
+  vipConfig: VipConfigStore;
 }
 
 declare module 'fastify' {

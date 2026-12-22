@@ -1,9 +1,16 @@
 import { create } from 'zustand';
 import { z } from 'zod';
+import {
+  GAMEPLAY_FEATURE_LABELS,
+  getGameplayUnlockLevel,
+  isGameplayUnlocked,
+} from '@js/shared';
 import type {
   BuildingType,
   CityEventInteractResponse,
+  GameplayFeatureKey,
   PlayerCheckinResponse,
+  ResourceKey,
 } from '@js/shared';
 import { UI_STORAGE_KEY, readStorageItem, writeStorageItem } from '../net/endpoints';
 
@@ -42,8 +49,11 @@ export type ActiveScene = (typeof ACTIVE_SCENES)[number];
 
 export type WsStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
+export type PlayerHubTab = 'account' | 'audio-video' | 'cdk' | 'vip';
+
 export type ModalEntry =
   | { id: string; type: 'auth' }
+  | { id: string; type: 'player-hub'; initialTab?: PlayerHubTab }
   | { id: string; type: 'building'; buildingType: BuildingType }
   | { id: string; type: 'event'; result: CityEventInteractResponse }
   | { id: string; type: 'checkin'; result: PlayerCheckinResponse }
@@ -69,6 +79,7 @@ export type ModalEntry =
 
 export type ModalInput =
   | { type: 'auth' }
+  | { type: 'player-hub'; initialTab?: PlayerHubTab }
   | { type: 'building'; buildingType: BuildingType }
   | { type: 'event'; result: CityEventInteractResponse }
   | { type: 'checkin'; result: PlayerCheckinResponse }
@@ -109,6 +120,8 @@ interface UiState {
   modalStack: ModalEntry[];
   gameplayMenuOpen: boolean;
   worldChatOpen: boolean;
+  /** 顶栏资源说明弹层；由原生返回键与顶栏共享，保证返回只关闭弹层而不退出游戏。 */
+  resourcePopover: ResourceKey | null;
   quality: QualityLevel;
   toasts: ToastMessage[];
   wsStatus: WsStatus;
@@ -118,6 +131,7 @@ interface UiState {
   setGameplayMenuOpen: (open: boolean) => void;
   toggleGameplayMenu: () => void;
   setWorldChatOpen: (open: boolean) => void;
+  setResourcePopover: (resource: ResourceKey | null) => void;
   setScene: (scene: ActiveScene) => void;
   setQuality: (quality: QualityLevel) => void;
   pushToast: (toast: ToastInput) => string;
@@ -180,6 +194,26 @@ function modalKey(entry: ModalInput | ModalEntry): string {
   }
 }
 
+let gameplayLevelProvider: (() => number | null) | null = null;
+
+/** 注入当前主公等级读取器（由 player-store 注册，避免 ui-store <-> player-store 循环依赖）。 */
+export function setGameplayLevelProvider(provider: (() => number | null) | null): void {
+  gameplayLevelProvider = provider;
+}
+
+const MODAL_TO_GAMEPLAY_FEATURE: Partial<Record<ModalInput['type'], GameplayFeatureKey>> = {
+  roster: 'roster',
+  growth: 'growth',
+  adventure: 'adventure',
+  equipment: 'equipment',
+  recruit: 'recruit',
+  social: 'social',
+  arena: 'arena',
+  pvp: 'pvp',
+  'artifact-gem': 'artifact-gem',
+  'p7-pve-towers': 'p7-pve-towers',
+};
+
 const initialPersisted = loadPersistedUi();
 
 export const useUiStore = create<UiState>()((set, get) => ({
@@ -187,6 +221,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   modalStack: [],
   gameplayMenuOpen: false,
   worldChatOpen: false,
+  resourcePopover: null,
   quality: initialPersisted.quality,
   toasts: [],
   wsStatus: 'idle',
@@ -194,8 +229,23 @@ export const useUiStore = create<UiState>()((set, get) => ({
   openModal: (entry) => {
     // 兼容旧版 openModal({ type: 'more' }) 调用：直接弹出右侧可收纳玩法抽屉而非平铺模态窗。
     if (entry.type === 'more') {
-      set({ gameplayMenuOpen: true, worldChatOpen: false });
+      set({ gameplayMenuOpen: true, worldChatOpen: false, resourcePopover: null });
       return 'gameplay-menu-drawer';
+    }
+    // Phase 9 WP5a: 前端统一硬锁守卫，防止绕过 HUD/抽屉的直达入口（建筑弹窗、武将殿快捷按钮等）打开未解锁玩法。
+    const featureKey = MODAL_TO_GAMEPLAY_FEATURE[entry.type];
+    if (featureKey) {
+      const currentLevel = gameplayLevelProvider?.() ?? null;
+      if (currentLevel !== null && !isGameplayUnlocked(featureKey, currentLevel)) {
+        const requiredLevel = getGameplayUnlockLevel(featureKey);
+        const label = GAMEPLAY_FEATURE_LABELS[featureKey];
+        get().pushToast({
+          tone: 'info',
+          title: `${label}尚未解锁`,
+          message: `需要主公达到 Lv.${requiredLevel}（当前 Lv.${currentLevel}）`,
+        });
+        return '';
+      }
     }
     // 旧 roster 入口统一收敛为武将殿，并直接展开全量图鉴抽屉。
     if (entry.type === 'roster') {
@@ -208,6 +258,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
       set((state) => ({
         gameplayMenuOpen: false,
         worldChatOpen: false,
+        resourcePopover: null,
         modalStack: [
           ...state.modalStack.filter((item) => modalKey(item) !== 'hero-stage'),
           nextEntry,
@@ -221,6 +272,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
     set((state) => ({
       gameplayMenuOpen: false,
       worldChatOpen: false,
+      resourcePopover: null,
       modalStack: [...state.modalStack.filter((item) => modalKey(item) !== key), nextEntry],
     }));
     return id;
@@ -236,12 +288,14 @@ export const useUiStore = create<UiState>()((set, get) => ({
     });
   },
 
-  closeAllModals: () => set({ modalStack: [], gameplayMenuOpen: false, worldChatOpen: false }),
+  closeAllModals: () =>
+    set({ modalStack: [], gameplayMenuOpen: false, worldChatOpen: false, resourcePopover: null }),
 
   setGameplayMenuOpen: (gameplayMenuOpen) =>
     set((state) => ({
       gameplayMenuOpen,
       worldChatOpen: gameplayMenuOpen ? false : state.worldChatOpen,
+      resourcePopover: null,
     })),
 
   toggleGameplayMenu: () =>
@@ -250,6 +304,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
       return {
         gameplayMenuOpen,
         worldChatOpen: gameplayMenuOpen ? false : state.worldChatOpen,
+        resourcePopover: null,
       };
     }),
 
@@ -257,10 +312,13 @@ export const useUiStore = create<UiState>()((set, get) => ({
     set((state) => ({
       worldChatOpen,
       gameplayMenuOpen: worldChatOpen ? false : state.gameplayMenuOpen,
+      resourcePopover: null,
     })),
 
+  setResourcePopover: (resourcePopover) => set({ resourcePopover }),
+
   setScene: (scene) => {
-    set({ activeScene: scene });
+    set({ activeScene: scene, resourcePopover: null });
     persistUi({ quality: get().quality, activeScene: scene });
   },
 

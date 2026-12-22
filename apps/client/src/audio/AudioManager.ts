@@ -34,6 +34,15 @@ export const CUTIN_DUCK_GAIN = Math.pow(10, CUTIN_DUCK_DB / 20);
 export const CUTIN_DUCK_ATTACK_MS = 80;
 export const CUTIN_DUCK_RELEASE_MS = 250;
 
+export type AudioChannel = 'bgm' | 'battle' | 'ui';
+
+/** 按 cues 命名前缀分流音效通道：ui.* → 界面音效，stinger.* → 背景音乐，其余（battle.*）→ 战斗音效。 */
+export function sfxChannel(name: SfxName | string): AudioChannel {
+  if (name.startsWith('stinger.')) return 'bgm';
+  if (name.startsWith('ui.')) return 'ui';
+  return 'battle';
+}
+
 export interface AudioSnapshot extends AudioSettings {
   unlocked: boolean;
   bgmTrack: BgmTrack | null;
@@ -94,6 +103,13 @@ class AudioManager {
   private effectiveBgmVolume(): number {
     if (this.settings.muted) return 0;
     return this.settings.bgmVolume * (this.bgmDucked ? CUTIN_DUCK_GAIN : 1);
+  }
+
+  private channelVolumeFor(name: SfxName): number {
+    const channel = sfxChannel(name);
+    if (channel === 'ui') return this.settings.uiSfxVolume;
+    if (channel === 'bgm') return this.settings.bgmVolume;
+    return this.settings.battleSfxVolume;
   }
 
   private activeBattleLayerTracks(): BgmTrack[] {
@@ -234,7 +250,7 @@ class AudioManager {
         format: ['mp3'],
         preload: true,
         pool: 8,
-        volume: SFX_GAIN[name] * this.settings.sfxVolume,
+        volume: SFX_GAIN[name],
       });
       this.sfxHowls.set(name, howl);
       return howl;
@@ -439,7 +455,8 @@ class AudioManager {
   }
 
   playSfx(name: SfxName, options: PlaySfxOptions = {}): void {
-    if (this.settings.muted || this.settings.sfxVolume <= 0) return;
+    const channelVol = this.channelVolumeFor(name);
+    if (this.settings.muted || channelVol <= 0) return;
     const delayMs = options.delayMs ?? 0;
     if (delayMs > 0 && typeof window !== 'undefined') {
       const timer = window.setTimeout(() => {
@@ -458,7 +475,7 @@ class AudioManager {
     const playbackRate = options.playbackRate ?? 1;
     try {
       const id = howl.play();
-      howl.volume(Math.min(1, Math.max(0, SFX_GAIN[name] * this.settings.sfxVolume * volumeScale)), id);
+      howl.volume(Math.min(1, Math.max(0, SFX_GAIN[name] * channelVol * volumeScale)), id);
       if (playbackRate !== 1) howl.rate(playbackRate, id);
     } catch {
       // 静默容错
@@ -490,8 +507,11 @@ class AudioManager {
         this.bgmHowls.get(overlay)?.volume(bgmVol);
       }
     }
+    for (const stinger of this.stingerHowls.values()) {
+      stinger.volume(this.settings.muted ? 0 : this.settings.bgmVolume);
+    }
     for (const [name, howl] of this.sfxHowls.entries()) {
-      howl.volume(SFX_GAIN[name] * this.settings.sfxVolume);
+      howl.volume(SFX_GAIN[name] * this.channelVolumeFor(name));
     }
   }
 
@@ -499,8 +519,29 @@ class AudioManager {
     this.updateSettings({ ...this.settings, bgmVolume: clampVolume(value, this.settings.bgmVolume) });
   }
 
+  setBattleSfxVolume(value: number): void {
+    this.updateSettings({
+      ...this.settings,
+      battleSfxVolume: clampVolume(value, this.settings.battleSfxVolume),
+    });
+  }
+
+  setUiSfxVolume(value: number): void {
+    this.updateSettings({
+      ...this.settings,
+      uiSfxVolume: clampVolume(value, this.settings.uiSfxVolume),
+    });
+  }
+
+  /** 兼容别名：同时设置战斗音效与界面音效音量。 */
   setSfxVolume(value: number): void {
-    this.updateSettings({ ...this.settings, sfxVolume: clampVolume(value, this.settings.sfxVolume) });
+    const nextBattle = clampVolume(value, this.settings.battleSfxVolume);
+    const nextUi = clampVolume(value, this.settings.uiSfxVolume);
+    this.updateSettings({
+      ...this.settings,
+      battleSfxVolume: nextBattle,
+      uiSfxVolume: nextUi,
+    });
   }
 
   setMuted(muted: boolean): void {

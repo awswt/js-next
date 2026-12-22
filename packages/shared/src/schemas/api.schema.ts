@@ -48,6 +48,16 @@ export const API_ERROR_CODES = [
   'PAYLOAD_TOO_LARGE',
   'UNSUPPORTED_MEDIA_TYPE',
   'RATE_LIMITED',
+  'CDK_INVALID',
+  'CDK_EXPIRED',
+  'CDK_EXHAUSTED',
+  'CDK_DISABLED',
+  'CDK_ALREADY_REDEEMED',
+  'CDK_GUEST_FORBIDDEN',
+  'MAIN_HERO_FORM_LOCKED',
+  'MAIN_HERO_SKILL_LOCKED',
+  'MAIN_HERO_SKILL_INCOMPATIBLE',
+  'NO_COMPATIBLE_MAIN_HERO_SKILL',
   'INTERNAL_ERROR',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
@@ -101,6 +111,15 @@ export const LoginRequestSchema = z
   .strict();
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
+export const AuthBindRequestSchema = z
+  .object({
+    username: UsernameSchema,
+    password: PasswordSchema,
+    name: PlayerNameSchema.optional(),
+  })
+  .strict();
+export type AuthBindRequest = z.infer<typeof AuthBindRequestSchema>;
+
 export const AuthUserSchema = z.object({
   id: z.string().min(1),
   username: z.string().min(1),
@@ -140,6 +159,9 @@ export const PlayerProfileSchema = z.object({
   level: z.number().int().min(1),
   exp: z.number().int().min(0),
   vipLevel: z.number().int().min(0),
+  vipGrowth: z.number().int().min(0).optional(),
+  mainHeroFormId: z.string().min(1).optional(),
+  mainHeroActiveSkillId: z.string().min(1).optional(),
   copper: z.number().int().min(0),
   gold: z.number().int().min(0),
   spirit: z.number().int().min(0),
@@ -579,3 +601,230 @@ export const WsServerMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('pvp:room:closed'), reason: z.string().min(1) }),
 ]);
 export type WsServerMessage = z.infer<typeof WsServerMessageSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* Phase 9 WP6: CDK 兑换与仙缘（VIP）只读查询                                    */
+/* -------------------------------------------------------------------------- */
+
+export const CdkRedeemRequestSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .min(4, '兑换码长度至少 4 位')
+      .max(64, '兑换码长度不能超过 64 位')
+      .regex(/^[A-Za-z0-9_-]+$/, '兑换码仅支持字母、数字、连字符和下划线'),
+    requestId: z.string().trim().min(1).max(64).optional(),
+  })
+  .strict();
+export type CdkRedeemRequest = z.infer<typeof CdkRedeemRequestSchema>;
+
+export const CdkRewardItemSchema = z.object({
+  type: RewardTypeSchema,
+  label: z.string().min(1),
+  amount: z.number().int().positive(),
+  itemId: z.string().min(1).optional(),
+});
+export type CdkRewardItem = z.infer<typeof CdkRewardItemSchema>;
+
+export const CdkRedeemResponseSchema = z.object({
+  codeMasked: z.string().min(1),
+  rewards: z.array(CdkRewardItemSchema),
+  vip: z.object({
+    level: z.number().int().min(0),
+    growth: z.number().int().min(0),
+    nextLevelGrowth: z.number().int().positive().nullable(),
+  }),
+});
+export type CdkRedeemResponse = z.infer<typeof CdkRedeemResponseSchema>;
+
+export const VipBenefitItemSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  desc: z.string().min(1),
+  requiredLevel: z.number().int().min(0),
+  active: z.boolean(),
+  previewOnly: z.boolean(),
+});
+export type VipBenefitItem = z.infer<typeof VipBenefitItemSchema>;
+
+export const VipLevelGiftViewSchema = z.object({
+  level: z.number().int().positive(),
+  rewards: z.array(CdkRewardItemSchema),
+  unlocked: z.boolean(),
+  claimed: z.boolean(),
+});
+export type VipLevelGiftView = z.infer<typeof VipLevelGiftViewSchema>;
+
+export const VipDailyGiftViewSchema = z.object({
+  level: z.number().int().positive(),
+  rewards: z.array(CdkRewardItemSchema),
+  claimedToday: z.boolean(),
+});
+export type VipDailyGiftView = z.infer<typeof VipDailyGiftViewSchema>;
+
+export const VipMeResponseSchema = z.object({
+  level: z.number().int().min(0),
+  growth: z.number().int().min(0),
+  nextLevelGrowth: z.number().int().positive().nullable(),
+  progressPct: z.number().int().min(0).max(100),
+  benefits: z.array(VipBenefitItemSchema),
+  claimedLevelGifts: z.array(z.number().int().positive()).default([]),
+  dailyClaimedToday: z.boolean().default(false),
+  levelGifts: z.array(VipLevelGiftViewSchema).default([]),
+  dailyGift: VipDailyGiftViewSchema.nullable().default(null),
+});
+export type VipMeResponse = z.infer<typeof VipMeResponseSchema>;
+
+export const VipClaimLevelRequestSchema = z
+  .object({
+    level: z.number().int().min(1).max(20),
+  })
+  .strict();
+export type VipClaimLevelRequest = z.infer<typeof VipClaimLevelRequestSchema>;
+
+export const VipClaimResponseSchema = z.object({
+  kind: z.enum(['LEVEL_GIFT', 'DAILY']),
+  level: z.number().int().positive(),
+  rewards: z.array(CdkRewardItemSchema),
+  vip: VipMeResponseSchema,
+});
+export type VipClaimResponse = z.infer<typeof VipClaimResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* Phase 9 WP7: 主角流派 / 形态与唯一主动战技切换                                */
+/* -------------------------------------------------------------------------- */
+
+export const MainHeroUnlockSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('initial') }),
+  z.object({
+    kind: z.literal('star-tech'),
+    level: z.number().int().positive(),
+    requirePractice: z.number().int().nonnegative(),
+  }),
+]);
+
+export const MainHeroFormViewSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  category: z.enum(['hero-form', 'starter']),
+  heroClass: z.string().min(1),
+  summary: z.string(),
+  normalSkillId: z.string().min(1),
+  normalSkillName: z.string().min(1),
+  defaultGiftSkillId: z.string().min(1),
+  starDomainId: z.number().int().nonnegative(),
+  owned: z.boolean(),
+  unlock: MainHeroUnlockSchema,
+  compatibleSkillIds: z.array(z.string().min(1)),
+});
+export type MainHeroFormView = z.infer<typeof MainHeroFormViewSchema>;
+
+export const MainHeroSkillViewSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  limitedArmyDomain: z.number().int().nonnegative(),
+  description: z.string(),
+  range: z.string().min(1),
+  damageType: z.string().min(1),
+  multiplier: z.number().nonnegative(),
+  owned: z.boolean(),
+});
+export type MainHeroSkillView = z.infer<typeof MainHeroSkillViewSchema>;
+
+export const MainHeroFormsResponseSchema = z.object({
+  currentFormId: z.string().min(1),
+  currentActiveSkillId: z.string().min(1),
+  progression: z.object({
+    playerLevel: z.number().int().min(1),
+  }),
+  forms: z.array(MainHeroFormViewSchema),
+  skills: z.array(MainHeroSkillViewSchema),
+});
+export type MainHeroFormsResponse = z.infer<typeof MainHeroFormsResponseSchema>;
+
+export const MainHeroSwitchRequestSchema = z
+  .object({
+    formId: z.string().trim().min(1).max(32).optional(),
+    activeSkillId: z.string().trim().min(1).max(32).optional(),
+  })
+  .strict()
+  .refine((data) => data.formId !== undefined || data.activeSkillId !== undefined, {
+    message: '请至少指定目标形态或主动战技',
+  });
+export type MainHeroSwitchRequest = z.infer<typeof MainHeroSwitchRequestSchema>;
+
+export const MainHeroSwitchResponseSchema = z.object({
+  formId: z.string().min(1),
+  activeSkillId: z.string().min(1),
+  normalSkillId: z.string().min(1),
+  normalSkillName: z.string().min(1),
+  activeSkillName: z.string().min(1),
+  changed: z.boolean(),
+});
+export type MainHeroSwitchResponse = z.infer<typeof MainHeroSwitchResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* Phase 9 WP7 (P1-b): 主角四形态独立天赋升星系统                                */
+/* -------------------------------------------------------------------------- */
+
+export const MainHeroTalentCostSchema = z.object({
+  practice: z.number().int().nonnegative(),
+  divineSoul: z.number().int().nonnegative(),
+});
+export type MainHeroTalentCostView = z.infer<typeof MainHeroTalentCostSchema>;
+
+export const MainHeroTalentBonusSchema = z.object({
+  hpPct: z.number().nonnegative(),
+  atkPct: z.number().nonnegative(),
+  defPct: z.number().nonnegative(),
+  spdFlat: z.number().int().nonnegative(),
+  critRateBonus: z.number().nonnegative(),
+});
+export type MainHeroTalentBonusView = z.infer<typeof MainHeroTalentBonusSchema>;
+
+export const MainHeroTalentFormPageSchema = z.object({
+  formId: z.string().min(1),
+  name: z.string().min(1),
+  heroClass: z.string().min(1),
+  owned: z.boolean(),
+  stars: z.number().int().min(0).max(190),
+  maxStars: z.number().int().positive(),
+  tier: z.number().int().min(0).max(19),
+  starInTier: z.number().int().min(0).max(9),
+  nextCost: MainHeroTalentCostSchema.nullable(),
+  bonuses: MainHeroTalentBonusSchema,
+});
+export type MainHeroTalentFormPage = z.infer<typeof MainHeroTalentFormPageSchema>;
+
+export const MainHeroTalentsResponseSchema = z.object({
+  currencies: z.object({
+    practice: z.number().int().nonnegative(),
+    divineSoul: z.number().int().nonnegative(),
+  }),
+  pages: z.array(MainHeroTalentFormPageSchema),
+  totalBonuses: MainHeroTalentBonusSchema,
+});
+export type MainHeroTalentsResponse = z.infer<typeof MainHeroTalentsResponseSchema>;
+
+export const MainHeroTalentUpgradeRequestSchema = z
+  .object({
+    formId: z.string().trim().min(1).max(32),
+  })
+  .strict();
+export type MainHeroTalentUpgradeRequest = z.infer<typeof MainHeroTalentUpgradeRequestSchema>;
+
+export const MainHeroTalentUpgradeResponseSchema = z.object({
+  formId: z.string().min(1),
+  stars: z.number().int().min(1).max(190),
+  tier: z.number().int().min(0).max(19),
+  starInTier: z.number().int().min(0).max(9),
+  cost: MainHeroTalentCostSchema,
+  currencies: z.object({
+    practice: z.number().int().nonnegative(),
+    divineSoul: z.number().int().nonnegative(),
+  }),
+  page: MainHeroTalentFormPageSchema,
+  totalBonuses: MainHeroTalentBonusSchema,
+});
+export type MainHeroTalentUpgradeResponse = z.infer<typeof MainHeroTalentUpgradeResponseSchema>;

@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Compass, Lock } from 'lucide-react';
+import { Compass, Wrench } from 'lucide-react';
+import { isGameplayUnlocked, type GameplayFeatureKey } from '@js/shared';
 import { phase5Api } from '../../net/phase5-api';
 import { useAuthStore } from '../../stores/auth-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { FloatingDrawer } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
+import { GameplayIcon } from './GameplayIcon';
 import {
   GAMEPLAY_DRAWER_GROUPS,
+  GM_MENU_ENTRY,
   type GameplayModalType,
 } from './gameplay-menu-data';
 
@@ -17,6 +20,8 @@ export interface GameplayMenuDockProps {
   onOpenChange?: (open: boolean) => void;
   playerLevel?: number;
   onNavigate?: (modal: GameplayModalType) => void;
+  /** 仅用于测试或显式 GM 调试，默认跟随 import.meta.env.DEV */
+  showDevGm?: boolean;
 }
 
 const HUD_LABEL_SHADOW =
@@ -28,6 +33,7 @@ export function GameplayMenuDock({
   onOpenChange,
   playerLevel: controlledLevel,
   onNavigate,
+  showDevGm = import.meta.env.DEV,
 }: GameplayMenuDockProps) {
   const storeOpen = useUiStore((state) => state.gameplayMenuOpen);
   const setStoreOpen = useUiStore((state) => state.setGameplayMenuOpen);
@@ -36,9 +42,10 @@ export function GameplayMenuDock({
   const storePlayerLevel = usePlayerStore((state) => state.snapshot?.player?.level ?? 1);
   const playerLevel = controlledLevel ?? storePlayerLevel;
   const [claimableCount, setClaimableCount] = useState(0);
+  const socialUnlocked = isGameplayUnlocked('social', playerLevel);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !socialUnlocked) {
       setClaimableCount(0);
       return;
     }
@@ -54,7 +61,7 @@ export function GameplayMenuDock({
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, open]);
+  }, [isAuthenticated, open, socialUnlocked]);
 
   const changeOpen = (nextOpen: boolean) => {
     setStoreOpen(nextOpen);
@@ -62,6 +69,9 @@ export function GameplayMenuDock({
   };
 
   const handleEntryClick = (modal: GameplayModalType) => {
+    if (modal !== 'gm' && !isGameplayUnlocked(modal as GameplayFeatureKey, playerLevel)) {
+      return;
+    }
     changeOpen(false);
     if (onNavigate) {
       onNavigate(modal);
@@ -73,6 +83,21 @@ export function GameplayMenuDock({
     }
     useUiStore.getState().openModal({ type: modal });
   };
+
+  const devFooter = showDevGm ? (
+    <div className="flex items-center justify-between border-t border-gold-300/15 pt-2">
+      <span className="text-[12px] text-mist-400">开发调试入口（生产包隐藏）</span>
+      <button
+        type="button"
+        data-testid="more-entry-gm-dev"
+        onClick={() => handleEntryClick('gm')}
+        className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-300/25 bg-slate-500/15 px-3 text-[12px] font-semibold text-mist-200 transition-[background-color,opacity] duration-150 hover:bg-slate-500/25 active:scale-[0.96] ${FOCUS_RING}`}
+      >
+        <Wrench size={14} aria-hidden="true" />
+        <span>{GM_MENU_ENTRY.title}</span>
+      </button>
+    </div>
+  ) : undefined;
 
   return (
     <div className={`pointer-events-none relative z-30 ${className}`}>
@@ -111,65 +136,73 @@ export function GameplayMenuDock({
         open={open}
         side="right"
         title="仙城玩法"
-        width={340}
-        bodyClassName="px-3 py-2"
+        subtitle="历练 · 竞技 · 社交"
+        width={620}
+        bodyClassName="px-4 py-3"
+        footer={devFooter}
         onClose={() => changeOpen(false)}
       >
-        <div className="space-y-2.5">
+        <div className="space-y-4">
           {GAMEPLAY_DRAWER_GROUPS.map((group) => (
             <section
               key={group.key}
               data-testid={`gameplay-group-${group.key}`}
               aria-labelledby={`gameplay-group-title-${group.key}`}
             >
-              <h3
-                id={`gameplay-group-title-${group.key}`}
-                className="mb-1 px-1 font-display text-[12px] font-semibold tracking-wider text-gold-200/90"
-              >
-                {group.label}
-              </h3>
+              <div className="mb-2 flex items-baseline gap-2 px-1">
+                <h3
+                  id={`gameplay-group-title-${group.key}`}
+                  className="font-display text-[14px] font-semibold tracking-wider text-gold-200"
+                >
+                  {group.label}
+                </h3>
+                <span className="text-[12px] text-mist-400">{group.description}</span>
+              </div>
 
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
                 {group.entries.map((entry) => {
-                  const Icon = entry.icon;
-                  const belowRecommendedLevel = playerLevel < entry.unlockLevel;
-                  const hasWelfareBadge = entry.modal === 'social' && claimableCount > 0;
+                  const locked = !isGameplayUnlocked(entry.modal as GameplayFeatureKey, playerLevel);
+                  const badgeCount = entry.modal === 'social' && !locked ? claimableCount : 0;
                   return (
                     <button
                       key={entry.modal}
                       type="button"
-                      title={`${entry.title}：${entry.description}`}
+                      disabled={locked}
+                      aria-disabled={locked || undefined}
+                      title={
+                        locked
+                          ? `${entry.title}（需主公 Lv.${entry.unlockLevel} 解锁）`
+                          : `${entry.title}：${entry.description}`
+                      }
                       aria-label={
-                        belowRecommendedLevel
-                          ? `${entry.title}，推荐等级 ${entry.unlockLevel} 级`
+                        locked
+                          ? `${entry.title}，需主公 Lv.${entry.unlockLevel} 解锁`
                           : `${entry.title}，${entry.description}`
                       }
                       data-testid={`more-entry-${entry.modal}`}
                       onClick={() => handleEntryClick(entry.modal)}
-                      className={`flex min-h-[48px] w-full items-center gap-2 rounded-xl bg-white/[0.04] px-2.5 py-1.5 text-left transition-[background-color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/[0.09] active:opacity-75 motion-reduce:transition-none ${FOCUS_RING}`}
+                      className={`group flex min-h-[96px] min-w-[64px] flex-col items-center justify-start gap-1.5 rounded-2xl p-1.5 text-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                        locked
+                          ? 'cursor-not-allowed opacity-80'
+                          : 'hover:-translate-y-0.5 active:scale-[0.96] motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100'
+                      } ${FOCUS_RING}`}
                     >
+                      <GameplayIcon
+                        fallbackIcon={entry.fallbackIcon}
+                        label={entry.title}
+                        size={72}
+                        locked={locked}
+                        unlockLevel={entry.unlockLevel}
+                        badgeCount={badgeCount}
+                        tone={entry.tone}
+                        className={locked ? '' : 'group-hover:ring-gold-200/70'}
+                      />
                       <span
-                        aria-hidden="true"
-                        className={`relative flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full ${entry.iconBg} ${entry.iconColor}`}
+                        className={`block w-full truncate font-display text-[14px] font-semibold leading-tight ${
+                          locked ? 'text-mist-400' : 'text-mist-100'
+                        } ${HUD_LABEL_SHADOW}`}
                       >
-                        <Icon size={16} strokeWidth={1.9} />
-                        {hasWelfareBadge ? (
-                          <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-cinnabar-500 px-1 text-[12px] font-bold leading-none tabular-nums text-white">
-                            {claimableCount}
-                          </span>
-                        ) : null}
-                      </span>
-
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-semibold leading-tight text-mist-100">
-                          {entry.title}
-                        </span>
-                        {belowRecommendedLevel ? (
-                          <span className="mt-0.5 inline-flex items-center gap-0.5 text-[12px] leading-none text-gold-200/85">
-                            <Lock size={11} aria-hidden="true" />
-                            Lv.{entry.unlockLevel}
-                          </span>
-                        ) : null}
+                        {entry.title}
                       </span>
                     </button>
                   );

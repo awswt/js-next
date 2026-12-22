@@ -37,6 +37,10 @@ export interface CreateBattleUnitInput {
   stats: ComputedStats;
   tables: LoadedTables;
   name?: string;
+  /** Phase 9 WP7: 主角流派/形态注入的普攻与唯一主动战技覆盖。 */
+  normalSkillOverride?: BattleSkill;
+  /** `null` 表示显式禁用终极技，不能回退到英雄表里的通用技能。 */
+  ultimateSkillOverride?: BattleSkill | null;
 }
 
 export function createBattleUnitSnapshot(input: CreateBattleUnitInput): BattleUnitSnapshot {
@@ -45,9 +49,15 @@ export function createBattleUnitSnapshot(input: CreateBattleUnitInput): BattleUn
     .map((skillId) => tables.skillsById.get(skillId))
     .filter((skill): skill is SkillTableRow => skill !== undefined);
   const normal = skills.find((skill) => skill.type === 'NORMAL') ?? skills[0];
-  if (!normal) throw new Error(`武将 ${hero.id} 未配置可用技能`);
+  if (!normal && !input.normalSkillOverride) throw new Error(`武将 ${hero.id} 未配置可用技能`);
   const ultimate = skills.find((skill) => skill.type === 'ULTIMATE');
   const passives = skills.filter((skill) => skill.type === 'PASSIVE');
+
+  const resolvedNormal = input.normalSkillOverride ?? toBattleSkill(normal!);
+  const resolvedUltimate =
+    input.ultimateSkillOverride === null
+      ? undefined
+      : (input.ultimateSkillOverride ?? (ultimate ? toBattleSkill(ultimate) : undefined));
 
   return {
     id: input.id,
@@ -66,8 +76,8 @@ export function createBattleUnitSnapshot(input: CreateBattleUnitInput): BattleUn
     dmgBonus: stats.dmgBonus,
     dmgReduction: stats.dmgReduction,
     initRage: stats.initRage,
-    normalSkill: toBattleSkill(normal),
-    ...(ultimate ? { ultimateSkill: toBattleSkill(ultimate) } : {}),
+    normalSkill: resolvedNormal,
+    ...(resolvedUltimate ? { ultimateSkill: resolvedUltimate } : {}),
     ...(passives.length > 0 ? { passiveSkills: passives.map(toBattleSkill) } : {}),
   };
 }

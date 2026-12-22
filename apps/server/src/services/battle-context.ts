@@ -1,7 +1,14 @@
 /**
  * 从玩家持久化数据组装战斗单位快照（供 PVE 关卡与岛屿妖兽事件复用）。
  */
-import type { BattleUnitSnapshot, P7ComputedBonusSummary } from '@js/shared';
+import {
+  DEFAULT_MAIN_HERO_ACTIVE_SKILL_ID,
+  DEFAULT_MAIN_HERO_FORM_ID,
+  resolveMainHeroBattleSkills,
+  type BattleUnitSnapshot,
+  type MainHeroTalentBonus,
+  type P7ComputedBonusSummary,
+} from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
 import type {
@@ -10,6 +17,7 @@ import type {
   PlayerHeroRow,
 } from '../db/schema.js';
 import { createBattleUnitSnapshot } from '../domain/battle-units.js';
+import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import {
   computeRoster,
@@ -35,10 +43,27 @@ export function buildPlayerBattleContext(
   formationRow: PlayerFormationRow | null,
   fairyId: string | null = null,
   p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>,
+  mainHeroSelection?: { formId: string; activeSkillId: string },
+  mainHeroTalentBonuses?: MainHeroTalentBonus,
 ): PlayerBattleContext {
-  const roster = computeRoster(tables, buildings, techSpirit, heroRows, formationRow, fairyId, p7BonusesByHeroId);
+  const roster = computeRoster(
+    tables,
+    buildings,
+    techSpirit,
+    heroRows,
+    formationRow,
+    fairyId,
+    p7BonusesByHeroId,
+    mainHeroTalentBonuses,
+  );
   const heroRowById = new Map(heroRows.map((row) => [row.id, row]));
   const units: BattleUnitSnapshot[] = [];
+  const mainHeroSkills = mainHeroSelection
+    ? resolveMainHeroBattleSkills(mainHeroSelection.formId, mainHeroSelection.activeSkillId)
+    : null;
+  if (mainHeroSelection && !mainHeroSkills?.normalSkill) {
+    throw appError('PREREQUISITE_NOT_MET', '当前主角形态的战斗规则尚未接入，无法进入战斗');
+  }
 
   for (const slot of roster.formation) {
     const heroRow = heroRowById.get(slot.heroId);
@@ -49,6 +74,16 @@ export function buildPlayerBattleContext(
     }
     const stats = roster.statsByHeroId.get(heroRow.id);
     if (!stats) continue;
+    const applyMainOverride = Boolean(heroRow.isMainHero && mainHeroSkills?.normalSkill);
+    // 兼容迁移：默认存档尚未切换过形态时，2189 的原版结算仍在迁移中。
+    // 直接移除旧版绝技会破坏既有主线战力门槛，因此仅这一条未迁移默认路径
+    // 明确保留旧版英雄技能组；它不代表 2189 已还原，其他未接入/非法组合绝不回退。
+    const preserveLegacyDefault =
+      applyMainOverride &&
+      mainHeroSelection?.formId === DEFAULT_MAIN_HERO_FORM_ID &&
+      mainHeroSelection.activeSkillId === DEFAULT_MAIN_HERO_ACTIVE_SKILL_ID &&
+      !mainHeroSkills?.ultimateSkill;
+    const applyMigratedOverride = applyMainOverride && !preserveLegacyDefault;
     units.push(
       createBattleUnitSnapshot({
         id: heroRow.id,
@@ -58,6 +93,12 @@ export function buildPlayerBattleContext(
         stats,
         tables,
         name: hero.name,
+        ...(applyMigratedOverride
+          ? {
+              normalSkillOverride: mainHeroSkills!.normalSkill!,
+              ultimateSkillOverride: mainHeroSkills!.ultimateSkill ?? null,
+            }
+          : {}),
       }),
     );
   }
@@ -74,13 +115,18 @@ export async function loadPlayerBattleContext(
   techSpirit: TechSpiritState,
   options: { fairyId?: string | null; formationRowOverride?: PlayerFormationRow | null } = {},
 ): Promise<PlayerBattleContext> {
-  const [buildings, heroRows, formationRow, p7BonusesByHeroId] = await Promise.all([
+  const [player, buildings, heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses] = await Promise.all([
+    repos.players.findById(playerId),
     repos.buildings.listByPlayer(playerId),
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
     loadP7HeroBonusesMap(repos, tables.dir, playerId),
+    loadMainHeroTalentBonuses(repos, playerId),
   ]);
   const effectiveFormation = options.formationRowOverride !== undefined ? options.formationRowOverride : formationRow;
+  const mainHeroSelection = player
+    ? { formId: player.mainHeroFormId, activeSkillId: player.mainHeroActiveSkillId }
+    : undefined;
   return buildPlayerBattleContext(
     tables,
     buildings,
@@ -89,5 +135,7 @@ export async function loadPlayerBattleContext(
     effectiveFormation,
     options.fairyId ?? null,
     p7BonusesByHeroId,
+    mainHeroSelection,
+    mainHeroTalentBonuses,
   );
 }

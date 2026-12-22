@@ -10,6 +10,7 @@ import type { DatabaseHandle } from '../db/client.js';
 import { createRepositories } from '../db/repositories.js';
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
+import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import { getPlayerState, settlePlayerState, utcDateString } from '../services/player-state.js';
 
 interface QuizOption {
@@ -139,7 +140,7 @@ export const p7QuizRoutes: FastifyPluginAsync = async (app) => {
     return { totalBank: bank.all.length, questions: picked };
   });
 
-  app.post('/p7/quiz/answer', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/p7/quiz/answer', { preHandler: requireAuthAndUnlock(ctx, 'adventure') }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(QuizAnswerBodySchema, request.body ?? {});
     const bank = await getQuizBank(ctx.tables.dir);
@@ -181,7 +182,7 @@ export const p7QuizRoutes: FastifyPluginAsync = async (app) => {
     const playerState = correct
       ? await ctx.db.withTransaction(async (tx) => {
           const repos = createRepositories(tx);
-          const row = await repos.players.findById(auth.playerId);
+          const row = await repos.players.findByIdForUpdate(auth.playerId);
           if (!row) throw appError('NOT_FOUND', '玩家不存在');
           await repos.players.update(auth.playerId, {
             copper: row.copper + rewardCopper,

@@ -15,7 +15,10 @@ import { createDatabase, migrateDatabase, type DbDialect } from './db/client.js'
 import { AppError } from './lib/errors.js';
 import { createOptionalRedis, normalizeRedisUrl, type RedisHandle } from './lib/redis.js';
 import { apiRoutes } from './routes/index.js';
+import { adminPageRoutes } from './routes/admin-vip.js';
 import { ensureGmPlayer, resolveGmAccountConfig, type GmAccountOptions } from './services/gm-account.js';
+import { VipConfigStore, resolveVipConfigPath } from './services/vip-config.js';
+import { reconcileVipLevels } from './services/vip-reconcile.js';
 import { createWsHub } from './ws/hub.js';
 
 export interface BuildAppOptions {
@@ -47,6 +50,8 @@ export interface BuildAppOptions {
   gmEnabled?: boolean;
   /** 同 gmEnabled 的别名（部署/测试契约字段）。两者都传时 gmEnabled 优先；都缺省时读取 ENABLE_GM。 */
   enableGm?: boolean;
+  /** 可选的显式 GM 用户名白名单；生产默认只认已配置的内置 GM 账号。 */
+  gmAllowedUsernames?: readonly string[];
   /**
    * 可选 Redis 连接串。undefined 表示读取环境变量 REDIS_URL；null 表示显式禁用（即使环境变量已设置）；
    * 空串/纯空白视为未配置。非法 URL（非 redis://|rediss://）在构建阶段抛错。
@@ -200,14 +205,18 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       // 优先级：gmEnabled ?? enableGm ?? ENABLE_GM==='true'；默认 false，保留既有 GM 测试账号逻辑不变。
       gmEnabled: options.gmEnabled ?? options.enableGm ?? process.env.ENABLE_GM === 'true',
       enableGm: options.gmEnabled ?? options.enableGm ?? process.env.ENABLE_GM === 'true',
+      ...(options.gmAllowedUsernames ? { gmAllowedUsernames: options.gmAllowedUsernames } : {}),
       redisUrl,
       redis: redisHandle,
+      vipConfig: new VipConfigStore(resolveVipConfigPath(databaseUrl)),
     };
 
     const gmAccount = resolveGmAccountConfig(options.gmAccount);
     if (gmAccount) {
       await ensureGmPlayer(handle, tables, gmAccount, ctx.now());
     }
+    // 先按已加载的后台配置归一到成长值派生等级，再对外提供请求处理。
+    await reconcileVipLevels(ctx);
 
     app = Fastify({ logger: options.logger ?? true, bodyLimit: 512 * 1024 });
 
@@ -327,6 +336,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     }));
 
     hub.register(app, ctx);
+    await app.register(adminPageRoutes);
     await app.register(apiRoutes, { prefix: '/api/v1' });
 
     app.addHook('onClose', async () => {

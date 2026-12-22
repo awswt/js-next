@@ -15,6 +15,7 @@ import {
   PlayerNameSchema,
   QUALITIES,
   UsernameSchema,
+  getVipGrowthFloorForLevel,
   type EquipmentSlot,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
@@ -26,7 +27,7 @@ import type {
   PlayerBuildingRow,
 } from '../db/schema.js';
 import { createNewPlayer } from '../db/seed.js';
-import { hashPassword } from '../lib/password.js';
+import { hashPassword, verifyPassword } from '../lib/password.js';
 import { summarizeBuildingEffects } from '../domain/player-modifiers.js';
 import { settlePlayerState } from './player-state.js';
 
@@ -183,6 +184,8 @@ export async function ensureGmPlayer(
   const equipmentJson = JSON.stringify(equipment);
   // 护符/法宝槽：在装备饰品之外额外佩戴当前品质最高的饰品，使基础加成同样拉满。
   const amuletId = equipment.ACCESSORY.itemId;
+  // 受管标记落库在不可被注册流程指定的确定性主键上；普通注册用户使用随机 UUID。
+  const managedUserId = `gm-managed:${config.username}`;
 
   return handle.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
@@ -192,14 +195,22 @@ export async function ensureGmPlayer(
     let userId: string;
     let createdUser = false;
     if (existingUser) {
+      // 不允许把公开注册的同名普通账号升级成 GM：否则旧 JWT 会直接继承管理权限。
+      // 只接受带受管主键标记且口令仍匹配的账号，重复启动保持幂等；口令轮换须走显式迁移。
+      if (
+        existingUser.id !== managedUserId ||
+        existingUser.isGuest ||
+        !existingUser.passwordHash ||
+        !(await verifyPassword(config.password, existingUser.passwordHash))
+      ) {
+        throw new Error(
+          `内置 GM 账号 "${config.username}" 已存在但不是由当前 GM 口令创建，拒绝接管既有账号`,
+        );
+      }
       userId = existingUser.id;
-      await repos.users.update(existingUser.id, {
-        passwordHash,
-        isGuest: false,
-        lastLoginAt: now,
-      });
+      await repos.users.update(existingUser.id, { lastLoginAt: now });
     } else {
-      userId = randomUUID();
+      userId = managedUserId;
       await repos.users.create({
         id: userId,
         username: config.username,
@@ -332,6 +343,7 @@ export async function ensureGmPlayer(
       level: profile.playerLevel,
       exp: profile.playerExp,
       vipLevel: profile.vipLevel,
+      vipGrowth: getVipGrowthFloorForLevel(profile.vipLevel),
       copper: profile.copper,
       gold: profile.gold,
       spirit: profile.spirit,

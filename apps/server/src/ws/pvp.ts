@@ -22,10 +22,12 @@ import { createRepositories } from '../db/repositories.js';
 import { syntheticFormationRow } from '../db/phase5-repos.js';
 import { parseTechSpiritRow, summarizeBuildingEffects } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
+import { assertGameplayUnlocked } from '../lib/gameplay-unlock.js';
 import { settle } from '../services/phase5.js';
 import { applyRewards } from '../services/rewards.js';
 import { loadPlayerBattleContext } from '../services/battle-context.js';
 import { toEnemySide } from '../services/arena.js';
+import { lockPlayersInOrder } from '../services/player-locks.js';
 
 type Deliver = (playerId: string, message: WsServerMessage) => void;
 
@@ -66,6 +68,8 @@ export interface PvpManager {
   roomCount(): number;
   /** 当前排队人数（观测/测试用）。 */
   queueSize(): number;
+  /** 判断指定玩家当前是否处于实时 PvP 房间/对局中。 */
+  isPlayerInBattle(playerId: string): boolean;
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -279,6 +283,8 @@ export function createPvpManager(ctx: AppContext, deliver: Deliver): PvpManager 
     // 2) 同一事务内结算双方奖励与战报落库，保证「双方看到同一份结果」
     await ctx.db.withTransaction(async (tx) => {
       const txRepos = createRepositories(tx);
+      // 统一先锁双方玩家，严禁按房间内先后顺序分别加锁造成 AB/BA 死锁。
+      await lockPlayersInOrder(txRepos, [a.playerId, b.playerId]);
       await applyRewards(txRepos, ctx.tables, a.playerId, rewardsA, timestamp);
       await applyRewards(txRepos, ctx.tables, b.playerId, rewardsB, timestamp);
       await txRepos.p5.replay.insert({
@@ -348,6 +354,7 @@ export function createPvpManager(ctx: AppContext, deliver: Deliver): PvpManager 
     const type = typeof raw.type === 'string' ? raw.type : '';
     switch (type) {
       case 'pvp:queue:join': {
+        await assertGameplayUnlocked(ctx, playerId, 'pvp');
         if (playerRoom.has(playerId)) {
           const room = rooms.get(playerRoom.get(playerId)!);
           if (room) pushRoomUpdate(room);
@@ -390,6 +397,7 @@ export function createPvpManager(ctx: AppContext, deliver: Deliver): PvpManager 
         return;
       }
       case 'pvp:room:create': {
+        await assertGameplayUnlocked(ctx, playerId, 'pvp');
         if (playerRoom.has(playerId)) throw appError('CONFLICT', '你已在一个房间中，请先离开当前房间');
         if (removeFromQueue(playerId)) {
           deliver(playerId, { type: 'pvp:queue:status', status: 'IDLE', searchingCount: queue.length });
@@ -403,6 +411,7 @@ export function createPvpManager(ctx: AppContext, deliver: Deliver): PvpManager 
         return;
       }
       case 'pvp:room:join': {
+        await assertGameplayUnlocked(ctx, playerId, 'pvp');
         const code = typeof raw.roomCode === 'string' ? raw.roomCode.trim().toUpperCase() : '';
         if (!code) throw appError('VALIDATION_ERROR', '请输入房间号');
         const room = [...rooms.values()].find((r) => r.code === code);
@@ -510,6 +519,9 @@ export function createPvpManager(ctx: AppContext, deliver: Deliver): PvpManager 
     },
     queueSize(): number {
       return queue.length;
+    },
+    isPlayerInBattle(playerId: string): boolean {
+      return playerRoom.has(playerId);
     },
   };
 }

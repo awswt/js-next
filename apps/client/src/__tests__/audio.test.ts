@@ -5,7 +5,9 @@ import type { TurnActionFrame } from '@js/shared';
 import {
   AUDIO_STORAGE_KEY,
   DEFAULT_AUDIO_SETTINGS,
+  LEGACY_AUDIO_STORAGE_KEY,
   clampVolume,
+  loadAudioSettings,
   parseAudioSettings,
   percentToVolume,
   serializeAudioSettings,
@@ -17,6 +19,7 @@ import {
   CUTIN_DUCK_GAIN,
   CUTIN_DUCK_RELEASE_MS,
   audioManager,
+  sfxChannel,
 } from '../audio/AudioManager';
 import {
   BGM_CATALOG,
@@ -69,16 +72,64 @@ describe('audio-settings 纯函数', () => {
     expect(parseAudioSettings('[1,2,3]')).toEqual(DEFAULT_AUDIO_SETTINGS);
     expect(parseAudioSettings('{"bgmVolume":2.5,"sfxVolume":-1,"muted":"yes"}')).toEqual({
       bgmVolume: 1,
-      sfxVolume: 0,
+      battleSfxVolume: 0,
+      uiSfxVolume: 0,
       muted: false,
+    });
+    expect(
+      parseAudioSettings('{"bgmVolume":0.4,"battleSfxVolume":0.2,"uiSfxVolume":0.9,"muted":true}'),
+    ).toEqual({
+      bgmVolume: 0.4,
+      battleSfxVolume: 0.2,
+      uiSfxVolume: 0.9,
+      muted: true,
     });
     expect(clampVolume(NaN, 0.4)).toBe(0.4);
     expect(clampVolume('0.3', 0.4)).toBe(0.4);
-    expect(parseAudioSettings(serializeAudioSettings({ bgmVolume: 0.2, sfxVolume: 0.8, muted: true }))).toEqual({
+    expect(
+      parseAudioSettings(
+        serializeAudioSettings({ bgmVolume: 0.2, battleSfxVolume: 0.8, uiSfxVolume: 0.6, muted: true }),
+      ),
+    ).toEqual({
       bgmVolume: 0.2,
-      sfxVolume: 0.8,
+      battleSfxVolume: 0.8,
+      uiSfxVolume: 0.6,
       muted: true,
     });
+  });
+
+  it('v1 旧配置自动迁移为 v2 三通道配置并写入 v2 key', () => {
+    const store = new Map<string, string>([
+      [LEGACY_AUDIO_STORAGE_KEY, JSON.stringify({ bgmVolume: 0.42, sfxVolume: 0.63, muted: true })],
+    ]);
+    const origWin = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => void store.set(key, value),
+        removeItem: (key: string) => void store.delete(key),
+      },
+    };
+    try {
+      const loaded = loadAudioSettings();
+      expect(loaded).toEqual({
+        bgmVolume: 0.42,
+        battleSfxVolume: 0.63,
+        uiSfxVolume: 0.63,
+        muted: true,
+      });
+      expect(JSON.parse(store.get(AUDIO_STORAGE_KEY) ?? '{}')).toEqual(loaded);
+    } finally {
+      (globalThis as { window?: unknown }).window = origWin;
+    }
+  });
+
+  it('sfxChannel 按前缀将 ui.* / battle.* / stinger.* 准确分流到对应通道', () => {
+    expect(sfxChannel('ui.click')).toBe('ui');
+    expect(sfxChannel('ui.reward')).toBe('ui');
+    expect(sfxChannel('battle.hit')).toBe('battle');
+    expect(sfxChannel('battle.cast.blade')).toBe('battle');
+    expect(sfxChannel('stinger.victory')).toBe('bgm');
   });
 
   it('百分比与增益互转保持边界', () => {
@@ -236,13 +287,45 @@ describe('AudioManager 增益设置、场景切换、战斗分层与 Cut-in Duck
     (globalThis as { window?: unknown }).window = originalWindow;
   });
 
-  it('调节音量实时更新快照并写入本地存储，静音不覆盖滑杆值', () => {
+  it('调节三通道音量实时更新快照并写入本地存储，各通道互不干扰，静音不覆盖滑杆值', () => {
     audioManager.setBgmVolume(0.3);
-    audioManager.setSfxVolume(2);
-    expect(audioManager.getSnapshot()).toMatchObject({ bgmVolume: 0.3, sfxVolume: 1, muted: false });
+    audioManager.setBattleSfxVolume(0.85);
+    audioManager.setUiSfxVolume(0.45);
+    expect(audioManager.getSnapshot()).toMatchObject({
+      bgmVolume: 0.3,
+      battleSfxVolume: 0.85,
+      uiSfxVolume: 0.45,
+      muted: false,
+    });
     expect(JSON.parse(memory.get(AUDIO_STORAGE_KEY) ?? '{}')).toMatchObject({
       bgmVolume: 0.3,
-      sfxVolume: 1,
+      battleSfxVolume: 0.85,
+      uiSfxVolume: 0.45,
+      muted: false,
+    });
+
+    // 单独修改战斗音效不影响 BGM 与界面音效
+    audioManager.setBattleSfxVolume(0.2);
+    expect(audioManager.getSnapshot()).toMatchObject({
+      bgmVolume: 0.3,
+      battleSfxVolume: 0.2,
+      uiSfxVolume: 0.45,
+    });
+
+    // 单独修改界面音效不影响战斗音效
+    audioManager.setUiSfxVolume(0.95);
+    expect(audioManager.getSnapshot()).toMatchObject({
+      bgmVolume: 0.3,
+      battleSfxVolume: 0.2,
+      uiSfxVolume: 0.95,
+    });
+
+    // 兼容别名 setSfxVolume 同时更新两路并截断到 0..1
+    audioManager.setSfxVolume(2);
+    expect(audioManager.getSnapshot()).toMatchObject({
+      bgmVolume: 0.3,
+      battleSfxVolume: 1,
+      uiSfxVolume: 1,
       muted: false,
     });
 
@@ -250,7 +333,12 @@ describe('AudioManager 增益设置、场景切换、战斗分层与 Cut-in Duck
     expect(audioManager.getSnapshot().bgmVolume).toBe(0.3);
 
     audioManager.toggleMuted();
-    expect(audioManager.getSnapshot()).toMatchObject({ muted: true, bgmVolume: 0.3, sfxVolume: 1 });
+    expect(audioManager.getSnapshot()).toMatchObject({
+      muted: true,
+      bgmVolume: 0.3,
+      battleSfxVolume: 1,
+      uiSfxVolume: 1,
+    });
     audioManager.toggleMuted();
     expect(audioManager.getSnapshot().muted).toBe(false);
 
@@ -261,7 +349,10 @@ describe('AudioManager 增益设置、场景切换、战斗分层与 Cut-in Duck
     audioManager.setSfxVolume(0.5);
     unsubscribe();
     expect(notifications).toBe(1);
-    expect(audioManager.getSnapshot().sfxVolume).toBe(0.5);
+    expect(audioManager.getSnapshot()).toMatchObject({
+      battleSfxVolume: 0.5,
+      uiSfxVolume: 0.5,
+    });
   });
 
   it('支持 capital / campaign / battle BGM 切换、三层战斗分层与 Cut-in -6 dB duck', () => {

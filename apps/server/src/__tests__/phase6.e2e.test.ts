@@ -28,6 +28,7 @@ async function open(gmEnabled: boolean): Promise<{ app: FastifyInstance; dir: st
     jwtSecret: SECRET,
     now: () => Date.UTC(2026, 5, 1, 8, 0, 0),
     gmEnabled,
+    gmAllowedUsernames: ['phase6_gm', 'phase6_bob'],
   });
   const entry = { app, dir };
   cleanups.push(entry);
@@ -51,8 +52,12 @@ afterEach(async () => {
   }
 });
 
+let memberSequence = 0;
 async function guest(app: FastifyInstance): Promise<{ token: string; playerId: string }> {
-  const response = await app.inject({ method: 'POST', url: '/api/v1/auth/guest', payload: {} });
+  const username = memberSequence++ % 2 === 0 ? 'phase6_gm' : 'phase6_bob';
+  const response = await app.inject({
+    method: 'POST', url: '/api/v1/auth/register', payload: { username, password: 'phase6-test-pass' },
+  });
   expect(response.statusCode).toBe(201);
   const auth = AuthResponseSchema.parse(response.json());
   return { token: auth.token, playerId: auth.playerId };
@@ -148,7 +153,11 @@ describe('Phase 6 GM + 存档', () => {
     const alice = await guest(app);
     const headers = { authorization: `Bearer ${alice.token}` };
 
-    // 1) 触发竞技场入榜与征战战报落库
+    // 1) 触发竞技场入榜与征战战报落库（WP5a 神将榜需 Lv.13）
+    await app.context.db.client.execute({
+      sql: 'UPDATE players SET level = 13 WHERE id = ?',
+      args: [alice.playerId],
+    });
     const rankingRes = await app.inject({ method: 'GET', url: '/api/v1/arena/ranking', headers });
     expect(rankingRes.statusCode).toBe(200);
     const campRes = await app.inject({ method: 'POST', url: '/api/v1/campaign/challenge', headers, payload: { stageId: 'stage_1_1' } });

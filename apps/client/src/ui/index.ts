@@ -1,6 +1,6 @@
 export { HudRoot } from './hud/HudRoot';
 export { TopResourceBar } from './hud/TopResourceBar';
-export { QualityMenu } from './hud/QualityMenu';
+export { ResourceInfoPopover } from './hud/ResourceInfoPopover';
 export { NextUnlockCard } from './hud/NextUnlockCard';
 export { GameplayMenuDock } from './hud/GameplayMenuDock';
 export { BottomNavBar } from './hud/BottomNavBar';
@@ -11,6 +11,7 @@ export { ToastViewport } from './overlays/ToastViewport';
 export { LoadingOverlay } from './overlays/LoadingOverlay';
 export type { LoadingOverlayProps } from './overlays/LoadingOverlay';
 export { AuthModal } from './panels/AuthModal';
+export { PlayerHubPanel } from './panels/PlayerHubPanel';
 export { BuildingModal } from './panels/BuildingModal';
 export { EventResultModal } from './panels/EventResultModal';
 export { CheckinModal } from './panels/CheckinModal';

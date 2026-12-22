@@ -39,6 +39,9 @@ export const players = sqliteTable(
     level: integer('level').notNull().default(1),
     exp: integer('exp').notNull().default(0),
     vipLevel: integer('vip_level').notNull().default(0),
+    vipGrowth: integer('vip_growth').notNull().default(0),
+    mainHeroFormId: text('main_hero_form_id').notNull().default('1001'),
+    mainHeroActiveSkillId: text('main_hero_active_skill_id').notNull().default('2189'),
     copper: integer('copper').notNull().default(0),
     gold: integer('gold').notNull().default(0),
     spirit: integer('spirit').notNull().default(0),
@@ -392,6 +395,126 @@ export const arenaClaims = sqliteTable(
   (t) => [uniqueIndex('idx_arena_claims_player_date').on(t.playerId, t.claimDate)],
 );
 
+/* -------------------------------------------------------------------------- */
+/* Phase 9 WP6: cdk_codes & cdk_redemptions                                    */
+/* -------------------------------------------------------------------------- */
+export const cdkCodes = sqliteTable(
+  'cdk_codes',
+  {
+    id: text('id').primaryKey(),
+    codeHash: text('code_hash').notNull(),
+    codeMasked: text('code_masked').notNull(),
+    batchId: text('batch_id').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+    startsAt: integer('starts_at'),
+    expiresAt: integer('expires_at'),
+    maxRedemptions: integer('max_redemptions').notNull().default(1),
+    redeemedCount: integer('redeemed_count').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_cdk_codes_hash').on(t.codeHash),
+    index('idx_cdk_codes_batch').on(t.batchId),
+  ],
+);
+
+export const cdkRedemptions = sqliteTable(
+  'cdk_redemptions',
+  {
+    id: text('id').primaryKey(),
+    codeId: text('code_id')
+      .notNull()
+      .references(() => cdkCodes.id, { onDelete: 'cascade' }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    redeemedAt: integer('redeemed_at').notNull(),
+    rewardSnapshotJson: text('reward_snapshot_json').notNull(),
+    requestId: text('request_id'),
+  },
+  (t) => [
+    uniqueIndex('idx_cdk_redemptions_code_player').on(t.codeId, t.playerId),
+    index('idx_cdk_redemptions_player_redeemed').on(t.playerId, t.redeemedAt),
+  ],
+);
+
+/* -------------------------------------------------------------------------- */
+/* Phase 9 WP7: player_main_hero_forms & player_main_hero_skills              */
+/* -------------------------------------------------------------------------- */
+export const playerMainHeroForms = sqliteTable(
+  'player_main_hero_forms',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    formId: text('form_id').notNull(),
+    source: text('source').notNull().default('initial'),
+    unlockedAt: integer('unlocked_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_player_main_hero_forms_unique').on(t.playerId, t.formId)],
+);
+
+export const playerMainHeroSkills = sqliteTable(
+  'player_main_hero_skills',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    skillId: text('skill_id').notNull(),
+    source: text('source').notNull().default('initial'),
+    unlockedAt: integer('unlocked_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_player_main_hero_skills_unique').on(t.playerId, t.skillId)],
+);
+
+/* -------------------------------------------------------------------------- */
+/* Phase 9 Sprint 5: player_main_hero_talents / currencies & vip_claims       */
+/* -------------------------------------------------------------------------- */
+export const playerMainHeroTalents = sqliteTable(
+  'player_main_hero_talents',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    formId: text('form_id').notNull(),
+    stars: integer('stars').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_player_main_hero_talents_unique').on(t.playerId, t.formId)],
+);
+
+export const playerMainHeroCurrencies = sqliteTable('player_main_hero_currencies', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  practice: integer('practice').notNull().default(200),
+  divineSoul: integer('divine_soul').notNull().default(50),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const vipClaims = sqliteTable(
+  'vip_claims',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    level: integer('level').notNull(),
+    kind: text('kind').notNull(),
+    claimDateKey: text('claim_date_key').notNull(),
+    claimedAt: integer('claimed_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_vip_claims_unique').on(t.playerId, t.kind, t.claimDateKey),
+    index('idx_vip_claims_player').on(t.playerId, t.claimedAt),
+  ],
+);
+
 export type PlayerFragmentRow = typeof playerFragments.$inferSelect;
 export type PlayerEquipmentRow = typeof playerEquipment.$inferSelect;
 export type PlayerAmuletRow = typeof playerAmulets.$inferSelect;
@@ -400,3 +523,12 @@ export type PlayerMazeRow = typeof playerMaze.$inferSelect;
 export type PlayerYabiaoRow = typeof playerYabiao.$inferSelect;
 export type ArenaNpcRankRow = typeof arenaNpcRanks.$inferSelect;
 export type ArenaClaimRow = typeof arenaClaims.$inferSelect;
+export type CdkCodeRow = typeof cdkCodes.$inferSelect;
+export type NewCdkCodeRow = typeof cdkCodes.$inferInsert;
+export type CdkRedemptionRow = typeof cdkRedemptions.$inferSelect;
+export type NewCdkRedemptionRow = typeof cdkRedemptions.$inferInsert;
+export type PlayerMainHeroFormRow = typeof playerMainHeroForms.$inferSelect;
+export type PlayerMainHeroSkillRow = typeof playerMainHeroSkills.$inferSelect;
+export type PlayerMainHeroTalentRow = typeof playerMainHeroTalents.$inferSelect;
+export type PlayerMainHeroCurrencyRow = typeof playerMainHeroCurrencies.$inferSelect;
+export type VipClaimRow = typeof vipClaims.$inferSelect;

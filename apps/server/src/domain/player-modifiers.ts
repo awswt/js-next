@@ -15,6 +15,7 @@ import {
   type BuildingLevel,
   type BuildingType,
   type ComputedStats,
+  type MainHeroTalentBonus,
   type P7ComputedBonusSummary,
   type PercentageModifiers,
   type StatBonus,
@@ -208,6 +209,8 @@ export interface PlayerModifierSet {
   teamBonuses: StatBonus[];
   /** Phase 7 单武将神器/宝石/套装/符文聚合加成 */
   p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>;
+  /** Phase 9 WP7 (P1-b) 主角四形态天赋累计加成（仅作用于主角） */
+  mainHeroTalentBonuses?: MainHeroTalentBonus;
 }
 
 export function buildPlayerModifierSet(
@@ -305,6 +308,7 @@ export function computeHeroStatsForRow(
     buildingEffects?: Pick<BuildingEffectSummary, 'equipEnhancePct'>;
     teamBonuses?: StatBonus[];
     p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>;
+    mainHeroTalentBonuses?: MainHeroTalentBonus;
   },
 ): ComputedStats {
   const hero = tables.heroesById.get(heroRow.templateId);
@@ -330,6 +334,14 @@ export function computeHeroStatsForRow(
   }
   if (p7Bonus) {
     percentage = mergeP7PercentageModifiers(percentage, p7Bonus.percentageBonuses);
+  }
+  if (heroRow.isMainHero && mods.mainHeroTalentBonuses) {
+    const tb = mods.mainHeroTalentBonuses;
+    if (tb.hpPct > 0) percentage.hpPct = (percentage.hpPct ?? 0) + tb.hpPct;
+    if (tb.atkPct > 0) percentage.atkPct = (percentage.atkPct ?? 0) + tb.atkPct;
+    if (tb.defPct > 0) percentage.defPct = (percentage.defPct ?? 0) + tb.defPct;
+    if (tb.critRateBonus > 0) percentage.critRateBonus = (percentage.critRateBonus ?? 0) + tb.critRateBonus;
+    if (tb.spdFlat > 0) equipmentBonuses.push({ stat: 'SPEED', value: tb.spdFlat });
   }
   return computeHeroStats({
     hero,

@@ -40,6 +40,7 @@ import {
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
+import { syncMainHeroProgression } from './main-hero.js';
 import type {
   ArenaClaimRow,
   PlayerAmuletRow,
@@ -79,7 +80,7 @@ export async function settle(repos: Repositories, tables: LoadedTables, playerId
 /** 校验余额并扣除铜钱/元宝/灵玉/友情点；只接受这四种资源类型。 */
 export async function chargeRewards(repos: Repositories, playerId: string, rewards: readonly Reward[], now: number): Promise<void> {
   if (rewards.length === 0) return;
-  const player = await repos.players.findById(playerId);
+  const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   const totals = { COPPER: 0, GOLD: 0, SPIRIT: 0, FRIENDSHIP: 0 };
   for (const reward of rewards) {
@@ -254,7 +255,7 @@ export async function recruitHeroes(repos: Repositories, tables: LoadedTables, p
   const pool = findRecruitPool(cfg, poolId);
   if (!pool) throw appError('NOT_FOUND', `未找到招募卡池: ${poolId}`, { poolId });
   await settle(repos, tables, playerId, now);
-  const player = await repos.players.findById(playerId);
+  const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   const buildingRows = await repos.buildings.listByPlayer(playerId);
   const buildingEffects = summarizeBuildingEffects(tables, buildingRows);
@@ -356,7 +357,7 @@ export async function levelUpHero(repos: Repositories, tables: LoadedTables, pla
   const buildingRows = await repos.buildings.listByPlayer(playerId);
   const effects = summarizeBuildingEffects(tables, buildingRows);
   const levelCap = Math.min(growth.heroLevel.maxLevelCap, effects.maxHeroLevel ?? growth.heroLevel.maxLevelCap);
-  let player = await repos.players.findById(playerId);
+  let player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   let level = heroRow.level;
   let gained = 0;
@@ -779,7 +780,7 @@ export async function listFairies(repos: Repositories, tables: LoadedTables, pla
 
 export async function deployFairy(repos: Repositories, tables: LoadedTables, playerId: string, fairyId: string | null, now: number): Promise<FairyDeployResponse> {
   await settle(repos, tables, playerId, now);
-  const player = await repos.players.findById(playerId);
+  const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   let aura: Affix[] = [];
   if (fairyId !== null) {
@@ -829,6 +830,7 @@ export async function activateStarSpirit(repos: Repositories, tables: LoadedTabl
   await chargeRewards(repos, playerId, cost, now);
   nodes[nodeId] = current + 1;
   await repos.p5.growth.upsertTechSpirit(playerId, JSON.stringify(techLevels), JSON.stringify(nodes), now);
+  await syncMainHeroProgression(repos, playerId, now);
   const stateAfter = await settle(repos, tables, playerId, now);
   return { nodeId, level: current + 1, bonuses: nextDef.bonuses.map((bonus) => ({ stat: bonus.stat, value: bonus.value })), cost, playerState: stateAfter };
 }

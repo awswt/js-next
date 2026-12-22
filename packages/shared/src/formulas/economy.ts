@@ -130,17 +130,21 @@ export function calcBuildingUpgradeCost(building: BuildingTableRow, nextLevel: n
 const copper = (amount: number): Reward => ({ type: 'COPPER', amount });
 const gold = (amount: number): Reward => ({ type: 'GOLD', amount });
 const spirit = (amount: number): Reward => ({ type: 'SPIRIT', amount });
+const vipGrowth = (amount: number): Reward => ({ type: 'VIP_GROWTH', amount });
 const item = (itemId: string, amount: number): Reward => ({ type: 'ITEM', itemId, amount });
 
-/** 七日签到奖励循环（streak 从 1 开始，7 天一轮）。 */
+/** 每日签到固定附赠的仙缘（VIP）成长值（前后端统一引用，禁止 UI 硬编码）。 */
+export const CHECKIN_VIP_GROWTH_PER_DAY = 10;
+
+/** 七日签到奖励循环（streak 从 1 开始，7 天一轮；每日固定附赠 CHECKIN_VIP_GROWTH_PER_DAY 仙缘成长值，整轮 70）。 */
 export const CHECKIN_REWARD_CYCLE: readonly (readonly Reward[])[] = Object.freeze([
-  Object.freeze([copper(200), gold(10)]),
-  Object.freeze([copper(250), spirit(20)]),
-  Object.freeze([copper(300), gold(15)]),
-  Object.freeze([copper(350), spirit(30)]),
-  Object.freeze([copper(400), gold(20)]),
-  Object.freeze([copper(450), spirit(40)]),
-  Object.freeze([copper(500), gold(50)]),
+  Object.freeze([copper(200), gold(10), vipGrowth(CHECKIN_VIP_GROWTH_PER_DAY)]),
+  Object.freeze([copper(250), spirit(20), vipGrowth(CHECKIN_VIP_GROWTH_PER_DAY)]),
+  Object.freeze([copper(300), gold(15), vipGrowth(CHECKIN_VIP_GROWTH_PER_DAY)]),
+  Object.freeze([copper(350), spirit(30), vipGrowth(CHECKIN_VIP_GROWTH_PER_DAY)]),
+  Object.freeze([copper(400), gold(20), vipGrowth(CHECKIN_VIP_GROWTH_PER_DAY)]),
+  Object.freeze([copper(450), spirit(40), vipGrowth(CHECKIN_VIP_GROWTH_PER_DAY)]),
+  Object.freeze([copper(500), gold(50), vipGrowth(CHECKIN_VIP_GROWTH_PER_DAY)]),
 ]);
 
 export function calcCheckinRewards(streak: number): Reward[] {

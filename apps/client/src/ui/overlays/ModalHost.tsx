@@ -30,6 +30,7 @@ const PveTowersPanel = lazy(() =>
   import('../panels/p7/PveTowersPanel').then((m) => ({ default: m.PveTowersPanel })),
 );
 const GmConsolePanel = lazy(() => import('../panels/GmConsolePanel').then((m) => ({ default: m.GmConsolePanel })));
+const PlayerHubPanel = lazy(() => import('../panels/PlayerHubPanel').then((m) => ({ default: m.PlayerHubPanel })));
 
 function ModalLazyFallback() {
   return (
@@ -50,6 +51,7 @@ function ModalLazyFallback() {
 
 const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   auth: 'max-w-[400px]',
+  'player-hub': 'max-w-[560px]',
   building: 'max-w-[460px]',
   event: 'max-w-[440px]',
   checkin: 'max-w-[360px]',
@@ -88,6 +90,8 @@ function getModalLabel(entry: ModalEntry): string {
   switch (entry.type) {
     case 'auth':
       return '入籍浮空城';
+    case 'player-hub':
+      return '主公府邸';
     case 'building':
       return BUILDING_TYPE_LABELS[entry.buildingType];
     case 'event':
@@ -129,6 +133,8 @@ function renderModalContent(entry: ModalEntry) {
   switch (entry.type) {
     case 'auth':
       return <AuthModal />;
+    case 'player-hub':
+      return <PlayerHubPanel initialTab={entry.initialTab} />;
     case 'building':
       return <BuildingModal buildingType={entry.buildingType} />;
     case 'event':

@@ -21,6 +21,7 @@ import {
   type FormationSlot,
   type HeroState,
   type InventoryItemState,
+  type MainHeroTalentBonus,
   type P7ComputedBonusSummary,
   type PlayerStateResponse,
 } from '@js/shared';
@@ -51,6 +52,7 @@ import {
   type TechSpiritState,
 } from '../domain/player-modifiers.js';
 import { appError, parseStoredJson } from '../lib/errors.js';
+import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { z } from 'zod';
 
@@ -145,10 +147,14 @@ export function computeRoster(
   formationRow: PlayerFormationRow | null,
   fairyId: string | null = null,
   p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>,
+  mainHeroTalentBonuses?: MainHeroTalentBonus,
 ): ComputedPlayerRoster {
   const mods = buildPlayerModifierSet(tables, buildingRows, techSpirit);
   if (p7BonusesByHeroId && p7BonusesByHeroId.size > 0) {
     mods.p7BonusesByHeroId = p7BonusesByHeroId;
+  }
+  if (mainHeroTalentBonuses) {
+    mods.mainHeroTalentBonuses = mainHeroTalentBonuses;
   }
   // 灵兽助战光环：已契约出战的灵兽为全队每名武将提供固定属性加成
   if (fairyId) {
@@ -338,6 +344,9 @@ export function toPlayerProfile(
     level: player.level,
     exp: player.exp,
     vipLevel: player.vipLevel,
+    vipGrowth: player.vipGrowth,
+    mainHeroFormId: player.mainHeroFormId,
+    mainHeroActiveSkillId: player.mainHeroActiveSkillId,
     copper: player.copper,
     gold: player.gold,
     spirit: player.spirit,
@@ -367,7 +376,8 @@ export async function settlePlayerState(
   playerId: string,
   now: number,
 ): Promise<PlayerStateResponse> {
-  let player = await repos.players.findById(playerId);
+  // 结算会写回体力恢复、战力、城市事件等状态，必须先锁当前玩家自己的行。
+  let player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
 
   const patch: Partial<typeof player> = {};
@@ -429,11 +439,12 @@ export async function settlePlayerState(
     events = await repos.events.listByPlayer(playerId);
   }
 
-  // 4) 武将属性与战力（叠加 P7 神器/宝石/套装/符文聚合加成）
-  const [heroRows, formationRow, p7BonusesByHeroId] = await Promise.all([
+  // 4) 武将属性与战力（叠加 P7 神器/宝石/套装/符文聚合加成 + WP7 主角四形态天赋加成）
+  const [heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses] = await Promise.all([
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
     loadP7HeroBonusesMap(repos, tables.dir, playerId),
+    loadMainHeroTalentBonuses(repos, playerId),
   ]);
   const roster = computeRoster(
     tables,
@@ -443,6 +454,7 @@ export async function settlePlayerState(
     formationRow,
     player.fairyId ?? null,
     p7BonusesByHeroId,
+    mainHeroTalentBonuses,
   );
   if (roster.combatPower !== player.combatPower) patch.combatPower = roster.combatPower;
 

@@ -1,47 +1,55 @@
 import { useSyncExternalStore } from 'react';
-import { Music2, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { Music2, Swords, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { audioManager } from '../../audio/AudioManager';
 import { percentToVolume, volumeToPercent } from '../../audio/audio-settings';
 import { FOCUS_RING } from '../lib/styles';
 
 /** 同步读取 AudioManager 的持久化设置快照，订阅增益变化。 */
 export function useAudioSettings() {
-  return useSyncExternalStore(audioManager.subscribe, audioManager.getSnapshot, audioManager.getServerSnapshot);
+  return useSyncExternalStore(
+    audioManager.subscribe,
+    audioManager.getSnapshot,
+    audioManager.getServerSnapshot,
+  );
 }
 
-/** 音量设置：BGM / 音效双滑杆 + 全局静音，HUD 与设置弹窗复用。 */
+/** 三通道音量设置：背景音乐 / 战斗音效 / 界面音效 + 全局静音，主公府邸音画页与兼容弹窗复用。 */
 export function AudioControls({ compact = false }: { compact?: boolean }) {
   const snapshot = useAudioSettings();
   const bgmPercent = volumeToPercent(snapshot.bgmVolume);
-  const sfxPercent = volumeToPercent(snapshot.sfxVolume);
+  const battlePercent = volumeToPercent(snapshot.battleSfxVolume);
+  const uiPercent = volumeToPercent(snapshot.uiSfxVolume);
   const muted = snapshot.muted;
 
   return (
-    <section aria-label="声音设置" className={compact ? 'space-y-2' : 'space-y-3'}>
+    <section aria-label="声音设置" className={compact ? 'space-y-2.5' : 'space-y-3'}>
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-gold-200">
-          {muted ? <VolumeX size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
-          <span>声音</span>
+        <div className="flex items-center gap-1.5 text-[13px] font-semibold tracking-wide text-gold-200">
+          {muted ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+          <span>三通道音频</span>
         </div>
         <button
           type="button"
           onClick={() => audioManager.toggleMuted()}
           aria-pressed={muted}
           aria-label={muted ? '取消静音' : '全部静音'}
-          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition ${FOCUS_RING} ${
+          className={`inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition-[border-color,background-color,color] duration-150 ${FOCUS_RING} ${
             muted
               ? 'border-cinnabar-400/60 bg-cinnabar-500/15 text-cinnabar-300'
               : 'border-gold-300/25 bg-ink-950/35 text-mist-200 hover:border-gold-300/55'
           }`}
         >
-          {muted ? '已静音' : '静音'}
+          {muted ? '已静音' : '全局静音'}
         </button>
       </div>
 
-      <label className="block">
-        <span className="flex items-center justify-between text-[11px] text-mist-200">
-          <span className="inline-flex items-center gap-1"><Music2 size={12} aria-hidden="true" />背景音乐</span>
-          <span className="tabular-nums text-gold-200/90">{bgmPercent}%</span>
+      <label className="flex min-h-[44px] flex-col justify-center">
+        <span className="flex items-center justify-between text-[12px] text-mist-200">
+          <span className="inline-flex items-center gap-1.5">
+            <Music2 size={14} aria-hidden="true" className="text-gold-300" />
+            背景音乐
+          </span>
+          <span className="tabular-nums font-semibold text-gold-200/90">{bgmPercent}%</span>
         </span>
         <input
           type="range"
@@ -51,29 +59,66 @@ export function AudioControls({ compact = false }: { compact?: boolean }) {
           value={bgmPercent}
           aria-label="背景音乐音量"
           onChange={(event) => audioManager.setBgmVolume(percentToVolume(event.target.valueAsNumber))}
-          className="mt-1 h-1.5 w-full cursor-pointer accent-[#f3d48c] opacity-95"
+          className="mt-1.5 h-11 w-full cursor-pointer accent-[#f3d48c] opacity-95"
         />
       </label>
 
-      <label className="block">
-        <span className="flex items-center justify-between text-[11px] text-mist-200">
-          <span className="inline-flex items-center gap-1"><Volume1 size={12} aria-hidden="true" />界面与战斗音效</span>
-          <span className="tabular-nums text-gold-200/90">{sfxPercent}%</span>
+      <label className="flex min-h-[44px] flex-col justify-center">
+        <span className="flex items-center justify-between text-[12px] text-mist-200">
+          <span className="inline-flex items-center gap-1.5">
+            <Swords size={14} aria-hidden="true" className="text-cinnabar-400" />
+            战斗音效
+          </span>
+          <span className="tabular-nums font-semibold text-gold-200/90">{battlePercent}%</span>
         </span>
         <input
           type="range"
           min={0}
           max={100}
           step={1}
-          value={sfxPercent}
-          aria-label="音效音量"
-          onChange={(event) => audioManager.setSfxVolume(percentToVolume(event.target.valueAsNumber))}
-          className="mt-1 h-1.5 w-full cursor-pointer accent-[#f3d48c] opacity-95"
+          value={battlePercent}
+          aria-label="战斗音效音量"
+          onChange={(event) => audioManager.setBattleSfxVolume(percentToVolume(event.target.valueAsNumber))}
+          onPointerUp={() => {
+            if (!muted && snapshot.battleSfxVolume > 0) audioManager.playSfx('battle.hit');
+          }}
+          onKeyUp={() => {
+            if (!muted && snapshot.battleSfxVolume > 0) audioManager.playSfx('battle.hit');
+          }}
+          className="mt-1.5 h-11 w-full cursor-pointer accent-[#f3d48c] opacity-95"
+        />
+      </label>
+
+      <label className="flex min-h-[44px] flex-col justify-center">
+        <span className="flex items-center justify-between text-[12px] text-mist-200">
+          <span className="inline-flex items-center gap-1.5">
+            <Volume1 size={14} aria-hidden="true" className="text-jade-300" />
+            界面音效
+          </span>
+          <span className="tabular-nums font-semibold text-gold-200/90">{uiPercent}%</span>
+        </span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={uiPercent}
+          aria-label="界面音效音量"
+          onChange={(event) => audioManager.setUiSfxVolume(percentToVolume(event.target.valueAsNumber))}
+          onPointerUp={() => {
+            if (!muted && snapshot.uiSfxVolume > 0) audioManager.playSfx('ui.click');
+          }}
+          onKeyUp={() => {
+            if (!muted && snapshot.uiSfxVolume > 0) audioManager.playSfx('ui.click');
+          }}
+          className="mt-1.5 h-11 w-full cursor-pointer accent-[#f3d48c] opacity-95"
         />
       </label>
 
       {muted ? (
-        <p className="text-[10px] leading-snug text-mist-400">已静音，滑杆位置会保留；取消静音后恢复播放。</p>
+        <p className="text-[12px] leading-snug text-mist-400">
+          已全局静音，各通道滑杆位置已保留；取消静音后立即恢复。
+        </p>
       ) : null}
     </section>
   );

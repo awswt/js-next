@@ -14,13 +14,18 @@ import {
   CampaignStagesResponseSchema,
   CampaignSweepResponseSchema,
   PlayerStateResponseSchema,
+  VIP_GROWTH_THRESHOLDS,
   type AuthResponse,
 } from '@js/shared';
 import { buildApp } from '../app.js';
 import { loadTables } from '../config/table-loader.js';
+import { createDatabase, migrateDatabase } from '../db/client.js';
+import { createRepositories } from '../db/repositories.js';
+import { hashPassword, verifyPassword } from '../lib/password.js';
 import {
   GmProfileSchema,
   buildGmEquipment,
+  ensureGmPlayer,
   resolveGmAccountConfig,
 } from '../services/gm-account.js';
 
@@ -126,6 +131,41 @@ describe('resolveGmAccountConfig', () => {
 });
 
 describe('内置 GM 账号启动夹具', () => {
+  it('公开注册的同名普通账号不能被 GM provisioning 接管，密码与旧会话边界保持不变', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'js-gm-takeover-'));
+    cleanupDirs.add(dir);
+    const handle = await createDatabase({ dialect: 'sqlite', url: `file:${path.join(dir, 'takeover.db')}` });
+    try {
+      await migrateDatabase(handle);
+      const repos = createRepositories(handle.db);
+      const originalPassword = 'Ordinary#Player-2026';
+      const now = 1_800_000_000_000;
+      const ownerId = 'ordinary-gm-name-owner';
+      await repos.users.create({
+        id: ownerId,
+        username: GM_USERNAME,
+        passwordHash: await hashPassword(originalPassword),
+        isGuest: false,
+        createdAt: now,
+        lastLoginAt: now,
+      });
+      const tables = await loadTables();
+
+      await expect(
+        ensureGmPlayer(handle, tables, { username: GM_USERNAME, password: GM_PASSWORD, resetProgress: false }, now),
+      ).rejects.toThrow('拒绝接管既有账号');
+
+      const unchanged = await repos.users.findById(ownerId);
+      expect(unchanged?.username).toBe(GM_USERNAME);
+      expect(unchanged?.isGuest).toBe(false);
+      if (!unchanged?.passwordHash) throw new Error('GM 接管回归夹具缺少原密码散列');
+      expect(await verifyPassword(originalPassword, unchanged.passwordHash)).toBe(true);
+      expect(await verifyPassword(GM_PASSWORD, unchanged.passwordHash)).toBe(false);
+    } finally {
+      await handle.close();
+    }
+  });
+
   it('登录后全建筑/全武将/满装备/全科技星灵/全库存/满员上阵；可权威打通全部 12 关且反复启动幂等', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'js-gm-account-'));
     cleanupDirs.add(dir);
@@ -171,7 +211,8 @@ describe('内置 GM 账号启动夹具', () => {
       name: profile.name,
       level: profile.playerLevel,
       exp: profile.playerExp,
-      vipLevel: profile.vipLevel,
+      // GM 夹具的展示等级由成长值按当前 VIP 配置派生；默认阈值最高为 Lv.10。
+      vipLevel: Math.min(profile.vipLevel, VIP_GROWTH_THRESHOLDS.length - 1),
       copper: profile.copper,
       gold: profile.gold,
       spirit: profile.spirit,

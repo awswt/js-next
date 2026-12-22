@@ -68,7 +68,7 @@ export const capitalRoutes: FastifyPluginAsync = async (app) => {
       const response: BuildingUpgradeResponse = await ctx.db.withTransaction(async (tx) => {
         const repos = createRepositories(tx);
         await settlePlayerState(repos, ctx.tables, auth.playerId, now);
-        let player = await repos.players.findById(auth.playerId);
+        let player = await repos.players.findByIdForUpdate(auth.playerId);
         if (!player) throw appError('NOT_FOUND', '玩家不存在');
 
         const buildingRow = await repos.buildings.findByPlayerAndType(auth.playerId, params.type);

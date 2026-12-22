@@ -11,7 +11,6 @@ import { FOCUS_RING } from '../lib/styles';
 import { BottomNavBar } from './BottomNavBar';
 import { GameplayMenuDock } from './GameplayMenuDock';
 import { NextUnlockCard } from './NextUnlockCard';
-import { QualityMenu } from './QualityMenu';
 import { TopResourceBar } from './TopResourceBar';
 
 export function HudRoot() {
@@ -54,7 +53,7 @@ export function HudRoot() {
       />
 
       <div className="relative flex h-full w-full flex-col justify-between p-1.5 sm:p-2.5">
-        {/* 顶部通栏：主公头像 + 合并资源条 + 静音/设置 */}
+        {/* 顶部通栏：主公头像 + 可点说明资源条（音画/账号收拢至主公府邸） */}
         <motion.div
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -62,7 +61,6 @@ export function HudRoot() {
           className="relative z-40 flex shrink-0 items-center gap-1 sm:gap-1.5"
         >
           <TopResourceBar />
-          <QualityMenu />
         </motion.div>
 
         {/* 中段：左上任务条 + 右上奇遇与玩法入口，中心与底部中轴完整留给 3D 仙城 */}

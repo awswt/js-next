@@ -51,6 +51,10 @@ describe('Phase 7.5 权威路由（科举、性别、秘境与 Wave 5 配置）'
   it('科举答题：支持抽题与作答发奖，拒绝同日重复作答同一题', async () => {
     const app = await openTestApp();
     const auth = await loginGuest(app);
+    await app.context.db.client.execute({
+      sql: 'UPDATE players SET level = 5 WHERE id = ?',
+      args: [auth.playerId],
+    });
     const headers = { authorization: `Bearer ${auth.token}` };
 
     const qRes = await app.inject({ method: 'GET', url: '/api/v1/p7/quiz/questions?count=5' });
@@ -119,6 +123,10 @@ describe('Phase 7.5 权威路由（科举、性别、秘境与 Wave 5 配置）'
   it('洞天福地/皇陵探宝：正确按 minLevel/unlockLevel 缩放奖励并执行每日 10 次上限', async () => {
     const app = await openTestApp();
     const auth = await loginGuest(app);
+    await app.context.db.client.execute({
+      sql: 'UPDATE players SET level = 5 WHERE id = ?',
+      args: [auth.playerId],
+    });
     const headers = { authorization: `Bearer ${auth.token}` };
 
     const dgRes = await app.inject({ method: 'GET', url: '/api/v1/p7/dongtian-grave' });

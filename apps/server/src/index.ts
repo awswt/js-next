@@ -3,6 +3,7 @@
  */
 import { buildApp } from './app.js';
 import { readServerEnv } from './lib/env.js';
+import { ensureDevWelcomeCdk } from './services/cdk.js';
 
 async function main(): Promise<void> {
   const env = readServerEnv();
@@ -17,6 +18,8 @@ async function main(): Promise<void> {
     enableGm: env.enableGm,
     redisUrl: env.redisUrl,
   });
+
+  await ensureDevWelcomeCdk(app.context);
 
   let closing = false;
   const shutdown = (signal: string) => {

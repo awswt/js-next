@@ -1,0 +1,38 @@
+{
+  "recordedAt": "2026-12-22",
+  "purpose": "P9 图标升级管线 · 本机 promptOptimizer MCP 图生图提示词优化实测",
+  "source": {
+    "path": "raw_assets/original_motion_fx/textures/ui_main/icon_zhanyi_normal.png",
+    "size": [60, 60],
+    "sha256": "551c4065a91c23ab97b15b9b51485af5422abbdc450fd93e36b3fc869c2bab71",
+    "label": "原版《将神》征战按钮（带底部中文“征战”标签）"
+  },
+  "mcp": {
+    "host": "promptOptimizer Desktop 2.19.3",
+    "transport": "stdio MCP → Desktop business bridge",
+    "toolsUsed": ["po_sources_open", "po_query", "po_runs_start", "po_runs_get"],
+    "sourceAccess": "write",
+    "runId": "0169a0c5-99b7-4e04-b7f6-55e78c98546f",
+    "requestKey": "p9-icon-i2i-smoke-20261222-03",
+    "kind": "optimize",
+    "status": "succeeded",
+    "templateId": "image2image-general-optimize",
+    "modelKey": "text_magpie_1797742318789_c3ayhlg5_0",
+    "modelName": "Magpie",
+    "providerId": "magpie",
+    "modelId": "opencode-go/deepseek-v4.1-flash",
+    "inputShape": {
+      "targetPrompt": "把这张原版手游的“征战”按钮图标升级为更现代、更精致的新国风手游 UI 图标：保留双剑交叉与金色铠甲的主体辨识度和原有构图，提升材质层次、边缘清晰度与光影质感，不要文字，不要水印，透明背景。",
+      "optimizationMode": "user",
+      "inputImages": [{ "b64": "<原版 PNG base64>", "mimeType": "image/png" }]
+    }
+  },
+  "outputPrompt": "保留原图中双剑交叉与金色铠甲的主体辨识度及整体构图关系，将这张原版手游按钮图标升级为更现代、更精致的新国风手游 UI 图标：增强鎏金铠甲的材质层次与金属质感，强化边缘清晰度、结构转折和高光与阴影的立体光影表现，并可融入克制的云纹、回纹等东方纹样细节，使造型更细腻考究。移除图标下方原有的中文文字标签及任何水印，文字所在区域按铠甲与底托的结构自然补全，不留残影；将图标轮廓之外的画布区域处理为透明背景，边缘干净利落。其余主体造型、双剑交叉角度与原有构图保持不变，新增的材质与纹样需与原造型自然贴合，光照方向、色彩过渡和透视关系统一协调。",
+  "comfyui": {
+    "endpoint": "http://127.0.0.1:8188",
+    "checked": true,
+    "workflow": "将神立绘-Krea2-Turbo-1024x1536.json",
+    "finalIconGeneratedInThisSmokeTest": false,
+    "note": "本记录只验证图生图提示词优化链路；ComfyUI 二次升级在 WP5 执行阶段按图生图节点接入并另行留痕。"
+  }
+}

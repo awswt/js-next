@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Phase 7 WT-3 权威服务：通天塔 + 封魔/降魔 + 精英试炼副本。
  *
  * 架构红线：
@@ -491,7 +491,7 @@ function buildTrialsView(
 
 async function chargeGold(repos: Repositories, playerId: string, goldCost: number, now: number): Promise<void> {
   if (goldCost <= 0) return;
-  const player = await repos.players.findById(playerId);
+  const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   if (player.gold < goldCost) {
     throw appError('INSUFFICIENT_RESOURCES', `元宝不足（需要 ${goldCost}，当前 ${player.gold}）`, {
@@ -505,7 +505,7 @@ async function chargeGold(repos: Repositories, playerId: string, goldCost: numbe
 
 async function consumeStamina(repos: Repositories, playerId: string, staminaCost: number, now: number): Promise<void> {
   if (staminaCost <= 0) return;
-  const player = await repos.players.findById(playerId);
+  const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   if (player.stamina < staminaCost) {
     throw appError('STAMINA_INSUFFICIENT', '粮草不足，无法出征', {

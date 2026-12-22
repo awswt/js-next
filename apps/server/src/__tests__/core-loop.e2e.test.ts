@@ -607,6 +607,10 @@ describe('Phase 2 核心闭环（真实 SQLite + /api/v1）', () => {
     expect(copperBeforeCheckin).toBe(1330);
 
     /* ---------------- 11. 七日签到：首签、重复 409、跨日连签 ---------------- */
+    await app2.context.db.client.execute({
+      sql: 'UPDATE players SET level = 12 WHERE id = ?',
+      args: [afterReplayChallenge.player.id],
+    });
     const checkinResult = await call(app2, 'POST', '/api/v1/player/checkin', { token, body: {} });
     expect(checkinResult.status).toBe(200);
     const checkin = PlayerCheckinResponseSchema.parse(checkinResult.body);

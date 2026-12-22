@@ -110,6 +110,10 @@ describe('Batch 2B 武将殿与旧图鉴路由合一', () => {
     );
 
     expect(html).toContain('data-testid="hero-stage-panel"');
+    expect(html).toContain('data-testid="hero-stage-header"');
+    expect(html).toContain('data-testid="hero-stage-art"');
+    expect(html).toContain('data-testid="hero-stage-footer"');
+    expect(html).toContain('hero-stage-art');
     expect(html).toContain('data-testid="hero-collection-toggle"');
     expect(html).toContain('data-testid="hero-stage-primary-action"');
     expect(html).toContain('data-testid="stage-visual-status"');

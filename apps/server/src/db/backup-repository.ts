@@ -6,6 +6,7 @@ import { asc, eq, getTableColumns } from 'drizzle-orm';
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { BackupTableCount } from '@js/shared';
 import type { DbExecutor } from './client.js';
+import { lockPlayerRowForUpdate } from './repositories.js';
 import {
   playerAmulets,
   playerBuildings,
@@ -16,12 +17,17 @@ import {
   playerFragments,
   playerHeroes,
   playerInventory,
+  playerMainHeroCurrencies,
+  playerMainHeroForms,
+  playerMainHeroSkills,
+  playerMainHeroTalents,
   playerMaze,
   playerTechSpirit,
   playerWelfare,
   playerYabiao,
   players,
   arenaClaims,
+  vipClaims,
 } from './schema.js';
 
 export type BackupTableName = keyof BackupTableCount;
@@ -53,6 +59,11 @@ function getBackupTables(): readonly BackupTableSpec[] {
     { key: 'yabiao', table: playerYabiao, owner: playerYabiao.playerId },
     { key: 'arenaClaims', table: arenaClaims, owner: arenaClaims.playerId },
     { key: 'formations', table: playerFormations, owner: playerFormations.playerId },
+    { key: 'mainHeroForms', table: playerMainHeroForms, owner: playerMainHeroForms.playerId },
+    { key: 'mainHeroSkills', table: playerMainHeroSkills, owner: playerMainHeroSkills.playerId },
+    { key: 'mainHeroTalents', table: playerMainHeroTalents, owner: playerMainHeroTalents.playerId },
+    { key: 'mainHeroCurrencies', table: playerMainHeroCurrencies, owner: playerMainHeroCurrencies.playerId },
+    { key: 'vipClaims', table: vipClaims, owner: vipClaims.playerId },
   ];
 }
 
@@ -87,6 +98,8 @@ export async function replacePlayerBackupRows(
   playerId: string,
   rows: BackupTableRows,
 ): Promise<void> {
+  // 先独占玩家行，再删改任何子表；与正常玩法写入按同一玩家行锁串行化。
+  await lockPlayerRowForUpdate(exec, playerId);
   const allSpecs = getBackupTables();
   const childSpecs = allSpecs.filter((spec) => spec.key !== 'players');
 

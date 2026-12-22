@@ -1,7 +1,9 @@
 import { ShieldAlert, Wand2 } from 'lucide-react';
-import { GM_RESOURCES, type PlayerProfile } from '@js/shared';
+import type { PlayerProfile } from '@js/shared';
 import { P5Card, P5Chip } from '../../phase5/kit';
 import { RESOURCE_META, formatCount } from './gm-utils';
+
+const PLAYER_SNAPSHOT_RESOURCES = ['copper', 'gold', 'spirit', 'stamina', 'friendship'] as const;
 
 export function GmAccountCards({ player }: { player: PlayerProfile | null }) {
   return (
@@ -26,7 +28,7 @@ export function GmAccountCards({ player }: { player: PlayerProfile | null }) {
               </span>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-              {GM_RESOURCES.map((key) => {
+              {PLAYER_SNAPSHOT_RESOURCES.map((key) => {
                 const meta = RESOURCE_META[key];
                 const Icon = meta.icon;
                 return (

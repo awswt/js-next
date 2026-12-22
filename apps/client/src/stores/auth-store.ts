@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { AuthResponseSchema } from '@js/shared';
-import type { AuthResponse, AuthUser, LoginRequest, RegisterRequest } from '@js/shared';
+import type { AuthBindRequest, AuthResponse, AuthUser, LoginRequest, RegisterRequest } from '@js/shared';
 import {
   AUTH_STORAGE_KEY,
   getStoredServerUrl,
@@ -39,6 +39,7 @@ interface AuthStoreState {
   guestLogin: () => Promise<boolean>;
   login: (input: LoginRequest) => Promise<boolean>;
   register: (input: RegisterRequest) => Promise<boolean>;
+  bindAccount: (input: AuthBindRequest) => Promise<{ ok: boolean; error?: string }>;
   logout: () => void;
   setServerUrl: (raw: string) => SetServerUrlResult;
 }
@@ -137,6 +138,19 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => {
     login: (input) => performAuth(() => authApi.login(input)),
 
     register: (input) => performAuth(() => authApi.register(input)),
+
+    bindAccount: async (input) => {
+      try {
+        const auth = await authApi.bind(input);
+        writeStorageItem(AUTH_STORAGE_KEY, JSON.stringify(auth));
+        set(sessionPatch(auth));
+        await usePlayerStore.getState().fetchState({ silent: true });
+        return { ok: true };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '账号绑定失败，请稍后重试';
+        return { ok: false, error: message };
+      }
+    },
 
     logout: () => {
       removeStorageItem(AUTH_STORAGE_KEY);

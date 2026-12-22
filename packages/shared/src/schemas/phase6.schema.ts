@@ -4,7 +4,15 @@
 import { z } from 'zod';
 import { PlayerStateResponseSchema } from './api.schema.js';
 
-export const GM_RESOURCES = ['copper', 'gold', 'spirit', 'stamina', 'friendship'] as const;
+export const GM_RESOURCES = [
+  'copper',
+  'gold',
+  'spirit',
+  'stamina',
+  'friendship',
+  'practice',
+  'divineSoul',
+] as const;
 export const GmResourceSchema = z.enum(GM_RESOURCES);
 export type GmResource = z.infer<typeof GmResourceSchema>;
 
@@ -53,6 +61,11 @@ export const BackupTableCountSchema = z.object({
   maze: z.number().int().min(0),
   yabiao: z.number().int().min(0),
   arenaClaims: z.number().int().min(0),
+  mainHeroForms: z.number().int().min(0).optional(),
+  mainHeroSkills: z.number().int().min(0).optional(),
+  mainHeroTalents: z.number().int().min(0).optional(),
+  mainHeroCurrencies: z.number().int().min(0).optional(),
+  vipClaims: z.number().int().min(0).optional(),
 });
 export type BackupTableCount = z.infer<typeof BackupTableCountSchema>;
 
@@ -81,6 +94,11 @@ export const PlayerBackupSchema = z
         maze: z.array(BackupRowSchema).max(1),
         yabiao: z.array(BackupRowSchema).max(1),
         arenaClaims: z.array(BackupRowSchema).max(1024),
+        mainHeroForms: z.array(BackupRowSchema).max(64).optional(),
+        mainHeroSkills: z.array(BackupRowSchema).max(256).optional(),
+        mainHeroTalents: z.array(BackupRowSchema).max(16).optional(),
+        mainHeroCurrencies: z.array(BackupRowSchema).max(1).optional(),
+        vipClaims: z.array(BackupRowSchema).max(4096).optional(),
       })
       .strict(),
   })

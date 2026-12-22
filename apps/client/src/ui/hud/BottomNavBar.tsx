@@ -11,6 +11,11 @@ import {
   UsersRound,
   type LucideIcon,
 } from 'lucide-react';
+import {
+  GAMEPLAY_UNLOCKS,
+  isGameplayUnlocked,
+  type GameplayFeatureKey,
+} from '@js/shared';
 import { useAuthStore } from '../../stores/auth-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useSocialStore } from '../../stores/social-store';
@@ -19,6 +24,7 @@ import { formatCompactNumber } from '../../lib/format';
 import { requestCapitalCameraReset } from '../../scenes/capital/CameraRig';
 import { ChatDrawer } from '../panels/ChatDrawer';
 import { FOCUS_RING } from '../lib/styles';
+import { GameplayIcon, type GameplayIconTone } from './GameplayIcon';
 import { formatWorldChatPreview } from './world-chat-preview';
 
 export interface BottomNavBarProps {
@@ -30,16 +36,46 @@ export interface BottomNavBarProps {
 
 interface QuickAction {
   key: 'heroes' | 'formation' | 'equipment' | 'recruit';
+  feature: GameplayFeatureKey;
   label: string;
   ariaLabel: string;
-  icon: LucideIcon;
+  fallbackIcon: LucideIcon;
+  tone: GameplayIconTone;
 }
 
 const QUICK_ACTIONS: readonly QuickAction[] = [
-  { key: 'heroes', label: '武将', ariaLabel: '打开武将殿', icon: UsersRound },
-  { key: 'formation', label: '布阵', ariaLabel: '打开排兵布阵', icon: Grid3X3 },
-  { key: 'equipment', label: '神兵', ariaLabel: '打开神兵行囊', icon: Backpack },
-  { key: 'recruit', label: '聚贤', ariaLabel: '打开聚贤馆', icon: UserPlus },
+  {
+    key: 'heroes',
+    feature: 'heroes',
+    label: '武将',
+    ariaLabel: '打开武将殿',
+    fallbackIcon: UsersRound,
+    tone: 'gold',
+  },
+  {
+    key: 'formation',
+    feature: 'formation',
+    label: '布阵',
+    ariaLabel: '打开排兵布阵',
+    fallbackIcon: Grid3X3,
+    tone: 'teal',
+  },
+  {
+    key: 'equipment',
+    feature: 'equipment',
+    label: '神兵',
+    ariaLabel: '打开神兵行囊',
+    fallbackIcon: Backpack,
+    tone: 'gold',
+  },
+  {
+    key: 'recruit',
+    feature: 'recruit',
+    label: '聚贤',
+    ariaLabel: '打开聚贤馆',
+    fallbackIcon: UserPlus,
+    tone: 'gold',
+  },
 ];
 
 const TOTAL_CAMPAIGN_STAGES = 420;
@@ -80,6 +116,8 @@ export function BottomNavBar({
   const fetchChatHistory = useSocialStore((state) => state.fetchHistory);
   const chatFetchAttemptedRef = useRef(false);
 
+  const playerLevel = snapshot?.player?.level ?? 1;
+
   useEffect(() => {
     if (!isAuthenticated) {
       chatFetchAttemptedRef.current = false;
@@ -100,16 +138,19 @@ export function BottomNavBar({
   );
   const campaignPercent = Math.round(campaignProgress * 100);
 
-  const handleQuickAction = (key: QuickAction['key']) => {
-    if (key === 'heroes') {
+  const handleQuickAction = (action: QuickAction) => {
+    if (!isGameplayUnlocked(action.feature, playerLevel)) {
+      return;
+    }
+    if (action.key === 'heroes') {
       openModal({ type: 'hero-stage' });
       return;
     }
-    if (key === 'formation') {
+    if (action.key === 'formation') {
       openModal({ type: 'campaign', initialMode: 'formation' });
       return;
     }
-    if (key === 'equipment') {
+    if (action.key === 'equipment') {
       openModal({ type: 'equipment' });
       return;
     }
@@ -164,22 +205,39 @@ export function BottomNavBar({
         className="pointer-events-auto flex shrink-0 items-end gap-1.5"
       >
         {QUICK_ACTIONS.map((action) => {
-          const Icon = action.icon;
+          const unlockLevel = GAMEPLAY_UNLOCKS[action.feature];
+          const locked = !isGameplayUnlocked(action.feature, playerLevel);
           return (
             <button
               key={action.key}
               type="button"
-              onClick={() => handleQuickAction(action.key)}
-              aria-label={action.ariaLabel}
-              title={action.ariaLabel}
+              disabled={locked}
+              aria-disabled={locked || undefined}
+              onClick={() => handleQuickAction(action)}
+              aria-label={
+                locked ? `${action.label}，需主公 Lv.${unlockLevel} 解锁` : action.ariaLabel
+              }
+              title={locked ? `${action.label}（需主公 Lv.${unlockLevel} 解锁）` : action.ariaLabel}
               data-testid={`hud-quick-action-${action.key}`}
-              className={`flex h-[56px] w-[48px] shrink-0 flex-col items-center justify-center gap-1 rounded-full bg-transparent p-0 active:opacity-75 motion-reduce:active:opacity-100 ${FOCUS_RING}`}
+              className={`flex h-[64px] w-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl bg-transparent p-0 transition-[transform,opacity] duration-150 motion-reduce:transition-none ${
+                locked
+                  ? 'cursor-not-allowed opacity-80'
+                  : 'active:scale-[0.96] motion-reduce:active:scale-100'
+              } ${FOCUS_RING}`}
             >
-              <span className="flex h-[40px] w-[40px] items-center justify-center rounded-full bg-ink-950/34 text-mist-100 shadow-[0_3px_12px_rgba(6,12,24,0.32)] backdrop-blur-md">
-                <Icon size={17} strokeWidth={1.9} aria-hidden="true" />
-              </span>
+              <GameplayIcon
+                fallbackIcon={action.fallbackIcon}
+                label={action.label}
+                size={44}
+                locked={locked}
+                unlockLevel={unlockLevel}
+                tone={action.tone}
+                className="rounded-xl"
+              />
               <span
-                className={`font-display text-[12px] font-semibold leading-none tracking-wide text-mist-100 ${HUD_LABEL_SHADOW}`}
+                className={`font-display text-[12px] font-semibold leading-none tracking-wide ${
+                  locked ? 'text-mist-400' : 'text-mist-100'
+                } ${HUD_LABEL_SHADOW}`}
               >
                 {action.label}
               </span>
@@ -247,8 +305,14 @@ export function BottomNavBar({
                 style={{ filter: 'drop-shadow(0 0 3px rgba(242,213,143,0.72))' }}
               />
             </svg>
-            <Swords size={19} strokeWidth={2.2} aria-hidden="true" />
-            <span className="mt-0.5 font-display text-[14px] font-bold leading-none tracking-wide">
+            <GameplayIcon
+              fallbackIcon={Swords}
+              label="征战"
+              size={34}
+              tone="crimson"
+              className="bg-transparent ring-0 shadow-none"
+            />
+            <span className="font-display text-[13px] font-bold leading-none tracking-wide">
               征战
             </span>
           </button>

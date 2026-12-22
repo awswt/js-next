@@ -46,6 +46,9 @@ export const players = pgTable(
     level: int64('level').notNull().default(1),
     exp: int64('exp').notNull().default(0),
     vipLevel: int64('vip_level').notNull().default(0),
+    vipGrowth: int64('vip_growth').notNull().default(0),
+    mainHeroFormId: text('main_hero_form_id').notNull().default('1001'),
+    mainHeroActiveSkillId: text('main_hero_active_skill_id').notNull().default('2189'),
     copper: int64('copper').notNull().default(0),
     gold: int64('gold').notNull().default(0),
     spirit: int64('spirit').notNull().default(0),
@@ -376,4 +379,115 @@ export const arenaClaims = pgTable(
     createdAt: int64('created_at').notNull(),
   },
   (t) => [uniqueIndex('idx_arena_claims_player_date').on(t.playerId, t.claimDate)],
+);
+
+export const cdkCodes = pgTable(
+  'cdk_codes',
+  {
+    id: text('id').primaryKey(),
+    codeHash: text('code_hash').notNull(),
+    codeMasked: text('code_masked').notNull(),
+    batchId: text('batch_id').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    enabled: boolean('enabled').notNull().default(true),
+    startsAt: int64('starts_at'),
+    expiresAt: int64('expires_at'),
+    maxRedemptions: int64('max_redemptions').notNull().default(1),
+    redeemedCount: int64('redeemed_count').notNull().default(0),
+    createdAt: int64('created_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_cdk_codes_hash').on(t.codeHash),
+    index('idx_cdk_codes_batch').on(t.batchId),
+  ],
+);
+
+export const cdkRedemptions = pgTable(
+  'cdk_redemptions',
+  {
+    id: text('id').primaryKey(),
+    codeId: text('code_id')
+      .notNull()
+      .references(() => cdkCodes.id, { onDelete: 'cascade' }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    redeemedAt: int64('redeemed_at').notNull(),
+    rewardSnapshotJson: text('reward_snapshot_json').notNull(),
+    requestId: text('request_id'),
+  },
+  (t) => [
+    uniqueIndex('idx_cdk_redemptions_code_player').on(t.codeId, t.playerId),
+    index('idx_cdk_redemptions_player_redeemed').on(t.playerId, t.redeemedAt),
+  ],
+);
+
+export const playerMainHeroForms = pgTable(
+  'player_main_hero_forms',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    formId: text('form_id').notNull(),
+    source: text('source').notNull().default('initial'),
+    unlockedAt: int64('unlocked_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_player_main_hero_forms_unique').on(t.playerId, t.formId)],
+);
+
+export const playerMainHeroSkills = pgTable(
+  'player_main_hero_skills',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    skillId: text('skill_id').notNull(),
+    source: text('source').notNull().default('initial'),
+    unlockedAt: int64('unlocked_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_player_main_hero_skills_unique').on(t.playerId, t.skillId)],
+);
+
+export const playerMainHeroTalents = pgTable(
+  'player_main_hero_talents',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    formId: text('form_id').notNull(),
+    stars: int64('stars').notNull().default(0),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_player_main_hero_talents_unique').on(t.playerId, t.formId)],
+);
+
+export const playerMainHeroCurrencies = pgTable('player_main_hero_currencies', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  practice: int64('practice').notNull().default(200),
+  divineSoul: int64('divine_soul').notNull().default(50),
+  updatedAt: int64('updated_at').notNull(),
+});
+
+export const vipClaims = pgTable(
+  'vip_claims',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    level: int64('level').notNull(),
+    kind: text('kind').notNull(),
+    claimDateKey: text('claim_date_key').notNull(),
+    claimedAt: int64('claimed_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_vip_claims_unique').on(t.playerId, t.kind, t.claimDateKey),
+    index('idx_vip_claims_player').on(t.playerId, t.claimedAt),
+  ],
 );

@@ -25,10 +25,11 @@ export interface FloatingDrawerProps {
   open: boolean;
   side: 'left' | 'right';
   title: string;
+  subtitle?: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-  width?: 320 | 340 | 360;
+  width?: 320 | 340 | 360 | 620;
   className?: string;
   bodyClassName?: string;
 }
@@ -37,6 +38,7 @@ export function FloatingDrawer({
   open,
   side,
   title,
+  subtitle,
   onClose,
   children,
   footer,
@@ -146,7 +148,7 @@ export function FloatingDrawer({
             aria-labelledby={titleId}
             tabIndex={-1}
             className={`absolute inset-y-0 flex max-h-[100dvh] min-h-0 flex-col overflow-hidden bg-[linear-gradient(160deg,rgba(18,29,48,0.88)_0%,rgba(10,17,32,0.94)_100%)] text-mist-100 shadow-2xl outline-none backdrop-blur-xl after:pointer-events-none after:absolute after:inset-y-0 after:w-px after:bg-gradient-to-b after:from-transparent after:via-gold-200/85 after:to-transparent ${edgeClass} ${className}`}
-            style={{ width, maxWidth: 'calc(100vw - 44px)' }}
+            style={{ width, maxWidth: width === 620 ? '92vw' : 'calc(100vw - 44px)' }}
             initial={reduceMotion ? false : { x: hiddenOffset, opacity: 0.65 }}
             animate={{ x: 0, opacity: 1 }}
             exit={reduceMotion ? { opacity: 1 } : { x: hiddenOffset, opacity: 0 }}
@@ -157,12 +159,17 @@ export function FloatingDrawer({
           >
             <div className="hud-safe flex h-full min-h-0 flex-col">
               <header className="relative flex shrink-0 items-center gap-3 px-4 pb-3 pt-2 after:pointer-events-none after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-gold-300/40 after:to-transparent">
-                <h2
-                  id={titleId}
-                  className="gold-text min-w-0 flex-1 truncate font-display text-[18px] font-semibold tracking-wide sm:text-[20px]"
-                >
-                  {title}
-                </h2>
+                <div className="min-w-0 flex-1">
+                  <h2
+                    id={titleId}
+                    className="gold-text truncate font-display text-[18px] font-semibold tracking-wide sm:text-[20px]"
+                  >
+                    {title}
+                  </h2>
+                  {subtitle ? (
+                    <p className="mt-0.5 truncate text-[12px] text-mist-300/90">{subtitle}</p>
+                  ) : null}
+                </div>
                 <button
                   type="button"
                   onClick={() => onClose()}

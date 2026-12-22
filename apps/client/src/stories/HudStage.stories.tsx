@@ -3,7 +3,6 @@ import { usePlayerStore } from '../stores/player-store';
 import { BottomNavBar } from '../ui/hud/BottomNavBar';
 import { GameplayMenuDock } from '../ui/hud/GameplayMenuDock';
 import { NextUnlockCard } from '../ui/hud/NextUnlockCard';
-import { QualityMenu } from '../ui/hud/QualityMenu';
 import { TopResourceBar } from '../ui/hud/TopResourceBar';
 import { ToastViewport } from '../ui/overlays/ToastViewport';
 import { midGamePlayerState, newbiePlayerState } from './fixtures/player';
@@ -30,7 +29,6 @@ function HudStagePreview() {
         <div className="relative flex h-full w-full flex-col justify-between p-1.5 sm:p-2.5">
           <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             <TopResourceBar />
-            <QualityMenu />
           </div>
 
           <div className="flex min-h-0 flex-1 items-stretch justify-between pt-1 sm:pt-1.5">

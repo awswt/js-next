@@ -4,6 +4,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import {
+  AuthBindRequestSchema,
   GuestAuthRequestSchema,
   LoginRequestSchema,
   RegisterRequestSchema,
@@ -11,7 +12,7 @@ import {
 } from '@js/shared';
 import { createNewPlayer } from '../db/seed.js';
 import { createRepositories } from '../db/repositories.js';
-import { issueAuthResponse } from '../lib/auth.js';
+import { getAuth, issueAuthResponse, requireAuth } from '../lib/auth.js';
 import { AppError, appError, parseInput } from '../lib/errors.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
 
@@ -143,5 +144,49 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
 
     const authUser: AuthUser = { id: user.id, username: user.username, isGuest: false };
     return reply.send(issueAuthResponse(ctx, authUser, playerId));
+  });
+
+  app.post('/auth/bind', { preHandler: [enforceAuthRateLimit, requireAuth(ctx)] }, async (request, reply) => {
+    const auth = getAuth(request);
+    const body = parseInput(AuthBindRequestSchema, request.body);
+    const passwordHash = await hashPassword(body.password);
+    const now = ctx.now();
+
+    const result = await ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      // 并发绑定同一游客必须串行：后到请求应看到已正式入籍并拒绝，而不是覆盖前一次绑定。
+      const user = await repos.users.findByIdForUpdate(auth.userId);
+      if (!user) throw appError('UNAUTHORIZED', '账号不存在，请重新登录');
+      if (!user.isGuest) {
+        throw appError('CONFLICT', '当前账号已是正式账号，无需重复绑定');
+      }
+
+      const existing = await repos.users.findByUsername(body.username);
+      if (existing && existing.id !== user.id) {
+        throw appError('USERNAME_TAKEN', '用户名已被占用');
+      }
+
+      const player = await repos.players.findByUserId(user.id);
+      if (!player) throw appError('UNAUTHORIZED', '账号角色数据不存在');
+
+      await repos.users.update(user.id, {
+        username: body.username,
+        passwordHash,
+        isGuest: false,
+        lastLoginAt: now,
+      });
+
+      if (body.name) {
+        await repos.players.update(player.id, {
+          name: body.name,
+          updatedAt: now,
+        });
+      }
+
+      return { userId: user.id, playerId: player.id };
+    });
+
+    const boundUser: AuthUser = { id: result.userId, username: body.username, isGuest: false };
+    return reply.send(issueAuthResponse(ctx, boundUser, result.playerId));
   });
 };

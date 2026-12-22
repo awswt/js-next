@@ -36,6 +36,7 @@ import {
 import { createRepositories } from '../db/repositories.js';
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { parseInput } from '../lib/errors.js';
+import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import {
   activateStarSpirit,
   ascendHero,
@@ -91,7 +92,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
   });
 
   /* ------------------------------ 聚贤馆 + 武将 --------------------------- */
-  app.post('/recruit', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/recruit', { preHandler: requireAuthAndUnlock(ctx, 'recruit') }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(RecruitRequestSchema, request.body);
     const now = ctx.now();
@@ -124,20 +125,21 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.get('/codex', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.get('/codex', { preHandler: requireAuthAndUnlock(ctx, 'roster') }, async (request) => {
     const auth = getAuth(request);
     const repos = createRepositories(ctx.db.db);
     return getCodex(repos, ctx.tables, auth.playerId);
   });
 
   /* ------------------------------ 装备 / 背包 ----------------------------- */
-  app.get('/equipment', { preHandler: requireAuth(ctx) }, async (request): Promise<EquipmentListResponse> => {
+  const equipGuard = requireAuthAndUnlock(ctx, 'equipment');
+  app.get('/equipment', { preHandler: equipGuard }, async (request): Promise<EquipmentListResponse> => {
     const auth = getAuth(request);
     const repos = createRepositories(ctx.db.db);
     return { instances: await listEquipmentViews(repos, ctx.tables, auth.playerId) };
   });
 
-  app.post('/equipment/equip', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/equipment/equip', { preHandler: equipGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(EquipRequestSchema, request.body);
     const now = ctx.now();
@@ -148,7 +150,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     return result;
   });
 
-  app.post('/equipment/unequip', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/equipment/unequip', { preHandler: equipGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(UnequipRequestSchema, request.body);
     const now = ctx.now();
@@ -158,7 +160,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/equipment/enhance', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/equipment/enhance', { preHandler: equipGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(EnhanceRequestSchema, request.body);
     const now = ctx.now();
@@ -168,7 +170,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/equipment/reforge', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/equipment/reforge', { preHandler: equipGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(ReforgeRequestSchema, request.body);
     const now = ctx.now();
@@ -179,7 +181,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/equipment/auto-equip', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/equipment/auto-equip', { preHandler: equipGuard }, async (request) => {
     const auth = getAuth(request);
     parseInput(AutoEquipRequestSchema, request.body ?? {});
     const now = ctx.now();
@@ -189,7 +191,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.get('/inventory', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.get('/inventory', { preHandler: equipGuard }, async (request) => {
     const auth = getAuth(request);
     const query = parseInput(InventorySortRequestSchema, request.query ?? {}) as { by?: 'QUALITY' | 'CATEGORY' | 'QUANTITY' };
     const now = ctx.now();
@@ -199,7 +201,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/inventory/sort', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/inventory/sort', { preHandler: equipGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(InventorySortRequestSchema, request.body ?? {}) as { by?: 'QUALITY' | 'CATEGORY' | 'QUANTITY' };
     const now = ctx.now();
@@ -209,7 +211,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/inventory/sell', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/inventory/sell', { preHandler: equipGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(SellRequestSchema, request.body);
     const now = ctx.now();
@@ -220,13 +222,14 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
   });
 
   /* ------------------------------ 护符 / 灵兽 / 星灵 / 科技 ---------------- */
-  app.get('/amulets', { preHandler: requireAuth(ctx) }, async (request) => {
+  const growthGuard = requireAuthAndUnlock(ctx, 'growth');
+  app.get('/amulets', { preHandler: growthGuard }, async (request) => {
     const auth = getAuth(request);
     const repos = createRepositories(ctx.db.db);
     return listAmulets(repos, auth.playerId);
   });
 
-  app.post('/amulets/equip', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/amulets/equip', { preHandler: growthGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(AmuletEquipRequestSchema, request.body);
     const now = ctx.now();
@@ -236,13 +239,13 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.get('/fairies', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.get('/fairies', { preHandler: growthGuard }, async (request) => {
     const auth = getAuth(request);
     const repos = createRepositories(ctx.db.db);
     return listFairies(repos, ctx.tables, auth.playerId);
   });
 
-  app.post('/fairies/deploy', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/fairies/deploy', { preHandler: growthGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(FairyDeployRequestSchema, request.body);
     const now = ctx.now();
@@ -252,7 +255,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/star-spirits/activate', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/star-spirits/activate', { preHandler: growthGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(StarSpiritActivateRequestSchema, request.body);
     const now = ctx.now();
@@ -262,7 +265,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/tech/:techId/research', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/tech/:techId/research', { preHandler: growthGuard }, async (request) => {
     const auth = getAuth(request);
     const params = parseInput(TechResearchParamsSchema, request.params);
     const now = ctx.now();
@@ -273,7 +276,8 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
   });
 
   /* ------------------------------ 神将榜 ---------------------------------- */
-  app.get('/arena/ranking', { preHandler: requireAuth(ctx) }, async (request) => {
+  const arenaGuard = requireAuthAndUnlock(ctx, 'arena');
+  app.get('/arena/ranking', { preHandler: arenaGuard }, async (request) => {
     const auth = getAuth(request);
     const now = ctx.now();
     return ctx.db.withTransaction(async (tx) => {
@@ -282,7 +286,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.put('/arena/defense', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.put('/arena/defense', { preHandler: arenaGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(ArenaDefenseRequestSchema, request.body);
     const now = ctx.now();
@@ -292,7 +296,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/arena/challenge', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/arena/challenge', { preHandler: arenaGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(ArenaChallengeRequestSchema, request.body);
     const now = ctx.now();
@@ -303,7 +307,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/arena/claim', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/arena/claim', { preHandler: arenaGuard }, async (request) => {
     const auth = getAuth(request);
     parseInput(ArenaClaimRequestSchema, request.body ?? {});
     const now = ctx.now();
@@ -313,14 +317,15 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.get('/arena/history', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.get('/arena/history', { preHandler: arenaGuard }, async (request) => {
     const auth = getAuth(request);
     const repos = createRepositories(ctx.db.db);
     return getArenaHistory(repos, auth.playerId);
   });
 
   /* ------------------------------ 福利 / 聊天 ----------------------------- */
-  app.get('/welfare', { preHandler: requireAuth(ctx) }, async (request) => {
+  const socialGuard = requireAuthAndUnlock(ctx, 'social');
+  app.get('/welfare', { preHandler: socialGuard }, async (request) => {
     const auth = getAuth(request);
     const now = ctx.now();
     return ctx.db.withTransaction(async (tx) => {
@@ -329,7 +334,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/welfare/claim', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/welfare/claim', { preHandler: socialGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(AchievementClaimRequestSchema, request.body);
     const now = ctx.now();
@@ -347,7 +352,8 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
   });
 
   /* ------------------------------ 秘宝迷宫 -------------------------------- */
-  app.get('/maze', { preHandler: requireAuth(ctx) }, async (request): Promise<MazeStateResponse> => {
+  const adventureGuard = requireAuthAndUnlock(ctx, 'adventure');
+  app.get('/maze', { preHandler: adventureGuard }, async (request): Promise<MazeStateResponse> => {
     const auth = getAuth(request);
     const now = ctx.now();
     const freshSeed = ctx.nextSeed();
@@ -357,7 +363,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/maze/move', { preHandler: requireAuth(ctx) }, async (request): Promise<MazeMoveResponse> => {
+  app.post('/maze/move', { preHandler: adventureGuard }, async (request): Promise<MazeMoveResponse> => {
     const auth = getAuth(request);
     const body = parseInput(MazeMoveRequestSchema, request.body);
     const now = ctx.now();
@@ -369,7 +375,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
   });
 
   /* ------------------------------ 押镖 / 劫镖 ----------------------------- */
-  app.get('/yabiao', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.get('/yabiao', { preHandler: adventureGuard }, async (request) => {
     const auth = getAuth(request);
     const now = ctx.now();
     return ctx.db.withTransaction(async (tx) => {
@@ -378,7 +384,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/yabiao/start', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/yabiao/start', { preHandler: adventureGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(YabiaoStartRequestSchema, request.body);
     const now = ctx.now();
@@ -388,7 +394,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/yabiao/claim', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/yabiao/claim', { preHandler: adventureGuard }, async (request) => {
     const auth = getAuth(request);
     parseInput(YabiaoClaimRequestSchema, request.body ?? {});
     const now = ctx.now();
@@ -398,7 +404,7 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/yabiao/raid', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/yabiao/raid', { preHandler: adventureGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(YabiaoRaidRequestSchema, request.body);
     const now = ctx.now();

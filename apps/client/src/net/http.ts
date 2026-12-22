@@ -7,13 +7,21 @@ import {
   CampaignResultResponseSchema,
   CampaignStagesResponseSchema,
   CampaignSweepResponseSchema,
+  CdkRedeemResponseSchema,
   CityEventInteractResponseSchema,
   FormationUpdateResponseSchema,
+  MainHeroFormsResponseSchema,
+  MainHeroSwitchResponseSchema,
+  MainHeroTalentUpgradeResponseSchema,
+  MainHeroTalentsResponseSchema,
   PlayerCheckinResponseSchema,
   PlayerStateResponseSchema,
   ReplayResponseSchema,
+  VipClaimResponseSchema,
+  VipMeResponseSchema,
 } from '@js/shared';
 import type {
+  AuthBindRequest,
   AuthResponse,
   BuildingCollectResponse,
   BuildingType,
@@ -22,13 +30,22 @@ import type {
   CampaignResultResponse,
   CampaignStagesResponse,
   CampaignSweepResponse,
+  CdkRedeemRequest,
+  CdkRedeemResponse,
   CityEventInteractResponse,
   FormationUpdateResponse,
   LoginRequest,
+  MainHeroFormsResponse,
+  MainHeroSwitchRequest,
+  MainHeroSwitchResponse,
+  MainHeroTalentUpgradeResponse,
+  MainHeroTalentsResponse,
   PlayerCheckinResponse,
   PlayerStateResponse,
   RegisterRequest,
   ReplayResponse,
+  VipClaimResponse,
+  VipMeResponse,
 } from '@js/shared';
 import { resolveApiUrl } from './endpoints';
 import { useUiStore } from '../stores/ui-store';
@@ -197,6 +214,77 @@ export const authApi = {
       body: input,
       schema: AuthResponseSchema,
       auth: false,
+    }),
+
+  bind: (input: AuthBindRequest): Promise<AuthResponse> =>
+    apiRequest('/auth/bind', {
+      method: 'POST',
+      body: input,
+      schema: AuthResponseSchema,
+      silentError: true,
+    }),
+};
+
+export const cdkApi = {
+  redeem: (input: CdkRedeemRequest, silentError = true): Promise<CdkRedeemResponse> =>
+    apiRequest('/cdk/redeem', {
+      method: 'POST',
+      body: input,
+      schema: CdkRedeemResponseSchema,
+      silentError,
+    }),
+};
+
+export const vipApi = {
+  getMe: (silentError = true): Promise<VipMeResponse> =>
+    apiRequest('/vip/me', {
+      schema: VipMeResponseSchema,
+      silentError,
+    }),
+
+  claimLevel: (level: number, silentError = true): Promise<VipClaimResponse> =>
+    apiRequest('/vip/claim-level', {
+      method: 'POST',
+      body: { level },
+      schema: VipClaimResponseSchema,
+      silentError,
+    }),
+
+  claimDaily: (silentError = true): Promise<VipClaimResponse> =>
+    apiRequest('/vip/claim-daily', {
+      method: 'POST',
+      schema: VipClaimResponseSchema,
+      silentError,
+    }),
+};
+
+export const mainHeroApi = {
+  getForms: (silentError = true): Promise<MainHeroFormsResponse> =>
+    apiRequest('/main-hero/forms', {
+      schema: MainHeroFormsResponseSchema,
+      silentError,
+    }),
+
+  switchForm: (input: MainHeroSwitchRequest, silentError = true): Promise<MainHeroSwitchResponse> =>
+    apiRequest('/main-hero/switch', {
+      method: 'POST',
+      body: input,
+      schema: MainHeroSwitchResponseSchema,
+      silentError,
+    }),
+
+  getTalents: (silentError = true): Promise<MainHeroTalentsResponse> =>
+    apiRequest('/main-hero/talents', {
+      schema: MainHeroTalentsResponseSchema,
+      silentError,
+    }),
+
+  upgradeTalent: (formId: string, silentError = true): Promise<MainHeroTalentUpgradeResponse> =>
+    apiRequest('/main-hero/talents/upgrade', {
+      method: 'POST',
+      body: { formId },
+      schema: MainHeroTalentUpgradeResponseSchema,
+      silentError,
     }),
 };
 

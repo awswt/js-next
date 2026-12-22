@@ -600,6 +600,9 @@ describe('Phase 2 审计回归（真实 SQLite）', () => {
     expect(recruit.nextUpgrade?.effects).toEqual([{ kind: 'RECRUIT_DISCOUNT_PCT', value: 6 }]);
 
     // 装备一把武器并强化到 +2，对比铁匠铺 Lv.1 与升级到 Lv.2 后主角攻击力与装备评分均提升
+    await env.app.context.db.withTransaction((tx) =>
+      createRepositories(tx).players.update(auth.playerId, { level: 8 }),
+    );
     const equipListRes = await call(env.app, 'GET', '/api/v1/equipment', { token: auth.token });
     expect(equipListRes.status).toBe(200);
     const instances = (equipListRes.body as { instances: Array<{ id: string; slot: string; powerScore: number }> }).instances;
@@ -665,6 +668,7 @@ describe('Phase 2 审计回归（真实 SQLite）', () => {
     const brokenDate = new Date(env.clock.now() - 3 * 24 * HOUR).toISOString().slice(0, 10);
     await env.app.context.db.withTransaction((tx) =>
       createRepositories(tx).players.update(auth.playerId, {
+        level: 12,
         checkinStreak: 6,
         lastCheckinDate: brokenDate,
       }),

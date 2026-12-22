@@ -48,6 +48,8 @@ export interface WsHub {
   broadcast(channel: WsChannel, event: string, payload: unknown): number;
   /** 在线连接数（观测/测试用）。 */
   connectionCount(): number;
+  /** 判断指定玩家当前是否处于实时 PvP 房间/对局中。 */
+  isPlayerInPvpBattle(playerId: string): boolean;
   /** 关闭全部连接并清理心跳定时器（应用关闭时调用）。 */
   close(): void;
 }
@@ -349,6 +351,10 @@ export function createWsHub(options: WsHubOptions = {}): WsHub {
 
     connectionCount(): number {
       return clients.size;
+    },
+
+    isPlayerInPvpBattle(playerId: string): boolean {
+      return pvp?.isPlayerInBattle(playerId) ?? false;
     },
 
     close(): void {

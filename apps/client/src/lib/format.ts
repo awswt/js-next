@@ -9,6 +9,7 @@ export const REWARD_TYPE_LABELS: Record<RewardType, string> = {
   PLAYER_EXP: '主公经验',
   HERO_EXP: '武将经验',
   ITEM: '道具',
+  VIP_GROWTH: '仙缘成长值',
 };
 
 const REWARD_TO_RESOURCE: Partial<Record<RewardType, ResourceKey>> = {

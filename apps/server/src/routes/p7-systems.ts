@@ -15,6 +15,7 @@ import type { DatabaseHandle } from '../db/client.js';
 import { createRepositories } from '../db/repositories.js';
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
+import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import { settlePlayerState, utcDateString } from '../services/player-state.js';
 
 const DAILY_EXPLORE_LIMIT = 10;
@@ -163,7 +164,7 @@ export const p7SystemsRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // 洞天福地 / 皇陵探宝权威探索结算（每日限 10 次 + 防越级奖励缩放）
-  app.post('/p7/dongtian-grave/explore', { preHandler: authGuard }, async (request) => {
+  app.post('/p7/dongtian-grave/explore', { preHandler: requireAuthAndUnlock(ctx, 'adventure') }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(ExploreBodySchema, request.body ?? {});
     const catalog = await loadSeedJson<DongtianGraveCatalog>(ctx.tables.dir, 'p7-dongtian-grave.json');
@@ -215,7 +216,7 @@ export const p7SystemsRoutes: FastifyPluginAsync = async (app) => {
     let rewardSpirit = 0;
     const playerState = await ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      const row = await repos.players.findById(auth.playerId);
+      const row = await repos.players.findByIdForUpdate(auth.playerId);
       if (!row) throw appError('NOT_FOUND', '玩家不存在');
       // 防越级白嫖高阶秘境满额奖励：按玩家等级动态限制有效阶梯
       const effectiveTier = Math.min(rawTier, Math.max(15, row.level + 15));

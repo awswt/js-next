@@ -53,9 +53,9 @@ describe('Batch 1 非对称主城 HUD', () => {
     expect(html).not.toContain('data-testid="more-entry-p7-pve-towers"');
   });
 
-  it('展开态使用右侧 FloatingDrawer，按历练/竞技/社交分组且不重复 HUD 直达入口', () => {
+  it('展开态使用右侧宽浮层，按历练/竞技/社交分组且移除玩家区天机阁与硬锁校验', () => {
     const html = renderToStaticMarkup(
-      createElement(GameplayMenuDock, { open: true, playerLevel: 17 }),
+      createElement(GameplayMenuDock, { open: true, playerLevel: 17, showDevGm: false }),
     );
     const drawerModals = GAMEPLAY_DRAWER_GROUPS.flatMap((group) =>
       group.entries.map((entry) => entry.modal),
@@ -64,6 +64,10 @@ describe('Batch 1 非对称主城 HUD', () => {
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');
     expect(html).toContain('仙城玩法');
+    expect(html).toContain('历练 · 竞技 · 社交');
+    expect(html).toContain('width:620px');
+    expect(html).toContain('grid-cols-3');
+    expect(html).toContain('sm:grid-cols-4');
     expect(html).toContain('data-testid="gameplay-group-experience"');
     expect(html).toContain('data-testid="gameplay-group-competition"');
     expect(html).toContain('data-testid="gameplay-group-social"');
@@ -75,25 +79,41 @@ describe('Batch 1 非对称主城 HUD', () => {
       'arena',
       'pvp',
       'social',
-      'gm',
     ]);
     expect(new Set(drawerModals).size).toBe(drawerModals.length);
+    expect(drawerModals).not.toContain('gm');
     expect(drawerModals).not.toContain('recruit');
     expect(drawerModals).not.toContain('roster');
     expect(drawerModals).not.toContain('equipment');
+    expect(html).not.toContain('天机阁');
 
     for (const group of GAMEPLAY_DRAWER_GROUPS) {
       expect(html).toContain(group.label);
       for (const entry of group.entries) {
         expect(html).toContain(`data-testid="more-entry-${entry.modal}"`);
         expect(html).toContain(entry.title);
+        expect(html).toContain('data-gameplay-fallback="true"');
       }
     }
 
-    // 17 级玩家对 18 级实时对决显示推荐等级，不再出现蚂蚁字角标。
-    expect(html).toContain('推荐等级 18 级');
+    // 17 级玩家对 18 级实时对决硬锁禁用
+    expect(html).toContain('需主公 Lv.18 解锁');
+    expect(html).toContain('aria-disabled="true"');
     expect(html).toContain('Lv.18');
     expect(html).toContain('仙缘礼册');
+  });
+
+  it('1 级玩家在底部快捷入口同样对神兵(Lv.8)与聚贤(Lv.10)施加硬锁', () => {
+    usePlayerStore.setState({
+      snapshot: makePlayerState({ level: 1 }),
+      status: 'ready',
+      error: null,
+    });
+    const html = renderToStaticMarkup(createElement(BottomNavBar));
+    expect(html).toContain('神兵，需主公 Lv.8 解锁');
+    expect(html).toContain('聚贤，需主公 Lv.10 解锁');
+    expect(html).not.toContain('/assets/ui/gameplay/');
+    expect(html.match(/data-gameplay-fallback="true"/g)?.length ?? 0).toBeGreaterThanOrEqual(5);
   });
 
   it('状态联动：toggle、旧 more 重定向、进入玩法后自动收起', () => {
@@ -191,10 +211,11 @@ describe('Batch 1 非对称主城 HUD', () => {
     const files = [
       'HudRoot.tsx',
       'BottomNavBar.tsx',
+      'GameplayIcon.tsx',
       'GameplayMenuDock.tsx',
       'TopResourceBar.tsx',
+      'ResourceInfoPopover.tsx',
       'NextUnlockCard.tsx',
-      'QualityMenu.tsx',
     ];
     for (const file of files) {
       const source = fs.readFileSync(path.join(HUD_DIR, file), 'utf8');
@@ -205,9 +226,12 @@ describe('Batch 1 非对称主城 HUD', () => {
       );
     }
 
+    const hudRootSource = fs.readFileSync(path.join(HUD_DIR, 'HudRoot.tsx'), 'utf8');
+    expect(hudRootSource).not.toContain('QualityMenu');
+
     const bottomSource = fs.readFileSync(path.join(HUD_DIR, 'BottomNavBar.tsx'), 'utf8');
     expect(bottomSource).toContain('h-[44px] w-[44px]');
-    expect(bottomSource).toContain('h-[56px] w-[48px]');
+    expect(bottomSource).toContain('h-[64px] w-[54px]');
     expect(bottomSource).toContain('h-[64px] w-[64px]');
     expect(bottomSource).toContain('hud-center-clear');
 

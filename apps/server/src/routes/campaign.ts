@@ -107,7 +107,7 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
     const response: CampaignResultResponse = await ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
       await settlePlayerState(repos, ctx.tables, auth.playerId, now);
-      const player = await repos.players.findById(auth.playerId);
+      const player = await repos.players.findByIdForUpdate(auth.playerId);
       if (!player) throw appError('NOT_FOUND', '玩家不存在');
 
       const stage = ctx.tables.stagesById.get(body.stageId);
@@ -220,7 +220,7 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
     const response: CampaignSweepResponse = await ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
       await settlePlayerState(repos, ctx.tables, auth.playerId, now);
-      const player = await repos.players.findById(auth.playerId);
+      const player = await repos.players.findByIdForUpdate(auth.playerId);
       if (!player) throw appError('NOT_FOUND', '玩家不存在');
       const stage = ctx.tables.stagesById.get(body.stageId);
       if (!stage) throw appError('NOT_FOUND', '关卡不存在');

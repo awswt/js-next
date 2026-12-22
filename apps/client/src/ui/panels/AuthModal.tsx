@@ -241,7 +241,7 @@ export function AuthModal() {
                               title: g === 'FEMALE' ? '已切换为女主形象（云策）' : '已切换为男主形象（云策）',
                             });
                           }}
-                          className={`px-2.5 py-0.5 text-[11px] font-bold transition-colors ${
+                          className={`min-h-[44px] min-w-[44px] px-3 py-1 text-xs font-bold transition-colors ${
                             active ? 'bg-gold-300 text-ink-950' : 'text-mist-200 hover:bg-white/10'
                           }`}
                         >

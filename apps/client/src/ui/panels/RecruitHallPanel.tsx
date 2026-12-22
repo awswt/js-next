@@ -99,7 +99,7 @@ export function RecruitHallPanel() {
                 setPoolId(item.id);
                 setResults(null);
               }}
-              className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+              className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-semibold transition ${
                 pool?.id === item.id
                   ? 'border-gold-300/70 bg-gold-300/20 text-gold-100'
                   : 'border-white/15 bg-white/5 text-mist-300 hover:text-mist-100'
@@ -200,7 +200,7 @@ export function RecruitHallPanel() {
                   <span className="ml-1 text-[11px] font-normal text-mist-300">{CURRENCY_LABEL[pool?.currency ?? ''] ?? pool?.currency}</span>
                 </span>
               </div>
-              <P5Button tone="normal" className="mt-1.5 w-full py-2" busy={busy === 1} disabled={busy !== null || !pool} onClick={() => void doRecruit(1)}>
+              <P5Button tone="normal" className="mt-1.5 min-h-[44px] w-full py-2" busy={busy === 1} disabled={busy !== null || !pool} onClick={() => void doRecruit(1)}>
                 单抽 · 招贤一次
               </P5Button>
             </div>
@@ -213,7 +213,7 @@ export function RecruitHallPanel() {
                   <span className="ml-1 text-[11px] font-normal text-mist-300">{CURRENCY_LABEL[pool?.currency ?? ''] ?? pool?.currency}</span>
                 </span>
               </div>
-              <P5Button tone="gold" className="mt-1.5 w-full py-2.5 text-sm" busy={busy === 10} disabled={busy !== null || !pool} onClick={() => void doRecruit(10)}>
+              <P5Button tone="gold" className="mt-1.5 min-h-[44px] w-full py-2.5 text-sm" busy={busy === 10} disabled={busy !== null || !pool} onClick={() => void doRecruit(10)}>
                 <Star size={14} aria-hidden="true" /> 十连 · 必得{qualityLabel(pool?.tenGuaranteeQuality ?? 'PURPLE')}将
               </P5Button>
             </div>

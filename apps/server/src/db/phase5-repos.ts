@@ -4,6 +4,7 @@
  */
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { DbExecutor } from './client.js';
+import { getActiveSchemaDialect } from './schema.js';
 import {
   arenaClaims,
   arenaNpcRanks,
@@ -179,6 +180,14 @@ export function createPhase5Repositories(exec: DbExecutor) {
       }
     },
     listNpcRanks: () => exec.select().from(arenaNpcRanks).orderBy(asc(arenaNpcRanks.rank)),
+    findNpcRankForUpdate: async (npcId: string) => {
+      if (getActiveSchemaDialect() === 'postgres') {
+        const pgExec = exec as unknown as { execute(query: ReturnType<typeof sql>): Promise<unknown> };
+        await pgExec.execute(sql`select 1 from ${arenaNpcRanks} where ${arenaNpcRanks.npcId} = ${npcId} for update`);
+      }
+      const rows = await exec.select().from(arenaNpcRanks).where(eq(arenaNpcRanks.npcId, npcId)).limit(1);
+      return rows[0] ?? null;
+    },
     updateNpcRank: async (npcId: string, rank: number, now: number) => {
       await exec.update(arenaNpcRanks).set({ rank, updatedAt: now }).where(eq(arenaNpcRanks.npcId, npcId));
     },

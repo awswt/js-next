@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Phase 7 WT-2 权威服务端逻辑：神器铸造/升阶/佩戴、宝石镶嵌/合成/套装激活、符文合成与装配。
  *
  * 所有资源校验、扣减与状态变更均在调用方事务内完成，前端仅提交意图。
@@ -110,13 +110,19 @@ function costToRewards(cost: P7Cost): Reward[] {
   return out;
 }
 
+/** 所有写事务的第一条查询：先独占玩家行，再读取库存、等级和耗材做业务校验。 */
+async function lockPlayerForP7Mutation(repos: Repositories, playerId: string): Promise<void> {
+  const player = await repos.players.findByIdForUpdate(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+}
+
 async function chargeP7Cost(
   repos: Repositories,
   playerId: string,
   cost: P7Cost,
   now: number,
 ): Promise<Reward[]> {
-  const player = await repos.players.findById(playerId);
+  const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
 
   if (cost.copper > player.copper) {
@@ -319,6 +325,7 @@ export async function forgeArtifact(
   const tmpl = lookup.artifactsById.get(templateId);
   if (!tmpl) throw appError('NOT_FOUND', `神器模板不存在: ${templateId}`);
 
+  await lockPlayerForP7Mutation(repos, playerId);
   const p7Repos = createP7Repositories(exec);
   const owned = await p7Repos.artifacts.listByPlayer(playerId);
   if (owned.length >= MAX_ARTIFACTS_PER_PLAYER) {
@@ -350,6 +357,7 @@ export async function upgradeArtifact(
   mode: 'LEVEL' | 'ASCEND',
   now: number,
 ): Promise<P7MutationResponse> {
+  await lockPlayerForP7Mutation(repos, playerId);
   const p7Repos = createP7Repositories(exec);
   const row = await p7Repos.artifacts.findById(playerId, artifactId);
   if (!row) throw appError('NOT_FOUND', '神器实例不存在');
@@ -429,6 +437,7 @@ export async function equipArtifact(
   artifactId: string | null,
   now: number,
 ): Promise<P7MutationResponse> {
+  await lockPlayerForP7Mutation(repos, playerId);
   await assertHeroOwned(repos, playerId, heroId);
   const p7Repos = createP7Repositories(exec);
 
@@ -467,6 +476,7 @@ export async function craftGem(
   const tmpl = lookup.gemsById.get(templateId);
   if (!tmpl) throw appError('NOT_FOUND', `宝石模板不存在: ${templateId}`);
 
+  await lockPlayerForP7Mutation(repos, playerId);
   const p7Repos = createP7Repositories(exec);
   const owned = await p7Repos.gems.listByPlayer(playerId);
   if (owned.length >= MAX_GEMS_PER_PLAYER) {
@@ -522,6 +532,7 @@ export async function socketGem(
   gemId: string | null,
   now: number,
 ): Promise<P7MutationResponse> {
+  await lockPlayerForP7Mutation(repos, playerId);
   await assertHeroOwned(repos, playerId, heroId);
   const p7Repos = createP7Repositories(exec);
 
@@ -578,6 +589,7 @@ export async function synthesizeGem(
   targetTemplateId: string | undefined,
   now: number,
 ): Promise<P7MutationResponse> {
+  await lockPlayerForP7Mutation(repos, playerId);
   const p7Repos = createP7Repositories(exec);
   const primary = await p7Repos.gems.findById(playerId, primaryGemId);
   if (!primary) throw appError('NOT_FOUND', '主宝石不存在');
@@ -698,6 +710,7 @@ export async function activateGemSuit(
   suitId: string | null,
   now: number,
 ): Promise<P7MutationResponse> {
+  await lockPlayerForP7Mutation(repos, playerId);
   await assertHeroOwned(repos, playerId, heroId);
   const p7Repos = createP7Repositories(exec);
 
@@ -743,6 +756,7 @@ export async function craftRune(
   const tmpl = lookup.runesByTypeRank.get(`${runeType}:1`);
   if (!tmpl) throw appError('NOT_FOUND', `符文类型不存在: ${runeType}`);
 
+  await lockPlayerForP7Mutation(repos, playerId);
   const p7Repos = createP7Repositories(exec);
   const owned = await p7Repos.runes.listByPlayer(playerId);
   if (owned.length >= MAX_RUNES_PER_PLAYER) {
@@ -775,6 +789,7 @@ export async function synthesizeRune(
   materialRuneIds: readonly string[],
   now: number,
 ): Promise<P7MutationResponse> {
+  await lockPlayerForP7Mutation(repos, playerId);
   const p7Repos = createP7Repositories(exec);
   const primary = await p7Repos.runes.findById(playerId, primaryRuneId);
   if (!primary) throw appError('NOT_FOUND', '主符文不存在');
@@ -827,6 +842,7 @@ export async function equipRune(
   runeId: string | null,
   now: number,
 ): Promise<P7MutationResponse> {
+  await lockPlayerForP7Mutation(repos, playerId);
   await assertHeroOwned(repos, playerId, heroId);
   const p7Repos = createP7Repositories(exec);
 

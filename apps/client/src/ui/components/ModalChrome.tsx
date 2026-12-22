@@ -16,7 +16,7 @@ export function ModalCloseButton({
       onClick={() => onClick()}
       aria-label={label}
       title={label}
-      className={`pointer-events-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-gold-300/45 bg-ink-900/80 text-gold-200 transition-[transform,background-color,border-color] duration-150 hover:border-gold-300/85 hover:bg-ink-800/90 active:scale-95 sm:h-7 sm:w-7 ${FOCUS_RING}`}
+      className={`pointer-events-auto inline-flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-md border border-gold-300/45 bg-ink-900/80 text-gold-200 transition-[transform,background-color,border-color] duration-150 hover:border-gold-300/85 hover:bg-ink-800/90 active:scale-95 ${FOCUS_RING}`}
     >
       <X size={13} strokeWidth={2.4} aria-hidden="true" />
     </button>
@@ -40,7 +40,7 @@ export function ModalHeader({
   onClose,
 }: ModalHeaderProps) {
   return (
-    <header className="relative flex shrink-0 items-center gap-2 border-b border-gold-300/18 px-3 py-2 sm:gap-2.5 sm:px-4 sm:py-2.5">
+    <header className="relative flex shrink-0 items-center gap-2 border-b border-gold-300/18 px-3 py-1 sm:gap-2.5 sm:px-4">
       {icon ? (
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gold-300/40 bg-gold-400/12 text-gold-200 shadow-[inset_0_1px_0_rgba(255,248,230,0.18)] sm:h-8 sm:w-8">
           {icon}
