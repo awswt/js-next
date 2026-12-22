@@ -68,6 +68,13 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
   playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
   vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+  wp7PlayerCurrencies = bind(sqliteSchema.wp7PlayerCurrencies, pgSchema.wp7PlayerCurrencies);
+  wp7ShopPurchases = bind(sqliteSchema.wp7ShopPurchases, pgSchema.wp7ShopPurchases);
+  wp7DailyCounters = bind(sqliteSchema.wp7DailyCounters, pgSchema.wp7DailyCounters);
+  wp7MysteryShopState = bind(sqliteSchema.wp7MysteryShopState, pgSchema.wp7MysteryShopState);
+  wp7Buyback = bind(sqliteSchema.wp7Buyback, pgSchema.wp7Buyback);
+  wp7GodCollects = bind(sqliteSchema.wp7GodCollects, pgSchema.wp7GodCollects);
+  wp7Depot = bind(sqliteSchema.wp7Depot, pgSchema.wp7Depot);
 }
 
 /**
@@ -105,3 +112,10 @@ export let playerMainHeroSkills: typeof sqliteSchema.playerMainHeroSkills = bind
 export let playerMainHeroTalents: typeof sqliteSchema.playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
 export let playerMainHeroCurrencies: typeof sqliteSchema.playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
 export let vipClaims: typeof sqliteSchema.vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+export let wp7PlayerCurrencies: typeof sqliteSchema.wp7PlayerCurrencies = bind(sqliteSchema.wp7PlayerCurrencies, pgSchema.wp7PlayerCurrencies);
+export let wp7ShopPurchases: typeof sqliteSchema.wp7ShopPurchases = bind(sqliteSchema.wp7ShopPurchases, pgSchema.wp7ShopPurchases);
+export let wp7DailyCounters: typeof sqliteSchema.wp7DailyCounters = bind(sqliteSchema.wp7DailyCounters, pgSchema.wp7DailyCounters);
+export let wp7MysteryShopState: typeof sqliteSchema.wp7MysteryShopState = bind(sqliteSchema.wp7MysteryShopState, pgSchema.wp7MysteryShopState);
+export let wp7Buyback: typeof sqliteSchema.wp7Buyback = bind(sqliteSchema.wp7Buyback, pgSchema.wp7Buyback);
+export let wp7GodCollects: typeof sqliteSchema.wp7GodCollects = bind(sqliteSchema.wp7GodCollects, pgSchema.wp7GodCollects);
+export let wp7Depot: typeof sqliteSchema.wp7Depot = bind(sqliteSchema.wp7Depot, pgSchema.wp7Depot);

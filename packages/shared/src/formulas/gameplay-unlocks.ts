@@ -18,6 +18,7 @@ export const GAMEPLAY_FEATURE_KEYS = [
   'pvp',
   'artifact-gem',
   'p7-pve-towers',
+  'shop',
 ] as const;
 
 export type GameplayFeatureKey = (typeof GAMEPLAY_FEATURE_KEYS)[number];
@@ -28,6 +29,7 @@ export const GAMEPLAY_UNLOCKS: Readonly<Record<GameplayFeatureKey, number>> = Ob
   formation: 1,
   'artifact-gem': 1,
   'p7-pve-towers': 1,
+  shop: 1,
   roster: 3,
   growth: 4,
   adventure: 5,
@@ -52,6 +54,7 @@ export const GAMEPLAY_FEATURE_LABELS: Readonly<Record<GameplayFeatureKey, string
   pvp: '实时对决',
   'artifact-gem': '神器符石',
   'p7-pve-towers': '通天降魔',
+  shop: '坊市',
 });
 
 export function getGameplayUnlockLevel(feature: GameplayFeatureKey): number {

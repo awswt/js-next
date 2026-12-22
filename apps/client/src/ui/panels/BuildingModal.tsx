@@ -44,6 +44,7 @@ const BUILDING_EFFECT_META: Record<
 
 const BUILDING_SHORTCUT: Partial<Record<BuildingType, { label: string; modal: ModalInput }>> = {
   BARRACKS: { label: '前往武将', modal: { type: 'roster' } },
+  BANK: { label: '前往坊市', modal: { type: 'shop', initialTab: 'workshop' } },
   FORGE: { label: '前往锻造', modal: { type: 'equipment' } },
   RECRUIT_HALL: { label: '前往招贤', modal: { type: 'recruit' } },
 };

@@ -5,6 +5,8 @@
 import { randomUUID } from 'node:crypto';
 import {
   QUALITIES,
+  WP7_BUYBACK_WINDOW_MS,
+  calcBuybackPrice,
   findAmuletRow,
   findFairyRow,
   findRecruitPool,
@@ -697,6 +699,8 @@ export async function sellFromInventory(repos: Repositories, tables: LoadedTable
   const cfg = tables.gameConfig.equipment;
   let copperGained = 0;
   let quantitySold = 1;
+  let soldItemId = body.targetId;
+  let soldBasePrice = 0;
   if (body.kind === 'ITEM') {
     const row = await repos.inventory.findByPlayerItem(playerId, body.targetId, 0);
     if (!row || row.quantity <= 0) throw appError('NOT_FOUND', '背包中没有该道具', { itemId: body.targetId });
@@ -707,6 +711,8 @@ export async function sellFromInventory(repos: Repositories, tables: LoadedTable
     if (qty > row.quantity) throw appError('VALIDATION_ERROR', `出售数量超过持有数量（持有 ${row.quantity}）`, { available: row.quantity });
     copperGained = Math.max(1, Math.floor((item.basePrice * cfg.sellRatePct) / 100)) * qty;
     quantitySold = qty;
+    soldItemId = body.targetId;
+    soldBasePrice = item.basePrice;
     if (row.quantity - qty <= 0) await repos.p5.growth.deleteInventoryRow(playerId, row.id);
     else await repos.p5.growth.updateInventoryQuantity(playerId, row.id, row.quantity - qty, now);
   } else {
@@ -718,9 +724,25 @@ export async function sellFromInventory(repos: Repositories, tables: LoadedTable
     const factor = 1 + (item.enhanceGrowthPct / 100) * row.enhanceLevel;
     copperGained = Math.max(1, Math.floor((item.basePrice * factor * cfg.sellRatePct) / 100));
     quantitySold = 1;
+    soldItemId = row.itemId;
+    soldBasePrice = item.basePrice;
     await repos.p5.equipment.remove(playerId, row.id);
   }
   await applyRewards(repos, tables, playerId, [{ type: 'COPPER', amount: copperGained }], now);
+  // WP7 回购：出售给坊市的道具/装备登记折价回购窗口（卖出返 40%，24 小时内可按原价 60% 回购）。
+  if (soldBasePrice > 0) {
+    await repos.wp7.buyback.insert({
+      id: randomUUID(),
+      playerId,
+      itemId: soldItemId,
+      quantity: quantitySold,
+      paidCopper: copperGained,
+      backPrice: calcBuybackPrice(soldBasePrice, quantitySold),
+      soldAt: now,
+      expiresAt: now + WP7_BUYBACK_WINDOW_MS,
+      boughtBackAt: null,
+    });
+  }
   const stateAfter = await settle(repos, tables, playerId, now);
   const [invRows, equipment] = await Promise.all([repos.inventory.listByPlayer(playerId), listEquipmentViews(repos, tables, playerId)]);
   const items: InventoryItemState[] = invRows.map((row) => ({ id: row.id, itemId: row.itemId, quantity: row.quantity, enhanceLevel: row.enhanceLevel, extraStats: parseEquipmentJson(row.extraStatsJson) }));

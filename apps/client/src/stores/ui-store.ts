@@ -51,6 +51,8 @@ export type WsStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'd
 
 export type PlayerHubTab = 'account' | 'audio-video' | 'cdk' | 'vip';
 
+export type ShopModalTab = 'market' | 'mystery' | 'exchange' | 'diamond' | 'vip' | 'workshop' | 'back';
+
 export type ModalEntry =
   | { id: string; type: 'auth' }
   | { id: string; type: 'player-hub'; initialTab?: PlayerHubTab }
@@ -74,6 +76,7 @@ export type ModalEntry =
   | { id: string; type: 'adventure' }
   | { id: string; type: 'artifact-gem' }
   | { id: string; type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
+  | { id: string; type: 'shop'; initialTab?: ShopModalTab }
   | { id: string; type: 'gm' }
   | { id: string; type: 'soon'; title: string; detail?: string };
 
@@ -100,6 +103,7 @@ export type ModalInput =
   | { type: 'adventure' }
   | { type: 'artifact-gem' }
   | { type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
+  | { type: 'shop'; initialTab?: ShopModalTab }
   | { type: 'more' }
   | { type: 'gm' }
   | { type: 'soon'; title: string; detail?: string };
@@ -212,6 +216,7 @@ const MODAL_TO_GAMEPLAY_FEATURE: Partial<Record<ModalInput['type'], GameplayFeat
   pvp: 'pvp',
   'artifact-gem': 'artifact-gem',
   'p7-pve-towers': 'p7-pve-towers',
+  shop: 'shop',
 };
 
 const initialPersisted = loadPersistedUi();

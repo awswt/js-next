@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { X } from 'lucide-react';
+import { Store, X } from 'lucide-react';
 import type { ResourceKey } from '@js/shared';
 import { formatNumber } from '../../lib/format';
+import { useUiStore } from '../../stores/ui-store';
 import { RESOURCE_GUIDE } from '../lib/resource-guide';
 import { RESOURCE_ICONS, RESOURCE_TONES } from '../lib/resource-visuals';
 import { FOCUS_RING } from '../lib/styles';
@@ -26,6 +27,7 @@ export function ResourceInfoPopover({
   const guide = RESOURCE_GUIDE[resourceKey];
   const Icon = RESOURCE_ICONS[resourceKey];
   const tone = RESOURCE_TONES[resourceKey];
+  const openModal = useUiStore((state) => state.openModal);
 
   const displayValue = syncing
     ? '同步中…'
@@ -112,6 +114,22 @@ export function ResourceInfoPopover({
           </div>
         </div>
       ) : null}
+
+      <button
+        type="button"
+        onClick={() => {
+          onClose();
+          openModal({
+            type: 'shop',
+            initialTab: resourceKey === 'copper' || resourceKey === 'gold' ? 'workshop' : 'market',
+          });
+        }}
+        data-testid="resource-shop-shortcut"
+        className={`mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-gold-300/40 bg-gold-400/12 px-3 text-[12px] font-bold text-gold-200 transition-colors hover:bg-gold-400/20 active:scale-[0.99] ${FOCUS_RING}`}
+      >
+        <Store size={14} aria-hidden="true" />
+        {resourceKey === 'copper' || resourceKey === 'gold' ? '前往坊市 · 招财 / 兑换' : '前往坊市'}
+      </button>
     </motion.div>
   );
 }
