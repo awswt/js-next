@@ -54,6 +54,8 @@ import {
 import { appError, parseStoredJson } from '../lib/errors.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
+import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
+import type { Wp9ModifierSet } from '../domain/wp9-modifiers.js';
 import { z } from 'zod';
 
 export const MS_PER_DAY = 86_400_000;
@@ -148,6 +150,7 @@ export function computeRoster(
   fairyId: string | null = null,
   p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>,
   mainHeroTalentBonuses?: MainHeroTalentBonus,
+  wp9Modifiers?: Wp9ModifierSet,
 ): ComputedPlayerRoster {
   const mods = buildPlayerModifierSet(tables, buildingRows, techSpirit);
   if (p7BonusesByHeroId && p7BonusesByHeroId.size > 0) {
@@ -155,6 +158,9 @@ export function computeRoster(
   }
   if (mainHeroTalentBonuses) {
     mods.mainHeroTalentBonuses = mainHeroTalentBonuses;
+  }
+  if (wp9Modifiers) {
+    mods.wp9 = wp9Modifiers;
   }
   // 灵兽助战光环：已契约出战的灵兽为全队每名武将提供固定属性加成
   if (fairyId) {
@@ -439,12 +445,13 @@ export async function settlePlayerState(
     events = await repos.events.listByPlayer(playerId);
   }
 
-  // 4) 武将属性与战力（叠加 P7 神器/宝石/套装/符文聚合加成 + WP7 主角四形态天赋加成）
-  const [heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses] = await Promise.all([
+  // 4) 武将属性与战力（P7 神器 + WP7 主角天赋 + WP9 羁绊/官职/天赋/聚魂/练功房）
+  const [heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, wp9Modifiers] = await Promise.all([
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
     loadP7HeroBonusesMap(repos, tables.dir, playerId),
     loadMainHeroTalentBonuses(repos, playerId),
+    loadWp9ModifierSet(repos, tables, playerId),
   ]);
   const roster = computeRoster(
     tables,
@@ -455,6 +462,7 @@ export async function settlePlayerState(
     player.fairyId ?? null,
     p7BonusesByHeroId,
     mainHeroTalentBonuses,
+    wp9Modifiers,
   );
   if (roster.combatPower !== player.combatPower) patch.combatPower = roster.combatPower;
 

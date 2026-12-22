@@ -8,6 +8,7 @@ import { phase5Api } from '../../net/phase5-api';
 import { formatNumber, formatRewards } from '../../lib/format';
 import { getHeroPortraitUrlForTier, getHeroAvatarUrl } from '../../assets/hero-visuals';
 import { P5Button, P5Chip, P5Loading, P5Shell, qualityLabel, qualityTone } from '../phase5/kit';
+import { Wp9SoulPanel } from './wp9/Wp9SoulPanel';
 
 interface RecruitPool {
   id: string;
@@ -36,6 +37,7 @@ export function RecruitHallPanel() {
   const [results, setResults] = useState<RecruitResult[] | null>(null);
   const [lastCost, setLastCost] = useState<Reward[]>([]);
   const [pity, setPity] = useState<number | null>(null);
+  const [mode, setMode] = useState<'recruit' | 'soul'>('recruit');
 
   useEffect(() => {
     let cancelled = false;
@@ -111,7 +113,35 @@ export function RecruitHallPanel() {
         </div>
       }
     >
-      {!catalog ? (
+      <div className="flex h-full min-h-0 flex-col gap-2">
+        <div className="flex shrink-0 gap-1.5" role="tablist" aria-label="聚贤馆玩法">
+          {(
+            [
+              ['recruit', '聚贤招募'],
+              ['soul', '聚魂炼魂'],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={mode === key}
+              data-testid={`recruit-mode-${key}`}
+              onClick={() => setMode(key)}
+              className={`min-h-[44px] rounded-xl border px-3 text-[12px] font-semibold ${
+                mode === key
+                  ? 'border-gold-300/60 bg-gold-300/20 text-gold-100'
+                  : 'border-white/10 bg-ink-950/35 text-mist-300'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="min-h-0 flex-1 overflow-hidden">
+      {mode === 'soul' ? (
+        <Wp9SoulPanel />
+      ) : !catalog ? (
         <P5Loading label="正在推开聚贤馆大门…" />
       ) : (
         <div className="mx-auto flex h-full max-w-6xl flex-row gap-3 overflow-hidden">
@@ -224,6 +254,8 @@ export function RecruitHallPanel() {
           </div>
         </div>
       )}
+        </div>
+      </div>
     </P5Shell>
   );
 }

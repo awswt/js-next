@@ -5,6 +5,7 @@ import {
   Crown,
   Gift,
   Link2,
+  Landmark,
   LogOut,
   Save,
   Server,
@@ -533,6 +534,24 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
                 登录账号：{user?.username ?? '—'}
               </p>
             </section>
+
+            <button
+              type="button"
+              data-testid="wp9-hub-entry"
+              onClick={() => openModal({ type: 'wp9-hub' })}
+              className={`flex w-full items-center justify-between gap-2 rounded-2xl border border-gold-300/30 bg-gold-300/10 p-3 text-left transition-colors hover:bg-gold-300/15 ${FOCUS_RING}`}
+            >
+              <span className="flex items-center gap-2">
+                <Landmark size={17} aria-hidden="true" className="text-gold-200" />
+                <span>
+                  <span className="block text-[13px] font-semibold text-gold-100">府邸养成</span>
+                  <span className="mt-0.5 block text-[11px] text-mist-300">
+                    官职俸禄 · 门派宝库 · 冥想巡查 · 橙将任务
+                  </span>
+                </span>
+              </span>
+              <span className="text-[11px] font-semibold text-gold-200">进入 ›</span>
+            </button>
 
             {user?.isGuest ? (
               <section

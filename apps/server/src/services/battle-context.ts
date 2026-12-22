@@ -19,6 +19,8 @@ import type {
 import { createBattleUnitSnapshot } from '../domain/battle-units.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
+import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
+import type { Wp9ModifierSet } from '../domain/wp9-modifiers.js';
 import {
   computeRoster,
   type ComputedPlayerRoster,
@@ -45,6 +47,7 @@ export function buildPlayerBattleContext(
   p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>,
   mainHeroSelection?: { formId: string; activeSkillId: string },
   mainHeroTalentBonuses?: MainHeroTalentBonus,
+  wp9Modifiers?: Wp9ModifierSet,
 ): PlayerBattleContext {
   const roster = computeRoster(
     tables,
@@ -55,6 +58,7 @@ export function buildPlayerBattleContext(
     fairyId,
     p7BonusesByHeroId,
     mainHeroTalentBonuses,
+    wp9Modifiers,
   );
   const heroRowById = new Map(heroRows.map((row) => [row.id, row]));
   const units: BattleUnitSnapshot[] = [];
@@ -115,13 +119,14 @@ export async function loadPlayerBattleContext(
   techSpirit: TechSpiritState,
   options: { fairyId?: string | null; formationRowOverride?: PlayerFormationRow | null } = {},
 ): Promise<PlayerBattleContext> {
-  const [player, buildings, heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses] = await Promise.all([
+  const [player, buildings, heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, wp9Modifiers] = await Promise.all([
     repos.players.findById(playerId),
     repos.buildings.listByPlayer(playerId),
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
     loadP7HeroBonusesMap(repos, tables.dir, playerId),
     loadMainHeroTalentBonuses(repos, playerId),
+    loadWp9ModifierSet(repos, tables, playerId),
   ]);
   const effectiveFormation = options.formationRowOverride !== undefined ? options.formationRowOverride : formationRow;
   const mainHeroSelection = player
@@ -137,5 +142,6 @@ export async function loadPlayerBattleContext(
     p7BonusesByHeroId,
     mainHeroSelection,
     mainHeroTalentBonuses,
+    wp9Modifiers,
   );
 }

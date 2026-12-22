@@ -24,6 +24,7 @@ import {
 import type { LoadedTables } from '../config/table-loader.js';
 import type { PlayerBuildingRow, PlayerHeroRow, PlayerTechSpiritRow } from '../db/schema.js';
 import { parseStoredJson } from '../lib/errors.js';
+import type { Wp9ModifierSet } from './wp9-modifiers.js';
 
 export interface TechSpiritState {
   techLevels: Record<string, number>;
@@ -211,6 +212,8 @@ export interface PlayerModifierSet {
   p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>;
   /** Phase 9 WP7 (P1-b) 主角四形态天赋累计加成（仅作用于主角） */
   mainHeroTalentBonuses?: MainHeroTalentBonus;
+  /** Phase 9 WP9 羁绊/声望官职/天赋突破/聚魂/练功房聚合加成 */
+  wp9?: Wp9ModifierSet;
 }
 
 export function buildPlayerModifierSet(
@@ -309,19 +312,33 @@ export function computeHeroStatsForRow(
     teamBonuses?: StatBonus[];
     p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>;
     mainHeroTalentBonuses?: MainHeroTalentBonus;
+    wp9?: Wp9ModifierSet;
   },
 ): ComputedStats {
   const hero = tables.heroesById.get(heroRow.templateId);
   if (!hero) throw new Error(`玩家武将 ${heroRow.id} 引用了不存在的配置模板 ${heroRow.templateId}`);
   const equipEnhancePct = mods.buildingEffects?.equipEnhancePct ?? 0;
   const p7Bonus = mods.p7BonusesByHeroId?.get(heroRow.id);
+  const wp9HeroBonus = mods.wp9?.heroBonuses.get(heroRow.id);
   const equipmentBonuses: StatBonus[] = [
     ...collectHeroEquipmentBonuses(heroRow, tables, equipEnhancePct),
     ...collectStarSpiritBonuses(heroRow, tables, mods.techSpirit.starSpiritNodes),
     ...(mods.teamBonuses ?? []),
     ...(p7Bonus?.flatBonuses ?? []),
+    ...(mods.wp9?.globalFlat ?? []),
+    ...(wp9HeroBonus?.flat ?? []),
   ];
   let percentage: PercentageModifiers = { ...mods.percentage };
+  const addPercentage = (source: PercentageModifiers | undefined): void => {
+    if (!source) return;
+    const target = percentage as Record<keyof PercentageModifiers, number | undefined>;
+    for (const [key, value] of Object.entries(source) as Array<
+      [keyof PercentageModifiers, number | undefined]
+    >) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value === 0) continue;
+      target[key] = (target[key] ?? 0) + value;
+    }
+  };
   if (heroRow.amuletId) {
     const amulet = tables.gameConfig.amulets.list.find((row) => row.id === heroRow.amuletId);
     if (amulet) {
@@ -343,6 +360,8 @@ export function computeHeroStatsForRow(
     if (tb.critRateBonus > 0) percentage.critRateBonus = (percentage.critRateBonus ?? 0) + tb.critRateBonus;
     if (tb.spdFlat > 0) equipmentBonuses.push({ stat: 'SPEED', value: tb.spdFlat });
   }
+  addPercentage(mods.wp9?.globalPercentage);
+  addPercentage(wp9HeroBonus?.percentage);
   return computeHeroStats({
     hero,
     level: Math.max(1, Math.floor(heroRow.level)),
