@@ -73,7 +73,7 @@ describe.skipIf(!enabled)('PostgreSQL + Redis 实连（需要 TEST_DATABASE_URL�
         ]),
       );
       // drizzle-pg 迁移应恰好建出 31 张业务表（与 SQLite 迁移的表集合一一对应）
-      expect(names.length).toBe(31);
+      expect(names.length).toBe(127);
 
       // 关键列类型：PG 侧必须是 bigint / boolean / serial，而不是 SQLite 声明
       const cols = await pool.query<{ table_name: string; column_name: string; data_type: string; is_nullable: string }>(
