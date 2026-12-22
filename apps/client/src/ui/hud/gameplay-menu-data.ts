@@ -39,6 +39,8 @@ export interface MoreMenuEntry {
   fallbackIcon: LucideIcon;
   /** 保留 icon 别名兼容旧引用 */
   icon: LucideIcon;
+  /** P9.5 WP5 复用的原版底座升级图标（/assets/ui/gameplay/*.webp，256/原尺寸 RGBA WebP） */
+  iconAsset?: string;
   /** 分组统一光效色系 */
   tone: GameplayIconTone;
 }
@@ -52,6 +54,7 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     unlockLevel: GAMEPLAY_UNLOCKS.recruit,
     fallbackIcon: Sparkles,
     icon: Sparkles,
+    iconAsset: '/assets/ui/gameplay/recruit.webp',
     tone: 'gold',
   },
   {
@@ -62,6 +65,7 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     unlockLevel: GAMEPLAY_UNLOCKS.roster,
     fallbackIcon: BookOpen,
     icon: BookOpen,
+    iconAsset: '/assets/ui/gameplay/roster.webp',
     tone: 'gold',
   },
   {
@@ -72,6 +76,7 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     unlockLevel: GAMEPLAY_UNLOCKS.equipment,
     fallbackIcon: Backpack,
     icon: Backpack,
+    iconAsset: '/assets/ui/gameplay/equipment.webp',
     tone: 'gold',
   },
   {
@@ -82,6 +87,7 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     unlockLevel: GAMEPLAY_UNLOCKS.growth,
     fallbackIcon: BookMarked,
     icon: BookMarked,
+    iconAsset: '/assets/ui/gameplay/growth.webp',
     tone: 'teal',
   },
   {
@@ -92,6 +98,7 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     unlockLevel: GAMEPLAY_UNLOCKS['artifact-gem'],
     fallbackIcon: Crown,
     icon: Crown,
+    iconAsset: '/assets/ui/gameplay/artifact-gem.webp',
     tone: 'teal',
   },
   {
@@ -102,6 +109,7 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     unlockLevel: GAMEPLAY_UNLOCKS['p7-pve-towers'],
     fallbackIcon: Flame,
     icon: Flame,
+    iconAsset: '/assets/ui/gameplay/p7-pve-towers.webp',
     tone: 'teal',
   },
   {
@@ -112,6 +120,7 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     unlockLevel: GAMEPLAY_UNLOCKS.adventure,
     fallbackIcon: Compass,
     icon: Compass,
+    iconAsset: '/assets/ui/gameplay/adventure.webp',
     tone: 'teal',
   },
   {
@@ -122,6 +131,7 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     unlockLevel: GAMEPLAY_UNLOCKS.arena,
     fallbackIcon: Swords,
     icon: Swords,
+    iconAsset: '/assets/ui/gameplay/arena.webp',
     tone: 'crimson',
   },
   {
@@ -132,6 +142,7 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     unlockLevel: GAMEPLAY_UNLOCKS.pvp,
     fallbackIcon: Wifi,
     icon: Wifi,
+    iconAsset: '/assets/ui/gameplay/pvp.webp',
     tone: 'crimson',
   },
   {
@@ -142,6 +153,7 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     unlockLevel: GAMEPLAY_UNLOCKS.social,
     fallbackIcon: UsersRound,
     icon: UsersRound,
+    iconAsset: '/assets/ui/gameplay/social.webp',
     tone: 'gold',
   },
   {

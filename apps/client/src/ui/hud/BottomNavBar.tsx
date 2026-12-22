@@ -25,6 +25,7 @@ import { requestCapitalCameraReset } from '../../scenes/capital/CameraRig';
 import { ChatDrawer } from '../panels/ChatDrawer';
 import { FOCUS_RING } from '../lib/styles';
 import { GameplayIcon, type GameplayIconTone } from './GameplayIcon';
+import { resolveAssetUrl } from '../../net/endpoints';
 import { formatWorldChatPreview } from './world-chat-preview';
 
 export interface BottomNavBarProps {
@@ -39,6 +40,7 @@ interface QuickAction {
   feature: GameplayFeatureKey;
   label: string;
   ariaLabel: string;
+  asset: string;
   fallbackIcon: LucideIcon;
   tone: GameplayIconTone;
 }
@@ -49,6 +51,7 @@ const QUICK_ACTIONS: readonly QuickAction[] = [
     feature: 'heroes',
     label: '武将',
     ariaLabel: '打开武将殿',
+    asset: '/assets/ui/gameplay/roster.webp',
     fallbackIcon: UsersRound,
     tone: 'gold',
   },
@@ -57,6 +60,7 @@ const QUICK_ACTIONS: readonly QuickAction[] = [
     feature: 'formation',
     label: '布阵',
     ariaLabel: '打开排兵布阵',
+    asset: '/assets/ui/gameplay/formation.webp',
     fallbackIcon: Grid3X3,
     tone: 'teal',
   },
@@ -65,6 +69,7 @@ const QUICK_ACTIONS: readonly QuickAction[] = [
     feature: 'equipment',
     label: '神兵',
     ariaLabel: '打开神兵行囊',
+    asset: '/assets/ui/gameplay/equipment.webp',
     fallbackIcon: Backpack,
     tone: 'gold',
   },
@@ -73,6 +78,7 @@ const QUICK_ACTIONS: readonly QuickAction[] = [
     feature: 'recruit',
     label: '聚贤',
     ariaLabel: '打开聚贤馆',
+    asset: '/assets/ui/gameplay/recruit.webp',
     fallbackIcon: UserPlus,
     tone: 'gold',
   },
@@ -226,6 +232,7 @@ export function BottomNavBar({
               } ${FOCUS_RING}`}
             >
               <GameplayIcon
+                asset={resolveAssetUrl(action.asset)}
                 fallbackIcon={action.fallbackIcon}
                 label={action.label}
                 size={44}
@@ -306,6 +313,7 @@ export function BottomNavBar({
               />
             </svg>
             <GameplayIcon
+              asset={resolveAssetUrl('/assets/ui/gameplay/campaign.webp')}
               fallbackIcon={Swords}
               label="征战"
               size={34}

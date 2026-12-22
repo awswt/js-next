@@ -1,0 +1,1351 @@
+{
+  "schema": "p9.5-ui-icons.v1",
+  "coordinate": "原版解包 PNG → promptOptimizer MCP image2image-general-optimize → ComfyUI 127.0.0.1:8188 Krea2 Turbo Ref-Edit → 原尺寸 RGBA WebP",
+  "icons": {
+    "growth": {
+      "id": "growth",
+      "group": "gameplay",
+      "name": "星灵科技",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_xingling_normal",
+        "file": "textures/ui_main/icon_xingling_normal.png",
+        "size": [
+          74,
+          74
+        ],
+        "sha256": "b3a7da848237183102f5f295aa5e77789b4b27a6b709d34635db5204a829257f"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "f69ea617-2790-42bf-ae10-bd77ea5cf0be",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》玩法入口图标「星灵科技」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风手游玩法入口徽章图标：保留原版图标主体造型与核心辨识度，升级为精致鎏金金属、温润玉石与克制灵光质感，边缘锐利、光影立体、细节考究。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "以参考图中的《将神》玩法入口图标「星灵科技」为底图进行高清重绘升级：严格保留原图标主体造型、轮廓比例、朝向角度与核心配色方案，不改变主体语义，不新增或拼贴任何无关物体与杂项；将原图材质替换为现代新国风手游玩法入口徽章质感，升级为精致鎏金金属、温润玉石与克制灵光的表面光泽，边缘锐利、光影立体、层次分明、细节考究，整体为超高精度手绘半厚涂效果。执行删除操作：彻底去除原图中烘焙的中文文字、数字、标签、水印、边框与相框，文字区域依据主体结构自然补全，不残留任何文字残影。构图保持主体居中完整、四周留有干净余量，背景保持纯黑简洁（便于后续抠透明底），光影与材质过渡自然统一，与原图造型身份保持连续。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "53477cc9-2d1e-4c12-8018-f7af64b36008",
+        "seed": 950454
+      },
+      "output": {
+        "file": "gameplay/growth.webp",
+        "published": "apps/client/public/assets/ui/gameplay/growth.webp",
+        "staged": "art/p9_ui_icons/gameplay/staged/growth.webp",
+        "width": 74,
+        "height": 74,
+        "bytes": 4520,
+        "fgRatio": 0.7084,
+        "sha256": "58eb4dc00fc560eb1109d7a62ae98929426ead2c94357c9a7bbf3d191b932dbd"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "p7-pve-towers": {
+      "id": "p7-pve-towers",
+      "group": "gameplay",
+      "name": "通天降魔",
+      "source": {
+        "bundle": "ui_skytower",
+        "texture": "button_fengmo_normal",
+        "file": "textures/ui_skytower/button_fengmo_normal.png",
+        "size": [
+          91,
+          91
+        ],
+        "sha256": "2c3d89eeab1e831e4d8ddc7736a4fe3b39a24b0a8ab825c9542442402741853b"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "f9e74016-8892-4bf8-84f6-2643e537acfe",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》玩法入口图标「通天降魔」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风手游玩法入口徽章图标：保留原版图标主体造型与核心辨识度，升级为精致鎏金金属、温润玉石与克制灵光质感，边缘锐利、光影立体、细节考究。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "将参考图中的《将神》原版玩法入口图标「通天降魔」高清重绘升级为现代顶级国风奇幻手游图标，严格保留原图标的主体造型、轮廓比例、朝向角度与核心配色方案，不改动主体语义。整体提升为精致鎏金金属、温润玉石与克制灵光的材质质感，强化边缘锐利度、立体光影与细节层次，形成超高精度手绘半厚涂效果。保持主体居中和完整，四周保留干净余量，使用纯黑简洁背景以便后续抠透明底。移除原图中所有烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不残留文字残影。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "ecd57ec2-422d-4410-9553-1b740cc21d12",
+        "seed": 980833
+      },
+      "output": {
+        "file": "gameplay/p7-pve-towers.webp",
+        "published": "apps/client/public/assets/ui/gameplay/p7-pve-towers.webp",
+        "staged": "art/p9_ui_icons/gameplay/staged/p7-pve-towers.webp",
+        "width": 91,
+        "height": 91,
+        "bytes": 6418,
+        "fgRatio": 0.6404,
+        "sha256": "f655f56d32daf1a34456b27805c22a5818c5dfe566028015a32fed9360f91cf9"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "arena": {
+      "id": "arena",
+      "group": "gameplay",
+      "name": "神将榜",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_fengshenbang_normal",
+        "file": "textures/ui_main/icon_fengshenbang_normal.png",
+        "size": [
+          74,
+          74
+        ],
+        "sha256": "a524da2aa0ac8f51d8744e872cadf08684bfe55ad21d5da1804e2dad1bd7eccd"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "182126e9-5058-48aa-9ea1-d450c054cc2a",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》玩法入口图标「神将榜」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风手游玩法入口徽章图标：保留原版图标主体造型与核心辨识度，升级为精致鎏金金属、温润玉石与克制灵光质感，边缘锐利、光影立体、细节考究。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "这是一张图生图编辑：将参考图中原版《将神》玩法入口图标“神将榜”高清重绘升级为现代顶级国风奇幻手游的玩法入口徽章图标。保留原版的主体造型、轮廓比例、朝向角度与核心辨识度，严格保留核心配色方案，并将材质与质感升级为精致的鎏金金属、温润玉石和克制的灵光效果，边缘锐利、光影立体、细节考究，呈现现代新国风手绘半厚涂质感。画面主体保持居中完整，四周留有干净余量，背景为纯黑简洁背景，便于后续抠透明底；整体达到超高精度，锐利边缘，光影层次清晰。同时删除原图中所有被烘焙进画面的中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留任何文字残影。禁止改变主体语义，禁止增删无关物体或拼贴杂项，使重绘后的徽章与参考图在造型语言和色彩体系上自然衔接。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "95fb09de-038a-41ee-a05d-be9347bf0339",
+        "seed": 1046520
+      },
+      "output": {
+        "file": "gameplay/arena.webp",
+        "published": "apps/client/public/assets/ui/gameplay/arena.webp",
+        "staged": "art/p9_ui_icons/gameplay/staged/arena.webp",
+        "width": 74,
+        "height": 74,
+        "bytes": 4716,
+        "fgRatio": 0.7144,
+        "sha256": "d34c843d3abac53bfac6ed51549b8d358d57b89e209bda2e2812afede910462d"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "campaign": {
+      "id": "campaign",
+      "group": "gameplay",
+      "name": "征战",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_zhengzhan_normal",
+        "file": "textures/ui_main/icon_zhengzhan_normal.png",
+        "size": [
+          74,
+          74
+        ],
+        "sha256": "23081f4938892b38bd7035bd52d4334047de4eb6609d44db470f1d0959943406"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "4f33e3da-4c54-492f-981c-b33522fcfac8",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》玩法入口图标「征战」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风手游玩法入口徽章图标：保留原版图标主体造型与核心辨识度，升级为精致鎏金金属、温润玉石与克制灵光质感，边缘锐利、光影立体、细节考究。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "对参考图中的原版《将神》玩法入口图标「征战」进行高清重绘，升级为现代顶级国风奇幻手游图标；严格保留其主体造型、轮廓比例、朝向角度与核心配色方案，主体居中完整、四周留有干净余量，纯黑简洁背景以便后续抠透明底。将材质升级为精致鎏金金属、温润玉石与克制灵光的质感，边缘锐利、光影立体、细节考究，呈现超高精度手绘半厚涂效果。删除并去除原图中任何已烘焙进画面的中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。整体保持主体语义不变，不增删无关物体、不拼贴杂项；升级后的新材质与光影同原主体造型自然衔接，使「征战」核心辨识度在现代化国风质感下仍清晰可读。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "1fc5ad11-d781-48e6-812c-9f0706a4d765",
+        "seed": 961667
+      },
+      "output": {
+        "file": "gameplay/campaign.webp",
+        "published": "apps/client/public/assets/ui/gameplay/campaign.webp",
+        "staged": "art/p9_ui_icons/gameplay/staged/campaign.webp",
+        "width": 74,
+        "height": 74,
+        "bytes": 3682,
+        "fgRatio": 0.5122,
+        "sha256": "ff6c98b4c97e5f6a42570b029b3466925f6ef7b172c9ccb6eeaae31f100f78f5"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "recruit": {
+      "id": "recruit",
+      "group": "gameplay",
+      "name": "聚贤",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_zhaomu_normal",
+        "file": "textures/ui_main/icon_zhaomu_normal.png",
+        "size": [
+          74,
+          74
+        ],
+        "sha256": "47961ed77db9cbf3633c3c638d089f97f06bf4c54281f6252744f9e71dfb93b2"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "11bf1fac-658a-4bc7-95a0-b9f04e99f8a0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》玩法入口图标「聚贤」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风手游玩法入口徽章图标：保留原版图标主体造型与核心辨识度，升级为精致鎏金金属、温润玉石与克制灵光质感，边缘锐利、光影立体、细节考究。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "以参考图中的《将神》玩法入口图标「聚贤」作为唯一主体进行重绘升级：保留原图标主体的整体造型、轮廓比例、朝向角度与核心配色方案不变，把材质与质感升级为现代顶级新国风奇幻手游玩法入口徽章的表现——精致鎏金金属、温润玉石与克制的灵光，边缘锐利，光影立体，细节考究。去除原图中所有事先合成进去的中文文字、数字、标签、水印、边框或相框，文字所在区域按主体结构自然补全，不留任何文字残影。主体保持完整居中，四周留出干净的余量，背景改为纯黑简洁底色以便后续抠透明底，整体呈超高精度手绘半厚涂质感，边缘锐利、光影层次分明。除上述改动之外，不改变主体语义，不增删无关物体，也不拼贴其他内容。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "64f7c7b1-ea02-4d0c-a310-e3e4ebf9ea78",
+        "seed": 1003409
+      },
+      "output": {
+        "file": "gameplay/recruit.webp",
+        "published": "apps/client/public/assets/ui/gameplay/recruit.webp",
+        "staged": "art/p9_ui_icons/gameplay/staged/recruit.webp",
+        "width": 74,
+        "height": 74,
+        "bytes": 4616,
+        "fgRatio": 0.691,
+        "sha256": "3b5a1c330891bdd44f77a8952f4da1693e7525b488d2cda43aedb09c29f4ec5a"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "roster": {
+      "id": "roster",
+      "group": "gameplay",
+      "name": "武将",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "phone_icon_shenjianglu_normal",
+        "file": "textures/ui_main/phone_icon_shenjianglu_normal.png",
+        "size": [
+          74,
+          74
+        ],
+        "sha256": "2235f18a2b8c62153b70a476400bb96bf5e43a2e19de10ff5f2e31b97b683098"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "53d8715e-f7f7-4b1f-931a-a01633fbb5e7",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》玩法入口图标「武将」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风手游玩法入口徽章图标：保留原版图标主体造型与核心辨识度，升级为精致鎏金金属、温润玉石与克制灵光质感，边缘锐利、光影立体、细节考究。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "将参考图中的《将神》玩法入口图标「武将」整体重绘升级为现代顶级国风奇幻手游玩法入口徽章：严格保留原图标的主体造型、轮廓比例、朝向角度与核心配色方案，不改变主体语义。增强并替换材质质感为精致鎏金金属、温润玉石与克制的灵光效果，边缘锐利、光影立体、细节考究，呈现超高精度手绘半厚涂质感。移除原图中烘焙的中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。画面保持主体居中完整、四周留有干净余量，背景为纯黑简洁背景以便后续抠透明底，禁止增删无关物体或拼贴杂项。整体在风格、光线、透视与色彩上与主体自然融合，完成干净利落的图标化升级。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "39c37e45-f3e8-461a-a000-5af54cd83d3d",
+        "seed": 999794
+      },
+      "output": {
+        "file": "gameplay/roster.webp",
+        "published": "apps/client/public/assets/ui/gameplay/roster.webp",
+        "staged": "art/p9_ui_icons/gameplay/staged/roster.webp",
+        "width": 74,
+        "height": 74,
+        "bytes": 4784,
+        "fgRatio": 0.6538,
+        "sha256": "b446179f60f0ae1b8a5f8cd5e3afd6fe6bdcd8e80c87c23098e851b7a5663279"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "formation": {
+      "id": "formation",
+      "group": "gameplay",
+      "name": "布阵",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_buzhen_normal",
+        "file": "textures/ui_main/icon_buzhen_normal.png",
+        "size": [
+          74,
+          74
+        ],
+        "sha256": "ea90ec536e106a930b8e2cad1e004b95ef9aae1137c1a7dd78f0573c13ff3dce"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "b2580260-f75a-4535-95da-bf5180c2a243",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》玩法入口图标「布阵」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风手游玩法入口徽章图标：保留原版图标主体造型与核心辨识度，升级为精致鎏金金属、温润玉石与克制灵光质感，边缘锐利、光影立体、细节考究。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "将参考图中的原版《将神》玩法入口图标「布阵」高清重绘，升级为现代顶级国风奇幻手游的玩法入口徽章图标。严格保留原图主体的造型轮廓、比例、朝向角度与核心配色方案，不改变主体语义，不新增无关物体，也不做拼贴；将原有材质升级为精致的鎏金金属、温润玉石和克制的灵光质感，边缘锐利，光影立体，细节考究。删除原图中所有直接合成在图上的中文文字、数字、标签、水印、边框及相框，并让文字区域按主体原有结构自然补全，不得残留任何文字残影；同时保留主体居中完整、四周留出干净的纯黑简洁背景，便于后续抠成透明背景。整体采用超高精度手绘半厚涂质感，保持层次光影，使新旧细节在材质、光线与色彩上自然衔接统一。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "161a66af-b9e4-4a7b-8a65-3d1a9a59b0b7",
+        "seed": 1023772
+      },
+      "output": {
+        "file": "gameplay/formation.webp",
+        "published": "apps/client/public/assets/ui/gameplay/formation.webp",
+        "staged": "art/p9_ui_icons/gameplay/staged/formation.webp",
+        "width": 74,
+        "height": 74,
+        "bytes": 4174,
+        "fgRatio": 0.6892,
+        "sha256": "55c8487763206c1ee65f4ee6a65d4d31046598507cbd2ac1f0d85e896f5016f1"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "equipment": {
+      "id": "equipment",
+      "group": "gameplay",
+      "name": "神兵",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_zhuangbei_normal",
+        "file": "textures/ui_main/icon_zhuangbei_normal.png",
+        "size": [
+          74,
+          74
+        ],
+        "sha256": "d0c010c98035a91be6d9202c3b46b0b77dcc1534606b66f39c88cd829fed61ce"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "8f83d35f-5896-4d20-a1e0-e89d3cc9e2b4",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》玩法入口图标「神兵」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风手游玩法入口徽章图标：保留原版图标主体造型与核心辨识度，升级为精致鎏金金属、温润玉石与克制灵光质感，边缘锐利、光影立体、细节考究。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "保留参考图中「神兵」入口图标的主体造型、轮廓比例、朝向角度与核心配色，将其高清重绘升级为现代新国风奇幻手游玩法入口徽章图标，同时不改变主体语义，也不增删无关物体或拼贴杂项。将主体材质升级为精致鎏金金属、温润玉石与克制灵光的组合，使边缘锐利、光影立体、细节考究，并呈现超高精度手绘半厚涂质感。彻底去除原图中烘焙的任何中文文字、数字、标签、水印及边框或相框，文字区域按主体结构自然补全，不得残留文字残影。主体居中且完整，四周留有干净余量，背景为纯黑简洁底色，不添加额外装饰或叙事元素。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "c02c8823-b9c1-4c1c-a1be-9d0dfef6eaf3",
+        "seed": 1038087
+      },
+      "output": {
+        "file": "gameplay/equipment.webp",
+        "published": "apps/client/public/assets/ui/gameplay/equipment.webp",
+        "staged": "art/p9_ui_icons/gameplay/staged/equipment.webp",
+        "width": 74,
+        "height": 74,
+        "bytes": 3282,
+        "fgRatio": 0.431,
+        "sha256": "b0cddf5590d1040bd4b632550c3c4136a88fb9cd6e6d2af242e21c3033979633"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "artifact-gem": {
+      "id": "artifact-gem",
+      "group": "gameplay",
+      "name": "神器符石",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_ronglian_normal",
+        "file": "textures/ui_main/icon_ronglian_normal.png",
+        "size": [
+          60,
+          60
+        ],
+        "sha256": "90a34fe58b8795331bf8c3fa0d2636b6783cd8b6d8718c577ce096169cf07c79"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "3a2784aa-9abe-4ff6-8b14-ff32238da06f",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》玩法入口图标「神器符石」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风手游玩法入口徽章图标：保留原版图标主体造型与核心辨识度，升级为精致鎏金金属、温润玉石与克制灵光质感，边缘锐利、光影立体、细节考究。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "将参考图中的「神器符石」玩法入口图标整体升级重绘为现代顶级国风奇幻手游徽章图标：严格保留原图主体的造型、轮廓比例、朝向角度与核心配色方案，不改变主体语义，也不添加无关物体或拼贴杂项。将主体材质与质感升级为精致的鎏金金属、温润玉石与克制的灵光效果，边缘锐利、光影立体、细节考究，呈现超高精度手绘半厚涂质感与清晰层次。画面中彻底移除原图烘焙的中文文字、数字、标签、水印、边框与相框，文字区域按主体结构自然补全，不得残留文字残影。主体居中完整、四周留有干净余量，背景改为纯黑简洁背景以便后续抠图，新旧元素在风格、光线、透视与色彩上自然衔接。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "fc764770-7322-4278-83ca-8164bb84fb6a",
+        "seed": 979185
+      },
+      "output": {
+        "file": "gameplay/artifact-gem.webp",
+        "published": "apps/client/public/assets/ui/gameplay/artifact-gem.webp",
+        "staged": "art/p9_ui_icons/gameplay/staged/artifact-gem.webp",
+        "width": 60,
+        "height": 60,
+        "bytes": 3096,
+        "fgRatio": 0.7497,
+        "sha256": "4e3310962334109d5df66544e66964170d3016496ccad6a52df16d26bd4b39ad"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "adventure": {
+      "id": "adventure",
+      "group": "gameplay",
+      "name": "历练奇遇",
+      "source": {
+        "bundle": "ui_convoy",
+        "texture": "button_kaishi_normal",
+        "file": "textures/ui_convoy/button_kaishi_normal.png",
+        "size": [
+          98,
+          98
+        ],
+        "sha256": "a76ccf5e434e53e6c6823aaf2fb0ef5621e9128a20c34ecc8f33cccad4c67b9c"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "bf0be17c-43d2-4bca-9dad-a3ceadd906cb",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》玩法入口图标「历练奇遇」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风手游玩法入口徽章图标：保留原版图标主体造型与核心辨识度，升级为精致鎏金金属、温润玉石与克制灵光质感，边缘锐利、光影立体、细节考究。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "将参考图中的原版《将神》玩法入口图标「历练奇遇」整体重绘并升级为现代顶级国风奇幻手游徽章图标，严格保留原图的主体造型、轮廓比例、朝向角度与核心配色方案，不改变主体语义，也不添加或拼贴无关物体。将材质替换升级为精致鎏金金属、温润玉石与克制灵光的质感，边缘锐利、光影立体、细节考究，呈现超高精度手绘半厚涂效果。增强主体层次与立体光影，使主体居中完整、四周留有干净余量。把背景替换为纯黑简洁背景，便于后续抠透明底。去除原图中任何烘焙的中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "5c5e0071-8c13-4d49-8256-645b7a4ede61",
+        "seed": 1002395
+      },
+      "output": {
+        "file": "gameplay/adventure.webp",
+        "published": "apps/client/public/assets/ui/gameplay/adventure.webp",
+        "staged": "art/p9_ui_icons/gameplay/staged/adventure.webp",
+        "width": 98,
+        "height": 98,
+        "bytes": 6644,
+        "fgRatio": 0.6739,
+        "sha256": "1aa3b41eda396704802934b6634ba9a34bc27dd73d6a00e0635c6a72666e7710"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "pvp": {
+      "id": "pvp",
+      "group": "gameplay",
+      "name": "实时对决",
+      "source": {
+        "bundle": "ui_duel",
+        "texture": "icon_jcds2",
+        "file": "textures/ui_duel/icon_jcds2.png",
+        "size": [
+          57,
+          57
+        ],
+        "sha256": "2c84de1fcba8cb7d5002de1a659a8c279e7f03ca501ccbe82382fd1979b5e363"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "1a75e02c-7d58-4780-81b5-7e41e80d4c92",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》玩法入口图标「实时对决」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风手游玩法入口徽章图标：保留原版图标主体造型与核心辨识度，升级为精致鎏金金属、温润玉石与克制灵光质感，边缘锐利、光影立体、细节考究。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "将参考图中的玩法入口图标「实时对决」整体重绘升级为现代顶级国风奇幻手游的玩法入口徽章图标。保留原图图标的主体造型、轮廓比例、朝向角度与核心辨识度，仅把材质与质感升级为精致的鎏金金属、温润玉石与克制灵光，边缘锐利、光影立体、细节考究，呈现超高精度手绘半厚涂质感。同时删除原图中所有烘焙在画面内的中文文字、数字、标签、水印、边框与相框，文字与边框所在区域依据主体结构自然补全过渡，不留任何文字残影或接缝。画面保持主体居中完整、四周留有干净余量，背景为纯黑简洁背景以便后续抠图，不新增无关物体、不做拼贴杂项，主体语义与核心配色方案保持不变。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "60c86bdc-7326-4762-bcf1-5f961c2ebb27",
+        "seed": 965857
+      },
+      "output": {
+        "file": "gameplay/pvp.webp",
+        "published": "apps/client/public/assets/ui/gameplay/pvp.webp",
+        "staged": "art/p9_ui_icons/gameplay/staged/pvp.webp",
+        "width": 57,
+        "height": 57,
+        "bytes": 2640,
+        "fgRatio": 0.7233,
+        "sha256": "b188b55ee6e1fcbc8f72323753fc99fff78a3ec0e6884201e68a41610c377523"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "social": {
+      "id": "social",
+      "group": "gameplay",
+      "name": "仙缘礼册",
+      "source": {
+        "bundle": "ui_main",
+        "texture": "icon_fuliqiandao_normal",
+        "file": "textures/ui_main/icon_fuliqiandao_normal.png",
+        "size": [
+          74,
+          74
+        ],
+        "sha256": "81745e7c85e2059c0b1e034c38c2a8dfaa926116ecdd0d382d3408765871e4f2"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "d5709041-4895-4a56-9d86-c4b68db219e7",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》玩法入口图标「仙缘礼册」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风手游玩法入口徽章图标：保留原版图标主体造型与核心辨识度，升级为精致鎏金金属、温润玉石与克制灵光质感，边缘锐利、光影立体、细节考究。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "对参考图中的《将神》玩法入口图标「仙缘礼册」进行高清重绘升级，制作成现代顶级国风奇幻手游的玩法入口徽章图标：严格保留原图标的整体主体造型、轮廓比例、朝向角度与核心配色方案，构图保持主体居中完整、四周留出干净余量，不改变主体的语义，也不增删无关物体或拼贴杂项。\n\n将原图标的表面材质与光影效果升级为精致鎏金金属、温润玉石与克制灵光的现代新国风质感，边缘锐利清晰，光影层次更立体，细节更考究，整体呈现超高精度的手绘半厚涂效果。\n\n同时删除原图中全部预先嵌入画面的中文文字、数字、标签、水印、边框与相框，并按主体结构自然补全原有的文字区域，不留下任何文字残影。\n\n背景保持纯黑简洁、无多余元素，升级后的主体与原有轮廓、配色及光影衔接自然，整体效果协调统一。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "829f4572-4e5b-4e9e-9c9e-071a36659a1d",
+        "seed": 1015938
+      },
+      "output": {
+        "file": "gameplay/social.webp",
+        "published": "apps/client/public/assets/ui/gameplay/social.webp",
+        "staged": "art/p9_ui_icons/gameplay/staged/social.webp",
+        "width": 74,
+        "height": 74,
+        "bytes": 3096,
+        "fgRatio": 0.8767,
+        "sha256": "f651e1fb2b64d50c5b46693c64e59985b779a68c09d0a882ac2dc1624ad4ff23"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "spirit_1": {
+      "id": "spirit_1",
+      "group": "spirits",
+      "name": "虬龙",
+      "source": {
+        "bundle": "ui_spiriticon",
+        "texture": "icon_long1",
+        "file": "textures/ui_spiriticon/icon_long1.png",
+        "size": [
+          173,
+          215
+        ],
+        "sha256": "8eeaa74c05b807e85aa1fd3fd18b82c3a495be6d273743e4257c0fbde383bcdb"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "5e227429-e735-4804-bf6c-c7a1b2bca4c0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》灵兽图标「虬龙」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风仙侠灵兽图鉴头像：保留原版神兽的头部与身形轮廓、角须鳞片造型和主色调，升级为高精度国风厚涂插画，强化鳞片/鬃毛层次、玉石光泽与飘渺云气，神圣威严。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "在参考图现有图标的基础上进行高清重绘升级，保留原版神兽「虬龙」的头部与身形轮廓、角须鳞片造型及核心主色调，主体语义与朝向角度不变。将画面增强为现代新国风仙侠灵兽图鉴头像风格，升级为高精度国风厚涂插画，强化鳞片与鬃毛的层次、玉石般的光泽与飘渺云气，整体呈现神圣威严的质感，锐利边缘与层次光影自然衔接。主体保持居中完整，四周留有干净余量，背景替换为纯黑简洁背景以便后续抠透明底。删除原图中所有烘焙的中文文字、数字、标签、水印、边框与相框，文字区域按主体结构自然补全，不得残留文字残影。改动限于风格升级与文字、边框移除，保留主体造型、轮廓比例与核心配色方案，不增删无关物体或拼贴杂项。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "32237855-42c3-42f6-b1a8-0ff6d10bfef0",
+        "seed": 1040604
+      },
+      "output": {
+        "file": "spirits/spirit_1.webp",
+        "published": "apps/client/public/assets/ui/spirits/spirit_1.webp",
+        "staged": "art/p9_ui_icons/spirits/staged/spirit_1.webp",
+        "width": 173,
+        "height": 215,
+        "bytes": 16884,
+        "fgRatio": 0.4885,
+        "sha256": "5f8b96ff7636e4dc6561f774cf0d0a3bd98d03fadbdf5e5a6849a70d6fea5588"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "spirit_2": {
+      "id": "spirit_2",
+      "group": "spirits",
+      "name": "蛟龙",
+      "source": {
+        "bundle": "ui_spiriticon",
+        "texture": "icon_long2",
+        "file": "textures/ui_spiriticon/icon_long2.png",
+        "size": [
+          173,
+          215
+        ],
+        "sha256": "768b1d1f6e33232b124a6728ca5fc4c8e4d78609380bfd05c89b803c3f759248"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "a4069c3a-9ce5-48ed-968b-e8e7d6cc35a0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》灵兽图标「蛟龙」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风仙侠灵兽图鉴头像：保留原版神兽的头部与身形轮廓、角须鳞片造型和主色调，升级为高精度国风厚涂插画，强化鳞片/鬃毛层次、玉石光泽与飘渺云气，神圣威严。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "将参考图中的原版《将神》灵兽图标「蛟龙」高清重绘升级为现代顶级国风奇幻手游图标：保留原图神兽的头部与身形轮廓、轮廓比例、朝向角度、角须鳞片的造型特征以及核心配色方案，不改变主体语义，也不增删无关物体或拼贴杂项。\n\n在此基础上做品质增强：将画面升级为高精度国风厚涂插画质感，强化鳞片的排布层次与鬃毛的丝缕层次，增强玉质光泽与周身飘渺云气的层次变化，使神兽更显神圣威严。\n\n整体保持主体居中完整、四周留有干净余量，背景改为纯黑简洁背景，便于后续抠出透明底；画面呈现超高精度手绘半厚涂质感，边缘锐利、光影层次分明。\n\n同时移除原图中烘焙的中文文字、数字、标签、水印、边框与相框等全部附加元素，文字与边框所占区域按主体鳞片、鬃毛及云气的结构自然补全，不得残留文字残影或边框痕迹。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "05007245-88cf-461a-8b82-23ff515a8eb1",
+        "seed": 973461
+      },
+      "output": {
+        "file": "spirits/spirit_2.webp",
+        "published": "apps/client/public/assets/ui/spirits/spirit_2.webp",
+        "staged": "art/p9_ui_icons/spirits/staged/spirit_2.webp",
+        "width": 173,
+        "height": 215,
+        "bytes": 21004,
+        "fgRatio": 0.7627,
+        "sha256": "04023cafca6a0c68e6632424569c2d1944b7170acae53e0cf6525465e6aa95f2"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "spirit_3": {
+      "id": "spirit_3",
+      "group": "spirits",
+      "name": "角龙",
+      "source": {
+        "bundle": "ui_spiriticon",
+        "texture": "icon_long3",
+        "file": "textures/ui_spiriticon/icon_long3.png",
+        "size": [
+          173,
+          215
+        ],
+        "sha256": "01db20d64200b4cab4e30a6a00bf1a9cb9654c2eed6187632cbc94a0de5c4223"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "0f9a3bb9-28c4-4c4d-bb33-e00a71ed7b7f",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》灵兽图标「角龙」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风仙侠灵兽图鉴头像：保留原版神兽的头部与身形轮廓、角须鳞片造型和主色调，升级为高精度国风厚涂插画，强化鳞片/鬃毛层次、玉石光泽与飘渺云气，神圣威严。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "基于参考图中的原版《将神》灵兽图标“角龙”进行图生图重绘，保留神兽的头部与身形轮廓、轮廓比例、朝向角度、角须鳞片造型、核心配色方案与主体语义，不改变主体身份。将整体材质与风格增强升级为现代顶级国风奇幻手游图标和现代新国风仙侠灵兽图鉴头像，采用高精度国风厚涂插画与超高精度手绘半厚涂质感，强化鳞片和鬃毛层次、玉石光泽与飘渺云气，体现神圣威严，并保持锐利边缘与层次光影。将原背景替换为纯黑简洁背景，主体居中完整、四周留有干净余量，便于后续抠透明底。删除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。禁止新增无关物体、拼贴杂项或改变主体语义，使新材质、光影与纯黑背景自然衔接。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "daedef38-a7e9-4ffb-80ec-c71f70df952e",
+        "seed": 995842
+      },
+      "output": {
+        "file": "spirits/spirit_3.webp",
+        "published": "apps/client/public/assets/ui/spirits/spirit_3.webp",
+        "staged": "art/p9_ui_icons/spirits/staged/spirit_3.webp",
+        "width": 173,
+        "height": 215,
+        "bytes": 15370,
+        "fgRatio": 0.7094,
+        "sha256": "8748a3623534f1f8effd5aee736ea2815aa4e22edf41c6952919686f9fcab12e"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "spirit_4": {
+      "id": "spirit_4",
+      "group": "spirits",
+      "name": "蟠龙",
+      "source": {
+        "bundle": "ui_spiriticon",
+        "texture": "icon_long4",
+        "file": "textures/ui_spiriticon/icon_long4.png",
+        "size": [
+          173,
+          215
+        ],
+        "sha256": "29718202ccf675125381ff918a501be5a8d4ab48b2f534bba0de56ebef428595"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "bb073bf2-dd89-4a95-97d8-7d7bb95540a1",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》灵兽图标「蟠龙」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风仙侠灵兽图鉴头像：保留原版神兽的头部与身形轮廓、角须鳞片造型和主色调，升级为高精度国风厚涂插画，强化鳞片/鬃毛层次、玉石光泽与飘渺云气，神圣威严。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "对参考图中的原版《将神》灵兽图标「蟠龙」进行高清重绘升级，将其增强并替换为现代顶级国风奇幻手游图标风格：在保留原版神兽头部与身形轮廓、角须与鳞片造型及主色调的基础上，将画面整体风格升级为高精度国风厚涂插画，强化鳞片与鬃毛的层次、玉石般的光泽和飘渺云气，呈现神圣威严的气韵。严格沿用参考图的主体造型、轮廓比例、朝向角度与核心配色方案，不改变主体的语义与物种特征，不新增无关物体，也不做拼贴杂项。构图上保持主体居中完整，四周留出干净余量，背景处理为纯黑简洁底色，便于后续抠出透明底；整体呈现超高精度手绘半厚涂质感，边缘锐利、层次光影分明。同时删除原图中所有原样烧录进画面的中文文字、数字、标签、水印以及边框或相框，文字所在区域按主体的鳞片和毛发结构自然补全，使其与原图质感无缝衔接，不留任何文字残影。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "eb01c23c-76dc-43f5-92c0-3294ceb98239",
+        "seed": 1007747
+      },
+      "output": {
+        "file": "spirits/spirit_4.webp",
+        "published": "apps/client/public/assets/ui/spirits/spirit_4.webp",
+        "staged": "art/p9_ui_icons/spirits/staged/spirit_4.webp",
+        "width": 173,
+        "height": 215,
+        "bytes": 22698,
+        "fgRatio": 0.5954,
+        "sha256": "1d6ae42499eec198a2a31a7126c8723d5745f99c2b3fe9f431af86ca7ecdb06a"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "spirit_5": {
+      "id": "spirit_5",
+      "group": "spirits",
+      "name": "应龙",
+      "source": {
+        "bundle": "ui_spiriticon",
+        "texture": "icon_long5",
+        "file": "textures/ui_spiriticon/icon_long5.png",
+        "size": [
+          173,
+          215
+        ],
+        "sha256": "2db4611aa29d50b6a6736870f6e9529c40eb5e715778ea5af58df40342ccfe13"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "dea3be6f-f3b4-40f2-a203-588b091e0e7a",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》灵兽图标「应龙」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风仙侠灵兽图鉴头像：保留原版神兽的头部与身形轮廓、角须鳞片造型和主色调，升级为高精度国风厚涂插画，强化鳞片/鬃毛层次、玉石光泽与飘渺云气，神圣威严。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "将参考图中的《将神》灵兽图标“应龙”进行高清重绘升级，增强为现代顶级国风奇幻手游图标：保留原版神兽的头部与身形轮廓、角须鳞片造型及核心配色，将其升级为高精度国风厚涂插画，强化鳞片与鬃毛的层次、玉石般光泽和飘渺云气，使整体更显神圣威严。严格保留参考图的主体造型、轮廓比例、朝向角度与主色调，不改变主体语义，不新增或删除无关物体，也不拼贴杂项。主体在画面中居中且完整，四周留有干净余量，背景为纯黑简洁背景，便于后续抠透明底；画面呈超高精度手绘半厚涂质感，边缘锐利，光影层次分明。移除原图中烘焙的中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "7bf70acb-271b-4947-abe2-c9c65ed500e1",
+        "seed": 1030128
+      },
+      "output": {
+        "file": "spirits/spirit_5.webp",
+        "published": "apps/client/public/assets/ui/spirits/spirit_5.webp",
+        "staged": "art/p9_ui_icons/spirits/staged/spirit_5.webp",
+        "width": 173,
+        "height": 215,
+        "bytes": 21826,
+        "fgRatio": 0.6284,
+        "sha256": "e10bb16f2d1a6bd70a404c81dbe3ee3df7ae0b6a42f9e897189168c1f7a52870"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "spirit_6": {
+      "id": "spirit_6",
+      "group": "spirits",
+      "name": "黑龙",
+      "source": {
+        "bundle": "ui_spiriticon",
+        "texture": "icon_long6",
+        "file": "textures/ui_spiriticon/icon_long6.png",
+        "size": [
+          173,
+          215
+        ],
+        "sha256": "c60b7365b05d571a03bddc4228a167cce3057e1d91fe9c0dca24191e22c65be6"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "4fcb8e21-fed0-499a-8023-526b97c83692",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》灵兽图标「黑龙」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风仙侠灵兽图鉴头像：保留原版神兽的头部与身形轮廓、角须鳞片造型和主色调，升级为高精度国风厚涂插画，强化鳞片/鬃毛层次、玉石光泽与飘渺云气，神圣威严。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "将参考图中的原版《将神》灵兽图标「黑龙」高清重绘升级为现代顶级国风奇幻手游图标。严格保留黑龙的头部与身形轮廓、角须鳞片造型、朝向角度、轮廓比例和核心配色方案，保持主体居中完整、四周留有干净余量，并延续纯黑简洁背景。增强现代新国风仙侠灵兽图鉴头像的高精度国风厚涂质感，强化鳞片与鬃毛层次、玉石光泽和飘渺云气，使神圣威严感更突出，同时与原图主体自然衔接。删除原图中任何烘焙的中文文字、数字、标签、水印、边框或相框，文字区域按黑龙主体结构自然补全，不得残留文字残影。除上述重绘与清理外，不改变主体语义，不增删无关物体或拼贴杂项，保持锐利边缘、清晰层次光影与便于后续抠透明底的干净画面。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "3e120add-6a51-4fb4-9a87-f7d43eb72a48",
+        "seed": 962985
+      },
+      "output": {
+        "file": "spirits/spirit_6.webp",
+        "published": "apps/client/public/assets/ui/spirits/spirit_6.webp",
+        "staged": "art/p9_ui_icons/spirits/staged/spirit_6.webp",
+        "width": 173,
+        "height": 215,
+        "bytes": 17730,
+        "fgRatio": 0.5208,
+        "sha256": "29e75c72752bb31c5d8763237266b700a7ac1c7dc3c04b81bb9d7383870f2962"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "spirit_7": {
+      "id": "spirit_7",
+      "group": "spirits",
+      "name": "白龙",
+      "source": {
+        "bundle": "ui_spiriticon",
+        "texture": "icon_long7",
+        "file": "textures/ui_spiriticon/icon_long7.png",
+        "size": [
+          173,
+          215
+        ],
+        "sha256": "5b514c529e2b4bf195801c840afe0fa7534fcaa93fab284cb496824fd997243e"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "74ca21ea-e886-4d6b-8663-914aaeff77a0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》灵兽图标「白龙」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风仙侠灵兽图鉴头像：保留原版神兽的头部与身形轮廓、角须鳞片造型和主色调，升级为高精度国风厚涂插画，强化鳞片/鬃毛层次、玉石光泽与飘渺云气，神圣威严。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "以参考图中的原版《将神》灵兽图标「白龙」为基准进行高清重绘升级：这是一张高精度现代新国风仙侠灵兽图鉴头像，严格保留原版神兽的头部与身形轮廓、角须鳞片造型、轮廓比例、朝向角度和核心配色方案，不改变主体语义，不添加或删除无关物体，也不做成拼贴杂项。将原图升级为高精度国风厚涂插画质感，增强鳞片与鬃毛的层次、玉石般的光泽和飘渺云气，使整体更显神圣威严；同时保留原版图标的识别特征与主色调关系。移除原图中任何已经烧录进画面的中文文字、数字、标签、水印、边框或相框，文字所在区域按主体结构自然补全鳞片、鬃毛或背景结构，不留下文字残影。画面要求主体居中完整，四周留有干净余量，背景为纯黑简洁背景以便后续抠出透明底；最终呈现超高精度手绘半厚涂质感、锐利边缘和清晰的层次光影，神圣而威严。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "0f101ab4-3452-4e62-a9d8-4603ee5beaeb",
+        "seed": 985366
+      },
+      "output": {
+        "file": "spirits/spirit_7.webp",
+        "published": "apps/client/public/assets/ui/spirits/spirit_7.webp",
+        "staged": "art/p9_ui_icons/spirits/staged/spirit_7.webp",
+        "width": 173,
+        "height": 215,
+        "bytes": 20114,
+        "fgRatio": 0.6993,
+        "sha256": "2aadfe58b1d114ea5233305b967c3076418110ac1223a90c82524558cdf1dd2d"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "spirit_8": {
+      "id": "spirit_8",
+      "group": "spirits",
+      "name": "红龙",
+      "source": {
+        "bundle": "ui_spiriticon",
+        "texture": "icon_long8",
+        "file": "textures/ui_spiriticon/icon_long8.png",
+        "size": [
+          173,
+          215
+        ],
+        "sha256": "1099e17881b13db3ec879231430028b9a5e5a7ec95664fcd09728e45b3e70330"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "7fb4ff4d-3ec7-4630-b9b5-b2cbf51e65d7",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》灵兽图标「红龙」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风仙侠灵兽图鉴头像：保留原版神兽的头部与身形轮廓、角须鳞片造型和主色调，升级为高精度国风厚涂插画，强化鳞片/鬃毛层次、玉石光泽与飘渺云气，神圣威严。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "在严格保留参考图中原版《将神》灵兽图标「红龙」的主体语义、头部与身形轮廓、角须鳞片造型、轮廓比例、朝向角度及核心主色调的基础上，将图标高清重绘升级为现代顶级国风奇幻手游图标。采用现代新国风仙侠灵兽图鉴头像的高精度国风厚涂插画质感，增强鳞片与鬃毛层次、玉石光泽和飘渺云气，突出神圣威严，同时不改变主体语义，不添加无关物体或拼贴杂项。将背景处理为纯黑简洁背景，主体居中且完整，四周保留干净余量，便于后续抠透明底，并保持边缘锐利、层次光影清晰。移除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，并按主体结构自然补全文字区域，确保不残留文字残影。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "af83a8ea-3019-4789-b15d-98576210cf3d",
+        "seed": 1039175
+      },
+      "output": {
+        "file": "spirits/spirit_8.webp",
+        "published": "apps/client/public/assets/ui/spirits/spirit_8.webp",
+        "staged": "art/p9_ui_icons/spirits/staged/spirit_8.webp",
+        "width": 173,
+        "height": 215,
+        "bytes": 14218,
+        "fgRatio": 0.6711,
+        "sha256": "b5545262a49b6daebbd92506ea69a8728964b5c62f2c605066eed2df7e059761"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "spirit_9": {
+      "id": "spirit_9",
+      "group": "spirits",
+      "name": "青龙",
+      "source": {
+        "bundle": "ui_spiriticon",
+        "texture": "icon_long9",
+        "file": "textures/ui_spiriticon/icon_long9.png",
+        "size": [
+          173,
+          215
+        ],
+        "sha256": "d4d53a78dfc5ae8ac1e4d47a8c8be6656bbc86cc5deb3202023c49ab484aa076"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "35ea2445-0917-4015-9787-d1436d07d13b",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》灵兽图标「青龙」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风仙侠灵兽图鉴头像：保留原版神兽的头部与身形轮廓、角须鳞片造型和主色调，升级为高精度国风厚涂插画，强化鳞片/鬃毛层次、玉石光泽与飘渺云气，神圣威严。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "以参考图中的原版《将神》灵兽图标「青龙」为唯一主体，保留其头部与身形轮廓、角须与鳞片造型、朝向角度、主体比例与核心配色，不改变主体语义，不添加或拼贴任何无关物体或杂项。将整体重绘升级为现代新国风仙侠灵兽图鉴头像的高精度厚涂插画：强化鳞片与鬃毛的层次刻画、玉石质感光泽与飘渺云气，令神圣威严的气质更突出，边缘锐利、光影层次分明。删除原图中所有烘焙的中文文字、数字、标签、水印、边框或相框，文字与边框区域按主体结构与纯黑背景自然补全，不得残留文字残影或边框痕迹。画面保持主体居中完整、四周留有干净余量，背景为简洁纯黑，便于后续抠成透明底。整体光线、色彩与质感需与参考图主体自然衔接，仅提升精度与材质表现，不改动原版造型与构图。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "d958cf77-28f9-4344-8ca5-535d61a4b769",
+        "seed": 961556
+      },
+      "output": {
+        "file": "spirits/spirit_9.webp",
+        "published": "apps/client/public/assets/ui/spirits/spirit_9.webp",
+        "staged": "art/p9_ui_icons/spirits/staged/spirit_9.webp",
+        "width": 173,
+        "height": 215,
+        "bytes": 23206,
+        "fgRatio": 0.6449,
+        "sha256": "8dae762ac24d4e9afd49ec855a8859f9456aa2c109205313540ecb58665f374c"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "spirit_10": {
+      "id": "spirit_10",
+      "group": "spirits",
+      "name": "黄龙",
+      "source": {
+        "bundle": "ui_spiriticon",
+        "texture": "icon_long10",
+        "file": "textures/ui_spiriticon/icon_long10.png",
+        "size": [
+          173,
+          215
+        ],
+        "sha256": "35b9f611dda53a49cce4936846d7860605d55e18dd8f74a0e6bf3ba1c8b21390"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "d1e6e52a-482f-463a-83f9-f8e582d81020",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》灵兽图标「黄龙」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风仙侠灵兽图鉴头像：保留原版神兽的头部与身形轮廓、角须鳞片造型和主色调，升级为高精度国风厚涂插画，强化鳞片/鬃毛层次、玉石光泽与飘渺云气，神圣威严。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "以参考图中的原版《将神》灵兽图标「黄龙」为基础进行高清重绘升级，保留黄龙头部与身形轮廓、角须鳞片造型、朝向角度、轮廓比例及核心配色方案不变，不改变主体语义、不增删无关物体或拼贴杂项。将图标增强为现代顶级国风奇幻手游图鉴头像质感，采用高精度国风厚涂插画表现，强化鳞片与鬃毛层次、玉石般光泽和飘渺云气，使整体更显神圣威严。同步删除原图中烘焙的中文文字、数字、标签、水印、边框或相框，文字所在区域按主体结构自然补全，确保不残留文字残影。画面保持主体居中完整、四周留有干净余量，使用纯黑简洁背景，呈现超高精度手绘半厚涂质感、锐利边缘与清晰层次光影，未要求改变的原有主体特征与构图均予以保留。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "fad28dd5-5af0-4025-b85c-03c08eacc369",
+        "seed": 964772
+      },
+      "output": {
+        "file": "spirits/spirit_10.webp",
+        "published": "apps/client/public/assets/ui/spirits/spirit_10.webp",
+        "staged": "art/p9_ui_icons/spirits/staged/spirit_10.webp",
+        "width": 173,
+        "height": 215,
+        "bytes": 18262,
+        "fgRatio": 0.6705,
+        "sha256": "4995e88f158a4cf6ece1f6c3ddc6b441f9d7dc873794cdfeb4e862fe07f5e6b0"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "formation_1": {
+      "id": "formation_1",
+      "group": "formations",
+      "name": "天覆阵",
+      "source": {
+        "bundle": "ui_formation",
+        "texture": "icon_zhenxing1",
+        "file": "textures/ui_formation/icon_zhenxing1.png",
+        "size": [
+          48,
+          48
+        ],
+        "sha256": "fbbd477a41d2791f9a7e0e2cb822473cb6688cd8e7bcbcbed0c29338742d0609"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "5dc55e1c-c6f9-4e6e-b3b4-487c81ce3a4c",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》阵型图标「天覆阵」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风阵型徽章图标：保留原版阵型的符号结构与构图识别点，强化鎏金边框、玉质底纹与清晰符号对比，小尺寸下仍清晰可辨，古朴庄重。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "将参考图中的原版《将神》阵型图标「天覆阵」高清重绘升级为现代顶级国风奇幻手游图标：严格保留原版阵型的符号结构与构图识别点，保留主体造型、轮廓比例、朝向角度与核心配色方案，不改变主体语义，不添加无关物体或拼贴杂项。在此基础上增强鎏金边框的金属光泽与厚度，强化玉质底纹的温润纹理，提升中心清晰符号与底纹之间的对比度，使小尺寸下仍清晰可辨，整体古朴庄重。将材质与笔触升级为超高精度手绘半厚涂质感，边缘锐利、光影层次分明。删除原图中烘焙的中文文字、数字、标签、水印、外边框与相框，文字区域按周围主体结构自然补全，不残留文字残影或涂抹痕迹。主体保持居中完整，四周留有干净余量，背景统一为纯黑简洁底色以便后续抠取透明底，新增的鎏金、玉质与光影效果与原图配色和透视自然衔接。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "72800e8b-6771-40b8-a08e-c0c19fe38f3a",
+        "seed": 1015320
+      },
+      "output": {
+        "file": "formations/formation_1.webp",
+        "published": "apps/client/public/assets/ui/formations/formation_1.webp",
+        "staged": "art/p9_ui_icons/formations/staged/formation_1.webp",
+        "width": 48,
+        "height": 48,
+        "bytes": 1778,
+        "fgRatio": 0.9167,
+        "sha256": "0f2f0ae9cf2dc7af27e1362e632d567c038021982aa3b89dc6b84b98d196b2f3"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "formation_2": {
+      "id": "formation_2",
+      "group": "formations",
+      "name": "鸟翔阵",
+      "source": {
+        "bundle": "ui_formation",
+        "texture": "icon_zhenxing2",
+        "file": "textures/ui_formation/icon_zhenxing2.png",
+        "size": [
+          48,
+          48
+        ],
+        "sha256": "6a086dbc85b42fa92212d585e69e3973bd56d2978f8b49a7f61f3e33095025bf"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "242b7afc-e2eb-4875-a604-1e831fdb6917",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》阵型图标「鸟翔阵」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风阵型徽章图标：保留原版阵型的符号结构与构图识别点，强化鎏金边框、玉质底纹与清晰符号对比，小尺寸下仍清晰可辨，古朴庄重。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "对参考图中的《将神》阵型图标「鸟翔阵」进行高清重绘升级，保留原图阵型符号的主体造型、轮廓比例、朝向角度与核心配色方案，将其升级为现代顶级国风奇幻手游图标质感：强化鎏金边框与玉质底纹，提高符号与底纹之间的清晰度对比，小尺寸下仍清晰可辨，整体古朴庄重。删除原图中预先烘焙进画面的任何中文文字、数字、标签、水印、附加边框或相框。删除区域按阵型主体结构自然补全，不得残留任何文字残影。主体居中完整，四周保留干净余量；背景保持纯黑简洁，便于后续抠出透明底；采用超高精度手绘半厚涂质感、锐利边缘与层次分明的光影。不改变主体语义，不新增无关物体或拼贴杂项。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "f5c9a16e-171e-415b-ac58-b83890f1ef14",
+        "seed": 1048177
+      },
+      "output": {
+        "file": "formations/formation_2.webp",
+        "published": "apps/client/public/assets/ui/formations/formation_2.webp",
+        "staged": "art/p9_ui_icons/formations/staged/formation_2.webp",
+        "width": 48,
+        "height": 48,
+        "bytes": 1806,
+        "fgRatio": 0.9688,
+        "sha256": "3c362388ca2f7f8a9d59bdef1ebbbad604d763cf2ef694f2e30920ad0023a598"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "formation_3": {
+      "id": "formation_3",
+      "group": "formations",
+      "name": "地载阵",
+      "source": {
+        "bundle": "ui_formation",
+        "texture": "icon_zhenxing3",
+        "file": "textures/ui_formation/icon_zhenxing3.png",
+        "size": [
+          48,
+          48
+        ],
+        "sha256": "95c066caa7c42721a4f765dbc18b47ef157ea7146eb3e430732146bad7f94e90"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "9a7e71b3-6ccf-4c16-a097-f0ee3bfedded",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》阵型图标「地载阵」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风阵型徽章图标：保留原版阵型的符号结构与构图识别点，强化鎏金边框、玉质底纹与清晰符号对比，小尺寸下仍清晰可辨，古朴庄重。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "在参考图基础上进行高清重绘与风格增强，将原版《将神》阵型图标「地载阵」升级为现代顶级国风奇幻手游阵型徽章图标；保留原图主体的阵型符号结构、构图识别点、轮廓比例、朝向角度与核心配色方案，仅强化鎏金边框、玉质底纹和清晰符号对比，使小尺寸下仍清晰可辨，整体古朴庄重。采用超高精度手绘半厚涂质感，强化锐利边缘与层次光影，主体居中完整，四周留有干净余量，背景保持纯黑简洁，便于后续抠透明底。禁止改变主体语义，禁止增删无关物体或拼贴杂项。删除原图中任何烘焙中文文字、数字、标签、水印以及外围边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "f2bd60d7-404f-421b-8062-be798baa1e4a",
+        "seed": 970558
+      },
+      "output": {
+        "file": "formations/formation_3.webp",
+        "published": "apps/client/public/assets/ui/formations/formation_3.webp",
+        "staged": "art/p9_ui_icons/formations/staged/formation_3.webp",
+        "width": 48,
+        "height": 48,
+        "bytes": 1644,
+        "fgRatio": 0.7639,
+        "sha256": "b043b3630d37e598aa37fb3cc1de4d6199b1202e2462c7a3cdaadc59e1d39c7b"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "formation_4": {
+      "id": "formation_4",
+      "group": "formations",
+      "name": "蛇蟠阵",
+      "source": {
+        "bundle": "ui_formation",
+        "texture": "icon_zhenxing4",
+        "file": "textures/ui_formation/icon_zhenxing4.png",
+        "size": [
+          48,
+          48
+        ],
+        "sha256": "b69d28fb8fe249574dd42754bb37bc45ae349b0ebc8fd89249b2c271a98075f6"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "d0f5b288-2962-4868-94a8-6c9d4d8d0fa6",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》阵型图标「蛇蟠阵」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风阵型徽章图标：保留原版阵型的符号结构与构图识别点，强化鎏金边框、玉质底纹与清晰符号对比，小尺寸下仍清晰可辨，古朴庄重。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "以参考图中的原版《将神》阵型图标「蛇蟠阵」为编辑对象，严格保留其主体造型、符号结构、轮廓比例、朝向角度与核心配色方案，并将该图标高清重绘升级为现代顶级国风奇幻手游阵型徽章图标。强化鎏金边框、玉质底纹与清晰符号对比，使图标在小尺寸下仍清晰可辨、古朴庄重；同时提升为超高精度手绘半厚涂质感，保留锐利边缘与层次光影，确保新旧质感自然衔接。保持主体居中完整、四周干净余量的构图，背景维持纯黑简洁以便后续抠透明底，不改变主体语义，不增删无关物体或拼贴杂项。删除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影；除上述重绘升级与删除内容外，其余未指定部分保持原图特征不变。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "48caec9f-3a52-49f9-ae35-f16df874a048",
+        "seed": 1003415
+      },
+      "output": {
+        "file": "formations/formation_4.webp",
+        "published": "apps/client/public/assets/ui/formations/formation_4.webp",
+        "staged": "art/p9_ui_icons/formations/staged/formation_4.webp",
+        "width": 48,
+        "height": 48,
+        "bytes": 1710,
+        "fgRatio": 0.9371,
+        "sha256": "e3d82da6ff755ed64165350921054c20a9b8b7458c65c7ae93e7dbb2d4c9823b"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "formation_5": {
+      "id": "formation_5",
+      "group": "formations",
+      "name": "风扬阵",
+      "source": {
+        "bundle": "ui_formation",
+        "texture": "icon_zhenxing5",
+        "file": "textures/ui_formation/icon_zhenxing5.png",
+        "size": [
+          48,
+          48
+        ],
+        "sha256": "7d06794c7d867a52322e52ed83be71a40a0345cdf8e99b8ee9ad602563a909b5"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "46c37c64-7916-46c3-b1c4-da651386b503",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》阵型图标「风扬阵」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风阵型徽章图标：保留原版阵型的符号结构与构图识别点，强化鎏金边框、玉质底纹与清晰符号对比，小尺寸下仍清晰可辨，古朴庄重。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "将参考图中的「风扬阵」图标高清重绘升级为现代顶级国风奇幻手游阵型徽章图标，保留原版阵型的符号结构与构图识别点，严格保持主体造型、轮廓比例、朝向角度与核心配色方案，不改变主体语义、不增删无关物体或拼贴杂项。强化鎏金边框、玉质底纹与清晰符号对比，使小尺寸下仍清晰可辨，整体古朴庄重。主体居中完整、四周保留干净余量，背景改为纯黑简洁背景以便后续抠透明底，呈现超高精度手绘半厚涂质感、锐利边缘与层次光影。去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "0d76361a-8728-4ed9-9e7b-8d9682abe79e",
+        "seed": 1025796
+      },
+      "output": {
+        "file": "formations/formation_5.webp",
+        "published": "apps/client/public/assets/ui/formations/formation_5.webp",
+        "staged": "art/p9_ui_icons/formations/staged/formation_5.webp",
+        "width": 48,
+        "height": 48,
+        "bytes": 2070,
+        "fgRatio": 0.9696,
+        "sha256": "ed5e403aa93d22d5fb09c940c43a5461f88eafdb156200d8a3ee4cbd3c3def26"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "formation_6": {
+      "id": "formation_6",
+      "group": "formations",
+      "name": "龙飞阵",
+      "source": {
+        "bundle": "ui_formation",
+        "texture": "icon_zhenxing6",
+        "file": "textures/ui_formation/icon_zhenxing6.png",
+        "size": [
+          48,
+          48
+        ],
+        "sha256": "d4fa107f8cee3bb753ab65fafc0641746a00c6367294a690f5f3f0a95622438c"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "0f514ca9-d17e-4c38-90af-72569d6b3a01",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》阵型图标「龙飞阵」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风阵型徽章图标：保留原版阵型的符号结构与构图识别点，强化鎏金边框、玉质底纹与清晰符号对比，小尺寸下仍清晰可辨，古朴庄重。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "将参考图中的原版《将神》阵型图标「龙飞阵」高清重绘升级为现代顶级国风奇幻手游阵型徽章图标：保留原版阵型的符号结构与构图识别点，将原有的平面图标质感升级为现代新国风徽章质感，强化鎏金边框、玉质底纹与清晰符号的对比，使其在小尺寸下仍清晰可辨，整体古朴庄重。严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，不改变主体语义，不新增无关物体，也不做拼贴杂项。删除原图中烘焙的中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，且不残留文字残影。画面主体居中完整，四周留有干净余量，使用纯黑简洁背景，以便后续抠取透明底；整体呈现超高精度手绘半厚涂质感，并具备锐利边缘与层次光影。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "3367e66e-46b6-45c8-b50b-9ddbb6df6bc7",
+        "seed": 958653
+      },
+      "output": {
+        "file": "formations/formation_6.webp",
+        "published": "apps/client/public/assets/ui/formations/formation_6.webp",
+        "staged": "art/p9_ui_icons/formations/staged/formation_6.webp",
+        "width": 48,
+        "height": 48,
+        "bytes": 1322,
+        "fgRatio": 1,
+        "sha256": "99fbab9ae246f02157e4723ec66eb29dde101b5c26ae1386c88ada3ca464a766"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "formation_7": {
+      "id": "formation_7",
+      "group": "formations",
+      "name": "虎翼阵",
+      "source": {
+        "bundle": "ui_formation",
+        "texture": "icon_zhenxing7",
+        "file": "textures/ui_formation/icon_zhenxing7.png",
+        "size": [
+          48,
+          48
+        ],
+        "sha256": "2d2ae760b74e790ac0a7258c50685507c6e115be6e063daa9554f93bca0ea35d"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "4b1bed51-6cc5-461f-97fd-485a07c00de7",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》阵型图标「虎翼阵」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风阵型徽章图标：保留原版阵型的符号结构与构图识别点，强化鎏金边框、玉质底纹与清晰符号对比，小尺寸下仍清晰可辨，古朴庄重。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "以提供的《将神》阵型图标「虎翼阵」为参考进行高清重绘升级：保留原图阵型的符号结构、主体造型、轮廓比例、朝向角度与核心配色，将该图标整体升级为现代顶级国风奇幻手游阵型徽章。在保持原有构图识别点的前提下，增强鎏金边框、玉质底纹与符号之间的清晰度与对比，使图标在小尺寸下仍可清晰辨认，整体古朴庄重。同时移除原图中所有预先固化在画面里的中文文字、数字、标签、水印、边框与相框，文字占据的区域按主体结构自然补全，不得残留任何文字残影。主体保持居中完整、四周留有干净余量，背景为纯黑简洁背景，便于后续抠取透明底；整体呈现超高精度手绘半厚涂质感，边缘锐利、光影层次分明。不得改变主体语义，也不得新增或删除无关物体、进行拼贴杂项。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "ccbede5b-c216-404e-af59-3c41149a87f8",
+        "seed": 981034
+      },
+      "output": {
+        "file": "formations/formation_7.webp",
+        "published": "apps/client/public/assets/ui/formations/formation_7.webp",
+        "staged": "art/p9_ui_icons/formations/staged/formation_7.webp",
+        "width": 48,
+        "height": 48,
+        "bytes": 1874,
+        "fgRatio": 0.9896,
+        "sha256": "05bd01fd769153099badddc11f30f767a46db786bd14e8f48bce888d536ebf8a"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "formation_8": {
+      "id": "formation_8",
+      "group": "formations",
+      "name": "云垂阵",
+      "source": {
+        "bundle": "ui_formation",
+        "texture": "icon_zhenxing8",
+        "file": "textures/ui_formation/icon_zhenxing8.png",
+        "size": [
+          48,
+          48
+        ],
+        "sha256": "3c32342014233a1962765cf4605e88c031d177ed5f8f8455ce6130ca30dcf09b"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "5528ce6a-0278-4521-bd6b-8a4ac8bfd27b",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》阵型图标「云垂阵」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风阵型徽章图标：保留原版阵型的符号结构与构图识别点，强化鎏金边框、玉质底纹与清晰符号对比，小尺寸下仍清晰可辨，古朴庄重。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "以参考图为基础，对原版《将神》阵型图标「云垂阵」做高清重绘，升级为现代顶级国风奇幻手游图标；保留原图阵型的符号结构、核心构图识别点、主体造型轮廓比例、朝向角度与核心配色方案，不改变主体语义。强化徽章的鎏金边框、玉质底纹与清晰符号对比，让图案在小尺寸下依然清晰可辨，呈现古朴庄重、超高清手绘半厚涂质感和锐利边缘、层次光影的效果。删除原图中烘焙的中文文字、数字、标签、水印、外边框或相框，文字区域按主体结构自然补全，不留文字残影；不增删无关物体，也不拼贴杂项，保持主体居中完整、四周留有干净余量、纯黑简洁背景。重绘部分与原图在符号结构、透视和配色上保持自然衔接。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "74ec3a3c-7c96-4f24-b0f1-29c5e7551489",
+        "seed": 971987
+      },
+      "output": {
+        "file": "formations/formation_8.webp",
+        "published": "apps/client/public/assets/ui/formations/formation_8.webp",
+        "staged": "art/p9_ui_icons/formations/staged/formation_8.webp",
+        "width": 48,
+        "height": 48,
+        "bytes": 1896,
+        "fgRatio": 0.9753,
+        "sha256": "bf3ef24de0f7f30c20fc4ec5c924e46d1a1468ba4728d7c5aae57e01ed1978a3"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "icon_2000": {
+      "id": "icon_2000",
+      "group": "avatars",
+      "name": "英雄（默认女性头像）",
+      "source": {
+        "bundle": "face2000/face2002",
+        "texture": "face2000",
+        "file": "textures/face2000/face2000.png",
+        "size": [
+          96,
+          96
+        ],
+        "sha256": "974168e25a8264000eca6f45be4638c659b02879c3e48135aec96074b084d2cf"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "0c0ceaeb-7425-4d49-b1b4-c547fe05da9d",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》头像图标「英雄（默认女性头像）」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风英雄头像徽章：保留原版人物的脸型、发髻头饰与服饰配色特征，升级为精致国风半厚涂头像，柔和轮廓光与干净底缘，英气精神。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "在参考图原版《将神》英雄默认女性头像图标基础上进行高清重绘升级，保留人物脸型、发髻头饰、服饰配色、主体造型、轮廓比例、朝向角度与核心配色方案，不改变主体语义，不新增无关物体或拼贴杂项。将整体风格升级为现代顶级国风奇幻手游图标，采用精致国风半厚涂头像质感，柔和轮廓光与干净底缘，强化英气精神，并保持超高精度手绘质感、锐利边缘和层次光影。画面主体居中完整，四周留干净余量，背景保持纯黑简洁以便后续抠透明底。移除原图中烘焙的中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。确保除上述风格升级与文字边框清理外，原有主体造型与构图关系不被改动。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "a3fbfec8-5792-4cda-bf4f-647598e61ce0",
+        "seed": 1017791
+      },
+      "output": {
+        "file": "icons/icon_2000.webp",
+        "published": "apps/client/public/assets/ui/icons/icon_2000.webp",
+        "staged": "art/p9_ui_icons/avatars/staged/icon_2000.webp",
+        "width": 96,
+        "height": 96,
+        "bytes": 4852,
+        "fgRatio": 0.8295,
+        "sha256": "6f7e95950ed1dc85c5d03d923e8f5e70f08ee6b87754b3c6179c3ea6dc7d043d"
+      },
+      "review": {
+        "status": "pending"
+      }
+    },
+    "icon_2002": {
+      "id": "icon_2002",
+      "group": "avatars",
+      "name": "英雄（默认男性头像）",
+      "source": {
+        "bundle": "face2000/face2002",
+        "texture": "face2002",
+        "file": "textures/face2002/face2002.png",
+        "size": [
+          96,
+          96
+        ],
+        "sha256": "9e617fc8aa69ecba2b60f241b8a274e86a27cdf90bc7d10c37ce29a814831f06"
+      },
+      "po": {
+        "templateId": "image2image-general-optimize",
+        "runId": "8bacbf1e-f92f-4ba1-9249-f455c883cdb0",
+        "modelName": "opencode-go/deepseek-v4.1-flash",
+        "draft": "将参考图中的原版《将神》头像图标「英雄（默认男性头像）」高清重绘升级为现代顶级国风奇幻手游图标。\n风格与材质：现代新国风英雄头像徽章：保留原版人物的脸型、发髻头饰与服饰配色特征，升级为精致国风半厚涂头像，柔和轮廓光与干净底缘，英气精神。\n严格保留参考图的主体造型、轮廓比例、朝向角度与核心配色方案，禁止改变主体语义、禁止增删无关物体或拼贴杂项。\n画面要求：主体居中完整、四周留有干净余量，纯黑简洁背景（便于后续抠透明底），超高精度手绘半厚涂质感，锐利边缘与层次光影；去除原图中任何烘焙中文文字、数字、标签、水印、边框或相框，文字区域按主体结构自然补全，不得残留文字残影。",
+        "optimizedPrompt": "将参考图重绘升级为现代顶级国风奇幻手游图标：保持原版人物的脸型、发髻头饰、服饰配色、主体造型、轮廓比例与朝向角度不变，原图的默认男性头像语义也保持不变；将绘制风格替换为精致的新国风半厚涂英雄头像徽章质感，使轮廓光柔和、底缘干净、英气精神，画面随后呈现超高精度的手绘半厚涂效果，边缘锐利，光影层次分明。删除原图中所有已合入画面的中文文字、数字、标签、水印、边框与相框，文字所在区域按主体结构自然补全，不留文字残影。主体保持居中完整，四周留有干净余量，背景为纯黑简洁背景，不添加无关物体或拼贴杂项。",
+        "fallbackDraft": false
+      },
+      "comfy": {
+        "endpoint": "http://127.0.0.1:8188",
+        "workflow": "krea2-turbo-ref-edit (Krea2 Turbo + Qwen3VL + Qwen Image VAE, 768x768, denoise=1, ref image1)",
+        "promptId": "56ecc332-bcc9-4175-98a0-4f1c4c70c48b",
+        "seed": 1005733
+      },
+      "output": {
+        "file": "icons/icon_2002.webp",
+        "published": "apps/client/public/assets/ui/icons/icon_2002.webp",
+        "staged": "art/p9_ui_icons/avatars/staged/icon_2002.webp",
+        "width": 96,
+        "height": 96,
+        "bytes": 5628,
+        "fgRatio": 0.62,
+        "sha256": "dcb925b45f01484b23d510479bf7edc495a320626238a25dd92e1abee918f62c"
+      },
+      "review": {
+        "status": "pending"
+      }
+    }
+  },
+  "updatedAt": "2026-12-22T16:09:35.541Z"
+}

@@ -8,6 +8,7 @@ import { useUiStore } from '../../stores/ui-store';
 import { FloatingDrawer } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
 import { GameplayIcon } from './GameplayIcon';
+import { resolveAssetUrl } from '../../net/endpoints';
 import {
   GAMEPLAY_DRAWER_GROUPS,
   GM_MENU_ENTRY,
@@ -188,6 +189,7 @@ export function GameplayMenuDock({
                       } ${FOCUS_RING}`}
                     >
                       <GameplayIcon
+                        asset={entry.iconAsset ? resolveAssetUrl(entry.iconAsset) : undefined}
                         fallbackIcon={entry.fallbackIcon}
                         label={entry.title}
                         size={72}

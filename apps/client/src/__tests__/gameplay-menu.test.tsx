@@ -92,7 +92,7 @@ describe('Batch 1 非对称主城 HUD', () => {
       for (const entry of group.entries) {
         expect(html).toContain(`data-testid="more-entry-${entry.modal}"`);
         expect(html).toContain(entry.title);
-        expect(html).toContain('data-gameplay-fallback="true"');
+        expect(html).toContain(`/assets/ui/gameplay/${entry.modal}.webp`);
       }
     }
 
@@ -112,8 +112,11 @@ describe('Batch 1 非对称主城 HUD', () => {
     const html = renderToStaticMarkup(createElement(BottomNavBar));
     expect(html).toContain('神兵，需主公 Lv.8 解锁');
     expect(html).toContain('聚贤，需主公 Lv.10 解锁');
-    expect(html).not.toContain('/assets/ui/gameplay/');
-    expect(html.match(/data-gameplay-fallback="true"/g)?.length ?? 0).toBeGreaterThanOrEqual(5);
+    expect(html).toContain('/assets/ui/gameplay/roster.webp');
+    expect(html).toContain('/assets/ui/gameplay/formation.webp');
+    expect(html).toContain('/assets/ui/gameplay/equipment.webp');
+    expect(html).toContain('/assets/ui/gameplay/recruit.webp');
+    expect(html).toContain('/assets/ui/gameplay/campaign.webp');
   });
 
   it('状态联动：toggle、旧 more 重定向、进入玩法后自动收起', () => {
