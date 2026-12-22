@@ -15,6 +15,7 @@ import { phase5Api, type InventorySortBy } from '../../net/phase5-api';
 import { formatNumber } from '../../lib/format';
 import { getItemIconUrl } from '../../lib/p7-assets';
 import {
+  ITEM_QUALITY_NAME_COLOR,
   ItemSlot,
   SealButton,
   StageShell,
@@ -123,6 +124,12 @@ function toItemQuality(value: string): ItemQuality | undefined {
     value === 'GOD'
     ? value
     : undefined;
+}
+
+function qualityNameColor(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const quality = toItemQuality(value);
+  return quality ? ITEM_QUALITY_NAME_COLOR[quality] : undefined;
 }
 
 function formatAffixValue(affix: EquipmentInstanceState['extraStats'][number]): string {
@@ -573,7 +580,7 @@ export function EquipmentPanel() {
                           <span className="truncate text-[14px] font-semibold text-mist-100">
                             {selectedEquipment.name} +{selectedEquipment.enhanceLevel}
                           </span>
-                          <span className="shrink-0 text-[12px] text-mist-300">
+                          <span className="shrink-0 text-[12px]" style={{ color: qualityNameColor(selectedEquipment.quality) }}>
                             {qualityLabel(selectedEquipment.quality)}·{SLOT_LABEL[selectedEquipment.slot] ?? selectedEquipment.slot}
                           </span>
                         </div>
@@ -715,7 +722,7 @@ export function EquipmentPanel() {
                             onClick={() => undefined}
                           />
                           <div className="min-w-0 flex-1">
-                            <div className="truncate text-[14px] font-semibold text-mist-100">{name}</div>
+                            <div className="truncate text-[14px] font-semibold" style={{ color: qualityNameColor(meta?.quality) }}>{name}</div>
                             <div className="truncate text-[12px] text-mist-300">
                               {meta?.description ?? CATEGORY_LABEL[meta?.category ?? ''] ?? '行囊物品'}
                             </div>
@@ -754,7 +761,7 @@ export function EquipmentPanel() {
                             onClick={() => undefined}
                           />
                           <div className="min-w-0 flex-1">
-                            <div className="truncate text-[14px] font-semibold text-mist-100">
+                            <div className="truncate text-[14px] font-semibold" style={{ color: qualityNameColor(instance.quality) }}>
                               {instance.name} +{instance.enhanceLevel}
                             </div>
                             <div className="text-[12px] text-mist-300">
@@ -845,7 +852,7 @@ export function EquipmentPanel() {
                               size="md"
                               onClick={() => undefined}
                             />
-                            <span className="mt-1 w-full truncate text-[12px] font-semibold text-mist-100">
+                            <span className="mt-1 w-full truncate text-[12px] font-semibold" style={{ color: qualityNameColor(entry.quality) }}>
                               {entry.name}
                             </span>
                             <span className="w-full truncate text-[12px] text-mist-400">

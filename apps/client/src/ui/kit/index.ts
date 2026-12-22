@@ -10,7 +10,7 @@ export type { StatDelta, StatLineProps } from './StatLine';
 export { SealButton } from './SealButton';
 export type { SealButtonProps, SealButtonVariant } from './SealButton';
 
-export { ItemSlot } from './ItemSlot';
+export { ItemSlot, ITEM_QUALITY_NAME_COLOR } from './ItemSlot';
 export type { ItemQuality, ItemSlotProps } from './ItemSlot';
 
 export { ToggleSwitch } from './ToggleSwitch';

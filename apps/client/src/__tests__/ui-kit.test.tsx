@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import {
   FloatingDrawer,
+  ITEM_QUALITY_NAME_COLOR,
   ItemSlot,
   SealButton,
   StageShell,
@@ -122,6 +123,9 @@ describe('P8 统一轻透 UI 底座', () => {
     expect(html).toContain('alt=""');
     expect(html).toContain('h-[64px] w-[64px]');
     expect(html).toContain('ring-gold-200/85');
+    expect(html).not.toContain('>金<');
+    expect(html).not.toContain('rotate-45');
+    expect(ITEM_QUALITY_NAME_COLOR.GOLD).toBe('#f2d58f');
   });
 
   it('ToggleSwitch 使用 switch 语义且不产生原生表单控件', () => {
