@@ -1,0 +1,831 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import {
+  AuthResponseSchema,
+  ChatChannelsResponseSchema,
+  ChatMessagesResponseSchema,
+  ChatSendResponseSchema,
+  EventClaimResponseSchema,
+  EventDrawResultSchema,
+  EventStateResponseSchema,
+  FriendLotteryDrawResponseSchema,
+  FriendLotteryStateResponseSchema,
+  SocialFlowerResponseSchema,
+  SocialFriendsResponseSchema,
+} from '@js/shared';
+import { buildApp } from '../app.js';
+
+const TEST_JWT_SECRET = 'p9-wp14b-social-events-e2e-secret-0123456789';
+
+interface TestEnv {
+  app: FastifyInstance;
+  getNow: () => number;
+  setNow: (ms: number) => void;
+}
+
+const openApps: FastifyInstance[] = [];
+
+async function createTestApp(initialNow = Date.UTC(2026, 11, 22, 8, 0, 0)): Promise<TestEnv> {
+  let currentNow = initialNow;
+  let seed = 100;
+  const app = await buildApp({
+    logger: false,
+    databaseUrl: ':memory:',
+    jwtSecret: TEST_JWT_SECRET,
+    jwtTtlSec: 30 * 86_400,
+    now: () => currentNow,
+    seedGenerator: () => {
+      seed += 1;
+      return seed;
+    },
+    authRateLimit: false,
+    gmAccount: false,
+    redisUrl: null,
+  });
+  openApps.push(app);
+  return {
+    app,
+    getNow: () => currentNow,
+    setNow: (ms: number) => {
+      currentNow = ms;
+    },
+  };
+}
+
+afterEach(async () => {
+  while (openApps.length > 0) {
+    const app = openApps.pop();
+    if (app) await app.close();
+  }
+});
+
+async function createGuest(app: FastifyInstance): Promise<{ token: string; playerId: string }> {
+  const res = await app.inject({ method: 'POST', url: '/api/v1/auth/guest', payload: {} });
+  expect(res.statusCode, res.body).toBe(201);
+  const parsed = AuthResponseSchema.parse(res.json());
+  return { token: parsed.token, playerId: parsed.playerId };
+}
+
+function headers(token: string): Record<string, string> {
+  return { authorization: `Bearer ${token}` };
+}
+
+async function execute(
+  app: FastifyInstance,
+  sql: string,
+  args: Array<string | number | null> = [],
+): Promise<void> {
+  await app.context.db.client.execute({ sql, args });
+}
+
+async function makeFriends(
+  app: FastifyInstance,
+  a: { token: string; playerId: string },
+  b: { token: string; playerId: string },
+): Promise<void> {
+  for (const [from, to] of [
+    [a, b],
+    [b, a],
+  ] as const) {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/friends/follow',
+      headers: headers(from.token),
+      payload: { targetPlayerId: to.playerId },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+  }
+}
+
+describe('WP14B 好友、送花与友情抽奖 E2E', () => {
+  it('关注/粉丝/好友/黑名单闭环，送花 1/9/99 声望与飘屏发奖，黑名单拒绝互动', async () => {
+    const { app } = await createTestApp();
+    const a = await createGuest(app);
+    const b = await createGuest(app);
+
+    const follow = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/friends/follow',
+      headers: headers(a.token),
+      payload: { targetPlayerId: b.playerId },
+    });
+    expect(follow.statusCode).toBe(200);
+    expect(follow.json().target).toMatchObject({ following: true, friend: false });
+
+    await makeFriends(app, a, b);
+    const socialA = SocialFriendsResponseSchema.parse(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/api/v1/social/friends',
+          headers: headers(a.token),
+        })
+      ).json(),
+    );
+    expect(socialA.friends.map((item) => item.playerId)).toContain(b.playerId);
+
+    const flowerRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/gifts/flower',
+      headers: headers(a.token),
+      payload: { targetPlayerId: b.playerId, count: 9 },
+    });
+    expect(flowerRes.statusCode, flowerRes.body).toBe(200);
+    const flower = SocialFlowerResponseSchema.parse(flowerRes.json());
+    expect(flower.reputationGained).toBe(10);
+    expect(flower.friendshipGained).toBe(10);
+    expect(flower.broadcast.message).toContain('9');
+    expect(flower.targetProfile.reputation).toBe(10);
+    expect(flower.playerState.player.friendship).toBeLessThanOrEqual(50);
+
+    const visit = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/visits',
+      headers: headers(a.token),
+      payload: { targetPlayerId: b.playerId },
+    });
+    expect(visit.statusCode, visit.body).toBe(200);
+    expect(visit.json().friendExpGained).toBe(10);
+    const repeatVisit = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/visits',
+      headers: headers(a.token),
+      payload: { targetPlayerId: b.playerId },
+    });
+    expect(repeatVisit.statusCode).toBe(409);
+
+    const assist = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/assist',
+      headers: headers(a.token),
+      payload: { targetPlayerId: b.playerId, kind: 'DEMON' },
+    });
+    expect(assist.statusCode, assist.body).toBe(200);
+    expect(assist.json().assistsToday).toBe(1);
+
+    const stamina = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/gifts/stamina',
+      headers: headers(a.token),
+      payload: { targetPlayerId: b.playerId },
+    });
+    expect(stamina.statusCode, stamina.body).toBe(200);
+    expect(stamina.json().staminaGained).toBeGreaterThanOrEqual(0);
+
+    const block = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/friends/block',
+      headers: headers(a.token),
+      payload: { targetPlayerId: b.playerId },
+    });
+    expect(block.statusCode).toBe(200);
+    expect(block.json().target).toMatchObject({ blocked: true, friend: false });
+    const blockedFlower = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/gifts/flower',
+      headers: headers(a.token),
+      payload: { targetPlayerId: b.playerId, count: 1 },
+    });
+    expect(blockedFlower.statusCode).toBe(403);
+    expect(blockedFlower.json().code).toBe('FORBIDDEN');
+
+    const unblock = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/friends/unblock',
+      headers: headers(a.token),
+      payload: { targetPlayerId: b.playerId },
+    });
+    expect(unblock.statusCode).toBe(200);
+    expect(unblock.json().target.blocked).toBe(false);
+
+    const invalidFlower = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/gifts/flower',
+      headers: headers(a.token),
+      payload: { targetPlayerId: b.playerId, count: 2 },
+    });
+    expect(invalidFlower.statusCode).toBe(400);
+  });
+
+  it('友情点上限 50、友情抽奖消耗/每日防重/宝箱升级与失败不落账', async () => {
+    const { app } = await createTestApp();
+    const guest = await createGuest(app);
+    await execute(app, 'UPDATE players SET friendship = 10 WHERE id = ?', [guest.playerId]);
+    const initial = FriendLotteryStateResponseSchema.parse(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/api/v1/social/friend-lottery',
+          headers: headers(guest.token),
+        })
+      ).json(),
+    );
+    expect(initial.friendship).toBe(10);
+    expect(initial.drawsAvailable).toBe(1);
+
+    await execute(app, 'UPDATE players SET friendship = 50 WHERE id = ?', [guest.playerId]);
+    const upgrade = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/friend-lottery/chest-upgrade',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(upgrade.statusCode, upgrade.body).toBe(200);
+    expect(upgrade.json()).toMatchObject({ upgraded: true, toLevel: 41 });
+
+    const tooExpensive = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/friend-lottery/draw',
+      headers: headers(guest.token),
+      payload: { count: 10 },
+    });
+    expect(tooExpensive.statusCode).toBe(400);
+    expect(tooExpensive.json().code).toBe('INSUFFICIENT_RESOURCES');
+    const claimsAfterFailure = (
+      await app.context.db.client.execute({
+        sql: "SELECT COUNT(*) AS count FROM p9_wp14b_event_claims WHERE player_id = ? AND event_key = 'friend-lottery'",
+        args: [guest.playerId],
+      })
+    ).rows[0] as unknown as { count: number };
+    expect(Number(claimsAfterFailure.count)).toBe(0);
+
+    const draw = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/friend-lottery/draw',
+      headers: headers(guest.token),
+      payload: { count: 1 },
+    });
+    expect(draw.statusCode, draw.body).toBe(200);
+    const parsed = FriendLotteryDrawResponseSchema.parse(draw.json());
+    expect(parsed.cost).toBe(10);
+    expect(parsed.results).toHaveLength(1);
+    expect(parsed.friendExpGained).toBe(25);
+    expect(parsed.profile.friendExp).toBe(25);
+    expect(parsed.profile.friendship).toBe(40);
+  });
+});
+
+describe('WP14B 聊天、私聊、表情码与黑名单 E2E', () => {
+  it('频道/表情码读取，世界与好友消息落库，黑名单拒绝且举报留痕', async () => {
+    const { app, getNow, setNow } = await createTestApp();
+    const a = await createGuest(app);
+    const b = await createGuest(app);
+
+    const channelsRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/chat/channels',
+      headers: headers(a.token),
+    });
+    expect(channelsRes.statusCode, channelsRes.body).toBe(200);
+    const channels = ChatChannelsResponseSchema.parse(channelsRes.json());
+    expect(channels.channels.map((entry) => entry.key)).toEqual([
+      'system',
+      'world',
+      'friend',
+      'private',
+    ]);
+    expect(channels.emotes).toHaveLength(24);
+    expect(channels.emotes.find((emote) => emote.id === 2)?.label).toBe('亲亲');
+
+    const world = await app.inject({
+      method: 'POST',
+      url: '/api/v1/chat/messages',
+      headers: headers(a.token),
+      payload: { channel: 'world', content: '世界频道测试', emoteId: 2 },
+    });
+    expect(world.statusCode, world.body).toBe(200);
+    const worldBody = ChatSendResponseSchema.parse(world.json());
+    expect(worldBody.message.content).toContain('[emote:2]');
+    expect(worldBody.message.emoteIds).toEqual([2]);
+
+    const history = ChatMessagesResponseSchema.parse(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/api/v1/chat/messages?channel=world&limit=10',
+          headers: headers(a.token),
+        })
+      ).json(),
+    );
+    expect(history.messages.some((message) => message.content.includes('[emote:2]'))).toBe(true);
+    setNow(getNow() + 2_000);
+
+    const friendBefore = await app.inject({
+      method: 'POST',
+      url: '/api/v1/chat/messages',
+      headers: headers(a.token),
+      payload: { channel: 'friend', targetPlayerId: b.playerId, content: '你好' },
+    });
+    expect(friendBefore.statusCode).toBe(403);
+
+    await makeFriends(app, a, b);
+    const invalidEmote = await app.inject({
+      method: 'POST',
+      url: '/api/v1/chat/messages',
+      headers: headers(a.token),
+      payload: { channel: 'friend', targetPlayerId: b.playerId, content: '[emote:999]' },
+    });
+    expect(invalidEmote.statusCode).toBe(400);
+
+    const friendMsg = await app.inject({
+      method: 'POST',
+      url: '/api/v1/chat/messages',
+      headers: headers(a.token),
+      payload: { channel: 'friend', targetPlayerId: b.playerId, content: '好友私聊', emoteId: 48 },
+    });
+    expect(friendMsg.statusCode, friendMsg.body).toBe(200);
+    const friendSend = ChatSendResponseSchema.parse(friendMsg.json());
+    expect(friendSend.message.targetPlayerId).toBe(b.playerId);
+    expect(friendSend.message.emoteIds).toEqual([48]);
+
+    const friendList = ChatMessagesResponseSchema.parse(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/api/v1/chat/messages?channel=friend&targetPlayerId=${a.playerId}`,
+          headers: headers(b.token),
+        })
+      ).json(),
+    );
+    expect(friendList.messages.some((message) => message.content === '好友私聊 [emote:48]')).toBe(
+      true,
+    );
+
+    const report = await app.inject({
+      method: 'POST',
+      url: '/api/v1/chat/report',
+      headers: headers(b.token),
+      payload: {
+        targetPlayerId: a.playerId,
+        messageId: friendSend.message.id,
+        reason: '测试举报记录',
+      },
+    });
+    expect(report.statusCode, report.body).toBe(200);
+    expect(report.json()).toMatchObject({ status: 'RECORDED' });
+
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/friends/block',
+      headers: headers(a.token),
+      payload: { targetPlayerId: b.playerId },
+    });
+    const blockedRead = await app.inject({
+      method: 'GET',
+      url: `/api/v1/chat/messages?channel=friend&targetPlayerId=${a.playerId}`,
+      headers: headers(b.token),
+    });
+    expect(blockedRead.statusCode).toBe(403);
+  });
+});
+
+describe('WP14B 非商业活动、时间窗、防重与服务端排行 E2E', () => {
+  it('新手目标/兑换/等级/神将/强化教学与累计登录阶段均由服务端状态结算', async () => {
+    const start = Date.UTC(2026, 11, 22, 8, 0, 0);
+    const { app } = await createTestApp(start);
+    const guest = await createGuest(app);
+    await execute(app, 'UPDATE players SET created_at = ?, level = 20 WHERE id = ?', [
+      start - 14 * 86_400_000,
+      guest.playerId,
+    ]);
+    const cases: Array<{ path: string; body: Record<string, unknown>; expected: string }> = [
+      { path: '/api/v1/events/newbie/days/claim', body: { day: 1 }, expected: 'GOLD' },
+      { path: '/api/v1/events/newbie/exchange/claim', body: { id: 1 }, expected: 'PLAYER_EXP' },
+      { path: '/api/v1/events/newbie/levelup/claim', body: { id: 10 }, expected: 'GOLD' },
+      { path: '/api/v1/events/newbie/general/claim', body: { id: 1 }, expected: 'PLAYER_EXP' },
+      { path: '/api/v1/events/newbie/enchant/claim', body: {}, expected: 'PLAYER_EXP' },
+      { path: '/api/v1/events/everyday-login/claim', body: { id: 51 }, expected: 'PLAYER_EXP' },
+    ];
+    for (const entry of cases) {
+      const res = await app.inject({
+        method: 'POST',
+        url: entry.path,
+        headers: headers(guest.token),
+        payload: entry.body,
+      });
+      expect(res.statusCode, `${entry.path} ${res.body}`).toBe(200);
+      const parsed = EventClaimResponseSchema.parse(res.json());
+      expect(parsed.rawRewards.length, entry.path).toBeGreaterThan(0);
+    }
+    const dup = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/newbie/enchant/claim',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(dup.statusCode).toBe(409);
+    const lockedDay = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/newbie/days/claim',
+      headers: headers(guest.token),
+      payload: { day: 2 },
+    });
+    expect(lockedDay.statusCode).toBe(200);
+  });
+
+  it('七日登录/累计登录/等级/在线/在线抽奖/周末抽奖按服务端时间与唯一键防重', async () => {
+    const start = Date.UTC(2026, 11, 22, 8, 0, 0);
+    const { app, getNow, setNow } = await createTestApp(start);
+    const guest = await createGuest(app);
+    await execute(app, 'UPDATE players SET created_at = ?, level = 20 WHERE id = ?', [
+      start - 3 * 86_400_000,
+      guest.playerId,
+    ]);
+
+    const sevenDay1 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/seven-days/claim',
+      headers: headers(guest.token),
+      payload: { day: 1, variant: 'STANDARD' },
+    });
+    expect(sevenDay1.statusCode, sevenDay1.body).toBe(200);
+    const sevenClaim = EventClaimResponseSchema.parse(sevenDay1.json());
+    expect(sevenClaim.rawRewards.some((reward) => reward.treasureType === 8)).toBe(true);
+    const sevenDup = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/seven-days/claim',
+      headers: headers(guest.token),
+      payload: { day: 1, variant: 'STANDARD' },
+    });
+    expect(sevenDup.statusCode).toBe(409);
+    expect(sevenDup.json().code).toBe('EVENT_ALREADY_CLAIMED');
+    const sevenGap = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/seven-days/claim',
+      headers: headers(guest.token),
+      payload: { day: 3, variant: 'STANDARD' },
+    });
+    expect(sevenGap.statusCode).toBe(400);
+
+    const day1 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/day/claim',
+      headers: headers(guest.token),
+      payload: { day: 1 },
+    });
+    expect(day1.statusCode, day1.body).toBe(200);
+    expect(EventClaimResponseSchema.parse(day1.json()).rewards).toContainEqual({
+      type: 'GOLD',
+      amount: 40,
+    });
+
+    const level10 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/level/claim',
+      headers: headers(guest.token),
+      payload: { level: 10 },
+    });
+    expect(level10.statusCode, level10.body).toBe(200);
+    expect(EventClaimResponseSchema.parse(level10.json()).rewards).toContainEqual({
+      type: 'COPPER',
+      amount: 40000,
+    });
+    const level35 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/level/claim',
+      headers: headers(guest.token),
+      payload: { level: 102 },
+    });
+    expect(level35.statusCode).toBe(400);
+
+    // First state read initializes the online counter, then the server clock advances 11 minutes.
+    const state0 = EventStateResponseSchema.parse(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/api/v1/events/state',
+          headers: headers(guest.token),
+        })
+      ).json(),
+    );
+    expect(state0.offers.length).toBeGreaterThan(10);
+    setNow(getNow() + 11 * 60_000);
+    const state1 = EventStateResponseSchema.parse(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/api/v1/events/state',
+          headers: headers(guest.token),
+        })
+      ).json(),
+    );
+    expect(state1.profile.onlineSecondsToday).toBe(660);
+
+    const online1 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/online/claim',
+      headers: headers(guest.token),
+      payload: { templateId: 1 },
+    });
+    expect(online1.statusCode, online1.body).toBe(200);
+    const onlineDup = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/online/claim',
+      headers: headers(guest.token),
+      payload: { templateId: 1 },
+    });
+    expect(onlineDup.statusCode).toBe(409);
+
+    setNow(getNow() + 6 * 60_000);
+    const onlineLottery = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/online-lottery/draw',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(onlineLottery.statusCode, onlineLottery.body).toBe(200);
+    const drawResult = EventDrawResultSchema.parse(onlineLottery.json());
+    expect(drawResult.result.id).toBeGreaterThan(0);
+    const onlineLotteryDup = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/online-lottery/draw',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(onlineLotteryDup.statusCode).toBe(409);
+
+    // 2026-12-26 is Saturday; 2026-12-28 is Monday.
+    setNow(Date.UTC(2026, 11, 26, 12, 0, 0));
+    const weekend = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/weekend-lottery/draw',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(weekend.statusCode, weekend.body).toBe(200);
+    expect(EventDrawResultSchema.parse(weekend.json()).result.weight).toBeGreaterThan(0);
+    const weekendDup = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/weekend-lottery/draw',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(weekendDup.statusCode).toBe(409);
+    setNow(Date.UTC(2026, 11, 28, 12, 0, 0));
+    const weekday = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/weekend-lottery/draw',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(weekday.statusCode).toBe(400);
+    expect(weekday.json().code).toBe('EVENT_EXPIRED');
+  });
+
+  it('回归/新年签到/注册/累计签到/错过窗口拒绝与幂等领取', async () => {
+    const start = Date.UTC(2026, 11, 21, 8, 0, 0);
+    const { app, getNow, setNow } = await createTestApp(start);
+    const guest = await createGuest(app);
+    await execute(
+      app,
+      'UPDATE players SET created_at = ?, level = 20, checkin_streak = 2, last_checkin_date = ? WHERE id = ?',
+      [start - 8 * 86_400_000, '2026-12-21', guest.playerId],
+    );
+
+    const returnRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/return/claim',
+      headers: headers(guest.token),
+      payload: { level: 10 },
+    });
+    expect(returnRes.statusCode, returnRes.body).toBe(200);
+    const returnDup = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/return/claim',
+      headers: headers(guest.token),
+      payload: { level: 10 },
+    });
+    expect(returnDup.statusCode).toBe(409);
+    const newYearReturn = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/newyear-return/claim',
+      headers: headers(guest.token),
+      payload: { id: 2 },
+    });
+    expect(newYearReturn.statusCode, newYearReturn.body).toBe(200);
+    const newYearReturnDup = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/newyear-return/claim',
+      headers: headers(guest.token),
+      payload: { id: 2 },
+    });
+    expect(newYearReturnDup.statusCode).toBe(409);
+
+    const newYear1 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/newyear-checkin/claim',
+      headers: headers(guest.token),
+      payload: { rank: 1 },
+    });
+    expect(newYear1.statusCode, newYear1.body).toBe(200);
+    const newYear2 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/newyear-checkin/claim',
+      headers: headers(guest.token),
+      payload: { rank: 2 },
+    });
+    expect(newYear2.statusCode, newYear2.body).toBe(200);
+    const newYear3 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/newyear-checkin/claim',
+      headers: headers(guest.token),
+      payload: { rank: 3 },
+    });
+    expect(newYear3.statusCode).toBe(400);
+
+    const checkinOnce = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/checkin/claim',
+      headers: headers(guest.token),
+      payload: { track: 'ONCE', day: 2 },
+    });
+    expect(checkinOnce.statusCode, checkinOnce.body).toBe(200);
+    expect(EventClaimResponseSchema.parse(checkinOnce.json()).rewards).toContainEqual({
+      type: 'PLAYER_EXP',
+      amount: 20000,
+    });
+    const checkinDup = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/checkin/claim',
+      headers: headers(guest.token),
+      payload: { track: 'ONCE', day: 2 },
+    });
+    expect(checkinDup.statusCode).toBe(409);
+    const checkinLocked = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/checkin/claim',
+      headers: headers(guest.token),
+      payload: { track: 'ONCE', day: 4 },
+    });
+    expect(checkinLocked.statusCode).toBe(400);
+
+    // Account age 1 day => elapsed day 2, active register row id=2.
+    await execute(app, 'UPDATE players SET created_at = ? WHERE id = ?', [
+      start - 86_400_000,
+      guest.playerId,
+    ]);
+    const register = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/register/claim',
+      headers: headers(guest.token),
+      payload: { track: 'STANDARD', awardId: 2 },
+    });
+    expect(register.statusCode, register.body).toBe(200);
+    const registerDup = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/register/claim',
+      headers: headers(guest.token),
+      payload: { track: 'STANDARD', awardId: 2 },
+    });
+    expect(registerDup.statusCode).toBe(409);
+
+    setNow(Date.UTC(2026, 11, 19, 8, 0, 0));
+    const newYearClosed = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/newyear-checkin/claim',
+      headers: headers(guest.token),
+      payload: { rank: 1 },
+    });
+    expect(newYearClosed.statusCode).toBe(400);
+    expect(newYearClosed.json().code).toBe('EVENT_EXPIRED');
+    setNow(getNow() + 5 * 86_400_000);
+    const registerExpired = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/register/claim',
+      headers: headers(guest.token),
+      payload: { track: 'STANDARD', awardId: 2 },
+    });
+    expect(registerExpired.statusCode).toBe(400);
+    expect(registerExpired.json().code).toBe('EVENT_EXPIRED');
+  });
+
+  it('每日排行按服务端榜单计算、邮件回执与唯一领取；非支付金币抽奖不扣金币', async () => {
+    const start = Date.UTC(2026, 11, 22, 8, 0, 0);
+    const { app } = await createTestApp(start);
+    const guest = await createGuest(app);
+    await execute(app, 'UPDATE players SET level = 30, copper = 200000, gold = 100 WHERE id = ?', [
+      guest.playerId,
+    ]);
+
+    const before = (
+      await app.context.db.client.execute({
+        sql: 'SELECT gold, copper FROM players WHERE id = ?',
+        args: [guest.playerId],
+      })
+    ).rows[0] as unknown as { gold: number; copper: number };
+    const goldDraw = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/gold-lottery/draw',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(goldDraw.statusCode, goldDraw.body).toBe(200);
+    const goldDup = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/gold-lottery/draw',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(goldDup.statusCode).toBe(409);
+    const after = (
+      await app.context.db.client.execute({
+        sql: 'SELECT gold, copper FROM players WHERE id = ?',
+        args: [guest.playerId],
+      })
+    ).rows[0] as unknown as { gold: number; copper: number };
+    expect(after.gold).toBeGreaterThanOrEqual(before.gold);
+    expect(after.copper).toBeGreaterThanOrEqual(before.copper);
+
+    const ranking = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/daily-ranking/claim',
+      headers: headers(guest.token),
+      payload: { rankingType: 3 },
+    });
+    expect(ranking.statusCode, ranking.body).toBe(200);
+    const rankClaim = EventClaimResponseSchema.parse(ranking.json());
+    expect(rankClaim.reputationGained).toBe(50);
+    expect(rankClaim.mailId).toBeGreaterThan(0);
+    const mailRows = await app.context.db.client.execute({
+      sql: 'SELECT title, rank, award FROM p9_wp14b_rank_mails WHERE player_id = ?',
+      args: [guest.playerId],
+    });
+    expect(mailRows.rows).toHaveLength(1);
+    expect(mailRows.rows[0]).toMatchObject({ rank: 1, award: 50 });
+    const rankDup = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/daily-ranking/claim',
+      headers: headers(guest.token),
+      payload: { rankingType: 3 },
+    });
+    expect(rankDup.statusCode).toBe(409);
+    const unavailableRank = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/daily-ranking/claim',
+      headers: headers(guest.token),
+      payload: { rankingType: 8 },
+    });
+    expect(unavailableRank.statusCode).toBe(400);
+  });
+
+  it('周年/节日/合区在线奖励均按服务端日历与在线时长非支付发放', async () => {
+    const anniversaryAt = 2_761_113_600 * 1000 + 12 * 3_600_000;
+    const { app } = await createTestApp(anniversaryAt);
+    const guest = await createGuest(app);
+    const anniversary = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/anniversary/claim',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(anniversary.statusCode, anniversary.body).toBe(200);
+    expect(EventClaimResponseSchema.parse(anniversary.json()).rawRewards.length).toBeGreaterThan(0);
+    const anniversaryDup = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/anniversary/claim',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(anniversaryDup.statusCode).toBe(409);
+
+    const festivalEnv = await createTestApp(2_889_849_600 * 1000 + 12 * 3_600_000);
+    const festivalGuest = await createGuest(festivalEnv.app);
+    const festival = await festivalEnv.app.inject({
+      method: 'POST',
+      url: '/api/v1/events/festival/claim',
+      headers: headers(festivalGuest.token),
+      payload: {},
+    });
+    expect(festival.statusCode, festival.body).toBe(200);
+    const festivalDup = await festivalEnv.app.inject({
+      method: 'POST',
+      url: '/api/v1/events/festival/claim',
+      headers: headers(festivalGuest.token),
+      payload: {},
+    });
+    expect(festivalDup.statusCode).toBe(409);
+
+    const hequEnv = await createTestApp(Date.UTC(2026, 11, 22, 8, 0, 0));
+    const hequGuest = await createGuest(hequEnv.app);
+    await hequEnv.app.inject({
+      method: 'GET',
+      url: '/api/v1/events/state',
+      headers: headers(hequGuest.token),
+    });
+    hequEnv.setNow(hequEnv.getNow() + 61 * 60_000);
+    const hequ = await hequEnv.app.inject({
+      method: 'POST',
+      url: '/api/v1/events/hequ-online/claim',
+      headers: headers(hequGuest.token),
+      payload: {},
+    });
+    expect(hequ.statusCode, hequ.body).toBe(200);
+    const hequDup = await hequEnv.app.inject({
+      method: 'POST',
+      url: '/api/v1/events/hequ-online/claim',
+      headers: headers(hequGuest.token),
+      payload: {},
+    });
+    expect(hequDup.statusCode).toBe(409);
+  });
+});

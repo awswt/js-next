@@ -68,6 +68,15 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
   playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
   vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+  p9Wp14bSocialProfiles = bind(sqliteSchema.p9Wp14bSocialProfiles, pgSchema.p9Wp14bSocialProfiles);
+  p9Wp14bFriendLinks = bind(sqliteSchema.p9Wp14bFriendLinks, pgSchema.p9Wp14bFriendLinks);
+  p9Wp14bFriendDailyActions = bind(sqliteSchema.p9Wp14bFriendDailyActions, pgSchema.p9Wp14bFriendDailyActions);
+  p9Wp14bFlowerGifts = bind(sqliteSchema.p9Wp14bFlowerGifts, pgSchema.p9Wp14bFlowerGifts);
+  p9Wp14bChatMessages = bind(sqliteSchema.p9Wp14bChatMessages, pgSchema.p9Wp14bChatMessages);
+  p9Wp14bChatReports = bind(sqliteSchema.p9Wp14bChatReports, pgSchema.p9Wp14bChatReports);
+  p9Wp14bEventClaims = bind(sqliteSchema.p9Wp14bEventClaims, pgSchema.p9Wp14bEventClaims);
+  p9Wp14bRewardLedger = bind(sqliteSchema.p9Wp14bRewardLedger, pgSchema.p9Wp14bRewardLedger);
+  p9Wp14bRankMails = bind(sqliteSchema.p9Wp14bRankMails, pgSchema.p9Wp14bRankMails);
 }
 
 /**
@@ -105,3 +114,12 @@ export let playerMainHeroSkills: typeof sqliteSchema.playerMainHeroSkills = bind
 export let playerMainHeroTalents: typeof sqliteSchema.playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
 export let playerMainHeroCurrencies: typeof sqliteSchema.playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
 export let vipClaims: typeof sqliteSchema.vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+export let p9Wp14bSocialProfiles: typeof sqliteSchema.p9Wp14bSocialProfiles = bind(sqliteSchema.p9Wp14bSocialProfiles, pgSchema.p9Wp14bSocialProfiles);
+export let p9Wp14bFriendLinks: typeof sqliteSchema.p9Wp14bFriendLinks = bind(sqliteSchema.p9Wp14bFriendLinks, pgSchema.p9Wp14bFriendLinks);
+export let p9Wp14bFriendDailyActions: typeof sqliteSchema.p9Wp14bFriendDailyActions = bind(sqliteSchema.p9Wp14bFriendDailyActions, pgSchema.p9Wp14bFriendDailyActions);
+export let p9Wp14bFlowerGifts: typeof sqliteSchema.p9Wp14bFlowerGifts = bind(sqliteSchema.p9Wp14bFlowerGifts, pgSchema.p9Wp14bFlowerGifts);
+export let p9Wp14bChatMessages: typeof sqliteSchema.p9Wp14bChatMessages = bind(sqliteSchema.p9Wp14bChatMessages, pgSchema.p9Wp14bChatMessages);
+export let p9Wp14bChatReports: typeof sqliteSchema.p9Wp14bChatReports = bind(sqliteSchema.p9Wp14bChatReports, pgSchema.p9Wp14bChatReports);
+export let p9Wp14bEventClaims: typeof sqliteSchema.p9Wp14bEventClaims = bind(sqliteSchema.p9Wp14bEventClaims, pgSchema.p9Wp14bEventClaims);
+export let p9Wp14bRewardLedger: typeof sqliteSchema.p9Wp14bRewardLedger = bind(sqliteSchema.p9Wp14bRewardLedger, pgSchema.p9Wp14bRewardLedger);
+export let p9Wp14bRankMails: typeof sqliteSchema.p9Wp14bRankMails = bind(sqliteSchema.p9Wp14bRankMails, pgSchema.p9Wp14bRankMails);

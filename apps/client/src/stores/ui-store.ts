@@ -50,6 +50,7 @@ export type ActiveScene = (typeof ACTIVE_SCENES)[number];
 export type WsStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
 export type PlayerHubTab = 'account' | 'audio-video' | 'cdk' | 'vip';
+export type Wp14bSocialTab = 'events' | 'friends' | 'chat' | 'lottery';
 
 export type ModalEntry =
   | { id: string; type: 'auth' }
@@ -71,6 +72,7 @@ export type ModalEntry =
   | { id: string; type: 'arena' }
   | { id: string; type: 'pvp' }
   | { id: string; type: 'social'; initialTab?: 'chat' | 'welfare' }
+  | { id: string; type: 'wp14b-social'; initialTab?: Wp14bSocialTab }
   | { id: string; type: 'adventure' }
   | { id: string; type: 'artifact-gem' }
   | { id: string; type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
@@ -97,6 +99,7 @@ export type ModalInput =
   | { type: 'arena' }
   | { type: 'pvp' }
   | { type: 'social'; initialTab?: 'chat' | 'welfare' }
+  | { type: 'wp14b-social'; initialTab?: Wp14bSocialTab }
   | { type: 'adventure' }
   | { type: 'artifact-gem' }
   | { type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
@@ -208,6 +211,7 @@ const MODAL_TO_GAMEPLAY_FEATURE: Partial<Record<ModalInput['type'], GameplayFeat
   equipment: 'equipment',
   recruit: 'recruit',
   social: 'social',
+  'wp14b-social': 'social',
   arena: 'arena',
   pvp: 'pvp',
   'artifact-gem': 'artifact-gem',

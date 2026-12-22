@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarCheck, Check, Gift, RefreshCw, Sparkles, Trophy } from 'lucide-react';
+import { CalendarCheck, Check, Gift, RefreshCw, Sparkles, Trophy, UsersRound } from 'lucide-react';
 import type { WelfareResponse } from '@js/shared';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
@@ -140,6 +140,19 @@ export function WelfarePanel() {
           <span className="text-[12px] text-gold-100">
             {claimableCount > 0 ? `${claimableCount} 项成就可领` : '今日福利已查看'}
           </span>
+        }
+        actions={
+          <button
+            type="button"
+            data-testid="welfare-open-wp14b"
+            onClick={() =>
+              useUiStore.getState().openModal({ type: 'wp14b-social', initialTab: 'events' })
+            }
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full border border-gold-300/40 bg-gold-300/10 px-3 text-[12px] font-semibold text-gold-100 hover:border-gold-200/80 hover:bg-gold-300/15"
+          >
+            <UsersRound size={15} aria-hidden="true" />
+            社交活动
+          </button>
         }
         className="[&_button]:min-h-[44px]"
       >
