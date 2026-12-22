@@ -1,0 +1,605 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { FastifyInstance } from 'fastify';
+import {
+  AuthResponseSchema,
+  Wp13ArenaChestClaimResponseSchema,
+  Wp13ArenaStateResponseSchema,
+  Wp13AssaultBattleResponseSchema,
+  Wp13AssaultClaimResponseSchema,
+  Wp13AssaultStateResponseSchema,
+  Wp13BrawlClaimResponseSchema,
+  Wp13BrawlFightResponseSchema,
+  Wp13BrawlStateResponseSchema,
+  Wp13ClaimRewardResponseSchema,
+  Wp13DonateGuildResponseSchema,
+  Wp13GodListSummaryResponseSchema,
+  Wp13GuildStateResponseSchema,
+  Wp13GuildTaskClaimResponseSchema,
+  Wp13JoinGuildResponseSchema,
+  Wp13LadderClaimResponseSchema,
+  Wp13LadderMatchResponseSchema,
+  Wp13LadderStateResponseSchema,
+  Wp13ModeSummaryResponseSchema,
+  Wp13NationBattleResponseSchema,
+  Wp13NationGarrisonResponseSchema,
+  Wp13NationStateResponseSchema,
+  Wp13PointRaceChallengeResponseSchema,
+  Wp13PointRaceClaimResponseSchema,
+  Wp13PointRaceStateResponseSchema,
+  Wp13UpgradeTechResponseSchema,
+} from '@js/shared';
+import { buildApp } from '../app.js';
+
+const TEST_JWT_SECRET = 'wp13-guild-nation-e2e-secret-0123456789abcdef';
+let app: FastifyInstance;
+let tempDir: string;
+let seedCounter = 10_000;
+
+interface Guest {
+  token: string;
+  playerId: string;
+  headers: Record<string, string>;
+}
+
+function parse<T>(schema: { parse: (value: unknown) => T }, res: { statusCode: number; body: string }, expected = 200): T {
+  if (res.statusCode !== expected) {
+    throw new Error(`期望 HTTP ${expected}，实际 ${res.statusCode}: ${res.body}`);
+  }
+  return schema.parse(JSON.parse(res.body) as unknown);
+}
+
+async function createGuest(level = 30): Promise<Guest> {
+  const res = await app.inject({ method: 'POST', url: '/api/v1/auth/guest', payload: {} });
+  expect(res.statusCode).toBe(201);
+  const auth = AuthResponseSchema.parse(JSON.parse(res.body) as unknown);
+  await app.context.db.client.execute({
+    sql: `UPDATE players
+          SET level = ?, copper = 500000, gold = 50000, spirit = 50000, stamina = 500, max_stamina = 500
+          WHERE id = ?`,
+    args: [level, auth.playerId],
+  });
+  return {
+    token: auth.token,
+    playerId: auth.playerId,
+    headers: { authorization: `Bearer ${auth.token}` },
+  };
+}
+
+async function copperOf(guest: Guest): Promise<number> {
+  const res = await app.inject({ method: 'GET', url: '/api/v1/player/state', headers: guest.headers });
+  expect(res.statusCode).toBe(200);
+  const body = JSON.parse(res.body) as { player: { copper: number } };
+  return body.player.copper;
+}
+
+beforeAll(async () => {
+  tempDir = await mkdtemp(path.join(tmpdir(), 'js-wp13-e2e-'));
+  seedCounter = 10_000;
+  app = await buildApp({
+    logger: false,
+    databaseUrl: `file:${path.join(tempDir, 'wp13.db')}`,
+    jwtSecret: TEST_JWT_SECRET,
+    now: () => Date.UTC(2026, 11, 22, 8, 0, 0),
+    seedGenerator: () => {
+      seedCounter += 7919;
+      return seedCounter >>> 0;
+    },
+    authRateLimit: false,
+    gmAccount: false,
+    redisUrl: null,
+  });
+}, 30_000);
+
+afterAll(async () => {
+  try {
+    await app.close();
+  } catch {
+    // ignore
+  }
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  await rm(tempDir, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
+}, 30_000);
+
+describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
+  it('配置摘要、迁移表与封神榜投影可读', async () => {
+    const summaryRes = await app.inject({ method: 'GET', url: '/api/v1/wp13/summary' });
+    const summary = parse(Wp13ModeSummaryResponseSchema, summaryRes);
+    expect(summary.overview.nationCities).toBe(47);
+    expect(summary.overview.ladderTiers).toBe(10);
+    expect(summary.overview.assaultLevels).toBe(10);
+    expect(summary.overview.rescueQuests).toBe(12);
+    expect(summary.catalog.presetDuelGenerals).toBe(81);
+    expect(summary.catalog.missing).toContain('nation_city_bonus');
+
+    const tables = await app.context.db.client.execute({
+      sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'p9_wp13_%'",
+    });
+    expect(tables.rows.length).toBeGreaterThanOrEqual(17);
+
+    const godRes = await app.inject({ method: 'GET', url: '/api/v1/wp13/god-list/summary' });
+    const god = parse(Wp13GodListSummaryResponseSchema, godRes);
+    expect(god.slotTemplateCount).toBe(116);
+    expect(god.slots).toHaveLength(116);
+  });
+
+  it('同盟创建、加入、职位、捐献、科技、任务与失败回滚', async () => {
+    const leader = await createGuest();
+    const member = await createGuest();
+
+    const createRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/guilds',
+      headers: leader.headers,
+      payload: { name: '西岐同盟', tag: 'XQ', joinPolicy: 'OPEN' },
+    });
+    const created = parse(Wp13GuildStateResponseSchema, createRes);
+    expect(created.guild?.name).toBe('西岐同盟');
+    expect(created.membership?.role).toBe('LEADER');
+
+    const joinRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/wp13/guilds/${created.guild!.id}/join`,
+      headers: member.headers,
+      payload: {},
+    });
+    const joined = parse(Wp13JoinGuildResponseSchema, joinRes);
+    expect(joined.status).toBe('JOINED');
+    expect(joined.guild.memberCount).toBe(2);
+
+    const promoteRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/wp13/guilds/members/${member.playerId}/role`,
+      headers: leader.headers,
+      payload: { role: 'OFFICER' },
+    });
+    const promoted = parse(Wp13GuildStateResponseSchema, promoteRes);
+    expect(promoted.members.find((item) => item.playerId === member.playerId)?.role).toBe('OFFICER');
+
+    const copperBefore = await copperOf(member);
+    const donateRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/guilds/me/donate',
+      headers: member.headers,
+      payload: { resource: 'COPPER', amount: 2000 },
+    });
+    const donated = parse(Wp13DonateGuildResponseSchema, donateRes);
+    expect(donated.contributionGained).toBe(1000);
+    expect(donated.guildExpGained).toBe(100);
+    expect(donated.guild.contribution).toBe(1000);
+    expect(donated.playerState.player.copper).toBe(copperBefore - 2000);
+
+    const techRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/guilds/me/tech/1/upgrade',
+      headers: leader.headers,
+      payload: {},
+    });
+    const tech = parse(Wp13UpgradeTechResponseSchema, techRes);
+    expect(tech.tech.level).toBe(1);
+    expect(tech.contributionSpent).toBe(100);
+    expect(tech.guild.contribution).toBe(900);
+
+    // 再升到 4 级，余 240；下一次需 340，必须失败且不能扣除贡献/改写科技等级。
+    for (const expectedCost of [160, 220, 280]) {
+      const next = await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/guilds/me/tech/1/upgrade',
+        headers: leader.headers,
+        payload: {},
+      });
+      expect(parse(Wp13UpgradeTechResponseSchema, next).contributionSpent).toBe(expectedCost);
+    }
+    const failedUpgrade = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/guilds/me/tech/1/upgrade',
+      headers: leader.headers,
+      payload: {},
+    });
+    expect(failedUpgrade.statusCode).toBe(409);
+    const stateAfterFailureRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/wp13/guilds/me',
+      headers: leader.headers,
+    });
+    const stateAfterFailure = parse(Wp13GuildStateResponseSchema, stateAfterFailureRes);
+    expect(stateAfterFailure.guild?.contribution).toBe(240);
+    expect(stateAfterFailure.techs.find((item) => item.id === 1)?.level).toBe(4);
+
+    const copperBeforeClaim = await copperOf(member);
+    const claimRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/guilds/me/tasks/donate_1/claim',
+      headers: member.headers,
+      payload: {},
+    });
+    const claimed = parse(Wp13GuildTaskClaimResponseSchema, claimRes);
+    expect(claimed.task.claimed).toBe(true);
+    expect(claimed.playerState.player.copper).toBeGreaterThan(copperBeforeClaim);
+
+    const duplicateClaim = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/guilds/me/tasks/donate_1/claim',
+      headers: member.headers,
+      payload: {},
+    });
+    expect(duplicateClaim.statusCode).toBe(409);
+    expect(await copperOf(member)).toBe(claimed.playerState.player.copper);
+
+    const kickRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/wp13/guilds/members/${member.playerId}/kick`,
+      headers: leader.headers,
+      payload: {},
+    });
+    expect(parse(Wp13GuildStateResponseSchema, kickRes).members).toHaveLength(1);
+
+    const leaveRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/guilds/leave',
+      headers: leader.headers,
+      payload: {},
+    });
+    expect(parse(Wp13GuildStateResponseSchema, leaveRes).guild).toBeNull();
+  });
+
+  it('国战 47 城：宣战占领、驻防、结算防重与失败回滚', async () => {
+    const player = await createGuest();
+    const stateRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/wp13/nation/state',
+      headers: player.headers,
+    });
+    const state = parse(Wp13NationStateResponseSchema, stateRes);
+    expect(state.cities).toHaveLength(47);
+    expect(state.cities.find((city) => city.id === 1)?.adjacentCityIds).toContain(22);
+
+    const battleRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/nation/cities/1/battle',
+      headers: player.headers,
+      payload: { requestId: 'nation-attack-1' },
+    });
+    const battle = parse(Wp13NationBattleResponseSchema, battleRes);
+    expect(battle.won).toBe(true);
+    expect(battle.city.ownerPlayerId).toBe(player.playerId);
+
+    const replayRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/nation/cities/1/battle',
+      headers: player.headers,
+      payload: { requestId: 'nation-attack-1' },
+    });
+    const replay = parse(Wp13NationBattleResponseSchema, replayRes);
+    expect(replay.seed).toBe(battle.seed);
+    expect(replay.city.captureCount).toBe(1);
+
+    const attackOwn = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/nation/cities/1/battle',
+      headers: player.headers,
+      payload: {},
+    });
+    expect(attackOwn.statusCode).toBe(409);
+
+    const garrisonRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/nation/cities/1/garrison',
+      headers: player.headers,
+      payload: { troops: 500 },
+    });
+    const garrison = parse(Wp13NationGarrisonResponseSchema, garrisonRes);
+    expect(garrison.city.garrison).toBe(500);
+    expect(garrison.copperCost).toBe(100);
+
+    const settleRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/nation/cities/1/settle',
+      headers: player.headers,
+      payload: {},
+    });
+    const settled = parse(Wp13ClaimRewardResponseSchema, settleRes);
+    expect(settled.claimType).toBe('nation_settle');
+    const duplicateSettle = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/nation/cities/1/settle',
+      headers: player.headers,
+      payload: {},
+    });
+    expect(duplicateSettle.statusCode).toBe(409);
+  });
+
+  it('天梯：匹配积分、请求重放幂等与日/赛季奖励防重', async () => {
+    const player = await createGuest();
+    const initialRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/wp13/ladder/state',
+      headers: player.headers,
+    });
+    const initial = parse(Wp13LadderStateResponseSchema, initialRes);
+    expect(initial.profile.score).toBe(1000);
+    expect(initial.tiers).toHaveLength(7);
+
+    const matchRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/ladder/match',
+      headers: player.headers,
+      payload: { requestId: 'ladder-req-1' },
+    });
+    const match = parse(Wp13LadderMatchResponseSchema, matchRes);
+    expect(match.profile.wins + match.profile.losses).toBe(1);
+
+    const replayRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/ladder/match',
+      headers: player.headers,
+      payload: { requestId: 'ladder-req-1' },
+    });
+    const replay = parse(Wp13LadderMatchResponseSchema, replayRes);
+    expect(replay.seed).toBe(match.seed);
+    expect(replay.scoreDelta).toBe(match.scoreDelta);
+    const countRes = await app.context.db.client.execute({
+      sql: 'SELECT COUNT(*) AS c FROM p9_wp13_ladder_matches WHERE player_id = ?',
+      args: [player.playerId],
+    });
+    expect(Number((countRes.rows[0] as unknown as { c: number }).c)).toBe(1);
+
+    for (const kind of ['DAILY', 'SEASON'] as const) {
+      const claimRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/ladder/claim',
+        headers: player.headers,
+        payload: { kind },
+      });
+      parse(Wp13LadderClaimResponseSchema, claimRes);
+      const again = await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/ladder/claim',
+        headers: player.headers,
+        payload: { kind },
+      });
+      expect(again.statusCode).toBe(409);
+    }
+  });
+
+  it('乱斗 25 场完整闭环与奖励不可重复领取', async () => {
+    const player = await createGuest();
+    const joinRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/brawl/join',
+      headers: player.headers,
+      payload: {},
+    });
+    parse(Wp13BrawlStateResponseSchema, joinRes);
+
+    const heartenRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/brawl/hearten',
+      headers: player.headers,
+      payload: {},
+    });
+    expect(heartenRes.statusCode).toBe(200);
+
+    let finished = false;
+    let wins = 0;
+    for (let round = 0; round < 40 && !finished; round += 1) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/brawl/fight',
+        headers: player.headers,
+        payload: {},
+      });
+      if (res.statusCode === 409) break;
+      const fight = parse(Wp13BrawlFightResponseSchema, res);
+      wins = fight.state.profile.wins;
+      finished = fight.state.profile.finished;
+    }
+    expect(finished).toBe(true);
+
+    const claimKinds = ['WIN', 'RANK'] as const;
+    if (wins >= 1) {
+      for (const kind of claimKinds) {
+        const claimRes = await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp13/brawl/claim',
+          headers: player.headers,
+          payload: { kind },
+        });
+        parse(Wp13BrawlClaimResponseSchema, claimRes);
+        const again = await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp13/brawl/claim',
+          headers: player.headers,
+          payload: { kind },
+        });
+        expect(again.statusCode).toBe(409);
+      }
+    }
+  });
+
+  it('要塞：体力消耗、层数解锁、购买与奖励防重', async () => {
+    const player = await createGuest();
+    const initialRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/wp13/assault/state',
+      headers: player.headers,
+    });
+    const initial = parse(Wp13AssaultStateResponseSchema, initialRes);
+    expect(initial.profile.maxLevel).toBe(1);
+    expect(initial.profile.stamina).toBe(200);
+    expect(initial.levels).toHaveLength(10);
+
+    const battle1Res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/assault/battle',
+      headers: player.headers,
+      payload: { level: 1, requestId: 'assault-req-1' },
+    });
+    const battle1 = parse(Wp13AssaultBattleResponseSchema, battle1Res);
+    expect(battle1.scoreGained).toBeGreaterThan(0);
+    expect(battle1.state.profile.stamina).toBe(0);
+
+    const replay1Res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/assault/battle',
+      headers: player.headers,
+      payload: { level: 1, requestId: 'assault-req-1' },
+    });
+    const replay1 = parse(Wp13AssaultBattleResponseSchema, replay1Res);
+    expect(replay1.scoreGained).toBe(battle1.scoreGained);
+    expect(replay1.state.profile.battlesToday).toBe(1);
+
+    const buyStaminaRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/assault/buy-stamina',
+      headers: player.headers,
+      payload: {},
+    });
+    expect(buyStaminaRes.statusCode).toBe(200);
+    const buyDoubleRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/assault/buy-double',
+      headers: player.headers,
+      payload: {},
+    });
+    expect(buyDoubleRes.statusCode).toBe(200);
+
+    const battle2Res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/assault/battle',
+      headers: player.headers,
+      payload: { level: 1, requestId: 'assault-req-2', boss: false },
+    });
+    const battle2 = parse(Wp13AssaultBattleResponseSchema, battle2Res);
+    expect(battle2.doubled).toBe(true);
+    expect(battle2.state.profile.maxLevel).toBeGreaterThanOrEqual(2);
+
+    const levelClaim = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/assault/claim',
+      headers: player.headers,
+      payload: { level: 1 },
+    });
+    parse(Wp13AssaultClaimResponseSchema, levelClaim);
+    const levelClaimAgain = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/assault/claim',
+      headers: player.headers,
+      payload: { level: 1 },
+    });
+    expect(levelClaimAgain.statusCode).toBe(409);
+
+    const dailyClaim = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/assault/claim',
+      headers: player.headers,
+      payload: {},
+    });
+    parse(Wp13AssaultClaimResponseSchema, dailyClaim);
+    const dailyAgain = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/assault/claim',
+      headers: player.headers,
+      payload: {},
+    });
+    expect(dailyAgain.statusCode).toBe(409);
+  });
+
+  it('积分赛：挑战重放、刷新扣费与段位奖励防重', async () => {
+    const player = await createGuest();
+    const initial = parse(
+      Wp13PointRaceStateResponseSchema,
+      await app.inject({
+        method: 'GET',
+        url: '/api/v1/wp13/pointrace/state',
+        headers: player.headers,
+      }),
+    );
+    expect(initial.opponents).toHaveLength(3);
+
+    const challengeRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/pointrace/challenge',
+      headers: player.headers,
+      payload: { requestId: 'pointrace-req-1' },
+    });
+    const challenge = parse(Wp13PointRaceChallengeResponseSchema, challengeRes);
+    const replay = parse(
+      Wp13PointRaceChallengeResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/pointrace/challenge',
+        headers: player.headers,
+        payload: { requestId: 'pointrace-req-1' },
+      }),
+    );
+    expect(replay.seed).toBe(challenge.seed);
+    expect(replay.pointsDelta).toBe(challenge.pointsDelta);
+
+    const claimRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/pointrace/claim',
+      headers: player.headers,
+      payload: {},
+    });
+    parse(Wp13PointRaceClaimResponseSchema, claimRes);
+    const claimAgain = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/pointrace/claim',
+      headers: player.headers,
+      payload: {},
+    });
+    expect(claimAgain.statusCode).toBe(409);
+
+    const copperBefore = await copperOf(player);
+    const refreshRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/pointrace/refresh',
+      headers: player.headers,
+      payload: {},
+    });
+    const refreshed = JSON.parse(refreshRes.body) as {
+      refreshUsed: number;
+      playerState: { player: { copper: number } };
+    };
+    expect(refreshRes.statusCode).toBe(200);
+    expect(refreshed.refreshUsed).toBe(1);
+    expect(refreshed.playerState.player.copper).toBe(copperBefore - 200);
+  });
+
+  it('神将榜投影与冠军宝箱领取防重', async () => {
+    const player = await createGuest();
+    const stateRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/wp13/arena/state',
+      headers: player.headers,
+    });
+    const state = parse(Wp13ArenaStateResponseSchema, stateRes);
+    expect(state.myRank).toBeGreaterThanOrEqual(1);
+    expect(state.chests).toHaveLength(17);
+    expect(state.buyChallengeCosts).toHaveLength(20);
+    expect(state.currentChest).not.toBeNull();
+    expect(state.currentChest?.claimable).toBe(true);
+
+    const copperBefore = await copperOf(player);
+    const claimRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/arena/chest/claim',
+      headers: player.headers,
+      payload: {},
+    });
+    const claimed = parse(Wp13ArenaChestClaimResponseSchema, claimRes);
+    expect(claimed.state.currentChest?.claimed).toBe(true);
+    expect(claimed.playerState.player.copper).toBeGreaterThan(copperBefore);
+
+    const again = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/arena/chest/claim',
+      headers: player.headers,
+      payload: {},
+    });
+    expect(again.statusCode).toBe(409);
+  });
+});

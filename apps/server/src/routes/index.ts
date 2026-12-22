@@ -16,6 +16,7 @@ import { p7ArtifactGemRoutes } from './p7-artifact-gem.js';
 import { p7PveTowersRoutes } from './p7-pve-towers.js';
 import { p7QuizRoutes } from './p7-quiz.js';
 import { p7SystemsRoutes } from './p7-systems.js';
+import { wp13GuildNationRoutes } from './wp13-guild-nation.js';
 import { playerRoutes } from './player.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
@@ -31,6 +32,7 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(p7PveTowersRoutes);
   await app.register(p7QuizRoutes);
   await app.register(p7SystemsRoutes);
+  await app.register(wp13GuildNationRoutes);
   await app.register(cdkVipRoutes);
   await app.register(mainHeroRoutes);
   await app.register(adminApiRoutes);

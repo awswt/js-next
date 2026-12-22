@@ -68,6 +68,23 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
   playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
   vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+  p9Wp13Guilds = bind(sqliteSchema.p9Wp13Guilds, pgSchema.p9Wp13Guilds);
+  p9Wp13GuildMembers = bind(sqliteSchema.p9Wp13GuildMembers, pgSchema.p9Wp13GuildMembers);
+  p9Wp13GuildApplications = bind(sqliteSchema.p9Wp13GuildApplications, pgSchema.p9Wp13GuildApplications);
+  p9Wp13GuildTechs = bind(sqliteSchema.p9Wp13GuildTechs, pgSchema.p9Wp13GuildTechs);
+  p9Wp13GuildDonations = bind(sqliteSchema.p9Wp13GuildDonations, pgSchema.p9Wp13GuildDonations);
+  p9Wp13ClaimLedger = bind(sqliteSchema.p9Wp13ClaimLedger, pgSchema.p9Wp13ClaimLedger);
+  p9Wp13NationCities = bind(sqliteSchema.p9Wp13NationCities, pgSchema.p9Wp13NationCities);
+  p9Wp13NationParticipants = bind(sqliteSchema.p9Wp13NationParticipants, pgSchema.p9Wp13NationParticipants);
+  p9Wp13NationMarches = bind(sqliteSchema.p9Wp13NationMarches, pgSchema.p9Wp13NationMarches);
+  p9Wp13LadderProfiles = bind(sqliteSchema.p9Wp13LadderProfiles, pgSchema.p9Wp13LadderProfiles);
+  p9Wp13LadderMatches = bind(sqliteSchema.p9Wp13LadderMatches, pgSchema.p9Wp13LadderMatches);
+  p9Wp13BrawlProfiles = bind(sqliteSchema.p9Wp13BrawlProfiles, pgSchema.p9Wp13BrawlProfiles);
+  p9Wp13AssaultProfiles = bind(sqliteSchema.p9Wp13AssaultProfiles, pgSchema.p9Wp13AssaultProfiles);
+  p9Wp13AssaultBattles = bind(sqliteSchema.p9Wp13AssaultBattles, pgSchema.p9Wp13AssaultBattles);
+  p9Wp13PointRaceProfiles = bind(sqliteSchema.p9Wp13PointRaceProfiles, pgSchema.p9Wp13PointRaceProfiles);
+  p9Wp13PointRaceMatches = bind(sqliteSchema.p9Wp13PointRaceMatches, pgSchema.p9Wp13PointRaceMatches);
+  p9Wp13RescueProfiles = bind(sqliteSchema.p9Wp13RescueProfiles, pgSchema.p9Wp13RescueProfiles);
 }
 
 /**
@@ -105,3 +122,20 @@ export let playerMainHeroSkills: typeof sqliteSchema.playerMainHeroSkills = bind
 export let playerMainHeroTalents: typeof sqliteSchema.playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
 export let playerMainHeroCurrencies: typeof sqliteSchema.playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
 export let vipClaims: typeof sqliteSchema.vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+export let p9Wp13Guilds: typeof sqliteSchema.p9Wp13Guilds = bind(sqliteSchema.p9Wp13Guilds, pgSchema.p9Wp13Guilds);
+export let p9Wp13GuildMembers: typeof sqliteSchema.p9Wp13GuildMembers = bind(sqliteSchema.p9Wp13GuildMembers, pgSchema.p9Wp13GuildMembers);
+export let p9Wp13GuildApplications: typeof sqliteSchema.p9Wp13GuildApplications = bind(sqliteSchema.p9Wp13GuildApplications, pgSchema.p9Wp13GuildApplications);
+export let p9Wp13GuildTechs: typeof sqliteSchema.p9Wp13GuildTechs = bind(sqliteSchema.p9Wp13GuildTechs, pgSchema.p9Wp13GuildTechs);
+export let p9Wp13GuildDonations: typeof sqliteSchema.p9Wp13GuildDonations = bind(sqliteSchema.p9Wp13GuildDonations, pgSchema.p9Wp13GuildDonations);
+export let p9Wp13ClaimLedger: typeof sqliteSchema.p9Wp13ClaimLedger = bind(sqliteSchema.p9Wp13ClaimLedger, pgSchema.p9Wp13ClaimLedger);
+export let p9Wp13NationCities: typeof sqliteSchema.p9Wp13NationCities = bind(sqliteSchema.p9Wp13NationCities, pgSchema.p9Wp13NationCities);
+export let p9Wp13NationParticipants: typeof sqliteSchema.p9Wp13NationParticipants = bind(sqliteSchema.p9Wp13NationParticipants, pgSchema.p9Wp13NationParticipants);
+export let p9Wp13NationMarches: typeof sqliteSchema.p9Wp13NationMarches = bind(sqliteSchema.p9Wp13NationMarches, pgSchema.p9Wp13NationMarches);
+export let p9Wp13LadderProfiles: typeof sqliteSchema.p9Wp13LadderProfiles = bind(sqliteSchema.p9Wp13LadderProfiles, pgSchema.p9Wp13LadderProfiles);
+export let p9Wp13LadderMatches: typeof sqliteSchema.p9Wp13LadderMatches = bind(sqliteSchema.p9Wp13LadderMatches, pgSchema.p9Wp13LadderMatches);
+export let p9Wp13BrawlProfiles: typeof sqliteSchema.p9Wp13BrawlProfiles = bind(sqliteSchema.p9Wp13BrawlProfiles, pgSchema.p9Wp13BrawlProfiles);
+export let p9Wp13AssaultProfiles: typeof sqliteSchema.p9Wp13AssaultProfiles = bind(sqliteSchema.p9Wp13AssaultProfiles, pgSchema.p9Wp13AssaultProfiles);
+export let p9Wp13AssaultBattles: typeof sqliteSchema.p9Wp13AssaultBattles = bind(sqliteSchema.p9Wp13AssaultBattles, pgSchema.p9Wp13AssaultBattles);
+export let p9Wp13PointRaceProfiles: typeof sqliteSchema.p9Wp13PointRaceProfiles = bind(sqliteSchema.p9Wp13PointRaceProfiles, pgSchema.p9Wp13PointRaceProfiles);
+export let p9Wp13PointRaceMatches: typeof sqliteSchema.p9Wp13PointRaceMatches = bind(sqliteSchema.p9Wp13PointRaceMatches, pgSchema.p9Wp13PointRaceMatches);
+export let p9Wp13RescueProfiles: typeof sqliteSchema.p9Wp13RescueProfiles = bind(sqliteSchema.p9Wp13RescueProfiles, pgSchema.p9Wp13RescueProfiles);

@@ -1,0 +1,321 @@
+/**
+ * Phase 9.5 WP13 REST 路由（挂载于 /api/v1）。
+ */
+import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
+import {
+  Wp13AssaultBattleRequestSchema,
+  Wp13AssaultClaimRequestSchema,
+  Wp13BrawlClaimRequestSchema,
+  Wp13BrawlFightRequestSchema,
+  Wp13CreateGuildRequestSchema,
+  Wp13DonateGuildRequestSchema,
+  Wp13JoinGuildRequestSchema,
+  Wp13LadderClaimRequestSchema,
+  Wp13LadderMatchRequestSchema,
+  Wp13NationBattleRequestSchema,
+  Wp13NationGarrisonRequestSchema,
+  Wp13PointRaceChallengeRequestSchema,
+  Wp13UpdateMemberRoleRequestSchema,
+} from '@js/shared';
+import { getAuth, requireAuth } from '../lib/auth.js';
+import { parseInput } from '../lib/errors.js';
+import {
+  attackNationCity,
+  battleAssault,
+  buyAssaultDouble,
+  buyAssaultStamina,
+  challengePointRace,
+  challengeRescueQuest,
+  claimArenaChest,
+  claimAssaultReward,
+  claimBrawlReward,
+  claimGuildTask,
+  claimLadderReward,
+  claimPointRace,
+  claimRescueDaily,
+  createGuild,
+  donateGuild,
+  fightBrawlRound,
+  garrisonNationCity,
+  getArenaState,
+  getAssaultState,
+  getBrawlState,
+  getCraftState,
+  getGodListSummary,
+  getGuildRanking,
+  getGuildState,
+  getLadderState,
+  getNationState,
+  getPointRaceState,
+  getRescueState,
+  getTeamfightState,
+  getWp13Catalog,
+  getWp13Summary,
+  heartenBrawl,
+  joinBrawl,
+  joinGuild,
+  kickGuildMember,
+  leaveGuild,
+  listGuilds,
+  playLadderMatch,
+  refreshPointRace,
+  resolveGuildApplication,
+  settleNationCity,
+  transferGuildLeader,
+  updateGuildMemberRole,
+  upgradeGuildTech,
+} from '../services/wp13-guild-nation.js';
+
+const GuildIdParamsSchema = z.object({ guildId: z.string().min(1).max(128) });
+const PlayerIdParamsSchema = z.object({ playerId: z.string().min(1).max(128) });
+const ApplicationParamsSchema = z.object({ applicationId: z.string().min(1).max(128) });
+const TechParamsSchema = z.object({
+  techId: z.coerce.number().int().min(1).max(100),
+});
+const TaskParamsSchema = z.object({ taskId: z.string().min(1).max(64) });
+const CityParamsSchema = z.object({ cityId: z.coerce.number().int().positive() });
+const QuestParamsSchema = z.object({ questId: z.coerce.number().int().positive() });
+const GuildListQuerySchema = z.object({ q: z.string().max(64).optional() });
+const TransferLeaderBodySchema = z.object({ playerId: z.string().min(1).max(128) }).strict();
+const EmptyBodySchema = z.object({}).strict();
+
+export const wp13GuildNationRoutes: FastifyPluginAsync = async (app) => {
+  const ctx = app.context;
+  const authGuard = requireAuth(ctx);
+
+  /* ------------------------------ 公共只读 ------------------------------- */
+  app.get('/wp13/catalog', async () => getWp13Catalog(ctx));
+  app.get('/wp13/summary', async () => getWp13Summary(ctx));
+  app.get('/wp13/god-list/summary', async () => getGodListSummary(ctx));
+
+  /* ------------------------------ 同盟 ----------------------------------- */
+  app.get('/wp13/guilds', async (request) => {
+    const query = parseInput(GuildListQuerySchema, request.query ?? {});
+    return listGuilds(ctx, query.q ?? '');
+  });
+  app.get('/wp13/guilds/ranking', async () => getGuildRanking(ctx));
+  app.get('/wp13/guilds/me', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    return getGuildState(ctx, auth.playerId);
+  });
+  app.post('/wp13/guilds', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13CreateGuildRequestSchema, request.body ?? {});
+    return createGuild(ctx, auth.playerId, body);
+  });
+  app.post('/wp13/guilds/:guildId/join', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const params = parseInput(GuildIdParamsSchema, request.params);
+    parseInput(Wp13JoinGuildRequestSchema, request.body ?? {});
+    return joinGuild(ctx, auth.playerId, params.guildId);
+  });
+  app.post('/wp13/guilds/leave', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    parseInput(EmptyBodySchema, request.body ?? {});
+    return leaveGuild(ctx, auth.playerId);
+  });
+  app.post('/wp13/guilds/me/donate', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13DonateGuildRequestSchema, request.body ?? {});
+    return donateGuild(ctx, auth.playerId, body);
+  });
+  app.post('/wp13/guilds/me/tech/:techId/upgrade', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const params = parseInput(TechParamsSchema, request.params);
+    parseInput(EmptyBodySchema, request.body ?? {});
+    return upgradeGuildTech(ctx, auth.playerId, params.techId);
+  });
+  app.post('/wp13/guilds/me/tasks/:taskId/claim', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const params = parseInput(TaskParamsSchema, request.params);
+    parseInput(EmptyBodySchema, request.body ?? {});
+    return claimGuildTask(ctx, auth.playerId, params.taskId);
+  });
+  app.post(
+    '/wp13/guilds/applications/:applicationId/approve',
+    { preHandler: authGuard },
+    async (request) => {
+      const auth = getAuth(request);
+      const params = parseInput(ApplicationParamsSchema, request.params);
+      parseInput(EmptyBodySchema, request.body ?? {});
+      return resolveGuildApplication(ctx, auth.playerId, params.applicationId, true);
+    },
+  );
+  app.post(
+    '/wp13/guilds/applications/:applicationId/reject',
+    { preHandler: authGuard },
+    async (request) => {
+      const auth = getAuth(request);
+      const params = parseInput(ApplicationParamsSchema, request.params);
+      parseInput(EmptyBodySchema, request.body ?? {});
+      return resolveGuildApplication(ctx, auth.playerId, params.applicationId, false);
+    },
+  );
+  app.post('/wp13/guilds/members/:playerId/role', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const params = parseInput(PlayerIdParamsSchema, request.params);
+    const body = parseInput(Wp13UpdateMemberRoleRequestSchema, request.body ?? {});
+    return updateGuildMemberRole(ctx, auth.playerId, params.playerId, body.role);
+  });
+  app.post('/wp13/guilds/transfer-leader', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(TransferLeaderBodySchema, request.body ?? {});
+    return transferGuildLeader(ctx, auth.playerId, body.playerId);
+  });
+  app.post('/wp13/guilds/members/:playerId/kick', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const params = parseInput(PlayerIdParamsSchema, request.params);
+    parseInput(EmptyBodySchema, request.body ?? {});
+    return kickGuildMember(ctx, auth.playerId, params.playerId);
+  });
+
+  /* ------------------------------ 国战 ----------------------------------- */
+  app.get('/wp13/nation/state', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    return getNationState(ctx, auth.playerId);
+  });
+  app.post('/wp13/nation/cities/:cityId/battle', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const params = parseInput(CityParamsSchema, request.params);
+    const body = parseInput(Wp13NationBattleRequestSchema, request.body ?? {});
+    return attackNationCity(
+      ctx,
+      auth.playerId,
+      params.cityId,
+      body.fromCityId ?? null,
+      body.requestId,
+    );
+  });
+  app.post('/wp13/nation/cities/:cityId/garrison', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const params = parseInput(CityParamsSchema, request.params);
+    const body = parseInput(Wp13NationGarrisonRequestSchema, request.body ?? {});
+    return garrisonNationCity(ctx, auth.playerId, params.cityId, body.troops);
+  });
+  app.post('/wp13/nation/cities/:cityId/settle', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const params = parseInput(CityParamsSchema, request.params);
+    parseInput(EmptyBodySchema, request.body ?? {});
+    return settleNationCity(ctx, auth.playerId, params.cityId);
+  });
+
+  /* ------------------------------ 天梯 ----------------------------------- */
+  app.get('/wp13/ladder/state', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    return getLadderState(ctx, auth.playerId);
+  });
+  app.post('/wp13/ladder/match', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13LadderMatchRequestSchema, request.body ?? {});
+    return playLadderMatch(ctx, auth.playerId, body.opponentId, body.requestId);
+  });
+  app.post('/wp13/ladder/claim', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13LadderClaimRequestSchema, request.body ?? {});
+    return claimLadderReward(ctx, auth.playerId, body.kind);
+  });
+
+  /* ------------------------------ 乱斗 ----------------------------------- */
+  app.get('/wp13/brawl/state', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    return getBrawlState(ctx, auth.playerId);
+  });
+  app.post('/wp13/brawl/join', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    parseInput(EmptyBodySchema, request.body ?? {});
+    return joinBrawl(ctx, auth.playerId);
+  });
+  app.post('/wp13/brawl/fight', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    parseInput(Wp13BrawlFightRequestSchema, request.body ?? {});
+    return fightBrawlRound(ctx, auth.playerId);
+  });
+  app.post('/wp13/brawl/hearten', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    parseInput(EmptyBodySchema, request.body ?? {});
+    return heartenBrawl(ctx, auth.playerId);
+  });
+  app.post('/wp13/brawl/claim', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13BrawlClaimRequestSchema, request.body ?? {});
+    return claimBrawlReward(ctx, auth.playerId, body.kind);
+  });
+
+  /* ------------------------------ 要塞 ----------------------------------- */
+  app.get('/wp13/assault/state', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    return getAssaultState(ctx, auth.playerId);
+  });
+  app.post('/wp13/assault/battle', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13AssaultBattleRequestSchema, request.body ?? {});
+    return battleAssault(ctx, auth.playerId, body);
+  });
+  app.post('/wp13/assault/buy-stamina', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    parseInput(EmptyBodySchema, request.body ?? {});
+    return buyAssaultStamina(ctx, auth.playerId);
+  });
+  app.post('/wp13/assault/buy-double', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    parseInput(EmptyBodySchema, request.body ?? {});
+    return buyAssaultDouble(ctx, auth.playerId);
+  });
+  app.post('/wp13/assault/claim', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13AssaultClaimRequestSchema, request.body ?? {});
+    return claimAssaultReward(ctx, auth.playerId, body.level);
+  });
+
+  /* ------------------------------ 积分赛 --------------------------------- */
+  app.get('/wp13/pointrace/state', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    return getPointRaceState(ctx, auth.playerId);
+  });
+  app.post('/wp13/pointrace/challenge', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13PointRaceChallengeRequestSchema, request.body ?? {});
+    return challengePointRace(ctx, auth.playerId, body.opponentId, body.requestId);
+  });
+  app.post('/wp13/pointrace/refresh', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    parseInput(EmptyBodySchema, request.body ?? {});
+    return refreshPointRace(ctx, auth.playerId);
+  });
+  app.post('/wp13/pointrace/claim', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    parseInput(EmptyBodySchema, request.body ?? {});
+    return claimPointRace(ctx, auth.playerId);
+  });
+
+  /* ------------------------------ 驰援 / 团战 / 争霸赛 ------------------- */
+  app.get('/wp13/rescue/state', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    return getRescueState(ctx, auth.playerId);
+  });
+  app.post('/wp13/rescue/quests/:questId/challenge', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const params = parseInput(QuestParamsSchema, request.params);
+    parseInput(EmptyBodySchema, request.body ?? {});
+    return challengeRescueQuest(ctx, auth.playerId, params.questId);
+  });
+  app.post('/wp13/rescue/claim-daily', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    parseInput(EmptyBodySchema, request.body ?? {});
+    return claimRescueDaily(ctx, auth.playerId);
+  });
+  app.get('/wp13/teamfight/state', { preHandler: authGuard }, async () => getTeamfightState(ctx));
+  app.get('/wp13/craft/state', { preHandler: authGuard }, async () => getCraftState(ctx));
+
+  /* ------------------------------ 神将榜 --------------------------------- */
+  app.get('/wp13/arena/state', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    return getArenaState(ctx, auth.playerId);
+  });
+  app.post('/wp13/arena/chest/claim', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    parseInput(EmptyBodySchema, request.body ?? {});
+    return claimArenaChest(ctx, auth.playerId);
+  });
+};

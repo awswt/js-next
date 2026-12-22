@@ -18,6 +18,15 @@ export const GAMEPLAY_FEATURE_KEYS = [
   'pvp',
   'artifact-gem',
   'p7-pve-towers',
+  'guild',
+  'nation',
+  'ladder',
+  'brawl',
+  'teamfight',
+  'assault',
+  'rescue',
+  'craft',
+  'pointrace',
 ] as const;
 
 export type GameplayFeatureKey = (typeof GAMEPLAY_FEATURE_KEYS)[number];
@@ -36,6 +45,15 @@ export const GAMEPLAY_UNLOCKS: Readonly<Record<GameplayFeatureKey, number>> = Ob
   social: 12,
   arena: 13,
   pvp: 18,
+  guild: 12,
+  nation: 20,
+  ladder: 18,
+  brawl: 20,
+  teamfight: 25,
+  assault: 20,
+  rescue: 18,
+  craft: 30,
+  pointrace: 20,
 });
 
 export const GAMEPLAY_FEATURE_LABELS: Readonly<Record<GameplayFeatureKey, string>> = Object.freeze({
@@ -52,6 +70,15 @@ export const GAMEPLAY_FEATURE_LABELS: Readonly<Record<GameplayFeatureKey, string
   pvp: '实时对决',
   'artifact-gem': '神器符石',
   'p7-pve-towers': '通天降魔',
+  guild: '同盟',
+  nation: '国战 47 城',
+  ladder: '天梯赛',
+  brawl: '比武大乱斗',
+  teamfight: '跨服团战',
+  assault: '要塞征讨',
+  rescue: '烽火驰援',
+  craft: '跨服争霸赛',
+  pointrace: '分组积分赛',
 });
 
 export function getGameplayUnlockLevel(feature: GameplayFeatureKey): number {

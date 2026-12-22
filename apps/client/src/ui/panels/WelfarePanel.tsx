@@ -6,6 +6,7 @@ import { useUiStore } from '../../stores/ui-store';
 import { phase5Api } from '../../net/phase5-api';
 import { formatRewards } from '../../lib/format';
 import { SealButton, StageShell } from '../kit';
+import { Wp13EntryAction } from './wp13/Wp13GuildNationPanel';
 
 const DAILY_REWARD_PREVIEW: readonly string[] = [
   '铜钱×1000',
@@ -140,6 +141,13 @@ export function WelfarePanel() {
           <span className="text-[12px] text-gold-100">
             {claimableCount > 0 ? `${claimableCount} 项成就可领` : '今日福利已查看'}
           </span>
+        }
+        actions={
+          <Wp13EntryAction
+            label="同盟 · 跨服"
+            initialTab="guild"
+            testId="open-wp13-social"
+          />
         }
         className="[&_button]:min-h-[44px]"
       >

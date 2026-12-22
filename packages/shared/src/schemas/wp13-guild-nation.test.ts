@@ -1,0 +1,109 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  WP13_BRAWL_ROUNDS,
+  Wp13CatalogSchema,
+  arenaChestRewards,
+  arenaChestTierForRank,
+  assaultScoreTarget,
+  brawlRankForScore,
+  brawlRoundScore,
+  buildNationAdjacency,
+  guildLevelForExp,
+  guildMemberCan,
+  ladderScoreTier,
+  nationMarchTime,
+  pointRaceLevelForPoints,
+  resolveNationBattle,
+  wp13DeterministicBattle,
+} from '../index.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const seedPath = resolve(here, '../../../../data/tables/seed/wp13-guild-nation.json');
+const catalog = Wp13CatalogSchema.parse(JSON.parse(readFileSync(seedPath, 'utf8')) as unknown);
+
+describe('WP13 提取配置契约', () => {
+  it('覆盖核心表、47 城、81 预设将并显式记录缺失表', () => {
+    expect(catalog.tables.guild_campaigns).toHaveLength(2);
+    expect(catalog.tables.nation_city_templates).toHaveLength(47);
+    expect(catalog.tables.nation_city_neighbors).toHaveLength(61);
+    expect(catalog.tables.nation_card_templates).toHaveLength(13);
+    expect(catalog.tables.preset_duel_generals).toHaveLength(81);
+    expect(catalog.tables.arena_bonuss).toHaveLength(17);
+    expect(catalog.tables.ladder_ranking_bonuss).toHaveLength(13);
+    expect(catalog.tables.brawl_heartenings).toHaveLength(10);
+    expect(catalog.tables.teamfight_city_templates).toHaveLength(47);
+    expect(catalog.tables.assault_stronghold_levels).toHaveLength(10);
+    expect(catalog.tables.rescue_quest_templates).toHaveLength(12);
+    expect(catalog.tables.pointrace_bonuss).toHaveLength(14);
+    expect(catalog.tables.pvp_points).toHaveLength(49);
+    expect(catalog.meta.tableCounts).toMatchObject({
+      preset_duel_generals: 81,
+      nation_city_templates: 47,
+      guild_exps: 11,
+    });
+    expect(catalog.meta.missing).toEqual(
+      expect.arrayContaining([
+        'nation_city_bonus',
+        'ladder_gift',
+        'assault_stronghold_mainchar',
+        'craft_bonus_special',
+        'craft_bonus_special_loop',
+      ]),
+    );
+    expect(Object.keys(catalog.tables)).toHaveLength(92);
+  });
+});
+
+describe('WP13 共享纯函数', () => {
+  it('同盟经验、权限与科技需求保持确定性', () => {
+    expect(guildLevelForExp(0, catalog.tables.guild_exps ?? [])).toMatchObject({
+      level: 1,
+      expToNext: 840,
+    });
+    expect(guildLevelForExp(840, catalog.tables.guild_exps ?? []).level).toBe(2);
+    expect(guildLevelForExp(1680, catalog.tables.guild_exps ?? []).level).toBe(3);
+    expect(guildMemberCan('MEMBER', 'DONATE')).toBe(true);
+    expect(guildMemberCan('MEMBER', 'APPROVE')).toBe(false);
+    expect(guildMemberCan('OFFICER', 'APPROVE')).toBe(true);
+    expect(guildMemberCan('OFFICER', 'TRANSFER_LEADER')).toBe(false);
+  });
+
+  it('国战邻接图覆盖 47 城且同 seed 战斗结果一致', () => {
+    const adjacency = buildNationAdjacency(catalog.tables.nation_city_neighbors ?? []);
+    expect(adjacency.size).toBe(47);
+    expect(nationMarchTime(1, 22, catalog.tables.nation_city_neighbors ?? [])).toBe(120);
+    expect(nationMarchTime(1, 47, catalog.tables.nation_city_neighbors ?? [])).toBeNull();
+    const a = resolveNationBattle({ attackPower: 1600, baseDefence: 50_000, seed: 12345 });
+    const b = resolveNationBattle({ attackPower: 1600, baseDefence: 50_000, seed: 12345 });
+    expect(a).toEqual(b);
+    expect(a.won).toBe(true);
+    expect(wp13DeterministicBattle({ attackPower: 100, defensePower: 100, seed: 1 })).toEqual(
+      wp13DeterministicBattle({ attackPower: 100, defensePower: 100, seed: 1 }),
+    );
+  });
+
+  it('天梯/乱斗/要塞/积分赛规则按配置投影', () => {
+    expect(ladderScoreTier(0, catalog.tables.pvp_colors ?? [])).toMatchObject({ id: 1, minScore: 0, maxScore: 40 });
+    expect(ladderScoreTier(250, catalog.tables.pvp_colors ?? [])).toMatchObject({ id: 4, minScore: 201 });
+    expect(brawlRankForScore(0)).toBe(100);
+    expect(brawlRankForScore(9000)).toBe(1);
+    expect(WP13_BRAWL_ROUNDS).toBe(25);
+    const score = brawlRoundScore({ won: true, streak: 3, heartenLevel: 2, roundNo: 5, seed: 17 });
+    expect(score).toBeGreaterThan(100);
+    expect(assaultScoreTarget(10)).toBe(30_000);
+    expect(pointRaceLevelForPoints(0)).toBe(1);
+    expect(pointRaceLevelForPoints(1300)).toBe(14);
+  });
+
+  it('神将榜 17 档宝箱与 20 档挑战费用投影自真实表', () => {
+    const tier = arenaChestTierForRank(1, catalog.tables.arena_bonuss ?? []);
+    expect(tier).toMatchObject({ tierId: 1, name: '冠军宝箱', minRank: 1, maxRank: 1 });
+    expect(arenaChestRewards(tier.row).length).toBeGreaterThan(0);
+    expect(arenaChestTierForRank(500, catalog.tables.arena_bonuss ?? []).tierId).toBe(99);
+    expect(arenaChestTierForRank(70_000, catalog.tables.arena_bonuss ?? []).tierId).toBe(101);
+    expect(catalog.tables.buy_challenge_gold_costs).toHaveLength(20);
+  });
+});

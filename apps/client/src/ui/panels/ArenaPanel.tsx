@@ -16,6 +16,7 @@ import { FloatingDrawer, SealButton, StageShell, type StageTab } from '../kit';
 import { HeroAvatar } from '../phase5/kit';
 import { BattleReportView } from '../phase5/BattleReportView';
 import { FOCUS_RING } from '../lib/styles';
+import { Wp13EntryAction } from './wp13/Wp13GuildNationPanel';
 
 const TABS: readonly StageTab[] = [
   { key: 'rank', label: '演武台' },
@@ -154,14 +155,21 @@ export function ArenaPanel() {
         }
         actions={
           tab === 'rank' ? (
-            <SealButton
-              variant="secondary"
-              onClick={() => setLeaderboardOpen(true)}
-              className="min-w-[92px] px-3"
-            >
-              <List size={16} aria-hidden="true" />
-              榜单
-            </SealButton>
+            <div className="flex items-center gap-1.5">
+              <SealButton
+                variant="secondary"
+                onClick={() => setLeaderboardOpen(true)}
+                className="min-w-[92px] px-3"
+              >
+                <List size={16} aria-hidden="true" />
+                榜单
+              </SealButton>
+              <Wp13EntryAction
+                label="宝箱"
+                initialTab="arena"
+                testId="open-wp13-arena"
+              />
+            </div>
           ) : null
         }
       >
