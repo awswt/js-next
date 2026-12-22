@@ -29,6 +29,9 @@ const ArtifactGemRunePanel = lazy(() =>
 const PveTowersPanel = lazy(() =>
   import('../panels/p7/PveTowersPanel').then((m) => ({ default: m.PveTowersPanel })),
 );
+const Wp12ContentPanel = lazy(() =>
+  import('../panels/wp12/Wp12ContentPanel').then((m) => ({ default: m.Wp12ContentPanel })),
+);
 const GmConsolePanel = lazy(() => import('../panels/GmConsolePanel').then((m) => ({ default: m.GmConsolePanel })));
 const PlayerHubPanel = lazy(() => import('../panels/PlayerHubPanel').then((m) => ({ default: m.PlayerHubPanel })));
 
@@ -68,6 +71,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   adventure: 'h-[86dvh] max-h-[480px] max-w-[720px]',
   'artifact-gem': 'h-[88dvh] max-h-[540px] max-w-[820px]',
   'p7-pve-towers': 'h-[88dvh] max-h-[540px] max-w-[820px]',
+  wp12: 'h-[88vh] max-h-[560px] max-w-[900px]',
   gm: 'h-[86dvh] max-h-[500px] max-w-[760px]',
 };
 
@@ -79,6 +83,7 @@ const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'growth',
   'artifact-gem',
   'p7-pve-towers',
+  'wp12',
   'arena',
   'pvp',
   'social',
@@ -124,6 +129,8 @@ function getModalLabel(entry: ModalEntry): string {
       return '神器 · 宝石 · 符文';
     case 'p7-pve-towers':
       return '通天降魔录';
+    case 'wp12':
+      return '珍宝图鉴 · 仙城指引';
     case 'gm':
       return '天机阁 · 调试与存档';
   }
@@ -192,6 +199,8 @@ function renderModalContent(entry: ModalEntry) {
           }}
         />
       );
+    case 'wp12':
+      return <Wp12ContentPanel initialTab={entry.initialTab} />;
     case 'gm':
       return <GmConsolePanel />;
   }

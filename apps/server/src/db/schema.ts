@@ -68,6 +68,17 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
   playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
   vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+  p9Wp12CodexPieces = bind(sqliteSchema.p9Wp12CodexPieces, pgSchema.p9Wp12CodexPieces);
+  p9Wp12CodexClaims = bind(sqliteSchema.p9Wp12CodexClaims, pgSchema.p9Wp12CodexClaims);
+  p9Wp12TipSeen = bind(sqliteSchema.p9Wp12TipSeen, pgSchema.p9Wp12TipSeen);
+  p9Wp12StoryProgress = bind(sqliteSchema.p9Wp12StoryProgress, pgSchema.p9Wp12StoryProgress);
+  p9Wp12StoryUnlocks = bind(sqliteSchema.p9Wp12StoryUnlocks, pgSchema.p9Wp12StoryUnlocks);
+  p9Wp12CityAreas = bind(sqliteSchema.p9Wp12CityAreas, pgSchema.p9Wp12CityAreas);
+  p9Wp12CityBuildings = bind(sqliteSchema.p9Wp12CityBuildings, pgSchema.p9Wp12CityBuildings);
+  p9Wp12CityEvents = bind(sqliteSchema.p9Wp12CityEvents, pgSchema.p9Wp12CityEvents);
+  p9Wp12PatrolSessions = bind(sqliteSchema.p9Wp12PatrolSessions, pgSchema.p9Wp12PatrolSessions);
+  p9Wp12FlipState = bind(sqliteSchema.p9Wp12FlipState, pgSchema.p9Wp12FlipState);
+  p9Wp12FriendInteractions = bind(sqliteSchema.p9Wp12FriendInteractions, pgSchema.p9Wp12FriendInteractions);
 }
 
 /**
@@ -105,3 +116,47 @@ export let playerMainHeroSkills: typeof sqliteSchema.playerMainHeroSkills = bind
 export let playerMainHeroTalents: typeof sqliteSchema.playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
 export let playerMainHeroCurrencies: typeof sqliteSchema.playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
 export let vipClaims: typeof sqliteSchema.vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+export let p9Wp12CodexPieces: typeof sqliteSchema.p9Wp12CodexPieces = bind(
+  sqliteSchema.p9Wp12CodexPieces,
+  pgSchema.p9Wp12CodexPieces,
+);
+export let p9Wp12CodexClaims: typeof sqliteSchema.p9Wp12CodexClaims = bind(
+  sqliteSchema.p9Wp12CodexClaims,
+  pgSchema.p9Wp12CodexClaims,
+);
+export let p9Wp12TipSeen: typeof sqliteSchema.p9Wp12TipSeen = bind(
+  sqliteSchema.p9Wp12TipSeen,
+  pgSchema.p9Wp12TipSeen,
+);
+export let p9Wp12StoryProgress: typeof sqliteSchema.p9Wp12StoryProgress = bind(
+  sqliteSchema.p9Wp12StoryProgress,
+  pgSchema.p9Wp12StoryProgress,
+);
+export let p9Wp12StoryUnlocks: typeof sqliteSchema.p9Wp12StoryUnlocks = bind(
+  sqliteSchema.p9Wp12StoryUnlocks,
+  pgSchema.p9Wp12StoryUnlocks,
+);
+export let p9Wp12CityAreas: typeof sqliteSchema.p9Wp12CityAreas = bind(
+  sqliteSchema.p9Wp12CityAreas,
+  pgSchema.p9Wp12CityAreas,
+);
+export let p9Wp12CityBuildings: typeof sqliteSchema.p9Wp12CityBuildings = bind(
+  sqliteSchema.p9Wp12CityBuildings,
+  pgSchema.p9Wp12CityBuildings,
+);
+export let p9Wp12CityEvents: typeof sqliteSchema.p9Wp12CityEvents = bind(
+  sqliteSchema.p9Wp12CityEvents,
+  pgSchema.p9Wp12CityEvents,
+);
+export let p9Wp12PatrolSessions: typeof sqliteSchema.p9Wp12PatrolSessions = bind(
+  sqliteSchema.p9Wp12PatrolSessions,
+  pgSchema.p9Wp12PatrolSessions,
+);
+export let p9Wp12FlipState: typeof sqliteSchema.p9Wp12FlipState = bind(
+  sqliteSchema.p9Wp12FlipState,
+  pgSchema.p9Wp12FlipState,
+);
+export let p9Wp12FriendInteractions: typeof sqliteSchema.p9Wp12FriendInteractions = bind(
+  sqliteSchema.p9Wp12FriendInteractions,
+  pgSchema.p9Wp12FriendInteractions,
+);

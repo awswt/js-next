@@ -57,6 +57,7 @@ function HpRow({
 
 export function EventResultModal({ result }: { result: CityEventInteractResponse }) {
   const closeModal = useUiStore((state) => state.closeModal);
+  const openModal = useUiStore((state) => state.openModal);
   const { event, rewards, battleReport: report } = result;
   const eventLabel = CITY_EVENT_TYPE_LABELS[event.eventType];
   const EventIcon = EVENT_ICONS[event.eventType];
@@ -159,6 +160,37 @@ export function EventResultModal({ result }: { result: CityEventInteractResponse
             </p>
           </div>
         </div>
+
+        {failed ? (
+          <section
+            data-testid="wp12-defeat-growth-guides"
+            aria-label="战败变强指引"
+            className="rounded-xl border border-gold-300/25 bg-ink-950/30 p-2.5"
+          >
+            <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-gold-200">
+              原版变强指引 · 整备后再战
+            </h3>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+              {(
+                [
+                  { label: '强化装备', modal: { type: 'equipment' } as const },
+                  { label: '星灵科技', modal: { type: 'growth' } as const },
+                  { label: '排兵布阵', modal: { type: 'campaign', initialMode: 'formation' } as const },
+                  { label: '聚贤馆招募', modal: { type: 'recruit' } as const },
+                ]
+              ).map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => openModal(item.modal)}
+                  className={`inline-flex min-h-[44px] items-center justify-center rounded-lg border border-gold-300/30 bg-white/5 px-2 text-[12px] font-semibold text-mist-100 transition-[background-color,border-color] duration-150 hover:border-gold-200/70 hover:bg-white/10 ${FOCUS_RING}`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <section className="rounded-xl border border-gold-300/20 bg-ink-950/30 p-2.5">
           <div className="mb-1.5 flex items-center justify-between gap-2">

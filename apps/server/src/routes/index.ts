@@ -17,6 +17,7 @@ import { p7PveTowersRoutes } from './p7-pve-towers.js';
 import { p7QuizRoutes } from './p7-quiz.js';
 import { p7SystemsRoutes } from './p7-systems.js';
 import { playerRoutes } from './player.js';
+import { wp12ContentRoutes } from './wp12-content.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(authRoutes);
@@ -34,4 +35,5 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(cdkVipRoutes);
   await app.register(mainHeroRoutes);
   await app.register(adminApiRoutes);
+  await app.register(wp12ContentRoutes);
 };
