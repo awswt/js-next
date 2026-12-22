@@ -44,6 +44,8 @@ export interface CreateBattleUnitInput {
   ultimateSkillOverride?: BattleSkill | null;
   /** Phase 9.5 WP4：我方阵型模板 ID（1..8）；缺省不施加阵型效果。 */
   formationTemplateId?: string;
+  /** WP10「英雄意志」套装：每场首次致命伤害保留 1 HP。 */
+  fatalGuardOnce?: boolean;
 }
 
 export function createBattleUnitSnapshot(input: CreateBattleUnitInput): BattleUnitSnapshot {
@@ -82,6 +84,7 @@ export function createBattleUnitSnapshot(input: CreateBattleUnitInput): BattleUn
     normalSkill: resolvedNormal,
     ...(resolvedUltimate ? { ultimateSkill: resolvedUltimate } : {}),
     ...(passives.length > 0 ? { passiveSkills: passives.map(toBattleSkill) } : {}),
+    ...(input.fatalGuardOnce ? { fatalGuardOnce: true } : {}),
   };
   return input.formationTemplateId ? applyFormationToBattleUnit(snapshot, input.formationTemplateId) : snapshot;
 }

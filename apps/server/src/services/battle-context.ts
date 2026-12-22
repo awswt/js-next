@@ -11,6 +11,7 @@ import {
   type MainHeroTalentBonus,
   type P7ComputedBonusSummary,
   type Wp8ModifierSummary,
+  type Wp10ComputedBonusSummary,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
@@ -26,6 +27,7 @@ import { buildPlayerSpiritBeastSnapshot, loadSpiritsParity } from './spirits-con
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
 import type { Wp9ModifierSet } from '../domain/wp9-modifiers.js';
+import { loadWp10HeroBonusesMap } from './wp10-equipment-tech.js';
 import {
   computeRoster,
   type ComputedPlayerRoster,
@@ -57,6 +59,7 @@ export function buildPlayerBattleContext(
   mainHeroTalentBonuses?: MainHeroTalentBonus,
   wp8ModifierSummary?: Wp8ModifierSummary,
   wp9Modifiers?: Wp9ModifierSet,
+  wp10BonusesByHeroId?: ReadonlyMap<string, Wp10ComputedBonusSummary>,
 ): PlayerBattleContext {
   const roster = computeRoster(
     tables,
@@ -69,6 +72,7 @@ export function buildPlayerBattleContext(
     mainHeroTalentBonuses,
     wp8ModifierSummary,
     wp9Modifiers,
+    wp10BonusesByHeroId,
   );
   const heroRowById = new Map(heroRows.map((row) => [row.id, row]));
   const units: BattleUnitSnapshot[] = [];
@@ -109,6 +113,7 @@ export function buildPlayerBattleContext(
         tables,
         name: hero.name,
         formationTemplateId,
+        ...(wp10BonusesByHeroId?.get(heroRow.id)?.heroicWill ? { fatalGuardOnce: true } : {}),
         ...(applyMigratedOverride
           ? {
               normalSkillOverride: mainHeroSkills!.normalSkill!,
@@ -131,7 +136,7 @@ export async function loadPlayerBattleContext(
   techSpirit: TechSpiritState,
   options: { fairyId?: string | null; formationRowOverride?: PlayerFormationRow | null } = {},
 ): Promise<PlayerBattleContext> {
-  const [player, buildings, heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, spiritRow, parity, wp8ModifierSummary, wp9Modifiers] = await Promise.all([
+  const [player, buildings, heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, spiritRow, parity, wp8ModifierSummary, wp9Modifiers, wp10BonusesByHeroId] = await Promise.all([
     repos.players.findById(playerId),
     repos.buildings.listByPlayer(playerId),
     repos.heroes.listByPlayer(playerId),
@@ -142,6 +147,7 @@ export async function loadPlayerBattleContext(
     loadSpiritsParity(tables.dir),
     loadWp8ModifierSummary(repos, tables, playerId),
     loadWp9ModifierSet(repos, tables, playerId),
+    loadWp10HeroBonusesMap(repos, tables.dir, playerId),
   ]);
   const effectiveFormation = options.formationRowOverride !== undefined ? options.formationRowOverride : formationRow;
   const mainHeroSelection = player
@@ -159,6 +165,7 @@ export async function loadPlayerBattleContext(
     mainHeroTalentBonuses,
     wp8ModifierSummary,
     wp9Modifiers,
+    wp10BonusesByHeroId,
   );
   const spiritBeast = spiritRow ? buildPlayerSpiritBeastSnapshot(parity, spiritRow) : undefined;
   return spiritBeast ? { ...context, spiritBeast } : context;

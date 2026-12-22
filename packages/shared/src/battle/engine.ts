@@ -115,6 +115,8 @@ function normalizeUnit(snapshot: BattleUnitSnapshot, maxRage: number): BattleUni
     specialities: clonePlain(snapshot.specialities ?? []),
     reviveTriggered: false,
     fatalGuardUsed: false,
+    ...(snapshot.fatalGuardOnce ? { fatalGuardOnce: true, fatalGuardUsed: false } : {}),
+    ...(snapshot.fatalGuardOnce ? { fatalGuardOnce: true } : {}),
   };
 }
 

@@ -27,6 +27,9 @@ const AdventurePanel = lazy(() => import('../panels/AdventurePanel').then((m) =>
 const ArtifactGemRunePanel = lazy(() =>
   import('../panels/p7/ArtifactGemRunePanel').then((m) => ({ default: m.ArtifactGemRunePanel })),
 );
+const Wp10EquipmentPanel = lazy(() =>
+  import('../panels/p7/Wp10EquipmentPanel').then((m) => ({ default: m.Wp10EquipmentPanel })),
+);
 const PveTowersPanel = lazy(() =>
   import('../panels/p7/PveTowersPanel').then((m) => ({ default: m.PveTowersPanel })),
 );
@@ -70,6 +73,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   social: 'h-[86dvh] max-h-[480px] max-w-[720px]',
   adventure: 'h-[86dvh] max-h-[480px] max-w-[720px]',
   'artifact-gem': 'h-[88dvh] max-h-[540px] max-w-[820px]',
+  'wp10-equipment': 'h-[88dvh] max-h-[560px] max-w-[860px]',
   'p7-pve-towers': 'h-[88dvh] max-h-[540px] max-w-[820px]',
   shop: 'h-[88dvh] max-h-[540px] max-w-[820px]',
   'wp9-hub': 'max-w-[860px]',
@@ -84,6 +88,7 @@ const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'equipment',
   'growth',
   'artifact-gem',
+  'wp10-equipment',
   'p7-pve-towers',
   'shop',
   'arena',
@@ -129,6 +134,8 @@ function getModalLabel(entry: ModalEntry): string {
       return '历练奇遇';
     case 'artifact-gem':
       return '神器 · 宝石 · 符文';
+    case 'wp10-equipment':
+      return '神兵 · 护符 · 法宝 · 科技树';
     case 'p7-pve-towers':
       return '通天降魔录';
     case 'mail':
@@ -183,6 +190,8 @@ function renderModalContent(entry: ModalEntry) {
       return <AdventurePanel />;
     case 'artifact-gem':
       return <ArtifactGemRunePanel />;
+    case 'wp10-equipment':
+      return <Wp10EquipmentPanel />;
     case 'p7-pve-towers':
       return (
         <PveTowersPanel

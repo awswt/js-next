@@ -223,3 +223,6 @@ export let wp9ReputationClaims: typeof wp9SqliteTables.playerReputationClaims = 
 export let wp9Faction: typeof wp9SqliteTables.playerFaction = bind(wp9SqliteTables.playerFaction, wp9PgTables.playerFaction);
 export let wp9GeneralQuests: typeof wp9SqliteTables.playerGeneralQuests = bind(wp9SqliteTables.playerGeneralQuests, wp9PgTables.playerGeneralQuests);
 export let wp9Claims: typeof wp9SqliteTables.wp9Claims = bind(wp9SqliteTables.wp9Claims, wp9PgTables.wp9Claims);
+
+/* Phase 9.5 WP10：装备/护符/法宝/宝石符石/科技树新表（p9_wp10_ 前缀） */
+export * from './wp10-equipment-tech.schema.js';

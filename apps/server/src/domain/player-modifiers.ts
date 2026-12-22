@@ -12,6 +12,7 @@ import {
   DEPLOY_SLOTS_HARD_CAP,
   computeHeroStats,
   mergeP7PercentageModifiers,
+  mergeWp10Percentage,
   type BuildingLevel,
   type BuildingType,
   type ComputedStats,
@@ -21,6 +22,7 @@ import {
   type StatBonus,
   type TechBonusKind,
   type Wp8ModifierSummary,
+  type Wp10ComputedBonusSummary,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { PlayerBuildingRow, PlayerHeroRow, PlayerTechSpiritRow } from '../db/schema.js';
@@ -217,6 +219,8 @@ export interface PlayerModifierSet {
   wp8?: Wp8ModifierSummary;
   /** Phase 9 WP9 羁绊/声望官职/天赋突破/聚魂/练功房聚合加成 */
   wp9?: Wp9ModifierSet;
+  /** Phase 9.5 WP10 装备套装/护符/宝石/符石/科技树聚合加成 */
+  wp10BonusesByHeroId?: ReadonlyMap<string, Wp10ComputedBonusSummary>;
 }
 
 export function buildPlayerModifierSet(
@@ -317,6 +321,7 @@ export function computeHeroStatsForRow(
     mainHeroTalentBonuses?: MainHeroTalentBonus;
     wp8?: Wp8ModifierSummary;
     wp9?: Wp9ModifierSet;
+    wp10BonusesByHeroId?: ReadonlyMap<string, Wp10ComputedBonusSummary>;
   },
 ): ComputedStats {
   const hero = tables.heroesById.get(heroRow.templateId);
@@ -324,6 +329,7 @@ export function computeHeroStatsForRow(
   const equipEnhancePct = mods.buildingEffects?.equipEnhancePct ?? 0;
   const p7Bonus = mods.p7BonusesByHeroId?.get(heroRow.id);
   const wp9HeroBonus = mods.wp9?.heroBonuses.get(heroRow.id);
+  const wp10Bonus = mods.wp10BonusesByHeroId?.get(heroRow.id);
   const equipmentBonuses: StatBonus[] = [
     ...collectHeroEquipmentBonuses(heroRow, tables, equipEnhancePct),
     ...collectStarSpiritBonuses(heroRow, tables, mods.techSpirit.starSpiritNodes),
@@ -332,6 +338,7 @@ export function computeHeroStatsForRow(
     ...(mods.wp8?.flatBonuses ?? []),
     ...(mods.wp9?.globalFlat ?? []),
     ...(wp9HeroBonus?.flat ?? []),
+    ...(wp10Bonus?.flatBonuses ?? []),
   ];
   let percentage: PercentageModifiers = { ...mods.percentage };
   const addPercentage = (source: PercentageModifiers | undefined): void => {
@@ -373,6 +380,9 @@ export function computeHeroStatsForRow(
       dmgReduction: Math.min(0.95, (percentage.dmgReduction ?? 0) + (wp.dmgReduction ?? 0)),
       initRage: (percentage.initRage ?? 0) + (wp.initRage ?? 0),
     };
+  }
+  if (wp10Bonus) {
+    percentage = mergeWp10Percentage(percentage, wp10Bonus.percentageBonuses);
   }
   if (heroRow.isMainHero && mods.mainHeroTalentBonuses) {
     const tb = mods.mainHeroTalentBonuses;

@@ -10,6 +10,7 @@ import { createQuestMailRepositories } from './quests-mail-repos.js';
 import { createWp7Repositories } from './wp7-repositories.js';
 import { createWp8Repositories } from './wp8-repos.js';
 import { createWp9Repositories } from './wp9-hero-systems.schema.js';
+import { createWp10Repositories } from './wp10-equipment-tech.schema.js';
 import {
   arenaRankings,
   battleReplays,
@@ -900,6 +901,7 @@ export function createRepositories(exec: DbExecutor) {
     wp7: createWp7Repositories(exec),
     wp8: createWp8Repositories(exec),
     wp9: createWp9Repositories(exec),
+    wp10: createWp10Repositories(exec),
   };
 }
 

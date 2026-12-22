@@ -625,6 +625,14 @@ export function GrowthPanel() {
             )
           ) : (
             <div className="flex h-full min-h-0 flex-col px-3 pb-3">
+              <button
+                type="button"
+                data-testid="open-wp10-equipment-panel"
+                onClick={() => useUiStore.getState().openModal({ type: 'wp10-equipment' })}
+                className="mb-2 shrink-0 rounded-md border border-gold-300/40 bg-gold-300/15 px-2.5 py-1.5 text-left text-[12px] font-semibold text-gold-100 hover:bg-gold-300/25"
+              >
+                打开 WP10 装备 · 护符 · 法宝 · 1,200 节点科技树
+              </button>
               {(() => {
                 const categories = Array.from(new Set(techDefs.map((def) => def.category)));
                 const filteredTechs =

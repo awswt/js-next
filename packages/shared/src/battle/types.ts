@@ -136,6 +136,10 @@ export const BattleUnitSnapshotSchema = z.object({
   army: BattleArmySnapshotSchema.optional(),
   specialities: z.array(BattleSpecialitySnapshotSchema).optional(),
   initialBuffs: z.array(ActiveBuffSchema).optional(),
+  /**
+   * WP10「英雄意志」套装：每场战斗首次受到致命伤害时保留 1 HP 不倒（消耗后失效）。
+   */
+  fatalGuardOnce: z.boolean().optional(),
 });
 export type BattleUnitSnapshot = z.infer<typeof BattleUnitSnapshotSchema>;
 
@@ -522,4 +526,6 @@ export interface BattleUnitState {
   reviveTriggered: boolean;
   fatalGuardUsed: boolean;
   lowHpRecoverRound?: number;
+  /** WP10「英雄意志」：是否携带一次致命伤害保底。 */
+  fatalGuardOnce?: boolean;
 }
