@@ -8,6 +8,7 @@ import { campaignRoutes } from './campaign.js';
 import { capitalRoutes } from './capital.js';
 import { cdkVipRoutes } from './cdk.js';
 import { heroRoutes } from './hero.js';
+import { heroesGrowthRoutes } from './heroes-growth.js';
 import { mainHeroRoutes } from './main-hero.js';
 import { mailRoutes } from './mail.js';
 import { phase5Routes } from './phase5.js';
@@ -28,6 +29,7 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(playerRoutes);
   await app.register(capitalRoutes);
   await app.register(heroRoutes);
+  await app.register(heroesGrowthRoutes);
   await app.register(campaignRoutes);
   await app.register(phase5Routes);
   await app.register(phase6Routes);

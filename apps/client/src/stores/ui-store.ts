@@ -78,6 +78,7 @@ export type ModalEntry =
   | { id: string; type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
   | { id: string; type: 'mail' }
   | { id: string; type: 'shop'; initialTab?: ShopModalTab }
+  | { id: string; type: 'wp9-hub' }
   | { id: string; type: 'gm' }
   | { id: string; type: 'soon'; title: string; detail?: string };
 
@@ -106,6 +107,7 @@ export type ModalInput =
   | { type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
   | { type: 'mail' }
   | { type: 'shop'; initialTab?: ShopModalTab }
+  | { type: 'wp9-hub' }
   | { type: 'more' }
   | { type: 'gm' }
   | { type: 'soon'; title: string; detail?: string };

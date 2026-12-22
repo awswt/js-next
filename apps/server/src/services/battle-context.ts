@@ -24,6 +24,8 @@ import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { buildPlayerSpiritBeastSnapshot, loadSpiritsParity } from './spirits-config.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
+import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
+import type { Wp9ModifierSet } from '../domain/wp9-modifiers.js';
 import {
   computeRoster,
   type ComputedPlayerRoster,
@@ -54,6 +56,7 @@ export function buildPlayerBattleContext(
   mainHeroSelection?: { formId: string; activeSkillId: string },
   mainHeroTalentBonuses?: MainHeroTalentBonus,
   wp8ModifierSummary?: Wp8ModifierSummary,
+  wp9Modifiers?: Wp9ModifierSet,
 ): PlayerBattleContext {
   const roster = computeRoster(
     tables,
@@ -65,6 +68,7 @@ export function buildPlayerBattleContext(
     p7BonusesByHeroId,
     mainHeroTalentBonuses,
     wp8ModifierSummary,
+    wp9Modifiers,
   );
   const heroRowById = new Map(heroRows.map((row) => [row.id, row]));
   const units: BattleUnitSnapshot[] = [];
@@ -127,7 +131,7 @@ export async function loadPlayerBattleContext(
   techSpirit: TechSpiritState,
   options: { fairyId?: string | null; formationRowOverride?: PlayerFormationRow | null } = {},
 ): Promise<PlayerBattleContext> {
-  const [player, buildings, heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, spiritRow, parity, wp8ModifierSummary] = await Promise.all([
+  const [player, buildings, heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, spiritRow, parity, wp8ModifierSummary, wp9Modifiers] = await Promise.all([
     repos.players.findById(playerId),
     repos.buildings.listByPlayer(playerId),
     repos.heroes.listByPlayer(playerId),
@@ -137,6 +141,7 @@ export async function loadPlayerBattleContext(
     repos.spiritStates.findByPlayerId(playerId),
     loadSpiritsParity(tables.dir),
     loadWp8ModifierSummary(repos, tables, playerId),
+    loadWp9ModifierSet(repos, tables, playerId),
   ]);
   const effectiveFormation = options.formationRowOverride !== undefined ? options.formationRowOverride : formationRow;
   const mainHeroSelection = player
@@ -153,6 +158,7 @@ export async function loadPlayerBattleContext(
     mainHeroSelection,
     mainHeroTalentBonuses,
     wp8ModifierSummary,
+    wp9Modifiers,
   );
   const spiritBeast = spiritRow ? buildPlayerSpiritBeastSnapshot(parity, spiritRow) : undefined;
   return spiritBeast ? { ...context, spiritBeast } : context;

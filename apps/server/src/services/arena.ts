@@ -28,6 +28,7 @@ import { loadPlayerBattleContext } from './battle-context.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
+import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
 import { parseTechSpiritRow, summarizeBuildingEffects } from '../domain/player-modifiers.js';
 import { createBattleUnitSnapshot, toBattleSkill } from '../domain/battle-units.js';
 import { appError, parseStoredJson } from '../lib/errors.js';
@@ -221,11 +222,12 @@ export async function buildOwnRosterSummary(repos: Repositories, tables: LoadedT
   const slots: (string | null)[] = Array.from({ length: 9 }, () => null);
   for (const item of formation) slots[item.slot] = item.heroId;
   const formationRow = { ...syntheticFormationRow(player.id, slots, 0), updatedAt: 0 };
-  const [techSpiritRow, p7BonusesByHeroId, mainHeroTalentBonuses, wp8ModifierSummary] = await Promise.all([
+  const [techSpiritRow, p7BonusesByHeroId, mainHeroTalentBonuses, wp8ModifierSummary, wp9Modifiers] = await Promise.all([
     repos.techSpirit.findByPlayerId(player.id),
     loadP7HeroBonusesMap(repos, tables.dir, player.id),
     loadMainHeroTalentBonuses(repos, player.id),
     loadWp8ModifierSummary(repos, tables, player.id),
+    loadWp9ModifierSet(repos, tables, player.id),
   ]);
   const techSpirit = parseTechSpiritRow(techSpiritRow);
   return computeRoster(
@@ -238,6 +240,7 @@ export async function buildOwnRosterSummary(repos: Repositories, tables: LoadedT
     p7BonusesByHeroId,
     mainHeroTalentBonuses,
     wp8ModifierSummary,
+    wp9Modifiers,
   );
 }
 

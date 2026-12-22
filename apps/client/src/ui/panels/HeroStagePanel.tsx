@@ -42,14 +42,31 @@ import {
   type HeroQualityFilter,
 } from './hero/HeroCollectionDrawer';
 import { MainHeroFormSection } from './hero/MainHeroFormSection';
+import {
+  Wp9BondSection,
+  Wp9OrangeQuestSection,
+  Wp9TalentSection,
+} from './wp9/Wp9HeroGrowthSections';
 
-type StageTabKey = 'overview' | 'forms' | 'equipment' | 'skills' | 'ascend' | 'bio';
+type StageTabKey =
+  | 'overview'
+  | 'forms'
+  | 'equipment'
+  | 'skills'
+  | 'bond'
+  | 'talent'
+  | 'quest'
+  | 'ascend'
+  | 'bio';
 
 const STAGE_TABS: readonly { key: StageTabKey; label: string; mainHeroOnly?: boolean }[] = [
   { key: 'overview', label: '总览' },
   { key: 'forms', label: '流派', mainHeroOnly: true },
   { key: 'equipment', label: '装备' },
   { key: 'skills', label: '绝技' },
+  { key: 'bond', label: '羁绊' },
+  { key: 'talent', label: '天赋' },
+  { key: 'quest', label: '橙将' },
   { key: 'ascend', label: '突破' },
   { key: 'bio', label: '传记' },
 ];
@@ -303,6 +320,7 @@ export function HeroStagePanel({
   const showQuickTenLevels =
     Boolean(current.ownedState) &&
     (activeTab === 'overview' || activeTab === 'skills' || activeTab === 'bio');
+  const showPrimaryAction = activeTab !== 'bond' && activeTab !== 'talent' && activeTab !== 'quest';
   const equippedSlots = current.ownedState?.equipment ?? {};
 
   return (
@@ -408,7 +426,7 @@ export function HeroStagePanel({
       <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
         <nav
           aria-label="武将功能页签"
-          className="absolute left-2 top-1/2 z-30 flex -translate-y-1/2 flex-col items-start gap-0.5"
+          className="scrollbar-none absolute left-2 top-1/2 z-30 flex max-h-[calc(100%-12px)] -translate-y-1/2 flex-col items-start gap-0.5 overflow-y-auto"
         >
           {STAGE_TABS.filter((tab) => !tab.mainHeroOnly || current.templateId === 'hero_main').map((tab) => {
             const active = activeTab === tab.key;
@@ -800,8 +818,31 @@ export function HeroStagePanel({
                 />
               </div>
             ) : null}
+
+            {activeTab === 'bond' ? (
+              current.ownedState ? (
+                <Wp9BondSection heroId={current.ownedState.id} />
+              ) : (
+                <p className="text-[12px] leading-5 text-mist-300">
+                  尚未拥有该武将。招募或解锁同组武将后，羁绊会自动生效。
+                </p>
+              )
+            ) : null}
+
+            {activeTab === 'talent' ? (
+              current.ownedState ? (
+                <Wp9TalentSection heroId={current.ownedState.id} />
+              ) : (
+                <p className="text-[12px] leading-5 text-mist-300">
+                  拥有该武将后可在此进行原版天赋突破挑战。
+                </p>
+              )
+            ) : null}
+
+            {activeTab === 'quest' ? <Wp9OrangeQuestSection /> : null}
           </div>
 
+          {showPrimaryAction ? (
           <div className="flex shrink-0 items-center gap-2 pt-2">
             {showQuickTenLevels ? (
               <SealButton
@@ -836,6 +877,7 @@ export function HeroStagePanel({
               {primaryLabel}
             </SealButton>
           </div>
+          ) : null}
         </aside>
       </div>
 

@@ -19,9 +19,35 @@
  */
 import * as pgSchema from './schema.pg.js';
 import * as sqliteSchema from './schema.sqlite.js';
+import {
+  wp9PgTables,
+  wp9SqliteTables,
+  type Wp9ClaimRow,
+  type Wp9FactionRow,
+  type Wp9GeneralQuestRow,
+  type Wp9HeroTalentRow,
+  type Wp9MeditationRow,
+  type Wp9ReputationClaimRow,
+  type Wp9ReputationRow,
+  type Wp9SoulRow,
+  type Wp9SoulTransformRow,
+  type Wp9TrainingRow,
+} from './wp9-hero-systems.schema.js';
 
 /** 行类型与 SQLite 版完全一致（对外契约不变）。 */
 export type * from './schema.sqlite.js';
+export type {
+  Wp9ClaimRow,
+  Wp9FactionRow,
+  Wp9GeneralQuestRow,
+  Wp9HeroTalentRow,
+  Wp9MeditationRow,
+  Wp9ReputationClaimRow,
+  Wp9ReputationRow,
+  Wp9SoulRow,
+  Wp9SoulTransformRow,
+  Wp9TrainingRow,
+};
 
 export type SchemaDialect = 'sqlite' | 'postgres';
 
@@ -98,6 +124,16 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   playerDivineGeneral = bind(sqliteSchema.playerDivineGeneral, pgSchema.playerDivineGeneral);
   playerGeneralUpgrades = bind(sqliteSchema.playerGeneralUpgrades, pgSchema.playerGeneralUpgrades);
   playerBookCopy = bind(sqliteSchema.playerBookCopy, pgSchema.playerBookCopy);
+  wp9Souls = bind(wp9SqliteTables.playerSouls, wp9PgTables.playerSouls);
+  wp9SoulTransforms = bind(wp9SqliteTables.playerSoulTransforms, wp9PgTables.playerSoulTransforms);
+  wp9HeroTalents = bind(wp9SqliteTables.playerHeroTalents, wp9PgTables.playerHeroTalents);
+  wp9Training = bind(wp9SqliteTables.playerTraining, wp9PgTables.playerTraining);
+  wp9Meditation = bind(wp9SqliteTables.playerMeditation, wp9PgTables.playerMeditation);
+  wp9Reputation = bind(wp9SqliteTables.playerReputation, wp9PgTables.playerReputation);
+  wp9ReputationClaims = bind(wp9SqliteTables.playerReputationClaims, wp9PgTables.playerReputationClaims);
+  wp9Faction = bind(wp9SqliteTables.playerFaction, wp9PgTables.playerFaction);
+  wp9GeneralQuests = bind(wp9SqliteTables.playerGeneralQuests, wp9PgTables.playerGeneralQuests);
+  wp9Claims = bind(wp9SqliteTables.wp9Claims, wp9PgTables.wp9Claims);
 }
 
 /**
@@ -177,3 +213,13 @@ export let playerShengjieCards: typeof sqliteSchema.playerShengjieCards = bind(s
 export let playerDivineGeneral: typeof sqliteSchema.playerDivineGeneral = bind(sqliteSchema.playerDivineGeneral, pgSchema.playerDivineGeneral);
 export let playerGeneralUpgrades: typeof sqliteSchema.playerGeneralUpgrades = bind(sqliteSchema.playerGeneralUpgrades, pgSchema.playerGeneralUpgrades);
 export let playerBookCopy: typeof sqliteSchema.playerBookCopy = bind(sqliteSchema.playerBookCopy, pgSchema.playerBookCopy);
+export let wp9Souls: typeof wp9SqliteTables.playerSouls = bind(wp9SqliteTables.playerSouls, wp9PgTables.playerSouls);
+export let wp9SoulTransforms: typeof wp9SqliteTables.playerSoulTransforms = bind(wp9SqliteTables.playerSoulTransforms, wp9PgTables.playerSoulTransforms);
+export let wp9HeroTalents: typeof wp9SqliteTables.playerHeroTalents = bind(wp9SqliteTables.playerHeroTalents, wp9PgTables.playerHeroTalents);
+export let wp9Training: typeof wp9SqliteTables.playerTraining = bind(wp9SqliteTables.playerTraining, wp9PgTables.playerTraining);
+export let wp9Meditation: typeof wp9SqliteTables.playerMeditation = bind(wp9SqliteTables.playerMeditation, wp9PgTables.playerMeditation);
+export let wp9Reputation: typeof wp9SqliteTables.playerReputation = bind(wp9SqliteTables.playerReputation, wp9PgTables.playerReputation);
+export let wp9ReputationClaims: typeof wp9SqliteTables.playerReputationClaims = bind(wp9SqliteTables.playerReputationClaims, wp9PgTables.playerReputationClaims);
+export let wp9Faction: typeof wp9SqliteTables.playerFaction = bind(wp9SqliteTables.playerFaction, wp9PgTables.playerFaction);
+export let wp9GeneralQuests: typeof wp9SqliteTables.playerGeneralQuests = bind(wp9SqliteTables.playerGeneralQuests, wp9PgTables.playerGeneralQuests);
+export let wp9Claims: typeof wp9SqliteTables.wp9Claims = bind(wp9SqliteTables.wp9Claims, wp9PgTables.wp9Claims);
