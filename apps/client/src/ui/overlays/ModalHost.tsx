@@ -37,6 +37,15 @@ const ShopPanel = lazy(() => import('../panels/ShopPanel').then((m) => ({ defaul
 const Wp12ContentPanel = lazy(() =>
   import('../panels/wp12/Wp12ContentPanel').then((m) => ({ default: m.Wp12ContentPanel })),
 );
+const Wp14aGodListPanel = lazy(() =>
+  import('../panels/wp14a/GodListPanel').then((m) => ({ default: m.GodListPanel })),
+);
+const Wp14aWorldMapPanel = lazy(() =>
+  import('../panels/wp14a/WorldMapPanel').then((m) => ({ default: m.WorldMapPanel })),
+);
+const Wp14aConvoyPanel = lazy(() =>
+  import('../panels/wp14a/ConvoyPanel').then((m) => ({ default: m.ConvoyPanel })),
+);
 const GmConsolePanel = lazy(() => import('../panels/GmConsolePanel').then((m) => ({ default: m.GmConsolePanel })));
 const PlayerHubPanel = lazy(() => import('../panels/PlayerHubPanel').then((m) => ({ default: m.PlayerHubPanel })));
 const Wp9HubPanel = lazy(() => import('../panels/wp9/Wp9HubPanel').then((m) => ({ default: m.Wp9HubPanel })));
@@ -89,6 +98,9 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   wp12: 'h-[88vh] max-h-[560px] max-w-[900px]',
   'wp15-social': 'h-[88vh] max-h-[560px] max-w-[920px]',
   wp13: 'h-full max-w-none',
+  'god-list': 'max-w-none',
+  'world-map': 'max-w-none',
+  convoy: 'max-w-none',
   gm: 'h-[86dvh] max-h-[500px] max-w-[760px]',
   mail: 'h-[86dvh] max-h-[520px] max-w-[760px]',
 };
@@ -106,6 +118,9 @@ const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'wp12',
   'wp15-social',
   'wp13',
+  'god-list',
+  'world-map',
+  'convoy',
   'arena',
   'pvp',
   'social',
@@ -165,6 +180,12 @@ function getModalLabel(entry: ModalEntry): string {
       return '多元社交';
     case 'wp13':
       return '同盟 · 国战 · 跨服';
+    case 'god-list':
+      return '封神榜 · 神格';
+    case 'world-map':
+      return '世界 · 16 城与资源点';
+    case 'convoy':
+      return '镖局 · 完整押运';
     case 'gm':
       return '天机阁 · 调试与存档';
   }
@@ -245,6 +266,12 @@ function renderModalContent(entry: ModalEntry) {
       return <Wp15ParityPanel initialTab={entry.initialTab} />;
     case 'wp13':
       return <Wp13GuildNationPanel initialTab={entry.initialTab} />;
+    case 'god-list':
+      return <Wp14aGodListPanel />;
+    case 'world-map':
+      return <Wp14aWorldMapPanel />;
+    case 'convoy':
+      return <Wp14aConvoyPanel />;
     case 'gm':
       return <GmConsolePanel />;
     case 'shop':

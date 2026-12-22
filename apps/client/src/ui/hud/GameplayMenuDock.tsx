@@ -12,7 +12,9 @@ import { resolveAssetUrl } from '../../net/endpoints';
 import {
   GAMEPLAY_DRAWER_GROUPS,
   GM_MENU_ENTRY,
+  WP14A_DRAWER_ENTRIES,
   type GameplayModalType,
+  type Wp14aDrawerModalType,
 } from './gameplay-menu-data';
 
 export interface GameplayMenuDockProps {
@@ -82,6 +84,11 @@ export function GameplayMenuDock({
       useUiStore.getState().openModal({ type: 'social', initialTab: 'welfare' });
       return;
     }
+    useUiStore.getState().openModal({ type: modal });
+  };
+
+  const handleWp14aClick = (modal: Wp14aDrawerModalType) => {
+    changeOpen(false);
     useUiStore.getState().openModal({ type: modal });
   };
 
@@ -212,6 +219,47 @@ export function GameplayMenuDock({
               </div>
             </section>
           ))}
+
+          <section
+            data-testid="gameplay-group-wp14a"
+            aria-labelledby="gameplay-group-title-wp14a"
+          >
+            <div className="mb-2 flex items-baseline gap-2 px-1">
+              <h3
+                id="gameplay-group-title-wp14a"
+                className="font-display text-[14px] font-semibold tracking-wider text-gold-200"
+              >
+                封神 · 世界 · 押镖
+              </h3>
+              <span className="text-[12px] text-mist-400">神格 · 十六城 · 完整镖局</span>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              {WP14A_DRAWER_ENTRIES.map((entry) => (
+                <button
+                  key={entry.modal}
+                  type="button"
+                  title={`${entry.title}：${entry.description}`}
+                  aria-label={`${entry.title}，${entry.description}`}
+                  data-testid={`more-entry-${entry.modal}`}
+                  onClick={() => handleWp14aClick(entry.modal)}
+                  className={`group flex min-h-[96px] min-w-[64px] flex-col items-center justify-start gap-1.5 rounded-2xl p-1.5 text-center motion-reduce:transition-none ${FOCUS_RING}`}
+                >
+                  <GameplayIcon
+                    fallbackIcon={entry.fallbackIcon}
+                    label={entry.title}
+                    size={72}
+                    tone={entry.tone}
+                    className="group-hover:ring-gold-200/70"
+                  />
+                  <span
+                    className={`block w-full truncate font-display text-[14px] font-semibold leading-tight text-mist-100 ${HUD_LABEL_SHADOW}`}
+                  >
+                    {entry.title}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
         </div>
       </FloatingDrawer>
     </div>

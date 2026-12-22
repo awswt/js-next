@@ -12,6 +12,7 @@ import { createWp8Repositories } from './wp8-repos.js';
 import { createWp9Repositories } from './wp9-hero-systems.schema.js';
 import { createWp10Repositories } from './wp10-equipment-tech.schema.js';
 import { createWp15Repositories } from './wp15-repos.js';
+import { createWp14aRepositories } from './wp14a-repos.js';
 import {
   arenaRankings,
   battleReplays,
@@ -904,6 +905,7 @@ export function createRepositories(exec: DbExecutor) {
     wp9: createWp9Repositories(exec),
     wp10: createWp10Repositories(exec),
     wp15: createWp15Repositories(exec),
+    wp14a: createWp14aRepositories(exec),
   };
 }
 
