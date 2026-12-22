@@ -39,6 +39,7 @@ import {
   type TurnActionFrame,
 } from './types.js';
 import {
+  applyBuff,
   applyBuffLifecycle,
   buildActiveBuff,
   dispelBuffs,
