@@ -149,6 +149,11 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   p9Wp12PatrolSessions = bind(sqliteSchema.p9Wp12PatrolSessions, pgSchema.p9Wp12PatrolSessions);
   p9Wp12FlipState = bind(sqliteSchema.p9Wp12FlipState, pgSchema.p9Wp12FlipState);
   p9Wp12FriendInteractions = bind(sqliteSchema.p9Wp12FriendInteractions, pgSchema.p9Wp12FriendInteractions);
+  p9Wp15Profiles = bind(sqliteSchema.p9Wp15Profiles, pgSchema.p9Wp15Profiles);
+  p9Wp15Duels = bind(sqliteSchema.p9Wp15Duels, pgSchema.p9Wp15Duels);
+  p9Wp15PresetMatches = bind(sqliteSchema.p9Wp15PresetMatches, pgSchema.p9Wp15PresetMatches);
+  p9Wp15StatueWorship = bind(sqliteSchema.p9Wp15StatueWorship, pgSchema.p9Wp15StatueWorship);
+  p9Wp15ReportLinks = bind(sqliteSchema.p9Wp15ReportLinks, pgSchema.p9Wp15ReportLinks);
 }
 
 /**
@@ -289,3 +294,8 @@ export let p9Wp12FriendInteractions: typeof sqliteSchema.p9Wp12FriendInteraction
   sqliteSchema.p9Wp12FriendInteractions,
   pgSchema.p9Wp12FriendInteractions,
 );
+export let p9Wp15Profiles: typeof sqliteSchema.p9Wp15Profiles = bind(sqliteSchema.p9Wp15Profiles, pgSchema.p9Wp15Profiles);
+export let p9Wp15Duels: typeof sqliteSchema.p9Wp15Duels = bind(sqliteSchema.p9Wp15Duels, pgSchema.p9Wp15Duels);
+export let p9Wp15PresetMatches: typeof sqliteSchema.p9Wp15PresetMatches = bind(sqliteSchema.p9Wp15PresetMatches, pgSchema.p9Wp15PresetMatches);
+export let p9Wp15StatueWorship: typeof sqliteSchema.p9Wp15StatueWorship = bind(sqliteSchema.p9Wp15StatueWorship, pgSchema.p9Wp15StatueWorship);
+export let p9Wp15ReportLinks: typeof sqliteSchema.p9Wp15ReportLinks = bind(sqliteSchema.p9Wp15ReportLinks, pgSchema.p9Wp15ReportLinks);

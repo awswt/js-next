@@ -26,6 +26,7 @@ import { questsRoutes } from './quests.js';
 import { shopRoutes } from './shop.js';
 import { wp11PveRoutes } from './wp11-pve.js';
 import { wp12ContentRoutes } from './wp12-content.js';
+import { wp15SocialRoutes } from './wp15-social.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(authRoutes);
@@ -49,6 +50,7 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(questsRoutes);
   await app.register(mailRoutes);
   await app.register(wp11PveRoutes);
+  await app.register(wp15SocialRoutes);
   await app.register(adminApiRoutes);
   await app.register(shopRoutes);
   await app.register(wp12ContentRoutes);

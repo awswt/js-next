@@ -11,6 +11,7 @@ import type {
   GameplayFeatureKey,
   PlayerCheckinResponse,
   ResourceKey,
+  Wp15SocialTab,
 } from '@js/shared';
 import { UI_STORAGE_KEY, readStorageItem, writeStorageItem } from '../net/endpoints';
 
@@ -82,6 +83,7 @@ export type ModalEntry =
   | { id: string; type: 'shop'; initialTab?: ShopModalTab }
   | { id: string; type: 'wp9-hub' }
   | { id: string; type: 'wp12'; initialTab?: Wp12Tab }
+  | { id: string; type: 'wp15-social'; initialTab?: Wp15SocialTab }
   | { id: string; type: 'gm' }
   | { id: string; type: 'soon'; title: string; detail?: string };
 
@@ -113,6 +115,7 @@ export type ModalInput =
   | { type: 'shop'; initialTab?: ShopModalTab }
   | { type: 'wp9-hub' }
   | { type: 'wp12'; initialTab?: Wp12Tab }
+  | { type: 'wp15-social'; initialTab?: Wp15SocialTab }
   | { type: 'more' }
   | { type: 'gm' }
   | { type: 'soon'; title: string; detail?: string };

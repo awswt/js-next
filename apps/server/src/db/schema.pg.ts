@@ -1282,3 +1282,149 @@ export const p9Wp12FriendInteractions = pgTable(
     index('idx_p9_wp12_friend_interactions_host').on(t.hostId, t.createdAt),
   ],
 );
+
+/* -------------------------------------------------------------------------- */
+/* Phase 9.5 WP15: protocol-only social / duels / statues / report sharing    */
+/* -------------------------------------------------------------------------- */
+export const p9Wp15Profiles = pgTable('p9_wp15_profiles', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  duelPermission: text('duel_permission').notNull().default('EVERYONE'),
+  iconId: text('icon_id').notNull().default('2002'),
+  ownedIconIdsJson: text('owned_icon_ids_json').notNull().default('["2000","2002"]'),
+  friendIdsJson: text('friend_ids_json').notNull().default('[]'),
+  guildIdsJson: text('guild_ids_json').notNull().default('[]'),
+  blockedIdsJson: text('blocked_ids_json').notNull().default('[]'),
+  updatedAt: int64('updated_at').notNull(),
+});
+
+export const p9Wp15Duels = pgTable(
+  'p9_wp15_duels',
+  {
+    id: text('id').primaryKey(),
+    challengerId: text('challenger_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    targetId: text('target_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('PENDING'),
+    challengerFormationJson: text('challenger_formation_json').notNull(),
+    targetFormationJson: text('target_formation_json'),
+    firstMoverPreference: text('first_mover_preference').notNull().default('RANDOM'),
+    resolvedFirstMover: text('resolved_first_mover'),
+    seed: int64('seed'),
+    winnerSide: text('winner_side'),
+    reportJson: text('report_json'),
+    challengerReplayId: text('challenger_replay_id'),
+    targetReplayId: text('target_replay_id'),
+    rewardsJson: text('rewards_json').notNull().default('[]'),
+    requestId: text('request_id'),
+    statusReason: text('status_reason'),
+    repostCount: int64('repost_count').notNull().default(0),
+    expiresAt: int64('expires_at').notNull(),
+    createdAt: int64('created_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+    acceptedAt: int64('accepted_at'),
+    finishedAt: int64('finished_at'),
+  },
+  (t) => [
+    uniqueIndex('idx_wp15_duels_challenger_request').on(t.challengerId, t.requestId),
+    index('idx_wp15_duels_challenger_created').on(t.challengerId, t.createdAt),
+    index('idx_wp15_duels_target_created').on(t.targetId, t.createdAt),
+    index('idx_wp15_duels_status_expires').on(t.status, t.expiresAt),
+  ],
+);
+
+export const p9Wp15PresetMatches = pgTable(
+  'p9_wp15_preset_matches',
+  {
+    id: text('id').primaryKey(),
+    inviteCode: text('invite_code').notNull(),
+    hostId: text('host_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    guestId: text('guest_id').references(() => players.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('OPEN'),
+    hostPresetIdsJson: text('host_preset_ids_json').notNull().default('[]'),
+    guestPresetIdsJson: text('guest_preset_ids_json').notNull().default('[]'),
+    hostFormationJson: text('host_formation_json').notNull().default('[]'),
+    guestFormationJson: text('guest_formation_json').notNull().default('[]'),
+    hostDice: int64('host_dice'),
+    guestDice: int64('guest_dice'),
+    firstMover: text('first_mover'),
+    seed: int64('seed'),
+    winnerSide: text('winner_side'),
+    reportJson: text('report_json'),
+    hostReplayId: text('host_replay_id'),
+    guestReplayId: text('guest_replay_id'),
+    hostRewardsJson: text('host_rewards_json').notNull().default('[]'),
+    guestRewardsJson: text('guest_rewards_json').notNull().default('[]'),
+    hostRequestId: text('host_request_id'),
+    guestRequestId: text('guest_request_id'),
+    expiresAt: int64('expires_at').notNull(),
+    createdAt: int64('created_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+    finishedAt: int64('finished_at'),
+  },
+  (t) => [
+    uniqueIndex('idx_wp15_preset_matches_invite_code').on(t.inviteCode),
+    uniqueIndex('idx_wp15_preset_matches_host_request').on(t.hostId, t.hostRequestId),
+    uniqueIndex('idx_wp15_preset_matches_guest_request').on(t.guestId, t.guestRequestId),
+    index('idx_wp15_preset_matches_host_created').on(t.hostId, t.createdAt),
+    index('idx_wp15_preset_matches_guest_created').on(t.guestId, t.createdAt),
+    index('idx_wp15_preset_matches_status_expires').on(t.status, t.expiresAt),
+  ],
+);
+
+export const p9Wp15StatueWorship = pgTable(
+  'p9_wp15_statue_worship',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    cycleKey: text('cycle_key').notNull(),
+    statueId: text('statue_id').notNull(),
+    buildingId: int64('building_id').notNull(),
+    mode: text('mode').notNull(),
+    rewardJson: text('reward_json').notNull(),
+    playerDaySeq: int64('player_day_seq').notNull(),
+    statueCycleSeq: int64('statue_cycle_seq').notNull(),
+    requestId: text('request_id').notNull(),
+    createdAt: int64('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_wp15_worship_player_request').on(t.playerId, t.requestId),
+    uniqueIndex('idx_wp15_worship_player_cycle_seq').on(t.playerId, t.cycleKey, t.playerDaySeq),
+    uniqueIndex('idx_wp15_worship_statue_cycle_seq').on(t.cycleKey, t.statueId, t.statueCycleSeq),
+    index('idx_wp15_worship_player_cycle').on(t.playerId, t.cycleKey),
+    index('idx_wp15_worship_statue_cycle').on(t.cycleKey, t.statueId),
+  ],
+);
+
+export const p9Wp15ReportLinks = pgTable(
+  'p9_wp15_report_links',
+  {
+    id: serial('id').primaryKey(),
+    reportId: text('report_id')
+      .notNull()
+      .references(() => battleReplays.id, { onDelete: 'cascade' }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    favorite: boolean('favorite').notNull().default(false),
+    visibility: text('visibility').notNull().default('PRIVATE'),
+    shareToken: text('share_token'),
+    shareExpiresAt: int64('share_expires_at'),
+    createdAt: int64('created_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_wp15_report_links_report_player').on(t.reportId, t.playerId),
+    uniqueIndex('idx_wp15_report_links_share_token').on(t.shareToken),
+    index('idx_wp15_report_links_player_favorite').on(t.playerId, t.favorite),
+    index('idx_wp15_report_links_visibility_expires').on(t.visibility, t.shareExpiresAt),
+  ],
+);

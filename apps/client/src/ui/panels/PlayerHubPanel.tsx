@@ -641,6 +641,29 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
               ) : null}
             </form>
 
+            <section className="rounded-2xl border border-gold-300/20 bg-ink-950/40 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="flex items-center gap-1.5 text-[13px] font-semibold text-gold-200">
+                    <Shield size={14} aria-hidden="true" />
+                    切磋权限 · 头像切换
+                  </p>
+                  <p className="mt-1 text-[12px] leading-snug text-mist-400">
+                    OptionUI 切磋权限（关闭/仅好友/好友与同盟/所有人）与 IconUI 头像拥有校验。
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="player-hub-wp15-social"
+                  onClick={() => openModal({ type: 'wp15-social', initialTab: 'settings' })}
+                  className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-gold-300/35 bg-gold-300/12 px-3 text-[12px] font-semibold text-gold-100 hover:bg-gold-300/20 ${FOCUS_RING}`}
+                >
+                  <SlidersHorizontal size={14} aria-hidden="true" />
+                  打开设置
+                </button>
+              </div>
+            </section>
+
             <button
               type="button"
               onClick={handleLogout}

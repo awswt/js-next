@@ -128,6 +128,7 @@ function QuestList({
 export function WelfarePanel() {
   const closeModal = useUiStore((state) => state.closeModal);
   const pushToast = useUiStore((state) => state.pushToast);
+  const openModal = useUiStore((state) => state.openModal);
   const snapshot = usePlayerStore((state) => state.snapshot);
   const applySnapshot = usePlayerStore((state) => state.applySnapshot);
   const checkin = usePlayerStore((state) => state.checkin);
@@ -422,6 +423,31 @@ export function WelfarePanel() {
           <span className="text-[12px] text-gold-100">
             {totalClaimable > 0 ? `${totalClaimable} 项可领` : '今日福利已查看'}
           </span>
+        }
+        actions={
+          <>
+            <SealButton
+              variant="secondary"
+              onClick={() => openModal({ type: 'wp15-social', initialTab: 'duel' })}
+              className="min-w-[96px] px-3"
+            >
+              好友切磋
+            </SealButton>
+            <SealButton
+              variant="secondary"
+              onClick={() => openModal({ type: 'wp15-social', initialTab: 'statues' })}
+              className="min-w-[96px] px-3"
+            >
+              雕像膜拜
+            </SealButton>
+            <SealButton
+              variant="secondary"
+              onClick={() => openModal({ type: 'wp15-social', initialTab: 'reports' })}
+              className="min-w-[96px] px-3"
+            >
+              战报收藏
+            </SealButton>
+          </>
         }
         className="[&_button]:min-h-[44px]"
       >
