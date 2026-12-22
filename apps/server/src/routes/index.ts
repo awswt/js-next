@@ -29,10 +29,12 @@ import { wp11PveRoutes } from './wp11-pve.js';
 import { wp12ContentRoutes } from './wp12-content.js';
 import { wp15SocialRoutes } from './wp15-social.js';
 import { wp14aGodListWorldRoutes } from './wp14a-godlist-world.js';
+import { wp14bSocialEventsRoutes } from './wp14b-social-events.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(authRoutes);
   await app.register(playerRoutes);
+  await app.register(wp14bSocialEventsRoutes);
   await app.register(capitalRoutes);
   await app.register(heroRoutes);
   await app.register(heroesGrowthRoutes);

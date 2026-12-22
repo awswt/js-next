@@ -10,6 +10,7 @@ import {
   Sparkles,
   Target,
   Trophy,
+  UsersRound,
 } from 'lucide-react';
 import type {
   ActivityResponse,
@@ -453,6 +454,17 @@ export function WelfarePanel() {
               initialTab="guild"
               testId="open-wp13-social"
             />
+            <button
+              type="button"
+              data-testid="welfare-open-wp14b"
+              onClick={() =>
+                useUiStore.getState().openModal({ type: 'wp14b-social', initialTab: 'events' })
+              }
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full border border-gold-300/40 bg-gold-300/10 px-3 text-[12px] font-semibold text-gold-100 hover:border-gold-200/80 hover:bg-gold-300/15"
+            >
+              <UsersRound size={15} aria-hidden="true" />
+              社交活动
+            </button>
           </>
         }
         className="[&_button]:min-h-[44px]"

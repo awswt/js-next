@@ -183,6 +183,15 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   wp14aConvoyClaims = bind(sqliteSchema.wp14aConvoyClaims, pgSchema.wp14aConvoyClaims);
   wp14aConvoyRankClaims = bind(sqliteSchema.wp14aConvoyRankClaims, pgSchema.wp14aConvoyRankClaims);
   wp14aBattleReports = bind(sqliteSchema.wp14aBattleReports, pgSchema.wp14aBattleReports);
+  p9Wp14bSocialProfiles = bind(sqliteSchema.p9Wp14bSocialProfiles, pgSchema.p9Wp14bSocialProfiles);
+  p9Wp14bFriendLinks = bind(sqliteSchema.p9Wp14bFriendLinks, pgSchema.p9Wp14bFriendLinks);
+  p9Wp14bFriendDailyActions = bind(sqliteSchema.p9Wp14bFriendDailyActions, pgSchema.p9Wp14bFriendDailyActions);
+  p9Wp14bFlowerGifts = bind(sqliteSchema.p9Wp14bFlowerGifts, pgSchema.p9Wp14bFlowerGifts);
+  p9Wp14bChatMessages = bind(sqliteSchema.p9Wp14bChatMessages, pgSchema.p9Wp14bChatMessages);
+  p9Wp14bChatReports = bind(sqliteSchema.p9Wp14bChatReports, pgSchema.p9Wp14bChatReports);
+  p9Wp14bEventClaims = bind(sqliteSchema.p9Wp14bEventClaims, pgSchema.p9Wp14bEventClaims);
+  p9Wp14bRewardLedger = bind(sqliteSchema.p9Wp14bRewardLedger, pgSchema.p9Wp14bRewardLedger);
+  p9Wp14bRankMails = bind(sqliteSchema.p9Wp14bRankMails, pgSchema.p9Wp14bRankMails);
 }
 
 /**
@@ -354,3 +363,12 @@ export let wp14aConvoyState: typeof sqliteSchema.wp14aConvoyState = bind(sqliteS
 export let wp14aConvoyClaims: typeof sqliteSchema.wp14aConvoyClaims = bind(sqliteSchema.wp14aConvoyClaims, pgSchema.wp14aConvoyClaims);
 export let wp14aConvoyRankClaims: typeof sqliteSchema.wp14aConvoyRankClaims = bind(sqliteSchema.wp14aConvoyRankClaims, pgSchema.wp14aConvoyRankClaims);
 export let wp14aBattleReports: typeof sqliteSchema.wp14aBattleReports = bind(sqliteSchema.wp14aBattleReports, pgSchema.wp14aBattleReports);
+export let p9Wp14bSocialProfiles: typeof sqliteSchema.p9Wp14bSocialProfiles = bind(sqliteSchema.p9Wp14bSocialProfiles, pgSchema.p9Wp14bSocialProfiles);
+export let p9Wp14bFriendLinks: typeof sqliteSchema.p9Wp14bFriendLinks = bind(sqliteSchema.p9Wp14bFriendLinks, pgSchema.p9Wp14bFriendLinks);
+export let p9Wp14bFriendDailyActions: typeof sqliteSchema.p9Wp14bFriendDailyActions = bind(sqliteSchema.p9Wp14bFriendDailyActions, pgSchema.p9Wp14bFriendDailyActions);
+export let p9Wp14bFlowerGifts: typeof sqliteSchema.p9Wp14bFlowerGifts = bind(sqliteSchema.p9Wp14bFlowerGifts, pgSchema.p9Wp14bFlowerGifts);
+export let p9Wp14bChatMessages: typeof sqliteSchema.p9Wp14bChatMessages = bind(sqliteSchema.p9Wp14bChatMessages, pgSchema.p9Wp14bChatMessages);
+export let p9Wp14bChatReports: typeof sqliteSchema.p9Wp14bChatReports = bind(sqliteSchema.p9Wp14bChatReports, pgSchema.p9Wp14bChatReports);
+export let p9Wp14bEventClaims: typeof sqliteSchema.p9Wp14bEventClaims = bind(sqliteSchema.p9Wp14bEventClaims, pgSchema.p9Wp14bEventClaims);
+export let p9Wp14bRewardLedger: typeof sqliteSchema.p9Wp14bRewardLedger = bind(sqliteSchema.p9Wp14bRewardLedger, pgSchema.p9Wp14bRewardLedger);
+export let p9Wp14bRankMails: typeof sqliteSchema.p9Wp14bRankMails = bind(sqliteSchema.p9Wp14bRankMails, pgSchema.p9Wp14bRankMails);

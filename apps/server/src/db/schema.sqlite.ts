@@ -2068,3 +2068,194 @@ export type Wp14aConvoyStateRow = typeof wp14aConvoyState.$inferSelect;
 export type Wp14aConvoyClaimRow = typeof wp14aConvoyClaims.$inferSelect;
 export type Wp14aConvoyRankClaimRow = typeof wp14aConvoyRankClaims.$inferSelect;
 export type Wp14aBattleReportRow = typeof wp14aBattleReports.$inferSelect;
+
+/* -------------------------------------------------------------------------- */
+/* Phase 9 WP14B: social, chat, event ledger and settlement                    */
+/* -------------------------------------------------------------------------- */
+
+export const p9Wp14bSocialProfiles = sqliteTable('p9_wp14b_social_profiles', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  reputation: integer('reputation').notNull().default(0),
+  friendExp: integer('friend_exp').notNull().default(0),
+  friendLotteryLevel: integer('friend_lottery_level').notNull().default(1),
+  friendChestLevel: integer('friend_chest_level').notNull().default(1),
+  totalCheckins: integer('total_checkins').notNull().default(0),
+  onlineSecondsToday: integer('online_seconds_today').notNull().default(0),
+  onlineDateKey: text('online_date_key').notNull().default(''),
+  lastOnlineAt: integer('last_online_at').notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const p9Wp14bFriendLinks = sqliteTable(
+  'p9_wp14b_friend_links',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    targetId: text('target_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp14b_friend_links_unique').on(t.playerId, t.targetId, t.kind),
+    index('idx_p9_wp14b_friend_links_target').on(t.targetId, t.kind),
+  ],
+);
+
+export const p9Wp14bFriendDailyActions = sqliteTable(
+  'p9_wp14b_friend_daily_actions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    targetId: text('target_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    periodKey: text('period_key').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp14b_friend_daily_unique').on(t.playerId, t.targetId, t.kind, t.periodKey),
+    index('idx_p9_wp14b_friend_daily_player').on(t.playerId, t.periodKey),
+  ],
+);
+
+export const p9Wp14bFlowerGifts = sqliteTable(
+  'p9_wp14b_flower_gifts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    senderId: text('sender_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    targetId: text('target_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    count: integer('count').notNull(),
+    reputation: integer('reputation').notNull(),
+    friendship: integer('friendship').notNull(),
+    periodKey: text('period_key').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_p9_wp14b_flower_sender').on(t.senderId, t.createdAt),
+    index('idx_p9_wp14b_flower_target').on(t.targetId, t.createdAt),
+    index('idx_p9_wp14b_flower_period').on(t.senderId, t.periodKey),
+  ],
+);
+
+export const p9Wp14bChatMessages = sqliteTable(
+  'p9_wp14b_chat_messages',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    channel: text('channel').notNull(),
+    senderId: text('sender_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    senderName: text('sender_name').notNull(),
+    targetId: text('target_id').references(() => players.id, { onDelete: 'cascade' }),
+    content: text('content').notNull(),
+    emoteIdsJson: text('emote_ids_json').notNull().default('[]'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_p9_wp14b_chat_channel_created').on(t.channel, t.createdAt),
+    index('idx_p9_wp14b_chat_sender_created').on(t.senderId, t.createdAt),
+    index('idx_p9_wp14b_chat_target_created').on(t.targetId, t.createdAt),
+  ],
+);
+
+export const p9Wp14bChatReports = sqliteTable(
+  'p9_wp14b_chat_reports',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    reporterId: text('reporter_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    targetId: text('target_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    messageId: integer('message_id'),
+    reason: text('reason').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('idx_p9_wp14b_chat_reports_target').on(t.targetId, t.createdAt)],
+);
+
+export const p9Wp14bEventClaims = sqliteTable(
+  'p9_wp14b_event_claims',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    eventKey: text('event_key').notNull(),
+    periodKey: text('period_key').notNull(),
+    slotKey: text('slot_key').notNull(),
+    sourceTable: text('source_table').notNull(),
+    rawRewardsJson: text('raw_rewards_json').notNull(),
+    appliedRewardsJson: text('applied_rewards_json').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp14b_event_claims_unique').on(t.playerId, t.eventKey, t.periodKey, t.slotKey),
+    index('idx_p9_wp14b_event_claims_player').on(t.playerId, t.eventKey),
+  ],
+);
+
+export const p9Wp14bRewardLedger = sqliteTable(
+  'p9_wp14b_reward_ledger',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    claimKey: text('claim_key').notNull(),
+    sourceKey: text('source_key').notNull(),
+    rawRewardsJson: text('raw_rewards_json').notNull(),
+    appliedRewardsJson: text('applied_rewards_json').notNull(),
+    reputationDelta: integer('reputation_delta').notNull().default(0),
+    friendExpDelta: integer('friend_exp_delta').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp14b_reward_ledger_unique').on(t.playerId, t.claimKey),
+    index('idx_p9_wp14b_reward_ledger_source').on(t.playerId, t.sourceKey),
+  ],
+);
+
+export const p9Wp14bRankMails = sqliteTable(
+  'p9_wp14b_rank_mails',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    dateKey: text('date_key').notNull(),
+    rankingType: integer('ranking_type').notNull(),
+    rank: integer('rank').notNull(),
+    award: integer('award').notNull(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    isRead: integer('is_read', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp14b_rank_mails_unique').on(t.playerId, t.dateKey, t.rankingType),
+    index('idx_p9_wp14b_rank_mails_player').on(t.playerId, t.createdAt),
+  ],
+);
+
+export type P9Wp14bSocialProfileRow = typeof p9Wp14bSocialProfiles.$inferSelect;
+export type P9Wp14bFriendLinkRow = typeof p9Wp14bFriendLinks.$inferSelect;
+export type P9Wp14bChatMessageRow = typeof p9Wp14bChatMessages.$inferSelect;
+export type P9Wp14bEventClaimRow = typeof p9Wp14bEventClaims.$inferSelect;
+export type P9Wp14bRankMailRow = typeof p9Wp14bRankMails.$inferSelect;
