@@ -6,6 +6,7 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DbExecutor } from './client.js';
 import { createPhase5Repositories } from './phase5-repos.js';
 import { createP7Repositories } from './p7-artifact-gem.schema.js';
+import { createWp8Repositories } from './wp8-repos.js';
 import {
   arenaRankings,
   battleReplays,
@@ -610,6 +611,7 @@ export function createRepositories(exec: DbExecutor) {
     mainHero: mainHeroRepo,
     p5: createPhase5Repositories(exec),
     p7ArtifactGem: createP7Repositories(exec),
+    wp8: createWp8Repositories(exec),
   };
 }
 

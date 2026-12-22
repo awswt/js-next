@@ -1,0 +1,1206 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  RefreshCw,
+  ScrollText,
+  Sparkles,
+  Star,
+  Swords,
+} from 'lucide-react';
+import type {
+  Wp8ActionResponse,
+  Wp8GeneralBookResponse,
+  Wp8GeneralUpgradePageResponse,
+  Wp8ProgressionState,
+} from '@js/shared';
+import { wp8ProgressionApi } from '../../../net/wp8-progression-api';
+import { usePlayerStore } from '../../../stores/player-store';
+import { useUiStore } from '../../../stores/ui-store';
+import { SealButton, StatLine } from '../../kit';
+import { FOCUS_RING } from '../../lib/styles';
+
+type Wp8View =
+  | 'general-book'
+  | 'general-star'
+  | 'shengjie'
+  | 'divine'
+  | 'book-copy'
+  | 'general-upgrades';
+
+const VIEWS: ReadonlyArray<{ key: Wp8View; label: string; icon: typeof BookOpen }> = [
+  { key: 'general-book', label: '神将录', icon: BookOpen },
+  { key: 'general-star', label: '将星挑战', icon: Swords },
+  { key: 'shengjie', label: '名将升阶', icon: Layers },
+  { key: 'divine', label: '神将星图', icon: Sparkles },
+  { key: 'book-copy', label: '残卷抄录', icon: ScrollText },
+  { key: 'general-upgrades', label: '将星录', icon: Star },
+];
+
+const SUB_TAB =
+  `inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-transparent px-3 text-[13px] font-semibold text-mist-300 transition-colors hover:bg-white/6 hover:text-mist-100 ${FOCUS_RING}`;
+const SUB_TAB_ACTIVE =
+  'border-gold-300/55 bg-ink-900/75 text-gold-100';
+const CARD =
+  'rounded-xl border border-gold-300/20 bg-ink-950/58 p-3 shadow-[0_12px_30px_rgba(0,0,0,0.18)]';
+const MINI_BTN =
+  `inline-flex min-h-[44px] items-center justify-center rounded-full border border-gold-300/30 bg-ink-900/60 px-3 text-[12px] font-semibold text-gold-100 transition-colors hover:border-gold-200/70 hover:bg-ink-800/80 disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS_RING}`;
+const NUMBER_INPUT =
+  `min-h-[44px] w-full rounded-xl border border-gold-300/25 bg-ink-950/70 px-3 text-[13px] text-mist-100 outline-none placeholder:text-mist-400 focus:border-gold-200/70`;
+
+function bonusText(bonus: { stat: string; value: number; unit: 'flat' | 'pct' }): string {
+  return bonus.unit === 'pct'
+    ? `${bonus.stat} +${(bonus.value * 100).toFixed(2)}%`
+    : `${bonus.stat} +${Number.isInteger(bonus.value) ? bonus.value : bonus.value.toFixed(2)}`;
+}
+
+function resultNumber(result: Record<string, unknown>, key: string): number | null {
+  const value = result[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function resultBoolean(result: Record<string, unknown>, key: string): boolean | null {
+  const value = result[key];
+  return typeof value === 'boolean' ? value : null;
+}
+
+function parseTreeNumber(treeId: string): number {
+  const match = /(\d+)$/.exec(treeId);
+  return match ? Number(match[1]) : 0;
+}
+
+export function Wp8ProgressionPanel() {
+  const [state, setState] = useState<Wp8ProgressionState | null>(null);
+  const [books, setBooks] = useState<Wp8GeneralBookResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [view, setView] = useState<Wp8View>('general-star');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [bookPage, setBookPage] = useState(1);
+  const [cardPage, setCardPage] = useState(1);
+  const [selectedTreeId, setSelectedTreeId] = useState('divine_tree_1');
+  const [upgradePageNo, setUpgradePageNo] = useState(1);
+  const [upgradeFilter, setUpgradeFilter] = useState('');
+  const [upgradeFilterDraft, setUpgradeFilterDraft] = useState('');
+  const [upgradePage, setUpgradePage] = useState<Wp8GeneralUpgradePageResponse | null>(null);
+  const [upgradeReload, setUpgradeReload] = useState(0);
+  const [injectGeneralId, setInjectGeneralId] = useState('77');
+  const [injectExp, setInjectExp] = useState('1000');
+  const [lastBattle, setLastBattle] = useState<{ won: boolean; rounds: number } | null>(null);
+
+  const loadAll = async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const [nextState, nextBooks] = await Promise.all([
+        wp8ProgressionApi.getState(),
+        wp8ProgressionApi.getGeneralBook(),
+      ]);
+      setState(nextState);
+      setBooks(nextBooks);
+      const firstTree = nextState.divineGeneral.trees[0]?.id;
+      if (firstTree) setSelectedTreeId((current) => current || firstTree);
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadAll();
+  }, []);
+
+  useEffect(() => {
+    if (view !== 'general-upgrades') return;
+    let cancelled = false;
+    void wp8ProgressionApi
+      .getGeneralUpgradePage(upgradePageNo, 20, upgradeFilter || undefined)
+      .then((page) => {
+        if (!cancelled) setUpgradePage(page);
+      })
+      .catch(() => {
+        if (!cancelled) setUpgradePage(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [view, upgradePageNo, upgradeFilter, upgradeReload]);
+
+  const perform = async (
+    key: string,
+    task: () => Promise<Wp8ActionResponse>,
+    successTitle: string,
+    describe: (response: Wp8ActionResponse) => string,
+  ): Promise<Wp8ActionResponse | null> => {
+    if (busy) return null;
+    setBusy(key);
+    try {
+      const response = await task();
+      setState(response.state);
+      void usePlayerStore.getState().fetchState({ silent: true });
+      useUiStore.getState().pushToast({
+        tone: 'reward',
+        title: successTitle,
+        message: describe(response),
+      });
+      return response;
+    } catch {
+      return null;
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const refreshBookList = async () => {
+    setBooks(await wp8ProgressionApi.getGeneralBook());
+  };
+
+  const currentTree = useMemo(() => {
+    if (!state) return null;
+    return (
+      state.divineGeneral.trees.find((tree) => tree.id === selectedTreeId) ??
+      state.divineGeneral.trees[0] ??
+      null
+    );
+  }, [state, selectedTreeId]);
+
+  if (loading) {
+    return (
+      <div
+        data-testid="wp8-progression-panel"
+        className="flex h-full min-h-[240px] items-center justify-center text-[14px] text-mist-300"
+      >
+        正在同步将星录、神将录与名将库存…
+      </div>
+    );
+  }
+
+  if (error || !state) {
+    return (
+      <div
+        data-testid="wp8-progression-panel"
+        className="flex h-full min-h-[240px] flex-col items-center justify-center gap-3 text-center"
+      >
+        <p className="text-[14px] text-cinnabar-400">深度养成数据加载失败</p>
+        <SealButton variant="secondary" onClick={() => void loadAll()}>
+          重新加载
+        </SealButton>
+      </div>
+    );
+  }
+
+  const globalBusy = busy !== null;
+  const bookItems = books?.items ?? [];
+  const bookPageSize = 12;
+  const bookTotalPages = Math.max(1, Math.ceil(bookItems.length / bookPageSize));
+  const pagedBooks = bookItems.slice((bookPage - 1) * bookPageSize, bookPage * bookPageSize);
+  const upgradeRecordByGeneral = new Map(
+    state.generalUpgrades.records.map((record) => [record.generalId, record]),
+  );
+  const cardPageSize = 12;
+  const cardTotalPages = Math.max(1, Math.ceil(state.shengjie.cards.length / cardPageSize));
+  const pagedCards = state.shengjie.cards.slice(
+    (cardPage - 1) * cardPageSize,
+    cardPage * cardPageSize,
+  );
+
+  return (
+    <div
+      data-testid="wp8-progression-panel"
+      className="flex h-full min-h-0 flex-col overflow-hidden px-3 pb-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+        <div>
+          <h3 className="font-display text-[18px] font-semibold text-gold-100">
+            深度养成 · 将星录与神将共修
+          </h3>
+          <p className="text-[12px] text-mist-300">
+            主公 Lv.{state.player.level} · 战力 {Math.round(state.player.combatPower).toLocaleString()}{' '}
+            · 铜钱 {Math.round(state.player.copper).toLocaleString()} · 元宝{' '}
+            {Math.round(state.player.gold).toLocaleString()} · 将魂{' '}
+            {Math.round(state.player.spirit).toLocaleString()}
+          </p>
+        </div>
+        <SealButton
+          variant="ghost"
+          className="min-h-[44px]"
+          loading={busy === 'reload'}
+          onClick={() => void loadAll()}
+        >
+          <RefreshCw size={15} aria-hidden="true" />
+          同步状态
+        </SealButton>
+      </div>
+
+      <nav
+        aria-label="WP8 深度养成子页签"
+        className="mb-2 flex shrink-0 items-center gap-1 overflow-x-auto pb-1 scrollbar-none"
+      >
+        {VIEWS.map((item) => {
+          const Icon = item.icon;
+          const active = view === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              data-testid={`wp8-tab-${item.key}`}
+              aria-current={active ? 'page' : undefined}
+              onClick={() => setView(item.key)}
+              className={`${SUB_TAB} ${active ? SUB_TAB_ACTIVE : ''}`}
+            >
+              <Icon size={15} aria-hidden="true" />
+              {item.label}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto pr-1">
+        {view === 'general-book' ? (
+          <div data-testid="wp8-general-book" className="space-y-3">
+            <div className={CARD}>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="font-display text-[16px] font-semibold text-gold-100">
+                    神将录图鉴 · {books?.summary.owned ?? state.generalBook.ownedCount}/{books?.summary.total ?? 83}
+                  </h4>
+                  <p className="text-[12px] text-mist-300">
+                    已达 Lv.200 的条目可收录并激活图鉴加成；上阵切换会替换同槽位条目。
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="神将录上一页"
+                    disabled={bookPage <= 1}
+                    onClick={() => setBookPage((page) => Math.max(1, page - 1))}
+                    className={MINI_BTN}
+                  >
+                    <ChevronLeft size={16} aria-hidden="true" />
+                  </button>
+                  <span className="text-[12px] tabular-nums text-mist-300">
+                    {bookPage}/{bookTotalPages}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="神将录下一页"
+                    disabled={bookPage >= bookTotalPages}
+                    onClick={() => setBookPage((page) => Math.min(bookTotalPages, page + 1))}
+                    className={MINI_BTN}
+                  >
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {pagedBooks.map((item) => (
+                  <article key={item.id} className="rounded-lg border border-gold-300/15 bg-ink-900/45 p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-semibold text-mist-100">
+                          神将录 #{item.origId}
+                        </div>
+                        <div className="text-[12px] text-mist-300">
+                          {item.bonusLabel} · Lv.{item.unlockLevel} · {item.generalLimit} 将
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-1 text-[12px] ${
+                          item.owned ? 'bg-jade-500/15 text-jade-300' : 'bg-ink-800 text-mist-300'
+                        }`}
+                      >
+                        {item.owned ? (item.deployedSlot === null ? '已收录' : `槽 ${item.deployedSlot}`) : '未收录'}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {!item.owned ? (
+                        <button
+                          type="button"
+                          disabled={globalBusy}
+                          className={MINI_BTN}
+                          onClick={() =>
+                            void perform(
+                              `book-acquire-${item.id}`,
+                              () => wp8ProgressionApi.acquireBook(item.id),
+                              `收录神将录 #${item.origId}`,
+                              () => item.bonusLabel,
+                            ).then(async (response) => {
+                              if (response) {
+                                await refreshBookList();
+                                setState(response.state);
+                              }
+                            })
+                          }
+                        >
+                          收录图鉴
+                        </button>
+                      ) : (
+                        <>
+                          {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((slot) => (
+                            <button
+                              key={slot}
+                              type="button"
+                              disabled={globalBusy}
+                              className={MINI_BTN}
+                              onClick={() =>
+                                void perform(
+                                  `book-deploy-${item.id}-${slot}`,
+                                  () => wp8ProgressionApi.deployBook(item.id, slot),
+                                  `神将录 #${item.origId} 上阵`,
+                                  () => `已部署至槽位 ${slot}`,
+                                ).then(async (response) => {
+                                  if (response) {
+                                    await refreshBookList();
+                                    setState(response.state);
+                                  }
+                                })
+                              }
+                            >
+                              槽{slot}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            disabled={globalBusy}
+                            className={MINI_BTN}
+                            onClick={() =>
+                              void perform(
+                                `book-remove-${item.id}`,
+                                () => wp8ProgressionApi.deployBook(item.id, null),
+                                `神将录 #${item.origId} 卸下`,
+                                () => '已卸下图鉴阵容',
+                              ).then(async (response) => {
+                                if (response) {
+                                  await refreshBookList();
+                                  setState(response.state);
+                                }
+                              })
+                            }
+                          >
+                            卸下
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {view === 'general-star' ? (
+          <div data-testid="wp8-general-star" className="grid gap-3 xl:grid-cols-[1.15fr_0.85fr]">
+            <section className={CARD}>
+              <h4 className="font-display text-[16px] font-semibold text-gold-100">
+                将星挑战 · 10 回合抢将战
+              </h4>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <StatLine label="将星等级" value={`Lv.${state.generalStar.level}`} />
+                <StatLine label="将星经验" value={state.generalStar.exp} />
+                <StatLine
+                  label="今日挑战"
+                  value={`${state.generalStar.dailyUsed}/${state.generalStar.dailyLimit}`}
+                />
+                <StatLine
+                  label="突破概率"
+                  value={`${state.generalStar.breakthroughChancePct}%`}
+                />
+                <StatLine label="行动回合上限" value={`${state.generalStar.maxRound} 回合`} />
+                <StatLine
+                  label="免费复活"
+                  value={`${state.generalStar.reviveFreeLimit - state.generalStar.reviveFreeUsed}/${state.generalStar.reviveFreeLimit}`}
+                />
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <SealButton
+                  variant="secondary"
+                  loading={busy === 'star-refresh'}
+                  disabled={globalBusy}
+                  onClick={() =>
+                    void perform(
+                      'star-refresh',
+                      () => wp8ProgressionApi.refreshGeneralStar(),
+                      '将星池已刷新',
+                      (response) => `本次消耗 ${JSON.stringify(response.result.cost)}`,
+                    )
+                  }
+                >
+                  <RefreshCw size={15} aria-hidden="true" />
+                  刷新将星池
+                </SealButton>
+                <SealButton
+                  loading={busy === 'star-challenge'}
+                  disabled={globalBusy}
+                  onClick={() =>
+                    void perform(
+                      'star-challenge',
+                      () => wp8ProgressionApi.challengeGeneralStar(),
+                      '将星挑战结算',
+                      (response) => {
+                        const won = resultBoolean(response.result, 'won');
+                        const rounds = resultNumber(response.result, 'rounds') ?? 0;
+                        setLastBattle({ won: Boolean(won), rounds });
+                        return `已通过 ${rounds} 回合的真实战报结算`;
+                      },
+                    )
+                  }
+                >
+                  <Swords size={15} aria-hidden="true" />
+                  发起 10 回合挑战
+                </SealButton>
+                {state.generalStar.activeChallenge ? (
+                  <SealButton
+                    variant="secondary"
+                    loading={busy === 'star-revive'}
+                    disabled={globalBusy}
+                    onClick={() =>
+                      void perform(
+                        'star-revive',
+                        () =>
+                          wp8ProgressionApi.reviveGeneralStar(
+                            state.generalStar.activeChallenge?.id,
+                          ),
+                        '将星挑战复活',
+                        (response) => {
+                          const won = resultBoolean(response.result, 'won');
+                          const rounds = resultNumber(response.result, 'rounds') ?? 0;
+                          setLastBattle({ won: Boolean(won), rounds });
+                          const free = resultBoolean(response.result, 'free');
+                          return free ? '本次免费复活' : '已消耗元宝复活';
+                        },
+                      )
+                    }
+                  >
+                    复活继续（{state.generalStar.reviveGoldCost} 元宝兜底）
+                  </SealButton>
+                ) : null}
+              </div>
+              {state.generalStar.activeChallenge ? (
+                <p className="mt-2 text-[12px] text-amber-200">
+                  未结算挑战 {state.generalStar.activeChallenge.id} · 第{' '}
+                  {state.generalStar.activeChallenge.round} 轮 · 已复活{' '}
+                  {state.generalStar.activeChallenge.usedRevives} 次
+                </p>
+              ) : null}
+              {lastBattle ? (
+                <p className={`mt-2 text-[12px] ${lastBattle.won ? 'text-jade-300' : 'text-cinnabar-400'}`}>
+                  最近战报：{lastBattle.won ? '胜利' : '失败'} · {lastBattle.rounds} 回合
+                </p>
+              ) : null}
+            </section>
+            <section className={CARD}>
+              <h4 className="mb-2 font-display text-[16px] font-semibold text-gold-100">
+                抢将池 · 选择出战将
+              </h4>
+              {state.generalStar.pool.length === 0 ? (
+                <p className="text-[13px] text-mist-300">将星池为空，请先点击「刷新将星池」。</p>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {state.generalStar.pool.map((entry) => {
+                    const active = state.generalStar.selectedPoolId === entry.id;
+                    return (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        disabled={globalBusy}
+                        onClick={() =>
+                          void perform(
+                            `star-select-${entry.id}`,
+                            () => wp8ProgressionApi.selectGeneralStar(entry.id),
+                            '已选定将星候选',
+                            () => `${entry.name} · ${entry.heroClass}`,
+                          )
+                        }
+                        className={`min-h-[64px] rounded-xl border p-3 text-left transition-colors ${FOCUS_RING} ${
+                          active
+                            ? 'border-gold-200/80 bg-gold-300/12 text-gold-100'
+                            : 'border-gold-300/15 bg-ink-900/45 text-mist-100 hover:border-gold-300/45'
+                        }`}
+                      >
+                        <div className="text-[13px] font-semibold">{entry.name}</div>
+                        <div className="text-[12px] text-mist-300">
+                          {entry.heroClass} · 职阶 {entry.classId} · 模板 {entry.sourceTemplateId}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
+        ) : null}
+
+        {view === 'shengjie' ? (
+          <div data-testid="wp8-shengjie" className="space-y-3">
+            <section className={CARD}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="font-display text-[16px] font-semibold text-gold-100">
+                    名将录·升阶抽卡与卡库
+                  </h4>
+                  <p className="text-[12px] text-mist-300">
+                    免费剩余 {state.shengjie.freeDrawsRemaining} · 铜钱剩余{' '}
+                    {state.shengjie.moneyDrawsRemaining}（{state.shengjie.moneyCost}）· 元宝剩余{' '}
+                    {state.shengjie.goldDrawsRemaining}（{state.shengjie.goldCost}）
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <SealButton
+                    variant="secondary"
+                    loading={busy === 'sj-free'}
+                    disabled={globalBusy || state.shengjie.freeDrawsRemaining <= 0}
+                    onClick={() =>
+                      void perform(
+                        'sj-free',
+                        () => wp8ProgressionApi.drawShengjie('free'),
+                        '免费升阶抽卡',
+                        (response) => {
+                          const card = response.result.card as { templateId?: string } | undefined;
+                          return card?.templateId ?? '已获得新卡牌';
+                        },
+                      )
+                    }
+                  >
+                    免费抽卡
+                  </SealButton>
+                  <SealButton
+                    variant="secondary"
+                    loading={busy === 'sj-money'}
+                    disabled={globalBusy || state.shengjie.moneyDrawsRemaining <= 0}
+                    onClick={() =>
+                      void perform(
+                        'sj-money',
+                        () => wp8ProgressionApi.drawShengjie('money'),
+                        '铜钱升阶抽卡',
+                        (response) => {
+                          const card = response.result.card as { templateId?: string } | undefined;
+                          return card?.templateId ?? '已获得新卡牌';
+                        },
+                      )
+                    }
+                  >
+                    铜钱抽卡
+                  </SealButton>
+                  <SealButton
+                    loading={busy === 'sj-gold'}
+                    disabled={globalBusy || state.shengjie.goldDrawsRemaining <= 0}
+                    onClick={() =>
+                      void perform(
+                        'sj-gold',
+                        () => wp8ProgressionApi.drawShengjie('gold'),
+                        '元宝升阶抽卡',
+                        (response) => {
+                          const card = response.result.card as { templateId?: string } | undefined;
+                          return card?.templateId ?? '已获得新卡牌';
+                        },
+                      )
+                    }
+                  >
+                    元宝抽卡
+                  </SealButton>
+                </div>
+              </div>
+              <div className="mt-2 grid gap-1 sm:grid-cols-3">
+                {state.shengjie.resonances
+                  .filter((item) => item.active)
+                  .slice(0, 6)
+                  .map((item) => (
+                    <StatLine
+                      key={item.id}
+                      label={`共鸣 ${item.shengjieLevel} 阶（${item.needCount} 卡）`}
+                      value={`${item.statType} +${item.bonusValue}`}
+                    />
+                  ))}
+              </div>
+            </section>
+            <section className={CARD}>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-display text-[16px] font-semibold text-gold-100">
+                  卡牌实例 · {state.shengjie.totalCards} 张
+                </h4>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="名将卡牌上一页"
+                    disabled={cardPage <= 1}
+                    onClick={() => setCardPage((page) => Math.max(1, page - 1))}
+                    className={MINI_BTN}
+                  >
+                    <ChevronLeft size={16} aria-hidden="true" />
+                  </button>
+                  <span className="text-[12px] tabular-nums text-mist-300">
+                    {cardPage}/{cardTotalPages}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="名将卡牌下一页"
+                    disabled={cardPage >= cardTotalPages}
+                    onClick={() => setCardPage((page) => Math.min(cardTotalPages, page + 1))}
+                    className={MINI_BTN}
+                  >
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+              {state.shengjie.cards.length === 0 ? (
+                <p className="text-[13px] text-mist-300">尚未抽到升阶卡牌。</p>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {pagedCards.map((card) => (
+                    <article key={card.id} className="rounded-lg border border-gold-300/15 bg-ink-900/45 p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate text-[13px] font-semibold text-mist-100">
+                            {card.templateId}
+                          </div>
+                          <div className="text-[12px] text-mist-300">
+                            {card.cardRank} 阶 · 进度 {card.upgradeId}/{card.maxUpgradeId}
+                          </div>
+                        </div>
+                        <span className="rounded-full bg-ink-800 px-2 py-1 text-[12px] text-gold-200">
+                          {card.source}
+                        </span>
+                      </div>
+                      <div className="mt-1 min-h-[18px] text-[12px] text-jade-300">
+                        {card.bonuses.slice(0, 2).map(bonusText).join(' · ') || '基础卡牌'}
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          disabled={globalBusy}
+                          className={MINI_BTN}
+                          onClick={() =>
+                            void perform(
+                              `sj-up-${card.id}`,
+                              () => wp8ProgressionApi.upgradeShengjie(card.id),
+                              '名将卡升阶',
+                              () => '已消耗同名卡完成单步升阶',
+                            )
+                          }
+                        >
+                          单步升阶
+                        </button>
+                        <button
+                          type="button"
+                          disabled={globalBusy}
+                          className={MINI_BTN}
+                          onClick={() =>
+                            void perform(
+                              `sj-resolve-${card.id}`,
+                              () => wp8ProgressionApi.resolveShengjie(card.id, 2),
+                              '批量解析升阶',
+                              (response) => `完成 ${String(response.result.stepsApplied ?? 0)} 步`,
+                            )
+                          }
+                        >
+                          解析 2 步
+                        </button>
+                        <button
+                          type="button"
+                          disabled={globalBusy}
+                          className={MINI_BTN}
+                          onClick={() =>
+                            void perform(
+                              `sj-ex-${card.id}`,
+                              () => wp8ProgressionApi.exchangeShengjie(card.id),
+                              '卡牌分解兑换',
+                              (response) => {
+                                const reward = response.result.reward as
+                                  | { amount?: number }
+                                  | undefined;
+                                return `已兑换将魂 ${reward?.amount ?? 0}`;
+                              },
+                            )
+                          }
+                        >
+                          分解
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        ) : null}
+
+        {view === 'divine' ? (
+          <div data-testid="wp8-divine" className="grid gap-3 xl:grid-cols-[0.82fr_1.18fr]">
+            <section className={CARD}>
+              <h4 className="font-display text-[16px] font-semibold text-gold-100">
+                神将培养·试炼与兑换
+              </h4>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <StatLine label="神将等级" value={`Lv.${state.divineGeneral.level}`} />
+                <StatLine label="培养经验" value={state.divineGeneral.exp} />
+                <StatLine label="橙魂" value={state.divineGeneral.soul} />
+                <StatLine label="技能点" value={state.divineGeneral.skillPoints} />
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <SealButton
+                  variant="secondary"
+                  loading={busy === 'divine-train-1'}
+                  disabled={globalBusy}
+                  onClick={() =>
+                    void perform(
+                      'divine-train-1',
+                      () => wp8ProgressionApi.trainDivine(1),
+                      '神将培养',
+                      (response) =>
+                        `获得经验 ${String(response.result.expGained ?? 0)}，消耗铜钱 ${String(response.result.copperCost ?? 0)}`,
+                    )
+                  }
+                >
+                  培养 1 次
+                </SealButton>
+                <SealButton
+                  variant="secondary"
+                  loading={busy === 'divine-train-5'}
+                  disabled={globalBusy}
+                  onClick={() =>
+                    void perform(
+                      'divine-train-5',
+                      () => wp8ProgressionApi.trainDivine(5),
+                      '神将培养 ×5',
+                      (response) => `获得经验 ${String(response.result.expGained ?? 0)}`,
+                    )
+                  }
+                >
+                  培养 5 次
+                </SealButton>
+                <SealButton
+                  variant="secondary"
+                  loading={busy === 'divine-soul'}
+                  disabled={globalBusy}
+                  onClick={() =>
+                    void perform(
+                      'divine-soul',
+                      () => wp8ProgressionApi.exchangeDivine('soul', 1),
+                      '兑换橙魂',
+                      (response) => `橙魂 +${String(response.result.soulGained ?? 1)}`,
+                    )
+                  }
+                >
+                  铜钱换橙魂
+                </SealButton>
+                <SealButton
+                  loading={busy === 'divine-skill'}
+                  disabled={globalBusy}
+                  onClick={() =>
+                    void perform(
+                      'divine-skill',
+                      () => wp8ProgressionApi.exchangeDivine('skill', 1),
+                      '橙魂换技能点',
+                      (response) =>
+                        `技能点 +${String(response.result.skillPointsGained ?? 0)}`,
+                    )
+                  }
+                >
+                  橙魂换技能点
+                </SealButton>
+              </div>
+              <h5 className="mt-4 text-[13px] font-semibold text-gold-100">专属试炼任务</h5>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {state.divineGeneral.trees.map((tree) => {
+                  const questId = `divine_quest_${parseTreeNumber(tree.id)}`;
+                  const done = state.divineGeneral.completedQuestIds.includes(questId);
+                  return (
+                    <button
+                      key={tree.id}
+                      type="button"
+                      disabled={globalBusy || done}
+                      onClick={() =>
+                        void perform(
+                          `divine-quest-${tree.id}`,
+                          () => wp8ProgressionApi.finishDivineQuest(questId),
+                          '神将试炼完成',
+                          () => `任务 ${questId} 已结算`,
+                        )
+                      }
+                      className={`min-h-[56px] rounded-xl border p-2.5 text-left transition-colors ${FOCUS_RING} ${
+                        done
+                          ? 'border-jade-400/35 bg-jade-500/10 text-jade-300'
+                          : 'border-gold-300/18 bg-ink-900/45 text-mist-100 hover:border-gold-300/55'
+                      }`}
+                    >
+                      <div className="text-[13px] font-semibold">
+                        试炼 #{parseTreeNumber(tree.id)} · {tree.name}
+                      </div>
+                      <div className="text-[12px] text-mist-300">
+                        节点 {tree.startId}–{tree.maxId} · {done ? '今日已领取' : '点击完成'}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+            <section className={CARD}>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="font-display text-[16px] font-semibold text-gold-100">
+                    神将星图 · 已点亮 {state.divineGeneral.ownedNodeIds.length}/450
+                  </h4>
+                  <p className="text-[12px] text-mist-300">每棵树 50 节点，点亮消耗技能点并实时进入战斗属性。</p>
+                </div>
+                <select
+                  aria-label="选择神将星树"
+                  value={currentTree?.id ?? ''}
+                  onChange={(event) => setSelectedTreeId(event.target.value)}
+                  className="min-h-[44px] rounded-xl border border-gold-300/25 bg-ink-950/75 px-3 text-[13px] text-mist-100"
+                >
+                  {state.divineGeneral.trees.map((tree) => (
+                    <option key={tree.id} value={tree.id}>
+                      {tree.name}（{tree.startId}–{tree.maxId}）
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {currentTree ? (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                  {state.divineGeneral.nodes
+                    .filter((node) => {
+                      const id = Number(node.id);
+                      return id >= currentTree.startId && id <= currentTree.maxId;
+                    })
+                    .map((node) => {
+                      const owned = state.divineGeneral.ownedNodeIds.includes(node.id);
+                      const affordable = state.divineGeneral.skillPoints >= node.skillPointCost;
+                      return (
+                        <button
+                          key={node.id}
+                          type="button"
+                          disabled={globalBusy || owned || !affordable}
+                          onClick={() =>
+                            void perform(
+                              `divine-node-${node.id}`,
+                              () => wp8ProgressionApi.starDivine(node.id),
+                              '神将星节点点亮',
+                              () => `节点 #${node.id} · 技能点 -${node.skillPointCost}`,
+                            )
+                          }
+                          className={`min-h-[72px] rounded-xl border p-2.5 text-left transition-colors ${FOCUS_RING} ${
+                            owned
+                              ? 'border-jade-400/45 bg-jade-500/12 text-jade-300'
+                              : affordable
+                                ? 'border-gold-300/22 bg-ink-900/50 text-mist-100 hover:border-gold-200/70'
+                                : 'border-gold-300/10 bg-ink-950/45 text-mist-400'
+                          }`}
+                        >
+                          <div className="text-[12px] font-semibold">节点 #{node.id}</div>
+                          <div className="text-[12px] text-mist-300">{node.spec}</div>
+                          <div className="text-[12px]">
+                            {node.skillPointCost} 技能点 · 战力 {node.powerValue}
+                          </div>
+                        </button>
+                      );
+                    })}
+                </div>
+              ) : null}
+            </section>
+          </div>
+        ) : null}
+
+        {view === 'book-copy' ? (
+          <div data-testid="wp8-book-copy" className="grid gap-3 xl:grid-cols-[0.85fr_1.15fr]">
+            <section className={CARD}>
+              <h4 className="font-display text-[16px] font-semibold text-gold-100">残卷抄录</h4>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <StatLine label="残卷库存" value={state.bookCopy.scrolls} />
+                <StatLine
+                  label="今日免费抄录"
+                  value={`${state.bookCopy.freeUsed}/${state.bookCopy.freeLimit}`}
+                />
+                <StatLine label="免费冷却" value={`${Math.round(state.bookCopy.freeCooldownMs / 1000)} 秒`} />
+                <StatLine label="金币抄录成本" value={state.bookCopy.goldCost} />
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <SealButton
+                  variant="secondary"
+                  loading={busy === 'copy-free'}
+                  disabled={globalBusy}
+                  onClick={() =>
+                    void perform(
+                      'copy-free',
+                      () => wp8ProgressionApi.freeBookCopy(),
+                      '已加入免费抄录队列',
+                      () => '完成后请到右侧领取残卷',
+                    )
+                  }
+                >
+                  免费抄录
+                </SealButton>
+                <SealButton
+                  loading={busy === 'copy-gold'}
+                  disabled={globalBusy}
+                  onClick={() =>
+                    void perform(
+                      'copy-gold',
+                      () => wp8ProgressionApi.goldBookCopy(),
+                      '已加入金币抄录队列',
+                      (response) => `消耗 ${String(resultNumber(response.result, 'goldCost') ?? state.bookCopy.goldCost)} 元宝`,
+                    )
+                  }
+                >
+                  元宝抄录
+                </SealButton>
+              </div>
+            </section>
+            <section className={CARD}>
+              <h4 className="mb-2 font-display text-[16px] font-semibold text-gold-100">
+                抄录队列 · {state.bookCopy.queue.length}
+              </h4>
+              {state.bookCopy.queue.length === 0 ? (
+                <p className="text-[13px] text-mist-300">当前没有待领取的抄录任务。</p>
+              ) : (
+                <div className="space-y-2">
+                  {state.bookCopy.queue.map((job) => (
+                    <article
+                      key={job.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold-300/15 bg-ink-900/45 p-3"
+                    >
+                      <div>
+                        <div className="text-[13px] font-semibold text-mist-100">
+                          {job.kind === 'gold' ? '金币抄录' : '免费抄录'} · 基础 {job.quantity} 残卷
+                        </div>
+                        <div className="text-[12px] text-mist-300">
+                          暴击 {job.critChance}% ×{job.critRatio} · 就绪{' '}
+                          {new Date(job.readyAt).toISOString().slice(11, 19)} UTC
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={globalBusy || job.readyAt > Date.now()}
+                        onClick={() =>
+                          void perform(
+                            `copy-claim-${job.id}`,
+                            () => wp8ProgressionApi.claimBookCopy(job.id),
+                            '残卷抄录领取',
+                            (response) => `获得残卷 ${String(response.result.quantity ?? 0)}`,
+                          )
+                        }
+                        className={MINI_BTN}
+                      >
+                        {job.readyAt > Date.now() ? '抄录中' : '领取残卷'}
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        ) : null}
+
+        {view === 'general-upgrades' ? (
+          <div data-testid="wp8-general-upgrades" className="space-y-3">
+            <section className={CARD}>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <h4 className="font-display text-[16px] font-semibold text-gold-100">
+                    将星录 · 8,800 行按需分页
+                  </h4>
+                  <p className="text-[12px] text-mist-300">
+                    列表每次仅请求 20 行；注入经验按 100 经验 / 10,000 铜钱结算，升级消耗以当前配置行为准。
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    aria-label="筛选将星录武将 ID"
+                    value={upgradeFilterDraft}
+                    onChange={(event) => setUpgradeFilterDraft(event.target.value)}
+                    placeholder="如 77"
+                    className={`${NUMBER_INPUT} w-[130px]`}
+                  />
+                  <button
+                    type="button"
+                    className={MINI_BTN}
+                    onClick={() => {
+                      setUpgradePageNo(1);
+                      setUpgradeFilter(upgradeFilterDraft.trim());
+                    }}
+                  >
+                    查询
+                  </button>
+                </div>
+              </div>
+              <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                <input
+                  aria-label="注入经验武将 ID"
+                  value={injectGeneralId}
+                  onChange={(event) => setInjectGeneralId(event.target.value)}
+                  placeholder="武将 ID，例如 77"
+                  className={NUMBER_INPUT}
+                />
+                <input
+                  aria-label="注入经验数量"
+                  value={injectExp}
+                  onChange={(event) => setInjectExp(event.target.value)}
+                  inputMode="numeric"
+                  placeholder="经验数量"
+                  className={NUMBER_INPUT}
+                />
+                <SealButton
+                  variant="secondary"
+                  loading={busy === 'record-inject'}
+                  disabled={globalBusy}
+                  onClick={() =>
+                    void perform(
+                      'record-inject',
+                      () =>
+                        wp8ProgressionApi.injectGeneralUpgrade(
+                          injectGeneralId.trim(),
+                          Number(injectExp) || undefined,
+                        ),
+                      '将星录经验注入',
+                      (response) => `当前经验 ${String(response.result.exp ?? 0)}`,
+                    ).then((response) => {
+                      if (response) setUpgradeReload((value) => value + 1);
+                    })
+                  }
+                >
+                  注入经验
+                </SealButton>
+              </div>
+              <div className="mt-2 max-h-[210px] overflow-y-auto rounded-xl border border-gold-300/15">
+                <table className="w-full border-collapse text-left text-[12px]">
+                  <thead className="sticky top-0 bg-ink-950/95 text-gold-200">
+                    <tr>
+                      <th className="px-2 py-2">武将</th>
+                      <th className="px-2 py-2">等级</th>
+                      <th className="px-2 py-2">经验</th>
+                      <th className="px-2 py-2">单将/全队词条</th>
+                      <th className="px-2 py-2">升级成本</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {state.generalUpgrades.records.map((record) => (
+                      <tr key={record.generalId} className="border-t border-gold-300/10">
+                        <td className="px-2 py-2 text-mist-100">{record.generalId}</td>
+                        <td className="px-2 py-2 tabular-nums">
+                          Lv.{record.level}/{record.maxLevel}
+                        </td>
+                        <td className="px-2 py-2 tabular-nums">
+                          {record.exp}/{record.nextExp ?? 'MAX'}
+                        </td>
+                        <td className="px-2 py-2 text-mist-300">
+                          {record.bonuses.slice(0, 2).map((bonus) => `${bonus.scope}:${bonus.stat}+${bonus.value}`).join(' / ') || '—'}
+                        </td>
+                        <td className="px-2 py-2 tabular-nums">{record.nextCost ?? '—'}</td>
+                      </tr>
+                    ))}
+                    {state.generalUpgrades.records.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-2 py-3 text-center text-mist-300">
+                          尚未注入任何将星录武将，可从下方配置分页选择后注入。
+                        </td>
+                      </tr>
+                    ) : null}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section className={CARD}>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="text-[13px] text-mist-300">
+                  共 {upgradePage?.total ?? state.generalUpgrades.configRows} 行 · 第{' '}
+                  {upgradePage?.page ?? upgradePageNo}/
+                  {Math.max(1, Math.ceil((upgradePage?.total ?? state.generalUpgrades.configRows) / 20))}{' '}
+                  页
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="将星录上一页"
+                    disabled={upgradePageNo <= 1}
+                    onClick={() => setUpgradePageNo((page) => Math.max(1, page - 1))}
+                    className={MINI_BTN}
+                  >
+                    <ChevronLeft size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="将星录下一页"
+                    disabled={
+                      upgradePage !== null &&
+                      upgradePageNo >= Math.max(1, Math.ceil(upgradePage.total / upgradePage.pageSize))
+                    }
+                    onClick={() => setUpgradePageNo((page) => page + 1)}
+                    className={MINI_BTN}
+                  >
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+              <div className="grid gap-2 lg:grid-cols-2">
+                {(upgradePage?.rows ?? []).map((row) => {
+                  const owned = upgradeRecordByGeneral.get(row.generalId);
+                  return (
+                    <article
+                      key={row.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold-300/15 bg-ink-900/45 p-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-semibold text-mist-100">
+                          #{row.id} · {row.generalId} → Lv.{row.level}
+                        </div>
+                        <div className="text-[12px] text-mist-300">
+                          需经验 {row.exp} · 单将 {row.singleType}/{row.singleParam} · 全队{' '}
+                          {row.totalType}/{row.totalParam} · 成本 {row.cost}
+                        </div>
+                        {owned ? (
+                          <div className="text-[12px] text-jade-300">
+                            当前 Lv.{owned.level} · 经验 {owned.exp}
+                          </div>
+                        ) : null}
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          disabled={globalBusy}
+                          className={MINI_BTN}
+                          onClick={() =>
+                            void perform(
+                              `record-inject-row-${row.generalId}`,
+                              () => wp8ProgressionApi.injectGeneralUpgrade(row.generalId, 100),
+                              '注入 100 将星录经验',
+                              (response) => `当前经验 ${String(response.result.exp ?? 0)}`,
+                            ).then((response) => {
+                              if (response) setUpgradeReload((value) => value + 1);
+                            })
+                          }
+                        >
+                          注入100
+                        </button>
+                        <button
+                          type="button"
+                          disabled={globalBusy}
+                          className={MINI_BTN}
+                          onClick={() =>
+                            void perform(
+                              `record-upgrade-row-${row.generalId}`,
+                              () => wp8ProgressionApi.upgradeGeneralRecord(row.generalId),
+                              '将星录升级',
+                              (response) => `升至 Lv.${String(response.result.level ?? '')}`,
+                            ).then((response) => {
+                              if (response) setUpgradeReload((value) => value + 1);
+                            })
+                          }
+                        >
+                          升级
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}

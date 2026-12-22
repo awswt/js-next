@@ -68,6 +68,12 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
   playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
   vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+  playerGeneralBook = bind(sqliteSchema.playerGeneralBook, pgSchema.playerGeneralBook);
+  playerGeneralStar = bind(sqliteSchema.playerGeneralStar, pgSchema.playerGeneralStar);
+  playerShengjieCards = bind(sqliteSchema.playerShengjieCards, pgSchema.playerShengjieCards);
+  playerDivineGeneral = bind(sqliteSchema.playerDivineGeneral, pgSchema.playerDivineGeneral);
+  playerGeneralUpgrades = bind(sqliteSchema.playerGeneralUpgrades, pgSchema.playerGeneralUpgrades);
+  playerBookCopy = bind(sqliteSchema.playerBookCopy, pgSchema.playerBookCopy);
 }
 
 /**
@@ -105,3 +111,9 @@ export let playerMainHeroSkills: typeof sqliteSchema.playerMainHeroSkills = bind
 export let playerMainHeroTalents: typeof sqliteSchema.playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
 export let playerMainHeroCurrencies: typeof sqliteSchema.playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
 export let vipClaims: typeof sqliteSchema.vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+export let playerGeneralBook: typeof sqliteSchema.playerGeneralBook = bind(sqliteSchema.playerGeneralBook, pgSchema.playerGeneralBook);
+export let playerGeneralStar: typeof sqliteSchema.playerGeneralStar = bind(sqliteSchema.playerGeneralStar, pgSchema.playerGeneralStar);
+export let playerShengjieCards: typeof sqliteSchema.playerShengjieCards = bind(sqliteSchema.playerShengjieCards, pgSchema.playerShengjieCards);
+export let playerDivineGeneral: typeof sqliteSchema.playerDivineGeneral = bind(sqliteSchema.playerDivineGeneral, pgSchema.playerDivineGeneral);
+export let playerGeneralUpgrades: typeof sqliteSchema.playerGeneralUpgrades = bind(sqliteSchema.playerGeneralUpgrades, pgSchema.playerGeneralUpgrades);
+export let playerBookCopy: typeof sqliteSchema.playerBookCopy = bind(sqliteSchema.playerBookCopy, pgSchema.playerBookCopy);

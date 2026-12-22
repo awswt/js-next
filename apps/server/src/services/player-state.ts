@@ -24,6 +24,7 @@ import {
   type MainHeroTalentBonus,
   type P7ComputedBonusSummary,
   type PlayerStateResponse,
+  type Wp8ModifierSummary,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { DatabaseHandle } from '../db/client.js';
@@ -54,6 +55,7 @@ import {
 import { appError, parseStoredJson } from '../lib/errors.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
+import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { z } from 'zod';
 
 export const MS_PER_DAY = 86_400_000;
@@ -148,6 +150,7 @@ export function computeRoster(
   fairyId: string | null = null,
   p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>,
   mainHeroTalentBonuses?: MainHeroTalentBonus,
+  wp8ModifierSummary?: Wp8ModifierSummary,
 ): ComputedPlayerRoster {
   const mods = buildPlayerModifierSet(tables, buildingRows, techSpirit);
   if (p7BonusesByHeroId && p7BonusesByHeroId.size > 0) {
@@ -155,6 +158,9 @@ export function computeRoster(
   }
   if (mainHeroTalentBonuses) {
     mods.mainHeroTalentBonuses = mainHeroTalentBonuses;
+  }
+  if (wp8ModifierSummary) {
+    mods.wp8 = wp8ModifierSummary;
   }
   // 灵兽助战光环：已契约出战的灵兽为全队每名武将提供固定属性加成
   if (fairyId) {
@@ -440,11 +446,12 @@ export async function settlePlayerState(
   }
 
   // 4) 武将属性与战力（叠加 P7 神器/宝石/套装/符文聚合加成 + WP7 主角四形态天赋加成）
-  const [heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses] = await Promise.all([
+  const [heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, wp8ModifierSummary] = await Promise.all([
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
     loadP7HeroBonusesMap(repos, tables.dir, playerId),
     loadMainHeroTalentBonuses(repos, playerId),
+    loadWp8ModifierSummary(repos, tables, playerId),
   ]);
   const roster = computeRoster(
     tables,
@@ -455,6 +462,7 @@ export async function settlePlayerState(
     player.fairyId ?? null,
     p7BonusesByHeroId,
     mainHeroTalentBonuses,
+    wp8ModifierSummary,
   );
   if (roster.combatPower !== player.combatPower) patch.combatPower = roster.combatPower;
 
