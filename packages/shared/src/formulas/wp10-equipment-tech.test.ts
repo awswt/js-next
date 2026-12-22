@@ -1,0 +1,316 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  Wp10SeedSchema,
+  applyArtifactExp,
+  applyGemExp,
+  buildTechBranch,
+  checkTechNodeUpgrade,
+  computeEquipmentSetActivation,
+  computeTechTreeBonuses,
+  doesGemSuitMatch,
+  getAmuletDisassembleRefund,
+  getAmuletExchangeQuote,
+  getAmuletForgeQuote,
+  getAmuletSlotOpenQuote,
+  getArtifactDowngradeQuote,
+  getArtifactInheritQuote,
+  getArtifactUpgradeQuote,
+  getArtifactZhihengQuote,
+  getEquipmentForgeQuote,
+  getEquipmentSetEffect,
+  getGemDisassembleRefund,
+  getGemNextLevelExp,
+  getGemTrainQuote,
+  getRuneFuseQuote,
+  getRuneRapidUpQuote,
+  getTechCdClearQuote,
+  getTechNodePrerequisiteIds,
+  getTechQueueBuyQuote,
+  listTechBranches,
+  resolveActiveWp10RuneSet,
+  resolveEquipmentForgeAttempt,
+  resolveEquipmentSpecialities,
+  rollEquipmentSpeciality,
+  type Wp10Tables,
+} from '../index.js';
+import { absorbAndApplyDamage } from '../battle/buffs.js';
+import type { BattleUnitState } from '../battle/types.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const SEED_PATH = resolve(here, '../../../../data/tables/seed/wp10-equipment-tech.json');
+const rawSeed: unknown = JSON.parse(readFileSync(SEED_PATH, 'utf8'));
+const parsedSeed = Wp10SeedSchema.safeParse(rawSeed);
+if (!parsedSeed.success) {
+  throw new Error(`wp10-equipment-tech.json 校验失败: ${JSON.stringify(parsedSeed.error.issues.slice(0, 10))}`);
+}
+const seed = parsedSeed.data;
+const tables: Wp10Tables = seed.tables;
+
+describe('WP10 配置表提取与 Zod 契约', () => {
+  it('提取计划内 63 张表且关键行数与原版一致', () => {
+    expect(seed.meta.missingTables).toContain('amulet_forge_tool');
+    expect(tables.equipment_sets).toHaveLength(4);
+    expect(tables.equipment_specialitys).toHaveLength(160);
+    expect(tables.amulet_templates).toHaveLength(32);
+    expect(tables.amulet_qualitys).toHaveLength(7);
+    expect(tables.amulet_ranks).toHaveLength(4);
+    expect(tables.amulet_specials).toHaveLength(8);
+    expect(tables.amulet_slot_opens).toHaveLength(12);
+    expect(tables.artifact_templates).toHaveLength(107);
+    expect(tables.artifact_attributes).toHaveLength(33);
+    expect(tables.artifact_attrib_params).toHaveLength(5312);
+    expect(tables.artifact_luck_chances).toHaveLength(360);
+    expect(tables.artifact_upgrades).toHaveLength(32);
+    expect(tables.artifact_forge_infos).toHaveLength(163);
+    expect(tables.artifact_forge_requirements).toHaveLength(55);
+    expect(tables.artifact_upgrade_advanceds).toHaveLength(40);
+    expect(tables.artifact_zhihengs).toHaveLength(1);
+    expect(tables.gem_types).toHaveLength(7);
+    expect(tables.gem_colors).toHaveLength(3);
+    expect(tables.gem_templates).toHaveLength(43);
+    expect(tables.gem_propertys).toHaveLength(96);
+    expect(tables.gem_propertyfulls).toHaveLength(49);
+    expect(tables.gem_suits).toHaveLength(796);
+    expect(tables.gem_sockets).toHaveLength(8);
+    expect(tables.gem_slot_opens).toHaveLength(12);
+    expect(tables.gem_trains).toHaveLength(16);
+    expect(tables.gem_grows).toHaveLength(4);
+    expect(tables.gem_type_ratios).toHaveLength(8);
+    expect(tables.rune_templates).toHaveLength(90);
+    expect(tables.rune_sets).toHaveLength(6);
+    expect(tables.rune_scores).toHaveLength(10);
+    expect(tables.rune_namess).toHaveLength(9);
+    expect(tables.tech_tree_node_templates).toHaveLength(1200);
+    expect(tables.tech_tree_node_infos).toHaveLength(8926);
+    expect(tables.tech_tree_node_connects).toHaveLength(1176);
+    expect(tables.tech_classs).toHaveLength(7);
+    expect(tables.tech_consumes).toHaveLength(2320);
+    expect(tables.tech_effect_types).toHaveLength(12);
+    expect(tables.techs).toHaveLength(34);
+    expect(tables.tech_tree_queue_buy_costs).toHaveLength(4);
+    expect(tables.tech_tree_queue_CDclear_costs).toHaveLength(1);
+  });
+
+  it('meta.tableCounts 与实际行数一致，空占位行被剔除并记录', () => {
+    for (const [name, rows] of Object.entries(tables)) {
+      expect(seed.meta.tableCounts[name], name).toBe(rows.length);
+    }
+    expect(seed.meta.skippedEmptyRows.equipment_sets).toBe(1);
+    expect(seed.meta.tableCounts.tech_tree_node_templates).toBe(1200);
+  });
+});
+
+describe('WP10 装备套装与 160 特技', () => {
+  it('4 套装效果可解析，英雄意志标记致命伤害保底', () => {
+    const effects = [1, 2, 3, 4].map((id) => getEquipmentSetEffect(tables, id));
+    expect(effects[0]?.flatBonuses).toEqual([{ stat: 'ATK', value: 300 }]);
+    expect(effects[0]?.percentageBonuses.critRateBonus).toBe(0.1);
+    expect(effects[2]?.percentageBonuses.dmgReduction).toBe(0.1);
+    expect(effects[3]?.heroicWill).toBe(true);
+    expect(effects[3]?.name).toBe('英雄意志');
+  });
+
+  it('4 件同套才激活；3 件不激活', () => {
+    const three = computeEquipmentSetActivation(tables, [1, 1, 1, 2]);
+    expect(three.activeSetIds).toEqual([]);
+    const four = computeEquipmentSetActivation(tables, [4, 4, 4, 4, 1, 1]);
+    expect(four.activeSetIds).toEqual([4]);
+    expect(four.counts['4']).toBe(4);
+    expect(four.effects[0]?.heroicWill).toBe(true);
+  });
+
+  it('特技按权重确定性抽取且同一 random 结果一致', () => {
+    const first = rollEquipmentSpeciality(tables, 1, 0);
+    const second = rollEquipmentSpeciality(tables, 1, 0);
+    expect(first).toEqual(second);
+    expect(first?.idequipment_type).toBe(1);
+    const last = rollEquipmentSpeciality(tables, 1, 0.999999);
+    expect(last?.idequipment_type).toBe(1);
+    expect(first?.idspeciality).not.toBe(last?.idspeciality);
+    const resolved = resolveEquipmentSpecialities(tables, [5001, 5002]);
+    expect(resolved.map((r) => r.specialityId)).toEqual([5001, 5002]);
+    expect(resolved[0]?.ratio).toBe(2000);
+  });
+
+  it('英雄意志在战斗伤害结算中首次致命保底 1 HP，第二次致命正常击杀', () => {
+    const unit: BattleUnitState = {
+      id: 'hero_1',
+      side: 'PLAYER',
+      slot: 0,
+      name: 'test',
+      maxHp: 100,
+      hp: 100,
+      atk: 10,
+      def: 0,
+      speed: 1,
+      critRate: 0,
+      critDamage: 1.5,
+      blockRate: 0,
+      dodgeRate: 0,
+      dmgBonus: 0,
+      dmgReduction: 0,
+      initRage: 0,
+      rage: 0,
+      alive: true,
+      buffs: [],
+      normalSkill: { id: 's', name: 's', type: 'NORMAL', range: 'SINGLE_FRONT', damageType: 'PHYSICAL', multiplier: 1, rageCost: 0, rageGainOnHit: 0, effects: [], description: '' },
+      passiveSkills: [],
+      fatalGuardOnce: true,
+      fatalGuardUsed: false,
+    };
+    const first = absorbAndApplyDamage(unit, 500);
+    expect(first.killed).toBe(false);
+    expect(unit.alive).toBe(true);
+    expect(unit.hp).toBe(1);
+    expect(first.hpDamage).toBe(99);
+    const second = absorbAndApplyDamage(unit, 500);
+    expect(second.killed).toBe(true);
+    expect(unit.alive).toBe(false);
+    expect(unit.hp).toBe(0);
+  });
+});
+
+describe('WP10 玄铁炼化纯函数', () => {
+  it('成本 = 价格 + 锁定位成本，等级映射偶数表等级；同 roll 结果完全一致', () => {
+    const quote = getEquipmentForgeQuote(tables, { rank: 2, currentLevel: 0, lockCount: 1 });
+    expect(quote.basePrice).toBe(2000);
+    expect(quote.lockCost).toBe(400);
+    expect(quote.copperCost).toBe(2400);
+    expect(quote.expGain).toBe(20);
+    expect(quote.successChance).toBeGreaterThan(0);
+    expect(quote.successChance).toBeLessThanOrEqual(1);
+    const success = resolveEquipmentForgeAttempt(tables, { rank: 2, currentLevel: 0, lockCount: 0, roll: 0 });
+    expect(success.success).toBe(true);
+    expect(success.newLevel).toBe(1);
+    const fail = resolveEquipmentForgeAttempt(tables, { rank: 2, currentLevel: 0, lockCount: 0, roll: 0.9999 });
+    expect(fail.success).toBe(false);
+    expect(fail.newLevel).toBe(0);
+    expect(fail.expAdded).toBe(20);
+    const again = resolveEquipmentForgeAttempt(tables, { rank: 2, currentLevel: 0, lockCount: 0, roll: 0.9999 });
+    expect(again).toEqual(fail);
+  });
+});
+
+describe('WP10 护符开槽 / 神铸 / 兑换', () => {
+  it('开槽成本、神铸升阶、兑换与拆解返还均来自配置表', () => {
+    expect(getAmuletSlotOpenQuote(tables, 1)).toEqual({ socketIndex: 1, copper: 100, vipRequired: 1 });
+    expect(getAmuletSlotOpenQuote(tables, 99)).toBeNull();
+    const forge = getAmuletForgeQuote(tables, { templateId: 24, quality: 2, rank: 1 });
+    expect(forge?.nextRank).toBe(2);
+    expect(forge?.copper).toBe(200 * 50 * 2);
+    expect(forge?.specialId).toBe(2);
+    expect(forge?.specialEffectIds).toEqual([387, 403, 419, 435]);
+    expect(getAmuletForgeQuote(tables, { templateId: 1, quality: 2, rank: 4 })).toBeNull();
+    expect(getAmuletExchangeQuote(tables, 1)?.copper).toBe(200 * 100);
+    expect(getAmuletDisassembleRefund(tables, 2)).toBe(200 * 20);
+  });
+});
+
+describe('WP10 法宝升级 / 降级 / 继承 / 制衡', () => {
+  it('升级成本、经验累加升阶、降级返还、继承与制衡成本可计算', () => {
+    const upgrade = getArtifactUpgradeQuote(tables, 1);
+    expect(upgrade).toMatchObject({ targetLevel: 2, copper: 100, spirit: 5, maxLevel: 40 });
+    const exp = applyArtifactExp(tables, { level: 1, exp: 0, gain: 300 });
+    expect(exp.level).toBe(3);
+    expect(exp.exp).toBe(0);
+    expect(exp.levelsGained).toBe(2);
+    const down = getArtifactDowngradeQuote(tables, 5);
+    expect(down?.targetLevel).toBe(4);
+    expect(down?.refundCopper).toBe(300);
+    expect(getArtifactDowngradeQuote(tables, 1)).toBeNull();
+    expect(getArtifactInheritQuote(tables, 5)).toEqual({ copper: 2500, spirit: 250 });
+    const zhiheng = getArtifactZhihengQuote(tables);
+    expect(zhiheng?.gold).toBe(2000);
+    expect(zhiheng?.cooldownMs).toBe(7_200_000);
+  });
+});
+
+describe('WP10 宝石培养 / 拆解 / 套装', () => {
+  it('经验阈值来自 gem_grows，培养与拆解确定性', () => {
+    expect(getGemNextLevelExp(tables, 2, 1)).toBe(30);
+    expect(getGemNextLevelExp(tables, 2, 10)).toBe(0);
+    expect(getGemTrainQuote(tables)).toMatchObject({ trainId: 1, copper: 500, expGain: 5 });
+    const trained = applyGemExp(tables, { quality: 2, level: 1, exp: 25, gain: 5 });
+    expect(trained.level).toBe(2);
+    expect(trained.exp).toBe(0);
+    expect(getGemDisassembleRefund(tables, 2, 2)).toBe(400);
+  });
+
+  it('宝石套装按颜色点数校验', () => {
+    const suit = tables.gem_suits.find((row) => row.id === 1)!;
+    const blueGem = tables.gem_templates.find((row) => row.id === 1)!;
+    const yellowGem = tables.gem_templates.find((row) => row.color === 1)!;
+    expect(doesGemSuitMatch(tables, suit, [{ templateId: blueGem.id, level: 4 }])).toBe(false);
+    expect(
+      doesGemSuitMatch(tables, suit, [
+        { templateId: blueGem.id, level: 4 },
+        { templateId: yellowGem.id, level: 1 },
+      ]),
+    ).toBe(true);
+  });
+});
+
+describe('WP10 符石合成 / 快速升级 / 共鸣套装', () => {
+  it('二合一升阶、快速升级累计成本与共鸣套装激活', () => {
+    const fuse = getRuneFuseQuote(tables, { runeType: 1, rank: 1 });
+    expect(fuse).toMatchObject({ targetRank: 2, targetTemplateId: 2, copper: 1000, spirit: 100 });
+    expect(getRuneFuseQuote(tables, { runeType: 1, rank: 10 })).toBeNull();
+    const rapid = getRuneRapidUpQuote(tables, { runeType: 1, rank: 1, targetRank: 3 });
+    expect(rapid?.copper).toBe(2500);
+    expect(rapid?.spirit).toBe(250);
+    expect(rapid?.targetTemplateId).toBe(3);
+    const active = resolveActiveWp10RuneSet(tables, [
+      { runeType: 1, rank: 5 },
+      { runeType: 2, rank: 5 },
+      { runeType: 3, rank: 5 },
+    ]);
+    expect(active?.set.id).toBe(1);
+    const higher = resolveActiveWp10RuneSet(
+      tables,
+      Array.from({ length: 8 }, (_, index) => ({ runeType: (index % 9) + 1, rank: 10 })),
+    );
+    expect(higher?.set.id).toBe(6);
+  });
+});
+
+describe('WP10 1,200 节点科技树', () => {
+  it('按 3 条分支懒加载节点并返回分页节点与前置关系', () => {
+    const branches = listTechBranches(tables);
+    expect(branches.map((b) => b.branch)).toEqual([2, 4, 6]);
+    expect(branches.map((b) => b.nodeCount)).toEqual([150, 150, 900]);
+    const page = buildTechBranch(tables, { branch: 2, offset: 0, limit: 10 });
+    expect(page.total).toBe(150);
+    expect(page.nodes).toHaveLength(10);
+    expect(page.nodes[0]).toMatchObject({ id: 1, uiId: 2, branch: 2, maxLevel: 2 });
+    expect(getTechNodePrerequisiteIds(tables, 2)).toContain(1);
+    const branch6 = buildTechBranch(tables, { branch: 6, offset: 880, limit: 60 });
+    expect(branch6.nodes).toHaveLength(20);
+  });
+
+  it('前置校验、升级成本、属性加成聚合与队列报价', () => {
+    const blocked = checkTechNodeUpgrade(tables, { nodeId: 2, techLevels: {}, playerLevel: 200 });
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.reason).toBe('PREREQUISITE');
+      expect(blocked.missingPrerequisiteIds).toEqual([1]);
+    }
+    const ok = checkTechNodeUpgrade(tables, { nodeId: 2, techLevels: { '1': 1 }, playerLevel: 200 });
+    expect(ok.ok).toBe(true);
+    if (ok.ok) {
+      expect(ok.cost).toEqual({ copper: 10000, spirit: 0 });
+      expect(ok.cdTimeSec).toBe(600);
+    }
+    const low = checkTechNodeUpgrade(tables, { nodeId: 1, techLevels: {}, playerLevel: 1 });
+    // 节点 1 在 pkl 中没有 reqlevel 门槛，1 级玩家可以研究
+    expect(low.ok).toBe(true);
+    const bonuses = computeTechTreeBonuses(tables, { '1': 2 });
+    expect(bonuses.totalLevels).toBe(2);
+    expect(bonuses.percentage.atkPct).toBeCloseTo(0.08, 6);
+    expect(getTechQueueBuyQuote(tables, 0)?.gold).toBe(200);
+    expect(getTechQueueBuyQuote(tables, 4)).toBeNull();
+    expect(getTechCdClearQuote(tables, 2)?.gold).toBe(10);
+  });
+});

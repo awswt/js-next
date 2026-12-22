@@ -205,7 +205,15 @@ export function absorbAndApplyDamage(
     target.buffs = target.buffs.filter((buff) => buff.buffType !== 'SHIELD' || buff.shieldAmount > 0);
   }
 
-  const hpDamage = Math.min(target.hp, remaining);
+  let hpDamage = Math.min(target.hp, remaining);
+  // WP10「英雄意志」：每场一次致命伤害保底 1 HP（消耗后失效）。
+  if (target.hp - hpDamage <= 0 && target.fatalGuardOnce && !target.fatalGuardUsed) {
+    target.fatalGuardUsed = true;
+    hpDamage = Math.max(0, target.hp - 1);
+    target.hp = 1;
+    target.alive = true;
+    return { hpDamage, shieldAbsorbed, killed: false };
+  }
   target.hp -= hpDamage;
   const killed = target.hp <= 0;
   if (killed) {

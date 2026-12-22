@@ -93,6 +93,7 @@ function normalizeUnit(snapshot: BattleUnitSnapshot, maxRage: number): BattleUni
     normalSkill: clonePlain(snapshot.normalSkill),
     ...(snapshot.ultimateSkill ? { ultimateSkill: clonePlain(snapshot.ultimateSkill) } : {}),
     passiveSkills: (snapshot.passiveSkills ?? []).map((skill) => clonePlain(skill)),
+    ...(snapshot.fatalGuardOnce ? { fatalGuardOnce: true, fatalGuardUsed: false } : {}),
   };
 }
 

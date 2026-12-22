@@ -1,0 +1,1534 @@
+/**
+ * Phase 9.5 WP10 纯函数规则内核（零 I/O、零随机源，所有随机均由调用方传入 roll/seed）。
+ *
+ * 覆盖：
+ * - 装备 4 套装（含「英雄意志」致命伤害保底 1 兵不倒）与 160 特技权重抽取
+ * - 玄铁炼化：成本 / 经验 / 成功率（equipment_forge_chances 最高权重档）/ 加成参数
+ * - 护符开槽 / 神铸升阶 / 兑换 / 拆解
+ * - 法宝升级 / 降级 / 继承 / 制衡重铸报价
+ * - 宝石培养 / 拆解 / 套装激活；符石合成 / 快速升级 / 共鸣套装
+ * - 1,200 节点科技树：分支懒加载、前置校验、等级报价、加成聚合
+ *
+ * 原版缺失的语义表/字段（如 amulet_forge_tool、equipment_sets 激活件数、特技数值表）
+ * 已在 `wp10-equipment-tech.json.meta` 中如实记录；此处涉及的成本换算均为显式、
+ * 可审计的适配策略，并在函数注释中标注来源字段。
+ */
+import { MAX_DAMAGE_REDUCTION, type PercentageModifiers, type StatBonus } from './stats.js';
+import type {
+  Wp10AmuletQualityRow,
+  Wp10AmuletRankRow,
+  Wp10AmuletSlotOpenRow,
+  Wp10AmuletSpecialRow,
+  Wp10AmuletTemplateRow,
+  Wp10ArtifactExpBandRow,
+  Wp10ArtifactForgeInfoRow,
+  Wp10ArtifactLuckChanceRow,
+  Wp10ArtifactTemplateRow,
+  Wp10ArtifactUpgradeAdvancedRow,
+  Wp10ArtifactUpgradeRow,
+  Wp10ArtifactZhihengRow,
+  Wp10EquipmentForgeBonusRow,
+  Wp10EquipmentForgeChanceRow,
+  Wp10EquipmentForgeCostRow,
+  Wp10EquipmentForgeExpRow,
+  Wp10EquipmentForgeParamRow,
+  Wp10EquipmentSetRow,
+  Wp10EquipmentSpecialityRow,
+  Wp10EquipmentTypeRow,
+  Wp10GemGrowRow,
+  Wp10GemSuitRow,
+  Wp10GemTemplateRow,
+  Wp10GemTrainRow,
+  Wp10RuneSetRow,
+  Wp10RuneTemplateRow,
+  Wp10Tables,
+  Wp10TechBranchNode,
+  Wp10TechBranchResponse,
+  Wp10TechBranchSummary,
+  Wp10TechConnectRow,
+  Wp10TechNodeInfoRow,
+  Wp10TechNodeTemplateRow,
+} from '../schemas/wp10-equipment-tech.schema.js';
+
+/* -------------------------------------------------------------------------- */
+/* 0. 常量与通用小工具                                                         */
+/* -------------------------------------------------------------------------- */
+
+/** 装备套装激活件数：原版未提供件数映射表（见 meta.missingFields），显式采用 4 件套。 */
+export const WP10_EQUIPMENT_SET_REQUIRED_PIECES = 4;
+export const WP10_AMULET_MAX_RANK = 4;
+export const WP10_GEM_MAX_LEVEL = 10;
+export const WP10_RUNE_MAX_RANK = 10;
+export const WP10_TECH_MAX_FORGE_LEVEL = 50;
+/** equipment_forge_chances / equipment_forge_exps 以偶数等级 2..100 标定，装备炼化等级 1..50 映射 ×2。 */
+export const WP10_EQUIPMENT_FORGE_TABLE_LEVEL_FACTOR = 2;
+
+export const WP10_EQUIPMENT_SLOT_BY_TYPE: Readonly<Record<number, string>> = {
+  1: 'WEAPON',
+  2: 'ARMOR',
+  3: 'SOUL',
+  4: 'SOLDIER_STONE',
+  5: 'GUARD_SOUL',
+  6: 'GUARD_STONE',
+};
+
+export function equipmentSlotName(equipmentType: number): string {
+  return WP10_EQUIPMENT_SLOT_BY_TYPE[equipmentType] ?? `TYPE_${equipmentType}`;
+}
+
+export function equipmentTypeLabel(seed: Wp10Tables, equipmentType: number): string {
+  const row = seed.equipment_types.find((entry) => entry.id === equipmentType);
+  return row?.name ?? equipmentSlotName(equipmentType);
+}
+
+const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+const round4 = (value: number): number => Math.round(value * 10000) / 10000;
+
+function toInt(value: unknown, fallback = 0): number {
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.trunc(value);
+  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return Math.trunc(Number(value));
+  return fallback;
+}
+
+function toNum(value: unknown, fallback = 0): number {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return Number(value);
+  return fallback;
+}
+
+function recordNum(row: unknown, key: string, fallback = 0): number {
+  if (row && typeof row === 'object') return toNum((row as Record<string, unknown>)[key], fallback);
+  return fallback;
+}
+
+export function emptyWp10Percentage(): PercentageModifiers {
+  return {
+    hpPct: 0,
+    atkPct: 0,
+    defPct: 0,
+    speedPct: 0,
+    critRateBonus: 0,
+    critDamageBonus: 0,
+    blockRateBonus: 0,
+    dodgeRateBonus: 0,
+    dmgBonus: 0,
+    dmgReduction: 0,
+    initRage: 0,
+  };
+}
+
+export function mergeWp10Percentage(
+  base: PercentageModifiers,
+  extra: PercentageModifiers,
+): PercentageModifiers {
+  const out: PercentageModifiers = { ...base };
+  out.hpPct = (out.hpPct ?? 0) + (extra.hpPct ?? 0);
+  out.atkPct = (out.atkPct ?? 0) + (extra.atkPct ?? 0);
+  out.defPct = (out.defPct ?? 0) + (extra.defPct ?? 0);
+  out.speedPct = (out.speedPct ?? 0) + (extra.speedPct ?? 0);
+  out.critRateBonus = (out.critRateBonus ?? 0) + (extra.critRateBonus ?? 0);
+  out.critDamageBonus = (out.critDamageBonus ?? 0) + (extra.critDamageBonus ?? 0);
+  out.blockRateBonus = (out.blockRateBonus ?? 0) + (extra.blockRateBonus ?? 0);
+  out.dodgeRateBonus = (out.dodgeRateBonus ?? 0) + (extra.dodgeRateBonus ?? 0);
+  out.dmgBonus = (out.dmgBonus ?? 0) + (extra.dmgBonus ?? 0);
+  out.dmgReduction = Math.min(MAX_DAMAGE_REDUCTION, (out.dmgReduction ?? 0) + (extra.dmgReduction ?? 0));
+  out.initRage = (out.initRage ?? 0) + (extra.initRage ?? 0);
+  return out;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 1. 索引缓存                                                                */
+/* -------------------------------------------------------------------------- */
+
+export interface Wp10Lookup {
+  readonly tables: Wp10Tables;
+  readonly equipmentSetById: ReadonlyMap<number, Wp10EquipmentSetRow>;
+  readonly specialitysByType: ReadonlyMap<number, Wp10EquipmentSpecialityRow[]>;
+  readonly forgeCostByRank: ReadonlyMap<number, Wp10EquipmentForgeCostRow>;
+  readonly forgeChanceByLevel: ReadonlyMap<number, Wp10EquipmentForgeChanceRow>;
+  readonly forgeExpByLevel: ReadonlyMap<number, Wp10EquipmentForgeExpRow>;
+  readonly forgeParamByLevel: ReadonlyMap<number, Wp10EquipmentForgeParamRow[]>;
+  readonly forgeBonusByRank: ReadonlyMap<number, Wp10EquipmentForgeBonusRow[]>;
+  readonly amuletTemplateById: ReadonlyMap<number, Wp10AmuletTemplateRow>;
+  readonly amuletQualityById: ReadonlyMap<number, Wp10AmuletQualityRow>;
+  readonly amuletRankById: ReadonlyMap<number, Wp10AmuletRankRow>;
+  readonly amuletSlotOpenById: ReadonlyMap<number, Wp10AmuletSlotOpenRow>;
+  readonly amuletSpecialsByTemplate: ReadonlyMap<number, Wp10AmuletSpecialRow[]>;
+  readonly artifactTemplateById: ReadonlyMap<number, Wp10ArtifactTemplateRow>;
+  readonly artifactForgeInfoByTemplate: ReadonlyMap<number, Wp10ArtifactForgeInfoRow>;
+  readonly artifactUpgradeByLevel: ReadonlyMap<number, Wp10ArtifactUpgradeRow>;
+  readonly artifactAdvancedByLevel: ReadonlyMap<number, Wp10ArtifactUpgradeAdvancedRow>;
+  readonly artifactLuckByLevel: ReadonlyMap<number, Wp10ArtifactLuckChanceRow[]>;
+  readonly gemTemplateById: ReadonlyMap<number, Wp10GemTemplateRow>;
+  readonly gemGrowByQuality: ReadonlyMap<number, Wp10GemGrowRow>;
+  readonly gemTrainById: ReadonlyMap<number, Wp10GemTrainRow>;
+  readonly gemSuitById: ReadonlyMap<string, Wp10GemSuitRow>;
+  readonly runeTemplateById: ReadonlyMap<number, Wp10RuneTemplateRow>;
+  readonly runeTemplateByTypeRank: ReadonlyMap<string, Wp10RuneTemplateRow>;
+  readonly techTemplateById: ReadonlyMap<number, Wp10TechNodeTemplateRow>;
+  readonly techInfosByNode: ReadonlyMap<number, Wp10TechNodeInfoRow[]>;
+  readonly techConnectByNext: ReadonlyMap<number, Wp10TechConnectRow[]>;
+  readonly techConnectByPrevious: ReadonlyMap<number, Wp10TechConnectRow[]>;
+  readonly techNodeIdsByBranch: ReadonlyMap<number, number[]>;
+  readonly techEffectNameById: ReadonlyMap<number, string>;
+}
+
+const lookupCache = new WeakMap<Wp10Tables, Wp10Lookup>();
+
+function pushMap<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+}
+
+export function createWp10Lookup(tables: Wp10Tables): Wp10Lookup {
+  const cached = lookupCache.get(tables);
+  if (cached) return cached;
+
+  const equipmentSetById = new Map(tables.equipment_sets.map((row) => [row.id, row]));
+  const specialitysByType = new Map<number, Wp10EquipmentSpecialityRow[]>();
+  for (const row of tables.equipment_specialitys) pushMap(specialitysByType, row.idequipment_type, row);
+
+  const forgeCostByRank = new Map(tables.equipment_forge_costs.map((row) => [row.rank, row]));
+  const forgeChanceByLevel = new Map(tables.equipment_forge_chances.map((row) => [row.level, row]));
+  const forgeExpByLevel = new Map(tables.equipment_forge_exps.map((row) => [row.level, row]));
+  const forgeParamByLevel = new Map<number, Wp10EquipmentForgeParamRow[]>();
+  for (const row of tables.equipment_forge_params) pushMap(forgeParamByLevel, row.level, row);
+  const forgeBonusByRank = new Map<number, Wp10EquipmentForgeBonusRow[]>();
+  for (const row of tables.equipment_forge_bonuss) {
+    pushMap(forgeBonusByRank, row.rank, row);
+    if (row.type !== undefined) pushMap(forgeBonusByRank, row.type, row);
+  }
+
+  const amuletTemplateById = new Map(tables.amulet_templates.map((row) => [row.id, row]));
+  const amuletQualityById = new Map(tables.amulet_qualitys.map((row) => [row.id, row]));
+  const amuletRankById = new Map(tables.amulet_ranks.map((row) => [row.id, row]));
+  const amuletSlotOpenById = new Map(tables.amulet_slot_opens.map((row) => [row.id, row]));
+  const amuletSpecialsByTemplate = new Map<number, Wp10AmuletSpecialRow[]>();
+  for (const row of tables.amulet_specials) pushMap(amuletSpecialsByTemplate, row.idamulet_template, row);
+
+  const artifactTemplateById = new Map(tables.artifact_templates.map((row) => [row.idartifact_template, row]));
+  const artifactForgeInfoByTemplate = new Map<number, Wp10ArtifactForgeInfoRow>();
+  for (const row of [...tables.artifact_forge_infos].sort((a, b) => a.id - b.id)) {
+    if (!artifactForgeInfoByTemplate.has(row.idartifact_template)) {
+      artifactForgeInfoByTemplate.set(row.idartifact_template, row);
+    }
+  }
+  const artifactUpgradeByLevel = new Map(tables.artifact_upgrades.map((row) => [row.level, row]));
+  const artifactAdvancedByLevel = new Map(tables.artifact_upgrade_advanceds.map((row) => [row.level, row]));
+  const artifactLuckByLevel = new Map<number, Wp10ArtifactLuckChanceRow[]>();
+  for (const row of tables.artifact_luck_chances) pushMap(artifactLuckByLevel, row.id_level, row);
+
+  const gemTemplateById = new Map(tables.gem_templates.map((row) => [row.id, row]));
+  const gemGrowByQuality = new Map(tables.gem_grows.map((row) => [row.quality, row]));
+  const gemTrainById = new Map(tables.gem_trains.map((row) => [row.id, row]));
+  const gemSuitById = new Map(tables.gem_suits.map((row) => [String(row.id), row]));
+
+  const runeTemplateById = new Map(tables.rune_templates.map((row) => [row.idrune_template, row]));
+  const runeTemplateByTypeRank = new Map<string, Wp10RuneTemplateRow>();
+  for (const row of tables.rune_templates) {
+    const key = `${row.rune_type}:${row.rank}`;
+    if (!runeTemplateByTypeRank.has(key)) runeTemplateByTypeRank.set(key, row);
+  }
+
+  const techTemplateById = new Map(tables.tech_tree_node_templates.map((row) => [row.id, row]));
+  const techInfosByNode = new Map<number, Wp10TechNodeInfoRow[]>();
+  for (const row of tables.tech_tree_node_infos) pushMap(techInfosByNode, row.idnode, row);
+  for (const list of techInfosByNode.values()) list.sort((a, b) => a.idtech_point - b.idtech_point || a.id - b.id);
+  const techConnectByNext = new Map<number, Wp10TechConnectRow[]>();
+  const techConnectByPrevious = new Map<number, Wp10TechConnectRow[]>();
+  for (const row of tables.tech_tree_node_connects) {
+    pushMap(techConnectByNext, row.next, row);
+    pushMap(techConnectByPrevious, row.previous, row);
+  }
+  const techNodeIdsByBranch = new Map<number, number[]>();
+  for (const row of tables.tech_tree_node_templates) pushMap(techNodeIdsByBranch, row.tech_type, row.id);
+  for (const list of techNodeIdsByBranch.values()) list.sort((a, b) => a - b);
+  const techEffectNameById = new Map(tables.tech_effect_types.map((row) => [row.id, row.effect_name]));
+
+  const built: Wp10Lookup = {
+    tables,
+    equipmentSetById,
+    specialitysByType,
+    forgeCostByRank,
+    forgeChanceByLevel,
+    forgeExpByLevel,
+    forgeParamByLevel,
+    forgeBonusByRank,
+    amuletTemplateById,
+    amuletQualityById,
+    amuletRankById,
+    amuletSlotOpenById,
+    amuletSpecialsByTemplate,
+    artifactTemplateById,
+    artifactForgeInfoByTemplate,
+    artifactUpgradeByLevel,
+    artifactAdvancedByLevel,
+    artifactLuckByLevel,
+    gemTemplateById,
+    gemGrowByQuality,
+    gemTrainById,
+    gemSuitById,
+    runeTemplateById,
+    runeTemplateByTypeRank,
+    techTemplateById,
+    techInfosByNode,
+    techConnectByNext,
+    techConnectByPrevious,
+    techNodeIdsByBranch,
+    techEffectNameById,
+  };
+  lookupCache.set(tables, built);
+  return built;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 2. 装备 4 套装 + 160 特技                                                    */
+/* -------------------------------------------------------------------------- */
+
+export interface Wp10EquipmentSetEffect {
+  setId: number;
+  specialityId: number | null;
+  name: string;
+  description: string;
+  requiredPieces: number;
+  flatBonuses: StatBonus[];
+  percentageBonuses: PercentageModifiers;
+  heroicWill: boolean;
+}
+
+/**
+ * 4 套装的战斗效果（套装名/描述来自 `equipment_sets`，效果语义来自原版描述）：
+ * - 1 尖峰套装「攻击+300 命中+10」→ ATK +300，命中折算暴击率 +10%
+ * - 2 御法套装「功法+200 暴击+5」→ ATK +200，暴击率 +5%
+ * - 3 玄武之怒「暴击+10 免爆+10」→ 暴击率 +10%，减伤 +10%
+ * - 4 英雄意志「受致命伤害保留1兵不倒」→ heroicWill（每场首次致命伤害保留 1 HP）
+ *
+ * 注：`equipment_sets.idspeciality` (6001..6004) 在 `equipment_specialitys` 中没有对应效果行，
+ * 故按套装描述映射；未知 setId 仅返回空效果。
+ */
+export function getEquipmentSetEffect(tables: Wp10Tables, setId: number): Wp10EquipmentSetEffect | null {
+  const lookup = createWp10Lookup(tables);
+  const row = lookup.equipmentSetById.get(setId);
+  if (!row) return null;
+  const base: Wp10EquipmentSetEffect = {
+    setId,
+    specialityId: row.idspeciality ?? null,
+    name: row.name ?? `套装 ${setId}`,
+    description: row.desc ?? '',
+    requiredPieces: WP10_EQUIPMENT_SET_REQUIRED_PIECES,
+    flatBonuses: [],
+    percentageBonuses: emptyWp10Percentage(),
+    heroicWill: false,
+  };
+  switch (setId) {
+    case 1:
+      return {
+        ...base,
+        flatBonuses: [{ stat: 'ATK', value: 300 }],
+        percentageBonuses: mergeWp10Percentage(base.percentageBonuses, { critRateBonus: 0.1 }),
+      };
+    case 2:
+      return {
+        ...base,
+        flatBonuses: [{ stat: 'ATK', value: 200 }],
+        percentageBonuses: mergeWp10Percentage(base.percentageBonuses, { critRateBonus: 0.05 }),
+      };
+    case 3:
+      return {
+        ...base,
+        percentageBonuses: mergeWp10Percentage(base.percentageBonuses, { critRateBonus: 0.1, dmgReduction: 0.1 }),
+      };
+    case 4:
+      return { ...base, heroicWill: true };
+    default:
+      return base;
+  }
+}
+
+export function listEquipmentSetEffects(tables: Wp10Tables): Wp10EquipmentSetEffect[] {
+  const lookup = createWp10Lookup(tables);
+  return [...lookup.equipmentSetById.keys()]
+    .sort((a, b) => a - b)
+    .map((setId) => getEquipmentSetEffect(tables, setId))
+    .filter((entry): entry is Wp10EquipmentSetEffect => entry !== null);
+}
+
+export interface Wp10EquipmentSetActivation {
+  counts: Record<string, number>;
+  activeSetIds: number[];
+  effects: Wp10EquipmentSetEffect[];
+}
+
+export function computeEquipmentSetActivation(
+  tables: Wp10Tables,
+  equippedSetIds: readonly (number | null | undefined)[],
+): Wp10EquipmentSetActivation {
+  const counts: Record<string, number> = {};
+  for (const raw of equippedSetIds) {
+    const setId = toInt(raw, 0);
+    if (setId <= 0) continue;
+    const key = String(setId);
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  const activeSetIds = Object.keys(counts)
+    .map((key) => Number(key))
+    .filter((setId) => (counts[String(setId)] ?? 0) >= WP10_EQUIPMENT_SET_REQUIRED_PIECES)
+    .sort((a, b) => a - b);
+  const effects = activeSetIds
+    .map((setId) => getEquipmentSetEffect(tables, setId))
+    .filter((entry): entry is Wp10EquipmentSetEffect => entry !== null);
+  return { counts, activeSetIds, effects };
+}
+
+/** 按 `equipment_specialitys.ratio` 权重从指定装备类型的 160 特技池中抽取一个（确定性）。 */
+export function rollEquipmentSpeciality(
+  tables: Wp10Tables,
+  equipmentType: number,
+  random: number,
+): Wp10EquipmentSpecialityRow | null {
+  const lookup = createWp10Lookup(tables);
+  const pool = [...(lookup.specialitysByType.get(toInt(equipmentType, 0)) ?? [])]
+    .filter((row) => row.ratio > 0)
+    .sort((a, b) => a.idspeciality - b.idspeciality);
+  if (pool.length === 0) return null;
+  const total = pool.reduce((sum, row) => sum + row.ratio, 0);
+  const roll = clamp(Number.isFinite(random) ? random : 0, 0, 0.999999999) * total;
+  let cursor = 0;
+  for (const row of pool) {
+    cursor += row.ratio;
+    if (roll < cursor) return row;
+  }
+  return pool[pool.length - 1] ?? null;
+}
+
+export interface Wp10EquipmentSpecialityResolution {
+  specialityId: number;
+  ratio: number;
+  chance: number;
+  equipmentTypes: number[];
+}
+
+export function resolveEquipmentSpecialities(
+  tables: Wp10Tables,
+  specialityIds: readonly (number | null | undefined)[],
+): Wp10EquipmentSpecialityResolution[] {
+  const lookup = createWp10Lookup(tables);
+  const wanted = new Set<number>();
+  for (const raw of specialityIds) {
+    const id = toInt(raw, 0);
+    if (id > 0) wanted.add(id);
+  }
+  const out: Wp10EquipmentSpecialityResolution[] = [];
+  for (const id of [...wanted].sort((a, b) => a - b)) {
+    let ratio = 0;
+    const types: number[] = [];
+    let total = 0;
+    for (const [type, rows] of lookup.specialitysByType.entries()) {
+      total += rows.reduce((sum, row) => sum + row.ratio, 0);
+      const match = rows.find((row) => row.idspeciality === id);
+      if (match) {
+        ratio = Math.max(ratio, match.ratio);
+        types.push(type);
+      }
+    }
+    if (ratio > 0) {
+      out.push({
+        specialityId: id,
+        ratio,
+        chance: total > 0 ? round4(ratio / total) : 0,
+        equipmentTypes: types.sort((a, b) => a - b),
+      });
+    }
+  }
+  return out;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 3. 玄铁炼化（equipment_forge_*）                                            */
+/* -------------------------------------------------------------------------- */
+
+function nearestLevelRow<T extends { level: number }>(rows: readonly T[], tableLevel: number): T | null {
+  if (rows.length === 0) return null;
+  let best: T | null = null;
+  for (const row of rows) {
+    if (row.level <= tableLevel && (!best || row.level > best.level)) best = row;
+  }
+  return best ?? rows.reduce((min, row) => (row.level < min.level ? row : min), rows[0]!);
+}
+
+function readChanceWeights(row: Wp10EquipmentForgeChanceRow | null | undefined): number[] {
+  if (!row) return [];
+  const weights: number[] = [];
+  for (let index = 1; index <= 10; index += 1) {
+    const value = recordNum(row, `chance${index}`, 0);
+    if (value > 0) weights.push(value);
+  }
+  return weights;
+}
+
+export interface Wp10EquipmentForgeQuote {
+  rank: number;
+  currentLevel: number;
+  nextLevel: number;
+  maxLevel: number;
+  lockCount: number;
+  basePrice: number;
+  lockCost: number;
+  copperCost: number;
+  expGain: number;
+  chanceWeights: number[];
+  /** 抽中最高权重档视为炼化成功；来自 equipment_forge_chances 权重表。 */
+  successChance: number;
+  bonusParams: Array<{ paramType: number; value: number }>;
+  rankBonusRows: Wp10EquipmentForgeBonusRow[];
+}
+
+export function getEquipmentForgeQuote(
+  tables: Wp10Tables,
+  input: { rank: number; currentLevel: number; lockCount?: number },
+): Wp10EquipmentForgeQuote {
+  const lookup = createWp10Lookup(tables);
+  const rank = Math.max(2, toInt(input.rank, 2));
+  const currentLevel = clamp(toInt(input.currentLevel, 0), 0, WP10_TECH_MAX_FORGE_LEVEL - 1);
+  const nextLevel = Math.min(WP10_TECH_MAX_FORGE_LEVEL, currentLevel + 1);
+  const lockCount = clamp(toInt(input.lockCount, 0), 0, 2);
+  const costRows = [...lookup.forgeCostByRank.values()].sort((a, b) => a.rank - b.rank);
+  const costRow =
+    costRows.find((row) => row.rank === rank) ??
+    [...costRows].reverse().find((row) => row.rank <= rank) ??
+    costRows[0] ??
+    null;
+  const lockKey = `lock${lockCount}`;
+  const lockCost = toInt(costRow ? (costRow as unknown as Record<string, unknown>)[lockKey] : 0, 0);
+  const basePrice = toInt(tables.equipment_forge_prices[0]?.price, 0);
+
+  const tableLevel = nextLevel * WP10_EQUIPMENT_FORGE_TABLE_LEVEL_FACTOR;
+  const chanceRow = nearestLevelRow(tables.equipment_forge_chances, tableLevel);
+  const chanceWeights = readChanceWeights(chanceRow);
+  const totalWeight = chanceWeights.reduce((sum, value) => sum + value, 0);
+  const bestWeight = chanceWeights.length > 0 ? Math.max(...chanceWeights) : 0;
+  const successChance = totalWeight > 0 ? round4(bestWeight / totalWeight) : 0;
+  const expRow = nearestLevelRow(tables.equipment_forge_exps, tableLevel);
+  const expGain = expRow?.exp ?? 0;
+
+  const paramLevel = nearestLevelRow(tables.equipment_forge_params, tableLevel)?.level ?? null;
+  const bonusParams =
+    paramLevel === null
+      ? []
+      : [...(lookup.forgeParamByLevel.get(paramLevel) ?? [])]
+          .sort((a, b) => a.param_type - b.param_type)
+          .map((row) => ({ paramType: row.param_type, value: row.param }));
+  const rankBonusRows = (() => {
+    const candidates = tables.equipment_forge_bonuss.filter((row) => row.rank === rank);
+    if (candidates.length > 0) return [...candidates].sort((a, b) => a.id - b.id);
+    const lower = [...tables.equipment_forge_bonuss]
+      .filter((row) => row.rank <= rank)
+      .sort((a, b) => b.rank - a.rank);
+    return lower.length > 0 ? lower.filter((row) => row.rank === lower[0]!.rank) : [];
+  })();
+
+  return {
+    rank,
+    currentLevel,
+    nextLevel,
+    maxLevel: WP10_TECH_MAX_FORGE_LEVEL,
+    lockCount,
+    basePrice,
+    lockCost,
+    copperCost: basePrice + lockCost,
+    expGain,
+    chanceWeights,
+    successChance,
+    bonusParams,
+    rankBonusRows,
+  };
+}
+
+export interface Wp10EquipmentForgeOutcome extends Wp10EquipmentForgeQuote {
+  success: boolean;
+  outcomeIndex: number;
+  newLevel: number;
+  expAdded: number;
+}
+
+/** 权威炼化：roll ∈ [0,1) 由服务端 `ctx.nextSeed()` 派生；失败也计入炼化经验。 */
+export function resolveEquipmentForgeAttempt(
+  tables: Wp10Tables,
+  input: { rank: number; currentLevel: number; lockCount?: number; roll: number },
+): Wp10EquipmentForgeOutcome {
+  const quote = getEquipmentForgeQuote(tables, input);
+  const roll = clamp(Number.isFinite(input.roll) ? input.roll : 0, 0, 0.999999999);
+  const success = quote.chanceWeights.length > 0 && roll < quote.successChance;
+  const outcomeIndex =
+    quote.chanceWeights.length > 0
+      ? Math.min(
+          quote.chanceWeights.length - 1,
+          Math.floor(clamp(roll / Math.max(quote.successChance, 0.0001), 0, 0.999999) * quote.chanceWeights.length),
+        )
+      : 0;
+  return {
+    ...quote,
+    success,
+    outcomeIndex,
+    newLevel: success ? quote.nextLevel : quote.currentLevel,
+    expAdded: quote.expGain,
+  };
+}
+
+export function getEquipmentRankName(tables: Wp10Tables, rank: number): string {
+  const row = tables.equipment_rank_names.find((entry) => entry.rank === rank);
+  return row?.clrname ?? `${rank} 阶`;
+}
+
+export function getEquipmentRankExp(tables: Wp10Tables, rank: number): number {
+  return tables.equipment_exps.find((entry) => entry.rank === rank)?.exp ?? 0;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4. 护符：开槽 / 神铸 / 兑换 / 拆解                                          */
+/* -------------------------------------------------------------------------- */
+
+export function getAmuletQualityValue(tables: Wp10Tables, quality: number): number {
+  const lookup = createWp10Lookup(tables);
+  return lookup.amuletQualityById.get(toInt(quality, 1))?.value ?? 100;
+}
+
+export function getAmuletMaxSockets(tables: Wp10Tables, templateId: number): number {
+  const lookup = createWp10Lookup(tables);
+  return lookup.amuletTemplateById.get(toInt(templateId, 0))?.socket ?? 0;
+}
+
+export function getAmuletRankName(tables: Wp10Tables, rank: number): string {
+  const lookup = createWp10Lookup(tables);
+  return lookup.amuletRankById.get(toInt(rank, 1))?.name ?? `阶位 ${rank}`;
+}
+
+export interface Wp10AmuletSlotOpenQuote {
+  socketIndex: number;
+  copper: number;
+  vipRequired: number;
+}
+
+/** 开第 `nextSocketIndex`（1-based）个槽位；成本/贵族门槛来自 `amulet_slot_opens`。 */
+export function getAmuletSlotOpenQuote(
+  tables: Wp10Tables,
+  nextSocketIndex: number,
+): Wp10AmuletSlotOpenQuote | null {
+  const lookup = createWp10Lookup(tables);
+  const row = lookup.amuletSlotOpenById.get(toInt(nextSocketIndex, 0));
+  if (!row) return null;
+  return { socketIndex: row.id, copper: row.cost, vipRequired: row.vip_required };
+}
+
+export interface Wp10AmuletForgeQuote {
+  currentRank: number;
+  nextRank: number;
+  maxRank: number;
+  qualityValue: number;
+  copper: number;
+  specialId: number | null;
+  specialEffectIds: number[];
+}
+
+/**
+ * 护符神铸（升阶）：原版 `amulet_forge_tool` 表在 pkl 中缺失（见 meta.missingTables）。
+ * 成本适配：`amulet_qualitys.value × 50 × 目标阶位` 铜钱；达到阶位 2 起可读取 `amulet_specials`。
+ */
+export function getAmuletForgeQuote(
+  tables: Wp10Tables,
+  input: { templateId: number; quality: number; rank: number },
+): Wp10AmuletForgeQuote | null {
+  const lookup = createWp10Lookup(tables);
+  const ranks = [...lookup.amuletRankById.keys()].sort((a, b) => a - b);
+  const maxRank = Math.max(WP10_AMULET_MAX_RANK, ...ranks);
+  const currentRank = clamp(toInt(input.rank, 1), 1, maxRank);
+  if (currentRank >= maxRank) return null;
+  const nextRank = currentRank + 1;
+  const qualityValue = getAmuletQualityValue(tables, input.quality);
+  const specials = lookup.amuletSpecialsByTemplate.get(toInt(input.templateId, 0)) ?? [];
+  const matched = specials.find((row) => row.id === nextRank) ?? specials[0] ?? null;
+  const specialEffectIds = matched
+    ? [matched.idsuit_effect1, matched.idsuit_effect2, matched.idsuit_effect3, matched.idsuit_effect4].filter(
+        (value): value is number => typeof value === 'number' && value > 0,
+      )
+    : [];
+  return {
+    currentRank,
+    nextRank,
+    maxRank,
+    qualityValue,
+    copper: qualityValue * 50 * nextRank,
+    specialId: matched?.id ?? null,
+    specialEffectIds,
+  };
+}
+
+export function getAmuletSpecialEffects(
+  tables: Wp10Tables,
+  templateId: number,
+  specialId?: number | null,
+): number[] {
+  const lookup = createWp10Lookup(tables);
+  const specials = lookup.amuletSpecialsByTemplate.get(toInt(templateId, 0)) ?? [];
+  const row = specialId != null ? specials.find((entry) => entry.id === specialId) : specials[0];
+  if (!row) return [];
+  return [row.idsuit_effect1, row.idsuit_effect2, row.idsuit_effect3, row.idsuit_effect4].filter(
+    (value): value is number => typeof value === 'number' && value > 0,
+  );
+}
+
+export interface Wp10AmuletExchangeQuote {
+  templateId: number;
+  name: string;
+  quality: number;
+  maxSockets: number;
+  copper: number;
+}
+
+/** 护符兑换（`ui_buttons#51`）：成本适配为 `amulet_qualitys.value × 100` 铜钱。 */
+export function getAmuletExchangeQuote(tables: Wp10Tables, templateId: number): Wp10AmuletExchangeQuote | null {
+  const lookup = createWp10Lookup(tables);
+  const template = lookup.amuletTemplateById.get(toInt(templateId, 0));
+  if (!template) return null;
+  return {
+    templateId: template.id,
+    name: template.name ?? `护符 ${template.id}`,
+    quality: template.quality,
+    maxSockets: template.socket,
+    copper: getAmuletQualityValue(tables, template.quality) * 100,
+  };
+}
+
+export function getAmuletDisassembleRefund(tables: Wp10Tables, quality: number): number {
+  return getAmuletQualityValue(tables, quality) * 20;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5. 法宝：升级 / 降级 / 继承 / 制衡                                          */
+/* -------------------------------------------------------------------------- */
+
+export function getArtifactTemplateName(tables: Wp10Tables, templateId: number): string {
+  const lookup = createWp10Lookup(tables);
+  return lookup.artifactForgeInfoByTemplate.get(toInt(templateId, 0))?.name ?? `法宝 ${templateId}`;
+}
+
+export function getArtifactMaxLevel(tables: Wp10Tables): number {
+  return tables.artifact_upgrade_advanceds.reduce((max, row) => Math.max(max, row.level), 1);
+}
+
+export function getArtifactNeedExp(tables: Wp10Tables, level: number): number {
+  const row = tables.artifact_upgrade_advanceds.find((entry) => entry.level === level);
+  return row?.need_exp ?? 0;
+}
+
+export interface Wp10ArtifactUpgradeQuote {
+  currentLevel: number;
+  targetLevel: number;
+  maxLevel: number;
+  copper: number;
+  spirit: number;
+  needExp: number;
+}
+
+/**
+ * 法宝升级成本：目标等级的 `artifact_upgrades.stones` 作为铜钱成本，
+ * 灵石成本按 `ceil(stones / 20)` 换算；`need_exp` 来自 `artifact_upgrade_advanceds`。
+ */
+export function getArtifactUpgradeQuote(tables: Wp10Tables, currentLevel: number): Wp10ArtifactUpgradeQuote | null {
+  const maxLevel = getArtifactMaxLevel(tables);
+  const level = clamp(toInt(currentLevel, 1), 1, maxLevel);
+  if (level >= maxLevel) return null;
+  const targetLevel = level + 1;
+  const row = tables.artifact_upgrades.find((entry) => entry.level === targetLevel);
+  const stones = row?.stones ?? 0;
+  return {
+    currentLevel: level,
+    targetLevel,
+    maxLevel,
+    copper: stones,
+    spirit: Math.ceil(stones / 20),
+    needExp: getArtifactNeedExp(tables, level),
+  };
+}
+
+export interface Wp10ArtifactExpResult {
+  level: number;
+  exp: number;
+  levelsGained: number;
+}
+
+/** 累加法宝经验并按 `artifact_upgrade_advanceds.need_exp` 连续升阶（等级封顶）。 */
+export function applyArtifactExp(
+  tables: Wp10Tables,
+  input: { level: number; exp: number; gain: number },
+): Wp10ArtifactExpResult {
+  const maxLevel = getArtifactMaxLevel(tables);
+  let level = clamp(toInt(input.level, 1), 1, maxLevel);
+  let exp = Math.max(0, toInt(input.exp, 0)) + Math.max(0, toInt(input.gain, 0));
+  let levelsGained = 0;
+  while (level < maxLevel) {
+    const need = getArtifactNeedExp(tables, level);
+    if (need <= 0 || exp < need) break;
+    exp -= need;
+    level += 1;
+    levelsGained += 1;
+  }
+  if (level >= maxLevel) exp = 0;
+  return { level, exp, levelsGained };
+}
+
+export interface Wp10ArtifactLuckResult {
+  luck: number;
+  chance: number;
+}
+
+/** 按 `artifact_luck_chances.id_level` 对应行的 chance 权重抽取幸运档（确定性）。 */
+export function resolveArtifactLuck(
+  tables: Wp10Tables,
+  level: number,
+  roll: number,
+): Wp10ArtifactLuckResult {
+  const lookup = createWp10Lookup(tables);
+  const rows = [...(lookup.artifactLuckByLevel.get(toInt(level, 1)) ?? [])]
+    .filter((row) => row.chance > 0)
+    .sort((a, b) => a.id - b.id);
+  if (rows.length === 0) return { luck: 0, chance: 0 };
+  const total = rows.reduce((sum, row) => sum + row.chance, 0);
+  const rollScaled = clamp(Number.isFinite(roll) ? roll : 0, 0, 0.999999999) * total;
+  let cursor = 0;
+  for (const row of rows) {
+    cursor += row.chance;
+    if (rollScaled < cursor) {
+      return { luck: row.luck ?? 0, chance: round4(row.chance / total) };
+    }
+  }
+  const last = rows[rows.length - 1]!;
+  return { luck: last.luck ?? 0, chance: round4(last.chance / total) };
+}
+
+export interface Wp10ArtifactDowngradeQuote {
+  currentLevel: number;
+  targetLevel: number;
+  refundCopper: number;
+  refundSpirit: number;
+}
+
+/** 法宝降级：至少 2 级可降；返还当前等级 `artifact_upgrades` 行 stones 的 50% 铜钱与 25% 灵石。 */
+export function getArtifactDowngradeQuote(tables: Wp10Tables, currentLevel: number): Wp10ArtifactDowngradeQuote | null {
+  const level = toInt(currentLevel, 1);
+  if (level <= 1) return null;
+  const row = tables.artifact_upgrades.find((entry) => entry.level === level);
+  const stones = row?.stones ?? 0;
+  return {
+    currentLevel: level,
+    targetLevel: level - 1,
+    refundCopper: Math.floor(stones * 0.5),
+    refundSpirit: Math.floor(stones / 80),
+  };
+}
+
+export interface Wp10ArtifactInheritQuote {
+  copper: number;
+  spirit: number;
+}
+
+/** 法宝继承：目标法宝继承来源法宝等级/经验，来源重置为 1 级；成本按来源等级换算。 */
+export function getArtifactInheritQuote(tables: Wp10Tables, sourceLevel: number): Wp10ArtifactInheritQuote {
+  const level = clamp(toInt(sourceLevel, 1), 1, getArtifactMaxLevel(tables));
+  return { copper: level * 500, spirit: level * 50 };
+}
+
+export interface Wp10ArtifactZhihengQuote {
+  gold: number;
+  cooldownMs: number;
+  timeRaw: number;
+}
+
+/**
+ * 法宝制衡重铸：`artifact_zhihengs.gold` 为金币成本，`time` 按“小时”冷却适配（原表未注明单位）。
+ */
+export function getArtifactZhihengQuote(tables: Wp10Tables): Wp10ArtifactZhihengQuote | null {
+  const row: Wp10ArtifactZhihengRow | undefined = tables.artifact_zhihengs[0];
+  if (!row) return null;
+  return { gold: row.gold, cooldownMs: row.time * 3_600_000, timeRaw: row.time };
+}
+
+export interface Wp10ArtifactExchangeQuote {
+  templateId: number;
+  name: string;
+  quality: number;
+  copper: number;
+}
+
+/** 法宝兑换：`artifact_templates.money` 为铜钱价（缺失时退化为 `reputation × 100`）。 */
+export function getArtifactExchangeQuote(tables: Wp10Tables, templateId: number): Wp10ArtifactExchangeQuote | null {
+  const lookup = createWp10Lookup(tables);
+  const row = lookup.artifactTemplateById.get(toInt(templateId, 0));
+  if (!row) return null;
+  const copper = row.money ?? (row.reputation ?? 200) * 100;
+  const info = lookup.artifactForgeInfoByTemplate.get(row.idartifact_template);
+  return {
+    templateId: row.idartifact_template,
+    name: info?.name ?? `法宝 ${row.idartifact_template}`,
+    quality: Math.max(2, toInt(info?.color, 2)),
+    copper: Math.max(0, Math.round(copper)),
+  };
+}
+
+export function listArtifactTemplates(tables: Wp10Tables): Array<{
+  templateId: number;
+  name: string;
+  quality: number;
+  copper: number;
+  maxLevel: number;
+}> {
+  return [...tables.artifact_templates]
+    .sort((a, b) => a.idartifact_template - b.idartifact_template)
+    .map((row) => {
+      const quote = getArtifactExchangeQuote(tables, row.idartifact_template);
+      return quote
+        ? { ...quote, maxLevel: getArtifactMaxLevel(tables) }
+        : null;
+    })
+    .filter((entry): entry is { templateId: number; name: string; quality: number; copper: number; maxLevel: number } => entry !== null);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 6. 宝石：培养 / 拆解 / 套装                                                  */
+/* -------------------------------------------------------------------------- */
+
+export function getGemGrowRow(tables: Wp10Tables, quality: number): Wp10GemGrowRow | null {
+  return createWp10Lookup(tables).gemGrowByQuality.get(toInt(quality, 2)) ?? tables.gem_grows[0] ?? null;
+}
+
+/** 宝石 Lv.`level` → 下一级所需经验（来自 gem_grows.grow{level+1}）。 */
+export function getGemNextLevelExp(tables: Wp10Tables, quality: number, level: number): number {
+  const row = getGemGrowRow(tables, quality);
+  if (!row) return 0;
+  const lv = clamp(toInt(level, 1), 1, WP10_GEM_MAX_LEVEL);
+  if (lv >= WP10_GEM_MAX_LEVEL) return 0;
+  return Math.max(0, toInt(recordNum(row, `grow${lv + 1}`, 0), 0));
+}
+
+export interface Wp10GemTrainQuote {
+  trainId: number;
+  trainType: number;
+  copper: number;
+  expGain: number;
+  growRatio: number;
+}
+
+/** 宝石培养：默认取 `gem_trains` 最小 id 行；铜钱成本 = grow_value × 100，经验 = grow_value。 */
+export function getGemTrainQuote(tables: Wp10Tables, trainId?: number): Wp10GemTrainQuote | null {
+  const lookup = createWp10Lookup(tables);
+  const sorted = [...tables.gem_trains].sort((a, b) => a.id - b.id);
+  const row = trainId !== undefined ? lookup.gemTrainById.get(toInt(trainId, 0)) : sorted[0];
+  if (!row) return null;
+  return {
+    trainId: row.id,
+    trainType: row.type,
+    copper: row.grow_value * 100,
+    expGain: row.grow_value,
+    growRatio: row.grow_ratio ?? 0,
+  };
+}
+
+export interface Wp10GemExpResult {
+  level: number;
+  exp: number;
+  levelsGained: number;
+}
+
+export function applyGemExp(
+  tables: Wp10Tables,
+  input: { quality: number; level: number; exp: number; gain: number },
+): Wp10GemExpResult {
+  let level = clamp(toInt(input.level, 1), 1, WP10_GEM_MAX_LEVEL);
+  let exp = Math.max(0, toInt(input.exp, 0)) + Math.max(0, toInt(input.gain, 0));
+  let levelsGained = 0;
+  while (level < WP10_GEM_MAX_LEVEL) {
+    const need = getGemNextLevelExp(tables, input.quality, level);
+    if (need <= 0 || exp < need) break;
+    exp -= need;
+    level += 1;
+    levelsGained += 1;
+  }
+  if (level >= WP10_GEM_MAX_LEVEL) exp = 0;
+  return { level, exp, levelsGained };
+}
+
+/** 宝石拆解：返还 `gem_grows.value × level` 铜钱（原表无拆解返还表，显式适配）。 */
+export function getGemDisassembleRefund(tables: Wp10Tables, quality: number, level: number): number {
+  const grow = getGemGrowRow(tables, quality);
+  if (!grow) return 0;
+  return Math.max(0, Math.floor(toNum(grow.value, 0) * clamp(toInt(level, 1), 1, WP10_GEM_MAX_LEVEL)));
+}
+
+export function getGemColor(tables: Wp10Tables, templateId: number): number {
+  const template = createWp10Lookup(tables).gemTemplateById.get(toInt(templateId, 0));
+  if (!template) return 0;
+  if (template.color !== undefined) return template.color;
+  const property = tables.gem_propertys.find((row) => row.id === template.idproperty1);
+  return property?.color ?? 0;
+}
+
+/** 单颗宝石提供的套装颜色点数：Lv.1-2=1，每 2 级 +1，最高 5。 */
+export function gemColorPoints(level: number): number {
+  const lv = Number.isFinite(level) ? Math.max(1, Math.floor(level)) : 1;
+  return Math.min(5, Math.ceil(lv / 2));
+}
+
+export function doesGemSuitMatch(
+  tables: Wp10Tables,
+  suit: Wp10GemSuitRow,
+  socketedGems: readonly { templateId: number; level: number }[],
+): boolean {
+  let blue = 0;
+  let yellow = 0;
+  let red = 0;
+  let prismatic = 0;
+  for (const gem of socketedGems) {
+    const points = gemColorPoints(gem.level);
+    const color = getGemColor(tables, gem.templateId);
+    if (color === 0) blue += points;
+    else if (color === 1) yellow += points;
+    else if (color === 2) red += points;
+    else prismatic += points;
+  }
+  const deficit =
+    Math.max(0, (suit.blue_count ?? 0) - blue) +
+    Math.max(0, (suit.yellow_count ?? 0) - yellow) +
+    Math.max(0, (suit.red_count ?? 0) - red);
+  return prismatic >= deficit;
+}
+
+export interface Wp10GemSuitResolution {
+  suit: Wp10GemSuitRow;
+  satisfied: boolean;
+  bonuses: StatBonus[];
+  dmgBonus: number;
+  dmgReduction: number;
+}
+
+export function resolveActiveGemSuit(
+  tables: Wp10Tables,
+  suitId: string | null | undefined,
+  socketedGems: readonly { templateId: number; level: number }[],
+): Wp10GemSuitResolution | null {
+  if (!suitId) return null;
+  const suit = createWp10Lookup(tables).gemSuitById.get(String(suitId));
+  if (!suit) return null;
+  const satisfied = doesGemSuitMatch(tables, suit, socketedGems);
+  return {
+    suit,
+    satisfied,
+    bonuses: [],
+    dmgBonus: 0,
+    dmgReduction: 0,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 7. 符石：合成 / 快速升级 / 共鸣套装                                          */
+/* -------------------------------------------------------------------------- */
+
+export interface Wp10RuneFuseQuote {
+  runeType: number;
+  targetRank: number;
+  targetTemplateId: number | null;
+  copper: number;
+  spirit: number;
+}
+
+function runeUpgradeStepCost(targetRank: number): { copper: number; spirit: number } {
+  return { copper: 500 * targetRank, spirit: 50 * targetRank };
+}
+
+export function getRuneFuseQuote(
+  tables: Wp10Tables,
+  input: { runeType: number; rank: number },
+): Wp10RuneFuseQuote | null {
+  const lookup = createWp10Lookup(tables);
+  const rank = toInt(input.rank, 0);
+  if (rank < 1 || rank >= WP10_RUNE_MAX_RANK) return null;
+  const targetRank = rank + 1;
+  const target = lookup.runeTemplateByTypeRank.get(`${input.runeType}:${targetRank}`) ?? null;
+  const cost = runeUpgradeStepCost(targetRank);
+  return { runeType: input.runeType, targetRank, targetTemplateId: target?.idrune_template ?? null, ...cost };
+}
+
+export interface Wp10RuneRapidUpQuote {
+  runeType: number;
+  fromRank: number;
+  targetRank: number;
+  targetTemplateId: number | null;
+  copper: number;
+  spirit: number;
+}
+
+/** 符石快速升级：从当前阶一次性补足到目标阶，成本逐阶累加。 */
+export function getRuneRapidUpQuote(
+  tables: Wp10Tables,
+  input: { runeType: number; rank: number; targetRank: number },
+): Wp10RuneRapidUpQuote | null {
+  const lookup = createWp10Lookup(tables);
+  const fromRank = clamp(toInt(input.rank, 1), 1, WP10_RUNE_MAX_RANK);
+  const targetRank = clamp(toInt(input.targetRank, fromRank), 1, WP10_RUNE_MAX_RANK);
+  if (targetRank <= fromRank) return null;
+  let copper = 0;
+  let spirit = 0;
+  for (let rank = fromRank + 1; rank <= targetRank; rank += 1) {
+    const step = runeUpgradeStepCost(rank);
+    copper += step.copper;
+    spirit += step.spirit;
+  }
+  const target = lookup.runeTemplateByTypeRank.get(`${input.runeType}:${targetRank}`) ?? null;
+  return {
+    runeType: input.runeType,
+    fromRank,
+    targetRank,
+    targetTemplateId: target?.idrune_template ?? null,
+    copper,
+    spirit,
+  };
+}
+
+export interface Wp10RuneSetResolution {
+  set: Wp10RuneSetRow;
+  bonuses: Array<{ spec: number; param: number }>;
+  dmgBonus: number;
+  dmgReduction: number;
+}
+
+/** 符文共鸣：装备中 rank ≥ set.level 的符文数量达到 set.num 即激活，取要求最高的一套。 */
+export function resolveActiveWp10RuneSet(
+  tables: Wp10Tables,
+  equippedRunes: readonly { runeType: number; rank: number }[],
+): Wp10RuneSetResolution | null {
+  let best: Wp10RuneSetRow | null = null;
+  for (const set of tables.rune_sets) {
+    const qualified = equippedRunes.filter((rune) => rune.rank >= set.level).length;
+    if (qualified >= set.num) {
+      if (!best || set.num > best.num || (set.num === best.num && set.level > best.level)) best = set;
+    }
+  }
+  if (!best) return null;
+  const bonuses: Array<{ spec: number; param: number }> = [];
+  if (best.spec1 !== undefined && best.param1 !== undefined) bonuses.push({ spec: best.spec1, param: best.param1 });
+  if (best.spec2 !== undefined && best.param2 !== undefined) bonuses.push({ spec: best.spec2, param: best.param2 });
+  return { set: best, bonuses, dmgBonus: 0, dmgReduction: 0 };
+}
+
+export function getRuneTemplate(
+  tables: Wp10Tables,
+  runeType: number,
+  rank: number,
+): Wp10RuneTemplateRow | null {
+  return createWp10Lookup(tables).runeTemplateByTypeRank.get(`${runeType}:${rank}`) ?? null;
+}
+
+export function getRuneScore(tables: Wp10Tables, rank: number): number {
+  return tables.rune_scores.find((row) => row.rank === rank)?.score ?? 0;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 8. 1,200 节点科技树：分支懒加载 / 前置 / 升级 / 加成                         */
+/* -------------------------------------------------------------------------- */
+
+export const WP10_TECH_BRANCH_LABELS: Readonly<Record<number, string>> = {
+  2: '部队科技',
+  4: '将领科技',
+  6: '阵法科技',
+};
+
+export function getTechBranchLabel(branch: number): string {
+  return WP10_TECH_BRANCH_LABELS[branch] ?? `科技分支 ${branch}`;
+}
+
+function resolveUiToNodeId(lookup: Wp10Lookup, uiId: number, preferredBranch?: number): number | null {
+  const matches = lookup.tables.tech_tree_node_templates.filter((row) => row.id_ui === uiId);
+  if (matches.length === 0) return null;
+  if (preferredBranch !== undefined) {
+    const sameBranch = matches.find((row) => row.tech_type === preferredBranch);
+    if (sameBranch) return sameBranch.id;
+  }
+  return matches.reduce((min, row) => (row.id < min.id ? row : min), matches[0]!).id;
+}
+
+/** 返回节点直属前置节点（connect.previous 映射到模板 id；数据缺口如实跳过）。 */
+export function getTechNodePrerequisiteIds(tables: Wp10Tables, nodeId: number): number[] {
+  const lookup = createWp10Lookup(tables);
+  const template = lookup.techTemplateById.get(toInt(nodeId, 0));
+  if (!template) return [];
+  const edges = lookup.techConnectByNext.get(template.id_ui) ?? [];
+  const out = new Set<number>();
+  for (const edge of edges) {
+    if (edge.previous === template.id_ui) continue;
+    const prereqId = resolveUiToNodeId(lookup, edge.previous, template.tech_type);
+    if (prereqId !== null && prereqId !== template.id) out.add(prereqId);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+export function getTechNodeChildIds(tables: Wp10Tables, nodeId: number): number[] {
+  const lookup = createWp10Lookup(tables);
+  const template = lookup.techTemplateById.get(toInt(nodeId, 0));
+  if (!template) return [];
+  const edges = lookup.techConnectByPrevious.get(template.id_ui) ?? [];
+  const out = new Set<number>();
+  for (const edge of edges) {
+    if (edge.next === template.id_ui) continue;
+    const childId = resolveUiToNodeId(lookup, edge.next, template.tech_type);
+    if (childId !== null && childId !== template.id) out.add(childId);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+function getTechNodeTreeIds(tables: Wp10Tables, template: Wp10TechNodeTemplateRow): number[] {
+  const trees = new Set<number>();
+  for (const row of tables.tech_tree_node_connects) {
+    if (row.previous === template.id_ui || row.next === template.id_ui) trees.add(row.idtree);
+  }
+  return [...trees].sort((a, b) => a - b);
+}
+
+export function getTechNodeInfoRows(tables: Wp10Tables, nodeId: number): Wp10TechNodeInfoRow[] {
+  return [...(createWp10Lookup(tables).techInfosByNode.get(toInt(nodeId, 0)) ?? [])];
+}
+
+/** 科技节点第 `level` 级成本：count1 → 铜钱；count2 → 灵石（×50）；其余 count 原表多为 0/缺省。 */
+export function getTechLevelCost(
+  info: Wp10TechNodeInfoRow,
+): { copper: number; spirit: number } {
+  const copper = Math.max(0, Math.round(info.cost_treasure_count1 ?? 0));
+  const spirit = Math.max(0, Math.round((info.cost_treasure_count2 ?? 0) * 50));
+  return { copper, spirit };
+}
+
+export interface Wp10TechNodeLevelDef {
+  level: number;
+  type: string;
+  param: number;
+  cdTimeSec: number;
+  cost: { copper: number; spirit: number };
+  tooltip?: number;
+}
+
+export function buildTechNodeView(
+  tables: Wp10Tables,
+  template: Wp10TechNodeTemplateRow,
+  currentLevel = 0,
+): Wp10TechBranchNode {
+  const infos = getTechNodeInfoRows(tables, template.id);
+  const primary = infos[0] ?? null;
+  return {
+    id: template.id,
+    uiId: template.id_ui,
+    branch: template.tech_type,
+    maxLevel: template.max_tech_point,
+    ...(template.reqlevel !== undefined ? { reqLevel: template.reqlevel } : {}),
+    icon: template.icon,
+    treeIds: getTechNodeTreeIds(tables, template),
+    prerequisiteIds: getTechNodePrerequisiteIds(tables, template.id),
+    childIds: getTechNodeChildIds(tables, template.id),
+    primaryType: primary?.type ?? null,
+    primaryParam: primary?.param ?? null,
+    cdTimeSec: primary?.cd_time ?? 0,
+    currentLevel: clamp(toInt(currentLevel, 0), 0, template.max_tech_point),
+  };
+}
+
+export function listTechBranches(tables: Wp10Tables): Wp10TechBranchSummary[] {
+  const lookup = createWp10Lookup(tables);
+  const branches = [...lookup.techNodeIdsByBranch.entries()].sort((a, b) => a[0] - b[0]);
+  return branches.map(([branch, nodeIds]) => {
+    const templates = nodeIds
+      .map((id) => lookup.techTemplateById.get(id))
+      .filter((row): row is Wp10TechNodeTemplateRow => row !== undefined);
+    const treeIds = new Set<number>();
+    const uiIds = new Set(templates.map((row) => row.id_ui));
+    for (const row of tables.tech_tree_node_connects) {
+      if (uiIds.has(row.previous) || uiIds.has(row.next)) treeIds.add(row.idtree);
+    }
+    const reqLevels = templates
+      .map((row) => row.reqlevel)
+      .filter((value): value is number => typeof value === 'number');
+    return {
+      branch,
+      label: getTechBranchLabel(branch),
+      nodeCount: templates.length,
+      treeCount: treeIds.size,
+      trees: [...treeIds].sort((a, b) => a - b),
+      ...(reqLevels.length > 0
+        ? { minReqLevel: Math.min(...reqLevels), maxReqLevel: Math.max(...reqLevels) }
+        : {}),
+    };
+  });
+}
+
+export function buildTechBranch(
+  tables: Wp10Tables,
+  input: { branch: number; offset?: number; limit?: number; techLevels?: Record<string, number> },
+): Wp10TechBranchResponse {
+  const lookup = createWp10Lookup(tables);
+  const branch = toInt(input.branch, 0);
+  const allIds = lookup.techNodeIdsByBranch.get(branch) ?? [];
+  const offset = clamp(toInt(input.offset, 0), 0, Math.max(0, allIds.length));
+  const limit = clamp(toInt(input.limit, 60), 1, 120);
+  const pageIds = allIds.slice(offset, offset + limit);
+  const levels = input.techLevels ?? {};
+  const nodes: Wp10TechBranchNode[] = [];
+  for (const id of pageIds) {
+    const template = lookup.techTemplateById.get(id);
+    if (!template) continue;
+    nodes.push(buildTechNodeView(tables, template, levels[String(id)] ?? 0));
+  }
+  return {
+    branch,
+    label: getTechBranchLabel(branch),
+    total: allIds.length,
+    offset,
+    limit,
+    nodes,
+  };
+}
+
+export function getTechNodeDetail(
+  tables: Wp10Tables,
+  nodeId: number,
+  currentLevel = 0,
+): { node: Wp10TechBranchNode; levels: Wp10TechNodeLevelDef[] } | null {
+  const lookup = createWp10Lookup(tables);
+  const template = lookup.techTemplateById.get(toInt(nodeId, 0));
+  if (!template) return null;
+  const levels: Wp10TechNodeLevelDef[] = getTechNodeInfoRows(tables, template.id).map((info) => ({
+    level: info.idtech_point,
+    type: info.type,
+    param: info.param,
+    cdTimeSec: info.cd_time,
+    cost: getTechLevelCost(info),
+    ...(info.tooltip !== undefined ? { tooltip: info.tooltip } : {}),
+  }));
+  return { node: buildTechNodeView(tables, template, currentLevel), levels };
+}
+
+export type Wp10TechUpgradeCheck =
+  | { ok: true; nodeId: number; targetLevel: number; cost: { copper: number; spirit: number }; cdTimeSec: number }
+  | {
+      ok: false;
+      nodeId: number;
+      reason: 'NOT_FOUND' | 'MAX_LEVEL' | 'LEVEL_TOO_LOW' | 'PREREQUISITE' | 'NO_LEVEL_INFO';
+      message: string;
+      missingPrerequisiteIds?: number[];
+      targetLevel?: number;
+      reqLevel?: number;
+    };
+
+/**
+ * 科技节点升级前置校验：
+ * 1) 模板/等级行存在；2) 未达 max_tech_point；3) 主公等级 ≥ reqlevel；
+ * 4) 所有直属前置节点（connect.previous 映射）至少 1 级。
+ */
+export function checkTechNodeUpgrade(
+  tables: Wp10Tables,
+  input: { nodeId: number; techLevels: Record<string, number>; playerLevel: number },
+): Wp10TechUpgradeCheck {
+  const lookup = createWp10Lookup(tables);
+  const nodeId = toInt(input.nodeId, 0);
+  const template = lookup.techTemplateById.get(nodeId);
+  if (!template) return { ok: false, nodeId, reason: 'NOT_FOUND', message: `科技节点 ${nodeId} 不存在` };
+  const currentLevel = clamp(toInt(input.techLevels[String(nodeId)] ?? 0, 0), 0, template.max_tech_point);
+  if (currentLevel >= template.max_tech_point) {
+    return { ok: false, nodeId, reason: 'MAX_LEVEL', message: '该科技节点已满级' };
+  }
+  if (typeof template.reqlevel === 'number' && input.playerLevel < template.reqlevel) {
+    return {
+      ok: false,
+      nodeId,
+      reason: 'LEVEL_TOO_LOW',
+      message: `需要主公等级 ${template.reqlevel}`,
+      reqLevel: template.reqlevel,
+      targetLevel: currentLevel + 1,
+    };
+  }
+  const prereqs = getTechNodePrerequisiteIds(tables, nodeId);
+  const missing = prereqs.filter((id) => toInt(input.techLevels[String(id)] ?? 0, 0) < 1);
+  if (missing.length > 0) {
+    return {
+      ok: false,
+      nodeId,
+      reason: 'PREREQUISITE',
+      message: '前置科技节点尚未研究',
+      missingPrerequisiteIds: missing,
+      targetLevel: currentLevel + 1,
+    };
+  }
+  const targetLevel = currentLevel + 1;
+  const info = (lookup.techInfosByNode.get(nodeId) ?? []).find((row) => row.idtech_point === targetLevel);
+  if (!info) {
+    return { ok: false, nodeId, reason: 'NO_LEVEL_INFO', message: '该等级缺少科技配置行', targetLevel };
+  }
+  return {
+    ok: true,
+    nodeId,
+    targetLevel,
+    cost: getTechLevelCost(info),
+    cdTimeSec: info.cd_time,
+  };
+}
+
+/**
+ * 科技节点词条类型 → 百分比修正映射（param 按“百分点”处理，÷100 后写入 PercentageModifiers）。
+ * 覆盖 pkl 中全部 19 种 tech_tree_node_infos.type。
+ */
+export function addTechParamToPercentage(
+  percentage: PercentageModifiers,
+  type: string,
+  param: number,
+): void {
+  const value = Number.isFinite(param) ? param / 100 : 0;
+  switch (type) {
+    case 'spec_hp':
+      percentage.hpPct = (percentage.hpPct ?? 0) + value;
+      break;
+    case 'spec_attack':
+    case 'spec_spell':
+    case 'spec_strength':
+      percentage.atkPct = (percentage.atkPct ?? 0) + value;
+      break;
+    case 'spec_defence':
+    case 'spec_leadership':
+      percentage.defPct = (percentage.defPct ?? 0) + value;
+      break;
+    case 'spec_power':
+      percentage.hpPct = (percentage.hpPct ?? 0) + value;
+      break;
+    case 'spec_fixeddamage':
+    case 'spec_damage':
+      percentage.dmgBonus = (percentage.dmgBonus ?? 0) + value;
+      break;
+    case 'spec_fixedprotection':
+    case 'spec_protection':
+    case 'spec_resilience':
+      percentage.dmgReduction = Math.min(MAX_DAMAGE_REDUCTION, (percentage.dmgReduction ?? 0) + value);
+      break;
+    case 'spec_crit':
+    case 'spec_hit':
+      percentage.critRateBonus = (percentage.critRateBonus ?? 0) + value;
+      break;
+    case 'spec_crit_reduce':
+      percentage.dmgReduction = Math.min(MAX_DAMAGE_REDUCTION, (percentage.dmgReduction ?? 0) + value);
+      break;
+    case 'spec_heroic':
+      percentage.critDamageBonus = (percentage.critDamageBonus ?? 0) + value;
+      break;
+    case 'spec_dodge':
+      percentage.dodgeRateBonus = (percentage.dodgeRateBonus ?? 0) + value;
+      break;
+    case 'spec_block':
+    case 'spec_counter':
+      percentage.blockRateBonus = (percentage.blockRateBonus ?? 0) + value;
+      break;
+    default:
+      break;
+  }
+}
+
+export interface Wp10TechTreeBonusResult {
+  percentage: PercentageModifiers;
+  totalLevels: number;
+  activeNodeCount: number;
+  byBranch: Record<string, number>;
+}
+
+/** 聚合玩家全部已研究科技节点的属性加成（用于 player-modifiers 与客户端预览共用）。 */
+export function computeTechTreeBonuses(
+  tables: Wp10Tables,
+  techLevels: Record<string, number>,
+): Wp10TechTreeBonusResult {
+  const lookup = createWp10Lookup(tables);
+  const percentage = emptyWp10Percentage();
+  let totalLevels = 0;
+  let activeNodeCount = 0;
+  const byBranch: Record<string, number> = {};
+  for (const [key, rawLevel] of Object.entries(techLevels)) {
+    const level = Math.max(0, Math.trunc(rawLevel));
+    if (level <= 0) continue;
+    const nodeId = Number(key);
+    if (!Number.isFinite(nodeId)) continue;
+    const template = lookup.techTemplateById.get(nodeId);
+    if (!template) continue;
+    const capped = Math.min(level, template.max_tech_point);
+    const infos = lookup.techInfosByNode.get(nodeId) ?? [];
+    let counted = 0;
+    for (const info of infos) {
+      if (info.idtech_point <= capped) {
+        addTechParamToPercentage(percentage, info.type, info.param);
+        counted += 1;
+      }
+    }
+    if (counted > 0) {
+      activeNodeCount += 1;
+      totalLevels += capped;
+      const branchKey = String(template.tech_type);
+      byBranch[branchKey] = (byBranch[branchKey] ?? 0) + capped;
+    }
+  }
+  return { percentage, totalLevels, activeNodeCount, byBranch };
+}
+
+export interface Wp10TechQueueBuyQuote {
+  gold: number;
+  nextQueueBuys: number;
+  maxBuys: number;
+  addedSlots: number;
+}
+
+export function getTechQueueBuyQuote(tables: Wp10Tables, currentQueueBuys: number): Wp10TechQueueBuyQuote | null {
+  const rows = [...tables.tech_tree_queue_buy_costs].sort((a, b) => a.idtimes - b.idtimes);
+  if (rows.length === 0) return null;
+  const buys = clamp(toInt(currentQueueBuys, 0), 0, rows.length);
+  if (buys >= rows.length) return null;
+  const row = rows[buys]!;
+  return { gold: row.gold_cost, nextQueueBuys: buys + 1, maxBuys: rows.length, addedSlots: 1 };
+}
+
+export interface Wp10TechCdClearQuote {
+  gold: number;
+  clearedCount: number;
+}
+
+/** 科技队列 CD 清除：`tech_tree_queue_CDclear_costs.gold_cost × 队列中条目数`（至少 1 条才可清除）。 */
+export function getTechCdClearQuote(tables: Wp10Tables, activeCount: number): Wp10TechCdClearQuote | null {
+  const count = Math.max(0, Math.trunc(activeCount));
+  if (count <= 0) return null;
+  const row = tables.tech_tree_queue_CDclear_costs[0];
+  if (!row) return null;
+  return { gold: row.gold_cost * count, clearedCount: count };
+}
+
+export function getTechEffectName(tables: Wp10Tables, effectType: number): string {
+  return createWp10Lookup(tables).techEffectNameById.get(toInt(effectType, 0)) ?? `effect_${effectType}`;
+}
+
+export function getEquipmentTypeRows(tables: Wp10Tables): Wp10EquipmentTypeRow[] {
+  return [...tables.equipment_types];
+}
+
+/** 供客户端/服务端预览的通用默认百分比对象（所有字段为 0）。 */
+export function normalizeWp10Percentage(percentage: PercentageModifiers): Required<PercentageModifiers> {
+  return {
+    hpPct: round4(percentage.hpPct ?? 0),
+    atkPct: round4(percentage.atkPct ?? 0),
+    defPct: round4(percentage.defPct ?? 0),
+    speedPct: round4(percentage.speedPct ?? 0),
+    critRateBonus: round4(percentage.critRateBonus ?? 0),
+    critDamageBonus: round4(percentage.critDamageBonus ?? 0),
+    blockRateBonus: round4(percentage.blockRateBonus ?? 0),
+    dodgeRateBonus: round4(percentage.dodgeRateBonus ?? 0),
+    dmgBonus: round4(percentage.dmgBonus ?? 0),
+    dmgReduction: round4(Math.min(MAX_DAMAGE_REDUCTION, percentage.dmgReduction ?? 0)),
+    initRage: round4(percentage.initRage ?? 0),
+  };
+}

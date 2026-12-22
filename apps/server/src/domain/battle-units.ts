@@ -41,6 +41,8 @@ export interface CreateBattleUnitInput {
   normalSkillOverride?: BattleSkill;
   /** `null` 表示显式禁用终极技，不能回退到英雄表里的通用技能。 */
   ultimateSkillOverride?: BattleSkill | null;
+  /** WP10「英雄意志」套装：每场首次致命伤害保留 1 HP。 */
+  fatalGuardOnce?: boolean;
 }
 
 export function createBattleUnitSnapshot(input: CreateBattleUnitInput): BattleUnitSnapshot {
@@ -79,6 +81,7 @@ export function createBattleUnitSnapshot(input: CreateBattleUnitInput): BattleUn
     normalSkill: resolvedNormal,
     ...(resolvedUltimate ? { ultimateSkill: resolvedUltimate } : {}),
     ...(passives.length > 0 ? { passiveSkills: passives.map(toBattleSkill) } : {}),
+    ...(input.fatalGuardOnce ? { fatalGuardOnce: true } : {}),
   };
 }
 

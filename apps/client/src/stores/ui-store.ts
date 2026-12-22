@@ -73,6 +73,7 @@ export type ModalEntry =
   | { id: string; type: 'social'; initialTab?: 'chat' | 'welfare' }
   | { id: string; type: 'adventure' }
   | { id: string; type: 'artifact-gem' }
+  | { id: string; type: 'wp10-equipment' }
   | { id: string; type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
   | { id: string; type: 'gm' }
   | { id: string; type: 'soon'; title: string; detail?: string };
@@ -99,6 +100,7 @@ export type ModalInput =
   | { type: 'social'; initialTab?: 'chat' | 'welfare' }
   | { type: 'adventure' }
   | { type: 'artifact-gem' }
+  | { type: 'wp10-equipment' }
   | { type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
   | { type: 'more' }
   | { type: 'gm' }

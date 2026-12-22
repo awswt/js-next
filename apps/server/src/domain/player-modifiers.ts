@@ -12,6 +12,7 @@ import {
   DEPLOY_SLOTS_HARD_CAP,
   computeHeroStats,
   mergeP7PercentageModifiers,
+  mergeWp10Percentage,
   type BuildingLevel,
   type BuildingType,
   type ComputedStats,
@@ -20,6 +21,7 @@ import {
   type PercentageModifiers,
   type StatBonus,
   type TechBonusKind,
+  type Wp10ComputedBonusSummary,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { PlayerBuildingRow, PlayerHeroRow, PlayerTechSpiritRow } from '../db/schema.js';
@@ -211,6 +213,8 @@ export interface PlayerModifierSet {
   p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>;
   /** Phase 9 WP7 (P1-b) 主角四形态天赋累计加成（仅作用于主角） */
   mainHeroTalentBonuses?: MainHeroTalentBonus;
+  /** Phase 9.5 WP10 装备套装/护符/宝石/符石/科技树聚合加成 */
+  wp10BonusesByHeroId?: ReadonlyMap<string, Wp10ComputedBonusSummary>;
 }
 
 export function buildPlayerModifierSet(
@@ -309,17 +313,20 @@ export function computeHeroStatsForRow(
     teamBonuses?: StatBonus[];
     p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>;
     mainHeroTalentBonuses?: MainHeroTalentBonus;
+    wp10BonusesByHeroId?: ReadonlyMap<string, Wp10ComputedBonusSummary>;
   },
 ): ComputedStats {
   const hero = tables.heroesById.get(heroRow.templateId);
   if (!hero) throw new Error(`玩家武将 ${heroRow.id} 引用了不存在的配置模板 ${heroRow.templateId}`);
   const equipEnhancePct = mods.buildingEffects?.equipEnhancePct ?? 0;
   const p7Bonus = mods.p7BonusesByHeroId?.get(heroRow.id);
+  const wp10Bonus = mods.wp10BonusesByHeroId?.get(heroRow.id);
   const equipmentBonuses: StatBonus[] = [
     ...collectHeroEquipmentBonuses(heroRow, tables, equipEnhancePct),
     ...collectStarSpiritBonuses(heroRow, tables, mods.techSpirit.starSpiritNodes),
     ...(mods.teamBonuses ?? []),
     ...(p7Bonus?.flatBonuses ?? []),
+    ...(wp10Bonus?.flatBonuses ?? []),
   ];
   let percentage: PercentageModifiers = { ...mods.percentage };
   if (heroRow.amuletId) {
@@ -334,6 +341,9 @@ export function computeHeroStatsForRow(
   }
   if (p7Bonus) {
     percentage = mergeP7PercentageModifiers(percentage, p7Bonus.percentageBonuses);
+  }
+  if (wp10Bonus) {
+    percentage = mergeWp10Percentage(percentage, wp10Bonus.percentageBonuses);
   }
   if (heroRow.isMainHero && mods.mainHeroTalentBonuses) {
     const tb = mods.mainHeroTalentBonuses;
