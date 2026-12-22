@@ -734,6 +734,9 @@ export function createRepositories(exec: DbExecutor) {
         .update(playerCampaignConditionResults)
         .set(patch)
         .where(eq(playerCampaignConditionResults.id, id));
+    },
+  };
+
   const spiritStatesRepo = {
     async findByPlayerId(playerId: string): Promise<PlayerSpiritStateRow | null> {
       return first(
