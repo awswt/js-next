@@ -8,6 +8,7 @@ import {
   type BattleUnitSnapshot,
   type MainHeroTalentBonus,
   type P7ComputedBonusSummary,
+  type Wp14aGodBonusSummary,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
@@ -17,6 +18,7 @@ import type {
   PlayerHeroRow,
 } from '../db/schema.js';
 import { createBattleUnitSnapshot } from '../domain/battle-units.js';
+import { loadWp14aGodListBonuses } from '../domain/wp14a-godlist.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import {
@@ -45,6 +47,7 @@ export function buildPlayerBattleContext(
   p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>,
   mainHeroSelection?: { formId: string; activeSkillId: string },
   mainHeroTalentBonuses?: MainHeroTalentBonus,
+  godListBonuses?: Wp14aGodBonusSummary,
 ): PlayerBattleContext {
   const roster = computeRoster(
     tables,
@@ -55,6 +58,7 @@ export function buildPlayerBattleContext(
     fairyId,
     p7BonusesByHeroId,
     mainHeroTalentBonuses,
+    godListBonuses,
   );
   const heroRowById = new Map(heroRows.map((row) => [row.id, row]));
   const units: BattleUnitSnapshot[] = [];
@@ -115,13 +119,14 @@ export async function loadPlayerBattleContext(
   techSpirit: TechSpiritState,
   options: { fairyId?: string | null; formationRowOverride?: PlayerFormationRow | null } = {},
 ): Promise<PlayerBattleContext> {
-  const [player, buildings, heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses] = await Promise.all([
+  const [player, buildings, heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, godListBonuses] = await Promise.all([
     repos.players.findById(playerId),
     repos.buildings.listByPlayer(playerId),
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
     loadP7HeroBonusesMap(repos, tables.dir, playerId),
     loadMainHeroTalentBonuses(repos, playerId),
+    loadWp14aGodListBonuses(repos, tables, playerId),
   ]);
   const effectiveFormation = options.formationRowOverride !== undefined ? options.formationRowOverride : formationRow;
   const mainHeroSelection = player
@@ -137,5 +142,6 @@ export async function loadPlayerBattleContext(
     p7BonusesByHeroId,
     mainHeroSelection,
     mainHeroTalentBonuses,
+    godListBonuses,
   );
 }

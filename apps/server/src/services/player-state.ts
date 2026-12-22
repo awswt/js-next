@@ -24,6 +24,7 @@ import {
   type MainHeroTalentBonus,
   type P7ComputedBonusSummary,
   type PlayerStateResponse,
+  type Wp14aGodBonusSummary,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { DatabaseHandle } from '../db/client.js';
@@ -41,6 +42,7 @@ import type {
   PlayerRow,
 } from '../db/schema.js';
 import { buildCityEventWave, toCityEventState } from '../domain/city-events.js';
+import { loadWp14aGodListBonuses } from '../domain/wp14a-godlist.js';
 import {
   buildPlayerModifierSet,
   computeHeroStatsForRow,
@@ -148,8 +150,9 @@ export function computeRoster(
   fairyId: string | null = null,
   p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>,
   mainHeroTalentBonuses?: MainHeroTalentBonus,
+  godListBonuses?: Wp14aGodBonusSummary,
 ): ComputedPlayerRoster {
-  const mods = buildPlayerModifierSet(tables, buildingRows, techSpirit);
+  const mods = buildPlayerModifierSet(tables, buildingRows, techSpirit, godListBonuses);
   if (p7BonusesByHeroId && p7BonusesByHeroId.size > 0) {
     mods.p7BonusesByHeroId = p7BonusesByHeroId;
   }
@@ -440,11 +443,12 @@ export async function settlePlayerState(
   }
 
   // 4) 武将属性与战力（叠加 P7 神器/宝石/套装/符文聚合加成 + WP7 主角四形态天赋加成）
-  const [heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses] = await Promise.all([
+  const [heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, godListBonuses] = await Promise.all([
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
     loadP7HeroBonusesMap(repos, tables.dir, playerId),
     loadMainHeroTalentBonuses(repos, playerId),
+    loadWp14aGodListBonuses(repos, tables, playerId),
   ]);
   const roster = computeRoster(
     tables,
@@ -455,6 +459,7 @@ export async function settlePlayerState(
     player.fairyId ?? null,
     p7BonusesByHeroId,
     mainHeroTalentBonuses,
+    godListBonuses,
   );
   if (roster.combatPower !== player.combatPower) patch.combatPower = roster.combatPower;
 

@@ -74,6 +74,9 @@ export type ModalEntry =
   | { id: string; type: 'adventure' }
   | { id: string; type: 'artifact-gem' }
   | { id: string; type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
+  | { id: string; type: 'god-list' }
+  | { id: string; type: 'world-map' }
+  | { id: string; type: 'convoy' }
   | { id: string; type: 'gm' }
   | { id: string; type: 'soon'; title: string; detail?: string };
 
@@ -100,6 +103,9 @@ export type ModalInput =
   | { type: 'adventure' }
   | { type: 'artifact-gem' }
   | { type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
+  | { type: 'god-list' }
+  | { type: 'world-map' }
+  | { type: 'convoy' }
   | { type: 'more' }
   | { type: 'gm' }
   | { type: 'soon'; title: string; detail?: string };

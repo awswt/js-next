@@ -29,6 +29,15 @@ const ArtifactGemRunePanel = lazy(() =>
 const PveTowersPanel = lazy(() =>
   import('../panels/p7/PveTowersPanel').then((m) => ({ default: m.PveTowersPanel })),
 );
+const Wp14aGodListPanel = lazy(() =>
+  import('../panels/wp14a/GodListPanel').then((m) => ({ default: m.GodListPanel })),
+);
+const Wp14aWorldMapPanel = lazy(() =>
+  import('../panels/wp14a/WorldMapPanel').then((m) => ({ default: m.WorldMapPanel })),
+);
+const Wp14aConvoyPanel = lazy(() =>
+  import('../panels/wp14a/ConvoyPanel').then((m) => ({ default: m.ConvoyPanel })),
+);
 const GmConsolePanel = lazy(() => import('../panels/GmConsolePanel').then((m) => ({ default: m.GmConsolePanel })));
 const PlayerHubPanel = lazy(() => import('../panels/PlayerHubPanel').then((m) => ({ default: m.PlayerHubPanel })));
 
@@ -68,6 +77,9 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   adventure: 'h-[86dvh] max-h-[480px] max-w-[720px]',
   'artifact-gem': 'h-[88dvh] max-h-[540px] max-w-[820px]',
   'p7-pve-towers': 'h-[88dvh] max-h-[540px] max-w-[820px]',
+  'god-list': 'max-w-none',
+  'world-map': 'max-w-none',
+  convoy: 'max-w-none',
   gm: 'h-[86dvh] max-h-[500px] max-w-[760px]',
 };
 
@@ -79,6 +91,9 @@ const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'growth',
   'artifact-gem',
   'p7-pve-towers',
+  'god-list',
+  'world-map',
+  'convoy',
   'arena',
   'pvp',
   'social',
@@ -124,6 +139,12 @@ function getModalLabel(entry: ModalEntry): string {
       return '神器 · 宝石 · 符文';
     case 'p7-pve-towers':
       return '通天降魔录';
+    case 'god-list':
+      return '封神榜 · 神格';
+    case 'world-map':
+      return '世界 · 16 城与资源点';
+    case 'convoy':
+      return '镖局 · 完整押运';
     case 'gm':
       return '天机阁 · 调试与存档';
   }
@@ -192,6 +213,12 @@ function renderModalContent(entry: ModalEntry) {
           }}
         />
       );
+    case 'god-list':
+      return <Wp14aGodListPanel />;
+    case 'world-map':
+      return <Wp14aWorldMapPanel />;
+    case 'convoy':
+      return <Wp14aConvoyPanel />;
     case 'gm':
       return <GmConsolePanel />;
   }

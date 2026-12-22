@@ -515,6 +515,154 @@ export const vipClaims = sqliteTable(
   ],
 );
 
+/* -------------------------------------------------------------------------- */
+/* Phase 9 WP14A: 封神榜神格 / 世界 16 城 / 押镖完整化（统一 p9_wp14a_ 前缀）    */
+/* -------------------------------------------------------------------------- */
+export const wp14aGodListState = sqliteTable('p9_wp14a_god_list_state', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  slotLevelsJson: text('slot_levels_json').notNull().default('{}'),
+  slotEquipsJson: text('slot_equips_json').notNull().default('{}'),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const wp14aGodAchievementClaims = sqliteTable(
+  'p9_wp14a_god_achievement_claims',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    achievementId: integer('achievement_id').notNull(),
+    claimedAt: integer('claimed_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp14a_god_claims_unique').on(t.playerId, t.achievementId),
+  ],
+);
+
+export const wp14aWorldCityState = sqliteTable(
+  'p9_wp14a_world_city_state',
+  {
+    cityId: integer('city_id').primaryKey(),
+    ownerPlayerId: text('owner_player_id').references(() => players.id, { onDelete: 'set null' }),
+    ownerName: text('owner_name'),
+    occupiedAt: integer('occupied_at'),
+    prosperity: integer('prosperity').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [index('idx_p9_wp14a_world_city_owner').on(t.ownerPlayerId)],
+);
+
+export const wp14aWorldResourceState = sqliteTable(
+  'p9_wp14a_world_resource_state',
+  {
+    resourceId: integer('resource_id').primaryKey(),
+    ownerPlayerId: text('owner_player_id').references(() => players.id, { onDelete: 'set null' }),
+    ownerName: text('owner_name'),
+    occupiedAt: integer('occupied_at'),
+    lastCollectAt: integer('last_collect_at'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [index('idx_p9_wp14a_world_resource_owner').on(t.ownerPlayerId)],
+);
+
+export const wp14aWorldDaily = sqliteTable(
+  'p9_wp14a_world_daily',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    dateKey: text('date_key').notNull(),
+    patrolCount: integer('patrol_count').notNull().default(0),
+    occupyCount: integer('occupy_count').notNull().default(0),
+    plunderCount: integer('plunder_count').notNull().default(0),
+    resourceOccupyCount: integer('resource_occupy_count').notNull().default(0),
+    resourceCollectCount: integer('resource_collect_count').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_p9_wp14a_world_daily_unique').on(t.playerId, t.dateKey)],
+);
+
+export const wp14aConvoyState = sqliteTable('p9_wp14a_convoy_state', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  lastResetDate: text('last_reset_date'),
+  status: text('status').notNull().default('IDLE'),
+  runId: text('run_id'),
+  quality: integer('quality').notNull().default(1),
+  routeSegment: integer('route_segment').notNull().default(0),
+  totalSegments: integer('total_segments').notNull().default(16),
+  auto: integer('auto', { mode: 'boolean' }).notNull().default(false),
+  guarded: integer('guarded', { mode: 'boolean' }).notNull().default(false),
+  startedAt: integer('started_at'),
+  endsAt: integer('ends_at'),
+  cargoCopper: integer('cargo_copper').notNull().default(0),
+  baseReward: integer('base_reward').notNull().default(0),
+  dailyStarts: integer('daily_starts').notNull().default(0),
+  dailyRaidsDone: integer('daily_raids_done').notNull().default(0),
+  dailyRaidsReceived: integer('daily_raids_received').notNull().default(0),
+  totalRuns: integer('total_runs').notNull().default(0),
+  totalCargoEarned: integer('total_cargo_earned').notNull().default(0),
+  lastRefreshAt: integer('last_refresh_at'),
+  protectUntil: integer('protect_until'),
+  attackCdUntil: integer('attack_cd_until'),
+  defenseCdUntil: integer('defense_cd_until'),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const wp14aConvoyClaims = sqliteTable(
+  'p9_wp14a_convoy_claims',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    runId: text('run_id').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    claimedAt: integer('claimed_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_p9_wp14a_convoy_claims_unique').on(t.playerId, t.runId)],
+);
+
+export const wp14aConvoyRankClaims = sqliteTable(
+  'p9_wp14a_convoy_rank_claims',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    dateKey: text('date_key').notNull(),
+    rank: integer('rank').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    claimedAt: integer('claimed_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_p9_wp14a_convoy_rank_claims_unique').on(t.playerId, t.dateKey)],
+);
+
+export const wp14aBattleReports = sqliteTable(
+  'p9_wp14a_battle_reports',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind').notNull(),
+    attackerPlayerId: text('attacker_player_id').notNull(),
+    defenderPlayerId: text('defender_player_id'),
+    targetId: text('target_id').notNull(),
+    attackerWon: integer('attacker_won', { mode: 'boolean' }).notNull(),
+    seed: integer('seed').notNull(),
+    rewardsJson: text('rewards_json').notNull().default('[]'),
+    reportJson: text('report_json').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_p9_wp14a_reports_attacker').on(t.attackerPlayerId, t.createdAt),
+    index('idx_p9_wp14a_reports_defender').on(t.defenderPlayerId, t.createdAt),
+  ],
+);
+
 export type PlayerFragmentRow = typeof playerFragments.$inferSelect;
 export type PlayerEquipmentRow = typeof playerEquipment.$inferSelect;
 export type PlayerAmuletRow = typeof playerAmulets.$inferSelect;
@@ -532,3 +680,12 @@ export type PlayerMainHeroSkillRow = typeof playerMainHeroSkills.$inferSelect;
 export type PlayerMainHeroTalentRow = typeof playerMainHeroTalents.$inferSelect;
 export type PlayerMainHeroCurrencyRow = typeof playerMainHeroCurrencies.$inferSelect;
 export type VipClaimRow = typeof vipClaims.$inferSelect;
+export type Wp14aGodListStateRow = typeof wp14aGodListState.$inferSelect;
+export type Wp14aGodAchievementClaimRow = typeof wp14aGodAchievementClaims.$inferSelect;
+export type Wp14aWorldCityStateRow = typeof wp14aWorldCityState.$inferSelect;
+export type Wp14aWorldResourceStateRow = typeof wp14aWorldResourceState.$inferSelect;
+export type Wp14aWorldDailyRow = typeof wp14aWorldDaily.$inferSelect;
+export type Wp14aConvoyStateRow = typeof wp14aConvoyState.$inferSelect;
+export type Wp14aConvoyClaimRow = typeof wp14aConvoyClaims.$inferSelect;
+export type Wp14aConvoyRankClaimRow = typeof wp14aConvoyRankClaims.$inferSelect;
+export type Wp14aBattleReportRow = typeof wp14aBattleReports.$inferSelect;

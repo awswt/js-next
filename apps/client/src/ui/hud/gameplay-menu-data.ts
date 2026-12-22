@@ -204,3 +204,38 @@ export const GAMEPLAY_DRAWER_GROUPS: readonly GameplayDrawerGroup[] = [
     entries: pickDrawerEntries(['social']),
   },
 ];
+
+export type Wp14aDrawerModalType = 'god-list' | 'world-map' | 'convoy';
+
+export interface Wp14aMenuEntry {
+  modal: Wp14aDrawerModalType;
+  title: string;
+  description: string;
+  fallbackIcon: LucideIcon;
+  tone: GameplayIconTone;
+}
+
+/** WP14A 封神榜/世界/押镖独立入口；不并入 MORE_MENU，保留旧玩法导航数量契约。 */
+export const WP14A_DRAWER_ENTRIES: readonly Wp14aMenuEntry[] = [
+  {
+    modal: 'god-list',
+    title: '封神榜',
+    description: '神格装备 · 升级 · 成就',
+    fallbackIcon: Crown,
+    tone: 'gold',
+  },
+  {
+    modal: 'world-map',
+    title: '世界十六城',
+    description: '巡查 · 占领 · 资源产出',
+    fallbackIcon: Compass,
+    tone: 'teal',
+  },
+  {
+    modal: 'convoy',
+    title: '完整押镖',
+    description: '16段镖路 · 红商 · 劫镖',
+    fallbackIcon: Swords,
+    tone: 'crimson',
+  },
+];

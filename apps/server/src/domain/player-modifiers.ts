@@ -20,6 +20,7 @@ import {
   type PercentageModifiers,
   type StatBonus,
   type TechBonusKind,
+  type Wp14aGodBonusSummary,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { PlayerBuildingRow, PlayerHeroRow, PlayerTechSpiritRow } from '../db/schema.js';
@@ -211,12 +212,15 @@ export interface PlayerModifierSet {
   p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>;
   /** Phase 9 WP7 (P1-b) 主角四形态天赋累计加成（仅作用于主角） */
   mainHeroTalentBonuses?: MainHeroTalentBonus;
+  /** Phase 9 WP14A 封神榜神格修正（已装备槽位升级 + 已领取神格成就） */
+  godListBonuses?: Wp14aGodBonusSummary;
 }
 
 export function buildPlayerModifierSet(
   tables: LoadedTables,
   buildings: readonly PlayerBuildingRow[],
   techSpirit: TechSpiritState,
+  godListBonuses?: Wp14aGodBonusSummary,
 ): PlayerModifierSet {
   const buildingEffects = summarizeBuildingEffects(tables, buildings);
   const techLevels = techSpirit.techLevels;
@@ -227,7 +231,37 @@ export function buildPlayerModifierSet(
     critRateBonus: sumTechBonus(tables, techLevels, 'CRIT_RATE_PCT') / 100,
     initRage: sumTechBonus(tables, techLevels, 'RAGE_START'),
   };
-  return { tables, buildingEffects, techSpirit, percentage, teamBonuses: [] };
+  const set: PlayerModifierSet = { tables, buildingEffects, techSpirit, percentage, teamBonuses: [] };
+  if (godListBonuses) applyGodListModifiers(set, godListBonuses);
+  return set;
+}
+
+/**
+ * 把 WP14A 神格加成合并到统一修正集：
+ * - 固定生命/攻击/防御进入 teamBonuses，通过 computeHeroStatsForRow 进入面板与战斗单位；
+ * - 增伤/减伤/暴击进入 percentage，随战力公式与 simulateBattle 一并生效。
+ */
+export function applyGodListModifiers(
+  mods: PlayerModifierSet,
+  bonuses: Wp14aGodBonusSummary,
+): PlayerModifierSet {
+  mods.godListBonuses = bonuses;
+  if (bonuses.hp > 0) mods.teamBonuses.push({ stat: 'HP', value: bonuses.hp });
+  if (bonuses.atk > 0) mods.teamBonuses.push({ stat: 'ATK', value: bonuses.atk });
+  if (bonuses.def > 0) mods.teamBonuses.push({ stat: 'DEF', value: bonuses.def });
+  if (bonuses.dmgBonus > 0) {
+    mods.percentage.dmgBonus = (mods.percentage.dmgBonus ?? 0) + bonuses.dmgBonus;
+  }
+  if (bonuses.dmgReduction > 0) {
+    mods.percentage.dmgReduction = Math.min(
+      0.95,
+      (mods.percentage.dmgReduction ?? 0) + bonuses.dmgReduction,
+    );
+  }
+  if (bonuses.critRateBonus > 0) {
+    mods.percentage.critRateBonus = (mods.percentage.critRateBonus ?? 0) + bonuses.critRateBonus;
+  }
+  return mods;
 }
 
 function itemBonuses(

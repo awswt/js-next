@@ -491,3 +491,149 @@ export const vipClaims = pgTable(
     index('idx_vip_claims_player').on(t.playerId, t.claimedAt),
   ],
 );
+
+/* -------------------------------------------------------------------------- */
+/* Phase 9 WP14A: 封神榜神格 / 世界 16 城 / 押镖完整化（统一 p9_wp14a_ 前缀）    */
+/* -------------------------------------------------------------------------- */
+export const wp14aGodListState = pgTable('p9_wp14a_god_list_state', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  slotLevelsJson: text('slot_levels_json').notNull().default('{}'),
+  slotEquipsJson: text('slot_equips_json').notNull().default('{}'),
+  updatedAt: int64('updated_at').notNull(),
+});
+
+export const wp14aGodAchievementClaims = pgTable(
+  'p9_wp14a_god_achievement_claims',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    achievementId: int64('achievement_id').notNull(),
+    claimedAt: int64('claimed_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_p9_wp14a_god_claims_unique').on(t.playerId, t.achievementId)],
+);
+
+export const wp14aWorldCityState = pgTable(
+  'p9_wp14a_world_city_state',
+  {
+    cityId: int64('city_id').primaryKey(),
+    ownerPlayerId: text('owner_player_id').references(() => players.id, { onDelete: 'set null' }),
+    ownerName: text('owner_name'),
+    occupiedAt: int64('occupied_at'),
+    prosperity: int64('prosperity').notNull().default(0),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [index('idx_p9_wp14a_world_city_owner').on(t.ownerPlayerId)],
+);
+
+export const wp14aWorldResourceState = pgTable(
+  'p9_wp14a_world_resource_state',
+  {
+    resourceId: int64('resource_id').primaryKey(),
+    ownerPlayerId: text('owner_player_id').references(() => players.id, { onDelete: 'set null' }),
+    ownerName: text('owner_name'),
+    occupiedAt: int64('occupied_at'),
+    lastCollectAt: int64('last_collect_at'),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [index('idx_p9_wp14a_world_resource_owner').on(t.ownerPlayerId)],
+);
+
+export const wp14aWorldDaily = pgTable(
+  'p9_wp14a_world_daily',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    dateKey: text('date_key').notNull(),
+    patrolCount: int64('patrol_count').notNull().default(0),
+    occupyCount: int64('occupy_count').notNull().default(0),
+    plunderCount: int64('plunder_count').notNull().default(0),
+    resourceOccupyCount: int64('resource_occupy_count').notNull().default(0),
+    resourceCollectCount: int64('resource_collect_count').notNull().default(0),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_p9_wp14a_world_daily_unique').on(t.playerId, t.dateKey)],
+);
+
+export const wp14aConvoyState = pgTable('p9_wp14a_convoy_state', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  lastResetDate: text('last_reset_date'),
+  status: text('status').notNull().default('IDLE'),
+  runId: text('run_id'),
+  quality: int64('quality').notNull().default(1),
+  routeSegment: int64('route_segment').notNull().default(0),
+  totalSegments: int64('total_segments').notNull().default(16),
+  auto: boolean('auto').notNull().default(false),
+  guarded: boolean('guarded').notNull().default(false),
+  startedAt: int64('started_at'),
+  endsAt: int64('ends_at'),
+  cargoCopper: int64('cargo_copper').notNull().default(0),
+  baseReward: int64('base_reward').notNull().default(0),
+  dailyStarts: int64('daily_starts').notNull().default(0),
+  dailyRaidsDone: int64('daily_raids_done').notNull().default(0),
+  dailyRaidsReceived: int64('daily_raids_received').notNull().default(0),
+  totalRuns: int64('total_runs').notNull().default(0),
+  totalCargoEarned: int64('total_cargo_earned').notNull().default(0),
+  lastRefreshAt: int64('last_refresh_at'),
+  protectUntil: int64('protect_until'),
+  attackCdUntil: int64('attack_cd_until'),
+  defenseCdUntil: int64('defense_cd_until'),
+  updatedAt: int64('updated_at').notNull(),
+});
+
+export const wp14aConvoyClaims = pgTable(
+  'p9_wp14a_convoy_claims',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    runId: text('run_id').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    claimedAt: int64('claimed_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_p9_wp14a_convoy_claims_unique').on(t.playerId, t.runId)],
+);
+
+export const wp14aConvoyRankClaims = pgTable(
+  'p9_wp14a_convoy_rank_claims',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    dateKey: text('date_key').notNull(),
+    rank: int64('rank').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    claimedAt: int64('claimed_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_p9_wp14a_convoy_rank_claims_unique').on(t.playerId, t.dateKey)],
+);
+
+export const wp14aBattleReports = pgTable(
+  'p9_wp14a_battle_reports',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind').notNull(),
+    attackerPlayerId: text('attacker_player_id').notNull(),
+    defenderPlayerId: text('defender_player_id'),
+    targetId: text('target_id').notNull(),
+    attackerWon: boolean('attacker_won').notNull(),
+    seed: int64('seed').notNull(),
+    rewardsJson: text('rewards_json').notNull().default('[]'),
+    reportJson: text('report_json').notNull(),
+    createdAt: int64('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_p9_wp14a_reports_attacker').on(t.attackerPlayerId, t.createdAt),
+    index('idx_p9_wp14a_reports_defender').on(t.defenderPlayerId, t.createdAt),
+  ],
+);

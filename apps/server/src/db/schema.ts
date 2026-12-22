@@ -68,6 +68,18 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
   playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
   vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+  wp14aGodListState = bind(sqliteSchema.wp14aGodListState, pgSchema.wp14aGodListState);
+  wp14aGodAchievementClaims = bind(
+    sqliteSchema.wp14aGodAchievementClaims,
+    pgSchema.wp14aGodAchievementClaims,
+  );
+  wp14aWorldCityState = bind(sqliteSchema.wp14aWorldCityState, pgSchema.wp14aWorldCityState);
+  wp14aWorldResourceState = bind(sqliteSchema.wp14aWorldResourceState, pgSchema.wp14aWorldResourceState);
+  wp14aWorldDaily = bind(sqliteSchema.wp14aWorldDaily, pgSchema.wp14aWorldDaily);
+  wp14aConvoyState = bind(sqliteSchema.wp14aConvoyState, pgSchema.wp14aConvoyState);
+  wp14aConvoyClaims = bind(sqliteSchema.wp14aConvoyClaims, pgSchema.wp14aConvoyClaims);
+  wp14aConvoyRankClaims = bind(sqliteSchema.wp14aConvoyRankClaims, pgSchema.wp14aConvoyRankClaims);
+  wp14aBattleReports = bind(sqliteSchema.wp14aBattleReports, pgSchema.wp14aBattleReports);
 }
 
 /**
@@ -105,3 +117,12 @@ export let playerMainHeroSkills: typeof sqliteSchema.playerMainHeroSkills = bind
 export let playerMainHeroTalents: typeof sqliteSchema.playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
 export let playerMainHeroCurrencies: typeof sqliteSchema.playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
 export let vipClaims: typeof sqliteSchema.vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+export let wp14aGodListState: typeof sqliteSchema.wp14aGodListState = bind(sqliteSchema.wp14aGodListState, pgSchema.wp14aGodListState);
+export let wp14aGodAchievementClaims: typeof sqliteSchema.wp14aGodAchievementClaims = bind(sqliteSchema.wp14aGodAchievementClaims, pgSchema.wp14aGodAchievementClaims);
+export let wp14aWorldCityState: typeof sqliteSchema.wp14aWorldCityState = bind(sqliteSchema.wp14aWorldCityState, pgSchema.wp14aWorldCityState);
+export let wp14aWorldResourceState: typeof sqliteSchema.wp14aWorldResourceState = bind(sqliteSchema.wp14aWorldResourceState, pgSchema.wp14aWorldResourceState);
+export let wp14aWorldDaily: typeof sqliteSchema.wp14aWorldDaily = bind(sqliteSchema.wp14aWorldDaily, pgSchema.wp14aWorldDaily);
+export let wp14aConvoyState: typeof sqliteSchema.wp14aConvoyState = bind(sqliteSchema.wp14aConvoyState, pgSchema.wp14aConvoyState);
+export let wp14aConvoyClaims: typeof sqliteSchema.wp14aConvoyClaims = bind(sqliteSchema.wp14aConvoyClaims, pgSchema.wp14aConvoyClaims);
+export let wp14aConvoyRankClaims: typeof sqliteSchema.wp14aConvoyRankClaims = bind(sqliteSchema.wp14aConvoyRankClaims, pgSchema.wp14aConvoyRankClaims);
+export let wp14aBattleReports: typeof sqliteSchema.wp14aBattleReports = bind(sqliteSchema.wp14aBattleReports, pgSchema.wp14aBattleReports);
