@@ -12,6 +12,7 @@ import { BottomNavBar } from './BottomNavBar';
 import { GameplayMenuDock } from './GameplayMenuDock';
 import { NextUnlockCard } from './NextUnlockCard';
 import { TopResourceBar } from './TopResourceBar';
+import { Wp12HudEntry } from './Wp12HudEntry';
 
 export function HudRoot() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -65,7 +66,10 @@ export function HudRoot() {
 
         {/* 中段：左上任务条 + 右上奇遇与玩法入口，中心与底部中轴完整留给 3D 仙城 */}
         <div className="flex min-h-0 flex-1 items-stretch justify-between pt-1 sm:pt-1.5">
-          <NextUnlockCard className="self-start" />
+          <div className="flex flex-col items-start gap-1.5 self-start">
+            <NextUnlockCard />
+            <Wp12HudEntry />
+          </div>
 
           <div className="flex flex-col items-end justify-between gap-2 pb-2">
             {activeEvents.length > 0 ? (

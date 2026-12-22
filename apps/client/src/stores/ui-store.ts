@@ -52,6 +52,7 @@ export type WsStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'd
 export type PlayerHubTab = 'account' | 'audio-video' | 'cdk' | 'vip';
 
 export type ShopModalTab = 'market' | 'mystery' | 'exchange' | 'diamond' | 'vip' | 'workshop' | 'back';
+export type Wp12Tab = 'codex' | 'guides' | 'story' | 'city' | 'patrol';
 
 export type ModalEntry =
   | { id: string; type: 'auth' }
@@ -80,6 +81,7 @@ export type ModalEntry =
   | { id: string; type: 'mail' }
   | { id: string; type: 'shop'; initialTab?: ShopModalTab }
   | { id: string; type: 'wp9-hub' }
+  | { id: string; type: 'wp12'; initialTab?: Wp12Tab }
   | { id: string; type: 'gm' }
   | { id: string; type: 'soon'; title: string; detail?: string };
 
@@ -110,6 +112,7 @@ export type ModalInput =
   | { type: 'mail' }
   | { type: 'shop'; initialTab?: ShopModalTab }
   | { type: 'wp9-hub' }
+  | { type: 'wp12'; initialTab?: Wp12Tab }
   | { type: 'more' }
   | { type: 'gm' }
   | { type: 'soon'; title: string; detail?: string };
@@ -224,6 +227,7 @@ const MODAL_TO_GAMEPLAY_FEATURE: Partial<Record<ModalInput['type'], GameplayFeat
   'p7-pve-towers': 'p7-pve-towers',
   mail: 'mail',
   shop: 'shop',
+  wp12: 'treasure-codex',
 };
 
 const initialPersisted = loadPersistedUi();

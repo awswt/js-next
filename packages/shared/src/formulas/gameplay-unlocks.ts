@@ -21,6 +21,10 @@ export const GAMEPLAY_FEATURE_KEYS = [
   'quests',
   'mail',
   'shop',
+  'treasure-codex',
+  'puzzle',
+  'city-events',
+  'city-patrol',
 ] as const;
 
 export type GameplayFeatureKey = (typeof GAMEPLAY_FEATURE_KEYS)[number];
@@ -34,6 +38,10 @@ export const GAMEPLAY_UNLOCKS: Readonly<Record<GameplayFeatureKey, number>> = Ob
   quests: 1,
   mail: 1,
   shop: 1,
+  'treasure-codex': 1,
+  'city-events': 1,
+  'city-patrol': 5,
+  puzzle: 6,
   roster: 3,
   growth: 4,
   adventure: 5,
@@ -61,6 +69,10 @@ export const GAMEPLAY_FEATURE_LABELS: Readonly<Record<GameplayFeatureKey, string
   quests: '任务活跃',
   mail: '飞书传信',
   shop: '坊市',
+  'treasure-codex': '珍宝图鉴',
+  puzzle: '珍宝拼图',
+  'city-events': '主城奇遇',
+  'city-patrol': '城市巡查',
 });
 
 export function getGameplayUnlockLevel(feature: GameplayFeatureKey): number {

@@ -34,6 +34,9 @@ const PveTowersPanel = lazy(() =>
   import('../panels/p7/PveTowersPanel').then((m) => ({ default: m.PveTowersPanel })),
 );
 const ShopPanel = lazy(() => import('../panels/ShopPanel').then((m) => ({ default: m.ShopPanel })));
+const Wp12ContentPanel = lazy(() =>
+  import('../panels/wp12/Wp12ContentPanel').then((m) => ({ default: m.Wp12ContentPanel })),
+);
 const GmConsolePanel = lazy(() => import('../panels/GmConsolePanel').then((m) => ({ default: m.GmConsolePanel })));
 const PlayerHubPanel = lazy(() => import('../panels/PlayerHubPanel').then((m) => ({ default: m.PlayerHubPanel })));
 const Wp9HubPanel = lazy(() => import('../panels/wp9/Wp9HubPanel').then((m) => ({ default: m.Wp9HubPanel })));
@@ -77,6 +80,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   'p7-pve-towers': 'h-[88dvh] max-h-[540px] max-w-[820px]',
   shop: 'h-[88dvh] max-h-[540px] max-w-[820px]',
   'wp9-hub': 'max-w-[860px]',
+  wp12: 'h-[88vh] max-h-[560px] max-w-[900px]',
   gm: 'h-[86dvh] max-h-[500px] max-w-[760px]',
   mail: 'h-[86dvh] max-h-[520px] max-w-[760px]',
 };
@@ -91,6 +95,7 @@ const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'wp10-equipment',
   'p7-pve-towers',
   'shop',
+  'wp12',
   'arena',
   'pvp',
   'social',
@@ -144,6 +149,8 @@ function getModalLabel(entry: ModalEntry): string {
       return '坊市 · 资源工坊';
     case 'wp9-hub':
       return '府邸养成';
+    case 'wp12':
+      return '珍宝图鉴 · 仙城指引';
     case 'gm':
       return '天机阁 · 调试与存档';
   }
@@ -218,6 +225,8 @@ function renderModalContent(entry: ModalEntry) {
       return <MailModal />;
     case 'wp9-hub':
       return <Wp9HubPanel />;
+    case 'wp12':
+      return <Wp12ContentPanel initialTab={entry.initialTab} />;
     case 'gm':
       return <GmConsolePanel />;
     case 'shop':

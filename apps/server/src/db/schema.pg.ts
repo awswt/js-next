@@ -10,7 +10,7 @@
  *
  * 运行期由 `schema.ts`（活动方言 facade）按 DB_DIALECT 切换到本文件导出的 pgTable 对象。
  */
-import { bigint, boolean, doublePrecision, index, pgTable, primaryKey, serial, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { bigint, boolean, doublePrecision, index, integer, pgTable, primaryKey, serial, text, uniqueIndex } from 'drizzle-orm/pg-core';
 
 /** 64 位整数列（drizzle 以 number 读写，超过 2^53 会丢精度；本项目的毫秒时间戳/资源数均远低于该上限）。 */
 const int64 = (name: string) => bigint(name, { mode: 'number' });
@@ -1068,4 +1068,217 @@ export const p9Wp11ModeState = pgTable(
     updatedAt: int64('updated_at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.playerId, t.mode] })],
+);
+
+/* -------------------------------------------------------------------------- */
+
+
+/* -------------------------------------------------------------------------- */
+/* Phase 9.5 WP12: p9_wp12_* 内容与主城经营（11 张表，与 SQLite 逐列对齐）      */
+/* -------------------------------------------------------------------------- */
+export const p9Wp12CodexPieces = pgTable(
+  'p9_wp12_codex_pieces',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    templateId: integer('template_id').notNull(),
+    pieces: integer('pieces').notNull().default(0),
+    unlocked: boolean('unlocked').notNull().default(false),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.templateId] })],
+);
+
+export const p9Wp12CodexClaims = pgTable(
+  'p9_wp12_codex_claims',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    rewardId: integer('reward_id').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    claimedAt: int64('claimed_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp12_codex_claims_unique').on(t.playerId, t.rewardId),
+    index('idx_p9_wp12_codex_claims_player').on(t.playerId, t.claimedAt),
+  ],
+);
+
+export const p9Wp12TipSeen = pgTable(
+  'p9_wp12_tip_seen',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    tipId: integer('tip_id').notNull(),
+    seenAt: int64('seen_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.tipId] })],
+);
+
+export const p9Wp12StoryProgress = pgTable(
+  'p9_wp12_story_progress',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    triggerType: text('trigger_type').notNull(),
+    triggerKey: text('trigger_key').notNull(),
+    count: integer('count').notNull().default(0),
+    lastTriggeredAt: int64('last_triggered_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp12_story_progress_unique').on(t.playerId, t.triggerType, t.triggerKey),
+    index('idx_p9_wp12_story_progress_player').on(t.playerId, t.lastTriggeredAt),
+  ],
+);
+
+export const p9Wp12StoryUnlocks = pgTable(
+  'p9_wp12_story_unlocks',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    scenarioId: integer('scenario_id').notNull(),
+    sectionId: integer('section_id').notNull().default(0),
+    triggerType: text('trigger_type').notNull(),
+    triggerKey: text('trigger_key').notNull(),
+    unlockedAt: int64('unlocked_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp12_story_unlocks_unique').on(t.playerId, t.scenarioId, t.sectionId),
+    index('idx_p9_wp12_story_unlocks_player').on(t.playerId, t.unlockedAt),
+  ],
+);
+
+export const p9Wp12CityAreas = pgTable(
+  'p9_wp12_city_areas',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    areaId: integer('area_id').notNull(),
+    unlockedAt: int64('unlocked_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.areaId] })],
+);
+
+export const p9Wp12CityBuildings = pgTable(
+  'p9_wp12_city_buildings',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    buildingId: integer('building_id').notNull(),
+    areaId: integer('area_id').notNull(),
+    level: integer('level').notNull().default(1),
+    lastProducedAt: int64('last_produced_at').notNull().default(0),
+    lastHarvestAt: int64('last_harvest_at').notNull().default(0),
+    createdAt: int64('created_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp12_city_buildings_unique').on(t.playerId, t.buildingId, t.areaId),
+    index('idx_p9_wp12_city_buildings_player').on(t.playerId, t.updatedAt),
+  ],
+);
+
+export const p9Wp12CityEvents = pgTable(
+  'p9_wp12_city_events',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    eventId: integer('event_id').notNull(),
+    stageIndex: integer('stage_index').notNull().default(0),
+    score: integer('score').notNull().default(0),
+    choicesJson: text('choices_json').notNull().default('[]'),
+    status: text('status').notNull().default('ACTIVE'),
+    resultId: integer('result_id'),
+    rewardsJson: text('rewards_json'),
+    startedAt: int64('started_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+    completedAt: int64('completed_at'),
+  },
+  (t) => [
+    index('idx_p9_wp12_city_events_player_status').on(t.playerId, t.status),
+    index('idx_p9_wp12_city_events_player_started').on(t.playerId, t.startedAt),
+  ],
+);
+
+export const p9Wp12PatrolSessions = pgTable(
+  'p9_wp12_patrol_sessions',
+  {
+    id: serial('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    eventId: integer('event_id').notNull(),
+    status: text('status').notNull().default('ACTIVE'),
+    choice: integer('choice'),
+    rewardKind: text('reward_kind'),
+    rewardAmount: integer('reward_amount'),
+    startedAt: int64('started_at').notNull(),
+    resolvedAt: int64('resolved_at'),
+  },
+  (t) => [
+    index('idx_p9_wp12_patrol_player_status').on(t.playerId, t.status),
+    index('idx_p9_wp12_patrol_player_started').on(t.playerId, t.startedAt),
+  ],
+);
+
+export const p9Wp12FlipState = pgTable(
+  'p9_wp12_flip_state',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    dateKey: text('date_key').notNull(),
+    freeSlots: integer('free_slots').notNull().default(3),
+    boughtSlots: integer('bought_slots').notNull().default(0),
+    usedSlots: integer('used_slots').notNull().default(0),
+    refreshes: integer('refreshes').notNull().default(0),
+    drawsMana: integer('draws_mana').notNull().default(0),
+    drawsMoney: integer('draws_money').notNull().default(0),
+    drawsEnchant: integer('draws_enchant').notNull().default(0),
+    sinceMana: integer('since_mana').notNull().default(0),
+    sinceMoney: integer('since_money').notNull().default(0),
+    sinceEnchant: integer('since_enchant').notNull().default(0),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.dateKey] })],
+);
+
+export const p9Wp12FriendInteractions = pgTable(
+  'p9_wp12_friend_interactions',
+  {
+    id: serial('id').primaryKey(),
+    visitorId: text('visitor_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    hostId: text('host_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    buildingId: integer('building_id').notNull(),
+    dateKey: text('date_key').notNull(),
+    dropId: integer('drop_id').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    createdAt: int64('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_p9_wp12_friend_interactions_unique').on(
+      t.visitorId,
+      t.hostId,
+      t.buildingId,
+      t.dateKey,
+    ),
+    index('idx_p9_wp12_friend_interactions_host').on(t.hostId, t.createdAt),
+  ],
 );
