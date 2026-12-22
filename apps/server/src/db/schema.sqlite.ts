@@ -587,6 +587,46 @@ export const playerCampaignConditionResults = sqliteTable(
     index('idx_campaign_condition_results_player_stage').on(t.playerId, t.stageId),
   ],
 );
+/* Phase 9.5 WP3: 原版灵兽系统（5 槽灵格 / 技能装配 / 龙珠特技 / 飞升）          */
+/* -------------------------------------------------------------------------- */
+export const playerSpiritState = sqliteTable('player_spirit_state', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  /** 当前出战灵兽形态（1..10，对应 spirit_beasts.id） */
+  beastId: integer('beast_id').notNull().default(1),
+  /** 已解锁的最高灵兽阶（1..10） */
+  tier: integer('tier').notNull().default(1),
+  level: integer('level').notNull().default(1),
+  exp: integer('exp').notNull().default(0),
+  /** 5 个技能槽各自的灵格等级（对应 _character_spirit.energy_level1..5） */
+  energyLevelsJson: text('energy_levels_json').notNull().default('[1,1,1,1,1]'),
+  /** 5 个技能槽装配的 spirit_skills.id（null 表示空槽） */
+  equippedSkillsJson: text('equipped_skills_json').notNull().default('[2,3,null,null,null]'),
+  /** 已拥有 / 已领悟的 spirit_skills.id 列表 */
+  ownedSkillsJson: text('owned_skills_json').notNull().default('[1,2,3]'),
+  /** 8 大灵兽特技进度：{ "1": { "exp": number, "level": number }, ... } */
+  specsJson: text('specs_json').notNull().default('{}'),
+  fruitTrainingCount: integer('fruit_training_count').notNull().default(0),
+  goldTrainingCount: integer('gold_training_count').notNull().default(0),
+  /** 龙仙界飞升副本已通关层数（0..25） */
+  ascendStage: integer('ascend_stage').notNull().default(0),
+  /** 仙果（普通培养消耗） */
+  spiritFruit: integer('spirit_fruit').notNull().default(30),
+  /** 金果（金币上供 / 高阶培养） */
+  goldFruit: integer('gold_fruit').notNull().default(0),
+  /** 龙灵（升级 5 槽灵格上限） */
+  dragonSoul: integer('dragon_soul').notNull().default(2000),
+  /** 5 色龙珠库存，index 0..4 对应 spirit_fruit_types 1..5 */
+  fruitInventoryJson: text('fruit_inventory_json').notNull().default('[5,3,2,1,1]'),
+  /** 蓝/紫/橙精魄库存：{ "150": count, "152": count, "154": count } */
+  treasuresJson: text('treasures_json').notNull().default('{"150":5,"152":2,"154":1}'),
+  /** 技能升级等级：{ "<spirit_skills.id>": 0..3 } */
+  skillUpgradesJson: text('skill_upgrades_json').notNull().default('{}'),
+  /** 龙仙界俸禄最近领取日（YYYY-MM-DD） */
+  ascendSalaryDate: text('ascend_salary_date'),
+  updatedAt: integer('updated_at').notNull(),
+});
 
 export type PlayerFragmentRow = typeof playerFragments.$inferSelect;
 export type PlayerEquipmentRow = typeof playerEquipment.$inferSelect;
@@ -613,3 +653,4 @@ export type PlayerCampaignBountyClaimRow = typeof playerCampaignBountyClaims.$in
 export type NewPlayerCampaignBountyClaimRow = typeof playerCampaignBountyClaims.$inferInsert;
 export type PlayerCampaignConditionResultRow = typeof playerCampaignConditionResults.$inferSelect;
 export type NewPlayerCampaignConditionResultRow = typeof playerCampaignConditionResults.$inferInsert;
+export type PlayerSpiritStateRow = typeof playerSpiritState.$inferSelect;

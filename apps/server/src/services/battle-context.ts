@@ -5,6 +5,7 @@ import {
   DEFAULT_MAIN_HERO_ACTIVE_SKILL_ID,
   DEFAULT_MAIN_HERO_FORM_ID,
   resolveMainHeroBattleSkills,
+  type BattleSpiritBeastSnapshot,
   type BattleUnitSnapshot,
   type MainHeroTalentBonus,
   type P7ComputedBonusSummary,
@@ -19,6 +20,7 @@ import type {
 import { createBattleUnitSnapshot } from '../domain/battle-units.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
+import { buildPlayerSpiritBeastSnapshot, loadSpiritsParity } from './spirits-config.js';
 import {
   computeRoster,
   type ComputedPlayerRoster,
@@ -32,6 +34,8 @@ export interface PlayerBattleContext {
   heroRows: PlayerHeroRow[];
   buildings: PlayerBuildingRow[];
   formationRow: PlayerFormationRow | null;
+  /** WP3：玩家当前出战灵兽（未配技能/无记录时为 undefined） */
+  spiritBeast?: BattleSpiritBeastSnapshot;
 }
 
 /** 当前玩家上阵武将 → BattleUnitSnapshot[]（id = player_hero.id，slot = 0..8）。 */
@@ -115,19 +119,21 @@ export async function loadPlayerBattleContext(
   techSpirit: TechSpiritState,
   options: { fairyId?: string | null; formationRowOverride?: PlayerFormationRow | null } = {},
 ): Promise<PlayerBattleContext> {
-  const [player, buildings, heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses] = await Promise.all([
+  const [player, buildings, heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, spiritRow, parity] = await Promise.all([
     repos.players.findById(playerId),
     repos.buildings.listByPlayer(playerId),
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
     loadP7HeroBonusesMap(repos, tables.dir, playerId),
     loadMainHeroTalentBonuses(repos, playerId),
+    repos.spiritStates.findByPlayerId(playerId),
+    loadSpiritsParity(tables.dir),
   ]);
   const effectiveFormation = options.formationRowOverride !== undefined ? options.formationRowOverride : formationRow;
   const mainHeroSelection = player
     ? { formId: player.mainHeroFormId, activeSkillId: player.mainHeroActiveSkillId }
     : undefined;
-  return buildPlayerBattleContext(
+  const context = buildPlayerBattleContext(
     tables,
     buildings,
     techSpirit,
@@ -138,4 +144,6 @@ export async function loadPlayerBattleContext(
     mainHeroSelection,
     mainHeroTalentBonuses,
   );
+  const spiritBeast = spiritRow ? buildPlayerSpiritBeastSnapshot(parity, spiritRow) : undefined;
+  return spiritBeast ? { ...context, spiritBeast } : context;
 }

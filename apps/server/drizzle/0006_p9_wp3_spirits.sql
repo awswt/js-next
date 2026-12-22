@@ -1,0 +1,23 @@
+CREATE TABLE `player_spirit_state` (
+	`player_id` text PRIMARY KEY NOT NULL,
+	`beast_id` integer DEFAULT 1 NOT NULL,
+	`tier` integer DEFAULT 1 NOT NULL,
+	`level` integer DEFAULT 1 NOT NULL,
+	`exp` integer DEFAULT 0 NOT NULL,
+	`energy_levels_json` text DEFAULT '[1,1,1,1,1]' NOT NULL,
+	`equipped_skills_json` text DEFAULT '[2,3,null,null,null]' NOT NULL,
+	`owned_skills_json` text DEFAULT '[1,2,3]' NOT NULL,
+	`specs_json` text DEFAULT '{}' NOT NULL,
+	`fruit_training_count` integer DEFAULT 0 NOT NULL,
+	`gold_training_count` integer DEFAULT 0 NOT NULL,
+	`ascend_stage` integer DEFAULT 0 NOT NULL,
+	`spirit_fruit` integer DEFAULT 30 NOT NULL,
+	`gold_fruit` integer DEFAULT 0 NOT NULL,
+	`dragon_soul` integer DEFAULT 2000 NOT NULL,
+	`fruit_inventory_json` text DEFAULT '[5,3,2,1,1]' NOT NULL,
+	`treasures_json` text DEFAULT '{"150":5,"152":2,"154":1}' NOT NULL,
+	`skill_upgrades_json` text DEFAULT '{}' NOT NULL,
+	`ascend_salary_date` text,
+	`updated_at` integer NOT NULL,
+	FOREIGN KEY (`player_id`) REFERENCES `players`(`id`) ON UPDATE no action ON DELETE cascade
+);

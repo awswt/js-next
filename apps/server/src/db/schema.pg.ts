@@ -561,3 +561,30 @@ export const playerCampaignConditionResults = pgTable(
     index('idx_campaign_condition_results_player_stage').on(t.playerId, t.stageId),
   ],
 );
+/* -------------------------------------------------------------------------- */
+/* Phase 9.5 WP3: 原版灵兽系统（与 SQLite 版逐列对齐）                            */
+/* -------------------------------------------------------------------------- */
+export const playerSpiritState = pgTable('player_spirit_state', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  beastId: int64('beast_id').notNull().default(1),
+  tier: int64('tier').notNull().default(1),
+  level: int64('level').notNull().default(1),
+  exp: int64('exp').notNull().default(0),
+  energyLevelsJson: text('energy_levels_json').notNull().default('[1,1,1,1,1]'),
+  equippedSkillsJson: text('equipped_skills_json').notNull().default('[2,3,null,null,null]'),
+  ownedSkillsJson: text('owned_skills_json').notNull().default('[1,2,3]'),
+  specsJson: text('specs_json').notNull().default('{}'),
+  fruitTrainingCount: int64('fruit_training_count').notNull().default(0),
+  goldTrainingCount: int64('gold_training_count').notNull().default(0),
+  ascendStage: int64('ascend_stage').notNull().default(0),
+  spiritFruit: int64('spirit_fruit').notNull().default(30),
+  goldFruit: int64('gold_fruit').notNull().default(0),
+  dragonSoul: int64('dragon_soul').notNull().default(2000),
+  fruitInventoryJson: text('fruit_inventory_json').notNull().default('[5,3,2,1,1]'),
+  treasuresJson: text('treasures_json').notNull().default('{"150":5,"152":2,"154":1}'),
+  skillUpgradesJson: text('skill_upgrades_json').notNull().default('{}'),
+  ascendSalaryDate: text('ascend_salary_date'),
+  updatedAt: int64('updated_at').notNull(),
+});

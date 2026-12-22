@@ -75,6 +75,7 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
     sqliteSchema.playerCampaignConditionResults,
     pgSchema.playerCampaignConditionResults,
   );
+  playerSpiritState = bind(sqliteSchema.playerSpiritState, pgSchema.playerSpiritState);
 }
 
 /**
@@ -127,4 +128,7 @@ export let playerCampaignBountyClaims: typeof sqliteSchema.playerCampaignBountyC
 export let playerCampaignConditionResults: typeof sqliteSchema.playerCampaignConditionResults = bind(
   sqliteSchema.playerCampaignConditionResults,
   pgSchema.playerCampaignConditionResults,
+export let playerSpiritState: typeof sqliteSchema.playerSpiritState = bind(
+  sqliteSchema.playerSpiritState,
+  pgSchema.playerSpiritState,
 );

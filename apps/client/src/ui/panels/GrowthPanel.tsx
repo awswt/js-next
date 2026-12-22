@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
-import { BookOpen, ChevronLeft, ChevronRight, Compass, RefreshCw, Shield, Sparkles } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, RefreshCw, Shield, Sparkles } from 'lucide-react';
 import type { Affix, AmuletInstanceState, CatalogResponse } from '@js/shared';
 import { getHeroAvatarUrl } from '../../assets/hero-visuals';
 import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
@@ -11,6 +11,7 @@ import { apiRequest } from '../../net/http';
 import { formatNumber } from '../../lib/format';
 import { SealButton, StageShell, StatLine, type StageTab } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
+import { SpiritPanel } from './spirit/SpiritPanel';
 
 const FOUR_SYMBOLS: ReadonlyArray<{ key: string; label: string; patterns: readonly string[] }> = [
   { key: 'AZURE_DRAGON', label: '东方青龙', patterns: ['青龙', '角', '亢', '氐', '房', '心', '尾', '箕'] },
@@ -152,7 +153,6 @@ export function GrowthPanel() {
   const [tab, setTab] = useState('star');
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
   const [amulets, setAmulets] = useState<AmuletInstanceState[] | null>(null);
-  const [fairy, setFairy] = useState<{ fairyId: string | null; unlockedIds: string[] } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [selectedAmuletHero, setSelectedAmuletHero] = useState<string | null>(snapshot?.heroes[0]?.id ?? null);
   const [techCategory, setTechCategory] = useState('ALL');
@@ -160,10 +160,8 @@ export function GrowthPanel() {
   const [selectedSymbolKey, setSelectedSymbolKey] = useState<string>(FOUR_SYMBOLS[0]!.key);
   const [selectedStarId, setSelectedStarId] = useState<string | null>(null);
   const [selectedAmuletIndex, setSelectedAmuletIndex] = useState(0);
-  const [selectedFairyIndex, setSelectedFairyIndex] = useState(0);
   const [catalogError, setCatalogError] = useState(false);
   const [amuletsError, setAmuletsError] = useState(false);
-  const [fairyError, setFairyError] = useState(false);
   const [progression, setProgression] = useState<ProgressionData | null>(null);
   const [progressionError, setProgressionError] = useState(false);
   const [progressionRetryTick, setProgressionRetryTick] = useState(0);
@@ -171,10 +169,8 @@ export function GrowthPanel() {
   const loadBaseData = () => {
     setCatalogError(false);
     setAmuletsError(false);
-    setFairyError(false);
     void phase5Api.catalog().then(setCatalog).catch(() => setCatalogError(true));
     void phase5Api.amulets().then((data) => setAmulets(data.owned)).catch(() => setAmuletsError(true));
-    void phase5Api.fairies().then(setFairy).catch(() => setFairyError(true));
   };
 
   useEffect(loadBaseData, []);
@@ -204,7 +200,6 @@ export function GrowthPanel() {
   const techDefs = (catalog?.techTree ?? []) as unknown as TechDef[];
   const constellations = Array.from(new Set(starDefs.map((def) => def.constellation)));
   const amuletDefs = catalog?.gameConfig.amulets.list ?? [];
-  const fairyDefs = catalog?.gameConfig.fairies ?? [];
   const activeHero = heroes.find((hero) => hero.id === selectedAmuletHero) ?? heroes[0] ?? null;
   const amuletDefById = new Map(amuletDefs.map((def) => [def.id, def]));
 
@@ -244,18 +239,6 @@ export function GrowthPanel() {
       });
     });
 
-  const deployFairy = (fairyId: string | null) =>
-    run(`fy:${fairyId ?? 'none'}`, async () => {
-      const response = await phase5Api.deployFairy(fairyId);
-      setFairy((previous) => ({ fairyId: response.fairyId, unlockedIds: previous?.unlockedIds ?? [] }));
-      applySnapshot(response.playerState);
-      useUiStore.getState().pushToast({
-        tone: 'success',
-        title: response.fairyId ? '灵兽已上阵' : '已卸下灵兽',
-        message: response.aura.length > 0 ? '助战光环已对全队生效' : undefined,
-      });
-    });
-
   const useFourSymbols = constellations.length > 8;
   const visibleConstellations = useFourSymbols
     ? constellations.filter((name) => matchFourSymbolKey(name) === selectedSymbolKey)
@@ -287,9 +270,6 @@ export function GrowthPanel() {
 
   const selectedAmulet = amulets?.[Math.min(selectedAmuletIndex, Math.max(0, amulets.length - 1))] ?? null;
   const selectedAmuletDef = selectedAmulet ? amuletDefById.get(selectedAmulet.amuletId) : null;
-  const selectedFairyDef =
-    fairyDefs[Math.min(selectedFairyIndex, Math.max(0, fairyDefs.length - 1))] ?? null;
-
   const moveCarousel = (
     direction: -1 | 1,
     length: number,
@@ -685,88 +665,9 @@ export function GrowthPanel() {
         ) : null}
 
         {tab === 'fairy' ? (
-          catalog === null || fairy === null ? (
-            catalogError || fairyError ? (
-              <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-                <p className="text-[14px] text-cinnabar-400">灵兽数据加载失败</p>
-                <SealButton variant="secondary" onClick={loadBaseData} className="px-4">
-                  <RefreshCw size={15} aria-hidden="true" />
-                  重新加载
-                </SealButton>
-              </div>
-            ) : (
-              <div className="flex h-full items-center justify-center text-[14px] text-mist-300">
-                正在召唤灵兽…
-              </div>
-            )
-          ) : fairyDefs.length === 0 ? (
-            <div className="flex h-full items-center justify-center text-[14px] text-mist-300">
-              暂无灵兽配置
-            </div>
-          ) : selectedFairyDef ? (
-            <div className="grid h-full min-h-0 grid-cols-[64px_minmax(0,1fr)_220px_64px] items-center gap-2 px-3 pb-3">
-              <button
-                type="button"
-                disabled={fairyDefs.length <= 1}
-                onClick={() => moveCarousel(-1, fairyDefs.length, setSelectedFairyIndex)}
-                aria-label="上一只灵兽"
-                className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-gold-100 disabled:opacity-25"
-              >
-                <ChevronLeft size={24} aria-hidden="true" />
-              </button>
-              <div className="relative flex min-h-0 flex-col items-center justify-center text-center">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute h-[220px] w-[220px] rounded-full border border-dashed border-jade-300/25"
-                />
-                <div className="relative flex h-[116px] w-[116px] items-center justify-center rounded-full border border-jade-300/50 bg-[radial-gradient(circle_at_38%_30%,rgba(94,196,182,0.34),rgba(10,18,36,0.88))] shadow-[0_0_38px_rgba(94,196,182,0.22)]">
-                  <Compass size={52} className="text-jade-200" aria-hidden="true" />
-                </div>
-                <div className="mt-2 font-display text-[20px] font-semibold text-gold-100">
-                  {selectedFairyDef.name}
-                </div>
-                <div className="text-[12px] text-mist-300">
-                  {qualityLabel(selectedFairyDef.quality)} ·{' '}
-                  {fairy.fairyId === selectedFairyDef.id ? '助战中' : '待命'}
-                </div>
-                <p className="mt-1 max-w-[320px] text-[12px] leading-5 text-mist-300">
-                  {selectedFairyDef.description}
-                </p>
-              </div>
-              <div>
-                {(selectedFairyDef.aura as Affix[]).slice(0, 3).map((bonus, index) => (
-                  <StatLine
-                    key={`${bonus.stat}-${index}`}
-                    label={STAT_LABEL[bonus.stat] ?? bonus.stat}
-                    value={`+${bonus.value}`}
-                  />
-                ))}
-                {fairy.unlockedIds.includes(selectedFairyDef.id) ? (
-                  <SealButton
-                    className="mt-3 w-full"
-                    loading={busy === `fy:${selectedFairyDef.id}`}
-                    disabled={busy !== null || fairy.fairyId === selectedFairyDef.id}
-                    onClick={() => void deployFairy(selectedFairyDef.id)}
-                  >
-                    {fairy.fairyId === selectedFairyDef.id ? '助战中' : '派遣助战'}
-                  </SealButton>
-                ) : (
-                  <div className="mt-3 text-center text-[12px] text-gold-200">
-                    主公 Lv.{selectedFairyDef.requiredPlayerLevel} 解锁
-                  </div>
-                )}
-              </div>
-              <button
-                type="button"
-                disabled={fairyDefs.length <= 1}
-                onClick={() => moveCarousel(1, fairyDefs.length, setSelectedFairyIndex)}
-                aria-label="下一只灵兽"
-                className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-gold-100 disabled:opacity-25"
-              >
-                <ChevronRight size={24} aria-hidden="true" />
-              </button>
-            </div>
-          ) : null
+          <div className="h-full min-h-0 px-1 pb-2" data-testid="growth-spirit-tab">
+            <SpiritPanel />
+          </div>
         ) : null}
 
         {tab === 'tech' ? (

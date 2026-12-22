@@ -153,6 +153,58 @@ export const BattleFieldInputSchema = z
   .strict();
 export type BattleFieldInput = z.infer<typeof BattleFieldInputSchema>;
 
+/* -------------------------------------------------------------------------- */
+/* WP3 灵兽（回合开始开场施法）                                                 */
+/* -------------------------------------------------------------------------- */
+
+export const SPIRIT_TARGET_SCOPES = ['ALL_ENEMY', 'ALL_ALLY', 'FRONT_ROW_ENEMY', 'SINGLE_ENEMY', 'SINGLE_ALLY', 'SELF'] as const;
+export type SpiritTargetScope = (typeof SPIRIT_TARGET_SCOPES)[number];
+
+export const SPIRIT_DAMAGE_KINDS = ['PHYSICAL', 'MAGICAL', 'FIXED', 'HEAL', 'NONE'] as const;
+export type SpiritDamageKind = (typeof SPIRIT_DAMAGE_KINDS)[number];
+
+export const BattleSpiritSkillSchema = z.object({
+  /** 原版 spirit_skills.id（装配槽引用此 ID） */
+  id: z.number().int().positive(),
+  /** 原版 spirit_skills.idskill（skills.json 中的技能 ID） */
+  skillId: z.number().int().positive(),
+  name: z.string().min(1),
+  description: z.string().default(''),
+  /** 原版 spirit_skill_types 1..43 */
+  skillType: z.number().int().min(1).max(43),
+  quality: z.number().int().min(1).max(5).default(1),
+  /** 灵格消耗（受 spirit_skill_energy_templates 每槽上限约束） */
+  cost: z.number().int().min(0).max(30).default(1),
+  target: z.enum(SPIRIT_TARGET_SCOPES),
+  damageKind: z.enum(SPIRIT_DAMAGE_KINDS),
+  /** 固定基础值（原版 damage_addition） */
+  flat: z.number().min(0),
+  /** 每级成长（原版 damage_level_addition） */
+  perLevel: z.number().min(0),
+  /** 与灵兽攻击的倍率（原版 damage_modify） */
+  attackRatio: z.number().min(0),
+  buffType: z.enum(BUFF_TYPES).nullish(),
+  buffValue: z.number().min(0).nullish(),
+  buffDuration: z.number().int().min(0).max(10).nullish(),
+  buffChance: z.number().min(0).max(1).nullish(),
+  rageDelta: z.number().int().nullish(),
+});
+export type BattleSpiritSkill = z.infer<typeof BattleSpiritSkillSchema>;
+
+/** 战斗中的灵兽快照：按装配顺序最多 5 个技能，第 1..N 回合轮流释放。 */
+export const BattleSpiritBeastSnapshotSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  modelName: z.string().optional(),
+  beastId: z.number().int().min(1).max(10).optional(),
+  tier: z.number().int().min(1).max(10),
+  level: z.number().int().min(1).max(200),
+  /** 灵格总消耗上限（5 槽能量上限之和）；缺省不限制 */
+  maxEnergyCost: z.number().int().min(0).max(200).optional(),
+  skills: z.array(BattleSpiritSkillSchema).max(5),
+});
+export type BattleSpiritBeastSnapshot = z.infer<typeof BattleSpiritBeastSnapshotSchema>;
+
 export const BattleInputSchema = z
   .object({
     mode: BattleModeSchema,
@@ -164,6 +216,13 @@ export const BattleInputSchema = z
     /** WP0 可选原版战斗场钩子；缺省时旧玩法参数完全不变。 */
     battleField: BattleFieldInputSchema.optional(),
     units: z.array(BattleUnitSnapshotSchema).min(1).max(18),
+    /** WP3：双方可选灵兽（先手方灵兽在每个回合开始先于武将行动施法） */
+    spiritBeasts: z
+      .object({
+        PLAYER: BattleSpiritBeastSnapshotSchema.optional(),
+        ENEMY: BattleSpiritBeastSnapshotSchema.optional(),
+      })
+      .optional(),
   })
   .superRefine((input, ctx) => {
     const ids = new Set<string>();
@@ -290,9 +349,30 @@ export const TurnActionFrameSchema = z.object({
 });
 export type TurnActionFrame = z.infer<typeof TurnActionFrameSchema>;
 
+export const SpiritActionFrameSchema = z.object({
+  /** 灵兽施法者标识：`spirit:<SIDE>:<beastKey>` */
+  spiritId: z.string().min(1),
+  side: BattleSideSchema,
+  beastId: z.number().int().min(1),
+  beastName: z.string().min(1),
+  /** 本次释放的是装配顺序中的第几槽（0..4） */
+  slotIndex: z.number().int().min(0).max(4),
+  /** 原版 spirit_skills.id */
+  skillId: z.number().int().positive(),
+  /** 原版 spirit_skills.idskill */
+  originalSkillId: z.number().int().positive().optional(),
+  skillName: z.string().min(1),
+  skillType: z.number().int().min(1).max(43).optional(),
+  targetIds: z.array(z.string().min(1)),
+  events: z.array(BattleEventSchema),
+});
+export type SpiritActionFrame = z.infer<typeof SpiritActionFrameSchema>;
+
 export const BattleRoundFrameSchema = z.object({
   round: z.number().int().min(1),
   actions: z.array(TurnActionFrameSchema),
+  /** 该回合开始时的灵兽开场技能（无灵兽战斗时省略，保持旧战报字节级一致） */
+  spiritActions: z.array(SpiritActionFrameSchema).optional(),
 });
 export type BattleRoundFrame = z.infer<typeof BattleRoundFrameSchema>;
 
