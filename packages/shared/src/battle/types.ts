@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { BUFF_TYPES, DAMAGE_TYPES, SKILL_RANGES, SKILL_TYPES } from '../types/enums.js';
+import { BATTLE_FIELD_TYPES } from '../schemas/battle-parity.schema.js';
 import { SkillEffectSchema } from '../schemas/tables.schema.js';
 
 export const ENGINE_VERSION = '1.0.0' as const;
@@ -47,6 +48,63 @@ export const BattleSkillSchema = z.object({
 });
 export type BattleSkill = z.infer<typeof BattleSkillSchema>;
 
+export const ResolvedShieldGrantSchema = z.object({
+  amount: z.number().int().min(0),
+  duration: z.number().int().min(0),
+  sourceSkillId: z.number().int().optional(),
+  buffTableId: z.number().int().optional(),
+  trigger: z.enum(['BATTLE_START', 'FATAL_HIT']).optional(),
+});
+export type ResolvedShieldGrant = z.infer<typeof ResolvedShieldGrantSchema>;
+
+export const SpecialityEffectSnapshotSchema = z.object({
+  slot: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  kind: z.string().min(1),
+  params: z.array(z.string()).max(5),
+});
+export type SpecialityEffectSnapshot = z.infer<typeof SpecialityEffectSnapshotSchema>;
+
+export const BattleSpecialitySnapshotSchema = z.object({
+  id: z.number().int(),
+  name: z.string().min(1).optional(),
+  description: z.string().optional(),
+  effects: z.array(SpecialityEffectSnapshotSchema),
+  immunities: z.array(z.string()),
+  startShields: z.array(ResolvedShieldGrantSchema),
+  fatalShield: ResolvedShieldGrantSchema.optional(),
+});
+export type BattleSpecialitySnapshot = z.infer<typeof BattleSpecialitySnapshotSchema>;
+
+export const BattleArmySnapshotSchema = z
+  .object({
+    id: z.number().int().optional(),
+    templateId: z.number().int().optional(),
+    schoolId: z.number().int().optional(),
+    sizeId: z.number().int().optional(),
+    starId: z.number().int().optional(),
+    formArmyId: z.number().int().optional(),
+  })
+  .strict();
+export type BattleArmySnapshot = z.infer<typeof BattleArmySnapshotSchema>;
+
+export const ActiveBuffSchema = z.object({
+  buffType: z.enum(BUFF_TYPES),
+  value: z.number(),
+  /** 0 表示永久（直到战斗结束或被驱散） */
+  remainingTurns: z.number().int().min(0),
+  sourceId: z.string().min(1),
+  shieldAmount: z.number().min(0),
+  tickAmount: z.number().min(0),
+  /** WP0 生命周期扩展：同一来源/同类 Buff 的身份与叠层。 */
+  id: z.string().min(1).optional(),
+  stacks: z.number().int().positive().optional(),
+  maxStacks: z.number().int().positive().optional(),
+  dispellable: z.boolean().optional(),
+  trigger: z.enum(['TURN_START', 'TURN_END', 'ON_HIT', 'ON_DEATH', 'MANUAL']).optional(),
+  sourceSpecialityId: z.number().int().optional(),
+});
+export type ActiveBuff = z.infer<typeof ActiveBuffSchema>;
+
 export const BattleUnitSnapshotSchema = z.object({
   id: z.string().min(1),
   side: BattleSideSchema,
@@ -68,8 +126,32 @@ export const BattleUnitSnapshotSchema = z.object({
   normalSkill: BattleSkillSchema,
   ultimateSkill: BattleSkillSchema.optional(),
   passiveSkills: z.array(BattleSkillSchema).optional(),
+  /** WP0 可选原版扩展；缺省时战斗路径与旧版完全一致。 */
+  army: BattleArmySnapshotSchema.optional(),
+  specialities: z.array(BattleSpecialitySnapshotSchema).optional(),
+  initialBuffs: z.array(ActiveBuffSchema).optional(),
 });
 export type BattleUnitSnapshot = z.infer<typeof BattleUnitSnapshotSchema>;
+
+export const BattleFieldParamsSchema = z
+  .object({
+    wallHp: z.number().int().min(0).optional(),
+    defenderDamageReduction: z.number().min(0).max(0.95).optional(),
+    attackerDamageBonus: z.number().min(0).max(10).optional(),
+    reinforcementRage: z.number().int().min(0).max(999).optional(),
+  })
+  .strict();
+export type BattleFieldParams = z.infer<typeof BattleFieldParamsSchema>;
+
+export const BattleFieldInputSchema = z
+  .object({
+    type: z.enum(BATTLE_FIELD_TYPES),
+    fieldMask: z.number().int().min(0).optional(),
+    params: BattleFieldParamsSchema.optional(),
+    defenderSide: BattleSideSchema.optional(),
+  })
+  .strict();
+export type BattleFieldInput = z.infer<typeof BattleFieldInputSchema>;
 
 export const BattleInputSchema = z
   .object({
@@ -79,6 +161,8 @@ export const BattleInputSchema = z
     firstMover: BattleSideSchema.optional(),
     maxRounds: z.number().int().min(1).max(200).optional(),
     maxRage: z.number().int().min(ULTIMATE_RAGE_THRESHOLD).max(999).optional(),
+    /** WP0 可选原版战斗场钩子；缺省时旧玩法参数完全不变。 */
+    battleField: BattleFieldInputSchema.optional(),
     units: z.array(BattleUnitSnapshotSchema).min(1).max(18),
   })
   .superRefine((input, ctx) => {
@@ -116,18 +200,7 @@ export type BattleInput = z.infer<typeof BattleInputSchema>;
 /* Buff / 事件 / 回合帧                                                        */
 /* -------------------------------------------------------------------------- */
 
-export const ActiveBuffSchema = z.object({
-  buffType: z.enum(BUFF_TYPES),
-  value: z.number(),
-  /** 0 表示永久（直到战斗结束或被驱散） */
-  remainingTurns: z.number().int().min(0),
-  sourceId: z.string().min(1),
-  shieldAmount: z.number().min(0),
-  tickAmount: z.number().min(0),
-});
-export type ActiveBuff = z.infer<typeof ActiveBuffSchema>;
-
-export const RAGE_CHANGE_REASONS = ['NORMAL_ATTACK', 'HIT_TAKEN', 'SKILL', 'ULTIMATE_COST'] as const;
+export const RAGE_CHANGE_REASONS = ['NORMAL_ATTACK', 'HIT_TAKEN', 'SKILL', 'ULTIMATE_COST', 'PASSIVE'] as const;
 export type RageChangeReason = (typeof RAGE_CHANGE_REASONS)[number];
 
 export const BattleEventSchema = z.discriminatedUnion('kind', [
@@ -263,6 +336,27 @@ export const BattleSummarySchema = z.object({
 });
 export type BattleSummary = z.infer<typeof BattleSummarySchema>;
 
+export const BattleFieldAppliedSchema = z
+  .object({
+    wallHp: z.number().int().min(0).optional(),
+    defenderDamageReduction: z.number().min(0).max(0.95).optional(),
+    attackerDamageBonus: z.number().min(0).optional(),
+    reinforcementRage: z.number().int().min(0).optional(),
+    tieBreaker: z.enum(['SEED', 'PLAYER_ON_TIE']),
+  })
+  .strict();
+
+export const BattleFieldReportSchema = z
+  .object({
+    type: z.enum(BATTLE_FIELD_TYPES),
+    fieldMask: z.number().int().min(0).optional(),
+    preBattleHooks: z.array(z.string()),
+    inBattleHooks: z.array(z.string()),
+    applied: BattleFieldAppliedSchema,
+  })
+  .strict();
+export type BattleFieldReport = z.infer<typeof BattleFieldReportSchema>;
+
 export const BattleReportSchema = z.object({
   engineVersion: z.literal(ENGINE_VERSION),
   mode: BattleModeSchema,
@@ -274,6 +368,8 @@ export const BattleReportSchema = z.object({
   rounds: z.array(BattleRoundFrameSchema),
   finalUnits: z.array(BattleUnitResultSchema),
   summary: BattleSummarySchema,
+  /** 仅输入显式提供 battleField 时出现；旧输入不产生该字段。 */
+  battleField: BattleFieldReportSchema.optional(),
 });
 export type BattleReport = z.infer<typeof BattleReportSchema>;
 
@@ -302,4 +398,9 @@ export interface BattleUnitState {
   normalSkill: BattleSkill;
   ultimateSkill?: BattleSkill;
   passiveSkills: BattleSkill[];
+  army?: BattleArmySnapshot;
+  specialities: BattleSpecialitySnapshot[];
+  reviveTriggered: boolean;
+  fatalGuardUsed: boolean;
+  lowHpRecoverRound?: number;
 }
