@@ -68,6 +68,11 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
   playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
   vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+  p9Wp15Profiles = bind(sqliteSchema.p9Wp15Profiles, pgSchema.p9Wp15Profiles);
+  p9Wp15Duels = bind(sqliteSchema.p9Wp15Duels, pgSchema.p9Wp15Duels);
+  p9Wp15PresetMatches = bind(sqliteSchema.p9Wp15PresetMatches, pgSchema.p9Wp15PresetMatches);
+  p9Wp15StatueWorship = bind(sqliteSchema.p9Wp15StatueWorship, pgSchema.p9Wp15StatueWorship);
+  p9Wp15ReportLinks = bind(sqliteSchema.p9Wp15ReportLinks, pgSchema.p9Wp15ReportLinks);
 }
 
 /**
@@ -105,3 +110,8 @@ export let playerMainHeroSkills: typeof sqliteSchema.playerMainHeroSkills = bind
 export let playerMainHeroTalents: typeof sqliteSchema.playerMainHeroTalents = bind(sqliteSchema.playerMainHeroTalents, pgSchema.playerMainHeroTalents);
 export let playerMainHeroCurrencies: typeof sqliteSchema.playerMainHeroCurrencies = bind(sqliteSchema.playerMainHeroCurrencies, pgSchema.playerMainHeroCurrencies);
 export let vipClaims: typeof sqliteSchema.vipClaims = bind(sqliteSchema.vipClaims, pgSchema.vipClaims);
+export let p9Wp15Profiles: typeof sqliteSchema.p9Wp15Profiles = bind(sqliteSchema.p9Wp15Profiles, pgSchema.p9Wp15Profiles);
+export let p9Wp15Duels: typeof sqliteSchema.p9Wp15Duels = bind(sqliteSchema.p9Wp15Duels, pgSchema.p9Wp15Duels);
+export let p9Wp15PresetMatches: typeof sqliteSchema.p9Wp15PresetMatches = bind(sqliteSchema.p9Wp15PresetMatches, pgSchema.p9Wp15PresetMatches);
+export let p9Wp15StatueWorship: typeof sqliteSchema.p9Wp15StatueWorship = bind(sqliteSchema.p9Wp15StatueWorship, pgSchema.p9Wp15StatueWorship);
+export let p9Wp15ReportLinks: typeof sqliteSchema.p9Wp15ReportLinks = bind(sqliteSchema.p9Wp15ReportLinks, pgSchema.p9Wp15ReportLinks);

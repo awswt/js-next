@@ -11,6 +11,7 @@ import type {
   GameplayFeatureKey,
   PlayerCheckinResponse,
   ResourceKey,
+  Wp15SocialTab,
 } from '@js/shared';
 import { UI_STORAGE_KEY, readStorageItem, writeStorageItem } from '../net/endpoints';
 
@@ -74,6 +75,7 @@ export type ModalEntry =
   | { id: string; type: 'adventure' }
   | { id: string; type: 'artifact-gem' }
   | { id: string; type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
+  | { id: string; type: 'wp15-social'; initialTab?: Wp15SocialTab }
   | { id: string; type: 'gm' }
   | { id: string; type: 'soon'; title: string; detail?: string };
 
@@ -100,6 +102,7 @@ export type ModalInput =
   | { type: 'adventure' }
   | { type: 'artifact-gem' }
   | { type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' }
+  | { type: 'wp15-social'; initialTab?: Wp15SocialTab }
   | { type: 'more' }
   | { type: 'gm' }
   | { type: 'soon'; title: string; detail?: string };

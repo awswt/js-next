@@ -25,6 +25,7 @@ const TABS: readonly StageTab[] = [
 
 export function ArenaPanel() {
   const closeModal = useUiStore((state) => state.closeModal);
+  const openModal = useUiStore((state) => state.openModal);
   const snapshot = usePlayerStore((state) => state.snapshot);
   const applySnapshot = usePlayerStore((state) => state.applySnapshot);
   const heroes = snapshot?.heroes ?? [];
@@ -153,16 +154,34 @@ export function ArenaPanel() {
           ) : null
         }
         actions={
-          tab === 'rank' ? (
+          <>
             <SealButton
               variant="secondary"
-              onClick={() => setLeaderboardOpen(true)}
-              className="min-w-[92px] px-3"
+              onClick={() => openModal({ type: 'wp15-social', initialTab: 'duel' })}
+              className="min-w-[96px] px-3"
             >
-              <List size={16} aria-hidden="true" />
-              榜单
+              <Swords size={16} aria-hidden="true" />
+              好友切磋
             </SealButton>
-          ) : null
+            <SealButton
+              variant="secondary"
+              onClick={() => openModal({ type: 'wp15-social', initialTab: 'preset' })}
+              className="min-w-[96px] px-3"
+            >
+              <Swords size={16} aria-hidden="true" />
+              预设对决
+            </SealButton>
+            {tab === 'rank' ? (
+              <SealButton
+                variant="secondary"
+                onClick={() => setLeaderboardOpen(true)}
+                className="min-w-[92px] px-3"
+              >
+                <List size={16} aria-hidden="true" />
+                榜单
+              </SealButton>
+            ) : null}
+          </>
         }
       >
         {tab === 'rank' ? (

@@ -395,6 +395,18 @@ export function HeroStagePanel({
 
         <SealButton
           variant="secondary"
+          data-testid="hero-stage-wp15-social"
+          onClick={() => openModal({ type: 'wp15-social', initialTab: 'power' })}
+          aria-label="打开战力构成与社交对抗"
+          title="战力构成与社交对抗"
+          className="min-w-[84px] shrink-0 px-3"
+        >
+          <Sparkles size={16} aria-hidden="true" />
+          战力
+        </SealButton>
+
+        <SealButton
+          variant="secondary"
           data-testid="hero-collection-toggle"
           onClick={() => setCollectionOpen(true)}
           aria-label="打开全量图鉴与筛选"
