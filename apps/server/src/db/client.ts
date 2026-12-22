@@ -225,11 +225,12 @@ export async function createDatabase(options: CreateDatabaseOptions): Promise<Da
   const url = resolveSqliteUrl(options.url);
   await ensureSqliteDirectory(url);
 
-  // @libsql/client 的本地 file 驱动内部是连接池（默认 20 条连接），而
-  // PRAGMA foreign_keys / busy_timeout 是“每连接”设置，驱动也不暴露逐连接初始化钩子。
-  // 为保证事务连接一定开启外键与忙等待，这里固定 concurrency: 1（唯一连接），
-  // 并用应用级串行队列排队所有事务；SQLite 写事务本身也是串行的，语义不变。
-  const client = createClient({ url, concurrency: 1 });
+  // @libsql/client 的本地 file 驱动内部是连接池。单连接（concurrency: 1）会在
+  // 写事务持有唯一连接期间让其他并发读抛 TRANSACTION_ACTIVE，因此保留多条连接：
+  // - `timeout: 5000` 让每条新连接都获得 5000ms 的 sqlite3 忙等待（等价 busy_timeout）；
+  // - libsql 连接默认启用 foreign_keys（实测 PRAGMA foreign_keys = 1）；
+  // - 写事务仍由下方应用级串行队列排队，保证同一时刻只有一个写事务。
+  const client = createClient({ url, concurrency: 8, timeout: 5000 });
   await client.execute('PRAGMA journal_mode = WAL');
   await client.execute('PRAGMA foreign_keys = ON');
   await client.execute('PRAGMA busy_timeout = 5000');
@@ -247,7 +248,7 @@ export async function createDatabase(options: CreateDatabaseOptions): Promise<Da
     client,
     db,
     withTransaction<T>(fn: (tx: DbExecutor) => Promise<T>): Promise<T> {
-      // 队列保证同一时刻只有一个事务占用唯一连接；失败不影响后续事务排队。
+      // 队列保证同一时刻只有一个写事务；失败不影响后续事务排队。
       const run = transactionTail.then(() => db.transaction(async (tx) => fn(tx)));
       transactionTail = run.then(
         () => undefined,

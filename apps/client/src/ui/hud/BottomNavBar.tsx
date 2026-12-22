@@ -25,7 +25,7 @@ import { requestCapitalCameraReset } from '../../scenes/capital/CameraRig';
 import { ChatDrawer } from '../panels/ChatDrawer';
 import { FOCUS_RING } from '../lib/styles';
 import { GameplayIcon, type GameplayIconTone } from './GameplayIcon';
-import { resolveAssetUrl } from '../../net/endpoints';
+import { resolvePublicAssetUrl } from '../../net/endpoints';
 import { formatWorldChatPreview } from './world-chat-preview';
 
 export interface BottomNavBarProps {
@@ -232,7 +232,7 @@ export function BottomNavBar({
               } ${FOCUS_RING}`}
             >
               <GameplayIcon
-                asset={resolveAssetUrl(action.asset)}
+                asset={resolvePublicAssetUrl(action.asset)}
                 fallbackIcon={action.fallbackIcon}
                 label={action.label}
                 size={44}
@@ -313,7 +313,7 @@ export function BottomNavBar({
               />
             </svg>
             <GameplayIcon
-              asset={resolveAssetUrl('/assets/ui/gameplay/campaign.webp')}
+              asset={resolvePublicAssetUrl('/assets/ui/gameplay/campaign.webp')}
               fallbackIcon={Swords}
               label="征战"
               size={34}

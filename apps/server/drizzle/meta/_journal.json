@@ -47,98 +47,98 @@
     {
       "idx": 6,
       "version": "6",
-      "when": 1797960360000,
+      "when": 1797960000000,
       "tag": "0006_campaign_parity",
       "breakpoints": true
     },
     {
       "idx": 7,
       "version": "6",
-      "when": 1797960420000,
+      "when": 1797960060000,
       "tag": "0007_p9_wp3_spirits",
       "breakpoints": true
     },
     {
       "idx": 8,
       "version": "6",
-      "when": 1797960480000,
+      "when": 1797960120000,
       "tag": "0008_p9_wp4_formations",
       "breakpoints": true
     },
     {
       "idx": 9,
       "version": "6",
-      "when": 1797960540000,
+      "when": 1797960180000,
       "tag": "0009_p9_wp5_wp6_quests_mail",
       "breakpoints": true
     },
     {
       "idx": 10,
       "version": "6",
-      "when": 1797960600000,
+      "when": 1797960240000,
       "tag": "0010_p9_5_wp7_shops_economy",
       "breakpoints": true
     },
     {
       "idx": 11,
       "version": "6",
-      "when": 1797960660000,
+      "when": 1797960300000,
       "tag": "0011_p9_wp15_pvp_social",
       "breakpoints": true
     },
     {
       "idx": 12,
       "version": "6",
-      "when": 1797960720000,
+      "when": 1797960360000,
       "tag": "0012_p9_wp8_progression",
       "breakpoints": true
     },
     {
       "idx": 13,
       "version": "6",
-      "when": 1797960780000,
+      "when": 1797960420000,
       "tag": "0013_p9_wp9_hero_systems",
       "breakpoints": true
     },
     {
       "idx": 14,
       "version": "6",
-      "when": 1797960840000,
+      "when": 1797960480000,
       "tag": "0014_p9_wp10_equipment_tech",
       "breakpoints": true
     },
     {
       "idx": 15,
       "version": "6",
-      "when": 1797960900000,
+      "when": 1797960540000,
       "tag": "0015_p9_wp11_pve",
       "breakpoints": true
     },
     {
       "idx": 16,
       "version": "6",
-      "when": 1797960960000,
+      "when": 1797960600000,
       "tag": "0016_p9_wp12_content",
       "breakpoints": true
     },
     {
       "idx": 17,
       "version": "6",
-      "when": 1797961020000,
+      "when": 1797960660000,
       "tag": "0017_p9_wp13_guild_nation",
       "breakpoints": true
     },
     {
       "idx": 18,
       "version": "6",
-      "when": 1797961080000,
+      "when": 1797960720000,
       "tag": "0018_p9_wp14a_godlist_world",
       "breakpoints": true
     },
     {
       "idx": 19,
       "version": "6",
-      "when": 1797961140000,
+      "when": 1797960780000,
       "tag": "0019_p9_wp14b_social_events",
       "breakpoints": true
     }

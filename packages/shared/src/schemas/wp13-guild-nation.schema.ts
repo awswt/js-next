@@ -746,7 +746,7 @@ export const Wp13CraftStateResponseSchema = z.object({
       id: PosInt,
       betType: NonNegInt,
       choiceCount: PosInt,
-      openDay: PosInt,
+      openDay: NonNegInt,
     }),
   ),
   supportBonuses: z.array(

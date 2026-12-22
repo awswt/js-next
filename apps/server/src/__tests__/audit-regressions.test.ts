@@ -338,6 +338,37 @@ describe('Phase 2 审计回归（真实 SQLite）', () => {
     expect(anyPlayer.length).toBeGreaterThan(0);
   });
 
+  it('写事务持锁期间并发只读接口仍返回 200，不因单连接冲突抛 TRANSACTION_ACTIVE', async () => {
+    const guest = await newGuest();
+    let releaseTx: () => void = () => undefined;
+    let markEntered: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      releaseTx = resolve;
+    });
+    const entered = new Promise<void>((resolve) => {
+      markEntered = resolve;
+    });
+    const txPromise = env.app.context.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      await repos.players.findById(guest.playerId);
+      markEntered();
+      await gate;
+      return 'tx-done';
+    });
+    await entered;
+    try {
+      const reads = await Promise.all(
+        ['/api/v1/quests', '/api/v1/activity', '/api/v1/newbie-quests', '/api/v1/titles'].map((url) =>
+          call(env.app, 'GET', url, { token: guest.token }),
+        ),
+      );
+      expect(reads.map((result) => result.status)).toEqual([200, 200, 200, 200]);
+    } finally {
+      releaseTx();
+      await expect(txPromise).resolves.toBe('tx-done');
+    }
+  });
+
   it('统一错误体：413 超限与 415 不支持的 Content-Type 不再落成 500', async () => {
     const tooLarge = await env.app.inject({
       method: 'POST',

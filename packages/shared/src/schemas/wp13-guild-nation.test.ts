@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   WP13_BRAWL_ROUNDS,
   Wp13CatalogSchema,
+  Wp13CraftStateResponseSchema,
   arenaChestRewards,
   arenaChestTierForRank,
   assaultScoreTarget,
@@ -105,5 +106,18 @@ describe('WP13 共享纯函数', () => {
     expect(arenaChestTierForRank(500, catalog.tables.arena_bonuss ?? []).tierId).toBe(99);
     expect(arenaChestTierForRank(70_000, catalog.tables.arena_bonuss ?? []).tierId).toBe(101);
     expect(catalog.tables.buy_challenge_gold_costs).toHaveLength(20);
+  });
+});
+
+describe('WP13 跨服配置响应契约', () => {
+  it('争霸赛竞猜允许 openDay=0（原版表存在第 0 天开启项）', () => {
+    const parsed = Wp13CraftStateResponseSchema.parse({
+      times: [],
+      bets: [{ id: 2, betType: 2, choiceCount: 16, openDay: 0 }],
+      supportBonuses: [],
+      shopItemCount: 0,
+      craftGeneralCount: 0,
+    });
+    expect(parsed.bets[0]?.openDay).toBe(0);
   });
 });
