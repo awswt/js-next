@@ -12,6 +12,8 @@ import {
   cdkCodes,
   cdkRedemptions,
   chatMessages,
+  formationSetHeroes,
+  formationSets,
   playerBuildings,
   playerCampaign,
   playerCampaignBountyClaims,
@@ -36,6 +38,10 @@ import {
   type CdkCodeRow,
   type CdkRedemptionRow,
   type ChatMessageRow,
+  type FormationSetHeroRow,
+  type FormationSetRow,
+  type NewFormationSetHeroRow,
+  type NewFormationSetRow,
   type NewCdkCodeRow,
   type NewCdkRedemptionRow,
   type NewPlayerBuildingRow,
@@ -233,7 +239,12 @@ export function createRepositories(exec: DbExecutor) {
     async findByPlayerId(playerId: string): Promise<PlayerFormationRow | null> {
       return first(await exec.select().from(playerFormations).where(eq(playerFormations.playerId, playerId)).limit(1));
     },
-    async upsert(playerId: string, slots: ReadonlyArray<string | null>, now: number): Promise<void> {
+    async upsert(
+      playerId: string,
+      slots: ReadonlyArray<string | null>,
+      now: number,
+      options: { formationTemplateId?: string; luoshuLevel?: number } = {},
+    ): Promise<void> {
       const values = {
         playerId,
         slot0: slots[0] ?? null,
@@ -245,6 +256,8 @@ export function createRepositories(exec: DbExecutor) {
         slot6: slots[6] ?? null,
         slot7: slots[7] ?? null,
         slot8: slots[8] ?? null,
+        ...(options.formationTemplateId !== undefined ? { formationTemplateId: options.formationTemplateId } : {}),
+        ...(options.luoshuLevel !== undefined ? { luoshuLevel: options.luoshuLevel } : {}),
         updatedAt: now,
       };
       await exec.insert(playerFormations).values(values).onConflictDoUpdate({
@@ -259,9 +272,109 @@ export function createRepositories(exec: DbExecutor) {
           slot6: values.slot6,
           slot7: values.slot7,
           slot8: values.slot8,
+          ...(options.formationTemplateId !== undefined ? { formationTemplateId: options.formationTemplateId } : {}),
+          ...(options.luoshuLevel !== undefined ? { luoshuLevel: options.luoshuLevel } : {}),
           updatedAt: now,
         },
       });
+    },
+    async updateConfig(
+      playerId: string,
+      patch: { formationTemplateId?: string; luoshuLevel?: number },
+      now: number,
+    ): Promise<void> {
+      const existing = await formationsRepo.findByPlayerId(playerId);
+      if (existing) {
+        await exec
+          .update(playerFormations)
+          .set({ ...patch, updatedAt: now })
+          .where(eq(playerFormations.playerId, playerId));
+      } else {
+        await exec.insert(playerFormations).values({
+          playerId,
+          formationTemplateId: patch.formationTemplateId ?? '1',
+          luoshuLevel: patch.luoshuLevel ?? 0,
+          updatedAt: now,
+        });
+      }
+    },
+  };
+
+  const formationSetsRepo = {
+    async listByPlayer(playerId: string): Promise<FormationSetRow[]> {
+      return exec
+        .select()
+        .from(formationSets)
+        .where(eq(formationSets.playerId, playerId))
+        .orderBy(asc(formationSets.idset), asc(formationSets.id));
+    },
+    async findById(playerId: string, id: string): Promise<FormationSetRow | null> {
+      return first(
+        await exec
+          .select()
+          .from(formationSets)
+          .where(and(eq(formationSets.playerId, playerId), eq(formationSets.id, id)))
+          .limit(1),
+      );
+    },
+    async listHeroesByPlayer(playerId: string): Promise<FormationSetHeroRow[]> {
+      return exec
+        .select()
+        .from(formationSetHeroes)
+        .where(eq(formationSetHeroes.playerId, playerId))
+        .orderBy(asc(formationSetHeroes.setId), asc(formationSetHeroes.slot));
+    },
+    async listHeroesBySet(playerId: string, setId: string): Promise<FormationSetHeroRow[]> {
+      return exec
+        .select()
+        .from(formationSetHeroes)
+        .where(and(eq(formationSetHeroes.playerId, playerId), eq(formationSetHeroes.setId, setId)))
+        .orderBy(asc(formationSetHeroes.slot));
+    },
+    async create(row: NewFormationSetRow): Promise<void> {
+      await exec.insert(formationSets).values(row);
+    },
+    async update(
+      playerId: string,
+      id: string,
+      patch: Partial<
+        Pick<
+          NewFormationSetRow,
+          | 'idset'
+          | 'name'
+          | 'formationTemplateId'
+          | 'maincharArmyId'
+          | 'maincharSkillId'
+          | 'isActive'
+          | 'updatedAt'
+        >
+      >,
+    ): Promise<void> {
+      await exec
+        .update(formationSets)
+        .set(patch)
+        .where(and(eq(formationSets.playerId, playerId), eq(formationSets.id, id)));
+    },
+    async remove(playerId: string, id: string): Promise<void> {
+      await exec.delete(formationSets).where(and(eq(formationSets.playerId, playerId), eq(formationSets.id, id)));
+    },
+    async replaceHeroes(playerId: string, setId: string, rows: NewFormationSetHeroRow[]): Promise<void> {
+      await exec
+        .delete(formationSetHeroes)
+        .where(and(eq(formationSetHeroes.playerId, playerId), eq(formationSetHeroes.setId, setId)));
+      if (rows.length > 0) await exec.insert(formationSetHeroes).values(rows);
+    },
+    async setActive(playerId: string, activeId: string | null, now: number): Promise<void> {
+      await exec
+        .update(formationSets)
+        .set({ isActive: false, updatedAt: now })
+        .where(eq(formationSets.playerId, playerId));
+      if (activeId !== null) {
+        await exec
+          .update(formationSets)
+          .set({ isActive: true, updatedAt: now })
+          .where(and(eq(formationSets.playerId, playerId), eq(formationSets.id, activeId)));
+      }
     },
   };
 
@@ -764,6 +877,7 @@ export function createRepositories(exec: DbExecutor) {
     buildings: buildingsRepo,
     heroes: heroesRepo,
     formations: formationsRepo,
+    formationSets: formationSetsRepo,
     inventory: inventoryRepo,
     campaign: campaignRepo,
     events: eventsRepo,

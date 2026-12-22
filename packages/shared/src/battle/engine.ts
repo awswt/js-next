@@ -5,6 +5,7 @@
  * 详细规则见 IMPLEMENTATION_PLAN.md 2.1 与 DESIGN.md。
  */
 import { createSeededRng, type SeededRng } from '../math/prng.js';
+import { applyFormationToBattleUnit, getFormationEffects } from '../formulas/formations.js';
 import type { SkillEffect } from '../schemas/tables.schema.js';
 import {
   BLOCK_DAMAGE_MULTIPLIER,
@@ -98,6 +99,9 @@ function normalizeUnit(snapshot: BattleUnitSnapshot, maxRage: number): BattleUni
     critDamage: snapshot.critDamage ?? 1.5,
     blockRate: snapshot.blockRate ?? 0,
     dodgeRate: snapshot.dodgeRate ?? 0,
+    hitRate: snapshot.hitRate ?? 0,
+    critResist: snapshot.critResist ?? 0,
+    counterRate: snapshot.counterRate ?? 0,
     dmgBonus: snapshot.dmgBonus ?? 0,
     dmgReduction: Math.min(0.95, Math.max(0, snapshot.dmgReduction ?? 0)),
     initRage: Math.min(maxRage, Math.max(0, snapshot.initRage ?? 0)),
@@ -297,14 +301,25 @@ function resolveSpiritCast(
   };
 }
 
+/** 读取指定阵营的阵型效果 ID（formationId 为 PLAYER 简写；formations 显式覆盖）。 */
+function formationTemplateOfSide(input: BattleInput, side: BattleSide): string | undefined {
+  let templateId = side === 'PLAYER' ? input.formationId : undefined;
+  for (const assignment of input.formations ?? []) {
+    if (assignment.side === side) templateId = assignment.templateId;
+  }
+  return templateId;
+}
+
 /** 未显式指定先手时的确定性规则：总速度高者先手；同速 PVE 玩家先手 / PVP 由 seed 低位公平掷币。 */
 function decideFirstMover(
   input: BattleInput,
   units: readonly BattleUnitState[],
   tieBreaker?: 'SEED' | 'PLAYER_ON_TIE',
 ): BattleSide {
-  const playerSpeed = totalSpeed(units, 'PLAYER');
-  const enemySpeed = totalSpeed(units, 'ENEMY');
+  const playerInitiative = getFormationEffects(formationTemplateOfSide(input, 'PLAYER')).initiative;
+  const enemyInitiative = getFormationEffects(formationTemplateOfSide(input, 'ENEMY')).initiative;
+  const playerSpeed = totalSpeed(units, 'PLAYER') * (1 + playerInitiative);
+  const enemySpeed = totalSpeed(units, 'ENEMY') * (1 + enemyInitiative);
   if (playerSpeed !== enemySpeed) return playerSpeed > enemySpeed ? 'PLAYER' : 'ENEMY';
   if (tieBreaker === 'PLAYER_ON_TIE' || (tieBreaker === undefined && input.mode === 'PVE')) {
     return 'PLAYER';
@@ -720,6 +735,8 @@ interface SkillResolutionContext {
   round: number;
   depth: number;
   counteredPairs: Set<string>;
+  /** 反击嵌套深度：仅 0 层允许触发反击，避免无限连锁。 */
+  counterDepth?: number;
 }
 
 function handleDeathTriggers(fallen: BattleUnitState, ctx: SkillResolutionContext): void {
@@ -786,7 +803,8 @@ function resolveOnTarget(
 
   if (skill.damageType === 'PHYSICAL' || skill.damageType === 'MAGICAL') {
     // 1) 闪避判定（未命中不触发后续任何伤害、怒气或附带效果）
-    if (ctx.rng.chance(getEffectiveDodgeRate(target))) {
+    //    命中加成按“抵消目标闪避率”结算；命中为 0 时概率与原实现完全一致。
+    if (ctx.rng.chance(Math.max(0, getEffectiveDodgeRate(target) - source.hitRate))) {
       ctx.events.push({ kind: 'DODGE', sourceId: source.id, targetId: target.id });
       return { hit: false, killed: false };
     }
@@ -810,7 +828,7 @@ function resolveOnTarget(
     damage *= Math.max(0, 1 + source.dmgBonus - target.dmgReduction - typedReduction);
 
     // 4) 暴击（默认 1.5x，可快照覆盖）
-    const critical = ctx.rng.chance(getEffectiveCritRate(source));
+    const critical = ctx.rng.chance(Math.max(0, getEffectiveCritRate(source) - target.critResist));
     if (critical) damage *= Math.max(1, source.critDamage);
 
     // 5) 格挡（50% 减伤）
@@ -1034,6 +1052,17 @@ function resolveOnTarget(
     ctx.graceBuffs,
     ctx.traits,
   );
+  // 11) 阵型反击：受击存活后按反击率（种子 RNG）以普攻反击一次；缺省 0 不消耗随机数。
+  if (
+    (skill.damageType === 'PHYSICAL' || skill.damageType === 'MAGICAL') &&
+    (ctx.counterDepth ?? 0) === 0 &&
+    target.alive &&
+    source.alive &&
+    target.counterRate > 0 &&
+    ctx.rng.chance(target.counterRate)
+  ) {
+    resolveOnTarget(target, source, target.normalSkill, { ...ctx, counterDepth: 1 });
+  }
   return { hit: true, killed: !target.alive };
 }
 
@@ -1291,7 +1320,11 @@ export function simulateBattle(input: BattleInput): BattleReport {
   const graceBuffs = new WeakSet<ActiveBuff>();
 
   // 深拷贝初始快照并归一化，绝不修改调用方对象
-  const units = parsed.units.map((snapshot) => normalizeUnit(snapshot, maxRage));
+  const units = parsed.units.map((snapshot) => {
+    const templateId = formationTemplateOfSide(parsed, snapshot.side);
+    const adjusted = templateId ? applyFormationToBattleUnit(snapshot, templateId) : snapshot;
+    return normalizeUnit(adjusted, maxRage);
+  });
   const traitsMap = buildParityTraitsMap(units);
   const setupEvents: BattleEvent[] = [];
   applyPreBattleParity(units, traitsMap, setupEvents);

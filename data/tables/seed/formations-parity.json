@@ -1,0 +1,307 @@
+{
+  "meta": {
+    "schemaVersion": 1,
+    "source": "_decoded_tables.pkl",
+    "notes": [
+      "formation_templates 为原表 8 行逐字段只读投影；addition 为原表百分数（15 = +15%）。",
+      "newbie_formations 仅用于新手引导固定站位/解锁预览，不覆盖玩家主动预设。",
+      "原表缺少每行缺失的 spot 字段时保持缺失，不补 0，不伪造数据。"
+    ],
+    "tableCounts": {
+      "formation_templates": 8,
+      "newbie_formations": 16
+    }
+  },
+  "formationTemplates": [
+    {
+      "id": 1,
+      "name": "天覆阵",
+      "speciality": "spec_crit",
+      "addition": 15.0,
+      "icon": 2,
+      "location1": 6,
+      "location2": 2,
+      "location3": 7,
+      "location4": 5,
+      "location5": 10,
+      "location6": 11,
+      "location7": 3,
+      "location8": 8,
+      "desc": "集天之灵气，参战部队暴击+15%。随声望等级提高增加出战位置。"
+    },
+    {
+      "id": 2,
+      "name": "鸟翔阵",
+      "speciality": "spec_hit",
+      "addition": 20.0,
+      "icon": 14,
+      "location1": 4,
+      "location2": 3,
+      "location3": 2,
+      "location4": 5,
+      "location5": 9,
+      "location6": 13,
+      "location7": 12,
+      "location8": 15,
+      "desc": "召唤朱雀之灵，参战部队命中+20%。随声望等级提高增加出战位置。"
+    },
+    {
+      "id": 3,
+      "name": "地载阵",
+      "speciality": "spec_protection",
+      "addition": 10.0,
+      "icon": 6,
+      "location1": 1,
+      "location2": 4,
+      "location3": 5,
+      "location4": 8,
+      "location5": 9,
+      "location6": 12,
+      "location7": 14,
+      "location8": 15,
+      "desc": "以大地之势，参战部队免伤+10%。随声望等级提高增加出战位置。"
+    },
+    {
+      "id": 4,
+      "name": "蛇蟠阵",
+      "speciality": "spec_block",
+      "addition": 20.0,
+      "icon": 16,
+      "location1": 4,
+      "location2": 7,
+      "location3": 6,
+      "location4": 10,
+      "location5": 9,
+      "location6": 8,
+      "location7": 13,
+      "location8": 11,
+      "desc": "依仗玄武神力，参战部队抵挡+20%。随声望等级提高增加出战位置。"
+    },
+    {
+      "id": 5,
+      "name": "风扬阵",
+      "speciality": "spec_dodge",
+      "addition": 12.0,
+      "icon": 8,
+      "location1": 2,
+      "location2": 6,
+      "location3": 10,
+      "location4": 9,
+      "location5": 11,
+      "location6": 7,
+      "location7": 8,
+      "location8": 15,
+      "desc": "风起云动变化莫测，参战部队闪避+12%。随声望等级增加出战位置。"
+    },
+    {
+      "id": 6,
+      "name": "龙飞阵",
+      "speciality": "spec_damage",
+      "addition": 10.0,
+      "icon": 4,
+      "location1": 1,
+      "location2": 2,
+      "location3": 3,
+      "location4": 8,
+      "location5": 12,
+      "location6": 16,
+      "location7": 7,
+      "location8": 10,
+      "desc": "催生青龙之力，参战部队伤害+10%。随声望等级提高增加出战位置。"
+    },
+    {
+      "id": 7,
+      "name": "虎翼阵",
+      "speciality": "spec_crit_reduce",
+      "addition": 20.0,
+      "icon": 12,
+      "location1": 2,
+      "location2": 3,
+      "location3": 8,
+      "location4": 5,
+      "location5": 12,
+      "location6": 9,
+      "location7": 16,
+      "location8": 13,
+      "desc": "凭借白虎雄威，参战部队免爆+20%。随声望等级提高增加出战位置。"
+    },
+    {
+      "id": 8,
+      "name": "云垂阵",
+      "speciality": "spec_counter",
+      "addition": 20.0,
+      "icon": 10,
+      "location1": 1,
+      "location2": 4,
+      "location3": 7,
+      "location4": 6,
+      "location5": 11,
+      "location6": 10,
+      "location7": 16,
+      "location8": 13,
+      "desc": "云隐雾绕变化莫测，参战部队先制+20%。随声望等级增加出战位置。"
+    }
+  ],
+  "newbieFormations": [
+    {
+      "id": 2,
+      "spot2": 208,
+      "spot3": 1,
+      "spot4": 1,
+      "spot5": 1,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    },
+    {
+      "id": 4,
+      "spot1": 1,
+      "spot2": 208,
+      "spot4": 1,
+      "spot5": 1,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    },
+    {
+      "id": 6,
+      "spot2": 208,
+      "spot3": 44,
+      "spot4": 1,
+      "spot5": 1,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    },
+    {
+      "id": 8,
+      "spot1": 44,
+      "spot2": 208,
+      "spot4": 1,
+      "spot5": 1,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    },
+    {
+      "id": 10,
+      "spot1": 44,
+      "spot2": 208,
+      "spot3": 1,
+      "spot5": 1,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    },
+    {
+      "id": 12,
+      "spot1": 1,
+      "spot2": 208,
+      "spot3": 44,
+      "spot5": 1,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    },
+    {
+      "id": 14,
+      "spot1": 1,
+      "spot2": 208,
+      "spot4": 44,
+      "spot5": 1,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    },
+    {
+      "id": 16,
+      "spot2": 208,
+      "spot3": 1,
+      "spot4": 210,
+      "spot5": 1,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    },
+    {
+      "id": 18,
+      "spot1": 210,
+      "spot2": 208,
+      "spot3": 1,
+      "spot5": 1,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    },
+    {
+      "id": 20,
+      "spot2": 208,
+      "spot3": 210,
+      "spot4": 1,
+      "spot5": 1,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    },
+    {
+      "id": 22,
+      "spot1": 210,
+      "spot2": 208,
+      "spot4": 1,
+      "spot5": 1,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    },
+    {
+      "id": 24,
+      "spot1": 1,
+      "spot2": 208,
+      "spot3": 210,
+      "spot5": 1,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    },
+    {
+      "id": 26,
+      "spot1": 1,
+      "spot2": 208,
+      "spot4": 210,
+      "spot5": 1,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    },
+    {
+      "id": 28,
+      "spot1": 1,
+      "spot2": 208,
+      "spot4": 210,
+      "spot5": 44,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    },
+    {
+      "id": 30,
+      "spot1": 1,
+      "spot2": 208,
+      "spot3": 44,
+      "spot4": 210,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    },
+    {
+      "id": 32,
+      "spot1": 1,
+      "spot2": 208,
+      "spot3": 210,
+      "spot5": 44,
+      "spot6": 1,
+      "spot7": 1,
+      "spot8": 1
+    }
+  ]
+}

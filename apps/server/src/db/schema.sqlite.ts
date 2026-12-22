@@ -128,8 +128,65 @@ export const playerFormations = sqliteTable('player_formations', {
   slot6: text('slot6').references(() => playerHeroes.id, { onDelete: 'set null' }),
   slot7: text('slot7').references(() => playerHeroes.id, { onDelete: 'set null' }),
   slot8: text('slot8').references(() => playerHeroes.id, { onDelete: 'set null' }),
+  formationTemplateId: text('formation_template_id').notNull().default('1'),
+  luoshuLevel: integer('luoshu_level').notNull().default(0),
   updatedAt: integer('updated_at').notNull(),
 });
+
+/* -------------------------------------------------------------------------- */
+/* 5.1 formation_sets / formation_set_heroes（Phase 9.5 WP4 多套阵容）           */
+/* -------------------------------------------------------------------------- */
+export const formationSets = sqliteTable(
+  'formation_sets',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    /** 原版 _character_formation_set.idset（每玩家从 1 递增） */
+    idset: integer('idset').notNull(),
+    name: text('name').notNull(),
+    formationTemplateId: text('formation_template_id').notNull().default('1'),
+    maincharArmyId: text('mainchar_army_id'),
+    maincharSkillId: text('mainchar_skill_id'),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_formation_sets_player_idset').on(t.playerId, t.idset),
+    index('idx_formation_sets_player_active').on(t.playerId, t.isActive),
+  ],
+);
+
+export const formationSetHeroes = sqliteTable(
+  'formation_set_heroes',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    setId: text('set_id')
+      .notNull()
+      .references(() => formationSets.id, { onDelete: 'cascade' }),
+    heroId: text('hero_id')
+      .notNull()
+      .references(() => playerHeroes.id, { onDelete: 'cascade' }),
+    /** 九宫格阵位 0..8（原版 _character_formation_set_general_location） */
+    slot: integer('slot').notNull(),
+    weaponEquipmentId: text('weapon_equipment_id'),
+    armorEquipmentId: text('armor_equipment_id'),
+    amuletInstanceId: text('amulet_instance_id'),
+    artifactId: text('artifact_id'),
+    godListSlotId: text('god_list_slot_id'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_formation_set_heroes_set_slot').on(t.setId, t.slot),
+    uniqueIndex('idx_formation_set_heroes_set_hero').on(t.setId, t.heroId),
+    index('idx_formation_set_heroes_player').on(t.playerId),
+  ],
+);
 
 /* -------------------------------------------------------------------------- */
 /* 6. player_inventory                                                          */
@@ -294,6 +351,10 @@ export type NewPlayerBuildingRow = typeof playerBuildings.$inferInsert;
 export type PlayerHeroRow = typeof playerHeroes.$inferSelect;
 export type NewPlayerHeroRow = typeof playerHeroes.$inferInsert;
 export type PlayerFormationRow = typeof playerFormations.$inferSelect;
+export type FormationSetRow = typeof formationSets.$inferSelect;
+export type NewFormationSetRow = typeof formationSets.$inferInsert;
+export type FormationSetHeroRow = typeof formationSetHeroes.$inferSelect;
+export type NewFormationSetHeroRow = typeof formationSetHeroes.$inferInsert;
 export type PlayerInventoryRow = typeof playerInventory.$inferSelect;
 export type PlayerCampaignRow = typeof playerCampaign.$inferSelect;
 export type PlayerCityEventRow = typeof playerCityEvents.$inferSelect;

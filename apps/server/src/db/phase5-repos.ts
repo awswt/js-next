@@ -311,7 +311,12 @@ export function createPhase5Repositories(exec: DbExecutor) {
 export type Phase5Repositories = ReturnType<typeof createPhase5Repositories>;
 
 /** 把 slot0..slot8 数组转成只读的合成阵型行（不写库，仅用于战力计算）。 */
-export function syntheticFormationRow(playerId: string, heroIdsBySlot: readonly (string | null)[], updatedAt: number) {
+export function syntheticFormationRow(
+  playerId: string,
+  heroIdsBySlot: readonly (string | null)[],
+  updatedAt: number,
+  options: { formationTemplateId?: string; luoshuLevel?: number } = {},
+) {
   return {
     playerId,
     slot0: heroIdsBySlot[0] ?? null,
@@ -323,6 +328,8 @@ export function syntheticFormationRow(playerId: string, heroIdsBySlot: readonly 
     slot6: heroIdsBySlot[6] ?? null,
     slot7: heroIdsBySlot[7] ?? null,
     slot8: heroIdsBySlot[8] ?? null,
+    formationTemplateId: options.formationTemplateId ?? '1',
+    luoshuLevel: options.luoshuLevel ?? 0,
     updatedAt,
   };
 }

@@ -46,6 +46,8 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   playerBuildings = bind(sqliteSchema.playerBuildings, pgSchema.playerBuildings);
   playerHeroes = bind(sqliteSchema.playerHeroes, pgSchema.playerHeroes);
   playerFormations = bind(sqliteSchema.playerFormations, pgSchema.playerFormations);
+  formationSets = bind(sqliteSchema.formationSets, pgSchema.formationSets);
+  formationSetHeroes = bind(sqliteSchema.formationSetHeroes, pgSchema.formationSetHeroes);
   playerInventory = bind(sqliteSchema.playerInventory, pgSchema.playerInventory);
   playerCampaign = bind(sqliteSchema.playerCampaign, pgSchema.playerCampaign);
   playerCityEvents = bind(sqliteSchema.playerCityEvents, pgSchema.playerCityEvents);
@@ -91,6 +93,8 @@ export let players: typeof sqliteSchema.players = bind(sqliteSchema.players, pgS
 export let playerBuildings: typeof sqliteSchema.playerBuildings = bind(sqliteSchema.playerBuildings, pgSchema.playerBuildings);
 export let playerHeroes: typeof sqliteSchema.playerHeroes = bind(sqliteSchema.playerHeroes, pgSchema.playerHeroes);
 export let playerFormations: typeof sqliteSchema.playerFormations = bind(sqliteSchema.playerFormations, pgSchema.playerFormations);
+export let formationSets: typeof sqliteSchema.formationSets = bind(sqliteSchema.formationSets, pgSchema.formationSets);
+export let formationSetHeroes: typeof sqliteSchema.formationSetHeroes = bind(sqliteSchema.formationSetHeroes, pgSchema.formationSetHeroes);
 export let playerInventory: typeof sqliteSchema.playerInventory = bind(sqliteSchema.playerInventory, pgSchema.playerInventory);
 export let playerCampaign: typeof sqliteSchema.playerCampaign = bind(sqliteSchema.playerCampaign, pgSchema.playerCampaign);
 export let playerCityEvents: typeof sqliteSchema.playerCityEvents = bind(sqliteSchema.playerCityEvents, pgSchema.playerCityEvents);

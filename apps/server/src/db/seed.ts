@@ -125,6 +125,8 @@ export async function createNewPlayer(
     slot6: slots[6] ?? null,
     slot7: slots[7] ?? null,
     slot8: slots[8] ?? null,
+    formationTemplateId: '1',
+    luoshuLevel: 0,
     updatedAt: now,
   };
 

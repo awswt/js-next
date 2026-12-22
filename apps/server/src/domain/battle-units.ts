@@ -2,6 +2,7 @@
  * 配置表 → 战斗单位快照。战斗引擎只接收纯数据快照，不接触数据库/配置加载器。
  */
 import {
+  applyFormationToBattleUnit,
   computeHeroStats,
   type BattleSide,
   type BattleSkill,
@@ -41,6 +42,8 @@ export interface CreateBattleUnitInput {
   normalSkillOverride?: BattleSkill;
   /** `null` 表示显式禁用终极技，不能回退到英雄表里的通用技能。 */
   ultimateSkillOverride?: BattleSkill | null;
+  /** Phase 9.5 WP4：我方阵型模板 ID（1..8）；缺省不施加阵型效果。 */
+  formationTemplateId?: string;
 }
 
 export function createBattleUnitSnapshot(input: CreateBattleUnitInput): BattleUnitSnapshot {
@@ -59,7 +62,7 @@ export function createBattleUnitSnapshot(input: CreateBattleUnitInput): BattleUn
       ? undefined
       : (input.ultimateSkillOverride ?? (ultimate ? toBattleSkill(ultimate) : undefined));
 
-  return {
+  const snapshot: BattleUnitSnapshot = {
     id: input.id,
     side: input.side,
     slot: input.slot,
@@ -80,6 +83,7 @@ export function createBattleUnitSnapshot(input: CreateBattleUnitInput): BattleUn
     ...(resolvedUltimate ? { ultimateSkill: resolvedUltimate } : {}),
     ...(passives.length > 0 ? { passiveSkills: passives.map(toBattleSkill) } : {}),
   };
+  return input.formationTemplateId ? applyFormationToBattleUnit(snapshot, input.formationTemplateId) : snapshot;
 }
 
 export function buildEnemyUnits(enemies: readonly StageEnemy[], tables: LoadedTables): BattleUnitSnapshot[] {

@@ -14,6 +14,10 @@ import {
   ClaimCampaignChestResponseSchema,
   ClaimCampaignStarAwardResponseSchema,
   CityEventInteractResponseSchema,
+  FormationOptionsResponseSchema,
+  FormationSetActivateResponseSchema,
+  FormationSetSaveResponseSchema,
+  FormationSetsResponseSchema,
   FormationUpdateResponseSchema,
   MainHeroFormsResponseSchema,
   MainHeroSwitchResponseSchema,
@@ -43,6 +47,11 @@ import type {
   ClaimCampaignChestResponse,
   ClaimCampaignStarAwardResponse,
   CityEventInteractResponse,
+  FormationOptionsResponse,
+  FormationSetActivateResponse,
+  FormationSetSaveRequest,
+  FormationSetSaveResponse,
+  FormationSetsResponse,
   FormationUpdateResponse,
   LoginRequest,
   MainHeroFormsResponse,
@@ -338,11 +347,37 @@ export const capitalApi = {
 
 export const formationApi = {
   /** 更新上阵阵容（服务端校验主角必上阵、槽位唯一、人数上限） */
-  update: (formation: ReadonlyArray<{ slot: number; heroId: string }>): Promise<FormationUpdateResponse> =>
+  update: (
+    formation: ReadonlyArray<{ slot: number; heroId: string }>,
+    formationTemplateId?: string,
+  ): Promise<FormationUpdateResponse> =>
     apiRequest('/formation', {
       method: 'PUT',
-      body: { formation: formation.map((item) => ({ slot: item.slot, heroId: item.heroId })) },
+      body: {
+        formation: formation.map((item) => ({ slot: item.slot, heroId: item.heroId })),
+        ...(formationTemplateId !== undefined ? { formationTemplateId } : {}),
+      },
       schema: FormationUpdateResponseSchema,
+    }),
+  /** 8 阵配置投影 + 解锁状态 + 新手固定阵只读预览 + 洛书预留 */
+  options: (): Promise<FormationOptionsResponse> =>
+    apiRequest('/formation/options', { schema: FormationOptionsResponseSchema }),
+  /** 多套阵容预设列表 */
+  listSets: (): Promise<FormationSetsResponse> =>
+    apiRequest('/formation/sets', { schema: FormationSetsResponseSchema }),
+  /** 新增/更新一套阵容预设 */
+  saveSet: (input: FormationSetSaveRequest): Promise<FormationSetSaveResponse> =>
+    apiRequest('/formation/sets', {
+      method: 'PUT',
+      body: input,
+      schema: FormationSetSaveResponseSchema,
+    }),
+  /** 原子激活阵容预设（服务端校验归属并同步装备/护符/法宝） */
+  activateSet: (setId: string): Promise<FormationSetActivateResponse> =>
+    apiRequest(`/formation/sets/${encodeURIComponent(setId)}/activate`, {
+      method: 'POST',
+      body: {},
+      schema: FormationSetActivateResponseSchema,
     }),
 };
 

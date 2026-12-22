@@ -15,6 +15,8 @@ import { FOCUS_RING, TOUCH_TARGET } from '../lib/styles';
 import { FormationDragGhost } from './formation/FormationDragGhost';
 import { FormationGrid } from './formation/FormationGrid';
 import { FormationRoster } from './formation/FormationRoster';
+import { FormationSetsPanel } from './formation/FormationSetsPanel';
+import { FormationTemplatePicker } from './formation/FormationTemplatePicker';
 import { useFormationState } from './formation/useFormationState';
 
 export interface FormationPanelProps {
@@ -30,7 +32,17 @@ export function FormationPanel({ onClose }: FormationPanelProps) {
     selectedHeroId,
     selectedHero,
     deployedCount,
+    formations,
+    selectedTemplateId,
+    selectedTemplate,
     draftPower,
+    powerPreview,
+    sets,
+    activeSetId,
+    presetName,
+    setPresetName,
+    presetBusy,
+    newbieFormationIds,
     draftInitiative,
     saving,
     hint,
@@ -45,6 +57,9 @@ export function FormationPanel({ onClose }: FormationPanelProps) {
     handleDragPointerCancel,
     handleReset,
     handleSave,
+    handleSelectTemplate,
+    handleSavePreset,
+    handleActivateSet,
   } = useFormationState();
 
   return (
@@ -77,6 +92,7 @@ export function FormationPanel({ onClose }: FormationPanelProps) {
         <div className="flex items-center gap-2">
           <span className="hidden items-center gap-1 rounded-full border border-gold-300/25 bg-gold-400/10 px-3 py-1.5 text-xs text-gold-200 sm:inline-flex">
             <Sparkles size={13} aria-hidden="true" />
+            {selectedTemplate?.name ?? '阵型'} ·
             阵容战力 <span className="tabular font-semibold">{formatNumber(draftPower)}</span>
             <span className="mx-0.5 text-gold-300/50">·</span>
             先手 <span className="tabular font-semibold">{formatNumber(draftInitiative)}</span>
@@ -102,7 +118,29 @@ export function FormationPanel({ onClose }: FormationPanelProps) {
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-3 pb-2 sm:gap-3 sm:px-6 sm:pb-4 landscape:flex-row lg:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-3 pb-2 sm:gap-2.5 sm:px-6 sm:pb-4">
+        <FormationTemplatePicker
+          formations={formations}
+          selectedTemplateId={selectedTemplateId}
+          onSelect={handleSelectTemplate}
+          preview={{
+            basePower: powerPreview.basePower,
+            power: powerPreview.power,
+            delta: powerPreview.delta,
+            effectText: powerPreview.effectText,
+          }}
+          newbieFormationIds={newbieFormationIds}
+        />
+        <FormationSetsPanel
+          sets={sets}
+          activeSetId={activeSetId}
+          presetName={presetName}
+          onPresetNameChange={setPresetName}
+          onSavePreset={() => void handleSavePreset()}
+          onActivateSet={(setId) => void handleActivateSet(setId)}
+          busy={presetBusy}
+        />
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden landscape:flex-row lg:flex-row">
         <FormationGrid
           draft={draft}
           heroById={heroById}
@@ -133,6 +171,7 @@ export function FormationPanel({ onClose }: FormationPanelProps) {
           onDragPointerUp={handleDragPointerUp}
           onDragPointerCancel={handleDragPointerCancel}
         />
+        </div>
       </div>
 
       {hint ? (
