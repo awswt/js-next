@@ -295,6 +295,38 @@ export const TechSpiritStateSchema = z.object({
 });
 export type TechSpiritState = z.infer<typeof TechSpiritStateSchema>;
 
+/** Phase 9.6 WP3：玩家新功能解锁庆典与分阶段操作指引状态 */
+export const OnboardingStateSchema = z.object({
+  /** 已解锁但尚未播放/确认庆典的新功能 key 列表 */
+  newlyUnlocked: z.array(z.string()),
+  /** 已解锁但尚未点击进入的入口 key 列表（用于 NEW 角标） */
+  unseenFeatures: z.array(z.string()),
+  /** 已完成或已跳过的指引脚本 ID 列表 */
+  completedGuides: z.array(z.string()),
+  /** 当前应优先触发的指引脚本 ID（无则为 null） */
+  pendingGuideId: z.string().nullable(),
+});
+export type OnboardingState = z.infer<typeof OnboardingStateSchema>;
+
+export const OnboardingAckRequestSchema = z
+  .object({
+    /** 确认已播放/关闭某功能的解锁庆典 */
+    ackUnlock: z.string().min(1).max(64).optional(),
+    /** 标记某新解锁入口已点击查看（消除 NEW 角标） */
+    markSeen: z.string().min(1).max(64).optional(),
+    /** 标记某指引脚本已完成 */
+    completeGuide: z.string().min(1).max(64).optional(),
+    /** 标记某指引脚本已跳过 */
+    skipGuide: z.string().min(1).max(64).optional(),
+  })
+  .strict();
+export type OnboardingAckRequest = z.infer<typeof OnboardingAckRequestSchema>;
+
+export const OnboardingAckResponseSchema = z.object({
+  onboarding: OnboardingStateSchema,
+});
+export type OnboardingAckResponse = z.infer<typeof OnboardingAckResponseSchema>;
+
 export const PlayerStateResponseSchema = z.object({
   player: PlayerProfileSchema,
   buildings: z.array(BuildingStateSchema),
@@ -310,6 +342,8 @@ export const PlayerStateResponseSchema = z.object({
   events: z.array(CityEventStateSchema),
   campaign: z.array(CampaignProgressSchema),
   techSpirit: TechSpiritStateSchema,
+  /** Phase 9.6 WP3：玩法渐进解锁与操作指引状态 */
+  onboarding: OnboardingStateSchema.optional(),
 });
 export type PlayerStateResponse = z.infer<typeof PlayerStateResponseSchema>;
 

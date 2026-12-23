@@ -65,6 +65,8 @@ import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
 import type { Wp9ModifierSet } from '../domain/wp9-modifiers.js';
 import { loadWp10HeroBonusesMap } from './wp10-equipment-tech.js';
+import { ensureOnboardingSchema } from '../db/p96-onboarding.schema.js';
+import { syncOnboardingStateInTx } from './onboarding.js';
 import { z } from 'zod';
 
 export const MS_PER_DAY = 86_400_000;
@@ -515,6 +517,7 @@ export async function settlePlayerState(
 
   const eventsState: CityEventState[] = events.map((event) => toCityEventState(event));
   const buildingStates = buildings.map((row) => toBuildingState(tables, techSpirit.techLevels, row, now));
+  const onboarding = await syncOnboardingStateInTx(repos.onboarding, playerId, player.level, now);
 
   return {
     player: toPlayerProfile(
@@ -537,6 +540,7 @@ export async function settlePlayerState(
       techLevels: { ...techSpirit.techLevels },
       starSpiritNodes: { ...techSpirit.starSpiritNodes },
     },
+    onboarding,
   };
 }
 
@@ -547,5 +551,6 @@ export async function getPlayerState(
   playerId: string,
   now: number,
 ): Promise<PlayerStateResponse> {
+  await ensureOnboardingSchema(handle);
   return handle.withTransaction((tx) => settlePlayerState(createRepositories(tx), tables, playerId, now));
 }

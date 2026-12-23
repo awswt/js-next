@@ -13,6 +13,7 @@ import type {
   PlayerStateResponse,
 } from '@js/shared';
 import { ApiClientError, capitalApi, playerApi } from '../net/http';
+import { useOnboardingStore } from './onboarding-store';
 import { setGameplayLevelProvider, useUiStore } from './ui-store';
 import { formatNumber, formatRewards, formatDurationText } from '../lib/format';
 
@@ -47,6 +48,9 @@ function readyPatch(snapshot: PlayerStateResponse): Pick<
   PlayerStoreState,
   'snapshot' | 'status' | 'error' | 'lastSyncedAt'
 > {
+  if (snapshot.onboarding) {
+    useOnboardingStore.getState().syncFromServer(snapshot.onboarding);
+  }
   return { snapshot, status: 'ready', error: null, lastSyncedAt: Date.now() };
 }
 
@@ -268,6 +272,7 @@ export const usePlayerStore = create<PlayerStoreState>()((set, get) => {
       // 使在途请求失效，避免登出/切换服务器后旧快照回写，也避免新会话复用旧请求。
       fetchEpoch += 1;
       fetchInFlight = null;
+      useOnboardingStore.getState().clear();
       set({
         snapshot: null,
         status: 'idle',

@@ -23,6 +23,7 @@ import {
   MainHeroSwitchResponseSchema,
   MainHeroTalentUpgradeResponseSchema,
   MainHeroTalentsResponseSchema,
+  OnboardingAckResponseSchema,
   PlayerCheckinResponseSchema,
   PlayerStateResponseSchema,
   ReplayResponseSchema,
@@ -59,6 +60,8 @@ import type {
   MainHeroSwitchResponse,
   MainHeroTalentUpgradeResponse,
   MainHeroTalentsResponse,
+  OnboardingAckRequest,
+  OnboardingAckResponse,
   PlayerCheckinResponse,
   PlayerStateResponse,
   RegisterRequest,
@@ -450,5 +453,16 @@ export const campaignApi = {
   getReplay: (replayId: string): Promise<ReplayResponse> =>
     apiRequest(`/replays/${encodeURIComponent(replayId)}`, {
       schema: ReplayResponseSchema,
+    }),
+};
+
+export const onboardingApi = {
+  /** Phase 9.6 WP3：持久化新功能解锁庆典确认、入口已读（消 NEW）或指引完成/跳过 */
+  ack: (body: OnboardingAckRequest): Promise<OnboardingAckResponse> =>
+    apiRequest('/onboarding/ack', {
+      method: 'POST',
+      body,
+      schema: OnboardingAckResponseSchema,
+      silentError: true,
     }),
 };

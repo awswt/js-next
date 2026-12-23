@@ -8,6 +8,7 @@ import {
 import { phase5Api } from '../../net/phase5-api';
 import { resolvePublicAssetUrl } from '../../net/endpoints';
 import { useAuthStore } from '../../stores/auth-store';
+import { useOnboardingStore } from '../../stores/onboarding-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { FloatingDrawer } from '../kit';
@@ -59,6 +60,8 @@ export function GameplayMenuDock({
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const storePlayerLevel = usePlayerStore((state) => state.snapshot?.player?.level ?? 1);
   const playerLevel = controlledLevel ?? storePlayerLevel;
+  const unseenFeatures = useOnboardingStore((state) => state.unseenFeatures);
+  const markFeatureSeen = useOnboardingStore((state) => state.markFeatureSeen);
   const [claimableCount, setClaimableCount] = useState(0);
   const socialUnlocked = isGameplayUnlocked('social', playerLevel);
 
@@ -222,6 +225,21 @@ export function GameplayMenuDock({
             >
               {claimableCount}
             </span>
+          ) : !open &&
+            unseenFeatures.some(
+              (f) =>
+                f !== 'roster' &&
+                f !== 'equipment' &&
+                f !== 'recruit' &&
+                isGameplayUnlocked(f as GameplayFeatureKey, playerLevel),
+            ) ? (
+            <span
+              aria-label="有新解锁玩法"
+              data-testid="gameplay-menu-new-badge"
+              className="absolute -right-1.5 -top-1 rounded-full bg-cinnabar-500 px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-wider text-white ring-1 ring-ink-950"
+            >
+              NEW
+            </span>
           ) : null}
         </span>
         <span
@@ -261,6 +279,7 @@ export function GameplayMenuDock({
               <div className={`grid ${layout.gridColsClass} gap-3`}>
                 {group.entries.map((entry) => {
                   const badgeCount = entry.modal === 'social' ? claimableCount : 0;
+                  const isUnseen = unseenFeatures.includes(entry.modal);
                   return (
                     <button
                       key={entry.modal}
@@ -269,9 +288,20 @@ export function GameplayMenuDock({
                       aria-label={`${entry.title}，${entry.description}`}
                       data-testid={`more-entry-${entry.modal}`}
                       data-guide-target={`more-entry-${entry.modal}`}
-                      onClick={() => handleEntryClick(entry.modal)}
-                      className={`group flex min-h-[96px] min-w-[64px] flex-col items-center justify-start gap-1.5 rounded-2xl p-1.5 text-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-[0.96] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 ${FOCUS_RING}`}
+                      onClick={() => {
+                        markFeatureSeen(entry.modal);
+                        handleEntryClick(entry.modal);
+                      }}
+                      className={`group relative flex min-h-[96px] min-w-[64px] flex-col items-center justify-start gap-1.5 rounded-2xl p-1.5 text-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-[0.96] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 ${FOCUS_RING}`}
                     >
+                      {isUnseen ? (
+                        <span
+                          data-testid={`more-entry-new-${entry.modal}`}
+                          className="pointer-events-none absolute right-1 top-1 z-10 rounded-full bg-cinnabar-500 px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-wider text-white ring-1 ring-ink-950"
+                        >
+                          NEW
+                        </span>
+                      ) : null}
                       <GameplayIcon
                         asset={entry.iconAsset ? resolvePublicAssetUrl(entry.iconAsset) : undefined}
                         fallbackIcon={entry.fallbackIcon}

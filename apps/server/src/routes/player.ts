@@ -3,14 +3,18 @@
  */
 import type { FastifyPluginAsync } from 'fastify';
 import {
+  OnboardingAckRequestSchema,
   PlayerCheckinRequestSchema,
   calcCheckinRewards,
+  type OnboardingAckResponse,
   type PlayerCheckinResponse,
 } from '@js/shared';
+import { ensureOnboardingSchema } from '../db/p96-onboarding.schema.js';
 import { createRepositories } from '../db/repositories.js';
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
 import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
+import { acknowledgeOnboarding } from '../services/onboarding.js';
 import {
   getPlayerState,
   isYesterday,
@@ -21,10 +25,19 @@ import { applyRewards } from '../services/rewards.js';
 
 export const playerRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
+  await ensureOnboardingSchema(ctx.db);
 
   app.get('/player/state', { preHandler: requireAuth(ctx) }, async (request) => {
     const auth = getAuth(request);
     return getPlayerState(ctx.db, ctx.tables, auth.playerId, ctx.now());
+  });
+
+  app.post('/onboarding/ack', { preHandler: requireAuth(ctx) }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(OnboardingAckRequestSchema, request.body ?? {});
+    const onboarding = await acknowledgeOnboarding(ctx.db, auth.playerId, body, ctx.now());
+    const response: OnboardingAckResponse = { onboarding };
+    return response;
   });
 
   app.post('/player/checkin', { preHandler: requireAuthAndUnlock(ctx, 'social') }, async (request) => {

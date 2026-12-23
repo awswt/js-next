@@ -16,6 +16,7 @@ import {
   type GameplayFeatureKey,
 } from '@js/shared';
 import { useAuthStore } from '../../stores/auth-store';
+import { useOnboardingStore } from '../../stores/onboarding-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useSocialStore } from '../../stores/social-store';
 import { useUiStore } from '../../stores/ui-store';
@@ -124,6 +125,8 @@ export function BottomNavBar({
   const chatFetchAttemptedRef = useRef(false);
 
   const playerLevel = controlledLevel ?? snapshot?.player?.level ?? 1;
+  const unseenFeatures = useOnboardingStore((state) => state.unseenFeatures);
+  const markFeatureSeen = useOnboardingStore((state) => state.markFeatureSeen);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -212,32 +215,46 @@ export function BottomNavBar({
         className="pointer-events-auto flex shrink-0 items-end gap-1.5"
       >
         {QUICK_ACTIONS.filter((action) => isGameplayUnlocked(action.feature, playerLevel)).map(
-          (action) => (
-            <button
-              key={action.key}
-              type="button"
-              onClick={() => handleQuickAction(action)}
-              aria-label={action.ariaLabel}
-              title={action.ariaLabel}
-              data-testid={`hud-quick-action-${action.key}`}
-              data-guide-target={`hud-quick-action-${action.key}`}
-              className={`flex h-[64px] w-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl bg-transparent p-0 transition-[transform,opacity] duration-150 active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 ${FOCUS_RING}`}
-            >
-              <GameplayIcon
-                asset={resolvePublicAssetUrl(action.asset)}
-                fallbackIcon={action.fallbackIcon}
-                label={action.label}
-                size={44}
-                tone={action.tone}
-                className="rounded-xl"
-              />
-              <span
-                className={`font-display text-[12px] font-semibold leading-none tracking-wide text-mist-100 ${HUD_LABEL_SHADOW}`}
+          (action) => {
+            const isUnseen = unseenFeatures.includes(action.feature);
+            return (
+              <button
+                key={action.key}
+                type="button"
+                onClick={() => {
+                  markFeatureSeen(action.feature);
+                  handleQuickAction(action);
+                }}
+                aria-label={action.ariaLabel}
+                title={action.ariaLabel}
+                data-testid={`hud-quick-action-${action.key}`}
+                data-guide-target={`hud-quick-action-${action.key}`}
+                className={`relative flex h-[64px] w-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl bg-transparent p-0 transition-[transform,opacity] duration-150 active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 ${FOCUS_RING}`}
               >
-                {action.label}
-              </span>
-            </button>
-          ),
+                {isUnseen ? (
+                  <span
+                    data-testid={`hud-quick-new-${action.key}`}
+                    className="pointer-events-none absolute right-0 top-0 z-10 rounded-full bg-cinnabar-500 px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-wider text-white ring-1 ring-ink-950"
+                  >
+                    NEW
+                  </span>
+                ) : null}
+                <GameplayIcon
+                  asset={resolvePublicAssetUrl(action.asset)}
+                  fallbackIcon={action.fallbackIcon}
+                  label={action.label}
+                  size={44}
+                  tone={action.tone}
+                  className="rounded-xl"
+                />
+                <span
+                  className={`font-display text-[12px] font-semibold leading-none tracking-wide text-mist-100 ${HUD_LABEL_SHADOW}`}
+                >
+                  {action.label}
+                </span>
+              </button>
+            );
+          },
         )}
 
         <div className="relative ml-1">
@@ -248,6 +265,7 @@ export function BottomNavBar({
               disabled={collecting}
               aria-busy={collecting || undefined}
               data-testid="hud-collect-all"
+              data-guide-target="hud-collect-all"
               className={`absolute bottom-full right-[68px] mb-2 inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full bg-ink-900/72 px-3 text-[12px] font-semibold text-gold-100 shadow-[0_8px_24px_rgba(5,12,25,0.32)] backdrop-blur-lg transition-[background-color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-ink-800/82 active:opacity-75 disabled:cursor-wait disabled:opacity-65 motion-reduce:transition-none motion-reduce:active:opacity-100 ${FOCUS_RING}`}
             >
               {collecting ? (
@@ -272,6 +290,7 @@ export function BottomNavBar({
             aria-label={`打开征战天下，当前主线进度 ${clearedStageCount}/${TOTAL_CAMPAIGN_STAGES}，${campaignPercent}%`}
             title="征战天下"
             data-testid="hud-primary-campaign"
+            data-guide-target="hud-primary-campaign"
             className={`relative flex h-[64px] w-[64px] flex-col items-center justify-center rounded-full gold-cta text-[#2b1e0d] active:scale-[0.96] motion-reduce:active:scale-100 ${FOCUS_RING}`}
           >
             <svg

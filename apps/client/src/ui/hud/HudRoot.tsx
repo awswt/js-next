@@ -17,6 +17,9 @@ import { GameplayMenuDock } from './GameplayMenuDock';
 import { NextUnlockCard } from './NextUnlockCard';
 import { TopResourceBar } from './TopResourceBar';
 import { Wp12HudEntry } from './Wp12HudEntry';
+import { FeatureUnlockBanner } from '../onboarding/FeatureUnlockBanner';
+import { UnlockFlyToSlot } from '../onboarding/UnlockFlyToSlot';
+import { GuideSpotlightOverlay } from '../onboarding/GuideSpotlightOverlay';
 
 export function HudRoot() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -116,6 +119,11 @@ export function HudRoot() {
           className="pb-0.5"
         />
       </div>
+
+      {/* Phase 9.6 WP4 & WP5：三段式解锁庆典 + 飞入动效 + 语义锚点操作指引 */}
+      <FeatureUnlockBanner />
+      <UnlockFlyToSlot />
+      <GuideSpotlightOverlay />
     </div>
   );
 }
