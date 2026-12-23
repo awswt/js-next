@@ -583,6 +583,45 @@ describe('WP10 完整养成闭环（单玩家事务）', () => {
     expect(emptyClear.statusCode).toBe(409);
   });
 
+  it('科技树分支接口携带 Bearer Token 时返回玩家实时等级，匿名访问回退 0 级', async () => {
+    const guest = await createGuest();
+    await topUp(guest.playerId);
+    const up = await expectMutation('/api/v1/tech-tree/node/1/up', guest.headers, {});
+    const expectedLevel = up.state.techNodes['1'] ?? 0;
+    expect(expectedLevel).toBeGreaterThan(0);
+
+    const nodeRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/tech-tree/node/1',
+      headers: guest.headers,
+    });
+    expect(nodeRes.statusCode).toBe(200);
+    const nodeDetail = nodeRes.json<{ node: { id: number; branch: number; currentLevel: number } }>();
+    expect(nodeDetail.node.currentLevel).toBe(expectedLevel);
+    const branchId = nodeDetail.node.branch;
+
+    const authedBranch = await app.inject({
+      method: 'GET',
+      url: `/api/v1/tech-tree/branch/${branchId}?limit=120`,
+      headers: guest.headers,
+    });
+    expect(authedBranch.statusCode).toBe(200);
+    const authedNode = authedBranch
+      .json<{ nodes: Array<{ id: number; currentLevel: number }> }>()
+      .nodes.find((node) => node.id === 1);
+    expect(authedNode?.currentLevel).toBe(expectedLevel);
+
+    const anonBranch = await app.inject({
+      method: 'GET',
+      url: `/api/v1/tech-tree/branch?branch=${branchId}&limit=120`,
+    });
+    expect(anonBranch.statusCode).toBe(200);
+    const anonNode = anonBranch
+      .json<{ nodes: Array<{ id: number; currentLevel: number }> }>()
+      .nodes.find((node) => node.id === 1);
+    expect(anonNode?.currentLevel).toBe(0);
+  });
+
   it('失败事务整体回滚：资源不足时不产生任何状态变更', async () => {
     const guest = await createGuest();
     const state = await getState(guest.headers);

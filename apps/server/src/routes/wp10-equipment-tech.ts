@@ -30,7 +30,7 @@ import {
 } from '@js/shared';
 import { ensureWp10Schema } from '../db/wp10-equipment-tech.schema.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
-import { getAuth, requireAuth } from '../lib/auth.js';
+import { authenticateToken, extractBearerToken, getAuth, requireAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
 import {
   activateGemSuit,
@@ -320,13 +320,24 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   const optionalTechLevels = async (
     request: FastifyRequest,
   ): Promise<{ techLevels: Record<string, number> }> => {
-    const authCtx = request.auth;
+    let authCtx = request.auth;
+    if (!authCtx) {
+      const bearer = extractBearerToken(request.headers.authorization);
+      if (bearer) {
+        try {
+          authCtx = authenticateToken(ctx, bearer);
+        } catch {
+          authCtx = null;
+        }
+      }
+    }
     if (!authCtx) return { techLevels: {} };
+    const playerId = authCtx.playerId;
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
       const tables = await loadWp10Tables(ctx.tables.dir);
       // 结算到期的排队研究后再读取当前分支等级
-      const state = await buildWp10PlayerState(repos, tables, authCtx.playerId, ctx.now());
+      const state = await buildWp10PlayerState(repos, tables, playerId, ctx.now());
       return { techLevels: state.techNodes };
     });
   };

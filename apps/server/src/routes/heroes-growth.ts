@@ -110,9 +110,7 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
     async (request): Promise<Wp9BondStateResponse> => {
       const { id } = parseInput(HeroParamsSchema, request.params);
       const { playerId } = getAuth(request);
-      const result = await ctx.db.withTransaction(async (tx) =>
-        getBondState(createRepositories(tx), data, playerId, id),
-      );
+      const result = await getBondState(createRepositories(ctx.db.db), data, playerId, id);
       return Wp9BondStateResponseSchema.parse(result);
     },
   );
@@ -124,9 +122,7 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
       const { id } = parseInput(HeroParamsSchema, request.params);
       parseInput(z.object({}).strict(), request.body ?? {});
       const { playerId } = getAuth(request);
-      const result = await ctx.db.withTransaction(async (tx) =>
-        getBondState(createRepositories(tx), data, playerId, id),
-      );
+      const result = await getBondState(createRepositories(ctx.db.db), data, playerId, id);
       return Wp9BondStateResponseSchema.parse(result);
     },
   );
@@ -138,15 +134,13 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
       const { id } = parseInput(HeroParamsSchema, request.params);
       const { playerId } = getAuth(request);
       const now = ctx.now();
-      const result = await ctx.db.withTransaction(async (tx) =>
-        getTalentState(
-          createRepositories(tx),
-          ctx.tables,
-          data,
-          playerId,
-          id,
-          now,
-        ),
+      const result = await getTalentState(
+        createRepositories(ctx.db.db),
+        ctx.tables,
+        data,
+        playerId,
+        id,
+        now,
       );
       return Wp9TalentStateResponseSchema.parse(result);
     },
@@ -185,9 +179,7 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
       const { id } = parseInput(HeroParamsSchema, request.params);
       const { playerId } = getAuth(request);
       const now = ctx.now();
-      const result = await ctx.db.withTransaction(async (tx) =>
-        getSoulState(createRepositories(tx), data, playerId, id, now),
-      );
+      const result = await getSoulState(createRepositories(ctx.db.db), data, playerId, id, now);
       return Wp9SoulStateResponseSchema.parse(result);
     },
   );
@@ -224,9 +216,7 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
     async (request): Promise<Wp9TrainingStateResponse> => {
       const { id } = parseInput(HeroParamsSchema, request.params);
       const { playerId } = getAuth(request);
-      const result = await ctx.db.withTransaction(async (tx) =>
-        getTrainingState(createRepositories(tx), data, playerId, id),
-      );
+      const result = await getTrainingState(createRepositories(ctx.db.db), data, playerId, id);
       return Wp9TrainingStateResponseSchema.parse(result);
     },
   );
@@ -332,9 +322,7 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
     async (request): Promise<Wp9FactionStateResponse> => {
       const { playerId } = getAuth(request);
       const now = ctx.now();
-      const result = await ctx.db.withTransaction(async (tx) =>
-        getFactionState(createRepositories(tx), data, playerId, now),
-      );
+      const result = await getFactionState(createRepositories(ctx.db.db), data, playerId, now);
       return Wp9FactionStateResponseSchema.parse(result);
     },
   );
@@ -345,9 +333,7 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
     async (request): Promise<Wp9FactionStateResponse> => {
       const { playerId } = getAuth(request);
       const now = ctx.now();
-      const result = await ctx.db.withTransaction(async (tx) =>
-        getFactionState(createRepositories(tx), data, playerId, now),
-      );
+      const result = await getFactionState(createRepositories(ctx.db.db), data, playerId, now);
       return Wp9FactionStateResponseSchema.parse(result);
     },
   );
@@ -382,9 +368,7 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
     async (request): Promise<Wp9ReputationStateResponse> => {
       const { playerId } = getAuth(request);
       const now = ctx.now();
-      const result = await ctx.db.withTransaction(async (tx) =>
-        getReputationState(createRepositories(tx), data, playerId, now),
-      );
+      const result = await getReputationState(createRepositories(ctx.db.db), data, playerId, now);
       return Wp9ReputationStateResponseSchema.parse(result);
     },
   );
@@ -412,9 +396,7 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
     async (request): Promise<Wp9MeditationStateResponse> => {
       const { playerId } = getAuth(request);
       const now = ctx.now();
-      const result = await ctx.db.withTransaction(async (tx) =>
-        getMeditationState(createRepositories(tx), data, playerId, now),
-      );
+      const result = await getMeditationState(createRepositories(ctx.db.db), data, playerId, now);
       return Wp9MeditationStateResponseSchema.parse(result);
     },
   );
@@ -448,9 +430,7 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: auth },
     async (request): Promise<Wp9GeneralQuestsResponse> => {
       const { playerId } = getAuth(request);
-      const result = await ctx.db.withTransaction(async (tx) =>
-        getGeneralQuestsState(createRepositories(tx), data, playerId),
-      );
+      const result = await getGeneralQuestsState(createRepositories(ctx.db.db), data, playerId);
       return Wp9GeneralQuestsResponseSchema.parse(result);
     },
   );

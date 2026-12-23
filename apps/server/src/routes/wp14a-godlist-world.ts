@@ -66,10 +66,8 @@ export const wp14aGodListWorldRoutes: FastifyPluginAsync = async (app) => {
   /* ------------------------------ 封神榜神格 ------------------------------ */
   app.get('/god-list/state', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
-    return ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return Wp14aGodListStateResponseSchema.parse(await getGodListState(repos, ctx.tables, auth.playerId));
-    });
+    const repos = createRepositories(ctx.db.db);
+    return Wp14aGodListStateResponseSchema.parse(await getGodListState(repos, ctx.tables, auth.playerId));
   });
 
   app.post('/god-list/slots/:slotId/equip', { preHandler: authGuard }, async (request) => {
@@ -128,12 +126,10 @@ export const wp14aGodListWorldRoutes: FastifyPluginAsync = async (app) => {
   app.get('/world/map', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
     const now = ctx.now();
-    return ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return Wp14aWorldMapResponseSchema.parse(
-        await getWorldMap(repos, ctx.tables, auth.playerId, now),
-      );
-    });
+    const repos = createRepositories(ctx.db.db);
+    return Wp14aWorldMapResponseSchema.parse(
+      await getWorldMap(repos, ctx.tables, auth.playerId, now),
+    );
   });
 
   app.post('/world/cities/:id/patrol', { preHandler: authGuard }, async (request) => {
@@ -181,12 +177,10 @@ export const wp14aGodListWorldRoutes: FastifyPluginAsync = async (app) => {
   app.get('/world/resources', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
     const now = ctx.now();
-    return ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return Wp14aWorldResourcesResponseSchema.parse(
-        await getWorldResources(repos, ctx.tables, auth.playerId, now),
-      );
-    });
+    const repos = createRepositories(ctx.db.db);
+    return Wp14aWorldResourcesResponseSchema.parse(
+      await getWorldResources(repos, ctx.tables, auth.playerId, now),
+    );
   });
 
   app.post('/world/resources/:id/occupy', { preHandler: authGuard }, async (request) => {
@@ -220,12 +214,10 @@ export const wp14aGodListWorldRoutes: FastifyPluginAsync = async (app) => {
   app.get('/convoy/state', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
     const now = ctx.now();
-    return ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return Wp14aConvoyViewResponseSchema.parse(
-        await getConvoyView(repos, ctx.tables, auth.playerId, now),
-      );
-    });
+    const repos = createRepositories(ctx.db.db);
+    return Wp14aConvoyViewResponseSchema.parse(
+      await getConvoyView(repos, ctx.tables, auth.playerId, now),
+    );
   });
 
   app.post('/convoy/start', { preHandler: authGuard }, async (request) => {
@@ -305,12 +297,10 @@ export const wp14aGodListWorldRoutes: FastifyPluginAsync = async (app) => {
   app.get('/convoy/rank', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
     const now = ctx.now();
-    return ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return Wp14aConvoyRankResponseSchema.parse(
-        await getConvoyRank(repos, ctx.tables, auth.playerId, now),
-      );
-    });
+    const repos = createRepositories(ctx.db.db);
+    return Wp14aConvoyRankResponseSchema.parse(
+      await getConvoyRank(repos, ctx.tables, auth.playerId, now),
+    );
   });
 
   app.post('/convoy/rank', { preHandler: authGuard }, async (request) => {

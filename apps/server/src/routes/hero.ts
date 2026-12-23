@@ -43,18 +43,14 @@ export const heroRoutes: FastifyPluginAsync = async (app) => {
 
   app.get('/formation/options', { preHandler: requireAuth(ctx) }, async (request): Promise<FormationOptionsResponse> => {
     const auth = getAuth(request);
-    return ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return getFormationOptions(repos, ctx.tables, auth.playerId);
-    });
+    const repos = createRepositories(ctx.db.db);
+    return getFormationOptions(repos, ctx.tables, auth.playerId);
   });
 
   app.get('/formation/sets', { preHandler: requireAuth(ctx) }, async (request): Promise<FormationSetsResponse> => {
     const auth = getAuth(request);
-    return ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return listFormationSets(repos, auth.playerId);
-    });
+    const repos = createRepositories(ctx.db.db);
+    return listFormationSets(repos, auth.playerId);
   });
 
   app.put('/formation/sets', { preHandler: requireAuth(ctx) }, async (request): Promise<FormationSetSaveResponse> => {

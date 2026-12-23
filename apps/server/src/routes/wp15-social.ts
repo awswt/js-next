@@ -114,10 +114,7 @@ export const wp15SocialRoutes: FastifyPluginAsync = async (app) => {
   app.get('/player/duel-permission', { preHandler: authOnly }, async (request) => {
     const auth = getAuth(request);
     const now = ctx.now();
-    const response = await ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return getDuelPermission(repos, auth.playerId, now);
-    });
+    const response = await getDuelPermission(createRepositories(ctx.db.db), auth.playerId, now);
     return DuelPermissionResponseSchema.parse(response);
   });
 
@@ -135,10 +132,7 @@ export const wp15SocialRoutes: FastifyPluginAsync = async (app) => {
   app.get('/icons', { preHandler: authOnly }, async (request) => {
     const auth = getAuth(request);
     const now = ctx.now();
-    const response = await ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return getIcons(repos, seedConfig, auth.playerId, now);
-    });
+    const response = await getIcons(createRepositories(ctx.db.db), seedConfig, auth.playerId, now);
     return IconsResponseSchema.parse(response);
   });
 
@@ -190,10 +184,7 @@ export const wp15SocialRoutes: FastifyPluginAsync = async (app) => {
   app.get('/duels', { preHandler: authOnly }, async (request) => {
     const auth = getAuth(request);
     const now = ctx.now();
-    const response = await ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return listDuels(repos, auth.playerId, now);
-    });
+    const response = await listDuels(createRepositories(ctx.db.db), auth.playerId, now);
     return DuelListResponseSchema.parse(response);
   });
 
@@ -290,10 +281,7 @@ export const wp15SocialRoutes: FastifyPluginAsync = async (app) => {
   app.get('/preset-duels', { preHandler: authOnly }, async (request) => {
     const auth = getAuth(request);
     const now = ctx.now();
-    const response = await ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return listPresetDuels(repos, ctx.tables, seedConfig, auth.playerId, now);
-    });
+    const response = await listPresetDuels(createRepositories(ctx.db.db), ctx.tables, seedConfig, auth.playerId, now);
     return PresetDuelListResponseSchema.parse(response);
   });
 
@@ -433,10 +421,7 @@ export const wp15SocialRoutes: FastifyPluginAsync = async (app) => {
   app.get('/player/combat-power-breakdown', { preHandler: authOnly }, async (request) => {
     const auth = getAuth(request);
     const now = ctx.now();
-    const response = await ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return getCombatPowerBreakdown(repos, ctx.tables, seedConfig, auth.playerId, now);
-    });
+    const response = await getCombatPowerBreakdown(createRepositories(ctx.db.db), ctx.tables, seedConfig, auth.playerId, now);
     return CombatPowerBreakdownResponseSchema.parse(response);
   });
 

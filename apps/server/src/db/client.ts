@@ -232,8 +232,8 @@ export async function createDatabase(options: CreateDatabaseOptions): Promise<Da
   // - 写事务仍由下方应用级串行队列排队，保证同一时刻只有一个写事务。
   const client = createClient({ url, concurrency: 8, timeout: 5000 });
   await client.execute('PRAGMA journal_mode = WAL');
+  // timeout: 5000 已在连接池级为每条连接设置 busy_timeout；libsql 默认开启外键，以下仅做首连接断言校验
   await client.execute('PRAGMA foreign_keys = ON');
-  await client.execute('PRAGMA busy_timeout = 5000');
   const fkCheck = await client.execute('PRAGMA foreign_keys');
   const fkValue = fkCheck.rows[0] ? Number(Object.values(fkCheck.rows[0])[0]) : 0;
   if (fkValue !== 1) {
