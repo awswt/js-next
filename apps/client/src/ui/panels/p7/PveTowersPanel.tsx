@@ -1,6 +1,6 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Flame, Gift, Lock, RefreshCw, Sparkles, X } from 'lucide-react';
-import type { BattleReport } from '@js/shared';
+import { PVE_TOWERS_TAB_UNLOCKS, type BattleReport } from '@js/shared';
 import type {
   P7PveTowersStateResponse,
   SealDevilBossView,
@@ -72,8 +72,11 @@ export function PveTowersPanel({
   const snapshot = usePlayerStore((s) => s.snapshot);
   const applySnapshot = usePlayerStore((s) => s.applySnapshot);
   const pushToast = useUiStore((s) => s.pushToast);
+  const playerLevel = snapshot?.player.level ?? 1;
 
-  const [tab, setTab] = useState<PveTowersTab>(initialTab);
+  const [tab, setTab] = useState<PveTowersTab>(() =>
+    playerLevel >= PVE_TOWERS_TAB_UNLOCKS[initialTab] ? initialTab : 'trials',
+  );
   const [state, setState] = useState<P7PveTowersStateResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -335,24 +338,43 @@ export function PveTowersPanel({
           </h2>
         </div>
 
-        {/* 3 页签切换：纯文字亮金下划线，不堆按钮墙 */}
+        {/* 页签切换：纯文字亮金下划线（含 Phase 9.6 WP1 子页签级解锁锁定：试炼 Lv.23 / 封魔 Lv.27 / 通天塔 Lv.34） */}
         <nav aria-label="玩法分页" className="flex shrink-0 items-stretch gap-1 sm:gap-4">
           {TABS.map((item) => {
             const active = tab === item.key;
+            const requiredLevel = PVE_TOWERS_TAB_UNLOCKS[item.key];
+            const locked = playerLevel < requiredLevel;
             return (
               <button
                 key={item.key}
                 type="button"
                 role="tab"
                 aria-selected={active}
+                aria-disabled={locked || undefined}
                 data-testid={`p7-tab-${item.key}`}
-                onClick={() => setTab(item.key)}
-                className={`relative inline-flex min-h-[48px] items-center px-2.5 text-[13px] font-bold tracking-wide sm:px-3 sm:text-[14px] ${D9_TRANSITION} ${FOCUS_RING} ${
-                  active ? 'text-[#e8c982]' : 'text-[#d5dceb]/75 hover:text-[#f8f5ec]'
+                onClick={() => {
+                  if (locked) {
+                    pushToast({
+                      tone: 'info',
+                      title: `${item.label}尚未解锁`,
+                      message: `需要主公达到 Lv.${requiredLevel}（当前 Lv.${playerLevel}）`,
+                    });
+                    return;
+                  }
+                  setTab(item.key);
+                }}
+                className={`relative inline-flex min-h-[48px] items-center gap-1 px-2.5 text-[13px] font-bold tracking-wide sm:px-3 sm:text-[14px] ${D9_TRANSITION} ${FOCUS_RING} ${
+                  locked
+                    ? 'cursor-not-allowed text-[#96a4bd]/60'
+                    : active
+                      ? 'text-[#e8c982]'
+                      : 'text-[#d5dceb]/75 hover:text-[#f8f5ec]'
                 }`}
               >
+                {locked ? <Lock size={12} aria-hidden="true" /> : null}
                 <span>{item.label}</span>
-                {active ? (
+                {locked ? <span className="text-[11px] tabular-nums">Lv.{requiredLevel}</span> : null}
+                {active && !locked ? (
                   <span
                     aria-hidden="true"
                     className="absolute inset-x-1.5 bottom-0 h-[2px] rounded-full bg-[#e8c982]"

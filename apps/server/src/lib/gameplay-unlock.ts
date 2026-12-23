@@ -58,3 +58,36 @@ export function requireAuthAndUnlock(
 ) {
   return [requireAuth(ctx), requireGameplayUnlock(ctx, feature)];
 }
+
+/**
+ * Phase 9.6 WP1：子页签级等级硬锁（例如法宝 Lv.15 vs 宝石/符文 Lv.40；试炼 Lv.23 vs 封魔 Lv.27 vs 通天塔 Lv.34）。
+ */
+export function requireAuthAndMinLevel(
+  ctx: Pick<AppContext, 'db' | 'jwtSecret' | 'now'>,
+  minLevel: number,
+  label: string,
+  feature: GameplayFeatureKey,
+) {
+  const guard = async (request: FastifyRequest): Promise<void> => {
+    if (minLevel <= 1) return;
+    const auth = getAuth(request);
+    const repos = createRepositories(ctx.db.db);
+    const player = await repos.players.findById(auth.playerId);
+    if (!player) {
+      throw appError('NOT_FOUND', '玩家不存在');
+    }
+    if (player.level < minLevel) {
+      throw new AppError(
+        'PREREQUISITE_NOT_MET',
+        `需要主公达到 Lv.${minLevel} 解锁「${label}」（当前 Lv.${player.level}）`,
+        403,
+        {
+          feature,
+          requiredLevel: minLevel,
+          currentLevel: player.level,
+        },
+      );
+    }
+  };
+  return [requireAuth(ctx), guard];
+}

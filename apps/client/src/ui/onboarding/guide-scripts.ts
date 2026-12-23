@@ -9,6 +9,10 @@ export interface GuideStep {
   readonly placement?: 'top' | 'bottom' | 'left' | 'right';
   /** 是否需要先展开右侧【仙城玩法】抽屉 */
   readonly requireMenuOpen?: boolean;
+  /** 强指引（仅允许点高亮区或跳过）还是弱指引（点遮罩任意处可直接退出）；默认 soft */
+  readonly mode?: 'soft' | 'strict';
+  /** 条件性目标暂未挂载时（如无可收产出），超时仅本会话延后而不永久标记跳过 */
+  readonly deferOnMissing?: boolean;
 }
 
 export interface GuideScript {
@@ -179,6 +183,7 @@ export const GUIDE_SCRIPTS: Readonly<Record<string, GuideScript>> = Object.freez
         target: 'hud-primary-campaign',
         text: '点击【征战】出征主线首战，推进章节解锁更多仙城玩法！',
         placement: 'top',
+        mode: 'strict',
       },
     ],
   },
@@ -193,6 +198,7 @@ export const GUIDE_SCRIPTS: Readonly<Record<string, GuideScript>> = Object.freez
         target: 'hud-quick-action-formation',
         text: '已解锁新布阵格位，点击【布阵】上阵武将并调整站位。',
         placement: 'top',
+        mode: 'strict',
       },
     ],
   },
@@ -207,6 +213,7 @@ export const GUIDE_SCRIPTS: Readonly<Record<string, GuideScript>> = Object.freez
         target: 'gameplay-menu-toggle',
         text: '【星灵科技】已开启！点击右侧【玩法】展开仙城功能抽屉。',
         placement: 'left',
+        mode: 'strict',
       },
       {
         id: 'step_enter_growth',
@@ -227,6 +234,8 @@ export const GUIDE_SCRIPTS: Readonly<Record<string, GuideScript>> = Object.freez
         target: 'hud-collect-all',
         text: '钱庄已落成，点击【一键收菜】即可快速收取挂机产出的铜钱与灵气。',
         placement: 'top',
+        mode: 'soft',
+        deferOnMissing: true,
       },
     ],
   },

@@ -67,8 +67,8 @@
       "id": "unlock_social",
       "level": 12,
       "chapter": 3,
-      "title": "仙城日常 · 押镖与签到",
-      "desc": "原版 12 级开放：每日签到、成就福利与秘宝押镖",
+      "title": "仙缘礼册 · 福利签到",
+      "desc": "原版 12 级开放：每日签到、成长成就与同盟",
       "targetModal": "social",
       "category": "日常"
     },
@@ -82,13 +82,31 @@
       "category": "竞技"
     },
     {
+      "id": "unlock_artifact_gem",
+      "level": 15,
+      "chapter": 3,
+      "title": "神器法宝",
+      "desc": "原版 15 级开放：祭炼专属神器，强化全军核心战力",
+      "targetModal": "artifact-gem",
+      "category": "装备"
+    },
+    {
       "id": "unlock_pvp",
       "level": 18,
       "chapter": 5,
-      "title": "实时对决 · 巅峰斗阵",
-      "desc": "原版 18 级开放：实时匹配九宫格策略对决",
+      "title": "实时对决 · 历练奇遇",
+      "desc": "原版 18 级开放：实时匹配九宫格策略对决与秘境历练",
       "targetModal": "pvp",
       "category": "竞技"
+    },
+    {
+      "id": "unlock_pve_towers",
+      "level": 23,
+      "chapter": 6,
+      "title": "通天降魔 · 精英试炼",
+      "desc": "原版 23 级开放：精英试炼先开，27 级开封魔，34 级开通天塔",
+      "targetModal": "p7-pve-towers",
+      "category": "历练"
     },
     {
       "id": "unlock_slot7",
@@ -103,10 +121,28 @@
       "id": "unlock_fengshen",
       "level": 34,
       "chapter": 25,
-      "title": "封神篇开启 · 穿越千年",
-      "desc": "通关三国篇，跨入西岐伐纣、十绝阵与诛仙剑阵",
+      "title": "封神篇开启 · 通天塔",
+      "desc": "通关三国篇，解锁通天塔与西岐伐纣篇章",
       "targetModal": "campaign",
       "category": "篇章"
+    },
+    {
+      "id": "unlock_gem_rune",
+      "level": 40,
+      "chapter": 32,
+      "title": "宝石镶嵌 · 符文铭刻",
+      "desc": "原版 40 级开放：地宫探宝、宝石套装与符文共鸣",
+      "targetModal": "artifact-gem",
+      "category": "装备"
+    },
+    {
+      "id": "unlock_convoy",
+      "level": 44,
+      "chapter": 38,
+      "title": "完整押镖 · 军资护送",
+      "desc": "原版 44 级开放：16 段镖路护送、红商与劫镖玩法",
+      "targetModal": "convoy",
+      "category": "终局"
     },
     {
       "id": "unlock_slot8",
@@ -116,6 +152,24 @@
       "desc": "主殿 22 级解锁 8 将出战，挑战万仙阵与摘星楼",
       "targetModal": "campaign",
       "category": "布阵"
+    },
+    {
+      "id": "unlock_world_map",
+      "level": 48,
+      "chapter": 44,
+      "title": "世界十六城",
+      "desc": "48 级开放：九州城池沙盘巡查、占领与资源产出",
+      "targetModal": "world-map",
+      "category": "终局"
+    },
+    {
+      "id": "unlock_god_list",
+      "level": 55,
+      "chapter": 52,
+      "title": "封神榜 · 神格觉醒",
+      "desc": "55 级开放：神格装备、升级与全服成就榜单",
+      "targetModal": "god-list",
+      "category": "终局"
     },
     {
       "id": "unlock_xiyou",

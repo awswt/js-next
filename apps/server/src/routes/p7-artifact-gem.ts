@@ -4,6 +4,7 @@
  */
 import type { FastifyPluginAsync } from 'fastify';
 import {
+  ARTIFACT_GEM_TAB_UNLOCKS,
   P7ActivateGemSuitRequestSchema,
   P7CraftGemRequestSchema,
   P7CraftRuneRequestSchema,
@@ -20,7 +21,7 @@ import {
 import { ensureP7Schema } from '../db/p7-artifact-gem.schema.js';
 import { createRepositories } from '../db/repositories.js';
 import { getAuth } from '../lib/auth.js';
-import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
+import { requireAuthAndMinLevel, requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import { parseInput } from '../lib/errors.js';
 import {
   activateGemSuit,
@@ -40,6 +41,12 @@ import {
 export const p7ArtifactGemRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
   const auth = requireAuthAndUnlock(ctx, 'artifact-gem');
+  const gemRuneAuth = requireAuthAndMinLevel(
+    ctx,
+    ARTIFACT_GEM_TAB_UNLOCKS.gem,
+    '宝石与符文',
+    'artifact-gem',
+  );
 
   await ensureP7Schema(ctx.db);
   const p7Tables = await loadP7Tables(ctx.tables.dir);
@@ -85,7 +92,7 @@ export const p7ArtifactGemRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/p7/gems/craft', { preHandler: auth }, async (request) => {
+  app.post('/p7/gems/craft', { preHandler: gemRuneAuth }, async (request) => {
     const { playerId } = getAuth(request);
     const body = parseInput(P7CraftGemRequestSchema, request.body);
     const now = ctx.now();
@@ -95,7 +102,7 @@ export const p7ArtifactGemRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/p7/gems/socket', { preHandler: auth }, async (request) => {
+  app.post('/p7/gems/socket', { preHandler: gemRuneAuth }, async (request) => {
     const { playerId } = getAuth(request);
     const body = parseInput(P7SocketGemRequestSchema, request.body);
     const now = ctx.now();
@@ -105,7 +112,7 @@ export const p7ArtifactGemRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/p7/gems/synthesize', { preHandler: auth }, async (request) => {
+  app.post('/p7/gems/synthesize', { preHandler: gemRuneAuth }, async (request) => {
     const { playerId } = getAuth(request);
     const body = parseInput(P7SynthesizeGemRequestSchema, request.body);
     const now = ctx.now();
@@ -126,7 +133,7 @@ export const p7ArtifactGemRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/p7/gems/activate-suit', { preHandler: auth }, async (request) => {
+  app.post('/p7/gems/activate-suit', { preHandler: gemRuneAuth }, async (request) => {
     const { playerId } = getAuth(request);
     const body = parseInput(P7ActivateGemSuitRequestSchema, request.body);
     const now = ctx.now();
@@ -136,7 +143,7 @@ export const p7ArtifactGemRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/p7/runes/craft', { preHandler: auth }, async (request) => {
+  app.post('/p7/runes/craft', { preHandler: gemRuneAuth }, async (request) => {
     const { playerId } = getAuth(request);
     const body = parseInput(P7CraftRuneRequestSchema, request.body);
     const now = ctx.now();
@@ -146,7 +153,7 @@ export const p7ArtifactGemRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/p7/runes/synthesize', { preHandler: auth }, async (request) => {
+  app.post('/p7/runes/synthesize', { preHandler: gemRuneAuth }, async (request) => {
     const { playerId } = getAuth(request);
     const body = parseInput(P7SynthesizeRuneRequestSchema, request.body);
     const now = ctx.now();
@@ -156,7 +163,7 @@ export const p7ArtifactGemRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/p7/runes/equip', { preHandler: auth }, async (request) => {
+  app.post('/p7/runes/equip', { preHandler: gemRuneAuth }, async (request) => {
     const { playerId } = getAuth(request);
     const body = parseInput(P7EquipRuneRequestSchema, request.body);
     const now = ctx.now();

@@ -346,6 +346,79 @@ export const GAMEPLAY_FEATURE_LABELS: Readonly<Record<GameplayFeatureKey, string
   pointrace: '分组积分赛',
 });
 
+/**
+ * Phase 9.6 WP3/WP4：有独立解锁庆典与 UI 入口 NEW 徽标追踪的核心渐进玩法集合（前后端共用）。
+ * 子功能（如 city-patrol、puzzle、guild、ladder 等无独立抽屉入口项）不纳入此集合，
+ * 防止服务端 pendingUnlocks / unseenFeatures 累积无法消除的幽灵键。
+ */
+export const ONBOARDING_TRACKED_FEATURES: readonly GameplayFeatureKey[] = Object.freeze([
+  'roster',
+  'growth',
+  'equipment',
+  'recruit',
+  'social',
+  'arena',
+  'artifact-gem',
+  'pvp',
+  'adventure',
+  'p7-pve-towers',
+  'convoy',
+  'world-map',
+  'god-list',
+]);
+
+/**
+ * Phase 9.6 WP1：神器符石面板子页签等级门槛（法宝 Lv.15 先开，宝石/符文 Lv.40 开放）。
+ */
+export const ARTIFACT_GEM_TAB_UNLOCKS = Object.freeze({
+  artifact: 15,
+  gem: 40,
+  rune: 40,
+} as const);
+
+export type ArtifactGemTabKey = keyof typeof ARTIFACT_GEM_TAB_UNLOCKS;
+
+/**
+ * Phase 9.6 WP1：通天降魔面板子页签等级门槛（试炼 Lv.23 先开，封魔 Lv.27，通天塔/高阶副本 Lv.34）。
+ */
+export const PVE_TOWERS_TAB_UNLOCKS = Object.freeze({
+  trials: 23,
+  sealDevil: 27,
+  tower: 34,
+  dungeons: 34,
+} as const);
+
+export type PveTowersTabKey = keyof typeof PVE_TOWERS_TAB_UNLOCKS;
+
+export function parseCampaignStageOrder(stageId: string | null | undefined): number | null {
+  if (!stageId) return null;
+  const match = /^stage_(\d+)_(\d+)$/.exec(stageId.trim());
+  if (!match) return null;
+  const chapter = Number(match[1]);
+  const index = Number(match[2]);
+  if (!Number.isFinite(chapter) || !Number.isFinite(index)) return null;
+  return chapter * 100 + index;
+}
+
+export function isStageRequirementMet(
+  requiredStageId: string | undefined,
+  mainStageId: string | null | undefined,
+): boolean {
+  if (!requiredStageId) return true;
+  const reqOrder = parseCampaignStageOrder(requiredStageId);
+  if (reqOrder === null) return true;
+  const curOrder = parseCampaignStageOrder(mainStageId);
+  if (curOrder === null) return false;
+  return curOrder >= reqOrder;
+}
+
+export interface GameplayUnlockCheckOptions {
+  /** 玩家当前最高通关主线关卡 ID（如 'stage_1_3'） */
+  readonly mainStageId?: string | null;
+  /** 是否启用「等级 + 主线关卡」双轨校验（老账号等级超出阈值 5 级以上自动兼容豁免） */
+  readonly enforceStage?: boolean;
+}
+
 export function getGameplayUnlockRule(feature: GameplayFeatureKey): GameplayUnlockRule {
   return GAMEPLAY_UNLOCK_RULES[feature];
 }
@@ -354,13 +427,30 @@ export function getGameplayUnlockLevel(feature: GameplayFeatureKey): number {
   return GAMEPLAY_UNLOCK_RULES[feature].minLevel;
 }
 
-export function isGameplayUnlocked(feature: GameplayFeatureKey, playerLevel: number): boolean {
-  return playerLevel >= GAMEPLAY_UNLOCK_RULES[feature].minLevel;
+export function isGameplayUnlocked(
+  feature: GameplayFeatureKey,
+  playerLevel: number,
+  options?: GameplayUnlockCheckOptions,
+): boolean {
+  const rule = GAMEPLAY_UNLOCK_RULES[feature];
+  if (playerLevel < rule.minLevel) return false;
+  if (options?.enforceStage && rule.minStageId) {
+    // 兼容存量老账号/高阶存档：若等级已远超解锁门槛（>= minLevel + 5），自动豁免前置关卡限制
+    if (playerLevel >= rule.minLevel + 5) return true;
+    return isStageRequirementMet(rule.minStageId, options.mainStageId);
+  }
+  return true;
 }
 
-export function isGameplayPreviewVisible(feature: GameplayFeatureKey, playerLevel: number): boolean {
+export function isGameplayPreviewVisible(
+  feature: GameplayFeatureKey,
+  playerLevel: number,
+  options?: GameplayUnlockCheckOptions,
+): boolean {
   const rule = GAMEPLAY_UNLOCK_RULES[feature];
-  return playerLevel >= rule.previewFromLevel && playerLevel < rule.minLevel;
+  return (
+    playerLevel >= rule.previewFromLevel && !isGameplayUnlocked(feature, playerLevel, options)
+  );
 }
 
 export function isGameplayVisibleInDrawer(feature: GameplayFeatureKey, playerLevel: number): boolean {
@@ -370,9 +460,10 @@ export function isGameplayVisibleInDrawer(feature: GameplayFeatureKey, playerLev
 export function getGameplayDrawerStatus(
   feature: GameplayFeatureKey,
   playerLevel: number,
+  options?: GameplayUnlockCheckOptions,
 ): GameplayDrawerStatus {
   const rule = GAMEPLAY_UNLOCK_RULES[feature];
-  if (playerLevel >= rule.minLevel) return 'unlocked';
+  if (isGameplayUnlocked(feature, playerLevel, options)) return 'unlocked';
   if (playerLevel >= rule.previewFromLevel) return 'preview';
   return 'hidden';
 }

@@ -181,9 +181,17 @@ export function GameplayMenuDock({
     if (!isGameplayUnlocked(modal, playerLevel)) {
       return;
     }
+    markFeatureSeen(modal);
     changeOpen(false);
     useUiStore.getState().openModal({ type: modal });
   };
+
+  const hasDrawerUnseen =
+    !open &&
+    (visibleCoreGroups.some((group) =>
+      group.entries.some((entry) => unseenFeatures.includes(entry.modal)),
+    ) ||
+      unlockedWp14aEntries.some((entry) => unseenFeatures.includes(entry.modal)));
 
   const devFooter = showDevGm ? (
     <div className="flex items-center justify-between border-t border-gold-300/15 pt-2">
@@ -225,14 +233,7 @@ export function GameplayMenuDock({
             >
               {claimableCount}
             </span>
-          ) : !open &&
-            unseenFeatures.some(
-              (f) =>
-                f !== 'roster' &&
-                f !== 'equipment' &&
-                f !== 'recruit' &&
-                isGameplayUnlocked(f as GameplayFeatureKey, playerLevel),
-            ) ? (
+          ) : hasDrawerUnseen ? (
             <span
               aria-label="有新解锁玩法"
               data-testid="gameplay-menu-new-badge"
@@ -338,31 +339,42 @@ export function GameplayMenuDock({
                 <span className="text-[12px] text-mist-400">神格 · 十六城 · 完整镖局</span>
               </div>
               <div className={`grid ${layout.gridColsClass} gap-3`}>
-                {unlockedWp14aEntries.map((entry) => (
-                  <button
-                    key={entry.modal}
-                    type="button"
-                    title={`${entry.title}：${entry.description}`}
-                    aria-label={`${entry.title}，${entry.description}`}
-                    data-testid={`more-entry-${entry.modal}`}
-                    data-guide-target={`more-entry-${entry.modal}`}
-                    onClick={() => handleWp14aClick(entry.modal)}
-                    className={`group flex min-h-[96px] min-w-[64px] flex-col items-center justify-start gap-1.5 rounded-2xl p-1.5 text-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-[0.96] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 ${FOCUS_RING}`}
-                  >
-                    <GameplayIcon
-                      fallbackIcon={entry.fallbackIcon}
-                      label={entry.title}
-                      size={72}
-                      tone={entry.tone}
-                      className="group-hover:ring-gold-200/70"
-                    />
-                    <span
-                      className={`block w-full truncate font-display text-[14px] font-semibold leading-tight text-mist-100 ${HUD_LABEL_SHADOW}`}
+                {unlockedWp14aEntries.map((entry) => {
+                  const isUnseen = unseenFeatures.includes(entry.modal);
+                  return (
+                    <button
+                      key={entry.modal}
+                      type="button"
+                      title={`${entry.title}：${entry.description}`}
+                      aria-label={`${entry.title}，${entry.description}`}
+                      data-testid={`more-entry-${entry.modal}`}
+                      data-guide-target={`more-entry-${entry.modal}`}
+                      onClick={() => handleWp14aClick(entry.modal)}
+                      className={`group relative flex min-h-[96px] min-w-[64px] flex-col items-center justify-start gap-1.5 rounded-2xl p-1.5 text-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-[0.96] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 ${FOCUS_RING}`}
                     >
-                      {entry.title}
-                    </span>
-                  </button>
-                ))}
+                      {isUnseen ? (
+                        <span
+                          data-testid={`more-entry-new-${entry.modal}`}
+                          className="pointer-events-none absolute right-1 top-1 z-10 rounded-full bg-cinnabar-500 px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-wider text-white ring-1 ring-ink-950"
+                        >
+                          NEW
+                        </span>
+                      ) : null}
+                      <GameplayIcon
+                        fallbackIcon={entry.fallbackIcon}
+                        label={entry.title}
+                        size={72}
+                        tone={entry.tone}
+                        className="group-hover:ring-gold-200/70"
+                      />
+                      <span
+                        className={`block w-full truncate font-display text-[14px] font-semibold leading-tight text-mist-100 ${HUD_LABEL_SHADOW}`}
+                      >
+                        {entry.title}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </section>
           ) : null}

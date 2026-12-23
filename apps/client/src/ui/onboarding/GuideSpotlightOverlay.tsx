@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, FastForward } from 'lucide-react';
 import { useOnboardingStore } from '../../stores/onboarding-store';
 import { useUiStore } from '../../stores/ui-store';
@@ -91,6 +91,7 @@ export function GuideSpotlightOverlay({
   const storeStepIndex = useOnboardingStore((state) => state.guideStepIndex);
   const storeAdvance = useOnboardingStore((state) => state.advanceGuideStep);
   const storeSkip = useOnboardingStore((state) => state.skipActiveGuide);
+  const storeDefer = useOnboardingStore((state) => state.deferActiveGuide);
   const activeModal = useUiStore((state) => state.modalStack[state.modalStack.length - 1] ?? null);
   const setGameplayMenuOpen = useUiStore((state) => state.setGameplayMenuOpen);
 
@@ -105,14 +106,27 @@ export function GuideSpotlightOverlay({
     h: typeof window !== 'undefined' ? window.innerHeight : 360,
   });
 
+  const onAdvanceRef = useRef(onAdvance);
+  const onSkipRef = useRef(onSkip);
+  onAdvanceRef.current = onAdvance;
+  onSkipRef.current = onSkip;
+
   const handleAdvance = () => {
-    if (onAdvance) onAdvance();
+    if (onAdvanceRef.current) onAdvanceRef.current();
     else storeAdvance();
   };
 
   const handleSkip = () => {
-    if (onSkip) onSkip();
+    if (onSkipRef.current) onSkipRef.current();
     else storeSkip();
+  };
+
+  const handleMissingTimeout = () => {
+    if (step?.deferOnMissing && !onSkipRef.current) {
+      storeDefer();
+      return;
+    }
+    handleSkip();
   };
 
   // 若步骤需要展开右侧【玩法】抽屉，自动展开
@@ -134,12 +148,22 @@ export function GuideSpotlightOverlay({
     let observer: ResizeObserver | null = null;
 
     const measure = () => {
-      setViewport({ w: window.innerWidth, h: window.innerHeight });
+      const nextW = window.innerWidth;
+      const nextH = window.innerHeight;
+      setViewport((prev) => (prev.w === nextW && prev.h === nextH ? prev : { w: nextW, h: nextH }));
       const el = document.querySelector(`[data-guide-target="${step.target}"]`);
       if (el) {
         const r = el.getBoundingClientRect();
         if (r.width > 0 && r.height > 0) {
-          setMeasuredRect({ left: r.left, top: r.top, width: r.width, height: r.height });
+          setMeasuredRect((prev) =>
+            prev &&
+            prev.left === r.left &&
+            prev.top === r.top &&
+            prev.width === r.width &&
+            prev.height === r.height
+              ? prev
+              : { left: r.left, top: r.top, width: r.width, height: r.height },
+          );
           if (missingTimer !== null) {
             window.clearTimeout(missingTimer);
             missingTimer = null;
@@ -151,10 +175,10 @@ export function GuideSpotlightOverlay({
           return;
         }
       }
-      setMeasuredRect(null);
+      setMeasuredRect((prev) => (prev === null ? prev : null));
       if (missingTimer === null) {
         missingTimer = window.setTimeout(() => {
-          handleSkip();
+          handleMissingTimeout();
         }, MISSING_TARGET_TIMEOUT_MS);
       }
     };
@@ -220,6 +244,9 @@ export function GuideSpotlightOverlay({
           ? ArrowLeft
           : ArrowRight;
 
+  const isSoftMode = (step.mode ?? 'soft') === 'soft';
+  const handleMaskClick = isSoftMode ? handleSkip : undefined;
+
   return (
     <div
       role="region"
@@ -227,26 +254,31 @@ export function GuideSpotlightOverlay({
       data-testid="guide-spotlight-overlay"
       data-guide-id={script.id}
       data-guide-step={step.id}
+      data-guide-mode={isSoftMode ? 'soft' : 'strict'}
       className="pointer-events-none fixed inset-0 z-50"
     >
-      {/* 四块独立遮罩围出高亮镂空区：镂空区不拦截点击，直接透传给真实按钮 */}
+      {/* 四块独立遮罩围出高亮镂空区：镂空区不拦截点击，直接透传给真实按钮；弱指引点遮罩可直接关闭 */}
       <div
         aria-hidden="true"
+        onClick={handleMaskClick}
         className="pointer-events-auto fixed left-0 right-0 top-0"
         style={{ height: holeTop, backgroundColor: MASK_COLOR }}
       />
       <div
         aria-hidden="true"
+        onClick={handleMaskClick}
         className="pointer-events-auto fixed bottom-0 left-0 right-0"
         style={{ top: holeBottom, backgroundColor: MASK_COLOR }}
       />
       <div
         aria-hidden="true"
+        onClick={handleMaskClick}
         className="pointer-events-auto fixed left-0"
         style={{ top: holeTop, width: holeLeft, height: holeH, backgroundColor: MASK_COLOR }}
       />
       <div
         aria-hidden="true"
+        onClick={handleMaskClick}
         className="pointer-events-auto fixed right-0"
         style={{ top: holeTop, left: holeRight, height: holeH, backgroundColor: MASK_COLOR }}
       />

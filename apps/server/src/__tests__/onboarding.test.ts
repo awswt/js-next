@@ -85,7 +85,7 @@ describe('Phase 9.6 WP3: 服务端渐进解锁检测与操作指引持久化', (
     expect(ackBody.onboarding.completedGuides).toContain('guide_first_battle');
     expect(ackBody.onboarding.pendingGuideId).toBe('guide_formation_slot');
 
-    // 4. 再次升级至 Lv.8（跨过 equipment Lv.8）
+    // 4. 再次升级至 Lv.8（跨过 equipment Lv.8，且不混入无独立入口的子功能 city-patrol/puzzle）
     await app.context.db.db.update(players).set({ level: 8 }).where(eq(players.id, playerId));
     const res8 = await app.inject({
       method: 'GET',
@@ -95,6 +95,10 @@ describe('Phase 9.6 WP3: 服务端渐进解锁检测与操作指引持久化', (
     const state8 = res8.json();
     expect(state8.onboarding.newlyUnlocked).toContain('equipment');
     expect(state8.onboarding.newlyUnlocked).not.toContain('growth');
+    expect(state8.onboarding.newlyUnlocked).not.toContain('city-patrol');
+    expect(state8.onboarding.newlyUnlocked).not.toContain('puzzle');
+    expect(state8.onboarding.unseenFeatures).not.toContain('city-patrol');
+    expect(state8.onboarding.unseenFeatures).not.toContain('puzzle');
   });
 
   it('存量老账号（首次同步已达 Lv.20）静默回填不刷屏，后续升至 Lv.23 时正常触发通天降魔解锁与指引', async () => {

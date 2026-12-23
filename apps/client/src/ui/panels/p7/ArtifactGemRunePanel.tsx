@@ -1,7 +1,8 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Gem, Shield, Sparkles, Swords, X } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Gem, Lock, Shield, Sparkles, Swords, X } from 'lucide-react';
 import type { HeroState, Quality, StatKey } from '@js/shared';
 import {
+  ARTIFACT_GEM_TAB_UNLOCKS,
   computeArtifactAttribSummary,
   doesHeroSatisfyGemSuit,
   gemSuitColorPoints,
@@ -540,22 +541,41 @@ export function ArtifactGemRunePanel({ onClose }: ArtifactGemRunePanelProps) {
           </h2>
         </div>
 
-        {/* 纯文字亮金下划线页签 */}
+        {/* 纯文字亮金下划线页签（含 Phase 9.6 WP1 子页签级解锁锁定：法宝 Lv.15 / 宝石符文 Lv.40） */}
         <nav className="flex h-full items-stretch gap-5" aria-label="神兵宝鉴分类">
           {TABS.map((item) => {
             const active = tab === item.key;
+            const playerLevel = snapshot?.player.level ?? 1;
+            const requiredLevel = ARTIFACT_GEM_TAB_UNLOCKS[item.key];
+            const locked = playerLevel < requiredLevel;
             return (
               <button
                 key={item.key}
                 type="button"
-                onClick={() => setTab(item.key)}
-                className={`relative flex min-h-[44px] items-center border-b-2 px-2 text-[14px] font-semibold transition-[border-color,opacity] duration-200 motion-reduce:transition-none ${
-                  active
-                    ? 'border-[#e8c982] text-[#fcf0cf]'
-                    : 'border-transparent text-[#d5dceb]/70 hover:text-[#f8f5ec]'
+                aria-disabled={locked || undefined}
+                data-testid={`p7-artifact-tab-${item.key}`}
+                onClick={() => {
+                  if (locked) {
+                    useUiStore.getState().pushToast({
+                      tone: 'info',
+                      title: `${item.label}尚未解锁`,
+                      message: `需要主公达到 Lv.${requiredLevel}（当前 Lv.${playerLevel}）`,
+                    });
+                    return;
+                  }
+                  setTab(item.key);
+                }}
+                className={`relative flex min-h-[44px] items-center gap-1 border-b-2 px-2 text-[14px] font-semibold transition-[border-color,opacity] duration-200 motion-reduce:transition-none ${
+                  locked
+                    ? 'cursor-not-allowed border-transparent text-[#96a4bd]/60'
+                    : active
+                      ? 'border-[#e8c982] text-[#fcf0cf]'
+                      : 'border-transparent text-[#d5dceb]/70 hover:text-[#f8f5ec]'
                 } ${FOCUS_RING}`}
               >
-                {item.label}
+                {locked ? <Lock size={12} aria-hidden="true" /> : null}
+                <span>{item.label}</span>
+                {locked ? <span className="text-[11px] tabular-nums">Lv.{requiredLevel}</span> : null}
               </button>
             );
           })}

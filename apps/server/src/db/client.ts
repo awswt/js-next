@@ -24,6 +24,7 @@ import { migrate as migratePg } from 'drizzle-orm/node-postgres/migrator';
 import * as pgSchema from './schema.pg.js';
 import * as schema from './schema.js';
 import { getActiveSchemaDialect, setActiveSchemaDialect } from './schema.js';
+import { ensureOnboardingSchema } from './p96-onboarding.schema.js';
 
 const { Pool } = pg;
 
@@ -275,7 +276,9 @@ export async function migrateDatabase(handle: DatabaseHandle): Promise<void> {
     const pgDb = pgDatabases.get(handle);
     if (!pgDb) throw new Error('PostgreSQL 句柄缺少原生 Drizzle 实例，无法执行迁移');
     await migratePg(pgDb, { migrationsFolder: PG_MIGRATIONS_FOLDER });
+    await ensureOnboardingSchema(handle);
     return;
   }
   await migrate(handle.db, { migrationsFolder: MIGRATIONS_FOLDER });
+  await ensureOnboardingSchema(handle);
 }

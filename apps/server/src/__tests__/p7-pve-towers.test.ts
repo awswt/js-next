@@ -65,7 +65,7 @@ async function createGuest(): Promise<GuestSession> {
   expect(res.statusCode).toBe(201);
   const auth = AuthResponseSchema.parse(JSON.parse(res.body) as unknown);
   await app.context.db.client.execute({
-    sql: 'UPDATE players SET level = 23 WHERE id = ?',
+    sql: 'UPDATE players SET level = 34 WHERE id = ?',
     args: [auth.playerId],
   });
   return {

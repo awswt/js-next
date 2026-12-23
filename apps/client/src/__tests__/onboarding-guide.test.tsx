@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { isGameplayUnlocked } from '@js/shared';
 import { onboardingApi } from '../net/http';
 import { useOnboardingStore } from '../stores/onboarding-store';
 import { FeatureUnlockBanner } from '../ui/onboarding/FeatureUnlockBanner';
@@ -121,5 +122,48 @@ describe('Phase 9.6 WP4 & WP5: 新功能解锁庆典 + 语义锚点操作指引'
     useOnboardingStore.getState().skipActiveGuide();
     expect(useOnboardingStore.getState().activeGuideId).toBeNull();
     expect(useOnboardingStore.getState().completedGuides).toContain('guide_arena_first');
+  });
+
+  it('回归校验：点【稍后再看】不强弹指引、旧快照不回滚已确认项、deferActiveGuide 不永久跳过、双轨关卡解锁生效', () => {
+    const ackSpy = vi.mocked(onboardingApi.ack);
+    ackSpy.mockClear();
+
+    // 1. 点【稍后再看】后飞入结束不再自动拉起 pendingGuideId
+    useOnboardingStore.getState().syncFromServer({
+      newlyUnlocked: ['growth'],
+      unseenFeatures: ['growth'],
+      completedGuides: [],
+      pendingGuideId: 'guide_growth_star',
+    });
+    useOnboardingStore.getState().ackActiveUnlock(false);
+    expect(useOnboardingStore.getState().flyIn?.deferredByUser).toBe(true);
+    useOnboardingStore.getState().finishFlyIn();
+    expect(useOnboardingStore.getState().activeGuideId).toBeNull();
+
+    // 2. 在途旧快照到达时，不复活本地已确认的 growth 庆典
+    useOnboardingStore.getState().syncFromServer({
+      newlyUnlocked: ['growth'],
+      unseenFeatures: ['growth'],
+      completedGuides: [],
+      pendingGuideId: null,
+    });
+    expect(useOnboardingStore.getState().activeUnlockFeature).toBeNull();
+
+    // 3. deferActiveGuide 仅本会话延后，不向服务端发 skipGuide
+    ackSpy.mockClear();
+    useOnboardingStore.getState().startGuide('guide_capital_collect');
+    useOnboardingStore.getState().deferActiveGuide();
+    expect(useOnboardingStore.getState().activeGuideId).toBeNull();
+    expect(useOnboardingStore.getState().completedGuides).not.toContain('guide_capital_collect');
+    expect(ackSpy).not.toHaveBeenCalled();
+
+    // 4. 双轨解锁：Lv.4 未过 stage_1_3 时 enforceStage 拦截；过关或高 5 级老号放行
+    expect(isGameplayUnlocked('growth', 4, { enforceStage: true, mainStageId: 'stage_1_2' })).toBe(
+      false,
+    );
+    expect(isGameplayUnlocked('growth', 4, { enforceStage: true, mainStageId: 'stage_1_3' })).toBe(
+      true,
+    );
+    expect(isGameplayUnlocked('growth', 10, { enforceStage: true, mainStageId: null })).toBe(true);
   });
 });

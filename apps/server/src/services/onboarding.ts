@@ -8,12 +8,14 @@
  */
 import {
   GAMEPLAY_UNLOCK_RULES,
+  ONBOARDING_TRACKED_FEATURES,
   isGameplayUnlocked,
   type GameplayFeatureKey,
   type OnboardingAckRequest,
   type OnboardingState,
 } from '@js/shared';
 import type { DatabaseHandle } from '../db/client.js';
+import { getActiveSchemaDialect } from '../db/schema.js';
 import {
   createOnboardingRepository,
   ensureOnboardingSchema,
@@ -45,12 +47,11 @@ export const CORE_GUIDE_TRIGGERS: readonly GuideTriggerRule[] = [
   { guideId: 'guide_convoy_first', minLevel: 44, feature: 'convoy' },
 ];
 
-/** 仅追踪 minLevel > 1 的渐进解锁玩法，按解锁等级升序排列 */
-const PROGRESSIVE_FEATURES: readonly GameplayFeatureKey[] = (
-  Object.keys(GAMEPLAY_UNLOCK_RULES) as GameplayFeatureKey[]
-)
-  .filter((key) => GAMEPLAY_UNLOCK_RULES[key].minLevel > 1)
-  .sort((a, b) => GAMEPLAY_UNLOCK_RULES[a].minLevel - GAMEPLAY_UNLOCK_RULES[b].minLevel);
+/** 仅追踪有独立解锁庆典与 UI 入口 NEW 徽标的核心渐进玩法，按解锁等级升序排列 */
+const PROGRESSIVE_FEATURES: readonly GameplayFeatureKey[] = [...ONBOARDING_TRACKED_FEATURES].sort(
+  (a, b) => GAMEPLAY_UNLOCK_RULES[a].minLevel - GAMEPLAY_UNLOCK_RULES[b].minLevel,
+);
+const TRACKED_FEATURE_SET = new Set<string>(PROGRESSIVE_FEATURES);
 
 function parseStringArray(raw: string | null | undefined): string[] {
   if (!raw) return [];
@@ -93,9 +94,11 @@ function buildOnboardingState(
   completedGuides: readonly string[],
 ): OnboardingState {
   const seenSet = new Set(seenFeatures);
-  const unseenFeatures = unlockedFeatures.filter((feature) => !seenSet.has(feature));
+  const filteredUnlocked = unlockedFeatures.filter((feature) => TRACKED_FEATURE_SET.has(feature));
+  const filteredPending = pendingUnlocks.filter((feature) => TRACKED_FEATURE_SET.has(feature));
+  const unseenFeatures = filteredUnlocked.filter((feature) => !seenSet.has(feature));
   return {
-    newlyUnlocked: [...pendingUnlocks],
+    newlyUnlocked: filteredPending,
     unseenFeatures,
     completedGuides: [...completedGuides],
     pendingGuideId: computePendingGuideId(playerLevel, completedGuides),
@@ -128,7 +131,8 @@ export async function syncOnboardingStateInTx(
   try {
     row = await repo.findByPlayerId(playerId);
   } catch (error) {
-    if (isMissingTableError(error)) {
+    // 仅 SQLite 允许在事务内吞掉缺表错误；PostgreSQL 事务内抛 42P01 会置为 aborted，必须直接抛出
+    if (getActiveSchemaDialect() === 'sqlite' && isMissingTableError(error)) {
       return {
         newlyUnlocked: [],
         unseenFeatures: [],

@@ -6,6 +6,7 @@
  */
 import type { FastifyPluginAsync } from 'fastify';
 import {
+  PVE_TOWERS_TAB_UNLOCKS,
   P7SealDevilChallengeRequestSchema,
   P7SealDevilClaimRequestSchema,
   P7SealDevilInspireRequestSchema,
@@ -18,7 +19,7 @@ import {
 import { ensureP7PveTowersTables } from '../db/p7-pve-towers.schema.js';
 import { createRepositories } from '../db/repositories.js';
 import { getAuth } from '../lib/auth.js';
-import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
+import { requireAuthAndMinLevel, requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import { parseInput } from '../lib/errors.js';
 import {
   challengeSealDevil,
@@ -35,6 +36,18 @@ import {
 export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
   const auth = requireAuthAndUnlock(ctx, 'p7-pve-towers');
+  const sealDevilAuth = requireAuthAndMinLevel(
+    ctx,
+    PVE_TOWERS_TAB_UNLOCKS.sealDevil,
+    '封魔降魔',
+    'p7-pve-towers',
+  );
+  const towerAuth = requireAuthAndMinLevel(
+    ctx,
+    PVE_TOWERS_TAB_UNLOCKS.tower,
+    '通天塔',
+    'p7-pve-towers',
+  );
 
   await ensureP7PveTowersTables(ctx.db);
 
@@ -45,7 +58,7 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     return getP7PveTowersState(ctx.db.db, repos, ctx.tables, session.playerId, ctx.now());
   });
 
-  app.post('/p7/pve-towers/tower/challenge', { preHandler: auth }, async (request) => {
+  app.post('/p7/pve-towers/tower/challenge', { preHandler: towerAuth }, async (request) => {
     await ensureP7PveTowersTables(ctx.db);
     const session = getAuth(request);
     const body = parseInput(P7TowerChallengeRequestSchema, request.body ?? {});
@@ -57,7 +70,7 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/p7/pve-towers/tower/sweep', { preHandler: auth }, async (request) => {
+  app.post('/p7/pve-towers/tower/sweep', { preHandler: towerAuth }, async (request) => {
     await ensureP7PveTowersTables(ctx.db);
     const session = getAuth(request);
     const body = parseInput(P7TowerSweepRequestSchema, request.body ?? {});
@@ -68,7 +81,7 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/p7/pve-towers/tower/lottery/remove', { preHandler: auth }, async (request) => {
+  app.post('/p7/pve-towers/tower/lottery/remove', { preHandler: towerAuth }, async (request) => {
     await ensureP7PveTowersTables(ctx.db);
     const session = getAuth(request);
     const body = parseInput(P7TowerLotteryRemoveRequestSchema, request.body ?? {});
@@ -79,7 +92,7 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/p7/pve-towers/tower/lottery/draw', { preHandler: auth }, async (request) => {
+  app.post('/p7/pve-towers/tower/lottery/draw', { preHandler: towerAuth }, async (request) => {
     await ensureP7PveTowersTables(ctx.db);
     const session = getAuth(request);
     const body = parseInput(P7TowerLotteryDrawRequestSchema, request.body ?? {});
@@ -91,7 +104,7 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/p7/pve-towers/seal-devil/inspire', { preHandler: auth }, async (request) => {
+  app.post('/p7/pve-towers/seal-devil/inspire', { preHandler: sealDevilAuth }, async (request) => {
     await ensureP7PveTowersTables(ctx.db);
     const session = getAuth(request);
     parseInput(P7SealDevilInspireRequestSchema, request.body ?? {});
@@ -102,7 +115,7 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/p7/pve-towers/seal-devil/challenge', { preHandler: auth }, async (request) => {
+  app.post('/p7/pve-towers/seal-devil/challenge', { preHandler: sealDevilAuth }, async (request) => {
     await ensureP7PveTowersTables(ctx.db);
     const session = getAuth(request);
     const body = parseInput(P7SealDevilChallengeRequestSchema, request.body ?? {});
@@ -123,7 +136,7 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/p7/pve-towers/seal-devil/claim', { preHandler: auth }, async (request) => {
+  app.post('/p7/pve-towers/seal-devil/claim', { preHandler: sealDevilAuth }, async (request) => {
     await ensureP7PveTowersTables(ctx.db);
     const session = getAuth(request);
     const body = parseInput(P7SealDevilClaimRequestSchema, request.body ?? {});
