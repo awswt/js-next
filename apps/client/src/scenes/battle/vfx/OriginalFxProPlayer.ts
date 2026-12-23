@@ -16,6 +16,7 @@ import {
   Vector3,
 } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { markSharedAsset } from '../../../assets/asset-registry';
 import { resolvePublicAssetUrl } from '../../../net/endpoints';
 import type { HeroNormalVfxKind, HeroUltVfxKind, HeroVfxProfile } from './hero-vfx-profiles';
 import ORIGINAL_VFX_PRO_RAW from './original-vfx-pro.generated.json';
@@ -241,18 +242,124 @@ function createProVfxMaterial(
 }
 
 const MAX_ACTIVE_FX = 10;
+const MAX_CONCURRENT_PRELOADS = 3;
+
+// 模块级共享缓存：跨场次复用已下载/解析的特效 GLB 网格、骨骼动画与贴图，避免每场战斗重拉 32 个 GLB。
+const sharedFxLoader = new GLTFLoader();
+const sharedFxCache = new Map<string, CachedFxAsset>();
+const sharedFxInflight = new Map<string, Promise<CachedFxAsset | null>>();
+const preloadQueue: string[] = [];
+const preloadQueuedSet = new Set<string>();
+let activePreloads = 0;
+
+function loadSharedFxAsset(url: string): Promise<CachedFxAsset | null> {
+  const existing = sharedFxCache.get(url);
+  if (existing) return Promise.resolve(existing);
+  const pending = sharedFxInflight.get(url);
+  if (pending) return pending;
+
+  let settled = false;
+  const promise = new Promise<CachedFxAsset | null>((resolve) => {
+    const finish = (value: CachedFxAsset | null) => {
+      if (settled) return;
+      settled = true;
+      sharedFxInflight.delete(url);
+      resolve(value);
+    };
+    try {
+      sharedFxLoader.load(
+        resolvePublicAssetUrl(url),
+        (gltf: GLTF) => {
+          try {
+            const scene = gltf.scene;
+            scene.updateMatrixWorld(true);
+            const box = new Box3().setFromObject(scene);
+            const size = new Vector3();
+            const center = new Vector3();
+            box.getSize(size);
+            box.getCenter(center);
+            const maxDim = Math.max(size.x, size.y, size.z, 0.25);
+            markSharedAsset(scene);
+            const cached: CachedFxAsset = {
+              scene,
+              animations: gltf.animations ?? [],
+              normalizeScale: 1.0 / maxDim,
+              centerOffset: center,
+            };
+            sharedFxCache.set(url, cached);
+            finish(cached);
+          } catch (error) {
+            // 单个粒子包结构异常只跳过该特效，不向战斗帧继续冒泡。
+            console.warn('[OriginalFxProPlayer] 特效资源解析失败，已跳过该粒子：', url, error);
+            finish(null);
+          }
+        },
+        undefined,
+        () => {
+          // 缺失/404/解析失败：静默降级为无此烘焙粒子，保留其余程序化特效与战斗流程。
+          finish(null);
+        },
+      );
+    } catch (error) {
+      // 某些运行环境会在发起加载时同步抛错（离线/相对地址/缓存层异常），同样按缺席处理。
+      console.warn('[OriginalFxProPlayer] 特效资源加载启动失败，已跳过该粒子：', url, error);
+      finish(null);
+    }
+  });
+  if (!settled) sharedFxInflight.set(url, promise);
+  return promise;
+}
+
+function drainPreloadQueue(): void {
+  while (activePreloads < MAX_CONCURRENT_PRELOADS && preloadQueue.length > 0) {
+    const nextUrl = preloadQueue.shift()!;
+    preloadQueuedSet.delete(nextUrl);
+    if (sharedFxCache.has(nextUrl) || sharedFxInflight.has(nextUrl)) continue;
+    activePreloads += 1;
+    void loadSharedFxAsset(nextUrl).finally(() => {
+      activePreloads = Math.max(0, activePreloads - 1);
+      drainPreloadQueue();
+    });
+  }
+}
+
+function enqueuePreloadUrls(urls: Iterable<string>): void {
+  if (typeof window === 'undefined') return;
+  for (const url of urls) {
+    if (!url || sharedFxCache.has(url) || sharedFxInflight.has(url) || preloadQueuedSet.has(url)) continue;
+    preloadQueuedSet.add(url);
+    preloadQueue.push(url);
+  }
+  drainPreloadQueue();
+}
+
+/** 根据本场参战武将的 VFX 配置集合，仅收集本场实际可能用到的特效 GLB 列表（去重）。 */
+export function collectFxUrlsForProfiles(profiles: readonly HeroVfxProfile[]): string[] {
+  const urls = new Set<string>();
+  for (const profile of profiles) {
+    const normalEntry = MANIFEST.normal[profile.normalKind];
+    if (normalEntry?.glbUrl) urls.add(normalEntry.glbUrl);
+    const ultEntry = MANIFEST.ult[profile.ultKind];
+    if (ultEntry) {
+      if (ultEntry.castGlbUrl) urls.add(ultEntry.castGlbUrl);
+      const sigKey = HERO_SIGNATURE_BINDINGS[profile.templateId];
+      const sigEntry = sigKey ? MANIFEST.heroSignatures?.[sigKey] : undefined;
+      const impactUrl = sigEntry?.glbUrl ?? ultEntry.impactGlbUrl;
+      if (impactUrl) urls.add(impactUrl);
+    }
+  }
+  return Array.from(urls);
+}
 
 /**
  * 原版烘焙 3D 战斗特效 → 现代 Pro 级渲染器：
  * - 加载 `public/assets/vfx/original_pro/*.glb` 真实原版 3D 网格与 TRS 对象动画；
+ * - 模块级共享缓存 + 并发限流预热，跨场次零重复下载与解析；
  * - 自动替换老旧材质为 HDR Bloom + UV 流动扰动 + Fresnel + 软溶解 Shader；
  * - 自动按包围盒归一化尺度并按战斗节拍时间缩放播放，零 GC 泄露。
  */
 export class OriginalFxProPlayer {
   public readonly group = new Group();
-  private readonly loader = new GLTFLoader();
-  private readonly cache = new Map<string, CachedFxAsset>();
-  private readonly inflight = new Map<string, Promise<CachedFxAsset | null>>();
   private readonly active: ActiveFxInstance[] = [];
   private disposed = false;
 
@@ -261,72 +368,18 @@ export class OriginalFxProPlayer {
   }
 
   public preloadAll(): void {
-    if (typeof window === 'undefined') return;
-    for (const url of MANIFEST.preloadUrls) {
-      void this.loadAsset(url);
-    }
+    enqueuePreloadUrls(MANIFEST.preloadUrls);
+  }
+
+  /** 仅按本场参战武将集合限流预热所需特效，避免开战瞬间并发拉取全部 32 个 GLB。 */
+  public preloadForProfiles(profiles: readonly HeroVfxProfile[]): void {
+    if (this.disposed) return;
+    enqueuePreloadUrls(collectFxUrlsForProfiles(profiles));
   }
 
   private loadAsset(url: string): Promise<CachedFxAsset | null> {
-    const existing = this.cache.get(url);
-    if (existing) return Promise.resolve(existing);
-    const pending = this.inflight.get(url);
-    if (pending) return pending;
     if (this.disposed) return Promise.resolve(null);
-
-    let settled = false;
-    const promise = new Promise<CachedFxAsset | null>((resolve) => {
-      const finish = (value: CachedFxAsset | null) => {
-        if (settled) return;
-        settled = true;
-        this.inflight.delete(url);
-        resolve(value);
-      };
-      try {
-        this.loader.load(
-          resolvePublicAssetUrl(url),
-          (gltf: GLTF) => {
-            if (this.disposed) {
-              finish(null);
-              return;
-            }
-            try {
-              const scene = gltf.scene;
-              scene.updateMatrixWorld(true);
-              const box = new Box3().setFromObject(scene);
-              const size = new Vector3();
-              const center = new Vector3();
-              box.getSize(size);
-              box.getCenter(center);
-              const maxDim = Math.max(size.x, size.y, size.z, 0.25);
-              const cached: CachedFxAsset = {
-                scene,
-                animations: gltf.animations ?? [],
-                normalizeScale: 1.0 / maxDim,
-                centerOffset: center,
-              };
-              this.cache.set(url, cached);
-              finish(cached);
-            } catch (error) {
-              // 单个粒子包结构异常只跳过该特效，不向战斗帧继续冒泡。
-              console.warn('[OriginalFxProPlayer] 特效资源解析失败，已跳过该粒子：', url, error);
-              finish(null);
-            }
-          },
-          undefined,
-          () => {
-            // 缺失/404/解析失败：静默降级为无此烘焙粒子，保留其余程序化特效与战斗流程。
-            finish(null);
-          },
-        );
-      } catch (error) {
-        // 某些运行环境会在发起加载时同步抛错（离线/相对地址/缓存层异常），同样按缺席处理。
-        console.warn('[OriginalFxProPlayer] 特效资源加载启动失败，已跳过该粒子：', url, error);
-        finish(null);
-      }
-    });
-    if (!settled) this.inflight.set(url, promise);
-    return promise;
+    return loadSharedFxAsset(url);
   }
 
   public spawnNormal(
@@ -425,7 +478,7 @@ export class OriginalFxProPlayer {
     flowSpeed: number,
   ): void {
     if (this.disposed) return;
-    const cached = this.cache.get(url);
+    const cached = sharedFxCache.get(url);
     if (!cached) {
       // Trigger lazy load for next cast without stalling current frame
       void this.loadAsset(url);
@@ -527,22 +580,5 @@ export class OriginalFxProPlayer {
       this.cleanupInstance(inst);
     }
     this.active.length = 0;
-    for (const cached of this.cache.values()) {
-      cached.scene.traverse((obj: Object3D) => {
-        if ((obj as Mesh).isMesh) {
-          const mesh = obj as Mesh;
-          mesh.geometry?.dispose();
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          for (const mat of mats) {
-            if (!mat) continue;
-            const tex = extractPrimaryTexture(mat);
-            tex?.dispose();
-            mat.dispose();
-          }
-        }
-      });
-    }
-    this.cache.clear();
-    this.inflight.clear();
   }
 }

@@ -456,11 +456,22 @@ export function BattleVfxLayer({
 
   const proFxPlayer = useMemo(() => new OriginalFxProPlayer(), []);
   useEffect(() => {
-    proFxPlayer.preloadAll();
     return () => {
       proFxPlayer.dispose();
     };
   }, [proFxPlayer]);
+
+  // 仅按本场参战武将限流预热所需特效 GLB，复用模块级缓存避免开场卡顿。
+  useEffect(() => {
+    const uniqueTemplateIds = new Set(Object.values(templateByUnitId));
+    const profiles: HeroVfxProfile[] = [];
+    for (const templateId of uniqueTemplateIds) {
+      profiles.push(getHeroVfxProfile(templateId));
+    }
+    if (profiles.length > 0) {
+      proFxPlayer.preloadForProfiles(profiles);
+    }
+  }, [proFxPlayer, templateByUnitId]);
 
   useFrame((state, delta) => {
     if (vfxRuntimeFailedRef.current) return;

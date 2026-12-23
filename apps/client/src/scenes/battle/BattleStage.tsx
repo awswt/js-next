@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactElement } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactElement } from 'react';
 import { Canvas, useFrame, useThree, type GLProps, type RootState } from '@react-three/fiber';
 import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
@@ -427,12 +427,16 @@ function BattleCameraController({
 }
 
 /**
- * 首帧渲染完成后触发一次 onReady 回调。
+ * 首帧渲染完成后触发一次 onReady 回调；切换新战报（再战/下一关）时自动重置触发标记。
  */
-function FirstFrameNotifier({ onReady }: { onReady?: () => void }) {
+function FirstFrameNotifier({ onReady, resetKey }: { onReady?: () => void; resetKey?: unknown }) {
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
   const firedRef = useRef(false);
+
+  useEffect(() => {
+    firedRef.current = false;
+  }, [resetKey]);
 
   useFrame(() => {
     if (firedRef.current) return;
@@ -613,6 +617,18 @@ export function BattleStage({
     return { bg: '#14233f', fog: '#384e73', bloomBoost: 1.0 }; // 三国篇（落日烽火）
   }, [selectedStageId]);
 
+  const [postReady, setPostReady] = useState(false);
+  useEffect(() => {
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => setPostReady(true));
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, []);
+
   return (
     <div
       className="absolute inset-0 overflow-hidden"
@@ -633,7 +649,7 @@ export function BattleStage({
         onCreated={handleCreated}
       >
         <BattleSceneDisposal geometries={sharedGeometries} textureManager={textureManager} />
-        <FirstFrameNotifier onReady={onReady} />
+        <FirstFrameNotifier onReady={onReady} resetKey={report} />
         <ActionClockDriver clockRef={clockRef} />
         <BattleCameraController traumaRef={traumaRef} clockRef={clockRef} />
 
@@ -687,7 +703,7 @@ export function BattleStage({
           />
         </VfxIsolationBoundary>
 
-        {quality !== 'saver' ? (
+        {quality !== 'saver' && postReady ? (
           <EffectComposer multisampling={0} frameBufferType={HalfFloatType}>
             <Bloom
               mipmapBlur

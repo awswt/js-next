@@ -151,7 +151,6 @@ export function BattleOverlay(): ReactElement | null {
       data-source={session.source}
     >
       <BattleStage
-        key={sessionKey ?? 'battle-stage'}
         report={report}
         templateByUnitId={session.templateByUnitId}
         actionIndex={frame.actionIndex}

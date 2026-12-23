@@ -198,8 +198,49 @@ const TEXTURE_DISPOSE_KEYS: readonly string[] = [
   'anisotropyMap',
 ];
 
+const SHARED_ASSET_USERDATA_KEY = '__jsSharedAsset';
+
+function isSharedAsset(obj: { userData?: Record<string, unknown> } | null | undefined): boolean {
+  return Boolean(obj?.userData?.[SHARED_ASSET_USERDATA_KEY]);
+}
+
 /**
- * 切场景/卸载时统一释放几何体、材质与贴图，防止 WebGL 显存泄漏。
+ * 标记模块级共享缓存的几何体、材质与贴图（如 HeroGlbCache、OriginalFxProPlayer）：
+ * 场景卸载调用 disposeObject3D 时将跳过这些共享 GPU 资源，避免下一次进战场重复上传或材质损坏。
+ */
+export function markSharedAsset(root: Object3D): void {
+  root.traverse((object) => {
+    if (object instanceof Mesh || object instanceof Line || object instanceof Points) {
+      if (object.geometry instanceof BufferGeometry) {
+        object.geometry.userData[SHARED_ASSET_USERDATA_KEY] = true;
+      }
+      const list = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of list) {
+        if (!(material instanceof Material)) continue;
+        material.userData[SHARED_ASSET_USERDATA_KEY] = true;
+        const record = material as unknown as Record<string, unknown>;
+        for (const key of TEXTURE_DISPOSE_KEYS) {
+          const value = record[key];
+          if (value instanceof Texture) {
+            value.userData[SHARED_ASSET_USERDATA_KEY] = true;
+          }
+        }
+        if (material instanceof ShaderMaterial) {
+          for (const uniform of Object.values(material.uniforms)) {
+            const value: unknown = uniform.value;
+            if (value instanceof Texture) {
+              value.userData[SHARED_ASSET_USERDATA_KEY] = true;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+/**
+ * 切场景/卸载时统一释放非共享的几何体、材质与贴图，防止 WebGL 显存泄漏；
+ * 已由 markSharedAsset 标记的模块级缓存资源会被自动保留。
  */
 export function disposeObject3D(root: Object3D): void {
   const geometries = new Set<BufferGeometry>();
@@ -208,7 +249,9 @@ export function disposeObject3D(root: Object3D): void {
 
   root.traverse((object) => {
     if (object instanceof Mesh || object instanceof Line || object instanceof Points) {
-      if (object.geometry instanceof BufferGeometry) geometries.add(object.geometry);
+      if (object.geometry instanceof BufferGeometry && !isSharedAsset(object.geometry)) {
+        geometries.add(object.geometry);
+      }
       const list = Array.isArray(object.material) ? object.material : [object.material];
       for (const material of list) {
         if (material instanceof Material) materials.add(material);
@@ -220,17 +263,19 @@ export function disposeObject3D(root: Object3D): void {
     const record = material as unknown as Record<string, unknown>;
     for (const key of TEXTURE_DISPOSE_KEYS) {
       const value = record[key];
-      if (value instanceof Texture) textures.add(value);
+      if (value instanceof Texture && !isSharedAsset(value)) textures.add(value);
     }
     if (material instanceof ShaderMaterial) {
       for (const uniform of Object.values(material.uniforms)) {
         const value: unknown = uniform.value;
-        if (value instanceof Texture) textures.add(value);
+        if (value instanceof Texture && !isSharedAsset(value)) textures.add(value);
       }
     }
   }
 
   for (const texture of textures) texture.dispose();
-  for (const material of materials) material.dispose();
+  for (const material of materials) {
+    if (!isSharedAsset(material)) material.dispose();
+  }
   for (const geometry of geometries) geometry.dispose();
 }

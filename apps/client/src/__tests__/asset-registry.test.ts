@@ -12,6 +12,7 @@ import {
   AssetManifestSchema,
   createEmptyManifest,
   disposeObject3D,
+  markSharedAsset,
 } from '../assets/asset-registry';
 import {
   createBuildingModel,
@@ -113,6 +114,29 @@ describe('双轨资产注册表', () => {
     expect(uniformSpy).toHaveBeenCalledOnce();
     expect(basicSpy).toHaveBeenCalledOnce();
     expect(basicMapSpy).toHaveBeenCalledOnce();
+  });
+
+  it('markSharedAsset 标记的共享几何体/材质/贴图不会被 disposeObject3D 误释放，实例级材质仍正常释放', () => {
+    const sharedGeo = new BufferGeometry();
+    const sharedTex = new Texture();
+    const sharedMat = new MeshStandardMaterial({ map: sharedTex });
+    const cachedTemplate = new Mesh(sharedGeo, sharedMat);
+    markSharedAsset(cachedTemplate);
+
+    // 模拟克隆实例复用共享几何体与贴图，但替换了每实例 ShaderMaterial
+    const instanceShader = new ShaderMaterial({ uniforms: { uMap: { value: sharedTex } } });
+    const clonedMesh = new Mesh(sharedGeo, instanceShader);
+
+    const sharedGeoSpy = vi.spyOn(sharedGeo, 'dispose');
+    const sharedTexSpy = vi.spyOn(sharedTex, 'dispose');
+    const sharedMatSpy = vi.spyOn(sharedMat, 'dispose');
+    const instanceShaderSpy = vi.spyOn(instanceShader, 'dispose');
+
+    disposeObject3D(clonedMesh);
+    expect(sharedGeoSpy).not.toHaveBeenCalled();
+    expect(sharedTexSpy).not.toHaveBeenCalled();
+    expect(sharedMatSpy).not.toHaveBeenCalled();
+    expect(instanceShaderSpy).toHaveBeenCalledOnce();
   });
 });
 

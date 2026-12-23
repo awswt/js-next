@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { HERO_3D_ACTION_NAMES, type Hero3DActionName, type Hero3DBinding } from '@js/shared';
+import { markSharedAsset } from '../../../assets/asset-registry';
 import { resolvePublicAssetUrl } from '../../../net/endpoints';
 import {
   getHeroModel3DBinding,
@@ -112,6 +113,7 @@ function loadRawGltf(assetId: string, entry: string): Promise<GLTF | null> {
               }
             }
           });
+          markSharedAsset(gltf.scene);
           resolve(gltf);
         },
         undefined,

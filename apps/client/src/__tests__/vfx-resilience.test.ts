@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { OriginalFxProPlayer } from '../scenes/battle/vfx/OriginalFxProPlayer';
+import { collectFxUrlsForProfiles, OriginalFxProPlayer } from '../scenes/battle/vfx/OriginalFxProPlayer';
 import { getHeroVfxProfile } from '../scenes/battle/vfx/hero-vfx-profiles';
 import { VfxIsolationBoundary } from '../scenes/battle/VfxIsolationBoundary';
 
@@ -41,5 +41,17 @@ describe('战斗特效缺席时的容错', () => {
 
     Object.assign(boundary.state, VfxIsolationBoundary.getDerivedStateFromError());
     expect(boundary.render()).toBeNull();
+  });
+
+  it('collectFxUrlsForProfiles 仅收集本场参战武将所需特效并去重，远少于全量 32 个 GLB', () => {
+    const profiles = [
+      getHeroVfxProfile('hero_main'),
+      getHeroVfxProfile('hero_zhaoyun'),
+      getHeroVfxProfile('hero_zhaoyun'),
+    ];
+    const urls = collectFxUrlsForProfiles(profiles);
+    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.length).toBeLessThanOrEqual(6);
+    expect(new Set(urls).size).toBe(urls.length);
   });
 });

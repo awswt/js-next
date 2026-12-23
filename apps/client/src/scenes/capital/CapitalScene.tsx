@@ -23,6 +23,8 @@ import { BubbleProjector, WorldBubbleLayer } from './world-bubbles';
 
 export interface CapitalSceneProps {
   onReady?: () => void;
+  /** 进入战斗或观战时暂停主城渲染循环，但保留 WebGL 上下文与全部已编译资源，回城零重建。 */
+  paused?: boolean;
 }
 
 /** 低角度电影级广角仰拍初始机位：白玉长阶蜿蜒入云，九柱盘龙主殿高耸凌霄且顶部留足呼吸感。 */
@@ -77,7 +79,7 @@ function SceneDisposal() {
  * 主城浮空岛场景（CapitalScene）。
  * 外层只订阅 quality 与 snapshot；未登录 / 加载中 snapshot 为 null 时仍渲染完整的岛体、云海、灯光与相机。
  */
-export function CapitalScene({ onReady }: CapitalSceneProps) {
+export function CapitalScene({ onReady, paused = false }: CapitalSceneProps) {
   const quality = useUiStore((state) => state.quality);
   const snapshot = usePlayerStore((state) => state.snapshot);
 
@@ -101,6 +103,7 @@ export function CapitalScene({ onReady }: CapitalSceneProps) {
     <div className="relative h-full w-full overflow-hidden bg-[#1e3a63]">
       <Canvas
         className="h-full w-full"
+        frameloop={paused ? 'never' : 'always'}
         dpr={[1, 2]}
         gl={createRenderer}
         camera={CAMERA_CONFIG}

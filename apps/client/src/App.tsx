@@ -181,18 +181,52 @@ export function App({ sharedVersion }: AppProps) {
     setSceneReady(false);
   };
 
+  // 主城首帧与资产清单稳定后，在空闲窗口预热战斗分包，消除点击出征时的代码加载停顿。
+  useEffect(() => {
+    if (!sceneReady || !assetsReady) return undefined;
+    let cancelled = false;
+    const warm = () => {
+      if (!cancelled) {
+        void import('./ui/overlays/BattleOverlay');
+      }
+    };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(warm, { timeout: 2500 });
+      return () => {
+        cancelled = true;
+        win.cancelIdleCallback?.(id);
+      };
+    }
+    const timer = window.setTimeout(warm, 800);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [sceneReady, assetsReady]);
+
+  const isCapitalVisible = activeScene === 'capital' && !hasSpectateSession;
+
   return (
     <main
       className="relative h-[100dvh] w-[100dvw] overflow-hidden bg-[#79bce8] text-mist-100 antialiased"
       data-kernel={sharedVersion}
     >
-      <div className="absolute inset-0 z-0">
+      <div
+        className="absolute inset-0 z-0"
+        style={{
+          visibility: isCapitalVisible ? 'visible' : 'hidden',
+          pointerEvents: isCapitalVisible ? 'auto' : 'none',
+        }}
+        aria-hidden={!isCapitalVisible}
+      >
         <SceneErrorBoundary onReset={handleSceneReset} onError={() => setSceneReady(true)}>
-          {activeScene === 'capital' ? (
-            <div className="h-full w-full">
-              <CapitalScene onReady={() => setSceneReady(true)} />
-            </div>
-          ) : null}
+          <div className="h-full w-full">
+            <CapitalScene paused={!isCapitalVisible} onReady={() => setSceneReady(true)} />
+          </div>
         </SceneErrorBoundary>
       </div>
 
