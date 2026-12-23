@@ -223,16 +223,18 @@ export interface Wp14aMenuEntry {
   modal: Wp14aDrawerModalType;
   title: string;
   description: string;
+  unlockLevel: number;
   fallbackIcon: LucideIcon;
   tone: GameplayIconTone;
 }
 
-/** WP14A 封神榜/世界/押镖独立入口；不并入 MORE_MENU，保留旧玩法导航数量契约。 */
+/** WP14A 封神榜/世界/押镖独立入口；不并入 MORE_MENU，保留旧玩法导航数量契约，并接入统一解锁表。 */
 export const WP14A_DRAWER_ENTRIES: readonly Wp14aMenuEntry[] = [
   {
     modal: 'god-list',
     title: '封神榜',
     description: '神格装备 · 升级 · 成就',
+    unlockLevel: GAMEPLAY_UNLOCKS['god-list'],
     fallbackIcon: Crown,
     tone: 'gold',
   },
@@ -240,6 +242,7 @@ export const WP14A_DRAWER_ENTRIES: readonly Wp14aMenuEntry[] = [
     modal: 'world-map',
     title: '世界十六城',
     description: '巡查 · 占领 · 资源产出',
+    unlockLevel: GAMEPLAY_UNLOCKS['world-map'],
     fallbackIcon: Compass,
     tone: 'teal',
   },
@@ -247,7 +250,27 @@ export const WP14A_DRAWER_ENTRIES: readonly Wp14aMenuEntry[] = [
     modal: 'convoy',
     title: '完整押镖',
     description: '16段镖路 · 红商 · 劫镖',
+    unlockLevel: GAMEPLAY_UNLOCKS.convoy,
     fallbackIcon: Swords,
     tone: 'crimson',
   },
 ];
+
+export interface GameplayDrawerLayout {
+  width: 280 | 420 | 560;
+  gridColsClass: string;
+}
+
+/**
+ * Phase 9.6 WP2: 玩法抽屉宽度与网格列数随已开放玩法数量动态伸缩。
+ * 1–3 个 → 280px（2~3列）；4–6 个 → 420px（3列）；7+ 个 → 560px（3~4列）。
+ */
+export function computeGameplayDrawerLayout(unlockedCount: number): GameplayDrawerLayout {
+  if (unlockedCount <= 3) {
+    return { width: 280, gridColsClass: 'grid-cols-2 sm:grid-cols-3' };
+  }
+  if (unlockedCount <= 6) {
+    return { width: 420, gridColsClass: 'grid-cols-3' };
+  }
+  return { width: 560, gridColsClass: 'grid-cols-3 sm:grid-cols-4' };
+}

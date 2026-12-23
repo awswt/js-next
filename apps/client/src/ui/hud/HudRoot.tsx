@@ -1,7 +1,11 @@
 import { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Flame, Gem, Gift } from 'lucide-react';
-import { CITY_EVENT_TYPE_LABELS } from '@js/shared';
+import {
+  CITY_EVENT_TYPE_LABELS,
+  isBuildingUnlocked,
+  isGameplayUnlocked,
+} from '@js/shared';
 import { interactWithCityEvent } from '../../scenes/capital/event-actions';
 import { EVENT_VISUALS } from '../../scenes/capital/CityEventNode';
 import { useAuthStore } from '../../stores/auth-store';
@@ -21,16 +25,20 @@ export function HudRoot() {
   const collecting = usePlayerStore((state) => Boolean(state.pendingActions['collect:all']));
   const openModal = useUiStore((state) => state.openModal);
 
+  const playerLevel = snapshot?.player?.level ?? 1;
+  const showWp12Entry = isGameplayUnlocked('roster', playerLevel);
+
   const pendingTotal = useMemo(() => {
     let total = 0;
     for (const b of snapshot?.buildings ?? []) {
+      if (!isBuildingUnlocked(b.buildingType, playerLevel)) continue;
       if (b.isUpgrading) continue;
       for (const amount of Object.values(b.pendingProduction)) {
         if (Number.isFinite(amount) && amount > 0) total += Math.floor(amount);
       }
     }
     return total;
-  }, [snapshot?.buildings]);
+  }, [playerLevel, snapshot?.buildings]);
 
   const activeEvents = useMemo(
     () => (snapshot?.events ?? []).filter((ev) => ev.status === 'ACTIVE').slice(0, 3),
@@ -68,7 +76,7 @@ export function HudRoot() {
         <div className="flex min-h-0 flex-1 items-stretch justify-between pt-1 sm:pt-1.5">
           <div className="flex flex-col items-start gap-1.5 self-start">
             <NextUnlockCard />
-            <Wp12HudEntry />
+            {showWp12Entry ? <Wp12HudEntry /> : null}
           </div>
 
           <div className="flex flex-col items-end justify-between gap-2 pb-2">

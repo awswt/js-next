@@ -53,7 +53,7 @@ describe('Batch 1 非对称主城 HUD', () => {
     expect(html).not.toContain('data-testid="more-entry-p7-pve-towers"');
   });
 
-  it('展开态使用右侧宽浮层，按历练/竞技/社交分组且移除玩家区天机阁与硬锁校验', () => {
+  it('展开态按已开放数量动态适配宽度与分组，未达预告等级彻底隐藏，即将开启收拢到底部预告条', () => {
     const html = renderToStaticMarkup(
       createElement(GameplayMenuDock, { open: true, playerLevel: 17, showDevGm: false }),
     );
@@ -65,9 +65,9 @@ describe('Batch 1 非对称主城 HUD', () => {
     expect(html).toContain('aria-modal="true"');
     expect(html).toContain('仙城玩法');
     expect(html).toContain('历练 · 竞技 · 社交');
-    expect(html).toContain('width:620px');
+    // Lv.17 已开放 4 个玩法（growth/artifact-gem/arena/social）→ 中版 420px / 3 列
+    expect(html).toContain('width:420px');
     expect(html).toContain('grid-cols-3');
-    expect(html).toContain('sm:grid-cols-4');
     expect(html).toContain('data-testid="gameplay-group-experience"');
     expect(html).toContain('data-testid="gameplay-group-competition"');
     expect(html).toContain('data-testid="gameplay-group-social"');
@@ -87,35 +87,36 @@ describe('Batch 1 非对称主城 HUD', () => {
     expect(drawerModals).not.toContain('equipment');
     expect(html).not.toContain('天机阁');
 
-    for (const group of GAMEPLAY_DRAWER_GROUPS) {
-      expect(html).toContain(group.label);
-      for (const entry of group.entries) {
-        expect(html).toContain(`data-testid="more-entry-${entry.modal}"`);
-        expect(html).toContain(entry.title);
-        expect(html).toContain(`/assets/ui/gameplay/${entry.modal}.webp`);
-      }
+    // Lv.17 已开放的 4 项正常展示
+    for (const modal of ['growth', 'artifact-gem', 'arena', 'social']) {
+      expect(html).toContain(`data-testid="more-entry-${modal}"`);
+      expect(html).toContain(`/assets/ui/gameplay/${modal}.webp`);
     }
 
-    // 17 级玩家对 18 级实时对决硬锁禁用
+    // Lv.17 对 18 级实时对决/历练奇遇收入底部「即将开启」预告条并施加禁用，23 级通天降魔彻底隐藏
+    expect(html).toContain('data-testid="gameplay-upcoming-preview"');
+    expect(html).toContain('data-testid="preview-entry-pvp"');
     expect(html).toContain('需主公 Lv.18 解锁');
     expect(html).toContain('aria-disabled="true"');
-    expect(html).toContain('Lv.18');
+    expect(html).toContain('Lv.18 解锁');
+    expect(html).not.toContain('data-testid="more-entry-p7-pve-towers"');
+    expect(html).not.toContain('data-testid="preview-entry-p7-pve-towers"');
     expect(html).toContain('仙缘礼册');
   });
 
-  it('1 级玩家在底部快捷入口同样对神兵(Lv.8)与聚贤(Lv.10)施加硬锁', () => {
+  it('1 级玩家在底部快捷入口仅显示武将/布阵/征战，未解锁的神兵(Lv.8)与聚贤(Lv.10)彻底隐藏', () => {
     usePlayerStore.setState({
       snapshot: makePlayerState({ level: 1 }),
       status: 'ready',
       error: null,
     });
     const html = renderToStaticMarkup(createElement(BottomNavBar));
-    expect(html).toContain('神兵，需主公 Lv.8 解锁');
-    expect(html).toContain('聚贤，需主公 Lv.10 解锁');
+    expect(html).toContain('data-testid="hud-quick-action-heroes"');
+    expect(html).toContain('data-testid="hud-quick-action-formation"');
+    expect(html).not.toContain('data-testid="hud-quick-action-equipment"');
+    expect(html).not.toContain('data-testid="hud-quick-action-recruit"');
     expect(html).toContain('/assets/ui/gameplay/roster.webp');
     expect(html).toContain('/assets/ui/gameplay/formation.webp');
-    expect(html).toContain('/assets/ui/gameplay/equipment.webp');
-    expect(html).toContain('/assets/ui/gameplay/recruit.webp');
     expect(html).toContain('/assets/ui/gameplay/campaign.webp');
   });
 
@@ -146,7 +147,7 @@ describe('Batch 1 非对称主城 HUD', () => {
   });
 
   it('底部中轴清空，左下为回正/聊天，右下为四个快捷入口与征战主键', () => {
-    const html = renderToStaticMarkup(createElement(BottomNavBar));
+    const html = renderToStaticMarkup(createElement(BottomNavBar, { playerLevel: 17 }));
 
     expect(html).toContain('data-testid="hud-bottom-controls"');
     expect(html).toContain('data-testid="hud-center-clear"');

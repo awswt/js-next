@@ -17,7 +17,8 @@ import {
 } from '@js/shared';
 import { ensureP7PveTowersTables } from '../db/p7-pve-towers.schema.js';
 import { createRepositories } from '../db/repositories.js';
-import { getAuth, requireAuth } from '../lib/auth.js';
+import { getAuth } from '../lib/auth.js';
+import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import { parseInput } from '../lib/errors.js';
 import {
   challengeSealDevil,
@@ -33,7 +34,7 @@ import {
 
 export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
-  const auth = requireAuth(ctx);
+  const auth = requireAuthAndUnlock(ctx, 'p7-pve-towers');
 
   await ensureP7PveTowersTables(ctx.db);
 

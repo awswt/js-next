@@ -19,7 +19,8 @@ import {
 } from '@js/shared';
 import { ensureP7Schema } from '../db/p7-artifact-gem.schema.js';
 import { createRepositories } from '../db/repositories.js';
-import { getAuth, requireAuth } from '../lib/auth.js';
+import { getAuth } from '../lib/auth.js';
+import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import { parseInput } from '../lib/errors.js';
 import {
   activateGemSuit,
@@ -38,7 +39,7 @@ import {
 
 export const p7ArtifactGemRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
-  const auth = requireAuth(ctx);
+  const auth = requireAuthAndUnlock(ctx, 'artifact-gem');
 
   await ensureP7Schema(ctx.db);
   const p7Tables = await loadP7Tables(ctx.tables.dir);

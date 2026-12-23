@@ -5,15 +5,19 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import {
+  BUILDING_TYPE_LABELS,
   BuildingCollectRequestSchema,
   BuildingUpgradeParamsSchema,
   BuildingUpgradeRequestSchema,
   CityEventInteractParamsSchema,
   CityEventInteractRequestSchema,
   calcBuildingUpgradeCost,
+  getBuildingUnlockLevel,
+  isBuildingUnlocked,
   simulateBattle,
   type BuildingCollectItem,
   type BuildingCollectResponse,
+  type BuildingType,
   type BuildingUpgradeResponse,
   type CityEventInteractResponse,
   type Reward,
@@ -27,7 +31,7 @@ import {
   summarizeBuildingEffects,
 } from '../domain/player-modifiers.js';
 import { getAuth, requireAuth } from '../lib/auth.js';
-import { appError, parseInput } from '../lib/errors.js';
+import { AppError, appError, parseInput } from '../lib/errors.js';
 import { loadPlayerBattleContext } from '../services/battle-context.js';
 import {
   pendingProductionForBuilding,
@@ -71,6 +75,17 @@ export const capitalRoutes: FastifyPluginAsync = async (app) => {
         await settlePlayerState(repos, ctx.tables, auth.playerId, now);
         let player = await repos.players.findByIdForUpdate(auth.playerId);
         if (!player) throw appError('NOT_FOUND', '玩家不存在');
+
+        if (!isBuildingUnlocked(params.type, player.level)) {
+          const requiredLevel = getBuildingUnlockLevel(params.type);
+          const label = BUILDING_TYPE_LABELS[params.type] ?? params.type;
+          throw new AppError(
+            'PREREQUISITE_NOT_MET',
+            `需要主公达到 Lv.${requiredLevel} 解锁「${label}」（当前 Lv.${player.level}）`,
+            403,
+            { buildingType: params.type, requiredLevel, currentLevel: player.level },
+          );
+        }
 
         const buildingRow = await repos.buildings.findByPlayerAndType(auth.playerId, params.type);
         if (!buildingRow) throw appError('BUILDING_NOT_FOUND', `未找到建筑: ${params.type}`);
@@ -174,10 +189,23 @@ export const capitalRoutes: FastifyPluginAsync = async (app) => {
         const player = await repos.players.findById(auth.playerId);
         if (!player) throw appError('NOT_FOUND', '玩家不存在');
 
+        if (body.buildingType && !isBuildingUnlocked(body.buildingType, player.level)) {
+          const requiredLevel = getBuildingUnlockLevel(body.buildingType);
+          const label = BUILDING_TYPE_LABELS[body.buildingType] ?? body.buildingType;
+          throw new AppError(
+            'PREREQUISITE_NOT_MET',
+            `需要主公达到 Lv.${requiredLevel} 解锁「${label}」（当前 Lv.${player.level}）`,
+            403,
+            { buildingType: body.buildingType, requiredLevel, currentLevel: player.level },
+          );
+        }
+
         const buildingRows = await repos.buildings.listByPlayer(auth.playerId);
         const selected = body.buildingType
           ? buildingRows.filter((row) => row.buildingType === body.buildingType)
-          : buildingRows;
+          : buildingRows.filter((row) =>
+              isBuildingUnlocked(row.buildingType as BuildingType, player.level),
+            );
         if (body.buildingType && selected.length === 0) {
           throw appError('BUILDING_NOT_FOUND', `未找到建筑: ${body.buildingType}`);
         }

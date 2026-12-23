@@ -52,7 +52,7 @@ describe('Phase 7.5 权威路由（科举、性别、秘境与 Wave 5 配置）'
     const app = await openTestApp();
     const auth = await loginGuest(app);
     await app.context.db.client.execute({
-      sql: 'UPDATE players SET level = 5 WHERE id = ?',
+      sql: 'UPDATE players SET level = 18 WHERE id = ?',
       args: [auth.playerId],
     });
     const headers = { authorization: `Bearer ${auth.token}` };
@@ -124,7 +124,7 @@ describe('Phase 7.5 权威路由（科举、性别、秘境与 Wave 5 配置）'
     const app = await openTestApp();
     const auth = await loginGuest(app);
     await app.context.db.client.execute({
-      sql: 'UPDATE players SET level = 5 WHERE id = ?',
+      sql: 'UPDATE players SET level = 18 WHERE id = ?',
       args: [auth.playerId],
     });
     const headers = { authorization: `Bearer ${auth.token}` };
@@ -153,8 +153,8 @@ describe('Phase 7.5 权威路由（科举、性别、秘境与 Wave 5 配置）'
     };
     expect(graveBody.dailyUsed).toBe(1);
     expect(graveBody.dailyLimit).toBe(10);
-    // grave_4 minLevel=80，1 级新手 effectiveTier 应被限制在 16，不会发放 80*240+1500=20700 的满额
-    expect(graveBody.rewardCopper).toBeLessThan(8000);
+    // grave_4 minLevel=80，Lv.18 玩家 effectiveTier 应被限制在 33，不会发放 80*240+1500=20700 的满额
+    expect(graveBody.rewardCopper).toBeLessThan(12000);
 
     // 再探索 9 次到达每日上限 10 次
     for (let i = 0; i < 9; i += 1) {

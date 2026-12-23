@@ -74,6 +74,9 @@ async function register(app: FastifyInstance, username: string): Promise<AuthRes
   });
   expect(res.statusCode).toBe(201);
   const parsed = AuthResponseSchema.parse(res.json());
+  await app.context.db.withTransaction(async (tx) => {
+    await reposForApp(tx).players.update(parsed.playerId, { level: 55, updatedAt: Date.now() });
+  });
   return { ...parsed, headers: { authorization: `Bearer ${parsed.token}` } };
 }
 
@@ -391,7 +394,7 @@ describe('WP14A 押镖完整化权威闭环', () => {
     const env = await openApp(77777);
     const a = await register(env.app, 'wp14a_convoy_a');
     const b = await register(env.app, 'wp14a_convoy_b');
-    await patchPlayer(env, a.playerId, { level: 10, copper: 5000, spirit: 100, gold: 2000 });
+    await patchPlayer(env, a.playerId, { level: 44, copper: 5000, spirit: 100, gold: 2000 });
     await patchPlayer(env, b.playerId, { level: 100, copper: 0, spirit: 100, gold: 2000 });
 
     const initialRes = await env.app.inject({ method: 'GET', url: '/api/v1/convoy/state', headers: a.headers });

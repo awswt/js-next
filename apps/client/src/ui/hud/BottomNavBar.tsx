@@ -12,7 +12,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
-  GAMEPLAY_UNLOCKS,
   isGameplayUnlocked,
   type GameplayFeatureKey,
 } from '@js/shared';
@@ -33,6 +32,7 @@ export interface BottomNavBarProps {
   pendingTotal?: number;
   collecting?: boolean;
   onCollect?: () => void;
+  playerLevel?: number;
 }
 
 interface QuickAction {
@@ -110,6 +110,7 @@ export function BottomNavBar({
   pendingTotal = 0,
   collecting = false,
   onCollect,
+  playerLevel: controlledLevel,
 }: BottomNavBarProps) {
   const snapshot = usePlayerStore((state) => state.snapshot);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -122,7 +123,7 @@ export function BottomNavBar({
   const fetchChatHistory = useSocialStore((state) => state.fetchHistory);
   const chatFetchAttemptedRef = useRef(false);
 
-  const playerLevel = snapshot?.player?.level ?? 1;
+  const playerLevel = controlledLevel ?? snapshot?.player?.level ?? 1;
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -210,47 +211,34 @@ export function BottomNavBar({
         data-testid="hud-quick-actions"
         className="pointer-events-auto flex shrink-0 items-end gap-1.5"
       >
-        {QUICK_ACTIONS.map((action) => {
-          const unlockLevel = GAMEPLAY_UNLOCKS[action.feature];
-          const locked = !isGameplayUnlocked(action.feature, playerLevel);
-          return (
+        {QUICK_ACTIONS.filter((action) => isGameplayUnlocked(action.feature, playerLevel)).map(
+          (action) => (
             <button
               key={action.key}
               type="button"
-              disabled={locked}
-              aria-disabled={locked || undefined}
               onClick={() => handleQuickAction(action)}
-              aria-label={
-                locked ? `${action.label}，需主公 Lv.${unlockLevel} 解锁` : action.ariaLabel
-              }
-              title={locked ? `${action.label}（需主公 Lv.${unlockLevel} 解锁）` : action.ariaLabel}
+              aria-label={action.ariaLabel}
+              title={action.ariaLabel}
               data-testid={`hud-quick-action-${action.key}`}
-              className={`flex h-[64px] w-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl bg-transparent p-0 transition-[transform,opacity] duration-150 motion-reduce:transition-none ${
-                locked
-                  ? 'cursor-not-allowed opacity-80'
-                  : 'active:scale-[0.96] motion-reduce:active:scale-100'
-              } ${FOCUS_RING}`}
+              data-guide-target={`hud-quick-action-${action.key}`}
+              className={`flex h-[64px] w-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl bg-transparent p-0 transition-[transform,opacity] duration-150 active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 ${FOCUS_RING}`}
             >
               <GameplayIcon
                 asset={resolvePublicAssetUrl(action.asset)}
                 fallbackIcon={action.fallbackIcon}
                 label={action.label}
                 size={44}
-                locked={locked}
-                unlockLevel={unlockLevel}
                 tone={action.tone}
                 className="rounded-xl"
               />
               <span
-                className={`font-display text-[12px] font-semibold leading-none tracking-wide ${
-                  locked ? 'text-mist-400' : 'text-mist-100'
-                } ${HUD_LABEL_SHADOW}`}
+                className={`font-display text-[12px] font-semibold leading-none tracking-wide text-mist-100 ${HUD_LABEL_SHADOW}`}
               >
                 {action.label}
               </span>
             </button>
-          );
-        })}
+          ),
+        )}
 
         <div className="relative ml-1">
           {pendingTotal > 0 ? (

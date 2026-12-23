@@ -30,9 +30,9 @@ describe('WP14A 客户端面板与入口', () => {
     expect(convoy).toContain('正在整理镖局路引');
   });
 
-  it('HUD 玩法抽屉接入封神榜/世界/完整押镖入口，且不改变既有 MORE_MENU 契约', () => {
-    const html = renderToStaticMarkup(
-      <GameplayMenuDock open playerLevel={17} showDevGm={false} />,
+  it('HUD 玩法抽屉按等级渐进开放封神榜/世界/完整押镖入口，且不改变既有 MORE_MENU 契约', () => {
+    const lowLevelHtml = renderToStaticMarkup(
+      <GameplayMenuDock open playerLevel={20} showDevGm={false} />,
     );
     expect(MORE_MENU).toHaveLength(11);
     expect(WP14A_DRAWER_ENTRIES.map((entry) => entry.modal)).toEqual([
@@ -40,12 +40,22 @@ describe('WP14A 客户端面板与入口', () => {
       'world-map',
       'convoy',
     ]);
-    expect(html).toContain('data-testid="gameplay-group-wp14a"');
-    expect(html).toContain('data-testid="more-entry-god-list"');
-    expect(html).toContain('data-testid="more-entry-world-map"');
-    expect(html).toContain('data-testid="more-entry-convoy"');
-    expect(html).toContain('封神榜');
-    expect(html).toContain('完整押镖');
+    // P9.6: Lv.20 尚未达到终局玩法预告等级，封神榜/世界十六城/完整押镖完全隐藏
+    expect(lowLevelHtml).not.toContain('data-testid="gameplay-group-wp14a"');
+    expect(lowLevelHtml).not.toContain('data-testid="more-entry-god-list"');
+    expect(lowLevelHtml).not.toContain('data-testid="more-entry-world-map"');
+    expect(lowLevelHtml).not.toContain('data-testid="more-entry-convoy"');
+
+    // Lv.55 终局全量解锁后，WP14A 独立分组与三个入口全部呈现
+    const endgameHtml = renderToStaticMarkup(
+      <GameplayMenuDock open playerLevel={55} showDevGm={false} />,
+    );
+    expect(endgameHtml).toContain('data-testid="gameplay-group-wp14a"');
+    expect(endgameHtml).toContain('data-testid="more-entry-god-list"');
+    expect(endgameHtml).toContain('data-testid="more-entry-world-map"');
+    expect(endgameHtml).toContain('data-testid="more-entry-convoy"');
+    expect(endgameHtml).toContain('封神榜');
+    expect(endgameHtml).toContain('完整押镖');
   });
 
   it('客户端 API 调用真实 WP14A 路径（神格/世界/押镖）', () => {

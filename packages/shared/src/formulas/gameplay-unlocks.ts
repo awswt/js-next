@@ -1,8 +1,10 @@
+import type { BuildingType } from '../types/enums.js';
+
 /**
- * Phase 9 WP5a: 全系统玩法等级解锁单一数据源（前后端共用）。
+ * Phase 9 WP5a / Phase 9.6 WP1: 全系统玩法渐进解锁单一数据源（前后端共用）。
  *
- * 严格与原版解锁表对齐（含解决聚贤馆 Lv.1/Lv.10 冲突，统一为 Lv.10）。
- * 客户端按钮禁用与服务端 403 硬锁均必须引用本表，禁止各写一套。
+ * 严格与原版 `new_system_tips` 解锁节奏对齐，客户端抽屉动态显隐/预告、按钮禁用
+ * 与服务端 HTTP 403 硬锁均必须引用本表，禁止各写一套。
  */
 export const GAMEPLAY_FEATURE_KEYS = [
   'campaign',
@@ -18,6 +20,9 @@ export const GAMEPLAY_FEATURE_KEYS = [
   'pvp',
   'artifact-gem',
   'p7-pve-towers',
+  'god-list',
+  'world-map',
+  'convoy',
   'quests',
   'mail',
   'shop',
@@ -38,37 +43,273 @@ export const GAMEPLAY_FEATURE_KEYS = [
 
 export type GameplayFeatureKey = (typeof GAMEPLAY_FEATURE_KEYS)[number];
 
-export const GAMEPLAY_UNLOCKS: Readonly<Record<GameplayFeatureKey, number>> = Object.freeze({
-  campaign: 1,
-  heroes: 1,
-  formation: 1,
-  'artifact-gem': 1,
-  'p7-pve-towers': 1,
-  quests: 1,
-  mail: 1,
-  shop: 1,
-  'treasure-codex': 1,
-  'city-events': 1,
-  'city-patrol': 5,
-  puzzle: 6,
-  roster: 3,
-  growth: 4,
-  adventure: 5,
-  equipment: 8,
-  recruit: 10,
-  social: 12,
-  arena: 13,
-  pvp: 18,
-  guild: 12,
-  nation: 20,
-  ladder: 18,
-  brawl: 20,
-  teamfight: 25,
-  assault: 20,
-  rescue: 18,
-  craft: 30,
-  pointrace: 20,
-});
+export type GameplayPhase = 'early' | 'mid' | 'late' | 'endgame';
+
+export type GameplayDrawerStatus = 'hidden' | 'preview' | 'unlocked';
+
+export interface GameplayUnlockRule {
+  readonly feature: GameplayFeatureKey;
+  /** 解锁所需主公等级 */
+  readonly minLevel: number;
+  /** 可选：前置主线关卡节点（如 stage_1_3） */
+  readonly minStageId?: string;
+  /** 预告可见等级：低于此等级时在玩法抽屉中彻底隐藏，避免剧透与拥挤 */
+  readonly previewFromLevel: number;
+  /** 所属成长阶段 */
+  readonly phase: GameplayPhase;
+  /** 是否在首次达到条件时触发解锁庆典与操作指引 */
+  readonly hasOnboardingGuide: boolean;
+}
+
+export const GAMEPLAY_UNLOCK_RULES: Readonly<Record<GameplayFeatureKey, GameplayUnlockRule>> =
+  Object.freeze({
+    campaign: {
+      feature: 'campaign',
+      minLevel: 1,
+      previewFromLevel: 1,
+      phase: 'early',
+      hasOnboardingGuide: false,
+    },
+    heroes: {
+      feature: 'heroes',
+      minLevel: 1,
+      previewFromLevel: 1,
+      phase: 'early',
+      hasOnboardingGuide: false,
+    },
+    formation: {
+      feature: 'formation',
+      minLevel: 1,
+      previewFromLevel: 1,
+      phase: 'early',
+      hasOnboardingGuide: true,
+    },
+    quests: {
+      feature: 'quests',
+      minLevel: 1,
+      previewFromLevel: 1,
+      phase: 'early',
+      hasOnboardingGuide: false,
+    },
+    mail: {
+      feature: 'mail',
+      minLevel: 1,
+      previewFromLevel: 1,
+      phase: 'early',
+      hasOnboardingGuide: false,
+    },
+    shop: {
+      feature: 'shop',
+      minLevel: 1,
+      previewFromLevel: 1,
+      phase: 'early',
+      hasOnboardingGuide: false,
+    },
+    'treasure-codex': {
+      feature: 'treasure-codex',
+      minLevel: 1,
+      previewFromLevel: 1,
+      phase: 'early',
+      hasOnboardingGuide: false,
+    },
+    'city-events': {
+      feature: 'city-events',
+      minLevel: 1,
+      previewFromLevel: 1,
+      phase: 'early',
+      hasOnboardingGuide: false,
+    },
+    roster: {
+      feature: 'roster',
+      minLevel: 3,
+      previewFromLevel: 1,
+      phase: 'early',
+      hasOnboardingGuide: true,
+    },
+    growth: {
+      feature: 'growth',
+      minLevel: 4,
+      minStageId: 'stage_1_3',
+      previewFromLevel: 1,
+      phase: 'early',
+      hasOnboardingGuide: true,
+    },
+    'city-patrol': {
+      feature: 'city-patrol',
+      minLevel: 5,
+      previewFromLevel: 3,
+      phase: 'early',
+      hasOnboardingGuide: false,
+    },
+    puzzle: {
+      feature: 'puzzle',
+      minLevel: 6,
+      minStageId: 'stage_1_5',
+      previewFromLevel: 4,
+      phase: 'early',
+      hasOnboardingGuide: false,
+    },
+    equipment: {
+      feature: 'equipment',
+      minLevel: 8,
+      minStageId: 'stage_2_2',
+      previewFromLevel: 1,
+      phase: 'early',
+      hasOnboardingGuide: true,
+    },
+    recruit: {
+      feature: 'recruit',
+      minLevel: 10,
+      minStageId: 'stage_2_4',
+      previewFromLevel: 1,
+      phase: 'early',
+      hasOnboardingGuide: true,
+    },
+    social: {
+      feature: 'social',
+      minLevel: 12,
+      minStageId: 'stage_3_1',
+      previewFromLevel: 9,
+      phase: 'mid',
+      hasOnboardingGuide: true,
+    },
+    guild: {
+      feature: 'guild',
+      minLevel: 12,
+      minStageId: 'stage_3_1',
+      previewFromLevel: 9,
+      phase: 'mid',
+      hasOnboardingGuide: true,
+    },
+    arena: {
+      feature: 'arena',
+      minLevel: 13,
+      minStageId: 'stage_3_3',
+      previewFromLevel: 10,
+      phase: 'mid',
+      hasOnboardingGuide: true,
+    },
+    'artifact-gem': {
+      feature: 'artifact-gem',
+      minLevel: 15,
+      minStageId: 'stage_3_6',
+      previewFromLevel: 12,
+      phase: 'mid',
+      hasOnboardingGuide: true,
+    },
+    pvp: {
+      feature: 'pvp',
+      minLevel: 18,
+      minStageId: 'stage_5_3',
+      previewFromLevel: 14,
+      phase: 'mid',
+      hasOnboardingGuide: true,
+    },
+    adventure: {
+      feature: 'adventure',
+      minLevel: 18,
+      minStageId: 'stage_5_3',
+      previewFromLevel: 14,
+      phase: 'mid',
+      hasOnboardingGuide: true,
+    },
+    ladder: {
+      feature: 'ladder',
+      minLevel: 18,
+      previewFromLevel: 14,
+      phase: 'mid',
+      hasOnboardingGuide: false,
+    },
+    rescue: {
+      feature: 'rescue',
+      minLevel: 18,
+      previewFromLevel: 14,
+      phase: 'mid',
+      hasOnboardingGuide: false,
+    },
+    nation: {
+      feature: 'nation',
+      minLevel: 20,
+      previewFromLevel: 16,
+      phase: 'mid',
+      hasOnboardingGuide: false,
+    },
+    brawl: {
+      feature: 'brawl',
+      minLevel: 20,
+      previewFromLevel: 16,
+      phase: 'mid',
+      hasOnboardingGuide: false,
+    },
+    assault: {
+      feature: 'assault',
+      minLevel: 20,
+      previewFromLevel: 16,
+      phase: 'mid',
+      hasOnboardingGuide: false,
+    },
+    pointrace: {
+      feature: 'pointrace',
+      minLevel: 20,
+      previewFromLevel: 16,
+      phase: 'mid',
+      hasOnboardingGuide: false,
+    },
+    'p7-pve-towers': {
+      feature: 'p7-pve-towers',
+      minLevel: 23,
+      minStageId: 'stage_6_6',
+      previewFromLevel: 18,
+      phase: 'mid',
+      hasOnboardingGuide: true,
+    },
+    teamfight: {
+      feature: 'teamfight',
+      minLevel: 25,
+      previewFromLevel: 20,
+      phase: 'late',
+      hasOnboardingGuide: false,
+    },
+    craft: {
+      feature: 'craft',
+      minLevel: 30,
+      previewFromLevel: 25,
+      phase: 'late',
+      hasOnboardingGuide: false,
+    },
+    convoy: {
+      feature: 'convoy',
+      minLevel: 44,
+      minStageId: 'stage_16_1',
+      previewFromLevel: 38,
+      phase: 'late',
+      hasOnboardingGuide: true,
+    },
+    'world-map': {
+      feature: 'world-map',
+      minLevel: 48,
+      previewFromLevel: 42,
+      phase: 'endgame',
+      hasOnboardingGuide: true,
+    },
+    'god-list': {
+      feature: 'god-list',
+      minLevel: 55,
+      previewFromLevel: 48,
+      phase: 'endgame',
+      hasOnboardingGuide: true,
+    },
+  });
+
+export const GAMEPLAY_UNLOCKS: Readonly<Record<GameplayFeatureKey, number>> = Object.freeze(
+  GAMEPLAY_FEATURE_KEYS.reduce(
+    (acc, key) => {
+      acc[key] = GAMEPLAY_UNLOCK_RULES[key].minLevel;
+      return acc;
+    },
+    {} as Record<GameplayFeatureKey, number>,
+  ),
+);
 
 export const GAMEPLAY_FEATURE_LABELS: Readonly<Record<GameplayFeatureKey, string>> = Object.freeze({
   campaign: '征战天下',
@@ -84,6 +325,9 @@ export const GAMEPLAY_FEATURE_LABELS: Readonly<Record<GameplayFeatureKey, string
   pvp: '实时对决',
   'artifact-gem': '神器符石',
   'p7-pve-towers': '通天降魔',
+  'god-list': '封神榜',
+  'world-map': '世界十六城',
+  convoy: '完整押镖',
   quests: '任务活跃',
   mail: '飞书传信',
   shop: '坊市',
@@ -102,10 +346,54 @@ export const GAMEPLAY_FEATURE_LABELS: Readonly<Record<GameplayFeatureKey, string
   pointrace: '分组积分赛',
 });
 
+export function getGameplayUnlockRule(feature: GameplayFeatureKey): GameplayUnlockRule {
+  return GAMEPLAY_UNLOCK_RULES[feature];
+}
+
 export function getGameplayUnlockLevel(feature: GameplayFeatureKey): number {
-  return GAMEPLAY_UNLOCKS[feature];
+  return GAMEPLAY_UNLOCK_RULES[feature].minLevel;
 }
 
 export function isGameplayUnlocked(feature: GameplayFeatureKey, playerLevel: number): boolean {
-  return playerLevel >= GAMEPLAY_UNLOCKS[feature];
+  return playerLevel >= GAMEPLAY_UNLOCK_RULES[feature].minLevel;
+}
+
+export function isGameplayPreviewVisible(feature: GameplayFeatureKey, playerLevel: number): boolean {
+  const rule = GAMEPLAY_UNLOCK_RULES[feature];
+  return playerLevel >= rule.previewFromLevel && playerLevel < rule.minLevel;
+}
+
+export function isGameplayVisibleInDrawer(feature: GameplayFeatureKey, playerLevel: number): boolean {
+  return playerLevel >= GAMEPLAY_UNLOCK_RULES[feature].previewFromLevel;
+}
+
+export function getGameplayDrawerStatus(
+  feature: GameplayFeatureKey,
+  playerLevel: number,
+): GameplayDrawerStatus {
+  const rule = GAMEPLAY_UNLOCK_RULES[feature];
+  if (playerLevel >= rule.minLevel) return 'unlocked';
+  if (playerLevel >= rule.previewFromLevel) return 'preview';
+  return 'hidden';
+}
+
+/**
+ * Phase 9.6 WP1: 主城 6 大 3D 建筑等级准入表（前后端共用）。
+ * 创角仅开主殿，随主公等级逐步开放兵营、灵泉、钱庄、铁匠铺与聚贤馆。
+ */
+export const BUILDING_UNLOCK_LEVELS: Readonly<Record<BuildingType, number>> = Object.freeze({
+  MAIN_HALL: 1,
+  BARRACKS: 3,
+  SPIRIT_SPRING: 4,
+  BANK: 6,
+  FORGE: 8,
+  RECRUIT_HALL: 10,
+});
+
+export function getBuildingUnlockLevel(buildingType: BuildingType): number {
+  return BUILDING_UNLOCK_LEVELS[buildingType];
+}
+
+export function isBuildingUnlocked(buildingType: BuildingType, playerLevel: number): boolean {
+  return playerLevel >= BUILDING_UNLOCK_LEVELS[buildingType];
 }

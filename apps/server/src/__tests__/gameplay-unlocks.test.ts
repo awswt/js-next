@@ -52,6 +52,11 @@ describe('Phase 9 WP5a: Gameplay level hard-lock enforcement', () => {
         { feature: 'social', method: 'GET', url: '/api/v1/welfare' },
         { feature: 'social', method: 'POST', url: '/api/v1/player/checkin', payload: {} },
         { feature: 'arena', method: 'GET', url: '/api/v1/arena/ranking' },
+        { feature: 'artifact-gem', method: 'GET', url: '/api/v1/p7/state' },
+        { feature: 'p7-pve-towers', method: 'GET', url: '/api/v1/p7/pve-towers/state' },
+        { feature: 'convoy', method: 'GET', url: '/api/v1/convoy/state' },
+        { feature: 'world-map', method: 'GET', url: '/api/v1/world/map' },
+        { feature: 'god-list', method: 'GET', url: '/api/v1/god-list/state' },
       ];
 
       for (const tc of cases) {
@@ -85,6 +90,27 @@ describe('Phase 9 WP5a: Gameplay level hard-lock enforcement', () => {
         // At threshold, middleware passes (may be 200 or domain error like INSUFFICIENT_RESOURCES, never 403 PREREQUISITE_NOT_MET)
         expect(unlockedRes.statusCode, `${tc.url} at Lv.${required}`).not.toBe(403);
       }
+
+      // Phase 9.6 WP1: 主城建筑升级与单建筑收菜同样执行等级硬锁
+      await setPlayerLevel(app, auth.playerId, 7);
+      const lockedForge = await app.inject({
+        method: 'POST',
+        url: '/api/v1/capital/buildings/FORGE/upgrade',
+        headers,
+        payload: {},
+      });
+      expect(lockedForge.statusCode).toBe(403);
+      expect((lockedForge.json() as { code: string }).code).toBe('PREREQUISITE_NOT_MET');
+
+      await setPlayerLevel(app, auth.playerId, 9);
+      const lockedRecruitHall = await app.inject({
+        method: 'POST',
+        url: '/api/v1/capital/buildings/RECRUIT_HALL/upgrade',
+        headers,
+        payload: {},
+      });
+      expect(lockedRecruitHall.statusCode).toBe(403);
+      expect((lockedRecruitHall.json() as { code: string }).code).toBe('PREREQUISITE_NOT_MET');
     } finally {
       await app.close();
     }

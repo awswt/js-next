@@ -263,6 +263,11 @@ describe('Phase 2 核心闭环（真实 SQLite + /api/v1）', () => {
     expect(buildingOf(afterHour, 'SPIRIT_SPRING').pendingProduction).toEqual({ spirit: 30 });
 
     /* ---------------- 4. 一键收菜 ---------------- */
+    // P9.6: 钱庄(Lv.6)/灵泉(Lv.4) 随等级解锁；先升至 Lv.6 验证全建筑收菜闭环
+    await app.context.db.client.execute({
+      sql: 'UPDATE players SET level = 6 WHERE id = ?',
+      args: [initial.player.id],
+    });
     const collectResult = await call(app, 'POST', '/api/v1/capital/buildings/collect', {
       token,
       body: {},
@@ -278,6 +283,11 @@ describe('Phase 2 核心闭环（真实 SQLite + /api/v1）', () => {
     expect(collected.playerState.player.copper).toBe(1920);
     expect(collected.playerState.player.spirit).toBe(130);
     expect(buildingOf(collected.playerState, 'BANK').pendingProduction).toEqual({});
+    // 恢复 Lv.1 以继续后续新手闭环断言
+    await app.context.db.client.execute({
+      sql: 'UPDATE players SET level = 1 WHERE id = ?',
+      args: [initial.player.id],
+    });
 
     const collectAgainResult = await call(app, 'POST', '/api/v1/capital/buildings/collect', {
       token,

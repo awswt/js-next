@@ -174,6 +174,10 @@ describe('Phase 2 审计回归（真实 SQLite）', () => {
 
   it('建筑产量分段：升级时结清旧等级待领产量；施工期间不产出；完工后仅按新等级×完工后时段结算', async () => {
     const auth = await newGuest();
+    await env.app.context.db.client.execute({
+      sql: 'UPDATE players SET level = 6 WHERE id = ?',
+      args: [auth.playerId],
+    });
     const start = await getState(auth.token);
     const mainStart = start.buildings.find((building) => building.buildingType === 'MAIN_HALL')!;
     expect(mainStart).toMatchObject({ level: 1, isUpgrading: false, lastCollectedAt: env.clock.now() });
@@ -463,6 +467,10 @@ describe('Phase 2 审计回归（真实 SQLite）', () => {
 
   it('收菜保护：不足 1 单位时不清空余数进度，无产出建筑不写库', async () => {
     const auth = await newGuest();
+    await env.app.context.db.client.execute({
+      sql: 'UPDATE players SET level = 6 WHERE id = ?',
+      args: [auth.playerId],
+    });
     const initial = await getState(auth.token);
     const springStart = initial.buildings.find((b) => b.buildingType === 'SPIRIT_SPRING')!;
     const barracksStart = initial.buildings.find((b) => b.buildingType === 'BARRACKS')!;

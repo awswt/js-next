@@ -29,7 +29,7 @@ export interface FloatingDrawerProps {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-  width?: 320 | 340 | 360 | 620;
+  width?: 280 | 320 | 340 | 360 | 420 | 560 | 620;
   className?: string;
   bodyClassName?: string;
 }
@@ -148,7 +148,7 @@ export function FloatingDrawer({
             aria-labelledby={titleId}
             tabIndex={-1}
             className={`absolute inset-y-0 flex max-h-[100dvh] min-h-0 flex-col overflow-hidden bg-[linear-gradient(160deg,rgba(18,29,48,0.88)_0%,rgba(10,17,32,0.94)_100%)] text-mist-100 shadow-2xl outline-none backdrop-blur-xl after:pointer-events-none after:absolute after:inset-y-0 after:w-px after:bg-gradient-to-b after:from-transparent after:via-gold-200/85 after:to-transparent ${edgeClass} ${className}`}
-            style={{ width, maxWidth: width === 620 ? '92vw' : 'calc(100vw - 44px)' }}
+            style={{ width, maxWidth: width >= 560 ? '92vw' : 'calc(100vw - 44px)' }}
             initial={reduceMotion ? false : { x: hiddenOffset, opacity: 0.65 }}
             animate={{ x: 0, opacity: 1 }}
             exit={reduceMotion ? { opacity: 1 } : { x: hiddenOffset, opacity: 0 }}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { Canvas, useThree, type GLProps, type RootState } from '@react-three/fiber';
 import { PCFShadowMap } from 'three';
+import { isBuildingUnlocked } from '@js/shared';
 import { disposeObject3D } from '../../assets/asset-registry';
 import { disposeProceduralModels } from '../../assets/procedural-meshes';
 import { disposeProceduralTextures } from '../../assets/procedural-textures';
@@ -96,7 +97,10 @@ export function CapitalScene({ onReady, paused = false }: CapitalSceneProps) {
     onReadyRef.current?.();
   }, []);
 
-  const buildings = snapshot?.buildings ?? [];
+  const playerLevel = snapshot?.player?.level ?? 1;
+  const buildings = (snapshot?.buildings ?? []).filter((b) =>
+    isBuildingUnlocked(b.buildingType, playerLevel),
+  );
   const activeEvents = (snapshot?.events ?? []).filter((event) => event.status === 'ACTIVE');
 
   return (

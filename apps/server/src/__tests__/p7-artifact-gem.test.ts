@@ -38,6 +38,10 @@ async function createGuest(): Promise<Guest> {
   const res = await app.inject({ method: 'POST', url: '/api/v1/auth/guest', payload: {} });
   expect(res.statusCode).toBe(201);
   const auth = AuthResponseSchema.parse(JSON.parse(res.body) as unknown);
+  await app.context.db.client.execute({
+    sql: 'UPDATE players SET level = 15 WHERE id = ?',
+    args: [auth.playerId],
+  });
   return {
     token: auth.token,
     playerId: auth.playerId,

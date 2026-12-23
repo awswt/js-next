@@ -1,8 +1,11 @@
 import { create } from 'zustand';
 import { z } from 'zod';
 import {
+  BUILDING_TYPE_LABELS,
   GAMEPLAY_FEATURE_LABELS,
+  getBuildingUnlockLevel,
   getGameplayUnlockLevel,
+  isBuildingUnlocked,
   isGameplayUnlocked,
 } from '@js/shared';
 import type {
@@ -241,6 +244,9 @@ const MODAL_TO_GAMEPLAY_FEATURE: Partial<Record<ModalInput['type'], GameplayFeat
   pvp: 'pvp',
   'artifact-gem': 'artifact-gem',
   'p7-pve-towers': 'p7-pve-towers',
+  'god-list': 'god-list',
+  'world-map': 'world-map',
+  convoy: 'convoy',
   mail: 'mail',
   shop: 'shop',
   wp12: 'treasure-codex',
@@ -263,6 +269,20 @@ export const useUiStore = create<UiState>()((set, get) => ({
     if (entry.type === 'more') {
       set({ gameplayMenuOpen: true, worldChatOpen: false, resourcePopover: null });
       return 'gameplay-menu-drawer';
+    }
+    // Phase 9.6 WP1: 主城建筑硬锁守卫，防止未解锁建筑弹窗被直达打开。
+    if (entry.type === 'building') {
+      const currentLevel = gameplayLevelProvider?.() ?? null;
+      if (currentLevel !== null && !isBuildingUnlocked(entry.buildingType, currentLevel)) {
+        const requiredLevel = getBuildingUnlockLevel(entry.buildingType);
+        const label = BUILDING_TYPE_LABELS[entry.buildingType] ?? entry.buildingType;
+        get().pushToast({
+          tone: 'info',
+          title: `${label}尚未解锁`,
+          message: `需要主公达到 Lv.${requiredLevel}（当前 Lv.${currentLevel}）`,
+        });
+        return '';
+      }
     }
     // Phase 9 WP5a: 前端统一硬锁守卫，防止绕过 HUD/抽屉的直达入口（建筑弹窗、武将殿快捷按钮等）打开未解锁玩法。
     const featureKey = MODAL_TO_GAMEPLAY_FEATURE[entry.type];

@@ -1,15 +1,20 @@
-import { useEffect, useState } from 'react';
-import { Compass, Wrench } from 'lucide-react';
-import { isGameplayUnlocked, type GameplayFeatureKey } from '@js/shared';
+import { useEffect, useMemo, useState } from 'react';
+import { Compass, Lock, Wrench } from 'lucide-react';
+import {
+  getGameplayDrawerStatus,
+  isGameplayUnlocked,
+  type GameplayFeatureKey,
+} from '@js/shared';
 import { phase5Api } from '../../net/phase5-api';
+import { resolvePublicAssetUrl } from '../../net/endpoints';
 import { useAuthStore } from '../../stores/auth-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { FloatingDrawer } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
-import { GameplayIcon } from './GameplayIcon';
-import { resolvePublicAssetUrl } from '../../net/endpoints';
+import { GameplayIcon, type GameplayIconTone } from './GameplayIcon';
 import {
+  computeGameplayDrawerLayout,
   GAMEPLAY_DRAWER_GROUPS,
   GM_MENU_ENTRY,
   WP14A_DRAWER_ENTRIES,
@@ -25,6 +30,16 @@ export interface GameplayMenuDockProps {
   onNavigate?: (modal: GameplayModalType) => void;
   /** 仅用于测试或显式 GM 调试，默认跟随 import.meta.env.DEV */
   showDevGm?: boolean;
+}
+
+interface UpcomingPreviewEntry {
+  modal: GameplayModalType | Wp14aDrawerModalType;
+  title: string;
+  description: string;
+  unlockLevel: number;
+  iconAsset?: string;
+  fallbackIcon: typeof Compass;
+  tone: GameplayIconTone;
 }
 
 const HUD_LABEL_SHADOW =
@@ -66,6 +81,78 @@ export function GameplayMenuDock({
     };
   }, [isAuthenticated, open, socialUnlocked]);
 
+  const {
+    visibleCoreGroups,
+    unlockedWp14aEntries,
+    upcomingPreviews,
+    totalUnlockedCount,
+    layout,
+    drawerSubtitle,
+  } = useMemo(() => {
+    const coreGroups = GAMEPLAY_DRAWER_GROUPS.map((group) => ({
+      ...group,
+      entries: group.entries.filter((entry) =>
+        isGameplayUnlocked(entry.modal as GameplayFeatureKey, playerLevel),
+      ),
+    })).filter((group) => group.entries.length > 0);
+
+    const wp14aUnlocked = WP14A_DRAWER_ENTRIES.filter((entry) =>
+      isGameplayUnlocked(entry.modal, playerLevel),
+    );
+
+    const previews: UpcomingPreviewEntry[] = [];
+    for (const group of GAMEPLAY_DRAWER_GROUPS) {
+      for (const entry of group.entries) {
+        if (getGameplayDrawerStatus(entry.modal as GameplayFeatureKey, playerLevel) === 'preview') {
+          previews.push({
+            modal: entry.modal,
+            title: entry.title,
+            description: entry.description,
+            unlockLevel: entry.unlockLevel,
+            iconAsset: entry.iconAsset,
+            fallbackIcon: entry.fallbackIcon,
+            tone: entry.tone,
+          });
+        }
+      }
+    }
+    for (const entry of WP14A_DRAWER_ENTRIES) {
+      if (getGameplayDrawerStatus(entry.modal, playerLevel) === 'preview') {
+        previews.push({
+          modal: entry.modal,
+          title: entry.title,
+          description: entry.description,
+          unlockLevel: entry.unlockLevel,
+          fallbackIcon: entry.fallbackIcon,
+          tone: entry.tone,
+        });
+      }
+    }
+    previews.sort((a, b) => a.unlockLevel - b.unlockLevel);
+
+    const unlockedTotal =
+      coreGroups.reduce((sum, group) => sum + group.entries.length, 0) + wp14aUnlocked.length;
+
+    const subtitleParts = coreGroups.map((group) => group.label);
+    if (wp14aUnlocked.length > 0) {
+      subtitleParts.push('终局');
+    }
+
+    return {
+      visibleCoreGroups: coreGroups,
+      unlockedWp14aEntries: wp14aUnlocked,
+      upcomingPreviews: previews.slice(0, 2),
+      totalUnlockedCount: unlockedTotal,
+      layout: computeGameplayDrawerLayout(unlockedTotal),
+      drawerSubtitle: subtitleParts.length > 0 ? subtitleParts.join(' · ') : '即将解锁新玩法',
+    };
+  }, [playerLevel]);
+
+  // Phase 9.6 WP2: Lv.1-3 尚无任何已开放抽屉玩法时隐藏右侧「玩法」按钮，避免点开空抽屉
+  if (totalUnlockedCount === 0 && !open && !showDevGm) {
+    return null;
+  }
+
   const changeOpen = (nextOpen: boolean) => {
     setStoreOpen(nextOpen);
     onOpenChange?.(nextOpen);
@@ -88,6 +175,9 @@ export function GameplayMenuDock({
   };
 
   const handleWp14aClick = (modal: Wp14aDrawerModalType) => {
+    if (!isGameplayUnlocked(modal, playerLevel)) {
+      return;
+    }
     changeOpen(false);
     useUiStore.getState().openModal({ type: modal });
   };
@@ -116,6 +206,7 @@ export function GameplayMenuDock({
         aria-haspopup="dialog"
         aria-label={open ? '收起玩法入口' : '展开玩法入口'}
         data-testid="gameplay-menu-toggle"
+        data-guide-target="gameplay-menu-toggle"
         className={`pointer-events-auto relative flex h-[56px] w-[48px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-full bg-transparent p-0.5 active:opacity-75 motion-reduce:active:opacity-100 ${FOCUS_RING}`}
       >
         <span
@@ -144,14 +235,14 @@ export function GameplayMenuDock({
         open={open}
         side="right"
         title="仙城玩法"
-        subtitle="历练 · 竞技 · 社交"
-        width={620}
+        subtitle={drawerSubtitle}
+        width={layout.width}
         bodyClassName="px-4 py-3"
         footer={devFooter}
         onClose={() => changeOpen(false)}
       >
         <div className="space-y-4">
-          {GAMEPLAY_DRAWER_GROUPS.map((group) => (
+          {visibleCoreGroups.map((group) => (
             <section
               key={group.key}
               data-testid={`gameplay-group-${group.key}`}
@@ -167,49 +258,31 @@ export function GameplayMenuDock({
                 <span className="text-[12px] text-mist-400">{group.description}</span>
               </div>
 
-              <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+              <div className={`grid ${layout.gridColsClass} gap-3`}>
                 {group.entries.map((entry) => {
-                  const locked = !isGameplayUnlocked(entry.modal as GameplayFeatureKey, playerLevel);
-                  const badgeCount = entry.modal === 'social' && !locked ? claimableCount : 0;
+                  const badgeCount = entry.modal === 'social' ? claimableCount : 0;
                   return (
                     <button
                       key={entry.modal}
                       type="button"
-                      disabled={locked}
-                      aria-disabled={locked || undefined}
-                      title={
-                        locked
-                          ? `${entry.title}（需主公 Lv.${entry.unlockLevel} 解锁）`
-                          : `${entry.title}：${entry.description}`
-                      }
-                      aria-label={
-                        locked
-                          ? `${entry.title}，需主公 Lv.${entry.unlockLevel} 解锁`
-                          : `${entry.title}，${entry.description}`
-                      }
+                      title={`${entry.title}：${entry.description}`}
+                      aria-label={`${entry.title}，${entry.description}`}
                       data-testid={`more-entry-${entry.modal}`}
+                      data-guide-target={`more-entry-${entry.modal}`}
                       onClick={() => handleEntryClick(entry.modal)}
-                      className={`group flex min-h-[96px] min-w-[64px] flex-col items-center justify-start gap-1.5 rounded-2xl p-1.5 text-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                        locked
-                          ? 'cursor-not-allowed opacity-80'
-                          : 'hover:-translate-y-0.5 active:scale-[0.96] motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100'
-                      } ${FOCUS_RING}`}
+                      className={`group flex min-h-[96px] min-w-[64px] flex-col items-center justify-start gap-1.5 rounded-2xl p-1.5 text-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-[0.96] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 ${FOCUS_RING}`}
                     >
                       <GameplayIcon
                         asset={entry.iconAsset ? resolvePublicAssetUrl(entry.iconAsset) : undefined}
                         fallbackIcon={entry.fallbackIcon}
                         label={entry.title}
                         size={72}
-                        locked={locked}
-                        unlockLevel={entry.unlockLevel}
                         badgeCount={badgeCount}
                         tone={entry.tone}
-                        className={locked ? '' : 'group-hover:ring-gold-200/70'}
+                        className="group-hover:ring-gold-200/70"
                       />
                       <span
-                        className={`block w-full truncate font-display text-[14px] font-semibold leading-tight ${
-                          locked ? 'text-mist-400' : 'text-mist-100'
-                        } ${HUD_LABEL_SHADOW}`}
+                        className={`block w-full truncate font-display text-[14px] font-semibold leading-tight text-mist-100 ${HUD_LABEL_SHADOW}`}
                       >
                         {entry.title}
                       </span>
@@ -220,46 +293,92 @@ export function GameplayMenuDock({
             </section>
           ))}
 
-          <section
-            data-testid="gameplay-group-wp14a"
-            aria-labelledby="gameplay-group-title-wp14a"
-          >
-            <div className="mb-2 flex items-baseline gap-2 px-1">
-              <h3
-                id="gameplay-group-title-wp14a"
-                className="font-display text-[14px] font-semibold tracking-wider text-gold-200"
-              >
-                封神 · 世界 · 押镖
-              </h3>
-              <span className="text-[12px] text-mist-400">神格 · 十六城 · 完整镖局</span>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              {WP14A_DRAWER_ENTRIES.map((entry) => (
-                <button
-                  key={entry.modal}
-                  type="button"
-                  title={`${entry.title}：${entry.description}`}
-                  aria-label={`${entry.title}，${entry.description}`}
-                  data-testid={`more-entry-${entry.modal}`}
-                  onClick={() => handleWp14aClick(entry.modal)}
-                  className={`group flex min-h-[96px] min-w-[64px] flex-col items-center justify-start gap-1.5 rounded-2xl p-1.5 text-center motion-reduce:transition-none ${FOCUS_RING}`}
+          {unlockedWp14aEntries.length > 0 ? (
+            <section
+              data-testid="gameplay-group-wp14a"
+              aria-labelledby="gameplay-group-title-wp14a"
+            >
+              <div className="mb-2 flex items-baseline gap-2 px-1">
+                <h3
+                  id="gameplay-group-title-wp14a"
+                  className="font-display text-[14px] font-semibold tracking-wider text-gold-200"
                 >
-                  <GameplayIcon
-                    fallbackIcon={entry.fallbackIcon}
-                    label={entry.title}
-                    size={72}
-                    tone={entry.tone}
-                    className="group-hover:ring-gold-200/70"
-                  />
-                  <span
-                    className={`block w-full truncate font-display text-[14px] font-semibold leading-tight text-mist-100 ${HUD_LABEL_SHADOW}`}
+                  封神 · 世界 · 押镖
+                </h3>
+                <span className="text-[12px] text-mist-400">神格 · 十六城 · 完整镖局</span>
+              </div>
+              <div className={`grid ${layout.gridColsClass} gap-3`}>
+                {unlockedWp14aEntries.map((entry) => (
+                  <button
+                    key={entry.modal}
+                    type="button"
+                    title={`${entry.title}：${entry.description}`}
+                    aria-label={`${entry.title}，${entry.description}`}
+                    data-testid={`more-entry-${entry.modal}`}
+                    data-guide-target={`more-entry-${entry.modal}`}
+                    onClick={() => handleWp14aClick(entry.modal)}
+                    className={`group flex min-h-[96px] min-w-[64px] flex-col items-center justify-start gap-1.5 rounded-2xl p-1.5 text-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-[0.96] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 ${FOCUS_RING}`}
                   >
-                    {entry.title}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
+                    <GameplayIcon
+                      fallbackIcon={entry.fallbackIcon}
+                      label={entry.title}
+                      size={72}
+                      tone={entry.tone}
+                      className="group-hover:ring-gold-200/70"
+                    />
+                    <span
+                      className={`block w-full truncate font-display text-[14px] font-semibold leading-tight text-mist-100 ${HUD_LABEL_SHADOW}`}
+                    >
+                      {entry.title}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {upcomingPreviews.length > 0 ? (
+            <section
+              data-testid="gameplay-upcoming-preview"
+              aria-labelledby="gameplay-upcoming-title"
+              className="rounded-xl border border-gold-300/20 bg-ink-900/55 px-3 py-2.5"
+            >
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3
+                  id="gameplay-upcoming-title"
+                  className="inline-flex items-center gap-1.5 font-display text-[13px] font-semibold tracking-wider text-mist-300"
+                >
+                  <Lock size={13} aria-hidden="true" className="text-gold-300/80" />
+                  <span>即将开启</span>
+                </h3>
+                <span className="text-[11px] text-mist-400">随主公升级逐步开放</span>
+              </div>
+              <div className="space-y-1.5">
+                {upcomingPreviews.map((entry) => (
+                  <button
+                    key={entry.modal}
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    data-testid={`preview-entry-${entry.modal}`}
+                    title={`${entry.title}（需主公 Lv.${entry.unlockLevel} 解锁）`}
+                    aria-label={`${entry.title}，需主公 Lv.${entry.unlockLevel} 解锁`}
+                    className="flex w-full cursor-not-allowed items-center justify-between gap-2 rounded-lg border border-white/8 bg-ink-950/50 px-2.5 py-2 text-left opacity-80"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-display text-[13px] font-semibold text-mist-200">
+                        {entry.title}
+                      </div>
+                      <div className="truncate text-[11px] text-mist-400">{entry.description}</div>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-gold-300/30 bg-gold-500/12 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-gold-200">
+                      Lv.{entry.unlockLevel} 解锁
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
       </FloatingDrawer>
     </div>
