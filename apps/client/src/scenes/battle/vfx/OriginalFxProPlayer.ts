@@ -574,11 +574,16 @@ export class OriginalFxProPlayer {
     }
   }
 
-  public dispose(): void {
-    this.disposed = true;
+  /** 清空当前所有活跃特效实例（切换新战报/再战时调用），保持播放器可继续复用。 */
+  public clearActive(): void {
     for (const inst of this.active) {
       this.cleanupInstance(inst);
     }
     this.active.length = 0;
+  }
+
+  public dispose(): void {
+    this.disposed = true;
+    this.clearActive();
   }
 }

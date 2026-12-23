@@ -144,8 +144,8 @@ export function CapitalScene({ onReady, paused = false }: CapitalSceneProps) {
         <PostEffects key={quality} quality={quality} />
       </Canvas>
 
-      {/* DOM 气泡层（名称/倒计时/收菜/事件按钮）：与 HUD 同处主 React 根，由 BubbleProjector 每帧直写 transform */}
-      <WorldBubbleLayer buildings={buildings} events={activeEvents} />
+      {/* DOM 气泡层（名称/倒计时/收菜/事件按钮）：暂停/切战斗时卸载，避免内联 visibility/pointer-events 穿透与后台倒计时重渲染 */}
+      {!paused ? <WorldBubbleLayer buildings={buildings} events={activeEvents} /> : null}
     </div>
   );
 }

@@ -194,6 +194,14 @@ export class OriginalParticlePulsePlayer {
     }
   }
 
+  /** 清空当前所有活跃脉冲实例（切换新战报/再战时调用），保持对象池可复用。 */
+  public clearActive(): void {
+    for (const slot of this.pool) {
+      slot.mesh.visible = false;
+      slot.age = slot.duration;
+    }
+  }
+
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;

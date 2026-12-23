@@ -61,6 +61,8 @@ export interface BattleVfxLayerProps {
   clockRef: MutableRefObject<PlaybackClockState>;
   templateByUnitId: Record<string, string>;
   traumaRef: MutableRefObject<number>;
+  /** 切换新战报（再战/下一关）时触发活跃特效与对象池清零。 */
+  resetKey?: unknown;
 }
 
 const SLASH_POOL = 6;
@@ -172,6 +174,7 @@ export function BattleVfxLayer({
   clockRef,
   templateByUnitId,
   traumaRef,
+  resetKey,
 }: BattleVfxLayerProps) {
   const kit = useMemo(() => {
     let quarksMatRef: MeshBasicMaterial | null = null;
@@ -460,6 +463,57 @@ export function BattleVfxLayer({
       proFxPlayer.dispose();
     };
   }, [proFxPlayer]);
+
+  // 切换新战报（再战/下一关）时清空上一场残留的所有特效池与飘字，避免带入新战场开局。
+  useEffect(() => {
+    lastTokenRef.current = -1;
+    stageStateRef.current.vortex.active = false;
+    stageStateRef.current.sigil.active = false;
+    stageStateRef.current.dome.active = false;
+    if (vortexRef.current) vortexRef.current.visible = false;
+    if (sigilRef.current) sigilRef.current.visible = false;
+    if (domeRef.current) domeRef.current.visible = false;
+    for (let i = 0; i < slashSlotsRef.current.length; i += 1) {
+      slashSlotsRef.current[i]!.active = false;
+      const m = slashRefs.current[i];
+      if (m) m.visible = false;
+    }
+    for (let i = 0; i < beamSlotsRef.current.length; i += 1) {
+      beamSlotsRef.current[i]!.active = false;
+      const core = beamCoreRefs.current[i];
+      const helix = beamHelixRefs.current[i];
+      if (core) core.visible = false;
+      if (helix) helix.visible = false;
+    }
+    for (let i = 0; i < pillarSlotsRef.current.length; i += 1) {
+      pillarSlotsRef.current[i]!.active = false;
+      const p = pillarRefs.current[i];
+      if (p) p.visible = false;
+    }
+    for (let i = 0; i < lightningSlotsRef.current.length; i += 1) {
+      lightningSlotsRef.current[i]!.active = false;
+      const strip = kit.lightnings[i];
+      if (strip) strip.mesh.visible = false;
+    }
+    for (const s of shardSlotsRef.current) s.active = false;
+    const shardMesh = shardMeshRef.current;
+    if (shardMesh) {
+      dummy.position.set(0, -100, 0);
+      dummy.scale.setScalar(0.0001);
+      dummy.updateMatrix();
+      for (let i = 0; i < SHARD_POOL; i += 1) {
+        shardMesh.setMatrixAt(i, dummy.matrix);
+      }
+      shardMesh.instanceMatrix.needsUpdate = true;
+    }
+    for (let i = 0; i < calloutSlotsRef.current.length; i += 1) {
+      calloutSlotsRef.current[i]!.active = false;
+      const sp = calloutSpritesRef.current[i];
+      if (sp) sp.visible = false;
+    }
+    proFxPlayer.clearActive();
+    kit.pulsePlayer.clearActive();
+  }, [resetKey, proFxPlayer, kit, dummy]);
 
   // 仅按本场参战武将限流预热所需特效 GLB，复用模块级缓存避免开场卡顿。
   useEffect(() => {

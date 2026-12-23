@@ -123,20 +123,23 @@ describe('双轨资产注册表', () => {
     const cachedTemplate = new Mesh(sharedGeo, sharedMat);
     markSharedAsset(cachedTemplate);
 
-    // 模拟克隆实例复用共享几何体与贴图，但替换了每实例 ShaderMaterial
+    // 模拟克隆实例复用共享几何体与贴图，既有替换的 ShaderMaterial，也有从共享材质 clone 出的实例材质
     const instanceShader = new ShaderMaterial({ uniforms: { uMap: { value: sharedTex } } });
-    const clonedMesh = new Mesh(sharedGeo, instanceShader);
+    const clonedMat = sharedMat.clone();
+    const clonedMesh = new Mesh(sharedGeo, [instanceShader, clonedMat]);
 
     const sharedGeoSpy = vi.spyOn(sharedGeo, 'dispose');
     const sharedTexSpy = vi.spyOn(sharedTex, 'dispose');
     const sharedMatSpy = vi.spyOn(sharedMat, 'dispose');
     const instanceShaderSpy = vi.spyOn(instanceShader, 'dispose');
+    const clonedMatSpy = vi.spyOn(clonedMat, 'dispose');
 
     disposeObject3D(clonedMesh);
     expect(sharedGeoSpy).not.toHaveBeenCalled();
     expect(sharedTexSpy).not.toHaveBeenCalled();
     expect(sharedMatSpy).not.toHaveBeenCalled();
     expect(instanceShaderSpy).toHaveBeenCalledOnce();
+    expect(clonedMatSpy).toHaveBeenCalledOnce();
   });
 });
 

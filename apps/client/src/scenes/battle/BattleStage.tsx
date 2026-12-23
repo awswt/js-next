@@ -62,6 +62,18 @@ const BATTLE_PAN_LIMIT_Z = 5.5;
 
 let battleCameraResetCount = 0;
 
+const reportGenerationMap = new WeakMap<BattleReport, number>();
+let nextReportGeneration = 1;
+
+function getReportGeneration(report: BattleReport): number {
+  let gen = reportGenerationMap.get(report);
+  if (gen === undefined) {
+    gen = nextReportGeneration++;
+    reportGenerationMap.set(report, gen);
+  }
+  return gen;
+}
+
 /** 供战斗 HUD 一键平滑重置战场视角（零 React 重渲染）。 */
 export function requestBattleCameraReset(): void {
   battleCameraResetCount += 1;
@@ -555,6 +567,10 @@ export function BattleStage({
   const traumaRef = useRef(0);
 
   useEffect(() => {
+    traumaRef.current = 0;
+  }, [report]);
+
+  useEffect(() => {
     clockRef.current.actionIndex = actionIndex;
     clockRef.current.triggerToken += 1;
     clockRef.current.age = 0;
@@ -629,6 +645,8 @@ export function BattleStage({
     };
   }, []);
 
+  const reportGeneration = getReportGeneration(report);
+
   return (
     <div
       className="absolute inset-0 overflow-hidden"
@@ -679,7 +697,7 @@ export function BattleStage({
             const isTargeted = targetedIdSet.has(unit.id);
             return (
               <BattleUnitNode
-                key={unit.id}
+                key={`${reportGeneration}:${unit.id}`}
                 unit={unit}
                 templateId={templateId}
                 geometries={sharedGeometries}
@@ -700,6 +718,7 @@ export function BattleStage({
             clockRef={clockRef}
             templateByUnitId={templateByUnitId}
             traumaRef={traumaRef}
+            resetKey={report}
           />
         </VfxIsolationBoundary>
 

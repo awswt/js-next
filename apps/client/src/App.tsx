@@ -62,6 +62,7 @@ export function App({ sharedVersion }: AppProps) {
   const socketRef = useRef<GameSocket | null>(null);
   const wasAuthenticatedRef = useRef(isAuthenticated);
   const activeScene = useUiStore((state) => state.activeScene);
+  const quality = useUiStore((state) => state.quality);
   const hasBattleSession = useCampaignStore((state) => state.session !== null);
   const hasSpectateSession = useSpectateStore((state) => state.session !== null);
 
@@ -187,7 +188,9 @@ export function App({ sharedVersion }: AppProps) {
     let cancelled = false;
     const warm = () => {
       if (!cancelled) {
-        void import('./ui/overlays/BattleOverlay');
+        void import('./ui/overlays/BattleOverlay').catch(() => {
+          // 弱网/离线时静默忽略预热失败，真正进入战斗时再由 Suspense/ErrorBoundary 处理
+        });
       }
     };
     const win = window as Window & {
@@ -209,6 +212,8 @@ export function App({ sharedVersion }: AppProps) {
   }, [sceneReady, assetsReady]);
 
   const isCapitalVisible = activeScene === 'capital' && !hasSpectateSession;
+  // 省电画质下切战斗卸载主城以控制显存峰值，其余画质保活主城实现回城零重建。
+  const keepCapitalMounted = isCapitalVisible || quality !== 'saver';
 
   return (
     <main
@@ -224,15 +229,17 @@ export function App({ sharedVersion }: AppProps) {
         aria-hidden={!isCapitalVisible}
       >
         <SceneErrorBoundary onReset={handleSceneReset} onError={() => setSceneReady(true)}>
-          <div className="h-full w-full">
-            <CapitalScene paused={!isCapitalVisible} onReady={() => setSceneReady(true)} />
-          </div>
+          {keepCapitalMounted ? (
+            <div className="h-full w-full">
+              <CapitalScene paused={!isCapitalVisible} onReady={() => setSceneReady(true)} />
+            </div>
+          ) : null}
         </SceneErrorBoundary>
       </div>
 
       {activeScene === 'capital' ? <HudRoot /> : null}
       <ModalHost />
-      {activeScene === 'battle' && hasBattleSession ? (
+      {activeScene === 'battle' && hasBattleSession && !hasSpectateSession ? (
         <div className="fixed inset-0 z-50">
           {/* 战斗舞台是独立 Canvas：与主城一样用 SceneErrorBoundary 兜底渲染异常与 webglcontextlost */}
           <SceneErrorBoundary variant="battle">

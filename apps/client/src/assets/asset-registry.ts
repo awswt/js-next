@@ -198,38 +198,39 @@ const TEXTURE_DISPOSE_KEYS: readonly string[] = [
   'anisotropyMap',
 ];
 
-const SHARED_ASSET_USERDATA_KEY = '__jsSharedAsset';
+const sharedAssets = new WeakSet<BufferGeometry | Material | Texture>();
 
-function isSharedAsset(obj: { userData?: Record<string, unknown> } | null | undefined): boolean {
-  return Boolean(obj?.userData?.[SHARED_ASSET_USERDATA_KEY]);
+function isSharedAsset(obj: BufferGeometry | Material | Texture | null | undefined): boolean {
+  return obj != null && sharedAssets.has(obj);
 }
 
 /**
  * 标记模块级共享缓存的几何体、材质与贴图（如 HeroGlbCache、OriginalFxProPlayer）：
  * 场景卸载调用 disposeObject3D 时将跳过这些共享 GPU 资源，避免下一次进战场重复上传或材质损坏。
+ * 使用 WeakSet 按对象引用标识，避免写入 userData 后被 Material.clone() / Geometry.clone() 静默继承。
  */
 export function markSharedAsset(root: Object3D): void {
   root.traverse((object) => {
     if (object instanceof Mesh || object instanceof Line || object instanceof Points) {
       if (object.geometry instanceof BufferGeometry) {
-        object.geometry.userData[SHARED_ASSET_USERDATA_KEY] = true;
+        sharedAssets.add(object.geometry);
       }
       const list = Array.isArray(object.material) ? object.material : [object.material];
       for (const material of list) {
         if (!(material instanceof Material)) continue;
-        material.userData[SHARED_ASSET_USERDATA_KEY] = true;
+        sharedAssets.add(material);
         const record = material as unknown as Record<string, unknown>;
         for (const key of TEXTURE_DISPOSE_KEYS) {
           const value = record[key];
           if (value instanceof Texture) {
-            value.userData[SHARED_ASSET_USERDATA_KEY] = true;
+            sharedAssets.add(value);
           }
         }
         if (material instanceof ShaderMaterial) {
           for (const uniform of Object.values(material.uniforms)) {
             const value: unknown = uniform.value;
             if (value instanceof Texture) {
-              value.userData[SHARED_ASSET_USERDATA_KEY] = true;
+              sharedAssets.add(value);
             }
           }
         }
