@@ -71,21 +71,180 @@ const TREASURE_KIND_TO_REWARD: Readonly<Record<string, Reward['type']>> = Object
   friend_point: 'FRIENDSHIP',
 });
 
-const AWARD_KIND_TO_REWARD: Readonly<Record<string, Reward['type']>> = Object.freeze({
-  灵气: 'SPIRIT',
-  体力: 'STAMINA',
-  钱币: 'COPPER',
-  历练: 'PLAYER_EXP',
+export type OriginalTreasureRewardSpec =
+  | {
+      readonly type: 'COPPER' | 'GOLD' | 'SPIRIT' | 'STAMINA' | 'FRIENDSHIP' | 'PLAYER_EXP';
+    }
+  | { readonly type: 'CURRENCY'; readonly currencyId: string; readonly currencyLabel: string }
+  | { readonly type: 'PROGRESS'; readonly currencyId: string; readonly currencyLabel: string }
+  | { readonly type: 'ITEM'; readonly itemId: string; readonly label: string };
+
+const WALLET = (type: Exclude<OriginalTreasureRewardSpec['type'], 'CURRENCY' | 'PROGRESS' | 'ITEM'>) => ({ type });
+const CURRENCY = (currencyId: string, currencyLabel: string) => ({
+  type: 'CURRENCY' as const,
+  currencyId,
+  currencyLabel,
+});
+const PROGRESS = (currencyId: string, currencyLabel: string) => ({
+  type: 'PROGRESS' as const,
+  currencyId,
+  currencyLabel,
+});
+const ITEM = (itemId: string, label: string) => ({ type: 'ITEM' as const, itemId, label });
+
+/**
+ * 原版 `treasure_types`（1..99）与本项目已引用的扩展资源号（102..198）的完整可落库映射。
+ * - 基础资源落现有钱包；
+ * - 扩展资源落 `wp7_player_currencies`（战魂/圣魂由 applyRewards 路由到主角货币表）；
+ * - 音效之外的实体道具只指向 items.json 内真实存在且可堆叠的道具。
+ * 新表若引用未登记资源号，构建阶段由审计脚本与单测直接失败，禁止静默丢弃。
+ */
+export const ORIGINAL_TREASURE_REWARD_SPECS: Readonly<Record<number, OriginalTreasureRewardSpec>> = Object.freeze({
+  1: CURRENCY('skill', '技能'),
+  2: CURRENCY('speciality', '特技'),
+  3: CURRENCY('equipment', '装备'),
+  4: WALLET('COPPER'),
+  5: WALLET('SPIRIT'),
+  6: CURRENCY('practice', '战魂'),
+  7: WALLET('GOLD'),
+  8: WALLET('PLAYER_EXP'),
+  9: ITEM('item_consumable_spirit_food', '灵兽仙果'),
+  10: ITEM('item_mat_enhance_stone', '强化石'),
+  11: WALLET('STAMINA'),
+  12: CURRENCY('energy', '活力'),
+  13: CURRENCY('relic', '文物古籍'),
+  14: CURRENCY('jewel', '珠宝'),
+  15: CURRENCY('jade', '火玉'),
+  16: CURRENCY('iron', '铁'),
+  17: CURRENCY('glass', '琉璃'),
+  18: CURRENCY('reputation', '声望'),
+  19: CURRENCY('nation_reputation', '军衔值'),
+  20: CURRENCY('army_type', '兵种'),
+  21: CURRENCY('nation_contribution', '战功'),
+  22: CURRENCY('reforge', '灵石'),
+  23: CURRENCY('guild_contribution', '同盟贡献'),
+  24: CURRENCY('weapon_material', '武器矿石'),
+  25: CURRENCY('weapon_soul', '武器木'),
+  26: CURRENCY('weapon_gem', '武器宝石'),
+  27: CURRENCY('armor_material', '盔甲矿石'),
+  28: CURRENCY('armor_soul', '盔甲木'),
+  29: CURRENCY('armor_gem', '盔甲宝石'),
+  30: CURRENCY('stone', '铭石'),
+  31: CURRENCY('food_demand', '食物民需'),
+  32: CURRENCY('goods_demand', '日用品民需'),
+  33: CURRENCY('magic_demand', '魔法物品民需'),
+  34: CURRENCY('stone_demand', '铭石民需'),
+  35: CURRENCY('guild_exp', '同盟经验'),
+  36: CURRENCY('artifact', '法宝'),
+  37: CURRENCY('enchant_pick', '银采石镐'),
+  38: CURRENCY('soul_blue', '蓝魂'),
+  39: CURRENCY('soul_purple', '紫魂'),
+  40: CURRENCY('soul_orange', '橙魂'),
+  41: CURRENCY('soul_red', '红魂'),
+  42: CURRENCY('gem', '宝石'),
+  43: CURRENCY('amulet', '护符'),
+  44: CURRENCY('formation_slots', '出阵人数'),
+  45: CURRENCY('gem_shard', '宝石碎片'),
+  46: CURRENCY('gem_essence', '宝石精华'),
+  47: CURRENCY('skill_point', '技能点'),
+  48: CURRENCY('fruit1', '虬龙珠'),
+  49: CURRENCY('fruit2', '蛟龙珠'),
+  50: CURRENCY('fruit3', '青龙珠'),
+  51: CURRENCY('fruit4', '黑龙珠'),
+  52: CURRENCY('fruit5', '黄龙珠'),
+  53: CURRENCY('spirit_skill', '灵兽技能'),
+  54: CURRENCY('special_gem', '特殊宝石'),
+  55: CURRENCY('spirit_skill_money', '灵兽技能碎片'),
+  56: CURRENCY('hero_token', '英雄帖'),
+  57: ITEM('item_mat_xuantie', '玄铁'),
+  58: CURRENCY('skytower_stamina', '八卦体力'),
+  59: CURRENCY('nation_resource', '战略资源'),
+  60: CURRENCY('rune', '符石'),
+  61: CURRENCY('diamond', '金钻'),
+  62: CURRENCY('anecdote_hero_times', '英雄挑战次数'),
+  63: CURRENCY('high_stone', '高阶铭石'),
+  64: CURRENCY('building_drawing', '建造图纸'),
+  65: CURRENCY('building_material', '建材'),
+  66: WALLET('FRIENDSHIP'),
+  67: CURRENCY('friend_exp', '友情经验'),
+  68: CURRENCY('honor_point', '荣誉点'),
+  69: CURRENCY('tech_book', '兵书残卷'),
+  70: CURRENCY('assault_score', '征讨积分'),
+  71: CURRENCY('assault_stamina', '征讨体力'),
+  72: CURRENCY('coupon', '抵扣券'),
+  73: CURRENCY('lottery_ticket', '抽奖券'),
+  74: CURRENCY('dragon_soul', '龙灵'),
+  75: CURRENCY('spirit_essence_blue', '蓝色精魄'),
+  76: CURRENCY('spirit_essence_purple', '紫色精魄'),
+  77: CURRENCY('spirit_essence_orange', '橙色精魄'),
+  78: CURRENCY('craft_point', '争霸积分'),
+  79: CURRENCY('craft_bet_point', '争霸竞猜积分'),
+  80: CURRENCY('rescue_token_green', '绿色信物'),
+  81: CURRENCY('rescue_token_blue', '蓝色信物'),
+  82: CURRENCY('rescue_token_purple', '紫色信物'),
+  83: CURRENCY('rescue_token_orange', '橙色信物'),
+  84: CURRENCY('special_amulet', '特殊护符'),
+  85: CURRENCY('random_rune', '随机符石'),
+  86: CURRENCY('laketemple_stamina', '兑泽寺体力'),
+  87: CURRENCY('laketemple_point', '兑泽积分'),
+  88: CURRENCY('amulet_forge_tool', '天工宝具'),
+  89: CURRENCY('spirit_exp', '灵兽经验'),
+  90: CURRENCY('god_list_slot', '封神位'),
+  91: CURRENCY('god_list_element', '神性'),
+  92: CURRENCY('general_public_exp', '将星录经验'),
+  93: CURRENCY('formation_set', '洛书'),
+  94: CURRENCY('divine_soul', '圣魂'),
+  95: CURRENCY('general_card', '将领卡牌'),
+  96: CURRENCY('general_seal', '将印'),
+  97: CURRENCY('avatar', '头像'),
+  98: CURRENCY('card_lottery_ticket', '将令'),
+  99: CURRENCY('ladder_gift', '神赐'),
+  100: CURRENCY('treasure_100', '原版资源 #100'),
+  102: CURRENCY('treasure_102', '原版资源 #102'),
+  104: CURRENCY('treasure_104', '原版资源 #104'),
+  106: CURRENCY('treasure_106', '原版资源 #106'),
+  108: CURRENCY('treasure_108', '原版资源 #108'),
+  110: CURRENCY('treasure_110', '原版资源 #110'),
+  114: CURRENCY('treasure_114', '原版资源 #114'),
+  120: CURRENCY('treasure_120', '原版资源 #120'),
+  122: CURRENCY('event_token', '活动代币'),
+  126: CURRENCY('event_points', '活动积分'),
+  128: CURRENCY('spirit_training_material', '灵兽培养材料'),
+  130: CURRENCY('treasure_130', '原版资源 #130'),
+  132: CURRENCY('treasure_132', '原版资源 #132'),
+  134: CURRENCY('spirit_training_material_advanced', '高阶灵兽材料'),
+  138: CURRENCY('advanced_material', '高级材料'),
+  144: CURRENCY('treasure_144', '原版资源 #144'),
+  146: CURRENCY('login_token', '每日登录信物'),
+  148: CURRENCY('spirit_dragon_soul', '龙灵'),
+  150: CURRENCY('spirit_essence_blue_ascend', '蓝精魄'),
+  152: CURRENCY('spirit_essence_purple_ascend', '紫精魄'),
+  154: CURRENCY('spirit_essence_orange_ascend', '橙精魄'),
+  168: CURRENCY('treasure_168', '原版资源 #168'),
+  176: CURRENCY('treasure_176', '原版资源 #176'),
+  180: CURRENCY('treasure_180', '原版资源 #180'),
+  182: CURRENCY('treasure_182', '原版资源 #182'),
+  184: CURRENCY('treasure_184', '原版资源 #184'),
+  188: CURRENCY('treasure_188', '原版资源 #188'),
+  190: CURRENCY('treasure_190', '原版资源 #190'),
+  196: CURRENCY('treasure_196', '原版资源 #196'),
+  198: CURRENCY('treasure_198', '原版资源 #198'),
+  254: PROGRESS('premium_quest_progress', '精彩活动任务进度'),
+  255: CURRENCY('premium_quest_points', '精彩活动积分'),
+});
+
+const AWARD_KIND_TO_TREASURE: Readonly<Record<string, number>> = Object.freeze({
+  灵气: 5,
+  体力: 11,
+  钱币: 4,
+  历练: 8,
+  强化石: 10,
+  铭石: 30,
 });
 
 /** 按原版 `treasure_types.name` 还原到可入账的 Reward 类型；无法一一对应的返回 null。 */
 export function mapOriginalTreasureKindName(name: string): Reward['type'] | null {
   return TREASURE_KIND_TO_REWARD[name.trim()] ?? null;
-}
-
-/** 按原版中文 `award_kind`（patrol_events）还原 Reward 类型。 */
-export function mapPatrolAwardKind(kind: string): Reward['type'] | null {
-  return AWARD_KIND_TO_REWARD[kind.trim()] ?? null;
 }
 
 export function findTreasureKind(
@@ -95,22 +254,46 @@ export function findTreasureKind(
   return kinds.find((item) => item.id === treasureType) ?? null;
 }
 
+/** 将原版资源号解析为可真实入账的 Reward；未登记编号返回 null，由调用方 fail-loud。 */
+export function resolveOriginalTreasureReward(treasureType: number, amount: number): Reward | null {
+  const safeAmount = Math.floor(Number.isFinite(amount) ? amount : 0);
+  if (safeAmount <= 0) return null;
+  const spec = ORIGINAL_TREASURE_REWARD_SPECS[treasureType];
+  if (!spec) return null;
+  if (spec.type === 'PROGRESS') return null;
+  if (spec.type === 'CURRENCY') {
+    return {
+      type: 'CURRENCY',
+      currencyId: spec.currencyId,
+      currencyLabel: spec.currencyLabel,
+      amount: safeAmount,
+    };
+  }
+  if (spec.type === 'ITEM') return { type: 'ITEM', itemId: spec.itemId, amount: safeAmount };
+  return { type: spec.type, amount: safeAmount };
+}
+
 /**
- * 将原版 `(treasure_type, amount)` 转换为可入账奖励 + 不可入账记录。
- * 不存在的 type 或当前无对应钱包的原版资源（强化石/铭石/魂等）进入 `unmapped`，不伪造入账。
+ * 将原版 `(treasure_type, amount)` 转换为可入账奖励。
+ * 正常 seed 引用的全部资源号必须命中映射；未知编号直接抛错，禁止静默记空账。
  */
 export function grantOriginalTreasure(
   kinds: readonly Wp12TreasureKind[],
   treasureType: number,
   amount: number,
 ): Wp12RewardBundle {
-  const safeAmount = Math.max(0, Math.floor(amount));
-  const kind = findTreasureKind(kinds, treasureType);
-  const name = kind?.name ?? `treasure_${treasureType}`;
-  const rewardType = kind ? mapOriginalTreasureKindName(kind.name) : null;
-  if (safeAmount <= 0) return { rewards: [], unmapped: [] };
-  if (rewardType) return { rewards: [{ type: rewardType, amount: safeAmount }], unmapped: [] };
-  return { rewards: [], unmapped: [{ treasureType, name, amount: safeAmount }] };
+  if (!Number.isFinite(amount) || amount <= 0) return { rewards: [], unmapped: [] };
+  const reward = resolveOriginalTreasureReward(treasureType, amount);
+  if (!reward) {
+    const kind = findTreasureKind(kinds, treasureType);
+    const name = kind?.name ?? `treasure_${treasureType}`;
+    const spec = ORIGINAL_TREASURE_REWARD_SPECS[treasureType];
+    if (spec?.type === 'PROGRESS') {
+      throw new RangeError(`原版资源类型 ${treasureType}（${name}）是只读进度键，禁止作为货币发放`);
+    }
+    throw new RangeError(`原版资源类型 ${treasureType}（${name}）尚未映射，拒绝静默发空奖`);
+  }
+  return { rewards: [reward], unmapped: [] };
 }
 
 /** 合并多组奖励包（同类 Reward 累加；unmapped 按 type+name 合并）。 */
@@ -119,7 +302,12 @@ export function mergeRewardBundles(bundles: readonly Wp12RewardBundle[]): Wp12Re
   const unmapped = new Map<string, Wp12UnmappedReward>();
   for (const bundle of bundles) {
     for (const reward of bundle.rewards) {
-      const key = reward.type === 'ITEM' ? `ITEM:${reward.itemId ?? ''}` : reward.type;
+      const key =
+        reward.type === 'ITEM'
+          ? `ITEM:${reward.itemId ?? ''}`
+          : reward.type === 'CURRENCY'
+            ? `CURRENCY:${reward.currencyId ?? ''}`
+            : reward.type;
       const existing = rewards.get(key);
       if (existing) existing.amount += reward.amount;
       else rewards.set(key, { ...reward });
@@ -592,24 +780,25 @@ export interface Wp12ProductOutcome extends Wp12RewardBundle {
   durationMs: number;
 }
 
-/** building_products 单次产出：只把有真实钱包的产出映射为 Reward，其余落入 unmapped。 */
+/** building_products 单次产出：全部产出映射到真实钱包或背包道具。 */
 export function calcProduceOutcome(product: Wp12BuildingProduct): Wp12ProductOutcome {
   const rewards: Reward[] = [];
-  const unmapped: Wp12UnmappedReward[] = [];
   if ((product.moneyOutput ?? 0) > 0) rewards.push({ type: 'COPPER', amount: product.moneyOutput ?? 0 });
   if ((product.manaOutput ?? 0) > 0) rewards.push({ type: 'SPIRIT', amount: product.manaOutput ?? 0 });
-  if ((product.enchantOutput ?? 0) > 0) {
-    unmapped.push({ treasureType: 10, name: 'enchant_stone', amount: product.enchantOutput ?? 0 });
-  }
-  if ((product.spiritOutput ?? 0) > 0) {
-    unmapped.push({ treasureType: 9, name: 'spirit_food', amount: product.spiritOutput ?? 0 });
-  }
-  if ((product.stoneOutput ?? 0) > 0) {
-    unmapped.push({ treasureType: 30, name: 'stone', amount: product.stoneOutput ?? 0 });
+  const outputs: Array<[number, number | undefined]> = [
+    [10, product.enchantOutput],
+    [9, product.spiritOutput],
+    [30, product.stoneOutput],
+  ];
+  for (const [treasureType, amount] of outputs) {
+    if ((amount ?? 0) <= 0) continue;
+    const reward = resolveOriginalTreasureReward(treasureType, amount ?? 0);
+    if (!reward) throw new RangeError(`建筑产出资源 ${treasureType} 尚未映射`);
+    rewards.push(reward);
   }
   return {
     rewards,
-    unmapped,
+    unmapped: [],
     manaCost: Math.max(0, product.manaConsume ?? 0),
     durationMs: Math.max(0, product.time) * 1000,
   };
@@ -758,13 +947,13 @@ export function calcPatrolReward(
   const awardKind = choice === 1 ? event.awardKind1 : event.awardKind2;
   const formula = choice === 1 ? event.awardFormula1 : event.awardFormula2;
   const amount = evaluateWp12Formula(formula, level);
-  const rewardType = mapPatrolAwardKind(awardKind);
-  const bundle: Wp12RewardBundle =
-    rewardType && amount > 0
-      ? { rewards: [{ type: rewardType, amount }], unmapped: [] }
-      : amount > 0
-        ? { rewards: [], unmapped: [{ treasureType: 0, name: awardKind, amount }] }
-        : { rewards: [], unmapped: [] };
+  let bundle: Wp12RewardBundle = { rewards: [], unmapped: [] };
+  if (amount > 0) {
+    const treasureType = AWARD_KIND_TO_TREASURE[awardKind.trim()];
+    const reward = treasureType === undefined ? null : resolveOriginalTreasureReward(treasureType, amount);
+    if (!reward) throw new RangeError(`巡查奖励类型 "${awardKind}" 尚未映射，拒绝静默发空奖`);
+    bundle = { rewards: [reward], unmapped: [] };
+  }
   return { awardKind, formula, amount, bundle };
 }
 
@@ -834,7 +1023,9 @@ function specialCardBundle(kind: Wp12FlipKind, value: number): Wp12RewardBundle 
   if (value <= 0) return { rewards: [], unmapped: [] };
   if (kind === 'mana') return { rewards: [{ type: 'SPIRIT', amount: value }], unmapped: [] };
   if (kind === 'money') return { rewards: [{ type: 'COPPER', amount: value }], unmapped: [] };
-  return { rewards: [], unmapped: [{ treasureType: 10, name: 'enchant_stone', amount: value }] };
+  const reward = resolveOriginalTreasureReward(10, value);
+  if (!reward) throw new RangeError('翻牌强化石奖励尚未映射');
+  return { rewards: [reward], unmapped: [] };
 }
 
 /* -------------------------------------------------------------------------- */

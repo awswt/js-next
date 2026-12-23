@@ -12,7 +12,7 @@ import { readServerEnv } from '../lib/env.js';
 import { createOptionalRedis, normalizeRedisUrl } from '../lib/redis.js';
 
 const BASE_ENV: NodeJS.ProcessEnv = { JWT_SECRET: 'deploy-test-secret-0123456789abcdef' };
-const ENV_KEYS = ['ENABLE_GM', 'REDIS_URL'] as const;
+const ENV_KEYS = ['ENABLE_GM', 'PAYMENT_CHANNELS_ENABLED', 'REDIS_URL'] as const;
 const savedEnv: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>> = {};
 for (const key of ENV_KEYS) savedEnv[key] = process.env[key];
 
@@ -53,6 +53,20 @@ describe('readServerEnv：ENABLE_GM 严格解析', () => {
 
   it("仅严格等于 'true' 时开启", () => {
     expect(readServerEnv({ ...BASE_ENV, ENABLE_GM: 'true' }).enableGm).toBe(true);
+  });
+});
+
+describe('readServerEnv：PAYMENT_CHANNELS_ENABLED fail-closed 解析', () => {
+  it('缺失或非法值默认 false', () => {
+    expect(readServerEnv({ ...BASE_ENV }).paymentChannelsEnabled).toBe(false);
+    for (const raw of ['false', 'FALSE', 'TRUE', 'True', 'yes', 'on', ' true ', 'true ', ' true', '']) {
+      expect(readServerEnv({ ...BASE_ENV, PAYMENT_CHANNELS_ENABLED: raw }).paymentChannelsEnabled).toBe(false);
+    }
+  });
+
+  it("仅 'true' / '1' 开启", () => {
+    expect(readServerEnv({ ...BASE_ENV, PAYMENT_CHANNELS_ENABLED: 'true' }).paymentChannelsEnabled).toBe(true);
+    expect(readServerEnv({ ...BASE_ENV, PAYMENT_CHANNELS_ENABLED: '1' }).paymentChannelsEnabled).toBe(true);
   });
 });
 

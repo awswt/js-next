@@ -112,13 +112,17 @@ export function StageShell({
         )}
 
         {resources ? (
-          <div className="hidden min-w-0 max-w-[34vw] shrink items-center justify-end overflow-x-auto scrollbar-none sm:flex">
+          <div
+            className={`hidden min-w-0 max-w-[34vw] shrink items-center justify-end overflow-x-auto scrollbar-none ${
+              tabs && tabs.length > 0 ? 'lg:flex' : 'sm:flex'
+            }`}
+          >
             {resources}
           </div>
         ) : null}
 
         {actions ? (
-          <div className="flex min-w-0 shrink-0 items-center justify-end gap-1 overflow-x-auto scrollbar-none">
+          <div className="flex min-w-0 max-w-[48%] shrink items-center justify-end gap-1 overflow-x-auto scrollbar-none">
             {actions}
           </div>
         ) : null}

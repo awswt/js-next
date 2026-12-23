@@ -76,18 +76,16 @@ const BTN_GHOST =
   'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-mist-300/25 bg-white/5 px-3 text-[13px] font-medium text-mist-100 transition-[background-color,border-color] duration-150 hover:border-gold-300/50 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none';
 const CHIP = 'inline-flex items-center gap-1 rounded-full border border-gold-300/25 bg-ink-950/50 px-2.5 py-1 text-[12px] text-mist-200';
 
-function RewardLine({ rewards, unmapped }: { rewards: readonly Reward[]; unmapped: readonly { name: string; amount: number }[] }) {
-  if (rewards.length === 0 && unmapped.length === 0) return null;
+function RewardLine({ rewards }: { rewards: readonly Reward[] }) {
+  if (rewards.length === 0) return null;
   return (
     <div className="mt-1.5 flex flex-wrap gap-1.5 text-[12px] text-gold-200">
       {rewards.map((reward) => (
-        <span key={`${reward.type}:${reward.itemId ?? ''}`} className={CHIP}>
-          {REWARD_TYPE_LABELS[reward.type]} +{formatNumber(reward.amount)}
-        </span>
-      ))}
-      {unmapped.map((item) => (
-        <span key={item.name} className={`${CHIP} text-mist-500`} title="原版资源类型暂未开放对应钱包，仅记录不发奖">
-          {item.name} ×{formatNumber(item.amount)}（未开放钱包）
+        <span key={`${reward.type}:${reward.itemId ?? reward.currencyId ?? ''}`} className={CHIP}>
+          {reward.type === 'CURRENCY'
+            ? (reward.currencyLabel ?? REWARD_TYPE_LABELS.CURRENCY)
+            : REWARD_TYPE_LABELS[reward.type]}{' '}
+          +{formatNumber(reward.amount)}
         </span>
       ))}
     </div>
@@ -119,12 +117,8 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
   const toast = (tone: 'success' | 'error' | 'info' | 'reward', title: string, message?: string) => {
     useUiStore.getState().pushToast(message ? { tone, title, message } : { tone, title });
   };
-  const describeBundle = (rewards: readonly Reward[], unmapped: readonly { name: string; amount: number }[]) => {
-    const parts: string[] = [];
-    if (rewards.length > 0) parts.push(formatRewards(rewards));
-    if (unmapped.length > 0) parts.push(`未开放钱包：${unmapped.map((u) => `${u.name}×${u.amount}`).join('、')}`);
-    return parts.join('；');
-  };
+  const describeBundle = (rewards: readonly Reward[]) =>
+    rewards.length > 0 ? formatRewards(rewards) : '';
 
   const run = async (key: string, fn: () => Promise<void>) => {
     if (busy) return;
@@ -206,7 +200,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
         const result = await wp12Api.claimCodexReward(rewardId);
         setCodex(await wp12Api.codex());
         refreshPlayerState();
-        const message = describeBundle(result.rewards, result.unmapped);
+        const message = describeBundle(result.rewards);
         toast('reward', `图鉴奖励 #${rewardId} 已领取`, message || '已记入图鉴收集');
       });
 
@@ -610,13 +604,13 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
       run(`produce:${instanceId}`, async () => {
         const result = await wp12Api.produceBuilding(instanceId);
         await reloadCity();
-        toast('reward', `${result.productName} 生产完成`, describeBundle(result.rewards, result.unmapped));
+        toast('reward', `${result.productName} 生产完成`, describeBundle(result.rewards));
       });
     const harvest = (instanceId: number) =>
       run(`harvest:${instanceId}`, async () => {
         const result = await wp12Api.harvestBuilding(instanceId);
         await reloadCity();
-        toast('reward', `收获 ${result.treasureName}`, describeBundle(result.rewards, result.unmapped));
+        toast('reward', `收获 ${result.treasureName}`, describeBundle(result.rewards));
       });
     const startEvent = () =>
       run('event:start', async () => {
@@ -629,7 +623,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
         const result = await wp12Api.chooseCityEvent(branchId);
         await reloadCity();
         if (result.completed) {
-          toast('reward', result.event.result?.desc ?? '城市事件结算', describeBundle(result.rewards, result.unmapped));
+          toast('reward', result.event.result?.desc ?? '城市事件结算', describeBundle(result.rewards));
         } else {
           toast('info', '事件推进', `下一阶段：${result.event.stageDesc}`);
         }
@@ -649,7 +643,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
         if (!friendCapital) return;
         const result = await wp12Api.interactFriend(friendCapital.playerId, buildingId);
         refreshPlayerState();
-        toast('reward', `好友主城互动 · ${result.treasureName} ×${formatNumber(result.amount)}`, describeBundle(result.rewards, result.unmapped));
+        toast('reward', `好友主城互动 · ${result.treasureName} ×${formatNumber(result.amount)}`, describeBundle(result.rewards));
       });
 
     return (
@@ -875,7 +869,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
       run(`patrol:choose:${sessionId}:${choice}`, async () => {
         const result = await wp12Api.choosePatrol(sessionId, choice);
         await reloadPatrol();
-        toast('reward', `巡查结算 · ${result.rewardKind} ×${formatNumber(result.rewardAmount)}`, describeBundle(result.rewards, result.unmapped));
+        toast('reward', `巡查结算 · ${result.rewardKind} ×${formatNumber(result.rewardAmount)}`, describeBundle(result.rewards));
       });
     const flip = (kind: Wp12FlipKind) =>
       run(`flip:${kind}`, async () => {

@@ -58,6 +58,9 @@ const Wp13GuildNationPanel = lazy(() =>
 const Wp14bSocialEventsPanel = lazy(() =>
   import('../panels/wp14b/SocialEventsPanel').then((m) => ({ default: m.Wp14bSocialEventsPanel })),
 );
+const LiveOpsEventsPanel = lazy(() =>
+  import('../panels/p97/LiveOpsEventsPanel').then((m) => ({ default: m.LiveOpsEventsPanel })),
+);
 
 function ModalLazyFallback() {
   return (
@@ -93,6 +96,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   pvp: 'h-[86dvh] max-h-[480px] max-w-[740px]',
   social: 'h-[86dvh] max-h-[480px] max-w-[720px]',
   'wp14b-social': 'h-full max-w-[960px]',
+  'p97-liveops': 'h-full max-w-[1040px]',
   adventure: 'h-[86dvh] max-h-[480px] max-w-[720px]',
   'artifact-gem': 'h-[88dvh] max-h-[540px] max-w-[820px]',
   'wp10-equipment': 'h-[88dvh] max-h-[560px] max-w-[860px]',
@@ -129,6 +133,7 @@ const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'pvp',
   'social',
   'wp14b-social',
+  'p97-liveops',
   'adventure',
   'building',
 ];
@@ -167,6 +172,8 @@ function getModalLabel(entry: ModalEntry): string {
       return '仙缘礼册';
     case 'wp14b-social':
       return '仙缘社交 · 活动中心';
+    case 'p97-liveops':
+      return '限时运营活动';
     case 'adventure':
       return '历练奇遇';
     case 'artifact-gem':
@@ -237,6 +244,8 @@ function renderModalContent(entry: ModalEntry) {
       return <WelfarePanel />;
     case 'wp14b-social':
       return <Wp14bSocialEventsPanel initialTab={entry.initialTab} />;
+    case 'p97-liveops':
+      return <LiveOpsEventsPanel initialTab={entry.initialTab} />;
     case 'adventure':
       return <AdventurePanel />;
     case 'artifact-gem':

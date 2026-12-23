@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { TurnActionFrame } from '@js/shared';
 import {
@@ -25,7 +26,11 @@ import {
   BGM_CATALOG,
   HERO_AUDIO_PROFILES,
   HERO_AUDIO_PROFILE_COUNT,
+  LEGACY_SKILL_SOUND_ALIASES,
+  LEGACY_SKILL_SOUND_DEFAULT,
   SFX_CATALOG,
+  legacyBattleSfxPath,
+  resolveSkillSoundPaths,
   soundForFrame,
   soundForToast,
   soundPlanForHeroAction,
@@ -162,17 +167,233 @@ describe('cues 目录、v2 资产与事件映射', () => {
     expect(SFX_CATALOG['ui.reward']).toBe('audio/sfx_v2/battle_reward.mp3');
   });
 
-  it('public/assets/manifest.json 准确注册全部 47 个 v2 音频资产（38 sfx_v2 + 9 bgm_v2）', () => {
+  it('public/assets/manifest.json 准确注册全部 135 个 v2 音频资产（126 sfx_v2 + 9 bgm_v2）', () => {
     const manifestPath = resolve(process.cwd(), 'public', 'assets', 'manifest.json');
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8')) as {
-      counts: { audio: number; audioV2?: number };
+      counts: { audio: number; audioV2?: number; total: number };
       assets: Array<{ bundle?: string; path?: string }>;
     };
     const sfxV2 = manifest.assets.filter((a) => a.bundle === 'sfx_v2');
     const bgmV2 = manifest.assets.filter((a) => a.bundle === 'bgm_v2');
-    expect(sfxV2.length).toBe(38);
+    expect(sfxV2.length).toBe(126);
     expect(bgmV2.length).toBe(9);
-    expect(manifest.counts.audioV2).toBe(47);
+    expect(manifest.counts.audio).toBe(135);
+    expect(manifest.counts.audioV2).toBe(135);
+    expect(manifest.counts.total).toBe(684);
+  });
+
+  it('88 条原版战斗音效全部转码落盘，哈希/字节数与 sfx_v2、根 manifest 一致', () => {
+    const assetRoot = resolve(process.cwd(), 'public', 'assets');
+    const sfxDir = resolve(assetRoot, 'audio', 'sfx_v2');
+    const sfxManifest = JSON.parse(readFileSync(resolve(sfxDir, 'manifest.json'), 'utf-8')) as {
+      legacyBattleEvents: Array<{
+        eventKey: string;
+        sourceName: string;
+        file: string;
+        path: string;
+        bytes: number;
+        sha256: string;
+        sampleRate: number;
+        channels: number;
+        bitrateKbps: number;
+        selfCheckPassed: boolean;
+      }>;
+      legacyBattleSelfCheck: {
+        expectedSourceCount: number;
+        generatedCount: number;
+        expectedSkillSoundRows: number;
+        mappedSkillSoundRows: number;
+        missingReferences: string[];
+        allPassed: boolean;
+      };
+    };
+    const rootManifest = JSON.parse(
+      readFileSync(resolve(assetRoot, 'manifest.json'), 'utf-8'),
+    ) as {
+      assets: Array<{
+        id: string;
+        bundle?: string;
+        path?: string;
+        bytes?: number;
+        sha256?: string;
+        legacyBattleSound?: boolean;
+        sourceName?: string;
+      }>;
+    };
+
+    const legacyEvents = sfxManifest.legacyBattleEvents;
+    expect(legacyEvents).toHaveLength(88);
+    expect(new Set(legacyEvents.map((event) => event.sourceName)).size).toBe(88);
+    expect(new Set(legacyEvents.map((event) => event.file)).size).toBe(88);
+    expect(sfxManifest.legacyBattleSelfCheck).toMatchObject({
+      expectedSourceCount: 88,
+      generatedCount: 88,
+      expectedSkillSoundRows: 291,
+      mappedSkillSoundRows: 291,
+      missingReferences: [],
+      allPassed: true,
+    });
+
+    const rootLegacyEntries = rootManifest.assets.filter((asset) => asset.legacyBattleSound);
+    expect(rootLegacyEntries).toHaveLength(88);
+    const rootByPath = new Map(rootLegacyEntries.map((entry) => [entry.path, entry]));
+
+    for (const event of legacyEvents) {
+      expect(event.eventKey).toBe(`legacy.${event.sourceName}`);
+      expect(event.path).toBe(`audio/sfx_v2/${event.file}`);
+      expect(event.sampleRate).toBe(44100);
+      expect(event.channels).toBe(1);
+      expect(event.bitrateKbps).toBe(128);
+      expect(event.selfCheckPassed).toBe(true);
+
+      const filePath = resolve(sfxDir, event.file);
+      expect(existsSync(filePath), filePath).toBe(true);
+      const bytes = readFileSync(filePath);
+      expect(bytes.length).toBeGreaterThan(0);
+      expect(bytes.length).toBe(event.bytes);
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(event.sha256);
+
+      expect(rootByPath.get(event.path)).toMatchObject({
+        id: event.path,
+        bundle: 'sfx_v2',
+        bytes: event.bytes,
+        sha256: event.sha256,
+        sourceName: event.sourceName,
+      });
+    }
+
+    const diskMp3 = readdirSync(sfxDir).filter((name) => name.endsWith('.mp3'));
+    expect(diskMp3).toHaveLength(126);
+  });
+
+  it('skill_sounds 291/291 解析到已登记且非空的 MP3，并显式处理空白与悬空引用', () => {
+    const assetRoot = resolve(process.cwd(), 'public', 'assets');
+    const sfxDir = resolve(assetRoot, 'audio', 'sfx_v2');
+    const manifest = JSON.parse(readFileSync(resolve(sfxDir, 'manifest.json'), 'utf-8')) as {
+      legacyBattleEvents: Array<{ path: string }>;
+      skillSoundMappings: {
+        rowCount: number;
+        mappedRowCount: number;
+        unresolvedRowCount: number;
+        defaultFallback: { sourceName: string; file: string };
+        aliases: Record<string, string>;
+        rows: Array<{
+          index: number;
+          id?: number | null;
+          resolved: boolean;
+          cues: Array<{ path: string; sourceName: string; fallback: boolean; aliasOf?: string }>;
+        }>;
+      };
+      legacyBattleSelfCheck: {
+        fallbackRowCount: number;
+        defaultFallbackRowCount: number;
+        aliasReferenceCount: number;
+        aliasReferences: Array<{
+          index: number;
+          skillSoundId: number;
+          sourceName: string;
+          aliasOf: string;
+        }>;
+      };
+    };
+    const seed = JSON.parse(
+      readFileSync(
+        resolve(process.cwd(), '..', '..', 'data', 'tables', 'seed', 'battle-parity.json'),
+        'utf-8',
+      ),
+    ) as {
+      tables: {
+        skill_sounds: Array<{
+          id?: number;
+          handle?: string;
+          attack?: string;
+          fly_effect?: string;
+          hit_effect?: string;
+        }>;
+      };
+    };
+
+    const skillRows = seed.tables.skill_sounds;
+    const mapping = manifest.skillSoundMappings;
+    const registeredPaths = new Set(
+      manifest.legacyBattleEvents.map((event) => event.path),
+    );
+    expect(skillRows).toHaveLength(291);
+    expect(mapping).toMatchObject({
+      rowCount: 291,
+      mappedRowCount: 291,
+      unresolvedRowCount: 0,
+      defaultFallback: { sourceName: 'chop_03', file: 'chop_03.mp3' },
+      aliases: { winds_07: 'winds_06' },
+    });
+    expect(LEGACY_SKILL_SOUND_DEFAULT).toBe('chop_03');
+    expect(LEGACY_SKILL_SOUND_ALIASES).toEqual({ winds_07: 'winds_06' });
+    expect(mapping.rows).toHaveLength(291);
+
+    for (let index = 0; index < skillRows.length; index += 1) {
+      const sourceRow = skillRows[index];
+      const mappedRow = mapping.rows[index];
+      expect(sourceRow).toBeDefined();
+      expect(mappedRow).toBeDefined();
+      if (!sourceRow || !mappedRow) continue;
+      const resolvedPaths = resolveSkillSoundPaths(sourceRow);
+      expect(mappedRow.index).toBe(index);
+      expect(mappedRow.id).toBe(sourceRow.id ?? null);
+      expect(mappedRow.resolved).toBe(true);
+      expect(mappedRow.cues.map((cue) => cue.path)).toEqual(resolvedPaths);
+      expect(resolvedPaths.length).toBeGreaterThan(0);
+
+      for (const path of resolvedPaths) {
+        expect(registeredPaths.has(path), path).toBe(true);
+        const diskPath = resolve(assetRoot, path);
+        expect(existsSync(diskPath), diskPath).toBe(true);
+        expect(readFileSync(diskPath).length).toBeGreaterThan(0);
+      }
+    }
+
+    expect(mapping.rows[0]?.cues).toEqual([
+      expect.objectContaining({
+        sourceName: 'chop_03',
+        path: 'audio/sfx_v2/chop_03.mp3',
+        fallback: true,
+      }),
+    ]);
+    const windRow = mapping.rows.find((row) => row.id === 2018);
+    expect(windRow?.cues).toEqual([
+      expect.objectContaining({
+        sourceName: 'winds_07',
+        aliasOf: 'winds_06',
+        path: 'audio/sfx_v2/winds_06.mp3',
+        fallback: true,
+      }),
+      expect.objectContaining({
+        sourceName: 'bomb_01',
+        path: 'audio/sfx_v2/bomb_01.mp3',
+        fallback: false,
+      }),
+    ]);
+    expect(
+      mapping.rows.map((row) => resolveSkillSoundPaths(skillRows[row.index])),
+    ).toEqual(mapping.rows.map((row) => row.cues.map((cue) => cue.path)));
+    expect(
+      mapping.rows.filter((row) => row.cues.some((cue) => cue.fallback)),
+    ).toHaveLength(manifest.legacyBattleSelfCheck.fallbackRowCount);
+    expect(manifest.legacyBattleSelfCheck).toMatchObject({
+      fallbackRowCount: 112,
+      defaultFallbackRowCount: 111,
+      aliasReferenceCount: 1,
+    });
+    expect(manifest.legacyBattleSelfCheck.aliasReferences).toEqual([
+      {
+        index: 85,
+        skillSoundId: 2018,
+        sourceName: 'winds_07',
+        aliasOf: 'winds_06',
+      },
+    ]);
+    expect(legacyBattleSfxPath('')).toBeNull();
+    expect(legacyBattleSfxPath('-')).toBeNull();
+    expect(legacyBattleSfxPath('../../evil')).toBeNull();
   });
 
   it('按权威帧事件优先级选择音效（含 stun/dot/block/debuff/shield/death 语义修复）', () => {

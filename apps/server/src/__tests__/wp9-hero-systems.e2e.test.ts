@@ -387,7 +387,7 @@ describe('WP9 武将成长与门派 E2E', () => {
     const questState = Wp9GeneralQuestsResponseSchema.parse(
       (await app.inject({ method: 'GET', url: '/api/v1/general-quests', headers })).json(),
     );
-    expect(questState.quests).toHaveLength(15);
+    expect(questState.quests).toHaveLength(24);
     const claimQuest1 = await app.inject({
       method: 'POST',
       url: '/api/v1/general-quests',

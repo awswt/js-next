@@ -181,6 +181,7 @@ async function spendCurrencies(
   playerId: string,
   cost: { copper?: number; spirit?: number; gold?: number },
   now: number,
+  consumeMeta?: { productKind: string; productRefId: string; idempotencyKey?: string },
 ): Promise<PlayerRow> {
   const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
@@ -214,6 +215,15 @@ async function spendCurrencies(
       spirit: player.spirit - spirit,
       gold: player.gold - gold,
       updatedAt: now,
+    });
+  }
+  if (gold > 0) {
+    await repos.p97Consume.recordGold(playerId, {
+      amount: gold,
+      productKind: consumeMeta?.productKind ?? 'wp14a_action',
+      productRefId: consumeMeta?.productRefId ?? '',
+      idempotencyKey: consumeMeta?.idempotencyKey ?? `p97-consume:wp14a:${randomUUID()}`,
+      now,
     });
   }
   return {
@@ -1454,7 +1464,13 @@ export async function startConvoy(
     throw appError('PREREQUISITE_NOT_MET', `今日押镖次数已用完（${params.convoy_times} 次）`);
   }
   const costGold = auto && player.vipLevel < params.auto_vip ? params.auto_cost : 0;
-  if (costGold > 0) await spendCurrencies(repos, playerId, { gold: costGold }, now);
+  if (costGold > 0) {
+    await spendCurrencies(repos, playerId, { gold: costGold }, now, {
+      productKind: 'wp14a_convoy_start',
+      productRefId: `day:${utcDateString(now)}:run:${row.dailyStarts + 1}`,
+      idempotencyKey: `p97-consume:wp14a:convoy-start:${utcDateString(now)}:${row.dailyStarts + 1}`,
+    });
+  }
   const cargo = getConvoyStartCargo(config.convoy, player.level, row.quality);
   const totalMs = getConvoyTotalDurationMs(params);
   const next: Wp14aConvoyStateRow = {
@@ -1505,7 +1521,11 @@ export async function refreshConvoyNpc(
     });
   }
   const costGold = buyRed ? params.top_npc_buy_gold : params.npc_buy_gold;
-  await spendCurrencies(repos, playerId, { gold: costGold }, now);
+  await spendCurrencies(repos, playerId, { gold: costGold }, now, {
+    productKind: 'wp14a_convoy_refresh',
+    productRefId: buyRed ? 'red' : 'normal',
+    idempotencyKey: `p97-consume:wp14a:convoy-refresh:${buyRed ? 'red' : 'normal'}:${utcDateString(now)}:${row.lastRefreshAt ?? 0}:${now}`,
+  });
   const previousQuality = Math.max(1, Math.min(6, row.quality));
   const nextQuality = buyRed
     ? 6
@@ -1544,7 +1564,11 @@ export async function escortConvoy(
     throw appError('PREREQUISITE_NOT_MET', '当前没有正在押运的镖车可派遣护送守卫', { status: row.status });
   }
   if (row.guarded) throw appError('CONFLICT', '当前镖车已有护送守卫');
-  await spendCurrencies(repos, playerId, { gold: params.auto_cost }, now);
+  await spendCurrencies(repos, playerId, { gold: params.auto_cost }, now, {
+    productKind: 'wp14a_convoy_guard',
+    productRefId: row.runId ?? 'run',
+    idempotencyKey: `p97-consume:wp14a:convoy-guard:${row.runId ?? 'run'}`,
+  });
   const next: Wp14aConvoyStateRow = {
     ...row,
     guarded: true,
@@ -1707,7 +1731,11 @@ export async function clearConvoyCd(
     throw appError('CONFLICT', '当前没有需要清除的冷却');
   }
   const costGold = params.refresh_attack_gold;
-  await spendCurrencies(repos, playerId, { gold: costGold }, now);
+  await spendCurrencies(repos, playerId, { gold: costGold }, now, {
+    productKind: 'wp14a_convoy_clear_cd',
+    productRefId: `day:${utcDateString(now)}`,
+    idempotencyKey: `p97-consume:wp14a:convoy-clear-cd:${now}:${row.lastRefreshAt ?? 0}:${row.attackCdUntil ?? 0}:${row.defenseCdUntil ?? 0}`,
+  });
   const next: Wp14aConvoyStateRow = {
     ...row,
     lastRefreshAt: null,

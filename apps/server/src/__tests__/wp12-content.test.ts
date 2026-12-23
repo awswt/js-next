@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import {
   AuthResponseSchema,
+  INITIAL_MAIN_HERO_PRACTICE,
   Wp12AreaUnlockResponseSchema,
   Wp12CityBuildResponseSchema,
   Wp12CityEventChooseResponseSchema,
@@ -263,7 +264,7 @@ describe('WP12 服务端：珍宝图鉴 / 拼图领奖防重与回滚', () => {
     expect(dup.template.pieces).toBe(6);
     expect(dup.wallet.gold).toBe(300);
 
-    // 奖励 2 尚未解锁 → 400 PREREQUISITE_NOT_MET；奖励 1 可领（原版强化石×20 无钱包 → unmapped）
+    // 奖励 2 尚未解锁 → 400 PREREQUISITE_NOT_MET；奖励 1 可领（原版强化石×20 → 真实背包道具）
     const lockedClaim = await app.inject({
       method: 'POST',
       url: '/api/v1/wp12/codex/claim',
@@ -281,9 +282,15 @@ describe('WP12 服务端：珍宝图鉴 / 拼图领奖防重与回滚', () => {
     });
     expect(claim1.statusCode, claim1.body).toBe(200);
     const claim1Body = Wp12CodexClaimResponseSchema.parse(claim1.json());
-    expect(claim1Body.rewards).toEqual([]);
-    expect(claim1Body.unmapped).toEqual([{ treasureType: 10, name: 'enchant_stone', amount: 20 }]);
+    expect(claim1Body.rewards).toEqual([
+      { type: 'ITEM', itemId: 'item_mat_enhance_stone', amount: 20 },
+    ]);
+    expect(claim1Body.unmapped).toEqual([]);
     expect(claim1Body.wallet.spirit).toBe(100);
+    const enhanceStone = await app.context.db.withTransaction((tx) =>
+      createRepositories(tx).inventory.findByPlayerItem(playerId, 'item_mat_enhance_stone', 0),
+    );
+    expect(enhanceStone?.quantity).toBe(20);
 
     const claimAgain = await app.inject({
       method: 'POST',
@@ -319,6 +326,37 @@ describe('WP12 服务端：珍宝图鉴 / 拼图领奖防重与回滚', () => {
     expect(claim7Body.unmapped).toEqual([]);
     expect(claim7Body.wallet.spirit).toBe(500);
 
+    // 扩展资源与主角货币均经 applyRewards 真实入账，不再落 unmapped
+    const claim5 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp12/codex/claim',
+      headers,
+      payload: { rewardId: 5 },
+    });
+    expect(claim5.statusCode, claim5.body).toBe(200);
+    const claim5Body = Wp12CodexClaimResponseSchema.parse(claim5.json());
+    expect(claim5Body.rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'soul_purple', currencyLabel: '紫魂', amount: 60 },
+    ]);
+    expect(claim5Body.unmapped).toEqual([]);
+    const claim6 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp12/codex/claim',
+      headers,
+      payload: { rewardId: 6 },
+    });
+    expect(claim6.statusCode, claim6.body).toBe(200);
+    expect(Wp12CodexClaimResponseSchema.parse(claim6.json()).rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'practice', currencyLabel: '战魂', amount: 60 },
+    ]);
+    await app.context.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      expect(await repos.wp7.currencies.get(playerId, 'soul_purple')).toBe(60);
+      expect((await repos.mainHero.getCurrencies(playerId))?.practice).toBe(
+        INITIAL_MAIN_HERO_PRACTICE + 60,
+      );
+    });
+
     const claim7Again = await app.inject({
       method: 'POST',
       url: '/api/v1/wp12/codex/claim',
@@ -330,7 +368,7 @@ describe('WP12 服务端：珍宝图鉴 / 拼图领奖防重与回滚', () => {
       (await app.inject({ method: 'GET', url: '/api/v1/wp12/codex', headers })).json(),
     );
     expect(after.wallet.spirit).toBe(500);
-    expect(after.claimedRewardIds).toEqual([1, 7]);
+    expect(after.claimedRewardIds).toEqual([1, 5, 6, 7]);
 
     // 余额不足抽卡：失败回滚（不扣费、不加片）
     await patchPlayer(app, playerId, { copper: 0, gold: 0 });

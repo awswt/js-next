@@ -239,7 +239,12 @@ async function chargePlayer(
   playerId: string,
   cost: Wp10Cost,
   now: number,
-  options: { minVipLevel?: number } = {},
+  options: {
+    minVipLevel?: number;
+    productKind?: string;
+    productRefId?: string;
+    idempotencyKey?: string;
+  } = {},
 ): Promise<ChargedPlayer> {
   const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
@@ -264,6 +269,15 @@ async function chargePlayer(
       gold: player.gold - gold,
       spirit: player.spirit - spirit,
       updatedAt: now,
+    });
+  }
+  if (gold > 0) {
+    await repos.p97Consume.recordGold(playerId, {
+      amount: gold,
+      productKind: options.productKind ?? 'wp10_action',
+      productRefId: options.productRefId ?? '',
+      idempotencyKey: options.idempotencyKey ?? `p97-consume:wp10:${randomUUID()}`,
+      now,
     });
   }
   return {
@@ -1341,7 +1355,10 @@ export async function zhihengArtifact(
       remainingMs: quote.cooldownMs - (now - row.lastZhihengAt),
     });
   }
-  await chargePlayer(repos, playerId, { gold: quote.gold }, now);
+  await chargePlayer(repos, playerId, { gold: quote.gold }, now, {
+    productKind: 'wp10_artifact_zhiheng',
+    productRefId: artifactId,
+  });
   await repos.wp10.artifacts.update(playerId, row.id, {
     zhihengCount: row.zhihengCount + 1,
     lastZhihengAt: now,
@@ -1719,7 +1736,10 @@ export async function researchTechNode(
         active: settled.queue.length,
       });
     }
-    await chargePlayer(repos, playerId, check.cost, now);
+    await chargePlayer(repos, playerId, check.cost, now, {
+      productKind: 'wp10_tech_queue',
+      productRefId: `node:${nodeId}:level:${check.targetLevel}`,
+    });
     const entry: Wp10TechQueueEntry = {
       nodeId,
       targetLevel: check.targetLevel,
@@ -1742,7 +1762,10 @@ export async function researchTechNode(
     };
   }
 
-  await chargePlayer(repos, playerId, check.cost, now);
+  await chargePlayer(repos, playerId, check.cost, now, {
+    productKind: 'wp10_tech_upgrade',
+    productRefId: `node:${nodeId}:level:${check.targetLevel}`,
+  });
   await repos.wp10.techNodes.upsert(playerId, nodeId, template.tech_type, check.targetLevel, now);
   return {
     message: '科技研究完成',
@@ -1766,7 +1789,10 @@ export async function buyTechQueueSlot(
   const settled = await settleTechQueue(repos, tables, playerId, now);
   const quote = getTechQueueBuyQuote(tables, settled.queueBuys);
   if (!quote) throw appError('CONFLICT', '科技队列槽位已达上限');
-  await chargePlayer(repos, playerId, { gold: quote.gold }, now);
+  await chargePlayer(repos, playerId, { gold: quote.gold }, now, {
+    productKind: 'wp10_tech_queue_slot',
+    productRefId: `buy:${settled.queueBuys + 1}`,
+  });
   const slots = settled.queueSlots + quote.addedSlots;
   await repos.wp10.techState.upsert(
     playerId,
@@ -1788,7 +1814,10 @@ export async function clearTechQueueCd(
   const settled = await settleTechQueue(repos, tables, playerId, now);
   const quote = getTechCdClearQuote(tables, settled.queue.length);
   if (!quote) throw appError('CONFLICT', '当前没有进行中的科技研究');
-  await chargePlayer(repos, playerId, { gold: quote.gold }, now);
+  await chargePlayer(repos, playerId, { gold: quote.gold }, now, {
+    productKind: 'wp10_tech_cd_clear',
+    productRefId: `clear:${settled.cdClearCount + 1}`,
+  });
   for (const entry of settled.queue) {
     const template = tables.tech_tree_node_templates.find((row) => row.id === entry.nodeId);
     if (!template) continue;

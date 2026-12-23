@@ -192,6 +192,20 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
   p9Wp14bEventClaims = bind(sqliteSchema.p9Wp14bEventClaims, pgSchema.p9Wp14bEventClaims);
   p9Wp14bRewardLedger = bind(sqliteSchema.p9Wp14bRewardLedger, pgSchema.p9Wp14bRewardLedger);
   p9Wp14bRankMails = bind(sqliteSchema.p9Wp14bRankMails, pgSchema.p9Wp14bRankMails);
+  p97PaymentOrderIntents = bind(sqliteSchema.p97PaymentOrderIntents, pgSchema.p97PaymentOrderIntents);
+  p97EventWindowOverrides = bind(sqliteSchema.p97EventWindowOverrides, pgSchema.p97EventWindowOverrides);
+  p97PlayerRechargeLedger = bind(sqliteSchema.p97PlayerRechargeLedger, pgSchema.p97PlayerRechargeLedger);
+  p97PlayerLimitedShopPurchases = bind(
+    sqliteSchema.p97PlayerLimitedShopPurchases,
+    pgSchema.p97PlayerLimitedShopPurchases,
+  );
+  p97PlayerConsumeLedger = bind(sqliteSchema.p97PlayerConsumeLedger, pgSchema.p97PlayerConsumeLedger);
+  p97PlayerFundState = bind(sqliteSchema.p97PlayerFundState, pgSchema.p97PlayerFundState);
+  p97PlayerEventTierClaims = bind(
+    sqliteSchema.p97PlayerEventTierClaims,
+    pgSchema.p97PlayerEventTierClaims,
+  );
+  p97GrouponPools = bind(sqliteSchema.p97GrouponPools, pgSchema.p97GrouponPools);
 }
 
 /**
@@ -372,3 +386,35 @@ export let p9Wp14bChatReports: typeof sqliteSchema.p9Wp14bChatReports = bind(sql
 export let p9Wp14bEventClaims: typeof sqliteSchema.p9Wp14bEventClaims = bind(sqliteSchema.p9Wp14bEventClaims, pgSchema.p9Wp14bEventClaims);
 export let p9Wp14bRewardLedger: typeof sqliteSchema.p9Wp14bRewardLedger = bind(sqliteSchema.p9Wp14bRewardLedger, pgSchema.p9Wp14bRewardLedger);
 export let p9Wp14bRankMails: typeof sqliteSchema.p9Wp14bRankMails = bind(sqliteSchema.p9Wp14bRankMails, pgSchema.p9Wp14bRankMails);
+export let p97PaymentOrderIntents: typeof sqliteSchema.p97PaymentOrderIntents = bind(
+  sqliteSchema.p97PaymentOrderIntents,
+  pgSchema.p97PaymentOrderIntents,
+);
+export let p97EventWindowOverrides: typeof sqliteSchema.p97EventWindowOverrides = bind(
+  sqliteSchema.p97EventWindowOverrides,
+  pgSchema.p97EventWindowOverrides,
+);
+export let p97PlayerRechargeLedger: typeof sqliteSchema.p97PlayerRechargeLedger = bind(
+  sqliteSchema.p97PlayerRechargeLedger,
+  pgSchema.p97PlayerRechargeLedger,
+);
+export let p97PlayerLimitedShopPurchases: typeof sqliteSchema.p97PlayerLimitedShopPurchases = bind(
+  sqliteSchema.p97PlayerLimitedShopPurchases,
+  pgSchema.p97PlayerLimitedShopPurchases,
+);
+export let p97PlayerConsumeLedger: typeof sqliteSchema.p97PlayerConsumeLedger = bind(
+  sqliteSchema.p97PlayerConsumeLedger,
+  pgSchema.p97PlayerConsumeLedger,
+);
+export let p97PlayerFundState: typeof sqliteSchema.p97PlayerFundState = bind(
+  sqliteSchema.p97PlayerFundState,
+  pgSchema.p97PlayerFundState,
+);
+export let p97PlayerEventTierClaims: typeof sqliteSchema.p97PlayerEventTierClaims = bind(
+  sqliteSchema.p97PlayerEventTierClaims,
+  pgSchema.p97PlayerEventTierClaims,
+);
+export let p97GrouponPools: typeof sqliteSchema.p97GrouponPools = bind(
+  sqliteSchema.p97GrouponPools,
+  pgSchema.p97GrouponPools,
+);

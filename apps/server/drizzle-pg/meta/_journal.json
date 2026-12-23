@@ -127,6 +127,13 @@
       "when": 1797960780000,
       "tag": "0017_p9_wp14b_social_events",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798040000000,
+      "tag": "0018_p9_7_limited_events_parity",
+      "breakpoints": true
     }
   ]
 }

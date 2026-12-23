@@ -25,6 +25,8 @@ import {
   getTrainingExpRequirement,
   pickSoulColor,
   rankBonusBundle,
+  resolveTreasureCost,
+  resolveTreasureReward,
   resolveFactionProgress,
   resolvePatrolTemplate,
   resolveReputationProgress,
@@ -33,6 +35,7 @@ import {
   simulateBattle,
   summarizeBonds,
   type Reward,
+  type Wp7RewardGrant,
   type Wp9BondStateResponse,
   type Wp9FactionExchangeRequest,
   type Wp9FactionExchangeResponse,
@@ -40,11 +43,14 @@ import {
   type Wp9GeneralQuestActionRequest,
   type Wp9GeneralQuestActionResponse,
   type Wp9GeneralQuestsResponse,
+  type Wp9GeneralQuestUnappliedReward,
   type Wp9GeneralQuestView,
   type Wp9HeroSystemsTablesData,
   type Wp9HeroSoulActionRequest,
   type Wp9MeditationResponse,
   type Wp9MeditationStateResponse,
+  type Wp9OrangeQuestChainKey,
+  type Wp9OrangeQuestChainView,
   type Wp9ReputationStateResponse,
   type Wp9SalaryClaimResponse,
   type Wp9SoulColor,
@@ -605,6 +611,13 @@ export async function growSoul(
       gold: player.gold - modeConfig.cost,
       updatedAt: now,
     });
+    await repos.p97Consume.recordGold(playerId, {
+      amount: modeConfig.cost,
+      productKind: 'soul_grow',
+      productRefId: `hero:${heroId}:mode:${input.mode}`,
+      idempotencyKey: `p97-consume:soul-grow:${randomUUID()}`,
+      now,
+    });
   } else {
     if (player.copper < modeConfig.cost) {
       throw appError('INSUFFICIENT_RESOURCES', `铜钱不足，需要 ${modeConfig.cost}`);
@@ -963,6 +976,13 @@ export async function handleTrainingAction(
     }
     if (goldCost > 0) {
       await repos.players.update(playerId, { gold: player.gold - goldCost, updatedAt: now });
+      await repos.p97Consume.recordGold(playerId, {
+        amount: goldCost,
+        productKind: 'training_slot',
+        productRefId: `slot:${input.slotIndex}`,
+        idempotencyKey: `p97-consume:training-slot:${randomUUID()}`,
+        now,
+      });
     }
     await repos.wp9.training.insert({
       id: randomUUID(),
@@ -1371,9 +1391,87 @@ export async function handleMeditationAction(
 /* 8. 橙将招募任务链                                                           */
 /* -------------------------------------------------------------------------- */
 
-function buildPremiumQuestView(
-  row: Wp9HeroSystemsTablesData['tables']['premium_quests'][number],
-) {
+const PREMIUM_QUEST_ID_OFFSET = 100_000;
+const PREMIUM_PROGRESS_QUEST_ID = 100_999;
+const PREMIUM_ACTIVITY_STEP = 10;
+const PREMIUM_PROGRESS_KEY = 'premium_quest_progress';
+const PREMIUM_POINTS_KEY = 'premium_quest_points';
+
+interface OrangeQuestChainDefinition {
+  key: Wp9OrangeQuestChainKey;
+  generalName: string;
+  generalTemplateId: number;
+  uiButtonId: number;
+  uiButtonName: string;
+  source: 'general_quests' | 'premium_quests';
+}
+
+export const WP21_ORANGE_QUEST_CHAINS: readonly OrangeQuestChainDefinition[] = [
+  {
+    key: 'guanyu',
+    generalName: '关羽',
+    generalTemplateId: 212,
+    uiButtonId: 56,
+    uiButtonName: 'mg_guanyu',
+    source: 'general_quests',
+  },
+  {
+    key: 'yangjian',
+    generalName: '杨戬',
+    generalTemplateId: 247,
+    uiButtonId: 66,
+    uiButtonName: 'mg_yangjian',
+    source: 'general_quests',
+  },
+  {
+    key: 'zhaozilong',
+    generalName: '赵子龙',
+    generalTemplateId: 234,
+    uiButtonId: 73,
+    uiButtonName: 'premium_zhaozilong',
+    source: 'premium_quests',
+  },
+  {
+    key: 'doumuyuanjun',
+    generalName: '斗姆元君',
+    generalTemplateId: 1220,
+    uiButtonId: 84,
+    uiButtonName: 'mg_doumuyuanjun',
+    source: 'general_quests',
+  },
+] as const;
+
+type PremiumQuestRow = Wp9HeroSystemsTablesData['tables']['premium_quests'][number];
+
+interface PremiumRequirement {
+  activitySource: 'progress' | 'points' | null;
+  activityTarget: number | null;
+  grants: Wp7RewardGrant[];
+  soulCost: { color: Wp9SoulColor; amount: number } | null;
+}
+
+interface PremiumRewardAnalysis {
+  grants: Wp7RewardGrant[];
+  pending: Wp9GeneralQuestUnappliedReward[];
+  text: string;
+}
+
+function soulColorForTreasure(treasureType: number | undefined): Wp9SoulColor | null {
+  switch (treasureType) {
+    case 38:
+      return 'blue';
+    case 39:
+      return 'purple';
+    case 40:
+      return 'orange';
+    case 41:
+      return 'red';
+    default:
+      return null;
+  }
+}
+
+function buildPremiumQuestView(row: PremiumQuestRow) {
   return {
     id: row.id,
     needTreasure: row.need_treasure ?? null,
@@ -1386,14 +1484,261 @@ function buildPremiumQuestView(
   };
 }
 
+function resolvePremiumRequirement(row: PremiumQuestRow): PremiumRequirement {
+  const needAmount = Math.max(0, Math.floor(row.need_amount ?? 0));
+  const grants: Wp7RewardGrant[] = [];
+  let soulCost: { color: Wp9SoulColor; amount: number } | null = null;
+  let activitySource: PremiumRequirement['activitySource'] = null;
+  let activityTarget: number | null = null;
+
+  if (row.need_treasure === 254) {
+    activitySource = 'progress';
+    activityTarget = Math.max(1, needAmount);
+  } else if (row.need_treasure === 255) {
+    activitySource = 'points';
+    activityTarget = Math.max(1, needAmount);
+  } else if (row.need_treasure === undefined) {
+    activitySource = 'progress';
+    activityTarget = Math.max(1, needAmount || 1);
+  } else if (needAmount > 0) {
+    const soulColor = soulColorForTreasure(row.need_treasure);
+    if (soulColor) {
+      soulCost = { color: soulColor, amount: needAmount };
+    } else {
+      const resolved = resolveTreasureCost(row.need_treasure, needAmount);
+      if (!resolved.ok) {
+        throw appError(
+          'INTERNAL_ERROR',
+          `原版活动任务 #${row.id} 费用类型 ${row.need_treasure} 尚未映射：${resolved.reason}`,
+        );
+      }
+      grants.push(resolved.grant);
+    }
+  }
+
+  if ((row.gold_cost ?? 0) > 0) {
+    grants.push({
+      kind: 'GOLD',
+      key: 'gold',
+      label: '金币',
+      amount: Math.floor(row.gold_cost ?? 0),
+    });
+  }
+
+  return {
+    activitySource,
+    activityTarget,
+    grants,
+    soulCost,
+  };
+}
+
+function analyzePremiumReward(row: PremiumQuestRow): PremiumRewardAnalysis {
+  const pending: Wp9GeneralQuestUnappliedReward[] = [];
+  const grants: Wp7RewardGrant[] = [];
+  const amount = Math.max(0, Math.floor(row.award_amount ?? 0));
+
+  if (row.award_treasure === 255) {
+    if (amount > 0) {
+      pending.push({
+        sourceTable: 'premium_quests',
+        sourceQuestId: row.id,
+        treasureType: row.award_treasure,
+        param0: row.award_param ?? null,
+        amount: amount || null,
+        reason: '原版奖励类型 255 无直接奖励，已保留原档元数据',
+        label: `精彩活动积分 ×${amount}`,
+      });
+    }
+  } else if (row.award_treasure !== undefined && amount > 0) {
+    const resolved = resolveTreasureReward(row.award_treasure, amount);
+    if (resolved.ok) {
+      grants.push(resolved.grant);
+      if (row.award_param !== undefined) {
+        pending.push({
+          sourceTable: 'premium_quests',
+          sourceQuestId: row.id,
+          treasureType: row.award_treasure,
+          param0: row.award_param,
+          amount,
+          reason: '原版奖励参数已按原字段保留，主奖励按 award_treasure 入账',
+          label: `原版奖励参数 #${row.award_param} ×${amount}`,
+        });
+      }
+    } else {
+      pending.push({
+        sourceTable: 'premium_quests',
+        sourceQuestId: row.id,
+        treasureType: row.award_treasure,
+        param0: row.award_param ?? null,
+        amount,
+        reason: resolved.reason,
+        label: `原版活动奖励 #${row.award_treasure} ×${amount}`,
+      });
+    }
+  } else if (row.award_param !== undefined && amount > 0) {
+    pending.push({
+      sourceTable: 'premium_quests',
+      sourceQuestId: row.id,
+      treasureType: row.award_treasure ?? null,
+      param0: row.award_param,
+      amount,
+      reason: '原版活动奖励参数缺少可映射类型，已登记原档元数据',
+      label: `原版活动奖励 #${row.award_param} ×${amount}`,
+    });
+  }
+
+  if ((row.friendship ?? 0) > 0) {
+    grants.push({
+      kind: 'FRIENDSHIP',
+      key: 'friendship',
+      label: '友情点',
+      amount: Math.floor(row.friendship ?? 0),
+    });
+  }
+
+  const labels: string[] = [];
+  for (const grant of grants) labels.push(`${grant.label} ×${grant.amount}`);
+  for (const item of pending) labels.push(item.label);
+  if (labels.length === 0) labels.push('无直接奖励（原版占位 255）');
+  return { grants, pending, text: labels.join(' + ') };
+}
+
+function walletAmountForGrant(
+  grant: Wp7RewardGrant,
+  player: PlayerRow,
+  currencies: Readonly<Record<string, number>>,
+  inventoryCounts: Readonly<Record<string, number>>,
+): number {
+  switch (grant.kind) {
+    case 'COPPER':
+      return player.copper;
+    case 'GOLD':
+      return player.gold;
+    case 'SPIRIT':
+      return player.spirit;
+    case 'STAMINA':
+      return player.stamina;
+    case 'FRIENDSHIP':
+      return player.friendship;
+    case 'CURRENCY':
+      return currencies[grant.key] ?? 0;
+    case 'ITEM':
+      return inventoryCounts[grant.key] ?? 0;
+    case 'PLAYER_EXP':
+    case 'PRACTICE':
+    case 'DIVINE_SOUL':
+      return 0;
+  }
+}
+
+function premiumRequirementSnapshot(
+  requirement: PremiumRequirement,
+  player: PlayerRow,
+  currencies: Readonly<Record<string, number>>,
+  inventoryCounts: Readonly<Record<string, number>>,
+  soulCounts: Wp9SoulCounts,
+  progress: number,
+  points: number,
+): { current: number; target: number; costsMet: boolean; missing: string[] } {
+  const missing: string[] = [];
+  for (const grant of requirement.grants) {
+    if (
+      walletAmountForGrant(grant, player, currencies, inventoryCounts) < grant.amount
+    ) {
+      missing.push(`${grant.label} ×${grant.amount}`);
+    }
+  }
+  if (requirement.soulCost) {
+    const have = soulCounts[requirement.soulCost.color];
+    if (have < requirement.soulCost.amount) {
+      missing.push(
+        `${soulLabel(requirement.soulCost.color)} ×${requirement.soulCost.amount}`,
+      );
+    }
+  }
+  if (requirement.activityTarget !== null) {
+    const current =
+      requirement.activitySource === 'points'
+        ? Math.min(points, requirement.activityTarget)
+        : Math.min(progress, requirement.activityTarget);
+    return {
+      current,
+      target: requirement.activityTarget,
+      costsMet: missing.length === 0,
+      missing,
+    };
+  }
+  return { current: missing.length === 0 ? 1 : 0, target: 1, costsMet: missing.length === 0, missing };
+}
+
+function soulLabel(color: Wp9SoulColor): string {
+  switch (color) {
+    case 'blue':
+      return '蓝魂';
+    case 'purple':
+      return '紫魂';
+    case 'orange':
+      return '橙魂';
+    case 'red':
+      return '红魂';
+  }
+}
+
+function premiumConditionText(
+  requirement: PremiumRequirement,
+  player: PlayerRow,
+  currencies: Readonly<Record<string, number>>,
+  inventoryCounts: Readonly<Record<string, number>>,
+  soulCounts: Wp9SoulCounts,
+  progress: number,
+  points: number,
+): string {
+  const parts: string[] = [];
+  if (requirement.activityTarget !== null) {
+    if (requirement.activitySource === 'points') {
+      parts.push(`${PREMIUM_PROGRESS_KEY}→${PREMIUM_POINTS_KEY} ${Math.min(points, requirement.activityTarget)}/${requirement.activityTarget}`);
+    } else {
+      parts.push(`累计活动进度 ${Math.min(progress, requirement.activityTarget)}/${requirement.activityTarget}（战斗推进，每次 +${PREMIUM_ACTIVITY_STEP}）`);
+    }
+  }
+  for (const grant of requirement.grants) {
+    parts.push(
+      `${grant.label} ${walletAmountForGrant(grant, player, currencies, inventoryCounts)}/${grant.amount}`,
+    );
+  }
+  if (requirement.soulCost) {
+    parts.push(`${soulLabel(requirement.soulCost.color)} ${soulCounts[requirement.soulCost.color]}/${requirement.soulCost.amount}`);
+  }
+  if (parts.length === 0) return '可直接领取';
+  return parts.join(' · ');
+}
+
+function generalChainDefinition(generalTemplateId: number | undefined): OrangeQuestChainDefinition {
+  const found = WP21_ORANGE_QUEST_CHAINS.find(
+    (chain) => chain.source === 'general_quests' && chain.generalTemplateId === generalTemplateId,
+  );
+  if (!found) {
+    throw appError('INTERNAL_ERROR', `未登记的橙将任务链模板：${generalTemplateId ?? 'none'}`);
+  }
+  return found;
+}
+
 export async function getGeneralQuestsState(
   repos: Repositories,
   data: Wp9HeroSystemsTablesData,
   playerId: string,
 ): Promise<Wp9GeneralQuestsResponse> {
-  const heroRows = await repos.heroes.listByPlayer(playerId);
-  const soulRows = await repos.wp9.souls.listByPlayer(playerId);
-  const progressRows = await repos.wp9.quests.listByPlayer(playerId);
+  const [player, heroRows, soulRows, progressRows, currencies, inventoryRows] = await Promise.all([
+    repos.players.findById(playerId),
+    repos.heroes.listByPlayer(playerId),
+    repos.wp9.souls.listByPlayer(playerId),
+    repos.wp9.quests.listByPlayer(playerId),
+    repos.wp7.currencies.listByPlayer(playerId),
+    repos.inventory.listByPlayer(playerId),
+  ]);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+
   const progressByQuest = new Map(progressRows.map((row) => [row.questId, row]));
   const ownedGeneralIds = [
     ...new Set(
@@ -1402,46 +1747,69 @@ export async function getGeneralQuestsState(
         .filter((id): id is number => id !== null),
     ),
   ].sort((a, b) => a - b);
-  const orangeSoulCount = soulRows.reduce((sum, row) => sum + row.orange, 0);
+  const soulCounts: Wp9SoulCounts = {
+    blue: soulRows.reduce((sum, row) => sum + row.blue, 0),
+    purple: soulRows.reduce((sum, row) => sum + row.purple, 0),
+    orange: soulRows.reduce((sum, row) => sum + row.orange, 0),
+    red: soulRows.reduce((sum, row) => sum + row.red, 0),
+  };
+  const orangeSoulCount = soulCounts.orange;
+  const premiumQuestProgress = progressByQuest.get(PREMIUM_PROGRESS_QUEST_ID)?.progress ?? 0;
+  const premiumQuestPoints = currencies[PREMIUM_POINTS_KEY] ?? 0;
+  const inventoryCounts: Record<string, number> = {};
+  for (const row of inventoryRows) {
+    inventoryCounts[row.itemId] = (inventoryCounts[row.itemId] ?? 0) + row.quantity;
+  }
   const conditionById = new Map(
     data.tables.general_quest_conditions.map((row) => [row.id, row]),
   );
   const rewardByQuest = new Map(
     data.tables.general_quest_rewards.map((row) => [row.idgeneral_quest, row]),
   );
-  const claimByQuest = new Map<number, boolean>();
+  const claimByGeneralQuest = new Map<number, boolean>();
   for (const quest of data.tables.general_quests) {
-    claimByQuest.set(
+    claimByGeneralQuest.set(
       quest.id,
       (await repos.wp9.claims.find(playerId, 'general_quest', String(quest.id))) !== null,
     );
   }
+  const premiumRows = data.tables.premium_quests.slice().sort((a, b) => a.id - b.id);
+  const premiumClaimByQuest = new Map<number, boolean>();
+  for (const row of premiumRows) {
+    premiumClaimByQuest.set(
+      row.id,
+      (await repos.wp9.claims.find(playerId, 'premium_general_quest', String(row.id))) !== null,
+    );
+  }
 
-  const quests: Wp9GeneralQuestView[] = data.tables.general_quests
+  const generalQuestViews: Wp9GeneralQuestView[] = data.tables.general_quests
     .filter((row) => row.active !== false)
     .sort((a, b) => a.id - b.id)
     .map((quest) => {
+      const chain = generalChainDefinition(quest.idgeneral);
       const condition = conditionById.get((quest.condition1 ?? 1) * 2);
       const conditionInfo = describeGeneralQuestCondition(condition, data);
       const reward = rewardByQuest.get(quest.id);
       const progressRow = progressByQuest.get(quest.id);
-      const claimed = claimByQuest.get(quest.id) ?? false;
-      const prereqClaimed = quest.prereq ? (claimByQuest.get(quest.prereq) ?? false) : true;
-      let met = false;
-      if (conditionInfo.conditionType === 1) {
-        met = orangeSoulCount >= conditionInfo.requiredProgress;
-      } else if (conditionInfo.conditionType === 2) {
-        met = conditionInfo.param0 !== null && ownedGeneralIds.includes(conditionInfo.param0);
-      } else if (conditionInfo.conditionType === 3) {
-        met = (progressRow?.progress ?? 0) >= conditionInfo.requiredProgress;
-      }
-      const rewardDescriptor = reward?.param0
-        ? null
-        : describeWp9Treasure(reward?.treasure_type, reward?.param1);
+      const claimed = claimByGeneralQuest.get(quest.id) ?? false;
+      const prereqClaimed = quest.prereq ? (claimByGeneralQuest.get(quest.prereq) ?? false) : true;
+      const currentProgress =
+        conditionInfo.conditionType === 1
+          ? Math.min(conditionInfo.requiredProgress, orangeSoulCount)
+          : conditionInfo.conditionType === 2
+            ? conditionInfo.param0 !== null && ownedGeneralIds.includes(conditionInfo.param0)
+              ? conditionInfo.requiredProgress
+              : 0
+            : Math.min(conditionInfo.requiredProgress, progressRow?.progress ?? 0);
+      const met = currentProgress >= conditionInfo.requiredProgress;
+      const rewardResolution =
+        reward?.treasure_type !== undefined && (reward.param1 ?? 0) > 0
+          ? resolveTreasureReward(reward.treasure_type, reward.param1 ?? 0)
+          : null;
       const rewardText = reward?.param0
         ? `解锁橙将 #${reward.param0}`
-        : rewardDescriptor
-          ? `${rewardDescriptor.label} ×${rewardDescriptor.amount}`
+        : rewardResolution?.ok
+          ? `${rewardResolution.grant.label} ×${rewardResolution.grant.amount}`
           : reward
             ? '任务奖励待映射'
             : '无奖励';
@@ -1451,30 +1819,120 @@ export async function getGeneralQuestsState(
           ? 'locked'
           : met
             ? 'completed'
-            : (progressRow?.progress ?? 0) > 0
+            : currentProgress > 0
               ? 'in_progress'
               : 'available';
       return {
         id: quest.id,
+        chainKey: chain.key,
+        chainGeneralName: chain.generalName,
         chainGeneralId: quest.idgeneral ?? null,
         name: quest.name ?? `橙将任务 #${quest.id}`,
         description: quest.desc ?? '',
         prereqId: quest.prereq ?? null,
         final: Boolean(quest.final),
+        isPremium: false,
+        requiresBattle: conditionInfo.conditionType === 3,
         status,
         conditionText: conditionInfo.text,
-        progress: Math.min(conditionInfo.requiredProgress, progressRow?.progress ?? 0),
+        progress: currentProgress,
         requiredProgress: Math.max(1, conditionInfo.requiredProgress),
         rewardText,
         claimed,
+        unappliedRewardText: null,
       };
     });
 
+  const premiumQuestViews: Wp9GeneralQuestView[] = premiumRows.map((row, index) => {
+    const questId = PREMIUM_QUEST_ID_OFFSET + row.id;
+    const requirement = resolvePremiumRequirement(row);
+    const reward = analyzePremiumReward(row);
+    const progressRow = progressByQuest.get(questId);
+    const claimed = premiumClaimByQuest.get(row.id) ?? false;
+    const prereq = index === 0 ? null : premiumRows[index - 1]!;
+    const prereqClaimed = prereq ? (premiumClaimByQuest.get(prereq.id) ?? false) : true;
+    const snapshot = premiumRequirementSnapshot(
+      requirement,
+      player,
+      currencies,
+      inventoryCounts,
+      soulCounts,
+      premiumQuestProgress,
+      premiumQuestPoints,
+    );
+    const met = snapshot.current >= snapshot.target && snapshot.costsMet;
+    const rowProgress =
+      requirement.activityTarget === null
+        ? Math.min(1, snapshot.current)
+        : Math.min(requirement.activityTarget, progressRow?.progress ?? snapshot.current);
+    const status: Wp9GeneralQuestView['status'] = claimed
+      ? 'claimed'
+      : !prereqClaimed
+        ? 'locked'
+        : met
+          ? 'completed'
+          : Math.max(rowProgress, snapshot.current) > 0
+            ? 'in_progress'
+            : 'available';
+    const pendingText = reward.pending.map((entry) => entry.label).join(' + ');
+    return {
+      id: questId,
+      chainKey: 'zhaozilong',
+      chainGeneralName: '赵子龙',
+      chainGeneralId: 234,
+      name: `精彩活动·赵子龙 第 ${index + 1} 阶`,
+      description: `原版活动任务文本 #${row.desc ?? row.id}`,
+      prereqId: prereq ? PREMIUM_QUEST_ID_OFFSET + prereq.id : null,
+      final: index === premiumRows.length - 1,
+      isPremium: true,
+      requiresBattle: requirement.activityTarget !== null,
+      status,
+      conditionText: premiumConditionText(
+        requirement,
+        player,
+        currencies,
+        inventoryCounts,
+        soulCounts,
+        premiumQuestProgress,
+        premiumQuestPoints,
+      ),
+      progress: Math.min(snapshot.target, Math.max(rowProgress, snapshot.current)),
+      requiredProgress: Math.max(1, snapshot.target),
+      rewardText: reward.text,
+      claimed,
+      unappliedRewardText: pendingText.length > 0 ? pendingText : null,
+    };
+  });
+
+  const quests = [...generalQuestViews, ...premiumQuestViews];
+  const chains: Wp9OrangeQuestChainView[] = WP21_ORANGE_QUEST_CHAINS.map((chain) => {
+    const chainQuests = quests.filter((quest) => quest.chainKey === chain.key);
+    return {
+      key: chain.key,
+      generalName: chain.generalName,
+      generalTemplateId: chain.generalTemplateId,
+      targetOwned: ownedGeneralIds.includes(chain.generalTemplateId),
+      uiButtonId: chain.uiButtonId,
+      uiButtonName: chain.uiButtonName,
+      source: chain.source,
+      questIds: chainQuests.map((quest) => quest.id),
+      totalCount: chainQuests.length,
+      claimableCount: chainQuests.filter((quest) => quest.status === 'completed').length,
+      claimedCount: chainQuests.filter((quest) => quest.claimed).length,
+      completedCount: chainQuests.filter(
+        (quest) => quest.claimed || quest.status === 'completed',
+      ).length,
+      finalRewardText:
+        chain.source === 'premium_quests'
+          ? `解锁橙将 · ${chain.generalName}`
+          : (chainQuests.find((quest) => quest.final)?.rewardText ?? `解锁橙将 · ${chain.generalName}`),
+    };
+  });
+
   return {
+    chains,
     quests,
-    premiumQuests: data.tables.premium_quests
-      .map(buildPremiumQuestView)
-      .sort((a, b) => a.id - b.id),
+    premiumQuests: premiumRows.map(buildPremiumQuestView),
     premiumNews: data.tables.premium_quest_news
       .map((row) => ({
         id: row.id,
@@ -1502,6 +1960,475 @@ export async function getGeneralQuestsState(
       .sort((a, b) => a.origin - b.origin),
     orangeSoulCount,
     ownedGeneralIds,
+    premiumQuestProgress,
+    premiumQuestPoints,
+  };
+}
+
+async function grantCurrencyReward(
+  repos: Repositories,
+  playerId: string,
+  grant: Wp7RewardGrant,
+  now: number,
+): Promise<Reward> {
+  if (grant.kind === 'CURRENCY' && grant.key === 'reputation') {
+    await addReputation(repos, playerId, grant.amount, now);
+  } else if (grant.kind === 'CURRENCY') {
+    await repos.wp7.currencies.add(playerId, grant.key, grant.amount, now);
+  }
+  return {
+    type: 'CURRENCY',
+    amount: Math.max(1, Math.floor(grant.amount)),
+    currencyId: grant.key,
+    currencyLabel: grant.label,
+  };
+}
+
+async function applyQuestRewardGrant(
+  repos: Repositories,
+  loadedTables: LoadedTables,
+  playerId: string,
+  grant: Wp7RewardGrant,
+  now: number,
+): Promise<{ reward: Reward; reputation: number }> {
+  switch (grant.kind) {
+    case 'CURRENCY':
+      return {
+        reward: await grantCurrencyReward(repos, playerId, grant, now),
+        reputation: grant.key === 'reputation' ? grant.amount : 0,
+      };
+    case 'COPPER':
+    case 'GOLD':
+    case 'SPIRIT':
+    case 'STAMINA':
+    case 'FRIENDSHIP':
+    case 'PLAYER_EXP': {
+      const reward: Reward = { type: grant.kind, amount: Math.max(1, Math.floor(grant.amount)) };
+      await applyRewards(repos, loadedTables, playerId, [reward], now);
+      return { reward, reputation: 0 };
+    }
+    case 'ITEM': {
+      if (!loadedTables.itemsById.has(grant.key)) {
+        throw appError('INTERNAL_ERROR', `任务奖励道具尚未收录：${grant.key}`);
+      }
+      const reward: Reward = {
+        type: 'ITEM',
+        itemId: grant.key,
+        amount: Math.max(1, Math.floor(grant.amount)),
+      };
+      await applyRewards(repos, loadedTables, playerId, [reward], now);
+      return { reward, reputation: 0 };
+    }
+    case 'PRACTICE':
+    case 'DIVINE_SOUL': {
+      const current = await repos.mainHero.getCurrencies(playerId);
+      const practice = (current?.practice ?? 0) + (grant.kind === 'PRACTICE' ? grant.amount : 0);
+      const divineSoul =
+        (current?.divineSoul ?? 0) + (grant.kind === 'DIVINE_SOUL' ? grant.amount : 0);
+      await repos.mainHero.upsertCurrencies(playerId, practice, divineSoul, now);
+      return {
+        reward: {
+          type: 'CURRENCY',
+          currencyId: grant.key,
+          currencyLabel: grant.label,
+          amount: Math.max(1, Math.floor(grant.amount)),
+        },
+        reputation: 0,
+      };
+    }
+  }
+}
+
+async function deductPremiumGrants(
+  repos: Repositories,
+  playerId: string,
+  player: PlayerRow,
+  grants: readonly Wp7RewardGrant[],
+  now: number,
+  productRefId = '',
+): Promise<void> {
+  let copper = player.copper;
+  let gold = player.gold;
+  let spirit = player.spirit;
+  let stamina = player.stamina;
+  let friendship = player.friendship;
+  const currencyCosts = new Map<string, number>();
+  const itemCosts = new Map<string, number>();
+  for (const grant of grants) {
+    switch (grant.kind) {
+      case 'COPPER':
+        copper -= grant.amount;
+        break;
+      case 'GOLD':
+        gold -= grant.amount;
+        break;
+      case 'SPIRIT':
+        spirit -= grant.amount;
+        break;
+      case 'STAMINA':
+        stamina -= grant.amount;
+        break;
+      case 'FRIENDSHIP':
+        friendship -= grant.amount;
+        break;
+      case 'CURRENCY':
+        currencyCosts.set(grant.key, (currencyCosts.get(grant.key) ?? 0) + grant.amount);
+        break;
+      case 'ITEM':
+        itemCosts.set(grant.key, (itemCosts.get(grant.key) ?? 0) + grant.amount);
+        break;
+      default:
+        throw appError('INTERNAL_ERROR', `活动任务费用类型不支持：${grant.kind}`);
+    }
+  }
+  if (copper < 0 || gold < 0 || spirit < 0 || stamina < 0 || friendship < 0) {
+    throw appError('INSUFFICIENT_RESOURCES', '活动任务所需资源不足');
+  }
+  for (const [key, amount] of currencyCosts) {
+    const ok = await repos.wp7.currencies.trySpend(playerId, key, amount, now);
+    if (!ok) throw appError('INSUFFICIENT_RESOURCES', `活动钱包余额不足：${key}`);
+  }
+  for (const [itemId, amount] of itemCosts) {
+    const row = await repos.inventory.findByPlayerItem(playerId, itemId);
+    if (!row || row.quantity < amount) {
+      throw appError('INSUFFICIENT_RESOURCES', `活动道具不足：${itemId}`);
+    }
+    await repos.p5.growth.updateInventoryQuantity(
+      playerId,
+      row.id,
+      row.quantity - amount,
+      now,
+    );
+  }
+  await repos.players.update(playerId, {
+    copper,
+    gold,
+    spirit,
+    stamina,
+    friendship,
+    updatedAt: now,
+  });
+  if (gold < player.gold) {
+    await repos.p97Consume.recordGold(playerId, {
+      amount: player.gold - gold,
+      productKind: 'premium_quest',
+      productRefId,
+      idempotencyKey: `p97-consume:premium-quest:${randomUUID()}`,
+      now,
+    });
+  }
+}
+
+async function unlockGeneralTemplate(
+  repos: Repositories,
+  loadedTables: LoadedTables,
+  playerId: string,
+  generalTemplateId: number,
+  now: number,
+): Promise<string> {
+  const templateId = `hero_gen_${generalTemplateId}`;
+  if (!loadedTables.heroesById.has(templateId)) {
+    throw appError('INTERNAL_ERROR', `橙将模板不存在：${templateId}`);
+  }
+  const existing = await repos.heroes.findByPlayerAndTemplate(playerId, templateId);
+  if (!existing) {
+    await repos.heroes.createMany([
+      {
+        id: randomUUID(),
+        playerId,
+        templateId,
+        level: 1,
+        star: 1,
+        exp: 0,
+        isMainHero: false,
+        equipmentJson: '{}',
+        amuletId: null,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ]);
+  }
+  return templateId;
+}
+
+async function incrementPremiumActivity(
+  repos: Repositories,
+  playerId: string,
+  now: number,
+): Promise<void> {
+  const current = await repos.wp9.quests.findByPlayerQuest(
+    playerId,
+    PREMIUM_PROGRESS_QUEST_ID,
+  );
+  const nextProgress = (current?.progress ?? 0) + PREMIUM_ACTIVITY_STEP;
+  if (current) {
+    await repos.wp9.quests.update(playerId, PREMIUM_PROGRESS_QUEST_ID, {
+      progress: nextProgress,
+      completedAt: current.completedAt ?? now,
+      updatedAt: now,
+    });
+  } else {
+    await repos.wp9.quests.insert({
+      id: randomUUID(),
+      playerId,
+      questId: PREMIUM_PROGRESS_QUEST_ID,
+      progress: nextProgress,
+      completedAt: now,
+      updatedAt: now,
+    });
+  }
+  await repos.wp7.currencies.add(playerId, PREMIUM_POINTS_KEY, PREMIUM_ACTIVITY_STEP, now);
+}
+
+async function handlePremiumQuestAction(
+  repos: Repositories,
+  loadedTables: LoadedTables,
+  data: Wp9HeroSystemsTablesData,
+  playerId: string,
+  player: PlayerRow,
+  input: Wp9GeneralQuestActionRequest,
+  nextSeed: () => number,
+  now: number,
+): Promise<Omit<Wp9GeneralQuestActionResponse, 'playerState'>> {
+  const rawQuestId = input.questId - PREMIUM_QUEST_ID_OFFSET;
+  const rows = data.tables.premium_quests.slice().sort((a, b) => a.id - b.id);
+  const index = rows.findIndex((row) => row.id === rawQuestId);
+  const row = rows[index];
+  if (!row) throw appError('NOT_FOUND', '精彩活动任务不存在');
+  const prereq = index > 0 ? rows[index - 1] : undefined;
+  if (prereq) {
+    const prereqClaimed =
+      (await repos.wp9.claims.find(playerId, 'premium_general_quest', String(prereq.id))) !== null;
+    if (!prereqClaimed) {
+      throw appError(
+        'PREREQUISITE_NOT_MET',
+        `请先完成精彩活动前置阶段 #${prereq.id}`,
+      );
+    }
+  }
+  const existingClaim = await repos.wp9.claims.find(
+    playerId,
+    'premium_general_quest',
+    String(row.id),
+  );
+  if (existingClaim) throw appError('EVENT_ALREADY_CLAIMED', '该活动阶段奖励已领取');
+
+  const requirement = resolvePremiumRequirement(row);
+  const rewardAnalysis = analyzePremiumReward(row);
+  const progressQuestId = PREMIUM_QUEST_ID_OFFSET + row.id;
+  const globalProgress =
+    (await repos.wp9.quests.findByPlayerQuest(playerId, PREMIUM_PROGRESS_QUEST_ID))?.progress ?? 0;
+  const points = await repos.wp7.currencies.get(playerId, PREMIUM_POINTS_KEY);
+  const soulRows = await repos.wp9.souls.listByPlayer(playerId);
+  const inventoryRows = await repos.inventory.listByPlayer(playerId);
+  const inventoryCounts: Record<string, number> = {};
+  for (const inventoryRow of inventoryRows) {
+    inventoryCounts[inventoryRow.itemId] =
+      (inventoryCounts[inventoryRow.itemId] ?? 0) + inventoryRow.quantity;
+  }
+  const soulCounts: Wp9SoulCounts = {
+    blue: soulRows.reduce((sum, soul) => sum + soul.blue, 0),
+    purple: soulRows.reduce((sum, soul) => sum + soul.purple, 0),
+    orange: soulRows.reduce((sum, soul) => sum + soul.orange, 0),
+    red: soulRows.reduce((sum, soul) => sum + soul.red, 0),
+  };
+  let won: boolean | null = null;
+  let battleReport: Wp9GeneralQuestActionResponse['battleReport'] = null;
+  const rewards: Reward[] = [];
+  const unappliedRewards: Wp9GeneralQuestUnappliedReward[] = [];
+  let unlockedHeroTemplateId: string | null = null;
+  let reputationGained = 0;
+
+  if (input.action === 'challenge') {
+    if (requirement.activityTarget === null) {
+      throw appError('PREREQUISITE_NOT_MET', '该阶段需缴纳指定活动资源，无需战斗推进');
+    }
+    const snapshot = premiumRequirementSnapshot(
+      requirement,
+      player,
+      await repos.wp7.currencies.listByPlayer(playerId),
+      inventoryCounts,
+      soulCounts,
+      globalProgress,
+      points,
+    );
+    if (snapshot.current >= snapshot.target) {
+      throw appError('CONFLICT', '该阶段活动进度已完成，可直接领取奖励');
+    }
+    if (player.stamina < 10) {
+      throw appError('STAMINA_INSUFFICIENT', '体力不足，活动推进需要 10 点体力');
+    }
+    await repos.players.update(playerId, { stamina: player.stamina - 10, updatedAt: now });
+    const battleCtx = await buildBattleContext(repos, loadedTables, playerId);
+    const enemyHero =
+      loadedTables.heroesById.get('hero_gen_234') ??
+      loadedTables.heroes[(input.questId * 11) % loadedTables.heroes.length]!;
+    const enemyUnits = buildEnemyUnits(
+      [
+        {
+          heroId: enemyHero.id,
+          level: Math.max(1, Math.min(80, player.level + 2)),
+          star: Math.max(1, Math.min(4, Math.ceil(player.level / 25))),
+          slot: 4,
+        },
+      ],
+      loadedTables,
+    );
+    const seed = nextSeed() >>> 0;
+    battleReport = simulateBattle({
+      mode: 'PVE',
+      seed,
+      units: [...battleCtx.units, ...enemyUnits],
+    });
+    won = battleReport.summary.winnerSide === 'PLAYER';
+    if (won) {
+      await incrementPremiumActivity(repos, playerId, now);
+      const afterProgress =
+        (await repos.wp9.quests.findByPlayerQuest(playerId, PREMIUM_PROGRESS_QUEST_ID))
+          ?.progress ?? globalProgress;
+      const afterPoints = await repos.wp7.currencies.get(playerId, PREMIUM_POINTS_KEY);
+      const nextCurrent =
+        requirement.activitySource === 'points'
+          ? Math.min(requirement.activityTarget, afterPoints)
+          : Math.min(requirement.activityTarget, afterProgress);
+      const currentRow = await repos.wp9.quests.findByPlayerQuest(playerId, progressQuestId);
+      if (currentRow) {
+        await repos.wp9.quests.update(playerId, progressQuestId, {
+          progress: nextCurrent,
+          completedAt: nextCurrent >= requirement.activityTarget ? now : null,
+          updatedAt: now,
+        });
+      } else {
+        await repos.wp9.quests.insert({
+          id: randomUUID(),
+          playerId,
+          questId: progressQuestId,
+          progress: nextCurrent,
+          completedAt: nextCurrent >= requirement.activityTarget ? now : null,
+          updatedAt: now,
+        });
+      }
+    }
+  } else {
+    const currencies = await repos.wp7.currencies.listByPlayer(playerId);
+    const snapshot = premiumRequirementSnapshot(
+      requirement,
+      player,
+      currencies,
+      inventoryCounts,
+      soulCounts,
+      globalProgress,
+      points,
+    );
+    if (snapshot.current < snapshot.target) {
+      throw appError(
+        'PREREQUISITE_NOT_MET',
+        requirement.activitySource === 'points'
+          ? `精彩活动积分不足（需要 ${snapshot.target}，当前 ${points}）`
+          : requirement.activitySource === 'progress'
+            ? `累计活动进度不足（需要 ${snapshot.target}，当前 ${globalProgress}）`
+            : `活动条件尚未达标${snapshot.missing.length > 0 ? `：缺少 ${snapshot.missing.join('、')}` : ''}`,
+      );
+    }
+    if (requirement.soulCost) {
+      const current = soulCounts[requirement.soulCost.color];
+      if (current < requirement.soulCost.amount) {
+        throw appError(
+          'INSUFFICIENT_RESOURCES',
+          `${soulLabel(requirement.soulCost.color)}不足（需要 ${requirement.soulCost.amount}，当前 ${current}）`,
+        );
+      }
+    }
+    await deductPremiumGrants(repos, playerId, player, requirement.grants, now, `quest:${row.id}`);
+    if (requirement.activitySource === 'points' && requirement.activityTarget !== null) {
+      const spent = await repos.wp7.currencies.trySpend(
+        playerId,
+        PREMIUM_POINTS_KEY,
+        requirement.activityTarget,
+        now,
+      );
+      if (!spent) throw appError('INSUFFICIENT_RESOURCES', '精彩活动积分不足');
+    }
+    if (requirement.soulCost) {
+      await consumeTotalSoul(
+        repos,
+        playerId,
+        requirement.soulCost.color,
+        requirement.soulCost.amount,
+        now,
+      );
+    }
+    await repos.wp9.claims.insert({
+      id: randomUUID(),
+      playerId,
+      claimKind: 'premium_general_quest',
+      claimKey: String(row.id),
+      claimedAt: now,
+      payloadJson: JSON.stringify({
+        questId: progressQuestId,
+        sourceTable: 'premium_quests',
+        sourceQuestId: row.id,
+        unappliedRewards: rewardAnalysis.pending,
+        rawReward: {
+          awardTreasure: row.award_treasure ?? null,
+          awardParam: row.award_param ?? null,
+          awardAmount: row.award_amount ?? null,
+          friendship: row.friendship ?? null,
+        },
+      }),
+    });
+    const currentRow = await repos.wp9.quests.findByPlayerQuest(playerId, progressQuestId);
+    const completedProgress = Math.max(1, requirement.activityTarget ?? 1);
+    if (currentRow) {
+      await repos.wp9.quests.update(playerId, progressQuestId, {
+        progress: Math.max(currentRow.progress, completedProgress),
+        completedAt: currentRow.completedAt ?? now,
+        updatedAt: now,
+      });
+    } else {
+      await repos.wp9.quests.insert({
+        id: randomUUID(),
+        playerId,
+        questId: progressQuestId,
+        progress: completedProgress,
+        completedAt: now,
+        updatedAt: now,
+      });
+    }
+    for (const grant of rewardAnalysis.grants) {
+      const applied = await applyQuestRewardGrant(
+        repos,
+        loadedTables,
+        playerId,
+        grant,
+        now,
+      );
+      rewards.push(applied.reward);
+      reputationGained += applied.reputation;
+    }
+    unappliedRewards.push(...rewardAnalysis.pending);
+    if (index === rows.length - 1) {
+      unlockedHeroTemplateId = await unlockGeneralTemplate(
+        repos,
+        loadedTables,
+        playerId,
+        234,
+        now,
+      );
+    }
+  }
+
+  const state = await getGeneralQuestsState(repos, data, playerId);
+  const questView = state.quests.find((quest) => quest.id === input.questId)!;
+  return {
+    quest: questView,
+    won,
+    battleReport,
+    rewards,
+    unappliedRewards,
+    unlockedHeroTemplateId,
+    reputationGained,
+    state,
   };
 }
 
@@ -1515,6 +2442,18 @@ export async function handleGeneralQuestAction(
   now: number,
 ): Promise<Omit<Wp9GeneralQuestActionResponse, 'playerState'>> {
   const player = await lockPlayer(repos, playerId);
+  if (input.questId > PREMIUM_QUEST_ID_OFFSET) {
+    return handlePremiumQuestAction(
+      repos,
+      loadedTables,
+      data,
+      playerId,
+      player,
+      input,
+      nextSeed,
+      now,
+    );
+  }
   const quest = data.tables.general_quests.find((row) => row.id === input.questId);
   if (!quest || quest.active === false) throw appError('NOT_FOUND', '橙将任务不存在');
   const condition = data.tables.general_quest_conditions.find(
@@ -1538,6 +2477,7 @@ export async function handleGeneralQuestAction(
   let won: boolean | null = null;
   let battleReport: Wp9GeneralQuestActionResponse['battleReport'] = null;
   const rewards: Reward[] = [];
+  const unappliedRewards: Wp9GeneralQuestUnappliedReward[] = [];
   let unlockedHeroTemplateId: string | null = null;
   let reputationGained = 0;
 
@@ -1577,11 +2517,23 @@ export async function handleGeneralQuestAction(
     });
     won = battleReport.summary.winnerSide === 'PLAYER';
     if (won) {
-      await repos.wp9.quests.update(playerId, quest.id, {
-        progress: conditionInfo.requiredProgress,
-        completedAt: now,
-        updatedAt: now,
-      });
+      const nextProgress = conditionInfo.requiredProgress;
+      if (progressRow) {
+        await repos.wp9.quests.update(playerId, quest.id, {
+          progress: nextProgress,
+          completedAt: now,
+          updatedAt: now,
+        });
+      } else {
+        await repos.wp9.quests.insert({
+          id: randomUUID(),
+          playerId,
+          questId: quest.id,
+          progress: nextProgress,
+          completedAt: now,
+          updatedAt: now,
+        });
+      }
     }
   } else {
     if (conditionInfo.conditionType === 1) {
@@ -1640,56 +2592,28 @@ export async function handleGeneralQuestAction(
       (row) => row.idgeneral_quest === quest.id,
     );
     if (reward?.param0) {
-      const templateId = `hero_gen_${Math.floor(reward.param0)}`;
-      const heroDef = loadedTables.heroesById.get(templateId);
-      if (!heroDef) throw appError('PREREQUISITE_NOT_MET', `橙将模板不存在：${templateId}`);
-      const existingHero = await repos.heroes.findByPlayerAndTemplate(playerId, templateId);
-      if (!existingHero) {
-        await repos.heroes.createMany([
-          {
-            id: randomUUID(),
-            playerId,
-            templateId,
-            level: 1,
-            star: 1,
-            exp: 0,
-            isMainHero: false,
-            equipmentJson: '{}',
-            amuletId: null,
-            createdAt: now,
-            updatedAt: now,
-          },
-        ]);
-      }
-      unlockedHeroTemplateId = templateId;
-    } else if (reward?.treasure_type && reward.param1) {
-      const descriptor = describeWp9Treasure(reward.treasure_type, reward.param1);
-      if (!descriptor) throw appError('PREREQUISITE_NOT_MET', '任务奖励类型尚未映射');
-      if (descriptor.kind === 'SOUL') {
-        const heroes = await repos.heroes.listByPlayer(playerId);
-        const targetHero = heroes.find((row) => row.isMainHero) ?? heroes[0];
-        if (!targetHero) throw appError('PREREQUISITE_NOT_MET', '没有可接收将魂的武将');
-        await addSoulToHero(
-          repos,
-          playerId,
-          targetHero.id,
-          descriptor.color,
-          descriptor.amount,
-          now,
-        );
-        rewards.push({
-          type: 'ITEM',
-          itemId: `wp9_soul_${descriptor.color}`,
-          amount: descriptor.amount,
-        });
-      } else {
-        const rewardBody: Reward = { type: descriptor.kind, amount: descriptor.amount };
-        await applyRewards(repos, loadedTables, playerId, [rewardBody], now);
-        rewards.push(rewardBody);
-      }
+      unlockedHeroTemplateId = await unlockGeneralTemplate(
+        repos,
+        loadedTables,
+        playerId,
+        Math.floor(reward.param0),
+        now,
+      );
+    } else if (reward?.treasure_type !== undefined && (reward.param1 ?? 0) > 0) {
+      const resolved = resolveTreasureReward(reward.treasure_type, reward.param1 ?? 0);
+      if (!resolved.ok) throw appError('PREREQUISITE_NOT_MET', resolved.reason);
+      const applied = await applyQuestRewardGrant(
+        repos,
+        loadedTables,
+        playerId,
+        resolved.grant,
+        now,
+      );
+      rewards.push(applied.reward);
+      reputationGained += applied.reputation;
     }
-    reputationGained = 50 + quest.id * 10;
-    await addReputation(repos, playerId, reputationGained, now);
+    reputationGained += 50 + quest.id * 10;
+    await addReputation(repos, playerId, 50 + quest.id * 10, now);
   }
 
   const state = await getGeneralQuestsState(repos, data, playerId);
@@ -1699,6 +2623,7 @@ export async function handleGeneralQuestAction(
     won,
     battleReport,
     rewards,
+    unappliedRewards,
     unlockedHeroTemplateId,
     reputationGained,
     state,

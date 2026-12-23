@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   CircleExclamationPoint,
+  Dices,
   LoaderCircle,
   LogOut,
   Save,
@@ -21,6 +22,7 @@ import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gende
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { formatNumber } from '../../lib/format';
+import { playerApi } from '../../net/http';
 import { ModalHeader } from '../components/ModalChrome';
 import { FOCUS_RING, TOUCH_TARGET } from '../lib/styles';
 
@@ -39,6 +41,34 @@ interface ServerMessage {
 
 const INPUT_CLASS =
   'min-h-[48px] w-full rounded-xl border bg-ink-950/45 px-3.5 text-sm text-mist-100 placeholder:text-mist-500 outline-none transition-[border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-gold-300/70 focus:bg-ink-950/70 focus:ring-2 focus:ring-gold-300/25';
+
+export const RANDOM_NAME_FAILURE_MESSAGE = '随机起名失败，请重试';
+
+interface RandomNameFailureHandlers {
+  setRegisterError: (message: string | null) => void;
+  setRenameError: (message: string | null) => void;
+  pushToast: (toast: {
+    tone: 'error';
+    title: string;
+    message: string;
+  }) => void;
+}
+
+export function notifyRandomNameFailure(
+  target: 'register' | 'rename',
+  handlers: RandomNameFailureHandlers,
+): void {
+  if (target === 'register') {
+    handlers.setRegisterError(RANDOM_NAME_FAILURE_MESSAGE);
+  } else {
+    handlers.setRenameError(RANDOM_NAME_FAILURE_MESSAGE);
+  }
+  handlers.pushToast({
+    tone: 'error',
+    title: '随机起名失败',
+    message: RANDOM_NAME_FAILURE_MESSAGE,
+  });
+}
 
 export function AuthModal() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -63,6 +93,10 @@ export function AuthModal() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [nameSuggestionLoading, setNameSuggestionLoading] = useState(false);
+  const [renameDraft, setRenameDraft] = useState(player?.name ?? '');
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [serverInput, setServerInput] = useState(serverUrl);
@@ -72,7 +106,64 @@ export function AuthModal() {
     setServerInput(serverUrl);
   }, [serverUrl]);
 
+  useEffect(() => {
+    if (player?.name) setRenameDraft(player.name);
+  }, [player?.name]);
+
   const busy = status === 'loading';
+
+  const drawRandomName = async (target: 'register' | 'rename') => {
+    if (nameSuggestionLoading || busy || renaming) return;
+    setNameSuggestionLoading(true);
+    if (target === 'register') {
+      setFieldErrors((prev) => ({ ...prev, name: undefined }));
+    } else {
+      setRenameError(null);
+    }
+    try {
+      const result = await playerApi.randomNames(1);
+      const suggestion = result.names[0];
+      if (!suggestion) throw new Error('random names response was empty');
+      if (target === 'register') {
+        setName(suggestion);
+        setFieldErrors((prev) => ({ ...prev, name: undefined }));
+      } else {
+        setRenameDraft(suggestion);
+      }
+    } catch {
+      notifyRandomNameFailure(target, {
+        setRegisterError: (message) =>
+          setFieldErrors((prev) => ({ ...prev, name: message ?? undefined })),
+        setRenameError,
+        pushToast: (toast) => useUiStore.getState().pushToast(toast),
+      });
+    } finally {
+      setNameSuggestionLoading(false);
+    }
+  };
+
+  const handleRename = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (renaming) return;
+    const parsed = PlayerNameSchema.safeParse(renameDraft.trim());
+    if (!parsed.success) {
+      setRenameError(parsed.error.issues[0]?.message ?? '道号需为 1–24 个字符');
+      return;
+    }
+    setRenaming(true);
+    setRenameError(null);
+    try {
+      const result = await usePlayerStore.getState().rename(parsed.data);
+      if (!result) return;
+      setRenameDraft(result.name);
+      useUiStore.getState().pushToast({
+        tone: 'success',
+        title: result.previousName === result.name ? '道号未变更' : `道号已改为「${result.name}」`,
+      });
+    } finally {
+      setRenaming(false);
+    }
+  };
 
   const handleGuest = async () => {
     if (busy) return;
@@ -251,6 +342,48 @@ export function AuthModal() {
                     })}
                   </div>
                 </div>
+                <form onSubmit={(event) => void handleRename(event)} className="mt-2.5 space-y-1.5">
+                  <label htmlFor="auth-rename-input" className="block text-[11px] text-mist-400">
+                    道号改名
+                  </label>
+                  <div className="flex items-stretch gap-1.5">
+                    <input
+                      id="auth-rename-input"
+                      name="rename"
+                      type="text"
+                      value={renameDraft}
+                      maxLength={24}
+                      onChange={(event) => {
+                        setRenameDraft(event.target.value);
+                        setRenameError(null);
+                      }}
+                      disabled={renaming}
+                      aria-invalid={renameError ? true : undefined}
+                      className={`${INPUT_CLASS} min-w-0 flex-1 border-gold-300/20 disabled:opacity-60`}
+                    />
+                    <button
+                      type="button"
+                      disabled={renaming || nameSuggestionLoading || busy}
+                      onClick={() => void drawRandomName('rename')}
+                      className={`inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1 rounded-xl border border-gold-300/30 px-2.5 text-[12px] font-semibold text-gold-100 disabled:opacity-45 ${FOCUS_RING}`}
+                    >
+                      <Dices size={14} aria-hidden="true" />
+                      随机
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={renaming || busy}
+                      className={`inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-xl border border-jade-400/40 bg-jade-500/15 px-3 text-[12px] font-semibold text-jade-200 disabled:opacity-45 ${FOCUS_RING}`}
+                    >
+                      {renaming ? '保存中…' : '改名'}
+                    </button>
+                  </div>
+                  {renameError ? (
+                    <p role="alert" className="text-[11px] leading-snug text-cinnabar-400">
+                      {renameError}
+                    </p>
+                  ) : null}
+                </form>
               </div>
             </div>
             <button
@@ -399,26 +532,41 @@ export function AuthModal() {
                   <label htmlFor="auth-name" className="mb-1 block text-xs font-medium text-mist-100">
                     昵称（可选）
                   </label>
-                  <input
-                    id="auth-name"
-                    name="name"
-                    type="text"
-                    value={name}
-                    maxLength={24}
-                    onChange={(event) => {
-                      setName(event.target.value);
-                      if (fieldErrors.name) {
-                        setFieldErrors((prev) => ({ ...prev, name: undefined }));
-                      }
-                    }}
-                    autoComplete="nickname"
-                    placeholder="1–24 个字符，留空由系统取名"
-                    aria-invalid={fieldErrors.name ? true : undefined}
-                    aria-describedby={fieldErrors.name ? 'auth-name-error' : undefined}
-                    className={`${INPUT_CLASS} ${
-                      fieldErrors.name ? 'border-cinnabar-500/70' : 'border-gold-300/20'
-                    }`}
-                  />
+                  <div className="flex items-stretch gap-1.5">
+                    <input
+                      id="auth-name"
+                      name="name"
+                      type="text"
+                      value={name}
+                      maxLength={24}
+                      onChange={(event) => {
+                        setName(event.target.value);
+                        if (fieldErrors.name) {
+                          setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                        }
+                      }}
+                      autoComplete="nickname"
+                      placeholder="1–24 个字符，留空由系统取名"
+                      aria-invalid={fieldErrors.name ? true : undefined}
+                      aria-describedby={fieldErrors.name ? 'auth-name-error' : undefined}
+                      className={`${INPUT_CLASS} min-w-0 flex-1 ${
+                        fieldErrors.name ? 'border-cinnabar-500/70' : 'border-gold-300/20'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      disabled={busy || nameSuggestionLoading}
+                      onClick={() => void drawRandomName('register')}
+                      className={`inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1 rounded-xl border border-gold-300/30 px-3 text-[12px] font-semibold text-gold-100 disabled:opacity-45 ${FOCUS_RING}`}
+                    >
+                      {nameSuggestionLoading ? (
+                        <LoaderCircle size={14} aria-hidden="true" className="animate-spin" />
+                      ) : (
+                        <Dices size={14} aria-hidden="true" />
+                      )}
+                      随机起名
+                    </button>
+                  </div>
                   {fieldErrors.name ? (
                     <p id="auth-name-error" className="mt-1 text-[11px] leading-snug text-cinnabar-400">
                       {fieldErrors.name}

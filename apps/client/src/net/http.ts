@@ -24,6 +24,10 @@ import {
   MainHeroTalentUpgradeResponseSchema,
   MainHeroTalentsResponseSchema,
   OnboardingAckResponseSchema,
+  P97CreationWelcomeResponseSchema,
+  P97PlayerRenameResponseSchema,
+  P97RandomNamesResponseSchema,
+  PaymentRuntimeConfigSchema,
   PlayerCheckinResponseSchema,
   PlayerStateResponseSchema,
   ReplayResponseSchema,
@@ -62,6 +66,10 @@ import type {
   MainHeroTalentsResponse,
   OnboardingAckRequest,
   OnboardingAckResponse,
+  P97CreationWelcomeResponse,
+  P97PlayerRenameResponse,
+  P97RandomNamesResponse,
+  PaymentRuntimeConfig,
   PlayerCheckinResponse,
   PlayerStateResponse,
   RegisterRequest,
@@ -310,6 +318,15 @@ export const mainHeroApi = {
     }),
 };
 
+export const configApi = {
+  runtime: (): Promise<PaymentRuntimeConfig> =>
+    apiRequest('/config/runtime', {
+      schema: PaymentRuntimeConfigSchema,
+      auth: false,
+      silentError: true,
+    }),
+};
+
 export const playerApi = {
   getState: (silentError?: boolean): Promise<PlayerStateResponse> =>
     apiRequest('/player/state', {
@@ -322,6 +339,26 @@ export const playerApi = {
       method: 'POST',
       body: {},
       schema: PlayerCheckinResponseSchema,
+    }),
+
+  randomNames: (count = 5): Promise<P97RandomNamesResponse> =>
+    apiRequest(`/player/random-names?count=${encodeURIComponent(String(count))}`, {
+      schema: P97RandomNamesResponseSchema,
+      auth: false,
+      silentError: true,
+    }),
+
+  welcomeEvent: (): Promise<P97CreationWelcomeResponse> =>
+    apiRequest('/player/welcome-event', {
+      schema: P97CreationWelcomeResponseSchema,
+      silentError: true,
+    }),
+
+  rename: (name: string): Promise<P97PlayerRenameResponse> =>
+    apiRequest('/player/name', {
+      method: 'PATCH',
+      body: { name },
+      schema: P97PlayerRenameResponseSchema,
     }),
 };
 

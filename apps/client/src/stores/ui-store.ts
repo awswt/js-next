@@ -18,6 +18,7 @@ import type {
 } from '@js/shared';
 import { UI_STORAGE_KEY, readStorageItem, writeStorageItem } from '../net/endpoints';
 import type { Wp13PanelTab } from '../ui/panels/wp13/Wp13GuildNationPanel';
+import type { LiveOpsTab } from '../ui/panels/p97/LiveOpsEventsPanel';
 
 export const QUALITY_LEVELS = ['ultra', 'balanced', 'saver'] as const;
 export type QualityLevel = (typeof QUALITY_LEVELS)[number];
@@ -57,7 +58,15 @@ export type WsStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'd
 export type PlayerHubTab = 'account' | 'audio-video' | 'cdk' | 'vip';
 export type Wp14bSocialTab = 'events' | 'friends' | 'chat' | 'lottery';
 
-export type ShopModalTab = 'market' | 'mystery' | 'exchange' | 'diamond' | 'vip' | 'workshop' | 'back';
+export type ShopModalTab =
+  | 'limited'
+  | 'market'
+  | 'mystery'
+  | 'exchange'
+  | 'diamond'
+  | 'vip'
+  | 'workshop'
+  | 'back';
 export type Wp12Tab = 'codex' | 'guides' | 'story' | 'city' | 'patrol';
 
 export type ModalEntry =
@@ -81,6 +90,7 @@ export type ModalEntry =
   | { id: string; type: 'pvp' }
   | { id: string; type: 'social'; initialTab?: 'chat' | 'welfare' }
   | { id: string; type: 'wp14b-social'; initialTab?: Wp14bSocialTab }
+  | { id: string; type: 'p97-liveops'; initialTab?: LiveOpsTab }
   | { id: string; type: 'adventure' }
   | { id: string; type: 'artifact-gem' }
   | { id: string; type: 'wp10-equipment' }
@@ -118,6 +128,7 @@ export type ModalInput =
   | { type: 'pvp' }
   | { type: 'social'; initialTab?: 'chat' | 'welfare' }
   | { type: 'wp14b-social'; initialTab?: Wp14bSocialTab }
+  | { type: 'p97-liveops'; initialTab?: LiveOpsTab }
   | { type: 'adventure' }
   | { type: 'artifact-gem' }
   | { type: 'wp10-equipment' }
@@ -240,6 +251,7 @@ const MODAL_TO_GAMEPLAY_FEATURE: Partial<Record<ModalInput['type'], GameplayFeat
   recruit: 'recruit',
   social: 'social',
   'wp14b-social': 'social',
+  'p97-liveops': 'social',
   arena: 'arena',
   pvp: 'pvp',
   'artifact-gem': 'artifact-gem',

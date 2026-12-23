@@ -178,32 +178,16 @@ export function ArenaPanel() {
             </span>
           ) : null
         }
+        contentClassName="flex flex-col"
         actions={
-          <>
-            <SealButton
-              variant="secondary"
-              onClick={() => openModal({ type: 'wp15-social', initialTab: 'duel' })}
-              className="min-w-[96px] px-3"
-            >
-              <Swords size={16} aria-hidden="true" />
-              好友切磋
-            </SealButton>
-            <SealButton
-              variant="secondary"
-              onClick={() => openModal({ type: 'wp15-social', initialTab: 'preset' })}
-              className="min-w-[96px] px-3"
-            >
-              <Swords size={16} aria-hidden="true" />
-              预设对决
-            </SealButton>
-            {tab === 'rank' ? (
+          tab === 'rank' ? (
             <div className="flex items-center gap-1.5">
               <SealButton
                 variant="secondary"
                 onClick={() => setLeaderboardOpen(true)}
-                className="min-w-[92px] px-3"
+                className="min-w-[82px] px-3 text-[12px]"
               >
-                <List size={16} aria-hidden="true" />
+                <List size={15} aria-hidden="true" />
                 榜单
               </SealButton>
               <Wp13EntryAction
@@ -212,10 +196,10 @@ export function ArenaPanel() {
                 testId="open-wp13-arena"
               />
             </div>
-          ) : null}
-          </>
+          ) : null
         }
       >
+        <div className="min-h-0 flex-1 overflow-hidden">
         {tab === 'rank' ? (
           ranking === null ? (
             rankingStatus === 'error' ? (
@@ -429,6 +413,28 @@ export function ArenaPanel() {
             )}
           </div>
         ) : null}
+        </div>
+        <nav
+          aria-label="更多竞技入口"
+          className="scrollbar-none flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-gold-300/15 bg-ink-950/55 px-3 py-1.5"
+        >
+          <button
+            type="button"
+            onClick={() => openModal({ type: 'wp15-social', initialTab: 'duel' })}
+            className="inline-flex h-[34px] min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-gold-300/22 bg-white/[0.04] px-2.5 text-[12px] font-medium text-mist-100 transition-colors hover:border-gold-200/55 hover:bg-gold-300/12 hover:text-gold-100"
+          >
+            <Swords size={13} className="shrink-0 text-gold-200/90" aria-hidden="true" />
+            <span>好友切磋</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openModal({ type: 'wp15-social', initialTab: 'preset' })}
+            className="inline-flex h-[34px] min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-gold-300/22 bg-white/[0.04] px-2.5 text-[12px] font-medium text-mist-100 transition-colors hover:border-gold-200/55 hover:bg-gold-300/12 hover:text-gold-100"
+          >
+            <Swords size={13} className="shrink-0 text-gold-200/90" aria-hidden="true" />
+            <span>预设对决</span>
+          </button>
+        </nav>
       </StageShell>
 
       <FloatingDrawer

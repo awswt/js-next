@@ -480,7 +480,7 @@ export function Wp9HubPanel() {
       <ModalHeader
         icon={<Landmark size={18} aria-hidden="true" />}
         title="府邸养成"
-        subtitle="官职俸禄 · 门派宝库 · 冥想巡查 · 橙将任务"
+        subtitle="官职俸禄 · 门派宝库 · 冥想巡查 · 关羽/杨戬/赵子龙/斗姆元君橙将任务"
         onClose={() => closeModal()}
       />
       <div className="grid shrink-0 grid-cols-5 gap-1 border-b border-gold-300/15 px-3 py-2">

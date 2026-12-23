@@ -143,6 +143,60 @@ export const SFX_GAIN: Readonly<Record<SfxName, number>> = {
   'battle.defeat': 0.92,
 };
 
+export const LEGACY_SKILL_SOUND_DEFAULT = 'chop_03' as const;
+export const LEGACY_SKILL_SOUND_ALIASES = {
+  winds_07: 'winds_06',
+} as const;
+
+export interface LegacySkillSoundRow {
+  id?: string | number;
+  handle?: string;
+  attack?: string;
+  fly_effect?: string;
+  hit_effect?: string;
+}
+
+const LEGACY_SKILL_SOUND_ROLES = ['handle', 'attack', 'fly_effect', 'hit_effect'] as const;
+const LEGACY_SKILL_SOUND_SOURCE_PATTERN = /^[a-z][a-z0-9_]*$/;
+
+/** 原版音频短名 → sfx_v2 相对路径；`winds_07` 是源表已知悬空引用，显式回退到 winds_06。 */
+export function legacyBattleSfxPath(sourceName: string): string | null {
+  const normalized = sourceName.trim();
+  if (!normalized || normalized === '-') return null;
+  const resolvedName =
+    LEGACY_SKILL_SOUND_ALIASES[normalized as keyof typeof LEGACY_SKILL_SOUND_ALIASES] ??
+    normalized;
+  if (!LEGACY_SKILL_SOUND_SOURCE_PATTERN.test(resolvedName)) return null;
+  return `audio/sfx_v2/${resolvedName}.mp3`;
+}
+
+/**
+ * 把一条原版 skill_sounds 记录解析为可播放的 sfx_v2 路径。
+ * 源表 291 行中有 111 行没有任何音频字段，这里统一落到显式登记的战斗默认音 chop_03。
+ */
+export function resolveSkillSoundPaths(
+  row: LegacySkillSoundRow | null | undefined,
+): string[] {
+  if (!row) return [];
+  const paths: string[] = [];
+  const seen = new Set<string>();
+
+  for (const role of LEGACY_SKILL_SOUND_ROLES) {
+    const rawValue = row[role];
+    if (typeof rawValue !== 'string') continue;
+    const path = legacyBattleSfxPath(rawValue);
+    if (!path || seen.has(path)) continue;
+    seen.add(path);
+    paths.push(path);
+  }
+
+  if (paths.length === 0) {
+    const fallbackPath = legacyBattleSfxPath(LEGACY_SKILL_SOUND_DEFAULT);
+    if (fallbackPath) paths.push(fallbackPath);
+  }
+  return paths;
+}
+
 export interface ScheduledSfxCue {
   name: SfxName;
   delayMs: number;

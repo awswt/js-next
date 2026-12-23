@@ -149,24 +149,13 @@ export function WorldMapPanel() {
       <StageShell
         title="世界 · 16 城与资源点"
         subtitle="城池巡逻/占领/掠夺、气运加成、资源点等级与离线产出"
+        tabs={[
+          { key: 'cities', label: '十六城' },
+          { key: 'resources', label: '资源点' },
+        ]}
+        activeTab={tab}
+        onTabChange={(key) => setTab(key as 'cities' | 'resources')}
         onClose={() => closeModal()}
-        actions={
-          <div className="flex gap-1">
-            {(['cities', 'resources'] as const).map((key) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                data-testid={`wp14a-world-tab-${key}`}
-                className={`min-h-[44px] rounded-full px-3 text-[13px] font-semibold ${
-                  tab === key ? 'bg-gold-300/20 text-gold-100' : 'text-mist-300 hover:bg-white/8'
-                } ${FOCUS_RING}`}
-              >
-                {key === 'cities' ? '十六城' : '资源点'}
-              </button>
-            ))}
-          </div>
-        }
       >
         {loading && !map ? (
           <div className="flex h-full items-center justify-center text-[14px] text-mist-300">

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Shield, Swords } from 'lucide-react';
 import { useUiStore } from '../../../stores/ui-store';
-import { StageShell, type StageTab } from '../../kit';
+import { SealButton, StageShell, type StageTab } from '../../kit';
 import { Wp13ArenaSection } from './Wp13ArenaSection';
 import { Wp13AssaultSection } from './Wp13AssaultSection';
 import { Wp13BrawlSection } from './Wp13BrawlSection';
@@ -91,14 +91,14 @@ export function Wp13EntryAction({
 }) {
   const openModal = useUiStore((state) => state.openModal);
   return (
-    <button
-      type="button"
+    <SealButton
+      variant="secondary"
       data-testid={testId}
       onClick={() => openModal({ type: 'wp13', initialTab })}
-      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-gold-200/35 bg-gold-300/10 px-3 text-[13px] font-semibold text-gold-100 hover:bg-gold-300/18"
+      className="min-w-[78px] shrink-0 px-3 text-[12px]"
     >
       <Swords size={15} aria-hidden="true" />
       {label}
-    </button>
+    </SealButton>
   );
 }

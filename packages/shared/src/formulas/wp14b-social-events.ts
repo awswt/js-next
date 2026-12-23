@@ -81,6 +81,7 @@ const TREASURE_REWARD_TYPE: Readonly<Record<number, Reward['type']>> = Object.fr
 });
 
 const TREASURE_LABELS: Readonly<Record<number, string>> = Object.freeze({
+  0: '将领',
   4: '钱币',
   5: '灵气',
   7: '金币',
@@ -108,6 +109,7 @@ const TREASURE_LABELS: Readonly<Record<number, string>> = Object.freeze({
   128: '灵兽培养材料',
   134: '高阶灵兽材料',
   138: '高级材料',
+  144: '圣诞雪晶',
   146: '每日登录信物',
 });
 

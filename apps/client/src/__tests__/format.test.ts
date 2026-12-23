@@ -33,8 +33,10 @@ describe('格式化工具', () => {
     const text = formatRewards([
       { type: 'COPPER', amount: 120 },
       { type: 'GOLD', amount: 5 },
+      { type: 'CURRENCY', currencyId: 'reputation', currencyLabel: '声望', amount: 300 },
     ]);
     expect(text).toContain('120');
     expect(text).toContain('5');
+    expect(text).toContain('声望 +300');
   });
 });

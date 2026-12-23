@@ -30,11 +30,26 @@ import { wp12ContentRoutes } from './wp12-content.js';
 import { wp15SocialRoutes } from './wp15-social.js';
 import { wp14aGodListWorldRoutes } from './wp14a-godlist-world.js';
 import { wp14bSocialEventsRoutes } from './wp14b-social-events.js';
+import { p97EventAdminRoutes } from './p97-event-admin.js';
+import { p97FestivalsRoutes } from './p97-festivals.js';
+import { p97LimitedShopRoutes } from './p97-limited-shops.js';
+import { p97MonetizationEventsRoutes } from './p97-monetization-events.js';
+import { p97PaymentRoutes } from './p97-payment.js';
+import { resolveP97RuntimeDefaultWindows } from '../services/p97-runtime-event-windows.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(authRoutes);
   await app.register(playerRoutes);
   await app.register(wp14bSocialEventsRoutes);
+  await app.register(p97PaymentRoutes, {
+    resolveDefaultEventWindows: resolveP97RuntimeDefaultWindows,
+  });
+  await app.register(p97EventAdminRoutes, {
+    resolveDefaultEventWindows: resolveP97RuntimeDefaultWindows,
+  });
+  await app.register(p97FestivalsRoutes);
+  await app.register(p97LimitedShopRoutes);
+  await app.register(p97MonetizationEventsRoutes);
   await app.register(capitalRoutes);
   await app.register(heroRoutes);
   await app.register(heroesGrowthRoutes);

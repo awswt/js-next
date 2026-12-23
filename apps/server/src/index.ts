@@ -16,6 +16,7 @@ async function main(): Promise<void> {
     heartbeatIntervalMs: env.heartbeatIntervalMs,
     corsOrigin: env.corsOrigin,
     enableGm: env.enableGm,
+    paymentChannelsEnabled: env.paymentChannelsEnabled,
     redisUrl: env.redisUrl,
   });
 

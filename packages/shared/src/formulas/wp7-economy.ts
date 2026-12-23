@@ -6,6 +6,10 @@
  * - 招财（金币→铜钱，每日 VIP 次数、暴击）、战魂兑换、天神赐宝、背包扩容的纯计算。
  */
 import { createSeededRng } from '../math/prng.js';
+import {
+  ORIGINAL_TREASURE_REWARD_SPECS,
+  type OriginalTreasureRewardSpec,
+} from './wp12-content.js';
 
 /* -------------------------------------------------------------------------- */
 /* 1. 原版宝藏类型 → 重制版奖励映射                                            */
@@ -39,12 +43,8 @@ type TreasureSpec =
 const CURRENCY = (key: string, label: string): TreasureSpec => ({ mode: 'supported', kind: 'CURRENCY', key, label });
 const UNSUPPORTED = (reason: string): TreasureSpec => ({ mode: 'unsupported', reason });
 
-/**
- * 原版 `treasure_types` 1..99 的完整映射表。
- * 复杂模板系统（装备/护符/宝石/符文/法宝/封神位/特殊宝石）在重制版尚无对应实例模板的，
- * 显式标记为 unsupported，商店侧返回 unavailable + 原因，禁止伪造道具或静默不发奖。
- */
-export const WP7_TREASURE_SPECS: Readonly<Record<number, TreasureSpec>> = Object.freeze({
+/** 旧版 WP7 静态表仅作为统一映射未覆盖编号的兼容兜底。 */
+const WP7_LEGACY_TREASURE_SPECS: Readonly<Record<number, TreasureSpec>> = Object.freeze({
   3: UNSUPPORTED('原版装备模板尚未映射到重制版装备实例'),
   4: { mode: 'supported', kind: 'COPPER', key: 'copper', label: '铜钱' },
   5: { mode: 'supported', kind: 'SPIRIT', key: 'spirit', label: '灵气' },
@@ -141,6 +141,55 @@ export const WP7_TREASURE_SPECS: Readonly<Record<number, TreasureSpec>> = Object
   98: CURRENCY('card_lottery_ticket', '将令'),
   99: CURRENCY('ladder_gift', '神赐'),
 });
+
+const WALLET_SPECS: Readonly<
+  Partial<Record<Extract<OriginalTreasureRewardSpec['type'], 'COPPER' | 'GOLD' | 'SPIRIT' | 'STAMINA' | 'FRIENDSHIP' | 'PLAYER_EXP'>, TreasureSpec>>
+> = Object.freeze({
+  COPPER: { mode: 'supported', kind: 'COPPER', key: 'copper', label: '铜钱' },
+  GOLD: { mode: 'supported', kind: 'GOLD', key: 'gold', label: '金币' },
+  SPIRIT: { mode: 'supported', kind: 'SPIRIT', key: 'spirit', label: '灵气' },
+  STAMINA: { mode: 'supported', kind: 'STAMINA', key: 'stamina', label: '体力' },
+  FRIENDSHIP: { mode: 'supported', kind: 'FRIENDSHIP', key: 'friendship', label: '友情点' },
+  PLAYER_EXP: { mode: 'supported', kind: 'PLAYER_EXP', key: 'exp', label: '经验值' },
+});
+
+function toWp7TreasureSpec(spec: OriginalTreasureRewardSpec): TreasureSpec {
+  if (spec.type === 'PROGRESS') {
+    return UNSUPPORTED('只读活动任务进度，不可作为商店交易项');
+  }
+  if (spec.type === 'CURRENCY') {
+    if (spec.currencyId === 'practice') {
+      return { mode: 'supported', kind: 'PRACTICE', key: 'practice', label: spec.currencyLabel };
+    }
+    if (spec.currencyId === 'divine_soul') {
+      return {
+        mode: 'supported',
+        kind: 'DIVINE_SOUL',
+        key: 'divine_soul',
+        label: spec.currencyLabel,
+      };
+    }
+    return { mode: 'supported', kind: 'CURRENCY', key: spec.currencyId, label: spec.currencyLabel };
+  }
+  if (spec.type === 'ITEM') {
+    return { mode: 'supported', kind: 'ITEM', key: spec.itemId, label: spec.label };
+  }
+  return WALLET_SPECS[spec.type] ?? UNSUPPORTED('奖励类型尚未映射');
+}
+
+const ALL_TREASURE_IDS = new Set(
+  [...Object.keys(WP7_LEGACY_TREASURE_SPECS), ...Object.keys(ORIGINAL_TREASURE_REWARD_SPECS)].map(Number),
+);
+
+/** 统一原版资源映射（与 WP12/WP16–WP18 共用同一份契约）。 */
+export const WP7_TREASURE_SPECS: Readonly<Record<number, TreasureSpec>> = Object.freeze(
+  Object.fromEntries(
+    [...ALL_TREASURE_IDS].sort((a, b) => a - b).map((id) => {
+      const unified = ORIGINAL_TREASURE_REWARD_SPECS[id];
+      return [id, unified ? toWp7TreasureSpec(unified) : (WP7_LEGACY_TREASURE_SPECS[id] ?? UNSUPPORTED('未映射'))];
+    }),
+  ),
+) as Readonly<Record<number, TreasureSpec>>;
 
 export type TreasureResolution =
   | { ok: true; grant: Wp7RewardGrant }

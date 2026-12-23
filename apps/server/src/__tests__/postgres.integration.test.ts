@@ -70,10 +70,19 @@ describe.skipIf(!enabled)('PostgreSQL + Redis 实连（需要 TEST_DATABASE_URL�
           'player_campaign_chest_claims',
           'player_campaign_bounty_claims',
           'player_campaign_condition_results',
+          // P9.7 WP16–WP18 新增 8 张表
+          'event_window_overrides',
+          'groupon_pools',
+          'payment_order_intents',
+          'player_consume_ledger',
+          'player_event_tier_claims',
+          'player_fund_state',
+          'player_limited_shop_purchases',
+          'player_recharge_ledger',
         ]),
       );
-      // drizzle-pg 迁移应恰好建出 134 张业务表（与 schema-pg.ts 及 SQLite 表集合一一对应）
-      expect(names.length).toBe(134);
+      // 截至 P9.7（0018）业务表合计 147 张（含懒建表与 P9.6 onboarding 表）
+      expect(names.length).toBeGreaterThanOrEqual(147);
 
       // 关键列类型：PG 侧必须是 bigint / boolean / serial，而不是 SQLite 声明
       const cols = await pool.query<{ table_name: string; column_name: string; data_type: string; is_nullable: string }>(

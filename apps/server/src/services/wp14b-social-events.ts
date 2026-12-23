@@ -129,6 +129,7 @@ import { appError } from '../lib/errors.js';
 import { applyRewards } from './rewards.js';
 import { chargeRewards, settle } from './phase5.js';
 import { lockPlayersInOrder } from './player-locks.js';
+import { claimLegacyFestivalReward } from './p97-festivals.js';
 
 const CONFIG_CACHE = new Map<string, Promise<Wp14bConfig>>();
 const ONLINE_WINDOW_MS = 5 * 60_000;
@@ -1626,12 +1627,6 @@ function buildNewbieDayRewards(
   return raw;
 }
 
-function nonPaidBonusRewards(config: Wp14bConfig): Wp14bRawReward[] {
-  const rows = [...config.tables.online_awards_templates].sort((a, b) => a.id - b.id);
-  const last = rows[rows.length - 1];
-  return last ? buildOnlineRewards(last) : [];
-}
-
 /* -------------------------------------------------------------------------- */
 /* Event claim core                                                            */
 /* -------------------------------------------------------------------------- */
@@ -2868,56 +2863,6 @@ export async function getEventState(
         rawRewards: [],
       });
     }
-    {
-      const eventKey = 'anniversary';
-      const periodKey = `year:${new Date(now).getUTCFullYear()}`;
-      const claimed = isClaimed(eventKey, periodKey, 'claim');
-      const open = multipliers.anniversary > 1;
-      addOffer({
-        eventKey,
-        title: '周年庆免费礼',
-        description: '周年庆当日开放，非支付奖励',
-        periodKey,
-        slotKey: 'claim',
-        claimable: !claimed && open,
-        claimed,
-        ...(!open ? { reason: '今日非周年庆' } : {}),
-        rawRewards: nonPaidBonusRewards(config),
-      });
-    }
-    {
-      const eventKey = 'festival';
-      const periodKey = `year:${new Date(now).getUTCFullYear()}`;
-      const claimed = isClaimed(eventKey, periodKey, 'claim');
-      const open = multipliers.festival > 1 || multipliers.moneyGod > 1;
-      addOffer({
-        eventKey,
-        title: '节日免费礼',
-        description: '国庆/财神日免费领取，非支付奖励',
-        periodKey,
-        slotKey: 'claim',
-        claimable: !claimed && open,
-        claimed,
-        ...(!open ? { reason: '今日非节日活动日' } : {}),
-        rawRewards: nonPaidBonusRewards(config),
-      });
-    }
-    {
-      const eventKey = 'hequ-online';
-      const claimed = isClaimed(eventKey, dateKey, 'claim');
-      const open = profile.onlineSecondsToday >= 3600;
-      addOffer({
-        eventKey,
-        title: '合区在线奖励',
-        description: '今日在线满 60 分钟免费领取',
-        periodKey: dateKey,
-        slotKey: 'claim',
-        claimable: !claimed && open,
-        claimed,
-        ...(!open ? { reason: '今日在线未满 60 分钟' } : {}),
-        rawRewards: nonPaidBonusRewards(config),
-      });
-    }
     const rankings = await computeRankingEntries(tx, config, player, now, claimedKeys);
     return {
       serverTime: now,
@@ -2935,11 +2880,9 @@ export async function getEventState(
   });
 }
 
-async function grantSimpleNonPaid(
+async function grantGoldLottery(
   ctx: AppContext,
   playerId: string,
-  eventKey: string,
-  description: string,
 ): Promise<EventClaimResponse> {
   const config = await loadWp14bConfig(ctx.tables.dir);
   const now = ctx.now();
@@ -2948,58 +2891,29 @@ async function grantSimpleNonPaid(
     const player = await requirePlayer(tx, playerId, '玩家');
     const profile = await ensureSocialProfile(tx, player, now, config);
     const dateKey = utcDateKey(now);
-    if (eventKey === 'gold-lottery') {
-      const rng = createSeededRng(ctx.nextSeed());
-      const item = pickByChance(config.tables.weekend_lotterys, rng.next());
-      if (!item) throw appError('INTERNAL_ERROR', '金币抽奖奖池为空');
-      return grantClaim(tx, repos, ctx, config, player, now, {
-        eventKey,
-        periodKey: dateKey,
-        slotKey: 'draw',
-        sourceTable: 'weekend_lotterys',
-        rawRewards: [makeRawReward(item.idtreasure_type, item.param1, item.param0)],
-        message: '金币抽奖免费次数已使用',
-      });
-    }
-    if (eventKey === 'hequ-online') {
-      if (profile.onlineSecondsToday < 3600) {
-        throw appError('PREREQUISITE_NOT_MET', '今日在线满 60 分钟可领取合区在线奖励');
-      }
-      return grantClaim(tx, repos, ctx, config, player, now, {
-        eventKey,
-        periodKey: dateKey,
-        slotKey: 'claim',
-        sourceTable: 'online_awards_templates',
-        rawRewards: nonPaidBonusRewards(config),
-        message: description,
-      });
-    }
-    const multipliers = resolveEventMultipliers(config.tables, now);
-    const open =
-      eventKey === 'anniversary'
-        ? multipliers.anniversary > 1
-        : multipliers.festival > 1 || multipliers.moneyGod > 1;
-    if (!open) throw appError('EVENT_EXPIRED', `${eventKey === 'anniversary' ? '周年庆' : '节日'}活动当前未开放`);
+    const rng = createSeededRng(ctx.nextSeed());
+    const item = pickByChance(config.tables.weekend_lotterys, rng.next());
+    if (!item) throw appError('INTERNAL_ERROR', '金币抽奖奖池为空');
     return grantClaim(tx, repos, ctx, config, player, now, {
-      eventKey,
-      periodKey: `year:${new Date(now).getUTCFullYear()}`,
-      slotKey: 'claim',
-      sourceTable: 'online_awards_templates',
-      rawRewards: nonPaidBonusRewards(config),
-      message: description,
+      eventKey: 'gold-lottery',
+      periodKey: dateKey,
+      slotKey: 'draw',
+      sourceTable: 'weekend_lotterys',
+      rawRewards: [makeRawReward(item.idtreasure_type, item.param1, item.param0)],
+      message: '金币抽奖免费次数已使用',
     });
   });
 }
 
 export const claimAnniversaryReward = (ctx: AppContext, playerId: string) =>
-  grantSimpleNonPaid(ctx, playerId, 'anniversary', '周年庆免费奖励已领取');
+  claimLegacyFestivalReward(ctx, playerId, 'anniversary');
 
 export const claimFestivalReward = (ctx: AppContext, playerId: string) =>
-  grantSimpleNonPaid(ctx, playerId, 'festival', '节日免费奖励已领取');
+  claimLegacyFestivalReward(ctx, playerId, 'festival');
 
 export const claimHequOnlineReward = (ctx: AppContext, playerId: string) =>
-  grantSimpleNonPaid(ctx, playerId, 'hequ-online', '合区在线奖励已领取');
+  claimLegacyFestivalReward(ctx, playerId, 'hequ-online');
 
 export const drawGoldLottery = (ctx: AppContext, playerId: string) =>
-  grantSimpleNonPaid(ctx, playerId, 'gold-lottery', '金币抽奖免费次数已使用');
+  grantGoldLottery(ctx, playerId);
 

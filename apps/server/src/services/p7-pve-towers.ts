@@ -8,6 +8,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import {
   createSeededRng,
@@ -489,7 +490,13 @@ function buildTrialsView(
 /* 通用玩家消耗与战斗加载辅助                                                   */
 /* -------------------------------------------------------------------------- */
 
-async function chargeGold(repos: Repositories, playerId: string, goldCost: number, now: number): Promise<void> {
+async function chargeGold(
+  repos: Repositories,
+  playerId: string,
+  goldCost: number,
+  now: number,
+  consumeMeta?: { productKind: string; productRefId: string; idempotencyKey?: string },
+): Promise<void> {
   if (goldCost <= 0) return;
   const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
@@ -501,6 +508,13 @@ async function chargeGold(repos: Repositories, playerId: string, goldCost: numbe
     });
   }
   await repos.players.update(playerId, { gold: player.gold - goldCost, updatedAt: now });
+  await repos.p97Consume.recordGold(playerId, {
+    amount: goldCost,
+    productKind: consumeMeta?.productKind ?? 'p7_pve_tower',
+    productRefId: consumeMeta?.productRefId ?? '',
+    idempotencyKey: consumeMeta?.idempotencyKey ?? `p97-consume:p7-pve:${randomUUID()}`,
+    now,
+  });
 }
 
 async function consumeStamina(repos: Repositories, playerId: string, staminaCost: number, now: number): Promise<void> {
@@ -795,7 +809,10 @@ export async function removeTowerChestItem(
 
   const costIndex = Math.min(currentRemoved.length, config.tower.removeCostGoldByCount.length - 1);
   const goldCost = config.tower.removeCostGoldByCount[costIndex] ?? 0;
-  await chargeGold(repos, playerId, goldCost, now);
+  await chargeGold(repos, playerId, goldCost, now, {
+    productKind: 'p7_tower_chest_remove',
+    productRefId: `floor:${floorNumber}:item:${itemId}`,
+  });
 
   const nextRemoved = [...currentRemoved, itemId];
   const nextState: NormalizedTowerState = {
@@ -912,7 +929,10 @@ export async function inspireSealDevil(
     throw appError('CONFLICT', `今日封魔鼓舞已达上限 ${config.sealDevil.inspireMaxStacks} 层`);
   }
   const goldCost = config.sealDevil.inspireCostGold;
-  await chargeGold(repos, playerId, goldCost, now);
+  await chargeGold(repos, playerId, goldCost, now, {
+    productKind: 'p7_seal_devil_inspire',
+    productRefId: `stack:${state.inspireStacks + 1}`,
+  });
 
   const nextState: NormalizedSealDevilState = {
     ...state,

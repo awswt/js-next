@@ -813,21 +813,53 @@ export type Wp9MeditationResponse = z.infer<typeof Wp9MeditationResponseSchema>;
 /* 10. 橙将任务链                                                              */
 /* -------------------------------------------------------------------------- */
 
+export const WP9_ORANGE_QUEST_CHAIN_KEYS = [
+  'guanyu',
+  'yangjian',
+  'zhaozilong',
+  'doumuyuanjun',
+] as const;
+export type Wp9OrangeQuestChainKey = (typeof WP9_ORANGE_QUEST_CHAIN_KEYS)[number];
+export const Wp9OrangeQuestChainKeySchema = z.enum(WP9_ORANGE_QUEST_CHAIN_KEYS);
+
 export const Wp9GeneralQuestViewSchema = z.object({
   id: PositiveInt,
+  chainKey: Wp9OrangeQuestChainKeySchema,
+  chainGeneralName: z.string().min(1),
   chainGeneralId: PositiveInt.nullable(),
   name: z.string().min(1),
   description: z.string(),
   prereqId: PositiveInt.nullable(),
   final: z.boolean(),
+  isPremium: z.boolean(),
+  requiresBattle: z.boolean(),
   status: z.enum(['locked', 'available', 'in_progress', 'completed', 'claimed']),
   conditionText: z.string(),
   progress: NonNegativeInt,
   requiredProgress: PositiveInt,
   rewardText: z.string(),
   claimed: z.boolean(),
+  /** 原版活动奖励字段若无重制版承接类型，仍会登记 claim 但不伪造到账。 */
+  unappliedRewardText: z.string().nullable(),
 });
 export type Wp9GeneralQuestView = z.infer<typeof Wp9GeneralQuestViewSchema>;
+
+export const Wp9OrangeQuestChainViewSchema = z.object({
+  key: Wp9OrangeQuestChainKeySchema,
+  generalName: z.string().min(1),
+  generalTemplateId: PositiveInt,
+  targetOwned: z.boolean(),
+  uiButtonId: PositiveInt,
+  uiButtonName: z.string().min(1),
+  source: z.enum(['general_quests', 'premium_quests']),
+  questIds: z.array(PositiveInt).min(1),
+  totalCount: PositiveInt,
+  claimableCount: NonNegativeInt,
+  claimedCount: NonNegativeInt,
+  completedCount: NonNegativeInt,
+  finalRewardText: z.string().min(1),
+});
+export type Wp9OrangeQuestChainView = z.infer<typeof Wp9OrangeQuestChainViewSchema>;
 
 export const Wp9PremiumQuestViewSchema = z.object({
   id: PositiveInt,
@@ -841,6 +873,7 @@ export const Wp9PremiumQuestViewSchema = z.object({
 });
 
 export const Wp9GeneralQuestsResponseSchema = z.object({
+  chains: z.array(Wp9OrangeQuestChainViewSchema).length(4),
   quests: z.array(Wp9GeneralQuestViewSchema),
   premiumQuests: z.array(Wp9PremiumQuestViewSchema),
   premiumNews: z.array(Wp9PremiumQuestViewSchema),
@@ -859,6 +892,8 @@ export const Wp9GeneralQuestsResponseSchema = z.object({
   ),
   orangeSoulCount: NonNegativeInt,
   ownedGeneralIds: z.array(PositiveInt),
+  premiumQuestProgress: NonNegativeInt,
+  premiumQuestPoints: NonNegativeInt,
 });
 export type Wp9GeneralQuestsResponse = z.infer<typeof Wp9GeneralQuestsResponseSchema>;
 
@@ -868,11 +903,25 @@ export const Wp9GeneralQuestActionRequestSchema = z.object({
 });
 export type Wp9GeneralQuestActionRequest = z.infer<typeof Wp9GeneralQuestActionRequestSchema>;
 
+export const Wp9GeneralQuestUnappliedRewardSchema = z.object({
+  sourceTable: z.literal('premium_quests'),
+  sourceQuestId: PositiveInt,
+  treasureType: NonNegativeInt.nullable(),
+  param0: z.number().int().nullable(),
+  amount: z.number().nullable(),
+  reason: z.string().min(1),
+  label: z.string().min(1),
+});
+export type Wp9GeneralQuestUnappliedReward = z.infer<
+  typeof Wp9GeneralQuestUnappliedRewardSchema
+>;
+
 export const Wp9GeneralQuestActionResponseSchema = z.object({
   quest: Wp9GeneralQuestViewSchema,
   won: z.boolean().nullable(),
   battleReport: BattleReportSchema.nullable(),
   rewards: RewardListSchema,
+  unappliedRewards: z.array(Wp9GeneralQuestUnappliedRewardSchema),
   unlockedHeroTemplateId: z.string().min(1).nullable(),
   reputationGained: NonNegativeInt,
   state: Wp9GeneralQuestsResponseSchema,

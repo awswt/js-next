@@ -2115,4 +2115,174 @@ export const p9Wp14bRankMails = pgTable(
   ],
 );
 
+/* -------------------------------------------------------------------------- */
+/* Phase 9.7: limited events, payment intent, and live-ops ledgers             */
+/* -------------------------------------------------------------------------- */
+
+export const p97PaymentOrderIntents = pgTable(
+  'payment_order_intents',
+  {
+    orderId: text('order_id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    productKind: text('product_kind').notNull(),
+    productRefId: text('product_ref_id').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    currency: text('currency').notNull().default('CNY'),
+    status: text('status').notNull().default('pending'),
+    idempotencyKey: text('idempotency_key').notNull(),
+    fulfilledAt: int64('fulfilled_at'),
+    createdAt: int64('created_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_p97_payment_orders_player_idem').on(table.playerId, table.idempotencyKey),
+    index('idx_p97_payment_orders_player_created').on(table.playerId, table.createdAt),
+    index('idx_p97_payment_orders_status').on(table.status),
+  ],
+);
+
+export const p97EventWindowOverrides = pgTable('event_window_overrides', {
+  eventKey: text('event_key').primaryKey(),
+  enabled: boolean('enabled').notNull().default(true),
+  startsAt: int64('starts_at'),
+  endsAt: int64('ends_at'),
+  waveId: text('wave_id'),
+  updatedAt: int64('updated_at').notNull(),
+});
+
+export const p97PlayerRechargeLedger = pgTable(
+  'player_recharge_ledger',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    orderId: text('order_id').references(() => p97PaymentOrderIntents.orderId, {
+      onDelete: 'set null',
+    }),
+    amountCents: integer('amount_cents').notNull(),
+    currency: text('currency').notNull().default('CNY'),
+    source: text('source').notNull(),
+    productKind: text('product_kind').notNull(),
+    productRefId: text('product_ref_id').notNull(),
+    idempotencyKey: text('idempotency_key').notNull(),
+    createdAt: int64('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_p97_recharge_player_idem').on(table.playerId, table.idempotencyKey),
+    index('idx_p97_recharge_player_created').on(table.playerId, table.createdAt),
+    index('idx_p97_recharge_source').on(table.source),
+  ],
+);
+
+export const p97PlayerLimitedShopPurchases = pgTable(
+  'player_limited_shop_purchases',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    shopLimitId: int64('shop_limit_id').notNull(),
+    itemId: int64('item_id').notNull(),
+    requestId: text('request_id').notNull(),
+    pricePaid: int64('price_paid').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    resultJson: text('result_json').notNull(),
+    purchasedAt: int64('purchased_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_p97_limited_shop_player_wave_item').on(
+      table.playerId,
+      table.shopLimitId,
+      table.itemId,
+    ),
+    uniqueIndex('idx_p97_limited_shop_player_request').on(table.playerId, table.requestId),
+    index('idx_p97_limited_shop_wave').on(table.shopLimitId, table.purchasedAt),
+  ],
+);
+
+export const p97PlayerConsumeLedger = pgTable(
+  'player_consume_ledger',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    amount: int64('amount').notNull(),
+    spendKind: text('spend_kind').notNull(),
+    productKind: text('product_kind').notNull().default('consume'),
+    productRefId: text('product_ref_id').notNull().default(''),
+    idempotencyKey: text('idempotency_key').notNull(),
+    createdAt: int64('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_p97_consume_ledger_player_idem').on(table.playerId, table.idempotencyKey),
+    index('idx_p97_consume_ledger_player_created').on(table.playerId, table.createdAt),
+  ],
+);
+
+export const p97PlayerFundState = pgTable(
+  'player_fund_state',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    fundId: int64('fund_id').notNull(),
+    activatedByOrderId: text('activated_by_order_id'),
+    source: text('source').notNull(),
+    purchasedAt: int64('purchased_at').notNull(),
+    createdAt: int64('created_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_p97_fund_state_player_fund').on(table.playerId, table.fundId),
+    index('idx_p97_fund_state_player').on(table.playerId),
+  ],
+);
+
+export const p97PlayerEventTierClaims = pgTable(
+  'player_event_tier_claims',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    eventKey: text('event_key').notNull(),
+    periodKey: text('period_key').notNull(),
+    slotKey: text('slot_key').notNull(),
+    sourceTable: text('source_table').notNull(),
+    rawRewardsJson: text('raw_rewards_json').notNull(),
+    appliedRewardsJson: text('applied_rewards_json').notNull(),
+    createdAt: int64('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_p97_tier_claims_unique').on(
+      table.playerId,
+      table.eventKey,
+      table.periodKey,
+      table.slotKey,
+    ),
+    index('idx_p97_tier_claims_player_event').on(table.playerId, table.eventKey),
+  ],
+);
+
+export const p97GrouponPools = pgTable(
+  'groupon_pools',
+  {
+    id: text('id').primaryKey(),
+    grouponType: int64('groupon_type').notNull(),
+    periodKey: text('period_key').notNull(),
+    participantCount: int64('participant_count').notNull().default(0),
+    createdAt: int64('created_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_p97_groupon_pool_type_period').on(table.grouponType, table.periodKey),
+    index('idx_p97_groupon_pool_period').on(table.periodKey),
+  ],
+);
+
 

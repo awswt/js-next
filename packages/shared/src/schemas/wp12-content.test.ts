@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   WP12_TABLE_NAMES,
+  ORIGINAL_TREASURE_REWARD_SPECS,
+  RewardSchema,
   Wp12ContentFileSchema,
   calcAreaPatrolBonus,
   calcBuildingBuildCost,
@@ -25,6 +27,7 @@ import {
   resolveCityEventOutcome,
   resolveCodexRewardTiers,
   resolveLevelStoryUnlocks,
+  resolveOriginalTreasureReward,
   resolveSpecialCardDraw,
   resolveStoryTriggerAdvance,
   resolveUnlockTips,
@@ -138,7 +141,7 @@ describe('WP12 纯函数：公式与奖励映射', () => {
     expect(evaluateWp12Formula('', 10)).toBe(0);
   });
 
-  it('原版 treasure_type 映射：money/mana/gold/stamina/experience 可入账，其余落 unmapped', () => {
+  it('原版 treasure_type 映射：基础资源、原版钱包、背包道具与扩展活动资源全部真实入账', () => {
     expect(grantOriginalTreasure(kinds, 4, 2000)).toEqual({
       rewards: [{ type: 'COPPER', amount: 2000 }],
       unmapped: [],
@@ -146,15 +149,59 @@ describe('WP12 纯函数：公式与奖励映射', () => {
     expect(grantOriginalTreasure(kinds, 5, 400).rewards).toEqual([{ type: 'SPIRIT', amount: 400 }]);
     expect(grantOriginalTreasure(kinds, 8, 2000).rewards).toEqual([{ type: 'PLAYER_EXP', amount: 2000 }]);
     const enchant = grantOriginalTreasure(kinds, 10, 20);
-    expect(enchant.rewards).toEqual([]);
-    expect(enchant.unmapped).toEqual([{ treasureType: 10, name: 'enchant_stone', amount: 20 }]);
+    expect(enchant).toEqual({
+      rewards: [{ type: 'ITEM', itemId: 'item_mat_enhance_stone', amount: 20 }],
+      unmapped: [],
+    });
+    expect(grantOriginalTreasure(kinds, 6, 50).rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'practice', currencyLabel: '战魂', amount: 50 },
+    ]);
+    expect(grantOriginalTreasure(kinds, 255, 99).rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'premium_quest_points', currencyLabel: '精彩活动积分', amount: 99 },
+    ]);
+    for (const id of Array.from({ length: 99 }, (_, index) => index + 1)) {
+      expect(ORIGINAL_TREASURE_REWARD_SPECS[id], `treasure type ${id}`).toBeDefined();
+    }
+    expect(ORIGINAL_TREASURE_REWARD_SPECS[254]).toMatchObject({
+      type: 'PROGRESS',
+      currencyId: 'premium_quest_progress',
+    });
+    expect(resolveOriginalTreasureReward(254, 14)).toBeNull();
+    expect(() => grantOriginalTreasure(kinds, 254, 14)).toThrow('只读进度键');
+    expect(resolveOriginalTreasureReward(9999, 1)).toBeNull();
+    expect(() => grantOriginalTreasure(kinds, 9999, 1)).toThrow('尚未映射');
+    expect(
+      RewardSchema.parse({
+        type: 'CURRENCY',
+        currencyId: 'reputation',
+        currencyLabel: '声望',
+        amount: 12,
+      }),
+    ).toEqual({ type: 'CURRENCY', currencyId: 'reputation', currencyLabel: '声望', amount: 12 });
+    expect(RewardSchema.safeParse({ type: 'CURRENCY', amount: 12 }).success).toBe(false);
+    expect(
+      RewardSchema.safeParse({ type: 'COPPER', currencyId: 'reputation', amount: 12 }).success,
+    ).toBe(false);
+
     const merged = mergeRewardBundles([
       { rewards: [{ type: 'COPPER', amount: 100 }], unmapped: [] },
-      { rewards: [{ type: 'COPPER', amount: 50 }, { type: 'SPIRIT', amount: 5 }], unmapped: [] },
+      {
+        rewards: [
+          { type: 'COPPER', amount: 50 },
+          { type: 'SPIRIT', amount: 5 },
+          { type: 'CURRENCY', currencyId: 'reputation', currencyLabel: '声望', amount: 7 },
+        ],
+        unmapped: [],
+      },
+      {
+        rewards: [{ type: 'CURRENCY', currencyId: 'reputation', currencyLabel: '声望', amount: 3 }],
+        unmapped: [],
+      },
     ]);
     expect(merged.rewards).toEqual([
       { type: 'COPPER', amount: 150 },
       { type: 'SPIRIT', amount: 5 },
+      { type: 'CURRENCY', currencyId: 'reputation', currencyLabel: '声望', amount: 10 },
     ]);
   });
 });
@@ -256,7 +303,9 @@ describe('WP12 纯函数：剧情触发器 / 主城 / 事件 / 巡查 / 翻牌 /
     expect(outcome.rewards).toEqual([{ type: 'COPPER', amount: 10000 }]);
     expect(outcome.durationMs).toBe(1_200_000);
     const enchantProduct = file.city.products.find((p) => p.id === 5)!;
-    expect(calcProduceOutcome(enchantProduct).unmapped[0]).toMatchObject({ name: 'enchant_stone', amount: 15 });
+    expect(calcProduceOutcome(enchantProduct).rewards).toEqual([
+      { type: 'ITEM', itemId: 'item_mat_enhance_stone', amount: 15 },
+    ]);
     expect(calcHarvestCooldownSec(file.city.harvests)).toBe(10);
   });
 
@@ -298,7 +347,9 @@ describe('WP12 纯函数：剧情触发器 / 主城 / 事件 / 巡查 / 翻牌 /
     const unmapped = calcPatrolReward(event, 2, 10);
     expect(unmapped.bundle.rewards).toEqual([{ type: 'STAMINA', amount: 1 }]);
     const stone = file.patrol.events.find((e) => e.id === 2)!;
-    expect(calcPatrolReward(stone, 1, 25).bundle.unmapped[0]).toMatchObject({ name: '强化石', amount: 5 });
+    expect(calcPatrolReward(stone, 1, 25).bundle.rewards).toEqual([
+      { type: 'ITEM', itemId: 'item_mat_enhance_stone', amount: 5 },
+    ]);
     const picked = pickPatrolEvent(file.patrol.events, 0.5);
     expect(picked).not.toBeNull();
     const bonus = file.patrol.areaBonuses[0]!;
@@ -322,7 +373,9 @@ describe('WP12 纯函数：剧情触发器 / 主城 / 事件 / 巡查 / 翻牌 /
     const none = resolveSpecialCardDraw(cards, 'mana', 10, 0.1, 10);
     expect(none).toMatchObject({ tier: 1, special: false });
     const enchant = resolveSpecialCardDraw(cards, 'enchant', 30, 0.1, 10);
-    expect(enchant?.bundle.unmapped[0]).toMatchObject({ name: 'enchant_stone', amount: 5 });
+    expect(enchant?.bundle.rewards).toEqual([
+      { type: 'ITEM', itemId: 'item_mat_enhance_stone', amount: 5 },
+    ]);
   });
 
   it('好友主城交互：按 ratio 权重抽取建筑掉落并映射奖励', () => {

@@ -2,7 +2,12 @@
  * 奖励合并与落库（全部在调用方事务内执行）。
  * 所有奖励均来自配置表；服务端只负责把抽象 Reward 映射到玩家资产。
  */
-import { calcVipLevelFromGrowth, type Reward } from '@js/shared';
+import {
+  INITIAL_MAIN_HERO_DIVINE_SOUL,
+  INITIAL_MAIN_HERO_PRACTICE,
+  calcVipLevelFromGrowth,
+  type Reward,
+} from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
 import { appError } from '../lib/errors.js';
@@ -19,7 +24,12 @@ export function playerExpToNext(level: number): number {
 export function mergeRewards(rewards: readonly Reward[]): Reward[] {
   const merged = new Map<string, Reward>();
   for (const reward of rewards) {
-    const key = reward.type === 'ITEM' ? `ITEM:${reward.itemId ?? ''}` : reward.type;
+    const key =
+      reward.type === 'ITEM'
+        ? `ITEM:${reward.itemId ?? ''}`
+        : reward.type === 'CURRENCY'
+          ? `CURRENCY:${reward.currencyId ?? ''}`
+          : reward.type;
     const existing = merged.get(key);
     if (existing) {
       merged.set(key, { ...existing, amount: existing.amount + reward.amount });
@@ -63,6 +73,9 @@ export async function applyRewards(
   let vipGrowth = player.vipGrowth;
   let vipLevel = player.vipLevel;
   let heroExpDelta = 0;
+  let practiceDelta = 0;
+  let divineSoulDelta = 0;
+  const currencyDeltas = new Map<string, number>();
   let touched = false;
 
   for (const raw of rewards) {
@@ -114,6 +127,19 @@ export async function applyRewards(
         touched = true;
         break;
       }
+      case 'CURRENCY': {
+        const currencyId = reward.currencyId;
+        if (!currencyId) break;
+        if (currencyId === 'practice') {
+          practiceDelta += reward.amount;
+        } else if (currencyId === 'divine_soul') {
+          divineSoulDelta += reward.amount;
+        } else {
+          currencyDeltas.set(currencyId, (currencyDeltas.get(currencyId) ?? 0) + reward.amount);
+        }
+        touched = true;
+        break;
+      }
       case 'VIP_GROWTH': {
         vipGrowth += reward.amount;
         const computedLevel = vipConfig
@@ -156,6 +182,18 @@ export async function applyRewards(
   if (vipLevel !== player.vipLevel) patch.vipLevel = vipLevel;
   if (touched) patch.updatedAt = now;
   if (Object.keys(patch).length > 0) await repos.players.update(playerId, patch);
+  if (practiceDelta > 0 || divineSoulDelta > 0) {
+    const current = await repos.mainHero.getCurrencies(playerId);
+    await repos.mainHero.upsertCurrencies(
+      playerId,
+      (current?.practice ?? INITIAL_MAIN_HERO_PRACTICE) + practiceDelta,
+      (current?.divineSoul ?? INITIAL_MAIN_HERO_DIVINE_SOUL) + divineSoulDelta,
+      now,
+    );
+  }
+  for (const [currencyId, delta] of currencyDeltas) {
+    await repos.wp7.currencies.add(playerId, currencyId, delta, now);
+  }
   return rewards.map((reward) => ({ ...reward }));
 }
 

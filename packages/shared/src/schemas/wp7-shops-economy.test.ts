@@ -68,7 +68,7 @@ describe('Phase 9.5 WP7 配置表提取与宝藏映射', () => {
     expect(seed.vipTemplates[10]?.godHarvestTimes).toBe(6);
   });
 
-  it('原版 treasure_types 映射到重制版资源/货币/道具，未映射模板显式拒绝', () => {
+  it('原版 treasure_types 与扩展资源全部映射到重制版资源/钱包/道具', () => {
     expect(resolveTreasureReward(4, 2000)).toEqual({
       ok: true,
       grant: { kind: 'COPPER', key: 'copper', label: '铜钱', amount: 2000 },
@@ -84,10 +84,28 @@ describe('Phase 9.5 WP7 配置表提取与宝藏映射', () => {
       grant: { kind: 'ITEM', key: 'item_mat_xuantie' },
     });
     expect(resolveTreasureReward(99, 200)).toMatchObject({ ok: true, grant: { key: 'ladder_gift' } });
-    for (const unsupported of [3, 36, 42, 43, 60, 90, 108, 120, 138]) {
-      const result = resolveTreasureReward(unsupported, 10);
-      expect(result.ok).toBe(false);
+    const expectedKeys: Record<number, string> = {
+      3: 'equipment',
+      20: 'army_type',
+      36: 'artifact',
+      42: 'gem',
+      43: 'amulet',
+      60: 'rune',
+      90: 'god_list_slot',
+      108: 'treasure_108',
+      110: 'treasure_110',
+      120: 'treasure_120',
+      138: 'advanced_material',
+      184: 'treasure_184',
+    };
+    for (const [rawId, key] of Object.entries(expectedKeys)) {
+      expect(resolveTreasureReward(Number(rawId), 10)).toMatchObject({ ok: true, grant: { key } });
     }
+    expect(resolveTreasureReward(10, 20)).toMatchObject({
+      ok: true,
+      grant: { kind: 'ITEM', key: 'item_mat_enhance_stone' },
+    });
+    expect(resolveTreasureReward(254, 10).ok).toBe(false);
     const cost = resolveTreasureCost(4, 1000);
     expect(cost.ok).toBe(true);
   });

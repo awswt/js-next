@@ -120,3 +120,15 @@
 - [ ] **P6.5-5 多实例横向扩展（可选）**：如公网部署需多 server 实例，基于现有 Redis 连接补齐 WS 跨实例 pub/sub 广播与房间粘性路由。
 - [ ] **P6.5-QA 正式发版签收**：完成全量无缓存门禁、实机录屏/截图与最终发布 Tag 交付。
 
+---
+
+## Phase 9.7：限时运营活动全量对齐与原版遗留收口（开发完成，待独立审计）🟡
+**执行依据**：[`P9.7-LIMITED-EVENTS-AND-PARITY-PLAN.md`](./P9.7-LIMITED-EVENTS-AND-PARITY-PLAN.md)
+- [x] **WP16–WP18**：42 张限时/商业化表（21,409 行）全量幂等入 seed；支付开关默认 fail-closed、受信回调与 GM 窗口控制、限时商店、圣诞/春节/庆典抽奖、首充/基金/礼包/团购/消费/神将/皇彩活动与客户端面板接通。CDK 模板禁止按模板 ID 直领，统一走官方 CDK 兑换。
+- [x] **WP19**：88 条原版战斗 SFX 转 MP3，`sfx_v2` 达 126 条；`skill_sounds` 291/291 与磁盘清单对齐。
+- [x] **WP20**：统一原版 `treasure_types` / 扩展资源映射，`Reward` 支持权威钱包货币；WP12 玩家侧“仅记录不发奖”兜底清零，未映射集合为 0。
+- [x] **WP21**：`create_namess(319)` / `create_eventss(34)` 接入随机起名、改名与登录播报；关羽/杨戬/赵子龙/斗姆元君四链 24 阶与赵子龙精彩活动资源/积分闭环接通。
+- [x] 双端 schema/migration（SQLite `0020_p9_7_*`、PG `0018_p9_7_*`）与真实元宝消费流水接线；月/日/窗口、并发团购、幂等与周期防重领获专项回归。
+- **开发侧门禁（2026-12-23）**：`pnpm -r typecheck` 通过；shared 270、server 242（4 条外部 PG 集成跳过）、client 318 测试通过；`pnpm -r build` 3/3 通过；P9.7 全阶段审计 `ok=true`、0 errors；`git diff --check` 通过。
+- [ ] **独立审计与真机门禁**：待 Gemini 独立复核 diff/门禁/安全边界，并在 MuMu 12 WebView 110 完成 P9.7 面板、零 Console 错误与零死按钮验收。
+

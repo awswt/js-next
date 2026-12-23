@@ -58,6 +58,8 @@ export const RewardSchema = z
     type: z.enum(REWARD_TYPES),
     amount: PositiveInt,
     itemId: IdSchema.optional(),
+    currencyId: z.string().min(1).max(64).optional(),
+    currencyLabel: z.string().min(1).max(48).optional(),
   })
   .superRefine((r, ctx) => {
     if (r.type === 'ITEM' && !r.itemId) {
@@ -65,6 +67,16 @@ export const RewardSchema = z
     }
     if (r.type !== 'ITEM' && r.itemId) {
       ctx.addIssue({ code: 'custom', path: ['itemId'], message: '仅 ITEM 类型奖励可以携带 itemId' });
+    }
+    if (r.type === 'CURRENCY' && !r.currencyId) {
+      ctx.addIssue({ code: 'custom', path: ['currencyId'], message: 'CURRENCY 类型奖励必须提供 currencyId' });
+    }
+    if (r.type !== 'CURRENCY' && (r.currencyId || r.currencyLabel)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['currencyId'],
+        message: '仅 CURRENCY 类型奖励可以携带 currencyId/currencyLabel',
+      });
     }
   });
 export type Reward = z.infer<typeof RewardSchema>;

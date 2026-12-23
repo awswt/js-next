@@ -9,6 +9,7 @@ import type {
   BuildingType,
   BuildingUpgradeResponse,
   CityEventInteractResponse,
+  P97PlayerRenameResponse,
   PlayerCheckinResponse,
   PlayerStateResponse,
 } from '@js/shared';
@@ -38,6 +39,7 @@ interface PlayerStoreState {
   ) => Promise<BuildingUpgradeResponse | null>;
   interactEvent: (eventId: string) => Promise<CityEventInteractResponse | null>;
   checkin: () => Promise<PlayerCheckinResponse | null>;
+  rename: (name: string) => Promise<P97PlayerRenameResponse | null>;
   /** 用权威接口返回的 playerState 覆盖本地快照（战斗/布阵/扫荡结算后调用） */
   applySnapshot: (snapshot: PlayerStateResponse) => void;
   clear: () => void;
@@ -265,6 +267,17 @@ export const usePlayerStore = create<PlayerStoreState>()((set, get) => {
         return null;
       } finally {
         setPending(key, false);
+      }
+    },
+
+    rename: async (name) => {
+      try {
+        const response = await playerApi.rename(name);
+        await get().fetchState({ silent: true });
+        return response;
+      } catch (error) {
+        notifyUnexpected(error);
+        return null;
       }
     },
 

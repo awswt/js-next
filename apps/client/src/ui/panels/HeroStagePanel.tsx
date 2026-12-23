@@ -66,7 +66,7 @@ const STAGE_TABS: readonly { key: StageTabKey; label: string; mainHeroOnly?: boo
   { key: 'skills', label: '绝技' },
   { key: 'bond', label: '羁绊' },
   { key: 'talent', label: '天赋' },
-  { key: 'quest', label: '橙将' },
+  { key: 'quest', label: '橙将任务' },
   { key: 'ascend', label: '突破' },
   { key: 'bio', label: '传记' },
 ];
@@ -447,6 +447,11 @@ export function HeroStagePanel({
                 key={tab.key}
                 type="button"
                 data-testid={`hero-stage-tab-${tab.key}`}
+                title={
+                  tab.key === 'quest'
+                    ? '关羽 / 杨戬 / 赵子龙 / 斗姆元君橙将任务链'
+                    : undefined
+                }
                 onClick={() => setActiveTab(tab.key)}
                 aria-current={active ? 'page' : undefined}
                 className={`relative inline-flex min-h-[44px] min-w-[56px] items-center justify-center px-2 font-display text-[14px] font-semibold tracking-wide ${

@@ -1,11 +1,62 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { MessageCircle, RefreshCw, Send } from 'lucide-react';
+import type { P97CreationAnnouncement, P97CreationWelcomeResponse } from '@js/shared';
+import { playerApi } from '../../net/http';
+import { useAuthStore } from '../../stores/auth-store';
+import { usePlayerStore } from '../../stores/player-store';
 import { useSocialStore } from '../../stores/social-store';
 import { FloatingDrawer, SealButton } from '../kit';
 
 export interface ChatDrawerProps {
   open: boolean;
   onClose: () => void;
+}
+
+export interface ChatAnnouncementIdentityInput {
+  isAuthenticated: boolean;
+  authUserId: string | null;
+  authPlayerId: string | null;
+  snapshotPlayerId: string | null;
+  playerName: string | null;
+}
+
+export interface ChatAnnouncementIdentity {
+  key: string;
+  authUserId: string;
+  playerId: string;
+  playerName: string;
+}
+
+/**
+ * 只有认证身份与玩家快照指向同一角色时才允许拉取/展示创建播报，
+ * 避免账号切换的中间态把新 token 与旧角色名拼在一起。
+ */
+export function resolveChatAnnouncementIdentity(
+  input: ChatAnnouncementIdentityInput,
+): ChatAnnouncementIdentity | null {
+  if (
+    !input.isAuthenticated ||
+    !input.authUserId ||
+    !input.authPlayerId ||
+    !input.snapshotPlayerId ||
+    input.authPlayerId !== input.snapshotPlayerId ||
+    !input.playerName
+  ) {
+    return null;
+  }
+  return {
+    key: JSON.stringify([input.authUserId, input.authPlayerId, input.playerName]),
+    authUserId: input.authUserId,
+    playerId: input.authPlayerId,
+    playerName: input.playerName,
+  };
+}
+
+export function creationWelcomeMatchesIdentity(
+  identity: ChatAnnouncementIdentity,
+  response: Pick<P97CreationWelcomeResponse, 'playerId' | 'playerName'>,
+): boolean {
+  return response.playerId === identity.playerId && response.playerName === identity.playerName;
 }
 
 function formatChatTime(timestamp: number): string {
@@ -23,9 +74,26 @@ export function ChatDrawer({ open, onClose }: ChatDrawerProps) {
   const fetchHistory = useSocialStore((state) => state.fetchHistory);
   const retryHistory = useSocialStore((state) => state.retryHistory);
   const sendChat = useSocialStore((state) => state.sendChat);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const authUserId = useAuthStore((state) => state.user?.id ?? null);
+  const authPlayerId = useAuthStore((state) => state.playerId);
+  const snapshotPlayerId = usePlayerStore((state) => state.snapshot?.player.id ?? null);
+  const playerName = usePlayerStore((state) => state.snapshot?.player.name ?? null);
   const [text, setText] = useState('');
+  const [announcements, setAnnouncements] = useState<P97CreationAnnouncement[]>([]);
   const listNodeRef = useRef<HTMLDivElement | null>(null);
   const fetchAttemptedRef = useRef(false);
+  const announcementIdentity = useMemo(
+    () =>
+      resolveChatAnnouncementIdentity({
+        isAuthenticated,
+        authUserId,
+        authPlayerId,
+        snapshotPlayerId,
+        playerName,
+      }),
+    [authPlayerId, authUserId, isAuthenticated, playerName, snapshotPlayerId],
+  );
 
   const scrollToLatest = useCallback((node: HTMLDivElement | null) => {
     const scroller = node?.parentElement;
@@ -60,6 +128,32 @@ export function ChatDrawer({ open, onClose }: ChatDrawerProps) {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [messages, open, scrollToLatest]);
+
+  useEffect(() => {
+    let active = true;
+    setAnnouncements((current) => (current.length === 0 ? current : []));
+    if (!open || !announcementIdentity) {
+      return () => {
+        active = false;
+      };
+    }
+    void playerApi
+      .welcomeEvent()
+      .then((result) => {
+        if (
+          active &&
+          creationWelcomeMatchesIdentity(announcementIdentity, result)
+        ) {
+          setAnnouncements(result.announcements);
+        }
+      })
+      .catch(() => {
+        // 欢迎播报加载失败不阻断聊天与既有消息展示。
+      });
+    return () => {
+      active = false;
+    };
+  }, [announcementIdentity, open]);
 
   const submitChat = (event?: FormEvent) => {
     event?.preventDefault();
@@ -109,6 +203,37 @@ export function ChatDrawer({ open, onClose }: ChatDrawerProps) {
         </form>
       }
     >
+      {announcements.length > 0 ? (
+        <section
+          aria-label="系统播报"
+          data-testid="chat-system-announcements"
+          className="mb-3 rounded-xl border border-jade-400/25 bg-jade-500/10 p-2.5"
+        >
+          <div className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold text-jade-200">
+            <span className="rounded-full border border-jade-400/35 px-1.5 py-0.5 text-[12px]">
+              系统
+            </span>
+            创角播报
+          </div>
+          <div className="space-y-1">
+            {announcements.map((announcement) => (
+              <p
+                key={announcement.eventId}
+                className="break-words text-[12px] leading-5 text-mist-200"
+              >
+                {announcement.segments.map((segment, index) => (
+                  <span
+                    key={`${announcement.eventId}-${index}`}
+                    style={segment.color ? { color: segment.color } : undefined}
+                  >
+                    {segment.text}
+                  </span>
+                ))}
+              </p>
+            ))}
+          </div>
+        </section>
+      ) : null}
       {!loaded && loading ? (
         <div className="flex min-h-40 items-center justify-center text-[12px] text-mist-300">
           正在连接世界频道…

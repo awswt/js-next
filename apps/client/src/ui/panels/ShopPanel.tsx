@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowDownUp, Coins, Flame, RefreshCw, Sparkles, X } from 'lucide-react';
+import { ArrowDownUp, Clock3, Coins, Flame, RefreshCw, Sparkles, X } from 'lucide-react';
 import type {
+  P97LimitedShopCatalogResponse,
+  P97LimitedShopItemView,
+  PaymentRuntimeConfig,
   Wp7BuybackListResponse,
   Wp7DepotStateResponse,
   Wp7GodCollectStateResponse,
@@ -13,12 +16,23 @@ import type {
   Wp7WealthExchangeState,
 } from '@js/shared';
 import { formatNumber } from '../../lib/format';
+import { configApi } from '../../net/http';
+import { p97LimitedShopApi } from '../../net/p97-limited-shops-api';
 import { makeRequestId, wp7ShopApi } from '../../net/wp7-shop-api';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
+import { PaymentGateNotice } from '../components/PaymentGateNotice';
 import { FOCUS_RING } from '../lib/styles';
 
-export type ShopTab = 'market' | 'mystery' | 'exchange' | 'diamond' | 'vip' | 'workshop' | 'back';
+export type ShopTab =
+  | 'limited'
+  | 'market'
+  | 'mystery'
+  | 'exchange'
+  | 'diamond'
+  | 'vip'
+  | 'workshop'
+  | 'back';
 
 export interface ShopPanelProps {
   initialTab?: ShopTab;
@@ -26,6 +40,7 @@ export interface ShopPanelProps {
 }
 
 const TABS: ReadonlyArray<{ key: ShopTab; label: string }> = [
+  { key: 'limited', label: '限时特惠' },
   { key: 'market', label: '市场' },
   { key: 'mystery', label: '神秘商店' },
   { key: 'exchange', label: '兑换商店' },
@@ -54,6 +69,51 @@ function formatCostOptions(option: readonly Wp7RewardGrantView[]): string {
 
 function formatRewardSummary(grants: readonly Wp7RewardGrantView[]): string {
   return grants.map(formatGrantText).join(' · ');
+}
+
+function formatCountdown(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const seconds = safe % 60;
+  return [hours, minutes, seconds].map((part) => String(part).padStart(2, '0')).join(':');
+}
+
+export function startLimitedShopCountdown(params: {
+  serverNow: number;
+  endsAt: number;
+  onTick: (clock: number) => void;
+  onExpire: () => void;
+}): () => void {
+  let clock = params.serverNow;
+  let stopped = false;
+  let timer: ReturnType<typeof setInterval> | null = null;
+
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    if (timer !== null) {
+      clearInterval(timer);
+      timer = null;
+    }
+  };
+
+  if (clock >= params.endsAt) {
+    params.onExpire();
+    stop();
+    return stop;
+  }
+
+  timer = setInterval(() => {
+    if (stopped) return;
+    clock = Math.min(params.endsAt, clock + 1000);
+    params.onTick(clock);
+    if (clock >= params.endsAt) {
+      stop();
+      params.onExpire();
+    }
+  }, 1000);
+  return stop;
 }
 
 export function OfferCard({
@@ -135,6 +195,99 @@ export function OfferCard({
   );
 }
 
+export function LimitedShopCard({
+  item,
+  busy,
+  windowOpen = true,
+  onBuy,
+}: {
+  item: P97LimitedShopItemView;
+  busy: boolean;
+  windowOpen?: boolean;
+  onBuy: () => void;
+}) {
+  const disabled = busy || !windowOpen || !item.available || !item.canAfford;
+  const discountText =
+    item.originalPrice > 0
+      ? `${((item.price / item.originalPrice) * 10).toFixed(1)}折`
+      : null;
+  const buttonText = busy
+    ? '购买中…'
+    : !windowOpen
+      ? '本期已结束'
+      : item.purchased
+        ? '本期已购买'
+        : !item.available
+          ? '暂不可购'
+          : !item.canAfford
+            ? '金币不足'
+            : '立即购买';
+  return (
+    <article
+      data-testid={`shop-limited-item-${item.itemId}`}
+      className={`${CARD} flex min-w-0 flex-col gap-2 border-[rgba(232,201,130,0.34)] p-3`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h4 className="truncate text-[13px] font-bold text-[#fbf6e8]">{item.name}</h4>
+          <p className="mt-1 text-[11px] leading-4 text-[#a9b6cb]">{item.description}</p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <span className="rounded-md border border-[#e8c982]/30 bg-[#e8c982]/10 px-1.5 py-0.5 text-[11px] font-semibold text-[#e8c982]">
+            品质 {item.quality}
+          </span>
+          {discountText ? (
+            <span className="rounded-md border border-[#d66c5a]/35 bg-[#d66c5a]/12 px-1.5 py-0.5 text-[11px] font-bold text-[#ffc1b6]">
+              {discountText}
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      {item.reward ? (
+        <div className="flex flex-wrap gap-1">
+          <span className="rounded-md border border-[#5ec4b6]/35 bg-[#5ec4b6]/10 px-2 py-0.5 text-[11px] font-semibold text-[#9fe6d6]">
+            得 {formatGrantText(item.reward)}
+          </span>
+          {item.purchased ? (
+            <span className="rounded-md border border-[#5ec4b6]/35 px-2 py-0.5 text-[11px] text-[#9fe6d6]">
+              已购 1/1
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="flex items-end justify-between gap-2">
+        <div className="flex items-baseline gap-2">
+          <span className="text-[11px] text-[#8f9db4] line-through">
+            原价 {formatNumber(item.originalPrice)}
+          </span>
+          <span className="tabular text-[15px] font-bold text-[#f7e5b6]">
+            {formatNumber(item.price)} 金币
+          </span>
+        </div>
+        <span className="tabular text-[11px] text-[#c7d2e3]">限购 1 次</span>
+      </div>
+
+      {!item.available && item.unavailableReason ? (
+        <p className="text-[11px] leading-4 text-[#f39b8b]">{item.unavailableReason}</p>
+      ) : !item.canAfford ? (
+        <p className="text-[11px] leading-4 text-[#f39b8b]">当前金币不足，可先参与免费玩法或活动积累。</p>
+      ) : null}
+
+      <button
+        type="button"
+        onClick={onBuy}
+        disabled={disabled}
+        data-testid={`shop-limited-buy-${item.itemId}`}
+        className={`${PRIMARY_BTN} mt-auto ${FOCUS_RING}`}
+      >
+        {buttonText}
+      </button>
+    </article>
+  );
+}
+
 function SectionTitle({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="mb-2 mt-1 flex items-baseline gap-2">
@@ -160,6 +313,8 @@ export function ShopPanel({ initialTab = 'market', onClose }: ShopPanelProps) {
   const closeModal = useUiStore((state) => state.closeModal);
 
   const [tab, setTab] = useState<ShopTab>(initialTab);
+  const [limited, setLimited] = useState<P97LimitedShopCatalogResponse | null>(null);
+  const [limitedClock, setLimitedClock] = useState(0);
   const [catalogs, setCatalogs] = useState<Partial<Record<Wp7ShopType, Wp7ShopCatalogResponse>>>({});
   const [wealth, setWealth] = useState<Wp7WealthExchangeState | null>(null);
   const [practice, setPractice] = useState<Wp7PracticeExchangeCatalogResponse | null>(null);
@@ -172,6 +327,7 @@ export function ShopPanel({ initialTab = 'market', onClose }: ShopPanelProps) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [runtimeConfig, setRuntimeConfig] = useState<PaymentRuntimeConfig | null>(null);
 
   const handleClose = useCallback(() => {
     if (onClose) onClose();
@@ -187,6 +343,16 @@ export function ShopPanel({ initialTab = 'market', onClose }: ShopPanelProps) {
     setLoadError(false);
     try {
       switch (target) {
+        case 'limited': {
+          const [catalog, runtime] = await Promise.all([
+            p97LimitedShopApi.catalog(),
+            configApi.runtime().catch(() => null),
+          ]);
+          setLimited(catalog);
+          setLimitedClock(catalog.serverNow);
+          if (runtime) setRuntimeConfig(runtime);
+          break;
+        }
         case 'market': {
           const [market, simple] = await Promise.all([wp7ShopApi.catalog('market'), wp7ShopApi.catalog('simple')]);
           setCatalogs((prev) => ({ ...prev, market, simple }));
@@ -245,6 +411,18 @@ export function ShopPanel({ initialTab = 'market', onClose }: ShopPanelProps) {
     void loadTab(tab);
   }, [tab, loadTab]);
 
+  useEffect(() => {
+    if (tab !== 'limited' || !limited?.active || !limited.window) return undefined;
+    return startLimitedShopCountdown({
+      serverNow: limitedClock,
+      endsAt: limited.window.endsAt,
+      onTick: setLimitedClock,
+      onExpire: () => {
+        void loadTab('limited');
+      },
+    });
+  }, [limited?.active, limited?.serverNow, limited?.window?.endsAt, loadTab, tab]);
+
   const runAction = useCallback(
     async (key: string, action: () => Promise<void>, onSuccess?: () => void) => {
       if (busyKey !== null) return;
@@ -286,6 +464,34 @@ export function ShopPanel({ initialTab = 'market', onClose }: ShopPanelProps) {
     [busyKey, loadTab, pushToast, refreshPlayer, runAction, tab],
   );
 
+  const handleLimitedBuy = useCallback(
+    (item: P97LimitedShopItemView) => {
+      void runAction(`limited:${item.itemId}`, async () => {
+        const result = await p97LimitedShopApi.buy(
+          item.itemId,
+          makeRequestId('limited-shop'),
+        );
+        pushToast({
+          tone: 'reward',
+          title: '限时特惠购买成功',
+          message: `消耗金币 ${formatNumber(result.pricePaid)} · 获得 ${
+            item.reward
+              ? formatGrantText(item.reward)
+              : `奖励 ×${result.rewards.length}`
+          }`,
+        });
+        refreshPlayer();
+        await loadTab('limited');
+      });
+    },
+    [loadTab, pushToast, refreshPlayer, runAction],
+  );
+
+  const handleLimitedRefresh = useCallback(() => {
+    if (loading) return;
+    void loadTab('limited');
+  }, [loadTab, loading]);
+
   const currentCatalog =
     tab === 'vip'
       ? catalogs.vip_daily
@@ -311,6 +517,10 @@ export function ShopPanel({ initialTab = 'market', onClose }: ShopPanelProps) {
     null;
 
   const mystery = catalogs.mystery;
+  const limitedRemainingSec =
+    limited?.window && limited.active
+      ? Math.max(0, Math.ceil((limited.window.endsAt - limitedClock) / 1000))
+      : 0;
   const exchangeOffers = useMemo(
     () => catalogs.exchange?.offers ?? [],
     [catalogs.exchange],
@@ -475,7 +685,7 @@ export function ShopPanel({ initialTab = 'market', onClose }: ShopPanelProps) {
           <div className="rounded-lg border border-[#c65a4a]/40 bg-[#c65a4a]/10 p-3 text-[12px] text-[#f7b1a6]">
             坊市数据加载失败，请稍后重试。
           </div>
-        ) : loading && !currentCatalog && !wealth ? (
+        ) : loading && !currentCatalog && !wealth && !limited ? (
           <div className="flex min-h-[160px] items-center justify-center text-[13px] text-[#a9b6cb]">坊市账册载入中…</div>
         ) : null}
 
@@ -852,6 +1062,108 @@ export function ShopPanel({ initialTab = 'market', onClose }: ShopPanelProps) {
                       : `扩容 +${depot.slotsPerTier} 格（${depot.tiers[depot.purchasedTiers]?.goldCost ?? 0} 金币）`}
                 </button>
               </section>
+            ) : null}
+          </div>
+        ) : null}
+
+        {tab === 'limited' && !loadError ? (
+          <div className="space-y-3" data-testid="shop-tab-content-limited">
+            <div className={`${CARD} p-3`} data-testid="limited-shop-summary">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <SectionTitle
+                    title="原版限时特惠"
+                    hint={
+                      limited?.waveId
+                        ? `第 ${limited.waveId} 期 · 每日一轮`
+                        : '每日一轮 · 全量原版价格与奖励'
+                    }
+                  />
+                  <p className="text-[11px] leading-4 text-[#a9b6cb]">
+                    游戏内金币购买，每期每件限购 1 次；不使用任何法币支付通道。
+                  </p>
+                  {runtimeConfig && !runtimeConfig.paymentChannelsEnabled ? (
+                    <PaymentGateNotice
+                      paymentChannelsEnabled={runtimeConfig.paymentChannelsEnabled}
+                      reason={runtimeConfig.paymentDisabledReason}
+                      variant="inline"
+                      className="mt-2"
+                    />
+                  ) : null}
+                </div>
+                {limited ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    <MetricChip
+                      label="本期剩余"
+                      value={
+                        limited.active
+                          ? formatCountdown(limitedRemainingSec)
+                          : '未开放'
+                      }
+                      tone={limited.active ? 'gold' : 'default'}
+                    />
+                    <MetricChip
+                      label="当前金币"
+                      value={formatNumber(limited.wallet.gold)}
+                      tone="gold"
+                    />
+                    <MetricChip
+                      label="当前铜钱"
+                      value={formatNumber(limited.wallet.copper)}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleLimitedRefresh}
+                      disabled={loading || busy}
+                      data-testid="limited-shop-refresh"
+                      title="重新读取当前或下一期限时特惠"
+                      className={`${GHOST_BTN} min-h-[38px] self-stretch px-3 text-[11px] ${FOCUS_RING}`}
+                    >
+                      <RefreshCw
+                        size={13}
+                        className={loading ? 'animate-spin' : ''}
+                        aria-hidden="true"
+                      />
+                      {loading ? '刷新中…' : '刷新本期'}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+              {limited && !limited.active ? (
+                <p
+                  role="status"
+                  className="mt-2 rounded-lg border border-[#c65a4a]/35 bg-[#c65a4a]/10 px-3 py-2 text-[11px] text-[#f7b1a6]"
+                >
+                  本期限时特惠尚未开放；仍可浏览原版商品与折扣预览。
+                </p>
+              ) : limited?.window ? (
+                <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[#a9b6cb]">
+                  <Clock3 size={13} aria-hidden="true" />
+                  <span>
+                    窗口来源：{limited.window.source === 'gm_override' ? 'GM 覆盖' : '原版循环排期'}
+                    {' · '}
+                    {new Date(limited.window.startsAt).toLocaleString()} 至{' '}
+                    {new Date(limited.window.endsAt).toLocaleString()}
+                  </span>
+                </div>
+              ) : null}
+            </div>
+
+            {limited ? (
+              <div
+                className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
+                data-testid="limited-shop-items"
+              >
+                {limited.items.map((item) => (
+                  <LimitedShopCard
+                    key={item.itemId}
+                    item={item}
+                    busy={busyKey === `limited:${item.itemId}`}
+                    windowOpen={limited.active && limitedRemainingSec > 0}
+                    onBuy={() => handleLimitedBuy(item)}
+                  />
+                ))}
+              </div>
             ) : null}
           </div>
         ) : null}

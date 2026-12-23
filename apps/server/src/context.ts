@@ -33,6 +33,8 @@ export interface AppContext {
   gmEnabled: boolean;
   /** 与 gmEnabled 同值的别名（部署/测试契约字段）。 */
   enableGm: boolean;
+  /** Phase 9.7 真实法币支付通道开关；默认 false，test 可通过 buildApp 注入。 */
+  paymentChannelsEnabled: boolean;
   /** 可选的显式 GM 用户名白名单（测试/部署注入）；未设置时仅认已启用的内置 GM 账号。 */
   gmAllowedUsernames?: readonly string[];
   /** 可选 Redis 连接串（已规范化）；null 表示未配置、不建立连接。 */

@@ -35,8 +35,9 @@ import {
 } from '../../../net/wp14b-social-events-api';
 import { SealButton, StageShell } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
+import { FestivalEventsPanel } from '../p97/FestivalEventsPanel';
 
-export type Wp14bPanelTab = 'friends' | 'chat' | 'lottery' | 'events';
+export type Wp14bPanelTab = 'friends' | 'chat' | 'lottery' | 'events' | 'festivals';
 
 export interface Wp14bSocialEventsPanelProps {
   initialTab?: Wp14bPanelTab;
@@ -44,6 +45,7 @@ export interface Wp14bSocialEventsPanelProps {
 
 const PANEL_TABS = [
   { key: 'events', label: '活动中心' },
+  { key: 'festivals', label: '节日抽奖' },
   { key: 'friends', label: '好友社交' },
   { key: 'chat', label: '频道私聊' },
   { key: 'lottery', label: '友情抽奖' },
@@ -1028,6 +1030,7 @@ export function Wp14bSocialEventsPanel({ initialTab = 'events' }: Wp14bSocialEve
         {tab === 'chat' ? <ChatSection /> : null}
         {tab === 'lottery' ? <LotterySection /> : null}
         {tab === 'events' ? <EventsSection /> : null}
+        {tab === 'festivals' ? <FestivalEventsPanel /> : null}
       </StageShell>
     </div>
   );

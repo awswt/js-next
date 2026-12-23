@@ -15,6 +15,7 @@ describe('WP14B 社交/活动中心客户端入口', () => {
     const html = renderToStaticMarkup(<Wp14bSocialEventsPanel />);
     expect(html).toContain('仙缘社交 · 活动中心');
     expect(html).toContain('活动中心');
+    expect(html).toContain('节日抽奖');
     expect(html).toContain('好友社交');
     expect(html).toContain('频道私聊');
     expect(html).toContain('友情抽奖');

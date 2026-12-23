@@ -156,6 +156,10 @@ pnpm --filter @js/client build-storybook
 | `DATABASE_URL` | 数据库连接串 | `file:<apps/server>/data/jiangshen.db` |
 | `REDIS_URL` | 可选 Redis 地址（仅探活/健康检查与优雅关闭） | 未配置 |
 | `ENABLE_GM` | GM 调试台开关，仅严格等于 `'true'` 时启用（**生产请保持 `false`**） | `false` |
+| `PAYMENT_CHANNELS_ENABLED` | P9.7 真实法币支付通道，仅 `'true'`/`'1'` 开启；关闭时活动预览与免费/元宝/CDK 参与仍可用 | `false` |
+| `ALLOW_GM_MOCK_RECHARGE` | 允许后台 GM 模拟入账；生产环境仅显式 `'true'` 才开放 | `false` |
+| `PAYMENT_CALLBACK_SECRET` | 受信支付渠道履约回调密钥（请求头 `X-Payment-Callback-Secret`）；未配置时回调接口关闭 | 未配置 |
+| `ADMIN_CONSOLE_KEY` | VIP/后台与 P9.7 事件窗口管理密钥；未配置时受保护的管理接口禁用 | 未配置 |
 | `PORT` / `HOST` | 服务端监听端口与地址 | `3001` / `0.0.0.0` |
 | `TABLES_DIR` | 配置表路径 | `../../data/tables/seed` |
 | `CORS_ORIGIN` | 允许的跨域来源 | `*` |

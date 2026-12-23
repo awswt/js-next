@@ -27,27 +27,26 @@ import { questsApi } from '../../net/quests-mail-api';
 import { formatRewards } from '../../lib/format';
 import { SealButton, StageShell, type StageTab } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
-import { Wp13EntryAction } from './wp13/Wp13GuildNationPanel';
 
 type WelfareTab = 'activity' | 'main' | 'emergency' | 'newbie' | 'titles' | 'checkin';
 
 const TAB_DEFS: ReadonlyArray<{ key: WelfareTab; label: string }> = [
+  { key: 'checkin', label: '七日签到' },
   { key: 'activity', label: '每日活跃' },
   { key: 'main', label: '主线任务' },
   { key: 'emergency', label: '紧急任务' },
   { key: 'newbie', label: '新手任务' },
   { key: 'titles', label: '荣誉称号' },
-  { key: 'checkin', label: '七日签到' },
 ];
 
-const DAILY_REWARD_PREVIEW: readonly string[] = [
-  '铜钱×1000',
-  '灵晶×120',
-  '元宝×60',
-  '铜钱×2500',
-  '灵晶×260',
-  '元宝×120',
-  '豪礼×7日',
+const DAILY_REWARD_PREVIEW: ReadonlyArray<{ name: string; amount: string }> = [
+  { name: '铜钱', amount: '×1000' },
+  { name: '灵晶', amount: '×120' },
+  { name: '元宝', amount: '×60' },
+  { name: '铜钱', amount: '×2500' },
+  { name: '灵晶', amount: '×260' },
+  { name: '元宝', amount: '×120' },
+  { name: '豪礼', amount: '×7日' },
 ];
 
 function formatWindowEnd(timestamp: number): string {
@@ -421,62 +420,17 @@ export function WelfarePanel() {
         activeTab={tab}
         onTabChange={(key) => setTab(key as WelfareTab)}
         onClose={() => closeModal()}
-        resources={
-          <span className="text-[12px] text-gold-100">
-            {totalClaimable > 0 ? `${totalClaimable} 项可领` : '今日福利已查看'}
-          </span>
-        }
-        actions={
-          <>
-            <SealButton
-              variant="secondary"
-              onClick={() => openModal({ type: 'wp15-social', initialTab: 'duel' })}
-              className="min-w-[96px] px-3"
-            >
-              好友切磋
-            </SealButton>
-            <SealButton
-              variant="secondary"
-              onClick={() => openModal({ type: 'wp15-social', initialTab: 'statues' })}
-              className="min-w-[96px] px-3"
-            >
-              雕像膜拜
-            </SealButton>
-            <SealButton
-              variant="secondary"
-              onClick={() => openModal({ type: 'wp15-social', initialTab: 'reports' })}
-              className="min-w-[96px] px-3"
-            >
-              战报收藏
-            </SealButton>
-            <Wp13EntryAction
-              label="同盟 · 跨服"
-              initialTab="guild"
-              testId="open-wp13-social"
-            />
-            <button
-              type="button"
-              data-testid="welfare-open-wp14b"
-              onClick={() =>
-                useUiStore.getState().openModal({ type: 'wp14b-social', initialTab: 'events' })
-              }
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full border border-gold-300/40 bg-gold-300/10 px-3 text-[12px] font-semibold text-gold-100 hover:border-gold-200/80 hover:bg-gold-300/15"
-            >
-              <UsersRound size={15} aria-hidden="true" />
-              社交活动
-            </button>
-          </>
-        }
-        className="[&_button]:min-h-[44px]"
+        contentClassName="flex flex-col"
       >
+        <div className="min-h-0 flex-1 overflow-hidden">
         {tab === 'checkin' ? (
           <div className="thin-scroll grid h-full min-h-0 grid-cols-1 gap-3 overflow-y-auto px-3 pb-2 pt-1 sm:grid-cols-[minmax(320px,0.92fr)_minmax(0,1.08fr)] sm:overflow-hidden">
-            <section className="flex min-h-0 flex-col justify-between py-1">
+            <section className="flex min-h-0 flex-col justify-between py-0.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <CalendarCheck size={22} className="shrink-0 text-gold-200" aria-hidden="true" />
+                <div className="flex items-center gap-2">
+                  <CalendarCheck size={20} className="shrink-0 text-gold-200" aria-hidden="true" />
                   <div>
-                    <h3 className="font-display text-[18px] font-semibold leading-tight text-gold-100">
+                    <h3 className="font-display text-[16px] font-semibold leading-tight text-gold-100">
                       七日签到
                     </h3>
                     <p className="text-[12px] text-mist-300">
@@ -490,22 +444,23 @@ export function WelfarePanel() {
                   loadingLabel="签到中"
                   disabled={checkedIn || busy !== null || pendingCheckin}
                   onClick={() => void doCheckin()}
-                  className="min-w-[126px] shrink-0 px-3"
+                  className="min-w-[104px] shrink-0 px-3 text-[12px]"
                 >
-                  <Sparkles size={16} aria-hidden="true" />
+                  <Sparkles size={14} aria-hidden="true" />
                   {checkedIn ? '今日已签' : '立即签到'}
                 </SealButton>
               </div>
 
-              <div className="my-2 grid grid-cols-7 gap-1">
+              <div className="my-1.5 grid grid-cols-7 gap-1">
                 {Array.from({ length: 7 }, (_, index) => {
                   const day = index + 1;
                   const past = checkedIn ? day <= currentDay : day < currentDay;
                   const today = day === currentDay;
+                  const reward = DAILY_REWARD_PREVIEW[index];
                   return (
                     <div
                       key={day}
-                      className={`flex min-h-[118px] flex-col items-center justify-between rounded-xl px-1 py-2 text-center ${
+                      className={`flex min-h-[104px] flex-col items-center justify-between rounded-lg px-0.5 py-1.5 text-center ${
                         past
                           ? 'bg-jade-400/14 text-jade-200'
                           : today
@@ -514,13 +469,14 @@ export function WelfarePanel() {
                       }`}
                     >
                       <span className="text-[12px] font-semibold">D{day}</span>
-                      <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-white/[0.06]">
-                        {past ? <Check size={16} aria-hidden="true" /> : <Gift size={16} aria-hidden="true" />}
+                      <span className="flex h-[24px] w-[24px] items-center justify-center rounded-full bg-white/[0.06]">
+                        {past ? <Check size={14} aria-hidden="true" /> : <Gift size={14} aria-hidden="true" />}
                       </span>
-                      <span className="w-full truncate text-[12px] leading-tight opacity-90">
-                        {DAILY_REWARD_PREVIEW[index]}
-                      </span>
-                      <span className="text-[12px] font-semibold">
+                      <div className="flex flex-col leading-[1.15]">
+                        <span className="text-[12px] font-medium">{reward?.name}</span>
+                        <span className="text-[11px] tabular-nums opacity-85">{reward?.amount}</span>
+                      </div>
+                      <span className="text-[11px] font-semibold">
                         {past ? '已领' : today ? '今日' : '待签'}
                       </span>
                     </div>
@@ -528,7 +484,7 @@ export function WelfarePanel() {
                 })}
               </div>
 
-              <p className="text-[12px] leading-4 text-mist-400">
+              <p className="text-[12px] leading-tight text-mist-400">
                 连续签到奖励逐日递增，断签后从第 1 档重新累计。
               </p>
             </section>
@@ -991,6 +947,67 @@ export function WelfarePanel() {
             ) : null}
           </div>
         )}
+        </div>
+        <nav
+          aria-label="更多活动与社交"
+          className="scrollbar-none flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-gold-300/15 bg-ink-950/55 px-3 py-1.5"
+        >
+          {[
+            {
+              key: 'liveops',
+              label: '运营活动',
+              testId: 'welfare-open-p97-liveops',
+              icon: Sparkles,
+              onClick: () => openModal({ type: 'p97-liveops', initialTab: 'first-recharge' }),
+            },
+            {
+              key: 'social-events',
+              label: '社交活动',
+              testId: 'welfare-open-wp14b',
+              icon: UsersRound,
+              onClick: () => openModal({ type: 'wp14b-social', initialTab: 'events' }),
+            },
+            {
+              key: 'guild',
+              label: '同盟跨服',
+              testId: 'open-wp13-social',
+              icon: Crown,
+              onClick: () => openModal({ type: 'wp13', initialTab: 'guild' }),
+            },
+            {
+              key: 'duel',
+              label: '好友切磋',
+              testId: 'welfare-open-duel',
+              icon: Flame,
+              onClick: () => openModal({ type: 'wp15-social', initialTab: 'duel' }),
+            },
+            {
+              key: 'statues',
+              label: '雕像膜拜',
+              testId: 'welfare-open-statues',
+              icon: Medal,
+              onClick: () => openModal({ type: 'wp15-social', initialTab: 'statues' }),
+            },
+            {
+              key: 'reports',
+              label: '战报收藏',
+              testId: 'welfare-open-reports',
+              icon: Trophy,
+              onClick: () => openModal({ type: 'wp15-social', initialTab: 'reports' }),
+            },
+          ].map(({ key, label, testId, icon: Icon, onClick }) => (
+            <button
+              key={key}
+              type="button"
+              data-testid={testId}
+              onClick={onClick}
+              className={`inline-flex h-[34px] min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-gold-300/22 bg-white/[0.04] px-2.5 text-[12px] font-medium text-mist-100 transition-colors hover:border-gold-200/55 hover:bg-gold-300/12 hover:text-gold-100 ${FOCUS_RING}`}
+            >
+              <Icon size={13} className="shrink-0 text-gold-200/90" aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
       </StageShell>
     </div>
   );

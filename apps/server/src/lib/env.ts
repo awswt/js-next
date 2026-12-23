@@ -18,6 +18,8 @@ export interface ServerEnv {
   corsOrigin: string;
   /** 怀旧 GM 调试台开关：仅 ENABLE_GM 严格等于 'true' 时开启，其它值/未设置均为 false。 */
   enableGm: boolean;
+  /** Phase 9.7 真实法币支付通道开关：仅 'true'/'1' 开启，缺失或非法值一律 fail-closed。 */
+  paymentChannelsEnabled: boolean;
   /** 可选 Redis 连接串：REDIS_URL 去空白，空串/未设置视为 null（不连接）；非法 URL 抛错。 */
   redisUrl: string | null;
 }
@@ -55,6 +57,8 @@ export function readServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     corsOrigin: env.CORS_ORIGIN ?? '*',
     // 严格判定：只有字符串 'true' 开启（生产默认关闭）；'TRUE'、'1'、' true ' 等一律 false。
     enableGm: env.ENABLE_GM === 'true',
+    paymentChannelsEnabled:
+      env.PAYMENT_CHANNELS_ENABLED === 'true' || env.PAYMENT_CHANNELS_ENABLED === '1',
     // 空白/未设置 → null（零连接）；非 redis(s):// 或无法解析 → 抛错。
     redisUrl: normalizeRedisUrl(env.REDIS_URL),
   };

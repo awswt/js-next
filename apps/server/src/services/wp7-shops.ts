@@ -240,6 +240,11 @@ async function deductCosts(
   player: PlayerRow,
   costs: readonly Wp7RewardGrantView[],
   now: number,
+  consumeMeta?: {
+    productKind: string;
+    productRefId: string;
+    idempotencyKey: string;
+  },
 ): Promise<void> {
   let copper = player.copper;
   let gold = player.gold;
@@ -249,6 +254,7 @@ async function deductCosts(
   let exp = player.exp;
   let practiceSpend = 0;
   let divineSpend = 0;
+  let goldSpent = 0;
   const currencySpends: Wp7RewardGrantView[] = [];
   const itemSpends: Wp7RewardGrantView[] = [];
 
@@ -262,6 +268,7 @@ async function deductCosts(
         break;
       case 'GOLD':
         gold -= cost.amount;
+        goldSpent += cost.amount;
         if (gold < 0) {
           throw appError('INSUFFICIENT_RESOURCES', `金币不足（需要 ${cost.amount}，当前 ${player.gold}）`);
         }
@@ -352,6 +359,16 @@ async function deductCosts(
     } else {
       await repos.p5.growth.updateInventoryQuantity(player.id, row.id, row.quantity - spend.amount, now);
     }
+  }
+  if (goldSpent > 0) {
+    await repos.p97Consume.recordGold(player.id, {
+      amount: goldSpent,
+      productKind: consumeMeta?.productKind ?? 'wp7_shop',
+      productRefId: consumeMeta?.productRefId ?? '',
+      idempotencyKey:
+        consumeMeta?.idempotencyKey ?? `p97-consume:wp7:${randomUUID()}`,
+      now,
+    });
   }
   void exec;
 }
@@ -1099,7 +1116,11 @@ async function buyStandard(
     }
     const totalCost = multiplyGrants(costOption, quantity);
     const totalRewards = multiplyGrants(draft.rewards, quantity);
-    await deductCosts(tx, repos, player, totalCost, now);
+    await deductCosts(tx, repos, player, totalCost, now, {
+      productKind: `wp7_shop_${shopType}`,
+      productRefId: offer.offerId,
+      idempotencyKey: `wp7:shop:${shopType}:${body.requestId}`,
+    });
     await applyGrants(tx, repos, ctx, playerId, totalRewards, now);
     const purchasedToday =
       offer.dailyLimit === null
@@ -1182,7 +1203,11 @@ async function buyMystery(
     }
     const totalCost = draft.costOptions[0] ?? [];
     const totalRewards = draft.rewards;
-    await deductCosts(tx, repos, player, totalCost, now);
+    await deductCosts(tx, repos, player, totalCost, now, {
+      productKind: 'wp7_mystery',
+      productRefId: offer.offerId,
+      idempotencyKey: `wp7:mystery:${body.requestId}`,
+    });
     await applyGrants(tx, repos, ctx, playerId, totalRewards, now);
 
     entry.purchased = true;
@@ -1332,7 +1357,11 @@ async function buyExchange(
     const selected = chosen;
     const totalCost = multiplyGrants(selected.costs, quantity);
     const totalRewards = multiplyGrants(draft.rewards, quantity);
-    await deductCosts(tx, repos, player, totalCost, now);
+    await deductCosts(tx, repos, player, totalCost, now, {
+      productKind: 'wp7_exchange',
+      productRefId: draft.offerId,
+      idempotencyKey: `wp7:exchange:${body.requestId}`,
+    });
     await applyGrants(tx, repos, ctx, playerId, totalRewards, now);
     const purchasedToday = await repos.wp7.counters.increment(
       playerId,
@@ -1705,6 +1734,13 @@ export async function exchangeWealth(
       copper: player.copper + outcome.copperGained,
       updatedAt: now,
     });
+    await repos.p97Consume.recordGold(playerId, {
+      amount: outcome.goldCost,
+      productKind: 'wp7_wealth',
+      productRefId: 'wealth',
+      idempotencyKey: `wp7:wealth:${requestId}`,
+      now,
+    });
     const attempt = await repos.wp7.counters.increment(playerId, dateKey, 'wealth', 1, now);
     const wallet = await buildWalletSnapshot(ctx, repos, playerId);
     const response: Wp7WealthExchangeResponse = {
@@ -1894,7 +1930,11 @@ export async function exchangePractice(
       }
       throw appError('PREREQUISITE_NOT_MET', computed.unavailableReason ?? '当前无法兑换', { mode: body.mode });
     }
-    await deductCosts(tx, repos, player, [computed.cost], now);
+    await deductCosts(tx, repos, player, [computed.cost], now, {
+      productKind: 'wp7_practice',
+      productRefId: `mode:${body.mode}`,
+      idempotencyKey: `wp7:practice:${body.mode}:${body.requestId}`,
+    });
     await applyGrants(tx, repos, ctx, playerId, [computed.reward], now);
     const newUsed = await repos.wp7.counters.increment(playerId, dateKey, counterKey, 1, now);
     const wallet = await buildWalletSnapshot(ctx, repos, playerId);
@@ -2113,6 +2153,13 @@ export async function expandDepot(
       throw appError('INSUFFICIENT_RESOURCES', `金币不足（需要 ${nextTier.gold}，当前 ${player.gold}）`);
     }
     await repos.players.update(playerId, { gold: player.gold - nextTier.gold, updatedAt: now });
+    await repos.p97Consume.recordGold(playerId, {
+      amount: nextTier.gold,
+      productKind: 'wp7_depot',
+      productRefId: `tier:${nextTier.slot}`,
+      idempotencyKey: `wp7:depot:${requestId}`,
+      now,
+    });
     const newPurchased = purchasedTiers + 1;
     await repos.wp7.depot.upsert(playerId, newPurchased, now);
     const wallet = await buildWalletSnapshot(ctx, repos, playerId);

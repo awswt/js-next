@@ -14,6 +14,7 @@ import { createWp10Repositories } from './wp10-equipment-tech.schema.js';
 import { createWp15Repositories } from './wp15-repos.js';
 import { createWp14aRepositories } from './wp14a-repos.js';
 import { createOnboardingRepository } from './p96-onboarding.schema.js';
+import { recordPlayerConsumeInTx, type P97ConsumeLedgerResult } from '../services/p97-consume-ledger.js';
 import {
   arenaRankings,
   battleReplays,
@@ -879,6 +880,31 @@ export function createRepositories(exec: DbExecutor) {
     },
   };
 
+  const p97Consume = {
+    async recordGold(
+      playerId: string,
+      input: {
+        amount: number;
+        productKind: string;
+        productRefId: string;
+        idempotencyKey: string;
+        now: number;
+      },
+    ): Promise<P97ConsumeLedgerResult> {
+      if (input.amount <= 0) return { amount: 0, idempotent: false };
+      return recordPlayerConsumeInTx(
+        exec,
+        playerId,
+        input.amount,
+        'gold',
+        input.productKind,
+        input.productRefId,
+        input.idempotencyKey,
+        input.now,
+      );
+    },
+  };
+
   return {
     users: usersRepo,
     players: playersRepo,
@@ -908,6 +934,7 @@ export function createRepositories(exec: DbExecutor) {
     wp15: createWp15Repositories(exec),
     wp14a: createWp14aRepositories(exec),
     onboarding: createOnboardingRepository(exec),
+    p97Consume,
   };
 }
 

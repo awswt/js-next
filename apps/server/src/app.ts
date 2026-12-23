@@ -52,6 +52,8 @@ export interface BuildAppOptions {
   enableGm?: boolean;
   /** 可选的显式 GM 用户名白名单；生产默认只认已配置的内置 GM 账号。 */
   gmAllowedUsernames?: readonly string[];
+  /** Phase 9.7 真实法币支付通道开关；缺省严格解析 PAYMENT_CHANNELS_ENABLED（true/1）。 */
+  paymentChannelsEnabled?: boolean;
   /**
    * 可选 Redis 连接串。undefined 表示读取环境变量 REDIS_URL；null 表示显式禁用（即使环境变量已设置）；
    * 空串/纯空白视为未配置。非法 URL（非 redis://|rediss://）在构建阶段抛错。
@@ -205,6 +207,10 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       // 优先级：gmEnabled ?? enableGm ?? ENABLE_GM==='true'；默认 false，保留既有 GM 测试账号逻辑不变。
       gmEnabled: options.gmEnabled ?? options.enableGm ?? process.env.ENABLE_GM === 'true',
       enableGm: options.gmEnabled ?? options.enableGm ?? process.env.ENABLE_GM === 'true',
+      paymentChannelsEnabled:
+        options.paymentChannelsEnabled ??
+        (process.env.PAYMENT_CHANNELS_ENABLED === 'true' ||
+          process.env.PAYMENT_CHANNELS_ENABLED === '1'),
       ...(options.gmAllowedUsernames ? { gmAllowedUsernames: options.gmAllowedUsernames } : {}),
       redisUrl,
       redis: redisHandle,

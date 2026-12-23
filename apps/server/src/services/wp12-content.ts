@@ -8,10 +8,12 @@
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import {
   WP12_FLIP_DAILY_BUY_LIMIT,
   WP12_FLIP_DAILY_FREE_SLOTS,
+  ORIGINAL_TREASURE_REWARD_SPECS,
   Wp12ContentFileSchema,
   buildBattleGuides,
   buildCityEventRewardBundle,
@@ -175,6 +177,29 @@ async function readWallet(exec: DbExecutor, playerId: string): Promise<Wp12Walle
 
 const contentCache = new Map<string, Promise<Wp12ContentFile>>();
 
+function assertWp12TreasureMappings(data: Wp12ContentFile): void {
+  const referenced = new Set<number>();
+  const record = (value: unknown): void => {
+    if (typeof value === 'number' && Number.isInteger(value)) referenced.add(value);
+  };
+  for (const item of data.treasureKinds) record(item.id);
+  for (const item of data.city.cityEventRewards) record(item.type);
+  for (const item of data.city.interactDrops) record(item.idTreasureType);
+  for (const item of data.city.harvestTreasures) record(item.treasureType);
+  for (const item of data.city.returns) record(item.treasureType);
+  for (const item of data.patrol.areaBonuses) record(item.idTreasureType);
+  for (const item of data.treasureCodex.templates) record(item.treasureType);
+  for (const item of data.treasureCodex.treasures) record(item.treasureType);
+  const missing = [...referenced]
+    .filter((treasureType) => treasureType > 0 && !ORIGINAL_TREASURE_REWARD_SPECS[treasureType])
+    .sort((a, b) => a - b);
+  if (missing.length > 0) {
+    throw appError('INTERNAL_ERROR', 'WP12 内容表包含未映射原版资源类型', {
+      treasureTypes: missing,
+    });
+  }
+}
+
 async function resolveContentPath(tablesDir: string): Promise<string> {
   const candidates = [
     path.join(tablesDir, 'wp12-content.json'),
@@ -217,6 +242,7 @@ export function loadWp12Content(tablesDir: string): Promise<Wp12ContentFile> {
         issue: parsed.error.issues[0]?.message,
       });
     }
+    assertWp12TreasureMappings(parsed.data);
     return freezeDeep(parsed.data);
   })().catch((error: unknown) => {
     contentCache.delete(tablesDir);
@@ -485,6 +511,15 @@ export async function drawWp12Codex(
           ? { copper: player.copper - cost, updatedAt: now }
           : { gold: player.gold - cost, updatedAt: now },
       );
+      if (input.currency === 'GOLD') {
+        await repos.p97Consume.recordGold(playerId, {
+          amount: cost,
+          productKind: 'wp12_codex_draw',
+          productRefId: `template:${outcome.template.id}`,
+          idempotencyKey: `p97-consume:wp12:codex-draw:${randomUUID()}`,
+          now,
+        });
+      }
     }
 
     const existing = pieceRows.find((row) => row.templateId === outcome.template.id);
@@ -885,6 +920,13 @@ export async function unlockWp12CityArea(ctx: AppContext, playerId: string, area
     }
     if (cost > 0) {
       await repos.players.update(playerId, { gold: player.gold - cost, updatedAt: now });
+      await repos.p97Consume.recordGold(playerId, {
+        amount: cost,
+        productKind: 'wp12_city_area',
+        productRefId: `area:${areaId}`,
+        idempotencyKey: `p97-consume:wp12:area:${areaId}`,
+        now,
+      });
     }
     await tx.insert(p9Wp12CityAreas).values({ playerId, areaId, unlockedAt: now });
     const unlockedIds = await unlockedAreaIdSet(tx, data, playerId);

@@ -79,8 +79,20 @@ export async function settle(repos: Repositories, tables: LoadedTables, playerId
   return settlePlayerState(repos, tables, playerId, now);
 }
 
+interface ChargeConsumeMeta {
+  productKind: string;
+  productRefId: string;
+  idempotencyKey?: string;
+}
+
 /** 校验余额并扣除铜钱/元宝/灵玉/友情点；只接受这四种资源类型。 */
-export async function chargeRewards(repos: Repositories, playerId: string, rewards: readonly Reward[], now: number): Promise<void> {
+export async function chargeRewards(
+  repos: Repositories,
+  playerId: string,
+  rewards: readonly Reward[],
+  now: number,
+  consumeMeta?: ChargeConsumeMeta,
+): Promise<void> {
   if (rewards.length === 0) return;
   const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
@@ -104,6 +116,16 @@ export async function chargeRewards(repos: Repositories, playerId: string, rewar
   player.gold -= totals.GOLD;
   player.spirit -= totals.SPIRIT;
   player.friendship -= totals.FRIENDSHIP;
+  if (totals.GOLD > 0) {
+    await repos.p97Consume.recordGold(playerId, {
+      amount: totals.GOLD,
+      productKind: consumeMeta?.productKind ?? 'phase5_charge',
+      productRefId: consumeMeta?.productRefId ?? '',
+      idempotencyKey:
+        consumeMeta?.idempotencyKey ?? `p97-consume:${consumeMeta?.productKind ?? 'phase5'}:${randomUUID()}`,
+      now,
+    });
+  }
 }
 
 function assertAffordable(player: PlayerRow, cost: { COPPER?: number; GOLD?: number; SPIRIT?: number; FRIENDSHIP?: number }): void {
@@ -332,6 +354,15 @@ export async function recruitHeroes(repos: Repositories, tables: LoadedTables, p
     recruitStateJson: JSON.stringify(stateMap),
     updatedAt: now,
   });
+  if (currencyKey === 'gold') {
+    await repos.p97Consume.recordGold(playerId, {
+      amount: price,
+      productKind: 'recruit',
+      productRefId: `pool:${poolId}:count:${count}`,
+      idempotencyKey: `p97-consume:recruit:${randomUUID()}`,
+      now,
+    });
+  }
   const stateAfter = await settle(repos, tables, playerId, now);
   const fragments = (await repos.p5.fragments.listByPlayer(playerId)).map((row) => ({ templateId: row.templateId, quantity: row.quantity }));
   return {
@@ -408,7 +439,10 @@ export async function ascendHero(repos: Repositories, tables: LoadedTables, play
     { type: 'COPPER', amount: step.copper },
     { type: 'SPIRIT', amount: step.spirit },
   ];
-  await chargeRewards(repos, playerId, cost, now);
+  await chargeRewards(repos, playerId, cost, now, {
+    productKind: 'hero_ascend',
+    productRefId: heroId,
+  });
   await repos.p5.fragments.add(playerId, heroRow.templateId, -step.fragments, now);
   await repos.heroes.update(heroId, { star: heroRow.star + 1, updatedAt: now });
   const stateAfter = await settle(repos, tables, playerId, now);
@@ -516,7 +550,10 @@ export async function enhanceEquipment(repos: Repositories, tables: LoadedTables
   }
   const copper = Math.round(item.basePrice * (cfg.enhanceCostFactorBase + cfg.enhanceCostFactorPerLevel * target.enhanceLevel));
   const cost: Reward[] = [{ type: 'COPPER', amount: copper }];
-  await chargeRewards(repos, playerId, cost, now);
+  await chargeRewards(repos, playerId, cost, now, {
+    productKind: 'equipment_enhance',
+    productRefId: equipmentId,
+  });
   const nextLevel = target.enhanceLevel + 1;
   await repos.p5.equipment.update(playerId, target.id, { enhanceLevel: nextLevel, updatedAt: now });
   let hero: EquipResponse['hero'] | null = null;
@@ -577,7 +614,10 @@ export async function reforgeEquipment(repos: Repositories, tables: LoadedTables
   if (locks.length >= cfg.affixCount) throw appError('VALIDATION_ERROR', '至少保留一条可重铸词条');
   const copper = Math.round(item.basePrice * (cfg.reforgeCostFactor + cfg.reforgeCostPerLevel * target.enhanceLevel) * (1 + (cfg.lockExtraPct * locks.length) / 100));
   const cost: Reward[] = [{ type: 'COPPER', amount: copper }];
-  await chargeRewards(repos, playerId, cost, now);
+  await chargeRewards(repos, playerId, cost, now, {
+    productKind: 'equipment_reforge',
+    productRefId: equipmentId,
+  });
   const after = rollAffixes(tables, seed, before, locks);
   await repos.p5.equipment.update(playerId, target.id, { extraStatsJson: JSON.stringify(after), updatedAt: now });
   let hero: EquipResponse['hero'] | null = null;
@@ -849,7 +889,10 @@ export async function activateStarSpirit(repos: Repositories, tables: LoadedTabl
   }
   const nextDef = def.levels[current]!;
   const cost: Reward[] = [{ type: 'SPIRIT', amount: nextDef.spiritCost }];
-  await chargeRewards(repos, playerId, cost, now);
+  await chargeRewards(repos, playerId, cost, now, {
+    productKind: 'star_spirit_activate',
+    productRefId: nodeId,
+  });
   nodes[nodeId] = current + 1;
   await repos.p5.growth.upsertTechSpirit(playerId, JSON.stringify(techLevels), JSON.stringify(nodes), now);
   await syncMainHeroProgression(repos, playerId, now);
@@ -876,7 +919,10 @@ export async function researchTech(repos: Repositories, tables: LoadedTables, pl
     throw appError('PREREQUISITE_NOT_MET', `主殿达到 ${nextDef.requiredMainHallLevel} 级方可研习`, { requiredMainHallLevel: nextDef.requiredMainHallLevel, mainHallLevel });
   }
   const cost: Reward[] = [{ type: 'COPPER', amount: nextDef.copperCost }];
-  await chargeRewards(repos, playerId, cost, now);
+  await chargeRewards(repos, playerId, cost, now, {
+    productKind: 'tech_research',
+    productRefId: techId,
+  });
   techLevels[techId] = current + 1;
   await repos.p5.growth.upsertTechSpirit(playerId, JSON.stringify(techLevels), JSON.stringify(nodes), now);
   const stateAfter = await settle(repos, tables, playerId, now);

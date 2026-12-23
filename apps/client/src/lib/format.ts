@@ -9,6 +9,7 @@ export const REWARD_TYPE_LABELS: Record<RewardType, string> = {
   PLAYER_EXP: '主公经验',
   HERO_EXP: '武将经验',
   ITEM: '道具',
+  CURRENCY: '原版资源',
   VIP_GROWTH: '仙缘成长值',
 };
 
@@ -81,6 +82,9 @@ export function formatDateTime(timestampMs: number): string {
 export function formatReward(reward: Reward): string {
   if (reward.type === 'ITEM') {
     return `${REWARD_TYPE_LABELS.ITEM} ×${formatNumber(reward.amount)}`;
+  }
+  if (reward.type === 'CURRENCY') {
+    return `${reward.currencyLabel ?? REWARD_TYPE_LABELS.CURRENCY} +${formatNumber(reward.amount)}`;
   }
   return `${REWARD_TYPE_LABELS[reward.type]} +${formatNumber(reward.amount)}`;
 }

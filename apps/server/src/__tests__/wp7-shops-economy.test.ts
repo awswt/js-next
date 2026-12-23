@@ -93,7 +93,7 @@ function headers(token: string): Record<string, string> {
 }
 
 describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VIP 权益', () => {
-  it('常规商店目录：simple 全可购、market 未映射明确不可用、diamond 资源档按等级开放 + 幂等购买', async () => {
+  it('常规商店目录：simple 全可购、market 全映射可购、diamond 资源档按等级开放 + 幂等购买', async () => {
     const app = await createTestApp();
     try {
       const auth = await register(app, 'wp7_shop_buyer');
@@ -182,22 +182,32 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       expect(afterFail.wallet.currencies.ladder_gift).toBe(walletBeforeFail.currencies.ladder_gift);
       expect(afterFail.wallet.copper).toBe(walletBeforeFail.copper);
 
-      // 6) market：71 档原版宝石/护符/封神位尚未映射 → 明确 available=false，购买被拒
+      // 6) market：71 档原版宝石/护符/封神位全部映射至原版钱包，可真实购买
       const marketRes = await app.inject({ method: 'GET', url: '/api/v1/shop/market', headers: h });
       const market = Wp7ShopCatalogResponseSchema.parse(marketRes.json());
       expect(market.offers).toHaveLength(71);
-      expect(market.offers.every((offer) => !offer.available)).toBe(true);
-      expect(market.offers.every((offer) => Boolean(offer.unavailableReason))).toBe(true);
-      const lockedBuy = await app.inject({
+      // 无等级门槛的档位全部可购；其余仅因原版 unlock 等级未达而禁用，不再有映射失败
+      expect(market.offers.some((offer) => offer.available)).toBe(true);
+      expect(
+        market.offers.every(
+          (offer) => offer.available || (offer.unavailableReason?.includes('Lv.') ?? false),
+        ),
+      ).toBe(true);
+      const marketBuy = await app.inject({
         method: 'POST',
         url: '/api/v1/shop/market/buy',
         headers: h,
-        payload: { offerId: 'shop:6', requestId: 'wp7-market-req-0001' },
+        payload: { offerId: 'shop:2', requestId: 'wp7-market-req-0001' },
       });
-      expect(lockedBuy.statusCode).toBe(400);
-      expect(lockedBuy.json().code).toBe('SHOP_ITEM_UNAVAILABLE');
+      expect(marketBuy.statusCode, marketBuy.body).toBe(200);
+      const marketResult = Wp7BuyResponseSchema.parse(marketBuy.json());
+      expect(marketResult.rewards).toEqual([
+        { kind: 'CURRENCY', key: 'equipment', label: '装备', amount: 2 },
+      ]);
+      expect(marketResult.wallet.currencies.equipment).toBe(2);
+      expect(marketResult.wallet.copper).toBe(walletBeforeFail.copper - 2000);
 
-      // 7) diamond：34 档中 16 档资源可购并支付金钻；18 档符文未映射（且标注 Lv.80）
+      // 7) diamond：34 档中 16 档当前可购；其余 18 档已映射但受 Lv.80 门槛约束
       await addCurrency(app, playerId, 'diamond', 100);
       const diamondLocked = Wp7ShopCatalogResponseSchema.parse(
         (await app.inject({ method: 'GET', url: '/api/v1/shop/diamond', headers: h })).json(),
@@ -213,7 +223,7 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       const runeOffer = diamondLocked.offers.find((offer) => offer.offerId === 'shop:110')!;
       expect(runeOffer.available).toBe(false);
       expect(runeOffer.requiredLevel).toBe(80);
-      expect(runeOffer.unavailableReason).toContain('符文');
+      expect(runeOffer.unavailableReason).toContain('Lv.80');
       const diamondBuy = await app.inject({
         method: 'POST',
         url: '/api/v1/shop/diamond/buy',
@@ -399,7 +409,7 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
     }
   });
 
-  it('兑换商店：单次 / 批量数量 / VIP6 自动兑换 / 支付不足回滚 / 右栏映射失败不可用', async () => {
+  it('兑换商店：单次 / 批量数量 / VIP6 自动兑换 / 支付不足回滚 / 等级门槛不可用', async () => {
     const app = await createTestApp();
     try {
       const auth = await register(app, 'wp7_exchange_buyer');
@@ -410,14 +420,14 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       expect(catalogRes.statusCode).toBe(200);
       const catalog = Wp7ShopCatalogResponseSchema.parse(catalogRes.json());
       expect(catalog.offers).toHaveLength(56);
-      expect(catalog.offers.filter((offer) => offer.available)).toHaveLength(24);
+      expect(catalog.offers.filter((offer) => offer.available)).toHaveLength(51);
       const ex19 = catalog.offers.find((offer) => offer.offerId === 'exchange:19')!;
       expect(ex19.available).toBe(true);
       expect(ex19.costOptions[0]).toEqual([{ kind: 'CURRENCY', key: 'energy', label: '活力', amount: 2000 }]);
       expect(ex19.rewards).toEqual([{ kind: 'CURRENCY', key: 'craft_point', label: '争霸积分', amount: 500 }]);
       const ex1 = catalog.offers.find((offer) => offer.offerId === 'exchange:1')!;
       expect(ex1.available).toBe(false);
-      expect(ex1.unavailableReason).toBeTruthy();
+      expect(ex1.unavailableReason).toContain('Lv.80');
 
       // 批量：exchange:21 消耗经验 400000 → 将星录经验 1000
       await setPlayer(app, playerId, { exp: 1_000_000 });
@@ -1016,8 +1026,15 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       );
       expect(vipShop.offers).toHaveLength(38);
       const availableVip = vipShop.offers.filter((offer) => offer.available);
-      // VIP2 可购：id 1 (VIP0), 2 (VIP1), 4 (VIP2) 三档经验商品
-      expect(availableVip.map((offer) => offer.offerId).sort()).toEqual(['vip_daily:1', 'vip_daily:2', 'vip_daily:4']);
+      // VIP2 可购：id 1..6；其中 20/138 为本次补齐的扩展资源钱包
+      expect(availableVip.map((offer) => offer.offerId).sort()).toEqual([
+        'vip_daily:1',
+        'vip_daily:2',
+        'vip_daily:3',
+        'vip_daily:4',
+        'vip_daily:5',
+        'vip_daily:6',
+      ]);
       const lockedVip = vipShop.offers.find((offer) => offer.offerId === 'vip_daily:7')!;
       expect(lockedVip.available).toBe(false);
       expect(lockedVip.requiredVipLevel).toBe(3);

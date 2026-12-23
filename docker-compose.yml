@@ -29,6 +29,11 @@ services:
       JWT_SECRET: ${JWT_SECRET:?请设置 JWT_SECRET（至少 16 个字符的随机串，可写入仓库根 .env 或当前环境变量）}
       # GM 调试台：生产默认显式关闭，只有严格字符串 'true' 才开启，生产部署请保持 false
       ENABLE_GM: ${ENABLE_GM:-false}
+      # P9.7 支付通道与 GM 模拟入账默认均 fail-closed
+      PAYMENT_CHANNELS_ENABLED: ${PAYMENT_CHANNELS_ENABLED:-false}
+      ALLOW_GM_MOCK_RECHARGE: ${ALLOW_GM_MOCK_RECHARGE:-false}
+      PAYMENT_CALLBACK_SECRET: ${PAYMENT_CALLBACK_SECRET:-}
+      ADMIN_CONSOLE_KEY: ${ADMIN_CONSOLE_KEY:-}
       TABLES_DIR: /app/data/tables/seed
       # 可选 Redis；默认空串 = 不创建任何连接（/health 显示 redis: disabled）
       REDIS_URL: ${REDIS_URL:-}

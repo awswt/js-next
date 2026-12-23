@@ -31,7 +31,7 @@ export function Wp12HudEntry({ className = '' }: { className?: string }) {
       {isUnseen ? (
         <span
           data-testid="wp12-entry-new-badge"
-          className="pointer-events-none absolute -right-1.5 -top-1.5 rounded-full bg-cinnabar-500 px-1.5 py-0.5 text-[10px] font-bold leading-none tracking-wider text-white ring-1 ring-ink-950"
+          className="pointer-events-none absolute -right-1.5 -top-1.5 rounded-full bg-cinnabar-500 px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-wider text-white ring-1 ring-ink-950"
         >
           NEW
         </span>

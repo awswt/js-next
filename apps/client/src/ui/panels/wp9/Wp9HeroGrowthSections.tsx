@@ -214,6 +214,8 @@ export function Wp9TalentSection({ heroId }: { heroId: string }) {
 export function Wp9OrangeQuestSection() {
   const [data, setData] = useState<Wp9GeneralQuestsResponse | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [selectedChain, setSelectedChain] =
+    useState<Wp9GeneralQuestsResponse['chains'][number]['key']>('guanyu');
   const [error, setError] = useState<string | null>(null);
   const pushToast = useUiStore((state) => state.pushToast);
 
@@ -241,13 +243,21 @@ export function Wp9OrangeQuestSection() {
           action === 'claim'
             ? `任务「${result.quest.name}」奖励已领取`
             : result.won
-              ? '任务战斗胜利'
+              ? result.quest.isPremium
+                ? '活动阶段推进成功'
+                : '任务战斗胜利'
               : '任务战斗失败',
         message: result.unlockedHeroTemplateId
-          ? `解锁橙将 ${result.unlockedHeroTemplateId}`
+          ? `解锁橙将 ${result.quest.chainGeneralName}`
+          : result.unappliedRewards.length > 0
+            ? `原版奖励已登记：${result.unappliedRewards.map((entry) => entry.label).join(' · ')}`
           : action === 'claim'
-            ? `声望 +${result.reputationGained}`
-            : '已消耗 10 体力',
+            ? result.reputationGained > 0
+              ? `声望 +${formatNumber(result.reputationGained)}`
+              : '奖励已入账'
+            : result.quest.isPremium
+              ? '活动进度 / 精彩活动积分 +10'
+              : '已消耗 10 体力',
       });
       await usePlayerStore.getState().fetchState({ silent: true });
     } catch {
@@ -259,18 +269,97 @@ export function Wp9OrangeQuestSection() {
 
   if (error) return <StateHint>{error}</StateHint>;
   if (!data) return <StateHint>正在读取橙将任务链…</StateHint>;
+  const activeChain = data.chains.find((chain) => chain.key === selectedChain) ?? data.chains[0];
+  const chainQuests = activeChain
+    ? data.quests.filter((quest) => quest.chainKey === activeChain.key)
+    : [];
 
   return (
-    <div className="space-y-2" data-testid="wp9-quest-section">
-      <div className="rounded-xl border border-gold-300/25 bg-gold-300/10 p-2.5 text-[11px] text-mist-200">
-        橙魂库存：<b className="text-gold-100">{formatNumber(data.orangeSoulCount)}</b>
-        <span className="ml-2 text-mist-400">已拥有橙将编号：{data.ownedGeneralIds.length}</span>
+    <div className="space-y-3" data-testid="wp9-quest-section">
+      <div className="grid grid-cols-2 gap-1.5 text-[11px] text-mist-200 sm:grid-cols-4">
+        <div className="rounded-xl border border-white/10 bg-ink-950/35 p-2">
+          橙魂 <b className="text-gold-100">{formatNumber(data.orangeSoulCount)}</b>
+        </div>
+        <div className="rounded-xl border border-white/10 bg-ink-950/35 p-2">
+          橙将 <b className="text-gold-100">{data.ownedGeneralIds.length}</b>
+        </div>
+        <div
+          className="rounded-xl border border-jade-400/20 bg-jade-500/10 p-2"
+          data-testid="wp9-premium-progress"
+          data-progress-key="premium_quest_progress"
+        >
+          活动进度 <b className="text-jade-200">{formatNumber(data.premiumQuestProgress)}</b>
+        </div>
+        <div
+          className="rounded-xl border border-gold-300/20 bg-gold-300/10 p-2"
+          data-testid="wp9-premium-points"
+          data-currency="premium_quest_points"
+        >
+          活动积分 <b className="text-gold-100">{formatNumber(data.premiumQuestPoints)}</b>
+        </div>
       </div>
-      {data.quests.map((quest) => {
-        const isBattle = quest.conditionText.includes('通关进度');
+
+      <div className="grid grid-cols-2 gap-1.5" role="tablist" aria-label="橙将任务链">
+        {data.chains.map((chain) => {
+          const active = chain.key === activeChain?.key;
+          return (
+            <button
+              key={chain.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-testid={`wp9-chain-${chain.key}`}
+              onClick={() => setSelectedChain(chain.key)}
+              className={`rounded-xl border p-2.5 text-left ${
+                active
+                  ? 'border-gold-300/55 bg-gold-300/15 text-gold-100'
+                  : 'border-white/10 bg-ink-950/35 text-mist-200'
+              } ${FOCUS_RING}`}
+            >
+              <span className="flex items-center justify-between gap-2 text-[12px] font-semibold">
+                <span>{chain.generalName}</span>
+                <span className="rounded-full border border-current/25 px-1.5 py-0.5 text-[11px]">
+                  {chain.targetOwned ? '已入阵' : chain.source === 'premium_quests' ? '精彩活动' : '橙将'}
+                </span>
+              </span>
+              <span className="mt-1 block text-[11px] text-mist-300">
+                已领取 {chain.claimedCount}/{chain.totalCount} · {chain.finalRewardText}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {activeChain ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold-300/20 bg-gold-300/8 p-2.5 text-[11px] text-mist-200"
+          data-testid={`wp9-chain-detail-${activeChain.key}`}
+        >
+          <span>
+            <b className="text-[13px] text-gold-100">{activeChain.generalName}</b>
+            <span className="ml-2 text-mist-300">
+              {activeChain.source === 'premium_quests'
+                ? `UI #${activeChain.uiButtonId} ${activeChain.uiButtonName} · 原版精彩活动任务`
+                : `UI #${activeChain.uiButtonId} ${activeChain.uiButtonName} · 常规橙将招募链`}
+            </span>
+          </span>
+          <span className="rounded-full border border-jade-400/25 bg-jade-500/10 px-2 py-0.5 text-[11px] text-jade-200">
+            推进 {activeChain.completedCount}/{activeChain.totalCount}
+          </span>
+        </div>
+      ) : null}
+
+      {chainQuests.map((quest, index) => {
         const canChallenge =
-          isBattle && !quest.claimed && (quest.status === 'available' || quest.status === 'in_progress');
+          quest.requiresBattle &&
+          !quest.claimed &&
+          quest.progress < quest.requiredProgress &&
+          (quest.status === 'available' || quest.status === 'in_progress');
         const canClaim = !quest.claimed && quest.status === 'completed';
+        const progressPct = Math.min(
+          100,
+          Math.max(0, Math.round((quest.progress / quest.requiredProgress) * 100)),
+        );
         return (
           <article
             key={quest.id}
@@ -284,10 +373,17 @@ export function Wp9OrangeQuestSection() {
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-[12px] font-semibold">{quest.name}</div>
-                <p className="mt-0.5 text-[11px] leading-4 text-mist-300">{quest.conditionText}</p>
+                <div className="text-[12px] font-semibold">
+                  <span className="mr-1.5 text-gold-300">{index + 1}.</span>
+                  {quest.name}
+                </div>
+                <p className="mt-0.5 text-[11px] leading-4 text-mist-300">
+                  {quest.status === 'locked' && quest.prereqId
+                    ? `请先完成上一阶段（#${quest.prereqId}）`
+                    : quest.conditionText}
+                </p>
               </div>
-              <span className="shrink-0 rounded-full border border-white/10 px-1.5 py-0.5 text-[10px] text-mist-300">
+              <span className="shrink-0 rounded-full border border-white/10 px-1.5 py-0.5 text-[11px] text-mist-300">
                 {quest.claimed
                   ? '已领取'
                   : quest.status === 'locked'
@@ -299,7 +395,23 @@ export function Wp9OrangeQuestSection() {
                         : '可开始'}
               </span>
             </div>
+            <div className="mt-2 flex items-center gap-2">
+              <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-ink-950/70">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-gold-400 to-jade-400 transition-[width] duration-200"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              <span className="shrink-0 text-[11px] tabular-nums text-mist-300">
+                {formatNumber(quest.progress)}/{formatNumber(quest.requiredProgress)}
+              </span>
+            </div>
             <p className="mt-1 text-[11px] text-jade-200">奖励：{quest.rewardText}</p>
+            {quest.unappliedRewardText ? (
+              <p className="mt-0.5 text-[11px] leading-4 text-gold-200/80">
+                原档登记：{quest.unappliedRewardText}（不伪造到账）
+              </p>
+            ) : null}
             <div className="mt-2 flex gap-1.5">
               {canChallenge ? (
                 <button
@@ -308,7 +420,11 @@ export function Wp9OrangeQuestSection() {
                   onClick={() => void act(quest.id, 'challenge')}
                   className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-gold-300/35 bg-ink-900 px-2 text-[11px] font-semibold text-gold-100 disabled:opacity-45 ${FOCUS_RING}`}
                 >
-                  {busyKey === `${quest.id}:challenge` ? '战斗中…' : '战斗推进'}
+                  {busyKey === `${quest.id}:challenge`
+                    ? '战斗中…'
+                    : quest.isPremium
+                      ? '战斗推进活动（-10 体力）'
+                      : '战斗推进'}
                 </button>
               ) : null}
               {canClaim ? (

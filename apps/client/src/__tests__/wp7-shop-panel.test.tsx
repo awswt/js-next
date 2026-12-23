@@ -34,17 +34,18 @@ describe('Phase 9.5 WP7 坊市面板与入口接线', () => {
     });
   });
 
-  it('ShopPanel 渲染坊市 7 个页签与关闭键', () => {
+  it('ShopPanel 渲染坊市 8 个页签与关闭键', () => {
     const html = renderToStaticMarkup(createElement(ShopPanel, { initialTab: 'workshop' }));
     expect(html).toContain('data-testid="shop-panel"');
     expect(html).toContain('坊市 · 资源工坊');
-    for (const tab of ['market', 'mystery', 'exchange', 'diamond', 'vip', 'workshop', 'back']) {
+    for (const tab of ['limited', 'market', 'mystery', 'exchange', 'diamond', 'vip', 'workshop', 'back']) {
       expect(html).toContain(`data-testid="shop-tab-${tab}"`);
     }
     expect(html).toContain('data-testid="shop-close-btn"');
     expect(html).toContain('神秘商店');
     expect(html).toContain('资源工坊');
     expect(html).toContain('回购');
+    expect(html).toContain('限时特惠');
   });
 
   it('OfferCard 展示奖励/支付/限购，未映射商品禁用并显示原因', () => {
@@ -84,6 +85,15 @@ describe('Phase 9.5 WP7 坊市面板与入口接线', () => {
     expect(stack[0]).toMatchObject({ type: 'shop', initialTab: 'workshop' });
     useUiStore.getState().closeModal();
     expect(useUiStore.getState().modalStack).toHaveLength(0);
+  });
+
+  it('openModal({ type: "shop", initialTab: "limited" }) 支持直达限时特惠', () => {
+    useUiStore.getState().openModal({ type: 'shop', initialTab: 'limited' });
+    expect(useUiStore.getState().modalStack[0]).toMatchObject({
+      type: 'shop',
+      initialTab: 'limited',
+    });
+    useUiStore.getState().closeModal();
   });
 
   it('资源说明弹层提供前往坊市快捷入口（金币/铜钱跳转招财工坊）', () => {

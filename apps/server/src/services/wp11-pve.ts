@@ -11,6 +11,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { and, desc, eq } from 'drizzle-orm';
 import {
   createSeededRng,
@@ -419,7 +420,13 @@ function heroNameMap(tables: LoadedTables): Map<string, string> {
 /* 资源扣除与战斗装载                                                          */
 /* -------------------------------------------------------------------------- */
 
-async function chargeGold(repos: Repositories, playerId: string, goldCost: number, now: number): Promise<void> {
+async function chargeGold(
+  repos: Repositories,
+  playerId: string,
+  goldCost: number,
+  now: number,
+  consumeMeta?: { productKind: string; productRefId: string; idempotencyKey?: string },
+): Promise<void> {
   if (goldCost <= 0) return;
   const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
@@ -431,6 +438,13 @@ async function chargeGold(repos: Repositories, playerId: string, goldCost: numbe
     });
   }
   await repos.players.update(playerId, { gold: player.gold - goldCost, updatedAt: now });
+  await repos.p97Consume.recordGold(playerId, {
+    amount: goldCost,
+    productKind: consumeMeta?.productKind ?? 'wp11_pve',
+    productRefId: consumeMeta?.productRefId ?? '',
+    idempotencyKey: consumeMeta?.idempotencyKey ?? `p97-consume:wp11:${randomUUID()}`,
+    now,
+  });
 }
 
 async function consumeStamina(repos: Repositories, playerId: string, staminaCost: number, now: number): Promise<void> {
@@ -920,13 +934,19 @@ export async function applyWp11ModeAction(
         throw appError('CONFLICT', '今日鼓舞层数已达上限', { stacks, max: cfg.buffs.length });
       }
       costGold = stacks === 0 ? 0 : wp11RefreshGoldCost(stacks, cfg.refreshGolds);
-      await chargeGold(repos, playerId, costGold, now);
+      await chargeGold(repos, playerId, costGold, now, {
+        productKind: 'wp11_seal_monster_inspire',
+        productRefId: `stack:${stacks + 1}`,
+      });
       extra.buffStacks = stacks + 1;
       applied = true;
     } else if (action === 'refresh') {
       const refreshCount = Math.max(0, Math.floor(extra.refreshCount ?? 0));
       costGold = wp11RefreshGoldCost(refreshCount + 1, cfg.refreshGolds);
-      await chargeGold(repos, playerId, costGold, now);
+      await chargeGold(repos, playerId, costGold, now, {
+        productKind: 'wp11_seal_monster_refresh',
+        productRefId: `refresh:${refreshCount + 1}`,
+      });
       extra.buffStacks = 0;
       extra.refreshCount = refreshCount + 1;
       applied = true;
@@ -944,7 +964,10 @@ export async function applyWp11ModeAction(
       throw appError('CONFLICT', '今日购买挑战次数已达上限', { purchased });
     }
     costGold = quote.costGold;
-    await chargeGold(repos, playerId, costGold, now);
+    await chargeGold(repos, playerId, costGold, now, {
+      productKind: 'wp11_bagua_attempts',
+      productRefId: `purchase:${purchased + 1}`,
+    });
     extra.extraAttempts = purchased + 1;
     applied = true;
   } else {
