@@ -121,12 +121,28 @@ describe('Phase 9.5 WP4 客户端：8 阵选择器与阵容预设 UI', () => {
   it('FormationPanel 集成阵型选择器、预设面板与原有九宫格', () => {
     const html = renderToStaticMarkup(createElement(FormationPanel, { onClose: () => undefined }));
     expect(html).toContain('data-testid="formation-panel"');
+    expect(html).toContain('data-testid="formation-scroll-container"');
+    expect(html).toContain('overflow-y-auto');
     expect(html).toContain('data-testid="formation-template-picker"');
     expect(html).toContain('data-testid="formation-sets-panel"');
     expect(html).toContain('data-testid="formation-template-1"');
     expect(html).toContain('data-testid="formation-grid"');
+    expect(html).toContain('data-formation-grid="4x4"');
+    expect(html).toContain('data-testid="formation-slot-0"');
+    expect(html).toContain('data-testid="formation-slot-7"');
+    expect(html).not.toContain('data-testid="formation-slot-8"');
+    // 天覆阵 [6,2,7,5,10,11,3,8]：格位 1 与 16 不属于天覆阵，为非激活空位
+    expect(html).toContain('data-testid="formation-cell-inactive-1"');
+    expect(html).toContain('data-testid="formation-cell-inactive-16"');
     expect(html).toContain('data-testid="roster-list"');
     expect(html).toContain('天覆阵');
+    // 回归：九宫格与麾下武将优先置于首屏（阵型与预设之前），避免短视口被挤出裁切
+    expect(html.indexOf('data-testid="formation-grid"')).toBeLessThan(
+      html.indexOf('data-testid="formation-template-picker"'),
+    );
+    expect(html.indexOf('data-testid="roster-list"')).toBeLessThan(
+      html.indexOf('data-testid="formation-sets-panel"'),
+    );
   });
 
   it('阵型战力预览纯函数与服务端同口径（暴击阵提升战力）', () => {

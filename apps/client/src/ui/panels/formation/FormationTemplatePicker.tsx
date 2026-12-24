@@ -90,7 +90,32 @@ export function FormationTemplatePicker({
                   <Lock size={12} aria-hidden="true" className="text-mist-400" />
                 ) : null}
               </span>
-              <span className="text-[11px] leading-tight text-mist-300">{formation.effectText}</span>
+              <span className="flex w-full items-center justify-between gap-1 text-[11px] leading-tight text-mist-300">
+                <span>{formation.effectText}</span>
+                <span
+                  aria-hidden="true"
+                  className="grid shrink-0 grid-cols-4 gap-[2px] rounded bg-ink-950/60 p-[2px]"
+                  title={`有效站位：${formation.locations.join(', ')}`}
+                >
+                  {Array.from({ length: 16 }, (_, idx) => {
+                    const active = formation.locations.includes(idx + 1);
+                    return (
+                      <span
+                        key={idx}
+                        className={`h-[4px] w-[4px] rounded-[1px] ${
+                          active
+                            ? selected
+                              ? 'bg-gold-300'
+                              : locked
+                                ? 'bg-mist-400/50'
+                                : 'bg-gold-300/75'
+                            : 'bg-white/[0.08]'
+                        }`}
+                      />
+                    );
+                  })}
+                </span>
+              </span>
               {locked ? (
                 <span className="text-[10px] leading-tight text-amber-200/90">Lv.{formation.requiredLevel} 解锁</span>
               ) : null}

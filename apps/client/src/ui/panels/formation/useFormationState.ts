@@ -43,6 +43,7 @@ export function useFormationState() {
     normalizeFormationTemplateId(snapshot?.formationTemplateId),
   );
   const [serverFormations, setServerFormations] = useState<readonly FormationOption[] | null>(null);
+  const [maxDeploySlots, setMaxDeploySlots] = useState<number>(8);
   const [newbieFormationIds, setNewbieFormationIds] = useState<readonly number[]>([]);
   const [sets, setSets] = useState<readonly FormationSet[]>([]);
   const [activeSetId, setActiveSetId] = useState<string | null>(null);
@@ -58,6 +59,7 @@ export function useFormationState() {
         const [options, setsResponse] = await Promise.all([formationApi.options(), formationApi.listSets()]);
         if (cancelled) return;
         setServerFormations(options.formations);
+        if (options.deploySlots !== undefined) setMaxDeploySlots(options.deploySlots);
         setNewbieFormationIds(options.newbieFormations.map((item) => item.id));
         setSelectedTemplateId(options.currentTemplateId);
         setSets(setsResponse.sets);
@@ -143,6 +145,12 @@ export function useFormationState() {
 
   /** 把武将放入目标阵位：目标已有其他武将时与之互换；若武将在候补则替换原阵位武将（原武将下阵）。 */
   const assignHeroToSlot = (heroId: string, slot: number) => {
+    const isAlreadyDeployed = Object.values(draft).includes(heroId);
+    const targetOccupied = draft[slot] !== undefined;
+    if (!isAlreadyDeployed && !targetOccupied && deployedCount >= maxDeploySlots) {
+      setHint(`当前最多可上阵 ${maxDeploySlots} 名武将（可替换已有阵位武将，或先下阵再上阵）`);
+      return;
+    }
     setDraft((prev) => {
       const next: Record<number, string> = { ...prev };
       let fromSlot: number | null = null;
@@ -421,6 +429,7 @@ export function useFormationState() {
     selectedHeroId,
     selectedHero,
     deployedCount,
+    maxDeploySlots,
     formations,
     selectedTemplateId,
     selectedTemplate,

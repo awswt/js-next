@@ -45,7 +45,7 @@ export function FormationRoster({
       <div
         data-testid="roster-list"
         data-formation-roster="true"
-        className={`thin-scroll grid min-h-0 flex-1 grid-cols-2 content-start gap-1.5 overflow-y-auto rounded-xl pr-1 transition-shadow duration-150 sm:grid-cols-3 landscape:grid-cols-2 landscape:gap-1.5 lg:grid-cols-3 sm:gap-2 ${
+        className={`thin-scroll grid max-h-[280px] min-h-0 flex-1 grid-cols-2 content-start gap-1.5 overflow-y-auto rounded-xl pr-1 transition-shadow duration-150 sm:max-h-[340px] sm:grid-cols-3 sm:gap-2 landscape:max-h-[min(64dvh,320px)] landscape:grid-cols-2 landscape:gap-1.5 lg:max-h-[390px] lg:grid-cols-3 ${
           dragOver?.type === 'roster' ? 'ring-2 ring-jade-300/80 ring-offset-2 ring-offset-ink-950/60' : ''
         }`}
       >

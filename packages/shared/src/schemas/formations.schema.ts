@@ -159,6 +159,7 @@ export type NewbieFormationPreview = z.infer<typeof NewbieFormationPreviewSchema
 export const FormationOptionsResponseSchema = z.object({
   currentTemplateId: FormationTemplateIdSchema.default(DEFAULT_FORMATION_TEMPLATE_ID),
   luoshuLevel: NonNegInt,
+  deploySlots: z.number().int().min(1).max(8).optional(),
   unlockSource: z.string().min(1),
   formations: z.array(FormationOptionSchema).length(8),
   newbieFormations: z.array(NewbieFormationPreviewSchema).length(16),

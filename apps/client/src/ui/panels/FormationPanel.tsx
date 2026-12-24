@@ -32,6 +32,7 @@ export function FormationPanel({ onClose }: FormationPanelProps) {
     selectedHeroId,
     selectedHero,
     deployedCount,
+    maxDeploySlots,
     formations,
     selectedTemplateId,
     selectedTemplate,
@@ -85,7 +86,7 @@ export function FormationPanel({ onClose }: FormationPanelProps) {
           <div>
             <h1 className="gold-text font-display text-lg font-semibold tracking-wide sm:text-2xl">排兵布阵</h1>
             <p className="hidden text-[11px] text-mist-300 sm:block">
-              九宫格阵位：前排承伤 · 中排策应 · 后排输出。拖动武将到阵位，或点选武将再点阵位。
+              4×4 原版阵型站位：不同阵型拥有专属有效格位，拖动武将到高亮阵位，或点选武将再点阵位。
             </p>
           </div>
         </div>
@@ -118,7 +119,49 @@ export function FormationPanel({ onClose }: FormationPanelProps) {
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-3 pb-2 sm:gap-2.5 sm:px-6 sm:pb-4">
+      <div
+        data-testid="formation-scroll-container"
+        className="thin-scroll flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3 pb-4 sm:gap-3 sm:px-6 sm:pb-6"
+      >
+        <div
+          data-testid="formation-editor-stage"
+          className="flex shrink-0 flex-col gap-2 landscape:flex-row landscape:items-start lg:flex-row lg:items-start"
+        >
+          <FormationGrid
+            draft={draft}
+            heroById={heroById}
+            deployedCount={deployedCount}
+            totalHeroes={heroes.length}
+            maxDeploySlots={maxDeploySlots}
+            locations={selectedTemplate?.locations}
+            templateName={selectedTemplate?.name}
+            selectedHeroId={selectedHeroId}
+            selectedHero={selectedHero}
+            deployedSlotByHero={deployedSlotByHero}
+            dragVisual={dragVisual}
+            dragOver={dragOver}
+            onSlotClick={handleSlotClick}
+            onRemoveSelected={handleRemoveSelected}
+            onDragPointerDown={handleDragPointerDown}
+            onDragPointerMove={handleDragPointerMove}
+            onDragPointerUp={handleDragPointerUp}
+            onDragPointerCancel={handleDragPointerCancel}
+          />
+
+          <FormationRoster
+            heroes={heroes}
+            selectedHeroId={selectedHeroId}
+            deployedSlotByHero={deployedSlotByHero}
+            dragVisual={dragVisual}
+            dragOver={dragOver}
+            onRosterClick={handleRosterClick}
+            onDragPointerDown={handleDragPointerDown}
+            onDragPointerMove={handleDragPointerMove}
+            onDragPointerUp={handleDragPointerUp}
+            onDragPointerCancel={handleDragPointerCancel}
+          />
+        </div>
+
         <FormationTemplatePicker
           formations={formations}
           selectedTemplateId={selectedTemplateId}
@@ -140,38 +183,6 @@ export function FormationPanel({ onClose }: FormationPanelProps) {
           onActivateSet={(setId) => void handleActivateSet(setId)}
           busy={presetBusy}
         />
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden landscape:flex-row lg:flex-row">
-        <FormationGrid
-          draft={draft}
-          heroById={heroById}
-          deployedCount={deployedCount}
-          totalHeroes={heroes.length}
-          selectedHeroId={selectedHeroId}
-          selectedHero={selectedHero}
-          deployedSlotByHero={deployedSlotByHero}
-          dragVisual={dragVisual}
-          dragOver={dragOver}
-          onSlotClick={handleSlotClick}
-          onRemoveSelected={handleRemoveSelected}
-          onDragPointerDown={handleDragPointerDown}
-          onDragPointerMove={handleDragPointerMove}
-          onDragPointerUp={handleDragPointerUp}
-          onDragPointerCancel={handleDragPointerCancel}
-        />
-
-        <FormationRoster
-          heroes={heroes}
-          selectedHeroId={selectedHeroId}
-          deployedSlotByHero={deployedSlotByHero}
-          dragVisual={dragVisual}
-          dragOver={dragOver}
-          onRosterClick={handleRosterClick}
-          onDragPointerDown={handleDragPointerDown}
-          onDragPointerMove={handleDragPointerMove}
-          onDragPointerUp={handleDragPointerUp}
-          onDragPointerCancel={handleDragPointerCancel}
-        />
-        </div>
       </div>
 
       {hint ? (

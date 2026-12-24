@@ -69,6 +69,7 @@ export function buildFormationOptions(
   tables: LoadedTables,
   player: Pick<PlayerRow, 'level'>,
   formationRow: Pick<PlayerFormationRow, 'formationTemplateId' | 'luoshuLevel'> | null,
+  deploySlots?: number,
 ): FormationOptionsResponse {
   const formations = tables.formationsParity.formationTemplates
     .map((row) => {
@@ -106,6 +107,7 @@ export function buildFormationOptions(
   return {
     currentTemplateId,
     luoshuLevel,
+    ...(deploySlots !== undefined ? { deploySlots: Math.max(1, Math.min(8, deploySlots)) } : {}),
     unlockSource: FORMATION_UNLOCK_SOURCE,
     formations,
     newbieFormations,
@@ -118,12 +120,14 @@ export async function getFormationOptions(
   tables: LoadedTables,
   playerId: string,
 ): Promise<FormationOptionsResponse> {
-  const [player, formationRow] = await Promise.all([
+  const [player, formationRow, buildingRows] = await Promise.all([
     repos.players.findById(playerId),
     repos.formations.findByPlayerId(playerId),
+    repos.buildings.listByPlayer(playerId),
   ]);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
-  return buildFormationOptions(tables, player, formationRow);
+  const deploySlots = Math.min(8, summarizeBuildingEffects(tables, buildingRows).deploySlots);
+  return buildFormationOptions(tables, player, formationRow, deploySlots);
 }
 
 function normalizeSlots(formation: readonly FormationSlot[]): (string | null)[] {
@@ -150,6 +154,12 @@ export async function updateFormation(
   const slotSet = new Set<number>();
   const heroSet = new Set<string>();
   for (const entry of body.formation) {
+    if (!Number.isInteger(entry.slot) || entry.slot < 0 || entry.slot > 7) {
+      throw appError('FORMATION_INVALID', `该阵位不在当前阵型 8 个有效站位内: slot ${entry.slot}`, {
+        reason: 'slot_out_of_formation',
+        slot: entry.slot,
+      });
+    }
     if (slotSet.has(entry.slot)) {
       throw appError('FORMATION_INVALID', `阵位重复: slot ${entry.slot}`, { reason: 'duplicate_slot', slot: entry.slot });
     }
@@ -284,8 +294,11 @@ function validateHeroLoadout(
   const heroes = new Set<string>();
 
   for (const entry of input) {
-    if (!Number.isInteger(entry.slot) || entry.slot < 0 || entry.slot > 8) {
-      throw appError('FORMATION_INVALID', `阵位索引无效: ${entry.slot}`, { reason: 'slot_out_of_range', slot: entry.slot });
+    if (!Number.isInteger(entry.slot) || entry.slot < 0 || entry.slot > 7) {
+      throw appError('FORMATION_INVALID', `阵位索引无效（须为当前阵型 8 个有效站位 0..7）: ${entry.slot}`, {
+        reason: 'slot_out_of_range',
+        slot: entry.slot,
+      });
     }
     if (slots.has(entry.slot)) {
       throw appError('FORMATION_INVALID', `阵位重复: slot ${entry.slot}`, { reason: 'duplicate_slot', slot: entry.slot });

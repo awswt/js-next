@@ -443,7 +443,7 @@
  * 横屏且高度 ≤ 480px 时，九宫格按可用高度等比收缩，保证九宫格与下方操作条完整落入视口，不裁切、不横向溢出。 */
 @media (orientation: landscape) and (max-height: 480px) {
   .formation-short-fit {
-    max-width: min(40vw, 300px, calc(100dvh - 152px)) !important;
+    max-width: min(42vw, 280px, calc(100dvh - 132px)) !important;
   }
 }
 
