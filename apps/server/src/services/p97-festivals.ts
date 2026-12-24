@@ -866,8 +866,7 @@ export async function getP97FestivalsState(
   const christmasWindow = activeWindow(windows, 'christmas');
 
   return ctx.db.withTransaction(async (tx) => {
-    const player = await requirePlayer(tx, playerId);
-    await ensureSocialProfile(tx, player, now);
+    await requirePlayer(tx, playerId);
     const repos = createRepositories(tx);
 
     const allClaims = await tx

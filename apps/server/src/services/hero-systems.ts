@@ -6,6 +6,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  INITIAL_MAIN_HERO_DIVINE_SOUL,
+  INITIAL_MAIN_HERO_PRACTICE,
   calcFactionExchangeCost,
   calcMeditationExp,
   calcPatrolCopper,
@@ -2022,9 +2024,12 @@ async function applyQuestRewardGrant(
     case 'PRACTICE':
     case 'DIVINE_SOUL': {
       const current = await repos.mainHero.getCurrencies(playerId);
-      const practice = (current?.practice ?? 0) + (grant.kind === 'PRACTICE' ? grant.amount : 0);
+      const practice =
+        (current?.practice ?? INITIAL_MAIN_HERO_PRACTICE) +
+        (grant.kind === 'PRACTICE' ? grant.amount : 0);
       const divineSoul =
-        (current?.divineSoul ?? 0) + (grant.kind === 'DIVINE_SOUL' ? grant.amount : 0);
+        (current?.divineSoul ?? INITIAL_MAIN_HERO_DIVINE_SOUL) +
+        (grant.kind === 'DIVINE_SOUL' ? grant.amount : 0);
       await repos.mainHero.upsertCurrencies(playerId, practice, divineSoul, now);
       return {
         reward: {

@@ -468,11 +468,14 @@ describe('P9.7 WP18 商业化活动全集 E2E', () => {
     expect(adminKeyFallbackBlocked.statusCode).toBe(403);
     process.env.PAYMENT_CALLBACK_SECRET = ADMIN_KEY;
 
+    const stateBeforeFulfill = await readState();
+    const goldBeforeFulfill = stateBeforeFulfill.wallet.gold;
     const fulfilled = await callback(order.orderId);
     expect(fulfilled.statusCode, fulfilled.body).toBe(200);
     expect(fulfilled.json()).toMatchObject({
       order: { orderId: order.orderId, status: 'fulfilled' },
       idempotent: false,
+      effects: { goldCredited: 60, vipGrowthCredited: 60 },
     });
     const fulfilledAgain = await callback(order.orderId);
     expect(fulfilledAgain.statusCode, fulfilledAgain.body).toBe(200);
@@ -481,8 +484,17 @@ describe('P9.7 WP18 商业化活动全集 E2E', () => {
       idempotent: true,
     });
     expect((await readState()).wallet).toMatchObject({
+      gold: goldBeforeFulfill + 60,
       rechargeCents: 600,
       rechargeCount: 1,
+    });
+    const playerAfterRecharge = await app.context.db.client.execute({
+      sql: 'SELECT gold, vip_growth FROM players WHERE id = ?',
+      args: [guest.playerId],
+    });
+    expect(playerAfterRecharge.rows[0]).toMatchObject({
+      gold: goldBeforeFulfill + 60,
+      vip_growth: 50000 + 60,
     });
 
     const firstRecharge = await app.inject({
@@ -623,7 +635,7 @@ describe('P9.7 WP18 商业化活动全集 E2E', () => {
     expect(state.wallet).toMatchObject({
       rechargeCount: 3,
       rechargeCents: 25600,
-      gold: 30000,
+      gold: 30060,
       periodConsumeUnits: 20000,
       periodConsumeCount: 1,
     });
@@ -745,6 +757,25 @@ describe('P9.7 WP18 商业化活动全集 E2E', () => {
     expect(JSON.parse((appliedRows.rows[0] as unknown as { applied_rewards_json: string }).applied_rewards_json))
       .toEqual(consumeRewards);
 
+    // 校验 GET /state 不会产生 Write-on-GET 写入 groupon_pools
+    const poolsBeforeJoin = await app.context.db.client.execute({
+      sql: 'SELECT COUNT(*) AS count FROM groupon_pools',
+      args: [],
+    });
+    expect(Number((poolsBeforeJoin.rows[0] as unknown as { count: number }).count)).toBe(0);
+
+    // 校验团购参与必须消耗元宝，余额不足时拒绝免费刷池
+    await execute(app, 'UPDATE players SET gold = 50 WHERE id = ?', [guest.playerId]);
+    const joinInsufficient = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/liveops/groupon/join',
+      headers: headers(guest.token),
+      payload: { grouponType: 6 },
+    });
+    expect(joinInsufficient.statusCode).toBe(400);
+    expect(joinInsufficient.json().code).toBe('INSUFFICIENT_RESOURCES');
+
+    await execute(app, 'UPDATE players SET gold = 30000 WHERE id = ?', [guest.playerId]);
     for (let index = 0; index < 6; index += 1) {
       const join = await app.inject({
         method: 'POST',
@@ -794,14 +825,31 @@ describe('P9.7 WP18 商业化活动全集 E2E', () => {
     });
     expect(grouponDup.statusCode).toBe(409);
 
-    const spDraw = await app.inject({
+    // 校验客户端不可指定 eventType 白嫖免费大奖
+    const spClientSelectBlocked = await app.inject({
       method: 'POST',
       url: '/api/v1/events/liveops/sp-general/draw',
       headers: headers(guest.token),
       payload: { eventType: 1 },
     });
+    expect(spClientSelectBlocked.statusCode).toBe(400);
+
+    const spDraw = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/liveops/sp-general/draw',
+      headers: headers(guest.token),
+      payload: {},
+    });
     expect(spDraw.statusCode, spDraw.body).toBe(200);
-    expect(P97ActionResponseSchema.parse(spDraw.json()).draw?.outcomeType).toBe(1);
+    const spDrawBody = P97ActionResponseSchema.parse(spDraw.json());
+    expect([1, 2, 3]).toContain(spDrawBody.draw?.outcomeType);
+    const spDrawDup = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/liveops/sp-general/draw',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(spDrawDup.statusCode).toBe(409);
     const spHero = await app.context.db.client.execute({
       sql: "SELECT COUNT(*) AS count FROM player_heroes WHERE player_id = ? AND template_id = 'hero_gen_84'",
       args: [guest.playerId],
@@ -817,31 +865,39 @@ describe('P9.7 WP18 商业化活动全集 E2E', () => {
       ).json(),
     );
     expect(
-      afterSp.spGeneral.chances.find((chance) => chance.eventType === 1),
-    ).toMatchObject({ claimed: true, claimable: false });
-    expect(
-      afterSp.spGeneral.chances.find((chance) => chance.eventType === 4),
-    ).toMatchObject({ chance: 0, claimable: false });
-    const spNoChance = await app.inject({
+      afterSp.spGeneral.chances.every((chance) => chance.claimed && !chance.claimable),
+    ).toBe(true);
+
+    // 校验皇彩抽奖同样禁止客户端指定 eventType；先补足珠宝余额以覆盖服务端随机命中付费档位
+    await execute(
+      app,
+      `INSERT INTO wp7_player_currencies (player_id, currency, amount, updated_at)
+       VALUES (?, 'jewel', 20000, ?)
+       ON CONFLICT(player_id, currency) DO UPDATE SET amount = 20000, updated_at = excluded.updated_at`,
+      [guest.playerId, app.context.now()],
+    );
+    const lotteryClientSelectBlocked = await app.inject({
       method: 'POST',
-      url: '/api/v1/events/liveops/sp-general/draw',
+      url: '/api/v1/events/liveops/lottery/draw',
       headers: headers(guest.token),
-      payload: { eventType: 4 },
+      payload: { eventType: 1 },
     });
-    expect(spNoChance.statusCode).toBe(404);
+    expect(lotteryClientSelectBlocked.statusCode).toBe(400);
 
     const lottery = await app.inject({
       method: 'POST',
       url: '/api/v1/events/liveops/lottery/draw',
       headers: headers(guest.token),
-      payload: { eventType: 1 },
+      payload: {},
     });
     expect(lottery.statusCode, lottery.body).toBe(200);
+    const lotteryBody = P97ActionResponseSchema.parse(lottery.json());
+    expect([1, 2, 3]).toContain(lotteryBody.draw?.outcomeType);
     const lotteryDup = await app.inject({
       method: 'POST',
       url: '/api/v1/events/liveops/lottery/draw',
       headers: headers(guest.token),
-      payload: { eventType: 1 },
+      payload: {},
     });
     expect(lotteryDup.statusCode).toBe(409);
     const currencies = await app.context.db.client.execute({
@@ -859,18 +915,8 @@ describe('P9.7 WP18 商业化活动全集 E2E', () => {
       ).json(),
     );
     expect(
-      afterLottery.lottery.chances.find((chance) => chance.eventType === 1),
-    ).toMatchObject({ claimed: true, claimable: false });
-    expect(
-      afterLottery.lottery.chances.find((chance) => chance.eventType === 4),
-    ).toMatchObject({ chance: 0, claimable: false });
-    const lotteryNoChance = await app.inject({
-      method: 'POST',
-      url: '/api/v1/events/liveops/lottery/draw',
-      headers: headers(guest.token),
-      payload: { eventType: 4 },
-    });
-    expect(lotteryNoChance.statusCode).toBe(404);
+      afterLottery.lottery.chances.every((chance) => chance.claimed && !chance.claimable),
+    ).toBe(true);
   });
 
   it('月/日周期切换后充值、消费与次数阈值从新周期重新计算', async () => {

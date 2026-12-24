@@ -163,6 +163,8 @@ export const PaymentFulfillCallbackResponseSchema = z
       .object({
         fundActivated: z.boolean().optional(),
         giftBagClaimed: z.boolean().optional(),
+        goldCredited: z.number().int().nonnegative().optional(),
+        vipGrowthCredited: z.number().int().nonnegative().optional(),
       })
       .strict()
       .optional(),

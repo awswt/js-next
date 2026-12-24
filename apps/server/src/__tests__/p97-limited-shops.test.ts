@@ -183,6 +183,15 @@ describe('P9.7 WP16 限时特惠商店', () => {
     });
     expect(Number((consumeAfterReplay.rows[0] as unknown as { count: number }).count)).toBe(1);
 
+    const replayConflictRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/limited-shop/buy',
+      headers: h,
+      payload: { itemId: 2494, requestId: 'limited-shop-buy-0001' },
+    });
+    expect(replayConflictRes.statusCode).toBe(409);
+    expect(replayConflictRes.json().code).toBe('CONFLICT');
+
     const duplicateRes = await app.inject({
       method: 'POST',
       url: '/api/v1/events/limited-shop/buy',

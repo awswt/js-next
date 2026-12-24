@@ -362,7 +362,16 @@ export async function buyLimitedShopItem(
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const shopRepo = createP97LimitedShopRepository(tx, ctx.db.dialect);
     const replay = await shopRepo.findByRequest(playerId, body.requestId);
-    if (replay) return parsePurchaseResult(replay);
+    if (replay) {
+      if (replay.itemId !== body.itemId) {
+        throw appError('CONFLICT', '幂等请求 ID 已被其他限时商品占用', {
+          requestId: body.requestId,
+          expectedItemId: replay.itemId,
+          receivedItemId: body.itemId,
+        });
+      }
+      return parsePurchaseResult(replay);
+    }
 
     if (!view.active) {
       throw appError('EVENT_EXPIRED', '限时特惠当前未开放');

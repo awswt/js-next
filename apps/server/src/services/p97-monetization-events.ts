@@ -10,6 +10,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { and, eq, gte, lt, sql } from 'drizzle-orm';
 import {
+  INITIAL_MAIN_HERO_DIVINE_SOUL,
+  INITIAL_MAIN_HERO_PRACTICE,
   PAYMENT_DISABLED_REASON,
   P97MonetizationSeedSchema,
   PaymentOrderIntentSchema,
@@ -72,6 +74,7 @@ export { recordPlayerConsume } from './p97-consume-ledger.js';
 const SEED_FILE = 'p97-monetization-events.json';
 const CONFIG_CACHE = new Map<string, Promise<P97MonetizationSeed>>();
 const MS_PER_DAY = 86_400_000;
+export const P97_GROUPON_JOIN_GOLD_COST = 100;
 
 const EVENT_LABELS = Object.freeze({
   first_recharge: '首充与首单',
@@ -325,8 +328,8 @@ async function applyRawRewards(
     const current = await repos.mainHero.getCurrencies(playerId);
     await repos.mainHero.upsertCurrencies(
       playerId,
-      (current?.practice ?? 0) + practice,
-      (current?.divineSoul ?? 0) + divineSoul,
+      (current?.practice ?? INITIAL_MAIN_HERO_PRACTICE) + practice,
+      (current?.divineSoul ?? INITIAL_MAIN_HERO_DIVINE_SOUL) + divineSoul,
       now,
     );
   }
@@ -399,15 +402,17 @@ async function deductRawCost(
   }
   if (grant.kind === 'PRACTICE' || grant.kind === 'DIVINE_SOUL') {
     const current = await repos.mainHero.getCurrencies(playerId);
+    const currentPractice = current?.practice ?? INITIAL_MAIN_HERO_PRACTICE;
+    const currentDivineSoul = current?.divineSoul ?? INITIAL_MAIN_HERO_DIVINE_SOUL;
     const practice = grant.kind === 'PRACTICE' ? grant.amount : 0;
     const divine = grant.kind === 'DIVINE_SOUL' ? grant.amount : 0;
-    if ((current?.practice ?? 0) < practice || (current?.divineSoul ?? 0) < divine) {
+    if (currentPractice < practice || currentDivineSoul < divine) {
       throw appError('INSUFFICIENT_RESOURCES', `${grant.label}不足`);
     }
     await repos.mainHero.upsertCurrencies(
       playerId,
-      (current?.practice ?? 0) - practice,
-      (current?.divineSoul ?? 0) - divine,
+      currentPractice - practice,
+      currentDivineSoul - divine,
       now,
     );
     return;
@@ -1114,7 +1119,7 @@ export async function getLiveOpsState(
         .map(([day, rawRewards]) => {
           const scope: ClaimScope = { ...scopeBase, slotKey: `day:${day}` };
           const claimedFlag = isClaimedSet(claimed, scope);
-          const unlocked = state !== null && day <= elapsedDay;
+          const unlocked = state !== undefined && day <= elapsedDay;
           return {
             day,
             rawRewards: toRawViews(rawRewards),
@@ -1246,13 +1251,16 @@ export async function getLiveOpsState(
     }
     const groupon: P97LiveOpsStateResponse['groupon'] = [];
     const grouponWindowActive = windows.get('groupon')?.active === true;
+    const { grouponPools } = getP97MonetizationTables(ctx.db.dialect);
+    const poolRows = await tx
+      .select()
+      .from(grouponPools)
+      .where(eq(grouponPools.periodKey, grouponPeriod.periodKey));
+    const poolCountByType = new Map(
+      poolRows.map((row) => [row.grouponType, row.participantCount]),
+    );
     for (const [grouponType, tiers] of [...groupsByType.entries()].sort(([a], [b]) => a - b)) {
-      const pool = await ensureGrouponPool(
-        tx,
-        grouponType,
-        grouponPeriod.periodKey,
-        now,
-      );
+      const poolCount = poolCountByType.get(grouponType) ?? 0;
       const selfContribution = [...claimed].filter((key) =>
         key.startsWith(`groupon_join:${grouponType}|${grouponPeriod.periodKey}|`),
       ).length;
@@ -1261,7 +1269,9 @@ export async function getLiveOpsState(
         1,
       );
       const canJoin =
-        grouponWindowActive && selfContribution < maxContribution;
+        grouponWindowActive &&
+        selfContribution < maxContribution &&
+        wallet.gold >= P97_GROUPON_JOIN_GOLD_COST;
       groupon.push({
         grouponType,
         joined: selfContribution > 0,
@@ -1272,29 +1282,31 @@ export async function getLiveOpsState(
           ? {
               joinUnavailableReason: !grouponWindowActive
                 ? '活动当前未开放'
-                : '本期个人团购助力已达上限',
+                : selfContribution >= maxContribution
+                  ? '本期个人团购助力已达上限'
+                  : `元宝不足（需 ${P97_GROUPON_JOIN_GOLD_COST} 元宝）`,
             }
           : {}),
         tiers: tiers
           .map((tier) => ({
             ...tier,
-            poolCount: pool.participantCount,
+            poolCount,
             claimable:
               grouponWindowActive &&
               !tier.claimed &&
-              pool.participantCount >= tier.needNum &&
+              poolCount >= tier.needNum &&
               selfContribution >= tier.selfNeedNum,
-              ...(!tier.claimed
-                ? !grouponWindowActive
-                  ? { unavailableReason: '活动当前未开放' }
-                  : pool.participantCount < tier.needNum
-                    ? { unavailableReason: `全服还差 ${tier.needNum - pool.participantCount} 人` }
-                    : selfContribution < tier.selfNeedNum
-                      ? {
-                          unavailableReason: `个人还差 ${tier.selfNeedNum - selfContribution} 次助力`,
-                        }
-                      : {}
-                : {}),
+            ...(!tier.claimed
+              ? !grouponWindowActive
+                ? { unavailableReason: '活动当前未开放' }
+                : poolCount < tier.needNum
+                  ? { unavailableReason: `全服还差 ${tier.needNum - poolCount} 人` }
+                  : selfContribution < tier.selfNeedNum
+                    ? {
+                        unavailableReason: `个人还差 ${tier.selfNeedNum - selfContribution} 次助力`,
+                      }
+                    : {}
+              : {}),
           }))
           .sort((a, b) => a.rank - b.rank || a.id - b.id),
       });
@@ -1545,10 +1557,10 @@ export async function getLiveOpsState(
           .sort((a, b) => a.id_event_type - b.id_event_type)
           .map((row) => {
             const chance = row.chance ?? 0;
-            const claimedFlag = isClaimedSet(claimed, {
+            const drawnToday = isClaimedSet(claimed, {
               eventKey: 'sp_general_event',
               periodKey: spGeneralPeriod.periodKey,
-              slotKey: `outcome:${row.id_event_type}`,
+              slotKey: 'daily_draw',
               sourceTable: 'sp_general_event_type_chances',
             });
             return {
@@ -1556,14 +1568,14 @@ export async function getLiveOpsState(
               eventType: row.id_event_type,
               desc: row.desc,
               chance,
-              claimed: claimedFlag,
+              claimed: drawnToday,
               claimable:
                 chance > 0 &&
-                !claimedFlag &&
+                !drawnToday &&
                 windows.get('sp_general_event')?.active === true,
-              ...(!claimedFlag && chance <= 0
+              ...(!drawnToday && chance <= 0
                 ? { unavailableReason: '原版未配置概率权重，当前不可参与' }
-                : !claimedFlag && windows.get('sp_general_event')?.active !== true
+                : !drawnToday && windows.get('sp_general_event')?.active !== true
                   ? { unavailableReason: '活动当前未开放' }
                   : {}),
             };
@@ -1575,10 +1587,10 @@ export async function getLiveOpsState(
           .sort((a, b) => a.id - b.id)
           .map((row) => {
             const chance = row.chance ?? 0;
-            const claimedFlag = isClaimedSet(claimed, {
+            const drawnToday = isClaimedSet(claimed, {
               eventKey: 'lottery_event',
               periodKey: lotteryPeriod.periodKey,
-              slotKey: `outcome:${row.id}`,
+              slotKey: 'daily_draw',
               sourceTable: 'lottery_event_type_chances',
             });
             return {
@@ -1592,14 +1604,14 @@ export async function getLiveOpsState(
               ...(row.cost_treasure_param1 !== undefined
                 ? { costAmount: row.cost_treasure_param1 }
                 : {}),
-              claimed: claimedFlag,
+              claimed: drawnToday,
               claimable:
                 chance > 0 &&
-                !claimedFlag &&
+                !drawnToday &&
                 windows.get('lottery_event')?.active === true,
-              ...(!claimedFlag && chance <= 0
+              ...(!drawnToday && chance <= 0
                 ? { unavailableReason: '原版未配置概率权重，当前不可参与' }
-                : !claimedFlag && windows.get('lottery_event')?.active !== true
+                : !drawnToday && windows.get('lottery_event')?.active !== true
                   ? { unavailableReason: '活动当前未开放' }
                   : {}),
             };
@@ -1651,7 +1663,7 @@ export async function claimFirstRecharge(
     if (player.level < (row.require_level ?? 1)) {
       throw appError('PREREQUISITE_NOT_MET', `需主公等级 Lv.${row.require_level ?? 1}`);
     }
-    const rechargeTotal = await rechargeTotalInTx(tx, playerId);
+    const rechargeTotal = await rechargeTotalInTx(tx, playerId, ctx.db.dialect);
     if (rechargeTotal <= 0) {
       throw appError('PREREQUISITE_NOT_MET', '需先完成首次入账');
     }
@@ -1696,7 +1708,7 @@ export async function claimFirstOrderBonus(
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
-    const rechargeTotal = await rechargeTotalInTx(tx, playerId);
+    const rechargeTotal = await rechargeTotalInTx(tx, playerId, ctx.db.dialect);
     if (rechargeTotal <= 0) throw appError('PREREQUISITE_NOT_MET', '需先完成首笔入账');
     return insertClaimAndApply({
       ctx,
@@ -2012,6 +2024,34 @@ export async function fulfillP97PaymentOrder(
           message: `原版礼包 #${bagId} 支付回调履约成功`,
         });
         return { giftBagClaimed: true };
+      }
+      if (
+        order.productKind === 'direct_recharge' ||
+        order.productKind === 'first_recharge' ||
+        order.productKind === 'recharge_activity' ||
+        order.productKind === 'christmas_recharge'
+      ) {
+        const creditedGold = rechargeCentsToGold(order.amountCents);
+        if (creditedGold > 0) {
+          const repos = createRepositories(tx);
+          const player = await repos.players.findByIdForUpdate(order.playerId);
+          if (!player) throw appError('NOT_FOUND', '玩家不存在');
+          await applyRewards(
+            repos,
+            ctx.tables,
+            order.playerId,
+            [
+              { type: 'GOLD', amount: creditedGold },
+              { type: 'VIP_GROWTH', amount: creditedGold },
+            ],
+            fulfilledAt,
+            ctx.vipConfig,
+          );
+          return {
+            goldCredited: creditedGold,
+            vipGrowthCredited: creditedGold,
+          };
+        }
       }
       return {};
     },
@@ -2354,7 +2394,7 @@ export async function claimConsumeRank(
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     await repos.players.findByIdForUpdate(playerId);
-    const consumed = await consumeStatsInTx(tx, playerId, period);
+    const consumed = await consumeStatsInTx(tx, playerId, period, ctx.db.dialect);
     if (consumed.amount < rank.require_consume) {
       throw appError(
         'PREREQUISITE_NOT_MET',
@@ -2400,7 +2440,7 @@ export async function drawConsumeLottery(
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     await repos.players.findByIdForUpdate(playerId);
-    const consumed = await consumeStatsInTx(tx, playerId, period);
+    const consumed = await consumeStatsInTx(tx, playerId, period, ctx.db.dialect);
     if (consumed.count <= 0) {
       throw appError('PREREQUISITE_NOT_MET', '今日需先产生一笔游戏内元宝消费');
     }
@@ -2454,7 +2494,7 @@ export async function claimCostTimes(
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     await repos.players.findByIdForUpdate(playerId);
-    const consumed = await consumeStatsInTx(tx, playerId, period);
+    const consumed = await consumeStatsInTx(tx, playerId, period, ctx.db.dialect);
     if (consumed.count < tier.times) {
       throw appError(
         'PREREQUISITE_NOT_MET',
@@ -2499,13 +2539,20 @@ export async function joinGroupon(
   const maxContribution = Math.max(...tiers.map((tier) => tier.self_need_num ?? 1), 1);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
-    await repos.players.findByIdForUpdate(playerId);
-    const claimed = await readClaimScopes(tx, playerId);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const claimed = await readClaimScopes(tx, playerId, ctx.db.dialect);
     const contribution = [...claimed].filter((key) =>
       key.startsWith(`groupon_join:${input.grouponType}|${period.periodKey}|`),
     ).length;
     if (contribution >= maxContribution) {
       throw appError('EVENT_ALREADY_CLAIMED', '本期个人团购助力次数已达上限');
+    }
+    if (player.gold < P97_GROUPON_JOIN_GOLD_COST) {
+      throw appError(
+        'INSUFFICIENT_RESOURCES',
+        `元宝不足（参与团购需要 ${P97_GROUPON_JOIN_GOLD_COST}，当前 ${player.gold}）`,
+      );
     }
     const scope: ClaimScope = {
       eventKey: `groupon_join:${input.grouponType}`,
@@ -2522,6 +2569,20 @@ export async function joinGroupon(
       scope,
       rawRewards: [],
       message: `团购类型 ${input.grouponType} 助力 +1`,
+      beforeApply: async () => {
+        await deductGold(repos, playerId, P97_GROUPON_JOIN_GOLD_COST, now);
+        await recordPlayerConsumeInTx(
+          tx,
+          playerId,
+          P97_GROUPON_JOIN_GOLD_COST,
+          'gold',
+          'groupon',
+          `${input.grouponType}:${contribution + 1}`,
+          `groupon-join:${input.grouponType}:${period.periodKey}:${contribution + 1}`,
+          now,
+          ctx.db.dialect,
+        );
+      },
     });
     const pool = await ensureGrouponPool(tx, input.grouponType, period.periodKey, now, ctx.db.dialect);
     const { grouponPools } = getP97MonetizationTables(ctx.db.dialect);
@@ -2569,16 +2630,27 @@ export async function claimGroupon(
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     await repos.players.findByIdForUpdate(playerId);
-    const claimed = await readClaimScopes(tx, playerId);
+    const claimed = await readClaimScopes(tx, playerId, ctx.db.dialect);
     const contribution = [...claimed].filter((key) =>
       key.startsWith(`groupon_join:${input.grouponType}|${period.periodKey}|`),
     ).length;
-    const pool = await ensureGrouponPool(tx, input.grouponType, period.periodKey, now);
+    const { grouponPools } = getP97MonetizationTables(ctx.db.dialect);
+    const poolRows = await tx
+      .select()
+      .from(grouponPools)
+      .where(
+        and(
+          eq(grouponPools.grouponType, input.grouponType),
+          eq(grouponPools.periodKey, period.periodKey),
+        ),
+      )
+      .limit(1);
+    const poolCount = poolRows[0]?.participantCount ?? 0;
     const selfNeed = tier.self_need_num ?? 1;
-    if (pool.participantCount < tier.need_num || contribution < selfNeed) {
+    if (poolCount < tier.need_num || contribution < selfNeed) {
       throw appError(
         'PREREQUISITE_NOT_MET',
-        `团购尚未达标（全服 ${pool.participantCount}/${tier.need_num}，个人 ${contribution}/${selfNeed}）`,
+        `团购尚未达标（全服 ${poolCount}/${tier.need_num}，个人 ${contribution}/${selfNeed}）`,
       );
     }
     return insertClaimAndApply({
@@ -2631,7 +2703,7 @@ async function grantHeroOrFragment(
 export async function drawSpGeneral(
   ctx: AppContext,
   playerId: string,
-  input: P97SpGeneralDrawRequest,
+  _input: P97SpGeneralDrawRequest = {},
 ): Promise<P97ActionResponse> {
   await ensureP97MonetizationSchema(ctx.db);
   const now = ctx.now();
@@ -2647,12 +2719,9 @@ export async function drawSpGeneral(
   const eligibleChances = config.tables.sp_general_event_type_chances
     .filter((row) => (row.chance ?? 0) > 0)
     .map((row) => ({ ...row, chance: row.chance ?? 0 }));
-  const outcome =
-    input.eventType === undefined
-      ? pickByChance(eligibleChances, createSeededRng(ctx.nextSeed()).next())
-      : eligibleChances.find((row) => row.id_event_type === input.eventType);
+  const outcome = pickByChance(eligibleChances, createSeededRng(ctx.nextSeed()).next());
   if (!outcome) {
-    throw appError('EVENT_NOT_FOUND', '限时神将参与方式不存在或原版未配置概率权重');
+    throw appError('EVENT_NOT_FOUND', '限时神将活动未配置有效概率权重');
   }
   const discountRate =
     outcome.id_event_type === 1
@@ -2678,7 +2747,7 @@ export async function drawSpGeneral(
     const scope: ClaimScope = {
       eventKey: 'sp_general_event',
       periodKey: period.periodKey,
-      slotKey: `outcome:${outcome.id_event_type}`,
+      slotKey: 'daily_draw',
       sourceTable: 'sp_general_event_type_chances',
     };
     const response = await insertClaimAndApply({
@@ -2700,8 +2769,9 @@ export async function drawSpGeneral(
             'gold',
             'sp_general_event',
             `outcome:${outcome.id_event_type}`,
-            `sp-general:${period.periodKey}:${outcome.id_event_type}`,
+            `sp-general:${period.periodKey}:daily_draw`,
             now,
+            ctx.db.dialect,
           );
         }
         await grantHeroOrFragment(repos, playerId, templateId, now);
@@ -2721,7 +2791,7 @@ export async function drawSpGeneral(
 export async function drawLotteryEvent(
   ctx: AppContext,
   playerId: string,
-  input: P97LotteryDrawRequest,
+  _input: P97LotteryDrawRequest = {},
 ): Promise<P97ActionResponse> {
   await ensureP97MonetizationSchema(ctx.db);
   const now = ctx.now();
@@ -2736,12 +2806,9 @@ export async function drawLotteryEvent(
   const eligible = config.tables.lottery_event_type_chances
     .filter((row) => (row.chance ?? 0) > 0)
     .map((row) => ({ ...row, chance: row.chance ?? 0 }));
-  const outcome =
-    input.eventType === undefined
-      ? pickByChance(eligible, createSeededRng(ctx.nextSeed()).next())
-      : eligible.find((row) => row.event_type === input.eventType);
+  const outcome = pickByChance(eligible, createSeededRng(ctx.nextSeed()).next());
   if (!outcome) {
-    throw appError('EVENT_NOT_FOUND', '皇彩抽奖档位不存在或原版未配置概率权重');
+    throw appError('EVENT_NOT_FOUND', '皇彩抽奖未配置有效概率权重');
   }
   const rawRewards: RawRewardInput[] = [
     {
@@ -2771,7 +2838,7 @@ export async function drawLotteryEvent(
       scope: {
         eventKey: 'lottery_event',
         periodKey: period.periodKey,
-        slotKey: `outcome:${outcome.id}`,
+        slotKey: 'daily_draw',
         sourceTable: 'lottery_event_type_chances',
       },
       rawRewards,
@@ -2787,8 +2854,9 @@ export async function drawLotteryEvent(
               'gold',
               'lottery_event',
               `outcome:${outcome.id}`,
-              `lottery:${period.periodKey}:${outcome.id}`,
+              `lottery:${period.periodKey}:daily_draw`,
               now,
+              ctx.db.dialect,
             );
           }
         }
@@ -2859,6 +2927,7 @@ export async function purchasePackGeneral(
           String(shop.id),
           `packgeneral:${shop.id}`,
           now,
+          ctx.db.dialect,
         );
         await grantHeroOrFragment(repos, playerId, templateId, now);
       },

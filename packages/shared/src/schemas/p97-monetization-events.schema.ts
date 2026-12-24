@@ -697,15 +697,11 @@ export const P97ConsumeLotteryDrawRequestSchema = z.object({}).strict();
 export type P97ConsumeLotteryDrawRequest = z.input<
   typeof P97ConsumeLotteryDrawRequestSchema
 >;
-export const P97SpGeneralDrawRequestSchema = z
-  .object({ eventType: PosInt.optional() })
-  .strict();
+export const P97SpGeneralDrawRequestSchema = z.object({}).strict();
 export type P97SpGeneralDrawRequest = z.input<
   typeof P97SpGeneralDrawRequestSchema
 >;
-export const P97LotteryDrawRequestSchema = z
-  .object({ eventType: PosInt.optional() })
-  .strict();
+export const P97LotteryDrawRequestSchema = z.object({}).strict();
 export type P97LotteryDrawRequest = z.input<typeof P97LotteryDrawRequestSchema>;
 
 export const P97WalletViewResponseSchema = z.object({ wallet: P97WalletViewSchema }).strict();

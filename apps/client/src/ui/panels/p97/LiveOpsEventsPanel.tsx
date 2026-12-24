@@ -602,7 +602,7 @@ export function LiveOpsEventsPanel({
                         }
                         className="shrink-0 px-3"
                       >
-                        {pool.selfContribution >= pool.maxContribution ? '已达个人上限' : '参与 +1'}
+                        {pool.selfContribution >= pool.maxContribution ? '已达个人上限' : '参与 +1（100元宝）'}
                       </SealButton>
                     </div>
                     <div className="mt-3 space-y-2">
@@ -793,6 +793,36 @@ export function LiveOpsEventsPanel({
                     </button>
                   </div>
                 </article>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-300/20 bg-gold-300/[0.06] p-3">
+                  <div>
+                    <p className="text-[13px] font-semibold text-gold-100">
+                      每日由服务端按权重随机抽取 1 次
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-mist-300">
+                      命中免费领取、1折秒杀或半价购买后自动按对应折扣结算
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="p97-sp-general-draw"
+                    disabled={
+                      busyKey !== null ||
+                      !state.spGeneral.chances.some((chance) => chance.claimable)
+                    }
+                    onClick={() =>
+                      void finishAction('sp-general:draw', () =>
+                        p97MonetizationEventsApi.drawSpGeneral({}),
+                      )
+                    }
+                    className={ACTION}
+                  >
+                    {state.spGeneral.chances.some((chance) => chance.claimed)
+                      ? '今日已参与'
+                      : state.spGeneral.chances.some((chance) => chance.claimable)
+                        ? '今日随机抽取'
+                        : '暂不可参与'}
+                  </button>
+                </div>
                 <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                   {state.spGeneral.chances.map((chance) => (
                     <article key={chance.id} className={CARD}>
@@ -808,28 +838,13 @@ export function LiveOpsEventsPanel({
                               : ''}
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          disabled={
-                            busyKey !== null || chance.claimed || !chance.claimable
-                          }
-                          onClick={() =>
-                            void finishAction(`sp-general:${chance.eventType}`, () =>
-                              p97MonetizationEventsApi.drawSpGeneral({
-                                eventType: chance.eventType,
-                              }),
-                            )
-                          }
-                          className={ACTION}
-                        >
+                        <span className={CHIP}>
                           {chance.claimed
                             ? '今日已参与'
-                            : !chance.claimable
-                              ? '不可参与'
-                              : chance.eventType === 1
-                                ? '免费领取'
-                                : '参与'}
-                        </button>
+                            : chance.chance > 0
+                              ? '概率池'
+                              : '未启用'}
+                        </span>
                       </div>
                     </article>
                   ))}
@@ -849,6 +864,36 @@ export function LiveOpsEventsPanel({
                   title="皇彩抽奖"
                   detail="原版免费与折扣档位全部可见，游戏内代币扣减由服务端事务完成"
                 />
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-300/20 bg-gold-300/[0.06] p-3">
+                  <div>
+                    <p className="text-[13px] font-semibold text-gold-100">
+                      每日由服务端按权重随机抽取 1 次
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-mist-300">
+                      免费或折扣档位由服务端 RNG 决定，游戏内代币扣减在事务内完成
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="p97-lottery-draw"
+                    disabled={
+                      busyKey !== null ||
+                      !state.lottery.chances.some((chance) => chance.claimable)
+                    }
+                    onClick={() =>
+                      void finishAction('lottery:draw', () =>
+                        p97MonetizationEventsApi.drawLottery({}),
+                      )
+                    }
+                    className={ACTION}
+                  >
+                    {state.lottery.chances.some((chance) => chance.claimed)
+                      ? '今日已参与'
+                      : state.lottery.chances.some((chance) => chance.claimable)
+                        ? '今日随机抽取'
+                        : '暂不可参与'}
+                  </button>
+                </div>
                 <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                   {state.lottery.chances.map((chance) => (
                     <article key={chance.id} className={CARD}>
@@ -867,26 +912,13 @@ export function LiveOpsEventsPanel({
                               : ''}
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          disabled={
-                            busyKey !== null || chance.claimed || !chance.claimable
-                          }
-                          onClick={() =>
-                            void finishAction(`lottery:${chance.eventType}`, () =>
-                              p97MonetizationEventsApi.drawLottery({
-                                eventType: chance.eventType,
-                              }),
-                            )
-                          }
-                          className={ACTION}
-                        >
+                        <span className={CHIP}>
                           {chance.claimed
                             ? '今日已参与'
-                            : chance.claimable
-                              ? '抽取'
-                              : '不可参与'}
-                        </button>
+                            : chance.chance > 0
+                              ? '概率池'
+                              : '未启用'}
+                        </span>
                       </div>
                     </article>
                   ))}
