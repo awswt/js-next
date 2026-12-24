@@ -403,11 +403,20 @@ describe('Phase 9 WP6: Auth Bind, CDK Redemption & VIP v1', () => {
     process.env.ADMIN_CONSOLE_KEY = 'cdk-vip-test-only-admin-secret';
     const { app } = await createTestApp();
     try {
-      // 1) Standalone HTML page served at /admin/vip (not bundled in client)
-      const pageRes = await app.inject({ method: 'GET', url: '/admin/vip' });
+      // 1) Standalone Admin Studio SPA served at /admin (not bundled in client) and /admin/vip redirects
+      const pageRes = await app.inject({ method: 'GET', url: '/admin' });
       expect(pageRes.statusCode).toBe(200);
       expect(pageRes.headers['content-type']).toContain('text/html');
-      expect(pageRes.body).toContain('VIP 配置调控');
+      expect(pageRes.body).toContain('将神 · 运营工作台');
+      expect(pageRes.headers['content-security-policy']).toContain("script-src 'self'");
+      expect(pageRes.headers['content-security-policy']).not.toContain("script-src 'self' 'unsafe-inline'");
+
+      const legacyRes = await app.inject({ method: 'GET', url: '/admin/vip' });
+      expect(legacyRes.statusCode).toBe(302);
+      expect(legacyRes.headers.location).toBe('/admin/');
+
+      const traversalRes = await app.inject({ method: 'GET', url: '/admin/assets/%2e%2e/index.html' });
+      expect([400, 403, 404]).toContain(traversalRes.statusCode);
 
       // 2) Admin API rejects missing/invalid X-Admin-Key
       const unauthRes = await app.inject({ method: 'GET', url: '/api/v1/admin/bootstrap' });

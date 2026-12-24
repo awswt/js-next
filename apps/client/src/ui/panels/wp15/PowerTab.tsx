@@ -1,15 +1,37 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, RefreshCw, Scale, Swords } from 'lucide-react';
+import { ArrowRight, BarChart3, RefreshCw, Scale, Swords } from 'lucide-react';
 import type {
   CombatPowerBreakdownResponse,
   CombatPowerCompareResponse,
 } from '@js/shared';
 import { formatNumber, formatSigned } from '../../../lib/format';
 import { wp15SocialApi } from '../../../net/wp15-social-api';
-import { SealButton } from '../../kit';
+import { useUiStore, type ModalInput } from '../../../stores/ui-store';
+import { RadarChart, SealButton } from '../../kit';
 import { errorMessage, RankBadge, Wp15Card, Wp15StatusPill } from './Wp15Shared';
 
+function resolveWeaknessModal(key: string, label = ''): { label: string; modal: ModalInput } {
+  const lower = `${key} ${label}`.toLowerCase();
+  if (lower.includes('equip') || lower.includes('weapon') || lower.includes('artifact') || lower.includes('gem')) {
+    return { label: '前往炼器阁', modal: { type: 'wp10-equipment' } };
+  }
+  if (lower.includes('pet') || lower.includes('beast') || lower.includes('mount') || label.includes('灵兽')) {
+    return { label: '前往灵兽培养', modal: { type: 'growth' } };
+  }
+  if (lower.includes('spirit') || lower.includes('star') || lower.includes('tech')) {
+    return { label: '前往星灵科技', modal: { type: 'growth' } };
+  }
+  if (lower.includes('god')) {
+    return { label: '前往封神榜', modal: { type: 'god-list' } };
+  }
+  if (lower.includes('tower') || lower.includes('pve')) {
+    return { label: '前往降魔录', modal: { type: 'p7-pve-towers' } };
+  }
+  return { label: '前往武将殿', modal: { type: 'hero-stage' } };
+}
+
 export function PowerTab() {
+  const openModal = useUiStore((s) => s.openModal);
   const [breakdown, setBreakdown] = useState<CombatPowerBreakdownResponse | null>(null);
   const [compare, setCompare] = useState<CombatPowerCompareResponse | null>(null);
   const [targetId, setTargetId] = useState('');
@@ -51,48 +73,99 @@ export function PowerTab() {
   };
 
   return (
-    <div className="thin-scroll h-full min-h-0 overflow-y-auto p-3" data-testid="wp15-power-tab">
-      <div className="space-y-3">
+    <div className="thin-scroll h-full min-h-0 overflow-y-auto p-2 lg:p-3" data-testid="wp15-power-tab">
+      <div className="space-y-2 lg:space-y-3">
         <Wp15Card>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="font-display text-[17px] font-semibold text-gold-100">
-                战力构成对比 · 8 类构成 + S / A / B / C 权威档位
-              </h3>
-              <p className="mt-1 text-[12px] text-mist-300">
-                总战力来自服务端 computeCombatPower / 玩家权威快照，8 类分项严格对账；前端不自行计算档位。
-              </p>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <h3 className="font-display text-[15px] font-semibold text-gold-100 lg:text-[17px]">
+                  八维战力罗盘
+                </h3>
+                <span className="text-[12px] text-mist-300">
+                  总战力 <strong className="tabular-nums text-gold-100">{formatNumber(breakdown?.totalCombatPower ?? 0)}</strong>
+                </span>
+                {breakdown ? (
+                  <Wp15StatusPill tone="good">汇总 {formatNumber(breakdown.reconciliation.categorySum)}</Wp15StatusPill>
+                ) : null}
+              </div>
             </div>
             <SealButton
               variant="ghost"
               onClick={() => void loadBreakdown()}
               disabled={busy !== null}
-              className="px-3"
+              className="min-h-[38px] px-2.5 text-[12px] lg:min-h-[44px] lg:px-3"
             >
-              <RefreshCw size={15} aria-hidden="true" />
+              <RefreshCw size={14} aria-hidden="true" />
               刷新
             </SealButton>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-gold-300/20 bg-ink-900/45 px-3 py-2">
-            <BarChart3 size={17} className="text-gold-200" aria-hidden="true" />
-            <span className="text-[13px] font-semibold text-gold-100">
-              权威总战力 {formatNumber(breakdown?.totalCombatPower ?? 0)}
-            </span>
-            {breakdown ? (
-              <>
-                <Wp15StatusPill tone="good">8 类汇总 {formatNumber(breakdown.reconciliation.categorySum)}</Wp15StatusPill>
-                <Wp15StatusPill tone={breakdown.reconciliation.delta === 0 ? 'good' : 'bad'}>
-                  对账差值 {formatSigned(breakdown.reconciliation.delta)}
-                </Wp15StatusPill>
-                <span className="text-[12px] text-mist-400">
-                  基准档位行 #{breakdown.benchmarkRowId} · battleValue {formatNumber(breakdown.benchmarkBattleValue)}
-                </span>
-              </>
-            ) : (
-              <span className="text-[12px] text-mist-400">正在读取权威拆解…</span>
-            )}
-          </div>
+          {!breakdown ? (
+            <div className="mt-2 flex items-center gap-2 rounded-xl border border-gold-300/20 bg-ink-900/45 px-3 py-2">
+              <BarChart3 size={16} className="text-gold-200" aria-hidden="true" />
+              <span className="text-[12px] text-mist-400">正在读取战力档案…</span>
+            </div>
+          ) : null}
+
+          {breakdown ? (
+            <div className="mt-2 flex flex-col items-center gap-2.5 rounded-xl border border-gold-300/18 bg-ink-950/35 p-2 sm:flex-row lg:p-3">
+              <div className="shrink-0">
+                <RadarChart
+                  size={162}
+                  tone="stage"
+                  ariaLabel="八维战力罗盘"
+                  data={breakdown.entries.map((entry) => ({
+                    key: entry.key,
+                    label: entry.label,
+                    value: entry.benchmark > 0 ? Math.min(100, Math.round((entry.metric / entry.benchmark) * 100)) : 20,
+                    compareValue: compare
+                      ? (() => {
+                          const targetEntry = compare.target.entries.find((item) => item.key === entry.key);
+                          if (!targetEntry || targetEntry.benchmark <= 0) return undefined;
+                          return Math.min(100, Math.round((targetEntry.metric / targetEntry.benchmark) * 100));
+                        })()
+                      : undefined,
+                  }))}
+                />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1.5 text-[12px] text-mist-300">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="font-semibold text-gold-100">八维成长均衡度 · 短板提升直达</span>
+                  <span className="tabular-nums text-mist-400">基准 {formatNumber(breakdown.benchmarkBattleValue)}</span>
+                </div>
+                <div className="grid grid-cols-1 gap-1.5">
+                  {[...breakdown.entries]
+                    .sort((a, b) => {
+                      const ra = a.benchmark > 0 ? a.metric / a.benchmark : 1;
+                      const rb = b.benchmark > 0 ? b.metric / b.benchmark : 1;
+                      return ra - rb;
+                    })
+                    .slice(0, 3)
+                    .map((weak) => {
+                      const pct = weak.benchmark > 0 ? Math.min(100, Math.round((weak.metric / weak.benchmark) * 100)) : 0;
+                      const target = resolveWeaknessModal(weak.key, weak.label);
+                      return (
+                        <button
+                          key={`weak-${weak.key}`}
+                          type="button"
+                          onClick={() => openModal(target.modal)}
+                          className="flex min-h-[38px] items-center justify-between gap-2 rounded-lg border border-gold-300/22 bg-ink-900/55 px-2.5 text-left transition-[border-color,background-color] duration-150 hover:border-gold-300/50 hover:bg-gold-300/10 lg:min-h-[44px] lg:px-3"
+                        >
+                          <span className="min-w-0 truncate font-medium text-mist-100">
+                            短板：{weak.label}（{pct}%）
+                          </span>
+                          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-gold-200">
+                            {target.label}
+                            <ArrowRight size={13} aria-hidden="true" />
+                          </span>
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            </div>
+          ) : null}
 
           {error ? (
             <p
@@ -175,39 +248,51 @@ export function PowerTab() {
           </div>
 
           {compare ? (
-            <div className="mt-3 overflow-x-auto">
-              <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] text-mist-300">
-                <span>我方总战力 {formatNumber(compare.mine.totalCombatPower)}</span>
+            <div className="mt-3 space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-[12px] text-mist-300">
+                <span className="font-semibold text-gold-100">我方总战力 {formatNumber(compare.mine.totalCombatPower)}</span>
                 <span>·</span>
-                <span>对方总战力 {formatNumber(compare.target.totalCombatPower)}</span>
+                <span className="font-semibold text-jade-200">对手总战力 {formatNumber(compare.target.totalCombatPower)}</span>
                 <span>·</span>
-                <span>对比时间 {new Date(compare.comparedAt).toLocaleString('zh-CN')}</span>
+                <span>对比于 {new Date(compare.comparedAt).toLocaleString('zh-CN')}</span>
               </div>
-              <table className="w-full min-w-[520px] border-collapse text-left text-[12px]">
-                <thead>
-                  <tr className="text-mist-400">
-                    <th className="py-2 pr-2 font-medium">构成</th>
-                    <th className="px-2 py-2 text-right font-medium">我方战力</th>
-                    <th className="px-2 py-2 text-center font-medium">我方档位</th>
-                    <th className="px-2 py-2 text-right font-medium">对方战力</th>
-                    <th className="px-2 py-2 text-center font-medium">对方档位</th>
-                    <th className="py-2 pl-2 text-right font-medium">差值</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {compare.deltas.map((row) => (
-                    <tr key={row.key} className="border-t border-white/8 text-mist-200">
-                      <td className="py-2 pr-2 font-semibold text-mist-100">{row.label}</td>
-                      <td className="px-2 py-2 text-right tabular-nums">{formatNumber(row.myValue)}</td>
-                      <td className="px-2 py-2 text-center">
-                        <RankBadge rank={row.myRank} />
-                      </td>
-                      <td className="px-2 py-2 text-right tabular-nums">{formatNumber(row.targetValue)}</td>
-                      <td className="px-2 py-2 text-center">
-                        <RankBadge rank={row.targetRank} />
-                      </td>
-                      <td
-                        className={`py-2 pl-2 text-right font-semibold tabular-nums ${
+              <div className="space-y-2">
+                {compare.deltas.map((row) => {
+                  const maxVal = Math.max(1, row.myValue, row.targetValue);
+                  const myPct = Math.max(4, Math.round((row.myValue / maxVal) * 100));
+                  const targetPct = Math.max(4, Math.round((row.targetValue / maxVal) * 100));
+                  return (
+                    <div
+                      key={row.key}
+                      className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[12px]"
+                    >
+                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-semibold tabular-nums text-gold-100">
+                          {formatNumber(row.myValue)}
+                          <RankBadge rank={row.myRank} />
+                        </span>
+                        <span className="font-semibold text-mist-100">{row.label}</span>
+                        <span className="inline-flex items-center gap-1.5 font-semibold tabular-nums text-jade-200">
+                          <RankBadge rank={row.targetRank} />
+                          {formatNumber(row.targetValue)}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 items-center gap-1.5">
+                        <div className="flex h-2 justify-end overflow-hidden rounded-full bg-white/10">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-l from-gold-300 to-gold-500"
+                            style={{ width: `${myPct}%` }}
+                          />
+                        </div>
+                        <div className="flex h-2 justify-start overflow-hidden rounded-full bg-white/10">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-jade-300 to-jade-500"
+                            style={{ width: `${targetPct}%` }}
+                          />
+                        </div>
+                      </div>
+                      <div
+                        className={`mt-1 text-center font-semibold tabular-nums ${
                           row.advantage === 'MINE'
                             ? 'text-jade-200'
                             : row.advantage === 'TARGET'
@@ -215,16 +300,16 @@ export function PowerTab() {
                               : 'text-mist-300'
                         }`}
                       >
-                        {formatSigned(row.delta)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        差值 {formatSigned(row.delta)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ) : (
             <p className="mt-3 rounded-xl border border-dashed border-gold-300/22 px-3 py-4 text-center text-[12px] text-mist-400">
-              输入玩家 ID 后由服务端返回同一口径的 8 类战力与档位对比。
+              输入玩家 ID 后即可展示双方八维战力对称对比与差值分析。
             </p>
           )}
         </Wp15Card>

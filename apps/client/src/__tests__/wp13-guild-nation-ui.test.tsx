@@ -206,13 +206,22 @@ describe('WP13 前端面板与入口', () => {
     useUiStore.setState({ modalStack: [] });
   });
 
-  it('面板包含同盟、47 城、天梯、乱斗、要塞、积分赛、驰援、团战争霸与神将榜页签', () => {
-    const html = renderToStaticMarkup(createElement(Wp13GuildNationPanel));
-    expect(html).toContain('同盟 · 国战 · 跨服');
-    for (const label of ['同盟', '国战 47 城', '神将榜', '天梯', '大乱斗', '要塞', '积分赛', '驰援', '团战争霸']) {
-      expect(html).toContain(label);
+  it('双大厅分别承载九州国战沙盘与演武争锋大厅，覆盖全部 9 个玩法', () => {
+    const nationHtml = renderToStaticMarkup(createElement(Wp13GuildNationPanel, { initialTab: 'guild' }));
+    expect(nationHtml).toContain('九州国战沙盘');
+    expect(nationHtml).toContain('演武争锋大厅');
+    expect(nationHtml).toContain('data-testid="wp13-hall-nation"');
+    expect(nationHtml).toContain('data-testid="wp13-hall-arena"');
+    for (const label of ['同盟', '国战 47 城', '团战争霸']) {
+      expect(nationHtml).toContain(label);
     }
-    expect(html).toContain('data-testid="wp13-panel-guild"');
+    expect(nationHtml).toContain('data-testid="wp13-panel-guild"');
+
+    const arenaHtml = renderToStaticMarkup(createElement(Wp13GuildNationPanel, { initialTab: 'arena' }));
+    for (const label of ['神将榜', '天梯', '大乱斗', '要塞', '积分赛', '驰援']) {
+      expect(arenaHtml).toContain(label);
+    }
+    expect(arenaHtml).toContain('data-testid="wp13-panel-arena"');
   });
 
   it('同盟面板展示真实状态并开放捐献、科技与任务领取按钮', () => {

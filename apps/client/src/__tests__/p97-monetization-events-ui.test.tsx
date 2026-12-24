@@ -131,13 +131,13 @@ describe('P9.7 WP18 限时运营活动面板', () => {
   it('默认渲染七个原版活动页签与统一支付关闭提示', () => {
     const html = renderToStaticMarkup(<LiveOpsEventsPanel />);
     expect(html).toContain('data-testid="p97-liveops-panel"');
-    expect(html).toContain('限时运营活动 · 原版全量');
+    expect(html).toContain('盛典限时活动');
     for (const label of ['首充', '基金', '礼包', '团购', '消费有礼', '限时神将', '皇彩抽奖']) {
       expect(html).toContain(label);
     }
     expect(html).toContain('data-testid="payment-gate-notice"');
     expect(html).toContain('付费通道暂未开放，当前仅支持活动预览与免费/元宝/CDK 参与');
-    expect(html).toContain('正在读取 29 张运营活动表');
+    expect(html).toContain('正在读取活动内容…');
   });
 
   it('API 客户端覆盖全部权威读写入口且前端不计算奖励或概率', () => {
@@ -299,7 +299,7 @@ describe('P9.7 WP18 限时运营活动面板', () => {
       path.join(root, 'ui/overlays/ModalHost.tsx'),
       'utf8',
     );
-    expect(modalHost).toContain('LiveOpsEventsPanel');
+    expect(modalHost).toContain('FestivalHubPanel');
     expect(modalHost).toContain("case 'p97-liveops'");
     expect(modalHost).toContain("'p97-liveops'");
   });

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Star } from 'lucide-react';
+import { LoaderCircle, Sparkles, Star } from 'lucide-react';
 import type { CatalogResponse, RecruitResult, Reward } from '@js/shared';
+import { getHeroAvatarUrl, getHeroPortraitUrlForTier } from '../../assets/hero-visuals';
+import { formatNumber, formatRewards } from '../../lib/format';
+import { phase5Api } from '../../net/phase5-api';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
-import { phase5Api } from '../../net/phase5-api';
-import { formatNumber, formatRewards } from '../../lib/format';
-import { getHeroPortraitUrlForTier, getHeroAvatarUrl } from '../../assets/hero-visuals';
-import { P5Button, P5Chip, P5Loading, P5Shell, qualityLabel, qualityTone } from '../phase5/kit';
+import { ParallaxStage, SealButton, StageShell } from '../kit';
+import { FOCUS_RING } from '../lib/styles';
 import { Wp9SoulPanel } from './wp9/Wp9SoulPanel';
 
 interface RecruitPool {
@@ -29,8 +30,21 @@ const CURRENCY_LABEL: Record<string, string> = {
   FRIENDSHIP: '友情点',
 };
 
+const QUALITY_META: Record<string, { label: string; frame: string; text: string }> = {
+  BLUE: { label: '蓝', frame: 'border-sky-300/65 bg-sky-950/65', text: 'text-sky-200' },
+  PURPLE: { label: '紫', frame: 'border-violet-300/70 bg-violet-950/65', text: 'text-violet-200' },
+  GOLD: { label: '金', frame: 'border-gold-300/80 bg-amber-950/65', text: 'text-gold-200' },
+  RED: { label: '红', frame: 'border-rose-300/80 bg-rose-950/65', text: 'text-rose-200' },
+  GOD: { label: '神', frame: 'border-amber-200 bg-amber-950/75', text: 'text-amber-100' },
+};
+
+function getQualityMeta(quality: string) {
+  return QUALITY_META[quality.toUpperCase()] ?? QUALITY_META.PURPLE!;
+}
+
+/** 聚贤馆 2.5D 视差招募大厅（已迁移至 StageShell 与 ParallaxStage）。 */
 export function RecruitHallPanel() {
-  const onClose = useUiStore.getState().closeModal;
+  const closeModal = useUiStore((s) => s.closeModal);
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
   const [poolId, setPoolId] = useState<string>('');
   const [busy, setBusy] = useState<1 | 10 | null>(null);
@@ -46,7 +60,9 @@ export function RecruitHallPanel() {
       .then((data) => {
         if (cancelled) return;
         setCatalog(data);
-        const pools = (data.gameConfig as unknown as { recruit?: { pools?: RecruitPool[] } }).recruit?.pools ?? [];
+        const pools =
+          (data.gameConfig as unknown as { recruit?: { pools?: RecruitPool[] } }).recruit?.pools ??
+          [];
         if (pools.length > 0 && !poolId) setPoolId(pools[0]!.id);
       })
       .catch(() => undefined);
@@ -56,10 +72,24 @@ export function RecruitHallPanel() {
   }, [poolId]);
 
   const pools = useMemo(
-    () => (catalog?.gameConfig as unknown as { recruit?: { pools?: RecruitPool[] } } | undefined)?.recruit?.pools ?? [],
+    () =>
+      (catalog?.gameConfig as unknown as { recruit?: { pools?: RecruitPool[] } } | undefined)
+        ?.recruit?.pools ?? [],
     [catalog],
   );
   const pool = pools.find((item) => item.id === poolId) ?? pools[0];
+  const isLimitedPool = Boolean(
+    pool && (pool.id.includes('limit') || pool.id.includes('gold') || pool.currency === 'GOLD'),
+  );
+  const stageScene = isLimitedPool
+    ? '/assets/ui/redesign/recruit/recruit_limited_scene.webp'
+    : '/assets/ui/redesign/recruit/recruit_normal_scene.webp';
+
+  const featuredHeroId = isLimitedPool ? 'hero_lubu' : 'hero_main';
+  const featuredPortrait =
+    getHeroPortraitUrlForTier(featuredHeroId, 2) ??
+    getHeroPortraitUrlForTier(featuredHeroId, 1) ??
+    getHeroPortraitUrlForTier('hero_main', 1);
 
   const doRecruit = useCallback(
     async (count: 1 | 10) => {
@@ -86,176 +116,249 @@ export function RecruitHallPanel() {
     [busy, pool],
   );
 
-  return (
-    <P5Shell
-      title="聚贤馆"
-      subtitle="十连必得紫将及以上 · 保底必出金将"
-      onClose={onClose}
-      headerRight={
-        <div className="flex items-center gap-1.5">
-          {pools.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setPoolId(item.id);
-                setResults(null);
-              }}
-              className={`min-h-[44px] rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                pool?.id === item.id
-                  ? 'border-gold-300/70 bg-gold-300/20 text-gold-100'
-                  : 'border-white/15 bg-white/5 text-mist-300 hover:text-mist-100'
-              }`}
-            >
-              {item.name}
-            </button>
-          ))}
-        </div>
-      }
-    >
-      <div className="flex h-full min-h-0 flex-col gap-2">
-        <div className="flex shrink-0 gap-1.5" role="tablist" aria-label="聚贤馆玩法">
-          {(
-            [
-              ['recruit', '聚贤招募'],
-              ['soul', '聚魂炼魂'],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={mode === key}
-              data-testid={`recruit-mode-${key}`}
-              onClick={() => setMode(key)}
-              className={`min-h-[44px] rounded-xl border px-3 text-[12px] font-semibold ${
-                mode === key
-                  ? 'border-gold-300/60 bg-gold-300/20 text-gold-100'
-                  : 'border-white/10 bg-ink-950/35 text-mist-300'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="min-h-0 flex-1 overflow-hidden">
-      {mode === 'soul' ? (
-        <Wp9SoulPanel />
-      ) : !catalog ? (
-        <P5Loading label="正在推开聚贤馆大门…" />
-      ) : (
-        <div className="mx-auto flex h-full max-w-6xl flex-row gap-3 overflow-hidden">
-          {/* 左侧：紧凑卡池信息 + 招募结果（一屏直出，无需滚动） */}
-          <div className="flex min-w-0 flex-1 flex-col gap-2.5 overflow-hidden">
-            <div className="shrink-0 rounded-2xl border border-gold-300/25 bg-[radial-gradient(circle_at_30%_20%,rgba(92,110,220,0.35),rgba(14,20,44,0.96)_72%)] px-4 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="gold-text font-display text-lg font-bold tracking-widest sm:text-2xl">{pool?.name ?? '聚贤馆'}</div>
-                <div className="flex flex-wrap gap-1.5">
-                  <P5Chip>十连必得 {qualityLabel(pool?.tenGuaranteeQuality ?? 'PURPLE')} 将</P5Chip>
-                  {pool?.pity ? <P5Chip>每 {pool.pity.every} 抽必得 {qualityLabel(pool.pity.minQuality)} 将</P5Chip> : null}
-                  {pity !== null ? <P5Chip tone="ok">保底进度 {pity}</P5Chip> : null}
-                </div>
-              </div>
-              {pool?.description ? (
-                <p className="mt-1 truncate text-xs text-mist-100/80">{pool.description}</p>
-              ) : null}
-            </div>
+  const pityEvery = pool?.pity?.every ?? 10;
+  const pityLeft = pity !== null ? Math.max(0, pityEvery - (pity % pityEvery)) : null;
 
-            {results ? (
-              <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-gold-300/20 bg-ink-900/70 p-3">
-                <div className="mb-2 flex shrink-0 items-center justify-between text-xs text-mist-300">
-                  <span>招募结果（共 {results.length} 位）</span>
-                  <button type="button" className="text-gold-200 hover:underline" onClick={() => setResults(null)}>
-                    清空
-                  </button>
+  return (
+    <div className="h-full w-full bg-[#0d1527]">
+      <StageShell
+        title="聚贤馆"
+        subtitle="星轨招贤 · 十连必得紫将及以上"
+        onClose={() => closeModal()}
+        tabs={[
+          { key: 'recruit', label: '聚贤招募' },
+          { key: 'soul', label: '聚魂炼魂' },
+        ]}
+        activeTab={mode}
+        onTabChange={(key) => setMode(key as 'recruit' | 'soul')}
+        ariaLabel="聚贤馆"
+        actions={
+          <div className="flex items-center gap-1" role="tablist" aria-label="聚贤馆模式切换">
+            {(
+              [
+                ['recruit', '聚贤招募'],
+                ['soul', '聚魂炼魂'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={mode === key}
+                data-testid={`recruit-mode-${key}`}
+                onClick={() => setMode(key)}
+                className={`min-h-[44px] whitespace-nowrap rounded-full px-3 text-[12px] font-semibold transition-[background-color,color] duration-150 ${
+                  mode === key
+                    ? 'bg-gold-300/22 text-gold-100'
+                    : 'text-mist-300 hover:bg-white/8 hover:text-mist-100'
+                } ${FOCUS_RING}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        {mode === 'soul' ? (
+          <div className="thin-scroll h-full overflow-y-auto p-3">
+            <Wp9SoulPanel />
+          </div>
+        ) : (
+          <ParallaxStage
+            sceneSrc={stageScene}
+            nearSrc="/assets/ui/redesign/recruit/recruit_near_frame.webp"
+            fallbackGradient={
+              isLimitedPool
+                ? 'radial-gradient(ellipse 70% 65% at 62% 38%, rgba(242,168,84,0.34), transparent 62%), linear-gradient(135deg, #2b1622 0%, #4d2224 46%, #181a2c 100%)'
+                : 'radial-gradient(ellipse 70% 65% at 62% 38%, rgba(92,164,224,0.32), transparent 62%), linear-gradient(135deg, #101c36 0%, #1d355e 52%, #131c30 100%)'
+            }
+            className="h-full w-full"
+            intensity={12}
+            betweenContent={
+              featuredPortrait ? (
+                <div className="pointer-events-none flex h-full w-full items-end justify-end pr-[6%] sm:pr-[10%]">
+                  <img
+                    src={featuredPortrait}
+                    alt=""
+                    draggable={false}
+                    className="hero-portrait-full h-[88%] w-auto max-w-[46vw] select-none object-contain object-bottom drop-shadow-[0_12px_36px_rgba(0,0,0,0.52)]"
+                    onError={(event) => {
+                      event.currentTarget.style.display = 'none';
+                    }}
+                  />
                 </div>
-                <div className={`grid flex-1 content-center gap-2 ${results.length > 1 ? 'grid-cols-5' : 'grid-cols-1 max-w-[160px] mx-auto w-full'}`}>
-                  {results.map((item, index) => (
-                    <motion.div
-                      key={`${item.templateId}-${index}`}
-                      initial={{ opacity: 0, y: 8, scale: 0.92 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      transition={{ delay: index * 0.04 }}
-                      className={`relative overflow-hidden rounded-xl border p-1.5 text-center ${qualityTone(item.quality)}`}
-                      data-testid="recruit-result"
-                    >
-                      <div className="mx-auto flex h-11 w-11 items-center justify-center overflow-hidden rounded-lg bg-ink-900/60">
-                        {(() => {
-                          const resultPortrait = getHeroPortraitUrlForTier(item.templateId, 1);
-                          return resultPortrait ? (
-                            <img
-                              src={resultPortrait}
-                              onError={(event) => {
-                                const img = event.currentTarget;
-                                img.onerror = null;
-                                const fallback = getHeroAvatarUrl(item.templateId);
-                                if (fallback) {
-                                  img.src = fallback;
-                                } else {
-                                  img.style.display = 'none';
-                                }
-                              }}
-                              alt={item.name}
-                              className="h-full w-full object-cover object-top"
-                            />
-                          ) : (
-                            <span className="font-display text-base font-black text-gold-200">
-                              {item.name.slice(0, 1)}
-                            </span>
-                          );
-                        })()}
-                      </div>
-                      <div className="mt-1 truncate text-[11px] font-bold leading-tight">{item.name}</div>
-                      <div className="truncate text-[10px] leading-tight opacity-80">
-                        {qualityLabel(item.quality)} · {item.isNew ? '新将' : `碎片+${item.fragments}`}
-                      </div>
-                    </motion.div>
-                  ))}
-                </div>
+              ) : null
+            }
+          >
+            {!catalog ? (
+              <div className="flex h-full items-center justify-center gap-2 text-[14px] text-gold-100">
+                <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
+                正在推开聚贤馆大门…
               </div>
             ) : (
-              <div className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-white/15 bg-ink-900/40 p-4 text-center text-xs leading-relaxed text-mist-300">
-                点击右侧「单抽」或「十连招贤」即可在此直接展示招募结果；重复武将自动转为将魂碎片用于升星突破。
+              <div className="flex h-full min-h-0 flex-col justify-between gap-2 p-3 sm:p-5">
+                {/* 顶部左：卡池切换与核心规则 */}
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex flex-col gap-2">
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="卡池选择">
+                      {pools.map((item) => {
+                        const active = pool?.id === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              setPoolId(item.id);
+                              setResults(null);
+                            }}
+                            className={`min-h-[44px] rounded-full border px-4 text-[13px] font-semibold backdrop-blur-md transition-[background-color,border-color,color] duration-150 ${
+                              active
+                                ? 'border-gold-200 bg-gold-300/24 text-gold-100 shadow-[0_0_16px_rgba(242,213,143,0.28)]'
+                                : 'border-white/20 bg-ink-950/55 text-mist-200 hover:bg-ink-900/75'
+                            } ${FOCUS_RING}`}
+                          >
+                            {item.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="max-w-[420px] rounded-xl bg-ink-950/55 px-3.5 py-2.5 backdrop-blur-md">
+                      <h3 className="gold-text font-display text-[20px] font-bold tracking-wide sm:text-[24px]">
+                        {pool?.name ?? '聚贤馆'}
+                      </h3>
+                      {pool?.description ? (
+                        <p className="mt-1 text-[13px] leading-snug text-mist-200/90">
+                          {pool.description}
+                        </p>
+                      ) : null}
+                      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-gold-200 tabular-nums">
+                        <span>
+                          十连必得 {getQualityMeta(pool?.tenGuaranteeQuality ?? 'PURPLE').label}将
+                        </span>
+                        {pool?.pity ? (
+                          <span>
+                            每 {pool.pity.every} 抽必出 {getQualityMeta(pool.pity.minQuality).label}将
+                          </span>
+                        ) : null}
+                        {pityLeft !== null ? (
+                          <span className="font-semibold text-jade-300">
+                            距保底还差 {pityLeft} 抽
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 中央：星落招募结果全屏画卷（或空白留给立绘展示） */}
+                {results ? (
+                  <div className="mx-auto flex max-h-[60%] w-full max-w-[780px] flex-col rounded-2xl border border-gold-300/40 bg-ink-950/86 p-3 backdrop-blur-lg">
+                    <div className="mb-2 flex shrink-0 items-center justify-between gap-2 text-[13px] text-mist-200">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-gold-100">
+                        <Sparkles size={15} aria-hidden="true" />
+                        星落聚贤 · 获得 {results.length} 位名将
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setResults(null)}
+                        className={`min-h-[36px] rounded-full px-3 text-[12px] font-semibold text-gold-200 hover:bg-white/10 ${FOCUS_RING}`}
+                      >
+                        收起画卷
+                      </button>
+                    </div>
+                    <div
+                      className={`thin-scroll grid min-h-0 flex-1 content-center gap-2 overflow-y-auto ${
+                        results.length > 1
+                          ? 'grid-cols-5'
+                          : 'mx-auto w-full max-w-[168px] grid-cols-1'
+                      }`}
+                    >
+                      {results.map((item, index) => {
+                        const meta = getQualityMeta(item.quality);
+                        const resultPortrait = getHeroPortraitUrlForTier(item.templateId, 1);
+                        return (
+                          <motion.div
+                            key={`${item.templateId}-${index}`}
+                            initial={{ opacity: 0, y: 12, scale: 0.9 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            transition={{
+                              delay: index * 0.04,
+                              duration: 0.22,
+                              ease: [0.22, 1, 0.36, 1],
+                            }}
+                            className={`relative overflow-hidden rounded-xl border p-2 text-center ${meta.frame}`}
+                            data-testid="recruit-result"
+                          >
+                            <div className="mx-auto flex h-12 w-12 items-center justify-center overflow-hidden rounded-lg bg-ink-900/70">
+                              {resultPortrait ? (
+                                <img
+                                  src={resultPortrait}
+                                  alt={item.name}
+                                  className="h-full w-full object-cover object-top"
+                                  onError={(event) => {
+                                    const img = event.currentTarget;
+                                    img.onerror = null;
+                                    const fallback = getHeroAvatarUrl(item.templateId);
+                                    if (fallback) img.src = fallback;
+                                    else img.style.display = 'none';
+                                  }}
+                                />
+                              ) : (
+                                <span className="font-display text-[16px] font-bold text-gold-200">
+                                  {item.name.slice(0, 1)}
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1 truncate text-[12px] font-bold text-mist-100">
+                              {item.name}
+                            </div>
+                            <div className={`truncate text-[12px] ${meta.text}`}>
+                              {meta.label} · {item.isNew ? '新将' : `碎片+${item.fragments}`}
+                            </div>
+                          </motion.div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+
+                {/* 底部右下角：单抽 / 十连主行动键 */}
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <div className="text-[12px] text-mist-200/85">
+                    {lastCost.length > 0 ? `上次消耗：${formatRewards(lastCost)}` : '重复武将自动转化为将魂碎片'}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SealButton
+                      variant="secondary"
+                      loading={busy === 1}
+                      loadingLabel="招募中…"
+                      disabled={busy !== null || !pool}
+                      onClick={() => void doRecruit(1)}
+                      className="min-h-[48px] px-5"
+                    >
+                      单抽 · {formatNumber(pool?.singleCost ?? 0)}
+                      {CURRENCY_LABEL[pool?.currency ?? ''] ?? pool?.currency}
+                    </SealButton>
+                    <SealButton
+                      variant="primary"
+                      loading={busy === 10}
+                      loadingLabel="星落十连…"
+                      disabled={busy !== null || !pool}
+                      onClick={() => void doRecruit(10)}
+                      className="min-h-[48px] px-6"
+                    >
+                      <Star size={15} aria-hidden="true" />
+                      十连 · {formatNumber(pool?.tenCost ?? 0)}
+                      {CURRENCY_LABEL[pool?.currency ?? ''] ?? pool?.currency}
+                    </SealButton>
+                  </div>
+                </div>
               </div>
             )}
-          </div>
-
-          {/* 右侧：紧凑单抽 / 十连操作区（常驻可见，无需滚动） */}
-          <div className="flex w-52 shrink-0 flex-col justify-center gap-3 rounded-2xl border border-gold-300/20 bg-ink-900/75 p-3.5 sm:w-64">
-            <div>
-              <div className="flex items-baseline justify-between">
-                <span className="text-xs text-mist-300">单次结缘</span>
-                <span className="text-base font-bold text-gold-100">
-                  {formatNumber(pool?.singleCost ?? 0)}
-                  <span className="ml-1 text-[11px] font-normal text-mist-300">{CURRENCY_LABEL[pool?.currency ?? ''] ?? pool?.currency}</span>
-                </span>
-              </div>
-              <P5Button tone="normal" className="mt-1.5 min-h-[44px] w-full py-2" busy={busy === 1} disabled={busy !== null || !pool} onClick={() => void doRecruit(1)}>
-                单抽 · 招贤一次
-              </P5Button>
-            </div>
-
-            <div className="border-t border-white/10 pt-3">
-              <div className="flex items-baseline justify-between">
-                <span className="text-xs text-mist-300">十连（省 {formatNumber((pool?.singleCost ?? 0) * 10 - (pool?.tenCost ?? 0))}）</span>
-                <span className="text-base font-bold text-gold-100">
-                  {formatNumber(pool?.tenCost ?? 0)}
-                  <span className="ml-1 text-[11px] font-normal text-mist-300">{CURRENCY_LABEL[pool?.currency ?? ''] ?? pool?.currency}</span>
-                </span>
-              </div>
-              <P5Button tone="gold" className="mt-1.5 min-h-[44px] w-full py-2.5 text-sm" busy={busy === 10} disabled={busy !== null || !pool} onClick={() => void doRecruit(10)}>
-                <Star size={14} aria-hidden="true" /> 十连 · 必得{qualityLabel(pool?.tenGuaranteeQuality ?? 'PURPLE')}将
-              </P5Button>
-            </div>
-
-            {lastCost.length > 0 ? (
-              <p className="text-center text-[11px] text-mist-300">上次消耗：{formatRewards(lastCost)}</p>
-            ) : null}
-          </div>
-        </div>
-      )}
-        </div>
-      </div>
-    </P5Shell>
+          </ParallaxStage>
+        )}
+      </StageShell>
+    </div>
   );
 }

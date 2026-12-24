@@ -1,0 +1,1150 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Clock3,
+  Coins,
+  Compass,
+  Crown,
+  Flame,
+  Gem,
+  History,
+  RefreshCw,
+  ShoppingBag,
+  Sparkles,
+  Store,
+  X,
+} from 'lucide-react';
+import type {
+  MallGoodView,
+  MallOverviewResponse,
+  MallRechargeTierView,
+  P97LimitedShopCatalogResponse,
+  P97LimitedShopItemView,
+  PaymentRuntimeConfig,
+  PrivilegeCardType,
+  VipMeResponse,
+  Wp7BuybackListResponse,
+  Wp7ShopCatalogResponse,
+  Wp7ShopOfferView,
+  Wp7ShopType,
+  Wp7VipPrivilegesResponse,
+} from '@js/shared';
+import { formatNumber } from '../../../lib/format';
+import { configApi, vipApi } from '../../../net/http';
+import { makeMallRequestId, p10PlayerMallApi } from '../../../net/p10-player-mall-api';
+import { p97LimitedShopApi } from '../../../net/p97-limited-shops-api';
+import { makeRequestId, wp7ShopApi } from '../../../net/wp7-shop-api';
+import { usePlayerStore } from '../../../stores/player-store';
+import { useUiStore } from '../../../stores/ui-store';
+import {
+  QuantityStepper,
+  RewardIconRow,
+  ScrollSheet,
+  ToggleSwitch,
+  TreasureCard,
+} from '../../kit';
+import { FOCUS_RING } from '../../lib/styles';
+import { MallFeaturedView } from './MallFeaturedView';
+import { MallPrivilegeScrollView } from './MallPrivilegeScrollView';
+import { MallTreasureVaultView } from './MallTreasureVaultView';
+import {
+  PACK_IMAGE_BY_CATEGORY,
+  SCROLL_GHOST_BTN,
+  SCROLL_SEAL_BTN,
+  buildOfferQuotaLabel,
+  formatCostOption,
+  formatCountdownClock,
+  formatRewardsSummary,
+  formatTimeCompact,
+  grantToDisplayItem,
+  isLimitedItemClean,
+  isOfferClean,
+  resolveLimitedItemImage,
+  resolveOfferImage,
+  wp7QualityToItemQuality,
+} from './mall-v2-shared';
+
+export type WanbaoMallTab =
+  | 'featured'
+  | 'privilege'
+  | 'limited'
+  | 'market'
+  | 'vault'
+  | 'exchange';
+
+type InternalMallTab = WanbaoMallTab | 'back';
+
+export interface WanbaoMallPanelProps {
+  initialTab?: WanbaoMallTab | 'back';
+  onClose?: () => void;
+}
+
+const NAV_ITEMS: ReadonlyArray<{
+  key: WanbaoMallTab;
+  label: string;
+  compactLabel: string;
+  icon: typeof ShoppingBag;
+}> = [
+  { key: 'featured', label: '精选推荐', compactLabel: '精选推荐', icon: Sparkles },
+  { key: 'privilege', label: '特权玉牌', compactLabel: '特权玉牌', icon: Crown },
+  { key: 'limited', label: '限时特惠', compactLabel: '限时特惠', icon: Flame },
+  { key: 'market', label: '珍宝坊市', compactLabel: '珍宝坊市', icon: Store },
+  { key: 'vault', label: '元宝宝库', compactLabel: '元宝宝库', icon: Gem },
+  { key: 'exchange', label: '神秘行商与兑换', compactLabel: '行商兑换', icon: Compass },
+];
+
+function startCountdown(params: {
+  serverNow: number;
+  endsAt: number;
+  onTick: (clock: number) => void;
+  onExpire: () => void;
+}): () => void {
+  let clock = params.serverNow;
+  let stopped = false;
+  let timer: ReturnType<typeof setInterval> | null = null;
+
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    if (timer !== null) {
+      clearInterval(timer);
+      timer = null;
+    }
+  };
+
+  if (clock >= params.endsAt) {
+    params.onExpire();
+    stop();
+    return stop;
+  }
+
+  timer = setInterval(() => {
+    if (stopped) return;
+    clock = Math.min(params.endsAt, clock + 1000);
+    params.onTick(clock);
+    if (clock >= params.endsAt) {
+      stop();
+      params.onExpire();
+    }
+  }, 1000);
+  return stop;
+}
+
+export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMallPanelProps) {
+  const pushToast = useUiStore((state) => state.pushToast);
+  const closeModal = useUiStore((state) => state.closeModal);
+
+  const [tab, setTab] = useState<InternalMallTab>(initialTab);
+  const [overview, setOverview] = useState<MallOverviewResponse | null>(null);
+  const [runtimeConfig, setRuntimeConfig] = useState<PaymentRuntimeConfig | null>(null);
+  const [limited, setLimited] = useState<P97LimitedShopCatalogResponse | null>(null);
+  const [limitedClock, setLimitedClock] = useState(0);
+  const [catalogs, setCatalogs] = useState<Partial<Record<Wp7ShopType, Wp7ShopCatalogResponse>>>({});
+  const [vipPrivileges, setVipPrivileges] = useState<Wp7VipPrivilegesResponse | null>(null);
+  const [vipMe, setVipMe] = useState<VipMeResponse | null>(null);
+  const [back, setBack] = useState<Wp7BuybackListResponse | null>(null);
+  const [exchangeQty, setExchangeQty] = useState(1);
+  const [exchangeAuto, setExchangeAuto] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [confirmOffer, setConfirmOffer] = useState<{
+    shopType: Wp7ShopType;
+    offer: Wp7ShopOfferView;
+  } | null>(null);
+  const [confirmOfferQty, setConfirmOfferQty] = useState(1);
+
+  const handleClose = useCallback(() => {
+    if (onClose) onClose();
+    else closeModal();
+  }, [closeModal, onClose]);
+
+  const refreshPlayer = useCallback(() => {
+    void usePlayerStore.getState().fetchState({ silent: true });
+  }, []);
+
+  const loadOverviewAndBadges = useCallback(async () => {
+    const [overviewRes, backRes, runtimeRes] = await Promise.allSettled([
+      p10PlayerMallApi.overview(),
+      wp7ShopApi.buybackList(),
+      configApi.runtime(),
+    ]);
+    if (overviewRes.status === 'fulfilled') setOverview(overviewRes.value);
+    if (backRes.status === 'fulfilled') setBack(backRes.value);
+    if (runtimeRes.status === 'fulfilled') setRuntimeConfig(runtimeRes.value);
+    return overviewRes.status === 'fulfilled';
+  }, []);
+
+  const loadTabData = useCallback(
+    async (target: InternalMallTab) => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        switch (target) {
+          case 'featured':
+          case 'vault': {
+            const ok = await loadOverviewAndBadges();
+            if (!ok) setLoadError('商城账册暂未联通，请稍后重试。');
+            break;
+          }
+          case 'privilege': {
+            const [ok, privRes, meRes, dailyRes] = await Promise.all([
+              loadOverviewAndBadges(),
+              wp7ShopApi.vipPrivileges().catch(() => null),
+              vipApi.getMe(true).catch(() => null),
+              wp7ShopApi.catalog('vip_daily').catch(() => null),
+            ]);
+            if (privRes) setVipPrivileges(privRes);
+            if (meRes) setVipMe(meRes);
+            if (dailyRes) setCatalogs((prev) => ({ ...prev, vip_daily: dailyRes }));
+            if (!ok && !privRes && !meRes) setLoadError('特权玉牌数据载入失败，请稍后重试。');
+            break;
+          }
+          case 'limited': {
+            const [catalog, runtime] = await Promise.all([
+              p97LimitedShopApi.catalog(),
+              configApi.runtime().catch(() => null),
+            ]);
+            setLimited(catalog);
+            setLimitedClock(catalog.serverNow);
+            if (runtime) setRuntimeConfig(runtime);
+            break;
+          }
+          case 'market': {
+            const [market, simple, diamond] = await Promise.all([
+              wp7ShopApi.catalog('market'),
+              wp7ShopApi.catalog('simple'),
+              wp7ShopApi.catalog('diamond').catch(() => null),
+            ]);
+            setCatalogs((prev) => ({
+              ...prev,
+              market,
+              simple,
+              ...(diamond ? { diamond } : {}),
+            }));
+            break;
+          }
+          case 'exchange': {
+            const [mystery, exchange] = await Promise.all([
+              wp7ShopApi.catalog('mystery'),
+              wp7ShopApi.catalog('exchange'),
+            ]);
+            setCatalogs((prev) => ({ ...prev, mystery, exchange }));
+            break;
+          }
+          case 'back': {
+            setBack(await wp7ShopApi.buybackList());
+            break;
+          }
+        }
+      } catch {
+        setLoadError('万宝天阁数据载入失败，请稍后重试。');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [loadOverviewAndBadges],
+  );
+
+  useEffect(() => {
+    void loadOverviewAndBadges();
+  }, [loadOverviewAndBadges]);
+
+  useEffect(() => {
+    void loadTabData(tab);
+  }, [loadTabData, tab]);
+
+  useEffect(() => {
+    if (tab !== 'limited' || !limited?.active || !limited.window) return undefined;
+    return startCountdown({
+      serverNow: limitedClock,
+      endsAt: limited.window.endsAt,
+      onTick: setLimitedClock,
+      onExpire: () => {
+        void loadTabData('limited');
+      },
+    });
+  }, [limited?.active, limited?.serverNow, limited?.window?.endsAt, loadTabData, tab]);
+
+  useEffect(() => {
+    if (!confirmOffer) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setConfirmOffer(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmOffer]);
+
+  const runAction = useCallback(
+    async (key: string, action: () => Promise<void>) => {
+      if (busyKey !== null) return;
+      setBusyKey(key);
+      try {
+        await action();
+      } catch {
+        // apiRequest 已统一提示
+      } finally {
+        setBusyKey(null);
+      }
+    },
+    [busyKey],
+  );
+
+  const handleBuyGood = (good: MallGoodView, quantity: number) => {
+    void runAction(`buy:${good.id}`, async () => {
+      await p10PlayerMallApi.buy({
+        goodId: good.id,
+        quantity,
+        requestId: makeMallRequestId('mall'),
+      });
+      pushToast({
+        tone: 'reward',
+        title: '请购成功',
+        message: `已获得「${good.name}」×${quantity}`,
+      });
+      refreshPlayer();
+      await loadOverviewAndBadges();
+    });
+  };
+
+  const handleRechargeTier = (tier: MallRechargeTierView) => {
+    if (!overview?.paymentChannelsEnabled) return;
+    void runAction(`recharge:${tier.id}`, async () => {
+      const order = await p10PlayerMallApi.createPaymentOrder({
+        productKind: 'direct_recharge',
+        productRefId: tier.id,
+        amountCents: tier.rmbYuan * 100,
+        currency: 'CNY',
+        idempotencyKey: makeMallRequestId('pay'),
+      });
+      pushToast({
+        tone: 'info',
+        title: '订单已生成',
+        message: `单号 ${order.orderId.slice(0, 12)}（¥${tier.rmbYuan}）待支付完成`,
+      });
+    });
+  };
+
+  const handleActivateCard = (cardType: PrivilegeCardType) => {
+    void runAction(`pcard-act:${cardType}`, async () => {
+      await p10PlayerMallApi.activatePrivilege({
+        cardType,
+        requestId: makeMallRequestId('pcard'),
+      });
+      pushToast({ tone: 'reward', title: '特权玉牌已激活', message: '立得奖励已入账' });
+      refreshPlayer();
+      await loadOverviewAndBadges();
+    });
+  };
+
+  const handleClaimCard = (cardType: PrivilegeCardType) => {
+    void runAction(`pcard-claim:${cardType}`, async () => {
+      await p10PlayerMallApi.claimPrivilege({ cardType });
+      pushToast({ tone: 'reward', title: '领取成功', message: '今日玉牌俸禄已入账' });
+      refreshPlayer();
+      await loadOverviewAndBadges();
+    });
+  };
+
+  const handleClaimVipLevel = (level: number) => {
+    void runAction(`vip:level:${level}`, async () => {
+      const res = await vipApi.claimLevel(level, false);
+      setVipMe(res.vip);
+      pushToast({ tone: 'reward', title: `VIP ${level} 礼匣已领`, message: '奖励已发放到账' });
+      refreshPlayer();
+    });
+  };
+
+  const handleClaimVipDaily = () => {
+    void runAction('vip:daily', async () => {
+      const res = await vipApi.claimDaily(false);
+      setVipMe(res.vip);
+      pushToast({ tone: 'reward', title: '今日仙缘礼已领', message: '奖励已发放到账' });
+      refreshPlayer();
+    });
+  };
+
+  const handleBuyWp7Offer = (
+    shopType: Wp7ShopType,
+    offer: Wp7ShopOfferView,
+    options?: { quantity?: number; auto?: boolean },
+  ) => {
+    void runAction(`buy:${offer.offerId}`, async () => {
+      const result = await wp7ShopApi.buy(shopType, {
+        offerId: offer.offerId,
+        optionIndex: 0,
+        ...(options?.quantity !== undefined ? { quantity: options.quantity } : {}),
+        ...(options?.auto !== undefined ? { auto: options.auto } : {}),
+        requestId: makeRequestId('buy'),
+      });
+      pushToast({
+        tone: 'reward',
+        title: options?.auto ? `自动兑换 ×${result.quantity} 成功` : `已购入 ${offer.name}`,
+        message: formatRewardsSummary(result.rewards),
+      });
+      refreshPlayer();
+      await loadTabData(tab);
+    });
+  };
+
+  const handleLimitedBuy = (item: P97LimitedShopItemView) => {
+    void runAction(`limited:${item.itemId}`, async () => {
+      const result = await p97LimitedShopApi.buy(item.itemId, makeRequestId('limited-shop'));
+      pushToast({
+        tone: 'reward',
+        title: '限时特惠请购成功',
+        message: `消耗 ${formatNumber(result.pricePaid)} 元宝${
+          item.reward ? ` · 获得 ${item.reward.label} ×${formatNumber(item.reward.amount)}` : ''
+        }`,
+      });
+      refreshPlayer();
+      await loadTabData('limited');
+    });
+  };
+
+  const handleRefreshMystery = () => {
+    void runAction('mystery:refresh', async () => {
+      const res = await wp7ShopApi.refreshMystery(makeRequestId('mystery-refresh'));
+      setCatalogs((prev) => ({ ...prev, mystery: res.catalog }));
+      pushToast({
+        tone: 'info',
+        title: '神秘行商已换新',
+        message: `今日已刷新 ${res.catalog.mystery?.refreshCount ?? 0}/${res.catalog.mystery?.maxRefreshes ?? 0} 次`,
+      });
+      refreshPlayer();
+    });
+  };
+
+  const handleSpecialDay = () => {
+    void runAction('mystery:special', async () => {
+      const res = await wp7ShopApi.activateSpecialDay(makeRequestId('mystery-special'));
+      setCatalogs((prev) => ({ ...prev, mystery: res.catalog }));
+      const day = res.catalog.mystery?.specialDay;
+      pushToast({
+        tone: 'reward',
+        title: '奇遇日已开启',
+        message: day ? `${day.label} · 奇珍 ×${res.catalog.specialOffers.length}` : '奇遇货架已更新',
+      });
+      refreshPlayer();
+    });
+  };
+
+  const handleBuyback = (buybackId: string, name: string) => {
+    void runAction(`buyback:${buybackId}`, async () => {
+      const res = await wp7ShopApi.buybackBuy(buybackId, makeRequestId('buyback'));
+      pushToast({
+        tone: 'reward',
+        title: `已回购 ${name}`,
+        message: `消耗铜钱 ${formatNumber(res.backPrice)} · 数量 ×${res.quantity}`,
+      });
+      refreshPlayer();
+      await loadTabData('back');
+    });
+  };
+
+  const hasActiveBuyback = useMemo(
+    () => (back?.entries ?? []).some((entry) => entry.active),
+    [back?.entries],
+  );
+
+  const limitedRemainingSec =
+    limited?.window && limited.active
+      ? Math.max(0, Math.ceil((limited.window.endsAt - limitedClock) / 1000))
+      : 0;
+
+  const limitedCleanItems = useMemo(
+    () => (limited?.items ?? []).filter(isLimitedItemClean),
+    [limited?.items],
+  );
+  const marketOffers = useMemo(
+    () => (catalogs.market?.offers ?? []).filter(isOfferClean),
+    [catalogs.market?.offers],
+  );
+  const simpleOffers = useMemo(
+    () => (catalogs.simple?.offers ?? []).filter(isOfferClean),
+    [catalogs.simple?.offers],
+  );
+  const diamondOffers = useMemo(
+    () => (catalogs.diamond?.offers ?? []).filter(isOfferClean),
+    [catalogs.diamond?.offers],
+  );
+  const mysterySpecialOffers = useMemo(
+    () => (catalogs.mystery?.specialOffers ?? []).filter(isOfferClean),
+    [catalogs.mystery?.specialOffers],
+  );
+  const mysteryOffers = useMemo(
+    () => (catalogs.mystery?.offers ?? []).filter(isOfferClean),
+    [catalogs.mystery?.offers],
+  );
+  const exchangeOffers = useMemo(
+    () => (catalogs.exchange?.offers ?? []).filter(isOfferClean),
+    [catalogs.exchange?.offers],
+  );
+
+  const walletBar = overview?.wallet ??
+    catalogs.market?.wallet ??
+    catalogs.mystery?.wallet ??
+    catalogs.exchange?.wallet ??
+    catalogs.vip_daily?.wallet ??
+    null;
+
+  const openOfferConfirm = (shopType: Wp7ShopType, offer: Wp7ShopOfferView) => {
+    const cap = offer.remainingToday === null ? 99 : Math.max(1, Math.min(99, offer.remainingToday));
+    setConfirmOffer({ shopType, offer });
+    setConfirmOfferQty(shopType === 'exchange' ? Math.min(exchangeQty, cap) : 1);
+  };
+
+  const renderOfferGrid = (
+    shopType: Wp7ShopType,
+    offers: readonly Wp7ShopOfferView[],
+    emptyText: string,
+  ) => {
+    if (offers.length === 0) {
+      return (
+        <div className="scroll-tray rounded-[12px] px-4 py-8 text-center text-[13px] text-[#5d6475]">
+          {emptyText}
+        </div>
+      );
+    }
+    return (
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+        {offers.map((offer) => {
+          const firstCost = offer.costOptions[0];
+          const priceLabel = firstCost ? formatCostOption(firstCost) : '查看详情';
+          const quotaLabel = buildOfferQuotaLabel(offer);
+          const imageSrc = resolveOfferImage(offer);
+          const busy = busyKey === `buy:${offer.offerId}`;
+          const actionLabel = busy
+            ? '请购中…'
+            : offer.available
+              ? priceLabel
+              : (offer.unavailableReason ?? '暂不可购');
+          return (
+            <TreasureCard
+              key={offer.offerId}
+              testId={`shop-offer-${offer.offerId}`}
+              name={offer.name}
+              subtitle={
+                offer.description ||
+                offer.rewards.map((r) => `${r.label} ×${formatNumber(r.amount)}`).join(' · ')
+              }
+              quality={wp7QualityToItemQuality(offer.quality)}
+              priceLabel={priceLabel}
+              actionLabel={actionLabel}
+              disabled={busyKey !== null || !offer.available}
+              onAction={() => {
+                if (shopType === 'exchange' && exchangeAuto) {
+                  handleBuyWp7Offer(shopType, offer, {
+                    auto: true,
+                    ...(exchangeQty > 1 ? { quantity: exchangeQty } : {}),
+                  });
+                } else {
+                  openOfferConfirm(shopType, offer);
+                }
+              }}
+              {...(imageSrc ? { imageSrc } : {})}
+              {...(quotaLabel ? { quotaLabel } : {})}
+            />
+          );
+        })}
+      </div>
+    );
+  };
+
+  return (
+    <section
+      aria-label="万宝天阁"
+      data-testid="wanbao-mall-panel"
+      className="hud-safe relative flex h-full w-full flex-col overflow-hidden bg-[linear-gradient(155deg,#18243a_0%,#11192b_58%,#1e2433_100%)] text-[#f8f5ec]"
+    >
+      {/* 顶部薄资源条 */}
+      <header className="flex min-h-[44px] shrink-0 items-center justify-between gap-2 border-b border-[rgba(242,213,143,0.26)] bg-[rgba(14,22,38,0.88)] px-3 py-1">
+        <div className="flex min-w-0 items-center gap-2">
+          <Sparkles size={16} className="shrink-0 text-[#f2d58f]" aria-hidden="true" />
+          <h2 className="truncate font-display text-[16px] font-bold tracking-wider text-[#fcf0cf] sm:text-[17px]">
+            万宝天阁
+          </h2>
+        </div>
+
+        <div className="flex min-w-0 items-center gap-2 text-[12px]">
+          {walletBar ? (
+            <div className="hidden items-center gap-2.5 sm:flex" data-testid="wanbao-wallet-strip">
+              <span className="inline-flex items-center gap-1 tabular-nums text-[#f2d58f]" title="元宝">
+                <Gem size={13} aria-hidden="true" />
+                {formatNumber(walletBar.gold)}
+              </span>
+              <span className="inline-flex items-center gap-1 tabular-nums text-[#e8d5ab]" title="铜钱">
+                <Coins size={13} aria-hidden="true" />
+                {formatNumber(walletBar.copper)}
+              </span>
+              <span className="inline-flex items-center gap-1 tabular-nums text-[#93ebd5]" title="灵气">
+                <Sparkles size={13} aria-hidden="true" />
+                {formatNumber(walletBar.spirit)}
+              </span>
+              <span className="rounded-[6px] bg-[rgba(199,70,54,0.85)] px-2 py-0.5 font-bold tabular-nums text-[#fbf8f0]">
+                VIP {walletBar.vipLevel}
+              </span>
+            </div>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="关闭万宝天阁"
+            data-testid="wanbao-mall-close-btn"
+            className={`inline-flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-[10px] border border-[rgba(242,213,143,0.3)] text-[#e8dcc2] transition-[background-color,border-color,color] duration-150 hover:border-[#f2d58f] hover:bg-[rgba(255,255,255,0.06)] hover:text-[#fcf0cf] lg:h-[40px] lg:w-[40px] motion-reduce:transition-none ${FOCUS_RING}`}
+          >
+            <X size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      {/* 主体：左侧窄竖排 6 栏 + 左下极简回购图标 | 右侧温润象牙宣纸内容区 */}
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <aside className="flex w-[108px] shrink-0 flex-col justify-between border-r border-[rgba(242,213,143,0.2)] bg-[rgba(12,18,30,0.9)] p-1 sm:w-[132px] sm:p-1.5">
+          <nav
+            aria-label="万宝天阁分页"
+            role="tablist"
+            className="flex min-h-0 flex-col gap-0.5 overflow-y-auto thin-scroll"
+          >
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  ref={(node) => {
+                    if (active && node) {
+                      node.scrollIntoView({ block: 'nearest' });
+                    }
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-label={item.label}
+                  title={item.label}
+                  data-testid={`wanbao-mall-nav-${item.key}`}
+                  onClick={() => setTab(item.key)}
+                  className={`relative flex min-h-[38px] w-full shrink-0 items-center gap-1.5 rounded-[8px] border px-2 text-left text-[12px] font-semibold leading-tight transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] sm:min-h-[40px] sm:px-2.5 lg:min-h-[44px] motion-reduce:transition-none ${FOCUS_RING} ${
+                    active
+                      ? 'border-[#f2d58f] bg-[linear-gradient(90deg,rgba(199,70,54,0.88),rgba(176,56,42,0.82))] text-[#fbf8f0] shadow-[0_4px_12px_rgba(120,30,22,0.3)]'
+                      : 'border-transparent text-[#d5dceb] hover:bg-[rgba(255,255,255,0.06)] hover:text-[#fcf0cf]'
+                  }`}
+                >
+                  <Icon size={14} className="shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 truncate sm:hidden">{item.compactLabel}</span>
+                  <span className="hidden min-w-0 truncate sm:inline">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* 左下极简「回购」小图标（仅存在可回购记录时亮朱砂红点） */}
+          <div className="mt-1 border-t border-[rgba(242,213,143,0.16)] pt-1">
+            <button
+              type="button"
+              aria-label="坊市回购"
+              title="坊市回购"
+              data-testid="wanbao-mall-buyback-btn"
+              onClick={() => setTab('back')}
+              className={`relative flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-[8px] border text-[12px] font-semibold transition-[background-color,border-color,color] duration-150 lg:min-h-[44px] motion-reduce:transition-none ${FOCUS_RING} ${
+                tab === 'back'
+                  ? 'border-[#f2d58f] bg-[rgba(242,213,143,0.2)] text-[#fcf0cf]'
+                  : 'border-[rgba(242,213,143,0.18)] bg-[rgba(255,255,255,0.03)] text-[#d5dceb] hover:border-[#f2d58f]/50 hover:text-[#fcf0cf]'
+              }`}
+            >
+              <History size={15} aria-hidden="true" />
+              <span>回购</span>
+              {hasActiveBuyback ? (
+                <span
+                  aria-label="有可回购物品"
+                  data-testid="wanbao-buyback-dot"
+                  className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-[#c74636] ring-2 ring-[#11192b]"
+                />
+              ) : null}
+            </button>
+          </div>
+        </aside>
+
+        {/* 右侧温润象牙宣纸滚动内容区 */}
+        <main className="scroll-thin min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-2 pr-3 sm:p-3 sm:pr-3.5">
+          {loadError ? (
+            <ScrollSheet title="暂未载入" padding="md">
+              <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
+                <p className="text-[14px] text-[#232938]">{loadError}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadTabData(tab)}
+                  className={`${SCROLL_SEAL_BTN} ${FOCUS_RING}`}
+                >
+                  <RefreshCw size={15} aria-hidden="true" />
+                  <span>重新加载</span>
+                </button>
+              </div>
+            </ScrollSheet>
+          ) : null}
+
+          {!loadError && tab === 'featured' ? (
+            overview ? (
+              <MallFeaturedView
+                overview={overview}
+                busyKey={busyKey}
+                onBuy={handleBuyGood}
+                onJumpTab={(nextTab) => setTab(nextTab)}
+              />
+            ) : loading ? (
+              <ScrollSheet padding="lg">
+                <div className="flex min-h-[220px] items-center justify-center text-[14px] text-[#5d6475]">
+                  天阁账册展开中…
+                </div>
+              </ScrollSheet>
+            ) : null
+          ) : null}
+
+          {!loadError && tab === 'privilege' ? (
+            overview ? (
+              <MallPrivilegeScrollView
+                overview={overview}
+                vipPrivileges={vipPrivileges}
+                vipMe={vipMe}
+                vipDailyCatalog={catalogs.vip_daily ?? null}
+                busyKey={busyKey}
+                onActivateCard={handleActivateCard}
+                onClaimCard={handleClaimCard}
+                onClaimVipLevel={handleClaimVipLevel}
+                onClaimVipDaily={handleClaimVipDaily}
+                onBuyOffer={(offer) => openOfferConfirm('vip_daily', offer)}
+              />
+            ) : loading ? (
+              <ScrollSheet padding="lg">
+                <div className="flex min-h-[220px] items-center justify-center text-[14px] text-[#5d6475]">
+                  玉牌与仙缘画卷展开中…
+                </div>
+              </ScrollSheet>
+            ) : null
+          ) : null}
+
+          {!loadError && tab === 'vault' ? (
+            overview ? (
+              <MallTreasureVaultView
+                overview={overview}
+                busyKey={busyKey}
+                onRecharge={handleRechargeTier}
+              />
+            ) : loading ? (
+              <ScrollSheet padding="lg">
+                <div className="flex min-h-[220px] items-center justify-center text-[14px] text-[#5d6475]">
+                  元宝宝库清点中…
+                </div>
+              </ScrollSheet>
+            ) : null
+          ) : null}
+
+          {!loadError && tab === 'limited' ? (
+            <div className="flex min-w-0 flex-col gap-3" data-testid="shop-tab-content-limited">
+              <ScrollSheet
+                title="限时特惠"
+                padding="sm"
+                headerActions={
+                  <div className="flex items-center gap-2">
+                    <span className="tabular-nums text-[12px] font-bold text-[#c74636]">
+                      {limited?.active ? `余 ${formatCountdownClock(limitedRemainingSec)}` : '未开放'}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={loading || busyKey !== null}
+                      data-testid="limited-shop-refresh"
+                      onClick={() => void loadTabData('limited')}
+                      className={`${SCROLL_GHOST_BTN} min-h-[36px] px-2.5 text-[12px] lg:min-h-[44px] ${FOCUS_RING}`}
+                    >
+                      <RefreshCw
+                        size={13}
+                        className={loading ? 'animate-spin motion-reduce:animate-none' : ''}
+                        aria-hidden="true"
+                      />
+                      <span>刷新</span>
+                    </button>
+                  </div>
+                }
+              >
+                <div
+                  data-testid="limited-shop-summary"
+                  className="scroll-tray mb-1.5 flex flex-wrap items-center justify-between gap-2 rounded-[8px] px-2 py-1"
+                >
+                  <p className="min-w-0 truncate text-[12px] font-medium text-[#5d6475]">
+                    元宝限时请购，每件限购 1 次
+                    {limited?.window ? ` · ${limited.window.source === 'gm_override' ? '特别加开' : '常驻周期'}` : ''}
+                  </p>
+                  {runtimeConfig && !runtimeConfig.paymentChannelsEnabled ? (
+                    <span className="shrink-0 text-[12px] text-[#9a6c1c]">
+                      测试季仅支持游戏内元宝购买
+                    </span>
+                  ) : null}
+                </div>
+
+                {limited && !limited.active ? (
+                  <p
+                    role="status"
+                    className="mb-3 rounded-[10px] border border-[rgba(199,70,54,0.34)] bg-[#fdf1ef] px-3 py-2 text-[13px] text-[#9b3024]"
+                  >
+                    本期特惠暂未开启，可先浏览珍宝预告。
+                  </p>
+                ) : null}
+
+                {loading && !limited ? (
+                  <div className="py-10 text-center text-[13px] text-[#5d6475]">特惠货架载入中…</div>
+                ) : limitedCleanItems.length === 0 ? (
+                  <div className="scroll-tray rounded-[12px] py-10 text-center text-[13px] text-[#5d6475]">
+                    本期暂无可购特惠珍品，请稍后刷新查看。
+                  </div>
+                ) : (
+                  <div
+                    data-testid="limited-shop-items"
+                    className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4"
+                  >
+                    {limitedCleanItems.map((item) => {
+                      const windowOpen = Boolean(limited?.active && limitedRemainingSec > 0);
+                      const busy = busyKey === `limited:${item.itemId}`;
+                      const disabled = busyKey !== null || !windowOpen || !item.available || !item.canAfford;
+                      const discountText =
+                        item.originalPrice > 0 && item.price < item.originalPrice
+                          ? `${((item.price / item.originalPrice) * 10).toFixed(1)}折`
+                          : undefined;
+                      const actionLabel = busy
+                        ? '请购中…'
+                        : !windowOpen
+                          ? '本期已结束'
+                          : item.purchased
+                            ? '本期已购'
+                            : !item.canAfford
+                              ? '元宝不足'
+                              : `${formatNumber(item.price)} 元宝`;
+
+                      return (
+                        <TreasureCard
+                          key={item.itemId}
+                          testId={`shop-limited-item-${item.itemId}`}
+                          name={item.name}
+                          subtitle={item.reward ? `${item.reward.label} ×${formatNumber(item.reward.amount)}` : item.description}
+                          imageSrc={resolveLimitedItemImage(item) ?? PACK_IMAGE_BY_CATEGORY.limited}
+                          quality={wp7QualityToItemQuality(item.quality)}
+                          quotaLabel={item.purchased ? '已购 1/1' : '限购 1 次'}
+                          priceLabel={`${formatNumber(item.price)} 元宝`}
+                          actionLabel={actionLabel}
+                          disabled={disabled}
+                          onAction={() => handleLimitedBuy(item)}
+                          {...(discountText ? { sealText: discountText } : {})}
+                          {...(item.originalPrice > item.price
+                            ? { originalPriceLabel: `${formatNumber(item.originalPrice)} 元宝` }
+                            : {})}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </ScrollSheet>
+            </div>
+          ) : null}
+
+          {!loadError && tab === 'market' ? (
+            <div className="flex min-w-0 flex-col gap-3" data-testid="shop-tab-content-market">
+              <ScrollSheet title="常驻珍宝坊市" padding="md">
+                {loading && !catalogs.market ? (
+                  <div className="py-10 text-center text-[13px] text-[#5d6475]">坊市货架载入中…</div>
+                ) : (
+                  renderOfferGrid('market', marketOffers, '当前暂无可购坊市商品。')
+                )}
+              </ScrollSheet>
+
+              {simpleOffers.length > 0 ? (
+                <ScrollSheet title="游历积分兑换" padding="md">
+                  {renderOfferGrid('simple', simpleOffers, '暂无游历积分商品。')}
+                </ScrollSheet>
+              ) : null}
+
+              {diamondOffers.length > 0 ? (
+                <ScrollSheet title="金钻秘宝阁" padding="md">
+                  {renderOfferGrid('diamond', diamondOffers, '暂无金钻秘宝商品。')}
+                </ScrollSheet>
+              ) : null}
+            </div>
+          ) : null}
+
+          {!loadError && tab === 'exchange' ? (
+            <div className="flex min-w-0 flex-col gap-3" data-testid="shop-tab-content-exchange">
+              <ScrollSheet
+                title="神秘行商"
+                padding="sm"
+                headerActions={
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={
+                        busyKey !== null ||
+                        (catalogs.mystery?.mystery?.refreshCount ?? 0) >=
+                          (catalogs.mystery?.mystery?.maxRefreshes ?? 0)
+                      }
+                      data-testid="shop-mystery-refresh"
+                      onClick={handleRefreshMystery}
+                      className={`${SCROLL_GHOST_BTN} min-h-[36px] px-2.5 text-[12px] lg:min-h-[44px] ${FOCUS_RING}`}
+                    >
+                      <RefreshCw size={13} aria-hidden="true" />
+                      <span>{busyKey === 'mystery:refresh' ? '换新中…' : '刷新'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyKey !== null}
+                      data-testid="shop-mystery-special-day"
+                      onClick={handleSpecialDay}
+                      className={`${SCROLL_SEAL_BTN} min-h-[36px] px-2.5 text-[12px] lg:min-h-[44px] ${FOCUS_RING}`}
+                    >
+                      <Sparkles size={13} aria-hidden="true" />
+                      <span>{busyKey === 'mystery:special' ? '开启中…' : '奇遇日'}</span>
+                    </button>
+                  </div>
+                }
+              >
+                {catalogs.mystery?.mystery ? (
+                  <div className="scroll-tray mb-2 flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-2.5 py-1.5 text-[12px] text-[#232938]">
+                    <span className="tabular-nums font-medium">
+                      今日已刷新 {catalogs.mystery.mystery.refreshCount}/
+                      {catalogs.mystery.mystery.maxRefreshes} 次
+                    </span>
+                    <span className="text-[#5d6475]">
+                      {catalogs.mystery.mystery.specialDay
+                        ? '今日已开启奇遇特惠'
+                        : '每日精选奇珍限量上架'}
+                    </span>
+                  </div>
+                ) : null}
+
+                {mysterySpecialOffers.length > 0 ? (
+                  <div className="mb-3" data-testid="shop-mystery-special-offers">
+                    <h4 className="mb-2 font-display text-[15px] font-semibold text-[#9a6c1c]">
+                      奇遇日限定
+                    </h4>
+                    {renderOfferGrid('mystery', mysterySpecialOffers, '暂无奇遇限定商品。')}
+                  </div>
+                ) : null}
+
+                {loading && !catalogs.mystery ? (
+                  <div className="py-8 text-center text-[13px] text-[#5d6475]">神秘行商赶路中…</div>
+                ) : (
+                  renderOfferGrid('mystery', mysteryOffers, '今日行商暂未带来新奇珍。')
+                )}
+              </ScrollSheet>
+
+              <ScrollSheet title="批量兑换柜台" padding="md">
+                <div className="scroll-tray mb-3 flex flex-col gap-3 rounded-[12px] p-3 sm:flex-row sm:items-center">
+                  <div className="min-w-0 flex-1">
+                    <div className="mb-1 text-[12px] font-semibold text-[#5d6475]">
+                      批量兑换数量（1–99）
+                    </div>
+                    <QuantityStepper
+                      value={exchangeQty}
+                      min={1}
+                      max={99}
+                      tone="scroll"
+                      testId="shop-exchange-quantity"
+                      ariaLabel="批量兑换数量"
+                      onChange={setExchangeQty}
+                    />
+                  </div>
+                  <div
+                    data-testid="shop-exchange-auto"
+                    className="rounded-[10px] bg-[#faf6ec] px-2.5 py-1 sm:w-[230px]"
+                  >
+                    <ToggleSwitch
+                      checked={exchangeAuto}
+                      onCheckedChange={setExchangeAuto}
+                      label={<span className="text-[13px] font-semibold text-[#232938]">自动最大兑换</span>}
+                      description={<span className="text-[12px] text-[#5d6475]">VIP 6 解锁批量顶格兑换</span>}
+                    />
+                  </div>
+                </div>
+
+                {loading && !catalogs.exchange ? (
+                  <div className="py-8 text-center text-[13px] text-[#5d6475]">兑换名册展开中…</div>
+                ) : (
+                  renderOfferGrid('exchange', exchangeOffers, '暂无可兑换物品。')
+                )}
+              </ScrollSheet>
+            </div>
+          ) : null}
+
+          {!loadError && tab === 'back' ? (
+            <div data-testid="shop-tab-content-back">
+              <ScrollSheet
+                title="坊市回购"
+                padding="md"
+                headerActions={
+                  <button
+                    type="button"
+                    disabled={loading || busyKey !== null}
+                    onClick={() => void loadTabData('back')}
+                    className={`${SCROLL_GHOST_BTN} ${FOCUS_RING}`}
+                  >
+                    <RefreshCw size={14} aria-hidden="true" />
+                    <span>刷新记录</span>
+                  </button>
+                }
+              >
+                <p className="mb-3 text-[13px] text-[#5d6475]">
+                  售出物品在 24 小时内可按折价原样回购，过期后自动清理。
+                </p>
+                {loading && !back ? (
+                  <div className="py-10 text-center text-[13px] text-[#5d6475]">回购账册核对中…</div>
+                ) : (back?.entries ?? []).length === 0 ? (
+                  <div className="scroll-tray flex flex-col items-center justify-center gap-2 rounded-[12px] px-4 py-10 text-center">
+                    <History size={26} className="text-[#9a6c1c]" aria-hidden="true" />
+                    <p className="text-[14px] font-semibold text-[#232938]">暂无可回购记录</p>
+                    <p className="text-[12px] text-[#5d6475]">
+                      在行囊出售道具或装备后，可在此找回。
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {(back?.entries ?? []).map((entry) => (
+                      <article
+                        key={entry.id}
+                        className="scroll-card flex items-center justify-between gap-3 rounded-[12px] p-3"
+                      >
+                        <div className="min-w-0">
+                          <h4 className="truncate text-[14px] font-bold text-[#232938]">
+                            {entry.name} ×{entry.quantity}
+                          </h4>
+                          <p className="mt-1 tabular-nums text-[12px] text-[#5d6475]">
+                            售得 {formatNumber(entry.paidCopper)} 铜钱 · 回购价{' '}
+                            <span className="font-semibold text-[#9a6c1c]">
+                              {formatNumber(entry.backPrice)}
+                            </span>{' '}
+                            铜钱
+                          </p>
+                          <p
+                            className={`mt-0.5 text-[12px] font-medium ${
+                              entry.active ? 'text-[#1d7a6e]' : 'text-[#5d6475]'
+                            }`}
+                          >
+                            {entry.active ? `有效至 ${formatTimeCompact(entry.expiresAt)}` : '已失效'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={busyKey !== null || !entry.active}
+                          data-testid={`shop-buyback-${entry.id}`}
+                          onClick={() => handleBuyback(entry.id, entry.name)}
+                          className={`${SCROLL_SEAL_BTN} shrink-0 ${FOCUS_RING}`}
+                        >
+                          {busyKey === `buyback:${entry.id}` ? '回购中…' : '回购'}
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </ScrollSheet>
+            </div>
+          ) : null}
+        </main>
+      </div>
+
+      {/* 坊市 / 行商通用象牙卷轴请购确认窗 */}
+      {confirmOffer ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`确认请购 ${confirmOffer.offer.name}`}
+          onClick={() => setConfirmOffer(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(12,18,30,0.68)] p-3 backdrop-blur-[2px]"
+        >
+          <div onClick={(event) => event.stopPropagation()} className="w-full max-w-[430px]">
+            <ScrollSheet
+              title={confirmOffer.offer.name}
+              padding="md"
+              headerActions={
+                <button
+                  type="button"
+                  aria-label="关闭确认窗"
+                  onClick={() => setConfirmOffer(null)}
+                  className={`inline-flex h-[44px] w-[44px] items-center justify-center rounded-[10px] text-[#5d6475] transition-[background-color,color] duration-150 hover:bg-[#ebe3cf] hover:text-[#232938] motion-reduce:transition-none ${FOCUS_RING}`}
+                >
+                  <X size={18} aria-hidden="true" />
+                </button>
+              }
+            >
+              {confirmOffer.offer.description ? (
+                <p className="mb-3 text-[13px] leading-relaxed text-[#232938]">
+                  {confirmOffer.offer.description}
+                </p>
+              ) : null}
+
+              <div className="scroll-tray rounded-[12px] p-3">
+                <div className="mb-2 text-[12px] font-semibold text-[#5d6475]">获得内容</div>
+                <RewardIconRow
+                  items={confirmOffer.offer.rewards.map((reward, index) =>
+                    grantToDisplayItem(reward, index),
+                  )}
+                  tone="scroll"
+                  size="sm"
+                />
+              </div>
+
+              {confirmOffer.shopType === 'exchange' ? (
+                <div className="mt-3">
+                  <div className="mb-1 text-[12px] font-semibold text-[#5d6475]">兑换数量</div>
+                  <QuantityStepper
+                    value={confirmOfferQty}
+                    min={1}
+                    max={
+                      confirmOffer.offer.remainingToday === null
+                        ? 99
+                        : Math.max(1, Math.min(99, confirmOffer.offer.remainingToday))
+                    }
+                    tone="scroll"
+                    onChange={setConfirmOfferQty}
+                    ariaLabel="确认兑换数量"
+                  />
+                </div>
+              ) : null}
+
+              <div className="mt-3 flex items-center justify-between border-t border-[rgba(168,134,72,0.28)] pt-3 text-[13px]">
+                <span className="text-[#5d6475]">所需消耗</span>
+                <span className="tabular-nums font-bold text-[#9a6c1c]">
+                  {confirmOffer.offer.costOptions[0]
+                    ? formatCostOption(
+                        confirmOffer.offer.costOptions[0].map((cost) => ({
+                          ...cost,
+                          amount: cost.amount * confirmOfferQty,
+                        })),
+                      )
+                    : '—'}
+                </span>
+              </div>
+
+              <div className="mt-3 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmOffer(null)}
+                  className={`${SCROLL_GHOST_BTN} ${FOCUS_RING}`}
+                >
+                  再看看
+                </button>
+                <button
+                  type="button"
+                  disabled={busyKey !== null || !confirmOffer.offer.available}
+                  onClick={() => {
+                    const target = confirmOffer;
+                    const qty = confirmOfferQty;
+                    setConfirmOffer(null);
+                    handleBuyWp7Offer(target.shopType, target.offer, { quantity: qty });
+                  }}
+                  className={`${SCROLL_SEAL_BTN} min-w-[120px] ${FOCUS_RING}`}
+                >
+                  确认请购
+                </button>
+              </div>
+            </ScrollSheet>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}

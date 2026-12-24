@@ -37,7 +37,12 @@ export function requireAuth(ctx: Pick<AppContext, 'jwtSecret' | 'now'> & Partial
     const token = extractBearerToken(request.headers.authorization);
     const auth = authenticateToken(ctx, token);
     if (ctx.db) {
-      const user = await createRepositories(ctx.db.db).users.findById(auth.userId);
+      const dbHandle = ctx.db;
+      // SQLite :memory: 单连接模式在事务开启时禁止裸读；走串行队列避免并发鉴权撞上 TRANSACTION_ACTIVE。
+      const user =
+        dbHandle.dialect === 'sqlite'
+          ? await dbHandle.withTransaction((tx) => createRepositories(tx).users.findById(auth.userId))
+          : await createRepositories(dbHandle.db).users.findById(auth.userId);
       if (user) {
         const ban = evaluateUserBan(user, ctx.now());
         if (ban.banned) {

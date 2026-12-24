@@ -21,7 +21,7 @@ export const RESOURCE_GUIDE: Record<ResourceKey, ResourceGuideEntry> = {
       '征战关卡首通、通关与扫荡结算',
       '每日签到（第 1–7 天均含铜钱）',
       '城中奇遇事件与竞技场战斗结算',
-      '竞技场每日排名结算、迷宫与部分 P7 玩法奖励',
+      '竞技场每日排名结算、迷宫与多种副本活动奖励',
     ],
     uses: ['主城建筑升级', '武将升级与突破', '装备强化与洗练（以界面消耗提示为准）'],
   },
@@ -44,7 +44,7 @@ export const RESOURCE_GUIDE: Record<ResourceKey, ResourceGuideEntry> = {
     sources: [
       '部分征战关卡首通与每日签到（第 2 / 4 / 6 天）',
       '竞技场战斗胜利与每日排名结算',
-      '城中奇遇事件、迷宫与 P7 试炼玩法结算',
+      '城中奇遇事件、迷宫与试炼玩法结算',
     ],
     uses: ['武将进阶与突破', '星灵 / 科技等养成消耗（以界面消耗提示为准）'],
   },
@@ -55,7 +55,7 @@ export const RESOURCE_GUIDE: Record<ResourceKey, ResourceGuideEntry> = {
     sources: [
       `随时间自然恢复（每 ${STAMINA_INTERVAL_MINUTES} 分钟恢复 1 点）`,
     ],
-    uses: ['征战关卡出征与扫荡', '需要消耗粮草的 P7 玩法'],
+    uses: ['征战关卡出征与扫荡', '需要消耗粮草的历练试炼玩法'],
     capRule: `每 ${STAMINA_INTERVAL_MINUTES} 分钟自动恢复 1 点，初始上限 ${DEFAULT_MAX_STAMINA} 点，达到上限后停止自然累积。`,
   },
   friendship: {

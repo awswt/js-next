@@ -12,7 +12,7 @@ import { formatNumber, formatRewards } from '../../../lib/format';
 import { wp13Api } from '../../../net/wp13-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
-import { SealButton } from '../../kit';
+import { SealButton, SelectMenu } from '../../kit';
 import { Wp13Error, Wp13Loading, Wp13RewardText, Wp13SectionTitle, Wp13Stat, WP13_CARD, WP13_SUBCARD } from './wp13-ui';
 
 const ROLE_LABEL: Record<string, string> = {
@@ -284,21 +284,22 @@ export function Wp13GuildSection({
                     value={tag}
                     onChange={(event) => setTag(event.target.value)}
                     maxLength={8}
-                    placeholder="XQ"
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-white/12 bg-[#081224] px-3 text-[14px] text-mist-100 outline-none focus:border-gold-300/60"
+                    placeholder="如：XQ"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-white/12 bg-[#081224] px-3 text-[14px] text-mist-100 placeholder:text-mist-500 outline-none focus:border-gold-300/60"
                   />
                 </label>
-                <label className="text-[12px] text-mist-300">
-                  加入方式
-                  <select
+                <div className="text-[12px] text-mist-300">
+                  <div className="mb-1">加入方式</div>
+                  <SelectMenu
+                    ariaLabel="加入方式"
                     value={policy}
-                    onChange={(event) => setPolicy(event.target.value as Wp13JoinPolicy)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-white/12 bg-[#081224] px-3 text-[14px] text-mist-100 outline-none"
-                  >
-                    <option value="OPEN">直接加入</option>
-                    <option value="APPROVAL">申请审批</option>
-                  </select>
-                </label>
+                    onChange={(val) => setPolicy(val as Wp13JoinPolicy)}
+                    options={[
+                      { value: 'OPEN', label: '直接加入' },
+                      { value: 'APPROVAL', label: '申请审批' },
+                    ]}
+                  />
+                </div>
                 <div className="flex items-end">
                   <SealButton
                     loading={busy === 'create'}

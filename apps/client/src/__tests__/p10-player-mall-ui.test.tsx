@@ -182,7 +182,7 @@ describe('WP30 player mall horizontal UI components & hygiene checks', () => {
     const vipHtml = renderToStaticMarkup(
       createElement(MallVipLedgerTab, { ledger, loading: false }),
     );
-    expect(vipHtml).toContain('玩家商城礼包');
+    expect(vipHtml).toContain('万宝天阁礼包');
 
     const actHtml = renderToStaticMarkup(
       createElement(MallActivityCrownTab, {

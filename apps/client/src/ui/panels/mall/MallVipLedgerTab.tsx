@@ -10,12 +10,38 @@ interface MallVipLedgerTabProps {
 }
 
 const PRODUCT_KIND_LABEL: Record<string, string> = {
-  player_mall: '玩家商城礼包',
-  privilege_card: '特权卡',
-  golden_egg: '砸金蛋',
+  player_mall: '万宝天阁礼包',
+  privilege_card: '特权玉牌',
+  golden_egg: '鎏金砸蛋',
   limited_shop: '限时特惠',
-  wp7_shop: '坊市商店',
+  wp7_shop: '珍宝坊市',
+  wp12_codex_draw: '图鉴寻访',
+  shop_buy: '坊市购置',
+  depot_expand: '行囊扩容',
+  wealth_exchange: '快捷招财',
+  arena_buy: '演武加购',
+  rename: '道号更名',
 };
+
+const PRODUCT_REF_LABEL: Record<string, string> = {
+  daily_stamina_pack: '每日行军补给',
+  daily_spirit_pack: '每日聚灵匣',
+  growth_copper_chest: '将星成长锦囊',
+  limited_seal_bundle: '鎏金尊享礼包',
+  copper_friendship_pack: '铜钱友情礼袋',
+  weekly: '金麟周卡',
+  monthly: '天玺月卡',
+};
+
+function formatLedgerRefLabel(refId: string | null | undefined): string {
+  if (!refId) return '';
+  const mapped = PRODUCT_REF_LABEL[refId];
+  if (mapped) return mapped;
+  const tplMatch = /^template:(\d+)$/i.exec(refId);
+  if (tplMatch) return `礼匣 ${tplMatch[1]} 号`;
+  if (/^[a-z0-9_:-]+$/i.test(refId)) return '云城珍品';
+  return refId;
+}
 
 export function MallVipLedgerTab({ ledger, loading }: MallVipLedgerTabProps) {
   const [sub, setSub] = useState<'consume' | 'recharge'>('consume');
@@ -50,7 +76,7 @@ export function MallVipLedgerTab({ ledger, loading }: MallVipLedgerTabProps) {
           <button
             type="button"
             onClick={() => setSub('consume')}
-            className={`min-h-[32px] rounded border px-2.5 text-[11px] font-semibold ${
+            className={`min-h-[44px] rounded border px-3 text-[12px] font-semibold ${
               sub === 'consume'
                 ? 'border-[#f2d58f] bg-[rgba(242,213,143,0.18)] text-[#fae7b5]'
                 : 'border-[rgba(236,217,173,0.2)] text-[#bdb5a2]'
@@ -61,7 +87,7 @@ export function MallVipLedgerTab({ ledger, loading }: MallVipLedgerTabProps) {
           <button
             type="button"
             onClick={() => setSub('recharge')}
-            className={`min-h-[32px] rounded border px-2.5 text-[11px] font-semibold ${
+            className={`min-h-[44px] rounded border px-3 text-[12px] font-semibold ${
               sub === 'recharge'
                 ? 'border-[#f2d58f] bg-[rgba(242,213,143,0.18)] text-[#fae7b5]'
                 : 'border-[rgba(236,217,173,0.2)] text-[#bdb5a2]'
@@ -77,26 +103,26 @@ export function MallVipLedgerTab({ ledger, loading }: MallVipLedgerTabProps) {
           ledger.consumeEntries.length === 0 ? (
             <div className="py-8 text-center text-[12px] text-[#9e9788]">
               <ReceiptText size={18} className="mx-auto mb-1 opacity-60" aria-hidden="true" />
-              暂无金币消费记录
+              暂无元宝消费记录
             </div>
           ) : (
-            <div className="divide-y divide-[rgba(236,217,173,0.12)]">
+            <div className="scroll-thin max-h-[200px] divide-y divide-[rgba(236,217,173,0.12)] overflow-y-auto pr-1">
               {ledger.consumeEntries.map((row) => (
                 <div
                   key={row.id}
-                  className="flex items-center justify-between gap-2 px-3 py-2 text-[12px]"
+                  className="flex items-center justify-between gap-2 px-3 py-1.5 text-[12px]"
                 >
                   <div className="min-w-0">
                     <div className="truncate font-semibold text-[#ede4cc]">
-                      {PRODUCT_KIND_LABEL[row.productKind] ?? row.productKind}
-                      {row.productRefId ? ` · ${row.productRefId}` : ''}
+                      {PRODUCT_KIND_LABEL[row.productKind] ?? '商城消费'}
+                      {row.productRefId ? ` · ${formatLedgerRefLabel(row.productRefId)}` : ''}
                     </div>
-                    <div className="tabular text-[10px] text-[#9e9788]">
+                    <div className="tabular text-[12px] text-[#9e9788]">
                       {formatTimeShort(row.createdAt)}
                     </div>
                   </div>
                   <div className="tabular shrink-0 font-bold text-[#f2b880]">
-                    -{formatNumber(row.amount)} 金币
+                    -{formatNumber(row.amount)} 元宝
                   </div>
                 </div>
               ))}

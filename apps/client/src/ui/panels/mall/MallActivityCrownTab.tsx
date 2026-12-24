@@ -45,7 +45,7 @@ export function MallActivityCrownTab({
         <div className={`${MALL_CARD} flex items-center gap-2.5 px-3 py-2.5`}>
           <Award size={18} className="shrink-0 text-[#f2d58f]" aria-hidden="true" />
           <div className="min-w-0">
-            <div className="text-[11px] text-[#b9b2a1]">累计充值</div>
+            <div className="text-[12px] text-[#b9b2a1]">累计充值</div>
             <div className="tabular text-[15px] font-bold text-[#fae7b5]">
               ¥{(overview.activitySummary.totalRechargeFen / 100).toFixed(2)}
             </div>
@@ -54,7 +54,7 @@ export function MallActivityCrownTab({
         <div className={`${MALL_CARD} flex items-center gap-2.5 px-3 py-2.5`}>
           <Crown size={18} className="shrink-0 text-[#f2b857]" aria-hidden="true" />
           <div className="min-w-0">
-            <div className="text-[11px] text-[#b9b2a1]">累计消费金币</div>
+            <div className="text-[12px] text-[#b9b2a1]">累计消费金币</div>
             <div className="tabular text-[15px] font-bold text-[#fae7b5]">
               {formatNumber(overview.activitySummary.totalGoldSpent)}
             </div>
@@ -67,7 +67,7 @@ export function MallActivityCrownTab({
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-[13px] font-bold text-[#f7e9c4]">自助冠名申请</h4>
           <span className="text-[11px] text-[#a7a08f]">
-            {overview.flags.crownApplyEnabled ? '审核结果将通过飞书信箱通知' : '当前已暂停申请'}
+            {overview.flags.crownApplyEnabled ? '审核结果将通过游戏内飞书信箱通知' : '当前已暂停申请'}
           </span>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -78,7 +78,7 @@ export function MallActivityCrownTab({
             disabled={!overview.flags.crownApplyEnabled || submitting}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="冠名名称（2–12 个字）"
-            className="min-h-[36px] rounded-md border border-[rgba(236,217,173,0.28)] bg-[rgba(10,16,28,0.8)] px-2.5 text-[12px] text-[#f3edde] placeholder:text-[#7f7b70] focus:border-[#f2d58f] focus:outline-none"
+            className="min-h-[44px] rounded-md border border-[rgba(236,217,173,0.28)] bg-[rgba(10,16,28,0.8)] px-3 text-[13px] text-[#f3edde] placeholder:text-[#7f7b70] focus:border-[#f2d58f] focus:outline-none"
           />
           <input
             type="text"
@@ -87,7 +87,7 @@ export function MallActivityCrownTab({
             disabled={!overview.flags.crownApplyEnabled || submitting}
             onChange={(e) => setNote(e.target.value)}
             placeholder="补充说明（可选）"
-            className="min-h-[36px] rounded-md border border-[rgba(236,217,173,0.28)] bg-[rgba(10,16,28,0.8)] px-2.5 text-[12px] text-[#f3edde] placeholder:text-[#7f7b70] focus:border-[#f2d58f] focus:outline-none"
+            className="min-h-[44px] rounded-md border border-[rgba(236,217,173,0.28)] bg-[rgba(10,16,28,0.8)] px-3 text-[13px] text-[#f3edde] placeholder:text-[#7f7b70] focus:border-[#f2d58f] focus:outline-none"
           />
         </div>
         <div className="flex justify-end">
@@ -124,7 +124,7 @@ export function MallActivityCrownTab({
                 >
                   <div className="min-w-0">
                     <div className="font-semibold text-[#f3edde]">{app.requestedTitle}</div>
-                    <div className="tabular text-[10px] text-[#9e9788]">
+                    <div className="tabular text-[12px] text-[#9e9788]">
                       {formatTimeShort(app.createdAt)}
                       {app.reviewNote ? ` · 审核备注：${app.reviewNote}` : ''}
                     </div>

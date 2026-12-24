@@ -55,14 +55,17 @@ export type ActiveScene = (typeof ACTIVE_SCENES)[number];
 
 export type WsStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
-export type PlayerHubTab = 'account' | 'audio-video' | 'cdk' | 'vip';
+export type PlayerHubTab = 'account' | 'audio-video' | 'cdk' | 'vip' | 'ledger';
 export type Wp14bSocialTab = 'events' | 'friends' | 'chat' | 'lottery';
 
 export type ShopModalTab =
+  | 'featured'
+  | 'privilege'
   | 'limited'
   | 'market'
-  | 'mystery'
+  | 'vault'
   | 'exchange'
+  | 'mystery'
   | 'diamond'
   | 'vip'
   | 'workshop'

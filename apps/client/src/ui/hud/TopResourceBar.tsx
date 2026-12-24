@@ -275,8 +275,8 @@ export function TopResourceBar({
             setSelectedResource(null);
             openModal({ type: 'player-mall' });
           }}
-          aria-label="打开尊享商城"
-          title="尊享商城"
+          aria-label="打开万宝天阁"
+          title="万宝天阁"
           data-testid="hud-player-mall-button"
           className={`game-glass relative inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-md text-gold-200 transition-[border-color,background-color,transform] duration-150 hover:border-gold-200/70 hover:bg-ink-800/65 active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 ${FOCUS_RING}`}
         >

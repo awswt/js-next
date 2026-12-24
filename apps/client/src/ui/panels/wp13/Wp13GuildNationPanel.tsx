@@ -26,17 +26,26 @@ export const WP13_PANEL_TABS = [
 
 export type Wp13PanelTab = (typeof WP13_PANEL_TABS)[number];
 
-const TABS: readonly StageTab[] = [
+const NATION_TABS: readonly StageTab[] = [
   { key: 'guild', label: '同盟' },
   { key: 'nation', label: '国战 47 城' },
+  { key: 'cross', label: '团战争霸' },
+];
+
+const ARENA_TABS: readonly StageTab[] = [
   { key: 'arena', label: '神将榜' },
   { key: 'ladder', label: '天梯' },
   { key: 'brawl', label: '大乱斗' },
   { key: 'assault', label: '要塞' },
   { key: 'pointrace', label: '积分赛' },
   { key: 'rescue', label: '驰援' },
-  { key: 'cross', label: '团战争霸' },
 ];
+
+type Wp13Hall = 'nation' | 'arena';
+
+function resolveHall(tab: Wp13PanelTab): Wp13Hall {
+  return NATION_TABS.some((item) => item.key === tab) ? 'nation' : 'arena';
+}
 
 export function Wp13GuildNationPanel({
   initialTab = 'guild',
@@ -45,24 +54,71 @@ export function Wp13GuildNationPanel({
 }) {
   const closeModal = useUiStore((state) => state.closeModal);
   const [tab, setTab] = useState<Wp13PanelTab>(initialTab);
+  const hall = resolveHall(tab);
+  const activeTabs = hall === 'nation' ? NATION_TABS : ARENA_TABS;
+
+  const switchHall = (nextHall: Wp13Hall) => {
+    if (nextHall === hall) return;
+    setTab(nextHall === 'nation' ? 'guild' : 'arena');
+  };
 
   return (
     <div className="h-full w-full bg-[radial-gradient(ellipse_at_50%_5%,rgba(242,213,143,0.14),rgba(8,16,31,0.94)_52%,rgba(4,9,20,0.98))] backdrop-blur-md">
       <StageShell
-        title="同盟 · 国战 · 跨服"
-        subtitle="同盟经营、官渡 47 城、天梯与多人跨服玩法（服务端权威结算）"
-        tabs={TABS}
+        title={hall === 'nation' ? '九州国战沙盘' : '演武争锋大厅'}
+        subtitle={
+          hall === 'nation'
+            ? '同盟经营、官渡 47 城与跨服团战争霸'
+            : '神将榜、天梯、大乱斗、要塞、积分赛与驰援'
+        }
+        tabs={activeTabs}
         activeTab={tab}
         onTabChange={(key) => setTab(key as Wp13PanelTab)}
         onClose={() => closeModal()}
+        actions={
+          <div
+            role="tablist"
+            aria-label="切换国战或演武大厅"
+            className="flex shrink-0 items-center gap-1 rounded-full border border-gold-300/28 bg-ink-950/60 p-0.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={hall === 'nation'}
+              data-testid="wp13-hall-nation"
+              onClick={() => switchHall('nation')}
+              className={`min-h-[44px] whitespace-nowrap rounded-full px-3 text-[12px] font-semibold transition-[background-color,color] duration-150 ${
+                hall === 'nation'
+                  ? 'bg-gold-300/24 text-gold-100'
+                  : 'text-mist-300 hover:text-mist-100'
+              }`}
+            >
+              九州国战沙盘
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={hall === 'arena'}
+              data-testid="wp13-hall-arena"
+              onClick={() => switchHall('arena')}
+              className={`min-h-[44px] whitespace-nowrap rounded-full px-3 text-[12px] font-semibold transition-[background-color,color] duration-150 ${
+                hall === 'arena'
+                  ? 'bg-gold-300/24 text-gold-100'
+                  : 'text-mist-300 hover:text-mist-100'
+              }`}
+            >
+              演武争锋大厅
+            </button>
+          </div>
+        }
         resources={
           <span className="inline-flex items-center gap-1.5 text-[12px] text-gold-100">
             <Shield size={14} aria-hidden="true" />
-            服务端权威模式
+            群雄争霸
           </span>
         }
         className="[&_button]:min-h-[44px]"
-        ariaLabel="同盟国战与跨服玩法"
+        ariaLabel="九州国战沙盘与演武争锋大厅"
       >
         <div className="h-full min-h-0 overflow-hidden" data-testid={`wp13-panel-${tab}`}>
           {tab === 'guild' ? <Wp13GuildSection /> : null}

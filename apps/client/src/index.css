@@ -33,6 +33,19 @@
   --color-mist-100: #f8f5ec;
   --color-mist-300: #d5dceb;
   --color-mist-500: #96a4bd;
+
+  /* 温润象牙宣纸亮底系（东方卷轴反差感：商城货架 / 详情 / 卷宗 / VIP 画卷） */
+  --color-scroll-100: #f6f1e4;
+  --color-scroll-200: #ebe3cf;
+  --color-scroll-300: #dfd3b7;
+  --color-scroll-border: rgba(168, 134, 72, 0.32);
+  --color-ink-text: #232938;
+  --color-ink-muted: #5d6475;
+  --color-gold-ink: #9a6c1c;
+  --color-seal-red: #c74636;
+  --color-seal-red-hover: #b33b2d;
+  --color-jade-ink: #1d7a6e;
+  --color-stage-glass: rgba(17, 26, 44, 0.52);
 }
 
 @layer base {
@@ -475,6 +488,75 @@
     0 14px 36px rgba(4, 9, 20, 0.54),
     inset 0 0 28px rgba(7, 12, 24, 0.62),
     inset 0 1px 0 rgba(255, 244, 214, 0.24);
+}
+
+/* 温润象牙宣纸亮底卷轴（商城货架 / 详情 / 确认窗 / VIP 画卷） */
+.scroll-sheet {
+  background-color: var(--color-scroll-100);
+  border: 1px solid var(--color-scroll-border);
+  box-shadow:
+    0 18px 44px rgba(18, 22, 34, 0.34),
+    inset 0 1px 0 rgba(255, 252, 244, 0.85),
+    inset 0 0 0 1px rgba(168, 134, 72, 0.14);
+  color: var(--color-ink-text);
+}
+
+.scroll-tray {
+  background-color: var(--color-scroll-200);
+  border: 1px solid rgba(168, 134, 72, 0.24);
+  color: var(--color-ink-text);
+}
+
+.scroll-card {
+  background: linear-gradient(180deg, #fcf9f1 0%, #f5eee0 100%);
+  border: 1px solid rgba(168, 134, 72, 0.28);
+  box-shadow:
+    0 6px 16px rgba(58, 42, 18, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  color: var(--color-ink-text);
+}
+
+.scroll-card:hover {
+  border-color: rgba(154, 108, 28, 0.52);
+  box-shadow:
+    0 10px 22px rgba(58, 42, 18, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.seal-cta {
+  background: linear-gradient(180deg, #d65543 0%, #c74636 58%, #ae382a 100%);
+  border: 1px solid rgba(255, 238, 212, 0.55);
+  box-shadow:
+    0 6px 14px rgba(124, 34, 24, 0.28),
+    inset 0 1px 0 rgba(255, 240, 224, 0.34);
+  color: #fbf8f0;
+}
+
+.seal-cta:hover:not(:disabled) {
+  background: linear-gradient(180deg, #dc5e4d 0%, #b33b2d 100%);
+}
+
+.parallax-stage {
+  background-color: #162238;
+  box-shadow:
+    0 12px 28px rgba(8, 14, 28, 0.34),
+    inset 0 0 0 1px rgba(242, 213, 143, 0.28);
+}
+
+/* 温润宣纸滚动条 */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(154, 108, 28, 0.42) rgba(235, 227, 207, 0.55);
+}
+
+.scroll-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scroll-thin::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(154, 108, 28, 0.42);
 }
 
 @media (prefers-reduced-motion: reduce) {

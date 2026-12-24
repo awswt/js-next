@@ -16,7 +16,7 @@ import type {
 import { formatDateTime, formatNumber, formatRewards } from '../../../lib/format';
 import { wp15SocialApi } from '../../../net/wp15-social-api';
 import { useUiStore } from '../../../stores/ui-store';
-import { SealButton } from '../../kit';
+import { SealButton, SelectMenu } from '../../kit';
 import { errorMessage, openReportReplay, Wp15Card, Wp15StatusPill } from './Wp15Shared';
 
 const PRESET_STATUS_LABEL: Record<string, string> = {
@@ -344,23 +344,22 @@ export function PresetTab() {
                             <span className="block truncate text-[12px] font-semibold text-mist-100">
                               {poolById.get(presetId)?.name ?? `预设 #${presetId}`}
                             </span>
-                            <select
-                              aria-label={`设置 ${poolById.get(presetId)?.name ?? presetId} 的阵位`}
-                              value={slotByPreset[presetId] ?? 0}
-                              onChange={(event) =>
+                            <SelectMenu
+                              ariaLabel={`设置 ${poolById.get(presetId)?.name ?? presetId} 的阵位`}
+                              value={String(slotByPreset[presetId] ?? 0)}
+                              onChange={(val) =>
                                 setSlotByPreset((previous) => ({
                                   ...previous,
-                                  [presetId]: Number(event.target.value),
+                                  [presetId]: Number(val),
                                 }))
                               }
-                              className="mt-1 min-h-[44px] w-full rounded-lg border border-gold-300/25 bg-ink-950/70 px-2 text-[12px] text-mist-100 outline-none"
-                            >
-                              {Array.from({ length: 9 }, (_, slot) => (
-                                <option key={slot} value={slot} disabled={usedByOthers.includes(slot)}>
-                                  阵位 {slot + 1}
-                                </option>
-                              ))}
-                            </select>
+                              className="mt-1"
+                              options={Array.from({ length: 9 }, (_, slot) => ({
+                                value: String(slot),
+                                label: `阵位 ${slot + 1}`,
+                                disabled: usedByOthers.includes(slot),
+                              }))}
+                            />
                           </label>
                         );
                       })}
@@ -483,7 +482,7 @@ export function PresetTab() {
         <Wp15Card className="min-h-[260px]">
           <h3 className="font-display text-[15px] font-semibold text-gold-100">预设对决记录</h3>
           <p className="mt-1 text-[12px] text-mist-300">
-            报名/邀请 → 倒计时 → 双方选将 → 骰子定先手 → 阵位 → 权威结算；断线或超时自动过期。
+            报名/邀请 → 倒计时 → 双方选将 → 骰子定先手 → 阵位 → 实时裁定结算；断线或超时自动过期。
           </p>
           <div className="mt-3 space-y-2">
             {list === null ? (

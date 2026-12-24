@@ -22,6 +22,7 @@ import { makeRequestId, wp7ShopApi } from '../../net/wp7-shop-api';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { PaymentGateNotice } from '../components/PaymentGateNotice';
+import { QuantityStepper, ToggleSwitch } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
 
 export type ShopTab =
@@ -717,7 +718,7 @@ export function ShopPanel({ initialTab = 'market', onClose }: ShopPanelProps) {
             <section>
               <SectionTitle
                 title="常规市场"
-                hint="原版宝石 / 护符 / 封神位模板尚未对齐，已如实标注不可购"
+                hint="坊市常驻珍宝，按当前可购状态展示"
               />
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {(catalogs.market?.offers ?? []).map((offer) => (
@@ -739,8 +740,7 @@ export function ShopPanel({ initialTab = 'market', onClose }: ShopPanelProps) {
               <div className="min-w-0">
                 <div className="text-[13px] font-bold text-[#fbf6e8]">{mystery.title}</div>
                 <div className="mt-0.5 text-[11px] text-[#a9b6cb]">
-                  今日刷新 {mystery.mystery?.refreshCount ?? 0}/{mystery.mystery?.maxRefreshes ?? 0} · 随机种子{' '}
-                  <span className="tabular">{mystery.mystery?.rollSeed ?? 0}</span>
+                  今日刷新 <span className="tabular">{mystery.mystery?.refreshCount ?? 0}/{mystery.mystery?.maxRefreshes ?? 0}</span>
                 </div>
                 {mystery.mystery?.specialDay ? (
                   <div className="mt-1 text-[11px] font-semibold text-[#e8c982]">
@@ -815,31 +815,26 @@ export function ShopPanel({ initialTab = 'market', onClose }: ShopPanelProps) {
         {tab === 'exchange' && !loadError ? (
           <div className="space-y-3" data-testid="shop-tab-content-exchange">
             <div className={`${CARD} flex flex-wrap items-end gap-3 p-3`}>
-              <label className="flex flex-col gap-1 text-[11px] text-[#a9b6cb]">
-                批量数量（1–99）
-                <input
-                  type="number"
+              <div className="min-w-[220px] flex-1">
+                <div className="mb-1 text-[12px] text-[#a9b6cb]">批量数量（1–99）</div>
+                <QuantityStepper
+                  value={exchangeQty}
                   min={1}
                   max={99}
-                  value={exchangeQty}
-                  data-testid="shop-exchange-quantity"
-                  onChange={(event) => {
-                    const next = Number.parseInt(event.target.value, 10);
-                    setExchangeQty(Number.isFinite(next) ? Math.min(99, Math.max(1, next)) : 1);
-                  }}
-                  className="tabular h-[44px] w-[96px] rounded-lg border border-[rgba(236,217,173,0.3)] bg-[rgba(15,24,40,0.7)] px-3 text-[13px] font-bold text-[#f8f5ec]"
+                  tone="stage"
+                  testId="shop-exchange-quantity"
+                  ariaLabel="批量兑换数量"
+                  onChange={setExchangeQty}
                 />
-              </label>
-              <label className="flex min-h-[44px] items-center gap-2 text-[12px] font-semibold text-[#e8c982]">
-                <input
-                  type="checkbox"
+              </div>
+              <div className="min-w-[220px]" data-testid="shop-exchange-auto">
+                <ToggleSwitch
                   checked={exchangeAuto}
-                  data-testid="shop-exchange-auto"
-                  onChange={(event) => setExchangeAuto(event.target.checked)}
-                  className="h-4 w-4 accent-[#e8c982]"
+                  onCheckedChange={setExchangeAuto}
+                  label="自动兑换"
+                  description="VIP6 解锁，按最大可负担数量批量兑换"
                 />
-                自动兑换（VIP6 解锁，按最大可负担数量批量兑换）
-              </label>
+              </div>
               <span className="ml-auto text-[11px] text-[#a9b6cb]">
                 可购 {exchangeOffers.filter((offer) => offer.available).length}/{exchangeOffers.length} 项 · 左栏支付可选
               </span>
@@ -902,35 +897,48 @@ export function ShopPanel({ initialTab = 'market', onClose }: ShopPanelProps) {
                   <MetricChip label="体力购买" value={`${vip.current.staminaBuyTimes} 次`} />
                   <MetricChip label="竞技场购买" value={`${vip.current.challengeBuyTimes} 次`} />
                 </div>
-                <p className="mt-2 text-[11px] text-[#a9b6cb]">
-                  原版礼包映射：等级奖励 {vip.levelRewards.length} 档 · 每日礼 {vip.dailyGifts.length} 档 · 权益补丁{' '}
-                  {vip.levelPatchs.length} 档（P9 仙缘成长仅来自签到 / CDK / 免费玩法）
+                <p className="mt-2 text-[12px] text-[#a9b6cb]">
+                  等级奖励 {vip.levelRewards.length} 档 · 每日礼 {vip.dailyGifts.length} 档 · 专属权益{' '}
+                  {vip.levelPatchs.length} 档
                 </p>
                 <details className="mt-2">
-                  <summary className="cursor-pointer text-[12px] font-semibold text-[#e8c982]">查看 11 档特权表</summary>
-                  <div className="mt-2 overflow-x-auto">
-                    <table className="w-full min-w-[420px] border-collapse text-left text-[11px]">
-                      <thead>
-                        <tr className="text-[#8f9db4]">
-                          <th className="py-1 pr-3 font-medium">等级</th>
-                          <th className="py-1 pr-3 font-medium">招财</th>
-                          <th className="py-1 pr-3 font-medium">天神</th>
-                          <th className="py-1 pr-3 font-medium">体力</th>
-                          <th className="py-1 font-medium">挑战</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {vip.levels.map((row) => (
-                          <tr key={row.vipLevel} className={row.vipLevel === vip.level ? 'text-[#e8c982]' : 'text-[#d5dceb]'}>
-                            <td className="py-1 pr-3">VIP {row.vipLevel}</td>
-                            <td className="py-1 pr-3">{row.changeGoldTimes}</td>
-                            <td className="py-1 pr-3">{row.godHarvestTimes}</td>
-                            <td className="py-1 pr-3">{row.staminaBuyTimes}</td>
-                            <td className="py-1">{row.challengeBuyTimes}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  <summary className="cursor-pointer text-[12px] font-semibold text-[#e8c982]">查看 11 档特权画卷</summary>
+                  <div className="thin-scroll mt-2 flex gap-2 overflow-x-auto pb-1">
+                    {vip.levels.map((row) => {
+                      const active = row.vipLevel === vip.level;
+                      return (
+                        <article
+                          key={row.vipLevel}
+                          className={`min-w-[126px] shrink-0 rounded-xl border p-2.5 text-[12px] ${
+                            active
+                              ? 'border-[#e8c982]/65 bg-[#e8c982]/14 text-[#fbf0cf]'
+                              : 'border-white/12 bg-white/[0.04] text-[#d5dceb]'
+                          }`}
+                        >
+                          <div className="mb-1.5 font-display text-[13px] font-bold text-[#e8c982]">
+                            VIP {row.vipLevel}
+                          </div>
+                          <div className="space-y-0.5 tabular-nums text-[12px]">
+                            <div className="flex justify-between gap-2">
+                              <span className="text-[#96a4bd]">招财</span>
+                              <span>{row.changeGoldTimes} 次</span>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <span className="text-[#96a4bd]">天神</span>
+                              <span>{row.godHarvestTimes} 次</span>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <span className="text-[#96a4bd]">体力</span>
+                              <span>{row.staminaBuyTimes} 次</span>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <span className="text-[#96a4bd]">挑战</span>
+                              <span>{row.challengeBuyTimes} 次</span>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
                 </details>
               </div>
@@ -1150,7 +1158,7 @@ export function ShopPanel({ initialTab = 'market', onClose }: ShopPanelProps) {
                 <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[#a9b6cb]">
                   <Clock3 size={13} aria-hidden="true" />
                   <span>
-                    窗口来源：{limited.window.source === 'gm_override' ? 'GM 覆盖' : '原版循环排期'}
+                    活动排期：{limited.window.source === 'gm_override' ? '特别加开' : '常驻周期'}
                     {' · '}
                     {new Date(limited.window.startsAt).toLocaleString()} 至{' '}
                     {new Date(limited.window.endsAt).toLocaleString()}

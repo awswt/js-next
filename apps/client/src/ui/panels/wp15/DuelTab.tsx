@@ -23,7 +23,7 @@ import { formatDateTime, formatNumber } from '../../../lib/format';
 import { wp15SocialApi } from '../../../net/wp15-social-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
-import { SealButton } from '../../kit';
+import { SealButton, SelectMenu } from '../../kit';
 import { errorMessage, openReportReplay, Wp15Card, Wp15StatusPill } from './Wp15Shared';
 
 const STATUS_LABEL: Record<FriendDuelView['status'], string> = {
@@ -234,16 +234,17 @@ export function DuelTab() {
               <label className="sr-only" htmlFor="wp15-duel-first-mover">
                 先手选择
               </label>
-              <select
-                id="wp15-duel-first-mover"
+              <SelectMenu
+                ariaLabel="先手选择"
                 value={firstMover}
-                onChange={(event) => setFirstMover(event.target.value as typeof firstMover)}
-                className="min-h-[44px] rounded-xl border border-gold-300/25 bg-ink-950/65 px-2 text-[13px] text-mist-100 outline-none focus:border-gold-300/65"
-              >
-                <option value="RANDOM">随机先手</option>
-                <option value="INVITER">发起方先手</option>
-                <option value="INVITEE">应战方先手</option>
-              </select>
+                onChange={(val) => setFirstMover(val as typeof firstMover)}
+                className="min-w-[126px]"
+                options={[
+                  { value: 'RANDOM', label: '随机先手' },
+                  { value: 'INVITER', label: '发起方先手' },
+                  { value: 'INVITEE', label: '应战方先手' },
+                ]}
+              />
               <SealButton
                 onClick={invite}
                 loading={busy === 'invite'}

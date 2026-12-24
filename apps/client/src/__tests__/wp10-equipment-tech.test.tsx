@@ -97,7 +97,8 @@ describe('WP10 装备/护符/法宝/科技树面板', () => {
     expect(html).toContain('Lv.1/3');
     expect(html).toContain('前置：1');
     expect(html).toContain('需主公 Lv.200');
-    expect(html).toContain('spec_attack +4');
+    expect(html).toContain('攻击 +4');
+    expect(html).not.toContain('spec_attack');
     expect(html).toContain('研究 +1');
     expect(html).toContain('排队研究');
     expect(html).not.toContain('disabled=""');

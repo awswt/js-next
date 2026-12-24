@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
-import { Backpack, RefreshCw, Search, Shield, Sparkles, Swords } from 'lucide-react';
-import type { EquipmentInstanceState, InventoryViewResponse } from '@js/shared';
+import { Backpack, PlusCircle, RefreshCw, Search, Shield, Sparkles, Swords } from 'lucide-react';
+import type { EquipmentInstanceState, InventoryViewResponse, Wp7DepotStateResponse } from '@js/shared';
 import {
   getHeroAvatarUrl,
   getHeroPortraitUrlForTier,
@@ -12,6 +12,7 @@ import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { apiRequest } from '../../net/http';
 import { phase5Api, type InventorySortBy } from '../../net/phase5-api';
+import { wp7ShopApi } from '../../net/wp7-shop-api';
 import { formatNumber } from '../../lib/format';
 import { getItemIconUrl } from '../../lib/p7-assets';
 import {
@@ -143,6 +144,44 @@ export function EquipmentPanel() {
   const snapshot = usePlayerStore((state) => state.snapshot);
   const applySnapshot = usePlayerStore((state) => state.applySnapshot);
   const heroGender = useHeroGenderStore((state) => state.gender);
+  const [depotState, setDepotState] = useState<Wp7DepotStateResponse | null>(null);
+  const [depotBusy, setDepotBusy] = useState(false);
+
+  const loadDepot = useCallback(() => {
+    void wp7ShopApi
+      .depotState()
+      .then((res) => setDepotState(res))
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    loadDepot();
+  }, [loadDepot]);
+
+  const nextDepotTier = useMemo(
+    () => depotState?.tiers.find((tier) => !tier.purchased) ?? null,
+    [depotState],
+  );
+
+  const handleExpandDepot = async () => {
+    if (depotBusy) return;
+    setDepotBusy(true);
+    try {
+      const res = await wp7ShopApi.depotExpand();
+      loadDepot();
+      void usePlayerStore.getState().fetchState({ silent: true });
+      useUiStore.getState().pushToast({
+        tone: 'success',
+        title: '行囊扩容成功',
+        message: `当前容量上限提升至 ${res.currentSlots} 格`,
+      });
+    } catch {
+      // http 层统一提示
+    } finally {
+      setDepotBusy(false);
+    }
+  };
+
   const deployedHeroIds = useMemo(
     () => new Set((snapshot?.formation ?? []).map((item) => item.heroId)),
     [snapshot?.formation],
@@ -675,7 +714,11 @@ export function EquipmentPanel() {
                   {sort.label}
                 </button>
               ))}
-              {inv ? <span className="text-[12px] text-mist-400">排序键：{inv.orderKey}</span> : null}
+              {inv ? (
+                <span className="text-[12px] text-mist-400">
+                  当前：{SORTS.find((s) => s.key === sortBy)?.label ?? '默认排序'}
+                </span>
+              ) : null}
             </div>
             {inv === null ? (
               invError ? (
@@ -706,7 +749,17 @@ export function EquipmentPanel() {
                   ) : (
                     inv.items.map((item) => {
                       const meta = itemMetaById.get(item.itemId);
-                      const name = meta?.name ?? item.itemId;
+                      const fallbackName =
+                        item.itemId === 'item_mat_enhance_stone'
+                          ? '强化石'
+                          : item.itemId === 'item_mat_refine_stone'
+                            ? '洗练石'
+                            : item.itemId === 'item_mat_stamina'
+                              ? '行军粮草'
+                              : /^[a-z0-9_]+$/i.test(item.itemId)
+                                ? '行囊材料'
+                                : item.itemId;
+                      const name = meta?.name ?? fallbackName;
                       return (
                         <div
                           key={item.id}
@@ -782,6 +835,25 @@ export function EquipmentPanel() {
                 </section>
               </div>
             )}
+            <div className="mt-2 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-gold-300/20 pt-2">
+              <span className="text-[12px] tabular-nums text-mist-300">
+                行囊仓库上限：{depotState ? `${depotState.currentSlots}/${depotState.maxSlots} 格` : '读取中…'}
+              </span>
+              <SealButton
+                variant="secondary"
+                loading={depotBusy}
+                loadingLabel="扩容中…"
+                disabled={depotBusy || !nextDepotTier}
+                data-testid="equipment-depot-expand"
+                onClick={() => void handleExpandDepot()}
+                className="min-h-[44px] px-4 text-[12px]"
+              >
+                <PlusCircle size={14} aria-hidden="true" />
+                {nextDepotTier
+                  ? `扩容 +${nextDepotTier.slotsGained} 格（${nextDepotTier.goldCost} 元宝）`
+                  : '仓库已达上限'}
+              </SealButton>
+            </div>
           </div>
         ) : null}
 

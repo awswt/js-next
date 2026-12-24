@@ -36,6 +36,8 @@ export type LiveOpsTab =
 export interface LiveOpsEventsPanelProps {
   initialTab?: LiveOpsTab;
   initialState?: P97LiveOpsStateResponse;
+  /** 嵌入盛典活动中心时隐藏内层重复标题与关闭按钮。 */
+  embedded?: boolean;
 }
 
 const TABS: ReadonlyArray<{ key: LiveOpsTab; label: string }> = [
@@ -153,6 +155,7 @@ function SectionTitle({
 export function LiveOpsEventsPanel({
   initialTab = 'first-recharge',
   initialState,
+  embedded = false,
 }: LiveOpsEventsPanelProps) {
   const closeModal = useUiStore((state) => state.closeModal);
   const pushToast = useUiStore((state) => state.pushToast);
@@ -253,50 +256,56 @@ export function LiveOpsEventsPanel({
   );
   const giftTemplateOffers = offers.filter((offer) => offer.eventKey === 'gift_template');
 
-  return (
-    <div
-      className="h-full min-h-0 w-full bg-[radial-gradient(ellipse_at_50%_4%,rgba(242,213,143,0.14),rgba(9,17,32,0.95)_56%,rgba(5,11,24,0.98))] backdrop-blur-md"
-      data-testid="p97-liveops-panel"
-    >
-      <StageShell
-        title="运营活动"
-        subtitle="限时运营活动 · 原版全量"
-        ariaLabel="限时运营活动 · 原版全量"
-        tabs={TABS.map((entry) => ({ ...entry }))}
-        activeTab={tab}
-        onTabChange={(key) => setTab(key as LiveOpsTab)}
-        onClose={() => closeModal()}
-        resources={
-          <span className="flex items-center gap-2 text-[12px] text-gold-100">
-            <Coins size={14} aria-hidden="true" />
-            元宝 {state?.wallet.gold ?? 0} · 铜钱 {state?.wallet.copper ?? 0}
-          </span>
-        }
-        actions={
+  const bodyContent = (
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden p-2.5 sm:p-3">
+      {embedded ? (
+        <div className="flex shrink-0 items-center gap-2 border-b border-gold-300/20 pb-1.5">
+          <nav
+            aria-label="盛典特惠子页签"
+            className="scrollbar-none flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pr-1"
+          >
+            {TABS.map((entry) => {
+              const active = entry.key === tab;
+              return (
+                <button
+                  key={entry.key}
+                  type="button"
+                  onClick={() => setTab(entry.key)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold transition-[background-color,color] duration-150 ${
+                    active
+                      ? 'bg-gold-300/24 text-gold-100'
+                      : 'text-mist-300 hover:bg-white/8 hover:text-mist-100'
+                  } ${FOCUS_RING}`}
+                >
+                  {entry.label}
+                </button>
+              );
+            })}
+          </nav>
           <SealButton
             variant="secondary"
             onClick={() => void load()}
-            className="min-w-[78px] shrink-0 px-3 text-[12px]"
+            className="min-h-[40px] min-w-[70px] shrink-0 px-3 text-[12px]"
             data-testid="p97-refresh"
           >
-            <RefreshCw size={14} aria-hidden="true" />
+            <RefreshCw size={13} aria-hidden="true" />
             {loading ? '读取中' : '刷新'}
           </SealButton>
-        }
-        className="[&_button]:min-h-[44px]"
-      >
-        <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden p-3">
-          <PaymentGateNotice
-            paymentChannelsEnabled={paymentEnabled}
-            reason={disabledReason}
-            variant="banner"
-          />
+        </div>
+      ) : null}
 
-          {!state ? (
-            <div className="flex min-h-[220px] flex-1 items-center justify-center rounded-2xl border border-gold-300/15 bg-ink-950/35 text-[13px] text-mist-300">
-              {loading ? '正在读取 29 张运营活动表…' : '活动状态暂不可用，请稍后刷新。'}
-            </div>
-          ) : null}
+      <PaymentGateNotice
+        paymentChannelsEnabled={paymentEnabled}
+        reason={disabledReason}
+        variant="banner"
+      />
+
+      {!state ? (
+        <div className="flex min-h-[180px] flex-1 items-center justify-center rounded-2xl border border-gold-300/15 bg-ink-950/35 text-[13px] text-mist-300">
+          {loading ? '正在读取活动内容…' : '活动状态暂不可用，请稍后刷新。'}
+        </div>
+      ) : null}
 
           {state && tab === 'first-recharge' ? (
             <div className="thin-scroll min-h-0 flex-1 overflow-y-auto pr-1">
@@ -388,11 +397,11 @@ export function LiveOpsEventsPanel({
                           成长基金 · {fund.returnDay} 日返还
                         </h4>
                         <p className="mt-1 text-[12px] text-mist-300">
-                          原版直购价 {fund.cost} ·{' '}
+                          参考直购价 {fund.cost} ·{' '}
                           {fund.purchased
                             ? '已激活'
                             : fund.paymentPending
-                              ? '待支付回调'
+                              ? '待确认'
                               : '待激活'}
                         </p>
                         {!fund.purchased && fund.activationReason ? (
@@ -494,10 +503,10 @@ export function LiveOpsEventsPanel({
                   <article key={bag.id} className={CARD} data-testid={`p97-gift-bag-${bag.id}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h4 className="text-[15px] font-semibold text-gold-100">原版礼包 #{bag.id}</h4>
+                        <h4 className="text-[15px] font-semibold text-gold-100">尊享礼包 #{bag.id}</h4>
                         <p className="mt-1 text-[12px] text-mist-400">
                           VIP {bag.requiredVipLevel} 解锁 ·{' '}
-                          {bag.paymentRequired ? `原版价格 ${bag.cost}` : '免费礼包'}
+                          {bag.paymentRequired ? `价格 ${bag.cost}` : '免费礼包'}
                         </p>
                         {!bag.purchased && bag.unavailableReason ? (
                           <p className="mt-1 text-[12px] text-gold-200/80">
@@ -557,8 +566,8 @@ export function LiveOpsEventsPanel({
               <section className="mt-4 space-y-2">
                 <SectionTitle
                   icon={<Ticket size={18} aria-hidden="true" />}
-                  title="CDK 礼包映射"
-                  detail={`原版 28 套模板全量保留 · 当前展示 ${giftTemplateOffers.length} 套`}
+                  title="兑换码礼包"
+                  detail={`共 ${giftTemplateOffers.length} 套可兑礼匣`}
                 />
                 <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
                   {giftTemplateOffers.map((offer) => (
@@ -850,7 +859,7 @@ export function LiveOpsEventsPanel({
                   ))}
                 </div>
                 <p className="text-[12px] text-mist-400">
-                  原版设置 {state.spGeneral.settings.length} 期，活动期次与开放窗口由服务端判定。
+                  共 {state.spGeneral.settings.length} 期主题活动，开放时间以活动公告为准。
                 </p>
               </section>
             </div>
@@ -862,15 +871,15 @@ export function LiveOpsEventsPanel({
                 <SectionTitle
                   icon={<Ticket size={18} aria-hidden="true" />}
                   title="皇彩抽奖"
-                  detail="原版免费与折扣档位全部可见，游戏内代币扣减由服务端事务完成"
+                  detail="每日享有免费或折扣抽取机会，祝主公好运连连"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-300/20 bg-gold-300/[0.06] p-3">
                   <div>
                     <p className="text-[13px] font-semibold text-gold-100">
-                      每日由服务端按权重随机抽取 1 次
+                      每日可抽取 1 次皇彩礼遇
                     </p>
                     <p className="mt-0.5 text-[12px] text-mist-300">
-                      免费或折扣档位由服务端 RNG 决定，游戏内代币扣减在事务内完成
+                      抽取结果涵盖免费与超值折扣档位，即时发放至主公府库
                     </p>
                   </div>
                   <button
@@ -943,21 +952,68 @@ export function LiveOpsEventsPanel({
             </div>
           ) : null}
 
-          {state ? (
-            <div className="flex flex-wrap items-center gap-2 border-t border-gold-300/10 pt-2 text-[12px] text-mist-400">
-              <CalendarClock size={14} aria-hidden="true" />
-              <span>服务端时间 {new Date(state.serverTime).toISOString().slice(0, 16).replace('T', ' ')} UTC</span>
-              {state.windows.map((window) => (
-                <span
-                  key={window.eventKey}
-                  className={`${CHIP} ${window.active ? 'border-jade-300/45 text-jade-200' : ''}`}
-                >
-                  {window.label} · {window.active ? '开放中' : '未开放'}
-                </span>
-              ))}
-            </div>
+          {state && !embedded ? (
+            <details className="shrink-0 border-t border-gold-300/10 pt-1.5 text-[12px] text-mist-400">
+              <summary className="flex cursor-pointer items-center gap-1.5 select-none">
+                <CalendarClock size={13} aria-hidden="true" />
+                <span>查看各项活动排期</span>
+              </summary>
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                {state.windows.map((window) => (
+                  <span
+                    key={window.eventKey}
+                    className={`${CHIP} ${window.active ? 'border-jade-300/45 text-jade-200' : ''}`}
+                  >
+                    {window.label} · {window.active ? '开放中' : '未开放'}
+                  </span>
+                ))}
+              </div>
+            </details>
           ) : null}
-        </div>
+    </div>
+  );
+
+  if (embedded) {
+    return (
+      <div className="h-full min-h-0 w-full overflow-hidden" data-testid="p97-liveops-panel">
+        {bodyContent}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="h-full min-h-0 w-full bg-[radial-gradient(ellipse_at_50%_4%,rgba(242,213,143,0.14),rgba(9,17,32,0.95)_56%,rgba(5,11,24,0.98))] backdrop-blur-md"
+      data-testid="p97-liveops-panel"
+    >
+      <StageShell
+        title="运营活动"
+        subtitle="盛典限时活动"
+        ariaLabel="盛典限时活动"
+        tabs={TABS.map((entry) => ({ ...entry }))}
+        activeTab={tab}
+        onTabChange={(key) => setTab(key as LiveOpsTab)}
+        onClose={() => closeModal()}
+        resources={
+          <span className="flex items-center gap-2 text-[12px] text-gold-100">
+            <Coins size={14} aria-hidden="true" />
+            元宝 {state?.wallet.gold ?? 0} · 铜钱 {state?.wallet.copper ?? 0}
+          </span>
+        }
+        actions={
+          <SealButton
+            variant="secondary"
+            onClick={() => void load()}
+            className="min-w-[78px] shrink-0 px-3 text-[12px]"
+            data-testid="p97-refresh"
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            {loading ? '读取中' : '刷新'}
+          </SealButton>
+        }
+        className="[&_button]:min-h-[44px]"
+      >
+        {bodyContent}
       </StageShell>
     </div>
   );

@@ -106,7 +106,7 @@ describe('Phase 9.5 WP7 坊市面板与入口接线', () => {
       }),
     );
     expect(html).toContain('data-testid="resource-shop-shortcut"');
-    expect(html).toContain('前往坊市 · 招财 / 兑换');
+    expect(html).toContain('前往万宝天阁');
   });
 
   it('makeRequestId 生成 ≥8 位、带前缀且不重复的幂等键', () => {

@@ -435,7 +435,7 @@ export function FestivalEventsPanel({
             <Clock3 size={13} aria-hidden="true" />
             {meta.label} · {window?.open ? '开放中' : '未开放'}
           </span>
-          <span className={CHIP}>{window?.source === 'gm_override' ? 'GM 覆盖窗口' : '循环排期'}</span>
+          <span className={CHIP}>{window?.source === 'gm_override' ? '特别加开' : '常驻周期'}</span>
           <span className="text-[12px] text-mist-400">{meta.detail}</span>
         </div>
       </section>

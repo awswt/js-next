@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronDown, Gem, RefreshCw, Shield, Sparkles, Swords, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Gem, RefreshCw, Shield, Sparkles, Swords, X } from 'lucide-react';
 import type {
   Wp10AmuletView,
   Wp10ArtifactView,
@@ -17,6 +17,7 @@ import type {
 import { wp10EquipmentApi } from '../../../net/wp10-equipment-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
+import { SelectMenu } from '../../kit';
 
 type Wp10TabKey = 'forge' | 'sets' | 'amulet' | 'artifact' | 'gem' | 'rune' | 'tech';
 
@@ -99,7 +100,7 @@ export function Wp10SetCard({ set, equippedCount, activeHeroIds }: Wp10SetCardPr
           已穿戴 {equippedCount}/{set.requiredPieces}
         </span>
       </div>
-      <p className="mt-1 text-[11px] leading-relaxed text-[#b9c6da]">{set.description || '原版未提供套装描述'}</p>
+      <p className="mt-1 text-[12px] leading-relaxed text-[#b9c6da]">{set.description || '穿戴对应件数即可激活专属套装加成'}</p>
       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
         {set.heroicWill ? (
           <span className="rounded bg-[#8fe0c0]/15 px-1.5 py-0.5 font-semibold text-[#9fe9cd]">
@@ -141,17 +142,17 @@ export function Wp10TechNodeCard({ node, busy, locked, onUp }: Wp10TechNodeCardP
       <div className="flex items-center justify-between gap-2">
         <div className="text-[12px] font-semibold text-[#f4e1b0]">
           节点 #{node.id}
-          <span className="ml-1.5 text-[11px] font-normal text-[#92a4be]">
-            UI {node.uiId} · 分支 {node.branch}
+          <span className="ml-1.5 text-[12px] font-normal text-[#92a4be]">
+            · 第 {node.branch} 支
           </span>
         </div>
-        <span className={`text-[11px] ${NUM} text-[#cfe0f6]`}>
+        <span className={`text-[12px] ${NUM} text-[#cfe0f6]`}>
           Lv.{node.currentLevel}/{node.maxLevel}
         </span>
       </div>
-      <div className="mt-1 flex flex-wrap gap-1.5 text-[11px] text-[#b9c6da]">
+      <div className="mt-1 flex flex-wrap gap-1.5 text-[12px] text-[#b9c6da]">
         <span className="rounded bg-white/[0.06] px-1.5 py-0.5">
-          {node.primaryType ?? '未知词条'} +{node.primaryParam ?? 0}
+          {formatTechBonusLabel(node.primaryType)} +{node.primaryParam ?? 0}
         </span>
         <span className="rounded bg-white/[0.06] px-1.5 py-0.5">
           前置：{node.prerequisiteIds.length > 0 ? node.prerequisiteIds.join('、') : '无'}
@@ -183,6 +184,31 @@ export function Wp10TechNodeCard({ node, busy, locked, onUp }: Wp10TechNodeCardP
   );
 }
 
+function formatTechBonusLabel(rawType?: string | null): string {
+  if (!rawType) return '属性加成';
+  const normalized = rawType.toLowerCase();
+  const dict: Record<string, string> = {
+    atk: '攻击',
+    attack: '攻击',
+    def: '防御',
+    defense: '防御',
+    hp: '气血',
+    speed: '速度',
+    crit: '暴击',
+    dodge: '闪避',
+    block: '格挡',
+    dmg: '增伤',
+    hit: '命中',
+    copper: '铜钱产出',
+    exp: '经验加成',
+    spirit: '灵气产出',
+  };
+  for (const [k, label] of Object.entries(dict)) {
+    if (normalized.includes(k)) return label;
+  }
+  return /[a-z]/i.test(rawType) ? '专属增益' : rawType;
+}
+
 function HeroIdSelect({
   heroes,
   value,
@@ -195,14 +221,16 @@ function HeroIdSelect({
   allowEmpty?: boolean;
 }) {
   return (
-    <select className={INPUT} value={value} onChange={(event) => onChange(event.target.value)}>
-      {allowEmpty ? <option value="">不穿戴</option> : null}
-      {heroes.map((hero) => (
-        <option key={hero.id} value={hero.id}>
-          {hero.name}
-        </option>
-      ))}
-    </select>
+    <SelectMenu
+      ariaLabel="选择武将"
+      value={value}
+      onChange={onChange}
+      className="min-w-[132px]"
+      options={[
+        ...(allowEmpty ? [{ value: '', label: '不穿戴' }] : []),
+        ...heroes.map((hero) => ({ value: hero.id, label: hero.name })),
+      ]}
+    />
   );
 }
 
@@ -457,20 +485,30 @@ export function Wp10EquipmentPanel() {
                 return (
                   <div key={item.id} className={CARD}>
                     <div className="flex items-center justify-between gap-2">
-                      <label className="flex min-w-0 items-center gap-1.5 text-[12px] font-semibold text-[#f4e1b0]">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            setSelectedEquipmentIds((prev) =>
-                              prev.includes(item.id)
-                                ? prev.filter((id) => id !== item.id)
-                                : [...prev, item.id],
-                            )
-                          }
-                        />
+                      <button
+                        type="button"
+                        aria-pressed={checked}
+                        onClick={() =>
+                          setSelectedEquipmentIds((prev) =>
+                            prev.includes(item.id)
+                              ? prev.filter((id) => id !== item.id)
+                              : [...prev, item.id],
+                          )
+                        }
+                        className="flex min-h-[44px] min-w-0 items-center gap-2 text-left text-[12px] font-semibold text-[#f4e1b0]"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border ${
+                            checked
+                              ? 'border-gold-200 bg-gold-300 text-ink-950'
+                              : 'border-gold-300/35 bg-ink-950/60'
+                          }`}
+                        >
+                          {checked ? <Check size={13} strokeWidth={2.8} /> : null}
+                        </span>
                         <span className="truncate">{item.name}</span>
-                      </label>
+                      </button>
                       <span className={`shrink-0 text-[11px] ${NUM} text-[#cfe0f6]`}>
                         Lv.{item.forgeLevel} · 阶 {item.rank}
                       </span>
@@ -565,20 +603,18 @@ export function Wp10EquipmentPanel() {
         {catalog && state && tab === 'amulet' ? (
           <div className="flex flex-col gap-2" data-testid="wp10-tab-amulet">
             <div className={`${CARD} flex flex-wrap items-end gap-2`}>
-              <label className="flex flex-col gap-1 text-[11px] text-[#a9b8cf]">
-                护符兑换模板
-                <select
-                  className={INPUT}
+              <div className="flex min-w-[200px] flex-col gap-1 text-[12px] text-[#a9b8cf]">
+                <span>护符兑换模板</span>
+                <SelectMenu
+                  ariaLabel="护符兑换模板"
                   value={amuletTemplateId}
-                  onChange={(event) => setAmuletTemplateId(event.target.value)}
-                >
-                  {catalog.amulet.templates.map((template) => (
-                    <option key={template.id} value={template.id}>
-                      #{template.id} {template.name ?? `护符${template.id}`}（{template.socket} 槽）
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={setAmuletTemplateId}
+                  options={catalog.amulet.templates.map((template) => ({
+                    value: String(template.id),
+                    label: `#${template.id} ${template.name ?? `护符${template.id}`}（${template.socket} 槽）`,
+                  }))}
+                />
+              </div>
               <button
                 type="button"
                 className={BTN_PRIMARY}
@@ -671,23 +707,22 @@ export function Wp10EquipmentPanel() {
         {catalog && state && tab === 'artifact' ? (
           <div className="flex flex-col gap-2" data-testid="wp10-tab-artifact">
             <div className={`${CARD} flex flex-wrap items-end gap-2`}>
-              <label className="flex flex-col gap-1 text-[11px] text-[#a9b8cf]">
-                法宝兑换模板
-                <select
-                  className={INPUT}
+              <div className="flex min-w-[200px] flex-col gap-1 text-[12px] text-[#a9b8cf]">
+                <span>法宝兑换模板</span>
+                <SelectMenu
+                  ariaLabel="法宝兑换模板"
                   value={artifactTemplateId}
-                  onChange={(event) => setArtifactTemplateId(event.target.value)}
-                >
-                  {catalog.artifact.templates.map((template) => (
-                    <option key={template.idartifact_template} value={template.idartifact_template}>
-                      #{template.idartifact_template}
-                      {catalog.artifact.forgeInfos.find(
+                  onChange={setArtifactTemplateId}
+                  options={catalog.artifact.templates.map((template) => ({
+                    value: String(template.idartifact_template),
+                    label: `#${template.idartifact_template} ${
+                      catalog.artifact.forgeInfos.find(
                         (info) => info.idartifact_template === template.idartifact_template,
-                      )?.name ?? '法宝'}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                      )?.name ?? '法宝'
+                    }`,
+                  }))}
+                />
+              </div>
               <button
                 type="button"
                 className={BTN_PRIMARY}
@@ -770,23 +805,22 @@ export function Wp10EquipmentPanel() {
                     </div>
                     {others.length > 0 ? (
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#a9b8cf]">
-                        继承自
-                        <select
-                          className={INPUT}
+                        <span>继承自</span>
+                        <SelectMenu
+                          ariaLabel="选择继承源法宝"
                           value={inheritSourceByTarget[artifact.id] ?? others[0]!.id}
-                          onChange={(event) =>
+                          onChange={(val) =>
                             setInheritSourceByTarget((prev) => ({
                               ...prev,
-                              [artifact.id]: event.target.value,
+                              [artifact.id]: val,
                             }))
                           }
-                        >
-                          {others.map((other) => (
-                            <option key={other.id} value={other.id}>
-                              {other.name} Lv.{other.level}
-                            </option>
-                          ))}
-                        </select>
+                          className="min-w-[160px]"
+                          options={others.map((other) => ({
+                            value: other.id,
+                            label: `${other.name} Lv.${other.level}`,
+                          }))}
+                        />
                         <button
                           type="button"
                           className={BTN}
@@ -814,30 +848,30 @@ export function Wp10EquipmentPanel() {
         {catalog && state && tab === 'gem' ? (
           <div className="flex flex-col gap-2" data-testid="wp10-tab-gem">
             <div className={`${CARD} flex flex-wrap items-end gap-2`}>
-              <label className="flex flex-col gap-1 text-[11px] text-[#a9b8cf]">
-                目标护符
-                <select className={INPUT} value={gemAmuletId} onChange={(event) => setGemAmuletId(event.target.value)}>
-                  {state.amulets.map((amulet) => (
-                    <option key={amulet.id} value={amulet.id}>
-                      {amulet.name}（已开 {amulet.socketOpens} 槽）
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-1 text-[11px] text-[#a9b8cf]">
-                宝石槽位
-                <select
-                  className={INPUT}
-                  value={gemSocketIndex}
-                  onChange={(event) => setGemSocketIndex(Number(event.target.value))}
-                >
-                  {Array.from({ length: 12 }, (_, index) => index).map((index) => (
-                    <option key={index} value={index}>
-                      槽位 {index + 1}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="flex min-w-[180px] flex-col gap-1 text-[12px] text-[#a9b8cf]">
+                <span>目标护符</span>
+                <SelectMenu
+                  ariaLabel="选择目标护符"
+                  value={gemAmuletId}
+                  onChange={setGemAmuletId}
+                  options={state.amulets.map((amulet) => ({
+                    value: amulet.id,
+                    label: `${amulet.name}（已开 ${amulet.socketOpens} 槽）`,
+                  }))}
+                />
+              </div>
+              <div className="flex min-w-[120px] flex-col gap-1 text-[12px] text-[#a9b8cf]">
+                <span>宝石槽位</span>
+                <SelectMenu
+                  ariaLabel="选择宝石槽位"
+                  value={String(gemSocketIndex)}
+                  onChange={(val) => setGemSocketIndex(Number(val))}
+                  options={Array.from({ length: 12 }, (_, index) => ({
+                    value: String(index),
+                    label: `槽位 ${index + 1}`,
+                  }))}
+                />
+              </div>
               <label className="flex flex-col gap-1 text-[11px] text-[#a9b8cf]">
                 宝石套装 ID
                 <input
@@ -939,34 +973,30 @@ export function Wp10EquipmentPanel() {
                 装配武将
                 <HeroIdSelect heroes={heroes} value={heroId} onChange={setHeroId} />
               </label>
-              <label className="flex flex-col gap-1 text-[11px] text-[#a9b8cf]">
-                装配槽位
-                <select
-                  className={INPUT}
-                  value={runeSlotIndex}
-                  onChange={(event) => setRuneSlotIndex(Number(event.target.value))}
-                >
-                  {Array.from({ length: 8 }, (_, index) => index).map((index) => (
-                    <option key={index} value={index}>
-                      符位 {index + 1}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-1 text-[11px] text-[#a9b8cf]">
-                快速升级目标阶
-                <select
-                  className={INPUT}
-                  value={runeTargetRank}
-                  onChange={(event) => setRuneTargetRank(Number(event.target.value))}
-                >
-                  {Array.from({ length: 9 }, (_, index) => index + 2).map((rank) => (
-                    <option key={rank} value={rank}>
-                      {rank} 阶
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="flex min-w-[124px] flex-col gap-1 text-[12px] text-[#a9b8cf]">
+                <span>装配槽位</span>
+                <SelectMenu
+                  ariaLabel="选择装配槽位"
+                  value={String(runeSlotIndex)}
+                  onChange={(val) => setRuneSlotIndex(Number(val))}
+                  options={Array.from({ length: 8 }, (_, index) => ({
+                    value: String(index),
+                    label: `符位 ${index + 1}`,
+                  }))}
+                />
+              </div>
+              <div className="flex min-w-[124px] flex-col gap-1 text-[12px] text-[#a9b8cf]">
+                <span>快速升级目标阶</span>
+                <SelectMenu
+                  ariaLabel="选择快速升级目标阶"
+                  value={String(runeTargetRank)}
+                  onChange={(val) => setRuneTargetRank(Number(val))}
+                  options={Array.from({ length: 9 }, (_, index) => {
+                    const rank = index + 2;
+                    return { value: String(rank), label: `${rank} 阶` };
+                  })}
+                />
+              </div>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {state.runes.map((rune: Wp10RuneView) => {
@@ -1024,23 +1054,22 @@ export function Wp10EquipmentPanel() {
                     </div>
                     {materials.length > 0 ? (
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#a9b8cf]">
-                        合成材料
-                        <select
-                          className={INPUT}
+                        <span>合成材料</span>
+                        <SelectMenu
+                          ariaLabel="选择符石合成材料"
                           value={runeMaterialByPrimary[rune.id] ?? materials[0]!.id}
-                          onChange={(event) =>
+                          onChange={(val) =>
                             setRuneMaterialByPrimary((prev) => ({
                               ...prev,
-                              [rune.id]: event.target.value,
+                              [rune.id]: val,
                             }))
                           }
-                        >
-                          {materials.map((material) => (
-                            <option key={material.id} value={material.id}>
-                              {material.name} #{material.templateId}
-                            </option>
-                          ))}
-                        </select>
+                          className="min-w-[160px]"
+                          options={materials.map((material) => ({
+                            value: material.id,
+                            label: `${material.name} #${material.templateId}`,
+                          }))}
+                        />
                         <button
                           type="button"
                           className={BTN}

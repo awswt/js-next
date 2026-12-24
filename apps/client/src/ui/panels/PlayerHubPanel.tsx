@@ -7,6 +7,7 @@ import {
   Link2,
   Landmark,
   LogOut,
+  ReceiptText,
   Save,
   Server,
   Shield,
@@ -19,7 +20,10 @@ import type { CdkRedeemResponse, VipMeResponse } from '@js/shared';
 import { getHeroAvatarUrl } from '../../assets/hero-visuals';
 import { formatNumber } from '../../lib/format';
 import { ApiClientError, cdkApi, vipApi } from '../../net/http';
+import { p10PlayerMallApi } from '../../net/p10-player-mall-api';
 import { questsApi } from '../../net/quests-mail-api';
+import type { MallLedgerResponse } from '@js/shared';
+import { MallVipLedgerTab } from './mall/MallVipLedgerTab';
 import { useAuthStore } from '../../stores/auth-store';
 import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
 import { usePlayerStore } from '../../stores/player-store';
@@ -47,6 +51,7 @@ const TABS: ReadonlyArray<{
   { key: 'audio-video', label: '音画', icon: SlidersHorizontal },
   { key: 'cdk', label: '兑换码', icon: Gift },
   { key: 'vip', label: '仙缘', icon: Crown },
+  { key: 'ledger', label: '交易明细', icon: ReceiptText },
 ];
 
 function createRequestId(): string {
@@ -218,9 +223,12 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
   } | null>(null);
   const [vipRefreshKey, setVipRefreshKey] = useState(0);
   const [vipClaimingKey, setVipClaimingKey] = useState<string | null>(null);
+  const [ledgerData, setLedgerData] = useState<MallLedgerResponse | null>(null);
+  const [ledgerLoading, setLedgerLoading] = useState(false);
 
   useEffect(() => {
     setVipState(null);
+    setLedgerData(null);
     setCdkError(null);
     setCdkResult(null);
     setCdkSubmitting(false);
@@ -272,6 +280,24 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
       cancelled = true;
     };
   }, [activeTab, scopeKey, player?.vipGrowth, player?.vipLevel, vipRefreshKey]);
+
+  useEffect(() => {
+    if (activeTab !== 'ledger' || !scopeKey) return;
+    let cancelled = false;
+    setLedgerLoading(true);
+    void p10PlayerMallApi
+      .ledger()
+      .then((res) => {
+        if (!cancelled) setLedgerData(res);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setLedgerLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, scopeKey]);
 
   const avatarUrl = getHeroAvatarUrl(resolveHeroVisualId('hero_main', heroGender));
   const displayName = player?.name ?? user?.username ?? '云城修士';
@@ -497,7 +523,7 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
       <div
         role="tablist"
         aria-label="角色中心栏目"
-        className="grid grid-cols-4 gap-1.5 border-b border-gold-300/15 px-4 py-2"
+        className="grid grid-cols-5 gap-1 border-b border-gold-300/15 px-3 py-2"
       >
         {TABS.map((tab) => {
           const Icon = tab.icon;
@@ -1009,6 +1035,12 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
                 ))}
               </ul>
             </section>
+          </div>
+        ) : null}
+
+        {activeTab === 'ledger' ? (
+          <div role="tabpanel" aria-label="交易明细" data-testid="player-hub-ledger-panel">
+            <MallVipLedgerTab ledger={ledgerData} loading={ledgerLoading} />
           </div>
         ) : null}
       </div>

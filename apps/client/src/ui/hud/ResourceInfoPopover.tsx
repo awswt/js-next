@@ -1,8 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Store, X } from 'lucide-react';
-import type { ResourceKey } from '@js/shared';
+import { Sparkles, Store, X } from 'lucide-react';
+import type { ResourceKey, Wp7WealthExchangeState } from '@js/shared';
 import { formatNumber } from '../../lib/format';
+import { wp7ShopApi } from '../../net/wp7-shop-api';
+import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { RESOURCE_GUIDE } from '../lib/resource-guide';
 import { RESOURCE_ICONS, RESOURCE_TONES } from '../lib/resource-visuals';
@@ -28,6 +30,54 @@ export function ResourceInfoPopover({
   const Icon = RESOURCE_ICONS[resourceKey];
   const tone = RESOURCE_TONES[resourceKey];
   const openModal = useUiStore((state) => state.openModal);
+  const pushToast = useUiStore((state) => state.pushToast);
+  const [wealth, setWealth] = useState<Wp7WealthExchangeState | null>(null);
+  const [wealthBusy, setWealthBusy] = useState(false);
+
+  useEffect(() => {
+    if (resourceKey !== 'copper') {
+      setWealth(null);
+      return;
+    }
+    let cancelled = false;
+    void wp7ShopApi
+      .wealthState()
+      .then((res) => {
+        if (!cancelled) setWealth(res);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [resourceKey]);
+
+  const handleQuickWealth = async () => {
+    if (wealthBusy) return;
+    setWealthBusy(true);
+    try {
+      const res = await wp7ShopApi.wealthExchange();
+      setWealth((prev) =>
+        prev
+          ? {
+              ...prev,
+              used: res.attempt,
+              remaining: Math.max(0, res.dailyLimit - res.attempt),
+              wallet: res.wallet,
+            }
+          : prev,
+      );
+      void usePlayerStore.getState().fetchState({ silent: true });
+      pushToast({
+        tone: 'reward',
+        title: res.crit ? '招财暴击！' : '招财成功',
+        message: `获得 ${formatNumber(res.copperGained)} 铜钱`,
+      });
+    } catch {
+      // http 层统一提示
+    } finally {
+      setWealthBusy(false);
+    }
+  };
 
   const displayValue = syncing
     ? '同步中…'
@@ -52,9 +102,10 @@ export function ResourceInfoPopover({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -4, scale: 0.98 }}
       transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-      className="game-panel thin-scroll pointer-events-auto absolute right-0 top-[calc(100%_+_6px)] z-50 max-h-[calc(100dvh_-_64px)] w-[min(316px,calc(100vw_-_24px))] overflow-y-auto rounded-xl p-3 shadow-2xl"
+      className="game-panel pointer-events-auto absolute right-0 top-[calc(100%_+_6px)] z-50 flex max-h-[calc(100dvh_-_56px)] w-[min(316px,calc(100vw_-_24px))] flex-col overflow-hidden rounded-xl shadow-2xl"
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-2 pt-2.5">
+        <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-lg border border-gold-300/30 bg-ink-950/60">
             <Icon size={16} strokeWidth={2.2} className={tone} aria-hidden="true" />
@@ -114,6 +165,25 @@ export function ResourceInfoPopover({
           </div>
         </div>
       ) : null}
+      </div>
+
+      <div className="shrink-0 space-y-1.5 border-t border-gold-300/20 bg-ink-950/72 px-3 py-2">
+      {resourceKey === 'copper' ? (
+        <button
+          type="button"
+          disabled={wealthBusy || (wealth !== null && wealth.used >= wealth.dailyLimit)}
+          onClick={() => void handleQuickWealth()}
+          data-testid="resource-quick-wealth"
+          className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-gold-200/75 bg-gold-300/22 px-3 text-[12px] font-bold text-gold-100 transition-colors hover:bg-gold-300/32 disabled:opacity-45 ${FOCUS_RING}`}
+        >
+          <Sparkles size={14} aria-hidden="true" />
+          {wealthBusy
+            ? '招财中…'
+            : wealth
+              ? `快捷招财（${wealth.goldCost} 元宝 · 今日 ${wealth.used}/${wealth.dailyLimit}）`
+              : '快捷招财（元宝换铜钱）'}
+        </button>
+      ) : null}
 
       <button
         type="button"
@@ -121,15 +191,16 @@ export function ResourceInfoPopover({
           onClose();
           openModal({
             type: 'shop',
-            initialTab: resourceKey === 'copper' || resourceKey === 'gold' ? 'workshop' : 'market',
+            initialTab: resourceKey === 'copper' || resourceKey === 'gold' ? 'vault' : 'market',
           });
         }}
         data-testid="resource-shop-shortcut"
-        className={`mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-gold-300/40 bg-gold-400/12 px-3 text-[12px] font-bold text-gold-200 transition-colors hover:bg-gold-400/20 active:scale-[0.99] ${FOCUS_RING}`}
+        className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-gold-300/40 bg-gold-400/12 px-3 text-[12px] font-bold text-gold-200 transition-colors hover:bg-gold-400/20 active:scale-[0.99] ${FOCUS_RING}`}
       >
         <Store size={14} aria-hidden="true" />
-        {resourceKey === 'copper' || resourceKey === 'gold' ? '前往坊市 · 招财 / 兑换' : '前往坊市'}
+        前往万宝天阁
       </button>
+      </div>
     </motion.div>
   );
 }

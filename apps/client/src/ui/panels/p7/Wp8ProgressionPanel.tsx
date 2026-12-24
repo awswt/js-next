@@ -19,7 +19,7 @@ import type {
 import { wp8ProgressionApi } from '../../../net/wp8-progression-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
-import { SealButton, StatLine } from '../../kit';
+import { QuantityStepper, SealButton, SelectMenu, StatLine } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
 
 type Wp8View =
@@ -846,18 +846,16 @@ export function Wp8ProgressionPanel() {
                   </h4>
                   <p className="text-[12px] text-mist-300">每棵树 50 节点，点亮消耗技能点并实时进入战斗属性。</p>
                 </div>
-                <select
-                  aria-label="选择神将星树"
+                <SelectMenu
+                  ariaLabel="选择神将星树"
                   value={currentTree?.id ?? ''}
-                  onChange={(event) => setSelectedTreeId(event.target.value)}
-                  className="min-h-[44px] rounded-xl border border-gold-300/25 bg-ink-950/75 px-3 text-[13px] text-mist-100"
-                >
-                  {state.divineGeneral.trees.map((tree) => (
-                    <option key={tree.id} value={tree.id}>
-                      {tree.name}（{tree.startId}–{tree.maxId}）
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedTreeId}
+                  className="min-w-[210px]"
+                  options={state.divineGeneral.trees.map((tree) => ({
+                    value: tree.id,
+                    label: `${tree.name}（${tree.startId}–${tree.maxId}）`,
+                  }))}
+                />
               </div>
               {currentTree ? (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
@@ -1026,22 +1024,38 @@ export function Wp8ProgressionPanel() {
                   </button>
                 </div>
               </div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                <input
-                  aria-label="注入经验武将 ID"
-                  value={injectGeneralId}
-                  onChange={(event) => setInjectGeneralId(event.target.value)}
-                  placeholder="武将 ID，例如 77"
-                  className={NUMBER_INPUT}
-                />
-                <input
-                  aria-label="注入经验数量"
-                  value={injectExp}
-                  onChange={(event) => setInjectExp(event.target.value)}
-                  inputMode="numeric"
-                  placeholder="经验数量"
-                  className={NUMBER_INPUT}
-                />
+              <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(180px,1fr)_minmax(240px,1.4fr)_auto] sm:items-end">
+                <div className="space-y-1">
+                  <span className="block text-[12px] text-mist-300">选择目标武将</span>
+                  <SelectMenu
+                    ariaLabel="注入经验武将"
+                    value={injectGeneralId}
+                    onChange={setInjectGeneralId}
+                    placeholder="选择将星录武将"
+                    options={Array.from(
+                      new Set([
+                        injectGeneralId.trim() || '77',
+                        ...state.generalUpgrades.records.map((r) => r.generalId),
+                        ...(upgradePage?.rows ?? []).map((r) => String(r.generalId)),
+                      ]),
+                    ).map((id) => ({
+                      value: id,
+                      label: `武将 #${id}`,
+                    }))}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <span className="block text-[12px] text-mist-300">注入经验数量</span>
+                  <QuantityStepper
+                    ariaLabel="注入经验数量"
+                    value={Math.max(100, Number(injectExp) || 100)}
+                    min={100}
+                    max={5000}
+                    step={100}
+                    tone="stage"
+                    onChange={(next) => setInjectExp(String(next))}
+                  />
+                </div>
                 <SealButton
                   variant="secondary"
                   loading={busy === 'record-inject'}
@@ -1064,42 +1078,32 @@ export function Wp8ProgressionPanel() {
                   注入经验
                 </SealButton>
               </div>
-              <div className="mt-2 max-h-[210px] overflow-y-auto rounded-xl border border-gold-300/15">
-                <table className="w-full border-collapse text-left text-[12px]">
-                  <thead className="sticky top-0 bg-ink-950/95 text-gold-200">
-                    <tr>
-                      <th className="px-2 py-2">武将</th>
-                      <th className="px-2 py-2">等级</th>
-                      <th className="px-2 py-2">经验</th>
-                      <th className="px-2 py-2">单将/全队词条</th>
-                      <th className="px-2 py-2">升级成本</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {state.generalUpgrades.records.map((record) => (
-                      <tr key={record.generalId} className="border-t border-gold-300/10">
-                        <td className="px-2 py-2 text-mist-100">{record.generalId}</td>
-                        <td className="px-2 py-2 tabular-nums">
-                          Lv.{record.level}/{record.maxLevel}
-                        </td>
-                        <td className="px-2 py-2 tabular-nums">
-                          {record.exp}/{record.nextExp ?? 'MAX'}
-                        </td>
-                        <td className="px-2 py-2 text-mist-300">
-                          {record.bonuses.slice(0, 2).map((bonus) => `${bonus.scope}:${bonus.stat}+${bonus.value}`).join(' / ') || '—'}
-                        </td>
-                        <td className="px-2 py-2 tabular-nums">{record.nextCost ?? '—'}</td>
-                      </tr>
-                    ))}
-                    {state.generalUpgrades.records.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="px-2 py-3 text-center text-mist-300">
-                          尚未注入任何将星录武将，可从下方配置分页选择后注入。
-                        </td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                </table>
+              <div className="thin-scroll mt-2 grid max-h-[220px] gap-2 overflow-y-auto sm:grid-cols-2">
+                {state.generalUpgrades.records.map((record) => (
+                  <article
+                    key={record.generalId}
+                    className="rounded-xl border border-gold-300/18 bg-ink-950/45 px-3 py-2 text-[12px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-semibold text-gold-100">{record.generalId}</span>
+                      <span className="shrink-0 tabular-nums text-mist-200">
+                        Lv.{record.level}/{record.maxLevel}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2 tabular-nums text-mist-300">
+                      <span>经验 {record.exp}/{record.nextExp ?? 'MAX'}</span>
+                      <span>消耗 {record.nextCost ?? '—'}</span>
+                    </div>
+                    <div className="mt-1 truncate text-mist-400">
+                      {record.bonuses.slice(0, 2).map((bonus) => `${bonus.scope}:${bonus.stat}+${bonus.value}`).join(' / ') || '暂无附加词条'}
+                    </div>
+                  </article>
+                ))}
+                {state.generalUpgrades.records.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-gold-300/20 px-3 py-4 text-center text-[12px] text-mist-300 sm:col-span-2">
+                    尚未注入任何将星录武将，可从下方名册选择后注入。
+                  </div>
+                ) : null}
               </div>
             </section>
 
