@@ -633,6 +633,16 @@ export function ShopPanel({ initialTab = 'market', onClose }: ShopPanelProps) {
         <div className="flex min-w-0 items-center gap-2">
           <Sparkles size={16} className="shrink-0 text-[#e8c982]" aria-hidden="true" />
           <h2 className="truncate font-display text-[15px] font-bold tracking-wider text-[#f3dfae]">坊市 · 资源工坊</h2>
+          <button
+            type="button"
+            onClick={() => {
+              handleClose();
+              useUiStore.getState().openModal({ type: 'player-mall' });
+            }}
+            className={`shrink-0 rounded border border-[rgba(236,217,173,0.34)] bg-[rgba(242,213,143,0.12)] px-2 py-1 text-[11px] font-semibold text-[#f7e5b6] hover:border-[#f2d58f] ${FOCUS_RING}`}
+          >
+            尊享商城
+          </button>
         </div>
         <nav aria-label="坊市分页" className="flex min-w-0 flex-1 items-stretch justify-end gap-0.5 overflow-x-auto">
           {TABS.map((item) => {

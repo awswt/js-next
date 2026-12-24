@@ -206,6 +206,14 @@ export function setActiveSchemaDialect(dialect: SchemaDialect): void {
     pgSchema.p97PlayerEventTierClaims,
   );
   p97GrouponPools = bind(sqliteSchema.p97GrouponPools, pgSchema.p97GrouponPools);
+  adminAuditLogs = bind(sqliteSchema.adminAuditLogs, pgSchema.adminAuditLogs);
+  systemAnnouncements = bind(sqliteSchema.systemAnnouncements, pgSchema.systemAnnouncements);
+  opsRuntimeConfigs = bind(sqliteSchema.opsRuntimeConfigs, pgSchema.opsRuntimeConfigs);
+  playerMallPurchases = bind(sqliteSchema.playerMallPurchases, pgSchema.playerMallPurchases);
+  playerPrivilegeCards = bind(sqliteSchema.playerPrivilegeCards, pgSchema.playerPrivilegeCards);
+  playerEggState = bind(sqliteSchema.playerEggState, pgSchema.playerEggState);
+  playerEggLogs = bind(sqliteSchema.playerEggLogs, pgSchema.playerEggLogs);
+  playerCrownApplications = bind(sqliteSchema.playerCrownApplications, pgSchema.playerCrownApplications);
 }
 
 /**
@@ -417,4 +425,36 @@ export let p97PlayerEventTierClaims: typeof sqliteSchema.p97PlayerEventTierClaim
 export let p97GrouponPools: typeof sqliteSchema.p97GrouponPools = bind(
   sqliteSchema.p97GrouponPools,
   pgSchema.p97GrouponPools,
+);
+export let adminAuditLogs: typeof sqliteSchema.adminAuditLogs = bind(
+  sqliteSchema.adminAuditLogs,
+  pgSchema.adminAuditLogs,
+);
+export let systemAnnouncements: typeof sqliteSchema.systemAnnouncements = bind(
+  sqliteSchema.systemAnnouncements,
+  pgSchema.systemAnnouncements,
+);
+export let opsRuntimeConfigs: typeof sqliteSchema.opsRuntimeConfigs = bind(
+  sqliteSchema.opsRuntimeConfigs,
+  pgSchema.opsRuntimeConfigs,
+);
+export let playerMallPurchases: typeof sqliteSchema.playerMallPurchases = bind(
+  sqliteSchema.playerMallPurchases,
+  pgSchema.playerMallPurchases,
+);
+export let playerPrivilegeCards: typeof sqliteSchema.playerPrivilegeCards = bind(
+  sqliteSchema.playerPrivilegeCards,
+  pgSchema.playerPrivilegeCards,
+);
+export let playerEggState: typeof sqliteSchema.playerEggState = bind(
+  sqliteSchema.playerEggState,
+  pgSchema.playerEggState,
+);
+export let playerEggLogs: typeof sqliteSchema.playerEggLogs = bind(
+  sqliteSchema.playerEggLogs,
+  pgSchema.playerEggLogs,
+);
+export let playerCrownApplications: typeof sqliteSchema.playerCrownApplications = bind(
+  sqliteSchema.playerCrownApplications,
+  pgSchema.playerCrownApplications,
 );

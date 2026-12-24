@@ -35,6 +35,8 @@ import { p97FestivalsRoutes } from './p97-festivals.js';
 import { p97LimitedShopRoutes } from './p97-limited-shops.js';
 import { p97MonetizationEventsRoutes } from './p97-monetization-events.js';
 import { p97PaymentRoutes } from './p97-payment.js';
+import { p10OpsAdminRoutes } from './p10-ops-admin.js';
+import { p10PlayerMallRoutes } from './p10-player-mall.js';
 import { resolveP97RuntimeDefaultWindows } from '../services/p97-runtime-event-windows.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
@@ -73,6 +75,8 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(wp15SocialRoutes);
   await app.register(wp14aGodListWorldRoutes);
   await app.register(adminApiRoutes);
+  await app.register(p10OpsAdminRoutes);
+  await app.register(p10PlayerMallRoutes);
   await app.register(shopRoutes);
   await app.register(wp12ContentRoutes);
 };

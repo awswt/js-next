@@ -1,24 +1,12 @@
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { HeroState, PlayerBackup } from '@js/shared';
-import { makePlayerState } from '../stories/fixtures/player';
+import type { HeroState } from '@js/shared';
 import { CampaignPanel } from '../ui/panels/CampaignPanel';
 import { FormationPanel } from '../ui/panels/FormationPanel';
-import { GmConsolePanel } from '../ui/panels/GmConsolePanel';
 import { buildInitialDraft, slotLabel } from '../ui/panels/formation/formation-utils';
 import { FormationGrid } from '../ui/panels/formation/FormationGrid';
 import { FormationRoster } from '../ui/panels/formation/FormationRoster';
-import { BackupPreviewCard } from '../ui/panels/gm/BackupPreviewCard';
-import { GmAccountCards } from '../ui/panels/gm/GmAccountCards';
-import { backupSummaryLine, formatCount, rowText } from '../ui/panels/gm/gm-utils';
-
-const SAMPLE_PLAYER = makePlayerState({
-  name: '青云掌门',
-  level: 12,
-  copper: 12000,
-  gold: 888,
-}).player;
 
 const SAMPLE_HERO: HeroState = {
   id: 'h-main',
@@ -51,60 +39,6 @@ const SAMPLE_HERO: HeroState = {
 };
 
 describe('拆分后大面板组件导出、子模块与工具函数回归', () => {
-  it('GmConsolePanel 与 gm 子模块渲染与纯函数正常', () => {
-    const shellHtml = renderToStaticMarkup(createElement(GmConsolePanel));
-    expect(shellHtml).toContain('data-testid="phase6-panel"');
-    expect(shellHtml).toContain('天机阁 · 调试与存档');
-
-    const accountHtml = renderToStaticMarkup(
-      createElement(GmAccountCards, { player: SAMPLE_PLAYER }),
-    );
-    expect(accountHtml).toContain('青云掌门');
-    expect(accountHtml).toContain('Lv.12');
-    expect(accountHtml).toContain('12,000');
-
-    const backup: PlayerBackup = {
-      schemaVersion: 1,
-      exportedAt: 1_700_000_000_000,
-      playerId: 'p-1',
-      tables: {
-        players: [{ id: 'p-1', name: '青云掌门', level: 12, copper: 12000, gold: 888 }],
-        buildings: [],
-        heroes: [],
-        formations: [],
-        inventory: [],
-        campaign: [],
-        events: [],
-        techSpirit: [],
-        fragments: [],
-        equipment: [],
-        amulets: [],
-        welfare: [],
-        maze: [],
-        yabiao: [],
-        arenaClaims: [],
-      },
-    };
-    const previewHtml = renderToStaticMarkup(
-      createElement(BackupPreviewCard, {
-        fileName: 'backup.json',
-        preview: backup,
-        authPlayerId: 'p-1',
-        confirmed: false,
-        busy: null,
-        importBusy: false,
-        onConfirmChange: () => undefined,
-        onImport: () => undefined,
-        onCancel: () => undefined,
-      }),
-    );
-    expect(previewHtml).toContain('data-testid="backup-preview"');
-    expect(previewHtml).toContain('data-testid="backup-import-submit"');
-    expect(formatCount(12000)).toBe('12,000');
-    expect(rowText(backup.tables.players[0], 'name')).toBe('青云掌门');
-    expect(backupSummaryLine(backup)).toContain('建筑 0 · 武将 0');
-  });
-
   it('FormationPanel 与 formation 子模块九宫格及列表正常', () => {
     const rootHtml = renderToStaticMarkup(
       createElement(FormationPanel, { onClose: () => undefined }),

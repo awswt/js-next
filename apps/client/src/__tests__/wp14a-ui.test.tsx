@@ -32,9 +32,9 @@ describe('WP14A 客户端面板与入口', () => {
 
   it('HUD 玩法抽屉按等级渐进开放封神榜/世界/完整押镖入口，且不改变既有 MORE_MENU 契约', () => {
     const lowLevelHtml = renderToStaticMarkup(
-      <GameplayMenuDock open playerLevel={20} showDevGm={false} />,
+      <GameplayMenuDock open playerLevel={20} />,
     );
-    expect(MORE_MENU).toHaveLength(11);
+    expect(MORE_MENU).toHaveLength(10);
     expect(WP14A_DRAWER_ENTRIES.map((entry) => entry.modal)).toEqual([
       'god-list',
       'world-map',
@@ -48,7 +48,7 @@ describe('WP14A 客户端面板与入口', () => {
 
     // Lv.55 终局全量解锁后，WP14A 独立分组与三个入口全部呈现
     const endgameHtml = renderToStaticMarkup(
-      <GameplayMenuDock open playerLevel={55} showDevGm={false} />,
+      <GameplayMenuDock open playerLevel={55} />,
     );
     expect(endgameHtml).toContain('data-testid="gameplay-group-wp14a"');
     expect(endgameHtml).toContain('data-testid="more-entry-god-list"');

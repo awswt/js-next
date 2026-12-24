@@ -6,7 +6,7 @@
 
 ## 当前总览
 
-> **状态更新（2026-12-19 14:39）**：Phase 0–6 代码与审计已全量签收提交；Git LFS（`f78cf98`）、全量 395 将 2D 资产与 165 名将规范重绘（`f0293ab`、`fe5a830`）、以及全量 395 将 3D 15 骨模型/动画、24 份 Pro VFX 与 75 章 450 关主线/秘境试炼（`0b1e07d`）均已完成本地提交与 MuMu 实机验证；当前聚焦 Phase 6.5 Release APK 与 Docker 终验收口。
+> **状态更新（2026-12-24）**：Phase 0–9.7 已完成；Phase 10（TS 单体路线收口，见 [`P10-TS-CONSOLIDATION-AND-OPS-PLAN.md`](./P10-TS-CONSOLIDATION-AND-OPS-PLAN.md)）已完成 WP23–WP26、WP30 代码落地与全链路验收（含真实 PostgreSQL 16 迁移与 4/4 集成测试、Release APK 构建安装与 MuMu 12 冷启动零 FATAL、`640×360` 横屏玩家商城六页签零溢出验收），当前仅余 WP29（旧分支/外部原型目录清理与发版 Tag）待项目负责人拍板。
 
 - [x] **Phase 0：前期规划、混合开发契约与 Skills 体系**（已完成 — 2026-12-15）
 - [x] **Phase 1：Monorepo 脚手架 & 原版 APK/资产/数据表提取**（已完成 — 2026-12-16，提交 `0763800`，Gemini 审计通过）

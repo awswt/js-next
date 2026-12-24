@@ -34,6 +34,9 @@ const PveTowersPanel = lazy(() =>
   import('../panels/p7/PveTowersPanel').then((m) => ({ default: m.PveTowersPanel })),
 );
 const ShopPanel = lazy(() => import('../panels/ShopPanel').then((m) => ({ default: m.ShopPanel })));
+const PlayerMallPanel = lazy(() =>
+  import('../panels/mall/PlayerMallPanel').then((m) => ({ default: m.PlayerMallPanel })),
+);
 const Wp12ContentPanel = lazy(() =>
   import('../panels/wp12/Wp12ContentPanel').then((m) => ({ default: m.Wp12ContentPanel })),
 );
@@ -46,7 +49,6 @@ const Wp14aWorldMapPanel = lazy(() =>
 const Wp14aConvoyPanel = lazy(() =>
   import('../panels/wp14a/ConvoyPanel').then((m) => ({ default: m.ConvoyPanel })),
 );
-const GmConsolePanel = lazy(() => import('../panels/GmConsolePanel').then((m) => ({ default: m.GmConsolePanel })));
 const PlayerHubPanel = lazy(() => import('../panels/PlayerHubPanel').then((m) => ({ default: m.PlayerHubPanel })));
 const Wp9HubPanel = lazy(() => import('../panels/wp9/Wp9HubPanel').then((m) => ({ default: m.Wp9HubPanel })));
 const Wp15ParityPanel = lazy(() =>
@@ -102,6 +104,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   'wp10-equipment': 'h-[88dvh] max-h-[560px] max-w-[860px]',
   'p7-pve-towers': 'h-[88dvh] max-h-[540px] max-w-[820px]',
   shop: 'h-[88dvh] max-h-[540px] max-w-[820px]',
+  'player-mall': 'h-full max-w-none',
   'wp9-hub': 'max-w-[860px]',
   wp12: 'h-[88vh] max-h-[560px] max-w-[900px]',
   'wp15-social': 'h-[88vh] max-h-[560px] max-w-[920px]',
@@ -109,7 +112,6 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   'god-list': 'max-w-none',
   'world-map': 'max-w-none',
   convoy: 'max-w-none',
-  gm: 'h-[86dvh] max-h-[500px] max-w-[760px]',
   mail: 'h-[86dvh] max-h-[520px] max-w-[760px]',
 };
 
@@ -123,6 +125,7 @@ const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'wp10-equipment',
   'p7-pve-towers',
   'shop',
+  'player-mall',
   'wp12',
   'wp15-social',
   'wp13',
@@ -186,6 +189,8 @@ function getModalLabel(entry: ModalEntry): string {
       return '飞书信箱';
     case 'shop':
       return '坊市 · 资源工坊';
+    case 'player-mall':
+      return '尊享商城';
     case 'wp9-hub':
       return '府邸养成';
     case 'wp12':
@@ -200,8 +205,6 @@ function getModalLabel(entry: ModalEntry): string {
       return '世界 · 16 城与资源点';
     case 'convoy':
       return '镖局 · 完整押运';
-    case 'gm':
-      return '天机阁 · 调试与存档';
   }
 }
 
@@ -290,10 +293,10 @@ function renderModalContent(entry: ModalEntry) {
       return <Wp14aWorldMapPanel />;
     case 'convoy':
       return <Wp14aConvoyPanel />;
-    case 'gm':
-      return <GmConsolePanel />;
     case 'shop':
       return <ShopPanel initialTab={entry.initialTab} />;
+    case 'player-mall':
+      return <PlayerMallPanel initialTab={entry.initialTab} />;
   }
 }
 

@@ -15,6 +15,7 @@ import { createRepositories } from '../db/repositories.js';
 import { getAuth, issueAuthResponse, requireAuth } from '../lib/auth.js';
 import { AppError, appError, parseInput } from '../lib/errors.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
+import { evaluateUserBan } from '../services/admin-audit.js';
 
 interface RateBucket {
   count: number;
@@ -134,6 +135,15 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     if (!passwordOk) throw appError('INVALID_CREDENTIALS', '用户名或密码错误');
 
     const now = ctx.now();
+    const ban = evaluateUserBan(user, now);
+    if (ban.banned) {
+      throw appError('ACCOUNT_BANNED', ban.banReason ?? '账号已被封禁', {
+        permanent: ban.permanent,
+        bannedUntil: ban.bannedUntil,
+        banReason: ban.banReason,
+      });
+    }
+
     const playerId = await ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
       const player = await repos.players.findByUserId(user.id);

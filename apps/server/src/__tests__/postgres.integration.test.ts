@@ -79,10 +79,19 @@ describe.skipIf(!enabled)('PostgreSQL + Redis 实连（需要 TEST_DATABASE_URL�
           'player_fund_state',
           'player_limited_shop_purchases',
           'player_recharge_ledger',
+          // P10 WP25 + WP30 新增 8 张表
+          'admin_audit_logs',
+          'system_announcements',
+          'ops_runtime_configs',
+          'player_mall_purchases',
+          'player_privilege_cards',
+          'player_egg_state',
+          'player_egg_logs',
+          'player_crown_applications',
         ]),
       );
-      // 截至 P9.7（0018）业务表合计 147 张（含懒建表与 P9.6 onboarding 表）
-      expect(names.length).toBeGreaterThanOrEqual(147);
+      // 截至 P10（0020）业务表合计 >= 155 张
+      expect(names.length).toBeGreaterThanOrEqual(155);
 
       // 关键列类型：PG 侧必须是 bigint / boolean / serial，而不是 SQLite 声明
       const cols = await pool.query<{ table_name: string; column_name: string; data_type: string; is_nullable: string }>(

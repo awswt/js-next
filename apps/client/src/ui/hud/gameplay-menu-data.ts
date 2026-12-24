@@ -9,7 +9,6 @@ import {
   Swords,
   UsersRound,
   Wifi,
-  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import { GAMEPLAY_UNLOCKS } from '@js/shared';
@@ -25,8 +24,7 @@ export type GameplayModalType =
   | 'adventure'
   | 'arena'
   | 'pvp'
-  | 'social'
-  | 'gm';
+  | 'social';
 
 export interface MoreMenuEntry {
   modal: GameplayModalType;
@@ -156,16 +154,6 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     iconAsset: '/assets/ui/gameplay/social.webp',
     tone: 'gold',
   },
-  {
-    modal: 'gm',
-    title: '天机阁',
-    shortTitle: '天机',
-    description: '存档管理 · 调试工具',
-    unlockLevel: 1,
-    fallbackIcon: Wrench,
-    icon: Wrench,
-    tone: 'gold',
-  },
 ];
 
 export type GameplayDrawerGroupKey = 'experience' | 'competition' | 'social';
@@ -180,8 +168,6 @@ export interface GameplayDrawerGroup {
 
 const DRAWER_ENTRY_BY_MODAL = new Map(MORE_MENU.map((entry) => [entry.modal, entry]));
 
-export const GM_MENU_ENTRY: MoreMenuEntry = DRAWER_ENTRY_BY_MODAL.get('gm')!;
-
 function pickDrawerEntries(modals: readonly GameplayModalType[]): readonly MoreMenuEntry[] {
   return modals.flatMap((modal) => {
     const entry = DRAWER_ENTRY_BY_MODAL.get(modal);
@@ -191,7 +177,7 @@ function pickDrawerEntries(modals: readonly GameplayModalType[]): readonly MoreM
 
 /**
  * 右侧「仙城玩法」玩家分组（7 个核心玩法入口）。
- * 注意：天机阁（gm）已从玩家分组移除，仅在 DEV 模式下作为独立调试入口显示。
+ * 运营与 GM 能力统一收口至服务端 /admin 控制台，不再在客户端内嵌天机阁调试入口。
  */
 export const GAMEPLAY_DRAWER_GROUPS: readonly GameplayDrawerGroup[] = [
   {

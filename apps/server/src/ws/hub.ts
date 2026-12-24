@@ -16,7 +16,9 @@ import {
 } from '@js/shared';
 import type { AppContext, AuthContext } from '../context.js';
 import { authenticateToken, extractBearerToken } from '../lib/auth.js';
+import { appError } from '../lib/errors.js';
 import { createRepositories } from '../db/repositories.js';
+import { evaluateUserBan } from '../services/admin-audit.js';
 import { appendChatMessage } from '../services/social.js';
 import { createPvpManager, type PvpManager } from './pvp.js';
 
@@ -48,6 +50,10 @@ export interface WsHub {
   broadcast(channel: WsChannel, event: string, payload: unknown): number;
   /** 在线连接数（观测/测试用）。 */
   connectionCount(): number;
+  /** 返回当前所有在线玩家 ID（去重）。 */
+  onlinePlayerIds(): string[];
+  /** 强制踢下线指定玩家的所有 WS 连接，返回实际断开连接数。 */
+  kickPlayer(playerId: string, reason: string, code?: string): number;
   /** 判断指定玩家当前是否处于实时 PvP 房间/对局中。 */
   isPlayerInPvpBattle(playerId: string): boolean;
   /** 关闭全部连接并清理心跳定时器（应用关闭时调用）。 */
@@ -250,8 +256,20 @@ export function createWsHub(options: WsHubOptions = {}): WsHub {
         {
           websocket: true,
           preValidation: async (request) => {
-            // 校验失败会抛出 AppError，由全局错误处理器返回 401 JSON，连接不会升级。
-            request.auth = authenticateToken(ctx, extractWsToken(request));
+            // 校验失败会抛出 AppError，由全局错误处理器返回 401/403 JSON，连接不会升级。
+            const auth = authenticateToken(ctx, extractWsToken(request));
+            const user = await createRepositories(ctx.db.db).users.findById(auth.userId);
+            if (user) {
+              const ban = evaluateUserBan(user, ctx.now());
+              if (ban.banned) {
+                throw appError('ACCOUNT_BANNED', ban.banReason ?? '账号已被封禁', {
+                  permanent: ban.permanent,
+                  bannedUntil: ban.bannedUntil,
+                  banReason: ban.banReason,
+                });
+              }
+            }
+            request.auth = auth;
           },
         },
         (socket, request) => {
@@ -351,6 +369,28 @@ export function createWsHub(options: WsHubOptions = {}): WsHub {
 
     connectionCount(): number {
       return clients.size;
+    },
+
+    onlinePlayerIds(): string[] {
+      const ids = new Set<string>();
+      for (const entry of clients) ids.add(entry.auth.playerId);
+      return [...ids];
+    },
+
+    kickPlayer(playerId: string, reason: string, code = 'ACCOUNT_BANNED'): number {
+      const targets = [...clients].filter((entry) => entry.auth.playerId === playerId);
+      let kicked = 0;
+      for (const entry of targets) {
+        sendError(entry, code, reason);
+        cleanup(entry);
+        try {
+          entry.socket.close(4403, 'kicked');
+        } catch {
+          // 忽略已断开连接
+        }
+        kicked += 1;
+      }
+      return kicked;
     },
 
     isPlayerInPvpBattle(playerId: string): boolean {

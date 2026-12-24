@@ -4,6 +4,8 @@
 import type { FastifyRequest } from 'fastify';
 import type { AuthResponse, AuthUser } from '@js/shared';
 import type { AppContext, AuthContext } from '../context.js';
+import { createRepositories } from '../db/repositories.js';
+import { evaluateUserBan } from '../services/admin-audit.js';
 import { appError } from './errors.js';
 import { signJwt, verifyJwt } from './jwt.js';
 
@@ -29,11 +31,25 @@ export function getAuth(request: FastifyRequest): AuthContext {
   return request.auth;
 }
 
-/** Fastify preHandler：从 Authorization: Bearer <JWT> 提取并校验身份。 */
-export function requireAuth(ctx: Pick<AppContext, 'jwtSecret' | 'now'>) {
+/** Fastify preHandler：从 Authorization: Bearer <JWT> 提取、校验身份并拦截封禁账号。 */
+export function requireAuth(ctx: Pick<AppContext, 'jwtSecret' | 'now'> & Partial<Pick<AppContext, 'db'>>) {
   return async (request: FastifyRequest): Promise<void> => {
     const token = extractBearerToken(request.headers.authorization);
-    request.auth = authenticateToken(ctx, token);
+    const auth = authenticateToken(ctx, token);
+    if (ctx.db) {
+      const user = await createRepositories(ctx.db.db).users.findById(auth.userId);
+      if (user) {
+        const ban = evaluateUserBan(user, ctx.now());
+        if (ban.banned) {
+          throw appError('ACCOUNT_BANNED', ban.banReason ?? '账号已被封禁', {
+            permanent: ban.permanent,
+            bannedUntil: ban.bannedUntil,
+            banReason: ban.banReason,
+          });
+        }
+      }
+    }
+    request.auth = auth;
   };
 }
 

@@ -3,6 +3,7 @@
  */
 import type { LoadedTables } from './config/table-loader.js';
 import type { DatabaseHandle } from './db/client.js';
+import type { AdminActor } from './lib/admin-auth.js';
 import type { RedisHandle } from './lib/redis.js';
 import type { VipConfigStore } from './services/vip-config.js';
 import type { WsHub } from './ws/hub.js';
@@ -48,6 +49,7 @@ export interface AppContext {
 declare module 'fastify' {
   interface FastifyRequest {
     auth: AuthContext | null;
+    adminActor?: AdminActor | null;
   }
   interface FastifyInstance {
     context: AppContext;

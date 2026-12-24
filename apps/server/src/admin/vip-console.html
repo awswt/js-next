@@ -2,898 +2,754 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>将神 · VIP 配置与物品发放后台（独立控制台）</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>JS-Next · 统一 GM 运营控制台</title>
   <style>
     :root {
-      --bg: #0c101b;
-      --panel: #141a29;
-      --panel-2: #1b2336;
-      --border: rgba(236, 198, 120, 0.22);
-      --border-strong: rgba(236, 198, 120, 0.55);
-      --gold: #f0c975;
-      --gold-dim: #bfa05a;
-      --text: #e8edf7;
-      --muted: #93a0b8;
-      --jade: #4ade80;
-      --danger: #f87171;
-      --radius: 12px;
+      --bg: #0c1320;
+      --bg-panel: #131e30;
+      --bg-card: #18263d;
+      --border: rgba(236, 217, 173, 0.24);
+      --gold: #f2d58f;
+      --gold-dim: #c9a659;
+      --text: #f3edde;
+      --muted: #a6aec0;
+      --danger: #e26d63;
+      --ok: #6bd49c;
+      --warn: #f2b857;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-      background: radial-gradient(circle at top right, #1b2440 0%, var(--bg) 55%);
+      background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
+      font-size: 13px;
     }
     header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(12, 16, 27, 0.92);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border);
-      padding: 14px 24px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
+      padding: 10px 16px;
+      background: #0f192a;
+      border-bottom: 1px solid var(--border);
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 15px; color: var(--gold); letter-spacing: 0.04em; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(242, 184, 87, 0.2);
+      color: var(--warn);
+      border: 1px solid rgba(242, 184, 87, 0.45);
     }
-    .brand h1 {
-      margin: 0;
-      font-size: 18px;
-      color: var(--gold);
-      letter-spacing: 0.5px;
-    }
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      border: 1px solid var(--border);
-      color: var(--gold);
-      background: rgba(240, 201, 117, 0.1);
-    }
-    .auth-bar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .badge.prod { background: rgba(226, 109, 99, 0.25); color: #ffb9b3; border-color: var(--danger); }
+    .auth-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     input, select, textarea {
-      background: #0e1422;
-      border: 1px solid var(--border);
+      background: #0d1626;
       color: var(--text);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 13px;
-      outline: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-family: inherit;
     }
-    input:focus, select:focus, textarea:focus {
-      border-color: var(--border-strong);
-    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); }
     button {
       cursor: pointer;
-      border-radius: 8px;
       border: 1px solid var(--border);
-      background: var(--panel-2);
-      color: var(--text);
-      padding: 8px 14px;
-      font-size: 13px;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
       font-weight: 600;
-      transition: background 0.15s, border-color 0.15s;
+      background: var(--bg-card);
+      color: var(--text);
     }
-    button:hover { border-color: var(--border-strong); background: #232d45; }
-    button.primary {
-      background: linear-gradient(135deg, #d4a64a, #f0c975);
-      color: #111622;
-      border-color: transparent;
-    }
-    button.primary:hover { filter: brightness(1.06); }
-    button.danger {
-      border-color: rgba(248, 113, 113, 0.45);
-      color: var(--danger);
-      background: rgba(248, 113, 113, 0.08);
-    }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    main {
-      max-width: 1240px;
-      margin: 0 auto;
-      padding: 20px 24px 60px;
-    }
-    .tabs {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 18px;
-      flex-wrap: wrap;
-    }
-    .tab {
-      padding: 10px 18px;
-      border-radius: 10px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      color: var(--muted);
-    }
-    .tab.active {
-      background: rgba(240, 201, 117, 0.16);
-      border-color: var(--border-strong);
-      color: var(--gold);
-    }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px;
-      margin-bottom: 16px;
-    }
-    .card h2 {
-      margin: 0 0 12px;
-      font-size: 15px;
-      color: var(--gold);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .muted { color: var(--muted); font-size: 12px; }
-    .grid-thresholds {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-      gap: 10px;
-    }
-    .threshold-cell {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
+    button.primary { background: linear-gradient(180deg, #f7e5b6, #d9b56f); color: #2a1c06; border-color: transparent; }
+    button.danger { background: rgba(200, 65, 55, 0.25); color: #ffc1ba; border-color: rgba(226, 109, 99, 0.6); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .layout { display: grid; grid-template-columns: 180px 1fr; min-height: calc(100vh - 54px); }
+    nav {
+      background: #101a2b;
+      border-right: 1px solid var(--border);
+      padding: 10px 8px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 4px;
     }
-    .threshold-cell label { font-size: 12px; color: var(--gold); font-weight: 700; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-    th, td {
+    nav button {
       text-align: left;
-      padding: 8px 10px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-      vertical-align: middle;
+      background: transparent;
+      border-color: transparent;
+      color: var(--muted);
+      padding: 9px 10px;
     }
-    th { color: var(--muted); font-weight: 600; font-size: 12px; }
-    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .reward-row {
-      display: grid;
-      grid-template-columns: 160px 1fr 120px 76px;
-      gap: 8px;
-      align-items: center;
-      margin-bottom: 8px;
-      background: var(--panel-2);
-      padding: 8px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.06);
+    nav button.active {
+      background: rgba(242, 213, 143, 0.16);
+      border-color: var(--gold);
+      color: var(--gold);
     }
-    @media (max-width: 760px) {
-      .reward-row { grid-template-columns: 1fr; }
-    }
-    .item-picker {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
-    .item-picker input { width: 150px; flex-shrink: 0; }
-    .item-picker select { flex: 1; min-width: 160px; }
-    .toast {
-      position: fixed;
-      right: 20px;
-      bottom: 20px;
-      z-index: 50;
-      padding: 12px 16px;
-      border-radius: 10px;
-      background: #182238;
-      border: 1px solid var(--border-strong);
-      color: var(--text);
-      font-size: 13px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-      display: none;
-    }
-    .toast.ok { border-color: rgba(74, 222, 128, 0.65); color: var(--jade); }
-    .toast.err { border-color: rgba(248, 113, 113, 0.65); color: var(--danger); }
-    .hidden { display: none !important; }
-    .code-box {
-      background: #0a0f1a;
+    main { padding: 14px 16px; overflow-x: auto; }
+    .card {
+      background: var(--bg-panel);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 8px;
       padding: 12px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 13px;
-      white-space: pre-wrap;
-      color: var(--jade);
-      margin-top: 10px;
-    }
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
       margin-bottom: 12px;
     }
-    .field { display: flex; flex-direction: column; gap: 6px; }
-    .field label { font-size: 12px; color: var(--muted); }
-    .badge-on { color: var(--jade); font-weight: 600; }
-    .badge-off { color: var(--danger); font-weight: 600; }
+    .card h2 { margin: 0 0 10px; font-size: 14px; color: var(--gold); }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .kpi { background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
+    .kpi .label { font-size: 11px; color: var(--muted); }
+    .kpi .val { font-size: 20px; font-weight: 700; color: var(--gold); margin-top: 4px; font-variant-numeric: tabular-nums; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid rgba(236, 217, 173, 0.12); vertical-align: top; }
+    th { color: var(--gold-dim); font-weight: 600; white-space: nowrap; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .status { font-size: 12px; color: var(--ok); margin-left: 8px; }
+    .status.err { color: var(--danger); }
+    textarea.mono { width: 100%; min-height: 200px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .hint { color: var(--muted); font-size: 11px; }
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; }
+      nav { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      nav button { white-space: nowrap; }
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
-      <h1>将神 · VIP 与物品发放后台</h1>
-      <span class="pill">独立后台 · 不随客户端打包</span>
-      <span id="meta-counts" class="muted">加载中...</span>
+      <h1>JS-Next · 统一 GM 运营控制台</h1>
+      <span id="envBadge" class="badge">未连接</span>
+      <span id="toast" class="status"></span>
     </div>
     <div class="auth-bar">
-      <label class="muted" for="admin-key-input">后台密钥</label>
-      <input id="admin-key-input" type="password" value="" autocomplete="off" placeholder="输入管理密钥" style="width: 180px" />
-      <button id="btn-connect" class="primary" type="button">连接 / 刷新</button>
+      <input id="adminKeyInput" type="password" placeholder="输入 ADMIN_CONSOLE_KEY" style="width:210px" />
+      <button class="primary" id="btnConnect">连接后台</button>
+      <button id="btnClearKey">清除密钥</button>
     </div>
   </header>
 
-  <main>
-    <div class="tabs" role="tablist">
-      <button class="tab active" data-tab="vip" type="button">1. VIP 配置调控</button>
-      <button class="tab" data-tab="grant" type="button">2. 任意物品 / 资源直发</button>
-      <button class="tab" data-tab="cdk" type="button">3. CDK 兑换码生成与管理</button>
-    </div>
+  <div class="layout">
+    <nav id="sidebar">
+      <button data-tab="overview" class="active">1. 运营概览</button>
+      <button data-tab="players">2. 玩家与客服</button>
+      <button data-tab="vip">3. VIP 成长与权益</button>
+      <button data-tab="cdk">4. CDK 兑换码管理</button>
+      <button data-tab="mall">5. 商城礼包与砸金蛋</button>
+      <button data-tab="events">6. 活动窗口与开关</button>
+      <button data-tab="mail">7. 全服邮件与公告</button>
+      <button data-tab="audit">8. 审计日志</button>
+    </nav>
 
-    <!-- TAB 1: VIP CONFIG -->
-    <section id="tab-vip">
-      <div class="card">
-        <h2>
-          <span>VIP 0 ~ VIP 10 仙缘成长值阈值</span>
-          <span class="row-actions">
-            <button id="btn-vip-reset" type="button" class="danger">恢复默认配置</button>
-            <button id="btn-vip-save" type="button" class="primary">保存并立即生效</button>
-          </span>
-        </h2>
-        <p class="muted" style="margin-top: 0">
-          保存后立即更新服务端 <code>/api/v1/vip/me</code> 与后续成长值升级判定，并持久化到服务端 <code>data/vip-config.json</code>。
-        </p>
-        <div id="vip-thresholds-grid" class="grid-thresholds"></div>
-      </div>
-
-      <div class="card">
-        <h2>
-          <span>VIP 权益展示清单</span>
-          <button id="btn-add-benefit" type="button">+ 新增权益条目</button>
-        </h2>
-        <div style="overflow-x: auto">
+    <main>
+      <!-- 1. 概览 -->
+      <section id="tab-overview" class="tab-pane active">
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <h2 style="margin:0">实时运营大盘</h2>
+            <button id="btnRefreshOverview">刷新概览</button>
+          </div>
+          <div id="overviewKpis" class="kpis"></div>
+        </div>
+        <div class="card">
+          <h2>最近 10 条高危操作审计</h2>
           <table>
-            <thead>
-              <tr>
-                <th style="width: 140px">ID</th>
-                <th style="width: 180px">标题</th>
-                <th>描述</th>
-                <th style="width: 90px">需求 VIP</th>
-                <th style="width: 90px">仅预告</th>
-                <th style="width: 70px">操作</th>
-              </tr>
-            </thead>
-            <tbody id="vip-benefits-tbody"></tbody>
+            <thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>目标</th><th>摘要</th></tr></thead>
+            <tbody id="overviewAudits"></tbody>
           </table>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- TAB 2: GRANT ANY ITEM/RESOURCE -->
-    <section id="tab-grant" class="hidden">
-      <div class="card">
-        <h2><span>选择目标玩家</span></h2>
-        <div class="form-grid">
-          <div class="field">
-            <label for="grant-player-filter">搜索玩家（用户名 / 角色名 / ID）</label>
-            <input id="grant-player-filter" type="text" placeholder="输入关键字筛选..." />
+      <!-- 2. 玩家与客服 -->
+      <section id="tab-players" class="tab-pane">
+        <div class="card">
+          <h2>玩家检索与风控处置</h2>
+          <div class="row">
+            <input id="playerSearch" placeholder="按 playerId / 昵称 / 用户名检索" style="width:240px" />
+            <label><input type="checkbox" id="playerOnlineOnly" /> 仅看在线</label>
+            <label><input type="checkbox" id="playerBannedOnly" /> 仅看封禁</label>
+            <button class="primary" id="btnSearchPlayers">查询</button>
           </div>
-          <div class="field" style="grid-column: span 2">
-            <label for="grant-player-select">目标玩家</label>
-            <select id="grant-player-select"></select>
-          </div>
-        </div>
-        <div id="grant-player-summary" class="muted"></div>
-      </div>
-
-      <div class="card">
-        <h2>
-          <span>配置发放物品 / 资源（支持全量 708 物品与所有货币/成长值）</span>
-          <button id="btn-grant-add-row" type="button">+ 添加一项</button>
-        </h2>
-        <div id="grant-rewards-list"></div>
-
-        <div class="form-grid" style="margin-top: 14px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 14px">
-          <div class="field">
-            <label for="grant-set-vip-level">可选：直接设定 VIP 等级（留空不改）</label>
-            <input id="grant-set-vip-level" type="number" min="0" max="20" placeholder="例如 3" />
-          </div>
-          <div class="field">
-            <label for="grant-set-vip-growth">可选：直接设定仙缘成长值（留空不改）</label>
-            <input id="grant-set-vip-growth" type="number" min="0" max="10000000" placeholder="例如 600" />
-          </div>
-        </div>
-
-        <div class="row-actions" style="margin-top: 12px">
-          <button id="btn-grant-submit" type="button" class="primary">立即发放到玩家背包/账户</button>
-        </div>
-        <div id="grant-result-box" class="code-box hidden"></div>
-      </div>
-    </section>
-
-    <!-- TAB 3: CDK GENERATOR & MANAGER -->
-    <section id="tab-cdk" class="hidden">
-      <div class="card">
-        <h2>
-          <span>生成新 CDK 兑换码（可打包任意物品与 VIP 成长值）</span>
-          <button id="btn-cdk-add-row" type="button">+ 添加奖励项</button>
-        </h2>
-        <div class="form-grid">
-          <div class="field">
-            <label for="cdk-custom-code">自定义兑换码（留空则随机生成）</label>
-            <input id="cdk-custom-code" type="text" placeholder="例如 JS-VIP-2026" />
-          </div>
-          <div class="field">
-            <label for="cdk-count">随机生成数量（自定义码固定为 1）</label>
-            <input id="cdk-count" type="number" min="1" max="50" value="1" />
-          </div>
-          <div class="field">
-            <label for="cdk-batch-id">批次标识 (batchId)</label>
-            <input id="cdk-batch-id" type="text" value="ops_vip_gift" />
-          </div>
-          <div class="field">
-            <label for="cdk-max-redemptions">单码最大兑换次数</label>
-            <input id="cdk-max-redemptions" type="number" min="1" max="1000000" value="100" />
-          </div>
-        </div>
-
-        <div id="cdk-rewards-list"></div>
-
-        <div class="row-actions" style="margin-top: 12px">
-          <button id="btn-cdk-create" type="button" class="primary">生成兑换码</button>
-        </div>
-        <div id="cdk-generated-box" class="code-box hidden"></div>
-      </div>
-
-      <div class="card">
-        <h2><span>已有 CDK 列表（数据库仅存哈希与脱敏码）</span></h2>
-        <div style="overflow-x: auto">
           <table>
-            <thead>
-              <tr>
-                <th>脱敏码</th>
-                <th>批次</th>
-                <th>奖励内容</th>
-                <th>已兑 / 上限</th>
-                <th>状态</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody id="cdk-list-tbody"></tbody>
+            <thead><tr><th>玩家</th><th>用户名</th><th>Lv / VIP</th><th>金币 / 铜钱</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="playersTableBody"></tbody>
           </table>
         </div>
-      </div>
-    </section>
-  </main>
+        <div class="card">
+          <h2>定向发奖 / 调控 VIP</h2>
+          <div class="row">
+            <input id="grantPlayerId" placeholder="目标 playerId" style="width:220px" />
+            <select id="grantType">
+              <option value="GOLD">金币 GOLD</option>
+              <option value="COPPER">铜钱 COPPER</option>
+              <option value="SPIRIT">灵气 SPIRIT</option>
+              <option value="STAMINA">体力 STAMINA</option>
+              <option value="FRIENDSHIP">友情点 FRIENDSHIP</option>
+              <option value="VIP_GROWTH">仙缘成长 VIP_GROWTH</option>
+            </select>
+            <input id="grantAmount" type="number" min="1" value="100" style="width:100px" />
+            <button class="primary" id="btnGrant">确认发放</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>自助冠名审核队列</h2>
+          <button id="btnLoadCrowns" style="margin-bottom:8px">刷新队列</button>
+          <table>
+            <thead><tr><th>时间</th><th>玩家</th><th>申请冠名</th><th>说明</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="crownsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
 
-  <div id="toast" class="toast"></div>
+      <!-- 3. VIP 配置 -->
+      <section id="tab-vip" class="tab-pane">
+        <div class="card">
+          <h2>VIP 配置调控（成长阈值与权益）</h2>
+          <p class="hint">修改后保存将立即触发全服等级重算；建议先点击「试算影响人数」。</p>
+          <textarea id="vipConfigJson" class="mono"></textarea>
+          <div class="row" style="margin-top:8px">
+            <button id="btnLoadVip">重新加载</button>
+            <button id="btnPreviewVip">试算影响人数</button>
+            <button class="primary" id="btnSaveVip">保存并热生效</button>
+            <button class="danger" id="btnResetVip">恢复默认配置</button>
+          </div>
+          <div id="vipPreviewResult" class="hint"></div>
+        </div>
+      </section>
+
+      <!-- 4. CDK 管理 -->
+      <section id="tab-cdk" class="tab-pane">
+        <div class="card">
+          <h2>生成 CDK 兑换码批次（仅存 HMAC 哈希）</h2>
+          <div class="row">
+            <input id="cdkBatchId" value="ops_batch" placeholder="批次 ID" />
+            <input id="cdkCustomCode" placeholder="固定码（留空则批量随机）" style="width:180px" />
+            <input id="cdkCount" type="number" min="1" max="50" value="5" style="width:70px" />
+            <input id="cdkMaxRedeem" type="number" min="1" value="1" placeholder="单码上限" style="width:85px" />
+            <input id="cdkGold" type="number" min="0" value="100" placeholder="金币" style="width:85px" />
+            <input id="cdkVipGrowth" type="number" min="0" value="50" placeholder="成长值" style="width:85px" />
+            <button class="primary" id="btnCreateCdk">生成批次</button>
+            <button id="btnExportCdkCsv" disabled>导出本次 CSV</button>
+          </div>
+          <textarea id="cdkOutput" class="mono" style="min-height:90px" readonly placeholder="生成当次的明文兑换码仅在此显示一次，请及时导出"></textarea>
+        </div>
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <h2 style="margin:0">CDK 批次汇总</h2>
+            <button id="btnLoadCdkBatches">刷新批次</button>
+          </div>
+          <table>
+            <thead><tr><th>批次 ID</th><th>码数量</th><th>启用数</th><th>已核销 / 总额</th><th>操作</th></tr></thead>
+            <tbody id="cdkBatchesBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 5. 商城礼包与砸金蛋 -->
+      <section id="tab-mall" class="tab-pane">
+        <div class="card">
+          <h2>运营热配置编辑器（带乐观锁防并发覆盖）</h2>
+          <div class="row">
+            <select id="opsConfigKey">
+              <option value="mall_goods">mall_goods · 玩家商城礼包</option>
+              <option value="recharge_tiers">recharge_tiers · 充值档位与首充双倍</option>
+              <option value="privilege_cards">privilege_cards · 周卡/月卡特权</option>
+              <option value="egg_pool">egg_pool · 砸金蛋奖池与保底</option>
+              <option value="ops_feature_flags">ops_feature_flags · 全局功能开关</option>
+            </select>
+            <button id="btnLoadOpsConfig">读取配置</button>
+            <button class="primary" id="btnSaveOpsConfig">校验并保存</button>
+            <span id="opsConfigMeta" class="hint"></span>
+          </div>
+          <textarea id="opsConfigJson" class="mono" style="min-height:280px"></textarea>
+        </div>
+      </section>
+
+      <!-- 6. 活动窗口与开关 -->
+      <section id="tab-events" class="tab-pane">
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <h2 style="margin:0">活动排期与支付开关状态</h2>
+            <button id="btnLoadEvents">刷新活动窗口</button>
+          </div>
+          <div id="paymentStatusText" class="hint" style="margin-bottom:8px"></div>
+          <table>
+            <thead><tr><th>活动 Key</th><th>来源</th><th>状态</th><th>起止时间</th><th>操作</th></tr></thead>
+            <tbody id="eventsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 7. 全服邮件与公告 -->
+      <section id="tab-mail" class="tab-pane">
+        <div class="card">
+          <h2>发送全服 / 定向系统邮件</h2>
+          <div class="row">
+            <input id="mailTitle" placeholder="邮件标题" style="width:200px" />
+            <input id="mailMinLevel" type="number" min="1" placeholder="最低等级（留空=全服）" style="width:160px" />
+            <input id="mailTargetIds" placeholder="指定 playerId（逗号分隔，优先）" style="width:220px" />
+            <input id="mailGold" type="number" min="0" value="0" placeholder="附带金币" style="width:90px" />
+          </div>
+          <div class="row">
+            <textarea id="mailBody" placeholder="邮件正文" style="width:100%;min-height:70px"></textarea>
+          </div>
+          <button class="primary" id="btnSendMail">二次确认并发送</button>
+        </div>
+        <div class="card">
+          <h2>全服滚动公告管理</h2>
+          <div class="row">
+            <input id="annTitle" placeholder="公告标题" style="width:180px" />
+            <select id="annSeverity">
+              <option value="info">info · 普通</option>
+              <option value="warning">warning · 警示</option>
+              <option value="maintenance">maintenance · 维护</option>
+            </select>
+            <input id="annContent" placeholder="公告正文" style="flex:1;min-width:200px" />
+            <button class="primary" id="btnCreateAnn">发布公告</button>
+            <button id="btnLoadAnns">刷新列表</button>
+          </div>
+          <table>
+            <thead><tr><th>标题</th><th>级别</th><th>内容</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="annsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 8. 审计日志 -->
+      <section id="tab-audit" class="tab-pane">
+        <div class="card">
+          <div class="row">
+            <input id="auditAction" placeholder="动作关键词" />
+            <input id="auditActor" placeholder="操作人" />
+            <input id="auditTarget" placeholder="目标 ID" />
+            <button class="primary" id="btnLoadAudits">检索</button>
+            <button id="btnExportAuditCsv">导出 CSV</button>
+          </div>
+          <table>
+            <thead><tr><th>时间</th><th>操作人</th><th>IP</th><th>动作</th><th>目标</th><th>摘要</th></tr></thead>
+            <tbody id="auditsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
 
   <script>
-    const STORAGE_KEY = 'jiangshen.admin.key';
-    const REWARD_TYPES = [
-      { value: 'ITEM', label: '物品 (ITEM)' },
-      { value: 'GOLD', label: '金币 (GOLD)' },
-      { value: 'COPPER', label: '铜钱 (COPPER)' },
-      { value: 'SPIRIT', label: '灵气 (SPIRIT)' },
-      { value: 'STAMINA', label: '粮草 (STAMINA)' },
-      { value: 'FRIENDSHIP', label: '友情点 (FRIENDSHIP)' },
-      { value: 'VIP_GROWTH', label: '仙缘成长值 (VIP_GROWTH)' },
-      { value: 'PLAYER_EXP', label: '主角经验 (PLAYER_EXP)' },
-      { value: 'HERO_EXP', label: '武将经验 (HERO_EXP)' },
-    ];
+    (function () {
+      const SESSION_KEY = 'js_admin_console_key';
+      let lastGeneratedCdks = [];
+      let currentOpsVersion = 0;
 
-    const state = {
-      vipConfig: { thresholds: [], benefits: [] },
-      items: [],
-      itemsById: new Map(),
-      players: [],
-      recentCdks: [],
-      grantRows: [{ type: 'ITEM', itemId: '', amount: 1, filter: '' }],
-      cdkRows: [
-        { type: 'GOLD', itemId: '', amount: 200, filter: '' },
-        { type: 'VIP_GROWTH', itemId: '', amount: 100, filter: '' },
-      ],
-    };
-
-    const $ = (id) => document.getElementById(id);
-
-    function showToast(msg, kind = 'ok') {
-      const el = $('toast');
-      el.textContent = msg;
-      el.className = 'toast ' + kind;
-      el.style.display = 'block';
-      clearTimeout(el._timer);
-      el._timer = setTimeout(() => { el.style.display = 'none'; }, 3500);
-    }
-
-    function getAdminKey() {
-      return $('admin-key-input').value.trim();
-    }
-
-    async function api(path, options = {}) {
-      const res = await fetch('/api/v1' + path, {
-        ...options,
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Admin-Key': getAdminKey(),
-          ...(options.headers || {}),
-        },
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.message || ('请求失败: HTTP ' + res.status));
-      }
-      return data;
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    // Tabs
-    document.querySelectorAll('.tab').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        const target = btn.dataset.tab;
-        ['vip', 'grant', 'cdk'].forEach((name) => {
-          $('tab-' + name).classList.toggle('hidden', name !== target);
-        });
-      });
-    });
-
-    // Render VIP Config
-    function renderVipConfig() {
-      const grid = $('vip-thresholds-grid');
-      grid.innerHTML = state.vipConfig.thresholds
-        .map(
-          (val, idx) => `
-          <div class="threshold-cell">
-            <label for="vip-t-${idx}">VIP ${idx}</label>
-            <input id="vip-t-${idx}" type="number" min="0" value="${val}" ${idx === 0 ? 'disabled' : ''} data-vip-idx="${idx}" />
-          </div>`,
-        )
-        .join('');
-
-      grid.querySelectorAll('input[data-vip-idx]').forEach((input) => {
-        input.addEventListener('change', () => {
-          const idx = Number(input.dataset.vipIdx);
-          state.vipConfig.thresholds[idx] = Math.max(0, Math.floor(Number(input.value) || 0));
-        });
-      });
-
-      const tbody = $('vip-benefits-tbody');
-      tbody.innerHTML = state.vipConfig.benefits
-        .map(
-          (b, idx) => `
-          <tr>
-            <td><input type="text" value="${escapeHtml(b.id)}" data-b-idx="${idx}" data-b-field="id" style="width:100%" /></td>
-            <td><input type="text" value="${escapeHtml(b.title)}" data-b-idx="${idx}" data-b-field="title" style="width:100%" /></td>
-            <td><input type="text" value="${escapeHtml(b.desc)}" data-b-idx="${idx}" data-b-field="desc" style="width:100%" /></td>
-            <td><input type="number" min="0" max="20" value="${b.requiredLevel}" data-b-idx="${idx}" data-b-field="requiredLevel" style="width:76px" /></td>
-            <td><input type="checkbox" ${b.previewOnly ? 'checked' : ''} data-b-idx="${idx}" data-b-field="previewOnly" /></td>
-            <td><button type="button" class="danger" data-b-del="${idx}">删除</button></td>
-          </tr>`,
-        )
-        .join('');
-
-      tbody.querySelectorAll('[data-b-field]').forEach((el) => {
-        el.addEventListener('change', () => {
-          const idx = Number(el.dataset.bIdx);
-          const field = el.dataset.bField;
-          const item = state.vipConfig.benefits[idx];
-          if (!item) return;
-          if (field === 'previewOnly') item.previewOnly = el.checked;
-          else if (field === 'requiredLevel') item.requiredLevel = Math.max(0, Math.floor(Number(el.value) || 0));
-          else item[field] = el.value;
-        });
-      });
-
-      tbody.querySelectorAll('[data-b-del]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.vipConfig.benefits.splice(Number(btn.dataset.bDel), 1);
-          renderVipConfig();
-        });
-      });
-    }
-
-    // Render Players
-    function renderPlayers() {
-      const keyword = $('grant-player-filter').value.trim().toLowerCase();
-      const filtered = state.players.filter((p) => {
-        if (!keyword) return true;
-        return (
-          p.username.toLowerCase().includes(keyword) ||
-          p.name.toLowerCase().includes(keyword) ||
-          p.playerId.toLowerCase().includes(keyword)
-        );
-      });
-
-      const select = $('grant-player-select');
-      const prev = select.value;
-      select.innerHTML =
-        filtered.length === 0
-          ? '<option value="">（无匹配玩家）</option>'
-          : filtered
-              .map(
-                (p) =>
-                  `<option value="${escapeHtml(p.playerId)}">${escapeHtml(p.name)} (@${escapeHtml(p.username)} · ${
-                    p.isGuest ? '游客' : '正式'
-                  } · Lv.${p.level} · VIP ${p.vipLevel} / 成长 ${p.vipGrowth})</option>`,
-              )
-              .join('');
-
-      if (filtered.some((p) => p.playerId === prev)) {
-        select.value = prev;
-      }
-      updateSelectedPlayerSummary();
-    }
-
-    function updateSelectedPlayerSummary() {
-      const pid = $('grant-player-select').value;
-      const p = state.players.find((x) => x.playerId === pid);
-      if (!p) {
-        $('grant-player-summary').textContent = '尚未选择玩家。';
-        return;
-      }
-      $('grant-player-summary').textContent =
-        `PlayerID: ${p.playerId} | 金币: ${p.gold} | 铜钱: ${p.copper} | 灵气: ${p.spirit} | 粮草: ${p.stamina} | VIP ${p.vipLevel} (成长值 ${p.vipGrowth})`;
-    }
-
-    // Render Reward Builder
-    function renderRewardRows(containerId, rowsKey) {
-      const container = $(containerId);
-      const rows = state[rowsKey];
-      container.innerHTML = '';
-
-      rows.forEach((row, idx) => {
-        const div = document.createElement('div');
-        div.className = 'reward-row';
-
-        // 1) Type select
-        const typeSel = document.createElement('select');
-        REWARD_TYPES.forEach((rt) => {
-          const opt = document.createElement('option');
-          opt.value = rt.value;
-          opt.textContent = rt.label;
-          if (rt.value === row.type) opt.selected = true;
-          typeSel.appendChild(opt);
-        });
-        typeSel.addEventListener('change', () => {
-          row.type = typeSel.value;
-          if (row.type === 'ITEM' && !row.itemId && state.items[0]) {
-            row.itemId = state.items[0].id;
-          }
-          renderRewardRows(containerId, rowsKey);
-        });
-        div.appendChild(typeSel);
-
-        // 2) Item picker or placeholder
-        if (row.type === 'ITEM') {
-          const picker = document.createElement('div');
-          picker.className = 'item-picker';
-
-          const searchInput = document.createElement('input');
-          searchInput.type = 'text';
-          searchInput.placeholder = '搜物品名/ID/分类';
-          searchInput.value = row.filter || '';
-
-          const itemSel = document.createElement('select');
-          const fillItems = (q) => {
-            const kw = q.trim().toLowerCase();
-            const matched = state.items
-              .filter(
-                (it) =>
-                  !kw ||
-                  it.name.toLowerCase().includes(kw) ||
-                  it.id.toLowerCase().includes(kw) ||
-                  it.category.toLowerCase().includes(kw),
-              )
-              .slice(0, 150);
-            itemSel.innerHTML = matched
-              .map(
-                (it) =>
-                  `<option value="${escapeHtml(it.id)}" ${it.id === row.itemId ? 'selected' : ''}>[${escapeHtml(
-                    it.category,
-                  )}] ${escapeHtml(it.name)} (${escapeHtml(it.id)})</option>`,
-              )
-              .join('');
-            if (matched.length > 0 && !matched.some((it) => it.id === row.itemId)) {
-              row.itemId = matched[0].id;
-              itemSel.value = row.itemId;
-            }
-          };
-          fillItems(searchInput.value);
-
-          searchInput.addEventListener('input', () => {
-            row.filter = searchInput.value;
-            fillItems(row.filter);
-          });
-          itemSel.addEventListener('change', () => {
-            row.itemId = itemSel.value;
-          });
-
-          picker.appendChild(searchInput);
-          picker.appendChild(itemSel);
-          div.appendChild(picker);
-        } else {
-          const span = document.createElement('span');
-          span.className = 'muted';
-          span.textContent = '数值型资源（直接累加到玩家账户）';
-          div.appendChild(span);
-        }
-
-        // 3) Amount
-        const amtInput = document.createElement('input');
-        amtInput.type = 'number';
-        amtInput.min = '1';
-        amtInput.value = String(row.amount || 1);
-        amtInput.placeholder = '数量';
-        amtInput.addEventListener('change', () => {
-          row.amount = Math.max(1, Math.floor(Number(amtInput.value) || 1));
-        });
-        div.appendChild(amtInput);
-
-        // 4) Delete
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'danger';
-        delBtn.textContent = '移除';
-        delBtn.addEventListener('click', () => {
-          rows.splice(idx, 1);
-          renderRewardRows(containerId, rowsKey);
-        });
-        div.appendChild(delBtn);
-
-        container.appendChild(div);
-      });
-    }
-
-    function serializeRows(rows) {
-      return rows
-        .filter((r) => r.amount > 0)
-        .map((r) => (r.type === 'ITEM' ? { type: 'ITEM', itemId: r.itemId, amount: r.amount } : { type: r.type, amount: r.amount }));
-    }
-
-    function formatRewardSummary(rewards) {
-      return rewards
-        .map((r) => {
-          if (r.type === 'ITEM') {
-            const it = state.itemsById.get(r.itemId);
-            return `${it ? it.name : r.itemId} ×${r.amount}`;
-          }
-          return `${r.type} +${r.amount}`;
-        })
-        .join('、');
-    }
-
-    // Render CDK List
-    function renderCdkList() {
-      const tbody = $('cdk-list-tbody');
-      if (state.recentCdks.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="muted">暂无 CDK 记录</td></tr>';
-        return;
-      }
-      tbody.innerHTML = state.recentCdks
-        .map(
-          (c) => `
-          <tr>
-            <td style="font-family: monospace">${escapeHtml(c.codeMasked)}</td>
-            <td>${escapeHtml(c.batchId)}</td>
-            <td>${escapeHtml(formatRewardSummary(c.rewards))}</td>
-            <td>${c.redeemedCount} / ${c.maxRedemptions}</td>
-            <td class="${c.enabled ? 'badge-on' : 'badge-off'}">${c.enabled ? '启用中' : '已停用'}</td>
-            <td>
-              <button type="button" data-cdk-toggle="${escapeHtml(c.id)}" data-cdk-next="${c.enabled ? '0' : '1'}">
-                ${c.enabled ? '停用' : '启用'}
-              </button>
-            </td>
-          </tr>`,
-        )
-        .join('');
-
-      tbody.querySelectorAll('[data-cdk-toggle]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const id = btn.dataset.cdkToggle;
-          const enabled = btn.dataset.cdkNext === '1';
-          try {
-            await api('/admin/cdk/' + encodeURIComponent(id), {
-              method: 'PATCH',
-              body: JSON.stringify({ enabled }),
-            });
-            showToast(enabled ? 'CDK 已启用' : 'CDK 已停用', 'ok');
-            await bootstrap();
-          } catch (err) {
-            showToast(err.message, 'err');
-          }
-        });
-      });
-    }
-
-    async function bootstrap() {
-      try {
-        localStorage.setItem(STORAGE_KEY, getAdminKey());
-        const data = await api('/admin/bootstrap');
-        state.vipConfig = data.vipConfig;
-        state.items = data.items || [];
-        state.itemsById = new Map(state.items.map((it) => [it.id, it]));
-        state.players = data.players || [];
-        state.recentCdks = data.recentCdks || [];
-
-        if (state.grantRows[0] && state.grantRows[0].type === 'ITEM' && !state.grantRows[0].itemId && state.items[0]) {
-          state.grantRows[0].itemId = state.items[0].id;
-        }
-
-        $('meta-counts').textContent = `全量物品 ${state.items.length} 种 · 玩家 ${state.players.length} 人 · CDK ${state.recentCdks.length} 条`;
-        renderVipConfig();
-        renderPlayers();
-        renderRewardRows('grant-rewards-list', 'grantRows');
-        renderRewardRows('cdk-rewards-list', 'cdkRows');
-        renderCdkList();
-        showToast('后台数据已同步', 'ok');
-      } catch (err) {
-        showToast(err.message, 'err');
-      }
-    }
-
-    // Event bindings
-    $('btn-connect').addEventListener('click', bootstrap);
-    $('grant-player-filter').addEventListener('input', renderPlayers);
-    $('grant-player-select').addEventListener('change', updateSelectedPlayerSummary);
-
-    $('btn-add-benefit').addEventListener('click', () => {
-      state.vipConfig.benefits.push({
-        id: 'vip_custom_' + (state.vipConfig.benefits.length + 1),
-        title: '自定义权益',
-        desc: '填写权益说明',
-        requiredLevel: 1,
-        previewOnly: true,
-      });
-      renderVipConfig();
-    });
-
-    $('btn-vip-save').addEventListener('click', async () => {
-      try {
-        const res = await api('/admin/vip-config', {
-          method: 'PUT',
-          body: JSON.stringify({
-            thresholds: state.vipConfig.thresholds,
-            benefits: state.vipConfig.benefits,
-          }),
-        });
-        state.vipConfig = res.vipConfig;
-        renderVipConfig();
-        showToast('VIP 配置已保存并实时生效', 'ok');
-      } catch (err) {
-        showToast(err.message, 'err');
-      }
-    });
-
-    $('btn-vip-reset').addEventListener('click', async () => {
-      try {
-        const res = await api('/admin/vip-config/reset', { method: 'POST', body: '{}' });
-        state.vipConfig = res.vipConfig;
-        renderVipConfig();
-        showToast('已恢复默认 VIP 配置', 'ok');
-      } catch (err) {
-        showToast(err.message, 'err');
-      }
-    });
-
-    $('btn-grant-add-row').addEventListener('click', () => {
-      state.grantRows.push({
-        type: 'ITEM',
-        itemId: state.items[0] ? state.items[0].id : '',
-        amount: 1,
-        filter: '',
-      });
-      renderRewardRows('grant-rewards-list', 'grantRows');
-    });
-
-    $('btn-grant-submit').addEventListener('click', async () => {
-      const playerId = $('grant-player-select').value;
-      if (!playerId) return showToast('请先选择目标玩家', 'err');
-      const rewards = serializeRows(state.grantRows);
-      const vipLevelRaw = $('grant-set-vip-level').value.trim();
-      const vipGrowthRaw = $('grant-set-vip-growth').value.trim();
-      const payload = { playerId, rewards };
-      if (vipLevelRaw !== '') payload.setVipLevel = Number(vipLevelRaw);
-      if (vipGrowthRaw !== '') payload.setVipGrowth = Number(vipGrowthRaw);
-
-      if (rewards.length === 0 && payload.setVipLevel === undefined && payload.setVipGrowth === undefined) {
-        return showToast('请至少配置一项发放物品/资源或 VIP 数值', 'err');
-      }
-
-      try {
-        const res = await api('/admin/grant', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-        const box = $('grant-result-box');
-        box.classList.remove('hidden');
-        box.textContent = JSON.stringify(res, null, 2);
-        $('grant-set-vip-level').value = '';
-        $('grant-set-vip-growth').value = '';
-        showToast('发放成功！玩家资产已更新', 'ok');
-        await bootstrap();
-      } catch (err) {
-        showToast(err.message, 'err');
-      }
-    });
-
-    $('btn-cdk-add-row').addEventListener('click', () => {
-      state.cdkRows.push({
-        type: 'ITEM',
-        itemId: state.items[0] ? state.items[0].id : '',
-        amount: 1,
-        filter: '',
-      });
-      renderRewardRows('cdk-rewards-list', 'cdkRows');
-    });
-
-    $('btn-cdk-create').addEventListener('click', async () => {
-      const rewards = serializeRows(state.cdkRows);
-      if (rewards.length === 0) return showToast('请至少配置一项 CDK 奖励', 'err');
-      const customCode = $('cdk-custom-code').value.trim();
-      const payload = {
-        batchId: $('cdk-batch-id').value.trim() || 'ops_vip_gift',
-        count: Math.max(1, Math.min(50, Number($('cdk-count').value) || 1)),
-        maxRedemptions: Math.max(1, Number($('cdk-max-redemptions').value) || 1),
-        rewards,
-        enabled: true,
+      const $ = (id) => document.getElementById(id);
+      const getKey = () => sessionStorage.getItem(SESSION_KEY) || '';
+      const toast = (msg, isErr) => {
+        const el = $('toast');
+        el.textContent = msg;
+        el.className = isErr ? 'status err' : 'status';
       };
-      if (customCode) payload.code = customCode;
 
-      try {
-        const res = await api('/admin/cdk', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-        const box = $('cdk-generated-box');
-        box.classList.remove('hidden');
-        box.textContent =
-          '生成成功（明文仅显示这一次，请及时保存）：\n' +
-          res.generated.map((g) => `${g.code}  (${g.codeMasked})`).join('\n');
-        $('cdk-custom-code').value = '';
-        showToast(`已生成 ${res.generated.length} 个兑换码`, 'ok');
-        await bootstrap();
-      } catch (err) {
-        showToast(err.message, 'err');
+      const td = (text) => {
+        const cell = document.createElement('td');
+        cell.textContent = text == null ? '' : String(text);
+        return cell;
+      };
+
+      const fmtTime = (ms) => {
+        if (!ms) return '-';
+        try { return new Date(ms).toLocaleString('zh-CN'); } catch { return String(ms); }
+      };
+
+      async function api(path, opts) {
+        const key = getKey();
+        if (!key) throw new Error('请先输入并连接 ADMIN_CONSOLE_KEY');
+        const res = await fetch('/api/v1' + path, Object.assign({}, opts, {
+          headers: Object.assign({
+            'X-Admin-Key': key,
+            'Content-Type': 'application/json',
+          }, (opts && opts.headers) || {}),
+        }));
+        if (!res.ok) {
+          let message = 'HTTP ' + res.status;
+          try { const body = await res.json(); if (body && body.message) message = body.message; } catch {}
+          throw new Error(message);
+        }
+        const ct = res.headers.get('content-type') || '';
+        return ct.includes('application/json') ? res.json() : res.text();
       }
-    });
 
-    // Init
-    const savedKey = localStorage.getItem(STORAGE_KEY);
-    if (savedKey) $('admin-key-input').value = savedKey;
-    bootstrap();
+      async function loadOverview() {
+        const data = await api('/admin/overview');
+        const badge = $('envBadge');
+        badge.textContent = data.env + (data.paymentChannelsEnabled ? ' · 支付已开' : ' · 支付已关');
+        badge.className = data.isProduction ? 'badge prod' : 'badge';
+
+        const kpis = [
+          ['在线玩家', data.onlinePlayerCount],
+          ['WS 连接数', data.wsConnectionCount],
+          ['总玩家数', data.totalPlayers],
+          ['生效公告', data.activeAnnouncementCount],
+          ['活动覆盖', data.enabledEventOverrideCount],
+          ['待审冠名', data.pendingCrownCount],
+        ];
+        const wrap = $('overviewKpis');
+        wrap.textContent = '';
+        kpis.forEach(([label, val]) => {
+          const box = document.createElement('div');
+          box.className = 'kpi';
+          const l = document.createElement('div'); l.className = 'label'; l.textContent = label;
+          const v = document.createElement('div'); v.className = 'val'; v.textContent = String(val);
+          box.append(l, v);
+          wrap.appendChild(box);
+        });
+
+        const body = $('overviewAudits');
+        body.textContent = '';
+        (data.recentAudits || []).forEach((a) => {
+          const tr = document.createElement('tr');
+          tr.append(td(fmtTime(a.createdAt)), td(a.actorName), td(a.action), td(a.targetId || '-'), td(a.summary));
+          body.appendChild(tr);
+        });
+      }
+
+      async function loadPlayers() {
+        const q = encodeURIComponent($('playerSearch').value.trim());
+        const onlineOnly = $('playerOnlineOnly').checked;
+        const bannedOnly = $('playerBannedOnly').checked;
+        const data = await api(`/admin/players?q=${q}&onlineOnly=${onlineOnly}&bannedOnly=${bannedOnly}&limit=50`);
+        const tbody = $('playersTableBody');
+        tbody.textContent = '';
+        (data.items || []).forEach((p) => {
+          const tr = document.createElement('tr');
+          const statusText = (p.online ? '在线 ' : '离线 ') + (p.banned ? (p.permanentBan ? '· 永久封禁' : '· 临时封禁') : '');
+          tr.append(
+            td(`${p.name} (${p.playerId.slice(0, 8)})`),
+            td(p.username),
+            td(`Lv.${p.level} / VIP${p.vipLevel}`),
+            td(`${p.gold} / ${p.copper}`),
+            td(statusText),
+          );
+          const ops = document.createElement('td');
+          const btnFill = document.createElement('button');
+          btnFill.textContent = '填入发奖';
+          btnFill.onclick = () => { $('grantPlayerId').value = p.playerId; };
+          const btnKick = document.createElement('button');
+          btnKick.textContent = '踢线';
+          btnKick.onclick = wrapAction(async () => {
+            if (!confirm(`确认踢出玩家 ${p.name}？`)) return;
+            await api(`/admin/players/${p.playerId}/kick`, { method: 'POST', body: JSON.stringify({ reason: '管理员操作' }) });
+            toast('已踢线'); await loadPlayers();
+          });
+          const btnBan = document.createElement('button');
+          btnBan.className = p.banned ? '' : 'danger';
+          btnBan.textContent = p.banned ? '解封' : '封禁';
+          btnBan.onclick = wrapAction(async () => {
+            if (p.banned) {
+              if (!confirm(`确认解封玩家 ${p.name}？`)) return;
+              await api(`/admin/players/${p.playerId}/unban`, { method: 'POST', body: '{}' });
+              toast('已解封');
+            } else {
+              const reason = prompt(`请输入封禁 ${p.name} 的原因：`, '违规操作');
+              if (!reason) return;
+              await api(`/admin/players/${p.playerId}/ban`, { method: 'POST', body: JSON.stringify({ reason, durationMs: null }) });
+              toast('已封禁并踢线');
+            }
+            await loadPlayers();
+          });
+          ops.append(btnFill, ' ', btnKick, ' ', btnBan);
+          tr.appendChild(ops);
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function loadCrowns() {
+        const data = await api('/admin/crown-applications');
+        const tbody = $('crownsTableBody');
+        tbody.textContent = '';
+        (data.items || []).forEach((c) => {
+          const tr = document.createElement('tr');
+          tr.append(td(fmtTime(c.createdAt)), td(c.playerName), td(c.requestedTitle), td(c.note || '-'), td(c.status));
+          const ops = document.createElement('td');
+          if (c.status === 'pending') {
+            const okBtn = document.createElement('button'); okBtn.className = 'primary'; okBtn.textContent = '通过';
+            okBtn.onclick = wrapAction(async () => {
+              await api(`/admin/crown-applications/${c.id}/review`, { method: 'POST', body: JSON.stringify({ decision: 'approved', reviewNote: '审核通过' }) });
+              toast('已通过并发送邮件'); await loadCrowns();
+            });
+            const noBtn = document.createElement('button'); noBtn.className = 'danger'; noBtn.textContent = '驳回';
+            noBtn.onclick = wrapAction(async () => {
+              const note = prompt('驳回原因：', '名称不合规') || '';
+              await api(`/admin/crown-applications/${c.id}/review`, { method: 'POST', body: JSON.stringify({ decision: 'rejected', reviewNote: note }) });
+              toast('已驳回并通知玩家'); await loadCrowns();
+            });
+            ops.append(okBtn, ' ', noBtn);
+          } else {
+            ops.textContent = c.reviewNote || '-';
+          }
+          tr.appendChild(ops);
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function loadVipConfig() {
+        const data = await api('/admin/bootstrap');
+        $('vipConfigJson').value = JSON.stringify(data.vipConfig, null, 2);
+      }
+
+      async function loadCdkBatches() {
+        const data = await api('/admin/cdk/batches');
+        const tbody = $('cdkBatchesBody');
+        tbody.textContent = '';
+        (data.batches || []).forEach((b) => {
+          const tr = document.createElement('tr');
+          tr.append(td(b.batchId), td(b.codeCount), td(b.enabledCount), td(`${b.redeemedCount} / ${b.totalQuota}`));
+          const ops = document.createElement('td');
+          const toggle = document.createElement('button');
+          const willEnable = b.enabledCount === 0;
+          toggle.textContent = willEnable ? '整批启用' : '整批停用';
+          toggle.onclick = wrapAction(async () => {
+            await api(`/admin/cdk/batch/${encodeURIComponent(b.batchId)}`, { method: 'PATCH', body: JSON.stringify({ enabled: willEnable }) });
+            toast('批次状态已更新'); await loadCdkBatches();
+          });
+          ops.appendChild(toggle);
+          tr.appendChild(ops);
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function loadOpsConfig() {
+        const key = $('opsConfigKey').value;
+        const data = await api(`/admin/ops-config/${key}`);
+        currentOpsVersion = data.version || 0;
+        $('opsConfigJson').value = JSON.stringify(data.config, null, 2);
+        $('opsConfigMeta').textContent = `当前版本 v${currentOpsVersion} · 更新人 ${data.updatedBy || '-'} · ${data.isDefault ? '默认' : '已持久化'}`;
+      }
+
+      async function loadEvents() {
+        const data = await api('/admin/events/windows');
+        $('paymentStatusText').textContent = `真实法币支付开关 PAYMENT_CHANNELS_ENABLED：${data.paymentChannelsEnabled ? '已开启' : '已关闭（fail-closed）'}`;
+        const tbody = $('eventsTableBody');
+        tbody.textContent = '';
+        (data.windows || []).forEach((w) => {
+          const tr = document.createElement('tr');
+          tr.append(td(w.eventKey), td(w.source), td(w.active ? '进行中' : '未激活'), td(`${fmtTime(w.startsAt)} ~ ${fmtTime(w.endsAt)}`));
+          const ops = document.createElement('td');
+          const resetBtn = document.createElement('button');
+          resetBtn.textContent = '清除覆盖';
+          resetBtn.disabled = w.source !== 'override';
+          resetBtn.onclick = wrapAction(async () => {
+            await api(`/admin/events/windows/override/${encodeURIComponent(w.eventKey)}`, { method: 'DELETE' });
+            toast('已恢复默认排期'); await loadEvents();
+          });
+          ops.appendChild(resetBtn);
+          tr.appendChild(ops);
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function loadAnns() {
+        const data = await api('/admin/announcements');
+        const tbody = $('annsTableBody');
+        tbody.textContent = '';
+        (data.announcements || []).forEach((a) => {
+          const tr = document.createElement('tr');
+          tr.append(td(a.title), td(a.severity), td(a.content), td(a.enabled ? '启用' : '停用'));
+          const ops = document.createElement('td');
+          const tBtn = document.createElement('button'); tBtn.textContent = a.enabled ? '停用' : '启用';
+          tBtn.onclick = wrapAction(async () => {
+            await api(`/admin/announcements/${a.id}`, { method: 'PATCH', body: JSON.stringify({ enabled: !a.enabled }) });
+            toast('已更新公告'); await loadAnns();
+          });
+          const dBtn = document.createElement('button'); dBtn.className = 'danger'; dBtn.textContent = '删除';
+          dBtn.onclick = wrapAction(async () => {
+            if (!confirm(`确认删除公告「${a.title}」？`)) return;
+            await api(`/admin/announcements/${a.id}`, { method: 'DELETE' });
+            toast('已删除公告'); await loadAnns();
+          });
+          ops.append(tBtn, ' ', dBtn);
+          tr.appendChild(ops);
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function loadAudits() {
+        const qs = new URLSearchParams({
+          action: $('auditAction').value.trim(),
+          actor: $('auditActor').value.trim(),
+          targetId: $('auditTarget').value.trim(),
+          limit: '50',
+        });
+        const data = await api(`/admin/audit-logs?${qs.toString()}`);
+        const tbody = $('auditsTableBody');
+        tbody.textContent = '';
+        (data.items || []).forEach((a) => {
+          const tr = document.createElement('tr');
+          tr.append(td(fmtTime(a.createdAt)), td(a.actorName), td(a.actorIp), td(a.action), td(a.targetId || '-'), td(a.summary));
+          tbody.appendChild(tr);
+        });
+      }
+
+      function wrapAction(fn) {
+        return () => Promise.resolve().then(fn).catch((err) => toast(err.message || String(err), true));
+      }
+
+      // 侧边栏切换
+      document.querySelectorAll('#sidebar button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#sidebar button').forEach((b) => b.classList.remove('active'));
+          document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+          btn.classList.add('active');
+          const id = btn.getAttribute('data-tab');
+          $('tab-' + id).classList.add('active');
+          if (!getKey()) return;
+          if (id === 'overview') wrapAction(loadOverview)();
+          else if (id === 'players') { wrapAction(loadPlayers)(); wrapAction(loadCrowns)(); }
+          else if (id === 'vip') wrapAction(loadVipConfig)();
+          else if (id === 'cdk') wrapAction(loadCdkBatches)();
+          else if (id === 'mall') wrapAction(loadOpsConfig)();
+          else if (id === 'events') wrapAction(loadEvents)();
+          else if (id === 'mail') wrapAction(loadAnns)();
+          else if (id === 'audit') wrapAction(loadAudits)();
+        });
+      });
+
+      $('btnConnect').onclick = wrapAction(async () => {
+        const val = $('adminKeyInput').value.trim();
+        if (!val) throw new Error('请输入密钥');
+        sessionStorage.setItem(SESSION_KEY, val);
+        await loadOverview();
+        toast('连接成功');
+      });
+      $('btnClearKey').onclick = () => {
+        sessionStorage.removeItem(SESSION_KEY);
+        $('adminKeyInput').value = '';
+        $('envBadge').textContent = '已退出';
+        toast('已清除本地会话密钥');
+      };
+      $('btnRefreshOverview').onclick = wrapAction(loadOverview);
+      $('btnSearchPlayers').onclick = wrapAction(loadPlayers);
+      $('btnLoadCrowns').onclick = wrapAction(loadCrowns);
+      $('btnGrant').onclick = wrapAction(async () => {
+        const playerId = $('grantPlayerId').value.trim();
+        const type = $('grantType').value;
+        const amount = Number($('grantAmount').value || 0);
+        if (!playerId || amount <= 0) throw new Error('请填写合法的玩家 ID 和数量');
+        await api('/admin/grant', { method: 'POST', body: JSON.stringify({ playerId, rewards: [{ type, amount }] }) });
+        toast('发放成功');
+        await loadPlayers();
+      });
+      $('btnLoadVip').onclick = wrapAction(loadVipConfig);
+      $('btnPreviewVip').onclick = wrapAction(async () => {
+        const cfg = JSON.parse($('vipConfigJson').value);
+        const res = await api('/admin/vip-config/preview', { method: 'POST', body: JSON.stringify(cfg) });
+        $('vipPreviewResult').textContent = `试算完成：总玩家 ${res.totalPlayers}，升级 ${res.upgradeCount}，降级 ${res.downgradeCount}，不变 ${res.unchangedCount}`;
+      });
+      $('btnSaveVip').onclick = wrapAction(async () => {
+        if (!confirm('确认保存 VIP 配置并触发全服重算？')) return;
+        const cfg = JSON.parse($('vipConfigJson').value);
+        await api('/admin/vip-config', { method: 'PUT', body: JSON.stringify(cfg) });
+        toast('VIP 配置已保存并热生效');
+      });
+      $('btnResetVip').onclick = wrapAction(async () => {
+        if (!confirm('高危操作：确认恢复默认 VIP 配置？')) return;
+        await api('/admin/vip-config/reset', { method: 'POST', body: '{}' });
+        await loadVipConfig();
+        toast('已恢复默认 VIP 配置');
+      });
+      $('btnCreateCdk').onclick = wrapAction(async () => {
+        const rewards = [];
+        const gold = Number($('cdkGold').value || 0);
+        const vipGrowth = Number($('cdkVipGrowth').value || 0);
+        if (gold > 0) rewards.push({ type: 'GOLD', amount: gold });
+        if (vipGrowth > 0) rewards.push({ type: 'VIP_GROWTH', amount: vipGrowth });
+        if (rewards.length === 0) throw new Error('请至少配置一项奖励');
+        const customCode = $('cdkCustomCode').value.trim();
+        const body = {
+          batchId: $('cdkBatchId').value.trim() || 'ops_batch',
+          count: Number($('cdkCount').value || 1),
+          maxRedemptions: Number($('cdkMaxRedeem').value || 1),
+          rewards,
+        };
+        if (customCode) body.code = customCode;
+        const res = await api('/admin/cdk', { method: 'POST', body: JSON.stringify(body) });
+        lastGeneratedCdks = res.generated || [];
+        $('cdkOutput').value = lastGeneratedCdks.map((c) => c.code).join('\n');
+        $('btnExportCdkCsv').disabled = lastGeneratedCdks.length === 0;
+        toast(`已生成 ${lastGeneratedCdks.length} 个 CDK`);
+        await loadCdkBatches();
+      });
+      $('btnExportCdkCsv').onclick = () => {
+        const csv = 'id,code,masked\n' + lastGeneratedCdks.map((c) => `${c.id},${c.code},${c.codeMasked}`).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cdk-batch.csv'; a.click();
+      };
+      $('btnLoadCdkBatches').onclick = wrapAction(loadCdkBatches);
+      $('btnLoadOpsConfig').onclick = wrapAction(loadOpsConfig);
+      $('btnSaveOpsConfig').onclick = wrapAction(async () => {
+        const key = $('opsConfigKey').value;
+        const config = JSON.parse($('opsConfigJson').value);
+        if (!confirm(`确认保存配置 ${key}（期望版本 v${currentOpsVersion}）？`)) return;
+        const saved = await api(`/admin/ops-config/${key}`, {
+          method: 'PUT',
+          body: JSON.stringify({ expectedVersion: currentOpsVersion, config }),
+        });
+        currentOpsVersion = saved.version;
+        $('opsConfigMeta').textContent = `当前版本 v${currentOpsVersion} · 已保存`;
+        toast('运营配置已保存');
+      });
+      $('btnLoadEvents').onclick = wrapAction(loadEvents);
+      $('btnSendMail').onclick = wrapAction(async () => {
+        const title = $('mailTitle').value.trim();
+        const body = $('mailBody').value.trim();
+        const targetRaw = $('mailTargetIds').value.trim();
+        const minLvRaw = $('mailMinLevel').value.trim();
+        const gold = Number($('mailGold').value || 0);
+        if (!title || !body) throw new Error('请填写标题和正文');
+        const scopeText = targetRaw ? `指定玩家 (${targetRaw})` : minLvRaw ? `Lv.${minLvRaw}+` : '全服玩家';
+        if (!confirm(`高危操作：确认向【${scopeText}】发送邮件「${title}」（附带金币 ${gold}）？`)) return;
+        const payload = {
+          title,
+          body,
+          attachments: gold > 0 ? [{ type: 'GOLD', amount: gold }] : [],
+          idempotencyKey: 'bc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+        };
+        if (targetRaw) payload.targetPlayerIds = targetRaw.split(',').map((s) => s.trim()).filter(Boolean);
+        else if (minLvRaw) payload.minLevel = Number(minLvRaw);
+        const res = await api('/admin/mail/broadcast', { method: 'POST', body: JSON.stringify(payload) });
+        toast(`发送完成：成功 ${res.deliveredCount} / 失败 ${res.failedCount}`);
+      });
+      $('btnCreateAnn').onclick = wrapAction(async () => {
+        const title = $('annTitle').value.trim();
+        const content = $('annContent').value.trim();
+        const severity = $('annSeverity').value;
+        if (!title || !content) throw new Error('请填写公告标题和内容');
+        await api('/admin/announcements', { method: 'POST', body: JSON.stringify({ title, content, severity, enabled: true }) });
+        $('annTitle').value = ''; $('annContent').value = '';
+        toast('公告已发布并推送');
+        await loadAnns();
+      });
+      $('btnLoadAnns').onclick = wrapAction(loadAnns);
+      $('btnLoadAudits').onclick = wrapAction(loadAudits);
+      $('btnExportAuditCsv').onclick = wrapAction(async () => {
+        const csv = await api('/admin/audit-logs?format=csv');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'admin-audit-logs.csv'; a.click();
+      });
+
+      const saved = getKey();
+      if (saved) {
+        $('adminKeyInput').value = saved;
+        wrapAction(loadOverview)();
+      }
+    })();
   </script>
 </body>
 </html>

@@ -42,7 +42,7 @@ describe('Batch 1 非对称主城 HUD', () => {
   });
 
   it('玩法入口默认只显示 48px 圆形触发键，不渲染抽屉或列表', () => {
-    const html = renderToStaticMarkup(createElement(GameplayMenuDock));
+    const html = renderToStaticMarkup(createElement(GameplayMenuDock, { playerLevel: 17 }));
 
     expect(html).toContain('data-testid="gameplay-menu-toggle"');
     expect(html).toContain('aria-expanded="false"');
@@ -55,7 +55,7 @@ describe('Batch 1 非对称主城 HUD', () => {
 
   it('展开态按已开放数量动态适配宽度与分组，未达预告等级彻底隐藏，即将开启收拢到底部预告条', () => {
     const html = renderToStaticMarkup(
-      createElement(GameplayMenuDock, { open: true, playerLevel: 17, showDevGm: false }),
+      createElement(GameplayMenuDock, { open: true, playerLevel: 17 }),
     );
     const drawerModals = GAMEPLAY_DRAWER_GROUPS.flatMap((group) =>
       group.entries.map((entry) => entry.modal),
@@ -239,6 +239,6 @@ describe('Batch 1 非对称主城 HUD', () => {
     expect(bottomSource).toContain('h-[64px] w-[64px]');
     expect(bottomSource).toContain('hud-center-clear');
 
-    expect(MORE_MENU).toHaveLength(11);
+    expect(MORE_MENU).toHaveLength(10);
   });
 });

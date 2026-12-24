@@ -97,6 +97,7 @@ export type ModalEntry =
   | { id: string; type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' | 'dungeons' }
   | { id: string; type: 'mail' }
   | { id: string; type: 'shop'; initialTab?: ShopModalTab }
+  | { id: string; type: 'player-mall'; initialTab?: 'goods' | 'recharge' | 'privilege' | 'vip' | 'activity' | 'egg' }
   | { id: string; type: 'wp9-hub' }
   | { id: string; type: 'wp12'; initialTab?: Wp12Tab }
   | { id: string; type: 'wp15-social'; initialTab?: Wp15SocialTab }
@@ -104,7 +105,6 @@ export type ModalEntry =
   | { id: string; type: 'god-list' }
   | { id: string; type: 'world-map' }
   | { id: string; type: 'convoy' }
-  | { id: string; type: 'gm' }
   | { id: string; type: 'soon'; title: string; detail?: string };
 
 export type ModalInput =
@@ -135,6 +135,7 @@ export type ModalInput =
   | { type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' | 'dungeons' }
   | { type: 'mail' }
   | { type: 'shop'; initialTab?: ShopModalTab }
+  | { type: 'player-mall'; initialTab?: 'goods' | 'recharge' | 'privilege' | 'vip' | 'activity' | 'egg' }
   | { type: 'wp9-hub' }
   | { type: 'wp12'; initialTab?: Wp12Tab }
   | { type: 'wp15-social'; initialTab?: Wp15SocialTab }
@@ -143,7 +144,6 @@ export type ModalInput =
   | { type: 'world-map' }
   | { type: 'convoy' }
   | { type: 'more' }
-  | { type: 'gm' }
   | { type: 'soon'; title: string; detail?: string };
 
 export type ToastTone = 'success' | 'error' | 'info' | 'reward';

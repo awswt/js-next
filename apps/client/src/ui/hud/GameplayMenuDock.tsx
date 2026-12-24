@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Compass, Lock, Wrench } from 'lucide-react';
+import { Compass, Lock } from 'lucide-react';
 import {
   getGameplayDrawerStatus,
   isGameplayUnlocked,
@@ -17,7 +17,6 @@ import { GameplayIcon, type GameplayIconTone } from './GameplayIcon';
 import {
   computeGameplayDrawerLayout,
   GAMEPLAY_DRAWER_GROUPS,
-  GM_MENU_ENTRY,
   WP14A_DRAWER_ENTRIES,
   type GameplayModalType,
   type Wp14aDrawerModalType,
@@ -29,8 +28,6 @@ export interface GameplayMenuDockProps {
   onOpenChange?: (open: boolean) => void;
   playerLevel?: number;
   onNavigate?: (modal: GameplayModalType) => void;
-  /** 仅用于测试或显式 GM 调试，默认跟随 import.meta.env.DEV */
-  showDevGm?: boolean;
 }
 
 interface UpcomingPreviewEntry {
@@ -52,7 +49,6 @@ export function GameplayMenuDock({
   onOpenChange,
   playerLevel: controlledLevel,
   onNavigate,
-  showDevGm = import.meta.env.DEV,
 }: GameplayMenuDockProps) {
   const storeOpen = useUiStore((state) => state.gameplayMenuOpen);
   const setStoreOpen = useUiStore((state) => state.setGameplayMenuOpen);
@@ -152,7 +148,7 @@ export function GameplayMenuDock({
   }, [playerLevel]);
 
   // Phase 9.6 WP2: Lv.1-3 尚无任何已开放抽屉玩法时隐藏右侧「玩法」按钮，避免点开空抽屉
-  if (totalUnlockedCount === 0 && !open && !showDevGm) {
+  if (totalUnlockedCount === 0 && !open) {
     return null;
   }
 
@@ -162,7 +158,7 @@ export function GameplayMenuDock({
   };
 
   const handleEntryClick = (modal: GameplayModalType) => {
-    if (modal !== 'gm' && !isGameplayUnlocked(modal as GameplayFeatureKey, playerLevel)) {
+    if (!isGameplayUnlocked(modal as GameplayFeatureKey, playerLevel)) {
       return;
     }
     changeOpen(false);
@@ -192,21 +188,6 @@ export function GameplayMenuDock({
       group.entries.some((entry) => unseenFeatures.includes(entry.modal)),
     ) ||
       unlockedWp14aEntries.some((entry) => unseenFeatures.includes(entry.modal)));
-
-  const devFooter = showDevGm ? (
-    <div className="flex items-center justify-between border-t border-gold-300/15 pt-2">
-      <span className="text-[12px] text-mist-400">开发调试入口（生产包隐藏）</span>
-      <button
-        type="button"
-        data-testid="more-entry-gm-dev"
-        onClick={() => handleEntryClick('gm')}
-        className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-300/25 bg-slate-500/15 px-3 text-[12px] font-semibold text-mist-200 transition-[background-color,opacity] duration-150 hover:bg-slate-500/25 active:scale-[0.96] ${FOCUS_RING}`}
-      >
-        <Wrench size={14} aria-hidden="true" />
-        <span>{GM_MENU_ENTRY.title}</span>
-      </button>
-    </div>
-  ) : undefined;
 
   return (
     <div className={`pointer-events-none relative z-30 ${className}`}>
@@ -257,7 +238,6 @@ export function GameplayMenuDock({
         subtitle={drawerSubtitle}
         width={layout.width}
         bodyClassName="px-4 py-3"
-        footer={devFooter}
         onClose={() => changeOpen(false)}
       >
         <div className="space-y-4">

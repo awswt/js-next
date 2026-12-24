@@ -25,6 +25,9 @@ export const users = pgTable(
     username: text('username').notNull(),
     passwordHash: text('password_hash'),
     isGuest: boolean('is_guest').notNull().default(true),
+    isBanned: boolean('is_banned').notNull().default(false),
+    bannedUntil: int64('banned_until'),
+    banReason: text('ban_reason'),
     createdAt: int64('created_at').notNull(),
     lastLoginAt: int64('last_login_at').notNull(),
   },
@@ -2282,6 +2285,155 @@ export const p97GrouponPools = pgTable(
   (table) => [
     uniqueIndex('idx_p97_groupon_pool_type_period').on(table.grouponType, table.periodKey),
     index('idx_p97_groupon_pool_period').on(table.periodKey),
+  ],
+);
+
+/* -------------------------------------------------------------------------- */
+/* Phase 10 WP25: 运维审计日志、系统公告、通用运营热配置                         */
+/* -------------------------------------------------------------------------- */
+export const adminAuditLogs = pgTable(
+  'admin_audit_logs',
+  {
+    id: text('id').primaryKey(),
+    actorType: text('actor_type').notNull(),
+    actorId: text('actor_id').notNull(),
+    actorName: text('actor_name').notNull(),
+    actorIp: text('actor_ip').notNull(),
+    action: text('action').notNull(),
+    targetType: text('target_type'),
+    targetId: text('target_id'),
+    summary: text('summary').notNull(),
+    payloadJson: text('payload_json').notNull().default('{}'),
+    createdAt: int64('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_admin_audit_created_at').on(table.createdAt),
+    index('idx_admin_audit_action').on(table.action, table.createdAt),
+    index('idx_admin_audit_target').on(table.targetType, table.targetId),
+  ],
+);
+
+export const systemAnnouncements = pgTable(
+  'system_announcements',
+  {
+    id: text('id').primaryKey(),
+    title: text('title').notNull(),
+    content: text('content').notNull(),
+    severity: text('severity').notNull().default('info'),
+    enabled: boolean('enabled').notNull().default(true),
+    startsAt: int64('starts_at'),
+    expiresAt: int64('expires_at'),
+    createdBy: text('created_by').notNull(),
+    createdAt: int64('created_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (table) => [index('idx_announcements_active').on(table.enabled, table.startsAt, table.expiresAt)],
+);
+
+export const opsRuntimeConfigs = pgTable('ops_runtime_configs', {
+  configKey: text('config_key').primaryKey(),
+  configJson: text('config_json').notNull(),
+  version: integer('version').notNull().default(1),
+  updatedBy: text('updated_by').notNull(),
+  updatedAt: int64('updated_at').notNull(),
+});
+
+/* -------------------------------------------------------------------------- */
+/* Phase 10 WP30: 内置横屏玩家商城                                              */
+/* -------------------------------------------------------------------------- */
+export const playerMallPurchases = pgTable(
+  'player_mall_purchases',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    goodId: text('good_id').notNull(),
+    periodKey: text('period_key').notNull(),
+    quantity: integer('quantity').notNull(),
+    priceCurrency: text('price_currency').notNull(),
+    totalCost: int64('total_cost').notNull(),
+    rewardsJson: text('rewards_json').notNull(),
+    resultJson: text('result_json').notNull(),
+    requestId: text('request_id').notNull(),
+    createdAt: int64('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_mall_purchases_player_req').on(table.playerId, table.requestId),
+    index('idx_mall_purchases_player_good_period').on(table.playerId, table.goodId, table.periodKey),
+  ],
+);
+
+export const playerPrivilegeCards = pgTable(
+  'player_privilege_cards',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    cardType: text('card_type').notNull(),
+    expiresAt: int64('expires_at').notNull(),
+    lastClaimDate: text('last_claim_date'),
+    source: text('source').notNull().default('purchase'),
+    createdAt: int64('created_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (table) => [uniqueIndex('idx_privilege_cards_player_type').on(table.playerId, table.cardType)],
+);
+
+export const playerEggState = pgTable('player_egg_state', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => players.id, { onDelete: 'cascade' }),
+  pityCounter: integer('pity_counter').notNull().default(0),
+  totalDraws: int64('total_draws').notNull().default(0),
+  updatedAt: int64('updated_at').notNull(),
+});
+
+export const playerEggLogs = pgTable(
+  'player_egg_logs',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    requestId: text('request_id').notNull(),
+    drawIndex: integer('draw_index').notNull(),
+    poolItemId: text('pool_item_id').notNull(),
+    label: text('label').notNull(),
+    rarity: text('rarity').notNull(),
+    isGrandPrize: boolean('is_grand_prize').notNull().default(false),
+    pityTriggered: boolean('pity_triggered').notNull().default(false),
+    rewardsJson: text('rewards_json').notNull(),
+    createdAt: int64('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_egg_logs_player_created').on(table.playerId, table.createdAt),
+    uniqueIndex('idx_egg_logs_player_req_idx').on(table.playerId, table.requestId, table.drawIndex),
+    index('idx_egg_logs_grand_created').on(table.isGrandPrize, table.createdAt),
+  ],
+);
+
+export const playerCrownApplications = pgTable(
+  'player_crown_applications',
+  {
+    id: text('id').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    playerName: text('player_name').notNull(),
+    requestedTitle: text('requested_title').notNull(),
+    note: text('note').notNull().default(''),
+    status: text('status').notNull().default('pending'),
+    reviewNote: text('review_note'),
+    reviewedBy: text('reviewed_by'),
+    reviewedAt: int64('reviewed_at'),
+    createdAt: int64('created_at').notNull(),
+    updatedAt: int64('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_crown_apps_status_created').on(table.status, table.createdAt),
+    index('idx_crown_apps_player').on(table.playerId, table.createdAt),
   ],
 );
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Mail, Shield, UserRound } from 'lucide-react';
+import { Mail, Shield, ShoppingBag, UserRound } from 'lucide-react';
 import { RESOURCE_KEYS, RESOURCE_LABELS } from '@js/shared';
 import type { ResourceKey } from '@js/shared';
 import { getHeroAvatarUrl } from '../../assets/hero-visuals';
@@ -268,6 +268,20 @@ export function TopResourceBar({
             ) : null}
           </AnimatePresence>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedResource(null);
+            openModal({ type: 'player-mall' });
+          }}
+          aria-label="打开尊享商城"
+          title="尊享商城"
+          data-testid="hud-player-mall-button"
+          className={`game-glass relative inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-md text-gold-200 transition-[border-color,background-color,transform] duration-150 hover:border-gold-200/70 hover:bg-ink-800/65 active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 ${FOCUS_RING}`}
+        >
+          <ShoppingBag size={17} strokeWidth={2} aria-hidden="true" />
+        </button>
 
         <button
           type="button"

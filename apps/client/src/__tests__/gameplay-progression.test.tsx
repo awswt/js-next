@@ -36,7 +36,7 @@ describe('Phase 9.6 WP1+WP2: 玩法渐进开放与动态抽屉尺寸', () => {
   it('Lv.1-3 无任何已开放抽屉玩法时隐藏右侧玩法触发键', () => {
     for (const lv of [1, 2, 3]) {
       const html = renderToStaticMarkup(
-        createElement(GameplayMenuDock, { open: false, playerLevel: lv, showDevGm: false }),
+        createElement(GameplayMenuDock, { open: false, playerLevel: lv }),
       );
       expect(html, `Lv.${lv} 应隐藏玩法触发键`).toBe('');
     }
@@ -44,13 +44,13 @@ describe('Phase 9.6 WP1+WP2: 玩法渐进开放与动态抽屉尺寸', () => {
 
   it('Lv.4 首次解锁星灵科技：唤醒按钮，抽屉紧凑 280px，仅渲染历练分组，隐藏空分组', () => {
     const closedHtml = renderToStaticMarkup(
-      createElement(GameplayMenuDock, { open: false, playerLevel: 4, showDevGm: false }),
+      createElement(GameplayMenuDock, { open: false, playerLevel: 4 }),
     );
     expect(closedHtml).toContain('data-testid="gameplay-menu-toggle"');
     expect(closedHtml).toContain('data-guide-target="gameplay-menu-toggle"');
 
     const openHtml = renderToStaticMarkup(
-      createElement(GameplayMenuDock, { open: true, playerLevel: 4, showDevGm: false }),
+      createElement(GameplayMenuDock, { open: true, playerLevel: 4 }),
     );
     expect(openHtml).toContain('width:280px');
     expect(openHtml).toContain('data-testid="gameplay-group-experience"');
@@ -63,7 +63,7 @@ describe('Phase 9.6 WP1+WP2: 玩法渐进开放与动态抽屉尺寸', () => {
 
   it('Lv.20 不再全量暴露：仅显示 6 个已开放入口（420px）+ 1 个通天降魔（Lv.23）即将开启预告', () => {
     const html = renderToStaticMarkup(
-      createElement(GameplayMenuDock, { open: true, playerLevel: 20, showDevGm: false }),
+      createElement(GameplayMenuDock, { open: true, playerLevel: 20 }),
     );
     expect(html).toContain('width:420px');
 
@@ -86,7 +86,7 @@ describe('Phase 9.6 WP1+WP2: 玩法渐进开放与动态抽屉尺寸', () => {
 
   it('Lv.44 解锁完整押镖并扩至 560px 宽版，同时在预告条显示世界十六城(Lv.48)', () => {
     const html = renderToStaticMarkup(
-      createElement(GameplayMenuDock, { open: true, playerLevel: 44, showDevGm: false }),
+      createElement(GameplayMenuDock, { open: true, playerLevel: 44 }),
     );
     expect(html).toContain('width:560px');
     expect(html).toContain('data-testid="gameplay-group-wp14a"');
@@ -99,7 +99,7 @@ describe('Phase 9.6 WP1+WP2: 玩法渐进开放与动态抽屉尺寸', () => {
 
   it('Lv.55 全量开放后不再渲染即将开启预告条，规则与 ui-store 硬锁守卫一致', () => {
     const html = renderToStaticMarkup(
-      createElement(GameplayMenuDock, { open: true, playerLevel: 55, showDevGm: false }),
+      createElement(GameplayMenuDock, { open: true, playerLevel: 55 }),
     );
     expect(html).toContain('width:560px');
     expect(html).toContain('data-testid="more-entry-god-list"');

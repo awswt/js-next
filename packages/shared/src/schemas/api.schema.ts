@@ -70,6 +70,7 @@ export const API_ERROR_CODES = [
   'PAYMENT_CHANNEL_DISABLED',
   'BUYBACK_EXPIRED',
   'BUYBACK_ALREADY_PURCHASED',
+  'ACCOUNT_BANNED',
   'INTERNAL_ERROR',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
