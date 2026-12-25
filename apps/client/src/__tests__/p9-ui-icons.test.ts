@@ -71,18 +71,14 @@ describe('Phase 9.5 UI 图标升级（Phase 9 WP5 管线产物）', () => {
     }
   });
 
-  it('玩法面板 10 个入口与底部快捷 4 项 + 征战按钮均接入升级图标（保留 Lucide 回退）', () => {
+  it('玩法面板已清理错图入口改用矢量徽章，其余 6 项与底部快捷 4 项 + 征战按钮保留升级图标', () => {
     const withAsset = MORE_MENU.filter((entry) => entry.iconAsset);
-    expect(withAsset).toHaveLength(10);
+    expect(withAsset).toHaveLength(6);
     expect(withAsset.map((entry) => entry.modal).sort()).toEqual(
       [
-        'adventure',
-        'arena',
         'artifact-gem',
         'equipment',
         'growth',
-        'p7-pve-towers',
-        'pvp',
         'recruit',
         'roster',
         'social',

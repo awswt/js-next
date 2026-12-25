@@ -33,10 +33,47 @@ const Wp10EquipmentPanel = lazy(() =>
 const PveTowersPanel = lazy(() =>
   import('../panels/p7/PveTowersPanel').then((m) => ({ default: m.PveTowersPanel })),
 );
-const ShopPanel = lazy(() => import('../panels/ShopPanel').then((m) => ({ default: m.ShopPanel })));
-const PlayerMallPanel = lazy(() =>
-  import('../panels/mall/PlayerMallPanel').then((m) => ({ default: m.PlayerMallPanel })),
+const WanbaoMallPanel = lazy(() =>
+  import('../panels/mall-v2/WanbaoMallPanel').then((m) => ({ default: m.WanbaoMallPanel })),
 );
+const FestivalHubPanel = lazy(() =>
+  import('../panels/events-v2/FestivalHubPanel').then((m) => ({ default: m.FestivalHubPanel })),
+);
+import type { WanbaoMallTab } from '../panels/mall-v2/WanbaoMallPanel';
+
+function mapLegacyShopTab(tab?: string): WanbaoMallTab | 'back' {
+  switch (tab) {
+    case 'privilege':
+    case 'vip':
+      return 'privilege';
+    case 'limited':
+      return 'limited';
+    case 'market':
+    case 'diamond':
+      return 'market';
+    case 'vault':
+      return 'vault';
+    case 'exchange':
+    case 'mystery':
+      return 'exchange';
+    case 'back':
+      return 'back';
+    default:
+      return 'featured';
+  }
+}
+
+function mapLegacyMallTab(tab?: string): WanbaoMallTab {
+  switch (tab) {
+    case 'recharge':
+      return 'vault';
+    case 'privilege':
+    case 'vip':
+      return 'privilege';
+    default:
+      return 'featured';
+  }
+}
 const Wp12ContentPanel = lazy(() =>
   import('../panels/wp12/Wp12ContentPanel').then((m) => ({ default: m.Wp12ContentPanel })),
 );
@@ -59,9 +96,6 @@ const Wp13GuildNationPanel = lazy(() =>
 );
 const Wp14bSocialEventsPanel = lazy(() =>
   import('../panels/wp14b/SocialEventsPanel').then((m) => ({ default: m.Wp14bSocialEventsPanel })),
-);
-const LiveOpsEventsPanel = lazy(() =>
-  import('../panels/p97/LiveOpsEventsPanel').then((m) => ({ default: m.LiveOpsEventsPanel })),
 );
 
 function ModalLazyFallback() {
@@ -91,7 +125,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   'hero-stage': 'max-w-none',
   campaign: 'max-w-none',
   soon: 'max-w-[360px]',
-  recruit: 'h-[86dvh] max-h-[480px] max-w-[740px]',
+  recruit: 'h-full max-w-none',
   equipment: 'h-[86dvh] max-h-[500px] max-w-[760px]',
   growth: 'h-[86dvh] max-h-[480px] max-w-[720px]',
   arena: 'h-[86dvh] max-h-[480px] max-w-[740px]',
@@ -103,7 +137,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   'artifact-gem': 'h-[88dvh] max-h-[540px] max-w-[820px]',
   'wp10-equipment': 'h-[88dvh] max-h-[560px] max-w-[860px]',
   'p7-pve-towers': 'h-[88dvh] max-h-[540px] max-w-[820px]',
-  shop: 'h-[88dvh] max-h-[540px] max-w-[820px]',
+  shop: 'h-full max-w-none',
   'player-mall': 'h-full max-w-none',
   'wp9-hub': 'max-w-[860px]',
   wp12: 'h-[88vh] max-h-[560px] max-w-[900px]',
@@ -119,6 +153,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
 const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'hero-stage',
   'campaign',
+  'recruit',
   'equipment',
   'growth',
   'artifact-gem',
@@ -176,7 +211,7 @@ function getModalLabel(entry: ModalEntry): string {
     case 'wp14b-social':
       return '仙缘社交 · 活动中心';
     case 'p97-liveops':
-      return '限时运营活动';
+      return '盛典活动中心';
     case 'adventure':
       return '历练奇遇';
     case 'artifact-gem':
@@ -186,11 +221,10 @@ function getModalLabel(entry: ModalEntry): string {
     case 'p7-pve-towers':
       return '通天降魔录';
     case 'mail':
-      return '飞书信箱';
+      return '传书信箱';
     case 'shop':
-      return '坊市 · 资源工坊';
     case 'player-mall':
-      return '尊享商城';
+      return '万宝天阁';
     case 'wp9-hub':
       return '府邸养成';
     case 'wp12':
@@ -198,7 +232,7 @@ function getModalLabel(entry: ModalEntry): string {
     case 'wp15-social':
       return '多元社交';
     case 'wp13':
-      return '同盟 · 国战 · 跨服';
+      return '九州国战 · 演武争锋';
     case 'god-list':
       return '封神榜 · 神格';
     case 'world-map':
@@ -238,7 +272,7 @@ function renderModalContent(entry: ModalEntry) {
     case 'equipment':
       return <EquipmentPanel />;
     case 'growth':
-      return <GrowthPanel />;
+      return <GrowthPanel initialTab={entry.initialTab} />;
     case 'arena':
       return <ArenaPanel />;
     case 'pvp':
@@ -248,7 +282,7 @@ function renderModalContent(entry: ModalEntry) {
     case 'wp14b-social':
       return <Wp14bSocialEventsPanel initialTab={entry.initialTab} />;
     case 'p97-liveops':
-      return <LiveOpsEventsPanel initialTab={entry.initialTab} />;
+      return <FestivalHubPanel initialTab={entry.initialTab} />;
     case 'adventure':
       return <AdventurePanel />;
     case 'artifact-gem':
@@ -294,9 +328,15 @@ function renderModalContent(entry: ModalEntry) {
     case 'convoy':
       return <Wp14aConvoyPanel />;
     case 'shop':
-      return <ShopPanel initialTab={entry.initialTab} />;
+      return <WanbaoMallPanel initialTab={mapLegacyShopTab(entry.initialTab)} />;
     case 'player-mall':
-      return <PlayerMallPanel initialTab={entry.initialTab} />;
+      if (entry.initialTab === 'egg') {
+        return <FestivalHubPanel initialTab="egg" />;
+      }
+      if (entry.initialTab === 'activity') {
+        return <FestivalHubPanel initialTab="crown" />;
+      }
+      return <WanbaoMallPanel initialTab={mapLegacyMallTab(entry.initialTab)} />;
   }
 }
 

@@ -955,7 +955,7 @@ export function WelfarePanel() {
           {[
             {
               key: 'liveops',
-              label: '运营活动',
+              label: '盛典活动',
               testId: 'welfare-open-p97-liveops',
               icon: Sparkles,
               onClick: () => openModal({ type: 'p97-liveops', initialTab: 'first-recharge' }),

@@ -149,7 +149,7 @@ export function MailModal({ preview }: MailModalProps) {
     >
       <ModalHeader
         eyebrow="云城传书 · 来信与附件"
-        title="飞书信箱"
+        title="传书信箱"
         subtitle={`共 ${displayTotal} 封邮件 · ${displayUnreadCount} 封未读`}
         icon={<Mail size={20} strokeWidth={1.9} aria-hidden="true" />}
         badge={

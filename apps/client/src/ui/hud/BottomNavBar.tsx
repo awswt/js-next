@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
 import {
   Backpack,
+  Coins,
   Compass,
   Grid3X3,
   LoaderCircle,
   MessageCircle,
-  Sparkles,
   Swords,
   UserPlus,
   UsersRound,
@@ -171,11 +171,11 @@ export function BottomNavBar({
     <section
       aria-label="主城底部操作区"
       data-testid="hud-bottom-controls"
-      className={`pointer-events-none relative flex w-full min-w-0 shrink-0 items-end justify-between gap-3 ${className}`}
+      className={`pointer-events-none relative flex w-full min-w-0 shrink-0 items-end justify-between gap-1.5 sm:gap-3 ${className}`}
     >
       <div
         data-testid="hud-left-utilities"
-        className="pointer-events-none flex min-w-0 flex-1 items-center gap-2"
+        className="pointer-events-none flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2"
       >
         <button
           type="button"
@@ -192,7 +192,7 @@ export function BottomNavBar({
           onClick={() => setChatDrawerOpen(true)}
           aria-label={`打开世界聊天，${chatPreview}`}
           data-testid="hud-world-chat"
-          className={`pointer-events-auto flex h-[44px] min-w-0 max-w-[min(240px,32vw)] items-center gap-2 rounded-full bg-ink-950/32 px-3 text-left backdrop-blur-md transition-[background-color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-ink-950/52 active:opacity-75 motion-reduce:transition-none motion-reduce:active:opacity-100 ${FOCUS_RING}`}
+          className={`pointer-events-auto flex h-[44px] min-w-0 max-w-[min(170px,28vw)] items-center gap-1.5 rounded-full bg-ink-950/42 px-2.5 text-left backdrop-blur-md transition-[background-color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-ink-950/60 active:opacity-75 sm:max-w-[min(240px,32vw)] sm:gap-2 sm:px-3 motion-reduce:transition-none motion-reduce:active:opacity-100 ${FOCUS_RING}`}
         >
           <MessageCircle size={16} className="shrink-0 text-gold-200" aria-hidden="true" />
           <span className="sr-only">世界聊天</span>
@@ -212,7 +212,7 @@ export function BottomNavBar({
 
       <div
         data-testid="hud-quick-actions"
-        className="pointer-events-auto flex shrink-0 items-end gap-1.5"
+        className="pointer-events-auto flex shrink-0 items-end gap-1 sm:gap-1.5"
       >
         {QUICK_ACTIONS.filter((action) => isGameplayUnlocked(action.feature, playerLevel)).map(
           (action) => {
@@ -229,7 +229,7 @@ export function BottomNavBar({
                 title={action.ariaLabel}
                 data-testid={`hud-quick-action-${action.key}`}
                 data-guide-target={`hud-quick-action-${action.key}`}
-                className={`relative flex h-[64px] w-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl bg-transparent p-0 transition-[transform,opacity] duration-150 active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 ${FOCUS_RING}`}
+                className={`relative flex h-[60px] w-[48px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl bg-transparent p-0 transition-[transform,opacity] duration-150 active:scale-[0.96] sm:h-[64px] sm:w-[54px] motion-reduce:transition-none motion-reduce:active:scale-100 ${FOCUS_RING}`}
               >
                 {isUnseen ? (
                   <span
@@ -275,9 +275,9 @@ export function BottomNavBar({
                   aria-hidden="true"
                 />
               ) : (
-                <Sparkles size={15} strokeWidth={2.1} aria-hidden="true" />
+                <Coins size={15} strokeWidth={2.1} className="text-gold-200" aria-hidden="true" />
               )}
-              <span>{collecting ? '收取中…' : '一键收菜'}</span>
+              <span>{collecting ? '征收中…' : '一键征收'}</span>
               <span className="tabular-nums text-gold-200">
                 +{formatCompactNumber(pendingTotal)}
               </span>

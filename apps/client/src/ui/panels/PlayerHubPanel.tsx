@@ -7,6 +7,7 @@ import {
   Link2,
   Landmark,
   LogOut,
+  ReceiptText,
   Save,
   Server,
   Shield,
@@ -19,7 +20,10 @@ import type { CdkRedeemResponse, VipMeResponse } from '@js/shared';
 import { getHeroAvatarUrl } from '../../assets/hero-visuals';
 import { formatNumber } from '../../lib/format';
 import { ApiClientError, cdkApi, vipApi } from '../../net/http';
+import { p10PlayerMallApi } from '../../net/p10-player-mall-api';
 import { questsApi } from '../../net/quests-mail-api';
+import type { MallLedgerResponse } from '@js/shared';
+import { MallVipLedgerTab } from './mall/MallVipLedgerTab';
 import { useAuthStore } from '../../stores/auth-store';
 import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
 import { usePlayerStore } from '../../stores/player-store';
@@ -47,6 +51,7 @@ const TABS: ReadonlyArray<{
   { key: 'audio-video', label: '音画', icon: SlidersHorizontal },
   { key: 'cdk', label: '兑换码', icon: Gift },
   { key: 'vip', label: '仙缘', icon: Crown },
+  { key: 'ledger', label: '交易明细', icon: ReceiptText },
 ];
 
 function createRequestId(): string {
@@ -218,9 +223,12 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
   } | null>(null);
   const [vipRefreshKey, setVipRefreshKey] = useState(0);
   const [vipClaimingKey, setVipClaimingKey] = useState<string | null>(null);
+  const [ledgerData, setLedgerData] = useState<MallLedgerResponse | null>(null);
+  const [ledgerLoading, setLedgerLoading] = useState(false);
 
   useEffect(() => {
     setVipState(null);
+    setLedgerData(null);
     setCdkError(null);
     setCdkResult(null);
     setCdkSubmitting(false);
@@ -272,6 +280,24 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
       cancelled = true;
     };
   }, [activeTab, scopeKey, player?.vipGrowth, player?.vipLevel, vipRefreshKey]);
+
+  useEffect(() => {
+    if (activeTab !== 'ledger' || !scopeKey) return;
+    let cancelled = false;
+    setLedgerLoading(true);
+    void p10PlayerMallApi
+      .ledger()
+      .then((res) => {
+        if (!cancelled) setLedgerData(res);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setLedgerLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, scopeKey]);
 
   const avatarUrl = getHeroAvatarUrl(resolveHeroVisualId('hero_main', heroGender));
   const displayName = player?.name ?? user?.username ?? '云城修士';
@@ -437,94 +463,95 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
   };
 
   return (
-    <div className="flex max-h-[82vh] flex-col" data-testid="player-hub-panel">
+    <div className="flex max-h-[88vh] flex-col" data-testid="player-hub-panel">
       <ModalHeader
         icon={<UserRound size={18} strokeWidth={1.9} />}
         title="主公府邸"
-        subtitle="账号安全 · 音画设置 · 兑换码 · 仙缘"
+        subtitle="账号 · 音画 · 兑换码 · 仙缘 · 交易明细"
         onClose={closeModal}
       />
 
-      {/* 顶部角色名片摘要 */}
-      <div className="flex items-center gap-3 border-b border-gold-300/15 bg-ink-950/35 px-4 py-3">
-        <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gold-300/60 bg-gradient-to-br from-ink-800 to-ink-950">
-          {!avatarFailed && avatarUrl ? (
-            <img
-              src={avatarUrl}
-              alt={displayName}
-              className="h-full w-full object-cover object-top"
-              onError={() => setAvatarFailed(true)}
-            />
-          ) : (
-            <Shield size={20} className="text-gold-200" aria-hidden="true" />
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="truncate font-display text-[15px] font-bold text-mist-100">
+      {/* 顶部紧凑角色名片摘要（单行释放横屏纵高） */}
+      <div className="flex items-center justify-between gap-2 border-b border-gold-300/15 bg-ink-950/45 px-3 py-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gold-300/60 bg-gradient-to-br from-ink-800 to-ink-950">
+            {!avatarFailed && avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt={displayName}
+                className="h-full w-full object-cover object-top"
+                onError={() => setAvatarFailed(true)}
+              />
+            ) : (
+              <Shield size={16} className="text-gold-200" aria-hidden="true" />
+            )}
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className="truncate font-display text-[14px] font-bold text-mist-100">
               {displayName}
             </span>
             <span
               data-testid="player-hub-account-badge"
-              className="rounded-full border border-gold-300/35 bg-gold-300/15 px-2 py-0.5 text-[11px] font-semibold text-gold-200"
+              className="rounded-full border border-gold-300/35 bg-gold-300/15 px-1.5 py-0.5 text-[11px] font-semibold text-gold-200"
             >
               {accountType}
             </span>
-            <span className="rounded-full border border-jade-400/35 bg-jade-500/15 px-2 py-0.5 text-[11px] font-semibold text-jade-200">
+            <span className="rounded-full border border-jade-400/35 bg-jade-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-jade-200">
               VIP {displayedVipLevel}
             </span>
             {equippedTitleName ? (
               <span
                 data-testid="player-hub-equipped-title"
-                className="rounded-full border border-gold-300/45 bg-gold-300/15 px-2 py-0.5 text-[11px] font-semibold text-gold-100"
+                className="rounded-full border border-gold-300/45 bg-gold-300/15 px-1.5 py-0.5 text-[11px] font-semibold text-gold-100"
               >
                 {equippedTitleName}
               </span>
             ) : null}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-3 text-[12px] text-mist-300">
-            <span>Lv.{player?.level ?? 1}</span>
-            <span>战力 {formatNumber(player?.combatPower ?? 0)}</span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className={`h-2 w-2 rounded-full ${wsMeta.dot}`} aria-hidden="true" />
-              {wsMeta.label}
-            </span>
-          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2.5 text-[12px] tabular-nums text-mist-300">
+          <span>Lv.{player?.level ?? 1}</span>
+          <span>战力 {formatNumber(player?.combatPower ?? 0)}</span>
+          <span className="inline-flex items-center gap-1">
+            <span className={`h-2 w-2 rounded-full ${wsMeta.dot}`} aria-hidden="true" />
+            {wsMeta.label}
+          </span>
         </div>
       </div>
 
-      {/* 四分栏导航 */}
-      <div
-        role="tablist"
-        aria-label="角色中心栏目"
-        className="grid grid-cols-4 gap-1.5 border-b border-gold-300/15 px-4 py-2"
-      >
-        {TABS.map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              data-testid={`player-hub-tab-${tab.key}`}
-              onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-2 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
-                active
-                  ? 'border-gold-300/65 bg-gold-300/20 text-gold-100'
-                  : 'border-gold-300/15 bg-ink-950/35 text-mist-300 hover:border-gold-300/35 hover:text-mist-100'
-              }`}
-            >
-              <Icon size={14} strokeWidth={2} aria-hidden="true" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* 主体：左竖导航 + 右侧宽敞内容区（避免矮横屏多层叠头压扁正文） */}
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div
+          role="tablist"
+          aria-label="角色中心栏目"
+          className="flex w-[108px] shrink-0 flex-col gap-1 border-r border-gold-300/15 bg-ink-950/35 p-1.5 sm:w-[122px]"
+        >
+          {TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-testid={`player-hub-tab-${tab.key}`}
+                onClick={() => setActiveTab(tab.key)}
+                className={`inline-flex min-h-[44px] w-full items-center gap-1.5 rounded-xl border px-2.5 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
+                  active
+                    ? 'border-gold-300/65 bg-gold-300/20 text-gold-100'
+                    : 'border-transparent text-mist-300 hover:border-gold-300/25 hover:bg-white/[0.04] hover:text-mist-100'
+                }`}
+              >
+                <Icon size={14} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
 
-      {/* 内容区 */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        {/* 内容区 */}
+        <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-3 py-2.5 sm:px-4 sm:py-3">
         {activeTab === 'account' ? (
           <div className="space-y-4" role="tabpanel" aria-label="账号设置">
             <section className="rounded-2xl border border-gold-300/20 bg-ink-950/40 p-3">
@@ -1011,6 +1038,13 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
             </section>
           </div>
         ) : null}
+
+        {activeTab === 'ledger' ? (
+          <div role="tabpanel" aria-label="交易明细" data-testid="player-hub-ledger-panel">
+            <MallVipLedgerTab ledger={ledgerData} loading={ledgerLoading} />
+          </div>
+        ) : null}
+      </div>
       </div>
     </div>
   );

@@ -127,6 +127,21 @@ export function buildCampaignStagesResponse(tables: LoadedTables): CampaignStage
   });
 }
 
+function isUniqueConstraintError(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current !== null && typeof current === 'object'; depth += 1) {
+    const rec = current as { code?: unknown; message?: unknown; cause?: unknown };
+    if (typeof rec.code === 'string') {
+      if (rec.code === '23505' || rec.code.startsWith('SQLITE_CONSTRAINT')) return true;
+    }
+    if (typeof rec.message === 'string' && /UNIQUE constraint failed|duplicate key value/i.test(rec.message)) {
+      return true;
+    }
+    current = rec.cause;
+  }
+  return false;
+}
+
 export const campaignRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
 
@@ -507,12 +522,19 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
         if (!chapterHasClearedStage(ctx.tables, progressRows, chest.chapter)) {
           throw appError('CONFLICT', '请先通关本章任意关卡再开启宝箱');
         }
-        await repos.campaignParity.createChestClaim({
-          id: randomUUID(),
-          playerId: auth.playerId,
-          chestId: chest.id,
-          claimedAt: now,
-        });
+        try {
+          await repos.campaignParity.createChestClaim({
+            id: randomUUID(),
+            playerId: auth.playerId,
+            chestId: chest.id,
+            claimedAt: now,
+          });
+        } catch (error) {
+          if (isUniqueConstraintError(error)) {
+            throw appError('EVENT_ALREADY_CLAIMED', '该宝箱已开启');
+          }
+          throw error;
+        }
         const rewards = await applyRewards(repos, ctx.tables, auth.playerId, chest.rewards, now);
         const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
         const chapterExtras = await loadCampaignChapterExtrasResponse(
@@ -546,12 +568,19 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
         if (!progress || progress.clearedAt === null) {
           throw appError('STAGE_NOT_CLEARED', '通关对应关卡后才能领取首杀悬赏');
         }
-        await repos.campaignParity.createBountyClaim({
-          id: randomUUID(),
-          playerId: auth.playerId,
-          bountyId: bounty.id,
-          claimedAt: now,
-        });
+        try {
+          await repos.campaignParity.createBountyClaim({
+            id: randomUUID(),
+            playerId: auth.playerId,
+            bountyId: bounty.id,
+            claimedAt: now,
+          });
+        } catch (error) {
+          if (isUniqueConstraintError(error)) {
+            throw appError('EVENT_ALREADY_CLAIMED', '该首杀悬赏已领取');
+          }
+          throw error;
+        }
         const rewards = await applyRewards(repos, ctx.tables, auth.playerId, [bounty.reward], now);
         const playerState = await settlePlayerState(repos, ctx.tables, auth.playerId, now);
         const chapterExtras = await loadCampaignChapterExtrasResponse(

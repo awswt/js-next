@@ -24,6 +24,7 @@ import { useUiStore } from '../../stores/ui-store';
 import { formatNumber } from '../../lib/format';
 import { playerApi } from '../../net/http';
 import { ModalHeader } from '../components/ModalChrome';
+import { ParallaxStage } from '../kit';
 import { FOCUS_RING, TOUCH_TARGET } from '../lib/styles';
 
 type AuthTab = 'login' | 'register';
@@ -260,14 +261,23 @@ export function AuthModal() {
   const accountType = user ? (user.isGuest ? '游客' : '账号') : '未入籍';
 
   return (
-    <div className="flex max-h-[calc(100dvh_-_16px)] min-h-0 w-full flex-col">
+    <div className="relative flex max-h-[calc(100vh_-_16px)] min-h-0 w-full flex-col overflow-hidden rounded-2xl">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 opacity-28">
+        <ParallaxStage
+          sceneSrc="/assets/ui/redesign/parallax/login_scene.webp"
+          midSrc="/assets/ui/redesign/parallax/login_mid.webp"
+          nearSrc="/assets/ui/redesign/parallax/login_near.webp"
+          className="h-full w-full"
+          intensity={6}
+        />
+      </div>
+      <div className="relative z-[1] flex min-h-0 flex-1 flex-col bg-ink-950/72 backdrop-blur-[4px]">
       <ModalHeader
-        eyebrow="浮空仙城 · 云城户籍"
         title={isAuthenticated ? '云城户籍' : '入籍浮空城'}
         subtitle={
           isAuthenticated
             ? '管理你的账号、服务器与出征身份。'
-            : '游客一键开局，或使用账号登录 / 注册以保存云城进度。'
+            : '游客一键开局，或使用账号登录保存进度。'
         }
         icon={
           isAuthenticated ? (
@@ -279,7 +289,7 @@ export function AuthModal() {
         onClose={closeModal}
       />
 
-      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-3 py-2.5 sm:px-4 sm:py-3">
+      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-3 py-1.5 sm:px-4 sm:py-2">
         {isAuthenticated ? (
           <section aria-label="当前账号" className="rounded-2xl border border-gold-300/25 bg-ink-950/40 p-3">
             <div className="flex items-center gap-3">
@@ -401,7 +411,7 @@ export function AuthModal() {
               type="button"
               onClick={() => void handleGuest()}
               disabled={busy}
-              className={`gold-cta inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold tracking-wide disabled:cursor-wait disabled:opacity-65 ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]`}
+              className={`gold-cta inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-bold tracking-wide disabled:cursor-wait disabled:opacity-65 ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]`}
             >
               {busy ? (
                 <LoaderCircle size={17} strokeWidth={2} aria-hidden="true" className="animate-spin" />
@@ -410,20 +420,17 @@ export function AuthModal() {
               )}
               {busy ? '入籍中…' : '游客一键开局'}
             </button>
-            <p className="mt-1.5 text-center text-[11px] text-mist-500">
-              无需账号，立即以游客身份进入浮空城
-            </p>
 
-            <div className="my-2.5 flex items-center gap-2 text-[10px] tracking-wider text-mist-500">
-              <span className="h-px flex-1 bg-gold-300/10" />
+            <div className="my-1 flex items-center gap-2 text-[12px] tracking-wider text-mist-400">
+              <span className="h-px flex-1 bg-gold-300/15" />
               或使用账号
-              <span className="h-px flex-1 bg-gold-300/10" />
+              <span className="h-px flex-1 bg-gold-300/15" />
             </div>
 
             <div
               role="tablist"
               aria-label="账号入口"
-              className="flex items-center gap-1 rounded-xl border border-gold-300/20 bg-ink-950/30 p-1"
+              className="flex items-center gap-1 rounded-xl border border-gold-300/20 bg-ink-950/30 p-0.5"
             >
               {(
                 [
@@ -445,9 +452,9 @@ export function AuthModal() {
                       setFieldErrors({});
                       setFormError(null);
                     }}
-                    className={`inline-flex min-h-[48px] flex-1 items-center justify-center rounded-lg border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 sm:text-sm ${FOCUS_RING} ${
+                    className={`inline-flex min-h-[40px] flex-1 items-center justify-center rounded-lg border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 lg:min-h-[44px] sm:text-sm ${FOCUS_RING} ${
                       active
-                        ? 'border-gold-300/50 bg-jade-500/20 text-gold-200'
+                        ? 'border-gold-300/60 bg-gold-300/20 text-gold-100'
                         : 'border-transparent text-mist-300 hover:bg-ink-800/40'
                     }`}
                   >
@@ -462,10 +469,11 @@ export function AuthModal() {
               role="tabpanel"
               onSubmit={(event) => void handleSubmit(event)}
               noValidate
-              className="mt-2.5 flex flex-col gap-2"
+              className="mt-1.5 flex flex-col gap-1"
             >
+              <div className={tab === 'login' ? 'grid grid-cols-2 gap-2' : 'flex flex-col gap-1.5'}>
               <div>
-                <label htmlFor="auth-username" className="mb-1 block text-xs font-medium text-mist-100">
+                <label htmlFor="auth-username" className="mb-0.5 block text-[12px] font-medium text-mist-100">
                   用户名
                 </label>
                 <input
@@ -483,22 +491,22 @@ export function AuthModal() {
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  placeholder="3–32 位字母、数字或下划线"
+                  placeholder="3–32 位账号"
                   aria-invalid={fieldErrors.username ? true : undefined}
                   aria-describedby={fieldErrors.username ? 'auth-username-error' : undefined}
-                  className={`${INPUT_CLASS} ${
+                  className={`${INPUT_CLASS} min-h-[44px] ${
                     fieldErrors.username ? 'border-cinnabar-500/70' : 'border-gold-300/20'
                   }`}
                 />
                 {fieldErrors.username ? (
-                  <p id="auth-username-error" className="mt-1 text-[11px] leading-snug text-cinnabar-400">
+                  <p id="auth-username-error" className="mt-0.5 text-[12px] leading-snug text-cinnabar-400">
                     {fieldErrors.username}
                   </p>
                 ) : null}
               </div>
 
               <div>
-                <label htmlFor="auth-password" className="mb-1 block text-xs font-medium text-mist-100">
+                <label htmlFor="auth-password" className="mb-0.5 block text-[12px] font-medium text-mist-100">
                   密码
                 </label>
                 <input
@@ -516,15 +524,16 @@ export function AuthModal() {
                   placeholder="至少 6 位"
                   aria-invalid={fieldErrors.password ? true : undefined}
                   aria-describedby={fieldErrors.password ? 'auth-password-error' : undefined}
-                  className={`${INPUT_CLASS} ${
+                  className={`${INPUT_CLASS} min-h-[44px] ${
                     fieldErrors.password ? 'border-cinnabar-500/70' : 'border-gold-300/20'
                   }`}
                 />
                 {fieldErrors.password ? (
-                  <p id="auth-password-error" className="mt-1 text-[11px] leading-snug text-cinnabar-400">
+                  <p id="auth-password-error" className="mt-0.5 text-[12px] leading-snug text-cinnabar-400">
                     {fieldErrors.password}
                   </p>
                 ) : null}
+              </div>
               </div>
 
               {tab === 'register' ? (
@@ -588,7 +597,7 @@ export function AuthModal() {
               <button
                 type="submit"
                 disabled={busy}
-                className={`jade-button inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold tracking-wide disabled:cursor-wait disabled:opacity-65 ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]`}
+                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-gold-300/65 bg-[linear-gradient(90deg,rgba(199,70,54,0.88),rgba(176,56,42,0.86))] px-5 py-2 text-sm font-semibold tracking-wide text-[#fbf6e8] shadow-[0_6px_16px_rgba(120,28,20,0.34)] transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:brightness-110 active:scale-[0.98] disabled:cursor-wait disabled:opacity-65 ${TOUCH_TARGET} ${FOCUS_RING}`}
               >
                 {busy ? (
                   <LoaderCircle size={16} strokeWidth={2} aria-hidden="true" className="animate-spin" />
@@ -605,66 +614,66 @@ export function AuthModal() {
           </>
         )}
 
-        <form
-          onSubmit={handleServerSubmit}
-          className="mt-3 rounded-xl border border-gold-300/20 bg-ink-950/30 p-2.5"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <label htmlFor="auth-server-url" className="inline-flex items-center gap-1.5 text-xs font-medium text-mist-100">
-              <Server size={13} strokeWidth={2} aria-hidden="true" className="text-jade-300" />
+        <details className="mt-1.5 rounded-xl border border-gold-300/18 bg-ink-950/35 px-2.5 py-1">
+          <summary className="flex min-h-[32px] cursor-pointer list-none items-center justify-between gap-2 text-[12px] font-medium text-mist-300 hover:text-gold-200 lg:min-h-[36px]">
+            <span className="inline-flex items-center gap-1.5">
+              <Server size={13} strokeWidth={2} aria-hidden="true" className="text-gold-300" />
+              切换区服
+            </span>
+            <span className="text-[11px] text-mist-400">
+              {serverUrl ? '已选自定义区服' : '默认云城区服'}
+            </span>
+          </summary>
+          <form onSubmit={handleServerSubmit} className="mt-2 space-y-1.5 border-t border-gold-300/12 pt-2">
+            <label htmlFor="auth-server-url" className="sr-only">
               服务器地址
             </label>
-            <span
-              title={serverUrl || '同源代理'}
-              className="max-w-[180px] truncate text-[10px] text-mist-500"
-            >
-              当前：{serverUrl || '同源代理'}
-            </span>
-          </div>
-          <div className="mt-1.5 flex items-stretch gap-1.5">
-            <input
-              id="auth-server-url"
-              name="serverUrl"
-              type="text"
-              inputMode="url"
-              value={serverInput}
-              onChange={(event) => setServerInput(event.target.value)}
-              autoComplete="url"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              placeholder="http://localhost:3001"
-              aria-describedby="auth-server-hint"
-              disabled={busy}
-              className={`${INPUT_CLASS} min-w-0 flex-1 border-gold-300/20 disabled:cursor-wait disabled:opacity-60`}
-            />
-            <button
-              type="submit"
-              disabled={busy}
-              className={`ghost-button inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold disabled:cursor-wait disabled:opacity-60 ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,background-color] duration-150 active:scale-[0.97]`}
-            >
-              <Save size={14} strokeWidth={2} aria-hidden="true" />
-              保存并应用
-            </button>
-          </div>
-          <p id="auth-server-hint" className="mt-1.5 text-[10px] leading-snug text-mist-500">
-            留空 = 使用当前站点代理（开发环境默认转发到 3001）。
-          </p>
-          {serverMessage ? (
-            <p
-              role={serverMessage.tone === 'error' ? 'alert' : 'status'}
-              className={`mt-1.5 text-[11px] leading-snug ${
-                serverMessage.tone === 'error'
-                  ? 'text-cinnabar-400'
-                  : serverMessage.tone === 'success'
-                    ? 'text-jade-300'
-                    : 'text-gold-200'
-              }`}
-            >
-              {serverMessage.text}
+            <div className="flex items-stretch gap-1.5">
+              <input
+                id="auth-server-url"
+                name="serverUrl"
+                type="text"
+                inputMode="url"
+                value={serverInput}
+                onChange={(event) => setServerInput(event.target.value)}
+                autoComplete="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="http://localhost:3001"
+                aria-describedby="auth-server-hint"
+                disabled={busy}
+                className={`${INPUT_CLASS} min-w-0 flex-1 border-gold-300/20 disabled:cursor-wait disabled:opacity-60`}
+              />
+              <button
+                type="submit"
+                disabled={busy}
+                className={`ghost-button inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-[12px] font-semibold disabled:cursor-wait disabled:opacity-60 ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,background-color] duration-150 active:scale-[0.97]`}
+              >
+                <Save size={14} strokeWidth={2} aria-hidden="true" />
+                保存并应用
+              </button>
+            </div>
+            <p id="auth-server-hint" className="text-[12px] leading-snug text-mist-400">
+              留空使用当前站点代理（开发环境默认转发到 3001）。
             </p>
-          ) : null}
-        </form>
+            {serverMessage ? (
+              <p
+                role={serverMessage.tone === 'error' ? 'alert' : 'status'}
+                className={`text-[12px] leading-snug ${
+                  serverMessage.tone === 'error'
+                    ? 'text-cinnabar-400'
+                    : serverMessage.tone === 'success'
+                      ? 'text-jade-300'
+                      : 'text-gold-200'
+                }`}
+              >
+                {serverMessage.text}
+              </p>
+            ) : null}
+          </form>
+        </details>
+      </div>
       </div>
     </div>
   );

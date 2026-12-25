@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { REWARD_TYPE_LABELS } from '@js/shared';
+import { formatTriggerType } from '../../../lib/zh-labels';
 import type {
   Reward,
   Wp12CityStateResponse,
@@ -32,6 +33,7 @@ import { useUiStore, type ModalInput, type Wp12Tab } from '../../../stores/ui-st
 import { wp12Api } from '../../../net/wp12-content-api';
 import { formatNumber, formatRewards } from '../../../lib/format';
 import { FOCUS_RING } from '../../lib/styles';
+import { SelectMenu } from '../../kit';
 
 const TAB_DEFS: readonly { key: Wp12Tab; label: string; icon: typeof BookOpen }[] = [
   { key: 'codex', label: '珍宝图鉴', icon: Gift },
@@ -506,7 +508,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
                 onClick={() => setStoryFilter(trigger.type)}
                 className={`${CHIP} ${storyFilter === trigger.type ? 'border-gold-200 text-gold-100' : ''}`}
               >
-                {trigger.name} · {trigger.type}
+                {trigger.name} · {formatTriggerType(trigger.type)}
               </button>
             ))}
           </div>
@@ -514,7 +516,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
             <div className="mt-2 flex flex-wrap gap-1.5">
               {story.progress.map((item) => (
                 <span key={`${item.triggerType}:${item.triggerKey}`} className={CHIP}>
-                  {item.triggerType}:{item.triggerKey} ×{item.count}
+                  {formatTriggerType(item.triggerType)}：{item.triggerKey} ×{item.count}
                 </span>
               ))}
             </div>
@@ -732,19 +734,20 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-[15px] font-semibold text-gold-100">主城营建 · 147 建筑目录</h3>
             <div className="flex flex-wrap items-center gap-1.5">
-              <select
-                aria-label="选择要建造的建筑"
-                className="min-h-[40px] max-w-[220px] rounded-md border border-gold-300/30 bg-ink-950 px-2 text-[13px] text-mist-100"
-                value={selectedBuildingId ?? ''}
-                onChange={(event) => setSelectedBuildingId(event.target.value ? Number(event.target.value) : null)}
-              >
-                <option value="">选择建筑…</option>
-                {buildCandidates.map((building) => (
-                  <option key={building.id} value={building.id}>
-                    #{building.id} {building.name}（Lv.{building.openLevel} 开放）
-                  </option>
-                ))}
-              </select>
+              <SelectMenu
+                ariaLabel="选择要建造的建筑"
+                value={selectedBuildingId === null ? '' : String(selectedBuildingId)}
+                onChange={(val) => setSelectedBuildingId(val ? Number(val) : null)}
+                placeholder="选择建筑…"
+                className="min-w-[180px] max-w-[240px]"
+                options={[
+                  { value: '', label: '选择建筑…' },
+                  ...buildCandidates.map((building) => ({
+                    value: String(building.id),
+                    label: `#${building.id} ${building.name}（Lv.${building.openLevel} 开放）`,
+                  })),
+                ]}
+              />
               <button
                 type="button"
                 className={`${BTN} ${FOCUS_RING}`}

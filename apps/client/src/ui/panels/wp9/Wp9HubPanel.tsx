@@ -7,10 +7,12 @@ import type {
   Wp9TrainingStateResponse,
 } from '@js/shared';
 import { formatNumber } from '../../../lib/format';
+import { formatStatLabel } from '../../../lib/zh-labels';
 import { wp9Api } from '../../../net/wp9-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { ModalHeader } from '../../components/ModalChrome';
+import { SelectMenu } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
 import { Wp9OrangeQuestSection } from './Wp9HeroGrowthSections';
 
@@ -106,7 +108,7 @@ function SalaryTab() {
         </button>
       </section>
       <section className="rounded-2xl border border-white/10 bg-ink-950/35 p-3 text-[11px] leading-5 text-mist-300">
-        声望来自天赋突破与橙将任务链。官职按 29 级原版模板自动晋升，俸禄每日仅可领取一次，重复请求由数据库唯一约束拦截。
+        声望来自天赋突破与橙将任务链。官职按 29 级名臣序列自动晋升，俸禄每日仅可领取一次。
       </section>
     </div>
   );
@@ -263,7 +265,7 @@ function MeditationTab() {
         message:
           action === 'meditate'
             ? `武将经验 +${formatNumber(result.gainedExp)}`
-            : result.rewards.map((item) => `${item.type} +${formatNumber(item.amount)}`).join(' · '),
+            : result.rewards.map((item) => `${formatStatLabel(item.type)} +${formatNumber(item.amount)}`).join(' · '),
       });
       await usePlayerStore.getState().fetchState({ silent: true });
     } catch {
@@ -381,34 +383,30 @@ function TrainingTab() {
   return (
     <div className="space-y-3" data-testid="wp9-training-tab">
       <div className="flex gap-2">
-        <select
+        <SelectMenu
+          ariaLabel="选择练功武将"
           value={heroId}
-          onChange={(event) => setHeroId(event.target.value)}
-          className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-gold-300/25 bg-ink-950/55 px-2 text-[12px] text-mist-100"
-          aria-label="选择练功武将"
-        >
-          {heroes.map((hero) => (
-            <option key={hero.id} value={hero.id}>
-              {hero.name} Lv.{hero.level}
-            </option>
-          ))}
-        </select>
-        <select
-          value={selected?.id ?? 1}
-          onChange={(event) => setTemplateId(Number(event.target.value))}
-          className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-gold-300/25 bg-ink-950/55 px-2 text-[12px] text-mist-100"
-          aria-label="选择练功模板"
-        >
-          {state.templates.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name} · {item.characterLevel}级
-            </option>
-          ))}
-        </select>
+          onChange={setHeroId}
+          className="min-w-0 flex-1"
+          options={heroes.map((hero) => ({
+            value: hero.id,
+            label: `${hero.name} Lv.${hero.level}`,
+          }))}
+        />
+        <SelectMenu
+          ariaLabel="选择练功模板"
+          value={String(selected?.id ?? 1)}
+          onChange={(val) => setTemplateId(Number(val))}
+          className="min-w-0 flex-1"
+          options={state.templates.map((item) => ({
+            value: String(item.id),
+            label: `${item.name} · ${item.characterLevel}级`,
+          }))}
+        />
       </div>
       {selected ? (
         <p className="rounded-xl border border-white/10 bg-ink-950/35 p-2.5 text-[11px] leading-5 text-mist-300">
-          {selected.description || selected.name} · 每级 {selected.bonusType} +{selected.bonusValue} · 上限 {selected.maxLevel} 级
+          {selected.description || selected.name} · 每级 {formatStatLabel(selected.bonusType)} +{selected.bonusValue} · 上限 {selected.maxLevel} 级
         </p>
       ) : null}
       <div className="grid gap-2 sm:grid-cols-2">

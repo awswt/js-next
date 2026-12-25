@@ -60,25 +60,35 @@ export function Wp13ArenaSection({
     }
   };
 
-  if (status === 'loading' && !state) return <Wp13Loading label="正在投影神将榜与 17 档宝箱…" />;
+  if (status === 'loading' && !state) return <Wp13Loading label="正在载入神将榜与宝箱…" />;
   if (status === 'error' && !state) return <Wp13Error message="神将榜加载失败" onRetry={() => void load()} />;
   if (!state) return null;
 
   const current = state.currentChest;
+  const formatRankRange = (minRank: number, maxRank: number) =>
+    minRank === maxRank ? `第 ${minRank} 名` : `第 ${minRank}–${maxRank} 名`;
   return (
     <div className="thin-scroll h-full min-h-0 overflow-y-auto px-3 pb-4 pt-2" data-testid="wp13-arena-section">
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Wp13Stat label="我的排名" value={`第 ${formatNumber(state.myRank)} 名`} hint={state.seasonKey} />
-        <Wp13Stat label="当前宝箱" value={current?.name ?? '暂无'} hint={current ? `第 ${current.minRank}-${current.maxRank} 名` : ''} />
-        <Wp13Stat label="挑战费用档" value={`${state.buyChallengeCosts.length} 档`} hint="buy_challenge_gold_costs" />
-        <Wp13Stat label="冷却清除" value={`${state.cooldownCost.goldConsume} 金币`} hint={state.cooldownCost.name} />
+        <Wp13Stat label="我的排名" value={`第 ${formatNumber(state.myRank)} 名`} hint="本月赛季" />
+        <Wp13Stat
+          label="当前宝箱"
+          value={current?.name ?? '暂无'}
+          hint={current ? formatRankRange(current.minRank, current.maxRank) : ''}
+        />
+        <Wp13Stat label="可加购挑战" value={`最多 ${state.buyChallengeCosts.length} 次`} hint="元宝递增" />
+        <Wp13Stat
+          label="重置冷却"
+          value={`${state.cooldownCost.goldConsume} 元宝`}
+          hint={/^[a-z_]+$/i.test(state.cooldownCost.name) ? '立即消除冷却' : state.cooldownCost.name}
+        />
       </div>
 
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         <section className={WP13_CARD}>
           <Wp13SectionTitle
             title="神将榜宝箱"
-            detail="按 arena_bonuss 投影；每月每档唯一领取，奖励走服务端账本"
+            detail="每月每档可领取一次，按排名达标档位发放"
             action={
               <SealButton
                 loading={busy === 'claim'}
@@ -108,7 +118,7 @@ export function Wp13ArenaSection({
                   {chest.isCurrentTier ? <Crown size={14} className="text-gold-200" aria-hidden="true" /> : null}
                 </div>
                 <div className="text-[11px] text-mist-400">
-                  第 {chest.minRank}-{chest.maxRank} 名 · {chest.claimed ? '已领取' : chest.claimable ? '可领取' : '未达档'}
+                  {formatRankRange(chest.minRank, chest.maxRank)} · {chest.claimed ? '已领取' : chest.claimable ? '可领取' : '未达档'}
                 </div>
                 <div className="mt-1 text-[11px] text-gold-200/85">{formatRewards(chest.rewards)}</div>
               </div>
@@ -136,15 +146,15 @@ export function Wp13ArenaSection({
           </section>
 
           <section className={WP13_CARD}>
-            <Wp13SectionTitle title="挑战与封神投影" detail="协议-only 竞技状态参考快照" />
+            <Wp13SectionTitle title="挑战与封神概览" detail="演武加购次数与神格槽一览" />
             <div className="grid grid-cols-2 gap-2">
-              <Wp13Stat label="挑战加购档" value={state.buyChallengeCosts.length} hint={`首档 ${state.buyChallengeCosts[0]?.gold ?? 0} 金币`} />
+              <Wp13Stat label="挑战加购档" value={state.buyChallengeCosts.length} hint={`首档 ${state.buyChallengeCosts[0]?.gold ?? 0} 元宝`} />
               <Wp13Stat label="封神榜神格槽" value={godList?.slotTemplateCount ?? 0} hint={`升级 ${godList?.slotUpgradeCount ?? 0} 条`} />
             </div>
             <div className="mt-2 max-h-[130px] overflow-y-auto text-[11px] text-mist-400">
               {state.buyChallengeCosts.map((cost) => (
                 <span key={cost.times} className="mr-2 inline-block">
-                  #{cost.times}: {cost.gold} 金币
+                  第 {cost.times} 次: {cost.gold} 元宝
                 </span>
               ))}
             </div>

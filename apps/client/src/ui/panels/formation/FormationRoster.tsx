@@ -40,12 +40,12 @@ export function FormationRoster({
     <div className="flex min-h-0 flex-1 flex-col gap-1.5">
       <div className="flex items-center justify-between text-[11px] text-mist-300 sm:text-xs">
         <span>麾下武将（{heroes.length}）</span>
-        <span className="hidden sm:inline">点击选中 · 再点一次取消</span>
+        <span className="hidden sm:inline">上下滑动浏览 · 长按/横拖上阵 · 点击选中</span>
       </div>
       <div
         data-testid="roster-list"
         data-formation-roster="true"
-        className={`thin-scroll grid max-h-[280px] min-h-0 flex-1 grid-cols-2 content-start gap-1.5 overflow-y-auto rounded-xl pr-1 transition-shadow duration-150 sm:max-h-[340px] sm:grid-cols-3 sm:gap-2 landscape:max-h-[min(64dvh,320px)] landscape:grid-cols-2 landscape:gap-1.5 lg:max-h-[390px] lg:grid-cols-3 ${
+        className={`thin-scroll grid max-h-[280px] min-h-0 flex-1 touch-pan-y grid-cols-2 content-start gap-1.5 overflow-y-auto overscroll-contain rounded-xl pr-1 transition-shadow duration-150 sm:max-h-[340px] sm:grid-cols-3 sm:gap-2 landscape:max-h-[min(64dvh,320px)] landscape:grid-cols-2 landscape:gap-1.5 lg:max-h-[390px] lg:grid-cols-3 ${
           dragOver?.type === 'roster' ? 'ring-2 ring-jade-300/80 ring-offset-2 ring-offset-ink-950/60' : ''
         }`}
       >
@@ -69,7 +69,7 @@ export function FormationRoster({
               onPointerUp={onDragPointerUp}
               onPointerCancel={onDragPointerCancel}
               onContextMenu={(event) => event.preventDefault()}
-              className={`relative flex touch-none select-none items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition-[border-color,background-color,transform] duration-150 active:scale-[0.98] ${FOCUS_RING} ${
+              className={`relative flex touch-pan-y select-none items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition-[border-color,background-color,transform] duration-150 active:scale-[0.98] ${FOCUS_RING} ${
                 selected
                   ? 'border-gold-300 bg-gold-400/15 shadow-[0_0_18px_rgba(244,211,130,0.22)]'
                   : 'border-white/10 bg-ink-900/60 hover:border-gold-300/40 hover:bg-ink-800/70'

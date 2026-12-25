@@ -16,6 +16,7 @@ import { useUiStore } from '../../../stores/ui-store';
 import { formatNumber } from '../../../lib/format';
 import {
   DRAG_THRESHOLD_PX,
+  ROSTER_LONG_PRESS_MS,
   buildInitialDraft,
   buildFallbackFormationOptions,
   type ActiveDrag,
@@ -211,6 +212,49 @@ export function useFormationState() {
     benchHero(selectedHeroId);
   };
 
+  const clearDragTimer = (drag: ActiveDrag | null) => {
+    if (drag?.longPressTimer != null) {
+      window.clearTimeout(drag.longPressTimer);
+      drag.longPressTimer = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      clearDragTimer(dragRef.current);
+    };
+  }, []);
+
+  const activateDrag = (
+    targetEl: HTMLButtonElement | null,
+    drag: ActiveDrag,
+    clientX: number,
+    clientY: number,
+  ) => {
+    clearDragTimer(drag);
+    drag.active = true;
+    setSelectedHeroId(null);
+    if (targetEl) {
+      try {
+        if (!targetEl.hasPointerCapture(drag.pointerId)) {
+          targetEl.setPointerCapture(drag.pointerId);
+        }
+      } catch {
+        // 部分合成事件不支持指针捕获时退化为普通指针移动监听
+      }
+    }
+    const hero = heroById.get(drag.heroId);
+    if (hero) {
+      setDragVisual({
+        heroId: hero.id,
+        name: hero.name,
+        templateId: hero.templateId,
+        x: clientX,
+        y: clientY,
+      });
+    }
+  };
+
   const handleDragPointerDown = (
     event: ReactPointerEvent<HTMLButtonElement>,
     heroId: string,
@@ -219,7 +263,9 @@ export function useFormationState() {
     if (saving) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     if (dragRef.current) return;
-    dragRef.current = {
+    const isTouchRoster = source === 'roster' && event.pointerType !== 'mouse';
+    const targetEl = event.currentTarget;
+    const drag: ActiveDrag = {
       heroId,
       source,
       pointerId: event.pointerId,
@@ -227,9 +273,22 @@ export function useFormationState() {
       startX: event.clientX,
       startY: event.clientY,
       active: false,
+      cancelledByScroll: false,
+      longPressTimer: null,
     };
+    dragRef.current = drag;
+
+    if (isTouchRoster) {
+      // 触屏列表不抢占 pointerdown，优先保留原生纵向拖滑滚动；长按或横向拖出再进入拖拽上阵
+      drag.longPressTimer = window.setTimeout(() => {
+        if (dragRef.current !== drag || drag.active || drag.cancelledByScroll) return;
+        activateDrag(targetEl, drag, drag.startX, drag.startY);
+      }, ROSTER_LONG_PRESS_MS);
+      return;
+    }
+
     try {
-      event.currentTarget.setPointerCapture(event.pointerId);
+      targetEl.setPointerCapture(event.pointerId);
     } catch {
       // 部分合成事件不支持指针捕获时退化为普通指针移动监听
     }
@@ -237,12 +296,30 @@ export function useFormationState() {
 
   const handleDragPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag || drag.pointerId !== event.pointerId || drag.cancelledByScroll) return;
     if (!drag.active) {
-      const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
-      if (distance < DRAG_THRESHOLD_PX) return;
-      drag.active = true;
-      setSelectedHeroId(null);
+      const dx = event.clientX - drag.startX;
+      const dy = event.clientY - drag.startY;
+      const absX = Math.abs(dx);
+      const absY = Math.abs(dy);
+      const isTouchRoster = drag.source === 'roster' && drag.pointerType !== 'mouse';
+      if (isTouchRoster) {
+        if (absY >= DRAG_THRESHOLD_PX && absY >= absX) {
+          // 明显纵向滑动：放弃本次拖拽，交由浏览器原生 touch-pan-y 流畅滚动列表
+          clearDragTimer(drag);
+          drag.cancelledByScroll = true;
+          return;
+        }
+        if (absX >= DRAG_THRESHOLD_PX && absX > absY * 1.2) {
+          activateDrag(event.currentTarget, drag, event.clientX, event.clientY);
+        } else {
+          return;
+        }
+      } else {
+        const distance = Math.hypot(dx, dy);
+        if (distance < DRAG_THRESHOLD_PX) return;
+        activateDrag(event.currentTarget, drag, event.clientX, event.clientY);
+      }
     }
     const hero = heroById.get(drag.heroId);
     if (hero) {
@@ -273,6 +350,7 @@ export function useFormationState() {
   const finishDrag = (event: ReactPointerEvent<HTMLButtonElement>, cancelled: boolean) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
+    clearDragTimer(drag);
     dragRef.current = null;
     try {
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
@@ -283,7 +361,7 @@ export function useFormationState() {
     }
     setDragVisual(null);
     setDragOver(null);
-    if (!drag.active) return;
+    if (!drag.active || drag.cancelledByScroll) return;
     suppressClickUntilRef.current = performance.now() + (drag.pointerType === 'touch' ? 450 : 80);
     if (cancelled) return;
     const under = document.elementFromPoint(event.clientX, event.clientY);

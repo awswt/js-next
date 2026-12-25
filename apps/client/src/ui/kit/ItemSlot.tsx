@@ -4,6 +4,29 @@ import { FOCUS_RING } from '../lib/styles';
 
 export type ItemQuality = 'BLUE' | 'PURPLE' | 'GOLD' | 'RED' | 'GOD';
 
+function formatSlotQuantity(quantity: number): string {
+  const safe = Math.max(0, Math.round(quantity));
+  if (safe >= 100_000_000) return `${(safe / 100_000_000).toFixed(1).replace(/\.0$/, '')}亿`;
+  if (safe >= 10_000) return `${(safe / 10_000).toFixed(1).replace(/\.0$/, '')}万`;
+  return String(safe);
+}
+
+const SCROLL_QUALITY_BORDER: Record<ItemQuality, string> = {
+  BLUE: '#3b82b6',
+  PURPLE: '#7c5cbf',
+  GOLD: '#b68328',
+  RED: '#c74636',
+  GOD: '#c97a16',
+};
+
+const SCROLL_QUALITY_BG: Record<ItemQuality, string> = {
+  BLUE: 'linear-gradient(180deg, #eef6fb 0%, #e1edf5 100%)',
+  PURPLE: 'linear-gradient(180deg, #f3effa 0%, #e8e0f5 100%)',
+  GOLD: 'linear-gradient(180deg, #fbf4e2 0%, #f1e3c0 100%)',
+  RED: 'linear-gradient(180deg, #fceee9 0%, #f5dcd4 100%)',
+  GOD: 'linear-gradient(180deg, #fdf5df 0%, #f3dfad 100%)',
+};
+
 interface QualityMeta {
   label: string;
   accent: string;
@@ -64,6 +87,7 @@ export const ITEM_QUALITY_NAME_COLOR: Record<ItemQuality, string> = {
 };
 
 const SIZE_CLASS = {
+  xs: 'h-[40px] w-[40px]',
   sm: 'h-[48px] w-[48px]',
   md: 'h-[64px] w-[64px]',
   lg: 'h-[80px] w-[80px]',
@@ -79,6 +103,7 @@ export interface ItemSlotProps
   quantity?: number;
   selected?: boolean;
   size?: keyof typeof SIZE_CLASS;
+  tone?: 'stage' | 'scroll';
 }
 
 export const ItemSlot = forwardRef<HTMLButtonElement, ItemSlotProps>(function ItemSlot(
@@ -91,6 +116,7 @@ export const ItemSlot = forwardRef<HTMLButtonElement, ItemSlotProps>(function It
     quantity,
     selected = false,
     size = 'md',
+    tone = 'stage',
     disabled = false,
     className = '',
     ...props
@@ -98,6 +124,7 @@ export const ItemSlot = forwardRef<HTMLButtonElement, ItemSlotProps>(function It
   ref,
 ) {
   const qualityMeta = quality ? QUALITY_META[quality] : null;
+  const isScroll = tone === 'scroll';
   const highTier = quality === 'GOLD' || quality === 'RED' || quality === 'GOD';
   const accessibleDetails = [
     label,
@@ -107,10 +134,16 @@ export const ItemSlot = forwardRef<HTMLButtonElement, ItemSlotProps>(function It
   ].filter((item): item is string => Boolean(item));
   const qualityStyle: CSSProperties | undefined =
     qualityMeta && !selected
-      ? {
-          borderColor: qualityMeta.accent,
-          boxShadow: `0 0 10px ${qualityMeta.glow}, inset 0 0 10px ${qualityMeta.glow}`,
-        }
+      ? isScroll && quality
+        ? {
+            borderColor: SCROLL_QUALITY_BORDER[quality],
+            backgroundImage: SCROLL_QUALITY_BG[quality],
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.75)',
+          }
+        : {
+            borderColor: qualityMeta.accent,
+            boxShadow: `0 0 10px ${qualityMeta.glow}, inset 0 0 10px ${qualityMeta.glow}`,
+          }
       : undefined;
 
   return (
@@ -123,15 +156,17 @@ export const ItemSlot = forwardRef<HTMLButtonElement, ItemSlotProps>(function It
       aria-pressed={selected}
       title={label}
       style={qualityStyle}
-      className={`pointer-events-auto relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] border bg-ink-900/65 p-1 transition-[transform,border-color,background-color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none motion-reduce:active:scale-100 ${SIZE_CLASS[size]} ${
-        qualityMeta ? '' : 'border-white/20'
+      className={`pointer-events-auto relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] border p-1 transition-[transform,border-color,background-color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none motion-reduce:active:scale-100 ${
+        isScroll ? 'bg-[#f4ebd6]' : 'bg-ink-900/65'
+      } ${SIZE_CLASS[size]} ${
+        qualityMeta ? '' : isScroll ? 'border-[rgba(168,134,72,0.45)]' : 'border-white/20'
       } ${
         selected
           ? 'border-gold-200 ring-2 ring-gold-200/85 shadow-[0_0_18px_rgba(242,213,143,0.46)]'
           : ''
       } ${FOCUS_RING} ${className}`}
     >
-      {qualityMeta ? (
+      {qualityMeta && !isScroll ? (
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-0"
@@ -148,12 +183,16 @@ export const ItemSlot = forwardRef<HTMLButtonElement, ItemSlotProps>(function It
           className="relative z-[1] h-full w-full rounded-[6px] object-cover"
         />
       ) : (
-        <span className="relative z-[1] flex h-full w-full items-center justify-center rounded-[6px] bg-ink-950/45 text-mist-300">
+        <span
+          className={`relative z-[1] flex h-full w-full items-center justify-center rounded-[6px] ${
+            isScroll ? 'bg-transparent text-[#8c6018]' : 'bg-ink-950/45 text-mist-300'
+          }`}
+        >
           {fallback}
         </span>
       )}
 
-      {qualityMeta ? (
+      {qualityMeta && !isScroll ? (
         <>
           <span
             aria-hidden="true"
@@ -180,14 +219,24 @@ export const ItemSlot = forwardRef<HTMLButtonElement, ItemSlotProps>(function It
       ) : null}
 
       {enhancement !== undefined && enhancement > 0 ? (
-        <span className="absolute bottom-1 left-1 z-10 rounded-[4px] bg-ink-950/80 px-1 text-[12px] font-semibold leading-[16px] tabular-nums text-gold-100">
+        <span className="absolute bottom-1 left-1 z-10 rounded-[4px] bg-ink-950/80 px-1 text-[11px] font-semibold leading-[15px] tabular-nums text-gold-100">
           +{enhancement}
         </span>
       ) : null}
 
       {quantity !== undefined ? (
-        <span className="absolute bottom-1 right-1 z-10 rounded-[4px] bg-ink-950/80 px-1 text-[12px] font-semibold leading-[16px] tabular-nums text-mist-100">
-          {quantity > 99 ? '99+' : quantity}
+        <span
+          className={`absolute z-10 whitespace-nowrap rounded-[4px] font-bold tabular-nums ${
+            size === 'xs'
+              ? 'bottom-0 right-0 px-0.5 text-[11px] leading-[13px]'
+              : 'bottom-0.5 right-0.5 px-1 text-[11px] leading-[15px]'
+          } ${
+            isScroll
+              ? 'bg-[rgba(35,41,56,0.88)] text-[#fbf6e8]'
+              : 'bg-ink-950/85 text-mist-100'
+          }`}
+        >
+          {formatSlotQuantity(quantity)}
         </span>
       ) : null}
     </button>

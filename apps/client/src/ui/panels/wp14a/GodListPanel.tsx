@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Crown, Sparkles } from 'lucide-react';
 import type { Wp14aGodListStateResponse, Wp14aGodSlotView } from '@js/shared';
 import { formatNumber } from '../../../lib/format';
+import { formatStatLabel } from '../../../lib/zh-labels';
 import { wp14aApi } from '../../../net/wp14a-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
@@ -269,7 +270,7 @@ export function GodListPanel() {
                             成就 #{item.id} · 组{item.group}-档{item.index}
                           </div>
                           <div className="text-[12px] text-mist-400">
-                            累计神格等级 {item.needLevel} · {item.type} +{formatNumber(item.param)}
+                            累计神格等级 {item.needLevel} · {formatStatLabel(item.type)} +{formatNumber(item.param)}
                           </div>
                         </div>
                         {item.claimed ? (

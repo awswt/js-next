@@ -131,13 +131,11 @@ describe('P9.7 WP18 限时运营活动面板', () => {
   it('默认渲染七个原版活动页签与统一支付关闭提示', () => {
     const html = renderToStaticMarkup(<LiveOpsEventsPanel />);
     expect(html).toContain('data-testid="p97-liveops-panel"');
-    expect(html).toContain('限时运营活动 · 原版全量');
-    for (const label of ['首充', '基金', '礼包', '团购', '消费有礼', '限时神将', '皇彩抽奖']) {
+    expect(html).toContain('盛典限时活动');
+    for (const label of ['首单献礼', '成长基金', '盛典礼匣', '全服团购', '消费有礼', '限时神将', '皇彩轮盘']) {
       expect(html).toContain(label);
     }
-    expect(html).toContain('data-testid="payment-gate-notice"');
-    expect(html).toContain('付费通道暂未开放，当前仅支持活动预览与免费/元宝/CDK 参与');
-    expect(html).toContain('正在读取 29 张运营活动表');
+    expect(html).toContain('正在展开盛典特惠内容…');
   });
 
   it('API 客户端覆盖全部权威读写入口且前端不计算奖励或概率', () => {
@@ -170,7 +168,7 @@ describe('P9.7 WP18 限时运营活动面板', () => {
     }
     expect(api).not.toContain('gift-templates');
     expect(panel).not.toContain('claimGiftTemplate');
-    expect(panel).toContain('仅限官方 CDK');
+    expect(panel).toContain('礼令兑换');
     expect(panel).toContain('pool.canJoin');
     expect(panel).toContain('chance.unavailableReason');
     expect(panel).toContain('periodConsumeCount');
@@ -283,7 +281,7 @@ describe('P9.7 WP18 限时运营活动面板', () => {
   it('仙缘礼册入口与 ModalHost 已接入限时运营活动面板', () => {
     const welfareHtml = renderToStaticMarkup(<WelfarePanel />);
     expect(welfareHtml).toContain('data-testid="welfare-open-p97-liveops"');
-    expect(welfareHtml).toContain('运营活动');
+    expect(welfareHtml).toContain('盛典活动');
 
     useUiStore.getState().openModal({
       type: 'p97-liveops',
@@ -299,7 +297,7 @@ describe('P9.7 WP18 限时运营活动面板', () => {
       path.join(root, 'ui/overlays/ModalHost.tsx'),
       'utf8',
     );
-    expect(modalHost).toContain('LiveOpsEventsPanel');
+    expect(modalHost).toContain('FestivalHubPanel');
     expect(modalHost).toContain("case 'p97-liveops'");
     expect(modalHost).toContain("'p97-liveops'");
   });

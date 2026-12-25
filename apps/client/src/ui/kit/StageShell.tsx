@@ -6,6 +6,7 @@ export interface StageTab {
   key: string;
   label: string;
   badge?: string | number;
+  testId?: string;
 }
 
 export interface StageShellProps {
@@ -45,7 +46,7 @@ export function StageShell({
   return (
     <section
       aria-label={ariaLabel ?? title}
-      className={`hud-safe pointer-events-auto relative flex h-[100dvh] min-h-0 w-full min-w-0 flex-col overflow-hidden text-mist-100 select-none ${className}`}
+      className={`hud-safe pointer-events-auto relative flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden bg-[radial-gradient(ellipse_78%_48%_at_50%_0%,rgba(28,42,72,0.92),rgba(10,16,28,0.95)_66%)] text-mist-100 backdrop-blur-md select-none ${className}`}
     >
       <header className="relative z-20 flex min-h-[56px] shrink-0 items-center gap-1.5 bg-gradient-to-b from-ink-950/42 via-ink-950/14 to-transparent px-2 py-1 after:pointer-events-none after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-gold-300/35 after:to-transparent sm:gap-2.5 sm:px-3">
         {onBack ? (
@@ -85,6 +86,7 @@ export function StageShell({
                 <button
                   key={tab.key}
                   type="button"
+                  data-testid={tab.testId}
                   onClick={() => onTabChange?.(tab.key)}
                   aria-current={active ? 'page' : undefined}
                   className={`relative inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-[14px] font-medium transition-[color,background-color] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:px-3 ${

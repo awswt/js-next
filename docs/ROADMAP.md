@@ -6,7 +6,7 @@
 
 ## 当前总览
 
-> **状态更新（2026-12-24）**：Phase 0–9.7 已完成；Phase 10（TS 单体路线收口，见 [`P10-TS-CONSOLIDATION-AND-OPS-PLAN.md`](./P10-TS-CONSOLIDATION-AND-OPS-PLAN.md)）已完成 WP23–WP26、WP30 代码落地与全链路验收（含真实 PostgreSQL 16 迁移与 4/4 集成测试、Release APK 构建安装与 MuMu 12 冷启动零 FATAL、`640×360` 横屏玩家商城六页签零溢出验收），当前仅余 WP29（旧分支/外部原型目录清理与发版 Tag）待项目负责人拍板。
+> **状态更新（2026-12-25）**：Phase 0–9.7 已完成；Phase 10（TS 单体路线收口，见 [`P10-TS-CONSOLIDATION-AND-OPS-PLAN.md`](./P10-TS-CONSOLIDATION-AND-OPS-PLAN.md)）已完成 WP23–WP26、WP30 代码落地与全链路验收；**现代化手游 UI 双线重构（分支 `feat/ui-redesign-dual-track`，见 [`HANDOFF-20261225-UI-REDESIGN-DUAL-TRACK.md`](./memory/handoffs/HANDOFF-20261225-UI-REDESIGN-DUAL-TRACK.md) 与本轮收口交接单）已完成 Track A（玩家端 A1/A2/A3 + 视觉精修）与 Track B（独立 `apps/admin` LiveOps Studio），并通过全仓类型检查、客户端 57/57（319/319）单测、服务端并发 500 修复与 MuMu 12 五轮真机回归验收**，待项目负责人拍板合入 `main` 与后续美术素材补全。
 
 - [x] **Phase 0：前期规划、混合开发契约与 Skills 体系**（已完成 — 2026-12-15）
 - [x] **Phase 1：Monorepo 脚手架 & 原版 APK/资产/数据表提取**（已完成 — 2026-12-16，提交 `0763800`，Gemini 审计通过）

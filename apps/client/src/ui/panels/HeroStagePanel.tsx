@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { computeHeroCombatPower, type CodexResponse, type HeroState } from '@js/shared';
+import { formatSkillKind } from '../../lib/zh-labels';
 import {
   ASCENSION_TIERS,
   buildHeroDisplayList,
@@ -404,7 +405,12 @@ export function HeroStagePanel({
                   </span>
                 )}
                 {deployed ? (
-                  <span className="absolute right-0 top-0 h-[12px] w-[12px] rounded-bl bg-jade-300" />
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-0 top-0 inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-bl bg-jade-500/95 px-0.5 text-[12px] font-bold leading-none text-ink-950"
+                  >
+                    阵
+                  </span>
                 ) : null}
               </button>
             );
@@ -500,10 +506,10 @@ export function HeroStagePanel({
             }
           }}
         >
-          {/* 顶部标题区：独立占位，绝不与中部立绘重叠 */}
+          {/* 顶部标题区：轻悬浮叠层，释放中区全高空间给立绘大气展示 */}
           <div
             data-testid="hero-stage-header"
-            className="flex shrink-0 items-start justify-between gap-2 pb-1"
+            className="pointer-events-none relative z-20 flex shrink-0 items-start justify-between gap-2 pb-1"
           >
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 text-[12px] font-semibold">
@@ -526,7 +532,7 @@ export function HeroStagePanel({
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
               {current.templateId === 'hero_main' ? (
                 <div className="inline-flex rounded-lg border border-gold-300/30 bg-ink-950/55 p-0.5">
                   {(['MALE', 'FEMALE'] as const).map((gender) => {
@@ -568,12 +574,12 @@ export function HeroStagePanel({
             </div>
           </div>
 
-          {/* 中部立绘区：硬预算外框，所有模式（2D/3D/Live2D/占位）共用尺寸不跳动 */}
-          <div className="relative flex min-h-0 flex-1 items-center justify-center py-1">
+          {/* 中部立绘区：绝对定位铺满中区舞台，w-auto 贴图四边平滑羽化融入星环背景 */}
+          <div className="pointer-events-none absolute inset-y-0 left-[56px] right-0 z-10 flex items-end justify-center pb-10 pt-2">
             {previewTier >= 2 ? (
               <div
                 aria-hidden="true"
-                className="animate-spin-slow pointer-events-none absolute h-48 w-48 rounded-full border-2 border-dashed opacity-35 sm:h-60 sm:w-60"
+                className="animate-spin-slow pointer-events-none absolute h-52 w-52 rounded-full border-2 border-dashed opacity-35 sm:h-64 sm:w-64"
                 style={{
                   borderColor: tierMeta.frameAccent,
                   boxShadow: `0 0 36px ${tierMeta.rimTint}`,
@@ -583,9 +589,7 @@ export function HeroStagePanel({
 
             <div
               data-testid="hero-stage-art"
-              className={`hero-stage-art relative z-10 flex items-center justify-center ${
-                stageShowcase.selection.mode === 'portrait2d' ? 'hero-stage-art-frame' : ''
-              }`}
+              className="hero-stage-art pointer-events-auto relative z-10 flex items-end justify-center"
             >
               {hasStageVisual ? (
                 stageShowcase.selection.mode === 'portrait2d' ? (
@@ -595,16 +599,24 @@ export function HeroStagePanel({
                       if (activePortraitUrl) setInspectOpen(true);
                     }}
                     aria-label={`点击放大查看${current.catalog.name}完整形象`}
-                    className={`relative flex h-full w-full items-end justify-center ${FOCUS_RING}`}
+                    className={`relative flex h-full w-auto max-w-full items-end justify-center ${FOCUS_RING}`}
                   >
                     <HeroShowcaseSlot
                       heroId={visualHeroId}
                       tier={stageTier}
                       selection={stageShowcase.selection}
                       alt={current.catalog.name}
-                      className="flex h-full w-full items-end justify-center"
-                      portraitClassName="animate-hero-breathe h-full w-full object-contain object-bottom"
-                      portraitStyle={{ filter: portraitFilter || undefined }}
+                      className="inline-flex h-full w-auto max-w-full items-end justify-center"
+                      portraitClassName="animate-hero-breathe h-full w-auto max-w-full select-none object-contain object-bottom"
+                      portraitStyle={{
+                        filter: portraitFilter || undefined,
+                        WebkitMaskImage:
+                          'linear-gradient(to right, transparent 0%, black 14%, black 86%, transparent 100%), linear-gradient(to bottom, black 0%, black 84%, transparent 100%)',
+                        WebkitMaskComposite: 'source-in',
+                        maskImage:
+                          'linear-gradient(to right, transparent 0%, black 14%, black 86%, transparent 100%), linear-gradient(to bottom, black 0%, black 84%, transparent 100%)',
+                        maskComposite: 'intersect',
+                      }}
                       onResolved={stageShowcase.handleResolved}
                     />
                   </button>
@@ -644,10 +656,10 @@ export function HeroStagePanel({
             </div>
           </div>
 
-          {/* 底部形态切换区：独立一行，不覆盖立绘 */}
+          {/* 底部形态切换区：悬浮贴底，不挤压立绘主舞台 */}
           <div
             data-testid="hero-stage-footer"
-            className="flex shrink-0 flex-col items-center gap-0.5 pt-1"
+            className="relative z-20 mt-auto flex shrink-0 flex-col items-center gap-0.5 pt-1"
           >
             <div className="max-w-full">
               <HeroVisualModeSwitch
@@ -673,7 +685,14 @@ export function HeroStagePanel({
         >
           <div className="flex shrink-0 items-center justify-between gap-2 pb-1.5">
             <div>
-              <div className="text-[12px] text-mist-300">总战力</div>
+              <div className="flex items-center gap-1.5 text-[12px] text-mist-300">
+                <span>总战力</span>
+                {current.ownedState ? (
+                  <span className="rounded bg-gold-300/18 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-gold-200">
+                    Lv.{current.ownedState.level}
+                  </span>
+                ) : null}
+              </div>
               <div className="tabular-nums font-display text-[20px] font-semibold leading-tight text-gold-100">
                 {formatNumber(heroPower)}
               </div>
@@ -751,7 +770,7 @@ export function HeroStagePanel({
                             {skill.name}
                           </span>
                           <span className="shrink-0 text-[12px] text-gold-200">
-                            {skill.kind}
+                            {formatSkillKind(skill.kind)}
                           </span>
                         </div>
                         <p className="mt-0.5 text-[12px] leading-4 text-mist-300">
@@ -863,7 +882,7 @@ export function HeroStagePanel({
           <div className="flex shrink-0 items-center gap-2 pt-2">
             {showQuickTenLevels ? (
               <SealButton
-                variant="ghost"
+                variant="secondary"
                 loading={busy === 'lv:10'}
                 loadingLabel="提升中"
                 disabled={busy !== null}

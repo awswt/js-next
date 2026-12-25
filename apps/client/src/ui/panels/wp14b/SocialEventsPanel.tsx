@@ -1021,7 +1021,7 @@ export function Wp14bSocialEventsPanel({ initialTab = 'events' }: Wp14bSocialEve
         resources={
           <span className="flex items-center gap-1 text-[12px] text-gold-100">
             <Heart size={14} aria-hidden="true" />
-            服务端权威结算
+            仙缘聚会
           </span>
         }
         className="[&_button]:min-h-[44px]"

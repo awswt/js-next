@@ -107,7 +107,6 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     unlockLevel: GAMEPLAY_UNLOCKS['p7-pve-towers'],
     fallbackIcon: Flame,
     icon: Flame,
-    iconAsset: '/assets/ui/gameplay/p7-pve-towers.webp',
     tone: 'teal',
   },
   {
@@ -118,7 +117,6 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     unlockLevel: GAMEPLAY_UNLOCKS.adventure,
     fallbackIcon: Compass,
     icon: Compass,
-    iconAsset: '/assets/ui/gameplay/adventure.webp',
     tone: 'teal',
   },
   {
@@ -129,7 +127,6 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     unlockLevel: GAMEPLAY_UNLOCKS.arena,
     fallbackIcon: Swords,
     icon: Swords,
-    iconAsset: '/assets/ui/gameplay/arena.webp',
     tone: 'crimson',
   },
   {
@@ -140,7 +137,6 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     unlockLevel: GAMEPLAY_UNLOCKS.pvp,
     fallbackIcon: Wifi,
     icon: Wifi,
-    iconAsset: '/assets/ui/gameplay/pvp.webp',
     tone: 'crimson',
   },
   {

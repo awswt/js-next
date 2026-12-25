@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { SpiritSkillState, SpiritStateResponse } from '@js/shared';
-import { SealButton } from '../../kit';
+import { SealButton, SelectMenu } from '../../kit';
 import { spiritsApi } from '../../../net/spirits-api';
+import { formatSpiritSpecType } from '../../../lib/zh-labels';
 
 type SubTab = 'grow' | 'skills' | 'fruit' | 'specs' | 'ascend';
 
@@ -329,22 +330,19 @@ export function SpiritPanel(): ReactElement {
                       </span>
                     </div>
                     <div className="mt-1.5 flex items-center gap-1.5">
-                      <select
-                        aria-label={`第 ${slot + 1} 槽技能`}
-                        className="min-w-0 flex-1 rounded border border-white/15 bg-[#081124] px-1.5 py-1 text-[12px] text-amber-50"
-                        value={skillId ?? ''}
-                        onChange={(event) => {
-                          const raw = event.target.value;
-                          assignSkillToSlot(slot, raw === '' ? null : Number(raw));
-                        }}
-                      >
-                        <option value="">— 空槽 —</option>
-                        {ownedSkills.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.name}（耗 {item.cost}/上限 {energyCap}）
-                          </option>
-                        ))}
-                      </select>
+                      <SelectMenu
+                        ariaLabel={`第 ${slot + 1} 槽技能`}
+                        value={skillId === null || skillId === undefined ? '' : String(skillId)}
+                        onChange={(raw) => assignSkillToSlot(slot, raw === '' ? null : Number(raw))}
+                        className="min-w-0 flex-1"
+                        options={[
+                          { value: '', label: '空槽' },
+                          ...ownedSkills.map((item) => ({
+                            value: String(item.id),
+                            label: `${item.name}（耗 ${item.cost}/上限 ${energyCap}）`,
+                          })),
+                        ]}
+                      />
                       {nextTemplate ? (
                         <button
                           type="button"
@@ -557,7 +555,7 @@ export function SpiritPanel(): ReactElement {
                   }
                 >
                   <div className="flex items-center justify-between text-[12px]">
-                    <span className="font-semibold text-gold-100">{spec.type}</span>
+                    <span className="font-semibold text-gold-100">{formatSpiritSpecType(spec.type)}</span>
                     <span className="text-[11px] text-mist-300">
                       {spec.unlocked ? `Lv.${spec.level}/${spec.levelCap}` : `灵兽 Lv.${spec.unlockSpiritLevel} 解锁`}
                     </span>

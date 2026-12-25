@@ -8,6 +8,7 @@ import type {
   Wp14aWorldResourcesResponse,
 } from '@js/shared';
 import { formatNumber, formatRewards } from '../../../lib/format';
+import { formatReportKind } from '../../../lib/zh-labels';
 import { wp14aApi } from '../../../net/wp14a-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
@@ -28,7 +29,7 @@ function ReportStrip({ reports }: { reports: readonly Wp14aBattleReportSummary[]
           className="min-w-[190px] rounded-[12px] border border-white/10 bg-white/[0.04] px-3 py-2 text-[12px]"
         >
           <div className={report.attackerWon ? 'text-jade-300' : 'text-cinnabar-400'}>
-            {report.kind} · {report.attackerWon ? '攻方胜' : '守方胜'}
+            {formatReportKind(report.kind)} · {report.attackerWon ? '攻方胜' : '守方胜'}
           </div>
           <div className="mt-1 text-mist-300">
             {report.rewards.length > 0 ? formatRewards(report.rewards) : '无额外战利品'}

@@ -5,7 +5,6 @@ import {
   Clock3,
   Coins,
   Gift,
-  RefreshCw,
   Snowflake,
   Sparkles,
   Ticket,
@@ -23,7 +22,6 @@ import type {
 import { p97FestivalsApi } from '../../../net/p97-festivals-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
-import { PaymentGateNotice } from '../../components/PaymentGateNotice';
 import { SealButton } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
 
@@ -400,7 +398,7 @@ export function FestivalEventsPanel({
       className="flex h-full min-h-0 flex-col gap-3 overflow-hidden p-3"
       data-testid="p97-festival-panel"
     >
-      <section className="rounded-2xl border border-gold-300/15 bg-ink-950/35 p-3">
+      <section className="shrink-0 rounded-xl border border-gold-300/18 bg-ink-950/55 px-2.5 py-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {EVENT_META.map((entry) => {
@@ -411,7 +409,11 @@ export function FestivalEventsPanel({
                   key={entry.key}
                   type="button"
                   onClick={() => switchEvent(entry.key)}
-                  className={`${ACTION} ${active ? 'border-gold-200 bg-gold-300/15 text-gold-100' : ''}`}
+                  className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border px-3 text-[12px] font-semibold transition-[background-color,border-color,color] duration-150 ${FOCUS_RING} ${
+                    active
+                      ? 'border-[#f2d58f] bg-[linear-gradient(90deg,rgba(199,70,54,0.88),rgba(168,54,40,0.84))] text-[#fff4d8] shadow-[0_4px_12px_rgba(120,28,20,0.34)]'
+                      : 'border-gold-300/20 bg-white/[0.04] text-mist-300 hover:border-gold-300/45 hover:text-mist-100'
+                  }`}
                   data-testid={`p97-festival-tab-${entry.key}`}
                 >
                   <Icon size={14} aria-hidden="true" />
@@ -420,60 +422,42 @@ export function FestivalEventsPanel({
               );
             })}
           </div>
-          <button
-            type="button"
-            className={ACTION}
-            onClick={() => void load()}
-            disabled={loading}
-          >
-            <RefreshCw size={14} aria-hidden="true" />
-            {loading ? '读取中' : '刷新'}
-          </button>
-        </div>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className={`${CHIP} ${window?.open ? 'border-jade-300/45 text-jade-200' : ''}`}>
-            <Clock3 size={13} aria-hidden="true" />
-            {meta.label} · {window?.open ? '开放中' : '未开放'}
-          </span>
-          <span className={CHIP}>{window?.source === 'gm_override' ? 'GM 覆盖窗口' : '循环排期'}</span>
-          <span className="text-[12px] text-mist-400">{meta.detail}</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={`${CHIP} ${window?.open ? 'border-jade-300/45 text-jade-200' : ''}`}>
+              <Clock3 size={12} aria-hidden="true" />
+              {window?.open ? '开放中' : '未开放'}
+            </span>
+            <span className="hidden text-[12px] text-mist-300 sm:inline">{meta.detail}</span>
+          </div>
         </div>
       </section>
 
-      {state ? (
-        <PaymentGateNotice
-          paymentChannelsEnabled={state.paymentChannelsEnabled}
-          reason={state.paymentDisabledReason}
-          variant="banner"
-        />
-      ) : null}
-
       {!state ? (
-        <div className="flex min-h-[220px] flex-1 items-center justify-center rounded-2xl border border-gold-300/15 bg-ink-950/35 text-[13px] text-mist-300">
+        <div className="flex min-h-[160px] flex-1 items-center justify-center rounded-2xl border border-gold-300/15 bg-ink-950/35 text-[13px] text-mist-300">
           {loading
-            ? '正在读取 11 张节日活动表…'
-            : loadError ?? '节日活动暂不可用，请稍后刷新。'}
+            ? '正在展开节令活动画卷…'
+            : loadError ?? '节令活动暂不可用，请稍后重试。'}
         </div>
       ) : null}
 
       {state && pool && wave ? (
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden xl:grid-cols-[minmax(0,1.3fr)_minmax(300px,0.7fr)]">
-          <section className="thin-scroll min-h-0 overflow-y-auto rounded-2xl border border-gold-300/15 bg-ink-950/35 p-3">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="thin-scroll grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-y-auto pr-0.5 xl:grid-cols-[minmax(0,1.3fr)_minmax(300px,0.7fr)] xl:overflow-hidden">
+          <section className="shrink-0 rounded-2xl border border-gold-300/15 bg-ink-950/35 p-3 xl:thin-scroll xl:min-h-0 xl:overflow-y-auto">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2">
-                  <MetaIcon size={18} className="text-gold-200" aria-hidden="true" />
-                  <h3 className="text-[16px] font-semibold text-gold-100">
-                    {meta.label} · 波次 {wave.waveId}
+                  <MetaIcon size={17} className="text-gold-200" aria-hidden="true" />
+                  <h3 className="text-[15px] font-semibold text-gold-100">
+                    {meta.label} · {wave.waveId > 100 ? '典藏期' : `第 ${wave.waveId} 档`}
                   </h3>
                 </div>
-                <p className="mt-1 text-[12px] text-mist-300">{wave.description}</p>
-                <p className="mt-1 text-[12px] text-mist-400">
+                <p className="mt-0.5 text-[12px] text-mist-300">{wave.description}</p>
+                <p className="mt-0.5 text-[12px] text-mist-400">
                   免费 {wave.freeDrawsRemaining}/{wave.freeDraws} · 已抽 {wave.totalDraws} · 续抽{' '}
                   {wave.drawCostGold} 元宝/次
                 </p>
               </div>
-              <div className="thin-scroll flex max-h-[136px] max-w-full flex-wrap gap-1.5 overflow-y-auto pr-1">
+              <div className="flex max-w-full flex-wrap gap-1.5">
                 {pool.waves.map((entry) => (
                   <button
                     key={entry.waveId}
@@ -486,7 +470,7 @@ export function FestivalEventsPanel({
                     }
                     className={`${ACTION} px-2.5 ${entry.waveId === wave.waveId ? 'border-gold-200 bg-gold-300/15 text-gold-100' : ''}`}
                   >
-                    {entry.waveId}
+                    {entry.waveId > 100 ? '典藏期' : `第${entry.waveId}档`}
                     {entry.active ? ' · 当前' : ''}
                   </button>
                 ))}
@@ -544,7 +528,7 @@ export function FestivalEventsPanel({
               </section>
             ) : null}
 
-            <section className="mt-4">
+            <section className="mt-7 border-t border-gold-300/15 pt-3">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="text-[14px] font-semibold text-gold-100">
                   完整奖池 · {wave.items.length} 项
@@ -572,11 +556,8 @@ export function FestivalEventsPanel({
                       ) : null}
                     </div>
                     <p className="mt-1 text-[12px] text-mist-300">
-                      ×{item.amount} · 权重 {item.chance}
-                    </p>
-                    <p className="mt-0.5 text-[12px] text-mist-500">
-                      #{item.itemId} · 品质 {item.quality}
-                      {item.requiredDraws ? ` · 累计 ${item.requiredDraws} 抽` : ''}
+                      ×{item.amount}
+                      {item.requiredDraws ? ` · 累计 ${item.requiredDraws} 抽必得` : ''}
                     </p>
                   </article>
                 ))}

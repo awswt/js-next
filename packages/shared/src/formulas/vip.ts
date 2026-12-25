@@ -33,7 +33,7 @@ export const REWARD_TYPE_LABELS: Readonly<Record<RewardType, string>> = Object.f
   PLAYER_EXP: '主角经验',
   HERO_EXP: '武将经验',
   ITEM: '道具',
-  CURRENCY: '原版资源',
+  CURRENCY: '珍宝资源',
   VIP_GROWTH: '仙缘成长值',
 });
 

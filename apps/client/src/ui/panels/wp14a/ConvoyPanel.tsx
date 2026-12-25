@@ -6,6 +6,7 @@ import type {
   Wp14aConvoyViewResponse,
 } from '@js/shared';
 import { formatNumber, formatRewards } from '../../../lib/format';
+import { formatReportKind } from '../../../lib/zh-labels';
 import { wp14aApi } from '../../../net/wp14a-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
@@ -440,7 +441,7 @@ export function ConvoyPanel() {
                           className="flex items-center justify-between gap-2 rounded-[12px] bg-ink-950/40 px-3 py-2 text-[12px]"
                         >
                           <span className={report.attackerWon ? 'text-jade-300' : 'text-cinnabar-400'}>
-                            {report.kind} · {report.attackerWon ? '攻方胜' : '守方胜'}
+                            {formatReportKind(report.kind)} · {report.attackerWon ? '攻方胜' : '守方胜'}
                           </span>
                           <span className="text-mist-400">
                             {report.rewards.length > 0 ? formatRewards(report.rewards) : '无战利品'}

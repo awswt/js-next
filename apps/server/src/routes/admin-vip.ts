@@ -1,7 +1,7 @@
 /**
  * 独立后台调控路由（不随游戏客户端打包，单独地址访问）。
  *
- * - 页面地址：GET /admin/vip（GET /admin 重定向至 /admin/vip）
+ * - 页面地址：GET /admin（优先托管独立构建产物 apps/admin/dist/；GET /admin/vip 兼容重定向至 /admin/）
  * - API 前缀：/api/v1/admin/*
  *   - GET  /api/v1/admin/bootstrap     获取 VIP 配置、全量 708 物品目录、玩家列表、CDK 列表
  *   - PUT  /api/v1/admin/vip-config    保存 VIP 阈值与权益配置（热生效 + 磁盘持久化）
@@ -11,7 +11,7 @@
  *   - PATCH /api/v1/admin/cdk/:id      启用/停用指定 CDK 兑换码
  */
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyPluginAsync } from 'fastify';
@@ -27,18 +27,32 @@ import { VipConfigSchema } from '../services/vip-config.js';
 import { reconcileVipLevels } from '../services/vip-reconcile.js';
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
-const CONSOLE_HTML_CANDIDATES = [
-  path.resolve(CURRENT_DIR, '..', 'admin', 'vip-console.html'),
-  path.resolve(CURRENT_DIR, '..', '..', 'src', 'admin', 'vip-console.html'),
+const ADMIN_DIST_CANDIDATES = [
+  path.resolve(CURRENT_DIR, '..', '..', '..', 'admin', 'dist'),
+  path.resolve(CURRENT_DIR, '..', '..', '..', '..', 'apps', 'admin', 'dist'),
 ];
 
-function resolveConsoleHtmlPath(): string {
-  for (const candidate of CONSOLE_HTML_CANDIDATES) {
-    if (existsSync(candidate)) {
+const STATIC_MIME_MAP: Record<string, string> = {
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.woff2': 'font/woff2',
+  '.json': 'application/json; charset=utf-8',
+  '.ico': 'image/x-icon',
+};
+
+function resolveAdminDistDir(): string | null {
+  for (const candidate of ADMIN_DIST_CANDIDATES) {
+    if (existsSync(path.join(candidate, 'index.html'))) {
       return candidate;
     }
   }
-  return CONSOLE_HTML_CANDIDATES[0]!;
+  return null;
 }
 
 const AdminGrantRequestSchema = z
@@ -75,44 +89,74 @@ const AdminToggleCdkRequestSchema = z
   })
   .strict();
 
-let cachedConsoleHtml: string | null = null;
-
-function readConsoleHtml(): string {
-  const htmlPath = resolveConsoleHtmlPath();
-  if (process.env.NODE_ENV === 'production') {
-    if (cachedConsoleHtml === null) {
-      cachedConsoleHtml = readFileSync(htmlPath, 'utf8');
-    }
-    return cachedConsoleHtml;
-  }
-  return readFileSync(htmlPath, 'utf8');
-}
-
 function generateRandomCdkCode(): string {
   const part = () => randomBytes(2).toString('hex').toUpperCase();
   return `JS-${part()}-${part()}-${part()}`;
 }
 
-/** 独立 HTML 后台页面路由（挂载在根路径，不进入 /api/v1）。 */
+/** 独立运营后台页面路由（挂载在根路径，不进入 /api/v1）。 */
 export const adminPageRoutes: FastifyPluginAsync = async (app) => {
-  const sendConsole = async (_request: unknown, reply: import('fastify').FastifyReply) => {
+  const sendAdminSpa = async (_request: unknown, reply: import('fastify').FastifyReply) => {
     if (!resolveAdminKey()) {
       return reply.code(403).type('text/plain; charset=utf-8').send('ADMIN_CONSOLE_KEY is required.');
     }
-    const html = readConsoleHtml();
+    const distDir = resolveAdminDistDir();
+    if (!distDir) {
+      return reply
+        .code(503)
+        .type('text/plain; charset=utf-8')
+        .send('Admin console bundle not built. Run `pnpm --filter @js/admin build` first.');
+    }
+    const html = readFileSync(path.join(distDir, 'index.html'), 'utf8');
     return reply
       .type('text/html; charset=utf-8')
       .header('Cache-Control', 'no-store')
       .header(
         'Content-Security-Policy',
-        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none';",
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none';",
       )
       .header('X-Content-Type-Options', 'nosniff')
       .send(html);
   };
 
-  app.get('/admin', sendConsole);
-  app.get('/admin/vip', sendConsole);
+  app.get('/admin', sendAdminSpa);
+  app.get('/admin/', sendAdminSpa);
+  app.get('/admin/vip', async (_request, reply) => {
+    if (!resolveAdminKey()) {
+      return reply.code(403).type('text/plain; charset=utf-8').send('ADMIN_CONSOLE_KEY is required.');
+    }
+    return reply.redirect('/admin/', 302);
+  });
+
+  app.get<{ Params: { '*': string } }>('/admin/assets/*', async (request, reply) => {
+    if (!resolveAdminKey()) {
+      return reply.code(403).type('text/plain; charset=utf-8').send('ADMIN_CONSOLE_KEY is required.');
+    }
+    const distDir = resolveAdminDistDir();
+    if (!distDir) {
+      return reply.code(404).type('text/plain; charset=utf-8').send('Not Found');
+    }
+    const assetsRoot = path.resolve(distDir, 'assets');
+    const rel = request.params['*'] ?? '';
+    if (!rel || rel.includes('\0') || rel.includes('..')) {
+      return reply.code(400).type('text/plain; charset=utf-8').send('Bad Request');
+    }
+    const fullPath = path.resolve(assetsRoot, rel);
+    if (!fullPath.startsWith(assetsRoot + path.sep)) {
+      return reply.code(403).type('text/plain; charset=utf-8').send('Forbidden');
+    }
+    if (!existsSync(fullPath) || !statSync(fullPath).isFile()) {
+      return reply.code(404).type('text/plain; charset=utf-8').send('Not Found');
+    }
+    const ext = path.extname(fullPath).toLowerCase();
+    const mime = STATIC_MIME_MAP[ext] ?? 'application/octet-stream';
+    const content = readFileSync(fullPath);
+    return reply
+      .type(mime)
+      .header('Cache-Control', 'public, max-age=31536000, immutable')
+      .header('X-Content-Type-Options', 'nosniff')
+      .send(content);
+  });
 };
 
 /** 独立后台 API 路由（挂载在 /api/v1 下）。 */

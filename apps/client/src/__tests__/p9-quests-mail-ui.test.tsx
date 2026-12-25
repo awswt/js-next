@@ -46,7 +46,7 @@ describe('Phase 9.5 WP5/WP6 client surfaces', () => {
       createElement(TopResourceBar, { unreadMailCountOverride: 3 }),
     );
     expect(html).toContain('data-testid="hud-mail-button"');
-    expect(html).toContain('aria-label="打开飞书信箱，3 封未读邮件"');
+    expect(html).toContain('aria-label="打开传书信箱，3 封未读邮件"');
     expect(html).toContain('data-testid="hud-mail-badge"');
   });
 

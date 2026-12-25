@@ -17,9 +17,10 @@ import type {
   Wp8ProgressionState,
 } from '@js/shared';
 import { wp8ProgressionApi } from '../../../net/wp8-progression-api';
+import { formatStatLabel } from '../../../lib/zh-labels';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
-import { SealButton, StatLine } from '../../kit';
+import { QuantityStepper, SealButton, SelectMenu, StatLine } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
 
 type Wp8View =
@@ -50,10 +51,45 @@ const MINI_BTN =
 const NUMBER_INPUT =
   `min-h-[44px] w-full rounded-xl border border-gold-300/25 bg-ink-950/70 px-3 text-[13px] text-mist-100 outline-none placeholder:text-mist-400 focus:border-gold-200/70`;
 
+const WP8_STAT_LABELS: Readonly<Record<string, string>> = {
+  HP: '兵力',
+  ATK: '攻击',
+  DEF: '防御',
+  SPEED: '速度',
+  CRIT_RATE: '暴击',
+  CRIT_DAMAGE: '暴伤',
+  DODGE_RATE: '闪避',
+  BLOCK_RATE: '格挡',
+  DAMAGE_BONUS: '增伤',
+  DAMAGE_REDUCTION: '减伤',
+  HEAL_BONUS: '治疗',
+  ALL_ATK_PCT: '全体攻击',
+  ALL_HP_PCT: '全体兵力',
+  ALL_DEF_PCT: '全体防御',
+};
+
+const WP8_SCOPE_LABELS: Readonly<Record<string, string>> = {
+  SELF: '自身',
+  ALL: '全体',
+  ALL_HEROES: '全体武将',
+  TEAM: '全队',
+  MAIN: '主角',
+  SOLDIER: '兵种',
+};
+
+function formatWp8Stat(stat: string): string {
+  return WP8_STAT_LABELS[stat] ?? WP8_STAT_LABELS[stat.toUpperCase()] ?? stat;
+}
+
+function formatWp8Scope(scope: string): string {
+  return WP8_SCOPE_LABELS[scope] ?? WP8_SCOPE_LABELS[scope.toUpperCase()] ?? scope;
+}
+
 function bonusText(bonus: { stat: string; value: number; unit: 'flat' | 'pct' }): string {
+  const label = formatWp8Stat(bonus.stat);
   return bonus.unit === 'pct'
-    ? `${bonus.stat} +${(bonus.value * 100).toFixed(2)}%`
-    : `${bonus.stat} +${Number.isInteger(bonus.value) ? bonus.value : bonus.value.toFixed(2)}`;
+    ? `${label} +${(bonus.value * 100).toFixed(2)}%`
+    : `${label} +${Number.isInteger(bonus.value) ? bonus.value : bonus.value.toFixed(2)}`;
 }
 
 function resultNumber(result: Record<string, unknown>, key: string): number | null {
@@ -83,7 +119,6 @@ export function Wp8ProgressionPanel() {
   const [selectedTreeId, setSelectedTreeId] = useState('divine_tree_1');
   const [upgradePageNo, setUpgradePageNo] = useState(1);
   const [upgradeFilter, setUpgradeFilter] = useState('');
-  const [upgradeFilterDraft, setUpgradeFilterDraft] = useState('');
   const [upgradePage, setUpgradePage] = useState<Wp8GeneralUpgradePageResponse | null>(null);
   const [upgradeReload, setUpgradeReload] = useState(0);
   const [injectGeneralId, setInjectGeneralId] = useState('77');
@@ -210,34 +245,11 @@ export function Wp8ProgressionPanel() {
   return (
     <div
       data-testid="wp8-progression-panel"
-      className="flex h-full min-h-0 flex-col overflow-hidden px-3 pb-3"
+      className="flex h-full min-h-0 flex-col overflow-hidden px-3 pb-2"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-        <div>
-          <h3 className="font-display text-[18px] font-semibold text-gold-100">
-            深度养成 · 将星录与神将共修
-          </h3>
-          <p className="text-[12px] text-mist-300">
-            主公 Lv.{state.player.level} · 战力 {Math.round(state.player.combatPower).toLocaleString()}{' '}
-            · 铜钱 {Math.round(state.player.copper).toLocaleString()} · 元宝{' '}
-            {Math.round(state.player.gold).toLocaleString()} · 将魂{' '}
-            {Math.round(state.player.spirit).toLocaleString()}
-          </p>
-        </div>
-        <SealButton
-          variant="ghost"
-          className="min-h-[44px]"
-          loading={busy === 'reload'}
-          onClick={() => void loadAll()}
-        >
-          <RefreshCw size={15} aria-hidden="true" />
-          同步状态
-        </SealButton>
-      </div>
-
       <nav
-        aria-label="WP8 深度养成子页签"
-        className="mb-2 flex shrink-0 items-center gap-1 overflow-x-auto pb-1 scrollbar-none"
+        aria-label="兵书与星盘子页签"
+        className="mb-1.5 flex shrink-0 items-center gap-1 overflow-x-auto pb-1 scrollbar-none"
       >
         {VIEWS.map((item) => {
           const Icon = item.icon;
@@ -612,7 +624,7 @@ export function Wp8ProgressionPanel() {
                     <StatLine
                       key={item.id}
                       label={`共鸣 ${item.shengjieLevel} 阶（${item.needCount} 卡）`}
-                      value={`${item.statType} +${item.bonusValue}`}
+                      value={`${formatStatLabel(item.statType)} +${item.bonusValue}`}
                     />
                   ))}
               </div>
@@ -846,18 +858,16 @@ export function Wp8ProgressionPanel() {
                   </h4>
                   <p className="text-[12px] text-mist-300">每棵树 50 节点，点亮消耗技能点并实时进入战斗属性。</p>
                 </div>
-                <select
-                  aria-label="选择神将星树"
+                <SelectMenu
+                  ariaLabel="选择神将星树"
                   value={currentTree?.id ?? ''}
-                  onChange={(event) => setSelectedTreeId(event.target.value)}
-                  className="min-h-[44px] rounded-xl border border-gold-300/25 bg-ink-950/75 px-3 text-[13px] text-mist-100"
-                >
-                  {state.divineGeneral.trees.map((tree) => (
-                    <option key={tree.id} value={tree.id}>
-                      {tree.name}（{tree.startId}–{tree.maxId}）
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedTreeId}
+                  className="min-w-[210px]"
+                  options={state.divineGeneral.trees.map((tree) => ({
+                    value: tree.id,
+                    label: `${tree.name}（${tree.startId}–${tree.maxId}）`,
+                  }))}
+                />
               </div>
               {currentTree ? (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
@@ -890,7 +900,7 @@ export function Wp8ProgressionPanel() {
                                 : 'border-gold-300/10 bg-ink-950/45 text-mist-400'
                           }`}
                         >
-                          <div className="text-[12px] font-semibold">节点 #{node.id}</div>
+                          <div className="text-[12px] font-semibold">星位 {node.id}</div>
                           <div className="text-[12px] text-mist-300">{node.spec}</div>
                           <div className="text-[12px]">
                             {node.skillPointCost} 技能点 · 战力 {node.powerValue}
@@ -915,7 +925,7 @@ export function Wp8ProgressionPanel() {
                   value={`${state.bookCopy.freeUsed}/${state.bookCopy.freeLimit}`}
                 />
                 <StatLine label="免费冷却" value={`${Math.round(state.bookCopy.freeCooldownMs / 1000)} 秒`} />
-                <StatLine label="金币抄录成本" value={state.bookCopy.goldCost} />
+                <StatLine label="元宝抄录成本" value={`${state.bookCopy.goldCost} 元宝`} />
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <SealButton
@@ -940,7 +950,7 @@ export function Wp8ProgressionPanel() {
                     void perform(
                       'copy-gold',
                       () => wp8ProgressionApi.goldBookCopy(),
-                      '已加入金币抄录队列',
+                      '已加入元宝抄录队列',
                       (response) => `消耗 ${String(resultNumber(response.result, 'goldCost') ?? state.bookCopy.goldCost)} 元宝`,
                     )
                   }
@@ -964,11 +974,11 @@ export function Wp8ProgressionPanel() {
                     >
                       <div>
                         <div className="text-[13px] font-semibold text-mist-100">
-                          {job.kind === 'gold' ? '金币抄录' : '免费抄录'} · 基础 {job.quantity} 残卷
+                          {job.kind === 'gold' ? '元宝抄录' : '免费抄录'} · 基础 {job.quantity} 残卷
                         </div>
                         <div className="text-[12px] text-mist-300">
-                          暴击 {job.critChance}% ×{job.critRatio} · 就绪{' '}
-                          {new Date(job.readyAt).toISOString().slice(11, 19)} UTC
+                          暴击 {job.critChance}% ×{job.critRatio} · 预计完成{' '}
+                          {new Date(job.readyAt).toLocaleTimeString('zh-CN', { hour12: false })}
                         </div>
                       </div>
                       <button
@@ -995,53 +1005,66 @@ export function Wp8ProgressionPanel() {
         ) : null}
 
         {view === 'general-upgrades' ? (
-          <div data-testid="wp8-general-upgrades" className="space-y-3">
+          <div data-testid="wp8-general-upgrades" className="space-y-2.5">
             <section className={CARD}>
-              <div className="flex flex-wrap items-end justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h4 className="font-display text-[16px] font-semibold text-gold-100">
-                    将星录 · 8,800 行按需分页
+                  <h4 className="font-display text-[15px] font-semibold text-gold-100">
+                    将星录 · 名将共修
                   </h4>
                   <p className="text-[12px] text-mist-300">
-                    列表每次仅请求 20 行；注入经验按 100 经验 / 10,000 铜钱结算，升级消耗以当前配置行为准。
+                    为麾下名将注入修为经验（每 100 经验消耗 10,000 铜钱），点亮更高阶将星。
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    aria-label="筛选将星录武将 ID"
-                    value={upgradeFilterDraft}
-                    onChange={(event) => setUpgradeFilterDraft(event.target.value)}
-                    placeholder="如 77"
-                    className={`${NUMBER_INPUT} w-[130px]`}
-                  />
+                {upgradeFilter ? (
                   <button
                     type="button"
                     className={MINI_BTN}
                     onClick={() => {
                       setUpgradePageNo(1);
-                      setUpgradeFilter(upgradeFilterDraft.trim());
+                      setUpgradeFilter('');
                     }}
                   >
-                    查询
+                    查看全部名将
                   </button>
-                </div>
+                ) : null}
               </div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                <input
-                  aria-label="注入经验武将 ID"
-                  value={injectGeneralId}
-                  onChange={(event) => setInjectGeneralId(event.target.value)}
-                  placeholder="武将 ID，例如 77"
-                  className={NUMBER_INPUT}
-                />
-                <input
-                  aria-label="注入经验数量"
-                  value={injectExp}
-                  onChange={(event) => setInjectExp(event.target.value)}
-                  inputMode="numeric"
-                  placeholder="经验数量"
-                  className={NUMBER_INPUT}
-                />
+              <div className="mt-2.5 grid gap-2 sm:grid-cols-[minmax(160px,1fr)_minmax(220px,1.4fr)_auto] sm:items-end">
+                <div className="space-y-1">
+                  <span className="block text-[12px] text-mist-300">选择共修名将</span>
+                  <SelectMenu
+                    ariaLabel="注入经验武将"
+                    value={injectGeneralId}
+                    onChange={(nextId) => {
+                      setInjectGeneralId(nextId);
+                      setUpgradePageNo(1);
+                      setUpgradeFilter(nextId);
+                    }}
+                    placeholder="选择将星录名将"
+                    options={Array.from(
+                      new Set([
+                        injectGeneralId.trim() || '77',
+                        ...state.generalUpgrades.records.map((r) => r.generalId),
+                        ...(upgradePage?.rows ?? []).map((r) => String(r.generalId)),
+                      ]),
+                    ).map((id) => ({
+                      value: id,
+                      label: `名将卷宗 · ${id}`,
+                    }))}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <span className="block text-[12px] text-mist-300">注入经验数量</span>
+                  <QuantityStepper
+                    ariaLabel="注入经验数量"
+                    value={Math.max(100, Number(injectExp) || 100)}
+                    min={100}
+                    max={5000}
+                    step={100}
+                    tone="stage"
+                    onChange={(next) => setInjectExp(String(next))}
+                  />
+                </div>
                 <SealButton
                   variant="secondary"
                   loading={busy === 'record-inject'}
@@ -1064,42 +1087,32 @@ export function Wp8ProgressionPanel() {
                   注入经验
                 </SealButton>
               </div>
-              <div className="mt-2 max-h-[210px] overflow-y-auto rounded-xl border border-gold-300/15">
-                <table className="w-full border-collapse text-left text-[12px]">
-                  <thead className="sticky top-0 bg-ink-950/95 text-gold-200">
-                    <tr>
-                      <th className="px-2 py-2">武将</th>
-                      <th className="px-2 py-2">等级</th>
-                      <th className="px-2 py-2">经验</th>
-                      <th className="px-2 py-2">单将/全队词条</th>
-                      <th className="px-2 py-2">升级成本</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {state.generalUpgrades.records.map((record) => (
-                      <tr key={record.generalId} className="border-t border-gold-300/10">
-                        <td className="px-2 py-2 text-mist-100">{record.generalId}</td>
-                        <td className="px-2 py-2 tabular-nums">
-                          Lv.{record.level}/{record.maxLevel}
-                        </td>
-                        <td className="px-2 py-2 tabular-nums">
-                          {record.exp}/{record.nextExp ?? 'MAX'}
-                        </td>
-                        <td className="px-2 py-2 text-mist-300">
-                          {record.bonuses.slice(0, 2).map((bonus) => `${bonus.scope}:${bonus.stat}+${bonus.value}`).join(' / ') || '—'}
-                        </td>
-                        <td className="px-2 py-2 tabular-nums">{record.nextCost ?? '—'}</td>
-                      </tr>
-                    ))}
-                    {state.generalUpgrades.records.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="px-2 py-3 text-center text-mist-300">
-                          尚未注入任何将星录武将，可从下方配置分页选择后注入。
-                        </td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                </table>
+              <div className="thin-scroll mt-2 grid max-h-[220px] gap-2 overflow-y-auto sm:grid-cols-2">
+                {state.generalUpgrades.records.map((record) => (
+                  <article
+                    key={record.generalId}
+                    className="rounded-xl border border-gold-300/18 bg-ink-950/45 px-3 py-2 text-[12px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-semibold text-gold-100">{record.generalId}</span>
+                      <span className="shrink-0 tabular-nums text-mist-200">
+                        Lv.{record.level}/{record.maxLevel}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2 tabular-nums text-mist-300">
+                      <span>经验 {record.exp}/{record.nextExp ?? 'MAX'}</span>
+                      <span>消耗 {record.nextCost ?? '—'}</span>
+                    </div>
+                    <div className="mt-1 truncate text-mist-400">
+                      {record.bonuses.slice(0, 2).map((bonus) => `${formatWp8Scope(bonus.scope)}·${formatWp8Stat(bonus.stat)} +${bonus.value}`).join(' / ') || '暂无附加词条'}
+                    </div>
+                  </article>
+                ))}
+                {state.generalUpgrades.records.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-gold-300/20 px-3 py-4 text-center text-[12px] text-mist-300 sm:col-span-2">
+                    尚未注入任何将星录武将，可从下方名册选择后注入。
+                  </div>
+                ) : null}
               </div>
             </section>
 
