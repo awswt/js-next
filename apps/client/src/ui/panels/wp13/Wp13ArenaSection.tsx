@@ -65,16 +65,22 @@ export function Wp13ArenaSection({
   if (!state) return null;
 
   const current = state.currentChest;
+  const formatRankRange = (minRank: number, maxRank: number) =>
+    minRank === maxRank ? `第 ${minRank} 名` : `第 ${minRank}–${maxRank} 名`;
   return (
     <div className="thin-scroll h-full min-h-0 overflow-y-auto px-3 pb-4 pt-2" data-testid="wp13-arena-section">
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Wp13Stat label="我的排名" value={`第 ${formatNumber(state.myRank)} 名`} hint={state.seasonKey} />
-        <Wp13Stat label="当前宝箱" value={current?.name ?? '暂无'} hint={current ? `第 ${current.minRank}-${current.maxRank} 名` : ''} />
-        <Wp13Stat label="挑战费用档" value={`${state.buyChallengeCosts.length} 档`} hint="加购次数递增" />
+        <Wp13Stat label="我的排名" value={`第 ${formatNumber(state.myRank)} 名`} hint="本月赛季" />
         <Wp13Stat
-          label="冷却清除"
+          label="当前宝箱"
+          value={current?.name ?? '暂无'}
+          hint={current ? formatRankRange(current.minRank, current.maxRank) : ''}
+        />
+        <Wp13Stat label="可加购挑战" value={`最多 ${state.buyChallengeCosts.length} 次`} hint="元宝递增" />
+        <Wp13Stat
+          label="重置冷却"
           value={`${state.cooldownCost.goldConsume} 元宝`}
-          hint={/^[a-z_]+$/i.test(state.cooldownCost.name) ? '重置演武冷却' : state.cooldownCost.name}
+          hint={/^[a-z_]+$/i.test(state.cooldownCost.name) ? '立即消除冷却' : state.cooldownCost.name}
         />
       </div>
 
@@ -112,7 +118,7 @@ export function Wp13ArenaSection({
                   {chest.isCurrentTier ? <Crown size={14} className="text-gold-200" aria-hidden="true" /> : null}
                 </div>
                 <div className="text-[11px] text-mist-400">
-                  第 {chest.minRank}-{chest.maxRank} 名 · {chest.claimed ? '已领取' : chest.claimable ? '可领取' : '未达档'}
+                  {formatRankRange(chest.minRank, chest.maxRank)} · {chest.claimed ? '已领取' : chest.claimable ? '可领取' : '未达档'}
                 </div>
                 <div className="mt-1 text-[11px] text-gold-200/85">{formatRewards(chest.rewards)}</div>
               </div>

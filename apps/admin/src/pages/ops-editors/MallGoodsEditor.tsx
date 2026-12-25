@@ -1,4 +1,5 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import type { MallGoodsConfigList } from '@js/shared';
 import { datetimeLocalToTs, tsToDatetimeLocal } from '../../lib/format';
 import {
@@ -22,6 +23,22 @@ export function MallGoodsEditor({
   onChange: (next: MallGoodsConfigList) => void;
   items: AdminItemCatalogEntry[];
 }) {
+  const [collapsedSet, setCollapsedSet] = useState<ReadonlySet<number>>(() => new Set());
+
+  const toggleCollapse = (idx: number) => {
+    setCollapsedSet((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      return next;
+    });
+  };
+
+  const toggleAllCollapsed = (collapseAll: boolean) => {
+    setCollapsedSet(
+      collapseAll ? new Set(value.goods.map((_, idx) => idx)) : new Set(),
+    );
+  };
   const updateGood = (idx: number, patch: Partial<MallGoodsConfigList['goods'][number]>) => {
     const next = [...value.goods];
     const cur = next[idx];
@@ -58,35 +75,58 @@ export function MallGoodsEditor({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-[12px] text-[var(--color-fg-muted)]">
           共 {value.goods.length} / 100 个礼包 · 改价或下架将在保存时触发对比确认
         </div>
-        <button
-          type="button"
-          className="admin-btn-secondary ui-trans inline-flex items-center gap-1 !text-[12px]"
-          disabled={value.goods.length >= 100}
-          onClick={addGood}
-        >
-          <Plus className="h-3.5 w-3.5" />
-          新增礼包
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="admin-btn-secondary ui-trans !px-2.5 !py-1 !text-[12px]"
+            onClick={() => toggleAllCollapsed(collapsedSet.size < value.goods.length)}
+          >
+            {collapsedSet.size < value.goods.length ? '全部折叠' : '全部展开'}
+          </button>
+          <button
+            type="button"
+            className="admin-btn-secondary ui-trans inline-flex items-center gap-1 !text-[12px]"
+            disabled={value.goods.length >= 100}
+            onClick={addGood}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            新增礼包
+          </button>
+        </div>
       </div>
 
-      {value.goods.map((good, idx) => (
+      {value.goods.map((good, idx) => {
+        const collapsed = collapsedSet.has(idx);
+        return (
         <div
           key={`${idx}`}
           className="space-y-3 rounded-md border border-[var(--color-line)] bg-[var(--color-canvas)]/45 p-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => toggleCollapse(idx)}
+              className="flex items-center gap-2 text-left"
+            >
+              {collapsed ? (
+                <ChevronRight className="h-4 w-4 text-[var(--color-fg-subtle)]" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-[var(--color-fg-subtle)]" />
+              )}
               <Badge tone={good.enabled ? 'green' : 'neutral'}>
                 {good.enabled ? '已上架' : '已下架'}
               </Badge>
-              <span className="font-mono text-[12px] text-[var(--color-fg-subtle)]">
-                #{idx + 1} · {good.id}
+              <span className="text-[13px] font-semibold text-[var(--color-fg)]">
+                {good.name || '未命名礼包'}
               </span>
-            </div>
+              <span className="font-mono text-[12px] text-[var(--color-fg-subtle)]">
+                #{idx + 1} · {good.id} · {good.price} {MALL_CURRENCY_LABELS[good.priceCurrency]}
+              </span>
+            </button>
             <div className="flex items-center gap-3">
               <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-[var(--color-fg-muted)]">
                 <input
@@ -107,6 +147,8 @@ export function MallGoodsEditor({
             </div>
           </div>
 
+          {!collapsed && (
+          <>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             <label className="space-y-1">
               <span className="text-[12px] text-[var(--color-fg-muted)]">礼包 ID</span>
@@ -238,14 +280,14 @@ export function MallGoodsEditor({
                 onChange={(e) => updateGood(idx, { description: e.target.value })}
               />
             </label>
-            <label className="space-y-1">
-              <span className="text-[12px] text-[var(--color-fg-muted)]">最低等级 / 排序</span>
-              <div className="flex gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
+              <label className="space-y-1">
+                <span className="text-[12px] text-[var(--color-fg-muted)]">最低等级</span>
                 <input
                   type="number"
                   min={1}
                   max={200}
-                  className="admin-input w-1/2 tabular-nums"
+                  className="admin-input w-full tabular-nums"
                   value={good.minLevel}
                   onChange={(e) =>
                     updateGood(idx, {
@@ -254,11 +296,14 @@ export function MallGoodsEditor({
                   }
                   placeholder="等级"
                 />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[12px] text-[var(--color-fg-muted)]">排序权重</span>
                 <input
                   type="number"
                   min={0}
                   max={9999}
-                  className="admin-input w-1/2 tabular-nums"
+                  className="admin-input w-full tabular-nums"
                   value={good.sortOrder}
                   onChange={(e) =>
                     updateGood(idx, {
@@ -267,22 +312,23 @@ export function MallGoodsEditor({
                   }
                   placeholder="排序"
                 />
-              </div>
-            </label>
+              </label>
+            </div>
             <label className="space-y-1">
               <span className="text-[12px] text-[var(--color-fg-muted)]">上架起止（可选）</span>
-              <div className="flex gap-1.5">
+              <div className="flex items-center gap-1.5">
                 <input
                   type="datetime-local"
-                  className="admin-input w-1/2 !px-1.5 !text-[12px]"
+                  className="admin-input min-w-0 flex-1 !px-1.5 !text-[12px]"
                   value={tsToDatetimeLocal(good.startsAt)}
                   onChange={(e) =>
                     updateGood(idx, { startsAt: datetimeLocalToTs(e.target.value) })
                   }
                 />
+                <span className="shrink-0 text-[11px] text-[var(--color-fg-subtle)]">至</span>
                 <input
                   type="datetime-local"
-                  className="admin-input w-1/2 !px-1.5 !text-[12px]"
+                  className="admin-input min-w-0 flex-1 !px-1.5 !text-[12px]"
                   value={tsToDatetimeLocal(good.expiresAt)}
                   onChange={(e) =>
                     updateGood(idx, { expiresAt: datetimeLocalToTs(e.target.value) })
@@ -299,8 +345,11 @@ export function MallGoodsEditor({
             maxItems={12}
             label="礼包内容奖励"
           />
+          </>
+          )}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

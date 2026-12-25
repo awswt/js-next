@@ -76,14 +76,14 @@ export function TreasureCard({
       } ${className}`}
     >
       {sealText ? (
-        <span className="pointer-events-none absolute right-1.5 top-1.5 z-[2] rounded-[6px] bg-[var(--color-seal-red)] px-1.5 py-0.5 text-[12px] font-bold leading-tight text-[#fbf8f0] shadow-[0_2px_6px_rgba(110,28,20,0.28)]">
+        <span className="pointer-events-none absolute right-1 top-1 z-[2] rounded-[5px] bg-[var(--color-seal-red)] px-1.5 py-0.5 text-[11px] font-bold leading-none text-[#fbf8f0] shadow-[0_2px_6px_rgba(110,28,20,0.28)]">
           {sealText}
         </span>
       ) : null}
 
-      <div className="flex flex-col items-center pt-0.5 text-center">
+      <div className="flex flex-col items-center pt-2 text-center lg:pt-1">
         <div
-          className="relative flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full lg:h-[76px] lg:w-[76px]"
+          className="relative flex h-[44px] w-[44px] shrink-0 items-center justify-center overflow-hidden rounded-[10px] lg:h-[72px] lg:w-[72px]"
           style={{ backgroundImage: AURA_COLOR[quality] }}
         >
           {imageSrc && !imgFailed ? (
@@ -93,33 +93,33 @@ export function TreasureCard({
               draggable={false}
               loading="lazy"
               onError={() => setImgFailed(true)}
-              className="h-[44px] w-[44px] select-none object-contain drop-shadow-[0_6px_10px_rgba(68,48,18,0.22)] lg:h-[68px] lg:w-[68px]"
+              className="h-[40px] w-[40px] select-none object-contain drop-shadow-[0_4px_8px_rgba(68,48,18,0.2)] lg:h-[64px] lg:w-[64px]"
             />
           ) : (
             <span className="flex h-[40px] w-[40px] items-center justify-center rounded-[10px] border border-[rgba(168,134,72,0.36)] bg-[var(--color-scroll-200)] text-[var(--color-gold-ink)] lg:h-[56px] lg:w-[56px] lg:rounded-[12px]">
-              {fallbackIcon ?? <Package size={22} strokeWidth={1.7} aria-hidden="true" />}
+              {fallbackIcon ?? <Package size={20} strokeWidth={1.7} aria-hidden="true" />}
             </span>
           )}
         </div>
 
-        <h4 className="mt-1 line-clamp-1 w-full text-[13px] font-bold leading-snug text-[var(--color-ink-text)] lg:mt-2 lg:text-[14px]">
+        <h4 className="mt-1 line-clamp-1 w-full text-[13px] font-bold leading-snug text-[var(--color-ink-text)] lg:mt-1.5 lg:text-[14px]">
           {name}
         </h4>
         {subtitle ? (
-          <p className="mt-0.5 line-clamp-1 min-h-0 w-full text-[12px] leading-snug text-[var(--color-ink-muted)] lg:line-clamp-2 lg:min-h-[32px]">
+          <p className="mt-0.5 line-clamp-1 min-h-0 w-full text-[11px] leading-snug text-[var(--color-ink-muted)] lg:line-clamp-2 lg:min-h-[30px] lg:text-[12px]">
             {subtitle}
           </p>
         ) : null}
         {quotaLabel ? (
-          <span className="mt-0.5 tabular-nums text-[12px] font-medium text-[var(--color-jade-ink)] lg:mt-1">
+          <span className="mt-0.5 tabular-nums text-[11px] font-medium text-[var(--color-jade-ink)] lg:mt-1 lg:text-[12px]">
             {quotaLabel}
           </span>
         ) : null}
       </div>
 
-      <div className="mt-1.5 flex flex-col gap-0.5 lg:mt-3 lg:gap-1">
+      <div className="mt-1.5 flex flex-col gap-0.5 lg:mt-2.5 lg:gap-1">
         {originalPriceLabel ? (
-          <span className="text-center tabular-nums text-[12px] leading-none text-[var(--color-ink-muted)] line-through">
+          <span className="text-center tabular-nums text-[11px] leading-none text-[var(--color-ink-muted)] line-through">
             {originalPriceLabel}
           </span>
         ) : null}
@@ -127,7 +127,7 @@ export function TreasureCard({
           type="button"
           disabled={disabled}
           onClick={onAction}
-          className={`seal-cta inline-flex min-h-[38px] w-full min-w-[44px] items-center justify-center gap-1.5 rounded-[10px] px-2.5 text-[13px] font-bold tabular-nums transition-[transform,filter,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-65 lg:min-h-[44px] lg:px-3 lg:text-[14px] motion-reduce:transition-none ${FOCUS_RING}`}
+          className={`seal-cta inline-flex min-h-[44px] w-full min-w-[44px] items-center justify-center gap-1 rounded-[10px] px-2 text-[12px] font-bold tabular-nums transition-[transform,filter,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-65 lg:px-3 lg:text-[14px] motion-reduce:transition-none ${FOCUS_RING}`}
         >
           {currencyIcon}
           <span className="truncate">{actionLabel ?? priceLabel}</span>

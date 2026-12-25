@@ -248,29 +248,37 @@ export function PlayerDrawer({
     });
   };
 
-  const runPrivilegeGrant = async () => {
+  const runPrivilegeGrant = () => {
     if (!p || !cardReason.trim()) {
       notify('warning', '请填写特权卡补发原因');
       return;
     }
-    setBusy(true);
-    try {
-      await adminFetch(`/admin/players/${encodeURIComponent(p.playerId)}/privilege-grant`, {
-        method: 'POST',
-        body: {
-          cardType,
-          days: Math.min(365, Math.max(1, Math.floor(cardDays))),
-          reason: cardReason.trim(),
-        },
-      });
-      notify('success', '特权卡补发成功', `${PRIVILEGE_CARD_LABELS[cardType]} +${cardDays} 天`);
-      await loadDetail();
-      onMutated();
-    } catch (err) {
-      notify('error', '特权卡补发失败', err instanceof Error ? err.message : undefined);
-    } finally {
-      setBusy(false);
-    }
+    const clampedDays = Math.min(365, Math.max(1, Math.floor(cardDays)));
+    const reasonText = cardReason.trim();
+    setConfirmState({
+      title: `补发特权卡（${p.name}）`,
+      description: '补发后将立即生效并顺延对应特权卡有效天数，操作将写入审计日志。',
+      changes: [
+        { label: '目标玩家', before: p.playerId, after: p.name },
+        { label: '特权卡类型', before: '—', after: `${PRIVILEGE_CARD_LABELS[cardType]} +${clampedDays} 天`, danger: true },
+        { label: '补发原因', before: '—', after: reasonText },
+      ],
+      danger: true,
+      confirmLabel: '确认补发',
+      onExecute: async () => {
+        await adminFetch(`/admin/players/${encodeURIComponent(p.playerId)}/privilege-grant`, {
+          method: 'POST',
+          body: {
+            cardType,
+            days: clampedDays,
+            reason: reasonText,
+          },
+        });
+        notify('success', '特权卡补发成功', `${PRIVILEGE_CARD_LABELS[cardType]} +${clampedDays} 天`);
+        await loadDetail();
+        onMutated();
+      },
+    });
   };
 
   const openFirstRechargeReset = () => {
@@ -324,7 +332,13 @@ export function PlayerDrawer({
               <h2 className="truncate text-[20px] leading-6 font-semibold text-[var(--color-fg)]">
                 {p?.name ?? '加载中…'}
               </h2>
-              {p?.online && <Badge tone="green">在线</Badge>}
+              {p ? (
+                p.online ? (
+                  <Badge tone="green">在线</Badge>
+                ) : (
+                  <Badge tone="neutral">离线</Badge>
+                )
+              ) : null}
               {p?.banned && (
                 <Badge tone="red">{p.permanentBan ? '永久封禁' : '临时封禁'}</Badge>
               )}
@@ -393,7 +407,7 @@ export function PlayerDrawer({
                   ['经验值', formatNumber(p?.exp)],
                   ['VIP 等级', `Lv.${p?.vipLevel ?? 0}`],
                   ['VIP 成长值', formatNumber(p?.vipGrowth)],
-                  ['金币', formatNumber(p?.gold)],
+                  ['元宝', formatNumber(p?.gold)],
                   ['铜钱', formatNumber(p?.copper)],
                   ['灵气', formatNumber(p?.spirit)],
                   ['粮草 / 友情', `${formatNumber(p?.stamina)} / ${formatNumber(p?.friendship)}`],

@@ -129,8 +129,8 @@ export function FormationGrid({
               </span>
               {hero ? (
                 <>
-                  <HeroAvatar templateId={hero.templateId} size={34} />
-                  <span className="max-w-full truncate text-[9px] font-medium leading-tight text-mist-100 sm:text-[11px]">
+                  <HeroAvatar templateId={hero.templateId} size={26} />
+                  <span className="max-w-full truncate text-[10px] font-semibold leading-none text-mist-100">
                     {hero.name}
                   </span>
                   <span className="tabular text-[8px] leading-none text-gold-200/90">Lv.{hero.level}</span>

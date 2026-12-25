@@ -2,14 +2,14 @@ import type { ResourceKey, Reward, RewardType } from '@js/shared';
 
 export const REWARD_TYPE_LABELS: Record<RewardType, string> = {
   COPPER: '铜钱',
-  GOLD: '金币',
+  GOLD: '元宝',
   SPIRIT: '灵气',
-  STAMINA: '粮草',
+  STAMINA: '体力',
   FRIENDSHIP: '友情点',
   PLAYER_EXP: '主公经验',
   HERO_EXP: '武将经验',
   ITEM: '道具',
-  CURRENCY: '原版资源',
+  CURRENCY: '珍宝资源',
   VIP_GROWTH: '仙缘成长值',
 };
 

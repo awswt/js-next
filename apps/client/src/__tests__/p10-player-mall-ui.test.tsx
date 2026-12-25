@@ -192,8 +192,8 @@ describe('WP30 player mall horizontal UI components & hygiene checks', () => {
         onApplyCrown: async () => true,
       }),
     );
-    expect(actHtml).toContain('自助冠名申请');
-    expect(actHtml).toContain('¥6.00');
+    expect(actHtml).toContain('荣耀题名申请');
+    expect(actHtml).toContain('累计消耗元宝');
 
     const eggState: MallEggStateResponse = {
       enabled: true,

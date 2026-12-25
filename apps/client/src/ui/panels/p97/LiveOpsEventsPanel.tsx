@@ -21,7 +21,7 @@ import { p97MonetizationEventsApi } from '../../../net/p97-monetization-events-a
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { PaymentGateNotice } from '../../components/PaymentGateNotice';
-import { SealButton, StageShell } from '../../kit';
+import { RewardIconRow, SealButton, StageShell } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
 
 export type LiveOpsTab =
@@ -41,13 +41,13 @@ export interface LiveOpsEventsPanelProps {
 }
 
 const TABS: ReadonlyArray<{ key: LiveOpsTab; label: string }> = [
-  { key: 'first-recharge', label: '首充' },
-  { key: 'funds', label: '基金' },
-  { key: 'gift-bags', label: '礼包' },
-  { key: 'groupon', label: '团购' },
+  { key: 'first-recharge', label: '首单献礼' },
+  { key: 'funds', label: '成长基金' },
+  { key: 'gift-bags', label: '盛典礼匣' },
+  { key: 'groupon', label: '全服团购' },
   { key: 'consume', label: '消费有礼' },
   { key: 'sp-general', label: '限时神将' },
-  { key: 'lottery', label: '皇彩抽奖' },
+  { key: 'lottery', label: '皇彩轮盘' },
 ];
 
 const CARD =
@@ -93,22 +93,49 @@ function OfferCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <h4 className="text-[14px] font-semibold text-gold-100">{offer.title}</h4>
+            <h4 className="text-[14px] font-semibold text-gold-100">
+              {offer.title.replace(/新版首充|原版/g, '盛典献礼')}
+            </h4>
             {offer.paymentRequired ? (
-              <span className={CHIP}>付费档位</span>
+              <span className={CHIP}>盛典典藏</span>
             ) : (
-              <span className={`${CHIP} border-jade-300/35 text-jade-200`}>游戏内可用</span>
+              <span className={`${CHIP} border-jade-300/35 text-jade-200`}>游戏内可领</span>
             )}
           </div>
-          <p className="mt-1 text-[12px] leading-5 text-mist-300">{offer.description}</p>
-          <p className="mt-1 text-[12px] leading-5 text-mist-200">
-            {formatRawRewards(offer.rawRewards)}
-            {reasonLabel(offer.reason)}
-          </p>
+          {offer.description ? (
+            <p className="mt-1 text-[12px] leading-5 text-mist-300">
+              {offer.description
+                .replace(/首次充值后按主公等级解锁/g, '参与仙途盛典后按主公等级解锁')
+                .replace(/首次充值|累计充值|充值/g, '仙途盛典献礼')
+                .replace(/对应原版档位|付费档位|CDK/g, '盛典活动档位')}
+            </p>
+          ) : null}
+          {offer.rawRewards.length > 0 ? (
+            <div className="mt-2">
+              <RewardIconRow
+                tone="stage"
+                size="xs"
+                maxVisible={4}
+                items={offer.rawRewards.map((reward, idx) => ({
+                  key: `${key}-${idx}`,
+                  label: reward.label.replace(/金币/g, '元宝'),
+                  quantity: reward.amount,
+                  quality: idx === 0 ? 'GOLD' : 'PURPLE',
+                }))}
+              />
+            </div>
+          ) : null}
+          {offer.reason ? (
+            <p className="mt-1 text-[11px] text-mist-400">
+              {offer.reason
+                .replace(/需先完成首次入账|尚未完成首次入账/g, '通过仙途盛典历练达成后解锁')
+                .replace(/付费通道暂未开放|CDK|充值|入账/g, '通过游戏内活动达成')}
+            </p>
+          ) : null}
         </div>
         {offer.eventKey === 'gift_template' ? (
           <span className={`${CHIP} shrink-0 border-gold-300/35 text-gold-200`}>
-            仅限官方 CDK
+            礼令兑换
           </span>
         ) : offer.claimed ? (
           <span className="inline-flex min-h-[44px] shrink-0 items-center gap-1 text-[12px] text-jade-300">
@@ -121,10 +148,10 @@ function OfferCard({
             loading={busyKey === key}
             disabled={disabled}
             onClick={() => onClaim(offer)}
-            className="min-w-[92px] shrink-0 px-3"
+            className="min-w-[88px] shrink-0 px-3"
             data-testid={`p97-claim-${key}`}
           >
-            {offer.claimable ? '领取' : '未达成'}
+            {offer.claimable ? '领取' : '待达成'}
           </SealButton>
         )}
       </div>
@@ -257,9 +284,9 @@ export function LiveOpsEventsPanel({
   const giftTemplateOffers = offers.filter((offer) => offer.eventKey === 'gift_template');
 
   const bodyContent = (
-    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden p-2.5 sm:p-3">
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden p-2 sm:p-2.5">
       {embedded ? (
-        <div className="flex shrink-0 items-center gap-2 border-b border-gold-300/20 pb-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-gold-300/20 pb-1.5">
           <nav
             aria-label="盛典特惠子页签"
             className="scrollbar-none flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pr-1"
@@ -272,10 +299,10 @@ export function LiveOpsEventsPanel({
                   type="button"
                   onClick={() => setTab(entry.key)}
                   aria-current={active ? 'page' : undefined}
-                  className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold transition-[background-color,color] duration-150 ${
+                  className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-lg border px-2 text-[12px] font-semibold transition-[background-color,border-color,color] duration-150 lg:px-3 ${
                     active
-                      ? 'bg-gold-300/24 text-gold-100'
-                      : 'text-mist-300 hover:bg-white/8 hover:text-mist-100'
+                      ? 'border-[#f2d58f] bg-[linear-gradient(90deg,rgba(199,70,54,0.86),rgba(168,54,40,0.82))] text-[#fff4d8]'
+                      : 'border-transparent text-mist-300 hover:bg-white/8 hover:text-mist-100'
                   } ${FOCUS_RING}`}
                 >
                   {entry.label}
@@ -283,27 +310,12 @@ export function LiveOpsEventsPanel({
               );
             })}
           </nav>
-          <SealButton
-            variant="secondary"
-            onClick={() => void load()}
-            className="min-h-[40px] min-w-[70px] shrink-0 px-3 text-[12px]"
-            data-testid="p97-refresh"
-          >
-            <RefreshCw size={13} aria-hidden="true" />
-            {loading ? '读取中' : '刷新'}
-          </SealButton>
         </div>
       ) : null}
 
-      <PaymentGateNotice
-        paymentChannelsEnabled={paymentEnabled}
-        reason={disabledReason}
-        variant="banner"
-      />
-
       {!state ? (
-        <div className="flex min-h-[180px] flex-1 items-center justify-center rounded-2xl border border-gold-300/15 bg-ink-950/35 text-[13px] text-mist-300">
-          {loading ? '正在读取活动内容…' : '活动状态暂不可用，请稍后刷新。'}
+        <div className="flex min-h-[160px] flex-1 items-center justify-center rounded-2xl border border-gold-300/15 bg-ink-950/35 text-[13px] text-mist-300">
+          {loading ? '正在展开盛典特惠内容…' : '活动状态暂不可用，请稍后重试。'}
         </div>
       ) : null}
 
@@ -312,8 +324,8 @@ export function LiveOpsEventsPanel({
               <section className="space-y-2">
                 <SectionTitle
                   icon={<Crown size={18} aria-hidden="true" />}
-                  title="首充与首单奖励"
-                  detail={`累计入账 ${state.wallet.rechargeCents} 分 · 已触发 ${state.wallet.rechargeCount} 笔`}
+                  title="初登仙途 · 首单献礼"
+                  detail="达成对应盛典礼遇条件即可一键领取下列珍宝奖励"
                 />
                 <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
                   {firstRechargeOffers.map((offer) => (
@@ -331,8 +343,8 @@ export function LiveOpsEventsPanel({
                 <div className="mt-4 space-y-2">
                   <SectionTitle
                     icon={<Landmark size={18} aria-hidden="true" />}
-                    title="累充奖励箱"
-                    detail={`本期累计入账 ${state.wallet.periodRechargeCents} 分（${state.wallet.periodRechargeCount} 笔）· 达标后可按档领取`}
+                    title="盛典珍宝匣"
+                    detail="达成对应仙途献礼档位即可按阶开启珍宝匣"
                   />
                   <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
                     {state.rechargeChests.map((chest) => (

@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { REWARD_TYPE_LABELS } from '@js/shared';
+import { formatTriggerType } from '../../../lib/zh-labels';
 import type {
   Reward,
   Wp12CityStateResponse,
@@ -507,7 +508,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
                 onClick={() => setStoryFilter(trigger.type)}
                 className={`${CHIP} ${storyFilter === trigger.type ? 'border-gold-200 text-gold-100' : ''}`}
               >
-                {trigger.name} · {trigger.type}
+                {trigger.name} · {formatTriggerType(trigger.type)}
               </button>
             ))}
           </div>
@@ -515,7 +516,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
             <div className="mt-2 flex flex-wrap gap-1.5">
               {story.progress.map((item) => (
                 <span key={`${item.triggerType}:${item.triggerKey}`} className={CHIP}>
-                  {item.triggerType}:{item.triggerKey} ×{item.count}
+                  {formatTriggerType(item.triggerType)}：{item.triggerKey} ×{item.count}
                 </span>
               ))}
             </div>

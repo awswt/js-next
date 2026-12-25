@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import type { SpiritSkillState, SpiritStateResponse } from '@js/shared';
 import { SealButton, SelectMenu } from '../../kit';
 import { spiritsApi } from '../../../net/spirits-api';
+import { formatSpiritSpecType } from '../../../lib/zh-labels';
 
 type SubTab = 'grow' | 'skills' | 'fruit' | 'specs' | 'ascend';
 
@@ -554,7 +555,7 @@ export function SpiritPanel(): ReactElement {
                   }
                 >
                   <div className="flex items-center justify-between text-[12px]">
-                    <span className="font-semibold text-gold-100">{spec.type}</span>
+                    <span className="font-semibold text-gold-100">{formatSpiritSpecType(spec.type)}</span>
                     <span className="text-[11px] text-mist-300">
                       {spec.unlocked ? `Lv.${spec.level}/${spec.levelCap}` : `灵兽 Lv.${spec.unlockSpiritLevel} 解锁`}
                     </span>

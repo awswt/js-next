@@ -38,9 +38,9 @@ export function requireAuth(ctx: Pick<AppContext, 'jwtSecret' | 'now'> & Partial
     const auth = authenticateToken(ctx, token);
     if (ctx.db) {
       const dbHandle = ctx.db;
-      // SQLite :memory: 单连接模式在事务开启时禁止裸读；走串行队列避免并发鉴权撞上 TRANSACTION_ACTIVE。
+      // 仅 SQLite :memory: 单连接模式在事务开启时禁止裸读；文件 SQLite 连接池（concurrency: 8 + WAL）可直接并发只读。
       const user =
-        dbHandle.dialect === 'sqlite'
+        dbHandle.dialect === 'sqlite' && dbHandle.isMemorySqlite
           ? await dbHandle.withTransaction((tx) => createRepositories(tx).users.findById(auth.userId))
           : await createRepositories(dbHandle.db).users.findById(auth.userId);
       if (user) {

@@ -28,6 +28,7 @@ import type {
   VipConfigData,
 } from './lib/types';
 import { AuthGate } from './components/AuthGate';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastStack } from './components/ToastStack';
 import { AuditLogsPage } from './pages/AuditLogsPage';
 import { CdkPage } from './pages/CdkPage';
@@ -105,7 +106,7 @@ export function App() {
       setToasts((prev) => [...prev.slice(-4), { id, tone, title, detail }]);
       window.setTimeout(() => {
         setToasts((prev) => prev.filter((item) => item.id !== id));
-      }, 4200);
+      }, 2600);
     },
     [],
   );
@@ -132,7 +133,7 @@ export function App() {
           env: res.isProduction ? 'PROD' : 'DEV',
           pendingCrownCount: 0,
         });
-        notify('success', '工作台已解锁', `已载入 ${res.items.length} 条物品目录`);
+        notify('success', '工作台已解锁', `已载入 ${res.items.length} 条可发放道具目录`);
       } catch (err) {
         clearAdminKey();
         setBootstrap(null);
@@ -317,14 +318,15 @@ export function App() {
           </nav>
 
           <div className="border-t border-[var(--color-line)] px-4 py-2.5 text-[12px] text-[var(--color-fg-subtle)]">
-            <div>物品目录：{bootstrap.items.length} 条</div>
-            <div className="mt-0.5 font-mono text-[11px]">key: sessionStorage</div>
+            <div>可发放道具：{bootstrap.items.length} 条</div>
+            <div className="mt-0.5 text-[11px]">会话密钥仅存于当前标签页</div>
           </div>
         </aside>
 
         {/* 主内容滚动区 */}
         <main className="min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
           <div className="mx-auto max-w-[1440px]">
+            <ErrorBoundary scopeLabel="当前运营模块" resetKey={activePage}>
             {activePage === 'overview' && (
               <OverviewPage
                 onNavigate={setActivePage}
@@ -367,6 +369,7 @@ export function App() {
               <MailAnnouncePage items={bootstrap.items} notify={notify} />
             )}
             {activePage === 'audit' && <AuditLogsPage notify={notify} />}
+            </ErrorBoundary>
           </div>
         </main>
       </div>

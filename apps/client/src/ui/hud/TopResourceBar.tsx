@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Mail, Shield, ShoppingBag, UserRound } from 'lucide-react';
+import { Mail, Shield, ShoppingBag, Sparkles, UserRound } from 'lucide-react';
 import { RESOURCE_KEYS, RESOURCE_LABELS } from '@js/shared';
 import type { ResourceKey } from '@js/shared';
 import { getHeroAvatarUrl } from '../../assets/hero-visuals';
@@ -273,6 +273,20 @@ export function TopResourceBar({
           type="button"
           onClick={() => {
             setSelectedResource(null);
+            openModal({ type: 'p97-liveops', initialTab: 'first-recharge' });
+          }}
+          aria-label="打开盛典活动中心"
+          title="盛典活动"
+          data-testid="hud-festival-hub-button"
+          className={`game-glass relative inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-md text-[#ffe19c] transition-[border-color,background-color,transform] duration-150 hover:border-gold-200/70 hover:bg-ink-800/65 active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 ${FOCUS_RING}`}
+        >
+          <Sparkles size={17} strokeWidth={2} aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedResource(null);
             openModal({ type: 'player-mall' });
           }}
           aria-label="打开万宝天阁"
@@ -291,10 +305,10 @@ export function TopResourceBar({
           }}
           aria-label={
             displayedUnreadMailCount > 0
-              ? `打开飞书信箱，${displayedUnreadMailCount} 封未读邮件`
-              : '打开飞书信箱'
+              ? `打开传书信箱，${displayedUnreadMailCount} 封未读邮件`
+              : '打开传书信箱'
           }
-          title="飞书信箱"
+          title="传书信箱"
           data-testid="hud-mail-button"
           className={`game-glass relative inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-md text-gold-200 transition-[border-color,background-color,transform] duration-150 hover:border-gold-200/70 hover:bg-ink-800/65 active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 ${FOCUS_RING}`}
         >

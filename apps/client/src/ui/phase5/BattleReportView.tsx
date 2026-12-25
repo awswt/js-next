@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import type { BattleEvent, BattleReport } from '@js/shared';
-import { P5Button, P5Chip } from './kit';
+import { formatNumber } from '../../lib/format';
+import { SealButton } from '../kit';
 
 function describeEvent(event: BattleEvent, nameOf: (id: string) => string): string {
   switch (event.kind) {
@@ -69,41 +70,45 @@ export function BattleReportView({ report, defaultPlayerWon = true }: { report: 
 
   return (
     <div className="space-y-3" data-testid="battle-report-view">
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-ink-950/60 p-3">
-        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${playerWon ? 'bg-emerald-400/20 text-emerald-200' : 'bg-rose-400/20 text-rose-200'}`}>
-          {playerWon ? '胜利' : '惜败'}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-gold-300/20 bg-ink-950/70 p-3 text-[12px]">
+        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${playerWon ? 'bg-jade-500/25 text-jade-200' : 'bg-cinnabar-500/25 text-cinnabar-200'}`}>
+          {playerWon ? '凯旋大胜' : '遗憾惜败'}
         </span>
-        <P5Chip>共 {report.summary.roundsPlayed} 回合</P5Chip>
-        <P5Chip>我方伤害 {report.summary.playerTotalDamage}</P5Chip>
-        <P5Chip>敌方伤害 {report.summary.enemyTotalDamage}</P5Chip>
-        <P5Chip>种子 {report.seed}</P5Chip>
-        <span className="text-[11px] text-mist-300">同种子同阵容结果 100% 可复现</span>
+        <span className="rounded-full border border-gold-300/25 bg-white/[0.05] px-2.5 py-0.5 tabular-nums text-mist-100">
+          共 {report.summary.roundsPlayed} 回合
+        </span>
+        <span className="rounded-full border border-gold-300/25 bg-white/[0.05] px-2.5 py-0.5 tabular-nums text-gold-200">
+          我方伤害 {formatNumber(report.summary.playerTotalDamage)}
+        </span>
+        <span className="rounded-full border border-white/15 bg-white/[0.05] px-2.5 py-0.5 tabular-nums text-mist-200">
+          敌方伤害 {formatNumber(report.summary.enemyTotalDamage)}
+        </span>
       </div>
 
-      <div className="rounded-2xl border border-white/10 bg-ink-900/60 p-3">
+      <div className="rounded-2xl border border-gold-300/18 bg-ink-900/65 p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <P5Button tone="ghost" disabled={index <= 0} onClick={() => { setPlaying(false); setIndex((v) => Math.max(0, v - 1)); }}>
+          <SealButton variant="secondary" disabled={index <= 0} onClick={() => { setPlaying(false); setIndex((v) => Math.max(0, v - 1)); }}>
             <SkipBack size={14} aria-hidden="true" /> 上一手
-          </P5Button>
-          <P5Button tone="gold" disabled={flat.length === 0} onClick={() => setPlaying((v) => !v)}>
+          </SealButton>
+          <SealButton variant="primary" disabled={flat.length === 0} onClick={() => setPlaying((v) => !v)}>
             {playing ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />} {playing ? '暂停回放' : '自动回放'}
-          </P5Button>
-          <P5Button tone="ghost" disabled={index >= flat.length - 1} onClick={() => { setPlaying(false); setIndex((v) => Math.min(flat.length - 1, v + 1)); }}>
+          </SealButton>
+          <SealButton variant="secondary" disabled={index >= flat.length - 1} onClick={() => { setPlaying(false); setIndex((v) => Math.min(flat.length - 1, v + 1)); }}>
             下一手 <SkipForward size={14} aria-hidden="true" />
-          </P5Button>
-          <span className="ml-auto text-[11px] text-mist-300">
+          </SealButton>
+          <span className="ml-auto text-[12px] tabular-nums text-mist-300">
             {flat.length === 0 ? '本场无出手记录' : `第 ${index + 1} / ${flat.length} 手`}
           </span>
         </div>
         {current ? (
-          <div className="mt-3 rounded-xl border border-gold-300/20 bg-ink-950/70 p-3">
+          <div className="mt-3 rounded-xl border border-gold-300/20 bg-ink-950/75 p-3">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <P5Chip tone="ok">第 {current.round} 回合</P5Chip>
+              <span className="rounded-full bg-jade-500/20 px-2 py-0.5 font-semibold text-jade-200">第 {current.round} 回合</span>
               <span className="font-bold text-gold-100">{nameOf(current.actorId)}</span>
               <span className="text-mist-300">
                 {current.actionType === 'ULTIMATE_SKILL' ? `释放绝技「${current.skillName ?? '绝技'}」` : current.actionType === 'NORMAL_ATTACK' ? '普通攻击' : current.actionType === 'STUN_SKIP' ? '眩晕跳过' : '持续伤害结算'}
               </span>
-              <span className="ml-auto text-[11px] text-mist-300">出手后 HP {current.actorHpAfter} · 怒气 {current.actorRageAfter}</span>
+              <span className="ml-auto text-[11px] tabular-nums text-mist-300">余血 {formatNumber(current.actorHpAfter)} · 怒气 {current.actorRageAfter}</span>
             </div>
             <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-white/10">
               <div className="h-full bg-gold-300" style={{ width: `${Math.min(100, ((index + 1) / Math.max(1, flat.length)) * 100)}%` }} />

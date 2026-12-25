@@ -154,9 +154,9 @@ export function OverviewPage({
             <div className="mt-1.5">
               {data ? (
                 data.paymentChannelsEnabled ? (
-                  <Badge tone="amber">已开启（PAYMENT_CHANNELS_ENABLED=true）</Badge>
+                  <Badge tone="amber">已开启（生产通道激活）</Badge>
                 ) : (
-                  <Badge tone="green">已关闭（fail-closed 安全态）</Badge>
+                  <Badge tone="green">已关闭（默认安全锁止）</Badge>
                 )
               ) : (
                 <Badge>读取中…</Badge>
@@ -172,7 +172,7 @@ export function OverviewPage({
           <div>
             <h2 className="text-[14px] font-semibold text-[var(--color-fg)]">最近 10 条高危与运维审计</h2>
             <p className="text-[12px] text-[var(--color-fg-subtle)]">
-              所有后台写操作均脱敏记录至 admin_audit_logs
+              所有后台写操作均自动脱敏记录至不可篡改审计日志
             </p>
           </div>
           <button

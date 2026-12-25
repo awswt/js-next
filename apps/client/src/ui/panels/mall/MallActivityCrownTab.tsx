@@ -39,46 +39,48 @@ export function MallActivityCrownTab({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-2.5">
-      {/* 累充 / 累消汇总 */}
-      <div className="grid grid-cols-2 gap-2">
-        <div className={`${MALL_CARD} flex items-center gap-2.5 px-3 py-2.5`}>
-          <Award size={18} className="shrink-0 text-[#f2d58f]" aria-hidden="true" />
+    <div className="flex min-w-0 flex-col gap-1.5 overflow-x-hidden">
+      {/* 仙途成长与元宝消耗汇总 */}
+      <div className="grid grid-cols-2 gap-1.5">
+        <div className={`${MALL_CARD} flex min-w-0 items-center gap-2 px-2.5 py-1.5`}>
+          <Award size={16} className="shrink-0 text-[#f2d58f]" aria-hidden="true" />
           <div className="min-w-0">
-            <div className="text-[12px] text-[#b9b2a1]">累计充值</div>
-            <div className="tabular text-[15px] font-bold text-[#fae7b5]">
-              ¥{(overview.activitySummary.totalRechargeFen / 100).toFixed(2)}
+            <div className="text-[11px] text-[#b9b2a1]">当前仙缘等级</div>
+            <div className="tabular truncate text-[13px] font-bold text-[#fae7b5]">
+              VIP {overview.wallet.vipLevel}（成长 {formatNumber(overview.wallet.vipGrowth)}）
             </div>
           </div>
         </div>
-        <div className={`${MALL_CARD} flex items-center gap-2.5 px-3 py-2.5`}>
-          <Crown size={18} className="shrink-0 text-[#f2b857]" aria-hidden="true" />
+        <div className={`${MALL_CARD} flex min-w-0 items-center gap-2 px-2.5 py-1.5`}>
+          <Crown size={16} className="shrink-0 text-[#f2b857]" aria-hidden="true" />
           <div className="min-w-0">
-            <div className="text-[12px] text-[#b9b2a1]">累计消费金币</div>
-            <div className="tabular text-[15px] font-bold text-[#fae7b5]">
-              {formatNumber(overview.activitySummary.totalGoldSpent)}
+            <div className="text-[11px] text-[#b9b2a1]">累计消耗元宝</div>
+            <div className="tabular truncate text-[13px] font-bold text-[#fae7b5]">
+              {formatNumber(overview.activitySummary.totalGoldSpent)} 元宝
             </div>
           </div>
         </div>
       </div>
 
-      {/* 自助冠名申请表单 */}
-      <form onSubmit={handleSubmit} className={`${MALL_CARD} space-y-2 p-3`}>
-        <div className="flex items-center justify-between gap-2">
-          <h4 className="text-[13px] font-bold text-[#f7e9c4]">自助冠名申请</h4>
+      {/* 殿堂题名申请表单（严格控宽杜绝 640px 横屏提交按钮右溢） */}
+      <form onSubmit={handleSubmit} className={`${MALL_CARD} space-y-1.5 p-2.5`}>
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <h4 className="text-[13px] font-bold text-[#f7e9c4]">荣耀题名申请</h4>
           <span className="text-[11px] text-[#a7a08f]">
-            {overview.flags.crownApplyEnabled ? '审核结果将通过游戏内飞书信箱通知' : '当前已暂停申请'}
+            {overview.flags.crownApplyEnabled
+              ? '审核结果将通过游戏内传书信箱通知'
+              : '当前暂未开放申请'}
           </span>
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-1.5">
           <input
             type="text"
             value={title}
             maxLength={12}
             disabled={!overview.flags.crownApplyEnabled || submitting}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="冠名名称（2–12 个字）"
-            className="min-h-[44px] rounded-md border border-[rgba(236,217,173,0.28)] bg-[rgba(10,16,28,0.8)] px-3 text-[13px] text-[#f3edde] placeholder:text-[#7f7b70] focus:border-[#f2d58f] focus:outline-none"
+            placeholder="期望殿堂冠名（2–12 字）"
+            className="min-h-[40px] w-full min-w-0 rounded-md border border-[rgba(236,217,173,0.28)] bg-[rgba(10,16,28,0.8)] px-2.5 text-[12px] text-[#f3edde] placeholder:text-[#7f7b70] focus:border-[#f2d58f] focus:outline-none"
           />
           <input
             type="text"
@@ -86,8 +88,8 @@ export function MallActivityCrownTab({
             maxLength={120}
             disabled={!overview.flags.crownApplyEnabled || submitting}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="补充说明（可选）"
-            className="min-h-[44px] rounded-md border border-[rgba(236,217,173,0.28)] bg-[rgba(10,16,28,0.8)] px-3 text-[13px] text-[#f3edde] placeholder:text-[#7f7b70] focus:border-[#f2d58f] focus:outline-none"
+            placeholder="题名寄语（可选）"
+            className="min-h-[40px] w-full min-w-0 rounded-md border border-[rgba(236,217,173,0.28)] bg-[rgba(10,16,28,0.8)] px-2.5 text-[12px] text-[#f3edde] placeholder:text-[#7f7b70] focus:border-[#f2d58f] focus:outline-none"
           />
         </div>
         <div className="flex justify-end">
@@ -98,10 +100,10 @@ export function MallActivityCrownTab({
               busyKey !== null ||
               title.trim().length < 2
             }
-            className={MALL_PRIMARY_BTN}
+            className={`${MALL_PRIMARY_BTN} min-h-[40px] shrink-0 whitespace-nowrap px-4`}
           >
-            <Send size={12} aria-hidden="true" />
-            {submitting ? '提交中…' : '提交申请'}
+            <Send size={13} aria-hidden="true" />
+            {submitting ? '提交中…' : '提交题名'}
           </button>
         </div>
       </form>

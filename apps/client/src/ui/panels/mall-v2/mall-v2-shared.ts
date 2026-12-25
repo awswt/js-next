@@ -176,11 +176,47 @@ export function rewardToDisplayItem(reward: Reward, index = 0): RewardDisplayIte
   };
 }
 
+export function normalizeMallLabel(raw: string): string {
+  return raw
+    .replace(/金币/g, '元宝')
+    .replace(/原版资源\s*#\d+/g, '天工珍宝')
+    .trim();
+}
+
+export function cleanOfferDisplayName(raw: string): string {
+  const cleaned = normalizeMallLabel(raw)
+    .replace(/^(?:限时特惠|神秘商品|特殊日限定)\s*[·・]\s*/, '')
+    .trim();
+  return cleaned || normalizeMallLabel(raw);
+}
+
+export function parseOfferOriginalPrice(desc?: string): {
+  originalPriceLabel?: string;
+  cleanSubtitle?: string;
+} {
+  if (!desc) return {};
+  const normalized = normalizeMallLabel(desc);
+  const match = normalized.match(/原价\s*(\d+(?:,\d+)*)/);
+  const originalNum = match ? Number(match[1]!.replace(/,/g, '')) : null;
+  const originalPriceLabel =
+    originalNum && Number.isFinite(originalNum) ? `原价 ${formatNumber(originalNum)}` : undefined;
+  const stripped = normalized
+    .replace(/原价\s*\d+(?:,\d+)*/g, '')
+    .replace(/今日限购\s*\d+\s*次/g, '')
+    .replace(/^[·・\s，,]+|[·・\s，,]+$/g, '')
+    .replace(/[·・]\s*[·・]/g, '·')
+    .trim();
+  return {
+    ...(originalPriceLabel ? { originalPriceLabel } : {}),
+    ...(stripped ? { cleanSubtitle: stripped } : {}),
+  };
+}
+
 export function grantToDisplayItem(grant: Wp7RewardGrantView, index = 0): RewardDisplayItem {
   const imageSrc = grant.kind === 'ITEM' ? resolveExactItemUrl(grant.key) : undefined;
   return {
     key: `${grant.kind}-${grant.key}-${index}`,
-    label: grant.label,
+    label: normalizeMallLabel(grant.label),
     quantity: grant.amount,
     quality: rewardTypeToQuality(grant.kind),
     type: grant.kind,
@@ -192,7 +228,7 @@ export function cdkRewardToDisplayItem(reward: CdkRewardItem, index = 0): Reward
   const imageSrc = reward.type === 'ITEM' ? resolveExactItemUrl(reward.itemId) : undefined;
   return {
     key: `${reward.type}-${reward.itemId ?? index}-${index}`,
-    label: reward.label,
+    label: normalizeMallLabel(reward.label),
     quantity: reward.amount,
     quality: rewardTypeToQuality(reward.type),
     type: reward.type,
@@ -201,7 +237,7 @@ export function cdkRewardToDisplayItem(reward: CdkRewardItem, index = 0): Reward
 }
 
 export function formatGrantBrief(grant: Wp7RewardGrantView): string {
-  return `${grant.label} ×${formatNumber(grant.amount)}`;
+  return `${normalizeMallLabel(grant.label)} ×${formatNumber(grant.amount)}`;
 }
 
 export function formatCostOption(option: readonly Wp7RewardGrantView[]): string {

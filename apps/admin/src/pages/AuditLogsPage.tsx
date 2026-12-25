@@ -13,6 +13,18 @@ function formatPrettyJson(raw: string): string {
   }
 }
 
+const COMMON_AUDIT_ACTIONS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: 'player.ban', label: '封禁玩家账号 (player.ban)' },
+  { value: 'player.unban', label: '解封玩家账号 (player.unban)' },
+  { value: 'player.kick', label: '强制踢线 (player.kick)' },
+  { value: 'player.grant', label: '定向发奖 (player.grant)' },
+  { value: 'vip.update', label: '修改 VIP 配置 (vip.update)' },
+  { value: 'ops_config.update', label: '修改运营热配置 (ops_config.update)' },
+  { value: 'mail.broadcast', label: '系统邮件广播 (mail.broadcast)' },
+  { value: 'cdk.create', label: '生成兑换码 (cdk.create)' },
+  { value: 'event.override', label: '活动窗口热覆盖 (event.override)' },
+];
+
 export function AuditLogsPage({
   notify,
 }: {
@@ -90,7 +102,7 @@ export function AuditLogsPage({
     <div className="space-y-4">
       <PageHeader
         title="操作审计日志"
-        subtitle="全量后台写操作不可篡改记录，payload 已在服务端脱敏，支持 CSV 导出"
+        subtitle="全量后台写操作不可篡改留痕，敏感字段已在服务端自动脱敏，支持按条件检索与导出 CSV"
         actions={
           <button
             type="button"
@@ -106,46 +118,62 @@ export function AuditLogsPage({
 
       <form
         onSubmit={handleSearch}
-        className="admin-card flex flex-wrap items-center gap-2.5 px-4 py-3"
+        className="admin-card grid grid-cols-1 gap-2.5 px-4 py-3 sm:grid-cols-2 lg:grid-cols-12"
       >
-        <input
-          type="text"
-          className="admin-input w-48 font-mono"
-          placeholder="action（如 player.ban）"
-          value={actionFilter}
-          onChange={(e) => setActionFilter(e.target.value)}
-        />
-        <input
-          type="text"
-          className="admin-input w-44"
-          placeholder="actor（操作人）"
-          value={actorFilter}
-          onChange={(e) => setActorFilter(e.target.value)}
-        />
-        <input
-          type="text"
-          className="admin-input w-56 font-mono"
-          placeholder="targetId（玩家/批次/配置键）"
-          value={targetFilter}
-          onChange={(e) => setTargetFilter(e.target.value)}
-        />
-        <button
-          type="submit"
-          className="admin-btn-primary ui-trans inline-flex items-center gap-1"
-          disabled={loading}
-        >
-          <Search className="h-4 w-4" />
-          检索
-        </button>
-        <button
-          type="button"
-          className="admin-btn-secondary ui-trans inline-flex items-center gap-1"
-          disabled={loading}
-          onClick={() => void load()}
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          刷新
-        </button>
+        <div className="lg:col-span-4">
+          <input
+            type="text"
+            list="common-audit-actions"
+            className="admin-input w-full"
+            placeholder="操作类型（如 player.ban、ops_config.update）"
+            value={actionFilter}
+            onChange={(e) => setActionFilter(e.target.value)}
+          />
+          <datalist id="common-audit-actions">
+            {COMMON_AUDIT_ACTIONS.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </datalist>
+        </div>
+        <div className="lg:col-span-3">
+          <input
+            type="text"
+            className="admin-input w-full"
+            placeholder="操作人（如 ADMIN_CONSOLE）"
+            value={actorFilter}
+            onChange={(e) => setActorFilter(e.target.value)}
+          />
+        </div>
+        <div className="lg:col-span-3">
+          <input
+            type="text"
+            className="admin-input w-full font-mono"
+            placeholder="目标标识（玩家 ID / 批次 / 配置域）"
+            value={targetFilter}
+            onChange={(e) => setTargetFilter(e.target.value)}
+          />
+        </div>
+        <div className="flex items-center justify-end gap-2 lg:col-span-2">
+          <button
+            type="submit"
+            className="admin-btn-primary ui-trans inline-flex shrink-0 items-center gap-1 whitespace-nowrap"
+            disabled={loading}
+          >
+            <Search className="h-4 w-4" />
+            检索
+          </button>
+          <button
+            type="button"
+            className="admin-btn-secondary ui-trans inline-flex shrink-0 items-center gap-1 whitespace-nowrap"
+            disabled={loading}
+            onClick={() => void load()}
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            刷新
+          </button>
+        </div>
       </form>
 
       {data.items.length === 0 ? (

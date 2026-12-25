@@ -49,10 +49,11 @@ export function formatRewardBrief(
     return `${name ?? reward.itemId ?? '未知物品'} ×${formatNumber(reward.amount)}`;
   }
   if (reward.type === 'CURRENCY') {
-    const label = reward.currencyLabel ?? reward.currencyId ?? '原版资源';
+    const label = (reward.currencyLabel ?? reward.currencyId ?? '珍宝资源').replace(/金币/g, '元宝');
     return `${label} ×${formatNumber(reward.amount)}`;
   }
-  const label = REWARD_TYPE_LABELS[reward.type] ?? reward.type;
+  const rawLabel = REWARD_TYPE_LABELS[reward.type] ?? reward.type;
+  const label = reward.type === 'GOLD' ? '元宝' : rawLabel.replace(/金币/g, '元宝');
   return `${label} ×${formatNumber(reward.amount)}`;
 }
 

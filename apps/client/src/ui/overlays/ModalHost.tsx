@@ -125,7 +125,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   'hero-stage': 'max-w-none',
   campaign: 'max-w-none',
   soon: 'max-w-[360px]',
-  recruit: 'h-[86dvh] max-h-[480px] max-w-[740px]',
+  recruit: 'h-full max-w-none',
   equipment: 'h-[86dvh] max-h-[500px] max-w-[760px]',
   growth: 'h-[86dvh] max-h-[480px] max-w-[720px]',
   arena: 'h-[86dvh] max-h-[480px] max-w-[740px]',
@@ -153,6 +153,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
 const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'hero-stage',
   'campaign',
+  'recruit',
   'equipment',
   'growth',
   'artifact-gem',
@@ -220,7 +221,7 @@ function getModalLabel(entry: ModalEntry): string {
     case 'p7-pve-towers':
       return '通天降魔录';
     case 'mail':
-      return '飞书信箱';
+      return '传书信箱';
     case 'shop':
     case 'player-mall':
       return '万宝天阁';
@@ -271,7 +272,7 @@ function renderModalContent(entry: ModalEntry) {
     case 'equipment':
       return <EquipmentPanel />;
     case 'growth':
-      return <GrowthPanel />;
+      return <GrowthPanel initialTab={entry.initialTab} />;
     case 'arena':
       return <ArenaPanel />;
     case 'pvp':

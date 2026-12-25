@@ -5,13 +5,15 @@ import type { Affix, AmuletInstanceState, CatalogResponse } from '@js/shared';
 import { getHeroAvatarUrl } from '../../assets/hero-visuals';
 import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
 import { usePlayerStore } from '../../stores/player-store';
-import { useUiStore } from '../../stores/ui-store';
+import { useUiStore, type GrowthTabKey } from '../../stores/ui-store';
 import { phase5Api } from '../../net/phase5-api';
 import { formatNumber } from '../../lib/format';
+import { formatTechBonusKind, formatTechBonusUnit, formatTechCategory } from '../../lib/zh-labels';
 import { SealButton, StageShell, StatLine, type StageTab } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
 import { SpiritPanel } from './spirit/SpiritPanel';
 import { Wp8ProgressionPanel } from './p7/Wp8ProgressionPanel';
+import { TechTreeCanvas } from './growth/TechTreeCanvas';
 
 const FOUR_SYMBOLS: ReadonlyArray<{ key: string; label: string; patterns: readonly string[] }> = [
   { key: 'AZURE_DRAGON', label: '东方青龙', patterns: ['青龙', '角', '亢', '氐', '房', '心', '尾', '箕'] },
@@ -93,17 +95,22 @@ function formatAffix(affix: Affix): string {
 const FILTER_BUTTON =
   `inline-flex min-h-[44px] shrink-0 items-center rounded-full px-3 text-[12px] font-semibold transition-[background-color,opacity] duration-200 active:opacity-75 motion-reduce:transition-none ${FOCUS_RING}`;
 
-export function GrowthPanel() {
+export function GrowthPanel({ initialTab }: { initialTab?: GrowthTabKey } = {}) {
   const closeModal = useUiStore((state) => state.closeModal);
   const snapshot = usePlayerStore((state) => state.snapshot);
   const applySnapshot = usePlayerStore((state) => state.applySnapshot);
   const heroGender = useHeroGenderStore((state) => state.gender);
-  const [tab, setTab] = useState('star');
+  const [tab, setTab] = useState<string>(initialTab ?? 'star');
+
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
   const [amulets, setAmulets] = useState<AmuletInstanceState[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [selectedAmuletHero, setSelectedAmuletHero] = useState<string | null>(snapshot?.heroes[0]?.id ?? null);
-  const [techCategory, setTechCategory] = useState('ALL');
+  const [techCategory, setTechCategory] = useState('MILITARY');
+  const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
   const [selectedConstellation, setSelectedConstellation] = useState('ALL');
   const [selectedSymbolKey, setSelectedSymbolKey] = useState<string>(FOUR_SYMBOLS[0]!.key);
   const [selectedStarId, setSelectedStarId] = useState<string | null>(null);
@@ -159,7 +166,7 @@ export function GrowthPanel() {
       useUiStore.getState().pushToast({
         tone: 'reward',
         title: `${def.name} 研习至 Lv.${response.level}`,
-        message: `加成 ${response.bonusKind} +${response.bonusValuePct}%`,
+        message: `加成 ${formatTechBonusKind(response.bonusKind)} +${response.bonusValuePct}${formatTechBonusUnit(response.bonusKind)}`,
       });
     });
 
@@ -624,96 +631,60 @@ export function GrowthPanel() {
               </div>
             )
           ) : (
-            <div className="flex h-full min-h-0 flex-col px-3 pb-3">
-              <button
-                type="button"
-                data-testid="open-wp10-equipment-panel"
-                onClick={() => useUiStore.getState().openModal({ type: 'wp10-equipment' })}
-                className="mb-2 shrink-0 rounded-md border border-gold-300/40 bg-gold-300/15 px-2.5 py-1.5 text-left text-[12px] font-semibold text-gold-100 hover:bg-gold-300/25"
-              >
-                打开 WP10 装备 · 护符 · 法宝 · 1,200 节点科技树
-              </button>
+            <div className="flex h-full min-h-0 flex-col gap-1.5 px-3 pb-2.5">
               {(() => {
                 const categories = Array.from(new Set(techDefs.map((def) => def.category)));
+                const activeCategory =
+                  techCategory === 'ALL' || categories.includes(techCategory)
+                    ? techCategory
+                    : (categories[0] ?? 'ALL');
                 const filteredTechs =
-                  techCategory === 'ALL'
+                  activeCategory === 'ALL'
                     ? techDefs
-                    : techDefs.filter((def) => def.category === techCategory);
+                    : techDefs.filter((def) => def.category === activeCategory);
                 return (
                   <>
-                    {categories.length > 1 ? (
-                      <div className="scrollbar-none flex shrink-0 gap-1 overflow-x-auto py-1">
-                        {['ALL', ...categories].map((category) => (
+                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 py-0.5">
+                      <div className="scrollbar-none flex min-w-0 items-center gap-1 overflow-x-auto">
+                        {[...categories, 'ALL'].map((category) => (
                           <button
                             key={category}
                             type="button"
-                            aria-pressed={techCategory === category}
-                            onClick={() => setTechCategory(category)}
-                            className={`${FILTER_BUTTON} ${
-                              techCategory === category
+                            aria-pressed={activeCategory === category}
+                            onClick={() => {
+                              setTechCategory(category);
+                              setSelectedTechId(null);
+                            }}
+                            className={`${FILTER_BUTTON} min-h-[36px] ${
+                              activeCategory === category
                                 ? 'bg-gold-300/20 text-gold-100'
                                 : 'text-mist-300 hover:bg-white/[0.06]'
                             }`}
                           >
-                            {category === 'ALL' ? `全部 ${techDefs.length}` : category}
+                            {category === 'ALL'
+                              ? `全部 ${techDefs.length}`
+                              : `${formatTechCategory(category)} ${techDefs.filter((d) => d.category === category).length}`}
                           </button>
                         ))}
                       </div>
-                    ) : null}
-                    <div className="thin-scroll min-h-0 flex-1 overflow-y-auto pr-1">
-                      {filteredTechs.map((def) => {
-                        const level = techSpirit?.techLevels?.[def.id] ?? 0;
-                        const next = def.levels.find((item) => item.level === level + 1);
-                        return (
-                          <div
-                            key={def.id}
-                            className="relative flex min-h-[68px] items-center gap-3 py-2 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-gold-300/20 after:to-transparent"
-                          >
-                            <div className="relative min-w-0 flex-1">
-                              <div className="flex items-baseline justify-between gap-2">
-                                <span className="truncate text-[14px] font-semibold text-mist-100">
-                                  {def.name}
-                                </span>
-                                <span className="shrink-0 text-[12px] tabular-nums text-gold-200">
-                                  Lv.{level}/{def.maxLevel}
-                                </span>
-                              </div>
-                              <div className="text-[12px] text-mist-300">
-                                {def.category} · 每级 {def.bonusKind} +{def.valuePerLevel}%
-                              </div>
-                              <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10">
-                                <div
-                                  className="h-full rounded-full bg-gradient-to-r from-jade-400 to-gold-200"
-                                  style={{ width: `${(level / def.maxLevel) * 100}%` }}
-                                />
-                              </div>
-                              {next ? (
-                                <div className="mt-1 text-[12px] text-mist-400">
-                                  下级：铜钱 {formatNumber(next.copperCost)} · 主城{' '}
-                                  {next.requiredMainHallLevel} 级 · {next.researchTimeSec}s
-                                </div>
-                              ) : (
-                                <div className="mt-1 text-[12px] text-jade-300">已研习至满级</div>
-                              )}
-                            </div>
-                            <SealButton
-                              variant="secondary"
-                              loading={busy === `tech:${def.id}`}
-                              disabled={busy !== null || !next}
-                              onClick={() => void research(def)}
-                              className="min-w-[94px] shrink-0 px-3"
-                            >
-                              研习
-                            </SealButton>
-                          </div>
-                        );
-                      })}
-                      {filteredTechs.length === 0 ? (
-                        <div className="py-10 text-center text-[14px] text-mist-300">
-                          暂无科技配置
-                        </div>
-                      ) : null}
+                      <button
+                        type="button"
+                        data-testid="open-wp10-equipment-panel"
+                        onClick={() => useUiStore.getState().openModal({ type: 'wp10-equipment' })}
+                        className="shrink-0 rounded-full border border-gold-300/40 bg-gold-300/15 px-3 py-1.5 text-[11px] font-semibold text-gold-100 hover:bg-gold-300/25"
+                      >
+                        炼器阁 · 深度科技树
+                      </button>
                     </div>
+                    <TechTreeCanvas
+                      techDefs={filteredTechs}
+                      allTechDefs={techDefs}
+                      techLevels={techSpirit?.techLevels ?? {}}
+                      selectedTechId={selectedTechId}
+                      onSelectTech={setSelectedTechId}
+                      busy={busy}
+                      onResearch={(def) => void research(def)}
+                    />
                   </>
                 );
               })()}

@@ -53,6 +53,8 @@ interface RawQueryResult {
 export interface DatabaseHandle {
   /** 实际使用的方言（sqlite | postgres）。 */
   dialect: DbDialect;
+  /** 是否为 SQLite :memory: 单连接模式（仅此时需避免写事务期间裸读）。 */
+  isMemorySqlite?: boolean;
   /**
    * 原始执行器。SQLite 为真实的 @libsql/client 实例；PostgreSQL 为 libSQL 兼容薄适配器
    * （仅在 seed.ts 的建表探测等极少数直连调用处使用，业务查询全部走 drizzle `db`）。
@@ -243,9 +245,11 @@ export async function createDatabase(options: CreateDatabaseOptions): Promise<Da
   }
 
   const db = drizzle(client, { schema });
+  const isMemorySqlite = url === 'file::memory:' || url.includes(':memory:');
   let transactionTail: Promise<void> = Promise.resolve();
   return {
     dialect: 'sqlite',
+    isMemorySqlite,
     client,
     db,
     withTransaction<T>(fn: (tx: DbExecutor) => Promise<T>): Promise<T> {

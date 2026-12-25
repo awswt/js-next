@@ -56,6 +56,7 @@ export type ActiveScene = (typeof ACTIVE_SCENES)[number];
 export type WsStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
 export type PlayerHubTab = 'account' | 'audio-video' | 'cdk' | 'vip' | 'ledger';
+export type GrowthTabKey = 'star' | 'amulet' | 'fairy' | 'tech' | 'progression';
 export type Wp14bSocialTab = 'events' | 'friends' | 'chat' | 'lottery';
 
 export type ShopModalTab =
@@ -88,7 +89,7 @@ export type ModalEntry =
   | { id: string; type: 'campaign'; initialMode?: 'map' | 'formation' }
   | { id: string; type: 'recruit' }
   | { id: string; type: 'equipment' }
-  | { id: string; type: 'growth' }
+  | { id: string; type: 'growth'; initialTab?: GrowthTabKey }
   | { id: string; type: 'arena' }
   | { id: string; type: 'pvp' }
   | { id: string; type: 'social'; initialTab?: 'chat' | 'welfare' }
@@ -126,7 +127,7 @@ export type ModalInput =
   | { type: 'recruit' }
   | { type: 'roster' }
   | { type: 'equipment' }
-  | { type: 'growth' }
+  | { type: 'growth'; initialTab?: GrowthTabKey }
   | { type: 'arena' }
   | { type: 'pvp' }
   | { type: 'social'; initialTab?: 'chat' | 'welfare' }

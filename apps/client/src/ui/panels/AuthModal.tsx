@@ -261,7 +261,7 @@ export function AuthModal() {
   const accountType = user ? (user.isGuest ? '游客' : '账号') : '未入籍';
 
   return (
-    <div className="relative flex max-h-[calc(100dvh_-_16px)] min-h-0 w-full flex-col overflow-hidden rounded-2xl">
+    <div className="relative flex max-h-[calc(100vh_-_16px)] min-h-0 w-full flex-col overflow-hidden rounded-2xl">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 opacity-28">
         <ParallaxStage
           sceneSrc="/assets/ui/redesign/parallax/login_scene.webp"
@@ -452,9 +452,9 @@ export function AuthModal() {
                       setFieldErrors({});
                       setFormError(null);
                     }}
-                    className={`inline-flex min-h-[38px] flex-1 items-center justify-center rounded-lg border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 lg:min-h-[44px] sm:text-sm ${FOCUS_RING} ${
+                    className={`inline-flex min-h-[40px] flex-1 items-center justify-center rounded-lg border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 lg:min-h-[44px] sm:text-sm ${FOCUS_RING} ${
                       active
-                        ? 'border-gold-300/50 bg-jade-500/20 text-gold-200'
+                        ? 'border-gold-300/60 bg-gold-300/20 text-gold-100'
                         : 'border-transparent text-mist-300 hover:bg-ink-800/40'
                     }`}
                   >
@@ -597,7 +597,7 @@ export function AuthModal() {
               <button
                 type="submit"
                 disabled={busy}
-                className={`jade-button inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-semibold tracking-wide disabled:cursor-wait disabled:opacity-65 ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]`}
+                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-gold-300/65 bg-[linear-gradient(90deg,rgba(199,70,54,0.88),rgba(176,56,42,0.86))] px-5 py-2 text-sm font-semibold tracking-wide text-[#fbf6e8] shadow-[0_6px_16px_rgba(120,28,20,0.34)] transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:brightness-110 active:scale-[0.98] disabled:cursor-wait disabled:opacity-65 ${TOUCH_TARGET} ${FOCUS_RING}`}
               >
                 {busy ? (
                   <LoaderCircle size={16} strokeWidth={2} aria-hidden="true" className="animate-spin" />
@@ -614,17 +614,14 @@ export function AuthModal() {
           </>
         )}
 
-        <details className="mt-1.5 rounded-xl border border-gold-300/20 bg-ink-950/35 px-2 py-1">
-          <summary className="flex min-h-[32px] cursor-pointer list-none items-center justify-between gap-2 px-1 text-[12px] font-medium text-mist-200 lg:min-h-[36px]">
+        <details className="mt-1.5 rounded-xl border border-gold-300/18 bg-ink-950/35 px-2.5 py-1">
+          <summary className="flex min-h-[32px] cursor-pointer list-none items-center justify-between gap-2 text-[12px] font-medium text-mist-300 hover:text-gold-200 lg:min-h-[36px]">
             <span className="inline-flex items-center gap-1.5">
-              <Server size={13} strokeWidth={2} aria-hidden="true" className="text-jade-300" />
-              服务器设置
+              <Server size={13} strokeWidth={2} aria-hidden="true" className="text-gold-300" />
+              切换区服
             </span>
-            <span
-              title={serverUrl || '同源代理'}
-              className="max-w-[180px] truncate text-[12px] text-mist-400"
-            >
-              {serverUrl || '同源代理'}
+            <span className="text-[11px] text-mist-400">
+              {serverUrl ? '已选自定义区服' : '默认云城区服'}
             </span>
           </summary>
           <form onSubmit={handleServerSubmit} className="mt-2 space-y-1.5 border-t border-gold-300/12 pt-2">

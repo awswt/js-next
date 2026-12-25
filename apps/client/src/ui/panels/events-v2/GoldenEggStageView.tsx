@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Gem, Hammer, RefreshCw, Sparkles, Trophy, X } from 'lucide-react';
+import { Hammer, RefreshCw, Sparkles, Trophy, X } from 'lucide-react';
 import type { MallEggDrawResultItem, MallEggStateResponse, Reward } from '@js/shared';
 import { formatNumber } from '../../../lib/format';
 import { resolvePublicAssetUrl } from '../../../net/endpoints';
@@ -13,6 +13,7 @@ import {
   type ItemQuality,
   type RewardDisplayItem,
 } from '../../kit';
+import { YuanbaoIcon } from '../../kit/YuanbaoIcon';
 import { FOCUS_RING } from '../../lib/styles';
 
 export interface GoldenEggStageViewProps {
@@ -505,7 +506,7 @@ export function GoldenEggStageView({
               </p>
             </div>
             <div className="flex items-center gap-1.5 rounded-full border border-[rgba(242,213,143,0.36)] bg-[rgba(28,12,18,0.68)] px-3 py-1.5 text-[12px] font-semibold text-[#fae7b5] tabular-nums backdrop-blur-md">
-              <Gem size={14} className="text-[#f2d58f]" aria-hidden="true" />
+              <YuanbaoIcon size={15} className="text-[#f2d58f]" />
               <span>元宝 {formatNumber(gold)}</span>
             </div>
           </div>
@@ -642,14 +643,19 @@ export function GoldenEggStageView({
             })}
           </div>
 
-          {/* 舞台底部提示条 */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[rgba(242,213,143,0.28)] bg-[rgba(26,11,17,0.68)] px-3 py-2 text-[12px] text-[#f0dec0] backdrop-blur-md">
-            <span className="tabular-nums">
-              已累计砸蛋 <b className="text-[#ffe29a]">{formatNumber(state.totalDraws)}</b> 次
+          {/* 舞台底部提示条（内含保底进度，手机首屏一眼掌握激励目标） */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[rgba(242,213,143,0.28)] bg-[rgba(26,11,17,0.74)] px-3 py-1.5 text-[12px] text-[#f0dec0] backdrop-blur-md">
+            <span className="inline-flex items-center gap-1.5 tabular-nums">
+              <Trophy size={13} className="text-[#ffe29a]" aria-hidden="true" />
+              保底 <b className="text-[#ffe29a]">{state.pityCounter}/{state.pityLimit}</b>
+              <span className="text-[#d6c29d]">
+                （{pityRemaining === 0 ? '下抽必出大奖' : `再砸 ${pityRemaining} 次必得大奖`}）
+              </span>
             </span>
-            <span className="tabular-nums">
+            <span className="inline-flex items-center gap-1 tabular-nums">
+              <YuanbaoIcon size={13} className="text-[#f2d58f]" />
               {gold < state.singleCostGold
-                ? `元宝不足（单次需 ${formatNumber(state.singleCostGold)}）`
+                ? `元宝不足（需 ${formatNumber(state.singleCostGold)}）`
                 : `单次 ${formatNumber(state.singleCostGold)} 元宝`}
             </span>
           </div>

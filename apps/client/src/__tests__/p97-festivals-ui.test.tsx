@@ -19,7 +19,7 @@ describe('P9.7 WP17 节日活动客户端', () => {
     expect(panel).toContain('周年庆典');
     expect(panel).toContain('春节祈福');
     expect(panel).toContain('圣诞雪夜');
-    expect(panel).toContain('正在读取 11 张节日活动表');
+    expect(panel).toContain('正在展开节令活动画卷');
 
     const social = renderToStaticMarkup(
       <Wp14bSocialEventsPanel initialTab="festivals" />,

@@ -74,8 +74,18 @@ describe('WP10 装备/护符/法宝/科技树面板', () => {
     );
     expect(inactive).toContain('英雄意志');
     expect(inactive).toContain('已穿戴 3/4');
-    expect(inactive).toContain('致命伤害保底 1 HP（每场一次）');
+    expect(inactive).toContain('致命伤害保底 1 兵力（每场一次）');
     expect(inactive).not.toContain('生效武将');
+
+    const withPct = renderToStaticMarkup(
+      createElement(Wp10SetCard, {
+        set: { ...SET_FIXTURE, percentageBonuses: { ...SET_FIXTURE.percentageBonuses, atkPct: 0.08 } },
+        equippedCount: 4,
+        activeHeroIds: ['hero_main'],
+      }),
+    );
+    expect(withPct).toContain('攻击 +8.0%');
+    expect(withPct).not.toContain('atkPct');
 
     const active = renderToStaticMarkup(
       createElement(Wp10SetCard, { set: SET_FIXTURE, equippedCount: 4, activeHeroIds: ['hero_main'] }),
@@ -93,7 +103,7 @@ describe('WP10 装备/护符/法宝/科技树面板', () => {
         onUp: () => undefined,
       }),
     );
-    expect(html).toContain('节点 #2');
+    expect(html).toContain('星脉 2');
     expect(html).toContain('Lv.1/3');
     expect(html).toContain('前置：1');
     expect(html).toContain('需主公 Lv.200');
@@ -139,7 +149,7 @@ describe('WP10 装备/护符/法宝/科技树面板', () => {
     const lines = summarizeWp10Bonuses(bonus);
     expect(lines).toContain('攻击 +8.0%');
     expect(lines).toContain('暴击 +10.0%');
-    expect(lines).toContain('ATK +300');
+    expect(lines).toContain('攻击 +300');
     expect(lines).toContain('英雄意志 · 致命保底1兵');
     expect(summarizeWp10Bonuses(undefined)).toEqual([]);
   });

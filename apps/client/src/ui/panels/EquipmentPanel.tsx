@@ -29,7 +29,7 @@ import { FOCUS_RING } from '../lib/styles';
 
 const TABS: readonly StageTab[] = [
   { key: 'equip', label: '装备强化' },
-  { key: 'bag', label: '背包整理' },
+  { key: 'bag', label: '行囊整理' },
   { key: 'codex', label: '物品图鉴' },
 ];
 
@@ -739,15 +739,33 @@ export function EquipmentPanel() {
                 </div>
               )
             ) : (
-              <div className="grid min-h-0 flex-1 grid-cols-2 gap-4 overflow-hidden">
+              <div
+                className={`grid min-h-0 flex-1 gap-3 overflow-hidden ${
+                  inv.equipment.some((item) => !item.equippedHeroId)
+                    ? 'grid-cols-2'
+                    : 'grid-cols-1'
+                }`}
+              >
                 <section className="thin-scroll min-h-0 overflow-y-auto pr-1">
-                  <h3 className="mb-1 text-[14px] font-semibold text-gold-100">
-                    材料与消耗品 · {inv.items.length}
-                  </h3>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <h3 className="text-[14px] font-semibold text-gold-100">
+                      行囊材料与消耗品 · {inv.items.length} 种
+                    </h3>
+                    {!inv.equipment.some((item) => !item.equippedHeroId) ? (
+                      <span className="text-[12px] text-mist-400">当前无闲置装备</span>
+                    ) : null}
+                  </div>
                   {inv.items.length === 0 ? (
                     <p className="py-8 text-center text-[14px] text-mist-300">行囊空空如也。</p>
                   ) : (
-                    inv.items.map((item) => {
+                    <div
+                      className={
+                        inv.equipment.some((item) => !item.equippedHeroId)
+                          ? 'space-y-1'
+                          : 'grid grid-cols-1 gap-2 sm:grid-cols-2'
+                      }
+                    >
+                    {inv.items.map((item) => {
                       const meta = itemMetaById.get(item.itemId);
                       const fallbackName =
                         item.itemId === 'item_mat_enhance_stone'
@@ -760,10 +778,24 @@ export function EquipmentPanel() {
                                 ? '行囊材料'
                                 : item.itemId;
                       const name = meta?.name ?? fallbackName;
+                      const fallbackDesc =
+                        name.includes('强化')
+                          ? '用于提升神兵强化等级，大幅增强主属性'
+                          : name.includes('洗练')
+                            ? '用于重铸神兵附加词条，追求极品属性'
+                            : name.includes('粮')
+                              ? '征战与扫荡消耗的补给丸药'
+                              : name.includes('玄铁')
+                                ? '锻造与进阶高阶神兵的核心矿材'
+                                : '仙城养成与锻造材料';
+                      const desc =
+                        meta?.description && meta.description !== '行囊物品'
+                          ? meta.description
+                          : fallbackDesc;
                       return (
                         <div
                           key={item.id}
-                          className="relative flex min-h-[56px] items-center gap-2.5 py-2 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-gold-300/22 after:to-transparent"
+                          className="relative flex min-h-[54px] items-center gap-2.5 rounded-xl border border-gold-300/18 bg-ink-950/45 px-2.5 py-1.5"
                         >
                           <ItemSlot
                             label={`${name}，数量 ${item.quantity}`}
@@ -775,69 +807,68 @@ export function EquipmentPanel() {
                             onClick={() => undefined}
                           />
                           <div className="min-w-0 flex-1">
-                            <div className="truncate text-[14px] font-semibold" style={{ color: qualityNameColor(meta?.quality) }}>{name}</div>
-                            <div className="truncate text-[12px] text-mist-300">
-                              {meta?.description ?? CATEGORY_LABEL[meta?.category ?? ''] ?? '行囊物品'}
+                            <div className="truncate text-[13px] font-semibold" style={{ color: qualityNameColor(meta?.quality) }}>{name}</div>
+                            <div className="line-clamp-1 text-[11px] text-mist-300">
+                              {desc}
                             </div>
                           </div>
                           <SealButton
                             variant="secondary"
                             disabled={busy !== null}
                             onClick={() => void sellItem(item.itemId, 1)}
-                            className="min-w-[68px] px-2 text-cinnabar-400"
+                            className="min-h-[44px] min-w-[64px] shrink-0 px-2 text-[12px] text-cinnabar-300"
                           >
-                            卖1
+                            出售 1
                           </SealButton>
                         </div>
                       );
-                    })
+                    })}
+                    </div>
                   )}
                 </section>
+                {inv.equipment.some((item) => !item.equippedHeroId) ? (
                 <section className="thin-scroll min-h-0 overflow-y-auto pr-1">
-                  <h3 className="mb-1 text-[14px] font-semibold text-gold-100">
-                    闲置装备 · {inv.equipment.filter((item) => !item.equippedHeroId).length}
+                  <h3 className="mb-1.5 text-[14px] font-semibold text-gold-100">
+                    闲置神兵 · {inv.equipment.filter((item) => !item.equippedHeroId).length}
                   </h3>
-                  {inv.equipment.filter((item) => !item.equippedHeroId).length === 0 ? (
-                    <p className="py-8 text-center text-[14px] text-mist-300">没有可出售的闲置装备。</p>
-                  ) : (
-                    inv.equipment
-                      .filter((item) => !item.equippedHeroId)
-                      .map((instance) => (
-                        <div key={instance.id} className="flex items-center gap-2.5 py-2">
-                          <ItemSlot
-                            label={instance.name}
-                            imageSrc={getItemIconUrl(instance.itemId)}
-                            fallback={<Shield size={20} aria-hidden="true" />}
-                            quality={toItemQuality(instance.quality)}
-                            enhancement={instance.enhanceLevel}
-                            size="sm"
-                            onClick={() => undefined}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-[14px] font-semibold" style={{ color: qualityNameColor(instance.quality) }}>
-                              {instance.name} +{instance.enhanceLevel}
-                            </div>
-                            <div className="text-[12px] text-mist-300">
-                              评分 {formatNumber(instance.powerScore)}
-                            </div>
+                  {inv.equipment
+                    .filter((item) => !item.equippedHeroId)
+                    .map((instance) => (
+                      <div key={instance.id} className="mb-1.5 flex items-center gap-2.5 rounded-xl border border-gold-300/18 bg-ink-950/45 px-2.5 py-1.5">
+                        <ItemSlot
+                          label={instance.name}
+                          imageSrc={getItemIconUrl(instance.itemId)}
+                          fallback={<Shield size={20} aria-hidden="true" />}
+                          quality={toItemQuality(instance.quality)}
+                          enhancement={instance.enhanceLevel}
+                          size="sm"
+                          onClick={() => undefined}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-[13px] font-semibold" style={{ color: qualityNameColor(instance.quality) }}>
+                            {instance.name} +{instance.enhanceLevel}
                           </div>
-                          <SealButton
-                            variant="secondary"
-                            disabled={busy !== null}
-                            onClick={() => void sellEquipment(instance)}
-                            className="min-w-[68px] px-2 text-cinnabar-400"
-                          >
-                            出售
-                          </SealButton>
+                          <div className="text-[11px] text-mist-300">
+                            评分 {formatNumber(instance.powerScore)}
+                          </div>
                         </div>
-                      ))
-                  )}
+                        <SealButton
+                          variant="secondary"
+                          disabled={busy !== null}
+                          onClick={() => void sellEquipment(instance)}
+                          className="min-h-[44px] min-w-[64px] shrink-0 px-2 text-[12px] text-cinnabar-300"
+                        >
+                          出售
+                        </SealButton>
+                      </div>
+                    ))}
                 </section>
+                ) : null}
               </div>
             )}
             <div className="mt-2 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-gold-300/20 pt-2">
               <span className="text-[12px] tabular-nums text-mist-300">
-                行囊仓库上限：{depotState ? `${depotState.currentSlots}/${depotState.maxSlots} 格` : '读取中…'}
+                行囊容量：{depotState ? `${depotState.currentSlots}/${depotState.maxSlots} 格` : '读取中…'}
               </span>
               <SealButton
                 variant="secondary"

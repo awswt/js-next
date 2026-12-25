@@ -31,10 +31,6 @@ const ADMIN_DIST_CANDIDATES = [
   path.resolve(CURRENT_DIR, '..', '..', '..', 'admin', 'dist'),
   path.resolve(CURRENT_DIR, '..', '..', '..', '..', 'apps', 'admin', 'dist'),
 ];
-const CONSOLE_HTML_CANDIDATES = [
-  path.resolve(CURRENT_DIR, '..', 'admin', 'vip-console.html'),
-  path.resolve(CURRENT_DIR, '..', '..', 'src', 'admin', 'vip-console.html'),
-];
 
 const STATIC_MIME_MAP: Record<string, string> = {
   '.js': 'application/javascript; charset=utf-8',
@@ -57,15 +53,6 @@ function resolveAdminDistDir(): string | null {
     }
   }
   return null;
-}
-
-function resolveConsoleHtmlPath(): string {
-  for (const candidate of CONSOLE_HTML_CANDIDATES) {
-    if (existsSync(candidate)) {
-      return candidate;
-    }
-  }
-  return CONSOLE_HTML_CANDIDATES[0]!;
 }
 
 const AdminGrantRequestSchema = z
@@ -102,46 +89,23 @@ const AdminToggleCdkRequestSchema = z
   })
   .strict();
 
-let cachedConsoleHtml: string | null = null;
-
-function readConsoleHtml(): string {
-  const htmlPath = resolveConsoleHtmlPath();
-  if (process.env.NODE_ENV === 'production') {
-    if (cachedConsoleHtml === null) {
-      cachedConsoleHtml = readFileSync(htmlPath, 'utf8');
-    }
-    return cachedConsoleHtml;
-  }
-  return readFileSync(htmlPath, 'utf8');
-}
-
 function generateRandomCdkCode(): string {
   const part = () => randomBytes(2).toString('hex').toUpperCase();
   return `JS-${part()}-${part()}-${part()}`;
 }
 
-/** 独立 HTML 后台页面路由（挂载在根路径，不进入 /api/v1）。 */
+/** 独立运营后台页面路由（挂载在根路径，不进入 /api/v1）。 */
 export const adminPageRoutes: FastifyPluginAsync = async (app) => {
-  const sendLegacyConsole = (reply: import('fastify').FastifyReply) => {
-    const html = readConsoleHtml();
-    return reply
-      .type('text/html; charset=utf-8')
-      .header('Cache-Control', 'no-store')
-      .header(
-        'Content-Security-Policy',
-        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none';",
-      )
-      .header('X-Content-Type-Options', 'nosniff')
-      .send(html);
-  };
-
   const sendAdminSpa = async (_request: unknown, reply: import('fastify').FastifyReply) => {
     if (!resolveAdminKey()) {
       return reply.code(403).type('text/plain; charset=utf-8').send('ADMIN_CONSOLE_KEY is required.');
     }
     const distDir = resolveAdminDistDir();
     if (!distDir) {
-      return sendLegacyConsole(reply);
+      return reply
+        .code(503)
+        .type('text/plain; charset=utf-8')
+        .send('Admin console bundle not built. Run `pnpm --filter @js/admin build` first.');
     }
     const html = readFileSync(path.join(distDir, 'index.html'), 'utf8');
     return reply
@@ -161,10 +125,7 @@ export const adminPageRoutes: FastifyPluginAsync = async (app) => {
     if (!resolveAdminKey()) {
       return reply.code(403).type('text/plain; charset=utf-8').send('ADMIN_CONSOLE_KEY is required.');
     }
-    if (resolveAdminDistDir()) {
-      return reply.redirect('/admin/', 302);
-    }
-    return sendLegacyConsole(reply);
+    return reply.redirect('/admin/', 302);
   });
 
   app.get<{ Params: { '*': string } }>('/admin/assets/*', async (request, reply) => {

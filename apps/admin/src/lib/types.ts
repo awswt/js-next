@@ -348,7 +348,7 @@ export const MALL_CATEGORY_LABELS: Record<MallGoodsCategory, string> = {
 };
 
 export const MALL_CURRENCY_LABELS: Record<MallCurrencyType, string> = {
-  gold: '金币',
+  gold: '元宝',
   copper: '铜钱',
   spirit: '灵气',
   friendship: '友情点',

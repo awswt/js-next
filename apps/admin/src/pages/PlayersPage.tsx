@@ -125,7 +125,7 @@ export function PlayersPage({
                 onChange={(e) => setQueryInput(e.target.value)}
               />
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-[var(--color-fg-muted)]">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 px-1 text-[12px] text-[var(--color-fg-muted)]">
               <input
                 type="checkbox"
                 checked={onlineOnly}
@@ -136,7 +136,7 @@ export function PlayersPage({
               />
               仅看在线
             </label>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-[var(--color-fg-muted)]">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 px-1 text-[12px] text-[var(--color-fg-muted)]">
               <input
                 type="checkbox"
                 checked={bannedOnly}
@@ -175,11 +175,11 @@ export function PlayersPage({
                       <th className="px-4 py-2.5 font-medium">角色 / 账号</th>
                       <th className="px-4 py-2.5 font-medium">状态</th>
                       <th className="px-4 py-2.5 font-medium">等级 / VIP</th>
-                      <th className="px-4 py-2.5 text-right font-medium">金币</th>
+                      <th className="px-4 py-2.5 text-right font-medium">元宝</th>
                       <th className="px-4 py-2.5 text-right font-medium">铜钱</th>
                       <th className="px-4 py-2.5 text-right font-medium">灵气</th>
                       <th className="px-4 py-2.5 font-medium">最近活跃</th>
-                      <th className="px-4 py-2.5 text-right font-medium">操作</th>
+                      <th className="w-[108px] whitespace-nowrap px-4 py-2.5 text-right font-medium">操作</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--color-line)]">
@@ -189,11 +189,14 @@ export function PlayersPage({
                         className="ui-trans cursor-pointer hover:bg-[var(--color-surface-hover)]/50"
                         onClick={() => setSelectedId(p.playerId)}
                       >
-                        <td className="px-4 py-2.5">
-                          <div className="text-[14px] font-medium text-[var(--color-fg)]">
+                        <td className="max-w-[280px] px-4 py-2.5">
+                          <div className="truncate text-[14px] font-medium text-[var(--color-fg)]" title={p.name}>
                             {p.name}
                           </div>
-                          <div className="font-mono text-[12px] text-[var(--color-fg-subtle)]">
+                          <div
+                            className="truncate font-mono text-[12px] text-[var(--color-fg-subtle)]"
+                            title={`${p.username} · ${p.playerId}`}
+                          >
                             {p.username} · {p.playerId}
                           </div>
                         </td>
@@ -228,10 +231,10 @@ export function PlayersPage({
                         <td className="px-4 py-2.5 whitespace-nowrap font-mono tabular-nums text-[var(--color-fg-muted)]">
                           {formatShortTime(p.updatedAt)}
                         </td>
-                        <td className="px-4 py-2.5 text-right">
+                        <td className="whitespace-nowrap px-4 py-2.5 text-right">
                           <button
                             type="button"
-                            className="admin-btn-secondary ui-trans !px-2.5 !py-1 !text-[12px]"
+                            className="admin-btn-secondary ui-trans shrink-0 whitespace-nowrap !px-2.5 !py-1 !text-[12px]"
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedId(p.playerId);

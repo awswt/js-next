@@ -14,6 +14,9 @@ import {
 } from '../ui/kit';
 
 const PANELS_DIR = path.resolve(__dirname, '../ui/panels');
+const HUD_DIR = path.resolve(__dirname, '../ui/hud');
+const OVERLAYS_DIR = path.resolve(__dirname, '../ui/overlays');
+const PHASE5_DIR = path.resolve(__dirname, '../ui/phase5');
 const KIT_DIR = path.resolve(__dirname, '../ui/kit');
 
 const FORBIDDEN_JARGON = [
@@ -33,6 +36,13 @@ const FORBIDDEN_JARGON = [
   '原版礼包映射',
   'GM 覆盖窗口',
   '原版礼包 #',
+  '1 HP（每场一次）',
+  's CD</span>',
+  '8,800 行按需分页',
+  'tech_tree_node_infos',
+  '原版资源 #',
+  '同种子同阵容结果',
+  '飞书信箱',
 ] as const;
 
 function collectPanelFiles(dir: string): string[] {
@@ -49,7 +59,12 @@ function collectPanelFiles(dir: string): string[] {
 }
 
 describe('UI 现代化波次 A1 静态门禁（零表格 / 零原生控件 / 零工程黑话）', () => {
-  const panelFiles = collectPanelFiles(PANELS_DIR);
+  const panelFiles = [
+    ...collectPanelFiles(PANELS_DIR),
+    ...collectPanelFiles(HUD_DIR),
+    ...collectPanelFiles(OVERLAYS_DIR),
+    ...collectPanelFiles(PHASE5_DIR),
+  ];
 
   it('玩家端 panels 目录下零 <table>/<thead>/<tbody>/<tr>/<td> 标签', () => {
     const offenders: string[] = [];

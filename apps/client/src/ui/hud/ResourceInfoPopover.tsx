@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles, Store, X } from 'lucide-react';
+import { Coins, Store, X } from 'lucide-react';
 import type { ResourceKey, Wp7WealthExchangeState } from '@js/shared';
 import { formatNumber } from '../../lib/format';
 import { wp7ShopApi } from '../../net/wp7-shop-api';
@@ -102,9 +102,9 @@ export function ResourceInfoPopover({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -4, scale: 0.98 }}
       transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-      className="game-panel pointer-events-auto absolute right-0 top-[calc(100%_+_6px)] z-50 flex max-h-[calc(100dvh_-_56px)] w-[min(316px,calc(100vw_-_24px))] flex-col overflow-hidden rounded-xl shadow-2xl"
+      className="game-panel pointer-events-auto absolute right-0 top-[calc(100%_+_6px)] z-50 flex max-h-[min(248px,calc(100vh_-_72px))] w-[min(324px,calc(100vw_-_24px))] flex-col overflow-hidden rounded-xl shadow-2xl"
     >
-      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-2 pt-2.5">
+      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-1.5 pt-2">
         <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-lg border border-gold-300/30 bg-ink-950/60">
@@ -138,9 +138,9 @@ export function ResourceInfoPopover({
         </div>
       ) : null}
 
-      <div className="mt-2.5">
+      <div className="mt-2">
         <p className="text-[12px] font-semibold text-gold-300">获取途径</p>
-        <ul className="mt-1 space-y-1 text-[12px] leading-5 text-mist-200">
+        <ul className="mt-1 space-y-0.5 text-[12px] leading-4 text-mist-200">
           {guide.sources.map((src) => (
             <li key={src} className="flex items-start gap-1.5">
               <span aria-hidden="true" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-300/80" />
@@ -151,7 +151,7 @@ export function ResourceInfoPopover({
       </div>
 
       {guide.uses.length > 0 ? (
-        <div className="mt-2.5 border-t border-gold-300/15 pt-2">
+        <div className="mt-2 hidden border-t border-gold-300/15 pt-1.5 lg:block">
           <p className="text-[12px] font-semibold text-mist-300">主要用途</p>
           <div className="mt-1 flex flex-wrap gap-1.5">
             {guide.uses.map((use) => (
@@ -167,21 +167,23 @@ export function ResourceInfoPopover({
       ) : null}
       </div>
 
-      <div className="shrink-0 space-y-1.5 border-t border-gold-300/20 bg-ink-950/72 px-3 py-2">
+      <div className="flex shrink-0 items-center gap-1.5 border-t border-gold-300/20 bg-ink-950/76 px-2.5 py-1.5">
       {resourceKey === 'copper' ? (
         <button
           type="button"
           disabled={wealthBusy || (wealth !== null && wealth.used >= wealth.dailyLimit)}
           onClick={() => void handleQuickWealth()}
           data-testid="resource-quick-wealth"
-          className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-gold-200/75 bg-gold-300/22 px-3 text-[12px] font-bold text-gold-100 transition-colors hover:bg-gold-300/32 disabled:opacity-45 ${FOCUS_RING}`}
+          className={`gold-cta inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-lg px-2 text-[12px] font-bold text-[#2b1e0d] transition-opacity disabled:opacity-45 ${FOCUS_RING}`}
         >
-          <Sparkles size={14} aria-hidden="true" />
-          {wealthBusy
-            ? '招财中…'
-            : wealth
-              ? `快捷招财（${wealth.goldCost} 元宝 · 今日 ${wealth.used}/${wealth.dailyLimit}）`
-              : '快捷招财（元宝换铜钱）'}
+          <Coins size={14} aria-hidden="true" />
+          <span className="truncate">
+            {wealthBusy
+              ? '招财中…'
+              : wealth
+                ? `招财 ${wealth.goldCost}元宝 (${wealth.used}/${wealth.dailyLimit})`
+                : '快捷招财'}
+          </span>
         </button>
       ) : null}
 
@@ -195,10 +197,10 @@ export function ResourceInfoPopover({
           });
         }}
         data-testid="resource-shop-shortcut"
-        className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-gold-300/40 bg-gold-400/12 px-3 text-[12px] font-bold text-gold-200 transition-colors hover:bg-gold-400/20 active:scale-[0.99] ${FOCUS_RING}`}
+        className={`inline-flex min-h-[44px] ${resourceKey === 'copper' ? 'shrink-0 px-2.5' : 'w-full px-3'} items-center justify-center gap-1 rounded-lg border border-gold-300/40 bg-gold-400/12 text-[12px] font-bold text-gold-200 transition-colors hover:bg-gold-400/20 active:scale-[0.99] ${FOCUS_RING}`}
       >
         <Store size={14} aria-hidden="true" />
-        前往万宝天阁
+        <span>前往万宝天阁</span>
       </button>
       </div>
     </motion.div>

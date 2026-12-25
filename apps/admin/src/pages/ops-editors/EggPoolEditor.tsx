@@ -45,7 +45,7 @@ export function EggPoolEditor({
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 rounded-md border border-[var(--color-line)] bg-[var(--color-canvas)]/45 p-4 sm:grid-cols-4">
         <label className="space-y-1">
-          <span className="text-[12px] text-[var(--color-fg-muted)]">单抽金币消耗</span>
+          <span className="text-[12px] text-[var(--color-fg-muted)]">单抽元宝消耗</span>
           <input
             type="number"
             min={1}
@@ -60,7 +60,7 @@ export function EggPoolEditor({
           />
         </label>
         <label className="space-y-1">
-          <span className="text-[12px] text-[var(--color-fg-muted)]">十连金币消耗</span>
+          <span className="text-[12px] text-[var(--color-fg-muted)]">十连元宝消耗</span>
           <input
             type="number"
             min={1}

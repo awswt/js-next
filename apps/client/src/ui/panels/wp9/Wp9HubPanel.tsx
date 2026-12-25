@@ -7,6 +7,7 @@ import type {
   Wp9TrainingStateResponse,
 } from '@js/shared';
 import { formatNumber } from '../../../lib/format';
+import { formatStatLabel } from '../../../lib/zh-labels';
 import { wp9Api } from '../../../net/wp9-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
@@ -264,7 +265,7 @@ function MeditationTab() {
         message:
           action === 'meditate'
             ? `武将经验 +${formatNumber(result.gainedExp)}`
-            : result.rewards.map((item) => `${item.type} +${formatNumber(item.amount)}`).join(' · '),
+            : result.rewards.map((item) => `${formatStatLabel(item.type)} +${formatNumber(item.amount)}`).join(' · '),
       });
       await usePlayerStore.getState().fetchState({ silent: true });
     } catch {
@@ -405,7 +406,7 @@ function TrainingTab() {
       </div>
       {selected ? (
         <p className="rounded-xl border border-white/10 bg-ink-950/35 p-2.5 text-[11px] leading-5 text-mist-300">
-          {selected.description || selected.name} · 每级 {selected.bonusType} +{selected.bonusValue} · 上限 {selected.maxLevel} 级
+          {selected.description || selected.name} · 每级 {formatStatLabel(selected.bonusType)} +{selected.bonusValue} · 上限 {selected.maxLevel} 级
         </p>
       ) : null}
       <div className="grid gap-2 sm:grid-cols-2">

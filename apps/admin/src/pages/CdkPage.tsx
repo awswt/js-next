@@ -119,7 +119,7 @@ export function CdkPage({
     if (subTab === 'redemptions') void loadRedemptions();
   }, [loadRedemptions, subTab]);
 
-  const handleCreate = async (e: FormEvent) => {
+  const handleCreate = (e: FormEvent) => {
     e.preventDefault();
     if (rewards.length === 0) {
       notify('warning', '请至少配置一项兑换奖励');
@@ -129,34 +129,50 @@ export function CdkPage({
       notify('warning', '自定义兑换码至少 4 位字母/数字/连字符/下划线');
       return;
     }
-    setCreating(true);
-    try {
-      const body: Record<string, unknown> = {
-        batchId: batchId.trim() || 'admin_batch',
-        rewards,
-        maxRedemptions: Math.max(1, Math.floor(maxRedemptions)),
-        enabled,
-        startsAt: datetimeLocalToTs(startsAt),
-        expiresAt: datetimeLocalToTs(expiresAt),
-      };
-      if (mode === 'custom') {
-        body.code = customCode.trim().toUpperCase();
-        body.count = 1;
-      } else {
-        body.count = Math.min(50, Math.max(1, Math.floor(count)));
-      }
-      const res = await adminFetch<{ generated: CdkGeneratedItem[] }>('/admin/cdk', {
-        method: 'POST',
-        body,
-      });
-      setLastGenerated({ batchId: String(body.batchId), rows: res.generated ?? [] });
-      notify('success', `成功生成 ${res.generated?.length ?? 0} 个 CDK`, '请立即导出明文，服务端仅保存哈希');
-      await Promise.all([loadBatches(), onRefreshBootstrap()]);
-    } catch (err) {
-      notify('error', 'CDK 生成失败', err instanceof Error ? err.message : undefined);
-    } finally {
-      setCreating(false);
+    const targetBatchId = batchId.trim() || 'admin_batch';
+    const clampedMaxRedemptions = Math.max(1, Math.floor(maxRedemptions));
+    const genCount = mode === 'custom' ? 1 : Math.min(50, Math.max(1, Math.floor(count)));
+    const body: Record<string, unknown> = {
+      batchId: targetBatchId,
+      rewards,
+      maxRedemptions: clampedMaxRedemptions,
+      enabled,
+      startsAt: datetimeLocalToTs(startsAt),
+      expiresAt: datetimeLocalToTs(expiresAt),
+      count: genCount,
+    };
+    if (mode === 'custom') {
+      body.code = customCode.trim().toUpperCase();
     }
+    setConfirmState({
+      title: `确认生成 ${genCount} 个 CDK 兑换码`,
+      description: '兑换码明文仅在生成返回时展示一次，请生成后立即导出保存。',
+      danger: genCount >= 10 || clampedMaxRedemptions >= 10,
+      changes: [
+        { label: '批次 ID', before: '新建', after: targetBatchId },
+        {
+          label: '生成数量 / 单码核销上限',
+          before: '—',
+          after: `${genCount} 枚 × ${clampedMaxRedemptions} 次`,
+          danger: genCount >= 10,
+        },
+        { label: '奖励项数 / 初始状态', before: '—', after: `${rewards.length} 项 · ${enabled ? '立即启用' : '暂不启用'}` },
+      ],
+      onExecute: async () => {
+        setCreating(true);
+        try {
+          const res = await adminFetch<{ generated: CdkGeneratedItem[] }>('/admin/cdk', {
+            method: 'POST',
+            body,
+          });
+          setLastGenerated({ batchId: targetBatchId, rows: res.generated ?? [] });
+          notify('success', `成功生成 ${res.generated?.length ?? 0} 个 CDK`, '请立即导出明文，服务端仅保存哈希');
+          await Promise.all([loadBatches(), onRefreshBootstrap()]);
+        } finally {
+          setCreating(false);
+        }
+      },
+    });
   };
 
   const exportGeneratedCsv = () => {

@@ -51,6 +51,14 @@ export function MailAnnouncePage({
   const [annExpiresAt, setAnnExpiresAt] = useState('');
   const [savingAnn, setSavingAnn] = useState(false);
   const [deleteAnnTarget, setDeleteAnnTarget] = useState<AnnouncementView | null>(null);
+  const [annConfirm, setAnnConfirm] = useState<{
+    title: string;
+    description: string;
+    danger?: boolean;
+    confirmLabel?: string;
+    changes: Array<{ label: string; before: string; after: string; danger?: boolean }>;
+    onExecute: () => Promise<void>;
+  } | null>(null);
 
   const loadAnnouncements = useCallback(async () => {
     setLoadingAnn(true);
@@ -156,49 +164,81 @@ export function MailAnnouncePage({
       notify('warning', '请填写公告标题与内容');
       return;
     }
-    setSavingAnn(true);
-    try {
-      const payload = {
-        title: annTitle.trim(),
-        content: annContent.trim(),
-        severity: annSeverity,
-        enabled: annEnabled,
-        startsAt: datetimeLocalToTs(annStartsAt),
-        expiresAt: datetimeLocalToTs(annExpiresAt),
-      };
-      if (editingId) {
-        await adminFetch(`/admin/announcements/${encodeURIComponent(editingId)}`, {
-          method: 'PATCH',
-          body: payload,
-        });
-        notify('success', '公告已更新并推送生效中客户端');
-      } else {
-        await adminFetch('/admin/announcements', {
-          method: 'POST',
-          body: payload,
-        });
-        notify('success', '公告已发布');
-      }
-      resetAnnForm();
-      await loadAnnouncements();
-    } catch (err) {
-      notify('error', '保存公告失败', err instanceof Error ? err.message : undefined);
-    } finally {
-      setSavingAnn(false);
-    }
+    const payload = {
+      title: annTitle.trim(),
+      content: annContent.trim(),
+      severity: annSeverity,
+      enabled: annEnabled,
+      startsAt: datetimeLocalToTs(annStartsAt),
+      expiresAt: datetimeLocalToTs(annExpiresAt),
+    };
+    const currentEditingId = editingId;
+    setAnnConfirm({
+      title: currentEditingId ? '确认更新全服滚动公告' : '确认发布全服滚动公告',
+      description: '生效后将向在线玩家客户端广播展示，并记录至运营审计日志。',
+      danger: annSeverity === 'maintenance',
+      confirmLabel: currentEditingId ? '确认更新' : '确认发布',
+      changes: [
+        { label: '公告标题', before: currentEditingId ? '更新中' : '新建', after: payload.title },
+        {
+          label: '级别与状态',
+          before: '—',
+          after: `${ANNOUNCEMENT_SEVERITY_LABELS[annSeverity]} · ${annEnabled ? '启用' : '停用'}`,
+          danger: annSeverity === 'maintenance',
+        },
+        { label: '展示窗口', before: '—', after: `${annStartsAt || '立即'} ~ ${annExpiresAt || '长期'}` },
+      ],
+      onExecute: async () => {
+        setSavingAnn(true);
+        try {
+          if (currentEditingId) {
+            await adminFetch(`/admin/announcements/${encodeURIComponent(currentEditingId)}`, {
+              method: 'PATCH',
+              body: payload,
+            });
+            notify('success', '公告已更新并推送生效中客户端');
+          } else {
+            await adminFetch('/admin/announcements', {
+              method: 'POST',
+              body: payload,
+            });
+            notify('success', '公告已发布');
+          }
+          resetAnnForm();
+          await loadAnnouncements();
+        } finally {
+          setSavingAnn(false);
+        }
+      },
+    });
   };
 
-  const toggleAnnEnabled = async (ann: AnnouncementView) => {
-    try {
-      await adminFetch(`/admin/announcements/${encodeURIComponent(ann.id)}`, {
-        method: 'PATCH',
-        body: { enabled: !ann.enabled },
-      });
-      notify('success', ann.enabled ? '公告已停用' : '公告已启用', ann.title);
-      await loadAnnouncements();
-    } catch (err) {
-      notify('error', '切换公告状态失败', err instanceof Error ? err.message : undefined);
-    }
+  const toggleAnnEnabled = (ann: AnnouncementView) => {
+    const nextEnabled = !ann.enabled;
+    setAnnConfirm({
+      title: nextEnabled ? '确认启用滚动公告' : '确认停用滚动公告',
+      description: nextEnabled
+        ? '启用后将立即推送至满足时间窗口的在线客户端。'
+        : '停用后客户端将不再展示该条滚动公告。',
+      danger: !nextEnabled,
+      confirmLabel: nextEnabled ? '确认启用' : '确认停用',
+      changes: [
+        { label: '公告标题', before: ann.title, after: nextEnabled ? '启用' : '停用', danger: !nextEnabled },
+      ],
+      onExecute: async () => {
+        setSavingAnn(true);
+        try {
+          await adminFetch(`/admin/announcements/${encodeURIComponent(ann.id)}`, {
+            method: 'PATCH',
+            body: { enabled: nextEnabled },
+          });
+          notify('success', ann.enabled ? '公告已停用' : '公告已启用', ann.title);
+          await loadAnnouncements();
+        } finally {
+          setSavingAnn(false);
+        }
+      },
+    });
   };
 
   const executeDeleteAnn = async () => {
@@ -229,7 +269,7 @@ export function MailAnnouncePage({
     <div className="space-y-4">
       <PageHeader
         title="邮件广播与滚动公告"
-        subtitle="定向/等级/全服系统邮件（幂等保护）与全服实时推送公告 CRUD"
+        subtitle="定向、按等级或全服系统邮件发放（内置幂等防重）与全服实时滚动公告管理"
         actions={
           <div className="flex items-center gap-1 rounded-md border border-[var(--color-line)] bg-[var(--color-sidebar)] p-1">
             <button
@@ -261,7 +301,8 @@ export function MailAnnouncePage({
       />
 
       {subTab === 'mail' ? (
-        <form onSubmit={requestSendMail} className="admin-card max-w-3xl space-y-4 p-5">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <form onSubmit={requestSendMail} className="admin-card space-y-4 p-5 xl:col-span-7">
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
@@ -350,21 +391,21 @@ export function MailAnnouncePage({
                 onChange={(e) => setMailExpires(e.target.value)}
               />
             </label>
-            <label className="space-y-1">
-              <span className="text-[12px] text-[var(--color-fg-muted)]">幂等键（自动生成防重发）</span>
+            <label className="space-y-1 sm:col-span-2">
+              <span className="text-[12px] text-[var(--color-fg-muted)]">幂等防重键（自动生成，防止网络抖动重复下发）</span>
               <div className="flex gap-1.5">
                 <input
                   type="text"
-                  className="admin-input w-full font-mono !text-[12px]"
+                  className="admin-input min-w-0 flex-1 font-mono !text-[12px]"
                   value={idemKey}
                   onChange={(e) => setIdemKey(e.target.value)}
                 />
                 <button
                   type="button"
-                  className="admin-btn-secondary ui-trans shrink-0 !px-2 !text-[12px]"
+                  className="admin-btn-secondary ui-trans shrink-0 whitespace-nowrap !px-3 !text-[12px]"
                   onClick={() => setIdemKey(generateIdempotencyKey('mail'))}
                 >
-                  重置
+                  重新生成
                 </button>
               </div>
             </label>
@@ -388,6 +429,61 @@ export function MailAnnouncePage({
             </button>
           </div>
         </form>
+
+        <aside className="space-y-4 xl:col-span-5">
+          <section className="admin-card space-y-3 p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[14px] font-semibold text-[var(--color-fg)]">玩家信箱实时预览</h2>
+              <Badge tone={scope === 'all' ? 'red' : 'blue'}>{scopeLabel}</Badge>
+            </div>
+            <div className="rounded-lg border border-amber-400/25 bg-[#151b26] p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--color-line)] pb-2">
+                <span className="font-semibold text-amber-200">
+                  {mailTitle.trim() || '（尚未填写邮件标题）'}
+                </span>
+                <span className="text-[11px] text-[var(--color-fg-subtle)]">
+                  {mailExpires ? `有效期至 ${mailExpires.replace('T', ' ')}` : '长期有效'}
+                </span>
+              </div>
+              <p className="min-h-[84px] whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--color-fg-muted)]">
+                {mailBody.trim() || '在此实时预览玩家端信箱展示的正文内容与附件清单。'}
+              </p>
+              <div className="border-t border-[var(--color-line)] pt-2.5">
+                <div className="mb-1.5 text-[11px] text-[var(--color-fg-subtle)]">
+                  附件奖励（{attachments.length} 项）
+                </div>
+                {attachments.length === 0 ? (
+                  <div className="text-[12px] text-[var(--color-fg-subtle)]">无附件纯通知邮件</div>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {attachments.map((att, idx) => (
+                      <Badge key={idx} tone="amber">
+                        {att.type === 'ITEM'
+                          ? items.find((i) => i.id === att.itemId)?.name ?? att.itemId ?? '道具'
+                          : att.type === 'GOLD'
+                            ? '元宝'
+                            : att.type === 'COPPER'
+                              ? '铜钱'
+                              : att.type}{' '}
+                        ×{att.amount}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          <section className="admin-card space-y-2 p-4 text-[12px] text-[var(--color-fg-muted)]">
+            <h3 className="text-[13px] font-semibold text-[var(--color-fg)]">发放安全核对</h3>
+            <ul className="list-disc space-y-1 pl-4">
+              <li>全服广播将触达全部活跃与离线角色，提交前需二次确认。</li>
+              <li>同一幂等键在服务端仅会执行一次投递，重复提交不会重复发奖。</li>
+              <li>附件道具严格受可发放白名单校验，发奖记录自动写入操作审计日志。</li>
+            </ul>
+          </section>
+        </aside>
+        </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
           <form onSubmit={handleSaveAnn} className="admin-card space-y-3 p-4 xl:col-span-5">
@@ -588,6 +684,26 @@ export function MailAnnouncePage({
         ]}
         onCancel={() => setMailConfirm(false)}
         onConfirm={() => void executeSendMail()}
+      />
+
+      <DiffConfirmModal
+        open={Boolean(annConfirm)}
+        title={annConfirm?.title ?? ''}
+        description={annConfirm?.description}
+        danger={annConfirm?.danger ?? false}
+        confirmLabel={annConfirm?.confirmLabel}
+        changes={annConfirm?.changes ?? []}
+        busy={savingAnn}
+        onCancel={() => setAnnConfirm(null)}
+        onConfirm={async () => {
+          if (!annConfirm) return;
+          try {
+            await annConfirm.onExecute();
+            setAnnConfirm(null);
+          } catch (err) {
+            notify('error', '公告操作失败', err instanceof Error ? err.message : undefined);
+          }
+        }}
       />
 
       <DiffConfirmModal

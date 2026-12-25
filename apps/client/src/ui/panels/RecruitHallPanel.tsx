@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { LoaderCircle, Sparkles, Star } from 'lucide-react';
+import { Coins, LoaderCircle, Sparkles, Star } from 'lucide-react';
 import type { CatalogResponse, RecruitResult, Reward } from '@js/shared';
 import { getHeroAvatarUrl, getHeroPortraitUrlForTier } from '../../assets/hero-visuals';
-import { formatNumber, formatRewards } from '../../lib/format';
+import { formatCompactNumber, formatNumber, formatRewards } from '../../lib/format';
 import { phase5Api } from '../../net/phase5-api';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { ParallaxStage, SealButton, StageShell } from '../kit';
+import { YuanbaoIcon } from '../kit/YuanbaoIcon';
 import { FOCUS_RING } from '../lib/styles';
 import { Wp9SoulPanel } from './wp9/Wp9SoulPanel';
 
@@ -45,6 +46,8 @@ function getQualityMeta(quality: string) {
 /** 聚贤馆 2.5D 视差招募大厅（已迁移至 StageShell 与 ParallaxStage）。 */
 export function RecruitHallPanel() {
   const closeModal = useUiStore((s) => s.closeModal);
+  const walletCopper = usePlayerStore((s) => s.snapshot?.player.copper ?? 0);
+  const walletGold = usePlayerStore((s) => s.snapshot?.player.gold ?? 0);
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
   const [poolId, setPoolId] = useState<string>('');
   const [busy, setBusy] = useState<1 | 10 | null>(null);
@@ -123,41 +126,28 @@ export function RecruitHallPanel() {
     <div className="h-full w-full bg-[#0d1527]">
       <StageShell
         title="聚贤馆"
-        subtitle="星轨招贤 · 十连必得紫将及以上"
+        subtitle="星轨招贤 · 保底名将"
         onClose={() => closeModal()}
+        className="!h-full"
         tabs={[
-          { key: 'recruit', label: '聚贤招募' },
-          { key: 'soul', label: '聚魂炼魂' },
+          { key: 'recruit', label: '聚贤招募', testId: 'recruit-mode-recruit' },
+          { key: 'soul', label: '聚魂炼魂', testId: 'recruit-mode-soul' },
         ]}
         activeTab={mode}
         onTabChange={(key) => setMode(key as 'recruit' | 'soul')}
-        ariaLabel="聚贤馆"
-        actions={
-          <div className="flex items-center gap-1" role="tablist" aria-label="聚贤馆模式切换">
-            {(
-              [
-                ['recruit', '聚贤招募'],
-                ['soul', '聚魂炼魂'],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={mode === key}
-                data-testid={`recruit-mode-${key}`}
-                onClick={() => setMode(key)}
-                className={`min-h-[44px] whitespace-nowrap rounded-full px-3 text-[12px] font-semibold transition-[background-color,color] duration-150 ${
-                  mode === key
-                    ? 'bg-gold-300/22 text-gold-100'
-                    : 'text-mist-300 hover:bg-white/8 hover:text-mist-100'
-                } ${FOCUS_RING}`}
-              >
-                {label}
-              </button>
-            ))}
+        resources={
+          <div className="flex items-center gap-2 text-[12px] font-semibold tabular-nums">
+            <span className="inline-flex items-center gap-1 rounded-full bg-ink-950/65 px-2.5 py-1 text-gold-200">
+              <Coins size={13} aria-hidden="true" />
+              {formatCompactNumber(walletCopper)}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-ink-950/65 px-2.5 py-1 text-[#fce39c]">
+              <YuanbaoIcon size={13} />
+              {formatCompactNumber(walletGold)}
+            </span>
           </div>
         }
+        ariaLabel="聚贤馆"
       >
         {mode === 'soul' ? (
           <div className="thin-scroll h-full overflow-y-auto p-3">
@@ -176,12 +166,12 @@ export function RecruitHallPanel() {
             intensity={12}
             betweenContent={
               featuredPortrait ? (
-                <div className="pointer-events-none flex h-full w-full items-end justify-end pr-[6%] sm:pr-[10%]">
+                <div className="pointer-events-none flex h-full w-full items-end justify-end pb-4 pr-[3%] sm:pr-[6%]">
                   <img
                     src={featuredPortrait}
                     alt=""
                     draggable={false}
-                    className="hero-portrait-full h-[88%] w-auto max-w-[46vw] select-none object-contain object-bottom drop-shadow-[0_12px_36px_rgba(0,0,0,0.52)]"
+                    className="hero-portrait-full h-[94%] w-auto max-w-[44vw] select-none object-contain object-bottom drop-shadow-[0_14px_28px_rgba(6,10,24,0.65)]"
                     onError={(event) => {
                       event.currentTarget.style.display = 'none';
                     }}
@@ -196,7 +186,7 @@ export function RecruitHallPanel() {
                 正在推开聚贤馆大门…
               </div>
             ) : (
-              <div className="flex h-full min-h-0 flex-col justify-between gap-2 p-3 sm:p-5">
+              <div className="flex h-full min-h-0 flex-col justify-between gap-1.5 overflow-y-auto p-2.5 sm:px-4 sm:py-2.5">
                 {/* 顶部左：卡池切换与核心规则 */}
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex flex-col gap-2">
@@ -223,24 +213,42 @@ export function RecruitHallPanel() {
                       })}
                     </div>
 
-                    <div className="max-w-[420px] rounded-xl bg-ink-950/55 px-3.5 py-2.5 backdrop-blur-md">
-                      <h3 className="gold-text font-display text-[20px] font-bold tracking-wide sm:text-[24px]">
-                        {pool?.name ?? '聚贤馆'}
-                      </h3>
+                    <div className="max-w-[420px] rounded-xl bg-ink-950/62 px-3.5 py-2 backdrop-blur-md">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="gold-text font-display text-[19px] font-bold tracking-wide sm:text-[22px]">
+                          {pool?.name ?? '聚贤馆'}
+                        </h3>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-gold-300/30 bg-ink-900/75 px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-gold-200">
+                          {isLimitedPool ? (
+                            <>
+                              <YuanbaoIcon size={13} />
+                              拥有 {formatCompactNumber(walletGold)} 元宝
+                            </>
+                          ) : (
+                            <>
+                              <Coins size={13} aria-hidden="true" />
+                              拥有 {formatCompactNumber(walletCopper)} 铜钱
+                            </>
+                          )}
+                        </span>
+                      </div>
                       {pool?.description ? (
-                        <p className="mt-1 text-[13px] leading-snug text-mist-200/90">
-                          {pool.description}
+                        <p className="mt-1 text-[12px] leading-snug text-mist-200/90">
+                          {pool.pity
+                            ? pool.description.replace(/十连必得[^。！!]*[。！!]?/g, '星轨聚贤，十连保底必获强将。')
+                            : pool.description}
                         </p>
                       ) : null}
-                      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-gold-200 tabular-nums">
-                        <span>
-                          十连必得 {getQualityMeta(pool?.tenGuaranteeQuality ?? 'PURPLE').label}将
-                        </span>
+                      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-gold-200 tabular-nums">
                         {pool?.pity ? (
                           <span>
-                            每 {pool.pity.every} 抽必出 {getQualityMeta(pool.pity.minQuality).label}将
+                            每 {pool.pity.every} 抽保底必出 {getQualityMeta(pool.pity.minQuality).label}将及以上
                           </span>
-                        ) : null}
+                        ) : (
+                          <span>
+                            十连必得 {getQualityMeta(pool?.tenGuaranteeQuality ?? 'PURPLE').label}将及以上
+                          </span>
+                        )}
                         {pityLeft !== null ? (
                           <span className="font-semibold text-jade-300">
                             距保底还差 {pityLeft} 抽
@@ -262,7 +270,7 @@ export function RecruitHallPanel() {
                       <button
                         type="button"
                         onClick={() => setResults(null)}
-                        className={`min-h-[36px] rounded-full px-3 text-[12px] font-semibold text-gold-200 hover:bg-white/10 ${FOCUS_RING}`}
+                        className={`min-h-[44px] rounded-full px-3 text-[12px] font-semibold text-gold-200 hover:bg-white/10 ${FOCUS_RING}`}
                       >
                         收起画卷
                       </button>
@@ -335,7 +343,7 @@ export function RecruitHallPanel() {
                       loadingLabel="招募中…"
                       disabled={busy !== null || !pool}
                       onClick={() => void doRecruit(1)}
-                      className="min-h-[48px] px-5"
+                      className="min-h-[44px] px-4 sm:px-5"
                     >
                       单抽 · {formatNumber(pool?.singleCost ?? 0)}
                       {CURRENCY_LABEL[pool?.currency ?? ''] ?? pool?.currency}
@@ -346,7 +354,7 @@ export function RecruitHallPanel() {
                       loadingLabel="星落十连…"
                       disabled={busy !== null || !pool}
                       onClick={() => void doRecruit(10)}
-                      className="min-h-[48px] px-6"
+                      className="min-h-[40px] px-5 sm:min-h-[42px] sm:px-6"
                     >
                       <Star size={15} aria-hidden="true" />
                       十连 · {formatNumber(pool?.tenCost ?? 0)}

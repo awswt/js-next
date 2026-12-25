@@ -489,7 +489,7 @@ export function BattleResultModal({
                 </div>
               </div>
               <div className="text-center text-[9px] tracking-wider text-amber-200/45">
-                战报编号 {session.replayId ? session.replayId.slice(0, 8) : '未留存'} · 服务端权威结算
+                战报编号 {session.replayId ? session.replayId.slice(0, 8) : '未留存'} · 战报已归档
               </div>
             </div>
           )}

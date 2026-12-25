@@ -127,8 +127,10 @@ export function ParallaxStage({
         </div>
       ) : null}
 
-      {/* Z 轴夹层内容（如主推标题 / 立绘） */}
-      {betweenContent ? <div className="relative z-[3] h-full w-full min-w-0">{betweenContent}</div> : null}
+      {/* Z 轴夹层内容（如主推标题 / 立绘），绝对定位叠加，避免把前景交互层顶出可视区 */}
+      {betweenContent ? (
+        <div className="pointer-events-none absolute inset-0 z-[3] min-w-0">{betweenContent}</div>
+      ) : null}
 
       {/* 近景框景透明层 z-near */}
       {nearSrc && !nearFailed ? (

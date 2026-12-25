@@ -30,8 +30,8 @@ export function RadarChart({
 
   const cx = size / 2;
   const cy = size / 2;
-  const radius = size * 0.34;
-  const labelRadius = size * 0.445;
+  const radius = size * 0.31;
+  const labelRadius = size * 0.425;
 
   const pointAt = (index: number, r: number): [number, number] => {
     const angle = (Math.PI * 2 * index) / count - Math.PI / 2;
@@ -41,7 +41,7 @@ export function RadarChart({
   const toPoly = (values: number[]) =>
     values
       .map((val, idx) => {
-        const clamped = Math.max(0.06, Math.min(1, val / 100));
+        const clamped = Math.max(0.18, Math.min(1, val / 100));
         const [x, y] = pointAt(idx, radius * clamped);
         return `${x.toFixed(1)},${y.toFixed(1)}`;
       })
@@ -111,7 +111,7 @@ export function RadarChart({
       />
 
       {data.map((datum, idx) => {
-        const clamped = Math.max(0.06, Math.min(1, datum.value / 100));
+        const clamped = Math.max(0.18, Math.min(1, datum.value / 100));
         const [vx, vy] = pointAt(idx, radius * clamped);
         const [lx, ly] = pointAt(idx, labelRadius);
         return (
@@ -121,7 +121,7 @@ export function RadarChart({
               x={lx.toFixed(1)}
               y={ly.toFixed(1)}
               fill={labelFill}
-              fontSize={12}
+              fontSize={11}
               fontWeight={600}
               textAnchor="middle"
               dominantBaseline="central"

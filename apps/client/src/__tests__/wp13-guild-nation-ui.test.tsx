@@ -212,7 +212,7 @@ describe('WP13 前端面板与入口', () => {
     expect(nationHtml).toContain('演武争锋大厅');
     expect(nationHtml).toContain('data-testid="wp13-hall-nation"');
     expect(nationHtml).toContain('data-testid="wp13-hall-arena"');
-    for (const label of ['同盟', '国战 47 城', '团战争霸']) {
+    for (const label of ['九州沙盘', '同盟殿堂', '团战争霸']) {
       expect(nationHtml).toContain(label);
     }
     expect(nationHtml).toContain('data-testid="wp13-panel-guild"');

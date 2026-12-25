@@ -38,7 +38,7 @@ function formatLedgerRefLabel(refId: string | null | undefined): string {
   const mapped = PRODUCT_REF_LABEL[refId];
   if (mapped) return mapped;
   const tplMatch = /^template:(\d+)$/i.exec(refId);
-  if (tplMatch) return `礼匣 ${tplMatch[1]} 号`;
+  if (tplMatch) return '奇珍宝匣';
   if (/^[a-z0-9_:-]+$/i.test(refId)) return '云城珍品';
   return refId;
 }
@@ -61,14 +61,16 @@ export function MallVipLedgerTab({ ledger, loading }: MallVipLedgerTabProps) {
     );
   }
 
+  const hasRechargeHistory = ledger.rechargeEntries.length > 0;
+
   return (
-    <div className="flex min-w-0 flex-col gap-2.5">
-      <div className={`${MALL_CARD} flex flex-wrap items-center justify-between gap-2 px-3 py-2`}>
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className={`${MALL_CARD} flex flex-wrap items-center justify-between gap-2 px-3 py-1.5`}>
         <div className="flex items-center gap-2 text-[12px]">
-          <ShieldCheck size={16} className="text-[#f2d58f]" aria-hidden="true" />
-          <span className="font-bold text-[#f7e9c4]">当前 VIP {ledger.vipLevel}</span>
+          <ShieldCheck size={15} className="text-[#f2d58f]" aria-hidden="true" />
+          <span className="font-bold text-[#f7e9c4]">仙缘 {ledger.vipLevel} 阶</span>
           <span className="tabular text-[#b9b2a1]">
-            成长值 {formatNumber(ledger.vipGrowth)}
+            进度 {formatNumber(ledger.vipGrowth)}
             {ledger.nextVipGrowth ? ` / ${formatNumber(ledger.nextVipGrowth)}` : '（已满）'}
           </span>
         </div>
@@ -76,37 +78,39 @@ export function MallVipLedgerTab({ ledger, loading }: MallVipLedgerTabProps) {
           <button
             type="button"
             onClick={() => setSub('consume')}
-            className={`min-h-[44px] rounded border px-3 text-[12px] font-semibold ${
+            className={`min-h-[36px] rounded border px-2.5 text-[12px] font-semibold ${
               sub === 'consume'
                 ? 'border-[#f2d58f] bg-[rgba(242,213,143,0.18)] text-[#fae7b5]'
                 : 'border-[rgba(236,217,173,0.2)] text-[#bdb5a2]'
             }`}
           >
-            消费记录（{ledger.consumeEntries.length}）
+            元宝流水（{ledger.consumeEntries.length}）
           </button>
-          <button
-            type="button"
-            onClick={() => setSub('recharge')}
-            className={`min-h-[44px] rounded border px-3 text-[12px] font-semibold ${
-              sub === 'recharge'
-                ? 'border-[#f2d58f] bg-[rgba(242,213,143,0.18)] text-[#fae7b5]'
-                : 'border-[rgba(236,217,173,0.2)] text-[#bdb5a2]'
-            }`}
-          >
-            充值记录（{ledger.rechargeEntries.length}）
-          </button>
+          {hasRechargeHistory ? (
+            <button
+              type="button"
+              onClick={() => setSub('recharge')}
+              className={`min-h-[36px] rounded border px-2.5 text-[12px] font-semibold ${
+                sub === 'recharge'
+                  ? 'border-[#f2d58f] bg-[rgba(242,213,143,0.18)] text-[#fae7b5]'
+                  : 'border-[rgba(236,217,173,0.2)] text-[#bdb5a2]'
+              }`}
+            >
+              历史入账（{ledger.rechargeEntries.length}）
+            </button>
+          ) : null}
         </div>
       </div>
 
       <div className={`${MALL_CARD} overflow-hidden`}>
-        {sub === 'consume' ? (
+        {sub === 'consume' || !hasRechargeHistory ? (
           ledger.consumeEntries.length === 0 ? (
             <div className="py-8 text-center text-[12px] text-[#9e9788]">
               <ReceiptText size={18} className="mx-auto mb-1 opacity-60" aria-hidden="true" />
               暂无元宝消费记录
             </div>
           ) : (
-            <div className="scroll-thin max-h-[200px] divide-y divide-[rgba(236,217,173,0.12)] overflow-y-auto pr-1">
+            <div className="scroll-thin max-h-[240px] divide-y divide-[rgba(236,217,173,0.12)] overflow-y-auto pr-1">
               {ledger.consumeEntries.map((row) => (
                 <div
                   key={row.id}

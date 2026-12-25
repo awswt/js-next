@@ -412,7 +412,7 @@
 }
 
 .battle-cutin-art {
-  animation: battle-cutin-art-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: battle-caption-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* ===== 当代国潮 3D 手游视觉组件基座（低占地、锐利切角、1px 鎏金描边） ===== */
@@ -456,27 +456,28 @@
  * 横屏且高度 ≤ 480px 时，九宫格按可用高度等比收缩，保证九宫格与下方操作条完整落入视口，不裁切、不横向溢出。 */
 @media (orientation: landscape) and (max-height: 480px) {
   .formation-short-fit {
+    max-width: min(42vw, 280px, calc(100vh - 132px)) !important;
     max-width: min(42vw, 280px, calc(100dvh - 132px)) !important;
   }
 }
 
 /* ===== Phase 9 武将总览立绘容器硬预算与灵光画轴 =====
- * 所有展示形态（2D/3D/Live2D/占位）共用同一尺寸预算，不侵入顶部标题/性别切换与底部形态栏。 */
+ * 手机矮横屏释放充裕高度，让核心 2D 立绘大气舒展地撑满中区舞台，图片按自身比例 w-auto 使边缘遮罩精准贴合真实边界。 */
 .hero-stage-art {
   height: 100%;
-  max-height: clamp(190px, 46dvh, 500px);
-  max-width: min(36vw, 330px);
-  aspect-ratio: 2 / 3;
+  width: 100%;
+  max-height: min(86vh, 580px);
+  max-width: min(58vw, 440px);
   margin-inline: auto;
-  border-radius: 18px;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .hero-stage-art img {
-  width: 100%;
+  width: auto;
   height: 100%;
+  max-width: 100%;
   object-fit: contain;
-  object-position: bottom;
+  object-position: center bottom;
 }
 
 .hero-stage-art-frame {
@@ -499,6 +500,11 @@
     inset 0 1px 0 rgba(255, 252, 244, 0.85),
     inset 0 0 0 1px rgba(168, 134, 72, 0.14);
   color: var(--color-ink-text);
+}
+
+.thin-scroll::-webkit-scrollbar-corner,
+.scroll-thin::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 .scroll-tray {

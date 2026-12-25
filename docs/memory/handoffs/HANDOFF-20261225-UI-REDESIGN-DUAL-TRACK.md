@@ -123,3 +123,14 @@ pnpm --filter @js/admin build
 ```
 
 额外视觉核查：在桌面横屏 `1280×720` 与移动横屏 `844×390` 下实测验证象牙宣纸亮底与深空舞台对比度、零横向溢出、所有按钮触控热区 `>= 44×44px`，并核实 `/admin` 页面全 8 域闭环无控制台报错。
+
+
+---
+
+## 6. 终验与收口记录（2026-12-25）
+
+- **全量修复与门禁实测**：四包 `typecheck`、`@js/client` 全量 58 文件 / 325 单测、`@js/server` 核心与回归单测、四包生产构建与 Android Debug APK 构建均全部实测通过。
+- **真机与后台多轮视觉终验**：独立运营后台 12 屏与 MuMu 12 真机玩家端 25 屏完成三轮实拍复验，视觉把关官确认 **0 P0 / 0 P1 / 0 P2** 完美闭环签收；旧单页后台 `apps/server/src/admin/vip-console.html` 已退役。
+- **旧原型目录归档**：`E:\google\workspace\js\player-mall-prototype` 已完整移入 `E:\google\workspace\js\archive\player-mall-prototype` 并附 `ARCHIVE_NOTE.md`。
+- **28 张美术资产说明**：验收时本机 RTX 3080 Ti 正由现有 ComfyUI 队列占用（`running=1`），故继续暂缓插队生产，审图与一键同步工坊常驻 `http://127.0.0.1:19528`，显卡空闲后可直接一键出图并同步至 `apps/client/public/assets/ui/redesign/`。
+- **分支合入**：修复提交已合并至本地 `main` 主分支。

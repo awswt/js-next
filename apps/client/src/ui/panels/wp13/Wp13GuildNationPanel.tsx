@@ -27,8 +27,8 @@ export const WP13_PANEL_TABS = [
 export type Wp13PanelTab = (typeof WP13_PANEL_TABS)[number];
 
 const NATION_TABS: readonly StageTab[] = [
-  { key: 'guild', label: '同盟' },
-  { key: 'nation', label: '国战 47 城' },
+  { key: 'nation', label: '九州沙盘' },
+  { key: 'guild', label: '同盟殿堂' },
   { key: 'cross', label: '团战争霸' },
 ];
 
@@ -48,7 +48,7 @@ function resolveHall(tab: Wp13PanelTab): Wp13Hall {
 }
 
 export function Wp13GuildNationPanel({
-  initialTab = 'guild',
+  initialTab = 'nation',
 }: {
   initialTab?: Wp13PanelTab;
 }) {
@@ -59,7 +59,7 @@ export function Wp13GuildNationPanel({
 
   const switchHall = (nextHall: Wp13Hall) => {
     if (nextHall === hall) return;
-    setTab(nextHall === 'nation' ? 'guild' : 'arena');
+    setTab(nextHall === 'nation' ? 'nation' : 'arena');
   };
 
   return (
@@ -93,7 +93,7 @@ export function Wp13GuildNationPanel({
                   : 'text-mist-300 hover:text-mist-100'
               }`}
             >
-              九州国战沙盘
+              国战
             </button>
             <button
               type="button"
@@ -107,7 +107,7 @@ export function Wp13GuildNationPanel({
                   : 'text-mist-300 hover:text-mist-100'
               }`}
             >
-              演武争锋大厅
+              演武
             </button>
           </div>
         }

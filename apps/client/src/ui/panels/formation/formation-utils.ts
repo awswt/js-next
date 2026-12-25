@@ -38,6 +38,9 @@ export function formationLocationLabel(loc: number, slotIndex?: number): string 
 /** 指针移动超过该阈值才判定为拖拽，避免轻触/点击被误判 */
 export const DRAG_THRESHOLD_PX = 8;
 
+/** 触屏列表长按触发拖拽上阵的时长（毫秒），避免与纵向滑动滚动冲突 */
+export const ROSTER_LONG_PRESS_MS = 180;
+
 export type DragSource = 'slot' | 'roster';
 
 export interface ActiveDrag {
@@ -48,6 +51,8 @@ export interface ActiveDrag {
   startX: number;
   startY: number;
   active: boolean;
+  cancelledByScroll?: boolean;
+  longPressTimer?: number | null;
 }
 
 export interface DragVisual {

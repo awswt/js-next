@@ -284,7 +284,7 @@ export function Wp13GuildSection({
                     value={tag}
                     onChange={(event) => setTag(event.target.value)}
                     maxLength={8}
-                    placeholder="如：XQ"
+                    placeholder="如：西岐"
                     className="mt-1 min-h-[44px] w-full rounded-xl border border-white/12 bg-[#081224] px-3 text-[14px] text-mist-100 placeholder:text-mist-500 outline-none focus:border-gold-300/60"
                   />
                 </label>

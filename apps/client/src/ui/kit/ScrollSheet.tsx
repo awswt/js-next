@@ -114,9 +114,9 @@ export function ScrollSheet({
 
       <div className="relative z-[2] min-w-0">
         {title || headerActions ? (
-          <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--color-scroll-border)] pb-2">
+          <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-[var(--color-scroll-border)] pb-1 lg:mb-3 lg:pb-2">
             {title ? (
-              <h3 className="truncate font-display text-[18px] font-semibold leading-snug text-[var(--color-ink-text)]">
+              <h3 className="truncate font-display text-[15px] font-semibold leading-snug text-[var(--color-ink-text)] lg:text-[18px]">
                 {title}
               </h3>
             ) : (

@@ -6,7 +6,6 @@ import {
   Crown,
   Gift,
   Hammer,
-  RefreshCw,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -124,10 +123,10 @@ const HUB_NAV_ITEMS: ReadonlyArray<{
   tagline: string;
   icon: typeof Sparkles;
 }> = [
-  { key: 'liveops', label: '盛典特惠', tagline: '首充基金礼包', icon: Sparkles },
+  { key: 'liveops', label: '盛典特惠', tagline: '礼遇基金匣礼', icon: Sparkles },
   { key: 'festival', label: '节令活动', tagline: '周年春节雪夜', icon: CalendarHeart },
   { key: 'egg', label: '鎏金砸蛋', tagline: '挥锤破壳保底', icon: Hammer },
-  { key: 'crown', label: '累充冠名', tagline: '荣誉殿堂申请', icon: Award },
+  { key: 'crown', label: '荣耀冠名', tagline: '殿堂题名申请', icon: Award },
   { key: 'welfare', label: '日常福利', tagline: '签到活跃任务', icon: Gift },
 ];
 
@@ -253,7 +252,7 @@ export function FestivalHubPanel({
         pushToast({
           tone: 'success',
           title: '申请已提交',
-          message: '审核结果将通过游戏内飞书信箱通知',
+          message: '审核结果将通过游戏内传书信箱通知',
         });
         await loadCrownData();
         return true;
@@ -290,7 +289,7 @@ export function FestivalHubPanel({
       }}
     >
       {/* 顶部轻透盛典主题横幅 */}
-      <header className="relative h-[62px] shrink-0 overflow-hidden border-b border-[rgba(242,213,143,0.3)] sm:h-[72px]">
+      <header className="relative h-[48px] shrink-0 overflow-hidden border-b border-[rgba(242,213,143,0.3)] lg:h-[64px]">
         <div
           aria-hidden="true"
           className="absolute inset-0"
@@ -413,7 +412,13 @@ export function FestivalHubPanel({
                       {item.label}
                     </span>
                     {badgeText ? (
-                      <span className="rounded-full bg-[rgba(199,70,54,0.85)] px-1.5 py-0.5 text-[12px] font-semibold leading-none text-[#fcf4e6] tabular-nums">
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums ${
+                          item.key === 'egg' && (eggState?.pityCounter ?? 0) === 0
+                            ? 'bg-[rgba(242,213,143,0.2)] text-[#f2d58f]'
+                            : 'bg-[rgba(199,70,54,0.85)] text-[#fcf4e6]'
+                        }`}
+                      >
                         {badgeText}
                       </span>
                     ) : null}
@@ -429,7 +434,7 @@ export function FestivalHubPanel({
 
         {/* 右侧主题舞台：当非盛典特惠页签时承接唯一 p97-liveops-panel 锚点以兼容既有入口测试 */}
         <main
-          className="relative min-h-0 min-w-0 flex-1 overflow-hidden [&>div>section]:h-full [&>div>section]:max-h-full [&>div>section]:p-0"
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
           data-testid={activeTab !== 'liveops' ? 'p97-liveops-panel' : undefined}
         >
           {activeTab === 'liveops' ? (
@@ -459,31 +464,22 @@ export function FestivalHubPanel({
 
           {activeTab === 'crown' ? (
             <div
-              className="thin-scroll h-full min-h-0 overflow-y-auto p-3 sm:p-4"
+              className="thin-scroll h-full min-h-0 overflow-y-auto p-2.5 sm:p-3"
               data-testid="festival-hub-crown-stage"
             >
-              <div className="mx-auto flex max-w-[820px] flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[rgba(242,213,143,0.28)] bg-[linear-gradient(135deg,rgba(48,22,28,0.72),rgba(18,28,46,0.82))] px-4 py-3">
-                  <div className="flex items-center gap-2.5">
-                    <Crown size={20} className="shrink-0 text-[#f2d58f]" aria-hidden="true" />
-                    <div>
-                      <h2 className="font-display text-[17px] font-semibold text-[#fcebc0]">
-                        累充冠名殿堂
+              <div className="mx-auto flex max-w-[820px] flex-col gap-2">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[rgba(242,213,143,0.28)] bg-[linear-gradient(135deg,rgba(48,22,28,0.72),rgba(18,28,46,0.82))] px-3 py-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Crown size={18} className="shrink-0 text-[#f2d58f]" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <h2 className="truncate font-display text-[15px] font-semibold text-[#fcebc0]">
+                        荣耀冠名殿堂
                       </h2>
-                      <p className="text-[12px] text-[#cfd5e2]">
-                        记录您的累计充值与消费历程，符合条件即可提交自助冠名申请
+                      <p className="truncate text-[11px] text-[#cfd5e2]">
+                        记录仙途历练与元宝消耗成就，达标即可题名留念
                       </p>
                     </div>
                   </div>
-                  <SealButton
-                    variant="secondary"
-                    loading={crownLoading}
-                    onClick={() => void loadCrownData()}
-                    className="min-h-[44px] px-3 text-[12px]"
-                  >
-                    <RefreshCw size={14} aria-hidden="true" />
-                    刷新
-                  </SealButton>
                 </div>
 
                 {!mallOverview ? (

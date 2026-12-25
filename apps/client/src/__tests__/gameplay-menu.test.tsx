@@ -87,9 +87,11 @@ describe('Batch 1 非对称主城 HUD', () => {
     expect(drawerModals).not.toContain('equipment');
     expect(html).not.toContain('天机阁');
 
-    // Lv.17 已开放的 4 项正常展示
+    // Lv.17 已开放的 4 项正常展示（神将榜改用无字国风矢量图标，不再加载带乱码字旧图）
     for (const modal of ['growth', 'artifact-gem', 'arena', 'social']) {
       expect(html).toContain(`data-testid="more-entry-${modal}"`);
+    }
+    for (const modal of ['growth', 'artifact-gem', 'social']) {
       expect(html).toContain(`/assets/ui/gameplay/${modal}.webp`);
     }
 
@@ -174,7 +176,7 @@ describe('Batch 1 非对称主城 HUD', () => {
   it('收菜浮标仅在 pendingTotal 大于零时出现，默认不留禁用占位', () => {
     const emptyHtml = renderToStaticMarkup(createElement(BottomNavBar, { pendingTotal: 0 }));
     expect(emptyHtml).not.toContain('data-testid="hud-collect-all"');
-    expect(emptyHtml).not.toContain('一键收菜');
+    expect(emptyHtml).not.toContain('一键征收');
 
     const pendingHtml = renderToStaticMarkup(
       createElement(BottomNavBar, {
@@ -184,7 +186,7 @@ describe('Batch 1 非对称主城 HUD', () => {
       }),
     );
     expect(pendingHtml).toContain('data-testid="hud-collect-all"');
-    expect(pendingHtml).toContain('一键收菜');
+    expect(pendingHtml).toContain('一键征收');
     expect(pendingHtml).toContain('min-h-[44px]');
   });
 
@@ -235,7 +237,7 @@ describe('Batch 1 非对称主城 HUD', () => {
 
     const bottomSource = fs.readFileSync(path.join(HUD_DIR, 'BottomNavBar.tsx'), 'utf8');
     expect(bottomSource).toContain('h-[44px] w-[44px]');
-    expect(bottomSource).toContain('h-[64px] w-[54px]');
+    expect(bottomSource).toContain('sm:h-[64px] sm:w-[54px]');
     expect(bottomSource).toContain('h-[64px] w-[64px]');
     expect(bottomSource).toContain('hud-center-clear');
 

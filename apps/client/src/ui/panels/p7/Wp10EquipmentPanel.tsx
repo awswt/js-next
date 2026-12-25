@@ -53,13 +53,35 @@ const PERCENT_LABELS: ReadonlyArray<[keyof Wp10ComputedBonusSummary['percentageB
   ['hpPct', '兵力'],
   ['atkPct', '攻击'],
   ['defPct', '防御'],
+  ['speedPct', '速度'],
   ['critRateBonus', '暴击'],
   ['critDamageBonus', '暴伤'],
   ['dodgeRateBonus', '闪避'],
   ['blockRateBonus', '格挡'],
   ['dmgBonus', '增伤'],
   ['dmgReduction', '减伤'],
+  ['initRage', '初始怒气'],
 ];
+
+const PERCENT_LABEL_MAP: Readonly<Record<string, string>> = Object.fromEntries(PERCENT_LABELS);
+
+const STAT_LABEL_MAP: Readonly<Record<string, string>> = {
+  HP: '兵力',
+  ATK: '攻击',
+  DEF: '防御',
+  SPEED: '速度',
+  CRIT_RATE: '暴击',
+  CRIT_DAMAGE: '暴伤',
+  DODGE_RATE: '闪避',
+  BLOCK_RATE: '格挡',
+  DAMAGE_BONUS: '增伤',
+  DAMAGE_REDUCTION: '减伤',
+  INIT_RAGE: '初始怒气',
+};
+
+function formatWp10StatLabel(raw: string): string {
+  return PERCENT_LABEL_MAP[raw] ?? STAT_LABEL_MAP[raw] ?? STAT_LABEL_MAP[raw.toUpperCase()] ?? raw;
+}
 
 export function formatWp10Percent(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
@@ -73,7 +95,7 @@ export function summarizeWp10Bonuses(bonus: Wp10ComputedBonusSummary | undefined
     if (Math.abs(value) > 0.00001) out.push(`${label} +${formatWp10Percent(value)}`);
   }
   for (const flat of bonus.flatBonuses) {
-    if (flat.value !== 0) out.push(`${flat.stat} +${flat.value}`);
+    if (flat.value !== 0) out.push(`${formatWp10StatLabel(flat.stat)} +${flat.value}`);
   }
   if (bonus.heroicWill) out.push('英雄意志 · 致命保底1兵');
   return out;
@@ -104,12 +126,12 @@ export function Wp10SetCard({ set, equippedCount, activeHeroIds }: Wp10SetCardPr
       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
         {set.heroicWill ? (
           <span className="rounded bg-[#8fe0c0]/15 px-1.5 py-0.5 font-semibold text-[#9fe9cd]">
-            致命伤害保底 1 HP（每场一次）
+            致命伤害保底 1 兵力（每场一次）
           </span>
         ) : null}
         {set.flatBonuses.map((bonus) => (
           <span key={bonus.stat} className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[#e9d9ae]">
-            {bonus.stat} +{bonus.value}
+            {formatWp10StatLabel(bonus.stat)} +{bonus.value}
           </span>
         ))}
         {Object.entries(set.percentageBonuses)
@@ -117,7 +139,7 @@ export function Wp10SetCard({ set, equippedCount, activeHeroIds }: Wp10SetCardPr
           .slice(0, 4)
           .map(([key, value]) => (
             <span key={key} className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[#e9d9ae]">
-              {key} +{formatWp10Percent(Number(value))}
+              {formatWp10StatLabel(key)} +{formatWp10Percent(Number(value))}
             </span>
           ))}
       </div>
@@ -141,7 +163,7 @@ export function Wp10TechNodeCard({ node, busy, locked, onUp }: Wp10TechNodeCardP
     <div className={CARD} data-testid={`wp10-tech-node-${node.id}`}>
       <div className="flex items-center justify-between gap-2">
         <div className="text-[12px] font-semibold text-[#f4e1b0]">
-          节点 #{node.id}
+          星脉 {node.id}
           <span className="ml-1.5 text-[12px] font-normal text-[#92a4be]">
             · 第 {node.branch} 支
           </span>
@@ -160,7 +182,7 @@ export function Wp10TechNodeCard({ node, busy, locked, onUp }: Wp10TechNodeCardP
         {node.reqLevel !== undefined ? (
           <span className="rounded bg-white/[0.06] px-1.5 py-0.5">需主公 Lv.{node.reqLevel}</span>
         ) : null}
-        <span className="rounded bg-white/[0.06] px-1.5 py-0.5">{node.cdTimeSec}s CD</span>
+        <span className="rounded bg-white/[0.06] px-1.5 py-0.5">冷却 {node.cdTimeSec} 秒</span>
       </div>
       <div className="mt-1.5 flex gap-1.5">
         <button
@@ -266,7 +288,8 @@ export function Wp10EquipmentPanel() {
   const heroes = snapshot?.heroes ?? [];
 
   const refresh = useCallback(async () => {
-    const [stateRes, setsRes] = await Promise.all([wp10EquipmentApi.state(), wp10EquipmentApi.equipmentSets()]);
+    const stateRes = await wp10EquipmentApi.state();
+    const setsRes = await wp10EquipmentApi.equipmentSets();
     setState(stateRes.state);
     setSetsInfo(setsRes);
     setLoadError(null);
@@ -283,7 +306,7 @@ export function Wp10EquipmentPanel() {
         setArtifactTemplateId(String(cat.artifact.templates[0]?.idartifact_template ?? 1));
         await refresh();
       } catch (error) {
-        if (!cancelled) setLoadError(error instanceof Error ? error.message : 'WP10 配置加载失败');
+        if (!cancelled) setLoadError(error instanceof Error ? error.message : '炼器阁配置加载失败');
       }
     })();
     return () => {
@@ -736,7 +759,7 @@ export function Wp10EquipmentPanel() {
                 兑换法宝
               </button>
               <span className="text-[11px] text-[#a9b8cf]">
-                最高 {catalog.artifact.upgradeAdvanceds.length} 级 · 制衡金币{' '}
+                最高 {catalog.artifact.upgradeAdvanceds.length} 级 · 制衡元宝{' '}
                 {catalog.artifact.zhihengs[0]?.gold ?? 0} · 冷却 {catalog.artifact.zhihengs[0]?.time ?? 0} 小时
               </span>
             </div>
@@ -1125,7 +1148,7 @@ export function Wp10EquipmentPanel() {
                   disabled={busy !== null || state.techQueue.length === 0}
                   onClick={() => void run('tech-cd-clear', () => wp10EquipmentApi.techCdClear())}
                 >
-                  清除研究 CD
+                  立即完成研究
                 </button>
               </div>
             </div>
@@ -1133,7 +1156,7 @@ export function Wp10EquipmentPanel() {
               <div className={`${CARD} text-[11px] text-[#cfe0f6]`}>
                 {state.techQueue.map((entry) => (
                   <div key={`${entry.nodeId}:${entry.targetLevel}`} className={`${NUM}`}>
-                    排队：节点 #{entry.nodeId} → Lv.{entry.targetLevel}，完成时间{' '}
+                    排队中：星脉 {entry.nodeId} → Lv.{entry.targetLevel}，预计完成{' '}
                     {new Date(entry.finishAt).toLocaleTimeString('zh-CN', { hour12: false })}
                   </div>
                 ))}
@@ -1141,9 +1164,9 @@ export function Wp10EquipmentPanel() {
             ) : null}
             <div className="flex items-center justify-between text-[11px] text-[#93a4bd]">
               <span>
-                当前分支 {techBranch ?? '—'}：已加载 {techNodes.length}/{techTotal} 个节点（按 60/页懒加载，不打包进首屏）
+                当前星系分支 {techBranch ?? '—'} · 已展示 {techNodes.length}/{techTotal} 项秘术
               </span>
-              <span>每级词条按 tech_tree_node_infos 类型聚合进武将百分比属性</span>
+              <span>每级研习即时加成全体上阵武将属性</span>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {techNodes.map((node) => (

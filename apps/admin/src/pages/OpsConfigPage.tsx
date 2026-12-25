@@ -156,6 +156,7 @@ export function OpsConfigPage({
 }) {
   const [activeKey, setActiveKey] = useState<OpsConfigKey>('mall_goods');
   const [record, setRecord] = useState<OpsConfigRecord<OpsConfigMap[OpsConfigKey]> | null>(null);
+  const [loadedKey, setLoadedKey] = useState<OpsConfigKey | null>(null);
   const [draft, setDraft] = useState<OpsConfigMap[OpsConfigKey] | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -175,6 +176,7 @@ export function OpsConfigPage({
           `/admin/ops-config/${key}`,
         );
         setRecord(res);
+        setLoadedKey(key);
         setDraft(structuredClone(res.config));
         setRawJson(JSON.stringify(res.config, null, 2));
       } catch (err) {
@@ -196,15 +198,17 @@ export function OpsConfigPage({
     }
   }, [draft, jsonOpen]);
 
+  const keyMatched = loadedKey === activeKey && record !== null && draft !== null;
+
   const dirty = useMemo(() => {
-    if (!record || !draft) return false;
+    if (!keyMatched || !record || !draft) return false;
     return JSON.stringify(record.config) !== JSON.stringify(draft);
-  }, [draft, record]);
+  }, [draft, keyMatched, record]);
 
   const diffRows = useMemo(() => {
-    if (!record || !draft) return [];
+    if (!keyMatched || !record || !draft) return [];
     return summarizeConfigDiff(activeKey, record.config, draft);
-  }, [activeKey, draft, record]);
+  }, [activeKey, draft, keyMatched, record]);
 
   const applyRawJson = () => {
     try {
@@ -217,11 +221,17 @@ export function OpsConfigPage({
     }
   };
 
+  const eggItems =
+    keyMatched && activeKey === 'egg_pool' && Array.isArray((draft as Partial<EggPoolConfig>).items)
+      ? (draft as EggPoolConfig).items
+      : null;
+
   const eggInvalid =
     activeKey === 'egg_pool' &&
-    draft !== null &&
-    ((draft as EggPoolConfig).items.length === 0 ||
-      (draft as EggPoolConfig).items.reduce((s, i) => s + Math.max(0, i.weight || 0), 0) <= 0);
+    keyMatched &&
+    (!eggItems ||
+      eggItems.length === 0 ||
+      eggItems.reduce((s, i) => s + Math.max(0, i.weight || 0), 0) <= 0);
 
   const executeSave = async (note: string) => {
     if (!record || !draft) return;
@@ -256,7 +266,7 @@ export function OpsConfigPage({
         title="运营热配置"
         subtitle={
           record
-            ? `当前域：${activeKey} · 乐观锁版本 v${record.version}${record.isDefault ? '（默认快照）' : ''} · 更新人：${record.updatedBy} · ${formatTime(record.updatedAt)}`
+            ? `当前域：${activeKey} · 乐观锁版本 v${record.version}${record.isDefault ? '（默认快照）' : ''} · 更新人：${record.updatedBy === 'system_default' ? '系统默认' : record.updatedBy}${record.updatedAt ? ` · ${formatTime(record.updatedAt)}` : ''}`
             : '五大运营域热配置可视化编辑（含乐观锁并发冲突保护）'
         }
         actions={
@@ -305,7 +315,12 @@ export function OpsConfigPage({
                 : 'border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-fg-muted)] hover:text-[var(--color-fg)]'
             }`}
             onClick={() => {
+              if (activeKey === t.key) return;
               setJsonOpen(false);
+              setLoadedKey(null);
+              setRecord(null);
+              setDraft(null);
+              setLoading(true);
               setActiveKey(t.key);
             }}
           >
@@ -346,7 +361,7 @@ export function OpsConfigPage({
       )}
 
       <section className="admin-card p-4">
-        {loading || !draft ? (
+        {loading || !keyMatched || !draft ? (
           <div className="py-12 text-center text-[12px] text-[var(--color-fg-subtle)]">
             正在加载 {activeKey} 配置…
           </div>

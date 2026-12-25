@@ -11,10 +11,10 @@ import { DiffConfirmModal } from '../components/DiffConfirmModal';
 import { Badge, PageHeader } from '../components/UiBits';
 
 function VipCurveChart({ thresholds }: { thresholds: number[] }) {
-  const width = 680;
-  const height = 210;
-  const padL = 58;
-  const padR = 20;
+  const width = 960;
+  const height = 220;
+  const padL = 62;
+  const padR = 24;
   const padT = 18;
   const padB = 34;
   const innerW = width - padL - padR;
@@ -80,7 +80,7 @@ function VipCurveChart({ thresholds }: { thresholds: number[] }) {
         {points.map((pt) => (
           <g key={pt.idx}>
             <circle cx={pt.x} cy={pt.y} r="3.5" fill="#93c5fd" stroke="#0f141c" strokeWidth="1.5" />
-            {(pt.idx % 2 === 0 || pt.idx === maxIdx) && (
+            {(thresholds.length <= 13 || pt.idx % 2 === 0 || pt.idx === maxIdx) && (
               <text
                 x={pt.x}
                 y={height - 10}
@@ -323,14 +323,27 @@ export function VipConfigPage({
       />
 
       {preview && (
-        <div className="admin-card flex flex-wrap items-center gap-4 border-blue-500/40 bg-blue-500/10 px-4 py-3 text-[14px]">
-          <span className="font-medium text-blue-200">阈值变更影响试算：</span>
-          <span className="tabular-nums text-[var(--color-fg)]">
-            全服玩家 <strong>{formatNumber(preview.totalPlayers)}</strong>
-          </span>
-          <Badge tone="green">升级 +{formatNumber(preview.upgradeCount)}</Badge>
-          <Badge tone="red">降级 -{formatNumber(preview.downgradeCount)}</Badge>
-          <Badge tone="neutral">不变 {formatNumber(preview.unchangedCount)}</Badge>
+        <div className="admin-card flex flex-wrap items-center justify-between gap-3 border-blue-500/40 bg-blue-500/10 px-4 py-3 text-[14px]">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-medium text-blue-200">阈值变更影响试算：</span>
+            <span className="tabular-nums text-[var(--color-fg)]">
+              全服玩家 <strong>{formatNumber(preview.totalPlayers)}</strong>
+            </span>
+            <Badge tone="green">
+              {preview.upgradeCount > 0 ? `升级 +${formatNumber(preview.upgradeCount)}` : '升级 0'}
+            </Badge>
+            <Badge tone={preview.downgradeCount > 0 ? 'red' : 'neutral'}>
+              {preview.downgradeCount > 0 ? `降级 -${formatNumber(preview.downgradeCount)}` : '降级 0'}
+            </Badge>
+            <Badge tone="neutral">不变 {formatNumber(preview.unchangedCount)}</Badge>
+          </div>
+          <button
+            type="button"
+            className="admin-btn-secondary ui-trans !px-2.5 !py-1 !text-[12px]"
+            onClick={() => setPreview(null)}
+          >
+            关闭试算
+          </button>
         </div>
       )}
 
@@ -342,7 +355,7 @@ export function VipConfigPage({
 
       <div className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface)]/60 px-3.5 py-2 text-[12px] text-[var(--color-fg-muted)]">
         <Info className="mr-1.5 inline h-3.5 w-3.5 text-blue-300" />
-        契约说明：后端 <code className="font-mono text-slate-300">VipConfigSchema</code> 为 strict 模式，当前仅持久化 <code className="font-mono text-slate-300">thresholds</code> 与 <code className="font-mono text-slate-300">benefits</code>，暂不含“成长倍率”字段。下方已基于相邻阈值差值展示只读成长步长供参考。
+        生效说明：保存后将立即热生效并重算全服玩家 VIP 等级；修改阈值前建议先点击右上角「试算影响人数」确认升降级波及范围。
       </div>
 
       <section className="admin-card p-4">
@@ -421,6 +434,14 @@ export function VipConfigPage({
             <Plus className="h-3.5 w-3.5" />
             添加权益
           </button>
+        </div>
+
+        <div className="mb-2 hidden grid-cols-12 gap-2 px-3 text-[12px] font-medium text-[var(--color-fg-subtle)] lg:grid">
+          <div className="col-span-2">权益标识</div>
+          <div className="col-span-2">权益标题</div>
+          <div className="col-span-4">权益说明</div>
+          <div className="col-span-2">解锁等级</div>
+          <div className="col-span-2 text-right">展示控制</div>
         </div>
 
         <div className="space-y-2.5">
