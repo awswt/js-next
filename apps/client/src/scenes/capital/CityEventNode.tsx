@@ -10,6 +10,7 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
+  type Material,
   Object3D,
   RingGeometry,
   ShaderMaterial,
@@ -20,7 +21,12 @@ import {
   getSharedProceduralMaterials,
 } from '../../assets/procedural-meshes';
 import { isDragGestureActive } from './CameraRig';
-import { pickBeastForEvent, stabilizeBeastMaterials } from './beast-roster';
+import { disposeBeastRuntimeResources, pickBeastForEvent, stabilizeBeastMaterials } from './beast-roster';
+import {
+  computeEventOverlayMetrics,
+  resolveEventModelHeight,
+  resolveLoadedBeastHeight,
+} from './city-event-metrics';
 import { registerBubbleAnchor, unregisterBubbleAnchor } from './bubble-registry';
 import { getSharedHitResources } from './capital-batch';
 import { loadNormalizedCapitalGlb } from './creature-glb-cache';
@@ -178,7 +184,7 @@ export function CityEventNode({ event }: CityEventNodeProps) {
 
   const floatRef = useRef<Group>(null);
   const ringRef = useRef<Mesh>(null);
-  const [beastGlb, setBeastGlb] = useState<Object3D | null>(null);
+  const [loadedBeast, setLoadedBeast] = useState<{ root: Object3D; height: number } | null>(null);
   const beastMixerRef = useRef<AnimationMixer | null>(null);
   const beastVisual = useMemo(
     () => (eventType === 'BEAST' ? pickBeastForEvent(event.id) : null),
@@ -189,7 +195,10 @@ export function CityEventNode({ event }: CityEventNodeProps) {
   useEffect(() => {
     if (!beastVisual) return undefined;
     let cancelled = false;
-    setBeastGlb(null);
+    let instanceRoot: Object3D | null = null;
+    let instanceMixer: AnimationMixer | null = null;
+    let ownedMaterials: readonly Material[] = [];
+    setLoadedBeast(null);
     void loadNormalizedCapitalGlb(beastVisual.url, {
       targetSize: beastVisual.targetSize,
       fitAxis: 'footprint',
@@ -201,33 +210,44 @@ export function CityEventNode({ event }: CityEventNodeProps) {
       activeAnimationPattern: beastVisual.idlePattern,
     }).then((loaded) => {
       if (cancelled || !loaded) return;
-      // BLEND 灵兽材质改为 alphaTest 镂空（不透明队列写深度），避免被事件光柱加色冲淡
-      stabilizeBeastMaterials(loaded.root);
+      // BLEND 灵兽材质克隆后改为 alphaTest 镂空（不改共享缓存材质，卸载时仅释放克隆体）
+      ownedMaterials = stabilizeBeastMaterials(loaded.root);
       const clip =
         loaded.animations.find((c) => beastVisual.idlePattern.test(c.name)) ?? loaded.animations[0];
       if (clip) {
         const mixer = new AnimationMixer(loaded.root);
         mixer.clipAction(clip).play();
+        instanceMixer = mixer;
         beastMixerRef.current = mixer;
       }
-      setBeastGlb(loaded.root);
+      instanceRoot = loaded.root;
+      setLoadedBeast({ root: loaded.root, height: resolveLoadedBeastHeight(loaded.height, loaded.root) });
     });
     return () => {
       cancelled = true;
-      beastMixerRef.current?.stopAllAction();
-      beastMixerRef.current = null;
+      disposeBeastRuntimeResources({
+        root: instanceRoot,
+        mixer: instanceMixer,
+        ownedMaterials,
+      });
+      if (beastMixerRef.current === instanceMixer) {
+        beastMixerRef.current = null;
+      }
     };
   }, [beastVisual]);
 
-  const modelHeight = useMemo(() => {
+  const placeholderHeight = useMemo(() => {
     const baseTop = model.base.boundingBox?.max.y ?? 1.2;
     const glowTop = model.glow.boundingBox?.max.y ?? 0;
     return Math.max(baseTop, glowTop);
   }, [model]);
 
-  const hitCenterY = modelHeight * 0.42;
-  const hitRadius = Math.max(1.05, modelHeight * 0.58);
-  const bubbleY = modelHeight + 0.72;
+  // P2#1：灵兽加载完成后按真实高度（如混沌 3.12m）抬升气泡锚点与命中球；卸载/未加载回退占位高度
+  const modelHeight = resolveEventModelHeight(
+    placeholderHeight,
+    loadedBeast ? loadedBeast.height : null,
+  );
+  const { bubbleY, hitCenterY, hitRadius } = computeEventOverlayMetrics(modelHeight);
   const bubbleId = `event:${event.id}`;
 
   // 把气泡锚点的世界坐标交给注册表（DOM 气泡由 BubbleProjector 每帧投影定位）
@@ -245,7 +265,7 @@ export function CityEventNode({ event }: CityEventNodeProps) {
 
     const float = floatRef.current;
     if (float) {
-      if (eventType === 'BEAST' && beastGlb) {
+      if (eventType === 'BEAST' && loadedBeast) {
         // 原版灵兽稳稳踏在岛面上，缓慢巡视摆首而非悬空飘浮
         float.position.y = 0;
         float.rotation.y = Math.sin(t * 0.75 + visual.phase) * (beastVisual?.swayAmplitude ?? 0.35);
@@ -305,12 +325,12 @@ export function CityEventNode({ event }: CityEventNodeProps) {
       {/* 浮动 + 自转的模型组；整组可点，命中球 material.visible=false 跳过渲染且保留射线命中 */}
       <group
         ref={floatRef}
-        position={[0, eventType === 'BEAST' && beastGlb ? 0 : visual.lift, 0]}
+        position={[0, eventType === 'BEAST' && loadedBeast ? 0 : visual.lift, 0]}
         onClick={handleModelClick}
         name={`event-model-${eventType}`}
       >
-        {eventType === 'BEAST' && beastGlb ? (
-          <primitive object={beastGlb} />
+        {eventType === 'BEAST' && loadedBeast ? (
+          <primitive object={loadedBeast.root} />
         ) : (
           <>
             <mesh geometry={model.base} material={materials.base} castShadow receiveShadow dispose={null} />
