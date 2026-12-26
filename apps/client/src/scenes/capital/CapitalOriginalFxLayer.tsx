@@ -24,16 +24,31 @@ import { BUILDING_LAYOUT, GROUND_Y } from './layout';
  * 原版 APK 主城粒子与建筑特效底座接入层（CapitalOriginalFxLayer）：
  * - 飘落桃花瓣：hua_zhucheng.png -> petal_peach.webp（InstancedMesh 1 DrawCall，接入破晓暖粉调色与场景色调映射）
  * - 灵泉水花 3x3 序列帧：WaterSplash3x3.png -> water_splash_3x3.webp（风格化 Shader：亮度抠像 + 边缘羽化 + 仙侠天青调色）
- * - 建筑专属原版光环与灵气光柱：ui_zhucheng_*.webp + beam_pillar.webp（风格化 Shader：去除 2013 黑底/硬边/旧色偏，统一映射到暖玉仙金 HDR 辉光）
+ * - 建筑专属原版光环与灵气光柱：仅语义匹配的 ui_zhucheng_*.webp（主角府邸/灵气池/炼宝室）+ beam_pillar.webp（风格化 Shader：去除 2013 黑底/硬边/旧色偏，统一映射到暖玉仙金 HDR 辉光）；
+ *   其余建筑使用同一 Shader 的程序化径向光环（uHasMap=0）与各自配色，不再错贴洞天/封神台/商铺等建筑插画
  */
 
-const BUILDING_FX_TEXTURES: Record<BuildingType, string> = {
+/**
+ * 原版建筑卡片贴图与主城建筑类型的语义映射（Wave A1 修复）：
+ * - ui_zhucheng_zhujuefudi「主角府邸」→ MAIN_HALL
+ * - ui_zhucheng_lingqichi「灵气池」→ SPIRIT_SPRING
+ * - ui_zhucheng_lianbaoshi「炼宝室」→ FORGE
+ * 原版 388x175 建筑插画内烙有书法题字，其余建筑（洞天/封神台/商铺/特产集市/天机阁）与兵营/聚贤馆/银库无对应关系，故不映射。
+ */
+export const BUILDING_FX_TEXTURES: Partial<Record<BuildingType, string>> = {
   MAIN_HALL: '/assets/vfx/capital/ui_zhucheng_zhujuefudi.webp',
-  BARRACKS: '/assets/vfx/capital/ui_zhucheng_dongtian.webp',
-  BANK: '/assets/vfx/capital/ui_zhucheng_shangpu.webp',
   SPIRIT_SPRING: '/assets/vfx/capital/ui_zhucheng_lingqichi.webp',
   FORGE: '/assets/vfx/capital/ui_zhucheng_lianbaoshi.webp',
-  RECRUIT_HALL: '/assets/vfx/capital/ui_zhucheng_fengshentai.webp',
+};
+
+/** 建筑光环配色：有贴图建筑沿用原暖玉仙金/天青，无贴图建筑走差异化程序化光环 */
+export const BUILDING_AURA_PALETTE: Record<BuildingType, { outerHex: string; hotHex: string }> = {
+  MAIN_HALL: { outerHex: '#f59e0b', hotHex: '#fffbeb' },
+  BARRACKS: { outerHex: '#e0532f', hotHex: '#ffe4c4' },
+  BANK: { outerHex: '#eab308', hotHex: '#fef9c3' },
+  SPIRIT_SPRING: { outerHex: '#5eead4', hotHex: '#ecfeff' },
+  FORGE: { outerHex: '#f97316', hotHex: '#fff7ed' },
+  RECRUIT_HALL: { outerHex: '#a78bfa', hotHex: '#f5f3ff' },
 };
 
 const PETAL_COUNT = 36;
@@ -87,14 +102,22 @@ const CAPITAL_FX_FRAG = /* glsl */ `
     float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
     // 亮度抠像：清除 2013 原版贴图残留暗底与锯齿半透边
     float lumaAlpha = smoothstep(0.06, 0.32, luma);
-    float alpha = max(tex.a * lumaAlpha, smoothstep(0.16, 0.64, luma)) * edgeMask * uOpacity;
+    float texAlpha = max(tex.a * lumaAlpha, smoothstep(0.16, 0.64, luma)) * edgeMask * uOpacity;
+
+    // 无原版贴图的建筑：程序化径向光环（外圈环带 + 中心柔光核），复用同一套配色与呼吸透明度
+    float ring = (1.0 - smoothstep(0.72, 0.98, r)) * (0.5 + 0.5 * smoothstep(0.2, 0.86, r));
+    float core = exp(-r * r * 3.4) * 0.5;
+    float procAlpha = clamp((ring * 0.78 + core) * edgeMask * uOpacity, 0.0, 1.0);
+
+    float alpha = mix(procAlpha, texAlpha, uHasMap);
     if (alpha < 0.012) discard;
 
     // 保留原版纹样明度骨架，重映射到破晓仙侠暖金/玉青双色阶，避免旧版高饱和杂色违和
     float softLuma = pow(clamp(luma, 0.0, 1.0), 0.88);
     vec3 graded = mix(uOuterColor, uHotColor, smoothstep(0.22, 0.85, softLuma));
-    vec3 finalRgb = graded * (0.45 + 0.85 * softLuma) * uHdrGain;
-    finalRgb = clamp(finalRgb, vec3(0.0), vec3(4.5));
+    vec3 mappedRgb = graded * (0.45 + 0.85 * softLuma) * uHdrGain;
+    vec3 procRgb = mix(uHotColor, uOuterColor, smoothstep(0.25, 0.95, r)) * uHdrGain;
+    vec3 finalRgb = clamp(mix(procRgb, mappedRgb, uHasMap), vec3(0.0), vec3(4.5));
 
     gl_FragColor = vec4(finalRgb, clamp(alpha, 0.0, 1.0));
   }
@@ -235,15 +258,17 @@ export function CapitalOriginalFxLayer({
       radialFeather: false,
     });
 
-    // 建筑原版专属光环：保留原版纹样骨架，重映射暖玉仙金色板并羽化边缘
+    // 建筑原版专属光环：仅语义匹配的建筑加载原版纹样贴图，其余走无贴图程序化径向光环（uHasMap=0）
     const aMats = {} as Record<BuildingType, ShaderMaterial>;
-    (Object.keys(BUILDING_FX_TEXTURES) as BuildingType[]).forEach((bt) => {
-      const tex = loadOriginalTexture(BUILDING_FX_TEXTURES[bt]);
+    (Object.keys(BUILDING_AURA_PALETTE) as BuildingType[]).forEach((bt) => {
+      const texPath = BUILDING_FX_TEXTURES[bt];
+      const tex = texPath ? loadOriginalTexture(texPath) : null;
       if (tex) loadedTex.push(tex);
+      const palette = BUILDING_AURA_PALETTE[bt];
       aMats[bt] = createCapitalFxMaterial({
         map: tex,
-        outerHex: bt === 'SPIRIT_SPRING' ? '#5eead4' : '#f59e0b',
-        hotHex: bt === 'SPIRIT_SPRING' ? '#ecfeff' : '#fffbeb',
+        outerHex: palette.outerHex,
+        hotHex: palette.hotHex,
         opacity: 0.58,
         hdrGain: 1.4,
         radialFeather: true,

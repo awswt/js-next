@@ -20,6 +20,7 @@ import {
   getSharedProceduralMaterials,
 } from '../../assets/procedural-meshes';
 import { isDragGestureActive } from './CameraRig';
+import { pickBeastForEvent, stabilizeBeastMaterials } from './beast-roster';
 import { registerBubbleAnchor, unregisterBubbleAnchor } from './bubble-registry';
 import { getSharedHitResources } from './capital-batch';
 import { loadNormalizedCapitalGlb } from './creature-glb-cache';
@@ -179,21 +180,31 @@ export function CityEventNode({ event }: CityEventNodeProps) {
   const ringRef = useRef<Mesh>(null);
   const [beastGlb, setBeastGlb] = useState<Object3D | null>(null);
   const beastMixerRef = useRef<AnimationMixer | null>(null);
+  const beastVisual = useMemo(
+    () => (eventType === 'BEAST' ? pickBeastForEvent(event.id) : null),
+    [eventType, event.id],
+  );
 
-  // 岛屿灵兽使用 20,068 面高精毛发贴图写实灰狼 GLB，彻底告别低模几何怪兽
+  // 岛屿灵兽使用原版 APK batch_04 灵兽（白虎/混沌/瑞狮/异兽）的 36–55 骨蒙皮 GLB，按事件 id 确定性轮换外观
   useEffect(() => {
-    if (eventType !== 'BEAST') return undefined;
+    if (!beastVisual) return undefined;
     let cancelled = false;
-    void loadNormalizedCapitalGlb('models/creatures/wolf_hd.glb', {
-      targetSize: 2.15,
+    setBeastGlb(null);
+    void loadNormalizedCapitalGlb(beastVisual.url, {
+      targetSize: beastVisual.targetSize,
       fitAxis: 'footprint',
       groundY: true,
       castShadow: true,
       receiveShadow: true,
-      activeAnimationPattern: null,
+      // 蒙皮网格不可参与静态合批，保留骨骼与材质绑定
+      batchStatic: false,
+      activeAnimationPattern: beastVisual.idlePattern,
     }).then((loaded) => {
       if (cancelled || !loaded) return;
-      const clip = loaded.animations[0];
+      // BLEND 灵兽材质改为 alphaTest 镂空（不透明队列写深度），避免被事件光柱加色冲淡
+      stabilizeBeastMaterials(loaded.root);
+      const clip =
+        loaded.animations.find((c) => beastVisual.idlePattern.test(c.name)) ?? loaded.animations[0];
       if (clip) {
         const mixer = new AnimationMixer(loaded.root);
         mixer.clipAction(clip).play();
@@ -206,7 +217,7 @@ export function CityEventNode({ event }: CityEventNodeProps) {
       beastMixerRef.current?.stopAllAction();
       beastMixerRef.current = null;
     };
-  }, [eventType]);
+  }, [beastVisual]);
 
   const modelHeight = useMemo(() => {
     const baseTop = model.base.boundingBox?.max.y ?? 1.2;
@@ -235,9 +246,9 @@ export function CityEventNode({ event }: CityEventNodeProps) {
     const float = floatRef.current;
     if (float) {
       if (eventType === 'BEAST' && beastGlb) {
-        // 真实魔狼稳稳踏在岛面上，缓慢巡视摆首而非悬空飘浮
+        // 原版灵兽稳稳踏在岛面上，缓慢巡视摆首而非悬空飘浮
         float.position.y = 0;
-        float.rotation.y = Math.sin(t * 0.75 + visual.phase) * 0.35;
+        float.rotation.y = Math.sin(t * 0.75 + visual.phase) * (beastVisual?.swayAmplitude ?? 0.35);
       } else {
         float.position.y = visual.lift + Math.sin(t * visual.speed + visual.phase) * visual.amplitude;
         if (visual.spin !== 0) {
