@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { formatDateTime, formatTimeOfDay } from '../../../lib/format';
 import {
   CalendarDays,
   Check,
@@ -555,7 +556,7 @@ function ChatSection() {
                   </span>
                   <div className="flex items-center gap-2">
                     <time className="text-[12px] tabular-nums text-mist-500">
-                      {new Date(message.createdAt).toISOString().slice(11, 16)}
+                      {formatTimeOfDay(message.createdAt)}
                     </time>
                     {message.senderPlayerId !== selfId && (
                       <button
@@ -881,7 +882,7 @@ function EventsSection() {
         {state ? (
           <>
             <p className="mt-1 text-[12px] text-mist-300">
-              服务端时间 {new Date(state.serverTime).toISOString().replace('T', ' ').slice(0, 16)} UTC · 第{' '}
+              当前时间 {formatDateTime(state.serverTime)} · 第{' '}
               {state.weekIndex} 周 · 注册第 {state.elapsedDays + 1} 天
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">

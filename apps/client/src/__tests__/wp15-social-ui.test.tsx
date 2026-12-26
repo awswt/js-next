@@ -22,7 +22,7 @@ describe('Phase 9.5 WP15 多元社交 UI（SSR 与 Android WebView 静态红线�
       statues: ['英雄雕像膜拜', '全服膜拜', '本服荣耀', '独孤求败', '每日 05:00', '30 次'],
       power: ['八维战力罗盘', '总战力', '演武榜切磋'],
       reports: ['战报收藏', '公开分享', '脱敏 URL', '过期或版本不兼容'],
-      settings: ['切磋权限设置', 'OptionUI', '仅好友', '好友与同盟', '所有人', '头像切换', 'IconUI'],
+      settings: ['切磋权限设置', '仅好友', '好友与同盟', '所有人', '头像切换'],
     };
     for (const tab of allTabs) {
       const html = renderPanel(tab);
@@ -30,6 +30,12 @@ describe('Phase 9.5 WP15 多元社交 UI（SSR 与 Android WebView 静态红线�
       expect(html).toContain('多元社交');
       for (const text of expectations[tab]) {
         expect(html, `${tab} 应包含「${text}」`).toContain(text);
+      }
+      if (tab === 'settings' || tab === 'duel') {
+        expect(html, `${tab} 不应泄露内部术语 OptionUI`).not.toContain('OptionUI');
+        expect(html, `${tab} 不应泄露内部术语 IconUI`).not.toContain('IconUI');
+        expect(html, `${tab} 不应泄露字段名 simple_duel_permission`).not.toContain('simple_duel_permission');
+        expect(html, `${tab} 不应泄露内部表名 icon_templates`).not.toContain('icon_templates');
       }
     }
   });

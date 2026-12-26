@@ -19,6 +19,7 @@ import type {
 import { UI_STORAGE_KEY, readStorageItem, writeStorageItem } from '../net/endpoints';
 import type { Wp13PanelTab } from '../ui/panels/wp13/Wp13GuildNationPanel';
 import type { LiveOpsTab } from '../ui/panels/p97/LiveOpsEventsPanel';
+import type { FestivalHubTab } from '../ui/panels/events-v2/FestivalHubPanel';
 
 export const QUALITY_LEVELS = ['ultra', 'balanced', 'saver'] as const;
 export type QualityLevel = (typeof QUALITY_LEVELS)[number];
@@ -94,7 +95,7 @@ export type ModalEntry =
   | { id: string; type: 'pvp' }
   | { id: string; type: 'social'; initialTab?: 'chat' | 'welfare' }
   | { id: string; type: 'wp14b-social'; initialTab?: Wp14bSocialTab }
-  | { id: string; type: 'p97-liveops'; initialTab?: LiveOpsTab }
+  | { id: string; type: 'p97-liveops'; initialTab?: LiveOpsTab | FestivalHubTab }
   | { id: string; type: 'adventure' }
   | { id: string; type: 'artifact-gem' }
   | { id: string; type: 'wp10-equipment' }
@@ -108,8 +109,7 @@ export type ModalEntry =
   | { id: string; type: 'wp13'; initialTab?: Wp13PanelTab }
   | { id: string; type: 'god-list' }
   | { id: string; type: 'world-map' }
-  | { id: string; type: 'convoy' }
-  | { id: string; type: 'soon'; title: string; detail?: string };
+  | { id: string; type: 'convoy' };
 
 export type ModalInput =
   | { type: 'auth' }
@@ -132,7 +132,7 @@ export type ModalInput =
   | { type: 'pvp' }
   | { type: 'social'; initialTab?: 'chat' | 'welfare' }
   | { type: 'wp14b-social'; initialTab?: Wp14bSocialTab }
-  | { type: 'p97-liveops'; initialTab?: LiveOpsTab }
+  | { type: 'p97-liveops'; initialTab?: LiveOpsTab | FestivalHubTab }
   | { type: 'adventure' }
   | { type: 'artifact-gem' }
   | { type: 'wp10-equipment' }
@@ -147,8 +147,7 @@ export type ModalInput =
   | { type: 'god-list' }
   | { type: 'world-map' }
   | { type: 'convoy' }
-  | { type: 'more' }
-  | { type: 'soon'; title: string; detail?: string };
+  | { type: 'more' };
 
 export type ToastTone = 'success' | 'error' | 'info' | 'reward';
 
@@ -233,8 +232,6 @@ function modalKey(entry: ModalInput | ModalEntry): string {
       return `event:${entry.result.event.id}`;
     case 'checkin':
       return 'checkin';
-    case 'soon':
-      return `soon:${entry.title}`;
     default:
       return entry.type;
   }

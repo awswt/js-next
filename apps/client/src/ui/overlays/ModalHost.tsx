@@ -11,7 +11,6 @@ import { BuildingModal } from '../panels/BuildingModal';
 import { CheckinModal } from '../panels/CheckinModal';
 import { EventResultModal } from '../panels/EventResultModal';
 import { QualityModal } from '../panels/QualityModal';
-import { SoonModal } from '../panels/SoonModal';
 
 // 重量级全屏面板按需拆包：首屏只加载入籍/城建等轻量弹窗，点击入口时再拉取对应 chunk。
 const CampaignPanel = lazy(() => import('../panels/CampaignPanel').then((m) => ({ default: m.CampaignPanel })));
@@ -103,29 +102,28 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   quality: 'max-w-[360px]',
   'hero-stage': 'max-w-none',
   campaign: 'max-w-none',
-  soon: 'max-w-[360px]',
   recruit: 'h-full max-w-none',
-  equipment: 'h-[86dvh] max-h-[500px] max-w-[760px]',
-  growth: 'h-[86dvh] max-h-[480px] max-w-[720px]',
-  arena: 'h-[86dvh] max-h-[480px] max-w-[740px]',
-  pvp: 'h-[86dvh] max-h-[480px] max-w-[740px]',
-  social: 'h-[86dvh] max-h-[480px] max-w-[720px]',
+  equipment: 'h-[86%] max-h-[500px] max-w-[760px]',
+  growth: 'h-[86%] max-h-[480px] max-w-[720px]',
+  arena: 'h-[86%] max-h-[480px] max-w-[740px]',
+  pvp: 'h-[86%] max-h-[480px] max-w-[740px]',
+  social: 'h-[86%] max-h-[480px] max-w-[720px]',
   'wp14b-social': 'h-full max-w-[960px]',
   'p97-liveops': 'h-full max-w-[1040px]',
-  adventure: 'h-[86dvh] max-h-[480px] max-w-[720px]',
-  'artifact-gem': 'h-[88dvh] max-h-[540px] max-w-[820px]',
-  'wp10-equipment': 'h-[88dvh] max-h-[560px] max-w-[860px]',
-  'p7-pve-towers': 'h-[88dvh] max-h-[540px] max-w-[820px]',
+  adventure: 'h-[86%] max-h-[480px] max-w-[720px]',
+  'artifact-gem': 'h-[88%] max-h-[540px] max-w-[820px]',
+  'wp10-equipment': 'h-[88%] max-h-[560px] max-w-[860px]',
+  'p7-pve-towers': 'h-[88%] max-h-[540px] max-w-[820px]',
   shop: 'h-full max-w-none',
   'player-mall': 'h-full max-w-none',
   'wp9-hub': 'max-w-[860px]',
-  wp12: 'h-[88vh] max-h-[560px] max-w-[900px]',
-  'wp15-social': 'h-[88vh] max-h-[560px] max-w-[920px]',
+  wp12: 'h-[88%] max-h-[560px] max-w-[900px]',
+  'wp15-social': 'h-[88%] max-h-[560px] max-w-[920px]',
   wp13: 'h-full max-w-none',
   'god-list': 'max-w-none',
   'world-map': 'max-w-none',
   convoy: 'max-w-none',
-  mail: 'h-[86dvh] max-h-[520px] max-w-[760px]',
+  mail: 'h-[86%] max-h-[520px] max-w-[760px]',
 };
 
 /** 沉浸式玩法、抽屉式详情与轻量弹窗以外的设置/提示仍使用居中悬浮窗。 */
@@ -173,8 +171,6 @@ function getModalLabel(entry: ModalEntry): string {
       return '武将总览';
     case 'campaign':
       return '征战天下';
-    case 'soon':
-      return entry.title || '即将开放';
     case 'recruit':
       return '聚贤馆';
     case 'equipment':
@@ -244,8 +240,6 @@ function renderModalContent(entry: ModalEntry) {
       );
     case 'campaign':
       return <CampaignPanel initialMode={entry.initialMode} />;
-    case 'soon':
-      return <SoonModal title={entry.title} detail={entry.detail} />;
     case 'recruit':
       return <RecruitHallPanel />;
     case 'equipment':
@@ -396,7 +390,7 @@ export function ModalHost() {
               role="dialog"
               aria-modal="true"
               aria-label={getModalLabel(active)}
-              className={`glass-card-strong pointer-events-auto relative z-10 flex w-[92vw] ${MODAL_SIZE[active.type]} max-h-[calc(100dvh_-_20px)] flex-col overflow-hidden rounded-xl border border-gold-300/42 shadow-2xl outline-none sm:rounded-2xl`}
+              className={`glass-card-strong pointer-events-auto relative z-10 flex w-[92%] ${MODAL_SIZE[active.type]} max-h-[calc(100%_-_20px)] flex-col overflow-hidden rounded-xl border border-gold-300/42 shadow-2xl outline-none sm:rounded-2xl`}
               initial={{ opacity: 0, y: 12, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.97 }}

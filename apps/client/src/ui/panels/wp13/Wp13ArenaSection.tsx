@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Award, Crown, Gift, Shield } from 'lucide-react';
+import { Award, Crown, Gift, Swords } from 'lucide-react';
 import type {
   Wp13ArenaStateResponse,
   Wp13GodListSummaryResponse,
@@ -14,10 +14,14 @@ import { Wp13Error, Wp13Loading, Wp13SectionTitle, Wp13Stat, WP13_CARD, WP13_SUB
 export function Wp13ArenaSection({
   initialState,
   initialGodList,
+  embedded = false,
 }: {
   initialState?: Wp13ArenaStateResponse;
   initialGodList?: Wp13GodListSummaryResponse;
+  /** 嵌入主神将榜 ArenaPanel 时复用主面板榜单抽屉，不再重复渲染第二套 TOP 20 榜单。 */
+  embedded?: boolean;
 } = {}) {
+  const openModal = useUiStore((s) => s.openModal);
   const [state, setState] = useState<Wp13ArenaStateResponse | null>(initialState ?? null);
   const [godList, setGodList] = useState<Wp13GodListSummaryResponse | null>(initialGodList ?? null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
@@ -84,6 +88,23 @@ export function Wp13ArenaSection({
         />
       </div>
 
+      {!embedded ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold-300/22 bg-gold-300/8 px-3 py-2">
+          <p className="text-[12px] text-mist-200">
+            神将榜实时挑战、防守布阵与 3D 战报回放已统一收口至主「神将榜」面板，此处同步提供月度宝箱与赛季概览。
+          </p>
+          <SealButton
+            variant="secondary"
+            data-testid="wp13-arena-goto-main"
+            onClick={() => openModal({ type: 'arena' })}
+            className="shrink-0 px-3 text-[12px]"
+          >
+            <Swords size={14} aria-hidden="true" />
+            前往神将榜挑战
+          </SealButton>
+        </div>
+      ) : null}
+
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         <section className={WP13_CARD}>
           <Wp13SectionTitle
@@ -127,23 +148,25 @@ export function Wp13ArenaSection({
         </section>
 
         <div className="flex flex-col gap-3">
-          <section className={WP13_CARD}>
-            <Wp13SectionTitle title="演武榜单 TOP 20" detail={`${state.entries.length} 条投影记录`} />
-            <div className="thin-scroll max-h-[250px] space-y-1 overflow-y-auto pr-1">
-              {state.entries.slice(0, 20).map((entry) => (
-                <div key={`${entry.kind}:${entry.id}`} className={`${WP13_SUBCARD} flex items-center justify-between gap-2 text-[12px]`}>
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Award size={14} className={entry.rank <= 3 ? 'text-gold-300' : 'text-mist-400'} aria-hidden="true" />
-                    <span className="w-8 tabular-nums text-gold-200">#{entry.rank}</span>
-                    <span className="truncate text-mist-100">{entry.name}</span>
+          {!embedded ? (
+            <section className={WP13_CARD}>
+              <Wp13SectionTitle title="演武榜单 TOP 20" detail={`${state.entries.length} 条投影记录`} />
+              <div className="thin-scroll max-h-[250px] space-y-1 overflow-y-auto pr-1">
+                {state.entries.slice(0, 20).map((entry) => (
+                  <div key={`${entry.kind}:${entry.id}`} className={`${WP13_SUBCARD} flex items-center justify-between gap-2 text-[12px]`}>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Award size={14} className={entry.rank <= 3 ? 'text-gold-300' : 'text-mist-400'} aria-hidden="true" />
+                      <span className="w-8 tabular-nums text-gold-200">#{entry.rank}</span>
+                      <span className="truncate text-mist-100">{entry.name}</span>
+                    </div>
+                    <span className="shrink-0 text-[11px] text-mist-400">
+                      {entry.kind === 'NPC' ? '守榜' : `Lv.${entry.level}`} · {formatNumber(entry.combatPower)}
+                    </span>
                   </div>
-                  <span className="shrink-0 text-[11px] text-mist-400">
-                    {entry.kind === 'NPC' ? '守榜' : `Lv.${entry.level}`} · {formatNumber(entry.combatPower)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
+                ))}
+              </div>
+            </section>
+          ) : null}
 
           <section className={WP13_CARD}>
             <Wp13SectionTitle title="挑战与封神概览" detail="演武加购次数与神格槽一览" />

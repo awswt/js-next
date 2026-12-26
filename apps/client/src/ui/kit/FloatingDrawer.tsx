@@ -195,8 +195,9 @@ export function FloatingDrawer({
     </AnimatePresence>
   );
 
-  if (typeof document !== 'undefined' && document.body) {
-    return createPortal(drawerContent, document.body);
+  if (typeof document !== 'undefined') {
+    const mountTarget = document.getElementById('game-landscape-stage') ?? document.body;
+    if (mountTarget) return createPortal(drawerContent, mountTarget);
   }
   return drawerContent;
 }

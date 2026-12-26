@@ -1,4 +1,5 @@
-import type { Hero3DBlueprint } from './hero3d-blueprints';
+import type { Hero3DActionName } from '@js/shared';
+import type { AttackPoseKind, Hero3DBlueprint } from './hero3d-blueprints';
 import type { Hero3DRig } from './Hero3DModelFactory';
 
 function clamp01(v: number): number {
@@ -8,6 +9,91 @@ function clamp01(v: number): number {
 function easeOutCubic(t: number): number {
   const u = 1 - clamp01(t);
   return 1 - u * u * u;
+}
+
+export interface HeroGlbActionContract {
+  /** 标准动作时长（秒），用于 GLB 播放速率对齐与缺失动画时的程序化兜底。 */
+  readonly durations: Readonly<Record<Hero3DActionName, number>>;
+  /** 原版 AttackPoseKind 对应的推荐主攻/绝技时序倍率。 */
+  readonly poseDurationScale: Readonly<Record<AttackPoseKind, { attack: number; ultimate: number }>>;
+}
+
+export const HERO_GLB_ACTION_CONTRACT: HeroGlbActionContract = {
+  durations: {
+    idle: 1.6,
+    showcase_idle: 2.0,
+    attack: 0.62,
+    ultimate: 0.95,
+    hit: 0.4,
+    die: 0.9,
+  },
+  poseDurationScale: {
+    glaive_cleave: { attack: 1.05, ultimate: 1.1 },
+    spear_thrust: { attack: 0.95, ultimate: 1.0 },
+    halberd_smash: { attack: 1.12, ultimate: 1.16 },
+    bow_quickshot: { attack: 0.9, ultimate: 0.96 },
+    bow_snipe: { attack: 1.04, ultimate: 1.08 },
+    fan_cast: { attack: 1.0, ultimate: 1.06 },
+    ribbon_dance: { attack: 1.0, ultimate: 1.1 },
+    imperial_decree: { attack: 1.02, ultimate: 1.08 },
+    twin_cross: { attack: 0.98, ultimate: 1.02 },
+    dash_sweep: { attack: 0.94, ultimate: 1.0 },
+    sword_combo: { attack: 1.0, ultimate: 1.0 },
+  },
+};
+
+/**
+ * 将战斗播放状态映射到统一 GLB 逻辑动作名（供 BattleUnitNode 与 3 试点高骨数骨架校验共用）：
+ * 优先级：死亡 > 受击顿挫 > 绝技施放 > 普攻出手 > 待机。
+ */
+export function resolveHeroLogicalAction(input: Pick<HeroPoseInput, 'alive' | 'isActing' | 'isUltimate' | 'hasHit' | 'hitAge'>): Hero3DActionName {
+  if (!input.alive) return 'die';
+  if (input.hasHit && input.hitAge >= 0 && input.hitAge < HERO_GLB_ACTION_CONTRACT.durations.hit) {
+    return 'hit';
+  }
+  if (input.isActing) return input.isUltimate ? 'ultimate' : 'attack';
+  return 'idle';
+}
+
+/**
+ * 校验某个 GLB 的已解析动作映射是否满足战斗播片最小契约。
+ */
+export function validateHeroClipContract(
+  actionClipNames: Partial<Record<Hero3DActionName, string>>,
+  clipCount: number,
+): { ready: boolean; missing: Hero3DActionName[]; usesProceduralFallback: boolean } {
+  if (clipCount <= 0) {
+    return {
+      ready: false,
+      missing: ['idle', 'attack', 'ultimate', 'hit', 'die'],
+      usesProceduralFallback: true,
+    };
+  }
+  const required: readonly Hero3DActionName[] = ['idle', 'attack', 'ultimate', 'hit', 'die'];
+  const missing = required.filter((name) => !actionClipNames[name]);
+  return {
+    ready: missing.length === 0,
+    missing,
+    usesProceduralFallback: false,
+  };
+}
+
+/** 根据目标动作节奏与原版 clip 实际时长计算安全播放倍速，避免极短/极长 clip 导致滑步。 */
+export function computeGlbActionTimeScale(
+  action: Hero3DActionName,
+  clipDurationSec: number,
+  attackPose?: AttackPoseKind,
+): number {
+  if (!Number.isFinite(clipDurationSec) || clipDurationSec <= 0.05) return 1;
+  if (action === 'idle') return 1;
+  const baseTarget = HERO_GLB_ACTION_CONTRACT.durations[action];
+  const poseScale =
+    attackPose && (action === 'attack' || action === 'ultimate')
+      ? HERO_GLB_ACTION_CONTRACT.poseDurationScale[attackPose][action]
+      : 1;
+  const target = baseTarget * poseScale;
+  const raw = clipDurationSec / Math.max(0.15, target);
+  return Math.max(0.55, Math.min(2.2, raw));
 }
 
 export interface HeroPoseInput {

@@ -1314,4 +1314,29 @@ describe('Phase 2 鉴权传输与持久化配置（真实 SQLite + HTTP + WS）'
     });
     expect(Number(seededUserCount.rows[0]?.count)).toBe(1);
   }, 30_000);
+
+  it('POST /auth/guest 支持可选自定义开局道号，纯空白回退默认名并拒绝非法输入', async () => {
+    const { app } = await openEnv();
+
+    const customRes = await call(app, 'POST', '/api/v1/auth/guest', { body: { name: '  云城少侠  ' } });
+    expect(customRes.status).toBe(201);
+    const customAuth = AuthResponseSchema.parse(customRes.body);
+    const customState = await fetchState(app, customAuth.token);
+    expect(customState.player.name).toBe('云城少侠');
+
+    const blankRes = await call(app, 'POST', '/api/v1/auth/guest', { body: { name: '   ' } });
+    expect(blankRes.status).toBe(201);
+    const blankAuth = AuthResponseSchema.parse(blankRes.body);
+    const blankState = await fetchState(app, blankAuth.token);
+    expect(blankState.player.name).toBe('新手指挥官');
+
+    const emptyRes = await call(app, 'POST', '/api/v1/auth/guest', { body: { name: '' } });
+    expect(emptyRes.status).toBe(400);
+
+    const tooLongRes = await call(app, 'POST', '/api/v1/auth/guest', { body: { name: '道'.repeat(25) } });
+    expect(tooLongRes.status).toBe(400);
+
+    const extraFieldRes = await call(app, 'POST', '/api/v1/auth/guest', { body: { extraField: 1 } });
+    expect(extraFieldRes.status).toBe(400);
+  }, 30_000);
 });
