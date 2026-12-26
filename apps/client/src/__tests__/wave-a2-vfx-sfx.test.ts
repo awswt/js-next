@@ -175,7 +175,8 @@ describe('Wave A2 Ch.80：技能级 VFX 索引与分档资产', () => {
     }
     // 至少 3/4 的压缩资产保留了 node 动画（其余为纯粒子/骨骼静态特效，原样无动画）
     expect(animated).toBeGreaterThanOrEqual(60);
-    expect(readdirSync(resolve(VFX_ASSETS_ROOT, 'skill_fx')).length).toBe(161);
+    // 每个压缩 stem 成对产出 .glb + .meta.json，外加一份 manifest.json
+    expect(readdirSync(resolve(VFX_ASSETS_ROOT, 'skill_fx')).length).toBe(manifest.entries.length * 2 + 1);
   });
 });
 
@@ -215,6 +216,39 @@ describe('Wave A2 Ch.80：dispatchSkillVfx 按 skill_animations 四槽真实派�
     for (const cue of dispatch!.cues) {
       expect(existsSync(resolve(ASSETS_ROOT, cue.asset.glbPath))).toBe(true);
     }
+  });
+
+  it('主力阵容优先批次（真机覆盖修复）：美猴王 / 张奎 / 孙坚 奥义均命中 skill_fx 压缩资产', () => {
+    // 美猴王·如意金箍棒：原版 2829 的 attack 槽 ruyijingubang_cast（仅此槽有 upgraded.glb 源；hit 槽为无 GLB 的纯粒子，按口径丢弃）
+    const wukong = dispatchSkillVfx('skill_gen_ult_3007', '如意金箍棒');
+    expect(wukong?.animationId).toBe(2829);
+    expect(wukong?.cues).toHaveLength(1);
+    expect(wukong?.cues[0]).toMatchObject({
+      role: 'attack',
+      stem: 'ruyijingubang_cast',
+      delayMs: 0,
+      asset: {
+        glbPath: 'vfx/skill_fx/ruyijingubang_cast__ruyijingubang_cast.glb',
+        metaPath: 'vfx/skill_fx/ruyijingubang_cast__ruyijingubang_cast.meta.json',
+        tier: 'skill',
+      },
+    });
+    for (const c of wukong!.cues) expect(existsSync(resolve(ASSETS_ROOT, c.asset.glbPath))).toBe(true);
+
+    // 张奎·声东击西 → 动画 2476 → fly 槽 sheng_dong
+    const zhangkui = dispatchSkillVfx('skill_gen_ult_57', '声东击西');
+    expect(zhangkui?.animationId).toBe(2476);
+    expect(zhangkui?.cues.map((c) => [c.role, c.stem, c.asset.tier])).toEqual([['fly', 'sheng_dong', 'skill']]);
+    expect(existsSync(resolve(ASSETS_ROOT, zhangkui!.cues[0]!.asset.glbPath))).toBe(true);
+
+    // 孙坚·猛虎下山 → 动画 2210 → fly 槽 menghuxiashan_hit1
+    const sunjian = dispatchSkillVfx('skill_gen_ult_157', '猛虎下山');
+    expect(sunjian?.animationId).toBe(2210);
+    expect(sunjian?.cues.map((c) => [c.role, c.stem, c.asset.tier])).toEqual([['fly', 'menghuxiashan_hit1', 'skill']]);
+    expect(existsSync(resolve(ASSETS_ROOT, sunjian!.cues[0]!.asset.glbPath))).toBe(true);
+
+    // 按中文技能名与按 skillId 等价（引擎 action 只传其一也能命中）
+    expect(dispatchSkillVfx(null, '声东击西')).toEqual(zhangkui);
   });
 
   it('核心档（core）调度：skill_gen_ult_2 → 动画 2453 → qiankunquan_do（upgraded_pro 既有 34 套）', () => {

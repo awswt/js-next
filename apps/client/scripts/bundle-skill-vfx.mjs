@@ -18,6 +18,9 @@
  *   - apps/client/public/assets/vfx/skill_fx/manifest.json
  *
  * 预算默认：最多 40 个 stem、新增文件总量 ≤ 9 MB（glb + meta + 新增粒子贴图），超出即停止挑选。
+ * 主力阵容优先：`scripts/skill-vfx-hero-priority.json` 列出的 heroId 的 ULTIMATE 技能所引用、且有 upgraded.glb 源的
+ *   stem 排在候选队首（真机实测发现热度排序会让当前上阵武将的奥义特效落选，如美猴王「如意金箍棒」）；
+ *   当前批次命令：`node scripts/bundle-skill-vfx.mjs --max-files=84 --budget-mb=10`。
  * 用法：node scripts/bundle-skill-vfx.mjs [--max-files=40] [--budget-mb=9] [--texture-size=256] [--force] [--dry-run]
  */
 import { createHash } from 'node:crypto';
@@ -152,12 +155,47 @@ if (existsSync(upgradedProDir)) {
   }
 }
 
-const candidates = [...refCount.entries()]
+// 2.5 主力阵容终极技能优先（数据驱动：heroes.json → skills.json(ULTIMATE) → 原版 skills → skill_animations 四槽）
+const PRIORITY_PATH = resolve(__dirname, 'skill-vfx-hero-priority.json');
+const heroPriorityStems = new Set();
+if (existsSync(PRIORITY_PATH)) {
+  const priority = readJson(PRIORITY_PATH);
+  const rosterHeroIds = Array.isArray(priority.rosterHeroIds) ? priority.rosterHeroIds : [];
+  const modernById = new Map(modernSkills.map((r) => [r.id, r]));
+  const heroesById = new Map(readJson(resolve(seedDir, 'heroes.json')).map((h) => [h.id, h]));
+  for (const heroId of rosterHeroIds) {
+    const hero = heroesById.get(heroId);
+    if (!hero) continue;
+    for (const skillId of hero.skillIds ?? []) {
+      const modern = modernById.get(skillId);
+      if (!modern || modern.type !== 'ULTIMATE') continue;
+      let orig = null;
+      const m = /^skill_(\d+)$/.exec(modern.id);
+      if (m) orig = origSkillsById.get(Number(m[1])) ?? null;
+      if (!orig && typeof modern.name === 'string' && modern.name) orig = origByName.get(modern.name) ?? null;
+      if (!orig) continue;
+      const anim = animById.get(orig.idskill_animation);
+      if (!anim) continue;
+      for (const col of EFFECT_COLS) {
+        const stem = effectById.get(anim[col])?.name;
+        if (typeof stem === 'string' && stem && stem !== '-' && upgraded.has(stem)) heroPriorityStems.add(stem);
+      }
+    }
+  }
+}
+const priorityCandidates = [...heroPriorityStems]
+  .filter((stem) => !coreBundledStems.has(stem))
+  .map((stem) => [stem, refCount.get(stem) ?? 0])
+  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+const prioritySet = new Set(priorityCandidates.map(([stem]) => stem));
+const rankedCandidates = [...refCount.entries()]
   .filter(([stem, refs]) => refs >= 2 && !coreBundledStems.has(stem) && upgraded.has(stem))
-  .sort((a, b) => b[1] - a[1] || upgraded.get(a[0]).glbBytes - upgraded.get(b[0]).glbBytes || a[0].localeCompare(b[0]));
+  .sort((a, b) => b[1] - a[1] || upgraded.get(a[0]).glbBytes - upgraded.get(b[0]).glbBytes || a[0].localeCompare(b[0]))
+  .filter(([stem]) => !prioritySet.has(stem));
+const candidates = [...priorityCandidates, ...rankedCandidates];
 
 console.log(
-  `[bundle-skill-vfx] upgraded stems=${upgraded.size} | ranked candidates=${candidates.length} | ` +
+  `[bundle-skill-vfx] upgraded stems=${upgraded.size} | hero-priority=${priorityCandidates.length} | ranked candidates=${rankedCandidates.length} | ` +
     `budget=${(BUDGET_BYTES / 1048576).toFixed(1)}MB | maxFiles=${MAX_FILES} | textureSize=${TEXTURE_SIZE} | dryRun=${DRY_RUN}`,
 );
 
