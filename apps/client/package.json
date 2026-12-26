@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "assets:heroes": "node scripts/build-hero-glb.mjs",
+    "assets:validate-voice": "node scripts/validate-voice-manifest.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",

@@ -23,8 +23,11 @@ import {
   SFX_CATALOG,
   SFX_GAIN,
   STINGER_CATALOG,
+  VOICE_BUS_RESERVATION,
+  VOICE_CUE_CATALOG,
   legacyBattleSfxPath,
   legacySfxSourceFromCueName,
+  resolveVoiceCueAsset,
   type BattleBgmLayer,
   type BgmTrack,
   type ClassicBgmTrack,
@@ -32,6 +35,7 @@ import {
   type SfxCueName,
   type SfxName,
   type StingerTrack,
+  type VoiceCueCatalog,
   type VoiceLineCue,
 } from './cues';
 
@@ -66,18 +70,38 @@ export interface PlaySfxOptions {
   playbackRate?: number;
 }
 
-class AudioManager {
+export interface AudioManagerOptions {
+  readonly voiceCatalog?: VoiceCueCatalog;
+  readonly createVoiceHowl?: (options: ConstructorParameters<typeof Howl>[0]) => Howl;
+}
+
+interface ActiveVoicePlayback {
+  readonly cueId: string;
+  readonly howl: Howl;
+  readonly soundId: number;
+  readonly volumeScale: number;
+  pausedByVisibility: boolean;
+}
+
+export class AudioManager {
   private settings: AudioSettings = loadAudioSettings();
+  private readonly voiceCatalog: VoiceCueCatalog;
+  private readonly createVoiceHowl?: (
+    options: ConstructorParameters<typeof Howl>[0],
+  ) => Howl;
   private readonly listeners = new Set<() => void>();
   private readonly sfxHowls = new Map<SfxCueName, Howl>();
   private readonly bgmHowls = new Map<BgmTrack, Howl>();
   private readonly stingerHowls = new Map<StingerTrack, Howl>();
-  /** Ch.78 角色语音（VO）音轨总线预留：独立 howl 缓存，后续语音资源直接复用。 */
   private readonly voiceHowls = new Map<string, Howl>();
+  private readonly unavailableVoiceCueIds = new Set<string>();
+  private readonly activeVoices: ActiveVoicePlayback[] = [];
+  private readonly voiceTimers = new Set<number>();
+  private readonly duckSources = new Set<string>();
+  private readonly duckTimers = new Map<string, number>();
   private classicBgmHowl: Howl | null = null;
   private classicBgmTrack: ClassicBgmTrack | null = null;
   private readonly scheduledTimers = new Set<number>();
-  private duckReleaseTimer: number | null = null;
   private installed = false;
   private unlocked = false;
   private desiredTrack: BgmTrack | null = null;
@@ -87,6 +111,11 @@ class AudioManager {
   private battleLayer: BattleBgmLayer = 'base';
   private bgmDucked = false;
   private snapshot: AudioSnapshot = this.makeSnapshot();
+
+  constructor(options: AudioManagerOptions = {}) {
+    this.voiceCatalog = options.voiceCatalog ?? VOICE_CUE_CATALOG;
+    this.createVoiceHowl = options.createVoiceHowl;
+  }
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -187,7 +216,9 @@ class AudioManager {
             // ignore
           }
         }
+        this.pauseVoicesForVisibility();
       } else if (this.unlocked && !this.settings.muted) {
+        this.resumeVoicesForVisibility();
         if (this.currentTrack) {
           const howl = this.bgmHowls.get(this.currentTrack);
           if (howl && !howl.playing()) {
@@ -311,23 +342,95 @@ class AudioManager {
     }
   }
 
-  /** Ch.78 VO 总线：按路径懒加载语音 howl（预留接口，当前无语音资源调用时零请求）。 */
-  private ensureVoiceHowl(assetPath: string): Howl | null {
+  /** Ch.78 VO：只接受注册表中的 cueId，运行时再校验资源路径；不存在时零 Howl 创建。 */
+  private ensureVoiceHowl(cueId: string): Howl | null {
     if (typeof window === 'undefined') return null;
-    const cached = this.voiceHowls.get(assetPath);
+    if (this.unavailableVoiceCueIds.has(cueId)) return null;
+    const asset = resolveVoiceCueAsset(cueId, this.voiceCatalog);
+    if (!asset) {
+      this.unavailableVoiceCueIds.add(cueId);
+      return null;
+    }
+    const cached = this.voiceHowls.get(cueId);
     if (cached) return cached;
     try {
-      const howl = new Howl({
-        src: [resolveAssetUrl(assetPath)],
+      const howlOptions: ConstructorParameters<typeof Howl>[0] = {
+        src: [resolveAssetUrl(asset.assetPath)],
         format: ['mp3'],
         preload: true,
-        pool: 2,
+        pool: VOICE_BUS_RESERVATION.maxConcurrent,
         volume: this.settings.battleSfxVolume,
-      });
-      this.voiceHowls.set(assetPath, howl);
+        onend: (soundId: number) => this.finishVoicePlayback(howl, soundId),
+        onstop: (soundId: number) => this.finishVoicePlayback(howl, soundId),
+        onloaderror: () => this.discardUnavailableVoice(cueId, howl),
+        onplayerror: () => this.discardUnavailableVoice(cueId, howl),
+      };
+      const howl = this.createVoiceHowl
+        ? this.createVoiceHowl(howlOptions)
+        : new Howl(howlOptions);
+      this.voiceHowls.set(cueId, howl);
       return howl;
     } catch {
+      this.unavailableVoiceCueIds.add(cueId);
       return null;
+    }
+  }
+
+  private voiceVolumeFor(volumeScale: number): number {
+    return Math.min(1, Math.max(0, this.settings.battleSfxVolume * volumeScale));
+  }
+
+  private finishVoicePlayback(howl: Howl, soundId: number): void {
+    const index = this.activeVoices.findIndex(
+      (entry) => entry.howl === howl && entry.soundId === soundId,
+    );
+    if (index < 0) return;
+    this.activeVoices.splice(index, 1);
+    if (this.activeVoices.length === 0) this.releaseBgmDuck('voice');
+  }
+
+  private discardUnavailableVoice(cueId: string, howl: Howl): void {
+    this.unavailableVoiceCueIds.add(cueId);
+    if (this.voiceHowls.get(cueId) === howl) this.voiceHowls.delete(cueId);
+    for (let index = this.activeVoices.length - 1; index >= 0; index -= 1) {
+      const entry = this.activeVoices[index];
+      if (entry?.howl !== howl) continue;
+      this.activeVoices.splice(index, 1);
+      try {
+        howl.stop(entry.soundId);
+      } catch {
+        // 失败音源直接淘汰，避免重复 404/解码失败。
+      }
+    }
+    try {
+      howl.unload();
+    } catch {
+      // ignore
+    }
+    if (this.activeVoices.length === 0) this.releaseBgmDuck('voice');
+  }
+
+  private pauseVoicesForVisibility(): void {
+    for (const entry of this.activeVoices) {
+      try {
+        if (!entry.howl.playing(entry.soundId)) continue;
+        entry.pausedByVisibility = true;
+        entry.howl.pause(entry.soundId);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private resumeVoicesForVisibility(): void {
+    for (const entry of this.activeVoices) {
+      if (!entry.pausedByVisibility) continue;
+      try {
+        entry.howl.play(entry.soundId);
+        entry.pausedByVisibility = false;
+      } catch {
+        entry.pausedByVisibility = false;
+      }
     }
   }
 
@@ -413,43 +516,63 @@ class AudioManager {
 
   /** Cut-in / 绝技演出时将 BGM 组压低 -6 dB（80ms 压低 / 250ms 恢复）。 */
   duckBgm(holdMs?: number): void {
-    if (this.duckReleaseTimer !== null && typeof window !== 'undefined') {
-      window.clearTimeout(this.duckReleaseTimer);
-      this.duckReleaseTimer = null;
-    }
-    this.bgmDucked = true;
-    this.fadeActiveBgmTo(this.effectiveBgmVolume(), CUTIN_DUCK_ATTACK_MS);
-    this.emit();
-    if (typeof holdMs === 'number' && holdMs > 0 && typeof window !== 'undefined') {
-      this.duckReleaseTimer = window.setTimeout(() => {
-        this.duckReleaseTimer = null;
-        this.unduckBgm();
-      }, holdMs);
-    }
+    this.holdBgmDuck('cutin', holdMs);
   }
 
   /** 恢复被 Cut-in 压低的 BGM 音量（250ms 淡回）。 */
   unduckBgm(): void {
-    if (this.duckReleaseTimer !== null && typeof window !== 'undefined') {
-      window.clearTimeout(this.duckReleaseTimer);
-      this.duckReleaseTimer = null;
+    this.releaseBgmDuck('cutin');
+  }
+
+  private holdBgmDuck(source: string, holdMs?: number): void {
+    this.clearBgmDuckTimer(source);
+    this.duckSources.add(source);
+    this.syncBgmDuckState();
+    if (typeof holdMs === 'number' && holdMs > 0 && typeof window !== 'undefined') {
+      const timer = window.setTimeout(() => {
+        this.duckTimers.delete(source);
+        this.releaseBgmDuck(source);
+      }, holdMs);
+      this.duckTimers.set(source, timer);
     }
-    if (!this.bgmDucked) return;
-    this.bgmDucked = false;
-    this.fadeActiveBgmTo(this.effectiveBgmVolume(), CUTIN_DUCK_RELEASE_MS);
+  }
+
+  private clearBgmDuckTimer(source: string): void {
+    const timer = this.duckTimers.get(source);
+    if (timer !== undefined && typeof window !== 'undefined') window.clearTimeout(timer);
+    this.duckTimers.delete(source);
+  }
+
+  private releaseBgmDuck(source: string): void {
+    this.clearBgmDuckTimer(source);
+    if (!this.duckSources.delete(source)) {
+      if (!this.bgmDucked && this.duckSources.size === 0) this.syncBgmDuckState();
+      return;
+    }
+    this.syncBgmDuckState();
+  }
+
+  private syncBgmDuckState(): void {
+    const next = this.duckSources.size > 0;
+    if (next === this.bgmDucked) return;
+    this.bgmDucked = next;
+    this.fadeActiveBgmTo(
+      this.effectiveBgmVolume(),
+      next ? CUTIN_DUCK_ATTACK_MS : CUTIN_DUCK_RELEASE_MS,
+    );
     this.emit();
   }
 
   /** 触发绝技 Cut-in 音效并自动对 BGM 做 -6 dB duck。 */
   playCutIn(holdMs = 900): void {
-    this.duckBgm(holdMs);
+    this.holdBgmDuck('cutin', holdMs);
     this.playSfx('battle.cutin.in');
   }
 
   /** 播放胜负 Stinger（非循环），播放期间短暂压低当前 BGM。 */
   playStinger(stinger: StingerTrack): void {
     if (this.settings.muted || this.settings.bgmVolume <= 0) return;
-    this.duckBgm(2800);
+    this.holdBgmDuck('stinger', 2800);
     const howl = this.ensureStingerHowl(stinger);
     if (!howl) return;
     try {
@@ -610,7 +733,6 @@ class AudioManager {
     }
     this.stopBattleOverlays(240);
     this.battleLayer = 'base';
-    this.bgmDucked = false;
     if (!this.unlocked) {
       this.classicBgmTrack = track;
       this.emit();
@@ -714,33 +836,73 @@ class AudioManager {
     this.emit();
   }
 
-  /**
-   * Ch.78 VO 总线预留：按 `VoiceLineCue` 投递角色语音（延迟与音量同 playSfxPlan 语义）。
-   * 当前无语音资源，不影响既有战斗 SKU 与快照字段。
-   */
+  /** Ch.78 VO：按注册 cueId 播放，最多两条并发；缺失/失败资源会本会话内熔断。 */
   playVoice(cue: VoiceLineCue): void {
-    const assetPath = (cue.assetPath ?? '').trim();
-    if (!assetPath || typeof window === 'undefined') return;
+    const cueId = (cue.cueId ?? '').trim();
+    if (!cueId || typeof window === 'undefined') return;
     if (this.settings.muted || this.settings.battleSfxVolume <= 0) return;
-    const volumeScale = cue.volumeScale ?? 1;
-    const delayMs = cue.delayMs ?? 0;
+    const delayMs = Math.max(0, cue.delayMs ?? 0);
     if (delayMs > 0) {
       const timer = window.setTimeout(() => {
         this.scheduledTimers.delete(timer);
+        this.voiceTimers.delete(timer);
         this.playVoice({ ...cue, delayMs: 0 });
       }, delayMs);
       this.scheduledTimers.add(timer);
+      this.voiceTimers.add(timer);
       return;
     }
+    if (this.activeVoices.length >= VOICE_BUS_RESERVATION.maxConcurrent) return;
+    const asset = resolveVoiceCueAsset(cueId, this.voiceCatalog);
+    if (!asset || this.unavailableVoiceCueIds.has(cueId)) return;
     if (!this.unlocked) this.markUnlockedAndSync();
-    const howl = this.ensureVoiceHowl(assetPath);
+    const howl = this.ensureVoiceHowl(cueId);
     if (!howl) return;
+    const cueGain = asset.gainDb === undefined ? 1 : Math.pow(10, asset.gainDb / 20);
+    const volumeScale = Math.min(1, Math.max(0, (cue.volumeScale ?? 1) * cueGain));
     try {
-      const id = howl.play();
-      howl.volume(Math.min(1, Math.max(0, this.settings.battleSfxVolume * volumeScale)), id);
+      const soundId = howl.play();
+      if (!Number.isFinite(soundId)) return;
+      if (this.unavailableVoiceCueIds.has(cueId) || this.voiceHowls.get(cueId) !== howl) return;
+      this.activeVoices.push({
+        cueId,
+        howl,
+        soundId,
+        volumeScale,
+        pausedByVisibility: false,
+      });
+      howl.volume(this.voiceVolumeFor(volumeScale), soundId);
+      this.holdBgmDuck('voice');
     } catch {
-      // 静默容错
+      this.discardUnavailableVoice(cueId, howl);
     }
+  }
+
+  playVoicePlan(plan: readonly VoiceLineCue[], speed = 1): void {
+    const divisor = speed > 0 ? speed : 1;
+    for (const cue of plan) {
+      this.playVoice({
+        ...cue,
+        delayMs: Math.round((cue.delayMs ?? 0) / divisor),
+      });
+    }
+  }
+
+  stopVoice(): void {
+    for (const timer of this.voiceTimers) {
+      if (typeof window !== 'undefined') window.clearTimeout(timer);
+      this.scheduledTimers.delete(timer);
+    }
+    this.voiceTimers.clear();
+    const entries = this.activeVoices.splice(0);
+    for (const entry of entries) {
+      try {
+        entry.howl.stop(entry.soundId);
+      } catch {
+        // ignore
+      }
+    }
+    this.releaseBgmDuck('voice');
   }
 
   private applyVolumes(): void {
@@ -770,8 +932,12 @@ class AudioManager {
     for (const [name, howl] of this.sfxHowls.entries()) {
       howl.volume(this.sfxGainFor(name) * this.channelVolumeFor(name));
     }
-    for (const howl of this.voiceHowls.values()) {
-      howl.volume(this.settings.battleSfxVolume);
+    for (const entry of this.activeVoices) {
+      try {
+        entry.howl.volume(this.voiceVolumeFor(entry.volumeScale), entry.soundId);
+      } catch {
+        // ignore
+      }
     }
   }
 
@@ -825,10 +991,11 @@ class AudioManager {
   }
 
   dispose(): void {
-    if (this.duckReleaseTimer !== null && typeof window !== 'undefined') {
-      window.clearTimeout(this.duckReleaseTimer);
-      this.duckReleaseTimer = null;
+    this.stopVoice();
+    for (const source of [...this.duckTimers.keys()]) {
+      this.clearBgmDuckTimer(source);
     }
+    this.duckSources.clear();
     for (const timer of this.scheduledTimers) {
       if (typeof window !== 'undefined') window.clearTimeout(timer);
     }
@@ -873,6 +1040,7 @@ class AudioManager {
     this.stingerHowls.clear();
     this.sfxHowls.clear();
     this.voiceHowls.clear();
+    this.unavailableVoiceCueIds.clear();
     this.classicBgmTrack = null;
     this.desiredTrack = null;
     this.currentTrack = null;

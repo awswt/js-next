@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BattleReport } from '@js/shared';
+import { audioManager } from '../audio/AudioManager';
 import {
   BATTLE_SPEED_STORAGE_KEY,
   loadPreferredBattleSpeed,
@@ -37,6 +38,29 @@ const MOCK_REPORT = {
   ],
 } as unknown as BattleReport;
 
+const ACTION_REPORT = {
+  ...MOCK_REPORT,
+  rounds: [
+    {
+      round: 1,
+      actions: [
+        {
+          actorId: 'p1',
+          actorSide: 'PLAYER',
+          actorSlot: 0,
+          actionType: 'NORMAL_ATTACK',
+          skillId: null,
+          skillName: null,
+          targetIds: ['e1'],
+          events: [],
+          actorHpAfter: 1000,
+          actorRageAfter: 50,
+        },
+      ],
+    },
+  ],
+} as unknown as BattleReport;
+
 function createMemoryStorage(): Storage {
   const map = new Map<string, string>();
   return {
@@ -59,7 +83,11 @@ describe('战斗倍速记忆与 MVP 结算评选', () => {
   beforeEach(() => {
     const storage = createMemoryStorage();
     Object.defineProperty(globalThis, 'window', {
-      value: { localStorage: storage },
+      value: {
+        localStorage: storage,
+        setTimeout: () => 0,
+        clearTimeout: () => undefined,
+      },
       configurable: true,
       writable: true,
     });
@@ -90,5 +118,16 @@ describe('战斗倍速记忆与 MVP 结算评选', () => {
     expect(mvp).not.toBeNull();
     expect(mvp?.unit.id).toBe('p1');
     expect(mvp?.damageSharePct).toBe(75);
+  });
+
+  it('战斗帧独立触发 VO 计划，即使生产语音注册表为空也不走 SFX 早退分支', () => {
+    const spy = vi.spyOn(audioManager, 'playVoicePlan');
+    useBattleStore.setState({ report: null, director: null, preferredSpeed: 1 });
+    useBattleStore.getState().start(ACTION_REPORT);
+    useBattleStore.getState().tick();
+    useBattleStore.getState().tick();
+    expect(spy).toHaveBeenCalledWith([], 1);
+    spy.mockRestore();
+    useBattleStore.getState().clear();
   });
 });

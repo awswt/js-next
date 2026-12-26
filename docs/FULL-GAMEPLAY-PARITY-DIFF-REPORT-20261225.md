@@ -95,7 +95,7 @@
   - **65 战力拆解与对比终校**：在所有养成/拼图/军团科技/称号加成全部入池后，统一对齐 WP15 战力拆解与实战总战力。
 - **67 / 68 / 69 / 74 / 78 任务、称号、外围体验与角色 VO**：
   - 补全日常与主线任务全系统真实埋点（67，从 12/63 拉齐）；成就称号接入真实条件、有效期与战力加成（68）。
-  - ~~统一邮件/聊天时区显示（69）；还原创角起名并移除 `SoonModal.tsx` 占位路由（74）~~（**69 与 74 占位弹窗下线/游客自定义道号已完成 · Wave D `main a7d9abb`，原版创角选将流程与防沉迷 M0 待后续**）；落地角色 VO 音轨通道与核心武将语音（78）。
+  - ~~统一邮件/聊天时区显示（69）；还原创角起名并移除 `SoonModal.tsx` 占位路由（74）~~（**69 与 74 占位弹窗下线/游客自定义道号已完成 · Wave D `main a7d9abb`，原版创角选将流程与防沉迷 M0 待后续**）；角色 VO 注册式音轨通道已落地（78，**通道就绪但原版包体无任何 VO 素材，核心武将语音需外部录制后挂接**）。
 
 ### 阶段 5（Wave R5 · 新玩家商城补齐、性能 QA 门禁与 v1.0.0-ts 发版）
 - **附录 B 新玩家商城 10 项遗漏补齐（9/10 已通过 Wave D `main a7d9abb` 补齐入口与热控，剩余第 3 项 RMB 直购礼包配置框架）**：
@@ -509,8 +509,8 @@
   - 证据：`services/backup.ts:28-38, 227-233`, `tools/p9_5_original_parity_audit.py:922`
 
 ### 78. 角色动作语音（VO）
-- **S0 · 语音 VO 为 0%**：0 个语音文件、无 voice 音轨通道，395 武将仅映射 8 普攻 + 10 爆发通用音效与 `pitchScale`。
-  - 证据：`public/assets/audio/`, `AudioManager.ts:37`, `audio-settings.ts:10-19`, `hero-audio-profiles.ts:1-93`
+- **【部分完成 · Wave R4】S0 · VO 音轨通道就绪，原版语音素材为 0**：已落地显式注册表 `voice-cues.json`（当前 0 条 cue / 0 条绑定）、清单校验脚本、ID 解析与 `AudioManager` 真实 VO 通道（并发上限 2、失败熔断/缓存淘汰、倍速延迟、独立音量、切后台暂停、BGM 引用计数闪避），战斗帧独立触发 VO 计划；**核查原版 C# 与 APK：无语音系统/语音表，93 个音频片段全部为战斗/UI 音效与 BGM，不存在可还原的武将语音**，因此核心武将语音需外部录音并以清单绑定后接入，当前不声称语音内容完成，395 武将仍使用既有 SFX。
+  - 证据：`apps/client/src/audio/voice-cues.json`, `apps/client/scripts/validate-voice-manifest.mjs`, `apps/client/src/audio/cues.ts`, `apps/client/src/audio/AudioManager.ts`, `apps/client/src/stores/battle-store.ts`, `raw_assets/original_motion_fx/export_summary.json`
 
 ### 79. 战斗音效（SFX）与原版 BGM
 - **【已完成 · Wave A2 `main cdbd919`】S0 · 原版战斗音效与经典 BGM 接入**：已完成 `skill-sfx-index.generated.json`（命中 1332 技能 / 62 个原版短名落盘）、`cues.ts` `legacy.*` 叠加与 `AudioControls.tsx` 怀旧配乐切换，MuMu 12 真机验证通过。

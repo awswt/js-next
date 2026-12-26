@@ -7,7 +7,7 @@
 import { create } from 'zustand';
 import type { BattleReport } from '@js/shared';
 import { audioManager } from '../audio/AudioManager';
-import { soundForFrame, soundPlanForHeroAction } from '../audio/cues';
+import { soundForFrame, soundPlanForHeroAction, voiceCuesForHeroAction } from '../audio/cues';
 import {
   advance,
   createDirector,
@@ -87,6 +87,7 @@ export const useBattleStore = create<BattleStoreState>()((set, get) => ({
 
   start: (report, options = {}) => {
     const resolvedSpeed = options.speed ?? get().preferredSpeed;
+    audioManager.stopVoice();
     set({
       report,
       director: createDirector(report, { ...options, speed: resolvedSpeed }),
@@ -104,6 +105,8 @@ export const useBattleStore = create<BattleStoreState>()((set, get) => ({
       if (nextFrame.action) {
         const tplId = templateByUnitId[nextFrame.action.actorId] ?? 'hero_main';
         const plan = soundPlanForHeroAction(nextFrame.action, tplId);
+        const voicePlan = voiceCuesForHeroAction(nextFrame.action, tplId);
+        audioManager.playVoicePlan(voicePlan, next.speed);
         if (plan.length > 0) {
           audioManager.playSfxPlan(plan, next.speed);
           return;
@@ -149,12 +152,14 @@ export const useBattleStore = create<BattleStoreState>()((set, get) => ({
   skip: () => {
     const { director } = get();
     if (!director) return;
+    audioManager.stopVoice();
     set({ director: skipToEnd(director) });
   },
 
   restart: () => {
     const { director } = get();
     if (!director) return;
+    audioManager.stopVoice();
     set({ director: restart(director) });
   },
 
@@ -165,7 +170,10 @@ export const useBattleStore = create<BattleStoreState>()((set, get) => ({
     if (next !== director) set({ director: next });
   },
 
-  clear: () => set({ report: null, director: null }),
+  clear: () => {
+    audioManager.stopVoice();
+    set({ report: null, director: null });
+  },
 }));
 
 /** 当前帧（无回放时返回 null）。 */

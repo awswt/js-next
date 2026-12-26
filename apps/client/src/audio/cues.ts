@@ -5,6 +5,7 @@
 import type { TurnActionFrame } from '@js/shared';
 import type { DirectorFrame } from '../scenes/battle/battle-director';
 import SKILL_SFX_INDEX_JSON from './skill-sfx-index.generated.json';
+import VOICE_CUES_JSON from './voice-cues.json';
 import {
   HERO_AUDIO_PROFILES,
   HERO_AUDIO_PROFILE_COUNT,
@@ -52,21 +53,92 @@ export const CLASSIC_BGM_CATALOG = {
 export type ClassicBgmTrack = keyof typeof CLASSIC_BGM_CATALOG;
 
 /**
- * Ch.78 角色语音（VO）音轨总线预留：
- * 后续语音资源（`public/assets/audio/voice_v2/**`）只需按 `VoiceLineCue.assetPath` 投递，
- * `AudioManager.playVoice` 走独立 howl 池与总音量（暂复用 battleSfxVolume，待 Ch.78 接入独立滑杆）。
+ * Ch.78 角色语音（VO）音轨总线：
+ * 语音资源与动作绑定由 `voice-cues.json` 显式登记，业务只投递 cueId。
+ * 当前原版 APK 不含语音文件，生产注册表为空；音频通道与缺失容错已就绪。
  */
 export interface VoiceLineCue {
-  /** 相对 `public/assets` 的语音资源路径（例如 `p7/audio/voice_line.mp3`） */
-  readonly assetPath: string;
+  readonly cueId: string;
   readonly delayMs?: number;
   readonly volumeScale?: number;
+}
+export interface VoiceCueAsset {
+  readonly cueId: string;
+  readonly assetPath: string;
+  readonly format: 'mp3';
+  readonly gainDb?: number;
+}
+export type VoiceBindingActionType =
+  | 'NORMAL_ATTACK'
+  | 'ULTIMATE_SKILL'
+  | 'STUN_SKIP'
+  | 'DEFEATED_BY_DOT';
+export interface VoiceCueBinding {
+  readonly heroId: string;
+  readonly actionType: VoiceBindingActionType;
+  readonly skillId?: string;
+  readonly cueId: string;
+  readonly delayMs?: number;
+  readonly volumeScale?: number;
+}
+export interface VoiceCueCatalog {
+  readonly schemaVersion: number;
+  readonly cues: readonly VoiceCueAsset[];
+  readonly bindings: readonly VoiceCueBinding[];
 }
 export const VOICE_BUS_RESERVATION = {
   bus: 'voice',
   channel: 'battle',
   maxConcurrent: 2,
 } as const;
+export const VOICE_ASSET_PREFIX = 'audio/voice_v2/';
+export const VOICE_CUE_CATALOG: VoiceCueCatalog = VOICE_CUES_JSON;
+
+export function isSafeVoiceAssetPath(assetPath: string): boolean {
+  if (!assetPath.startsWith(VOICE_ASSET_PREFIX) || !assetPath.endsWith('.mp3')) return false;
+  if (assetPath.includes('\\') || assetPath.includes('..')) return false;
+  return /^audio\/voice_v2\/[a-z0-9][a-z0-9/_-]*\.mp3$/.test(assetPath);
+}
+
+export function voiceCueCatalogIndex(
+  catalog: VoiceCueCatalog = VOICE_CUE_CATALOG,
+): ReadonlyMap<string, VoiceCueAsset> {
+  const index = new Map<string, VoiceCueAsset>();
+  for (const cue of catalog.cues) {
+    if (!cue.cueId || index.has(cue.cueId) || !isSafeVoiceAssetPath(cue.assetPath)) continue;
+    index.set(cue.cueId, cue);
+  }
+  return index;
+}
+
+export function resolveVoiceCueAsset(
+  cueId: string,
+  catalog: VoiceCueCatalog = VOICE_CUE_CATALOG,
+): VoiceCueAsset | null {
+  if (!cueId) return null;
+  return voiceCueCatalogIndex(catalog).get(cueId) ?? null;
+}
+
+export function voiceCuesForHeroAction(
+  action: TurnActionFrame | null | undefined,
+  templateId: string,
+  catalog: VoiceCueCatalog = VOICE_CUE_CATALOG,
+): VoiceLineCue[] {
+  if (!action || !templateId) return [];
+  return catalog.bindings
+    .filter(
+      (binding) =>
+        (binding.heroId === templateId || binding.heroId === '*') &&
+        binding.actionType === action.actionType &&
+        (!binding.skillId || binding.skillId === action.skillId) &&
+        resolveVoiceCueAsset(binding.cueId, catalog) !== null,
+    )
+    .map((binding) => ({
+      cueId: binding.cueId,
+      ...(binding.delayMs === undefined ? {} : { delayMs: binding.delayMs }),
+      ...(binding.volumeScale === undefined ? {} : { volumeScale: binding.volumeScale }),
+    }));
+}
 
 export const BATTLE_BGM_LAYERS: Readonly<Record<BattleBgmLayer, BgmTrack>> = {
   base: 'battle',

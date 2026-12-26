@@ -513,11 +513,11 @@ describe('Wave A2 Ch.79：原版 skill_sounds / 88 战斗 SFX / 经典 BGM / VO 
       expect(audioManager.getSnapshot().bgmTrack).toBe('battle');
       expect(audioManager.getSnapshot().classicBgmTrack).toBeNull();
 
-      expect(() => audioManager.playVoice({ assetPath: '' })).not.toThrow();
-      expect(() => audioManager.playVoice({ assetPath: '   ', delayMs: 10 })).not.toThrow();
+      expect(() => audioManager.playVoice({ cueId: '' })).not.toThrow();
+      expect(() => audioManager.playVoice({ cueId: '   ', delayMs: 10 })).not.toThrow();
       expect(() => audioManager.stopClassicBgm()).not.toThrow();
       expect(audioManager.getSnapshot().classicBgmTrack).toBeNull();
-      expect(() => audioManager.playVoice({ assetPath: '' })).not.toThrow();
+      expect(() => audioManager.playVoice({ cueId: '' })).not.toThrow();
       expect(legacySfxSourceFromCueName('legacy.')).toBeNull();
       expect(legacySfxSourceFromCueName('legacy.../../evil')).toBeNull();
       expect(legacySfxSourceFromCueName('battle.hit')).toBeNull();
