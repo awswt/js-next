@@ -28,6 +28,7 @@ import {
   resolveFlowerGift,
   resolveFriendChestProgress,
   resolveFriendLotteryProgress,
+  resolveGoldConsumeLotteryProgress,
   resolveOnlineLotteryTemplates,
   resolveRankingScore,
   resolveRegisterWindow,
@@ -175,6 +176,78 @@ describe('WP14B 好友送花、抽奖与聊天纯规则', () => {
     const itemAtEnd = pickFriendLotteryItem(tables.friend_lottery_items, 1, 0.999999);
     expect(itemAtStart?.id).not.toBe(itemAtEnd?.id);
     expect(pickByChance(tables.weekend_lotterys, 0.2)?.id).toBeGreaterThan(0);
+  });
+
+  it('金币抽奖按累计元宝消费里程碑计算可抽次数与下一档进度', () => {
+    expect(resolveGoldConsumeLotteryProgress(0)).toEqual({
+      earned: 0,
+      currentThreshold: 0,
+      nextThreshold: 50,
+      progressInTier: 0,
+      remainingToNext: 50,
+    });
+    expect(resolveGoldConsumeLotteryProgress(49)).toMatchObject({
+      earned: 0,
+      nextThreshold: 50,
+      remainingToNext: 1,
+    });
+    expect(resolveGoldConsumeLotteryProgress(50)).toEqual({
+      earned: 1,
+      currentThreshold: 50,
+      nextThreshold: 125,
+      progressInTier: 0,
+      remainingToNext: 75,
+    });
+    expect(resolveGoldConsumeLotteryProgress(124)).toMatchObject({
+      earned: 1,
+      nextThreshold: 125,
+      remainingToNext: 1,
+    });
+    expect(resolveGoldConsumeLotteryProgress(125)).toMatchObject({
+      earned: 2,
+      currentThreshold: 125,
+      nextThreshold: 225,
+      remainingToNext: 100,
+    });
+    expect(resolveGoldConsumeLotteryProgress(224).earned).toBe(2);
+    expect(resolveGoldConsumeLotteryProgress(225)).toMatchObject({
+      earned: 3,
+      currentThreshold: 225,
+      nextThreshold: 375,
+      remainingToNext: 150,
+    });
+    expect(resolveGoldConsumeLotteryProgress(374).earned).toBe(3);
+    expect(resolveGoldConsumeLotteryProgress(375)).toEqual({
+      earned: 4,
+      currentThreshold: 375,
+      nextThreshold: 575,
+      progressInTier: 0,
+      remainingToNext: 200,
+    });
+    expect(resolveGoldConsumeLotteryProgress(574)).toMatchObject({
+      earned: 4,
+      nextThreshold: 575,
+      remainingToNext: 1,
+    });
+    expect(resolveGoldConsumeLotteryProgress(575)).toMatchObject({
+      earned: 5,
+      currentThreshold: 575,
+      nextThreshold: 775,
+      progressInTier: 0,
+      remainingToNext: 200,
+    });
+    expect(resolveGoldConsumeLotteryProgress(974)).toMatchObject({
+      earned: 6,
+      nextThreshold: 975,
+      remainingToNext: 1,
+    });
+    expect(resolveGoldConsumeLotteryProgress(975)).toEqual({
+      earned: 7,
+      currentThreshold: 975,
+      nextThreshold: 1175,
+      progressInTier: 0,
+      remainingToNext: 200,
+    });
   });
 
   it('在线抽奖按等级段与在线时间筛出合法档位', () => {

@@ -486,6 +486,47 @@ export function pickByChance<T extends { chance: number }>(rows: readonly T[], r
   return index >= 0 ? rows[index]! : null;
 }
 
+export interface GoldConsumeLotteryProgress {
+  readonly earned: number;
+  readonly currentThreshold: number;
+  readonly nextThreshold: number;
+  readonly progressInTier: number;
+  readonly remainingToNext: number;
+}
+
+/**
+ * 原版金币抽奖按累计元宝消费里程碑发放次数：
+ * 第 1–4 次门槛为 50 / 125 / 225 / 375，此后每 200 元宝增加一次。
+ */
+export function goldConsumeLotteryThreshold(drawNumber: number): number {
+  if (!Number.isFinite(drawNumber) || drawNumber <= 0) return 0;
+  const draw = Math.floor(drawNumber);
+  if (draw === 1) return 50;
+  if (draw === 2) return 125;
+  if (draw === 3) return 225;
+  if (draw === 4) return 375;
+  return 375 + (draw - 4) * 200;
+}
+
+export function resolveGoldConsumeLotteryProgress(totalConsumed: number): GoldConsumeLotteryProgress {
+  const total = Math.max(0, Math.floor(Number.isFinite(totalConsumed) ? totalConsumed : 0));
+  let earned: number;
+  if (total < 50) earned = 0;
+  else if (total < 125) earned = 1;
+  else if (total < 225) earned = 2;
+  else if (total < 375) earned = 3;
+  else earned = 4 + Math.floor((total - 375) / 200);
+  const currentThreshold = goldConsumeLotteryThreshold(earned);
+  const nextThreshold = goldConsumeLotteryThreshold(earned + 1);
+  return {
+    earned,
+    currentThreshold,
+    nextThreshold,
+    progressInTier: total - currentThreshold,
+    remainingToNext: nextThreshold - total,
+  };
+}
+
 export function resolveOnlineLotteryRank(
   ranks: readonly OnlineLotteryRankRow[],
   playerLevel: number,

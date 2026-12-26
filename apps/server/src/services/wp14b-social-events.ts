@@ -45,6 +45,7 @@ import {
   resolveFlowerGift,
   resolveFriendChestProgress,
   resolveFriendLotteryProgress,
+  resolveGoldConsumeLotteryProgress,
   resolveOnlineLotteryRank,
   resolveOnlineLotteryTemplates,
   resolveRankingScore,
@@ -134,6 +135,8 @@ import { applyRewards } from './rewards.js';
 import { chargeRewards, settle } from './phase5.js';
 import { lockPlayersInOrder } from './player-locks.js';
 import { claimLegacyFestivalReward } from './p97-festivals.js';
+import { getPlayerConsumeTotalInTx } from './p97-consume-ledger.js';
+import { loadP97MonetizationConfig } from './p97-monetization-events.js';
 import {
   addPlayerReputationInTransaction,
   ensurePlayerReputationInTransaction,
@@ -3044,15 +3047,26 @@ export async function getEventState(
     }
     {
       const eventKey = 'gold-lottery';
-      const claimed = isClaimed(eventKey, dateKey, 'draw');
+      const totalConsumed = await getPlayerConsumeTotalInTx(tx, playerId, ctx.db.dialect);
+      const progress = resolveGoldConsumeLotteryProgress(totalConsumed);
+      const claimedCount = claimRows.filter(
+        (row) => row.eventKey === eventKey && row.periodKey === accountKey,
+      ).length;
+      const remaining = Math.max(0, progress.earned - claimedCount);
+      const exhausted = progress.earned > 0 && remaining === 0;
       addOffer({
         eventKey,
-        title: '金币抽奖',
-        description: '非支付规则：每日一次免费抽奖',
-        periodKey: dateKey,
-        slotKey: 'draw',
-        claimable: !claimed,
-        claimed,
+        title: remaining > 0 ? `金币抽奖 · 可领 ${remaining} 次` : '金币抽奖',
+        description:
+          `累计消费 ${totalConsumed} 元宝 · 已领取 ${claimedCount}/${progress.earned} 次` +
+          (remaining > 0 ? '' : ` · 下一档还需 ${progress.remainingToNext} 元宝`),
+        periodKey: accountKey,
+        slotKey: `draw:${remaining > 0 ? claimedCount + 1 : Math.max(1, claimedCount)}`,
+        claimable: remaining > 0,
+        claimed: exhausted,
+        ...(remaining === 0 && !exhausted
+          ? { reason: `累计消费满 ${progress.nextThreshold} 元宝可抽 1 次` }
+          : {}),
         rawRewards: [],
       });
     }
@@ -3078,22 +3092,43 @@ async function grantGoldLottery(
   playerId: string,
 ): Promise<EventClaimResponse> {
   const config = await loadWp14bConfig(ctx.tables.dir);
+  const p97Config = await loadP97MonetizationConfig(ctx.tables.dir);
   const now = ctx.now();
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const player = await requirePlayer(tx, playerId, '玩家');
-    const profile = await ensureSocialProfile(tx, player, now, config);
-    const dateKey = utcDateKey(now);
+    await ensureSocialProfile(tx, player, now, config);
+    const accountKey = accountPeriodKey(player.createdAt);
+    const totalConsumed = await getPlayerConsumeTotalInTx(tx, playerId, ctx.db.dialect);
+    const progress = resolveGoldConsumeLotteryProgress(totalConsumed);
+    const claimedRows = await tx
+      .select({ id: p9Wp14bEventClaims.id })
+      .from(p9Wp14bEventClaims)
+      .where(
+        and(
+          eq(p9Wp14bEventClaims.playerId, playerId),
+          eq(p9Wp14bEventClaims.eventKey, 'gold-lottery'),
+          eq(p9Wp14bEventClaims.periodKey, accountKey),
+        ),
+      );
+    const claimedCount = claimedRows.length;
+    if (claimedCount >= progress.earned) {
+      throw appError(
+        'PREREQUISITE_NOT_MET',
+        `累计消费元宝不足：已累计 ${totalConsumed}，下一档还需 ${progress.remainingToNext} 元宝`,
+      );
+    }
+    const pool = [...p97Config.tables.gold_consume_lotterys].sort((a, b) => a.id - b.id);
     const rng = createSeededRng(ctx.nextSeed());
-    const item = pickByChance(config.tables.weekend_lotterys, rng.next());
+    const item = pickByChance(pool, rng.next());
     if (!item) throw appError('INTERNAL_ERROR', '金币抽奖奖池为空');
     return grantClaim(tx, repos, ctx, config, player, now, {
       eventKey: 'gold-lottery',
-      periodKey: dateKey,
-      slotKey: 'draw',
-      sourceTable: 'weekend_lotterys',
-      rawRewards: [makeRawReward(item.idtreasure_type, item.param1, item.param0)],
-      message: '金币抽奖免费次数已使用',
+      periodKey: accountKey,
+      slotKey: `draw:${claimedCount + 1}`,
+      sourceTable: 'gold_consume_lotterys',
+      rawRewards: [makeRawReward(item.idtreasure_type, item.param1)],
+      message: `累计消费 ${totalConsumed} 元宝 · 金币抽奖第 ${claimedCount + 1} 次获得 ${treasureLabel(item.idtreasure_type)}×${item.param1}`,
     });
   });
 }

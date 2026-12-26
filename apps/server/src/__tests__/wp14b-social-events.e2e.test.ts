@@ -15,6 +15,7 @@ import {
   SocialFriendsResponseSchema,
 } from '@js/shared';
 import { buildApp } from '../app.js';
+import { recordPlayerConsume } from '../services/p97-monetization-events.js';
 
 const TEST_JWT_SECRET = 'p9-wp14b-social-events-e2e-secret-0123456789';
 
@@ -893,7 +894,7 @@ describe('WP14B 非商业活动、时间窗、防重与服务端排行 E2E', () 
     expect(registerExpired.json().code).toBe('EVENT_EXPIRED');
   });
 
-  it('每日排行按服务端榜单计算、邮件回执与唯一领取；非支付金币抽奖不扣金币', async () => {
+  it('金币抽奖按累计元宝消费里程碑解锁、使用专用奖池且不额外扣除金币；每日排行按服务端榜单结算', async () => {
     const start = Date.UTC(2026, 11, 22, 8, 0, 0);
     const { app } = await createTestApp(start);
     const guest = await createGuest(app);
@@ -901,34 +902,155 @@ describe('WP14B 非商业活动、时间窗、防重与服务端排行 E2E', () 
       guest.playerId,
     ]);
 
+    const readGoldOffer = async () => {
+      const stateRes = await app.inject({
+        method: 'GET',
+        url: '/api/v1/events/state',
+        headers: headers(guest.token),
+      });
+      expect(stateRes.statusCode, stateRes.body).toBe(200);
+      const state = EventStateResponseSchema.parse(stateRes.json());
+      return state.offers.find((offer) => offer.eventKey === 'gold-lottery');
+    };
+    const drawGold = async () =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/events/gold-lottery/draw',
+        headers: headers(guest.token),
+        payload: {},
+      });
     const before = (
       await app.context.db.client.execute({
         sql: 'SELECT gold, copper FROM players WHERE id = ?',
         args: [guest.playerId],
       })
     ).rows[0] as unknown as { gold: number; copper: number };
-    const goldDraw = await app.inject({
-      method: 'POST',
-      url: '/api/v1/events/gold-lottery/draw',
-      headers: headers(guest.token),
-      payload: {},
+
+    const zeroOffer = await readGoldOffer();
+    expect(zeroOffer).toMatchObject({ claimable: false, claimed: false });
+    expect(zeroOffer?.description).toContain('累计消费 0 元宝 · 已领取 0/0 次');
+    expect(zeroOffer?.reason).toContain('50');
+    const zeroDraw = await drawGold();
+    expect(zeroDraw.statusCode, zeroDraw.body).toBe(400);
+    expect(zeroDraw.json().code).toBe('PREREQUISITE_NOT_MET');
+
+    await recordPlayerConsume(app.context, guest.playerId, {
+      amount: 50,
+      spendKind: 'gold',
+      idempotencyKey: 'gold-lottery-consume-50',
     });
+    const firstOffer = await readGoldOffer();
+    expect(firstOffer).toMatchObject({
+      claimable: true,
+      claimed: false,
+      slotKey: 'draw:1',
+    });
+    expect(firstOffer?.title).toContain('可领 1 次');
+    expect(firstOffer?.description).toContain('累计消费 50 元宝 · 已领取 0/1 次');
+
+    const goldDraw = await drawGold();
     expect(goldDraw.statusCode, goldDraw.body).toBe(200);
-    const goldDup = await app.inject({
-      method: 'POST',
-      url: '/api/v1/events/gold-lottery/draw',
-      headers: headers(guest.token),
-      payload: {},
+    const firstClaim = EventClaimResponseSchema.parse(goldDraw.json());
+    expect(firstClaim).toMatchObject({
+      eventKey: 'gold-lottery',
+      periodKey: expect.stringMatching(/^account:/),
+      slotKey: 'draw:1',
     });
-    expect(goldDup.statusCode).toBe(409);
+    expect(firstClaim.rawRewards).toEqual([
+      expect.objectContaining({ treasureType: 6, amount: 200 }),
+    ]);
+    expect(firstClaim.rewards).toEqual([
+      expect.objectContaining({ type: 'CURRENCY', currencyId: 'practice', amount: 200 }),
+    ]);
+    expect(firstClaim.message).toContain('金币抽奖第 1 次');
+    const practiceRow = (
+      await app.context.db.client.execute({
+        sql: 'SELECT practice FROM player_main_hero_currencies WHERE player_id = ?',
+        args: [guest.playerId],
+      })
+    ).rows[0] as unknown as { practice: number } | undefined;
+    expect(practiceRow?.practice).toBe(400);
+
+    const exhaustedOffer = await readGoldOffer();
+    expect(exhaustedOffer).toMatchObject({ claimable: false, claimed: true });
+    expect(exhaustedOffer?.description).toContain('已领取 1/1 次 · 下一档还需 75 元宝');
+    const tooEarly = await drawGold();
+    expect(tooEarly.statusCode, tooEarly.body).toBe(400);
+    expect(tooEarly.json().code).toBe('PREREQUISITE_NOT_MET');
+    expect(tooEarly.json().message).toContain('下一档还需 75 元宝');
+
+    await recordPlayerConsume(app.context, guest.playerId, {
+      amount: 75,
+      spendKind: 'gold',
+      idempotencyKey: 'gold-lottery-consume-125',
+    });
+    const secondOffer = await readGoldOffer();
+    expect(secondOffer).toMatchObject({
+      claimable: true,
+      claimed: false,
+      slotKey: 'draw:2',
+    });
+    expect(secondOffer?.description).toContain('累计消费 125 元宝 · 已领取 1/2 次');
+    const secondDraw = await drawGold();
+    expect(secondDraw.statusCode, secondDraw.body).toBe(200);
+    const secondClaim = EventClaimResponseSchema.parse(secondDraw.json());
+    expect(secondClaim).toMatchObject({ slotKey: 'draw:2' });
+    expect(secondClaim.rawRewards).toEqual([
+      expect.objectContaining({ treasureType: 7, amount: 20 }),
+    ]);
+    expect(secondClaim.message).toContain('金币抽奖第 2 次');
+
+    await recordPlayerConsume(app.context, guest.playerId, {
+      amount: 450,
+      spendKind: 'gold',
+      idempotencyKey: 'gold-lottery-consume-575',
+    });
+    const bulkOffer = await readGoldOffer();
+    expect(bulkOffer).toMatchObject({ claimable: true, claimed: false });
+    expect(bulkOffer?.title).toContain('可领 3 次');
+    for (const slot of ['draw:3', 'draw:4', 'draw:5'] as const) {
+      const bulkDraw = await drawGold();
+      expect(bulkDraw.statusCode, bulkDraw.body).toBe(200);
+      expect(EventClaimResponseSchema.parse(bulkDraw.json()).slotKey).toBe(slot);
+    }
+    const noMore = await drawGold();
+    expect(noMore.statusCode, noMore.body).toBe(400);
+    expect(noMore.json().code).toBe('PREREQUISITE_NOT_MET');
+    expect((await readGoldOffer())?.description).toContain('已领取 5/5 次');
+
     const after = (
       await app.context.db.client.execute({
         sql: 'SELECT gold, copper FROM players WHERE id = ?',
         args: [guest.playerId],
       })
     ).rows[0] as unknown as { gold: number; copper: number };
-    expect(after.gold).toBeGreaterThanOrEqual(before.gold);
-    expect(after.copper).toBeGreaterThanOrEqual(before.copper);
+    expect(after.gold).toBe(before.gold + 20);
+    expect(after.copper).toBe(before.copper);
+    const claims = await app.context.db.client.execute({
+      sql: 'SELECT slot_key, source_table, period_key FROM p9_wp14b_event_claims WHERE player_id = ? AND event_key = ? ORDER BY slot_key',
+      args: [guest.playerId, 'gold-lottery'],
+    });
+    expect(claims.rows).toHaveLength(5);
+    expect(
+      claims.rows.every(
+        (row) =>
+          row.source_table === 'gold_consume_lotterys' &&
+          String(row.period_key).startsWith('account:'),
+      ),
+    ).toBe(true);
+    expect(claims.rows.map((row) => row.slot_key)).toEqual([
+      'draw:1',
+      'draw:2',
+      'draw:3',
+      'draw:4',
+      'draw:5',
+    ]);
+    const ledgers = await app.context.db.client.execute({
+      sql: 'SELECT claim_key, source_key FROM p9_wp14b_reward_ledger WHERE player_id = ? AND source_key = ? ORDER BY claim_key',
+      args: [guest.playerId, 'gold-lottery'],
+    });
+    expect(ledgers.rows).toHaveLength(5);
+    expect(String(ledgers.rows[0]?.claim_key)).toContain(':draw:1');
 
     const ranking = await app.inject({
       method: 'POST',
