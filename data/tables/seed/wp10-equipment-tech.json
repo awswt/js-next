@@ -131,7 +131,18 @@
       "enchant_harvest_chances": 7,
       "enchant_harvest_golds": 150,
       "enchant_prices": 110,
-      "enchant_times": 3
+      "enchant_times": 3,
+      "forge_material_costs": 5,
+      "amulet_forge_tool": 4,
+      "gem_synthesis_recipes": 4,
+      "gem_train_materials": 9,
+      "gem_disassemble_materials": 4,
+      "rune_materials": 3,
+      "rune_slot_rules": 1,
+      "artifact_material_exchange": 1,
+      "artifact_forge_levels": 6,
+      "enchant_dig_costs": 2,
+      "enchant_treasure_items": 1
     },
     "rawTableCounts": {
       "equipment_sets": 5,
@@ -201,9 +212,7 @@
     "skippedEmptyRows": {
       "equipment_sets": 1
     },
-    "missingTables": [
-      "amulet_forge_tool"
-    ],
+    "missingTables": [],
     "missingFields": {},
     "partialFields": {
       "equipment_forge_bonuss": {
@@ -247539,46 +247548,53 @@
         "name": "少量石头",
         "num": 3,
         "sliver_chance": 18,
-        "buffed_sliver_chance": 30
+        "buffed_sliver_chance": 30,
+        "weight": 30
       },
       {
         "id": 4,
         "name": "一些石头",
         "num": 5,
         "sliver_chance": 14,
-        "buffed_sliver_chance": 25
+        "buffed_sliver_chance": 25,
+        "weight": 20
       },
       {
         "id": 6,
         "name": "大量石头",
         "num": 10,
         "sliver_chance": 8,
-        "buffed_sliver_chance": 15
+        "buffed_sliver_chance": 15,
+        "weight": 12
       },
       {
         "id": 8,
         "name": "海量石头",
         "num": 25,
         "gold_chance": 70,
-        "buffed_gold_chance": 100
+        "buffed_gold_chance": 100,
+        "weight": 8
       },
       {
         "id": 10,
         "name": "龙脉",
         "sliver_chance": 30,
         "gold_chance": 30,
-        "isdouble": true
+        "isdouble": true,
+        "weight": 5
       },
       {
         "id": 12,
-        "name": "失败"
+        "name": "失败",
+        "weight": 20
       },
       {
         "id": 14,
         "name": "一颗石头",
         "num": 1,
         "sliver_chance": 30,
-        "buffed_sliver_chance": 30
+        "buffed_sliver_chance": 30,
+        "weight": 5
       }
     ],
     "enchant_harvest_golds": [
@@ -249086,6 +249102,297 @@
         "prev_time": 44100,
         "desc": "19:00 - 19:15"
       }
-    ]
+    ],
+    "forge_material_costs": [
+        {
+          "id": 1,
+          "rank": 2,
+          "material_id": "item_mat_xuantie",
+          "count": 2
+        },
+        {
+          "id": 2,
+          "rank": 4,
+          "material_id": "item_mat_xuantie",
+          "count": 3
+        },
+        {
+          "id": 3,
+          "rank": 6,
+          "material_id": "item_mat_xuantie",
+          "count": 5
+        },
+        {
+          "id": 4,
+          "rank": 8,
+          "material_id": "item_mat_xuantie",
+          "count": 8
+        },
+        {
+          "id": 5,
+          "rank": 10,
+          "material_id": "item_mat_xuantie",
+          "count": 12
+        }
+      ],
+    "amulet_forge_tool": [
+        {
+          "id": 1,
+          "op": "exchange",
+          "material_id": "amulet",
+          "count": 1,
+          "copper": 0
+        },
+        {
+          "id": 2,
+          "op": "slot_open",
+          "material_id": "amulet",
+          "count": 1,
+          "copper": 0
+        },
+        {
+          "id": 3,
+          "op": "forge",
+          "material_id": "amulet",
+          "count": 2,
+          "copper": 0
+        },
+        {
+          "id": 4,
+          "op": "swap",
+          "material_id": "amulet",
+          "count": 3,
+          "copper": 3000
+        }
+      ],
+    "gem_synthesis_recipes": [
+        {
+          "id": 1,
+          "quality": 2,
+          "material_id": "gem_essence",
+          "count": 5,
+          "copper": 1000
+        },
+        {
+          "id": 2,
+          "quality": 3,
+          "material_id": "gem_essence",
+          "count": 20,
+          "copper": 5000
+        },
+        {
+          "id": 3,
+          "quality": 4,
+          "material_id": "gem_essence",
+          "count": 50,
+          "copper": 20000
+        },
+        {
+          "id": 4,
+          "quality": 5,
+          "material_id": "gem_essence",
+          "count": 100,
+          "copper": 60000
+        }
+      ],
+    "gem_train_materials": [
+        {
+          "id": 1,
+          "level": 1,
+          "material_id": "gem_essence",
+          "count": 2
+        },
+        {
+          "id": 2,
+          "level": 2,
+          "material_id": "gem_essence",
+          "count": 3
+        },
+        {
+          "id": 3,
+          "level": 3,
+          "material_id": "gem_essence",
+          "count": 5
+        },
+        {
+          "id": 4,
+          "level": 4,
+          "material_id": "gem_essence",
+          "count": 8
+        },
+        {
+          "id": 5,
+          "level": 5,
+          "material_id": "gem_essence",
+          "count": 12
+        },
+        {
+          "id": 6,
+          "level": 6,
+          "material_id": "gem_essence",
+          "count": 17
+        },
+        {
+          "id": 7,
+          "level": 7,
+          "material_id": "gem_essence",
+          "count": 23
+        },
+        {
+          "id": 8,
+          "level": 8,
+          "material_id": "gem_essence",
+          "count": 30
+        },
+        {
+          "id": 9,
+          "level": 9,
+          "material_id": "gem_essence",
+          "count": 40
+        }
+      ],
+    "gem_disassemble_materials": [
+        {
+          "id": 1,
+          "quality": 2,
+          "material_id": "gem_shard",
+          "count": 1
+        },
+        {
+          "id": 2,
+          "quality": 3,
+          "material_id": "gem_shard",
+          "count": 2
+        },
+        {
+          "id": 3,
+          "quality": 4,
+          "material_id": "gem_shard",
+          "count": 4
+        },
+        {
+          "id": 4,
+          "quality": 5,
+          "material_id": "gem_shard",
+          "count": 8
+        }
+      ],
+    "rune_materials": [
+        {
+          "id": 1,
+          "op": "exchange",
+          "material_id": "rune1",
+          "count": 10,
+          "copper": 2000,
+          "spirit": 0
+        },
+        {
+          "id": 2,
+          "op": "fuse",
+          "material_id": "rune1",
+          "count": 5,
+          "copper": 0,
+          "spirit": 0
+        },
+        {
+          "id": 3,
+          "op": "rapid_up",
+          "material_id": "rune1",
+          "count": 10,
+          "copper": 0,
+          "spirit": 0
+        }
+      ],
+    "rune_slot_rules": [
+        {
+          "id": 1,
+          "base_slots": 6,
+          "max_slots": 8,
+          "material_id": "rune1",
+          "base_count": 20,
+          "count_step": 10,
+          "base_copper": 5000,
+          "copper_step": 2500
+        }
+      ],
+    "artifact_material_exchange": [
+        {
+          "id": 1,
+          "material_id": "relic",
+          "copper": 5000,
+          "quantity": 1
+        }
+      ],
+    "artifact_forge_levels": [
+        {
+          "id": 1,
+          "forgeLevel": 0,
+          "material_id": "relic",
+          "count": 2,
+          "copper": 1000,
+          "bonus_pct": 0
+        },
+        {
+          "id": 2,
+          "forgeLevel": 1,
+          "material_id": "relic",
+          "count": 4,
+          "copper": 2000,
+          "bonus_pct": 5
+        },
+        {
+          "id": 3,
+          "forgeLevel": 2,
+          "material_id": "relic",
+          "count": 8,
+          "copper": 4000,
+          "bonus_pct": 10
+        },
+        {
+          "id": 4,
+          "forgeLevel": 3,
+          "material_id": "relic",
+          "count": 16,
+          "copper": 8000,
+          "bonus_pct": 15
+        },
+        {
+          "id": 5,
+          "forgeLevel": 4,
+          "material_id": "relic",
+          "count": 32,
+          "copper": 16000,
+          "bonus_pct": 20
+        },
+        {
+          "id": 6,
+          "forgeLevel": 5,
+          "material_id": "relic",
+          "count": 0,
+          "copper": 0,
+          "bonus_pct": 25
+        }
+      ],
+    "enchant_dig_costs": [
+        {
+          "id": 1,
+          "mode": "sliver",
+          "copper": 200,
+          "gold": 0
+        },
+        {
+          "id": 2,
+          "mode": "gold",
+          "copper": 0,
+          "gold": 70
+        }
+      ],
+    "enchant_treasure_items": [
+        {
+          "id": 1,
+          "treasure_type": 20,
+          "item_id": "item_mat_enhance_stone"
+        }
+      ]
   }
 }

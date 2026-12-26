@@ -128,6 +128,7 @@ export const Wp10EquipmentEnchantRowSchema = looseRow({
   idequipment_color: PosInt,
   level_min: OptInt,
   level_max: OptInt,
+  require_enchant: OptInt,
 });
 export type Wp10EquipmentEnchantRow = z.infer<typeof Wp10EquipmentEnchantRowSchema>;
 
@@ -550,6 +551,7 @@ export const Wp10EnchantDigAwardRowSchema = looseRow({
   times: OptInt,
   treasure_type: OptInt,
   param1: OptNum,
+  isgold: z.boolean().optional(),
 });
 export const Wp10EnchantHarvestChanceRowSchema = looseRow({
   id: PosInt,
@@ -557,6 +559,10 @@ export const Wp10EnchantHarvestChanceRowSchema = looseRow({
   num: OptInt,
   sliver_chance: OptInt,
   buffed_sliver_chance: OptInt,
+  gold_chance: OptInt,
+  buffed_gold_chance: OptInt,
+  isdouble: z.boolean().optional(),
+  weight: OptInt,
 });
 export const Wp10EnchantHarvestGoldRowSchema = looseRow({
   time: PosInt,
@@ -571,10 +577,124 @@ export const Wp10EnchantPriceRowSchema = looseRow({
 });
 export const Wp10EnchantTimeRowSchema = looseRow({
   idenchant_time: PosInt,
+  start_time: OptInt,
   end_time: OptInt,
   prev_time: OptInt,
   desc: OptStr,
 });
+export type Wp10EnchantTimeRow = z.infer<typeof Wp10EnchantTimeRowSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* 1b. R3-B 养成闭环扩展表（材料消耗 / 附魔挖矿采灵 / 法宝锻造 / 符石开孔）        */
+/* -------------------------------------------------------------------------- */
+
+/** 装备炼化玄铁消耗：按装备品阶（rank）配置材料与数量。 */
+export const Wp10ForgeMaterialCostRowSchema = looseRow({
+  id: PosInt,
+  rank: PosInt,
+  material_id: z.string().min(1),
+  count: NonNegInt,
+});
+export type Wp10ForgeMaterialCostRow = z.infer<typeof Wp10ForgeMaterialCostRowSchema>;
+
+/** 护符工具（原版 amulet_forge_tool）消耗：按操作类型配置工具数量与附加铜钱。 */
+export const Wp10AmuletForgeToolRowSchema = looseRow({
+  id: PosInt,
+  op: z.enum(['exchange', 'slot_open', 'forge', 'swap']),
+  material_id: z.string().min(1),
+  count: NonNegInt,
+  copper: NonNegInt,
+});
+export type Wp10AmuletForgeToolRow = z.infer<typeof Wp10AmuletForgeToolRowSchema>;
+
+/** 宝石合成配方：按目标品质消耗宝石精华与铜钱。 */
+export const Wp10GemSynthesisRecipeRowSchema = looseRow({
+  id: PosInt,
+  quality: PosInt,
+  material_id: z.string().min(1),
+  count: NonNegInt,
+  copper: NonNegInt,
+});
+export type Wp10GemSynthesisRecipeRow = z.infer<typeof Wp10GemSynthesisRecipeRowSchema>;
+
+/** 宝石培养材料：按当前宝石等级消耗宝石精华。 */
+export const Wp10GemTrainMaterialRowSchema = looseRow({
+  id: PosInt,
+  level: PosInt,
+  material_id: z.string().min(1),
+  count: NonNegInt,
+});
+export type Wp10GemTrainMaterialRow = z.infer<typeof Wp10GemTrainMaterialRowSchema>;
+
+/** 宝石分解产出：按宝石品质产出宝石碎片。 */
+export const Wp10GemDisassembleMaterialRowSchema = looseRow({
+  id: PosInt,
+  quality: PosInt,
+  material_id: z.string().min(1),
+  count: NonNegInt,
+});
+export type Wp10GemDisassembleMaterialRow = z.infer<typeof Wp10GemDisassembleMaterialRowSchema>;
+
+/** 符石材料消耗：兑换 / 合成 / 一键升级各自消耗的符石碎片数量。 */
+export const Wp10RuneMaterialRowSchema = looseRow({
+  id: PosInt,
+  op: z.enum(['exchange', 'fuse', 'rapid_up']),
+  material_id: z.string().min(1),
+  count: NonNegInt,
+  copper: NonNegInt,
+  spirit: NonNegInt,
+});
+export type Wp10RuneMaterialRow = z.infer<typeof Wp10RuneMaterialRowSchema>;
+
+/** 符石孔位规则：基础孔位、上限与扩展孔位的材料/铜钱递增。 */
+export const Wp10RuneSlotRuleRowSchema = looseRow({
+  id: PosInt,
+  base_slots: PosInt,
+  max_slots: PosInt,
+  material_id: z.string().min(1),
+  base_count: NonNegInt,
+  count_step: NonNegInt,
+  base_copper: NonNegInt,
+  copper_step: NonNegInt,
+});
+export type Wp10RuneSlotRuleRow = z.infer<typeof Wp10RuneSlotRuleRowSchema>;
+
+/** 法宝精魄兑换：铜钱 → 法宝精魄数量。 */
+export const Wp10ArtifactMaterialExchangeRowSchema = looseRow({
+  id: PosInt,
+  material_id: z.string().min(1),
+  copper: NonNegInt,
+  quantity: PosInt,
+});
+export type Wp10ArtifactMaterialExchangeRow = z.infer<typeof Wp10ArtifactMaterialExchangeRowSchema>;
+
+/** 法宝锻造等级：从 forgeLevel 升到下一级所需精魄/铜钱与该级战力乘区百分比。 */
+export const Wp10ArtifactForgeLevelRowSchema = looseRow({
+  id: PosInt,
+  forgeLevel: NonNegInt,
+  material_id: z.string().min(1),
+  count: NonNegInt,
+  copper: NonNegInt,
+  bonus_pct: NonNegInt,
+});
+export type Wp10ArtifactForgeLevelRow = z.infer<typeof Wp10ArtifactForgeLevelRowSchema>;
+
+/** 附魔挖矿（灵石镐 / 金龙镐）单次消耗。 */
+export const Wp10EnchantDigCostRowSchema = looseRow({
+  id: PosInt,
+  mode: z.enum(['sliver', 'gold']),
+  copper: NonNegInt,
+  gold: NonNegInt,
+});
+export type Wp10EnchantDigCostRow = z.infer<typeof Wp10EnchantDigCostRowSchema>;
+
+/** 挖矿里程碑奖励：treasure_type → 实际发放的道具 itemId。 */
+export const Wp10EnchantTreasureItemRowSchema = looseRow({
+  id: PosInt,
+  treasure_type: PosInt,
+  item_id: z.string().min(1),
+});
+export type Wp10EnchantTreasureItemRow = z.infer<typeof Wp10EnchantTreasureItemRowSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* 2. Seed 上下文                                                             */
@@ -658,6 +778,17 @@ export const Wp10TablesSchema = z.object({
   enchant_harvest_golds: z.array(Wp10EnchantHarvestGoldRowSchema),
   enchant_prices: z.array(Wp10EnchantPriceRowSchema),
   enchant_times: z.array(Wp10EnchantTimeRowSchema),
+  forge_material_costs: z.array(Wp10ForgeMaterialCostRowSchema),
+  amulet_forge_tool: z.array(Wp10AmuletForgeToolRowSchema),
+  gem_synthesis_recipes: z.array(Wp10GemSynthesisRecipeRowSchema),
+  gem_train_materials: z.array(Wp10GemTrainMaterialRowSchema),
+  gem_disassemble_materials: z.array(Wp10GemDisassembleMaterialRowSchema),
+  rune_materials: z.array(Wp10RuneMaterialRowSchema),
+  rune_slot_rules: z.array(Wp10RuneSlotRuleRowSchema),
+  artifact_material_exchange: z.array(Wp10ArtifactMaterialExchangeRowSchema),
+  artifact_forge_levels: z.array(Wp10ArtifactForgeLevelRowSchema),
+  enchant_dig_costs: z.array(Wp10EnchantDigCostRowSchema),
+  enchant_treasure_items: z.array(Wp10EnchantTreasureItemRowSchema),
 });
 export type Wp10Tables = z.infer<typeof Wp10TablesSchema>;
 
@@ -781,6 +912,22 @@ export const Wp10EnchantSectionSchema = z.object({
 });
 export type Wp10EnchantSection = z.infer<typeof Wp10EnchantSectionSchema>;
 
+/** R3-B 养成闭环材料/规则分区：所有材料消耗数值来自配置表，前端据此展示需求。 */
+export const Wp10MaterialSectionSchema = z.object({
+  forgeCosts: z.array(Wp10ForgeMaterialCostRowSchema),
+  amuletTools: z.array(Wp10AmuletForgeToolRowSchema),
+  gemSynthesis: z.array(Wp10GemSynthesisRecipeRowSchema),
+  gemTrain: z.array(Wp10GemTrainMaterialRowSchema),
+  gemDisassemble: z.array(Wp10GemDisassembleMaterialRowSchema),
+  runeMaterials: z.array(Wp10RuneMaterialRowSchema),
+  runeSlotRules: z.array(Wp10RuneSlotRuleRowSchema),
+  artifactExchange: z.array(Wp10ArtifactMaterialExchangeRowSchema),
+  artifactForgeLevels: z.array(Wp10ArtifactForgeLevelRowSchema),
+  digCosts: z.array(Wp10EnchantDigCostRowSchema),
+  treasureItems: z.array(Wp10EnchantTreasureItemRowSchema),
+});
+export type Wp10MaterialSection = z.infer<typeof Wp10MaterialSectionSchema>;
+
 export const Wp10SeedMetaViewSchema = z.object({
   tableCounts: z.record(z.string(), NonNegInt),
   missingTables: z.array(z.string()),
@@ -797,6 +944,7 @@ export const Wp10CatalogResponseSchema = z.object({
   rune: Wp10RuneSectionSchema,
   tech: Wp10TechSectionSchema,
   enchant: Wp10EnchantSectionSchema,
+  materials: Wp10MaterialSectionSchema,
 });
 export type Wp10CatalogResponse = z.infer<typeof Wp10CatalogResponseSchema>;
 
@@ -935,6 +1083,16 @@ export const Wp10PlayerStateSchema = Wp10TechTreeStateSchema.extend({
   artifacts: z.array(Wp10ArtifactViewSchema),
   gems: z.array(Wp10GemViewSchema),
   runes: z.array(Wp10RuneViewSchema),
+  /** 玩家背包中与 WP10 养成相关的材料数量（itemId → quantity，含 0 项以便前端展示）。 */
+  materials: z.record(z.string(), NonNegInt),
+  /** 08 附魔与挖矿采灵进度。 */
+  enchant: z.object({
+    digCount: NonNegInt,
+    goldDigCount: NonNegInt,
+    harvestCount: NonNegInt,
+  }),
+  /** 10 符石已开启的扩展孔位下标（升序）。 */
+  runeSlots: z.array(NonNegInt),
   activeSetsByHeroId: z.record(z.string(), z.array(PosInt)),
   heroicWillHeroIds: z.array(IdSchema),
   bonusesByHeroId: z.record(z.string(), Wp10ComputedBonusSummarySchema),
@@ -1119,6 +1277,61 @@ export const Wp10TechBranchQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(120).default(60),
 });
 export type Wp10TechBranchQuery = z.infer<typeof Wp10TechBranchQuerySchema>;
+
+/* -------------------------------------------------------------------------- */
+/* 6b. R3-B 养成闭环请求体 Schema                                             */
+/* -------------------------------------------------------------------------- */
+
+/** 08 装备附魔：路径参数为装备 id，无请求体。 */
+export const Wp10EnchantEquipmentRequestSchema = z.object({}).strict();
+export type Wp10EnchantEquipmentRequest = z.infer<typeof Wp10EnchantEquipmentRequestSchema>;
+
+/** 08 附魔挖矿：sliver=灵石镐（铜钱）、gold=金龙镐（元宝）。 */
+export const Wp10EnchantDigRequestSchema = z
+  .object({ mode: z.enum(['sliver', 'gold']) })
+  .strict();
+export type Wp10EnchantDigRequest = z.infer<typeof Wp10EnchantDigRequestSchema>;
+
+/** 08 挖矿采灵：无请求体，按服务器时间落在 enchant_times 窗口内结算。 */
+export const Wp10EnchantHarvestRequestSchema = z.object({}).strict();
+export type Wp10EnchantHarvestRequest = z.infer<typeof Wp10EnchantHarvestRequestSchema>;
+
+/** 09 宝石合成：按目标品质消耗宝石精华与铜钱，结果为随机一颗该品质宝石模板。 */
+export const Wp10GemSynthesizeRequestSchema = z
+  .object({ quality: z.number().int().min(2).max(5) })
+  .strict();
+export type Wp10GemSynthesizeRequest = z.infer<typeof Wp10GemSynthesizeRequestSchema>;
+
+/** 11 护符特技替换（swap）：消耗护符锻造工具与铜钱，重随机护符特技。 */
+export const Wp10AmuletSwapRequestSchema = z.object({}).strict();
+export type Wp10AmuletSwapRequest = z.infer<typeof Wp10AmuletSwapRequestSchema>;
+
+/** 10 符石兑换：消耗符石碎片与铜钱换取指定类型 1 阶符石。 */
+export const Wp10RuneExchangeRequestSchema = z
+  .object({
+    runeType: z.number().int().min(1).max(9),
+    count: z.number().int().min(1).max(20).optional(),
+  })
+  .strict();
+export type Wp10RuneExchangeRequest = z.infer<typeof Wp10RuneExchangeRequestSchema>;
+
+/** 10 符石开孔：开启指定扩展孔位（下标从 base_slots 起）。 */
+export const Wp10RuneSlotOpenRequestSchema = z
+  .object({ slotIndex: z.number().int().min(0).max(7) })
+  .strict();
+export type Wp10RuneSlotOpenRequest = z.infer<typeof Wp10RuneSlotOpenRequestSchema>;
+
+/** 12 法宝精魄兑换：消耗铜钱换取法宝精魄。 */
+export const Wp10ArtifactMaterialExchangeRequestSchema = z
+  .object({ count: z.number().int().min(1).max(99).optional() })
+  .strict();
+export type Wp10ArtifactMaterialExchangeRequest = z.infer<
+  typeof Wp10ArtifactMaterialExchangeRequestSchema
+>;
+
+/** 12 法宝锻造：路径参数为法宝 id，无请求体。 */
+export const Wp10ArtifactForgeRequestSchema = z.object({}).strict();
+export type Wp10ArtifactForgeRequest = z.infer<typeof Wp10ArtifactForgeRequestSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* 7. 轻量辅助（类型守卫）                                                     */

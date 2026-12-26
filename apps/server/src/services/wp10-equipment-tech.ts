@@ -30,6 +30,7 @@ import {
   getAmuletDisassembleRefund,
   getAmuletExchangeQuote,
   getAmuletForgeQuote,
+  getAmuletForgeToolCost,
   getAmuletMaxSockets,
   getAmuletRankName,
   getAmuletSlotOpenQuote,
@@ -37,29 +38,47 @@ import {
   getArtifactAttributeBonuses,
   getArtifactDowngradeQuote,
   getArtifactExchangeQuote,
+  getArtifactForgeQuote,
   getArtifactInheritQuote,
+  getArtifactMaterialExchangeQuote,
   getArtifactMaxLevel,
   getArtifactNeedExp,
   getArtifactTemplateName,
   getArtifactUpgradeQuote,
   getArtifactZhihengQuote,
   getEquipmentForgeQuote,
+  getEquipmentEnchantStatBonus,
+  getEquipmentForgeMaterialCost,
+  isEnchantableEquipmentType,
   getEquipmentRankName,
   getGemColor,
   getGemDisassembleRefund,
+  getGemDisassembleMaterial,
   getGemNextLevelExp,
+  getGemSynthesisRecipe,
+  getGemTrainMaterial,
   getGemTrainQuote,
+  getEnchantDigQuote,
+  getEnchantEquipmentQuote,
+  getEnchantStoneItemId,
+  getEnchantTimeWindow,
+  getRuneMaterialCost,
   getRuneFuseQuote,
   getRuneRapidUpQuote,
+  getRuneSlotOpenQuote,
+  getRuneSlotRule,
   getTechCdClearQuote,
   getTechNodeDetail,
   getTechQueueBuyQuote,
+  getUtc8SecondsOfDay,
   listEquipmentSetEffects,
   listTechBranches,
   mergeWp10Percentage,
   normalizeWp10Percentage,
   resolveActiveGemSuit,
   resolveActiveWp10RuneSet,
+  resolveEnchantDigAward,
+  resolveEnchantHarvest,
   resolveEquipmentForgeAttempt,
   resolveEquipmentSpecialities,
   rollEquipmentSpeciality,
@@ -215,6 +234,19 @@ export async function loadWp10Catalog(tablesDir: string): Promise<Wp10CatalogRes
       prices: t.enchant_prices,
       times: t.enchant_times,
     },
+    materials: {
+      forgeCosts: t.forge_material_costs,
+      amuletTools: t.amulet_forge_tool,
+      gemSynthesis: t.gem_synthesis_recipes,
+      gemTrain: t.gem_train_materials,
+      gemDisassemble: t.gem_disassemble_materials,
+      runeMaterials: t.rune_materials,
+      runeSlotRules: t.rune_slot_rules,
+      artifactExchange: t.artifact_material_exchange,
+      artifactForgeLevels: t.artifact_forge_levels,
+      digCosts: t.enchant_dig_costs,
+      treasureItems: t.enchant_treasure_items,
+    },
   };
 }
 
@@ -316,6 +348,66 @@ async function requireOwnedHero(repos: Repositories, playerId: string, heroId: s
   if (!hero || hero.playerId !== playerId) {
     throw appError('HERO_NOT_OWNED', '该武将不属于当前玩家', { heroId });
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* 2b. 养成材料（背包道具）扣发                                                */
+/* -------------------------------------------------------------------------- */
+
+interface ConsumedMaterial {
+  materialId: string;
+  count: number;
+  owned: number;
+}
+
+/**
+ * 从玩家背包扣除材料道具；数量不足时抛 INSUFFICIENT_RESOURCES（携带 materialId/required/owned/remaining），
+ * 扣完后剩余为 0 时删除背包行，避免残留 0 数量条目。
+ */
+async function consumeMaterial(
+  repos: Repositories,
+  playerId: string,
+  materialId: string,
+  count: number,
+  now: number,
+): Promise<ConsumedMaterial> {
+  const need = Math.max(0, Math.floor(count));
+  const row = need > 0 ? await repos.inventory.findByPlayerItem(playerId, materialId) : null;
+  const owned = row?.quantity ?? 0;
+  if (need > 0 && owned < need) {
+    throw appError('INSUFFICIENT_RESOURCES', `养成材料不足：需要 ${materialId} ×${need}，当前持有 ${owned}`, {
+      materialId,
+      required: need,
+      owned,
+    });
+  }
+  if (row && need > 0) {
+    const remaining = owned - need;
+    if (remaining <= 0) await repos.p5.growth.deleteInventoryRow(playerId, row.id);
+    else await repos.p5.growth.updateInventoryQuantity(playerId, row.id, remaining, now);
+  }
+  return { materialId, count: need, owned };
+}
+
+/** 向玩家背包发放材料道具（走库存仓库的原子累加）。 */
+async function grantMaterial(
+  repos: Repositories,
+  playerId: string,
+  itemId: string,
+  count: number,
+  now: number,
+): Promise<void> {
+  if (count <= 0) return;
+  await repos.inventory.add(playerId, itemId, count, now);
+}
+
+/** 背包行汇总为 itemId → quantity 映射（供玩家状态视图读取材料数量）。 */
+function summarizeInventory(rows: readonly { itemId: string; quantity: number }[]): Record<string, number> {
+  const map: Record<string, number> = {};
+  for (const row of rows) {
+    map[row.itemId] = (map[row.itemId] ?? 0) + row.quantity;
+  }
+  return map;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -702,6 +794,14 @@ export function computeWp10Bonuses(tables: Wp10Tables, input: Wp10BonusInput): W
     };
 
     const equipped = input.equipment.filter((row) => row.equippedHeroId === heroId);
+    // 08 装备附魔：已附魔装备按当前附魔等级提供 flat ATK（武器）/ DEF（盔甲）
+    for (const row of equipped) {
+      const enchantBonus = getEquipmentEnchantStatBonus(tables, {
+        equipmentType: row.equipmentType,
+        enhanceLevel: row.enhanceLevel,
+      });
+      if (enchantBonus) addFlat(enchantBonus.stat, enchantBonus.value);
+    }
     const activation = computeEquipmentSetActivation(
       tables,
       equipped.map((row) => row.setId),
@@ -766,7 +866,8 @@ export function computeWp10Bonuses(tables: Wp10Tables, input: Wp10BonusInput): W
     // S0-2：法宝自身词条加成（每名武将至多 1 件已穿戴法宝；等级决定已生效的词条行）
     const artifact = input.artifacts.find((row) => row.equippedHeroId === heroId);
     if (artifact) {
-      const artifactBonuses = getArtifactAttributeBonuses(tables, artifact.templateId, artifact.level);
+      // R3-B：法宝锻造等级 forgeLevel 通过 artifact_forge_levels.bonus_pct 放大自身词条加成
+      const artifactBonuses = getArtifactAttributeBonuses(tables, artifact.templateId, artifact.level, artifact.forgeLevel);
       for (const bonus of artifactBonuses.flatBonuses) addFlat(bonus.stat, bonus.value);
       Object.assign(percentage, mergeWp10Percentage(percentage, artifactBonuses.percentageBonuses));
     }
@@ -836,7 +937,7 @@ export async function buildWp10PlayerState(
 ): Promise<Wp10PlayerState> {
   await ensureWp10Starter(repos, tables, playerId, now);
   const techSettled = await settleTechQueue(repos, tables, playerId, now);
-  const [equipment, amulets, artifacts, gems, runes, techNodes, techStateRow, heroes] = await Promise.all([
+  const [equipment, amulets, artifacts, gems, runes, techNodes, techStateRow, heroes, enchantStateRow, runeSlotRows, inventoryRows] = await Promise.all([
     repos.wp10.equipment.listByPlayer(playerId),
     repos.wp10.amulets.listByPlayer(playerId),
     repos.wp10.artifacts.listByPlayer(playerId),
@@ -845,6 +946,9 @@ export async function buildWp10PlayerState(
     repos.wp10.techNodes.listByPlayer(playerId),
     repos.wp10.techState.findByPlayer(playerId),
     repos.heroes.listByPlayer(playerId),
+    repos.wp10.enchantState.findByPlayer(playerId),
+    repos.wp10.runeSlots.listByPlayer(playerId),
+    repos.inventory.listByPlayer(playerId),
   ]);
   const techLevels: Record<string, number> = {};
   for (const row of techNodes) {
@@ -878,6 +982,13 @@ export async function buildWp10PlayerState(
     artifacts: artifacts.map((row) => toArtifactView(tables, row)),
     gems: gems.map((row) => toGemView(tables, row)),
     runes: runes.map(toRuneView),
+    materials: summarizeInventory(inventoryRows),
+    enchant: {
+      digCount: enchantStateRow?.digCount ?? 0,
+      goldDigCount: enchantStateRow?.goldDigCount ?? 0,
+      harvestCount: enchantStateRow?.harvestCount ?? 0,
+    },
+    runeSlots: runeSlotRows,
     techNodes: techLevels,
     techQueue: techSettled.queue,
     techQueueSlots: queueSlots,
@@ -922,7 +1033,12 @@ export async function forgeEquipment(
   if (outcome.success && row.forgeLevel >= outcome.maxLevel) {
     throw appError('CONFLICT', '装备已达到最高炼化等级');
   }
-  await chargePlayer(repos, playerId, { copper: outcome.copperCost }, now);
+  // R3-B：玄铁炼化消耗玄铁（forge_material_costs 按装备品阶 rank 配置，不足报错）
+  const materialCost = getEquipmentForgeMaterialCost(tables, row.rank);
+  if (materialCost) {
+    await consumeMaterial(repos, playerId, materialCost.materialId, materialCost.count, now);
+  }
+  await chargePlayer(repos, playerId, { copper: outcome.copperCost + (materialCost?.copper ?? 0) }, now);
   let specialityId = row.specialityId;
   if (outcome.success && specialityId === null) {
     const speciality = rollEquipmentSpeciality(tables, row.equipmentType, nextRandom());
@@ -945,6 +1061,8 @@ export async function forgeEquipment(
       expGain: outcome.expAdded,
       newLevel: outcome.newLevel,
       specialityId,
+      materialId: materialCost?.materialId ?? null,
+      materialCount: materialCost?.count ?? 0,
     },
   };
 }
@@ -1093,7 +1211,9 @@ export async function exchangeAmulet(
 ): Promise<Wp10ActionOutcome> {
   const quote = getAmuletExchangeQuote(tables, input.templateId);
   if (!quote) throw appError('NOT_FOUND', '护符模板不存在', { templateId: input.templateId });
-  await chargePlayer(repos, playerId, { copper: quote.copper }, now);
+  const tool = getAmuletForgeToolCost(tables, 'exchange');
+  if (tool) await consumeMaterial(repos, playerId, tool.materialId, tool.count, now);
+  await chargePlayer(repos, playerId, { copper: quote.copper + (tool?.copper ?? 0) }, now);
   const id = randomUUID();
   await repos.wp10.amulets.insert({
     id,
@@ -1110,7 +1230,16 @@ export async function exchangeAmulet(
     createdAt: now,
     updatedAt: now,
   });
-  return { message: '护符兑换成功', result: { kind: 'amulet-exchange', amuletId: id, copperCost: quote.copper } };
+  return {
+    message: '护符兑换成功',
+    result: {
+      kind: 'amulet-exchange',
+      amuletId: id,
+      copperCost: quote.copper + (tool?.copper ?? 0),
+      materialId: tool?.materialId ?? null,
+      materialCount: tool?.count ?? 0,
+    },
+  };
 }
 
 export async function openAmuletSlot(
@@ -1125,11 +1254,21 @@ export async function openAmuletSlot(
   if (row.socketOpens >= maxSockets) throw appError('CONFLICT', '护符槽位已全部开启');
   const quote = getAmuletSlotOpenQuote(tables, row.socketOpens + 1);
   if (!quote) throw appError('CONFLICT', '没有更多可开启的护符槽位');
-  await chargePlayer(repos, playerId, { copper: quote.copper }, now, { minVipLevel: quote.vipRequired });
+  const tool = getAmuletForgeToolCost(tables, 'slot_open');
+  if (tool) await consumeMaterial(repos, playerId, tool.materialId, tool.count, now);
+  const copperCost = quote.copper + (tool?.copper ?? 0);
+  await chargePlayer(repos, playerId, { copper: copperCost }, now, { minVipLevel: quote.vipRequired });
   await repos.wp10.amulets.update(playerId, row.id, { socketOpens: row.socketOpens + 1, updatedAt: now });
   return {
     message: '护符槽位开启成功',
-    result: { kind: 'amulet-slot-open', amuletId: row.id, socketOpens: row.socketOpens + 1, copperCost: quote.copper },
+    result: {
+      kind: 'amulet-slot-open',
+      amuletId: row.id,
+      socketOpens: row.socketOpens + 1,
+      copperCost,
+      materialId: tool?.materialId ?? null,
+      materialCount: tool?.count ?? 0,
+    },
   };
 }
 
@@ -1143,7 +1282,10 @@ export async function forgeAmulet(
   const row = await requireAmulet(repos, playerId, amuletId);
   const quote = getAmuletForgeQuote(tables, { templateId: row.templateId, quality: row.quality, rank: row.rank });
   if (!quote) throw appError('CONFLICT', '护符已达最高阶位');
-  await chargePlayer(repos, playerId, { copper: quote.copper }, now);
+  const tool = getAmuletForgeToolCost(tables, 'forge');
+  if (tool) await consumeMaterial(repos, playerId, tool.materialId, tool.count, now);
+  const copperCost = quote.copper + (tool?.copper ?? 0);
+  await chargePlayer(repos, playerId, { copper: copperCost }, now);
   await repos.wp10.amulets.update(playerId, row.id, {
     rank: quote.nextRank,
     forgeCount: row.forgeCount + 1,
@@ -1156,9 +1298,51 @@ export async function forgeAmulet(
       kind: 'amulet-forge',
       amuletId: row.id,
       rank: quote.nextRank,
-      copperCost: quote.copper,
+      copperCost,
+      materialId: tool?.materialId ?? null,
+      materialCount: tool?.count ?? 0,
       specialId: quote.specialId,
       specialEffectIds: quote.specialEffectIds,
+    },
+  };
+}
+
+/**
+ * 11 护符特技替换（swap）：消耗护符锻造工具 + 铜钱，在同模板的可选特技池中确定性重随一个特技
+ * （优先排除当前特技，池内仅 1 个时保留原特技）。
+ */
+export async function swapAmulet(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  amuletId: string,
+  now: number,
+  nextRandom: () => number,
+): Promise<Wp10ActionOutcome> {
+  const row = await requireAmulet(repos, playerId, amuletId);
+  const tool = getAmuletForgeToolCost(tables, 'swap');
+  if (!tool) throw appError('NOT_FOUND', '护符特技替换配置缺失');
+  const allSpecials = tables.amulet_specials
+    .filter((entry) => entry.idamulet_template === row.templateId)
+    .map((entry) => entry.id)
+    .sort((a, b) => a - b);
+  if (allSpecials.length === 0) throw appError('CONFLICT', '该护符没有可替换的特技');
+  const candidates = allSpecials.length > 1 ? allSpecials.filter((id) => id !== row.specialId) : allSpecials;
+  await consumeMaterial(repos, playerId, tool.materialId, tool.count, now);
+  await chargePlayer(repos, playerId, { copper: tool.copper }, now);
+  const idx = Math.min(candidates.length - 1, Math.max(0, Math.floor(nextRandom() * candidates.length)));
+  const specialId = candidates[idx] ?? allSpecials[0]!;
+  await repos.wp10.amulets.update(playerId, row.id, { specialId, updatedAt: now });
+  return {
+    message: '护符特技替换完成',
+    result: {
+      kind: 'amulet-swap',
+      amuletId: row.id,
+      previousSpecialId: row.specialId,
+      specialId,
+      copperCost: tool.copper,
+      materialId: tool.materialId,
+      materialCount: tool.count,
     },
   };
 }
@@ -1415,6 +1599,66 @@ export async function equipArtifact(
   };
 }
 
+/**
+ * 12 法宝材料兑换：用铜钱换取法宝精魄（artifact_material_exchange 表配置单价与数量）。
+ */
+export async function exchangeArtifactMaterial(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  input: { count?: number },
+  now: number,
+): Promise<Wp10ActionOutcome> {
+  const quote = getArtifactMaterialExchangeQuote(tables);
+  if (!quote) throw appError('NOT_FOUND', '法宝材料兑换配置缺失');
+  const batches = Math.max(1, Math.floor(input.count ?? 1));
+  const totalCopper = quote.copper * batches;
+  const totalQuantity = quote.quantity * batches;
+  await chargePlayer(repos, playerId, { copper: totalCopper }, now);
+  await grantMaterial(repos, playerId, quote.materialId, totalQuantity, now);
+  return {
+    message: '法宝材料兑换成功',
+    result: {
+      kind: 'artifact-material-exchange',
+      materialId: quote.materialId,
+      quantity: totalQuantity,
+      copperCost: totalCopper,
+    },
+  };
+}
+
+/**
+ * 12 法宝锻造：消耗法宝精魄 + 铜钱提升 forgeLevel（上限由 artifact_forge_levels 配置，
+ * 每级 bonus_pct 放大法宝自身词条加成，直接进入 computeWp10Bonuses）。
+ */
+export async function forgeArtifact(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  artifactId: string,
+  now: number,
+): Promise<Wp10ActionOutcome> {
+  const row = await requireArtifact(repos, playerId, artifactId);
+  const quote = getArtifactForgeQuote(tables, row.forgeLevel);
+  if (!quote) throw appError('CONFLICT', '法宝已达最高锻造等级');
+  await consumeMaterial(repos, playerId, quote.materialId, quote.count, now);
+  await chargePlayer(repos, playerId, { copper: quote.copper }, now);
+  await repos.wp10.artifacts.update(playerId, row.id, { forgeLevel: quote.nextForgeLevel, updatedAt: now });
+  return {
+    message: '法宝锻造成功',
+    result: {
+      kind: 'artifact-forge',
+      artifactId: row.id,
+      forgeLevel: quote.nextForgeLevel,
+      previousForgeLevel: quote.currentForgeLevel,
+      bonusPct: quote.nextBonusPct,
+      materialId: quote.materialId,
+      materialCount: quote.count,
+      copperCost: quote.copper,
+    },
+  };
+}
+
 /* -------------------------------------------------------------------------- */
 /* 8. 宝石                                                                     */
 /* -------------------------------------------------------------------------- */
@@ -1437,6 +1681,9 @@ export async function trainGem(
   const quote = getGemTrainQuote(tables, input.trainId);
   if (!quote) throw appError('NOT_FOUND', '宝石培养档位不存在');
   if (row.level >= 10) throw appError('CONFLICT', '宝石已满级');
+  // R3-B：宝石培养消耗宝石精华（gem_train_materials 按当前等级配置数量）
+  const material = getGemTrainMaterial(tables, row.level);
+  if (material) await consumeMaterial(repos, playerId, material.materialId, material.count, now);
   await chargePlayer(repos, playerId, { copper: quote.copper }, now);
   const result = applyGemExp(tables, { quality: row.quality, level: row.level, exp: row.exp, gain: quote.expGain });
   await repos.wp10.gems.update(playerId, row.id, { level: result.level, exp: result.exp, updatedAt: now });
@@ -1448,6 +1695,8 @@ export async function trainGem(
       trainId: quote.trainId,
       copperCost: quote.copper,
       expGain: quote.expGain,
+      materialId: material?.materialId ?? null,
+      materialCount: material?.count ?? 0,
       level: result.level,
       exp: result.exp,
       levelsGained: result.levelsGained,
@@ -1520,14 +1769,71 @@ export async function disassembleGem(
   const gem = await requireGem(repos, playerId, gemId);
   if (gem.equippedAmuletId) throw appError('CONFLICT', '请先卸下宝石再拆解');
   const copper = getGemDisassembleRefund(tables, gem.quality, gem.level);
+  // R3-B：宝石拆解产出的宝石碎片（gem_disassemble_materials 按品质配置数量）
+  const material = getGemDisassembleMaterial(tables, gem.quality);
   await repos.wp10.gems.remove(playerId, gem.id);
   await grantPlayer(repos, playerId, { copper }, now);
+  if (material) await grantMaterial(repos, playerId, material.materialId, material.count, now);
   return {
     message: '宝石拆解完成',
-    result: { kind: 'gem-disassemble', gemId: gem.id, copperGain: copper },
+    result: {
+      kind: 'gem-disassemble',
+      gemId: gem.id,
+      copperGain: copper,
+      materialId: material?.materialId ?? null,
+      materialCount: material?.count ?? 0,
+    },
   };
 }
 
+/**
+ * 09 宝石合成：消耗宝石精华（原版 cost_type=46）+ 铜钱，按品质从 gem_templates 池中确定性产出一枚 Lv.1 宝石。
+ */
+export async function synthesizeGem(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  input: { quality: number },
+  now: number,
+  nextRandom: () => number,
+): Promise<Wp10ActionOutcome> {
+  const recipe = getGemSynthesisRecipe(tables, input.quality);
+  if (!recipe) throw appError('NOT_FOUND', '宝石合成配方不存在', { quality: input.quality });
+  const pool = tables.gem_templates
+    .filter((row) => row.quality === recipe.quality)
+    .sort((a, b) => a.id - b.id);
+  if (pool.length === 0) throw appError('CONFLICT', '该品质暂无可合成宝石');
+  await consumeMaterial(repos, playerId, recipe.materialId, recipe.count, now);
+  await chargePlayer(repos, playerId, { copper: recipe.copper }, now);
+  const idx = Math.min(pool.length - 1, Math.max(0, Math.floor(nextRandom() * pool.length)));
+  const template = pool[idx] ?? pool[0]!;
+  const id = randomUUID();
+  await repos.wp10.gems.insert({
+    id,
+    playerId,
+    templateId: template.id,
+    name: buildGemName(tables, template.id),
+    quality: template.quality,
+    level: 1,
+    exp: 0,
+    equippedAmuletId: null,
+    socketIndex: null,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return {
+    message: '宝石合成成功',
+    result: {
+      kind: 'gem-synthesize',
+      gemId: id,
+      templateId: template.id,
+      quality: template.quality,
+      materialId: recipe.materialId,
+      materialCount: recipe.count,
+      copperCost: recipe.copper,
+    },
+  };
+}
 /* -------------------------------------------------------------------------- */
 /* 9. 符石                                                                     */
 /* -------------------------------------------------------------------------- */
@@ -1559,6 +1865,9 @@ export async function fuseRunes(
   const quote = getRuneFuseQuote(tables, { runeType: primary.runeType, rank: primary.rank });
   if (!quote) throw appError('CONFLICT', '符石已达最高阶');
   if (quote.targetTemplateId === null) throw appError('INTERNAL_ERROR', '符石下一阶模板缺失');
+  // R3-B：符石合成消耗符石碎片（rune_materials.op = fuse）
+  const shardCost = getRuneMaterialCost(tables, 'fuse');
+  if (shardCost) await consumeMaterial(repos, playerId, shardCost.materialId, shardCost.count, now);
   await chargePlayer(repos, playerId, { copper: quote.copper, spirit: quote.spirit }, now);
   await repos.wp10.runes.remove(playerId, primary.id);
   await repos.wp10.runes.remove(playerId, material.id);
@@ -1584,12 +1893,100 @@ export async function fuseRunes(
       rank: quote.targetRank,
       copperCost: quote.copper,
       spiritCost: quote.spirit,
+      materialId: shardCost?.materialId ?? null,
+      materialCount: shardCost?.count ?? 0,
+    },
+  };
+}
+
+/**
+ * 10 符石开孔：按 rune_slot_rules 解锁额外符石槽位（基础槽位之外，最多 maxSlots 个）。
+ */
+export async function openRuneSlot(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  input: { slotIndex: number },
+  now: number,
+): Promise<Wp10ActionOutcome> {
+  const opened = await repos.wp10.runeSlots.listByPlayer(playerId);
+  const quote = getRuneSlotOpenQuote(tables, opened.length);
+  if (!quote) throw appError('CONFLICT', '符石槽位已全部开启');
+  if (input.slotIndex < quote.baseSlots || input.slotIndex >= quote.baseSlots + opened.length + 1 || input.slotIndex > quote.nextSlotIndex) {
+    throw appError('VALIDATION_ERROR', '必须按顺序开启符石槽位', {
+      slotIndex: input.slotIndex,
+      nextSlotIndex: quote.nextSlotIndex,
+    });
+  }
+  if (opened.includes(input.slotIndex)) throw appError('CONFLICT', '该符石槽位已开启');
+  await consumeMaterial(repos, playerId, quote.materialId, quote.count, now);
+  await chargePlayer(repos, playerId, { copper: quote.copper }, now);
+  await repos.wp10.runeSlots.insert(playerId, quote.nextSlotIndex, now);
+  return {
+    message: `符石槽位 ${quote.nextSlotIndex + 1} 已开启`,
+    result: {
+      kind: 'rune-slot-open',
+      slotIndex: quote.nextSlotIndex,
+      openedCount: opened.length + 1,
+      copperCost: quote.copper,
+      materialId: quote.materialId,
+      materialCount: quote.count,
+    },
+  };
+}
+
+/**
+ * 10 符石兑换：消耗符石碎片 + 铜钱，产出一枚指定类型（runeType）的 1 阶符石。
+ */
+export async function exchangeRune(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  input: { runeType: number; count?: number },
+  now: number,
+): Promise<Wp10ActionOutcome> {
+  const template = tables.rune_templates.find((row) => row.rune_type === input.runeType && row.rank === 1);
+  if (!template) throw appError('NOT_FOUND', '符石类型不存在', { runeType: input.runeType });
+  const material = getRuneMaterialCost(tables, 'exchange');
+  if (!material) throw appError('NOT_FOUND', '符石兑换配置缺失');
+  const batches = Math.max(1, Math.min(20, Math.floor(input.count ?? 1)));
+  await consumeMaterial(repos, playerId, material.materialId, material.count * batches, now);
+  await chargePlayer(repos, playerId, { copper: material.copper * batches }, now);
+  const runeIds: string[] = [];
+  for (let i = 0; i < batches; i += 1) {
+    const id = randomUUID();
+    await repos.wp10.runes.insert({
+      id,
+      playerId,
+      templateId: template.idrune_template,
+      runeType: template.rune_type,
+      rank: template.rank,
+      level: 1,
+      equippedHeroId: null,
+      slotIndex: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    runeIds.push(id);
+  }
+  return {
+    message: `符石兑换成功 ×${batches}`,
+    result: {
+      kind: 'rune-exchange',
+      runeIds,
+      runeType: template.rune_type,
+      rank: 1,
+      count: batches,
+      copperCost: material.copper * batches,
+      materialId: material.materialId,
+      materialCount: material.count * batches,
     },
   };
 }
 
 export async function equipRune(
   repos: Repositories,
+  tables: Wp10Tables,
   playerId: string,
   runeId: string,
   input: { heroId: string; slotIndex: number },
@@ -1597,6 +1994,17 @@ export async function equipRune(
 ): Promise<Wp10ActionOutcome> {
   const rune = await requireRune(repos, playerId, runeId);
   await requireOwnedHero(repos, playerId, input.heroId);
+  // R3-B：槽位开孔门槛 —— 基础槽位零成本，超出部分须先在玩家符石槽位表开孔
+  const rule = getRuneSlotRule(tables);
+  if (rule) {
+    const opened = await repos.wp10.runeSlots.listByPlayer(playerId);
+    if (input.slotIndex < 0 || input.slotIndex >= rule.baseSlots + opened.length) {
+      throw appError('PREREQUISITE_NOT_MET', '目标符石槽位尚未开启', {
+        slotIndex: input.slotIndex,
+        unlockedSlots: rule.baseSlots + opened.length,
+      });
+    }
+  }
   const occupant = await repos.wp10.runes.findByHeroSlot(playerId, input.heroId, input.slotIndex);
   if (occupant && occupant.id !== rune.id) {
     await repos.wp10.runes.update(playerId, occupant.id, { equippedHeroId: null, slotIndex: null, updatedAt: now });
@@ -1646,6 +2054,9 @@ export async function rapidUpRune(
   });
   if (!quote) throw appError('VALIDATION_ERROR', '目标阶位必须高于当前阶位且不超过 10 阶');
   if (quote.targetTemplateId === null) throw appError('INTERNAL_ERROR', '目标阶位符石模板缺失');
+  // R3-B：一键升级消耗符石碎片（rune_materials.op = rapid_up）
+  const material = getRuneMaterialCost(tables, 'rapid_up');
+  if (material) await consumeMaterial(repos, playerId, material.materialId, material.count, now);
   await chargePlayer(repos, playerId, { copper: quote.copper, spirit: quote.spirit }, now);
   await repos.wp10.runes.update(playerId, rune.id, {
     templateId: quote.targetTemplateId,
@@ -1661,6 +2072,137 @@ export async function rapidUpRune(
       rank: quote.targetRank,
       copperCost: quote.copper,
       spiritCost: quote.spirit,
+      materialId: material?.materialId ?? null,
+      materialCount: material?.count ?? 0,
+    },
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 08 装备附魔与挖矿采灵（M0-A）                                              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * 08 装备附魔：武器/盔甲消耗铜钱提升 enhanceLevel（上限按 equipment_enchants 品质档位），
+ * 升入需要 `require_enchant` 炼化门槛的档位时要求装备玄铁炼化等级满足。
+ */
+export async function enchantEquipment(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  equipmentId: string,
+  now: number,
+): Promise<Wp10ActionOutcome> {
+  const row = await repos.wp10.equipment.findById(playerId, equipmentId);
+  if (!row) throw appError('NOT_FOUND', '装备不存在', { equipmentId });
+  const quote = getEnchantEquipmentQuote(tables, {
+    quality: row.quality,
+    equipmentType: row.equipmentType,
+    currentEnhanceLevel: row.enhanceLevel,
+  });
+  if (!quote) {
+    throw appError(
+      'CONFLICT',
+      isEnchantableEquipmentType(tables, row.equipmentType) ? '装备已达附魔上限' : '该类型装备不可附魔',
+      { equipmentId, equipmentType: row.equipmentType },
+    );
+  }
+  if (row.forgeLevel < quote.requiresEnchant) {
+    throw appError('PREREQUISITE_NOT_MET', `附魔至 +${quote.targetLevel} 需要玄铁炼化等级达到 ${quote.requiresEnchant}`, {
+      requiresEnchant: quote.requiresEnchant,
+      forgeLevel: row.forgeLevel,
+      targetLevel: quote.targetLevel,
+    });
+  }
+  await chargePlayer(repos, playerId, { copper: quote.copperCost }, now);
+  await repos.wp10.equipment.update(playerId, row.id, { enhanceLevel: quote.targetLevel, updatedAt: now });
+  return {
+    message: `装备附魔成功：+${quote.targetLevel}`,
+    result: {
+      kind: 'equipment-enchant',
+      equipmentId: row.id,
+      enhanceLevel: quote.targetLevel,
+      stat: quote.stat,
+      statGain: quote.statGain,
+      copperCost: quote.copperCost,
+    },
+  };
+}
+
+/** 08 挖矿：按档位支付铜钱或元宝，累计挖掘次数并在命中 enchant_dig_awards 里程碑时发放奖励。 */
+export async function digEnchant(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  input: { mode: 'sliver' | 'gold' },
+  now: number,
+): Promise<Wp10ActionOutcome> {
+  const quote = getEnchantDigQuote(tables, input.mode);
+  if (!quote) throw appError('NOT_FOUND', '挖矿档位配置缺失', { mode: input.mode });
+  const state = await repos.wp10.enchantState.findByPlayer(playerId);
+  const nextCount = (input.mode === 'gold' ? (state?.goldDigCount ?? 0) : (state?.digCount ?? 0)) + 1;
+  await chargePlayer(repos, playerId, { copper: quote.copper, gold: quote.gold }, now);
+  const award = resolveEnchantDigAward(tables, { mode: input.mode, nextCount });
+  await repos.wp10.enchantState.upsert(
+    playerId,
+    input.mode === 'gold' ? { goldDigCount: nextCount } : { digCount: nextCount },
+    now,
+  );
+  if (award.copper > 0) await grantPlayer(repos, playerId, { copper: award.copper }, now);
+  for (const item of award.items) await grantMaterial(repos, playerId, item.itemId, item.count, now);
+  return {
+    message: award.copper > 0 || award.items.length > 0 ? '挖矿命中里程碑奖励' : '挖矿完成',
+    result: {
+      kind: 'enchant-dig',
+      mode: input.mode,
+      count: nextCount,
+      copperCost: quote.copper,
+      goldCost: quote.gold,
+      awardCopper: award.copper,
+      items: award.items,
+    },
+  };
+}
+
+/** 08 采灵：仅 UTC+8 的 enchant_times 窗口内可进行；按表权重 seeded 抽取强化石 / 元宝 / 龙脉双倍 / 失败。 */
+export async function harvestEnchant(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  now: number,
+  nextRandom: () => number,
+): Promise<Wp10ActionOutcome> {
+  const secondsOfDay = getUtc8SecondsOfDay(now);
+  const window = getEnchantTimeWindow(tables, secondsOfDay);
+  if (!window) throw appError('CONFLICT', '当前不在采灵时段内', { secondsOfDay });
+  const state = await repos.wp10.enchantState.findByPlayer(playerId);
+  const nextCount = (state?.harvestCount ?? 0) + 1;
+  // enchant_times 行主键列名为 idenchant_time（id=2 对应 UTC+8 12:00-12:15 强化时段）
+  const isBuffed = window.idenchant_time === 2;
+  const outcome = resolveEnchantHarvest(tables, { harvestCount: nextCount, isBuffed, roll: nextRandom });
+  const stoneItemId = getEnchantStoneItemId(tables);
+  await repos.wp10.enchantState.upsert(playerId, { harvestCount: nextCount }, now);
+  if (outcome.stoneCount > 0 && stoneItemId) {
+    await grantMaterial(repos, playerId, stoneItemId, outcome.stoneCount, now);
+  }
+  if (outcome.gold > 0) await grantPlayer(repos, playerId, { gold: outcome.gold }, now);
+  return {
+    message:
+      outcome.gold > 0
+        ? `采灵获得元宝 ×${outcome.gold}`
+        : outcome.stoneCount > 0
+          ? `采灵获得强化石 ×${outcome.stoneCount}`
+          : '本次采灵一无所获',
+    result: {
+      kind: 'enchant-harvest',
+      chanceId: outcome.chanceId,
+      name: outcome.name,
+      stoneCount: outcome.stoneCount,
+      stoneItemId: outcome.stoneCount > 0 ? stoneItemId : null,
+      gold: outcome.gold,
+      isDouble: outcome.isDouble,
+      isBuffed,
+      harvestCount: nextCount,
     },
   };
 }

@@ -277,6 +277,8 @@ function Wp10EquipmentPanelBody() {
   const [runeTargetRank, setRuneTargetRank] = useState(2);
   const [runeMaterialByPrimary, setRuneMaterialByPrimary] = useState<Record<string, string>>({});
   const [inheritSourceByTarget, setInheritSourceByTarget] = useState<Record<string, string>>({});
+  const [gemSynthQuality, setGemSynthQuality] = useState(2);
+  const [runeExchangeType, setRuneExchangeType] = useState(1);
 
   const [branches, setBranches] = useState<Wp10TechBranchesResponse | null>(null);
   const [techBranch, setTechBranch] = useState<number | null>(null);
@@ -487,6 +489,14 @@ function Wp10EquipmentPanelBody() {
 
         {catalog && state && tab === 'forge' ? (
           <div className="flex flex-col gap-2" data-testid="wp10-tab-forge">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#b9c6da]" data-testid="wp10-forge-materials">
+              <span className={`rounded bg-white/[0.06] px-1.5 py-0.5 ${NUM}`}>
+                玄铁 {state.materials.item_mat_xuantie ?? 0}
+              </span>
+              <span className={`rounded bg-white/[0.06] px-1.5 py-0.5 ${NUM}`}>
+                强化石 {state.materials.item_mat_enhance_stone ?? 0}
+              </span>
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] text-[#a9b8cf]">
                 玄铁炼化消耗铜钱（基础价 {catalog.equipment.forge.prices[0]?.price ?? 0} + 锁定成本），成功提升炼化等级并概率觉醒特技。
@@ -550,6 +560,9 @@ function Wp10EquipmentPanelBody() {
                       <span className={`rounded bg-white/[0.06] px-1.5 py-0.5 ${NUM}`}>
                         炼化经验 {item.forgeExp}
                       </span>
+                      <span className={`rounded bg-white/[0.06] px-1.5 py-0.5 ${NUM}`}>
+                        附魔 +{item.enhanceLevel}
+                      </span>
                     </div>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       <button
@@ -567,6 +580,16 @@ function Wp10EquipmentPanelBody() {
                         onClick={() => void run(`forge1-${item.id}`, () => wp10EquipmentApi.forge(item.id, 1))}
                       >
                         锁定1件炼化
+                      </button>
+                      <button
+                        type="button"
+                        className={BTN}
+                        disabled={busy !== null}
+                        onClick={() =>
+                          void run(`enchant-${item.id}`, () => wp10EquipmentApi.enchantEquipment(item.id))
+                        }
+                      >
+                        附魔 +{item.enhanceLevel + 1}
                       </button>
                       <button
                         type="button"
@@ -596,6 +619,39 @@ function Wp10EquipmentPanelBody() {
                   </div>
                 );
               })}
+            </div>
+            <div className={`${CARD} flex flex-wrap items-center gap-2`} data-testid="wp10-enchant-dig-harvest">
+              <span className="text-[11px] text-[#a9b8cf]">
+                挖矿：灵石镐扣铜钱 / 金龙镐扣元宝，累计次数命中里程碑发强化石；采灵仅在 00:00-00:15、12:00-12:15、19:00-19:15（UTC+8）时段开放。
+              </span>
+              <span className={`text-[11px] ${NUM} text-[#cfe0f6]`}>
+                灵石镐 {state.enchant.digCount} 次 · 金龙镐 {state.enchant.goldDigCount} 次 · 采灵{' '}
+                {state.enchant.harvestCount} 次
+              </span>
+              <button
+                type="button"
+                className={BTN_PRIMARY}
+                disabled={busy !== null}
+                onClick={() => void run('enchant-dig-sliver', () => wp10EquipmentApi.enchantDig('sliver'))}
+              >
+                灵石镐挖矿
+              </button>
+              <button
+                type="button"
+                className={BTN}
+                disabled={busy !== null}
+                onClick={() => void run('enchant-dig-gold', () => wp10EquipmentApi.enchantDig('gold'))}
+              >
+                金龙镐挖矿
+              </button>
+              <button
+                type="button"
+                className={BTN_PRIMARY}
+                disabled={busy !== null}
+                onClick={() => void run('enchant-harvest', () => wp10EquipmentApi.enchantHarvest())}
+              >
+                挖矿采灵
+              </button>
             </div>
           </div>
         ) : null}
@@ -650,6 +706,9 @@ function Wp10EquipmentPanelBody() {
               >
                 兑换护符
               </button>
+              <span className={`text-[11px] ${NUM} text-[#cfe0f6]`}>
+                护符工具 {state.materials.amulet ?? 0}
+              </span>
               <label className="flex items-center gap-1.5 text-[11px] text-[#a9b8cf]">
                 目标武将
                 <HeroIdSelect heroes={heroes} value={heroId} onChange={setHeroId} allowEmpty />
@@ -697,6 +756,14 @@ function Wp10EquipmentPanelBody() {
                       onClick={() => void run(`amulet-forge-${amulet.id}`, () => wp10EquipmentApi.amuletForge(amulet.id))}
                     >
                       神铸升阶
+                    </button>
+                    <button
+                      type="button"
+                      className={BTN}
+                      disabled={busy !== null}
+                      onClick={() => void run(`amulet-swap-${amulet.id}`, () => wp10EquipmentApi.amuletSwap(amulet.id))}
+                    >
+                      替换特技
                     </button>
                     <button
                       type="button"
@@ -758,6 +825,19 @@ function Wp10EquipmentPanelBody() {
               >
                 兑换法宝
               </button>
+              <button
+                type="button"
+                className={BTN}
+                disabled={busy !== null}
+                onClick={() =>
+                  void run('artifact-material-buy', () => wp10EquipmentApi.artifactMaterialExchange(1))
+                }
+              >
+                兑换法宝精魄 ×1
+              </button>
+              <span className={`text-[11px] ${NUM} text-[#cfe0f6]`}>
+                法宝精魄 {state.materials.relic ?? 0}
+              </span>
               <span className="text-[11px] text-[#a9b8cf]">
                 最高 {catalog.artifact.upgradeAdvanceds.length} 级 · 制衡元宝{' '}
                 {catalog.artifact.zhihengs[0]?.gold ?? 0} · 冷却 {catalog.artifact.zhihengs[0]?.time ?? 0} 小时
@@ -781,6 +861,9 @@ function Wp10EquipmentPanelBody() {
                       <span className="rounded bg-white/[0.06] px-1.5 py-0.5">{heroLabel(artifact.equippedHeroId)}</span>
                       <span className="rounded bg-white/[0.06] px-1.5 py-0.5">继承 {artifact.inheritCount} 次</span>
                       <span className="rounded bg-white/[0.06] px-1.5 py-0.5">制衡 {artifact.zhihengCount} 次</span>
+                      <span className={`rounded bg-white/[0.06] px-1.5 py-0.5 ${NUM}`}>
+                        锻造 {artifact.forgeLevel}
+                      </span>
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       <button
@@ -812,6 +895,16 @@ function Wp10EquipmentPanelBody() {
                         }
                       >
                         制衡重铸
+                      </button>
+                      <button
+                        type="button"
+                        className={BTN}
+                        disabled={busy !== null}
+                        onClick={() =>
+                          void run(`artifact-forge-${artifact.id}`, () => wp10EquipmentApi.artifactForge(artifact.id))
+                        }
+                      >
+                        锻造
                       </button>
                       <button
                         type="button"
@@ -921,6 +1014,29 @@ function Wp10EquipmentPanelBody() {
               >
                 取消激活
               </button>
+              <div className="flex min-w-[124px] flex-col gap-1 text-[12px] text-[#a9b8cf]">
+                <span>合成宝石品质</span>
+                <SelectMenu
+                  ariaLabel="选择合成宝石品质"
+                  value={String(gemSynthQuality)}
+                  onChange={(val) => setGemSynthQuality(Number(val))}
+                  options={[2, 3, 4, 5].map((quality) => ({
+                    value: String(quality),
+                    label: `品质 ${quality}`,
+                  }))}
+                />
+              </div>
+              <button
+                type="button"
+                className={BTN_PRIMARY}
+                disabled={busy !== null}
+                onClick={() => void run('gem-synthesize', () => wp10EquipmentApi.synthesizeGem(gemSynthQuality))}
+              >
+                合成宝石
+              </button>
+              <span className={`text-[11px] ${NUM} text-[#cfe0f6]`}>
+                宝石精华 {state.materials.gem_essence ?? 0} · 宝石碎片 {state.materials.gem_shard ?? 0}
+              </span>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {state.gems.map((gem: Wp10GemView) => (
@@ -1020,6 +1136,39 @@ function Wp10EquipmentPanelBody() {
                   })}
                 />
               </div>
+              <div className="flex min-w-[124px] flex-col gap-1 text-[12px] text-[#a9b8cf]">
+                <span>兑换符石类型</span>
+                <SelectMenu
+                  ariaLabel="选择兑换符石类型"
+                  value={String(runeExchangeType)}
+                  onChange={(val) => setRuneExchangeType(Number(val))}
+                  options={Array.from({ length: 9 }, (_, index) => ({
+                    value: String(index + 1),
+                    label: `${index + 1} 类符石`,
+                  }))}
+                />
+              </div>
+              <button
+                type="button"
+                className={BTN_PRIMARY}
+                disabled={busy !== null}
+                onClick={() => void run('rune-exchange', () => wp10EquipmentApi.exchangeRune(runeExchangeType))}
+              >
+                兑换符石
+              </button>
+              <button
+                type="button"
+                className={BTN}
+                disabled={busy !== null}
+                onClick={() =>
+                  void run('rune-slot-open', () => wp10EquipmentApi.openRuneSlot(6 + state.runeSlots.length))
+                }
+              >
+                开启下一符位（{6 + state.runeSlots.length + 1} 号）
+              </button>
+              <span className={`text-[11px] ${NUM} text-[#cfe0f6]`}>
+                符石碎片 {state.materials.rune1 ?? 0} · 扩展符位 {state.runeSlots.length}/2
+              </span>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {state.runes.map((rune: Wp10RuneView) => {

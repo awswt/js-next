@@ -8,19 +8,28 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import {
   Wp10AmuletEquipRequestSchema,
   Wp10AmuletExchangeRequestSchema,
+  Wp10AmuletSwapRequestSchema,
   Wp10ArtifactEquipRequestSchema,
   Wp10ArtifactExchangeRequestSchema,
+  Wp10ArtifactForgeRequestSchema,
   Wp10ArtifactInheritRequestSchema,
+  Wp10ArtifactMaterialExchangeRequestSchema,
   Wp10BatchForgeEquipmentRequestSchema,
+  Wp10EnchantDigRequestSchema,
+  Wp10EnchantEquipmentRequestSchema,
+  Wp10EnchantHarvestRequestSchema,
   Wp10EquipEquipmentRequestSchema,
   Wp10ForgeEquipmentRequestSchema,
   Wp10ForgeExchangeRequestSchema,
   Wp10GemPlaceRequestSchema,
   Wp10GemSuitActivateRequestSchema,
+  Wp10GemSynthesizeRequestSchema,
   Wp10GemTrainRequestSchema,
   Wp10RuneEquipRequestSchema,
+  Wp10RuneExchangeRequestSchema,
   Wp10RuneFuseRequestSchema,
   Wp10RuneRapidUpRequestSchema,
+  Wp10RuneSlotOpenRequestSchema,
   Wp10TechBranchQuerySchema,
   Wp10TechNodeUpRequestSchema,
   type Wp10EquipmentSetsResponse,
@@ -43,14 +52,19 @@ import {
   clearTechQueueCd,
   disassembleAmulet,
   disassembleGem,
+  digEnchant,
   downgradeArtifact,
+  enchantEquipment,
   equipAmulet,
   equipArtifact,
   equipRune,
   equipWp10Equipment,
   exchangeAmulet,
   exchangeArtifact,
+  exchangeArtifactMaterial,
   exchangeForgeEquipment,
+  exchangeRune,
+  forgeArtifact,
   forgeAmulet,
   forgeEquipment,
   fuseRunes,
@@ -58,12 +72,16 @@ import {
   getTechBranches,
   getTechNode,
   inheritArtifact,
+  harvestEnchant,
   loadWp10Catalog,
   loadWp10Tables,
   openAmuletSlot,
+  openRuneSlot,
   placeGem,
   rapidUpRune,
   researchTechNode,
+  swapAmulet,
+  synthesizeGem,
   trainGem,
   unequipRune,
   unloadGem,
@@ -191,6 +209,29 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     );
   });
 
+  // R3-B · 08 装备附魔：消耗铜钱提升 enhanceLevel（受 require_enchant 炼化门槛限制）
+  app.post('/equipment/:id/enchant', { preHandler: auth }, async (request) => {
+    const id = parseIdParam(request);
+    parseInput(Wp10EnchantEquipmentRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) => enchantEquipment(repos, tables, playerId, id, now));
+  });
+
+  /* --------------------------- 08 挖矿与采灵 ------------------------------ */
+
+  // R3-B · 08 挖矿：按档位支付铜钱/元宝，累计次数并结算里程碑奖励
+  app.post('/enchant/dig', { preHandler: auth }, async (request) => {
+    const body = parseInput(Wp10EnchantDigRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) => digEnchant(repos, tables, playerId, body, now));
+  });
+
+  // R3-B · 08 采灵：仅配置表 enchant_times 窗口内可采，seeded 随机产出强化石/元宝
+  app.post('/enchant/harvest', { preHandler: auth }, async (request) => {
+    parseInput(Wp10EnchantHarvestRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now, nextRandom }) =>
+      harvestEnchant(repos, tables, playerId, now, nextRandom),
+    );
+  });
+
   /* ---------------------------------- 护符 --------------------------------- */
 
   app.post('/amulets/exchange', { preHandler: auth }, async (request) => {
@@ -208,6 +249,15 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   app.post('/amulets/:id/forge', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
     return mutate(request, ({ repos, tables, playerId, now }) => forgeAmulet(repos, tables, playerId, id, now));
+  });
+
+  // R3-B · 11 护符特技替换（swap）：消耗锻造工具 + 铜钱，确定性重随特技
+  app.post('/amulets/:id/swap', { preHandler: auth }, async (request) => {
+    const id = parseIdParam(request);
+    parseInput(Wp10AmuletSwapRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now, nextRandom }) =>
+      swapAmulet(repos, tables, playerId, id, now, nextRandom),
+    );
   });
 
   app.post('/amulets/:id/disassemble', { preHandler: auth }, async (request) => {
@@ -261,6 +311,21 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     return mutate(request, ({ repos, playerId, now }) => equipArtifact(repos, playerId, id, body, now));
   });
 
+  // R3-B · 12 法宝材料兑换（铜钱 → 法宝精魄）
+  app.post('/artifacts/material/exchange', { preHandler: auth }, async (request) => {
+    const body = parseInput(Wp10ArtifactMaterialExchangeRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) =>
+      exchangeArtifactMaterial(repos, tables, playerId, body, now),
+    );
+  });
+
+  // R3-B · 12 法宝锻造：消耗法宝精魄 + 铜钱提升 forgeLevel（放大法宝词条加成）
+  app.post('/artifacts/:id/forge', { preHandler: auth }, async (request) => {
+    const id = parseIdParam(request);
+    parseInput(Wp10ArtifactForgeRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) => forgeArtifact(repos, tables, playerId, id, now));
+  });
+
   /* --------------------------------- 宝石 ---------------------------------- */
 
   app.post('/gems/:id/train', { preHandler: auth }, async (request) => {
@@ -290,6 +355,14 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     return mutate(request, ({ repos, tables, playerId, now }) => activateGemSuit(repos, tables, playerId, body, now));
   });
 
+  // R3-B · 09 宝石合成：消耗宝石精华 + 铜钱，按品质随机产出一枚 Lv.1 宝石
+  app.post('/gems/synthesize', { preHandler: auth }, async (request) => {
+    const body = parseInput(Wp10GemSynthesizeRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now, nextRandom }) =>
+      synthesizeGem(repos, tables, playerId, body, now, nextRandom),
+    );
+  });
+
   /* --------------------------------- 符石 ---------------------------------- */
 
   app.post('/runes/:id/fuse', { preHandler: auth }, async (request) => {
@@ -301,7 +374,7 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   app.post('/runes/:id/equip', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
     const body = parseInput(Wp10RuneEquipRequestSchema, request.body ?? {});
-    return mutate(request, ({ repos, playerId, now }) => equipRune(repos, playerId, id, body, now));
+    return mutate(request, ({ repos, tables, playerId, now }) => equipRune(repos, tables, playerId, id, body, now));
   });
 
   app.post('/runes/:id/unequip', { preHandler: auth }, async (request) => {
@@ -313,6 +386,18 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     const id = parseIdParam(request);
     const body = parseInput(Wp10RuneRapidUpRequestSchema, request.body ?? {});
     return mutate(request, ({ repos, tables, playerId, now }) => rapidUpRune(repos, tables, playerId, id, body, now));
+  });
+
+  // R3-B · 10 符石兑换：消耗符石碎片 + 铜钱，产出指定类型的 1 阶符石
+  app.post('/runes/exchange', { preHandler: auth }, async (request) => {
+    const body = parseInput(Wp10RuneExchangeRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) => exchangeRune(repos, tables, playerId, body, now));
+  });
+
+  // R3-B · 10 符石开孔：按 rune_slot_rules 解锁基础槽位之外的扩展槽位
+  app.post('/runes/slots/open', { preHandler: auth }, async (request) => {
+    const body = parseInput(Wp10RuneSlotOpenRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) => openRuneSlot(repos, tables, playerId, body, now));
   });
 
   /* -------------------------------- 科技树 --------------------------------- */

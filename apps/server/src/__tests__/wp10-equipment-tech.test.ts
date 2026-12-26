@@ -21,6 +21,7 @@ import {
   Wp10TechBranchesResponseSchema,
   computeHeroStats,
   getArtifactAttributeBonuses,
+  getUtc8SecondsOfDay,
 } from '@js/shared';
 import { buildApp } from '../app.js';
 import { getActiveSchemaDialect, setActiveSchemaDialect } from '../db/schema.js';
@@ -52,11 +53,53 @@ async function createGuest(): Promise<Guest> {
   };
 }
 
+/** R3-B 养成材料库存：默认给 topUp 玩家备足一份，避免旧用例因材料不足中断（消耗明细由新增用例单独断言）。 */
+const DEFAULT_MATERIAL_STOCK: Record<string, number> = {
+  item_mat_xuantie: 9_999,
+  gem_essence: 9_999,
+  gem_shard: 9_999,
+  amulet: 9_999,
+  rune1: 9_999,
+  relic: 9_999,
+};
+
+async function seedMaterials(playerId: string, counts: Record<string, number>): Promise<void> {
+  for (const [itemId, quantity] of Object.entries(counts)) {
+    if (quantity <= 0) continue;
+    const existing = await app.context.db.client.execute({
+      sql: 'SELECT id, quantity FROM player_inventory WHERE player_id = ? AND item_id = ? AND enhance_level = 0',
+      args: [playerId, itemId],
+    });
+    const row = existing.rows[0] as unknown as { id: unknown; quantity: unknown } | undefined;
+    if (row) {
+      await app.context.db.client.execute({
+        sql: 'UPDATE player_inventory SET quantity = ?, updated_at = ? WHERE id = ?',
+        args: [Number(row.quantity) + quantity, clock, Number(row.id)],
+      });
+    } else {
+      await app.context.db.client.execute({
+        sql: 'INSERT INTO player_inventory (player_id, item_id, quantity, enhance_level, extra_stats_json, updated_at) VALUES (?, ?, ?, 0, ?, ?)',
+        args: [playerId, itemId, quantity, '{}', clock],
+      });
+    }
+  }
+}
+
+async function materialQuantity(playerId: string, itemId: string): Promise<number> {
+  const res = await app.context.db.client.execute({
+    sql: 'SELECT quantity FROM player_inventory WHERE player_id = ? AND item_id = ? AND enhance_level = 0',
+    args: [playerId, itemId],
+  });
+  const row = res.rows[0] as unknown as { quantity: unknown } | undefined;
+  return row ? Number(row.quantity) : 0;
+}
+
 async function topUp(playerId: string, copper = 5_000_000, spirit = 500_000, gold = 1_000_000): Promise<void> {
   await app.context.db.client.execute({
     sql: 'UPDATE players SET copper = ?, spirit = ?, gold = ?, level = 200, vip_level = 5 WHERE id = ?',
     args: [copper, spirit, gold, playerId],
   });
+  await seedMaterials(playerId, DEFAULT_MATERIAL_STOCK);
 }
 
 async function balances(playerId: string): Promise<{ copper: number; gold: number; spirit: number }> {
@@ -170,11 +213,12 @@ describe('WP10 未登录守卫 / 配置表 / 科技树懒加载', () => {
     const res = await app.inject({ method: 'GET', url: '/api/v1/wp10/catalog', headers: guest.headers });
     expect(res.statusCode).toBe(200);
     const catalog = Wp10CatalogResponseSchema.parse(parseBody(res));
-    expect(catalog.meta.missingTables).toContain('amulet_forge_tool');
+    // R3-B：护符锻造工具表已补齐（amulet_forge_tool 不再缺失）
+    expect(catalog.meta.missingTables).not.toContain('amulet_forge_tool');
     expect(catalog.equipment.sets).toHaveLength(4);
     expect(catalog.equipment.specialitys).toHaveLength(160);
     expect(catalog.amulet.templates).toHaveLength(32);
-    expect(catalog.amulet.forgeToolTableAvailable).toBe(false);
+    expect(catalog.amulet.forgeToolTableAvailable).toBe(true);
     expect(catalog.artifact.templates).toHaveLength(107);
     expect(catalog.artifact.attribParams).toHaveLength(5312);
     expect(catalog.gem.suits).toHaveLength(796);
@@ -1008,5 +1052,591 @@ describe('WP10 等级硬锁（Ch.75）', () => {
     await topUp(guest.playerId);
     const unlocked = await app.inject({ method: 'GET', url: '/api/v1/wp10/state', headers: guest.headers });
     expect(unlocked.statusCode).toBe(200);
+  });
+});
+
+describe('R3-B 养成闭环：材料消耗 / 附魔挖矿采灵 / 宝石符石护符法宝', () => {
+  /** 解锁等级与资源，但不预置任何养成材料（材料库存由各用例显式声明）。 */
+  async function unlockClean(
+    playerId: string,
+    copper = 5_000_000,
+    spirit = 500_000,
+    gold = 1_000_000,
+  ): Promise<void> {
+    clock = 1_800_000_000_000;
+    nextSeedValue = 0;
+    await app.context.db.client.execute({
+      sql: 'UPDATE players SET copper = ?, spirit = ?, gold = ?, level = 200, vip_level = 5 WHERE id = ?',
+      args: [copper, spirit, gold, playerId],
+    });
+  }
+
+  /** 把 clock 对齐到 UTC+8 当日指定秒数，用于采灵时间窗口测试。 */
+  function alignUtc8Clock(targetSeconds: number): void {
+    const base = 1_800_000_000_000;
+    const current = getUtc8SecondsOfDay(base);
+    clock = base + (targetSeconds - current) * 1000;
+  }
+
+  function flatOf(bonus: { flatBonuses: ReadonlyArray<{ stat: string; value: number }> }): Record<string, number> {
+    return Object.fromEntries(bonus.flatBonuses.map((entry) => [entry.stat, entry.value]));
+  }
+
+  it('07 玄铁炼化：成功/失败/批量都扣玄铁（rank2×2），不足时 400 回滚', async () => {
+    const guest = await createGuest();
+    await unlockClean(guest.playerId);
+    const state = await getState(guest.headers);
+    const [eq0, eq1, eq2, eq3] = state.equipment;
+    expect(eq0 && eq1 && eq2 && eq3).toBeTruthy();
+    await seedMaterials(guest.playerId, { item_mat_xuantie: 5 });
+
+    // 单件炼化成功：扣 2400 铜钱 + 2 玄铁
+    nextSeedValue = 0;
+    const before = await balances(guest.playerId);
+    const forged = await expectMutation('/api/v1/equipment/forge', guest.headers, {
+      equipmentId: eq0!.id,
+      lockCount: 1,
+    });
+    expect(forged.result).toMatchObject({
+      kind: 'forge',
+      success: true,
+      copperCost: 2400,
+      newLevel: 1,
+      materialId: 'item_mat_xuantie',
+      materialCount: 2,
+    });
+    expect((await balances(guest.playerId)).copper).toBe(before.copper - 2400);
+    expect(await materialQuantity(guest.playerId, 'item_mat_xuantie')).toBe(3);
+    expect(forged.state.materials.item_mat_xuantie).toBe(3);
+
+    // 单件炼化失败：同样消耗 2 玄铁
+    nextSeedValue = 0xffffffff;
+    const failed = await expectMutation('/api/v1/equipment/forge', guest.headers, { equipmentId: eq1!.id });
+    expect(failed.result).toMatchObject({ kind: 'forge', success: false, materialId: 'item_mat_xuantie', materialCount: 2 });
+    expect(await materialQuantity(guest.playerId, 'item_mat_xuantie')).toBe(1);
+
+    // 玄铁不足（剩 1，需要 2）→ 400 INSUFFICIENT_RESOURCES，铜钱与装备均不变
+    const beforePoor = await balances(guest.playerId);
+    const poor = await postMutation('/api/v1/equipment/forge', guest.headers, { equipmentId: eq0!.id });
+    expect(poor.statusCode).toBe(400);
+    expect(poor.json()).toMatchObject({
+      code: 'INSUFFICIENT_RESOURCES',
+      details: { materialId: 'item_mat_xuantie', required: 2, owned: 1 },
+    });
+    expect((await balances(guest.playerId)).copper).toBe(beforePoor.copper);
+    const afterPoor = await getState(guest.headers);
+    expect(afterPoor.equipment.find((row) => row.id === eq0!.id)?.forgeExp).toBe(20);
+
+    // 批量锻造真实生效：补 4 玄铁后批量两件 → 共扣 4 玄铁 + 4400 铜钱
+    await seedMaterials(guest.playerId, { item_mat_xuantie: 4 });
+    nextSeedValue = 0;
+    const beforeBatch = await balances(guest.playerId);
+    const batch = await expectMutation('/api/v1/equipment/batch-forge', guest.headers, {
+      equipmentIds: [eq2!.id, eq3!.id],
+    });
+    expect(batch.result).toMatchObject({ kind: 'batch-forge', count: 2, successes: 2 });
+    expect((await balances(guest.playerId)).copper).toBe(beforeBatch.copper - 4400);
+    expect(await materialQuantity(guest.playerId, 'item_mat_xuantie')).toBe(1);
+    expect(batch.state.equipment.find((row) => row.id === eq2!.id)?.forgeLevel).toBe(1);
+
+    // 批量中任一件不足 → 整批回滚（玄铁只剩 1，批量两件必失败）
+    const beforeBatchPoor = await balances(guest.playerId);
+    const batchPoor = await postMutation('/api/v1/equipment/batch-forge', guest.headers, {
+      equipmentIds: [eq2!.id, eq3!.id],
+    });
+    expect(batchPoor.statusCode).toBe(400);
+    expect((await balances(guest.playerId)).copper).toBe(beforeBatchPoor.copper);
+    expect(await materialQuantity(guest.playerId, 'item_mat_xuantie')).toBe(1);
+  });
+
+  it('08 装备附魔：+1 消耗铜钱并提升 ATK/DEF，饰品类不可附魔，跨档受玄铁炼化等级门槛限制', async () => {
+    const guest = await createGuest();
+    await unlockClean(guest.playerId);
+    await seedMaterials(guest.playerId, { item_mat_xuantie: 50 });
+    const state = await getState(guest.headers);
+    const weapon = state.equipment.find((row) => row.equipmentType === 1)!;
+    const armor = state.equipment.find((row) => row.equipmentType === 2)!;
+    const accessory = state.equipment.find((row) => row.equipmentType !== 1 && row.equipmentType !== 2)!;
+    const heroId = weapon.equippedHeroId!;
+    expect(heroId).toBeTruthy();
+
+    // 武器 +1：600 铜钱 → ATK +6
+    const beforeWeapon = await balances(guest.playerId);
+    const enchanted = await expectMutation(`/api/v1/equipment/${weapon.id}/enchant`, guest.headers);
+    expect(enchanted.result).toMatchObject({
+      kind: 'equipment-enchant',
+      equipmentId: weapon.id,
+      enhanceLevel: 1,
+      stat: 'ATK',
+      statGain: 6,
+      copperCost: 600,
+    });
+    expect((await balances(guest.playerId)).copper).toBe(beforeWeapon.copper - 600);
+    expect(enchanted.state.equipment.find((row) => row.id === weapon.id)?.enhanceLevel).toBe(1);
+    // 套装 ATK 300 + 附魔 ATK 6 = 306
+    expect(flatOf(enchanted.state.bonusesByHeroId[heroId]!).ATK).toBe(306);
+
+    // 附魔 +2：1200 铜钱 → ATK 取新档位 18（不累加）→ 300 + 18 = 318
+    const second = await expectMutation(`/api/v1/equipment/${weapon.id}/enchant`, guest.headers);
+    expect(second.result).toMatchObject({ enhanceLevel: 2, stat: 'ATK', statGain: 18, copperCost: 1200 });
+    expect(flatOf(second.state.bonusesByHeroId[heroId]!).ATK).toBe(318);
+
+    // 盔甲 +1：400 铜钱 → DEF +4
+    const armorRes = await expectMutation(`/api/v1/equipment/${armor.id}/enchant`, guest.headers);
+    expect(armorRes.result).toMatchObject({ enhanceLevel: 1, stat: 'DEF', statGain: 4, copperCost: 400 });
+    expect(flatOf(armorRes.state.bonusesByHeroId[heroId]!).DEF).toBe(4);
+
+    // 饰品（兵魂/兵戎石）不可附魔 → 409 CONFLICT
+    const accessoryRes = await postMutation(`/api/v1/equipment/${accessory.id}/enchant`, guest.headers);
+    expect(accessoryRes.statusCode).toBe(409);
+    expect(accessoryRes.json()).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('不可附魔') });
+
+    // 跨档门槛：把武器附魔直接置为 +9（品质 2 的 10 档 require_enchant=1），炼化 0 级 → 400 PREREQUISITE_NOT_MET
+    await app.context.db.client.execute({
+      sql: 'UPDATE p9_wp10_player_equipment SET enhance_level = 9 WHERE id = ? AND player_id = ?',
+      args: [weapon.id, guest.playerId],
+    });
+    const beforeGate = await balances(guest.playerId);
+    const gate = await postMutation(`/api/v1/equipment/${weapon.id}/enchant`, guest.headers);
+    expect(gate.statusCode).toBe(400);
+    expect(gate.json()).toMatchObject({
+      code: 'PREREQUISITE_NOT_MET',
+      message: expect.stringContaining('玄铁炼化等级达到 1'),
+      details: { requiresEnchant: 1, forgeLevel: 0, targetLevel: 10 },
+    });
+    expect((await balances(guest.playerId)).copper).toBe(beforeGate.copper);
+
+    // 先玄铁炼化成功 1 次（forgeLevel 1）→ 附魔 +10 放行（费用 6000，ATK 取 +10 档 weapon_value=330）
+    nextSeedValue = 0;
+    const forged = await expectMutation('/api/v1/equipment/forge', guest.headers, { equipmentId: weapon.id });
+    expect(forged.state.equipment.find((row) => row.id === weapon.id)?.forgeLevel).toBe(1);
+    const pass = await expectMutation(`/api/v1/equipment/${weapon.id}/enchant`, guest.headers);
+    expect(pass.result).toMatchObject({ enhanceLevel: 10, stat: 'ATK', statGain: 330, copperCost: 6000 });
+    expect(flatOf(pass.state.bonusesByHeroId[heroId]!).ATK).toBe(300 + 330);
+  });
+
+  it('08 挖矿：灵石镐扣铜钱 / 金龙镐扣元宝，命中里程碑发放强化石', async () => {
+    const guest = await createGuest();
+    await unlockClean(guest.playerId);
+    await getState(guest.headers);
+    // 预置计数：普通挖矿 19 次、金龙镐 1 次 → 下一次分别命中 times=20（40 强化石）与 times=2（120 强化石）
+    await app.context.db.client.execute({
+      sql: 'INSERT INTO p9_wp10_player_enchant_state (player_id, dig_count, gold_dig_count, harvest_count, updated_at) VALUES (?, 19, 1, 0, ?)',
+      args: [guest.playerId, clock],
+    });
+
+    const before = await balances(guest.playerId);
+    const dug = await expectMutation('/api/v1/enchant/dig', guest.headers, { mode: 'sliver' });
+    expect(dug.result).toMatchObject({
+      kind: 'enchant-dig',
+      mode: 'sliver',
+      count: 20,
+      copperCost: 200,
+      goldCost: 0,
+      awardCopper: 0,
+      items: [{ itemId: 'item_mat_enhance_stone', count: 40 }],
+    });
+    expect((await balances(guest.playerId)).copper).toBe(before.copper - 200);
+    expect(await materialQuantity(guest.playerId, 'item_mat_enhance_stone')).toBe(40);
+    expect(dug.state.enchant.digCount).toBe(20);
+
+    // 金龙镐：扣 70 元宝，命中 2 次里程碑 → 120 强化石
+    const beforeGold = await balances(guest.playerId);
+    const goldDig = await expectMutation('/api/v1/enchant/dig', guest.headers, { mode: 'gold' });
+    expect(goldDig.result).toMatchObject({
+      kind: 'enchant-dig',
+      mode: 'gold',
+      count: 2,
+      copperCost: 0,
+      goldCost: 70,
+      items: [{ itemId: 'item_mat_enhance_stone', count: 120 }],
+    });
+    expect((await balances(guest.playerId)).gold).toBe(beforeGold.gold - 70);
+    expect(await materialQuantity(guest.playerId, 'item_mat_enhance_stone')).toBe(160);
+    expect(goldDig.state.enchant.goldDigCount).toBe(2);
+
+    // 非里程碑次数：只扣费不发奖
+    const plain = await expectMutation('/api/v1/enchant/dig', guest.headers, { mode: 'sliver' });
+    expect(plain.result).toMatchObject({ count: 21, copperCost: 200, items: [], awardCopper: 0 });
+    expect(await materialQuantity(guest.playerId, 'item_mat_enhance_stone')).toBe(160);
+  });
+
+  it('08 采灵：窗口外 409；强化时段产出强化石；元宝档按 harvest_golds 发放；失败档无产出', async () => {
+    const guest = await createGuest();
+    await unlockClean(guest.playerId);
+    await getState(guest.headers);
+
+    // UTC+8 00:16:40（1000s）不在任一 enchant_times 窗口内 → 409 CONFLICT
+    alignUtc8Clock(1000);
+    const outside = await postMutation('/api/v1/enchant/harvest', guest.headers);
+    expect(outside.statusCode).toBe(409);
+    expect(outside.json()).toMatchObject({ code: 'CONFLICT', message: '当前不在采灵时段内' });
+    expect((await getState(guest.headers)).enchant.harvestCount).toBe(0);
+
+    // 强化时段 43200..44100（id=2）：roll 0.05 → 档位 2「少量石头」，强化概率 30 → 3 颗强化石
+    alignUtc8Clock(43_200);
+    nextSeedValue = Math.floor(0.05 * 0x1_0000_0000);
+    const buffed = await expectMutation('/api/v1/enchant/harvest', guest.headers);
+    expect(buffed.result).toMatchObject({
+      kind: 'enchant-harvest',
+      chanceId: 2,
+      name: '少量石头',
+      stoneCount: 3,
+      stoneItemId: 'item_mat_enhance_stone',
+      gold: 0,
+      isDouble: false,
+      isBuffed: true,
+      harvestCount: 1,
+    });
+    expect(await materialQuantity(guest.playerId, 'item_mat_enhance_stone')).toBe(3);
+    expect(buffed.state.enchant.harvestCount).toBe(1);
+
+    // 同窗口 roll 0.66 → 档位 8「海量石头」；强化时段 gold_chance=100 必中 → 第 2 次采灵基准元宝 15
+    const beforeGold = await balances(guest.playerId);
+    nextSeedValue = Math.floor(0.66 * 0x1_0000_0000);
+    const goldHarvest = await expectMutation('/api/v1/enchant/harvest', guest.headers);
+    expect(goldHarvest.result).toMatchObject({
+      kind: 'enchant-harvest',
+      chanceId: 8,
+      name: '海量石头',
+      stoneCount: 0,
+      stoneItemId: null,
+      gold: 15,
+      isDouble: false,
+      isBuffed: true,
+      harvestCount: 2,
+    });
+    expect((await balances(guest.playerId)).gold).toBe(beforeGold.gold + 15);
+    expect(await materialQuantity(guest.playerId, 'item_mat_enhance_stone')).toBe(3);
+
+    // 普通窗口 [0, 900)（id=1，非强化）：roll 0.5 → 档位 6「大量石头」，非强化石头概率 8 → 未命中，无产出
+    alignUtc8Clock(100);
+    nextSeedValue = Math.floor(0.5 * 0x1_0000_0000);
+    const failed = await expectMutation('/api/v1/enchant/harvest', guest.headers);
+    expect(failed.result).toMatchObject({
+      kind: 'enchant-harvest',
+      chanceId: 6,
+      stoneCount: 0,
+      gold: 0,
+      isBuffed: false,
+      harvestCount: 3,
+    });
+    expect((await balances(guest.playerId)).gold).toBe(beforeGold.gold + 15);
+  });
+
+  it('09 宝石：合成消耗宝石精华与铜钱、培养消耗精华、分解返还宝石碎片（不足 400 回滚）', async () => {
+    const guest = await createGuest();
+    await unlockClean(guest.playerId);
+    await getState(guest.headers);
+    await seedMaterials(guest.playerId, { gem_essence: 5 });
+
+    // 合成品质 2 宝石：5 精华 + 1000 铜钱；seed=0 → 池首 gem_templates[quality=2][0]=id 1
+    nextSeedValue = 0;
+    const before = await balances(guest.playerId);
+    const synth = await expectMutation('/api/v1/gems/synthesize', guest.headers, { quality: 2 });
+    expect(synth.result).toMatchObject({
+      kind: 'gem-synthesize',
+      templateId: 1,
+      quality: 2,
+      materialId: 'gem_essence',
+      materialCount: 5,
+      copperCost: 1000,
+    });
+    expect((await balances(guest.playerId)).copper).toBe(before.copper - 1000);
+    expect(await materialQuantity(guest.playerId, 'gem_essence')).toBe(0);
+    expect(synth.state.gems).toHaveLength(3);
+    const newGemId = (synth.result as { gemId: string }).gemId;
+    expect(synth.state.gems.find((gem) => gem.id === newGemId)).toMatchObject({
+      templateId: 1,
+      quality: 2,
+      level: 1,
+      exp: 0,
+      equippedAmuletId: null,
+      socketIndex: null,
+    });
+
+    // 精华不足 → 400 INSUFFICIENT_RESOURCES，铜钱不扣、宝石数量不变
+    const poorBefore = await balances(guest.playerId);
+    const poor = await postMutation('/api/v1/gems/synthesize', guest.headers, { quality: 2 });
+    expect(poor.statusCode).toBe(400);
+    expect(poor.json()).toMatchObject({
+      code: 'INSUFFICIENT_RESOURCES',
+      details: { materialId: 'gem_essence', required: 5, owned: 0 },
+    });
+    expect((await balances(guest.playerId)).copper).toBe(poorBefore.copper);
+    expect((await getState(guest.headers)).gems).toHaveLength(3);
+
+    // 培养（1 级宝石 → 档位 1）：2 精华 + 500 铜钱 → +5 经验
+    await seedMaterials(guest.playerId, { gem_essence: 2 });
+    const trainTarget = synth.state.gems.find((gem) => gem.id !== newGemId && gem.equippedAmuletId === null)!;
+    const trainBefore = await balances(guest.playerId);
+    const train = await expectMutation(`/api/v1/gems/${trainTarget.id}/train`, guest.headers, { trainId: 1 });
+    expect(train.result).toMatchObject({
+      kind: 'gem-train',
+      gemId: trainTarget.id,
+      copperCost: 500,
+      expGain: 5,
+      level: 1,
+      exp: 5,
+      levelsGained: 0,
+    });
+    expect((await balances(guest.playerId)).copper).toBe(trainBefore.copper - 500);
+    expect(await materialQuantity(guest.playerId, 'gem_essence')).toBe(0);
+    expect(train.state.materials.gem_essence ?? 0).toBe(0);
+
+    // 分解未镶嵌的品质 2 宝石 → 宝石碎片 ×1 + 铜钱返还
+    const shardBefore = await materialQuantity(guest.playerId, 'gem_shard');
+    const dis = await expectMutation(`/api/v1/gems/${trainTarget.id}/disassemble`, guest.headers);
+    const disResult = dis.result as { copperGain: number; materialId: string | null; materialCount: number };
+    expect(disResult.materialId).toBe('gem_shard');
+    expect(disResult.materialCount).toBe(1);
+    expect(disResult.copperGain).toBeGreaterThan(0);
+    expect(await materialQuantity(guest.playerId, 'gem_shard')).toBe(shardBefore + 1);
+    expect(dis.state.gems.some((gem) => gem.id === trainTarget.id)).toBe(false);
+  });
+
+  it('10 符石：兑换/开孔/合成/快速升级均消耗符石碎片；扩展槽位需先开孔才可装配', async () => {
+    const guest = await createGuest();
+    await unlockClean(guest.playerId);
+    await getState(guest.headers);
+    // 初始需 10（兑换）+ 20（开孔）+ 5（合成）+ 10（快速升级）= 45
+    await seedMaterials(guest.playerId, { rune1: 45 });
+    const state0 = await getState(guest.headers);
+    const [runeA, runeB] = state0.runes;
+    expect(runeA && runeB).toBeTruthy();
+    const heroId = state0.equipment.find((row) => row.equippedHeroId)!.equippedHeroId!;
+
+    // 基础槽位 6：slotIndex 5 可直接装配；slotIndex 6 未开孔 → 400 PREREQUISITE_NOT_MET
+    const baseEquip = await expectMutation(`/api/v1/runes/${runeA!.id}/equip`, guest.headers, {
+      heroId,
+      slotIndex: 5,
+    });
+    expect(baseEquip.result).toMatchObject({ kind: 'rune-equip', runeId: runeA!.id, slotIndex: 5 });
+    const locked = await postMutation(`/api/v1/runes/${runeA!.id}/equip`, guest.headers, { heroId, slotIndex: 6 });
+    expect(locked.statusCode).toBe(400);
+    expect(locked.json()).toMatchObject({ code: 'PREREQUISITE_NOT_MET', message: '目标符石槽位尚未开启' });
+
+    // 符石兑换：10 碎片 + 2000 铜钱 → 1 枚 type1 1 阶符石
+    const beforeEx = await balances(guest.playerId);
+    const ex = await expectMutation('/api/v1/runes/exchange', guest.headers, { runeType: 1 });
+    expect(ex.result).toMatchObject({
+      kind: 'rune-exchange',
+      runeType: 1,
+      rank: 1,
+      count: 1,
+      copperCost: 2000,
+      materialId: 'rune1',
+      materialCount: 10,
+    });
+    expect((await balances(guest.playerId)).copper).toBe(beforeEx.copper - 2000);
+    expect(await materialQuantity(guest.playerId, 'rune1')).toBe(35);
+    const exchangedRuneId = (ex.result as { runeIds: string[] }).runeIds[0]!;
+
+    // 开孔下一槽位（slotIndex 6）：20 碎片 + 5000 铜钱
+    const beforeOpen = await balances(guest.playerId);
+    const open = await expectMutation('/api/v1/runes/slots/open', guest.headers, { slotIndex: 6 });
+    expect(open.result).toMatchObject({
+      kind: 'rune-slot-open',
+      slotIndex: 6,
+      openedCount: 1,
+      copperCost: 5000,
+      materialId: 'rune1',
+      materialCount: 20,
+    });
+    expect(open.state.runeSlots).toEqual([6]);
+    expect((await balances(guest.playerId)).copper).toBe(beforeOpen.copper - 5000);
+    expect(await materialQuantity(guest.playerId, 'rune1')).toBe(15);
+    // 开孔后可装配到 6 号槽位
+    const equip6 = await expectMutation(`/api/v1/runes/${exchangedRuneId}/equip`, guest.headers, { heroId, slotIndex: 6 });
+    expect(equip6.result).toMatchObject({ kind: 'rune-equip', runeId: exchangedRuneId, slotIndex: 6, swappedRuneId: null });
+
+    // 非顺序开孔（下一槽位应为 7）→ 400 VALIDATION_ERROR
+    const outOfOrder = await postMutation('/api/v1/runes/slots/open', guest.headers, { slotIndex: 6 });
+    expect(outOfOrder.statusCode).toBe(409);
+    const skip = await postMutation('/api/v1/runes/slots/open', guest.headers, { slotIndex: 5 });
+    expect(skip.statusCode).toBe(400);
+
+    // 合成（二合一）：两枚 type1 rank1 → rank2；5 碎片 + 1000 铜钱 + 100 灵石
+    await expectMutation(`/api/v1/runes/${runeA!.id}/unequip`, guest.headers);
+    await expectMutation(`/api/v1/runes/${runeB!.id}/unequip`, guest.headers);
+    const beforeFuse = await balances(guest.playerId);
+    const fused = await expectMutation(`/api/v1/runes/${runeA!.id}/fuse`, guest.headers, {
+      materialRuneIds: [runeB!.id],
+    });
+    expect(fused.result).toMatchObject({
+      kind: 'rune-fuse',
+      runeType: 1,
+      rank: 2,
+      copperCost: 1000,
+      spiritCost: 100,
+      materialId: 'rune1',
+      materialCount: 5,
+    });
+    expect(beforeFuse.copper - (await balances(guest.playerId)).copper).toBe(1000);
+    expect(beforeFuse.spirit - (await balances(guest.playerId)).spirit).toBe(100);
+    expect(await materialQuantity(guest.playerId, 'rune1')).toBe(10);
+
+    // 一键升级到 4 阶：10 碎片 + 铜钱 3500 + 灵石 350
+    const fusedId = (fused.result as { runeId: string }).runeId;
+    const rapid = await expectMutation(`/api/v1/runes/${fusedId}/rapid-up`, guest.headers, { targetRank: 4 });
+    expect(rapid.result).toMatchObject({
+      kind: 'rune-rapid-up',
+      runeId: fusedId,
+      rank: 4,
+      copperCost: 3500,
+      spiritCost: 350,
+      materialId: 'rune1',
+      materialCount: 10,
+    });
+    expect(await materialQuantity(guest.playerId, 'rune1')).toBe(0);
+    expect(rapid.state.runes.find((rune) => rune.id === fusedId)).toMatchObject({ rank: 4, templateId: expect.any(Number) });
+
+    // 碎片耗尽后再兑换 → 400 INSUFFICIENT_RESOURCES，铜钱不变
+    const beforeEmpty = await balances(guest.playerId);
+    const empty = await postMutation('/api/v1/runes/exchange', guest.headers, { runeType: 1 });
+    expect(empty.statusCode).toBe(400);
+    expect(empty.json()).toMatchObject({
+      code: 'INSUFFICIENT_RESOURCES',
+      details: { materialId: 'rune1', required: 10, owned: 0 },
+    });
+    expect((await balances(guest.playerId)).copper).toBe(beforeEmpty.copper);
+  });
+
+  it('11 护符：兑换/开槽/神铸消耗护符工具，替换特技（swap）需工具×3+3000 铜钱并确定性重随机', async () => {
+    const guest = await createGuest();
+    await unlockClean(guest.playerId);
+    await getState(guest.headers);
+    // 兑换 1 + 开槽 1 + 神铸 2 + 替换 3 = 7
+    await seedMaterials(guest.playerId, { amulet: 7 });
+
+    // 兑换 templateId 24（quality 4 → 400×100=40000 铜钱）消耗 1 护符工具
+    const beforeEx = await balances(guest.playerId);
+    const ex = await expectMutation('/api/v1/amulets/exchange', guest.headers, { templateId: 24 });
+    const amuletId = (ex.result as { amuletId: string }).amuletId;
+    expect(beforeEx.copper - (await balances(guest.playerId)).copper).toBe(40000);
+    expect(await materialQuantity(guest.playerId, 'amulet')).toBe(6);
+    expect(ex.state.amulets.find((row) => row.id === amuletId)).toMatchObject({
+      templateId: 24,
+      rank: 1,
+      socketOpens: 0,
+    });
+
+    // 开槽 ×1：200 铜钱 + 1 工具
+    const opened = await expectMutation(`/api/v1/amulets/${amuletId}/slot-open`, guest.headers);
+    expect(opened.state.amulets.find((row) => row.id === amuletId)?.socketOpens).toBe(1);
+    expect(await materialQuantity(guest.playerId, 'amulet')).toBe(5);
+
+    // 神铸 1→2 阶：400×50×2 = 40000 铜钱 + 2 工具；template 24 命中 specialId=2
+    const beforeForge = await balances(guest.playerId);
+    const forged = await expectMutation(`/api/v1/amulets/${amuletId}/forge`, guest.headers);
+    expect(beforeForge.copper - (await balances(guest.playerId)).copper).toBe(40000);
+    expect(forged.result).toMatchObject({ kind: 'amulet-forge', amuletId, rank: 2, copperCost: 40000, specialId: 2 });
+    expect(await materialQuantity(guest.playerId, 'amulet')).toBe(3);
+    expect(forged.state.amulets.find((row) => row.id === amuletId)).toMatchObject({ rank: 2, specialId: 2 });
+
+    // 工具不足（剩 3 但先耗尽）→ 先换掉 1 次成功，再请求一次 400 回滚
+    const beforeSwap = await balances(guest.playerId);
+    nextSeedValue = 0;
+    const swapped = await expectMutation(`/api/v1/amulets/${amuletId}/swap`, guest.headers);
+    expect(swapped.result).toMatchObject({
+      kind: 'amulet-swap',
+      amuletId,
+      previousSpecialId: 2,
+      specialId: 1,
+      copperCost: 3000,
+      materialId: 'amulet',
+      materialCount: 3,
+    });
+    expect(beforeSwap.copper - (await balances(guest.playerId)).copper).toBe(3000);
+    expect(await materialQuantity(guest.playerId, 'amulet')).toBe(0);
+    expect(swapped.state.amulets.find((row) => row.id === amuletId)?.specialId).toBe(1);
+
+    // 工具耗尽 → 第二次 swap 400 INSUFFICIENT_RESOURCES，特技与铜钱不变
+    const beforePoor = await balances(guest.playerId);
+    const poor = await postMutation(`/api/v1/amulets/${amuletId}/swap`, guest.headers);
+    expect(poor.statusCode).toBe(400);
+    expect(poor.json()).toMatchObject({
+      code: 'INSUFFICIENT_RESOURCES',
+      details: { materialId: 'amulet', required: 3, owned: 0 },
+    });
+    expect((await balances(guest.playerId)).copper).toBe(beforePoor.copper);
+    expect((await getState(guest.headers)).amulets.find((row) => row.id === amuletId)?.specialId).toBe(1);
+
+    // 护符自身神铸特技仍进入战力管道（specialId=1 → 阶位 2 生效属性非空）
+    const heroId = ex.state.equipment.find((row) => row.equippedHeroId)!.equippedHeroId!;
+    expect(swapped.state.bonusesByHeroId[heroId]).toBeTruthy();
+  });
+
+  it('12 法宝：精魄兑换 / 锻造提升 forgeLevel 并放大词条战力 / 材料不足与满级冲突', async () => {
+    const guest = await createGuest();
+    await unlockClean(guest.playerId);
+    await getState(guest.headers);
+
+    // 法宝精魄兑换：2 批次 × 5000 铜钱 → 2 精魄
+    const beforeBuy = await balances(guest.playerId);
+    const bought = await expectMutation('/api/v1/artifacts/material/exchange', guest.headers, { count: 2 });
+    expect(bought.result).toMatchObject({
+      kind: 'artifact-material-exchange',
+      materialId: 'relic',
+      quantity: 2,
+      copperCost: 10000,
+    });
+    expect(beforeBuy.copper - (await balances(guest.playerId)).copper).toBe(10000);
+    expect(await materialQuantity(guest.playerId, 'relic')).toBe(2);
+
+    // 兑换带 ATK 词条的法宝（template 2：ATK+600，40000 铜钱）并装备到主武将
+    const ex = await expectMutation('/api/v1/artifacts/exchange', guest.headers, { templateId: 2 });
+    const artifactId = (ex.result as { artifactId: string }).artifactId;
+    const heroId = ex.state.equipment.find((row) => row.equippedHeroId)!.equippedHeroId!;
+    const equipped = await expectMutation(`/api/v1/artifacts/${artifactId}/equip`, guest.headers, { heroId });
+    // 套装 ATK 300 + 法宝词条 ATK 600 = 900
+    expect(flatOf(equipped.state.bonusesByHeroId[heroId]!).ATK).toBe(900);
+    const baseFlat = equipped.state.bonusesByHeroId[heroId]!.flatBonuses;
+    // 与共享公式一致：forgeLevel=0 即 600，1 即 630
+    const wp10Tables = await loadWp10Tables(app.context.tables.dir);
+    expect(getArtifactAttributeBonuses(wp10Tables, 2, 1, 0).flatBonuses.map((b) => b.value)).toEqual([600]);
+    expect(getArtifactAttributeBonuses(wp10Tables, 2, 1, 1).flatBonuses.map((b) => b.value)).toEqual([630]);
+
+    // 锻造 0→1：2 精魄 + 1000 铜钱 → 词条 ×1.05 → ATK 300 + 630 = 930
+    const beforeForge = await balances(guest.playerId);
+    const forged = await expectMutation(`/api/v1/artifacts/${artifactId}/forge`, guest.headers);
+    expect(forged.result).toMatchObject({
+      kind: 'artifact-forge',
+      artifactId,
+      forgeLevel: 1,
+      previousForgeLevel: 0,
+      bonusPct: 5,
+      materialId: 'relic',
+      materialCount: 2,
+      copperCost: 1000,
+    });
+    expect(beforeForge.copper - (await balances(guest.playerId)).copper).toBe(1000);
+    expect(await materialQuantity(guest.playerId, 'relic')).toBe(0);
+    expect(forged.state.artifacts.find((row) => row.id === artifactId)?.forgeLevel).toBe(1);
+    expect(flatOf(forged.state.bonusesByHeroId[heroId]!).ATK).toBe(930);
+    expect(flatOf(forged.state.bonusesByHeroId[heroId]!).ATK ?? 0).toBeGreaterThan(
+      flatOf(equipped.state.bonusesByHeroId[heroId]!).ATK ?? 0,
+    );
+    expect(baseFlat.some((b) => b.stat === 'ATK')).toBe(true);
+
+    // 精魄不足（需要 4，持有 0）→ 400 INSUFFICIENT_RESOURCES，铜钱不扣、forgeLevel 不变
+    const beforePoor = await balances(guest.playerId);
+    const poor = await postMutation(`/api/v1/artifacts/${artifactId}/forge`, guest.headers);
+    expect(poor.statusCode).toBe(400);
+    expect(poor.json()).toMatchObject({
+      code: 'INSUFFICIENT_RESOURCES',
+      details: { materialId: 'relic', required: 4, owned: 0 },
+    });
+    expect((await balances(guest.playerId)).copper).toBe(beforePoor.copper);
+    expect((await getState(guest.headers)).artifacts.find((row) => row.id === artifactId)?.forgeLevel).toBe(1);
+
+    // 满级（forgeLevel=5）→ 409 CONFLICT '法宝已达最高锻造等级'
+    await app.context.db.client.execute({
+      sql: 'UPDATE p9_wp10_player_artifacts SET forge_level = 5 WHERE id = ? AND player_id = ?',
+      args: [artifactId, guest.playerId],
+    });
+    const maxed = await postMutation(`/api/v1/artifacts/${artifactId}/forge`, guest.headers);
+    expect(maxed.statusCode).toBe(409);
+    expect(maxed.json()).toMatchObject({ code: 'CONFLICT', message: '法宝已达最高锻造等级' });
   });
 });
