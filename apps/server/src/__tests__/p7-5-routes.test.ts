@@ -57,13 +57,16 @@ describe('Phase 7.5 权威路由（科举、性别、秘境与 Wave 5 配置）'
     });
     const headers = { authorization: `Bearer ${auth.token}` };
 
-    const qRes = await app.inject({ method: 'GET', url: '/api/v1/p7/quiz/questions?count=5' });
+    // Ch.76：科举抽题纳入登录门禁（未带 JWT 401）。
+    const anonQuiz = await app.inject({ method: 'GET', url: '/api/v1/p7/quiz/questions?count=5' });
+    expect(anonQuiz.statusCode).toBe(401);
+    const qRes = await app.inject({ method: 'GET', url: '/api/v1/p7/quiz/questions?count=5', headers });
     expect(qRes.statusCode).toBe(200);
     const qBody = JSON.parse(qRes.body) as { totalBank: number; questions: Array<{ id: string }> };
     expect(qBody.totalBank).toBeGreaterThanOrEqual(400);
     expect(qBody.questions.length).toBe(5);
 
-    const invalidQuery = await app.inject({ method: 'GET', url: '/api/v1/p7/quiz/questions?count=99' });
+    const invalidQuery = await app.inject({ method: 'GET', url: '/api/v1/p7/quiz/questions?count=99', headers });
     expect(invalidQuery.statusCode).toBe(400);
 
     // quiz_1 正确答案为 4（虎牢关之战）
@@ -129,7 +132,10 @@ describe('Phase 7.5 权威路由（科举、性别、秘境与 Wave 5 配置）'
     });
     const headers = { authorization: `Bearer ${auth.token}` };
 
-    const dgRes = await app.inject({ method: 'GET', url: '/api/v1/p7/dongtian-grave' });
+    // Ch.76：洞天/皇陵配置纳入登录门禁（未带 JWT 401）。
+    const anonDg = await app.inject({ method: 'GET', url: '/api/v1/p7/dongtian-grave' });
+    expect(anonDg.statusCode).toBe(401);
+    const dgRes = await app.inject({ method: 'GET', url: '/api/v1/p7/dongtian-grave', headers });
     expect(dgRes.statusCode).toBe(200);
     const dg = JSON.parse(dgRes.body) as {
       dongtians: Array<{ id: string; unlockLevel: number }>;
@@ -179,14 +185,31 @@ describe('Phase 7.5 权威路由（科举、性别、秘境与 Wave 5 配置）'
 
   it('Wave 5 只读配置路由返回完整数据', async () => {
     const app = await openTestApp();
-    for (const url of ['/api/v1/p7/progression', '/api/v1/p7/guild-nation', '/api/v1/p7/pvp-coop']) {
-      const res = await app.inject({ method: 'GET', url });
+    const auth = await loginGuest(app);
+    // Ch.75：/p7/progression 归入 WP8 深度养成等级门禁（Lv.30），此处同时发放足够等级。
+    await app.context.db.client.execute({
+      sql: 'UPDATE players SET level = 30 WHERE id = ?',
+      args: [auth.playerId],
+    });
+    const headers = { authorization: `Bearer ${auth.token}` };
+    for (const url of [
+      '/api/v1/p7/progression',
+      '/api/v1/p7/guild-nation',
+      '/api/v1/p7/pvp-coop',
+      '/api/v1/p7/items-codex',
+    ]) {
+      // Ch.76：只读配置路由未登录一律 401。
+      const anon = await app.inject({ method: 'GET', url });
+      expect(anon.statusCode).toBe(401);
+      const res = await app.inject({ method: 'GET', url, headers });
       expect(res.statusCode).toBe(200);
-      const parsed = JSON.parse(res.body) as { schemaVersion?: number };
-      expect(parsed.schemaVersion).toBe(1);
+      if (url !== '/api/v1/p7/items-codex') {
+        const parsed = JSON.parse(res.body) as { schemaVersion?: number };
+        expect(parsed.schemaVersion).toBe(1);
+      }
     }
 
-    const codexRes = await app.inject({ method: 'GET', url: '/api/v1/p7/items-codex' });
+    const codexRes = await app.inject({ method: 'GET', url: '/api/v1/p7/items-codex', headers });
     expect(codexRes.statusCode).toBe(200);
     const codex = JSON.parse(codexRes.body) as { summary: { total: number }; items: Array<{ id: string; name: string }> };
     expect(codex.summary.total).toBeGreaterThanOrEqual(690);

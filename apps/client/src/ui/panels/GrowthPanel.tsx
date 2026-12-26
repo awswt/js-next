@@ -9,7 +9,7 @@ import { useUiStore, type GrowthTabKey } from '../../stores/ui-store';
 import { phase5Api } from '../../net/phase5-api';
 import { formatNumber } from '../../lib/format';
 import { formatTechBonusKind, formatTechBonusUnit, formatTechCategory } from '../../lib/zh-labels';
-import { SealButton, StageShell, StatLine, type StageTab } from '../kit';
+import { FeatureGate, SealButton, StageShell, StatLine, useGameplayFeatureGate, type StageTab } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
 import { SpiritPanel } from './spirit/SpiritPanel';
 import { Wp8ProgressionPanel } from './p7/Wp8ProgressionPanel';
@@ -95,11 +95,22 @@ function formatAffix(affix: Affix): string {
 const FILTER_BUTTON =
   `inline-flex min-h-[44px] shrink-0 items-center rounded-full px-3 text-[12px] font-semibold transition-[background-color,opacity] duration-200 active:opacity-75 motion-reduce:transition-none ${FOCUS_RING}`;
 
-export function GrowthPanel({ initialTab }: { initialTab?: GrowthTabKey } = {}) {
+export function GrowthPanel({
+  initialTab,
+  playerLevel,
+}: {
+  initialTab?: GrowthTabKey;
+  /** 可选：显式指定主公等级（未传时读取 player-store 当前快照） */
+  playerLevel?: number | null;
+} = {}) {
   const closeModal = useUiStore((state) => state.closeModal);
   const snapshot = usePlayerStore((state) => state.snapshot);
   const applySnapshot = usePlayerStore((state) => state.applySnapshot);
   const heroGender = useHeroGenderStore((state) => state.gender);
+  // 审计 P1-4：深度养成页签/入口按 GAMEPLAY_UNLOCK_RULES 门控（兵书·升阶·星盘 Lv.30、炼器阁 Lv.25），
+  // 未达门槛不展示页签、禁点入口，且不挂载子树（不会向被闸门保护的路由发请求撞 403）。
+  const wp8Gate = useGameplayFeatureGate('wp8-progression', playerLevel);
+  const wp10Gate = useGameplayFeatureGate('wp10-equipment-tech', playerLevel);
   const [tab, setTab] = useState<string>(initialTab ?? 'star');
 
   useEffect(() => {
@@ -223,14 +234,16 @@ export function GrowthPanel({ initialTab }: { initialTab?: GrowthTabKey } = {}) 
     if (length <= 1) return;
     setter((index) => (index + direction + length) % length);
   };
+  const visibleTabs = wp8Gate.unlocked ? TABS : TABS.filter((item) => item.key !== 'progression');
 
   return (
     <div className="h-full w-full bg-[radial-gradient(ellipse_at_50%_8%,rgba(94,196,182,0.1),rgba(9,17,32,0.9)_50%,rgba(5,11,24,0.96))] backdrop-blur-md">
       <StageShell
         title="星灵 · 科技 · 灵兽"
-        tabs={TABS}
+        tabs={visibleTabs}
         activeTab={tab}
         onTabChange={(nextTab) => {
+          if (nextTab === 'progression' && !wp8Gate.unlocked) return;
           setSelectedStarId(null);
           setTab(nextTab);
         }}
@@ -670,10 +683,13 @@ export function GrowthPanel({ initialTab }: { initialTab?: GrowthTabKey } = {}) 
                       <button
                         type="button"
                         data-testid="open-wp10-equipment-panel"
+                        disabled={!wp10Gate.unlocked}
                         onClick={() => useUiStore.getState().openModal({ type: 'wp10-equipment' })}
-                        className="shrink-0 rounded-full border border-gold-300/40 bg-gold-300/15 px-3 py-1.5 text-[11px] font-semibold text-gold-100 hover:bg-gold-300/25"
+                        className="shrink-0 rounded-full border border-gold-300/40 bg-gold-300/15 px-3 py-1.5 text-[11px] font-semibold text-gold-100 hover:bg-gold-300/25 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-gold-300/15"
                       >
-                        炼器阁 · 深度科技树
+                        {wp10Gate.unlocked
+                          ? '炼器阁 · 深度科技树'
+                          : `炼器阁 · 深度科技树（Lv.${wp10Gate.requiredLevel} 解锁）`}
                       </button>
                     </div>
                     <TechTreeCanvas
@@ -693,7 +709,9 @@ export function GrowthPanel({ initialTab }: { initialTab?: GrowthTabKey } = {}) 
         ) : null}
 
         {tab === 'progression' ? (
-          <Wp8ProgressionPanel />
+          <FeatureGate feature="wp8-progression" playerLevel={playerLevel}>
+            <Wp8ProgressionPanel />
+          </FeatureGate>
         ) : null}
       </StageShell>
     </div>

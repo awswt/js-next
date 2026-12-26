@@ -30,8 +30,9 @@ import {
 } from '@js/shared';
 import { ensureWp10Schema } from '../db/wp10-equipment-tech.schema.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
-import { authenticateToken, extractBearerToken, getAuth, requireAuth } from '../lib/auth.js';
+import { getAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
+import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import {
   activateGemSuit,
   batchForgeEquipment,
@@ -102,7 +103,8 @@ function parseNodeId(request: FastifyRequest, key = 'id'): number {
 
 export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
-  const auth = requireAuth(ctx);
+  // Ch.75：WP10 神铸/护符/法宝/宝石/符石/科技树 路由级等级硬锁（未达门槛统一 403 PREREQUISITE_NOT_MET）。
+  const auth = requireAuthAndUnlock(ctx, 'wp10-equipment-tech');
 
   await ensureWp10Schema(ctx.db);
 
@@ -139,7 +141,7 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
 
   /* ------------------------------ 配置与状态 ------------------------------ */
 
-  app.get('/wp10/catalog', async () => loadWp10Catalog(ctx.tables.dir));
+  app.get('/wp10/catalog', { preHandler: auth }, async () => loadWp10Catalog(ctx.tables.dir));
 
   app.get('/wp10/state', { preHandler: auth }, async (request): Promise<Wp10StateResponse> => {
     const { state } = await runAuth(request, async ({ repos, tables, playerId, now }) => ({
@@ -315,24 +317,13 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
 
   /* -------------------------------- 科技树 --------------------------------- */
 
-  app.get('/tech-tree/branches', async () => getTechBranches(ctx.tables.dir));
+  // Ch.76 P1-3：科技树只读分支接口同样受 WP10 登录 + 等级硬锁保护，不再允许匿名回退 0 级。
+  app.get('/tech-tree/branches', { preHandler: auth }, async () => getTechBranches(ctx.tables.dir));
 
-  const optionalTechLevels = async (
+  const authedTechLevels = async (
     request: FastifyRequest,
   ): Promise<{ techLevels: Record<string, number> }> => {
-    let authCtx = request.auth;
-    if (!authCtx) {
-      const bearer = extractBearerToken(request.headers.authorization);
-      if (bearer) {
-        try {
-          authCtx = authenticateToken(ctx, bearer);
-        } catch {
-          authCtx = null;
-        }
-      }
-    }
-    if (!authCtx) return { techLevels: {} };
-    const playerId = authCtx.playerId;
+    const { playerId } = getAuth(request);
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
       const tables = await loadWp10Tables(ctx.tables.dir);
@@ -348,7 +339,7 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
       ...rawQuery,
       ...(branchOverride !== undefined ? { branch: branchOverride } : {}),
     });
-    const { techLevels } = await optionalTechLevels(request);
+    const { techLevels } = await authedTechLevels(request);
     return getTechBranch(ctx.tables.dir, null, { ...parsed }).then((result) => ({
       ...result,
       nodes: result.nodes.map((node) => ({
@@ -358,17 +349,25 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     }));
   };
 
-  app.get('/tech-tree/branch', async (request): Promise<Wp10TechBranchResponse> => branchHandler(request));
-  app.get('/tech-tree/branch/:branch', async (request): Promise<Wp10TechBranchResponse> => {
-    const raw = parseIdParam(request, 'branch');
-    const branch = Number(raw);
-    if (!Number.isInteger(branch) || branch <= 0) throw appError('VALIDATION_ERROR', '科技分支非法', { branch: raw });
-    return branchHandler(request, branch);
-  });
+  app.get(
+    '/tech-tree/branch',
+    { preHandler: auth },
+    async (request): Promise<Wp10TechBranchResponse> => branchHandler(request),
+  );
+  app.get(
+    '/tech-tree/branch/:branch',
+    { preHandler: auth },
+    async (request): Promise<Wp10TechBranchResponse> => {
+      const raw = parseIdParam(request, 'branch');
+      const branch = Number(raw);
+      if (!Number.isInteger(branch) || branch <= 0) throw appError('VALIDATION_ERROR', '科技分支非法', { branch: raw });
+      return branchHandler(request, branch);
+    },
+  );
 
   app.get('/tech-tree/node/:id', { preHandler: auth }, async (request) => {
     const nodeId = parseNodeId(request);
-    const { techLevels } = await optionalTechLevels(request);
+    const { techLevels } = await authedTechLevels(request);
     return getTechNode(ctx.tables.dir, nodeId, techLevels[String(nodeId)] ?? 0);
   });
 

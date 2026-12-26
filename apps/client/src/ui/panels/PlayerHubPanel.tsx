@@ -33,6 +33,7 @@ import { AudioControls } from '../components/AudioControls';
 import { ModalHeader } from '../components/ModalChrome';
 import { QualityOptionList } from '../components/QualityOptionList';
 import { FOCUS_RING, TOUCH_TARGET } from '../lib/styles';
+import { useGameplayFeatureGate } from '../kit';
 
 const WS_META: Record<WsStatus, { label: string; dot: string }> = {
   idle: { label: '未连接', dot: 'bg-mist-500' },
@@ -148,9 +149,11 @@ function GuestBindForm({ idPrefix, onBoundSuccess }: GuestBindFormProps) {
 
 export interface PlayerHubPanelProps {
   initialTab?: PlayerHubTab;
+  /** 可选：显式指定主公等级（未传时读取 player-store 当前快照） */
+  playerLevel?: number | null;
 }
 
-export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) {
+export function PlayerHubPanel({ initialTab = 'account', playerLevel }: PlayerHubPanelProps) {
   const [activeTab, setActiveTab] = useState<PlayerHubTab>(initialTab);
   const user = useAuthStore((state) => state.user);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -168,6 +171,8 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
   const pushToast = useUiStore((state) => state.pushToast);
   const closeModal = useUiStore((state) => state.closeModal);
   const openModal = useUiStore((state) => state.openModal);
+  // 审计 P1-4：府邸养成入口按 wp9-hero-depth（Lv.20）门控，未达门槛禁用按钮并展示解锁等级。
+  const wp9Gate = useGameplayFeatureGate('wp9-hero-depth', playerLevel);
 
   const [serverInput, setServerInput] = useState(serverUrl);
   const [serverMessage, setServerMessage] = useState<{
@@ -594,19 +599,24 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
             <button
               type="button"
               data-testid="wp9-hub-entry"
+              disabled={!wp9Gate.unlocked}
               onClick={() => openModal({ type: 'wp9-hub' })}
-              className={`flex w-full items-center justify-between gap-2 rounded-2xl border border-gold-300/30 bg-gold-300/10 p-3 text-left transition-colors hover:bg-gold-300/15 ${FOCUS_RING}`}
+              className={`flex w-full items-center justify-between gap-2 rounded-2xl border border-gold-300/30 bg-gold-300/10 p-3 text-left transition-colors hover:bg-gold-300/15 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-gold-300/10 ${FOCUS_RING}`}
             >
               <span className="flex items-center gap-2">
                 <Landmark size={17} aria-hidden="true" className="text-gold-200" />
                 <span>
                   <span className="block text-[13px] font-semibold text-gold-100">府邸养成</span>
                   <span className="mt-0.5 block text-[11px] text-mist-300">
-                    官职俸禄 · 门派宝库 · 冥想巡查 · 橙将任务
+                    {wp9Gate.unlocked
+                      ? '官职俸禄 · 门派宝库 · 冥想巡查 · 橙将任务'
+                      : `达到 Lv.${wp9Gate.requiredLevel} 解锁（当前 Lv.${wp9Gate.currentLevel ?? 1}）`}
                   </span>
                 </span>
               </span>
-              <span className="text-[11px] font-semibold text-gold-200">进入 ›</span>
+              <span className="text-[11px] font-semibold text-gold-200">
+                {wp9Gate.unlocked ? '进入 ›' : `Lv.${wp9Gate.requiredLevel} 解锁`}
+              </span>
             </button>
 
             {user?.isGuest ? (

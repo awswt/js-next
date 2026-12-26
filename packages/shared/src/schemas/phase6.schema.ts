@@ -45,35 +45,51 @@ export const BackupScalarSchema = z.union([z.string(), z.number().finite(), z.bo
 export const BackupRowSchema = z.record(z.string().min(1).max(64), BackupScalarSchema);
 export type BackupRow = z.infer<typeof BackupRowSchema>;
 
-export const BackupTableCountSchema = z.object({
-  players: z.number().int().min(1).max(1),
-  buildings: z.number().int().min(0),
-  heroes: z.number().int().min(0),
-  formations: z.number().int().min(0),
-  inventory: z.number().int().min(0),
-  campaign: z.number().int().min(0),
-  campaignStarClaims: z.number().int().min(0).optional(),
-  campaignChestClaims: z.number().int().min(0).optional(),
-  campaignBountyClaims: z.number().int().min(0).optional(),
-  campaignConditionResults: z.number().int().min(0).optional(),
-  events: z.number().int().min(0),
-  techSpirit: z.number().int().min(0),
-  fragments: z.number().int().min(0),
-  equipment: z.number().int().min(0),
-  amulets: z.number().int().min(0),
-  welfare: z.number().int().min(0),
-  maze: z.number().int().min(0),
-  yabiao: z.number().int().min(0),
-  arenaClaims: z.number().int().min(0),
-  mainHeroForms: z.number().int().min(0).optional(),
-  mainHeroSkills: z.number().int().min(0).optional(),
-  mainHeroTalents: z.number().int().min(0).optional(),
-  mainHeroCurrencies: z.number().int().min(0).optional(),
-  vipClaims: z.number().int().min(0).optional(),
-});
+/**
+ * 非旧版固定表（WP7~P97 / WP9 / WP10 等动态纳入的玩家私有表）单表行数上限。
+ * 注意：4MB 请求体上限之外，客户端与服务端共用该上限做第一道防线。
+ */
+export const MAX_BACKUP_TABLE_ROWS = 20_000;
+
+/**
+ * 行数统计：旧版固定键保留原有上限；其余玩家私有表由 catchall 放行，
+ * 服务端 validateRowsShape 会按真实表结构校验键名/字段全集，并由 BackupTableCountSchema 兜底总量。
+ */
+export const BackupTableCountSchema = z
+  .object({
+    players: z.number().int().min(1).max(1),
+    buildings: z.number().int().min(0),
+    heroes: z.number().int().min(0),
+    formations: z.number().int().min(0),
+    inventory: z.number().int().min(0),
+    campaign: z.number().int().min(0),
+    campaignStarClaims: z.number().int().min(0).optional(),
+    campaignChestClaims: z.number().int().min(0).optional(),
+    campaignBountyClaims: z.number().int().min(0).optional(),
+    campaignConditionResults: z.number().int().min(0).optional(),
+    events: z.number().int().min(0),
+    techSpirit: z.number().int().min(0),
+    fragments: z.number().int().min(0),
+    equipment: z.number().int().min(0),
+    amulets: z.number().int().min(0),
+    welfare: z.number().int().min(0),
+    maze: z.number().int().min(0),
+    yabiao: z.number().int().min(0),
+    arenaClaims: z.number().int().min(0),
+    mainHeroForms: z.number().int().min(0).optional(),
+    mainHeroSkills: z.number().int().min(0).optional(),
+    mainHeroTalents: z.number().int().min(0).optional(),
+    mainHeroCurrencies: z.number().int().min(0).optional(),
+    vipClaims: z.number().int().min(0).optional(),
+  })
+  .catchall(z.number().int().min(0).max(MAX_BACKUP_TABLE_ROWS));
 export type BackupTableCount = z.infer<typeof BackupTableCountSchema>;
 
-/** 存档只含当前玩家养成数据：不含 JWT、密码散列、聊天、排行榜公共记录与战斗回放。 */
+/**
+ * 存档只含当前玩家养成数据：不含 JWT、密码散列、聊天、公共排行榜、战斗回放与真实资金流水。
+ * tables 的旧版固定键保留各自行数上限；此后新增的任意玩家私有表（如 p9Wp11Progress、wp10Equipment）
+ * 由 catchall 收容，服务端 validateRowsShape 会拒绝未知表名/未知字段/缺失字段。
+ */
 export const PlayerBackupSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -108,7 +124,7 @@ export const PlayerBackupSchema = z
         mainHeroCurrencies: z.array(BackupRowSchema).max(1).optional(),
         vipClaims: z.array(BackupRowSchema).max(4096).optional(),
       })
-      .strict(),
+      .catchall(z.array(BackupRowSchema).max(MAX_BACKUP_TABLE_ROWS)),
   })
   .strict();
 export type PlayerBackup = z.infer<typeof PlayerBackupSchema>;

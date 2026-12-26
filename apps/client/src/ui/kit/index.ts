@@ -36,3 +36,6 @@ export type { RadarChartProps, RadarDatum } from './RadarChart';
 
 export { SelectMenu } from './SelectMenu';
 export type { SelectMenuOption, SelectMenuProps } from './SelectMenu';
+
+export { FeatureGate, FeatureLockNotice, useGameplayFeatureGate } from './FeatureGate';
+export type { FeatureGateProps, FeatureLockNoticeProps, GameplayFeatureGateState } from './FeatureGate';

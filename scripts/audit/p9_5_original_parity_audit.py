@@ -26,7 +26,9 @@ from typing import Iterable
 JS_ROOT = Path(__file__).resolve().parents[2]
 WORKSPACE_ROOT = JS_ROOT.parent
 RAW_ROOT = WORKSPACE_ROOT / "raw_assets"
-PLAN_PATH = JS_ROOT / "docs" / "P9.5-ORIGINAL-PARITY-PLAN.md"
+PLAN_PATH = JS_ROOT / "docs" / "archive" / "P9.5-ORIGINAL-PARITY-PLAN.md"
+if not PLAN_PATH.exists():  # 兼容归档前的旧布局
+    PLAN_PATH = JS_ROOT / "docs" / "P9.5-ORIGINAL-PARITY-PLAN.md"
 PKL_PATH = RAW_ROOT / "_decoded_tables.pkl"
 DBDATA_DLL = RAW_ROOT / "apk_unpacked" / "assets" / "bin" / "Data" / "Managed" / "dbdata.dll"
 FIRSTPASS_DLL = RAW_ROOT / "apk_unpacked" / "assets" / "bin" / "Data" / "Managed" / "Assembly-CSharp-firstpass.dll"

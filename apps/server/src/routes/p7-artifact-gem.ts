@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Phase 7 WT-2 REST 路由：神器/法宝 + 宝石镶嵌合成与套装 + 符文合成装配。
  * 所有写操作都在事务内调用权威服务完成，前端仅提交意图。
  */
@@ -51,7 +51,7 @@ export const p7ArtifactGemRoutes: FastifyPluginAsync = async (app) => {
   await ensureP7Schema(ctx.db);
   const p7Tables = await loadP7Tables(ctx.tables.dir);
 
-  app.get('/p7/catalog', async (): Promise<P7CatalogResponse> => p7Tables);
+  app.get('/p7/catalog', { preHandler: auth }, async (): Promise<P7CatalogResponse> => p7Tables);
 
   app.get('/p7/state', { preHandler: auth }, async (request): Promise<P7StateResponse> => {
     const { playerId } = getAuth(request);

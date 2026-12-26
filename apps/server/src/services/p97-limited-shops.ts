@@ -7,6 +7,7 @@ import {
   INITIAL_MAIN_HERO_PRACTICE,
   P97LimitedShopBuyResponseSchema,
   P97LimitedShopSeedSchema,
+  parseWp10InstanceCurrencyId,
   resolveTreasureReward,
   type EventWindowView,
   type PaymentDefaultEventWindow,
@@ -310,6 +311,12 @@ async function applyLimitedShopGrant(
   now: number,
 ): Promise<Reward> {
   if (grant.kind === 'CURRENCY') {
+    if (parseWp10InstanceCurrencyId(grant.key)) {
+      // Ch.03：实例类奖励（装备/护符/法宝/宝石/符石）必须落成 wp10 实体实例，不得写入钱包。
+      const reward = rewardToGrantResponse(grant);
+      await applyRewards(repos, ctx.tables, playerId, [reward], now, ctx.vipConfig);
+      return reward;
+    }
     await repos.wp7.currencies.add(playerId, grant.key, grant.amount, now);
     return rewardToGrantResponse(grant);
   }

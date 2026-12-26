@@ -202,7 +202,6 @@ export function AdventurePanel({
     if (tab === 'quiz' && !quizList) {
       setLoadErrors((previous) => ({ ...previous, quiz: false }));
       void apiRequest('/p7/quiz/questions?count=10', {
-        auth: false,
         schema: QuizQuestionsResponseSchema,
       })
         .then((data) => {
@@ -216,7 +215,6 @@ export function AdventurePanel({
     if (tab === 'dongtian' && !dongtianGrave) {
       setLoadErrors((previous) => ({ ...previous, dongtian: false }));
       void apiRequest('/p7/dongtian-grave', {
-        auth: false,
         schema: DongtianGraveResponseSchema,
       })
         .then(setDongtianGrave)
@@ -226,7 +224,6 @@ export function AdventurePanel({
       setLoadErrors((previous) => ({ ...previous, guildnation: false }));
       if (!guildNation) {
         void apiRequest('/p7/guild-nation', {
-          auth: false,
           schema: GuildNationResponseSchema,
         })
           .then(setGuildNation)
@@ -234,7 +231,6 @@ export function AdventurePanel({
       }
       if (!pvpCoop) {
         void apiRequest('/p7/pvp-coop', {
-          auth: false,
           schema: PvpCoopResponseSchema,
         })
           .then(setPvpCoop)
@@ -683,7 +679,6 @@ export function AdventurePanel({
             const reloadQuiz = () =>
               run('quiz:reload', async () => {
                 const data = await apiRequest('/p7/quiz/questions?count=10', {
-                  auth: false,
                   schema: QuizQuestionsResponseSchema,
                 });
                 setQuizBankTotal(data.totalBank);

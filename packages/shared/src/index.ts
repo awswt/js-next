@@ -57,6 +57,7 @@ export * from './formulas/formations.js';
 export * from './formulas/quests.js';
 export * from './formulas/wp8-progression.js';
 export * from './formulas/wp10-equipment-tech.js';
+export * from './formulas/wp10-instance-rewards.js';
 export * from './formulas/wp11-pve.js';
 export * from './formulas/wp12-content.js';
 export * from './formulas/wp13-guild-nation.js';

@@ -18,6 +18,7 @@ import {
   createSeededRng,
   goldToRechargeCents,
   pickByChance,
+  parseWp10InstanceCurrencyId,
   rechargeCentsToGold,
   resolveTreasureCost,
   resolveTreasureReward,
@@ -311,7 +312,17 @@ async function applyRawRewards(
     if (grant.kind === 'PRACTICE') practice += grant.amount;
     else if (grant.kind === 'DIVINE_SOUL') divineSoul += grant.amount;
     else if (grant.kind === 'CURRENCY') {
-      currencies.set(grant.key, (currencies.get(grant.key) ?? 0) + grant.amount);
+      if (parseWp10InstanceCurrencyId(grant.key)) {
+        // Ch.03：实例类奖励交给 applyRewards 落成 wp10 实体实例。
+        rewardList.push({
+          type: 'CURRENCY',
+          currencyId: grant.key,
+          currencyLabel: grant.label,
+          amount: grant.amount,
+        });
+      } else {
+        currencies.set(grant.key, (currencies.get(grant.key) ?? 0) + grant.amount);
+      }
     } else if (grant.kind === 'ITEM') {
       if (!ctx.tables.itemsById.has(grant.key)) {
         throw appError('INTERNAL_ERROR', `奖励道具 ${grant.key} 不存在`);

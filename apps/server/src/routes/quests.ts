@@ -5,7 +5,6 @@ import type { FastifyPluginAsync } from 'fastify';
 import {
   ActivityChestParamsSchema,
   ActivityClaimParamsSchema,
-  ActivityRecordRequestSchema,
   NewbieQuestClaimRequestSchema,
   QuestIdParamsSchema,
   TitleIdParamsSchema,
@@ -33,7 +32,6 @@ import {
   getNewbieQuests,
   getQuests,
   getTitles,
-  recordActivityByButton,
 } from '../services/quests.js';
 
 export const questsRoutes: FastifyPluginAsync = async (app) => {
@@ -70,24 +68,6 @@ export const questsRoutes: FastifyPluginAsync = async (app) => {
     const auth = getAuth(request);
     const repos = createRepositories(ctx.db.db);
     return getActivity(repos, ctx.tables, auth.playerId, ctx.now());
-  });
-
-  app.post('/activity', { preHandler: guard }, async (request): Promise<ActivityResponse> => {
-    const auth = getAuth(request);
-    const body = parseInput(ActivityRecordRequestSchema, request.body ?? {});
-    const now = ctx.now();
-    return ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return recordActivityByButton(
-        repos,
-        ctx.tables,
-        auth.playerId,
-        body.activityId,
-        body.uiButtonId,
-        body.amount,
-        now,
-      );
-    });
   });
 
   app.post('/activity/rewards/:id/claim', { preHandler: guard }, async (request): Promise<ActivityClaimResponse> => {

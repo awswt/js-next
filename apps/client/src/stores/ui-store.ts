@@ -263,6 +263,9 @@ const MODAL_TO_GAMEPLAY_FEATURE: Partial<Record<ModalInput['type'], GameplayFeat
   mail: 'mail',
   shop: 'shop',
   wp12: 'treasure-codex',
+  // 审计 P1-4：深度养成弹窗同样受 GAMEPLAY_UNLOCK_RULES 硬锁约束，低等级直达入口只弹解锁提示、不入栈。
+  'wp10-equipment': 'wp10-equipment-tech',
+  'wp9-hub': 'wp9-hero-depth',
 };
 
 const initialPersisted = loadPersistedUi();

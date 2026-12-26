@@ -39,6 +39,10 @@ export const GAMEPLAY_FEATURE_KEYS = [
   'rescue',
   'craft',
   'pointrace',
+  'wp8-progression',
+  'wp9-hero-depth',
+  'wp10-equipment-tech',
+  'wp11-pve-dungeons',
 ] as const;
 
 export type GameplayFeatureKey = (typeof GAMEPLAY_FEATURE_KEYS)[number];
@@ -299,6 +303,34 @@ export const GAMEPLAY_UNLOCK_RULES: Readonly<Record<GameplayFeatureKey, Gameplay
       phase: 'endgame',
       hasOnboardingGuide: true,
     },
+    'wp9-hero-depth': {
+      feature: 'wp9-hero-depth',
+      minLevel: 20,
+      previewFromLevel: 16,
+      phase: 'mid',
+      hasOnboardingGuide: false,
+    },
+    'wp11-pve-dungeons': {
+      feature: 'wp11-pve-dungeons',
+      minLevel: 23,
+      previewFromLevel: 18,
+      phase: 'mid',
+      hasOnboardingGuide: false,
+    },
+    'wp10-equipment-tech': {
+      feature: 'wp10-equipment-tech',
+      minLevel: 25,
+      previewFromLevel: 20,
+      phase: 'late',
+      hasOnboardingGuide: false,
+    },
+    'wp8-progression': {
+      feature: 'wp8-progression',
+      minLevel: 30,
+      previewFromLevel: 24,
+      phase: 'late',
+      hasOnboardingGuide: false,
+    },
   });
 
 export const GAMEPLAY_UNLOCKS: Readonly<Record<GameplayFeatureKey, number>> = Object.freeze(
@@ -344,6 +376,10 @@ export const GAMEPLAY_FEATURE_LABELS: Readonly<Record<GameplayFeatureKey, string
   rescue: '烽火驰援',
   craft: '跨服争霸赛',
   pointrace: '分组积分赛',
+  'wp8-progression': '将星圣阶',
+  'wp9-hero-depth': '武将深度养成',
+  'wp10-equipment-tech': '神铸科技',
+  'wp11-pve-dungeons': '高阶副本群',
 });
 
 /**

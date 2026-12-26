@@ -12,7 +12,7 @@ import { wp9Api } from '../../../net/wp9-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { ModalHeader } from '../../components/ModalChrome';
-import { SelectMenu } from '../../kit';
+import { FeatureGate, SelectMenu } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
 import { Wp9OrangeQuestSection } from './Wp9HeroGrowthSections';
 
@@ -466,7 +466,7 @@ function TrainingTab() {
   );
 }
 
-export function Wp9HubPanel() {
+function Wp9HubPanelBody() {
   const [tab, setTab] = useState<HubTab>('salary');
   const closeModal = useUiStore((store) => store.closeModal);
 
@@ -513,5 +513,17 @@ export function Wp9HubPanel() {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * 审计 P1-4：府邸养成（官职俸禄/门派宝库/冥想/练功房）受 GAMEPLAY_UNLOCK_RULES['wp9-hero-depth']（Lv.20）硬锁约束。
+ * 未达门槛时只渲染解锁等级提示，不挂载内部请求，避免撞 403。
+ */
+export function Wp9HubPanel({ playerLevel }: { playerLevel?: number | null } = {}) {
+  return (
+    <FeatureGate feature="wp9-hero-depth" playerLevel={playerLevel}>
+      <Wp9HubPanelBody />
+    </FeatureGate>
   );
 }

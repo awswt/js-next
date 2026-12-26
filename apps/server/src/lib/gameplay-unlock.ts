@@ -68,9 +68,27 @@ export function requireAuthAndMinLevel(
   label: string,
   feature: GameplayFeatureKey,
 ) {
+  return requireAuthAndResolvedMinLevel(ctx, () => ({ minLevel, label, feature }));
+}
+
+export interface ResolvedLevelRequirement {
+  readonly minLevel: number;
+  readonly label: string;
+  readonly feature: GameplayFeatureKey;
+}
+
+/**
+ * WP11：按路径参数（如副本模式 `:mode`）动态解析解锁等级后再执行硬锁。
+ * 解析发生在鉴权之后，未登录请求始终先得到 401。
+ */
+export function requireAuthAndResolvedMinLevel(
+  ctx: Pick<AppContext, 'db' | 'jwtSecret' | 'now'>,
+  resolve: (request: FastifyRequest) => Promise<ResolvedLevelRequirement> | ResolvedLevelRequirement,
+) {
   const guard = async (request: FastifyRequest): Promise<void> => {
-    if (minLevel <= 1) return;
     const auth = getAuth(request);
+    const { minLevel, label, feature } = await resolve(request);
+    if (minLevel <= 1) return;
     const repos = createRepositories(ctx.db.db);
     const player = await repos.players.findById(auth.playerId);
     if (!player) {
