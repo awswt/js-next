@@ -21,6 +21,13 @@ import { resolvePublicAssetUrl } from '../../../net/endpoints';
 import type { HeroNormalVfxKind, HeroUltVfxKind, HeroVfxProfile } from './hero-vfx-profiles';
 import ORIGINAL_VFX_PRO_RAW from './original-vfx-pro.generated.json';
 import {
+  collectSkillVfxAssets,
+  dispatchSkillVfx,
+  type SkillVfxAsset,
+  type SkillVfxQuery,
+  type SkillVfxRole,
+} from './vfx-catalog';
+import {
   computeSafeUnityFxBounds,
   createUnityVfxController,
   type UnityFxMeta,
@@ -262,14 +269,42 @@ const MAX_ACTIVE_FX = 10;
 const MAX_CONCURRENT_PRELOADS = 3;
 
 // 模块级共享缓存：跨场次复用已下载/解析的特效 GLB 网格、骨骼动画、贴图与紧凑 unity_meta.json。
+// 核心 34 套（upgraded_pro）与技能批次（skill_fx）统一归一化为 `/assets/...` 键共享同一缓存，避免双份 GPU 驻留。
 const sharedFxLoader = new GLTFLoader();
 const sharedFxCache = new Map<string, CachedFxAsset>();
 const sharedFxInflight = new Map<string, Promise<CachedFxAsset | null>>();
 const sharedMetaCache = new Map<string, UnityFxMeta>();
 const sharedMetaInflight = new Map<string, Promise<UnityFxMeta | null>>();
+const catalogPreloadQueue: string[] = [];
+const catalogPreloadQueuedSet = new Set<string>();
+let activeCatalogPreloads = 0;
 const preloadQueue: string[] = [];
 const preloadQueuedSet = new Set<string>();
 let activePreloads = 0;
+
+function normalizeFxAssetUrl(pathOrUrl: string): string {
+  return pathOrUrl.startsWith('/assets/') ? pathOrUrl : `/assets/${pathOrUrl}`;
+}
+
+/** 技能级 VFX 角色播放风格（与核心普通/绝技特效同一量纲；数值全部显式配置）。 */
+const SKILL_FX_ROLE_STYLE: Readonly<
+  Record<
+    SkillVfxRole,
+    {
+      anchor: 'actor' | 'center';
+      radius: number;
+      yOffset: number;
+      hdrBoost: number;
+      flowSpeed: number;
+      hot: boolean;
+    }
+  >
+> = {
+  handle: { anchor: 'actor', radius: 2.3, yOffset: 0.35, hdrBoost: 2.0, flowSpeed: 1.35, hot: false },
+  attack: { anchor: 'center', radius: 2.9, yOffset: 0.15, hdrBoost: 2.15, flowSpeed: 1.4, hot: true },
+  fly: { anchor: 'center', radius: 2.6, yOffset: 0.2, hdrBoost: 2.0, flowSpeed: 1.55, hot: false },
+  hit: { anchor: 'center', radius: 3.2, yOffset: 0.15, hdrBoost: 2.35, flowSpeed: 1.5, hot: true },
+};
 
 function loadSharedFxMeta(url: string | undefined): Promise<UnityFxMeta | null> {
   if (!url) return Promise.resolve(null);
@@ -344,6 +379,47 @@ function loadSharedFxAsset(url: string): Promise<CachedFxAsset | null> {
   });
   if (!settled) sharedFxInflight.set(url, promise);
   return promise;
+}
+
+/**
+ * 懒加载技能级 GLB（复用统一 `sharedFxCache` 与 `sharedFxInflight`）：
+ * - 入参为相对 `public/assets` 的 `vfx/upgraded_pro/...` 或 `vfx/skill_fx/...`，归一化为 `/assets/...` 键；
+ * - 核心 34 套若已被核心档案加载，此处直接命中缓存、零重复请求与零双份 GPU 内存。
+ */
+function loadCatalogFxAsset(glbPath: string): Promise<CachedFxAsset | null> {
+  return loadSharedFxAsset(normalizeFxAssetUrl(glbPath));
+}
+
+function drainCatalogPreloadQueue(): void {
+  while (activeCatalogPreloads < MAX_CONCURRENT_PRELOADS && catalogPreloadQueue.length > 0) {
+    const nextUrl = catalogPreloadQueue.shift()!;
+    catalogPreloadQueuedSet.delete(nextUrl);
+    if (sharedFxCache.has(nextUrl) || sharedFxInflight.has(nextUrl)) continue;
+    activeCatalogPreloads += 1;
+    void loadSharedFxAsset(nextUrl).finally(() => {
+      activeCatalogPreloads = Math.max(0, activeCatalogPreloads - 1);
+      drainCatalogPreloadQueue();
+    });
+  }
+}
+
+function enqueueCatalogPreloadPaths(paths: Iterable<string>): void {
+  if (typeof window === 'undefined') return;
+  for (const path of paths) {
+    if (!path) continue;
+    const url = normalizeFxAssetUrl(path);
+    if (
+      sharedFxCache.has(url) ||
+      sharedFxInflight.has(url) ||
+      preloadQueuedSet.has(url) ||
+      catalogPreloadQueuedSet.has(url)
+    ) {
+      continue;
+    }
+    catalogPreloadQueuedSet.add(url);
+    catalogPreloadQueue.push(url);
+  }
+  drainCatalogPreloadQueue();
 }
 
 function drainPreloadQueue(): void {
@@ -425,8 +501,22 @@ export class OriginalFxProPlayer {
     }
   }
 
+  /**
+   * Ch.80：按本场实际出现的技能（skillId / skillName）预热 `skill_animations` 命中的已内置技能级
+   * GLB 与紧凑 meta（限流并发，不触碰 cdn 目录分片）。
+   */
+  public preloadForSkills(queries: readonly SkillVfxQuery[]): void {
+    if (this.disposed) return;
+    const assets = collectSkillVfxAssets(queries);
+    enqueueCatalogPreloadPaths(assets.map((asset) => asset.glbPath));
+    for (const asset of assets) {
+      void loadSharedFxMeta(`/assets/${asset.metaPath}`);
+    }
+  }
+
   private loadAsset(url: string): Promise<CachedFxAsset | null> {
     if (this.disposed) return Promise.resolve(null);
+    if (url.startsWith('vfx/upgraded_pro/') || url.startsWith('vfx/skill_fx/')) return loadCatalogFxAsset(url);
     return loadSharedFxAsset(url);
   }
 
@@ -517,6 +607,162 @@ export class OriginalFxProPlayer {
       impactMetaUrl,
       impactKeepSolid,
     );
+  }
+
+  /**
+   * Ch.80：技能级特效（`skill_animations` 四槽）播放单条 cue。
+   * - 资产已就绪 → 播放 GLB 并返回 true；
+   * - 尚未加载 → 触发懒加载并返回 false，由调用方当帧回退核心特效（绝不静默丢失特效）。
+   */
+  private spawnCatalogAsset(
+    asset: SkillVfxAsset,
+    outerHex: string,
+    hotHex: string,
+    x: number,
+    y: number,
+    z: number,
+    rotY: number,
+    targetRadius: number,
+    duration: number,
+    delay: number,
+    hdrBoost: number,
+    flowSpeed: number,
+  ): boolean {
+    if (this.disposed) return false;
+    const glbUrl = normalizeFxAssetUrl(asset.glbPath);
+    const metaUrl = normalizeFxAssetUrl(asset.metaPath);
+    const cached = sharedFxCache.get(glbUrl);
+    if (!cached) {
+      void this.loadAsset(asset.glbPath);
+      void loadSharedFxMeta(metaUrl);
+      return false;
+    }
+    const unityMeta = sharedMetaCache.get(metaUrl) ?? null;
+    if (!unityMeta) void loadSharedFxMeta(metaUrl);
+
+    if (this.active.length >= MAX_ACTIVE_FX) {
+      const oldest = this.active.shift();
+      if (oldest) this.cleanupInstance(oldest);
+    }
+    const clone = cached.scene.clone(true);
+    const materials: ShaderMaterial[] = [];
+    const root = new Group();
+    const baseScale = cached.normalizeScale * targetRadius;
+    clone.position.set(
+      -cached.centerOffset.x * cached.normalizeScale * targetRadius,
+      -cached.centerOffset.y * cached.normalizeScale * targetRadius * 0.45,
+      -cached.centerOffset.z * cached.normalizeScale * targetRadius,
+    );
+    clone.scale.setScalar(baseScale);
+    root.add(clone);
+    root.position.set(x, y, z);
+    root.rotation.y = rotY;
+    root.visible = delay <= 0;
+    this.group.add(root);
+
+    const mixer = new AnimationMixer(clone);
+    let unityCtrl: UnityVfxController | null = null;
+    let playbackSpan = duration;
+    if (unityMeta) {
+      unityCtrl = createUnityVfxController(clone, unityMeta, {
+        particleTexBaseUrl: MANIFEST.particleTexBaseUrl ?? '/assets/vfx/upgraded_particles/',
+        keepSolid: asset.keepSolid,
+        modernEnhanced: true,
+        renderOrderBase: 19,
+      });
+      root.add(unityCtrl.fxGroup);
+      unityCtrl.bakeNodeTracks(mixer, cached.animations);
+      playbackSpan = Math.max(0.35, unityCtrl.loopEnd - unityCtrl.loopStart);
+      for (const clip of cached.animations) {
+        if (clip.duration <= 0.02) continue;
+        const action = mixer.clipAction(clip);
+        action.setLoop(LoopOnce, 1);
+        action.clampWhenFinished = true;
+        action.reset().play();
+      }
+      unityCtrl.update(unityCtrl.loopStart, null, true);
+    } else {
+      clone.traverse((obj: Object3D) => {
+        if ((obj as Mesh).isMesh) {
+          const mesh = obj as Mesh;
+          mesh.frustumCulled = false;
+          mesh.renderOrder = 19;
+          const srcMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+          const tex = extractPrimaryTexture(srcMat);
+          const proMat = createProVfxMaterial(tex, outerHex, hotHex, hdrBoost, flowSpeed);
+          mesh.material = proMat;
+          materials.push(proMat);
+        }
+      });
+      for (const clip of cached.animations) {
+        if (clip.duration <= 0.02) continue;
+        const action = mixer.clipAction(clip);
+        action.setLoop(LoopOnce, 1);
+        action.clampWhenFinished = true;
+        action.timeScale = Math.max(0.5, Math.min(3.0, clip.duration / Math.max(duration, 0.4)));
+        action.play();
+      }
+    }
+    this.active.push({
+      root,
+      mixer,
+      materials,
+      unityCtrl,
+      age: 0,
+      delay,
+      duration,
+      playbackSpan,
+      baseScale,
+    });
+    return true;
+  }
+
+  /**
+   * Ch.80：按 `skillId` / `skillName` 从 `skill_animations` 四槽派发已内置的技能级特效。
+   * - 命中且资产已就绪 → 按 handle/attack/fly/hit 时序与延迟播放并返回 true；
+   * - 未命中、仅有目录索引（未内置）或资产尚未加载 → 返回 false，由调用方当帧回退核心特效。
+   */
+  public spawnSkillCatalog(
+    skillId: string | null | undefined,
+    skillName: string | null | undefined,
+    actionType: 'NORMAL_ATTACK' | 'ULTIMATE_SKILL' | string,
+    profile: HeroVfxProfile,
+    actorX: number,
+    actorY: number,
+    actorZ: number,
+    centerX: number,
+    centerY: number,
+    centerZ: number,
+    rotY: number,
+    qualityScale: number,
+  ): boolean {
+    const dispatch = dispatchSkillVfx(skillId, skillName);
+    if (!dispatch) return false;
+    const isUlt = actionType === 'ULTIMATE_SKILL';
+    let spawned = false;
+    for (const cue of dispatch.cues) {
+      const style = SKILL_FX_ROLE_STYLE[cue.role];
+      const useActorAnchor = style.anchor === 'actor';
+      const anchorX = useActorAnchor ? actorX : centerX;
+      const anchorY = (useActorAnchor ? actorY : centerY) + style.yOffset;
+      const anchorZ = useActorAnchor ? actorZ : centerZ;
+      const ready = this.spawnCatalogAsset(
+        cue.asset,
+        profile.outerHex,
+        style.hot ? profile.hotHex : profile.accentHex,
+        anchorX,
+        anchorY,
+        anchorZ,
+        rotY,
+        style.radius * qualityScale * (isUlt ? 1.08 : 1),
+        cue.durationSec * (isUlt ? 1.12 : 1),
+        cue.delayMs / 1000,
+        style.hdrBoost,
+        style.flowSpeed,
+      );
+      if (ready) spawned = true;
+    }
+    return spawned;
   }
 
   private spawnByUrl(

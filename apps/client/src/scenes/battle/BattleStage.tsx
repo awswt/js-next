@@ -40,6 +40,8 @@ export interface BattleStageProps {
   actionIndex: number;
   /** 画质档位，来自 useUiStore quality */
   quality: QualityLevel;
+  /** 回放倍速（1 / 2 / 3，默认 1），供技能级 VFX 延迟与时长与音频倍速同步 */
+  playbackSpeed?: number;
   /** 画布首帧渲染就绪后回调一次（上层用于隐藏加载态） */
   onReady?: () => void;
 }
@@ -506,6 +508,7 @@ export function BattleStage({
   templateByUnitId,
   actionIndex,
   quality,
+  playbackSpeed = 1,
   onReady,
 }: BattleStageProps): ReactElement {
   const timeline = useMemo(() => buildBattlePlaybackTimeline(report), [report]);
@@ -556,6 +559,24 @@ export function BattleStage({
     }
     return map;
   }, [report.finalUnits]);
+
+  // Ch.80：本场战报实际出现的技能集合（skillId + skillName），仅供技能级 VFX 预热（不参与任何结算）。
+  const skillQueries = useMemo<Array<{ skillId: string | null; skillName: string | null }>>(() => {
+    const seen = new Set<string>();
+    const list: Array<{ skillId: string | null; skillName: string | null }> = [];
+    for (const round of report.rounds ?? []) {
+      for (const action of round.actions ?? []) {
+        const skillId = action.skillId ?? null;
+        const skillName = action.skillName ?? null;
+        if (!skillId && !skillName) continue;
+        const key = `${skillId}|${skillName}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        list.push({ skillId, skillName });
+      }
+    }
+    return list;
+  }, [report]);
 
   const clockRef = useRef<PlaybackClockState>({
     actionIndex: -1,
@@ -719,6 +740,8 @@ export function BattleStage({
             templateByUnitId={templateByUnitId}
             traumaRef={traumaRef}
             resetKey={report}
+            skillQueries={skillQueries}
+            playbackSpeed={playbackSpeed}
           />
         </VfxIsolationBoundary>
 

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedBy": "manual roster review (Wave A2 real-device coverage)",
+  "note": "当前在线主力阵容的 heroId 列表。bundle-skill-vfx.mjs 会把这些武将 ULTIMATE 技能经原版 skills→skill_animations 四槽引用、且 art/unified_upgrade_runs 已有 upgraded.glb 源的 battle_effects stem 置于压缩批次候选队首，保证真机实际战斗能触发技能级 VFX（不改变热度排序的其余候选口径）。",
+  "rosterHeroIds": [
+    "hero_main",
+    "hero_zhangfei",
+    "hero_zhaoyun",
+    "hero_gen_57",
+    "hero_gen_90",
+    "hero_gen_157",
+    "hero_gen_212",
+    "hero_gen_273",
+    "hero_gen_276",
+    "hero_gen_3007"
+  ]
+}

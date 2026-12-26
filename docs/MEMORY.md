@@ -19,5 +19,5 @@
 ## 3. 最近里程碑与当前首要任务（2026-12-26）
 - **已合入 `main`**：Phase 0–9.7（`7c641df`）、Phase 10 核心 WP23–26/WP30（`c67a6b4`）、UI 双线重构（`8fca234` / `4997204`）、美术升级 v2.1.0 与 Wave A0 基线提交（`ceff2e6` / `5282543` / `43b7c1d` / `de0d6fa`）。
 - **已完成全量玩法对照只读审计**：产出 `FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`（81 章、109 条差异 + 商城 10 项遗漏，第零章已于 2026-12-26 按零返工依赖重排）与 `AUDIT-WAVE1~5` 报告。
-- **当前进度（Phase 11-A 解耦视听接入）**：Wave A1（`feat/art-integration-wave-a1` 提交 `c908c06` + `2c23141` + P2 收口 `d95f0ad`）已通过独立审计（0 P0 / 0 P1）且 3 项 P2 已全部修复，合入 `main`；当前由新 DSH 会话在分支 `feat/art-wave-a2-vfx-sfx` 推进 **Wave A2（Ch.80 技能级 VFX 目录接线 + Ch.79 原版 88 战斗 SFX 接线 + 3D 资产压缩/按需加载规范）**，真机拖拽防误触复核并入 Wave A2 APK 回归。
-- **后续任务（Phase 11-B 零返工玩法修复路线）**：Wave A2 完成后转入 `FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md` 第零章阶段 1–5（发奖与安全存档基建 → 战斗 4×4/灵兽回放并入原 Wave A3 3D 战场 → 双轨清理/养成地宫闭环并入原 Wave A4 36–47 骨全量武将升级 → 主城/军团国战/社交任务与 VO → 商城 10 项与 `v1.0.0-ts` 发版）。
+- **当前进度（Phase 11-A 解耦视听接入）**：Wave A1（`feat/art-integration-wave-a1`）已审计收口合入 `main`；**Wave A2（Ch.80 技能级 VFX + Ch.79 原版 88 战斗 SFX/经典怀旧 BGM 切换 + 3D 压缩规范）已在 `feat/art-wave-a2-vfx-sfx` 完成独立审计及 2 P1 + 5 P2 全部收口（typecheck / 61 文件 362 用例 / build / Debug APK 全绿；780 目录动态切分 core 2 / tiered 116 / cdn 662 严格互斥；MuMu 12 真机实证美猴王奥义 `ruyijingubang_cast`、2× 倍速战斗、怀旧配乐 `p7/audio/bgm_*.mp3` 加载与主城连续拖拽 0 误触）**，详见 `memory/handoffs/HANDOFF-20261226-WAVE-A2-DONE.md`。
+- **后续任务（Phase 11-B 零返工玩法修复路线）**：Wave A2 审计合入后转入 `FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md` 第零章阶段 1–5（发奖与安全存档基建 → 战斗 4×4/灵兽回放并入原 Wave A3 3D 战场 → 双轨清理/养成地宫闭环并入原 Wave A4 36–47 骨全量武将升级 → 主城/军团国战/社交任务与 VO → 商城 10 项与 `v1.0.0-ts` 发版）。

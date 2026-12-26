@@ -56,6 +56,7 @@ import {
 import { clamp01, createSeededRng, easeOutExpo, pulseEnvelope } from './vfx/VfxTimeline';
 import { getHeroVfxProfile, type HeroVfxProfile } from './vfx/hero-vfx-profiles';
 import { OriginalFxProPlayer } from './vfx/OriginalFxProPlayer';
+import type { SkillVfxQuery } from './vfx/vfx-catalog';
 
 export interface BattleVfxLayerProps {
   clockRef: MutableRefObject<PlaybackClockState>;
@@ -63,6 +64,10 @@ export interface BattleVfxLayerProps {
   traumaRef: MutableRefObject<number>;
   /** 切换新战报（再战/下一关）时触发活跃特效与对象池清零。 */
   resetKey?: unknown;
+  /** Ch.80：本场权威战报里出现过的技能查询集合（skillId + skillName，用于 `skill_animations` 技能级 VFX 预热）。 */
+  skillQueries?: readonly SkillVfxQuery[];
+  /** 战斗回放倍速（1 / 2 / 3），用于让技能四槽 VFX 延迟与时长同音频倍速保持同步。 */
+  playbackSpeed?: number;
 }
 
 const SLASH_POOL = 6;
@@ -175,6 +180,8 @@ export function BattleVfxLayer({
   templateByUnitId,
   traumaRef,
   resetKey,
+  skillQueries: skillQueriesProp,
+  playbackSpeed = 1,
 }: BattleVfxLayerProps) {
   const kit = useMemo(() => {
     let quarksMatRef: MeshBasicMaterial | null = null;
@@ -464,6 +471,15 @@ export function BattleVfxLayer({
     };
   }, [proFxPlayer]);
 
+  // Ch.80：按本场战报的技能查询集合限流预热 `skill_animations` 命中的已内置技能级特效（不触碰 cdn 索引分片）。
+  useEffect(() => {
+    if (typeof window === 'undefined' || !skillQueriesProp || skillQueriesProp.length === 0) return;
+    const timer = window.setTimeout(() => {
+      proFxPlayer.preloadForSkills(skillQueriesProp);
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [proFxPlayer, skillQueriesProp]);
+
   // 切换新战报（再战/下一关）时清空上一场残留的所有特效池与飘字，避免带入新战场开局。
   useEffect(() => {
     lastTokenRef.current = -1;
@@ -531,7 +547,8 @@ export function BattleVfxLayer({
     if (vfxRuntimeFailedRef.current) return;
     try {
     const dt = Math.min(delta, 0.05);
-    proFxPlayer.update(dt, state.camera);
+    const speedFactor = Math.max(0.5, Math.min(3, playbackSpeed));
+    proFxPlayer.update(dt * speedFactor, state.camera);
     kit.pulsePlayer.update(dt, state.camera.quaternion);
     const t = state.clock.elapsedTime;
     const clock = clockRef.current;
@@ -721,7 +738,25 @@ export function BattleVfxLayer({
 
       if (action.actionType === 'NORMAL_ATTACK') {
         const yaw = Math.atan2(primaryTarget[0] - actorPos[0], primaryTarget[2] - actorPos[2]);
-        proFxPlayer.spawnNormal(profile, primaryTarget[0], ARENA_DECK_Y, primaryTarget[2], yaw, qScale.scale, 0.05);
+        // Ch.80：优先按 `_skillName` / `skill_animations` 精确派发目录 tiered 技能特效；
+        // 未命中目录或资产尚未就绪时回退核心 34 套 normalKind 特效，绝不静默全播同一个特效。
+        const catalogNormalHit = proFxPlayer.spawnSkillCatalog(
+          action.skillId,
+          action.skillName,
+          action.actionType,
+          profile,
+          actorPos[0],
+          ARENA_DECK_Y,
+          actorPos[2],
+          primaryTarget[0],
+          ARENA_DECK_Y,
+          primaryTarget[2],
+          yaw,
+          qScale.scale,
+        );
+        if (!catalogNormalHit) {
+          proFxPlayer.spawnNormal(profile, primaryTarget[0], ARENA_DECK_Y, primaryTarget[2], yaw, qScale.scale, 0.05);
+        }
         kit.pulsePlayer.spawn({
           kind: 'rageSpark',
           x: primaryTarget[0],
@@ -865,7 +900,10 @@ export function BattleVfxLayer({
         traumaRef.current = Math.max(traumaRef.current, profile.ultTrauma);
 
         const ultYaw = Math.atan2(centerX - actorPos[0], centerZ - actorPos[2]);
-        proFxPlayer.spawnUlt(
+        const catalogUltHit = proFxPlayer.spawnSkillCatalog(
+          action.skillId,
+          action.skillName,
+          action.actionType,
           profile,
           actorPos[0],
           ARENA_DECK_Y,
@@ -876,6 +914,19 @@ export function BattleVfxLayer({
           ultYaw,
           qScale.scale,
         );
+        if (!catalogUltHit) {
+          proFxPlayer.spawnUlt(
+            profile,
+            actorPos[0],
+            ARENA_DECK_Y,
+            actorPos[2],
+            centerX,
+            ARENA_DECK_Y,
+            centerZ,
+            ultYaw,
+            qScale.scale,
+          );
+        }
 
         switch (profile.ultKind) {
           case 'starfall_swords': {
