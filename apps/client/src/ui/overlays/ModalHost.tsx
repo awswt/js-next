@@ -16,7 +16,6 @@ import { QualityModal } from '../panels/QualityModal';
 const CampaignPanel = lazy(() => import('../panels/CampaignPanel').then((m) => ({ default: m.CampaignPanel })));
 const HeroStagePanel = lazy(() => import('../panels/HeroStagePanel').then((m) => ({ default: m.HeroStagePanel })));
 const RecruitHallPanel = lazy(() => import('../panels/RecruitHallPanel').then((m) => ({ default: m.RecruitHallPanel })));
-const EquipmentPanel = lazy(() => import('../panels/EquipmentPanel').then((m) => ({ default: m.EquipmentPanel })));
 const GrowthPanel = lazy(() => import('../panels/GrowthPanel').then((m) => ({ default: m.GrowthPanel })));
 const ArenaPanel = lazy(() => import('../panels/ArenaPanel').then((m) => ({ default: m.ArenaPanel })));
 const PvpPanel = lazy(() => import('../panels/PvpPanel').then((m) => ({ default: m.PvpPanel })));
@@ -174,7 +173,7 @@ function getModalLabel(entry: ModalEntry): string {
     case 'recruit':
       return '聚贤馆';
     case 'equipment':
-      return '装备 · 行囊';
+      return '神兵 · 护符 · 法宝 · 科技树';
     case 'growth':
       return '星灵 · 科技';
     case 'arena':
@@ -243,7 +242,8 @@ function renderModalContent(entry: ModalEntry) {
     case 'recruit':
       return <RecruitHallPanel />;
     case 'equipment':
-      return <EquipmentPanel />;
+      // 旧 4 槽神兵行囊已随 Wave R3 下线：统一落到 WP10 炼器阁面板（内置 wp10-equipment-tech 等级门禁）。
+      return <Wp10EquipmentPanel />;
     case 'growth':
       return <GrowthPanel initialTab={entry.initialTab} />;
     case 'arena':

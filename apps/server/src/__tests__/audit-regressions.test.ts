@@ -599,7 +599,7 @@ describe('Phase 2 审计回归（真实 SQLite）', () => {
     }
   }, 15_000);
 
-  it('主城功能建筑：返回当前与下级 effects（过滤 UNLOCK_FEATURE）且铁匠铺 EQUIP_ENHANCE_PCT 实际提升强化装备属性', async () => {
+  it('主城功能建筑：返回当前与下级 effects（过滤 UNLOCK_FEATURE）且铁匠铺升级后 EQUIP_ENHANCE_PCT 生效', async () => {
     const auth = await newGuest();
     const initial = await getState(auth.token);
 
@@ -638,36 +638,17 @@ describe('Phase 2 审计回归（真实 SQLite）', () => {
     expect(recruit.effects).toEqual([{ kind: 'RECRUIT_DISCOUNT_PCT', value: 3 }]);
     expect(recruit.nextUpgrade?.effects).toEqual([{ kind: 'RECRUIT_DISCOUNT_PCT', value: 6 }]);
 
-    // 装备一把武器并强化到 +2，对比铁匠铺 Lv.1 与升级到 Lv.2 后主角攻击力与装备评分均提升
+    // 旧 4 槽装备链路已于 Wave R3 下线（装备统一归口 WP10 炼器阁）：旧列表/强化路由必须 404，铁匠铺建筑仍可正常升级
     await env.app.context.db.withTransaction((tx) =>
       createRepositories(tx).players.update(auth.playerId, { level: 8 }),
     );
-    const equipListRes = await call(env.app, 'GET', '/api/v1/equipment', { token: auth.token });
-    expect(equipListRes.status).toBe(200);
-    const instances = (equipListRes.body as { instances: Array<{ id: string; slot: string; powerScore: number }> }).instances;
-    const weapon = instances.find((item) => item.slot === 'WEAPON') ?? instances[0]!;
-    const mainHero = initial.heroes.find((h) => h.isMainHero)!;
-
-    await call(env.app, 'POST', '/api/v1/equipment/equip', {
+    const retiredEquipList = await call(env.app, 'GET', '/api/v1/equipment', { token: auth.token });
+    expect(retiredEquipList.status).toBe(404);
+    const retiredEnhance = await call(env.app, 'POST', '/api/v1/equipment/enhance', {
       token: auth.token,
-      body: { heroId: mainHero.id, equipmentId: weapon.id },
+      body: { equipmentId: 1 },
     });
-    await call(env.app, 'POST', '/api/v1/equipment/enhance', {
-      token: auth.token,
-      body: { equipmentId: weapon.id },
-    });
-    await call(env.app, 'POST', '/api/v1/equipment/enhance', {
-      token: auth.token,
-      body: { equipmentId: weapon.id },
-    });
-
-    const beforeForgeUpgrade = await getState(auth.token);
-    const heroBefore = beforeForgeUpgrade.heroes.find((h) => h.id === mainHero.id)!;
-    const equipBefore = (
-      (await call(env.app, 'GET', '/api/v1/equipment', { token: auth.token })).body as {
-        instances: Array<{ id: string; powerScore: number }>;
-      }
-    ).instances.find((item) => item.id === weapon.id)!;
+    expect(retiredEnhance.status).toBe(404);
 
     // 挂机收菜补充铜钱后，升级主殿到 Lv.2（解锁其它建筑 Lv.2），再升级铁匠铺到 Lv.2（EQUIP_ENHANCE_PCT 5% -> 10%）
     env.clock.advance(10 * HOUR);
@@ -689,17 +670,15 @@ describe('Phase 2 审计回归（真实 SQLite）', () => {
     });
     expect(forgeUp.status).toBe(200);
     env.clock.advance(5 * 60_000);
-
     const afterForgeUpgrade = await getState(auth.token);
-    const heroAfter = afterForgeUpgrade.heroes.find((h) => h.id === mainHero.id)!;
-    const equipAfter = (
-      (await call(env.app, 'GET', '/api/v1/equipment', { token: auth.token })).body as {
-        instances: Array<{ id: string; powerScore: number }>;
-      }
-    ).instances.find((item) => item.id === weapon.id)!;
-
-    expect(heroAfter.stats.atk).toBeGreaterThan(heroBefore.stats.atk);
-    expect(equipAfter.powerScore).toBeGreaterThan(equipBefore.powerScore);
+    const forgeAfter = afterForgeUpgrade.buildings.find((b) => b.buildingType === 'FORGE')!;
+    expect(forgeAfter.level).toBeGreaterThan(forge.level);
+    expect(forgeAfter.effects).toEqual(
+      expect.arrayContaining([{ kind: 
+'EQUIP_ENHANCE_PCT'
+, value: 10 }]),
+    );
+    expect(afterForgeUpgrade.player.level).toBeGreaterThanOrEqual(8);
   }, 15_000);
 
   it('断签后签到展示与发奖档位由服务端权威给出：历史 streak 保留，有效 streak 归零且从第 1 天发奖', async () => {

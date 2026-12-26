@@ -38,13 +38,9 @@ import {
   ArenaDefenseResponseSchema,
   ArenaRankingResponseSchema,
   AuthResponseSchema,
-  AutoEquipResponseSchema,
   CatalogResponseSchema,
   ChatHistoryResponseSchema,
   CodexResponseSchema,
-  EnhanceResponseSchema,
-  EquipResponseSchema,
-  EquipmentListResponseSchema,
   HeroAscendResponseSchema,
   HeroLevelUpResponseSchema,
   InventoryViewResponseSchema,
@@ -52,7 +48,6 @@ import {
   MazeStateResponseSchema,
   PvpRoomViewSchema,
   RecruitResponseSchema,
-  ReforgeResponseSchema,
   SellResponseSchema,
   StarSpiritActivateResponseSchema,
   TechResearchResponseSchema,
@@ -201,7 +196,7 @@ describe('Phase 5 养成闭环（聚贤馆 → 升级升星 → 图鉴 → 装�
     expect(freshEntry).toMatchObject({ owned: true, star: asc.toStar });
   });
 
-  it('装备穿戴/强化/洗练/一键装备/背包整理/出售 与 护符/灵兽/星灵/科技', async () => {
+  it('旧 4 槽装备/护符/灵兽路由下线 404、道具栏整理/出售 与 星灵/科技', async () => {
     const g = await createGuest();
     await topUp(g.playerId);
     const codex0 = parse(CodexResponseSchema, await app.inject({ method: 'GET', url: '/api/v1/codex', headers: g.headers }));
@@ -212,45 +207,40 @@ describe('Phase 5 养成闭环（聚贤馆 → 升级升星 → 图鉴 → 装�
     const hero = state.heroes.find((h) => h.templateId === ownedHero!.templateId);
     expect(hero).toBeDefined();
 
-    const list0 = parse(EquipmentListResponseSchema, await app.inject({ method: 'GET', url: '/api/v1/equipment', headers: g.headers }));
-    expect(list0.instances.length).toBeGreaterThanOrEqual(4);
-    const weapon = list0.instances.find((i) => i.slot === 'WEAPON');
-    expect(weapon).toBeDefined();
+    // 旧 4 槽装备路由已于 Wave R3 下线（装备统一归口 WP10 炼器阁 /wp10/*、/equipment/forge 等），旧入口必须 404
+    for (const [method, url, payload] of [
+      ['GET', '/api/v1/equipment', undefined],
+      ['POST', '/api/v1/equipment/equip', { heroId: hero!.id, equipmentId: 1 }],
+      ['POST', '/api/v1/equipment/unequip', { heroId: hero!.id, slot: 'WEAPON' }],
+      ['POST', '/api/v1/equipment/enhance', { equipmentId: 1 }],
+      ['POST', '/api/v1/equipment/reforge', { equipmentId: 1 }],
+      ['POST', '/api/v1/equipment/auto-equip', {}],
+    ] as const) {
+      const res = await app.inject({ method, url, headers: g.headers, ...(payload ? { payload } : {}) });
+      expect(res.statusCode, `${method} ${url}`).toBe(404);
+    }
 
-    const equipRes = await app.inject({ method: 'POST', url: '/api/v1/equipment/equip', headers: g.headers, payload: { heroId: hero!.id, equipmentId: weapon!.id } });
-    const equip = parse(EquipResponseSchema, equipRes);
-    expect(equip.instances.find((i) => i.id === weapon!.id)?.equippedHeroId).toBe(hero!.id);
-    expect(equip.hero.id).toBe(hero!.id);
-
-    const enhanceRes = await app.inject({ method: 'POST', url: '/api/v1/equipment/enhance', headers: g.headers, payload: { equipmentId: weapon!.id } });
-    const enhance = parse(EnhanceResponseSchema, enhanceRes);
-    expect(enhance.instance.enhanceLevel).toBeGreaterThanOrEqual(1);
-
-    const reforgeRes = await app.inject({ method: 'POST', url: '/api/v1/equipment/reforge', headers: g.headers, payload: { equipmentId: weapon!.id } });
-    const reforge = parse(ReforgeResponseSchema, reforgeRes);
-    expect(reforge.after.length).toBeGreaterThan(0);
-    expect(reforge.instance.extraStats).toEqual(reforge.after);
-
-    const autoRes = await app.inject({ method: 'POST', url: '/api/v1/equipment/auto-equip', headers: g.headers, payload: {} });
-    const auto = parse(AutoEquipResponseSchema, autoRes);
-    expect(auto.instances.some((i) => i.equippedHeroId !== null)).toBe(true);
-
+    // 道具栏：整理/排序仍可用，响应只含道具（不再携带旧装备实例）
     const invRes = await app.inject({ method: 'POST', url: '/api/v1/inventory/sort', headers: g.headers, payload: { by: 'QUALITY' } });
     const inv = parse(InventoryViewResponseSchema, invRes);
     expect(inv.orderKey.length).toBeGreaterThan(0);
+    expect(Object.keys(inv)).not.toContain('equipment');
     const invQ = parse(InventoryViewResponseSchema, await app.inject({ method: 'GET', url: '/api/v1/inventory?by=CATEGORY', headers: g.headers }));
     expect(invQ.orderKey).toBe('CATEGORY');
 
-    // 出售一件未穿戴的装备
-    const sellable = inv.equipment.find((i) => i.equippedHeroId === null);
-    if (sellable) {
-      const copperBefore = (JSON.parse((await app.inject({ method: 'GET', url: '/api/v1/player/state', headers: g.headers })).body) as { player: { copper: number } }).player.copper;
-      const sellRes = await app.inject({ method: 'POST', url: '/api/v1/inventory/sell', headers: g.headers, payload: { kind: 'EQUIPMENT', targetId: sellable.id } });
-      const sell = parse(SellResponseSchema, sellRes);
-      expect(sell.copperGained).toBeGreaterThanOrEqual(0);
-      expect(sell.playerState.player.copper).toBe(copperBefore + sell.copperGained);
-      expect(sell.equipment.some((i) => i.id === sellable.id)).toBe(false);
-    }
+    // 出售道具：铜钱入账并登记 WP7 回购窗口；旧装备实例类型出售一律 400 拒绝
+    await app.context.db.withTransaction((tx) =>
+      createRepositories(tx).inventory.add(g.playerId, 'item_mat_xuantie', 2, app.context.now(), 0),
+    );
+    const copperBefore = (JSON.parse((await app.inject({ method: 'GET', url: '/api/v1/player/state', headers: g.headers })).body) as { player: { copper: number } }).player.copper;
+    const sellRes = await app.inject({ method: 'POST', url: '/api/v1/inventory/sell', headers: g.headers, payload: { kind: 'ITEM', targetId: 'item_mat_xuantie', quantity: 2 } });
+    expect(sellRes.statusCode).toBe(200);
+    const sell = parse(SellResponseSchema, sellRes);
+    expect(sell.copperGained).toBeGreaterThan(0);
+    expect(sell.playerState.player.copper).toBe(copperBefore + sell.copperGained);
+    expect(sell.items.some((i) => i.itemId === 'item_mat_xuantie')).toBe(false);
+    const sellLegacy = await app.inject({ method: 'POST', url: '/api/v1/inventory/sell', headers: g.headers, payload: { kind: 'EQUIPMENT', targetId: 'legacy-equipment-instance' } });
+    expect(sellLegacy.statusCode).toBe(400);
 
     // 旧护符路由已于 Wave R3 下线（护符统一归口 WP10 炼器阁），旧入口必须 404
     const retiredAmuletList = await app.inject({ method: 'GET', url: '/api/v1/amulets', headers: g.headers });
@@ -657,7 +647,7 @@ describe('Phase 5 WebSocket：世界聊天 + 实时在线 PK', () => {
       heroes: { id: string; equipment: Record<string, string> }[];
     };
     expect(st0.heroes.length).toBeGreaterThanOrEqual(3);
-    const [hero0, hero2] = [st0.heroes[0]!, st0.heroes[2]!];
+    const hero0 = st0.heroes[0]!;
     const retiredAmuletList = await app.inject({ method: 'GET', url: '/api/v1/amulets', headers: a.headers });
     expect(retiredAmuletList.statusCode).toBe(404);
     const retiredAmuletEquip = await app.inject({
@@ -668,31 +658,14 @@ describe('Phase 5 WebSocket：世界聊天 + 实时在线 PK', () => {
     });
     expect(retiredAmuletEquip.statusCode).toBe(404);
 
-    // 2) 一键装备：只保留 1 件武器并先穿给 hero2，调用 auto-equip 剥离后 hero2 的 equipmentJson 必须清空为 '{}'
-    const eqList = parse(EquipmentListResponseSchema, await app.inject({ method: 'GET', url: '/api/v1/equipment', headers: a.headers }));
-    const keepWeapon = eqList.instances.find((i) => i.slot === 'WEAPON')!;
-    for (const inst of eqList.instances) {
-      if (inst.id === keepWeapon.id) continue;
-      await app.inject({ method: 'POST', url: '/api/v1/inventory/sell', headers: a.headers, payload: { kind: 'EQUIPMENT', targetId: inst.id } });
-    }
-    parse(EquipResponseSchema, await app.inject({
-      method: 'POST',
-      url: '/api/v1/equipment/equip',
-      headers: a.headers,
-      payload: { heroId: hero2.id, equipmentId: keepWeapon.id },
-    }));
-    const autoAfter = parse(AutoEquipResponseSchema, await app.inject({ method: 'POST', url: '/api/v1/equipment/auto-equip', headers: a.headers, payload: {} }));
-    const weaponOwner = autoAfter.instances.find((i) => i.id === keepWeapon.id)?.equippedHeroId;
-    expect(weaponOwner).toBeTruthy();
-    const strippedHero = autoAfter.playerState.heroes.find((h) => h.id !== weaponOwner && h.id === hero2.id);
-    if (strippedHero) {
-      expect(Object.keys(strippedHero.equipment)).toHaveLength(0);
-    }
+    // 2) 旧 4 槽一键装备已随 Wave R3 下线（404），旧装备不再改写 hero.equipmentJson
+    const retiredAutoEquip = await app.inject({ method: 'POST', url: '/api/v1/equipment/auto-equip', headers: a.headers, payload: {} });
+    expect(retiredAutoEquip.statusCode).toBe(404);
+    const retiredEquipList = await app.inject({ method: 'GET', url: '/api/v1/equipment', headers: a.headers });
+    expect(retiredEquipList.statusCode).toBe(404);
     const dbHeroes = await app.context.db.client.execute({ sql: 'SELECT id, equipment_json FROM player_heroes WHERE player_id = ?', args: [a.playerId] });
     for (const row of dbHeroes.rows as unknown as { id: string; equipment_json: string }[]) {
-      if (row.id !== weaponOwner) {
-        expect(row.equipment_json).toBe('{}');
-      }
+      expect(row.equipment_json).toBe('{}');
     }
 
     // 3) 实时 PK：抽卡补足 >=4 名武将，校验超额上阵被拒、重复提交被拒、战报属性与面板一致

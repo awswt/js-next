@@ -47,7 +47,7 @@ describe('Phase 9 WP5a: Gameplay level hard-lock enforcement', () => {
         { feature: 'roster', method: 'GET', url: '/api/v1/codex' },
         { feature: 'growth', method: 'GET', url: '/api/v1/spirits/state' },
         { feature: 'adventure', method: 'GET', url: '/api/v1/maze' },
-        { feature: 'equipment', method: 'GET', url: '/api/v1/equipment' },
+        { feature: 'equipment', method: 'GET', url: '/api/v1/inventory' },
         { feature: 'recruit', method: 'POST', url: '/api/v1/recruit', payload: { poolId: 'normal', count: 1 } },
         { feature: 'social', method: 'GET', url: '/api/v1/welfare' },
         { feature: 'social', method: 'POST', url: '/api/v1/player/checkin', payload: {} },

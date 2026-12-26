@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { EquipmentPanel } from '../ui/panels/EquipmentPanel';
 import { GrowthPanel } from '../ui/panels/GrowthPanel';
 import { ArtifactGemRunePanel } from '../ui/panels/p7/ArtifactGemRunePanel';
 import { PveTowersPanel } from '../ui/panels/p7/PveTowersPanel';
@@ -10,23 +9,14 @@ import { PveTowersPanel } from '../ui/panels/p7/PveTowersPanel';
 const PANELS_DIR = path.resolve(__dirname, '../ui/panels');
 
 describe('Batch 3 深度养成去表格化', () => {
-  it('神兵行囊使用全屏 StageShell、ItemSlot 与 ToggleSwitch，不泄露原生 checkbox', () => {
-    const html = renderToStaticMarkup(<EquipmentPanel />);
-    expect(html).toContain('data-testid="equipment-panel"');
-    expect(html).toContain('神兵行囊');
-    expect(html).toContain('装备强化');
-    expect(html).not.toContain('type="checkbox"');
-
-    const source = fs.readFileSync(
-      path.join(PANELS_DIR, 'EquipmentPanel.tsx'),
+  it('旧 4 槽神兵行囊已随 Wave R3 下线：面板文件移除，equipment 模态改落 WP10 炼器阁', () => {
+    expect(fs.existsSync(path.join(PANELS_DIR, 'EquipmentPanel.tsx'))).toBe(false);
+    const modalHost = fs.readFileSync(
+      path.resolve(__dirname, '../ui/overlays/ModalHost.tsx'),
       'utf8',
     );
-    expect(source).toContain('ToggleSwitch');
-    expect(source).toContain('ItemSlot');
-    expect(source).toContain('StatLine');
-    expect(source).not.toContain('P5Card');
-    expect(source).not.toContain('P5Shell');
-    expect(source).not.toContain('type="checkbox"');
+    expect(modalHost).not.toContain('panels/EquipmentPanel');
+    expect(modalHost).toContain('return <Wp10EquipmentPanel />;');
   });
 
   it('神器宝石面板包含环形孔位阵盘与纯图标宝石格，保留武将选择器', () => {
@@ -84,7 +74,6 @@ describe('Batch 3 深度养成去表格化', () => {
 
   it('Batch 3 新组件遵守显式过渡、12px 字号下限与无嵌套 P5 卡片红线', () => {
     const files = [
-      'EquipmentPanel.tsx',
       'GrowthPanel.tsx',
       'p7/ArtifactGemRunePanel.tsx',
       'p7/PveTowersPanel.tsx',

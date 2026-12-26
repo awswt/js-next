@@ -26,24 +26,6 @@ const Rewards = RewardListSchema;
 export const FragmentStateSchema = z.object({ templateId: Id, quantity: NonNegInt });
 export type FragmentState = z.infer<typeof FragmentStateSchema>;
 
-export const EquipmentSlotSchema = z.enum(['WEAPON', 'ARMOR', 'ACCESSORY', 'MOUNT']);
-export type EquipmentSlotName = z.infer<typeof EquipmentSlotSchema>;
-
-export const EquipmentInstanceStateSchema = z.object({
-  id: Id,
-  itemId: Id,
-  name: z.string().min(1),
-  slot: EquipmentSlotSchema,
-  quality: QualitySchema,
-  basePrice: NonNegInt,
-  enhanceLevel: NonNegInt,
-  extraStats: z.array(AffixSchema),
-  equippedHeroId: z.string().min(1).nullable(),
-  /** 装备模板基础加成 + 强化 + 洗练词条折算后的总战力分（仅展示） */
-  powerScore: NonNegInt,
-});
-export type EquipmentInstanceState = z.infer<typeof EquipmentInstanceStateSchema>;
-
 /* ------------------------------ 聚贤馆招募 -------------------------------- */
 
 export const RecruitRequestSchema = z.object({
@@ -125,66 +107,10 @@ export const CodexResponseSchema = z.object({
 });
 export type CodexResponse = z.infer<typeof CodexResponseSchema>;
 
-/* ------------------------------ 装备 -------------------------------- */
-
-export const EquipmentListResponseSchema = z.object({
-  instances: z.array(EquipmentInstanceStateSchema),
-});
-export type EquipmentListResponse = z.infer<typeof EquipmentListResponseSchema>;
-
-export const EquipRequestSchema = z.object({ heroId: Id, equipmentId: Id });
-export type EquipRequest = z.infer<typeof EquipRequestSchema>;
-
-export const UnequipRequestSchema = z.object({ heroId: Id, slot: EquipmentSlotSchema });
-export type UnequipRequest = z.infer<typeof UnequipRequestSchema>;
-
-export const EquipResponseSchema = z.object({
-  hero: HeroStateSchema,
-  instances: z.array(EquipmentInstanceStateSchema),
-  playerState: PlayerStateResponseSchema,
-});
-export type EquipResponse = z.infer<typeof EquipResponseSchema>;
-
-export const EnhanceRequestSchema = z.object({ equipmentId: Id });
-export type EnhanceRequest = z.infer<typeof EnhanceRequestSchema>;
-
-export const EnhanceResponseSchema = z.object({
-  instance: EquipmentInstanceStateSchema,
-  cost: Rewards,
-  hero: HeroStateSchema.nullable(),
-  playerState: PlayerStateResponseSchema,
-});
-export type EnhanceResponse = z.infer<typeof EnhanceResponseSchema>;
-
-export const ReforgeRequestSchema = z.object({
-  equipmentId: Id,
-  lockIndices: z.array(z.number().int().min(0).max(8)).max(8).optional(),
-});
-export type ReforgeRequest = z.infer<typeof ReforgeRequestSchema>;
-
-export const ReforgeResponseSchema = z.object({
-  instance: EquipmentInstanceStateSchema,
-  before: z.array(AffixSchema),
-  after: z.array(AffixSchema),
-  cost: Rewards,
-  hero: HeroStateSchema.nullable(),
-  playerState: PlayerStateResponseSchema,
-});
-export type ReforgeResponse = z.infer<typeof ReforgeResponseSchema>;
-
-export const AutoEquipRequestSchema = z.object({}).strict();
-export const AutoEquipResponseSchema = z.object({
-  assignments: z.array(
-    z.object({ heroId: Id, slot: EquipmentSlotSchema, equipmentId: Id, replacedEquipmentId: Id.nullable() }),
-  ),
-  instances: z.array(EquipmentInstanceStateSchema),
-  playerState: PlayerStateResponseSchema,
-});
-export type AutoEquipResponse = z.infer<typeof AutoEquipResponseSchema>;
+/* ------------------------------ 背包（道具栏） -------------------------- */
 
 export const InventoryViewResponseSchema = z.object({
   items: z.array(InventoryItemStateSchema),
-  equipment: z.array(EquipmentInstanceStateSchema),
   orderKey: z.string().min(1),
 });
 export type InventoryViewResponse = z.infer<typeof InventoryViewResponseSchema>;
@@ -207,7 +133,6 @@ export const SellResponseSchema = z.object({
   quantitySold: PosInt,
   copperGained: NonNegInt,
   items: z.array(InventoryItemStateSchema),
-  equipment: z.array(EquipmentInstanceStateSchema),
   playerState: PlayerStateResponseSchema,
 });
 export type SellResponse = z.infer<typeof SellResponseSchema>;

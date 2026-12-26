@@ -248,7 +248,8 @@ const MODAL_TO_GAMEPLAY_FEATURE: Partial<Record<ModalInput['type'], GameplayFeat
   roster: 'roster',
   growth: 'growth',
   adventure: 'adventure',
-  equipment: 'equipment',
+  // 旧 4 槽神兵行囊已下线：'equipment' 模态改落 WP10 炼器阁面板，门禁按 wp10-equipment-tech（Lv.25）判定。
+  equipment: 'wp10-equipment-tech',
   recruit: 'recruit',
   social: 'social',
   'wp14b-social': 'social',
