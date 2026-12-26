@@ -2,7 +2,7 @@ import {
   AdditiveBlending,
   AnimationClip,
   AnimationMixer,
-  Box3,
+  Camera,
   Color,
   DoubleSide,
   Group,
@@ -20,10 +20,18 @@ import { markSharedAsset } from '../../../assets/asset-registry';
 import { resolvePublicAssetUrl } from '../../../net/endpoints';
 import type { HeroNormalVfxKind, HeroUltVfxKind, HeroVfxProfile } from './hero-vfx-profiles';
 import ORIGINAL_VFX_PRO_RAW from './original-vfx-pro.generated.json';
+import {
+  computeSafeUnityFxBounds,
+  createUnityVfxController,
+  type UnityFxMeta,
+  type UnityVfxController,
+} from './UnityVfxRuntime';
 
 interface NormalFxEntry {
   fxId: string;
   glbUrl: string;
+  unityMetaUrl?: string;
+  keepSolid?: boolean;
   durationSec: number;
   targetRadius: number;
   yOffset: number;
@@ -36,9 +44,13 @@ interface NormalFxEntry {
 interface UltFxEntry {
   castFxId: string;
   castGlbUrl: string;
+  castUnityMetaUrl?: string;
+  castKeepSolid?: boolean;
   castDurationSec: number;
   impactFxId: string;
   impactGlbUrl: string;
+  impactUnityMetaUrl?: string;
+  impactKeepSolid?: boolean;
   impactDurationSec: number;
   targetRadius: number;
   yOffset: number;
@@ -50,6 +62,8 @@ interface UltFxEntry {
 interface HeroSignatureFxEntry {
   fxId: string;
   glbUrl: string;
+  unityMetaUrl?: string;
+  keepSolid?: boolean;
   durationSec: number;
   targetRadius: number;
   yOffset: number;
@@ -62,6 +76,7 @@ interface OriginalVfxProManifest {
   schemaVersion: string;
   glbCount: number;
   totalBytes: number;
+  particleTexBaseUrl?: string;
   normal: Record<HeroNormalVfxKind, NormalFxEntry>;
   ult: Record<HeroUltVfxKind, UltFxEntry>;
   heroSignatures?: Record<string, HeroSignatureFxEntry>;
@@ -105,9 +120,11 @@ interface ActiveFxInstance {
   root: Group;
   mixer: AnimationMixer;
   materials: ShaderMaterial[];
+  unityCtrl: UnityVfxController | null;
   age: number;
   delay: number;
   duration: number;
+  playbackSpan: number;
   baseScale: number;
 }
 
@@ -244,13 +261,38 @@ function createProVfxMaterial(
 const MAX_ACTIVE_FX = 10;
 const MAX_CONCURRENT_PRELOADS = 3;
 
-// 模块级共享缓存：跨场次复用已下载/解析的特效 GLB 网格、骨骼动画与贴图，避免每场战斗重拉 32 个 GLB。
+// 模块级共享缓存：跨场次复用已下载/解析的特效 GLB 网格、骨骼动画、贴图与紧凑 unity_meta.json。
 const sharedFxLoader = new GLTFLoader();
 const sharedFxCache = new Map<string, CachedFxAsset>();
 const sharedFxInflight = new Map<string, Promise<CachedFxAsset | null>>();
+const sharedMetaCache = new Map<string, UnityFxMeta>();
+const sharedMetaInflight = new Map<string, Promise<UnityFxMeta | null>>();
 const preloadQueue: string[] = [];
 const preloadQueuedSet = new Set<string>();
 let activePreloads = 0;
+
+function loadSharedFxMeta(url: string | undefined): Promise<UnityFxMeta | null> {
+  if (!url) return Promise.resolve(null);
+  const existing = sharedMetaCache.get(url);
+  if (existing) return Promise.resolve(existing);
+  const pending = sharedMetaInflight.get(url);
+  if (pending) return pending;
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return Promise.resolve(null);
+
+  const promise = fetch(resolvePublicAssetUrl(url))
+    .then(async (resp) => {
+      if (!resp.ok) return null;
+      const meta = (await resp.json()) as UnityFxMeta;
+      sharedMetaCache.set(url, meta);
+      return meta;
+    })
+    .catch(() => null)
+    .finally(() => {
+      sharedMetaInflight.delete(url);
+    });
+  sharedMetaInflight.set(url, promise);
+  return promise;
+}
 
 function loadSharedFxAsset(url: string): Promise<CachedFxAsset | null> {
   const existing = sharedFxCache.get(url);
@@ -272,13 +314,7 @@ function loadSharedFxAsset(url: string): Promise<CachedFxAsset | null> {
         (gltf: GLTF) => {
           try {
             const scene = gltf.scene;
-            scene.updateMatrixWorld(true);
-            const box = new Box3().setFromObject(scene);
-            const size = new Vector3();
-            const center = new Vector3();
-            box.getSize(size);
-            box.getCenter(center);
-            const maxDim = Math.max(size.x, size.y, size.z, 0.25);
+            const { maxDim, center } = computeSafeUnityFxBounds(scene);
             markSharedAsset(scene);
             const cached: CachedFxAsset = {
               scene,
@@ -371,10 +407,22 @@ export class OriginalFxProPlayer {
     enqueuePreloadUrls(MANIFEST.preloadUrls);
   }
 
-  /** 仅按本场参战武将集合限流预热所需特效，避免开战瞬间并发拉取全部 32 个 GLB。 */
+  /** 仅按本场参战武将集合限流预热所需特效 GLB 与伴随 unity_meta.json，避免开战瞬间并发拉取全部特效。 */
   public preloadForProfiles(profiles: readonly HeroVfxProfile[]): void {
     if (this.disposed) return;
     enqueuePreloadUrls(collectFxUrlsForProfiles(profiles));
+    for (const profile of profiles) {
+      const normalEntry = MANIFEST.normal[profile.normalKind];
+      if (normalEntry?.unityMetaUrl) void loadSharedFxMeta(normalEntry.unityMetaUrl);
+      const ultEntry = MANIFEST.ult[profile.ultKind];
+      if (ultEntry) {
+        if (ultEntry.castUnityMetaUrl) void loadSharedFxMeta(ultEntry.castUnityMetaUrl);
+        const sigKey = HERO_SIGNATURE_BINDINGS[profile.templateId];
+        const sigEntry = sigKey ? MANIFEST.heroSignatures?.[sigKey] : undefined;
+        const impactMetaUrl = sigEntry?.unityMetaUrl ?? ultEntry.impactUnityMetaUrl;
+        if (impactMetaUrl) void loadSharedFxMeta(impactMetaUrl);
+      }
+    }
   }
 
   private loadAsset(url: string): Promise<CachedFxAsset | null> {
@@ -406,6 +454,8 @@ export class OriginalFxProPlayer {
       delay,
       entry.hdrBoost,
       entry.flowSpeed,
+      entry.unityMetaUrl,
+      Boolean(entry.keepSolid),
     );
   }
 
@@ -436,11 +486,15 @@ export class OriginalFxProPlayer {
       0.0,
       entry.hdrBoost * 0.9,
       entry.flowSpeed,
+      entry.castUnityMetaUrl,
+      Boolean(entry.castKeepSolid),
     );
-    // 2. 目标区域原版 Pro 级终结爆发特效（优先命中核心武将专属 P0 签名 GLB，仍套用现代色板与 HDR 辉光）
+    // 2. 目标区域原版 Pro 级终结爆发特效（优先命中核心武将专属 P0 签名 GLB，若已同步 unityMetaUrl 则同步驱动原版粒子与拖尾）
     const sigKey = HERO_SIGNATURE_BINDINGS[profile.templateId];
     const sigEntry = sigKey ? MANIFEST.heroSignatures?.[sigKey] : undefined;
     const impactUrl = sigEntry?.glbUrl ?? entry.impactGlbUrl;
+    const impactMetaUrl = sigEntry?.unityMetaUrl ?? entry.impactUnityMetaUrl;
+    const impactKeepSolid = sigEntry ? Boolean(sigEntry.keepSolid) : Boolean(entry.impactKeepSolid);
     const impactYOffset = sigEntry?.yOffset ?? entry.yOffset;
     const impactRadius = (sigEntry?.targetRadius ?? entry.targetRadius) * qualityScale * 1.18;
     const impactDuration = Math.min(Math.max(sigEntry?.durationSec ?? entry.impactDurationSec, 0.95), 1.65);
@@ -460,6 +514,8 @@ export class OriginalFxProPlayer {
       0.16,
       impactHdr,
       impactFlow,
+      impactMetaUrl,
+      impactKeepSolid,
     );
   }
 
@@ -476,13 +532,21 @@ export class OriginalFxProPlayer {
     delay: number,
     hdrBoost: number,
     flowSpeed: number,
+    unityMetaUrl?: string,
+    keepSolid = false,
   ): void {
     if (this.disposed) return;
     const cached = sharedFxCache.get(url);
     if (!cached) {
       // Trigger lazy load for next cast without stalling current frame
       void this.loadAsset(url);
+      if (unityMetaUrl) void loadSharedFxMeta(unityMetaUrl);
       return;
+    }
+
+    const unityMeta = unityMetaUrl ? sharedMetaCache.get(unityMetaUrl) ?? null : null;
+    if (unityMetaUrl && !unityMeta) {
+      void loadSharedFxMeta(unityMetaUrl);
     }
 
     if (this.active.length >= MAX_ACTIVE_FX) {
@@ -492,19 +556,6 @@ export class OriginalFxProPlayer {
 
     const clone = cached.scene.clone(true);
     const materials: ShaderMaterial[] = [];
-
-    clone.traverse((obj: Object3D) => {
-      if ((obj as Mesh).isMesh) {
-        const mesh = obj as Mesh;
-        mesh.frustumCulled = false;
-        mesh.renderOrder = 19;
-        const srcMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-        const tex = extractPrimaryTexture(srcMat);
-        const proMat = createProVfxMaterial(tex, outerHex, hotHex, hdrBoost, flowSpeed);
-        mesh.material = proMat;
-        materials.push(proMat);
-      }
-    });
 
     const root = new Group();
     const baseScale = cached.normalizeScale * targetRadius;
@@ -521,27 +572,64 @@ export class OriginalFxProPlayer {
     this.group.add(root);
 
     const mixer = new AnimationMixer(clone);
-    for (const clip of cached.animations) {
-      if (clip.duration <= 0.02) continue;
-      const action = mixer.clipAction(clip);
-      action.setLoop(LoopOnce, 1);
-      action.clampWhenFinished = true;
-      action.timeScale = Math.max(0.5, Math.min(3.0, clip.duration / Math.max(duration, 0.35)));
-      action.play();
+    let unityCtrl: UnityVfxController | null = null;
+    let playbackSpan = duration;
+
+    if (unityMeta) {
+      unityCtrl = createUnityVfxController(clone, unityMeta, {
+        particleTexBaseUrl: MANIFEST.particleTexBaseUrl ?? '/assets/vfx/upgraded_particles/',
+        keepSolid,
+        modernEnhanced: true,
+        renderOrderBase: 19,
+      });
+      root.add(unityCtrl.fxGroup);
+      unityCtrl.bakeNodeTracks(mixer, cached.animations);
+      playbackSpan = Math.max(0.35, unityCtrl.loopEnd - unityCtrl.loopStart);
+      for (const clip of cached.animations) {
+        if (clip.duration <= 0.02) continue;
+        const action = mixer.clipAction(clip);
+        action.setLoop(LoopOnce, 1);
+        action.clampWhenFinished = true;
+        action.reset().play();
+      }
+      unityCtrl.update(unityCtrl.loopStart, null, true);
+    } else {
+      clone.traverse((obj: Object3D) => {
+        if ((obj as Mesh).isMesh) {
+          const mesh = obj as Mesh;
+          mesh.frustumCulled = false;
+          mesh.renderOrder = 19;
+          const srcMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+          const tex = extractPrimaryTexture(srcMat);
+          const proMat = createProVfxMaterial(tex, outerHex, hotHex, hdrBoost, flowSpeed);
+          mesh.material = proMat;
+          materials.push(proMat);
+        }
+      });
+      for (const clip of cached.animations) {
+        if (clip.duration <= 0.02) continue;
+        const action = mixer.clipAction(clip);
+        action.setLoop(LoopOnce, 1);
+        action.clampWhenFinished = true;
+        action.timeScale = Math.max(0.5, Math.min(3.0, clip.duration / Math.max(duration, 0.35)));
+        action.play();
+      }
     }
 
     this.active.push({
       root,
       mixer,
       materials,
+      unityCtrl,
       age: 0,
       delay,
       duration,
+      playbackSpan,
       baseScale,
     });
   }
 
-  public update(dt: number): void {
+  public update(dt: number, camera: Camera | null = null): void {
     if (this.disposed || this.active.length === 0) return;
     for (let i = this.active.length - 1; i >= 0; i--) {
       const inst = this.active[i]!;
@@ -558,16 +646,23 @@ export class OriginalFxProPlayer {
       }
       inst.root.visible = true;
       const progress = Math.min(1, localAge / inst.duration);
-      inst.mixer.update(dt);
-      for (const mat of inst.materials) {
-        mat.uniforms.uTime!.value = localAge;
-        mat.uniforms.uProgress!.value = progress;
+      if (inst.unityCtrl) {
+        const timelineT = inst.unityCtrl.loopStart + progress * inst.playbackSpan;
+        inst.mixer.setTime(Math.min(timelineT, inst.unityCtrl.fullDur));
+        inst.unityCtrl.update(timelineT, camera, true);
+      } else {
+        inst.mixer.update(dt);
+        for (const mat of inst.materials) {
+          mat.uniforms.uTime!.value = localAge;
+          mat.uniforms.uProgress!.value = progress;
+        }
       }
     }
   }
 
   private cleanupInstance(inst: ActiveFxInstance): void {
     inst.mixer.stopAllAction();
+    inst.unityCtrl?.dispose();
     this.group.remove(inst.root);
     for (const mat of inst.materials) {
       mat.dispose();

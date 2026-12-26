@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three';
 import { collectFxUrlsForProfiles, OriginalFxProPlayer } from '../scenes/battle/vfx/OriginalFxProPlayer';
 import { getHeroVfxProfile } from '../scenes/battle/vfx/hero-vfx-profiles';
+import { computeSafeUnityFxBounds, createUnityVfxController } from '../scenes/battle/vfx/UnityVfxRuntime';
 import { VfxIsolationBoundary } from '../scenes/battle/VfxIsolationBoundary';
 
 describe('战斗特效缺席时的容错', () => {
@@ -53,5 +55,79 @@ describe('战斗特效缺席时的容错', () => {
     expect(urls.length).toBeGreaterThan(0);
     expect(urls.length).toBeLessThanOrEqual(6);
     expect(new Set(urls).size).toBe(urls.length);
+  });
+
+  it('computeSafeUnityFxBounds 过滤 MCamera_16_9 过场摄像机子树与极端离群坐标', () => {
+    const root = new Group();
+    const mainMesh = new Mesh(new BoxGeometry(2, 2, 2), new MeshBasicMaterial());
+    mainMesh.name = 'main_fx';
+    root.add(mainMesh);
+
+    const camRig = new Group();
+    camRig.name = 'MCamera_16_9';
+    const camDummy = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial());
+    camDummy.position.set(-200, 200, 200);
+    camRig.add(camDummy);
+    root.add(camRig);
+
+    const outlier = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial());
+    outlier.name = 'broken_outlier';
+    outlier.position.set(1e6, 0, 0);
+    root.add(outlier);
+
+    const bounds = computeSafeUnityFxBounds(root);
+    expect(bounds.maxDim).toBeCloseTo(2, 3);
+    expect(Math.abs(bounds.center.x)).toBeLessThan(0.01);
+  });
+
+  it('createUnityVfxController 支持 keepSolid 实体保护及安全更新/释放', () => {
+    const root = new Group();
+    const mat = new MeshBasicMaterial({ color: 0xffffff });
+    mat.name = 'SceneWallMat';
+    const mesh = new Mesh(new BoxGeometry(1, 1, 1), mat);
+    mesh.name = 'wall';
+    root.add(mesh);
+
+    const ctrl = createUnityVfxController(
+      root,
+      {
+        mainClip: 'idle',
+        clips: [{ name: 'idle', duration: 1.0, floatCurves: [] }],
+        materials: { SceneWallMat: { shader: 'Diffuse', isAdditive: false } },
+      },
+      { keepSolid: true },
+    );
+    expect(mesh.material).toBe(mat);
+    expect(() => ctrl.bakeNodeTracks(null, [])).not.toThrow();
+    expect(() => ctrl.update(0.25, null, true)).not.toThrow();
+    expect(() => ctrl.dispose()).not.toThrow();
+  });
+
+  it('createUnityVfxController 隐藏无贴图的 DefaultMaterial、*-Default 及丢失主贴图的 AlphaTest 网格', () => {
+    const root = new Group();
+    const mk = (name: string, matName: string) => {
+      const m = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff }));
+      m.name = name;
+      (m.material as MeshBasicMaterial).name = matName;
+      root.add(m);
+      return m;
+    };
+    const defaultMesh = mk('emitter_ball', 'DefaultMaterial');
+    const defaultSuffixMesh = mk('emitter_axe', 'DefaultMaterial.001');
+    const dashDefaultMesh = mk('broken_geo', 'dujiandi-Default');
+    const lostAlphaTestMesh = mk('sn_ani_xiancao', 'ydsn_cao');
+
+    const ctrl = createUnityVfxController(root, {
+      mainClip: 'idle',
+      clips: [{ name: 'idle', duration: 1.0, floatCurves: [] }],
+      materials: {
+        ydsn_cao: { shader: 'AlphaTest-Diffuse', isAdditive: false },
+      },
+    });
+    expect(defaultMesh.visible).toBe(false);
+    expect(defaultSuffixMesh.visible).toBe(false);
+    expect(dashDefaultMesh.visible).toBe(false);
+    expect(lostAlphaTestMesh.visible).toBe(false);
+    ctrl.dispose();
   });
 });

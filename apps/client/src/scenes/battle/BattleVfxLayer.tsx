@@ -531,7 +531,7 @@ export function BattleVfxLayer({
     if (vfxRuntimeFailedRef.current) return;
     try {
     const dt = Math.min(delta, 0.05);
-    proFxPlayer.update(dt);
+    proFxPlayer.update(dt, state.camera);
     kit.pulsePlayer.update(dt, state.camera.quaternion);
     const t = state.clock.elapsedTime;
     const clock = clockRef.current;
