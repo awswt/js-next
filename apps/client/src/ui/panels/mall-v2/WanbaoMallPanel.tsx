@@ -703,7 +703,7 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
       <section
         aria-label="万宝天阁"
         data-testid="wanbao-mall-panel"
-        className="hud-safe relative flex h-full w-full max-w-[1280px] flex-col overflow-hidden border-[rgba(242,213,143,0.3)] bg-[linear-gradient(155deg,#18243a_0%,#11192b_58%,#1e2433_100%)] text-[#f8f5ec] shadow-[0_24px_64px_rgba(0,0,0,0.62)] sm:max-h-[min(720px,100%,56.25vw)] sm:rounded-[14px] sm:border"
+        className="hud-safe relative flex h-full max-h-[min(720px,100%,56.25vw)] w-full max-w-[1280px] flex-col overflow-hidden border-[rgba(242,213,143,0.3)] bg-[linear-gradient(155deg,#18243a_0%,#11192b_58%,#1e2433_100%)] text-[#f8f5ec] shadow-[0_24px_64px_rgba(0,0,0,0.62)] sm:rounded-[14px] sm:border"
       >
       {/* 顶部薄资源条 */}
       <header className="flex min-h-[44px] shrink-0 items-center justify-between gap-2 border-b border-[rgba(242,213,143,0.26)] bg-[rgba(14,22,38,0.88)] px-3 py-1">

@@ -84,11 +84,16 @@ describe('轨道 4（Wave D）：新商城补齐与外围体验统一', () => {
     expect(GuestAuthRequestSchema.safeParse({ extraField: 1 }).success).toBe(false);
   });
 
-  it('WanbaoMallPanel 使用横屏响应式比例框、直达礼令招财子页签、中文 CDK 文案并含失败态容错', () => {
+  it('客户端全局锁定 16:9 横屏手游画框，WanbaoMallPanel 与 AuthModal 与 Ch.60 均达标', () => {
+    const appSrc = fs.readFileSync(path.join(CLIENT_SRC, 'App.tsx'), 'utf8');
+    const drawerSrc = fs.readFileSync(path.join(CLIENT_SRC, 'ui/kit/FloatingDrawer.tsx'), 'utf8');
     const src = fs.readFileSync(path.join(CLIENT_SRC, 'ui/panels/mall-v2/WanbaoMallPanel.tsx'), 'utf8');
     const featuredSrc = fs.readFileSync(path.join(CLIENT_SRC, 'ui/panels/mall-v2/MallFeaturedView.tsx'), 'utf8');
     const authSrc = fs.readFileSync(path.join(CLIENT_SRC, 'ui/panels/AuthModal.tsx'), 'utf8');
-    expect(src).toContain('sm:max-h-[min(720px,100%,56.25vw)]');
+    expect(appSrc).toContain('id="game-landscape-stage"');
+    expect(appSrc).toContain('h-[min(100vh,56.25vw)]');
+    expect(drawerSrc).toContain("document.getElementById('game-landscape-stage')");
+    expect(src).toContain('max-h-[min(720px,100%,56.25vw)]');
     expect(src).toContain('max-w-[1280px]');
     expect(src).toMatch(/exchangeSubTab === 'mystery'\s*\?\s*'神秘行商'\s*:\s*exchangeSubTab === 'workshop'/);
     expect(src).toContain(") : exchangeSubTab === 'workshop' ? (");
