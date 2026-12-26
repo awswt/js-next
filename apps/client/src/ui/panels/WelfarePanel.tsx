@@ -24,7 +24,7 @@ import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { phase5Api } from '../../net/phase5-api';
 import { questsApi } from '../../net/quests-mail-api';
-import { formatRewards, formatTimeOfDay } from '../../lib/format';
+import { formatMonthDayTime, formatRewards, formatTimeOfDay } from '../../lib/format';
 import { SealButton, StageShell, type StageTab } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
 
@@ -898,6 +898,10 @@ export function WelfarePanel() {
                               <span className="rounded-full bg-gold-300/20 px-2 py-0.5 text-[12px] font-semibold text-gold-100">
                                 佩戴中
                               </span>
+                            ) : title.expired ? (
+                              <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[12px] text-rose-300">
+                                已过期
+                              </span>
                             ) : title.claimed ? (
                               <span className="rounded-full bg-jade-500/15 px-2 py-0.5 text-[12px] text-jade-300">
                                 已获得
@@ -911,6 +915,13 @@ export function WelfarePanel() {
                               ? ` · 当前第 ${title.currentArenaRank} 名`
                               : ' · 尚未入榜'}
                           </p>
+                          {title.expiresAt ? (
+                            <p className="mt-1 text-[12px] text-mist-500">
+                              {title.expired
+                                ? `已于 ${formatMonthDayTime(title.expiresAt)} 过期`
+                                : `有效期至 ${formatMonthDayTime(title.expiresAt)}`}
+                            </p>
+                          ) : null}
                         </div>
                         <div className="mt-2 flex items-center justify-end">
                           {title.claimed ? (
@@ -935,7 +946,7 @@ export function WelfarePanel() {
                               onClick={() => void handleTitleClaim(title.id)}
                               className="min-h-[40px] px-3 text-[12px]"
                             >
-                              {title.claimable ? '领取称号' : '未达成'}
+                              {title.claimable ? (title.expired ? '重新领取' : '领取称号') : '未达成'}
                             </SealButton>
                           )}
                         </div>

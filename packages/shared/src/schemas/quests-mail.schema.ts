@@ -393,8 +393,10 @@ export const TitleViewSchema = z.object({
   currentArenaRank: z.number().int().positive().nullable(),
   claimable: z.boolean(),
   claimed: z.boolean(),
+  expired: z.boolean(),
   equipped: z.boolean(),
   claimedAt: TimestampSchema.nullable(),
+  expiresAt: TimestampSchema.nullable(),
 });
 export type TitleView = z.infer<typeof TitleViewSchema>;
 

@@ -78,7 +78,7 @@ async function registerPlayer(app: FastifyInstance, username: string) {
 
 describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
   it('serves all 159 quests, claims by server progress and blocks duplicate claims', async () => {
-    let now = Date.UTC(2026, 11, 22, 10, 0, 0);
+    const now = Date.UTC(2026, 11, 22, 10, 0, 0);
     const app = await createTestApp(() => now);
     try {
       const auth = await registerPlayer(app, 'wp5_quest_tester');
@@ -251,7 +251,7 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
   });
 
   it('tracks 22 newbie quests and enforces title claim/equip prerequisites', async () => {
-    const now = Date.UTC(2026, 11, 22, 10, 0, 0);
+    let now = Date.UTC(2026, 11, 22, 10, 0, 0);
     const app = await createTestApp(() => now);
     try {
       const auth = await registerPlayer(app, 'wp5_newbie_title_tester');
@@ -330,6 +330,43 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       const equipped = TitlesResponseSchema.parse(equipRes.json());
       expect(equipped.equippedTitleId).toBe('1');
       expect(equipped.equippedTitleName).toBe('天下第一');
+
+      await app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        await repos.titles.renew(auth.playerId, 1, now - 2_592_000 * 1000);
+        await repos.titles.equip(auth.playerId, 1, now);
+      });
+      const expiredRes = await app.inject({ method: 'GET', url: '/api/v1/titles', headers });
+      expect(expiredRes.statusCode, expiredRes.body).toBe(200);
+      const expired = TitlesResponseSchema.parse(expiredRes.json());
+      expect(expired.equippedTitleId).toBeNull();
+      expect(expired.titles[0]).toMatchObject({
+        claimed: false,
+        expired: true,
+        equipped: false,
+        claimable: true,
+      });
+
+      const expiredEquip = await app.inject({
+        method: 'POST',
+        url: '/api/v1/titles/1/equip',
+        headers,
+        payload: {},
+      });
+      expect(expiredEquip.statusCode).toBe(400);
+      expect(expiredEquip.json().code).toBe('PREREQUISITE_NOT_MET');
+
+      const renewRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/titles/1/claim',
+        headers,
+        payload: {},
+      });
+      expect(renewRes.statusCode).toBe(200);
+      const renewed = TitleClaimResponseSchema.parse(renewRes.json());
+      expect(renewed.title.claimed).toBe(true);
+      expect(renewed.title.expired).toBe(false);
+      expect(renewed.title.expiresAt).toBe(now + 2_592_000 * 1000);
     } finally {
       await app.close();
     }

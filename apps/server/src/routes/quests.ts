@@ -122,7 +122,7 @@ export const questsRoutes: FastifyPluginAsync = async (app) => {
   app.get('/titles', { preHandler: guard }, async (request): Promise<TitlesResponse> => {
     const auth = getAuth(request);
     const repos = createRepositories(ctx.db.db);
-    return getTitles(repos, ctx.tables, auth.playerId);
+    return getTitles(repos, ctx.tables, auth.playerId, ctx.now());
   });
 
   app.post('/titles/:id/claim', { preHandler: guard }, async (request): Promise<TitleClaimResponse> => {

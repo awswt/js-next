@@ -263,6 +263,12 @@ export function createQuestMailRepositories(exec: DbExecutor) {
         .returning({ id: playerTitles.id });
       return inserted.length > 0;
     },
+    renew: async (playerId: string, titleId: number, now: number): Promise<void> => {
+      await exec
+        .update(playerTitles)
+        .set({ claimedAt: now, equippedAt: null, isEquipped: false })
+        .where(and(eq(playerTitles.playerId, playerId), eq(playerTitles.titleId, titleId)));
+    },
     equip: async (playerId: string, titleId: number, now: number): Promise<boolean> => {
       const owned = await titlesRepo.find(playerId, titleId);
       if (!owned) return false;

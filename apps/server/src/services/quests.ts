@@ -1044,16 +1044,23 @@ function titleRequirementLabel(requiredRank: number): string {
   return `神将榜前 ${requiredRank} 名`;
 }
 
+function titleExpiresAt(def: AchievementTableRow, claimedAt: number): number {
+  return claimedAt + Math.max(1, def.time_limit) * 1000;
+}
+
 function buildTitlesResponse(
   index: QuestIndex,
   owned: readonly PlayerTitleRow[],
   arenaRank: ArenaRankingRow | null,
+  now: number,
 ): TitlesResponse {
   const ownedById = new Map(owned.map((row) => [row.titleId, row]));
   const titles: TitleView[] = index.parity.achievements.map((def) => {
     const requiredArenaRank = titleRequiredRank(def);
     const own = ownedById.get(def.idachievement);
-    const claimed = own !== undefined;
+    const expiresAt = own ? titleExpiresAt(def, own.claimedAt) : null;
+    const expired = expiresAt !== null && now >= expiresAt;
+    const claimed = own !== undefined && !expired;
     const eligible = arenaRank !== null && arenaRank.rank <= requiredArenaRank;
     return {
       id: String(def.idachievement),
@@ -1066,8 +1073,10 @@ function buildTitlesResponse(
       currentArenaRank: arenaRank?.rank ?? null,
       claimable: !claimed && eligible,
       claimed,
-      equipped: own?.isEquipped === true,
+      expired,
+      equipped: claimed && own?.isEquipped === true,
       claimedAt: own?.claimedAt ?? null,
+      expiresAt,
     };
   });
   const equipped = titles.find((title) => title.equipped) ?? null;
@@ -1082,13 +1091,14 @@ export async function getTitles(
   repos: Repositories,
   tables: LoadedTables,
   playerId: string,
+  now: number,
 ): Promise<TitlesResponse> {
   const index = getQuestIndex(tables);
   const [owned, arenaRank] = await Promise.all([
     repos.titles.listByPlayer(playerId),
     repos.arena.findByPlayerId(playerId),
   ]);
-  return buildTitlesResponse(index, owned, arenaRank);
+  return buildTitlesResponse(index, owned, arenaRank, now);
 }
 
 export async function claimTitle(
@@ -1103,6 +1113,13 @@ export async function claimTitle(
   if (!def) throw appError('NOT_FOUND', `称号不存在: ${titleId}`, { titleId });
   await repos.players.findByIdForUpdate(playerId);
   const arenaRank = await repos.arena.findByPlayerId(playerId);
+  const owned = await repos.titles.listByPlayer(playerId);
+  const existing = owned.find((row) => row.titleId === titleId);
+  const expiresAt = existing ? titleExpiresAt(def, existing.claimedAt) : null;
+  const expired = expiresAt !== null && now >= expiresAt;
+  if (existing && !expired) {
+    throw appError('EVENT_ALREADY_CLAIMED', '该称号已领取', { titleId });
+  }
   const requiredRank = titleRequiredRank(def);
   if (!arenaRank || arenaRank.rank > requiredRank) {
     throw appError('PREREQUISITE_NOT_MET', `尚未满足称号条件：${titleRequirementLabel(requiredRank)}`, {
@@ -1111,12 +1128,16 @@ export async function claimTitle(
       currentArenaRank: arenaRank?.rank ?? null,
     });
   }
-  const inserted = await repos.titles.claim(playerId, titleId, now);
-  if (!inserted) {
-    throw appError('EVENT_ALREADY_CLAIMED', '该称号已领取', { titleId });
+  if (existing) {
+    await repos.titles.renew(playerId, titleId, now);
+  } else {
+    const inserted = await repos.titles.claim(playerId, titleId, now);
+    if (!inserted) {
+      throw appError('EVENT_ALREADY_CLAIMED', '该称号已领取', { titleId });
+    }
   }
-  const owned = await repos.titles.listByPlayer(playerId);
-  const titles = buildTitlesResponse(index, owned, arenaRank);
+  const refreshed = await repos.titles.listByPlayer(playerId);
+  const titles = buildTitlesResponse(index, refreshed, arenaRank, now);
   const title = titles.titles.find((row) => row.id === String(titleId));
   if (!title) throw appError('INTERNAL_ERROR', '称号状态异常');
   return { title, titles };
@@ -1133,16 +1154,23 @@ export async function equipTitle(
   if (!index.achievementsById.has(titleId)) {
     throw appError('NOT_FOUND', `称号不存在: ${titleId}`, { titleId });
   }
+  const def = index.achievementsById.get(titleId);
+  if (!def) throw appError('NOT_FOUND', `称号不存在: ${titleId}`, { titleId });
   await repos.players.findByIdForUpdate(playerId);
+  const owned = await repos.titles.listByPlayer(playerId);
+  const current = owned.find((row) => row.titleId === titleId);
+  if (!current || now >= titleExpiresAt(def, current.claimedAt)) {
+    throw appError('PREREQUISITE_NOT_MET', '该称号已过期或尚未获得', { titleId });
+  }
   const equipped = await repos.titles.equip(playerId, titleId, now);
   if (!equipped) {
     throw appError('PREREQUISITE_NOT_MET', '尚未获得该称号', { titleId });
   }
-  const [owned, arenaRank] = await Promise.all([
+  const [refreshed, arenaRank] = await Promise.all([
     repos.titles.listByPlayer(playerId),
     repos.arena.findByPlayerId(playerId),
   ]);
-  return buildTitlesResponse(index, owned, arenaRank);
+  return buildTitlesResponse(index, refreshed, arenaRank, now);
 }
 
 export function parseRewardList(raw: string, label: string): Reward[] {
@@ -1154,8 +1182,11 @@ export function parseRewardList(raw: string, label: string): Reward[] {
 export function getEquippedTitleName(
   tables: LoadedTables,
   owned: readonly PlayerTitleRow[],
+  now: number,
 ): string | null {
   const equipped = owned.find((row) => row.isEquipped);
   if (!equipped) return null;
-  return getQuestIndex(tables).achievementsById.get(equipped.titleId)?.name ?? null;
+  const def = getQuestIndex(tables).achievementsById.get(equipped.titleId);
+  if (!def || now >= titleExpiresAt(def, equipped.claimedAt)) return null;
+  return def.name;
 }
