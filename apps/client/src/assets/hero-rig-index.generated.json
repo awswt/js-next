@@ -1,0 +1,4466 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-26T14:10:39.442Z",
+  "generator": "scripts/art/import-wave-r3-hero-rigs.mjs",
+  "compression": {
+    "tool": "@gltf-transform/cli optimize",
+    "draco": false,
+    "meshopt": false,
+    "textureCompress": "webp"
+  },
+  "stats": {
+    "copied": 136,
+    "skipped": 0,
+    "usable": 122,
+    "unusable": 14,
+    "totalBytes": 86174484,
+    "heroesMapped": 280,
+    "heroesUsable": 264
+  },
+  "rigs": {
+    "ape01b": {
+      "entry": "/assets/models/heroes_rigs/ape01b.glb",
+      "bytes": 350148,
+      "sha256": "da4335c635d99efaca2c9aef5a6a2334b255d35e845a903b667e187fe6e7145f",
+      "bones": 24,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "archer01b": {
+      "entry": "/assets/models/heroes_rigs/archer01b.glb",
+      "bytes": 217816,
+      "sha256": "0c297d5cfa1b9899db6915878502550c96fe4733f490bcb0b2062ad8c05dc440",
+      "bones": 21,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "archer02": {
+      "entry": "/assets/models/heroes_rigs/archer02.glb",
+      "bytes": 218036,
+      "sha256": "68f5db56e4db74db836b24aebaa5a0b816acc661333633536050b52e3cc6b6d2",
+      "bones": 21,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "archer03": {
+      "entry": "/assets/models/heroes_rigs/archer03.glb",
+      "bytes": 218036,
+      "sha256": "68f5db56e4db74db836b24aebaa5a0b816acc661333633536050b52e3cc6b6d2",
+      "bones": 21,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "beast05": {
+      "entry": "/assets/models/heroes_rigs/beast05.glb",
+      "bytes": 311996,
+      "sha256": "519c58bb44070894ef0551d0784edbf6dafc02bea42bd726a1a1516b71b9613f",
+      "bones": 28,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "beastrider01b": {
+      "entry": "/assets/models/heroes_rigs/beastrider01b.glb",
+      "bytes": 506468,
+      "sha256": "f82adc83417223765c429f8acc406875f161fe1258b0e7e00d071359fbcde932",
+      "bones": 30,
+      "skins": 3,
+      "meshes": 3,
+      "clips": [
+        "dead",
+        "damage",
+        "jump",
+        "stand",
+        "attack01",
+        "attack04",
+        "attack02"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "pilot",
+      "contractReady": true,
+      "usable": true
+    },
+    "birdman01b": {
+      "entry": "/assets/models/heroes_rigs/birdman01b.glb",
+      "bytes": 337388,
+      "sha256": "df9740d514ab7b7446191fc41909a3a9a774fef163912d3ea2f95533a1621b5b",
+      "bones": 33,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "blade01b": {
+      "entry": "/assets/models/heroes_rigs/blade01b.glb",
+      "bytes": 261148,
+      "sha256": "d51d0d1f51605765728ed9264d07969ba1a80545d1a4ed2ed6711a88a41790aa",
+      "bones": 23,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "blade02": {
+      "entry": "/assets/models/heroes_rigs/blade02.glb",
+      "bytes": 261212,
+      "sha256": "71279c89b95b56edf01789c84af6a883fb9bb4f5093a7fc5dff75cfe4617026a",
+      "bones": 23,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "cavalry01b": {
+      "entry": "/assets/models/heroes_rigs/cavalry01b.glb",
+      "bytes": 458180,
+      "sha256": "14560b9e531a95f31c9772b3c8526c67727f4f40b531e561980bfd54f50dc088",
+      "bones": 49,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "cavalry02": {
+      "entry": "/assets/models/heroes_rigs/cavalry02.glb",
+      "bytes": 460080,
+      "sha256": "c0e42e28aa441bc10c4d2f2b062f03a4974b94d05c8a9a696c55c5aafaf73ccb",
+      "bones": 49,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "cavalry_liubei": {
+      "entry": "/assets/models/heroes_rigs/cavalry_liubei.glb",
+      "bytes": 458880,
+      "sha256": "0158a7e5817ceaa8e7a796e125b858c3049c7820a94a05398034118c92af69b3",
+      "bones": 49,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "change": {
+      "entry": "/assets/models/heroes_rigs/change.glb",
+      "bytes": 1002196,
+      "sha256": "6499e62d589ff243282e63d53dbaebb1e04610a497423b9f11f53c952f67585b",
+      "bones": 101,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "cy": {
+      "entry": "/assets/models/heroes_rigs/cy.glb",
+      "bytes": 814324,
+      "sha256": "f2dffaa98a9b51deff42e9b9dee18c959b027aaf83ba2bab16a7f80646753cc4",
+      "bones": 62,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [],
+      "clipMap": {},
+      "tier": "tiered",
+      "contractReady": false,
+      "usable": false,
+      "rejectReason": "incomplete-clip-contract",
+      "reportMissingClips": [
+        "idle",
+        "attack",
+        "ultimate",
+        "hit",
+        "die"
+      ]
+    },
+    "dancer01b": {
+      "entry": "/assets/models/heroes_rigs/dancer01b.glb",
+      "bytes": 230876,
+      "sha256": "532d8570cdd651cc5060e2dc45f497e126b31196510c72abb0ace409550489d0",
+      "bones": 24,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "dancer02": {
+      "entry": "/assets/models/heroes_rigs/dancer02.glb",
+      "bytes": 232732,
+      "sha256": "a42df6a8b9d39bc28d91257afa60440e22f72c80d1f5ad4121ab3b946d7073f5",
+      "bones": 24,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "dengchanyu01": {
+      "entry": "/assets/models/heroes_rigs/dengchanyu01.glb",
+      "bytes": 674188,
+      "sha256": "84cc94beab9eec42e9db42816c15323047d6d914063623996c834ff16a6ecc44",
+      "bones": 60,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "dengchanyuxiong": {
+      "entry": "/assets/models/heroes_rigs/dengchanyuxiong.glb",
+      "bytes": 725208,
+      "sha256": "611b9807a94ad7fbacfc79758a46d9d3dca144507d2cf190bbe04caf1f3b2b85",
+      "bones": 60,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "doumuyuanjun01": {
+      "entry": "/assets/models/heroes_rigs/doumuyuanjun01.glb",
+      "bytes": 1004056,
+      "sha256": "890243c2b1f668b17ea463849095154f02f3e3cb074f1e869a289c99499a3f69",
+      "bones": 112,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "dragonking": {
+      "entry": "/assets/models/heroes_rigs/dragonking.glb",
+      "bytes": 711884,
+      "sha256": "ced6c02fb658e70710d92d410569eb4f30118033224a28cfa7dd49989628e8c3",
+      "bones": 95,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "dragonking_hei": {
+      "entry": "/assets/models/heroes_rigs/dragonking_hei.glb",
+      "bytes": 784712,
+      "sha256": "6c67b430c6da6806b9b6ee87a36bd0ceaf9ec542f17780089e772c17aad3c3ee",
+      "bones": 95,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "duezhenren": {
+      "entry": "/assets/models/heroes_rigs/duezhenren.glb",
+      "bytes": 489944,
+      "sha256": "61cb2aa04b9db48dc0e9e3d9194cd40360f18b8fe4136e8023c48b5e3d48fdc0",
+      "bones": 46,
+      "skins": 1,
+      "meshes": 6,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage"
+      ],
+      "clipMap": {
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage"
+      },
+      "tier": "tiered",
+      "contractReady": false,
+      "usable": false,
+      "rejectReason": "incomplete-clip-contract",
+      "reportMissingClips": [
+        "idle",
+        "die"
+      ]
+    },
+    "dx": {
+      "entry": "/assets/models/heroes_rigs/dx.glb",
+      "bytes": 1076368,
+      "sha256": "84632242016959cfc42ed19bd7e9aa351eb2b8a9b0e830a057a8a41b65f9decb",
+      "bones": 50,
+      "skins": 1,
+      "meshes": 5,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand",
+        "Take 001"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "elephant01b": {
+      "entry": "/assets/models/heroes_rigs/elephant01b.glb",
+      "bytes": 457648,
+      "sha256": "9142805fa03f924f88bc61240f874ebc6295b12aecbae889f0a40d16931de959",
+      "bones": 35,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "fire01b": {
+      "entry": "/assets/models/heroes_rigs/fire01b.glb",
+      "bytes": 256316,
+      "sha256": "587eb979fecb29fb66490ff177de806679e14a165656bdba4bb291cf9214e30e",
+      "bones": 36,
+      "skins": 1,
+      "meshes": 5,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "foxb": {
+      "entry": "/assets/models/heroes_rigs/foxb.glb",
+      "bytes": 709560,
+      "sha256": "996e63029c44ebe84bb6cbbc3c4f895eafb15f5339b794cf9256bd08536be045",
+      "bones": 59,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "foxxiong": {
+      "entry": "/assets/models/heroes_rigs/foxxiong.glb",
+      "bytes": 780820,
+      "sha256": "75c2649d94be3c096777c32e8a253074e9381d374cd1c341fd78190e2eea7e80",
+      "bones": 59,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "gg": {
+      "entry": "/assets/models/heroes_rigs/gg.glb",
+      "bytes": 1181932,
+      "sha256": "5c5356949a8d7bb7baebb6dddab2d4372a3c272503838942883e5fa4be06ea82",
+      "bones": 74,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "guanyu": {
+      "entry": "/assets/models/heroes_rigs/guanyu.glb",
+      "bytes": 660848,
+      "sha256": "cbcbb5cf7acadb9741cc1eb07d419c18c3773900433b6bd7e6c3760936fc5c54",
+      "bones": 56,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "hero02": {
+      "entry": "/assets/models/heroes_rigs/hero02.glb",
+      "bytes": 756372,
+      "sha256": "72d8bba39143bf580751e730c6eabb595d15ef1e9fe0c7d34aa342b986c483d8",
+      "bones": 54,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "run",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "hero02_black": {
+      "entry": "/assets/models/heroes_rigs/hero02_black.glb",
+      "bytes": 743256,
+      "sha256": "47d4e04de4cbd27f2fb3f7a8a0c9ddd3a2e2e412cafa331ac692fa33d4c1d1b2",
+      "bones": 54,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "run",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "hero03": {
+      "entry": "/assets/models/heroes_rigs/hero03.glb",
+      "bytes": 706140,
+      "sha256": "91af96557b340af148a72e9c503eec1dd45839d632c7e72378cef9b65706f1cb",
+      "bones": 48,
+      "skins": 1,
+      "meshes": 5,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "attack04",
+        "dead",
+        "jump",
+        "run",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": false,
+      "usable": false,
+      "rejectReason": "incomplete-action-contract"
+    },
+    "hero04": {
+      "entry": "/assets/models/heroes_rigs/hero04.glb",
+      "bytes": 720124,
+      "sha256": "fbae395ce306f706e8e5b436724899933917b1859c67e02d37b21bafb2720dc4",
+      "bones": 54,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "attack04",
+        "damage",
+        "dead",
+        "run",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "hero1": {
+      "entry": "/assets/models/heroes_rigs/hero1.glb",
+      "bytes": 286652,
+      "sha256": "8ee62313d967372bd07deef60ab3bc142e81429a3c2334771b9c37ac012479cc",
+      "bones": 47,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "dead"
+      ],
+      "clipMap": {
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": false,
+      "usable": false,
+      "rejectReason": "incomplete-clip-contract",
+      "reportMissingClips": [
+        "idle",
+        "attack",
+        "ultimate",
+        "hit"
+      ]
+    },
+    "hero1_black": {
+      "entry": "/assets/models/heroes_rigs/hero1_black.glb",
+      "bytes": 265784,
+      "sha256": "9690384168f70dcf75a2c2778a9028bb83307b885a22af4f7d92e5840ef39580",
+      "bones": 47,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "dead"
+      ],
+      "clipMap": {
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": false,
+      "usable": false,
+      "rejectReason": "incomplete-clip-contract",
+      "reportMissingClips": [
+        "idle",
+        "attack",
+        "ultimate",
+        "hit"
+      ]
+    },
+    "heroine01": {
+      "entry": "/assets/models/heroes_rigs/heroine01.glb",
+      "bytes": 271840,
+      "sha256": "97c8b80e2348175dcb14df3ec1aca50e60ef7cc28da93cbbe413dd2e3fdee08f",
+      "bones": 30,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "dead"
+      ],
+      "clipMap": {
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": false,
+      "usable": false,
+      "rejectReason": "incomplete-clip-contract",
+      "reportMissingClips": [
+        "idle",
+        "attack",
+        "ultimate",
+        "hit"
+      ]
+    },
+    "heroine02": {
+      "entry": "/assets/models/heroes_rigs/heroine02.glb",
+      "bytes": 555680,
+      "sha256": "ea9936e23ba5b8466f65223c29a43c0fe94713f51037e67cf67ea534aa407f83",
+      "bones": 31,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "run",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "heroine03": {
+      "entry": "/assets/models/heroes_rigs/heroine03.glb",
+      "bytes": 263992,
+      "sha256": "edb1778fb5c7c3fbe15060c039936c88e0d11551ff5c0cc74d75457fb0511870",
+      "bones": 30,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [],
+      "clipMap": {},
+      "tier": "tiered",
+      "contractReady": false,
+      "usable": false,
+      "rejectReason": "incomplete-clip-contract",
+      "reportMissingClips": [
+        "idle",
+        "attack",
+        "ultimate",
+        "hit",
+        "die"
+      ]
+    },
+    "heroine04": {
+      "entry": "/assets/models/heroes_rigs/heroine04.glb",
+      "bytes": 482944,
+      "sha256": "c9cadf4cace4736d7440b5e9dc18895264728512e8adabc7b0ef45224a97f4bc",
+      "bones": 30,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "attack04",
+        "damage",
+        "dead",
+        "run",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "heshang": {
+      "entry": "/assets/models/heroes_rigs/heshang.glb",
+      "bytes": 1394304,
+      "sha256": "840ceeb93d71caa5c2f0bf8ef7848de38eedd993d742b47e9c604d3982c13a79",
+      "bones": 76,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "higherblade01b": {
+      "entry": "/assets/models/heroes_rigs/higherblade01b.glb",
+      "bytes": 322028,
+      "sha256": "1f3fe19a24ac86081a2e9cb894053cab05b5737d6294902e5136a4a5df99b78b",
+      "bones": 27,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "higherblade02b": {
+      "entry": "/assets/models/heroes_rigs/higherblade02b.glb",
+      "bytes": 338836,
+      "sha256": "514d14026e06c6f313d7d43924536887432c5c28b97863b7e59060db850073ee",
+      "bones": 27,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "hmdw": {
+      "entry": "/assets/models/heroes_rigs/hmdw.glb",
+      "bytes": 1523376,
+      "sha256": "ed80d12412fda98a8f46d6b0d9f853e61cce0484195fa032c0109f30c86a6598",
+      "bones": 100,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand",
+        "Take 001"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "honghaierb": {
+      "entry": "/assets/models/heroes_rigs/honghaierb.glb",
+      "bytes": 653404,
+      "sha256": "042a422c85ce870c6f6713c6ca5e6f7ebde0e939e5632c76c853488729eb146f",
+      "bones": 56,
+      "skins": 1,
+      "meshes": 7,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage"
+      },
+      "tier": "tiered",
+      "contractReady": false,
+      "usable": false,
+      "rejectReason": "incomplete-action-contract",
+      "reportMissingClips": [
+        "die"
+      ]
+    },
+    "houyi": {
+      "entry": "/assets/models/heroes_rigs/houyi.glb",
+      "bytes": 537108,
+      "sha256": "122d9fa40eb346b6063bc72137168acf5108a750c2bb6bf335386047bb71d394",
+      "bones": 29,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "huangfengguai": {
+      "entry": "/assets/models/heroes_rigs/huangfengguai.glb",
+      "bytes": 997744,
+      "sha256": "ee189cb7aa3c03908d3f50c78cd271802c25d7404a69f94934b48da46b054403",
+      "bones": 50,
+      "skins": 1,
+      "meshes": 5,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand",
+        "Take 001"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "huangyueying": {
+      "entry": "/assets/models/heroes_rigs/huangyueying.glb",
+      "bytes": 885468,
+      "sha256": "66f44fc6e7078cc5ec37f60857ff087314c6e15ff967b49ae12dc23d422c9247",
+      "bones": 84,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "huangyueyingxiong": {
+      "entry": "/assets/models/heroes_rigs/huangyueyingxiong.glb",
+      "bytes": 877136,
+      "sha256": "e57a7314b6aeb368ff157124638d5188f5ce30bc514b22367b4d561b0fa391f0",
+      "bones": 84,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "huge-shield01b": {
+      "entry": "/assets/models/heroes_rigs/huge-shield01b.glb",
+      "bytes": 254028,
+      "sha256": "0053ac5f248694acc1dc7062a874c8d8137f5fa0da7db5ff201d335ea3f5099b",
+      "bones": 24,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "huluwa7": {
+      "entry": "/assets/models/heroes_rigs/huluwa7.glb",
+      "bytes": 141704,
+      "sha256": "9c66b412d98c948cd88a00afaacb24fa4d2c045ae30b23d67019c5ef6301e731",
+      "bones": 0,
+      "skins": 0,
+      "meshes": 2,
+      "clips": [
+        "Camera|Default LW Animation|Base Layer",
+        "huluwa:huangjinlishi|Default LW Animation|Base Layer",
+        "huluwa:Layer3|Default LW Animation|Base Layer",
+        "Light|Default LW Animation|Base Layer"
+      ],
+      "clipMap": {},
+      "tier": "core-roster",
+      "contractReady": false,
+      "usable": false,
+      "rejectReason": "unskinned",
+      "reportMissingClips": [
+        "idle",
+        "attack",
+        "ultimate",
+        "hit",
+        "die"
+      ]
+    },
+    "hwk": {
+      "entry": "/assets/models/heroes_rigs/hwk.glb",
+      "bytes": 979580,
+      "sha256": "5872262e72be9333eb66401fbaf98fe0aaf81b59071436a77443f28417f37958",
+      "bones": 53,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand",
+        "Take 001"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "hxj": {
+      "entry": "/assets/models/heroes_rigs/hxj.glb",
+      "bytes": 1139708,
+      "sha256": "04a34a09f2111987ab983824f9a205c3666d3122f0a62487084a362622c6b1b8",
+      "bones": 71,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "damage",
+        "dead",
+        "stand",
+        "Take 001"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "jinjiaob": {
+      "entry": "/assets/models/heroes_rigs/jinjiaob.glb",
+      "bytes": 260560,
+      "sha256": "0b5fcef3ff1076feca9a46dedd7007e0db0681a4d8159f4f7a5c91acb81893e1",
+      "bones": 37,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [],
+      "clipMap": {},
+      "tier": "tiered",
+      "contractReady": false,
+      "usable": false,
+      "rejectReason": "incomplete-clip-contract",
+      "reportMissingClips": [
+        "idle",
+        "attack",
+        "ultimate",
+        "hit",
+        "die"
+      ]
+    },
+    "jtc": {
+      "entry": "/assets/models/heroes_rigs/jtc.glb",
+      "bytes": 2050124,
+      "sha256": "7569b556da5e8a349e6fc2e9fb7d16e6bb9f77b2e754ab21278127e417bc9fc9",
+      "bones": 91,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand",
+        "Take 001"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "julingshenxiong": {
+      "entry": "/assets/models/heroes_rigs/julingshenxiong.glb",
+      "bytes": 561688,
+      "sha256": "ea91c7d021bb7f43a75274eb037c921699764e98c23354c92c0960d7233a8317",
+      "bones": 38,
+      "skins": 1,
+      "meshes": 5,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "julinshen": {
+      "entry": "/assets/models/heroes_rigs/julinshen.glb",
+      "bytes": 370808,
+      "sha256": "8bfe9e2132ccf7e8d15d08280c9f2cc1e386c7be332968dffc8acc9aea63b7cb",
+      "bones": 36,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead"
+      ],
+      "clipMap": {
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": false,
+      "usable": false,
+      "rejectReason": "incomplete-clip-contract",
+      "reportMissingClips": [
+        "idle"
+      ]
+    },
+    "kqmw": {
+      "entry": "/assets/models/heroes_rigs/kqmw.glb",
+      "bytes": 1852656,
+      "sha256": "1e95769a931bd26ac9be3cef84441f4cab106a22391c1f9fd76793dd4f0537b1",
+      "bones": 138,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand",
+        "Take 001"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "lbtz": {
+      "entry": "/assets/models/heroes_rigs/lbtz.glb",
+      "bytes": 936848,
+      "sha256": "3cfe37e0914407f646ec62cc1fa02747eb01ee2eb1b5ee4a496473c95490e40d",
+      "bones": 62,
+      "skins": 1,
+      "meshes": 8,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "leizhenzixiong": {
+      "entry": "/assets/models/heroes_rigs/leizhenzixiong.glb",
+      "bytes": 1291664,
+      "sha256": "245277b0ba98b65cea6cd7d210adc688827adbd53fb3c61717639c927d20d314",
+      "bones": 103,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "lemh": {
+      "entry": "/assets/models/heroes_rigs/lemh.glb",
+      "bytes": 1104072,
+      "sha256": "f2becb7402d94734fc940b3bc9fd8a457db4e6d948636d64823fbc74647f1562",
+      "bones": 56,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "lijing": {
+      "entry": "/assets/models/heroes_rigs/lijing.glb",
+      "bytes": 817876,
+      "sha256": "1938e6caf3a3716d32f8a6cea3a601f3ccdb1504aa3dd678e850891cd10921fa",
+      "bones": 43,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "jump",
+        "stand",
+        "Take 001"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "lion01b": {
+      "entry": "/assets/models/heroes_rigs/lion01b.glb",
+      "bytes": 592508,
+      "sha256": "dcf66f2af24048d3d9b63d3eca1968f64b138e0feacc03e0f410c10764e38039",
+      "bones": 54,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "longjigongzhu": {
+      "entry": "/assets/models/heroes_rigs/longjigongzhu.glb",
+      "bytes": 743292,
+      "sha256": "876f0864e0cfc93364fb4fa2671384d20c0bc15f6ca74d5e839e6a24da2c3a65",
+      "bones": 66,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "longjixiong": {
+      "entry": "/assets/models/heroes_rigs/longjixiong.glb",
+      "bytes": 694472,
+      "sha256": "1144207a0f6ff2437076453e3a6be05af2269384cc98f08050ece3a6c3d87373",
+      "bones": 66,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "lvbu": {
+      "entry": "/assets/models/heroes_rigs/lvbu.glb",
+      "bytes": 833948,
+      "sha256": "1f9458ce6b0b42e329e3bb6d40018f40cab0a0861dd76217927c9916ac5f11dd",
+      "bones": 76,
+      "skins": 1,
+      "meshes": 9,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "lvbu02": {
+      "entry": "/assets/models/heroes_rigs/lvbu02.glb",
+      "bytes": 918208,
+      "sha256": "03caddd611e35f14304df77e2b2c128b2665b7b11b1a9bc35760b221a1a9893e",
+      "bones": 76,
+      "skins": 1,
+      "meshes": 9,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "lvbub": {
+      "entry": "/assets/models/heroes_rigs/lvbub.glb",
+      "bytes": 770268,
+      "sha256": "770cd68ea78732c0d65e3d76b45bd35dd73366dbbe9c2765dc24b9a014e18d46",
+      "bones": 76,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "lvlingqi": {
+      "entry": "/assets/models/heroes_rigs/lvlingqi.glb",
+      "bytes": 573816,
+      "sha256": "a578ddd9116f35f2b0832e7f1f824c672140cf8287bc7a4f709195fba4ac013d",
+      "bones": 54,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "lvlingqixiong": {
+      "entry": "/assets/models/heroes_rigs/lvlingqixiong.glb",
+      "bytes": 614608,
+      "sha256": "ee86552c184dcdb58d495289876b9640732a402631b64aeeed7c4eee3690d68d",
+      "bones": 54,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "master02": {
+      "entry": "/assets/models/heroes_rigs/master02.glb",
+      "bytes": 290336,
+      "sha256": "ddd8c7d3108e069b0b6572acdbdf6259978c28feab3544a930e558e7edd8198e",
+      "bones": 27,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "master03": {
+      "entry": "/assets/models/heroes_rigs/master03.glb",
+      "bytes": 288232,
+      "sha256": "10d7e6d4d6dd916c7ac110b6196c89d493d3b0089f214faa916ce76e3daae2bb",
+      "bones": 27,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "master05": {
+      "entry": "/assets/models/heroes_rigs/master05.glb",
+      "bytes": 289108,
+      "sha256": "000667c05d9e36483ed3a0d09bb5e6c23b5deb7e446a436c5ef5930684885f76",
+      "bones": 27,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "master06": {
+      "entry": "/assets/models/heroes_rigs/master06.glb",
+      "bytes": 279136,
+      "sha256": "a3dfa6014ee53f6e48a3cce8a6c13366bba270a12fc328d9fc7b5affbe46ff9e",
+      "bones": 27,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "masterb": {
+      "entry": "/assets/models/heroes_rigs/masterb.glb",
+      "bytes": 283564,
+      "sha256": "c8f69fd74af7cc88a8ea4e69556711e93e10c554a5b7017cf42f3879605e8832",
+      "bones": 27,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "medic01b": {
+      "entry": "/assets/models/heroes_rigs/medic01b.glb",
+      "bytes": 208232,
+      "sha256": "e2174ea5591a8cdfb9004b7f62fb5d12579a3076f5499a3c048e8743aa3bba3f",
+      "bones": 20,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "medic02": {
+      "entry": "/assets/models/heroes_rigs/medic02.glb",
+      "bytes": 207128,
+      "sha256": "fb914792512fadc8be64e2917dc33b4a0209f7931331c7cf0d102c42e9e269ab",
+      "bones": 20,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "medic05": {
+      "entry": "/assets/models/heroes_rigs/medic05.glb",
+      "bytes": 203456,
+      "sha256": "90376366495f2507fbbe8ee24f6a002fcf4ab04e977ccfd7a75489322d4220c0",
+      "bones": 20,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "mingyue": {
+      "entry": "/assets/models/heroes_rigs/mingyue.glb",
+      "bytes": 614828,
+      "sha256": "24166013630b35f9e1567a45fed71b0c59591b28b84d05fc21c1dc668e7a1d06",
+      "bones": 61,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "monkey01b": {
+      "entry": "/assets/models/heroes_rigs/monkey01b.glb",
+      "bytes": 449832,
+      "sha256": "b665aab915e0188c2115430e5a710e42e5556b835e99b5ca7d6379b50304d5a0",
+      "bones": 35,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "pilot",
+      "contractReady": true,
+      "usable": true
+    },
+    "monkey02b": {
+      "entry": "/assets/models/heroes_rigs/monkey02b.glb",
+      "bytes": 556784,
+      "sha256": "1b492cddc3f3989245009813e7efdbb25c085f5b5e34fea86905191668ea878f",
+      "bones": 35,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "nezha01": {
+      "entry": "/assets/models/heroes_rigs/nezha01.glb",
+      "bytes": 661880,
+      "sha256": "1f85b237292e3b9534bed6d630a18e7ee175962cb1b92746a58ab45423f9a94c",
+      "bones": 59,
+      "skins": 1,
+      "meshes": 6,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "niumowang01b": {
+      "entry": "/assets/models/heroes_rigs/niumowang01b.glb",
+      "bytes": 751824,
+      "sha256": "856141c169045e53cfc647994c3e04e764e9bd965600abbc256643a2b7bed275",
+      "bones": 43,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "niumowangxiong": {
+      "entry": "/assets/models/heroes_rigs/niumowangxiong.glb",
+      "bytes": 817096,
+      "sha256": "38034cca734a4cab7351280461464bb664f64bcef91c9ae107d626f903d557b6",
+      "bones": 43,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "nvwa": {
+      "entry": "/assets/models/heroes_rigs/nvwa.glb",
+      "bytes": 1015100,
+      "sha256": "326dbda385b7ea114767168e1ce69f3f2a4354b3b06c1ac9af785779cfc17c39",
+      "bones": 127,
+      "skins": 1,
+      "meshes": 11,
+      "clips": [
+        "attack01",
+        "attack02",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02"
+      },
+      "tier": "tiered",
+      "contractReady": false,
+      "usable": false,
+      "rejectReason": "incomplete-action-contract",
+      "reportMissingClips": [
+        "hit",
+        "die"
+      ]
+    },
+    "paladin01b": {
+      "entry": "/assets/models/heroes_rigs/paladin01b.glb",
+      "bytes": 624944,
+      "sha256": "b2298cd48ca0898e77009077b29327fb0b39f55eed713304081048911c5219e1",
+      "bones": 50,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "pikeman01b": {
+      "entry": "/assets/models/heroes_rigs/pikeman01b.glb",
+      "bytes": 276352,
+      "sha256": "808cc70d2f4b842d6a0c80939820eab093bb57f8a457fa60fa233e7013af8d9c",
+      "bones": 21,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "pikesoldier01b": {
+      "entry": "/assets/models/heroes_rigs/pikesoldier01b.glb",
+      "bytes": 259168,
+      "sha256": "76fec6385caf2f610442cb20bd1ce79a6c5d70f8202b23d699fa3e5cba7c047a",
+      "bones": 21,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "puxianzhenrenb": {
+      "entry": "/assets/models/heroes_rigs/puxianzhenrenb.glb",
+      "bytes": 686952,
+      "sha256": "c0de6b848b01e3a094e50bba8980c4819c7e3b841cc2d18d673e6ab75d28ac81",
+      "bones": 49,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "qiongxiaob": {
+      "entry": "/assets/models/heroes_rigs/qiongxiaob.glb",
+      "bytes": 824600,
+      "sha256": "aa7f659870d90933b6e52016d177e1f7d9c06408285b1d642b22ee51b04c029b",
+      "bones": 60,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "qiongxiaoxiong": {
+      "entry": "/assets/models/heroes_rigs/qiongxiaoxiong.glb",
+      "bytes": 869300,
+      "sha256": "690cca9e891ab8deea9d4c8711c6e69a4af1a6945701095197ab509d0dfe7125",
+      "bones": 60,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "recon01b": {
+      "entry": "/assets/models/heroes_rigs/recon01b.glb",
+      "bytes": 482024,
+      "sha256": "74b0ffdbc4bdc0965f2c542f0cef13d695109a51e1983655b0f154e0c98c61af",
+      "bones": 52,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "recon02": {
+      "entry": "/assets/models/heroes_rigs/recon02.glb",
+      "bytes": 469360,
+      "sha256": "bb22cca4c5b541f6309b0ab08c0f40671030fbfe47339b88cf90641c4b53335f",
+      "bones": 52,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "rock01b": {
+      "entry": "/assets/models/heroes_rigs/rock01b.glb",
+      "bytes": 319840,
+      "sha256": "75684e569e2e9122743332823f1d0e3aab26633b5f89576c97395fb2b0c99126",
+      "bones": 31,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "shield-pike01": {
+      "entry": "/assets/models/heroes_rigs/shield-pike01.glb",
+      "bytes": 270872,
+      "sha256": "5311f248f1ce7c8eb863fb14fdbafb1f95b4007d3f7eb5f2e885b2f56e13b8af",
+      "bones": 25,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "shield-soldier01b": {
+      "entry": "/assets/models/heroes_rigs/shield-soldier01b.glb",
+      "bytes": 302796,
+      "sha256": "f048393e1f7e5aaa6e114592a82f5298b436bfcd306188735c88d721cdcfbbe8",
+      "bones": 24,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "jumpattack",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "shield02": {
+      "entry": "/assets/models/heroes_rigs/shield02.glb",
+      "bytes": 298888,
+      "sha256": "c3cb7cf06a5d79c5240d6914d3c785418dd9f88d54e9bb99e6b0bf0ff550bb69",
+      "bones": 24,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "jumpattack",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "snakeb": {
+      "entry": "/assets/models/heroes_rigs/snakeb.glb",
+      "bytes": 474640,
+      "sha256": "8c0c990878f59d8f4fd70f96566a1fcfc7747fab88e8c2f2f632989366bdb3a7",
+      "bones": 46,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "spearman01b": {
+      "entry": "/assets/models/heroes_rigs/spearman01b.glb",
+      "bytes": 338252,
+      "sha256": "f65be0f1da0098f66a9d90789039e41787ee35dbbf117e4de0173db43a4076c8",
+      "bones": 21,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "spike03": {
+      "entry": "/assets/models/heroes_rigs/spike03.glb",
+      "bytes": 276796,
+      "sha256": "24302d638363357826c0ce9b057d2b12039baa846f70bad33bfdf211baea4148",
+      "bones": 21,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "strongman01b": {
+      "entry": "/assets/models/heroes_rigs/strongman01b.glb",
+      "bytes": 427776,
+      "sha256": "32a0d90af73aaa2ab984f3d2e00a25a075c47ad7114cb8520dd911a9487bdb8f",
+      "bones": 31,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "sunquan": {
+      "entry": "/assets/models/heroes_rigs/sunquan.glb",
+      "bytes": 307312,
+      "sha256": "3584a5f9b5ffb290f5052b4b8fcbf7600397c28b7348c281c4fccb699645aee2",
+      "bones": 27,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "sunquanb": {
+      "entry": "/assets/models/heroes_rigs/sunquanb.glb",
+      "bytes": 592956,
+      "sha256": "8beabe9ee619e77b692bb35935cdeffa0491293c342ec7daad154d3ef9c172b2",
+      "bones": 48,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "sunshangxiang01b": {
+      "entry": "/assets/models/heroes_rigs/sunshangxiang01b.glb",
+      "bytes": 587380,
+      "sha256": "f54fbeeebf3d8ed36b17ef1d27cc7b033752ae05b2be860c820fd210469782bc",
+      "bones": 36,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "sunshangxiangxiong": {
+      "entry": "/assets/models/heroes_rigs/sunshangxiangxiong.glb",
+      "bytes": 538884,
+      "sha256": "1deefb667fa73a4703b392f3913e7a09f57641685559d516c7ab0f74181b1fa7",
+      "bones": 36,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "supermedic01b": {
+      "entry": "/assets/models/heroes_rigs/supermedic01b.glb",
+      "bytes": 344912,
+      "sha256": "57dde9ab5a35149a83453c5135c6360e0cc21b2abb74780f62258daeb07affbb",
+      "bones": 28,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "swj01": {
+      "entry": "/assets/models/heroes_rigs/swj01.glb",
+      "bytes": 946672,
+      "sha256": "6058f5d8057127c0a057d845954766ece7d09c7cd50060980957766b0744019e",
+      "bones": 39,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "stand",
+        "Take 001"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "swordmaster01b": {
+      "entry": "/assets/models/heroes_rigs/swordmaster01b.glb",
+      "bytes": 236368,
+      "sha256": "e98c17c38a3102089ab9efdced00a0e0cc15cb2560b0244ba8e032299c7c8519",
+      "bones": 21,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "swordmaster02": {
+      "entry": "/assets/models/heroes_rigs/swordmaster02.glb",
+      "bytes": 236244,
+      "sha256": "167fde4c72ced402241bfeebe2c39c10301c26fcd4534b02865182245aece304",
+      "bones": 21,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "swordmaster03": {
+      "entry": "/assets/models/heroes_rigs/swordmaster03.glb",
+      "bytes": 232148,
+      "sha256": "042201a8c4244c17415a63bbb2b5ecb3e1b252bac8001e7d8b24cfeaf3b596dd",
+      "bones": 21,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "pilot",
+      "contractReady": true,
+      "usable": true
+    },
+    "tytz": {
+      "entry": "/assets/models/heroes_rigs/tytz.glb",
+      "bytes": 1712264,
+      "sha256": "d192ff2216e47415472c1a1dc90d56fdbd8b91e1558b541bb61b680b6c50d000",
+      "bones": 139,
+      "skins": 1,
+      "meshes": 5,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "warrior01b": {
+      "entry": "/assets/models/heroes_rigs/warrior01b.glb",
+      "bytes": 481716,
+      "sha256": "4e0f0884c7af4e7646e242187843bad91ec3fa0fd9acfd99f2423842896d53c7",
+      "bones": 37,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "warrior02b": {
+      "entry": "/assets/models/heroes_rigs/warrior02b.glb",
+      "bytes": 528432,
+      "sha256": "5d967e8ba0ccb5b739a8aa36f1b92dc2cb09bec3674e22e9384d23c961c7db55",
+      "bones": 38,
+      "skins": 1,
+      "meshes": 5,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "warrior03b": {
+      "entry": "/assets/models/heroes_rigs/warrior03b.glb",
+      "bytes": 450928,
+      "sha256": "18351a8c6ec612b095ef4bff4938891f31d7bd6bba3c33b5f859ad89587fd4ae",
+      "bones": 30,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "wild_beastrider01b": {
+      "entry": "/assets/models/heroes_rigs/wild_beastrider01b.glb",
+      "bytes": 619136,
+      "sha256": "94e4643f85b7eeeadffa6430e983ba88d46fc1f7ce3a10442b1473ee23f6f172",
+      "bones": 49,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "wizard01b": {
+      "entry": "/assets/models/heroes_rigs/wizard01b.glb",
+      "bytes": 237336,
+      "sha256": "87427990e2a52b4c524b8a8959630ee88df21d50a0f06eb4f9716e2fb53748b6",
+      "bones": 26,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "wizard02": {
+      "entry": "/assets/models/heroes_rigs/wizard02.glb",
+      "bytes": 238388,
+      "sha256": "5af45d1d7b78f1cae844094504bc5982a84724b55b5c11e195df250517785785",
+      "bones": 26,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "wizard03": {
+      "entry": "/assets/models/heroes_rigs/wizard03.glb",
+      "bytes": 236300,
+      "sha256": "0958d01695e08dbe1e88f6b1834cd64f440b4d4067c917d560695c11ff91941e",
+      "bones": 26,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "wizard08": {
+      "entry": "/assets/models/heroes_rigs/wizard08.glb",
+      "bytes": 237796,
+      "sha256": "d4b66a64763eefaf75dfbf75053c55d2544a430598e2657bd8b335bb1055a085",
+      "bones": 26,
+      "skins": 1,
+      "meshes": 2,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack04",
+        "blow",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "core-roster",
+      "contractReady": true,
+      "usable": true
+    },
+    "wushuangzhaoyun01": {
+      "entry": "/assets/models/heroes_rigs/wushuangzhaoyun01.glb",
+      "bytes": 617752,
+      "sha256": "0fd4b66e6b3bf27e62e2eb93ed122d736a637125e3c7bc8e26bf32addbf76b16",
+      "bones": 48,
+      "skins": 1,
+      "meshes": 5,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "wz": {
+      "entry": "/assets/models/heroes_rigs/wz.glb",
+      "bytes": 1440656,
+      "sha256": "783ced3f2dfe9b81ecd5bd211ade5d7f8b32f13dd95414248983e5c8bf8a8686",
+      "bones": 83,
+      "skins": 1,
+      "meshes": 5,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "xiahoudunb": {
+      "entry": "/assets/models/heroes_rigs/xiahoudunb.glb",
+      "bytes": 793200,
+      "sha256": "3950fc334343428bb4118e8dd7734e89296f1c998319672736a1480dbaa7fe4d",
+      "bones": 47,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack02_pose",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "xiezijing": {
+      "entry": "/assets/models/heroes_rigs/xiezijing.glb",
+      "bytes": 778364,
+      "sha256": "50356bc270bdf7652b82c2cb62b6e89b85a003ffdf35253282138a9de1a5fd2a",
+      "bones": 39,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand",
+        "Take 001"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "xiniujing": {
+      "entry": "/assets/models/heroes_rigs/xiniujing.glb",
+      "bytes": 834076,
+      "sha256": "efa837fffe372eb8e1c55f84e0263e12887c632574f9cd742d4ca6ef99b9a065",
+      "bones": 45,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand",
+        "Take 001"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "xt": {
+      "entry": "/assets/models/heroes_rigs/xt.glb",
+      "bytes": 1126152,
+      "sha256": "b3f70eccb15f7005237f4a0acfbad60565ac3c5d98fc177481a3db2e829fe57e",
+      "bones": 56,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "yangjian01": {
+      "entry": "/assets/models/heroes_rigs/yangjian01.glb",
+      "bytes": 842080,
+      "sha256": "097b90a61fd4afe756ea087918fc9fe1897d42d9610b85008dcb82016a1a68ac",
+      "bones": 68,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "attack03",
+        "attack04",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "ydsn": {
+      "entry": "/assets/models/heroes_rigs/ydsn.glb",
+      "bytes": 1519748,
+      "sha256": "9cd69fb9afb84f1b61db4b57a8c6a0bcc77e069efd2eca1af90cf35e396ad292",
+      "bones": 77,
+      "skins": 1,
+      "meshes": 4,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "yinjiaob": {
+      "entry": "/assets/models/heroes_rigs/yinjiaob.glb",
+      "bytes": 258072,
+      "sha256": "a263ce1ef6a71daa18fbf133e17a1c1b0881924b807953cf2caacc39318361c4",
+      "bones": 37,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [],
+      "clipMap": {},
+      "tier": "tiered",
+      "contractReady": false,
+      "usable": false,
+      "rejectReason": "incomplete-clip-contract",
+      "reportMissingClips": [
+        "idle",
+        "attack",
+        "ultimate",
+        "hit",
+        "die"
+      ]
+    },
+    "yuanshitianzun": {
+      "entry": "/assets/models/heroes_rigs/yuanshitianzun.glb",
+      "bytes": 1583124,
+      "sha256": "79392c47a8d4aff16b75f374591163e0ed380e7a4fc30b6ee7e77ff66fbd6f58",
+      "bones": 88,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand",
+        "Take 001"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "yuhuangdadi": {
+      "entry": "/assets/models/heroes_rigs/yuhuangdadi.glb",
+      "bytes": 1198924,
+      "sha256": "e67df6cb040684899b23a5d11d03c07d4908a482d973c8159aef72bf715b7635",
+      "bones": 71,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "zgm": {
+      "entry": "/assets/models/heroes_rigs/zgm.glb",
+      "bytes": 1026180,
+      "sha256": "295b395e12f1349da024d1599c8bda0a3b6f3c0f21b74aa58c97101e6e25ee29",
+      "bones": 54,
+      "skins": 1,
+      "meshes": 5,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "zhaoyun01": {
+      "entry": "/assets/models/heroes_rigs/zhaoyun01.glb",
+      "bytes": 602528,
+      "sha256": "8f36b124a5985e8592f3f4d78692d0608b2dc4f28d92ef876bbcafc39ee46ad4",
+      "bones": 48,
+      "skins": 1,
+      "meshes": 5,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "jump",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "zhaoyun02": {
+      "entry": "/assets/models/heroes_rigs/zhaoyun02.glb",
+      "bytes": 391744,
+      "sha256": "332dda0e9dba37b21c2554e78c45186b0b580fddb59b280bab072dd9230f5fa7",
+      "bones": 48,
+      "skins": 1,
+      "meshes": 9,
+      "clips": [],
+      "clipMap": {},
+      "tier": "tiered",
+      "contractReady": false,
+      "usable": false,
+      "rejectReason": "incomplete-clip-contract",
+      "reportMissingClips": [
+        "idle",
+        "attack",
+        "ultimate",
+        "hit",
+        "die"
+      ]
+    },
+    "zhenyuandaxianb": {
+      "entry": "/assets/models/heroes_rigs/zhenyuandaxianb.glb",
+      "bytes": 593244,
+      "sha256": "696a8433329600986a04933a1ca712df550500fa3982cb0b9c67f6136f4150ef",
+      "bones": 61,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand",
+        "Take 001"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "zhubajie": {
+      "entry": "/assets/models/heroes_rigs/zhubajie.glb",
+      "bytes": 752336,
+      "sha256": "aad1e74c4caba98e2c8447a178d8c8f6eaea990da96b3fd1c955f6d633fa8b73",
+      "bones": 63,
+      "skins": 1,
+      "meshes": 1,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "tiered",
+      "contractReady": true,
+      "usable": true
+    },
+    "zl": {
+      "entry": "/assets/models/heroes_rigs/zl.glb",
+      "bytes": 1790500,
+      "sha256": "114120ee927f03fa023053fbbfaff5180ce59e01f3e28880e6067a311aa5635e",
+      "bones": 99,
+      "skins": 1,
+      "meshes": 3,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    },
+    "zwdd": {
+      "entry": "/assets/models/heroes_rigs/zwdd.glb",
+      "bytes": 1203912,
+      "sha256": "628d83505f78a7f53fcf5ff7a839ed82166eedfa93f47a46d3a0fcd3cb4109cf",
+      "bones": 82,
+      "skins": 1,
+      "meshes": 6,
+      "clips": [
+        "attack01",
+        "attack02",
+        "damage",
+        "dead",
+        "stand",
+        "Take 001"
+      ],
+      "clipMap": {
+        "idle": "stand",
+        "attack": "attack01",
+        "ultimate": "attack02",
+        "hit": "damage",
+        "die": "dead"
+      },
+      "tier": "cdn",
+      "contractReady": true,
+      "usable": true
+    }
+  },
+  "heroes": {
+    "hero_main": {
+      "stem": "hero03"
+    },
+    "hero_guanyu": {
+      "stem": "guanyu"
+    },
+    "hero_zhangfei": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_zhaoyun": {
+      "stem": "zhaoyun01"
+    },
+    "hero_zhugeliang": {
+      "stem": "swordmaster03"
+    },
+    "hero_huangzhong": {
+      "stem": "archer03"
+    },
+    "hero_caocao": {
+      "stem": "cavalry01b"
+    },
+    "hero_dianwei": {
+      "stem": "pikeman01b"
+    },
+    "hero_zhangliao": {
+      "stem": "archer01b"
+    },
+    "hero_zhouyu": {
+      "stem": "swordmaster01b"
+    },
+    "hero_sunshangxiang": {
+      "stem": "sunshangxiang01b"
+    },
+    "hero_lvbu": {
+      "stem": "lvbu"
+    },
+    "hero_diaochan": {
+      "stem": "dancer01b"
+    },
+    "hero_gen_2": {
+      "stem": "nezha01"
+    },
+    "hero_gen_3": {
+      "stem": "swordmaster03"
+    },
+    "hero_gen_4": {
+      "stem": "blade01b"
+    },
+    "hero_gen_5": {
+      "stem": "wild_beastrider01b"
+    },
+    "hero_gen_6": {
+      "stem": "beastrider01b"
+    },
+    "hero_gen_7": {
+      "stem": "cavalry01b"
+    },
+    "hero_gen_8": {
+      "stem": "wizard01b"
+    },
+    "hero_gen_9": {
+      "stem": "wizard02"
+    },
+    "hero_gen_14": {
+      "stem": "paladin01b"
+    },
+    "hero_gen_15": {
+      "stem": "pikesoldier01b"
+    },
+    "hero_gen_16": {
+      "stem": "birdman01b"
+    },
+    "hero_gen_17": {
+      "stem": "pikeman01b"
+    },
+    "hero_gen_18": {
+      "stem": "swordmaster03"
+    },
+    "hero_gen_19": {
+      "stem": "archer01b"
+    },
+    "hero_gen_20": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_21": {
+      "stem": "recon01b"
+    },
+    "hero_gen_22": {
+      "stem": "medic01b"
+    },
+    "hero_gen_23": {
+      "stem": "wizard03"
+    },
+    "hero_gen_24": {
+      "stem": "recon02"
+    },
+    "hero_gen_25": {
+      "stem": "pikeman01b"
+    },
+    "hero_gen_26": {
+      "stem": "cavalry01b"
+    },
+    "hero_gen_27": {
+      "stem": "blade01b"
+    },
+    "hero_gen_28": {
+      "stem": "archer02"
+    },
+    "hero_gen_29": {
+      "stem": "archer01b"
+    },
+    "hero_gen_30": {
+      "stem": "shield-pike01"
+    },
+    "hero_gen_31": {
+      "stem": "warrior02b"
+    },
+    "hero_gen_32": {
+      "stem": "recon01b"
+    },
+    "hero_gen_33": {
+      "stem": "birdman01b"
+    },
+    "hero_gen_34": {
+      "stem": "master02"
+    },
+    "hero_gen_35": {
+      "stem": "dancer02"
+    },
+    "hero_gen_36": {
+      "stem": "dancer01b"
+    },
+    "hero_gen_37": {
+      "stem": "dengchanyu01"
+    },
+    "hero_gen_38": {
+      "stem": "huge-shield01b"
+    },
+    "hero_gen_39": {
+      "stem": "cavalry01b"
+    },
+    "hero_gen_40": {
+      "stem": "beastrider01b"
+    },
+    "hero_gen_41": {
+      "stem": "blade01b"
+    },
+    "hero_gen_42": {
+      "stem": "pikesoldier01b"
+    },
+    "hero_gen_43": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_44": {
+      "stem": "wizard01b"
+    },
+    "hero_gen_45": {
+      "stem": "longjigongzhu"
+    },
+    "hero_gen_46": {
+      "stem": "wizard02"
+    },
+    "hero_gen_47": {
+      "stem": "recon02"
+    },
+    "hero_gen_48": {
+      "stem": "masterb"
+    },
+    "hero_gen_49": {
+      "stem": "fire01b"
+    },
+    "hero_gen_50": {
+      "stem": "cavalry01b"
+    },
+    "hero_gen_51": {
+      "stem": "ape01b"
+    },
+    "hero_gen_52": {
+      "stem": "rock01b"
+    },
+    "hero_gen_53": {
+      "stem": "wizard08"
+    },
+    "hero_gen_54": {
+      "stem": "wizard03"
+    },
+    "hero_gen_55": {
+      "stem": "wizard01b"
+    },
+    "hero_gen_56": {
+      "stem": "wizard03"
+    },
+    "hero_gen_57": {
+      "stem": "wild_beastrider01b"
+    },
+    "hero_gen_58": {
+      "stem": "recon01b"
+    },
+    "hero_gen_59": {
+      "stem": "ape01b"
+    },
+    "hero_gen_60": {
+      "stem": "dancer01b"
+    },
+    "hero_gen_61": {
+      "stem": "higherblade02b"
+    },
+    "hero_gen_62": {
+      "stem": "wizard08"
+    },
+    "hero_gen_63": {
+      "stem": "dancer01b"
+    },
+    "hero_gen_70": {
+      "stem": "shield-pike01"
+    },
+    "hero_gen_71": {
+      "stem": "cavalry01b"
+    },
+    "hero_gen_72": {
+      "stem": "wizard02"
+    },
+    "hero_gen_73": {
+      "stem": "archer02"
+    },
+    "hero_gen_74": {
+      "stem": "dancer01b"
+    },
+    "hero_gen_75": {
+      "stem": "pikesoldier01b"
+    },
+    "hero_gen_78": {
+      "stem": "wizard03"
+    },
+    "hero_gen_79": {
+      "stem": "dancer02"
+    },
+    "hero_gen_80": {
+      "stem": "beastrider01b"
+    },
+    "hero_gen_81": {
+      "stem": "wizard02"
+    },
+    "hero_gen_82": {
+      "stem": "rock01b"
+    },
+    "hero_gen_84": {
+      "stem": "huangyueying"
+    },
+    "hero_gen_85": {
+      "stem": "fire01b"
+    },
+    "hero_gen_87": {
+      "stem": "wizard01b"
+    },
+    "hero_gen_88": {
+      "stem": "swordmaster02"
+    },
+    "hero_gen_89": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_90": {
+      "stem": "beastrider01b"
+    },
+    "hero_gen_91": {
+      "stem": "medic01b"
+    },
+    "hero_gen_92": {
+      "stem": "wizard01b"
+    },
+    "hero_gen_93": {
+      "stem": "archer03"
+    },
+    "hero_gen_94": {
+      "stem": "swordmaster03"
+    },
+    "hero_gen_97": {
+      "stem": "dancer02"
+    },
+    "hero_gen_98": {
+      "stem": "swordmaster03"
+    },
+    "hero_gen_100": {
+      "stem": "pikesoldier01b"
+    },
+    "hero_gen_103": {
+      "stem": "dancer02"
+    },
+    "hero_gen_104": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_105": {
+      "stem": "archer01b"
+    },
+    "hero_gen_106": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_107": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_108": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_109": {
+      "stem": "spike03"
+    },
+    "hero_gen_110": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_111": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_112": {
+      "stem": "blade01b"
+    },
+    "hero_gen_113": {
+      "stem": "archer01b"
+    },
+    "hero_gen_114": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_115": {
+      "stem": "cavalry_liubei"
+    },
+    "hero_gen_116": {
+      "stem": "wizard03"
+    },
+    "hero_gen_123": {
+      "stem": "sunquanb"
+    },
+    "hero_gen_153": {
+      "stem": "huge-shield01b"
+    },
+    "hero_gen_154": {
+      "stem": "pikesoldier01b"
+    },
+    "hero_gen_155": {
+      "stem": "recon02"
+    },
+    "hero_gen_157": {
+      "stem": "blade02"
+    },
+    "hero_gen_158": {
+      "stem": "cavalry02"
+    },
+    "hero_gen_197": {
+      "stem": "spearman01b"
+    },
+    "hero_gen_198": {
+      "stem": "recon01b"
+    },
+    "hero_gen_203": {
+      "stem": "shield02"
+    },
+    "hero_gen_204": {
+      "stem": "medic05"
+    },
+    "hero_gen_211": {
+      "stem": "mingyue"
+    },
+    "hero_gen_212": {
+      "stem": "guanyu"
+    },
+    "hero_gen_214": {
+      "stem": "beastrider01b"
+    },
+    "hero_gen_217": {
+      "stem": "wizard08"
+    },
+    "hero_gen_219": {
+      "stem": "huluwa7"
+    },
+    "hero_gen_220": {
+      "stem": "huluwa7"
+    },
+    "hero_gen_221": {
+      "stem": "huluwa7"
+    },
+    "hero_gen_222": {
+      "stem": "huluwa7"
+    },
+    "hero_gen_223": {
+      "stem": "huluwa7"
+    },
+    "hero_gen_224": {
+      "stem": "huluwa7"
+    },
+    "hero_gen_225": {
+      "stem": "huluwa7"
+    },
+    "hero_gen_226": {
+      "stem": "snakeb"
+    },
+    "hero_gen_234": {
+      "stem": "zhaoyun01"
+    },
+    "hero_gen_235": {
+      "stem": "huge-shield01b"
+    },
+    "hero_gen_236": {
+      "stem": "higherblade01b"
+    },
+    "hero_gen_237": {
+      "stem": "wizard03"
+    },
+    "hero_gen_238": {
+      "stem": "lvbu02"
+    },
+    "hero_gen_239": {
+      "stem": "lvlingqi"
+    },
+    "hero_gen_244": {
+      "stem": "medic01b"
+    },
+    "hero_gen_246": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_247": {
+      "stem": "yangjian01"
+    },
+    "hero_gen_248": {
+      "stem": "warrior03b"
+    },
+    "hero_gen_250": {
+      "stem": "dancer01b"
+    },
+    "hero_gen_251": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_252": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_253": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_254": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_255": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_257": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_258": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_259": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_260": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_261": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_262": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_264": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_265": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_266": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_267": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_268": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_269": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_270": {
+      "stem": "lijing"
+    },
+    "hero_gen_273": {
+      "stem": "swordmaster03"
+    },
+    "hero_gen_274": {
+      "stem": "huge-shield01b"
+    },
+    "hero_gen_275": {
+      "stem": "swordmaster02"
+    },
+    "hero_gen_276": {
+      "stem": "swordmaster03"
+    },
+    "hero_gen_277": {
+      "stem": "masterb"
+    },
+    "hero_gen_278": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_1101": {
+      "stem": "wizard08"
+    },
+    "hero_gen_1102": {
+      "stem": "archer01b"
+    },
+    "hero_gen_1103": {
+      "stem": "recon01b"
+    },
+    "hero_gen_1104": {
+      "stem": "wizard02"
+    },
+    "hero_gen_1105": {
+      "stem": "strongman01b"
+    },
+    "hero_gen_1106": {
+      "stem": "archer03"
+    },
+    "hero_gen_1107": {
+      "stem": "pikesoldier01b"
+    },
+    "hero_gen_1108": {
+      "stem": "wizard01b"
+    },
+    "hero_gen_1109": {
+      "stem": "dancer02"
+    },
+    "hero_gen_1110": {
+      "stem": "wizard08"
+    },
+    "hero_gen_1111": {
+      "stem": "swordmaster03"
+    },
+    "hero_gen_1112": {
+      "stem": "puxianzhenrenb"
+    },
+    "hero_gen_1113": {
+      "stem": "shield-pike01"
+    },
+    "hero_gen_1114": {
+      "stem": "wizard01b"
+    },
+    "hero_gen_1115": {
+      "stem": "swordmaster03"
+    },
+    "hero_gen_1116": {
+      "stem": "medic02"
+    },
+    "hero_gen_1117": {
+      "stem": "master03"
+    },
+    "hero_gen_1118": {
+      "stem": "yuanshitianzun"
+    },
+    "hero_gen_1119": {
+      "stem": "birdman01b"
+    },
+    "hero_gen_1201": {
+      "stem": "rock01b"
+    },
+    "hero_gen_1204": {
+      "stem": "elephant01b"
+    },
+    "hero_gen_1205": {
+      "stem": "lion01b"
+    },
+    "hero_gen_1206": {
+      "stem": "wild_beastrider01b"
+    },
+    "hero_gen_1207": {
+      "stem": "master05"
+    },
+    "hero_gen_1208": {
+      "stem": "qiongxiaob"
+    },
+    "hero_gen_1209": {
+      "stem": "swordmaster02"
+    },
+    "hero_gen_1210": {
+      "stem": "blade01b"
+    },
+    "hero_gen_1211": {
+      "stem": "rock01b"
+    },
+    "hero_gen_1214": {
+      "stem": "master06"
+    },
+    "hero_gen_1215": {
+      "stem": "birdman01b"
+    },
+    "hero_gen_1216": {
+      "stem": "rock01b"
+    },
+    "hero_gen_1218": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_1220": {
+      "stem": "doumuyuanjun01"
+    },
+    "hero_gen_1228": {
+      "stem": "dragonking"
+    },
+    "hero_gen_1229": {
+      "stem": "swordmaster01b"
+    },
+    "hero_gen_1230": {
+      "stem": "master02"
+    },
+    "hero_gen_1231": {
+      "stem": "niumowang01b"
+    },
+    "hero_gen_1232": {
+      "stem": "yinjiaob"
+    },
+    "hero_gen_1233": {
+      "stem": "jinjiaob"
+    },
+    "hero_gen_1234": {
+      "stem": "julinshen"
+    },
+    "hero_gen_1235": {
+      "stem": "wizard03"
+    },
+    "hero_gen_1236": {
+      "stem": "master06"
+    },
+    "hero_gen_1237": {
+      "stem": "xiahoudunb"
+    },
+    "hero_gen_1239": {
+      "stem": "lvbub"
+    },
+    "hero_gen_1241": {
+      "stem": "honghaierb"
+    },
+    "hero_gen_1243": {
+      "stem": "duezhenren"
+    },
+    "hero_gen_1245": {
+      "stem": "change"
+    },
+    "hero_gen_1247": {
+      "stem": "zhenyuandaxianb"
+    },
+    "hero_gen_1248": {
+      "stem": "houyi"
+    },
+    "hero_gen_1249": {
+      "stem": "xiezijing"
+    },
+    "hero_gen_1250": {
+      "stem": "wushuangzhaoyun01"
+    },
+    "hero_gen_1251": {
+      "stem": "longjixiong"
+    },
+    "hero_gen_1252": {
+      "stem": "niumowangxiong"
+    },
+    "hero_gen_1253": {
+      "stem": "dragonking_hei"
+    },
+    "hero_gen_1254": {
+      "stem": "huangyueyingxiong"
+    },
+    "hero_gen_1255": {
+      "stem": "lvlingqixiong"
+    },
+    "hero_gen_1256": {
+      "stem": "foxxiong"
+    },
+    "hero_gen_1257": {
+      "stem": "dengchanyuxiong"
+    },
+    "hero_gen_1258": {
+      "stem": "qiongxiaoxiong"
+    },
+    "hero_gen_1259": {
+      "stem": "julingshenxiong"
+    },
+    "hero_gen_1260": {
+      "stem": "leizhenzixiong"
+    },
+    "hero_gen_1261": {
+      "stem": "sunshangxiangxiong"
+    },
+    "hero_gen_1263": {
+      "stem": "xiniujing"
+    },
+    "hero_gen_1264": {
+      "stem": "swj01"
+    },
+    "hero_gen_1265": {
+      "stem": "huangfengguai"
+    },
+    "hero_gen_1266": {
+      "stem": "hwk"
+    },
+    "hero_gen_1267": {
+      "stem": "lbtz"
+    },
+    "hero_gen_1268": {
+      "stem": "zgm"
+    },
+    "hero_gen_1269": {
+      "stem": "heshang"
+    },
+    "hero_gen_1270": {
+      "stem": "yuhuangdadi"
+    },
+    "hero_gen_1272": {
+      "stem": "zhubajie"
+    },
+    "hero_gen_1273": {
+      "stem": "zwdd"
+    },
+    "hero_gen_1274": {
+      "stem": "dx"
+    },
+    "hero_gen_1275": {
+      "stem": "kqmw"
+    },
+    "hero_gen_1276": {
+      "stem": "tytz"
+    },
+    "hero_gen_1277": {
+      "stem": "lemh"
+    },
+    "hero_gen_1278": {
+      "stem": "hxj"
+    },
+    "hero_gen_1279": {
+      "stem": "hmdw"
+    },
+    "hero_gen_1280": {
+      "stem": "cy"
+    },
+    "hero_gen_1281": {
+      "stem": "ydsn"
+    },
+    "hero_gen_1282": {
+      "stem": "zl"
+    },
+    "hero_gen_1283": {
+      "stem": "jtc"
+    },
+    "hero_gen_1284": {
+      "stem": "xt"
+    },
+    "hero_gen_1285": {
+      "stem": "gg"
+    },
+    "hero_gen_1286": {
+      "stem": "wz"
+    },
+    "hero_gen_2001": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2002": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2003": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2004": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2005": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2006": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2007": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2008": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2009": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2010": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2011": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2012": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2013": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2014": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2015": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2016": {
+      "stem": "shield-soldier01b"
+    },
+    "hero_gen_2017": {
+      "stem": "supermedic01b"
+    },
+    "hero_gen_2028": {
+      "stem": "lemh"
+    },
+    "hero_gen_2032": {
+      "stem": "beast05"
+    },
+    "hero_gen_2033": {
+      "stem": "zhaoyun02"
+    },
+    "hero_gen_2034": {
+      "stem": "guanyu"
+    },
+    "hero_gen_2035": {
+      "stem": "lvbu02"
+    },
+    "hero_gen_3001": {
+      "stem": "warrior03b"
+    },
+    "hero_gen_3002": {
+      "stem": "warrior01b"
+    },
+    "hero_gen_3004": {
+      "stem": "foxb"
+    },
+    "hero_gen_3005": {
+      "stem": "nvwa"
+    },
+    "hero_gen_3007": {
+      "stem": "monkey01b"
+    },
+    "hero_gen_3008": {
+      "stem": "monkey02b"
+    },
+    "hero_gen_3014": {
+      "stem": "medic02"
+    }
+  }
+}

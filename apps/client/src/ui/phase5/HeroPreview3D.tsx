@@ -9,6 +9,11 @@ import {
   hasHeroModel3D,
 } from '../../assets/hero-visual-registry';
 import { resolvePublicAssetUrl } from '../../net/endpoints';
+import {
+  resolveHeroActionClipNames,
+  resolveHeroGlbCandidates,
+  type HeroGlbCandidate,
+} from '../../scenes/battle/hero3d/HeroGlbCache';
 
 export { BUILT_HERO_GLB_IDS } from '../../scenes/battle/hero3d/HeroGlbCache';
 
@@ -201,7 +206,7 @@ export function HeroPreview3D({ hero = null, templateId, className, showCaption 
     let modelRoot: THREE.Object3D | null = null;
     const loader = new GLTFLoader();
 
-    const mount = (gltf: GLTF) => {
+    const mount = (gltf: GLTF, candidate: HeroGlbCandidate) => {
       if (disposed) {
         disposeObjectTree(gltf.scene);
         return;
@@ -220,12 +225,19 @@ export function HeroPreview3D({ hero = null, templateId, className, showCaption 
       pivot.add(modelRoot);
       mixer = new THREE.AnimationMixer(modelRoot);
       const clips = gltf.animations;
-      const idleClip =
-        (showcaseIdleClipName ? clips.find((clip) => clip.name === showcaseIdleClipName) : undefined) ??
-        clips.find((clip) => clip.name.toLowerCase() === 'showcase_idle') ??
-        clips.find((clip) => clip.name === idleClipName) ??
-        clips.find((clip) => clip.name.toLowerCase() === 'idle') ??
-        clips[0];
+      // Wave R3-D：高骨数共享骨架用别名表（showcase_idle → idle/stand）解析待机循环；基线保持原有解析链。
+      let idleClip: THREE.AnimationClip | undefined;
+      if (candidate.kind === 'baseline') {
+        idleClip =
+          (showcaseIdleClipName ? clips.find((clip) => clip.name === showcaseIdleClipName) : undefined) ??
+          clips.find((clip) => clip.name.toLowerCase() === 'showcase_idle') ??
+          clips.find((clip) => clip.name === idleClipName) ??
+          clips.find((clip) => clip.name.toLowerCase() === 'idle') ??
+          clips[0];
+      } else {
+        const resolvedIdle = resolveHeroActionClipNames(null, clips).showcase_idle;
+        idleClip = (resolvedIdle ? clips.find((clip) => clip.name === resolvedIdle) : undefined) ?? clips[0];
+      }
       if (idleClip) {
         const action = mixer.clipAction(idleClip);
         action.setLoop(THREE.LoopRepeat, Infinity);
@@ -234,16 +246,33 @@ export function HeroPreview3D({ hero = null, templateId, className, showCaption 
       setStatus('ready');
     };
 
-    loader.load(
-      resolvePublicAssetUrl(modelUrl),
-      mount,
-      undefined,
-      () => {
-        if (disposed) return;
+    // 候选顺序：试点高精 → 共享高骨数骨架（若映射可用）→ 基线 15 骨；任一失败继续下一候选。
+    const candidates = resolveHeroGlbCandidates(heroId, { baselineEntry: modelUrl });
+    const tryLoad = (index: number): void => {
+      if (disposed) return;
+      const candidate = candidates[index];
+      if (!candidate) {
         setStatus('error');
         onUnavailableRef.current?.('model-load-failed');
-      },
-    );
+        return;
+      }
+      loader.load(
+        resolvePublicAssetUrl(candidate.entry),
+        (gltf) => {
+          if (disposed) {
+            disposeObjectTree(gltf.scene);
+            return;
+          }
+          mount(gltf, candidate);
+        },
+        undefined,
+        () => {
+          if (disposed) return;
+          tryLoad(index + 1);
+        },
+      );
+    };
+    tryLoad(0);
 
     const resize = () => {
       const width = host.clientWidth || 480;

@@ -9,6 +9,7 @@ import {
   getHeroModel3DUrl,
   listHeroModel3DIds,
 } from '../../../assets/hero-visual-registry';
+import heroRigIndex from '../../../assets/hero-rig-index.generated.json';
 
 export interface LoadedHeroGlb {
   scene: THREE.Object3D;
@@ -28,6 +29,10 @@ export interface HeroGlbRigDiagnostics {
   estimatedTextureVramBytes: number;
   isPilotRig: boolean;
   sourceEntry: string;
+  /** Wave R3-D：本次实例是否加载自共享高骨数骨架（原版 36–47 骨压缩产物）。 */
+  isSharedRig?: boolean;
+  /** Wave R3-D：共享骨架 stem（同一 stem 的武将共用一份 GLB，绝不跨武将借用）。 */
+  rigStem?: string;
   rawSize?: readonly [number, number, number];
   normalizedScale?: number;
 }
@@ -76,6 +81,112 @@ export function isPilotHero3DEnabled(): boolean {
 export function getPilotHeroModel3DUrl(templateId: string): string | null {
   if (!Object.prototype.hasOwnProperty.call(PILOT_HERO_GLB_URLS, templateId)) return null;
   return PILOT_HERO_GLB_URLS[templateId] ?? null;
+}
+
+/* ============================================================================
+ * Wave R3-D（报告第 81 章 · 36–47 骨武将 GLB 全量替换）：共享骨架索引
+ * ----------------------------------------------------------------------------
+ * - 索引由 scripts/art/import-wave-r3-hero-rigs.mjs 从仓外离线压缩产物生成：
+ *   136 套按 stem 去重的共享骨架 GLB（零 Draco/Meshopt、全 WebP），395 名武将中
+ *   280 名有原版骨架映射，其中 264 名满足完整五动作契约（idle/attack/ultimate/hit/die）。
+ * - 映射缺失（115 名）或骨架契约不完整（16 名，含蒙皮缺失/缺动作）的武将一律
+ *   走基线 15 骨 GLB，由程序化姿态兜底；严禁跨武将借用骨架。
+ * - 可用 `?rig3d=0` 或 `localStorage.setItem('js_rig_3d', '0')` 一键回退基线做 A/B。
+ * ========================================================================== */
+
+export interface HeroRigIndexEntry {
+  entry: string;
+  bytes: number;
+  sha256: string;
+  bones: number;
+  skins: number;
+  meshes: number;
+  clips: string[];
+  clipMap: Partial<Record<Hero3DActionName, string>>;
+  tier: string;
+  contractReady: boolean;
+  usable: boolean;
+  rejectReason?: string;
+  reportMissingClips?: string[];
+}
+
+interface HeroRigIndexShape {
+  schemaVersion: number;
+  rigs: Record<string, HeroRigIndexEntry>;
+  heroes: Record<string, { stem: string }>;
+}
+
+const HERO_RIG_INDEX = heroRigIndex as unknown as HeroRigIndexShape;
+const RIG_STORAGE_KEY = 'js_rig_3d';
+
+export interface HeroRigBinding {
+  heroId: string;
+  stem: string;
+  entry: string;
+  bones: number;
+  tier: string;
+}
+
+export function isHeroRig3DEnabled(): boolean {
+  try {
+    if (typeof window === 'undefined') return true;
+    const params = new URLSearchParams(window.location.search);
+    const param = params.get('rig3d');
+    if (param === '0' || param === 'false') return false;
+    if (param === '1' || param === 'true') return true;
+    const saved = window.localStorage?.getItem(RIG_STORAGE_KEY);
+    if (saved === '0') return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+/** 武将 → 可用共享骨架绑定；无映射、骨架缺失或契约不可用时严格返回 null（回退基线）。 */
+export function getHeroRigBinding(templateId: string): HeroRigBinding | null {
+  if (!Object.prototype.hasOwnProperty.call(HERO_RIG_INDEX.heroes, templateId)) return null;
+  const mapped = HERO_RIG_INDEX.heroes[templateId];
+  if (!mapped || !Object.prototype.hasOwnProperty.call(HERO_RIG_INDEX.rigs, mapped.stem)) return null;
+  const rig = HERO_RIG_INDEX.rigs[mapped.stem];
+  if (!rig || !rig.usable || !rig.entry) return null;
+  return { heroId: templateId, stem: mapped.stem, entry: rig.entry, bones: rig.bones, tier: rig.tier };
+}
+
+export function getHeroRigModel3DUrl(templateId: string): string | null {
+  return getHeroRigBinding(templateId)?.entry ?? null;
+}
+
+export type HeroGlbSourceKind = 'pilot' | 'rig' | 'baseline';
+
+export interface HeroGlbCandidate {
+  kind: HeroGlbSourceKind;
+  entry: string;
+  stem?: string;
+}
+
+/**
+ * 解析某武将的 GLB 候选加载顺序：试点高精（若命中且开启）→ 共享高骨数骨架（若映射可用且开启）→ 基线 15 骨。
+ * 纯函数，不触网；调用方按序尝试，首个加载成功者生效，失败继续向后回退。
+ */
+export function resolveHeroGlbCandidates(
+  templateId: string,
+  options: { preferPilot?: boolean; preferRig?: boolean; baselineEntry?: string | null } = {},
+): HeroGlbCandidate[] {
+  const baselineEntry = options.baselineEntry ?? getHeroModel3DUrl(templateId);
+  if (!baselineEntry) return [];
+  const candidates: HeroGlbCandidate[] = [];
+  const usePilot = options.preferPilot ?? isPilotHero3DEnabled();
+  const pilotEntry = usePilot ? getPilotHeroModel3DUrl(templateId) : null;
+  if (pilotEntry) candidates.push({ kind: 'pilot', entry: pilotEntry });
+  const useRig = options.preferRig ?? isHeroRig3DEnabled();
+  if (useRig) {
+    const rig = getHeroRigBinding(templateId);
+    if (rig && rig.entry !== pilotEntry && rig.entry !== baselineEntry) {
+      candidates.push({ kind: 'rig', entry: rig.entry, stem: rig.stem });
+    }
+  }
+  candidates.push({ kind: 'baseline', entry: baselineEntry });
+  return candidates;
 }
 
 /**
@@ -498,12 +609,15 @@ export function clearHeroGlbCache(): void {
 export interface AcquireHeroGlbOptions {
   /** 显式启用或禁用 Wave C 试点骨架；缺省读取 URL `?pilot3d=1` 或 localStorage。 */
   preferPilot?: boolean;
+  /** 显式启用或禁用 Wave R3-D 共享高骨数骨架；缺省读取 URL `?rig3d=0` 或 localStorage。 */
+  preferRig?: boolean;
 }
 
 /**
  * 异步获取并克隆独立骨骼的 3D 武将实例（使用 SkeletonUtils.clone 确保同场同名武将动画互不干扰）。
  * 未绑定专属 GLB 的武将严格返回 null（禁止跨武将借用 hero_main 等模型）。
- * 若启用试点且该武将位于 PILOT_HERO_GLB_URLS，优先加载压缩后的高骨数试点 GLB，失败时安全回退基线 GLB。
+ * 加载顺序：试点压缩 GLB（若命中）→ 共享高骨数骨架（若映射可用）→ 基线 15 骨 GLB；
+ * 任一环节失败自动回退下一候选，全部失败返回 null 由上层降级为无 3D 模型。
  */
 export async function acquireClonedHeroGlb(
   templateId: string,
@@ -513,39 +627,44 @@ export async function acquireClonedHeroGlb(
   const baselineEntry = getHeroModel3DUrl(templateId);
   if (!assetId || !baselineEntry) return null;
   const binding = getHeroModel3DBinding(templateId);
-  const usePilot = options.preferPilot ?? isPilotHero3DEnabled();
-  const pilotEntry = usePilot ? getPilotHeroModel3DUrl(templateId) : null;
+  const candidates = resolveHeroGlbCandidates(templateId, {
+    preferPilot: options.preferPilot,
+    preferRig: options.preferRig,
+    baselineEntry,
+  });
 
   let gltf: GLTF | null = null;
   let activeEntry = baselineEntry;
   let isPilotRig = false;
+  let rigStem: string | undefined;
 
-  if (pilotEntry) {
+  for (const candidate of candidates) {
     try {
-      gltf = await loadRawGltf(`${assetId}:pilot`, pilotEntry);
-      if (gltf) {
-        activeEntry = pilotEntry;
-        isPilotRig = true;
-      }
+      const cacheId = candidate.kind === 'baseline' ? assetId : `${assetId}:${candidate.kind}${candidate.stem ? `:${candidate.stem}` : ''}`;
+      gltf = await loadRawGltf(cacheId, candidate.entry);
     } catch (error) {
-      console.warn('[HeroGlbCache] 试点高骨数 GLB 加载失败，回退基线 GLB：', error);
+      console.warn(`[HeroGlbCache] ${candidate.kind} GLB 加载异常，尝试下一候选：`, error);
+      gltf = null;
     }
-  }
-
-  if (!gltf) {
-    try {
-      gltf = await loadRawGltf(assetId, baselineEntry);
-    } catch (error) {
-      console.warn('[HeroGlbCache] 读取 GLB 失败，已降级为无 3D 模型：', error);
+    if (gltf) {
+      activeEntry = candidate.entry;
+      isPilotRig = candidate.kind === 'pilot';
+      rigStem = candidate.kind === 'rig' ? candidate.stem : undefined;
+      break;
     }
   }
   if (!gltf) return null;
 
+  const usesRichSkeleton = isPilotRig || Boolean(rigStem);
   const cloned = SkeletonUtils.clone(gltf.scene);
-  const actionClipNames = resolveHeroActionClipNames(isPilotRig ? null : binding, gltf.animations);
+  const actionClipNames = resolveHeroActionClipNames(usesRichSkeleton ? null : binding, gltf.animations);
   const diagnostics = analyzeHeroGlbSkeleton(cloned, { isPilotRig, sourceEntry: activeEntry });
+  if (rigStem) {
+    diagnostics.isSharedRig = true;
+    diagnostics.rigStem = rigStem;
+  }
   let finalScene: THREE.Object3D = cloned;
-  if (isPilotRig) {
+  if (usesRichSkeleton) {
     const targetHeight = HERO_GLB_TARGET_HEIGHT[templateId] ?? DEFAULT_HERO_GLB_HEIGHT;
     const idleClipName = actionClipNames.idle;
     const idleClip = idleClipName
