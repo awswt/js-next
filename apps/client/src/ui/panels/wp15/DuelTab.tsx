@@ -213,7 +213,7 @@ export function DuelTab() {
                 ))}
               </div>
               <p className="mt-2 text-[12px] text-mist-400">
-                权限修改与 OptionUI 位于「权限 / 头像」页签，屏蔽名单优先于所有权限。
+                权限修改位于「权限 / 头像」页签，屏蔽名单优先于所有权限。
               </p>
             </div>
 

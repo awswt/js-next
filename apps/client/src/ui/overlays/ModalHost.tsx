@@ -11,7 +11,6 @@ import { BuildingModal } from '../panels/BuildingModal';
 import { CheckinModal } from '../panels/CheckinModal';
 import { EventResultModal } from '../panels/EventResultModal';
 import { QualityModal } from '../panels/QualityModal';
-import { SoonModal } from '../panels/SoonModal';
 
 // 重量级全屏面板按需拆包：首屏只加载入籍/城建等轻量弹窗，点击入口时再拉取对应 chunk。
 const CampaignPanel = lazy(() => import('../panels/CampaignPanel').then((m) => ({ default: m.CampaignPanel })));
@@ -103,7 +102,6 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   quality: 'max-w-[360px]',
   'hero-stage': 'max-w-none',
   campaign: 'max-w-none',
-  soon: 'max-w-[360px]',
   recruit: 'h-full max-w-none',
   equipment: 'h-[86dvh] max-h-[500px] max-w-[760px]',
   growth: 'h-[86dvh] max-h-[480px] max-w-[720px]',
@@ -173,8 +171,6 @@ function getModalLabel(entry: ModalEntry): string {
       return '武将总览';
     case 'campaign':
       return '征战天下';
-    case 'soon':
-      return entry.title || '即将开放';
     case 'recruit':
       return '聚贤馆';
     case 'equipment':
@@ -244,8 +240,6 @@ function renderModalContent(entry: ModalEntry) {
       );
     case 'campaign':
       return <CampaignPanel initialMode={entry.initialMode} />;
-    case 'soon':
-      return <SoonModal title={entry.title} detail={entry.detail} />;
     case 'recruit':
       return <RecruitHallPanel />;
     case 'equipment':

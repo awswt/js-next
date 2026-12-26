@@ -24,7 +24,7 @@ import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { phase5Api } from '../../net/phase5-api';
 import { questsApi } from '../../net/quests-mail-api';
-import { formatRewards } from '../../lib/format';
+import { formatRewards, formatTimeOfDay } from '../../lib/format';
 import { SealButton, StageShell, type StageTab } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
 
@@ -50,7 +50,7 @@ const DAILY_REWARD_PREVIEW: ReadonlyArray<{ name: string; amount: string }> = [
 ];
 
 function formatWindowEnd(timestamp: number): string {
-  return new Date(timestamp).toISOString().slice(11, 16);
+  return formatTimeOfDay(timestamp);
 }
 
 function progressWidth(progress: number, target: number): string {
@@ -785,7 +785,7 @@ export function WelfarePanel() {
                   </div>
                   {questsData ? (
                     <span className="text-[12px] tabular-nums text-mist-300">
-                      本轮到 {formatWindowEnd(questsData.emergencyWindowEndsAt)} UTC
+                      本轮到 {formatWindowEnd(questsData.emergencyWindowEndsAt)}
                     </span>
                   ) : null}
                 </div>

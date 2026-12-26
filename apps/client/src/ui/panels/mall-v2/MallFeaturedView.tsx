@@ -50,14 +50,31 @@ export interface MallFeaturedViewProps {
   overview: MallOverviewResponse;
   busyKey: string | null;
   onBuy: (good: MallGoodView, quantity: number) => void;
-  onJumpTab: (tab: 'limited' | 'privilege' | 'vault') => void;
+  onJumpTab: (tab: 'limited' | 'privilege' | 'vault' | 'exchange') => void;
+  onOpenFestivalTab?: (
+    tab: 'first-recharge' | 'funds' | 'gift-bags' | 'groupon' | 'consume' | 'sp-general' | 'lottery' | 'festival',
+  ) => void;
 }
+
+const FESTIVAL_SHORTCUTS: ReadonlyArray<{
+  tab: 'first-recharge' | 'funds' | 'groupon' | 'consume' | 'sp-general' | 'lottery' | 'festival';
+  label: string;
+}> = [
+  { tab: 'first-recharge', label: '首单献礼' },
+  { tab: 'funds', label: '成长基金' },
+  { tab: 'groupon', label: '全服团购' },
+  { tab: 'consume', label: '累充累消' },
+  { tab: 'sp-general', label: '限时神将' },
+  { tab: 'lottery', label: '皇彩轮盘' },
+  { tab: 'festival', label: '节令活动' },
+];
 
 export function MallFeaturedView({
   overview,
   busyKey,
   onBuy,
   onJumpTab,
+  onOpenFestivalTab,
 }: MallFeaturedViewProps) {
   const [category, setCategory] = useState<'all' | MallGoodsCategory>('all');
   const [selectedGood, setSelectedGood] = useState<MallGoodView | null>(null);
@@ -177,6 +194,36 @@ export function MallFeaturedView({
           </div>
         }
       >
+        {onOpenFestivalTab ? (
+          <div
+            data-testid="mall-festival-shortcuts"
+            className="scroll-tray mb-2 flex flex-wrap items-center gap-1.5 rounded-[10px] px-2.5 py-2"
+          >
+            <span className="mr-1 shrink-0 text-[12px] font-semibold text-[#7c5312]">
+              盛典直达
+            </span>
+            {FESTIVAL_SHORTCUTS.map((entry) => (
+              <button
+                key={entry.tab}
+                type="button"
+                data-testid={`mall-shortcut-${entry.tab}`}
+                onClick={() => onOpenFestivalTab(entry.tab)}
+                className={`${SCROLL_GHOST_BTN} min-h-[34px] px-2.5 text-[12px] lg:min-h-[38px] ${FOCUS_RING}`}
+              >
+                {entry.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              data-testid="mall-shortcut-cdk"
+              onClick={() => onJumpTab('exchange')}
+              className={`${SCROLL_SEAL_BTN} min-h-[34px] px-2.5 text-[12px] lg:min-h-[38px] ${FOCUS_RING}`}
+            >
+              礼令/招财
+            </button>
+          </div>
+        ) : null}
+
         <div
           className="mb-1.5 flex flex-wrap items-center gap-1.5"
           role="tablist"

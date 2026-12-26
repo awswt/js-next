@@ -169,6 +169,20 @@ export function AuthModal() {
   const handleGuest = async () => {
     if (busy) return;
     setFormError(null);
+    const trimmed = name.trim();
+    if (trimmed.length > 0) {
+      const parsed = PlayerNameSchema.safeParse(trimmed);
+      if (!parsed.success) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          name: parsed.error.issues[0]?.message ?? '昵称需为 1–24 个字符',
+        }));
+        return;
+      }
+      const ok = await guestLogin(parsed.data);
+      if (ok) closeModal();
+      return;
+    }
     const ok = await guestLogin();
     if (ok) closeModal();
   };
@@ -407,6 +421,40 @@ export function AuthModal() {
           </section>
         ) : (
           <>
+            <div className="mb-1.5 flex items-stretch gap-1.5">
+              <input
+                type="text"
+                value={name}
+                maxLength={24}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  if (fieldErrors.name) {
+                    setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                  }
+                }}
+                placeholder="开局道号（可选，留空由系统分配）"
+                aria-label="开局道号"
+                className={`${INPUT_CLASS} min-h-[40px] min-w-0 flex-1 border-gold-300/20 text-xs`}
+              />
+              <button
+                type="button"
+                disabled={busy || nameSuggestionLoading}
+                onClick={() => void drawRandomName('register')}
+                className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-xl border border-gold-300/30 px-2.5 text-[12px] font-semibold text-gold-100 disabled:opacity-45 ${FOCUS_RING}`}
+              >
+                {nameSuggestionLoading ? (
+                  <LoaderCircle size={13} aria-hidden="true" className="animate-spin" />
+                ) : (
+                  <Dices size={13} aria-hidden="true" />
+                )}
+                随机
+              </button>
+            </div>
+            {fieldErrors.name && tab !== 'register' ? (
+              <p className="mb-1 text-[11px] leading-snug text-cinnabar-400">
+                {fieldErrors.name}
+              </p>
+            ) : null}
             <button
               type="button"
               onClick={() => void handleGuest()}
