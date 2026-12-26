@@ -64,6 +64,8 @@ export interface DatabaseHandle {
   db: Database;
   /** 在单个数据库事务中执行；回调抛错自动回滚。禁止在回调中调用嵌套 withTransaction。 */
   withTransaction<T>(fn: (tx: DbExecutor) => Promise<T>): Promise<T>;
+  /** SQLite 下把无法使用 Drizzle tx 的裸写也排入应用级写队列；PostgreSQL 直接执行。 */
+  serializeWrite<T>(fn: () => Promise<T>): Promise<T>;
   /** 关闭连接。SQLite 同步释放；PostgreSQL 结束连接池（应 await）。 */
   close(): void | Promise<void>;
 }
@@ -211,6 +213,9 @@ async function createPostgresHandle(options: CreateDatabaseOptions): Promise<Dat
     withTransaction<T>(fn: (tx: DbExecutor) => Promise<T>): Promise<T> {
       return pgDb.transaction((tx) => fn(tx as unknown as DbExecutor));
     },
+    serializeWrite<T>(fn: () => Promise<T>): Promise<T> {
+      return fn();
+    },
     close(): Promise<void> {
       return pool.end();
     },
@@ -255,6 +260,15 @@ export async function createDatabase(options: CreateDatabaseOptions): Promise<Da
     withTransaction<T>(fn: (tx: DbExecutor) => Promise<T>): Promise<T> {
       // 队列保证同一时刻只有一个写事务；失败不影响后续事务排队。
       const run = transactionTail.then(() => db.transaction(async (tx) => fn(tx)));
+      transactionTail = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      return run;
+    },
+    serializeWrite<T>(fn: () => Promise<T>): Promise<T> {
+      // 与 withTransaction 共用写队列，避免裸 client.execute 在慢事务期间撞 SQLITE_BUSY。
+      const run = transactionTail.then(fn);
       transactionTail = run.then(
         () => undefined,
         () => undefined,

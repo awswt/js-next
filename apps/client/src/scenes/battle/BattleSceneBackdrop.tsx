@@ -10,6 +10,14 @@ export interface BattleSceneBackdropProps {
 }
 
 /**
+ * 背景场景只作远景：原版场景高宽比很大（如 chapter_chuangdifu 高约 0.51 倍足迹），
+ * 直接铺到 46 单位会让 15m 高的地形/建筑穿过相机并遮挡 4×4 棋盘与武将。
+ * 缩到 40 单位并下沉 5m、后移到 z=-28，确保最近边缘仍在竞技场后方且顶部低于相机。
+ */
+const BACKDROP_TARGET_SIZE = 40;
+const BACKDROP_POSITION: readonly [number, number, number] = [0, -5, -28];
+
+/**
  * Ch.81 按章节懒加载的 3D 战场场景层：
  * - 仅在真正进入战斗且存在章节场景时动态 import 资本加载器并加载单套场景；
  * - 与 `BattleArena` 战斗棋盘分层组合（场景提供地貌/建筑氛围，棋盘保证 4×4 站位可读）；
@@ -24,7 +32,7 @@ export function BattleSceneBackdrop({ url, sceneId }: BattleSceneBackdropProps):
     void import('../capital/creature-glb-cache')
       .then(({ loadNormalizedCapitalGlb }) =>
         loadNormalizedCapitalGlb(url, {
-          targetSize: 46,
+          targetSize: BACKDROP_TARGET_SIZE,
           fitAxis: 'footprint',
           groundY: true,
           castShadow: false,
@@ -57,7 +65,7 @@ export function BattleSceneBackdrop({ url, sceneId }: BattleSceneBackdropProps):
 
   if (!root) return null;
   return (
-    <group name={`battle-scene-${sceneId}`} position={[0, -0.72, 0]}>
+    <group name={`battle-scene-${sceneId}`} position={BACKDROP_POSITION}>
       <primitive object={root} />
     </group>
   );

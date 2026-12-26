@@ -194,6 +194,8 @@ async function listPlayerViewedIds(
 export const p7ScenariosRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
   const auth = requireAuth(ctx);
+  // 启动阶段建表，避免首屏剧情进度写入与玩家状态事务并发时裸 DDL 触发 SQLITE_BUSY。
+  await ensureProgressTable(ctx.db);
 
   // 全量剧情统计摘要（需登录；viewedScenarioIds 为玩家私有进度）
   app.get('/p7/scenarios/summary', { preHandler: auth }, async (request) => {
@@ -287,26 +289,26 @@ export const p7ScenariosRoutes: FastifyPluginAsync = async (app) => {
     }
 
     const now = ctx.now();
-    await ensureProgressTable(ctx.db);
-    await ctx.db.client.execute({
-      sql: `
-        INSERT INTO p7_scenario_progress (player_id, scenario_id, stage_id, trigger, skipped, read_at)
-        VALUES (?, ?, ?, ?, ?, ?)
-        ON CONFLICT (player_id, scenario_id) DO UPDATE SET
-          skipped = excluded.skipped,
-          read_at = excluded.read_at
-      `,
-      args: [
-        auth.playerId,
-        scenario.id,
-        scenario.stageId,
-        scenario.trigger,
-        input.skipped ? 1 : 0,
-        now,
-      ],
+    const records = await ctx.db.serializeWrite(async () => {
+      await ctx.db.client.execute({
+        sql: `
+          INSERT INTO p7_scenario_progress (player_id, scenario_id, stage_id, trigger, skipped, read_at)
+          VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT (player_id, scenario_id) DO UPDATE SET
+            skipped = excluded.skipped,
+            read_at = excluded.read_at
+        `,
+        args: [
+          auth.playerId,
+          scenario.id,
+          scenario.stageId,
+          scenario.trigger,
+          input.skipped ? 1 : 0,
+          now,
+        ],
+      });
+      return listPlayerProgress(ctx.db, auth.playerId);
     });
-
-    const records = await listPlayerProgress(ctx.db, auth.playerId);
     const record: ScenarioProgressRecord = {
       scenarioId: scenario.id,
       stageId: scenario.stageId,

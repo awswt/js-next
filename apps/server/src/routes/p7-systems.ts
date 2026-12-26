@@ -117,6 +117,8 @@ export const p7SystemsRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
   const authGuard = requireAuth(ctx);
   const wp8Guard = requireAuthAndUnlock(ctx, 'wp8-progression');
+  // 启动阶段完成辅助表建表，避免新账号首屏并发请求在慢事务期间裸 CREATE TABLE 触发 SQLITE_BUSY。
+  await ensureSystemTables(ctx.db);
 
   // 主角性别读取
   app.get('/p7/hero-main/gender', { preHandler: authGuard }, async (request) => {
@@ -136,16 +138,17 @@ export const p7SystemsRoutes: FastifyPluginAsync = async (app) => {
     const auth = getAuth(request);
     const body = parseInput(GenderBodySchema, request.body ?? {});
     const now = ctx.now();
-    await ensureSystemTables(ctx.db);
-    await ctx.db.client.execute({
-      sql: `
-        INSERT INTO p7_player_profile (player_id, hero_gender, updated_at)
-        VALUES (?, ?, ?)
-        ON CONFLICT (player_id) DO UPDATE SET
-          hero_gender = excluded.hero_gender,
-          updated_at = excluded.updated_at
-      `,
-      args: [auth.playerId, body.gender, now],
+    await ctx.db.serializeWrite(async () => {
+      await ctx.db.client.execute({
+        sql: `
+          INSERT INTO p7_player_profile (player_id, hero_gender, updated_at)
+          VALUES (?, ?, ?)
+          ON CONFLICT (player_id) DO UPDATE SET
+            hero_gender = excluded.hero_gender,
+            updated_at = excluded.updated_at
+        `,
+        args: [auth.playerId, body.gender, now],
+      });
     });
     return { gender: body.gender, updatedAt: now };
   });
@@ -180,34 +183,34 @@ export const p7SystemsRoutes: FastifyPluginAsync = async (app) => {
 
     const now = ctx.now();
     const dateKey = utcDateString(now);
-    await ensureSystemTables(ctx.db);
-
-    // 原子扣减当日探索次数，杜绝并发刷资源
-    await ctx.db.client.execute({
-      sql: `
-        INSERT INTO p7_explore_daily (player_id, date_key, used_count, updated_at)
-        VALUES (?, ?, 0, ?)
-        ON CONFLICT (player_id, date_key) DO NOTHING
-      `,
-      args: [auth.playerId, dateKey, now],
+    // 原子扣减当日探索次数，杜绝并发刷资源；裸写与普通事务共用 DB 写队列。
+    const dailyUsed = await ctx.db.serializeWrite(async () => {
+      await ctx.db.client.execute({
+        sql: `
+          INSERT INTO p7_explore_daily (player_id, date_key, used_count, updated_at)
+          VALUES (?, ?, 0, ?)
+          ON CONFLICT (player_id, date_key) DO NOTHING
+        `,
+        args: [auth.playerId, dateKey, now],
+      });
+      const incRes = await ctx.db.client.execute({
+        sql: `
+          UPDATE p7_explore_daily
+          SET used_count = used_count + 1, updated_at = ?
+          WHERE player_id = ? AND date_key = ? AND used_count < ?
+        `,
+        args: [now, auth.playerId, dateKey, DAILY_EXPLORE_LIMIT],
+      });
+      if ((incRes.rowsAffected ?? 0) === 0) return null;
+      const usedRes = await ctx.db.client.execute({
+        sql: 'SELECT used_count FROM p7_explore_daily WHERE player_id = ? AND date_key = ?',
+        args: [auth.playerId, dateKey],
+      });
+      return Number(usedRes.rows[0]?.used_count ?? 1);
     });
-    const incRes = await ctx.db.client.execute({
-      sql: `
-        UPDATE p7_explore_daily
-        SET used_count = used_count + 1, updated_at = ?
-        WHERE player_id = ? AND date_key = ? AND used_count < ?
-      `,
-      args: [now, auth.playerId, dateKey, DAILY_EXPLORE_LIMIT],
-    });
-    if ((incRes.rowsAffected ?? 0) === 0) {
+    if (dailyUsed === null) {
       throw appError('CONFLICT', `今日洞天/皇陵探索次数已用完（每日限 ${DAILY_EXPLORE_LIMIT} 次）`);
     }
-
-    const usedRes = await ctx.db.client.execute({
-      sql: 'SELECT used_count FROM p7_explore_daily WHERE player_id = ? AND date_key = ?',
-      args: [auth.playerId, dateKey],
-    });
-    const dailyUsed = Number(usedRes.rows[0]?.used_count ?? 1);
 
     const rawTier =
       body.kind === 'dongtian'
