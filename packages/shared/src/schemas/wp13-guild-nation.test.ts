@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   WP13_BRAWL_ROUNDS,
   Wp13CatalogSchema,
+  Wp13CraftSupportResponseSchema,
   Wp13CraftStateResponseSchema,
   arenaChestRewards,
   arenaChestTierForRank,
@@ -18,6 +19,7 @@ import {
   brawlRankForScore,
   brawlRoundScore,
   buildNationAdjacency,
+  craftSupportCraftType,
   guildLevelForExp,
   guildMemberCan,
   isNationBattleCard,
@@ -29,6 +31,7 @@ import {
   nationMarchTime,
   pointRaceLevelForPoints,
   resolveNationBattle,
+  selectCraftSupportBonus,
   teamfightBasecampCityId,
   teamfightCityGarrison,
   teamfightMinedResource,
@@ -201,5 +204,82 @@ describe('WP13 跨服配置响应契约', () => {
     expect(teamfightMineGatherSeconds(mines, 2)).toBe(20);
     expect(teamfightMinedResource(3)).toBe(3);
     expect(teamfightSeasonKey(Date.UTC(2026, 11, 22, 8, 0, 0))).toBe('2026-W52');
+  });
+
+  it('争霸赛助威按原版状态、回合与最低够用等级选择加成', () => {
+    const rows = (catalog.tables.craft_support_bonuss ?? []).map((row) => ({
+      id: Number(row.id ?? 0),
+      type: Number(row.type ?? 0),
+      level: Number(row.level ?? 0),
+      turn: Number(row.turn ?? 0),
+      bonus: Number(row.bonus ?? 0),
+      diamond: Number(row.diamond ?? 0),
+    }));
+    expect(craftSupportCraftType(1, 6)).toBe(1);
+    expect(craftSupportCraftType(1, 12)).toBe(2);
+    expect(craftSupportCraftType(3, 12)).toBe(3);
+    expect(craftSupportCraftType(1, 2)).toBeNull();
+    expect(selectCraftSupportBonus(rows, 1, 6, 0, 30)).toMatchObject({
+      id: 1,
+      level: 40,
+      bonus: 20000,
+    });
+    expect(selectCraftSupportBonus(rows, 1, 12, 0, 30)).toMatchObject({
+      id: 16,
+      type: 2,
+      level: 40,
+      bonus: 20000,
+    });
+    expect(selectCraftSupportBonus(rows, 3, 6, 0, 65)).toMatchObject({
+      id: 41,
+      type: 3,
+      level: 65535,
+      bonus: 80000,
+    });
+    expect(selectCraftSupportBonus(rows, 1, 6, 5, 30)).toBeNull();
+    expect(selectCraftSupportBonus(rows, 1, 2, 0, 30)).toBeNull();
+  });
+
+  it('争霸赛助威响应契约携带加成率、个人记录与榜单', () => {
+    const state = Wp13CraftStateResponseSchema.parse({
+      times: [],
+      bets: [],
+      supportBonuses: [],
+      shopItemCount: 0,
+      craftGeneralCount: 0,
+      contexts: [
+        {
+          matchType: 1,
+          status: 6,
+          turn: 0,
+          round: 0,
+          craftType: 1,
+          bonusId: null,
+          bonus: 0,
+          diamondBonus: 0,
+          bonusRate: 0,
+          canSupport: false,
+        },
+      ],
+    });
+    const parsed = Wp13CraftSupportResponseSchema.parse({
+      operate: 'OK',
+      support: {
+        id: 'support:a:req-1',
+        targetPlayerId: 'b',
+        targetName: 'b',
+        matchType: 1,
+        craftType: 1,
+        turn: 0,
+        battleStatus: 6,
+        moneyBonus: 20000,
+        diamondBonus: 10,
+        bonusRate: 2,
+        supportedAt: 1,
+      },
+      state,
+    });
+    expect(parsed.support.bonusRate).toBe(2);
+    expect(parsed.support.targetName).toBe('b');
   });
 });

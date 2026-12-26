@@ -26,6 +26,7 @@ import {
   WP13_ASSAULT_STAMINA_START,
   WP13_ASSAULT_STRONGHOLDS_PER_LAYER,
   WP13_BRAWL_ROUNDS,
+  WP13_CRAFT_SUPPORT_MATCH_TYPES,
   WP13_GUILD_DONATION_DAILY_LIMIT,
   WP13_POINTRACE_DAILY_FIGHTS,
   WP13_POINTRACE_MAX_LEVEL,
@@ -61,6 +62,7 @@ import {
   brawlStreakRewards,
   brawlWinRewards,
   buildNationAdjacency,
+  craftSupportCraftType,
   guildCanManageMember,
   guildContributionForDonation,
   guildExpForDonation,
@@ -91,6 +93,7 @@ import {
   rescueTokenGain,
   resolveNationBattle,
   resolveOriginalTreasureReward,
+  selectCraftSupportBonus,
   simulateBattle,
   teamfightBasecampCityId,
   teamfightCityGarrison,
@@ -122,6 +125,10 @@ import {
   type Wp13Catalog,
   type Wp13ClaimRewardResponse,
   type Wp13CreateGuildRequest,
+  type Wp13CraftSupportMatchType,
+  type Wp13CraftSupportRecord,
+  type Wp13CraftSupportRequest,
+  type Wp13CraftSupportResponse,
   type Wp13CraftStateResponse,
   type Wp13DonateGuildRequest,
   type Wp13DonateGuildResponse,
@@ -178,6 +185,7 @@ import { chargeRewards, settle, utcDay } from './phase5.js';
 import { ensureAssaultRuntimeSchema } from '../db/wp13-assault-runtime.schema.js';
 import { ensureNationRuntimeSchema } from '../db/wp13-nation-runtime.schema.js';
 import { ensureTeamfightRuntimeSchema } from '../db/wp13-teamfight-runtime.schema.js';
+import { ensureCraftRuntimeSchema } from '../db/wp13-craft-runtime.schema.js';
 import {
   addPlayerReputationInTransaction,
   ensurePlayerReputationInTransaction,
@@ -5581,8 +5589,171 @@ export async function buyTeamfightShopItem(
   });
 }
 
-export async function getCraftState(ctx: AppContext): Promise<Wp13CraftStateResponse> {
-  const catalog = await loadWp13Catalog(ctx);
+function isCraftSupportMatchType(value: number): value is Wp13CraftSupportMatchType {
+  return (WP13_CRAFT_SUPPORT_MATCH_TYPES as readonly number[]).includes(value);
+}
+
+function craftSupportBonusRows(catalog: Wp13Catalog): Array<{
+  id: number;
+  type: number;
+  level: number;
+  turn: number;
+  bonus: number;
+  diamond: number;
+}> {
+  return rowsOf(catalog, 'craft_support_bonuss')
+    .filter((row) => num(row, 'id') > 0)
+    .sort((a, b) => num(a, 'id') - num(b, 'id'))
+    .map((row) => ({
+      id: Math.floor(num(row, 'id')),
+      type: Math.floor(num(row, 'type')),
+      level: num(row, 'level'),
+      turn: Math.max(0, Math.floor(num(row, 'turn', 0))),
+      bonus: num(row, 'bonus'),
+      diamond: num(row, 'diamond'),
+    }));
+}
+
+async function ensureCraftSeasonTx(
+  tx: DbExecutor,
+  seasonKey: string,
+  now: number,
+): Promise<void> {
+  for (const matchType of WP13_CRAFT_SUPPORT_MATCH_TYPES) {
+    await dbQuery(
+      tx,
+      `INSERT INTO p9_wp13_craft_contexts
+        (season_key, match_type, status, turn, round, idcraft, updated_at)
+       VALUES (?, ?, 6, 0, 0, 1, ?)
+       ON CONFLICT (season_key, match_type) DO NOTHING`,
+      [seasonKey, matchType, now],
+    );
+  }
+}
+
+function craftSupportRecordView(row: Row): Wp13CraftSupportRecord {
+  const matchType = Math.floor(num(row, 'match_type', 1));
+  if (!isCraftSupportMatchType(matchType)) {
+    throw appError('INTERNAL_ERROR', '争霸赛助威记录包含未知模式');
+  }
+  const moneyBonus = Math.max(0, Math.floor(num(row, 'money_bonus')));
+  return {
+    id: str(row, 'id'),
+    targetPlayerId: str(row, 'target_player_id'),
+    targetName: str(row, 'target_name'),
+    matchType,
+    craftType: Math.max(1, Math.floor(num(row, 'craft_type', 1))),
+    turn: Math.max(0, Math.floor(num(row, 'turn'))),
+    battleStatus: Math.max(1, Math.floor(num(row, 'battle_status', 6))),
+    moneyBonus,
+    diamondBonus: Math.max(0, Math.floor(num(row, 'diamond_bonus'))),
+    bonusRate: moneyBonus / 10_000,
+    supportedAt: Math.max(0, Math.floor(num(row, 'created_at'))),
+  };
+}
+
+async function buildCraftStateTx(
+  tx: DbExecutor,
+  ctx: AppContext,
+  catalog: Wp13Catalog,
+  playerId: string | null,
+  now: number,
+): Promise<Wp13CraftStateResponse> {
+  const seasonKey = teamfightSeasonKey(now);
+  await ensureCraftSeasonTx(tx, seasonKey, now);
+  const contextRows = await dbQuery(
+    tx,
+    `SELECT season_key, match_type, status, turn, round, idcraft, updated_at
+     FROM p9_wp13_craft_contexts
+     WHERE season_key = ?
+     ORDER BY match_type`,
+    [seasonKey],
+  );
+  const supportRows = await dbQuery(
+    tx,
+    `SELECT id, season_key, match_type, player_id, target_player_id, target_name,
+            craft_type, turn, battle_status, money_bonus, diamond_bonus, idcraft, created_at
+     FROM p9_wp13_craft_supports
+     WHERE season_key = ?
+     ORDER BY created_at DESC, id DESC`,
+    [seasonKey],
+  );
+  const repos = createRepositories(tx);
+  const player = playerId ? await repos.players.findById(playerId) : null;
+  const playerLevel = Math.max(1, player?.level ?? 1);
+  const supportBonuses = craftSupportBonusRows(catalog);
+  const contexts: NonNullable<Wp13CraftStateResponse['contexts']> = contextRows.flatMap((row) => {
+    const matchType = Math.floor(num(row, 'match_type'));
+    if (!isCraftSupportMatchType(matchType)) return [];
+    const status = Math.max(1, Math.floor(num(row, 'status', 6)));
+    const turn = Math.max(0, Math.floor(num(row, 'turn')));
+    const round = Math.max(0, Math.floor(num(row, 'round')));
+    const craftType = craftSupportCraftType(matchType, status);
+    const selected =
+      craftType === null
+        ? null
+        : selectCraftSupportBonus(supportBonuses, matchType, status, turn, playerLevel);
+    return [
+      {
+        matchType,
+        status,
+        turn,
+        round,
+        craftType,
+        bonusId: selected?.id ?? null,
+        bonus: selected?.bonus ?? 0,
+        diamondBonus: selected?.diamond ?? 0,
+        bonusRate: (selected?.bonus ?? 0) / 10_000,
+        canSupport:
+          craftType !== null && round === 0 && turn <= 4 && selected !== null && player !== null,
+      },
+    ];
+  });
+  const mySupports = supportRows
+    .filter((row) => playerId !== null && str(row, 'player_id') === playerId)
+    .map(craftSupportRecordView);
+  const rankGroups = new Map<
+    string,
+    { matchType: Wp13CraftSupportMatchType; playerId: string; name: string; totalBonus: number; count: number }
+  >();
+  for (const row of supportRows) {
+    const matchType = Math.floor(num(row, 'match_type'));
+    if (!isCraftSupportMatchType(matchType)) continue;
+    const targetId = str(row, 'target_player_id');
+    const key = `${matchType}:${targetId}`;
+    const existing = rankGroups.get(key);
+    const bonus = Math.max(0, Math.floor(num(row, 'money_bonus')));
+    if (existing) {
+      existing.totalBonus += bonus;
+      existing.count += 1;
+      existing.name = str(row, 'target_name', existing.name);
+    } else {
+      rankGroups.set(key, {
+        matchType,
+        playerId: targetId,
+        name: str(row, 'target_name'),
+        totalBonus: bonus,
+        count: 1,
+      });
+    }
+  }
+  const supportRank: NonNullable<Wp13CraftStateResponse['supportRank']> = [];
+  for (const matchType of WP13_CRAFT_SUPPORT_MATCH_TYPES) {
+    const group = [...rankGroups.values()]
+      .filter((entry) => entry.matchType === matchType)
+      .sort((a, b) => b.totalBonus - a.totalBonus || a.playerId.localeCompare(b.playerId));
+    group.forEach((entry, index) => {
+      supportRank.push({
+        matchType,
+        rank: index + 1,
+        playerId: entry.playerId,
+        name: entry.name,
+        totalBonus: entry.totalBonus,
+        bonusRate: entry.totalBonus / 10_000,
+        supportCount: entry.count,
+      });
+    });
+  }
   return {
     times: rowsOf(catalog, 'craft_times')
       .filter((row) => num(row, 'id') > 0)
@@ -5604,19 +5775,135 @@ export async function getCraftState(ctx: AppContext): Promise<Wp13CraftStateResp
         choiceCount: Math.max(1, Math.floor(num(row, 'choicenum', 1))),
         openDay: Math.max(0, Math.floor(num(row, 'openday'))),
       })),
-    supportBonuses: rowsOf(catalog, 'craft_support_bonuss')
-      .filter((row) => num(row, 'id') > 0)
-      .slice(0, 20)
-      .map((row) => ({
-        id: Math.floor(num(row, 'id')),
-        type: Math.floor(num(row, 'type')),
-        level: num(row, 'level'),
-        bonus: num(row, 'bonus'),
-        diamond: num(row, 'diamond'),
-      })),
+    supportBonuses,
     shopItemCount: rowsOf(catalog, 'hero_shops').length,
     craftGeneralCount: rowsOf(catalog, 'craft_generals').length,
+    seasonKey,
+    contexts,
+    mySupports,
+    supportRank,
   };
+}
+
+export async function getCraftState(
+  ctx: AppContext,
+  playerId?: string,
+): Promise<Wp13CraftStateResponse> {
+  const catalog = await loadWp13Catalog(ctx);
+  const now = ctx.now();
+  await ensureCraftRuntimeSchema(ctx.db);
+  return ctx.db.withTransaction(async (tx) =>
+    buildCraftStateTx(tx, ctx, catalog, playerId ?? null, now),
+  );
+}
+
+export async function supportCraftPlayer(
+  ctx: AppContext,
+  playerId: string,
+  input: Wp13CraftSupportRequest,
+): Promise<Wp13CraftSupportResponse> {
+  await ensureCraftRuntimeSchema(ctx.db);
+  const catalog = await loadWp13Catalog(ctx);
+  const now = ctx.now();
+  const seasonKey = teamfightSeasonKey(now);
+  const matchType: Wp13CraftSupportMatchType = input.matchType ?? 1;
+  const bonusRows = craftSupportBonusRows(catalog);
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    if (input.targetPlayerId === playerId) {
+      throw appError('VALIDATION_ERROR', '不能给自己助威');
+    }
+    const target = await repos.players.findById(input.targetPlayerId);
+    if (!target) throw appError('NOT_FOUND', '被助威玩家不存在');
+    await ensureCraftSeasonTx(tx, seasonKey, now);
+    const contextRows = await dbQuery(
+      tx,
+      `SELECT status, turn, round, idcraft
+       FROM p9_wp13_craft_contexts
+       WHERE season_key = ? AND match_type = ?`,
+      [seasonKey, matchType],
+    );
+    const context = contextRows[0];
+    if (!context) throw appError('INTERNAL_ERROR', '争霸赛赛程状态未初始化');
+    const status = Math.max(1, Math.floor(num(context, 'status', 6)));
+    const turn = Math.max(0, Math.floor(num(context, 'turn')));
+    const round = Math.max(0, Math.floor(num(context, 'round')));
+    const craftType = craftSupportCraftType(matchType, status);
+    if (craftType === null || round !== 0 || turn < 0 || turn > 4) {
+      throw appError('PREREQUISITE_NOT_MET', '当前争霸赛阶段暂未开放助威');
+    }
+    const bonus = selectCraftSupportBonus(
+      bonusRows,
+      matchType,
+      status,
+      turn,
+      Math.max(1, player.level),
+    );
+    if (!bonus) throw appError('PREREQUISITE_NOT_MET', '当前等级没有可用的助威加成');
+    const supportId = `support:${playerId}:${input.requestId ?? randomUUID()}`;
+    const priorRows = await dbQuery(
+      tx,
+      `SELECT id, season_key, match_type, player_id, target_player_id, target_name,
+              craft_type, turn, battle_status, money_bonus, diamond_bonus, idcraft, created_at
+       FROM p9_wp13_craft_supports WHERE id = ?`,
+      [supportId],
+    );
+    const prior = priorRows[0];
+    if (prior) {
+      if (str(prior, 'player_id') !== playerId) {
+        throw appError('CONFLICT', '助威请求编号已被占用');
+      }
+      const state = await buildCraftStateTx(tx, ctx, catalog, playerId, now);
+      return { operate: 'OK', support: craftSupportRecordView(prior), state };
+    }
+    const sameTurn = await dbQuery(
+      tx,
+      `SELECT id FROM p9_wp13_craft_supports
+       WHERE season_key = ? AND match_type = ? AND player_id = ? AND turn = ?`,
+      [seasonKey, matchType, playerId, turn],
+    );
+    if (sameTurn[0]) throw appError('CONFLICT', '本回合已助威，不能重复支持');
+    try {
+      await dbQuery(
+        tx,
+        `INSERT INTO p9_wp13_craft_supports
+          (id, season_key, match_type, player_id, target_player_id, target_name,
+           craft_type, turn, battle_status, money_bonus, diamond_bonus, idcraft, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          supportId,
+          seasonKey,
+          matchType,
+          playerId,
+          target.id,
+          target.name,
+          craftType,
+          turn,
+          status,
+          bonus.bonus,
+          bonus.diamond,
+          Math.max(1, Math.floor(num(context, 'idcraft', 1))),
+          now,
+        ],
+      );
+    } catch (error) {
+      if (isUniqueViolation(error)) throw appError('CONFLICT', '本回合已助威，不能重复支持');
+      throw error;
+    }
+    const insertedRows = await dbQuery(
+      tx,
+      `SELECT id, season_key, match_type, player_id, target_player_id, target_name,
+              craft_type, turn, battle_status, money_bonus, diamond_bonus, idcraft, created_at
+       FROM p9_wp13_craft_supports WHERE id = ?`,
+      [supportId],
+    );
+    const inserted = insertedRows[0];
+    if (!inserted) throw appError('INTERNAL_ERROR', '争霸赛助威记录写入失败');
+    const state = await buildCraftStateTx(tx, ctx, catalog, playerId, now);
+    return { operate: 'OK', support: craftSupportRecordView(inserted), state };
+  });
 }
 
 /* --------------------------- 神将榜 / 封神榜投影 ------------------------- */

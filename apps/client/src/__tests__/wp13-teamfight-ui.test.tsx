@@ -125,6 +125,65 @@ describe('WP13 团战 UI', () => {
     expect(html).toContain('赛季 2026-W52');
   });
 
+  it('争霸赛展示权威赛程状态、助威入口与加成榜单', () => {
+    const html = renderToStaticMarkup(
+      <Wp13CrossServerSection
+        initialTeamfight={teamfightState()}
+        initialCraft={{
+          ...craft,
+          seasonKey: '2026-W52',
+          contexts: [
+            {
+              matchType: 1,
+              status: 6,
+              turn: 0,
+              round: 0,
+              craftType: 1,
+              bonusId: 1,
+              bonus: 20000,
+              diamondBonus: 10,
+              bonusRate: 2,
+              canSupport: true,
+            },
+          ],
+          mySupports: [
+            {
+              id: 'support:a:req',
+              targetPlayerId: 'b',
+              targetName: '对手乙',
+              matchType: 1,
+              craftType: 1,
+              turn: 0,
+              battleStatus: 6,
+              moneyBonus: 20000,
+              diamondBonus: 10,
+              bonusRate: 2,
+              supportedAt: 1_796_000_000_000,
+            },
+          ],
+          supportRank: [
+            {
+              matchType: 1,
+              rank: 1,
+              playerId: 'b',
+              name: '对手乙',
+              totalBonus: 40000,
+              bonusRate: 4,
+              supportCount: 2,
+            },
+          ],
+        }}
+      />,
+    );
+    expect(html).toContain('跨服争霸赛 &amp; 助威');
+    expect(html).toContain('赛季 2026-W52');
+    expect(html).toContain('预览加成 +2.0%');
+    expect(html).toContain('被助威玩家ID');
+    expect(html).toContain('助威');
+    expect(html).toContain('对手乙');
+    expect(html).toContain('+4.0% · 2 次助威');
+  });
+
   it('已报名时按驻地与邻接展示行军、攻城入口和荣誉商店', () => {
     const html = renderToStaticMarkup(
       <Wp13CrossServerSection

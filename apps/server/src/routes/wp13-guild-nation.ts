@@ -12,6 +12,7 @@ import {
   Wp13BrawlClaimRequestSchema,
   Wp13BrawlFightRequestSchema,
   Wp13CreateGuildRequestSchema,
+  Wp13CraftSupportRequestSchema,
   Wp13DonateGuildRequestSchema,
   Wp13JoinGuildRequestSchema,
   Wp13LadderClaimRequestSchema,
@@ -79,6 +80,7 @@ import {
   resolveGuildApplication,
   settleNationCity,
   signTeamfight,
+  supportCraftPlayer,
   transferGuildLeader,
   updateGuildMemberRole,
   upgradeGuildTech,
@@ -374,7 +376,14 @@ export const wp13GuildNationRoutes: FastifyPluginAsync = async (app) => {
     const body = parseInput(Wp13TeamfightShopBuyRequestSchema, request.body);
     return buyTeamfightShopItem(ctx, auth.playerId, body);
   });
-  app.get('/wp13/craft/state', { preHandler: authGuard }, async () => getCraftState(ctx));
+  app.get('/wp13/craft/state', { preHandler: authGuard }, async (request) =>
+    getCraftState(ctx, getAuth(request).playerId),
+  );
+  app.post('/wp13/craft/support', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13CraftSupportRequestSchema, request.body);
+    return supportCraftPlayer(ctx, auth.playerId, body);
+  });
 
   /* ------------------------------ 神将榜 --------------------------------- */
   app.get('/wp13/arena/state', { preHandler: authGuard }, async (request) => {

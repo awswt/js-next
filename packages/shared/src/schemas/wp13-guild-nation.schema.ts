@@ -12,6 +12,7 @@ import { PlayerStateResponseSchema, RewardListSchema, TimestampSchema } from './
 const Id = z.string().min(1).max(128);
 const NonNegInt = z.number().int().min(0);
 const PosInt = z.number().int().positive();
+const NonNegNumber = z.number().nonnegative();
 
 export const WP13_GUILD_ROLES = ['LEADER', 'OFFICER', 'ELITE', 'MEMBER'] as const;
 export type Wp13GuildRole = (typeof WP13_GUILD_ROLES)[number];
@@ -1035,14 +1036,103 @@ export const Wp13CraftStateResponseSchema = z.object({
       id: PosInt,
       type: z.number().int(),
       level: z.number(),
+      turn: NonNegInt,
       bonus: z.number(),
       diamond: z.number(),
     }),
   ),
   shopItemCount: NonNegInt,
   craftGeneralCount: NonNegInt,
+  seasonKey: z.string().min(1).optional(),
+  contexts: z
+    .array(
+      z
+        .object({
+          matchType: z.union([z.literal(1), z.literal(3), z.literal(4)]),
+          status: PosInt,
+          turn: NonNegInt,
+          round: NonNegInt,
+          craftType: PosInt.nullable(),
+          bonusId: PosInt.nullable(),
+          bonus: NonNegInt,
+          diamondBonus: NonNegInt,
+          bonusRate: NonNegNumber,
+          canSupport: z.boolean(),
+        })
+        .strict(),
+    )
+    .optional(),
+  mySupports: z
+    .array(
+      z
+        .object({
+          id: Id,
+          targetPlayerId: Id,
+          targetName: z.string(),
+          matchType: z.union([z.literal(1), z.literal(3), z.literal(4)]),
+          craftType: PosInt,
+          turn: NonNegInt,
+          battleStatus: PosInt,
+          moneyBonus: NonNegInt,
+          diamondBonus: NonNegInt,
+          bonusRate: NonNegNumber,
+          supportedAt: TimestampSchema,
+        })
+        .strict(),
+    )
+    .optional(),
+  supportRank: z
+    .array(
+      z
+        .object({
+          matchType: z.union([z.literal(1), z.literal(3), z.literal(4)]),
+          rank: PosInt,
+          playerId: Id,
+          name: z.string(),
+          totalBonus: NonNegInt,
+          bonusRate: NonNegNumber,
+          supportCount: NonNegInt,
+        })
+        .strict(),
+    )
+    .optional(),
 });
 export type Wp13CraftStateResponse = z.infer<typeof Wp13CraftStateResponseSchema>;
+
+export const Wp13CraftSupportRequestSchema = z
+  .object({
+    targetPlayerId: Id,
+    matchType: z.union([z.literal(1), z.literal(3), z.literal(4)]).optional(),
+    requestId: z.string().min(1).max(120).optional(),
+  })
+  .strict();
+export type Wp13CraftSupportRequest = z.infer<typeof Wp13CraftSupportRequestSchema>;
+
+export const Wp13CraftSupportRecordSchema = z
+  .object({
+    id: Id,
+    targetPlayerId: Id,
+    targetName: z.string(),
+    matchType: z.union([z.literal(1), z.literal(3), z.literal(4)]),
+    craftType: PosInt,
+    turn: NonNegInt,
+    battleStatus: PosInt,
+    moneyBonus: NonNegInt,
+    diamondBonus: NonNegInt,
+    bonusRate: NonNegNumber,
+    supportedAt: TimestampSchema,
+  })
+  .strict();
+export type Wp13CraftSupportRecord = z.infer<typeof Wp13CraftSupportRecordSchema>;
+
+export const Wp13CraftSupportResponseSchema = z
+  .object({
+    operate: z.literal('OK'),
+    support: Wp13CraftSupportRecordSchema,
+    state: Wp13CraftStateResponseSchema,
+  })
+  .strict();
+export type Wp13CraftSupportResponse = z.infer<typeof Wp13CraftSupportResponseSchema>;
 
 /* --------------------------- 神将榜 / 封神榜投影 ------------------------- */
 

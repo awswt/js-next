@@ -15,6 +15,7 @@ import {
   Wp13BrawlStateResponseSchema,
   Wp13CatalogSchema,
   Wp13ClaimRewardResponseSchema,
+  Wp13CraftSupportResponseSchema,
   Wp13CraftStateResponseSchema,
   Wp13DonateGuildResponseSchema,
   Wp13GodListSummaryResponseSchema,
@@ -46,6 +47,7 @@ import {
   Wp13UpgradeTechResponseSchema,
   type Wp13AssaultBattleRequest,
   type Wp13CreateGuildRequest,
+  type Wp13CraftSupportRequest,
   type Wp13DonateGuildRequest,
   type Wp13NationBattleRequest,
   type Wp13TeamfightCommandRequest,
@@ -320,6 +322,12 @@ export const wp13Api = {
     }),
   craftState: () =>
     apiRequest('/wp13/craft/state', { schema: Wp13CraftStateResponseSchema }),
+  craftSupport: (body: Wp13CraftSupportRequest) =>
+    apiRequest('/wp13/craft/support', {
+      method: 'POST',
+      body,
+      schema: Wp13CraftSupportResponseSchema,
+    }),
 
   arenaState: () =>
     apiRequest('/wp13/arena/state', { schema: Wp13ArenaStateResponseSchema }),

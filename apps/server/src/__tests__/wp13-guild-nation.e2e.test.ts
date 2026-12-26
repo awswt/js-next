@@ -19,6 +19,8 @@ import {
   Wp13BrawlFightResponseSchema,
   Wp13BrawlStateResponseSchema,
   Wp13ClaimRewardResponseSchema,
+  Wp13CraftSupportResponseSchema,
+  Wp13CraftStateResponseSchema,
   Wp13DonateGuildResponseSchema,
   Wp13GodListSummaryResponseSchema,
   Wp13GuildStateResponseSchema,
@@ -1346,5 +1348,182 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
       : beforeSmith.sideStats!.blueResource;
     expect(smithed.smith!.sideResource).toBe(previousResource + 2);
     expect(smithed.state.profile?.minedCount).toBe(0);
+  });
+
+  it('争霸赛助威按原版状态、回合与等级落库，重复请求幂等且不扣钻石', async () => {
+    const supporter = await createGuest(30);
+    const target = await createGuest(30);
+    const self = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/craft/support',
+      headers: supporter.headers,
+      payload: { targetPlayerId: supporter.playerId, matchType: 1 },
+    });
+    expect(self.statusCode).toBe(400);
+    const missing = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/craft/support',
+      headers: supporter.headers,
+      payload: { targetPlayerId: 'missing-player', matchType: 1 },
+    });
+    expect(missing.statusCode).toBe(404);
+    const initial = parse(
+      Wp13CraftStateResponseSchema,
+      await app.inject({
+        method: 'GET',
+        url: '/api/v1/wp13/craft/state',
+        headers: supporter.headers,
+      }),
+    );
+    expect(initial.supportBonuses).toHaveLength(45);
+    expect(initial.seasonKey).toBeTruthy();
+    expect(initial.contexts).toHaveLength(3);
+    expect(initial.contexts?.find((entry) => entry.matchType === 1)).toMatchObject({
+      status: 6,
+      turn: 0,
+      round: 0,
+      craftType: 1,
+      bonusId: 1,
+      bonus: 20000,
+      bonusRate: 2,
+      canSupport: true,
+    });
+    const first = parse(
+      Wp13CraftSupportResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/craft/support',
+        headers: supporter.headers,
+        payload: { targetPlayerId: target.playerId, matchType: 1, requestId: 'craft-req-1' },
+      }),
+    );
+    expect(first.operate).toBe('OK');
+    expect(first.support).toMatchObject({
+      targetPlayerId: target.playerId,
+      targetName: expect.any(String),
+      matchType: 1,
+      craftType: 1,
+      turn: 0,
+      moneyBonus: 20000,
+      diamondBonus: 10,
+      bonusRate: 2,
+    });
+    expect(first.state.mySupports).toHaveLength(1);
+    expect(first.state.supportRank).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          matchType: 1,
+          rank: 1,
+          playerId: target.playerId,
+          totalBonus: 20000,
+          bonusRate: 2,
+          supportCount: 1,
+        }),
+      ]),
+    );
+    const retried = parse(
+      Wp13CraftSupportResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/craft/support',
+        headers: supporter.headers,
+        payload: { targetPlayerId: target.playerId, matchType: 1, requestId: 'craft-req-1' },
+      }),
+    );
+    expect(retried.support.id).toBe(first.support.id);
+    const duplicate = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/craft/support',
+      headers: supporter.headers,
+      payload: { targetPlayerId: target.playerId, matchType: 1, requestId: 'craft-req-other' },
+    });
+    expect(duplicate.statusCode).toBe(409);
+    const rows = await app.context.db.client.execute({
+      sql: `SELECT COUNT(*) AS count FROM p9_wp13_craft_supports WHERE player_id = ?`,
+      args: [supporter.playerId],
+    });
+    expect(Number((rows.rows[0] as { count?: number } | undefined)?.count ?? 0)).toBe(1);
+
+    const seasonKey = initial.seasonKey!;
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_craft_contexts SET turn = 1, status = 6, round = 0
+            WHERE season_key = ? AND match_type = 1`,
+      args: [seasonKey],
+    });
+    const nextTurn = parse(
+      Wp13CraftSupportResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/craft/support',
+        headers: supporter.headers,
+        payload: { targetPlayerId: target.playerId, matchType: 1, requestId: 'craft-req-2' },
+      }),
+    );
+    expect(nextTurn.support).toMatchObject({ turn: 1, craftType: 1, moneyBonus: 30000 });
+
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_craft_contexts SET turn = 2, status = 12, round = 0
+            WHERE season_key = ? AND match_type = 1`,
+      args: [seasonKey],
+    });
+    const tactic = parse(
+      Wp13CraftSupportResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/craft/support',
+        headers: supporter.headers,
+        payload: { targetPlayerId: target.playerId, matchType: 1, requestId: 'craft-req-3' },
+      }),
+    );
+    expect(tactic.support).toMatchObject({ turn: 2, craftType: 2, moneyBonus: 40000 });
+
+    const world = parse(
+      Wp13CraftSupportResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/craft/support',
+        headers: supporter.headers,
+        payload: { targetPlayerId: target.playerId, matchType: 3, requestId: 'craft-req-world' },
+      }),
+    );
+    expect(world.support).toMatchObject({
+      matchType: 3,
+      craftType: 3,
+      turn: 0,
+      moneyBonus: 40000,
+      diamondBonus: 40,
+      bonusRate: 4,
+    });
+    expect(world.state.supportRank?.find((entry) => entry.matchType === 3)?.totalBonus).toBe(
+      40000,
+    );
+
+    const upper = await createGuest(50);
+    const highLevelBonus = parse(
+      Wp13CraftSupportResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/craft/support',
+        headers: upper.headers,
+        payload: { targetPlayerId: target.playerId, matchType: 1, requestId: 'craft-req-upper' },
+      }),
+    );
+    expect(highLevelBonus.support).toMatchObject({
+      turn: 2,
+      craftType: 2,
+      moneyBonus: 50000,
+      bonusRate: 5,
+    });
+    expect(highLevelBonus.state.supportRank?.find((entry) => entry.matchType === 1)).toMatchObject({
+      playerId: target.playerId,
+      totalBonus: 20000 + 30000 + 40000 + 50000,
+      supportCount: 4,
+    });
+    const diamondRows = await app.context.db.client.execute({
+      sql: `SELECT COUNT(*) AS count FROM wp7_player_currencies
+            WHERE player_id = ? AND currency = 'diamond' AND amount > 0`,
+      args: [supporter.playerId],
+    });
+    expect(Number((diamondRows.rows[0] as { count?: number } | undefined)?.count ?? 0)).toBe(0);
   });
 });

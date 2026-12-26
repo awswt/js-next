@@ -1015,3 +1015,44 @@ export function arenaRankingEntryProjection(rows: readonly Row[]): Array<{
     }))
     .sort((a, b) => a.rank - b.rank || a.id.localeCompare(b.id));
 }
+
+export const WP13_CRAFT_SUPPORT_MATCH_TYPES = [1, 3, 4] as const;
+export type Wp13CraftSupportMatchType = (typeof WP13_CRAFT_SUPPORT_MATCH_TYPES)[number];
+
+export interface CraftSupportBonusLike {
+  id: number;
+  type: number;
+  level: number;
+  turn?: number;
+  bonus: number;
+  diamond: number;
+}
+
+export function craftSupportCraftType(matchType: number, status: number): number | null {
+  if (status !== 6 && status !== 12) return null;
+  if (matchType === 3) return 3;
+  if (matchType === 1 || matchType === 4) return status === 6 ? 1 : 2;
+  return null;
+}
+
+export function selectCraftSupportBonus<T extends CraftSupportBonusLike>(
+  rows: readonly T[],
+  matchType: number,
+  status: number,
+  turn: number,
+  playerLevel: number,
+): T | null {
+  const craftType = craftSupportCraftType(matchType, status);
+  if (craftType === null || !Number.isInteger(turn) || turn < 0 || turn > 4) return null;
+  const company = rows
+    .filter(
+      (row) =>
+        row.type === craftType &&
+        (row.turn ?? 0) === turn &&
+        row.level >= playerLevel &&
+        row.bonus >= 0 &&
+        row.diamond >= 0,
+    )
+    .sort((a, b) => a.level - b.level || a.id - b.id);
+  return company[0] ?? null;
+}

@@ -12,6 +12,8 @@ import {
   UsersRound,
 } from 'lucide-react';
 import type {
+  Wp13CraftSupportMatchType,
+  Wp13CraftSupportResponse,
   Wp13CraftStateResponse,
   Wp13TeamfightCommandRequest,
   Wp13TeamfightCommandResponse,
@@ -161,6 +163,10 @@ export function Wp13CrossServerSection({
     cityName: string;
   } | null>(null);
   const [shopBalance, setShopBalance] = useState<number | null>(null);
+  const [craftTargetId, setCraftTargetId] = useState('');
+  const [craftMatchType, setCraftMatchType] = useState<Wp13CraftSupportMatchType>(1);
+  const [lastCraftSupport, setLastCraftSupport] =
+    useState<Wp13CraftSupportResponse['support'] | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   const load = async () => {
@@ -247,6 +253,24 @@ export function Wp13CrossServerSection({
         tone: 'reward',
         title: '团战荣誉商店兑换成功',
         message: `消耗 ${response.honorPointConsumed} 荣誉点 · ${formatRewards(response.rewards)}`,
+      });
+    });
+
+  const supportCraft = () =>
+    run('craft-support', async () => {
+      const targetPlayerId = craftTargetId.trim();
+      if (!targetPlayerId) return;
+      const response = await wp13Api.craftSupport({
+        targetPlayerId,
+        matchType: craftMatchType,
+        requestId: makeRequestId('craft-support'),
+      });
+      setCraft(response.state);
+      setLastCraftSupport(response.support);
+      useUiStore.getState().pushToast({
+        tone: 'success',
+        title: '争霸赛助威成功',
+        message: `第 ${response.support.turn + 1} 回合助威 ${response.support.targetName} · 加成 +${response.support.bonusRate.toFixed(1)}%`,
       });
     });
 
@@ -414,8 +438,85 @@ export function Wp13CrossServerSection({
         </section>
 
         <section className={WP13_CARD}>
-          <Wp13SectionTitle title="跨服争霸赛 & 竞猜" detail={`${craft.shopItemCount} 件英雄帖商店配置`} />
+          <Wp13SectionTitle
+            title="跨服争霸赛 & 助威"
+            detail={craft.seasonKey ? `赛季 ${craft.seasonKey}` : `${craft.shopItemCount} 件英雄帖商店配置`}
+          />
           <div className="space-y-2">
+            {(craft.contexts ?? []).map((context) => (
+              <div
+                key={context.matchType}
+                className={`${WP13_SUBCARD} flex flex-wrap items-center justify-between gap-2 text-[12px]`}
+              >
+                <span className="font-semibold text-mist-100">
+                  {context.matchType === 1 ? '跨服争霸' : context.matchType === 3 ? '世界争霸' : '争霸战术赛'}
+                  {' · '}第 {context.turn + 1} 回合
+                </span>
+                <span className="text-[11px] text-gold-200">
+                  {context.craftType === null
+                    ? '当前阶段未开放助威'
+                    : `阶段 ${context.status} · 预览加成 +${context.bonusRate.toFixed(1)}%`}
+                </span>
+              </div>
+            ))}
+            {craft.contexts && craft.contexts.length > 0 ? (
+              <div className={`${WP13_SUBCARD} grid gap-2 sm:grid-cols-[minmax(0,1fr)_130px_auto]`}>
+                <input
+                  aria-label="被助威玩家ID"
+                  placeholder="输入被助威玩家 ID"
+                  value={craftTargetId}
+                  onChange={(event) => setCraftTargetId(event.target.value)}
+                  className="min-h-[38px] rounded border border-white/15 bg-black/30 px-2 text-[12px] text-mist-100"
+                />
+                <select
+                  aria-label="助威赛事"
+                  value={craftMatchType}
+                  onChange={(event) =>
+                    setCraftMatchType(Number(event.target.value) as Wp13CraftSupportMatchType)
+                  }
+                  className="min-h-[38px] rounded border border-white/15 bg-black/30 px-2 text-[12px] text-mist-100"
+                >
+                  <option value={1}>跨服争霸</option>
+                  <option value={3}>世界争霸</option>
+                  <option value={4}>战术争霸</option>
+                </select>
+                <SealButton
+                  variant="primary"
+                  className="min-h-[38px] px-4 text-[12px]"
+                  loading={busy === 'craft-support'}
+                  disabled={busy !== null || !craftTargetId.trim()}
+                  onClick={() => void supportCraft()}
+                >
+                  助威
+                </SealButton>
+              </div>
+            ) : null}
+            {lastCraftSupport ? (
+              <div className="text-[11px] text-gold-200">
+                本次助威：{lastCraftSupport.targetName}
+                {lastCraftSupport.targetPlayerId} · +{lastCraftSupport.bonusRate.toFixed(1)}%
+              </div>
+            ) : null}
+            {(craft.mySupports ?? []).slice(0, 6).map((support) => (
+              <div key={support.id} className="text-[11px] text-mist-400">
+                回合 {support.turn + 1} · {support.targetName} · +
+                {support.bonusRate.toFixed(1)}% · {formatDateTime(support.supportedAt)}
+              </div>
+            ))}
+            {(craft.supportRank ?? []).slice(0, 8).map((entry) => (
+              <div
+                key={`${entry.matchType}:${entry.playerId}`}
+                className={`${WP13_SUBCARD} flex items-center justify-between gap-2 text-[11px]`}
+              >
+                <span className="text-mist-100">
+                  {entry.matchType === 1 ? '跨服' : entry.matchType === 3 ? '世界' : '战术'}榜 #{entry.rank}{' '}
+                  {entry.name}
+                </span>
+                <span className="text-gold-200">
+                  +{entry.bonusRate.toFixed(1)}% · {entry.supportCount} 次助威
+                </span>
+              </div>
+            ))}
             {craft.times.map((time) => (
               <div key={time.id} className={`${WP13_SUBCARD} flex flex-wrap items-center justify-between gap-2 text-[12px]`}>
                 <span className="flex items-center gap-1.5 text-mist-100">
@@ -437,7 +538,7 @@ export function Wp13CrossServerSection({
             ))}
           </div>
           <p className="mt-2 text-[11px] text-mist-400">
-            团战已接通报名、行军、攻城、占领、采矿、锻造与荣誉商店；争霸赛竞猜与英雄帖商店仍为配置投影，待后续补齐写接口。
+            团战已接通报名、行军、攻城、占领、采矿、锻造与荣誉商店；争霸赛已接通按回合的助威写入与榜单；竞猜窗口、演武商店仍为配置投影。
           </p>
         </section>
       </div>

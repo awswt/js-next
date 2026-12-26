@@ -58,4 +58,21 @@ describe('WP13 团战写接口契约', () => {
       schema: expect.anything(),
     });
   });
+
+  it('争霸赛助威写入携带目标玩家、赛事类型与幂等请求号', async () => {
+    await wp13Api.craftSupport({
+      targetPlayerId: 'player-target',
+      matchType: 3,
+      requestId: 'craft-support-1',
+    });
+    expect(apiRequestMock).toHaveBeenLastCalledWith('/wp13/craft/support', {
+      method: 'POST',
+      body: {
+        targetPlayerId: 'player-target',
+        matchType: 3,
+        requestId: 'craft-support-1',
+      },
+      schema: expect.anything(),
+    });
+  });
 });
