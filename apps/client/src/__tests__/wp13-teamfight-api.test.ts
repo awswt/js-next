@@ -75,4 +75,27 @@ describe('WP13 团战写接口契约', () => {
       schema: expect.anything(),
     });
   });
+
+  it('争霸赛报名携带赛事类型与幂等请求号，保存阵容提交赛事类型', async () => {
+    await wp13Api.craftSign(1, 'craft-sign-1');
+    expect(apiRequestMock).toHaveBeenLastCalledWith('/wp13/craft/sign', {
+      method: 'POST',
+      body: { matchType: 1, requestId: 'craft-sign-1' },
+      schema: expect.anything(),
+    });
+
+    await wp13Api.craftSign(3);
+    expect(apiRequestMock).toHaveBeenLastCalledWith('/wp13/craft/sign', {
+      method: 'POST',
+      body: { matchType: 3 },
+      schema: expect.anything(),
+    });
+
+    await wp13Api.craftSaveLegion(4);
+    expect(apiRequestMock).toHaveBeenLastCalledWith('/wp13/craft/legion', {
+      method: 'POST',
+      body: { matchType: 4 },
+      schema: expect.anything(),
+    });
+  });
 });

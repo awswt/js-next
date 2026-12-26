@@ -4,7 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   WP13_BRAWL_ROUNDS,
+  WP13_CRAFT_SIGN_MIN_LEVEL,
   Wp13CatalogSchema,
+  Wp13CraftLegionSaveResponseSchema,
+  Wp13CraftSignupResponseSchema,
   Wp13CraftSupportResponseSchema,
   Wp13CraftStateResponseSchema,
   arenaChestRewards,
@@ -19,11 +22,13 @@ import {
   brawlRankForScore,
   brawlRoundScore,
   buildNationAdjacency,
+  canSaveCraftLegion,
   craftSupportCraftType,
   guildLevelForExp,
   guildMemberCan,
   isNationBattleCard,
   isNationEventOpen,
+  isCraftSignOpen,
   ladderScoreTier,
   NATION_RESOURCE_CAP,
   nationCardBattleModifiers,
@@ -281,5 +286,53 @@ describe('WP13 跨服配置响应契约', () => {
     });
     expect(parsed.support.bonusRate).toBe(2);
     expect(parsed.support.targetName).toBe('b');
+  });
+
+  it('争霸赛报名与保存阵容遵循原版阶段并携带战力快照', () => {
+    expect(WP13_CRAFT_SIGN_MIN_LEVEL).toBe(40);
+    expect(isCraftSignOpen(2)).toBe(true);
+    expect(isCraftSignOpen(8)).toBe(true);
+    expect(isCraftSignOpen(3)).toBe(false);
+    expect(isCraftSignOpen(6)).toBe(false);
+    expect(canSaveCraftLegion(2)).toBe(true);
+    expect(canSaveCraftLegion(3)).toBe(true);
+    expect(canSaveCraftLegion(8)).toBe(true);
+    expect(canSaveCraftLegion(9)).toBe(true);
+    expect(canSaveCraftLegion(6)).toBe(false);
+
+    const state = Wp13CraftStateResponseSchema.parse({
+      times: [],
+      bets: [],
+      supportBonuses: [],
+      shopItemCount: 0,
+      craftGeneralCount: 0,
+      signups: [
+        {
+          matchType: 1,
+          battleScore: 12000,
+          battleInitiative: 320,
+          generalCount: 1,
+          signedAt: 1000,
+          legionAt: 1000,
+          formation: [{ slot: 0, heroId: 'hero-1' }],
+        },
+      ],
+    });
+    const signup = Wp13CraftSignupResponseSchema.parse({
+      operate: 'OK',
+      signed: true,
+      seasonKey: '2026-W52',
+      signup: state.signups![0],
+      state,
+    });
+    expect(signup.signup.generalCount).toBe(1);
+    const saved = Wp13CraftLegionSaveResponseSchema.parse({
+      operate: 'OK',
+      saved: true,
+      seasonKey: '2026-W52',
+      signup: state.signups![0],
+      state,
+    });
+    expect(saved.signup.battleScore).toBe(12000);
   });
 });

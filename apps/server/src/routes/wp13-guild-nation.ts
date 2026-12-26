@@ -12,6 +12,8 @@ import {
   Wp13BrawlClaimRequestSchema,
   Wp13BrawlFightRequestSchema,
   Wp13CreateGuildRequestSchema,
+  Wp13CraftLegionSaveRequestSchema,
+  Wp13CraftSignupRequestSchema,
   Wp13CraftSupportRequestSchema,
   Wp13DonateGuildRequestSchema,
   Wp13JoinGuildRequestSchema,
@@ -78,7 +80,9 @@ import {
   refreshPointRace,
   reviveAssaultHero,
   resolveGuildApplication,
+  saveCraftLegion,
   settleNationCity,
+  signCraft,
   signTeamfight,
   supportCraftPlayer,
   transferGuildLeader,
@@ -383,6 +387,16 @@ export const wp13GuildNationRoutes: FastifyPluginAsync = async (app) => {
     const auth = getAuth(request);
     const body = parseInput(Wp13CraftSupportRequestSchema, request.body);
     return supportCraftPlayer(ctx, auth.playerId, body);
+  });
+  app.post('/wp13/craft/sign', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13CraftSignupRequestSchema, request.body);
+    return signCraft(ctx, auth.playerId, body);
+  });
+  app.post('/wp13/craft/legion', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13CraftLegionSaveRequestSchema, request.body);
+    return saveCraftLegion(ctx, auth.playerId, body);
   });
 
   /* ------------------------------ 神将榜 --------------------------------- */

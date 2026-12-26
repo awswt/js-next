@@ -1018,6 +1018,20 @@ export function arenaRankingEntryProjection(rows: readonly Row[]): Array<{
 
 export const WP13_CRAFT_SUPPORT_MATCH_TYPES = [1, 3, 4] as const;
 export type Wp13CraftSupportMatchType = (typeof WP13_CRAFT_SUPPORT_MATCH_TYPES)[number];
+export function isCraftSupportMatchType(value: number): value is Wp13CraftSupportMatchType {
+  return value === 1 || value === 3 || value === 4;
+}
+export const WP13_CRAFT_SIGN_MIN_LEVEL = 40;
+export const WP13_CRAFT_SIGN_OPEN_STATUSES: readonly number[] = Object.freeze([2, 8]);
+export const WP13_CRAFT_LEGION_SAVE_STATUSES: readonly number[] = Object.freeze([2, 3, 8, 9]);
+
+export function isCraftSignOpen(status: number): boolean {
+  return WP13_CRAFT_SIGN_OPEN_STATUSES.includes(status);
+}
+
+export function canSaveCraftLegion(status: number): boolean {
+  return WP13_CRAFT_LEGION_SAVE_STATUSES.includes(status);
+}
 
 export interface CraftSupportBonusLike {
   id: number;

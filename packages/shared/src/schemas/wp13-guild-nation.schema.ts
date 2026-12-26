@@ -1096,6 +1096,28 @@ export const Wp13CraftStateResponseSchema = z.object({
         .strict(),
     )
     .optional(),
+  signups: z
+    .array(
+      z
+        .object({
+          matchType: z.union([z.literal(1), z.literal(3), z.literal(4)]),
+          battleScore: NonNegInt,
+          battleInitiative: NonNegInt,
+          generalCount: NonNegInt,
+          signedAt: TimestampSchema,
+          legionAt: TimestampSchema.nullable(),
+          formation: z.array(
+            z
+              .object({
+                slot: z.number().int().min(0).max(8),
+                heroId: Id,
+              })
+              .strict(),
+          ),
+        })
+        .strict(),
+    )
+    .optional(),
 });
 export type Wp13CraftStateResponse = z.infer<typeof Wp13CraftStateResponseSchema>;
 
@@ -1133,6 +1155,65 @@ export const Wp13CraftSupportResponseSchema = z
   })
   .strict();
 export type Wp13CraftSupportResponse = z.infer<typeof Wp13CraftSupportResponseSchema>;
+
+const CraftMatchTypeSchema = z.union([z.literal(1), z.literal(3), z.literal(4)]);
+
+export const Wp13CraftSignupRequestSchema = z
+  .object({
+    matchType: CraftMatchTypeSchema,
+    requestId: z.string().min(1).max(120).optional(),
+  })
+  .strict();
+export type Wp13CraftSignupRequest = z.infer<typeof Wp13CraftSignupRequestSchema>;
+
+export const Wp13CraftSignupRecordSchema = z
+  .object({
+    matchType: CraftMatchTypeSchema,
+    battleScore: NonNegInt,
+    battleInitiative: NonNegInt,
+    generalCount: NonNegInt,
+    signedAt: TimestampSchema,
+    legionAt: TimestampSchema.nullable(),
+    formation: z.array(
+      z
+        .object({
+          slot: z.number().int().min(0).max(8),
+          heroId: Id,
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type Wp13CraftSignupRecord = z.infer<typeof Wp13CraftSignupRecordSchema>;
+
+export const Wp13CraftSignupResponseSchema = z
+  .object({
+    operate: z.literal('OK'),
+    signed: z.literal(true),
+    seasonKey: z.string().min(1),
+    signup: Wp13CraftSignupRecordSchema,
+    state: Wp13CraftStateResponseSchema,
+  })
+  .strict();
+export type Wp13CraftSignupResponse = z.infer<typeof Wp13CraftSignupResponseSchema>;
+
+export const Wp13CraftLegionSaveRequestSchema = z
+  .object({
+    matchType: CraftMatchTypeSchema,
+  })
+  .strict();
+export type Wp13CraftLegionSaveRequest = z.infer<typeof Wp13CraftLegionSaveRequestSchema>;
+
+export const Wp13CraftLegionSaveResponseSchema = z
+  .object({
+    operate: z.literal('OK'),
+    saved: z.literal(true),
+    seasonKey: z.string().min(1),
+    signup: Wp13CraftSignupRecordSchema,
+    state: Wp13CraftStateResponseSchema,
+  })
+  .strict();
+export type Wp13CraftLegionSaveResponse = z.infer<typeof Wp13CraftLegionSaveResponseSchema>;
 
 /* --------------------------- 神将榜 / 封神榜投影 ------------------------- */
 

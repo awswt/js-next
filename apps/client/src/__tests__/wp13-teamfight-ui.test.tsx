@@ -184,6 +184,51 @@ describe('WP13 团战 UI', () => {
     expect(html).toContain('+4.0% · 2 次助威');
   });
 
+  it('争霸赛展示报名阶段、战力快照与保存阵容入口', () => {
+    const html = renderToStaticMarkup(
+      <Wp13CrossServerSection
+        initialTeamfight={teamfightState()}
+        initialCraft={{
+          ...craft,
+          seasonKey: '2026-W52',
+          contexts: [
+            {
+              matchType: 1,
+              status: 3,
+              turn: 0,
+              round: 0,
+              craftType: null,
+              bonusId: null,
+              bonus: 0,
+              diamondBonus: 0,
+              bonusRate: 0,
+              canSupport: false,
+            },
+          ],
+          signups: [
+            {
+              matchType: 1,
+              battleScore: 123456,
+              battleInitiative: 320,
+              generalCount: 1,
+              signedAt: 1_796_000_000_000,
+              legionAt: 1_796_000_100_000,
+              formation: [{ slot: 0, heroId: 'hero-1' }],
+            },
+          ],
+        }}
+      />,
+    );
+    expect(html).toContain('争霸赛报名与阵容（40 级开放报名）');
+    expect(html).toContain('跨服争霸');
+    expect(html).toContain('已报名');
+    expect(html).toContain('战力');
+    expect(html).toContain('先手');
+    expect(html).toContain('1 将');
+    expect(html).toContain('保存阵容');
+    expect(html).toContain('世界争霸 · 未报名 · 当前未开放报名');
+  });
+
   it('已报名时按驻地与邻接展示行军、攻城入口和荣誉商店', () => {
     const html = renderToStaticMarkup(
       <Wp13CrossServerSection

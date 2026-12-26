@@ -33,6 +33,20 @@ function statements(dialect: DatabaseHandle['dialect']): string[] {
     )`,
     `CREATE INDEX IF NOT EXISTS idx_wp13_craft_support_target
       ON p9_wp13_craft_supports (season_key, match_type, target_player_id)`,
+    `CREATE TABLE IF NOT EXISTS p9_wp13_craft_signups (
+      season_key TEXT NOT NULL,
+      match_type INTEGER NOT NULL,
+      player_id TEXT NOT NULL,
+      battle_score INTEGER NOT NULL DEFAULT 0,
+      battle_initiative INTEGER NOT NULL DEFAULT 0,
+      general_count INTEGER NOT NULL DEFAULT 0,
+      formation_json TEXT NOT NULL DEFAULT '[]',
+      request_id TEXT,
+      signed_at ${big} NOT NULL,
+      legion_at ${big},
+      updated_at ${big} NOT NULL,
+      PRIMARY KEY (season_key, match_type, player_id)
+    )`,
   ];
 }
 

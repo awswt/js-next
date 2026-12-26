@@ -15,6 +15,8 @@ import {
   Wp13BrawlStateResponseSchema,
   Wp13CatalogSchema,
   Wp13ClaimRewardResponseSchema,
+  Wp13CraftLegionSaveResponseSchema,
+  Wp13CraftSignupResponseSchema,
   Wp13CraftSupportResponseSchema,
   Wp13CraftStateResponseSchema,
   Wp13DonateGuildResponseSchema,
@@ -47,6 +49,7 @@ import {
   Wp13UpgradeTechResponseSchema,
   type Wp13AssaultBattleRequest,
   type Wp13CreateGuildRequest,
+  type Wp13CraftSignupRequest,
   type Wp13CraftSupportRequest,
   type Wp13DonateGuildRequest,
   type Wp13NationBattleRequest,
@@ -322,6 +325,18 @@ export const wp13Api = {
     }),
   craftState: () =>
     apiRequest('/wp13/craft/state', { schema: Wp13CraftStateResponseSchema }),
+  craftSign: (matchType: Wp13CraftSignupRequest['matchType'], requestId?: string) =>
+    apiRequest('/wp13/craft/sign', {
+      method: 'POST',
+      body: requestId ? { matchType, requestId } : { matchType },
+      schema: Wp13CraftSignupResponseSchema,
+    }),
+  craftSaveLegion: (matchType: Wp13CraftSignupRequest['matchType']) =>
+    apiRequest('/wp13/craft/legion', {
+      method: 'POST',
+      body: { matchType },
+      schema: Wp13CraftLegionSaveResponseSchema,
+    }),
   craftSupport: (body: Wp13CraftSupportRequest) =>
     apiRequest('/wp13/craft/support', {
       method: 'POST',

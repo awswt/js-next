@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
+  WP13_CRAFT_SIGN_MIN_LEVEL,
+  canSaveCraftLegion,
+  isCraftSignOpen,
+} from '@js/shared';
+import {
   Award,
   Clock,
   Crosshair,
@@ -274,6 +279,28 @@ export function Wp13CrossServerSection({
       });
     });
 
+  const signCraft = (matchType: Wp13CraftSupportMatchType) =>
+    run(`craft-sign:${matchType}`, async () => {
+      const response = await wp13Api.craftSign(matchType, makeRequestId('craft-sign'));
+      setCraft(response.state);
+      useUiStore.getState().pushToast({
+        tone: 'success',
+        title: '争霸赛报名成功',
+        message: `战力 ${formatNumber(response.signup.battleScore)} · 先手 ${formatNumber(response.signup.battleInitiative)} · ${response.signup.generalCount} 名武将`,
+      });
+    });
+
+  const saveCraftLegion = (matchType: Wp13CraftSupportMatchType) =>
+    run(`craft-legion:${matchType}`, async () => {
+      const response = await wp13Api.craftSaveLegion(matchType);
+      setCraft(response.state);
+      useUiStore.getState().pushToast({
+        tone: 'success',
+        title: '争霸赛阵容已保存',
+        message: `战力 ${formatNumber(response.signup.battleScore)} · 先手 ${formatNumber(response.signup.battleInitiative)} · ${response.signup.generalCount} 名武将`,
+      });
+    });
+
   const currentStatus = statusSummary(teamfight, now);
   const profile = teamfight.profile;
 
@@ -459,6 +486,60 @@ export function Wp13CrossServerSection({
                 </span>
               </div>
             ))}
+            <div className={`${WP13_SUBCARD} space-y-2`}>
+              <div className="text-[12px] font-semibold text-gold-100">
+                争霸赛报名与阵容（{WP13_CRAFT_SIGN_MIN_LEVEL} 级开放报名）
+              </div>
+              {([1, 3, 4] as const).map((matchType) => {
+                const context = craft.contexts?.find((entry) => entry.matchType === matchType);
+                const signup = craft.signups?.find((entry) => entry.matchType === matchType);
+                const status = context?.status ?? 0;
+                const signOpen = isCraftSignOpen(status);
+                const saveOpen = canSaveCraftLegion(status);
+                const label =
+                  matchType === 1 ? '跨服争霸' : matchType === 3 ? '世界争霸' : '争霸战术赛';
+                return (
+                  <div
+                    key={matchType}
+                    className="flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-mist-100">
+                        {label} ·{' '}
+                        {signup
+                          ? `已报名 · 战力 ${formatNumber(signup.battleScore)} · 先手 ${formatNumber(signup.battleInitiative)} · ${signup.generalCount} 将`
+                          : `未报名 · ${signOpen ? '当前可报名' : '当前未开放报名'}`}
+                      </div>
+                      {signup ? (
+                        <div className="text-mist-400">
+                          阵容保存{' '}
+                          {signup.legionAt !== null ? formatDateTime(signup.legionAt) : '未保存'}
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="flex gap-1.5">
+                      <SealButton
+                        variant="primary"
+                        className="min-h-[32px] px-3 text-[11px]"
+                        loading={busy === `craft-sign:${matchType}`}
+                        disabled={busy !== null || !signOpen || Boolean(signup)}
+                        onClick={() => void signCraft(matchType)}
+                      >
+                        {signup ? '已报名' : '报名'}
+                      </SealButton>
+                      <SealButton
+                        className="min-h-[32px] px-3 text-[11px]"
+                        loading={busy === `craft-legion:${matchType}`}
+                        disabled={busy !== null || !saveOpen || !signup}
+                        onClick={() => void saveCraftLegion(matchType)}
+                      >
+                        保存阵容
+                      </SealButton>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
             {craft.contexts && craft.contexts.length > 0 ? (
               <div className={`${WP13_SUBCARD} grid gap-2 sm:grid-cols-[minmax(0,1fr)_130px_auto]`}>
                 <input
@@ -538,7 +619,7 @@ export function Wp13CrossServerSection({
             ))}
           </div>
           <p className="mt-2 text-[11px] text-mist-400">
-            团战已接通报名、行军、攻城、占领、采矿、锻造与荣誉商店；争霸赛已接通按回合的助威写入与榜单；竞猜窗口、演武商店仍为配置投影。
+            团战已接通报名、行军、攻城、占领、采矿、锻造与荣誉商店；争霸赛已接通报名、阵容快照与按回合助威；竞猜窗口、演武商店仍为配置投影。
           </p>
         </section>
       </div>

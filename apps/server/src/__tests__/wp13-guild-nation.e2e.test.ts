@@ -19,6 +19,8 @@ import {
   Wp13BrawlFightResponseSchema,
   Wp13BrawlStateResponseSchema,
   Wp13ClaimRewardResponseSchema,
+  Wp13CraftLegionSaveResponseSchema,
+  Wp13CraftSignupResponseSchema,
   Wp13CraftSupportResponseSchema,
   Wp13CraftStateResponseSchema,
   Wp13DonateGuildResponseSchema,
@@ -1525,5 +1527,120 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
       args: [supporter.playerId],
     });
     expect(Number((diamondRows.rows[0] as { count?: number } | undefined)?.count ?? 0)).toBe(0);
+  });
+
+  it('争霸赛报名校验等级与原版阶段，保存阵容刷新战力快照', async () => {
+    const underLevel = await createGuest(39);
+    const lowLevel = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/craft/sign',
+      headers: underLevel.headers,
+      payload: { matchType: 1, requestId: 'craft-sign-low' },
+    });
+    expect(lowLevel.statusCode).toBe(400);
+    expect(lowLevel.body).toContain('40');
+
+    const player = await createGuest(40);
+    const unsignedSave = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/craft/legion',
+      headers: player.headers,
+      payload: { matchType: 1 },
+    });
+    expect(unsignedSave.statusCode).toBe(400);
+
+    const initial = parse(
+      Wp13CraftStateResponseSchema,
+      await app.inject({
+        method: 'GET',
+        url: '/api/v1/wp13/craft/state',
+        headers: player.headers,
+      }),
+    );
+    const seasonKey = initial.seasonKey!;
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_craft_contexts SET status = 6, turn = 0, round = 0
+            WHERE season_key = ? AND match_type = 1`,
+      args: [seasonKey],
+    });
+    const closedSign = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/craft/sign',
+      headers: player.headers,
+      payload: { matchType: 1, requestId: 'craft-sign-closed' },
+    });
+    expect(closedSign.statusCode).toBe(400);
+
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_craft_contexts SET status = 2, turn = 0, round = 0
+            WHERE season_key = ? AND match_type = 1`,
+      args: [seasonKey],
+    });
+    const signed = parse(
+      Wp13CraftSignupResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/craft/sign',
+        headers: player.headers,
+        payload: { matchType: 1, requestId: 'craft-sign-1' },
+      }),
+    );
+    expect(signed).toMatchObject({ operate: 'OK', signed: true, seasonKey });
+    expect(signed.signup.matchType).toBe(1);
+    expect(signed.signup.generalCount).toBeGreaterThanOrEqual(1);
+    expect(signed.signup.formation).toHaveLength(signed.signup.generalCount);
+    expect(signed.signup.battleScore).toBeGreaterThan(0);
+    expect(signed.signup.battleInitiative).toBeGreaterThan(0);
+    expect(signed.signup.signedAt).toBeGreaterThan(0);
+    expect(signed.signup.legionAt).not.toBeNull();
+    expect(signed.state.signups?.find((entry) => entry.matchType === 1)).toEqual(signed.signup);
+
+    const replayed = parse(
+      Wp13CraftSignupResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/craft/sign',
+        headers: player.headers,
+        payload: { matchType: 1, requestId: 'craft-sign-1' },
+      }),
+    );
+    expect(replayed.signup).toEqual(signed.signup);
+    const duplicate = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/craft/sign',
+      headers: player.headers,
+      payload: { matchType: 1, requestId: 'craft-sign-other' },
+    });
+    expect(duplicate.statusCode).toBe(409);
+    expect(replayed.state.signups).toHaveLength(1);
+
+    const keepHero = signed.signup.formation[0]!.heroId;
+    await app.context.db.client.execute({
+      sql: `UPDATE player_formations
+            SET slot0 = ?, slot1 = NULL, slot2 = NULL, slot3 = NULL, slot4 = NULL,
+                slot5 = NULL, slot6 = NULL, slot7 = NULL, slot8 = NULL
+            WHERE player_id = ?`,
+      args: [keepHero, player.playerId],
+    });
+    const saved = parse(
+      Wp13CraftLegionSaveResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/craft/legion',
+        headers: player.headers,
+        payload: { matchType: 1 },
+      }),
+    );
+    expect(saved).toMatchObject({ operate: 'OK', saved: true, seasonKey });
+    expect(saved.signup.generalCount).toBe(1);
+    expect(saved.signup.formation).toEqual([{ slot: 0, heroId: keepHero }]);
+    expect(saved.signup.battleInitiative).toBeLessThanOrEqual(signed.signup.battleInitiative);
+    expect(saved.state.signups?.find((entry) => entry.matchType === 1)).toEqual(saved.signup);
+    const rowCount = await app.context.db.client.execute({
+      sql: `SELECT COUNT(*) AS count FROM p9_wp13_craft_signups
+            WHERE season_key = ? AND match_type = 1 AND player_id = ?`,
+      args: [seasonKey, player.playerId],
+    });
+    expect(Number((rowCount.rows[0] as { count?: number } | undefined)?.count ?? 0)).toBe(1);
   });
 });

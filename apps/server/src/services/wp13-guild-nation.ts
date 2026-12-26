@@ -26,6 +26,7 @@ import {
   WP13_ASSAULT_STAMINA_START,
   WP13_ASSAULT_STRONGHOLDS_PER_LAYER,
   WP13_BRAWL_ROUNDS,
+  WP13_CRAFT_SIGN_MIN_LEVEL,
   WP13_CRAFT_SUPPORT_MATCH_TYPES,
   WP13_GUILD_DONATION_DAILY_LIMIT,
   WP13_POINTRACE_DAILY_FIGHTS,
@@ -63,6 +64,7 @@ import {
   brawlWinRewards,
   buildNationAdjacency,
   craftSupportCraftType,
+  isCraftSupportMatchType,
   guildCanManageMember,
   guildContributionForDonation,
   guildExpForDonation,
@@ -116,6 +118,8 @@ import {
   type Wp13AssaultPurchaseRequest,
   type Wp13AssaultRefreshResponse,
   type Wp13AssaultReviveRequest,
+  canSaveCraftLegion,
+  isCraftSignOpen,
   type Wp13AssaultReviveResponse,
   type Wp13AssaultStateResponse,
   type Wp13BrawlClaimResponse,
@@ -125,6 +129,11 @@ import {
   type Wp13Catalog,
   type Wp13ClaimRewardResponse,
   type Wp13CreateGuildRequest,
+  type Wp13CraftLegionSaveRequest,
+  type Wp13CraftLegionSaveResponse,
+  type Wp13CraftSignupRecord,
+  type Wp13CraftSignupRequest,
+  type Wp13CraftSignupResponse,
   type Wp13CraftSupportMatchType,
   type Wp13CraftSupportRecord,
   type Wp13CraftSupportRequest,
@@ -5589,10 +5598,6 @@ export async function buyTeamfightShopItem(
   });
 }
 
-function isCraftSupportMatchType(value: number): value is Wp13CraftSupportMatchType {
-  return (WP13_CRAFT_SUPPORT_MATCH_TYPES as readonly number[]).includes(value);
-}
-
 function craftSupportBonusRows(catalog: Wp13Catalog): Array<{
   id: number;
   type: number;
@@ -5631,6 +5636,184 @@ async function ensureCraftSeasonTx(
   }
 }
 
+async function craftContextRowTx(
+  tx: DbExecutor,
+  seasonKey: string,
+  matchType: Wp13CraftSupportMatchType,
+): Promise<Row> {
+  const rows = await dbQuery(
+    tx,
+    `SELECT status, turn, round, idcraft
+     FROM p9_wp13_craft_contexts
+     WHERE season_key = ? AND match_type = ?`,
+    [seasonKey, matchType],
+  );
+  const row = rows[0];
+  if (!row) throw appError('INTERNAL_ERROR', '争霸赛赛程状态未初始化');
+  return row;
+}
+
+export async function signCraft(
+  ctx: AppContext,
+  playerId: string,
+  input: Wp13CraftSignupRequest,
+): Promise<Wp13CraftSignupResponse> {
+  await ensureCraftRuntimeSchema(ctx.db);
+  const catalog = await loadWp13Catalog(ctx);
+  const now = ctx.now();
+  const seasonKey = teamfightSeasonKey(now);
+  const matchType: Wp13CraftSupportMatchType = input.matchType;
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    await settle(repos, ctx.tables, playerId, now);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    if (player.level < WP13_CRAFT_SIGN_MIN_LEVEL) {
+      throw appError(
+        'PREREQUISITE_NOT_MET',
+        `争霸赛报名需达到 ${WP13_CRAFT_SIGN_MIN_LEVEL} 级`,
+      );
+    }
+    await ensureCraftSeasonTx(tx, seasonKey, now);
+    const context = await craftContextRowTx(tx, seasonKey, matchType);
+    const status = Math.max(1, Math.floor(num(context, 'status', 6)));
+    if (!isCraftSignOpen(status)) {
+      throw appError('PREREQUISITE_NOT_MET', '当前争霸赛阶段暂未开放报名');
+    }
+    const existingRows = await dbQuery(
+      tx,
+      `SELECT season_key, match_type, player_id, battle_score, battle_initiative,
+              general_count, formation_json, request_id, signed_at, legion_at, updated_at
+       FROM p9_wp13_craft_signups
+       WHERE season_key = ? AND match_type = ? AND player_id = ?`,
+      [seasonKey, matchType, playerId],
+    );
+    const existing = existingRows[0];
+    if (existing) {
+      const priorRequestId = existing['request_id'];
+      if (
+        input.requestId &&
+        typeof priorRequestId === 'string' &&
+        priorRequestId === input.requestId
+      ) {
+        const state = await buildCraftStateTx(tx, ctx, catalog, playerId, now);
+        return {
+          operate: 'OK',
+          signed: true,
+          seasonKey,
+          signup: craftSignupRecordView(existing),
+          state,
+        };
+      }
+      throw appError('CONFLICT', '本季该争霸赛已报名');
+    }
+    const snapshot = await craftLegionSnapshot(repos, ctx.tables, playerId);
+    try {
+      await dbQuery(
+        tx,
+        `INSERT INTO p9_wp13_craft_signups
+          (season_key, match_type, player_id, battle_score, battle_initiative,
+           general_count, formation_json, request_id, signed_at, legion_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          seasonKey,
+          matchType,
+          playerId,
+          snapshot.battleScore,
+          snapshot.battleInitiative,
+          snapshot.generalCount,
+          snapshot.formationJson,
+          input.requestId ?? null,
+          now,
+          now,
+          now,
+        ],
+      );
+    } catch (error) {
+      if (isUniqueViolation(error)) throw appError('CONFLICT', '本季该争霸赛已报名');
+      throw error;
+    }
+    const inserted = (await craftSignupRowsTx(tx, seasonKey, playerId)).find(
+      (row) => Math.floor(num(row, 'match_type')) === matchType,
+    );
+    if (!inserted) throw appError('INTERNAL_ERROR', '争霸赛报名记录写入失败');
+    const state = await buildCraftStateTx(tx, ctx, catalog, playerId, now);
+    return {
+      operate: 'OK',
+      signed: true,
+      seasonKey,
+      signup: craftSignupRecordView(inserted),
+      state,
+    };
+  });
+}
+
+export async function saveCraftLegion(
+  ctx: AppContext,
+  playerId: string,
+  input: Wp13CraftLegionSaveRequest,
+): Promise<Wp13CraftLegionSaveResponse> {
+  await ensureCraftRuntimeSchema(ctx.db);
+  const catalog = await loadWp13Catalog(ctx);
+  const now = ctx.now();
+  const seasonKey = teamfightSeasonKey(now);
+  const matchType: Wp13CraftSupportMatchType = input.matchType;
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    await settle(repos, ctx.tables, playerId, now);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    await ensureCraftSeasonTx(tx, seasonKey, now);
+    const context = await craftContextRowTx(tx, seasonKey, matchType);
+    const status = Math.max(1, Math.floor(num(context, 'status', 6)));
+    if (!canSaveCraftLegion(status)) {
+      throw appError('PREREQUISITE_NOT_MET', '当前争霸赛阶段无法保存阵容');
+    }
+    const existingRows = await dbQuery(
+      tx,
+      `SELECT season_key, match_type, player_id, battle_score, battle_initiative,
+              general_count, formation_json, request_id, signed_at, legion_at, updated_at
+       FROM p9_wp13_craft_signups
+       WHERE season_key = ? AND match_type = ? AND player_id = ?`,
+      [seasonKey, matchType, playerId],
+    );
+    if (!existingRows[0]) {
+      throw appError('PREREQUISITE_NOT_MET', '请先报名本季争霸赛');
+    }
+    const snapshot = await craftLegionSnapshot(repos, ctx.tables, playerId);
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_craft_signups
+       SET battle_score = ?, battle_initiative = ?, general_count = ?,
+           formation_json = ?, legion_at = ?, updated_at = ?
+       WHERE season_key = ? AND match_type = ? AND player_id = ?`,
+      [
+        snapshot.battleScore,
+        snapshot.battleInitiative,
+        snapshot.generalCount,
+        snapshot.formationJson,
+        now,
+        now,
+        seasonKey,
+        matchType,
+        playerId,
+      ],
+    );
+    const updated = (await craftSignupRowsTx(tx, seasonKey, playerId)).find(
+      (row) => Math.floor(num(row, 'match_type')) === matchType,
+    );
+    if (!updated) throw appError('INTERNAL_ERROR', '争霸赛阵容保存失败');
+    const state = await buildCraftStateTx(tx, ctx, catalog, playerId, now);
+    return {
+      operate: 'OK',
+      saved: true,
+      seasonKey,
+      signup: craftSignupRecordView(updated),
+      state,
+    };
+  });
+}
+
 function craftSupportRecordView(row: Row): Wp13CraftSupportRecord {
   const matchType = Math.floor(num(row, 'match_type', 1));
   if (!isCraftSupportMatchType(matchType)) {
@@ -5649,6 +5832,102 @@ function craftSupportRecordView(row: Row): Wp13CraftSupportRecord {
     diamondBonus: Math.max(0, Math.floor(num(row, 'diamond_bonus'))),
     bonusRate: moneyBonus / 10_000,
     supportedAt: Math.max(0, Math.floor(num(row, 'created_at'))),
+  };
+}
+
+function parseCraftFormation(raw: unknown): Array<{ slot: number; heroId: string }> {
+  let parsed: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = [];
+    }
+  }
+  if (!Array.isArray(parsed)) return [];
+  return parsed
+    .flatMap((entry) => {
+      if (!entry || typeof entry !== 'object') return [];
+      const slot = Number((entry as { slot?: unknown }).slot);
+      const heroId = (entry as { heroId?: unknown }).heroId;
+      if (!Number.isInteger(slot) || slot < 0 || slot > 8 || typeof heroId !== 'string' || !heroId) {
+        return [];
+      }
+      return [{ slot, heroId }];
+    })
+    .sort((a, b) => a.slot - b.slot || a.heroId.localeCompare(b.heroId));
+}
+
+function craftSignupRecordView(row: Row): Wp13CraftSignupRecord {
+  const matchType = Math.floor(num(row, 'match_type', 1));
+  if (!isCraftSupportMatchType(matchType)) {
+    throw appError('INTERNAL_ERROR', '争霸赛报名记录包含未知模式');
+  }
+  const legionRaw = row['legion_at'];
+  return {
+    matchType,
+    battleScore: Math.max(0, Math.floor(num(row, 'battle_score'))),
+    battleInitiative: Math.max(0, Math.floor(num(row, 'battle_initiative'))),
+    generalCount: Math.max(0, Math.floor(num(row, 'general_count'))),
+    signedAt: Math.max(0, Math.floor(num(row, 'signed_at'))),
+    legionAt:
+      legionRaw === null || legionRaw === undefined
+        ? null
+        : Math.max(0, Math.floor(num(row, 'legion_at'))),
+    formation: parseCraftFormation(row['formation_json'] ?? []),
+  };
+}
+
+async function craftSignupRowsTx(
+  tx: DbExecutor,
+  seasonKey: string,
+  playerId?: string,
+): Promise<Row[]> {
+  if (playerId) {
+    return dbQuery(
+      tx,
+      `SELECT season_key, match_type, player_id, battle_score, battle_initiative,
+              general_count, formation_json, request_id, signed_at, legion_at, updated_at
+       FROM p9_wp13_craft_signups
+       WHERE season_key = ? AND player_id = ?
+       ORDER BY match_type`,
+      [seasonKey, playerId],
+    );
+  }
+  return dbQuery(
+    tx,
+    `SELECT season_key, match_type, player_id, battle_score, battle_initiative,
+            general_count, formation_json, request_id, signed_at, legion_at, updated_at
+     FROM p9_wp13_craft_signups
+     WHERE season_key = ?
+     ORDER BY match_type, battle_score DESC, player_id`,
+    [seasonKey],
+  );
+}
+
+async function craftLegionSnapshot(
+  repos: Repositories,
+  tables: AppContext['tables'],
+  playerId: string,
+): Promise<{
+  battleScore: number;
+  battleInitiative: number;
+  generalCount: number;
+  formationJson: string;
+}> {
+  const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
+  const battleContext = await loadPlayerBattleContext(repos, tables, playerId, techSpirit);
+  const formation = battleContext.units
+    .map((unit) => ({ slot: unit.slot, heroId: unit.id }))
+    .sort((a, b) => a.slot - b.slot || a.heroId.localeCompare(b.heroId));
+  return {
+    battleScore: Math.max(0, Math.floor(battleContext.roster.combatPower)),
+    battleInitiative: Math.max(
+      0,
+      Math.floor(battleContext.units.reduce((total, unit) => total + unit.speed, 0)),
+    ),
+    generalCount: formation.length,
+    formationJson: JSON.stringify(formation),
   };
 }
 
@@ -5678,6 +5957,7 @@ async function buildCraftStateTx(
      ORDER BY created_at DESC, id DESC`,
     [seasonKey],
   );
+  const signupRows = await craftSignupRowsTx(tx, seasonKey, playerId ?? undefined);
   const repos = createRepositories(tx);
   const player = playerId ? await repos.players.findById(playerId) : null;
   const playerLevel = Math.max(1, player?.level ?? 1);
@@ -5782,6 +6062,7 @@ async function buildCraftStateTx(
     contexts,
     mySupports,
     supportRank,
+    signups: playerId ? signupRows.map(craftSignupRecordView) : [],
   };
 }
 
