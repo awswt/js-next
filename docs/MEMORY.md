@@ -14,10 +14,10 @@
 - **全线回归 TS 单体 + 双栈数据库**（`ADR-20261224-01`、`ADR-20261226-02`）：已终止 Java 后端迁移并清理 `js-next-server`；服务端统一 Fastify 5 + Drizzle ORM，主开发/联机标准化 PostgreSQL 16 + Redis 7，同时保持 SQLite 双端迁移同步。
 - **商业化与运营后台解耦**（`ADR-20261226-03`、`ADR-20261226-04`）：法币支付通道默认 `PAYMENT_CHANNELS_ENABLED=false`（fail-closed）；旧单页 `vip-console.html` 已在 `4997204` 退役，由独立 `apps/admin` 承接，旧竖屏原型已归档至 `archive/player-mall-prototype/`。
 - **UI 双轨视觉定案**（`8fca234` 已合入 `main`）：玩家端全面采用「象牙宣纸 × 琉璃星穹」亮底卷轴 + 2.5D 视差舞台（`WanbaoMallPanel` / `FestivalHubPanel`），严格通过 WebView 110 CSS 兼容门禁与零表格/零黑话门禁。
-- **美术资源底座升级重构**（`ADR-20261226-05`）：由早期 Hunyuan3D 从零建模切换为**「极致原模翻新 + Blender 5.3 保骨保动画 + ComfyUI Krea2 Turbo 2× 贴图 + `unity_meta.json` 粒子/曲线回放」**（详见 `art/UNIFIED_ART_UPGRADE_PLAN.md` v1.9.0）；画风沿用 D-06 裁决的 7.5 头身东方仙侠半厚涂（已废止旧全员性转条款）。
+- **美术资源底座升级重构**（`ADR-20261226-05`）：由早期 Hunyuan3D 从零建模切换为**「极致原模翻新 + Blender 5.3 保骨保动画 + ComfyUI Krea2 Turbo 2× 贴图 + `unity_meta.json` 粒子/曲线回放」**（详见 `art/UNIFIED_ART_UPGRADE_PLAN.md` v2.1.0，16 批次 / 1,494 项离线生产已全绿收官）；画风沿用 D-06 裁决的 7.5 头身东方仙侠半厚涂（已废止旧全员性转条款）。
 
 ## 3. 最近里程碑与当前首要任务（2026-12-26）
-- **已合入 `main`**：Phase 0–9.7（`7c641df`）、Phase 10 核心 WP23–26/WP30（`c67a6b4`）、UI 双线重构（`8fca234`）与旧后台退役归档（`4997204`）；P8.5 图标升级 259/259 完成。
-- **已完成全量玩法对照只读审计**：产出 `FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`（81 章、109 条差异 + 商城 10 项遗漏）与 `AUDIT-WAVE1~5` 报告。
-- **当前首要任务（Phase 11-A）**：先完成美术资源底座升级重构（已完成 395 将 + 10 主角 + 66 灵兽大招 + 551 战斗特效；待补非 `battle` 组特效、`batch_06` 96 套 GLB 烘焙、28 张 UI 双轨资产同步并接入客户端验收）。
-- **后续任务（Phase 11-B）**：美术底座收官后，严格按 `FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md` 第零章排期分波推进核心战斗、发奖底座、养成闭环、音频场景、商城缺口与 `v1.0.0-ts` 发版。
+- **已合入 `main`**：Phase 0–9.7（`7c641df`）、Phase 10 核心 WP23–26/WP30（`c67a6b4`）、UI 双线重构（`8fca234` / `4997204`）、美术升级 v2.1.0 与 Wave A0 基线提交（`ceff2e6` / `5282543` / `43b7c1d` / `de0d6fa`）。
+- **已完成全量玩法对照只读审计**：产出 `FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`（81 章、109 条差异 + 商城 10 项遗漏，第零章已于 2026-12-26 按零返工依赖重排）与 `AUDIT-WAVE1~5` 报告。
+- **当前进度（Phase 11-A 解耦视听接入）**：Wave A1（`feat/art-integration-wave-a1` 提交 `c908c06` + `2c23141` + P2 收口 `d95f0ad`）已通过独立审计（0 P0 / 0 P1）且 3 项 P2 已全部修复，合入 `main`；当前由新 DSH 会话在分支 `feat/art-wave-a2-vfx-sfx` 推进 **Wave A2（Ch.80 技能级 VFX 目录接线 + Ch.79 原版 88 战斗 SFX 接线 + 3D 资产压缩/按需加载规范）**，真机拖拽防误触复核并入 Wave A2 APK 回归。
+- **后续任务（Phase 11-B 零返工玩法修复路线）**：Wave A2 完成后转入 `FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md` 第零章阶段 1–5（发奖与安全存档基建 → 战斗 4×4/灵兽回放并入原 Wave A3 3D 战场 → 双轨清理/养成地宫闭环并入原 Wave A4 36–47 骨全量武将升级 → 主城/军团国战/社交任务与 VO → 商城 10 项与 `v1.0.0-ts` 发版）。

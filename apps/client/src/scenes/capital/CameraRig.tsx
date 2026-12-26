@@ -14,11 +14,10 @@ import {
   CAMERA_MIN_DISTANCE,
   CAMERA_MIN_ELEVATION,
 } from './layout';
+import { CAMERA_DRAG_THRESHOLD, DragGestureGuard } from './drag-gesture-guard';
 
-/** 位移超过该像素数即锁定为拖拽态（同时与 R3F 的 event.delta 阈值保持一致）。 */
-export const CAMERA_DRAG_THRESHOLD = 8;
+export { CAMERA_DRAG_THRESHOLD } from './drag-gesture-guard';
 
-const CLICK_SUPPRESS_MS = 240;
 const ORBIT_SMOOTHING = 11;
 const PAN_SMOOTHING = 11;
 const ZOOM_SMOOTHING = 9;
@@ -26,12 +25,11 @@ const ORBIT_YAW_SPEED = 0.0064;
 const ORBIT_PITCH_SPEED = 0.0046;
 
 /** 模块级手势状态：拖拽进行中或刚结束的抑制窗口内为 true，供场景交互节点与气泡查询。 */
-let dragGestureActive = false;
-let suppressClickUntil = 0;
+const gestureGuard = new DragGestureGuard();
 let resetRequestCount = 0;
 
 export function isDragGestureActive(): boolean {
-  return dragGestureActive || performance.now() < suppressClickUntil;
+  return gestureGuard.isBlocking(performance.now());
 }
 
 /** 供 HUD 一键回正主城视角（零 React 重渲染）。 */
@@ -68,7 +66,9 @@ function clamp(value: number, min: number, max: number): number {
  * - 单指 / 鼠标左键拖拽：360° 水平旋转 + 平滑俯仰角调节
  * - 双指拖拽 / 鼠标右键或中键拖拽 / Shift+左键：沿当前镜头朝向在 XZ 平面平移
  * - 双指捏合 / 滚轮：缩放观察距离
- * - 位移 > 8px 锁定拖拽态，拖拽后 240ms 内抑制误点击；useFrame 指数阻尼零 setState
+ * - 位移 > 8px（或累计行程 > 8px）锁定拖拽态，拖拽后 240ms 内抑制误点击；useFrame 指数阻尼零 setState
+ * - P2#3 修复：pointermove/up 监听挂在 window 上（拖拽移出画布或在 HUD 按钮上松手也能收尾），
+ *   并在 window 捕获阶段拦截拖拽尾部的 click 事件（同时保护 3D 事件球与 HUD 奇遇快捷按钮）。
  */
 export function CameraRig() {
   const gl = useThree((state) => state.gl);
@@ -122,7 +122,6 @@ export function CameraRig() {
     const previousCursor = dom.style.cursor;
     dom.style.cursor = 'grab';
 
-    const pointers = new Map<number, PointerSample>();
     let activePointerId: number | null = null;
     let activeMode: 'orbit' | 'pan' = 'orbit';
     let startX = 0;
@@ -135,7 +134,6 @@ export function CameraRig() {
     let pinchStartTargetDistance = initialDistance;
     let lastPinchMidX = 0;
     let lastPinchMidY = 0;
-    let gestureMoved = false;
 
     const updateCursor = (): void => {
       dom.style.cursor = moved && !pinchActive ? 'grabbing' : 'grab';
@@ -190,29 +188,27 @@ export function CameraRig() {
       if (event.pointerType === 'mouse' && event.button !== 0 && event.button !== 1 && event.button !== 2) {
         return;
       }
-      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      gestureGuard.pointerDown(event.pointerId, event.clientX, event.clientY);
+      const activePoints = gestureGuard.listPositions();
       try {
         dom.setPointerCapture(event.pointerId);
       } catch {
         // 合成事件环境不支持 pointer capture 时忽略
       }
 
-      if (pointers.size === 1) {
+      if (activePoints.length === 1) {
         pinchActive = false;
-        gestureMoved = false;
         moved = false;
-        dragGestureActive = false;
         const isPanButton =
           event.pointerType === 'mouse' && (event.button === 1 || event.button === 2 || event.shiftKey);
         beginSingleDrag(event.pointerId, { x: event.clientX, y: event.clientY }, isPanButton ? 'pan' : 'orbit');
         updateCursor();
-      } else if (pointers.size === 2) {
+      } else if (activePoints.length >= 2) {
         pinchActive = true;
         moved = false;
         activePointerId = null;
-        const samples = [...pointers.values()];
-        const first = samples[0];
-        const second = samples[1];
+        const first = activePoints[0];
+        const second = activePoints[1];
         if (first && second) {
           pinchStartDistance = Math.max(1, Math.hypot(first.x - second.x, first.y - second.y));
           pinchStartTargetDistance = rig.targetDistance;
@@ -224,13 +220,13 @@ export function CameraRig() {
     };
 
     const onPointerMove = (event: PointerEvent): void => {
-      const sample = pointers.get(event.pointerId);
+      if (!gestureGuard.has(event.pointerId)) return;
+      gestureGuard.pointerMove(event.pointerId, event.clientX, event.clientY);
+      const sample = gestureGuard.getPosition(event.pointerId);
       if (!sample) return;
-      sample.x = event.clientX;
-      sample.y = event.clientY;
 
-      if (pointers.size >= 2) {
-        const samples = [...pointers.values()];
+      if (gestureGuard.size >= 2 || pinchActive) {
+        const samples = gestureGuard.listPositions();
         const first = samples[0];
         const second = samples[1];
         if (first && second) {
@@ -250,12 +246,9 @@ export function CameraRig() {
           lastPinchMidY = midY;
           if (Math.hypot(midDx, midDy) > 0.5) {
             applyPan(midDx, midDy);
-            gestureMoved = true;
-            dragGestureActive = true;
           }
           if (Math.abs(next - pinchStartTargetDistance) > 0.15) {
-            gestureMoved = true;
-            dragGestureActive = true;
+            rig.targetDistance = next;
           }
         }
         return;
@@ -267,8 +260,6 @@ export function CameraRig() {
         const movedY = event.clientY - startY;
         if (Math.hypot(movedX, movedY) <= CAMERA_DRAG_THRESHOLD) return;
         moved = true;
-        gestureMoved = true;
-        dragGestureActive = true;
         lastX = event.clientX;
         lastY = event.clientY;
         updateCursor();
@@ -285,28 +276,27 @@ export function CameraRig() {
     };
 
     const onPointerEnd = (event: PointerEvent): void => {
-      if (!pointers.has(event.pointerId)) return;
-      pointers.delete(event.pointerId);
+      if (!gestureGuard.has(event.pointerId)) return;
+      // 先从守卫移除再释放捕获，防止 releasePointerCapture 同步触发 lostpointercapture 重入
+      gestureGuard.pointerUp(event.pointerId, performance.now());
       try {
         if (dom.hasPointerCapture(event.pointerId)) dom.releasePointerCapture(event.pointerId);
       } catch {
         // 忽略释放失败
       }
 
-      if (pointers.size === 1) {
+      const remaining = gestureGuard.listPositions();
+      if (remaining.length === 1) {
+        // 多指手势中仍按住一指：继续保持抑制，直到全部手指抬起后再进入 240ms 窗口
         pinchActive = false;
         moved = false;
-        const entry = [...pointers.entries()][0];
-        if (entry) beginSingleDrag(entry[0], entry[1], 'orbit');
+        const entry = remaining[0];
+        if (entry) beginSingleDrag(entry.id, entry, 'orbit');
         updateCursor();
         return;
       }
 
-      if (pointers.size === 0) {
-        if (gestureMoved || moved) {
-          suppressClickUntil = performance.now() + CLICK_SUPPRESS_MS;
-        }
-        dragGestureActive = false;
+      if (remaining.length === 0) {
         activePointerId = null;
         pinchActive = false;
         moved = false;
@@ -326,39 +316,55 @@ export function CameraRig() {
     };
 
     const onClickCapture = (event: MouseEvent): void => {
-      if (performance.now() < suppressClickUntil) {
+      if (gestureGuard.isBlocking(performance.now())) {
         event.stopPropagation();
         event.preventDefault();
       }
     };
 
-    dom.addEventListener('pointerdown', onPointerDown);
-    dom.addEventListener('pointermove', onPointerMove);
-    dom.addEventListener('pointerup', onPointerEnd);
-    dom.addEventListener('pointercancel', onPointerEnd);
-    dom.addEventListener('lostpointercapture', onPointerEnd);
-    dom.addEventListener('wheel', onWheel, { passive: false });
-    dom.addEventListener('contextmenu', onContextMenu);
-    dom.addEventListener('click', onClickCapture, true);
-
-    return () => {
-      dom.removeEventListener('pointerdown', onPointerDown);
-      dom.removeEventListener('pointermove', onPointerMove);
-      dom.removeEventListener('pointerup', onPointerEnd);
-      dom.removeEventListener('pointercancel', onPointerEnd);
-      dom.removeEventListener('lostpointercapture', onPointerEnd);
-      dom.removeEventListener('wheel', onWheel);
-      dom.removeEventListener('contextmenu', onContextMenu);
-      dom.removeEventListener('click', onClickCapture, true);
-      for (const id of pointers.keys()) {
+    const onWindowBlur = (): void => {
+      for (const point of gestureGuard.listPositions()) {
         try {
-          if (dom.hasPointerCapture(id)) dom.releasePointerCapture(id);
+          if (dom.hasPointerCapture(point.id)) dom.releasePointerCapture(point.id);
         } catch {
           // 忽略
         }
       }
-      pointers.clear();
-      dragGestureActive = false;
+      gestureGuard.reset(performance.now(), true);
+      activePointerId = null;
+      pinchActive = false;
+      moved = false;
+      updateCursor();
+    };
+
+    dom.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerEnd);
+    window.addEventListener('pointercancel', onPointerEnd);
+    dom.addEventListener('lostpointercapture', onPointerEnd);
+    dom.addEventListener('wheel', onWheel, { passive: false });
+    dom.addEventListener('contextmenu', onContextMenu);
+    window.addEventListener('click', onClickCapture, true);
+    window.addEventListener('blur', onWindowBlur);
+
+    return () => {
+      dom.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerEnd);
+      window.removeEventListener('pointercancel', onPointerEnd);
+      dom.removeEventListener('lostpointercapture', onPointerEnd);
+      dom.removeEventListener('wheel', onWheel);
+      dom.removeEventListener('contextmenu', onContextMenu);
+      window.removeEventListener('click', onClickCapture, true);
+      window.removeEventListener('blur', onWindowBlur);
+      for (const point of gestureGuard.listPositions()) {
+        try {
+          if (dom.hasPointerCapture(point.id)) dom.releasePointerCapture(point.id);
+        } catch {
+          // 忽略
+        }
+      }
+      gestureGuard.reset(performance.now(), false);
       dom.style.cursor = previousCursor;
       dom.style.touchAction = '';
     };

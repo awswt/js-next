@@ -40,28 +40,7 @@ const FestivalHubPanel = lazy(() =>
   import('../panels/events-v2/FestivalHubPanel').then((m) => ({ default: m.FestivalHubPanel })),
 );
 import type { WanbaoMallTab } from '../panels/mall-v2/WanbaoMallPanel';
-
-function mapLegacyShopTab(tab?: string): WanbaoMallTab | 'back' {
-  switch (tab) {
-    case 'privilege':
-    case 'vip':
-      return 'privilege';
-    case 'limited':
-      return 'limited';
-    case 'market':
-    case 'diamond':
-      return 'market';
-    case 'vault':
-      return 'vault';
-    case 'exchange':
-    case 'mystery':
-      return 'exchange';
-    case 'back':
-      return 'back';
-    default:
-      return 'featured';
-  }
-}
+import { mapLegacyShopTab } from './legacy-tab-map';
 
 function mapLegacyMallTab(tab?: string): WanbaoMallTab {
   switch (tab) {

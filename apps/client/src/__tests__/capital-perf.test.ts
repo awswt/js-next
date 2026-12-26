@@ -15,6 +15,7 @@ import {
   Vector3,
 } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { BEAST_ROSTER } from '../scenes/capital/beast-roster';
 import {
   batchNormalizedHierarchy,
   buildPackedPbrGeometryFromScene,
@@ -244,12 +245,16 @@ describe('主城 3D 场景 DrawCall 与合批优化', () => {
       2 + // bamboo-clumps InstancedMesh (main + shadow)
       2; // fairyland-landmarks merged (main + shadow)
     const buildingsDraws = 19 + 1; // 6 buildings batched + BuildingRingsLayer InstancedMesh
-    const eventsDraws = 5 + 5 + 6; // TREASURE + ORE + BEAST (wolf_hd 2 meshes * 2 + ring + pillar)
+    // TREASURE(5) + ORE(5) + BEAST（原版灵兽本体+投影 = 网格数 * 2，加 ring + pillar 各 1）
+    const eventsDrawsBase = 5 + 5 + 2;
+    const baseDraws =
+      skyDraws + cloudSeaDraws + wondersDraws + islandTerrainDraws + buildingsDraws + eventsDrawsBase;
+    const beastMeshCounts = BEAST_ROSTER.map((beast) => beast.meshes);
+    const minBeastDraws = Math.min(...beastMeshCounts) * 2;
+    const maxBeastDraws = Math.max(...beastMeshCounts) * 2;
 
-    const totalSceneDraws =
-      skyDraws + cloudSeaDraws + wondersDraws + islandTerrainDraws + buildingsDraws + eventsDraws;
-
-    expect(totalSceneDraws).toBeLessThanOrEqual(80);
-    expect(totalSceneDraws).toBe(63);
+    // 最轻灵兽（单网格）：61 DrawCalls；最重灵兽（混沌双网格）：63 DrawCalls
+    expect(baseDraws + minBeastDraws).toBe(61);
+    expect(baseDraws + maxBeastDraws).toBeLessThanOrEqual(80);
   });
 });

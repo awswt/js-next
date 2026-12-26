@@ -84,6 +84,38 @@ export function loadRawCapitalGltf(relativePath: string): Promise<GLTF | null> {
   return task;
 }
 
+/**
+ * 计算模型在自身坐标系下的真实包围盒。
+ * 注意：THREE.Box3.setFromObject 对 SkinnedMesh 只取未蒙皮的绑定几何包围盒（原版灵兽该盒既偏移又偏小），
+ * 会导致蒙皮生物居中错位、贴地悬空、归一化尺寸失真；这里对蒙皮网格改用蒙皮后的顶点范围参与并集，
+ * 静态网格与 setFromObject 语义保持一致。
+ */
+function computeModelBounds(root: THREE.Object3D): THREE.Box3 {
+  root.updateMatrixWorld(true);
+  const bounds = new THREE.Box3();
+  const temp = new THREE.Box3();
+  root.traverse((obj) => {
+    if (obj instanceof THREE.SkinnedMesh) {
+      obj.computeBoundingBox();
+      if (obj.boundingBox) {
+        temp.copy(obj.boundingBox).applyMatrix4(obj.matrixWorld);
+        bounds.union(temp);
+      }
+      return;
+    }
+    if (obj instanceof THREE.Mesh) {
+      const geometry = obj.geometry;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      if (geometry.boundingBox) {
+        temp.copy(geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+        bounds.union(temp);
+      }
+    }
+  });
+  if (bounds.isEmpty()) bounds.setFromObject(root);
+  return bounds;
+}
+
 function collectAnimatedNodeNames(
   animations: readonly THREE.AnimationClip[],
   pattern?: RegExp | null,
@@ -122,7 +154,7 @@ export async function loadNormalizedCapitalGlb(
     : cloned;
   modelRoot.updateMatrixWorld(true);
 
-  const rawBox = new THREE.Box3().setFromObject(modelRoot);
+  const rawBox = computeModelBounds(modelRoot);
   const rawSize = new THREE.Vector3();
   const rawCenter = new THREE.Vector3();
   rawBox.getSize(rawSize);

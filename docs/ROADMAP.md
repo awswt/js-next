@@ -6,10 +6,10 @@
 
 ## 当前总览
 
-> **状态更新（2026-12-26）**：
-> - **已完成并合入 `main`**：Phase 0–9.7（含 `7c641df` P9.7 全量限时/商业化活动与 126 条 `sfx_v2` 音频）、Phase 10 核心（`c67a6b4` WP23–WP26/WP30 + PostgreSQL 16 双栈迁移）、现代化手游 UI 双线重构（`8fca234` 合并 `feat/ui-redesign-dual-track`：象牙宣纸玩家端 `WanbaoMallPanel` / `FestivalHubPanel` + 独立 `apps/admin` LiveOps Studio，并在 `4997204` 退役旧单页后台 `vip-console.html`、归档 `archive/player-mall-prototype/`）。
-> - **当前首要任务（Phase 11-A · 美术资源底座升级重构，进行中）**：以 [`art/UNIFIED_ART_UPGRADE_PLAN.md`](./art/UNIFIED_ART_UPGRADE_PLAN.md)（v1.9.0）为基线，推进全量原版 3D/2D/灵兽/战斗特效极致原模翻新（已完成 395 武将 + 10 主角形态 + 66 灵兽大招 + 551 全库战斗特效），待补齐非 `battle` 组场景特效、`batch_06` 96 套热更新 GLB、28 张 UI 双轨重绘资产并同步接入客户端验收。
-> - **下一阶段排期（Phase 11-B · 全量玩法对照修复与发版收口）**：待美术底座升级完成后，按 [`FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`](./FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md) 首要任务排期分波修复 81 章核心玩法差异（S0 战斗坐标与发奖底座 → 养成闭环 → 音频/场景 → 商城缺口）并完成 P10 WP29 性能精修、大组件拆分与 `v1.0.0-ts` 发版。
+> **状态更新（2026-12-26 · 结合 DSH 实况重排）**：
+> - **已完成并合入 `main`**：Phase 0–9.7（含 `7c641df` P9.7 全量限时/商业化活动与 126 条 `sfx_v2` 音频）、Phase 10 核心（`c67a6b4` WP23–WP26/WP30 + PostgreSQL 16 双栈迁移）、现代化手游 UI 双线重构（`8fca234` / `4997204`）、**美术资源底座离线生产全量收官（[`art/UNIFIED_ART_UPGRADE_PLAN.md`](./art/UNIFIED_ART_UPGRADE_PLAN.md) v2.1.0：16 批次 / 1,494 项全绿）** 与 **Wave A0 基线分组提交（`ceff2e6` / `5282543` / `43b7c1d` / `de0d6fa`）**。
+> - **当前衔接（Phase 11-A · 解耦视听接入）**：**Wave A1（主城特效贴图纠错、batch_04 四灵兽接入、蒙皮包围盒与工坊跳转修复，`feat/art-integration-wave-a1` 提交 `c908c06` + `2c23141` + P2 收口 `d95f0ad`）已通过独立审计（0 P0 / 0 P1）且 3 项 P2 全部修复，合入 `main`**；当前新开会话在 `feat/art-wave-a2-vfx-sfx` 分支推进 **Wave A2（Ch.80 技能级 VFX 目录接线 + Ch.79 原版 88 战斗 SFX 接线 + 3D 资产压缩/按需加载规范）**。
+> - **后续零返工排期（Phase 11-B · 全量玩法修复与强耦合 3D 资产合并落地）**：按 [`FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`](./FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md) 第零章分波推进——**阶段 1** 发奖资源底层（03）与安全/存档基建（75/76/77/67 作弊口）→ **阶段 2** 战斗 4×4 统一、高频特技与灵兽回放（01/02/04/05/23）+ 并入原 Wave A3 3D 战场与灵兽挂点（81）→ **阶段 3** 双轨清理、装备/地宫养成闭环与主角/53 将补齐（07–17/20–27/31–32/36/38）+ 并入原 Wave A4 36–47 骨全量武将升级（81）→ **阶段 4** 主城/军团国战/社交任务与 VO（43–69/74/78）→ **阶段 5** 商城 10 项补齐、WP29 性能压测与 `v1.0.0-ts` 发版（40 项 M0 分级治理）。
 
 - [x] **Phase 0：前期规划、混合开发契约与 Skills 体系**（已完成 — 2026-12-15）
 - [x] **Phase 1：Monorepo 脚手架 & 原版 APK/资产/数据表提取**（已完成 — 2026-12-16，提交 `0763800`）
@@ -23,8 +23,8 @@
 - [x] **Phase 8 / 8.5：全局 UI 重构与 259 枚道具/装备图标升级**（已完成 — `art/p8_5_icons` 259/259 全绿）
 - [x] **Phase 9 / 9.5 / 9.6 / 9.7：UI 整改、原版全量玩法对齐、双轨解锁引导与限时/商业化活动及 126 条音效**（已完成并合入 `main`：`ab9db2a` / `7c641df`）
 - [x] **Phase 10（WP23–WP26 / WP30）& UI 双线重构**：独立 `apps/admin` 运营后台、一体化「万宝天阁」玩家商城、PostgreSQL 16 双栈迁移与旧后台退役（已完成并合入 `main`：`c67a6b4` / `8fca234` / `4997204`）
-- [ ] **Phase 11-A（当前首要任务）：美术资源底座升级重构**（进行中 — 详见 [`art/UNIFIED_ART_UPGRADE_PLAN.md`](./art/UNIFIED_ART_UPGRADE_PLAN.md) 与 28 张 UI 双轨资产同步）
-- [ ] **Phase 11-B（待美术底座完成后启动）：全量玩法对照修复（81 章 Diff 报告）+ WP29 性能精修/大组件拆分/发版 `v1.0.0-ts`**（详见 [`FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`](./FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md)）
+- [ ] **Phase 11-A（进行中 · Wave A2）：美术底座离线生产（v2.1.0 已完工）与解耦视听接入（Wave A0/A1 已审计通过并合入 main，Wave A2 在新会话推进中）**（详见 [`art/UNIFIED_ART_UPGRADE_PLAN.md`](./art/UNIFIED_ART_UPGRADE_PLAN.md) 与 [`HANDOFF-20261226-WAVE-A1-DONE.md`](./memory/handoffs/HANDOFF-20261226-WAVE-A1-DONE.md)；Wave A2 合并 Ch.80 技能 VFX 目录接线与 Ch.79 原版 88 战斗 SFX 接线）
+- [ ] **Phase 11-B（Wave A2 完成后启动）：全量 81 章玩法对照修复（含合并原 Wave A3/A4 强耦合 3D 接入）+ WP29 性能精修与 `v1.0.0-ts` 发版**（详见 [`FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`](./FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md) 第零章）
 
 ---
 
@@ -139,4 +139,3 @@
 - [x] 双端 schema/migration（SQLite `0020_p9_7_*`、PG `0018_p9_7_*`）与真实元宝消费流水接线；月/日/窗口、并发团购、幂等与周期防重领获专项回归。
 - **开发侧门禁（2026-12-23）**：`pnpm -r typecheck` 通过；shared 270、server 242（4 条外部 PG 集成跳过）、client 318 测试通过；`pnpm -r build` 3/3 通过；P9.7 全阶段审计 `ok=true`、0 errors；`git diff --check` 通过。
 - [ ] **独立审计与真机门禁**：待 Gemini 独立复核 diff/门禁/安全边界，并在 MuMu 12 WebView 110 完成 P9.7 面板、零 Console 错误与零死按钮验收。
-
