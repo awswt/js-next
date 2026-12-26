@@ -40,6 +40,7 @@ import {
   calcDepotSlots,
   calcWealthExchange,
   mysterySpecialDayOffsetForTime,
+  parseWp10InstanceCurrencyId,
   resolveActiveMysterySpecialDay,
   resolveGodYield,
   resolveNextMysterySpecialDay,
@@ -205,7 +206,17 @@ async function applyGrants(
         divineDelta += grant.amount;
         break;
       case 'CURRENCY':
-        currencyDeltas.set(grant.key, (currencyDeltas.get(grant.key) ?? 0) + grant.amount);
+        if (parseWp10InstanceCurrencyId(grant.key)) {
+          // Ch.03：实例类奖励（装备/护符/法宝/宝石/符石）交给 applyRewards 落成 wp10 实体实例。
+          rewardList.push({
+            type: 'CURRENCY',
+            currencyId: grant.key,
+            currencyLabel: grant.label,
+            amount: grant.amount,
+          });
+        } else {
+          currencyDeltas.set(grant.key, (currencyDeltas.get(grant.key) ?? 0) + grant.amount);
+        }
         break;
       case 'ITEM':
         if (ctx.tables.itemsById.has(grant.key)) {
@@ -304,6 +315,9 @@ async function deductCosts(
         divineSpend += cost.amount;
         break;
       case 'CURRENCY':
+        if (parseWp10InstanceCurrencyId(cost.key)) {
+          throw appError('SHOP_ITEM_UNAVAILABLE', `实例类奖励「${cost.label}」不可作为货币支付`);
+        }
         currencySpends.push(cost);
         break;
       case 'ITEM':

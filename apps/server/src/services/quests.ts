@@ -12,6 +12,7 @@ import {
   newbieQuestTarget,
   questPeriodKey,
   questTargetFromCondition,
+  resolveOriginalTreasureReward,
   scaleActivityReward,
   utcDateKey,
   utcWeekKey,
@@ -221,8 +222,14 @@ export function mapOriginalReward(
       return { type: 'ITEM', itemId: rewardItemOrFallback(tables, 'item_mat_xuantie'), amount };
     case 39:
       return { type: 'SPIRIT', amount };
-    default:
-      return null;
+    default: {
+      // Ch.03：未列入上方显式分支的原版资源类型，统一委托给「原版宝藏类型 → 奖励」映射：
+      // 装备/法宝/宝石/护符/符石（3/36/42/43/54/60/84）编码为 CURRENCY instance:<kind>，由 applyRewards 落库；
+      // 铁/龙灵/紫色精魄/封神位/活动代币/苍穹灵珀（16/74/76/90/122/132）等钱包类资源同名入账。
+      // 返回 null 仅剩 PROGRESS 进度型（254/255 等）或未知类型，调用方视作「无可发奖励」。
+      const unified = resolveOriginalTreasureReward(rewardType, amount);
+      return unified ? { ...unified } : null;
+    }
   }
 }
 
@@ -881,24 +888,6 @@ export async function recordQuestEvent(
       await repos.newbieQuests.upsertProgress(playerId, String(def.idnewbie_quest), next, now);
     }
   }
-}
-
-export async function recordActivityByButton(
-  repos: Repositories,
-  tables: LoadedTables,
-  playerId: string,
-  activityId: number,
-  uiButtonId: number,
-  amount: number | undefined,
-  now: number,
-): Promise<ActivityResponse> {
-  await recordQuestEvent(repos, tables, playerId, {
-    activityId,
-    uiButtonId,
-    delta: amount ?? 1,
-    now,
-  });
-  return getActivity(repos, tables, playerId, now);
 }
 
 export async function claimActivityReward(

@@ -30,8 +30,9 @@ import {
 } from '@js/shared';
 import { ensureWp10Schema } from '../db/wp10-equipment-tech.schema.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
-import { authenticateToken, extractBearerToken, getAuth, requireAuth } from '../lib/auth.js';
+import { authenticateToken, extractBearerToken, getAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
+import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import {
   activateGemSuit,
   batchForgeEquipment,
@@ -102,7 +103,8 @@ function parseNodeId(request: FastifyRequest, key = 'id'): number {
 
 export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
-  const auth = requireAuth(ctx);
+  // Ch.75：WP10 神铸/护符/法宝/宝石/符石/科技树 路由级等级硬锁（未达门槛统一 403 PREREQUISITE_NOT_MET）。
+  const auth = requireAuthAndUnlock(ctx, 'wp10-equipment-tech');
 
   await ensureWp10Schema(ctx.db);
 
@@ -139,7 +141,7 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
 
   /* ------------------------------ 配置与状态 ------------------------------ */
 
-  app.get('/wp10/catalog', async () => loadWp10Catalog(ctx.tables.dir));
+  app.get('/wp10/catalog', { preHandler: auth }, async () => loadWp10Catalog(ctx.tables.dir));
 
   app.get('/wp10/state', { preHandler: auth }, async (request): Promise<Wp10StateResponse> => {
     const { state } = await runAuth(request, async ({ repos, tables, playerId, now }) => ({

@@ -321,15 +321,6 @@ export const ActivityResponseSchema = z.object({
 });
 export type ActivityResponse = z.infer<typeof ActivityResponseSchema>;
 
-export const ActivityRecordRequestSchema = z
-  .object({
-    activityId: z.coerce.number().int().positive(),
-    uiButtonId: z.coerce.number().int().positive(),
-    amount: z.number().int().min(1).max(99).optional(),
-  })
-  .strict();
-export type ActivityRecordRequest = z.infer<typeof ActivityRecordRequestSchema>;
-
 export const ActivityClaimParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });

@@ -248,7 +248,7 @@ describe('P9.7 消费流水：真实扣元宝入口接线', () => {
 
   it('WP10 科技队列扩容真实扣元宝写 ledger，余额不足不记', async () => {
     const { app, auth, headers } = await setup('p97_consume_wp10');
-    await setPlayer(app, auth.playerId, { level: 20, gold: 1000 });
+    await setPlayer(app, auth.playerId, { level: 25, gold: 1000 });
 
     const buy = await app.inject({
       method: 'POST',

@@ -24,7 +24,8 @@ import {
 } from '@js/shared';
 import type { DbExecutor } from '../db/client.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
-import { getAuth, requireAuth } from '../lib/auth.js';
+import { getAuth } from '../lib/auth.js';
+import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import { parseInput } from '../lib/errors.js';
 import {
   acquireGeneralBook,
@@ -60,7 +61,8 @@ const GeneralRecordQuerySchema = z.object({
 
 export const p7Wp8ProgressionRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
-  const authGuard = requireAuth(ctx);
+  // Ch.75：WP8 将星录/兵书/圣阶/神将星盘 路由级等级硬锁。
+  const authGuard = requireAuthAndUnlock(ctx, 'wp8-progression');
 
   async function mutate(
     request: FastifyRequest,

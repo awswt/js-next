@@ -116,6 +116,7 @@ interface DongtianGraveCatalog {
 export const p7SystemsRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
   const authGuard = requireAuth(ctx);
+  const wp8Guard = requireAuthAndUnlock(ctx, 'wp8-progression');
 
   // 主角性别读取
   app.get('/p7/hero-main/gender', { preHandler: authGuard }, async (request) => {
@@ -150,17 +151,17 @@ export const p7SystemsRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // Wave 5A: 兵书 + 升阶 + 神将星盘全量配置
-  app.get('/p7/progression', async () => {
+  app.get('/p7/progression', { preHandler: wp8Guard }, async () => {
     return loadSeedJson(ctx.tables.dir, 'p7-progression.json');
   });
 
   // Wave 5B: 军团 + 国家战（官渡之战 47 城）
-  app.get('/p7/guild-nation', async () => {
+  app.get('/p7/guild-nation', { preHandler: authGuard }, async () => {
     return loadSeedJson(ctx.tables.dir, 'p7-guild-nation.json');
   });
 
   // Wave 5C: 天梯 + 乱斗 + 团战 + 突袭 + 营救
-  app.get('/p7/pvp-coop', async () => {
+  app.get('/p7/pvp-coop', { preHandler: authGuard }, async () => {
     return loadSeedJson(ctx.tables.dir, 'p7-pvp-coop.json');
   });
 
@@ -250,7 +251,7 @@ export const p7SystemsRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // 全量物品与装备图鉴（692 项：seed 核心 + 有效原版装备 + 原版材料 + 原版道具/符石/玉符）
-  app.get('/p7/items-codex', async () => {
+  app.get('/p7/items-codex', { preHandler: authGuard }, async () => {
     return loadSeedJson<Record<string, unknown>>(ctx.tables.dir, 'p7-items-codex.json');
   });
 };

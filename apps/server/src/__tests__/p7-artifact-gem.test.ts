@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Phase 7 WT-2 服务端权威校验与双方言 Schema 单元测试：
  * - 验证 SQLite / PostgreSQL 双方言表定义与动态切换（非静态单方言绑定）；
  * - 验证神器铸造/升阶/极品突破/佩戴、宝石雕琢/孔位校验/镶嵌/同阶与升品合成/套装激活与失效、
@@ -72,7 +72,11 @@ beforeAll(async () => {
     seedGenerator: () => 54321,
     heartbeatIntervalMs: 60,
   });
-  const catRes = await app.inject({ method: 'GET', url: '/api/v1/p7/catalog' });
+  // Ch.76：法宝/宝石图鉴配置纳入登录门禁（匿名 401）。
+  const anonCat = await app.inject({ method: 'GET', url: '/api/v1/p7/catalog' });
+  expect(anonCat.statusCode).toBe(401);
+  const guest = await createGuest();
+  const catRes = await app.inject({ method: 'GET', url: '/api/v1/p7/catalog', headers: guest.headers });
   expect(catRes.statusCode).toBe(200);
   catalog = P7CatalogResponseSchema.parse(JSON.parse(catRes.body) as unknown);
 }, 30_000);

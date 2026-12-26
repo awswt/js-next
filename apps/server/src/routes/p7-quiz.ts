@@ -119,8 +119,9 @@ async function getDongtianGrave(tablesDir: string) {
 
 export const p7QuizRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
+  const adventureAuth = requireAuthAndUnlock(ctx, 'adventure');
 
-  app.get('/p7/quiz/questions', async (request) => {
+  app.get('/p7/quiz/questions', { preHandler: adventureAuth }, async (request) => {
     const query = parseInput(QuizQuestionsQuerySchema, request.query ?? {});
     const bank = await getQuizBank(ctx.tables.dir);
     const pool = [...bank.all];
@@ -141,7 +142,7 @@ export const p7QuizRoutes: FastifyPluginAsync = async (app) => {
     return { totalBank: bank.all.length, questions: picked };
   });
 
-  app.post('/p7/quiz/answer', { preHandler: requireAuthAndUnlock(ctx, 'adventure') }, async (request) => {
+  app.post('/p7/quiz/answer', { preHandler: adventureAuth }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(QuizAnswerBodySchema, request.body ?? {});
     const bank = await getQuizBank(ctx.tables.dir);
@@ -211,7 +212,7 @@ export const p7QuizRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.get('/p7/dongtian-grave', async () => {
+  app.get('/p7/dongtian-grave', { preHandler: adventureAuth }, async () => {
     return getDongtianGrave(ctx.tables.dir);
   });
 };

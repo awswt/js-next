@@ -14,7 +14,7 @@ import { apiRequest } from './http';
  */
 export const p7ArtifactGemApi = {
   catalog: (): Promise<P7CatalogResponse> =>
-    apiRequest('/p7/catalog', { schema: P7CatalogResponseSchema, auth: false }),
+    apiRequest('/p7/catalog', { schema: P7CatalogResponseSchema }),
 
   state: (): Promise<P7StateResponse> =>
     apiRequest('/p7/state', { schema: P7StateResponseSchema }),

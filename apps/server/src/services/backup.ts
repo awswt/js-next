@@ -17,6 +17,7 @@ import type { LoadedTables } from '../config/table-loader.js';
 import type { DatabaseHandle } from '../db/client.js';
 import {
   exportPlayerRows,
+  getBackupAutoColumns,
   getBackupColumnKeys,
   replacePlayerBackupRows,
   type BackupTableName,
@@ -24,18 +25,6 @@ import {
 } from '../db/backup-repository.js';
 import { appError } from '../lib/errors.js';
 import { getPlayerState } from './player-state.js';
-
-const AUTO_INCREMENT_TABLES: ReadonlySet<BackupTableName> = new Set([
-  'buildings',
-  'inventory',
-  'campaign',
-  'fragments',
-  'arenaClaims',
-  'mainHeroForms',
-  'mainHeroSkills',
-  'mainHeroTalents',
-  'vipClaims',
-]);
 
 const MAX_BACKUP_RESOURCE = 2_000_000_000;
 
@@ -91,7 +80,7 @@ function validateUniqueStringIds(rows: readonly BackupRow[], tableLabel: string)
 }
 
 function validateJsonFields(rows: BackupTableRows, table: BackupTableName, fields: readonly string[]): void {
-  for (const [index, row] of rows[table].entries()) {
+  for (const [index, row] of (rows[table] ?? []).entries()) {
     for (const field of fields) {
       const value = row[field];
       if (value === undefined) continue;
@@ -107,16 +96,22 @@ function validateJsonFields(rows: BackupTableRows, table: BackupTableName, field
 
 function validateRowsShape(rows: BackupTableRows): BackupTableCount {
   const columns = getBackupColumnKeys();
+  // 备份只允许包含当前真实存在的玩家私有表：未知表名直接拒绝，而不是静默忽略后写入半截存档。
+  for (const key of Object.keys(rows)) {
+    if (!Object.hasOwn(columns, key)) invalid(`含未知存档表 ${key}`);
+  }
   const counts: Record<string, number> = {};
   for (const key of Object.keys(columns) as BackupTableName[]) {
     const list = rows[key] ?? [];
+    // 旧版存档不含后来新增的表：缺失键归一为空数组，既保持向后兼容也让下游校验可安全遍历。
+    rows[key] = list;
     counts[key] = list.length;
     for (const [index, row] of list.entries()) {
       const allowed = new Set(columns[key]);
       for (const field of Object.keys(row)) {
         if (!allowed.has(field)) invalid(`${key}[${index}] 含未知字段 ${field}`);
       }
-      for (const field of columns[key]) {
+      for (const field of columns[key] ?? []) {
         if (!(field in row)) invalid(`${key}[${index}] 缺少字段 ${field}`);
       }
     }
@@ -181,14 +176,16 @@ export async function importPlayerBackup(
   assertIntRange(playerRow.maxStamina, 1, 100_000, 'players[0].maxStamina');
 
   // 每张表只允许出现当前玩家的行；清除跨账号引用。
+  const autoColumnsByKey = getBackupAutoColumns();
   for (const key of Object.keys(rows) as BackupTableName[]) {
     const list = rows[key];
     if (!list) continue;
+    const autoColumns = autoColumnsByKey[key] ?? [];
     for (const [index, raw] of list.entries()) {
       const row = raw as BackupRow;
       if (key !== 'players' && row.playerId !== auth.playerId) invalid(`${key}[${index}] 不属于当前玩家`);
       if (key === 'players') row.userId = auth.userId;
-      if (AUTO_INCREMENT_TABLES.has(key)) delete row.id;
+      for (const column of autoColumns) delete row[column];
     }
   }
 

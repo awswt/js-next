@@ -22,7 +22,7 @@ import { apiRequest } from './http';
  */
 export const wp10EquipmentApi = {
   catalog: (): Promise<Wp10CatalogResponse> =>
-    apiRequest('/wp10/catalog', { schema: Wp10CatalogResponseSchema, auth: false }),
+    apiRequest('/wp10/catalog', { schema: Wp10CatalogResponseSchema }),
 
   state: (): Promise<Wp10StateResponse> =>
     apiRequest('/wp10/state', { schema: Wp10StateResponseSchema }),

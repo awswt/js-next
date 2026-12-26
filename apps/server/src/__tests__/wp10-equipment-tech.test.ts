@@ -157,8 +157,13 @@ describe('WP10 未登录守卫 / 配置表 / 科技树懒加载', () => {
     expect(techUp.statusCode).toBe(401);
   });
 
-  it('GET /wp10/catalog 返回 62+ 表配置但不含 1,200 节点明细', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/v1/wp10/catalog' });
+  it('GET /wp10/catalog 未登录 401，携带 JWT 后返回 62+ 表配置但不含 1,200 节点明细', async () => {
+    // Ch.76：只读配置路由纳入登录门禁。
+    const anon = await app.inject({ method: 'GET', url: '/api/v1/wp10/catalog' });
+    expect(anon.statusCode).toBe(401);
+    const guest = await createGuest();
+    await topUp(guest.playerId);
+    const res = await app.inject({ method: 'GET', url: '/api/v1/wp10/catalog', headers: guest.headers });
     expect(res.statusCode).toBe(200);
     const catalog = Wp10CatalogResponseSchema.parse(parseBody(res));
     expect(catalog.meta.missingTables).toContain('amulet_forge_tool');
@@ -206,6 +211,7 @@ describe('WP10 未登录守卫 / 配置表 / 科技树懒加载', () => {
 describe('WP10 完整养成闭环（单玩家事务）', () => {
   it('首次读取状态发放首发资产且重复读取幂等', async () => {
     const guest = await createGuest();
+    await topUp(guest.playerId);
     const state = await getState(guest.headers);
     expect(state.equipment).toHaveLength(4);
     expect(state.amulets).toHaveLength(1);
@@ -624,6 +630,11 @@ describe('WP10 完整养成闭环（单玩家事务）', () => {
 
   it('失败事务整体回滚：资源不足时不产生任何状态变更', async () => {
     const guest = await createGuest();
+    // Ch.75：达到 WP10 开放等级但保留默认（资源不足）余额，验证事务回滚。
+    await app.context.db.client.execute({
+      sql: 'UPDATE players SET level = 200 WHERE id = ?',
+      args: [guest.playerId],
+    });
     const state = await getState(guest.headers);
     const eq = state.equipment[0]!;
     const before = await getState(guest.headers);
@@ -704,5 +715,24 @@ describe('WP10 战斗/属性接入', () => {
       fatalGuardOnce: true,
     });
     expect(unit.fatalGuardOnce).toBe(true);
+  });
+});
+
+describe('WP10 等级硬锁（Ch.75）', () => {
+  it('1 级账号直调 WP10 读写路由返回 403 PREREQUISITE_NOT_MET，达到 Lv.25 后放行', async () => {
+    const guest = await createGuest();
+    const locked = await app.inject({ method: 'GET', url: '/api/v1/wp10/state', headers: guest.headers });
+    expect(locked.statusCode).toBe(403);
+    expect(locked.json()).toMatchObject({
+      code: 'PREREQUISITE_NOT_MET',
+      message: expect.stringContaining('Lv.25'),
+      details: { feature: 'wp10-equipment-tech', requiredLevel: 25, currentLevel: 1 },
+    });
+    const lockedForge = await postMutation('/api/v1/equipment/forge', guest.headers, { equipmentId: 1 });
+    expect(lockedForge.statusCode).toBe(403);
+
+    await topUp(guest.playerId);
+    const unlocked = await app.inject({ method: 'GET', url: '/api/v1/wp10/state', headers: guest.headers });
+    expect(unlocked.statusCode).toBe(200);
   });
 });

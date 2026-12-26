@@ -174,6 +174,15 @@ export async function loadWp11PveSeed(tables: LoadedTables): Promise<Wp11PveSeed
   return pending;
 }
 
+/**
+ * Wave R1 Ch.75：读取某副本模式在原版配置里的开放等级（`config.<mode>.openLevel`）。
+ * 路由层硬锁与事务内 requireUnlocked 共用同一份权威数值，防止两处阈值漂移。
+ */
+export async function getWp11ModeOpenLevel(tables: LoadedTables, mode: Wp11PveMode): Promise<number> {
+  const seed = await loadWp11PveSeed(tables);
+  return modeSection(seed, mode).openLevel;
+}
+
 /* -------------------------------------------------------------------------- */
 /* 行解析与持久化辅助                                                          */
 /* -------------------------------------------------------------------------- */

@@ -85,12 +85,13 @@ describe('Phase 9.5 WP7 配置表提取与宝藏映射', () => {
     });
     expect(resolveTreasureReward(99, 200)).toMatchObject({ ok: true, grant: { key: 'ladder_gift' } });
     const expectedKeys: Record<number, string> = {
-      3: 'equipment',
+      // Ch.03：装备/法宝/宝石/护符/符石从「当钱包货币吞掉」升级为实例类奖励（instance:<kind>）。
+      3: 'instance:equipment',
       20: 'army_type',
-      36: 'artifact',
-      42: 'gem',
-      43: 'amulet',
-      60: 'rune',
+      36: 'instance:artifact',
+      42: 'instance:gem',
+      43: 'instance:amulet',
+      60: 'instance:rune',
       90: 'god_list_slot',
       108: 'treasure_108',
       110: 'treasure_110',
@@ -101,6 +102,9 @@ describe('Phase 9.5 WP7 配置表提取与宝藏映射', () => {
     for (const [rawId, key] of Object.entries(expectedKeys)) {
       expect(resolveTreasureReward(Number(rawId), 10)).toMatchObject({ ok: true, grant: { key } });
     }
+    // 实例类奖励不是货币：不能作为商店/兑换支付项。
+    expect(resolveTreasureCost(3, 1).ok).toBe(false);
+    expect(resolveTreasureCost(42, 1).ok).toBe(false);
     expect(resolveTreasureReward(10, 20)).toMatchObject({
       ok: true,
       grant: { kind: 'ITEM', key: 'item_mat_enhance_stone' },

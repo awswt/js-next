@@ -201,10 +201,16 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       });
       expect(marketBuy.statusCode, marketBuy.body).toBe(200);
       const marketResult = Wp7BuyResponseSchema.parse(marketBuy.json());
+      // Ch.03：装备类奖励（原版 treasure_type 3）不再并入钱包货币，而是落为 wp10 实例装备。
       expect(marketResult.rewards).toEqual([
-        { kind: 'CURRENCY', key: 'equipment', label: '装备', amount: 2 },
+        { kind: 'CURRENCY', key: 'instance:equipment', label: '装备', amount: 2 },
       ]);
-      expect(marketResult.wallet.currencies.equipment).toBe(2);
+      expect(marketResult.wallet.currencies.equipment).toBeUndefined();
+      const grantedEquipment = await app.context.db.withTransaction(async (tx) =>
+        createRepositories(tx).wp10.equipment.listByPlayer(playerId),
+      );
+      expect(grantedEquipment).toHaveLength(2);
+      expect(grantedEquipment.every((row) => row.templateId.length > 0)).toBe(true);
       expect(marketResult.wallet.copper).toBe(walletBeforeFail.copper - 2000);
 
       // 7) diamond：34 档中 16 档当前可购；其余 18 档已映射但受 Lv.80 门槛约束
@@ -420,7 +426,14 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
       expect(catalogRes.statusCode).toBe(200);
       const catalog = Wp7ShopCatalogResponseSchema.parse(catalogRes.json());
       expect(catalog.offers).toHaveLength(56);
-      expect(catalog.offers.filter((offer) => offer.available)).toHaveLength(51);
+      // Ch.03：13 档以「符石」(treasure_type 60) 计价的兑换不再可用——符石已是实例奖励，
+      // 不能当钱包货币扣减；可用档位由 51 降为 38（exchange:2 原本就受 Lv.80 门槛限制）。
+      expect(catalog.offers.filter((offer) => offer.available)).toHaveLength(38);
+      const runePriced = catalog.offers.filter((offer) =>
+        offer.costOptions.flat().some((option) => option.key === 'legacy_60'),
+      );
+      expect(runePriced).toHaveLength(14);
+      expect(runePriced.every((offer) => offer.available === false)).toBe(true);
       const ex19 = catalog.offers.find((offer) => offer.offerId === 'exchange:19')!;
       expect(ex19.available).toBe(true);
       expect(ex19.costOptions[0]).toEqual([{ kind: 'CURRENCY', key: 'energy', label: '活力', amount: 2000 }]);
