@@ -23,7 +23,7 @@
 - [x] **Phase 8 / 8.5：全局 UI 重构与 259 枚道具/装备图标升级**（已完成 — `art/p8_5_icons` 259/259 全绿）
 - [x] **Phase 9 / 9.5 / 9.6 / 9.7：UI 整改、原版全量玩法对齐、双轨解锁引导与限时/商业化活动及 126 条音效**（已完成并合入 `main`：`ab9db2a` / `7c641df`）
 - [x] **Phase 10（WP23–WP26 / WP30）& UI 双线重构**：独立 `apps/admin` 运营后台、一体化「万宝天阁」玩家商城、PostgreSQL 16 双栈迁移与旧后台退役（已完成并合入 `main`：`c67a6b4` / `8fca234` / `4997204`）
-- [ ] **Phase 11-A（当前首要任务）：美术资源底座升级重构**（进行中 — 详见 [`art/UNIFIED_ART_UPGRADE_PLAN.md`](./art/UNIFIED_ART_UPGRADE_PLAN.md) 与 28 张 UI 双轨资产同步）
+- [ ] **Phase 11-A（当前首要任务）：美术资源底座升级重构**（进行中 — 详见 [`art/UNIFIED_ART_UPGRADE_PLAN.md`](./art/UNIFIED_ART_UPGRADE_PLAN.md) 与 28 张 UI 双轨资产同步；**2026-12-26 已完成 Wave A0 基线分组提交 + Wave A1 主城美术接入**：`feat/art-integration-wave-a1` 提交 `c908c06`——batch_07a 特效贴图纠错、batch_04 四灵兽（白虎/混沌/瑞狮/异兽）接入「灵兽来袭」、蒙皮包围盒修复、工坊/商店页签跳转修复；MuMu 12 实机四灵兽逐一验收；下一波 Wave A2 技能级 VFX 目录接线 Ch.80）
 - [ ] **Phase 11-B（待美术底座完成后启动）：全量玩法对照修复（81 章 Diff 报告）+ WP29 性能精修/大组件拆分/发版 `v1.0.0-ts`**（详见 [`FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`](./FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md)）
 
 ---
