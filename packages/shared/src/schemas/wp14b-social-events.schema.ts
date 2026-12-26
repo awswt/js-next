@@ -518,7 +518,15 @@ export const FriendLotteryStateResponseSchema = z
     chestNeed: NonNegInt,
     nextChestNeed: PosInt.nullable(),
     levels: z.array(z.object({ level: PosInt, expRequired: NonNegInt }).strict()),
-    chestTiers: z.array(z.object({ level: PosInt, friendNeed: NonNegInt }).strict()),
+    chestTiers: z.array(
+      z
+        .object({
+          level: PosInt,
+          friendNeed: NonNegInt,
+          weights: z.array(NonNegInt).length(5),
+        })
+        .strict(),
+    ),
   })
   .strict();
 export type FriendLotteryStateResponse = z.infer<typeof FriendLotteryStateResponseSchema>;
@@ -553,15 +561,18 @@ export const FriendLotteryDrawResponseSchema = z
   .strict();
 export type FriendLotteryDrawResponse = z.infer<typeof FriendLotteryDrawResponseSchema>;
 
-export const FriendLotteryChestUpgradeResponseSchema = z
+export const FriendLotteryChestOpenResponseSchema = z
   .object({
-    upgraded: z.boolean(),
-    fromLevel: PosInt,
-    toLevel: PosInt,
+    opened: z.literal(true),
+    tierId: PosInt,
+    cost: PosInt,
+    poolLevel: PosInt,
+    result: FriendLotteryDrawResultSchema,
     profile: Wp14bSocialProfileSchema,
+    playerState: PlayerStateResponseSchema,
   })
   .strict();
-export type FriendLotteryChestUpgradeResponse = z.infer<typeof FriendLotteryChestUpgradeResponseSchema>;
+export type FriendLotteryChestOpenResponse = z.infer<typeof FriendLotteryChestOpenResponseSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* 4. Chat / private messages                                                  */

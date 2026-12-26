@@ -59,12 +59,12 @@ import {
   getSocialFriends,
   giftStamina,
   listChatMessages,
+  openFriendLotteryChest,
   reportChatMessage,
   sendChatMessage,
   sendFlower,
   unblockPlayer,
   unfollowPlayer,
-  upgradeFriendLotteryChest,
   visitFriend,
 } from '../services/wp14b-social-events.js';
 
@@ -144,9 +144,9 @@ export const wp14bSocialEventsRoutes: FastifyPluginAsync = async (app) => {
     return drawFriendLottery(ctx, auth.playerId, body);
   });
 
-  app.post('/social/friend-lottery/chest-upgrade', { preHandler: authGuard }, async (request) => {
+  app.post('/social/friend-lottery/chest-open', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
-    return upgradeFriendLotteryChest(ctx, auth.playerId);
+    return openFriendLotteryChest(ctx, auth.playerId);
   });
 
   /* ------------------------------ Chat / private ------------------------ */

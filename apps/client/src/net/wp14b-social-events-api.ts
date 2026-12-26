@@ -6,7 +6,7 @@ import {
   EventClaimResponseSchema,
   EventDrawResultSchema,
   EventStateResponseSchema,
-  FriendLotteryChestUpgradeResponseSchema,
+  FriendLotteryChestOpenResponseSchema,
   FriendLotteryDrawResponseSchema,
   FriendLotteryStateResponseSchema,
   SocialAssistResponseSchema,
@@ -104,11 +104,11 @@ export const wp14bSocialEventsApi = {
       schema: FriendLotteryDrawResponseSchema,
     }),
 
-  upgradeFriendChest: () =>
-    apiRequest('/social/friend-lottery/chest-upgrade', {
+  openFriendChest: () =>
+    apiRequest('/social/friend-lottery/chest-open', {
       method: 'POST',
       body: {},
-      schema: FriendLotteryChestUpgradeResponseSchema,
+      schema: FriendLotteryChestOpenResponseSchema,
     }),
 
   chatChannels: () =>

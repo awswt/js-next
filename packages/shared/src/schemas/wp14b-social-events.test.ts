@@ -11,9 +11,11 @@ import {
   elapsedDayNumber,
   extractEmoteIds,
   formatFlowerBroadcast,
+  friendLotteryChestPoolWeights,
   makeRawReward,
   newYearWindow,
   pickByChance,
+  pickFriendChestPoolLevel,
   pickFriendLotteryItem,
   wp14bPickWeightedIndex as pickWeightedIndex,
   rankPlayersByScore,
@@ -156,6 +158,16 @@ describe('WP14B 好友送花、抽奖与聊天纯规则', () => {
       level: 41,
       nextFriendNeed: null,
     });
+    const firstChest = tables.friend_lottery_chest_amounts.find((row) => row.id === 1);
+    const topChest = tables.friend_lottery_chest_amounts.find((row) => row.id === 41);
+    expect(firstChest && friendLotteryChestPoolWeights(firstChest)).toEqual([100, 0, 0, 0, 0]);
+    expect(firstChest && pickFriendChestPoolLevel(firstChest, 0.99)).toBe(1);
+    expect(topChest && friendLotteryChestPoolWeights(topChest)).toEqual([0, 35, 36, 14, 15]);
+    expect(topChest && pickFriendChestPoolLevel(topChest, 0)).toBe(2);
+    expect(topChest && pickFriendChestPoolLevel(topChest, 0.34)).toBe(2);
+    expect(topChest && pickFriendChestPoolLevel(topChest, 0.35)).toBe(3);
+    expect(topChest && pickFriendChestPoolLevel(topChest, 0.75)).toBe(4);
+    expect(topChest && pickFriendChestPoolLevel(topChest, 0.9)).toBe(5);
     expect(pickWeightedIndex([1, 3], 0)).toBe(0);
     expect(pickWeightedIndex([1, 3], 0.3)).toBe(1);
     expect(pickWeightedIndex([0, 0], 0.5)).toBe(-1);

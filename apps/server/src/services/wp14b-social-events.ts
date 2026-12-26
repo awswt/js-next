@@ -26,10 +26,12 @@ import {
   elapsedDayNumber,
   extractEmoteIds,
   formatFlowerBroadcast,
+  friendLotteryChestPoolWeights,
   isWeekendUtc,
   makeRawReward,
   newYearWindow,
   pickByChance,
+  pickFriendChestPoolLevel,
   pickFriendLotteryItem,
   rankPlayersByScore,
   rawRewardsToRewards,
@@ -70,7 +72,7 @@ import {
   type EventDrawResult,
   type EventStateResponse,
   type EverydayLoginClaimRequest,
-  type FriendLotteryChestUpgradeResponse,
+  type FriendLotteryChestOpenResponse,
   type FriendLotteryDrawRequest,
   type FriendLotteryDrawResponse,
   type FriendLotteryStateResponse,
@@ -118,8 +120,8 @@ import {
   p9Wp14bRankMails,
   p9Wp14bRewardLedger,
   p9Wp14bSocialProfiles,
-    p9Wp13GuildMembers,
-    p9Wp13Guilds,
+  p9Wp13GuildMembers,
+  p9Wp13Guilds,
   playerCampaign,
   playerHeroes,
   players,
@@ -1085,13 +1087,20 @@ function friendLotteryStateFrom(
   const levels = [...tables.friend_lottery_levels].sort((a, b) => a.level - b.level);
   const chestTiers = [...tables.friend_lottery_chest_amounts]
     .sort((a, b) => a.id - b.id)
-    .map((row) => ({ level: row.id, friendNeed: row.friend_need }));
+    .map((row) => ({
+      level: row.id,
+      friendNeed: row.friend_need,
+      weights: friendLotteryChestPoolWeights(row),
+    }));
   const levelProgress = resolveFriendLotteryProgress(levels, profile.friendExp);
+  const chestProgress = resolveFriendChestProgress(
+    tables.friend_lottery_chest_amounts,
+    player.friendship,
+  );
   const currentChest =
-    chestTiers.find((entry) => entry.level === profile.friendChestLevel) ?? chestTiers[0];
-  const nextChest = chestTiers.find((entry) => entry.level > profile.friendChestLevel);
+    chestTiers.find((entry) => entry.level === chestProgress.level) ?? chestTiers[0];
   return {
-    profile: profileView(profile, player),
+    profile: profileView({ ...profile, friendChestLevel: chestProgress.level }, player),
     friendship: player.friendship,
     friendshipCap: FRIENDSHIP_CAP,
     drawCost: FRIEND_LOTTERY_DRAW_COST,
@@ -1099,9 +1108,9 @@ function friendLotteryStateFrom(
     level: levelProgress.level,
     friendExp: profile.friendExp,
     nextLevelExp: levelProgress.nextLevelExp,
-    chestLevel: profile.friendChestLevel,
+    chestLevel: chestProgress.level,
     chestNeed: currentChest?.friendNeed ?? 0,
-    nextChestNeed: nextChest?.friendNeed ?? null,
+    nextChestNeed: chestProgress.nextFriendNeed,
     levels: levels.map((row) => ({ level: row.level, expRequired: row.exp ?? 0 })),
     chestTiers,
   };
@@ -1245,41 +1254,113 @@ export async function drawFriendLottery(
   });
 }
 
-export async function upgradeFriendLotteryChest(
+export async function openFriendLotteryChest(
   ctx: AppContext,
   playerId: string,
-): Promise<FriendLotteryChestUpgradeResponse> {
+): Promise<FriendLotteryChestOpenResponse> {
   const config = await loadWp14bConfig(ctx.tables.dir);
   const now = ctx.now();
+  const dateKey = utcDateKey(now);
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
     const player = await requirePlayer(tx, playerId, '玩家');
-    const profile = await ensureSocialProfile(tx, player, now, config);
-    const target = resolveFriendChestProgress(
-      config.tables.friend_lottery_chest_amounts,
-      player.friendship,
-    ).level;
-    if (target <= profile.friendChestLevel) {
-      return {
-        upgraded: false,
-        fromLevel: profile.friendChestLevel,
-        toLevel: profile.friendChestLevel,
-        profile: profileView(profile, player),
-      };
+    let profile = await ensureSocialProfile(tx, player, now, config);
+    const chestRows = config.tables.friend_lottery_chest_amounts;
+    const chestProgress = resolveFriendChestProgress(chestRows, player.friendship);
+    const tier = chestRows.find((row) => row.id === chestProgress.level);
+    if (!tier) throw appError('INTERNAL_ERROR', '友情宝箱配置缺失');
+    const cost = tier.friend_need;
+    if (player.friendship < cost) {
+      throw appError('INSUFFICIENT_RESOURCES', `友情点不足（需要 ${cost}，当前 ${player.friendship}）`, {
+        required: cost,
+        available: player.friendship,
+      });
     }
-    const nextProfile: P9Wp14bSocialProfileRow = {
+    await chargeRewards(repos, playerId, [{ type: 'FRIENDSHIP', amount: cost }], now);
+
+    const poolLevel = pickFriendChestPoolLevel(
+      tier,
+      createSeededRng(ctx.nextSeed()).next(),
+    );
+    const item = pickFriendLotteryItem(
+      config.tables.friend_lottery_items,
+      poolLevel,
+      createSeededRng(ctx.nextSeed()).next(),
+    );
+    if (!item) throw appError('INTERNAL_ERROR', `友情奖池 ${poolLevel} 级为空`);
+    const raw = makeRawReward(item.treasure_type, item.param1, item.param0);
+    const rawRewards = [raw];
+    const rewards = rawRewardsToRewards(rawRewards);
+    const result: FriendLotteryChestOpenResponse['result'] = {
+      itemId: item.id,
+      level: item.level,
+      quality: item.quality,
+      treasureType: item.treasure_type,
+      ...(item.param0 !== undefined ? { param0: item.param0 } : {}),
+      amount: item.param1,
+      rawRewards,
+      rewards,
+    };
+    const applied = await applyRewards(repos, ctx.tables, playerId, rewards, now);
+
+    const priorClaims = await tx
+      .select({ id: p9Wp14bEventClaims.id })
+      .from(p9Wp14bEventClaims)
+      .where(
+        and(
+          eq(p9Wp14bEventClaims.playerId, playerId),
+          eq(p9Wp14bEventClaims.eventKey, 'friend-chest'),
+          eq(p9Wp14bEventClaims.periodKey, dateKey),
+        ),
+      );
+    const sequence = priorClaims.length + 1;
+    await tx.insert(p9Wp14bEventClaims).values({
+      playerId,
+      eventKey: 'friend-chest',
+      periodKey: dateKey,
+      slotKey: `open:${sequence}`,
+      sourceTable: 'friend_lottery_chest_amounts',
+      rawRewardsJson: JSON.stringify(rawRewards),
+      appliedRewardsJson: JSON.stringify(applied),
+      createdAt: now,
+    });
+    await tx
+      .insert(p9Wp14bRewardLedger)
+      .values({
+        playerId,
+        claimKey: `friend-chest:${dateKey}:${sequence}`,
+        sourceKey: 'friend-lottery-chest',
+        rawRewardsJson: JSON.stringify(rawRewards),
+        appliedRewardsJson: JSON.stringify(applied),
+        reputationDelta: 0,
+        friendExpDelta: 0,
+        createdAt: now,
+      })
+      .onConflictDoNothing();
+
+    const latestPlayer = (await readPlayer(tx, playerId)) ?? player;
+    const nextChestLevel = resolveFriendChestProgress(
+      chestRows,
+      latestPlayer.friendship,
+    ).level;
+    profile = {
       ...profile,
-      friendChestLevel: target,
+      friendChestLevel: nextChestLevel,
       updatedAt: now,
     };
     await tx
       .update(p9Wp14bSocialProfiles)
-      .set({ friendChestLevel: target, updatedAt: now })
+      .set({ friendChestLevel: nextChestLevel, updatedAt: now })
       .where(eq(p9Wp14bSocialProfiles.playerId, playerId));
+    const playerState = await settle(repos, ctx.tables, playerId, now);
     return {
-      upgraded: true,
-      fromLevel: profile.friendChestLevel,
-      toLevel: target,
-      profile: profileView(nextProfile, player),
+      opened: true,
+      tierId: tier.id,
+      cost,
+      poolLevel,
+      result,
+      profile: profileView(profile, latestPlayer),
+      playerState,
     };
   });
 }

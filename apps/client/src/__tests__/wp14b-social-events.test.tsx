@@ -45,7 +45,7 @@ describe('WP14B 社交/活动中心客户端入口', () => {
     expect(lottery).toContain('当前友情点');
     expect(lottery).toContain('友情奖池等级');
     expect(lottery).toContain('友情宝箱');
-    expect(lottery).toContain('升级宝箱');
+    expect(lottery).toContain('开启宝箱');
   });
 
   it('仙缘礼册提供直达入口，ui-store 与 ModalHost 已接入全屏面板', () => {

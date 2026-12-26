@@ -8,6 +8,7 @@ import {
   EventClaimResponseSchema,
   EventDrawResultSchema,
   EventStateResponseSchema,
+  FriendLotteryChestOpenResponseSchema,
   FriendLotteryDrawResponseSchema,
   FriendLotteryStateResponseSchema,
   SocialFlowerResponseSchema,
@@ -217,7 +218,7 @@ describe('WP14B 好友、送花与友情抽奖 E2E', () => {
     expect(invalidFlower.statusCode).toBe(400);
   });
 
-  it('友情点上限 50、友情抽奖消耗/每日防重/宝箱升级与失败不落账', async () => {
+  it('友情点上限 50、友情抽奖消耗/每日防重与失败不落账', async () => {
     const { app } = await createTestApp();
     const guest = await createGuest(app);
     await execute(app, 'UPDATE players SET friendship = 10 WHERE id = ?', [guest.playerId]);
@@ -232,16 +233,34 @@ describe('WP14B 好友、送花与友情抽奖 E2E', () => {
     );
     expect(initial.friendship).toBe(10);
     expect(initial.drawsAvailable).toBe(1);
+    expect(initial.chestLevel).toBe(1);
+    expect(initial.chestNeed).toBe(10);
+    expect(initial.nextChestNeed).toBe(11);
+    expect(initial.chestTiers).toHaveLength(41);
+    expect(initial.chestTiers[0]).toEqual({
+      level: 1,
+      friendNeed: 10,
+      weights: [100, 0, 0, 0, 0],
+    });
 
     await execute(app, 'UPDATE players SET friendship = 50 WHERE id = ?', [guest.playerId]);
-    const upgrade = await app.inject({
-      method: 'POST',
-      url: '/api/v1/social/friend-lottery/chest-upgrade',
-      headers: headers(guest.token),
-      payload: {},
+    const atCap = FriendLotteryStateResponseSchema.parse(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/api/v1/social/friend-lottery',
+          headers: headers(guest.token),
+        })
+      ).json(),
+    );
+    expect(atCap.chestLevel).toBe(41);
+    expect(atCap.chestNeed).toBe(50);
+    expect(atCap.nextChestNeed).toBeNull();
+    expect(atCap.chestTiers[40]).toEqual({
+      level: 41,
+      friendNeed: 50,
+      weights: [0, 35, 36, 14, 15],
     });
-    expect(upgrade.statusCode, upgrade.body).toBe(200);
-    expect(upgrade.json()).toMatchObject({ upgraded: true, toLevel: 41 });
 
     const tooExpensive = await app.inject({
       method: 'POST',
@@ -272,6 +291,155 @@ describe('WP14B 好友、送花与友情抽奖 E2E', () => {
     expect(parsed.friendExpGained).toBe(25);
     expect(parsed.profile.friendExp).toBe(25);
     expect(parsed.profile.friendship).toBe(40);
+  });
+
+  it('友情宝箱消耗当前档位友情点，按原版权重开箱并真实入账、落账与防重', async () => {
+    const { app } = await createTestApp();
+    const guest = await createGuest(app);
+
+    await execute(app, 'UPDATE players SET friendship = 0 WHERE id = ?', [guest.playerId]);
+    const unaffordable = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/friend-lottery/chest-open',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(unaffordable.statusCode).toBe(400);
+    expect(unaffordable.json().code).toBe('INSUFFICIENT_RESOURCES');
+    const claimsAfterFailure = (
+      await app.context.db.client.execute({
+        sql: "SELECT COUNT(*) AS count FROM p9_wp14b_event_claims WHERE player_id = ? AND event_key = 'friend-chest'",
+        args: [guest.playerId],
+      })
+    ).rows[0] as unknown as { count: number };
+    expect(Number(claimsAfterFailure.count)).toBe(0);
+
+    await execute(app, 'UPDATE players SET friendship = 50 WHERE id = ?', [guest.playerId]);
+    const opened = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/friend-lottery/chest-open',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(opened.statusCode, opened.body).toBe(200);
+    const chest = FriendLotteryChestOpenResponseSchema.parse(opened.json());
+    expect(chest).toMatchObject({
+      opened: true,
+      tierId: 41,
+      cost: 50,
+      poolLevel: 2,
+      result: {
+        itemId: 49,
+        level: 2,
+        quality: 4,
+        treasureType: 134,
+        amount: 240,
+      },
+    });
+    expect(chest.result.rewards).toEqual([
+      {
+        type: 'CURRENCY',
+        currencyId: 'spirit_training_material_advanced',
+        currencyLabel: '高阶灵兽材料',
+        amount: 240,
+      },
+    ]);
+    expect(chest.profile.friendship).toBe(0);
+    expect(chest.profile.friendChestLevel).toBe(1);
+
+    const currency = (
+      await app.context.db.client.execute({
+        sql: "SELECT amount FROM wp7_player_currencies WHERE player_id = ? AND currency = 'spirit_training_material_advanced'",
+        args: [guest.playerId],
+      })
+    ).rows[0] as unknown as { amount: number };
+    expect(Number(currency.amount)).toBe(240);
+
+    const claimRows = (
+      await app.context.db.client.execute({
+        sql: "SELECT slot_key, source_table, raw_rewards_json, applied_rewards_json FROM p9_wp14b_event_claims WHERE player_id = ? AND event_key = 'friend-chest' ORDER BY id",
+        args: [guest.playerId],
+      })
+    ).rows as unknown as Array<{
+      slot_key: string;
+      source_table: string;
+      raw_rewards_json: string;
+      applied_rewards_json: string;
+    }>;
+    expect(claimRows).toHaveLength(1);
+    expect(claimRows[0]).toMatchObject({
+      slot_key: 'open:1',
+      source_table: 'friend_lottery_chest_amounts',
+    });
+    expect(JSON.parse(claimRows[0]!.applied_rewards_json)).toEqual(chest.result.rewards);
+
+    const ledgerRows = (
+      await app.context.db.client.execute({
+        sql: "SELECT claim_key, source_key, raw_rewards_json, applied_rewards_json, friend_exp_delta FROM p9_wp14b_reward_ledger WHERE player_id = ? AND source_key = 'friend-lottery-chest'",
+        args: [guest.playerId],
+      })
+    ).rows as unknown as Array<{
+      claim_key: string;
+      source_key: string;
+      raw_rewards_json: string;
+      applied_rewards_json: string;
+      friend_exp_delta: number;
+    }>;
+    expect(ledgerRows).toHaveLength(1);
+    expect(ledgerRows[0]).toMatchObject({
+      claim_key: 'friend-chest:2026-12-22:1',
+      source_key: 'friend-lottery-chest',
+      friend_exp_delta: 0,
+    });
+    expect(JSON.parse(ledgerRows[0]!.applied_rewards_json)).toEqual(chest.result.rewards);
+
+    const secondOpen = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/friend-lottery/chest-open',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(secondOpen.statusCode).toBe(400);
+    expect(secondOpen.json().code).toBe('INSUFFICIENT_RESOURCES');
+    const claimsAfterSecond = (
+      await app.context.db.client.execute({
+        sql: "SELECT COUNT(*) AS count FROM p9_wp14b_event_claims WHERE player_id = ? AND event_key = 'friend-chest'",
+        args: [guest.playerId],
+      })
+    ).rows[0] as unknown as { count: number };
+    expect(Number(claimsAfterSecond.count)).toBe(1);
+
+    await execute(app, 'UPDATE players SET friendship = 10 WHERE id = ?', [guest.playerId]);
+    const lowTier = await app.inject({
+      method: 'POST',
+      url: '/api/v1/social/friend-lottery/chest-open',
+      headers: headers(guest.token),
+      payload: {},
+    });
+    expect(lowTier.statusCode, lowTier.body).toBe(200);
+    const lowChest = FriendLotteryChestOpenResponseSchema.parse(lowTier.json());
+    expect(lowChest).toMatchObject({
+      opened: true,
+      tierId: 1,
+      cost: 10,
+      poolLevel: 1,
+      result: { level: 1 },
+    });
+    expect(lowChest.profile.friendship).toBe(0);
+    const claimRowsAfterSecond = (
+      await app.context.db.client.execute({
+        sql: "SELECT slot_key FROM p9_wp14b_event_claims WHERE player_id = ? AND event_key = 'friend-chest' ORDER BY id",
+        args: [guest.playerId],
+      })
+    ).rows as unknown as Array<{ slot_key: string }>;
+    expect(claimRowsAfterSecond.map((row) => row.slot_key)).toEqual(['open:1', 'open:2']);
+    const ledgerAfterSecond = (
+      await app.context.db.client.execute({
+        sql: "SELECT COUNT(*) AS count FROM p9_wp14b_reward_ledger WHERE player_id = ? AND source_key = 'friend-lottery-chest'",
+        args: [guest.playerId],
+      })
+    ).rows[0] as unknown as { count: number };
+    expect(Number(ledgerAfterSecond.count)).toBe(2);
   });
 });
 

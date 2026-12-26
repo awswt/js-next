@@ -439,6 +439,16 @@ export function resolveFriendChestProgress(
   };
 }
 
+export function friendLotteryChestPoolWeights(row: FriendLotteryChestRow): number[] {
+  return [row.ratio1 ?? 0, row.ratio2 ?? 0, row.ratio3 ?? 0, row.ratio4 ?? 0, row.ratio5 ?? 0];
+}
+
+/** Roll the friend chest reward pool level (1..5) from the ratio1..ratio5 weights of the paid tier. */
+export function pickFriendChestPoolLevel(row: FriendLotteryChestRow, roll: number): number {
+  const index = wp14bPickWeightedIndex(friendLotteryChestPoolWeights(row), roll);
+  return index >= 0 ? index + 1 : 1;
+}
+
 export function wp14bPickWeightedIndex(weights: readonly number[], roll: number): number {
   if (weights.length === 0) return -1;
   const safe = weights.map((weight) => (Number.isFinite(weight) && weight > 0 ? weight : 0));

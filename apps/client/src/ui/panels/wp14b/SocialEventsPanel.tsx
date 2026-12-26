@@ -17,6 +17,7 @@ import type {
   ChatChannelsResponse,
   ChatMessagesResponse,
   EventStateResponse,
+  FriendLotteryChestOpenResponse,
   FriendLotteryDrawResponse,
   FriendLotteryStateResponse,
   SocialFriendsResponse,
@@ -641,6 +642,7 @@ function ChatSection() {
 function LotterySection() {
   const [state, setState] = useState<FriendLotteryStateResponse | null>(null);
   const [draws, setDraws] = useState<FriendLotteryDrawResponse | null>(null);
+  const [chest, setChest] = useState<FriendLotteryChestOpenResponse | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -661,6 +663,7 @@ function LotterySection() {
     try {
       const result = await wp14bSocialEventsApi.drawFriendLottery({ count });
       setDraws(result);
+      setChest(null);
       refreshAfterPlayerState(result);
       pushRewardToast(`友情抽奖 ${count} 次完成，友情经验 +${result.friendExpGained}`);
       await load();
@@ -671,15 +674,15 @@ function LotterySection() {
     }
   };
 
-  const upgrade = async () => {
+  const openChest = async () => {
     if (busy) return;
-    setBusy('upgrade');
+    setBusy('chest');
     try {
-      const result = await wp14bSocialEventsApi.upgradeFriendChest();
-      useUiStore.getState().pushToast({
-        tone: result.upgraded ? 'reward' : 'info',
-        title: result.upgraded ? `宝箱升至 ${result.toLevel} 级` : '宝箱暂未达到升级条件',
-      });
+      const result = await wp14bSocialEventsApi.openFriendChest();
+      setChest(result);
+      setDraws(null);
+      refreshAfterPlayerState(result);
+      pushRewardToast(`开启友情宝箱·奖池 Lv.${result.poolLevel}，获得 ${formatRawRewards(result.result.rawRewards)}`);
       await load();
     } catch {
       // http layer already notifies
@@ -687,6 +690,10 @@ function LotterySection() {
       setBusy(null);
     }
   };
+
+  const chestWeights =
+    state?.chestTiers.find((entry) => entry.level === state.chestLevel)?.weights ?? [];
+  const chestWeightTotal = chestWeights.reduce((sum, weight) => sum + weight, 0);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-3">
@@ -713,6 +720,14 @@ function LotterySection() {
           <p className="text-[12px] text-mist-400">
             当前需求 {state?.chestNeed ?? 10} · 下一档 {state?.nextChestNeed ?? '已满级'}
           </p>
+          {chestWeightTotal > 0 && (
+            <p className="mt-1 text-[12px] text-mist-400">
+              开箱概率{' '}
+              {chestWeights
+                .map((weight, index) => `Lv.${index + 1} ${Math.round((weight / chestWeightTotal) * 100)}%`)
+                .join(' · ')}
+            </p>
+          )}
         </div>
       </div>
 
@@ -734,18 +749,34 @@ function LotterySection() {
           十连抽（{(state?.drawCost ?? 10) * 10} 友情点）
         </SealButton>
         <SealButton
-          loading={busy === 'upgrade'}
-          disabled={busy !== null}
-          onClick={() => void upgrade()}
+          loading={busy === 'chest'}
+          disabled={busy !== null || (state?.friendship ?? 0) < (state?.chestNeed ?? 10)}
+          onClick={() => void openChest()}
         >
           <Sparkles size={15} aria-hidden="true" />
-          升级宝箱
+          开启宝箱（{state?.chestNeed ?? 10} 友情点）
         </SealButton>
         <button type="button" className={ACTION_BUTTON} onClick={() => void load()}>
           <RefreshCw size={14} aria-hidden="true" />
           刷新
         </button>
       </div>
+
+      {chest && (
+        <section className="rounded-2xl border border-gold-300/15 bg-ink-950/35 p-3">
+          <h3 className="text-[15px] font-semibold text-gold-100">本次开箱结果</h3>
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <article className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.05] px-3 py-2">
+              <span className="text-[13px] text-mist-100">
+                {formatRawRewards(chest.result.rawRewards)}
+              </span>
+              <span className="shrink-0 text-[12px] text-gold-200">
+                宝箱 {chest.tierId} 级 · Lv.{chest.result.level} · 品质 {chest.result.quality}
+              </span>
+            </article>
+          </div>
+        </section>
+      )}
 
       <section className="min-h-[150px] rounded-2xl border border-gold-300/15 bg-ink-950/35 p-3">
         <h3 className="text-[15px] font-semibold text-gold-100">本次抽奖结果</h3>
@@ -763,9 +794,9 @@ function LotterySection() {
               </span>
             </article>
           ))}
-          {!draws && (
+          {!draws && !chest && (
             <p className="text-[13px] text-mist-300">
-              每日最多 10 次，消耗友情点必得奖池奖励；友情经验提升奖池等级，友情点满档可升级宝箱。
+              每日最多 10 次，消耗友情点必得奖池奖励；友情经验提升奖池等级；开启友情宝箱消耗当前档位友情点，按原版权重随机抽取 1–5 级奖池奖励。
             </p>
           )}
         </div>
