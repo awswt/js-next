@@ -20,6 +20,8 @@ import type {
   Wp10AmuletSlotOpenRow,
   Wp10AmuletSpecialRow,
   Wp10AmuletTemplateRow,
+  Wp10ArtifactAttribParamRow,
+  Wp10ArtifactAttributeRow,
   Wp10ArtifactExpBandRow,
   Wp10ArtifactForgeInfoRow,
   Wp10ArtifactLuckChanceRow,
@@ -159,6 +161,8 @@ export interface Wp10Lookup {
   readonly artifactUpgradeByLevel: ReadonlyMap<number, Wp10ArtifactUpgradeRow>;
   readonly artifactAdvancedByLevel: ReadonlyMap<number, Wp10ArtifactUpgradeAdvancedRow>;
   readonly artifactLuckByLevel: ReadonlyMap<number, Wp10ArtifactLuckChanceRow[]>;
+  readonly artifactAttribParamsByTemplate: ReadonlyMap<number, Wp10ArtifactAttribParamRow[]>;
+  readonly artifactAttributeById: ReadonlyMap<number, Wp10ArtifactAttributeRow>;
   readonly gemTemplateById: ReadonlyMap<number, Wp10GemTemplateRow>;
   readonly gemGrowByQuality: ReadonlyMap<number, Wp10GemGrowRow>;
   readonly gemTrainById: ReadonlyMap<number, Wp10GemTrainRow>;
@@ -218,6 +222,13 @@ export function createWp10Lookup(tables: Wp10Tables): Wp10Lookup {
   const artifactAdvancedByLevel = new Map(tables.artifact_upgrade_advanceds.map((row) => [row.level, row]));
   const artifactLuckByLevel = new Map<number, Wp10ArtifactLuckChanceRow[]>();
   for (const row of tables.artifact_luck_chances) pushMap(artifactLuckByLevel, row.id_level, row);
+  const artifactAttribParamsByTemplate = new Map<number, Wp10ArtifactAttribParamRow[]>();
+  for (const row of tables.artifact_attrib_params) pushMap(artifactAttribParamsByTemplate, row.idartifact_template, row);
+  for (const list of artifactAttribParamsByTemplate.values()) list.sort((a, b) => a.level - b.level || a.id - b.id);
+  const artifactAttributeById = new Map<number, Wp10ArtifactAttributeRow>();
+  for (const row of tables.artifact_attributes) {
+    if (typeof row.id === 'number' && !artifactAttributeById.has(row.id)) artifactAttributeById.set(row.id, row);
+  }
 
   const gemTemplateById = new Map(tables.gem_templates.map((row) => [row.id, row]));
   const gemGrowByQuality = new Map(tables.gem_grows.map((row) => [row.quality, row]));
@@ -265,6 +276,8 @@ export function createWp10Lookup(tables: Wp10Tables): Wp10Lookup {
     artifactUpgradeByLevel,
     artifactAdvancedByLevel,
     artifactLuckByLevel,
+    artifactAttribParamsByTemplate,
+    artifactAttributeById,
     gemTemplateById,
     gemGrowByQuality,
     gemTrainById,
@@ -805,6 +818,108 @@ export function resolveArtifactLuck(
   }
   const last = rows[rows.length - 1]!;
   return { luck: last.luck ?? 0, chance: round4(last.chance / total) };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5.1 法宝自身词条 → 战斗属性（S0-2 战力单一管道）                            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * 法宝词条表 `artifact_attrib_params(idartifact_template, level, attrib, param)` 的读取口径
+ * （原版客户端只带数据模型与 UI，未包含词条→战斗数值公式；此处为显式、可审计的适配策略）：
+ *
+ * 1. 累加语义：同一模板在多个等级重复给出同名 `attrib`（甚至同 level 多行），法宝当前等级 L
+ *    的词条总值 = 所有 `level <= L` 的行按属性名累加 `param`。
+ * 2. 绝对值词条（`ARTIFACT_FLAT_ATTRIB_STATS`）：量级 400~1200，与 50 级英雄基础属性同阶
+ *    （ATK≈1000 / DEF≈600 / HP≈9000），直接作为 StatBonus 绝对值叠加：
+ *    - `spec_attack`、`spec_spell` → ATK
+ *    - `spec_defence` → DEF
+ *    - `spec_hp` → HP
+ * 3. 百分点词条（`ARTIFACT_PERCENTAGE_ATTRIBS`，`param ÷ 100`，与科技树/宝石同口径）：
+ *    - `spec_hit`、`spec_crit` → critRateBonus
+ *    - `spec_dodge` → dodgeRateBonus
+ *    - `spec_block`、`spec_counter` → blockRateBonus
+ *    - `spec_damage` → dmgBonus
+ *    - `spec_protection`、`spec_crit_reduce` → dmgReduction（受 MAX_DAMAGE_REDUCTION 上限约束）
+ *    - `spec_heroic` → critDamageBonus
+ * 4. 不落数值字段的词条（忽略，不产生加成）：
+ *    - `spec_resilience`、`spec_initiative`：原版「韧性 / 先攻」为独立对抗维度，本引擎
+ *      PercentageModifiers 无对应字段；若按 ÷100 落 dmgReduction / speedPct，单件即会触顶
+ *      95% 减伤或给出 +1000% 以上速度，属错误口径，故显式排除。
+ *    - `spec1`~`spec6`、`skill`、`skill_mod`、`spec`、`normal_skill_mod`、
+ *      `normal_additional_skill`、`additional_skill`：特殊效果 / 技能 ID，不是数值词条。
+ */
+const ARTIFACT_FLAT_ATTRIB_STATS: Readonly<Record<string, 'ATK' | 'DEF' | 'HP'>> = {
+  spec_attack: 'ATK',
+  spec_spell: 'ATK',
+  spec_defence: 'DEF',
+  spec_hp: 'HP',
+};
+
+const ARTIFACT_PERCENTAGE_ATTRIBS: Readonly<Record<string, keyof PercentageModifiers>> = {
+  spec_hit: 'critRateBonus',
+  spec_crit: 'critRateBonus',
+  spec_dodge: 'dodgeRateBonus',
+  spec_block: 'blockRateBonus',
+  spec_counter: 'blockRateBonus',
+  spec_damage: 'dmgBonus',
+  spec_protection: 'dmgReduction',
+  spec_crit_reduce: 'dmgReduction',
+  spec_heroic: 'critDamageBonus',
+};
+
+export interface Wp10ArtifactAttributeBonuses {
+  /** 截至该等级按属性名累加的原始词条总值（调试 / 面板展示用） */
+  totals: Record<string, number>;
+  flatBonuses: StatBonus[];
+  percentageBonuses: PercentageModifiers;
+}
+
+/**
+ * 法宝在指定等级提供的自身属性加成（纯函数、确定性）。
+ * @param templateId `artifact_templates.idartifact_template`
+ * @param level 法宝当前等级（< 1 视为 1；仅统计 `level <= 当前等级` 的词条行）
+ */
+export function getArtifactAttributeBonuses(
+  tables: Wp10Tables,
+  templateId: number,
+  level: number,
+): Wp10ArtifactAttributeBonuses {
+  const lookup = createWp10Lookup(tables);
+  const percentage = emptyWp10Percentage();
+  const totals: Record<string, number> = {};
+  const flatMap = new Map<'ATK' | 'DEF' | 'HP', number>();
+  const currentLevel = Math.max(1, toInt(level, 1));
+  const rows = lookup.artifactAttribParamsByTemplate.get(toInt(templateId, 0)) ?? [];
+  for (const row of rows) {
+    if (row.level > currentLevel) break; // 已按 level,id 升序
+    const param = Number.isFinite(row.param) ? row.param : 0;
+    if (param === 0) continue;
+    const name = lookup.artifactAttributeById.get(row.attrib)?.name;
+    if (!name) continue;
+    totals[name] = (totals[name] ?? 0) + param;
+  }
+  for (const name of Object.keys(totals).sort((a, b) => a.localeCompare(b))) {
+    const total = totals[name]!;
+    const flatStat = ARTIFACT_FLAT_ATTRIB_STATS[name];
+    if (flatStat) {
+      flatMap.set(flatStat, (flatMap.get(flatStat) ?? 0) + total);
+      continue;
+    }
+    const field = ARTIFACT_PERCENTAGE_ATTRIBS[name];
+    if (!field) continue;
+    const value = total / 100;
+    if (field === 'dmgReduction') {
+      percentage.dmgReduction = Math.min(MAX_DAMAGE_REDUCTION, (percentage.dmgReduction ?? 0) + value);
+    } else {
+      percentage[field] = (percentage[field] ?? 0) + value;
+    }
+  }
+  const flatBonuses: StatBonus[] = [...flatMap.entries()]
+    .filter(([, value]) => value > 0)
+    .map(([stat, value]) => ({ stat, value }))
+    .sort((a, b) => a.stat.localeCompare(b.stat));
+  return { totals, flatBonuses, percentageBonuses: percentage };
 }
 
 export interface Wp10ArtifactDowngradeQuote {

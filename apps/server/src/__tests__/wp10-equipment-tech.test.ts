@@ -20,6 +20,7 @@ import {
   Wp10TechBranchResponseSchema,
   Wp10TechBranchesResponseSchema,
   computeHeroStats,
+  getArtifactAttributeBonuses,
 } from '@js/shared';
 import { buildApp } from '../app.js';
 import { getActiveSchemaDialect, setActiveSchemaDialect } from '../db/schema.js';
@@ -727,6 +728,154 @@ describe('WP10 战斗/属性接入', () => {
       fatalGuardOnce: true,
     });
     expect(unit.fatalGuardOnce).toBe(true);
+  });
+
+  it('法宝自身词条按等级累加接入 bonusesByHeroId（flat ATK/DEF/HP + 百分比暴击/命中/闪避）', async () => {
+    const guest = await createGuest();
+    await topUp(guest.playerId);
+    const state = await getState(guest.headers);
+    const heroId = state.equipment.find((row) => row.equippedHeroId)?.equippedHeroId;
+    expect(heroId).toBeTruthy();
+    const artifact = state.artifacts[0]!;
+    expect(artifact.templateId).toBe(1); // 首发法宝：神机锦囊
+    expect(artifact.level).toBe(1);
+
+    const flatOf = (bonus: { flatBonuses: ReadonlyArray<{ stat: string; value: number }> } | undefined) =>
+      Object.fromEntries((bonus?.flatBonuses ?? []).map((entry) => [entry.stat, entry.value])) as Record<string, number>;
+
+    // 1 级：只有 spec1=4076（特殊效果 ID）→ 不产生任何数值加成（仅保留首发套装等既有加成作为基线）
+    const equipped = await expectMutation(`/api/v1/artifacts/${artifact.id}/equip`, guest.headers, { heroId });
+    expect(equipped.state.artifacts.find((row) => row.id === artifact.id)?.equippedHeroId).toBe(heroId);
+    const baseBonus = equipped.state.bonusesByHeroId[heroId!]!;
+    const baseFlat = flatOf(baseBonus);
+    const baseCrit = baseBonus.percentageBonuses.critRateBonus;
+    const baseDodge = baseBonus.percentageBonuses.dodgeRateBonus;
+    const baseAtkPct = baseBonus.percentageBonuses.atkPct;
+    const baseDefPct = baseBonus.percentageBonuses.defPct;
+    const baseHpPct = baseBonus.percentageBonuses.hpPct;
+
+    // 逐级升到 8 级：2 级 spec_attack=400 → ATK+400；3 级 spec_defence=400 → DEF+400；
+    // 4 级 spec_spell=400 → ATK 再 +400；5/6/7 级 hit/dodge/crit 各 10 → 暴击率+0.1、闪避+0.1、暴击率再+0.1；
+    // 8 级 spec1=4078（特殊效果 ID）忽略，数值不变
+    const expected: Array<{ level: number; atk: number; def: number; crit: number; dodge: number }> = [
+      { level: 2, atk: 400, def: 0, crit: 0, dodge: 0 },
+      { level: 3, atk: 400, def: 400, crit: 0, dodge: 0 },
+      { level: 4, atk: 800, def: 400, crit: 0, dodge: 0 },
+      { level: 5, atk: 800, def: 400, crit: 0.1, dodge: 0 },
+      { level: 6, atk: 800, def: 400, crit: 0.1, dodge: 0.1 },
+      { level: 7, atk: 800, def: 400, crit: 0.2, dodge: 0.1 },
+      { level: 8, atk: 800, def: 400, crit: 0.2, dodge: 0.1 },
+    ];
+    let last = equipped;
+    for (const step of expected) {
+      last = await expectMutation(`/api/v1/artifacts/${artifact.id}/upgrade`, guest.headers);
+      expect(last.state.artifacts.find((row) => row.id === artifact.id)?.level).toBe(step.level);
+      const bonus = last.state.bonusesByHeroId[heroId!]!;
+      const flat = flatOf(bonus);
+      expect(flat.ATK ?? 0, `L${step.level} ATK`).toBe((baseFlat.ATK ?? 0) + step.atk);
+      expect(flat.DEF ?? 0, `L${step.level} DEF`).toBe((baseFlat.DEF ?? 0) + step.def);
+      expect(flat.HP ?? 0, `L${step.level} HP`).toBe(baseFlat.HP ?? 0);
+      expect(bonus.percentageBonuses.critRateBonus, `L${step.level} critRateBonus`).toBeCloseTo(baseCrit + step.crit, 6);
+      expect(bonus.percentageBonuses.dodgeRateBonus, `L${step.level} dodgeRateBonus`).toBeCloseTo(baseDodge + step.dodge, 6);
+      // 法宝词条不走百分比攻击/防御/生命
+      expect(bonus.percentageBonuses.atkPct).toBe(baseAtkPct);
+      expect(bonus.percentageBonuses.defPct).toBe(baseDefPct);
+      expect(bonus.percentageBonuses.hpPct).toBe(baseHpPct);
+    }
+
+    // 战力单一管道：同一武将在 computeHeroStats 带入 WP10 加成后，相对「仅套装基线」ATK +800 / DEF +400 / 暴击率 +0.2
+    const tables = app.context.tables;
+    const heroRes = await app.context.db.client.execute({
+      sql: 'SELECT template_id FROM player_heroes WHERE id = ?',
+      args: [heroId!],
+    });
+    const heroTemplateId = String((heroRes.rows[0] as unknown as Record<string, unknown>).template_id);
+    const hero = tables.heroes.find((row) => row.id === heroTemplateId);
+    expect(hero).toBeTruthy();
+    const baseline = computeHeroStats({
+      hero: hero!,
+      level: 1,
+      star: 1,
+      equipmentBonuses: baseBonus.flatBonuses,
+      percentageBonuses: baseBonus.percentageBonuses,
+    });
+    const bonus = last.state.bonusesByHeroId[heroId!]!;
+    const withArtifact = computeHeroStats({
+      hero: hero!,
+      level: 1,
+      star: 1,
+      equipmentBonuses: bonus.flatBonuses,
+      percentageBonuses: bonus.percentageBonuses,
+    });
+    expect(withArtifact.atk - baseline.atk).toBe(800);
+    expect(withArtifact.def - baseline.def).toBe(400);
+    expect(Number((withArtifact.critRate - baseline.critRate).toFixed(4))).toBe(0.2);
+  });
+
+  it('法宝词条累加口径：多行同属性累加、无对应字段词条忽略、减伤受 95% 上限约束', async () => {
+    const wp10Tables = await loadWp10Tables(app.context.tables.dir);
+
+    // 焦尾七弦琴（模板 2）24 级：
+    // spec_spell 600+600+800+800+1000+1000=4800 → ATK；spec_defence 800+800+1200=2800 → DEF；
+    // spec_hit/spec_dodge/spec_crit 各 10×3=30 → critRateBonus 0.3+0.3、dodgeRateBonus 0.3；spec1/spec2 为效果 ID 忽略
+    const tpl2 = getArtifactAttributeBonuses(wp10Tables, 2, 24);
+    expect(tpl2.totals.spec_spell).toBe(4800);
+    expect(tpl2.totals.spec_defence).toBe(2800);
+    expect(tpl2.totals.spec_hit).toBe(30);
+    expect(tpl2.totals.spec2).toBe(10136 + 10138 + 10140);
+    expect(tpl2.flatBonuses).toEqual([
+      { stat: 'ATK', value: 4800 },
+      { stat: 'DEF', value: 2800 },
+    ]);
+    expect(tpl2.percentageBonuses.critRateBonus).toBeCloseTo(0.6, 6);
+    expect(tpl2.percentageBonuses.dodgeRateBonus).toBeCloseTo(0.3, 6);
+    expect(tpl2.percentageBonuses.atkPct ?? 0).toBe(0);
+
+    // 等级截断：21 级只统计 level<=21 的行（spell 600+600+800+800+1000=3800；defence 800+800=1600）
+    const tpl2At21 = getArtifactAttributeBonuses(wp10Tables, 2, 21);
+    expect(tpl2At21.totals.spec_spell).toBe(3800);
+    expect(tpl2At21.totals.spec_defence).toBe(1600);
+    expect(tpl2At21.totals.spec_hit).toBe(30);
+    expect(tpl2At21.flatBonuses).toEqual([
+      { stat: 'ATK', value: 3800 },
+      { stat: 'DEF', value: 1600 },
+    ]);
+
+    // 韧性（模板 39）/ 先攻（模板 40）：本引擎无对应字段 → 显式忽略，不落 dmgReduction / speedPct
+    const tpl39 = getArtifactAttributeBonuses(wp10Tables, 39, 24);
+    expect(tpl39.totals.spec_resilience).toBe(200 + 400 + 600);
+    expect(tpl39.percentageBonuses.dmgReduction ?? 0).toBe(0);
+    expect(tpl39.percentageBonuses.speedPct ?? 0).toBe(0);
+    const tpl40 = getArtifactAttributeBonuses(wp10Tables, 40, 24);
+    expect(tpl40.totals.spec_initiative).toBe(2000 * 3);
+    expect(tpl40.percentageBonuses.speedPct ?? 0).toBe(0);
+
+    // 英勇（模板 38）→ critDamageBonus：200+400+600=1200 → +12.0；攻击/功法/防御按绝对值叠加
+    const tpl38 = getArtifactAttributeBonuses(wp10Tables, 38, 24);
+    expect(tpl38.percentageBonuses.critDamageBonus).toBeCloseTo(12, 6);
+    expect(tpl38.flatBonuses).toEqual([
+      { stat: 'ATK', value: 1200 + 1200 + 1400 + 1200 + 1200 + 1400 }, // spec_attack 3800 + spec_spell 3800
+      { stat: 'DEF', value: 1200 + 1200 + 1400 },
+    ]);
+
+    // 极·法宝（模板 106）含两条均从 1 级起算的词条轨（40 行 + 32 行），累加口径下两条轨的 level<=7 行全部计入：
+    // 轨一 L1-L7：attack 1000 / defence 1800 / spell 1800 / hp 400000 / crit_reduce 10 / hit 10 / protection 4
+    // 轨二 L1-L7：attack 1600 / defence 3000 / spell 3000 / hp 600000 / crit_reduce 20 / attack 2000 / defence 3400
+    const tpl106At7 = getArtifactAttributeBonuses(wp10Tables, 106, 7);
+    expect(tpl106At7.flatBonuses).toEqual([
+      { stat: 'ATK', value: 1000 + 1800 + 1600 + 3000 + 2000 },
+      { stat: 'DEF', value: 1800 + 3000 + 3400 },
+      { stat: 'HP', value: 400000 + 600000 },
+    ]);
+    expect(tpl106At7.percentageBonuses.critRateBonus).toBeCloseTo(0.1, 6);
+    expect(tpl106At7.percentageBonuses.dmgReduction).toBeCloseTo((10 + 20 + 4) / 100, 6);
+
+    // 40 级：减伤词条累加远超 100% → 受 MAX_DAMAGE_REDUCTION(0.95) 上限约束
+    const tpl106At40 = getArtifactAttributeBonuses(wp10Tables, 106, 40);
+    expect(tpl106At40.percentageBonuses.dmgReduction).toBe(0.95);
+    // 同 level 重复行计入累加（模板 32 在 25 级有 spec_hp=1400 与 spec_hp=1800 两行）
+    const tpl32At25 = getArtifactAttributeBonuses(wp10Tables, 32, 25);
+    expect(tpl32At25.totals.spec_hp).toBe(200 + 400 + 600 + 800 + 1000 + 1200 + 1400 + 1800);
   });
 });
 

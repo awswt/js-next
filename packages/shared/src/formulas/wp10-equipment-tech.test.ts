@@ -15,6 +15,7 @@ import {
   getAmuletExchangeQuote,
   getAmuletForgeQuote,
   getAmuletSlotOpenQuote,
+  getArtifactAttributeBonuses,
   getArtifactDowngradeQuote,
   getArtifactInheritQuote,
   getArtifactUpgradeQuote,
@@ -317,5 +318,74 @@ describe('WP10 1,200 节点科技树', () => {
     expect(getTechQueueBuyQuote(tables, 0)?.gold).toBe(200);
     expect(getTechQueueBuyQuote(tables, 4)).toBeNull();
     expect(getTechCdClearQuote(tables, 2)?.gold).toBe(10);
+  });
+});
+
+describe('WP10 法宝自身词条属性（S0-2 战力单一管道）', () => {
+  it('神机锦囊（模板 1）逐级词条：特殊效果 ID 忽略，攻击/防御/功法/命中/闪避/暴击按累加口径落位', () => {
+    const l1 = getArtifactAttributeBonuses(tables, 1, 1);
+    // 1 级只有 spec1=4076（特殊效果 ID）→ 无数值加成
+    expect(l1.totals).toEqual({ spec1: 4076 });
+    expect(l1.flatBonuses).toEqual([]);
+    expect(l1.percentageBonuses).toMatchObject({
+      hpPct: 0,
+      atkPct: 0,
+      defPct: 0,
+      critRateBonus: 0,
+      dodgeRateBonus: 0,
+      dmgBonus: 0,
+      dmgReduction: 0,
+    });
+
+    const l2 = getArtifactAttributeBonuses(tables, 1, 2);
+    expect(l2.flatBonuses).toEqual([{ stat: 'ATK', value: 400 }]);
+
+    const l3 = getArtifactAttributeBonuses(tables, 1, 3);
+    expect(l3.flatBonuses).toEqual([
+      { stat: 'ATK', value: 400 },
+      { stat: 'DEF', value: 400 },
+    ]);
+
+    const l4 = getArtifactAttributeBonuses(tables, 1, 4);
+    expect(l4.flatBonuses).toEqual([
+      { stat: 'ATK', value: 800 }, // spec_attack 400 + spec_spell 400
+      { stat: 'DEF', value: 400 },
+    ]);
+
+    const l5 = getArtifactAttributeBonuses(tables, 1, 5);
+    expect(l5.percentageBonuses.critRateBonus).toBeCloseTo(0.1, 6);
+    expect(l5.percentageBonuses.dodgeRateBonus ?? 0).toBe(0);
+
+    const l7 = getArtifactAttributeBonuses(tables, 1, 7);
+    expect(l7.flatBonuses).toEqual([
+      { stat: 'ATK', value: 800 },
+      { stat: 'DEF', value: 400 },
+    ]);
+    expect(l7.percentageBonuses.critRateBonus).toBeCloseTo(0.2, 6); // hit 10 + crit 10
+    expect(l7.percentageBonuses.dodgeRateBonus).toBeCloseTo(0.1, 6);
+    expect(l7.percentageBonuses.atkPct ?? 0).toBe(0);
+    expect(l7.percentageBonuses.defPct ?? 0).toBe(0);
+    expect(l7.percentageBonuses.hpPct ?? 0).toBe(0);
+
+    // 8 级新增行仍是 spec1 特殊效果 ID → 数值不变；超过最高词条等级后保持不变
+    const l8 = getArtifactAttributeBonuses(tables, 1, 8);
+    expect(l8.flatBonuses).toEqual(l7.flatBonuses);
+    expect(l8.percentageBonuses).toEqual(l7.percentageBonuses);
+    const l16 = getArtifactAttributeBonuses(tables, 1, 16);
+    expect(l16.flatBonuses).toEqual(l7.flatBonuses);
+    expect(l16.percentageBonuses).toEqual(l7.percentageBonuses);
+  });
+
+  it('确定性、等级下限、未知模板与减伤上限', () => {
+    // 同输入两次调用结果完全一致
+    expect(getArtifactAttributeBonuses(tables, 2, 24)).toEqual(getArtifactAttributeBonuses(tables, 2, 24));
+    // 等级 < 1 视为 1 级
+    expect(getArtifactAttributeBonuses(tables, 1, 0)).toEqual(getArtifactAttributeBonuses(tables, 1, 1));
+    // 未知模板 → 全零
+    const unknown = getArtifactAttributeBonuses(tables, 99999, 40);
+    expect(unknown.flatBonuses).toEqual([]);
+    expect(unknown.totals).toEqual({});
+    // 减伤词条受 MAX_DAMAGE_REDUCTION(0.95) 上限约束（模板 106 两条词条轨在 40 级累计远超 100%）
+    expect(getArtifactAttributeBonuses(tables, 106, 40).percentageBonuses.dmgReduction).toBe(0.95);
   });
 });

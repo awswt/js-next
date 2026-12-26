@@ -33,6 +33,7 @@ import {
   getAmuletRankName,
   getAmuletSlotOpenQuote,
   getAmuletSpecialEffects,
+  getArtifactAttributeBonuses,
   getArtifactDowngradeQuote,
   getArtifactExchangeQuote,
   getArtifactInheritQuote,
@@ -680,6 +681,7 @@ export interface Wp10BonusResult {
  * 聚合单玩家各武将的 WP10 加成：
  * - 装备 4 件套效果（含「英雄意志」）+ 已穿戴特技 id
  * - 护符镶嵌宝石属性（gem_propertys.property_name/property_value × 等级成长）与宝石套装
+ * - 法宝自身词条（artifact_attrib_params，按法宝当前等级累加；绝对值词条落 ATK/DEF/HP，百分点词条落百分比）
  * - 符石共鸣套装（spec1/param1 → 增伤，spec2/param2 → 减伤，百分点÷100）
  * - 科技树全节点累计百分比（computeTechTreeBonuses）
  */
@@ -749,6 +751,14 @@ export function computeWp10Bonuses(tables: Wp10Tables, input: Wp10BonusInput): W
       const guard = runeSet.bonuses.find((entry) => entry.spec === 17)?.param ?? runeSet.bonuses[1]?.param ?? 0;
       percentage.dmgBonus = (percentage.dmgBonus ?? 0) + damage / 100;
       percentage.dmgReduction = (percentage.dmgReduction ?? 0) + guard / 100;
+    }
+
+    // S0-2：法宝自身词条加成（每名武将至多 1 件已穿戴法宝；等级决定已生效的词条行）
+    const artifact = input.artifacts.find((row) => row.equippedHeroId === heroId);
+    if (artifact) {
+      const artifactBonuses = getArtifactAttributeBonuses(tables, artifact.templateId, artifact.level);
+      for (const bonus of artifactBonuses.flatBonuses) addFlat(bonus.stat, bonus.value);
+      Object.assign(percentage, mergeWp10Percentage(percentage, artifactBonuses.percentageBonuses));
     }
 
     const finalPercentage = mergeWp10Percentage(percentage, tech.percentage);
