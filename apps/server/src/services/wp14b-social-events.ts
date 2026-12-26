@@ -429,6 +429,13 @@ function formatBuddyEvent(template: string, args: readonly string[]): string {
     .trim();
 }
 
+const ASSIST_BUDDY_EVENT_IDS: Record<string, number> = {
+  ASSIST_MONSTER: 6,
+  ASSIST_ELITE: 7,
+  ASSIST_DEMON: 8,
+  ASSIST_MUTANT: 9,
+};
+
 /* -------------------------------------------------------------------------- */
 /* Social graph                                                                */
 /* -------------------------------------------------------------------------- */
@@ -542,6 +549,23 @@ export async function getSocialFriends(ctx: AppContext, playerId: string): Promi
       ];
     });
 
+    const receivedAssistRows = await tx
+      .select()
+      .from(p9Wp14bFriendDailyActions)
+      .where(eq(p9Wp14bFriendDailyActions.targetId, self.id))
+      .orderBy(desc(p9Wp14bFriendDailyActions.createdAt), desc(p9Wp14bFriendDailyActions.id))
+      .limit(20);
+    const missingAssistHelperIds = [
+      ...new Set(receivedAssistRows.map((row) => row.playerId)),
+    ].filter((id) => !playerById.has(id));
+    if (missingAssistHelperIds.length > 0) {
+      const extraHelpers = await tx
+        .select()
+        .from(players)
+        .where(inArray(players.id, missingAssistHelperIds));
+      for (const helper of extraHelpers) playerById.set(helper.id, helper);
+    }
+
     const events: Array<{
       id: number;
       icon: number;
@@ -590,6 +614,26 @@ export async function getSocialFriends(ctx: AppContext, playerId: string): Promi
         createdAt: link.updatedAt,
       });
     }
+    const assistTemplatesById = new Map(
+      config.tables.buddy_events.map((row) => [row.id, row]),
+    );
+    let assistEventsAdded = 0;
+    for (const action of receivedAssistRows) {
+      if (assistEventsAdded >= 5) break;
+      const templateId = ASSIST_BUDDY_EVENT_IDS[action.kind];
+      if (templateId === undefined) continue;
+      const helper = playerById.get(action.playerId);
+      const template = assistTemplatesById.get(templateId);
+      if (!helper || !template) continue;
+      events.push({
+        id: template.id,
+        icon: template.icon ?? 0,
+        eventDesc: template.event_desc,
+        message: formatBuddyEvent(template.event_desc, [helper.name, self.name]),
+        createdAt: action.createdAt,
+      });
+      assistEventsAdded += 1;
+    }
     events.sort((a, b) => b.createdAt - a.createdAt);
 
     const dailyActions = await tx
@@ -598,6 +642,15 @@ export async function getSocialFriends(ctx: AppContext, playerId: string): Promi
       .where(
         and(
           eq(p9Wp14bFriendDailyActions.playerId, self.id),
+          eq(p9Wp14bFriendDailyActions.periodKey, dateKey),
+        ),
+      );
+    const receivedActionsToday = await tx
+      .select()
+      .from(p9Wp14bFriendDailyActions)
+      .where(
+        and(
+          eq(p9Wp14bFriendDailyActions.targetId, self.id),
           eq(p9Wp14bFriendDailyActions.periodKey, dateKey),
         ),
       );
@@ -614,6 +667,7 @@ export async function getSocialFriends(ctx: AppContext, playerId: string): Promi
       dateKey,
       visits: dailyActions.filter((row) => row.kind === 'VISIT').length,
       assists: dailyActions.filter((row) => row.kind.startsWith('ASSIST_')).length,
+      assistsReceived: receivedActionsToday.filter((row) => row.kind.startsWith('ASSIST_')).length,
       staminaGifts: dailyActions.filter((row) => row.kind === 'STAMINA_GIFT').length,
       flowersSent: todayFlowerRows.reduce((sum, row) => sum + row.count, 0),
     };

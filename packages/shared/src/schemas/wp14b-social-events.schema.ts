@@ -395,6 +395,7 @@ export const Wp14bDailyUsageSchema = z
     dateKey: z.string().min(1),
     visits: NonNegInt,
     assists: NonNegInt,
+    assistsReceived: NonNegInt,
     staminaGifts: NonNegInt,
     flowersSent: NonNegInt,
   })

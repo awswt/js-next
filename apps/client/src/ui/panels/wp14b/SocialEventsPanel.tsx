@@ -298,7 +298,7 @@ function FriendsSection() {
         {data ? (
           <p className="mt-1 text-[12px] text-mist-300">
             声望 {data.self.reputation} · 好友 {data.friends.length} · 今日拜访 {data.daily.visits} · 送花{' '}
-            {data.daily.flowersSent}
+            {data.daily.flowersSent} · 收到协助 {data.daily.assistsReceived}
           </p>
         ) : (
           <p className="mt-1 text-[12px] text-mist-300">正在读取社交关系…</p>

@@ -173,6 +173,22 @@ describe('WP14B 好友、送花与友情抽奖 E2E', () => {
     });
     expect(assist.statusCode, assist.body).toBe(200);
     expect(assist.json().assistsToday).toBe(1);
+    const socialB = SocialFriendsResponseSchema.parse(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/api/v1/social/friends',
+          headers: headers(b.token),
+        })
+      ).json(),
+    );
+    expect(socialB.daily.assistsReceived).toBe(1);
+    expect(socialB.daily.assists).toBe(0);
+    const assistEvent = socialB.events.find((event) => event.id === 8);
+    expect(assistEvent).toBeDefined();
+    expect(assistEvent?.eventDesc).toContain('协助你击败了魔头军团');
+    expect(assistEvent?.message).toContain(socialA.self.name);
+    expect(assistEvent?.message).toContain(socialB.self.name);
 
     const stamina = await app.inject({
       method: 'POST',
