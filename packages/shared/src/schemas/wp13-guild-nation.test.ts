@@ -29,6 +29,12 @@ import {
   nationMarchTime,
   pointRaceLevelForPoints,
   resolveNationBattle,
+  teamfightBasecampCityId,
+  teamfightCityGarrison,
+  teamfightMinedResource,
+  teamfightMineGatherSeconds,
+  teamfightNormalizeEnum,
+  teamfightSeasonKey,
   wp13DeterministicBattle,
 } from '../index.js';
 
@@ -177,5 +183,23 @@ describe('WP13 跨服配置响应契约', () => {
       craftGeneralCount: 0,
     });
     expect(parsed.bets[0]?.openDay).toBe(0);
+  });
+
+  it('团战模板的翻倍枚举、阵营大本营与矿场规则来自原版表', () => {
+    const templates = catalog.tables.teamfight_city_templates ?? [];
+    const red = teamfightBasecampCityId(2, templates);
+    const blue = teamfightBasecampCityId(3, templates);
+    expect(red).toBe(14);
+    expect(blue).toBe(1);
+    expect(teamfightNormalizeEnum(16)).toBe(8);
+    expect(teamfightNormalizeEnum(6)).toBe(3);
+    expect(teamfightCityGarrison(1)).toBe(3);
+    expect(teamfightCityGarrison(7)).toBe(2);
+    expect(teamfightCityGarrison(4)).toBe(1);
+    const mines = catalog.tables.teamfight_mines ?? [];
+    expect(teamfightMineGatherSeconds(mines, 1)).toBe(10);
+    expect(teamfightMineGatherSeconds(mines, 2)).toBe(20);
+    expect(teamfightMinedResource(3)).toBe(3);
+    expect(teamfightSeasonKey(Date.UTC(2026, 11, 22, 8, 0, 0))).toBe('2026-W52');
   });
 });

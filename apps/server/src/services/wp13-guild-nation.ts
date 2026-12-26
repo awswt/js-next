@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sql, type SQL } from 'drizzle-orm';
+import { z } from 'zod';
 import {
   BattleReportSchema,
   WP13_ASSAULT_DAILY_BATTLES,
@@ -28,6 +29,17 @@ import {
   WP13_GUILD_DONATION_DAILY_LIMIT,
   WP13_POINTRACE_DAILY_FIGHTS,
   WP13_POINTRACE_MAX_LEVEL,
+  WP13_TEAMFIGHT_BLUE_SIDE,
+  WP13_TEAMFIGHT_CITY_TYPE,
+  WP13_TEAMFIGHT_COMMAND_ATTACK,
+  WP13_TEAMFIGHT_COMMAND_MINE,
+  WP13_TEAMFIGHT_COMMAND_MOVE,
+  WP13_TEAMFIGHT_COMMAND_OCCUPY,
+  WP13_TEAMFIGHT_COMMAND_SMITH,
+  WP13_TEAMFIGHT_NEUTRAL_SIDE,
+  WP13_TEAMFIGHT_OCCUPY_SECONDS,
+  WP13_TEAMFIGHT_RED_SIDE,
+  WP13_TEAMFIGHT_SIGN_MIN_LEVEL,
   Wp13CatalogSchema,
   arenaChestRewards,
   arenaChestTierForRank,
@@ -78,7 +90,14 @@ import {
   rescueTokenForQuest,
   rescueTokenGain,
   resolveNationBattle,
+  resolveOriginalTreasureReward,
   simulateBattle,
+  teamfightBasecampCityId,
+  teamfightCityGarrison,
+  teamfightMineGatherSeconds,
+  teamfightMinedResource,
+  teamfightNormalizeEnum,
+  teamfightSeasonKey,
   type BattleReport,
   type Reward,
   type Wp13ArenaChest,
@@ -137,6 +156,11 @@ import {
   type Wp13RescueChallengeResponse,
   type Wp13RescueStateResponse,
   type Wp13TableRow,
+  type Wp13TeamfightCommandRequest,
+  type Wp13TeamfightCommandResponse,
+  type Wp13TeamfightShopBuyRequest,
+  type Wp13TeamfightShopBuyResponse,
+  type Wp13TeamfightSignResponse,
   type Wp13TeamfightStateResponse,
   type Wp13UpgradeTechResponse,
   type Wp13GodListSummaryResponse,
@@ -153,6 +177,7 @@ import { loadPlayerBattleContext } from './battle-context.js';
 import { chargeRewards, settle, utcDay } from './phase5.js';
 import { ensureAssaultRuntimeSchema } from '../db/wp13-assault-runtime.schema.js';
 import { ensureNationRuntimeSchema } from '../db/wp13-nation-runtime.schema.js';
+import { ensureTeamfightRuntimeSchema } from '../db/wp13-teamfight-runtime.schema.js';
 import {
   addPlayerReputationInTransaction,
   ensurePlayerReputationInTransaction,
@@ -4665,26 +4690,246 @@ export async function claimRescueDaily(
   });
 }
 
-/* --------------------------- 团战 / 争霸赛只读 --------------------------- */
+/* ------------------------------ 团战 / 争霸赛 ----------------------------- */
 
-export async function getTeamfightState(ctx: AppContext): Promise<Wp13TeamfightStateResponse> {
-  const catalog = await loadWp13Catalog(ctx);
-  const mapRow = rowsOf(catalog, 'teamfight_maps')[0] ?? {};
-  const adjacency = buildNationAdjacency(rowsOf(catalog, 'teamfight_city_neighbors'));
-  const cities = rowsOf(catalog, 'teamfight_city_templates')
+interface TeamfightSeasonContext {
+  seasonKey: string;
+  now: number;
+  catalog: Wp13Catalog;
+  templates: Row[];
+  adjacency: Map<number, number[]>;
+  templateById: Map<number, Row>;
+}
+
+function teamfightContext(ctx: AppContext, catalog: Wp13Catalog, now: number): TeamfightSeasonContext {
+  const templates = rowsOf(catalog, 'teamfight_city_templates')
     .filter((row) => num(row, 'id') > 0)
-    .sort((a, b) => num(a, 'id') - num(b, 'id'))
-    .map((row) => {
-      const id = Math.floor(num(row, 'id'));
-      return {
-        id,
-        name: str(row, 'name', `城点${id}`),
-        type: Math.floor(num(row, 'type')),
-        side: Math.floor(num(row, 'side')),
-        icon: str(row, 'icon'),
-        adjacentCityIds: adjacency.get(id) ?? [],
-      };
-    });
+    .sort((a, b) => num(a, 'id') - num(b, 'id'));
+  return {
+    seasonKey: teamfightSeasonKey(now),
+    now,
+    catalog,
+    templates,
+    adjacency: buildNationAdjacency(rowsOf(catalog, 'teamfight_city_neighbors')),
+    templateById: new Map(templates.map((row) => [Math.floor(num(row, 'id')), row])),
+  };
+}
+
+function teamfightCityType(row: Row | undefined): number {
+  return row ? teamfightNormalizeEnum(num(row, 'type', 0)) : 0;
+}
+
+function teamfightCitySide(row: Row | undefined): number {
+  return row ? teamfightNormalizeEnum(num(row, 'side', 0)) : WP13_TEAMFIGHT_NEUTRAL_SIDE;
+}
+
+async function ensureTeamfightSeason(
+  tx: DbExecutor,
+  season: TeamfightSeasonContext,
+): Promise<void> {
+  const countRows = await dbQuery(
+    tx,
+    'SELECT COUNT(*) AS count FROM p9_wp13_teamfight_cities WHERE season_key = ?',
+    [season.seasonKey],
+  );
+  if (num(countRows[0], 'count') < season.templates.length) {
+    for (const template of season.templates) {
+      const cityId = Math.floor(num(template, 'id'));
+      const type = teamfightCityType(template);
+      const side = teamfightCitySide(template);
+      await dbQuery(
+        tx,
+        `INSERT INTO p9_wp13_teamfight_cities
+          (season_key, city_id, owner_side, owner_player_id, garrison, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (season_key, city_id) DO NOTHING`,
+        [
+          season.seasonKey,
+          cityId,
+          side,
+          null,
+          side === WP13_TEAMFIGHT_NEUTRAL_SIDE ? 0 : teamfightCityGarrison(type),
+          season.now,
+        ],
+      );
+    }
+  }
+  for (const side of [WP13_TEAMFIGHT_RED_SIDE, WP13_TEAMFIGHT_BLUE_SIDE]) {
+    await dbQuery(
+      tx,
+      `INSERT INTO p9_wp13_teamfight_side_stats (season_key, side, resource, updated_at)
+       VALUES (?, ?, 0, ?)
+       ON CONFLICT (season_key, side) DO NOTHING`,
+      [season.seasonKey, side, season.now],
+    );
+  }
+}
+
+async function loadTeamfightCityRows(
+  tx: DbExecutor,
+  seasonKey: string,
+): Promise<Map<number, Row>> {
+  const rows = await dbQuery(
+    tx,
+    'SELECT * FROM p9_wp13_teamfight_cities WHERE season_key = ? ORDER BY city_id',
+    [seasonKey],
+  );
+  return new Map(rows.map((row) => [Math.floor(num(row, 'city_id')), row]));
+}
+
+async function loadTeamfightProfile(
+  tx: DbExecutor,
+  playerId: string,
+  seasonKey: string,
+): Promise<Row | null> {
+  const rows = await dbQuery(
+    tx,
+    'SELECT * FROM p9_wp13_teamfight_profiles WHERE player_id = ? AND season_key = ? LIMIT 1',
+    [playerId, seasonKey],
+  );
+  return rows[0] ?? null;
+}
+
+async function settleTeamfightProfile(
+  tx: DbExecutor,
+  ctx: AppContext,
+  season: TeamfightSeasonContext,
+  playerId: string,
+): Promise<Row | null> {
+  const row = await loadTeamfightProfile(tx, playerId, season.seasonKey);
+  if (!row) return null;
+  let status = Math.floor(num(row, 'status'));
+  let stationCityId = Math.floor(num(row, 'station_city_id'));
+  let movingToCityId = row.moving_to_city_id === null || row.moving_to_city_id === undefined
+    ? null
+    : Math.floor(num(row, 'moving_to_city_id'));
+  let moveArriveAt = row.move_arrive_at === null || row.move_arrive_at === undefined
+    ? null
+    : Math.floor(num(row, 'move_arrive_at'));
+  let statusUntil = row.status_until === null || row.status_until === undefined
+    ? null
+    : Math.floor(num(row, 'status_until'));
+  let minedCount = Math.max(0, Math.floor(num(row, 'mined_count')));
+  let changed = false;
+
+  if (status === 1 && movingToCityId !== null && moveArriveAt !== null && season.now >= moveArriveAt) {
+    stationCityId = movingToCityId;
+    movingToCityId = null;
+    moveArriveAt = null;
+    status = 0;
+    statusUntil = null;
+    changed = true;
+  }
+  if (status === 4 && statusUntil !== null && season.now >= statusUntil) {
+    minedCount += 1;
+    status = 0;
+    statusUntil = null;
+    changed = true;
+  }
+  if (status === 5 && statusUntil !== null && season.now >= statusUntil) {
+    const template = season.templateById.get(stationCityId);
+    if (template && teamfightCityType(template) !== WP13_TEAMFIGHT_CITY_TYPE.GRAVE) {
+      const side = Math.floor(num(row, 'side'));
+      await dbQuery(
+        tx,
+        `UPDATE p9_wp13_teamfight_cities
+         SET owner_side = ?, owner_player_id = ?, garrison = ?, updated_at = ?
+         WHERE season_key = ? AND city_id = ?`,
+        [
+          side,
+          playerId,
+          teamfightCityGarrison(teamfightCityType(template)),
+          season.now,
+          season.seasonKey,
+          stationCityId,
+        ],
+      );
+    }
+    status = 0;
+    statusUntil = null;
+    changed = true;
+  }
+  if (!changed) return row;
+  await dbQuery(
+    tx,
+    `UPDATE p9_wp13_teamfight_profiles
+     SET station_city_id = ?, moving_to_city_id = ?, move_arrive_at = ?,
+         status = ?, status_until = ?, mined_count = ?, updated_at = ?
+     WHERE player_id = ? AND season_key = ?`,
+    [
+      stationCityId,
+      movingToCityId,
+      moveArriveAt,
+      status,
+      statusUntil,
+      minedCount,
+      season.now,
+      playerId,
+      season.seasonKey,
+    ],
+  );
+  return (await loadTeamfightProfile(tx, playerId, season.seasonKey)) ?? row;
+}
+
+function teamfightProfileView(row: Row): NonNullable<Wp13TeamfightStateResponse['profile']> {
+  const status = Math.floor(num(row, 'status'));
+  return {
+    side: Math.floor(num(row, 'side')) === WP13_TEAMFIGHT_RED_SIDE
+      ? WP13_TEAMFIGHT_RED_SIDE
+      : WP13_TEAMFIGHT_BLUE_SIDE,
+    withGuild: boolValue(row.with_guild),
+    guildId: row.guild_id === null || row.guild_id === undefined ? null : str(row, 'guild_id'),
+    stationCityId: Math.max(1, Math.floor(num(row, 'station_city_id', 1))),
+    movingToCityId:
+      row.moving_to_city_id === null || row.moving_to_city_id === undefined
+        ? null
+        : Math.floor(num(row, 'moving_to_city_id')),
+    moveArriveAt:
+      row.move_arrive_at === null || row.move_arrive_at === undefined
+        ? null
+        : Math.floor(num(row, 'move_arrive_at')),
+    status:
+      status === 1 || status === 4 || status === 5 ? status : 0,
+    statusUntil:
+      row.status_until === null || row.status_until === undefined
+        ? null
+        : Math.floor(num(row, 'status_until')),
+    minedCount: Math.max(0, Math.floor(num(row, 'mined_count'))),
+    signedAt: Math.max(0, Math.floor(num(row, 'signed_at'))),
+  };
+}
+
+async function buildTeamfightStateTx(
+  tx: DbExecutor,
+  season: TeamfightSeasonContext,
+  profileRow: Row | null,
+): Promise<Wp13TeamfightStateResponse> {
+  const mapRow = rowsOf(season.catalog, 'teamfight_maps')[0] ?? {};
+  const runtimeCities = await loadTeamfightCityRows(tx, season.seasonKey);
+  const cities = season.templates.map((row) => {
+    const id = Math.floor(num(row, 'id'));
+    const runtime = runtimeCities.get(id);
+    return {
+      id,
+      name: str(row, 'name', `城点${id}`),
+      type: teamfightCityType(row),
+      side: runtime ? Math.floor(num(runtime, 'owner_side', teamfightCitySide(row))) : teamfightCitySide(row),
+      icon: str(row, 'icon'),
+      adjacentCityIds: season.adjacency.get(id) ?? [],
+      ownerPlayerId:
+        runtime?.owner_player_id === null || runtime?.owner_player_id === undefined
+          ? null
+          : str(runtime, 'owner_player_id'),
+      garrison: runtime ? Math.max(0, Math.floor(num(runtime, 'garrison'))) : 0,
+    };
+  });
+  const sideRows = await dbQuery(
+    tx,
+    'SELECT side, resource FROM p9_wp13_teamfight_side_stats WHERE season_key = ?',
+    [season.seasonKey],
+  );
+  const redStats = sideRows.find((row) => Math.floor(num(row, 'side')) === WP13_TEAMFIGHT_RED_SIDE);
+  const blueStats = sideRows.find((row) => Math.floor(num(row, 'side')) === WP13_TEAMFIGHT_BLUE_SIDE);
   return {
     map: {
       id: Math.max(1, Math.floor(num(mapRow, 'id', 1))),
@@ -4692,7 +4937,7 @@ export async function getTeamfightState(ctx: AppContext): Promise<Wp13TeamfightS
       desc: str(mapRow, 'desc'),
     },
     cities,
-    buffers: rowsOf(catalog, 'teamfight_buffers')
+    buffers: rowsOf(season.catalog, 'teamfight_buffers')
       .filter((row) => num(row, 'id') > 0)
       .map((row) => ({
         id: Math.floor(num(row, 'id')),
@@ -4702,22 +4947,638 @@ export async function getTeamfightState(ctx: AppContext): Promise<Wp13TeamfightS
         rankAttack: num(row, 'rank_attack'),
         rankDefence: num(row, 'rank_defence'),
       })),
-    mines: rowsOf(catalog, 'teamfight_mines')
+    mines: rowsOf(season.catalog, 'teamfight_mines')
       .filter((row) => num(row, 'id') > 0 || row.gather_time !== undefined)
       .map((row, index) => ({
         id: Math.max(1, Math.floor(num(row, 'id', index + 1))),
         gatherTime: Math.max(0, Math.floor(num(row, 'gather_time'))),
       })),
-    turrets: rowsOf(catalog, 'teamfight_turrets')
+    turrets: rowsOf(season.catalog, 'teamfight_turrets')
       .filter((row) => num(row, 'id') > 0 || row.turret_count !== undefined)
       .map((row, index) => ({
         id: Math.max(1, Math.floor(num(row, 'id', index + 1))),
         turretCount: Math.max(0, Math.floor(num(row, 'turret_count'))),
         lifeDrain: num(row, 'life_drain'),
       })),
-    buffCount: rowsOf(catalog, 'teamfight_bonuss').length,
-    shopCount: rowsOf(catalog, 'teamfight_shops').length,
+    buffCount: rowsOf(season.catalog, 'teamfight_bonuss').length,
+    shopCount: rowsOf(season.catalog, 'teamfight_shops').length,
+    season: {
+      key: season.seasonKey,
+      signOpen: true,
+      minLevel: WP13_TEAMFIGHT_SIGN_MIN_LEVEL,
+      occupySeconds: WP13_TEAMFIGHT_OCCUPY_SECONDS,
+    },
+    signed: profileRow !== null,
+    profile: profileRow ? teamfightProfileView(profileRow) : null,
+    shops: rowsOf(season.catalog, 'teamfight_shops')
+      .filter((row) => num(row, 'id') > 0)
+      .sort((a, b) => num(a, 'id') - num(b, 'id'))
+      .map((row) => ({
+        id: Math.floor(num(row, 'id')),
+        costHonorPoint: Math.max(0, Math.floor(num(row, 'cost_honor_point'))),
+        itemTreasureType: Math.max(0, Math.floor(num(row, 'item_treasure_type'))),
+        itemParam1: Math.max(0, Math.floor(num(row, 'item_param1'))),
+      })),
+    sideStats: {
+      redResource: Math.max(0, Math.floor(num(redStats, 'resource'))),
+      blueResource: Math.max(0, Math.floor(num(blueStats, 'resource'))),
+    },
   };
+}
+
+async function writeTeamfightAction(
+  tx: DbExecutor,
+  actionId: string,
+  playerId: string,
+  seasonKey: string,
+  command: number,
+  cityId: number | null,
+  detail: Record<string, unknown>,
+  now: number,
+): Promise<void> {
+  await dbQuery(
+    tx,
+    `INSERT INTO p9_wp13_teamfight_actions
+      (id, player_id, season_key, command, city_id, detail_json, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [actionId, playerId, seasonKey, command, cityId, JSON.stringify(detail), now],
+  );
+}
+
+export async function getTeamfightState(
+  ctx: AppContext,
+  playerId?: string,
+): Promise<Wp13TeamfightStateResponse> {
+  const catalog = await loadWp13Catalog(ctx);
+  const now = ctx.now();
+  const season = teamfightContext(ctx, catalog, now);
+  if (!playerId) {
+    return ctx.db.withTransaction(async (tx) => {
+      await ensureTeamfightSeason(tx, season);
+      return buildTeamfightStateTx(tx, season, null);
+    });
+  }
+  await ensureTeamfightRuntimeSchema(ctx.db);
+  return ctx.db.withTransaction(async (tx) => {
+    await ensureTeamfightSeason(tx, season);
+    const profile = await settleTeamfightProfile(tx, ctx, season, playerId);
+    return buildTeamfightStateTx(tx, season, profile);
+  });
+}
+
+export async function signTeamfight(
+  ctx: AppContext,
+  playerId: string,
+  withGuildRequested: boolean,
+): Promise<Wp13TeamfightSignResponse> {
+  await ensureTeamfightRuntimeSchema(ctx.db);
+  const catalog = await loadWp13Catalog(ctx);
+  const season = teamfightContext(ctx, catalog, ctx.now());
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    if (player.level < WP13_TEAMFIGHT_SIGN_MIN_LEVEL) {
+      throw appError(
+        'PREREQUISITE_NOT_MET',
+        `团战报名需达到 ${WP13_TEAMFIGHT_SIGN_MIN_LEVEL} 级`,
+      );
+    }
+    await ensureTeamfightSeason(tx, season);
+    if (await loadTeamfightProfile(tx, playerId, season.seasonKey)) {
+      throw appError('CONFLICT', '已报名本季团战');
+    }
+    const membership = withGuildRequested ? await getMembershipOptional(tx, playerId) : null;
+    if (withGuildRequested && !membership) {
+      throw appError('PREREQUISITE_NOT_MET', '加入同盟后才可报名同盟团战');
+    }
+    const guildId = membership?.guildId ?? null;
+    let side: number | null = null;
+    if (guildId) {
+      const sameGuild = await dbQuery(
+        tx,
+        `SELECT side FROM p9_wp13_teamfight_profiles
+         WHERE season_key = ? AND guild_id = ? AND with_guild = 1
+         ORDER BY signed_at LIMIT 1`,
+        [season.seasonKey, guildId],
+      );
+      if (sameGuild[0]) side = Math.floor(num(sameGuild[0], 'side'));
+    }
+    if (side === null) {
+      const counts = await dbQuery(
+        tx,
+        'SELECT side, COUNT(*) AS count FROM p9_wp13_teamfight_profiles WHERE season_key = ? GROUP BY side',
+        [season.seasonKey],
+      );
+      const red = counts.find((row) => Math.floor(num(row, 'side')) === WP13_TEAMFIGHT_RED_SIDE);
+      const blue = counts.find((row) => Math.floor(num(row, 'side')) === WP13_TEAMFIGHT_BLUE_SIDE);
+      side = num(red, 'count') <= num(blue, 'count')
+        ? WP13_TEAMFIGHT_RED_SIDE
+        : WP13_TEAMFIGHT_BLUE_SIDE;
+    }
+    const basecampCityId = teamfightBasecampCityId(side, season.templates);
+    if (basecampCityId === null) throw appError('INTERNAL_ERROR', '团战配置缺少阵营大本营');
+    try {
+      await dbQuery(
+        tx,
+        `INSERT INTO p9_wp13_teamfight_profiles
+          (player_id, season_key, side, guild_id, with_guild, station_city_id,
+           moving_to_city_id, move_arrive_at, status, status_until, mined_count,
+           signed_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, 0, NULL, 0, ?, ?)`,
+        [
+          playerId,
+          season.seasonKey,
+          side,
+          guildId,
+          guildId ? 1 : 0,
+          basecampCityId,
+          season.now,
+          season.now,
+        ],
+      );
+    } catch (error) {
+      if (isUniqueViolation(error)) throw appError('CONFLICT', '已报名本季团战');
+      throw error;
+    }
+    const profile = await loadTeamfightProfile(tx, playerId, season.seasonKey);
+    const state = await buildTeamfightStateTx(tx, season, profile);
+    return {
+      signed: true,
+      seasonKey: season.seasonKey,
+      side: side === WP13_TEAMFIGHT_RED_SIDE
+        ? WP13_TEAMFIGHT_RED_SIDE
+        : WP13_TEAMFIGHT_BLUE_SIDE,
+      basecampCityId,
+      state,
+    };
+  });
+}
+
+async function teamfightEnemyUnits(
+  tx: DbExecutor,
+  ctx: AppContext,
+  repos: Repositories,
+  playerId: string,
+  playerLevel: number,
+  cityId: number,
+  cityType: number,
+  ownerPlayerId: string | null,
+  seed: number,
+): Promise<ReturnType<typeof buildWp13GuardUnits>> {
+  if (ownerPlayerId && ownerPlayerId !== playerId) {
+    try {
+      const opponent = await loadWp13PlayerContext(repos, ctx.tables, ownerPlayerId);
+      if (opponent.units.length > 0) {
+        return opponent.units.map((unit) => ({ ...unit, side: 'ENEMY' as const }));
+      }
+    } catch {
+      // 对手未布阵或数据不完整时，使用该城点的配置守卫兜底。
+    }
+  }
+  const basecamp = cityType === WP13_TEAMFIGHT_CITY_TYPE.BASECAMP;
+  const fortress = cityType === WP13_TEAMFIGHT_CITY_TYPE.FORTRESS || cityType === WP13_TEAMFIGHT_CITY_TYPE.TOWN;
+  return buildWp13GuardUnits(ctx.tables, {
+    prefix: `wp13_teamfight_${cityId}_${seed}`,
+    level: Math.max(1, playerLevel + (basecamp ? 4 : fortress ? 1 : -2)),
+    star: basecamp ? 4 : fortress ? 3 : 2,
+    count: basecamp ? 5 : fortress ? 4 : 3,
+    rotation: seed + cityId,
+  });
+}
+
+export async function commandTeamfight(
+  ctx: AppContext,
+  playerId: string,
+  input: Wp13TeamfightCommandRequest,
+): Promise<Wp13TeamfightCommandResponse> {
+  await ensureTeamfightRuntimeSchema(ctx.db);
+  const catalog = await loadWp13Catalog(ctx);
+  const season = teamfightContext(ctx, catalog, ctx.now());
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    await ensureTeamfightSeason(tx, season);
+    const profile = await settleTeamfightProfile(tx, ctx, season, playerId);
+    if (!profile) throw appError('PREREQUISITE_NOT_MET', '请先报名本季团战');
+    const side = Math.floor(num(profile, 'side'));
+    const stationCityId = Math.floor(num(profile, 'station_city_id'));
+    const status = Math.floor(num(profile, 'status'));
+    const targetCityId = input.idCity ?? stationCityId;
+    const targetTemplate = season.templateById.get(targetCityId);
+    if (!targetTemplate) throw appError('NOT_FOUND', '团战城池不存在');
+    if (status !== 0) {
+      throw appError('CONFLICT', '当前正在行军、采集或占领中，请等待行动完成');
+    }
+    const actionId = randomUUID();
+    const message = await (async (): Promise<string> => {
+      if (input.command === WP13_TEAMFIGHT_COMMAND_MOVE) {
+        if (input.idCity === undefined) throw appError('VALIDATION_ERROR', '行军需要指定目标城池');
+        if (targetCityId === stationCityId) throw appError('CONFLICT', '已位于目标城池');
+        const moveSeconds = nationMarchTime(
+          stationCityId,
+          targetCityId,
+          rowsOf(catalog, 'teamfight_city_neighbors'),
+        );
+        if (moveSeconds === null) throw appError('PREREQUISITE_NOT_MET', '目标城池不与当前驻地相邻');
+        const arriveAt = season.now + moveSeconds * 1000;
+        await dbQuery(
+          tx,
+          `UPDATE p9_wp13_teamfight_profiles
+           SET status = 1, moving_to_city_id = ?, move_arrive_at = ?, status_until = NULL, updated_at = ?
+           WHERE player_id = ? AND season_key = ?`,
+          [targetCityId, arriveAt, season.now, playerId, season.seasonKey],
+        );
+        await writeTeamfightAction(
+          tx,
+          actionId,
+          playerId,
+          season.seasonKey,
+          input.command,
+          targetCityId,
+          { fromCityId: stationCityId, moveSeconds, arriveAt },
+          season.now,
+        );
+        return `开始向 ${str(targetTemplate, 'name', `城点${targetCityId}`)} 行军，${moveSeconds} 秒后抵达`;
+      }
+      if (input.command === WP13_TEAMFIGHT_COMMAND_ATTACK) {
+        const adjacency = targetCityId === stationCityId
+          ? 0
+          : nationMarchTime(stationCityId, targetCityId, rowsOf(catalog, 'teamfight_city_neighbors'));
+        if (adjacency === null) throw appError('PREREQUISITE_NOT_MET', '只能攻击驻地或相邻城池');
+        const cityRows = await loadTeamfightCityRows(tx, season.seasonKey);
+        const runtimeCity = cityRows.get(targetCityId);
+        if (!runtimeCity) throw appError('NOT_FOUND', '团战城池未初始化');
+        if (Math.floor(num(runtimeCity, 'owner_side')) === side) {
+          throw appError('CONFLICT', '不能攻击己方阵营城池');
+        }
+        const garrison = Math.max(0, Math.floor(num(runtimeCity, 'garrison')));
+        const ownerPlayerId =
+          runtimeCity.owner_player_id === null || runtimeCity.owner_player_id === undefined
+            ? null
+            : str(runtimeCity, 'owner_player_id');
+        if (garrison <= 0 && !ownerPlayerId) {
+          throw appError('PREREQUISITE_NOT_MET', '城内已无敌军，可直接占领');
+        }
+        const seed = ctx.nextSeed() >>> 0;
+        const playerContext = await loadWp13PlayerContext(repos, ctx.tables, playerId);
+        const enemyUnits = await teamfightEnemyUnits(
+          tx,
+          ctx,
+          repos,
+          playerId,
+          player.level,
+          targetCityId,
+          teamfightCityType(targetTemplate),
+          ownerPlayerId,
+          seed,
+        );
+        const battleReport = simulateBattle({
+          mode: 'PVP',
+          seed,
+          units: [...playerContext.units, ...enemyUnits],
+          ...(playerContext.spiritBeast
+            ? { spiritBeasts: { PLAYER: playerContext.spiritBeast } }
+            : {}),
+        });
+        const won = battleReport.summary.winnerSide === 'PLAYER';
+        const garrisonRemaining = won ? Math.max(0, garrison - 1) : garrison;
+        if (won) {
+          const ownerSide = garrisonRemaining === 0
+            ? WP13_TEAMFIGHT_NEUTRAL_SIDE
+            : Math.floor(num(runtimeCity, 'owner_side'));
+          const nextOwner = garrisonRemaining === 0 ? null : ownerPlayerId;
+          await dbQuery(
+            tx,
+            `UPDATE p9_wp13_teamfight_cities
+             SET owner_side = ?, owner_player_id = ?, garrison = ?, updated_at = ?
+             WHERE season_key = ? AND city_id = ?`,
+            [ownerSide, nextOwner, garrisonRemaining, season.now, season.seasonKey, targetCityId],
+          );
+          if (garrisonRemaining === 0 && ownerPlayerId && ownerPlayerId !== playerId) {
+            const opponentProfile = await loadTeamfightProfile(tx, ownerPlayerId, season.seasonKey);
+            if (opponentProfile) {
+              const opponentSide = Math.floor(num(opponentProfile, 'side'));
+              const basecamp =
+                teamfightBasecampCityId(opponentSide, season.templates) ??
+                Math.floor(num(opponentProfile, 'station_city_id', 1));
+              await dbQuery(
+                tx,
+                `UPDATE p9_wp13_teamfight_profiles
+                 SET station_city_id = ?, moving_to_city_id = NULL, move_arrive_at = NULL,
+                     status = 0, status_until = NULL, updated_at = ?
+                 WHERE player_id = ? AND season_key = ?`,
+                [basecamp, season.now, ownerPlayerId, season.seasonKey],
+              );
+            }
+          }
+        }
+        const replayId = await saveWp13Replay(repos, {
+          playerId,
+          opponentId: ownerPlayerId ?? `teamfight_city_${targetCityId}`,
+          mode: 'PVP',
+          stageId: `wp13_teamfight:${actionId}`,
+          seed,
+          won,
+          report: battleReport,
+          rewards: [],
+          now: season.now,
+        });
+        await writeTeamfightAction(
+          tx,
+          actionId,
+          playerId,
+          season.seasonKey,
+          input.command,
+          targetCityId,
+          { won, seed, garrisonRemaining, replayId, opponentPlayerId: ownerPlayerId },
+          season.now,
+        );
+        const state = await buildTeamfightStateTx(
+          tx,
+          season,
+          await settleTeamfightProfile(tx, ctx, season, playerId),
+        );
+        const commandResponse: Wp13TeamfightCommandResponse = {
+          command: input.command,
+          seasonKey: season.seasonKey,
+          message: won
+            ? `攻破 ${str(targetTemplate, 'name', `城点${targetCityId}`)} 一层守军`
+            : `进攻 ${str(targetTemplate, 'name', `城点${targetCityId}`)} 失败`,
+          state,
+          battle: {
+            cityId: targetCityId,
+            opponentPlayerId: ownerPlayerId,
+            won,
+            seed,
+            battleReport,
+            replayId,
+            garrisonRemaining,
+            pointGained: 0,
+          },
+        };
+        return commandResponse.message;
+      }
+      if (input.command === WP13_TEAMFIGHT_COMMAND_OCCUPY) {
+        if (targetCityId !== stationCityId) throw appError('PREREQUISITE_NOT_MET', '只能在当前驻地占领城池');
+        if (teamfightCityType(targetTemplate) === WP13_TEAMFIGHT_CITY_TYPE.GRAVE) {
+          throw appError('CONFLICT', '墓地不可占领');
+        }
+        const cityRows = await loadTeamfightCityRows(tx, season.seasonKey);
+        const runtimeCity = cityRows.get(targetCityId);
+        if (!runtimeCity) throw appError('NOT_FOUND', '团战城池未初始化');
+        if (Math.floor(num(runtimeCity, 'owner_side')) === side) {
+          throw appError('CONFLICT', '该城池已属于己方阵营');
+        }
+        if (Math.floor(num(runtimeCity, 'garrison')) > 0) {
+          throw appError('PREREQUISITE_NOT_MET', '城内仍有守军，请先击败守军');
+        }
+        const completesAt = season.now + WP13_TEAMFIGHT_OCCUPY_SECONDS * 1000;
+        await dbQuery(
+          tx,
+          `UPDATE p9_wp13_teamfight_profiles
+           SET status = 5, status_until = ?, updated_at = ?
+           WHERE player_id = ? AND season_key = ?`,
+          [completesAt, season.now, playerId, season.seasonKey],
+        );
+        await writeTeamfightAction(
+          tx,
+          actionId,
+          playerId,
+          season.seasonKey,
+          input.command,
+          targetCityId,
+          { completesAt, seconds: WP13_TEAMFIGHT_OCCUPY_SECONDS },
+          season.now,
+        );
+        return `开始占领 ${str(targetTemplate, 'name', `城点${targetCityId}`)}，${WP13_TEAMFIGHT_OCCUPY_SECONDS} 秒后完成`;
+      }
+      if (input.command === WP13_TEAMFIGHT_COMMAND_MINE) {
+        if (targetCityId !== stationCityId) throw appError('PREREQUISITE_NOT_MET', '只能在当前驻地采集');
+        if (teamfightCityType(targetTemplate) !== WP13_TEAMFIGHT_CITY_TYPE.MINE) {
+          throw appError('PREREQUISITE_NOT_MET', '当前城池不是矿场');
+        }
+        const sequence = Math.max(1, Math.floor(num(profile, 'mined_count')) + 1);
+        const gatherSeconds = teamfightMineGatherSeconds(
+          rowsOf(catalog, 'teamfight_mines'),
+          sequence,
+        );
+        if (gatherSeconds <= 0) throw appError('INTERNAL_ERROR', '团战矿场配置缺少采集时间');
+        const completesAt = season.now + gatherSeconds * 1000;
+        await dbQuery(
+          tx,
+          `UPDATE p9_wp13_teamfight_profiles
+           SET status = 4, status_until = ?, updated_at = ?
+           WHERE player_id = ? AND season_key = ?`,
+          [completesAt, season.now, playerId, season.seasonKey],
+        );
+        await writeTeamfightAction(
+          tx,
+          actionId,
+          playerId,
+          season.seasonKey,
+          input.command,
+          targetCityId,
+          { gatherSeconds, completesAt, sequence },
+          season.now,
+        );
+        return `开始在矿场采集，${gatherSeconds} 秒后完成`;
+      }
+      if (input.command === WP13_TEAMFIGHT_COMMAND_SMITH) {
+        if (targetCityId !== stationCityId) throw appError('PREREQUISITE_NOT_MET', '只能在当前驻地锻造');
+        if (teamfightCityType(targetTemplate) !== WP13_TEAMFIGHT_CITY_TYPE.SMITH) {
+          throw appError('PREREQUISITE_NOT_MET', '当前城池不是铁匠铺');
+        }
+        const minedCount = Math.max(0, Math.floor(num(profile, 'mined_count')));
+        if (minedCount <= 0) throw appError('PREREQUISITE_NOT_MET', '暂无可锻造的矿材');
+        const resourceGained = teamfightMinedResource(minedCount);
+        await dbQuery(
+          tx,
+          `UPDATE p9_wp13_teamfight_side_stats
+           SET resource = resource + ?, updated_at = ?
+           WHERE season_key = ? AND side = ?`,
+          [resourceGained, season.now, season.seasonKey, side],
+        );
+        await dbQuery(
+          tx,
+          `UPDATE p9_wp13_teamfight_profiles
+           SET mined_count = 0, updated_at = ?
+           WHERE player_id = ? AND season_key = ?`,
+          [season.now, playerId, season.seasonKey],
+        );
+        await writeTeamfightAction(
+          tx,
+          actionId,
+          playerId,
+          season.seasonKey,
+          input.command,
+          targetCityId,
+          { resourceGained, minedCount },
+          season.now,
+        );
+        return `锻造完成，为阵营贡献 ${resourceGained} 点资源`;
+      }
+      throw appError('VALIDATION_ERROR', '不支持的团战指令');
+    })();
+
+    const updatedProfile = await settleTeamfightProfile(tx, ctx, season, playerId);
+    const state = await buildTeamfightStateTx(tx, season, updatedProfile);
+    const actionRows = await dbQuery(
+      tx,
+      'SELECT * FROM p9_wp13_teamfight_actions WHERE id = ? LIMIT 1',
+      [actionId],
+    );
+    const base: Wp13TeamfightCommandResponse = {
+      command: input.command,
+      seasonKey: season.seasonKey,
+      message,
+      state,
+    };
+    if (input.command === WP13_TEAMFIGHT_COMMAND_MOVE) {
+      return {
+        ...base,
+        moved: {
+          fromCityId: stationCityId,
+          toCityId: targetCityId,
+          moveSeconds: Math.max(1, Math.ceil((num(updatedProfile, 'move_arrive_at') - season.now) / 1000)),
+          arriveAt: Math.floor(num(updatedProfile, 'move_arrive_at')),
+        },
+      };
+    }
+    if (input.command === WP13_TEAMFIGHT_COMMAND_ATTACK) {
+      const detail = parseStoredJson(z.record(z.string(), z.unknown()), str(actionRows[0], 'detail_json', '{}'), 'teamfight action');
+      const replayMatch = await findWp13ReplayByStageId(tx, playerId, `wp13_teamfight:${actionId}`);
+      if (!replayMatch) throw appError('INTERNAL_ERROR', '团战战报未落库');
+      return {
+        ...base,
+        battle: {
+          cityId: targetCityId,
+          opponentPlayerId:
+            detail.opponentPlayerId === null || detail.opponentPlayerId === undefined
+              ? null
+              : String(detail.opponentPlayerId),
+          won: boolValue(detail.won),
+          seed: Math.max(0, Math.floor(Number(detail.seed ?? 0))),
+          battleReport: replayMatch.report,
+          replayId: replayMatch.id,
+          garrisonRemaining: Math.max(0, Math.floor(Number(detail.garrisonRemaining ?? 0))),
+          pointGained: 0,
+        },
+      };
+    }
+    if (input.command === WP13_TEAMFIGHT_COMMAND_OCCUPY) {
+      return {
+        ...base,
+        occupy: {
+          cityId: targetCityId,
+          completesAt: Math.floor(num(updatedProfile, 'status_until')),
+          seconds: WP13_TEAMFIGHT_OCCUPY_SECONDS,
+        },
+      };
+    }
+    if (input.command === WP13_TEAMFIGHT_COMMAND_MINE) {
+      return {
+        ...base,
+        mine: {
+          cityId: targetCityId,
+          gatherSeconds: Math.max(1, Math.ceil((num(updatedProfile, 'status_until') - season.now) / 1000)),
+          completesAt: Math.floor(num(updatedProfile, 'status_until')),
+          sequence: Math.max(1, Math.floor(num(profile, 'mined_count')) + 1),
+        },
+      };
+    }
+    if (input.command === WP13_TEAMFIGHT_COMMAND_SMITH) {
+      const detail = parseStoredJson(z.record(z.string(), z.unknown()), str(actionRows[0], 'detail_json', '{}'), 'teamfight action');
+      return {
+        ...base,
+        smith: {
+          cityId: targetCityId,
+          resourceGained: Math.max(0, Math.floor(Number(detail.resourceGained ?? 0))),
+          sideResource:
+            side === WP13_TEAMFIGHT_RED_SIDE
+              ? state.sideStats?.redResource ?? 0
+              : state.sideStats?.blueResource ?? 0,
+        },
+      };
+    }
+    return base;
+  });
+}
+
+export async function buyTeamfightShopItem(
+  ctx: AppContext,
+  playerId: string,
+  input: Wp13TeamfightShopBuyRequest,
+): Promise<Wp13TeamfightShopBuyResponse> {
+  await ensureTeamfightRuntimeSchema(ctx.db);
+  const catalog = await loadWp13Catalog(ctx);
+  const season = teamfightContext(ctx, catalog, ctx.now());
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    await ensureTeamfightSeason(tx, season);
+    const profile = await settleTeamfightProfile(tx, ctx, season, playerId);
+    const shopRow = rowsOf(catalog, 'teamfight_shops').find(
+      (row) => Math.floor(num(row, 'id')) === input.itemId,
+    );
+    if (!shopRow) throw appError('NOT_FOUND', '团战商店商品不存在');
+    const costHonorPoint = Math.max(0, Math.floor(num(shopRow, 'cost_honor_point')));
+    const claimKey = input.requestId
+      ? `teamfight-shop:${input.requestId}`
+      : `teamfight-shop:${randomUUID()}`;
+    const existingRows = await dbQuery(
+      tx,
+      `SELECT rewards_json FROM p9_wp13_claim_ledger
+       WHERE player_id = ? AND claim_type = ? AND claim_key = ? LIMIT 1`,
+      [playerId, 'teamfight_shop', claimKey],
+    );
+    if (existingRows[0]) {
+      const rewards = parseRewards(str(existingRows[0], 'rewards_json', '[]'));
+      const balance = await repos.wp7.currencies.get(playerId, 'honor_point');
+      const playerState = await settle(repos, ctx.tables, playerId, season.now);
+      const state = await buildTeamfightStateTx(tx, season, profile);
+      return {
+        operate: 'OK',
+        itemId: input.itemId,
+        costHonorPoint,
+        honorPointConsumed: costHonorPoint,
+        honorPointBalance: balance,
+        rewards,
+        playerState,
+        state,
+      };
+    }
+    const spent = await repos.wp7.currencies.trySpend(playerId, 'honor_point', costHonorPoint, season.now);
+    if (!spent) {
+      const balance = await repos.wp7.currencies.get(playerId, 'honor_point');
+      throw appError(
+        'INSUFFICIENT_RESOURCES',
+        `荣誉点不足（需要 ${costHonorPoint}，当前 ${balance}）`,
+      );
+    }
+    const reward = resolveOriginalTreasureReward(
+      Math.floor(num(shopRow, 'item_treasure_type')),
+      Math.floor(num(shopRow, 'item_param1')),
+    );
+    if (!reward) throw appError('INTERNAL_ERROR', '团战商店奖励类型尚未映射');
+    const rewards = await applyRewards(repos, ctx.tables, playerId, [reward], season.now);
+    await insertClaimLedger(tx, playerId, 'teamfight_shop', claimKey, rewards, season.now);
+    const balance = await repos.wp7.currencies.get(playerId, 'honor_point');
+    const playerState = await settle(repos, ctx.tables, playerId, season.now);
+    const state = await buildTeamfightStateTx(tx, season, profile);
+    return {
+      operate: 'OK',
+      itemId: input.itemId,
+      costHonorPoint,
+      honorPointConsumed: costHonorPoint,
+      honorPointBalance: balance,
+      rewards,
+      playerState,
+      state,
+    };
+  });
 }
 
 export async function getCraftState(ctx: AppContext): Promise<Wp13CraftStateResponse> {

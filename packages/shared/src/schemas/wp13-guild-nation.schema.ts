@@ -854,6 +854,8 @@ export const Wp13TeamfightStateResponseSchema = z.object({
       side: z.number().int(),
       icon: z.string(),
       adjacentCityIds: z.array(PosInt),
+      ownerPlayerId: Id.nullable().optional(),
+      garrison: NonNegInt.optional(),
     }),
   ),
   buffers: z.array(
@@ -876,8 +878,138 @@ export const Wp13TeamfightStateResponseSchema = z.object({
   ),
   buffCount: NonNegInt,
   shopCount: NonNegInt,
+  season: z
+    .object({
+      key: z.string().min(1),
+      signOpen: z.boolean(),
+      minLevel: PosInt,
+      occupySeconds: PosInt,
+    })
+    .optional(),
+  signed: z.boolean().optional(),
+  profile: z
+    .object({
+      side: z.union([z.literal(2), z.literal(3)]),
+      withGuild: z.boolean(),
+      guildId: Id.nullable(),
+      stationCityId: PosInt,
+      movingToCityId: PosInt.nullable(),
+      moveArriveAt: NonNegInt.nullable(),
+      status: z.union([z.literal(0), z.literal(1), z.literal(4), z.literal(5)]),
+      statusUntil: NonNegInt.nullable(),
+      minedCount: NonNegInt,
+      signedAt: NonNegInt,
+    })
+    .nullable()
+    .optional(),
+  shops: z
+    .array(
+      z.object({
+        id: PosInt,
+        costHonorPoint: NonNegInt,
+        itemTreasureType: NonNegInt,
+        itemParam1: NonNegInt,
+      }),
+    )
+    .optional(),
+  sideStats: z
+    .object({ redResource: NonNegInt, blueResource: NonNegInt })
+    .optional(),
 });
 export type Wp13TeamfightStateResponse = z.infer<typeof Wp13TeamfightStateResponseSchema>;
+
+export const Wp13TeamfightSignRequestSchema = z
+  .object({ withGuild: z.boolean().default(false) })
+  .strict();
+export type Wp13TeamfightSignRequest = z.infer<typeof Wp13TeamfightSignRequestSchema>;
+
+export const Wp13TeamfightSignResponseSchema = z
+  .object({
+    signed: z.literal(true),
+    seasonKey: z.string().min(1),
+    side: z.union([z.literal(2), z.literal(3)]),
+    basecampCityId: PosInt,
+    state: Wp13TeamfightStateResponseSchema,
+  })
+  .strict();
+export type Wp13TeamfightSignResponse = z.infer<typeof Wp13TeamfightSignResponseSchema>;
+
+export const Wp13TeamfightCommandRequestSchema = z
+  .object({
+    command: z.union([z.literal(1), z.literal(2), z.literal(7), z.literal(8), z.literal(11)]),
+    idCity: PosInt.optional(),
+    idOther: Id.optional(),
+    isGold: z.boolean().optional(),
+  })
+  .strict();
+export type Wp13TeamfightCommandRequest = z.infer<typeof Wp13TeamfightCommandRequestSchema>;
+
+export const Wp13TeamfightCommandResponseSchema = z
+  .object({
+    command: z.union([z.literal(1), z.literal(2), z.literal(7), z.literal(8), z.literal(11)]),
+    seasonKey: z.string().min(1),
+    message: z.string(),
+    state: Wp13TeamfightStateResponseSchema,
+    moved: z
+      .object({
+        fromCityId: PosInt,
+        toCityId: PosInt,
+        moveSeconds: PosInt,
+        arriveAt: NonNegInt,
+      })
+      .optional(),
+    battle: z
+      .object({
+        cityId: PosInt,
+        opponentPlayerId: Id.nullable(),
+        won: z.boolean(),
+        seed: NonNegInt,
+        battleReport: BattleReportSchema,
+        replayId: Id,
+        garrisonRemaining: NonNegInt,
+        pointGained: NonNegInt,
+      })
+      .optional(),
+    occupy: z
+      .object({ cityId: PosInt, completesAt: NonNegInt, seconds: PosInt })
+      .optional(),
+    mine: z
+      .object({
+        cityId: PosInt,
+        gatherSeconds: PosInt,
+        completesAt: NonNegInt,
+        sequence: PosInt,
+      })
+      .optional(),
+    smith: z
+      .object({
+        cityId: PosInt,
+        resourceGained: NonNegInt,
+        sideResource: NonNegInt,
+      })
+      .optional(),
+  })
+  .strict();
+export type Wp13TeamfightCommandResponse = z.infer<typeof Wp13TeamfightCommandResponseSchema>;
+
+export const Wp13TeamfightShopBuyRequestSchema = z
+  .object({ itemId: PosInt, requestId: Id.optional() })
+  .strict();
+export type Wp13TeamfightShopBuyRequest = z.infer<typeof Wp13TeamfightShopBuyRequestSchema>;
+
+export const Wp13TeamfightShopBuyResponseSchema = z
+  .object({
+    operate: z.literal('OK'),
+    itemId: PosInt,
+    costHonorPoint: NonNegInt,
+    honorPointConsumed: NonNegInt,
+    honorPointBalance: NonNegInt,
+    rewards: RewardListSchema,
+    playerState: PlayerStateResponseSchema,
+    state: Wp13TeamfightStateResponseSchema,
+  })
+  .strict();
+export type Wp13TeamfightShopBuyResponse = z.infer<typeof Wp13TeamfightShopBuyResponseSchema>;
 
 export const Wp13CraftStateResponseSchema = z.object({
   times: z.array(

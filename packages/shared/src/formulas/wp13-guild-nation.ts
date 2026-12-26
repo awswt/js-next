@@ -816,6 +816,70 @@ export function teamfightRankRewards(rank: number, rows: readonly Row[]): Reward
   ]);
 }
 
+export const WP13_TEAMFIGHT_SIGN_MIN_LEVEL = 25;
+export const WP13_TEAMFIGHT_OCCUPY_SECONDS = 30;
+export const WP13_TEAMFIGHT_NEUTRAL_SIDE = 1;
+export const WP13_TEAMFIGHT_RED_SIDE = 2;
+export const WP13_TEAMFIGHT_BLUE_SIDE = 3;
+export const WP13_TEAMFIGHT_COMMAND_MOVE = 1;
+export const WP13_TEAMFIGHT_COMMAND_ATTACK = 2;
+export const WP13_TEAMFIGHT_COMMAND_MINE = 7;
+export const WP13_TEAMFIGHT_COMMAND_SMITH = 8;
+export const WP13_TEAMFIGHT_COMMAND_OCCUPY = 11;
+
+export const WP13_TEAMFIGHT_CITY_TYPE = {
+  BASECAMP: 1,
+  GRAVE: 2,
+  TURRET: 3,
+  MINE: 4,
+  SMITH: 5,
+  PORTAL: 6,
+  FORTRESS: 7,
+  TOWN: 8,
+} as const;
+
+/** 原版模板把 type/side 存成枚举的两倍，运行时统一还原为客户端使用的枚举值。 */
+export function teamfightNormalizeEnum(raw: number): number {
+  const value = Math.max(0, Math.floor(wp13Num({ raw }, 'raw', 0)));
+  return value > 0 && value % 2 === 0 ? value / 2 : value;
+}
+
+export function teamfightSeasonKey(nowMs: number): string {
+  const date = new Date(Math.max(0, Math.floor(nowMs)));
+  const utc = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const day = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - day);
+  const yearStart = Date.UTC(utc.getUTCFullYear(), 0, 1);
+  const week = Math.ceil(((utc.getTime() - yearStart) / 86_400_000 + 1) / 7);
+  return `${utc.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
+export function teamfightBasecampCityId(side: number, templateRows: readonly Row[]): number | null {
+  const normalizedSide = Math.floor(side);
+  const row = templateRows.find(
+    (entry) =>
+      teamfightNormalizeEnum(wp13Num(entry, 'type', 0)) === WP13_TEAMFIGHT_CITY_TYPE.BASECAMP &&
+      teamfightNormalizeEnum(wp13Num(entry, 'side', 0)) === normalizedSide,
+  );
+  return row ? Math.max(1, Math.floor(wp13Num(row, 'id', 0))) : null;
+}
+
+export function teamfightCityGarrison(type: number): number {
+  if (type === WP13_TEAMFIGHT_CITY_TYPE.BASECAMP) return 3;
+  if (type === WP13_TEAMFIGHT_CITY_TYPE.FORTRESS || type === WP13_TEAMFIGHT_CITY_TYPE.TOWN) return 2;
+  return 1;
+}
+
+export function teamfightMineGatherSeconds(rows: readonly Row[], sequence: number): number {
+  if (rows.length === 0) return 0;
+  const index = Math.min(rows.length - 1, Math.max(0, Math.floor(sequence) - 1));
+  return Math.max(1, Math.floor(wp13Num(rows[index]!, 'gather_time', 10)));
+}
+
+export function teamfightMinedResource(minedCount: number): number {
+  return Math.max(0, Math.floor(minedCount));
+}
+
 /* -------------------------- 神将榜 / 封神榜投影 ------------------------- */
 
 export interface ArenaChestTier {

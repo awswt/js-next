@@ -22,6 +22,9 @@ import {
   Wp13NationGarrisonRequestSchema,
   Wp13NationMarchRequestSchema,
   Wp13PointRaceChallengeRequestSchema,
+  Wp13TeamfightCommandRequestSchema,
+  Wp13TeamfightShopBuyRequestSchema,
+  Wp13TeamfightSignRequestSchema,
   Wp13UpdateMemberRoleRequestSchema,
 } from '@js/shared';
 import { getAuth, requireAuth } from '../lib/auth.js';
@@ -31,6 +34,7 @@ import {
   battleAssault,
   buyAssaultDouble,
   buyAssaultStamina,
+  buyTeamfightShopItem,
   challengePointRace,
   challengeRescueQuest,
   claimArenaChest,
@@ -40,6 +44,7 @@ import {
   claimLadderReward,
   claimPointRace,
   claimRescueDaily,
+  commandTeamfight,
   craftNationCard,
   createGuild,
   donateGuild,
@@ -73,6 +78,7 @@ import {
   reviveAssaultHero,
   resolveGuildApplication,
   settleNationCity,
+  signTeamfight,
   transferGuildLeader,
   updateGuildMemberRole,
   upgradeGuildTech,
@@ -350,7 +356,24 @@ export const wp13GuildNationRoutes: FastifyPluginAsync = async (app) => {
     parseInput(EmptyBodySchema, request.body ?? {});
     return claimRescueDaily(ctx, auth.playerId);
   });
-  app.get('/wp13/teamfight/state', { preHandler: authGuard }, async () => getTeamfightState(ctx));
+  app.get('/wp13/teamfight/state', { preHandler: authGuard }, async (request) =>
+    getTeamfightState(ctx, getAuth(request).playerId),
+  );
+  app.post('/wp13/teamfight/sign', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13TeamfightSignRequestSchema, request.body ?? {});
+    return signTeamfight(ctx, auth.playerId, body.withGuild);
+  });
+  app.post('/wp13/teamfight/command', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13TeamfightCommandRequestSchema, request.body);
+    return commandTeamfight(ctx, auth.playerId, body);
+  });
+  app.post('/wp13/teamfight/shop/buy', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13TeamfightShopBuyRequestSchema, request.body);
+    return buyTeamfightShopItem(ctx, auth.playerId, body);
+  });
   app.get('/wp13/craft/state', { preHandler: authGuard }, async () => getCraftState(ctx));
 
   /* ------------------------------ 神将榜 --------------------------------- */

@@ -1,9 +1,145 @@
 import { useEffect, useState } from 'react';
-import { Award, Clock, Map, Shield } from 'lucide-react';
-import type { Wp13CraftStateResponse, Wp13TeamfightStateResponse } from '@js/shared';
-import { formatNumber } from '../../../lib/format';
+import {
+  Award,
+  Clock,
+  Crosshair,
+  Hammer,
+  Map,
+  RefreshCw,
+  Shield,
+  ShoppingBag,
+  Swords,
+  UsersRound,
+} from 'lucide-react';
+import type {
+  Wp13CraftStateResponse,
+  Wp13TeamfightCommandRequest,
+  Wp13TeamfightCommandResponse,
+  Wp13TeamfightStateResponse,
+} from '@js/shared';
+import { formatDateTime, formatNumber, formatRewards } from '../../../lib/format';
 import { wp13Api } from '../../../net/wp13-api';
+import { usePlayerStore } from '../../../stores/player-store';
+import { useUiStore } from '../../../stores/ui-store';
+import { SealButton } from '../../kit';
+import { makeRequestId, openReportReplay } from '../wp15/Wp15Shared';
 import { Wp13Error, Wp13Loading, Wp13SectionTitle, Wp13Stat, WP13_CARD, WP13_SUBCARD } from './wp13-ui';
+
+type TeamfightCity = Wp13TeamfightStateResponse['cities'][number];
+export type TeamfightBattle = NonNullable<Wp13TeamfightCommandResponse['battle']>;
+type TeamfightShopItem = NonNullable<Wp13TeamfightStateResponse['shops']>[number];
+
+export interface TeamfightCityAction {
+  command: 1 | 2 | 7 | 8 | 11;
+  label: string;
+  disabled?: boolean;
+}
+
+const CITY_TYPE_LABEL: Record<number, string> = {
+  1: '大本营',
+  2: '墓地',
+  3: '炮塔',
+  4: '矿场',
+  5: '铁匠铺',
+  6: '传送点',
+  7: '关隘',
+  8: '据点',
+};
+
+function teamfightSideLabel(side: number): string {
+  if (side === 2) return '红方';
+  if (side === 3) return '蓝方';
+  return '中立';
+}
+
+export function teamfightCityActions(
+  state: Wp13TeamfightStateResponse,
+  city: TeamfightCity,
+): TeamfightCityAction[] {
+  const profile = state.profile;
+  if (!state.signed || !profile || profile.status !== 0) return [];
+  const stationCityId = profile.stationCityId;
+  const garrison = city.garrison ?? 0;
+  const hasDefenders = garrison > 0 || Boolean(city.ownerPlayerId);
+  const enemyCity = city.side !== profile.side;
+
+  if (city.id === stationCityId) {
+    const actions: TeamfightCityAction[] = [];
+    if (city.type === 5) {
+      actions.push({ command: 8, label: '锻造', disabled: profile.minedCount <= 0 });
+    } else if (city.type === 4) {
+      actions.push({ command: 7, label: '采矿' });
+    }
+    if (enemyCity && hasDefenders) {
+      actions.push({ command: 2, label: '攻城' });
+    } else if (enemyCity && city.type !== 2) {
+      actions.push({ command: 11, label: '占领' });
+    }
+    return actions;
+  }
+
+  if (!city.adjacentCityIds.includes(stationCityId)) return [];
+  const actions: TeamfightCityAction[] = [{ command: 1, label: '行军' }];
+  if (enemyCity && hasDefenders) actions.push({ command: 2, label: '攻城' });
+  return actions;
+}
+
+export function openTeamfightReplay(battle: TeamfightBattle, cityName: string): void {
+  openReportReplay(battle.battleReport, {
+    won: battle.won,
+    title: `团战 · ${cityName}`,
+    opponentName: battle.opponentPlayerId ? '敌方玩家' : '团战守军',
+    source: 'wp13',
+    chapterName: '军团与跨服竞技',
+  });
+}
+
+function cityName(state: Wp13TeamfightStateResponse, cityId: number): string {
+  return state.cities.find((city) => city.id === cityId)?.name ?? `城点 #${cityId}`;
+}
+
+function statusSummary(
+  state: Wp13TeamfightStateResponse,
+  now: number,
+): { label: string; detail: string } {
+  const profile = state.profile;
+  if (!state.signed || !profile) {
+    return {
+      label: '尚未报名',
+      detail: `本季 ${state.season?.key ?? '团战'} · 个人或同盟均可报名，同盟报名需先加入同盟`,
+    };
+  }
+  const stationName = cityName(state, profile.stationCityId);
+  const until = profile.statusUntil;
+  const remaining = until === null ? 0 : Math.max(0, Math.ceil((until - now) / 1000));
+  if (profile.status === 1) {
+    const target =
+      profile.movingToCityId === null ? '目标城池' : cityName(state, profile.movingToCityId);
+    return {
+      label: `${teamfightSideLabel(profile.side)} · 行军中`,
+      detail:
+        remaining > 0
+          ? `由 ${stationName} 前往 ${target}，约 ${remaining} 秒后抵达`
+          : `正在抵达 ${target}`,
+    };
+  }
+  if (profile.status === 4) {
+    return {
+      label: `${teamfightSideLabel(profile.side)} · 采矿中`,
+      detail: remaining > 0 ? `约 ${remaining} 秒完成，已采 ${profile.minedCount} 份矿材` : '采矿即将完成',
+    };
+  }
+  if (profile.status === 5) {
+    return {
+      label: `${teamfightSideLabel(profile.side)} · 占领中`,
+      detail: remaining > 0 ? `约 ${remaining} 秒后占领 ${stationName}` : `即将占领 ${stationName}`,
+    };
+  }
+  return {
+    label: `${teamfightSideLabel(profile.side)} · 待命`,
+    detail: `驻地 ${stationName} · 已采 ${profile.minedCount} 份矿材 · 报名时间 ${formatDateTime(profile.signedAt)}`,
+  };
+}
 
 export function Wp13CrossServerSection({
   initialTeamfight,
@@ -19,6 +155,13 @@ export function Wp13CrossServerSection({
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
     initialTeamfight && initialCraft ? 'ready' : 'loading',
   );
+  const [busy, setBusy] = useState<string | null>(null);
+  const [lastBattle, setLastBattle] = useState<{
+    battle: TeamfightBattle;
+    cityName: string;
+  } | null>(null);
+  const [shopBalance, setShopBalance] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
   const load = async () => {
     try {
@@ -36,6 +179,14 @@ export function Wp13CrossServerSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const profileStatus = teamfight?.profile?.status ?? 0;
+  useEffect(() => {
+    if (profileStatus !== 1 && profileStatus !== 4 && profileStatus !== 5) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [profileStatus]);
+
   if (status === 'loading' && (!teamfight || !craft)) {
     return <Wp13Loading label="正在读取跨服团战与争霸赛配置…" />;
   }
@@ -43,6 +194,64 @@ export function Wp13CrossServerSection({
     return <Wp13Error message="跨服配置加载失败" onRetry={() => void load()} />;
   }
   if (!teamfight || !craft) return null;
+
+  const run = async (key: string, action: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(key);
+    try {
+      await action();
+    } catch {
+      return;
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const sign = (withGuild: boolean) =>
+    run(`sign:${withGuild ? 'guild' : 'solo'}`, async () => {
+      const response = await wp13Api.teamfightSign(withGuild);
+      setTeamfight(response.state);
+      useUiStore.getState().pushToast({
+        tone: 'success',
+        title: '团战报名成功',
+        message: `${teamfightSideLabel(response.side)} · 驻地 ${cityName(response.state, response.basecampCityId)}`,
+      });
+    });
+
+  const executeCommand = (command: 1 | 2 | 7 | 8 | 11, city: TeamfightCity) =>
+    run(`command:${command}:${city.id}`, async () => {
+      const body: Wp13TeamfightCommandRequest = { command, idCity: city.id };
+      const response = await wp13Api.teamfightCommand(body);
+      setTeamfight(response.state);
+      if (response.battle) {
+        setLastBattle({ battle: response.battle, cityName: city.name });
+        openTeamfightReplay(response.battle, city.name);
+      }
+      useUiStore.getState().pushToast({
+        tone: response.battle?.won ? 'reward' : 'info',
+        title: '团战指令完成',
+        message: response.message,
+      });
+    });
+
+  const buyShopItem = (item: TeamfightShopItem) =>
+    run(`shop:${item.id}`, async () => {
+      const response = await wp13Api.teamfightShopBuy(
+        item.id,
+        makeRequestId('teamfight-shop'),
+      );
+      setTeamfight(response.state);
+      setShopBalance(response.honorPointBalance);
+      usePlayerStore.getState().applySnapshot(response.playerState);
+      useUiStore.getState().pushToast({
+        tone: 'reward',
+        title: '团战荣誉商店兑换成功',
+        message: `消耗 ${response.honorPointConsumed} 荣誉点 · ${formatRewards(response.rewards)}`,
+      });
+    });
+
+  const currentStatus = statusSummary(teamfight, now);
+  const profile = teamfight.profile;
 
   return (
     <div className="thin-scroll h-full min-h-0 overflow-y-auto px-3 pb-4 pt-2" data-testid="wp13-cross-section">
@@ -56,21 +265,126 @@ export function Wp13CrossServerSection({
 
       <div className="grid gap-3 lg:grid-cols-2">
         <section className={WP13_CARD}>
-          <Wp13SectionTitle title="跨服团战 47 城" detail={teamfight.map.desc || '城市、矿点、炮塔与 Buff 配置投影'} />
-          <div className="thin-scroll max-h-[330px] space-y-1.5 overflow-y-auto pr-1">
-            {teamfight.cities.slice(0, 24).map((city) => (
-              <div key={city.id} className={`${WP13_SUBCARD} flex items-center justify-between gap-2 text-[12px]`}>
-                <span className="flex min-w-0 items-center gap-2 text-mist-100">
-                  <Map size={13} className="shrink-0 text-gold-200" aria-hidden="true" />
-                  <span className="truncate">
-                    #{city.id} {city.name}
-                  </span>
+          <Wp13SectionTitle
+            title="跨服团战 47 城"
+            detail={teamfight.map.desc || '城市、矿点、炮塔与 Buff 配置投影'}
+            action={
+              teamfight.season ? (
+                <span className="rounded-full border border-gold-300/30 px-2 py-0.5 text-[11px] text-gold-100">
+                  赛季 {teamfight.season.key}
                 </span>
-                <span className="shrink-0 text-[11px] text-mist-400">
-                  邻城 {city.adjacentCityIds.length} · 阵营 {city.side}
-                </span>
+              ) : null
+            }
+          />
+          <div className={`${WP13_SUBCARD} mb-2`} data-testid="teamfight-profile">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-1.5 text-[12px] font-semibold text-gold-100">
+                  <Shield size={13} aria-hidden="true" />
+                  {currentStatus.label}
+                </div>
+                <div className="mt-1 text-[11px] text-mist-300">{currentStatus.detail}</div>
               </div>
-            ))}
+              {teamfight.sideStats ? (
+                <div className="text-right text-[11px] text-mist-400">
+                  <div>红方资源 {formatNumber(teamfight.sideStats.redResource)}</div>
+                  <div>蓝方资源 {formatNumber(teamfight.sideStats.blueResource)}</div>
+                </div>
+              ) : null}
+            </div>
+            {!teamfight.signed || !profile ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <SealButton
+                  variant="primary"
+                  className="min-h-[44px] px-4 text-[12px]"
+                  loading={busy === 'sign:solo'}
+                  disabled={busy !== null && busy !== 'sign:solo'}
+                  onClick={() => void sign(false)}
+                >
+                  <UsersRound size={14} aria-hidden="true" />
+                  个人报名
+                </SealButton>
+                <SealButton
+                  variant="secondary"
+                  className="min-h-[44px] px-4 text-[12px]"
+                  loading={busy === 'sign:guild'}
+                  disabled={busy !== null && busy !== 'sign:guild'}
+                  onClick={() => void sign(true)}
+                >
+                  <Shield size={14} aria-hidden="true" />
+                  同盟报名（需已加入同盟）
+                </SealButton>
+              </div>
+            ) : null}
+          </div>
+
+          {lastBattle ? (
+            <div
+              className={`${WP13_SUBCARD} mb-2 flex flex-wrap items-center justify-between gap-2 border-gold-300/25 text-[12px]`}
+              data-testid="teamfight-last-battle"
+            >
+              <span className="flex items-center gap-1.5 text-mist-100">
+                <Swords size={13} className="text-gold-200" aria-hidden="true" />
+                最近战报：{lastBattle.cityName} · {lastBattle.battle.won ? '胜利' : '落败'} · 剩余守军{' '}
+                {lastBattle.battle.garrisonRemaining}
+              </span>
+              <SealButton
+                variant="secondary"
+                className="min-h-[36px] px-3 text-[11px]"
+                onClick={() => openTeamfightReplay(lastBattle.battle, lastBattle.cityName)}
+              >
+                <Crosshair size={13} aria-hidden="true" />
+                查看战报回放
+              </SealButton>
+            </div>
+          ) : null}
+
+          <div className="thin-scroll max-h-[420px] space-y-1.5 overflow-y-auto pr-1">
+            {teamfight.cities.map((city) => {
+              const actions = teamfightCityActions(teamfight, city);
+              return (
+                <div
+                  key={city.id}
+                  className={`${WP13_SUBCARD} flex flex-wrap items-center justify-between gap-2 text-[12px]`}
+                >
+                  <span className="flex min-w-0 items-center gap-2 text-mist-100">
+                    <Map size={13} className="shrink-0 text-gold-200" aria-hidden="true" />
+                    <span className="truncate">
+                      #{city.id} {city.name}
+                    </span>
+                  </span>
+                  {actions.length > 0 ? (
+                    <span className="flex shrink-0 flex-wrap items-center gap-1">
+                      {actions.map((action) => {
+                        const busyKey = `command:${action.command}:${city.id}`;
+                        return (
+                          <button
+                            key={action.command}
+                            type="button"
+                            disabled={busy !== null || action.disabled}
+                            onClick={() => void executeCommand(action.command, city)}
+                            className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-gold-300/35 bg-ink-900/45 px-2.5 text-[11px] font-semibold text-gold-100 transition-colors hover:border-gold-200/70 disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            {action.command === 8 ? <Hammer size={11} aria-hidden="true" /> : null}
+                            {action.command === 7 ? <Award size={11} aria-hidden="true" /> : null}
+                            {action.command === 1 ? <RefreshCw size={11} aria-hidden="true" /> : null}
+                            {action.command === 2 || action.command === 11 ? (
+                              <Swords size={11} aria-hidden="true" />
+                            ) : null}
+                            {busy === busyKey ? '执行中…' : action.label}
+                          </button>
+                        );
+                      })}
+                    </span>
+                  ) : null}
+                  <span className="w-full shrink-0 text-[11px] text-mist-400 sm:w-auto">
+                    {CITY_TYPE_LABEL[city.type] ?? `类型 ${city.type}`} · {teamfightSideLabel(city.side)} · 邻城{' '}
+                    {city.adjacentCityIds.length} · 守军 {city.garrison ?? 0}
+                    {city.ownerPlayerId ? ' · 玩家占领' : ''}
+                  </span>
+                </div>
+              );
+            })}
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <div className={WP13_SUBCARD}>
@@ -123,10 +437,54 @@ export function Wp13CrossServerSection({
             ))}
           </div>
           <p className="mt-2 text-[11px] text-mist-400">
-            当前界面为跨服团战/争霸赛配置与状态投影；下注、淘汰赛赛程推进与英雄帖商店购买将在后续多人并发阶段补齐。
+            团战已接通报名、行军、攻城、占领、采矿、锻造与荣誉商店；争霸赛竞猜与英雄帖商店仍为配置投影，待后续补齐写接口。
           </p>
         </section>
       </div>
+
+      {teamfight.shops && teamfight.shops.length > 0 ? (
+        <section className={`${WP13_CARD} mt-3`} data-testid="teamfight-shop">
+          <Wp13SectionTitle
+            title="团战荣誉商店"
+            detail="使用荣誉点兑换原版道具，奖励由服务端权威结算"
+            action={
+              <span className="text-[11px] text-gold-100">
+                荣誉点余额：{shopBalance === null ? '购买后结算显示' : formatNumber(shopBalance)}
+              </span>
+            }
+          />
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+            {teamfight.shops.map((item) => {
+              const busyKey = `shop:${item.id}`;
+              return (
+                <div key={item.id} className={`${WP13_SUBCARD} flex flex-col gap-2`}>
+                  <div className="flex items-center justify-between text-[12px] text-mist-100">
+                    <span className="flex items-center gap-1.5 font-semibold text-gold-100">
+                      <ShoppingBag size={13} aria-hidden="true" />
+                      团战道具 #{item.id}
+                    </span>
+                    <span className="text-[11px] text-gold-200">
+                      {formatNumber(item.costHonorPoint)} 荣誉点
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-mist-400">
+                    奖励资源 {item.itemTreasureType} × {formatNumber(item.itemParam1)}
+                  </div>
+                  <SealButton
+                    variant="secondary"
+                    className="min-h-[38px] px-3 text-[12px]"
+                    loading={busy === busyKey}
+                    disabled={busy !== null && busy !== busyKey}
+                    onClick={() => void buyShopItem(item)}
+                  >
+                    兑换
+                  </SealButton>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

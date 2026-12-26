@@ -38,6 +38,10 @@ import {
   Wp13PointRaceClaimResponseSchema,
   Wp13PointRaceStateResponseSchema,
   Wp13RescueChallengeResponseSchema,
+  Wp13TeamfightCommandResponseSchema,
+  Wp13TeamfightShopBuyResponseSchema,
+  Wp13TeamfightSignResponseSchema,
+  Wp13TeamfightStateResponseSchema,
   Wp13UpgradeTechResponseSchema,
 } from '@js/shared';
 import { buildApp } from '../app.js';
@@ -1020,5 +1024,327 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
       payload: {},
     });
     expect(again.statusCode).toBe(409);
+  });
+
+  it('团战报名校验 25 级与同盟条件，荣誉商店按原版奖励入账并支持幂等重试', async () => {
+    const lowLevel = await createGuest(24);
+    const lowState = parse(
+      Wp13TeamfightStateResponseSchema,
+      await app.inject({
+        method: 'GET',
+        url: '/api/v1/wp13/teamfight/state',
+        headers: lowLevel.headers,
+      }),
+    );
+    expect(lowState.signed).toBe(false);
+    expect(lowState.profile).toBeNull();
+    expect(lowState.cities).toHaveLength(47);
+    expect(lowState.cities[0]).toMatchObject({ id: 1, type: 1, side: 3, garrison: 3 });
+    expect(lowState.cities[13]).toMatchObject({ id: 14, type: 1, side: 2, garrison: 3 });
+    expect(lowState.shops).toHaveLength(5);
+    const lowSign = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/teamfight/sign',
+      headers: lowLevel.headers,
+      payload: {},
+    });
+    expect(lowSign.statusCode).toBe(400);
+    expect(lowSign.body).toContain('25');
+
+    const player = await createGuest(30);
+    const guildSign = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/teamfight/sign',
+      headers: player.headers,
+      payload: { withGuild: true },
+    });
+    expect(guildSign.statusCode).toBe(400);
+    const signed = parse(
+      Wp13TeamfightSignResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/teamfight/sign',
+        headers: player.headers,
+        payload: {},
+      }),
+    );
+    expect(signed.side === 2 || signed.side === 3).toBe(true);
+    expect(signed.basecampCityId).toBe(signed.side === 2 ? 14 : 1);
+    expect(signed.state.profile?.stationCityId).toBe(signed.basecampCityId);
+    const duplicate = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/teamfight/sign',
+      headers: player.headers,
+      payload: {},
+    });
+    expect(duplicate.statusCode).toBe(409);
+
+    await app.context.db.client.execute({
+      sql: `INSERT INTO wp7_player_currencies (player_id, currency, amount, updated_at)
+            VALUES (?, 'honor_point', 120, ?)
+            ON CONFLICT (player_id, currency) DO UPDATE SET amount = excluded.amount`,
+      args: [player.playerId, Date.UTC(2026, 11, 22, 8, 0, 0)],
+    });
+    const bought = parse(
+      Wp13TeamfightShopBuyResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/teamfight/shop/buy',
+        headers: player.headers,
+        payload: { itemId: 2, requestId: 'teamfight-shop-1' },
+      }),
+    );
+    expect(bought).toMatchObject({
+      operate: 'OK',
+      costHonorPoint: 50,
+      honorPointConsumed: 50,
+      honorPointBalance: 70,
+    });
+    expect(bought.rewards).toEqual([
+      expect.objectContaining({ type: 'CURRENCY', currencyId: 'advanced_material', amount: 1 }),
+    ]);
+    const retried = parse(
+      Wp13TeamfightShopBuyResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/teamfight/shop/buy',
+        headers: player.headers,
+        payload: { itemId: 2, requestId: 'teamfight-shop-1' },
+      }),
+    );
+    expect(retried.honorPointBalance).toBe(70);
+    expect(retried.rewards).toEqual(bought.rewards);
+    const balances = await app.context.db.client.execute({
+      sql: `SELECT currency, amount FROM wp7_player_currencies
+            WHERE player_id = ? AND currency IN ('honor_point', 'advanced_material')
+            ORDER BY currency`,
+      args: [player.playerId],
+    });
+    expect(
+      balances.rows.map((row) => ({ currency: String(row.currency), amount: Number(row.amount) })),
+    ).toEqual([
+      { currency: 'advanced_material', amount: 1 },
+      { currency: 'honor_point', amount: 70 },
+    ]);
+    const ledger = await app.context.db.client.execute({
+      sql: `SELECT COUNT(*) AS count FROM p9_wp13_claim_ledger
+            WHERE player_id = ? AND claim_type = 'teamfight_shop'`,
+      args: [player.playerId],
+    });
+    expect(Number(ledger.rows[0]?.count)).toBe(1);
+
+    const insufficient = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/teamfight/shop/buy',
+      headers: player.headers,
+      payload: { itemId: 4, requestId: 'teamfight-shop-2' },
+    });
+    expect(insufficient.statusCode).toBe(400);
+    expect(insufficient.body).toContain('荣誉点不足');
+  });
+
+  it('团战行军、真实攻城回放、占领、挖矿锻造与阵营资源完整结算', async () => {
+    const now = Date.UTC(2026, 11, 22, 8, 0, 0);
+    const player = await createGuest(30);
+    await app.context.db.client.execute({
+      sql: 'UPDATE player_heroes SET level = 80 WHERE player_id = ?',
+      args: [player.playerId],
+    });
+    const signed = parse(
+      Wp13TeamfightSignResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/teamfight/sign',
+        headers: player.headers,
+        payload: {},
+      }),
+    );
+    const firstTarget = signed.state.cities.find(
+      (city) => city.id !== signed.basecampCityId && city.adjacentCityIds.includes(signed.basecampCityId),
+    );
+    expect(firstTarget).toBeDefined();
+    const moved = parse(
+      Wp13TeamfightCommandResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/teamfight/command',
+        headers: player.headers,
+        payload: { command: 1, idCity: firstTarget!.id },
+      }),
+    );
+    expect(moved.moved).toMatchObject({
+      fromCityId: signed.basecampCityId,
+      toCityId: firstTarget!.id,
+      moveSeconds: 5,
+      arriveAt: now + 5000,
+    });
+    expect(moved.state.profile?.status).toBe(1);
+    const blockedWhileMoving = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/teamfight/command',
+      headers: player.headers,
+      payload: { command: 11, idCity: firstTarget!.id },
+    });
+    expect(blockedWhileMoving.statusCode).toBe(409);
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_teamfight_profiles SET move_arrive_at = 0
+            WHERE player_id = ? AND season_key = ?`,
+      args: [player.playerId, signed.seasonKey],
+    });
+    const arrived = parse(
+      Wp13TeamfightStateResponseSchema,
+      await app.inject({
+        method: 'GET',
+        url: '/api/v1/wp13/teamfight/state',
+        headers: player.headers,
+      }),
+    );
+    expect(arrived.profile).toMatchObject({
+      stationCityId: firstTarget!.id,
+      status: 0,
+      movingToCityId: null,
+    });
+    expect(arrived.profile?.moveArriveAt).toBeNull();
+
+    const defender = await createGuest(30);
+    const enemyBasecamp = signed.side === 2 ? 1 : 14;
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_teamfight_profiles SET station_city_id = ?, status = 0
+            WHERE player_id = ? AND season_key = ?`,
+      args: [enemyBasecamp, player.playerId, signed.seasonKey],
+    });
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_teamfight_cities
+            SET owner_side = ?, owner_player_id = ?, garrison = 1
+            WHERE season_key = ? AND city_id = ?`,
+      args: [
+        signed.side === 2 ? 3 : 2,
+        defender.playerId,
+        signed.seasonKey,
+        enemyBasecamp,
+      ],
+    });
+    const attacked = parse(
+      Wp13TeamfightCommandResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/teamfight/command',
+        headers: player.headers,
+        payload: { command: 2, idCity: enemyBasecamp },
+      }),
+    );
+    expect(attacked.battle).toBeDefined();
+    expect(attacked.battle!.battleReport.summary.winnerSide === 'PLAYER').toBe(attacked.battle!.won);
+    expect(attacked.battle!.garrisonRemaining).toBe(attacked.battle!.won ? 0 : 1);
+    expect(attacked.battle!.pointGained).toBe(0);
+    expect(attacked.battle!.replayId).toBeTruthy();
+    const replayRows = await app.context.db.client.execute({
+      sql: 'SELECT report_json FROM battle_replays WHERE id = ? AND player_id = ?',
+      args: [attacked.battle!.replayId, player.playerId],
+    });
+    expect(replayRows.rows[0]?.report_json).toBeTruthy();
+
+    if (attacked.battle!.won) {
+      const occupied = parse(
+        Wp13TeamfightCommandResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp13/teamfight/command',
+          headers: player.headers,
+          payload: { command: 11 },
+        }),
+      );
+      expect(occupied.occupy).toMatchObject({
+        cityId: enemyBasecamp,
+        seconds: 30,
+        completesAt: now + 30_000,
+      });
+      expect(occupied.state.profile?.status).toBe(5);
+      await app.context.db.client.execute({
+        sql: `UPDATE p9_wp13_teamfight_profiles SET status_until = 0
+              WHERE player_id = ? AND season_key = ?`,
+        args: [player.playerId, signed.seasonKey],
+      });
+      const captured = parse(
+        Wp13TeamfightStateResponseSchema,
+        await app.inject({
+          method: 'GET',
+          url: '/api/v1/wp13/teamfight/state',
+          headers: player.headers,
+        }),
+      );
+      expect(captured.profile?.status).toBe(0);
+      expect(captured.cities.find((city) => city.id === enemyBasecamp)).toMatchObject({
+        side: signed.side,
+        ownerPlayerId: player.playerId,
+        garrison: 3,
+      });
+    }
+
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_teamfight_profiles SET station_city_id = 3, status = 0, status_until = NULL
+            WHERE player_id = ? AND season_key = ?`,
+      args: [player.playerId, signed.seasonKey],
+    });
+    const mined = parse(
+      Wp13TeamfightCommandResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/teamfight/command',
+        headers: player.headers,
+        payload: { command: 7 },
+      }),
+    );
+    expect(mined.mine).toMatchObject({ cityId: 3, gatherSeconds: 10, sequence: 1 });
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_teamfight_profiles SET status_until = 0
+            WHERE player_id = ? AND season_key = ?`,
+      args: [player.playerId, signed.seasonKey],
+    });
+    const afterMine = parse(
+      Wp13TeamfightCommandResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/teamfight/command',
+        headers: player.headers,
+        payload: { command: 7 },
+      }),
+    );
+    expect(afterMine.state.profile?.minedCount).toBe(1);
+    expect(afterMine.mine).toMatchObject({ gatherSeconds: 20, sequence: 2 });
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_teamfight_profiles SET status_until = 0
+            WHERE player_id = ? AND season_key = ?`,
+      args: [player.playerId, signed.seasonKey],
+    });
+    const beforeSmith = parse(
+      Wp13TeamfightStateResponseSchema,
+      await app.inject({
+        method: 'GET',
+        url: '/api/v1/wp13/teamfight/state',
+        headers: player.headers,
+      }),
+    );
+    expect(beforeSmith.profile?.minedCount).toBe(2);
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_teamfight_profiles SET station_city_id = 6, status = 0
+            WHERE player_id = ? AND season_key = ?`,
+      args: [player.playerId, signed.seasonKey],
+    });
+    const smithed = parse(
+      Wp13TeamfightCommandResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/teamfight/command',
+        headers: player.headers,
+        payload: { command: 8 },
+      }),
+    );
+    expect(smithed.smith).toMatchObject({ cityId: 6, resourceGained: 2 });
+    const previousResource = signed.side === 2
+      ? beforeSmith.sideStats!.redResource
+      : beforeSmith.sideStats!.blueResource;
+    expect(smithed.smith!.sideResource).toBe(previousResource + 2);
+    expect(smithed.state.profile?.minedCount).toBe(0);
   });
 });

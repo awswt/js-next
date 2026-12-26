@@ -39,12 +39,16 @@ import {
   Wp13PointRaceStateResponseSchema,
   Wp13RescueChallengeResponseSchema,
   Wp13RescueStateResponseSchema,
+  Wp13TeamfightCommandResponseSchema,
+  Wp13TeamfightShopBuyResponseSchema,
+  Wp13TeamfightSignResponseSchema,
   Wp13TeamfightStateResponseSchema,
   Wp13UpgradeTechResponseSchema,
   type Wp13AssaultBattleRequest,
   type Wp13CreateGuildRequest,
   type Wp13DonateGuildRequest,
   type Wp13NationBattleRequest,
+  type Wp13TeamfightCommandRequest,
 } from '@js/shared';
 import { apiRequest } from './http';
 
@@ -296,6 +300,24 @@ export const wp13Api = {
 
   teamfightState: () =>
     apiRequest('/wp13/teamfight/state', { schema: Wp13TeamfightStateResponseSchema }),
+  teamfightSign: (withGuild = false) =>
+    apiRequest('/wp13/teamfight/sign', {
+      method: 'POST',
+      body: { withGuild },
+      schema: Wp13TeamfightSignResponseSchema,
+    }),
+  teamfightCommand: (body: Wp13TeamfightCommandRequest) =>
+    apiRequest('/wp13/teamfight/command', {
+      method: 'POST',
+      body,
+      schema: Wp13TeamfightCommandResponseSchema,
+    }),
+  teamfightShopBuy: (itemId: number, requestId?: string) =>
+    apiRequest('/wp13/teamfight/shop/buy', {
+      method: 'POST',
+      body: requestId === undefined ? { itemId } : { itemId, requestId },
+      schema: Wp13TeamfightShopBuyResponseSchema,
+    }),
   craftState: () =>
     apiRequest('/wp13/craft/state', { schema: Wp13CraftStateResponseSchema }),
 
