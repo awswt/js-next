@@ -16,6 +16,7 @@ import type {
   Wp7WealthExchangeState,
 } from '@js/shared';
 import { formatNumber } from '../../lib/format';
+import { getTreasureIconUrl } from '../../lib/reward-display';
 import { configApi } from '../../net/http';
 import { p97LimitedShopApi } from '../../net/p97-limited-shops-api';
 import { makeRequestId, wp7ShopApi } from '../../net/wp7-shop-api';
@@ -153,14 +154,20 @@ export function OfferCard({
       </div>
 
       <div className="flex flex-wrap gap-1">
-        {offer.rewards.map((reward, index) => (
-          <span
-            key={`reward-${reward.kind}-${reward.key}-${index}`}
-            className="rounded-md border border-[#5ec4b6]/35 bg-[#5ec4b6]/10 px-1.5 py-0.5 text-[11px] font-semibold text-[#9fe6d6]"
-          >
-            得 {formatGrantText(reward)}
-          </span>
-        ))}
+        {offer.rewards.map((reward, index) => {
+          const iconSrc = getTreasureIconUrl(reward.key);
+          return (
+            <span
+              key={`reward-${reward.kind}-${reward.key}-${index}`}
+              className="inline-flex items-center gap-1 rounded-md border border-[#5ec4b6]/35 bg-[#5ec4b6]/10 px-1.5 py-0.5 text-[11px] font-semibold text-[#9fe6d6]"
+            >
+              {iconSrc ? (
+                <img src={iconSrc} alt="" className="h-4 w-4 shrink-0 rounded-sm object-contain" loading="lazy" />
+              ) : null}
+              得 {formatGrantText(reward)}
+            </span>
+          );
+        })}
       </div>
       <div className="flex flex-wrap gap-1">
         {offer.costOptions.map((option, index) => (
@@ -247,7 +254,15 @@ export function LimitedShopCard({
 
       {item.reward ? (
         <div className="flex flex-wrap gap-1">
-          <span className="rounded-md border border-[#5ec4b6]/35 bg-[#5ec4b6]/10 px-2 py-0.5 text-[11px] font-semibold text-[#9fe6d6]">
+          <span className="inline-flex items-center gap-1 rounded-md border border-[#5ec4b6]/35 bg-[#5ec4b6]/10 px-2 py-0.5 text-[11px] font-semibold text-[#9fe6d6]">
+            {getTreasureIconUrl(item.reward.key) ? (
+              <img
+                src={getTreasureIconUrl(item.reward.key)!}
+                alt=""
+                className="h-4 w-4 shrink-0 rounded-sm object-contain"
+                loading="lazy"
+              />
+            ) : null}
             得 {formatGrantText(item.reward)}
           </span>
           {item.purchased ? (

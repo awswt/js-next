@@ -9,7 +9,17 @@ import {
   getHeroModel3DUrl,
   listHeroModel3DIds,
 } from '../../../assets/hero-visual-registry';
+import heroArtAliases from '../../../assets/hero-art-aliases.generated.json';
 import heroRigIndex from '../../../assets/hero-rig-index.generated.json';
+
+const HERO_ART_ALIASES = heroArtAliases as Readonly<Record<string, string>>;
+
+function resolveHeroAliasId(templateId: string): string {
+  if (Object.prototype.hasOwnProperty.call(HERO_ART_ALIASES, templateId)) {
+    return HERO_ART_ALIASES[templateId]!;
+  }
+  return templateId;
+}
 
 export interface LoadedHeroGlb {
   scene: THREE.Object3D;
@@ -79,8 +89,11 @@ export function isPilotHero3DEnabled(): boolean {
 }
 
 export function getPilotHeroModel3DUrl(templateId: string): string | null {
-  if (!Object.prototype.hasOwnProperty.call(PILOT_HERO_GLB_URLS, templateId)) return null;
-  return PILOT_HERO_GLB_URLS[templateId] ?? null;
+  const targetId = Object.prototype.hasOwnProperty.call(PILOT_HERO_GLB_URLS, templateId)
+    ? templateId
+    : resolveHeroAliasId(templateId);
+  if (!Object.prototype.hasOwnProperty.call(PILOT_HERO_GLB_URLS, targetId)) return null;
+  return PILOT_HERO_GLB_URLS[targetId] ?? null;
 }
 
 /* ============================================================================
@@ -127,6 +140,47 @@ export interface HeroRigBinding {
   tier: string;
 }
 
+/**
+ * 原版男女主角四形态（1001 乱世 / 1002 不败 / 1003 神翎 / 1004 灵法）高骨数共享骨架映射：
+ * - 1003 神翎：男 hero02（54骨9动作）/ 女 heroine02（31骨9动作），100% 原版完整动作；
+ * - 1004 灵法：男 hero04（54骨8动作）/ 女 heroine04（30骨8动作），100% 原版完整动作；
+ * - 1002 不败：男 hero03（48骨8动作，仅缺 damage，受击由 stand+闪白承接）；女 heroine03 原包 0 动作暂由 heroine02 承接；
+ * - 1001 乱世：男 hero1 / 女 heroine01 原包仅 dead 无 stand/attack，运行时分别由 hero02 / heroine02 完整动作高模承接，避免退回无五官低模或站立躺尸。
+ */
+const PROTAGONIST_FORM_RIG_MAP: Readonly<Record<'MALE' | 'FEMALE', Readonly<Record<string, { stem: string; bones: number }>>>> = {
+  MALE: {
+    '1001': { stem: 'hero02', bones: 54 },
+    '1002': { stem: 'hero03', bones: 48 },
+    '1003': { stem: 'hero02', bones: 54 },
+    '1004': { stem: 'hero04', bones: 54 },
+  },
+  FEMALE: {
+    '1001': { stem: 'heroine02', bones: 31 },
+    '1002': { stem: 'heroine02', bones: 31 },
+    '1003': { stem: 'heroine02', bones: 31 },
+    '1004': { stem: 'heroine04', bones: 30 },
+  },
+};
+
+export function resolveProtagonistRigBinding(
+  templateId: string,
+  mainHeroFormId?: string | null,
+): HeroRigBinding | null {
+  if (templateId !== 'hero_main' && templateId !== 'hero_main_female') return null;
+  const gender = templateId === 'hero_main_female' ? 'FEMALE' : 'MALE';
+  const formKey = mainHeroFormId && Object.prototype.hasOwnProperty.call(PROTAGONIST_FORM_RIG_MAP[gender], mainHeroFormId)
+    ? mainHeroFormId
+    : '1001';
+  const chosen = PROTAGONIST_FORM_RIG_MAP[gender][formKey]!;
+  return {
+    heroId: templateId,
+    stem: chosen.stem,
+    entry: `/assets/models/heroes_rigs/${chosen.stem}.glb`,
+    bones: chosen.bones,
+    tier: 'protagonist-form',
+  };
+}
+
 export function isHeroRig3DEnabled(): boolean {
   try {
     if (typeof window === 'undefined') return true;
@@ -142,11 +196,83 @@ export function isHeroRig3DEnabled(): boolean {
   }
 }
 
-/** 武将 → 可用共享骨架绑定；无映射、骨架缺失或契约不可用时严格返回 null（回退基线）。 */
+/**
+ * 运行时排除的共享骨架 stem：
+ * - 骑兵/熊骑兵/孙权（cavalry01b / cavalry02 / cavalry_liubei / recon01b / recon02 / sunquanb）：
+ *   核心实体网格（骑手、武器）未蒙皮且挂在根节点，导致站立与受击时人马分离、武器飘空；
+ * - 弓兵（archer01b / archer02 / archer03）：0 张贴图，完全是纯灰白坯；
+ * 仅在运行时回退至 396/396 完整的基线专属模型，不篡改入库索引 hero-rig-index.generated.json。
+ */
+export const RUNTIME_EXCLUDED_RIG_STEMS: ReadonlySet<string> = new Set([
+  'cavalry01b',
+  'cavalry02',
+  'cavalry_liubei',
+  'recon01b',
+  'recon02',
+  'sunquanb',
+  'archer01b',
+  'archer02',
+  'archer03',
+]);
+
+/** 原版共享骨架中混入的未蒙皮特效/控制器节点名，运行期隐藏且不参与包围盒归一化。 */
+const RIG_FX_NODE_NAME_RE = /^(han\d*|v\d+(?:\.\d+)?|airbain\d*|cast_\d+|hicube_\d+|1juezheng(?:\.\d+)?|judubaofa.*|ctl\s)/i;
+const RIG_FX_PARENT_NAME_RE = /^(airb|light_di|st|firering_l(?:\.\d+)?)$/i;
+const RIG_FX_MATERIAL_NAME_RE = /^(fbfb_\d+|feng_hit\d+|zhujiao_magic1|zhujiao_cyb\d+|zhujiao_gsj|light_di-change_\d+|mingyue_g\d+|yan\s*\d*|dragonk_\d+)$/i;
+
+function hasFxAncestor(obj: THREE.Object3D): boolean {
+  let cur = obj.parent;
+  while (cur) {
+    if (RIG_FX_PARENT_NAME_RE.test(cur.name || '')) return true;
+    cur = cur.parent;
+  }
+  return false;
+}
+
+function isFxMaterialName(obj: THREE.Mesh): boolean {
+  const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+  return mats.length > 0 && mats.every((m) => m && RIG_FX_MATERIAL_NAME_RE.test(m.name || ''));
+}
+
+/**
+ * 清理原版 Unity 导出共享骨架中的未蒙皮特效面片（如 dengchanyu01 的 y=126 han1、
+ * nezha01 的 60 倍大 v1/v2、lvbu 的脚底光环 airbain/cast/hicube、xiezijing 的 ctl 控制器）。
+ * 仅在场景包含 SkinnedMesh 时执行，绝不隐藏挂骨武器（如 houyi 弓 / medic 杖 / wizard 法杖）。
+ */
+export function sanitizeHeroRigScene(root: THREE.Object3D): number {
+  let hasSkinnedMesh = false;
+  root.traverse((obj) => {
+    if (obj instanceof THREE.SkinnedMesh) hasSkinnedMesh = true;
+  });
+  if (!hasSkinnedMesh) return 0;
+
+  let hiddenCount = 0;
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh) || obj instanceof THREE.SkinnedMesh) return;
+    const nodeName = obj.name || '';
+    const parentName = obj.parent?.name || '';
+    const shouldHide =
+      RIG_FX_NODE_NAME_RE.test(nodeName) ||
+      RIG_FX_NODE_NAME_RE.test(parentName) ||
+      hasFxAncestor(obj) ||
+      isFxMaterialName(obj);
+    if (shouldHide && obj.visible) {
+      obj.visible = false;
+      hiddenCount += 1;
+    }
+  });
+  return hiddenCount;
+}
+
+/** 武将 → 可用共享骨架绑定（同名补录别名复用基准骨架）；无映射、骨架缺失、契约不可用或已知散架/灰模时严格返回 null（回退基线）。 */
 export function getHeroRigBinding(templateId: string): HeroRigBinding | null {
-  if (!Object.prototype.hasOwnProperty.call(HERO_RIG_INDEX.heroes, templateId)) return null;
-  const mapped = HERO_RIG_INDEX.heroes[templateId];
+  const targetId = Object.prototype.hasOwnProperty.call(HERO_RIG_INDEX.heroes, templateId)
+    ? templateId
+    : resolveHeroAliasId(templateId);
+  if (!Object.prototype.hasOwnProperty.call(HERO_RIG_INDEX.heroes, targetId)) return null;
+  const mapped = HERO_RIG_INDEX.heroes[targetId];
   if (!mapped || !Object.prototype.hasOwnProperty.call(HERO_RIG_INDEX.rigs, mapped.stem)) return null;
+  if (RUNTIME_EXCLUDED_RIG_STEMS.has(mapped.stem)) return null;
   const rig = HERO_RIG_INDEX.rigs[mapped.stem];
   if (!rig || !rig.usable || !rig.entry) return null;
   return { heroId: templateId, stem: mapped.stem, entry: rig.entry, bones: rig.bones, tier: rig.tier };
@@ -170,7 +296,7 @@ export interface HeroGlbCandidate {
  */
 export function resolveHeroGlbCandidates(
   templateId: string,
-  options: { preferPilot?: boolean; preferRig?: boolean; baselineEntry?: string | null } = {},
+  options: { preferPilot?: boolean; preferRig?: boolean; baselineEntry?: string | null; mainHeroFormId?: string | null } = {},
 ): HeroGlbCandidate[] {
   const baselineEntry = options.baselineEntry ?? getHeroModel3DUrl(templateId);
   if (!baselineEntry) return [];
@@ -180,7 +306,11 @@ export function resolveHeroGlbCandidates(
   if (pilotEntry) candidates.push({ kind: 'pilot', entry: pilotEntry });
   const useRig = options.preferRig ?? isHeroRig3DEnabled();
   if (useRig) {
-    const rig = getHeroRigBinding(templateId);
+    // 仅当调用方显式传入主角形态（1001..1004）时启用男女主四形态高骨数骨架，保持未传形态时的旧索引契约不变。
+    const protagRig = options.mainHeroFormId
+      ? resolveProtagonistRigBinding(templateId, options.mainHeroFormId)
+      : null;
+    const rig = protagRig ?? getHeroRigBinding(templateId);
     if (rig && rig.entry !== pilotEntry && rig.entry !== baselineEntry) {
       candidates.push({ kind: 'rig', entry: rig.entry, stem: rig.stem });
     }
@@ -297,6 +427,7 @@ export function normalizeHeroGlbInstance(
   clonedScene.updateMatrixWorld(true);
 
   const bodyBox = new THREE.Box3();
+  const skinnedBox = new THREE.Box3();
   const allBox = new THREE.Box3();
   const meshBox = new THREE.Box3();
   const skinnedVertices = new THREE.Vector3();
@@ -305,10 +436,18 @@ export function normalizeHeroGlbInstance(
   const skinMat = new THREE.Matrix4();
   const skinMats: THREE.Matrix4[] = [];
   let foundBody = false;
+  let foundSkinned = false;
   let foundAny = false;
+  const outlierCandidates: Array<{ obj: THREE.Mesh; box: THREE.Box3 }> = [];
 
   clonedScene.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh) || !obj.visible) return;
+    // 祖先被隐藏时同样跳过
+    let ancestor: THREE.Object3D | null = obj.parent;
+    while (ancestor) {
+      if (!ancestor.visible) return;
+      ancestor = ancestor.parent;
+    }
     const isWeaponMesh = isWeaponMeshName(obj.name || '');
     meshBox.makeEmpty();
     let computed = false;
@@ -358,14 +497,42 @@ export function normalizeHeroGlbInstance(
       meshBox.setFromObject(obj);
     }
     if (!meshBox.isEmpty()) {
-      allBox.union(meshBox);
-      foundAny = true;
-      if (!isWeaponMesh) {
-        bodyBox.union(meshBox);
-        foundBody = true;
+      if (obj instanceof THREE.SkinnedMesh) {
+        skinnedBox.union(meshBox);
+        foundSkinned = true;
+        allBox.union(meshBox);
+        foundAny = true;
+        if (!isWeaponMesh) {
+          bodyBox.union(meshBox);
+          foundBody = true;
+        }
+      } else {
+        outlierCandidates.push({ obj, box: meshBox.clone() });
       }
     }
   });
+
+  // 异常偏移/超大未蒙皮网格安全阀：若已有蒙皮主体，排除尺寸 > 主体身高 3 倍或远离主体中心 > 6 倍身高的残留特效片
+  const refHeight = foundSkinned && !skinnedBox.isEmpty() ? Math.max(skinnedBox.getSize(new THREE.Vector3()).y, 1e-4) : 0;
+  const refCenter = foundSkinned && !skinnedBox.isEmpty() ? skinnedBox.getCenter(new THREE.Vector3()) : null;
+  for (const cand of outlierCandidates) {
+    if (refHeight > 0 && refCenter) {
+      const cSize = cand.box.getSize(new THREE.Vector3());
+      const cCenter = cand.box.getCenter(new THREE.Vector3());
+      const maxDim = Math.max(cSize.x, cSize.y, cSize.z);
+      const dist = cCenter.distanceTo(refCenter);
+      if (maxDim > refHeight * 3 || dist > refHeight * 6) {
+        cand.obj.visible = false;
+        continue;
+      }
+    }
+    allBox.union(cand.box);
+    foundAny = true;
+    if (!isWeaponMeshName(cand.obj.name || '')) {
+      bodyBox.union(cand.box);
+      foundBody = true;
+    }
+  }
 
   if (tempMixer) {
     tempMixer.stopAllAction();
@@ -611,6 +778,8 @@ export interface AcquireHeroGlbOptions {
   preferPilot?: boolean;
   /** 显式启用或禁用 Wave R3-D 共享高骨数骨架；缺省读取 URL `?rig3d=0` 或 localStorage。 */
   preferRig?: boolean;
+  /** 主角当前形态 ID（1001/1002/1003/1004）；仅对 hero_main / hero_main_female 生效。 */
+  mainHeroFormId?: string | null;
 }
 
 /**
@@ -631,6 +800,7 @@ export async function acquireClonedHeroGlb(
     preferPilot: options.preferPilot,
     preferRig: options.preferRig,
     baselineEntry,
+    mainHeroFormId: options.mainHeroFormId,
   });
 
   let gltf: GLTF | null = null;
@@ -665,6 +835,7 @@ export async function acquireClonedHeroGlb(
   }
   let finalScene: THREE.Object3D = cloned;
   if (usesRichSkeleton) {
+    sanitizeHeroRigScene(cloned);
     const targetHeight = HERO_GLB_TARGET_HEIGHT[templateId] ?? DEFAULT_HERO_GLB_HEIGHT;
     const idleClipName = actionClipNames.idle;
     const idleClip = idleClipName

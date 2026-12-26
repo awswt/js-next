@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { getRewardIconUrl, translateTreasureKey } from '../../../lib/reward-display';
 import {
   CheckCircle2,
   Circle,
@@ -10,12 +11,14 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
-import type {
-  CampaignBountyView,
-  CampaignConditionStateView,
-  CampaignStage,
-  CampaignStageEnemy,
-  Reward,
+import {
+  HERO_CLASS_LABELS,
+  type CampaignBountyView,
+  type CampaignConditionStateView,
+  type CampaignStage,
+  type CampaignStageEnemy,
+  type HeroClass,
+  type Reward,
 } from '@js/shared';
 import {
   getFactionTheme,
@@ -66,7 +69,7 @@ function EnemyRibbonItem({
   return (
     <div
       data-testid={`enemy-${enemy.heroId}`}
-      className="relative flex w-[132px] shrink-0 items-center gap-2.5 py-2 after:pointer-events-none after:absolute after:inset-y-2 after:right-0 after:w-px after:bg-gradient-to-b after:from-transparent after:via-gold-300/30 after:to-transparent"
+      className="relative flex min-w-[168px] shrink-0 items-center gap-2.5 py-2 pr-3 after:pointer-events-none after:absolute after:inset-y-2 after:right-0 after:w-px after:bg-gradient-to-b after:from-transparent after:via-gold-300/30 after:to-transparent"
     >
       <div
         className="relative flex h-[44px] w-[44px] shrink-0 items-center justify-center overflow-hidden rounded-full text-[14px] font-bold"
@@ -102,7 +105,7 @@ function EnemyRibbonItem({
         </div>
         <div className="truncate text-[12px] leading-4 text-mist-300">
           {isBoss ? '首领 · ' : ''}
-          {enemy.heroClass} · Lv.{enemy.level} · {enemy.star}★
+          {HERO_CLASS_LABELS[enemy.heroClass as HeroClass] ?? enemy.heroClass} · Lv.{enemy.level} · {enemy.star}★
         </div>
       </div>
     </div>
@@ -115,15 +118,28 @@ function RewardLine({ label, rewards }: { label: string; rewards: readonly Rewar
       <div className="flex items-baseline gap-2">
         <span className="shrink-0 text-[12px] font-semibold text-gold-200">{label}</span>
         {rewards.length > 0 ? (
-          <div className="flex flex-wrap gap-x-2.5 gap-y-0.5">
-            {rewards.map((reward, index) => (
-              <span
-                key={`${reward.type}-${reward.itemId ?? 'resource'}-${index}`}
-                className="text-[12px] tabular-nums text-mist-100"
-              >
-                {formatReward(reward)}
-              </span>
-            ))}
+          <div className="flex flex-wrap gap-x-2 gap-y-1">
+            {rewards.map((reward, index) => {
+              const iconSrc = getRewardIconUrl(reward);
+              return (
+                <span
+                  key={`${reward.type}-${reward.itemId ?? reward.currencyId ?? 'resource'}-${index}`}
+                  className="inline-flex items-center gap-1 text-[12px] tabular-nums text-mist-100"
+                >
+                  {iconSrc ? (
+                    <img
+                      src={iconSrc}
+                      alt=""
+                      className="h-4 w-4 shrink-0 rounded-sm object-contain"
+                      loading="lazy"
+                    />
+                  ) : null}
+                  {reward.type === 'ITEM'
+                    ? `${reward.itemId ? translateTreasureKey(reward.itemId) : '道具'} ×${formatNumber(reward.amount)}`
+                    : formatReward(reward)}
+                </span>
+              );
+            })}
           </div>
         ) : (
           <span className="text-[12px] text-mist-500">无</span>

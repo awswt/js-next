@@ -24,6 +24,15 @@ import { BattleReportView } from '../phase5/BattleReportView';
 import { FOCUS_RING } from '../lib/styles';
 import { Wp13EntryAction } from './wp13/Wp13GuildNationPanel';
 
+const DONG_TIAN_DIFFICULTY_LABELS: Readonly<Record<string, string>> = {
+  EASY: '简单',
+  NORMAL: '普通',
+  ELITE: '精英',
+  HARD: '困难',
+  BOSS: '首领',
+  HELL: '炼狱',
+};
+
 const TABS: readonly StageTab[] = [
   { key: 'maze', label: '秘宝迷宫' },
   { key: 'yabiao', label: '押镖劫镖' },
@@ -203,7 +212,7 @@ export function DongtianGraveBoard({
                   {item.name}
                 </div>
                 <div className="text-[12px] text-mist-300">
-                  {item.difficulty} · 推荐 Lv.{item.unlockLevel} · 驻守{' '}
+                  {DONG_TIAN_DIFFICULTY_LABELS[item.difficulty] ?? item.difficulty} · 推荐 Lv.{item.unlockLevel} · 驻守{' '}
                   {Math.max(1, Math.round(item.effectiveDurationSec / 60))} 分钟
                 </div>
                 <div className="text-[11px] text-mist-300/80">

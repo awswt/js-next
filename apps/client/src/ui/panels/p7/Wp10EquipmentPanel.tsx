@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Check, ChevronDown, Gem, RefreshCw, Shield, Sparkles, Swords, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, RefreshCw, Shield, Swords, X } from 'lucide-react';
 import type {
   Wp10AmuletView,
   Wp10ArtifactView,
@@ -14,6 +14,14 @@ import type {
   Wp10TechBranchNode,
   Wp10TechBranchesResponse,
 } from '@js/shared';
+import {
+  getWp10AmuletIconUrl,
+  getWp10ArtifactIconUrl,
+  getWp10EquipIconUrl,
+  getWp10GemIconUrl,
+  getWp10RuneIconUrl,
+  getTreasureIconUrl,
+} from '../../../lib/reward-display';
 import { wp10EquipmentApi } from '../../../net/wp10-equipment-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
@@ -412,6 +420,37 @@ function Wp10EquipmentPanelBody() {
     return heroes.find((hero) => hero.id === id)?.name ?? id.slice(0, 8);
   }, [heroes]);
 
+  const amuletSocketByTemplate = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const tpl of catalog?.amulet.templates ?? []) {
+      map.set(tpl.id, tpl.socket);
+    }
+    return map;
+  }, [catalog]);
+
+  const artifactIconByTemplate = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const info of catalog?.artifact.forgeInfos ?? []) {
+      if (!map.has(info.idartifact_template) && info.icon) {
+        map.set(info.idartifact_template, info.icon);
+      }
+    }
+    return map;
+  }, [catalog]);
+
+  const renderMatBadge = (stem: string, label: string, count: number) => {
+    const src = getTreasureIconUrl(stem);
+    return (
+      <span className={`inline-flex items-center gap-1 rounded bg-white/[0.06] px-1.5 py-0.5 ${NUM}`}>
+        {src ? (
+          <img src={src} alt="" className="h-4 w-4 shrink-0 rounded-sm object-contain" loading="lazy" />
+        ) : null}
+        <span>{label}</span>
+        <span className="text-[#f4e1b0]">{count}</span>
+      </span>
+    );
+  };
+
   if (loadError) {
     return (
       <div
@@ -490,12 +529,8 @@ function Wp10EquipmentPanelBody() {
         {catalog && state && tab === 'forge' ? (
           <div className="flex flex-col gap-2" data-testid="wp10-tab-forge">
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#b9c6da]" data-testid="wp10-forge-materials">
-              <span className={`rounded bg-white/[0.06] px-1.5 py-0.5 ${NUM}`}>
-                玄铁 {state.materials.item_mat_xuantie ?? 0}
-              </span>
-              <span className={`rounded bg-white/[0.06] px-1.5 py-0.5 ${NUM}`}>
-                强化石 {state.materials.item_mat_enhance_stone ?? 0}
-              </span>
+              {renderMatBadge('dark_iron', '玄铁', state.materials.item_mat_xuantie ?? 0)}
+              {renderMatBadge('enchant_stone', '强化石', state.materials.item_mat_enhance_stone ?? 0)}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] text-[#a9b8cf]">
@@ -540,6 +575,12 @@ function Wp10EquipmentPanelBody() {
                         >
                           {checked ? <Check size={13} strokeWidth={2.8} /> : null}
                         </span>
+                        <img
+                          src={getWp10EquipIconUrl(item.templateId)}
+                          alt=""
+                          className="h-9 w-9 shrink-0 rounded-md border border-[#d9b96f]/30 bg-ink-950/60 object-contain p-0.5"
+                          loading="lazy"
+                        />
                         <span className="truncate">{item.name}</span>
                       </button>
                       <span className={`shrink-0 text-[11px] ${NUM} text-[#cfe0f6]`}>
@@ -706,9 +747,7 @@ function Wp10EquipmentPanelBody() {
               >
                 兑换护符
               </button>
-              <span className={`text-[11px] ${NUM} text-[#cfe0f6]`}>
-                护符工具 {state.materials.amulet ?? 0}
-              </span>
+              {renderMatBadge('amulet', '护符工具', state.materials.amulet ?? 0)}
               <label className="flex items-center gap-1.5 text-[11px] text-[#a9b8cf]">
                 目标武将
                 <HeroIdSelect heroes={heroes} value={heroId} onChange={setHeroId} allowEmpty />
@@ -718,7 +757,18 @@ function Wp10EquipmentPanelBody() {
               {state.amulets.map((amulet: Wp10AmuletView) => (
                 <div key={amulet.id} className={CARD}>
                   <div className="flex items-center justify-between gap-2">
-                    <div className="text-[12px] font-semibold text-[#f4e1b0]">{amulet.name}</div>
+                    <div className="flex min-w-0 items-center gap-2 text-[12px] font-semibold text-[#f4e1b0]">
+                      <img
+                        src={getWp10AmuletIconUrl(
+                          amulet.quality,
+                          amuletSocketByTemplate.get(amulet.templateId) ?? amulet.rank,
+                        )}
+                        alt=""
+                        className="h-9 w-9 shrink-0 rounded-md border border-[#d9b96f]/30 bg-ink-950/60 object-contain p-0.5"
+                        loading="lazy"
+                      />
+                      <span className="truncate">{amulet.name}</span>
+                    </div>
                     <span className={`text-[11px] ${NUM} text-[#cfe0f6]`}>
                       {amulet.rankName} · 槽 {amulet.socketOpens}/{amulet.maxSockets}
                     </span>
@@ -835,9 +885,7 @@ function Wp10EquipmentPanelBody() {
               >
                 兑换法宝精魄 ×1
               </button>
-              <span className={`text-[11px] ${NUM} text-[#cfe0f6]`}>
-                法宝精魄 {state.materials.relic ?? 0}
-              </span>
+              {renderMatBadge('relic', '法宝精魄', state.materials.relic ?? 0)}
               <span className="text-[11px] text-[#a9b8cf]">
                 最高 {catalog.artifact.upgradeAdvanceds.length} 级 · 制衡元宝{' '}
                 {catalog.artifact.zhihengs[0]?.gold ?? 0} · 冷却 {catalog.artifact.zhihengs[0]?.time ?? 0} 小时
@@ -849,7 +897,15 @@ function Wp10EquipmentPanelBody() {
                 return (
                   <div key={artifact.id} className={CARD}>
                     <div className="flex items-center justify-between gap-2">
-                      <div className="text-[12px] font-semibold text-[#f4e1b0]">{artifact.name}</div>
+                      <div className="flex min-w-0 items-center gap-2 text-[12px] font-semibold text-[#f4e1b0]">
+                        <img
+                          src={getWp10ArtifactIconUrl(artifactIconByTemplate.get(artifact.templateId))}
+                          alt=""
+                          className="h-9 w-9 shrink-0 rounded-md border border-[#d9b96f]/30 bg-ink-950/60 object-contain p-0.5"
+                          loading="lazy"
+                        />
+                        <span className="truncate">{artifact.name}</span>
+                      </div>
                       <span className={`text-[11px] ${NUM} text-[#cfe0f6]`}>
                         Lv.{artifact.level}/{artifact.maxLevel}
                       </span>
@@ -1034,17 +1090,25 @@ function Wp10EquipmentPanelBody() {
               >
                 合成宝石
               </button>
-              <span className={`text-[11px] ${NUM} text-[#cfe0f6]`}>
-                宝石精华 {state.materials.gem_essence ?? 0} · 宝石碎片 {state.materials.gem_shard ?? 0}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#cfe0f6]">
+                {renderMatBadge('gem_essence', '宝石精华', state.materials.gem_essence ?? 0)}
+                {renderMatBadge('gem_shard', '宝石碎片', state.materials.gem_shard ?? 0)}
+              </div>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {state.gems.map((gem: Wp10GemView) => (
                 <div key={gem.id} className={CARD}>
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#f4e1b0]">
-                      <Gem size={13} aria-hidden="true" />
-                      {gem.name} #{gem.templateId}
+                    <div className="flex min-w-0 items-center gap-2 text-[12px] font-semibold text-[#f4e1b0]">
+                      <img
+                        src={getWp10GemIconUrl(gem.quality, gem.templateId)}
+                        alt=""
+                        className="h-8 w-8 shrink-0 rounded-md border border-[#d9b96f]/30 bg-ink-950/60 object-contain p-0.5"
+                        loading="lazy"
+                      />
+                      <span className="truncate">
+                        {gem.name} #{gem.templateId}
+                      </span>
                     </div>
                     <span className={`text-[11px] ${NUM} text-[#cfe0f6]`}>
                       Lv.{gem.level}/{gem.maxLevel}
@@ -1166,9 +1230,10 @@ function Wp10EquipmentPanelBody() {
               >
                 开启下一符位（{6 + state.runeSlots.length + 1} 号）
               </button>
-              <span className={`text-[11px] ${NUM} text-[#cfe0f6]`}>
-                符石碎片 {state.materials.rune1 ?? 0} · 扩展符位 {state.runeSlots.length}/2
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#cfe0f6]">
+                {renderMatBadge('rune1', '符石碎片', state.materials.rune1 ?? 0)}
+                <span className="rounded bg-white/[0.06] px-1.5 py-0.5">扩展符位 {state.runeSlots.length}/2</span>
+              </div>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {state.runes.map((rune: Wp10RuneView) => {
@@ -1179,9 +1244,16 @@ function Wp10EquipmentPanelBody() {
                 return (
                   <div key={rune.id} className={CARD}>
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#f4e1b0]">
-                        <Sparkles size={13} aria-hidden="true" />
-                        符石 {rune.runeType} 类 · {rune.rank} 阶
+                      <div className="flex min-w-0 items-center gap-2 text-[12px] font-semibold text-[#f4e1b0]">
+                        <img
+                          src={getWp10RuneIconUrl(rune.templateId)}
+                          alt=""
+                          className="h-8 w-8 shrink-0 rounded-md border border-[#d9b96f]/30 bg-ink-950/60 object-contain p-0.5"
+                          loading="lazy"
+                        />
+                        <span className="truncate">
+                          符石 {rune.runeType} 类 · {rune.rank} 阶
+                        </span>
                       </div>
                       <span className="text-[11px] text-[#cfe0f6]">模板 #{rune.templateId}</span>
                     </div>

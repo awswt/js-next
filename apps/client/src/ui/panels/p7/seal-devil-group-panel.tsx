@@ -13,16 +13,18 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import type {
-  BattleReport,
-  PlayerStateResponse,
-  Reward,
-  SealDevilBossView,
-  SealDevilGroupDetail,
-  SealDevilGroupGeneralOption,
-  SealDevilGroupMemberView,
-  SealDevilGroupMessageView,
-  SealDevilGroupSummary,
+import {
+  HERO_CLASS_LABELS,
+  type BattleReport,
+  type HeroClass,
+  type PlayerStateResponse,
+  type Reward,
+  type SealDevilBossView,
+  type SealDevilGroupDetail,
+  type SealDevilGroupGeneralOption,
+  type SealDevilGroupMemberView,
+  type SealDevilGroupMessageView,
+  type SealDevilGroupSummary,
 } from '@js/shared';
 import { formatNumber, formatReward } from '../../../lib/format';
 import { p7PveTowersApi } from '../../../net/p7-pve-towers-api';
@@ -678,7 +680,7 @@ export function SealDevilGroupPanel({
                       ariaLabel="选择副将"
                       options={pickOptions.map((opt) => ({
                         value: opt.heroId,
-                        label: `${opt.name}（${opt.armyType} · ${opt.skill}）`,
+                        label: `${opt.name}（${HERO_CLASS_LABELS[opt.armyType as HeroClass] ?? opt.armyType} · ${opt.skill}）`,
                         description:
                           opt.deployedPos !== null
                             ? `当前${POS_LABELS[opt.deployedPos] ?? opt.deployedPos}`

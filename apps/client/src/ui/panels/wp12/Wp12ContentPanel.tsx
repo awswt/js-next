@@ -32,6 +32,8 @@ import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore, type ModalInput, type Wp12Tab } from '../../../stores/ui-store';
 import { wp12Api } from '../../../net/wp12-content-api';
 import { formatNumber, formatRewards } from '../../../lib/format';
+import { getTreasureIconUrl, rewardsToDisplayItems, translateTreasureKey } from '../../../lib/reward-display';
+import { RewardIconRow } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
 import { SelectMenu } from '../../kit';
 
@@ -81,15 +83,8 @@ const CHIP = 'inline-flex items-center gap-1 rounded-full border border-gold-300
 function RewardLine({ rewards }: { rewards: readonly Reward[] }) {
   if (rewards.length === 0) return null;
   return (
-    <div className="mt-1.5 flex flex-wrap gap-1.5 text-[12px] text-gold-200">
-      {rewards.map((reward) => (
-        <span key={`${reward.type}:${reward.itemId ?? reward.currencyId ?? ''}`} className={CHIP}>
-          {reward.type === 'CURRENCY'
-            ? (reward.currencyLabel ?? REWARD_TYPE_LABELS.CURRENCY)
-            : REWARD_TYPE_LABELS[reward.type]}{' '}
-          +{formatNumber(reward.amount)}
-        </span>
-      ))}
+    <div className="mt-1.5">
+      <RewardIconRow items={rewardsToDisplayItems(rewards)} size="xs" tone="stage" />
     </div>
   );
 }
@@ -248,32 +243,46 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
             <span className="text-[12px] text-mist-300">完成 {codex.completedCount} 幅拼图</span>
           </div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {codex.treasures.map((treasure) => (
-              <div
-                key={treasure.id}
-                data-testid={`wp12-codex-treasure-${treasure.id}`}
-                className="flex items-center justify-between gap-2 rounded-md border border-gold-300/18 bg-ink-950/45 px-2.5 py-2"
-              >
-                <div className="min-w-0">
-                  <div className="truncate text-[13px] font-semibold text-mist-100">
-                    #{treasure.id} · {treasure.treasureName} ×{formatNumber(treasure.param1)}
+            {codex.treasures.map((treasure) => {
+              const iconSrc = getTreasureIconUrl(treasure.treasureName);
+              const zhName = translateTreasureKey(treasure.treasureName);
+              return (
+                <div
+                  key={treasure.id}
+                  data-testid={`wp12-codex-treasure-${treasure.id}`}
+                  className="flex items-center justify-between gap-2 rounded-md border border-gold-300/18 bg-ink-950/45 px-2.5 py-2"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    {iconSrc ? (
+                      <img
+                        src={iconSrc}
+                        alt=""
+                        className="h-9 w-9 shrink-0 rounded-md border border-gold-300/30 bg-ink-950/70 object-contain p-0.5"
+                        loading="lazy"
+                      />
+                    ) : null}
+                    <div className="min-w-0">
+                      <div className="truncate text-[13px] font-semibold text-mist-100">
+                        #{treasure.id} · {zhName} ×{formatNumber(treasure.param1)}
+                      </div>
+                      <div className="text-[12px] text-mist-500">需点亮 {treasure.requiredCompleted} 幅拼图</div>
+                    </div>
                   </div>
-                  <div className="text-[12px] text-mist-500">需点亮 {treasure.requiredCompleted} 幅拼图</div>
+                  {treasure.claimed ? (
+                    <span className="shrink-0 text-[12px] font-semibold text-jade-300">已领取</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`${BTN} shrink-0 px-2.5 ${FOCUS_RING}`}
+                      disabled={!treasure.unlocked || busy !== null}
+                      onClick={() => void claim(treasure.id)}
+                    >
+                      {treasure.unlocked ? '领取' : '未解锁'}
+                    </button>
+                  )}
                 </div>
-                {treasure.claimed ? (
-                  <span className="shrink-0 text-[12px] font-semibold text-jade-300">已领取</span>
-                ) : (
-                  <button
-                    type="button"
-                    className={`${BTN} shrink-0 px-2.5 ${FOCUS_RING}`}
-                    disabled={!treasure.unlocked || busy !== null}
-                    onClick={() => void claim(treasure.id)}
-                  >
-                    {treasure.unlocked ? '领取' : '未解锁'}
-                  </button>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
@@ -612,7 +621,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
       run(`harvest:${instanceId}`, async () => {
         const result = await wp12Api.harvestBuilding(instanceId);
         await reloadCity();
-        toast('reward', `收获 ${result.treasureName}`, describeBundle(result.rewards));
+        toast('reward', `收获 ${translateTreasureKey(result.treasureName)}`, describeBundle(result.rewards));
       });
     const startEvent = () =>
       run('event:start', async () => {
@@ -645,7 +654,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
         if (!friendCapital) return;
         const result = await wp12Api.interactFriend(friendCapital.playerId, buildingId);
         refreshPlayerState();
-        toast('reward', `好友主城互动 · ${result.treasureName} ×${formatNumber(result.amount)}`, describeBundle(result.rewards));
+        toast('reward', `好友主城互动 · ${translateTreasureKey(result.treasureName)} ×${formatNumber(result.amount)}`, describeBundle(result.rewards));
       });
 
     return (
@@ -872,7 +881,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
       run(`patrol:choose:${sessionId}:${choice}`, async () => {
         const result = await wp12Api.choosePatrol(sessionId, choice);
         await reloadPatrol();
-        toast('reward', `巡查结算 · ${result.rewardKind} ×${formatNumber(result.rewardAmount)}`, describeBundle(result.rewards));
+        toast('reward', `巡查结算 · ${translateTreasureKey(result.rewardKind)} ×${formatNumber(result.rewardAmount)}`, describeBundle(result.rewards));
       });
     const flip = (kind: Wp12FlipKind) =>
       run(`flip:${kind}`, async () => {
@@ -1016,7 +1025,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
                       #{session.id} {session.eventName}
                     </span>
                     <span className="text-gold-200">
-                      {session.rewardKind ?? '已结算'} ×{session.rewardAmount ?? 0}
+                      {session.rewardKind ? translateTreasureKey(session.rewardKind) : '已结算'} ×{session.rewardAmount ?? 0}
                     </span>
                   </div>
                 ))}

@@ -2,16 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { HeroState } from '@js/shared';
+import { DEFAULT_MAIN_HERO_FORM_ID, type HeroState } from '@js/shared';
 import {
   getHeroModel3DBinding,
   getHeroModel3DUrl,
   hasHeroModel3D,
 } from '../../assets/hero-visual-registry';
 import { resolvePublicAssetUrl } from '../../net/endpoints';
+import { usePlayerStore } from '../../stores/player-store';
 import {
+  normalizeHeroGlbInstance,
   resolveHeroActionClipNames,
   resolveHeroGlbCandidates,
+  sanitizeHeroRigScene,
   type HeroGlbCandidate,
 } from '../../scenes/battle/hero3d/HeroGlbCache';
 
@@ -39,9 +42,9 @@ function applyStylizedPbrMaterial(root: THREE.Object3D): void {
         mat.metalness = 0.08;
       }
       if (!mat.roughnessMap && mat.roughness >= 0.85) {
-        mat.roughness = 0.68;
+        mat.roughness = 0.72;
       }
-      mat.envMapIntensity = 1.1;
+      mat.envMapIntensity = 0.52;
       mat.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <dithering_fragment>',
@@ -51,16 +54,16 @@ function applyStylizedPbrMaterial(root: THREE.Object3D): void {
           vec3 nrm = nLen > 1e-5 ? (vNormal / nLen) : vec3(0.0, 1.0, 0.0);
           float vLen = length(vViewPosition);
           vec3 viewDir = vLen > 1e-5 ? (vViewPosition / vLen) : vec3(0.0, 0.0, 1.0);
-          float fresnel = pow(max(0.0, 1.0 - clamp(dot(nrm, viewDir), 0.0, 1.0)), 3.2);
+          float fresnel = pow(max(0.0, 1.0 - clamp(dot(nrm, viewDir), 0.0, 1.0)), 3.4);
           float lum = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
-          float band = smoothstep(0.18, 0.24, lum) * 0.05 + smoothstep(0.55, 0.62, lum) * 0.04;
+          float band = smoothstep(0.18, 0.24, lum) * 0.03 + smoothstep(0.55, 0.62, lum) * 0.02;
           gl_FragColor.rgb += gl_FragColor.rgb * band;
-          gl_FragColor.rgb += vec3(0.58, 0.72, 0.96) * fresnel * 0.18;
+          gl_FragColor.rgb += vec3(0.55, 0.68, 0.92) * fresnel * 0.08;
           #include <dithering_fragment>
           `,
         );
       };
-      mat.customProgramCacheKey = () => 'js-hero-preview-stylized-pbr-v2';
+      mat.customProgramCacheKey = () => 'js-hero-preview-stylized-pbr-v4';
       mat.needsUpdate = true;
     }
     object.castShadow = true;
@@ -106,6 +109,9 @@ export function HeroPreview3D({ hero = null, templateId, className, showCaption 
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
   const heroId = hero?.templateId ?? templateId ?? 'hero_main';
+  const mainHeroFormId = usePlayerStore((s) => s.snapshot?.player?.mainHeroFormId ?? DEFAULT_MAIN_HERO_FORM_ID);
+  const isProtagonist = heroId === 'hero_main' || heroId === 'hero_main_female';
+  const effectiveFormId = isProtagonist ? mainHeroFormId : null;
   const modelBinding = getHeroModel3DBinding(heroId);
   const modelUrl = getHeroModel3DUrl(heroId);
   const modelBuilt = Boolean(modelBinding && modelUrl);
@@ -151,7 +157,7 @@ export function HeroPreview3D({ hero = null, templateId, className, showCaption 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 0.92;
     host.appendChild(renderer.domElement);
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -164,23 +170,23 @@ export function HeroPreview3D({ hero = null, templateId, className, showCaption 
     const roomEnv = new RoomEnvironment();
     const envRT = pmrem.fromScene(roomEnv, 0.04);
     scene.environment = envRT.texture;
-    scene.environmentIntensity = 1.15;
+    scene.environmentIntensity = 0.58;
     roomEnv.dispose();
     pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
-    camera.position.set(0, 1.25, 4.6);
+    camera.position.set(0, 1.25, 4.4);
     camera.lookAt(0, 1.0, 0);
 
-    const hemi = new THREE.HemisphereLight(0xdcebff, 0x5c6680, 1.55);
+    const hemi = new THREE.HemisphereLight(0xdcebff, 0x48526a, 0.95);
     scene.add(hemi);
-    const key = new THREE.DirectionalLight(0xfff4e0, 2.6);
+    const key = new THREE.DirectionalLight(0xfff4e0, 1.65);
     key.position.set(2.5, 4, 3.8);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0xd2e4ff, 1.1);
+    const fill = new THREE.DirectionalLight(0xd2e4ff, 0.75);
     fill.position.set(-2.8, 2.2, 3.2);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0x9ac0ff, 2.0);
+    const rim = new THREE.DirectionalLight(0x9ac0ff, 1.45);
     rim.position.set(-3, 2.5, -3);
     scene.add(rim);
 
@@ -204,6 +210,9 @@ export function HeroPreview3D({ hero = null, templateId, className, showCaption 
 
     let mixer: THREE.AnimationMixer | null = null;
     let modelRoot: THREE.Object3D | null = null;
+    let cameraBaseDist = 4.4;
+    let cameraBaseY = 1.22;
+    let cameraLookY = 0.96;
     const loader = new GLTFLoader();
 
     const mount = (gltf: GLTF, candidate: HeroGlbCandidate) => {
@@ -211,19 +220,6 @@ export function HeroPreview3D({ hero = null, templateId, className, showCaption 
         disposeObjectTree(gltf.scene);
         return;
       }
-      modelRoot = gltf.scene;
-      applyStylizedPbrMaterial(modelRoot);
-      const box = new THREE.Box3().setFromObject(modelRoot);
-      const size = box.getSize(new THREE.Vector3());
-      const height = Math.max(size.y, 0.001);
-      const scale = (1.9 / height) * fitScale;
-      modelRoot.scale.setScalar(scale);
-      box.setFromObject(modelRoot);
-      modelRoot.position.y += -box.min.y + fitOffsetY * 0.01;
-      modelRoot.position.x += -(box.min.x + box.max.x) / 2 + fitOffsetX * 0.01;
-      modelRoot.position.z -= (box.min.z + box.max.z) / 2;
-      pivot.add(modelRoot);
-      mixer = new THREE.AnimationMixer(modelRoot);
       const clips = gltf.animations;
       // Wave R3-D：高骨数共享骨架用别名表（showcase_idle → idle/stand）解析待机循环；基线保持原有解析链。
       let idleClip: THREE.AnimationClip | undefined;
@@ -238,6 +234,69 @@ export function HeroPreview3D({ hero = null, templateId, className, showCaption 
         const resolvedIdle = resolveHeroActionClipNames(null, clips).showcase_idle;
         idleClip = (resolvedIdle ? clips.find((clip) => clip.name === resolvedIdle) : undefined) ?? clips[0];
       }
+
+      const rawScene = gltf.scene;
+      applyStylizedPbrMaterial(rawScene);
+      const isMountedLvbu = heroId === 'hero_lvbu' && candidate.kind !== 'baseline';
+      if (candidate.kind !== 'baseline') {
+        sanitizeHeroRigScene(rawScene);
+        // 骑乘/长兵器高模（如吕布 lvbu.glb）略高于步战但控制在台座比例内，统一脚底落在 Y=0
+        const targetHeight = isMountedLvbu ? 2.05 : 1.92;
+        const normalized = normalizeHeroGlbInstance(rawScene, targetHeight * fitScale, { idleClip: idleClip ?? null });
+        modelRoot = normalized.wrapper;
+        modelRoot.position.x += fitOffsetX * 0.01;
+        modelRoot.position.y += fitOffsetY * 0.01;
+      } else {
+        modelRoot = rawScene;
+        const box = new THREE.Box3().setFromObject(modelRoot);
+        const size = box.getSize(new THREE.Vector3());
+        const height = Math.max(size.y, 0.001);
+        const scale = (1.92 / height) * fitScale;
+        modelRoot.scale.setScalar(scale);
+        box.setFromObject(modelRoot);
+        modelRoot.position.y += -box.min.y + fitOffsetY * 0.01;
+        modelRoot.position.x += -(box.min.x + box.max.x) / 2 + fitOffsetX * 0.01;
+        modelRoot.position.z -= (box.min.z + box.max.z) / 2;
+      }
+      pivot.add(modelRoot);
+
+      // 计算仅含可见节点的包围盒，避免已隐藏的特效面片（如 han1/v1/airbain）拉飞相机
+      const fittedBox = new THREE.Box3();
+      modelRoot.updateMatrixWorld(true);
+      modelRoot.traverse((node) => {
+        if (!(node instanceof THREE.Mesh) || !node.visible) return;
+        let cur: THREE.Object3D | null = node.parent;
+        while (cur) {
+          if (!cur.visible) return;
+          cur = cur.parent;
+        }
+        fittedBox.expandByObject(node);
+      });
+      if (fittedBox.isEmpty()) {
+        fittedBox.setFromObject(modelRoot);
+      }
+
+      // 按可见主体自适应相机距离（fov=32° 下底部切换胶囊占下端约 25%，上沿留约 10% 余量，安全区≈65%），确保头翎、武器与四蹄圆台均不被裁切
+      const fittedSize = fittedBox.getSize(new THREE.Vector3());
+      const fovRad = THREE.MathUtils.degToRad(camera.fov);
+      if (isMountedLvbu) {
+        const halfSpanY = Math.max(fittedSize.y, 2.05) * 0.88;
+        const distByHeight = halfSpanY / Math.tan(fovRad / 2);
+        const widthDist = (Math.max(fittedSize.x, fittedSize.z) * 0.96 * 0.5) / (Math.tan(fovRad / 2) * Math.max(camera.aspect, 0.9));
+        cameraBaseDist = THREE.MathUtils.clamp(Math.max(distByHeight, widthDist, 5.5), 5.5, 7.2);
+        cameraLookY = Math.max(0.68, fittedBox.min.y + fittedSize.y * 0.42);
+        cameraBaseY = cameraLookY + 0.34;
+      } else {
+        const focusHeight = Math.max(fittedSize.y, 1.5);
+        const halfSpanY = focusHeight * 0.78;
+        const distByHeight = halfSpanY / Math.tan(fovRad / 2);
+        const widthDist = (Math.max(fittedSize.x, fittedSize.z) * 0.92 * 0.5) / (Math.tan(fovRad / 2) * Math.max(camera.aspect, 0.85));
+        cameraBaseDist = THREE.MathUtils.clamp(Math.max(distByHeight, widthDist) * 1.08, 4.4, 6.2);
+        cameraLookY = Math.max(0.62, fittedBox.min.y + focusHeight * 0.4);
+        cameraBaseY = cameraLookY + 0.28;
+      }
+
+      mixer = new THREE.AnimationMixer(rawScene);
       if (idleClip) {
         const action = mixer.clipAction(idleClip);
         action.setLoop(THREE.LoopRepeat, Infinity);
@@ -246,8 +305,11 @@ export function HeroPreview3D({ hero = null, templateId, className, showCaption 
       setStatus('ready');
     };
 
-    // 候选顺序：试点高精 → 共享高骨数骨架（若映射可用）→ 基线 15 骨；任一失败继续下一候选。
-    const candidates = resolveHeroGlbCandidates(heroId, { baselineEntry: modelUrl });
+    // 候选顺序：试点高精 → 共享高骨数骨架（主角按性别+形态解析）→ 基线 15 骨；任一失败继续下一候选。
+    const candidates = resolveHeroGlbCandidates(heroId, {
+      baselineEntry: modelUrl,
+      mainHeroFormId: effectiveFormId,
+    });
     const tryLoad = (index: number): void => {
       if (disposed) return;
       const candidate = candidates[index];
@@ -330,8 +392,8 @@ export function HeroPreview3D({ hero = null, templateId, className, showCaption 
       state.x += (state.targetX - state.x) * 0.12;
       pivot.rotation.y = state.y;
       pivot.rotation.x = state.x;
-      camera.position.set(0, 1.25 * state.zoom + 0.1, 4.6 * state.zoom);
-      camera.lookAt(0, 1.0, 0);
+      camera.position.set(0, cameraLookY + (cameraBaseY - cameraLookY) * state.zoom, cameraBaseDist * state.zoom);
+      camera.lookAt(0, cameraLookY, 0);
       ring.rotation.z += delta * 0.4;
       renderer.render(scene, camera);
     };
@@ -358,7 +420,7 @@ export function HeroPreview3D({ hero = null, templateId, className, showCaption 
       renderer.dispose();
       if (canvas.parentElement === host) host.removeChild(canvas);
     };
-  }, [heroId, modelBuilt, modelUrl, showcaseIdleClipName, idleClipName, fitScale, fitOffsetX, fitOffsetY]);
+  }, [heroId, effectiveFormId, modelBuilt, modelUrl, showcaseIdleClipName, idleClipName, fitScale, fitOffsetX, fitOffsetY]);
 
   return (
     <div className={className ? `relative h-full w-full ${className}` : 'relative h-full w-full'} data-testid="hero-preview-3d">

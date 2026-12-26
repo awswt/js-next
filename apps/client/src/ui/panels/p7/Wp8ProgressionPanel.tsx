@@ -17,7 +17,7 @@ import type {
   Wp8GeneralUpgradePageResponse,
   Wp8ProgressionState,
 } from '@js/shared';
-import { BattleReportSchema, type BattleReport } from '@js/shared';
+import { BattleReportSchema, HERO_CLASS_LABELS, type BattleReport, type HeroClass } from '@js/shared';
 import { wp8ProgressionApi } from '../../../net/wp8-progression-api';
 import { formatStatLabel } from '../../../lib/zh-labels';
 import { usePlayerStore } from '../../../stores/player-store';
@@ -681,7 +681,7 @@ export function Wp8ProgressionPanel() {
                             `star-select-${entry.id}`,
                             () => wp8ProgressionApi.selectGeneralStar(entry.id),
                             '已选定将星候选',
-                            () => `${entry.name} · ${entry.heroClass}`,
+                            () => `${entry.name} · ${HERO_CLASS_LABELS[entry.heroClass as HeroClass] ?? entry.heroClass}`,
                           )
                         }
                         className={`min-h-[64px] rounded-xl border p-3 text-left transition-colors ${FOCUS_RING} ${
@@ -692,7 +692,7 @@ export function Wp8ProgressionPanel() {
                       >
                         <div className="text-[13px] font-semibold">{entry.name}</div>
                         <div className="text-[12px] text-mist-300">
-                          {entry.heroClass} · 职阶 {entry.classId} · 模板 {entry.sourceTemplateId}
+                          {HERO_CLASS_LABELS[entry.heroClass as HeroClass] ?? entry.heroClass} · 职阶 {entry.classId} · 模板 {entry.sourceTemplateId}
                         </div>
                       </button>
                     );

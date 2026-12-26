@@ -2,12 +2,15 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import {
   PILOT_HERO_GLB_URLS,
+  RUNTIME_EXCLUDED_RIG_STEMS,
   getHeroRigBinding,
   getHeroRigModel3DUrl,
   isHeroRig3DEnabled,
   resolveHeroGlbCandidates,
+  sanitizeHeroRigScene,
   type HeroRigIndexEntry,
 } from '../scenes/battle/hero3d/HeroGlbCache';
 
@@ -99,7 +102,10 @@ describe('Wave R3-D：36–47 骨原版武将共享骨架入库与运行时映�
   });
 
   it('getHeroRigBinding：可用映射返回站内路径，坏骨架/未映射/原型链键严格返回 null', () => {
-    const usableHeroId = Object.keys(index.heroes).find((id) => index.rigs[index.heroes[id]!.stem]?.usable)!;
+    const usableHeroId = Object.keys(index.heroes).find((id) => {
+      const stem = index.heroes[id]!.stem;
+      return index.rigs[stem]?.usable && !RUNTIME_EXCLUDED_RIG_STEMS.has(stem);
+    })!;
     const binding = getHeroRigBinding(usableHeroId);
     expect(binding).not.toBeNull();
     expect(binding!.heroId).toBe(usableHeroId);
@@ -162,7 +168,10 @@ describe('Wave R3-D：36–47 骨原版武将共享骨架入库与运行时映�
       expect(index.rigs[mapped.stem], `${heroId}→${mapped.stem}`).toBeDefined();
     }
     // 每名可用武将的候选链长度恒为 1（基线）~ 3
-    const usableHeroId = Object.keys(index.heroes).find((id) => index.rigs[index.heroes[id]!.stem]?.usable)!;
+    const usableHeroId = Object.keys(index.heroes).find((id) => {
+      const stem = index.heroes[id]!.stem;
+      return index.rigs[stem]?.usable && !RUNTIME_EXCLUDED_RIG_STEMS.has(stem);
+    })!;
     const chain = resolveHeroGlbCandidates(usableHeroId, { preferPilot: false, preferRig: true });
     expect(chain.map((c) => c.kind)).toEqual(['rig', 'baseline']);
   });
@@ -170,5 +179,68 @@ describe('Wave R3-D：36–47 骨原版武将共享骨架入库与运行时映�
   it('默认开关在非浏览器环境下开启（SSR 安全）', () => {
     expect(typeof window).toBe('undefined');
     expect(isHeroRig3DEnabled()).toBe(true);
+  });
+
+  it('传 mainHeroFormId 时男女主角四形态均命中完整动作高骨数共享骨架', () => {
+    expect(resolveHeroGlbCandidates('hero_main', { preferPilot: false, preferRig: true, mainHeroFormId: '1001' })[0])
+      .toMatchObject({ kind: 'rig', stem: 'hero02' });
+    expect(resolveHeroGlbCandidates('hero_main', { preferPilot: false, preferRig: true, mainHeroFormId: '1002' })[0])
+      .toMatchObject({ kind: 'rig', stem: 'hero03' });
+    expect(resolveHeroGlbCandidates('hero_main', { preferPilot: false, preferRig: true, mainHeroFormId: '1003' })[0])
+      .toMatchObject({ kind: 'rig', stem: 'hero02' });
+    expect(resolveHeroGlbCandidates('hero_main', { preferPilot: false, preferRig: true, mainHeroFormId: '1004' })[0])
+      .toMatchObject({ kind: 'rig', stem: 'hero04' });
+    expect(resolveHeroGlbCandidates('hero_main_female', { preferPilot: false, preferRig: true, mainHeroFormId: '1001' })[0])
+      .toMatchObject({ kind: 'rig', stem: 'heroine02' });
+    expect(resolveHeroGlbCandidates('hero_main_female', { preferPilot: false, preferRig: true, mainHeroFormId: '1002' })[0])
+      .toMatchObject({ kind: 'rig', stem: 'heroine02' });
+    expect(resolveHeroGlbCandidates('hero_main_female', { preferPilot: false, preferRig: true, mainHeroFormId: '1003' })[0])
+      .toMatchObject({ kind: 'rig', stem: 'heroine02' });
+    expect(resolveHeroGlbCandidates('hero_main_female', { preferPilot: false, preferRig: true, mainHeroFormId: '1004' })[0])
+      .toMatchObject({ kind: 'rig', stem: 'heroine04' });
+  });
+
+  it('已知散架/纯灰模骨架（含曹操 cavalry01b、archer01b..03、sunquanb）在运行时回退基线', () => {
+    for (const heroId of ['hero_caocao', 'hero_zhangliao', 'hero_huangzhong', 'hero_gen_123']) {
+      expect(getHeroRigBinding(heroId), heroId).toBeNull();
+      expect(resolveHeroGlbCandidates(heroId, { preferPilot: false, preferRig: true }).map((c) => c.kind)).toEqual(['baseline']);
+    }
+  });
+
+  it('sanitizeHeroRigScene 隐藏未蒙皮特效面片与控制器节点且保留挂骨武器', () => {
+    const root = new THREE.Group();
+    const skinned = new THREE.SkinnedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    skinned.name = 'dengchanyu';
+    root.add(skinned);
+
+    const han1 = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+    han1.name = 'han1';
+    root.add(han1);
+
+    const fxParent = new THREE.Group();
+    fxParent.name = 'firering_l';
+    const v1 = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+    v1.name = 'v1';
+    fxParent.add(v1);
+    root.add(fxParent);
+
+    const ctl = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    ctl.name = 'ctl l hand';
+    root.add(ctl);
+
+    const weaponParent = new THREE.Group();
+    weaponParent.name = 'Dummy01';
+    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1), new THREE.MeshBasicMaterial());
+    staff.name = 'staff';
+    weaponParent.add(staff);
+    root.add(weaponParent);
+
+    const hidden = sanitizeHeroRigScene(root);
+    expect(hidden).toBe(3);
+    expect(skinned.visible).toBe(true);
+    expect(han1.visible).toBe(false);
+    expect(v1.visible).toBe(false);
+    expect(ctl.visible).toBe(false);
+    expect(staff.visible).toBe(true);
   });
 });
