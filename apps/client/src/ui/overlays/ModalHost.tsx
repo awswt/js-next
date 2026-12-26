@@ -22,9 +22,6 @@ const PvpPanel = lazy(() => import('../panels/PvpPanel').then((m) => ({ default:
 const WelfarePanel = lazy(() => import('../panels/WelfarePanel').then((m) => ({ default: m.WelfarePanel })));
 const MailModal = lazy(() => import('../panels/MailModal').then((m) => ({ default: m.MailModal })));
 const AdventurePanel = lazy(() => import('../panels/AdventurePanel').then((m) => ({ default: m.AdventurePanel })));
-const ArtifactGemRunePanel = lazy(() =>
-  import('../panels/p7/ArtifactGemRunePanel').then((m) => ({ default: m.ArtifactGemRunePanel })),
-);
 const Wp10EquipmentPanel = lazy(() =>
   import('../panels/p7/Wp10EquipmentPanel').then((m) => ({ default: m.Wp10EquipmentPanel })),
 );
@@ -189,7 +186,7 @@ function getModalLabel(entry: ModalEntry): string {
     case 'adventure':
       return '历练奇遇';
     case 'artifact-gem':
-      return '神器 · 宝石 · 符文';
+      return '神兵 · 护符 · 法宝 · 科技树';
     case 'wp10-equipment':
       return '神兵 · 护符 · 法宝 · 科技树';
     case 'p7-pve-towers':
@@ -259,7 +256,8 @@ function renderModalContent(entry: ModalEntry) {
     case 'adventure':
       return <AdventurePanel />;
     case 'artifact-gem':
-      return <ArtifactGemRunePanel />;
+      // 旧 P7 神器/宝石/符文面板已随 Wave R3 下线：统一落到 WP10 炼器阁面板（内置 wp10-equipment-tech 等级门禁）。
+      return <Wp10EquipmentPanel />;
     case 'wp10-equipment':
       return <Wp10EquipmentPanel />;
     case 'p7-pve-towers':

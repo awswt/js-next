@@ -14,7 +14,6 @@ import { mailRoutes } from './mail.js';
 import { phase5Routes } from './phase5.js';
 import { phase6Routes } from './phase6.js';
 import { p7ScenariosRoutes } from './p7-scenarios.js';
-import { p7ArtifactGemRoutes } from './p7-artifact-gem.js';
 import { p7PveTowersRoutes } from './p7-pve-towers.js';
 import { p7QuizRoutes } from './p7-quiz.js';
 import { p7SystemsRoutes } from './p7-systems.js';
@@ -59,7 +58,6 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(phase5Routes);
   await app.register(phase6Routes);
   await app.register(p7ScenariosRoutes);
-  await app.register(p7ArtifactGemRoutes);
   await app.register(p7PveTowersRoutes);
   await app.register(p7QuizRoutes);
   await app.register(p7SystemsRoutes);

@@ -28,7 +28,6 @@ import { syntheticFormationRow } from '../db/phase5-repos.js';
 import { computeRoster } from './player-state.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
-import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
 import { buildTeamAttributeBonuses } from './team-attribute-bonuses.js';
@@ -259,9 +258,8 @@ export async function buildOwnRosterSummary(
     }),
     updatedAt: 0,
   };
-  const [techSpiritRow, p7BonusesByHeroId, mainHeroTalentBonuses, wp8ModifierSummary, wp9Modifiers, spiritRow, spiritsParity] = await Promise.all([
+  const [techSpiritRow, mainHeroTalentBonuses, wp8ModifierSummary, wp9Modifiers, spiritRow, spiritsParity] = await Promise.all([
     repos.techSpirit.findByPlayerId(player.id),
-    loadP7HeroBonusesMap(repos, tables.dir, player.id),
     loadMainHeroTalentBonuses(repos, player.id),
     loadWp8ModifierSummary(repos, tables, player.id),
     loadWp9ModifierSet(repos, tables, player.id),
@@ -278,7 +276,6 @@ export async function buildOwnRosterSummary(
     heroRows,
     formationRow as unknown as PlayerFormationRow,
     player.fairyId ?? null,
-    p7BonusesByHeroId,
     mainHeroTalentBonuses,
     wp8ModifierSummary,
     wp9Modifiers,

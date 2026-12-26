@@ -11,13 +11,11 @@ import {
   BUILDING_TYPES,
   DEPLOY_SLOTS_HARD_CAP,
   computeHeroStats,
-  mergeP7PercentageModifiers,
   mergeWp10Percentage,
   type BuildingLevel,
   type BuildingType,
   type ComputedStats,
   type MainHeroTalentBonus,
-  type P7ComputedBonusSummary,
   type PercentageModifiers,
   type StatBonus,
   type TechBonusKind,
@@ -214,7 +212,6 @@ export interface PlayerModifierSet {
   /** 全队额外固定加成（灵兽助战光环 / 图鉴收集等团队型效果） */
   teamBonuses: StatBonus[];
   /** Phase 7 单武将神器/宝石/套装/符文聚合加成 */
-  p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>;
   /** Phase 9 WP7 (P1-b) 主角四形态天赋累计加成（仅作用于主角） */
   mainHeroTalentBonuses?: MainHeroTalentBonus;
   /** Phase 9 WP8 将星录/神将录/名将升阶/神将星图/将星挑战聚合加成 */
@@ -358,7 +355,6 @@ export function computeHeroStatsForRow(
   mods: Pick<PlayerModifierSet, 'percentage' | 'techSpirit'> & {
     buildingEffects?: Pick<BuildingEffectSummary, 'equipEnhancePct'>;
     teamBonuses?: StatBonus[];
-    p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>;
     mainHeroTalentBonuses?: MainHeroTalentBonus;
     wp8?: Wp8ModifierSummary;
     wp9?: Wp9ModifierSet;
@@ -369,14 +365,12 @@ export function computeHeroStatsForRow(
   const hero = tables.heroesById.get(heroRow.templateId);
   if (!hero) throw new Error(`玩家武将 ${heroRow.id} 引用了不存在的配置模板 ${heroRow.templateId}`);
   const equipEnhancePct = mods.buildingEffects?.equipEnhancePct ?? 0;
-  const p7Bonus = mods.p7BonusesByHeroId?.get(heroRow.id);
   const wp9HeroBonus = mods.wp9?.heroBonuses.get(heroRow.id);
   const wp10Bonus = mods.wp10BonusesByHeroId?.get(heroRow.id);
   const equipmentBonuses: StatBonus[] = [
     ...collectHeroEquipmentBonuses(heroRow, tables, equipEnhancePct),
     ...collectStarSpiritBonuses(heroRow, tables, mods.techSpirit.starSpiritNodes),
     ...(mods.teamBonuses ?? []),
-    ...(p7Bonus?.flatBonuses ?? []),
     ...(mods.wp8?.flatBonuses ?? []),
     ...(mods.wp9?.globalFlat ?? []),
     ...(wp9HeroBonus?.flat ?? []),
@@ -403,9 +397,6 @@ export function computeHeroStatsForRow(
       }
       if (amulet.special.initRage > 0) percentage.initRage = (percentage.initRage ?? 0) + amulet.special.initRage;
     }
-  }
-  if (p7Bonus) {
-    percentage = mergeP7PercentageModifiers(percentage, p7Bonus.percentageBonuses);
   }
   if (mods.wp8) {
     const wp = mods.wp8.percentage;

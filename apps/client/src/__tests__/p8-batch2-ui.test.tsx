@@ -123,9 +123,11 @@ describe('Batch 2B 武将殿与旧图鉴路由合一', () => {
     expect(html).toContain('未拥有');
     expect(html).toContain('全阵营');
     expect(html).toContain('全品质');
-    for (const tab of ['总览', '装备', '绝技', '突破', '传记']) {
+    // Wave R3 S1-4：旧 Phase 5 四槽装备双轨已下线，武将殿不再有「装备」页签（装备统一落 WP10 炼器阁 / 预设编辑器）。
+    for (const tab of ['总览', '绝技', '突破', '传记']) {
       expect(html).toContain(tab);
     }
+    expect(html).not.toContain('data-testid="hero-stage-tab-equipment"');
     expect(html).toContain('总战力');
     expect(html).not.toContain('game-panel');
     expect(html).not.toContain('grid-cols-3 gap-1.5');

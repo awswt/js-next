@@ -256,7 +256,8 @@ const MODAL_TO_GAMEPLAY_FEATURE: Partial<Record<ModalInput['type'], GameplayFeat
   'p97-liveops': 'social',
   arena: 'arena',
   pvp: 'pvp',
-  'artifact-gem': 'artifact-gem',
+  // 旧 P7 神器/宝石/符文已下线：'artifact-gem' 模态改落 WP10 炼器阁面板，门禁按 wp10-equipment-tech（Lv.25）判定。
+  'artifact-gem': 'wp10-equipment-tech',
   'p7-pve-towers': 'p7-pve-towers',
   'god-list': 'god-list',
   'world-map': 'world-map',

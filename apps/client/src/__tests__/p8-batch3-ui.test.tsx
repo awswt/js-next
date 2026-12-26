@@ -3,7 +3,6 @@ import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { GrowthPanel } from '../ui/panels/GrowthPanel';
-import { ArtifactGemRunePanel } from '../ui/panels/p7/ArtifactGemRunePanel';
 import { PveTowersPanel } from '../ui/panels/p7/PveTowersPanel';
 
 const PANELS_DIR = path.resolve(__dirname, '../ui/panels');
@@ -19,23 +18,17 @@ describe('Batch 3 深度养成去表格化', () => {
     expect(modalHost).toContain('return <Wp10EquipmentPanel />;');
   });
 
-  it('神器宝石面板包含环形孔位阵盘与纯图标宝石格，保留武将选择器', () => {
-    const html = renderToStaticMarkup(
-      <ArtifactGemRunePanel onClose={() => undefined} />,
-    );
-    expect(html).toContain('data-testid="p7-artifact-gem-rune-panel"');
-    expect(html).toContain('data-testid="p7-hero-selector"');
-
-    const source = fs.readFileSync(
-      path.join(PANELS_DIR, 'p7/ArtifactGemRunePanel.tsx'),
+  it('旧 P7 神器/宝石/符文面板已随 Wave R3 下线：面板与 API 文件移除，artifact-gem 模态改落 WP10 炼器阁', () => {
+    expect(fs.existsSync(path.join(PANELS_DIR, 'p7/ArtifactGemRunePanel.tsx'))).toBe(false);
+    expect(fs.existsSync(path.resolve(__dirname, '../net/p7-artifact-gem-api.ts'))).toBe(false);
+    const modalHost = fs.readFileSync(
+      path.resolve(__dirname, '../ui/overlays/ModalHost.tsx'),
       'utf8',
     );
-    expect(source).toContain('data-testid="p7-gem-disc"');
-    expect(source).toContain('socketGem(activeHero.id, selectedSocket, gem.id)');
-    expect(source).toContain('socketGem(activeHero.id, selectedSocket, null)');
-    expect(source).toContain('getArtifactIconUrl');
-    expect(source).toContain('computeArtifactAttribSummary');
-    expect(source).toContain('点击右侧神器卡片可查看完整属性');
+    expect(modalHost).not.toContain('ArtifactGemRunePanel');
+    const renderStart = modalHost.indexOf('function renderModalContent');
+    const legacyCase = modalHost.slice(modalHost.indexOf("case 'artifact-gem':", renderStart));
+    expect(legacyCase).toContain('return <Wp10EquipmentPanel />;');
   });
 
   it('星灵科技使用星轨节点抽屉与轮播检视，不残留 P5Shell 厚框', () => {
@@ -75,7 +68,6 @@ describe('Batch 3 深度养成去表格化', () => {
   it('Batch 3 新组件遵守显式过渡、12px 字号下限与无嵌套 P5 卡片红线', () => {
     const files = [
       'GrowthPanel.tsx',
-      'p7/ArtifactGemRunePanel.tsx',
       'p7/PveTowersPanel.tsx',
       'p7/pve-towers-parts.tsx',
     ];

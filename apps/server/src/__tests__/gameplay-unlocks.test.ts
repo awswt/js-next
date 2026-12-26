@@ -52,7 +52,7 @@ describe('Phase 9 WP5a: Gameplay level hard-lock enforcement', () => {
         { feature: 'social', method: 'GET', url: '/api/v1/welfare' },
         { feature: 'social', method: 'POST', url: '/api/v1/player/checkin', payload: {} },
         { feature: 'arena', method: 'GET', url: '/api/v1/arena/ranking' },
-        { feature: 'artifact-gem', method: 'GET', url: '/api/v1/p7/state' },
+        // Wave R3 S1-5：旧 /api/v1/p7/state 已随旧神器/宝石/符文双轨下线，法宝/宝石/符石统一由 WP10 /api/v1/wp10/state 守卫。
         { feature: 'p7-pve-towers', method: 'GET', url: '/api/v1/p7/pve-towers/state' },
         { feature: 'convoy', method: 'GET', url: '/api/v1/convoy/state' },
         { feature: 'world-map', method: 'GET', url: '/api/v1/world/map' },

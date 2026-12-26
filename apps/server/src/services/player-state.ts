@@ -25,7 +25,6 @@ import {
   type HeroState,
   type InventoryItemState,
   type MainHeroTalentBonus,
-  type P7ComputedBonusSummary,
   type PlayerStateResponse,
   type Wp8ModifierSummary,
   type Wp10ComputedBonusSummary,
@@ -61,7 +60,6 @@ import {
 } from '../domain/player-modifiers.js';
 import { appError, parseStoredJson } from '../lib/errors.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
-import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
 import type { Wp9ModifierSet } from '../domain/wp9-modifiers.js';
@@ -164,7 +162,6 @@ export function computeRoster(
   heroRows: readonly PlayerHeroRow[],
   formationRow: PlayerFormationRow | null,
   fairyId: string | null = null,
-  p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>,
   mainHeroTalentBonuses?: MainHeroTalentBonus,
   wp8ModifierSummary?: Wp8ModifierSummary,
   wp9Modifiers?: Wp9ModifierSet,
@@ -173,9 +170,6 @@ export function computeRoster(
   teamAttributeBonuses?: Wp10PropertyAttributeBonuses,
 ): ComputedPlayerRoster {
   const mods = buildPlayerModifierSet(tables, buildingRows, techSpirit, godListBonuses);
-  if (p7BonusesByHeroId && p7BonusesByHeroId.size > 0) {
-    mods.p7BonusesByHeroId = p7BonusesByHeroId;
-  }
   if (mainHeroTalentBonuses) {
     mods.mainHeroTalentBonuses = mainHeroTalentBonuses;
   }
@@ -484,11 +478,10 @@ export async function settlePlayerState(
     events = await repos.events.listByPlayer(playerId);
   }
 
-  // 4) 武将属性与战力（P7 神器 + WP7 主角天赋 + WP8 将星录 + WP9 羁绊/官职/聚魂 + WP10 装备套装/科技树 + WP14A 神格）
-  const [heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, wp8ModifierSummary, wp9Modifiers, wp10BonusesByHeroId, godListBonuses, spiritRow, spiritsParity] = await Promise.all([
+  // 4) 武将属性与战力（WP7 主角天赋 + WP8 将星录 + WP9 羁绊/官职/聚魂 + WP10 装备/护符/法宝/宝石/符石/科技树 + WP14A 神格；旧 P7 神器/宝石/符文已随 Wave R3 下线）
+  const [heroRows, formationRow, mainHeroTalentBonuses, wp8ModifierSummary, wp9Modifiers, wp10BonusesByHeroId, godListBonuses, spiritRow, spiritsParity] = await Promise.all([
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
-    loadP7HeroBonusesMap(repos, tables.dir, playerId),
     loadMainHeroTalentBonuses(repos, playerId),
     loadWp8ModifierSummary(repos, tables, playerId),
     loadWp9ModifierSet(repos, tables, playerId),
@@ -506,7 +499,6 @@ export async function settlePlayerState(
     heroRows,
     formationRow,
     player.fairyId ?? null,
-    p7BonusesByHeroId,
     mainHeroTalentBonuses,
     wp8ModifierSummary,
     wp9Modifiers,

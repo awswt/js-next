@@ -292,7 +292,6 @@ function loadoutInputOfRow(row: FormationSetHeroRow) {
     weaponEquipmentId: row.weaponEquipmentId ?? null,
     armorEquipmentId: row.armorEquipmentId ?? null,
     amuletInstanceId: row.amuletInstanceId ?? null,
-    artifactId: row.artifactId ?? null,
     godListSlotId: explicitLoadout
       ? (row.godListSlotId ?? null)
       : (row.godListSlotId ?? undefined),
@@ -365,7 +364,6 @@ interface LoadoutValidationContext {
   deploySlots: number;
   equipmentIds: ReadonlySet<string>;
   amuletIds: ReadonlyMap<string, { id: string }>;
-  artifactIds: ReadonlySet<string>;
   wp10EquipmentById: ReadonlyMap<string, Wp10EquipmentRow>;
   wp10AmuletIds: ReadonlySet<string>;
   wp10ArtifactIds: ReadonlySet<string>;
@@ -397,7 +395,6 @@ interface NormalizedHeroLoadout {
   weaponEquipmentId: string | null;
   armorEquipmentId: string | null;
   amuletInstanceId: string | null;
-  artifactId: string | null;
   /** undefined = 未指定（旧预设/激活时保留当前穿戴）；null = 显式无；string = 绑定槽位 */
   godListSlotId: string | null | undefined;
   /** undefined = 未指定（旧预设保留当前装备）；数组（含空数组）= 显式快照 */
@@ -415,7 +412,6 @@ function validateHeroLoadout(
     weaponEquipmentId?: string | null;
     armorEquipmentId?: string | null;
     amuletInstanceId?: string | null;
-    artifactId?: string | null;
     godListSlotId?: string | null;
     wp10EquipmentIds?: readonly string[] | null;
     wp10AmuletId?: string | null;
@@ -463,7 +459,6 @@ function validateHeroLoadout(
 
   const equipmentRefs: string[] = [];
   const amuletRefs: string[] = [];
-  const artifactRefs: string[] = [];
   const godSlotRefs: string[] = [];
   const wp10EquipmentRefs: string[] = [];
   const wp10AmuletRefs: string[] = [];
@@ -475,7 +470,6 @@ function validateHeroLoadout(
     const weapon = entry.weaponEquipmentId ?? null;
     const armor = entry.armorEquipmentId ?? null;
     const amulet = entry.amuletInstanceId ?? null;
-    const artifact = entry.artifactId ?? null;
     const wp10Equips =
       entry.wp10EquipmentIds === undefined || entry.wp10EquipmentIds === null
         ? undefined
@@ -504,7 +498,6 @@ function validateHeroLoadout(
       ['武器', weapon, weapon === null ? true : ctx.equipmentIds.has(weapon)],
       ['防具', armor, armor === null ? true : ctx.equipmentIds.has(armor)],
       ['护符', amulet, amulet === null ? true : ctx.amuletIds.has(amulet)],
-      ['法宝', artifact, artifact === null ? true : ctx.artifactIds.has(artifact)],
     ] as const) {
       if (!owned) {
         throw appError('FORMATION_INVALID', `${label}实例不存在或不属于当前玩家: ${id}`, {
@@ -518,7 +511,6 @@ function validateHeroLoadout(
     if (weapon !== null) equipmentRefs.push(weapon);
     if (armor !== null) equipmentRefs.push(armor);
     if (amulet !== null) amuletRefs.push(amulet);
-    if (artifact !== null) artifactRefs.push(artifact);
     if (wp10Amulet !== undefined && wp10Amulet !== null) wp10AmuletRefs.push(wp10Amulet);
     if (wp10Artifact !== undefined && wp10Artifact !== null) wp10ArtifactRefs.push(wp10Artifact);
 
@@ -603,7 +595,6 @@ function validateHeroLoadout(
       weaponEquipmentId: weapon,
       armorEquipmentId: armor,
       amuletInstanceId: amulet,
-      artifactId: artifact,
       godListSlotId: godSlot,
       wp10EquipmentIds: wp10Equips,
       wp10AmuletId: wp10Amulet,
@@ -614,7 +605,6 @@ function validateHeroLoadout(
 
   assertUnique(equipmentRefs, '装备', 'duplicate_equipment');
   assertUnique(amuletRefs, '护符（禁止复制）', 'duplicate_amulet');
-  assertUnique(artifactRefs, '法宝（禁止复制）', 'duplicate_artifact');
   assertUnique(godSlotRefs, '神格槽位', 'duplicate_god_slot');
   assertUnique(wp10EquipmentRefs, 'WP10 装备（禁止复制）', 'duplicate_wp10_equipment');
   assertUnique(wp10AmuletRefs, 'WP10 护符（禁止复制）', 'duplicate_wp10_amulet');
@@ -635,7 +625,6 @@ async function loadLoadoutValidationContext(
   const [
     equipmentRows,
     amuletRows,
-    artifactRows,
     wp10EquipmentRows,
     wp10AmuletRows,
     wp10ArtifactRows,
@@ -645,7 +634,6 @@ async function loadLoadoutValidationContext(
   ] = await Promise.all([
     repos.p5.equipment.listByPlayer(player.id),
     repos.p5.amulets.listByPlayer(player.id),
-    repos.p7ArtifactGem.artifacts.listByPlayer(player.id),
     repos.wp10.equipment.listByPlayer(player.id),
     repos.wp10.amulets.listByPlayer(player.id),
     repos.wp10.artifacts.listByPlayer(player.id),
@@ -688,7 +676,6 @@ async function loadLoadoutValidationContext(
     deploySlots: formationDeployCap(tables, buildingRows, templateId, techLevels),
     equipmentIds: new Set(equipmentRows.map((row) => row.id)),
     amuletIds: new Map(amuletRows.map((row) => [row.id, { id: row.id }])),
-    artifactIds: new Set(artifactRows.map((row) => row.id)),
     wp10EquipmentById: new Map(wp10EquipmentRows.map((row) => [row.id, row])),
     wp10AmuletIds: new Set(wp10AmuletRows.map((row) => row.id)),
     wp10ArtifactIds: new Set(wp10ArtifactRows.map((row) => row.id)),
@@ -720,7 +707,6 @@ function buildHeroRows(
       weaponEquipmentId: entry.weaponEquipmentId,
       armorEquipmentId: entry.armorEquipmentId,
       amuletInstanceId: entry.amuletInstanceId,
-      artifactId: entry.artifactId,
       godListSlotId: entry.godListSlotId ?? null,
       wp10EquipmentIdsJson:
         entry.wp10EquipmentIds === undefined ? null : JSON.stringify(entry.wp10EquipmentIds),
@@ -898,7 +884,7 @@ export async function activateFormationSet(
   });
   await repos.formationSets.setActive(playerId, setId, now);
 
-  // 2) 同步装备/护符/法宝归属：先清空本套阵容上阵武将的旧归属，再按预设绑定（防复制）。
+  // 2) 同步旧装备/护符归属：先清空本套阵容上阵武将的旧归属，再按预设绑定（防复制）。旧 P7 法宝绑定已随 Wave R3 下线，预设行上的 artifactId 字段仅作历史保留、不再读写归属。
   const heroIdsInSet = new Set(loadout.map((entry) => entry.heroId));
   for (const row of equipmentRows) {
     if (row.equippedHeroId && heroIdsInSet.has(row.equippedHeroId)) {
@@ -911,7 +897,6 @@ export async function activateFormationSet(
     }
   }
   for (const heroId of heroIdsInSet) {
-    await repos.p7ArtifactGem.artifacts.clearHero(playerId, heroId, now);
     await repos.heroes.update(heroId, { amuletId: null, updatedAt: now });
   }
   const amuletById = new Map(amuletRows.map((row) => [row.id, row]));
@@ -935,9 +920,6 @@ export async function activateFormationSet(
       if (!amulet) throw appError('FORMATION_INVALID', '护符实例不存在', { reason: 'equipment_not_owned', id: entry.amuletInstanceId });
       await repos.p5.amulets.update(playerId, entry.amuletInstanceId, { equippedHeroId: entry.heroId });
       await repos.heroes.update(entry.heroId, { amuletId: amulet.amuletId, updatedAt: now });
-    }
-    if (entry.artifactId) {
-      await repos.p7ArtifactGem.artifacts.update(playerId, entry.artifactId, { equippedHeroId: entry.heroId, updatedAt: now });
     }
   }
 

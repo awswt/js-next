@@ -112,7 +112,6 @@ import { syntheticFormationRow } from '../db/phase5-repos.js';
 import { loadOpponentUnits } from './arena.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { formationDeployCap } from './formations.js';
-import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import {
   computeRoster,
@@ -1751,7 +1750,6 @@ async function computeCombatPowerBreakdownInternal(
     techSpiritRow,
     heroRows,
     formationRow,
-    p7Bonuses,
     talentBonuses,
     equipmentRows,
     forms,
@@ -1762,7 +1760,6 @@ async function computeCombatPowerBreakdownInternal(
     repos.techSpirit.findByPlayerId(playerId),
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
-    loadP7HeroBonusesMap(repos, tables.dir, playerId),
     loadMainHeroTalentBonuses(repos, playerId),
     repos.p5.equipment.listByPlayer(playerId),
     repos.mainHero.listForms(playerId),
@@ -1778,7 +1775,6 @@ async function computeCombatPowerBreakdownInternal(
     heroRows,
     formationRow,
     player.fairyId ?? null,
-    p7Bonuses,
     talentBonuses,
   );
   const formedIds = new Set(roster.formation.map((slot) => slot.heroId));
@@ -1805,10 +1801,8 @@ async function computeCombatPowerBreakdownInternal(
     ownedTemplates * 10 +
     heroRows.reduce((sum, row) => sum + Math.max(1, Math.floor(row.level)), 0);
 
-  const artifactMetric = [...p7Bonuses.values()].reduce(
-    (sum, bonus) => sum + Math.max(0, Math.floor(bonus.powerDelta)),
-    0,
-  );
+  // 旧 P7 神器/宝石/法宝已随 Wave R3 下线：法宝词条加成并入 WP10 装备/法宝管道，战力拆解终校归 Wave R4-65。
+  const artifactMetric = 0;
 
   let amuletMetric = 0;
   const equippedAmuletRows = new Map<string, (typeof amuletRows)[number]>();

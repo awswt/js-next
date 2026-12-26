@@ -9,7 +9,6 @@ import {
   type BattleSpiritBeastSnapshot,
   type BattleUnitSnapshot,
   type MainHeroTalentBonus,
-  type P7ComputedBonusSummary,
   type Wp8ModifierSummary,
   type Wp10ComputedBonusSummary,
   type Wp10PropertyAttributeBonuses,
@@ -25,7 +24,6 @@ import type {
 import { createBattleUnitSnapshot } from '../domain/battle-units.js';
 import { loadWp14aGodListBonuses } from '../domain/wp14a-godlist.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
-import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { buildPlayerSpiritBeastSnapshot, loadSpiritsParity } from './spirits-config.js';
 import { buildTeamAttributeBonuses } from './team-attribute-bonuses.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
@@ -58,7 +56,6 @@ export function buildPlayerBattleContext(
   heroRows: readonly PlayerHeroRow[],
   formationRow: PlayerFormationRow | null,
   fairyId: string | null = null,
-  p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>,
   mainHeroSelection?: { formId: string; activeSkillId: string },
   mainHeroTalentBonuses?: MainHeroTalentBonus,
   wp8ModifierSummary?: Wp8ModifierSummary,
@@ -74,7 +71,6 @@ export function buildPlayerBattleContext(
     heroRows,
     formationRow,
     fairyId,
-    p7BonusesByHeroId,
     mainHeroTalentBonuses,
     wp8ModifierSummary,
     wp9Modifiers,
@@ -144,12 +140,11 @@ export async function loadPlayerBattleContext(
   techSpirit: TechSpiritState,
   options: { fairyId?: string | null; formationRowOverride?: PlayerFormationRow | null } = {},
 ): Promise<PlayerBattleContext> {
-  const [player, buildings, heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, spiritRow, parity, wp8ModifierSummary, wp9Modifiers, wp10BonusesByHeroId, godListBonuses] = await Promise.all([
+  const [player, buildings, heroRows, formationRow, mainHeroTalentBonuses, spiritRow, parity, wp8ModifierSummary, wp9Modifiers, wp10BonusesByHeroId, godListBonuses] = await Promise.all([
     repos.players.findById(playerId),
     repos.buildings.listByPlayer(playerId),
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
-    loadP7HeroBonusesMap(repos, tables.dir, playerId),
     loadMainHeroTalentBonuses(repos, playerId),
     repos.spiritStates.findByPlayerId(playerId),
     loadSpiritsParity(tables.dir),
@@ -171,7 +166,6 @@ export async function loadPlayerBattleContext(
     heroRows,
     effectiveFormation,
     options.fairyId ?? null,
-    p7BonusesByHeroId,
     mainHeroSelection,
     mainHeroTalentBonuses,
     wp8ModifierSummary,
