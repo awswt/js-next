@@ -160,7 +160,8 @@ describe('P9.7 WP16 限时特惠商店', () => {
       expect.arrayContaining([
         expect.objectContaining({
           type: 'CURRENCY',
-          currencyId: 'artifact',
+          // Ch.03：法宝奖励改为实例类，不再以钱包货币 artifact 记账。
+          currencyId: 'instance:artifact',
           amount: 4000,
         }),
       ]),

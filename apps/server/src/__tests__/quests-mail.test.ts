@@ -23,6 +23,7 @@ import { createRepositories } from '../db/repositories.js';
 import * as pgSchema from '../db/schema.pg.js';
 import * as sqliteSchema from '../db/schema.sqlite.js';
 import { sendPlayerMail } from '../services/mail.js';
+import { recordQuestEvent } from '../services/quests.js';
 
 const TEST_JWT_SECRET = 'p9-wp5-wp6-quests-mail-test-secret-012345';
 
@@ -151,20 +152,44 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
       expect(empty.questTemplates).toHaveLength(21);
       expect(empty.chests.map((chest) => chest.requiredScore)).toEqual([20, 100, 160, 200]);
 
-      const mismatch = await app.inject({
-        method: 'POST',
-        url: '/api/v1/activity',
-        headers,
-        payload: { activityId: 14, uiButtonId: 1 },
-      });
-      expect(mismatch.statusCode).toBe(400);
-      expect(mismatch.json().code).toBe('VALIDATION_ERROR');
-
-      const recordRes = await app.inject({
+      // Ch.67: the front-end self-report endpoint is retired; activity must
+      // come from server-side gameplay accounting only.
+      const retired = await app.inject({
         method: 'POST',
         url: '/api/v1/activity',
         headers,
         payload: { activityId: 14, uiButtonId: 44 },
+      });
+      expect(retired.statusCode).toBe(404);
+
+      const recordActivity = async (delta = 1): Promise<void> => {
+        await app.context.db.withTransaction(async (tx) => {
+          const repos = createRepositories(tx);
+          await recordQuestEvent(repos, app.context.tables, auth.playerId, {
+            activityId: 14,
+            uiButtonId: 44,
+            delta,
+            now: app.context.now(),
+          });
+        });
+      };
+
+      await expect(
+        app.context.db.withTransaction(async (tx) => {
+          const repos = createRepositories(tx);
+          await recordQuestEvent(repos, app.context.tables, auth.playerId, {
+            activityId: 14,
+            uiButtonId: 1,
+            now: app.context.now(),
+          });
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+
+      await recordActivity();
+      const recordRes = await app.inject({
+        method: 'GET',
+        url: '/api/v1/activity',
+        headers,
       });
       expect(recordRes.statusCode).toBe(200);
       const recorded = ActivityResponseSchema.parse(recordRes.json());
@@ -214,12 +239,7 @@ describe('Phase 9.5 WP5: quests, activity, newbie and titles', () => {
 
       // Five 20-point events hit exactly 100 and unlock chest 2.
       for (let index = 0; index < 4; index += 1) {
-        await app.inject({
-          method: 'POST',
-          url: '/api/v1/activity',
-          headers,
-          payload: { activityId: 14, uiButtonId: 44 },
-        });
+        await recordActivity();
       }
       const hundredRes = await app.inject({ method: 'GET', url: '/api/v1/activity', headers });
       const hundred = ActivityResponseSchema.parse(hundredRes.json());

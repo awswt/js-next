@@ -10,6 +10,7 @@ import {
   ORIGINAL_TREASURE_REWARD_SPECS,
   type OriginalTreasureRewardSpec,
 } from './wp12-content.js';
+import { parseWp10InstanceCurrencyId } from './wp10-instance-rewards.js';
 
 /* -------------------------------------------------------------------------- */
 /* 1. 原版宝藏类型 → 重制版奖励映射                                            */
@@ -208,9 +209,21 @@ export function resolveTreasureReward(treasureType: number, amount: number): Tre
   };
 }
 
-/** 资源 / 货币类宝藏类型才可以作为商店或兑换的支付项。 */
+/**
+ * 资源 / 货币类宝藏类型才可以作为商店或兑换的支付项。
+ * Ch.03：装备/护符/法宝/宝石/符石属于「实例奖励」，不是可支付货币，明确拒绝。
+ */
 export function resolveTreasureCost(treasureType: number, amount: number): TreasureResolution {
-  return resolveTreasureReward(treasureType, amount);
+  const resolved = resolveTreasureReward(treasureType, amount);
+  if (!resolved.ok) return resolved;
+  const instanceKind = parseWp10InstanceCurrencyId(resolved.grant.key);
+  if (instanceKind) {
+    return {
+      ok: false,
+      reason: `原版资源类型 ${treasureType}（${resolved.grant.label}）是实例类奖励，不可作为货币支付`,
+    };
+  }
+  return resolved;
 }
 
 /* -------------------------------------------------------------------------- */

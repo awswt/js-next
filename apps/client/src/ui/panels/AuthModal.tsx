@@ -94,6 +94,8 @@ export function AuthModal() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [guestName, setGuestName] = useState('');
+  const [guestNameError, setGuestNameError] = useState<string | null>(null);
   const [nameSuggestionLoading, setNameSuggestionLoading] = useState(false);
   const [renameDraft, setRenameDraft] = useState(player?.name ?? '');
   const [renameError, setRenameError] = useState<string | null>(null);
@@ -113,10 +115,12 @@ export function AuthModal() {
 
   const busy = status === 'loading';
 
-  const drawRandomName = async (target: 'register' | 'rename') => {
+  const drawRandomName = async (target: 'guest' | 'register' | 'rename') => {
     if (nameSuggestionLoading || busy || renaming) return;
     setNameSuggestionLoading(true);
-    if (target === 'register') {
+    if (target === 'guest') {
+      setGuestNameError(null);
+    } else if (target === 'register') {
       setFieldErrors((prev) => ({ ...prev, name: undefined }));
     } else {
       setRenameError(null);
@@ -125,19 +129,31 @@ export function AuthModal() {
       const result = await playerApi.randomNames(1);
       const suggestion = result.names[0];
       if (!suggestion) throw new Error('random names response was empty');
-      if (target === 'register') {
+      if (target === 'guest') {
+        setGuestName(suggestion);
+        setGuestNameError(null);
+      } else if (target === 'register') {
         setName(suggestion);
         setFieldErrors((prev) => ({ ...prev, name: undefined }));
       } else {
         setRenameDraft(suggestion);
       }
     } catch {
-      notifyRandomNameFailure(target, {
-        setRegisterError: (message) =>
-          setFieldErrors((prev) => ({ ...prev, name: message ?? undefined })),
-        setRenameError,
-        pushToast: (toast) => useUiStore.getState().pushToast(toast),
-      });
+      if (target === 'guest') {
+        setGuestNameError(RANDOM_NAME_FAILURE_MESSAGE);
+        useUiStore.getState().pushToast({
+          tone: 'error',
+          title: '随机起名失败',
+          message: RANDOM_NAME_FAILURE_MESSAGE,
+        });
+      } else {
+        notifyRandomNameFailure(target, {
+          setRegisterError: (message) =>
+            setFieldErrors((prev) => ({ ...prev, name: message ?? undefined })),
+          setRenameError,
+          pushToast: (toast) => useUiStore.getState().pushToast(toast),
+        });
+      }
     } finally {
       setNameSuggestionLoading(false);
     }
@@ -169,6 +185,18 @@ export function AuthModal() {
   const handleGuest = async () => {
     if (busy) return;
     setFormError(null);
+    setGuestNameError(null);
+    const trimmed = guestName.trim();
+    if (trimmed.length > 0) {
+      const parsed = PlayerNameSchema.safeParse(trimmed);
+      if (!parsed.success) {
+        setGuestNameError(parsed.error.issues[0]?.message ?? '昵称需为 1–24 个字符');
+        return;
+      }
+      const ok = await guestLogin(parsed.data);
+      if (ok) closeModal();
+      return;
+    }
     const ok = await guestLogin();
     if (ok) closeModal();
   };
@@ -407,19 +435,60 @@ export function AuthModal() {
           </section>
         ) : (
           <>
-            <button
-              type="button"
-              onClick={() => void handleGuest()}
-              disabled={busy}
-              className={`gold-cta inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-bold tracking-wide disabled:cursor-wait disabled:opacity-65 ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]`}
-            >
-              {busy ? (
-                <LoaderCircle size={17} strokeWidth={2} aria-hidden="true" className="animate-spin" />
-              ) : (
-                <UserPlus size={17} strokeWidth={2} aria-hidden="true" />
-              )}
-              {busy ? '入籍中…' : '游客一键开局'}
-            </button>
+            <div className="rounded-xl border border-gold-300/18 bg-ink-950/25 p-2">
+              {tab === 'login' ? (
+                <>
+                  <p className="mb-1 text-[11px] font-medium text-gold-200/85">
+                    游客快速入籍（无需注册）
+                  </p>
+                  <div className="mb-1.5 flex items-stretch gap-1.5">
+                    <input
+                      type="text"
+                      value={guestName}
+                      maxLength={24}
+                      onChange={(event) => {
+                        setGuestName(event.target.value);
+                        if (guestNameError) setGuestNameError(null);
+                      }}
+                      placeholder="开局道号（可选，留空由系统分配）"
+                      aria-label="游客开局道号"
+                      className={`${INPUT_CLASS} min-h-[40px] min-w-0 flex-1 border-gold-300/20 text-xs`}
+                    />
+                    <button
+                      type="button"
+                      disabled={busy || nameSuggestionLoading}
+                      onClick={() => void drawRandomName('guest')}
+                      className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-xl border border-gold-300/30 px-2.5 text-[12px] font-semibold text-gold-100 disabled:opacity-45 ${FOCUS_RING}`}
+                    >
+                      {nameSuggestionLoading ? (
+                        <LoaderCircle size={13} aria-hidden="true" className="animate-spin" />
+                      ) : (
+                        <Dices size={13} aria-hidden="true" />
+                      )}
+                      随机
+                    </button>
+                  </div>
+                  {guestNameError ? (
+                    <p role="alert" className="mb-1 text-[11px] leading-snug text-cinnabar-400">
+                      {guestNameError}
+                    </p>
+                  ) : null}
+                </>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => void handleGuest()}
+                disabled={busy}
+                className={`gold-cta inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-bold tracking-wide disabled:cursor-wait disabled:opacity-65 ${TOUCH_TARGET} ${FOCUS_RING} transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]`}
+              >
+                {busy ? (
+                  <LoaderCircle size={17} strokeWidth={2} aria-hidden="true" className="animate-spin" />
+                ) : (
+                  <UserPlus size={17} strokeWidth={2} aria-hidden="true" />
+                )}
+                {busy ? '入籍中…' : '游客一键开局'}
+              </button>
+            </div>
 
             <div className="my-1 flex items-center gap-2 text-[12px] tracking-wider text-mist-400">
               <span className="h-px flex-1 bg-gold-300/15" />

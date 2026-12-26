@@ -241,6 +241,51 @@ export function EventsPage({
         }
       />
 
+      <div className="admin-card p-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[12px] font-semibold text-[var(--color-fg)]">
+            全量活动与商城热控清单（点击快速载入右侧排期覆盖）
+          </div>
+          <span className="text-[11px] text-[var(--color-fg-subtle)]">
+            共 {P97_KNOWN_EVENT_KEYS.length} 个活动键 · 礼包/档位/特权卡/砸金蛋在「运营热配置」调整，VIP 成长权益在「VIP 配置」调整，CDK 在「兑换码」管理
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {P97_KNOWN_EVENT_KEYS.map((key) => {
+            const win = data?.windows.find((item) => item.eventKey === key);
+            const active = Boolean(win?.active);
+            const selected = eventKey === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  if (win) {
+                    fillForm(win);
+                  } else {
+                    setEventKey(key);
+                    setEnabled(true);
+                    setStartsAt('');
+                    setEndsAt('');
+                    setWaveId('');
+                  }
+                }}
+                className={`ui-trans inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[12px] ${
+                  selected
+                    ? 'border-blue-400 bg-blue-500/20 text-blue-100'
+                    : active
+                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20'
+                      : 'border-[var(--color-line)] bg-[var(--color-surface-raised)] text-[var(--color-fg-muted)] hover:border-blue-400/50 hover:text-[var(--color-fg)]'
+                }`}
+              >
+                <span>{getEventDisplayName(key)}</span>
+                <span className="font-mono text-[10px] opacity-75">{key}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <section className="admin-card overflow-hidden xl:col-span-8">
           <div className="flex items-center gap-2 border-b border-[var(--color-line)] px-4 py-3">

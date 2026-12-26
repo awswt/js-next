@@ -35,6 +35,7 @@ import {
   slotToBattleWorldPosition,
   type BattleUnitFrameState,
 } from './battle-timeline';
+import { computeGlbActionTimeScale } from './hero3d/hero3d-animator';
 import { getHero3DBlueprint } from './hero3d/hero3d-blueprints';
 import { buildHero3DRig } from './hero3d/Hero3DModelFactory';
 import { acquireClonedHeroGlb, type LoadedHeroGlb } from './hero3d/HeroGlbCache';
@@ -147,6 +148,8 @@ export function BattleUnitNode({
         } else {
           act.setLoop(LoopOnce, 1);
           act.clampWhenFinished = key === 'die';
+          // 按原版 clip 时长与武将 AttackPoseKind 节奏自动匹配倍速，避免 36–49 骨高帧长/短动画滑步
+          act.timeScale = computeGlbActionTimeScale(key, clip.duration, bp.attackPose);
         }
         map[key] = act;
       }
@@ -158,13 +161,17 @@ export function BattleUnitNode({
     });
     return () => {
       active = false;
-      mixerRef.current?.stopAllAction();
+      const mixer = mixerRef.current;
+      if (mixer) {
+        mixer.stopAllAction();
+        mixer.uncacheRoot(mixer.getRoot());
+      }
       mixerRef.current = null;
       actionsRef.current = {};
       for (const m of meshMatsRef.current) m.dispose();
       meshMatsRef.current = [];
     };
-  }, [visualTemplateId]);
+  }, [visualTemplateId, bp.attackPose]);
 
   const fallbackRig = useMemo(() => {
     if (!glbUnavailable) return null;

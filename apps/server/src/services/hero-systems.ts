@@ -27,6 +27,7 @@ import {
   getTrainingExpRequirement,
   pickSoulColor,
   rankBonusBundle,
+  parseWp10InstanceCurrencyId,
   resolveTreasureCost,
   resolveTreasureReward,
   resolveFactionProgress,
@@ -1995,11 +1996,24 @@ async function applyQuestRewardGrant(
   now: number,
 ): Promise<{ reward: Reward; reputation: number }> {
   switch (grant.kind) {
-    case 'CURRENCY':
+    case 'CURRENCY': {
+      // Ch.03：实例类奖励（装备/护符/法宝/宝石/符石）走 applyRewards 落成 wp10 实体实例。
+      const instanceKind = parseWp10InstanceCurrencyId(grant.key);
+      if (instanceKind) {
+        const reward: Reward = {
+          type: 'CURRENCY',
+          currencyId: grant.key,
+          currencyLabel: grant.label,
+          amount: Math.max(1, Math.floor(grant.amount)),
+        };
+        await applyRewards(repos, loadedTables, playerId, [reward], now);
+        return { reward, reputation: 0 };
+      }
       return {
         reward: await grantCurrencyReward(repos, playerId, grant, now),
         reputation: grant.key === 'reputation' ? grant.amount : 0,
       };
+    }
     case 'COPPER':
     case 'GOLD':
     case 'SPIRIT':

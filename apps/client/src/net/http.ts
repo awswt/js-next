@@ -222,10 +222,10 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions<T>)
 }
 
 export const authApi = {
-  guest: (): Promise<AuthResponse> =>
+  guest: (input?: { name?: string }): Promise<AuthResponse> =>
     apiRequest('/auth/guest', {
       method: 'POST',
-      body: {},
+      body: input?.name ? { name: input.name } : {},
       schema: AuthResponseSchema,
       auth: false,
     }),

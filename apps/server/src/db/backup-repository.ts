@@ -1,109 +1,268 @@
 /**
- * 存档专用 Repository：集中列出受备份保护的玩家私有表与唯一的数据访问方式。
- * 不包含 users（凭证）、chat_messages、battle_replays 与公共排行榜 arena_npc_ranks。
+ * 存档专用 Repository：动态枚举「玩家私有表」作为备份/恢复的唯一事实来源。
+ *
+ * 为什么要动态枚举：项目新增玩法系统时会不断加表（WP7~P97、WP9/WP10/P7/Onboarding…），
+ * 手工维护白名单迟早漏表，导致存档导入后新系统进度全部丢失、或旧行与残留行主键冲突。
+ * 这里直接读取 ./schema.js 以及所有独立方言 schema 模块（WP10、P7 装备/宝石/符石/塔、Onboarding）
+ * 的实时表绑定：任何带 `playerId` 列的表都自动纳入存档，新增表无需登记。
+ *
+ * 明确排除的表集中在 BACKUP_TABLE_EXCLUSIONS（按数据库表名）并注明理由：
+ * 公共数据、跨玩家关系/团体状态、真实资金与一次性兑换审计。
  */
-import { asc, eq, getTableColumns } from 'drizzle-orm';
-import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
+import { asc, eq, getTableColumns, getTableName, is } from 'drizzle-orm';
+import { PgTable, getTableConfig as getPgTableConfig } from 'drizzle-orm/pg-core';
+import {
+  SQLiteTable,
+  getTableConfig as getSqliteTableConfig,
+  type SQLiteColumn,
+} from 'drizzle-orm/sqlite-core';
 import type { BackupTableCount } from '@js/shared';
 import type { DbExecutor } from './client.js';
+import { getP7Tables } from './p7-artifact-gem.schema.js';
+import { getP7PveTowersTables } from './p7-pve-towers.schema.js';
+import { getOnboardingTables } from './p96-onboarding.schema.js';
 import { lockPlayerRowForUpdate } from './repositories.js';
-import {
-  playerAmulets,
-  playerBuildings,
-  playerCampaign,
-  playerCampaignBountyClaims,
-  playerCampaignChestClaims,
-  playerCampaignConditionResults,
-  playerCampaignStarClaims,
-  playerCityEvents,
-  playerEquipment,
-  playerFormations,
-  playerFragments,
-  playerHeroes,
-  playerInventory,
-  playerMainHeroCurrencies,
-  playerMainHeroForms,
-  playerMainHeroSkills,
-  playerMainHeroTalents,
-  playerMaze,
-  playerTechSpirit,
-  playerWelfare,
-  playerYabiao,
-  players,
-  arenaClaims,
-  vipClaims,
-} from './schema.js';
+import * as schema from './schema.js';
+import { getWp10Tables } from './wp10-equipment-tech.schema.js';
 
-export type BackupTableName = keyof BackupTableCount;
+export type BackupTableName = string;
+
 interface BackupTableSpec {
   key: BackupTableName;
   table: SQLiteTable;
   owner: SQLiteColumn;
+  /** 该表需要由数据库生成的自增列（恢复时剔除备份值，由数据库重新分配）。 */
+  autoColumns: readonly string[];
 }
 
 /**
- * 按调用时动态读取 ./schema.js 实时绑定（避免模块加载期静态捕获旧方言表对象）。
- * 顺序即插入顺序（父表先于引用它的子表），子表删除时逆序；players 永远原位 UPDATE，
- * 严禁 DELETE players 以免触发 ON DELETE CASCADE 误删 arena_rankings / battle_replays / chat_messages。
+ * 旧版存档键名兼容映射（数据库表名 → 原 counts/tables 键名）。
+ * 未列出的表直接用 ./schema.js 的导出名作为键（如 `p9Wp11Progress`、`wp10Equipment`）。
  */
-function getBackupTables(): readonly BackupTableSpec[] {
-  return [
-    { key: 'players', table: players, owner: players.id },
-    { key: 'buildings', table: playerBuildings, owner: playerBuildings.playerId },
-    { key: 'heroes', table: playerHeroes, owner: playerHeroes.playerId },
-    { key: 'inventory', table: playerInventory, owner: playerInventory.playerId },
-    { key: 'campaign', table: playerCampaign, owner: playerCampaign.playerId },
-    { key: 'campaignStarClaims', table: playerCampaignStarClaims, owner: playerCampaignStarClaims.playerId },
-    { key: 'campaignChestClaims', table: playerCampaignChestClaims, owner: playerCampaignChestClaims.playerId },
-    { key: 'campaignBountyClaims', table: playerCampaignBountyClaims, owner: playerCampaignBountyClaims.playerId },
-    {
-      key: 'campaignConditionResults',
-      table: playerCampaignConditionResults,
-      owner: playerCampaignConditionResults.playerId,
-    },
-    { key: 'events', table: playerCityEvents, owner: playerCityEvents.playerId },
-    { key: 'techSpirit', table: playerTechSpirit, owner: playerTechSpirit.playerId },
-    { key: 'fragments', table: playerFragments, owner: playerFragments.playerId },
-    { key: 'equipment', table: playerEquipment, owner: playerEquipment.playerId },
-    { key: 'amulets', table: playerAmulets, owner: playerAmulets.playerId },
-    { key: 'welfare', table: playerWelfare, owner: playerWelfare.playerId },
-    { key: 'maze', table: playerMaze, owner: playerMaze.playerId },
-    { key: 'yabiao', table: playerYabiao, owner: playerYabiao.playerId },
-    { key: 'arenaClaims', table: arenaClaims, owner: arenaClaims.playerId },
-    { key: 'formations', table: playerFormations, owner: playerFormations.playerId },
-    { key: 'mainHeroForms', table: playerMainHeroForms, owner: playerMainHeroForms.playerId },
-    { key: 'mainHeroSkills', table: playerMainHeroSkills, owner: playerMainHeroSkills.playerId },
-    { key: 'mainHeroTalents', table: playerMainHeroTalents, owner: playerMainHeroTalents.playerId },
-    { key: 'mainHeroCurrencies', table: playerMainHeroCurrencies, owner: playerMainHeroCurrencies.playerId },
-    { key: 'vipClaims', table: vipClaims, owner: vipClaims.playerId },
-  ];
+const LEGACY_TABLE_KEYS: Readonly<Record<string, string>> = {
+  player_buildings: 'buildings',
+  player_heroes: 'heroes',
+  player_formations: 'formations',
+  player_inventory: 'inventory',
+  player_campaign: 'campaign',
+  player_campaign_star_claims: 'campaignStarClaims',
+  player_campaign_chest_claims: 'campaignChestClaims',
+  player_campaign_bounty_claims: 'campaignBountyClaims',
+  player_campaign_condition_results: 'campaignConditionResults',
+  player_city_events: 'events',
+  player_tech_spirit: 'techSpirit',
+  player_fragments: 'fragments',
+  player_equipment: 'equipment',
+  player_amulets: 'amulets',
+  player_welfare: 'welfare',
+  player_maze: 'maze',
+  player_yabiao: 'yabiao',
+  arena_claims: 'arenaClaims',
+  player_main_hero_forms: 'mainHeroForms',
+  player_main_hero_skills: 'mainHeroSkills',
+  player_main_hero_talents: 'mainHeroTalents',
+  player_main_hero_currencies: 'mainHeroCurrencies',
+  vip_claims: 'vipClaims',
+};
+
+/** 不随单玩家存档回滚的表（按数据库表名）。 */
+const BACKUP_TABLE_EXCLUSIONS: Readonly<Record<string, string>> = {
+  battle_replays: '战斗回放归档：全服可读且体量大，并被战报分享/举报引用',
+  arena_rankings: '竞技场公共排行榜：他人可见，回滚会篡改榜单',
+  cdk_redemptions: '兑换码核销记录：一次性凭证，回滚可重复兑换',
+  payment_order_intents: '支付订单：真实资金凭证',
+  player_recharge_ledger: '充值流水：真实资金审计记录',
+  player_consume_ledger: '消费流水：真实资金审计记录',
+  p9_wp13_guild_members: '公会成员关系：跨玩家，回滚会造成成员/职位与公会现状不一致',
+  p9_wp13_guild_applications: '入会申请：由公会管理层审核的跨玩家待办',
+  p9_wp13_guild_donations: '公会捐赠记录：计入公会共享经验/贡献，跨玩家共享',
+  p9_wp14b_friend_links: '好友关系：双向关系，回滚会单方面恢复已解除的好友关系',
+  p9_wp15_report_links: '战报分享链接：引用全局回放表并含对外分享令牌',
+};
+
+const PLAYER_TABLE_NAME = 'players';
+
+function isDrizzleTable(value: unknown): value is SQLiteTable {
+  return is(value as never, SQLiteTable) || is(value as never, PgTable);
 }
 
-export type BackupTableRows = Record<BackupTableName, Record<string, unknown>[]>;
+/** 识别数据库生成的自增主键（SQLite autoIncrement / PostgreSQL Serial·Identity）。 */
+function isAutoGeneratedColumn(column: unknown): boolean {
+  const col = column as { autoIncrement?: boolean; columnType?: string; generated?: unknown };
+  if (col.autoIncrement === true) return true;
+  if (typeof col.columnType === 'string' && /Serial|Identity/i.test(col.columnType)) return true;
+  return col.generated !== undefined && col.generated !== null && col.generated !== 'never';
+}
+
+/** 读取表定义上声明的主外键父表名（SQLite / PostgreSQL 双方言元数据，含列级 .references()）。 */
+function readForeignTableNames(table: SQLiteTable | PgTable): string[] {
+  const names = new Set<string>();
+  const collect = (foreignKeys: readonly { reference: () => { foreignTable: unknown } }[]): void => {
+    for (const fk of foreignKeys) {
+      try {
+        const parent = fk.reference().foreignTable;
+        if (isDrizzleTable(parent)) names.add(getTableName(parent));
+      } catch {
+        // 惰性外键引用无法解析时忽略该条（不阻断备份/恢复）
+      }
+    }
+  };
+  if (is(table, SQLiteTable)) collect(getSqliteTableConfig(table).foreignKeys);
+  else if (is(table, PgTable)) collect(getPgTableConfig(table).foreignKeys);
+  return [...names];
+}
+
+/**
+ * 稳定拓扑排序：外键父表必须排在子表之前（正序插入时父行先落库；逆序删除时子行先删）。
+ * 入参为已按「旧版固定顺序 + 键名」排好的确定性序列，每次取就绪队列中最靠前的一项，
+ * 因此除外键强制约束外，顺序与排序前完全一致。若存在环依赖则按原序追加剩余项，绝不丢表。
+ */
+function sortByForeignKeyParents<T extends { table: SQLiteTable; key: string }>(specs: T[]): T[] {
+  const indexByTableName = new Map<string, number>();
+  specs.forEach((spec, index) => indexByTableName.set(getTableName(spec.table), index));
+  const dependencies = specs.map((spec) => {
+    const deps = new Set<number>();
+    for (const parentName of readForeignTableNames(spec.table)) {
+      const parentIndex = indexByTableName.get(parentName);
+      if (parentIndex !== undefined && parentIndex !== indexByTableName.get(getTableName(spec.table))) {
+        deps.add(parentIndex);
+      }
+    }
+    return deps;
+  });
+
+  const resolved: T[] = [];
+  const emitted = new Set<number>();
+  const pending = new Set<number>(specs.map((_, index) => index));
+  while (pending.size > 0) {
+    let picked = -1;
+    for (const candidate of pending) {
+      const deps = dependencies[candidate] as Set<number>;
+      let ready = true;
+      for (const dep of deps) {
+        if (!emitted.has(dep)) {
+          ready = false;
+          break;
+        }
+      }
+      if (ready) {
+        picked = candidate;
+        break;
+      }
+    }
+    if (picked === -1) {
+      // 环依赖：剩余项按既有确定性顺序追加（保持原顺序，不丢表）
+      for (const index of pending) resolved.push(specs[index] as T);
+      break;
+    }
+    pending.delete(picked);
+    emitted.add(picked);
+    resolved.push(specs[picked] as T);
+  }
+  return resolved;
+}
+
+/**
+ * 按调用时动态读取 ./schema.js 的实时绑定（避免模块加载期静态捕获旧方言表对象）。
+ * 顺序即插入顺序：players 永远第一位；其余表以「旧版固定表原顺序 → 新增表按键名排序」为初序，
+ * 再按真实外键父子关系做稳定拓扑排序（父表先插、子表后插；删除时逆序）。
+ * players 永远原位 UPDATE，严禁 DELETE players，以免 ON DELETE CASCADE 误删
+ * arena_rankings / battle_replays / chat_messages 等不随存档回滚的数据。
+ */
+function listBackupTables(): BackupTableSpec[] {
+  const ordered: BackupTableSpec[] = [];
+  const seenTables = new Set<unknown>();
+  const seenKeys = new Set<string>();
+
+  const consider = (exportName: string, raw: unknown): void => {
+    if (!isDrizzleTable(raw) || seenTables.has(raw)) return;
+    seenTables.add(raw);
+    const tableName = getTableName(raw);
+    const columns = getTableColumns(raw) as Record<string, SQLiteColumn>;
+    const isRoot = tableName === PLAYER_TABLE_NAME;
+    if (!isRoot) {
+      if (Object.hasOwn(BACKUP_TABLE_EXCLUSIONS, tableName)) return;
+      if (!columns.playerId) return;
+    }
+    const key = isRoot ? 'players' : (LEGACY_TABLE_KEYS[tableName] ?? exportName);
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    ordered.push({
+      key,
+      table: raw,
+      owner: (isRoot ? columns.id : columns.playerId) as SQLiteColumn,
+      autoColumns: Object.entries(columns)
+        .filter(([, column]) => isAutoGeneratedColumn(column))
+        .map(([prop]) => prop),
+    });
+  };
+
+  for (const [exportName, value] of Object.entries(schema)) consider(exportName, value);
+  for (const [key, value] of Object.entries(getWp10Tables())) consider(key, value);
+  for (const [key, value] of Object.entries(getP7Tables())) consider(key, value);
+  for (const [key, value] of Object.entries(getP7PveTowersTables())) consider(key, value);
+  for (const [key, value] of Object.entries(getOnboardingTables())) consider(key, value);
+
+  const root = ordered.find((spec) => spec.key === 'players');
+  const rest = ordered.filter((spec) => spec.key !== 'players');
+  const legacyOrder = new Map(Object.values(LEGACY_TABLE_KEYS).map((key, index) => [key, index]));
+  const sortedRest = rest.sort((a, b) => {
+    const rankA = legacyOrder.has(a.key) ? (legacyOrder.get(a.key) as number) : Number.MAX_SAFE_INTEGER;
+    const rankB = legacyOrder.has(b.key) ? (legacyOrder.get(b.key) as number) : Number.MAX_SAFE_INTEGER;
+    if (rankA !== rankB) return rankA - rankB;
+    return String(a.key).localeCompare(String(b.key));
+  });
+  const fkOrderedRest = sortByForeignKeyParents(sortedRest);
+  return root ? [root, ...fkOrderedRest] : fkOrderedRest;
+}
+
+/**
+ * players 与旧版校验直接解引用的核心表声明为必选；其余表（WP7~P97 / WP9 / WP10 动态表）
+ * 按动态键名索引，缺失键由服务端 validateRowsShape 归一为空数组。
+ */
+export type BackupTableRows = {
+  players: Record<string, unknown>[];
+  heroes: Record<string, unknown>[];
+  formations: Record<string, unknown>[];
+  equipment: Record<string, unknown>[];
+  amulets: Record<string, unknown>[];
+  inventory: Record<string, unknown>[];
+  buildings: Record<string, unknown>[];
+  events: Record<string, unknown>[];
+} & Record<string, Record<string, unknown>[]>;
 
 /** 每张备份表允许出现的 Drizzle 属性键（用于严格拒绝未知字段）。 */
 export function getBackupColumnKeys(): Record<BackupTableName, readonly string[]> {
-  const result = {} as Record<BackupTableName, readonly string[]>;
-  for (const spec of getBackupTables()) {
-    result[spec.key] = Object.keys(getTableColumns(spec.table));
+  const result: Record<string, readonly string[]> = {};
+  for (const spec of listBackupTables()) {
+    result[spec.key as string] = Object.keys(getTableColumns(spec.table));
   }
-  return result;
+  return result as Record<BackupTableName, readonly string[]>;
+}
+
+/** 各表需要由数据库重新分配的自增列（恢复时剔除备份中的值）。 */
+export function getBackupAutoColumns(): Record<BackupTableName, readonly string[]> {
+  const result: Record<string, readonly string[]> = {};
+  for (const spec of listBackupTables()) {
+    if (spec.autoColumns.length > 0) result[spec.key as string] = spec.autoColumns;
+  }
+  return result as Record<BackupTableName, readonly string[]>;
 }
 
 export async function exportPlayerRows(exec: DbExecutor, playerId: string): Promise<BackupTableRows> {
-  const result = {} as BackupTableRows;
-  for (const spec of getBackupTables()) {
+  const result: Record<string, Record<string, unknown>[]> = {};
+  for (const spec of listBackupTables()) {
     const rows = await exec.select().from(spec.table).where(eq(spec.owner, playerId)).orderBy(asc(spec.owner));
-    result[spec.key] = rows as Record<string, unknown>[];
+    result[spec.key as string] = rows as Record<string, unknown>[];
   }
-  return result;
+  return result as unknown as BackupTableRows;
 }
 
 /**
  * 单事务内安全覆盖恢复玩家私有存档：
- * 1) 逆序清空 14 张子表（绝不删除 players，保护 arena_rankings / battle_replays / chat_messages 不被级联删除）；
+ * 1) 逆序清空全部玩家私有子表（绝不删除 players，保护被排除表的既有数据与级联关系）；
  * 2) 原位 UPDATE players 行（保持 id / userId 不可变）；
- * 3) 正序分批插回 14 张子表。
+ * 3) 正序分批插回全部子表（自增列已剔除，由数据库重新分配）。
  */
 export async function replacePlayerBackupRows(
   exec: DbExecutor,
@@ -112,7 +271,7 @@ export async function replacePlayerBackupRows(
 ): Promise<void> {
   // 先独占玩家行，再删改任何子表；与正常玩法写入按同一玩家行锁串行化。
   await lockPlayerRowForUpdate(exec, playerId);
-  const allSpecs = getBackupTables();
+  const allSpecs = listBackupTables();
   const childSpecs = allSpecs.filter((spec) => spec.key !== 'players');
 
   for (const spec of [...childSpecs].reverse()) {
@@ -124,7 +283,7 @@ export async function replacePlayerBackupRows(
     const patch = { ...playerRow };
     delete patch.id;
     delete patch.userId;
-    await exec.update(players).set(patch as never).where(eq(players.id, playerId));
+    await exec.update(schema.players).set(patch as never).where(eq(schema.players.id, playerId));
   }
 
   for (const spec of childSpecs) {

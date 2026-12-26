@@ -25,13 +25,15 @@ import type {
   PrivilegeCardType,
   VipMeResponse,
   Wp7BuybackListResponse,
+  Wp7GodCollectStateResponse,
   Wp7ShopCatalogResponse,
   Wp7ShopOfferView,
   Wp7ShopType,
   Wp7VipPrivilegesResponse,
+  Wp7WealthExchangeState,
 } from '@js/shared';
 import { formatCompactNumber, formatNumber } from '../../../lib/format';
-import { configApi, vipApi } from '../../../net/http';
+import { ApiClientError, cdkApi, configApi, vipApi } from '../../../net/http';
 import { makeMallRequestId, p10PlayerMallApi } from '../../../net/p10-player-mall-api';
 import { p97LimitedShopApi } from '../../../net/p97-limited-shops-api';
 import { makeRequestId, wp7ShopApi } from '../../../net/wp7-shop-api';
@@ -150,9 +152,16 @@ function startCountdown(params: {
 export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMallPanelProps) {
   const pushToast = useUiStore((state) => state.pushToast);
   const closeModal = useUiStore((state) => state.closeModal);
+  const openModal = useUiStore((state) => state.openModal);
 
   const [tab, setTab] = useState<InternalMallTab>(initialTab);
-  const [exchangeSubTab, setExchangeSubTab] = useState<'mystery' | 'exchange'>('mystery');
+  const [exchangeSubTab, setExchangeSubTab] = useState<'mystery' | 'exchange' | 'workshop'>('mystery');
+  const [wealthState, setWealthState] = useState<Wp7WealthExchangeState | null>(null);
+  const [godState, setGodState] = useState<Wp7GodCollectStateResponse | null>(null);
+  const [wealthLoadFailed, setWealthLoadFailed] = useState(false);
+  const [godLoadFailed, setGodLoadFailed] = useState(false);
+  const [cdkCode, setCdkCode] = useState('');
+  const [cdkMessage, setCdkMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [overview, setOverview] = useState<MallOverviewResponse | null>(null);
   const [runtimeConfig, setRuntimeConfig] = useState<PaymentRuntimeConfig | null>(null);
   const [limited, setLimited] = useState<P97LimitedShopCatalogResponse | null>(null);
@@ -243,11 +252,17 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
             break;
           }
           case 'exchange': {
-            const [mystery, exchange] = await Promise.all([
+            const [mystery, exchange, wealth, god] = await Promise.all([
               wp7ShopApi.catalog('mystery'),
               wp7ShopApi.catalog('exchange'),
+              wp7ShopApi.wealthState().catch(() => null),
+              wp7ShopApi.godState().catch(() => null),
             ]);
             setCatalogs((prev) => ({ ...prev, mystery, exchange }));
+            setWealthLoadFailed(wealth === null);
+            setGodLoadFailed(god === null);
+            if (wealth) setWealthState(wealth);
+            if (god) setGodState(god);
             break;
           }
           case 'back': {
@@ -460,6 +475,94 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
     });
   };
 
+  const handleWealthExchange = () => {
+    void runAction('workshop:wealth', async () => {
+      const res = await wp7ShopApi.wealthExchange(makeRequestId('wealth'));
+      pushToast({
+        tone: 'reward',
+        title: res.crit ? '招财暴击！' : '招财成功',
+        message: `消耗元宝 ${res.goldCost} · 获得铜钱 ${formatNumber(res.copperGained)}（第 ${res.attempt}/${res.dailyLimit} 次）`,
+      });
+      setWealthState((prev) =>
+        prev
+          ? {
+              ...prev,
+              used: res.attempt,
+              dailyLimit: res.dailyLimit,
+              remaining: Math.max(0, res.dailyLimit - res.attempt),
+            }
+          : prev,
+      );
+      refreshPlayer();
+      const next = await wp7ShopApi.wealthState().catch(() => null);
+      if (next) {
+        setWealthState(next);
+        setWealthLoadFailed(false);
+      }
+    });
+  };
+
+  const handleGodCollect = () => {
+    void runAction('workshop:god', async () => {
+      const res = await wp7ShopApi.godCollect(makeRequestId('god'));
+      pushToast({
+        tone: 'reward',
+        title: '天神赐宝',
+        message: `获得铭石 ×${formatNumber(res.stone)} · 今日 ${res.timesUsed}/${res.dailyLimit} 次`,
+      });
+      setGodState((prev) =>
+        prev
+          ? {
+              ...prev,
+              timesUsed: res.timesUsed,
+              dailyLimit: res.dailyLimit,
+              remaining: Math.max(0, res.dailyLimit - res.timesUsed),
+            }
+          : prev,
+      );
+      refreshPlayer();
+      const next = await wp7ShopApi.godState().catch(() => null);
+      if (next) {
+        setGodState(next);
+        setGodLoadFailed(false);
+      }
+    });
+  };
+
+  const handleMallCdkSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalized = cdkCode.trim().toUpperCase();
+    if (!normalized) {
+      setCdkMessage({ tone: 'error', text: '请输入礼令兑换码' });
+      return;
+    }
+    if (busyKey !== null) return;
+    setBusyKey('workshop:cdk');
+    setCdkMessage(null);
+    try {
+      const res = await cdkApi.redeem(
+        { code: normalized, requestId: makeMallRequestId('cdk') },
+        true,
+      );
+      setCdkCode('');
+      setCdkMessage({
+        tone: 'success',
+        text: `兑换成功：获得 ${res.rewards.map((item) => `${item.label} ×${formatNumber(item.amount)}`).join('、') || '礼匣奖励'}`,
+      });
+      pushToast({ tone: 'reward', title: '礼令兑换成功', message: '奖励已发放到账' });
+      refreshPlayer();
+      await loadOverviewAndBadges();
+    } catch (caught) {
+      const text =
+        caught instanceof ApiClientError && caught.message
+          ? caught.message
+          : '兑换码无效、已过期或已达使用上限';
+      setCdkMessage({ tone: 'error', text });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const hasActiveBuyback = useMemo(
     () => (back?.entries ?? []).some((entry) => entry.active),
     [back?.entries],
@@ -532,7 +635,7 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
     const nameSeen = new Map<string, number>();
 
     return (
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {offers.map((offer) => {
           const firstCost = offer.costOptions[0];
           const priceLabel = firstCost ? formatCostOption(firstCost) : '查看详情';
@@ -593,11 +696,15 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
   };
 
   return (
-    <section
-      aria-label="万宝天阁"
-      data-testid="wanbao-mall-panel"
-      className="hud-safe relative flex h-full w-full flex-col overflow-hidden bg-[linear-gradient(155deg,#18243a_0%,#11192b_58%,#1e2433_100%)] text-[#f8f5ec]"
+    <div
+      className="flex h-full w-full items-center justify-center bg-[rgba(7,11,20,0.88)] sm:p-2"
+      data-testid="wanbao-mall-frame"
     >
+      <section
+        aria-label="万宝天阁"
+        data-testid="wanbao-mall-panel"
+        className="hud-safe relative flex h-full max-h-[min(720px,100%,56.25vw)] w-full max-w-[1280px] flex-col overflow-hidden border-[rgba(242,213,143,0.3)] bg-[linear-gradient(155deg,#18243a_0%,#11192b_58%,#1e2433_100%)] text-[#f8f5ec] shadow-[0_24px_64px_rgba(0,0,0,0.62)] sm:rounded-[14px] sm:border"
+      >
       {/* 顶部薄资源条 */}
       <header className="flex min-h-[44px] shrink-0 items-center justify-between gap-2 border-b border-[rgba(242,213,143,0.26)] bg-[rgba(14,22,38,0.88)] px-3 py-1">
         <div className="flex min-w-0 items-center gap-2">
@@ -646,7 +753,7 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
           <nav
             aria-label="万宝天阁分页"
             role="tablist"
-            className="flex min-h-0 flex-1 flex-col justify-between gap-0.5 overflow-y-auto thin-scroll"
+            className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-1 thin-scroll"
           >
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -731,7 +838,13 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
                 overview={overview}
                 busyKey={busyKey}
                 onBuy={handleBuyGood}
-                onJumpTab={(nextTab) => setTab(nextTab)}
+                onJumpTab={(nextTab, opts) => {
+                  if (opts?.exchangeSubTab) setExchangeSubTab(opts.exchangeSubTab);
+                  setTab(nextTab);
+                }}
+                onOpenFestivalTab={(nextFestivalTab) =>
+                  openModal({ type: 'p97-liveops', initialTab: nextFestivalTab })
+                }
               />
             ) : loading ? (
               <ScrollSheet padding="lg">
@@ -944,7 +1057,13 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
           {!loadError && tab === 'exchange' ? (
             <div className="flex min-w-0 flex-col gap-2" data-testid="shop-tab-content-exchange">
               <ScrollSheet
-                title={exchangeSubTab === 'mystery' ? '神秘行商' : '珍品兑换'}
+                title={
+                  exchangeSubTab === 'mystery'
+                    ? '神秘行商'
+                    : exchangeSubTab === 'workshop'
+                      ? '招财·礼令'
+                      : '珍品兑换'
+                }
                 padding="sm"
                 headerActions={
                   <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="行商与兑换切换">
@@ -973,6 +1092,20 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
                       }`}
                     >
                       兑换({exchangeOffers.length})
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={exchangeSubTab === 'workshop'}
+                      data-testid="shop-exchange-subtab-workshop"
+                      onClick={() => setExchangeSubTab('workshop')}
+                      className={`inline-flex min-h-[38px] items-center rounded-[7px] px-2 text-[12px] font-bold lg:min-h-[44px] ${FOCUS_RING} ${
+                        exchangeSubTab === 'workshop'
+                          ? 'bg-[#c74636] text-[#fbf8f0]'
+                          : 'bg-[#ebe2cc] text-[#232938] hover:bg-[#e1d4b6]'
+                      }`}
+                    >
+                      招财·礼令
                     </button>
                     {exchangeSubTab === 'mystery' ? (
                       <>
@@ -1042,11 +1175,150 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
                       renderOfferGrid('mystery', mysteryOffers, '今日行商暂未带来新奇珍。')
                     )}
                   </>
+                ) : exchangeSubTab === 'workshop' ? (
+                  <div
+                    data-testid="mall-workshop-panel"
+                    className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+                  >
+                    <article className="scroll-card flex flex-col justify-between gap-2.5 rounded-[12px] p-3">
+                      <div>
+                        <h4 className="font-display text-[15px] font-bold text-[#232938]">
+                          礼令兑换
+                        </h4>
+                        <p className="mt-1 text-[12px] leading-snug text-[#5d6475]">
+                          输入活动或运营发放的礼令兑换码，奖励即时发放至账号。
+                        </p>
+                      </div>
+                      <form
+                        onSubmit={(e) => void handleMallCdkSubmit(e)}
+                        className="flex flex-col gap-2"
+                        data-testid="mall-cdk-redeem-form"
+                      >
+                        <input
+                          type="text"
+                          value={cdkCode}
+                          maxLength={48}
+                          onChange={(e) => setCdkCode(e.target.value)}
+                          placeholder="请输入兑换码"
+                          aria-label="礼令兑换码"
+                          className="min-h-[42px] w-full rounded-[8px] border border-[rgba(168,134,72,0.42)] bg-[#fbf8f0] px-3 text-[13px] uppercase text-[#232938] outline-none placeholder:text-[#8b8372] focus:border-[#c74636]"
+                        />
+                        {cdkMessage ? (
+                          <p
+                            role={cdkMessage.tone === 'error' ? 'alert' : 'status'}
+                            className={`text-[12px] ${
+                              cdkMessage.tone === 'error' ? 'text-[#9b3024]' : 'text-[#1d7a6e]'
+                            }`}
+                          >
+                            {cdkMessage.text}
+                          </p>
+                        ) : null}
+                        <button
+                          type="submit"
+                          disabled={busyKey !== null}
+                          data-testid="mall-cdk-redeem-submit"
+                          className={`${SCROLL_SEAL_BTN} w-full ${FOCUS_RING}`}
+                        >
+                          {busyKey === 'workshop:cdk' ? '兑换中…' : '立即兑换'}
+                        </button>
+                      </form>
+                    </article>
+
+                    <article className="scroll-card flex flex-col justify-between gap-2.5 rounded-[12px] p-3">
+                      <div>
+                        <h4 className="font-display text-[15px] font-bold text-[#232938]">
+                          招财进宝
+                        </h4>
+                        <p className="mt-1 text-[12px] leading-snug text-[#5d6475]">
+                          消耗少量元宝快速获取铜钱，有几率触发暴击翻倍。
+                        </p>
+                        {wealthState ? (
+                          <p className="mt-2 tabular-nums text-[12px] font-medium text-[#7c5312]">
+                            今日已用 {wealthState.used}/{wealthState.dailyLimit} 次 · {wealthState.goldCost} 元宝 → {formatNumber(wealthState.baseCopper)} 铜钱（暴击 {wealthState.critChancePct}%）
+                          </p>
+                        ) : wealthLoadFailed ? (
+                          <p role="alert" className="mt-2 text-[12px] text-[#9b3024]">
+                            招财状态同步失败，请稍后重新打开或刷新页签。
+                          </p>
+                        ) : null}
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="mall-wealth-btn"
+                        disabled={
+                          busyKey !== null ||
+                          wealthLoadFailed ||
+                          !wealthState ||
+                          wealthState.remaining <= 0
+                        }
+                        onClick={handleWealthExchange}
+                        className={`${SCROLL_SEAL_BTN} w-full ${FOCUS_RING}`}
+                      >
+                        {busyKey === 'workshop:wealth'
+                          ? '招财中…'
+                          : wealthLoadFailed
+                            ? '暂不可用'
+                            : !wealthState
+                              ? '状态载入中…'
+                              : wealthState.remaining <= 0
+                                ? '今日次数已满'
+                                : '招财进宝'}
+                      </button>
+                    </article>
+
+                    <article className="scroll-card flex flex-col justify-between gap-2.5 rounded-[12px] p-3">
+                      <div>
+                        <h4 className="font-display text-[15px] font-bold text-[#232938]">
+                          天神赐宝
+                        </h4>
+                        <p className="mt-1 text-[12px] leading-snug text-[#5d6475]">
+                          祈请天神赐下铭石资源，助力装备与将星养成。
+                        </p>
+                        {godState ? (
+                          <p className="mt-2 tabular-nums text-[12px] font-medium text-[#7c5312]">
+                            {godState.unlocked
+                              ? `今日已领 ${godState.timesUsed}/${godState.dailyLimit} 次 · 基础铭石 ×${formatNumber(godState.baseStone)}`
+                              : `主公达到 Lv.${godState.unlockLevel} 后开放`}
+                          </p>
+                        ) : godLoadFailed ? (
+                          <p role="alert" className="mt-2 text-[12px] text-[#9b3024]">
+                            赐宝状态同步失败，请稍后重新打开或刷新页签。
+                          </p>
+                        ) : null}
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="mall-god-collect-btn"
+                        disabled={
+                          busyKey !== null ||
+                          godLoadFailed ||
+                          !godState ||
+                          !godState.unlocked ||
+                          godState.remaining <= 0 ||
+                          godState.baseStone <= 0
+                        }
+                        onClick={handleGodCollect}
+                        className={`${SCROLL_SEAL_BTN} w-full ${FOCUS_RING}`}
+                      >
+                        {busyKey === 'workshop:god'
+                          ? '祈福中…'
+                          : godLoadFailed
+                            ? '暂不可用'
+                            : !godState
+                              ? '状态载入中…'
+                              : !godState.unlocked
+                                ? `Lv.${godState.unlockLevel} 开放`
+                                : godState.remaining <= 0
+                                  ? '今日次数已满'
+                                  : '天神赐宝'}
+                      </button>
+                    </article>
+                  </div>
                 ) : (
                   <>
-                    <div className="scroll-tray mb-2 flex flex-col gap-2 rounded-[10px] p-2 sm:flex-row sm:items-center">
+                    <div className="scroll-tray mb-1.5 flex flex-col gap-1.5 rounded-[10px] px-2.5 py-1.5 sm:flex-row sm:items-center">
                       <div className="min-w-0 flex-1">
-                        <div className="mb-1 text-[12px] font-semibold text-[#5d6475]">
+                        <div className="mb-0.5 text-[11px] font-semibold text-[#5d6475]">
                           批量兑换数量（1–99）
                         </div>
                         <QuantityStepper
@@ -1061,13 +1333,13 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
                       </div>
                       <div
                         data-testid="shop-exchange-auto"
-                        className="rounded-[10px] bg-[#faf6ec] px-2.5 py-1 sm:w-[220px]"
+                        className="rounded-[10px] bg-[#faf6ec] px-2.5 py-1 sm:w-[216px]"
                       >
                         <ToggleSwitch
                           checked={exchangeAuto}
                           onCheckedChange={setExchangeAuto}
-                          label={<span className="text-[13px] font-semibold text-[#232938]">自动最大兑换</span>}
-                          description={<span className="text-[12px] text-[#5d6475]">VIP 6 解锁批量顶格兑换</span>}
+                          label={<span className="text-[12px] font-semibold text-[#232938]">自动最大兑换</span>}
+                          description={<span className="text-[11px] text-[#5d6475]">VIP 6 解锁批量顶格兑换</span>}
                         />
                       </div>
                     </div>
@@ -1266,5 +1538,6 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
         </div>
       ) : null}
     </section>
+    </div>
   );
 }

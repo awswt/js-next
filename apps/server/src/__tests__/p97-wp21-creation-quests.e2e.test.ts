@@ -331,7 +331,9 @@ describe('P9.7 WP21 四橙将任务链与赵子龙精彩活动全流程', () => 
           'item_mat_enhance_stone',
         ),
         points: await repos.wp7.currencies.get(playerId, 'premium_quest_points'),
-        artifactCurrency: await repos.wp7.currencies.get(playerId, 'artifact'),
+        // Ch.03：法宝类奖励（treasure_type 36）不再进钱包，改为 wp10 实例法宝。
+        artifactWallet: await repos.wp7.currencies.get(playerId, 'artifact'),
+        artifacts: await repos.wp10.artifacts.listByPlayer(playerId),
         souls: await repos.wp9.souls.listByPlayer(playerId),
       };
     });
@@ -339,7 +341,13 @@ describe('P9.7 WP21 四橙将任务链与赵子龙精彩活动全流程', () => 
     expect(finalState.player?.gold).toBe(8_500);
     expect(finalState.enhanceStone?.quantity).toBe(3_600);
     expect(finalState.points).toBe(0);
-    expect(finalState.artifactCurrency).toBe(2);
+    expect(finalState.artifactWallet).toBe(0);
+    expect(finalState.artifacts).toHaveLength(2);
+    for (const artifact of finalState.artifacts) {
+      expect(artifact.templateId).toBeGreaterThan(0);
+      expect(artifact.name.length).toBeGreaterThan(0);
+      expect(artifact.equippedHeroId).toBeNull();
+    }
     expect(finalState.souls.reduce((sum, row) => sum + row.purple, 0)).toBe(3_000);
     expect(finalState.souls.reduce((sum, row) => sum + row.orange, 0)).toBe(1_000);
   }, 120_000);

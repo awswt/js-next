@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Phase 7 WT-1 服务端路由集成测试：验证 919 段剧情只读查询与玩家进度落库（不改动公共 routes/index.ts）。
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -47,10 +47,25 @@ afterEach(async () => {
 }, 30_000);
 
 describe('p7-scenarios 服务端路由', () => {
-  it('只读摘要、章节查询与关卡查询返回完整 919 段 / 4,245 条对白', async () => {
+  it('只读摘要、章节查询与关卡查询需登录（匿名 401），登录后返回完整 919 段 / 4,245 条对白', async () => {
     const app = await openTestApp();
 
-    const summaryRes = await app.inject({ method: 'GET', url: '/api/v1/p7/scenarios/summary' });
+    // Ch.76 P1-3：剧情查询携带玩家私有已阅进度，不再允许匿名访问。
+    for (const url of [
+      '/api/v1/p7/scenarios/summary',
+      '/api/v1/p7/scenarios/chapters/4?trigger=PRE_BATTLE',
+      '/api/v1/p7/scenarios/stages/stage_1_1',
+    ]) {
+      const anon = await app.inject({ method: 'GET', url });
+      expect(anon.statusCode, `${url} 匿名必须 401`).toBe(401);
+    }
+
+    const guestRes = await app.inject({ method: 'POST', url: '/api/v1/auth/guest', payload: {} });
+    expect(guestRes.statusCode).toBe(201);
+    const auth = AuthResponseSchema.parse(JSON.parse(guestRes.body) as unknown);
+    const headers = { authorization: `Bearer ${auth.token}` };
+
+    const summaryRes = await app.inject({ method: 'GET', url: '/api/v1/p7/scenarios/summary', headers });
     expect(summaryRes.statusCode).toBe(200);
     const summary = ScenarioSummaryResponseSchema.parse(JSON.parse(summaryRes.body) as unknown);
     expect(summary.totalScenarios).toBe(919);
@@ -61,6 +76,7 @@ describe('p7-scenarios 服务端路由', () => {
     const ch4Res = await app.inject({
       method: 'GET',
       url: '/api/v1/p7/scenarios/chapters/4?trigger=PRE_BATTLE',
+      headers,
     });
     expect(ch4Res.statusCode).toBe(200);
     const ch4 = ChapterScenariosResponseSchema.parse(JSON.parse(ch4Res.body) as unknown);
@@ -71,6 +87,7 @@ describe('p7-scenarios 服务端路由', () => {
     const stage11Res = await app.inject({
       method: 'GET',
       url: '/api/v1/p7/scenarios/stages/stage_1_1',
+      headers,
     });
     expect(stage11Res.statusCode).toBe(200);
     const stage11 = StageScenariosResponseSchema.parse(JSON.parse(stage11Res.body) as unknown);
@@ -82,6 +99,7 @@ describe('p7-scenarios 服务端路由', () => {
     const badStage = await app.inject({
       method: 'GET',
       url: '/api/v1/p7/scenarios/stages/stage_999_1',
+      headers,
     });
     expect(badStage.statusCode).toBe(404);
   });

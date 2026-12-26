@@ -44,17 +44,6 @@ export const questsApi = {
   activity: (): Promise<ActivityResponse> =>
     apiRequest('/activity', { schema: ActivityResponseSchema }),
 
-  recordActivity: (
-    activityId: number,
-    uiButtonId: number,
-    amount?: number,
-  ): Promise<ActivityResponse> =>
-    apiRequest('/activity', {
-      method: 'POST',
-      body: amount === undefined ? { activityId, uiButtonId } : { activityId, uiButtonId, amount },
-      schema: ActivityResponseSchema,
-    }),
-
   claimActivityReward: (rewardId: number): Promise<ActivityClaimResponse> =>
     apiRequest(`/activity/rewards/${rewardId}/claim`, {
       method: 'POST',

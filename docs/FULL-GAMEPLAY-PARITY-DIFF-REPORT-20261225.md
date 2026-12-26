@@ -37,7 +37,12 @@
   - **84 套战斗技能特效（VFX，含主力阵容优先批次）**：生成 `skill_animations`/`battle_effects` 数据驱动索引 `skill-vfx-index.generated.json`（88.2 KB；现代技能 3307 → 命中 3105 → 动画 2858；有内置槽位技能 1622 / 动画 143；117 个内置资产），`dispatchSkillVfx` 按四槽 `handle/attack/fly/hit` 真实派发（裁剪未内置 `handle` 槽后自动清零孤儿 `attack` 延迟）；`bundle-skill-vfx.mjs` 以 `@gltf-transform/cli optimize`（禁 Draco/Meshopt，WebP 256）压缩 84 套主力优先技能特效入 `skill_fx`：原始 15.63 MB → GLB 4.28 MB + meta 1.36 MB（−72.6% GLB）；`OriginalFxProPlayer` 统一共享缓存避免 `upgraded_pro` 重复加载，并接入 `playbackSpeed` 与 1×/2×/3× 倍速同步；780 目录动态切分为 `tier-core`(2) / `tier-tiered`(116) / `tier-cdn`(662) 严格互斥。
   - **79 原版 88 战斗 SFX 与原版经典 BGM + 78 预留**：`skill-sfx-index.generated.json`（命中 1332 技能 / 180 条 `skill_animations` 音频行 / 62 个原版短名全部落盘，空 `skill_sounds` 行 110）；`cues.ts` 新增 `legacy.*` cue 与 `legacyBattleCuesForSkill`，`soundPlanForHeroAction` 仅命中真实 `skill_sounds` 时叠加；`AudioManager` 补齐经典 BGM 解锁同步、切后台暂停恢复、滑杆音量联动、淡入实例增益同步与 `resumeSceneBgm`，并在 `AudioControls.tsx` 接入「配乐风格」切换入口（现代配乐 / 主城怀旧 / 征战怀旧）；`playVoice`/`VOICE_BUS_RESERVATION` 预留 VO 总线。
   - **压缩规范与验证**：新增 [`art/ASSET-COMPRESSION-AND-LOADING-NORM.md`](./art/ASSET-COMPRESSION-AND-LOADING-NORM.md)；`typecheck` 0 错、全量 Vitest **61 文件 362 用例**全绿、Vite build 与 Debug APK 构建通过；MuMu 12 `127.0.0.1:16448` 真机实测主城 3 次连续拖拽 0 误触、精英关 3★ 大捷并捕获主力奥义 `ruyijingubang_cast`（200）与 `upgraded_pro` 0 重复请求、2× 倍速复战 0 错、「主公府邸 → 音画」切换捕获 `p7/audio/bgm_capital.mp3` / `bgm_campaign.mp3`（200）且 Android `AudioFlinger` 0 dB 正常输出。
-  - **明确延后项（防返工，不变）**：原 `HANDOFF` 中的 **Wave A3（3D 战场场景与灵兽挂点）** 移入阶段 2 尾声；**Wave A4（36–47 骨全量武将 GLB + 2D 立绘批量替换）** 拆分为「3 试点武将骨骼/压缩技术原型可先行验证，全量替换移入阶段 3 尾声」。
+- **Wave C（轨道 3 · 已完成并合入 `main` `1d1fdc5`，含审计收口 `6f777b8`）**：
+  - **全量离线压缩管线与测算**：新增 `apps/client/scripts/compress-3d-upgrade-assets.mjs` 与 `docs/art/WAVE-C-3D-PIPELINE-AND-PILOT-REPORT.md` / `wave-c-3d-pipeline-report.json`，完成 96 套场景（712.90 MB → 61.38 MB，−91.4%；`batch_05c` 11.13 MB + `batch_07b` 50.25 MB）与 136 套共享骨架（201.89 MB → 82.18 MB，−59.3%）离线 WebP 512 压缩测算（产物暂存仓外 staging，严守串行红线未塞入 Git LFS），并输出 13 套坏骨架与 17 套超 1 MB 骨架风险清单。
+  - **3 试点高骨数原型真机闭环**：云霄（`hero_gen_276`）、美猴王（`hero_gen_3007`）、孟获（`hero_gen_90`）3 套压缩 GLB（合计 1.13 MB，零 Draco/Meshopt，全 WebP）经 LFS 入库，补齐原版别名表（修复孟获 `clips[0]=dead` 躺尸）、待机首帧骨骼矩阵归一化与躯干网格防误排守卫、共享 GLB 缓存 GPU 资源 `dispose`，MuMu 12 冷刷新进战 3 个 GLB 全返回 200、0 报错、JS 堆 45.2 MB。
+- **Wave D（轨道 4 · 已完成并合入 `main` `a7d9abb`，含审计收口 `5423c89` 与全局横屏锁框 `53793d2`）**：
+  - **外围体验提前收口**：完成 **60（神将榜与月度宝箱单面板收口，招贤单入口确认）**、**61（切磋与头像设置页内部术语清零）**、**69（邮件/聊天/福利/活动本地时区统一，去 UTC 硬编码）**、**74（`SoonModal.tsx` 物理下线 + 游客开局自定义道号与随机起名，防沉迷 M0 仍延后）**。
+  - **附录 B 新玩家商城补齐与全局 16:9 横屏画框**：`WanbaoMallPanel` 新增精选页盛典 7 入口直达与「礼令/招财」直达子页签，内置 CDK 兑换（中文奖励提示）、招财进宝、天神赐宝（含失败态容错）；`apps/admin` 的 `EventsPage` 新增 14 活动键快捷热覆盖回填；客户端 `App.tsx` / `ModalHost.tsx` / `FloatingDrawer.tsx` 全局锁定 16:9 横屏手游画框（独立后台不受影响）。已完成客户端、服务端单测、四包类型检查与浏览器端到端实测。
 
 ### 阶段 1（Wave R1 · 玩法第一地基：发奖资源底层 + 安全与存档基建）
 > **依赖说明**：全服几乎所有养成、副本、任务、社交都卡在 03 发奖断层；安全/存档前置可为后续所有阶段提供可靠回滚与回归环境。
@@ -86,15 +91,15 @@
   - 军团任务接入配置表闭环、军团科技接入战力（48）。
   - 消灭国战/突袭/乱斗/营救/天梯假战斗，全面接入 `simulateBattle`、行军时间、消费入账与多部队阵型/计略写接口（52/53/54/55/56）；补齐组队战（57）与跨服打造（58）核心报名/战斗/商店写链路。
 - **60–66 PVP 与社交收口**：
-  - 合并 WP14B 与 WP15 好友双轨（63）；统一 WP9/WP14B/WP13 声望三轨（64）；实化 WP14B 助战/好友宝箱/每日冲榜/回归礼/金抽逻辑（66）；清理竞技场/招贤双套旧面板（60）与切磋设置页内部术语（61）。
+  - 合并 WP14B 与 WP15 好友双轨（63）；统一 WP9/WP14B/WP13 声望三轨（64）；实化 WP14B 助战/好友宝箱/每日冲榜/回归礼/金抽逻辑（66）；~~清理竞技场/招贤双套旧面板（60）与切磋设置页内部术语（61）~~（**已完成 · Wave D `main a7d9abb`**）。
   - **65 战力拆解与对比终校**：在所有养成/拼图/军团科技/称号加成全部入池后，统一对齐 WP15 战力拆解与实战总战力。
 - **67 / 68 / 69 / 74 / 78 任务、称号、外围体验与角色 VO**：
   - 补全日常与主线任务全系统真实埋点（67，从 12/63 拉齐）；成就称号接入真实条件、有效期与战力加成（68）。
-  - 统一邮件/聊天时区显示（69）；还原创角起名/选将体验并移除 `SoonModal.tsx` 占位路由（74）；落地角色 VO 音轨通道与核心武将语音（78）。
+  - ~~统一邮件/聊天时区显示（69）；还原创角起名并移除 `SoonModal.tsx` 占位路由（74）~~（**69 与 74 占位弹窗下线/游客自定义道号已完成 · Wave D `main a7d9abb`，原版创角选将流程与防沉迷 M0 待后续**）；落地角色 VO 音轨通道与核心武将语音（78）。
 
 ### 阶段 5（Wave R5 · 新玩家商城补齐、性能 QA 门禁与 v1.0.0-ts 发版）
-- **附录 B 新玩家商城 10 项遗漏补齐**：
-  - 在 `WanbaoMallPanel` / `FestivalHubPanel` 与 `apps/admin` 中补齐首充礼包/首单礼、成长基金、RMB/活动礼包配置框架（保持 `PAYMENT_CHANNELS_ENABLED=false` fail-closed）、累充/累消宝箱、团购、SP/礼包武将、运营抽奖、VIP 等级礼包/每日商店/权益表、限时商店与玩家侧 CDK 兑换入口，使新商城严格覆盖旧版全部入口。
+- **附录 B 新玩家商城 10 项遗漏补齐（9/10 已通过 Wave D `main a7d9abb` 补齐入口与热控，剩余第 3 项 RMB 直购礼包配置框架）**：
+  - 已在 `WanbaoMallPanel` / `FestivalHubPanel` 与 `apps/admin` 中补齐首充/首单、成长基金、累充累消、团购、SP/礼包武将、运营抽奖、节令活动、VIP 每日商店/权益表、限时商店与玩家侧 CDK/招财/天神赐宝入口及后台 14 活动键快捷覆盖；剩余 **第 3 项 RMB 直购礼包配置框架**（保持 `PAYMENT_CHANNELS_ENABLED=false` fail-closed）待阶段 5 收口。
 - **全量性能与发布门禁（原 Wave A5 + P10 WP29）**：
   - 主城与战场 `DrawCall <= 80`、拆分超大前端面板组件、校验 Chrome 110 WebView 内存/CSS 兼容与 APK 体积预算。
   - 跑通全量无缓存门禁（`pnpm -r typecheck` / `test` / `build`）、构建最终 Release APK 在 MuMu 12 全链路实机终验、清理 19 个已合入历史分支并打正式 Release Tag（`v1.0.0-ts`）。
@@ -417,12 +422,12 @@
 ## 七、PVP 与社交玩法（60 ~ 66）
 
 ### 60. 竞技场
-- **S2 · 双套面板并存**：招贤与竞技场存在旧版双套入口残留（灵兽缺席归口 **23**）。
-  - 证据：`RecruitHallPanel.tsx` / `ArenaPanel.tsx`
+- **【已完成 · Wave D `main a7d9abb`】S2 · 双套面板并存**：招贤已确认单入口收口至 `RecruitHallPanel.tsx`（含聚魂页签）；神将榜月度宝箱已内嵌至 `ArenaPanel.tsx`（`月度宝箱` 页签，右上角宝箱按钮原地切页不再跨窗弹第二套神将榜），`Wp13ArenaSection.tsx` 补充「前往神将榜挑战」直达入口并支持嵌入去重（灵兽缺席仍归口 **23**）。
+  - 证据：`RecruitHallPanel.tsx` / `ArenaPanel.tsx` / `Wp13ArenaSection.tsx`
 
 ### 61. 普通切磋
-- **S2 · 设置页泄露开发内部术语**：向玩家暴露 `切磋权限设置 · OptionUI`、`服务端持久化 simple_duel_permission`。
-  - 证据：`wp15/SettingsTab.tsx:16-24`
+- **【已完成 · Wave D `main a7d9abb`】S2 · 设置页泄露开发内部术语**：已清除 `OptionUI`、`IconUI`、`simple_duel_permission`、`icon_templates` 及后端实现术语，并通过单测与浏览器回归门禁。
+  - 证据：`wp15/SettingsTab.tsx`, `wp15/DuelTab.tsx`, `PlayerHubPanel.tsx`
 
 ### 62. 预设武将公平选将切磋（Draft PvP）
 - **M0 · 0% 落地**：原版 `PresetDuelUI`, `PresetDuelGeneralSelectUI`, `PresetDuelPrepareUI`（`CSPresetDuelInvite_0x2A7`, `CSPresetDuel_0x2A8`）全缺。
@@ -465,8 +470,8 @@
 ## 九、外围功能、安全运维与 3D 视听（69 ~ 81）
 
 ### 69. 邮件系统
-- **S2 · 时间戳时区不一致**：`MailModal` 用 UTC，`ChatDrawer` 用本地时间（附件锁死 64 道具归口 **03**）。
-  - 证据：`MailModal.tsx:26-33`, `ChatDrawer.tsx:62-65`
+- **【已完成 · Wave D `main a7d9abb`】S2 · 时间戳时区不一致**：已新增 `formatTimeOfDay` / `formatMonthDayTime` 并统一 `MailModal`、`ChatDrawer`、`WelfarePanel`、`LiveOpsEventsPanel`、`SocialEventsPanel` 与 `ArenaPanel` 为本地时区显示，消除 UTC 硬编码（附件锁死 64 道具仍归口 **03**）。
+  - 证据：`apps/client/src/lib/format.ts`, `MailModal.tsx`, `ChatDrawer.tsx`
 
 ### 70. 全服战报管理与 URL 回放
 - **M0 · 0% 落地**：原版 `BattleReportMgrUI` / `BattleViewFromURL`（`CSBattleReportList/Save/Public/Show_0x260..0x263`, `battle_report_storages`）。
@@ -485,11 +490,10 @@
   - 证据：原版 `Assembly-CSharp.dll` (`SecretaryUI`)
 
 ### 74. 创角流程、占位弹窗与防沉迷
-- **S2 · 游客创角默认昵称硬编码 `'新手指挥官'`**，未还原原版选将/起名流程。
-  - 证据：`apps/server/src/routes/auth.ts:82`
-- **S2 · `SoonModal.tsx` 占位弹窗仍在 `ModalHost.tsx` 路由注册**。
-  - 证据：`apps/client/src/ui/ModalHost.tsx`, `SoonModal.tsx`
-- **M0 · 防沉迷系统 0% 落地**：`anti_addicteds` 表全仓 0% 实现。
+- **【部分完成 · Wave D `main a7d9abb`】S2 · 游客创角默认昵称硬编码 `'新手指挥官'`**：已在 `GuestAuthRequestSchema`、`routes/auth.ts` 与 `AuthModal.tsx` 支持游客开局可选自定义道号与随机起名（空白输入安全回退默认名），并通过客户端与服务端单测及浏览器实测；原版创角选将流程仍待后续补齐。
+  - 证据：`packages/shared/src/schemas/api.schema.ts`, `apps/server/src/routes/auth.ts`, `apps/client/src/ui/panels/AuthModal.tsx`
+- **【已完成 · Wave D `main a7d9abb`】S2 · `SoonModal.tsx` 占位弹窗仍在 `ModalHost.tsx` 路由注册**：已物理删除 `SoonModal.tsx` 与 `SoonModal.stories.tsx`，并从 `ui-store.ts`、`ui/index.ts`、`ModalHost.tsx` 彻底下线。
+- **M0 · 防沉迷系统 0% 落地**：`anti_addicteds` 表全仓 0% 实现（延后至 v1.2+ 按需合规项）。
   - 证据：`raw_assets/_table_names.json` (`anti_addicteds`)
 
 ### 75. 等级解锁守卫
@@ -509,16 +513,14 @@
   - 证据：`public/assets/audio/`, `AudioManager.ts:37`, `audio-settings.ts:10-19`, `hero-audio-profiles.ts:1-93`
 
 ### 79. 战斗音效（SFX）与原版 BGM
-- **S0 · 88 个原版战斗音效成死文件，在播 9 BGM + 38 SFX 全为 Python 程序化合成**：`cues.ts` 从未调用 `resolveSkillSoundPaths`，原版 `_legacy_audio` 未切入；`skill_sounds` 111/291 为空。
-  - 证据：`cues.ts:177-198, 288-382`, `AudioManager.ts:556-558`, `bgm_v2/manifest.json:3`, `sfx_v2/manifest.json:3,9`
+- **【已完成 · Wave A2 `main cdbd919`】S0 · 原版战斗音效与经典 BGM 接入**：已完成 `skill-sfx-index.generated.json`（命中 1332 技能 / 62 个原版短名落盘）、`cues.ts` `legacy.*` 叠加与 `AudioControls.tsx` 怀旧配乐切换，MuMu 12 真机验证通过。
 
 ### 80. 战斗技能特效（VFX）
-- **S0 · 战斗/技能特效相对原版缩水超 95%**：仅 34 `original_pro` GLB / 17 将签名 / 6 张 2D 贴图，显式忽略 `_skillName`，零绑定 `skill_animations`（原版 `battle` 850 包/3,197 动画，已烘焙 3,533 GLB 闲置）。
-  - 证据：`OriginalFxProPlayer.ts:75-93`, `hero-vfx-profiles.ts:5-29,76`, `OriginalParticlePulsePlayer.ts:13-19`, `raw_assets/original_motion_fx_baked/manifest.json`
+- **【已完成 · Wave A2 `main cdbd919`】S0 · 主力阵容优先 84 套技能 VFX 接入**：已完成 `skill-vfx-index.generated.json` 四槽真实派发、`skill_fx` 压缩（−72.6% GLB）、共享缓存与倍速同步及 780 目录三档切分，MuMu 12 真机验证通过。
 
 ### 81. 3D 骨骼、战斗场景与 Live2D
-- **S1 · 3D 骨骼统一 15 骨 + 420 关单石台 + Live2D 空壳**：原版为 496 套 36–47 骨蒙皮、103 战役场景包 / 10 天空盒。
-  - 证据：`models-manifest.json:6-18`, `hero3d-animator.ts:28-31`, `BattleStage.tsx:627-634`, `hero-live2d-runtime.ts:21-45`
+- **【前置压缩管线与 3 试点已完成 · Wave C `main 1d1fdc5`；全量替换待阶段 2/3 收口】S1 · 3D 骨骼统一 15 骨 + 420 关单石台 + Live2D 空壳**：已完成 96 套场景与 136 套共享骨架离线压缩管线、风险清单及云霄/美猴王/孟获 3 名试点高骨数原型真机实测（HTTP 200、0 报错）；全量 3D 战场（Wave A3）与全量 405 武将（Wave A4）按串行红线留待阶段 2 与阶段 3 尾声落地。
+  - 证据：`docs/art/WAVE-C-3D-PIPELINE-AND-PILOT-REPORT.md`, `apps/client/src/scenes/battle/hero3d/HeroGlbCache.ts`, `BattleStage.tsx:627-634`, `hero-live2d-runtime.ts:21-45`
 
 ---
 
@@ -540,17 +542,19 @@
 | 商业化抽奖 / 砸金蛋 | **玩家商城 → 砸金蛋 (`egg`)** | `MallEggTab.tsx`, `GET /api/v1/mall/egg/state` & `POST /api/v1/mall/egg/draw` (`routes/p10-player-mall.ts:52-67`) | **仅覆盖砸金蛋**（缺运营抽奖 `lottery/draw` 与 SP 武将抽奖） |
 | 限时公告（`TimeLimitMessage`）与礼包兑换码 | **GM 后台 → 邮件与公告 / CDK 兑换码** | `MailAnnouncePage.tsx`, `CdkPage.tsx` | **后台有生成，玩家商城内无 CDK 兑换入口** |
 
-### B. 新玩家商城遗漏的旧版充值 / 礼包能力清单（10 项）
+### B. 新玩家商城遗漏的旧版充值 / 礼包能力清单（10 项 · Wave D `main a7d9abb` 后完成 9/10）
 
-| # | 遗漏能力 | 旧版代码 / 原版协议证据 | 新玩家商城现状（精确证据） |
+> **Wave D（`main a7d9abb`）更新说明**：`WanbaoMallPanel.tsx` 与 `FestivalHubPanel.tsx` 已取代旧 `PlayerMallPanel.tsx` / `ShopPanel.tsx` 成为主入口，并在精选推荐页接通盛典 7 入口与「礼令/招财」直达（内置 CDK 兑换、招财进宝、天神赐宝），`apps/admin` 的 `EventsPage.tsx` 已补齐 14 个活动键快捷热覆盖清单，客户端全局已锁定 16:9 横屏手游画框。当前仅剩 **第 3 项 RMB 直购礼包配置框架** 未补齐。
+
+| # | 遗漏能力 | 旧版代码 / 原版协议证据 | 现状与完成标记 |
 |---|---|---|---|
-| 1 | **首充礼包 & 首单奖励** | `POST /events/liveops/first-recharge/claim`, `/first-order/claim` (`routes/p97-monetization-events.ts:53-70`); 原版 `CSFirstRechargeAward_0x3A4`, `CSFirstOrderBonus_0x703` | `MallRechargeTab.tsx` 仅有 `firstDoubleEnabled` 首充双倍金币，**无首充礼包/首单礼领取** |
-| 2 | **成长基金（多日/等级返利基金）** | `POST /events/liveops/funds/:fundId/activate`, `/claim` (`routes/p97-monetization-events.ts:72-92`); 原版 `SCFundBuy_0x71E`, `SCFundReturnGet_0x71D` | **0% 缺失**（仅周卡/月卡，无基金页签或接口） |
-| 3 | **RMB 直购礼包 & 活动专属礼包** | `POST /events/liveops/gift-bags/:bagId/purchase` (`routes/p97-monetization-events.ts:94-103`) | `p10-player-mall.ts:82-94` `priceCurrency` **仅支持 `gold/copper/spirit/friendship`**，不支持 RMB 直购；默认 `mall_goods` 仅 5 个基础资源包（`ops-runtime-config.ts:32-128`） |
-| 4 | **累充档位宝箱 / 累消档位 / 累消抽奖 / 消费次数奖** | `POST /events/liveops/recharge-activity/claim`, `/consume-activity/claim`, `/consume-lottery/draw`, `/cost-times/claim` (`routes/p97-monetization-events.ts:105-143`) | `MallActivityCrownTab.tsx` **只有「荣耀题名申请」表单**（`POST /mall/crown/apply`），无任何累充/累消档位领奖 |
-| 5 | **限时团购（Groupon）** | `POST /events/liveops/groupon/join`, `/claim` (`routes/p97-monetization-events.ts:145-163`) | **0% 缺失** |
-| 6 | **SP 武将抽奖 / 礼包武将直购 / 单将直购** | `POST /events/liveops/sp-general/draw`, `/packgeneral/buy` (`routes/p97-monetization-events.ts:165-193`); 原版 `PackGeneralShopUI` (`0x81F`), `OneGeneralShopBuyUI` (`0x820`) | **0% 缺失** |
-| 7 | **商业化运营抽奖（非砸金蛋）** | `POST /events/liveops/lottery/draw` (`routes/p97-monetization-events.ts:175-183`) | 仅有 `MallEggTab.tsx` 砸金蛋（5 项基础货币/VIP 成长值） |
-| 8 | **VIP 等级礼包 + VIP 每日福利 + VIP 每日商店 + 权益表** | `POST /vip/claim-level`, `/vip/claim-daily` (`routes/cdk.ts:36-45`); `GET/POST /shop/vip_daily`, `GET /vip/privileges` (`routes/shop.ts:75-91, 161-164`); 原版 `CSVIPDailyGiftGet_0x71C`, `CSVipGetReward/New_0x356/0x3AB`, `CSVipDailyShopBuy_0x3B3` | `MallVipLedgerTab.tsx` **纯只读**（仅展示 VIP 进度与流水），无礼包领取、无 VIP 每日商店、无权益对比表 |
-| 9 | **限时特惠商店 & 节日充值宝箱 / 圣诞商店** | `GET /shops/limited`, `POST /shops/limited/:shopKey/buy` (`routes/p97-limited-shops.ts:15-37`); `POST /events/festivals/christmas/recharge-claim`, `shop-purchase` (`routes/p97-festivals.ts:49-67`) | 未整合进 `PlayerMallPanel.tsx` 6 个页签 |
-| 10 | **CDK 礼包兑换入口 & 招财 / 天神赐宝 / 神秘商店统一承接** | `POST /cdk/redeem` (`routes/cdk.ts:25`); `/exchange/wealth`, `/god-collect`, `/shop/mystery` (`routes/shop.ts:94-146`) | 玩家商城内无 CDK 兑换框，右上角仅挂「坊市」按钮跳转旧版 `ShopPanel`（`PlayerMallPanel.tsx:281-291`）；`ops-runtime-config.ts:397-411` 仅 5 个热配置键，GM 后台亦无上述活动的配置入口 |
+| 1 | **首充礼包 & 首单奖励** | `POST /events/liveops/first-recharge/claim`, `/first-order/claim` (`routes/p97-monetization-events.ts:53-70`); 原版 `CSFirstRechargeAward_0x3A4`, `CSFirstOrderBonus_0x703` | **【已完成 · `main a7d9abb`】** `WanbaoMallPanel` 精选页已提供「首单献礼」直达 `FestivalHubPanel` 对应页签，浏览器实测通过 |
+| 2 | **成长基金（多日/等级返利基金）** | `POST /events/liveops/funds/:fundId/activate`, `/claim` (`routes/p97-monetization-events.ts:72-92`); 原版 `SCFundBuy_0x71E`, `SCFundReturnGet_0x71D` | **【已完成 · `main a7d9abb`】** 精选页已提供「成长基金」直达 `FestivalHubPanel` 基金页签 |
+| 3 | **RMB 直购礼包 & 活动专属礼包** | `POST /events/liveops/gift-bags/:bagId/purchase` (`routes/p97-monetization-events.ts:94-103`) | **【待补 · 阶段 5】** `p10-player-mall.ts:82-94` `priceCurrency` 仍仅支持 `gold/copper/spirit/friendship`，不支持 RMB 直购配置框架 |
+| 4 | **累充档位宝箱 / 累消档位 / 累消抽奖 / 消费次数奖** | `POST /events/liveops/recharge-activity/claim`, `/consume-activity/claim`, `/consume-lottery/draw`, `/cost-times/claim` (`routes/p97-monetization-events.ts:105-143`) | **【已完成 · `main a7d9abb`】** 精选页已提供「累充累消」直达 `FestivalHubPanel` 累充累消页签 |
+| 5 | **限时团购（Groupon）** | `POST /events/liveops/groupon/join`, `/claim` (`routes/p97-monetization-events.ts:145-163`) | **【已完成 · `main a7d9abb`】** 精选页已提供「全服团购」直达 `FestivalHubPanel` 团购页签 |
+| 6 | **SP 武将抽奖 / 礼包武将直购 / 单将直购** | `POST /events/liveops/sp-general/draw`, `/packgeneral/buy` (`routes/p97-monetization-events.ts:165-193`); 原版 `PackGeneralShopUI` (`0x81F`), `OneGeneralShopBuyUI` (`0x820`) | **【已完成 · `main a7d9abb`】** 精选页已提供「限时神将」直达 `FestivalHubPanel` 限时神将页签 |
+| 7 | **商业化运营抽奖（非砸金蛋）** | `POST /events/liveops/lottery/draw` (`routes/p97-monetization-events.ts:175-183`) | **【已完成 · `main a7d9abb`】** 精选页已提供「皇彩轮盘」直达 `FestivalHubPanel` 抽奖页签（砸金蛋位于盛典鎏金砸蛋页） |
+| 8 | **VIP 等级礼包 + VIP 每日福利 + VIP 每日商店 + 权益表** | `POST /vip/claim-level`, `/vip/claim-daily` (`routes/cdk.ts:36-45`); `GET/POST /shop/vip_daily`, `GET /vip/privileges` (`routes/shop.ts:75-91, 161-164`); 原版 `CSVIPDailyGiftGet_0x71C`, `CSVipGetReward/New_0x356/0x3AB`, `CSVipDailyShopBuy_0x3B3` | **【已完成 · `main a7d9abb`】** `WanbaoMallPanel`「特权」页签（`MallPrivilegeScrollView`）已接入 VIP 等级礼包、每日福利、每日商店与权益表 |
+| 9 | **限时特惠商店 & 节日充值宝箱 / 圣诞商店** | `GET /shops/limited`, `POST /shops/limited/:shopKey/buy` (`routes/p97-limited-shops.ts:15-37`); `POST /events/festivals/christmas/recharge-claim`, `shop-purchase` (`routes/p97-festivals.ts:49-67`) | **【已完成 · `main a7d9abb`】** `WanbaoMallPanel` 独立「限时」页签承接限时特惠商店，精选页「节令活动」直达 `FestivalHubPanel` 节令活动页签 |
+| 10 | **CDK 礼包兑换入口 & 招财 / 天神赐宝 / 神秘商店统一承接** | `POST /cdk/redeem` (`routes/cdk.ts:25`); `/exchange/wealth`, `/god-collect`, `/shop/mystery` (`routes/shop.ts:94-146`) | **【已完成 · `main a7d9abb`】** `WanbaoMallPanel`「兑换 → 招财·礼令」已完整内置 CDK 兑换（中文奖励提示）、招财进宝与天神赐宝，精选页「礼令/招财」可一键直达，且 `apps/admin` `EventsPage` 已提供 14 活动键快捷热覆盖清单，浏览器实测通过 |

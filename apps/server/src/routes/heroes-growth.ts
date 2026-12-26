@@ -52,6 +52,7 @@ import { createRepositories } from '../db/repositories.js';
 import type { AppContext } from '../context.js';
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
+import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import {
   challengeTalent,
   claimSalary,
@@ -102,7 +103,10 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
   await ensureWp9Schema(ctx.db);
   const data = await loadWp9Tables(ctx.tables.dir);
-  const auth = requireAuth(ctx);
+  // Ch.75：WP9 武将深度养成（羁绊/天赋/将魂/修炼/门派/打坐）路由级等级硬锁。
+  const auth = requireAuthAndUnlock(ctx, 'wp9-hero-depth');
+  // 四橙将任务链（/general-quests）面向全阶段玩家开放，只做登录鉴权，不叠 WP9 等级锁。
+  const questAuth = requireAuth(ctx);
 
   app.get(
     '/heroes/:id/bond',
@@ -427,7 +431,7 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
 
   app.get(
     '/general-quests',
-    { preHandler: auth },
+    { preHandler: questAuth },
     async (request): Promise<Wp9GeneralQuestsResponse> => {
       const { playerId } = getAuth(request);
       const result = await getGeneralQuestsState(createRepositories(ctx.db.db), data, playerId);
@@ -437,7 +441,7 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
 
   app.post(
     '/general-quests',
-    { preHandler: auth },
+    { preHandler: questAuth },
     async (request): Promise<Wp9GeneralQuestActionResponse> => {
       const body = parseInput(Wp9GeneralQuestActionRequestSchema, request.body);
       const { playerId } = getAuth(request);

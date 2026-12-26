@@ -4,6 +4,7 @@ import { formatNumber } from '../../../lib/format';
 import { wp9Api } from '../../../net/wp9-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
+import { FeatureGate } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
 
 const COLOR_META: ReadonlyArray<{ key: Wp9SoulColor; label: string; tone: string }> = [
@@ -13,7 +14,7 @@ const COLOR_META: ReadonlyArray<{ key: Wp9SoulColor; label: string; tone: string
   { key: 'red', label: '红魂', tone: 'text-cinnabar-300' },
 ];
 
-export function Wp9SoulPanel() {
+function Wp9SoulPanelBody() {
   const heroes = usePlayerStore((state) => state.snapshot?.heroes ?? []);
   const [heroId, setHeroId] = useState(() => usePlayerStore.getState().snapshot?.heroes[0]?.id ?? '');
   const [color, setColor] = useState<Wp9SoulColor>('blue');
@@ -223,5 +224,14 @@ export function Wp9SoulPanel() {
         </>
       ) : null}
     </div>
+  );
+}
+
+/** 审计 P1-4：将魂养成（/heroes/:id/soul、/soul/*）受 wp9-hero-depth（Lv.20）硬锁约束，未达门槛不发请求。 */
+export function Wp9SoulPanel({ playerLevel }: { playerLevel?: number | null } = {}) {
+  return (
+    <FeatureGate feature="wp9-hero-depth" playerLevel={playerLevel}>
+      <Wp9SoulPanelBody />
+    </FeatureGate>
   );
 }

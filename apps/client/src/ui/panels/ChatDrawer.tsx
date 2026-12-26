@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { MessageCircle, RefreshCw, Send } from 'lucide-react';
 import type { P97CreationAnnouncement, P97CreationWelcomeResponse } from '@js/shared';
+import { formatTimeOfDay } from '../../lib/format';
 import { playerApi } from '../../net/http';
 import { useAuthStore } from '../../stores/auth-store';
 import { usePlayerStore } from '../../stores/player-store';
@@ -60,8 +61,7 @@ export function creationWelcomeMatchesIdentity(
 }
 
 function formatChatTime(timestamp: number): string {
-  const date = new Date(timestamp);
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  return formatTimeOfDay(timestamp);
 }
 
 export function ChatDrawer({ open, onClose }: ChatDrawerProps) {

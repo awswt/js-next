@@ -32,7 +32,14 @@ async function openApp(now: () => number, seed: () => number): Promise<FastifyIn
 async function login(app: FastifyInstance) {
   const res = await app.inject({ method: 'POST', url: '/api/v1/auth/guest', payload: {} });
   expect(res.statusCode).toBe(201);
-  return AuthResponseSchema.parse(res.json());
+  const auth = AuthResponseSchema.parse(res.json());
+  // Ch.75：WP8 深度养成（将星录/兵书/圣阶/神将）路由级等级门禁 Lv.30；用例账号登录后统一拉到高等级，
+  // 后续 setPlayer 只再补资源/个别等级覆盖。
+  await app.context.db.client.execute({
+    sql: 'UPDATE players SET level = 200 WHERE id = ?',
+    args: [auth.playerId],
+  });
+  return auth;
 }
 
 async function setPlayer(
@@ -465,5 +472,35 @@ describe('Phase 9 WP8 深度养成 E2E', () => {
     currentNow += 24 * 60 * 60 * 1000;
     const nextDay = await readState(app, headers);
     expect(nextDay.bookCopy.freeUsed).toBe(0);
+  });
+});
+
+describe('Phase 9 WP8 等级硬锁（Ch.75）', () => {
+  it('1 级账号直调 WP8 路由返回 403 PREREQUISITE_NOT_MET，达到 Lv.30 后放行', async () => {
+    const app = await openApp(() => Date.UTC(2026, 11, 22, 8, 0, 0), () => 1);
+    // 绕过 login() 的等级提升，直接创建 1 级访客验证服务端硬锁。
+    const guestRes = await app.inject({ method: 'POST', url: '/api/v1/auth/guest', payload: {} });
+    expect(guestRes.statusCode).toBe(201);
+    const guest = AuthResponseSchema.parse(guestRes.json());
+    const headers = { authorization: `Bearer ${guest.token}` };
+
+    const anon = await app.inject({ method: 'GET', url: '/api/v1/p7/progression/state' });
+    expect(anon.statusCode).toBe(401);
+
+    const locked = await app.inject({ method: 'GET', url: '/api/v1/p7/progression/state', headers });
+    expect(locked.statusCode).toBe(403);
+    expect(locked.json()).toMatchObject({
+      code: 'PREREQUISITE_NOT_MET',
+      details: { feature: 'wp8-progression', requiredLevel: 30, currentLevel: 1 },
+    });
+    // 旧入口 /p7/progression 同样归入 WP8 硬锁。
+    const lockedOld = await app.inject({ method: 'GET', url: '/api/v1/p7/progression', headers });
+    expect(lockedOld.statusCode).toBe(403);
+
+    await setPlayer(app, guest.playerId, { level: 30 });
+    const unlocked = await app.inject({ method: 'GET', url: '/api/v1/p7/progression/state', headers });
+    expect(unlocked.statusCode).toBe(200);
+    const unlockedOld = await app.inject({ method: 'GET', url: '/api/v1/p7/progression', headers });
+    expect(unlockedOld.statusCode).toBe(200);
   });
 });

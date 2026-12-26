@@ -216,54 +216,61 @@ export function App({ sharedVersion }: AppProps) {
   const keepCapitalMounted = isCapitalVisible || quality !== 'saver';
 
   return (
-    <main
-      className="relative h-[100dvh] w-[100dvw] overflow-hidden bg-[#79bce8] text-mist-100 antialiased"
-      data-kernel={sharedVersion}
+    <div
+      className="fixed inset-0 flex items-center justify-center overflow-hidden bg-[#050a14]"
+      data-testid="game-landscape-backdrop"
     >
-      <div
-        className="absolute inset-0 z-0"
-        style={{
-          visibility: isCapitalVisible ? 'visible' : 'hidden',
-          pointerEvents: isCapitalVisible ? 'auto' : 'none',
-        }}
-        aria-hidden={!isCapitalVisible}
+      <main
+        id="game-landscape-stage"
+        data-testid="game-landscape-stage"
+        className="relative h-[min(100vh,56.25vw)] w-full overflow-hidden bg-[#79bce8] text-mist-100 antialiased shadow-[0_24px_80px_rgba(0,0,0,0.72)] [transform:translateZ(0)]"
+        data-kernel={sharedVersion}
       >
-        <SceneErrorBoundary onReset={handleSceneReset} onError={() => setSceneReady(true)}>
-          {keepCapitalMounted ? (
-            <div className="h-full w-full">
-              <CapitalScene paused={!isCapitalVisible} onReady={() => setSceneReady(true)} />
-            </div>
-          ) : null}
-        </SceneErrorBoundary>
-      </div>
+        <div
+          className="absolute inset-0 z-0"
+          style={{
+            visibility: isCapitalVisible ? 'visible' : 'hidden',
+            pointerEvents: isCapitalVisible ? 'auto' : 'none',
+          }}
+          aria-hidden={!isCapitalVisible}
+        >
+          <SceneErrorBoundary onReset={handleSceneReset} onError={() => setSceneReady(true)}>
+            {keepCapitalMounted ? (
+              <div className="h-full w-full">
+                <CapitalScene paused={!isCapitalVisible} onReady={() => setSceneReady(true)} />
+              </div>
+            ) : null}
+          </SceneErrorBoundary>
+        </div>
 
-      {activeScene === 'capital' ? <HudRoot /> : null}
-      <ModalHost />
-      {activeScene === 'battle' && hasBattleSession && !hasSpectateSession ? (
-        <div className="fixed inset-0 z-50">
-          {/* 战斗舞台是独立 Canvas：与主城一样用 SceneErrorBoundary 兜底渲染异常与 webglcontextlost */}
-          <SceneErrorBoundary variant="battle">
-            <Suspense fallback={<BattleLazyFallback label="战场载入中…" />}>
-              <BattleOverlay />
-            </Suspense>
-          </SceneErrorBoundary>
-        </div>
-      ) : null}
-      {hasSpectateSession ? (
-        <div className="fixed inset-0 z-[70]">
-          {/* Phase 5 观战回放（神将榜 / 实时 PK）：覆盖在面板之上，使用同一套 3D 舞台与导演状态机 */}
-          <SceneErrorBoundary variant="battle">
-            <Suspense fallback={<BattleLazyFallback label="战报演算中…" />}>
-              <SpectateBattleOverlay />
-            </Suspense>
-          </SceneErrorBoundary>
-        </div>
-      ) : null}
-      <ToastViewport />
-      <LoadingOverlay
-        visible={!sceneReady || !assetsReady}
-        label="正在唤醒灵脉、云海与浮空岛…"
-      />
-    </main>
+        {activeScene === 'capital' ? <HudRoot /> : null}
+        <ModalHost />
+        {activeScene === 'battle' && hasBattleSession && !hasSpectateSession ? (
+          <div className="fixed inset-0 z-50">
+            {/* 战斗舞台是独立 Canvas：与主城一样用 SceneErrorBoundary 兜底渲染异常与 webglcontextlost */}
+            <SceneErrorBoundary variant="battle">
+              <Suspense fallback={<BattleLazyFallback label="战场载入中…" />}>
+                <BattleOverlay />
+              </Suspense>
+            </SceneErrorBoundary>
+          </div>
+        ) : null}
+        {hasSpectateSession ? (
+          <div className="fixed inset-0 z-[70]">
+            {/* Phase 5 观战回放（神将榜 / 实时 PK）：覆盖在面板之上，使用同一套 3D 舞台与导演状态机 */}
+            <SceneErrorBoundary variant="battle">
+              <Suspense fallback={<BattleLazyFallback label="战报演算中…" />}>
+                <SpectateBattleOverlay />
+              </Suspense>
+            </SceneErrorBoundary>
+          </div>
+        ) : null}
+        <ToastViewport />
+        <LoadingOverlay
+          visible={!sceneReady || !assetsReady}
+          label="正在唤醒灵脉、云海与浮空岛…"
+        />
+      </main>
+    </div>
   );
 }

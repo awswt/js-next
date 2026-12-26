@@ -93,9 +93,9 @@ export function SettingsTab() {
             <div className="flex items-center gap-2">
               <SlidersHorizontal size={18} className="text-gold-200" aria-hidden="true" />
               <div>
-                <h3 className="font-display text-[17px] font-semibold text-gold-100">切磋权限设置 · OptionUI</h3>
+                <h3 className="font-display text-[17px] font-semibold text-gold-100">切磋权限设置</h3>
                 <p className="mt-0.5 text-[12px] text-mist-300">
-                  服务端持久化 `simple_duel_permission`；屏蔽名单优先于权限。
+                  修改后即时生效；屏蔽名单优先于所有权限。
                 </p>
               </div>
             </div>
@@ -169,9 +169,9 @@ export function SettingsTab() {
           <div className="flex items-center gap-2">
             <Image size={18} className="text-gold-200" aria-hidden="true" />
             <div>
-              <h3 className="font-display text-[17px] font-semibold text-gold-100">头像切换 · IconUI</h3>
+              <h3 className="font-display text-[17px] font-semibold text-gold-100">头像切换</h3>
               <p className="mt-0.5 text-[12px] text-mist-300">
-                模板来自 `icon_templates`；服务端执行模板存在与拥有校验。
+                选择已解锁的武将与主公头像，切换后即时生效。
               </p>
             </div>
           </div>

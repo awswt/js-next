@@ -6,6 +6,7 @@
  * 本文件只做规则演算，不做任何 I/O。
  */
 import type { Reward } from '../schemas/tables.schema.js';
+import { wp10InstanceRewardCurrencyId } from './wp10-instance-rewards.js';
 import type {
   Wp12AreaPatrolBonus,
   Wp12Building,
@@ -102,7 +103,7 @@ const ITEM = (itemId: string, label: string) => ({ type: 'ITEM' as const, itemId
 export const ORIGINAL_TREASURE_REWARD_SPECS: Readonly<Record<number, OriginalTreasureRewardSpec>> = Object.freeze({
   1: CURRENCY('skill', '技能'),
   2: CURRENCY('speciality', '特技'),
-  3: CURRENCY('equipment', '装备'),
+  3: CURRENCY(wp10InstanceRewardCurrencyId('equipment'), '装备'),
   4: WALLET('COPPER'),
   5: WALLET('SPIRIT'),
   6: CURRENCY('practice', '战魂'),
@@ -135,14 +136,14 @@ export const ORIGINAL_TREASURE_REWARD_SPECS: Readonly<Record<number, OriginalTre
   33: CURRENCY('magic_demand', '魔法物品民需'),
   34: CURRENCY('stone_demand', '铭石民需'),
   35: CURRENCY('guild_exp', '同盟经验'),
-  36: CURRENCY('artifact', '法宝'),
+  36: CURRENCY(wp10InstanceRewardCurrencyId('artifact'), '法宝'),
   37: CURRENCY('enchant_pick', '银采石镐'),
   38: CURRENCY('soul_blue', '蓝魂'),
   39: CURRENCY('soul_purple', '紫魂'),
   40: CURRENCY('soul_orange', '橙魂'),
   41: CURRENCY('soul_red', '红魂'),
-  42: CURRENCY('gem', '宝石'),
-  43: CURRENCY('amulet', '护符'),
+  42: CURRENCY(wp10InstanceRewardCurrencyId('gem'), '宝石'),
+  43: CURRENCY(wp10InstanceRewardCurrencyId('amulet'), '护符'),
   44: CURRENCY('formation_slots', '出阵人数'),
   45: CURRENCY('gem_shard', '宝石碎片'),
   46: CURRENCY('gem_essence', '宝石精华'),
@@ -153,13 +154,13 @@ export const ORIGINAL_TREASURE_REWARD_SPECS: Readonly<Record<number, OriginalTre
   51: CURRENCY('fruit4', '黑龙珠'),
   52: CURRENCY('fruit5', '黄龙珠'),
   53: CURRENCY('spirit_skill', '灵兽技能'),
-  54: CURRENCY('special_gem', '特殊宝石'),
+  54: CURRENCY(wp10InstanceRewardCurrencyId('gem'), '特殊宝石'),
   55: CURRENCY('spirit_skill_money', '灵兽技能碎片'),
   56: CURRENCY('hero_token', '英雄帖'),
   57: ITEM('item_mat_xuantie', '玄铁'),
   58: CURRENCY('skytower_stamina', '八卦体力'),
   59: CURRENCY('nation_resource', '战略资源'),
-  60: CURRENCY('rune', '符石'),
+  60: CURRENCY(wp10InstanceRewardCurrencyId('rune'), '符石'),
   61: CURRENCY('diamond', '金钻'),
   62: CURRENCY('anecdote_hero_times', '英雄挑战次数'),
   63: CURRENCY('high_stone', '高阶铭石'),
@@ -183,7 +184,7 @@ export const ORIGINAL_TREASURE_REWARD_SPECS: Readonly<Record<number, OriginalTre
   81: CURRENCY('rescue_token_blue', '蓝色信物'),
   82: CURRENCY('rescue_token_purple', '紫色信物'),
   83: CURRENCY('rescue_token_orange', '橙色信物'),
-  84: CURRENCY('special_amulet', '特殊护符'),
+  84: CURRENCY(wp10InstanceRewardCurrencyId('amulet'), '特殊护符'),
   85: CURRENCY('random_rune', '随机符石'),
   86: CURRENCY('laketemple_stamina', '兑泽寺体力'),
   87: CURRENCY('laketemple_point', '兑泽积分'),
@@ -1064,4 +1065,3 @@ export function resolveBuildingTypeName(
   const found = buildingTypes.find((row) => row.id === typeId && typeof row.name === 'string');
   return typeof found?.name === 'string' ? found.name : `type_${typeId}`;
 }
-

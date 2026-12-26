@@ -104,7 +104,11 @@ export const PlayerNameSchema = z.string().min(1).max(24);
 /* 鉴权                                                                         */
 /* -------------------------------------------------------------------------- */
 
-export const GuestAuthRequestSchema = z.object({}).strict();
+export const GuestAuthRequestSchema = z
+  .object({
+    name: PlayerNameSchema.optional(),
+  })
+  .strict();
 export type GuestAuthRequest = z.infer<typeof GuestAuthRequestSchema>;
 
 export const RegisterRequestSchema = z

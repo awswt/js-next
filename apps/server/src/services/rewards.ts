@@ -6,12 +6,14 @@ import {
   INITIAL_MAIN_HERO_DIVINE_SOUL,
   INITIAL_MAIN_HERO_PRACTICE,
   calcVipLevelFromGrowth,
+  parseWp10InstanceCurrencyId,
   type Reward,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
 import { appError } from '../lib/errors.js';
 import type { VipConfigStore } from './vip-config.js';
+import { grantWp10InstanceRewards, type Wp10InstanceGrant } from './wp10-instance-grants.js';
 
 export const MAX_PLAYER_LEVEL = 999;
 
@@ -76,6 +78,8 @@ export async function applyRewards(
   let practiceDelta = 0;
   let divineSoulDelta = 0;
   const currencyDeltas = new Map<string, number>();
+  // Ch.03：原版宝藏 3/36/42/43/54/60/84 → 真实 wp10 实例（装备/法宝/宝石/护符/符石），不再当钱包货币吞掉。
+  const instanceGrants: Wp10InstanceGrant[] = [];
   let touched = false;
 
   for (const raw of rewards) {
@@ -130,7 +134,10 @@ export async function applyRewards(
       case 'CURRENCY': {
         const currencyId = reward.currencyId;
         if (!currencyId) break;
-        if (currencyId === 'practice') {
+        const instanceKind = parseWp10InstanceCurrencyId(currencyId);
+        if (instanceKind) {
+          instanceGrants.push({ kind: instanceKind, amount: reward.amount });
+        } else if (currencyId === 'practice') {
           practiceDelta += reward.amount;
         } else if (currencyId === 'divine_soul') {
           divineSoulDelta += reward.amount;
@@ -193,6 +200,9 @@ export async function applyRewards(
   }
   for (const [currencyId, delta] of currencyDeltas) {
     await repos.wp7.currencies.add(playerId, currencyId, delta, now);
+  }
+  if (instanceGrants.length > 0) {
+    await grantWp10InstanceRewards(repos, tables, playerId, instanceGrants, now);
   }
   return rewards.map((reward) => ({ ...reward }));
 }

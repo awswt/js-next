@@ -245,7 +245,7 @@ export function EquipmentPanel() {
   useEffect(loadEquipment, []);
   useEffect(() => {
     setCodexError(false);
-    void apiRequest('/p7/items-codex', { auth: false, schema: ItemCodexResponseSchema })
+    void apiRequest('/p7/items-codex', { schema: ItemCodexResponseSchema })
       .then(setItemCodex)
       .catch(() => setCodexError(true));
   }, []);

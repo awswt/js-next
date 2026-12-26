@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Award, Crosshair, List, RefreshCw, Shield, Swords } from 'lucide-react';
+import { Award, Crosshair, Gift, List, RefreshCw, Shield, Swords } from 'lucide-react';
 import type {
   ArenaChallengeResponse,
   ArenaEntryState,
@@ -13,15 +13,16 @@ import { useSpectateStore } from '../../stores/spectate-store';
 import { buildArenaSpectateSession } from '../../scenes/battle/spectate';
 import { phase5Api } from '../../net/phase5-api';
 import { questsApi } from '../../net/quests-mail-api';
-import { formatNumber, formatRewards } from '../../lib/format';
+import { formatDateTime, formatNumber, formatRewards } from '../../lib/format';
 import { FloatingDrawer, SealButton, StageShell, type StageTab } from '../kit';
 import { HeroAvatar } from '../phase5/kit';
 import { BattleReportView } from '../phase5/BattleReportView';
 import { FOCUS_RING } from '../lib/styles';
-import { Wp13EntryAction } from './wp13/Wp13GuildNationPanel';
+import { Wp13ArenaSection } from './wp13/Wp13ArenaSection';
 
 const TABS: readonly StageTab[] = [
   { key: 'rank', label: '演武台' },
+  { key: 'chests', label: '月度宝箱' },
   { key: 'defense', label: '防守阵容' },
   { key: 'history', label: '征战记录' },
 ];
@@ -190,11 +191,19 @@ export function ArenaPanel() {
                 <List size={15} aria-hidden="true" />
                 榜单
               </SealButton>
-              <Wp13EntryAction
-                label="宝箱"
-                initialTab="arena"
-                testId="open-wp13-arena"
-              />
+              <SealButton
+                variant="secondary"
+                data-testid="open-wp13-arena"
+                onClick={() => {
+                  setChallenge(null);
+                  setLeaderboardOpen(false);
+                  setTab('chests');
+                }}
+                className="min-w-[82px] px-3 text-[12px]"
+              >
+                <Gift size={15} aria-hidden="true" />
+                宝箱
+              </SealButton>
             </div>
           ) : null
         }
@@ -329,6 +338,12 @@ export function ArenaPanel() {
           )
         ) : null}
 
+        {tab === 'chests' ? (
+          <div className="h-full min-h-0 overflow-hidden" data-testid="arena-chests-tab">
+            <Wp13ArenaSection embedded />
+          </div>
+        ) : null}
+
         {tab === 'defense' ? (
           <div className="flex h-full min-h-0 flex-col px-3 pb-3">
             <div className="flex min-h-[48px] shrink-0 items-center gap-2 text-[14px] font-semibold text-gold-100">
@@ -406,7 +421,7 @@ export function ArenaPanel() {
                   </span>
                   <span className="text-mist-400">种子 {item.seed}</span>
                   <span className="text-mist-400">
-                    {new Date(item.createdAt).toLocaleString()}
+                    {formatDateTime(item.createdAt)}
                   </span>
                 </div>
               ))
@@ -433,6 +448,15 @@ export function ArenaPanel() {
           >
             <Swords size={13} className="shrink-0 text-gold-200/90" aria-hidden="true" />
             <span>预设对决</span>
+          </button>
+          <button
+            type="button"
+            data-testid="arena-open-wp13-ladder"
+            onClick={() => openModal({ type: 'wp13', initialTab: 'ladder' })}
+            className="inline-flex h-[34px] min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-gold-300/22 bg-white/[0.04] px-2.5 text-[12px] font-medium text-mist-100 transition-colors hover:border-gold-200/55 hover:bg-gold-300/12 hover:text-gold-100"
+          >
+            <Award size={13} className="shrink-0 text-gold-200/90" aria-hidden="true" />
+            <span>天梯争锋</span>
           </button>
         </nav>
       </StageShell>

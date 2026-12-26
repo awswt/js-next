@@ -51,6 +51,11 @@ async function createGuest(app: FastifyInstance) {
   });
   expect(res.statusCode, res.body).toBe(201);
   const auth = AuthResponseSchema.parse(res.json());
+  // Ch.75：WP9 武将深度养成路由级等级门禁（Lv.20），测试账号创建后直接拉到门槛等级。
+  await app.context.db.client.execute({
+    sql: 'UPDATE players SET level = 20 WHERE id = ?',
+    args: [auth.playerId],
+  });
   return { ...auth, headers: { authorization: `Bearer ${auth.token}` } };
 }
 
@@ -474,5 +479,51 @@ describe('WP9 SQLite / PostgreSQL 双方言 Schema', () => {
     } finally {
       setActiveSchemaDialect(previous);
     }
+  });
+});
+
+describe('WP9 等级硬锁（Ch.75）', () => {
+  it('1 级账号直调 WP9 路由返回 403 PREREQUISITE_NOT_MET，达到 Lv.20 后不再被守卫拦截', async () => {
+    let currentNow = BASE_TIME;
+    const app = await buildApp({
+      logger: false,
+      databaseUrl: ':memory:',
+      jwtSecret: JWT_SECRET,
+      now: () => currentNow,
+      seedGenerator: () => 1,
+      authRateLimit: false,
+      redisUrl: null,
+    });
+    apps.add(app);
+    // 绕过 createGuest() 的等级提升，直接创建 1 级访客验证服务端硬锁。
+    const res = await app.inject({ method: 'POST', url: '/api/v1/auth/guest', payload: {} });
+    expect(res.statusCode).toBe(201);
+    const guest = AuthResponseSchema.parse(res.json());
+    const headers = { authorization: `Bearer ${guest.token}` };
+
+    const anon = await app.inject({ method: 'POST', url: '/api/v1/heroes/hero_1/bond' });
+    expect(anon.statusCode).toBe(401);
+
+    for (const [method, url] of [
+      ['GET', '/api/v1/heroes/hero_1/bond'],
+      ['GET', '/api/v1/heroes/hero_1/talent'],
+      ['GET', '/api/v1/heroes/hero_1/soul'],
+    ] as const) {
+      const locked = await app.inject({ method, url, headers });
+      expect(locked.statusCode, url).toBe(403);
+      expect(locked.json()).toMatchObject({
+        code: 'PREREQUISITE_NOT_MET',
+        details: { feature: 'wp9-hero-depth', requiredLevel: 20, currentLevel: 1 },
+      });
+    }
+
+    await app.context.db.client.execute({
+      sql: 'UPDATE players SET level = 20 WHERE id = ?',
+      args: [guest.playerId],
+    });
+    const unlocked = await app.inject({ method: 'GET', url: '/api/v1/heroes/hero_1/bond', headers });
+    // 放行后由业务层处理（不存在的武将或非本人武将 4xx），不再是守卫的 403。
+    expect(unlocked.statusCode).not.toBe(403);
+    expect(unlocked.statusCode).not.toBe(401);
   });
 });

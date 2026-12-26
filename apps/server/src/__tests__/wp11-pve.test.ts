@@ -150,6 +150,8 @@ describe('WP11 双端 DB Schema 与鉴权边界', () => {
     const g = await createGuest();
     const badMode = await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/not-a-mode', headers: g.headers });
     expect(badMode.statusCode).toBe(400);
+    // Ch.75：守卫链路顺序为「401 鉴权 → 403 等级硬锁 → 400 入参校验」，先拉到开放等级再验证空 body 返回 400。
+    await boostPlayer(g.playerId);
     const emptyTarget = await app.inject({
       method: 'POST',
       url: '/api/v1/wp11/modes/dummy/challenge',
@@ -298,8 +300,20 @@ describe('WP11 木人巷：伤害/回合试炼、里程碑、快速通关与伤�
       headers: g.headers,
       payload: { targetId: 'dummy_1' },
     });
-    expect(res.statusCode).toBe(400);
+    // Ch.75：路由级等级硬锁统一 403 + PREREQUISITE_NOT_MET，并回传结构化门槛（取自 wp11-pve.json openLevel）。
+    expect(res.statusCode).toBe(403);
     expect(errorCode(res)).toBe('PREREQUISITE_NOT_MET');
+    expect((JSON.parse(res.body) as { details?: unknown }).details).toEqual({
+      feature: 'wp11-pve-dungeons',
+      requiredLevel: 30,
+      currentLevel: 1,
+    });
+    // 同为 1 级：试炼塔（openLevel=25）按模式精细拒绝，镇妖塔（openLevel=1）放行到业务层（1 级挑战失败而非 403）。
+    const trials = await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/trials', headers: g.headers });
+    expect(trials.statusCode).toBe(403);
+    expect((JSON.parse(trials.body) as { details?: { requiredLevel?: number } }).details?.requiredLevel).toBe(25);
+    const zhenyaota = await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/zhenyaota', headers: g.headers });
+    expect(zhenyaota.statusCode).toBe(200);
   });
 });
 
