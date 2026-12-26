@@ -1430,12 +1430,46 @@ export function getTechNodeInfoRows(tables: Wp10Tables, nodeId: number): Wp10Tec
   return [...(createWp10Lookup(tables).techInfosByNode.get(toInt(nodeId, 0)) ?? [])];
 }
 
-/** 科技节点第 `level` 级成本：count1 → 铜钱；count2 → 灵石（×50）；其余 count 原表多为 0/缺省。 */
+/** 原版宝藏表中的“兵书残卷”类型（cost_treasure_typeN === 138 即残卷）。 */
+export const WP10_TECH_SCROLL_TREASURE_TYPE = 138 as const;
+
+/**
+ * R3-C Ch.25/26：科技节点某一级的兵书残卷消耗。
+ * 原版把残卷放在 cost_treasure_type2=138 / cost_treasure_count2 列，与 count2 的灵气倍率
+ * 语义冲突——残卷走兵书抄录钱包（player_book_copy.scrolls），不得再折算成灵气。
+ */
+export function getTechLevelScrollCost(info: Wp10TechNodeInfoRow | null | undefined): number {
+  if (!info) return 0;
+  const raw = info as unknown as Record<string, unknown>;
+  let total = 0;
+  for (let slot = 1; slot <= 5; slot += 1) {
+    if (raw[`cost_treasure_type${slot}`] === WP10_TECH_SCROLL_TREASURE_TYPE) {
+      const count = Number(raw[`cost_treasure_count${slot}`] ?? 0);
+      if (Number.isFinite(count) && count > 0) total += Math.round(count);
+    }
+  }
+  return total;
+}
+
+/** R3-C Ch.25：取某节点某一级的配置行（含残卷所在列），供消耗预览与扣减校验复用。 */
+export function getTechNodeLevelInfo(
+  tables: Wp10Tables,
+  nodeId: number,
+  level: number,
+): Wp10TechNodeInfoRow | null {
+  const lookup = createWp10Lookup(tables);
+  const rows = lookup.techInfosByNode.get(toInt(nodeId, 0)) ?? [];
+  return rows.find((row) => row.idtech_point === toInt(level, 0)) ?? null;
+}
+
+/** 科技节点第 `level` 级成本：count1 → 铜钱；count2 → 灵石（×50）；残卷行（type=138）不计入灵气。 */
 export function getTechLevelCost(
   info: Wp10TechNodeInfoRow,
 ): { copper: number; spirit: number } {
   const copper = Math.max(0, Math.round(info.cost_treasure_count1 ?? 0));
-  const spirit = Math.max(0, Math.round((info.cost_treasure_count2 ?? 0) * 50));
+  const spiritUnits =
+    info.cost_treasure_type2 === WP10_TECH_SCROLL_TREASURE_TYPE ? 0 : (info.cost_treasure_count2 ?? 0);
+  const spirit = Math.max(0, Math.round(spiritUnits * 50));
   return { copper, spirit };
 }
 
@@ -1957,57 +1991,56 @@ export function getArtifactForgeQuote(tables: Wp10Tables, currentForgeLevel: num
 
 export interface Wp10EnchantEquipmentQuote {
   targetLevel: number;
-  maxLevel: number;
-  requiresEnchant: number;
   copperCost: number;
+  stoneCost: number;
   stat: 'ATK' | 'DEF';
   statGain: number;
+  raisesMainTo: number | null;
 }
 
-/** 装备类型是否可附魔（配置表 equipment_types.enchantable 且为武器/盔甲）。 */
+/** 原版附魔仅作用于武器(1)/盔甲(2)两槽：equipment_types.enchantable === true 且类型为 1/2。 */
 export function isEnchantableEquipmentType(tables: Wp10Tables, equipmentType: number): boolean {
   const type = toInt(equipmentType, 0);
   if (type !== 1 && type !== 2) return false;
   const row = tables.equipment_types.find((entry) => entry.id === type);
-  return row ? row.enchantable === true : true;
+  return row ? row.enchantable === true : false;
 }
 
 /**
- * 08 装备附魔下一级报价：
- * - 目标等级 = 当前附魔等级 + 1；
- * - `equipment_enchants` 按 `idequipment_color = 装备品质` 给出对应档位的 level_min/level_max 与
- *   `require_enchant`（升入该档所需的最低玄铁炼化等级 equipment.forgeLevel）；
- * - 铜钱取 `enchant_prices[level]` 的 weapon/armor，加成取 weapon_value/armor_value。
+ * 08 装备附魔下一级报价（对照原版 EquipmentReinforceUI.cs L2177–2205 / L2251–2294）：
+ * - 目标等级 = 当前附魔等级 + 1，价格行取 `enchant_prices[level = targetLevel]`（无行则不可附魔）；
+ * - 铜钱：武器型取 `weapon`，其余（盔甲）取 `armor`；强化石：取 `enchant`（原版角色货币 enchant_stone → 配置映射的道具）；
+ * - 原版 `enchant_level < 玩家等级`（Global.character_.level）为硬上限，由调用方传入 playerLevel 校验；
+ * - `up === 1` 时原版把装备主模板升到 main.next_id（升阶转生），返回值 raisesMainTo 供服务端落库；
+ * - `weapon_value` / `armor_value` 为当前等级的总加成（原版 Battle_Value.cs 按 enchant_prices[enchant_level] 一次性计入）。
+ * - `equipment_enchants.require_enchant` 在原版 Assembly-CSharp / Assembly-CSharp-firstpass 中无任何引用，不作为门槛。
  */
 export function getEnchantEquipmentQuote(
   tables: Wp10Tables,
-  input: { quality: number; equipmentType: number; currentEnhanceLevel: number },
+  input: { equipmentType: number; currentEnhanceLevel: number; templateId?: number },
 ): Wp10EnchantEquipmentQuote | null {
   if (!isEnchantableEquipmentType(tables, input.equipmentType)) return null;
-  const rows = tables.equipment_enchants
-    .filter((entry) => entry.idequipment_color === toInt(input.quality, 0))
-    .sort((a, b) => (a.level_min ?? 0) - (b.level_min ?? 0));
-  if (rows.length === 0) return null;
-  const maxLevel = Math.max(...rows.map((entry) => entry.level_max ?? 0));
   const current = Math.max(0, toInt(input.currentEnhanceLevel, 0));
   const target = current + 1;
-  if (target > maxLevel) return null;
-  const row =
-    rows.find((entry) => target >= (entry.level_min ?? 0) && target <= (entry.level_max ?? maxLevel)) ??
-    rows[rows.length - 1]!;
   const priceRow = tables.enchant_prices.find((entry) => entry.level === target);
   if (!priceRow) return null;
   const isWeapon = toInt(input.equipmentType, 0) === 1;
   const copperCost = isWeapon ? (priceRow.weapon ?? 0) : (priceRow.armor ?? 0);
+  const stoneCost = priceRow.enchant ?? 0;
   const statGain = isWeapon ? (priceRow.weapon_value ?? 0) : (priceRow.armor_value ?? 0);
-  if (copperCost <= 0) return null;
+  let raisesMainTo: number | null = null;
+  if (priceRow.up === 1 && input.templateId !== undefined) {
+    const main = tables.equipment_mains.find((entry) => entry.id === input.templateId);
+    const nextId = main?.next_id ?? null;
+    if (nextId !== null && nextId > 0) raisesMainTo = nextId;
+  }
   return {
     targetLevel: target,
-    maxLevel,
-    requiresEnchant: row.require_enchant ?? 0,
     copperCost,
+    stoneCost,
     stat: isWeapon ? 'ATK' : 'DEF',
     statGain,
+    raisesMainTo,
   };
 }
 
@@ -2027,84 +2060,65 @@ export function getEquipmentEnchantStatBonus(
   return { stat: isWeapon ? 'ATK' : 'DEF', value };
 }
 
-export interface Wp10EnchantDigQuote {
-  mode: 'sliver' | 'gold';
-  copper: number;
-  gold: number;
-}
+/* -------------------------------- 08 采石（原版 EnchantUI） -------------------------------- */
 
-/** 08 附魔挖矿单次消耗（sliver=灵石镐铜钱，gold=金龙镐元宝）。 */
-export function getEnchantDigQuote(tables: Wp10Tables, mode: 'sliver' | 'gold'): Wp10EnchantDigQuote | null {
-  const row = tables.enchant_dig_costs.find((entry) => entry.mode === mode);
-  if (!row) return null;
-  return { mode: row.mode, copper: row.copper, gold: row.gold };
-}
-
-/** 挖矿奖励道具映射：treasure_type → 实际 itemId。 */
-export function getEnchantTreasureItemId(tables: Wp10Tables, treasureType: number | undefined): string | null {
-  if (treasureType === undefined) return null;
-  return tables.enchant_treasure_items.find((entry) => entry.treasure_type === treasureType)?.item_id ?? null;
-}
-
-/** 挖矿里程碑奖励对应的强化石 itemId（treasure_type=20 的映射）。 */
-export function getEnchantStoneItemId(tables: Wp10Tables): string | null {
-  return getEnchantTreasureItemId(tables, 20);
-}
-
-export interface Wp10EnchantDigAward {
-  copper: number;
-  items: Array<{ itemId: string; count: number }>;
-}
-
-/**
- * 08 挖矿里程碑结算：nextCount 恰好命中 `enchant_dig_awards` 中同模式（isgold）的 times 时，
- * 发放 param1 数量的 treasure_type 映射道具（无映射时退化为 param1 铜钱）。
- */
-export function resolveEnchantDigAward(
-  tables: Wp10Tables,
-  input: { mode: 'sliver' | 'gold'; nextCount: number },
-): Wp10EnchantDigAward {
-  const wantGold = input.mode === 'gold';
-  let copper = 0;
-  const items: Array<{ itemId: string; count: number }> = [];
-  for (const row of tables.enchant_dig_awards) {
-    if ((row.isgold === true) !== wantGold) continue;
-    if (toInt(row.times, 0) <= 0 || toInt(row.times, 0) !== input.nextCount) continue;
-    const amount = row.param1 ?? 0;
-    if (amount <= 0) continue;
-    const itemId = getEnchantTreasureItemId(tables, row.treasure_type);
-    if (itemId) {
-      const existing = items.find((entry) => entry.itemId === itemId);
-      if (existing) existing.count += amount;
-      else items.push({ itemId, count: amount });
-    } else {
-      copper += amount;
-    }
+/** 原版 vip_template 映射：每日金镐次数上限 goldenchantharvest_times 与终身可购银镐数 buy_silver。 */
+export function getEnchantVipLimit(tables: Wp10Tables, vipLevel: number): { level: number; goldenHarvestTimes: number; buySilverLimit: number } {
+  const level = Math.max(0, toInt(vipLevel, 0));
+  const rows = [...tables.enchant_vip_limits].sort((a, b) => a.level - b.level);
+  let chosen = rows[0];
+  for (const row of rows) {
+    if (row.level <= level) chosen = row;
   }
-  return { copper, items };
+  return {
+    level: chosen?.level ?? 0,
+    goldenHarvestTimes: chosen?.goldenchantharvest_times ?? 0,
+    buySilverLimit: chosen?.buy_silver ?? 0,
+  };
 }
 
-/* ----------------------------- 08 挖矿采灵 ------------------------------ */
+/** 原版银镐购买价格（EnchantUI.cs setConsume(5, consume_tip=38) → cs_buysilver → sc_buysilver.cost）。 */
+export function getEnchantSilverPurchase(tables: Wp10Tables): { goldCost: number; consumeTip: number } | null {
+  const rows = [...tables.enchant_silver_purchase].sort((a, b) => a.id - b.id);
+  const row = rows[0];
+  if (!row) return null;
+  return { goldCost: row.gold_cost, consumeTip: row.consume_tip };
+}
 
-/** 服务器时间（毫秒）换算为 UTC+8 当日秒数，用于匹配 `enchant_times` 窗口。 */
+/** 原版角色货币 enchant_stone 的背包道具映射（背包中实际发放/消耗的道具 itemId）。 */
+export function getEnchantStoneItemId(tables: Wp10Tables): string | null {
+  const rows = [...tables.enchant_stone_item].sort((a, b) => a.id - b.id);
+  return rows[0]?.material_id ?? null;
+}
+
+/** 服务器时间（毫秒）换算为 UTC+8 当日秒数，用于匹配 `enchant_times`（原版服务端窗口）。 */
 export function getUtc8SecondsOfDay(nowMs: number): number {
   const shifted = nowMs + 8 * 3_600_000;
   return Math.floor((shifted % 86_400_000) / 1000);
 }
 
-/** 判断秒数是否落在某个采灵时间窗口内；`start_time ?? prev_time` 作起点，end_time 作终点，支持跨午夜。 */
+/** 原版每日 05:00（UTC+8）重置日（acsharp\RootUI.cs sc_player_refresh_fiveclock_0x24）：返回该时刻所属的业务日 YYYY-MM-DD。 */
+export function getUtc8DayKey(nowMs: number): string {
+  const shifted = new Date(nowMs + 8 * 3_600_000 - 5 * 3_600_000);
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** 判断秒数是否落在某个采石时间窗口内：[start_time ?? 0, end_time)；支持跨午夜。 */
 export function isInEnchantTimeWindow(
-  row: { start_time?: number; prev_time?: number; end_time?: number },
+  row: { start_time?: number; end_time?: number },
   secondsOfDay: number,
 ): boolean {
-  const start = row.start_time ?? row.prev_time ?? 0;
+  const start = row.start_time ?? 0;
   const end = row.end_time ?? 0;
   if (end === start) return false;
   if (end > start) return secondsOfDay >= start && secondsOfDay < end;
   return secondsOfDay >= start || secondsOfDay < end;
 }
 
-/** 当前秒数命中的采灵窗口，未命中返回 null。 */
+/** 当前秒数命中的采石窗口，未命中返回 null（窗口外所有采石操作均应拒绝）。 */
 export function getEnchantTimeWindow(
   tables: Wp10Tables,
   secondsOfDay: number,
@@ -2112,64 +2126,104 @@ export function getEnchantTimeWindow(
   return tables.enchant_times.find((row) => isInEnchantTimeWindow(row, secondsOfDay)) ?? null;
 }
 
-/** 第 harvestCount 次采灵的元宝基准（`enchant_harvest_golds` 按 time 升序，超过最大档沿用最高档）。 */
-export function getEnchantHarvestGold(tables: Wp10Tables, harvestCount: number): number {
-  const rows = [...tables.enchant_harvest_golds].sort((a, b) => a.time - b.time);
-  if (rows.length === 0) return 0;
-  const count = Math.max(1, toInt(harvestCount, 1));
-  let gold = 0;
-  for (const row of rows) {
-    if (row.time <= count) gold = row.gold ?? 0;
+/**
+ * 原版 EnchantUI.cs GetGoldCost(num)：金镐花费 = Σ_{i=1..num} enchant_harvest_golds[row.time = goldPickTimes + i].gold。
+ * 任一档位缺行则返回 null（原版同样不允许越过配置表的可用次数）。
+ */
+export function getEnchantHarvestGoldCost(
+  tables: Wp10Tables,
+  goldPickTimes: number,
+  times: number,
+): { cost: number; rows: number[] } | null {
+  const used = Math.max(0, toInt(goldPickTimes, 0));
+  const count = toInt(times, 0);
+  if (count <= 0) return null;
+  const byTime = new Map<number, number>();
+  for (const row of tables.enchant_harvest_golds) {
+    byTime.set(row.time, row.gold ?? 0);
   }
-  return gold > 0 ? gold : (rows[0]!.gold ?? 0);
+  let cost = 0;
+  const rows: number[] = [];
+  for (let i = 1; i <= count; i += 1) {
+    const gold = byTime.get(used + i);
+    if (gold === undefined) return null;
+    cost += gold;
+    rows.push(gold);
+  }
+  return { cost, rows };
 }
 
-export interface Wp10HarvestOutcome {
+export interface Wp10EnchantDigChance {
   chanceId: number;
   name: string;
-  stoneCount: number;
-  gold: number;
+  num: number;
   isDouble: boolean;
+  weight: number;
 }
 
 /**
- * 08 采灵抽奖（纯函数，随机源由调用方注入，保证 seeded 确定性）：
- * 1. 按 `enchant_harvest_chances[].weight` 加权选出档位；
- * 2. 若该档有 gold_chance 先判定元宝（命中给 harvest_golds 基准元宝 × isdouble 系数）；
- * 3. 否则若该档有 sliver_chance 再判定石头（命中给 num × isdouble 数量的强化石）；
- * 4. 失败档（无概率字段）无产出。
+ * 采石抽取权重：直接使用 enchant_harvest_chances 的原始概率字段（不再自造 weight 列）：
+ * - mode=sliver 取 sliver_chance（存在龙脉 enchant_double 时取 buffed_sliver_chance）；
+ * - mode=gold 取 gold_chance（存在龙脉时取 buffed_gold_chance）；
+ * - 失败档（无任何概率字段）的权重 = max(0, 100 - 其余档位权重和)，其余档按权重归一化抽取。
+ * 原版 type: 1/2/3/4/7 = 强化石(num × 2^enchant_double)，5(isdouble) = 龙脉层数 +1，6 = 失败（清空龙脉）。
  */
-export function resolveEnchantHarvest(
-  tables: Wp10Tables,
-  input: { harvestCount: number; isBuffed?: boolean; roll: () => number },
-): Wp10HarvestOutcome {
-  const rows = tables.enchant_harvest_chances.filter((row) => (row.weight ?? 0) > 0);
-  if (rows.length === 0) return { chanceId: 0, name: '', stoneCount: 0, gold: 0, isDouble: false };
-  const total = rows.reduce((sum, row) => sum + (row.weight ?? 0), 0);
-  let pick = input.roll() * total;
-  let chosen = rows[rows.length - 1]!;
-  for (const row of rows) {
-    pick -= row.weight ?? 0;
-    if (pick < 0) {
-      chosen = row;
-      break;
-    }
-  }
-  const buffed = input.isBuffed === true;
-  const isDouble = chosen.isdouble === true;
-  let stoneCount = 0;
-  let gold = 0;
-  const goldChance = buffed && chosen.buffed_gold_chance !== undefined ? chosen.buffed_gold_chance : chosen.gold_chance;
-  if (goldChance !== undefined && goldChance > 0 && input.roll() * 100 < goldChance) {
-    const base = getEnchantHarvestGold(tables, input.harvestCount);
-    gold = isDouble ? base * 2 : base;
-  } else {
-    const sliverChance =
-      buffed && chosen.buffed_sliver_chance !== undefined ? chosen.buffed_sliver_chance : chosen.sliver_chance;
-    if (sliverChance !== undefined && sliverChance > 0 && input.roll() * 100 < sliverChance) {
-      const baseNum = chosen.num ?? 1;
-      stoneCount = isDouble ? baseNum * 2 : baseNum;
-    }
-  }
-  return { chanceId: chosen.id, name: chosen.name ?? '', stoneCount, gold, isDouble };
+export function listEnchantDigChances(tables: Wp10Tables, mode: 'sliver' | 'gold', buffed: boolean): Wp10EnchantDigChance[] {
+  const rows = [...tables.enchant_harvest_chances].sort((a, b) => a.id - b.id);
+  const weights = rows.map((row) => {
+    const raw = mode === 'sliver'
+      ? (buffed ? (row.buffed_sliver_chance ?? row.sliver_chance) : row.sliver_chance)
+      : (buffed ? (row.buffed_gold_chance ?? row.gold_chance) : row.gold_chance);
+    const w = raw !== undefined && raw > 0 ? raw : 0;
+    return { row, weight: w };
+  });
+  const positive = weights.reduce((sum, entry) => sum + entry.weight, 0);
+  const failWeight = Math.max(0, 100 - positive);
+  return weights
+    .map((entry) => ({
+      chanceId: entry.row.id,
+      name: entry.row.name ?? '',
+      num: entry.row.num ?? (entry.row.isdouble === true ? 0 : 0),
+      isDouble: entry.row.isdouble === true,
+      weight: entry.weight > 0 ? entry.weight : entry.weight === 0 && positive > 0 ? 0 : 0,
+      failCandidate: entry.row.sliver_chance === undefined && entry.row.buffed_sliver_chance === undefined && entry.row.gold_chance === undefined && entry.row.buffed_gold_chance === undefined && entry.row.isdouble !== true,
+    }))
+    .map((entry) => (entry.failCandidate ? { ...entry, weight: failWeight } : entry))
+    .map(({ failCandidate: _failCandidate, ...rest }) => rest)
+    .filter((entry) => entry.weight > 0);
 }
+
+/** 按权重抽取一个采石结果（roll ∈ [0, 1)，由调用方注入种子随机源保证确定性）。 */
+export function resolveEnchantDigChance(
+  tables: Wp10Tables,
+  input: { mode: 'sliver' | 'gold'; buffed: boolean; roll: number },
+): Wp10EnchantDigChance | null {
+  const pool = listEnchantDigChances(tables, input.mode, input.buffed);
+  if (pool.length === 0) return null;
+  const total = pool.reduce((sum, entry) => sum + entry.weight, 0);
+  const roll = Math.min(Math.max(input.roll, 0), 0.999999999);
+  let pick = roll * total;
+  for (const entry of pool) {
+    pick -= entry.weight;
+    if (pick < 0) return entry;
+  }
+  return pool[pool.length - 1]!;
+}
+
+/** 原版 phaseDig 的纯计算：返回本次应发放的强化石数与结算后的龙脉层数。 */
+export function applyEnchantPhaseDig(
+  input: { isDouble: boolean; num: number; enchantDouble: number; keepDouble?: boolean },
+): { stoneGain: number; nextDouble: number; isFail: boolean } {
+  const double = Math.max(0, toInt(input.enchantDouble, 0));
+  if (input.isDouble) {
+    return { stoneGain: 0, nextDouble: Math.min(30, double + 1), isFail: false };
+  }
+  if (input.num > 0) {
+    const stoneGain = input.num * 2 ** Math.min(30, double);
+    return { stoneGain, nextDouble: input.keepDouble === true ? double : 0, isFail: false };
+  }
+  return { stoneGain: 0, nextDouble: input.keepDouble === true ? double : 0, isFail: true };
+}
+
+/** 原版龙脉保护（CSEnchantDragonProtect）结算档位：protect=true 用 type=2（少量石头 num），false 用 type=4（一些石头 num）。 */
+export const WP10_ENCHANT_PROTECT_CHANCE_ID = { keep: 2, release: 4 } as const;

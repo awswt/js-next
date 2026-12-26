@@ -72,37 +72,41 @@ export const playerP7TrialProgressSqlite = sqliteTable(
   ],
 );
 
-/** 36 封魔 · 组队协作副本房间（房主、目标 Boss 波次、共享 Boss 血量、状态机）。 */
+/**
+ * 36 封魔 · 组队协作副本队伍（原版 SealDevilDetail：idleader / idstage / idstep / count / disband）。
+ * 一个队伍只进行一次整队讨伐：status='waiting' 招募布阵 → 队长开战后直接落库结果并转为 'ended'。
+ */
 export const p7SealDevilGroupSqlite = sqliteTable(
   'p7_sealdevil_groups',
   {
     id: text('id').primaryKey(),
-    inviteCode: text('invite_code').notNull(),
-    hostPlayerId: text('host_player_id')
+    leaderId: text('leader_id')
       .notNull()
       .references(() => sqliteCoreSchema.players.id, { onDelete: 'cascade' }),
-    hostName: text('host_name').notNull(),
+    leaderName: text('leader_name').notNull(),
     bossId: text('boss_id').notNull(),
-    waveIndex: integer('wave_index').notNull().default(1),
-    isPublic: integer('is_public').notNull().default(1),
+    /** 原版 idstage（1..8） */
+    stage: integer('stage').notNull(),
+    /** 原版 idstep（1..3） */
+    waveIndex: integer('wave_index').notNull(),
+    /** 原版 sealdevil_campaigns.idcampaign */
+    campaignId: integer('campaign_id').notNull(),
     status: text('status').notNull().default('waiting'),
-    bossHp: integer('boss_hp').notNull(),
-    bossMaxHp: integer('boss_max_hp').notNull(),
-    totalDamage: integer('total_damage').notNull().default(0),
-    dateKey: text('date_key').notNull(),
-    invitedPlayerIdsJson: text('invited_player_ids_json').notNull().default('[]'),
-    settledAt: integer('settled_at'),
+    memberCount: integer('member_count').notNull().default(1),
+    isWin: integer('is_win'),
+    rewardsJson: text('rewards_json').notNull().default('[]'),
+    reportsJson: text('reports_json').notNull().default('[]'),
     createdAt: integer('created_at').notNull(),
+    endedAt: integer('ended_at'),
     updatedAt: integer('updated_at').notNull(),
   },
   (t) => [
-    uniqueIndex('idx_p7_seal_group_code').on(t.inviteCode),
-    index('idx_p7_seal_group_public').on(t.isPublic, t.dateKey),
-    index('idx_p7_seal_group_host').on(t.hostPlayerId),
+    index('idx_p7_seal_group_leader').on(t.leaderId, t.status),
+    index('idx_p7_seal_group_status').on(t.status, t.createdAt),
   ],
 );
 
-/** 36 封魔 · 组队房间成员（准备状态、累计伤害、结算名次、领奖记录）。 */
+/** 36 封魔 · 队伍成员（原版 SDDetailMember：pos / gen1 / gen2 / is_ready / toleave 语义）。 */
 export const p7SealDevilMemberSqlite = sqliteTable(
   'p7_sealdevil_members',
   {
@@ -113,12 +117,19 @@ export const p7SealDevilMemberSqlite = sqliteTable(
     playerId: text('player_id')
       .notNull()
       .references(() => sqliteCoreSchema.players.id, { onDelete: 'cascade' }),
-    playerName: text('player_name').notNull(),
-    isHost: integer('is_host').notNull().default(0),
+    name: text('name').notNull(),
+    /** 成员列位（0..3） */
+    pos: integer('pos').notNull().default(0),
+    level: integer('level').notNull().default(1),
+    faceId: text('face_id').notNull().default('avatar_main'),
+    isLeader: integer('is_leader').notNull().default(0),
     isReady: integer('is_ready').notNull().default(0),
-    damageTotal: integer('damage_total').notNull().default(0),
-    fightsCount: integer('fights_count').notNull().default(0),
-    rank: integer('rank'),
+    /** 主角（gen1）站位行 0..3 */
+    gen1Pos: integer('gen1_pos').notNull().default(0),
+    /** 副将（gen2）武将模板 id；未上阵为 null（协议通道按 0） */
+    gen2Id: text('gen2_id'),
+    /** 副将（gen2）站位行 0..3 */
+    gen2Pos: integer('gen2_pos').notNull().default(1),
     rewardClaimedAt: integer('reward_claimed_at'),
     joinedAt: integer('joined_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
@@ -127,6 +138,23 @@ export const p7SealDevilMemberSqlite = sqliteTable(
     uniqueIndex('idx_p7_seal_member_group_player').on(t.groupId, t.playerId),
     index('idx_p7_seal_member_player').on(t.playerId),
   ],
+);
+
+/** 36 封魔 · 组队邀请消息（原版 SCSealDevilMessage_0x221 的 HTTP 轮询载体）。 */
+export const p7SealDevilMessageSqlite = sqliteTable(
+  'p7_sealdevil_messages',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    /** 'nearby' = 附近邀请（全队可发）；'global' = 全服邀请（仅队长可发） */
+    scope: text('scope').notNull(),
+    senderId: text('sender_id').notNull(),
+    senderName: text('sender_name').notNull(),
+    groupId: text('group_id').notNull(),
+    leaderId: text('leader_id').notNull(),
+    content: text('content').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('idx_p7_seal_message_scope').on(t.scope, t.createdAt)],
 );
 
 /* -------------------------------------------------------------------------- */
@@ -182,28 +210,26 @@ export const p7SealDevilGroupPg = pgTable(
   'p7_sealdevil_groups',
   {
     id: pgText('id').primaryKey(),
-    inviteCode: pgText('invite_code').notNull(),
-    hostPlayerId: pgText('host_player_id')
+    leaderId: pgText('leader_id')
       .notNull()
       .references(() => pgCoreSchema.players.id, { onDelete: 'cascade' }),
-    hostName: pgText('host_name').notNull(),
+    leaderName: pgText('leader_name').notNull(),
     bossId: pgText('boss_id').notNull(),
-    waveIndex: pgInteger('wave_index').notNull().default(1),
-    isPublic: pgInteger('is_public').notNull().default(1),
+    stage: pgInteger('stage').notNull(),
+    waveIndex: pgInteger('wave_index').notNull(),
+    campaignId: pgInteger('campaign_id').notNull(),
     status: pgText('status').notNull().default('waiting'),
-    bossHp: int64('boss_hp').notNull(),
-    bossMaxHp: int64('boss_max_hp').notNull(),
-    totalDamage: int64('total_damage').notNull().default(0),
-    dateKey: pgText('date_key').notNull(),
-    invitedPlayerIdsJson: pgText('invited_player_ids_json').notNull().default('[]'),
-    settledAt: int64('settled_at'),
+    memberCount: pgInteger('member_count').notNull().default(1),
+    isWin: pgInteger('is_win'),
+    rewardsJson: pgText('rewards_json').notNull().default('[]'),
+    reportsJson: pgText('reports_json').notNull().default('[]'),
     createdAt: int64('created_at').notNull(),
+    endedAt: int64('ended_at'),
     updatedAt: int64('updated_at').notNull(),
   },
   (t) => [
-    pgUniqueIndex('idx_p7_seal_group_code').on(t.inviteCode),
-    pgIndex('idx_p7_seal_group_public').on(t.isPublic, t.dateKey),
-    pgIndex('idx_p7_seal_group_host').on(t.hostPlayerId),
+    pgIndex('idx_p7_seal_group_leader').on(t.leaderId, t.status),
+    pgIndex('idx_p7_seal_group_status').on(t.status, t.createdAt),
   ],
 );
 
@@ -217,12 +243,15 @@ export const p7SealDevilMemberPg = pgTable(
     playerId: pgText('player_id')
       .notNull()
       .references(() => pgCoreSchema.players.id, { onDelete: 'cascade' }),
-    playerName: pgText('player_name').notNull(),
-    isHost: pgInteger('is_host').notNull().default(0),
+    name: pgText('name').notNull(),
+    pos: pgInteger('pos').notNull().default(0),
+    level: pgInteger('level').notNull().default(1),
+    faceId: pgText('face_id').notNull().default('avatar_main'),
+    isLeader: pgInteger('is_leader').notNull().default(0),
     isReady: pgInteger('is_ready').notNull().default(0),
-    damageTotal: int64('damage_total').notNull().default(0),
-    fightsCount: pgInteger('fights_count').notNull().default(0),
-    rank: pgInteger('rank'),
+    gen1Pos: pgInteger('gen1_pos').notNull().default(0),
+    gen2Id: pgText('gen2_id'),
+    gen2Pos: pgInteger('gen2_pos').notNull().default(1),
     rewardClaimedAt: int64('reward_claimed_at'),
     joinedAt: int64('joined_at').notNull(),
     updatedAt: int64('updated_at').notNull(),
@@ -231,6 +260,21 @@ export const p7SealDevilMemberPg = pgTable(
     pgUniqueIndex('idx_p7_seal_member_group_player').on(t.groupId, t.playerId),
     pgIndex('idx_p7_seal_member_player').on(t.playerId),
   ],
+);
+
+export const p7SealDevilMessagePg = pgTable(
+  'p7_sealdevil_messages',
+  {
+    id: serial('id').primaryKey(),
+    scope: pgText('scope').notNull(),
+    senderId: pgText('sender_id').notNull(),
+    senderName: pgText('sender_name').notNull(),
+    groupId: pgText('group_id').notNull(),
+    leaderId: pgText('leader_id').notNull(),
+    content: pgText('content').notNull(),
+    createdAt: int64('created_at').notNull(),
+  },
+  (t) => [pgIndex('idx_p7_seal_message_scope').on(t.scope, t.createdAt)],
 );
 
 /* -------------------------------------------------------------------------- */
@@ -242,6 +286,7 @@ export type PlayerP7SealDevilDailyRow = typeof playerP7SealDevilDailySqlite.$inf
 export type PlayerP7TrialProgressRow = typeof playerP7TrialProgressSqlite.$inferSelect;
 export type P7SealDevilGroupRow = typeof p7SealDevilGroupSqlite.$inferSelect;
 export type P7SealDevilMemberRow = typeof p7SealDevilMemberSqlite.$inferSelect;
+export type P7SealDevilMessageRow = typeof p7SealDevilMessageSqlite.$inferSelect;
 
 export interface P7PveTowersTables {
   towerProgress: typeof playerP7TowerProgressSqlite;
@@ -249,6 +294,7 @@ export interface P7PveTowersTables {
   trialProgress: typeof playerP7TrialProgressSqlite;
   sealDevilGroups: typeof p7SealDevilGroupSqlite;
   sealDevilMembers: typeof p7SealDevilMemberSqlite;
+  sealDevilMessages: typeof p7SealDevilMessageSqlite;
 }
 
 function bindTable<T>(sqliteTableObj: T, pgTableObj: unknown, dialect: SchemaDialect): T {
@@ -263,6 +309,7 @@ export function getP7PveTowersTables(dialect: SchemaDialect = getActiveSchemaDia
     trialProgress: bindTable(playerP7TrialProgressSqlite, playerP7TrialProgressPg, dialect),
     sealDevilGroups: bindTable(p7SealDevilGroupSqlite, p7SealDevilGroupPg, dialect),
     sealDevilMembers: bindTable(p7SealDevilMemberSqlite, p7SealDevilMemberPg, dialect),
+    sealDevilMessages: bindTable(p7SealDevilMessageSqlite, p7SealDevilMessagePg, dialect),
   };
 }
 
@@ -304,41 +351,53 @@ export const P7_PVE_TOWERS_SQLITE_DDL: readonly string[] = [
   `CREATE INDEX IF NOT EXISTS idx_p7_trial_player ON player_p7_trial_progress(player_id)`,
   `CREATE TABLE IF NOT EXISTS p7_sealdevil_groups (
     id TEXT PRIMARY KEY,
-    invite_code TEXT NOT NULL,
-    host_player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
-    host_name TEXT NOT NULL,
+    leader_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    leader_name TEXT NOT NULL,
     boss_id TEXT NOT NULL,
-    wave_index INTEGER NOT NULL DEFAULT 1,
-    is_public INTEGER NOT NULL DEFAULT 1,
+    stage INTEGER NOT NULL,
+    wave_index INTEGER NOT NULL,
+    campaign_id INTEGER NOT NULL,
     status TEXT NOT NULL DEFAULT 'waiting',
-    boss_hp INTEGER NOT NULL,
-    boss_max_hp INTEGER NOT NULL,
-    total_damage INTEGER NOT NULL DEFAULT 0,
-    date_key TEXT NOT NULL,
-    invited_player_ids_json TEXT NOT NULL DEFAULT '[]',
-    settled_at INTEGER,
+    member_count INTEGER NOT NULL DEFAULT 1,
+    is_win INTEGER,
+    rewards_json TEXT NOT NULL DEFAULT '[]',
+    reports_json TEXT NOT NULL DEFAULT '[]',
     created_at INTEGER NOT NULL,
+    ended_at INTEGER,
     updated_at INTEGER NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS p7_sealdevil_members (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     group_id TEXT NOT NULL REFERENCES p7_sealdevil_groups(id) ON DELETE CASCADE,
     player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
-    player_name TEXT NOT NULL,
-    is_host INTEGER NOT NULL DEFAULT 0,
+    name TEXT NOT NULL,
+    pos INTEGER NOT NULL DEFAULT 0,
+    level INTEGER NOT NULL DEFAULT 1,
+    face_id TEXT NOT NULL DEFAULT 'avatar_main',
+    is_leader INTEGER NOT NULL DEFAULT 0,
     is_ready INTEGER NOT NULL DEFAULT 0,
-    damage_total INTEGER NOT NULL DEFAULT 0,
-    fights_count INTEGER NOT NULL DEFAULT 0,
-    rank INTEGER,
+    gen1_pos INTEGER NOT NULL DEFAULT 0,
+    gen2_id TEXT,
+    gen2_pos INTEGER NOT NULL DEFAULT 1,
     reward_claimed_at INTEGER,
     joined_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS idx_p7_seal_group_code ON p7_sealdevil_groups(invite_code)`,
-  `CREATE INDEX IF NOT EXISTS idx_p7_seal_group_public ON p7_sealdevil_groups(is_public, date_key)`,
-  `CREATE INDEX IF NOT EXISTS idx_p7_seal_group_host ON p7_sealdevil_groups(host_player_id)`,
+  `CREATE TABLE IF NOT EXISTS p7_sealdevil_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scope TEXT NOT NULL,
+    sender_id TEXT NOT NULL,
+    sender_name TEXT NOT NULL,
+    group_id TEXT NOT NULL,
+    leader_id TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_p7_seal_group_leader ON p7_sealdevil_groups(leader_id, status)`,
+  `CREATE INDEX IF NOT EXISTS idx_p7_seal_group_status ON p7_sealdevil_groups(status, created_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_p7_seal_member_group_player ON p7_sealdevil_members(group_id, player_id)`,
   `CREATE INDEX IF NOT EXISTS idx_p7_seal_member_player ON p7_sealdevil_members(player_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_p7_seal_message_scope ON p7_sealdevil_messages(scope, created_at)`,
 ];
 
 export const P7_PVE_TOWERS_PG_DDL: readonly string[] = [
@@ -375,41 +434,53 @@ export const P7_PVE_TOWERS_PG_DDL: readonly string[] = [
   `CREATE INDEX IF NOT EXISTS idx_p7_trial_player ON player_p7_trial_progress(player_id)`,
   `CREATE TABLE IF NOT EXISTS p7_sealdevil_groups (
     id TEXT PRIMARY KEY,
-    invite_code TEXT NOT NULL,
-    host_player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
-    host_name TEXT NOT NULL,
+    leader_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    leader_name TEXT NOT NULL,
     boss_id TEXT NOT NULL,
-    wave_index INTEGER NOT NULL DEFAULT 1,
-    is_public INTEGER NOT NULL DEFAULT 1,
+    stage INTEGER NOT NULL,
+    wave_index INTEGER NOT NULL,
+    campaign_id INTEGER NOT NULL,
     status TEXT NOT NULL DEFAULT 'waiting',
-    boss_hp BIGINT NOT NULL,
-    boss_max_hp BIGINT NOT NULL,
-    total_damage BIGINT NOT NULL DEFAULT 0,
-    date_key TEXT NOT NULL,
-    invited_player_ids_json TEXT NOT NULL DEFAULT '[]',
-    settled_at BIGINT,
+    member_count INTEGER NOT NULL DEFAULT 1,
+    is_win INTEGER,
+    rewards_json TEXT NOT NULL DEFAULT '[]',
+    reports_json TEXT NOT NULL DEFAULT '[]',
     created_at BIGINT NOT NULL,
+    ended_at BIGINT,
     updated_at BIGINT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS p7_sealdevil_members (
     id SERIAL PRIMARY KEY,
     group_id TEXT NOT NULL REFERENCES p7_sealdevil_groups(id) ON DELETE CASCADE,
     player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
-    player_name TEXT NOT NULL,
-    is_host INTEGER NOT NULL DEFAULT 0,
+    name TEXT NOT NULL,
+    pos INTEGER NOT NULL DEFAULT 0,
+    level INTEGER NOT NULL DEFAULT 1,
+    face_id TEXT NOT NULL DEFAULT 'avatar_main',
+    is_leader INTEGER NOT NULL DEFAULT 0,
     is_ready INTEGER NOT NULL DEFAULT 0,
-    damage_total BIGINT NOT NULL DEFAULT 0,
-    fights_count INTEGER NOT NULL DEFAULT 0,
-    rank INTEGER,
+    gen1_pos INTEGER NOT NULL DEFAULT 0,
+    gen2_id TEXT,
+    gen2_pos INTEGER NOT NULL DEFAULT 1,
     reward_claimed_at BIGINT,
     joined_at BIGINT NOT NULL,
     updated_at BIGINT NOT NULL
   )`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS idx_p7_seal_group_code ON p7_sealdevil_groups(invite_code)`,
-  `CREATE INDEX IF NOT EXISTS idx_p7_seal_group_public ON p7_sealdevil_groups(is_public, date_key)`,
-  `CREATE INDEX IF NOT EXISTS idx_p7_seal_group_host ON p7_sealdevil_groups(host_player_id)`,
+  `CREATE TABLE IF NOT EXISTS p7_sealdevil_messages (
+    id SERIAL PRIMARY KEY,
+    scope TEXT NOT NULL,
+    sender_id TEXT NOT NULL,
+    sender_name TEXT NOT NULL,
+    group_id TEXT NOT NULL,
+    leader_id TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at BIGINT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_p7_seal_group_leader ON p7_sealdevil_groups(leader_id, status)`,
+  `CREATE INDEX IF NOT EXISTS idx_p7_seal_group_status ON p7_sealdevil_groups(status, created_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_p7_seal_member_group_player ON p7_sealdevil_members(group_id, player_id)`,
   `CREATE INDEX IF NOT EXISTS idx_p7_seal_member_player ON p7_sealdevil_members(player_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_p7_seal_message_scope ON p7_sealdevil_messages(scope, created_at)`,
 ];
 
 const initializedHandles = new WeakSet<DatabaseHandle>();

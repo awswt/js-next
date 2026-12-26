@@ -9,15 +9,15 @@ import {
   PVE_TOWERS_TAB_UNLOCKS,
   P7SealDevilChallengeRequestSchema,
   P7SealDevilClaimRequestSchema,
-  P7SealDevilGroupClaimRequestSchema,
   P7SealDevilGroupCreateRequestSchema,
   P7SealDevilGroupFightRequestSchema,
   P7SealDevilGroupInviteRequestSchema,
   P7SealDevilGroupJoinRequestSchema,
+  P7SealDevilGroupKickRequestSchema,
   P7SealDevilGroupLeaveRequestSchema,
   P7SealDevilGroupReadyRequestSchema,
+  P7SealDevilGroupRewardRequestSchema,
   P7SealDevilGroupSetGenRequestSchema,
-  P7SealDevilGroupSettleRequestSchema,
   P7SealDevilInspireRequestSchema,
   P7TowerChallengeRequestSchema,
   P7TowerLotteryDrawRequestSchema,
@@ -44,12 +44,12 @@ import {
   inspireSealDevil,
   inviteSealDevilGroup,
   joinSealDevilGroup,
+  kickSealDevilGroupMember,
   leaveSealDevilGroup,
   listSealDevilGroups,
   removeTowerChestItem,
   setSealDevilGroupGen,
   setSealDevilGroupReady,
-  settleSealDevilGroup,
   sweepTower,
 } from '../services/p7-pve-towers.js';
 
@@ -167,7 +167,7 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  /* ------------------------- 36 封魔 · 多人组队房间 ------------------------- */
+  /* ------------------- 36 封魔 · 组队协作副本（原版协议语义） ------------------- */
 
   app.get('/p7/pve-towers/seal-devil/groups', { preHandler: sealDevilAuth }, async (request) => {
     await ensureP7PveTowersTables(ctx.db);
@@ -218,6 +218,19 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
+  // CSSealDevilLeaveGroupUI_0x16a 语义（队长移除队员；原版该 opcode 为退出组队界面，移除能力为服务端补充）
+  app.post('/p7/pve-towers/seal-devil/groups/:id/kick', { preHandler: sealDevilAuth }, async (request) => {
+    await ensureP7PveTowersTables(ctx.db);
+    const session = getAuth(request);
+    const params = request.params as { id: string };
+    const body = parseInput(P7SealDevilGroupKickRequestSchema, request.body ?? {});
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return kickSealDevilGroupMember(tx, repos, ctx.tables, session.playerId, params.id, body.playerId, now);
+    });
+  });
+
   app.post('/p7/pve-towers/seal-devil/groups/:id/ready', { preHandler: sealDevilAuth }, async (request) => {
     await ensureP7PveTowersTables(ctx.db);
     const session = getAuth(request);
@@ -230,6 +243,7 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
+  // CSSealDevilInvite_0x175{global_invite}：附近/全服邀请 → SCSealDevilMessage_0x221 消息流
   app.post('/p7/pve-towers/seal-devil/groups/:id/invite', { preHandler: sealDevilAuth }, async (request) => {
     await ensureP7PveTowersTables(ctx.db);
     const session = getAuth(request);
@@ -238,10 +252,11 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     const now = ctx.now();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return inviteSealDevilGroup(tx, repos, ctx.tables, session.playerId, params.id, body.invitePlayerId, now);
+      return inviteSealDevilGroup(tx, repos, ctx.tables, session.playerId, params.id, body, now);
     });
   });
 
+  // CSSealDevilSetGen_0x171{genid, pos}：成员布阵（不修改房间目标/不重置准备与进度）
   app.post('/p7/pve-towers/seal-devil/groups/:id/set-gen', { preHandler: sealDevilAuth }, async (request) => {
     await ensureP7PveTowersTables(ctx.db);
     const session = getAuth(request);
@@ -254,6 +269,7 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
+  // CSSealDevilFight_0x172：仅队长发起，整队一次讨伐；返回整队战报（SCSealDevilBattleReport_0x172）
   app.post('/p7/pve-towers/seal-devil/groups/:id/fight', { preHandler: sealDevilAuth }, async (request) => {
     await ensureP7PveTowersTables(ctx.db);
     const session = getAuth(request);
@@ -267,23 +283,12 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post('/p7/pve-towers/seal-devil/groups/:id/settle', { preHandler: sealDevilAuth }, async (request) => {
+  // CSSealDevilShowReward_0x174：结算弹窗确认后领取整队奖励（每人仅可领一次）
+  app.post('/p7/pve-towers/seal-devil/groups/:id/reward', { preHandler: sealDevilAuth }, async (request) => {
     await ensureP7PveTowersTables(ctx.db);
     const session = getAuth(request);
     const params = request.params as { id: string };
-    parseInput(P7SealDevilGroupSettleRequestSchema, request.body ?? {});
-    const now = ctx.now();
-    return ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return settleSealDevilGroup(tx, repos, ctx.tables, session.playerId, params.id, now);
-    });
-  });
-
-  app.post('/p7/pve-towers/seal-devil/groups/:id/claim', { preHandler: sealDevilAuth }, async (request) => {
-    await ensureP7PveTowersTables(ctx.db);
-    const session = getAuth(request);
-    const params = request.params as { id: string };
-    parseInput(P7SealDevilGroupClaimRequestSchema, request.body ?? {});
+    parseInput(P7SealDevilGroupRewardRequestSchema, request.body ?? {});
     const now = ctx.now();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);

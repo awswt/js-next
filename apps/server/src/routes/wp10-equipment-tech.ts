@@ -15,9 +15,12 @@ import {
   Wp10ArtifactInheritRequestSchema,
   Wp10ArtifactMaterialExchangeRequestSchema,
   Wp10BatchForgeEquipmentRequestSchema,
-  Wp10EnchantDigRequestSchema,
+  Wp10BuySilverPickRequestSchema,
+  Wp10EnchantDigGoldManyRequestSchema,
+  Wp10EnchantDigGoldRequestSchema,
+  Wp10EnchantDigSliverRequestSchema,
+  Wp10EnchantDragonProtectRequestSchema,
   Wp10EnchantEquipmentRequestSchema,
-  Wp10EnchantHarvestRequestSchema,
   Wp10EquipEquipmentRequestSchema,
   Wp10ForgeEquipmentRequestSchema,
   Wp10ForgeExchangeRequestSchema,
@@ -52,8 +55,12 @@ import {
   clearTechQueueCd,
   disassembleAmulet,
   disassembleGem,
-  digEnchant,
+  buySilverPick,
+  digEnchantGold,
+  digEnchantGoldMany,
+  digEnchantSliver,
   downgradeArtifact,
+  enchantDragonProtect,
   enchantEquipment,
   equipAmulet,
   equipArtifact,
@@ -72,7 +79,6 @@ import {
   getTechBranches,
   getTechNode,
   inheritArtifact,
-  harvestEnchant,
   loadWp10Catalog,
   loadWp10Tables,
   openAmuletSlot,
@@ -209,27 +215,54 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     );
   });
 
-  // R3-B · 08 装备附魔：消耗铜钱提升 enhanceLevel（受 require_enchant 炼化门槛限制）
+  // R3-B · 08 装备附魔（对照原版 CSEquipmentEnchant_0x450 / EquipmentReinforceUI.cs L2177-2294）：
+  // 仅武器/盔甲可附魔；铜钱取 enchant_prices[enhanceLevel+1].weapon|armor，强化石取 .enchant；
+  // enchant_level < 玩家等级；up=1 档同时把装备主模板升到 equipment_mains.next_id。
   app.post('/equipment/:id/enchant', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
     parseInput(Wp10EnchantEquipmentRequestSchema, request.body ?? {});
     return mutate(request, ({ repos, tables, playerId, now }) => enchantEquipment(repos, tables, playerId, id, now));
   });
 
-  /* --------------------------- 08 挖矿与采灵 ------------------------------ */
+  /* --------------------- 08 采石（对照原版 EnchantUI.cs） ------------------- */
 
-  // R3-B · 08 挖矿：按档位支付铜钱/元宝，累计次数并结算里程碑奖励
-  app.post('/enchant/dig', { preHandler: auth }, async (request) => {
-    const body = parseInput(Wp10EnchantDigRequestSchema, request.body ?? {});
-    return mutate(request, ({ repos, tables, playerId, now }) => digEnchant(repos, tables, playerId, body, now));
+  // 银镐采集（CSEnchantDigSliver_0x339）：消耗 1 次 sliver_pick，仅在 enchant_times 时段窗口内；每日 05:00 重置
+  app.post('/enchant/dig-sliver', { preHandler: auth }, async (request) => {
+    parseInput(Wp10EnchantDigSliverRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now, nextRandom }) =>
+      digEnchantSliver(repos, tables, playerId, now, nextRandom),
+    );
   });
 
-  // R3-B · 08 采灵：仅配置表 enchant_times 窗口内可采，seeded 随机产出强化石/元宝
-  app.post('/enchant/harvest', { preHandler: auth }, async (request) => {
-    parseInput(Wp10EnchantHarvestRequestSchema, request.body ?? {});
+  // 金镐单抽（CSEnchantDigGoldNew_0x33C）：消耗 1 次 gold_pick_times（受 VIP goldenchantharvest_times 上限约束），
+  // 元宝花费 = Σ enchant_harvest_golds[goldPickTimes+1]，命中龙脉且已有翻倍层数时进入保护待确认状态（CSEnchantDragonProtect_0x33B）
+  app.post('/enchant/dig-gold', { preHandler: auth }, async (request) => {
+    parseInput(Wp10EnchantDigGoldRequestSchema, request.body ?? {});
     return mutate(request, ({ repos, tables, playerId, now, nextRandom }) =>
-      harvestEnchant(repos, tables, playerId, now, nextRandom),
+      digEnchantGold(repos, tables, playerId, now, nextRandom),
     );
+  });
+
+  // 金镐连抽（CSEnchantDigGoldMany_0x33A）：times ∈ [1,150]，一次性扣除 Σ enchant_harvest_golds 元宝，按顺序逐次结算
+  app.post('/enchant/dig-gold-many', { preHandler: auth }, async (request) => {
+    const body = parseInput(Wp10EnchantDigGoldManyRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now, nextRandom }) =>
+      digEnchantGoldMany(repos, tables, playerId, body, now, nextRandom),
+    );
+  });
+
+  // 龙脉保护确认（CSEnchantDragonProtect_0x33B）：protect=true 保留翻倍层数并领取 id=2 行数量强化石；false 放弃翻倍领取 id=4 行数量
+  app.post('/enchant/dragon-protect', { preHandler: auth }, async (request) => {
+    const body = parseInput(Wp10EnchantDragonProtectRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) =>
+      enchantDragonProtect(repos, tables, playerId, body, now),
+    );
+  });
+
+  // 购买银镐（cs_buysilver → SCBuySilver_0x177）：元宝花费取 enchant_silver_purchase.gold_cost，每日购买次数受 VIP buy_silver 上限约束
+  app.post('/enchant/buy-silver-pick', { preHandler: auth }, async (request) => {
+    parseInput(Wp10BuySilverPickRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) => buySilverPick(repos, tables, playerId, now));
   });
 
   /* ---------------------------------- 护符 --------------------------------- */
@@ -251,13 +284,11 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     return mutate(request, ({ repos, tables, playerId, now }) => forgeAmulet(repos, tables, playerId, id, now));
   });
 
-  // R3-B · 11 护符特技替换（swap）：消耗锻造工具 + 铜钱，确定性重随特技
+  // 原版护符互换（CSAmuletSwap）：把护符改配到目标武将（heroId）；若目标武将已佩戴其他护符则两者互换（对方护符移到本护符原佩戴武将），不消耗材料
   app.post('/amulets/:id/swap', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
-    parseInput(Wp10AmuletSwapRequestSchema, request.body ?? {});
-    return mutate(request, ({ repos, tables, playerId, now, nextRandom }) =>
-      swapAmulet(repos, tables, playerId, id, now, nextRandom),
-    );
+    const body = parseInput(Wp10AmuletSwapRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, playerId, now }) => swapAmulet(repos, playerId, id, body, now));
   });
 
   app.post('/amulets/:id/disassemble', { preHandler: auth }, async (request) => {

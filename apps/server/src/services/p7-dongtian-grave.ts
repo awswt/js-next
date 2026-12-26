@@ -2,7 +2,9 @@
  * Wave R3-B：31 地宫（皇陵探宝）+ 32 洞天福地 权威服务。
  *
  * 红线：
- * - 全部数值来自 data/tables/seed/p7-dongtian-grave.json（敌人、波次、奖励、掉落概率、派遣时长、研究费用与加成、每日次数、解锁门槛）；
+ * - 基础元数据/解锁门槛/每日次数来自原版导出 data/tables/seed/p7-dongtian-grave.json；
+ * - 玩法数值（每冢敌人/奖励/掉落/宝箱、每洞天派遣时长与产出、研究流派费用与加成）来自
+ *   data/tables/seed/p7-grave-play.json（按 id 与导出 seed 合并校验）；
  * - 地宫战斗复用 @js/shared 的确定性九宫格引擎 simulateBattle 与玩家真实阵容（loadPlayerBattleContext）；
  * - 奖励全部走 R1 发奖服务 applyRewards（实例类奖励 instance:<kind> 由该服务落库 wp10 实例）；
  * - 每日次数、进度、派遣、研究均在事务内由权威服务端持久化。
@@ -156,6 +158,109 @@ type GraveConfig = z.infer<typeof GraveConfigSchema>;
 type ResearchSchoolConfig = z.infer<typeof ResearchSchoolSchema>;
 
 /* -------------------------------------------------------------------------- */
+/* 0.1 原版导出 seed（p7-dongtian-grave.json，新结构）与玩法扩展表                  */
+/*     p7-grave-play.json（按 id 提供敌人/奖励/掉落/派遣时长与产出等玩法数值）        */
+/* -------------------------------------------------------------------------- */
+
+const PLAY_CONFIG_FILE = 'p7-grave-play.json';
+
+const SeedDongtianSchema = z
+  .object({
+    id: z.string().min(1),
+    origId: z.number().int().min(0),
+    name: z.string().min(1),
+    difficulty: z.string().optional(),
+    visibleLevel: z.number().int().min(0).optional(),
+    unlockLevel: z.number().int().min(0),
+    campaignId: z.number().int().min(0).optional(),
+    dimension: z.number().int().min(0).optional(),
+    drops: z.array(z.union([z.string(), z.number()])).default([]),
+    categories: z.array(z.unknown()).optional(),
+  })
+  .passthrough();
+
+const SeedGraveSchema = z
+  .object({
+    id: z.string().min(1),
+    origId: z.number().int().min(0),
+    name: z.string().min(1),
+    campaignId: z.number().int().min(0).optional(),
+    nextId: z.string().nullable().optional(),
+    minLevel: z.number().int().positive(),
+    maxLevel: z.number().int().positive().optional(),
+    soldierBase: z.number().int().min(0).optional(),
+    icon: z.string().optional(),
+    dropKey: z.string().optional(),
+    rareDropKey: z.string().optional(),
+    troopCount: z.number().int().positive().optional(),
+    bossTroopId: z.number().int().optional(),
+  })
+  .passthrough();
+
+const SeedConfigSchema = z
+  .object({
+    version: z.number().optional(),
+    rules: z
+      .object({
+        graveBaseDailyTimes: PositiveInt,
+        graveChestsPerRound: PositiveInt,
+        gravePocketMax: PositiveInt,
+        graveEventOrigIds: z.array(z.number().int()).default([]),
+        graveEventOpen: z.boolean().default(false),
+        maxRounds: PositiveInt,
+        dongtianLossCooldownSec: NonNegInt,
+        enemyProjection: z.record(z.string(), z.unknown()).optional(),
+        research: z
+          .object({
+            maxCount: PositiveInt,
+            durationSecByCount: z.array(PositiveInt).min(1),
+          })
+          .passthrough(),
+        disenchantRewards: z.record(z.string(), z.unknown()).optional(),
+      })
+      .passthrough(),
+    researchStyles: z
+      .array(
+        z
+          .object({
+            id: z.number().int(),
+            name: z.string().min(1),
+            strengthMod: z.number(),
+            leadershipMod: z.number(),
+            powerMod: z.number(),
+          })
+          .passthrough(),
+      )
+      .optional(),
+    treasureRewards: z.record(z.string(), z.unknown()).optional(),
+    dongtians: z.array(SeedDongtianSchema).min(14),
+    graves: z.array(SeedGraveSchema).min(23),
+  })
+  .passthrough();
+
+const PlayDongtianSchema = z.object({
+  dispatchDurationSec: PositiveInt,
+  dispatchRewards: z.array(RewardLikeSchema).default([]),
+});
+
+const PlayGraveSchema = z.object({
+  recommendedPower: NonNegInt.optional(),
+  enemies: z.array(GraveEnemySchema).min(1),
+  firstClearRewards: z.array(RewardLikeSchema).default([]),
+  clearRewards: z.array(RewardLikeSchema).default([]),
+  dropTable: z.array(GraveDropSchema).default([]),
+  chestRewards: z.array(RewardLikeSchema).default([]),
+});
+
+const PlayOverlaySchema = z.object({
+  version: z.number().optional(),
+  rules: RulesSchema,
+  research: z.object({ schools: z.array(ResearchSchoolSchema).min(1) }),
+  dongtians: z.record(z.string(), PlayDongtianSchema),
+  graves: z.record(z.string(), PlayGraveSchema),
+});
+
+/* -------------------------------------------------------------------------- */
 /* 1. 配置加载与校验                                                            */
 /* -------------------------------------------------------------------------- */
 
@@ -200,9 +305,9 @@ function validateConfigRefs(config: DongtianGraveConfig, tables: LoadedTables): 
   }
 }
 
-async function readAndParseConfig(tables: LoadedTables): Promise<DongtianGraveConfig> {
-  const primaryPath = path.join(tables.dir, DG_CONFIG_FILE);
-  const fallbackPath = path.resolve(SERVER_ROOT, DEFAULT_TABLES_DIR, DG_CONFIG_FILE);
+async function readSeedFile(tablesDir: string, filename: string, label: string): Promise<unknown> {
+  const primaryPath = path.join(tablesDir, filename);
+  const fallbackPath = path.resolve(SERVER_ROOT, DEFAULT_TABLES_DIR, filename);
   let raw: string;
   try {
     raw = await readFile(primaryPath, 'utf8');
@@ -210,22 +315,95 @@ async function readAndParseConfig(tables: LoadedTables): Promise<DongtianGraveCo
     try {
       raw = await readFile(fallbackPath, 'utf8');
     } catch (error) {
-      throw new TableLoadError(`无法读取配置表 ${DG_CONFIG_FILE}`, { cause: error });
+      throw new TableLoadError(`无法读取配置表 ${label}`, { cause: error });
     }
   }
-  let json: unknown;
   try {
-    json = JSON.parse(raw);
+    return JSON.parse(raw) as unknown;
   } catch (error) {
-    throw new TableLoadError(`配置表 ${DG_CONFIG_FILE} JSON 解析失败`, { cause: error });
+    throw new TableLoadError(`配置表 ${label} JSON 解析失败`, { cause: error });
   }
-  const parsed = DongtianGraveConfigSchema.safeParse(json);
+}
+
+function formatZodIssues(error: z.ZodError): string {
+  return error.issues
+    .slice(0, 8)
+    .map((i) => `${i.path.join('.') || '<root>'}: ${i.message}`)
+    .join('; ');
+}
+
+async function readAndParseConfig(tables: LoadedTables): Promise<DongtianGraveConfig> {
+  const seedJson = await readSeedFile(tables.dir, DG_CONFIG_FILE, DG_CONFIG_FILE);
+  const parsedSeed = SeedConfigSchema.safeParse(seedJson);
+  if (!parsedSeed.success) {
+    throw new TableLoadError(
+      `配置表 ${DG_CONFIG_FILE} 校验失败: ${formatZodIssues(parsedSeed.error)}`,
+    );
+  }
+  const seed = parsedSeed.data;
+
+  const playJson = await readSeedFile(tables.dir, PLAY_CONFIG_FILE, PLAY_CONFIG_FILE);
+  const parsedPlay = PlayOverlaySchema.safeParse(playJson);
+  if (!parsedPlay.success) {
+    throw new TableLoadError(
+      `配置表 ${PLAY_CONFIG_FILE} 校验失败: ${formatZodIssues(parsedPlay.error)}`,
+    );
+  }
+  const play = parsedPlay.data;
+
+  // 基础元数据/解锁/每日次数来自原版导出 seed；玩法扩展（敌人/奖励/掉落/派遣/研究）来自玩法表。
+  const dongtians = seed.dongtians.map((dt) => {
+    const ext = play.dongtians[dt.id];
+    if (!ext) {
+      throw new TableLoadError(`${PLAY_CONFIG_FILE}: 缺少洞天 ${dt.id} 的派遣配置`);
+    }
+    return {
+      ...dt,
+      dispatchDurationSec: ext.dispatchDurationSec,
+      dispatchRewards: ext.dispatchRewards,
+    };
+  });
+  const graves = seed.graves.map((grave) => {
+    const ext = play.graves[grave.id];
+    if (!ext) {
+      throw new TableLoadError(`${PLAY_CONFIG_FILE}: 缺少皇陵 ${grave.id} 的地宫配置`);
+    }
+    return {
+      id: grave.id,
+      origId: grave.origId,
+      name: grave.name,
+      campaignId: grave.campaignId,
+      nextId: grave.nextId ?? null,
+      minLevel: grave.minLevel,
+      maxLevel: grave.maxLevel,
+      soldierBase: grave.soldierBase,
+      icon: grave.icon,
+      recommendedPower: ext.recommendedPower ?? 0,
+      staminaCost: 0,
+      enemies: ext.enemies,
+      firstClearRewards: ext.firstClearRewards,
+      clearRewards: ext.clearRewards,
+      dropTable: ext.dropTable,
+      chestRewards: ext.chestRewards,
+    };
+  });
+
+  const merged = {
+    version: seed.version,
+    rules: {
+      ...play.rules,
+      // 原版 seed 的每日地宫挑战次数为权威值。
+      graveDailyLimit: seed.rules.graveBaseDailyTimes,
+    },
+    research: play.research,
+    dongtians,
+    graves,
+  };
+  const parsed = DongtianGraveConfigSchema.safeParse(merged);
   if (!parsed.success) {
-    const issues = parsed.error.issues
-      .slice(0, 8)
-      .map((i) => `${i.path.join('.') || '<root>'}: ${i.message}`)
-      .join('; ');
-    throw new TableLoadError(`配置表 ${DG_CONFIG_FILE} 校验失败: ${issues}`);
+    throw new TableLoadError(
+      `配置表 ${DG_CONFIG_FILE}+${PLAY_CONFIG_FILE} 合并校验失败: ${formatZodIssues(parsed.error)}`,
+    );
   }
   validateConfigRefs(parsed.data, tables);
   return deepFreeze(parsed.data);

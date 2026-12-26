@@ -2,13 +2,13 @@ import {
   P7PveTowersStateResponseSchema,
   P7SealDevilChallengeResponseSchema,
   P7SealDevilClaimResponseSchema,
-  P7SealDevilGroupClaimResponseSchema,
   P7SealDevilGroupFightResponseSchema,
   P7SealDevilGroupInviteResponseSchema,
+  P7SealDevilGroupKickResponseSchema,
   P7SealDevilGroupLeaveResponseSchema,
   P7SealDevilGroupListResponseSchema,
   P7SealDevilGroupResponseSchema,
-  P7SealDevilGroupSettleResponseSchema,
+  P7SealDevilGroupRewardResponseSchema,
   P7SealDevilInspireResponseSchema,
   P7TowerChallengeResponseSchema,
   P7TowerLotteryDrawResponseSchema,
@@ -18,16 +18,16 @@ import {
   type P7PveTowersStateResponse,
   type P7SealDevilChallengeResponse,
   type P7SealDevilClaimResponse,
-  type P7SealDevilGroupClaimResponse,
   type P7SealDevilGroupCreateRequest,
   type P7SealDevilGroupFightResponse,
   type P7SealDevilGroupInviteResponse,
   type P7SealDevilGroupJoinRequest,
+  type P7SealDevilGroupKickResponse,
   type P7SealDevilGroupLeaveResponse,
   type P7SealDevilGroupListResponse,
   type P7SealDevilGroupResponse,
+  type P7SealDevilGroupRewardResponse,
   type P7SealDevilGroupSetGenRequest,
-  type P7SealDevilGroupSettleResponse,
   type P7SealDevilInspireResponse,
   type P7TowerChallengeResponse,
   type P7TowerLotteryDrawResponse,
@@ -110,7 +110,7 @@ export const p7PveTowersApi = {
       schema: P7TrialChallengeResponseSchema,
     }),
 
-  /* ------------------------- R3-B 36 封魔组队协作 ------------------------- */
+  /* ---------------- R3-B 36 封魔组队协作（原版协议语义） ---------------- */
 
   listSealDevilGroups: (): Promise<P7SealDevilGroupListResponse> =>
     apiRequest(SEAL_GROUP_BASE, {
@@ -150,10 +150,17 @@ export const p7PveTowersApi = {
       schema: P7SealDevilGroupResponseSchema,
     }),
 
-  inviteSealDevilGroup: (groupId: string, invitePlayerId?: string): Promise<P7SealDevilGroupInviteResponse> =>
+  kickSealDevilGroupMember: (groupId: string, playerId: string): Promise<P7SealDevilGroupKickResponse> =>
+    apiRequest(sealGroupPath(groupId, 'kick'), {
+      method: 'POST',
+      body: { playerId },
+      schema: P7SealDevilGroupKickResponseSchema,
+    }),
+
+  inviteSealDevilGroup: (groupId: string, globalInvite: boolean): Promise<P7SealDevilGroupInviteResponse> =>
     apiRequest(sealGroupPath(groupId, 'invite'), {
       method: 'POST',
-      body: invitePlayerId ? { invitePlayerId } : {},
+      body: { globalInvite },
       schema: P7SealDevilGroupInviteResponseSchema,
     }),
 
@@ -171,17 +178,11 @@ export const p7PveTowersApi = {
       schema: P7SealDevilGroupFightResponseSchema,
     }),
 
-  settleSealDevilGroup: (groupId: string): Promise<P7SealDevilGroupSettleResponse> =>
-    apiRequest(sealGroupPath(groupId, 'settle'), {
+  /** CSSealDevilShowReward_0x174：确认领取整队奖励（每人一次） */
+  claimSealDevilGroupReward: (groupId: string): Promise<P7SealDevilGroupRewardResponse> =>
+    apiRequest(sealGroupPath(groupId, 'reward'), {
       method: 'POST',
       body: {},
-      schema: P7SealDevilGroupSettleResponseSchema,
-    }),
-
-  claimSealDevilGroup: (groupId: string): Promise<P7SealDevilGroupClaimResponse> =>
-    apiRequest(sealGroupPath(groupId, 'claim'), {
-      method: 'POST',
-      body: {},
-      schema: P7SealDevilGroupClaimResponseSchema,
+      schema: P7SealDevilGroupRewardResponseSchema,
     }),
 };

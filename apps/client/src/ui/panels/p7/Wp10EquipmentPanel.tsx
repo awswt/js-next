@@ -625,8 +625,8 @@ function Wp10EquipmentPanelBody() {
                 挖矿：灵石镐扣铜钱 / 金龙镐扣元宝，累计次数命中里程碑发强化石；采灵仅在 00:00-00:15、12:00-12:15、19:00-19:15（UTC+8）时段开放。
               </span>
               <span className={`text-[11px] ${NUM} text-[#cfe0f6]`}>
-                灵石镐 {state.enchant.digCount} 次 · 金龙镐 {state.enchant.goldDigCount} 次 · 采灵{' '}
-                {state.enchant.harvestCount} 次
+                灵石镐 {state.enchant.sliverPick} 次 · 金龙镐 {state.enchant.goldPickTimes} 次 · 采灵{' '}
+                {state.enchant.digCount} 次
               </span>
               <button
                 type="button"

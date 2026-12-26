@@ -26,10 +26,17 @@ import {
   getArtifactForgeQuote,
   getArtifactMaterialExchangeQuote,
   getArtifactMaxForgeLevel,
-  getEnchantDigQuote,
+  applyEnchantPhaseDig,
   getEnchantEquipmentQuote,
-  getEnchantHarvestGold,
+  getEnchantHarvestGoldCost,
+  getEnchantSilverPurchase,
+  getEnchantStoneItemId,
   getEnchantTimeWindow,
+  getEnchantVipLimit,
+  getUtc8DayKey,
+  isEnchantableEquipmentType,
+  listEnchantDigChances,
+  resolveEnchantDigChance,
   getEquipmentEnchantStatBonus,
   getEquipmentForgeMaterialCost,
   getEquipmentForgeQuote,
@@ -50,8 +57,6 @@ import {
   getTechQueueBuyQuote,
   listTechBranches,
   resolveActiveWp10RuneSet,
-  resolveEnchantDigAward,
-  resolveEnchantHarvest,
   resolveEquipmentForgeAttempt,
   resolveEquipmentSpecialities,
   rollEquipmentSpeciality,
@@ -76,16 +81,23 @@ describe('WP10 配置表提取与 Zod 契约', () => {
     expect(seed.meta.missingTables).not.toContain('amulet_forge_tool');
     expect(seed.meta.missingTables).toEqual([]);
     expect(tables.forge_material_costs).toHaveLength(5);
-    expect(tables.amulet_forge_tool).toHaveLength(4);
+    expect(tables.amulet_forge_tool).toHaveLength(3);
     expect(tables.gem_synthesis_recipes).toHaveLength(4);
     expect(tables.gem_train_materials).toHaveLength(9);
     expect(tables.rune_materials).toHaveLength(3);
     expect(tables.rune_slot_rules).toHaveLength(1);
     expect(tables.artifact_material_exchange).toHaveLength(1);
     expect(tables.artifact_forge_levels).toHaveLength(6);
-    expect(tables.enchant_dig_costs).toHaveLength(2);
-    expect(tables.enchant_treasure_items).toHaveLength(1);
-    expect(tables.enchant_harvest_chances.every((row) => (row.weight ?? 0) > 0)).toBe(true);
+    expect(tables.enchant_vip_limits).toHaveLength(11);
+    expect(tables.enchant_silver_purchase).toEqual([{ id: 1, gold_cost: 5, consume_tip: 38 }]);
+    expect(tables.enchant_stone_item).toEqual([{ id: 1, source_currency: 'enchant_stone', material_id: 'item_mat_enhance_stone' }]);
+    expect(tables.enchant_harvest_chances.every((row) => !('weight' in row))).toBe(true);
+    expect(tables.enchant_prices.filter((row) => row.up === 1).length).toBeGreaterThan(0);
+    expect(tables.enchant_prices.every((row) => row.enchant === undefined || row.enchant > 0)).toBe(true);
+    expect(tables.enchant_prices.filter((row) => row.up === 1).every((row) => (row.enchant ?? 0) > 0)).toBe(true);
+    // 原版 enchant_price 行 1..10 无 enchant/up 字段（proto 缺省为 0）：1..10 级加仅消耗铜钱，up=1 的升阶档才消耗强化石
+    expect(tables.enchant_prices.find((r) => r.level === 1)?.enchant).toBeUndefined();
+    expect(tables.enchant_prices.find((r) => r.level === 11)?.enchant).toBe(50);
     expect(tables.equipment_sets).toHaveLength(4);
     expect(tables.equipment_specialitys).toHaveLength(160);
     expect(tables.amulet_templates).toHaveLength(32);
@@ -147,7 +159,8 @@ describe('R3-B 养成闭环公式（材料消耗 / 08 附魔与挖矿采灵 / 12
     expect(getEquipmentForgeMaterialCost(tables, 3)).toBeNull();
 
     expect(getAmuletForgeToolCost(tables, 'forge')).toMatchObject({ materialId: 'amulet', count: 2, copper: 0 });
-    expect(getAmuletForgeToolCost(tables, 'swap')).toMatchObject({ materialId: 'amulet', count: 3, copper: 3000 });
+    // 原版互换（CSAmuletSwap）不消耗 forge_tool 与道具：本作不设 swap 工具行
+    expect(getAmuletForgeToolCost(tables, 'swap')).toBeNull();
     expect(getAmuletForgeToolCost(tables, 'slot_open')?.count).toBe(1);
 
     expect(getGemSynthesisRecipe(tables, 2)).toEqual({ quality: 2, materialId: 'gem_essence', count: 5, copper: 1000 });
@@ -199,71 +212,104 @@ describe('R3-B 养成闭环公式（材料消耗 / 08 附魔与挖矿采灵 / 12
     }
   });
 
-  it('08 附魔报价：按品质档位封顶、按 require_enchant 设门槛、武器攻 / 盔甲防', () => {
-    const q1 = getEnchantEquipmentQuote(tables, { quality: 1, equipmentType: 1, currentEnhanceLevel: 0 });
-    expect(q1).toMatchObject({ targetLevel: 1, requiresEnchant: 0, copperCost: 600, stat: 'ATK', statGain: 6 });
-    const armor = getEnchantEquipmentQuote(tables, { quality: 2, equipmentType: 2, currentEnhanceLevel: 5 });
-    expect(armor).toMatchObject({ targetLevel: 6, stat: 'DEF' });
-    expect(armor?.copperCost).toBe(tables.enchant_prices.find((r) => r.level === 6)?.armor);
-    // 品质 2 升到 10 级需要 require_enchant: 1
-    expect(getEnchantEquipmentQuote(tables, { quality: 2, equipmentType: 1, currentEnhanceLevel: 9 })?.requiresEnchant).toBe(1);
-    // 品质 3：每 10 级一档，20 级档 require_enchant 2（19 级尚不满足）
-    expect(getEnchantEquipmentQuote(tables, { quality: 3, equipmentType: 1, currentEnhanceLevel: 19 })?.requiresEnchant).toBe(2);
-    expect(getEnchantEquipmentQuote(tables, { quality: 3, equipmentType: 1, currentEnhanceLevel: 19 })?.targetLevel).toBe(20);
-    // 不可附魔类型与满级
-    expect(getEnchantEquipmentQuote(tables, { quality: 1, equipmentType: 3, currentEnhanceLevel: 0 })).toBeNull();
-    expect(getEnchantEquipmentQuote(tables, { quality: 1, equipmentType: 1, currentEnhanceLevel: 99 })).toBeNull();
-    expect(getEquipmentEnchantStatBonus(tables, { equipmentType: 1, enhanceLevel: 3 })).toEqual({ stat: 'ATK', value: 36 });
-    expect(getEquipmentEnchantStatBonus(tables, { equipmentType: 2, enhanceLevel: 3 })).toEqual({ stat: 'DEF', value: 24 });
+  it('08 附魔报价（对照原版 EquipmentReinforceUI）：仅武器/盔甲、价格取 enchant_prices[level+1] 的 weapon/armor 与 enchant，up=1 升阶主模板', () => {
+    const price1 = tables.enchant_prices.find((r) => r.level === 1)!;
+    const q1 = getEnchantEquipmentQuote(tables, { equipmentType: 1, currentEnhanceLevel: 0 });
+    expect(q1).toMatchObject({
+      targetLevel: 1,
+      copperCost: price1.weapon,
+      stoneCost: 0,
+      stat: 'ATK',
+      statGain: price1.weapon_value,
+    });
+    const armor = getEnchantEquipmentQuote(tables, { equipmentType: 2, currentEnhanceLevel: 5 });
+    const price6 = tables.enchant_prices.find((r) => r.level === 6)!;
+    expect(armor).toMatchObject({ targetLevel: 6, copperCost: price6.armor, stoneCost: price6.enchant ?? 0, stat: 'DEF', statGain: price6.armor_value });
+    // 非武器/盔甲类型不可附魔；价格表覆盖到 level 100，当前 100 级时无下一档价格行为 null
+    expect(getEnchantEquipmentQuote(tables, { equipmentType: 3, currentEnhanceLevel: 0 })).toBeNull();
+    const maxEnchantLevel = Math.max(...tables.enchant_prices.map((r) => r.level));
+    expect(maxEnchantLevel).toBe(110);
+    expect(getEnchantEquipmentQuote(tables, { equipmentType: 1, currentEnhanceLevel: maxEnchantLevel - 1 })?.targetLevel).toBe(maxEnchantLevel);
+    expect(getEnchantEquipmentQuote(tables, { equipmentType: 1, currentEnhanceLevel: maxEnchantLevel })).toBeNull();
+    expect(isEnchantableEquipmentType(tables, 1)).toBe(true);
+    expect(isEnchantableEquipmentType(tables, 2)).toBe(true);
+    expect(isEnchantableEquipmentType(tables, 3)).toBe(false);
+    // up=1 的行：升阶到 equipment_mains.next_id；消耗 enchant 个强化石（对照 EquipmentReinforceUI L2135/L2264-2284）
+    const upRow = tables.enchant_prices.find((row) => row.up === 1)!;
+    const main = tables.equipment_mains.find((m) => m.id === 1 && m.idequipment_type === 1 && m.next_id != null && tables.equipment_mains.some((n) => n.id === m.next_id))!;
+    const qUp = getEnchantEquipmentQuote(tables, { equipmentType: 1, currentEnhanceLevel: upRow.level - 1, templateId: main.id });
+    expect(qUp?.targetLevel).toBe(upRow.level);
+    expect(qUp?.raisesMainTo).toBe(main.next_id);
+    expect(qUp?.stoneCost).toBe(upRow.enchant);
+    expect(qUp?.copperCost).toBe(upRow.weapon);
+    expect(getEquipmentEnchantStatBonus(tables, { equipmentType: 1, enhanceLevel: 3 })).toEqual({ stat: 'ATK', value: tables.enchant_prices.find((r) => r.level === 3)!.weapon_value });
+    expect(getEquipmentEnchantStatBonus(tables, { equipmentType: 2, enhanceLevel: 3 })).toEqual({ stat: 'DEF', value: tables.enchant_prices.find((r) => r.level === 3)!.armor_value });
     expect(getEquipmentEnchantStatBonus(tables, { equipmentType: 1, enhanceLevel: 0 })).toBeNull();
     expect(getEquipmentEnchantStatBonus(tables, { equipmentType: 3, enhanceLevel: 3 })).toBeNull();
   });
 
-  it('08 挖矿报价、里程碑奖励映射与采灵加权抽取', () => {
-    expect(getEnchantDigQuote(tables, 'sliver')).toEqual({ mode: 'sliver', copper: 200, gold: 0 });
-    expect(getEnchantDigQuote(tables, 'gold')).toEqual({ mode: 'gold', copper: 0, gold: 70 });
-    expect(resolveEnchantDigAward(tables, { mode: 'sliver', nextCount: 20 })).toEqual({
-      copper: 0,
-      items: [{ itemId: 'item_mat_enhance_stone', count: 40 }],
-    });
-    expect(resolveEnchantDigAward(tables, { mode: 'sliver', nextCount: 21 })).toEqual({ copper: 0, items: [] });
-    expect(resolveEnchantDigAward(tables, { mode: 'gold', nextCount: 2 })).toEqual({
-      copper: 0,
-      items: [{ itemId: 'item_mat_enhance_stone', count: 120 }],
-    });
-    // 采灵窗口：00:00-00:15 = 0..899 秒；12:00-12:15 = 43200..44099；19:00-19:15 = 68400..69299
-    expect(getUtc8SecondsOfDay(Date.UTC(2026, 0, 1, 16, 0, 0))).toBe(0); // UTC 16:00 = UTC+8 00:00
+  it('08 采石（对照原版 EnchantUI / vip_templates / sc_player_refresh_fiveclock）：VIP 次数上限、银镐价格、金镐递增花费与时段窗口', () => {
+    expect(getEnchantVipLimit(tables, 0)).toEqual({ level: 0, goldenHarvestTimes: 1, buySilverLimit: 0 });
+    expect(getEnchantVipLimit(tables, 5)).toEqual({ level: 5, goldenHarvestTimes: 10, buySilverLimit: 20 });
+    expect(getEnchantVipLimit(tables, 10)).toEqual({ level: 10, goldenHarvestTimes: 100, buySilverLimit: 30 });
+    expect(getEnchantVipLimit(tables, 99).goldenHarvestTimes).toBe(100);
+    expect(getEnchantSilverPurchase(tables)).toEqual({ goldCost: 5, consumeTip: 38 });
+    expect(getEnchantStoneItemId(tables)).toBe('item_mat_enhance_stone');
+    // GetGoldCost：Σ enchant_harvest_golds[goldPickTimes+1 .. +times]
+    const golds = new Map(tables.enchant_harvest_golds.map((r) => [r.time, r.gold ?? 0]));
+    const expected = golds.get(1)! + golds.get(2)! + golds.get(3)!;
+    expect(getEnchantHarvestGoldCost(tables, 0, 3)).toEqual({ cost: expected, rows: [golds.get(1)!, golds.get(2)!, golds.get(3)!] });
+    expect(getEnchantHarvestGoldCost(tables, 0, 0)).toBeNull();
+    const maxTime = Math.max(...golds.keys());
+    expect(getEnchantHarvestGoldCost(tables, maxTime, 1)).toBeNull();
+    // 时段窗口：[start_time ?? 0, end_time)：00:00-00:15 / 12:00-12:15 / 19:00-19:15
+    expect(getUtc8SecondsOfDay(Date.UTC(2026, 0, 1, 16, 0, 0))).toBe(0);
     expect(getEnchantTimeWindow(tables, 100)?.idenchant_time).toBe(1);
+    expect(getEnchantTimeWindow(tables, 0)?.idenchant_time).toBe(1);
+    expect(getEnchantTimeWindow(tables, 899)?.idenchant_time).toBe(1);
     expect(getEnchantTimeWindow(tables, 900)).toBeNull();
-    expect(getEnchantTimeWindow(tables, 43300)?.idenchant_time).toBe(2);
-    expect(getEnchantTimeWindow(tables, 68500)?.idenchant_time).toBe(3);
-    expect(getEnchantHarvestGold(tables, 1)).toBe(10);
-    expect(getEnchantHarvestGold(tables, 2)).toBe(15);
-    expect(getEnchantHarvestGold(tables, 999)).toBe(tables.enchant_harvest_golds.at(-1)?.gold);
-    // 用确定的 roll 序列：先选档（0..1），再命中概率
-    const sequence = (values: number[]) => {
-      let i = 0;
-      return () => values[i++] ?? 0;
-    };
-    // roll=0 选中第一条（少量石头 weight 30），sliver 概率 roll=0 命中 → num 3 颗强化石
-    const stones = resolveEnchantHarvest(tables, { harvestCount: 1, roll: sequence([0, 0]) });
-    expect(stones).toMatchObject({ chanceId: 2, stoneCount: 3, gold: 0 });
-    // 龙脉（累积权重 30+20+12+8+5=75，总权重 100）：roll=0.72 → 落在 70..75；gold_chance 30：roll=0.1 → 命中 → 元宝×2
-    const dragon = resolveEnchantHarvest(tables, { harvestCount: 3, roll: sequence([0.72, 0.1]) });
-    expect(dragon).toMatchObject({ chanceId: 10, isDouble: true });
-    expect(dragon.gold).toBe(getEnchantHarvestGold(tables, 3) * 2);
-    // 失败档（id 12，权重区间 75..95）：roll=0.8 → 失败，无产出
-    const fail = resolveEnchantHarvest(tables, { harvestCount: 1, roll: sequence([0.8]) });
-    expect(fail).toMatchObject({ chanceId: 12, stoneCount: 0, gold: 0 });
-    // 一颗石头（id 14，权重区间 95..100）：roll=0.99 → 命中 num 1
-    expect(resolveEnchantHarvest(tables, { harvestCount: 1, roll: sequence([0.99, 0]) })).toMatchObject({
-      chanceId: 14,
-      stoneCount: 1,
-    });
-    // buffed 概率：少量石头 buffed 30，roll=0.25 命中（未 buff 18 时不命中）
-    expect(resolveEnchantHarvest(tables, { harvestCount: 1, isBuffed: true, roll: sequence([0, 0.25]) }).stoneCount).toBe(3);
-    expect(resolveEnchantHarvest(tables, { harvestCount: 1, isBuffed: true, roll: sequence([0, 0.19]) }).stoneCount).toBe(3);
-    expect(resolveEnchantHarvest(tables, { harvestCount: 1, roll: sequence([0, 0.25]) }).stoneCount).toBe(0);
+    expect(getEnchantTimeWindow(tables, 43199)).toBeNull();
+    expect(getEnchantTimeWindow(tables, 43200)?.idenchant_time).toBe(2);
+    expect(getEnchantTimeWindow(tables, 44099)?.idenchant_time).toBe(2);
+    expect(getEnchantTimeWindow(tables, 44100)).toBeNull();
+    expect(getEnchantTimeWindow(tables, 68400)?.idenchant_time).toBe(3);
+    expect(getEnchantTimeWindow(tables, 69300)).toBeNull();
+    // 每日 05:00（UTC+8）重置业务日：UTC 20:59 仍属前一日；UTC 21:00 进入次日
+    expect(getUtc8DayKey(Date.UTC(2026, 0, 1, 20, 59, 0))).toBe('2026-01-01');
+    expect(getUtc8DayKey(Date.UTC(2026, 0, 1, 21, 0, 0))).toBe('2026-01-02');
+    expect(getUtc8DayKey(Date.UTC(2026, 0, 1, 16, 5, 0))).toBe('2026-01-01');
+  });
+
+  it('08 采石概率：使用原表 sliver/gold/buffed 概率字段归一化，龙脉(isdouble)/失败/石头档位语义与 phaseDig 结算', () => {
+    const sliverPool = listEnchantDigChances(tables, 'sliver', false);
+    expect(sliverPool.every((entry) => entry.weight > 0)).toBe(true);
+    expect(sliverPool.find((entry) => entry.chanceId === 2)).toMatchObject({ num: 3, isDouble: false });
+    const total = sliverPool.reduce((sum, entry) => sum + entry.weight, 0);
+    // roll=0 → 第一档（少量石头 num=3）
+    expect(resolveEnchantDigChance(tables, { mode: 'sliver', buffed: false, roll: 0 })).toMatchObject({ chanceId: 2, num: 3 });
+    // buffed 池：少量石头 buffed 30 / 一些石头 25 / 大量石头 15 / 龙脉 30 / 一颗石头 30 = 130
+    const buffedPool = listEnchantDigChances(tables, 'sliver', true);
+    expect(buffedPool.reduce((sum, entry) => sum + entry.weight, 0)).toBe(130);
+    // gold 池：海量石头(8) gold_chance 70 + 龙脉(10) gold_chance 30 = 100；buffed 池 100+30=130
+    const goldPool = listEnchantDigChances(tables, 'gold', false);
+    expect(goldPool.map((entry) => entry.chanceId).sort((a, b) => a - b)).toEqual([8, 10]);
+    expect(goldPool.reduce((sum, entry) => sum + entry.weight, 0)).toBe(100);
+    const goldPoolBuffed = listEnchantDigChances(tables, 'gold', true);
+    expect(goldPoolBuffed.reduce((sum, entry) => sum + entry.weight, 0)).toBe(130);
+    // 失败档（id 12，无任何概率字段）仅在正权重和 < 100 时补足剩余权重；sliver 池总和 100 时权重为 0
+    expect(sliverPool.some((entry) => entry.chanceId === 12)).toBe(false);
+    // phaseDig：石头 num × 2^enchant_double 并清零龙脉；龙脉 +1；失败清零；keepDouble 保留龙脉
+    expect(applyEnchantPhaseDig({ isDouble: false, num: 5, enchantDouble: 2 })).toEqual({ stoneGain: 20, nextDouble: 0, isFail: false });
+    expect(applyEnchantPhaseDig({ isDouble: false, num: 3, enchantDouble: 3, keepDouble: true })).toEqual({ stoneGain: 24, nextDouble: 3, isFail: false });
+    expect(applyEnchantPhaseDig({ isDouble: true, num: 0, enchantDouble: 2 })).toEqual({ stoneGain: 0, nextDouble: 3, isFail: false });
+    expect(applyEnchantPhaseDig({ isDouble: false, num: 5, enchantDouble: 2, keepDouble: false })).toEqual({ stoneGain: 20, nextDouble: 0, isFail: false });
+    // 失败档（num<=0 且非龙脉）：无产出、清空龙脉层数
+    expect(applyEnchantPhaseDig({ isDouble: false, num: 0, enchantDouble: 2 })).toEqual({ stoneGain: 0, nextDouble: 0, isFail: true });
+    expect(applyEnchantPhaseDig({ isDouble: false, num: 0, enchantDouble: 2, keepDouble: true })).toEqual({ stoneGain: 0, nextDouble: 2, isFail: true });
+    // 龙脉保护档位：id 2（num 3，保留）与 id 4（num 5，放弃）
+    expect(tables.enchant_harvest_chances.find((row) => row.id === 2)?.num).toBe(3);
+    expect(tables.enchant_harvest_chances.find((row) => row.id === 4)?.num).toBe(5);
+    expect(total).toBe(100);
   });
 });
 

@@ -198,14 +198,24 @@ const wp10ActionLogSqlite = sqliteTable(
   ],
 );
 
-/** 08 附魔与挖矿采灵：玩家累计挖矿次数与采灵次数。 */
+/**
+ * 08 采石（原版 EnchantUI）：角色字段 gold_pick_times / enchant_pick(sliver_pick) / buy_silverpick /
+ * enchant_double（龙脉层数）/ enchant_no_dragon / enchant_dragon_protect 的持久化，以及每日 05:00（UTC+8）业务日 key。
+ * dig_count / gold_dig_count 为累计统计（不驱动奖励）。
+ */
 const wp10EnchantStateSqlite = sqliteTable('p9_wp10_player_enchant_state', {
   playerId: text('player_id')
     .primaryKey()
     .references(() => sqlitePlayers.id, { onDelete: 'cascade' }),
+  dayKey: text('day_key').notNull().default(''),
+  goldPickTimes: integer('gold_pick_times').notNull().default(0),
+  sliverPick: integer('sliver_pick').notNull().default(0),
+  buySilverPick: integer('buy_silver_pick').notNull().default(0),
+  enchantDouble: integer('enchant_double').notNull().default(0),
+  noDragon: integer('no_dragon').notNull().default(0),
+  dragonProtectPending: integer('dragon_protect_pending').notNull().default(0),
   digCount: integer('dig_count').notNull().default(0),
   goldDigCount: integer('gold_dig_count').notNull().default(0),
-  harvestCount: integer('harvest_count').notNull().default(0),
   updatedAt: integer('updated_at').notNull(),
 });
 
@@ -409,9 +419,15 @@ const wp10EnchantStatePg = pgTable('p9_wp10_player_enchant_state', {
   playerId: pgText('player_id')
     .primaryKey()
     .references(() => pgPlayers.id, { onDelete: 'cascade' }),
+  dayKey: pgText('day_key').notNull().default(''),
+  goldPickTimes: pgInt64('gold_pick_times').notNull().default(0),
+  sliverPick: pgInt64('sliver_pick').notNull().default(0),
+  buySilverPick: pgInt64('buy_silver_pick').notNull().default(0),
+  enchantDouble: pgInt64('enchant_double').notNull().default(0),
+  noDragon: pgInt64('no_dragon').notNull().default(0),
+  dragonProtectPending: pgInt64('dragon_protect_pending').notNull().default(0),
   digCount: pgInt64('dig_count').notNull().default(0),
   goldDigCount: pgInt64('gold_dig_count').notNull().default(0),
-  harvestCount: pgInt64('harvest_count').notNull().default(0),
   updatedAt: pgInt64('updated_at').notNull(),
 });
 
@@ -579,9 +595,15 @@ const SQLITE_DDL: readonly string[] = [
   `CREATE INDEX IF NOT EXISTS idx_p9_wp10_action_log_player ON p9_wp10_action_log(player_id, created_at)`,
   `CREATE TABLE IF NOT EXISTS p9_wp10_player_enchant_state (
     player_id TEXT PRIMARY KEY NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    day_key TEXT NOT NULL DEFAULT '',
+    gold_pick_times INTEGER NOT NULL DEFAULT 0,
+    sliver_pick INTEGER NOT NULL DEFAULT 0,
+    buy_silver_pick INTEGER NOT NULL DEFAULT 0,
+    enchant_double INTEGER NOT NULL DEFAULT 0,
+    no_dragon INTEGER NOT NULL DEFAULT 0,
+    dragon_protect_pending INTEGER NOT NULL DEFAULT 0,
     dig_count INTEGER NOT NULL DEFAULT 0,
     gold_dig_count INTEGER NOT NULL DEFAULT 0,
-    harvest_count INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS p9_wp10_player_rune_slots (
@@ -706,9 +728,15 @@ const PG_DDL: readonly string[] = [
   `CREATE INDEX IF NOT EXISTS idx_p9_wp10_action_log_player ON p9_wp10_action_log(player_id, created_at)`,
   `CREATE TABLE IF NOT EXISTS p9_wp10_player_enchant_state (
     player_id TEXT PRIMARY KEY NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    day_key TEXT NOT NULL DEFAULT '',
+    gold_pick_times BIGINT NOT NULL DEFAULT 0,
+    sliver_pick BIGINT NOT NULL DEFAULT 0,
+    buy_silver_pick BIGINT NOT NULL DEFAULT 0,
+    enchant_double BIGINT NOT NULL DEFAULT 0,
+    no_dragon BIGINT NOT NULL DEFAULT 0,
+    dragon_protect_pending BIGINT NOT NULL DEFAULT 0,
     dig_count BIGINT NOT NULL DEFAULT 0,
     gold_dig_count BIGINT NOT NULL DEFAULT 0,
-    harvest_count BIGINT NOT NULL DEFAULT 0,
     updated_at BIGINT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS p9_wp10_player_rune_slots (
@@ -1080,24 +1108,49 @@ export function createWp10Repositories(exec: DbExecutor) {
     },
     upsert: async (
       playerId: string,
-      patch: Partial<Pick<Wp10EnchantStateRow, 'digCount' | 'goldDigCount' | 'harvestCount'>>,
+      patch: Partial<
+        Pick<
+          Wp10EnchantStateRow,
+          | 'dayKey'
+          | 'goldPickTimes'
+          | 'sliverPick'
+          | 'buySilverPick'
+          | 'enchantDouble'
+          | 'noDragon'
+          | 'dragonProtectPending'
+          | 'digCount'
+          | 'goldDigCount'
+        >
+      >,
       now: number,
     ): Promise<void> => {
       const { wp10EnchantState } = tables();
       const existing = await enchantStateRepo.findByPlayer(playerId);
       if (existing) {
         const update: Partial<Wp10EnchantStateRow> = { updatedAt: now };
+        if (patch.dayKey !== undefined) update.dayKey = patch.dayKey;
+        if (patch.goldPickTimes !== undefined) update.goldPickTimes = patch.goldPickTimes;
+        if (patch.sliverPick !== undefined) update.sliverPick = patch.sliverPick;
+        if (patch.buySilverPick !== undefined) update.buySilverPick = patch.buySilverPick;
+        if (patch.enchantDouble !== undefined) update.enchantDouble = patch.enchantDouble;
+        if (patch.noDragon !== undefined) update.noDragon = patch.noDragon;
+        if (patch.dragonProtectPending !== undefined) update.dragonProtectPending = patch.dragonProtectPending;
         if (patch.digCount !== undefined) update.digCount = patch.digCount;
         if (patch.goldDigCount !== undefined) update.goldDigCount = patch.goldDigCount;
-        if (patch.harvestCount !== undefined) update.harvestCount = patch.harvestCount;
         await exec.update(wp10EnchantState).set(update).where(eq(wp10EnchantState.playerId, playerId));
         return;
       }
       await exec.insert(wp10EnchantState).values({
         playerId,
+        dayKey: patch.dayKey ?? '',
+        goldPickTimes: patch.goldPickTimes ?? 0,
+        sliverPick: patch.sliverPick ?? 0,
+        buySilverPick: patch.buySilverPick ?? 0,
+        enchantDouble: patch.enchantDouble ?? 0,
+        noDragon: patch.noDragon ?? 0,
+        dragonProtectPending: patch.dragonProtectPending ?? 0,
         digCount: patch.digCount ?? 0,
         goldDigCount: patch.goldDigCount ?? 0,
-        harvestCount: patch.harvestCount ?? 0,
         updatedAt: now,
       });
     },

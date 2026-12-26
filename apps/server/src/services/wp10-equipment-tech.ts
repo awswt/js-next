@@ -58,7 +58,13 @@ import {
   getGemSynthesisRecipe,
   getGemTrainMaterial,
   getGemTrainQuote,
-  getEnchantDigQuote,
+  getEnchantHarvestGoldCost,
+  getEnchantSilverPurchase,
+  getEnchantVipLimit,
+  getUtc8DayKey,
+  resolveEnchantDigChance,
+  applyEnchantPhaseDig,
+  WP10_ENCHANT_PROTECT_CHANCE_ID,
   getEnchantEquipmentQuote,
   getEnchantStoneItemId,
   getEnchantTimeWindow,
@@ -77,8 +83,6 @@ import {
   normalizeWp10Percentage,
   resolveActiveGemSuit,
   resolveActiveWp10RuneSet,
-  resolveEnchantDigAward,
-  resolveEnchantHarvest,
   resolveEquipmentForgeAttempt,
   resolveEquipmentSpecialities,
   rollEquipmentSpeciality,
@@ -99,6 +103,7 @@ import type { Repositories } from '../db/repositories.js';
 import type {
   Wp10AmuletRow,
   Wp10ArtifactRow,
+  Wp10EnchantStateRow,
   Wp10EquipmentRow,
   Wp10GemRow,
   Wp10RuneRow,
@@ -233,6 +238,9 @@ export async function loadWp10Catalog(tablesDir: string): Promise<Wp10CatalogRes
       harvestGolds: t.enchant_harvest_golds,
       prices: t.enchant_prices,
       times: t.enchant_times,
+      vipLimits: t.enchant_vip_limits,
+      silverPurchase: t.enchant_silver_purchase,
+      stoneItemId: getEnchantStoneItemId(t),
     },
     materials: {
       forgeCosts: t.forge_material_costs,
@@ -244,8 +252,6 @@ export async function loadWp10Catalog(tablesDir: string): Promise<Wp10CatalogRes
       runeSlotRules: t.rune_slot_rules,
       artifactExchange: t.artifact_material_exchange,
       artifactForgeLevels: t.artifact_forge_levels,
-      digCosts: t.enchant_dig_costs,
-      treasureItems: t.enchant_treasure_items,
     },
   };
 }
@@ -950,6 +956,8 @@ export async function buildWp10PlayerState(
     repos.wp10.runeSlots.listByPlayer(playerId),
     repos.inventory.listByPlayer(playerId),
   ]);
+  const playerRow = await repos.players.findById(playerId);
+  const enchantStateForView = await ensureEnchantDayState(repos, tables, playerId, now);
   const techLevels: Record<string, number> = {};
   for (const row of techNodes) {
     if (row.level > 0) techLevels[String(row.nodeId)] = row.level;
@@ -983,11 +991,7 @@ export async function buildWp10PlayerState(
     gems: gems.map((row) => toGemView(tables, row)),
     runes: runes.map(toRuneView),
     materials: summarizeInventory(inventoryRows),
-    enchant: {
-      digCount: enchantStateRow?.digCount ?? 0,
-      goldDigCount: enchantStateRow?.goldDigCount ?? 0,
-      harvestCount: enchantStateRow?.harvestCount ?? 0,
-    },
+    enchant: buildEnchantView(tables, enchantStateForView, inventoryRows, playerRow?.vipLevel ?? 0, now),
     runeSlots: runeSlotRows,
     techNodes: techLevels,
     techQueue: techSettled.queue,
@@ -1308,42 +1312,36 @@ export async function forgeAmulet(
 }
 
 /**
- * 11 护符特技替换（swap）：消耗护符锻造工具 + 铜钱，在同模板的可选特技池中确定性重随一个特技
- * （优先排除当前特技，池内仅 1 个时保留原特技）。
+ * 11 护符互换（对照原版 CSAmuletSwap_0x4D1{idamulet, idgeneral, slot, swap} → SCAmuletSwap）：
+ * 把护符移到目标武将；若目标武将已佩戴其他护符，则两者换位（源武将原本佩戴时接收对方护符，否则对方卸下）。
  */
 export async function swapAmulet(
   repos: Repositories,
-  tables: Wp10Tables,
   playerId: string,
   amuletId: string,
+  input: { heroId: string },
   now: number,
-  nextRandom: () => number,
 ): Promise<Wp10ActionOutcome> {
   const row = await requireAmulet(repos, playerId, amuletId);
-  const tool = getAmuletForgeToolCost(tables, 'swap');
-  if (!tool) throw appError('NOT_FOUND', '护符特技替换配置缺失');
-  const allSpecials = tables.amulet_specials
-    .filter((entry) => entry.idamulet_template === row.templateId)
-    .map((entry) => entry.id)
-    .sort((a, b) => a - b);
-  if (allSpecials.length === 0) throw appError('CONFLICT', '该护符没有可替换的特技');
-  const candidates = allSpecials.length > 1 ? allSpecials.filter((id) => id !== row.specialId) : allSpecials;
-  await consumeMaterial(repos, playerId, tool.materialId, tool.count, now);
-  await chargePlayer(repos, playerId, { copper: tool.copper }, now);
-  const idx = Math.min(candidates.length - 1, Math.max(0, Math.floor(nextRandom() * candidates.length)));
-  const specialId = candidates[idx] ?? allSpecials[0]!;
-  await repos.wp10.amulets.update(playerId, row.id, { specialId, updatedAt: now });
+  await requireOwnedHero(repos, playerId, input.heroId);
+  if (row.equippedHeroId === input.heroId) {
+    throw appError('CONFLICT', '护符已佩戴在该武将身上', { amuletId, heroId: input.heroId });
+  }
+  const others = await repos.wp10.amulets.listByPlayer(playerId);
+  const targetAmulet = others.find((entry) => entry.equippedHeroId === input.heroId && entry.id !== row.id) ?? null;
+  let swappedAmuletId: string | null = null;
+  if (targetAmulet) {
+    swappedAmuletId = targetAmulet.id;
+    const sourceHeroId = row.equippedHeroId;
+    await repos.wp10.amulets.update(playerId, targetAmulet.id, {
+      equippedHeroId: sourceHeroId ?? null,
+      updatedAt: now,
+    });
+  }
+  await repos.wp10.amulets.update(playerId, row.id, { equippedHeroId: input.heroId, updatedAt: now });
   return {
-    message: '护符特技替换完成',
-    result: {
-      kind: 'amulet-swap',
-      amuletId: row.id,
-      previousSpecialId: row.specialId,
-      specialId,
-      copperCost: tool.copper,
-      materialId: tool.materialId,
-      materialCount: tool.count,
-    },
+    message: swappedAmuletId ? '护符已互换' : '护符已更换佩戴武将',
+    result: { kind: 'amulet-swap', amuletId: row.id, heroId: input.heroId, swappedAmuletId },
   };
 }
 
@@ -1611,7 +1609,11 @@ export async function exchangeArtifactMaterial(
 ): Promise<Wp10ActionOutcome> {
   const quote = getArtifactMaterialExchangeQuote(tables);
   if (!quote) throw appError('NOT_FOUND', '法宝材料兑换配置缺失');
-  const batches = Math.max(1, Math.floor(input.count ?? 1));
+  const count = input.count ?? 1;
+  if (!Number.isInteger(count) || count < 1 || count > 99) {
+    throw appError('VALIDATION_ERROR', '兑换批次必须为 1..99 的整数', { count: input.count });
+  }
+  const batches = count;
   const totalCopper = quote.copper * batches;
   const totalQuantity = quote.quantity * batches;
   await chargePlayer(repos, playerId, { copper: totalCopper }, now);
@@ -1949,7 +1951,11 @@ export async function exchangeRune(
   if (!template) throw appError('NOT_FOUND', '符石类型不存在', { runeType: input.runeType });
   const material = getRuneMaterialCost(tables, 'exchange');
   if (!material) throw appError('NOT_FOUND', '符石兑换配置缺失');
-  const batches = Math.max(1, Math.min(20, Math.floor(input.count ?? 1)));
+  const count = input.count ?? 1;
+  if (!Number.isInteger(count) || count < 1 || count > 20) {
+    throw appError('VALIDATION_ERROR', '符石兑换次数必须为 1..20 的整数', { count: input.count });
+  }
+  const batches = count;
   await consumeMaterial(repos, playerId, material.materialId, material.count * batches, now);
   await chargePlayer(repos, playerId, { copper: material.copper * batches }, now);
   const runeIds: string[] = [];
@@ -2082,9 +2088,130 @@ export async function rapidUpRune(
 /* 08 装备附魔与挖矿采灵（M0-A）                                              */
 /* -------------------------------------------------------------------------- */
 
+/* ------------------------------ 08 附魔与采石 ------------------------------ */
+
+async function readPlayerVipLevel(repos: Repositories, playerId: string): Promise<number> {
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在', { playerId });
+  return player.vipLevel;
+}
+
+async function readPlayerLevel(repos: Repositories, playerId: string): Promise<number> {
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在', { playerId });
+  return player.level;
+}
+
+function requireEnchantWindow(tables: Wp10Tables, now: number) {
+  const secondsOfDay = getUtc8SecondsOfDay(now);
+  const window = getEnchantTimeWindow(tables, secondsOfDay);
+  if (!window) throw appError('CONFLICT', '当前不在采石时段内', { secondsOfDay });
+  return window;
+}
+
 /**
- * 08 装备附魔：武器/盔甲消耗铜钱提升 enhanceLevel（上限按 equipment_enchants 品质档位），
- * 升入需要 `require_enchant` 炼化门槛的档位时要求装备玄铁炼化等级满足。
+ * 每日 05:00（UTC+8）重置（对照原版 RootUI.cs sc_player_refresh_fiveclock_0x24 L2010–2160）：
+ * gold_pick_times 清零、sliver_pick +1（每日赠送 1 把银镐）、待处理的龙脉保护清空；
+ * buy_silverpick（终身购买计数）、enchant_stone、enchant_double / enchant_no_dragon 不清。
+ * 首次访问视为新的一天（初始 1 把银镐）。
+ */
+async function ensureEnchantDayState(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  now: number,
+): Promise<Wp10EnchantStateRow> {
+  const today = getUtc8DayKey(now);
+  const existing = await repos.wp10.enchantState.findByPlayer(playerId);
+  if (existing && existing.dayKey === today) return existing;
+  const patch = {
+    dayKey: today,
+    goldPickTimes: 0,
+    sliverPick: (existing?.sliverPick ?? 0) + 1,
+    dragonProtectPending: 0,
+  };
+  await repos.wp10.enchantState.upsert(playerId, patch, now);
+  const fresh = await repos.wp10.enchantState.findByPlayer(playerId);
+  if (!fresh) throw appError('INTERNAL_ERROR', '采石状态写入失败');
+  return fresh;
+}
+
+function buildEnchantView(
+  tables: Wp10Tables,
+  state: Wp10EnchantStateRow,
+  inventoryRows: Array<{ itemId: string; quantity: number }>,
+  vipLevel: number,
+  now: number,
+): Wp10PlayerState['enchant'] {
+  const limit = getEnchantVipLimit(tables, vipLevel);
+  const window = getEnchantTimeWindow(tables, getUtc8SecondsOfDay(now));
+  const stoneItemId = getEnchantStoneItemId(tables);
+  const stoneCount = stoneItemId
+    ? inventoryRows.filter((row) => row.itemId === stoneItemId).reduce((sum, row) => sum + row.quantity, 0)
+    : 0;
+  return {
+    dayKey: state.dayKey,
+    goldPickTimes: state.goldPickTimes,
+    goldenHarvestTimes: limit.goldenHarvestTimes,
+    sliverPick: state.sliverPick,
+    buySilverPick: state.buySilverPick,
+    buySilverLimit: limit.buySilverLimit,
+    enchantDouble: state.enchantDouble,
+    noDragon: state.noDragon,
+    dragonProtectPending: state.dragonProtectPending === 1,
+    stoneCount,
+    vipLevel,
+    inWindow: window !== null,
+    windowId: window ? window.idenchant_time : undefined,
+    digCount: state.digCount,
+    goldDigCount: state.goldDigCount,
+  };
+}
+
+/** 原版 phaseDig 结算：石头档位发放 num × 2^enchant_double 强化石（默认清零龙脉）；龙脉档位层数 +1；失败清零。 */
+async function settleEnchantDig(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  chance: { chanceId: number; isDouble: boolean; num: number },
+  state: Wp10EnchantStateRow,
+  now: number,
+  options: { keepDouble?: boolean } = {},
+): Promise<{ stoneGain: number; stoneItemId: string | null; nextDouble: number; noDragon: number; isFail: boolean }> {
+  const result = applyEnchantPhaseDig({
+    isDouble: chance.isDouble,
+    num: chance.num,
+    enchantDouble: state.enchantDouble,
+    keepDouble: options.keepDouble === true,
+  });
+  if (result.stoneGain > 0) {
+    const stoneItemId = getEnchantStoneItemId(tables);
+    if (!stoneItemId) throw appError('INTERNAL_ERROR', '强化石映射配置缺失（enchant_stone_item）');
+    await grantMaterial(repos, playerId, stoneItemId, result.stoneGain, now);
+  }
+  const stoneItemId = getEnchantStoneItemId(tables);
+  return {
+    stoneGain: result.stoneGain,
+    stoneItemId: result.stoneGain > 0 ? stoneItemId : null,
+    nextDouble: result.nextDouble,
+    noDragon: chance.isDouble ? 0 : state.noDragon + 1,
+    isFail: result.isFail,
+  };
+}
+
+function describeDigResult(kindLabel: string, stoneGain: number, stoneNames: string | null, nextDouble: number, isFail: boolean): string {
+  if (stoneGain > 0) return `${kindLabel}获得强化石 ×${stoneGain}`;
+  if (isFail) return `${kindLabel}一无所获，龙脉层数清零`;
+  return `${kindLabel}触发龙脉，龙脉层数提升至 ${nextDouble} 层`;
+}
+
+/**
+ * 08 装备附魔（对照原版 EquipmentReinforceUI.cs L2177–2205 / L2251–2294，协议 CSEquipmentEnchant_0x450 → SCEquipmentEnchant_0x450）：
+ * - 仅武器/盔甲可附魔（equipment_types.enchantable）；
+ * - 下一级价格取 enchant_prices[level = enhanceLevel + 1]：铜钱 weapon/armor，强化石 enchant（原版角色货币 enchant_stone → 背包强化石）；
+ * - 硬上限：equipment.enchant_level < 玩家等级（Global.character_.level）；
+ * - up === 1 时装备升阶转生到 equipment_mains.next_id（主模板升阶）；
+ * - 不再使用 equipment_enchants.require_enchant 门槛（原版无引用）。
  */
 export async function enchantEquipment(
   repos: Repositories,
@@ -2095,29 +2222,51 @@ export async function enchantEquipment(
 ): Promise<Wp10ActionOutcome> {
   const row = await repos.wp10.equipment.findById(playerId, equipmentId);
   if (!row) throw appError('NOT_FOUND', '装备不存在', { equipmentId });
+  if (!isEnchantableEquipmentType(tables, row.equipmentType)) {
+    throw appError('CONFLICT', '该类型装备不可附魔', { equipmentId, equipmentType: row.equipmentType });
+  }
+  const templateId = Number(row.templateId);
   const quote = getEnchantEquipmentQuote(tables, {
-    quality: row.quality,
     equipmentType: row.equipmentType,
     currentEnhanceLevel: row.enhanceLevel,
+    templateId: Number.isFinite(templateId) ? templateId : undefined,
   });
   if (!quote) {
-    throw appError(
-      'CONFLICT',
-      isEnchantableEquipmentType(tables, row.equipmentType) ? '装备已达附魔上限' : '该类型装备不可附魔',
-      { equipmentId, equipmentType: row.equipmentType },
-    );
+    throw appError('CONFLICT', '装备已达附魔上限', { equipmentId, enhanceLevel: row.enhanceLevel });
   }
-  if (row.forgeLevel < quote.requiresEnchant) {
-    throw appError('PREREQUISITE_NOT_MET', `附魔至 +${quote.targetLevel} 需要玄铁炼化等级达到 ${quote.requiresEnchant}`, {
-      requiresEnchant: quote.requiresEnchant,
-      forgeLevel: row.forgeLevel,
+  const playerLevel = await readPlayerLevel(repos, playerId);
+  if (row.enhanceLevel >= playerLevel) {
+    throw appError('CONFLICT', '附魔等级不能超过玩家等级', {
+      enhanceLevel: row.enhanceLevel,
+      playerLevel,
       targetLevel: quote.targetLevel,
     });
   }
+  if (quote.stoneCost > 0) {
+    const stoneItemId = getEnchantStoneItemId(tables);
+    if (!stoneItemId) throw appError('INTERNAL_ERROR', '强化石映射配置缺失（enchant_stone_item）');
+    await consumeMaterial(repos, playerId, stoneItemId, quote.stoneCost, now);
+  }
   await chargePlayer(repos, playerId, { copper: quote.copperCost }, now);
-  await repos.wp10.equipment.update(playerId, row.id, { enhanceLevel: quote.targetLevel, updatedAt: now });
+  const patch: Partial<Pick<Wp10EquipmentRow, 'enhanceLevel' | 'templateId' | 'name' | 'updatedAt'>> = {
+    enhanceLevel: quote.targetLevel,
+    updatedAt: now,
+  };
+  let raisedMainTemplateId: number | null = null;
+  if (quote.raisesMainTo !== null) {
+    const main = tables.equipment_mains.find((entry) => entry.id === quote.raisesMainTo);
+    if (main) {
+      raisedMainTemplateId = quote.raisesMainTo;
+      patch.templateId = String(quote.raisesMainTo);
+      const nextMainName = typeof main.name_fix === 'string' && main.name_fix.length > 0
+        ? main.name_fix
+        : (typeof main.name === 'string' && main.name.length > 0 ? main.name : '');
+      patch.name = nextMainName.length > 0 ? nextMainName : row.name;
+    }
+  }
+  await repos.wp10.equipment.update(playerId, row.id, patch);
   return {
-    message: `装备附魔成功：+${quote.targetLevel}`,
+    message: raisedMainTemplateId !== null ? `装备附魔成功并升阶：+${quote.targetLevel}` : `装备附魔成功：+${quote.targetLevel}`,
     result: {
       kind: 'equipment-enchant',
       equipmentId: row.id,
@@ -2125,84 +2274,323 @@ export async function enchantEquipment(
       stat: quote.stat,
       statGain: quote.statGain,
       copperCost: quote.copperCost,
+      stoneCost: quote.stoneCost,
+      raisedMainTemplateId,
     },
   };
 }
 
-/** 08 挖矿：按档位支付铜钱或元宝，累计挖掘次数并在命中 enchant_dig_awards 里程碑时发放奖励。 */
-export async function digEnchant(
-  repos: Repositories,
-  tables: Wp10Tables,
-  playerId: string,
-  input: { mode: 'sliver' | 'gold' },
-  now: number,
-): Promise<Wp10ActionOutcome> {
-  const quote = getEnchantDigQuote(tables, input.mode);
-  if (!quote) throw appError('NOT_FOUND', '挖矿档位配置缺失', { mode: input.mode });
-  const state = await repos.wp10.enchantState.findByPlayer(playerId);
-  const nextCount = (input.mode === 'gold' ? (state?.goldDigCount ?? 0) : (state?.digCount ?? 0)) + 1;
-  await chargePlayer(repos, playerId, { copper: quote.copper, gold: quote.gold }, now);
-  const award = resolveEnchantDigAward(tables, { mode: input.mode, nextCount });
-  await repos.wp10.enchantState.upsert(
-    playerId,
-    input.mode === 'gold' ? { goldDigCount: nextCount } : { digCount: nextCount },
-    now,
-  );
-  if (award.copper > 0) await grantPlayer(repos, playerId, { copper: award.copper }, now);
-  for (const item of award.items) await grantMaterial(repos, playerId, item.itemId, item.count, now);
-  return {
-    message: award.copper > 0 || award.items.length > 0 ? '挖矿命中里程碑奖励' : '挖矿完成',
-    result: {
-      kind: 'enchant-dig',
-      mode: input.mode,
-      count: nextCount,
-      copperCost: quote.copper,
-      goldCost: quote.gold,
-      awardCopper: award.copper,
-      items: award.items,
-    },
-  };
-}
-
-/** 08 采灵：仅 UTC+8 的 enchant_times 窗口内可进行；按表权重 seeded 抽取强化石 / 元宝 / 龙脉双倍 / 失败。 */
-export async function harvestEnchant(
+/**
+ * 08 采石·银镐单抽（原版 EnchantUI.cs ToDig(sliver) → cs_enchant_dig_sliver_0x339 → SCEnchantDigSliver_0x339）：
+ * 窗口外拒绝；消耗 1 把银镐（sliver_pick）；按 enchant_harvest_chances 的 sliver_chance 权重抽取并结算。
+ */
+export async function digEnchantSliver(
   repos: Repositories,
   tables: Wp10Tables,
   playerId: string,
   now: number,
   nextRandom: () => number,
 ): Promise<Wp10ActionOutcome> {
-  const secondsOfDay = getUtc8SecondsOfDay(now);
-  const window = getEnchantTimeWindow(tables, secondsOfDay);
-  if (!window) throw appError('CONFLICT', '当前不在采灵时段内', { secondsOfDay });
-  const state = await repos.wp10.enchantState.findByPlayer(playerId);
-  const nextCount = (state?.harvestCount ?? 0) + 1;
-  // enchant_times 行主键列名为 idenchant_time（id=2 对应 UTC+8 12:00-12:15 强化时段）
-  const isBuffed = window.idenchant_time === 2;
-  const outcome = resolveEnchantHarvest(tables, { harvestCount: nextCount, isBuffed, roll: nextRandom });
-  const stoneItemId = getEnchantStoneItemId(tables);
-  await repos.wp10.enchantState.upsert(playerId, { harvestCount: nextCount }, now);
-  if (outcome.stoneCount > 0 && stoneItemId) {
-    await grantMaterial(repos, playerId, stoneItemId, outcome.stoneCount, now);
+  const window = requireEnchantWindow(tables, now);
+  const state = await ensureEnchantDayState(repos, tables, playerId, now);
+  if (state.dragonProtectPending === 1) {
+    throw appError('CONFLICT', '存在待处理的龙脉保护选择，请先确认保护或放弃');
   }
-  if (outcome.gold > 0) await grantPlayer(repos, playerId, { gold: outcome.gold }, now);
+  if (state.sliverPick <= 0) {
+    throw appError('CONFLICT', '银镐不足，可花费元宝购买', { sliverPick: state.sliverPick });
+  }
+  const chance = resolveEnchantDigChance(tables, {
+    mode: 'sliver',
+    buffed: state.enchantDouble > 0,
+    roll: nextRandom(),
+  });
+  if (!chance) throw appError('INTERNAL_ERROR', '采石概率配置缺失');
+  const outcome = await settleEnchantDig(repos, tables, playerId, chance, state, now);
+  await repos.wp10.enchantState.upsert(
+    playerId,
+    {
+      sliverPick: state.sliverPick - 1,
+      enchantDouble: outcome.nextDouble,
+      noDragon: outcome.noDragon,
+      digCount: state.digCount + 1,
+    },
+    now,
+  );
   return {
-    message:
-      outcome.gold > 0
-        ? `采灵获得元宝 ×${outcome.gold}`
-        : outcome.stoneCount > 0
-          ? `采灵获得强化石 ×${outcome.stoneCount}`
-          : '本次采灵一无所获',
+    message: describeDigResult('银镐采石：', outcome.stoneGain, outcome.stoneItemId, outcome.nextDouble, outcome.isFail),
     result: {
-      kind: 'enchant-harvest',
-      chanceId: outcome.chanceId,
-      name: outcome.name,
-      stoneCount: outcome.stoneCount,
-      stoneItemId: outcome.stoneCount > 0 ? stoneItemId : null,
-      gold: outcome.gold,
-      isDouble: outcome.isDouble,
-      isBuffed,
-      harvestCount: nextCount,
+      kind: 'enchant-dig-sliver',
+      type: chance.chanceId,
+      name: chance.name,
+      stoneGain: outcome.stoneGain,
+      stoneItemId: outcome.stoneItemId,
+      enchantDouble: outcome.nextDouble,
+      noDragon: outcome.noDragon,
+      sliverPick: state.sliverPick - 1,
+      windowId: window.idenchant_time,
+    },
+  };
+}
+
+/**
+ * 08 采石·金镐单抽（原版 EnchantUI.cs ToDig(gold) → cs_enchant_dig_gold_0x33C → SCEnchantDigGoldNew_0x33C）：
+ * - 窗口外 / 超 VIP 每日上限（goldenchantharvest_times）/ 已有待处理龙脉保护时拒绝；
+ * - 花费 = enchant_harvest_golds[time = gold_pick_times + 1].gold（原版 GetGoldCost(1)）；
+ * - 若当前已有龙脉层数且抽中龙脉档（isdouble）：原版返回 protect=true，不立即结算，等待 CSEnchantDragonProtect_0x33B；
+ * - 否则正常 phaseDig 结算并推进 gold_pick_times。
+ */
+export async function digEnchantGold(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  now: number,
+  nextRandom: () => number,
+): Promise<Wp10ActionOutcome> {
+  const window = requireEnchantWindow(tables, now);
+  const state = await ensureEnchantDayState(repos, tables, playerId, now);
+  if (state.dragonProtectPending === 1) {
+    throw appError('CONFLICT', '存在待处理的龙脉保护选择，请先确认保护或放弃');
+  }
+  const vipLevel = await readPlayerVipLevel(repos, playerId);
+  const limit = getEnchantVipLimit(tables, vipLevel);
+  if (state.goldPickTimes + 1 > limit.goldenHarvestTimes) {
+    throw appError('CONFLICT', '今日金镐次数已用尽', {
+      goldPickTimes: state.goldPickTimes,
+      goldenHarvestTimes: limit.goldenHarvestTimes,
+    });
+  }
+  const costQuote = getEnchantHarvestGoldCost(tables, state.goldPickTimes, 1);
+  if (!costQuote) throw appError('CONFLICT', '金镐花费配置缺失');
+  const chance = resolveEnchantDigChance(tables, {
+    mode: 'gold',
+    buffed: state.enchantDouble > 0,
+    roll: nextRandom(),
+  });
+  if (!chance) throw appError('INTERNAL_ERROR', '采石概率配置缺失');
+  await chargePlayer(repos, playerId, { gold: costQuote.cost }, now);
+  if (chance.isDouble && state.enchantDouble > 0) {
+    await repos.wp10.enchantState.upsert(
+      playerId,
+      {
+        goldPickTimes: state.goldPickTimes + 1,
+        goldDigCount: state.goldDigCount + 1,
+        dragonProtectPending: 1,
+      },
+      now,
+    );
+    return {
+      message: `金镐采石触发龙脉保护（花费元宝 ×${costQuote.cost}）`,
+      result: {
+        kind: 'enchant-dig-gold',
+        type: chance.chanceId,
+        protect: true,
+        nodouble: state.noDragon,
+        goldCost: costQuote.cost,
+        stoneGain: 0,
+        stoneItemId: null,
+        enchantDouble: state.enchantDouble,
+        goldPickTimes: state.goldPickTimes + 1,
+        windowId: window.idenchant_time,
+      },
+    };
+  }
+  const outcome = await settleEnchantDig(repos, tables, playerId, chance, state, now);
+  await repos.wp10.enchantState.upsert(
+    playerId,
+    {
+      goldPickTimes: state.goldPickTimes + 1,
+      goldDigCount: state.goldDigCount + 1,
+      enchantDouble: outcome.nextDouble,
+      noDragon: outcome.noDragon,
+    },
+    now,
+  );
+  return {
+    message: describeDigResult('金镐采石：', outcome.stoneGain, outcome.stoneItemId, outcome.nextDouble, outcome.isFail),
+    result: {
+      kind: 'enchant-dig-gold',
+      type: chance.chanceId,
+      protect: false,
+      nodouble: outcome.noDragon,
+      goldCost: costQuote.cost,
+      stoneGain: outcome.stoneGain,
+      stoneItemId: outcome.stoneItemId,
+      enchantDouble: outcome.nextDouble,
+      goldPickTimes: state.goldPickTimes + 1,
+      windowId: window.idenchant_time,
+    },
+  };
+}
+
+/**
+ * 08 采石·金镐连抽（原版 EnchantUI.cs OnGoldPickMany → cs_enchant_dig_gold_many_0x33A → SCEnchantDigGoldMany_0x33A）：
+ * - times 须为 1..150 的整数，且 gold_pick_times + times 不得超过当日上限（CheckGoldTimes）；
+ * - 总花费 = Σ enchant_harvest_golds[time = gold_pick_times + 1 .. + times].gold（原版 GetGoldCost(times)）；
+ * - 逐次结算：石头档 num × 2^当前龙脉层数并清零龙脉；龙脉档层数 +1；失败清零。连抽不进入龙脉保护流程（原版 SC 无 protect 字段）。
+ */
+export async function digEnchantGoldMany(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  input: { times: number },
+  now: number,
+  nextRandom: () => number,
+): Promise<Wp10ActionOutcome> {
+  const times = input.times;
+  if (!Number.isInteger(times) || times < 1 || times > 150) {
+    throw appError('VALIDATION_ERROR', '连抽次数必须为 1..150 的整数', { times: input.times });
+  }
+  const window = requireEnchantWindow(tables, now);
+  const state = await ensureEnchantDayState(repos, tables, playerId, now);
+  if (state.dragonProtectPending === 1) {
+    throw appError('CONFLICT', '存在待处理的龙脉保护选择，请先确认保护或放弃');
+  }
+  const vipLevel = await readPlayerVipLevel(repos, playerId);
+  const limit = getEnchantVipLimit(tables, vipLevel);
+  if (state.goldPickTimes + times > limit.goldenHarvestTimes) {
+    throw appError('CONFLICT', '今日金镐次数不足', {
+      goldPickTimes: state.goldPickTimes,
+      times,
+      goldenHarvestTimes: limit.goldenHarvestTimes,
+    });
+  }
+  const costQuote = getEnchantHarvestGoldCost(tables, state.goldPickTimes, times);
+  if (!costQuote) throw appError('CONFLICT', '金镐花费配置缺失');
+  let double = state.enchantDouble;
+  let noDragon = state.noDragon;
+  let stones = 0;
+  let lastChance: { chanceId: number; name: string; isDouble: boolean; num: number } | null = null;
+  for (let i = 0; i < times; i += 1) {
+    const chance = resolveEnchantDigChance(tables, { mode: 'gold', buffed: double > 0, roll: nextRandom() });
+    if (!chance) throw appError('INTERNAL_ERROR', '采石概率配置缺失');
+    const step = applyEnchantPhaseDig({ isDouble: chance.isDouble, num: chance.num, enchantDouble: double });
+    stones += step.stoneGain;
+    double = step.nextDouble;
+    noDragon = chance.isDouble ? 0 : noDragon + 1;
+    lastChance = chance;
+  }
+  await chargePlayer(repos, playerId, { gold: costQuote.cost }, now);
+  const stoneItemId = getEnchantStoneItemId(tables);
+  if (stones > 0) {
+    if (!stoneItemId) throw appError('INTERNAL_ERROR', '强化石映射配置缺失（enchant_stone_item）');
+    await grantMaterial(repos, playerId, stoneItemId, stones, now);
+  }
+  await repos.wp10.enchantState.upsert(
+    playerId,
+    {
+      goldPickTimes: state.goldPickTimes + times,
+      goldDigCount: state.goldDigCount + times,
+      enchantDouble: double,
+      noDragon,
+    },
+    now,
+  );
+  return {
+    message: stones > 0 ? `金镐连抽 ${times} 次：获得强化石 ×${stones}` : `金镐连抽 ${times} 次：未获得强化石`,
+    result: {
+      kind: 'enchant-dig-gold-many',
+      times,
+      type: lastChance?.chanceId ?? null,
+      name: lastChance?.name ?? '',
+      enchant: stones,
+      stoneItemId: stones > 0 ? stoneItemId : null,
+      doubleTimes: double,
+      gold: costQuote.cost,
+      goldPickTimes: state.goldPickTimes + times,
+      noDragon,
+      windowId: window.idenchant_time,
+    },
+  };
+}
+
+/**
+ * 08 采石·龙脉保护（原版 CSEnchantDragonProtect_0x33B → SCEnchantDragonProtect_0x33B）：
+ * - protect=true：保留当前龙脉层数，按「0 层」结算 type=2 档（enchant_harvest_chances.id = WP10_ENCHANT_PROTECT_CHANCE_ID.keep）的 num 颗强化石；
+ * - protect=false：放弃保护，按当前龙脉层数结算 type=4 档（.release）的 num × 2^层数 强化石并清零龙脉。
+ */
+export async function enchantDragonProtect(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  input: { protect: boolean },
+  now: number,
+): Promise<Wp10ActionOutcome> {
+  const state = await ensureEnchantDayState(repos, tables, playerId, now);
+  if (state.dragonProtectPending !== 1) {
+    throw appError('CONFLICT', '当前没有待处理的龙脉保护');
+  }
+  const chanceId = input.protect
+    ? WP10_ENCHANT_PROTECT_CHANCE_ID.keep
+    : WP10_ENCHANT_PROTECT_CHANCE_ID.release;
+  const row = tables.enchant_harvest_chances.find((entry) => entry.id === chanceId);
+  if (!row) throw appError('INTERNAL_ERROR', '龙脉保护结算档位配置缺失', { chanceId });
+  const chance = {
+    chanceId: row.id,
+    name: row.name ?? '',
+    num: row.num ?? 0,
+    isDouble: false,
+  };
+  const outcome = await settleEnchantDig(repos, tables, playerId, chance, state, now, {
+    keepDouble: input.protect,
+  });
+  await repos.wp10.enchantState.upsert(
+    playerId,
+    { dragonProtectPending: 0, enchantDouble: outcome.nextDouble, noDragon: outcome.noDragon },
+    now,
+  );
+  return {
+    message: input.protect
+      ? `已护住龙脉：获得强化石 ×${outcome.stoneGain}，龙脉层数保持 ${outcome.nextDouble}`
+      : `放弃龙脉：获得强化石 ×${outcome.stoneGain}，龙脉层数清零`,
+    result: {
+      kind: 'enchant-dragon-protect',
+      protect: input.protect,
+      type: chanceId,
+      name: chance.name,
+      stoneGain: outcome.stoneGain,
+      stoneItemId: outcome.stoneItemId,
+      enchantDouble: outcome.nextDouble,
+      noDragon: outcome.noDragon,
+    },
+  };
+}
+
+/**
+ * 08 采石·购买银镐（原版 EnchantUI.cs OnComfirmBuySilver → cs_buysilver → SCBuySilver_0x177）：
+ * - buy_silverpick（终身购买计数）>= VIP 的 buy_silver 上限时拒绝（不再受每日重置影响）；
+ * - 花费 enchant_silver_purchase.gold_cost 元宝；成功后 sliver_pick +1、buy_silverpick +1。
+ */
+export async function buySilverPick(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  now: number,
+): Promise<Wp10ActionOutcome> {
+  const purchase = getEnchantSilverPurchase(tables);
+  if (!purchase) throw appError('NOT_FOUND', '银镐购买配置缺失');
+  const state = await ensureEnchantDayState(repos, tables, playerId, now);
+  const vipLevel = await readPlayerVipLevel(repos, playerId);
+  const limit = getEnchantVipLimit(tables, vipLevel);
+  if (state.buySilverPick >= limit.buySilverLimit) {
+    throw appError('CONFLICT', '银镐购买次数已达上限', {
+      buySilverPick: state.buySilverPick,
+      buySilverLimit: limit.buySilverLimit,
+    });
+  }
+  await chargePlayer(repos, playerId, { gold: purchase.goldCost }, now);
+  await repos.wp10.enchantState.upsert(
+    playerId,
+    { sliverPick: state.sliverPick + 1, buySilverPick: state.buySilverPick + 1 },
+    now,
+  );
+  return {
+    message: `购买银镐成功（花费元宝 ×${purchase.goldCost}）`,
+    result: {
+      kind: 'enchant-buy-silver-pick',
+      goldCost: purchase.goldCost,
+      sliverPick: state.sliverPick + 1,
+      buySilverPick: state.buySilverPick + 1,
+      buySilverLimit: limit.buySilverLimit,
     },
   };
 }
