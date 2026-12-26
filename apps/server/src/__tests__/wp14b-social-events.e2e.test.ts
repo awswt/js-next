@@ -778,6 +778,37 @@ describe('WP14B 非商业活动、时间窗、防重与服务端排行 E2E', () 
     expect(unavailableRank.statusCode).toBe(400);
   });
 
+  it('每日排行按玩家所在同盟的等级与声望计分，军团数据不再写死 0', async () => {
+    const start = Date.UTC(2026, 11, 22, 8, 0, 0);
+    const { app } = await createTestApp(start);
+    const guest = await createGuest(app);
+    const readRankingScore = async (rankingType: number): Promise<number> => {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/api/v1/events/state',
+        headers: headers(guest.token),
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      const state = EventStateResponseSchema.parse(res.json());
+      const entry = state.rankings.find((item) => item.rankingType === rankingType);
+      expect(entry, `缺少榜单 ${rankingType}`).toBeDefined();
+      return entry!.score;
+    };
+
+    const beforeScore = await readRankingScore(11);
+    await execute(
+      app,
+      'INSERT INTO p9_wp13_guilds (id, name, name_key, tag, description, leader_player_id, level, exp, contribution, reputation, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ['guild-ranking-test', '测试同盟', 'guild-ranking-test', '', '', guest.playerId, 3, 2000, 0, 777, start, start],
+    );
+    await execute(
+      app,
+      'INSERT INTO p9_wp13_guild_members (guild_id, player_id, role, contribution, donations_today, joined_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      ['guild-ranking-test', guest.playerId, 'LEADER', 0, 0, start, start],
+    );
+    expect(await readRankingScore(11)).toBe(beforeScore + 3 * 1000);
+  });
+
   it('周年/节日/合区在线奖励均按服务端日历与在线时长非支付发放', async () => {
     const anniversaryAt = 2_761_113_600 * 1000 + 12 * 3_600_000;
     const { app } = await createTestApp(anniversaryAt);

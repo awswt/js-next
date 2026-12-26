@@ -118,6 +118,8 @@ import {
   p9Wp14bRankMails,
   p9Wp14bRewardLedger,
   p9Wp14bSocialProfiles,
+    p9Wp13GuildMembers,
+    p9Wp13Guilds,
   playerCampaign,
   playerHeroes,
   players,
@@ -2360,15 +2362,29 @@ interface PlayerRankingSnapshot {
   totalHeroLevels: number;
   campaignClears: number;
   pvpRank: number | null;
+  guildLevel: number;
+  guildReputation: number;
 }
 
 async function loadRankingSnapshots(tx: DbExecutor): Promise<PlayerRankingSnapshot[]> {
-  const [allPlayers, heroRows, campaignRows, arenaRows] = await Promise.all([
+  const [allPlayers, heroRows, campaignRows, arenaRows, guildMemberRows, guildRows] = await Promise.all([
     tx.select().from(players),
     tx.select({ playerId: playerHeroes.playerId, level: playerHeroes.level }).from(playerHeroes),
     tx.select({ playerId: playerCampaign.playerId, clears: playerCampaign.clears }).from(playerCampaign),
     tx.select({ playerId: arenaRankings.playerId, rank: arenaRankings.rank }).from(arenaRankings),
+    tx
+      .select({ playerId: p9Wp13GuildMembers.playerId, guildId: p9Wp13GuildMembers.guildId })
+      .from(p9Wp13GuildMembers),
+    tx
+      .select({ id: p9Wp13Guilds.id, level: p9Wp13Guilds.level, reputation: p9Wp13Guilds.reputation })
+      .from(p9Wp13Guilds),
   ]);
+  const guildById = new Map(guildRows.map((row) => [row.id, row]));
+  const guildByPlayer = new Map<string, { level: number; reputation: number }>();
+  for (const member of guildMemberRows) {
+    const guild = guildById.get(member.guildId);
+    if (guild) guildByPlayer.set(member.playerId, guild);
+  }
   const heroTotals = new Map<string, number>();
   for (const row of heroRows) {
     heroTotals.set(row.playerId, (heroTotals.get(row.playerId) ?? 0) + row.level);
@@ -2383,6 +2399,8 @@ async function loadRankingSnapshots(tx: DbExecutor): Promise<PlayerRankingSnapsh
     totalHeroLevels: heroTotals.get(player.id) ?? 0,
     campaignClears: clears.get(player.id) ?? 0,
     pvpRank: arenaRanks.get(player.id) ?? null,
+    guildLevel: guildByPlayer.get(player.id)?.level ?? 0,
+    guildReputation: guildByPlayer.get(player.id)?.reputation ?? 0,
   }));
 }
 
@@ -2395,8 +2413,8 @@ function rankingMetrics(snapshot: PlayerRankingSnapshot): Parameters<typeof reso
     totalHeroLevels: snapshot.totalHeroLevels,
     pvpRank: snapshot.pvpRank,
     pvpPower: player.combatPower,
-    guildLevel: 0,
-    guildReputation: 0,
+    guildLevel: snapshot.guildLevel,
+    guildReputation: snapshot.guildReputation,
     copper: player.copper,
     gold: player.gold,
     spirit: player.spirit,
@@ -2414,7 +2432,14 @@ async function computeRankingEntries(
 ): Promise<Wp14bRankingEntry[]> {
   const snapshots = await loadRankingSnapshots(tx);
   if (!snapshots.some((entry) => entry.player.id === player.id)) {
-    snapshots.push({ player, totalHeroLevels: 0, campaignClears: 0, pvpRank: null });
+    snapshots.push({
+      player,
+      totalHeroLevels: 0,
+      campaignClears: 0,
+      pvpRank: null,
+      guildLevel: 0,
+      guildReputation: 0,
+    });
   }
   const weekIndex = serverWeekIndex(player.createdAt, now);
   const dateKey = utcDateKey(now);
