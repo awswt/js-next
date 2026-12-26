@@ -60,28 +60,28 @@ Per the project decision recorded in the diff report, **art/resource base integr
 |---|---|---|---|
 | Heroes 3D + 2D portraits/avatars | Ch. 81 | `models/heroes/` = **397 old 15-bone GLBs** (`172.41 MB`, from `tools_3d/raw_glb/`); `public/anime-heroes/` old 2D | `batch_02_female_heroes` (49), `batch_02b_protagonist_forms` (10), `batch_03_male_heroes` (346) = **405 upgraded 36–47 bone sets + 1024x1536 portraits + 2x avatars** |
 | Battle / Skill VFX | Ch. 80 | `vfx/upgraded_pro/` = **34 GLBs** (`14.20 MB`), `hero-vfx-profiles.ts` = 78 lines (17 hero signatures, ignores `_skillName`, `batch-vfx-catalog.generated.json` has **0 refs**) | **780 audited VFX sets** across 10 batches (`batch_01/02c/04/05a/05b/05c/06/07a/07b/07c`), 67 Blender-corrupted GLBs losslessly repaired |
-| Battle Arenas / Campaign Scenes | Ch. 81 | `BattleStage.tsx` uses **1 single stone platform** for all 420 stages (only swaps `arenaMood` fog/bg colors) | `batch_05c` (23 `battle*` scenes) + `batch_07b` (64 `chapter_*` scenes) — **heavy (some 10–17 MB each), must optimize/lazy-load** |
+| Battle Arenas / Campaign Scenes | Ch. 81 | `BattleStage.tsx` uses **1 single stone platform** for all 420 stages (only swaps `arenaMood` fog/bg colors) | `batch_05c` (23 `battle*` scenes) + `batch_07b` (64 `chapter_*` scenes) — **bundle all in APK per user decision (2026-12-27); lazy-decode at runtime to avoid OOM** |
 | Capital 3D, FX Textures & Island Beasts | Ch. 43 (and Ch. 23 prep) | `models/capital/` = 6 GLBs (`2.04 MB`); `CapitalOriginalFxLayer.tsx:30-37` **mis-maps** dongtian/fengshentai/shangpu textures to barracks/recruit/bank; `CityEventNode.tsx:187` **hardcodes** `wolf_hd.glb` | `batch_07a_capital0_fx` (35 sets), `batch_04_beasts_and_opening` (26 beasts), `batch_07c_misc_groups_fx` (`spirit` 7 sets incl. 5 lossless dragons) |
 | Legacy Battle SFX & BGM | Ch. 78–79 | `audio/bgm_v2` (10) + `audio/sfx_v2` (127) Python-synthesized; `cues.ts` never calls `resolveSkillSoundPaths` | `raw_assets/_legacy_audio/battle_sound/` (88 files), `bgm_campaign` (1), `bgm_capital` (1), `ui_sound` (3) |
 
 ## 5. Recommended Wave Plan (Updated 2026-12-26 to Prevent Rework)
 
-> **Schedule Alignment Notice (2026-12-26)**: Per the revised roadmap in `FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md` Chapter 0, **do NOT run Wave A3 (3D battle arenas & spirit mount slots) or full Wave A4 (405-hero 36–47 bone replacement) before fixing 4×4 battle coordinates (Ch.01), spirit battle replay (Ch.23), and protagonist/hero roster gaps (Ch.13–14)** — otherwise `BattleStage.tsx` will be rewritten twice and the already-244 MB Debug APK will bloat uncontrollably.
+> **Schedule Alignment Notice (2026-12-26; APK size policy updated 2026-12-27)**: Per the revised roadmap in `FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md` Chapter 0, **do NOT run Wave A3 (3D battle arenas & spirit mount slots) or full Wave A4 (405-hero 36–47 bone replacement) before fixing 4×4 battle coordinates (Ch.01), spirit battle replay (Ch.23), and protagonist/hero roster gaps (Ch.13–14)** — otherwise `BattleStage.tsx` will be rewritten twice. **No APK size cap (user decision 2026-12-27)**: all 16 upgraded art batches (1,494 items, including heavy VFX & 64 `chapter_*` scenes) may be bundled directly into the local APK; keep runtime lazy decoding/disposal to protect WebView 110 memory.
 
-Execute in order; open a fresh feature branch and fresh DSH session per wave; **Do NOT dump 324MB+ of raw GLBs into git/APK** — enforce `gltf-transform` compression and/or CDN/lazy loading!
+Execute in order; open a fresh feature branch and fresh DSH session per wave; **bundle all 16 batches (1,494 items) into the local package without a hard APK size limit** (prefer `gltf-transform` lossless/WebP optimization when helpful, and always lazy-load/dispose at runtime rather than decoding everything at startup).
 
 - **Wave A0 — Commit Cleanly & Real-Device Baseline (DONE)**:
   - Completed on `main` (`ceff2e6`, `5282543`, `43b7c1d`, `de0d6fa`); MuMu 12 Debug APK verified.
 - **Wave A1 — Capital FX Fix & Island Beast Upgrade (Ch. 43) (DONE & AUDITED PASS)**:
   - Completed on `feat/art-integration-wave-a1` (`c908c06`, `2c23141`) plus P2 hardening commit `d95f0ad` (all 3 audit P2 items closed: height-aware bubble anchor, cloned material + `uncacheRoot` cleanup, `DragGestureGuard` click-through fix), audited 0 P0 / 0 P1, merged to `main`. Full details in `HANDOFF-20261226-WAVE-A1-DONE.md` §4.
 - **Wave A2 (NEXT) — Skill-Level VFX Catalog + Original 88 Battle SFX Wiring (Ch. 80 & Ch. 79)**:
-  1. Wire `batch-vfx-catalog.generated.json` into `OriginalFxProPlayer.ts` & `hero-vfx-profiles.ts` so lookups honor `_skillName` / `skill_animations` instead of only 17 hero fallbacks (tiered lazy loading; define APK size budget & static/CDN strategy).
+  1. Wire `batch-vfx-catalog.generated.json` into `OriginalFxProPlayer.ts` & `hero-vfx-profiles.ts` so lookups honor `_skillName` / `skill_animations` instead of only 17 hero fallbacks (bundle all 16 batches locally in APK; keep runtime on-demand loading/disposal).
   2. Wire `resolveSkillSoundPaths` in `cues.ts` to activate the 88 original battle SFX in `raw_assets/_legacy_audio/battle_sound/`, close `skill_sounds` gaps, and reserve VO bus stub (Ch. 78).
   3. Optional pilot only: 3-hero bone/compression prototype (`zhaoyun`, `diaochan`, `caocao`) to validate contract — **defer full 405-hero replacement**.
 - **Deferred Art Waves (Merged Into Gameplay Parity Phases to Avoid Rework)**:
   - **Old Wave A3 (3D Battle Arenas & Spirit Mount Points, Ch. 81 & Ch. 23)**: Moved to **Phase 2 (Wave R2) tail**, right after 4×4 coordinate unification (Ch. 01) and `spiritActions` replay contract (Ch. 23) land, so `BattleStage.tsx` is upgraded once cleanly.
-  - **Old Wave A4 (Full 36–47 Bone Hero GLBs & 2D Portraits, Ch. 81)**: Moved to **Phase 3 (Wave R3) tail**, right after protagonist 3 advanced forms (Ch. 13) and 53 missing heroes (Ch. 14) are unlocked, with strict `gltf-transform` compression and lazy bundling.
-  - **Old Wave A5 (Performance, Build & QA Gate)**: Merged into **Phase 5 (Wave R5)** release gate (`DrawCall <= 80`, Chrome 110 WebView memory/CSS, APK budget, `v1.0.0-ts` Release APK on MuMu 12).
+  - **Old Wave A4 (Full 36–47 Bone Hero GLBs & 2D Portraits, Ch. 81)**: Moved to **Phase 3 (Wave R3) tail**, right after protagonist 3 advanced forms (Ch. 13) and 53 missing heroes (Ch. 14) are unlocked, bundled locally in full (runtime lazy-decoded).
+  - **Old Wave A5 (Performance, Build & QA Gate)**: Merged into **Phase 5 (Wave R5)** release gate (`DrawCall <= 80`, Chrome 110 WebView runtime memory/CSS, `v1.0.0-ts` Release APK on MuMu 12; no hard APK size cap).
 
 ## 6. Hard Guardrails (Must Not Break)
 
