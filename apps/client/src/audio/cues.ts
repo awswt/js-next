@@ -4,6 +4,7 @@
  */
 import type { TurnActionFrame } from '@js/shared';
 import type { DirectorFrame } from '../scenes/battle/battle-director';
+import SKILL_SFX_INDEX_JSON from './skill-sfx-index.generated.json';
 import {
   HERO_AUDIO_PROFILES,
   HERO_AUDIO_PROFILE_COUNT,
@@ -39,6 +40,33 @@ export type BgmTrack = keyof typeof BGM_CATALOG;
 export type LoopingBgmTrack = 'capital' | 'campaign' | 'battle';
 export type BattleBgmLayer = 'base' | 'tension' | 'release';
 export type StingerTrack = 'stinger.victory' | 'stinger.defeat';
+
+/**
+ * Ch.79 原版经典怀旧 BGM 目录（`public/assets/p7/audio/bgm_*.mp3` 原版提取曲目，
+ * 与 v2 分层战斗 BGM 的 `BGM_CATALOG` 分属两套轨道，互不混入 `BgmTrack` 联合类型）。
+ */
+export const CLASSIC_BGM_CATALOG = {
+  campaign: 'p7/audio/bgm_campaign.mp3',
+  capital: 'p7/audio/bgm_capital.mp3',
+} as const;
+export type ClassicBgmTrack = keyof typeof CLASSIC_BGM_CATALOG;
+
+/**
+ * Ch.78 角色语音（VO）音轨总线预留：
+ * 后续语音资源（`public/assets/audio/voice_v2/**`）只需按 `VoiceLineCue.assetPath` 投递，
+ * `AudioManager.playVoice` 走独立 howl 池与总音量（暂复用 battleSfxVolume，待 Ch.78 接入独立滑杆）。
+ */
+export interface VoiceLineCue {
+  /** 相对 `public/assets` 的语音资源路径（例如 `p7/audio/voice_line.mp3`） */
+  readonly assetPath: string;
+  readonly delayMs?: number;
+  readonly volumeScale?: number;
+}
+export const VOICE_BUS_RESERVATION = {
+  bus: 'voice',
+  channel: 'battle',
+  maxConcurrent: 2,
+} as const;
 
 export const BATTLE_BGM_LAYERS: Readonly<Record<BattleBgmLayer, BgmTrack>> = {
   base: 'battle',
@@ -198,10 +226,105 @@ export function resolveSkillSoundPaths(
 }
 
 export interface ScheduledSfxCue {
-  name: SfxName;
+  name: SfxCueName;
   delayMs: number;
   volumeScale?: number;
   playbackRate?: number;
+}
+
+/**
+ * SFX 提示名：既有 v2 音效名，或原版 88 战斗音效别名 `legacy.<sourceName>`
+ * （`legacy.chop_01` → `audio/sfx_v2/chop_01.mp3`，由 `AudioManager` 解析路径并走独立 howl 缓存）。
+ */
+export type SfxCueName = SfxName | `legacy.${string}`;
+
+/** 原版战斗音效默认增益（AudioManager 对 `legacy.*` 逐条查 SFX_GAIN 之前使用）。 */
+export const LEGACY_SFX_GAIN = 0.8;
+
+interface RawSkillSfxCue {
+  /** 已做别名归一（winds_07 → winds_06）的原版音效短名 */
+  readonly n: string;
+  /** 相对动作起手的延迟（毫秒，取自 skill_animations 时序字段） */
+  readonly d: number;
+}
+
+interface RawSkillSfxRow {
+  readonly h?: RawSkillSfxCue;
+  readonly a?: RawSkillSfxCue;
+  readonly f?: RawSkillSfxCue;
+  readonly i?: RawSkillSfxCue;
+}
+
+interface RawSkillSfxIndex {
+  readonly schemaVersion: string;
+  readonly skills: Readonly<Record<string, number>>;
+  readonly names: Readonly<Record<string, number>>;
+  readonly rows: Readonly<Record<string, RawSkillSfxRow>>;
+}
+
+const SKILL_SFX_INDEX = SKILL_SFX_INDEX_JSON as unknown as RawSkillSfxIndex;
+const SKILL_SFX_ROLE_ORDER = ['h', 'a', 'f', 'i'] as const;
+const SKILL_SFX_ROLE_VOLUME: Readonly<Record<(typeof SKILL_SFX_ROLE_ORDER)[number], number>> = {
+  h: 0.82,
+  a: 0.9,
+  f: 0.86,
+  i: 0.92,
+};
+
+/** `legacy.<音效短名>` → 已归一化的源短名（用于 AudioManager 解析 sfx_v2 路径）。 */
+export function legacySfxSourceFromCueName(name: string): string | null {
+  if (!name.startsWith('legacy.')) return null;
+  const source = name.slice('legacy.'.length).trim();
+  if (!source || !LEGACY_SKILL_SOUND_SOURCE_PATTERN.test(source)) return null;
+  return source;
+}
+
+/** 解析技能（现代 `skillId` 优先，其次 `skillName`）在 skill_sounds 索引中的 `skill_animations.id`。 */
+export function resolveSkillSfxAnimationId(
+  skillId: string | null | undefined,
+  skillName: string | null | undefined,
+): number | null {
+  const id = (skillId ?? '').trim();
+  if (id && Object.prototype.hasOwnProperty.call(SKILL_SFX_INDEX.skills, id)) {
+    return SKILL_SFX_INDEX.skills[id] ?? null;
+  }
+  const name = (skillName ?? '').trim();
+  if (name && Object.prototype.hasOwnProperty.call(SKILL_SFX_INDEX.names, name)) {
+    return SKILL_SFX_INDEX.names[name] ?? null;
+  }
+  return null;
+}
+
+/**
+ * Ch.79：为命中 `skill_sounds` 的现代技能追加原版 88 战斗音效提示（handle → attack → fly_effect → hit_effect）。
+ * - 每条 cue 的路径仍由 `legacyBattleSfxPath` 统一解析（与 `resolveSkillSoundPaths` 同源，别名/非法值一致）；
+ * - 未命中索引或无任何音频字段返回空数组（不改动调用方既有三段计划）；
+ * - 无音频字段的 111 行不追加 chop_03 兜底，避免每个无音效技能都叠一声通用斩击。
+ */
+export function legacyBattleCuesForSkill(
+  skillId: string | null | undefined,
+  skillName: string | null | undefined,
+): ScheduledSfxCue[] {
+  const animationId = resolveSkillSfxAnimationId(skillId, skillName);
+  if (animationId === null) return [];
+  const row = SKILL_SFX_INDEX.rows[String(animationId)];
+  if (!row) return [];
+  const cues: ScheduledSfxCue[] = [];
+  const seenPaths = new Set<string>();
+  for (const role of SKILL_SFX_ROLE_ORDER) {
+    const rawCue = row[role];
+    if (!rawCue) continue;
+    const path = legacyBattleSfxPath(rawCue.n);
+    if (!path || seenPaths.has(path)) continue;
+    seenPaths.add(path);
+    const resolvedName = path.split('/').pop()?.replace(/\.mp3$/, '') ?? rawCue.n;
+    cues.push({
+      name: `legacy.${resolvedName}`,
+      delayMs: rawCue.d,
+      volumeScale: SKILL_SFX_ROLE_VOLUME[role],
+    });
+  }
+  return cues;
 }
 
 const DEBUFF_BUFF_TYPES = new Set<string>([
@@ -376,6 +499,11 @@ export function soundPlanForHeroAction(
 
   if (hasKill) {
     cues.push({ name: 'battle.death', delayMs: impactDelay + 120, volumeScale: 0.9 });
+  }
+
+  // Ch.79：命中原版 skill_sounds 的现代技能，叠加原版 88 战斗 SFX 层（未命中技能保持既有计划不变）。
+  for (const legacyCue of legacyBattleCuesForSkill(action.skillId, action.skillName)) {
+    cues.push(legacyCue);
   }
 
   return cues;

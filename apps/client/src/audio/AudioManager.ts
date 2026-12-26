@@ -19,14 +19,20 @@ import {
 import {
   BATTLE_BGM_LAYERS,
   BGM_CATALOG,
+  LEGACY_SFX_GAIN,
   SFX_CATALOG,
   SFX_GAIN,
   STINGER_CATALOG,
+  legacyBattleSfxPath,
+  legacySfxSourceFromCueName,
   type BattleBgmLayer,
   type BgmTrack,
+  type ClassicBgmTrack,
   type ScheduledSfxCue,
+  type SfxCueName,
   type SfxName,
   type StingerTrack,
+  type VoiceLineCue,
 } from './cues';
 
 export const CUTIN_DUCK_DB = -6;
@@ -46,6 +52,8 @@ export function sfxChannel(name: SfxName | string): AudioChannel {
 export interface AudioSnapshot extends AudioSettings {
   unlocked: boolean;
   bgmTrack: BgmTrack | null;
+  /** Ch.79 原版经典 BGM 当前曲目（与 v2 分层战斗 BGM 互斥；未播放时为 null）。 */
+  classicBgmTrack: ClassicBgmTrack | null;
   battleLayer: BattleBgmLayer;
   bgmDucked: boolean;
   /** 已创建并缓存的 Howl 音源数量（调试用） */
@@ -61,9 +69,13 @@ export interface PlaySfxOptions {
 class AudioManager {
   private settings: AudioSettings = loadAudioSettings();
   private readonly listeners = new Set<() => void>();
-  private readonly sfxHowls = new Map<SfxName, Howl>();
+  private readonly sfxHowls = new Map<SfxCueName, Howl>();
   private readonly bgmHowls = new Map<BgmTrack, Howl>();
   private readonly stingerHowls = new Map<StingerTrack, Howl>();
+  /** Ch.78 角色语音（VO）音轨总线预留：独立 howl 缓存，后续语音资源直接复用。 */
+  private readonly voiceHowls = new Map<string, Howl>();
+  private classicBgmHowl: Howl | null = null;
+  private classicBgmTrack: ClassicBgmTrack | null = null;
   private readonly scheduledTimers = new Set<number>();
   private duckReleaseTimer: number | null = null;
   private installed = false;
@@ -89,9 +101,15 @@ class AudioManager {
       ...this.settings,
       unlocked: this.unlocked,
       bgmTrack: this.currentTrack,
+      classicBgmTrack: this.classicBgmTrack,
       battleLayer: this.battleLayer,
       bgmDucked: this.bgmDucked,
-      decodedCount: this.sfxHowls.size + this.bgmHowls.size + this.stingerHowls.size,
+      decodedCount:
+        this.sfxHowls.size +
+        this.bgmHowls.size +
+        this.stingerHowls.size +
+        this.voiceHowls.size +
+        (this.classicBgmHowl ? 1 : 0),
     };
   }
 
@@ -105,11 +123,17 @@ class AudioManager {
     return this.settings.bgmVolume * (this.bgmDucked ? CUTIN_DUCK_GAIN : 1);
   }
 
-  private channelVolumeFor(name: SfxName): number {
+  private channelVolumeFor(name: SfxCueName): number {
     const channel = sfxChannel(name);
     if (channel === 'ui') return this.settings.uiSfxVolume;
     if (channel === 'bgm') return this.settings.bgmVolume;
     return this.settings.battleSfxVolume;
+  }
+
+  /** 原版战斗音效（`legacy.*`）统一走显式默认增益；v2 音效查 SFX_GAIN。 */
+  private sfxGainFor(name: SfxCueName): number {
+    if (name.startsWith('legacy.')) return LEGACY_SFX_GAIN;
+    return SFX_GAIN[name as SfxName] ?? 0.8;
   }
 
   private activeBattleLayerTracks(): BgmTrack[] {
@@ -240,19 +264,47 @@ class AudioManager {
     }
   }
 
-  private ensureSfxHowl(name: SfxName): Howl | null {
+  private ensureSfxHowl(name: SfxCueName): Howl | null {
     if (typeof window === 'undefined') return null;
     const cached = this.sfxHowls.get(name);
     if (cached) return cached;
+    let assetPath: string | undefined;
+    if (name.startsWith('legacy.')) {
+      const source = legacySfxSourceFromCueName(name);
+      assetPath = source ? legacyBattleSfxPath(source) ?? undefined : undefined;
+    } else {
+      assetPath = SFX_CATALOG[name as SfxName];
+    }
+    if (!assetPath) return null;
     try {
       const howl = new Howl({
-        src: [resolveAssetUrl(SFX_CATALOG[name])],
+        src: [resolveAssetUrl(assetPath)],
         format: ['mp3'],
         preload: true,
         pool: 8,
-        volume: SFX_GAIN[name],
+        volume: this.sfxGainFor(name),
       });
       this.sfxHowls.set(name, howl);
+      return howl;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Ch.78 VO 总线：按路径懒加载语音 howl（预留接口，当前无语音资源调用时零请求）。 */
+  private ensureVoiceHowl(assetPath: string): Howl | null {
+    if (typeof window === 'undefined') return null;
+    const cached = this.voiceHowls.get(assetPath);
+    if (cached) return cached;
+    try {
+      const howl = new Howl({
+        src: [resolveAssetUrl(assetPath)],
+        format: ['mp3'],
+        preload: true,
+        pool: 2,
+        volume: this.settings.battleSfxVolume,
+      });
+      this.voiceHowls.set(assetPath, howl);
       return howl;
     } catch {
       return null;
@@ -270,6 +322,7 @@ class AudioManager {
   }
 
   playBgm(track: BgmTrack): void {
+    this.stopClassicBgmInternal(240);
     this.desiredTrack = track;
     if (track !== 'battle') {
       this.stopBattleOverlays(240);
@@ -383,6 +436,17 @@ class AudioManager {
   }
 
   private fadeActiveBgmTo(targetVol: number, durationMs: number): void {
+    if (this.classicBgmHowl) {
+      try {
+        const cur =
+          typeof this.classicBgmHowl.volume() === 'number'
+            ? (this.classicBgmHowl.volume() as number)
+            : targetVol;
+        this.classicBgmHowl.fade(cur, targetVol, durationMs);
+      } catch {
+        // 静默容错
+      }
+    }
     if (!this.currentTrack) return;
     const tracks: BgmTrack[] = [this.currentTrack, ...this.activeBattleLayerTracks()];
     for (const track of tracks) {
@@ -454,7 +518,7 @@ class AudioManager {
     this.emit();
   }
 
-  playSfx(name: SfxName, options: PlaySfxOptions = {}): void {
+  playSfx(name: SfxCueName, options: PlaySfxOptions = {}): void {
     const channelVol = this.channelVolumeFor(name);
     if (this.settings.muted || channelVol <= 0) return;
     const delayMs = options.delayMs ?? 0;
@@ -475,7 +539,7 @@ class AudioManager {
     const playbackRate = options.playbackRate ?? 1;
     try {
       const id = howl.play();
-      howl.volume(Math.min(1, Math.max(0, SFX_GAIN[name] * channelVol * volumeScale)), id);
+      howl.volume(Math.min(1, Math.max(0, this.sfxGainFor(name) * channelVol * volumeScale)), id);
       if (playbackRate !== 1) howl.rate(playbackRate, id);
     } catch {
       // 静默容错
@@ -490,6 +554,155 @@ class AudioManager {
         volumeScale: cue.volumeScale,
         playbackRate: cue.playbackRate,
       });
+    }
+  }
+
+  /**
+   * Ch.79：切换为原版经典怀旧 BGM（`public/assets/p7/audio/bgm_campaign.mp3` / `bgm_capital.mp3`）。
+   * 与 v2 `BGM_CATALOG` 分层战斗 BGM 互斥：进入时淡出当前 v2 轨并清空 `bgmTrack` 快照。
+   */
+  playClassicBgm(track: ClassicBgmTrack): void {
+    this.desiredTrack = null;
+    const prevV2Track = this.currentTrack;
+    if (prevV2Track) {
+      const prevHowl = this.bgmHowls.get(prevV2Track);
+      if (prevHowl) {
+        try {
+          prevHowl.fade(prevHowl.volume(), 0, 240);
+          if (typeof window !== 'undefined') {
+            window.setTimeout(() => {
+              if (this.currentTrack !== prevV2Track) prevHowl.stop();
+            }, 280);
+          }
+        } catch {
+          // ignore
+        }
+      }
+      this.currentTrack = null;
+      this.currentBgmId = null;
+    }
+    this.stopBattleOverlays(240);
+    this.battleLayer = 'base';
+    this.bgmDucked = false;
+    if (!this.unlocked) {
+      this.classicBgmTrack = track;
+      this.emit();
+      return;
+    }
+    const howl = this.ensureClassicBgmHowl(track);
+    if (!howl) return;
+    try {
+      const prevClassic = this.classicBgmHowl;
+      if (prevClassic && prevClassic !== howl) {
+        try {
+          if (prevClassic.playing()) {
+            prevClassic.fade(prevClassic.volume(), 0, 240);
+            if (typeof window !== 'undefined') {
+              window.setTimeout(() => {
+                try {
+                  prevClassic.stop();
+                  prevClassic.unload();
+                } catch {
+                  // ignore
+                }
+              }, 300);
+            }
+          } else {
+            prevClassic.unload();
+          }
+        } catch {
+          // ignore
+        }
+      }
+      this.classicBgmHowl = howl;
+      this.classicBgmTrack = track;
+      howl.stop();
+      const id = howl.play();
+      howl.fade(0, this.effectiveBgmVolume(), 400, id);
+    } catch {
+      // 静默容错
+    }
+    this.emit();
+  }
+
+  private ensureClassicBgmHowl(track: ClassicBgmTrack): Howl | null {
+    if (typeof window === 'undefined') return null;
+    if (this.classicBgmHowl && this.classicBgmTrack === track) return this.classicBgmHowl;
+    try {
+      const howl = new Howl({
+        src: [getClassicBgmUrl(track)],
+        format: ['mp3'],
+        loop: true,
+        html5: false,
+        preload: true,
+        volume: 0,
+      });
+      return howl;
+    } catch {
+      return null;
+    }
+  }
+
+  private stopClassicBgmInternal(fadeMs: number): void {
+    if (!this.classicBgmHowl) {
+      this.classicBgmTrack = null;
+      return;
+    }
+    const howl = this.classicBgmHowl;
+    this.classicBgmHowl = null;
+    this.classicBgmTrack = null;
+    try {
+      if (howl.playing()) {
+        howl.fade(howl.volume(), 0, fadeMs);
+        if (typeof window !== 'undefined') {
+          window.setTimeout(() => {
+            try {
+              howl.stop();
+              howl.unload();
+            } catch {
+              // ignore
+            }
+          }, fadeMs + 60);
+        }
+      } else {
+        howl.unload();
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Ch.79：停止原版经典 BGM（纯函数无副作用于 v2 轨）。 */
+  stopClassicBgm(): void {
+    this.stopClassicBgmInternal(240);
+    this.emit();
+  }
+
+  /**
+   * Ch.78 VO 总线预留：按 `VoiceLineCue` 投递角色语音（延迟与音量同 playSfxPlan 语义）。
+   * 当前无语音资源，不影响既有战斗 SKU 与快照字段。
+   */
+  playVoice(cue: VoiceLineCue): void {
+    const assetPath = (cue.assetPath ?? '').trim();
+    if (!assetPath || typeof window === 'undefined') return;
+    const volumeScale = cue.volumeScale ?? 1;
+    const delayMs = cue.delayMs ?? 0;
+    if (delayMs > 0) {
+      const timer = window.setTimeout(() => {
+        this.scheduledTimers.delete(timer);
+        this.playVoice({ ...cue, delayMs: 0 });
+      }, delayMs);
+      this.scheduledTimers.add(timer);
+      return;
+    }
+    if (!this.unlocked) this.markUnlockedAndSync();
+    const howl = this.ensureVoiceHowl(assetPath);
+    if (!howl) return;
+    try {
+      const id = howl.play();
+      howl.volume(Math.min(1, Math.max(0, this.settings.battleSfxVolume * volumeScale)), id);
+    } catch {
+      // 静默容错
     }
   }
 
@@ -511,7 +724,10 @@ class AudioManager {
       stinger.volume(this.settings.muted ? 0 : this.settings.bgmVolume);
     }
     for (const [name, howl] of this.sfxHowls.entries()) {
-      howl.volume(SFX_GAIN[name] * this.channelVolumeFor(name));
+      howl.volume(this.sfxGainFor(name) * this.channelVolumeFor(name));
+    }
+    for (const howl of this.voiceHowls.values()) {
+      howl.volume(this.settings.battleSfxVolume);
     }
   }
 
@@ -594,9 +810,26 @@ class AudioManager {
         // ignore
       }
     }
+    for (const howl of this.voiceHowls.values()) {
+      try {
+        howl.unload();
+      } catch {
+        // ignore
+      }
+    }
+    if (this.classicBgmHowl) {
+      try {
+        this.classicBgmHowl.unload();
+      } catch {
+        // ignore
+      }
+      this.classicBgmHowl = null;
+    }
     this.bgmHowls.clear();
     this.stingerHowls.clear();
     this.sfxHowls.clear();
+    this.voiceHowls.clear();
+    this.classicBgmTrack = null;
     this.desiredTrack = null;
     this.currentTrack = null;
     this.currentBgmId = null;
