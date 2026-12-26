@@ -31,6 +31,8 @@ import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
+import { resolveSpiritSpecBonuses } from './spirit-specs.js';
+import { loadSpiritsParity } from './spirits-config.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { createBattleUnitSnapshot, toBattleSkill } from '../domain/battle-units.js';
 import { appError, parseStoredJson } from '../lib/errors.js';
@@ -257,14 +259,17 @@ export async function buildOwnRosterSummary(
     }),
     updatedAt: 0,
   };
-  const [techSpiritRow, p7BonusesByHeroId, mainHeroTalentBonuses, wp8ModifierSummary, wp9Modifiers] = await Promise.all([
+  const [techSpiritRow, p7BonusesByHeroId, mainHeroTalentBonuses, wp8ModifierSummary, wp9Modifiers, spiritRow, spiritsParity] = await Promise.all([
     repos.techSpirit.findByPlayerId(player.id),
     loadP7HeroBonusesMap(repos, tables.dir, player.id),
     loadMainHeroTalentBonuses(repos, player.id),
     loadWp8ModifierSummary(repos, tables, player.id),
     loadWp9ModifierSet(repos, tables, player.id),
+    repos.spiritStates.findByPlayerId(player.id),
+    loadSpiritsParity(tables.dir),
   ]);
   const techSpirit = parseTechSpiritRow(techSpiritRow);
+  const spiritSpecBonuses = spiritRow ? resolveSpiritSpecBonuses(spiritsParity, spiritRow) : undefined;
   return computeRoster(
     tables,
     buildingRows,
@@ -276,6 +281,9 @@ export async function buildOwnRosterSummary(
     mainHeroTalentBonuses,
     wp8ModifierSummary,
     wp9Modifiers,
+    undefined,
+    undefined,
+    spiritSpecBonuses,
   );
 }
 

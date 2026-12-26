@@ -22,7 +22,6 @@ import {
   type SpiritAscendSalaryResponse,
   type SpiritFruitOfferResponse,
   type SpiritMutationResponse,
-  type SpiritSpecState,
   type SpiritStateResponse,
   type SpiritTrainResponse,
   type SpiritsParityData,
@@ -36,10 +35,17 @@ import { appError } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { applyRewards } from './rewards.js';
 import {
+  computeSpiritSpecStates,
+  deriveSpecLevel,
+  parseSpiritSpecsJson,
+} from './spirit-specs.js';
+import {
   buildEnemySpiritBeastForAscendStage,
   getSpiritIndex,
   loadSpiritsParity,
 } from './spirits-config.js';
+
+export { deriveSpecLevel } from './spirit-specs.js';
 
 const DEFAULT_ENERGY_LEVELS = '[1,1,1,1,1]';
 const DEFAULT_EQUIPPED = '[2,3,null,null,null]';
@@ -108,12 +114,7 @@ interface ParsedSpiritState {
 }
 
 function parseStateRow(row: PlayerSpiritStateRow): ParsedSpiritState {
-  const rawSpecs = parseJson<Record<string, { exp?: number; level?: number }>>(row.specsJson, {});
-  const specs: Record<string, { exp: number }> = {};
-  for (const [key, value] of Object.entries(rawSpecs)) {
-    const exp = typeof value?.exp === 'number' && Number.isFinite(value.exp) ? Math.max(0, Math.floor(value.exp)) : 0;
-    if (exp > 0) specs[key] = { exp };
-  }
+  const specs = parseSpiritSpecsJson(row.specsJson);
   const rawFruit = parseJson<unknown>(row.fruitInventoryJson, [5, 3, 2, 1, 1]);
   const fruitInventory: number[] = [];
   for (let i = 0; i < 5; i += 1) {
@@ -141,22 +142,6 @@ function parseStateRow(row: PlayerSpiritStateRow): ParsedSpiritState {
     treasures,
     skillUpgrades,
   };
-}
-
-export function deriveSpecLevel(
-  exp: number,
-  specExpByLevel: ReadonlyMap<number, number>,
-): { level: number; expToNext: number } {
-  let remaining = Math.max(0, Math.floor(exp));
-  let level = 0;
-  for (let candidate = 1; candidate <= 100; candidate += 1) {
-    const need = specExpByLevel.get(candidate) ?? 0;
-    if (need <= 0) break;
-    if (remaining < need) return { level, expToNext: need - remaining };
-    remaining -= need;
-    level = candidate;
-  }
-  return { level, expToNext: 0 };
 }
 
 async function ensureSpiritState(
@@ -203,41 +188,9 @@ function energyCapOf(parity: SpiritsParityData, level: number): number {
   return template?.cost ?? 11;
 }
 
-function specStateFor(
-  parity: SpiritsParityData,
-  state: ParsedSpiritState,
-  spiritLevel: number,
-): SpiritSpecState[] {
-  const index = getSpiritIndex(parity);
-  return parity.spiritSpecTypes.map((specType) => {
-    const entry = state.specs[String(specType.id)];
-    const exp = entry?.exp ?? 0;
-    const { level, expToNext } = deriveSpecLevel(exp, index.specExpByLevel);
-    const param = index.specParamById.get(specType.id * 1000 + level) ?? 0;
-    const prerequisiteLevel =
-      specType.unlockSpecType != null && specType.unlockSpecLevel != null
-        ? deriveSpecLevel(state.specs[String(specType.unlockSpecType)]?.exp ?? 0, index.specExpByLevel).level >=
-          specType.unlockSpecLevel
-        : true;
-    return {
-      specTypeId: specType.id,
-      type: specType.type,
-      spec: specType.spec,
-      desc: specType.desc,
-      level,
-      exp,
-      expToNext,
-      param,
-      unlocked: spiritLevel >= specType.unlockSpiritLevel && prerequisiteLevel,
-      unlockSpiritLevel: specType.unlockSpiritLevel,
-      levelCap: specType.levelCap,
-    };
-  });
-}
-
 function computeTotalPower(parity: SpiritsParityData, row: PlayerSpiritStateRow, state: ParsedSpiritState): number {
   const index = getSpiritIndex(parity);
-  const specContribution = specStateFor(parity, state, row.level).reduce<number>(
+  const specContribution = computeSpiritSpecStates(parity, state.specs, row.level).reduce<number>(
     (sum, spec) => sum + (spec.unlocked ? Math.round(spec.param * 6) : 0),
     0,
   );
@@ -368,7 +321,7 @@ export function buildSpiritStateResponse(
     ascendStage: row.ascendStage,
     ascendSalaryClaimedToday: row.ascendSalaryDate === today,
     todayKey: today,
-    specs: specStateFor(parity, state, row.level),
+    specs: computeSpiritSpecStates(parity, state.specs, row.level),
     beasts,
     energyTemplates: parity.spiritSkillEnergyTemplates.map((template) => ({
       level: template.level,

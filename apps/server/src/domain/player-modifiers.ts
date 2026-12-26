@@ -23,6 +23,7 @@ import {
   type TechBonusKind,
   type Wp8ModifierSummary,
   type Wp10ComputedBonusSummary,
+  type Wp10PropertyAttributeBonuses,
   type Wp14aGodBonusSummary,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
@@ -224,6 +225,8 @@ export interface PlayerModifierSet {
   wp10BonusesByHeroId?: ReadonlyMap<string, Wp10ComputedBonusSummary>;
   /** Phase 9 WP14A 封神榜神格修正（已装备槽位升级 + 已领取神格成就） */
   godListBonuses?: Wp14aGodBonusSummary;
+  /** Phase 9.5 WP3 灵兽专精（spirit_spec_*）全队属性加成（与 WP10 词条同口径） */
+  spiritSpecBonuses?: Wp10PropertyAttributeBonuses;
 }
 
 export function buildPlayerModifierSet(
@@ -356,6 +359,7 @@ export function computeHeroStatsForRow(
     wp8?: Wp8ModifierSummary;
     wp9?: Wp9ModifierSet;
     wp10BonusesByHeroId?: ReadonlyMap<string, Wp10ComputedBonusSummary>;
+    spiritSpecBonuses?: Wp10PropertyAttributeBonuses;
   },
 ): ComputedStats {
   const hero = tables.heroesById.get(heroRow.templateId);
@@ -373,6 +377,7 @@ export function computeHeroStatsForRow(
     ...(mods.wp9?.globalFlat ?? []),
     ...(wp9HeroBonus?.flat ?? []),
     ...(wp10Bonus?.flatBonuses ?? []),
+    ...(mods.spiritSpecBonuses?.flatBonuses ?? []),
   ];
   let percentage: PercentageModifiers = { ...mods.percentage };
   const addPercentage = (source: PercentageModifiers | undefined): void => {
@@ -417,6 +422,9 @@ export function computeHeroStatsForRow(
   }
   if (wp10Bonus) {
     percentage = mergeWp10Percentage(percentage, wp10Bonus.percentageBonuses);
+  }
+  if (mods.spiritSpecBonuses) {
+    percentage = mergeWp10Percentage(percentage, mods.spiritSpecBonuses.percentageBonuses);
   }
   if (heroRow.isMainHero && mods.mainHeroTalentBonuses) {
     const tb = mods.mainHeroTalentBonuses;
