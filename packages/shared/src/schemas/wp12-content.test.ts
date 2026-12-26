@@ -118,6 +118,12 @@ describe('WP12 种子文件：42 表原版提取产物 Zod 校验', () => {
     expect(file.storyTriggers.sectionBindings).toHaveLength(78);
     expect(file.storyTriggers.levelScenarios).toHaveLength(18);
     expect(file.patrol.specialCards).toHaveLength(9);
+    expect(file.treasureCodex.templates).toHaveLength(44);
+    for (const tpl of file.treasureCodex.templates) {
+      expect(tpl.displayName, `template #${tpl.id} 缺少 displayName`).toBeTruthy();
+      expect(tpl.iconKind, `template #${tpl.id} 缺少 iconKind`).toBeTruthy();
+      expect(tpl.iconKey, `template #${tpl.id} 缺少 iconKey`).toBeTruthy();
+    }
     expect(file.treasureCodex.treasures).toHaveLength(7);
     expect(file.guides.quotes).toHaveLength(49);
     expect(file.guides.newhints).toHaveLength(8);
