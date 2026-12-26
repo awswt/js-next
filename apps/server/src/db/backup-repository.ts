@@ -20,6 +20,7 @@ import type { BackupTableCount } from '@js/shared';
 import type { DbExecutor } from './client.js';
 import { getP7Tables } from './p7-artifact-gem.schema.js';
 import { getP7PveTowersTables } from './p7-pve-towers.schema.js';
+import { getP7DongtianGraveTables } from './p7-dongtian-grave.schema.js';
 import { getOnboardingTables } from './p96-onboarding.schema.js';
 import { lockPlayerRowForUpdate } from './repositories.js';
 import * as schema from './schema.js';
@@ -201,6 +202,7 @@ function listBackupTables(): BackupTableSpec[] {
   for (const [key, value] of Object.entries(getWp10Tables())) consider(key, value);
   for (const [key, value] of Object.entries(getP7Tables())) consider(key, value);
   for (const [key, value] of Object.entries(getP7PveTowersTables())) consider(key, value);
+  for (const [key, value] of Object.entries(getP7DongtianGraveTables())) consider(key, value);
   for (const [key, value] of Object.entries(getOnboardingTables())) consider(key, value);
 
   const root = ordered.find((spec) => spec.key === 'players');

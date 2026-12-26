@@ -39,6 +39,7 @@ export * from './formulas/p97-festivals.js';
 export * from './schemas/p97-creation.schema.js';
 export * from './schemas/p97-monetization-events.schema.js';
 export * from './schemas/p10-player-mall.schema.js';
+export * from './schemas/p7-dongtian-grave.schema.js';
 export * from './schemas/p10-ops-admin.schema.js';
 export * from './math/prng.js';
 export * from './formulas/stats.js';

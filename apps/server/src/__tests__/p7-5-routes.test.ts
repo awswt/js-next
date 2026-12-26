@@ -123,7 +123,7 @@ describe('Phase 7.5 权威路由（科举、性别、秘境与 Wave 5 配置）'
     expect(JSON.parse(readBack.body)).toEqual({ gender: 'FEMALE' });
   });
 
-  it('洞天福地/皇陵探宝：正确按 minLevel/unlockLevel 缩放奖励并执行每日 10 次上限', async () => {
+  it('洞天福地/皇陵探宝：等级门槛拒绝低等级越级探宝，洞天探索执行每日 10 次上限', async () => {
     const app = await openTestApp();
     const auth = await loginGuest(app);
     await app.context.db.client.execute({
@@ -144,23 +144,37 @@ describe('Phase 7.5 权威路由（科举、性别、秘境与 Wave 5 配置）'
     expect(dg.dongtians.length).toBeGreaterThanOrEqual(14);
     expect(dg.graves.length).toBeGreaterThanOrEqual(23);
 
-    // 1 级新手探索高阶皇陵，奖励应受防越级缩放约束且小于无缩放满额
-    const graveRes = await app.inject({
+    // R3-B：皇陵探宝改为真实地宫挑战（需达到 minLevel 且逐冢解锁），Lv.18 挑战 minLevel=80 的 grave_4 必须被门槛拒绝
+    const lockedGraveRes = await app.inject({
       method: 'POST',
       url: '/api/v1/p7/dongtian-grave/explore',
       headers,
       payload: { kind: 'grave', id: 'grave_4' },
     });
-    expect(graveRes.statusCode).toBe(200);
-    const graveBody = JSON.parse(graveRes.body) as {
+    expect(lockedGraveRes.statusCode).toBe(403);
+    const lockedBody = JSON.parse(lockedGraveRes.body) as { code?: string; error?: { code?: string } };
+    expect(lockedBody.code ?? lockedBody.error?.code).toBe('PREREQUISITE_NOT_MET');
+
+    // 洞天探索（每日限 10 次）：第 1 次返回奖励与次数
+    const firstExplore = await app.inject({
+      method: 'POST',
+      url: '/api/v1/p7/dongtian-grave/explore',
+      headers,
+      payload: { kind: 'dongtian', id: 'dongtian_1' },
+    });
+    expect(firstExplore.statusCode).toBe(200);
+    const firstBody = JSON.parse(firstExplore.body) as {
+      kind: string;
       rewardCopper: number;
+      rewardSpirit: number;
       dailyUsed: number;
       dailyLimit: number;
     };
-    expect(graveBody.dailyUsed).toBe(1);
-    expect(graveBody.dailyLimit).toBe(10);
-    // grave_4 minLevel=80，Lv.18 玩家 effectiveTier 应被限制在 33，不会发放 80*240+1500=20700 的满额
-    expect(graveBody.rewardCopper).toBeLessThan(12000);
+    expect(firstBody.kind).toBe('dongtian');
+    expect(firstBody.rewardCopper).toBeGreaterThan(0);
+    expect(firstBody.rewardSpirit).toBeGreaterThan(0);
+    expect(firstBody.dailyUsed).toBe(1);
+    expect(firstBody.dailyLimit).toBe(10);
 
     // 再探索 9 次到达每日上限 10 次
     for (let i = 0; i < 9; i += 1) {
@@ -181,6 +195,15 @@ describe('Phase 7.5 权威路由（科举、性别、秘境与 Wave 5 配置）'
       payload: { kind: 'dongtian', id: 'dongtian_1' },
     });
     expect(overLimit.statusCode).toBe(409);
+
+    // Lv.18 满足 grave_1 minLevel=20？不满足：门槛同样为 403（逐冢解锁前置不在等级不足时暴露）
+    const lowLevelGrave = await app.inject({
+      method: 'POST',
+      url: '/api/v1/p7/dongtian-grave/explore',
+      headers,
+      payload: { kind: 'grave', id: 'grave_1' },
+    });
+    expect(lowLevelGrave.statusCode).toBe(403);
   });
 
   it('Wave 5 只读配置路由返回完整数据', async () => {
