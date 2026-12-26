@@ -47,6 +47,7 @@ import {
   validateOwnedFormation,
   worshipCycleKey,
   type BattleReport,
+  type BattleSpiritBeastSnapshot,
   type BattleSide,
   type BattleUnitSnapshot,
   type CombatPowerBreakdownResponse,
@@ -826,6 +827,12 @@ async function confirmAcceptedDuel(
     seed,
     resolvedFirstMover,
     [...challengerCtx.units, ...targetUnits.units],
+    challengerCtx.spiritBeast || targetUnits.spiritBeast
+      ? {
+          ...(challengerCtx.spiritBeast ? { PLAYER: challengerCtx.spiritBeast } : {}),
+          ...(targetUnits.spiritBeast ? { ENEMY: targetUnits.spiritBeast } : {}),
+        }
+      : undefined,
   );
   const challengerWon = report.summary.winnerSide === 'PLAYER';
   const challengerReplayId = randomUUID();
@@ -880,9 +887,16 @@ function simulatePvpBattle(
   seed: number,
   firstMover: BattleSide,
   units: readonly BattleUnitSnapshot[],
+  spiritBeasts?: { PLAYER?: BattleSpiritBeastSnapshot; ENEMY?: BattleSpiritBeastSnapshot },
 ): BattleReport {
   // 统一通过共享引擎结算，确保与 PVP/回放相同的规则。
-  return simulateBattle({ mode: 'PVP', seed, firstMover, units: [...units] });
+  return simulateBattle({
+    mode: 'PVP',
+    seed,
+    firstMover,
+    units: [...units],
+    ...(spiritBeasts ? { spiritBeasts } : {}),
+  });
 }
 
 export async function replyDuel(

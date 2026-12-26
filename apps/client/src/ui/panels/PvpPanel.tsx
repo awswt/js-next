@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Crown, Radio, Swords, Timer, Users } from 'lucide-react';
+import { getFormationTemplate, normalizeFormationTemplateId } from '@js/shared';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { usePvpStore } from '../../stores/pvp-store';
@@ -10,6 +11,12 @@ import { SealButton, StageShell } from '../kit';
 import { HeroAvatar } from '../phase5/kit';
 import { BattleReportView } from '../phase5/BattleReportView';
 import { FOCUS_RING } from '../lib/styles';
+import {
+  DEFAULT_FORMATION_LOCATIONS,
+  FORMATION_CELL_LOCATIONS,
+  buildLocationToSlotMap,
+  formationLocationLabel,
+} from './formation/formation-utils';
 import { Wp13EntryAction } from './wp13/Wp13GuildNationPanel';
 
 const DRAFT_SECONDS = 30;
@@ -37,20 +44,37 @@ export function PvpPanel() {
   const snapshot = usePlayerStore((state) => state.snapshot);
   const heroes = snapshot?.heroes ?? [];
   const [joinCode, setJoinCode] = useState('');
-  const [picked, setPicked] = useState<string[]>([]);
+  const [draft, setDraft] = useState<Record<number, string>>({});
   const [remaining, setRemaining] = useState(DRAFT_SECONDS);
   const serverOffsetRef = useRef(0);
+  const formationTemplate = useMemo(
+    () => getFormationTemplate(normalizeFormationTemplateId(snapshot?.formationTemplateId)),
+    [snapshot?.formationTemplateId],
+  );
+  const formationLocations = formationTemplate?.locations ?? DEFAULT_FORMATION_LOCATIONS;
+  const locationToSlot = useMemo(
+    () => buildLocationToSlotMap(formationLocations),
+    [formationLocations],
+  );
 
   // 换房或进入新房间时重新预填默认阵容并清空旧选人（修 #1）
   useEffect(() => {
     if (!room) {
-      setPicked([]);
+      setDraft({});
       return;
     }
     serverOffsetRef.current = room.serverTime - Date.now();
     if (snapshot) {
-      const preset = snapshot.formation.map((slot) => slot.heroId).filter(Boolean);
-      setPicked(preset.length > 0 ? preset : heroes.slice(0, 5).map((hero) => hero.id));
+      const preset: Record<number, string> = {};
+      for (const item of snapshot.formation) {
+        if (item.slot >= 0 && item.slot < 8 && item.heroId) preset[item.slot] = item.heroId;
+      }
+      if (Object.keys(preset).length === 0) {
+        heroes.slice(0, 8).forEach((hero, slot) => {
+          preset[slot] = hero.id;
+        });
+      }
+      setDraft(preset);
     }
   }, [room?.roomId]);
 
@@ -83,25 +107,31 @@ export function PvpPanel() {
   const myId = snapshot?.player.id ?? '';
   const isHost = room?.hostId === myId;
   const mySubmitted = lastSubmitted !== null;
-  const pickedHeroes = useMemo(
-    () =>
-      picked
-        .map((id) => heroes.find((hero) => hero.id === id))
-        .filter((hero): hero is NonNullable<typeof hero> => Boolean(hero)),
-    [heroes, picked],
-  );
+  const pickedCount = Object.keys(draft).length;
+  const heroById = useMemo(() => new Map(heroes.map((hero) => [hero.id, hero])), [heroes]);
 
   const togglePick = (heroId: string) => {
     if (mySubmitted || remaining <= 0) return;
-    setPicked((previous) => {
-      if (previous.includes(heroId)) return previous.filter((id) => id !== heroId);
-      if (previous.length >= 9) return previous;
-      return [...previous, heroId];
+    setDraft((previous) => {
+      const occupiedSlot = Object.entries(previous).find(([, id]) => id === heroId);
+      if (occupiedSlot) {
+        const next = { ...previous };
+        delete next[Number(occupiedSlot[0])];
+        return next;
+      }
+      if (Object.keys(previous).length >= 8) return previous;
+      const freeSlot = Array.from({ length: 8 }, (_, index) => index).find(
+        (slot) => previous[slot] === undefined,
+      );
+      if (freeSlot === undefined) return previous;
+      return { ...previous, [freeSlot]: heroId };
     });
   };
 
   const submit = () => {
-    const formation = picked.map((heroId, slot) => ({ slot, heroId }));
+    const formation = Object.entries(draft)
+      .map(([slotKey, heroId]) => ({ slot: Number(slotKey), heroId }))
+      .sort((a, b) => a.slot - b.slot);
     if (formation.length > 0) submitFormation(formation);
   };
 
@@ -268,34 +298,47 @@ export function PvpPanel() {
               <section className="flex min-h-0 flex-col">
                 <div className="flex items-center justify-between gap-2 text-[12px]">
                   <span className="font-semibold text-gold-200">
-                    盲选调阵 · 已选 {picked.length}/9
+                    盲选调阵 · 已选 {pickedCount}/8 · {formationTemplate?.name ?? '天覆阵'} 4×4
                   </span>
                   <span className={mySubmitted ? 'text-jade-300' : 'text-mist-300'}>
                     {mySubmitted ? `已提交 ${lastSubmitted?.length ?? 0} 将` : `剩余 ${remaining}s`}
                   </span>
                 </div>
                 <div className="thin-scroll mt-1 min-h-0 flex-1 overflow-y-auto pr-0.5">
-                  <div className="grid grid-cols-3 gap-1">
-                    {Array.from({ length: 9 }, (_, slot) => {
-                      const hero = pickedHeroes[slot];
+                  <div
+                    className="mx-auto grid max-w-[240px] grid-cols-4 gap-1"
+                    data-testid="pvp-formation-grid"
+                    data-pvp-grid="4x4"
+                  >
+                    {FORMATION_CELL_LOCATIONS.map((location) => {
+                      const slot = locationToSlot.get(location);
+                      if (slot === undefined) {
+                        return (
+                          <span
+                            key={`inactive-${location}`}
+                            aria-hidden="true"
+                            className="aspect-square rounded-lg border border-white/[0.04] bg-ink-950/35"
+                          />
+                        );
+                      }
+                      const heroId = draft[slot];
+                      const hero = heroId ? heroById.get(heroId) : undefined;
+                      const locLabel = formationLocationLabel(location, slot);
                       return (
                         <button
-                          key={slot}
+                          key={location}
                           type="button"
                           disabled={!hero || mySubmitted || remaining <= 0}
                           onClick={() => hero && togglePick(hero.id)}
-                          aria-label={hero ? `移除 ${hero.name}` : `空阵位 ${slot + 1}`}
-                          className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-1 ${
+                          aria-label={hero ? `${locLabel}：移除 ${hero.name}` : `${locLabel}：空阵位`}
+                          className={`flex aspect-square min-h-[40px] items-center justify-center rounded-lg px-0.5 ${
                             hero ? 'bg-gold-300/14 text-gold-100' : 'bg-white/[0.035] text-mist-500'
                           } ${FOCUS_RING}`}
                         >
                           {hero ? (
-                            <>
-                              <span className="text-[12px] font-semibold">{slot + 1}</span>
-                              <span className="truncate text-[12px]">{hero.name}</span>
-                            </>
+                            <span className="truncate text-[12px] font-semibold">{hero.name}</span>
                           ) : (
-                            <span className="text-[12px]">{slot + 1}</span>
+                            <span className="text-[12px] text-mist-500">{slot + 1}</span>
                           )}
                         </button>
                       );
@@ -303,7 +346,7 @@ export function PvpPanel() {
                   </div>
                   <div className="scrollbar-none mt-1.5 flex gap-1.5 overflow-x-auto pb-0.5">
                     {heroes.map((hero) => {
-                      const active = picked.includes(hero.id);
+                      const active = Object.values(draft).includes(hero.id);
                       return (
                         <button
                           key={hero.id}
@@ -323,7 +366,7 @@ export function PvpPanel() {
                   </div>
                 </div>
                 <SealButton
-                  disabled={mySubmitted || picked.length === 0 || remaining <= 0}
+                  disabled={mySubmitted || pickedCount === 0 || remaining <= 0}
                   onClick={submit}
                   className="mt-1.5 w-full shrink-0"
                 >

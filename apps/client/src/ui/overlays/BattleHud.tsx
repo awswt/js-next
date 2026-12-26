@@ -24,6 +24,7 @@ export interface BattleHudProps {
 function phaseLabel(frame: DirectorFrame): string {
   if (frame.actionIndex < 0) return '列阵';
   if (frame.isTerminal) return '终局';
+  if (frame.kind === 'SPIRIT') return '灵兽';
   if (!frame.action) return '列阵';
   switch (frame.action.actionType) {
     case 'ULTIMATE_SKILL':
@@ -272,7 +273,13 @@ export function BattleHud({
                       : { background: 'rgba(255, 255, 255, 0.14)', color: '#fef3c7' }
                 }
               >
-                {caption.tone === 'ultimate' ? '奥义' : caption.tone === 'stun' ? '受阻' : '出招'}
+                {frame.kind === 'SPIRIT'
+                  ? '灵兽'
+                  : caption.tone === 'ultimate'
+                    ? '奥义'
+                    : caption.tone === 'stun'
+                      ? '受阻'
+                      : '出招'}
               </span>
               <span className="truncate font-bold text-amber-50">{caption.headline}</span>
               {caption.detail ? (

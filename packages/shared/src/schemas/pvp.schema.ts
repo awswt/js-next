@@ -17,12 +17,13 @@ export type PvpMode = z.infer<typeof PvpModeSchema>;
 export const PVP_DRAFT_SECONDS = 30;
 
 export const PvpDraftSlotSchema = z.object({
-  slot: z.number().int().min(0).max(8),
+  /** 4×4 阵型 8 个有效站位索引 0..7（与 formation_templates.locations 下标同源） */
+  slot: z.number().int().min(0).max(7),
   heroId: z.string().min(1).max(96),
 });
 export type PvpDraftSlot = z.infer<typeof PvpDraftSlotSchema>;
 
-export const PvpDraftSchema = z.array(PvpDraftSlotSchema).max(9);
+export const PvpDraftSchema = z.array(PvpDraftSlotSchema).max(8);
 export type PvpDraft = z.infer<typeof PvpDraftSchema>;
 
 export const PvpRoomPlayerSchema = z.object({

@@ -316,7 +316,12 @@ export async function moveMaze(repos: Repositories, tables: LoadedTables, player
       if (myCtx.units.length === 0) throw appError('FORMATION_INVALID', '请先布阵再探索秘宝迷宫');
       const guardUnits = buildConfiguredEnemyUnits(tables, cfg.guardPool, 'maze_guard');
       const seed = (row.seed + targetX * 131 + targetY * 17 + (cfg.stepsPerDay - state.stepsLeft)) >>> 0;
-      battleReport = simulateBattle({ mode: 'PVE', seed, units: [...myCtx.units, ...guardUnits] });
+      battleReport = simulateBattle({
+        mode: 'PVE',
+        seed,
+        units: [...myCtx.units, ...guardUnits],
+        ...(myCtx.spiritBeast ? { spiritBeasts: { PLAYER: myCtx.spiritBeast } } : {}),
+      });
       battleWon = battleReport.summary.winnerSide === 'PLAYER';
       if (battleWon) {
         rewards = rewardCopies(cfg.guardRewards);
@@ -495,7 +500,19 @@ export async function raidYabiao(repos: Repositories, tables: LoadedTables, play
   if (attackerCtx.units.length === 0) throw appError('FORMATION_INVALID', '请先布阵再劫镖');
   const targetCtx = await loadOpponentUnits(repos, tables, targetPlayerId, {});
   if (targetCtx.units.length === 0) throw appError('PREREQUISITE_NOT_MET', '目标玩家没有可出战的防守阵容');
-  const battleReport = simulateBattle({ mode: 'PVP', seed: seed >>> 0, units: [...attackerCtx.units, ...targetCtx.units] });
+  const battleReport = simulateBattle({
+    mode: 'PVP',
+    seed: seed >>> 0,
+    units: [...attackerCtx.units, ...targetCtx.units],
+    ...(attackerCtx.spiritBeast || targetCtx.spiritBeast
+      ? {
+          spiritBeasts: {
+            ...(attackerCtx.spiritBeast ? { PLAYER: attackerCtx.spiritBeast } : {}),
+            ...(targetCtx.spiritBeast ? { ENEMY: targetCtx.spiritBeast } : {}),
+          },
+        }
+      : {}),
+  });
   const won = battleReport.summary.winnerSide === 'PLAYER';
   let lootCopper = 0;
   let targetLossCopper = 0;

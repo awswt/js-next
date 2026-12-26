@@ -18,6 +18,7 @@ import { wp15SocialApi } from '../../../net/wp15-social-api';
 import { useUiStore } from '../../../stores/ui-store';
 import { SealButton, SelectMenu } from '../../kit';
 import { errorMessage, openReportReplay, Wp15Card, Wp15StatusPill } from './Wp15Shared';
+import { DEFAULT_FORMATION_LOCATIONS, formationLocationLabel } from '../formation/formation-utils';
 
 const PRESET_STATUS_LABEL: Record<string, string> = {
   OPEN: '等待对手',
@@ -150,7 +151,7 @@ export function PresetTab() {
           .map((id) => slotByPreset[id])
           .filter((value): value is number => value !== undefined),
       );
-      const free = [0, 1, 2, 3, 4, 5, 6, 7, 8].find((slot) => !used.has(slot)) ?? 0;
+      const free = [0, 1, 2, 3, 4, 5, 6, 7].find((slot) => !used.has(slot)) ?? 0;
       setSlotByPreset((previous) => ({ ...previous, [entry.id]: free }));
     }
   };
@@ -354,9 +355,12 @@ export function PresetTab() {
                                 }))
                               }
                               className="mt-1"
-                              options={Array.from({ length: 9 }, (_, slot) => ({
+                              options={Array.from({ length: 8 }, (_, slot) => ({
                                 value: String(slot),
-                                label: `阵位 ${slot + 1}`,
+                                label: `${slot + 1}号位 · ${formationLocationLabel(
+                                  DEFAULT_FORMATION_LOCATIONS[slot] ?? slot + 1,
+                                  slot,
+                                )}`,
                                 disabled: usedByOthers.includes(slot),
                               }))}
                             />

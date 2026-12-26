@@ -16,12 +16,14 @@ import type {
   Wp8GeneralUpgradePageResponse,
   Wp8ProgressionState,
 } from '@js/shared';
+import { BattleReportSchema, type BattleReport } from '@js/shared';
 import { wp8ProgressionApi } from '../../../net/wp8-progression-api';
 import { formatStatLabel } from '../../../lib/zh-labels';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { QuantityStepper, SealButton, SelectMenu, StatLine } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
+import { openReportReplay } from '../wp15/Wp15Shared';
 
 type Wp8View =
   | 'general-book'
@@ -123,7 +125,11 @@ export function Wp8ProgressionPanel() {
   const [upgradeReload, setUpgradeReload] = useState(0);
   const [injectGeneralId, setInjectGeneralId] = useState('77');
   const [injectExp, setInjectExp] = useState('1000');
-  const [lastBattle, setLastBattle] = useState<{ won: boolean; rounds: number } | null>(null);
+  const [lastBattle, setLastBattle] = useState<{
+    won: boolean;
+    rounds: number;
+    battleReport?: BattleReport;
+  } | null>(null);
 
   const loadAll = async () => {
     setLoading(true);
@@ -455,7 +461,12 @@ export function Wp8ProgressionPanel() {
                       (response) => {
                         const won = resultBoolean(response.result, 'won');
                         const rounds = resultNumber(response.result, 'rounds') ?? 0;
-                        setLastBattle({ won: Boolean(won), rounds });
+                        const parsedReport = BattleReportSchema.safeParse(response.result.battleReport);
+                        setLastBattle({
+                          won: Boolean(won),
+                          rounds,
+                          ...(parsedReport.success ? { battleReport: parsedReport.data } : {}),
+                        });
                         return `已通过 ${rounds} 回合的真实战报结算`;
                       },
                     )
@@ -480,7 +491,12 @@ export function Wp8ProgressionPanel() {
                         (response) => {
                           const won = resultBoolean(response.result, 'won');
                           const rounds = resultNumber(response.result, 'rounds') ?? 0;
-                          setLastBattle({ won: Boolean(won), rounds });
+                          const parsedReport = BattleReportSchema.safeParse(response.result.battleReport);
+                          setLastBattle({
+                            won: Boolean(won),
+                            rounds,
+                            ...(parsedReport.success ? { battleReport: parsedReport.data } : {}),
+                          });
                           const free = resultBoolean(response.result, 'free');
                           return free ? '本次免费复活' : '已消耗元宝复活';
                         },
@@ -499,9 +515,29 @@ export function Wp8ProgressionPanel() {
                 </p>
               ) : null}
               {lastBattle ? (
-                <p className={`mt-2 text-[12px] ${lastBattle.won ? 'text-jade-300' : 'text-cinnabar-400'}`}>
-                  最近战报：{lastBattle.won ? '胜利' : '失败'} · {lastBattle.rounds} 回合
-                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <p className={`text-[12px] ${lastBattle.won ? 'text-jade-300' : 'text-cinnabar-400'}`}>
+                    最近战报：{lastBattle.won ? '胜利' : '失败'} · {lastBattle.rounds} 回合
+                  </p>
+                  {lastBattle.battleReport ? (
+                    <SealButton
+                      variant="secondary"
+                      onClick={() =>
+                        openReportReplay(lastBattle.battleReport!, {
+                          won: lastBattle.won,
+                          title: '将星挑战',
+                          opponentName: '将星守关阵容',
+                          chapterName: '将星录',
+                        })
+                      }
+                      className="min-h-[40px] px-3 text-[12px]"
+                      data-testid="wp8-star-3d-replay"
+                    >
+                      <Swords size={14} aria-hidden="true" />
+                      3D 回放
+                    </SealButton>
+                  ) : null}
+                </div>
               ) : null}
             </section>
             <section className={CARD}>

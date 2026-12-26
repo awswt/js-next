@@ -32,6 +32,7 @@ export function useFormationState() {
 
   const heroes = snapshot?.heroes ?? [];
   const playerLevel = snapshot?.player.level ?? 1;
+  const techLevels = snapshot?.techSpirit?.techLevels;
   const [draft, setDraft] = useState<Record<number, string>>(() =>
     buildInitialDraft(snapshot?.formation ?? []),
   );
@@ -81,12 +82,12 @@ export function useFormationState() {
   }, [snapshot?.formationTemplateId]);
 
   const formations = useMemo<readonly FormationOption[]>(() => {
-    const base = serverFormations ?? buildFallbackFormationOptions(playerLevel);
+    const base = serverFormations ?? buildFallbackFormationOptions(playerLevel, techLevels);
     return base.map((option) => ({
       ...option,
-      unlocked: evaluateFormationUnlock(option.id, playerLevel).unlocked,
+      unlocked: evaluateFormationUnlock(option.id, playerLevel, techLevels).unlocked,
     }));
-  }, [serverFormations, playerLevel]);
+  }, [serverFormations, playerLevel, techLevels]);
 
   const selectedTemplate = useMemo(
     () => formations.find((option) => option.id === selectedTemplateId) ?? formations[0],
@@ -390,7 +391,12 @@ export function useFormationState() {
     const option = formations.find((item) => item.id === templateId);
     if (!option) return;
     if (!option.unlocked) {
-      setHint(`阵型「${option.name}」尚未解锁：需要玩家等级 Lv.${option.requiredLevel}（当前 Lv.${playerLevel}）`);
+      const evaluation = evaluateFormationUnlock(templateId, playerLevel, techLevels);
+      setHint(
+        evaluation.reason === 'TECH_LOCKED'
+          ? `阵型「${option.name}」尚未解锁：需先在科技树研习「${option.name}」科技 Lv.${evaluation.requiredTechLevel ?? 1}`
+          : `阵型「${option.name}」尚未解锁：需要玩家等级 Lv.${option.requiredLevel}（当前 Lv.${playerLevel}）`,
+      );
       return;
     }
     setSelectedTemplateId(templateId);

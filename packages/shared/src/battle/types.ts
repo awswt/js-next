@@ -109,6 +109,9 @@ export const BattleUnitSnapshotSchema = z.object({
   id: z.string().min(1),
   side: BattleSideSchema,
   slot: z.number().int().min(0).max(8),
+  /** 4×4 阵法棋盘行列（0..3）：由阵型模板 locations[slot] 解析；旧 3×3 槽位省略时按 slot/3 投影。 */
+  gridRow: z.number().int().min(0).max(3).optional(),
+  gridCol: z.number().int().min(0).max(3).optional(),
   templateId: z.string().min(1).optional(),
   name: z.string().min(1).optional(),
   maxHp: z.number().int().positive(),
@@ -420,6 +423,9 @@ export const BattleUnitResultSchema = z.object({
   id: z.string().min(1),
   side: BattleSideSchema,
   slot: z.number().int().min(0).max(8),
+  /** 4×4 阵法棋盘行列（0..3），供回放/3D 舞台精确定位。 */
+  gridRow: z.number().int().min(0).max(3).optional(),
+  gridCol: z.number().int().min(0).max(3).optional(),
   name: z.string().min(1),
   hp: z.number().int().min(0),
   maxHp: z.number().int().positive(),
@@ -498,6 +504,8 @@ export interface BattleUnitState {
   id: string;
   side: BattleSide;
   slot: number;
+  gridRow?: number;
+  gridCol?: number;
   templateId?: string;
   name: string;
   maxHp: number;
@@ -525,6 +533,10 @@ export interface BattleUnitState {
   specialities: BattleSpecialitySnapshot[];
   reviveTriggered: boolean;
   fatalGuardUsed: boolean;
+  /** 本场累计击杀数（供 spec_stronger_kill_num 等成长型特技使用） */
+  killCount?: number;
+  /** spec_recover_after_fatal_hit 每场仅触发一次的自我复活标记 */
+  selfReviveUsed?: boolean;
   lowHpRecoverRound?: number;
   /** WP10「英雄意志」：是否携带一次致命伤害保底。 */
   fatalGuardOnce?: boolean;

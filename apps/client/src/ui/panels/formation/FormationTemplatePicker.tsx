@@ -117,7 +117,11 @@ export function FormationTemplatePicker({
                 </span>
               </span>
               {locked ? (
-                <span className="text-[10px] leading-tight text-amber-200/90">Lv.{formation.requiredLevel} 解锁</span>
+                <span className="text-[10px] leading-tight text-amber-200/90">
+                  {formation.techLevel !== undefined && formation.techLevel < 1
+                    ? `研习「${formation.name}」科技解锁`
+                    : `Lv.${formation.requiredLevel} 解锁`}
+                </span>
               ) : null}
             </button>
           );

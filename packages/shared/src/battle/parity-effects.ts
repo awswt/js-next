@@ -33,6 +33,59 @@ export const KEY_PASSIVE_CATEGORIES = [
   'AURA',
 ] as const satisfies readonly PassiveEffectCategory[];
 
+/**
+ * 已被战斗内核消费（含 parity.ts 战前免疫/开场护盾提示）的原版 effectKind 清单。
+ * 供覆盖率门禁与审计脚本共享，新增实现时必须同步登记。
+ */
+export const IMPLEMENTED_SPECIALITY_EFFECT_KINDS = [
+  'spec_hp',
+  'spec_hp_perc',
+  'spec_attack',
+  'spec_attack_perc',
+  'spec_defence',
+  'spec_defence_perc',
+  'spec_spell_perc',
+  'spec_crit',
+  'spec_crit_reduce',
+  'spec_hit',
+  'spec_dodge',
+  'spec_block',
+  'spec_modify_damage_crit',
+  'spec_modify_damage_final',
+  'spec_modify_final_dam',
+  'spec_damage_reduce',
+  'spec_modify_dam_vs_type',
+  'spec_modify_dam_vs_school',
+  'spec_modify_dam_vs_school_be_hit',
+  'spec_modify_dam_with_buff',
+  'spec_stronger_overtime',
+  'spec_stronger_kill_num',
+  'spec_stronger_death_num',
+  'spec_stronger_rage_num',
+  'spec_recover_troop',
+  'spec_damage_limit',
+  'spec_damage_limit_by_maxhp',
+  'spec_blockbreak',
+  'spec_recover_after_fatal_hit',
+  'spec_chase',
+  'spec_counter',
+  'spec_vampire',
+  'spec_execution',
+  'spec_revive_friend_when_dead',
+  'spec_recover_all_friends_when_dead',
+  'spec_formation_hp_percent',
+  'spec_calc_rage_when_be_hit',
+  'spec_calc_rage_when_action',
+  'spec_immune_rage_down',
+  'spec_increase_rage_when_actor_handle',
+  'spec_initiative',
+  'spec_fatal_hit_buff',
+  'spec_low_hp_recover',
+  'spec_reflect_damage',
+  'spec_immune_buff',
+  'spec_act_skill_before_battle',
+] as const;
+
 export interface SpecialityEffectDescriptor {
   slot: 1 | 2 | 3;
   kind: string;
@@ -75,8 +128,11 @@ export interface ResolvedParityTraits {
   defencePct: number;
   spellPct: number;
   critDelta: number;
+  critDamageAdd: number;
   dodgeDelta: number;
   blockDelta: number;
+  hitDelta: number;
+  critResistDelta: number;
   damageBonus: number;
   damageReduction: number;
   damageReductionByType: {
@@ -84,6 +140,41 @@ export interface ResolvedParityTraits {
     spell: number;
     fixed: number;
   };
+  /** spec_modify_dam_vs_type：按攻击/受击伤害类型乘区（默认 1）。 */
+  damageTakenTypeMultiplier: {
+    physical: number;
+    spell: number;
+    fixed: number;
+  };
+  /** spec_modify_dam_vs_school：对指定兵种派系造成伤害倍率（key=army.schoolId，默认 1）。 */
+  damageVsSchool: Record<number, number>;
+  /** spec_modify_dam_vs_school_be_hit：受到指定兵种派系伤害倍率（默认 1）。 */
+  damageTakenVsSchool: Record<number, number>;
+  /** spec_modify_dam_with_buff：目标带负面/正面状态时的额外增伤（小数）。 */
+  damageBonusVsNegativePct: number;
+  damageBonusVsPositivePct: number;
+  /** spec_stronger_overtime：每回合递增增伤（小数/回合）。 */
+  overtimeDamagePctPerRound: number;
+  /** spec_stronger_kill_num：每击杀一个单位增加伤害（小数/击杀）。 */
+  damagePerKillPct: number;
+  /** spec_stronger_death_num：我方每阵亡一人增加伤害（小数/阵亡）。 */
+  damagePerAllyDeathPct: number;
+  /** spec_stronger_rage_num：每点怒气增加伤害（小数/点）。 */
+  damagePerRagePct: number;
+  /** spec_recover_troop：每回合行动前按最大生命回复比例。 */
+  regenMaxHpPctPerRound: number;
+  /** spec_damage_limit：按伤害类型固定减伤。 */
+  flatDamageReduceByType: {
+    physical: number;
+    spell: number;
+    fixed: number;
+  };
+  /** spec_damage_limit_by_maxhp：单段伤害上限（最大生命比例，0=不限制）。 */
+  maxDamagePerHitPct: number;
+  /** spec_blockbreak：无视目标格挡。 */
+  ignoreBlock: boolean;
+  /** spec_recover_after_fatal_hit：阵亡时自我复活一次，恢复最大生命比例。 */
+  selfRevivePct: number;
   chaseCount: number;
   chaseChance: number;
   counterChance: number;
@@ -116,11 +207,28 @@ export function createEmptyParityTraits(): ResolvedParityTraits {
     defencePct: 0,
     spellPct: 0,
     critDelta: 0,
+    critDamageAdd: 0,
     dodgeDelta: 0,
     blockDelta: 0,
+    hitDelta: 0,
+    critResistDelta: 0,
     damageBonus: 0,
     damageReduction: 0,
     damageReductionByType: { physical: 0, spell: 0, fixed: 0 },
+    damageTakenTypeMultiplier: { physical: 1, spell: 1, fixed: 1 },
+    damageVsSchool: {},
+    damageTakenVsSchool: {},
+    damageBonusVsNegativePct: 0,
+    damageBonusVsPositivePct: 0,
+    overtimeDamagePctPerRound: 0,
+    damagePerKillPct: 0,
+    damagePerAllyDeathPct: 0,
+    damagePerRagePct: 0,
+    regenMaxHpPctPerRound: 0,
+    flatDamageReduceByType: { physical: 0, spell: 0, fixed: 0 },
+    maxDamagePerHitPct: 0,
+    ignoreBlock: false,
+    selfRevivePct: 0,
     chaseCount: 0,
     chaseChance: 0,
     counterChance: 0,
@@ -168,6 +276,25 @@ function mergeShieldList(
   return out;
 }
 
+type DamageSchoolKey = 'physical' | 'spell' | 'fixed';
+
+function normalizeDamageKey(raw: string | undefined): DamageSchoolKey | null {
+  const value = (raw ?? '').toLowerCase();
+  if (value === 'physical' || value === 'physics') return 'physical';
+  if (value === 'spell' || value === 'magical' || value === 'magic') return 'spell';
+  if (value === 'fixed' || value === 'true') return 'fixed';
+  return null;
+}
+
+function mergeSchoolMultiplier(
+  target: Record<number, number>,
+  schoolId: number,
+  multiplier: number,
+): void {
+  if (!Number.isFinite(schoolId) || schoolId <= 0 || !Number.isFinite(multiplier) || multiplier <= 0) return;
+  target[schoolId] = (target[schoolId] ?? 1) * multiplier;
+}
+
 /** 将单个特技的多个 effect 槽解析为可执行运行时特性。 */
 export function resolveSpecialityTraits(
   effects: readonly SpecialityEffectDescriptor[],
@@ -206,11 +333,21 @@ export function resolveSpecialityTraits(
       case 'spec_crit':
         traits.critDelta += finiteParam(effect, 0) / 100;
         break;
+      case 'spec_crit_reduce':
+        traits.critResistDelta += finiteParam(effect, 0) / 100;
+        break;
+      case 'spec_hit':
+        traits.hitDelta += finiteParam(effect, 0) / 100;
+        break;
       case 'spec_dodge':
         traits.dodgeDelta += finiteParam(effect, 0) / 100;
         break;
       case 'spec_block':
         traits.blockDelta += finiteParam(effect, 0) / 100;
+        break;
+      case 'spec_modify_damage_crit':
+        traits.critDelta += finiteParam(effect, 0) / 100;
+        traits.critDamageAdd += finiteParam(effect, 0) / 100;
         break;
       case 'spec_modify_damage_final':
       case 'spec_modify_final_dam':
@@ -225,6 +362,77 @@ export function resolveSpecialityTraits(
         else traits.damageReduction += value;
         break;
       }
+      case 'spec_modify_dam_vs_type': {
+        const kind = normalizeDamageKey(effect.params[1]);
+        const multiplier = finiteParam(effect, 2, 1);
+        if (kind && multiplier > 0) {
+          traits.damageTakenTypeMultiplier[kind] *= multiplier;
+        }
+        break;
+      }
+      case 'spec_modify_dam_vs_school': {
+        const schoolId = finiteParam(effect, 0);
+        const multiplier = finiteParam(effect, 1, 1);
+        if (multiplier > 0) {
+          mergeSchoolMultiplier(traits.damageVsSchool, schoolId, multiplier);
+        }
+        break;
+      }
+      case 'spec_modify_dam_vs_school_be_hit': {
+        const schoolId = finiteParam(effect, 0);
+        const multiplier = finiteParam(effect, 1, 1);
+        if (multiplier > 0) mergeSchoolMultiplier(traits.damageTakenVsSchool, schoolId, multiplier);
+        break;
+      }
+      case 'spec_modify_dam_with_buff': {
+        const polarity = finiteParam(effect, 0, -1);
+        const value = Math.max(0, finiteParam(effect, 2)) / 100;
+        if (polarity === -1) traits.damageBonusVsNegativePct += value;
+        else if (polarity === -2) traits.damageBonusVsPositivePct += value;
+        break;
+      }
+      case 'spec_stronger_overtime':
+        traits.overtimeDamagePctPerRound += Math.max(0, finiteParam(effect, 0)) / 100;
+        break;
+      case 'spec_stronger_kill_num':
+        traits.damagePerKillPct += Math.max(0, finiteParam(effect, 0)) / 100;
+        break;
+      case 'spec_stronger_death_num':
+        traits.damagePerAllyDeathPct += Math.max(0, finiteParam(effect, 0)) / 100;
+        break;
+      case 'spec_stronger_rage_num':
+        traits.damagePerRagePct += Math.max(0, finiteParam(effect, 0)) / 100;
+        break;
+      case 'spec_recover_troop': {
+        const pct = finiteParam(effect, 1) > 0 ? finiteParam(effect, 1) : finiteParam(effect, 0);
+        traits.regenMaxHpPctPerRound += Math.max(0, pct) / 100;
+        break;
+      }
+      case 'spec_damage_limit': {
+        const kind = normalizeDamageKey(effect.params[0]);
+        const flat = Math.max(0, finiteParam(effect, 1));
+        const capPct = Math.max(0, finiteParam(effect, 2));
+        if (kind && flat > 0) traits.flatDamageReduceByType[kind] += flat;
+        if (capPct > 0) traits.maxDamagePerHitPct = Math.min(traits.maxDamagePerHitPct || 1, capPct / 100);
+        break;
+      }
+      case 'spec_damage_limit_by_maxhp': {
+        const numeric = effect.params
+          .map((value) => Number(value))
+          .filter((value) => Number.isFinite(value) && value > 0);
+        const pct = numeric[0] ?? 0;
+        if (pct > 0) traits.maxDamagePerHitPct = Math.min(traits.maxDamagePerHitPct || 1, pct / 100);
+        break;
+      }
+      case 'spec_blockbreak':
+        traits.ignoreBlock = true;
+        break;
+      case 'spec_recover_after_fatal_hit':
+        traits.selfRevivePct = Math.max(
+          traits.selfRevivePct,
+          normalizeRatio(finiteParam(effect, 0), true),
+        );
+        break;
       case 'spec_chase':
         traits.chaseCount += Math.max(0, Math.floor(finiteParam(effect, 0)));
         traits.chaseChance = Math.max(
@@ -304,6 +512,22 @@ export function mergeParityTraits(
   left: ResolvedParityTraits,
   right: ResolvedParityTraits,
 ): ResolvedParityTraits {
+  const mergeSchoolMap = (
+    a: Record<number, number>,
+    b: Record<number, number>,
+  ): Record<number, number> => {
+    const out: Record<number, number> = { ...a };
+    for (const [key, value] of Object.entries(b)) {
+      const numericKey = Number(key);
+      out[numericKey] = (out[numericKey] ?? 1) * value;
+    }
+    return out;
+  };
+  const positiveMin = (a: number, b: number): number => {
+    if (a <= 0) return b;
+    if (b <= 0) return a;
+    return Math.min(a, b);
+  };
   return {
     hpFlat: left.hpFlat + right.hpFlat,
     hpPct: left.hpPct + right.hpPct,
@@ -313,8 +537,11 @@ export function mergeParityTraits(
     defencePct: left.defencePct + right.defencePct,
     spellPct: left.spellPct + right.spellPct,
     critDelta: left.critDelta + right.critDelta,
+    critDamageAdd: left.critDamageAdd + right.critDamageAdd,
     dodgeDelta: left.dodgeDelta + right.dodgeDelta,
     blockDelta: left.blockDelta + right.blockDelta,
+    hitDelta: left.hitDelta + right.hitDelta,
+    critResistDelta: left.critResistDelta + right.critResistDelta,
     damageBonus: left.damageBonus + right.damageBonus,
     damageReduction: left.damageReduction + right.damageReduction,
     damageReductionByType: {
@@ -322,6 +549,28 @@ export function mergeParityTraits(
       spell: left.damageReductionByType.spell + right.damageReductionByType.spell,
       fixed: left.damageReductionByType.fixed + right.damageReductionByType.fixed,
     },
+    damageTakenTypeMultiplier: {
+      physical: left.damageTakenTypeMultiplier.physical * right.damageTakenTypeMultiplier.physical,
+      spell: left.damageTakenTypeMultiplier.spell * right.damageTakenTypeMultiplier.spell,
+      fixed: left.damageTakenTypeMultiplier.fixed * right.damageTakenTypeMultiplier.fixed,
+    },
+    damageVsSchool: mergeSchoolMap(left.damageVsSchool, right.damageVsSchool),
+    damageTakenVsSchool: mergeSchoolMap(left.damageTakenVsSchool, right.damageTakenVsSchool),
+    damageBonusVsNegativePct: left.damageBonusVsNegativePct + right.damageBonusVsNegativePct,
+    damageBonusVsPositivePct: left.damageBonusVsPositivePct + right.damageBonusVsPositivePct,
+    overtimeDamagePctPerRound: left.overtimeDamagePctPerRound + right.overtimeDamagePctPerRound,
+    damagePerKillPct: left.damagePerKillPct + right.damagePerKillPct,
+    damagePerAllyDeathPct: left.damagePerAllyDeathPct + right.damagePerAllyDeathPct,
+    damagePerRagePct: left.damagePerRagePct + right.damagePerRagePct,
+    regenMaxHpPctPerRound: left.regenMaxHpPctPerRound + right.regenMaxHpPctPerRound,
+    flatDamageReduceByType: {
+      physical: left.flatDamageReduceByType.physical + right.flatDamageReduceByType.physical,
+      spell: left.flatDamageReduceByType.spell + right.flatDamageReduceByType.spell,
+      fixed: left.flatDamageReduceByType.fixed + right.flatDamageReduceByType.fixed,
+    },
+    maxDamagePerHitPct: positiveMin(left.maxDamagePerHitPct, right.maxDamagePerHitPct),
+    ignoreBlock: left.ignoreBlock || right.ignoreBlock,
+    selfRevivePct: Math.max(left.selfRevivePct, right.selfRevivePct),
     chaseCount: Math.max(left.chaseCount, right.chaseCount),
     chaseChance: Math.max(left.chaseChance, right.chaseChance),
     counterChance: clamp01(left.counterChance + right.counterChance),

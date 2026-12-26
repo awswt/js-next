@@ -488,6 +488,7 @@ export async function challengeTalent(
     mode: 'PVE',
     seed,
     units: [...battleCtx.units, ...enemyUnits],
+    ...(battleCtx.spiritBeast ? { spiritBeasts: { PLAYER: battleCtx.spiritBeast } } : {}),
   });
   const won = battleReport.summary.winnerSide === 'PLAYER';
   let rankAfter = talentRow.rank;
@@ -2284,6 +2285,7 @@ async function handlePremiumQuestAction(
       mode: 'PVE',
       seed,
       units: [...battleCtx.units, ...enemyUnits],
+      ...(battleCtx.spiritBeast ? { spiritBeasts: { PLAYER: battleCtx.spiritBeast } } : {}),
     });
     won = battleReport.summary.winnerSide === 'PLAYER';
     if (won) {
@@ -2519,6 +2521,7 @@ export async function handleGeneralQuestAction(
       mode: 'PVE',
       seed,
       units: [...battleCtx.units, ...enemyUnits],
+      ...(battleCtx.spiritBeast ? { spiritBeasts: { PLAYER: battleCtx.spiritBeast } } : {}),
     });
     won = battleReport.summary.winnerSide === 'PLAYER';
     if (won) {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Compass, MapPin, Shield, Swords } from 'lucide-react';
 import type {
+  BattleReport,
   Wp14aBattleReportSummary,
   Wp14aWorldCityView,
   Wp14aWorldMapResponse,
@@ -14,6 +15,8 @@ import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { SealButton, StageShell, StatLine } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
+import { BattleReportView } from '../../phase5/BattleReportView';
+import { openReportReplay } from '../wp15/Wp15Shared';
 
 type WorldTab = 'cities' | 'resources';
 
@@ -50,6 +53,12 @@ export function WorldMapPanel() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [battleResult, setBattleResult] = useState<{
+    report: BattleReport;
+    won: boolean;
+    text: string;
+    opponentName: string;
+  } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -99,6 +108,14 @@ export function WorldMapPanel() {
     run(`occupy:${city.id}`, async () => {
       const res = await wp14aApi.worldOccupy(city.id);
       applySnapshot(res.playerState);
+      if (res.battleReport) {
+        setBattleResult({
+          report: res.battleReport,
+          won: res.won,
+          text: res.won ? `已占领${city.name}` : `${city.name}占领失败：守军击退了你`,
+          opponentName: `${city.name}守军`,
+        });
+      }
       pushToast({
         tone: res.won ? 'success' : 'error',
         title: res.won ? `已占领${city.name}` : `${city.name}占领失败`,
@@ -111,6 +128,14 @@ export function WorldMapPanel() {
     run(`plunder:${city.id}`, async () => {
       const res = await wp14aApi.worldPlunder(city.id);
       applySnapshot(res.playerState);
+      if (res.battleReport) {
+        setBattleResult({
+          report: res.battleReport,
+          won: res.won,
+          text: res.won ? `${city.name}掠夺成功` : `${city.name}掠夺失败：守军击退了你`,
+          opponentName: city.ownerName ?? `${city.name}守军`,
+        });
+      }
       pushToast({
         tone: res.won ? 'reward' : 'error',
         title: res.won ? `${city.name}掠夺成功` : `${city.name}掠夺失败`,
@@ -123,6 +148,14 @@ export function WorldMapPanel() {
     run(`res-occupy:${node.id}`, async () => {
       const res = await wp14aApi.worldResourceOccupy(node.id);
       applySnapshot(res.playerState);
+      if (res.battleReport) {
+        setBattleResult({
+          report: res.battleReport,
+          won: res.won,
+          text: res.won ? `已占领${node.name}` : `${node.name}占领失败：守军击退了你`,
+          opponentName: `${node.name}守军`,
+        });
+      }
       pushToast({
         tone: res.won ? 'success' : 'error',
         title: res.won ? `已占领${node.name}` : `${node.name}占领失败`,
@@ -195,6 +228,49 @@ export function WorldMapPanel() {
               <div className="mb-1 text-[13px] font-semibold text-gold-100">最近战报</div>
               <ReportStrip reports={reports} />
             </section>
+
+            {battleResult ? (
+              <section
+                className="mb-3 rounded-[18px] border border-gold-300/25 bg-ink-950/45 p-3"
+                data-testid="wp14a-world-battle-result"
+              >
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div
+                    className={`text-[14px] font-semibold ${
+                      battleResult.won ? 'text-jade-300' : 'text-cinnabar-400'
+                    }`}
+                  >
+                    {battleResult.text}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SealButton
+                      variant="secondary"
+                      onClick={() =>
+                        openReportReplay(battleResult.report, {
+                          won: battleResult.won,
+                          title: battleResult.text,
+                          opponentName: battleResult.opponentName,
+                          chapterName: '世界地图',
+                        })
+                      }
+                      className="min-h-[40px] px-3 text-[12px]"
+                      data-testid="wp14a-world-3d-replay"
+                    >
+                      <Swords size={14} aria-hidden="true" />
+                      3D 回放
+                    </SealButton>
+                    <SealButton
+                      variant="ghost"
+                      onClick={() => setBattleResult(null)}
+                      className="min-h-[40px] px-3 text-[12px]"
+                    >
+                      收起战报
+                    </SealButton>
+                  </div>
+                </div>
+                <BattleReportView report={battleResult.report} defaultPlayerWon={battleResult.won} />
+              </section>
+            ) : null}
 
             {tab === 'cities' ? (
               <section data-testid="wp14a-world-cities">

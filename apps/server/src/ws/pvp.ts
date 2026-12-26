@@ -171,6 +171,9 @@ export function createPvpManager(ctx: AppContext, deliver: Deliver): PvpManager 
     const slots = new Set<number>();
     const heroIds = new Set<string>();
     for (const item of formation) {
+      if (!Number.isInteger(item.slot) || item.slot < 0 || item.slot > 7) {
+        throw appError('VALIDATION_ERROR', '实时 PvP 阵位须为 4×4 阵型有效站位索引 0..7');
+      }
       if (slots.has(item.slot)) throw appError('VALIDATION_ERROR', '阵容站位不能重复');
       if (heroIds.has(item.heroId)) throw appError('VALIDATION_ERROR', '同一武将不能重复上阵');
       slots.add(item.slot);
@@ -274,7 +277,19 @@ export function createPvpManager(ctx: AppContext, deliver: Deliver): PvpManager 
     if (ctxA.units.length === 0 || ctxB.units.length === 0) throw appError('FORMATION_INVALID', '阵容无效，无法开战');
     const unitsA = ctxA.units;
     const unitsB = toEnemySide(ctxB.units);
-    const battleReport = simulateBattle({ mode: 'PVP', seed, units: [...unitsA, ...unitsB] });
+    const battleReport = simulateBattle({
+      mode: 'PVP',
+      seed,
+      units: [...unitsA, ...unitsB],
+      ...(ctxA.spiritBeast || ctxB.spiritBeast
+        ? {
+            spiritBeasts: {
+              ...(ctxA.spiritBeast ? { PLAYER: ctxA.spiritBeast } : {}),
+              ...(ctxB.spiritBeast ? { ENEMY: ctxB.spiritBeast } : {}),
+            },
+          }
+        : {}),
+    });
     const aWon = battleReport.summary.winnerSide === 'PLAYER';
 
     const rewardsA: Reward[] = (aWon ? ctx.tables.gameConfig.arena.winRewards : ctx.tables.gameConfig.arena.lossRewards).map((r) => ({ ...r }));
@@ -527,9 +542,9 @@ export function createPvpManager(ctx: AppContext, deliver: Deliver): PvpManager 
 }
 
 function slotsOf(draft: PvpDraft): (string | null)[] {
-  const slots: (string | null)[] = Array.from({ length: 9 }, () => null);
+  const slots: (string | null)[] = Array.from({ length: 8 }, () => null);
   for (const item of draft) {
-    if (item.slot >= 0 && item.slot <= 8) slots[item.slot] = item.heroId;
+    if (item.slot >= 0 && item.slot <= 7) slots[item.slot] = item.heroId;
   }
   return slots;
 }

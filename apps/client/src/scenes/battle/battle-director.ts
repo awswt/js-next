@@ -8,15 +8,17 @@
  *  - 同一份 BattleReport 无论 1x 播完、3x 播完还是 skip 跳过，终局帧状态完全相同；
  *  - 不进行任何战斗演算，只做 BattleReport 事件的忠实回放。
  */
-import type { BattleReport, TurnActionFrame } from '@js/shared';
+import type { BattleReport, SpiritActionFrame, TurnActionFrame } from '@js/shared';
 import {
   actionDurationMs,
   describeAction,
-  flattenActions,
+  describeSpiritAction,
+  flattenPlaybackSteps,
   initialVitals,
+  spiritDurationMs,
   vitalsAt,
   type ActionDescription,
-  type FlatAction,
+  type PlaybackStep,
   type VitalsMap,
 } from '../../battle/playback';
 
@@ -32,12 +34,17 @@ export const OPENING_FRAME_MS = 700;
 export interface DirectorFrame {
   /** 帧序号：0 = 开场帧，1..N = 第 1..N 个动作 */
   cursor: number;
-  /** 战斗动作下标：-1 = 开场，0..N-1 = 动作 */
+  /** 回放步下标：-1 = 开场，0..N-1 = 灵兽/武将回放步 */
   actionIndex: number;
   /** 回合数：开场为 0 */
   round: number;
+  /** 帧类型：开场 / 灵兽施法 / 武将动作 */
+  kind: 'OPENING' | 'SPIRIT' | 'HERO';
+  /** 武将动作帧（灵兽步/开场为 null） */
   action: TurnActionFrame | null;
-  flat: FlatAction | null;
+  /** 灵兽施法帧（非灵兽步为 null） */
+  spiritAction: SpiritActionFrame | null;
+  flat: PlaybackStep | null;
   /** HUD 字幕描述（开场帧为 null） */
   caption: ActionDescription | null;
   /** 该帧对应的全场单位状态（含本帧动作结算后） */
@@ -76,31 +83,53 @@ export function buildFrames(
   report: BattleReport,
   names: Readonly<Record<string, string>> = collectUnitNames(report),
 ): DirectorFrame[] {
-  const flat = flattenActions(report);
+  const steps = flattenPlaybackSteps(report);
   const frames: DirectorFrame[] = [];
   const openingVitals = vitalsAt(report, -1);
   frames.push({
     cursor: 0,
     actionIndex: -1,
     round: 0,
+    kind: 'OPENING',
     action: null,
+    spiritAction: null,
     flat: null,
     caption: null,
     vitals: openingVitals,
     isUltimate: false,
-    isTerminal: flat.length === 0,
+    isTerminal: steps.length === 0,
   });
-  flat.forEach((item, position) => {
+  steps.forEach((step, position) => {
+    const isTerminal = position === steps.length - 1;
+    if (step.kind === 'SPIRIT' && step.spiritAction) {
+      frames.push({
+        cursor: position + 1,
+        actionIndex: step.index,
+        round: step.round,
+        kind: 'SPIRIT',
+        action: null,
+        spiritAction: step.spiritAction,
+        flat: step,
+        caption: describeSpiritAction(step.spiritAction),
+        vitals: vitalsAt(report, step.index),
+        isUltimate: true,
+        isTerminal,
+      });
+      return;
+    }
+    const action = step.action!;
     frames.push({
       cursor: position + 1,
-      actionIndex: item.index,
-      round: item.round,
-      action: item.action,
-      flat: item,
-      caption: describeAction(item.action, names),
-      vitals: vitalsAt(report, item.index),
-      isUltimate: item.action.actionType === 'ULTIMATE_SKILL',
-      isTerminal: position === flat.length - 1,
+      actionIndex: step.index,
+      round: step.round,
+      kind: 'HERO',
+      action,
+      spiritAction: null,
+      flat: step,
+      caption: describeAction(action, names),
+      vitals: vitalsAt(report, step.index),
+      isUltimate: action.actionType === 'ULTIMATE_SKILL',
+      isTerminal,
     });
   });
   return frames;
@@ -137,6 +166,7 @@ export function terminalFrame(state: DirectorState): DirectorFrame {
 /** 当前帧在给定倍速下的停留时长（毫秒）。 */
 export function frameDelayMs(frame: DirectorFrame, speed: number): number {
   const divisor = speed > 0 ? speed : 1;
+  if (frame.kind === 'SPIRIT') return spiritDurationMs(speed);
   if (!frame.action) return Math.max(140, Math.round(OPENING_FRAME_MS / divisor));
   return actionDurationMs(frame.action, speed);
 }

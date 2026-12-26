@@ -122,7 +122,7 @@ const BattleLighting = memo(function BattleLighting() {
 /**
  * 3D 浮空校场主舞台：
  * - 国风黄昏天幕（墨蓝天穹 → 暖金落霞）与下方云海雾层
- * - 八角汉白玉浮空石台、鎏金护边、中线八卦阵纹与 18 格九宫格符文座
+ * - 八角汉白玉浮空石台、鎏金护边、中线八卦阵纹与 32 格 4×4 棋盘符文座
  * - 阵营战旗（Shader 飘动）与四角灵灯柱光束
  */
 export function BattleArena({
@@ -535,13 +535,12 @@ export function BattleArena({
   const gridPads = useMemo(() => {
     const pads: Array<{ key: string; side: BattleSide; pos: [number, number, number] }> = [];
     for (const side of ['PLAYER', 'ENEMY'] as const) {
-      for (let rank = 0; rank < GRID_RANK_COUNT; rank += 1) {
-        for (let lane = 0; lane < GRID_LANE_COUNT; lane += 1) {
-          const slot = rank * GRID_LANE_COUNT + lane;
+      for (let row = 0; row < GRID_RANK_COUNT; row += 1) {
+        for (let col = 0; col < GRID_LANE_COUNT; col += 1) {
           pads.push({
-            key: `${side}:${slot}`,
+            key: `${side}:${row}:${col}`,
             side,
-            pos: slotToBattleWorldPosition(side, slot),
+            pos: slotToBattleWorldPosition(side, row * GRID_LANE_COUNT + col, row, col),
           });
         }
       }
@@ -560,7 +559,7 @@ export function BattleArena({
   const enemyFrameRef = useRef<InstancedMesh>(null);
   const enemyTargetFrameRef = useRef<InstancedMesh>(null);
 
-  // 静态实例矩阵：远峰 / 18 格底座 / 4 石灯柱 / 4 灵灯 / 4 旗杆。
+  // 静态实例矩阵：远峰 / 32 格 4×4 底座 / 4 石灯柱 / 4 灵灯 / 4 旗杆。
   useLayoutEffect(() => {
     const dummy = new Object3D();
     const place = (
@@ -739,7 +738,7 @@ export function BattleArena({
       />
 
       {/* 双方 3x3 九宫格符文槽位 */}
-      {/* 18 格底座实例化 1 次；槽位高亮框按材质分桶最多 4 次 */}
+      {/* 32 格 4×4 底座实例化 1 次；槽位高亮框按材质分桶最多 4 次 */}
       <instancedMesh
         ref={padBaseRef}
         args={[geometries.gridPad, materials.padBase, gridPads.length]}

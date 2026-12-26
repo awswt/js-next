@@ -24,12 +24,16 @@ import {
   getActionPlaybackInfo,
   getSnapshotForActionIndex,
   slotToBattleWorldPosition,
+  unitBattleGridKey,
 } from './battle-timeline';
 import { BattleArena } from './BattleArena';
+import { BattleSceneBackdrop } from './BattleSceneBackdrop';
 import { BattleUnitNode, type PlaybackClockState } from './BattleUnitNode';
+import { SpiritBeastNode } from './SpiritBeastNode';
 import { BattleVfxLayer } from './BattleVfxLayer';
 import { VfxIsolationBoundary } from './VfxIsolationBoundary';
 import { BattleTelegraphLayer } from './vfx/BattleTelegraphLayer';
+import { parseChapterFromStageId, resolveBattleScene } from './battle-scene-catalog';
 
 export interface BattleStageProps {
   /** 权威战报（只读回放数据源） */
@@ -555,7 +559,7 @@ export function BattleStage({
   const unitPositions = useMemo(() => {
     const map: Record<string, readonly [number, number, number]> = {};
     for (const unit of report.finalUnits) {
-      map[unit.id] = slotToBattleWorldPosition(unit.side, unit.slot);
+      map[unit.id] = slotToBattleWorldPosition(unit.side, unit.slot, unit.gridRow, unit.gridCol);
     }
     return map;
   }, [report.finalUnits]);
@@ -583,6 +587,7 @@ export function BattleStage({
     triggerToken: 0,
     age: 0,
     activeAction: null,
+    activeSpiritAction: null,
     unitPositions: {},
   });
   const traumaRef = useRef(0);
@@ -596,13 +601,14 @@ export function BattleStage({
     clockRef.current.triggerToken += 1;
     clockRef.current.age = 0;
     clockRef.current.activeAction = playbackInfo.action;
+    clockRef.current.activeSpiritAction = playbackInfo.spiritAction;
     clockRef.current.unitPositions = unitPositions;
-  }, [report, actionIndex, playbackInfo.action, unitPositions]);
+  }, [report, actionIndex, playbackInfo.action, playbackInfo.spiritAction, unitPositions]);
 
   const occupiedSlots = useMemo(() => {
     const set = new Set<string>();
     for (const unit of Object.values(snapshot.unitsById)) {
-      if (unit.alive) set.add(`${unit.side}:${unit.slot}`);
+      if (unit.alive) set.add(unitBattleGridKey(unit));
     }
     return set;
   }, [snapshot.unitsById]);
@@ -614,22 +620,37 @@ export function BattleStage({
     let aKey: string | null = null;
     if (act) {
       const actorUnit = snapshot.unitsById[act.actorId];
-      if (actorUnit) aKey = `${actorUnit.side}:${actorUnit.slot}`;
+      if (actorUnit) aKey = unitBattleGridKey(actorUnit);
       for (const tid of act.targetIds) {
         tIds.add(tid);
         const tUnit = snapshot.unitsById[tid];
-        if (tUnit) tKeys.add(`${tUnit.side}:${tUnit.slot}`);
+        if (tUnit) tKeys.add(unitBattleGridKey(tUnit));
       }
       for (const ev of act.events) {
         if ('targetId' in ev) {
           tIds.add(ev.targetId);
           const tUnit = snapshot.unitsById[ev.targetId];
-          if (tUnit) tKeys.add(`${tUnit.side}:${tUnit.slot}`);
+          if (tUnit) tKeys.add(unitBattleGridKey(tUnit));
+        }
+      }
+    }
+    const spiritAct = playbackInfo.spiritAction;
+    if (spiritAct) {
+      for (const tid of spiritAct.targetIds) {
+        tIds.add(tid);
+        const tUnit = snapshot.unitsById[tid];
+        if (tUnit) tKeys.add(unitBattleGridKey(tUnit));
+      }
+      for (const ev of spiritAct.events) {
+        if ('targetId' in ev) {
+          tIds.add(ev.targetId);
+          const tUnit = snapshot.unitsById[ev.targetId];
+          if (tUnit) tKeys.add(unitBattleGridKey(tUnit));
         }
       }
     }
     return { actingKey: aKey, targetedKeys: tKeys, targetedIdSet: tIds };
-  }, [playbackInfo.action, snapshot.unitsById]);
+  }, [playbackInfo.action, playbackInfo.spiritAction, snapshot.unitsById]);
 
   const handleCreated = useCallback((state: RootState) => {
     // 战场采用「顶点色卡通渲染 + 加法透明光效」的轻量前向管线：
@@ -644,7 +665,28 @@ export function BattleStage({
       .filter((u): u is NonNullable<typeof u> => u !== undefined);
   }, [report.finalUnits, snapshot.unitsById]);
 
+  // 本场参战灵兽（按权威战报 spiritActions 去重，每侧一只，用于 3D 舞台挂点渲染）。
+  const battleSpirits = useMemo(() => {
+    const bySide = new Map<'PLAYER' | 'ENEMY', { side: 'PLAYER' | 'ENEMY'; beastId: number; beastName: string }>();
+    for (const round of report.rounds ?? []) {
+      for (const spiritAction of round.spiritActions ?? []) {
+        if (!bySide.has(spiritAction.side)) {
+          bySide.set(spiritAction.side, {
+            side: spiritAction.side,
+            beastId: spiritAction.beastId,
+            beastName: spiritAction.beastName,
+          });
+        }
+      }
+    }
+    return [...bySide.values()];
+  }, [report.rounds]);
+
   const selectedStageId = useCampaignStore((state) => state.selectedStageId);
+  const battleScene = useMemo(
+    () => resolveBattleScene(parseChapterFromStageId(selectedStageId)),
+    [selectedStageId],
+  );
   const arenaMood = useMemo(() => {
     const match = selectedStageId ? /^stage_(\d+)_/.exec(selectedStageId) : null;
     const ch = match ? Number(match[1]) : 1;
@@ -674,6 +716,7 @@ export function BattleStage({
       style={{ backgroundColor: arenaMood.bg }}
       data-battle-round={playbackInfo.round}
       data-battle-phase={playbackInfo.phase}
+      data-battle-scene={battleScene.id}
     >
       <Canvas
         className="h-full w-full"
@@ -695,6 +738,7 @@ export function BattleStage({
         <color attach="background" args={[arenaMood.bg]} />
         <fog attach="fog" args={[arenaMood.fog, 28, 92]} />
 
+        <BattleSceneBackdrop key={battleScene.url} url={battleScene.url} sceneId={battleScene.id} />
         <BattleArena
           quality={quality}
           geometries={sharedGeometries}
@@ -732,6 +776,19 @@ export function BattleStage({
             );
           })}
         </group>
+
+        {battleSpirits.length > 0 ? (
+          <group name="battle-spirits">
+            {battleSpirits.map((spirit) => (
+              <SpiritBeastNode
+                key={`${reportGeneration}:spirit:${spirit.side}:${spirit.beastId}`}
+                side={spirit.side}
+                beastId={spirit.beastId}
+                clockRef={clockRef}
+              />
+            ))}
+          </group>
+        ) : null}
 
         <BattleTelegraphLayer clockRef={clockRef} />
         <VfxIsolationBoundary>

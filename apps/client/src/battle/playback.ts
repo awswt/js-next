@@ -9,6 +9,7 @@ import type {
   BattleEvent,
   BattleReport,
   BattleSide,
+  SpiritActionFrame,
   TurnActionFrame,
 } from '@js/shared';
 
@@ -19,12 +20,25 @@ export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number];
 export const BASE_ACTION_MS = 760;
 export const ULTIMATE_ACTION_MS = 1180;
 export const STUN_ACTION_MS = 520;
+export const SPIRIT_ACTION_MS = 860;
 
 export interface FlatAction {
   /** 全局线性序号（从 0 开始，跨回合连续） */
   index: number;
   round: number;
   action: TurnActionFrame;
+}
+
+/** 统一播放步：每回合先按引擎顺序播放灵兽开场技能，再播放武将动作。 */
+export interface PlaybackStep {
+  /** 全局线性序号（从 0 开始，跨回合连续） */
+  index: number;
+  round: number;
+  kind: 'SPIRIT' | 'HERO';
+  /** kind === 'HERO' 时为武将动作帧，否则为 null */
+  action: TurnActionFrame | null;
+  /** kind === 'SPIRIT' 时为灵兽施法帧，否则为 null */
+  spiritAction: SpiritActionFrame | null;
 }
 
 export interface UnitVitals {
@@ -59,6 +73,38 @@ export function flattenActions(report: BattleReport): FlatAction[] {
     }
   }
   return flat;
+}
+
+/** 将战报展平为「灵兽开场技能 + 武将动作」的完整线性回放步序列。 */
+export function flattenPlaybackSteps(report: BattleReport): PlaybackStep[] {
+  const steps: PlaybackStep[] = [];
+  for (const round of report.rounds) {
+    for (const spiritAction of round.spiritActions ?? []) {
+      steps.push({
+        index: steps.length,
+        round: round.round,
+        kind: 'SPIRIT',
+        action: null,
+        spiritAction,
+      });
+    }
+    for (const action of round.actions) {
+      steps.push({
+        index: steps.length,
+        round: round.round,
+        kind: 'HERO',
+        action,
+        spiritAction: null,
+      });
+    }
+  }
+  return steps;
+}
+
+/** 灵兽施法步在 1x 速度下的停留时长（毫秒）。 */
+export function spiritDurationMs(speed: number): number {
+  const divisor = speed > 0 ? speed : 1;
+  return Math.max(160, Math.round(SPIRIT_ACTION_MS / divisor));
 }
 
 /** 该动作在当前播放速度下的停留时长（毫秒）。 */
@@ -126,6 +172,13 @@ function applyEventToMutable(vitals: VitalsMap, event: BattleEvent): void {
   }
 }
 
+/** 把一条灵兽施法帧的全部事件套用到状态表。 */
+export function applySpiritActionToVitals(vitals: VitalsMap, spiritAction: SpiritActionFrame): VitalsMap {
+  const next = cloneVitals(vitals);
+  for (const event of spiritAction.events) applyEventToMutable(next, event);
+  return next;
+}
+
 function cloneVitals(vitals: VitalsMap): VitalsMap {
   const next: VitalsMap = {};
   for (const [id, unit] of Object.entries(vitals)) next[id] = { ...unit };
@@ -150,13 +203,18 @@ export function applyActionToVitals(vitals: VitalsMap, action: TurnActionFrame):
  * actionIndex < 0 表示开场待机；超过末尾则停在最后一个动作结算后的状态。
  */
 export function vitalsAt(report: BattleReport, actionIndex: number): VitalsMap {
-  const flat = flattenActions(report);
+  const steps = flattenPlaybackSteps(report);
   let vitals = initialVitals(report);
   for (const event of report.setupEvents) applyEventToMutable(vitals, event);
-  const last = Math.min(actionIndex, flat.length - 1);
+  const last = Math.min(actionIndex, steps.length - 1);
   for (let i = 0; i <= last; i += 1) {
-    const item = flat[i];
-    if (item) vitals = applyActionToVitals(vitals, item.action);
+    const step = steps[i];
+    if (!step) continue;
+    if (step.kind === 'SPIRIT' && step.spiritAction) {
+      vitals = applySpiritActionToVitals(vitals, step.spiritAction);
+    } else if (step.action) {
+      vitals = applyActionToVitals(vitals, step.action);
+    }
   }
   return vitals;
 }
@@ -201,6 +259,18 @@ export function describeAction(
         targetIds: [...action.targetIds],
       };
   }
+}
+
+/** 把灵兽施法帧转成 HUD 展示文案。 */
+export function describeSpiritAction(spiritAction: SpiritActionFrame): ActionDescription {
+  const sideLabel = spiritAction.side === 'PLAYER' ? '我方灵兽' : '敌方灵兽';
+  return {
+    actorName: spiritAction.beastName,
+    headline: `${sideLabel} · ${spiritAction.skillName}`,
+    detail: `灵兽降临 · 第 ${spiritAction.slotIndex + 1} 槽 · ${spiritAction.targetIds.length > 0 ? `目标 ${spiritAction.targetIds.length}` : '辅助施法'}`,
+    tone: 'ultimate',
+    targetIds: [...spiritAction.targetIds],
+  };
 }
 
 /** 把动作内的关键事件提炼为 HUD 飘字摘要（例如暴击 / 击杀 / 治疗量）。 */
@@ -263,24 +333,54 @@ export function computeUnitStats(report: BattleReport): UnitBattleStats[] {
     });
   }
   const ensure = (id: string): UnitBattleStats | undefined => stats.get(id);
-  for (const round of report.rounds) {
-    for (const action of round.actions) {
-      for (const event of action.events) {
+  const ensureSpirit = (spiritAction: SpiritActionFrame): UnitBattleStats | undefined => {
+    const existing = stats.get(spiritAction.spiritId);
+    if (existing) return existing;
+    const created: UnitBattleStats = {
+      id: spiritAction.spiritId,
+      side: spiritAction.side,
+      slot: -1,
+      name: spiritAction.beastName,
+      damageDealt: 0,
+      healingDone: 0,
+      damageTaken: 0,
+      alive: true,
+    };
+    stats.set(spiritAction.spiritId, created);
+    return created;
+  };
+  const accumulate = (
+    events: readonly BattleEvent[],
+    resolveSource: (id: string) => UnitBattleStats | undefined,
+  ): void => {
+    for (const event of events) {
         if (event.kind === 'DAMAGE') {
-          const source = ensure(event.sourceId);
+          const source = resolveSource(event.sourceId);
           const target = ensure(event.targetId);
           if (source) source.damageDealt += event.hpDamage;
           if (target) target.damageTaken += event.hpDamage + event.shieldAbsorbed;
         } else if (event.kind === 'DOT') {
-          const source = ensure(event.sourceId);
+          const source = resolveSource(event.sourceId);
           const target = ensure(event.targetId);
           if (source) source.damageDealt += event.amount;
           if (target) target.damageTaken += event.amount;
         } else if (event.kind === 'HEAL' || event.kind === 'HOT') {
-          const source = ensure(event.sourceId);
+          const source = resolveSource(event.sourceId);
           if (source) source.healingDone += event.amount;
         }
-      }
+    }
+  };
+  for (const round of report.rounds) {
+    for (const spiritAction of round.spiritActions ?? []) ensureSpirit(spiritAction);
+  }
+  for (const round of report.rounds) {
+    for (const spiritAction of round.spiritActions ?? []) {
+      accumulate(spiritAction.events, (id) =>
+        id === spiritAction.spiritId ? ensureSpirit(spiritAction) : ensure(id),
+      );
+    }
+    for (const action of round.actions) {
+      accumulate(action.events, ensure);
     }
   }
   return [...stats.values()].sort((a, b) => {

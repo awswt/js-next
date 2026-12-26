@@ -892,6 +892,7 @@ async function simulateGeneralStarBattle(
     seed: battleSeed >>> 0,
     maxRounds: Math.max(1, getGeneralStarParams(pack.tables).max_round),
     units: [...units, ...enemyUnits],
+    ...(ctx.spiritBeast ? { spiritBeasts: { PLAYER: ctx.spiritBeast } } : {}),
   });
 }
 

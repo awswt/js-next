@@ -144,6 +144,9 @@ export const FormationOptionSchema = z.object({
   icon: NonNegInt,
   locations: z.array(PosInt).length(8),
   requiredLevel: z.number().int().min(1),
+  /** 原版科技树阵型节点 ID（tech_orig_16..23）与玩家当前科技等级 */
+  requiredTechId: z.string().min(1).optional(),
+  techLevel: z.number().int().min(0).optional(),
   unlocked: z.boolean(),
   effects: FormationEffectsSchema,
 });
@@ -186,6 +189,11 @@ export const FormationSetHeroInputSchema = z
     amuletInstanceId: NullableInstanceIdSchema,
     artifactId: NullableInstanceIdSchema,
     godListSlotId: NullableInstanceIdSchema,
+    /** WP10 装备/护符/法宝/符石实例（多实例装备最多 6 件；宝石随护符实例一并切换） */
+    wp10EquipmentIds: z.array(IdSchema).max(6).nullable().optional(),
+    wp10AmuletId: NullableInstanceIdSchema,
+    wp10ArtifactId: NullableInstanceIdSchema,
+    wp10RuneIds: z.array(IdSchema).max(4).nullable().optional(),
   })
   .strict();
 export type FormationSetHeroInput = z.infer<typeof FormationSetHeroInputSchema>;
@@ -198,6 +206,10 @@ export const FormationSetHeroStateSchema = z.object({
   amuletInstanceId: IdSchema.nullable(),
   artifactId: IdSchema.nullable(),
   godListSlotId: IdSchema.nullable(),
+  wp10EquipmentIds: z.array(IdSchema).max(6).optional(),
+  wp10AmuletId: IdSchema.nullable().optional(),
+  wp10ArtifactId: IdSchema.nullable().optional(),
+  wp10RuneIds: z.array(IdSchema).max(4).optional(),
 });
 export type FormationSetHeroState = z.infer<typeof FormationSetHeroStateSchema>;
 

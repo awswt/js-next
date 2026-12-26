@@ -5,37 +5,77 @@ import type {
   BattleSide,
   BattleUnitResult,
   BuffType,
+  SpiritActionFrame,
   TurnActionFrame,
 } from '@js/shared';
+import { flattenPlaybackSteps, type PlaybackStep } from '../../battle/playback';
 
-/** 九宫格坐标参数：前/中/后排（rank 0..2）与上/中/下路（lane 0..2）。 */
-export const GRID_RANK_COUNT = 3;
-export const GRID_LANE_COUNT = 3;
+/** 4×4 阵法棋盘坐标参数：4 排（rank 0..3，0=最前排）与 4 路（lane 0..3）。 */
+export const GRID_RANK_COUNT = 4;
+export const GRID_LANE_COUNT = 4;
 
 /** 战场站位世界坐标常量（PLAYER 在左侧 -X，ENEMY 在右侧 +X；lane 映射 Z 纵深）。 */
 export const ARENA_DECK_Y = 0.28;
-export const RANK_X_OFFSETS = [2.35, 4.25, 6.15] as const;
-export const LANE_Z_OFFSETS = [-2.85, 0, 2.85] as const;
+export const RANK_X_OFFSETS = [2.05, 3.45, 4.85, 6.25] as const;
+export const LANE_Z_OFFSETS = [-3.15, -1.05, 1.05, 3.15] as const;
 
 export interface SlotGridCoord {
   rank: number;
   lane: number;
 }
 
+/** 旧 3×3 槽位投影（未携带 4×4 棋盘坐标的旧敌方/测试战报）。 */
 export function decodeBattleSlot(slot: number): SlotGridCoord {
   const clamped = Math.max(0, Math.min(8, Math.floor(Number.isFinite(slot) ? slot : 0)));
   return {
-    rank: Math.floor(clamped / GRID_LANE_COUNT),
-    lane: clamped % GRID_LANE_COUNT,
+    rank: Math.floor(clamped / 3),
+    lane: clamped % 3,
   };
 }
 
+/** 单位 4×4 棋盘坐标：优先权威 gridRow/gridCol，缺失回退旧 3×3 投影。 */
+export function resolveUnitBattleGrid(unit: {
+  slot: number;
+  gridRow?: number;
+  gridCol?: number;
+}): SlotGridCoord {
+  if (
+    unit.gridRow !== undefined &&
+    unit.gridCol !== undefined &&
+    Number.isInteger(unit.gridRow) &&
+    Number.isInteger(unit.gridCol) &&
+    unit.gridRow >= 0 &&
+    unit.gridRow < GRID_RANK_COUNT &&
+    unit.gridCol >= 0 &&
+    unit.gridCol < GRID_LANE_COUNT
+  ) {
+    return { rank: unit.gridRow, lane: unit.gridCol };
+  }
+  return decodeBattleSlot(unit.slot);
+}
+
+/** 单位 4×4 棋盘格唯一键（side + 行列），供战场底座高亮与占位判定复用。 */
+export function unitBattleGridKey(unit: {
+  side: BattleSide;
+  slot: number;
+  gridRow?: number;
+  gridCol?: number;
+}): string {
+  const coord = resolveUnitBattleGrid(unit);
+  return `${unit.side}:${coord.rank}:${coord.lane}`;
+}
+
 /**
- * 依据 D4 坐标系（slot = rank * 3 + lane）把单位映射到 3D 九宫格坐标。
- * PLAYER 在左侧（-X），rank=0 靠中线前排、rank=2 靠后排；ENEMY 在右侧（+X）镜像对称。
+ * 依据统一 4×4 棋盘坐标把单位映射到 3D 战场世界坐标。
+ * PLAYER 在左侧（-X），rank=0 靠中线前排、rank=3 最后排；ENEMY 在右侧（+X）镜像对称。
  */
-export function slotToBattleWorldPosition(side: BattleSide, slot: number): [number, number, number] {
-  const { rank, lane } = decodeBattleSlot(slot);
+export function slotToBattleWorldPosition(
+  side: BattleSide,
+  slot: number,
+  gridRow?: number,
+  gridCol?: number,
+): [number, number, number] {
+  const { rank, lane } = resolveUnitBattleGrid({ slot, gridRow, gridCol });
   const rankDist = RANK_X_OFFSETS[rank] ?? RANK_X_OFFSETS[0];
   const laneZ = LANE_Z_OFFSETS[lane] ?? 0;
   const x = side === 'PLAYER' ? -rankDist : rankDist;
@@ -46,6 +86,8 @@ export interface BattleUnitFrameState {
   id: string;
   side: BattleSide;
   slot: number;
+  gridRow?: number;
+  gridCol?: number;
   name: string;
   hp: number;
   maxHp: number;
@@ -74,6 +116,8 @@ export interface BattlePlaybackSnapshot {
 export interface BattlePlaybackTimeline {
   unitsMeta: readonly BattleUnitResult[];
   actions: readonly FlattenedBattleAction[];
+  /** 完整回放步（每回合灵兽开场技能在前，武将动作在后）。 */
+  steps: readonly PlaybackStep[];
   /** actionIndex === -1（开场待机） */
   openingSnapshot: BattlePlaybackSnapshot;
   /** actionIndex === i（0 <= i < actions.length） */
@@ -86,6 +130,8 @@ interface MutableUnitState {
   id: string;
   side: BattleSide;
   slot: number;
+  gridRow?: number;
+  gridCol?: number;
   name: string;
   hp: number;
   maxHp: number;
@@ -162,6 +208,8 @@ function freezeUnitMap(
       id: unit.id,
       side: unit.side,
       slot: unit.slot,
+      ...(unit.gridRow !== undefined ? { gridRow: unit.gridRow } : {}),
+      ...(unit.gridCol !== undefined ? { gridCol: unit.gridCol } : {}),
       name: unit.name,
       hp: unit.hp,
       maxHp: unit.maxHp,
@@ -238,7 +286,7 @@ function applySingleEvent(
 
 function inferInitialRageMap(
   report: BattleReport,
-  flattenedActions: readonly FlattenedBattleAction[],
+  steps: readonly { spiritAction: SpiritActionFrame | null; action: TurnActionFrame | null }[],
 ): Map<string, number> {
   const firstRageByUnit = new Map<string, number>();
 
@@ -253,8 +301,9 @@ function inferInitialRageMap(
   };
 
   inspectEvents(report.setupEvents);
-  for (const item of flattenedActions) {
-    inspectEvents(item.action.events);
+  for (const step of steps) {
+    if (step.spiritAction) inspectEvents(step.spiritAction.events);
+    if (step.action) inspectEvents(step.action.events);
   }
 
   const out = new Map<string, number>();
@@ -281,13 +330,16 @@ export function buildBattlePlaybackTimeline(report: BattleReport): BattlePlaybac
     }
   }
 
-  const initialRages = inferInitialRageMap(report, actions);
+  const steps = flattenPlaybackSteps(report);
+  const initialRages = inferInitialRageMap(report, steps);
   const mutableUnits = new Map<string, MutableUnitState>();
   for (const unit of report.finalUnits) {
     mutableUnits.set(unit.id, {
       id: unit.id,
       side: unit.side,
       slot: unit.slot,
+      ...(unit.gridRow !== undefined ? { gridRow: unit.gridRow } : {}),
+      ...(unit.gridCol !== undefined ? { gridCol: unit.gridCol } : {}),
       name: unit.name,
       hp: unit.maxHp,
       maxHp: unit.maxHp,
@@ -308,21 +360,33 @@ export function buildBattlePlaybackTimeline(report: BattleReport): BattlePlaybac
   };
 
   const actionSnapshots: BattlePlaybackSnapshot[] = [];
-  for (const item of actions) {
-    for (const event of item.action.events) {
+  for (const step of steps) {
+    if (step.kind === 'SPIRIT' && step.spiritAction) {
+      for (const event of step.spiritAction.events) {
+        applySingleEvent(mutableUnits, event);
+      }
+      actionSnapshots.push({
+        roundNumber: step.round,
+        unitsById: freezeUnitMap(mutableUnits),
+      });
+      continue;
+    }
+    const action = step.action;
+    if (!action) continue;
+    for (const event of action.events) {
       applySingleEvent(mutableUnits, event);
     }
-    const actor = mutableUnits.get(item.action.actorId);
+    const actor = mutableUnits.get(action.actorId);
     if (actor) {
-      actor.hp = Math.max(0, Math.min(actor.maxHp, item.action.actorHpAfter));
-      actor.rage = Math.max(0, Math.min(actor.maxRage, item.action.actorRageAfter));
+      actor.hp = Math.max(0, Math.min(actor.maxHp, action.actorHpAfter));
+      actor.rage = Math.max(0, Math.min(actor.maxRage, action.actorRageAfter));
       if (actor.hp <= 0) {
         actor.alive = false;
         actor.buffCounts.clear();
       }
     }
     actionSnapshots.push({
-      roundNumber: item.round,
+      roundNumber: step.round,
       unitsById: freezeUnitMap(mutableUnits),
     });
   }
@@ -337,6 +401,8 @@ export function buildBattlePlaybackTimeline(report: BattleReport): BattlePlaybac
       id: unit.id,
       side: unit.side,
       slot: unit.slot,
+      ...(unit.gridRow !== undefined ? { gridRow: unit.gridRow } : {}),
+      ...(unit.gridCol !== undefined ? { gridCol: unit.gridCol } : {}),
       name: unit.name,
       hp: unit.hp,
       maxHp: unit.maxHp,
@@ -355,6 +421,7 @@ export function buildBattlePlaybackTimeline(report: BattleReport): BattlePlaybac
   return {
     unitsMeta: report.finalUnits,
     actions,
+    steps,
     openingSnapshot,
     actionSnapshots,
     finalSnapshot,
@@ -366,14 +433,16 @@ export function getSnapshotForActionIndex(
   actionIndex: number,
 ): BattlePlaybackSnapshot {
   if (actionIndex < 0) return timeline.openingSnapshot;
-  if (actionIndex >= timeline.actions.length) return timeline.finalSnapshot;
+  if (actionIndex >= timeline.steps.length) return timeline.finalSnapshot;
   return timeline.actionSnapshots[actionIndex] ?? timeline.finalSnapshot;
 }
 
 export interface ActionPlaybackInfo {
   phase: 'opening' | 'acting' | 'finished';
   round: number;
+  kind: 'opening' | 'spirit' | 'hero' | 'finished';
   action: TurnActionFrame | null;
+  spiritAction: SpiritActionFrame | null;
   actionType: BattleActionType | null;
 }
 
@@ -385,31 +454,49 @@ export function getActionPlaybackInfo(
     return {
       phase: 'opening',
       round: timeline.openingSnapshot.roundNumber,
+      kind: 'opening',
       action: null,
+      spiritAction: null,
       actionType: null,
     };
   }
-  if (actionIndex >= timeline.actions.length) {
+  if (actionIndex >= timeline.actionSnapshots.length) {
     return {
       phase: 'finished',
       round: timeline.finalSnapshot.roundNumber,
+      kind: 'finished',
       action: null,
+      spiritAction: null,
       actionType: null,
     };
   }
-  const item = timeline.actions[actionIndex];
-  if (!item) {
+  const current = timeline.steps[actionIndex];
+  if (!current) {
     return {
       phase: 'finished',
       round: timeline.finalSnapshot.roundNumber,
+      kind: 'finished',
       action: null,
+      spiritAction: null,
+      actionType: null,
+    };
+  }
+  if (current.kind === 'SPIRIT' && current.spiritAction) {
+    return {
+      phase: 'acting',
+      round: current.round,
+      kind: 'spirit',
+      action: null,
+      spiritAction: current.spiritAction,
       actionType: null,
     };
   }
   return {
     phase: 'acting',
-    round: item.round,
-    action: item.action,
-    actionType: item.action.actionType,
+    round: current.round,
+    kind: 'hero',
+    action: current.action,
+    spiritAction: null,
+    actionType: current.action?.actionType ?? null,
   };
 }

@@ -1,17 +1,20 @@
 /**
- * 九宫格目标选择（纯函数）。
+ * 战斗目标选择（纯函数）。
  *
- * 坐标只使用 rank / lane / slot（D4）：
- * - rank：0=前排，1=中排，2=后排
- * - lane：0=上路，1=中路，2=下路
- * - slot = rank * 3 + lane
+ * 统一 4×4 坐标：
+ * - 单位携带 gridRow / gridCol（0..3）时按 4×4 棋盘判定 row（前排=0）/ col（路）。
+ * - 旧敌方/测试数据未携带 grid 时按 3×3 投影（row=floor(slot/3)、col=slot%3），保证旧输入结果不变。
  */
 import type { SkillRange } from '../types/enums.js';
+import { legacySlotGridCoord } from '../formulas/formations.js';
 import type { BattleSide } from './types.js';
 
+/** 旧 3×3 工具常量（保留导出兼容）；新战斗坐标以 4×4 为准。 */
 export const GRID_RANKS = 3;
 export const GRID_LANES = 3;
 export const GRID_SLOTS = GRID_RANKS * GRID_LANES;
+export const BATTLE_GRID_RANKS = 4;
+export const BATTLE_GRID_LANES = 4;
 
 export function isValidSlot(slot: number): boolean {
   return Number.isInteger(slot) && slot >= 0 && slot < GRID_SLOTS;
@@ -41,9 +44,36 @@ export interface TargetableUnit {
   id: string;
   side: BattleSide;
   slot: number;
+  gridRow?: number;
+  gridCol?: number;
   hp: number;
   maxHp: number;
   alive: boolean;
+}
+
+/** 单位 4×4 棋盘坐标：优先显式 gridRow/gridCol，缺失时回退旧 3×3 槽位投影。 */
+export function unitGridCoord(unit: Pick<TargetableUnit, 'slot' | 'gridRow' | 'gridCol'>): { row: number; col: number } {
+  if (
+    unit.gridRow !== undefined &&
+    unit.gridCol !== undefined &&
+    Number.isInteger(unit.gridRow) &&
+    Number.isInteger(unit.gridCol) &&
+    unit.gridRow >= 0 &&
+    unit.gridRow < BATTLE_GRID_RANKS &&
+    unit.gridCol >= 0 &&
+    unit.gridCol < BATTLE_GRID_LANES
+  ) {
+    return { row: unit.gridRow, col: unit.gridCol };
+  }
+  return legacySlotGridCoord(unit.slot);
+}
+
+export function unitBattleRow(unit: Pick<TargetableUnit, 'slot' | 'gridRow' | 'gridCol'>): number {
+  return unitGridCoord(unit).row;
+}
+
+export function unitBattleCol(unit: Pick<TargetableUnit, 'slot' | 'gridRow' | 'gridCol'>): number {
+  return unitGridCoord(unit).col;
 }
 
 function oppositeSide(side: BattleSide): BattleSide {
@@ -54,26 +84,46 @@ function aliveUnitsOfSide<T extends TargetableUnit>(units: readonly T[], side: B
   return units.filter((unit) => unit.side === side && unit.alive).sort((a, b) => a.slot - b.slot);
 }
 
-/** 同路从 rank 0→2 找第一个存活敌人；若同路全灭，按 lane 0→2、每路 rank 0→2 扫描。 */
+/** 同列从前往后找第一个存活敌人；若同列全灭，按列 0→3、每列行 0→3 扫描。 */
 function findFrontPrimary<T extends TargetableUnit>(enemies: readonly T[], casterLane: number): T | undefined {
-  const sameLane = enemies.find((unit) => slotToLane(unit.slot) === casterLane);
+  let sameLane: T | undefined;
+  for (const unit of enemies) {
+    if (unitBattleCol(unit) !== casterLane) continue;
+    if (
+      !sameLane ||
+      unitBattleRow(unit) < unitBattleRow(sameLane) ||
+      (unitBattleRow(unit) === unitBattleRow(sameLane) && unit.slot < sameLane.slot)
+    ) {
+      sameLane = unit;
+    }
+  }
   if (sameLane) return sameLane;
-  for (let lane = 0; lane < GRID_LANES; lane += 1) {
-    for (let rank = 0; rank < GRID_RANKS; rank += 1) {
-      const found = enemies.find((unit) => slotToLane(unit.slot) === lane && slotToRank(unit.slot) === rank);
+  for (let lane = 0; lane < BATTLE_GRID_LANES; lane += 1) {
+    for (let rank = 0; rank < BATTLE_GRID_RANKS; rank += 1) {
+      const found = enemies.find((unit) => unitBattleCol(unit) === lane && unitBattleRow(unit) === rank);
       if (found) return found;
     }
   }
   return undefined;
 }
 
-/** 同路从 rank 2→0 找第一个存活敌人；若同路全灭，按 lane 0→2、每路 rank 2→0 扫描。 */
+/** 同列从后往前找第一个存活敌人；若同列全灭，按列 0→3、每列行 3→0 扫描。 */
 function findBackPrimary<T extends TargetableUnit>(enemies: readonly T[], casterLane: number): T | undefined {
-  const sameLane = [...enemies].reverse().find((unit) => slotToLane(unit.slot) === casterLane);
+  let sameLane: T | undefined;
+  for (const unit of enemies) {
+    if (unitBattleCol(unit) !== casterLane) continue;
+    if (
+      !sameLane ||
+      unitBattleRow(unit) > unitBattleRow(sameLane) ||
+      (unitBattleRow(unit) === unitBattleRow(sameLane) && unit.slot > sameLane.slot)
+    ) {
+      sameLane = unit;
+    }
+  }
   if (sameLane) return sameLane;
-  for (let lane = 0; lane < GRID_LANES; lane += 1) {
-    for (let rank = GRID_RANKS - 1; rank >= 0; rank -= 1) {
-      const found = enemies.find((unit) => slotToLane(unit.slot) === lane && slotToRank(unit.slot) === rank);
+  for (let lane = 0; lane < BATTLE_GRID_LANES; lane += 1) {
+    for (let rank = BATTLE_GRID_RANKS - 1; rank >= 0; rank -= 1) {
+      const found = enemies.find((unit) => unitBattleCol(unit) === lane && unitBattleRow(unit) === rank);
       if (found) return found;
     }
   }
@@ -120,7 +170,7 @@ export function selectTargets<T extends TargetableUnit>(
 
   const enemies = aliveUnitsOfSide(units, oppositeSide(caster.side));
   if (enemies.length === 0) return [];
-  const casterLane = slotToLane(caster.slot);
+  const casterLane = unitBattleCol(caster);
 
   switch (range) {
     case 'SINGLE_FRONT': {
@@ -134,18 +184,18 @@ export function selectTargets<T extends TargetableUnit>(
     case 'RANK': {
       const primary = findFrontPrimary(enemies, casterLane);
       if (!primary) return [];
-      const rank = slotToRank(primary.slot);
+      const rank = unitBattleRow(primary);
       return takeMax(
-        enemies.filter((unit) => slotToRank(unit.slot) === rank),
+        enemies.filter((unit) => unitBattleRow(unit) === rank),
         maxTargets,
       );
     }
     case 'LANE': {
       const primary = findFrontPrimary(enemies, casterLane);
       if (!primary) return [];
-      const lane = slotToLane(primary.slot);
+      const lane = unitBattleCol(primary);
       return takeMax(
-        enemies.filter((unit) => slotToLane(unit.slot) === lane),
+        enemies.filter((unit) => unitBattleCol(unit) === lane),
         maxTargets,
       );
     }

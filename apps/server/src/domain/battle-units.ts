@@ -4,6 +4,7 @@
 import {
   applyFormationToBattleUnit,
   computeHeroStats,
+  resolveFormationGridCoord,
   type BattleSide,
   type BattleSkill,
   type BattleUnitSnapshot,
@@ -68,6 +69,12 @@ export function createBattleUnitSnapshot(input: CreateBattleUnitInput): BattleUn
     id: input.id,
     side: input.side,
     slot: input.slot,
+    ...(input.formationTemplateId
+      ? (() => {
+          const grid = resolveFormationGridCoord(input.formationTemplateId, input.slot);
+          return { gridRow: grid.row, gridCol: grid.col };
+        })()
+      : {}),
     templateId: hero.id,
     name: input.name ?? hero.name,
     maxHp: stats.hp,

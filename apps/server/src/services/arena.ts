@@ -14,6 +14,7 @@ import {
   type ArenaRankingResponse,
   type ArenaTier,
   type BattleReport,
+  type BattleSpiritBeastSnapshot,
   type BattleUnitSnapshot,
   type FormationSlot,
   type PlayerStateResponse,
@@ -129,7 +130,12 @@ export async function loadOpponentUnits(
   tables: LoadedTables,
   opponentId: string,
   options: { formation?: readonly FormationSlot[] | null; nameSuffix?: string } = {},
-): Promise<{ units: BattleUnitSnapshot[]; formation: FormationSlot[]; player: PlayerRow }> {
+): Promise<{
+  units: BattleUnitSnapshot[];
+  formation: FormationSlot[];
+  player: PlayerRow;
+  spiritBeast?: BattleSpiritBeastSnapshot;
+}> {
   const opponent = await repos.players.findById(opponentId);
   if (!opponent) throw appError('NOT_FOUND', '对手不存在', { opponentId });
   const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(opponentId));
@@ -146,7 +152,12 @@ export async function loadOpponentUnits(
     ...(formationRowOverride !== undefined ? { formationRowOverride } : {}),
   });
   const units = toEnemySide(ctx.units).map((unit) => ({ ...unit, ...(options.nameSuffix ? { name: `${unit.name}${options.nameSuffix}` } : {}) }));
-  return { units, formation: ctx.roster.formation.map((item) => ({ slot: item.slot, heroId: item.heroId })), player: opponent };
+  return {
+    units,
+    formation: ctx.roster.formation.map((item) => ({ slot: item.slot, heroId: item.heroId })),
+    player: opponent,
+    ...(ctx.spiritBeast ? { spiritBeast: ctx.spiritBeast } : {}),
+  };
 }
 
 /* ------------------------------ 自身排名 ---------------------------------- */
@@ -301,6 +312,7 @@ export async function challengeArena(
 
   let defenderState: ArenaEntryState;
   let defenderUnits: BattleUnitSnapshot[];
+  let defenderSpiritBeast: BattleSpiritBeastSnapshot | undefined;
   if (defenderKind === 'NPC') {
     // NPC 排名也是共享写资源：与玩家对手一样，读取前先锁目标行，避免两名挑战者基于旧名次并发交换。
     const lockedNpc = await repos.p5.arena.findNpcRankForUpdate(defenderId);
@@ -319,13 +331,16 @@ export async function challengeArena(
     if (defenderEntry.formation.length > 0) {
       const loaded = await loadOpponentUnits(repos, tables, defenderId, { formation: defenderEntry.formation });
       defenderUnits = loaded.units;
+      defenderSpiritBeast = loaded.spiritBeast;
     } else if (savedFormation.length > 0) {
       const loaded = await loadOpponentUnits(repos, tables, defenderId, { formation: savedFormation });
       defenderUnits = loaded.units;
+      defenderSpiritBeast = loaded.spiritBeast;
     } else {
       // 未设置防守阵容：使用对手当前出战阵型
       const loaded = await loadOpponentUnits(repos, tables, defenderId);
       defenderUnits = loaded.units;
+      defenderSpiritBeast = loaded.spiritBeast;
     }
     if (defenderUnits.length === 0) throw appError('PREREQUISITE_NOT_MET', '对手尚未布置防守阵容');
   }
@@ -337,7 +352,19 @@ export async function challengeArena(
   const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
   const myCtx = await loadPlayerBattleContext(repos, tables, playerId, techSpirit, { fairyId: challenger.fairyId ?? null });
   if (myCtx.units.length === 0) throw appError('FORMATION_INVALID', '请先布阵再挑战神将榜');
-  const battleReport: BattleReport = simulateBattle({ mode: 'PVP', seed: seed >>> 0, units: [...myCtx.units, ...defenderUnits] });
+  const battleReport: BattleReport = simulateBattle({
+    mode: 'PVP',
+    seed: seed >>> 0,
+    units: [...myCtx.units, ...defenderUnits],
+    ...(myCtx.spiritBeast || defenderSpiritBeast
+      ? {
+          spiritBeasts: {
+            ...(myCtx.spiritBeast ? { PLAYER: myCtx.spiritBeast } : {}),
+            ...(defenderSpiritBeast ? { ENEMY: defenderSpiritBeast } : {}),
+          },
+        }
+      : {}),
+  });
   const won = battleReport.summary.winnerSide === 'PLAYER';
   const rewards: Reward[] = (won ? tables.gameConfig.arena.winRewards : tables.gameConfig.arena.lossRewards).map((r) => ({ ...r }));
   await applyRewards(repos, tables, playerId, rewards, now);

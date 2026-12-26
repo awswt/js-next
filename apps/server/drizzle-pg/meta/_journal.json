@@ -148,6 +148,13 @@
       "when": 1798126860000,
       "tag": "0020_p10_player_mall",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798213200000,
+      "tag": "0021_wave_r2_formation_set_loadout",
+      "breakpoints": true
     }
   ]
 }

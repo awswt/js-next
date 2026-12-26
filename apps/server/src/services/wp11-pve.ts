@@ -35,6 +35,7 @@ import {
   wp11SweepRewards,
   wp11WeightedPick,
   Wp11PveSeedSchema,
+  type BattleSpiritBeastSnapshot,
   type BattleUnitSnapshot,
   type PlayerStateResponse,
   type Reward,
@@ -69,6 +70,10 @@ import type { Repositories } from '../db/repositories.js';
 import { buildEnemyUnits } from '../domain/battle-units.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
+import {
+  buildEnemySpiritBeastForTowerFloor,
+  loadSpiritsParity,
+} from './spirits-config.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { settlePlayerState, utcDateString } from './player-state.js';
 import { applyRewards } from './rewards.js';
@@ -465,13 +470,20 @@ async function consumeStamina(repos: Repositories, playerId: string, staminaCost
   });
 }
 
-async function loadPlayerUnits(repos: Repositories, tables: LoadedTables, playerId: string): Promise<BattleUnitSnapshot[]> {
+async function loadPlayerUnits(
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+): Promise<{ units: BattleUnitSnapshot[]; spiritBeast?: BattleSpiritBeastSnapshot }> {
   const player = await repos.players.findById(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
   const ctx = await loadPlayerBattleContext(repos, tables, playerId, techSpirit, { fairyId: player.fairyId ?? null });
   if (ctx.units.length === 0) throw appError('FORMATION_INVALID', '请先布阵再发起挑战');
-  return ctx.units;
+  return {
+    units: ctx.units,
+    ...(ctx.spiritBeast ? { spiritBeast: ctx.spiritBeast } : {}),
+  };
 }
 
 function requireUnlocked(mode: Wp11PveMode, section: Wp11AnyModeConfig, playerLevel: number): void {
@@ -640,14 +652,24 @@ export async function challengeWp11Stage(
   }
 
   await consumeStamina(repos, playerId, stage.staminaCost, now);
-  const playerUnits = await loadPlayerUnits(repos, tables, playerId);
+  const { units: playerUnits, spiritBeast: playerBeast } = await loadPlayerUnits(repos, tables, playerId);
   const enemyUnits = buildEnemyUnits(stage.enemies, tables);
+  const enemyBeast =
+    mode === 'bagua' ? buildEnemySpiritBeastForTowerFloor(await loadSpiritsParity(tables.dir), stage.index) : undefined;
   const maxRounds = Math.min(200, Math.max(1, stage.maxTurn ?? 20));
   const battleReport = simulateBattle({
     mode: 'PVE',
     seed: battleSeed,
     maxRounds,
     units: [...playerUnits, ...enemyUnits],
+    ...(playerBeast || enemyBeast
+      ? {
+          spiritBeasts: {
+            ...(playerBeast ? { PLAYER: playerBeast } : {}),
+            ...(enemyBeast ? { ENEMY: enemyBeast } : {}),
+          },
+        }
+      : {}),
   });
 
   const baseEval = wp11EvaluateBattle(battleReport);

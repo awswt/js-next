@@ -13,6 +13,7 @@ import { and, eq } from 'drizzle-orm';
 import {
   createSeededRng,
   simulateBattle,
+  type BattleSpiritBeastSnapshot,
   type BattleUnitSnapshot,
   type PlayerStateResponse,
   type Reward,
@@ -54,6 +55,10 @@ import type { Repositories } from '../db/repositories.js';
 import { buildEnemyUnits } from '../domain/battle-units.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
+import {
+  buildEnemySpiritBeastForTowerFloor,
+  loadSpiritsParity,
+} from './spirits-config.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { settlePlayerState, utcDateString } from './player-state.js';
 import { applyRewards, mergeRewards } from './rewards.js';
@@ -540,7 +545,7 @@ async function loadPlayerUnits(
   tables: LoadedTables,
   playerId: string,
   atkMultiplier = 1,
-): Promise<BattleUnitSnapshot[]> {
+): Promise<{ units: BattleUnitSnapshot[]; spiritBeast?: BattleSpiritBeastSnapshot }> {
   const player = await repos.players.findById(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
@@ -548,11 +553,17 @@ async function loadPlayerUnits(
   if (ctx.units.length === 0) {
     throw appError('FORMATION_INVALID', '请先布阵再发起挑战');
   }
-  if (atkMultiplier === 1) return ctx.units;
-  return ctx.units.map((unit) => ({
-    ...unit,
-    atk: Math.max(1, Math.round(unit.atk * atkMultiplier)),
-  }));
+  const units =
+    atkMultiplier === 1
+      ? ctx.units
+      : ctx.units.map((unit) => ({
+          ...unit,
+          atk: Math.max(1, Math.round(unit.atk * atkMultiplier)),
+        }));
+  return {
+    units,
+    ...(ctx.spiritBeast ? { spiritBeast: ctx.spiritBeast } : {}),
+  };
 }
 
 function weightedPickChestItem(pool: readonly TowerChestItem[], seed: number): TowerChestItem {
@@ -642,12 +653,22 @@ export async function challengeTowerFloor(
   }
 
   await consumeStamina(repos, playerId, floorCfg.staminaCost, now);
-  const playerUnits = await loadPlayerUnits(repos, tables, playerId);
+  const { units: playerUnits, spiritBeast: playerBeast } = await loadPlayerUnits(repos, tables, playerId);
   const enemyUnits = buildEnemyUnits(floorCfg.enemies, tables);
+  const parity = await loadSpiritsParity(tables.dir);
+  const enemyBeast = buildEnemySpiritBeastForTowerFloor(parity, floorNumber);
   const battleReport = simulateBattle({
     mode: 'PVE',
     seed,
     units: [...playerUnits, ...enemyUnits],
+    ...(playerBeast || enemyBeast
+      ? {
+          spiritBeasts: {
+            ...(playerBeast ? { PLAYER: playerBeast } : {}),
+            ...(enemyBeast ? { ENEMY: enemyBeast } : {}),
+          },
+        }
+      : {}),
   });
 
   const won = battleReport.summary.winnerSide === 'PLAYER';
@@ -996,12 +1017,13 @@ export async function challengeSealDevil(
   await consumeStamina(repos, playerId, wave.staminaCost, now);
 
   const atkMultiplier = 1 + (state.inspireStacks * config.sealDevil.inspireAtkPctPerStack) / 100;
-  const playerUnits = await loadPlayerUnits(repos, tables, playerId, atkMultiplier);
+  const { units: playerUnits, spiritBeast: playerBeast } = await loadPlayerUnits(repos, tables, playerId, atkMultiplier);
   const enemyUnits = buildEnemyUnits(wave.enemies, tables);
   const battleReport = simulateBattle({
     mode: 'PVE',
     seed,
     units: [...playerUnits, ...enemyUnits],
+    ...(playerBeast ? { spiritBeasts: { PLAYER: playerBeast } } : {}),
   });
 
   const won = battleReport.summary.winnerSide === 'PLAYER';
@@ -1128,12 +1150,13 @@ export async function challengeTrial(
   }
 
   await consumeStamina(repos, playerId, stage.staminaCost, now);
-  const playerUnits = await loadPlayerUnits(repos, tables, playerId);
+  const { units: playerUnits, spiritBeast: playerBeast } = await loadPlayerUnits(repos, tables, playerId);
   const enemyUnits = buildEnemyUnits(stage.enemies, tables);
   const battleReport = simulateBattle({
     mode: 'PVE',
     seed,
     units: [...playerUnits, ...enemyUnits],
+    ...(playerBeast ? { spiritBeasts: { PLAYER: playerBeast } } : {}),
   });
 
   const won = battleReport.summary.winnerSide === 'PLAYER';

@@ -7,8 +7,10 @@
  * 架构约束：
  * - 本文件是纯 TypeScript，零 I/O，前后端与战斗引擎共用同一份定义。
  * - 未传阵型（或不支持的阵型 ID）时返回零效果，保证既有非阵型战斗输出与 RNG 序列完全不变。
- * - 解锁等级：原表没有独立解锁列（仅文案提到“随声望等级提高增加出战位置”），
- *   因此这里给出明确标注为设计投影的玩家等级门槛（见 FORMATION_UNLOCK_SOURCE），不伪装成原表字段。
+ * - 解锁链路：原版 `tech-tree.json` 中 `tech_orig_16..23` 即 8 大阵型科技节点，
+ *   阵型需研习对应科技节点 ≥1 级解锁；天覆阵为默认阵型始终开放。
+ *   科技等级每 5 级额外开放 1 个出战位（见 `getFormationDeploySlotBonus`）。
+ * - 兼容：未传入 `techLevels` 的旧调用仍按玩家等级投影（`FORMATION_UNLOCK_LEVELS`）判定。
  */
 import { computeCombatPower, type ComputedStats } from './stats.js';
 import type { BattleUnitSnapshot } from '../battle/types.js';
@@ -16,6 +18,74 @@ import type { BattleUnitSnapshot } from '../battle/types.js';
 export const FORMATION_TEMPLATE_IDS = ['1', '2', '3', '4', '5', '6', '7', '8'] as const;
 export type FormationTemplateId = (typeof FORMATION_TEMPLATE_IDS)[number];
 export const DEFAULT_FORMATION_TEMPLATE_ID: FormationTemplateId = '1';
+
+/**
+ * 原版 4×4 阵法棋盘统一坐标系（布阵 UI / 战斗引擎 / 3D 舞台共用单一真相源）。
+ *
+ * - 原版 `formation_templates.location1..location8` 是 4×4 棋盘格编号 `1..16`（行优先）。
+ * - 玩家持久化的 `slot` 保持 `0..7` = 阵型 `locations` 数组下标（兼容既有存档与接口）。
+ * - 敌方旧配置 `slot 0..8` 走 3×3 投影：`row = floor(slot / 3)`、`col = slot % 3`。
+ * - 战斗与演出只消费解析后的 4×4 `row/col`，不再用 `slot / 3` 误判前后排。
+ */
+export const FORMATION_GRID_ROWS = 4;
+export const FORMATION_GRID_COLS = 4;
+export const FORMATION_GRID_CELLS = FORMATION_GRID_ROWS * FORMATION_GRID_COLS;
+
+export interface FormationGridCoord {
+  readonly row: number;
+  readonly col: number;
+}
+
+/** 4×4 棋盘格编号 1..16 → 行列（0..3）。 */
+export function gridCoordOfLocation(location: number): FormationGridCoord {
+  if (!Number.isInteger(location) || location < 1 || location > FORMATION_GRID_CELLS) {
+    throw new RangeError(`Invalid formation location: ${location}`);
+  }
+  return {
+    row: Math.floor((location - 1) / FORMATION_GRID_COLS),
+    col: (location - 1) % FORMATION_GRID_COLS,
+  };
+}
+
+/** 行列（0..3）→ 4×4 棋盘格编号 1..16。 */
+export function locationOfGridCoord(row: number, col: number): number {
+  if (!Number.isInteger(row) || row < 0 || row >= FORMATION_GRID_ROWS) {
+    throw new RangeError(`Invalid formation grid row: ${row}`);
+  }
+  if (!Number.isInteger(col) || col < 0 || col >= FORMATION_GRID_COLS) {
+    throw new RangeError(`Invalid formation grid col: ${col}`);
+  }
+  return row * FORMATION_GRID_COLS + col + 1;
+}
+
+/** 旧 3×3 槽位投影（仅用于未携带阵型模板的旧敌方/测试数据，保持历史行为）。 */
+export function legacySlotGridCoord(slot: number): FormationGridCoord {
+  const clamped = Math.max(0, Math.min(8, Number.isFinite(slot) ? Math.floor(slot) : 0));
+  return { row: Math.floor(clamped / 3), col: clamped % 3 };
+}
+
+/** 阵型 locations 数组 + 槽位下标（0..7）→ 4×4 行列。 */
+export function formationSlotGridCoord(
+  locations: readonly number[] | null | undefined,
+  slot: number,
+): FormationGridCoord {
+  if (Array.isArray(locations) && Number.isInteger(slot) && slot >= 0 && slot < Math.min(8, locations.length)) {
+    const location = locations[slot]!;
+    if (Number.isInteger(location) && location >= 1 && location <= FORMATION_GRID_CELLS) {
+      return gridCoordOfLocation(location);
+    }
+  }
+  return legacySlotGridCoord(slot);
+}
+
+/** 阵型模板 ID + 槽位下标 → 4×4 行列；未知模板回退旧 3×3 投影。 */
+export function resolveFormationGridCoord(
+  templateId: string | null | undefined,
+  slot: number,
+): FormationGridCoord {
+  const template = getFormationTemplate(templateId);
+  return formationSlotGridCoord(template?.locations, slot);
+}
 
 export const FORMATION_SPECIALITIES = [
   'spec_crit',
@@ -63,11 +133,24 @@ export interface FormationTemplateDef {
   readonly requiredLevel: number;
 }
 
+/** 原版 8 大阵型对应的科技树节点 ID（tech-tree.json `tech_orig_16..23`，按阵型名称一一对应）。 */
+export const FORMATION_TECH_NODES: Readonly<Record<FormationTemplateId, string>> = Object.freeze({
+  '1': 'tech_orig_16', // 天覆阵
+  '2': 'tech_orig_22', // 鸟翔阵
+  '3': 'tech_orig_17', // 地载阵
+  '4': 'tech_orig_19', // 蛇蟠阵
+  '5': 'tech_orig_20', // 风扬阵
+  '6': 'tech_orig_18', // 龙飞阵
+  '7': 'tech_orig_21', // 虎翼阵
+  '8': 'tech_orig_23', // 云垂阵
+});
+
+/** 阵型解锁与出战位来源：原版科技树阵型节点。 */
+export const FORMATION_UNLOCK_SOURCE = 'tech-tree:formation_level' as const;
+
 /**
- * 设计投影（原表无解锁字段）：按玩家等级依次开放 8 阵。
- * 第 1 阵默认开放；后续每 8 级开放一档，避免编造“原版解锁表”。
+ * 历史兼容的玩家等级投影表（仅当调用方未提供 techLevels 时回退；新链路以科技等级为准）。
  */
-export const FORMATION_UNLOCK_SOURCE = 'design-projection:player_level' as const;
 
 export const FORMATION_UNLOCK_LEVELS: Readonly<Record<FormationTemplateId, number>> = Object.freeze({
   '1': 1,
@@ -249,11 +332,18 @@ export interface FormationUnlockEvaluation {
   unlocked: boolean;
   requiredLevel: number | null;
   currentLevel: number;
-  reason: 'OK' | 'UNKNOWN_TEMPLATE' | 'LEVEL_LOCKED';
+  reason: 'OK' | 'UNKNOWN_TEMPLATE' | 'LEVEL_LOCKED' | 'TECH_LOCKED';
+  requiredTechId?: string | null;
+  requiredTechLevel?: number;
+  techLevel?: number;
 }
 
 /** 解锁校验唯一入口：服务端 403 与客户端禁用态/提示都复用本函数。 */
-export function evaluateFormationUnlock(templateId: string, playerLevel: number): FormationUnlockEvaluation {
+export function evaluateFormationUnlock(
+  templateId: string,
+  playerLevel: number,
+  techLevels?: Readonly<Record<string, number>>,
+): FormationUnlockEvaluation {
   const currentLevel = Number.isFinite(playerLevel) ? Math.max(1, Math.floor(playerLevel)) : 1;
   const template = getFormationTemplate(templateId);
   if (!template) {
@@ -264,6 +354,24 @@ export function evaluateFormationUnlock(templateId: string, playerLevel: number)
       requiredLevel: null,
       currentLevel,
       reason: 'UNKNOWN_TEMPLATE',
+    };
+  }
+  if (techLevels !== undefined) {
+    const requiredTechId = FORMATION_TECH_NODES[template.id];
+    const techLevel = Math.max(0, Math.floor(Number(techLevels[requiredTechId] ?? 0) || 0));
+    const requiredTechLevel = 1;
+    const unlocked =
+      template.id === DEFAULT_FORMATION_TEMPLATE_ID || techLevel >= requiredTechLevel;
+    return {
+      templateId,
+      valid: true,
+      unlocked,
+      requiredLevel: template.requiredLevel,
+      currentLevel,
+      reason: unlocked ? 'OK' : 'TECH_LOCKED',
+      requiredTechId,
+      requiredTechLevel,
+      techLevel,
     };
   }
   if (currentLevel < template.requiredLevel) {
@@ -286,8 +394,32 @@ export function evaluateFormationUnlock(templateId: string, playerLevel: number)
   };
 }
 
-export function isFormationUnlocked(templateId: string, playerLevel: number): boolean {
-  return evaluateFormationUnlock(templateId, playerLevel).unlocked;
+export function isFormationUnlocked(
+  templateId: string,
+  playerLevel: number,
+  techLevels?: Readonly<Record<string, number>>,
+): boolean {
+  return evaluateFormationUnlock(templateId, playerLevel, techLevels).unlocked;
+}
+
+/** 阵型科技当前等级（0 = 未研习）。 */
+export function getFormationTechLevel(
+  templateId: string,
+  techLevels: Readonly<Record<string, number>> | null | undefined,
+): number {
+  const template = getFormationTemplate(templateId);
+  const techId = template ? FORMATION_TECH_NODES[template.id] : undefined;
+  if (!techId || !techLevels) return 0;
+  const level = Number(techLevels[techId] ?? 0);
+  return Number.isFinite(level) ? Math.max(0, Math.floor(level)) : 0;
+}
+
+/** 阵型科技每 5 级额外 +1 出战位（原版描述：5/10/15/20/25 级各 +1）。 */
+export function getFormationDeploySlotBonus(
+  templateId: string,
+  techLevels: Readonly<Record<string, number>> | null | undefined,
+): number {
+  return Math.floor(getFormationTechLevel(templateId, techLevels) / 5);
 }
 
 /** 阵型效果计入武将属性（用于战力/属性预览；不修改入参）。 */

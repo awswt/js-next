@@ -26,7 +26,7 @@ import {
   SRGBColorSpace,
   TorusGeometry,
 } from 'three';
-import type { TurnActionFrame } from '@js/shared';
+import type { SpiritActionFrame, TurnActionFrame } from '@js/shared';
 import { getHeroCatalogEntry, getHeroQualityMeta } from '../../assets/hero-visuals';
 import type { BattleSharedGeometries } from './battle-geometries';
 import { drawOverheadCanvas, type BattleTextureManager } from './battle-textures';
@@ -45,6 +45,7 @@ export interface PlaybackClockState {
   triggerToken: number;
   age: number;
   activeAction: TurnActionFrame | null;
+  activeSpiritAction: SpiritActionFrame | null;
   unitPositions: Record<string, readonly [number, number, number]>;
 }
 
@@ -183,8 +184,8 @@ export function BattleUnitNode({
   );
 
   const homePos = useMemo(
-    () => slotToBattleWorldPosition(unit.side, unit.slot),
-    [unit.side, unit.slot],
+    () => slotToBattleWorldPosition(unit.side, unit.slot, unit.gridRow, unit.gridCol),
+    [unit.side, unit.slot, unit.gridRow, unit.gridCol],
   );
   const facingDir = unit.side === 'PLAYER' ? 1 : -1;
   const baseYaw = unit.side === 'PLAYER' ? Math.PI / 2 : -Math.PI / 2;
@@ -386,6 +387,7 @@ export function BattleUnitNode({
     const clock = clockRef.current;
     const age = clock.age;
     const action = clock.activeAction;
+    const spiritAction = clock.activeSpiritAction;
     const currentState = latestDisplayRef.current;
     const currentUnit = currentState.unit;
 
@@ -398,8 +400,8 @@ export function BattleUnitNode({
     let hasDot = false;
     let hasStunSkipped = false;
 
-    if (action) {
-      for (const ev of action.events) {
+    if (action || spiritAction) {
+      for (const ev of action?.events ?? spiritAction?.events ?? []) {
         if (ev.kind === 'DAMAGE' && ev.targetId === currentUnit.id) {
           hasDamage = true;
           if (ev.critical) hasCrit = true;

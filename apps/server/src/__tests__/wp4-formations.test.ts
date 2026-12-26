@@ -71,6 +71,21 @@ async function setPlayerLevel(app: FastifyInstance, playerId: string, level: num
   });
 }
 
+async function setTechLevels(
+  app: FastifyInstance,
+  playerId: string,
+  techLevels: Record<string, number>,
+): Promise<void> {
+  await app.context.db.withTransaction(async (tx) => {
+    await createRepositories(tx).techSpirit.upsert(
+      playerId,
+      JSON.stringify(techLevels),
+      '{}',
+      Date.UTC(2026, 11, 22, 8, 0, 0),
+    );
+  });
+}
+
 function toHeroes(formation: readonly FormationSlot[]) {
   return formation.map((item) => ({ slot: item.slot, heroId: item.heroId }));
 }
@@ -103,7 +118,7 @@ describe('Phase 9.5 WP4 八大阵型 + 多套阵容预设', () => {
       expect(options.newbieFormations.find((item) => item.id === 2)?.spots).toEqual([null, 208, 1, 1, 1, 1, 1, 1]);
       expect(options.luoshu.reserved).toBe(true);
 
-      // 1 级切 2 号阵（需 Lv.8）→ 403 PREREQUISITE_NOT_MET
+      // 1 级切 2 号阵（需先研习鸟翔阵科技 tech_orig_22）→ 403 PREREQUISITE_NOT_MET
       const locked = await call(app, 'PUT', '/api/v1/formation', guest.token, {
         formation: toHeroes(initialState.formation),
         formationTemplateId: '2',
@@ -111,11 +126,12 @@ describe('Phase 9.5 WP4 八大阵型 + 多套阵容预设', () => {
       expect(locked.status).toBe(403);
       expect(locked.body.code).toBe('PREREQUISITE_NOT_MET');
       expect(locked.body.details).toMatchObject({
-        reason: 'formation_locked',
+        reason: 'formation_tech_locked',
         feature: 'formation',
         formationTemplateId: '2',
-        requiredLevel: 8,
-        currentLevel: 1,
+        requiredTechId: 'tech_orig_22',
+        requiredTechLevel: 1,
+        techLevel: 0,
       });
 
       // 非法阵型 ID → 400 VALIDATION_ERROR
@@ -126,8 +142,8 @@ describe('Phase 9.5 WP4 八大阵型 + 多套阵容预设', () => {
       expect(invalid.status).toBe(400);
       expect(invalid.body.code).toBe('VALIDATION_ERROR');
 
-      // 升到 Lv.8 → 成功切换为鸟翔阵
-      await setPlayerLevel(app, guest.playerId, 8);
+      // 研习鸟翔阵科技 Lv.1 → 成功切换为鸟翔阵
+      await setTechLevels(app, guest.playerId, { tech_orig_22: 1 });
       const switched = await call(app, 'PUT', '/api/v1/formation', guest.token, {
         formation: toHeroes(initialState.formation),
         formationTemplateId: '2',
@@ -169,6 +185,10 @@ describe('Phase 9.5 WP4 八大阵型 + 多套阵容预设', () => {
       const optionsAfter = FormationOptionsResponseSchema.parse(unlockedOptions.body);
       expect(optionsAfter.currentTemplateId).toBe('2');
       expect(optionsAfter.formations.filter((item) => item.unlocked).map((item) => item.id)).toEqual(['1', '2']);
+      expect(optionsAfter.formations.find((item) => item.id === '2')).toMatchObject({
+        requiredTechId: 'tech_orig_22',
+        techLevel: 1,
+      });
     } finally {
       await app.close();
     }
@@ -179,6 +199,7 @@ describe('Phase 9.5 WP4 八大阵型 + 多套阵容预设', () => {
     try {
       const guest = await createGuest(app);
       await setPlayerLevel(app, guest.playerId, 8);
+      await setTechLevels(app, guest.playerId, { tech_orig_22: 1 });
       const initialState = await getState(app, guest.token);
       const mainHero = initialState.heroes.find((hero) => hero.isMainHero)!;
       const otherHero = initialState.heroes.find((hero) => !hero.isMainHero)!;
@@ -328,6 +349,7 @@ describe('Phase 9.5 WP4 八大阵型 + 多套阵容预设', () => {
     try {
       const guest = await createGuest(app);
       await setPlayerLevel(app, guest.playerId, 8);
+      await setTechLevels(app, guest.playerId, { tech_orig_22: 1 });
       const initialState = await getState(app, guest.token);
       const mainHero = initialState.heroes.find((hero) => hero.isMainHero)!;
       const otherHero = initialState.heroes.find((hero) => !hero.isMainHero)!;
@@ -366,7 +388,7 @@ describe('Phase 9.5 WP4 八大阵型 + 多套阵容预设', () => {
                 armorEquipmentId: armor!.id,
                 amuletInstanceId: amulet.id,
                 artifactId,
-                godListSlotId: 'god_slot_1',
+                godListSlotId: '103',
               }
             : { slot: item.slot, heroId: item.heroId },
         ),
@@ -383,7 +405,7 @@ describe('Phase 9.5 WP4 八大阵型 + 多套阵容预设', () => {
         armorEquipmentId: armor!.id,
         amuletInstanceId: amulet.id,
         artifactId,
-        godListSlotId: 'god_slot_1',
+        godListSlotId: '103',
       });
 
       const assignments = await app.context.db.withTransaction(async (tx) => {

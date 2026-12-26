@@ -13,6 +13,7 @@ import { useUiStore } from '../../../stores/ui-store';
 import { SealButton, StageShell, StatLine } from '../../kit';
 import { BattleReportView } from '../../phase5/BattleReportView';
 import { FOCUS_RING } from '../../lib/styles';
+import { openReportReplay } from '../wp15/Wp15Shared';
 
 function formatCountdown(remainingMs: number): string {
   const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
@@ -363,13 +364,31 @@ export function ConvoyPanel() {
                       >
                         {battleResult.text}
                       </div>
-                      <SealButton
-                        variant="ghost"
-                        onClick={() => setBattleResult(null)}
-                        className="min-h-[40px] px-3 text-[12px]"
-                      >
-                        收起战报
-                      </SealButton>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <SealButton
+                          variant="secondary"
+                          onClick={() =>
+                            openReportReplay(battleResult.report, {
+                              won: battleResult.won,
+                              title: '劫镖战报',
+                              opponentName: '镖局护卫',
+                              chapterName: '镖局 · 完整押运',
+                            })
+                          }
+                          className="min-h-[40px] px-3 text-[12px]"
+                          data-testid="wp14a-convoy-3d-replay"
+                        >
+                          <Swords size={14} aria-hidden="true" />
+                          3D 回放
+                        </SealButton>
+                        <SealButton
+                          variant="ghost"
+                          onClick={() => setBattleResult(null)}
+                          className="min-h-[40px] px-3 text-[12px]"
+                        >
+                          收起战报
+                        </SealButton>
+                      </div>
                     </div>
                     <BattleReportView
                       report={battleResult.report}

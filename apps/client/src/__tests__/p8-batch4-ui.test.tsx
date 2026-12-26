@@ -27,14 +27,15 @@ describe('Batch 4 竞技、社交拆页与建筑抽屉', () => {
     expect(source).not.toContain('P5Card');
   });
 
-  it('实时 PVP 使用左右 VS 对峙舞台并保留匹配、好友房、九宫格盲选与 3D 回放', () => {
+  it('实时 PVP 使用左右 VS 对峙舞台并保留匹配、好友房、4×4 盲选与 3D 回放', () => {
     const html = renderToStaticMarkup(<PvpPanel />);
     expect(html).toContain('实时在线 PK');
     expect(html).toContain('灵脉已连接');
 
     const source = fs.readFileSync(path.join(PANELS_ROOT, 'PvpPanel.tsx'), 'utf8');
     expect(source).toContain('grid-cols-[minmax(0,1fr)_96px_minmax(0,1fr)]');
-    expect(source).toContain('Array.from({ length: 9 }');
+    expect(source).toContain('data-pvp-grid="4x4"');
+    expect(source).not.toContain('Array.from({ length: 9 }');
     expect(source).toContain('buildPvpSpectateSession');
     expect(source).toContain('pvp-replay-3d-btn');
     expect(source).not.toContain('P5Shell');

@@ -1,7 +1,9 @@
 import {
   FORMATION_TEMPLATES,
+  FORMATION_TECH_NODES,
   evaluateFormationUnlock,
   getFormationEffects,
+  getFormationTechLevel,
   type FormationOption,
 } from '@js/shared';
 
@@ -98,7 +100,10 @@ export function buildInitialDraft(
 }
 
 /** 首屏尚未拉取 /formation/options 时的 8 阵只读投影（与服务端同源定义）。 */
-export function buildFallbackFormationOptions(playerLevel: number): FormationOption[] {
+export function buildFallbackFormationOptions(
+  playerLevel: number,
+  techLevels?: Readonly<Record<string, number>>,
+): FormationOption[] {
   return FORMATION_TEMPLATES.map((template) => ({
     id: template.id,
     name: template.name,
@@ -111,7 +116,9 @@ export function buildFallbackFormationOptions(playerLevel: number): FormationOpt
     icon: template.icon,
     locations: [...template.locations],
     requiredLevel: template.requiredLevel,
-    unlocked: evaluateFormationUnlock(template.id, playerLevel).unlocked,
+    requiredTechId: FORMATION_TECH_NODES[template.id],
+    ...(techLevels ? { techLevel: getFormationTechLevel(template.id, techLevels) } : {}),
+    unlocked: evaluateFormationUnlock(template.id, playerLevel, techLevels).unlocked,
     effects: { ...getFormationEffects(template.id) },
   }));
 }

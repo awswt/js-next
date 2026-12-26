@@ -182,6 +182,10 @@ export const formationSetHeroes = sqliteTable(
     amuletInstanceId: text('amulet_instance_id'),
     artifactId: text('artifact_id'),
     godListSlotId: text('god_list_slot_id'),
+    wp10EquipmentIdsJson: text('wp10_equipment_ids_json').notNull().default('[]'),
+    wp10AmuletId: text('wp10_amulet_id'),
+    wp10ArtifactId: text('wp10_artifact_id'),
+    wp10RuneIdsJson: text('wp10_rune_ids_json').notNull().default('[]'),
     createdAt: integer('created_at').notNull(),
   },
   (t) => [

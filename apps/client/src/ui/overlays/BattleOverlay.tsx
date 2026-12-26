@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import type { SpiritActionFrame } from '@js/shared';
 import BattleStage, { requestBattleCameraReset } from '../../scenes/battle/BattleStage';
 import { frameDelayMs, type DirectorSpeed } from '../../scenes/battle/battle-director';
@@ -27,8 +27,6 @@ export function BattleOverlay(): ReactElement | null {
   const [showResult, setShowResult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [spiritBanner, setSpiritBanner] = useState<{ key: string; actions: SpiritActionFrame[] } | null>(null);
-  const shownRoundRef = useRef<number>(-1);
-  const playGenRef = useRef(0);
 
   const status = director?.status ?? 'finished';
   const speed = director?.speed ?? 1;
@@ -42,29 +40,19 @@ export function BattleOverlay(): ReactElement | null {
     setSpiritBanner(null);
   }, [sessionKey]);
 
-  // 每回合开始（含开场列阵帧与回放重启）播报该回合的灵兽开场技能
+  // 灵兽施法步逐帧播报：与 3D 舞台/血条回放共用同一条 battle-director 回放时间轴；
+  // 同时保留按 report.rounds[].spiritActions 读取的无灵兽旧战报兼容路径。
   useEffect(() => {
     if (!report || !frame) return;
-    if (frame.actionIndex < 0) {
-      if (shownRoundRef.current !== -1) playGenRef.current += 1;
-      shownRoundRef.current = 0;
-      const firstRound = report.rounds.find((round) => round.round === 1);
-      setSpiritBanner(
-        firstRound?.spiritActions?.length
-          ? { key: `g${playGenRef.current}-r1`, actions: firstRound.spiritActions }
-          : null,
-      );
+    if (frame.spiritAction) {
+      setSpiritBanner({ key: `spirit-step-${frame.cursor}`, actions: [frame.spiritAction] });
       return;
     }
-    if (frame.round > 0 && frame.round !== shownRoundRef.current) {
-      shownRoundRef.current = frame.round;
-      const roundFrame = report.rounds.find((round) => round.round === frame.round);
-      setSpiritBanner(
-        roundFrame?.spiritActions?.length
-          ? { key: `g${playGenRef.current}-r${frame.round}`, actions: roundFrame.spiritActions }
-          : null,
-      );
-    }
+    // 开场列阵帧预告第一回合的灵兽开场技能（逐帧回放由 frame.spiritAction 接管）。
+    const preview = frame.actionIndex < 0
+      ? report.rounds.find((round) => round.round === 1)?.spiritActions ?? []
+      : [];
+    setSpiritBanner(preview.length > 0 ? { key: `round-1-preview-${preview.length}`, actions: [...preview] } : null);
   }, [frame, report]);
 
   // 节拍推进：每个动作帧按倍速停留 frameDelayMs 后进入下一帧

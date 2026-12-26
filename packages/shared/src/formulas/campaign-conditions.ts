@@ -51,6 +51,12 @@ function unitTookDamage(report: BattleReport, unitId: string): boolean {
         return true;
       }
     }
+    // 灵兽开场技能同样属于权威战报的伤害来源，必须纳入「全程无伤」判定。
+    for (const spiritAction of round.spiritActions ?? []) {
+      if (spiritAction.events.some((event) => isDamageEvent(event) && event.targetId === unitId)) {
+        return true;
+      }
+    }
   }
   return false;
 }

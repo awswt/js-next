@@ -1317,10 +1317,90 @@ export function BattleVfxLayer({
       }
     };
 
+    const triggerSpiritAction = (spiritAction: NonNullable<PlaybackClockState['activeSpiritAction']>, token: number) => {
+      const isPlayerSide = spiritAction.side === 'PLAYER';
+      const profile = getHeroVfxProfile('hero_main', spiritAction.skillName);
+      const targetCoords: Array<readonly [number, number, number]> = [];
+      for (const tid of spiritAction.targetIds) {
+        const p = clock.unitPositions[tid];
+        if (p) targetCoords.push(p);
+      }
+      let centerX = isPlayerSide ? 3.8 : -3.8;
+      let centerZ = 0;
+      if (targetCoords.length > 0) {
+        centerX = 0;
+        centerZ = 0;
+        for (const p of targetCoords) {
+          centerX += p[0];
+          centerZ += p[2];
+        }
+        centerX /= targetCoords.length;
+        centerZ /= targetCoords.length;
+      }
+      const accentHex = isPlayerSide ? '#6ee7b7' : '#fb7185';
+      kit.pulsePlayer.spawn({
+        kind: 'blastwave',
+        x: centerX,
+        y: ARENA_DECK_Y + 0.18,
+        z: centerZ,
+        outerHex: profile.outerHex,
+        hotHex: accentHex,
+        startScale: 0.8,
+        endScale: 3.0,
+        duration: 0.62,
+        hdrBoost: 2.1,
+        isGround: true,
+      });
+      kit.pulsePlayer.spawn({
+        kind: 'rageSpark',
+        x: isPlayerSide ? -6.6 : 6.6,
+        y: ARENA_DECK_Y + 2.2,
+        z: 0,
+        outerHex: profile.outerHex,
+        hotHex: '#fde68a',
+        startScale: 0.7,
+        endScale: 2.4,
+        duration: 0.52,
+        hdrBoost: 1.8,
+        isGround: false,
+      });
+      spawnShards(centerX, ARENA_DECK_Y + 1.1, centerZ, 20, 0.1, accentHex, token * 131 + 7);
+      const offsets = new Map<string, number>();
+      const stackY = (uid: string) => {
+        const count = offsets.get(uid) ?? 0;
+        offsets.set(uid, count + 1);
+        return ARENA_DECK_Y + 2.65 + count * 0.56;
+      };
+      for (const ev of spiritAction.events) {
+        if (ev.kind === 'DAMAGE') {
+          const pos = clock.unitPositions[ev.targetId];
+          if (!pos) continue;
+          const y = stackY(ev.targetId);
+          if (ev.critical) {
+            traumaRef.current = Math.max(traumaRef.current, 0.28);
+            spawnCallout(pos[0], y, pos[2], `暴击 -${ev.amount}`, '#fde047', '#581c0c', true, 0.2);
+          } else {
+            spawnCallout(pos[0], y, pos[2], `-${ev.amount}`, '#fca5a5', '#450a0a', false, 0.2);
+          }
+        } else if (ev.kind === 'HEAL' || ev.kind === 'HOT') {
+          const pos = clock.unitPositions[ev.targetId];
+          if (pos) spawnCallout(pos[0], stackY(ev.targetId), pos[2], `+${ev.amount}`, '#6ee7b7', '#064e3b', false, 0.2);
+        } else if (ev.kind === 'DODGE') {
+          const pos = clock.unitPositions[ev.targetId];
+          if (pos) spawnCallout(pos[0], stackY(ev.targetId), pos[2], '闪避', '#67e8f9', '#0c4a6e', false, 0.2);
+        } else if (ev.kind === 'DOT') {
+          const pos = clock.unitPositions[ev.targetId];
+          if (pos) spawnCallout(pos[0], stackY(ev.targetId), pos[2], `灼蚀 -${ev.amount}`, '#d8b4fe', '#3b0764', false, 0.12);
+        }
+      }
+    };
+
     if (clock.triggerToken !== lastTokenRef.current) {
       lastTokenRef.current = clock.triggerToken;
       if (clock.activeAction) {
         triggerHeroAction(clock.activeAction, clock.triggerToken);
+      } else if (clock.activeSpiritAction) {
+        triggerSpiritAction(clock.activeSpiritAction, clock.triggerToken);
       }
     }
 

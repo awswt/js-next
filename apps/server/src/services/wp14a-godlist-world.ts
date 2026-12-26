@@ -39,6 +39,7 @@ import {
   simulateBattle,
   summarizeGodListBonuses,
   worldResourceReward,
+  type BattleSpiritBeastSnapshot,
   type BattleReport,
   type BattleUnitSnapshot,
   type PlayerStateResponse,
@@ -760,7 +761,7 @@ async function loadAttackerBattleContext(
   repos: Repositories,
   tables: LoadedTables,
   playerId: string,
-): Promise<{ units: BattleUnitSnapshot[]; player: PlayerRow }> {
+): Promise<{ units: BattleUnitSnapshot[]; player: PlayerRow; spiritBeast?: BattleSpiritBeastSnapshot }> {
   const player = await repos.players.findById(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
@@ -768,7 +769,7 @@ async function loadAttackerBattleContext(
     fairyId: player.fairyId ?? null,
   });
   if (ctx.units.length === 0) throw appError('FORMATION_INVALID', '请先布阵再出战');
-  return { units: ctx.units, player };
+  return { units: ctx.units, player, ...(ctx.spiritBeast ? { spiritBeast: ctx.spiritBeast } : {}) };
 }
 
 export async function occupyWorldCity(
@@ -806,12 +807,14 @@ export async function occupyWorldCity(
   const attacker = await loadAttackerBattleContext(repos, tables, playerId);
   const oldOwnerId = cityState?.ownerPlayerId ?? null;
   let defenderUnits: BattleUnitSnapshot[];
+  let defenderSpiritBeast: BattleSpiritBeastSnapshot | undefined;
   if (oldOwnerId) {
     const defender = await loadOpponentUnits(repos, tables, oldOwnerId, {});
     defenderUnits =
       defender.units.length > 0
         ? defender.units
         : buildNeutralGarrison(tables, city.level_limit, `world_city_${cityId}`);
+    defenderSpiritBeast = defender.units.length > 0 ? defender.spiritBeast : undefined;
   } else {
     defenderUnits = buildNeutralGarrison(tables, city.level_limit, `world_city_${cityId}`);
   }
@@ -819,6 +822,14 @@ export async function occupyWorldCity(
     mode: oldOwnerId ? 'PVP' : 'PVE',
     seed: seed >>> 0,
     units: [...attacker.units, ...defenderUnits],
+    ...(attacker.spiritBeast || defenderSpiritBeast
+      ? {
+          spiritBeasts: {
+            ...(attacker.spiritBeast ? { PLAYER: attacker.spiritBeast } : {}),
+            ...(defenderSpiritBeast ? { ENEMY: defenderSpiritBeast } : {}),
+          },
+        }
+      : {}),
   });
   const won = battleReport.summary.winnerSide === 'PLAYER';
   daily.occupyCount += 1;
@@ -916,6 +927,14 @@ export async function plunderWorldCity(
     mode: 'PVP',
     seed: seed >>> 0,
     units: [...attacker.units, ...defender.units],
+    ...(attacker.spiritBeast || defender.spiritBeast
+      ? {
+          spiritBeasts: {
+            ...(attacker.spiritBeast ? { PLAYER: attacker.spiritBeast } : {}),
+            ...(defender.spiritBeast ? { ENEMY: defender.spiritBeast } : {}),
+          },
+        }
+      : {}),
   });
   const won = battleReport.summary.winnerSide === 'PLAYER';
   const luckId = getWorldCityLuckId(city.id);
@@ -997,12 +1016,14 @@ export async function occupyWorldResource(
   const attacker = await loadAttackerBattleContext(repos, tables, playerId);
   const oldOwnerId = current?.ownerPlayerId ?? null;
   let defenderUnits: BattleUnitSnapshot[];
+  let defenderSpiritBeast: BattleSpiritBeastSnapshot | undefined;
   if (oldOwnerId) {
     const defender = await loadOpponentUnits(repos, tables, oldOwnerId, {});
     defenderUnits =
       defender.units.length > 0
         ? defender.units
         : buildNeutralGarrison(tables, mapping.requiredLevel, `world_resource_${portalId}`);
+    defenderSpiritBeast = defender.units.length > 0 ? defender.spiritBeast : undefined;
   } else {
     defenderUnits = buildNeutralGarrison(tables, mapping.requiredLevel, `world_resource_${portalId}`);
   }
@@ -1010,6 +1031,14 @@ export async function occupyWorldResource(
     mode: oldOwnerId ? 'PVP' : 'PVE',
     seed: seed >>> 0,
     units: [...attacker.units, ...defenderUnits],
+    ...(attacker.spiritBeast || defenderSpiritBeast
+      ? {
+          spiritBeasts: {
+            ...(attacker.spiritBeast ? { PLAYER: attacker.spiritBeast } : {}),
+            ...(defenderSpiritBeast ? { ENEMY: defenderSpiritBeast } : {}),
+          },
+        }
+      : {}),
   });
   const won = battleReport.summary.winnerSide === 'PLAYER';
   daily.resourceOccupyCount += 1;
@@ -1636,6 +1665,14 @@ export async function raidConvoy(
     mode: 'PVP',
     seed: seed >>> 0,
     units: [...attacker.units, ...defenderUnits],
+    ...(attacker.spiritBeast || target.spiritBeast
+      ? {
+          spiritBeasts: {
+            ...(attacker.spiritBeast ? { PLAYER: attacker.spiritBeast } : {}),
+            ...(target.spiritBeast ? { ENEMY: target.spiritBeast } : {}),
+          },
+        }
+      : {}),
   });
   const won = battleReport.summary.winnerSide === 'PLAYER';
   const loot = won
