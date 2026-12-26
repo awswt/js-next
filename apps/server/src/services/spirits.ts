@@ -393,6 +393,31 @@ export async function deploySpiritBeast(
   });
 }
 
+/**
+ * R3-C：灵兽升阶声望奖励真实入库（WP9 声望钱包）。
+ * 修复前 trainSpirit 只把 REPUTATION 放进前端展示数组，从不落库。
+ */
+async function creditReputation(
+  repos: Repositories,
+  playerId: string,
+  amount: number,
+  now: number,
+): Promise<number> {
+  const gain = Math.max(0, Math.floor(amount));
+  let row = await repos.wp9.reputation.findByPlayer(playerId);
+  if (!row) {
+    row = await repos.wp9.reputation.insert({
+      playerId,
+      reputation: 0,
+      lastSalaryDate: null,
+      updatedAt: now,
+    });
+  }
+  const next = Math.max(0, row.reputation + gain);
+  await repos.wp9.reputation.update(playerId, { reputation: next, updatedAt: now });
+  return next;
+}
+
 export async function trainSpirit(
   repos: Repositories,
   tables: LoadedTables,
@@ -426,6 +451,9 @@ export async function trainSpirit(
     spiritFruit -= count;
     fruitTrainingCount += count;
   } else {
+    // 原版金币培养价格：SpiritUI.cs:487-488 用 buy_template(type=6) 按 gold_training_count+1 查表，
+    // 但原表 type=6 仅有 count 2/4/6 三行（100/400/1000 金币），首训等档位查无行、语义不可考，
+    // 故保持基线 10×count 不擅改（见交付报告「风险与待定」）。
     const goldCost = 10 * count;
     if (gold < goldCost) {
       throw appError('INSUFFICIENT_RESOURCES', `金币不足（需要 ${goldCost}，当前 ${gold}）`, {
@@ -500,8 +528,15 @@ export async function trainSpirit(
         awards.push({ type: 'COPPER', amount: award.money });
         rewardList.push({ type: 'COPPER', amount: award.money });
       }
-      if (award.reputation > 0) awards.push({ type: 'REPUTATION', amount: award.reputation });
-      if (award.enchantStone > 0) awards.push({ type: 'ENCHANT_STONE', amount: award.enchantStone });
+      if (award.reputation > 0) {
+        awards.push({ type: 'REPUTATION', amount: award.reputation });
+        await creditReputation(repos, playerId, award.reputation, now);
+      }
+      if (award.enchantStone > 0) {
+        awards.push({ type: 'ENCHANT_STONE', amount: award.enchantStone });
+        // 强化石走统一奖励通道，落入 wp7 钱包 enchant_stone。
+        rewardList.push({ type: 'CURRENCY', currencyId: 'enchant_stone', amount: award.enchantStone });
+      }
       if (award.blackFruit > 0) {
         awards.push({ type: 'BLACK_FRUIT', amount: award.blackFruit });
         bonusSpiritFruit += award.blackFruit;
@@ -903,6 +938,9 @@ export async function challengeSpiritAscend(
   const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
   const battleContext = await loadPlayerBattleContext(repos, tables, playerId, techSpirit);
   if (battleContext.units.length === 0) throw appError('FORMATION_INVALID', '请先布阵再挑战龙仙界');
+  // 原版龙仙界为军团单位（spirit_ascend_campaigns.idcampaign → campaign_troops → campaign_troop_armys，
+  // army_templates/army_categorys 209 飞升_4），当前战斗引擎仅有英雄单位快照，暂沿用基线占位敌军，
+  // 未编造英雄阵容（见交付报告「未完成项」）。
   const stagePool = tables.stages;
   const templateStage = stagePool[(stage * 37 + 11) % stagePool.length] ?? stagePool[0];
   if (!templateStage) throw appError('INTERNAL_ERROR', '关卡配置为空');

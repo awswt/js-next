@@ -124,8 +124,9 @@ export function Wp8ProgressionPanel() {
   const [upgradeFilter, setUpgradeFilter] = useState('');
   const [upgradePage, setUpgradePage] = useState<Wp8GeneralUpgradePageResponse | null>(null);
   const [upgradeReload, setUpgradeReload] = useState(0);
-  const [injectGeneralId, setInjectGeneralId] = useState('77');
-  const [injectExp, setInjectExp] = useState('1000');
+  // 不设硬编码默认武将：默认项来自将星录配置分页返回的第一位在册名将。
+  const [injectGeneralId, setInjectGeneralId] = useState('');
+  const [injectExp, setInjectExp] = useState('');
   const [lastBattle, setLastBattle] = useState<{
     won: boolean;
     rounds: number;
@@ -162,7 +163,11 @@ export function Wp8ProgressionPanel() {
     void wp8ProgressionApi
       .getGeneralUpgradePage(upgradePageNo, 20, upgradeFilter || undefined)
       .then((page) => {
-        if (!cancelled) setUpgradePage(page);
+        if (cancelled) return;
+        setUpgradePage(page);
+        if (!upgradeFilter) {
+          setInjectGeneralId((current) => current || page.rows[0]?.generalId || '');
+        }
       })
       .catch(() => {
         if (!cancelled) setUpgradePage(null);
@@ -199,6 +204,82 @@ export function Wp8ProgressionPanel() {
 
   const refreshBookList = async () => {
     setBooks(await wp8ProgressionApi.getGeneralBook());
+  };
+
+  const extractBattleReport = (result: Record<string, unknown>): BattleReport | undefined => {
+    const parsed = BattleReportSchema.safeParse(result.battleReport);
+    return parsed.success ? parsed.data : undefined;
+  };
+
+  /** 神将录收录：真实守卫战，失败时服务端不收录且前端必须如实提示失败而非成功。 */
+  const acquireBookWithGuard = async (item: NonNullable<Wp8GeneralBookResponse['items'][number]>) => {
+    if (busy) return;
+    const key = `book-acquire-${item.id}`;
+    setBusy(key);
+    try {
+      const response = await wp8ProgressionApi.acquireBook(item.id);
+      setState(response.state);
+      void usePlayerStore.getState().fetchState({ silent: true });
+      const acquired = resultBoolean(response.result, 'acquired') === true;
+      const won = resultBoolean(response.result, 'won');
+      const rounds = resultNumber(response.result, 'rounds') ?? 0;
+      if (acquired) {
+        useUiStore.getState().pushToast({
+          tone: 'reward',
+          title: `神将录 #${item.origId} 已收录`,
+          message: `守卫战胜利 · ${rounds} 回合 · ${item.bonusLabel}`,
+        });
+        setLastBattle({ won: true, rounds, battleReport: extractBattleReport(response.result), rewards: [] });
+      } else if (won === false) {
+        useUiStore.getState().pushToast({
+          tone: 'error',
+          title: '守卫战失败，神将录未收录',
+          message: `经过 ${rounds} 回合未能战胜守卫（Lv.${item.guard?.enemyLevel ?? item.unlockLevel}），提升战力后再来挑战`,
+        });
+      } else {
+        useUiStore.getState().pushToast({
+          tone: 'info',
+          title: '守卫战未分胜负',
+          message: '本次未能战胜守卫，神将录未收录',
+        });
+      }
+      if (item.owned || acquired) await refreshBookList();
+    } catch {
+      // apiRequest 已负责错误 Toast；这里只保留当前列表与状态。
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** 神将试炼：真实战斗+统一发奖，次数耗尽或未胜不发奖。 */
+  const runDivineTrial = async (questId: string, treeName: string) => {
+    if (busy) return;
+    const key = `divine-quest-${questId}`;
+    setBusy(key);
+    try {
+      const response = await wp8ProgressionApi.finishDivineQuest(questId);
+      setState(response.state);
+      void usePlayerStore.getState().fetchState({ silent: true });
+      const won = resultBoolean(response.result, 'won') === true;
+      const rounds = resultNumber(response.result, 'rounds') ?? 0;
+      if (won) {
+        useUiStore.getState().pushToast({
+          tone: 'reward',
+          title: `神将试炼·${treeName} 胜利`,
+          message: `经过 ${rounds} 回合获胜，奖励已通过统一发奖通道入账`,
+        });
+      } else {
+        useUiStore.getState().pushToast({
+          tone: 'error',
+          title: `神将试炼·${treeName} 失败`,
+          message: `经过 ${rounds} 回合未能取胜，本次试炼次数已扣除且不发放奖励`,
+        });
+      }
+    } catch {
+      // apiRequest 已负责错误 Toast（含等级门槛 / 次数上限 / 重复完成）。
+    } finally {
+      setBusy(null);
+    }
   };
 
   const currentTree = useMemo(() => {
@@ -249,6 +330,18 @@ export function Wp8ProgressionPanel() {
     (cardPage - 1) * cardPageSize,
     cardPage * cardPageSize,
   );
+  const generalUpgradeConsume = state.generalUpgrades.expConsume;
+  const upgradeExpStep = Math.max(1, generalUpgradeConsume.expPerItem);
+  const injectExpValue = Math.max(upgradeExpStep, Number(injectExp) || upgradeExpStep);
+  const injectGeneralOptions = Array.from(
+    new Set(
+      [
+        injectGeneralId.trim(),
+        ...state.generalUpgrades.records.map((record) => record.generalId),
+        ...(upgradePage?.rows ?? []).map((row) => String(row.generalId)),
+      ].filter((id) => id.length > 0),
+    ),
+  );
 
   return (
     <div
@@ -285,10 +378,10 @@ export function Wp8ProgressionPanel() {
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="font-display text-[16px] font-semibold text-gold-100">
-                    神将录图鉴 · {books?.summary.owned ?? state.generalBook.ownedCount}/{books?.summary.total ?? 83}
+                    神将录图鉴 · {books?.summary.owned ?? state.generalBook.ownedCount}/{books?.summary.total ?? books?.items.length ?? 0}
                   </h4>
                   <p className="text-[12px] text-mist-300">
-                    已达 Lv.200 的条目可收录并激活图鉴加成；上阵切换会替换同槽位条目。
+                    达到条目的等级门槛并经守卫战检验（战斗胜利）后收录，激活图鉴加成；上阵切换会替换同槽位条目。
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -326,6 +419,11 @@ export function Wp8ProgressionPanel() {
                         <div className="text-[12px] text-mist-300">
                           {item.bonusLabel} · Lv.{item.unlockLevel} · {item.generalLimit} 将
                         </div>
+                        {item.guard ? (
+                          <div className="text-[12px] text-mist-400" data-testid={`wp8-book-guard-${item.id}`}>
+                            守卫战：{item.guard.enemyTemplateIds.length} 将 · 敌方 Lv.{item.guard.enemyLevel} · ★{item.guard.enemyStar} · 至多 {item.guard.maxRounds} 回合
+                          </div>
+                        ) : null}
                       </div>
                       <span
                         className={`shrink-0 rounded-full px-2 py-1 text-[12px] ${
@@ -341,21 +439,9 @@ export function Wp8ProgressionPanel() {
                           type="button"
                           disabled={globalBusy}
                           className={MINI_BTN}
-                          onClick={() =>
-                            void perform(
-                              `book-acquire-${item.id}`,
-                              () => wp8ProgressionApi.acquireBook(item.id),
-                              `收录神将录 #${item.origId}`,
-                              () => item.bonusLabel,
-                            ).then(async (response) => {
-                              if (response) {
-                                await refreshBookList();
-                                setState(response.state);
-                              }
-                            })
-                          }
+                          onClick={() => void acquireBookWithGuard(item)}
                         >
-                          收录图鉴
+                          守卫战 · 收录图鉴
                         </button>
                       ) : (
                         <>
@@ -889,21 +975,19 @@ export function Wp8ProgressionPanel() {
               <h5 className="mt-4 text-[13px] font-semibold text-gold-100">专属试炼任务</h5>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {state.divineGeneral.trees.map((tree) => {
-                  const questId = `divine_quest_${parseTreeNumber(tree.id)}`;
-                  const done = state.divineGeneral.completedQuestIds.includes(questId);
+                  const treeRowId = parseTreeNumber(tree.id);
+                  const questId = `divine_quest_${treeRowId}`;
+                  const trial = (state.divineGeneral.trials ?? []).find((item) => item.treeId === treeRowId);
+                  const done = trial?.completed ?? state.divineGeneral.completedQuestIds.includes(questId);
+                  const attemptsLeft = trial ? Math.max(0, trial.dailyLimit - trial.attemptsUsed) : null;
+                  const exhausted = attemptsLeft !== null && attemptsLeft <= 0;
                   return (
                     <button
                       key={tree.id}
                       type="button"
-                      disabled={globalBusy || done}
-                      onClick={() =>
-                        void perform(
-                          `divine-quest-${tree.id}`,
-                          () => wp8ProgressionApi.finishDivineQuest(questId),
-                          '神将试炼完成',
-                          () => `任务 ${questId} 已结算`,
-                        )
-                      }
+                      data-testid={`wp8-divine-trial-${tree.id}`}
+                      disabled={globalBusy || done || exhausted}
+                      onClick={() => void runDivineTrial(questId, tree.name)}
                       className={`min-h-[56px] rounded-xl border p-2.5 text-left transition-colors ${FOCUS_RING} ${
                         done
                           ? 'border-jade-400/35 bg-jade-500/10 text-jade-300'
@@ -911,11 +995,24 @@ export function Wp8ProgressionPanel() {
                       }`}
                     >
                       <div className="text-[13px] font-semibold">
-                        试炼 #{parseTreeNumber(tree.id)} · {tree.name}
+                        试炼 #{treeRowId} · {tree.name}
                       </div>
                       <div className="text-[12px] text-mist-300">
-                        节点 {tree.startId}–{tree.maxId} · {done ? '今日已领取' : '点击完成'}
+                        {done
+                          ? '已通关'
+                          : exhausted
+                            ? '今日试炼次数已用尽'
+                            : '真实战斗 · 胜利后经统一发奖通道入账'}
                       </div>
+                      {trial ? (
+                        <div
+                          className="text-[12px] text-mist-400"
+                          data-testid={`wp8-divine-trial-meta-${tree.id}`}
+                        >
+                          门槛 Lv.{trial.minPlayerLevel} · 敌 {trial.enemyTemplateIds.length} 将 Lv.{trial.enemyLevel} ★{trial.enemyStar} ·
+                          今日 {trial.attemptsUsed}/{trial.dailyLimit} · 橙魂 +{trial.soulReward} · 技能点 +{trial.skillPointReward}
+                        </div>
+                      ) : null}
                     </button>
                   );
                 })}
@@ -925,9 +1022,11 @@ export function Wp8ProgressionPanel() {
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="font-display text-[16px] font-semibold text-gold-100">
-                    神将星图 · 已点亮 {state.divineGeneral.ownedNodeIds.length}/450
+                    神将星图 · 已点亮 {state.divineGeneral.ownedNodeIds.length}/{state.divineGeneral.nodes.length}
                   </h4>
-                  <p className="text-[12px] text-mist-300">每棵树 50 节点，点亮消耗技能点并实时进入战斗属性。</p>
+                  <p className="text-[12px] text-mist-300">
+                    共 {state.divineGeneral.trees.length} 棵星树 {state.divineGeneral.nodes.length} 个星位，点亮消耗技能点并实时进入战斗属性。
+                  </p>
                 </div>
                 <SelectMenu
                   ariaLabel="选择神将星树"
@@ -1084,7 +1183,8 @@ export function Wp8ProgressionPanel() {
                     将星录 · 名将共修
                   </h4>
                   <p className="text-[12px] text-mist-300">
-                    为麾下名将注入修为经验（每 100 经验消耗 10,000 铜钱），点亮更高阶将星。
+                    为麾下名将注入修为经验（每 {generalUpgradeConsume.expPerItem} 经验消耗{' '}
+                    {generalUpgradeConsume.copperCost} 铜钱），按配置经验表逐级突破。
                   </p>
                 </div>
                 {upgradeFilter ? (
@@ -1112,13 +1212,7 @@ export function Wp8ProgressionPanel() {
                       setUpgradeFilter(nextId);
                     }}
                     placeholder="选择将星录名将"
-                    options={Array.from(
-                      new Set([
-                        injectGeneralId.trim() || '77',
-                        ...state.generalUpgrades.records.map((r) => r.generalId),
-                        ...(upgradePage?.rows ?? []).map((r) => String(r.generalId)),
-                      ]),
-                    ).map((id) => ({
+                    options={injectGeneralOptions.map((id) => ({
                       value: id,
                       label: `名将卷宗 · ${id}`,
                     }))}
@@ -1128,10 +1222,10 @@ export function Wp8ProgressionPanel() {
                   <span className="block text-[12px] text-mist-300">注入经验数量</span>
                   <QuantityStepper
                     ariaLabel="注入经验数量"
-                    value={Math.max(100, Number(injectExp) || 100)}
-                    min={100}
-                    max={5000}
-                    step={100}
+                    value={injectExpValue}
+                    min={upgradeExpStep}
+                    max={upgradeExpStep * 50}
+                    step={upgradeExpStep}
                     tone="stage"
                     onChange={(next) => setInjectExp(String(next))}
                   />
@@ -1139,14 +1233,14 @@ export function Wp8ProgressionPanel() {
                 <SealButton
                   variant="secondary"
                   loading={busy === 'record-inject'}
-                  disabled={globalBusy}
+                  disabled={globalBusy || injectGeneralId.trim().length === 0}
                   onClick={() =>
                     void perform(
                       'record-inject',
                       () =>
                         wp8ProgressionApi.injectGeneralUpgrade(
                           injectGeneralId.trim(),
-                          Number(injectExp) || undefined,
+                          injectExpValue,
                         ),
                       '将星录经验注入',
                       (response) => `当前经验 ${String(response.result.exp ?? 0)}`,

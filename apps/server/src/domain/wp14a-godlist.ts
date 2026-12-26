@@ -46,3 +46,30 @@ export async function loadWp14aGodListBonuses(
   ]);
   return summarizeGodListBonuses(config.godList, state);
 }
+
+/* -------------------------------------------------------------------------- */
+/* R3-C Ch.27：神格元素材料钱包（wp7 通用货币表，键 god_element:<elementId>）  */
+/* -------------------------------------------------------------------------- */
+
+export const GOD_ELEMENT_CURRENCY_PREFIX = 'god_element:' as const;
+
+export function godElementCurrencyKey(elementId: number): string {
+  return `${GOD_ELEMENT_CURRENCY_PREFIX}${Math.floor(elementId)}`;
+}
+
+/** 读取玩家持有的全部神格元素材料：elementId → 数量（忽略 0 与非法键）。 */
+export async function loadGodElementWallet(
+  repos: Repositories,
+  playerId: string,
+): Promise<Record<number, number>> {
+  const all = await repos.wp7.currencies.listByPlayer(playerId);
+  const result: Record<number, number> = {};
+  for (const [key, value] of Object.entries(all)) {
+    if (!key.startsWith(GOD_ELEMENT_CURRENCY_PREFIX)) continue;
+    const elementId = Number(key.slice(GOD_ELEMENT_CURRENCY_PREFIX.length));
+    if (!Number.isInteger(elementId) || elementId <= 0) continue;
+    const amount = Math.max(0, Math.floor(Number(value) || 0));
+    if (amount > 0) result[elementId] = amount;
+  }
+  return result;
+}

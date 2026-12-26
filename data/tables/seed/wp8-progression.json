@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "meta": {
     "source": "raw_assets/_decoded_tables.pkl",
-    "tableCount": 24,
-    "totalRows": 15654,
+    "tableCount": 28,
+    "totalRows": 15796,
     "tableCounts": {
       "general_book_templates": 83,
       "general_book_user_armys": 614,
@@ -31,7 +31,11 @@
       "general_upgrade_exp_consumes": 1,
       "general_shengjie_skill": 0,
       "card_rank_up": 0,
-      "general_recruit": 0
+      "general_recruit": 0,
+      "general_book_guards": 83,
+      "divine_trial_stages": 9,
+      "divine_general_settings": 1,
+      "divine_general_training": 49
     },
     "missing": [
       {
@@ -159944,6 +159948,1380 @@
         "exp": 100,
         "treasure_type": 4,
         "param1": 10000
+      }
+    ],
+    "general_book_guards": [
+      {
+        "id": 5,
+        "book_id": 5,
+        "enemy_template_ids": [
+          "hero_gen_114"
+        ],
+        "enemy_level": 1,
+        "enemy_star": 1,
+        "max_rounds": 15
+      },
+      {
+        "id": 14,
+        "book_id": 14,
+        "enemy_template_ids": [
+          "hero_gen_106"
+        ],
+        "enemy_level": 3,
+        "enemy_star": 1,
+        "max_rounds": 15
+      },
+      {
+        "id": 15,
+        "book_id": 15,
+        "enemy_template_ids": [
+          "hero_gen_107"
+        ],
+        "enemy_level": 3,
+        "enemy_star": 1,
+        "max_rounds": 15
+      },
+      {
+        "id": 18,
+        "book_id": 18,
+        "enemy_template_ids": [
+          "hero_gen_111"
+        ],
+        "enemy_level": 3,
+        "enemy_star": 1,
+        "max_rounds": 15
+      },
+      {
+        "id": 19,
+        "book_id": 19,
+        "enemy_template_ids": [
+          "hero_gen_114"
+        ],
+        "enemy_level": 4,
+        "enemy_star": 1,
+        "max_rounds": 15
+      },
+      {
+        "id": 22,
+        "book_id": 22,
+        "enemy_template_ids": [
+          "hero_gen_119"
+        ],
+        "enemy_level": 4,
+        "enemy_star": 1,
+        "max_rounds": 15
+      },
+      {
+        "id": 25,
+        "book_id": 25,
+        "enemy_template_ids": [
+          "hero_gen_122"
+        ],
+        "enemy_level": 5,
+        "enemy_star": 1,
+        "max_rounds": 15
+      },
+      {
+        "id": 31,
+        "book_id": 31,
+        "enemy_template_ids": [
+          "hero_gen_110",
+          "hero_gen_117"
+        ],
+        "enemy_level": 6,
+        "enemy_star": 2,
+        "max_rounds": 15
+      },
+      {
+        "id": 34,
+        "book_id": 34,
+        "enemy_template_ids": [
+          "hero_gen_117",
+          "hero_gen_120"
+        ],
+        "enemy_level": 6,
+        "enemy_star": 2,
+        "max_rounds": 15
+      },
+      {
+        "id": 36,
+        "book_id": 36,
+        "enemy_template_ids": [
+          "hero_gen_119",
+          "hero_gen_122"
+        ],
+        "enemy_level": 6,
+        "enemy_star": 2,
+        "max_rounds": 15
+      },
+      {
+        "id": 48,
+        "book_id": 48,
+        "enemy_template_ids": [
+          "hero_gen_117",
+          "hero_gen_120"
+        ],
+        "enemy_level": 8,
+        "enemy_star": 2,
+        "max_rounds": 15
+      },
+      {
+        "id": 52,
+        "book_id": 52,
+        "enemy_template_ids": [
+          "hero_gen_121",
+          "hero_gen_124"
+        ],
+        "enemy_level": 9,
+        "enemy_star": 3,
+        "max_rounds": 15
+      },
+      {
+        "id": 57,
+        "book_id": 57,
+        "enemy_template_ids": [
+          "hero_gen_107",
+          "hero_gen_111"
+        ],
+        "enemy_level": 10,
+        "enemy_star": 3,
+        "max_rounds": 15
+      },
+      {
+        "id": 58,
+        "book_id": 58,
+        "enemy_template_ids": [
+          "hero_gen_108",
+          "hero_gen_114"
+        ],
+        "enemy_level": 10,
+        "enemy_star": 3,
+        "max_rounds": 15
+      },
+      {
+        "id": 61,
+        "book_id": 61,
+        "enemy_template_ids": [
+          "hero_gen_114",
+          "hero_gen_119",
+          "hero_gen_122"
+        ],
+        "enemy_level": 11,
+        "enemy_star": 3,
+        "max_rounds": 15
+      },
+      {
+        "id": 67,
+        "book_id": 67,
+        "enemy_template_ids": [
+          "hero_gen_122",
+          "hero_gen_106",
+          "hero_gen_110"
+        ],
+        "enemy_level": 12,
+        "enemy_star": 3,
+        "max_rounds": 15
+      },
+      {
+        "id": 68,
+        "book_id": 68,
+        "enemy_template_ids": [
+          "hero_gen_123",
+          "hero_gen_107",
+          "hero_gen_111"
+        ],
+        "enemy_level": 12,
+        "enemy_star": 3,
+        "max_rounds": 15
+      },
+      {
+        "id": 69,
+        "book_id": 69,
+        "enemy_template_ids": [
+          "hero_gen_124",
+          "hero_gen_108",
+          "hero_gen_114"
+        ],
+        "enemy_level": 12,
+        "enemy_star": 3,
+        "max_rounds": 15
+      },
+      {
+        "id": 70,
+        "book_id": 70,
+        "enemy_template_ids": [
+          "hero_gen_106",
+          "hero_gen_110",
+          "hero_gen_117"
+        ],
+        "enemy_level": 12,
+        "enemy_star": 3,
+        "max_rounds": 15
+      },
+      {
+        "id": 71,
+        "book_id": 71,
+        "enemy_template_ids": [
+          "hero_gen_107",
+          "hero_gen_111",
+          "hero_gen_118"
+        ],
+        "enemy_level": 12,
+        "enemy_star": 3,
+        "max_rounds": 15
+      },
+      {
+        "id": 73,
+        "book_id": 73,
+        "enemy_template_ids": [
+          "hero_gen_110",
+          "hero_gen_117",
+          "hero_gen_120"
+        ],
+        "enemy_level": 13,
+        "enemy_star": 3,
+        "max_rounds": 15
+      },
+      {
+        "id": 74,
+        "book_id": 74,
+        "enemy_template_ids": [
+          "hero_gen_111",
+          "hero_gen_118",
+          "hero_gen_121"
+        ],
+        "enemy_level": 13,
+        "enemy_star": 3,
+        "max_rounds": 15
+      },
+      {
+        "id": 75,
+        "book_id": 75,
+        "enemy_template_ids": [
+          "hero_gen_114",
+          "hero_gen_119",
+          "hero_gen_122"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 76,
+        "book_id": 76,
+        "enemy_template_ids": [
+          "hero_gen_117",
+          "hero_gen_120",
+          "hero_gen_123"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 77,
+        "book_id": 77,
+        "enemy_template_ids": [
+          "hero_gen_118",
+          "hero_gen_121",
+          "hero_gen_124"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 78,
+        "book_id": 78,
+        "enemy_template_ids": [
+          "hero_gen_119",
+          "hero_gen_122",
+          "hero_gen_106"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 79,
+        "book_id": 79,
+        "enemy_template_ids": [
+          "hero_gen_120",
+          "hero_gen_123",
+          "hero_gen_107"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 81,
+        "book_id": 81,
+        "enemy_template_ids": [
+          "hero_gen_122",
+          "hero_gen_106",
+          "hero_gen_110"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 82,
+        "book_id": 82,
+        "enemy_template_ids": [
+          "hero_gen_123",
+          "hero_gen_107",
+          "hero_gen_111"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 83,
+        "book_id": 83,
+        "enemy_template_ids": [
+          "hero_gen_124",
+          "hero_gen_108",
+          "hero_gen_114"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 84,
+        "book_id": 84,
+        "enemy_template_ids": [
+          "hero_gen_106",
+          "hero_gen_110",
+          "hero_gen_117"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 86,
+        "book_id": 86,
+        "enemy_template_ids": [
+          "hero_gen_108",
+          "hero_gen_114",
+          "hero_gen_119"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 87,
+        "book_id": 87,
+        "enemy_template_ids": [
+          "hero_gen_110",
+          "hero_gen_117",
+          "hero_gen_120"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 88,
+        "book_id": 88,
+        "enemy_template_ids": [
+          "hero_gen_111",
+          "hero_gen_118",
+          "hero_gen_121"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 89,
+        "book_id": 89,
+        "enemy_template_ids": [
+          "hero_gen_114",
+          "hero_gen_119",
+          "hero_gen_122"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 91,
+        "book_id": 91,
+        "enemy_template_ids": [
+          "hero_gen_118",
+          "hero_gen_121",
+          "hero_gen_124"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 92,
+        "book_id": 92,
+        "enemy_template_ids": [
+          "hero_gen_119",
+          "hero_gen_122",
+          "hero_gen_106"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 93,
+        "book_id": 93,
+        "enemy_template_ids": [
+          "hero_gen_120",
+          "hero_gen_123",
+          "hero_gen_107"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 95,
+        "book_id": 95,
+        "enemy_template_ids": [
+          "hero_gen_122",
+          "hero_gen_106",
+          "hero_gen_110"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 96,
+        "book_id": 96,
+        "enemy_template_ids": [
+          "hero_gen_123",
+          "hero_gen_107",
+          "hero_gen_111"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 97,
+        "book_id": 97,
+        "enemy_template_ids": [
+          "hero_gen_124",
+          "hero_gen_108",
+          "hero_gen_114"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 98,
+        "book_id": 98,
+        "enemy_template_ids": [
+          "hero_gen_106",
+          "hero_gen_110",
+          "hero_gen_117"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 99,
+        "book_id": 99,
+        "enemy_template_ids": [
+          "hero_gen_107",
+          "hero_gen_111",
+          "hero_gen_118"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 100,
+        "book_id": 100,
+        "enemy_template_ids": [
+          "hero_gen_108",
+          "hero_gen_114",
+          "hero_gen_119"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 101,
+        "book_id": 101,
+        "enemy_template_ids": [
+          "hero_gen_110",
+          "hero_gen_117",
+          "hero_gen_120"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 102,
+        "book_id": 102,
+        "enemy_template_ids": [
+          "hero_gen_111",
+          "hero_gen_118",
+          "hero_gen_121"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 103,
+        "book_id": 103,
+        "enemy_template_ids": [
+          "hero_gen_114",
+          "hero_gen_119",
+          "hero_gen_122"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 104,
+        "book_id": 104,
+        "enemy_template_ids": [
+          "hero_gen_117",
+          "hero_gen_120",
+          "hero_gen_123"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 105,
+        "book_id": 105,
+        "enemy_template_ids": [
+          "hero_gen_118",
+          "hero_gen_121",
+          "hero_gen_124"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 109,
+        "book_id": 109,
+        "enemy_template_ids": [
+          "hero_gen_122",
+          "hero_gen_106",
+          "hero_gen_110"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 112,
+        "book_id": 112,
+        "enemy_template_ids": [
+          "hero_gen_106",
+          "hero_gen_110",
+          "hero_gen_117"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 113,
+        "book_id": 113,
+        "enemy_template_ids": [
+          "hero_gen_107",
+          "hero_gen_111",
+          "hero_gen_118"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 116,
+        "book_id": 116,
+        "enemy_template_ids": [
+          "hero_gen_111",
+          "hero_gen_118",
+          "hero_gen_121"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 154,
+        "book_id": 154,
+        "enemy_template_ids": [
+          "hero_gen_106",
+          "hero_gen_110",
+          "hero_gen_117"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 155,
+        "book_id": 155,
+        "enemy_template_ids": [
+          "hero_gen_107",
+          "hero_gen_111",
+          "hero_gen_118"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 156,
+        "book_id": 156,
+        "enemy_template_ids": [
+          "hero_gen_108",
+          "hero_gen_114",
+          "hero_gen_119"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 157,
+        "book_id": 157,
+        "enemy_template_ids": [
+          "hero_gen_110",
+          "hero_gen_117",
+          "hero_gen_120"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 158,
+        "book_id": 158,
+        "enemy_template_ids": [
+          "hero_gen_111",
+          "hero_gen_118",
+          "hero_gen_121"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 197,
+        "book_id": 197,
+        "enemy_template_ids": [
+          "hero_gen_107",
+          "hero_gen_111",
+          "hero_gen_118"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 198,
+        "book_id": 198,
+        "enemy_template_ids": [
+          "hero_gen_108",
+          "hero_gen_114",
+          "hero_gen_119"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 204,
+        "book_id": 204,
+        "enemy_template_ids": [
+          "hero_gen_119",
+          "hero_gen_122",
+          "hero_gen_106"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 215,
+        "book_id": 215,
+        "enemy_template_ids": [
+          "hero_gen_114",
+          "hero_gen_119",
+          "hero_gen_122"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 216,
+        "book_id": 216,
+        "enemy_template_ids": [
+          "hero_gen_117",
+          "hero_gen_120",
+          "hero_gen_123"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 217,
+        "book_id": 217,
+        "enemy_template_ids": [
+          "hero_gen_118",
+          "hero_gen_121",
+          "hero_gen_124"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 233,
+        "book_id": 233,
+        "enemy_template_ids": [
+          "hero_gen_120",
+          "hero_gen_123",
+          "hero_gen_107"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 236,
+        "book_id": 236,
+        "enemy_template_ids": [
+          "hero_gen_123",
+          "hero_gen_107",
+          "hero_gen_111"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 248,
+        "book_id": 248,
+        "enemy_template_ids": [
+          "hero_gen_121",
+          "hero_gen_124",
+          "hero_gen_108"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 250,
+        "book_id": 250,
+        "enemy_template_ids": [
+          "hero_gen_123",
+          "hero_gen_107",
+          "hero_gen_111"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 272,
+        "book_id": 272,
+        "enemy_template_ids": [
+          "hero_gen_117",
+          "hero_gen_120",
+          "hero_gen_123"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 273,
+        "book_id": 273,
+        "enemy_template_ids": [
+          "hero_gen_118",
+          "hero_gen_121",
+          "hero_gen_124"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 274,
+        "book_id": 274,
+        "enemy_template_ids": [
+          "hero_gen_119",
+          "hero_gen_122",
+          "hero_gen_106"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 275,
+        "book_id": 275,
+        "enemy_template_ids": [
+          "hero_gen_120",
+          "hero_gen_123",
+          "hero_gen_107"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 276,
+        "book_id": 276,
+        "enemy_template_ids": [
+          "hero_gen_121",
+          "hero_gen_124",
+          "hero_gen_108"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 277,
+        "book_id": 277,
+        "enemy_template_ids": [
+          "hero_gen_122",
+          "hero_gen_106",
+          "hero_gen_110"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 1116,
+        "book_id": 1116,
+        "enemy_template_ids": [
+          "hero_gen_121",
+          "hero_gen_124",
+          "hero_gen_108"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 1117,
+        "book_id": 1117,
+        "enemy_template_ids": [
+          "hero_gen_122",
+          "hero_gen_106",
+          "hero_gen_110"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 1119,
+        "book_id": 1119,
+        "enemy_template_ids": [
+          "hero_gen_124",
+          "hero_gen_108",
+          "hero_gen_114"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 1206,
+        "book_id": 1206,
+        "enemy_template_ids": [
+          "hero_gen_108",
+          "hero_gen_114",
+          "hero_gen_119"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 1207,
+        "book_id": 1207,
+        "enemy_template_ids": [
+          "hero_gen_110",
+          "hero_gen_117",
+          "hero_gen_120"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 1209,
+        "book_id": 1209,
+        "enemy_template_ids": [
+          "hero_gen_114",
+          "hero_gen_119",
+          "hero_gen_122"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 1210,
+        "book_id": 1210,
+        "enemy_template_ids": [
+          "hero_gen_117",
+          "hero_gen_120",
+          "hero_gen_123"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 1211,
+        "book_id": 1211,
+        "enemy_template_ids": [
+          "hero_gen_118",
+          "hero_gen_121",
+          "hero_gen_124"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      },
+      {
+        "id": 1214,
+        "book_id": 1214,
+        "enemy_template_ids": [
+          "hero_gen_121",
+          "hero_gen_124",
+          "hero_gen_108"
+        ],
+        "enemy_level": 200,
+        "enemy_star": 10,
+        "max_rounds": 15
+      }
+    ],
+    "divine_trial_stages": [
+      {
+        "id": 1,
+        "tree_id": 1,
+        "min_player_level": 30,
+        "enemy_template_ids": [
+          "hero_gen_106"
+        ],
+        "enemy_level": 1,
+        "enemy_star": 1,
+        "max_rounds": 15,
+        "daily_limit": 3,
+        "soul_reward": 1,
+        "skill_point_reward": 100
+      },
+      {
+        "id": 2,
+        "tree_id": 2,
+        "min_player_level": 32,
+        "enemy_template_ids": [
+          "hero_gen_107"
+        ],
+        "enemy_level": 6,
+        "enemy_star": 1,
+        "max_rounds": 15,
+        "daily_limit": 3,
+        "soul_reward": 1,
+        "skill_point_reward": 100
+      },
+      {
+        "id": 3,
+        "tree_id": 3,
+        "min_player_level": 34,
+        "enemy_template_ids": [
+          "hero_gen_108",
+          "hero_gen_110"
+        ],
+        "enemy_level": 12,
+        "enemy_star": 1,
+        "max_rounds": 15,
+        "daily_limit": 3,
+        "soul_reward": 1,
+        "skill_point_reward": 150
+      },
+      {
+        "id": 4,
+        "tree_id": 4,
+        "min_player_level": 36,
+        "enemy_template_ids": [
+          "hero_gen_111",
+          "hero_gen_114"
+        ],
+        "enemy_level": 18,
+        "enemy_star": 1,
+        "max_rounds": 15,
+        "daily_limit": 3,
+        "soul_reward": 2,
+        "skill_point_reward": 150
+      },
+      {
+        "id": 5,
+        "tree_id": 5,
+        "min_player_level": 38,
+        "enemy_template_ids": [
+          "hero_gen_117",
+          "hero_gen_118"
+        ],
+        "enemy_level": 24,
+        "enemy_star": 2,
+        "max_rounds": 15,
+        "daily_limit": 3,
+        "soul_reward": 2,
+        "skill_point_reward": 200
+      },
+      {
+        "id": 6,
+        "tree_id": 6,
+        "min_player_level": 40,
+        "enemy_template_ids": [
+          "hero_gen_119",
+          "hero_gen_120",
+          "hero_gen_121"
+        ],
+        "enemy_level": 30,
+        "enemy_star": 2,
+        "max_rounds": 15,
+        "daily_limit": 3,
+        "soul_reward": 2,
+        "skill_point_reward": 200
+      },
+      {
+        "id": 7,
+        "tree_id": 7,
+        "min_player_level": 42,
+        "enemy_template_ids": [
+          "hero_gen_122",
+          "hero_gen_123",
+          "hero_gen_124"
+        ],
+        "enemy_level": 38,
+        "enemy_star": 2,
+        "max_rounds": 15,
+        "daily_limit": 3,
+        "soul_reward": 3,
+        "skill_point_reward": 250
+      },
+      {
+        "id": 8,
+        "tree_id": 8,
+        "min_player_level": 44,
+        "enemy_template_ids": [
+          "hero_gen_112",
+          "hero_gen_113",
+          "hero_gen_115"
+        ],
+        "enemy_level": 48,
+        "enemy_star": 3,
+        "max_rounds": 15,
+        "daily_limit": 3,
+        "soul_reward": 3,
+        "skill_point_reward": 250
+      },
+      {
+        "id": 9,
+        "tree_id": 9,
+        "min_player_level": 46,
+        "enemy_template_ids": [
+          "hero_gen_120",
+          "hero_gen_121",
+          "hero_gen_122"
+        ],
+        "enemy_level": 120,
+        "enemy_star": 5,
+        "max_rounds": 15,
+        "daily_limit": 3,
+        "soul_reward": 3,
+        "skill_point_reward": 300
+      }
+    ],
+    "divine_general_settings": [
+      {
+        "id": 1,
+        "train_max_level": 50,
+        "train_exp_per_item": 100,
+        "train_copper_cost": 10000,
+        "soul_copper_cost": 10000,
+        "soul_daily_limit": 2,
+        "skill_points_per_soul": 100
+      }
+    ],
+    "divine_general_training": [
+      {
+        "id": 1,
+        "level": 2,
+        "exp": 500
+      },
+      {
+        "id": 2,
+        "level": 3,
+        "exp": 600
+      },
+      {
+        "id": 3,
+        "level": 4,
+        "exp": 700
+      },
+      {
+        "id": 4,
+        "level": 5,
+        "exp": 800
+      },
+      {
+        "id": 5,
+        "level": 6,
+        "exp": 900
+      },
+      {
+        "id": 6,
+        "level": 7,
+        "exp": 1000
+      },
+      {
+        "id": 7,
+        "level": 8,
+        "exp": 1100
+      },
+      {
+        "id": 8,
+        "level": 9,
+        "exp": 1200
+      },
+      {
+        "id": 9,
+        "level": 10,
+        "exp": 1300
+      },
+      {
+        "id": 10,
+        "level": 11,
+        "exp": 1400
+      },
+      {
+        "id": 11,
+        "level": 12,
+        "exp": 1500
+      },
+      {
+        "id": 12,
+        "level": 13,
+        "exp": 1600
+      },
+      {
+        "id": 13,
+        "level": 14,
+        "exp": 1700
+      },
+      {
+        "id": 14,
+        "level": 15,
+        "exp": 1800
+      },
+      {
+        "id": 15,
+        "level": 16,
+        "exp": 1900
+      },
+      {
+        "id": 16,
+        "level": 17,
+        "exp": 2000
+      },
+      {
+        "id": 17,
+        "level": 18,
+        "exp": 2100
+      },
+      {
+        "id": 18,
+        "level": 19,
+        "exp": 2200
+      },
+      {
+        "id": 19,
+        "level": 20,
+        "exp": 2300
+      },
+      {
+        "id": 20,
+        "level": 21,
+        "exp": 2400
+      },
+      {
+        "id": 21,
+        "level": 22,
+        "exp": 2500
+      },
+      {
+        "id": 22,
+        "level": 23,
+        "exp": 2600
+      },
+      {
+        "id": 23,
+        "level": 24,
+        "exp": 2700
+      },
+      {
+        "id": 24,
+        "level": 25,
+        "exp": 2800
+      },
+      {
+        "id": 25,
+        "level": 26,
+        "exp": 2900
+      },
+      {
+        "id": 26,
+        "level": 27,
+        "exp": 3000
+      },
+      {
+        "id": 27,
+        "level": 28,
+        "exp": 3100
+      },
+      {
+        "id": 28,
+        "level": 29,
+        "exp": 3200
+      },
+      {
+        "id": 29,
+        "level": 30,
+        "exp": 3300
+      },
+      {
+        "id": 30,
+        "level": 31,
+        "exp": 3400
+      },
+      {
+        "id": 31,
+        "level": 32,
+        "exp": 3500
+      },
+      {
+        "id": 32,
+        "level": 33,
+        "exp": 3600
+      },
+      {
+        "id": 33,
+        "level": 34,
+        "exp": 3700
+      },
+      {
+        "id": 34,
+        "level": 35,
+        "exp": 3800
+      },
+      {
+        "id": 35,
+        "level": 36,
+        "exp": 3900
+      },
+      {
+        "id": 36,
+        "level": 37,
+        "exp": 4000
+      },
+      {
+        "id": 37,
+        "level": 38,
+        "exp": 4100
+      },
+      {
+        "id": 38,
+        "level": 39,
+        "exp": 4200
+      },
+      {
+        "id": 39,
+        "level": 40,
+        "exp": 4300
+      },
+      {
+        "id": 40,
+        "level": 41,
+        "exp": 4400
+      },
+      {
+        "id": 41,
+        "level": 42,
+        "exp": 4500
+      },
+      {
+        "id": 42,
+        "level": 43,
+        "exp": 4600
+      },
+      {
+        "id": 43,
+        "level": 44,
+        "exp": 4700
+      },
+      {
+        "id": 44,
+        "level": 45,
+        "exp": 4800
+      },
+      {
+        "id": 45,
+        "level": 46,
+        "exp": 4900
+      },
+      {
+        "id": 46,
+        "level": 47,
+        "exp": 5000
+      },
+      {
+        "id": 47,
+        "level": 48,
+        "exp": 5100
+      },
+      {
+        "id": 48,
+        "level": 49,
+        "exp": 5200
+      },
+      {
+        "id": 49,
+        "level": 50,
+        "exp": 5300
       }
     ]
   }

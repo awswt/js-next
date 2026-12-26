@@ -25,6 +25,7 @@ import {
 } from '@js/shared';
 import { buildApp } from '../app.js';
 import { createRepositories as reposForApp } from '../db/repositories.js';
+import { godElementCurrencyKey } from '../domain/wp14a-godlist.js';
 
 const TEST_JWT_SECRET = 'wp14a-godlist-world-test-secret-0123456789';
 const BASE_TIME = Date.UTC(2026, 11, 22, 8, 0, 0);
@@ -128,6 +129,21 @@ async function getPlayerPower(app: FastifyInstance, headers: Record<string, stri
   return PlayerStateResponseSchema.parse(res.json()).player.combatPower;
 }
 
+/** R3-C Ch.27：神格槽升级现在需要 slot_upgrade_resources 元素材料，测试夹具一次性发放足量材料。 */
+async function grantGodMaterials(
+  env: TestEnv,
+  playerId: string,
+  elementIds: readonly number[],
+  amount = 1_000_000,
+): Promise<void> {
+  await env.app.context.db.withTransaction(async (tx) => {
+    const repos = reposForApp(tx);
+    for (const elementId of elementIds) {
+      await repos.wp7.currencies.add(playerId, godElementCurrencyKey(elementId), amount, env.clock.now());
+    }
+  });
+}
+
 describe('WP14A 封神榜神格权威闭环', () => {
   it('读取 116 槽/22 元素/216 成就；装备、升级扣费、真实战力生效、卸下回落与防重领', async () => {
     const env = await openApp();
@@ -152,7 +168,15 @@ describe('WP14A 封神榜神格权威闭环', () => {
     const slot1 = stateBefore.slots.find((slot) => slot.id === 1)!;
     expect(slot1.allowedTemplateIds).toContain('hero_zhugeliang');
     expect(slot1.maxLevel).toBe(30);
-    expect(slot1.nextUpgrade?.cost.copper).toBe(30);
+    expect(slot1.nextUpgrade?.cost).toEqual({ rawUnits: 3000, materialRows: 3 });
+    expect(slot1.nextUpgrade?.materials.map((m) => [m.elementId, m.amount])).toEqual([
+      [101, 1000],
+      [201, 1000],
+      [301, 1000],
+    ]);
+    // R3-C Ch.27：下一级升级展示神性元素材料需求（来自 slot_upgrade_resources）。
+    expect(slot1.nextUpgrade?.materials.length).toBeGreaterThan(0);
+    await grantGodMaterials(env, auth.playerId, stateBefore.elements.map((el) => el.id));
 
     // 未装备前升级不会虚增战力；升级后装备槽才生效。
     const powerBase = await getPlayerPower(env.app, auth.headers);
@@ -180,7 +204,9 @@ describe('WP14A 封神榜神格权威闭环', () => {
     expect(upgradeRes.statusCode).toBe(200);
     const upgraded = Wp14aGodSlotMutationResponseSchema.parse(upgradeRes.json());
     expect(upgraded.slot.level).toBe(1);
-    expect(upgraded.cost).toEqual({ copper: 30, spirit: 3, rawUnits: 3000, materialRows: 3 });
+    expect(upgraded.cost).toEqual({ rawUnits: 3000, materialRows: 3 });
+    expect(upgraded.materials).toHaveLength(3);
+    expect(upgraded.materials.reduce((sum, need) => sum + need.amount, 0)).toBe(3000);
     expect(upgraded.summary.atk).toBe(10);
     expect(upgraded.playerState.player.combatPower).toBeGreaterThan(powerBase);
     const mainHeroAtkAfter = PlayerStateResponseSchema.parse(
@@ -250,7 +276,8 @@ describe('WP14A 世界 16 城与资源点权威闭环', () => {
     const a = await register(env.app, 'wp14a_world_a');
     const b = await register(env.app, 'wp14a_world_b');
     await patchPlayer(env, a.playerId, { level: 100, copper: 0, spirit: 0, gold: 1000 });
-    await patchPlayer(env, b.playerId, { level: 100, copper: 0, spirit: 0, gold: 1000 });
+    // 防守方设为低于进攻方的等级（仍高于 2 城守卫），避免同级镜像随技能数值调整产生随机反转。
+    await patchPlayer(env, b.playerId, { level: 80, copper: 0, spirit: 0, gold: 1000 });
 
     const mapRes = await env.app.inject({ method: 'GET', url: '/api/v1/world/map', headers: a.headers });
     expect(mapRes.statusCode).toBe(200);

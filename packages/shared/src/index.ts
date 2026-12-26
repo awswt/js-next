@@ -74,3 +74,6 @@ export * from './battle/engine.js';
 
 /** 共享内核版本标识（便于联调时确认前后端包版本一致） */
 export const SHARED_KERNEL_VERSION = '0.2.0';
+export * from './schemas/r3c-progression.schema.js';
+export * from './schemas/main-hero-star-progression.schema.js';
+export * from './formulas/main-hero-star-progression.js';

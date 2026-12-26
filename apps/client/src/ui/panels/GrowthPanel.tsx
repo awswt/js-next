@@ -12,6 +12,7 @@ import { FOCUS_RING } from '../lib/styles';
 import { SpiritPanel } from './spirit/SpiritPanel';
 import { Wp8ProgressionPanel } from './p7/Wp8ProgressionPanel';
 import { TechTreeCanvas } from './growth/TechTreeCanvas';
+import { TechScrollBoard } from './growth/TechScrollBoard';
 
 const FOUR_SYMBOLS: ReadonlyArray<{ key: string; label: string; patterns: readonly string[] }> = [
   { key: 'AZURE_DRAGON', label: '东方青龙', patterns: ['青龙', '角', '亢', '氐', '房', '心', '尾', '箕'] },
@@ -103,6 +104,7 @@ export function GrowthPanel({
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [techCategory, setTechCategory] = useState('MILITARY');
+  const [techView, setTechView] = useState<'canvas' | 'scrolls'>('canvas');
   const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
   const [selectedConstellation, setSelectedConstellation] = useState('ALL');
   const [selectedSymbolKey, setSelectedSymbolKey] = useState<string>(FOUR_SYMBOLS[0]!.key);
@@ -502,27 +504,59 @@ export function GrowthPanel({
                           </button>
                         ))}
                       </div>
-                      <button
-                        type="button"
-                        data-testid="open-wp10-equipment-panel"
-                        disabled={!wp10Gate.unlocked}
-                        onClick={() => useUiStore.getState().openModal({ type: 'wp10-equipment' })}
-                        className="shrink-0 rounded-full border border-gold-300/40 bg-gold-300/15 px-3 py-1.5 text-[11px] font-semibold text-gold-100 hover:bg-gold-300/25 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-gold-300/15"
-                      >
-                        {wp10Gate.unlocked
-                          ? '炼器阁 · 深度科技树'
-                          : `炼器阁 · 深度科技树（Lv.${wp10Gate.requiredLevel} 解锁）`}
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid="tech-view-canvas"
+                          aria-pressed={techView === 'canvas'}
+                          onClick={() => setTechView('canvas')}
+                          className={`min-h-[36px] rounded-full border px-3 text-[11px] font-semibold ${
+                            techView === 'canvas'
+                              ? 'border-gold-300/40 bg-gold-300/20 text-gold-100'
+                              : 'border-white/10 text-mist-300 hover:bg-white/[0.06]'
+                          } ${FOCUS_RING}`}
+                        >
+                          科技星图
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="tech-view-scrolls"
+                          aria-pressed={techView === 'scrolls'}
+                          onClick={() => setTechView('scrolls')}
+                          className={`min-h-[36px] rounded-full border px-3 text-[11px] font-semibold ${
+                            techView === 'scrolls'
+                              ? 'border-gold-300/40 bg-gold-300/20 text-gold-100'
+                              : 'border-white/10 text-mist-300 hover:bg-white/[0.06]'
+                          } ${FOCUS_RING}`}
+                        >
+                          残卷研习
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="open-wp10-equipment-panel"
+                          disabled={!wp10Gate.unlocked}
+                          onClick={() => useUiStore.getState().openModal({ type: 'wp10-equipment' })}
+                          className="shrink-0 rounded-full border border-gold-300/40 bg-gold-300/15 px-3 py-1.5 text-[11px] font-semibold text-gold-100 hover:bg-gold-300/25 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-gold-300/15"
+                        >
+                          {wp10Gate.unlocked
+                            ? '炼器阁 · 深度科技树'
+                            : `炼器阁 · 深度科技树（Lv.${wp10Gate.requiredLevel} 解锁）`}
+                        </button>
+                      </div>
                     </div>
-                    <TechTreeCanvas
-                      techDefs={filteredTechs}
-                      allTechDefs={techDefs}
-                      techLevels={techSpirit?.techLevels ?? {}}
-                      selectedTechId={selectedTechId}
-                      onSelectTech={setSelectedTechId}
-                      busy={busy}
-                      onResearch={(def) => void research(def)}
-                    />
+                    {techView === 'scrolls' ? (
+                      <TechScrollBoard />
+                    ) : (
+                      <TechTreeCanvas
+                        techDefs={filteredTechs}
+                        allTechDefs={techDefs}
+                        techLevels={techSpirit?.techLevels ?? {}}
+                        selectedTechId={selectedTechId}
+                        onSelectTech={setSelectedTechId}
+                        busy={busy}
+                        onResearch={(def) => void research(def)}
+                      />
+                    )}
                   </>
                 );
               })()}

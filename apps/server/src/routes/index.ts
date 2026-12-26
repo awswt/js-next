@@ -28,6 +28,7 @@ import { wp11PveRoutes } from './wp11-pve.js';
 import { wp12ContentRoutes } from './wp12-content.js';
 import { wp15SocialRoutes } from './wp15-social.js';
 import { wp14aGodListWorldRoutes } from './wp14a-godlist-world.js';
+import { r3cProgressionRoutes } from './r3c-progression.js';
 import { wp14bSocialEventsRoutes } from './wp14b-social-events.js';
 import { p97EventAdminRoutes } from './p97-event-admin.js';
 import { p97FestivalsRoutes } from './p97-festivals.js';
@@ -72,6 +73,7 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(wp11PveRoutes);
   await app.register(wp15SocialRoutes);
   await app.register(wp14aGodListWorldRoutes);
+  await app.register(r3cProgressionRoutes);
   await app.register(adminApiRoutes);
   await app.register(p10OpsAdminRoutes);
   await app.register(p10PlayerMallRoutes);
