@@ -135,9 +135,17 @@ export function resolveHeroActionClipNames(
 
 /** 目标标准战台身高（与 15 骨基线 hero_gen_276 / 3007 / 90 的 1.95m 严格对齐）。 */
 export const HERO_GLB_TARGET_HEIGHT: Readonly<Record<string, number>> = {
-  hero_gen_90: 2.15, // 孟获骑乘巨兽，略高以保持骑士视觉气势
+  hero_gen_90: 2.2, // 孟获骑乘巨兽（按 stand 首帧实测身高归一化，保持骑士气势不过巨）
 };
 const DEFAULT_HERO_GLB_HEIGHT = 1.95;
+
+/** 武器/外伸挂件网格名匹配：归一化居中与测高时优先取躯干网格，防止大剑/弯刀/金箍棒拉偏站位。 */
+const WEAPON_MESH_NAME_RE = /(?:^|[^a-z])(blade|sword|weapon|gun|spear|bow|staff|axe|halberd|prop|fx)(?:[^a-z]|$)/i;
+
+export interface NormalizeHeroGlbOptions {
+  /** 可选待机动画 clip：传入时先采样 t=0 姿态再算包围盒，避免 rest pose 挂件偏移或猛兽起身/趴伏差。 */
+  idleClip?: THREE.AnimationClip | null;
+}
 
 /**
  * 将原始 Unity 导出骨架（含 0.01cm 缩放节点或 12.87m 巨型偏移根节点的 beastrider01b）
@@ -146,65 +154,112 @@ const DEFAULT_HERO_GLB_HEIGHT = 1.95;
 export function normalizeHeroGlbInstance(
   clonedScene: THREE.Object3D,
   targetHeight = DEFAULT_HERO_GLB_HEIGHT,
+  options: NormalizeHeroGlbOptions = {},
 ): { wrapper: THREE.Group; rawSize: [number, number, number]; scaleFactor: number } {
   const wrapper = new THREE.Group();
   wrapper.name = 'hero-glb-normalized-root';
-  wrapper.add(clonedScene);
+  const pivot = new THREE.Group();
+  pivot.name = 'hero-glb-normalize-pivot';
+  pivot.add(clonedScene);
+  wrapper.add(pivot);
+
+  let tempMixer: THREE.AnimationMixer | null = null;
+  if (options.idleClip) {
+    try {
+      tempMixer = new THREE.AnimationMixer(clonedScene);
+      const act = tempMixer.clipAction(options.idleClip);
+      act.reset().play();
+      tempMixer.update(0);
+    } catch {
+      // 若动画轨道与骨架不完全匹配，安全回退至绑定姿势
+      tempMixer = null;
+    }
+  }
   clonedScene.updateMatrixWorld(true);
 
-  const box = new THREE.Box3();
+  const bodyBox = new THREE.Box3();
+  const allBox = new THREE.Box3();
   const meshBox = new THREE.Box3();
   const skinnedVertices = new THREE.Vector3();
+  const blended = new THREE.Vector3();
+  const tempPt = new THREE.Vector3();
+  const skinMat = new THREE.Matrix4();
+  const skinMats: THREE.Matrix4[] = [];
+  let foundBody = false;
   let foundAny = false;
 
   clonedScene.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh) || !obj.visible) return;
+    const isWeaponMesh = WEAPON_MESH_NAME_RE.test(obj.name || '');
+    meshBox.makeEmpty();
+    let computed = false;
     if (obj instanceof THREE.SkinnedMesh) {
       const geom = obj.geometry;
       const pos = geom.getAttribute('position');
-      if (pos && pos.count > 0) {
-        // 用绑定矩阵计算首帧可靠世界包围盒，避免未更新骨骼时 Box3.setFromObject 误读或膨胀
-        meshBox.makeEmpty();
-        obj.skeleton?.update();
+      const skinIndex = geom.getAttribute('skinIndex');
+      const skinWeight = geom.getAttribute('skinWeight');
+      const skeleton = obj.skeleton;
+      if (pos && pos.count > 0 && skinIndex && skinWeight && skeleton && skeleton.bones.length > 0) {
+        // 按 glTF 蒙皮规范直接用 bones[j].matrixWorld × boneInverses[j] 求真实世界坐标，
+        // 避免 applyBoneTransform 受 bindMatrix/attached 模式影响导致 rot/scale 双重相乘或偏移。
+        skeleton.update();
+        const boneCount = Math.min(skeleton.bones.length, skeleton.boneInverses.length);
+        while (skinMats.length < boneCount) skinMats.push(new THREE.Matrix4());
+        for (let b = 0; b < boneCount; b += 1) {
+          skinMats[b]!.multiplyMatrices(skeleton.bones[b]!.matrixWorld, skeleton.boneInverses[b]!);
+        }
         const step = Math.max(1, Math.floor(pos.count / 512));
         for (let i = 0; i < pos.count; i += step) {
           skinnedVertices.fromBufferAttribute(pos, i);
-          if (typeof obj.applyBoneTransform === 'function') {
-            try {
-              obj.applyBoneTransform(i, skinnedVertices);
-            } catch {
-              // 若部分导出模型缺完整权重则回退静态顶点
-            }
+          blended.set(0, 0, 0);
+          let wSum = 0;
+          for (let k = 0; k < 4; k += 1) {
+            const w = skinWeight.getComponent(i, k);
+            if (w <= 0) continue;
+            const j = skinIndex.getComponent(i, k);
+            if (j < 0 || j >= boneCount) continue;
+            skinMat.copy(skinMats[j]!);
+            tempPt.copy(skinnedVertices).applyMatrix4(skinMat);
+            blended.addScaledVector(tempPt, w);
+            wSum += w;
           }
-          skinnedVertices.applyMatrix4(obj.matrixWorld);
-          if (
-            Number.isFinite(skinnedVertices.x) &&
-            Number.isFinite(skinnedVertices.y) &&
-            Number.isFinite(skinnedVertices.z)
-          ) {
-            meshBox.expandByPoint(skinnedVertices);
+          if (wSum <= 1e-6) {
+            blended.copy(skinnedVertices).applyMatrix4(obj.matrixWorld);
+          } else if (Math.abs(wSum - 1) > 1e-3) {
+            blended.multiplyScalar(1 / wSum);
+          }
+          if (Number.isFinite(blended.x) && Number.isFinite(blended.y) && Number.isFinite(blended.z)) {
+            meshBox.expandByPoint(blended);
           }
         }
-        if (!meshBox.isEmpty()) {
-          box.union(meshBox);
-          foundAny = true;
-          return;
-        }
+        computed = !meshBox.isEmpty();
       }
     }
-    meshBox.setFromObject(obj);
+    if (!computed) {
+      meshBox.setFromObject(obj);
+    }
     if (!meshBox.isEmpty()) {
-      box.union(meshBox);
+      allBox.union(meshBox);
       foundAny = true;
+      if (!isWeaponMesh) {
+        bodyBox.union(meshBox);
+        foundBody = true;
+      }
     }
   });
 
-  if (!foundAny || box.isEmpty()) {
+  if (tempMixer) {
+    tempMixer.stopAllAction();
+    tempMixer.uncacheRoot(clonedScene);
+  }
+
+  const activeBox = foundBody && !bodyBox.isEmpty() ? bodyBox : allBox;
+  if (!foundAny || activeBox.isEmpty()) {
     return { wrapper, rawSize: [0, 0, 0], scaleFactor: 1 };
   }
 
-  const size = box.getSize(new THREE.Vector3());
-  const center = box.getCenter(new THREE.Vector3());
+  const size = activeBox.getSize(new THREE.Vector3());
+  const center = activeBox.getCenter(new THREE.Vector3());
   const rawSize: [number, number, number] = [
     Number(size.x.toFixed(4)),
     Number(size.y.toFixed(4)),
@@ -213,13 +268,14 @@ export function normalizeHeroGlbInstance(
   const height = Math.max(size.y, 1e-4);
   const scaleFactor = targetHeight / height;
   if (Number.isFinite(scaleFactor) && scaleFactor > 1e-4 && scaleFactor < 1e4) {
-    clonedScene.scale.multiplyScalar(scaleFactor);
-    clonedScene.position.set(
+    // 变换作用在独立 pivot 上，保留 clonedScene 原生平移/旋转/0.01 缩放不被覆盖
+    pivot.scale.setScalar(scaleFactor);
+    pivot.position.set(
       -center.x * scaleFactor,
-      -box.min.y * scaleFactor,
+      -activeBox.min.y * scaleFactor,
       -center.z * scaleFactor,
     );
-    clonedScene.updateMatrixWorld(true);
+    wrapper.updateMatrixWorld(true);
   }
   return { wrapper, rawSize, scaleFactor: Number(scaleFactor.toFixed(4)) };
 }
@@ -418,11 +474,16 @@ export async function acquireClonedHeroGlb(
   if (!gltf) return null;
 
   const cloned = SkeletonUtils.clone(gltf.scene);
+  const actionClipNames = resolveHeroActionClipNames(isPilotRig ? null : binding, gltf.animations);
   const diagnostics = analyzeHeroGlbSkeleton(cloned, { isPilotRig, sourceEntry: activeEntry });
   let finalScene: THREE.Object3D = cloned;
   if (isPilotRig) {
     const targetHeight = HERO_GLB_TARGET_HEIGHT[templateId] ?? DEFAULT_HERO_GLB_HEIGHT;
-    const normalized = normalizeHeroGlbInstance(cloned, targetHeight);
+    const idleClipName = actionClipNames.idle;
+    const idleClip = idleClipName
+      ? gltf.animations.find((clip) => clip.name === idleClipName) ?? null
+      : null;
+    const normalized = normalizeHeroGlbInstance(cloned, targetHeight, { idleClip });
     finalScene = normalized.wrapper;
     diagnostics.rawSize = normalized.rawSize;
     diagnostics.normalizedScale = normalized.scaleFactor;
@@ -430,7 +491,7 @@ export async function acquireClonedHeroGlb(
   return {
     scene: finalScene,
     animations: gltf.animations,
-    actionClipNames: resolveHeroActionClipNames(isPilotRig ? null : binding, gltf.animations),
+    actionClipNames,
     rigDiagnostics: diagnostics,
   };
 }

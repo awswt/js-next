@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AnimationClip, Box3, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial } from 'three';
+import { AnimationClip, Box3, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, VectorKeyframeTrack } from 'three';
 import {
   HERO_GLB_CLIP_ALIASES,
   PILOT_HERO_GLB_URLS,
@@ -163,10 +163,52 @@ describe('轨道 3（Wave C）：3D 离线压缩管线与云霄/美猴王/孟获
 
     // 模拟孟获巨型偏移节点（min.y=-5.71, max.y=7.16, 高 12.87m）
     const giant = makeTestScene(-5.71, 7.16, 1);
-    const resGiant = normalizeHeroGlbInstance(giant, 2.15);
+    const resGiant = normalizeHeroGlbInstance(giant, 2.2);
     const boxGiant = new Box3().setFromObject(resGiant.wrapper);
     expect(boxGiant.min.y).toBeCloseTo(0, 3);
-    expect(boxGiant.max.y - boxGiant.min.y).toBeCloseTo(2.15, 2);
+    expect(boxGiant.max.y - boxGiant.min.y).toBeCloseTo(2.2, 2);
+  });
+
+  it('normalizeHeroGlbInstance 剔除外伸武器网格并支持按待机首帧采样归一化', () => {
+    const root = new Group();
+    root.position.set(1.5, 0.2, -0.8);
+
+    const bodyGeom = new BufferGeometry();
+    bodyGeom.setAttribute('position', new Float32BufferAttribute([-0.4, 0, -0.3, 0.4, 2.0, 0.3], 3));
+    const body = new Mesh(bodyGeom, new MeshBasicMaterial());
+    body.name = 'body';
+    root.add(body);
+
+    // 模拟 swordmaster03 的 blade-01 外伸武器，不能拉偏躯干中心与脚底
+    const bladeGeom = new BufferGeometry();
+    bladeGeom.setAttribute('position', new Float32BufferAttribute([2.5, -1.5, 3.0, 3.0, 4.0, 3.5], 3));
+    const blade = new Mesh(bladeGeom, new MeshBasicMaterial());
+    blade.name = 'blade-01';
+    root.add(blade);
+
+    const resWeaponExcluded = normalizeHeroGlbInstance(root, 1.95);
+    const bodyAfter = resWeaponExcluded.wrapper.getObjectByName('body') as Mesh;
+    const bodyBox = new Box3().setFromObject(bodyAfter);
+    const bodyCenterX = (bodyBox.min.x + bodyBox.max.x) / 2;
+    const bodyCenterZ = (bodyBox.min.z + bodyBox.max.z) / 2;
+    expect(bodyCenterX).toBeCloseTo(0, 3);
+    expect(bodyCenterZ).toBeCloseTo(0, 3);
+    expect(bodyBox.min.y).toBeCloseTo(0, 3);
+    expect(bodyBox.max.y - bodyBox.min.y).toBeCloseTo(1.95, 2);
+
+    // 模拟待机动画首帧将躯干压低一半（例如骑兽待机趴低）
+    const crouchRoot = new Group();
+    const crouchBodyGeom = new BufferGeometry();
+    crouchBodyGeom.setAttribute('position', new Float32BufferAttribute([-0.5, 0, -0.5, 0.5, 2.0, 0.5], 3));
+    const crouchBody = new Mesh(crouchBodyGeom, new MeshBasicMaterial());
+    crouchBody.name = 'body';
+    crouchRoot.add(crouchBody);
+    const idleClip = new AnimationClip('stand', 1.0, [
+      new VectorKeyframeTrack('body.scale', [0], [1, 0.5, 1]),
+    ]);
+    const resCrouch = normalizeHeroGlbInstance(crouchRoot, 2.2, { idleClip });
+    expect(resCrouch.rawSize[1]).toBeCloseTo(1.0, 2);
+    expect(resCrouch.scaleFactor).toBeCloseTo(2.2, 2);
   });
 
   it('hero3d-animator 动作契约与倍速钳制逻辑安全可靠', () => {
