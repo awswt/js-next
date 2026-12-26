@@ -809,6 +809,48 @@ describe('WP14B 非商业活动、时间窗、防重与服务端排行 E2E', () 
     expect(await readRankingScore(11)).toBe(beforeScore + 3 * 1000);
   });
 
+  it('等级奖励中的高阶铭石与强化石按原版资源表真实入账，不再被静默吞掉', async () => {
+    const { app } = await createTestApp();
+    const guest = await createGuest(app);
+    await execute(app, 'UPDATE players SET level = ? WHERE id = ?', [92, guest.playerId]);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/level/claim',
+      headers: headers(guest.token),
+      payload: { level: 92 },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const claim = EventClaimResponseSchema.parse(res.json());
+    expect(claim.rewards).toContainEqual({ type: 'COPPER', amount: 200000 });
+    expect(claim.rewards).toContainEqual({
+      type: 'ITEM',
+      itemId: 'item_mat_enhance_stone',
+      amount: 2000,
+    });
+    expect(claim.rewards).toContainEqual({
+      type: 'CURRENCY',
+      currencyId: 'high_stone',
+      currencyLabel: '高阶铭石',
+      amount: 2000,
+    });
+    const selectOne = async (sql: string): Promise<{ value: number } | undefined> =>
+      (
+        await app.context.db.client.execute({ sql, args: [guest.playerId] })
+      ).rows[0] as unknown as { value: number } | undefined;
+    const highStone = await selectOne(
+      "SELECT amount AS value FROM wp7_player_currencies WHERE player_id = ? AND currency = 'high_stone'",
+    );
+    expect(Number(highStone?.value)).toBe(2000);
+    const enhanceStone = await selectOne(
+      "SELECT quantity AS value FROM player_inventory WHERE player_id = ? AND item_id = 'item_mat_enhance_stone'",
+    );
+    expect(Number(enhanceStone?.value)).toBe(2000);
+    const reputationCurrency = await selectOne(
+      "SELECT COUNT(*) AS value FROM wp7_player_currencies WHERE player_id = ? AND currency = 'reputation'",
+    );
+    expect(Number(reputationCurrency?.value)).toBe(0);
+  });
+
   it('周年/节日/合区在线奖励均按服务端日历与在线时长非支付发放', async () => {
     const anniversaryAt = 2_761_113_600 * 1000 + 12 * 3_600_000;
     const { app } = await createTestApp(anniversaryAt);

@@ -213,6 +213,26 @@ describe('WP14B 奖励映射与每日排行', () => {
     ]);
   });
 
+  it('原版扩展资源号全部映射到真实资产且未登记资源号抛错', () => {
+    const raw = [
+      makeRawReward(10, 5),
+      makeRawReward(10, 7),
+      makeRawReward(30, 120),
+      makeRawReward(60, 3),
+      makeRawReward(146, 2),
+      makeRawReward(18, 99),
+      makeRawReward(67, 25),
+    ];
+    expect(rawRewardsToRewards(raw)).toEqual([
+      { type: 'ITEM', itemId: 'item_mat_enhance_stone', amount: 12 },
+      { type: 'CURRENCY', currencyId: 'stone', currencyLabel: '铭石', amount: 120 },
+      { type: 'CURRENCY', currencyId: 'instance:rune', currencyLabel: '符石', amount: 3 },
+      { type: 'CURRENCY', currencyId: 'login_token', currencyLabel: '每日登录信物', amount: 2 },
+    ]);
+    expect(() => rawRewardsToRewards([makeRawReward(999, 1)])).toThrow(RangeError);
+    expect(() => rawRewardsToRewards([makeRawReward(0, 10)])).toThrow(RangeError);
+  });
+
   it('每日排行按周门槛、服务端分数与确定排序结算', () => {
     expect(resolveDailyRankingRequirement(tables.daily_ranking_requirements, 3, 1)?.requirement).toBe(100);
     expect(resolveDailyRankingRequirement(tables.daily_ranking_requirements, 8, 1)).toBeNull();

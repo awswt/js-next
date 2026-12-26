@@ -23,6 +23,7 @@ import {
   type Wp14bFlowerCount,
   type Wp14bRegisterTrack,
 } from '../schemas/wp14b-social-events.schema.js';
+import { resolveOriginalTreasureReward } from './wp12-content.js';
 
 type FriendLotteryLevelRow = Wp14bFriendLotteryLevelRow;
 type FriendLotteryItemRow = Wp14bFriendLotteryItemRow;
@@ -71,14 +72,8 @@ export function formatFlowerBroadcast(senderName: string, targetName: string, co
 /* Reward mapping                                                              */
 /* -------------------------------------------------------------------------- */
 
-const TREASURE_REWARD_TYPE: Readonly<Record<number, Reward['type']>> = Object.freeze({
-  4: 'COPPER',
-  5: 'SPIRIT',
-  7: 'GOLD',
-  8: 'PLAYER_EXP',
-  11: 'STAMINA',
-  66: 'FRIENDSHIP',
-});
+/** 18（声望）与 67（友情经验）走专用入账通道，不在通用 Reward 里重复发放。 */
+export const WP14B_DEDICATED_TREASURE_TYPES: readonly number[] = Object.freeze([18, 67]);
 
 const TREASURE_LABELS: Readonly<Record<number, string>> = Object.freeze({
   0: '将领',
@@ -154,20 +149,35 @@ export function makeRawReward(
 }
 
 export function treasureToReward(treasureType: number, amount: number): Reward | null {
-  const type = TREASURE_REWARD_TYPE[treasureType];
-  const safeAmount = Math.trunc(amount);
-  if (!type || !Number.isFinite(safeAmount) || safeAmount <= 0) return null;
-  return { type, amount: safeAmount };
+  const safeAmount = Number.isFinite(amount) ? Math.trunc(amount) : 0;
+  if (safeAmount <= 0) return null;
+  return resolveOriginalTreasureReward(treasureType, safeAmount);
 }
 
+/**
+ * 按原版 treasure_types 全量映射为可入账 Reward（按 type/currencyId/itemId 合并）。
+ * 18/67 由声望与友情经验专用通道处理；其余资源号若未登记则抛错，禁止静默发空奖。
+ */
 export function rawRewardsToRewards(rawRewards: readonly Wp14bRawReward[]): Reward[] {
   const merged = new Map<string, Reward>();
   for (const raw of rawRewards) {
+    if (!Number.isFinite(raw.amount) || raw.amount <= 0) continue;
+    if (WP14B_DEDICATED_TREASURE_TYPES.includes(raw.treasureType)) continue;
     const reward = treasureToReward(raw.treasureType, raw.amount);
-    if (!reward) continue;
-    const existing = merged.get(reward.type);
-    if (existing) merged.set(reward.type, { ...existing, amount: existing.amount + reward.amount });
-    else merged.set(reward.type, reward);
+    if (!reward) {
+      throw new RangeError(
+        `WP14B 原版资源类型 ${raw.treasureType}（${raw.label || treasureLabel(raw.treasureType)}）尚未映射，拒绝静默发空奖`,
+      );
+    }
+    const key =
+      reward.type === 'ITEM'
+        ? `ITEM:${reward.itemId ?? ''}`
+        : reward.type === 'CURRENCY'
+          ? `CURRENCY:${reward.currencyId ?? ''}`
+          : reward.type;
+    const existing = merged.get(key);
+    if (existing) merged.set(key, { ...existing, amount: existing.amount + reward.amount });
+    else merged.set(key, { ...reward });
   }
   return [...merged.values()];
 }
