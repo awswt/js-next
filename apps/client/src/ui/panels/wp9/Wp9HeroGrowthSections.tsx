@@ -4,6 +4,7 @@ import { formatNumber } from '../../../lib/format';
 import { wp9Api } from '../../../net/wp9-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
+import { FeatureGate } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
 
 const BONUS_LABELS: Record<string, string> = {
@@ -37,7 +38,7 @@ function StateHint({ children }: { children: string }) {
   return <p className="rounded-xl border border-white/10 bg-ink-950/35 px-3 py-3 text-[12px] leading-5 text-mist-300">{children}</p>;
 }
 
-export function Wp9BondSection({ heroId }: { heroId: string }) {
+function Wp9BondSectionBody({ heroId }: { heroId: string }) {
   const [data, setData] = useState<Wp9BondStateResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -111,7 +112,7 @@ export function Wp9BondSection({ heroId }: { heroId: string }) {
   );
 }
 
-export function Wp9TalentSection({ heroId }: { heroId: string }) {
+function Wp9TalentSectionBody({ heroId }: { heroId: string }) {
   const [data, setData] = useState<Wp9TalentStateResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -442,5 +443,25 @@ export function Wp9OrangeQuestSection() {
         );
       })}
     </div>
+  );
+}
+
+/**
+ * 审计 P1-4：武将羁绊/天赋（/heroes/:id/bond、/heroes/:id/talent）受 wp9-hero-depth（Lv.20）硬锁约束。
+ * 未达门槛时不挂载内部查询，只显示解锁等级提示，避免撞 403。
+ */
+export function Wp9BondSection({ heroId, playerLevel }: { heroId: string; playerLevel?: number | null }) {
+  return (
+    <FeatureGate feature="wp9-hero-depth" playerLevel={playerLevel}>
+      <Wp9BondSectionBody heroId={heroId} />
+    </FeatureGate>
+  );
+}
+
+export function Wp9TalentSection({ heroId, playerLevel }: { heroId: string; playerLevel?: number | null }) {
+  return (
+    <FeatureGate feature="wp9-hero-depth" playerLevel={playerLevel}>
+      <Wp9TalentSectionBody heroId={heroId} />
+    </FeatureGate>
   );
 }

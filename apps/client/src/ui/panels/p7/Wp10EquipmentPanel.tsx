@@ -17,7 +17,7 @@ import type {
 import { wp10EquipmentApi } from '../../../net/wp10-equipment-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
-import { SelectMenu } from '../../kit';
+import { FeatureGate, SelectMenu } from '../../kit';
 
 type Wp10TabKey = 'forge' | 'sets' | 'amulet' | 'artifact' | 'gem' | 'rune' | 'tech';
 
@@ -256,7 +256,7 @@ function HeroIdSelect({
   );
 }
 
-export function Wp10EquipmentPanel() {
+function Wp10EquipmentPanelBody() {
   const closeModal = useUiStore((state) => state.closeModal);
   const snapshot = usePlayerStore((state) => state.snapshot);
   const [tab, setTab] = useState<Wp10TabKey>('forge');
@@ -1198,5 +1198,17 @@ export function Wp10EquipmentPanel() {
         ) : null}
       </main>
     </div>
+  );
+}
+
+/**
+ * 审计 P1-4：炼器阁/神铸科技受 GAMEPLAY_UNLOCK_RULES['wp10-equipment-tech']（Lv.25）硬锁约束。
+ * 未达门槛时只渲染解锁等级提示，不挂载内部请求（catalog/state/forge/tech 等），避免撞 403。
+ */
+export function Wp10EquipmentPanel({ playerLevel }: { playerLevel?: number | null } = {}) {
+  return (
+    <FeatureGate feature="wp10-equipment-tech" playerLevel={playerLevel}>
+      <Wp10EquipmentPanelBody />
+    </FeatureGate>
   );
 }

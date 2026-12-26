@@ -186,18 +186,6 @@ export function mapOriginalReward(
 ): Reward | null {
   const amount = Math.max(1, Math.floor(param1 ?? 1));
   switch (rewardType) {
-    case 3: {
-      // Equipment templates are numeric in the original client; map the stable
-      // trailing sequence to the migrated item_orig_main_* equipment set.
-      const raw = Math.max(1, Math.floor(param0 ?? 1));
-      const tail = raw % 100 === 0 ? 1 : raw % 100;
-      const sequence = tail <= 24 ? tail : (Math.floor(tail / 2) % 24) + 1;
-      return {
-        type: 'ITEM',
-        itemId: rewardItemOrFallback(tables, `item_orig_main_${sequence}`),
-        amount,
-      };
-    }
     case 4:
       return { type: 'COPPER', amount };
     case 5:
@@ -224,7 +212,9 @@ export function mapOriginalReward(
       return { type: 'SPIRIT', amount };
     default: {
       // Ch.03：未列入上方显式分支的原版资源类型，统一委托给「原版宝藏类型 → 奖励」映射：
-      // 装备/法宝/宝石/护符/符石（3/36/42/43/54/60/84）编码为 CURRENCY instance:<kind>，由 applyRewards 落库；
+      // 装备/护符/法宝/宝石/符石（3/36/42/43/54/60/84）编码为 CURRENCY instance:<kind>，由 applyRewards 落成 wp10 实体实例；
+      // 其中任务装备奖励 reward_type=3（param0 为原版客户端展示用的装备模板号）已迁出显式分支，
+      // 与 36/42/43/54/60/84 一并统一走实例装备，不再转旧道具 item_orig_main_*。
       // 铁/龙灵/紫色精魄/封神位/活动代币/苍穹灵珀（16/74/76/90/122/132）等钱包类资源同名入账。
       // 返回 null 仅剩 PROGRESS 进度型（254/255 等）或未知类型，调用方视作「无可发奖励」。
       const unified = resolveOriginalTreasureReward(rewardType, amount);

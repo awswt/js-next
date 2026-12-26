@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Phase 7 WT-1：原版 919 段剧情只读查询与玩家进度记录路由（独立插件，待 DSH 挂载至 routes/index.ts）。
  *
  * 合并提醒：若已将 `p7-scenarios.schema.ts` 纳入 `packages/shared/src/index.ts` 统一导出，
@@ -10,7 +10,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import type { AppContext } from '../context.js';
 import { SERVER_ROOT } from '../config/table-loader.js';
 import type { DatabaseHandle } from '../db/client.js';
-import { authenticateToken, extractBearerToken, getAuth, requireAuth } from '../lib/auth.js';
+import { getAuth, requireAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
 import {
   ChapterScenariosResponseSchema,
@@ -158,16 +158,6 @@ async function ensureProgressTable(db: DatabaseHandle): Promise<void> {
   progressTableInitialized.add(db);
 }
 
-function tryOptionalPlayerId(ctx: AppContext, request: FastifyRequest): string | null {
-  const token = extractBearerToken(request.headers.authorization);
-  if (!token) return null;
-  try {
-    return authenticateToken(ctx, token).playerId;
-  } catch {
-    return null;
-  }
-}
-
 async function listPlayerProgress(
   db: DatabaseHandle,
   playerId: string,
@@ -195,17 +185,18 @@ async function listPlayerViewedIds(
   ctx: AppContext,
   request: FastifyRequest,
 ): Promise<string[]> {
-  const playerId = tryOptionalPlayerId(ctx, request);
-  if (!playerId) return [];
+  // Ch.76 P1-3：全部剧情只读接口已挂登录门禁，request.auth 必由 preHandler 填入。
+  const { playerId } = getAuth(request);
   const records = await listPlayerProgress(ctx.db, playerId);
   return records.map((item) => item.scenarioId);
 }
 
 export const p7ScenariosRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
+  const auth = requireAuth(ctx);
 
-  // 只读全量剧情统计摘要
-  app.get('/p7/scenarios/summary', async (request) => {
+  // 全量剧情统计摘要（需登录；viewedScenarioIds 为玩家私有进度）
+  app.get('/p7/scenarios/summary', { preHandler: auth }, async (request) => {
     const index = await getScenarioIndex(ctx.tables.dir);
     const viewedScenarioIds = await listPlayerViewedIds(ctx, request);
     return ScenarioSummaryResponseSchema.parse({
@@ -217,8 +208,8 @@ export const p7ScenariosRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  // 按章节查询剧情（支持 trigger/category/includeFailure 筛选）
-  app.get('/p7/scenarios/chapters/:chapter', async (request) => {
+  // 按章节查询剧情（需登录；支持 trigger/category/includeFailure 筛选）
+  app.get('/p7/scenarios/chapters/:chapter', { preHandler: auth }, async (request) => {
     const { chapter } = parseInput(ScenarioChapterParamsSchema, request.params);
     const query = parseInput(ScenarioFilterQuerySchema, request.query ?? {});
     const index = await getScenarioIndex(ctx.tables.dir);
@@ -242,8 +233,8 @@ export const p7ScenariosRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  // 按关卡查询战前 / 战后剧情对白
-  app.get('/p7/scenarios/stages/:stageId', async (request) => {
+  // 按关卡查询战前 / 战后剧情对白（需登录）
+  app.get('/p7/scenarios/stages/:stageId', { preHandler: auth }, async (request) => {
     const { stageId } = parseInput(ScenarioStageParamsSchema, request.params);
     const stage = ctx.tables.stagesById.get(stageId);
     if (!stage) {
@@ -276,7 +267,7 @@ export const p7ScenariosRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // 读取玩家已阅/已跳过剧情进度（需登录）
-  app.get('/p7/scenarios/progress', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.get('/p7/scenarios/progress', { preHandler: auth }, async (request) => {
     const auth = getAuth(request);
     const records = await listPlayerProgress(ctx.db, auth.playerId);
     return ScenarioProgressListResponseSchema.parse({
@@ -286,7 +277,7 @@ export const p7ScenariosRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // 记录剧情已阅 / 一键跳过（需登录，幂等 upsert）
-  app.post('/p7/scenarios/progress', { preHandler: requireAuth(ctx) }, async (request) => {
+  app.post('/p7/scenarios/progress', { preHandler: auth }, async (request) => {
     const auth = getAuth(request);
     const input = parseInput(ScenarioMarkReadRequestSchema, request.body ?? {});
     const index = await getScenarioIndex(ctx.tables.dir);

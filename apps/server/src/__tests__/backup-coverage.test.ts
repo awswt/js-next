@@ -87,7 +87,7 @@ afterEach(async () => {
       }
     }
   }
-});
+}, 30_000);
 
 function tableRows(backup: PlayerBackup, key: string): Record<string, unknown>[] {
   const tables = backup.tables as unknown as Record<string, Record<string, unknown>[] | undefined>;

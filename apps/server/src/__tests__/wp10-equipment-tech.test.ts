@@ -147,6 +147,9 @@ describe('WP10 未登录守卫 / 配置表 / 科技树懒加载', () => {
       '/api/v1/wp10/state',
       '/api/v1/tech-tree/state',
       '/api/v1/tech-tree/node/1',
+      '/api/v1/tech-tree/branches',
+      '/api/v1/tech-tree/branch?branch=2&limit=10',
+      '/api/v1/tech-tree/branch/6?offset=880&limit=60',
     ]) {
       const res = await app.inject({ method: 'GET', url });
       expect(res.statusCode).toBe(401);
@@ -185,14 +188,27 @@ describe('WP10 未登录守卫 / 配置表 / 科技树懒加载', () => {
     expect(catalogJson).not.toContain('"id_ui"');
   });
 
-  it('科技树按分支分页懒加载，未登录可读', async () => {
-    const branchesRes = await app.inject({ method: 'GET', url: '/api/v1/tech-tree/branches' });
+  it('科技树按分支分页懒加载：匿名 401、未达 Lv.25 返回 403、达标登录后读写', async () => {
+    // Ch.76 P1-3：科技树只读分支接口纳入鉴权 + WP10 等级硬锁，不再匿名回退 0 级。
+    const locked = await createGuest();
+    const lockedRes = await app.inject({ method: 'GET', url: '/api/v1/tech-tree/branches', headers: locked.headers });
+    expect(lockedRes.statusCode).toBe(403);
+    expect(lockedRes.json()).toMatchObject({
+      code: 'PREREQUISITE_NOT_MET',
+      details: { feature: 'wp10-equipment-tech', requiredLevel: 25, currentLevel: 1 },
+    });
+
+    const guest = await createGuest();
+    await topUp(guest.playerId);
+    const headers = guest.headers;
+
+    const branchesRes = await app.inject({ method: 'GET', url: '/api/v1/tech-tree/branches', headers });
     expect(branchesRes.statusCode).toBe(200);
     const branches = Wp10TechBranchesResponseSchema.parse(parseBody(branchesRes));
     expect(branches.totalNodes).toBe(1200);
     expect(branches.branches.map((b) => b.nodeCount)).toEqual([150, 150, 900]);
 
-    const pageRes = await app.inject({ method: 'GET', url: '/api/v1/tech-tree/branch?branch=2&limit=10' });
+    const pageRes = await app.inject({ method: 'GET', url: '/api/v1/tech-tree/branch?branch=2&limit=10', headers });
     expect(pageRes.statusCode).toBe(200);
     const page = Wp10TechBranchResponseSchema.parse(parseBody(pageRes));
     expect(page.total).toBe(150);
@@ -200,7 +216,7 @@ describe('WP10 未登录守卫 / 配置表 / 科技树懒加载', () => {
     expect(page.nodes[0]).toMatchObject({ id: 1, branch: 2, maxLevel: 2, prerequisiteIds: [] });
     expect(page.nodes.find((node) => node.id === 2)?.prerequisiteIds).toContain(1);
 
-    const aliasRes = await app.inject({ method: 'GET', url: '/api/v1/tech-tree/branch/6?offset=880&limit=60' });
+    const aliasRes = await app.inject({ method: 'GET', url: '/api/v1/tech-tree/branch/6?offset=880&limit=60', headers });
     expect(aliasRes.statusCode).toBe(200);
     const alias = Wp10TechBranchResponseSchema.parse(parseBody(aliasRes));
     expect(alias.total).toBe(900);
@@ -589,7 +605,7 @@ describe('WP10 完整养成闭环（单玩家事务）', () => {
     expect(emptyClear.statusCode).toBe(409);
   });
 
-  it('科技树分支接口携带 Bearer Token 时返回玩家实时等级，匿名访问回退 0 级', async () => {
+  it('科技树分支接口携带 Bearer Token 时返回玩家实时等级，匿名访问一律 401', async () => {
     const guest = await createGuest();
     await topUp(guest.playerId);
     const up = await expectMutation('/api/v1/tech-tree/node/1/up', guest.headers, {});
@@ -621,11 +637,7 @@ describe('WP10 完整养成闭环（单玩家事务）', () => {
       method: 'GET',
       url: `/api/v1/tech-tree/branch?branch=${branchId}&limit=120`,
     });
-    expect(anonBranch.statusCode).toBe(200);
-    const anonNode = anonBranch
-      .json<{ nodes: Array<{ id: number; currentLevel: number }> }>()
-      .nodes.find((node) => node.id === 1);
-    expect(anonNode?.currentLevel).toBe(0);
+    expect(anonBranch.statusCode).toBe(401);
   });
 
   it('失败事务整体回滚：资源不足时不产生任何状态变更', async () => {

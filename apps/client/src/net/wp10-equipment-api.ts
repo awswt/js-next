@@ -199,7 +199,7 @@ export const wp10EquipmentApi = {
     }),
 
   techBranches: (): Promise<Wp10TechBranchesResponse> =>
-    apiRequest('/tech-tree/branches', { schema: Wp10TechBranchesResponseSchema, auth: false }),
+    apiRequest('/tech-tree/branches', { schema: Wp10TechBranchesResponseSchema }),
 
   techBranch: (branch: number, offset: number, limit = 60): Promise<Wp10TechBranchResponse> =>
     apiRequest(`/tech-tree/branch?branch=${branch}&offset=${offset}&limit=${limit}`, {

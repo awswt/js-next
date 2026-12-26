@@ -24,7 +24,10 @@ import { createRepositories } from '../db/repositories.js';
 import { ensureWp10Schema } from '../db/wp10-equipment-tech.schema.js';
 import { applyRewards } from '../services/rewards.js';
 import { mapOriginalReward } from '../services/quests.js';
-import { grantWp10InstanceRewards } from '../services/wp10-instance-grants.js';
+import {
+  grantWp10InstanceRewards,
+  WP10_INSTANCE_GRANT_MAX_PER_CALL,
+} from '../services/wp10-instance-grants.js';
 
 const SECRET = 'wp10-instance-rewards-test-secret-0123456789abcdef';
 const NOW = Date.UTC(2026, 5, 1, 8, 0, 0);
@@ -59,7 +62,7 @@ afterEach(async () => {
       }
     }
   }
-});
+}, 30_000);
 
 async function register(app: FastifyInstance, username: string): Promise<{ playerId: string }> {
   const res = await app.inject({
@@ -198,6 +201,92 @@ describe('Ch.03 实例奖励权威落库', () => {
     // 第二组（新序号）与第一组同 kind 的模板池同源
     expect(tables.gem_templates.length).toBeGreaterThan(0);
   });
+
+  it('同毫秒多次单条发放：序号以已有实例数为起点，结果等价于一次批量发放（不重复抽同一模板）', async () => {
+    const app = await open();
+    const { playerId } = await register(app, 'wp10_inst_single');
+
+    const grant = (pid: string, amount: number) =>
+      app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        return (
+          await grantWp10InstanceRewards(
+            repos,
+            app.context.tables,
+            pid,
+            [
+              { kind: 'equipment', amount },
+              { kind: 'gem', amount },
+              { kind: 'rune', amount },
+            ],
+            NOW,
+          )
+        ).map((row) => `${row.kind}:${row.templateId}`);
+      });
+
+    const clearAll = () =>
+      app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        for (const row of await repos.wp10.equipment.listByPlayer(playerId)) {
+          await repos.wp10.equipment.remove(playerId, row.id);
+        }
+        for (const row of await repos.wp10.gems.listByPlayer(playerId)) {
+          await repos.wp10.gems.remove(playerId, row.id);
+        }
+        for (const row of await repos.wp10.runes.listByPlayer(playerId)) {
+          await repos.wp10.runes.remove(playerId, row.id);
+        }
+      });
+
+    // 参照组：一次批量发 2 件
+    const batch = await grant(playerId, 2);
+    await clearAll();
+    // 实验组：同一毫秒内逐条发 2 次（模拟 hero-systems / p97-limited-shops 循环逐条 applyRewards）
+    const singleFirst = await grant(playerId, 1);
+    const singleSecond = await grant(playerId, 1);
+
+    const grouped = (rows: string[]): Record<string, string[]> => {
+      const out: Record<string, string[]> = {};
+      for (const row of rows) {
+        const kind = row.split(':')[0]!;
+        (out[kind] ??= []).push(row);
+      }
+      return out;
+    };
+    const batchByKind = grouped(batch);
+    const singleByKind = grouped([...singleFirst, ...singleSecond]);
+    expect(singleByKind).toEqual(batchByKind);
+    // 两次单条调用落库的实例数为 2，且与批量一致
+    const stored = await app.context.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return {
+        equipment: (await repos.wp10.equipment.listByPlayer(playerId)).map((row) => row.templateId),
+        gems: (await repos.wp10.gems.listByPlayer(playerId)).map((row) => row.templateId),
+        runes: (await repos.wp10.runes.listByPlayer(playerId)).map((row) => row.templateId),
+      };
+    });
+    expect(stored.equipment).toHaveLength(2);
+    expect(stored.gems).toHaveLength(2);
+    expect(stored.runes).toHaveLength(2);
+  });
+
+  it('单次发放超过数量上限时抛错拒绝执行，不留半截数据', async () => {
+    const app = await open();
+    const { playerId } = await register(app, 'wp10_inst_cap');
+    const over = WP10_INSTANCE_GRANT_MAX_PER_CALL + 1;
+
+    await expect(
+      app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        await grantWp10InstanceRewards(repos, app.context.tables, playerId, [{ kind: 'gem', amount: over }], NOW);
+      }),
+    ).rejects.toThrow(/超过上限/);
+
+    await app.context.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      expect(await repos.wp10.gems.listByPlayer(playerId)).toHaveLength(0);
+    });
+  });
 });
 
 describe('Ch.03 任务/活动奖励映射委托统一原版映射', () => {
@@ -259,6 +348,22 @@ describe('Ch.03 任务/活动奖励映射委托统一原版映射', () => {
     // 进度型（254）与未知类型仍返回 null，由调用方视作「无可发奖励」
     expect(mapOriginalReward(tables, 254, undefined, 1)).toBeNull();
     expect(mapOriginalReward(tables, 999, undefined, 1)).toBeNull();
+
+    // P2-1：任务装备奖励 reward_type=3 不再转旧道具 item_orig_main_*，统一走实例装备
+    expect(mapOriginalReward(tables, 3, 12006, 8)).toEqual({
+      type: 'CURRENCY',
+      currencyId: 'instance:equipment',
+      currencyLabel: '装备',
+      amount: 8,
+    });
+    for (const row of tables.questsParity.questRewards.filter((item) => item.reward_type === 3)) {
+      expect(mapOriginalReward(tables, row.reward_type, row.param0, row.param1), `quest equipment ${row.idquest}`).toEqual({
+        type: 'CURRENCY',
+        currencyId: 'instance:equipment',
+        currencyLabel: '装备',
+        amount: Math.max(1, Math.floor(row.param1 ?? 1)),
+      });
+    }
 
     // 种子数据覆盖：全部任务奖励行、活动宝藏行与活动任务模板行都能映射出奖励
     const parity = tables.questsParity;

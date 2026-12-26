@@ -39,6 +39,16 @@ export interface Wp10GrantedInstance {
   readonly name: string;
 }
 
+/**
+ * 单次调用（单玩家、单事务）允许发放的实例总数上限。
+ * 超出直接抛错拒绝执行（不做静默截断，避免吞奖），只用于挡住异常配置或恶意放大的发放请求。
+ *
+ * 取值说明：原版宝藏表对实例类奖励使用「大数字」口径（如限时商店消费回馈的法宝 4000、
+ * 圣诞抽奖累计档位的装备 15000），实测单次发放最大约 1.5 万条，因此上限取 5 万留出余量，
+ * 既能容纳原版数据，又能拦住百万级/失控的异常发放。
+ */
+export const WP10_INSTANCE_GRANT_MAX_PER_CALL = 50_000;
+
 /** FNV-1a → [0, 1)，与 wp10 服务端选特技的确定性口径一致。 */
 function hashUnit(seed: string): number {
   let hash = 0x811c9dc5;
@@ -83,9 +93,17 @@ export async function grantWp10InstanceRewards(
   }
   if (totals.size === 0) return [];
 
+  let totalCount = 0;
+  for (const count of totals.values()) totalCount += count;
+  if (totalCount > WP10_INSTANCE_GRANT_MAX_PER_CALL) {
+    throw appError(
+      'INTERNAL_ERROR',
+      `实例类奖励单次发放数量 ${totalCount} 超过上限 ${WP10_INSTANCE_GRANT_MAX_PER_CALL}，拒绝执行`,
+    );
+  }
+
   const wp10 = await loadWp10Tables(tables.dir);
   const created: Wp10GrantedInstance[] = [];
-  let seq = 0;
 
   for (const [kind, count] of totals) {
     if (kind === 'equipment') {
@@ -97,6 +115,9 @@ export async function grantWp10InstanceRewards(
         ...wp10.equipment_accessorys.map((row) => ({ prefix: 'acc' as const, row })),
       ].filter((entry) => entry.row.id > 0);
       if (pool.length === 0) throw emptyKindError(kind);
+      // 序号以玩家已有该类实例数为起点：同毫秒内多次单条调用（如 hero-systems / p97-limited-shops
+      // 循环里逐条 applyRewards）也能拿到不同序号，避免重复抽到同一模板；同初始状态 + 同时间 = 同结果。
+      let seq = (await repos.wp10.equipment.listByPlayer(playerId)).length;
       for (let i = 0; i < count; i += 1) {
         const seed = `${playerId}:equipment:${now}:${seq++}`;
         const picked = pool[pickIndex(seed, pool.length)]!;
@@ -131,6 +152,7 @@ export async function grantWp10InstanceRewards(
     if (kind === 'amulet') {
       const pool = wp10.amulet_templates.filter((row) => row.id > 0);
       if (pool.length === 0) throw emptyKindError(kind);
+      let seq = (await repos.wp10.amulets.listByPlayer(playerId)).length;
       for (let i = 0; i < count; i += 1) {
         const seed = `${playerId}:amulet:${now}:${seq++}`;
         const template = pool[pickIndex(seed, pool.length)]!;
@@ -158,6 +180,7 @@ export async function grantWp10InstanceRewards(
     if (kind === 'artifact') {
       const pool = wp10.artifact_templates.filter((row) => row.idartifact_template > 0);
       if (pool.length === 0) throw emptyKindError(kind);
+      let seq = (await repos.wp10.artifacts.listByPlayer(playerId)).length;
       for (let i = 0; i < count; i += 1) {
         const seed = `${playerId}:artifact:${now}:${seq++}`;
         const template = pool[pickIndex(seed, pool.length)]!;
@@ -188,6 +211,7 @@ export async function grantWp10InstanceRewards(
     if (kind === 'gem') {
       const pool = wp10.gem_templates.filter((row) => row.id > 0);
       if (pool.length === 0) throw emptyKindError(kind);
+      let seq = (await repos.wp10.gems.listByPlayer(playerId)).length;
       for (let i = 0; i < count; i += 1) {
         const seed = `${playerId}:gem:${now}:${seq++}`;
         const template = pool[pickIndex(seed, pool.length)]!;
@@ -213,6 +237,7 @@ export async function grantWp10InstanceRewards(
     // rune
     const pool = wp10.rune_templates.filter((row) => row.idrune_template > 0);
     if (pool.length === 0) throw emptyKindError(kind);
+    let seq = (await repos.wp10.runes.listByPlayer(playerId)).length;
     for (let i = 0; i < count; i += 1) {
       const seed = `${playerId}:rune:${now}:${seq++}`;
       const template = pool[pickIndex(seed, pool.length)]!;
