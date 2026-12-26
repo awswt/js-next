@@ -134,7 +134,7 @@ registerHeroLive2DRuntime('cubism4', async (host, binding) => {
   适配器可以是懒加载；加载失败返回 `{ ok: false, reason }`，`HeroLive2DView` 会切换到策略中的下一种形态。该适配模块与 Cubism Core 运行时资源尚未包含在本次改动中。
 
 - **3D 动作**：战斗 `BattleUnitNode` 通过 `acquireClonedHeroGlb` 获取独立骨骼克隆，按索引映射播放 idle / attack / hit / ultimate / die；若专属 GLB 不存在，使用 `buildHero3DRig` 生成程序化关节兜底模型；若动作 clip 缺失则逐动作回退 `idle`，无任何动画时仍保留模型与战斗节拍。只影响观感，不影响回合推进、数值与结算。
-- **粒子/特效缺席**：`BattleStage` 用 `VfxIsolationBoundary` 单独包裹 `BattleVfxLayer`；`BattleVfxLayer` 的帧更新有异常熔断，`OriginalFxProPlayer` 对粒子 GLB 缺失、404、解析失败、同步加载抛错与 `dispose` 后调用均安全跳过。任一特效异常最多停用特效层，不卸载战斗阶段、不阻塞 HUD 与结算。对应回归见 `apps/client/src/__tests__/vfx-resilience.test.ts`。
+- **粒子/特效缺席与新版 Unity 特效回放**：`BattleStage` 用 `VfxIsolationBoundary` 单独包裹 `BattleVfxLayer`；`BattleVfxLayer` 的帧更新有异常熔断，`OriginalFxProPlayer`（以及正在接入的新版 `UnityVfxRuntime.ts`，消费 [`UNIFIED_ART_UPGRADE_PLAN.md`](UNIFIED_ART_UPGRADE_PLAN.md) 产出的 `unity_meta.json` 粒子/拖尾/显隐曲线）对粒子 GLB 缺失、404、解析失败、同步加载抛错与 `dispose` 后调用均安全跳过。任一特效异常最多停用特效层，不卸载战斗阶段、不阻塞 HUD 与结算。对应回归见 `apps/client/src/__tests__/vfx-resilience.test.ts`。
 - **子路径部署**：索引存站内绝对 URL；渲染前统一经 `resolvePublicAssetUrl` 拼 `import.meta.env.BASE_URL`。Live2D 适配器拿到的 `binding.entry` 也已完成解析。
 
 ## 6. 新增一名 Live2D / 3D 武将的操作清单

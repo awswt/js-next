@@ -40,13 +40,14 @@
 js-next/
 ├── apps/
 │   ├── client/               # React 19 + Three.js (R3F) 3D 前端客户端（含 Capacitor Android 壳）
-│   └── server/               # Fastify 5 + WebSocket + Drizzle 权威游戏服务端
+│   ├── server/               # Fastify 5 + WebSocket + Drizzle 权威游戏服务端（SQLite / PG16 双栈）
+│   └── admin/                # Vite 6 + React 19 + Tailwind 4 独立运营后台（LiveOps Studio，端口 5174）
 ├── packages/
-│   └── shared/               # 前后端共享：协议 Schema、确定性九宫格战斗引擎、数值公式
+│   └── shared/               # 前后端共享：协议 Schema、确定性战斗引擎、数值公式
 ├── data/
 │   └── tables/seed/          # 脱敏数据驱动配置表（武将、技能、关卡、星灵、科技、设计卡）
 ├── deploy/                   # Nginx 反向代理与生产部署配置
-├── docs/                     # 项目完整开源文档（架构、策划、美术/声音圣经、路线图与审计）
+├── docs/                     # 项目唯一权威文档中心（SSOT：架构、策划、美术/声音圣经、路线图、审计与归档）
 ├── scripts/                  # Docker 部署与辅助脚本
 ├── tools/extractor/          # 资产提取、转换与压缩脚手架脚本
 ├── docker-compose.yml        # SQLite 默认部署编排
@@ -64,19 +65,19 @@ js-next/
 
 | 文档 | 说明 |
 | --- | --- |
-| [工作区概览](./docs/WORKSPACE_GUIDE.md) | 工程拓扑与工作区双目录协作说明 |
-| [游戏策划案（GDD）](./docs/DESIGN.md) | 核心循环、经济资源、九宫格战斗与系统边界 |
-| [全栈技术架构](./docs/ARCHITECTURE.md) | Monorepo 划分、3D 渲染管线、数据库与实时 PK 状态机 |
-| [UI 与画风升级规范](./docs/ART_DIRECTION.md) | 清透二次元设计系统 tokens、组件纪律与渲染规范 |
-| [开发路线图](./docs/ROADMAP.md) | Phase 0 至 Phase 6.5 里程碑状态追踪 |
-| [长期记忆与决策日志](./docs/MEMORY.md) | 关键工程决策与已验证环境事实日志 |
-| [工程规范与合规准则](./docs/RULES.md) | 代码质量、权威性红线、Git 纪律与开源边界 |
+| [游戏策划案（GDD）](./docs/DESIGN.md) | 核心循环、经济资源、战斗与系统边界 |
+| [全栈技术架构](./docs/ARCHITECTURE.md) | Monorepo 划分（含 `apps/admin`）、3D 渲染管线、双栈数据库与实时 PK |
+| [UI 与画风升级规范](./docs/ART_DIRECTION.md) | 象牙宣纸 × 琉璃星穹双轨 UI 令牌、组件纪律与渲染规范 |
+| [开发路线图](./docs/ROADMAP.md) | 全阶段里程碑总览、当前美术升级与后续玩法修复排期 |
+| [长期记忆索引](./docs/MEMORY.md) & [架构决策日志（ADR）](./docs/memory/DECISIONS.md) | 已验证环境事实、当前生效架构结论与重大技术裁决 |
+| [工程规范与合规准则](./docs/RULES.md) | 代码质量、权威性红线、PG16/SQLite 双栈迁移与开源边界 |
 | [多 Agent 协作契约](./docs/AGENTS.md) | DSH + AGY + Gemini 协同分工与独立审计门禁 |
 | [Gemini 审计工作指南](./docs/GEMINI.md) | 独立任务审计核查清单 |
 | [Skills 与双端规范矩阵](./docs/SKILLS.md) | Web 3D、Android 横屏适配、手势与性能基准 |
-| [Phase 6.5 收口交接单](./docs/PHASE6_5_KICKOFF_HANDOFF.md) | 正式发版终验、Docker 复测与品质精修清单 |
-| [美术与音频文档中心](./docs/art/README.md) | 含 [美术圣经](./docs/art/art-bible.md)、[声音圣经](./docs/art/sound-bible.md)、[进度报告](./docs/art/STATUS_REPORT.md)、[整改交接](./docs/art/ART_REMEDIATION_HANDOFF.md) 与 [独立审计报告](./docs/art/audits/AUDIT_2026-12-18_美术音频资产独立审计.md) |
-| [SFX 程序化合成文档](./docs/audio/sfx_v2_README.md) | `sfx_v2` 38 条事件音效的声学设计、合成与复验说明 |
+| [美术与音频文档中心](./docs/art/README.md) | 含 [统一原模翻新升级方案](./docs/art/UNIFIED_ART_UPGRADE_PLAN.md)、[美术圣经](./docs/art/art-bible.md)、[声音圣经](./docs/art/sound-bible.md) 与 [精细化半自动规范](./docs/art/ART_SEMI_AUTO_REFINEMENT_SPEC.md) |
+| [全量玩法对照审计总报告](./docs/FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md) | 81 章全量差异审查与「先美术底座升级、后核心玩法修复」首要任务排期 |
+| [SFX 音效管线文档](./docs/audio/sfx_v2_README.md) | `sfx_v2` 音效库（已扩充至 126 条）声学设计与复验说明 |
+| [历史归档目录](./docs/archive/) | 已完结的 Phase 8.5 / 9 / 9.5 / 9.6 / 9.7 / 10 方案与早期审计只读存档 |
 
 ---
 
@@ -152,11 +153,11 @@ pnpm --filter @js/client build-storybook
 | 变量 | 说明 | 默认值 |
 | --- | --- | --- |
 | `JWT_SECRET` | JWT 与存档签名密钥（**生产必填**且长度 ≥ 16） | 非生产环境含开发兜底值 |
-| `DB_DIALECT` | 数据库方言 `sqlite` \| `postgres` | `sqlite` |
+| `DB_DIALECT` | 数据库方言 `sqlite` \| `postgres`（主开发与联机环境标准化推荐 `postgres`） | `sqlite` |
 | `DATABASE_URL` | 数据库连接串 | `file:<apps/server>/data/jiangshen.db` |
 | `REDIS_URL` | 可选 Redis 地址（仅探活/健康检查与优雅关闭） | 未配置 |
-| `ENABLE_GM` | GM 调试台开关，仅严格等于 `'true'` 时启用（**生产请保持 `false`**） | `false` |
-| `PAYMENT_CHANNELS_ENABLED` | P9.7 真实法币支付通道，仅 `'true'`/`'1'` 开启；关闭时活动预览与免费/元宝/CDK 参与仍可用 | `false` |
+| `ENABLE_GM` | 旧版 GM 接口兼容开关（生产已由独立 `apps/admin` + `requireAdminAccess` 承接，**生产请保持 `false`**） | `false` |
+| `PAYMENT_CHANNELS_ENABLED` | 真实法币支付通道开关（`fail-closed`），仅 `'true'`/`'1'` 开启；关闭时玩家商城与活动预览、免费/元宝/CDK 参与仍可用 | `false` |
 | `ALLOW_GM_MOCK_RECHARGE` | 允许后台 GM 模拟入账；生产环境仅显式 `'true'` 才开放 | `false` |
 | `PAYMENT_CALLBACK_SECRET` | 受信支付渠道履约回调密钥（请求头 `X-Payment-Callback-Secret`）；未配置时回调接口关闭 | 未配置 |
 | `ADMIN_CONSOLE_KEY` | VIP/后台与 P9.7 事件窗口管理密钥；未配置时受保护的管理接口禁用 | 未配置 |

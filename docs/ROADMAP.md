@@ -6,17 +6,25 @@
 
 ## 当前总览
 
-> **状态更新（2026-12-25）**：Phase 0–9.7 已完成；Phase 10（TS 单体路线收口，见 [`P10-TS-CONSOLIDATION-AND-OPS-PLAN.md`](./P10-TS-CONSOLIDATION-AND-OPS-PLAN.md)）已完成 WP23–WP26、WP30 代码落地与全链路验收；**现代化手游 UI 双线重构（分支 `feat/ui-redesign-dual-track`，见 [`HANDOFF-20261225-UI-REDESIGN-DUAL-TRACK.md`](./memory/handoffs/HANDOFF-20261225-UI-REDESIGN-DUAL-TRACK.md) 与本轮收口交接单）已完成 Track A（玩家端 A1/A2/A3 + 视觉精修）与 Track B（独立 `apps/admin` LiveOps Studio），并通过全仓类型检查、客户端 57/57（319/319）单测、服务端并发 500 修复与 MuMu 12 五轮真机回归验收**，待项目负责人拍板合入 `main` 与后续美术素材补全。
+> **状态更新（2026-12-26）**：
+> - **已完成并合入 `main`**：Phase 0–9.7（含 `7c641df` P9.7 全量限时/商业化活动与 126 条 `sfx_v2` 音频）、Phase 10 核心（`c67a6b4` WP23–WP26/WP30 + PostgreSQL 16 双栈迁移）、现代化手游 UI 双线重构（`8fca234` 合并 `feat/ui-redesign-dual-track`：象牙宣纸玩家端 `WanbaoMallPanel` / `FestivalHubPanel` + 独立 `apps/admin` LiveOps Studio，并在 `4997204` 退役旧单页后台 `vip-console.html`、归档 `archive/player-mall-prototype/`）。
+> - **当前首要任务（Phase 11-A · 美术资源底座升级重构，进行中）**：以 [`art/UNIFIED_ART_UPGRADE_PLAN.md`](./art/UNIFIED_ART_UPGRADE_PLAN.md)（v1.9.0）为基线，推进全量原版 3D/2D/灵兽/战斗特效极致原模翻新（已完成 395 武将 + 10 主角形态 + 66 灵兽大招 + 551 全库战斗特效），待补齐非 `battle` 组场景特效、`batch_06` 96 套热更新 GLB、28 张 UI 双轨重绘资产并同步接入客户端验收。
+> - **下一阶段排期（Phase 11-B · 全量玩法对照修复与发版收口）**：待美术底座升级完成后，按 [`FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`](./FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md) 首要任务排期分波修复 81 章核心玩法差异（S0 战斗坐标与发奖底座 → 养成闭环 → 音频/场景 → 商城缺口）并完成 P10 WP29 性能精修、大组件拆分与 `v1.0.0-ts` 发版。
 
 - [x] **Phase 0：前期规划、混合开发契约与 Skills 体系**（已完成 — 2026-12-15）
-- [x] **Phase 1：Monorepo 脚手架 & 原版 APK/资产/数据表提取**（已完成 — 2026-12-16，提交 `0763800`，Gemini 审计通过）
-- [x] **Phase 2：共享确定性九宫格战斗引擎 & 权威服务端核心**（已完成 — 2026-12-16，提交 `255a6d0` / `cf30819`，Gemini 审计通过）
-- [x] **Phase 3：3D 浮空岛主城场景 & HUD 交互闭环**（已完成 — 2026-12-16，提交 `9ef868a`，Gemini 审计通过）
-- [x] **Phase 3.5：整套 UI 与画风全面升级（原神 / 璃月式清透二次元画风重构）**（已完成 — 2026-12-16，提交 `7acdec9`，全量门禁与双端实机视觉巡检通过）
-- [x] **Phase 4：九宫格布阵面板 & 3D 怒气回合制战斗 & 第一章征战**（已完成 — 2026-12-17，Gemini 独立审计通过并完成 P2 修复，已推送 `3fb2e90`）
-- [x] **Phase 5：完整养成系统（武将招募/装备/星灵/护符/科技树/秘宝）与渐进 3D 二次元角色升级**（已完成 — 2026-12-17，Gemini 独立审计通过并修复 3 项 P1 / 2 项 P2 缺陷，已提交 `87fce44`，20 文件 167 测试全绿）
-- [x] **Phase 6：视听打磨、Android APK 封装（Capacitor）与一键启动交付**（已完成 — 2026-12-17，Gemini 独立审计通过并修复 2 项 P1 / 3 项 P2 缺陷，已提交 `8233a13`，24 文件 212 测试全绿）
-- [ ] **Phase 6.5：正式发版终验与品质精修（全量 395 美术/音频落地、MuMu Release APK 实机终验、Docker 镜像重建复测与性能/架构打磨）**（启动交接单 [`PHASE6_5_KICKOFF_HANDOFF.md`](./PHASE6_5_KICKOFF_HANDOFF.md)，美术整改追踪 [`art/STATUS_REPORT.md`](./art/STATUS_REPORT.md)）
+- [x] **Phase 1：Monorepo 脚手架 & 原版 APK/资产/数据表提取**（已完成 — 2026-12-16，提交 `0763800`）
+- [x] **Phase 2：共享确定性九宫格战斗引擎 & 权威服务端核心**（已完成 — 2026-12-16，提交 `255a6d0` / `cf30819`）
+- [x] **Phase 3：3D 浮空岛主城场景 & HUD 交互闭环**（已完成 — 2026-12-16，提交 `9ef868a`）
+- [x] **Phase 3.5：整套 UI 与画风全面升级**（已完成 — 2026-12-16，提交 `7acdec9`）
+- [x] **Phase 4：九宫格布阵面板 & 3D 怒气回合制战斗 & 第一章征战**（已完成 — 2026-12-17，提交 `3fb2e90`）
+- [x] **Phase 5：完整养成系统与渐进 3D 角色升级**（已完成 — 2026-12-17，提交 `87fce44`）
+- [x] **Phase 6：视听打磨、Android APK 封装（Capacitor 7）与一键启动交付**（已完成 — 2026-12-17，提交 `8233a13`）
+- [x] **Phase 7 / 7.5：原版全量数据表、PVE 副本、神器宝石、主线剧情与图标地图补齐**（已完成并合并）
+- [x] **Phase 8 / 8.5：全局 UI 重构与 259 枚道具/装备图标升级**（已完成 — `art/p8_5_icons` 259/259 全绿）
+- [x] **Phase 9 / 9.5 / 9.6 / 9.7：UI 整改、原版全量玩法对齐、双轨解锁引导与限时/商业化活动及 126 条音效**（已完成并合入 `main`：`ab9db2a` / `7c641df`）
+- [x] **Phase 10（WP23–WP26 / WP30）& UI 双线重构**：独立 `apps/admin` 运营后台、一体化「万宝天阁」玩家商城、PostgreSQL 16 双栈迁移与旧后台退役（已完成并合入 `main`：`c67a6b4` / `8fca234` / `4997204`）
+- [ ] **Phase 11-A（当前首要任务）：美术资源底座升级重构**（进行中 — 详见 [`art/UNIFIED_ART_UPGRADE_PLAN.md`](./art/UNIFIED_ART_UPGRADE_PLAN.md) 与 28 张 UI 双轨资产同步）
+- [ ] **Phase 11-B（待美术底座完成后启动）：全量玩法对照修复（81 章 Diff 报告）+ WP29 性能精修/大组件拆分/发版 `v1.0.0-ts`**（详见 [`FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`](./FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md)）
 
 ---
 

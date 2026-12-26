@@ -9,13 +9,13 @@
 | 层级 | 选型 | 选型理由 |
 | --- | --- | --- |
 | **包管理与 Monorepo** | `pnpm` Workspace + `Turborepo` | 安装极快、磁盘占用低、前后端与共享包类型零延迟联动 |
-| **前端构建与框架** | Vite 6 + React 19 + TypeScript 5.8 | 毫秒级热更新、生态成熟、对 Antigravity/AI 编码最友好 |
+| **前端构建与框架** | Vite 6 + React 19 + TypeScript 5.9 | 毫秒级热更新、生态成熟、对 Antigravity/AI 编码最友好；玩家端 `apps/client` 与独立运营后台 `apps/admin` 物理隔离 |
 | **3D 渲染与特效** | Three.js + `@react-three/fiber` (R3F) + `@react-three/drei` + `three.quarks` + 自定义 AAA Shader | 原生支持 3D 骨骼模型与关节动画；结合开源 `Alchemist0823/three.quarks` 粒子批处理引擎与自定义 NaN-safe 风格化着色器实现全武将专属 3D 技能特效、锁敌提示与 Buff/Debuff 状态可视化 |
 | **游戏音频引擎** | [`goldfire/howler.js`](https://github.com/goldfire/howler.js) (`howler` + `@types/howler`) | 业界成熟 Web Audio + HTML5 Audio 双引擎音频库；BGM 启用 `html5: true` 适配 Capacitor Android WebView 流式稳定循环与淡入淡出，战斗 SFX 走对象池多轨并发与 `rate()` 音高变化 |
 | **UI 与动效** | Tailwind CSS 4 + Zustand + Framer Motion | 原神/璃月式清透二次元悬浮 HUD 与全屏角色舞台（规范见 `ART_DIRECTION.md`）、状态管理极简、飘字与切换动效丝滑 |
 | **后端运行时与联机框架** | Node.js (22+/26) + Fastify 5 + `@fastify/websocket` | 与前端同语言、高性能；REST 与实时 PK 房间统一走 Fastify WS + Zod 轻量 `PvpRoomManager`，避免引入双协议维护成本 |
 | **数据校验与协议** | Zod（Schema 驱动前后端共享类型） | 请求/响应/配置表全链路运行期校验，彻底消灭前后端字段对不上 |
-| **数据库与 ORM** | Drizzle ORM（默认 `@libsql/client` 本地 SQLite，Node 26 冒烟失败则回退 `node:sqlite` / 联机可切 PostgreSQL + Redis） | 本地开发单文件零配置存档；通过 Repository 层与 `DB_DIALECT` 环境变量无缝切换 PostgreSQL + Redis |
+| **数据库与 ORM** | Drizzle ORM（PostgreSQL 16 + Redis 7 主开发/联机标准栈 + `@libsql/client` SQLite 双栈同步） | 双端维护 `drizzle/` 与 `drizzle-pg/` 迁移（155+ 业务表），兼顾本地单机零配置与联机高并发 |
 | **资源提取与压缩管线** | Python 3.13 (`UnityPy` + `Pillow`) + [AssetRipper](https://github.com/assetripper/assetripper) + [`@gltf-transform/cli`](https://github.com/donmccurdy/glTF-Transform) | 自动从原版 `.unity3d` 直出 `.glb`、贴图、音频与配置表，并用 Meshopt/WebP/KTX2 极致压缩 |
 | **测试框架** | Vitest（TS 单测/集成测试）+ Playwright（可选 E2E） | 极速验证确定性战斗引擎与服务端 API |
 
@@ -40,11 +40,12 @@ E:\google\workspace\js\js-next\
 │   │       │   └── battle/       # 3D 九宫格战场、武将模型动画、技能特效、伤害飘字
 │   │       ├── ui/
 │   │       │   ├── hud/          # 顶部资源栏、底部导航栏、左右活动入口、即将开放卡片
-│   │       │   └── panels/       # 布阵、征战地图、武将、装备、星灵、建造、背包、GM台
+│   │       │   └── panels/       # 布阵、征战地图、武将、装备、星灵、万宝天阁(mall-v2)、盛典中心(events-v2)、国战与养成面板
 │   │       ├── stores/           # Zustand 状态管理（playerStore / battleStore / uiStore）
 │   │       ├── net/              # HTTP Client + WebSocket 客户端封装
 │   │       └── assets/           # 静态配置加载与模型/贴图缓存管理器（含占位回退）
-│   └── server/                   # @js/server — 权威游戏服务端
+│   ├── admin/                    # @js/admin — 独立运营后台 LiveOps Studio（端口 5174，线上由 /admin 托管）
+│   └── server/                   # @js/server — 权威游戏服务端（Fastify 5 + Drizzle PG16/SQLite 双栈）
 │       ├── data/                 # [Git 忽略] SQLite 数据库文件 jiangshen.db
 │       └── src/
 │           ├── db/               # Drizzle Schema、迁移脚本、Seed 初始化
@@ -104,7 +105,7 @@ Client (3D 战场)                         Server (权威引擎)
 
 ### 3.2 现代 3D 引擎升级与极致性能优化（核心工程标准）
 原版 20 年前的引擎与资源结构存在大量冗余 DrawCall、低效同步加载与锯齿感。重制版客户端必须执行以下现代渲染与性能优化方案：
-- **现代渲染管线（WebGL2 稳定基线 + 三渲二风格化 + WebGPU 演进预留）**：基于 Three.js，Phase 3–4 以 **WebGL2 为默认稳定渲染基线**（确保 MuMu Android 12 WebView 与 `wawa-vfx` 零黑屏兼容），封装渲染器工厂为后续渐进开启 WebGPU/TSL 留口；遵循 `ART_DIRECTION.md` 实施 **原神 / 璃月式清透二次元三渲二（Cel-Shading / NPR）风格化渲染**（阶梯色阶渐变 Ramp + 柔和蓝紫环境暗部 + 暖金轮廓边光 + 昼景蓝天暖霞云海 + ACES Filmic 色调映射 + 克制选择性 Bloom）。
+- **现代渲染管线（WebGL2 稳定基线 + 三渲二风格化 + WebGPU 演进预留）**：基于 Three.js，以 **WebGL2 为默认稳定渲染基线**（确保 MuMu Android 12 WebView 110 与 `three.quarks` / `OriginalFxProPlayer` / `UnityVfxRuntime` 零黑屏兼容），封装渲染器工厂为后续渐进开启 WebGPU/TSL 留口；遵循 `ART_DIRECTION.md` 与 `art/UNIFIED_ART_UPGRADE_PLAN.md` 实施清透二次元三渲二（Cel-Shading / NPR）风格化渲染与原版特效曲线回放。
 - **渲染线程与 React UI 严格隔离**：
   - 3D 场景中的高频动画（相机阻尼、模型呼吸、技能抛物线、飘字位移）全部在 `useFrame` 内部通过 `ref` 直接驱动，**严禁在每帧触发 React `setState`**，杜绝 UI 掉帧与 GC 卡顿；
   - 飘字、粒子、弹道使用**预分配对象池**与 `InstancedMesh` 合批渲染，单场景 DrawCall 严格控制在 **50~80 以内**。
@@ -113,7 +114,9 @@ Client (3D 战场)                         Server (权威引擎)
   - 场景分级懒加载：先渲染浮空岛主地形与天空盒（首屏 < 2s），建筑与角色按需异步挂载；切换场景时主动 `dispose` 未复用纹理与几何体，防止移动端 WebView 内存泄漏。
 - **优雅降级与双轨演进（Fallback）**：严格执行决策 D8 与 D9——角色展示与战场优先落地统一画风的高清二次元立绘（含 2.5D 呼吸/视差微动与 3D 阵营光影舞台），后续按批次平滑替换为带绑定骨骼的三渲二 3D 二次元 `.glb` 模型，资产缺失时自动回退且零白屏。
 
-### 3.3 数据库核心表结构（SQLite + Drizzle）
+### 3.3 数据库核心表结构（Drizzle ORM · PG16 + SQLite 双栈）
+
+> 注：下表仅列出核心基础表；当前已扩展至 155+ 张业务表（覆盖 WP7–WP15、P9.6 引导、P9.7 限时活动、P10 玩家商城与运营审计日志），完整 Schema 见 `apps/server/src/db/schema*.ts` 与双端迁移 `drizzle/`、`drizzle-pg/`。
 
 | 表名 | 核心字段 | 说明 |
 | --- | --- | --- |
@@ -164,5 +167,5 @@ Client (3D 战场)                         Server (权威引擎)
 | **跨引擎移植参考** | [Diphome/UnityRift](https://github.com/Diphome/UnityRift) | 参考其 Unity 场景层级与资源跨引擎映射管线 |
 | **Mono 反编译** | [icsharpcode/ILSpy](https://github.com/icsharpcode/ILSpy) + [reversing-unity-il2cpp](https://github.com/trilwu/secskills/blob/main/secskills-core/skills/reversing-unity-il2cpp/SKILL.md) | 配合本机 REA 反编译 `Assembly-CSharp.dll`，核对战斗公式与 `db_template` 读表结构 |
 | **GLB 压缩优化** | [donmccurdy/glTF-Transform](https://github.com/donmccurdy/glTF-Transform) | 批量执行 Meshopt/Draco 几何压缩与 WebP/KTX2 贴图压缩，降低显存与加载耗时 |
-| **3D 大招特效** | [wass08/wawa-vfx](https://github.com/wass08/wawa-vfx) | GPU 实例化粒子与弹道拖尾组件，直接用于重构武将无双大招与受击特效 |
+| **3D 粒子与特效** | [Alchemist0823/three.quarks](https://github.com/Alchemist0823/three.quarks) + 自研 `UnityVfxRuntime` | GPU 粒子批处理与原版 `unity_meta.json` 粒子/拖尾/显隐曲线回放（已取代早期 `wawa-vfx` 预研选型） |
 | **实时 PK 房间架构参考** | [colyseus/colyseus](https://github.com/colyseus/colyseus)（示例：[react-racing-game](https://github.com/colyseus/react-racing-game)、[r3f-lobby-car-prototype](https://github.com/endel/r3f-lobby-car-prototype)） | 仅作房间匹配、盲选倒计时与断线重连状态机设计参考（本项目统一使用 Fastify WS + Zod 自研轻量 `PvpRoomManager`，不引入双协议依赖） |

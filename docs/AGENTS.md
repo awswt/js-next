@@ -61,6 +61,7 @@ DSH（主力开发 & 任务编排者，DeepSeek Harness）
 - **规划文档与原始资产目录**：`E:\google\workspace\js`（本地工作区文档副本与 `raw_assets/` 隔离区；自 2026-12-19 仓库开源后，全部非逆向资产文档同步收录至 `js-next/docs/` 提交维护）
 - **Git 代码仓库目录**：`E:\google\workspace\js\js-next`（远程：`https://github.com/awswt/js-next`，Public 开源仓库；所有源码、脚手架、文档 `docs/`、测试与 Git 提交均在此目录执行）
 - **前端开发服务**：`http://localhost:5173`
+- **独立运营后台（LiveOps Studio）**：`http://localhost:5174`（生产构建后由服务端 `/admin` 托管）
 - **后端权威服务 & WS**：`http://localhost:3001`
 - **Android 调试目标（MuMu 实例 `测试`）**：`127.0.0.1:16448`（只读拉取原始资产，仅允许安装自研新 APK，严禁修改/删除原版包与数据）
 
@@ -72,12 +73,12 @@ DSH（主力开发 & 任务编排者，DeepSeek Harness）
 
 ### 5.1 必用 MCP 与本地工具（严禁绕过手写土脚本）
 - **REA MCP（逆向/反编译首选）**：本机已安装 REA MCP。凡涉及分析原版 `.NET` / Unity Mono DLL（`Assembly-CSharp.dll`、`dbdata.dll`、`DBTSerializer1~3.dll`、`pbdata.dll`）或原生 `.so`（`libsecsdk.so`），**必须**先调用 `mcp__rea__bundles(action="activate", bundles=["dotnet-unity"])`，并**直接调用激活后的 REA 反编译/元数据/函数分析工具**；**严禁**激活后闲置不管、转头手写大量临时 Python 脚本徒手解析 IL 字节码或 Metadata。
-- **Context7 MCP（框架文档首选）**：查询 Three.js、R3F、Drei、`wawa-vfx`、Fastify 5、Drizzle ORM、Tailwind CSS 4、Capacitor 7 最新 API 时，优先调用本机 Context7 MCP 查准版本写法，避免盲猜过时 API。
+- **Context7 MCP（框架文档首选）**：查询 Three.js、R3F、Drei、`three.quarks`、Fastify 5、Drizzle ORM、Tailwind CSS 4、Capacitor 7 最新 API 时，优先调用本机 Context7 MCP 查准版本写法，避免盲猜过时 API。
 - **资产与压缩工具链**：`Python 3.13`（`E:\google\workspace\js\.venv` + `UnityPy` + `Pillow` + `pydantic`）、`AssetRipper`（Unity 资源直出 `.glb`）、`@gltf-transform/cli`（Meshopt/WebP 批量压缩）、MuMu `adb.exe`（仅只读拉取与安装自研 APK）。
 
 ### 5.2 本机已装 Skills 强制调用规范
 - **DSH 推荐预设**：日常开发统一使用 **`game-studio`（游戏工作室 · 总控）** 预设（已全量挂载 `C:\Users\Administrator\.dsh\game-studio-skills\{core,design,build,ship,art}` 共 37 个工作室流程技能 + `C:\Users\Administrator\.dsh\skills\` 共 25 个 Three.js / WebGPU / 3D 资产技能）。若切到纯 `game-build` 预设，亦已挂载 `core`、`build` 与 `~/.dsh/skills/`。
-- **按阶段显式加载技能**：进入 Phase 3/4/6 涉及 3D 浮空岛主城、自定义 GLSL/TSL Shader、`wawa-vfx` 粒子大招、GLB 资产加载或性能优化前，**必须先通过 `skill` 工具加载对应的 `threejs-*`、`webgpu-*`、`3dassets` 技能**再编码，严禁凭记忆裸写。
+- **按专项显式加载技能**：涉及 3D 浮空岛主城、自定义 GLSL/TSL Shader、`three.quarks` / `UnityVfxRuntime` 粒子大招、GLB 资产加载或性能优化前，**必须先通过 `skill` 工具加载对应的 `threejs-*`、`webgpu-*`、`3dassets` 技能**再编码，严禁凭记忆裸写。
 
 ### 5.3 子代理与并行委派规范
 - 遇到可拆分的专项任务（如资产批量转换、GLB 压缩、3D 场景组件、复杂新国潮 UI 面板、Android Capacitor 壳工程、大批量边界单测），DSH 应主动使用 `game-studio` 内置委派工具（`code` / `design` / `qa` / `scene`）或通过原生 **`subagent` 工具委派 AGY 子智能体** 并行推进，避免单会话连续跑数百步触发频繁上下文压缩。

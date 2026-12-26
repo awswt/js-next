@@ -33,8 +33,9 @@
 1. **读状态**：审阅 `ROADMAP.md` 与 `git_inspect`（status / diff_stat / log），确认本次变更范围是否匹配任务目标。
 2. **跑门禁**：并发执行 `pnpm typecheck`、`pnpm test`、`pnpm build`（或对应模块的验证脚本）。
 3. **查红线**：
-   - 检查 `packages/shared` 是否保持前后端单一数据源；
-   - 检查服务端是否具备完整 Zod 校验与 SQLite 事务保护；
+   - 检查 `packages/shared` 是否保持前后端及 `apps/admin` 单一数据源；
+   - 检查服务端是否具备完整 Zod 校验、PostgreSQL 16 + SQLite 双端迁移一致与串行事务保护；
+   - 检查是否通过 WebView 110 CSS 兼容门禁（`webview-css-compat.test.ts`）与 UI 现代化门禁（零 `<table>` / 零工程黑话）；
    - 检查是否遵循 `SKILLS.md` 中的 Android 适配与 3D 性能规范；
-   - 检查 `.gitignore` 是否严密隔离了 `raw_assets/` 与数据库文件。
+   - 检查 `.gitignore` 是否严密隔离了 `raw_assets/`、`LOCAL_NOTES.md` 与数据库文件。
 4. **出审计报告**：向用户输出简洁明了的审计结论（**通过项 / 发现的问题与修复情况 / 当前可玩度 / 下一步指令**）。

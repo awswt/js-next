@@ -7,7 +7,7 @@
 ## 1. 本机已就绪的 MCP 与 Skills（可直接调用）
 
 ### 1.1 已有核心 MCP 与 DSH 预设包（已就绪）
-- **REA（`rea-tool-gateway` / `dsh-rea-mcp-lite`）**：负责 Phase 1 原版 APK（`com.gmarksoft.JiangShen`）逆向探测与 `libsecsdk.so` 分析。
+- **REA（`rea-tool-gateway` / `dsh-rea-mcp-lite`）**：负责原版 APK（`com.gmarksoft.JiangShen`）Managed DLL 逆向校验与 `libsecsdk.so` 分析。
 - **Context7 MCP（DSH 内置）**：实时拉取最新版 Three.js、React Three Fiber、Fastify 5、Drizzle ORM、Capacitor 7 文档，防止 API 幻觉。
 - **`dsh-game-studio-presets`（已按本项目定制并挂载至 DSH）**：克隆于 `E:\DSH\workspace\dsh-game-studio-presets`（fork 自 `awswt/dsh-game-studio-presets`），37 个游戏工作室技能已部署至 `~/.dsh/game-studio-skills/`，11 套预设已针对 Three.js/WebGPU + Fastify + Capacitor 与 DSH+AGY/Gemini 审计流程完成定制，并自动挂载 `~/.dsh/skills` 中的 25 个 3D 技能。
 
@@ -47,7 +47,7 @@
 - **核心目标**：完美适配手机刘海屏/挖孔屏（`env(safe-area-inset-*)`）与 `16:9` ~ `21:9` 宽屏。
 - **设计红线**：
   - 顶部资源栏、底部导航栏、左右快捷入口必须锚定在安全区内，背景云海/3D 画布全屏铺满；
-  - 关键可点击按钮（如「征战」「布阵」「建筑升级」）触控热区不小于 `48×48 dp`（Web 侧等效 `48×48 px`）；
+  - 常规可点击按钮触控热区不小于 `44×44 px`（主行动 CTA 如「征战」「十连」「建筑升级」不小于 `52px` 高度）；
   - 禁止依赖桌面端 `hover` 才显示信息，所有关键提示均支持**点击/长按弹出**。
 
 ### 2.2 `android-touch-gesture-design`（移动端手势与九宫格拖拽交互）
@@ -84,7 +84,7 @@
     2. **单机本地模式（进阶）**：通过 Capacitor SQLite 插件或内置轻量服务实现离线单机存档。
 
 ### 3.2 `android-adb-mumu-workflow`（MuMu 模拟器 & ADB 自动化联调）
-- **本机锚点**：`E:\Program Files\Netease\MuMu\nx_device\12.0\shell\adb.exe`，目标设备 `127.0.0.1:16448`。
+- **本机锚点**：`E:\Program Files\Netease\MuMu\nx_main\adb.exe`（或 `nx_device\12.0\shell\adb.exe`），目标设备 `127.0.0.1:16448`。
 - **标准操作**：
   - 一键安装测试包：`adb -s 127.0.0.1:16448 install -r app-debug.apk`
   - 实时过滤报错日志：`adb -s 127.0.0.1:16448 logcat -s Chromium WebView Capacitor`

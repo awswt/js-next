@@ -8,14 +8,14 @@
 
 1. **严格限定个人学习与纪念用途**：本项目仅用于个人技术研究、经典游戏机制复刻与怀旧体验，**禁止**任何形式的商业化发行、收费充值系统接入、公网私服运营或对外分发原版受版权保护的美术/音频资源包。
 2. **原始资产隔离与开源边界**：从原版 APK 提取的原始文件统一存放于 `raw_assets/`，解析产生的中间数据存放在 `data/tables/extracted/`；两者均严格纳入 `.gitignore`，绝不入库或对外分发。Git 开源仓库仅托管自主编写的源代码、脱敏示例配置、工程文档（`docs/`）以及经 Git LFS 托管的自制/AI 重绘衍生游戏资产。
-3. **无充值逻辑**：原版中的「充值活动」「VIP 付费解锁」在复刻版中统一改造为**纯游戏内免费成就/进度解锁**（保留 UI 怀旧感，移除所有支付 SDK 与氪金门槛）。
+3. **支付通道默认关闭（Fail-Closed）**：玩家商城与运营活动（VIP 成长、特权卡、礼包、砸金蛋）全部走服务端权威校验，真实法币支付通道默认 `PAYMENT_CHANNELS_ENABLED=false`（法币下单强制返回 `403`），所有核心玩法与奖励均支持游戏内免费元宝、签到或 CDK 体验。
 
 ---
 
 ## 2. 架构与核心设计红线
 
 1. **前后端统一语言（TypeScript Strict）**：
-   - `apps/client`、`apps/server`、`packages/shared` 全部启用 `"strict": true`、`noUncheckedIndexedAccess: true`，禁止滥用 `any`（必要时须用 `unknown` + Zod 校验）。
+   - `apps/client`、`apps/server`、`apps/admin`、`packages/shared` 全部启用 `"strict": true`、`noUncheckedIndexedAccess: true`，禁止滥用 `any`（必要时须用 `unknown` + Zod 校验）。
 2. **单一数据源（Single Source of Truth）**：
    - 所有协议 DTO、枚举（阵营、兵种、技能类型、建筑类型、品质）、数值常量与战斗公式必须定义在 `packages/shared`，严禁在前端和后端各写一份重复逻辑。
 3. **服务端权威（Server-Authoritative）**：
@@ -23,8 +23,8 @@
    - 战斗采用**确定性伪随机数（Seeded PRNG）**在服务端演算生成 `BattleReport`，客户端负责 3D 演绎回放，彻底杜绝状态不同步。
 4. **数据驱动（Data-Driven）**：
    - 武将、技能、关卡、建筑、星灵、装备数据全部来自 `data/tables/*.json`（由原版 `db_template` 解析或标准化生成），**严禁把具体武将数值硬编码在业务代码里**。
-5. **零运维本地存档**：
-   - 服务端默认使用 SQLite（WAL 模式）+ Drizzle ORM，数据文件存放在 `apps/server/data/jiangshen.db`，支持一键导出/导入 JSON 存档备份，防止开发期重置丢失进度。
+5. **PG16 + SQLite 双栈同步与存档保护**：
+   - 服务端使用 Drizzle ORM 同时维护 `drizzle-pg/`（PostgreSQL 16 主开发与联机标准栈）与 `drizzle/`（本地单机零配置 SQLite WAL 模式）；任何表结构变更必须同步提交双端迁移与测试，支持 HMAC-SHA256 签名的 JSON 存档导出/导入。
 
 ---
 

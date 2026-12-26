@@ -1,0 +1,498 @@
+# 《将神》全量玩法与资产差异性审查总报告（81 项原子单玩法独立分章 · 零混装零重复版）
+
+- **审查日期**：2026-12-25 ~ 2026-12-26
+- **审查分支**：`audit/full-gameplay-parity-20261225`（严格只读审查，**0 行生产代码修改**）
+- **拆分原则**：**严格禁止把不同玩法拼在同一章**。1 种独立玩法 / 1 个独立子系统 = 1 个独立编号章节（共 **81 章**），跨系统根因仅归口至唯一主责章节（**0 重复项**），后续修复可直接按编号精准派单。
+- **当前差异汇总**：共 **109 条**（已有代码实证 Bug **69 个**：`47 S0 + 12 S1 + 10 S2`；原版 0% 未落地玩法/机制 **40 个 M0**）
+- **全仓覆盖账本**：
+  - 客户端 UI 面板（`apps/client/src/ui/panels/**/*.tsx`）：**83 / 83（100%）**
+  - 服务端路由 / 服务：`routes/*.ts` **36 / 36（100%）**、`services/*.ts` **49 / 49（100%）**
+  - 原版 APK 配置表（`raw_assets/_table_names.json`）：**574 / 574 张原版表（100%）**
+  - 原版 APK Managed DLL 反编译（本机 `zword.exe` CIL 反编译 + .NET Metadata 反射）：`Assembly-CSharp.dll` **760 / 760 类（100%）** + 7 个核心方法 CIL 伪代码实测反编译；`pbdata.dll` **2,403 协议类（100% `CtoS` RPC 通读）**；`dbdata.dll` **1,194 数据类**
+  - 核心引擎 / 3D / 音频 / 特效 / 战力组装层：**100% 直读**
+- **范围豁免（按用户确认已移除）**：
+  1. 2D 装备/物品 UI 图标、武将头像、角色立绘及 UI 性质贴图（用户独立升级 UI 美术）。
+  2. **重构后的独立玩家商城、独立 GM 运营后台及礼包/充值/VIP/商业化运营活动**：均不涉及战斗，已从缺陷清单移除，旧入口与原版对应项的替代指向详见文末 **[附录：商城 / 礼包 / 充值重构替代与入口指向指引](#附录商城--礼包--充值重构替代与入口指向指引)**。
+- **签收结论**：**不通过（NO-GO）**
+
+---
+
+## 零、下一步首要任务排期与执行路线（先升级美术资源底座，后推进全量玩法修复）
+
+> **负责人拍板顺序（2026-12-26）**：**优先完成当前正在进行的美术资源底座升级重构**，待美术底座全量验收并同步入客户端后，再以本报告 81 章差异清单为唯一派单依据，按「战斗底座 → 养成闭环 → 音频场景与高阶玩法 → 商城缺口与发版」分波推进修复。
+
+### 阶段 0（当前首要任务 · P0 前置）：美术资源底座升级重构（进行中）
+- **权威执行规范**：[`docs/art/UNIFIED_ART_UPGRADE_PLAN.md`](./art/UNIFIED_ART_UPGRADE_PLAN.md)（当前已推进至 v1.9.0，已完成 395 武将、10 主角形态、66 灵兽大招与 551 套全库战斗特效翻新）。
+- **本阶段必完清单（完成后解锁阶段 1）**：
+  1. **补齐剩余非 `battle` 组与热更新美术资产**：推进 `capital0`（35）、`campaign`（64）、`spirit`（7）、`_root`（12）、`teamfight`（5）、`nation_war`（1）、`yabiao`（1）等场景/玩法资产翻新，补齐 `batch_06_ext_hero_vfx` 96 套热更新新神将特效的 GLB 烘焙，并修复 `UNIFIED_ART_UPGRADE_PLAN.md` v1.8.0 遗留的 6 名基础名将映射（张飞/诸葛亮/黄忠/曹操/典韦/张辽）。
+  2. **完成 UI 双轨 28 张重绘资产同步**：显卡空闲后通过 `http://127.0.0.1:19528` 产出并同步 28 张象牙宣纸与 2.5D 视差图至 `apps/client/public/assets/ui/redesign/`。
+  3. **客户端底座接入与实机终验（同步消化本报告第 80–81 章核心缺陷）**：将翻新后的 3D 模型、2× 贴图、粒子与 `unity_meta.json` 曲线全面同步至 `apps/client/public/` 并对接 `OriginalFxProPlayer.ts` / `UnityVfxRuntime.ts`，在 Web 端与 MuMu 12（WebView 110）完成 0 报错、0 穿模、帧率与内存终验。
+
+### 阶段 1（Wave R1 · S0 战斗与底层底座，美术底座收官后立刻启动）
+- **01 核心战斗引擎 & 04–05 布阵/预设**：彻底统一 4×4 布阵 UI 与 3×3 战斗引擎/3D 舞台坐标，补齐 WP13/WP14A/WP8 全线 3D 战斗回放，修复 `fatalGuardOnce` 失效与双反击漏洞，统一阵容预设对 WP10 与封神榜槽位的切换。
+- **02 战斗特技系统**：按原版 `specialitys`（1,415 条 / 104 种 `effectKind`）优先补齐高频战斗特技，扭转当前 25.5% 覆盖率。
+- **03 全服发奖与 100 种资源底层**：打通 `rewards.ts`、`p7-pve-towers.ts`、`mail.ts`、`quests.ts`、`wp12-content.ts` 对原版 100 种 `treasure_types` 与装备/护符/法宝/宝石/符石实例掉落的支持，消灭静默吞奖。
+
+### 阶段 2（Wave R2 · 养成产出闭环与旧双轨清理）
+- **07–12 装备/附魔/宝石/符石/护符/法宝**：建立装备/宝石/符石/法宝材料与实例产出闭环；修复 `computeWp10Bonuses` 中护符自身与法宝 0 战力加成的 S0 缺陷；彻底下线旧版 4 槽装备、旧 Phase 5 护符路由与旧 `p7-artifact-gem` 冲突双轨；按需补齐高价值 M0（附魔挖矿、宝石/护符分解、法宝锻造/降级）。
+- **核心养成与 PVE 补强**：同步推进 Wave 2/3 审计中的武将养成（WP8/WP9）与高阶 PVE（WP11/WP12）S0 缺陷清零。
+
+### 阶段 3（Wave R3 · 音频语音、安全与存档收口）
+- **78–79 角色 VO 与原版 88 战斗 SFX**：将 `cues.ts` 接入 `resolveSkillSoundPaths` 激活已提取的 88 个原版战斗音效，补齐 `skill_sounds` 缺口并规划角色语音通道。
+- **74–77 创角体验、等级守卫、鉴权与存档**：补齐 WP8/WP9/WP10/WP11 路由的等级解锁硬锁、补齐 `/p7/*` 与 `/wp10/catalog` 鉴权中间件、扩展 `services/backup.ts` 覆盖全量 WP7~P97 新表并移除 `SoonModal.tsx` 占位。
+
+### 阶段 4（Wave R4 · 新玩家商城缺口补齐与正式发版）
+- **附录 B 新玩家商城 10 项遗漏补齐**：在 `WanbaoMallPanel` 与 `FestivalHubPanel` 中补齐首充礼包/首单礼、成长基金、RMB/活动礼包配置框架（保持 `PAYMENT_CHANNELS_ENABLED=false` fail-closed）、累充/累消宝箱、团购、SP/礼包武将、运营抽奖、VIP 等级礼包与玩家侧 CDK 入口。
+- **P10 WP29 性能精修与发版**：主城 DrawCall 压降至 `≤ 80`、拆分超大前端面板组件、清理 19 个已合入历史分支并打正式 Release Tag（`v1.0.0-ts`）。
+
+---
+
+## 一、战斗与底层基础（01 ~ 06）
+
+### 01. 核心战斗引擎
+- **S0 · 4×4 布阵 UI 与 3×3 战斗引擎/3D 舞台坐标错乱**：UI 按 4×4 有效格存 `slot` (`0..7`)，但引擎与 3D 舞台按 3×3 (`Math.floor(slot/3)`) 判定前后排，导致前排肉盾变后排、排/列技能全打错目标。
+  - 证据：`FormationGrid.tsx:76-105`, `formation-utils.ts:18-28`, `targeting.ts:12-14`, `engine.ts:163`, `battle-timeline.ts:12-31`
+- **S0 · WP13 / WP14A / WP8 全线缺失 3D 战斗回放**：国战/突袭/乱斗/天梯/积分赛/营救 6 大战斗仅弹 Toast；世界地图占城/掠夺与押镖劫镖仅文字条；WP8 将星挑战仅存 `{won, rounds}`。
+  - 证据：`Wp13*Section.tsx`, `WorldMapPanel.tsx:98-144`, `ConvoyPanel.tsx:14,124`, `Wp8ProgressionPanel.tsx:126`
+- **S1 · `fatalGuardOnce` 免死天赋 100% 失效 + 双反击漏洞**：`battle-context.ts:120` 已传 `fatalGuardOnce: true`，但 `engine.ts:854` 只查 `targetTraits?.fatalGuard` 彻底忽略；特技反击与阵型反击分属两段校验可单次触发两次反击。
+  - 证据：`Wp10EquipmentPanel.tsx:100,129`, `battle-context.ts:120`, `engine.ts:118-119, 346-356, 854, 944-962, 1058-1067`
+- **M0 · 战斗冷却机制缺失**：原版 `battle_cds` 表全仓 0% 落地。
+  - 证据：`raw_assets/_table_names.json` (`battle_cds`)
+
+### 02. 战斗特技系统
+- **S0 · 原版特技系统仅覆盖 25.5%**：104 种 `effectKind` 仅实现 28 种，1,415 条原版特技中 1,080 条无实战效果。
+  - 证据：`packages/shared/src/battle/parity-effects.ts` (396L)
+
+### 03. 发奖与 100 种资源底层体系
+- **S0 · 全服发奖与原版 100 种资源 / 629 种道具体系底层断层**：`items.json` 仅 64 条基础道具，`rewards.ts`、`p7-pve-towers.ts`、`mail.ts` 均锁死只认这 64 条，导致全服副本/爬塔/邮件根本无法掉落或补发任何装备/护符/法宝/宝石/符石实例或专属材料；原版 100 种 `treasure_types`（含 60 种打造材料、附魔石、宝石精华 `cost_type=46`、玄铁、护符工具等）0% 贯通，`quests.ts` 错转/丢弃 ~85 种，`wp12-content.ts` 静默吞掉 `unmapped`，`wp7-economy.ts` 9 个类型标 `UNSUPPORTED`。
+  - 证据：`data/tables/items.json`, `services/rewards.ts:124-129`, `services/wp11-pve.ts:106-113`, `services/p7-pve-towers.ts:74-81`, `services/mail.ts:101-105`, `services/quests.ts:180-227`, `services/wp12-content.ts:591,1247,1485`, `routes/wp7-economy.ts`
+
+### 04. 布阵与阵法系统
+- **S0 · 阵型解锁改用玩家等级投影**：偏离原版主线/科技解锁链路。
+  - 证据：`formulas/formations.ts` (`design-projection:player_level`)
+- **S1 · WP15 预设/切磋与实时 PvP 硬编码 3×3 旧槽位**：未接入 4×4 阵型模板与 `deploySlots` 上限。
+  - 证据：`wp15/PresetTab.tsx:31,84`, `wp15/DuelTab.tsx:110`, `PvpPanel.tsx:98,104`
+
+### 05. 阵容预设系统
+- **S0 · 阵容预设漏换 WP10 养成与封神榜槽位**：`activateFormationSet` 只换旧版 P5 装备/护符与 P7 法宝，无视 WP10 装备/护符/法宝/宝石/符石，且 `godListSlotId` 保存后从不校验也不生效。
+  - 证据：`services/formations.ts:340, 386-398, 538-579`
+
+### 06. 洛书（阵核拼图）
+- **M0 · 0% 落地**：`formation_core_initializations`, `formation_core_piece_infos`, `formation_core_piece_templates`, `formation_core_upgrades`, `formation_core_upgrade_resources`（5 表）在 `formations.ts` 明确写死 `LUOSHU_RESERVED_NOTE`（仅持久化预留，0 战斗加成与 UI）。
+  - 证据：`services/formations.ts:38-39`, `raw_assets/_table_names.json`
+
+---
+
+## 二、装备、护符、法宝与镶嵌养成（07 ~ 12）
+
+### 07. 装备系统
+- **S0 · WP10 6 槽装备 0 产出闭环 + 玄铁炼化缺材料 + 与旧版 4 槽装备双轨冲突**：除创号白送外全文件无任何新增装备写接口，玄铁炼化无玄铁材料纯扣铜钱；旧版 4 槽装备（`HeroStagePanel`/`EquipmentPanel`）与新版 6 槽装备（`Wp10EquipmentPanel`）双轨并存导致属性重复叠加膨胀。
+  - 证据：`services/wp10-equipment-tech.ts:341-492, 883-930`, `HeroStagePanel.tsx:75-80`, `EquipmentPanel.tsx:73`, `Wp10EquipmentPanel.tsx:34-41`
+- **M0 · 原版装备批量锻造 0% 落地**：原版 `EquipmentForgeBatchUI`（`CSEquipmentBatchForge_0x385`, `Open_0x386`, `Choose_0x387` 与 `_character_batch_forge`）全缺。
+  - 证据：原版 `Assembly-CSharp.dll` (`EquipmentForgeBatchUI`), `pbdata.dll` (`CSEquipmentBatchForge*`)
+
+### 08. 装备附魔与挖矿采灵
+- **M0 · 0% 落地**：`equipment_enchants`, `enchant_dig_awards`, `enchant_harvest_chances`, `enchant_harvest_golds`, `enchant_prices`, `enchant_times`（6 表）在 `wp10-equipment-tech.ts` 仅吐只读 catalog，0 附魔与挖矿采灵写接口/UI；原版含 `CSEquipmentEnchant_0x450` 及 `CSEnchantDigSliver/Gold/GoldMany/GoldNew/DragonProtect_0x339..0x340`。
+  - 证据：`services/wp10-equipment-tech.ts:209-215`, 原版 `pbdata.dll` (`CSEnchantDig*`, `CSEquipmentEnchant_0x450`)
+
+### 09. 宝石系统
+- **S0 · WP10 宝石 0 产出闭环 + 与旧版 `p7-artifact-gem` 冲突**：除创号白送外无任何宝石掉落/合成产出写接口（且底层缺宝石精华 `cost_type=46` 贯通）；旧版 `p7-artifact-gem` 宝石链路未下线。
+  - 证据：`services/wp10-equipment-tech.ts:1408-1520`, `routes/p7-artifact-gem.ts`
+- **M0 · 宝石分解、宝石培养与橙宝石摘除 0% 落地**：原版含 `CSGemDisassembly_0x4D2`、`CSGemTrain_0x4D4` 与 `CSRemoveOrangeGem_0x3E0`。
+  - 证据：原版 `pbdata.dll` (`CSGemDisassembly_0x4D2`, `CSGemTrain_0x4D4`, `CSRemoveOrangeGem_0x3E0`)
+
+### 10. 符石系统
+- **S0 · WP10 符石 0 产出闭环**：除创号白送外全文件无任何新增符石/符石掉落写接口。
+  - 证据：`services/wp10-equipment-tech.ts:1521-1646`
+- **M0 · 装备符石开孔、镶嵌、摘除、合成与一键升级全链缺失**：原版含 `CSEquipmentRunePlugin_0x388`, `Pullout_0x389`, `OpenSlot_0x38A`, `Fuse_0x38B`, `RapidUp_0x38C` 及 `high_stone_buy_templates`。
+  - 证据：原版 `pbdata.dll` (`CSEquipmentRune*`), `raw_assets/_table_names.json` (`high_stone_buy_templates`)
+
+### 11. 护符系统
+- **S0 · WP10 护符自身 0 战力加成 + 缺锻造工具材料闭环**：护符兑换/开槽/神铸纯扣铜钱（缺原版 `amulet_forge_tool` 材料），且 `computeWp10Bonuses` 对护符自身阶位/品质/神铸/特技 **0 战力加成**（仅计算镶嵌其上的宝石）。
+  - 证据：`services/wp10-equipment-tech.ts:159, 715-741, 1067-1144`
+- **S1 · 旧版 Phase 5 护符路由与 WP10 护符双轨并存**：旧 `/amulets/*` 仍与新版 WP10 `/amulets/*` 共存。
+  - 证据：`routes/phase5.ts:252-282`, `routes/wp10-equipment-tech.ts:194`
+- **M0 · 护符分解与护符替换 0% 落地**：原版有 `AmuletDisassemblyUI`（`CSAmuletDisassembly_0x4D3`，已反编译 `OnGoldDisassembly` `0x060001A1`）与 `CSAmuletSwap_0x4D1`。
+  - 证据：原版 `Assembly-CSharp.dll` (`AmuletDisassemblyUI`), `pbdata.dll` (`CSAmuletDisassembly_0x4D3`, `CSAmuletSwap_0x4D1`)
+
+### 12. 法宝系统
+- **S0 · WP10 法宝 100% 空气（0 战力加成）+ 0 材料获取闭环 + 与旧版 `p7-artifact-gem` 双轨冲突**：`computeWp10Bonuses` 接收 `input.artifacts` 但函数体内从未读取；升级/继承/制衡纯扣铜钱灵玉元宝，无任何法宝材料获取入口；旧版 `p7-artifact-gem` 神器/法宝路由并存。
+  - 证据：`services/wp10-equipment-tech.ts:667, 686-768, 1231-1372`, `Wp10EquipmentPanel.tsx:730-869`, `services/p7-artifact-gem.ts:315-428`
+- **M0 · 法宝锻造、进阶与降级重生 0% 落地**：`forgeLevel` 永远为 `0`，无任何锻造/进阶/降级写函数；原版含 `ArtifactForgeUI`（`CSArtifactForgeInit/Growup/WantForge_0x804..0x806`，已反编译 `growup` `0x06000280`）、进阶（`0x707/0x708`）及 `ArtifactDowngradeUI`（`CSArtifactDowngrade_0x32C`，已反编译 `0x06000272`）。
+  - 证据：原版 `Assembly-CSharp.dll` (`ArtifactForgeUI`, `ArtifactDowngradeUI`), `pbdata.dll`
+
+---
+
+## 三、主角、武将、灵兽与科技养成（13 ~ 28）
+
+### 13. 主角系统
+- **S0 · 主角 3 进阶形态（`1002/1003/1004`）与 75% 天赋页永久锁死 + 主动绝技残缺**：因 `star_techs/require_practice` 未接入，正常游玩无法解锁进阶形态，导致 `upgradeMainHeroTalent` 拦截 570/760 星天赋；实战主动绝技仅 2 个（`2005/2006`），UI 直接向玩家暴露 `（待接入）`。
+  - 证据：`services/main-hero.ts:4-7, 55, 218-224, 293-320`, `services/main-hero-talents.ts:126`, `MainHeroFormSection.tsx:39-41`, `battle-context.ts:87-89, 101-109`
+
+### 14. 武将基础与养成
+- **S0 · 天赋突破与橙将任务假战斗**：全构造 1 人 4 号位假敌人。
+  - 证据：`services/hero-systems.ts:472-485, 930, 1050`
+- **S1 · 武将表缺口**：`heroes.json` 395 名 vs 原版 448 名（缺 53 名）。
+  - 证据：`data/tables/heroes.json`
+- **M0 · 修为兑换、武将考核与卡牌升阶 0% 落地**：`CSPracticeExchange_0x35C/0x35D`, `CSPracticeMoneyExchange_0x3DF`, `general_tests`, `card_rank_ups`。
+  - 证据：原版 `pbdata.dll`, `raw_assets/_table_names.json`
+
+### 15. 将魂熔炉
+- **S1 · 硬截断仅显示前 16 名武将**：拥有 >16 名武将时后续武将无法选将炼魂。
+  - 证据：`apps/client/src/ui/panels/wp9/Wp9SoulPanel.tsx:75` (`heroes.slice(0, 16)`)
+- **M0 · 橙魂兑换表缺失**：原版 `orange_soul_exchanges` 0% 落地。
+  - 证据：`raw_assets/_table_names.json` (`orange_soul_exchanges`)
+
+### 16. 练功房
+- **S0 · 练功房加经验从不触发武将升级且 0 奇遇事件**：`handleTrainingAction` 加经验但从未触发升级逻辑，且 `training_events` 从未触发。
+  - 证据：`services/hero-systems.ts:1485, 1538-1591`
+
+### 17. 至尊任务与免费紫将
+- **S0 · 至尊任务丢奖励 + 占位文案 + 3 张关联表仅只读**：`premium_quests` 未映射奖励进 `unappliedRewards` 不发放且展示 `原版精彩任务 #${row.desc}` 占位文案；`premium_quest_news` / `premium_general_quests` / `purple_gen_frees` 仅只读 0 写接口。
+  - 证据：`services/hero-systems.ts:1938-1962, 2268-2281, 2502-2516`
+
+### 18. 圣阶抽卡
+- **M0 · 0% 落地**：原版 `GeneralShengJieLotteryUI`（`CSGeneralShengJieLottery_0x817`, `Resolve_0x816`, `Exchange_0x815`）全缺。
+  - 证据：原版 `Assembly-CSharp.dll` (`GeneralShengJieLotteryUI`), `pbdata.dll`
+
+### 19. 武将互换（转换）
+- **M0 · 0% 落地**：原版 `GeneralSwitchUI`（`CSGeneralSwitch_0x3A9`, `SCSwitchGen_0x182`）全缺。
+  - 证据：原版 `Assembly-CSharp.dll` (`GeneralSwitchUI`), `pbdata.dll`
+
+### 20. 神将录
+- **S0 · 神将录去玩法化**：不打 `enemyid` 守卫战直接白点激活；橙魂铜钱无限买。
+  - 证据：`services/wp8-progression.ts:542-573, 1184-1298`
+
+### 21. 神将试炼
+- **S0 · 神将试炼 0 战斗直接领奖**：无任何战斗过程直接领取橙魂 + 技能点。
+  - 证据：`services/wp8-progression.ts:1114-1146`
+
+### 22. 将星系统
+- **S0 · 将星培养错借 77 号将升级表 + 漏调结算**：硬编码借用 77 号将升级表且漏调 `settlePlayerState`。
+  - 证据：`services/wp8-progression.ts:1184-1298`
+- **S2 · 将星注入默认硬编码 `injectGeneralId = '77'`**。
+  - 证据：`p7/Wp8ProgressionPanel.tsx:124`
+- **M0 · 神将星级选将/刷新/复活机制 0% 落地**：`CSGeneralStarGenSelecte_0x70C`, `Refresh_0x70D`, `Revive_0x719`。
+  - 证据：原版 `pbdata.dll` (`CSGeneralStar*`)
+
+### 23. 灵兽参战与养成
+- **S0 · 全服灵兽参战与 3D 回放全线断裂**：(1) 后端 12+ 战斗入口调用 `simulateBattle` 漏传或丢弃 `spiritBeasts`（主线敌方、WP11、镇妖塔/封魔/试炼、竞技场、迷宫守卫、押镖劫镖、WP15 切磋、世界地图占城/掠夺/资源点）；(2) 客户端回放完全丢弃 `round.spiritActions`（0 模型、0 施法动画、血条与结算失真）；(3) 引擎仅按 `(round-1)%len` 机械盲轮且 `NO_DAMAGE_HERO` 三星判定漏检灵兽伤害。
+  - 证据：`playback.ts:54-62,251-290`, `battle-timeline.ts:272-282`, `BattleStage.tsx:693-723`, `engine.ts:1359`, `campaign-conditions.ts:43-56`, `routes/campaign.ts:191`, `routes/wp11-pve.ts`, `services/arena.ts:127-150,338-340`, `services/p7-pve-towers.ts:538-556,647-651,1001-1005,1131-1137`, `services/social.ts:313-325,494-498`, `services/wp15-social.ts:825-829,879-886`, `services/wp14a-godlist-world.ts:818-822,915-919,1009-1013,1635-1639`
+- **S0 · 灵兽升阶假发奖**：`trainSpirit` 把 `reputation`/`enchantStone` 只塞进前端展示数组不入库。
+  - 证据：`services/spirits.ts:550-551`
+- **S1 · 灵兽专精（820 级）在战斗中 0 战力加成**。
+  - 证据：`services/battle-context.ts:143-175`, `domain/player-modifiers.ts`
+- **S1 · 旧版 Phase 5 仙子路由与新版灵兽双轨并存**：旧 `/fairies/*` 仍与新 WP3 `/spirits/*` 并存。
+  - 证据：`routes/phase5.ts:252-282`, `routes/spirits.ts`
+
+### 24. 龙仙界（灵兽飞升）
+- **S0 · 龙仙界飞升伪敌人 + 俸禄漏发**：`challengeSpiritAscend` 无视原版敌军表按 `(stage*37+11)%len` 随机抓主线关凑数；`claimSpiritAscendSalary` 除龙灵/精魄外其余 `treasureType` 仅展示不落库。
+  - 证据：`services/spirits.ts:953-964, 1061-1063`
+
+### 25. 科技树
+- **S0 · 科技树研究与兵书残卷脱节**：`researchTechNode` 完全不消费兵书残卷 `scrolls`。
+  - 证据：`services/wp10-equipment-tech.ts:1702-1781`
+- **M0 · 科技树研究队列与 CD 加速机制缺失**：`CSTechTreeUp_0x70E`, `CDClear_0x70F`, `QueueBuy_0x710`, `CDBuy_0x81C`。
+  - 证据：原版 `pbdata.dll` (`CSTechTree*`)
+
+### 26. 兵书抄录
+- **S0 · 兵书抄录产出成为死资产**：WP8 `claimBookCopy` 产出的 `scrolls` 在全服无任何消费点。
+  - 证据：`services/wp8-progression.ts:1408-1453`
+
+### 27. 封神榜
+- **S0 · 封神榜槽位升级纯扣铜钱灵气**：`upgradeGodSlot` 缺失原版 `god_list_slot/element` 材料与规则。
+  - 证据：`services/wp14a-godlist-world.ts:436`
+- **M0 · 封神榜成就 0% 落地**：原版 `GodListChengJiuUI`（`CSGodListChengJiuActive_0x81D`）。
+  - 证据：原版 `Assembly-CSharp.dll` (`GodListChengJiuUI`), `pbdata.dll`
+
+### 28. 神格采矿
+- **M0 · 0% 落地**：原版 `DivinityUI` / `DivinityClearUI` / `DivinityHarvestUI`（`CSGodEnter/Battle/Harvest_0x4B0..0x4B2`，已通过 `zword.exe` 反编译 `cs_god_battle_0x4B1` `0x060009EC` 确认）。
+  - 证据：原版 `Assembly-CSharp.dll` (`DivinityUI`), `pbdata.dll` (`CSGod*`)
+
+---
+
+## 四、PVE 副本与独立单人玩法（29 ~ 42）
+
+### 29. 主线战役扫荡托管
+- **M0 · 0% 落地**：原版 `CSCampaignAutoEnter/Start/Stop/Finish/Refresh_0x420..0x424` 全缺。
+  - 证据：原版 `pbdata.dll` (`CSCampaignAuto*`)
+
+### 30. 外传与精英战役
+- **M0 · 0% 落地**：`campaign_copys`, `campaign_copy_categorys`, `campaign_copy_troops`, `campaign_copy_troop_armys`, `campaign_festivals`, `campaign_fk_bonuss`, `campaign_signs`, `anecdote_rewards`（8 表）及 `CSAnecdoteAuto*` 全缺；`campaign.ts` 仅支持主线 `stages.json`，UI 明确提示外传未开放。
+  - 证据：`services/campaign.ts`, `CampaignStarAwardsModal.tsx:23,153`, `raw_assets/_table_names.json`, 原版 `pbdata.dll`
+
+### 31. 地宫（皇陵探宝）
+- **S0 · 23 冢被砍成每日点 10 下纯领奖假按钮**：0 战斗、0 地宫探索地图、0 护符/法宝材料掉落；原版有 `GraveLevelUI` (29m)、`GraveChestUI` (40m)、`GraveBonusUI` + **12 条完整协议**（`CSGraveLoadCampaign_0x341`, `Battle_0x342`, `Load_0x343`, `BuyTimes_0x344`, `Auto_0x345`, `Surrender_0x34D`, `OpenChest_0x34E`, `RefreshChest_0x34F`, `Disenchant_0x350`, `LootAll_0x351`, `SuperChest_0x35B`, `EventChest_0x3DC`），已反编译 `GraveLevelUI.OnAttack`（`0x06001730`）确认。
+  - 证据：`routes/p7-systems.ts:168-250`, `AdventurePanel.tsx:807-908`, 原版 `Assembly-CSharp.dll`, `pbdata.dll`
+
+### 32. 洞天福地
+- **S0 · 14 境被砍成纯领奖假按钮**：仅保留点按钮领铜钱灵玉，0 部队派遣与流派研究玩法；原版含 `_character_dongtian`, `_character_dongtian_research` (`RESEARCH_STYLE`), `_character_dongtian_troop`。
+  - 证据：`routes/p7-systems.ts:168-250`, `AdventurePanel.tsx:807-908`, 原版 `pbdata.dll` (`_character_dongtian*`)
+
+### 33. 镇妖塔
+- **M0 · 独立体力补充与刷新机制缺失**：原版 `CSZhenYaoTaAddTili_0x81A`, `Refresh_0x81B` 未落地（灵兽缺席归口 **23**，发奖断层归口 **03**）。
+  - 证据：原版 `pbdata.dll` (`CSZhenYaoTa*`)
+
+### 34. 八卦塔
+- **M0 · 药水、抽奖与一击必杀机制缺失**：原版 `CSSkyTowerLotteryDraw_0x284`, `UsePotion_0x285`, `OneKillFight_0x2F1` 未落地。
+  - 证据：原版 `pbdata.dll` (`CSSkyTower*`)
+
+### 35. 地阁
+- **M0 · 复活与一击必杀机制缺失**：原版 `CSEarthPavilionRevive_0x39B`, `OneKillBattle_0x3DD` 未落地。
+  - 证据：原版 `pbdata.dll` (`CSEarthPavilion*`)
+
+### 36. 封魔
+- **S0 · 多人组队开房协作副本被砍成单人每日刷静态波次**：`challengeSealDevil` 简化为单人每日刷伤害；原版 `SealDevilUI` (52m) 为 **10 条协议驱动的多人组队开房副本**（`CSSealDevilGroupList_0x168`, `CreateGroup_0x16c`, `Join_0x16e`, `Leave_0x16f`, `SetGen_0x171`, `Fight_0x172`, `Invite_0x175`, `SetReady_0x17c`）。
+  - 证据：`services/p7-pve-towers.ts:960-1043`, 原版 `Assembly-CSharp.dll` (`SealDevilUI`), `pbdata.dll`
+
+### 37. 迷宫与试炼迷宫
+- **M0 · 原版多地图大富翁迷宫 + 祭拜兑换 + 限时试炼迷宫 0% 落地**：`maze_*` (9 表) + `trial_maze_*` / `trial_battle_bonuss` (4 表) 共 13 表未落地；`services/social.ts:38` 简化为 4 种随机格子，缺失原版 `MazeUI` (102m)、`MazeMammonUI`、`MazeDiceUI`、`MazeChanceUI`、`MazeWorshipUI` 及 `CSTrialMazePlayerAction_0x2B1`。
+  - 证据：`services/social.ts:38`, `raw_assets/_table_names.json`, 原版 `Assembly-CSharp.dll`, `pbdata.dll`
+
+### 38. 押镖（护送）
+- **S1 · 押镖系统双轨分裂**：`AdventurePanel` 走旧版 `phase5.ts` 简易 `/yabiao/*`，`ConvoyPanel` 走 WP14A 16 段护送 `/convoy/*`。
+  - 证据：`AdventurePanel.tsx:34`, `wp14a/ConvoyPanel.tsx`, `routes/phase5.ts:433-471`
+
+### 39. 天界征战
+- **M0 · 0% 落地**：`heavens`, `heaven_campaigns`, `heaven_drops`（3 表）全仓 0 入口、0 后端实现。
+  - 证据：`raw_assets/_table_names.json`
+
+### 40. 镜湖神庙
+- **M0 · 0% 落地**：原版 `treasure_types` 86-87（`laketemple_stamina`/`point`）及 6 条完整 C2S RPC（`CSLakeTempleEnter_0x73C`, `Battle_0x73D`, `Degrade_0x73E`, `Giveup_0x73F`, `BonusRefresh_0x744`, `OneKillBattle_0x749`）全仓 0% 实现。
+  - 证据：原版 `pbdata.dll` (`CSLakeTemple*`)
+
+### 41. 木人桩挑战
+- **M0 · 0% 落地**：原版 `CSDummyChallengeInfo_0x264`, `Fight_0x265`, `GetReward_0x266`, `FastComplete_0x268` 全仓 0% 实现。
+  - 证据：原版 `pbdata.dll` (`CSDummyChallenge*`)
+
+### 42. 打坐冥想
+- **M0 · 0% 落地**：原版 `MeditationUI`（`CSMeditationStart_0x15c`, `End_0x15b`，已反编译 `StartMeditation` `0x06001AD8` 确认）全仓 0% 实现。
+  - 证据：原版 `Assembly-CSharp.dll` (`MeditationUI`), `pbdata.dll`
+
+---
+
+## 五、主城玩法（43 ~ 47）
+
+### 43. 3D 主城场景与建筑
+- **S0 · 3D 主城建筑严重残缺 + 特效贴图错配**：全岛仅 6 座建筑 GLB（原版 `capital0` 有 128 包 / 1,387 网格 / 442 动画），且把洞天/封神台/商铺贴图错贴到兵营/聚贤馆/银库。
+  - 证据：`public/assets/models/capital/` (6 建筑), `layout.ts:28-44`, `BuildingNode.tsx:47-96`, `CapitalOriginalFxLayer.tsx:30-37`, `export_summary.json:166-198`
+- **S2 · 浮空岛奇遇灵兽全部硬编码写实灰狼 `wolf_hd.glb`**，`models/creatures/` 仅 6 种通用动物 GLB。
+  - 证据：`CityEventNode.tsx:187`, `public/assets/models/creatures/`
+- **S2 · 银库快捷按钮跳转失效**：传 `initialTab: 'workshop'` 但 `ModalHost` 中 `mapLegacyShopTab` 未处理而回退 `'featured'`。
+  - 证据：`BuildingModal.tsx:47`, `ModalHost.tsx:44-64`
+
+### 44. 主城建设（WP12）
+- **S0 · 2D 主城与 3D 主城割裂 + 建造缺材料**：WP12 另起一套 2D 主城建造/开地/生产系统，与 3D 六建筑 `CapitalScene` 及 `capital.ts` 100% 不互通；建造/升级纯扣铜钱（缺 `building_drawing/material`）。
+  - 证据：`wp12/Wp12ContentPanel.tsx:69-70`, `routes/capital.ts`, `routes/wp12-content.ts:119-169`, `services/wp12-content.ts:978-984, 1032-1039`
+
+### 45. 主城巡查
+- **S0 · 巡查事件 0 次触发战斗**：虽返回 `fightDifficulty1/2`，但 `chooseWp12Patrol` **0 次触发战斗**直接发奖。
+  - 证据：`services/wp12-content.ts:1305, 1312, 1460-1515`
+- **M0 · 巡查槽位购买缺失**：原版 `buy_patrol_slots` 0% 落地。
+  - 证据：`raw_assets/_table_names.json` (`buy_patrol_slots`)
+
+### 46. 主城拼图
+- **S1 · WP12 拼图在战斗中 0 战力加成**。
+  - 证据：`services/battle-context.ts:143-175`, `domain/player-modifiers.ts`
+
+### 47. 主城驱怪与好友助战打怪
+- **M0 · 0% 落地**：原版 `BuildingMonsterUI`（`CSBuildingMonsterRefresh/Battle/Clear_0x48C..0x48E`, `CSBuildingQuestFinished_0x48B`, `CSBuildingMine/MineHavest_0x39E/0x39F`, `CSFriendMonsterBattle_0x4C1`, `CSFriendDemonBattle_0x4C2`，已反编译 `0x06000509` 确认）全仓 0% 实现。
+  - 证据：原版 `Assembly-CSharp.dll` (`BuildingMonsterUI`), `pbdata.dll`
+
+---
+
+## 六、军团、国战与大型多人玩法（48 ~ 59）
+
+### 48. 军团基础、任务与科技
+- **S0 · 军团任务硬编码 4 个假任务**（未接入原版军团任务表与进度闭环）。
+  - 证据：`services/wp13-guild-nation.ts:458-502`
+- **S1 · WP13 军团科技在战斗中 0 战力加成**。
+  - 证据：`services/battle-context.ts:143-175`, `domain/player-modifiers.ts`
+
+### 49. 军团副本（Boss）
+- **M0 · 0% 落地**：原版 `_guild_campaign_entity_boss` / `_guild_raid_battle_record` 全仓 0% 实现。
+  - 证据：原版 `pbdata.dll` (`_guild_campaign*`)
+
+### 50. 军团神树（摇钱树）
+- **M0 · 0% 落地**：原版 `CSGuildTreeOpenUI_0x17a`, `Invite_0x267`, `CSTreeJoin_0x136`, `Summon_0x158` 全仓 0% 实现。
+  - 证据：原版 `pbdata.dll` (`CSGuildTree*`, `CSTree*`)
+
+### 51. 军团抽奖
+- **M0 · 0% 落地**：原版 `CSGuildLottery_0x12e` 全仓 0% 实现。
+  - 证据：原版 `pbdata.dll` (`CSGuildLottery_0x12e`)
+
+### 52. 国战
+- **S0 · 假战斗 + 无视行军时间 + 计略/事件纯只读**：0 次调 `simulateBattle`，攻城无视行军时间；`nation_cards` 计略与事件仅只读 0 写接口；原版 `NationUI` (91m) 含幻影召唤 (`NationPhantomCallUI`)、计略制卡 (`NationCardMakeUI`)、声望抽奖 (`0x379/0x37A`) 及跨服国战 (`CSCrossNation*`)。
+  - 证据：`routes/wp13-guild-nation.ts`, `services/wp13-guild-nation.ts:1010-1128, 1351-1523`, 原版 `Assembly-CSharp.dll` (`NationUI`), `pbdata.dll`
+
+### 53. 突袭（据点攻防）
+- **S0 · 零校验 100% 必胜 + 消费不入账 + 缺多部队阵型复活**：`2488-2508` 零校验 100% 必胜且无视怪物表；买体力/双倍硬编码 50 金币且不入消费账本；原版有 `StrongHoldUI` (38m) & `StrongHoldFormationUI` (60m / 8 RPC 含多部队阵型与复活)。
+  - 证据：`services/wp13-guild-nation.ts:2488-2606`, 原版 `Assembly-CSharp.dll` (`StrongHoldFormationUI`)
+
+### 54. 乱斗
+- **S0 · 假战斗**：0 次调 `simulateBattle`，固定系数几乎必胜。
+  - 证据：`services/wp13-guild-nation.ts:1889-1946`
+
+### 55. 营救
+- **S0 · 去玩法化**：无视 `troopid` 与战斗，纯换铜钱灵气。
+  - 证据：`services/wp13-guild-nation.ts:2874-2894`
+
+### 56. 天梯与积分赛
+- **S0 · 假战斗 + 缺跨服天梯**：0 次调 `simulateBattle`，且缺原版跨服天梯协议 (`CSCrossLadder*`)。
+  - 证据：`services/wp13-guild-nation.ts:2173-2269`, 原版 `pbdata.dll` (`CSCrossLadder*`)
+
+### 57. 组队战
+- **S0 · 纯只读 0 写端点**：WP13 `Teamfight` 无任何报名/战斗/商店写接口；原版有 `TeamFightUI` (68m 含指挥/报名/商店 `CSTeamFightShopBuy_0x712`) 及跨服组队战 (`CSCrossTeamFight*`)。
+  - 证据：`routes/wp13-guild-nation.ts`, `services/wp13-guild-nation.ts:3149-3202`, 原版 `Assembly-CSharp.dll` (`TeamFightUI`), `pbdata.dll`
+
+### 58. 跨服争霸打造
+- **S0 · 纯只读 0 写端点**：WP13 `Craft` 仅只读视图，缺原版 `CSCrossCraft*` / `CSWorldCraft*` 打造与参赛写链路。
+  - 证据：`routes/wp13-guild-nation.ts`, `services/wp13-guild-nation.ts:3229-3318`, 原版 `pbdata.dll`
+
+### 59. 跨服争霸竞猜（下注）
+- **M0 · 0% 落地**：`craftworld_bets`, `craftworld_bet_bonuss`, `craftworld_bet_choices`, `craftworld_bet_point_params`（4 表）及 `CSWorldCraftPlayerSupport_0x639` / `SupportRank_0x638` 全缺。
+  - 证据：`raw_assets/_table_names.json`, 原版 `pbdata.dll` (`CSWorldCraft*`)
+
+---
+
+## 七、PVP 与社交玩法（60 ~ 66）
+
+### 60. 竞技场
+- **S2 · 双套面板并存**：招贤与竞技场存在旧版双套入口残留（灵兽缺席归口 **23**）。
+  - 证据：`RecruitHallPanel.tsx` / `ArenaPanel.tsx`
+
+### 61. 普通切磋
+- **S2 · 设置页泄露开发内部术语**：向玩家暴露 `切磋权限设置 · OptionUI`、`服务端持久化 simple_duel_permission`。
+  - 证据：`wp15/SettingsTab.tsx:16-24`
+
+### 62. 预设武将公平选将切磋（Draft PvP）
+- **M0 · 0% 落地**：原版 `PresetDuelUI`, `PresetDuelGeneralSelectUI`, `PresetDuelPrepareUI`（`CSPresetDuelInvite_0x2A7`, `CSPresetDuel_0x2A8`）全缺。
+  - 证据：原版 `Assembly-CSharp.dll` (`PresetDuel*UI`), `pbdata.dll` (`CSPresetDuel*`)
+
+### 63. 好友系统
+- **S0 · 好友关系双轨分裂**：好友列表在 WP14B 与 WP15 各自独立建表、互不相通。
+  - 证据：`services/wp14b-social-events.ts:193`, `services/wp15-social.ts:368-391`
+- **M0 · 好友详情/武将装备/成就查看 0% 落地**：原版 `CSInspect_0x159`, `CSInspectGenInfo_0x15a`, `CSInspectAchievement_0x271`。
+  - 证据：原版 `pbdata.dll` (`CSInspect*`)
+
+### 64. 声望系统
+- **S0 · 声望三轨割裂**：声望分散在 WP9 官职、WP14B 送花冲榜、WP13 国战 3 张孤立表，数值互不相通。
+  - 证据：`services/hero-systems.ts:1075`, `services/wp14b-social-events.ts:756-760`, `services/wp13-guild-nation.ts:1351-1523`
+
+### 65. 战力拆解与对比
+- **S0 · 战力拆解失真**：WP15 战力拆解/对比漏传 WP8/WP9/WP10/封神榜加成导致总战力与实战严重不符。
+  - 证据：`services/wp15-social.ts:1700-1833`
+
+### 66. 社交活动（助战 / 好友抽奖 / 冲榜 / 回归礼 / 金抽）
+- **S0 · WP14B 社交活动全线空心化**：`assistFriend` 对好友 0 协助、`upgradeFriendLotteryChest` 0 开箱接口、每日冲榜军团数据写死 `0`、回归礼不查离线时长、金抽借用周末抽奖表且 `grantClaim` 静默吞未映射奖励。
+  - 证据：`services/wp14b-social-events.ts:929-1000, 1217-1254, 1594-1603, 1664, 1718, 2164, 2226, 2332-2373, 2883-2906`
+
+---
+
+## 八、任务与称号（67 ~ 68）
+
+### 67. 日常与主线任务
+- **S0 · 条件仅埋点 12/63 + 前端自报作弊口 + 0 紧急任务**：大量任务无法自然推进，且存在 `recordActivityByButton` 前端自报接口。
+  - 证据：`routes/quests.ts:75-91`, `services/quests.ts:1043-1144`
+- **M0 · 明月任务与赵云专属任务 0% 落地**：`CSMingyueQuest_0x365/0x367`、`CSZhaoyunQuest*`（`0x376/0x377/0x3B4/0x3B5/0x729`）。
+  - 证据：原版 `pbdata.dll`
+
+### 68. 成就称号
+- **S0 · 称号系统空心化**：14 个成就称号全硬编码为竞技场排名，无视 `time_limit` 过期且 0 战力加成。
+  - 证据：`services/quests.ts:1043-1144`, `domain/player-modifiers.ts`
+
+---
+
+## 九、外围功能、安全运维与 3D 视听（69 ~ 81）
+
+### 69. 邮件系统
+- **S2 · 时间戳时区不一致**：`MailModal` 用 UTC，`ChatDrawer` 用本地时间（附件锁死 64 道具归口 **03**）。
+  - 证据：`MailModal.tsx:26-33`, `ChatDrawer.tsx:62-65`
+
+### 70. 全服战报管理与 URL 回放
+- **M0 · 0% 落地**：原版 `BattleReportMgrUI` / `BattleViewFromURL`（`CSBattleReportList/Save/Public/Show_0x260..0x263`, `battle_report_storages`）。
+  - 证据：原版 `Assembly-CSharp.dll`, `pbdata.dll`, `raw_assets/_table_names.json`
+
+### 71. 俱乐部（福利会）
+- **M0 · 0% 落地**：原版 `ClubUI` (49m) 全仓 0% 实现。
+  - 证据：原版 `Assembly-CSharp.dll` (`ClubUI`)
+
+### 72. 点将台
+- **M0 · 0% 落地**：原版 `DianJiangTaiUI` 全仓 0% 实现。
+  - 证据：原版 `Assembly-CSharp.dll` (`DianJiangTaiUI`)
+
+### 73. 小秘书
+- **M0 · 0% 落地**：原版 `SecretaryUI` 全仓 0% 实现。
+  - 证据：原版 `Assembly-CSharp.dll` (`SecretaryUI`)
+
+### 74. 创角流程、占位弹窗与防沉迷
+- **S2 · 游客创角默认昵称硬编码 `'新手指挥官'`**，未还原原版选将/起名流程。
+  - 证据：`apps/server/src/routes/auth.ts:82`
+- **S2 · `SoonModal.tsx` 占位弹窗仍在 `ModalHost.tsx` 路由注册**。
+  - 证据：`apps/client/src/ui/ModalHost.tsx`, `SoonModal.tsx`
+- **M0 · 防沉迷系统 0% 落地**：`anti_addicteds` 表全仓 0% 实现。
+  - 证据：`raw_assets/_table_names.json` (`anti_addicteds`)
+
+### 75. 等级解锁守卫
+- **S1 · 高阶养成与高阶 PVE 路由普遍绕过等级解锁守卫**：WP8/WP9/WP10/WP11 均仅挂 `requireAuth`，1 级即可直调。
+  - 证据：`routes/heroes-growth.ts:105`, `routes/p7-wp8-progression.ts:63`, `routes/wp10-equipment-tech.ts:105`, `routes/wp11-pve.ts:38`
+
+### 76. 接口鉴权安全
+- **S2 · 多个 `/p7/*` 与 `/wp10/catalog` 路由未挂鉴权中间件**：`GET /p7/quiz/questions`, `/p7/catalog`, `/p7/progression`, `/p7/guild-nation`, `/p7/pvp-coop`, `/wp10/catalog`。
+  - 证据：`p7-quiz.ts:123`, `p7-artifact-gem.ts:54`, `p7-systems.ts:153-165`, `wp10-equipment-tech.ts:142`
+
+### 77. 存档导出导入与运维脚本
+- **S2 · 存档漏备份全部 WP7~P97 新表 + 旧审计脚本报错**：导入会丢失全部新系统进度；`p9_5_original_parity_audit.py:922` 运行报 `ValueError`。
+  - 证据：`services/backup.ts:28-38, 227-233`, `tools/p9_5_original_parity_audit.py:922`
+
+### 78. 角色动作语音（VO）
+- **S0 · 语音 VO 为 0%**：0 个语音文件、无 voice 音轨通道，395 武将仅映射 8 普攻 + 10 爆发通用音效与 `pitchScale`。
+  - 证据：`public/assets/audio/`, `AudioManager.ts:37`, `audio-settings.ts:10-19`, `hero-audio-profiles.ts:1-93`
+
+### 79. 战斗音效（SFX）与原版 BGM
+- **S0 · 88 个原版战斗音效成死文件，在播 9 BGM + 38 SFX 全为 Python 程序化合成**：`cues.ts` 从未调用 `resolveSkillSoundPaths`，原版 `_legacy_audio` 未切入；`skill_sounds` 111/291 为空。
+  - 证据：`cues.ts:177-198, 288-382`, `AudioManager.ts:556-558`, `bgm_v2/manifest.json:3`, `sfx_v2/manifest.json:3,9`
+
+### 80. 战斗技能特效（VFX）
+- **S0 · 战斗/技能特效相对原版缩水超 95%**：仅 34 `original_pro` GLB / 17 将签名 / 6 张 2D 贴图，显式忽略 `_skillName`，零绑定 `skill_animations`（原版 `battle` 850 包/3,197 动画，已烘焙 3,533 GLB 闲置）。
+  - 证据：`OriginalFxProPlayer.ts:75-93`, `hero-vfx-profiles.ts:5-29,76`, `OriginalParticlePulsePlayer.ts:13-19`, `raw_assets/original_motion_fx_baked/manifest.json`
+
+### 81. 3D 骨骼、战斗场景与 Live2D
+- **S1 · 3D 骨骼统一 15 骨 + 420 关单石台 + Live2D 空壳**：原版为 496 套 36–47 骨蒙皮、103 战役场景包 / 10 天空盒。
+  - 证据：`models-manifest.json:6-18`, `hero3d-animator.ts:28-31`, `BattleStage.tsx:627-634`, `hero-live2d-runtime.ts:21-45`
+
+---
+
+## 附录：商城 / 礼包 / 充值重构替代、入口指引与新玩家商城遗漏审计（NO-GO）
+
+> 以下原版/旧版商业化与充值相关模块均不涉及战斗，计划由重构后的 **独立玩家商城**（`apps/client/src/ui/panels/mall/PlayerMallPanel.tsx`，后端 `/api/v1/mall/*` 位于 `apps/server/src/routes/p10-player-mall.ts`）与 **独立 GM 运营后台**（`apps/admin/src/App.tsx`）统一承接，已从上方 81 章核心玩法缺陷清单中剥离。
+>
+> **⚠️ 独立审计结论（NO-GO）**：经逐文件比对新玩家商城 6 个页签 / 9 条路由 / 5 个热配置键与旧版 `p97-monetization-events.ts`、`p97-limited-shops.ts`、`p97-festivals.ts`、`shop.ts`、`cdk.ts` 及原版 APK 协议，**当前新玩家商城功能远小于旧版充值与礼包入口，存在 10 项明确遗漏**，尚未满足「新商城严格覆盖旧版全部充值入口」的验收标准。
+
+### A. 旧版入口 → 新玩家商城 / GM 后台指向指引
+
+| 原版 / 旧版模块（已移出 81 章清单） | 目标承接入口（玩家商城 / GM 后台） | 现有代码定位 | 当前覆盖状态 |
+|---|---|---|---|
+| 普通商城 / 礼包（WP7 `shop.ts`、P97 `p97-limited-shops.ts`、`ShopPanel`） | **玩家商城 → 礼包商城 (`goods`)** | `MallGoodsTab.tsx`, `POST /api/v1/mall/buy` (`routes/p10-player-mall.ts:34`) | **缺口极大**（仅 5 个游戏内货币包，无 RMB 直购/限时/武将直购） |
+| 充值档位、首充、成长基金（`SCFund*`） | **玩家商城 → 充值中心 (`recharge`)** | `MallRechargeTab.tsx`, `GET /api/v1/mall/overview` (`routes/p10-player-mall.ts:29`) | **仅覆盖 6 档直充 + 首充双倍金币**（缺首充礼包、首单礼、成长基金） |
+| 月卡 / 特权卡 | **玩家商城 → 特权卡 (`privilege`)** | `MallPrivilegeTab.tsx`, `POST /api/v1/mall/privilege/activate` & `/claim` (`routes/p10-player-mall.ts:40-50`) | **基本覆盖**（周卡/月卡金币开通与每日领奖，不支持 RMB 直购月卡） |
+| 原版 VIP 特权、VIP 礼包、VIP 每日商店与充值流水 | **玩家商城 → VIP 流水 (`vip`)** + **GM 后台 → VIP 成长与权益** | `MallVipLedgerTab.tsx`, `GET /api/v1/mall/ledger` (`routes/p10-player-mall.ts:69`), `apps/admin/src/pages/VipConfigPage.tsx` | **纯只读流水**（缺 VIP 等级礼包、每日福利、每日商店、权益表） |
+| 商业化运营活动（`p97-monetization-events.ts`）、节日充值宝箱 | **玩家商城 → 累充冠名 (`activity`)** + **GM 后台 → 活动与运营配置** | `MallActivityCrownTab.tsx`, `POST /api/v1/mall/crown/apply` (`routes/p10-player-mall.ts:80`), `EventsPage.tsx`, `OpsConfigPage.tsx` | **仅剩冠名申请**（缺累充宝箱、累消档位、累消抽奖、团购等） |
+| 商业化抽奖 / 砸金蛋 | **玩家商城 → 砸金蛋 (`egg`)** | `MallEggTab.tsx`, `GET /api/v1/mall/egg/state` & `POST /api/v1/mall/egg/draw` (`routes/p10-player-mall.ts:52-67`) | **仅覆盖砸金蛋**（缺运营抽奖 `lottery/draw` 与 SP 武将抽奖） |
+| 限时公告（`TimeLimitMessage`）与礼包兑换码 | **GM 后台 → 邮件与公告 / CDK 兑换码** | `MailAnnouncePage.tsx`, `CdkPage.tsx` | **后台有生成，玩家商城内无 CDK 兑换入口** |
+
+### B. 新玩家商城遗漏的旧版充值 / 礼包能力清单（10 项）
+
+| # | 遗漏能力 | 旧版代码 / 原版协议证据 | 新玩家商城现状（精确证据） |
+|---|---|---|---|
+| 1 | **首充礼包 & 首单奖励** | `POST /events/liveops/first-recharge/claim`, `/first-order/claim` (`routes/p97-monetization-events.ts:53-70`); 原版 `CSFirstRechargeAward_0x3A4`, `CSFirstOrderBonus_0x703` | `MallRechargeTab.tsx` 仅有 `firstDoubleEnabled` 首充双倍金币，**无首充礼包/首单礼领取** |
+| 2 | **成长基金（多日/等级返利基金）** | `POST /events/liveops/funds/:fundId/activate`, `/claim` (`routes/p97-monetization-events.ts:72-92`); 原版 `SCFundBuy_0x71E`, `SCFundReturnGet_0x71D` | **0% 缺失**（仅周卡/月卡，无基金页签或接口） |
+| 3 | **RMB 直购礼包 & 活动专属礼包** | `POST /events/liveops/gift-bags/:bagId/purchase` (`routes/p97-monetization-events.ts:94-103`) | `p10-player-mall.ts:82-94` `priceCurrency` **仅支持 `gold/copper/spirit/friendship`**，不支持 RMB 直购；默认 `mall_goods` 仅 5 个基础资源包（`ops-runtime-config.ts:32-128`） |
+| 4 | **累充档位宝箱 / 累消档位 / 累消抽奖 / 消费次数奖** | `POST /events/liveops/recharge-activity/claim`, `/consume-activity/claim`, `/consume-lottery/draw`, `/cost-times/claim` (`routes/p97-monetization-events.ts:105-143`) | `MallActivityCrownTab.tsx` **只有「荣耀题名申请」表单**（`POST /mall/crown/apply`），无任何累充/累消档位领奖 |
+| 5 | **限时团购（Groupon）** | `POST /events/liveops/groupon/join`, `/claim` (`routes/p97-monetization-events.ts:145-163`) | **0% 缺失** |
+| 6 | **SP 武将抽奖 / 礼包武将直购 / 单将直购** | `POST /events/liveops/sp-general/draw`, `/packgeneral/buy` (`routes/p97-monetization-events.ts:165-193`); 原版 `PackGeneralShopUI` (`0x81F`), `OneGeneralShopBuyUI` (`0x820`) | **0% 缺失** |
+| 7 | **商业化运营抽奖（非砸金蛋）** | `POST /events/liveops/lottery/draw` (`routes/p97-monetization-events.ts:175-183`) | 仅有 `MallEggTab.tsx` 砸金蛋（5 项基础货币/VIP 成长值） |
+| 8 | **VIP 等级礼包 + VIP 每日福利 + VIP 每日商店 + 权益表** | `POST /vip/claim-level`, `/vip/claim-daily` (`routes/cdk.ts:36-45`); `GET/POST /shop/vip_daily`, `GET /vip/privileges` (`routes/shop.ts:75-91, 161-164`); 原版 `CSVIPDailyGiftGet_0x71C`, `CSVipGetReward/New_0x356/0x3AB`, `CSVipDailyShopBuy_0x3B3` | `MallVipLedgerTab.tsx` **纯只读**（仅展示 VIP 进度与流水），无礼包领取、无 VIP 每日商店、无权益对比表 |
+| 9 | **限时特惠商店 & 节日充值宝箱 / 圣诞商店** | `GET /shops/limited`, `POST /shops/limited/:shopKey/buy` (`routes/p97-limited-shops.ts:15-37`); `POST /events/festivals/christmas/recharge-claim`, `shop-purchase` (`routes/p97-festivals.ts:49-67`) | 未整合进 `PlayerMallPanel.tsx` 6 个页签 |
+| 10 | **CDK 礼包兑换入口 & 招财 / 天神赐宝 / 神秘商店统一承接** | `POST /cdk/redeem` (`routes/cdk.ts:25`); `/exchange/wealth`, `/god-collect`, `/shop/mystery` (`routes/shop.ts:94-146`) | 玩家商城内无 CDK 兑换框，右上角仅挂「坊市」按钮跳转旧版 `ShopPanel`（`PlayerMallPanel.tsx:281-291`）；`ops-runtime-config.ts:397-411` 仅 5 个热配置键，GM 后台亦无上述活动的配置入口 |
+

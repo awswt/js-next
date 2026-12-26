@@ -1,45 +1,23 @@
-# 美术与音频文档统一管理（art/）
+# 美术与音频文档统一管理（`docs/art/`）
 
-> 本目录是「美术 + 音频」方向的**唯一文档管理入口**。自 2026-12-18 起，视觉规范、声音规范、生产进度/风险/阻塞报告与后续审计文档均在此目录维护。
-> 工作区根：`E:\google\workspace\js`（下文未特别说明的路径均相对于该根）。
+> 本目录是「美术 + 音频」方向的**唯一权威文档入口（SSOT）**，位于 `E:\google\workspace\js\js-next\docs\art\`。不再在 `E:\google\workspace\js\art\` 维护重复 `.md` 副本。
 
-## 1. 文档索引
+## 1. 现行文档索引
 
-| 文档 | 定位 | 当前版本 / 状态 |
+| 文档 | 定位 | 效力说明 |
 | --- | --- | --- |
-| [STATUS_REPORT.md](STATUS_REPORT.md) | 当前进度、风险点、阻塞点、给独立审计 Agent 的审计指引 | v0.5 · 已独立审计（不通过，整改清单见 `audits/`；两轮解包完成、各项裁决已登记；**不作为已签收结论**） |
-| [art-bible.md](art-bible.md) | 美术圣经：视觉总锚、品阶投入阶梯、资产规范、UI/特效规格 | 上游规范基线 v1.4（2026-12-18 负责人裁决补记 §0 第 6/7/8 条 + 解包结论采纳第 9 条：低品阶复用、原版参考升级重构、15 骨重绑、Git LFS、映射/设定稿先行、三档投入、全量动作/特效参考管线） |
-| [sound-bible.md](sound-bible.md) | 声音圣经：声音身份、品阶听觉阶梯、玩法事件表、混音组与预算 | 上游规范基线（已落盘） |
-| [ART_REMEDIATION_HANDOFF.md](ART_REMEDIATION_HANDOFF.md) | 美术整改与生产交接：供下一个 Agent 直接开工（阶段任务/命令/并发红线/机检验收阈值/汇报纪律） | v1.1 · 2026-12-18（依据审计 v1.4 与全部裁决；含全量动作/特效参考库） |
-| [hero-visual-pipeline.md](hero-visual-pipeline.md) | 武将 Live2D / 3D / 2D 视觉资产运行管线：插件运行包 → 导入器 → 客户端选型/降级 | v1.0 · 2026-12-19（实现与接入说明） |
-| [ART_SEMI_AUTO_REFINEMENT_SPEC.md](ART_SEMI_AUTO_REFINEMENT_SPEC.md) | 武将美术精细化半自动生产与验收规范提案：2D 三档 / 动态立绘 v2 / 3D 模板化管线、程序判定、人工门禁、审计矩阵 | v0.1 · 2026-12-20（**提案草案，待负责人与独立审计；不覆盖现行基线**） |
+| [UNIFIED_ART_UPGRADE_PLAN.md](UNIFIED_ART_UPGRADE_PLAN.md) | **当前首要执行基线**：原版 3D 武将/灵兽/战斗特效/2D 立绘与 UI 图标「极致原模翻新」全自动管线与批次验收记录 | 现行生产唯一执行规范（覆盖早期 Hunyuan3D 重建方案，见 `ADR-20261226-05`） |
+| [ART_SEMI_AUTO_REFINEMENT_SPEC.md](ART_SEMI_AUTO_REFINEMENT_SPEC.md) | 质量红线、分产线独立审批账本（D-04）、7.5 头身清透东方仙侠画风裁决（D-06）与机检门禁 | 现行质量与画风治理基线（3D 产线已衔接至 `UNIFIED_ART_UPGRADE_PLAN.md`） |
+| [art-bible.md](art-bible.md) | 美术圣经：视觉总锚、品阶权重阶梯、命名规范与三渲二审美标准 | 上游美学基线（早期 Hunyuan3D/15 骨重建条目已由原模翻新方案演进替代） |
+| [sound-bible.md](sound-bible.md) | 声音圣经：甲方案「玉磬开声 · 金铁落拍 · 丝弦收尾」、混音组与预算 | 上游音频基线 |
+| [hero-visual-pipeline.md](hero-visual-pipeline.md) | 客户端视觉资产导入契约、选型/降级逻辑与运行包 Schema | 现行工程接入规范 |
+| [../audio/sfx_v2_README.md](../audio/sfx_v2_README.md) | `sfx_v2` 音效包（已扩充至 126 条）与复验脚本说明 | 现行音效工程说明 |
 
-上游项目文档（留在上一级目录）：`../ART_DIRECTION.md`、`../DESIGN.md`。
+- **上游项目文档**：[`../ART_DIRECTION.md`](../ART_DIRECTION.md)（含 2026-12-25「象牙宣纸 × 琉璃星穹」UI 双轨视觉令牌）、[`../DESIGN.md`](../DESIGN.md)。
+- **已归档历史文档**（只读参考）：[`../archive/art/STATUS_REPORT.md`](../archive/art/STATUS_REPORT.md)、[`../archive/art/AUDIT_2026-12-18_美术音频资产独立审计.md`](../archive/art/AUDIT_2026-12-18_美术音频资产独立审计.md)、[`../archive/art/DSH_ART_V2_KICKOFF_HANDOFF.md`](../archive/art/DSH_ART_V2_KICKOFF_HANDOFF.md)。
 
 ## 2. 管理规则
 
-1. **统一入口**：美术、音频、VFX、UI 视觉方向的新增或修改文档一律写入 `art/`；不再在 `design/art/`、`design/audio/` 下另建文件。
-2. **先提案后落盘**：涉及规范正文、验收口径或资产决策的修改，先给方案与涉及文件清单，经确认后再写入；小范围勘误可直接改并在 `STATUS_REPORT.md` 变更记录登记。
-3. **状态口径**（全目录统一）：
-   - `已完成`：产物落盘且有独立复核证据（命令/退出码/哈希比对）；
-   - `已产出`：文件存在，但不等于验收通过；
-   - `未验证`：未做目视、真机、解码回读或人耳实测；
-   - `阻塞`：进入下一阶段前必须处理或由负责人决策。
-4. **路径约定**：文档内相对链接以本目录为基准——同目录文档直接写文件名（如 `art-bible.md`），工作区根文档写 `../ART_DIRECTION.md`；命令行与落盘路径写工作区根的完整路径。
-5. **证据留痕**：规范/验收文档只记录可复现的命令、退出码、字节数、SHA-256 等；代理自报但未由主代理复算的内容必须标注“代理自报”。
-6. **审计归档**：外部审计 Agent 的报告统一放 `art/audits/`（已建，首份：`AUDIT-2026-12-18_美术音频资产独立审计.md` v1.1，证据与复跑脚本在 `audits/evidence_2026-12-18/`）；每份审计报告需注明被审文档版本与日期。
-
-## 3. 给审计 Agent 的入口
-
-1. 先读 [STATUS_REPORT.md](STATUS_REPORT.md)（含交付物清单、已实测基线、风险登记、阻塞项、复核命令）。
-2. 再读 [art-bible.md](art-bible.md) 与 [sound-bible.md](sound-bible.md) 作为验收基准。
-3. 审计结论按 `风险点 R-xx / 阻塞点 B-xx` 编号回引，便于闭环跟踪。
-
-## 4. 目录迁移记录
-
-- **2026-12-18**：应负责人要求新建 `art/` 目录并统一管理美术、音频文档：
-  - `design/art/art-bible.md` → `art/art-bible.md`
-  - `design/audio/sound-bible.md` → `art/sound-bible.md`
-  - 同步修正两文档内部相对链接（对上游根文档由 `../../` 改为 `../`；两圣经互引改为同目录直接引用）。
-  - 迁移后原 `design/art/`、`design/audio/` 及空的 `design/` 已移除；上游根文档 `ART_DIRECTION.md`、`DESIGN.md` 位置未动。
-  - 本次仅移动/修正文档引用，未改动规范正文条款与任何生产资产。
+1. **单一真相源**：新增或修订美术/音频规范一律在 `js-next/docs/art/` 内提交，禁止在父目录 `E:\google\workspace\js\art\` 复制同名文档。
+2. **索引不写易变数字**：本 README 仅维护文档定位与效力关系，具体批次进度与版本号以各正文为准。
+3. **证据留痕**：验收与审计只认可可复现命令、退出码、对比图与真机实测结果，严禁把自动机检通过（`AUTO_PASS`）等同于最终视觉签收。
