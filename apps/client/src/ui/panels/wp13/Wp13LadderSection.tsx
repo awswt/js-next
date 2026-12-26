@@ -6,6 +6,7 @@ import { wp13Api } from '../../../net/wp13-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { SealButton } from '../../kit';
+import { openReportReplay } from '../wp15/Wp15Shared';
 import { Wp13Error, Wp13Loading, Wp13SectionTitle, Wp13Stat, WP13_CARD, WP13_SUBCARD } from './wp13-ui';
 
 export function Wp13LadderSection({
@@ -49,6 +50,14 @@ export function Wp13LadderSection({
     run('match', async () => {
       const response = await wp13Api.ladderMatch();
       usePlayerStore.getState().applySnapshot(response.playerState);
+      openReportReplay(response.battleReport, {
+        won: response.won,
+        title: `天梯对战 · ${response.opponent.name}`,
+        opponentName: response.opponent.name,
+        source: 'wp13',
+        chapterName: '军团与跨服竞技',
+        rewards: response.rewards,
+      });
       useUiStore.getState().pushToast({
         tone: response.won ? 'reward' : 'info',
         title: response.won ? `击败 ${response.opponent.name}` : `不敌 ${response.opponent.name}`,

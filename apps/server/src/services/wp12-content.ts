@@ -9,7 +9,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
   WP12_FLIP_DAILY_BUY_LIMIT,
   WP12_FLIP_DAILY_FREE_SLOTS,
@@ -50,6 +50,8 @@ import {
   resolveStoryTriggerAdvance,
   resolveUnlockTips,
   seedToRoll,
+  simulateBattle,
+  type BattleReport,
   type Reward,
   type Wp12AreaView,
   type Wp12CityBuildingView,
@@ -115,6 +117,7 @@ import { SERVER_ROOT } from '../config/table-loader.js';
 import type { DbExecutor } from '../db/client.js';
 import { createRepositories } from '../db/repositories.js';
 import {
+  battleReplays,
   p9Wp12CityAreas,
   p9Wp12CityBuildings,
   p9Wp12CityEvents,
@@ -129,16 +132,23 @@ import {
   players,
 } from '../db/schema.js';
 import type {
+  BattleReplayRow,
   P9Wp12CityBuildingRow,
   P9Wp12CityEventRow,
   P9Wp12FlipStateRow,
   P9Wp12PatrolSessionRow,
 } from '../db/schema.js';
 import { appError } from '../lib/errors.js';
-import { utcDateString } from './player-state.js';
+import { parseTechSpiritRow } from '../domain/player-modifiers.js';
+import { buildConfiguredEnemyUnits } from './arena.js';
+import { loadPlayerBattleContext } from './battle-context.js';
+import { settlePlayerState, utcDateString } from './player-state.js';
 import { applyRewards } from './rewards.js';
 
 type Repos = ReturnType<typeof createRepositories>;
+
+const BUILDING_DRAWING_CURRENCY = 'building_drawing';
+const BUILDING_MATERIAL_CURRENCY = 'building_material';
 
 function walletFromRow(row: {
   copper: number;
@@ -157,6 +167,14 @@ function walletFromRow(row: {
     friendship: Math.max(0, Math.floor(row.friendship)),
     exp: Math.max(0, Math.floor(row.exp)),
     level: Math.max(1, Math.floor(row.level)),
+  };
+}
+
+async function readCityMaterials(repos: Repos, playerId: string) {
+  const currencies = await repos.wp7.currencies.listByPlayer(playerId);
+  return {
+    buildingDrawing: Math.max(0, Math.floor(currencies[BUILDING_DRAWING_CURRENCY] ?? 0)),
+    buildingMaterial: Math.max(0, Math.floor(currencies[BUILDING_MATERIAL_CURRENCY] ?? 0)),
   };
 }
 
@@ -274,6 +292,7 @@ function toCityBuildingView(data: Wp12ContentFile, building: Wp12ContentFile['ci
     area: building.area ?? null,
     buildTime: building.buildTime ?? null,
     materialConsume: building.materialConsume ?? null,
+    buildCost: calcBuildingBuildCost(data.city.upgrades, building.id),
     interact: Boolean(building.interact),
     desc: building.desc ?? null,
   };
@@ -867,12 +886,14 @@ async function findActiveCityEvent(exec: DbExecutor, playerId: string): Promise<
 export async function getWp12CityState(ctx: AppContext, playerId: string) {
   const data = await loadWp12Content(ctx.tables.dir);
   const exec = ctx.db.db;
-  const player = await createRepositories(exec).players.findById(playerId);
+  const repos = createRepositories(exec);
+  const player = await repos.players.findById(playerId);
   if (!player) toWalletOnMissing();
   const unlockedIds = await unlockedAreaIdSet(exec, data, playerId);
   const placedRows = await readPlacedBuildings(exec, playerId);
   const activeRow = await findActiveCityEvent(exec, playerId);
   const allEvents = await exec.select().from(p9Wp12CityEvents).where(eq(p9Wp12CityEvents.playerId, playerId));
+  const materials = await readCityMaterials(repos, playerId);
   const typeNames: Record<string, string> = {};
   for (const row of data.city.buildingTypes) {
     if (typeof row.id === 'number') typeNames[String(row.id)] = row.name;
@@ -880,6 +901,7 @@ export async function getWp12CityState(ctx: AppContext, playerId: string) {
   const payload = {
     playerLevel: Math.max(1, player.level),
     wallet: walletFromRow(player),
+    materials,
     areas: toAreaViews(data, unlockedIds),
     buildings: data.city.buildings.map((building) => toCityBuildingView(data, building)),
     placed: placedRows.map((row) => toPlacedView(data, row)),
@@ -976,11 +998,34 @@ export async function buildWp12CityBuilding(
       throw appError('CONFLICT', '该区域已建造同名建筑', { buildingId: building.id, areaId });
     }
     const cost = calcBuildingBuildCost(data.city.upgrades, building.id);
+    const materialCost = Math.max(0, Math.floor(building.materialConsume ?? 0));
+    const materialsBefore = await readCityMaterials(repos, playerId);
     if (player.copper < cost) {
       throw appError('INSUFFICIENT_RESOURCES', '铜钱不足，无法建造', { required: cost, current: player.copper });
     }
+    if (materialsBefore.buildingMaterial < materialCost) {
+      throw appError('INSUFFICIENT_RESOURCES', '建材不足，无法建造', {
+        required: materialCost,
+        current: materialsBefore.buildingMaterial,
+      });
+    }
     if (cost > 0) {
       await repos.players.update(playerId, { copper: player.copper - cost, updatedAt: now });
+    }
+    if (materialCost > 0) {
+      const spent = await repos.wp7.currencies.trySpend(
+        playerId,
+        BUILDING_MATERIAL_CURRENCY,
+        materialCost,
+        now,
+      );
+      if (!spent) {
+        const current = await repos.wp7.currencies.get(playerId, BUILDING_MATERIAL_CURRENCY);
+        throw appError('INSUFFICIENT_RESOURCES', '建材不足，无法建造', {
+          required: materialCost,
+          current,
+        });
+      }
     }
     const [inserted] = await tx
       .insert(p9Wp12CityBuildings)
@@ -997,10 +1042,13 @@ export async function buildWp12CityBuilding(
       .returning();
     if (!inserted) throw appError('INTERNAL_ERROR', '建筑落库失败');
     const wallet = await readWallet(tx, playerId);
+    const materials = await readCityMaterials(repos, playerId);
     return Wp12CityBuildResponseSchema.parse({
       placed: toPlacedView(data, inserted),
       copperSpent: cost,
+      materialSpent: materialCost,
       wallet,
+      materials,
     });
   });
 }
@@ -1288,9 +1336,40 @@ export async function chooseWp12CityEvent(ctx: AppContext, playerId: string, inp
 /* 巡查 & 翻牌                                                                 */
 /* -------------------------------------------------------------------------- */
 
-function sessionView(data: Wp12ContentFile, row: P9Wp12PatrolSessionRow): Wp12PatrolSessionView {
+function patrolReplayStageId(sessionId: number): string {
+  return `wp12_patrol:${sessionId}`;
+}
+
+function buildPatrolEnemyUnits(
+  tables: AppContext['tables'],
+  playerLevel: number,
+  difficulty: number,
+  eventId: number,
+): ReturnType<typeof buildConfiguredEnemyUnits> {
+  const safeDifficulty = Math.max(1, Math.floor(difficulty));
+  const enemyLevel = Math.max(1, playerLevel + safeDifficulty * 2);
+  const enemyStar = Math.max(1, Math.min(5, 1 + Math.floor((safeDifficulty - 1) / 3)));
+  const entries = tables.gameConfig.maze.guardPool.map((entry) => ({
+    templateId: entry.templateId,
+    level: Math.max(entry.level, enemyLevel),
+    star: Math.max(entry.star, enemyStar),
+    slot: entry.slot,
+  }));
+  if (entries.length === 0) throw appError('INTERNAL_ERROR', '巡查战斗未配置敌军');
+  return buildConfiguredEnemyUnits(tables, entries, `wp12_patrol_${eventId}_${safeDifficulty}`);
+}
+
+function sessionView(
+  data: Wp12ContentFile,
+  row: P9Wp12PatrolSessionRow,
+  replay?: Pick<BattleReplayRow, 'id' | 'won'> | null,
+): Wp12PatrolSessionView {
   const event = data.patrol.events.find((item) => item.id === row.eventId);
   if (!event) throw appError('INTERNAL_ERROR', `巡查事件配置缺失: ${row.eventId}`);
+  const selectedDifficulty =
+    row.choice === 1 ? event.fightDifficulty1 : row.choice === 2 ? event.fightDifficulty2 : null;
+  const resolvedBattle = row.status === 'DONE' && (selectedDifficulty ?? 0) > 0;
+  const inferredWon = resolvedBattle ? (row.rewardAmount ?? 0) > 0 : null;
   return {
     id: row.id,
     eventId: row.eventId,
@@ -1316,6 +1395,8 @@ function sessionView(data: Wp12ContentFile, row: P9Wp12PatrolSessionRow): Wp12Pa
     choice: row.choice === 1 || row.choice === 2 ? row.choice : null,
     rewardAmount: row.rewardAmount ?? null,
     rewardKind: row.rewardKind ?? null,
+    won: row.status === 'DONE' ? (replay?.won ?? inferredWon) : null,
+    battleReplayId: replay?.id ?? null,
     startedAt: row.startedAt,
     resolvedAt: row.resolvedAt ?? null,
   };
@@ -1392,6 +1473,26 @@ export async function getWp12PatrolState(ctx: AppContext, playerId: string): Pro
     .where(eq(p9Wp12PatrolSessions.playerId, playerId))
     .orderBy(desc(p9Wp12PatrolSessions.id))
     .limit(8);
+  const replayRows =
+    sessions.length > 0
+      ? await exec
+          .select({
+            id: battleReplays.id,
+            stageId: battleReplays.stageId,
+            won: battleReplays.won,
+          })
+          .from(battleReplays)
+          .where(
+            and(
+              eq(battleReplays.playerId, playerId),
+              inArray(
+                battleReplays.stageId,
+                sessions.map((row) => patrolReplayStageId(row.id)),
+              ),
+            ),
+          )
+      : [];
+  const replayByStageId = new Map(replayRows.map((replay) => [replay.stageId, replay]));
   const active = sessions.find((row) => row.status === 'ACTIVE') ?? null;
   const flipRows = await exec
     .select()
@@ -1423,8 +1524,12 @@ export async function getWp12PatrolState(ctx: AppContext, playerId: string): Pro
       value: calcAreaPatrolBonus(bonus, player.level),
     })),
     specialCards: data.patrol.specialCards,
-    activeSession: active ? sessionView(data, active) : null,
-    recentSessions: sessions.map((row) => sessionView(data, row)),
+    activeSession: active
+      ? sessionView(data, active, replayByStageId.get(patrolReplayStageId(active.id)))
+      : null,
+    recentSessions: sessions.map((row) =>
+      sessionView(data, row, replayByStageId.get(patrolReplayStageId(row.id))),
+    ),
     flip: flipStateView(flipRow),
     wallet: walletFromRow(player),
   };
@@ -1483,8 +1588,49 @@ export async function chooseWp12Patrol(
     if (!event) throw appError('INTERNAL_ERROR', `巡查事件配置缺失: ${row.eventId}`);
     const reward = calcPatrolReward(event, input.choice, player.level);
     const bundle = mergeRewardBundles([reward.bundle]);
-    if (bundle.rewards.length > 0) {
-      await applyRewards(repos, ctx.tables, playerId, bundle.rewards, now);
+    const fightDifficulty =
+      (input.choice === 1 ? event.fightDifficulty1 : event.fightDifficulty2) ?? 0;
+    let won: boolean | null = null;
+    let battleReport: BattleReport | null = null;
+    let replayId: string | null = null;
+    if (fightDifficulty > 0) {
+      await settlePlayerState(repos, ctx.tables, playerId, now);
+      const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
+      const battleContext = await loadPlayerBattleContext(repos, ctx.tables, playerId, techSpirit);
+      if (battleContext.units.length === 0) {
+        throw appError('FORMATION_INVALID', '请先布阵再处理巡查战斗');
+      }
+      const enemyUnits = buildPatrolEnemyUnits(ctx.tables, player.level, fightDifficulty, event.id);
+      const seed = ctx.nextSeed();
+      battleReport = simulateBattle({
+        mode: 'PVE',
+        seed,
+        units: [...battleContext.units, ...enemyUnits],
+        ...(battleContext.spiritBeast
+          ? { spiritBeasts: { PLAYER: battleContext.spiritBeast } }
+          : {}),
+      });
+      won = battleReport.summary.winnerSide === 'PLAYER';
+      replayId = randomUUID();
+      await repos.replays.create({
+        id: replayId,
+        playerId,
+        opponentId: `wp12_patrol_event_${event.id}`,
+        mode: 'PVE',
+        stageId: patrolReplayStageId(row.id),
+        seed,
+        won,
+        reportJson: JSON.stringify(battleReport),
+        rewardsJson: JSON.stringify(won ? bundle.rewards : []),
+        createdAt: now,
+      });
+    }
+    const rewardGranted = battleReport === null || won === true;
+    const rewards = rewardGranted ? bundle.rewards : [];
+    const unmapped = rewardGranted ? bundle.unmapped : [];
+    const rewardAmount = rewardGranted ? reward.amount : 0;
+    if (rewards.length > 0) {
+      await applyRewards(repos, ctx.tables, playerId, rewards, now);
     }
     await tx
       .update(p9Wp12PatrolSessions)
@@ -1492,7 +1638,7 @@ export async function chooseWp12Patrol(
         status: 'DONE',
         choice: input.choice,
         rewardKind: reward.awardKind,
-        rewardAmount: reward.amount,
+        rewardAmount,
         resolvedAt: now,
       })
       .where(and(eq(p9Wp12PatrolSessions.id, row.id), eq(p9Wp12PatrolSessions.status, 'ACTIVE')));
@@ -1503,11 +1649,18 @@ export async function chooseWp12Patrol(
       .limit(1);
     const wallet = await readWallet(tx, playerId);
     return {
-      session: sessionView(data, refreshed[0] ?? row),
+      session: sessionView(
+        data,
+        refreshed[0] ?? row,
+        replayId !== null && won !== null ? { id: replayId, won } : null,
+      ),
       rewardKind: reward.awardKind,
-      rewardAmount: reward.amount,
-      rewards: bundle.rewards,
-      unmapped: bundle.unmapped,
+      rewardAmount,
+      won,
+      battleReport,
+      replayId,
+      rewards,
+      unmapped,
       wallet,
     };
   });

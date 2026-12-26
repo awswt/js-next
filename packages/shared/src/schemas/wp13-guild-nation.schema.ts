@@ -6,6 +6,7 @@
  * 复用同一 Schema 解析 HTTP 响应。
  */
 import { z } from 'zod';
+import { BattleReportSchema } from '../battle/types.js';
 import { PlayerStateResponseSchema, RewardListSchema, TimestampSchema } from './api.schema.js';
 
 const Id = z.string().min(1).max(128);
@@ -410,6 +411,8 @@ export const Wp13LadderMatchResponseSchema = z.object({
   rewards: RewardListSchema,
   playerState: PlayerStateResponseSchema,
   profile: Wp13LadderProfileSchema,
+  battleReport: BattleReportSchema,
+  replayId: Id,
 });
 export type Wp13LadderMatchResponse = z.infer<typeof Wp13LadderMatchResponseSchema>;
 
@@ -476,6 +479,8 @@ export const Wp13BrawlFightResponseSchema = z.object({
   rewards: RewardListSchema,
   playerState: PlayerStateResponseSchema,
   state: Wp13BrawlStateResponseSchema,
+  battleReport: BattleReportSchema,
+  replayId: Id,
 });
 export type Wp13BrawlFightResponse = z.infer<typeof Wp13BrawlFightResponseSchema>;
 
@@ -636,6 +641,8 @@ export const Wp13PointRaceChallengeResponseSchema = z.object({
   rewards: RewardListSchema,
   playerState: PlayerStateResponseSchema,
   state: Wp13PointRaceStateResponseSchema,
+  battleReport: BattleReportSchema,
+  replayId: Id,
 });
 export type Wp13PointRaceChallengeResponse = z.infer<typeof Wp13PointRaceChallengeResponseSchema>;
 
@@ -692,6 +699,8 @@ export const Wp13RescueChallengeResponseSchema = z.object({
   rewards: RewardListSchema,
   playerState: PlayerStateResponseSchema,
   state: Wp13RescueStateResponseSchema,
+  battleReport: BattleReportSchema,
+  replayId: Id,
 });
 export type Wp13RescueChallengeResponse = z.infer<typeof Wp13RescueChallengeResponseSchema>;
 

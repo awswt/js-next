@@ -31,6 +31,8 @@ const SOURCE_LABEL: Record<string, string> = {
   world: '世界地图 · 权威战报回放',
   convoy: '镖局 · 权威战报回放',
   wp8: '将星录 · 权威战报回放',
+  city: '主城巡查 · 权威战报回放',
+  wp13: '军团与跨服竞技 · 权威战报回放',
   replay: '权威战报回放',
 };
 

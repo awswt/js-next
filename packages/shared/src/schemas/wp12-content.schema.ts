@@ -7,6 +7,7 @@
  * - 架构红线：纯 TypeScript + Zod，零运行期环境依赖。
  */
 import { z } from 'zod';
+import { BattleReportSchema } from '../battle/types.js';
 import { REWARD_TYPES } from '../types/enums.js';
 import { RewardSchema } from './tables.schema.js';
 
@@ -580,6 +581,12 @@ export const Wp12WalletSchema = z.object({
 });
 export type Wp12Wallet = z.infer<typeof Wp12WalletSchema>;
 
+export const Wp12CityMaterialsSchema = z.object({
+  buildingDrawing: NonNegInt,
+  buildingMaterial: NonNegInt,
+});
+export type Wp12CityMaterials = z.infer<typeof Wp12CityMaterialsSchema>;
+
 /* -------------------------------------------------------------------------- */
 /* GET /wp12/content                                                          */
 /* -------------------------------------------------------------------------- */
@@ -596,6 +603,7 @@ export const Wp12CityBuildingViewSchema = z.object({
   area: NonNegInt.nullable(),
   buildTime: NonNegInt.nullable(),
   materialConsume: NonNegInt.nullable(),
+  buildCost: NonNegInt,
   interact: z.boolean(),
   desc: z.string().nullable(),
 });
@@ -894,6 +902,7 @@ export type Wp12CityEventView = z.infer<typeof Wp12CityEventViewSchema>;
 export const Wp12CityStateResponseSchema = z.object({
   playerLevel: PosInt,
   wallet: Wp12WalletSchema,
+  materials: Wp12CityMaterialsSchema,
   areas: z.array(Wp12AreaViewSchema),
   buildings: z.array(Wp12CityBuildingViewSchema),
   placed: z.array(Wp12PlacedBuildingSchema),
@@ -920,7 +929,9 @@ export type Wp12AreaUnlockResponse = z.infer<typeof Wp12AreaUnlockResponseSchema
 export const Wp12CityBuildResponseSchema = z.object({
   placed: Wp12PlacedBuildingSchema,
   copperSpent: NonNegInt,
+  materialSpent: NonNegInt,
   wallet: Wp12WalletSchema,
+  materials: Wp12CityMaterialsSchema,
 });
 export type Wp12CityBuildResponse = z.infer<typeof Wp12CityBuildResponseSchema>;
 
@@ -1002,6 +1013,8 @@ export const Wp12PatrolSessionViewSchema = z.object({
   choice: z.union([z.literal(1), z.literal(2)]).nullable(),
   rewardAmount: NonNegInt.nullable(),
   rewardKind: z.string().nullable(),
+  won: z.boolean().nullable(),
+  battleReplayId: z.string().nullable(),
   startedAt: NonNegInt,
   resolvedAt: NonNegInt.nullable(),
 });
@@ -1066,6 +1079,9 @@ export const Wp12PatrolChooseResponseSchema = z.object({
   session: Wp12PatrolSessionViewSchema,
   rewardKind: z.string(),
   rewardAmount: NonNegInt,
+  won: z.boolean().nullable(),
+  battleReport: BattleReportSchema.nullable(),
+  replayId: z.string().nullable(),
   ...RewardBundleFields,
   wallet: Wp12WalletSchema,
 });

@@ -13,6 +13,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sql, type SQL } from 'drizzle-orm';
 import {
+  BattleReportSchema,
   WP13_ASSAULT_DAILY_BATTLES,
   WP13_ASSAULT_MAX_LEVEL,
   WP13_BRAWL_ROUNDS,
@@ -59,7 +60,8 @@ import {
   rescueTokenForQuest,
   rescueTokenGain,
   resolveNationBattle,
-  wp13DeterministicBattle,
+  simulateBattle,
+  type BattleReport,
   type Reward,
   type Wp13ArenaChest,
   type Wp13ArenaChestClaimResponse,
@@ -117,8 +119,10 @@ import type { AppContext } from '../context.js';
 import { SERVER_ROOT } from '../config/table-loader.js';
 import type { DbExecutor } from '../db/client.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
-import { appError } from '../lib/errors.js';
-import { ensurePlayerEntry } from './arena.js';
+import { parseTechSpiritRow } from '../domain/player-modifiers.js';
+import { appError, parseStoredJson } from '../lib/errors.js';
+import { buildConfiguredEnemyUnits, ensurePlayerEntry, loadOpponentUnits } from './arena.js';
+import { loadPlayerBattleContext } from './battle-context.js';
 import { chargeRewards, settle, utcDay } from './phase5.js';
 import { applyRewards } from './rewards.js';
 
@@ -268,6 +272,116 @@ export async function loadWp13Catalog(ctx: Pick<AppContext, 'tables'>): Promise<
 
 function rowsOf(catalog: Wp13Catalog, table: string): Row[] {
   return catalog.tables[table] ?? [];
+}
+
+function buildWp13GuardUnits(
+  tables: AppContext['tables'],
+  options: {
+    prefix: string;
+    level: number;
+    star: number;
+    count: number;
+    rotation?: number;
+  },
+): ReturnType<typeof buildConfiguredEnemyUnits> {
+  const pool = tables.gameConfig.maze.guardPool;
+  if (pool.length === 0) throw appError('INTERNAL_ERROR', '战斗配置缺少守卫池');
+  const count = Math.max(1, Math.min(8, Math.floor(options.count)));
+  const rotation = Math.max(0, Math.floor(options.rotation ?? 0));
+  const entries = Array.from({ length: count }, (_, index) => {
+    const source = pool[(index + rotation) % pool.length]!;
+    return {
+      templateId: source.templateId,
+      level: Math.max(source.level, Math.max(1, Math.floor(options.level))),
+      star: Math.max(source.star, Math.max(1, Math.min(5, Math.floor(options.star)))),
+      slot: index,
+    };
+  });
+  return buildConfiguredEnemyUnits(tables, entries, options.prefix);
+}
+
+async function loadWp13PlayerContext(
+  repos: Repositories,
+  tables: AppContext['tables'],
+  playerId: string,
+  damageBonus = 0,
+) {
+  const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
+  const battleContext = await loadPlayerBattleContext(repos, tables, playerId, techSpirit);
+  if (battleContext.units.length === 0) {
+    throw appError('FORMATION_INVALID', '请先布阵再参与战斗');
+  }
+  if (damageBonus <= 0) return battleContext;
+  return {
+    ...battleContext,
+    units: battleContext.units.map((unit) => ({
+      ...unit,
+      dmgBonus: Math.min(10, (unit.dmgBonus ?? 0) + damageBonus),
+    })),
+  };
+}
+
+function brawlHeartenDamageBonus(catalog: Wp13Catalog, level: number): number {
+  return rowsOf(catalog, 'brawl_heartenings')
+    .filter((row) => {
+      const id = Math.floor(num(row, 'id'));
+      return id > 0 && id <= level;
+    })
+    .reduce((sum, row) => sum + Math.max(0, num(row, 'effect')) / 100, 0);
+}
+
+async function findWp13ReplayByStageId(
+  tx: DbExecutor,
+  playerId: string,
+  stageId: string,
+): Promise<{ id: string; report: BattleReport } | null> {
+  const rows = await dbQuery(
+    tx,
+    `SELECT id, report_json FROM battle_replays
+     WHERE player_id = ? AND stage_id = ?
+     ORDER BY created_at DESC, id DESC LIMIT 1`,
+    [playerId, stageId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    id: str(row, 'id'),
+    report: parseStoredJson(
+      BattleReportSchema,
+      str(row, 'report_json'),
+      'battle_replays.report_json',
+    ),
+  };
+}
+
+async function saveWp13Replay(
+  repos: Repositories,
+  input: {
+    playerId: string;
+    opponentId: string;
+    mode: 'PVE' | 'PVP';
+    stageId: string;
+    seed: number;
+    won: boolean;
+    report: BattleReport;
+    rewards: readonly Reward[];
+    now: number;
+  },
+): Promise<string> {
+  const replayId = randomUUID();
+  await repos.replays.create({
+    id: replayId,
+    playerId: input.playerId,
+    opponentId: input.opponentId,
+    mode: input.mode,
+    stageId: input.stageId,
+    seed: input.seed,
+    won: input.won,
+    reportJson: JSON.stringify(input.report),
+    rewardsJson: JSON.stringify(input.rewards),
+    createdAt: input.now,
+  });
+  return replayId;
 }
 
 export async function getWp13Catalog(ctx: Pick<AppContext, 'tables'>): Promise<Wp13Catalog> {
@@ -1857,11 +1971,20 @@ export async function playLadderMatch(
       );
       const prior = priorRows[0];
       if (prior) {
+        const matchId = str(prior, 'id');
+        const storedReplay = await findWp13ReplayByStageId(
+          tx,
+          playerId,
+          `wp13_ladder:${matchId}`,
+        );
+        if (!storedReplay) {
+          throw appError('INTERNAL_ERROR', '天梯历史战报缺少回放记录', { matchId });
+        }
         const profile = await ladderProfileView(tx, catalog, playerId, seasonKey, now);
         const repos = createRepositories(tx);
         const playerState = await settle(repos, ctx.tables, playerId, now);
         return {
-          matchId: str(prior, 'id'),
+          matchId,
           won: boolValue(prior.won),
           seed: Math.max(0, Math.floor(num(prior, 'seed'))),
           opponent: {
@@ -1877,6 +2000,8 @@ export async function playLadderMatch(
           rewards: parseRewards(prior.rewards_json),
           playerState,
           profile,
+          battleReport: storedReplay.report,
+          replayId: storedReplay.id,
         };
       }
     }
@@ -1911,31 +2036,61 @@ export async function playLadderMatch(
         power: Math.max(1, Math.floor(num(row, 'combat_power', 1))),
       };
     }
-    const outcome = wp13DeterministicBattle({
-      attackPower: Math.max(1, Math.floor(player.combatPower + scoreBefore / 25)),
-      defensePower: Math.max(1, Math.floor(opponent.power + opponent.score / 25)),
+    const attackerTier = ladderScoreTier(scoreBefore, rowsOf(catalog, 'pvp_colors'));
+    const defenderTier = ladderScoreTier(opponent.score, rowsOf(catalog, 'pvp_colors'));
+    const playerContext = await loadWp13PlayerContext(repos, ctx.tables, playerId);
+    let opponentUnits: ReturnType<typeof buildConfiguredEnemyUnits>;
+    let opponentSpiritBeast: Awaited<ReturnType<typeof loadOpponentUnits>>['spiritBeast'];
+    let battleMode: 'PVE' | 'PVP' = 'PVE';
+    if (opponent.kind === 'PLAYER') {
+      const loaded = await loadOpponentUnits(repos, ctx.tables, opponent.id);
+      if (loaded.units.length === 0) {
+        throw appError('PREREQUISITE_NOT_MET', '天梯对手尚未布置阵容');
+      }
+      opponentUnits = loaded.units;
+      opponentSpiritBeast = loaded.spiritBeast;
+      battleMode = 'PVP';
+    } else {
+      opponentUnits = buildWp13GuardUnits(ctx.tables, {
+        prefix: `wp13_ladder_${seed}_${opponent.id}`,
+        level: player.level + Math.min(20, Math.floor(scoreBefore / 500)),
+        star: 1 + Math.floor(scoreBefore / 800),
+        count: 2,
+        rotation: seed,
+      });
+    }
+    const battleReport = simulateBattle({
+      mode: battleMode,
       seed,
+      units: [...playerContext.units, ...opponentUnits],
+      ...(playerContext.spiritBeast || opponentSpiritBeast
+        ? {
+            spiritBeasts: {
+              ...(playerContext.spiritBeast ? { PLAYER: playerContext.spiritBeast } : {}),
+              ...(opponentSpiritBeast ? { ENEMY: opponentSpiritBeast } : {}),
+            },
+          }
+        : {}),
     });
+    const won = battleReport.summary.winnerSide === 'PLAYER';
     const wins = Math.max(0, Math.floor(num(profileRow, 'wins')));
     const losses = Math.max(0, Math.floor(num(profileRow, 'losses')));
     const currentStreak = Math.max(0, Math.floor(num(profileRow, 'streak')));
-    const streakAfter = outcome.won ? currentStreak + 1 : 0;
+    const streakAfter = won ? currentStreak + 1 : 0;
     const bestStreak = Math.max(
       Math.max(0, Math.floor(num(profileRow, 'best_streak'))),
       streakAfter,
     );
-    const attackerTier = ladderScoreTier(scoreBefore, rowsOf(catalog, 'pvp_colors'));
-    const defenderTier = ladderScoreTier(opponent.score, rowsOf(catalog, 'pvp_colors'));
     const scoreDelta = ladderScoreDelta({
       attackerTierId: attackerTier.id,
       defenderTierId: defenderTier.id,
-      won: outcome.won,
+      won,
       streak: streakAfter,
       pvpPoints: rowsOf(catalog, 'pvp_points'),
       streakRows: rowsOf(catalog, 'ladder_consecutive_win_bonuss'),
     });
     const scoreAfter = Math.max(0, scoreBefore + scoreDelta);
-    const matchRewards: Reward[] = outcome.won
+    const matchRewards: Reward[] = won
       ? [
           { type: 'COPPER', amount: 500 + Math.max(0, scoreDelta) * 10 },
           { type: 'SPIRIT', amount: 5 + Math.min(10, streakAfter) },
@@ -1953,8 +2108,8 @@ export async function playLadderMatch(
        WHERE player_id = ? AND season_key = ?`,
       [
         scoreAfter,
-        wins + (outcome.won ? 1 : 0),
-        losses + (outcome.won ? 0 : 1),
+        wins + (won ? 1 : 0),
+        losses + (won ? 0 : 1),
         streakAfter,
         bestStreak,
         Math.max(0, Math.floor(num(profileRow, 'matches_today'))) + 1,
@@ -1979,7 +2134,7 @@ export async function playLadderMatch(
         opponent.name,
         opponent.kind,
         seed,
-        boolParam(ctx, outcome.won),
+        boolParam(ctx, won),
         scoreBefore,
         scoreAfter,
         scoreDelta,
@@ -1988,11 +2143,22 @@ export async function playLadderMatch(
         now,
       ],
     );
+    const replayId = await saveWp13Replay(repos, {
+      playerId,
+      opponentId: opponent.id,
+      mode: battleMode,
+      stageId: `wp13_ladder:${matchId}`,
+      seed,
+      won,
+      report: battleReport,
+      rewards: appliedRewards,
+      now,
+    });
     const playerState = await settle(repos, ctx.tables, playerId, now);
     const profile = await ladderProfileView(tx, catalog, playerId, seasonKey, now);
     return {
       matchId,
-      won: outcome.won,
+      won,
       seed,
       opponent,
       scoreBefore,
@@ -2001,6 +2167,8 @@ export async function playLadderMatch(
       rewards: appliedRewards,
       playerState,
       profile,
+      battleReport,
+      replayId,
     };
   });
 }
@@ -2170,27 +2338,41 @@ export async function fightBrawlRound(
     }
     const heartenLevel = Math.max(0, Math.floor(num(row, 'hearten_level')));
     const seed = ctx.nextSeed() >>> 0;
-    const outcome = wp13DeterministicBattle({
-      attackPower: Math.floor(player.combatPower * (1.05 + heartenLevel * 0.03)) + 100,
-      defensePower: Math.max(
-        100,
-        Math.floor(player.combatPower * (0.92 + ((seed >>> 4) % 40) / 1000)),
-      ),
-      seed,
-    });
     const roundNo = currentRound + 1;
-    const wins = Math.max(0, Math.floor(num(row, 'wins'))) + (outcome.won ? 1 : 0);
-    const streak = outcome.won ? Math.max(0, Math.floor(num(row, 'streak'))) + 1 : 0;
+    const playerContext = await loadWp13PlayerContext(
+      repos,
+      ctx.tables,
+      playerId,
+      brawlHeartenDamageBonus(catalog, heartenLevel),
+    );
+    const enemyUnits = buildWp13GuardUnits(ctx.tables, {
+      prefix: `wp13_brawl_${dateKey}_${roundNo}`,
+      level: player.level + Math.min(20, Math.floor(roundNo / 3)),
+      star: 1 + Math.floor((roundNo - 1) / 8),
+      count: 2,
+      rotation: roundNo + seed,
+    });
+    const battleReport = simulateBattle({
+      mode: 'PVP',
+      seed,
+      units: [...playerContext.units, ...enemyUnits],
+      ...(playerContext.spiritBeast
+        ? { spiritBeasts: { PLAYER: playerContext.spiritBeast } }
+        : {}),
+    });
+    const won = battleReport.summary.winnerSide === 'PLAYER';
+    const wins = Math.max(0, Math.floor(num(row, 'wins'))) + (won ? 1 : 0);
+    const streak = won ? Math.max(0, Math.floor(num(row, 'streak'))) + 1 : 0;
     const bestStreak = Math.max(Math.max(0, Math.floor(num(row, 'best_streak'))), streak);
     const scoreGained = brawlRoundScore({
-      won: outcome.won,
+      won,
       streak,
       heartenLevel,
       roundNo,
       seed,
     });
     const score = Math.max(0, Math.floor(num(row, 'score'))) + scoreGained;
-    const rewards: Reward[] = outcome.won
+    const rewards: Reward[] = won
       ? brawlWinRewards(Math.min(WP13_BRAWL_ROUNDS, wins), rowsOf(catalog, 'brawl_win_bonuss'))
       : [
           { type: 'COPPER', amount: 100 + roundNo * 5 },
@@ -2216,16 +2398,29 @@ export async function fightBrawlRound(
         dateKey,
       ],
     );
+    const replayId = await saveWp13Replay(repos, {
+      playerId,
+      opponentId: `wp13_brawl_round_${roundNo}`,
+      mode: 'PVP',
+      stageId: `wp13_brawl:${dateKey}:${roundNo}`,
+      seed,
+      won,
+      report: battleReport,
+      rewards: applied,
+      now,
+    });
     const playerState = await settle(repos, ctx.tables, playerId, now);
     const state = await buildBrawlStateTx(tx, ctx, catalog, playerId, now);
     return {
       roundNo,
-      won: outcome.won,
+      won,
       seed,
       scoreGained,
       rewards: applied,
       playerState,
       state,
+      battleReport,
+      replayId,
     };
   });
 }
@@ -2837,10 +3032,19 @@ export async function challengePointRace(
       );
       const prior = priorRows[0];
       if (prior) {
+        const matchId = str(prior, 'id');
+        const storedReplay = await findWp13ReplayByStageId(
+          tx,
+          playerId,
+          `wp13_pointrace:${matchId}`,
+        );
+        if (!storedReplay) {
+          throw appError('INTERNAL_ERROR', '积分赛历史战报缺少回放记录', { matchId });
+        }
         const repos = createRepositories(tx);
         const playerState = await settle(repos, ctx.tables, playerId, now);
         return {
-          matchId: str(prior, 'id'),
+          matchId,
           won: boolValue(prior.won),
           seed: Math.max(0, Math.floor(num(prior, 'seed'))),
           opponentName: str(prior, 'opponent_name'),
@@ -2848,6 +3052,8 @@ export async function challengePointRace(
           rewards: parseRewards(prior.rewards_json),
           playerState,
           state: await buildPointRaceStateTx(tx, catalog, playerId, now),
+          battleReport: storedReplay.report,
+          replayId: storedReplay.id,
         };
       }
     }
@@ -2871,13 +3077,44 @@ export async function challengePointRace(
       : opponents[0];
     if (!opponent) throw appError('NOT_FOUND', '积分赛对手不存在或已刷新');
     const seed = ctx.nextSeed() >>> 0;
-    const outcome = wp13DeterministicBattle({
-      attackPower: Math.max(1, Math.floor(player.combatPower)),
-      defensePower: Math.max(1, Math.floor(opponent.power)),
+    const playerContext = await loadWp13PlayerContext(repos, ctx.tables, playerId);
+    const isBot = opponent.id.startsWith('p9_pointrace_bot_');
+    let opponentUnits: ReturnType<typeof buildConfiguredEnemyUnits>;
+    let opponentSpiritBeast: Awaited<ReturnType<typeof loadOpponentUnits>>['spiritBeast'];
+    let battleMode: 'PVE' | 'PVP' = 'PVE';
+    if (isBot) {
+      opponentUnits = buildWp13GuardUnits(ctx.tables, {
+        prefix: `wp13_pointrace_${seed}_${opponent.id}`,
+        level: opponent.level,
+        star: 1 + Math.floor(player.level / 20),
+        count: 2,
+        rotation: seed,
+      });
+    } else {
+      const loaded = await loadOpponentUnits(repos, ctx.tables, opponent.id);
+      if (loaded.units.length === 0) {
+        throw appError('PREREQUISITE_NOT_MET', '积分赛对手尚未布置阵容');
+      }
+      opponentUnits = loaded.units;
+      opponentSpiritBeast = loaded.spiritBeast;
+      battleMode = 'PVP';
+    }
+    const battleReport = simulateBattle({
+      mode: battleMode,
       seed,
+      units: [...playerContext.units, ...opponentUnits],
+      ...(playerContext.spiritBeast || opponentSpiritBeast
+        ? {
+            spiritBeasts: {
+              ...(playerContext.spiritBeast ? { PLAYER: playerContext.spiritBeast } : {}),
+              ...(opponentSpiritBeast ? { ENEMY: opponentSpiritBeast } : {}),
+            },
+          }
+        : {}),
     });
+    const won = battleReport.summary.winnerSide === 'PLAYER';
     const pointsDelta = pointRacePointsDelta({
-      won: outcome.won,
+      won,
       playerLevel: player.level,
       opponentLevel: opponent.level,
       seed,
@@ -2885,7 +3122,7 @@ export async function challengePointRace(
     const pointsBefore = Math.max(0, Math.floor(num(row, 'points')));
     const pointsAfter = Math.max(0, pointsBefore + pointsDelta);
     const level = pointRaceLevelForPoints(pointsAfter);
-    const rewards: Reward[] = outcome.won
+    const rewards: Reward[] = won
       ? [
           { type: 'COPPER', amount: 400 + level * 80 },
           { type: 'SPIRIT', amount: 4 + Math.floor(level / 3) },
@@ -2899,8 +3136,8 @@ export async function challengePointRace(
        WHERE player_id = ? AND season_key = ?`,
       [
         pointsAfter,
-        Math.max(0, Math.floor(num(row, 'wins'))) + (outcome.won ? 1 : 0),
-        Math.max(0, Math.floor(num(row, 'losses'))) + (outcome.won ? 0 : 1),
+        Math.max(0, Math.floor(num(row, 'wins'))) + (won ? 1 : 0),
+        Math.max(0, Math.floor(num(row, 'losses'))) + (won ? 0 : 1),
         fightsToday + 1,
         dateKey,
         now,
@@ -2922,23 +3159,36 @@ export async function challengePointRace(
         opponent.id,
         opponent.name,
         seed,
-        boolParam(ctx, outcome.won),
+        boolParam(ctx, won),
         pointsDelta,
         jsonRewards(applied),
         requestId ?? null,
         now,
       ],
     );
+    const replayId = await saveWp13Replay(repos, {
+      playerId,
+      opponentId: opponent.id,
+      mode: battleMode,
+      stageId: `wp13_pointrace:${matchId}`,
+      seed,
+      won,
+      report: battleReport,
+      rewards: applied,
+      now,
+    });
     const playerState = await settle(repos, ctx.tables, playerId, now);
     return {
       matchId,
-      won: outcome.won,
+      won,
       seed,
       opponentName: opponent.name,
       pointsDelta,
       rewards: applied,
       playerState,
       state: await buildPointRaceStateTx(tx, catalog, playerId, now),
+      battleReport,
+      replayId,
     };
   });
 }
@@ -3146,17 +3396,32 @@ export async function challengeRescueQuest(
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const seed = ctx.nextSeed() >>> 0;
-    const outcome = wp13DeterministicBattle({
-      attackPower: Math.max(1, Math.floor(player.combatPower * 1.2)),
-      defensePower: 300 + questId * 100 + (seed >>> 8) % 120,
-      seed,
+    const npcRows = rowsOf(catalog, 'rescue_quest_npcs').filter(
+      (item) => Math.floor(num(item, 'questid')) === questId,
+    );
+    const playerContext = await loadWp13PlayerContext(repos, ctx.tables, playerId);
+    const enemyUnits = buildWp13GuardUnits(ctx.tables, {
+      prefix: `wp13_rescue_${dateKey}_${questId}`,
+      level: player.level + Math.floor(questId / 3),
+      star: 1 + Math.floor((questId - 1) / 4),
+      count: Math.max(1, npcRows.length),
+      rotation: Math.floor(num(npcRows[0], 'genrealid', questId)),
     });
+    const battleReport = simulateBattle({
+      mode: 'PVE',
+      seed,
+      units: [...playerContext.units, ...enemyUnits],
+      ...(playerContext.spiritBeast
+        ? { spiritBeasts: { PLAYER: playerContext.spiritBeast } }
+        : {}),
+    });
+    const won = battleReport.summary.winnerSide === 'PLAYER';
     const tokenType = rescueTokenForQuest(questId);
-    const tokenGained = outcome.won ? rescueTokenGain(questId) : 0;
+    const tokenGained = won ? rescueTokenGain(questId) : 0;
     const tokens = parseRescueTokens(str(row, 'tokens_json', '{}'));
     if (tokenGained > 0) tokens[tokenType] += tokenGained;
-    const nextCleared = outcome.won ? [...cleared, questId] : cleared;
-    const rewards: Reward[] = outcome.won
+    const nextCleared = won ? [...cleared, questId] : cleared;
+    const rewards: Reward[] = won
       ? [
           { type: 'COPPER', amount: 400 + questId * 100 },
           { type: 'SPIRIT', amount: 3 + Math.floor(questId / 3) },
@@ -3170,16 +3435,29 @@ export async function challengeRescueQuest(
        WHERE player_id = ? AND date_key = ?`,
       [JSON.stringify(tokens), JSON.stringify(nextCleared), now, playerId, dateKey],
     );
+    const replayId = await saveWp13Replay(repos, {
+      playerId,
+      opponentId: `wp13_rescue_quest_${questId}`,
+      mode: 'PVE',
+      stageId: `wp13_rescue:${dateKey}:${questId}`,
+      seed,
+      won,
+      report: battleReport,
+      rewards: applied,
+      now,
+    });
     const playerState = await settle(repos, ctx.tables, playerId, now);
     return {
       questId,
-      won: outcome.won,
+      won,
       seed,
       tokenType,
       tokenGained,
       rewards: applied,
       playerState,
       state: await buildRescueStateTx(tx, ctx, catalog, playerId, now),
+      battleReport,
+      replayId,
     };
   });
 }

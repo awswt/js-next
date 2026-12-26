@@ -65,7 +65,7 @@ export function openReportReplay(
     won: boolean;
     title: string;
     opponentName: string;
-    source?: 'pvp' | 'arena' | 'campaign' | 'world' | 'convoy' | 'wp8' | 'replay';
+    source?: 'pvp' | 'arena' | 'campaign' | 'world' | 'convoy' | 'wp8' | 'city' | 'wp13' | 'replay';
     chapterName?: string;
     chapter?: number | null;
     rewards?: readonly Reward[];

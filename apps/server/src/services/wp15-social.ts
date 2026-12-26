@@ -1957,6 +1957,11 @@ function describeReportSource(stageId: string | null): { source: string; label: 
   if (stageId === 'arena') return { source: 'arena', label: '神将榜' };
   if (!stageId) return { source: 'other', label: '综合战报' };
   if (stageId.startsWith('stage_')) return { source: 'campaign', label: '征战天下' };
+  if (stageId.startsWith('wp12_patrol:')) return { source: 'wp12_patrol', label: '主城巡查' };
+  if (stageId.startsWith('wp13_ladder:')) return { source: 'wp13_ladder', label: '天梯对战' };
+  if (stageId.startsWith('wp13_brawl:')) return { source: 'wp13_brawl', label: '比武大乱斗' };
+  if (stageId.startsWith('wp13_pointrace:')) return { source: 'wp13_pointrace', label: '分组积分赛' };
+  if (stageId.startsWith('wp13_rescue:')) return { source: 'wp13_rescue', label: '烽火驰援' };
   return { source: stageId, label: '玩法战报' };
 }
 

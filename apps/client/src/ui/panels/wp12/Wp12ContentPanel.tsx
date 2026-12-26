@@ -31,9 +31,11 @@ import { useAuthStore } from '../../../stores/auth-store';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore, type ModalInput, type Wp12Tab } from '../../../stores/ui-store';
 import { wp12Api } from '../../../net/wp12-content-api';
+import { campaignApi } from '../../../net/http';
 import { formatNumber, formatRewards } from '../../../lib/format';
 import { FOCUS_RING } from '../../lib/styles';
 import { SelectMenu } from '../../kit';
+import { openReportReplay } from '../wp15/Wp15Shared';
 
 const TAB_DEFS: readonly { key: Wp12Tab; label: string; icon: typeof BookOpen }[] = [
   { key: 'codex', label: '珍宝图鉴', icon: Gift },
@@ -580,6 +582,11 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
     }
     const buildCandidates = (overview?.city.buildings ?? []).filter((building) => building.id > 4);
     const selectedBuilding = buildCandidates.find((building) => building.id === selectedBuildingId) ?? null;
+    const selectedCopperCost = selectedBuilding?.buildCost ?? 0;
+    const selectedMaterialCost = selectedBuilding?.materialConsume ?? 0;
+    const selectedAffordable =
+      city.wallet.copper >= selectedCopperCost &&
+      city.materials.buildingMaterial >= selectedMaterialCost;
     const reloadCity = async () => {
       setCity(await wp12Api.city());
       refreshPlayerState();
@@ -594,7 +601,11 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
       run(`build:${buildingId}`, async () => {
         const result = await wp12Api.build({ buildingId });
         await reloadCity();
-        toast('success', `已建造「${result.placed.name}」`, `消耗铜钱 ${formatNumber(result.copperSpent)}`);
+        toast(
+          'success',
+          `已建造「${result.placed.name}」`,
+          `消耗铜钱 ${formatNumber(result.copperSpent)}${result.materialSpent > 0 ? ` · 建材 ${formatNumber(result.materialSpent)}` : ''}`,
+        );
       });
     const upgrade = (instanceId: number) =>
       run(`upgrade:${instanceId}`, async () => {
@@ -656,6 +667,8 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
             <span className={CHIP}>铜钱 {formatNumber(city.wallet.copper)}</span>
             <span className={CHIP}>金币 {formatNumber(city.wallet.gold)}</span>
             <span className={CHIP}>灵气 {formatNumber(city.wallet.spirit)}</span>
+            <span className={CHIP}>建材 {formatNumber(city.materials.buildingMaterial)}</span>
+            <span className={CHIP}>图纸 {formatNumber(city.materials.buildingDrawing)}</span>
             <span className={CHIP}>已建 {city.placed.length} 座 · 已结算事件 {city.completedEventCount}</span>
           </div>
           <button
@@ -744,20 +757,38 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
                   { value: '', label: '选择建筑…' },
                   ...buildCandidates.map((building) => ({
                     value: String(building.id),
-                    label: `#${building.id} ${building.name}（Lv.${building.openLevel} 开放）`,
+                    label: `#${building.id} ${building.name}（Lv.${building.openLevel} · 铜钱 ${formatNumber(building.buildCost)}${building.materialConsume ? ` · 建材 ${formatNumber(building.materialConsume)}` : ''}）`,
                   })),
                 ]}
               />
               <button
                 type="button"
                 className={`${BTN} ${FOCUS_RING}`}
-                disabled={busy !== null || !selectedBuilding}
+                disabled={busy !== null || !selectedBuilding || !selectedAffordable}
                 onClick={() => selectedBuilding && void build(selectedBuilding.id)}
               >
-                建造
+                {selectedBuilding && !selectedAffordable ? '资源不足' : '建造'}
               </button>
             </div>
           </div>
+          {selectedBuilding ? (
+            <div
+              className={`mb-2 flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-2 text-[12px] ${
+                selectedAffordable
+                  ? 'border-jade-400/25 bg-jade-400/5 text-mist-200'
+                  : 'border-cinnabar-400/30 bg-cinnabar-500/8 text-cinnabar-100'
+              }`}
+              data-testid="wp12-build-quote"
+            >
+              <span>建造 #{selectedBuilding.id} {selectedBuilding.name}</span>
+              <span>铜钱 {formatNumber(selectedCopperCost)}</span>
+              <span>建材 {formatNumber(selectedMaterialCost)}</span>
+              <span>
+                持有 建材 {formatNumber(city.materials.buildingMaterial)} / 图纸{' '}
+                {formatNumber(city.materials.buildingDrawing)}
+              </span>
+            </div>
+          ) : null}
           {city.placed.length === 0 ? (
             <p className="py-3 text-center text-[13px] text-mist-500">尚未建造任何建筑，选择上方建筑开始营建（建筑 5 可生产钱币、29 可收获经验）</p>
           ) : (
@@ -872,7 +903,42 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
       run(`patrol:choose:${sessionId}:${choice}`, async () => {
         const result = await wp12Api.choosePatrol(sessionId, choice);
         await reloadPatrol();
-        toast('reward', `巡查结算 · ${result.rewardKind} ×${formatNumber(result.rewardAmount)}`, describeBundle(result.rewards));
+        if (result.battleReport) {
+          const won = result.won === true;
+          toast(
+            won ? 'reward' : 'info',
+            won
+              ? `巡查战斗胜利 · ${result.rewardKind} ×${formatNumber(result.rewardAmount)}`
+              : '巡查战斗失败',
+            won ? describeBundle(result.rewards) : '本次未获得巡查奖励，请强化阵容后再来巡查。',
+          );
+          openReportReplay(result.battleReport, {
+            won,
+            title: `城市巡查 · ${result.session.eventName}`,
+            opponentName: '巡查敌军',
+            source: 'city',
+            chapterName: '主城巡查',
+            rewards: result.rewards,
+          });
+          return;
+        }
+        toast(
+          'reward',
+          `巡查结算 · ${result.rewardKind} ×${formatNumber(result.rewardAmount)}`,
+          describeBundle(result.rewards),
+        );
+      });
+    const replayPatrol = (replayId: string, eventName: string) =>
+      run(`patrol:replay:${replayId}`, async () => {
+        const replay = await campaignApi.getReplay(replayId);
+        openReportReplay(replay.report, {
+          won: replay.won,
+          title: `城市巡查 · ${eventName}`,
+          opponentName: '巡查敌军',
+          source: 'city',
+          chapterName: '主城巡查',
+          rewards: replay.rewards,
+        });
       });
     const flip = (kind: Wp12FlipKind) =>
       run(`flip:${kind}`, async () => {
@@ -935,7 +1001,9 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
                   <span className="text-[13px] text-mist-100">{choice.text}</span>
                   <span className="text-[12px] text-gold-200">
                     {choice.awardKind} · 公式 {choice.formula}
-                    {choice.fightDifficulty !== null ? ` · 难度 ${choice.fightDifficulty}` : ''}
+                    {choice.fightDifficulty !== null
+                      ? ` · 真实战斗 · 难度 ${choice.fightDifficulty}`
+                      : ''}
                   </span>
                 </button>
               ))}
@@ -1014,10 +1082,25 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
                   <div key={session.id} className="flex items-center justify-between gap-2 text-[12px] text-mist-300">
                     <span>
                       #{session.id} {session.eventName}
+                      {session.won === true ? ' · 战斗胜利' : session.won === false ? ' · 战斗失败' : ''}
                     </span>
-                    <span className="text-gold-200">
-                      {session.rewardKind ?? '已结算'} ×{session.rewardAmount ?? 0}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-gold-200">
+                        {session.rewardKind ?? '已结算'} ×{session.rewardAmount ?? 0}
+                      </span>
+                      {session.battleReplayId ? (
+                        <button
+                          type="button"
+                          className={`${BTN_GHOST} min-h-[30px] px-2 text-[11px] ${FOCUS_RING}`}
+                          disabled={busy !== null}
+                          onClick={() =>
+                            void replayPatrol(session.battleReplayId!, session.eventName)
+                          }
+                        >
+                          回放
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
                 ))}
             </div>

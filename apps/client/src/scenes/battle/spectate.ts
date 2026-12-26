@@ -22,7 +22,7 @@ export interface SpectateHeroRef {
 }
 
 export interface SpectateSession {
-  source: 'pvp' | 'arena' | 'campaign' | 'world' | 'convoy' | 'wp8' | 'replay';
+  source: 'pvp' | 'arena' | 'campaign' | 'world' | 'convoy' | 'wp8' | 'city' | 'wp13' | 'replay';
   /** 结果面板与 HUD 铭牌展示用标题 */
   title: string;
   chapterName: string;

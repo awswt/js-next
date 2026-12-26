@@ -29,6 +29,7 @@ import {
   Wp13PointRaceChallengeResponseSchema,
   Wp13PointRaceClaimResponseSchema,
   Wp13PointRaceStateResponseSchema,
+  Wp13RescueChallengeResponseSchema,
   Wp13UpgradeTechResponseSchema,
 } from '@js/shared';
 import { buildApp } from '../app.js';
@@ -330,6 +331,8 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     });
     const match = parse(Wp13LadderMatchResponseSchema, matchRes);
     expect(match.profile.wins + match.profile.losses).toBe(1);
+    expect(match.battleReport.summary.winnerSide === 'PLAYER').toBe(match.won);
+    expect(match.battleReport.seed).toBe(match.seed);
 
     const replayRes = await app.inject({
       method: 'POST',
@@ -340,11 +343,18 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     const replay = parse(Wp13LadderMatchResponseSchema, replayRes);
     expect(replay.seed).toBe(match.seed);
     expect(replay.scoreDelta).toBe(match.scoreDelta);
+    expect(replay.replayId).toBe(match.replayId);
+    expect(replay.battleReport).toEqual(match.battleReport);
     const countRes = await app.context.db.client.execute({
       sql: 'SELECT COUNT(*) AS c FROM p9_wp13_ladder_matches WHERE player_id = ?',
       args: [player.playerId],
     });
     expect(Number((countRes.rows[0] as unknown as { c: number }).c)).toBe(1);
+    const replayCountRes = await app.context.db.client.execute({
+      sql: 'SELECT COUNT(*) AS c FROM battle_replays WHERE player_id = ? AND stage_id = ?',
+      args: [player.playerId, `wp13_ladder:${match.matchId}`],
+    });
+    expect(Number((replayCountRes.rows[0] as unknown as { c: number }).c)).toBe(1);
 
     for (const kind of ['DAILY', 'SEASON'] as const) {
       const claimRes = await app.inject({
@@ -362,6 +372,38 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
       });
       expect(again.statusCode).toBe(409);
     }
+  });
+
+  it('天梯真人挑战读取对手持久化阵容并写入权威回放', async () => {
+    const defender = await createGuest();
+    const challenger = await createGuest();
+    const match = parse(
+      Wp13LadderMatchResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/ladder/match',
+        headers: challenger.headers,
+        payload: { opponentId: defender.playerId, requestId: 'ladder-player-req' },
+      }),
+    );
+    expect(match.opponent).toMatchObject({
+      id: defender.playerId,
+      kind: 'PLAYER',
+    });
+    expect(match.battleReport.mode).toBe('PVP');
+    expect(
+      match.battleReport.finalUnits.some(
+        (unit) => unit.side === 'ENEMY' && unit.id.startsWith('enemy_'),
+      ),
+    ).toBe(true);
+    const replayRows = await app.context.db.client.execute({
+      sql: 'SELECT opponent_id, mode FROM battle_replays WHERE id = ?',
+      args: [match.replayId],
+    });
+    expect(replayRows.rows[0]).toMatchObject({
+      opponent_id: defender.playerId,
+      mode: 'PVP',
+    });
   });
 
   it('乱斗 25 场完整闭环与奖励不可重复领取', async () => {
@@ -393,10 +435,17 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
       });
       if (res.statusCode === 409) break;
       const fight = parse(Wp13BrawlFightResponseSchema, res);
+      expect(fight.battleReport.summary.winnerSide === 'PLAYER').toBe(fight.won);
+      expect(fight.battleReport.seed).toBe(fight.seed);
       wins = fight.state.profile.wins;
       finished = fight.state.profile.finished;
     }
     expect(finished).toBe(true);
+    const replayCount = await app.context.db.client.execute({
+      sql: 'SELECT COUNT(*) AS c FROM battle_replays WHERE player_id = ? AND stage_id LIKE ?',
+      args: [player.playerId, 'wp13_brawl:%'],
+    });
+    expect(Number((replayCount.rows[0] as unknown as { c: number }).c)).toBe(25);
 
     const claimKinds = ['WIN', 'RANK'] as const;
     if (wins >= 1) {
@@ -526,6 +575,7 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
       payload: { requestId: 'pointrace-req-1' },
     });
     const challenge = parse(Wp13PointRaceChallengeResponseSchema, challengeRes);
+    expect(challenge.battleReport.summary.winnerSide === 'PLAYER').toBe(challenge.won);
     const replay = parse(
       Wp13PointRaceChallengeResponseSchema,
       await app.inject({
@@ -537,6 +587,8 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     );
     expect(replay.seed).toBe(challenge.seed);
     expect(replay.pointsDelta).toBe(challenge.pointsDelta);
+    expect(replay.replayId).toBe(challenge.replayId);
+    expect(replay.battleReport).toEqual(challenge.battleReport);
 
     const claimRes = await app.inject({
       method: 'POST',
@@ -567,6 +619,31 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     expect(refreshRes.statusCode).toBe(200);
     expect(refreshed.refreshUsed).toBe(1);
     expect(refreshed.playerState.player.copper).toBe(copperBefore - 200);
+  });
+
+  it('营救关卡使用真实战斗并将胜负、奖励与回放保持一致', async () => {
+    const player = await createGuest();
+    const result = parse(
+      Wp13RescueChallengeResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/rescue/quests/1/challenge',
+        headers: player.headers,
+        payload: {},
+      }),
+    );
+    expect(result.battleReport.summary.winnerSide === 'PLAYER').toBe(result.won);
+    expect(result.battleReport.seed).toBe(result.seed);
+    expect(result.state.quests.find((quest) => quest.id === 1)?.cleared).toBe(result.won);
+    expect(result.tokenGained > 0).toBe(result.won);
+    expect(result.rewards.length > 0).toBe(true);
+    const replayRows = await app.context.db.client.execute({
+      sql: 'SELECT stage_id, report_json FROM battle_replays WHERE id = ? AND player_id = ?',
+      args: [result.replayId, player.playerId],
+    });
+    expect(replayRows.rows[0]).toMatchObject({
+      stage_id: 'wp13_rescue:2026-12-22:1',
+    });
   });
 
   it('神将榜投影与冠军宝箱领取防重', async () => {

@@ -6,6 +6,7 @@ import { wp13Api } from '../../../net/wp13-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { SealButton } from '../../kit';
+import { openReportReplay } from '../wp15/Wp15Shared';
 import { Wp13Error, Wp13Loading, Wp13SectionTitle, Wp13Stat, WP13_CARD, WP13_SUBCARD } from './wp13-ui';
 
 const TOKEN_LABEL: Record<string, string> = {
@@ -59,6 +60,14 @@ export function Wp13RescueSection({
       setLast(response);
       setState(response.state);
       usePlayerStore.getState().applySnapshot(response.playerState);
+      openReportReplay(response.battleReport, {
+        won: response.won,
+        title: `烽火驰援 · 第 ${response.questId} 营`,
+        opponentName: `驰援守军 ${response.questId}`,
+        source: 'wp13',
+        chapterName: '军团与跨服竞技',
+        rewards: response.rewards,
+      });
       useUiStore.getState().pushToast({
         tone: response.won ? 'reward' : 'info',
         title: response.won ? `第 ${questId} 营救成功` : `第 ${questId} 营救失败`,

@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import {
   AuthResponseSchema,
   INITIAL_MAIN_HERO_PRACTICE,
+  ReplayResponseSchema,
   Wp12AreaUnlockResponseSchema,
   Wp12CityBuildResponseSchema,
   Wp12CityEventChooseResponseSchema,
@@ -90,6 +91,24 @@ async function patchPlayer(
 ): Promise<void> {
   await app.context.db.withTransaction(async (tx) => {
     await createRepositories(tx).players.update(playerId, patch);
+  });
+}
+
+async function patchCurrency(
+  app: FastifyInstance,
+  playerId: string,
+  currency: string,
+  amount: number,
+): Promise<void> {
+  await app.context.db.withTransaction(async (tx) => {
+    const currencies = createRepositories(tx).wp7.currencies;
+    const current = await currencies.get(playerId, currency);
+    await currencies.add(
+      playerId,
+      currency,
+      amount - current,
+      Date.UTC(2026, 11, 22, 8, 0, 0),
+    );
   });
 }
 
@@ -393,6 +412,8 @@ describe('WP12 服务端：主城建筑 / 城市事件 / 巡查 / 翻牌 / 好�
     const { app, now, seed } = await createTestApp(0);
     const { playerId, headers } = await register(app, 'wp12_city');
     await patchPlayer(app, playerId, { level: 40, copper: 5_000_000, gold: 500, spirit: 1000 });
+    await patchCurrency(app, playerId, 'building_material', 5000);
+    await patchCurrency(app, playerId, 'building_drawing', 12);
 
     const cityRes = await app.inject({ method: 'GET', url: '/api/v1/wp12/city', headers });
     expect(cityRes.statusCode, cityRes.body).toBe(200);
@@ -403,6 +424,11 @@ describe('WP12 服务端：主城建筑 / 城市事件 / 巡查 / 翻牌 / 好�
     expect(city.areas.find((a) => a.id === 2)).toMatchObject({ unlocked: false, openLevel: 35, openGold: 50 });
     expect(city.harvestCooldownSec).toBe(10);
     expect(city.buildingTypeNames['5']).toBeTruthy();
+    expect(city.materials).toEqual({ buildingDrawing: 12, buildingMaterial: 5000 });
+    expect(city.buildings.find((building) => building.id === 16)).toMatchObject({
+      buildCost: 1000,
+      materialConsume: 500,
+    });
 
     // 区域 2 解锁：扣 50 金币；重复解锁 409
     const unlockRes = await app.inject({
@@ -432,6 +458,8 @@ describe('WP12 服务端：主城建筑 / 城市事件 / 巡查 / 翻牌 / 好�
     expect(buildRes.statusCode, buildRes.body).toBe(200);
     const built = Wp12CityBuildResponseSchema.parse(buildRes.json());
     expect(built.copperSpent).toBe(1000);
+    expect(built.materialSpent).toBe(500);
+    expect(built.materials).toEqual({ buildingDrawing: 12, buildingMaterial: 4500 });
     expect(built.placed).toMatchObject({ buildingId: 16, level: 1, areaId: 1, nextLevel: 2, nextUpgradeCost: 8000 });
     expect(built.placed.productIds.length).toBeGreaterThan(0);
     const instanceId = built.placed.id;
@@ -460,6 +488,10 @@ describe('WP12 服务端：主城建筑 / 城市事件 / 巡查 / 翻牌 / 好�
       copperSpent += up.copperSpent;
     }
     expect(copperSpent).toBe(8000 + 16000 + 32000 + 64000 + 128000 + 256000);
+    const afterUpgrades = Wp12CityStateResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/wp12/city', headers })).json(),
+    );
+    expect(afterUpgrades.materials.buildingMaterial).toBe(4500);
     const maxRes = await app.inject({
       method: 'POST',
       url: `/api/v1/wp12/city/buildings/${instanceId}/upgrade`,
@@ -511,6 +543,7 @@ describe('WP12 服务端：主城建筑 / 城市事件 / 巡查 / 翻牌 / 好�
         })
       ).json(),
     );
+    expect(build5.materialSpent).toBe(0);
     await patchPlayer(app, playerId, { spirit: 10 });
     const poorRes = await app.inject({
       method: 'POST',
@@ -556,6 +589,48 @@ describe('WP12 服务端：主城建筑 / 城市事件 / 巡查 / 翻牌 / 好�
       headers,
     });
     expect(harvestAgain.statusCode).toBe(409);
+  });
+
+  it('主城建造按 materialConsume 扣建材；不足时不扣铜钱也不落建筑', async () => {
+    const { app } = await createTestApp(0);
+    const { playerId, headers } = await register(app, 'wp12_city_material');
+    await patchPlayer(app, playerId, { level: 40, copper: 100_000 });
+    await patchCurrency(app, playerId, 'building_material', 499);
+
+    const rejected = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp12/city/build',
+      headers,
+      payload: { buildingId: 16 },
+    });
+    expect(rejected.statusCode).toBe(400);
+    expect(rejected.json()).toMatchObject({
+      code: 'INSUFFICIENT_RESOURCES',
+      details: { required: 500, current: 499 },
+    });
+
+    const afterRejected = Wp12CityStateResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/wp12/city', headers })).json(),
+    );
+    expect(afterRejected.wallet.copper).toBe(100_000);
+    expect(afterRejected.materials.buildingMaterial).toBe(499);
+    expect(afterRejected.placed).toHaveLength(0);
+
+    await patchCurrency(app, playerId, 'building_material', 500);
+    const built = Wp12CityBuildResponseSchema.parse(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp12/city/build',
+          headers,
+          payload: { buildingId: 16 },
+        })
+      ).json(),
+    );
+    expect(built.copperSpent).toBe(1000);
+    expect(built.materialSpent).toBe(500);
+    expect(built.materials.buildingMaterial).toBe(0);
+    expect(built.wallet.copper).toBe(99_000);
   });
 
   it('城市事件：单阶段结算发奖、多阶段 3 连问累计分档位、非法选项回滚、无进行中事件 404', async () => {
@@ -837,11 +912,80 @@ describe('WP12 服务端：主城建筑 / 城市事件 / 巡查 / 翻牌 / 好�
     expect(afterPoor.flip.boughtSlots).toBe(0);
   });
 
+  it('巡查战斗：难度选项生成权威战报并落库，胜负与奖励一致，历史记录可回放', async () => {
+    const { app } = await createTestApp(0x30000000);
+    const { playerId, headers } = await register(app, 'wp12_patrol_battle');
+    await patchPlayer(app, playerId, { level: 10 });
+
+    const startRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp12/patrol/start',
+      headers,
+      payload: {},
+    });
+    expect(startRes.statusCode, startRes.body).toBe(200);
+    const started = Wp12PatrolStartResponseSchema.parse(startRes.json());
+    expect(started.session.eventId).toBe(2);
+    expect(started.session.choices[0]?.fightDifficulty).toBe(2);
+
+    const chooseRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp12/patrol/choose',
+      headers,
+      payload: { sessionId: started.session.id, choice: 1 },
+    });
+    expect(chooseRes.statusCode, chooseRes.body).toBe(200);
+    const chosen = Wp12PatrolChooseResponseSchema.parse(chooseRes.json());
+    expect(chosen.battleReport).not.toBeNull();
+    expect(chosen.replayId).not.toBeNull();
+    const expectedWon = chosen.battleReport!.summary.winnerSide === 'PLAYER';
+    expect(chosen.won).toBe(expectedWon);
+    expect(chosen.session.won).toBe(expectedWon);
+    expect(chosen.session.battleReplayId).toBe(chosen.replayId);
+    if (expectedWon) {
+      expect(chosen.rewardAmount).toBeGreaterThan(0);
+      expect(chosen.rewards.length).toBeGreaterThan(0);
+    } else {
+      expect(chosen.rewardAmount).toBe(0);
+      expect(chosen.rewards).toEqual([]);
+    }
+
+    const replayRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/replays/${chosen.replayId}`,
+      headers,
+    });
+    expect(replayRes.statusCode, replayRes.body).toBe(200);
+    const replay = ReplayResponseSchema.parse(replayRes.json());
+    expect(replay.report).toEqual(chosen.battleReport);
+    expect(replay.won).toBe(expectedWon);
+    expect(replay.rewards).toEqual(chosen.rewards);
+
+    const state = Wp12PatrolStateResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/wp12/patrol', headers })).json(),
+    );
+    const settled = state.recentSessions.find((session) => session.id === started.session.id);
+    expect(settled).toMatchObject({
+      won: expectedWon,
+      battleReplayId: chosen.replayId,
+      status: 'DONE',
+    });
+
+    const duplicate = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp12/patrol/choose',
+      headers,
+      payload: { sessionId: started.session.id, choice: 1 },
+    });
+    expect(duplicate.statusCode).toBe(409);
+  });
+
   it('好友主城交互：访问好友主城、建筑互动唯一防重、自交互与不存在建筑被拒', async () => {
     const { app } = await createTestApp(0);
     const host = await register(app, 'wp12_host');
     const visitor = await register(app, 'wp12_visitor');
     await patchPlayer(app, host.playerId, { copper: 5000 });
+    await patchCurrency(app, host.playerId, 'building_material', 500);
 
     // 主城需要先建造 美食街(id=16) 才可互动
     const hostBuild = await app.inject({
