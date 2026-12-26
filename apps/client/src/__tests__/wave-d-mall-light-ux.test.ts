@@ -83,4 +83,13 @@ describe('轨道 4（Wave D）：新商城补齐与外围体验统一', () => {
     expect(GuestAuthRequestSchema.safeParse({ name: '' }).success).toBe(false);
     expect(GuestAuthRequestSchema.safeParse({ extraField: 1 }).success).toBe(false);
   });
+
+  it('WanbaoMallPanel 使用横屏手游比例框、紧凑侧栏并严格互斥渲染行商/招财礼令/兑换', () => {
+    const src = fs.readFileSync(path.join(CLIENT_SRC, 'ui/panels/mall-v2/WanbaoMallPanel.tsx'), 'utf8');
+    expect(src).toContain('max-h-[min(720px,100%,56.25vw)]');
+    expect(src).toContain('max-w-[1280px]');
+    expect(src).toMatch(/exchangeSubTab === 'mystery'\s*\?\s*'神秘行商'\s*:\s*exchangeSubTab === 'workshop'/);
+    expect(src).toContain(") : exchangeSubTab === 'workshop' ? (");
+    expect(src).not.toContain('flex min-h-0 flex-1 flex-col justify-between gap-0.5');
+  });
 });

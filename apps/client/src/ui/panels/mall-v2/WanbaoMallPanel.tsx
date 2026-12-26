@@ -605,7 +605,7 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
     const nameSeen = new Map<string, number>();
 
     return (
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {offers.map((offer) => {
           const firstCost = offer.costOptions[0];
           const priceLabel = firstCost ? formatCostOption(firstCost) : '查看详情';
@@ -666,11 +666,15 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
   };
 
   return (
-    <section
-      aria-label="万宝天阁"
-      data-testid="wanbao-mall-panel"
-      className="hud-safe relative flex h-full w-full flex-col overflow-hidden bg-[linear-gradient(155deg,#18243a_0%,#11192b_58%,#1e2433_100%)] text-[#f8f5ec]"
+    <div
+      className="flex h-full w-full items-center justify-center bg-[rgba(7,11,20,0.88)] sm:p-2"
+      data-testid="wanbao-mall-frame"
     >
+      <section
+        aria-label="万宝天阁"
+        data-testid="wanbao-mall-panel"
+        className="hud-safe relative flex h-full max-h-[min(720px,100%,56.25vw)] w-full max-w-[1280px] flex-col overflow-hidden border-[rgba(242,213,143,0.3)] bg-[linear-gradient(155deg,#18243a_0%,#11192b_58%,#1e2433_100%)] text-[#f8f5ec] shadow-[0_24px_64px_rgba(0,0,0,0.62)] sm:rounded-[14px] sm:border"
+      >
       {/* 顶部薄资源条 */}
       <header className="flex min-h-[44px] shrink-0 items-center justify-between gap-2 border-b border-[rgba(242,213,143,0.26)] bg-[rgba(14,22,38,0.88)] px-3 py-1">
         <div className="flex min-w-0 items-center gap-2">
@@ -719,7 +723,7 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
           <nav
             aria-label="万宝天阁分页"
             role="tablist"
-            className="flex min-h-0 flex-1 flex-col justify-between gap-0.5 overflow-y-auto thin-scroll"
+            className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-1 thin-scroll"
           >
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -1020,7 +1024,13 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
           {!loadError && tab === 'exchange' ? (
             <div className="flex min-w-0 flex-col gap-2" data-testid="shop-tab-content-exchange">
               <ScrollSheet
-                title={exchangeSubTab === 'mystery' ? '神秘行商' : '珍品兑换'}
+                title={
+                  exchangeSubTab === 'mystery'
+                    ? '神秘行商'
+                    : exchangeSubTab === 'workshop'
+                      ? '招财·礼令'
+                      : '珍品兑换'
+                }
                 padding="sm"
                 headerActions={
                   <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="行商与兑换切换">
@@ -1132,47 +1142,10 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
                       renderOfferGrid('mystery', mysteryOffers, '今日行商暂未带来新奇珍。')
                     )}
                   </>
-                ) : (
-                  <>
-                    <div className="scroll-tray mb-2 flex flex-col gap-2 rounded-[10px] p-2 sm:flex-row sm:items-center">
-                      <div className="min-w-0 flex-1">
-                        <div className="mb-1 text-[12px] font-semibold text-[#5d6475]">
-                          批量兑换数量（1–99）
-                        </div>
-                        <QuantityStepper
-                          value={exchangeQty}
-                          min={1}
-                          max={99}
-                          tone="scroll"
-                          testId="shop-exchange-quantity"
-                          ariaLabel="批量兑换数量"
-                          onChange={setExchangeQty}
-                        />
-                      </div>
-                      <div
-                        data-testid="shop-exchange-auto"
-                        className="rounded-[10px] bg-[#faf6ec] px-2.5 py-1 sm:w-[220px]"
-                      >
-                        <ToggleSwitch
-                          checked={exchangeAuto}
-                          onCheckedChange={setExchangeAuto}
-                          label={<span className="text-[13px] font-semibold text-[#232938]">自动最大兑换</span>}
-                          description={<span className="text-[12px] text-[#5d6475]">VIP 6 解锁批量顶格兑换</span>}
-                        />
-                      </div>
-                    </div>
-
-                    {loading && !catalogs.exchange ? (
-                      <div className="py-8 text-center text-[13px] text-[#5d6475]">兑换名册展开中…</div>
-                    ) : (
-                      renderOfferGrid('exchange', exchangeOffers, '暂无可兑换物品。')
-                    )}
-                  </>
-                )}
-                {exchangeSubTab === 'workshop' ? (
+                ) : exchangeSubTab === 'workshop' ? (
                   <div
                     data-testid="mall-workshop-panel"
-                    className="mt-2 grid grid-cols-1 gap-2.5 lg:grid-cols-3"
+                    className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
                   >
                     <article className="scroll-card flex flex-col justify-between gap-2.5 rounded-[12px] p-3">
                       <div>
@@ -1286,7 +1259,43 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
                       </button>
                     </article>
                   </div>
-                ) : null}
+                ) : (
+                  <>
+                    <div className="scroll-tray mb-1.5 flex flex-col gap-1.5 rounded-[10px] px-2.5 py-1.5 sm:flex-row sm:items-center">
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-0.5 text-[11px] font-semibold text-[#5d6475]">
+                          批量兑换数量（1–99）
+                        </div>
+                        <QuantityStepper
+                          value={exchangeQty}
+                          min={1}
+                          max={99}
+                          tone="scroll"
+                          testId="shop-exchange-quantity"
+                          ariaLabel="批量兑换数量"
+                          onChange={setExchangeQty}
+                        />
+                      </div>
+                      <div
+                        data-testid="shop-exchange-auto"
+                        className="rounded-[10px] bg-[#faf6ec] px-2.5 py-1 sm:w-[216px]"
+                      >
+                        <ToggleSwitch
+                          checked={exchangeAuto}
+                          onCheckedChange={setExchangeAuto}
+                          label={<span className="text-[12px] font-semibold text-[#232938]">自动最大兑换</span>}
+                          description={<span className="text-[11px] text-[#5d6475]">VIP 6 解锁批量顶格兑换</span>}
+                        />
+                      </div>
+                    </div>
+
+                    {loading && !catalogs.exchange ? (
+                      <div className="py-8 text-center text-[13px] text-[#5d6475]">兑换名册展开中…</div>
+                    ) : (
+                      renderOfferGrid('exchange', exchangeOffers, '暂无可兑换物品。')
+                    )}
+                  </>
+                )}
               </ScrollSheet>
             </div>
           ) : null}
@@ -1474,5 +1483,6 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
         </div>
       ) : null}
     </section>
+    </div>
   );
 }
