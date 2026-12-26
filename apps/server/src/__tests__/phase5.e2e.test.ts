@@ -61,10 +61,6 @@ import {
   StarSpiritActivateResponseSchema,
   TechResearchResponseSchema,
   WelfareResponseSchema,
-  YabiaoClaimResponseSchema,
-  YabiaoRaidResponseSchema,
-  YabiaoStartResponseSchema,
-  YabiaoViewResponseSchema,
   WsServerMessageSchema,
   type PvpRoomView,
   type WsServerMessage,
@@ -150,7 +146,6 @@ describe('Phase 5 静态目录与鉴权边界', () => {
       ['GET', '/api/v1/arena/ranking'],
       ['GET', '/api/v1/welfare'],
       ['GET', '/api/v1/maze'],
-      ['GET', '/api/v1/yabiao'],
     ] as const) {
       const res = await app.inject({ method, url, payload: method === 'POST' ? {} : undefined });
       expect(res.statusCode, `${method} ${url}`).toBe(401);
@@ -295,7 +290,7 @@ describe('Phase 5 养成闭环（聚贤馆 → 升级升星 → 图鉴 → 装�
   });
 });
 
-describe('Phase 5 神将榜 / 福利 / 聊天历史 / 秘宝迷宫 / 押镖', () => {
+describe('Phase 5 神将榜 / 福利 / 聊天历史 / 秘宝迷宫（旧押镖路由已下线）', () => {
   it('神将榜：排行、真实玩家防守阵容、挑战换位、每日奖励与历史', async () => {
     const a = await createGuest();
     const b = await createGuest();
@@ -404,44 +399,19 @@ describe('Phase 5 神将榜 / 福利 / 聊天历史 / 秘宝迷宫 / 押镖', ()
     expect(again.state.stepsLeft).toBe(maze.state.stepsLeft - 1);
   });
 
-  it('押镖劫镖：开始押镖、队列可见、劫镖结算与到达领取', async () => {
-    const a = await createGuest();
-    const b = await createGuest();
-    await topUp(a.playerId);
-    await topUp(b.playerId);
-    const view0 = parse(YabiaoViewResponseSchema, await app.inject({ method: 'GET', url: '/api/v1/yabiao', headers: a.headers }));
-    expect(view0.state.status).toBe('IDLE');
-    expect(view0.dailyStartLimit).toBe(3);
-
-    const startRes = await app.inject({ method: 'POST', url: '/api/v1/yabiao/start', headers: a.headers, payload: { qualityId: 'yabiao_common' } });
-    const started = parse(YabiaoStartResponseSchema, startRes);
-    expect(started.state.status).toBe('ESCORTING');
-    expect(started.state.rewardCopper).toBe(6000);
-
-    const viewB = parse(YabiaoViewResponseSchema, await app.inject({ method: 'GET', url: '/api/v1/yabiao', headers: b.headers }));
-    expect(viewB.queue.some((q) => q.playerId === a.playerId && q.qualityId === 'yabiao_common')).toBe(true);
-
-    // 自己劫自己 → 400
-    const selfRaid = await app.inject({ method: 'POST', url: '/api/v1/yabiao/raid', headers: a.headers, payload: { targetPlayerId: a.playerId } });
-    expect(selfRaid.statusCode).toBeGreaterThanOrEqual(400);
-
-    const raidRes = await app.inject({ method: 'POST', url: '/api/v1/yabiao/raid', headers: b.headers, payload: { targetPlayerId: a.playerId } });
-    const raid = parse(YabiaoRaidResponseSchema, raidRes);
-    expect(raid.targetPlayerId).toBe(a.playerId);
-    expect(raid.battleReport).toBeTruthy();
-    expect(raid.rewards.length).toBeGreaterThanOrEqual(0);
-    if (raid.won) expect(raid.lootCopper).toBe(Math.floor(6000 * 0.25));
-
-    // 未到时间领取 → 4xx
-    const early = await app.inject({ method: 'POST', url: '/api/v1/yabiao/claim', headers: a.headers, payload: {} });
-    expect(early.statusCode).toBeGreaterThanOrEqual(400);
-
-    // 用未来时间应用（新 app 注入 now）验证到期领取：直接改 startedAt/endsAt 为过去
-    await app.context.db.client.execute({ sql: "UPDATE player_yabiao SET ends_at = ? WHERE player_id = ?", args: [Date.now() - 1000, a.playerId] });
-    const claimRes = await app.inject({ method: 'POST', url: '/api/v1/yabiao/claim', headers: a.headers, payload: {} });
-    const claimed = parse(YabiaoClaimResponseSchema, claimRes);
-    expect(claimed.state.status).toBe('IDLE');
-    expect(claimed.rewards.some((r) => r.type === 'COPPER' && r.amount > 0)).toBe(true);
+  it('旧押镖劫镖路由已物理下线（统一归口 WP14A 镖局 /convoy/*）', async () => {
+    const g = await createGuest();
+    await topUp(g.playerId);
+    const cases: readonly [string, string, Record<string, unknown> | undefined][] = [
+      ['GET', '/api/v1/yabiao', undefined],
+      ['POST', '/api/v1/yabiao/start', { qualityId: 'q1' }],
+      ['POST', '/api/v1/yabiao/claim', {}],
+      ['POST', '/api/v1/yabiao/raid', { targetPlayerId: g.playerId }],
+    ];
+    for (const [method, url, payload] of cases) {
+      const res = await app.inject({ method, url, headers: g.headers, ...(payload ? { payload } : {}) });
+      expect(res.statusCode, `${method} ${url}`).toBe(404);
+    }
   });
 });
 

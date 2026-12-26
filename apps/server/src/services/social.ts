@@ -1,5 +1,6 @@
 /**
- * 社交与日常权威服务：福利成就、世界聊天持久化、秘宝迷宫、押镖/劫镖。
+ * 社交与日常权威服务：福利成就、世界聊天持久化、秘宝迷宫。
+ * （原 Phase 5 押镖/劫镖已于 Wave R3 下线，统一归口 WP14A 镖局。）
  */
 import {
   createSeededRng,
@@ -17,23 +18,16 @@ import {
   type PlayerStateResponse,
   type Reward,
   type WelfareResponse,
-  type YabiaoClaimResponse,
-  type YabiaoQueueEntry,
-  type YabiaoRaidResponse,
-  type YabiaoStartResponse,
-  type YabiaoState,
-  type YabiaoViewResponse,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
-import type { PlayerMazeRow, PlayerRow, PlayerYabiaoRow } from '../db/schema.js';
-import { buildConfiguredEnemyUnits, loadOpponentUnits } from './arena.js';
+import type { PlayerMazeRow, PlayerRow } from '../db/schema.js';
+import { buildConfiguredEnemyUnits } from './arena.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { getTechLevel, parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
 import { applyRewards } from './rewards.js';
 import { settle, utcDay } from './phase5.js';
-import { lockPlayersInOrder } from './player-locks.js';
 
 const MAZE_WEIGHT_KEYS: readonly MazeTileType[] = ['EMPTY', 'TREASURE', 'BLESSING', 'GUARD'];
 
@@ -344,206 +338,6 @@ export async function moveMaze(repos: Repositories, tables: LoadedTables, player
     rewards,
     battleWon,
     battleReport,
-    playerState,
-  };
-}
-
-/* ------------------------------ 押镖 / 劫镖 ------------------------------- */
-
-function defaultYabiaoRow(playerId: string, now: number): PlayerYabiaoRow {
-  return {
-    playerId,
-    status: 'IDLE',
-    qualityId: null,
-    startedAt: null,
-    endsAt: null,
-    rewardCopper: 0,
-    lastResetDate: utcDay(now),
-    escortsStartedToday: 0,
-    raidsDoneToday: 0,
-    raidsReceivedToday: 0,
-    updatedAt: now,
-  };
-}
-
-async function normalizeYabiaoRow(repos: Repositories, playerId: string, now: number): Promise<PlayerYabiaoRow> {
-  const date = utcDay(now);
-  const row = await repos.p5.yabiao.findByPlayerId(playerId);
-  if (!row) {
-    const fresh = defaultYabiaoRow(playerId, now);
-    await repos.p5.yabiao.upsert(fresh);
-    return fresh;
-  }
-  if (row.lastResetDate !== date) {
-    const reset: PlayerYabiaoRow = { ...row, lastResetDate: date, escortsStartedToday: 0, raidsDoneToday: 0, raidsReceivedToday: 0, updatedAt: now };
-    await repos.p5.yabiao.upsert(reset);
-    return reset;
-  }
-  return row;
-}
-
-export function toYabiaoState(row: PlayerYabiaoRow): YabiaoState {
-  const escorting = row.status === 'ESCORTING';
-  return {
-    status: escorting ? 'ESCORTING' : 'IDLE',
-    qualityId: escorting ? row.qualityId : null,
-    startedAt: escorting ? row.startedAt : null,
-    endsAt: escorting ? row.endsAt : null,
-    rewardCopper: escorting ? row.rewardCopper : 0,
-    escortsStartedToday: row.escortsStartedToday,
-    raidsDoneToday: row.raidsDoneToday,
-    raidsReceivedToday: row.raidsReceivedToday,
-    lastResetDate: row.lastResetDate,
-  };
-}
-
-export async function getYabiaoView(repos: Repositories, tables: LoadedTables, playerId: string, now: number): Promise<YabiaoViewResponse> {
-  await settle(repos, tables, playerId, now);
-  const row = await normalizeYabiaoRow(repos, playerId, now);
-  const cfg = tables.gameConfig.yabiao;
-  const escortRows = await repos.p5.yabiao.listEscorting();
-  const queue: YabiaoQueueEntry[] = [];
-  for (const entry of escortRows) {
-    const quality = cfg.qualities.find((q) => q.id === entry.qualityId);
-    if (!quality || entry.startedAt === null || entry.endsAt === null) continue;
-    queue.push({
-      playerId: entry.playerId,
-      name: entry.name,
-      level: entry.level,
-      qualityId: quality.id,
-      qualityName: quality.name,
-      rewardCopper: entry.rewardCopper,
-      startedAt: entry.startedAt,
-      endsAt: entry.endsAt,
-      raidsReceivedToday: entry.raidsReceivedToday,
-      protected: entry.raidsReceivedToday >= cfg.dailyRaidsReceivedLimit,
-      combatPower: entry.combatPower,
-    });
-  }
-  return {
-    date: utcDay(now),
-    state: toYabiaoState(row),
-    queue,
-    dailyStartLimit: cfg.dailyStartLimit,
-    dailyRaidLimit: cfg.dailyRaidLimit,
-    dailyRaidsReceivedLimit: cfg.dailyRaidsReceivedLimit,
-  };
-}
-
-export async function startYabiao(repos: Repositories, tables: LoadedTables, playerId: string, qualityId: string, now: number): Promise<YabiaoStartResponse> {
-  await settle(repos, tables, playerId, now);
-  const player = await repos.players.findById(playerId);
-  if (!player) throw appError('NOT_FOUND', '玩家不存在');
-  const cfg = tables.gameConfig.yabiao;
-  const quality = cfg.qualities.find((q) => q.id === qualityId);
-  if (!quality) throw appError('NOT_FOUND', `未找到镖车品质: ${qualityId}`, { qualityId });
-  const row = await normalizeYabiaoRow(repos, playerId, now);
-  if (row.status === 'ESCORTING') throw appError('CONFLICT', '当前已有镖车在押运中', { endsAt: row.endsAt });
-  if (player.level < quality.requiredPlayerLevel) {
-    throw appError('PREREQUISITE_NOT_MET', `主公等级达到 ${quality.requiredPlayerLevel} 级方可押运${quality.name}`, { requiredLevel: quality.requiredPlayerLevel, level: player.level });
-  }
-  if (row.escortsStartedToday >= cfg.dailyStartLimit) throw appError('PREREQUISITE_NOT_MET', `今日押镖次数已用完（${cfg.dailyStartLimit} 次）`, { limit: cfg.dailyStartLimit });
-  const next: PlayerYabiaoRow = {
-    ...row,
-    status: 'ESCORTING',
-    qualityId: quality.id,
-    startedAt: now,
-    endsAt: now + quality.durationSec * 1000,
-    rewardCopper: quality.rewardCopper,
-    escortsStartedToday: row.escortsStartedToday + 1,
-    raidsReceivedToday: row.raidsReceivedToday,
-    updatedAt: now,
-  };
-  await repos.p5.yabiao.upsert(next);
-  const playerState = await settle(repos, tables, playerId, now);
-  return { state: toYabiaoState(next), playerState };
-}
-
-export async function claimYabiao(repos: Repositories, tables: LoadedTables, playerId: string, now: number): Promise<YabiaoClaimResponse> {
-  await settle(repos, tables, playerId, now);
-  const row = await normalizeYabiaoRow(repos, playerId, now);
-  if (row.status !== 'ESCORTING') throw appError('PREREQUISITE_NOT_MET', '当前没有正在押运的镖车');
-  if (row.endsAt === null || now < row.endsAt) {
-    throw appError('PREREQUISITE_NOT_MET', '镖车尚未抵达终点', { endsAt: row.endsAt, remainingMs: row.endsAt ? row.endsAt - now : 0 });
-  }
-  const rewards: Reward[] = row.rewardCopper > 0 ? [{ type: 'COPPER', amount: row.rewardCopper }] : [];
-  if (rewards.length > 0) await applyRewards(repos, tables, playerId, rewards, now);
-  const next: PlayerYabiaoRow = { ...row, status: 'IDLE', qualityId: null, startedAt: null, endsAt: null, rewardCopper: 0, updatedAt: now };
-  await repos.p5.yabiao.upsert(next);
-  const playerState = await settle(repos, tables, playerId, now);
-  return { rewards, state: toYabiaoState(next), playerState };
-}
-
-export async function raidYabiao(repos: Repositories, tables: LoadedTables, playerId: string, targetPlayerId: string, now: number, seed: number): Promise<YabiaoRaidResponse> {
-  if (targetPlayerId === playerId) throw appError('CONFLICT', '不能劫自己的镖车');
-  // 先按固定顺序锁住双方玩家，再读取镖车并战斗结算；目标领奖、其他玩家劫同一镖车均被串行化。
-  const lockedPlayers = await lockPlayersInOrder(repos, [playerId, targetPlayerId]);
-  const attacker = lockedPlayers.get(playerId);
-  if (!attacker) throw appError('NOT_FOUND', '玩家不存在');
-  const target = lockedPlayers.get(targetPlayerId);
-  if (!target) throw appError('NOT_FOUND', '目标玩家不存在', { targetPlayerId });
-  await settle(repos, tables, playerId, now);
-  const cfg = tables.gameConfig.yabiao;
-  const attackerRow = await normalizeYabiaoRow(repos, playerId, now);
-  if (attackerRow.raidsDoneToday >= cfg.dailyRaidLimit) {
-    throw appError('PREREQUISITE_NOT_MET', `今日劫镖次数已用完（${cfg.dailyRaidLimit} 次）`, { limit: cfg.dailyRaidLimit });
-  }
-  const targetRow = await normalizeYabiaoRow(repos, targetPlayerId, now);
-  if (targetRow.status !== 'ESCORTING' || targetRow.endsAt === null || now >= targetRow.endsAt) {
-    throw appError('PREREQUISITE_NOT_MET', '目标镖车已抵达终点或不在押运中', { targetPlayerId });
-  }
-  if (targetRow.raidsReceivedToday >= cfg.dailyRaidsReceivedLimit) {
-    throw appError('PREREQUISITE_NOT_MET', '目标镖车今日受劫次数已达上限，处于保护状态', { dailyRaidsReceivedLimit: cfg.dailyRaidsReceivedLimit });
-  }
-  const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
-  const attackerCtx = await loadPlayerBattleContext(repos, tables, playerId, techSpirit, { fairyId: attacker.fairyId ?? null });
-  if (attackerCtx.units.length === 0) throw appError('FORMATION_INVALID', '请先布阵再劫镖');
-  const targetCtx = await loadOpponentUnits(repos, tables, targetPlayerId, {});
-  if (targetCtx.units.length === 0) throw appError('PREREQUISITE_NOT_MET', '目标玩家没有可出战的防守阵容');
-  const battleReport = simulateBattle({
-    mode: 'PVP',
-    seed: seed >>> 0,
-    units: [...attackerCtx.units, ...targetCtx.units],
-    ...(attackerCtx.spiritBeast || targetCtx.spiritBeast
-      ? {
-          spiritBeasts: {
-            ...(attackerCtx.spiritBeast ? { PLAYER: attackerCtx.spiritBeast } : {}),
-            ...(targetCtx.spiritBeast ? { ENEMY: targetCtx.spiritBeast } : {}),
-          },
-        }
-      : {}),
-  });
-  const won = battleReport.summary.winnerSide === 'PLAYER';
-  let lootCopper = 0;
-  let targetLossCopper = 0;
-  const rewards: Reward[] = [];
-  if (won) {
-    const base = Math.max(0, targetRow.rewardCopper);
-    lootCopper = Math.min(base, Math.floor((base * cfg.raidLootPct) / 100));
-    targetLossCopper = Math.min(base - lootCopper, Math.floor((base * cfg.defenderLossPct) / 100));
-    if (lootCopper > 0) {
-      rewards.push({ type: 'COPPER', amount: lootCopper });
-      await applyRewards(repos, tables, playerId, rewards, now);
-    }
-    const nextTarget: PlayerYabiaoRow = {
-      ...targetRow,
-      rewardCopper: base - lootCopper - targetLossCopper,
-      raidsReceivedToday: targetRow.raidsReceivedToday + 1,
-      updatedAt: now,
-    };
-    await repos.p5.yabiao.upsert(nextTarget);
-  }
-  const nextAttacker: PlayerYabiaoRow = { ...attackerRow, raidsDoneToday: attackerRow.raidsDoneToday + 1, updatedAt: now };
-  await repos.p5.yabiao.upsert(nextAttacker);
-  const playerState = await settle(repos, tables, playerId, now);
-  return {
-    won,
-    battleReport,
-    rewards,
-    lootCopper,
-    targetLossCopper,
-    targetPlayerId,
-    state: toYabiaoState(nextAttacker),
     playerState,
   };
 }

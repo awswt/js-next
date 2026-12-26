@@ -1,5 +1,6 @@
 /**
- * Phase 5 REST 路由：养成、神将榜、福利、聊天历史、秘宝迷宫、押镖劫镖。
+ * Phase 5 REST 路由：养成、神将榜、福利、聊天历史、秘宝迷宫。
+ * （原押镖劫镖路由已于 Wave R3 下线，统一归口 WP14A 镖局 /convoy/*。）
  * 所有结算在事务内调用权威服务完成，前端只提交意图。
  */
 import type { FastifyPluginAsync } from 'fastify';
@@ -24,9 +25,6 @@ import {
   StarSpiritActivateRequestSchema,
   TechResearchParamsSchema,
   UnequipRequestSchema,
-  YabiaoClaimRequestSchema,
-  YabiaoRaidRequestSchema,
-  YabiaoStartRequestSchema,
   type CatalogResponse,
   type EquipmentListResponse,
   type EquipResponse,
@@ -66,14 +64,10 @@ import {
 } from '../services/arena.js';
 import {
   claimAchievement,
-  claimYabiao,
   getChatHistory,
   getMazeView,
   getWelfare,
-  getYabiaoView,
   moveMaze,
-  raidYabiao,
-  startYabiao,
 } from '../services/social.js';
 import { sendPlayerMail } from '../services/mail.js';
 import { recordQuestEvent } from '../services/quests.js';
@@ -426,47 +420,6 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
       return moveMaze(repos, ctx.tables, auth.playerId, body.x, body.y, now, freshSeed);
-    });
-  });
-
-  /* ------------------------------ 押镖 / 劫镖 ----------------------------- */
-  app.get('/yabiao', { preHandler: adventureGuard }, async (request) => {
-    const auth = getAuth(request);
-    const now = ctx.now();
-    return ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return getYabiaoView(repos, ctx.tables, auth.playerId, now);
-    });
-  });
-
-  app.post('/yabiao/start', { preHandler: adventureGuard }, async (request) => {
-    const auth = getAuth(request);
-    const body = parseInput(YabiaoStartRequestSchema, request.body);
-    const now = ctx.now();
-    return ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return startYabiao(repos, ctx.tables, auth.playerId, body.qualityId, now);
-    });
-  });
-
-  app.post('/yabiao/claim', { preHandler: adventureGuard }, async (request) => {
-    const auth = getAuth(request);
-    parseInput(YabiaoClaimRequestSchema, request.body ?? {});
-    const now = ctx.now();
-    return ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return claimYabiao(repos, ctx.tables, auth.playerId, now);
-    });
-  });
-
-  app.post('/yabiao/raid', { preHandler: adventureGuard }, async (request) => {
-    const auth = getAuth(request);
-    const body = parseInput(YabiaoRaidRequestSchema, request.body);
-    const now = ctx.now();
-    const seed = ctx.nextSeed();
-    return ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return raidYabiao(repos, ctx.tables, auth.playerId, body.targetPlayerId, now, seed);
     });
   });
 

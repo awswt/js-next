@@ -3,22 +3,12 @@ import {
   BookOpen,
   Compass,
   Gift,
-  MapPin,
-  ShieldCheck,
   Sparkles,
-  Swords,
-  Truck,
   Trophy,
 } from 'lucide-react';
 import { z } from 'zod';
 import { PlayerStateResponseSchema } from '@js/shared';
-import type {
-  BattleReport,
-  CatalogResponse,
-  MazeMoveResponse,
-  YabiaoRaidResponse,
-  YabiaoViewResponse,
-} from '@js/shared';
+import type { MazeMoveResponse } from '@js/shared';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { phase5Api } from '../../net/phase5-api';
@@ -147,31 +137,17 @@ const TILE_META: Record<string, { label: string; className: string }> = {
   EXIT: { label: '出', className: 'bg-sky-400/20 text-sky-100 border-sky-300/45' },
 };
 
-function formatDuration(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(total / 60)}分${String(total % 60).padStart(2, '0')}秒`;
-}
-
 export function AdventurePanel({
   initialTab = 'maze',
 }: {
-  initialTab?: 'maze' | 'yabiao';
+  initialTab?: 'maze';
 } = {}) {
   const closeModal = useUiStore((state) => state.closeModal);
   const applySnapshot = usePlayerStore((state) => state.applySnapshot);
-  const snapshot = usePlayerStore((state) => state.snapshot);
   const [tab, setTab] = useState<string>(initialTab);
   const [busy, setBusy] = useState<string | null>(null);
   const [maze, setMaze] = useState<MazeMoveResponse['state'] | null>(null);
   const [mazeResult, setMazeResult] = useState<MazeMoveResponse | null>(null);
-  const [yabiao, setYabiao] = useState<YabiaoViewResponse | null>(null);
-  const [yabiaoResult, setYabiaoResult] = useState<{
-    report: BattleReport;
-    won: boolean;
-    text: string;
-  } | null>(null);
-  const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
-  const [now, setNow] = useState(() => Date.now());
   const [quizBankTotal, setQuizBankTotal] = useState(500);
   const [quizList, setQuizList] = useState<QuizItem[] | null>(null);
   const [quizIdx, setQuizIdx] = useState(0);
@@ -194,10 +170,6 @@ export function AdventurePanel({
   useEffect(() => {
     if (tab === 'maze' && !maze) {
       void phase5Api.maze().then((data) => setMaze(data.state)).catch(() => undefined);
-    }
-    if (tab === 'yabiao') {
-      void phase5Api.yabiao().then(setYabiao).catch(() => undefined);
-      if (!catalog) void phase5Api.catalog().then(setCatalog).catch(() => undefined);
     }
     if (tab === 'quiz' && !quizList) {
       setLoadErrors((previous) => ({ ...previous, quiz: false }));
@@ -237,13 +209,7 @@ export function AdventurePanel({
           .catch(() => setLoadErrors((previous) => ({ ...previous, guildnation: true })));
       }
     }
-  }, [catalog, dongtianGrave, guildNation, maze, pvpCoop, quizList, retryTick, tab]);
-
-  useEffect(() => {
-    if (tab !== 'yabiao') return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [tab]);
+  }, [dongtianGrave, guildNation, maze, pvpCoop, quizList, retryTick, tab]);
 
   const run = async (key: string, fn: () => Promise<void>) => {
     if (busy) return;
@@ -265,46 +231,6 @@ export function AdventurePanel({
       applySnapshot(response.playerState);
     });
 
-  const startYabiao = (qualityId: string) =>
-    run(`yb:${qualityId}`, async () => {
-      const response = await phase5Api.yabiaoStart(qualityId);
-      applySnapshot(response.playerState);
-      setYabiao((previous) =>
-        previous ? { ...previous, state: response.state } : previous,
-      );
-      useUiStore.getState().pushToast({
-        tone: 'success',
-        title: '镖车已出发，护送结束后可领取奖励',
-      });
-      void phase5Api.yabiao().then(setYabiao).catch(() => undefined);
-    });
-
-  const claimYabiao = () =>
-    run('ybclaim', async () => {
-      const response = await phase5Api.yabiaoClaim();
-      applySnapshot(response.playerState);
-      useUiStore.getState().pushToast({
-        tone: 'reward',
-        title: '押镖完成',
-        message: formatRewards(response.rewards),
-      });
-      void phase5Api.yabiao().then(setYabiao).catch(() => undefined);
-    });
-
-  const raidYabiao = (targetPlayerId: string) =>
-    run(`raid:${targetPlayerId}`, async () => {
-      const response: YabiaoRaidResponse = await phase5Api.yabiaoRaid(targetPlayerId);
-      applySnapshot(response.playerState);
-      setYabiaoResult({
-        report: response.battleReport,
-        won: response.won,
-        text: response.won
-          ? `劫镖成功：夺得 ${formatNumber(response.lootCopper)} 铜钱，对方损失 ${formatNumber(response.targetLossCopper)}`
-          : '劫镖失败：对方镖师击退了你',
-      });
-      void phase5Api.yabiao().then(setYabiao).catch(() => undefined);
-    });
-
   const mazeCells = useMemo(() => {
     if (!maze) return [];
     const map = new Map(maze.cells.map((cell) => [`${cell.x},${cell.y}`, cell]));
@@ -324,17 +250,6 @@ export function AdventurePanel({
     return list;
   }, [maze]);
 
-  const myId = snapshot?.player.id ?? '';
-  const ybState = yabiao?.state;
-  const qualities = catalog?.gameConfig.yabiao.qualities ?? [];
-  const ybRemaining = ybState?.status === 'ESCORTING' && ybState.endsAt ? ybState.endsAt - now : 0;
-  const activeQuality = qualities.find((quality) => quality.id === ybState?.qualityId);
-  const ybDurationMs = Math.max(1, (activeQuality?.durationSec ?? 300) * 1000);
-  const escortProgress =
-    ybState?.status === 'ESCORTING'
-      ? Math.min(1, Math.max(0, 1 - ybRemaining / ybDurationMs))
-      : 0;
-  const otherEscorts = (yabiao?.queue ?? []).filter((item) => item.playerId !== myId);
   const currentQuiz = quizList?.[quizIdx];
 
   return (
@@ -454,213 +369,33 @@ export function AdventurePanel({
         ) : null}
 
         {tab === 'yabiao' ? (
-          yabiao === null ? (
-            <div className="flex h-full items-center justify-center text-[14px] text-mist-300">
-              正在整理镖局情报…
-            </div>
-          ) : (
-            <div className="thin-scroll h-full min-h-0 overflow-y-auto px-3 pb-3">
-              <section
-                data-testid="adventure-yabiao-route"
-                className="relative flex min-h-[132px] flex-col justify-center overflow-hidden rounded-[24px] bg-[radial-gradient(ellipse_at_50%_35%,rgba(242,213,143,0.16),rgba(9,17,32,0.5)_55%,rgba(5,11,24,0.78))] px-5"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-[14px] font-semibold text-gold-100">
-                    <Truck size={19} aria-hidden="true" />
-                    镖局押运路线
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {ybState?.status === 'ESCORTING' ? (
-                      <SealButton
-                        variant="secondary"
-                        loading={busy === 'ybclaim'}
-                        disabled={busy !== null || ybRemaining > 0}
-                        onClick={() => void claimYabiao()}
-                        className="min-w-[128px] px-3"
-                      >
-                        {ybRemaining > 0
-                          ? formatDuration(ybRemaining)
-                          : '领取押镖奖励'}
-                      </SealButton>
-                    ) : (
-                      <span className="text-[12px] text-mist-300">
-                        当前没有进行中的镖车
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="relative mx-5 mt-6 h-[2px] bg-gold-200/24">
-                  <div
-                    className="absolute inset-y-0 left-0 bg-gradient-to-r from-jade-400 to-gold-200"
-                    style={{ width: `${escortProgress * 100}%` }}
-                  />
-                  <span className="absolute -left-2 top-1/2 h-[16px] w-[16px] -translate-y-1/2 rounded-full bg-jade-400/70" />
-                  <span className="absolute -right-2 top-1/2 h-[18px] w-[18px] -translate-y-1/2 rotate-45 border border-gold-200/65 bg-ink-950" />
-                  {ybState?.status === 'ESCORTING' ? (
-                    <span
-                      className="absolute top-1/2 flex h-[48px] w-[48px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-gold-300/20 text-gold-100 ring-1 ring-gold-200/55"
-                      style={{
-                        left: `calc(48px + (100% - 96px) * ${escortProgress})`,
-                      }}
-                    >
-                      <Truck size={24} aria-hidden="true" />
-                    </span>
-                  ) : null}
-                </div>
-                <div className="mt-5 flex items-center justify-between text-[12px] text-mist-300">
-                  <span>仙城镖局</span>
-                  <span>
-                    {ybState?.status === 'ESCORTING'
-                      ? `${activeQuality?.name ?? ybState.qualityId}镖车 · ${formatNumber(ybState.rewardCopper)} 铜钱`
-                      : '选择品质后发车'}
-                  </span>
-                  <span>目的地</span>
-                </div>
-              </section>
-
-              <div className="mt-3 grid grid-cols-[minmax(0,1fr)_220px] gap-3">
-                <section>
-                  <h3 className="mb-1 text-[14px] font-semibold text-gold-100">
-                    发车品质
-                  </h3>
-                  <div className="grid grid-cols-3 gap-2">
-                    {qualities.map((quality) => {
-                      const canStart =
-                        ybState?.status === 'IDLE' &&
-                        ybState.escortsStartedToday < yabiao.dailyStartLimit &&
-                        (snapshot?.player.level ?? 1) >= quality.requiredPlayerLevel;
-                      return (
-                        <button
-                          key={quality.id}
-                          type="button"
-                          disabled={busy !== null || !canStart}
-                          onClick={() => void startYabiao(quality.id)}
-                          className={`min-h-[86px] rounded-[18px] px-3 py-2 text-left disabled:opacity-45 ${
-                            canStart
-                              ? 'bg-white/[0.05] hover:bg-white/[0.08]'
-                              : 'bg-white/[0.025]'
-                          } ${FOCUS_RING}`}
-                        >
-                          <span className="block text-[14px] font-semibold text-gold-100">
-                            {quality.name}镖车
-                          </span>
-                          <span className="mt-1 block text-[12px] text-mist-300">
-                            {formatNumber(quality.rewardCopper)} 铜钱 ·{' '}
-                            {quality.durationSec}s
-                          </span>
-                          <span className="mt-1 block text-[12px] text-mist-400">
-                            Lv.{quality.requiredPlayerLevel} · 点击发车
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                <section className="text-[12px] text-mist-300">
-                  <StatLine
-                    label="今日发车"
-                    value={`${ybState?.escortsStartedToday ?? 0}/${yabiao.dailyStartLimit}`}
-                  />
-                  <StatLine
-                    label="今日劫镖"
-                    value={`${ybState?.raidsDoneToday ?? 0}/${yabiao.dailyRaidLimit}`}
-                  />
-                  <StatLine
-                    label="今日被劫"
-                    value={`${ybState?.raidsReceivedToday ?? 0}/${yabiao.dailyRaidsReceivedLimit}`}
-                  />
-                </section>
+          <div className="thin-scroll h-full min-h-0 overflow-y-auto px-3 pb-3">
+            <section
+              data-testid="adventure-yabiao-route"
+              className="relative flex min-h-[132px] flex-col justify-center gap-3 overflow-hidden rounded-[24px] bg-[radial-gradient(ellipse_at_50%_35%,rgba(242,213,143,0.16),rgba(9,17,32,0.5)_55%,rgba(5,11,24,0.78))] px-5 py-4"
+            >
+              <div className="flex items-center gap-2 text-[14px] font-semibold text-gold-100">
+                <Sparkles size={19} aria-hidden="true" />
+                镖局押运路线
               </div>
-
-              {yabiaoResult ? (
-                <section className="mt-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div
-                      className={`text-[14px] font-semibold ${
-                        yabiaoResult.won ? 'text-jade-300' : 'text-cinnabar-400'
-                      }`}
-                    >
-                      {yabiaoResult.text}
-                    </div>
-                    <SealButton
-                      variant="ghost"
-                      onClick={() => setYabiaoResult(null)}
-                      className="px-3"
-                    >
-                      收起战报
-                    </SealButton>
-                  </div>
-                  <BattleReportView
-                    report={yabiaoResult.report}
-                    defaultPlayerWon={yabiaoResult.won}
-                  />
-                </section>
-              ) : null}
-
-              <section className="mt-3">
-                <h3 className="mb-1 flex items-center gap-1.5 text-[14px] font-semibold text-gold-100">
-                  <MapPin size={16} aria-hidden="true" />
-                  镖局护送中的镖车
-                </h3>
-                {otherEscorts.length === 0 ? (
-                  <p className="text-[12px] text-mist-300">此刻没有其他玩家的镖车在途。</p>
-                ) : (
-                  <div className="grid grid-cols-3 gap-2">
-                    {otherEscorts.slice(0, 3).map((item) => {
-                      const left = item.endsAt - now;
-                      const canRaid =
-                        !item.protected &&
-                        (ybState?.status ?? 'IDLE') === 'IDLE' &&
-                        (ybState?.raidsDoneToday ?? 0) < yabiao.dailyRaidLimit &&
-                        item.raidsReceivedToday < yabiao.dailyRaidsReceivedLimit;
-                      return (
-                        <div
-                          key={item.playerId}
-                          className="flex min-h-[92px] items-center gap-3 rounded-[18px] bg-white/[0.04] px-3 py-2"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="truncate text-[14px] font-semibold text-mist-100">
-                                {item.name}
-                              </span>
-                              {item.protected ? (
-                                <ShieldCheck
-                                  size={14}
-                                  className="text-jade-300"
-                                  aria-label="护镖中"
-                                />
-                              ) : null}
-                            </div>
-                            <div className="truncate text-[12px] text-mist-300">
-                              {item.qualityName} · 赏金 {formatNumber(item.rewardCopper)}
-                            </div>
-                            <div className="text-[12px] text-mist-400">
-                              到达 {left > 0 ? formatDuration(left) : '即将到达'} · 战力{' '}
-                              {formatNumber(item.combatPower)}
-                            </div>
-                          </div>
-                          <SealButton
-                            variant="secondary"
-                            loading={busy === `raid:${item.playerId}`}
-                            disabled={busy !== null || !canRaid}
-                            onClick={() => void raidYabiao(item.playerId)}
-                            className="min-w-[76px] shrink-0 px-2 text-cinnabar-400"
-                          >
-                            <Swords size={15} aria-hidden="true" />
-                            劫镖
-                          </SealButton>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            </div>
-          )
+              <p className="text-[12px] text-mist-300">
+                原版 16 段镖局护送与劫镖已统一归口「镖局」面板：发车、护镖事件、劫镖结算与到达领奖均在其中完成。
+              </p>
+              <div>
+                <SealButton
+                  variant="primary"
+                  onClick={() => {
+                    closeModal();
+                    useUiStore.getState().openModal({ type: 'convoy' });
+                  }}
+                  className="min-w-[160px] px-4"
+                >
+                  前往镖局
+                </SealButton>
+              </div>
+            </section>
+          </div>
         ) : null}
-
         {tab === 'quiz' ? (
           quizList === null ? (
             loadErrors.quiz ? (

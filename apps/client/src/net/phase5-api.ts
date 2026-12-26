@@ -27,10 +27,6 @@ import {
   StarSpiritActivateResponseSchema,
   TechResearchResponseSchema,
   WelfareResponseSchema,
-  YabiaoClaimResponseSchema,
-  YabiaoRaidResponseSchema,
-  YabiaoStartResponseSchema,
-  YabiaoViewResponseSchema,
 } from '@js/shared';
 import type {
   AchievementClaimResponse,
@@ -63,10 +59,6 @@ import type {
   StarSpiritActivateResponse,
   TechResearchResponse,
   WelfareResponse,
-  YabiaoClaimResponse,
-  YabiaoRaidResponse,
-  YabiaoStartResponse,
-  YabiaoViewResponse,
 } from '@js/shared';
 import { apiRequest } from './http';
 
@@ -246,25 +238,5 @@ export const phase5Api = {
       method: 'POST',
       body: { x, y },
       schema: MazeMoveResponseSchema,
-    }),
-
-  yabiao: (): Promise<YabiaoViewResponse> =>
-    apiRequest('/yabiao', { schema: YabiaoViewResponseSchema }),
-
-  yabiaoStart: (qualityId: string): Promise<YabiaoStartResponse> =>
-    apiRequest('/yabiao/start', {
-      method: 'POST',
-      body: { qualityId },
-      schema: YabiaoStartResponseSchema,
-    }),
-
-  yabiaoClaim: (): Promise<YabiaoClaimResponse> =>
-    apiRequest('/yabiao/claim', { method: 'POST', body: {}, schema: YabiaoClaimResponseSchema }),
-
-  yabiaoRaid: (targetPlayerId: string): Promise<YabiaoRaidResponse> =>
-    apiRequest('/yabiao/raid', {
-      method: 'POST',
-      body: { targetPlayerId },
-      schema: YabiaoRaidResponseSchema,
     }),
 };
