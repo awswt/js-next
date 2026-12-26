@@ -15,6 +15,7 @@ import type {
 } from '@js/shared';
 import { ApiClientError, capitalApi, playerApi } from '../net/http';
 import { useOnboardingStore } from './onboarding-store';
+import { useWp12CityStore } from './wp12-city-store';
 import { setGameplayLevelProvider, useUiStore } from './ui-store';
 import { formatNumber, formatRewards, formatDurationText } from '../lib/format';
 
@@ -286,6 +287,7 @@ export const usePlayerStore = create<PlayerStoreState>()((set, get) => {
       fetchEpoch += 1;
       fetchInFlight = null;
       useOnboardingStore.getState().clear();
+      useWp12CityStore.getState().clear();
       set({
         snapshot: null,
         status: 'idle',

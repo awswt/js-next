@@ -855,6 +855,8 @@ export const Wp12PlacedBuildingSchema = z.object({
   buildingId: PosInt,
   name: z.string(),
   type: PosInt,
+  /** 原版主城模型资源名（如 capital0/zc_fudi），供 3D 主城按 WP12 状态投影建筑 */
+  modelName: z.string(),
   areaId: PosInt,
   level: PosInt,
   nextLevel: PosInt.nullable(),

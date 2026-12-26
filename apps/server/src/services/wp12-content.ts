@@ -324,6 +324,7 @@ function toPlacedView(data: Wp12ContentFile, row: P9Wp12CityBuildingRow): Wp12Pl
     buildingId: row.buildingId,
     name: building?.name ?? `building_${row.buildingId}`,
     type: building?.type ?? 0,
+    modelName: building?.modelName ?? '',
     areaId: row.areaId,
     level: row.level,
     nextLevel: plan?.nextLevel ?? null,

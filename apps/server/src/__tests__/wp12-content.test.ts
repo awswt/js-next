@@ -460,7 +460,14 @@ describe('WP12 服务端：主城建筑 / 城市事件 / 巡查 / 翻牌 / 好�
     expect(built.copperSpent).toBe(1000);
     expect(built.materialSpent).toBe(500);
     expect(built.materials).toEqual({ buildingDrawing: 12, buildingMaterial: 4500 });
-    expect(built.placed).toMatchObject({ buildingId: 16, level: 1, areaId: 1, nextLevel: 2, nextUpgradeCost: 8000 });
+    expect(built.placed).toMatchObject({
+      buildingId: 16,
+      level: 1,
+      areaId: 1,
+      nextLevel: 2,
+      nextUpgradeCost: 8000,
+      modelName: 'capital0/zc_xiaofandian',
+    });
     expect(built.placed.productIds.length).toBeGreaterThan(0);
     const instanceId = built.placed.id;
     expect(built.wallet.copper).toBe(4_999_000);

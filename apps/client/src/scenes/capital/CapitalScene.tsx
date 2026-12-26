@@ -20,6 +20,7 @@ import { BUILDING_LAYOUT, CAMERA_FAR, CAMERA_FOV, CAMERA_NEAR } from './layout';
 import { PostEffects } from './PostEffects';
 import { SceneLighting } from './SceneLighting';
 import { SkyDome } from './SkyDome';
+import { Wp12CityLayer } from './Wp12CityLayer';
 import { BubbleProjector, WorldBubbleLayer } from './world-bubbles';
 
 export interface CapitalSceneProps {
@@ -139,6 +140,7 @@ export function CapitalScene({ onReady, paused = false }: CapitalSceneProps) {
           ))}
           <BuildingRingsLayer buildings={buildings} />
           <CapitalOriginalFxLayer buildings={buildings} />
+          <Wp12CityLayer />
           {activeEvents.map((event) => (
             <CityEventNode key={event.id} event={event} />
           ))}

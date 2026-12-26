@@ -10,15 +10,18 @@ import {
   type BuildingState,
   type CityEventState,
   type ResourceKey,
+  type Wp12PlacedBuilding,
 } from '@js/shared';
 import { formatCompactNumber, formatCountdown } from '../../lib/format';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
+import { useWp12CityStore } from '../../stores/wp12-city-store';
 import { BUILDING_ICONS } from '../../ui/lib/building-visuals';
 import { isDragGestureActive } from './CameraRig';
 import { EVENT_VISUALS } from './CityEventNode';
 import { forEachReadyBubble, registerBubbleElement } from './bubble-registry';
 import { interactWithCityEvent } from './event-actions';
+import { resolveWp12CapitalBuildings } from './wp12-projection';
 
 interface PendingSummary {
   total: number;
@@ -277,16 +280,67 @@ function EventBubble({ event }: { event: CityEventState }) {
   );
 }
 
+/**
+ * WP12 2D 主城已建造建筑的 3D 铭牌：名称 + 等级，点击打开主城经营面板。
+ */
+function Wp12BuildingBubble({ placed }: { placed: Wp12PlacedBuilding }) {
+  const bubbleId = `wp12:${placed.id}`;
+  const elementRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    registerBubbleElement(bubbleId, elementRef.current);
+    return () => registerBubbleElement(bubbleId, null);
+  }, [bubbleId]);
+
+  const handleOpen = (clickEvent: ReactMouseEvent<HTMLButtonElement>): void => {
+    clickEvent.stopPropagation();
+    if (isDragGestureActive()) return;
+    useUiStore.getState().openModal({ type: 'wp12', initialTab: 'city' });
+  };
+
+  return (
+    <div
+      ref={elementRef}
+      data-bubble-id={bubbleId}
+      style={{ position: 'absolute', left: 0, top: 0, visibility: 'hidden', pointerEvents: 'none', willChange: 'transform' }}
+    >
+      <div
+        style={{ pointerEvents: 'none', transform: 'translate(-50%, -100%)' }}
+        className="flex select-none flex-col items-center"
+      >
+        <button
+          type="button"
+          onClick={handleOpen}
+          aria-label={`进入${placed.name}（${placed.level}级，主城经营）`}
+          style={{ pointerEvents: 'auto' }}
+          className="pointer-events-auto flex h-6 items-center gap-1 whitespace-nowrap rounded-full border border-gold-300/55 bg-ink-950/82 px-2 text-[10px] font-semibold tracking-wide text-mist-100 shadow-[0_3px_10px_rgba(6,12,24,0.55)] backdrop-blur-sm transition-[transform,border-color,background-color] duration-150 hover:border-gold-200 hover:bg-ink-900/95 active:scale-92"
+        >
+          <span>{placed.name}</span>
+          <span className="tabular rounded bg-gold-400/20 px-1 py-px text-[9px] font-bold leading-none text-gold-200">
+            Lv.{placed.level}
+          </span>
+        </button>
+        <span aria-hidden="true" className="h-1.5 w-px bg-gradient-to-b from-gold-300/70 to-transparent" />
+      </div>
+    </div>
+  );
+}
+
 export interface WorldBubbleLayerProps {
   buildings: readonly BuildingState[];
   events: readonly CityEventState[];
 }
 
 export function WorldBubbleLayer({ buildings }: WorldBubbleLayerProps) {
+  const city = useWp12CityStore((state) => state.city);
+  const wp12Views = useMemo(() => resolveWp12CapitalBuildings(city), [city]);
   return (
     <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
       {buildings.map((building) => (
         <BuildingBubble key={building.buildingType} building={building} />
+      ))}
+      {wp12Views.map((view) => (
+        <Wp12BuildingBubble key={view.placed.id} placed={view.placed} />
       ))}
     </div>
   );

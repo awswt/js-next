@@ -17,7 +17,6 @@ import { REWARD_TYPE_LABELS } from '@js/shared';
 import { formatTriggerType } from '../../../lib/zh-labels';
 import type {
   Reward,
-  Wp12CityStateResponse,
   Wp12CodexStateResponse,
   Wp12ContentOverviewResponse,
   Wp12FriendCapitalResponse,
@@ -30,6 +29,7 @@ import type {
 import { useAuthStore } from '../../../stores/auth-store';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore, type ModalInput, type Wp12Tab } from '../../../stores/ui-store';
+import { useWp12CityStore } from '../../../stores/wp12-city-store';
 import { wp12Api } from '../../../net/wp12-content-api';
 import { campaignApi } from '../../../net/http';
 import { formatNumber, formatRewards } from '../../../lib/format';
@@ -105,7 +105,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
   const [codex, setCodex] = useState<Wp12CodexStateResponse | null>(null);
   const [guides, setGuides] = useState<Wp12GuidesResponse | null>(null);
   const [story, setStory] = useState<Wp12StoryStateResponse | null>(null);
-  const [city, setCity] = useState<Wp12CityStateResponse | null>(null);
+  const city = useWp12CityStore((state) => state.city);
   const [patrol, setPatrol] = useState<Wp12PatrolStateResponse | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [quoteIndex, setQuoteIndex] = useState(0);
@@ -164,8 +164,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
           const data = await wp12Api.story();
           if (!cancelled) setStory(data);
         } else if (tab === 'city') {
-          const data = await wp12Api.city();
-          if (!cancelled) setCity(data);
+          await useWp12CityStore.getState().fetchCity({ force: true });
         } else if (tab === 'patrol') {
           const data = await wp12Api.patrol();
           if (!cancelled) setPatrol(data);
@@ -588,7 +587,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
       city.wallet.copper >= selectedCopperCost &&
       city.materials.buildingMaterial >= selectedMaterialCost;
     const reloadCity = async () => {
-      setCity(await wp12Api.city());
+      await useWp12CityStore.getState().fetchCity({ force: true });
       refreshPlayerState();
     };
     const unlockArea = (areaId: number) =>

@@ -43,6 +43,22 @@ export const BUILDING_ORDER: readonly BuildingType[] = [
   'RECRUIT_HALL',
 ];
 
+/**
+ * WP12 2D 主城已建造建筑在 3D 浮空岛上的外环落位（9 席）。
+ * 全部避开六座地标、灵泉溪流、瀑布口与广场草坪，建筑按建造顺序稳定入座。
+ */
+export const CAPITAL_WP12_SLOTS = [
+  [-7.09, -5.54],
+  [-4.36, -7.87],
+  [-0.94, -8.95],
+  [2.63, -8.61],
+  [5.79, -6.89],
+  [2.98, 8.17],
+  [0, 8.7],
+  [-2.98, 8.17],
+  [-8.62, 1.21],
+] as const;
+
 /** 云海三层平面（电影级晨曦破晓：深幽蓝灰云谷 → 暖雾青蓝 → 翻涌亮白云峰 → 熔金朝阳云脊）。 */
 export const CLOUD_SEA_LAYERS = [
   { y: -4.2, scale: 0.08, speed: 0.56, opacity: 0.94, seed: 0.0, deep: '#243a59', mid: '#56769d', light: '#dfe9f5', sun: '#ffbe6b' },
@@ -231,6 +247,7 @@ const FORBIDDEN_BUILDINGS: readonly (readonly [number, number, number])[] = [
     const [x, z] = BUILDING_LAYOUT[type];
     return [x, z, type === 'MAIN_HALL' ? 3.1 : 2.55] as const;
   }),
+  ...CAPITAL_WP12_SLOTS.map(([x, z]) => [x, z, 2.15] as const),
 ];
 
 const FORBIDDEN_EVENTS: readonly (readonly [number, number, number])[] = [
