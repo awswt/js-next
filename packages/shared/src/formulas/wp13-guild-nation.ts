@@ -23,6 +23,15 @@ export const WP13_ASSAULT_MAX_LEVEL = 10;
 export const WP13_POINTRACE_MAX_LEVEL = 14;
 export const WP13_LADDER_BASE_SCORE = 1000;
 export const WP13_ASSAULT_DAILY_BATTLES = 20;
+export const WP13_ASSAULT_STAMINA_START = 2_400;
+export const WP13_ASSAULT_STAMINA_MAX = 3_600;
+export const WP13_ASSAULT_STAMINA_REGEN_PER_HOUR = 100;
+export const WP13_ASSAULT_STAMINA_PACK = 200;
+export const WP13_ASSAULT_STAMINA_GOLD_COST = 50;
+export const WP13_ASSAULT_DOUBLE_GOLD_COST = 100;
+export const WP13_ASSAULT_REVIVE_GOLD_COST = 10;
+export const WP13_ASSAULT_STRONGHOLDS_PER_LAYER = 10;
+export const WP13_ASSAULT_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 export const WP13_POINTRACE_DAILY_FIGHTS = 10;
 
 type Row = Wp13TableRow;
@@ -624,6 +633,102 @@ export function assaultScoreGain(input: {
   const roll = 0.85 + ((input.seed >>> 0) % 1000) / 1000 * 0.4;
   const base = Math.floor(lv * (input.boss ? 2600 : 1500) * roll);
   return Math.max(1, input.double ? base * 2 : base);
+}
+
+export function assaultMonsterTypeForBattle(
+  level: number,
+  bossChance: number,
+  seed: number,
+  rows: readonly Row[],
+): number {
+  const safeLevel = clampInt(level, 1, WP13_ASSAULT_MAX_LEVEL);
+  const safeSeed = Math.abs(Math.floor(seed));
+  if (safeSeed % 100 < clampInt(bossChance, 0, 100)) return 5;
+  const regular = rows
+    .filter(
+      (row) =>
+        wp13Num(row, 'idlevel') === safeLevel &&
+        wp13Num(row, 'monster_type') >= 1 &&
+        wp13Num(row, 'monster_type') <= 4 &&
+        wp13Num(row, 'rate') > 0,
+    )
+    .sort((a, b) => wp13Num(a, 'monster_type') - wp13Num(b, 'monster_type'));
+  if (regular.length === 0) return 1;
+  const total = regular.reduce((sum, row) => sum + wp13Num(row, 'rate'), 0);
+  let roll = Math.floor(safeSeed / 100) % Math.max(1, Math.floor(total));
+  for (const row of regular) {
+    roll -= wp13Num(row, 'rate');
+    if (roll < 0) return Math.max(1, Math.floor(wp13Num(row, 'monster_type', 1)));
+  }
+  return Math.max(1, Math.floor(wp13Num(regular[regular.length - 1], 'monster_type', 1)));
+}
+
+export function assaultMonsterScore(
+  level: number,
+  monsterType: number,
+  rows: readonly Row[],
+): number {
+  const safeLevel = clampInt(level, 1, WP13_ASSAULT_MAX_LEVEL);
+  const row = rows.find(
+    (entry) =>
+      wp13Num(entry, 'idlevel') === safeLevel &&
+      wp13Num(entry, 'monster_type') === Math.floor(monsterType),
+  );
+  return Math.max(0, Math.floor(row ? wp13Num(row, 'score') : 0));
+}
+
+export function assaultMonsterWave(monsterType: number, rows: readonly Row[]): number {
+  const row = rows.find(
+    (entry) => wp13Num(entry, 'troopid') === Math.floor(monsterType),
+  );
+  return clampInt(row ? wp13Num(row, 'wave', 1) : 1, 1, 4);
+}
+
+export function assaultBattleCost(
+  level: number,
+  boss: boolean,
+  rows: readonly Row[],
+): number {
+  const safeLevel = clampInt(level, 1, WP13_ASSAULT_MAX_LEVEL);
+  const row = rows.find((entry) => wp13Num(entry, 'idlevel') === safeLevel);
+  const key = boss ? 'battle_cost_boss' : 'battle_cost';
+  return Math.max(1, Math.floor(row ? wp13Num(row, key, boss ? 650 : 120) : boss ? 650 : 120));
+}
+
+export function assaultHeroBattleCost(quality: string): number {
+  switch (quality) {
+    case 'GOD':
+      return 30;
+    case 'RED':
+      return 25;
+    case 'GOLD':
+      return 20;
+    case 'PURPLE':
+      return 15;
+    default:
+      return 10;
+  }
+}
+
+export function assaultStaminaRegen(
+  current: number,
+  anchorMs: number,
+  nowMs: number,
+): { stamina: number; anchorMs: number } {
+  const safeCurrent = clampInt(current, 0, WP13_ASSAULT_STAMINA_MAX);
+  if (!Number.isFinite(anchorMs) || nowMs <= anchorMs) {
+    return { stamina: safeCurrent, anchorMs: Number.isFinite(anchorMs) ? anchorMs : nowMs };
+  }
+  const hours = Math.floor((nowMs - anchorMs) / 3_600_000);
+  if (hours <= 0) return { stamina: safeCurrent, anchorMs };
+  const next = Math.min(
+    WP13_ASSAULT_STAMINA_MAX,
+    safeCurrent + hours * WP13_ASSAULT_STAMINA_REGEN_PER_HOUR,
+  );
+  return {
+    stamina: next,
+    anchorMs: next >= WP13_ASSAULT_STAMINA_MAX ? nowMs : anchorMs + hours * 3_600_000,
+  };
 }
 
 export function assaultLevelRewards(level: number): Reward[] {

@@ -6,6 +6,9 @@ import { z } from 'zod';
 import {
   Wp13AssaultBattleRequestSchema,
   Wp13AssaultClaimRequestSchema,
+  Wp13AssaultFinishRequestSchema,
+  Wp13AssaultPurchaseRequestSchema,
+  Wp13AssaultReviveRequestSchema,
   Wp13BrawlClaimRequestSchema,
   Wp13BrawlFightRequestSchema,
   Wp13CreateGuildRequestSchema,
@@ -41,6 +44,7 @@ import {
   createGuild,
   donateGuild,
   fightBrawlRound,
+  finishAssault,
   garrisonNationCity,
   getArenaState,
   getAssaultState,
@@ -64,7 +68,9 @@ import {
   listGuilds,
   marchNationCity,
   playLadderMatch,
+  refreshAssault,
   refreshPointRace,
+  reviveAssaultHero,
   resolveGuildApplication,
   settleNationCity,
   transferGuildLeader,
@@ -278,13 +284,28 @@ export const wp13GuildNationRoutes: FastifyPluginAsync = async (app) => {
   });
   app.post('/wp13/assault/buy-stamina', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
-    parseInput(EmptyBodySchema, request.body ?? {});
-    return buyAssaultStamina(ctx, auth.playerId);
+    const body = parseInput(Wp13AssaultPurchaseRequestSchema, request.body ?? {});
+    return buyAssaultStamina(ctx, auth.playerId, body);
   });
   app.post('/wp13/assault/buy-double', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
+    const body = parseInput(Wp13AssaultPurchaseRequestSchema, request.body ?? {});
+    return buyAssaultDouble(ctx, auth.playerId, body);
+  });
+  app.post('/wp13/assault/revive', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13AssaultReviveRequestSchema, request.body ?? {});
+    return reviveAssaultHero(ctx, auth.playerId, body);
+  });
+  app.post('/wp13/assault/refresh', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
     parseInput(EmptyBodySchema, request.body ?? {});
-    return buyAssaultDouble(ctx, auth.playerId);
+    return refreshAssault(ctx, auth.playerId);
+  });
+  app.post('/wp13/assault/finish', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    parseInput(Wp13AssaultFinishRequestSchema, request.body ?? {});
+    return finishAssault(ctx, auth.playerId);
   });
   app.post('/wp13/assault/claim', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);

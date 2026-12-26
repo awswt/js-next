@@ -8,7 +8,12 @@ import {
   Wp13ArenaChestClaimResponseSchema,
   Wp13ArenaStateResponseSchema,
   Wp13AssaultBattleResponseSchema,
+  Wp13AssaultBuyDoubleResponseSchema,
+  Wp13AssaultBuyStaminaResponseSchema,
   Wp13AssaultClaimResponseSchema,
+  Wp13AssaultFinishResponseSchema,
+  Wp13AssaultRefreshResponseSchema,
+  Wp13AssaultReviveResponseSchema,
   Wp13AssaultStateResponseSchema,
   Wp13BrawlClaimResponseSchema,
   Wp13BrawlFightResponseSchema,
@@ -632,8 +637,12 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     }
   });
 
-  it('要塞：体力消耗、层数解锁、购买与奖励防重', async () => {
+  it('要塞：真实战斗回放、阵型费用、购买流水、复活刷新与奖励防重', async () => {
     const player = await createGuest();
+    await app.context.db.client.execute({
+      sql: 'UPDATE player_heroes SET level = 80 WHERE player_id = ?',
+      args: [player.playerId],
+    });
     const initialRes = await app.inject({
       method: 'GET',
       url: '/api/v1/wp13/assault/state',
@@ -641,18 +650,54 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     });
     const initial = parse(Wp13AssaultStateResponseSchema, initialRes);
     expect(initial.profile.maxLevel).toBe(1);
-    expect(initial.profile.stamina).toBe(200);
+    expect(initial.profile.stamina).toBe(2400);
     expect(initial.levels).toHaveLength(10);
+    expect(initial.war).toMatchObject({
+      layer: 1,
+      strongholdsCleared: 0,
+      strongholdTotal: 10,
+      deadHeroIds: [],
+    });
+
+    const weakPlayer = await createGuest();
+    const weakHeroRows = await app.context.db.client.execute({
+      sql: 'SELECT id FROM player_heroes WHERE player_id = ? ORDER BY level ASC, id ASC LIMIT 1',
+      args: [weakPlayer.playerId],
+    });
+    const weakHeroId = String(weakHeroRows.rows[0]?.id);
+    const lostRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/assault/battle',
+      headers: weakPlayer.headers,
+      payload: {
+        level: 1,
+        requestId: 'assault-loss-1',
+        formation: [{ slot: 0, heroId: weakHeroId }],
+      },
+    });
+    const lost = parse(Wp13AssaultBattleResponseSchema, lostRes);
+    expect(lost.won).toBe(false);
+    expect(lost.battleReport?.summary.winnerSide).not.toBe('PLAYER');
+    expect(lost.replayId).toBeTruthy();
+    expect(lost.scoreGained).toBe(0);
+    expect(lost.rewards).toEqual([]);
+    expect(lost.state.profile.score).toBe(0);
+    expect(lost.state.war.strongholdsCleared).toBe(0);
 
     const battle1Res = await app.inject({
       method: 'POST',
       url: '/api/v1/wp13/assault/battle',
       headers: player.headers,
-      payload: { level: 1, requestId: 'assault-req-1' },
+      payload: { level: 1, requestId: 'assault-req-1', boss: false },
     });
     const battle1 = parse(Wp13AssaultBattleResponseSchema, battle1Res);
+    expect(battle1.won).toBe(true);
+    expect(battle1.boss).toBe(battle1.monsterType === 5);
+    expect(battle1.battleReport?.summary.winnerSide).toBe('PLAYER');
+    expect(battle1.replayId).toBeTruthy();
     expect(battle1.scoreGained).toBeGreaterThan(0);
-    expect(battle1.state.profile.stamina).toBe(0);
+    expect(battle1.state.profile.stamina).toBe(2200);
+    expect(battle1.state.war.strongholdsCleared).toBe(1);
 
     const replay1Res = await app.inject({
       method: 'POST',
@@ -662,7 +707,22 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     });
     const replay1 = parse(Wp13AssaultBattleResponseSchema, replay1Res);
     expect(replay1.scoreGained).toBe(battle1.scoreGained);
+    expect(replay1.won).toBe(true);
+    expect(replay1.replayId).toBe(battle1.replayId);
+    expect(replay1.battleReport?.seed).toBe(battle1.seed);
     expect(replay1.state.profile.battlesToday).toBe(1);
+
+    const badFormation = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/assault/battle',
+      headers: player.headers,
+      payload: {
+        level: 1,
+        requestId: 'assault-bad-formation',
+        formation: [{ slot: 0, heroId: 'not-owned-hero' }],
+      },
+    });
+    expect(badFormation.statusCode).toBe(400);
 
     const buyStaminaRes = await app.inject({
       method: 'POST',
@@ -670,14 +730,44 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
       headers: player.headers,
       payload: {},
     });
-    expect(buyStaminaRes.statusCode).toBe(200);
+    const staminaPurchase = parse(Wp13AssaultBuyStaminaResponseSchema, buyStaminaRes);
+    expect(staminaPurchase.staminaAdded).toBe(200);
+    expect(staminaPurchase.goldCost).toBe(50);
+    expect(staminaPurchase.state.profile.stamina).toBe(2400);
     const buyDoubleRes = await app.inject({
       method: 'POST',
       url: '/api/v1/wp13/assault/buy-double',
       headers: player.headers,
-      payload: {},
+      payload: { requestId: 'assault-double-1' },
     });
-    expect(buyDoubleRes.statusCode).toBe(200);
+    const doublePurchase = parse(Wp13AssaultBuyDoubleResponseSchema, buyDoubleRes);
+    expect(doublePurchase.goldCost).toBe(100);
+    expect(doublePurchase.doubleRemaining).toBe(1);
+    const retryDouble = parse(
+      Wp13AssaultBuyDoubleResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/assault/buy-double',
+        headers: player.headers,
+        payload: { requestId: 'assault-double-1' },
+      }),
+    );
+    expect(retryDouble.doubleRemaining).toBe(1);
+    const purchases = await app.context.db.client.execute({
+      sql: `SELECT amount, spend_kind, product_kind FROM player_consume_ledger
+            WHERE player_id = ? ORDER BY product_kind`,
+      args: [player.playerId],
+    });
+    expect(
+      purchases.rows.map((row) => ({
+        amount: Number(row.amount),
+        spendKind: String(row.spend_kind),
+        productKind: String(row.product_kind),
+      })),
+    ).toEqual([
+      { amount: 100, spendKind: 'gold', productKind: 'assault_double' },
+      { amount: 50, spendKind: 'gold', productKind: 'assault_stamina' },
+    ]);
 
     const battle2Res = await app.inject({
       method: 'POST',
@@ -687,7 +777,95 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     });
     const battle2 = parse(Wp13AssaultBattleResponseSchema, battle2Res);
     expect(battle2.doubled).toBe(true);
-    expect(battle2.state.profile.maxLevel).toBeGreaterThanOrEqual(2);
+    expect(battle2.won).toBe(true);
+    expect(battle2.scoreGained).toBeGreaterThan(0);
+    expect(battle2.state.profile.doubleRemaining).toBe(0);
+
+    const heroRows = await app.context.db.client.execute({
+      sql: 'SELECT id FROM player_heroes WHERE player_id = ? ORDER BY id LIMIT 1',
+      args: [player.playerId],
+    });
+    const heroId = String(heroRows.rows[0]?.id);
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_assault_runtime SET dead_heroes_json = ?
+            WHERE player_id = ?`,
+      args: [JSON.stringify([heroId]), player.playerId],
+    });
+    const deadFormation = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/assault/battle',
+      headers: player.headers,
+      payload: {
+        level: 1,
+        requestId: 'assault-dead-hero',
+        formation: [{ slot: 0, heroId }],
+      },
+    });
+    expect(deadFormation.statusCode).toBe(400);
+    const revive = parse(
+      Wp13AssaultReviveResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/assault/revive',
+        headers: player.headers,
+        payload: { heroId, requestId: 'assault-revive-1' },
+      }),
+    );
+    expect(revive.goldCost).toBe(10);
+    expect(revive.state.war.deadHeroIds).not.toContain(heroId);
+    const reviveAgain = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/assault/revive',
+      headers: player.headers,
+      payload: { heroId, requestId: 'assault-revive-2' },
+    });
+    expect(reviveAgain.statusCode).toBe(400);
+
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_assault_profiles SET score = 4000
+            WHERE player_id = ?`,
+      args: [player.playerId],
+    });
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_assault_runtime SET refresh_at = 0
+            WHERE player_id = ?`,
+      args: [player.playerId],
+    });
+    const refreshed = parse(
+      Wp13AssaultRefreshResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/assault/refresh',
+        headers: player.headers,
+        payload: {},
+      }),
+    );
+    expect(refreshed.refreshed).toBe(true);
+    expect(refreshed.state.war.strongholdsCleared).toBe(0);
+    const refreshTooSoon = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/assault/refresh',
+      headers: player.headers,
+      payload: {},
+    });
+    expect(refreshTooSoon.statusCode).toBe(409);
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_assault_runtime SET strongholds_cleared = 10
+            WHERE player_id = ?`,
+      args: [player.playerId],
+    });
+    const finished = parse(
+      Wp13AssaultFinishResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/assault/finish',
+        headers: player.headers,
+        payload: { requestId: 'assault-finish-1' },
+      }),
+    );
+    expect(finished).toMatchObject({ finished: true, layer: 1, nextLayer: 2 });
+    expect(finished.state.war).toMatchObject({ layer: 2, strongholdsCleared: 0 });
+    expect(finished.state.profile.maxLevel).toBeGreaterThanOrEqual(2);
 
     const levelClaim = await app.inject({
       method: 'POST',

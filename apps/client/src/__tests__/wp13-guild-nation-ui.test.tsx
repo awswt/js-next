@@ -5,13 +5,21 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type {
+  PlayerStateResponse,
   Wp13AssaultStateResponse,
   Wp13BrawlStateResponse,
   Wp13GuildStateResponse,
   Wp13NationStateResponse,
 } from '@js/shared';
+import { usePlayerStore } from '../stores/player-store';
 import { useUiStore } from '../stores/ui-store';
-import { Wp13AssaultSection } from '../ui/panels/wp13/Wp13AssaultSection';
+import {
+  buildAssaultFormationSlots,
+  buildInitialAssaultFormationDraft,
+  toggleAssaultFormationHero,
+  Wp13AssaultSection,
+  type AssaultFormationDraft,
+} from '../ui/panels/wp13/Wp13AssaultSection';
 import { Wp13BrawlSection } from '../ui/panels/wp13/Wp13BrawlSection';
 import { Wp13GuildNationPanel } from '../ui/panels/wp13/Wp13GuildNationPanel';
 import { Wp13GuildSection } from '../ui/panels/wp13/Wp13GuildSection';
@@ -168,7 +176,7 @@ const assaultState: Wp13AssaultStateResponse = {
   profile: {
     maxLevel: 2,
     score: 3200,
-    stamina: 400,
+    stamina: 2400,
     doubleRemaining: 1,
     battlesToday: 2,
   },
@@ -199,10 +207,19 @@ const assaultState: Wp13AssaultStateResponse = {
     claimed: false,
     rewards: [{ type: 'COPPER', amount: 3300 }],
   },
+  war: {
+    layer: 1,
+    strongholdsCleared: 4,
+    strongholdTotal: 10,
+    deadHeroIds: ['hero-2'],
+    refreshAt: Date.UTC(2026, 11, 27, 1, 30),
+    finishReady: false,
+  },
 };
 
 describe('WP13 前端面板与入口', () => {
   beforeEach(() => {
+    usePlayerStore.setState({ snapshot: null });
     useUiStore.setState({ modalStack: [] });
   });
 
@@ -258,7 +275,110 @@ describe('WP13 前端面板与入口', () => {
     expect(assaultHtml).toContain('data-testid="wp13-assault-level-1"');
     expect(assaultHtml).toContain('挑战第 2 层');
     expect(assaultHtml).toContain('+200 体力');
+    expect(assaultHtml).toContain('双倍次数（100 金币）');
+    expect(assaultHtml).toContain('data-testid="wp13-assault-war"');
     expect(assaultHtml).toContain('2026-12');
+  });
+
+  it('要塞战况展示据点进度、阵亡名单、刷新与完成入口', () => {
+    const html = renderToStaticMarkup(
+      createElement(Wp13AssaultSection, { initialState: assaultState }),
+    );
+    expect(html).toContain('当前层：第 1 层');
+    expect(html).toContain('据点进度：4/10');
+    expect(html).toContain('阵亡武将：1');
+    expect(html).toContain('下次刷新：');
+    expect(html).toContain('复活（10 金币）');
+    expect(html).toContain('data-testid="wp13-assault-refresh"');
+    expect(html).toContain('data-testid="wp13-assault-finish"');
+    expect(html).toContain('上限 3600');
+  });
+
+  it('要塞阵容映射玩家已拥有武将，过滤阵亡并最多选择 8 人', () => {
+    const snapshot = {
+      player: {
+        id: 'player-1',
+        name: '姜子牙',
+        level: 30,
+        exp: 0,
+        title: '军师',
+        vipLevel: 0,
+        allianceId: null,
+        allianceName: null,
+        allianceRole: null,
+      },
+      heroes: [
+        { id: 'hero-1', name: '哪吒', level: 30 },
+        { id: 'hero-2', name: '杨戬', level: 28 },
+      ],
+      formation: [
+        { slot: 0, heroId: 'hero-1' },
+        { slot: 1, heroId: 'hero-2' },
+      ],
+    } as unknown as PlayerStateResponse;
+    usePlayerStore.setState({ snapshot });
+    try {
+      const html = renderToStaticMarkup(
+        createElement(Wp13AssaultSection, { initialState: assaultState }),
+      );
+      expect(html).toContain('出征阵容（可选）');
+      expect(html).toContain('已选 1/8');
+      expect(html).toContain('data-testid="wp13-assault-formation-slots"');
+      expect(html).toContain('data-testid="wp13-assault-hero-hero-1"');
+      expect(html).toContain('data-testid="wp13-assault-hero-hero-2"');
+      expect(html).toContain('哪吒');
+      expect(html).toContain('杨戬');
+      expect(html).toContain('阵亡');
+    } finally {
+      usePlayerStore.setState({ snapshot: null });
+    }
+
+    const initial = buildInitialAssaultFormationDraft(
+      {
+        heroes: [{ id: 'hero-1' }, { id: 'hero-2' }, { id: 'hero-3' }],
+        formation: [
+          { slot: 0, heroId: 'hero-1' },
+          { slot: 1, heroId: 'hero-99' },
+          { slot: 2, heroId: 'hero-2' },
+          { slot: 8, heroId: 'hero-3' },
+          { slot: 3, heroId: 'hero-1' },
+        ],
+      },
+      ['hero-2'],
+    );
+    expect(initial).toEqual({ 0: 'hero-1' });
+
+    const ownedHeroIds = new Set(
+      Array.from({ length: 9 }, (_, index) => `hero-${index + 1}`),
+    );
+    let draft: AssaultFormationDraft = {};
+    for (const heroId of ownedHeroIds) {
+      draft = toggleAssaultFormationHero(draft, heroId, ownedHeroIds, ['hero-2']);
+    }
+    const slots = buildAssaultFormationSlots(draft, ownedHeroIds, ['hero-2']);
+    expect(slots).toHaveLength(8);
+    expect(slots.map((entry) => entry.slot)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(Object.values(draft)).not.toContain('hero-2');
+
+    const rejectedNinth = toggleAssaultFormationHero(
+      draft,
+      'hero-10',
+      new Set([...ownedHeroIds, 'hero-10']),
+      [],
+    );
+    expect(rejectedNinth).toEqual(draft);
+    const removed = toggleAssaultFormationHero(draft, 'hero-1', ownedHeroIds, ['hero-2']);
+    expect(Object.values(removed)).not.toContain('hero-1');
+    expect(
+      buildAssaultFormationSlots(
+        { ...draft, 8: 'hero-10' },
+        new Set(['hero-1', 'hero-3']),
+        ['hero-2'],
+      ),
+    ).toEqual([
+      { slot: 0, heroId: 'hero-1' },
+      { slot: 1, heroId: 'hero-3' },
+    ]);
   });
 
   it('ui-store 可打开 wp13 模态并按入口指定初始页签', () => {
@@ -284,5 +404,8 @@ describe('WP13 前端面板与入口', () => {
     expect(apiSource).toContain('/wp13/arena/chest/claim');
     expect(apiSource).toContain('/wp13/pointrace/challenge');
     expect(apiSource).toContain('/wp13/rescue/quests/');
+    expect(apiSource).toContain('/wp13/assault/revive');
+    expect(apiSource).toContain('/wp13/assault/refresh');
+    expect(apiSource).toContain('/wp13/assault/finish');
   });
 });

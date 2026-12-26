@@ -15,7 +15,15 @@ import { sql, type SQL } from 'drizzle-orm';
 import {
   BattleReportSchema,
   WP13_ASSAULT_DAILY_BATTLES,
+  WP13_ASSAULT_DOUBLE_GOLD_COST,
   WP13_ASSAULT_MAX_LEVEL,
+  WP13_ASSAULT_REFRESH_INTERVAL_MS,
+  WP13_ASSAULT_REVIVE_GOLD_COST,
+  WP13_ASSAULT_STAMINA_GOLD_COST,
+  WP13_ASSAULT_STAMINA_MAX,
+  WP13_ASSAULT_STAMINA_PACK,
+  WP13_ASSAULT_STAMINA_START,
+  WP13_ASSAULT_STRONGHOLDS_PER_LAYER,
   WP13_BRAWL_ROUNDS,
   WP13_GUILD_DONATION_DAILY_LIMIT,
   WP13_POINTRACE_DAILY_FIGHTS,
@@ -25,10 +33,15 @@ import {
   arenaChestTierForRank,
   arenaChallengeCooldownCost,
   arenaSeasonKey,
+  assaultBattleCost,
   assaultDailyRewards,
+  assaultHeroBattleCost,
   assaultLevelRewards,
-  assaultScoreGain,
+  assaultMonsterScore,
+  assaultMonsterTypeForBattle,
+  assaultMonsterWave,
   assaultScoreTarget,
+  assaultStaminaRegen,
   assaultStaminaCost,
   brawlRankForScore,
   brawlRankRewards,
@@ -77,6 +90,11 @@ import {
   type Wp13AssaultBuyDoubleResponse,
   type Wp13AssaultBuyStaminaResponse,
   type Wp13AssaultClaimResponse,
+  type Wp13AssaultFinishResponse,
+  type Wp13AssaultPurchaseRequest,
+  type Wp13AssaultRefreshResponse,
+  type Wp13AssaultReviveRequest,
+  type Wp13AssaultReviveResponse,
   type Wp13AssaultStateResponse,
   type Wp13BrawlClaimResponse,
   type Wp13BrawlFightResponse,
@@ -126,12 +144,14 @@ import {
 import type { AppContext } from '../context.js';
 import { SERVER_ROOT } from '../config/table-loader.js';
 import type { DbExecutor } from '../db/client.js';
+import type { PlayerFormationRow } from '../db/schema.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError, parseStoredJson } from '../lib/errors.js';
 import { buildConfiguredEnemyUnits, ensurePlayerEntry, loadOpponentUnits } from './arena.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { chargeRewards, settle, utcDay } from './phase5.js';
+import { ensureAssaultRuntimeSchema } from '../db/wp13-assault-runtime.schema.js';
 import { ensureNationRuntimeSchema } from '../db/wp13-nation-runtime.schema.js';
 import {
   addPlayerReputationInTransaction,
@@ -3163,6 +3183,30 @@ export async function claimBrawlReward(
 
 /* ------------------------------ 要塞 ------------------------------------- */
 
+interface AssaultContext {
+  row: Row;
+  runtime: Row;
+  deadHeroIds: string[];
+}
+
+function readAssaultDeadHeroes(raw: unknown): string[] {
+  if (typeof raw !== 'string' || raw.trim() === '') return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? [
+          ...new Set(
+            parsed.filter(
+              (item): item is string => typeof item === 'string' && item.length > 0,
+            ),
+          ),
+        ]
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 async function ensureAssaultProfile(
   tx: DbExecutor,
   ctx: AppContext,
@@ -3176,14 +3220,14 @@ async function ensureAssaultProfile(
     `INSERT INTO p9_wp13_assault_profiles
       (player_id, season_key, max_level, score, stamina, double_remaining, battles_today,
        last_reset_date, claimed_daily_date, updated_at)
-     VALUES (?, ?, 1, 0, 200, 0, 0, ?, NULL, ?)
+     VALUES (?, ?, 1, 0, ?, 0, 0, ?, NULL, ?)
      ON CONFLICT (player_id, season_key) DO NOTHING`,
-    [playerId, seasonKey, dateKey, now],
+    [playerId, seasonKey, WP13_ASSAULT_STAMINA_START, dateKey, now],
   );
   await dbQuery(
     tx,
     `UPDATE p9_wp13_assault_profiles
-     SET stamina = 200, double_remaining = 0, battles_today = 0, last_reset_date = ?, updated_at = ?
+     SET battles_today = 0, last_reset_date = ?, updated_at = ?
      WHERE player_id = ? AND season_key = ? AND COALESCE(last_reset_date, '') <> ?`,
     [dateKey, now, playerId, seasonKey, dateKey],
   );
@@ -3196,6 +3240,54 @@ async function ensureAssaultProfile(
   return rows[0];
 }
 
+async function loadAssaultContext(
+  tx: DbExecutor,
+  ctx: AppContext,
+  playerId: string,
+  seasonKey: string,
+  now: number,
+): Promise<AssaultContext> {
+  const row = await ensureAssaultProfile(tx, ctx, playerId, seasonKey, now);
+  await dbQuery(
+    tx,
+    `INSERT INTO p9_wp13_assault_runtime
+      (player_id, season_key, stamina_at, layer, strongholds_cleared, dead_heroes_json,
+       refresh_at, updated_at)
+     VALUES (?, ?, ?, 1, 0, '[]', ?, ?)
+     ON CONFLICT (player_id, season_key) DO NOTHING`,
+    [playerId, seasonKey, now, now + WP13_ASSAULT_REFRESH_INTERVAL_MS, now],
+  );
+  const runtimeRows = await dbQuery(
+    tx,
+    'SELECT * FROM p9_wp13_assault_runtime WHERE player_id = ? AND season_key = ?',
+    [playerId, seasonKey],
+  );
+  const runtime = runtimeRows[0];
+  if (!runtime) throw appError('INTERNAL_ERROR', '要塞战局初始化失败');
+  const staminaAt = Math.max(0, Math.floor(num(runtime, 'stamina_at', now)));
+  const currentStamina = Math.max(0, Math.floor(num(row, 'stamina')));
+  const regen = assaultStaminaRegen(currentStamina, staminaAt, now);
+  if (regen.stamina !== currentStamina || regen.anchorMs !== staminaAt) {
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_assault_profiles SET stamina = ?, updated_at = ?
+       WHERE player_id = ? AND season_key = ?`,
+      [regen.stamina, now, playerId, seasonKey],
+    );
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_assault_runtime SET stamina_at = ?, updated_at = ?
+       WHERE player_id = ? AND season_key = ?`,
+      [regen.anchorMs, now, playerId, seasonKey],
+    );
+  }
+  return {
+    row: { ...row, stamina: regen.stamina },
+    runtime: { ...runtime, stamina_at: regen.anchorMs },
+    deadHeroIds: readAssaultDeadHeroes(runtime.dead_heroes_json),
+  };
+}
+
 async function buildAssaultStateTx(
   tx: DbExecutor,
   ctx: AppContext,
@@ -3204,7 +3296,13 @@ async function buildAssaultStateTx(
   now: number,
 ): Promise<Wp13AssaultStateResponse> {
   const seasonKey = arenaSeasonKey(now);
-  const row = await ensureAssaultProfile(tx, ctx, playerId, seasonKey, now);
+  const { row, runtime, deadHeroIds } = await loadAssaultContext(
+    tx,
+    ctx,
+    playerId,
+    seasonKey,
+    now,
+  );
   const maxLevel = Math.max(1, Math.min(WP13_ASSAULT_MAX_LEVEL, Math.floor(num(row, 'max_level', 1))));
   const score = Math.max(0, Math.floor(num(row, 'score')));
   const dateKey = utcDay(now);
@@ -3231,6 +3329,17 @@ async function buildAssaultStateTx(
   });
   const dailyClaimed = str(row, 'claimed_daily_date') === dateKey;
   const battlesToday = Math.max(0, Math.floor(num(row, 'battles_today')));
+  const layer = Math.max(
+    1,
+    Math.min(maxLevel, Math.floor(num(runtime, 'layer', 1))),
+  );
+  const strongholdsCleared = Math.max(
+    0,
+    Math.min(
+      WP13_ASSAULT_STRONGHOLDS_PER_LAYER,
+      Math.floor(num(runtime, 'strongholds_cleared')),
+    ),
+  );
   return {
     seasonKey,
     profile: {
@@ -3246,6 +3355,14 @@ async function buildAssaultStateTx(
       claimed: dailyClaimed,
       rewards: assaultDailyRewards(score),
     },
+    war: {
+      layer,
+      strongholdsCleared,
+      strongholdTotal: WP13_ASSAULT_STRONGHOLDS_PER_LAYER,
+      deadHeroIds,
+      refreshAt: Math.max(now, Math.floor(num(runtime, 'refresh_at', now))),
+      finishReady: strongholdsCleared >= WP13_ASSAULT_STRONGHOLDS_PER_LAYER,
+    },
   };
 }
 
@@ -3253,6 +3370,7 @@ export async function getAssaultState(
   ctx: AppContext,
   playerId: string,
 ): Promise<Wp13AssaultStateResponse> {
+  await ensureAssaultRuntimeSchema(ctx.db);
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   return ctx.db.withTransaction((tx) =>
@@ -3265,11 +3383,15 @@ export async function battleAssault(
   playerId: string,
   body: Wp13AssaultBattleRequest,
 ): Promise<Wp13AssaultBattleResponse> {
+  await ensureAssaultRuntimeSchema(ctx.db);
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   const dateKey = utcDay(now);
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const levelRows = rowsOf(catalog, 'assault_stronghold_levels');
+    const rateRows = rowsOf(catalog, 'assault_stronghold_monster_rates');
     if (body.requestId) {
       const priorRows = await dbQuery(
         tx,
@@ -3278,14 +3400,32 @@ export async function battleAssault(
       );
       const prior = priorRows[0];
       if (prior) {
+        const level = Math.max(1, Math.floor(num(prior, 'level', 1)));
+        const seed = Math.max(0, Math.floor(num(prior, 'seed')));
+        const levelRow = levelRows.find((item) => Math.floor(num(item, 'idlevel')) === level);
+        const boss = boolValue(prior.boss);
+        const monsterType = assaultMonsterTypeForBattle(
+          level,
+          Math.max(0, Math.floor(num(levelRow, 'boss_chance', 30))),
+          seed,
+          rateRows,
+        );
+        const replay = await findWp13ReplayByStageId(
+          tx,
+          playerId,
+          `wp13_assault:${str(prior, 'id')}`,
+        );
         const state = await buildAssaultStateTx(tx, ctx, catalog, playerId, now);
-        const repos = createRepositories(tx);
         const playerState = await settle(repos, ctx.tables, playerId, now);
         return {
           battleId: str(prior, 'id'),
-          level: Math.max(1, Math.floor(num(prior, 'level', 1))),
-          boss: boolValue(prior.boss),
-          seed: Math.max(0, Math.floor(num(prior, 'seed'))),
+          level,
+          boss,
+          won: replay
+            ? replay.report.summary.winnerSide === 'PLAYER'
+            : Math.max(0, Math.floor(num(prior, 'score_gained'))) > 0,
+          monsterType,
+          seed,
           scoreGained: Math.max(0, Math.floor(num(prior, 'score_gained'))),
           doubled: boolValue(prior.doubled),
           unlockedLevel: state.profile.maxLevel,
@@ -3293,10 +3433,17 @@ export async function battleAssault(
           rewards: parseRewards(prior.rewards_json),
           playerState,
           state,
+          ...(replay ? { battleReport: replay.report, replayId: replay.id } : {}),
         };
       }
     }
-    const row = await ensureAssaultProfile(tx, ctx, playerId, seasonKey, now);
+    const { row, runtime, deadHeroIds } = await loadAssaultContext(
+      tx,
+      ctx,
+      playerId,
+      seasonKey,
+      now,
+    );
     const maxLevel = Math.max(1, Math.floor(num(row, 'max_level', 1)));
     if (body.level > maxLevel) {
       throw appError('PREREQUISITE_NOT_MET', '该要塞层数尚未解锁', {
@@ -3308,7 +3455,6 @@ export async function battleAssault(
     if (battlesToday >= WP13_ASSAULT_DAILY_BATTLES) {
       throw appError('CONFLICT', `今日要塞战斗已达 ${WP13_ASSAULT_DAILY_BATTLES} 次上限`);
     }
-    const levelRows = rowsOf(catalog, 'assault_stronghold_levels');
     const levelRow = levelRows.find((item) => Math.floor(num(item, 'idlevel')) === body.level);
     const staminaCost = assaultStaminaCost(body.level, levelRows);
     const stamina = Math.max(0, Math.floor(num(row, 'stamina')));
@@ -3319,26 +3465,145 @@ export async function battleAssault(
       });
     }
     const seed = ctx.nextSeed() >>> 0;
-    const boss =
-      body.boss ??
-      seed % 100 < Math.max(0, Math.floor(num(levelRow, 'boss_chance', 30)));
+    const monsterType = assaultMonsterTypeForBattle(
+      body.level,
+      Math.max(0, Math.floor(num(levelRow, 'boss_chance', 30))),
+      seed,
+      rateRows,
+    );
+    const boss = monsterType === 5;
+    const battleCost = assaultBattleCost(body.level, boss, levelRows);
+    const heroRows = await repos.heroes.listByPlayer(playerId);
+    const ownedById = new Map(heroRows.map((hero) => [hero.id, hero]));
+    const deadSet = new Set(deadHeroIds);
+    const storedFormation = await repos.formations.findByPlayerId(playerId);
+    const storedSlots = storedFormation
+      ? [
+          storedFormation.slot0 ? { slot: 0, heroId: storedFormation.slot0 } : null,
+          storedFormation.slot1 ? { slot: 1, heroId: storedFormation.slot1 } : null,
+          storedFormation.slot2 ? { slot: 2, heroId: storedFormation.slot2 } : null,
+          storedFormation.slot3 ? { slot: 3, heroId: storedFormation.slot3 } : null,
+          storedFormation.slot4 ? { slot: 4, heroId: storedFormation.slot4 } : null,
+          storedFormation.slot5 ? { slot: 5, heroId: storedFormation.slot5 } : null,
+          storedFormation.slot6 ? { slot: 6, heroId: storedFormation.slot6 } : null,
+          storedFormation.slot7 ? { slot: 7, heroId: storedFormation.slot7 } : null,
+          storedFormation.slot8 ? { slot: 8, heroId: storedFormation.slot8 } : null,
+        ].filter((entry): entry is { slot: number; heroId: string } => entry !== null)
+      : [];
+    const requestedFormation =
+      body.formation ??
+      storedSlots;
+    if (requestedFormation.length === 0) {
+      throw appError('FORMATION_INVALID', '请先选择要塞上阵武将');
+    }
+    if (requestedFormation.length > 8) {
+      throw appError('FORMATION_INVALID', '要塞最多上阵 8 名武将');
+    }
+    const usedSlots = new Set<number>();
+    const usedHeroes = new Set<string>();
+    let formationCost = 0;
+    for (const entry of requestedFormation) {
+      if (
+        usedSlots.has(entry.slot) ||
+        usedHeroes.has(entry.heroId) ||
+        !ownedById.has(entry.heroId)
+      ) {
+        throw appError('FORMATION_INVALID', '要塞阵型包含重复或未拥有的武将');
+      }
+      if (deadSet.has(entry.heroId)) {
+        throw appError('FORMATION_INVALID', '阵亡武将需先复活才能上阵');
+      }
+      usedSlots.add(entry.slot);
+      usedHeroes.add(entry.heroId);
+      const template = ctx.tables.heroesById.get(ownedById.get(entry.heroId)!.templateId);
+      if (!template) throw appError('FORMATION_INVALID', '上阵武将配置不存在');
+      formationCost += assaultHeroBattleCost(template.quality);
+    }
+    if (formationCost > battleCost) {
+      throw appError(
+        'FORMATION_INVALID',
+        `上阵武将费用 ${formationCost} 超过本层上限 ${battleCost}`,
+        { formationCost, battleCost },
+      );
+    }
+    const formationSlots = requestedFormation;
+    const formationValues = new Array<string | null>(9).fill(null);
+    for (const entry of formationSlots) formationValues[entry.slot] = entry.heroId;
+    const formationRow: PlayerFormationRow = {
+      playerId,
+      slot0: formationValues[0] ?? null,
+      slot1: formationValues[1] ?? null,
+      slot2: formationValues[2] ?? null,
+      slot3: formationValues[3] ?? null,
+      slot4: formationValues[4] ?? null,
+      slot5: formationValues[5] ?? null,
+      slot6: formationValues[6] ?? null,
+      slot7: formationValues[7] ?? null,
+      slot8: formationValues[8] ?? null,
+      formationTemplateId: storedFormation?.formationTemplateId ?? '1',
+      luoshuLevel: storedFormation?.luoshuLevel ?? 0,
+      updatedAt: now,
+    };
+    const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
+    const playerContext = await loadPlayerBattleContext(
+      repos,
+      ctx.tables,
+      playerId,
+      techSpirit,
+      { formationRowOverride: formationRow },
+    );
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const wave = assaultMonsterWave(monsterType, rowsOf(catalog, 'assault_stronghold_monsters'));
+    const enemyLevel =
+      Math.max(1, player.level) + Math.max(1, body.level - 1) + (boss ? 5 : 0);
+    const star = Math.max(
+      1,
+      Math.min(5, 1 + Math.floor((body.level - 1) / 3) + (boss ? 1 : 0)),
+    );
+    const count = boss
+      ? Math.max(2, Math.min(5, 2 + Math.ceil(body.level / 2)))
+      : Math.max(2, Math.min(5, wave + 1));
+    const enemyUnits = buildWp13GuardUnits(ctx.tables, {
+      prefix: `wp13_assault_${seasonKey}_${body.level}_${monsterType}`,
+      level: enemyLevel,
+      star,
+      count,
+      rotation: seed + body.level,
+    });
+    const battleReport = simulateBattle({
+      mode: 'PVE',
+      seed,
+      units: [
+        ...playerContext.units.map((unit) => ({ ...unit, side: 'PLAYER' as const })),
+        ...enemyUnits,
+      ],
+      ...(playerContext.spiritBeast
+        ? { spiritBeasts: { PLAYER: playerContext.spiritBeast } }
+        : {}),
+    });
+    const won = battleReport.summary.winnerSide === 'PLAYER';
     const doubled = Math.max(0, Math.floor(num(row, 'double_remaining'))) > 0;
-    const scoreGained = assaultScoreGain({ level: body.level, boss, seed, double: doubled });
+    const baseScore = assaultMonsterScore(body.level, monsterType, rateRows);
+    const scoreGained = won ? baseScore * wave * (doubled ? 2 : 1) : 0;
     const scoreBefore = Math.max(0, Math.floor(num(row, 'score')));
     const newScore = scoreBefore + scoreGained;
     let unlockedLevel = maxLevel;
-    while (
-      unlockedLevel < WP13_ASSAULT_MAX_LEVEL &&
-      newScore >= assaultScoreTarget(unlockedLevel)
-    ) {
-      unlockedLevel += 1;
+    if (won) {
+      while (
+        unlockedLevel < WP13_ASSAULT_MAX_LEVEL &&
+        newScore >= assaultScoreTarget(unlockedLevel)
+      ) {
+        unlockedLevel += 1;
+      }
     }
     const mult = (boss ? 2 : 1) * (doubled ? 2 : 1);
-    const battleRewards: Reward[] = [
-      { type: 'COPPER', amount: (250 * body.level + 150) * mult },
-      { type: 'SPIRIT', amount: 3 * body.level * mult },
-    ];
-    const repos = createRepositories(tx);
+    const battleRewards: Reward[] = won
+      ? [
+          { type: 'COPPER', amount: (250 * body.level + 150) * mult },
+          { type: 'SPIRIT', amount: 3 * body.level * mult },
+        ]
+      : [];
     const applied = await applyRewards(repos, ctx.tables, playerId, battleRewards, now);
     await dbQuery(
       tx,
@@ -3359,6 +3624,29 @@ export async function battleAssault(
       ],
     );
     const battleId = randomUUID();
+    const fallen = new Set(deadHeroIds);
+    for (const unit of battleReport.finalUnits) {
+      if (unit.side === 'PLAYER' && !unit.alive) fallen.add(unit.id);
+    }
+    const activeLayer = Math.max(1, Math.floor(num(runtime, 'layer', 1)));
+    const previousStrongholds = Math.max(
+      0,
+      Math.min(
+        WP13_ASSAULT_STRONGHOLDS_PER_LAYER,
+        Math.floor(num(runtime, 'strongholds_cleared')),
+      ),
+    );
+    const strongholdsCleared =
+      won && body.level === activeLayer
+        ? Math.min(WP13_ASSAULT_STRONGHOLDS_PER_LAYER, previousStrongholds + 1)
+        : previousStrongholds;
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_assault_runtime
+       SET strongholds_cleared = ?, dead_heroes_json = ?, updated_at = ?
+       WHERE player_id = ? AND season_key = ?`,
+      [strongholdsCleared, JSON.stringify([...fallen]), now, playerId, seasonKey],
+    );
     await dbQuery(
       tx,
       `INSERT INTO p9_wp13_assault_battles
@@ -3378,12 +3666,25 @@ export async function battleAssault(
         now,
       ],
     );
+    const replayId = await saveWp13Replay(repos, {
+      playerId,
+      opponentId: `wp13_assault_${body.level}_${monsterType}`,
+      mode: 'PVE',
+      stageId: `wp13_assault:${battleId}`,
+      seed,
+      won,
+      report: battleReport,
+      rewards: applied,
+      now,
+    });
     const playerState = await settle(repos, ctx.tables, playerId, now);
     const state = await buildAssaultStateTx(tx, ctx, catalog, playerId, now);
     return {
       battleId,
       level: body.level,
       boss,
+      won,
+      monsterType,
       seed,
       scoreGained,
       doubled,
@@ -3392,32 +3693,98 @@ export async function battleAssault(
       rewards: applied,
       playerState,
       state,
+      battleReport,
+      replayId,
     };
   });
+}
+
+async function assaultPurchaseDone(
+  tx: DbExecutor,
+  playerId: string,
+  claimKey: string,
+): Promise<unknown | null> {
+  const rows = await dbQuery(
+    tx,
+    `SELECT rewards_json FROM p9_wp13_claim_ledger
+     WHERE player_id = ? AND claim_type = 'assault_purchase' AND claim_key = ? LIMIT 1`,
+    [playerId, claimKey],
+  );
+  if (rows.length === 0) return null;
+  try {
+    return JSON.parse(str(rows[0], 'rewards_json', 'null')) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+async function markAssaultPurchase(
+  tx: DbExecutor,
+  playerId: string,
+  claimKey: string,
+  now: number,
+  detail: unknown = [],
+): Promise<void> {
+  await dbQuery(
+    tx,
+    `INSERT INTO p9_wp13_claim_ledger (player_id, claim_type, claim_key, rewards_json, created_at)
+     VALUES (?, 'assault_purchase', ?, ?, ?)
+     ON CONFLICT (player_id, claim_type, claim_key) DO NOTHING`,
+    [playerId, claimKey, JSON.stringify(detail), now],
+  );
 }
 
 export async function buyAssaultStamina(
   ctx: AppContext,
   playerId: string,
+  body: Wp13AssaultPurchaseRequest = {},
 ): Promise<Wp13AssaultBuyStaminaResponse> {
+  await ensureAssaultRuntimeSchema(ctx.db);
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
-    const row = await ensureAssaultProfile(tx, ctx, playerId, seasonKey, now);
-    const goldCost = 50;
-    await debit(tx, playerId, [{ type: 'GOLD', amount: goldCost }], now);
-    const nextStamina = Math.min(800, Math.max(0, Math.floor(num(row, 'stamina'))) + 200);
+    const repos = createRepositories(tx);
+    const claimKey = `stamina:${body.requestId ?? randomUUID()}`;
+    const prior = body.requestId ? await assaultPurchaseDone(tx, playerId, claimKey) : null;
+    if (prior !== null) {
+      const added = Number(
+        (prior as { staminaAdded?: unknown }).staminaAdded ?? WP13_ASSAULT_STAMINA_PACK,
+      );
+      return {
+        staminaAdded: Number.isFinite(added) ? added : WP13_ASSAULT_STAMINA_PACK,
+        goldCost: WP13_ASSAULT_STAMINA_GOLD_COST,
+        playerState: await settle(repos, ctx.tables, playerId, now),
+        state: await buildAssaultStateTx(tx, ctx, catalog, playerId, now),
+      };
+    }
+    const { row } = await loadAssaultContext(tx, ctx, playerId, seasonKey, now);
+    const currentStamina = Math.max(0, Math.floor(num(row, 'stamina')));
+    if (currentStamina >= WP13_ASSAULT_STAMINA_MAX) {
+      throw appError('CONFLICT', `要塞体力已达上限 ${WP13_ASSAULT_STAMINA_MAX}`);
+    }
+    const goldCost = WP13_ASSAULT_STAMINA_GOLD_COST;
+    await chargeRewards(repos, playerId, [{ type: 'GOLD', amount: goldCost }], now, {
+      productKind: 'assault_stamina',
+      productRefId: 'assault-stamina',
+      idempotencyKey: `assault-stamina:${playerId}:${body.requestId ?? randomUUID()}`,
+    });
+    const nextStamina = Math.min(
+      WP13_ASSAULT_STAMINA_MAX,
+      currentStamina + WP13_ASSAULT_STAMINA_PACK,
+    );
     await dbQuery(
       tx,
       `UPDATE p9_wp13_assault_profiles SET stamina = ?, updated_at = ?
        WHERE player_id = ? AND season_key = ?`,
       [nextStamina, now, playerId, seasonKey],
     );
-    const repos = createRepositories(tx);
+    await markAssaultPurchase(tx, playerId, claimKey, now, {
+      staminaAdded: nextStamina - currentStamina,
+    });
     const playerState = await settle(repos, ctx.tables, playerId, now);
     return {
-      staminaAdded: 200,
+      staminaAdded: nextStamina - currentStamina,
       goldCost,
       playerState,
       state: await buildAssaultStateTx(tx, ctx, catalog, playerId, now),
@@ -3428,23 +3795,49 @@ export async function buyAssaultStamina(
 export async function buyAssaultDouble(
   ctx: AppContext,
   playerId: string,
+  body: Wp13AssaultPurchaseRequest = {},
 ): Promise<Wp13AssaultBuyDoubleResponse> {
+  await ensureAssaultRuntimeSchema(ctx.db);
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
-    const row = await ensureAssaultProfile(tx, ctx, playerId, seasonKey, now);
+    const repos = createRepositories(tx);
+    const claimKey = `double:${body.requestId ?? randomUUID()}`;
+    const prior = body.requestId ? await assaultPurchaseDone(tx, playerId, claimKey) : null;
+    if (prior !== null) {
+      const currentState = await buildAssaultStateTx(tx, ctx, catalog, playerId, now);
+      const remaining = Number(
+        (prior as { doubleRemaining?: unknown }).doubleRemaining ??
+          currentState.profile.doubleRemaining,
+      );
+      return {
+        doubleRemaining: Number.isFinite(remaining)
+          ? remaining
+          : currentState.profile.doubleRemaining,
+        goldCost: WP13_ASSAULT_DOUBLE_GOLD_COST,
+        playerState: await settle(repos, ctx.tables, playerId, now),
+        state: currentState,
+      };
+    }
+    const { row } = await loadAssaultContext(tx, ctx, playerId, seasonKey, now);
     const current = Math.max(0, Math.floor(num(row, 'double_remaining')));
     if (current >= 3) throw appError('CONFLICT', '双倍次数已达上限 3 次');
-    const goldCost = 50;
-    await debit(tx, playerId, [{ type: 'GOLD', amount: goldCost }], now);
+    const goldCost = WP13_ASSAULT_DOUBLE_GOLD_COST;
+    await chargeRewards(repos, playerId, [{ type: 'GOLD', amount: goldCost }], now, {
+      productKind: 'assault_double',
+      productRefId: 'assault-double',
+      idempotencyKey: `assault-double:${playerId}:${body.requestId ?? randomUUID()}`,
+    });
     await dbQuery(
       tx,
       `UPDATE p9_wp13_assault_profiles SET double_remaining = ?, updated_at = ?
        WHERE player_id = ? AND season_key = ?`,
       [current + 1, now, playerId, seasonKey],
     );
-    const repos = createRepositories(tx);
+    await markAssaultPurchase(tx, playerId, claimKey, now, {
+      doubleRemaining: current + 1,
+    });
     const playerState = await settle(repos, ctx.tables, playerId, now);
     return {
       doubleRemaining: current + 1,
@@ -3455,17 +3848,149 @@ export async function buyAssaultDouble(
   });
 }
 
+export async function reviveAssaultHero(
+  ctx: AppContext,
+  playerId: string,
+  body: Wp13AssaultReviveRequest,
+): Promise<Wp13AssaultReviveResponse> {
+  await ensureAssaultRuntimeSchema(ctx.db);
+  const catalog = await loadWp13Catalog(ctx);
+  const now = ctx.now();
+  const seasonKey = arenaSeasonKey(now);
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const claimKey = `revive:${body.heroId}:${body.requestId ?? randomUUID()}`;
+    const prior = body.requestId ? await assaultPurchaseDone(tx, playerId, claimKey) : null;
+    if (prior !== null) {
+      return {
+        heroId: body.heroId,
+        goldCost: WP13_ASSAULT_REVIVE_GOLD_COST,
+        playerState: await settle(repos, ctx.tables, playerId, now),
+        state: await buildAssaultStateTx(tx, ctx, catalog, playerId, now),
+      };
+    }
+    const { deadHeroIds } = await loadAssaultContext(tx, ctx, playerId, seasonKey, now);
+    if (!deadHeroIds.includes(body.heroId)) {
+      throw appError('PREREQUISITE_NOT_MET', '该武将当前未阵亡，无需复活');
+    }
+    const heroes = await repos.heroes.listByPlayer(playerId);
+    if (!heroes.some((hero) => hero.id === body.heroId)) {
+      throw appError('NOT_FOUND', '武将不存在');
+    }
+    const goldCost = WP13_ASSAULT_REVIVE_GOLD_COST;
+    await chargeRewards(repos, playerId, [{ type: 'GOLD', amount: goldCost }], now, {
+      productKind: 'assault_revive',
+      productRefId: body.heroId,
+      idempotencyKey: `assault-revive:${playerId}:${body.requestId ?? randomUUID()}`,
+    });
+    const nextDead = deadHeroIds.filter((heroId) => heroId !== body.heroId);
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_assault_runtime SET dead_heroes_json = ?, updated_at = ?
+       WHERE player_id = ? AND season_key = ?`,
+      [JSON.stringify(nextDead), now, playerId, seasonKey],
+    );
+    await markAssaultPurchase(tx, playerId, claimKey, now, { heroId: body.heroId });
+    return {
+      heroId: body.heroId,
+      goldCost,
+      playerState: await settle(repos, ctx.tables, playerId, now),
+      state: await buildAssaultStateTx(tx, ctx, catalog, playerId, now),
+    };
+  });
+}
+
+export async function refreshAssault(
+  ctx: AppContext,
+  playerId: string,
+): Promise<Wp13AssaultRefreshResponse> {
+  await ensureAssaultRuntimeSchema(ctx.db);
+  const catalog = await loadWp13Catalog(ctx);
+  const now = ctx.now();
+  const seasonKey = arenaSeasonKey(now);
+  return ctx.db.withTransaction(async (tx) => {
+    const { runtime } = await loadAssaultContext(tx, ctx, playerId, seasonKey, now);
+    const refreshAt = Math.max(now, Math.floor(num(runtime, 'refresh_at', now)));
+    if (now < refreshAt) {
+      throw appError('CONFLICT', '要塞据点尚未到刷新时间', {
+        refreshAt,
+        remainingMs: refreshAt - now,
+      });
+    }
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_assault_runtime
+       SET strongholds_cleared = 0, refresh_at = ?, updated_at = ?
+       WHERE player_id = ? AND season_key = ?`,
+      [now + WP13_ASSAULT_REFRESH_INTERVAL_MS, now, playerId, seasonKey],
+    );
+    return {
+      refreshed: true,
+      state: await buildAssaultStateTx(tx, ctx, catalog, playerId, now),
+    };
+  });
+}
+
+export async function finishAssault(
+  ctx: AppContext,
+  playerId: string,
+): Promise<Wp13AssaultFinishResponse> {
+  await ensureAssaultRuntimeSchema(ctx.db);
+  const catalog = await loadWp13Catalog(ctx);
+  const now = ctx.now();
+  const seasonKey = arenaSeasonKey(now);
+  return ctx.db.withTransaction(async (tx) => {
+    const { row, runtime } = await loadAssaultContext(tx, ctx, playerId, seasonKey, now);
+    const layer = Math.max(1, Math.floor(num(runtime, 'layer', 1)));
+    const strongholdsCleared = Math.max(
+      0,
+      Math.floor(num(runtime, 'strongholds_cleared')),
+    );
+    if (strongholdsCleared < WP13_ASSAULT_STRONGHOLDS_PER_LAYER) {
+      throw appError('PREREQUISITE_NOT_MET', '本层据点尚未全部清除', {
+        strongholdsCleared,
+        strongholdTotal: WP13_ASSAULT_STRONGHOLDS_PER_LAYER,
+      });
+    }
+    const nextLayer = layer < WP13_ASSAULT_MAX_LEVEL ? layer + 1 : layer;
+    const maxLevel = Math.max(Math.floor(num(row, 'max_level', 1)), nextLayer);
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_assault_profiles SET max_level = ?, updated_at = ?
+       WHERE player_id = ? AND season_key = ?`,
+      [maxLevel, now, playerId, seasonKey],
+    );
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_assault_runtime
+       SET layer = ?, strongholds_cleared = 0, refresh_at = ?, updated_at = ?
+       WHERE player_id = ? AND season_key = ?`,
+      [nextLayer, now + WP13_ASSAULT_REFRESH_INTERVAL_MS, now, playerId, seasonKey],
+    );
+    const repos = createRepositories(tx);
+    await repos.players.findByIdForUpdate(playerId);
+    return {
+      finished: true,
+      layer,
+      nextLayer,
+      playerState: await settle(repos, ctx.tables, playerId, now),
+      state: await buildAssaultStateTx(tx, ctx, catalog, playerId, now),
+    };
+  });
+}
+
 export async function claimAssaultReward(
   ctx: AppContext,
   playerId: string,
   level: number | undefined,
 ): Promise<Wp13AssaultClaimResponse> {
+  await ensureAssaultRuntimeSchema(ctx.db);
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   const dateKey = utcDay(now);
   return ctx.db.withTransaction(async (tx) => {
-    const row = await ensureAssaultProfile(tx, ctx, playerId, seasonKey, now);
+    const { row } = await loadAssaultContext(tx, ctx, playerId, seasonKey, now);
     const score = Math.max(0, Math.floor(num(row, 'score')));
     const maxLevel = Math.max(1, Math.floor(num(row, 'max_level', 1)));
     if (level !== undefined) {

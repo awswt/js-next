@@ -612,14 +612,31 @@ export const Wp13AssaultStateResponseSchema = z.object({
     claimed: z.boolean(),
     rewards: RewardListSchema,
   }),
+  war: z.object({
+    layer: PosInt,
+    strongholdsCleared: NonNegInt,
+    strongholdTotal: PosInt,
+    deadHeroIds: z.array(Id),
+    refreshAt: NonNegInt,
+    finishReady: z.boolean(),
+  }),
 });
 export type Wp13AssaultStateResponse = z.infer<typeof Wp13AssaultStateResponseSchema>;
+
+export const Wp13AssaultFormationSlotSchema = z
+  .object({
+    slot: z.number().int().min(0).max(8),
+    heroId: Id,
+  })
+  .strict();
+export type Wp13AssaultFormationSlot = z.infer<typeof Wp13AssaultFormationSlotSchema>;
 
 export const Wp13AssaultBattleRequestSchema = z
   .object({
     level: z.number().int().min(1).max(10),
     boss: z.boolean().optional(),
     requestId: z.string().min(1).max(64).optional(),
+    formation: z.array(Wp13AssaultFormationSlotSchema).min(1).max(8).optional(),
   })
   .strict();
 export type Wp13AssaultBattleRequest = z.infer<typeof Wp13AssaultBattleRequestSchema>;
@@ -628,6 +645,8 @@ export const Wp13AssaultBattleResponseSchema = z.object({
   battleId: Id,
   level: PosInt,
   boss: z.boolean(),
+  won: z.boolean(),
+  monsterType: PosInt,
   seed: NonNegInt,
   scoreGained: NonNegInt,
   doubled: z.boolean(),
@@ -636,8 +655,17 @@ export const Wp13AssaultBattleResponseSchema = z.object({
   rewards: RewardListSchema,
   playerState: PlayerStateResponseSchema,
   state: Wp13AssaultStateResponseSchema,
+  battleReport: BattleReportSchema.optional(),
+  replayId: Id.optional(),
 });
 export type Wp13AssaultBattleResponse = z.infer<typeof Wp13AssaultBattleResponseSchema>;
+
+export const Wp13AssaultPurchaseRequestSchema = z
+  .object({
+    requestId: z.string().min(1).max(64).optional(),
+  })
+  .strict();
+export type Wp13AssaultPurchaseRequest = z.infer<typeof Wp13AssaultPurchaseRequestSchema>;
 
 export const Wp13AssaultBuyStaminaResponseSchema = z.object({
   staminaAdded: PosInt,
@@ -654,6 +682,44 @@ export const Wp13AssaultBuyDoubleResponseSchema = z.object({
   state: Wp13AssaultStateResponseSchema,
 });
 export type Wp13AssaultBuyDoubleResponse = z.infer<typeof Wp13AssaultBuyDoubleResponseSchema>;
+
+export const Wp13AssaultReviveRequestSchema = z
+  .object({
+    heroId: Id,
+    requestId: z.string().min(1).max(64).optional(),
+  })
+  .strict();
+export type Wp13AssaultReviveRequest = z.infer<typeof Wp13AssaultReviveRequestSchema>;
+
+export const Wp13AssaultReviveResponseSchema = z.object({
+  heroId: Id,
+  goldCost: PosInt,
+  playerState: PlayerStateResponseSchema,
+  state: Wp13AssaultStateResponseSchema,
+});
+export type Wp13AssaultReviveResponse = z.infer<typeof Wp13AssaultReviveResponseSchema>;
+
+export const Wp13AssaultRefreshResponseSchema = z.object({
+  refreshed: z.literal(true),
+  state: Wp13AssaultStateResponseSchema,
+});
+export type Wp13AssaultRefreshResponse = z.infer<typeof Wp13AssaultRefreshResponseSchema>;
+
+export const Wp13AssaultFinishRequestSchema = z
+  .object({
+    requestId: z.string().min(1).max(64).optional(),
+  })
+  .strict();
+export type Wp13AssaultFinishRequest = z.infer<typeof Wp13AssaultFinishRequestSchema>;
+
+export const Wp13AssaultFinishResponseSchema = z.object({
+  finished: z.literal(true),
+  layer: PosInt,
+  nextLayer: PosInt,
+  playerState: PlayerStateResponseSchema,
+  state: Wp13AssaultStateResponseSchema,
+});
+export type Wp13AssaultFinishResponse = z.infer<typeof Wp13AssaultFinishResponseSchema>;
 
 export const Wp13AssaultClaimRequestSchema = z
   .object({

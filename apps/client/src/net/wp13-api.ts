@@ -5,6 +5,9 @@ import {
   Wp13AssaultBuyDoubleResponseSchema,
   Wp13AssaultBuyStaminaResponseSchema,
   Wp13AssaultClaimResponseSchema,
+  Wp13AssaultFinishResponseSchema,
+  Wp13AssaultRefreshResponseSchema,
+  Wp13AssaultReviveResponseSchema,
   Wp13AssaultStateResponseSchema,
   Wp13BrawlClaimResponseSchema,
   Wp13BrawlFightResponseSchema,
@@ -38,6 +41,7 @@ import {
   Wp13RescueStateResponseSchema,
   Wp13TeamfightStateResponseSchema,
   Wp13UpgradeTechResponseSchema,
+  type Wp13AssaultBattleRequest,
   type Wp13CreateGuildRequest,
   type Wp13DonateGuildRequest,
   type Wp13NationBattleRequest,
@@ -208,22 +212,25 @@ export const wp13Api = {
 
   assaultState: () =>
     apiRequest('/wp13/assault/state', { schema: Wp13AssaultStateResponseSchema }),
-  assaultBattle: (level: number, boss?: boolean) =>
+  assaultBattle: (
+    level: number,
+    options: Pick<Wp13AssaultBattleRequest, 'requestId' | 'formation'> = {},
+  ) =>
     apiRequest('/wp13/assault/battle', {
       method: 'POST',
-      body: boss === undefined ? { level } : { level, boss },
+      body: { level, ...options },
       schema: Wp13AssaultBattleResponseSchema,
     }),
-  assaultBuyStamina: () =>
+  assaultBuyStamina: (requestId?: string) =>
     apiRequest('/wp13/assault/buy-stamina', {
       method: 'POST',
-      body: {},
+      body: requestId === undefined ? {} : { requestId },
       schema: Wp13AssaultBuyStaminaResponseSchema,
     }),
-  assaultBuyDouble: () =>
+  assaultBuyDouble: (requestId?: string) =>
     apiRequest('/wp13/assault/buy-double', {
       method: 'POST',
-      body: {},
+      body: requestId === undefined ? {} : { requestId },
       schema: Wp13AssaultBuyDoubleResponseSchema,
     }),
   assaultClaim: (level?: number) =>
@@ -231,6 +238,24 @@ export const wp13Api = {
       method: 'POST',
       body: level === undefined ? {} : { level },
       schema: Wp13AssaultClaimResponseSchema,
+    }),
+  assaultRevive: (heroId: string) =>
+    apiRequest('/wp13/assault/revive', {
+      method: 'POST',
+      body: { heroId },
+      schema: Wp13AssaultReviveResponseSchema,
+    }),
+  assaultRefresh: () =>
+    apiRequest('/wp13/assault/refresh', {
+      method: 'POST',
+      body: {},
+      schema: Wp13AssaultRefreshResponseSchema,
+    }),
+  assaultFinish: () =>
+    apiRequest('/wp13/assault/finish', {
+      method: 'POST',
+      body: {},
+      schema: Wp13AssaultFinishResponseSchema,
     }),
 
   pointraceState: () =>

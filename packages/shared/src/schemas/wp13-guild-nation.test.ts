@@ -8,7 +8,13 @@ import {
   Wp13CraftStateResponseSchema,
   arenaChestRewards,
   arenaChestTierForRank,
+  assaultBattleCost,
+  assaultHeroBattleCost,
+  assaultMonsterScore,
+  assaultMonsterTypeForBattle,
+  assaultMonsterWave,
   assaultScoreTarget,
+  assaultStaminaRegen,
   brawlRankForScore,
   brawlRoundScore,
   buildNationAdjacency,
@@ -121,6 +127,32 @@ describe('WP13 共享纯函数', () => {
     const score = brawlRoundScore({ won: true, streak: 3, heartenLevel: 2, roundNo: 5, seed: 17 });
     expect(score).toBeGreaterThan(100);
     expect(assaultScoreTarget(10)).toBe(30_000);
+    const rates = catalog.tables.assault_stronghold_monster_rates ?? [];
+    const monsters = catalog.tables.assault_stronghold_monsters ?? [];
+    const levels = catalog.tables.assault_stronghold_levels ?? [];
+    expect(assaultMonsterTypeForBattle(1, 30, 101, rates)).toBe(5);
+    expect(assaultMonsterTypeForBattle(1, 30, 130, rates)).toBe(1);
+    expect(assaultMonsterScore(1, 5, rates)).toBe(240);
+    expect(assaultMonsterWave(1, monsters)).toBe(1);
+    expect(assaultBattleCost(1, false, levels)).toBe(120);
+    expect(assaultBattleCost(1, true, levels)).toBe(650);
+    expect(assaultHeroBattleCost('GOD')).toBe(30);
+    expect(assaultHeroBattleCost('RED')).toBe(25);
+    expect(assaultHeroBattleCost('GOLD')).toBe(20);
+    expect(assaultHeroBattleCost('PURPLE')).toBe(15);
+    expect(assaultHeroBattleCost('BLUE')).toBe(10);
+    expect(assaultStaminaRegen(2400, 0, 3_600_000)).toEqual({
+      stamina: 2500,
+      anchorMs: 3_600_000,
+    });
+    expect(assaultStaminaRegen(3500, 0, 2 * 3_600_000)).toEqual({
+      stamina: 3600,
+      anchorMs: 2 * 3_600_000,
+    });
+    expect(assaultStaminaRegen(100, 0, 3_600_000 - 1)).toEqual({
+      stamina: 100,
+      anchorMs: 0,
+    });
     expect(pointRaceLevelForPoints(0)).toBe(1);
     expect(pointRaceLevelForPoints(1300)).toBe(14);
   });
