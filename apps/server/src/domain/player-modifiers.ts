@@ -428,6 +428,10 @@ export function computeHeroStatsForRow(
     if (tb.defPct > 0) percentage.defPct = (percentage.defPct ?? 0) + tb.defPct;
     if (tb.critRateBonus > 0) percentage.critRateBonus = (percentage.critRateBonus ?? 0) + tb.critRateBonus;
     if (tb.spdFlat > 0) equipmentBonuses.push({ stat: 'SPEED', value: tb.spdFlat });
+    // R3-C 星灵科技（star_techs spec_*）平战属性
+    if ((tb.hpFlat ?? 0) > 0) equipmentBonuses.push({ stat: 'HP', value: tb.hpFlat! });
+    if ((tb.atkFlat ?? 0) > 0) equipmentBonuses.push({ stat: 'ATK', value: tb.atkFlat! });
+    if ((tb.defFlat ?? 0) > 0) equipmentBonuses.push({ stat: 'DEF', value: tb.defFlat! });
   }
   addPercentage(mods.wp9?.globalPercentage);
   addPercentage(wp9HeroBonus?.percentage);

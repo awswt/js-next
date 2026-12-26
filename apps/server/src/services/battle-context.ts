@@ -9,6 +9,7 @@ import {
   type BattleSpiritBeastSnapshot,
   type BattleUnitSnapshot,
   type MainHeroTalentBonus,
+  type MainHeroActiveSkillCombat,
   type Wp8ModifierSummary,
   type Wp10ComputedBonusSummary,
   type Wp10PropertyAttributeBonuses,
@@ -24,6 +25,7 @@ import type {
 import { createBattleUnitSnapshot } from '../domain/battle-units.js';
 import { loadWp14aGodListBonuses } from '../domain/wp14a-godlist.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
+import { loadMainHeroProgressionConfig } from './main-hero-star-progression.js';
 import { buildPlayerSpiritBeastSnapshot, loadSpiritsParity } from './spirits-config.js';
 import { buildTeamAttributeBonuses } from './team-attribute-bonuses.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
@@ -63,6 +65,7 @@ export function buildPlayerBattleContext(
   wp10BonusesByHeroId?: ReadonlyMap<string, Wp10ComputedBonusSummary>,
   godListBonuses?: Wp14aGodBonusSummary,
   teamAttributeBonuses?: Wp10PropertyAttributeBonuses,
+  mainHeroCombatConfig?: Readonly<Record<string, MainHeroActiveSkillCombat>>,
 ): PlayerBattleContext {
   const roster = computeRoster(
     tables,
@@ -82,7 +85,11 @@ export function buildPlayerBattleContext(
   const units: BattleUnitSnapshot[] = [];
   const formationTemplateId = normalizeFormationTemplateId(formationRow?.formationTemplateId);
   const mainHeroSkills = mainHeroSelection
-    ? resolveMainHeroBattleSkills(mainHeroSelection.formId, mainHeroSelection.activeSkillId)
+    ? resolveMainHeroBattleSkills(
+        mainHeroSelection.formId,
+        mainHeroSelection.activeSkillId,
+        mainHeroCombatConfig,
+      )
     : null;
   if (mainHeroSelection && !mainHeroSkills?.normalSkill) {
     throw appError('PREREQUISITE_NOT_MET', '当前主角形态的战斗规则尚未接入，无法进入战斗');
@@ -153,6 +160,7 @@ export async function loadPlayerBattleContext(
     loadWp10HeroBonusesMap(repos, tables.dir, playerId),
     loadWp14aGodListBonuses(repos, tables, playerId),
   ]);
+  const mainHeroProgressionConfig = await loadMainHeroProgressionConfig(tables.dir);
   const effectiveFormation = options.formationRowOverride !== undefined ? options.formationRowOverride : formationRow;
   const mainHeroSelection = player
     ? { formId: player.mainHeroFormId, activeSkillId: player.mainHeroActiveSkillId }
@@ -173,6 +181,7 @@ export async function loadPlayerBattleContext(
     wp10BonusesByHeroId,
     godListBonuses,
     teamAttributeBonuses,
+    mainHeroProgressionConfig.activeSkillCombat,
   );
   const spiritBeast = spiritRow ? buildPlayerSpiritBeastSnapshot(parity, spiritRow) : undefined;
   return spiritBeast ? { ...context, spiritBeast } : context;

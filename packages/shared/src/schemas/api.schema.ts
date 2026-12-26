@@ -795,6 +795,11 @@ export const MainHeroFormViewSchema = z.object({
   owned: z.boolean(),
   unlock: MainHeroUnlockSchema,
   compatibleSkillIds: z.array(z.string().min(1)),
+  /** R3-C 形态解锁进度（0..1）与 75% 预览门槛是否达成。 */
+  unlockProgress: z.number().min(0).max(1).optional(),
+  previewUnlocked: z.boolean().optional(),
+  requiredLevel: z.number().int().nonnegative().optional(),
+  requiredPractice: z.number().int().nonnegative().optional(),
 });
 export type MainHeroFormView = z.infer<typeof MainHeroFormViewSchema>;
 
@@ -815,6 +820,11 @@ export const MainHeroFormsResponseSchema = z.object({
   currentActiveSkillId: z.string().min(1),
   progression: z.object({
     playerLevel: z.number().int().min(1),
+    practice: z.number().int().nonnegative().optional(),
+    starTechValue: z.number().int().nonnegative().optional(),
+    starTechEligibleCount: z.number().int().nonnegative().optional(),
+    starTechNextRequirePractice: z.number().int().nullable().optional(),
+    talentPagePreviewThreshold: z.number().min(0).max(1).optional(),
   }),
   forms: z.array(MainHeroFormViewSchema),
   skills: z.array(MainHeroSkillViewSchema),
@@ -872,6 +882,11 @@ export const MainHeroTalentFormPageSchema = z.object({
   starInTier: z.number().int().min(0).max(9),
   nextCost: MainHeroTalentCostSchema.nullable(),
   bonuses: MainHeroTalentBonusSchema,
+  /** R3-C：形态解锁进度（0..1）、75% 预览门槛是否达成、解锁条件。 */
+  unlockProgress: z.number().min(0).max(1).optional(),
+  previewUnlocked: z.boolean().optional(),
+  requiredLevel: z.number().int().nonnegative().optional(),
+  requiredPractice: z.number().int().nonnegative().optional(),
 });
 export type MainHeroTalentFormPage = z.infer<typeof MainHeroTalentFormPageSchema>;
 

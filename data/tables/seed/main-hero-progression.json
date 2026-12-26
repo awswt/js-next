@@ -1,0 +1,2064 @@
+{
+ "schemaVersion": 1,
+ "meta": {
+  "source": "battle-parity.json star_techs + 原版主角主动绝技效果映射",
+  "notes": "starTechs 逐行镜像原版 star_techs 196 行；activeSkillCombat 将原版主动绝技的增益/减益映射为本项目战斗引擎支持的 buff 类型（碎甲→DEF_DOWN、封技→SILENCE、混乱→STUN、护盾→SHIELD），数值为配置值，代码不硬编码。"
+ },
+ "talentPagePreviewThreshold": 0.75,
+ "starTechs": [
+  {
+   "bonus1_param": 2188,
+   "bonus1_type": "skill",
+   "color": 2,
+   "id": 2,
+   "name": "角宿一",
+   "require_practice": 5,
+   "value": 1
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 4,
+   "name": "角宿二",
+   "require_practice": 5,
+   "value": 2
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 6,
+   "name": "角宿三",
+   "require_practice": 5,
+   "value": 3
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 2,
+   "id": 8,
+   "name": "角宿四",
+   "require_practice": 5,
+   "value": 4
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 10,
+   "name": "角宿五",
+   "require_practice": 10,
+   "value": 5
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 12,
+   "name": "角宿六",
+   "require_practice": 10,
+   "value": 6
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 14,
+   "name": "角宿七",
+   "require_practice": 20,
+   "value": 7
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 16,
+   "name": "亢宿一",
+   "require_practice": 50,
+   "value": 8
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 18,
+   "name": "亢宿二",
+   "require_practice": 60,
+   "value": 9
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 2,
+   "id": 20,
+   "name": "亢宿三",
+   "require_practice": 70,
+   "value": 10
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 22,
+   "name": "亢宿四",
+   "require_practice": 80,
+   "value": 11
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 24,
+   "name": "亢宿五",
+   "require_practice": 90,
+   "value": 12
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 2,
+   "id": 26,
+   "name": "亢宿六",
+   "require_practice": 100,
+   "value": 13
+  },
+  {
+   "bonus1_param": 2147,
+   "bonus1_type": "skill",
+   "id": 28,
+   "name": "亢宿七",
+   "require_practice": 150,
+   "value": 14
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 30,
+   "name": "氐宿一",
+   "require_practice": 80,
+   "value": 15
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 32,
+   "name": "氐宿二",
+   "require_practice": 85,
+   "value": 16
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 2,
+   "id": 34,
+   "name": "氐宿三",
+   "require_practice": 90,
+   "value": 17
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 36,
+   "name": "氐宿四",
+   "require_practice": 95,
+   "value": 18
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 38,
+   "name": "氐宿五",
+   "require_practice": 100,
+   "value": 19
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 2,
+   "id": 40,
+   "name": "氐宿六",
+   "require_practice": 105,
+   "value": 20
+  },
+  {
+   "bonus1_param": 2148,
+   "bonus1_type": "skill",
+   "id": 42,
+   "name": "氐宿七",
+   "require_practice": 110,
+   "value": 21
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 44,
+   "name": "房宿一",
+   "require_practice": 130,
+   "value": 22
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 46,
+   "name": "房宿二",
+   "require_practice": 135,
+   "value": 23
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 2,
+   "id": 48,
+   "name": "房宿三",
+   "require_practice": 140,
+   "value": 24
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 50,
+   "name": "房宿四",
+   "require_practice": 145,
+   "value": 25
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 52,
+   "name": "房宿五",
+   "require_practice": 150,
+   "value": 26
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 2,
+   "id": 54,
+   "name": "房宿六",
+   "require_practice": 155,
+   "value": 27
+  },
+  {
+   "bonus1_param": 5,
+   "bonus1_type": "spec_leadership",
+   "id": 56,
+   "name": "房宿七",
+   "require_practice": 300,
+   "value": 28
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 58,
+   "name": "心宿一",
+   "require_practice": 140,
+   "value": 29
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 60,
+   "name": "心宿二",
+   "require_practice": 145,
+   "value": 30
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 62,
+   "name": "心宿三",
+   "require_practice": 150,
+   "value": 31
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 64,
+   "name": "心宿四",
+   "require_practice": 155,
+   "value": 32
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 66,
+   "name": "心宿五",
+   "require_practice": 160,
+   "value": 33
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 68,
+   "name": "心宿六",
+   "require_practice": 165,
+   "value": 34
+  },
+  {
+   "bonus1_param": 1002,
+   "bonus1_type": "army_type",
+   "color": 3,
+   "id": 70,
+   "name": "心宿七",
+   "require_practice": 310,
+   "value": 35
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 72,
+   "name": "尾宿一",
+   "require_practice": 150,
+   "value": 36
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 74,
+   "name": "尾宿二",
+   "require_practice": 155,
+   "value": 37
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 76,
+   "name": "尾宿三",
+   "require_practice": 160,
+   "value": 38
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 78,
+   "name": "尾宿四",
+   "require_practice": 165,
+   "value": 39
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 80,
+   "name": "尾宿五",
+   "require_practice": 170,
+   "value": 40
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 82,
+   "name": "尾宿六",
+   "require_practice": 175,
+   "value": 41
+  },
+  {
+   "bonus1_param": 1003,
+   "bonus1_type": "army_type",
+   "color": 3,
+   "id": 84,
+   "name": "尾宿七",
+   "require_practice": 320,
+   "value": 42
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 86,
+   "name": "箕宿一",
+   "require_practice": 160,
+   "value": 43
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 88,
+   "name": "箕宿二",
+   "require_practice": 165,
+   "value": 44
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 90,
+   "name": "箕宿三",
+   "require_practice": 170,
+   "value": 45
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 92,
+   "name": "箕宿四",
+   "require_practice": 175,
+   "value": 46
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 94,
+   "name": "箕宿五",
+   "require_practice": 180,
+   "value": 47
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 96,
+   "name": "箕宿六",
+   "require_practice": 185,
+   "value": 48
+  },
+  {
+   "bonus1_param": 1004,
+   "bonus1_type": "army_type",
+   "color": 3,
+   "id": 98,
+   "name": "箕宿七",
+   "require_practice": 330,
+   "value": 49
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 100,
+   "name": "斗宿一",
+   "require_practice": 170,
+   "value": 50
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 102,
+   "name": "斗宿二",
+   "require_practice": 175,
+   "value": 51
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 104,
+   "name": "斗宿三",
+   "require_practice": 180,
+   "value": 52
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 106,
+   "name": "斗宿四",
+   "require_practice": 185,
+   "value": 53
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 1,
+   "id": 108,
+   "name": "斗宿五",
+   "require_practice": 190,
+   "value": 54
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 110,
+   "name": "斗宿六",
+   "require_practice": 195,
+   "value": 55
+  },
+  {
+   "bonus1_param": 5,
+   "bonus1_type": "spec_strength",
+   "color": 3,
+   "id": 112,
+   "name": "斗宿七",
+   "require_practice": 340,
+   "value": 56
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 114,
+   "name": "牛宿一",
+   "require_practice": 180,
+   "value": 57
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 116,
+   "name": "牛宿二",
+   "require_practice": 185,
+   "value": 58
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 118,
+   "name": "牛宿三",
+   "require_practice": 190,
+   "value": 59
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 120,
+   "name": "牛宿四",
+   "require_practice": 195,
+   "value": 60
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 122,
+   "name": "牛宿五",
+   "require_practice": 200,
+   "value": 61
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 124,
+   "name": "牛宿六",
+   "require_practice": 205,
+   "value": 62
+  },
+  {
+   "bonus1_param": 2194,
+   "bonus1_type": "skill",
+   "id": 126,
+   "name": "牛宿七",
+   "require_practice": 350,
+   "value": 63
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 128,
+   "name": "女宿一",
+   "require_practice": 190,
+   "value": 64
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 130,
+   "name": "女宿二",
+   "require_practice": 195,
+   "value": 65
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 132,
+   "name": "女宿三",
+   "require_practice": 200,
+   "value": 66
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 134,
+   "name": "女宿四",
+   "require_practice": 205,
+   "value": 67
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 136,
+   "name": "女宿五",
+   "require_practice": 210,
+   "value": 68
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 138,
+   "name": "女宿六",
+   "require_practice": 215,
+   "value": 69
+  },
+  {
+   "bonus1_param": 5,
+   "bonus1_type": "spec_power",
+   "id": 140,
+   "name": "女宿七",
+   "require_practice": 360,
+   "value": 70
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 142,
+   "name": "虚宿一",
+   "require_practice": 200,
+   "value": 71
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 144,
+   "name": "虚宿二",
+   "require_practice": 205,
+   "value": 72
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 146,
+   "name": "虚宿三",
+   "require_practice": 210,
+   "value": 73
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 148,
+   "name": "虚宿四",
+   "require_practice": 215,
+   "value": 74
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 150,
+   "name": "虚宿五",
+   "require_practice": 220,
+   "value": 75
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 152,
+   "name": "虚宿六",
+   "require_practice": 225,
+   "value": 76
+  },
+  {
+   "bonus1_param": 2195,
+   "bonus1_type": "skill",
+   "id": 154,
+   "name": "虚宿七",
+   "require_practice": 370,
+   "value": 77
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 156,
+   "name": "危宿一",
+   "require_practice": 210,
+   "value": 78
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 158,
+   "name": "危宿二",
+   "require_practice": 215,
+   "value": 79
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 160,
+   "name": "危宿三",
+   "require_practice": 220,
+   "value": 80
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 162,
+   "name": "危宿四",
+   "require_practice": 225,
+   "value": 81
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 164,
+   "name": "危宿五",
+   "require_practice": 230,
+   "value": 82
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 166,
+   "name": "危宿六",
+   "require_practice": 235,
+   "value": 83
+  },
+  {
+   "bonus1_param": 5,
+   "bonus1_type": "spec_leadership",
+   "id": 168,
+   "name": "危宿七",
+   "require_practice": 380,
+   "value": 84
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 170,
+   "name": "室宿一",
+   "require_practice": 220,
+   "value": 85
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 172,
+   "name": "室宿二",
+   "require_practice": 225,
+   "value": 86
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 174,
+   "name": "室宿三",
+   "require_practice": 230,
+   "value": 87
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 176,
+   "name": "室宿四",
+   "require_practice": 235,
+   "value": 88
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 178,
+   "name": "室宿五",
+   "require_practice": 240,
+   "value": 89
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 180,
+   "name": "室宿六",
+   "require_practice": 245,
+   "value": 90
+  },
+  {
+   "bonus1_param": 2196,
+   "bonus1_type": "skill",
+   "id": 182,
+   "name": "室宿七",
+   "require_practice": 390,
+   "value": 91
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 184,
+   "name": "壁宿一",
+   "require_practice": 230,
+   "value": 92
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 186,
+   "name": "壁宿二",
+   "require_practice": 235,
+   "value": 93
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 188,
+   "name": "壁宿三",
+   "require_practice": 240,
+   "value": 94
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 190,
+   "name": "壁宿四",
+   "require_practice": 245,
+   "value": 95
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 192,
+   "name": "壁宿五",
+   "require_practice": 250,
+   "value": 96
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 194,
+   "name": "壁宿六",
+   "require_practice": 255,
+   "value": 97
+  },
+  {
+   "bonus1_param": 5,
+   "bonus1_type": "spec_strength",
+   "id": 196,
+   "name": "壁宿七",
+   "require_practice": 400,
+   "value": 98
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 198,
+   "name": "奎宿一",
+   "require_practice": 240,
+   "value": 99
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 200,
+   "name": "奎宿二",
+   "require_practice": 245,
+   "value": 100
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 202,
+   "name": "奎宿三",
+   "require_practice": 250,
+   "value": 101
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 204,
+   "name": "奎宿四",
+   "require_practice": 255,
+   "value": 102
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 206,
+   "name": "奎宿五",
+   "require_practice": 260,
+   "value": 103
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 208,
+   "name": "奎宿六",
+   "require_practice": 265,
+   "value": 104
+  },
+  {
+   "bonus1_param": 5,
+   "bonus1_type": "spec_power",
+   "id": 210,
+   "name": "奎宿七",
+   "require_practice": 410,
+   "value": 105
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 212,
+   "name": "娄宿一",
+   "require_practice": 250,
+   "value": 106
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 214,
+   "name": "娄宿二",
+   "require_practice": 255,
+   "value": 107
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 216,
+   "name": "娄宿三",
+   "require_practice": 260,
+   "value": 108
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 218,
+   "name": "娄宿四",
+   "require_practice": 265,
+   "value": 109
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 220,
+   "name": "娄宿五",
+   "require_practice": 270,
+   "value": 110
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 222,
+   "name": "娄宿六",
+   "require_practice": 275,
+   "value": 111
+  },
+  {
+   "bonus1_param": 2197,
+   "bonus1_type": "skill",
+   "id": 224,
+   "name": "娄宿七",
+   "require_practice": 420,
+   "value": 112
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 226,
+   "name": "胃宿一",
+   "require_practice": 260,
+   "value": 113
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 228,
+   "name": "胃宿二",
+   "require_practice": 265,
+   "value": 114
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 230,
+   "name": "胃宿三",
+   "require_practice": 270,
+   "value": 115
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 232,
+   "name": "胃宿四",
+   "require_practice": 275,
+   "value": 116
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 234,
+   "name": "胃宿五",
+   "require_practice": 280,
+   "value": 117
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 236,
+   "name": "胃宿六",
+   "require_practice": 285,
+   "value": 118
+  },
+  {
+   "bonus1_param": 5,
+   "bonus1_type": "spec_leadership",
+   "id": 238,
+   "name": "胃宿七",
+   "require_practice": 430,
+   "value": 119
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 240,
+   "name": "昴宿一",
+   "require_practice": 270,
+   "value": 120
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 242,
+   "name": "昴宿二",
+   "require_practice": 275,
+   "value": 121
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 244,
+   "name": "昴宿三",
+   "require_practice": 280,
+   "value": 122
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 246,
+   "name": "昴宿四",
+   "require_practice": 285,
+   "value": 123
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 248,
+   "name": "昴宿五",
+   "require_practice": 290,
+   "value": 124
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 250,
+   "name": "昴宿六",
+   "require_practice": 295,
+   "value": 125
+  },
+  {
+   "bonus1_param": 2198,
+   "bonus1_type": "skill",
+   "id": 252,
+   "name": "昴宿七",
+   "require_practice": 440,
+   "value": 126
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 254,
+   "name": "毕宿一",
+   "require_practice": 280,
+   "value": 127
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 256,
+   "name": "毕宿二",
+   "require_practice": 285,
+   "value": 128
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 258,
+   "name": "毕宿三",
+   "require_practice": 290,
+   "value": 129
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 260,
+   "name": "毕宿四",
+   "require_practice": 295,
+   "value": 130
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 262,
+   "name": "毕宿五",
+   "require_practice": 300,
+   "value": 131
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 264,
+   "name": "毕宿六",
+   "require_practice": 305,
+   "value": 132
+  },
+  {
+   "bonus1_param": 5,
+   "bonus1_type": "spec_strength",
+   "id": 266,
+   "name": "毕宿七",
+   "require_practice": 450,
+   "value": 133
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 268,
+   "name": "觜宿一",
+   "require_practice": 290,
+   "value": 134
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 270,
+   "name": "觜宿二",
+   "require_practice": 295,
+   "value": 135
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 272,
+   "name": "觜宿三",
+   "require_practice": 300,
+   "value": 136
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 274,
+   "name": "觜宿四",
+   "require_practice": 305,
+   "value": 137
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 276,
+   "name": "觜宿五",
+   "require_practice": 310,
+   "value": 138
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 278,
+   "name": "觜宿六",
+   "require_practice": 315,
+   "value": 139
+  },
+  {
+   "bonus1_param": 2199,
+   "bonus1_type": "skill",
+   "id": 280,
+   "name": "觜宿七",
+   "require_practice": 460,
+   "value": 140
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 282,
+   "name": "参宿一",
+   "require_practice": 300,
+   "value": 141
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 284,
+   "name": "参宿二",
+   "require_practice": 305,
+   "value": 142
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 286,
+   "name": "参宿三",
+   "require_practice": 310,
+   "value": 143
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 288,
+   "name": "参宿四",
+   "require_practice": 315,
+   "value": 144
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 290,
+   "name": "参宿五",
+   "require_practice": 320,
+   "value": 145
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 292,
+   "name": "参宿六",
+   "require_practice": 325,
+   "value": 146
+  },
+  {
+   "bonus1_param": 5,
+   "bonus1_type": "spec_power",
+   "id": 294,
+   "name": "参宿七",
+   "require_practice": 470,
+   "value": 147
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 296,
+   "name": "井宿一",
+   "require_practice": 310,
+   "value": 148
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 298,
+   "name": "井宿二",
+   "require_practice": 315,
+   "value": 149
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 300,
+   "name": "井宿三",
+   "require_practice": 320,
+   "value": 150
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 302,
+   "name": "井宿四",
+   "require_practice": 325,
+   "value": 151
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 304,
+   "name": "井宿五",
+   "require_practice": 330,
+   "value": 152
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 306,
+   "name": "井宿六",
+   "require_practice": 335,
+   "value": 153
+  },
+  {
+   "bonus1_param": 5,
+   "bonus1_type": "spec_leadership",
+   "id": 308,
+   "name": "井宿七",
+   "require_practice": 480,
+   "value": 154
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 310,
+   "name": "鬼宿一",
+   "require_practice": 320,
+   "value": 155
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 312,
+   "name": "鬼宿二",
+   "require_practice": 325,
+   "value": 156
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 314,
+   "name": "鬼宿三",
+   "require_practice": 330,
+   "value": 157
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 316,
+   "name": "鬼宿四",
+   "require_practice": 335,
+   "value": 158
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 318,
+   "name": "鬼宿五",
+   "require_practice": 340,
+   "value": 159
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 320,
+   "name": "鬼宿六",
+   "require_practice": 345,
+   "value": 160
+  },
+  {
+   "bonus1_param": 2175,
+   "bonus1_type": "skill",
+   "id": 322,
+   "name": "鬼宿七",
+   "require_practice": 490,
+   "value": 161
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 324,
+   "name": "柳宿一",
+   "require_practice": 330,
+   "value": 162
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 326,
+   "name": "柳宿二",
+   "require_practice": 335,
+   "value": 163
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 328,
+   "name": "柳宿三",
+   "require_practice": 340,
+   "value": 164
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 330,
+   "name": "柳宿四",
+   "require_practice": 345,
+   "value": 165
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 332,
+   "name": "柳宿五",
+   "require_practice": 350,
+   "value": 166
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 334,
+   "name": "柳宿六",
+   "require_practice": 355,
+   "value": 167
+  },
+  {
+   "bonus1_param": 5,
+   "bonus1_type": "spec_strength",
+   "id": 336,
+   "name": "柳宿七",
+   "require_practice": 500,
+   "value": 168
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 338,
+   "name": "星宿一",
+   "require_practice": 340,
+   "value": 169
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 340,
+   "name": "星宿二",
+   "require_practice": 345,
+   "value": 170
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 342,
+   "name": "星宿三",
+   "require_practice": 350,
+   "value": 171
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 344,
+   "name": "星宿四",
+   "require_practice": 355,
+   "value": 172
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 346,
+   "name": "星宿五",
+   "require_practice": 360,
+   "value": 173
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 348,
+   "name": "星宿六",
+   "require_practice": 365,
+   "value": 174
+  },
+  {
+   "bonus1_param": 2176,
+   "bonus1_type": "skill",
+   "id": 350,
+   "name": "星宿七",
+   "require_practice": 510,
+   "value": 175
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 352,
+   "name": "张宿一",
+   "require_practice": 350,
+   "value": 176
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 354,
+   "name": "张宿二",
+   "require_practice": 355,
+   "value": 177
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 356,
+   "name": "张宿三",
+   "require_practice": 360,
+   "value": 178
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 358,
+   "name": "张宿四",
+   "require_practice": 365,
+   "value": 179
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 360,
+   "name": "张宿五",
+   "require_practice": 370,
+   "value": 180
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 362,
+   "name": "张宿六",
+   "require_practice": 375,
+   "value": 181
+  },
+  {
+   "bonus1_param": 5,
+   "bonus1_type": "spec_power",
+   "id": 364,
+   "name": "张宿七",
+   "require_practice": 520,
+   "value": 182
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 366,
+   "name": "翼宿一",
+   "require_practice": 360,
+   "value": 183
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 368,
+   "name": "翼宿二",
+   "require_practice": 365,
+   "value": 184
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 370,
+   "name": "翼宿三",
+   "require_practice": 370,
+   "value": 185
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 372,
+   "name": "翼宿四",
+   "require_practice": 375,
+   "value": 186
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 374,
+   "name": "翼宿五",
+   "require_practice": 380,
+   "value": 187
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "color": 1,
+   "id": 376,
+   "name": "翼宿六",
+   "require_practice": 385,
+   "value": 188
+  },
+  {
+   "bonus1_param": 2200,
+   "bonus1_type": "skill",
+   "id": 378,
+   "name": "翼宿七",
+   "require_practice": 530,
+   "value": 189
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 380,
+   "name": "轸宿一",
+   "require_practice": 370,
+   "value": 190
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 382,
+   "name": "轸宿二",
+   "require_practice": 375,
+   "value": 191
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 384,
+   "name": "轸宿三",
+   "require_practice": 380,
+   "value": 192
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_attack",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 2,
+   "id": 386,
+   "name": "轸宿四",
+   "require_practice": 385,
+   "value": 193
+  },
+  {
+   "bonus1_param": 50,
+   "bonus1_type": "spec_defence",
+   "bonus2_param": 25,
+   "bonus2_type": "spec_spell",
+   "color": 3,
+   "id": 388,
+   "name": "轸宿五",
+   "require_practice": 390,
+   "value": 194
+  },
+  {
+   "bonus1_param": 30,
+   "bonus1_type": "spec_hp",
+   "id": 390,
+   "name": "轸宿六",
+   "require_practice": 395,
+   "value": 195
+  },
+  {
+   "bonus1_param": 5,
+   "bonus1_type": "spec_strength",
+   "bonus2_param": 5,
+   "bonus2_type": "spec_leadership",
+   "bonus3_param": 5,
+   "bonus3_type": "spec_power",
+   "color": 2,
+   "id": 392,
+   "name": "轸宿七",
+   "require_practice": 540,
+   "value": 196
+  }
+ ],
+ "activeSkillCombat": {
+  "2189": {
+   "effects": []
+  },
+  "2190": {
+   "effects": [
+    {
+     "buffType": "SHIELD",
+     "target": "SELF",
+     "value": 0.25,
+     "duration": 2,
+     "chance": 1
+    }
+   ]
+  },
+  "2192": {
+   "effects": []
+  },
+  "2193": {
+   "effects": [
+    {
+     "buffType": "SILENCE",
+     "target": "ENEMY",
+     "value": 0,
+     "duration": 1,
+     "chance": 1
+    }
+   ]
+  },
+  "2188": {
+   "effects": []
+  },
+  "2147": {
+   "effects": [
+    {
+     "buffType": "DEF_DOWN",
+     "target": "ENEMY",
+     "value": 0.75,
+     "duration": 3,
+     "chance": 1
+    }
+   ]
+  },
+  "2148": {
+   "effects": [
+    {
+     "buffType": "SILENCE",
+     "target": "ENEMY",
+     "value": 0,
+     "duration": 1,
+     "chance": 1
+    }
+   ]
+  },
+  "2194": {
+   "effects": [
+    {
+     "buffType": "STUN",
+     "target": "ENEMY",
+     "value": 0,
+     "duration": 1,
+     "chance": 1
+    }
+   ]
+  },
+  "2197": {
+   "effects": []
+  },
+  "2175": {
+   "effects": [
+    {
+     "buffType": "SHIELD",
+     "target": "ALLY",
+     "value": 0.25,
+     "duration": 2,
+     "chance": 1
+    }
+   ]
+  },
+  "2195": {
+   "effects": []
+  },
+  "2198": {
+   "effects": []
+  },
+  "2176": {
+   "effects": [
+    {
+     "buffType": "STUN",
+     "target": "ENEMY",
+     "value": 0,
+     "duration": 1,
+     "chance": 0.2
+    }
+   ]
+  },
+  "2196": {
+   "effects": []
+  },
+  "2199": {
+   "effects": []
+  },
+  "2200": {
+   "effects": []
+  }
+ }
+}

@@ -4,6 +4,7 @@ import {
   AuthResponseSchema,
   BattleUnitSnapshotSchema,
   GmActionResponseSchema,
+  INITIAL_MAIN_HERO_PRACTICE,
   MAIN_HERO_BATTLE_READY_SKILL_IDS,
   MAIN_HERO_SKILL_BY_ID,
   MAIN_HERO_SKILL_DEFS,
@@ -91,7 +92,13 @@ describe('Phase 9 WP7 主角形态与原版权威规则', () => {
       const initial = await getForms(app, guest.token);
       expect(initial.currentFormId).toBe('1001');
       expect(initial.currentActiveSkillId).toBe('2189');
-      expect(initial.progression).toEqual({ playerLevel: 1 });
+      expect(initial.progression).toMatchObject({
+        playerLevel: 1,
+        practice: 0,
+        starTechValue: 0,
+        starTechEligibleCount: 0,
+        talentPagePreviewThreshold: 0.75,
+      });
       expect(initial.forms.filter((f) => f.owned).map((f) => f.id)).toEqual(['1001']);
       expect(initial.skills.filter((s) => s.owned).map((s) => s.id)).toEqual(['2189']);
 
@@ -289,7 +296,7 @@ describe('Phase 9 WP7 主角形态与原版权威规则', () => {
           await repos.mainHero.addSkill(guest.playerId, legacyPendingId, 'gm', Date.now());
         }
       });
-      for (const unsupportedId of ['2025', '2027', '2004', '2189']) {
+      for (const unsupportedId of ['2025', '2027', '2004']) {
         const unsupported = await app.inject({
           method: 'POST', url: '/api/v1/main-hero/switch', headers,
           payload: { formId: '1101', activeSkillId: unsupportedId },
@@ -297,6 +304,13 @@ describe('Phase 9 WP7 主角形态与原版权威规则', () => {
         expect(unsupported.statusCode, unsupportedId).toBe(400);
         expect(unsupported.json().code, unsupportedId).toBe('PREREQUISITE_NOT_MET');
       }
+      // 2189 已接入战斗白名单，但在 1101 形态下仍应因星域不兼容被拒绝。
+      const wrongDomainDefault = await app.inject({
+        method: 'POST', url: '/api/v1/main-hero/switch', headers,
+        payload: { formId: '1101', activeSkillId: '2189' },
+      });
+      expect(wrongDomainDefault.statusCode).toBe(400);
+      expect(wrongDomainDefault.json().code).toBe('MAIN_HERO_SKILL_INCOMPATIBLE');
 
       const afterState = PlayerStateResponseSchema.parse(
         (await app.inject({ method: 'GET', url: '/api/v1/player/state', headers })).json(),
@@ -330,17 +344,16 @@ describe('Phase 9 WP7 主角形态与原版权威规则', () => {
       });
       expect(isMainHeroSkillDomainCompatible('2190', '1001')).toBe(false);
       expect(isMainHeroSkillDomainCompatible('2190', '1002')).toBe(true);
-      expect(isMainHeroSkillCompatible('2190', '1002')).toBe(false);
+      expect(isMainHeroSkillCompatible('2190', '1002')).toBe(true);
       expect(wrongDomain.statusCode).toBe(400);
-      expect(wrongDomain.json().code).toBe('PREREQUISITE_NOT_MET');
+      expect(wrongDomain.json().code).toBe('MAIN_HERO_SKILL_INCOMPATIBLE');
 
       const rightDomain = await app.inject({
         method: 'POST', url: '/api/v1/main-hero/switch', headers,
         payload: { formId: '1002', activeSkillId: '2190' },
       });
-      expect(rightDomain.statusCode).toBe(400);
-      expect(rightDomain.json().code).toBe('PREREQUISITE_NOT_MET');
-      expect(isMainHeroSkillBattleReady('2190')).toBe(false);
+      expect(rightDomain.statusCode).toBe(200);
+      expect(isMainHeroSkillBattleReady('2190')).toBe(true);
     } finally {
       await app.close();
     }
@@ -369,12 +382,18 @@ describe('Phase 9 WP7 主角形态与原版权威规则', () => {
     }
   });
 
-  it('正向白名单仅有 2005/2006；逐项验证范围、伤害类型、怒气与实际战斗结算', () => {
-    expect([...MAIN_HERO_BATTLE_READY_SKILL_IDS]).toEqual(['2005', '2006']);
+  it('R3-C 白名单包含 2005/2006 与 16 个星灵/默认绝技；逐项验证 2005/2006 的范围、伤害类型、怒气与实际战斗结算', () => {
+    const readyIds = [
+      '2005', '2006',
+      '2189', '2190', '2192', '2193',
+      '2188', '2147', '2148', '2194', '2197', '2175',
+      '2195', '2198', '2176', '2196', '2199', '2200',
+    ];
+    expect([...MAIN_HERO_BATTLE_READY_SKILL_IDS]).toEqual(readyIds);
     for (const skill of MAIN_HERO_SKILL_DEFS.filter((s) => s.kind === 'active')) {
-      expect(isMainHeroSkillBattleReady(skill.id), skill.id).toBe(['2005', '2006'].includes(skill.id));
+      expect(isMainHeroSkillBattleReady(skill.id), skill.id).toBe(readyIds.includes(skill.id));
     }
-    for (const pending of ['2189', '2190', '2192', '2193', '2027', '2004']) {
+    for (const pending of ['2027', '2004', '2025', '2054']) {
       expect(isMainHeroSkillBattleReady(pending), pending).toBe(false);
     }
 
@@ -387,7 +406,7 @@ describe('Phase 9 WP7 主角形态与原版权威规则', () => {
         '2006': { formId: '1101', range: 'RANK', targets: ['e0', 'e1', 'e2'] },
       } as const;
 
-    for (const id of MAIN_HERO_BATTLE_READY_SKILL_IDS) {
+    for (const id of ['2005', '2006'] as const) {
       const skill = MAIN_HERO_SKILL_BY_ID.get(id)!;
       const def = expected[id as keyof typeof expected];
       const resolved = resolveMainHeroBattleSkills(def.formId, id);
@@ -425,7 +444,7 @@ describe('Phase 9 WP7 主角形态与原版权威规则', () => {
     }
   });
 
-  it('相同 Seed 下默认待接入形态不借用通用大招，切换到白名单战技后战斗确定且结果不同', async () => {
+  it('相同 Seed 下默认形态使用 2189 原版绝技，切换到 2005 战技后战斗确定且结果不同', async () => {
     const app = await createTestApp();
     try {
       const guest = await createPlayer(app);
@@ -454,10 +473,10 @@ describe('Phase 9 WP7 主角形态与原版权威规则', () => {
         loadPlayerBattleContext(createRepositories(tx), tables, guest.playerId, emptyTechSpirit),
       );
       const mainA = ctxA.units.find((u) => u.templateId === 'hero_main');
-      // 2189 原版仍未接入；仅未迁移的默认选择保留旧版主线兼容技能组，明确不代表 2189 已还原。
+      // R3-C：默认形态 1001 与绝技 2189 已接入战斗白名单，使用原版普攻与绝技快照。
       expect(mainA).toBeDefined();
-      expect(mainA?.normalSkill.id).toBe('skill_main_normal');
-      expect(mainA?.ultimateSkill?.id).toBe('skill_main_ult');
+      expect(mainA?.normalSkill.id).toBe('mh_skill_1115');
+      expect(mainA?.ultimateSkill?.id).toBe('mh_skill_2189');
       const reportA1 = simulateBattle({ mode: 'PVE', seed, units: [...ctxA.units, ...enemies] });
       const reportA2 = simulateBattle({ mode: 'PVE', seed, units: [...ctxA.units, ...enemies] });
       expect(reportA1).toEqual(reportA2);
@@ -478,6 +497,62 @@ describe('Phase 9 WP7 主角形态与原版权威规则', () => {
       expect(mainB?.ultimateSkill?.multiplier).toBe(2.5);
       const reportB = simulateBattle({ mode: 'PVE', seed, units: [...ctxB.units, ...enemies] });
       expect(reportB.rounds).not.toEqual(reportA1.rounds);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('R3-C 星灵科技使用累计修为解锁 1002，天赋升星扣费不会导致星灵进度或战力倒退', async () => {
+    const app = await createTestApp();
+    try {
+      const player = await createPlayer(app);
+      const headers = { authorization: `Bearer ${player.token}` };
+      await app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        const now = Date.now();
+        await repos.players.update(player.playerId, { level: 70, updatedAt: now });
+        await repos.mainHero.upsertCurrencies(
+          player.playerId,
+          INITIAL_MAIN_HERO_PRACTICE + 310,
+          100,
+          now,
+        );
+      });
+
+      const unlocked = await getForms(app, player.token);
+      expect(unlocked.progression.practice).toBe(310);
+      expect(unlocked.forms.find((f) => f.id === '1002')?.owned).toBe(true);
+      expect(unlocked.skills.find((s) => s.id === '2190')?.owned).toBe(true);
+      const beforeEligible = unlocked.progression.starTechEligibleCount ?? 0;
+      expect(beforeEligible).toBeGreaterThan(0);
+
+      const stateBefore = PlayerStateResponseSchema.parse(
+        (await app.inject({ method: 'GET', url: '/api/v1/player/state', headers })).json(),
+      );
+      const heroBefore = stateBefore.heroes.find((h) => h.isMainHero)!;
+
+      // 连续给 1001 升 3 颗天赋星（消耗 30 + 45 + 60 = 135 修为余额）
+      for (let i = 0; i < 3; i += 1) {
+        const up = await app.inject({
+          method: 'POST',
+          url: '/api/v1/main-hero/talents/upgrade',
+          headers,
+          payload: { formId: '1001' },
+        });
+        expect(up.statusCode).toBe(200);
+      }
+
+      const after = await getForms(app, player.token);
+      expect(after.progression.practice).toBe(310);
+      expect(after.progression.starTechEligibleCount).toBe(beforeEligible);
+      expect(after.forms.find((f) => f.id === '1002')?.owned).toBe(true);
+
+      const stateAfter = PlayerStateResponseSchema.parse(
+        (await app.inject({ method: 'GET', url: '/api/v1/player/state', headers })).json(),
+      );
+      const heroAfter = stateAfter.heroes.find((h) => h.isMainHero)!;
+      expect(heroAfter.stats.atk).toBeGreaterThan(heroBefore.stats.atk);
+      expect(heroAfter.stats.hp).toBeGreaterThan(heroBefore.stats.hp);
     } finally {
       await app.close();
     }

@@ -10,6 +10,8 @@ import {
   INITIAL_MAIN_HERO_PRACTICE,
   MAIN_HERO_TALENT_CONFIGS,
   MAIN_HERO_TALENT_MAX_STARS,
+  MAIN_HERO_FORM_BY_ID,
+  calcMainHeroFormUnlockProgress,
   calcMainHeroFormTalentBonus,
   calcMainHeroTalentUpgradeCost,
   calcTotalMainHeroTalentBonuses,
@@ -24,20 +26,37 @@ import type { DatabaseHandle } from '../db/client.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
 import { appError } from '../lib/errors.js';
 import { syncMainHeroProgression } from './main-hero.js';
+import {
+  loadMainHeroProgressionConfig,
+  resolveMainHeroStarTechPractice,
+  starTechFlatBonus,
+  type MainHeroUnlockProgressMap,
+} from './main-hero-star-progression.js';
+import { buildMainHeroStarTechSummary } from '@js/shared';
 
 export async function loadMainHeroTalentBonuses(
   repos: Repositories,
   playerId: string,
 ): Promise<MainHeroTalentBonus> {
-  const rows = await repos.mainHero.listTalents(playerId);
+  const [rows, config, currencies] = await Promise.all([
+    repos.mainHero.listTalents(playerId),
+    loadMainHeroProgressionConfig(),
+    repos.mainHero.getCurrencies(playerId),
+  ]);
+  const starTechPractice = resolveMainHeroStarTechPractice(
+    currencies?.practice ?? INITIAL_MAIN_HERO_PRACTICE,
+    rows,
+  );
+  const starTech = buildMainHeroStarTechSummary(config, starTechPractice);
+  const flat = starTechFlatBonus(starTech);
   if (rows.length === 0) {
-    return { hpPct: 0, atkPct: 0, defPct: 0, spdFlat: 0, critRateBonus: 0 };
+    return { hpPct: 0, atkPct: 0, defPct: 0, spdFlat: 0, critRateBonus: 0, ...flat };
   }
   const starsByFormId: Record<string, number> = {};
   for (const row of rows) {
     starsByFormId[row.formId] = row.stars;
   }
-  return calcTotalMainHeroTalentBonuses(starsByFormId);
+  return { ...calcTotalMainHeroTalentBonuses(starsByFormId), ...flat };
 }
 
 async function ensureCurrencies(
@@ -61,6 +80,7 @@ async function ensureCurrencies(
 function buildTalentPages(
   ownedFormIds: ReadonlySet<string>,
   starsByFormId: Readonly<Record<string, number>>,
+  progressMap?: MainHeroUnlockProgressMap,
 ): { pages: MainHeroTalentFormPage[]; totalBonuses: MainHeroTalentBonus } {
   const pages: MainHeroTalentFormPage[] = MAIN_HERO_TALENT_CONFIGS.map((cfg) => {
     const stars = Math.max(0, Math.min(MAIN_HERO_TALENT_MAX_STARS, starsByFormId[cfg.formId] ?? 0));
@@ -76,6 +96,14 @@ function buildTalentPages(
       starInTier,
       nextCost: calcMainHeroTalentUpgradeCost(stars),
       bonuses: calcMainHeroFormTalentBonus(cfg.formId, stars),
+      ...(progressMap?.get(cfg.formId)
+        ? {
+            unlockProgress: progressMap.get(cfg.formId)!.progress,
+            previewUnlocked: progressMap.get(cfg.formId)!.previewUnlocked,
+            requiredLevel: progressMap.get(cfg.formId)!.requiredLevel,
+            requiredPractice: progressMap.get(cfg.formId)!.requiredPractice,
+          }
+        : {}),
     };
   });
   return {
@@ -88,13 +116,14 @@ export async function getMainHeroTalentsState(
   db: DatabaseHandle,
   playerId: string,
   now: number,
+  tablesDir?: string,
 ): Promise<MainHeroTalentsResponse> {
   return db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     // 行级锁串行化同一玩家的货币初始化与升星扣费事务，防止 PG 并发撞主键或双扣/丢星
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
-    const { ownedFormIds } = await syncMainHeroProgression(repos, playerId, now);
+    const { ownedFormIds, practice: syncPractice } = await syncMainHeroProgression(repos, playerId, now, { tablesDir });
     const [currencies, talentRows] = await Promise.all([
       ensureCurrencies(repos, playerId, now),
       repos.mainHero.listTalents(playerId),
@@ -103,7 +132,25 @@ export async function getMainHeroTalentsState(
     for (const row of talentRows) {
       starsByFormId[row.formId] = row.stars;
     }
-    const { pages, totalBonuses } = buildTalentPages(ownedFormIds, starsByFormId);
+    const config = await loadMainHeroProgressionConfig(tablesDir);
+    const starTechPractice = syncPractice;
+    const progressMap: MainHeroUnlockProgressMap = new Map();
+    for (const cfg of MAIN_HERO_TALENT_CONFIGS) {
+      const def = MAIN_HERO_FORM_BY_ID.get(cfg.formId);
+      if (!def) continue;
+      progressMap.set(
+        cfg.formId,
+        calcMainHeroFormUnlockProgress(
+          cfg.formId,
+          def.unlock,
+          player.level,
+          starTechPractice,
+          ownedFormIds.has(cfg.formId),
+          config.talentPagePreviewThreshold,
+        ),
+      );
+    }
+    const { pages, totalBonuses } = buildTalentPages(ownedFormIds, starsByFormId, progressMap);
     return { currencies, pages, totalBonuses };
   });
 }
@@ -113,6 +160,7 @@ export async function upgradeMainHeroTalent(
   playerId: string,
   formId: string,
   now: number,
+  tablesDir?: string,
 ): Promise<MainHeroTalentUpgradeResponse> {
   if (!isMainHeroTalentFormId(formId)) {
     throw appError('VALIDATION_ERROR', `无效的英雄形态天赋页：${formId}`);
@@ -122,7 +170,7 @@ export async function upgradeMainHeroTalent(
     // 行级锁串行化同一玩家的货币初始化与升星扣费事务，防止 PG 并发撞主键或双扣/丢星
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
-    const { ownedFormIds } = await syncMainHeroProgression(repos, playerId, now);
+    const { ownedFormIds } = await syncMainHeroProgression(repos, playerId, now, { tablesDir });
     if (!ownedFormIds.has(formId)) {
       throw appError('PREREQUISITE_NOT_MET', '尚未解锁该英雄形态，无法进行天赋升星');
     }
@@ -162,7 +210,26 @@ export async function upgradeMainHeroTalent(
     ]);
 
     starsByFormId[formId] = nextStars;
-    const { pages, totalBonuses } = buildTalentPages(ownedFormIds, starsByFormId);
+    const config = await loadMainHeroProgressionConfig(tablesDir);
+    const updatedTalentRows = Object.values(starsByFormId).map((stars) => ({ stars }));
+    const starTechPractice = resolveMainHeroStarTechPractice(nextPractice, updatedTalentRows);
+    const progressMap: MainHeroUnlockProgressMap = new Map();
+    for (const cfg of MAIN_HERO_TALENT_CONFIGS) {
+      const def = MAIN_HERO_FORM_BY_ID.get(cfg.formId);
+      if (!def) continue;
+      progressMap.set(
+        cfg.formId,
+        calcMainHeroFormUnlockProgress(
+          cfg.formId,
+          def.unlock,
+          player.level,
+          starTechPractice,
+          ownedFormIds.has(cfg.formId),
+          config.talentPagePreviewThreshold,
+        ),
+      );
+    }
+    const { pages, totalBonuses } = buildTalentPages(ownedFormIds, starsByFormId, progressMap);
     const page = pages.find((p) => p.formId === formId)!;
     const { tier, starInTier } = splitMainHeroTalentTierAndStar(nextStars);
 
