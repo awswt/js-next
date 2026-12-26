@@ -1,7 +1,7 @@
 # HANDOFF — Wave R2 战斗底座统一 + 灵兽回放 + 3D 战场（2026-12-26）
 
 > 对应 [`FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`](../../FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md) 第零章 **阶段 2（Wave R2）**。
-> 分支 `feat/wave-r2-battle-core`（基于 `main` `cdbd919`，本地提交，未 push 远端）。
+> 分支 `feat/wave-r2-battle-core`（原始基线 `cdbd919`；修复提交 `73e890a` 后已合并最新 `main` `de958d4`，本地提交，未 push 远端）。
 
 ## 1. 交付范围
 
@@ -26,10 +26,10 @@
 ## 3. 验证
 
 - `pnpm --filter @js/shared typecheck` / `build` / `test`：全绿；**30 文件 278 用例通过，1 文件 7 用例跳过**（`wave-r2-core.test.ts` 15 用例，含覆盖率门禁 ≥50%、近远程攻击类型、格挡穿透方向、免伤/固定乘区、坐标、免死、单次反击、灵兽空槽、NO_DAMAGE_HERO）。
-- `pnpm --filter @js/client typecheck` / `vitest run` / `build`：全绿；**63 文件 372 用例通过**（灵兽回放 5 用例、Ch.81 资产目录 3 用例、共享材质保护/观战翻转/灵兽音效/4×4 间距等审计回归）；Vite 生产构建成功。
-- `pnpm --filter @js/server typecheck`：0 错误；全量 **41 文件通过、1 跳过，258 用例通过、4 跳过**（`wave-r2-formations` 6/6，含旧请求自动快照、旧预设保装、显式换装、前导零神格去重、槽位 9 拒绝、科技出战位与真实阵型防守摘要）。
+- `pnpm --filter @js/client typecheck` / `vitest run` / `build`：全绿；**66 文件 393 用例通过**（灵兽回放 5 用例、Ch.81 资产目录 3 用例、共享材质保护/观战翻转/灵兽音效/4×4 间距等审计回归）；Vite 生产构建成功。
+- `pnpm --filter @js/server typecheck`：0 错误；全量 **43 文件通过、1 跳过，270 用例通过、4 跳过**（`wave-r2-formations` 7/7，含旧请求自动快照、旧预设保装、显式 `null` 单值卸下、前导零神格去重、槽位 9 拒绝、科技出战位与真实阵型防守摘要）。
 - 资产实测：核心 50 GLB 合计 14,150,036 B（13.49 MiB，预算 ≤15 MiB；另 manifest 12,764 B），最大单文件 734,912 B（717.7 KB，预算 ≤1 MiB）；`public/assets` 无 CDN 档、无孤儿 GLB。
-- 审计基准：Antigravity 会话 `890f533c-38c3-4650-824e-59de5bfc1e64` 的 6 P0 / 12 P1 / 5 P2 已全部完成代码与回归测试收口；未执行 MuMu 12 真机回归。
+- 审计基准：Antigravity 会话 `890f533c-38c3-4650-824e-59de5bfc1e64` 首轮 6 P0 / 12 P1 / 5 P2 + 二次审计 1 P1 / 3 P2 已全部完成代码与回归测试收口；未执行 MuMu 12 真机回归。
 
 ## 4. 边界与后续
 
@@ -37,7 +37,7 @@
 2. **特技剩余 effectKind**：主要为 `additional_skill` / `normal_additional_skill` / `spec_act_skill_before_battle` 关联技能、变换形态、蓄势计数等复合机制，需阶段 3–4 配合技能/装备/星盘数据继续补齐；当前如实覆盖高频数值型 51.9%（735/1,415，槽位 59.4%）。
 3. **真机 3D 场景/灵兽实机目击**：本会话未启动 MuMu 12 进行实机截图验收；已通过资产 manifest 落盘校验、Vite 生产构建与单测门禁，建议合入前或阶段 4 真机回归主城/征战/竞技场各一场。
 4. **场景资源体积**：核心 13.49 MiB（LFS 入库）随包分发；其余 51 套章节场景 31.31 MiB 产出到仓库外 `art/asset_cdn/models/battle_scenes/campaign/` 并仅存 CDN manifest 索引，待部署侧配置 `VITE_BATTLE_SCENE_CDN_BASE`；未配置时礼貌回退通用战场，不产生本地 404 或 APK 膨胀。
-5. **合入状态**：修复提交位于独立 worktree 分支 `feat/wave-r2-battle-core`，未合入 `main`、未触碰 dsh 的 `feat/wave-r1-rewards-security`、未 push 远端；待原审计方或主代理复验后合入。
+5. **合入状态**：修复提交 `73e890a` 位于独立 worktree 分支 `feat/wave-r2-battle-core`，并已合并当前最新 `main` `de958d4`（含 R1/Wave C/D）；4 处重叠文件已核对为双方语义共存，合并提交 `a9ff92e`；未反向合入 `main`、未触碰 dsh 的 `feat/wave-r1-rewards-security`、未 push 远端。
 
 ## 5. 审计问题收口对照
 
