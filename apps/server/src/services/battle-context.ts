@@ -27,7 +27,7 @@ import { loadWp14aGodListBonuses } from '../domain/wp14a-godlist.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { buildPlayerSpiritBeastSnapshot, loadSpiritsParity } from './spirits-config.js';
-import { resolveSpiritSpecBonuses } from './spirit-specs.js';
+import { buildTeamAttributeBonuses } from './team-attribute-bonuses.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
 import type { Wp9ModifierSet } from '../domain/wp9-modifiers.js';
@@ -65,7 +65,7 @@ export function buildPlayerBattleContext(
   wp9Modifiers?: Wp9ModifierSet,
   wp10BonusesByHeroId?: ReadonlyMap<string, Wp10ComputedBonusSummary>,
   godListBonuses?: Wp14aGodBonusSummary,
-  spiritSpecBonuses?: Wp10PropertyAttributeBonuses,
+  teamAttributeBonuses?: Wp10PropertyAttributeBonuses,
 ): PlayerBattleContext {
   const roster = computeRoster(
     tables,
@@ -80,7 +80,7 @@ export function buildPlayerBattleContext(
     wp9Modifiers,
     wp10BonusesByHeroId,
     godListBonuses,
-    spiritSpecBonuses,
+    teamAttributeBonuses,
   );
   const heroRowById = new Map(heroRows.map((row) => [row.id, row]));
   const units: BattleUnitSnapshot[] = [];
@@ -162,8 +162,8 @@ export async function loadPlayerBattleContext(
   const mainHeroSelection = player
     ? { formId: player.mainHeroFormId, activeSkillId: player.mainHeroActiveSkillId }
     : undefined;
-  // 灵兽专精（spirit_spec_*）：与主城结算共用 resolveSpiritSpecBonuses，战斗单位属性与面板一致
-  const spiritSpecBonuses = spiritRow ? resolveSpiritSpecBonuses(parity, spiritRow) : undefined;
+  // 全队词条加成：与主城结算共用 buildTeamAttributeBonuses，战斗单位属性与面板一致
+  const teamAttributeBonuses = buildTeamAttributeBonuses({ spiritsParity: parity, spiritRow });
   const context = buildPlayerBattleContext(
     tables,
     buildings,
@@ -178,7 +178,7 @@ export async function loadPlayerBattleContext(
     wp9Modifiers,
     wp10BonusesByHeroId,
     godListBonuses,
-    spiritSpecBonuses,
+    teamAttributeBonuses,
   );
   const spiritBeast = spiritRow ? buildPlayerSpiritBeastSnapshot(parity, spiritRow) : undefined;
   return spiritBeast ? { ...context, spiritBeast } : context;

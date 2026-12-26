@@ -66,7 +66,7 @@ import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
 import type { Wp9ModifierSet } from '../domain/wp9-modifiers.js';
 import { loadWp10HeroBonusesMap } from './wp10-equipment-tech.js';
-import { resolveSpiritSpecBonuses } from './spirit-specs.js';
+import { buildTeamAttributeBonuses } from './team-attribute-bonuses.js';
 import { loadSpiritsParity } from './spirits-config.js';
 import { ensureOnboardingSchema } from '../db/p96-onboarding.schema.js';
 import { syncOnboardingStateInTx } from './onboarding.js';
@@ -170,7 +170,7 @@ export function computeRoster(
   wp9Modifiers?: Wp9ModifierSet,
   wp10BonusesByHeroId?: ReadonlyMap<string, Wp10ComputedBonusSummary>,
   godListBonuses?: Wp14aGodBonusSummary,
-  spiritSpecBonuses?: Wp10PropertyAttributeBonuses,
+  teamAttributeBonuses?: Wp10PropertyAttributeBonuses,
 ): ComputedPlayerRoster {
   const mods = buildPlayerModifierSet(tables, buildingRows, techSpirit, godListBonuses);
   if (p7BonusesByHeroId && p7BonusesByHeroId.size > 0) {
@@ -188,8 +188,8 @@ export function computeRoster(
   if (wp10BonusesByHeroId && wp10BonusesByHeroId.size > 0) {
     mods.wp10BonusesByHeroId = wp10BonusesByHeroId;
   }
-  if (spiritSpecBonuses) {
-    mods.spiritSpecBonuses = spiritSpecBonuses;
+  if (teamAttributeBonuses) {
+    mods.teamAttributeBonuses = teamAttributeBonuses;
   }
   // 灵兽助战光环：已契约出战的灵兽为全队每名武将提供固定属性加成
   if (fairyId) {
@@ -497,8 +497,8 @@ export async function settlePlayerState(
     repos.spiritStates.findByPlayerId(playerId),
     loadSpiritsParity(tables.dir),
   ]);
-  // 灵兽专精（spirit_spec_*）：已解锁特技对全军生效，与 WP10 词条同口径进入面板与战力
-  const spiritSpecBonuses = spiritRow ? resolveSpiritSpecBonuses(spiritsParity, spiritRow) : undefined;
+  // 全队词条加成（灵兽专精已接入；主城拼图/军团科技/称号从同一入口追加）：与 WP10 词条同口径进入面板与战力
+  const teamAttributeBonuses = buildTeamAttributeBonuses({ spiritsParity, spiritRow });
   const roster = computeRoster(
     tables,
     buildings,
@@ -512,7 +512,7 @@ export async function settlePlayerState(
     wp9Modifiers,
     wp10BonusesByHeroId,
     godListBonuses,
-    spiritSpecBonuses,
+    teamAttributeBonuses,
   );
   if (roster.combatPower !== player.combatPower) patch.combatPower = roster.combatPower;
 

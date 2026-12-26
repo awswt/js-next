@@ -31,7 +31,7 @@ import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
-import { resolveSpiritSpecBonuses } from './spirit-specs.js';
+import { buildTeamAttributeBonuses } from './team-attribute-bonuses.js';
 import { loadSpiritsParity } from './spirits-config.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { createBattleUnitSnapshot, toBattleSkill } from '../domain/battle-units.js';
@@ -269,7 +269,8 @@ export async function buildOwnRosterSummary(
     loadSpiritsParity(tables.dir),
   ]);
   const techSpirit = parseTechSpiritRow(techSpiritRow);
-  const spiritSpecBonuses = spiritRow ? resolveSpiritSpecBonuses(spiritsParity, spiritRow) : undefined;
+  // 全队词条加成（灵兽专精已接入；主城拼图/军团科技/称号从同一入口追加）
+  const teamAttributeBonuses = buildTeamAttributeBonuses({ spiritsParity, spiritRow });
   return computeRoster(
     tables,
     buildingRows,
@@ -283,7 +284,7 @@ export async function buildOwnRosterSummary(
     wp9Modifiers,
     undefined,
     undefined,
-    spiritSpecBonuses,
+    teamAttributeBonuses,
   );
 }
 

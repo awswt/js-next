@@ -961,6 +961,36 @@ export function resolveWp10PropertyAttributeBonuses(totals: Record<string, numbe
   return { flatBonuses, percentageBonuses: percentage };
 }
 
+/**
+ * 汇聚多个「词条属性加成」来源（法宝/护符自身词条、灵兽专精，以及后续主城拼图/军团科技/称号等全队来源）。
+ * 纯函数、确定性：flatBonuses 按 stat 累加并升序输出；percentageBonuses 逐源走 mergeWp10Percentage
+ * （dmgReduction 封顶 MAX_DAMAGE_REDUCTION）；零值/非有限值被忽略。
+ * 无任何有效加成时返回 undefined，调用方无需为「空来源」改变既有管道状态。
+ */
+export function mergeWp10PropertyAttributeBonuses(
+  sources: readonly (Wp10PropertyAttributeBonuses | null | undefined)[],
+): Wp10PropertyAttributeBonuses | undefined {
+  const flatMap = new Map<StatBonus['stat'], number>();
+  let percentage: PercentageModifiers | undefined;
+  for (const source of sources) {
+    if (!source) continue;
+    for (const bonus of source.flatBonuses) {
+      if (!Number.isFinite(bonus.value) || bonus.value === 0) continue;
+      flatMap.set(bonus.stat, (flatMap.get(bonus.stat) ?? 0) + bonus.value);
+    }
+    const pct = source.percentageBonuses;
+    if (pct && Object.values(pct).some((value) => typeof value === 'number' && Number.isFinite(value) && value !== 0)) {
+      percentage = mergeWp10Percentage(percentage ?? emptyWp10Percentage(), pct);
+    }
+  }
+  const flatBonuses: StatBonus[] = [...flatMap.entries()]
+    .filter(([, value]) => value !== 0)
+    .map(([stat, value]) => ({ stat, value }))
+    .sort((a, b) => a.stat.localeCompare(b.stat));
+  if (flatBonuses.length === 0 && !percentage) return undefined;
+  return { flatBonuses, percentageBonuses: percentage ?? emptyWp10Percentage() };
+}
+
 export interface Wp10ArtifactAttributeBonuses {
   /** 截至该等级按属性名累加的原始词条总值（调试 / 面板展示用） */
   totals: Record<string, number>;
