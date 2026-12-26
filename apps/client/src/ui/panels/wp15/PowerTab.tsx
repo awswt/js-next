@@ -11,7 +11,7 @@ import { errorMessage, RankBadge, Wp15Card } from './Wp15Shared';
 function resolveWeaknessModal(key: string, label = ''): { label: string; modal: ModalInput } {
   const lower = `${key} ${label}`.toLowerCase();
   if (lower.includes('amulet') || label.includes('护符')) {
-    return { label: '前往护符养成', modal: { type: 'growth', initialTab: 'amulet' } };
+    return { label: '前往护符神铸', modal: { type: 'wp10-equipment' } };
   }
   if (lower.includes('equip') || lower.includes('weapon') || lower.includes('artifact') || lower.includes('gem')) {
     return { label: '前往炼器阁', modal: { type: 'wp10-equipment' } };

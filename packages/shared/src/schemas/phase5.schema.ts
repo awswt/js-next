@@ -44,13 +44,6 @@ export const EquipmentInstanceStateSchema = z.object({
 });
 export type EquipmentInstanceState = z.infer<typeof EquipmentInstanceStateSchema>;
 
-export const AmuletInstanceStateSchema = z.object({
-  id: Id,
-  amuletId: Id,
-  equippedHeroId: z.string().min(1).nullable(),
-});
-export type AmuletInstanceState = z.infer<typeof AmuletInstanceStateSchema>;
-
 /* ------------------------------ 聚贤馆招募 -------------------------------- */
 
 export const RecruitRequestSchema = z.object({
@@ -218,24 +211,6 @@ export const SellResponseSchema = z.object({
   playerState: PlayerStateResponseSchema,
 });
 export type SellResponse = z.infer<typeof SellResponseSchema>;
-
-/* ------------------------------ 护符 / 灵兽 ------------------------------- */
-
-export const AmuletsResponseSchema = z.object({ owned: z.array(AmuletInstanceStateSchema) });
-export type AmuletsResponse = z.infer<typeof AmuletsResponseSchema>;
-
-export const AmuletEquipRequestSchema = z.object({
-  heroId: Id,
-  amuletInstanceId: z.string().min(1).nullable(),
-});
-export type AmuletEquipRequest = z.infer<typeof AmuletEquipRequestSchema>;
-
-export const AmuletEquipResponseSchema = z.object({
-  hero: HeroStateSchema,
-  owned: z.array(AmuletInstanceStateSchema),
-  playerState: PlayerStateResponseSchema,
-});
-export type AmuletEquipResponse = z.infer<typeof AmuletEquipResponseSchema>;
 
 /* ------------------------------ 星灵 / 科技 ------------------------------- */
 

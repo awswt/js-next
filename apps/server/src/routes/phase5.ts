@@ -7,7 +7,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import {
   AchievementClaimRequestSchema,
-  AmuletEquipRequestSchema,
   ArenaChallengeRequestSchema,
   ArenaClaimRequestSchema,
   ArenaDefenseRequestSchema,
@@ -39,13 +38,11 @@ import {
   activateStarSpirit,
   ascendHero,
   autoEquip,
-  equipAmulet,
   equipItem,
   enhanceEquipment,
   getCodex,
   getInventoryView,
   levelUpHero,
-  listAmulets,
   listEquipmentViews,
   reforgeEquipment,
   recruitHeroes,
@@ -241,22 +238,6 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
 
   /* ------------------------------ 护符 / 灵兽 / 星灵 / 科技 ---------------- */
   const growthGuard = requireAuthAndUnlock(ctx, 'growth');
-  app.get('/amulets', { preHandler: growthGuard }, async (request) => {
-    const auth = getAuth(request);
-    const repos = createRepositories(ctx.db.db);
-    return listAmulets(repos, auth.playerId);
-  });
-
-  app.post('/amulets/equip', { preHandler: growthGuard }, async (request) => {
-    const auth = getAuth(request);
-    const body = parseInput(AmuletEquipRequestSchema, request.body);
-    const now = ctx.now();
-    return ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return equipAmulet(repos, ctx.tables, auth.playerId, body.heroId, body.amuletInstanceId, now);
-    });
-  });
-
   app.post('/star-spirits/activate', { preHandler: growthGuard }, async (request) => {
     const auth = getAuth(request);
     const body = parseInput(StarSpiritActivateRequestSchema, request.body);

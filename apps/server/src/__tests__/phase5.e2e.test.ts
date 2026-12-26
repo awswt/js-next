@@ -33,8 +33,6 @@ interface WsCtor {
 const WebSocket = (globalThis as unknown as { WebSocket: WsCtor }).WebSocket;
 import {
   AchievementClaimResponseSchema,
-  AmuletEquipResponseSchema,
-  AmuletsResponseSchema,
   ArenaChallengeResponseSchema,
   ArenaClaimResponseSchema,
   ArenaDefenseResponseSchema,
@@ -254,12 +252,16 @@ describe('Phase 5 养成闭环（聚贤馆 → 升级升星 → 图鉴 → 装�
       expect(sell.equipment.some((i) => i.id === sellable.id)).toBe(false);
     }
 
-    // 护符
-    const amulets = parse(AmuletsResponseSchema, await app.inject({ method: 'GET', url: '/api/v1/amulets', headers: g.headers }));
-    expect(amulets.owned.length).toBeGreaterThanOrEqual(1);
-    const amuRes = await app.inject({ method: 'POST', url: '/api/v1/amulets/equip', headers: g.headers, payload: { heroId: hero!.id, amuletInstanceId: amulets.owned[0]!.id } });
-    const amu = parse(AmuletEquipResponseSchema, amuRes);
-    expect(amu.owned.find((a) => a.id === amulets.owned[0]!.id)?.equippedHeroId).toBe(hero!.id);
+    // 旧护符路由已于 Wave R3 下线（护符统一归口 WP10 炼器阁），旧入口必须 404
+    const retiredAmuletList = await app.inject({ method: 'GET', url: '/api/v1/amulets', headers: g.headers });
+    expect(retiredAmuletList.statusCode).toBe(404);
+    const retiredAmuletEquip = await app.inject({
+      method: 'POST',
+      url: '/api/v1/amulets/equip',
+      headers: g.headers,
+      payload: { heroId: hero!.id, amuletInstanceId: 'legacy_amulet_instance' },
+    });
+    expect(retiredAmuletEquip.statusCode).toBe(404);
 
     // 旧仙子路由已于 Wave R3 下线（灵兽统一归口 WP3 /spirits/*），旧入口必须 404
     const retiredFairies = await app.inject({ method: 'GET', url: '/api/v1/fairies', headers: g.headers });
@@ -643,37 +645,28 @@ describe('Phase 5 WebSocket：世界聊天 + 实时在线 PK', () => {
     }
   }, 20_000);
 
-  it('审计回归：护符改穿不复制属性、一键装备清空被剥离武将、实时 PK 拒绝超额/重复提交且战报属性与面板一致（旧仙子路由已下线）', async () => {
+  it('审计回归：旧护符路由已下线（404）、一键装备清空被剥离武将、实时 PK 拒绝超额/重复提交且战报属性与面板一致', async () => {
     const port = await ensureWsPort();
     const a = await createGuest();
     const b = await createGuest();
     await topUp(a.playerId);
     await topUp(b.playerId);
 
-    // 1) 护符改穿：同一护符从 hero0 改穿给 hero1 后，hero0.amuletId 必须归 null
+    // 1) 旧护符路由已于 Wave R3 下线（护符统一归口 WP10 炼器阁），旧入口必须 404
     const st0 = JSON.parse((await app.inject({ method: 'GET', url: '/api/v1/player/state', headers: a.headers })).body) as {
-      heroes: { id: string; amuletId: string | null; equipment: Record<string, string> }[];
+      heroes: { id: string; equipment: Record<string, string> }[];
     };
     expect(st0.heroes.length).toBeGreaterThanOrEqual(3);
-    const [hero0, hero1, hero2] = [st0.heroes[0]!, st0.heroes[1]!, st0.heroes[2]!];
-    const amulets = parse(AmuletsResponseSchema, await app.inject({ method: 'GET', url: '/api/v1/amulets', headers: a.headers }));
-    const amuletInst = amulets.owned[0]!;
-    const eqA0 = parse(AmuletEquipResponseSchema, await app.inject({
+    const [hero0, hero2] = [st0.heroes[0]!, st0.heroes[2]!];
+    const retiredAmuletList = await app.inject({ method: 'GET', url: '/api/v1/amulets', headers: a.headers });
+    expect(retiredAmuletList.statusCode).toBe(404);
+    const retiredAmuletEquip = await app.inject({
       method: 'POST',
       url: '/api/v1/amulets/equip',
       headers: a.headers,
-      payload: { heroId: hero0.id, amuletInstanceId: amuletInst.id },
-    }));
-    expect(eqA0.playerState.heroes.find((h) => h.id === hero0.id)?.amuletId).toBe(amuletInst.amuletId);
-
-    const eqA1 = parse(AmuletEquipResponseSchema, await app.inject({
-      method: 'POST',
-      url: '/api/v1/amulets/equip',
-      headers: a.headers,
-      payload: { heroId: hero1.id, amuletInstanceId: amuletInst.id },
-    }));
-    expect(eqA1.playerState.heroes.find((h) => h.id === hero1.id)?.amuletId).toBe(amuletInst.amuletId);
-    expect(eqA1.playerState.heroes.find((h) => h.id === hero0.id)?.amuletId).toBeNull();
+      payload: { heroId: hero0.id, amuletInstanceId: 'legacy_amulet_instance' },
+    });
+    expect(retiredAmuletEquip.statusCode).toBe(404);
 
     // 2) 一键装备：只保留 1 件武器并先穿给 hero2，调用 auto-equip 剥离后 hero2 的 equipmentJson 必须清空为 '{}'
     const eqList = parse(EquipmentListResponseSchema, await app.inject({ method: 'GET', url: '/api/v1/equipment', headers: a.headers }));

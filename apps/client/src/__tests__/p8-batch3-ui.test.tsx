@@ -52,8 +52,9 @@ describe('Batch 3 深度养成去表格化', () => {
     const html = renderToStaticMarkup(<GrowthPanel />);
     expect(html).toContain('星灵 · 科技 · 灵兽');
     expect(html).toContain('星灵星座');
-    expect(html).toContain('护符');
     expect(html).toContain('灵兽');
+    // Wave R3：旧护符页签已下线（护符统一归口 WP10 炼器阁·护符神铸），成长面板不再暴露旧护符入口
+    expect(html).not.toContain('护符');
 
     const source = fs.readFileSync(path.join(PANELS_DIR, 'GrowthPanel.tsx'), 'utf8');
     expect(source).toContain('p7-star-node-');

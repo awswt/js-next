@@ -1,7 +1,5 @@
 import {
   AchievementClaimResponseSchema,
-  AmuletsResponseSchema,
-  AmuletEquipResponseSchema,
   ArenaChallengeResponseSchema,
   ArenaClaimResponseSchema,
   ArenaDefenseResponseSchema,
@@ -28,8 +26,6 @@ import {
 } from '@js/shared';
 import type {
   AchievementClaimResponse,
-  AmuletEquipResponse,
-  AmuletsResponse,
   ArenaChallengeResponse,
   ArenaClaimResponse,
   ArenaDefenseResponse,
@@ -153,15 +149,6 @@ export const phase5Api = {
     }),
 
   /* ------------------------------ 星灵 / 护符 / 灵兽 / 科技 ------------------------------ */
-  amulets: (): Promise<AmuletsResponse> => apiRequest('/amulets', { schema: AmuletsResponseSchema }),
-
-  equipAmulet: (heroId: string, amuletInstanceId: string | null): Promise<AmuletEquipResponse> =>
-    apiRequest('/amulets/equip', {
-      method: 'POST',
-      body: { heroId, amuletInstanceId },
-      schema: AmuletEquipResponseSchema,
-    }),
-
   activateStarSpirit: (nodeId: string): Promise<StarSpiritActivateResponse> =>
     apiRequest('/star-spirits/activate', {
       method: 'POST',

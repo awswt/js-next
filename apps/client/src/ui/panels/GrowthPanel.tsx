@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
-import { BookOpen, ChevronLeft, ChevronRight, RefreshCw, Shield, Sparkles } from 'lucide-react';
-import type { Affix, AmuletInstanceState, CatalogResponse } from '@js/shared';
-import { getHeroAvatarUrl } from '../../assets/hero-visuals';
-import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
+import { RefreshCw, Sparkles } from 'lucide-react';
+import type { Affix, CatalogResponse } from '@js/shared';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore, type GrowthTabKey } from '../../stores/ui-store';
 import { phase5Api } from '../../net/phase5-api';
@@ -33,7 +31,6 @@ function matchFourSymbolKey(constellationName: string): string {
 
 const TABS: readonly StageTab[] = [
   { key: 'star', label: '星灵星座' },
-  { key: 'amulet', label: '护符' },
   { key: 'fairy', label: '灵兽' },
   { key: 'tech', label: '科技树' },
   { key: 'progression', label: '兵书·升阶·星盘' },
@@ -75,18 +72,6 @@ const STAT_LABEL: Record<string, string> = {
   ALL_DEF_PCT: '全体防御',
 };
 
-function qualityLabel(value: string): string {
-  return (
-    {
-      BLUE: '蓝',
-      PURPLE: '紫',
-      GOLD: '金',
-      RED: '红',
-      GOD: '神',
-    }[value] ?? value
-  );
-}
-
 function formatAffix(affix: Affix): string {
   const value = Number.isInteger(affix.value) ? affix.value : affix.value.toFixed(2);
   return `${STAT_LABEL[affix.stat] ?? affix.stat} +${value}`;
@@ -106,7 +91,6 @@ export function GrowthPanel({
   const closeModal = useUiStore((state) => state.closeModal);
   const snapshot = usePlayerStore((state) => state.snapshot);
   const applySnapshot = usePlayerStore((state) => state.applySnapshot);
-  const heroGender = useHeroGenderStore((state) => state.gender);
   // 审计 P1-4：深度养成页签/入口按 GAMEPLAY_UNLOCK_RULES 门控（兵书·升阶·星盘 Lv.30、炼器阁 Lv.25），
   // 未达门槛不展示页签、禁点入口，且不挂载子树（不会向被闸门保护的路由发请求撞 403）。
   const wp8Gate = useGameplayFeatureGate('wp8-progression', playerLevel);
@@ -117,23 +101,17 @@ export function GrowthPanel({
     if (initialTab) setTab(initialTab);
   }, [initialTab]);
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
-  const [amulets, setAmulets] = useState<AmuletInstanceState[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [selectedAmuletHero, setSelectedAmuletHero] = useState<string | null>(snapshot?.heroes[0]?.id ?? null);
   const [techCategory, setTechCategory] = useState('MILITARY');
   const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
   const [selectedConstellation, setSelectedConstellation] = useState('ALL');
   const [selectedSymbolKey, setSelectedSymbolKey] = useState<string>(FOUR_SYMBOLS[0]!.key);
   const [selectedStarId, setSelectedStarId] = useState<string | null>(null);
-  const [selectedAmuletIndex, setSelectedAmuletIndex] = useState(0);
   const [catalogError, setCatalogError] = useState(false);
-  const [amuletsError, setAmuletsError] = useState(false);
 
   const loadBaseData = () => {
     setCatalogError(false);
-    setAmuletsError(false);
     void phase5Api.catalog().then(setCatalog).catch(() => setCatalogError(true));
-    void phase5Api.amulets().then((data) => setAmulets(data.owned)).catch(() => setAmuletsError(true));
   };
 
   useEffect(loadBaseData, []);
@@ -150,14 +128,10 @@ export function GrowthPanel({
     }
   };
 
-  const heroes = snapshot?.heroes ?? [];
   const techSpirit = snapshot?.techSpirit;
   const starDefs = (catalog?.starSpirits ?? []) as unknown as SpiritDef[];
   const techDefs = (catalog?.techTree ?? []) as unknown as TechDef[];
   const constellations = Array.from(new Set(starDefs.map((def) => def.constellation)));
-  const amuletDefs = catalog?.gameConfig.amulets.list ?? [];
-  const activeHero = heroes.find((hero) => hero.id === selectedAmuletHero) ?? heroes[0] ?? null;
-  const amuletDefById = new Map(amuletDefs.map((def) => [def.id, def]));
 
   const activateStar = (def: SpiritDef) =>
     run(`ss:${def.id}`, async () => {
@@ -181,19 +155,6 @@ export function GrowthPanel({
       });
     });
 
-  // 修 #16：装备/转移/卸下后同步刷新 response.owned 并区分反馈文案
-  const equipAmulet = (heroId: string, instanceId: string | null) =>
-    run(`am:${heroId}`, async () => {
-      const targetInstance = instanceId ? amulets?.find((item) => String(item.id) === instanceId) : null;
-      const wasOnOtherHero = Boolean(targetInstance?.equippedHeroId && targetInstance.equippedHeroId !== heroId);
-      const response = await phase5Api.equipAmulet(heroId, instanceId);
-      setAmulets(response.owned);
-      applySnapshot(response.playerState);
-      useUiStore.getState().pushToast({
-        tone: 'success',
-        title: instanceId === null ? '已卸下护符' : wasOnOtherHero ? '护符已转移佩戴' : '护符已装备，属性已生效',
-      });
-    });
 
   const useFourSymbols = constellations.length > 8;
   const visibleConstellations = useFourSymbols
@@ -224,16 +185,6 @@ export function GrowthPanel({
     ? selectedStar.levels.find((item) => item.level === selectedStarLevel + 1)
     : undefined;
 
-  const selectedAmulet = amulets?.[Math.min(selectedAmuletIndex, Math.max(0, amulets.length - 1))] ?? null;
-  const selectedAmuletDef = selectedAmulet ? amuletDefById.get(selectedAmulet.amuletId) : null;
-  const moveCarousel = (
-    direction: -1 | 1,
-    length: number,
-    setter: (updater: (index: number) => number) => void,
-  ) => {
-    if (length <= 1) return;
-    setter((index) => (index + direction + length) % length);
-  };
   const visibleTabs = wp8Gate.unlocked ? TABS : TABS.filter((item) => item.key !== 'progression');
 
   return (
@@ -487,135 +438,6 @@ export function GrowthPanel({
                       </div>
                     )}
                   </aside>
-                </div>
-              )}
-            </div>
-          )
-        ) : null}
-
-        {tab === 'amulet' ? (
-          amulets === null ? (
-            amuletsError ? (
-              <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-                <p className="text-[14px] text-cinnabar-400">护符匣加载失败</p>
-                <SealButton variant="secondary" onClick={loadBaseData} className="px-4">
-                  <RefreshCw size={15} aria-hidden="true" />
-                  重新加载
-                </SealButton>
-              </div>
-            ) : (
-              <div className="flex h-full items-center justify-center text-[14px] text-mist-300">
-                正在打开护符匣…
-              </div>
-            )
-          ) : (
-            <div className="flex h-full min-h-0 flex-col px-3 pb-3">
-              <div className="scrollbar-none flex shrink-0 items-center gap-2 overflow-x-auto py-1">
-                <span className="text-[12px] text-mist-300">选择武将</span>
-                {heroes.map((hero) => {
-                  const active = activeHero?.id === hero.id;
-                  const avatar = getHeroAvatarUrl(resolveHeroVisualId(hero.templateId, heroGender));
-                  return (
-                    <button
-                      key={hero.id}
-                      type="button"
-                      onClick={() => setSelectedAmuletHero(hero.id)}
-                      aria-label={hero.name}
-                      aria-pressed={active}
-                      title={hero.name}
-                      className={`relative h-[48px] w-[48px] shrink-0 overflow-hidden rounded-full ${FOCUS_RING}`}
-                      style={{
-                        boxShadow: active
-                          ? '0 0 0 2px rgba(252,240,207,0.92)'
-                          : 'inset 0 0 0 1px rgba(255,255,255,0.16)',
-                      }}
-                    >
-                      {avatar ? (
-                        <img src={avatar} alt="" loading="lazy" className="h-full w-full object-cover object-top" />
-                      ) : (
-                        <span className="flex h-full w-full items-center justify-center text-[12px] text-gold-100">
-                          {hero.name.slice(0, 1)}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {selectedAmulet && selectedAmuletDef ? (
-                <div className="grid min-h-0 flex-1 grid-cols-[64px_minmax(0,1fr)_220px_64px] items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={amulets.length <= 1}
-                    onClick={() => moveCarousel(-1, amulets.length, setSelectedAmuletIndex)}
-                    aria-label="上一件护符"
-                    className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-gold-100 disabled:opacity-25"
-                  >
-                    <ChevronLeft size={24} aria-hidden="true" />
-                  </button>
-                  <div className="relative flex min-h-0 flex-col items-center justify-center text-center">
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute h-[210px] w-[210px] rounded-full border border-dashed border-gold-200/24"
-                    />
-                    <div className="relative flex h-[112px] w-[112px] items-center justify-center rounded-full border border-gold-200/45 bg-[radial-gradient(circle_at_35%_30%,rgba(242,213,143,0.32),rgba(10,18,36,0.88))] shadow-[0_0_38px_rgba(242,213,143,0.22)]">
-                      <Shield size={50} className="text-gold-100" aria-hidden="true" />
-                    </div>
-                    <div className="mt-2 font-display text-[20px] font-semibold text-gold-100">
-                      {selectedAmuletDef.name}
-                    </div>
-                    <div className="text-[12px] text-mist-300">
-                      {qualityLabel(selectedAmuletDef.quality)} ·{' '}
-                      {selectedAmulet.equippedHeroId
-                        ? `已由 ${heroes.find((hero) => hero.id === selectedAmulet.equippedHeroId)?.name ?? '其他武将'} 佩戴`
-                        : '未佩戴'}
-                    </div>
-                    <p className="mt-1 max-w-[300px] truncate text-[12px] text-mist-400">
-                      {selectedAmuletDef.description ?? '点击右侧装备至当前武将'}
-                    </p>
-                  </div>
-                  <div className="flex min-h-0 flex-col justify-center">
-                    {selectedAmuletDef.bonuses.slice(0, 3).map((bonus, index) => (
-                      <StatLine
-                        key={`${bonus.stat}-${index}`}
-                        label={STAT_LABEL[bonus.stat] ?? bonus.stat}
-                        value={`+${bonus.value}`}
-                      />
-                    ))}
-                    <SealButton
-                      className="mt-3 w-full"
-                      variant={selectedAmulet.equippedHeroId === activeHero?.id ? 'secondary' : 'primary'}
-                      loading={busy === `am:${activeHero?.id}`}
-                      disabled={busy !== null || !activeHero}
-                      onClick={() => {
-                        if (!activeHero) return;
-                        if (selectedAmulet.equippedHeroId === activeHero.id) {
-                          void equipAmulet(activeHero.id, null);
-                        } else {
-                          void equipAmulet(activeHero.id, String(selectedAmulet.id));
-                        }
-                      }}
-                    >
-                      {selectedAmulet.equippedHeroId === activeHero?.id
-                        ? '卸下护符'
-                        : selectedAmulet.equippedHeroId
-                          ? '转移佩戴'
-                          : '装备'}
-                    </SealButton>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={amulets.length <= 1}
-                    onClick={() => moveCarousel(1, amulets.length, setSelectedAmuletIndex)}
-                    aria-label="下一件护符"
-                    className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-gold-100 disabled:opacity-25"
-                  >
-                    <ChevronRight size={24} aria-hidden="true" />
-                  </button>
-                </div>
-              ) : (
-                <div className="flex flex-1 items-center justify-center text-[14px] text-mist-300">
-                  尚未拥有护符
                 </div>
               )}
             </div>

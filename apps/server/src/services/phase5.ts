@@ -7,14 +7,11 @@ import {
   QUALITIES,
   WP7_BUYBACK_WINDOW_MS,
   calcBuybackPrice,
-  findAmuletRow,
   findRecruitPool,
   createSeededRng,
   computeHeroCombatPower,
   computeHeroStats,
   type Affix,
-  type AmuletEquipResponse,
-  type AmuletsResponse,
   type AutoEquipResponse,
   type CodexEntry,
   type CodexResponse,
@@ -42,7 +39,6 @@ import type { Repositories } from '../db/repositories.js';
 import { syncMainHeroProgression } from './main-hero.js';
 import type {
   ArenaClaimRow,
-  PlayerAmuletRow,
   PlayerBuildingRow,
   PlayerEquipmentRow,
   PlayerFormationRow,
@@ -786,49 +782,6 @@ export async function sellFromInventory(repos: Repositories, tables: LoadedTable
   return { kind: body.kind, targetId: body.targetId, quantitySold, copperGained, items, equipment, playerState: stateAfter };
 }
 
-/* ------------------------------ 护符 -------------------------------------- */
-
-export function toAmuletViews(rows: readonly PlayerAmuletRow[]) {
-  return rows.map((row) => ({ id: row.id, amuletId: row.amuletId, equippedHeroId: row.equippedHeroId ?? null }));
-}
-
-export async function listAmulets(repos: Repositories, playerId: string): Promise<AmuletsResponse> {
-  return { owned: toAmuletViews(await repos.p5.amulets.listByPlayer(playerId)) };
-}
-
-export async function equipAmulet(repos: Repositories, tables: LoadedTables, playerId: string, heroId: string, amuletInstanceId: string | null, now: number): Promise<AmuletEquipResponse> {
-  await settle(repos, tables, playerId, now);
-  const hero = await requireOwnedHero(repos, playerId, heroId);
-  const rows = await repos.p5.amulets.listByPlayer(playerId);
-  const target = amuletInstanceId !== null ? rows.find((row) => row.id === amuletInstanceId) : null;
-  if (amuletInstanceId !== null) {
-    if (!target) throw appError('NOT_FOUND', '护符实例不存在', { amuletInstanceId });
-    if (!findAmuletRow(tables.gameConfig, target.amuletId)) throw appError('INTERNAL_ERROR', '护符模板无效');
-  }
-  // 先卸下该武将当前护符
-  for (const row of rows) {
-    if (row.equippedHeroId === heroId) {
-      await repos.p5.amulets.update(playerId, row.id, { equippedHeroId: null });
-      row.equippedHeroId = null;
-    }
-  }
-  if (target) {
-    // 若该护符原由其他武将穿戴，同步清空原持有武将的 amuletId，防止多武将重复生效
-    if (target.equippedHeroId && target.equippedHeroId !== heroId) {
-      await repos.heroes.update(target.equippedHeroId, { amuletId: null, updatedAt: now });
-    }
-    await repos.p5.amulets.update(playerId, target.id, { equippedHeroId: heroId });
-    target.equippedHeroId = heroId;
-    await repos.heroes.update(heroId, { amuletId: target.amuletId, updatedAt: now });
-  } else {
-    await repos.heroes.update(heroId, { amuletId: null, updatedAt: now });
-  }
-  const stateAfter = await settle(repos, tables, playerId, now);
-  const heroState = stateAfter.heroes.find((row) => row.id === hero.id);
-  if (!heroState) throw appError('INTERNAL_ERROR', '护符操作后的武将未出现在玩家快照中');
-  return { hero: heroState, owned: toAmuletViews(await repos.p5.amulets.listByPlayer(playerId)), playerState: stateAfter };
-}
-
 /* ------------------------------ 星灵 / 科技 ------------------------------- */
 
 function parseLevelMap(raw: string | undefined): Record<string, number> {
@@ -909,4 +862,4 @@ export function formationRowFromSlots(playerId: string, formation: readonly { sl
 }
 
 export { emptyTechSpiritState, parseTechSpiritRow };
-export type { PlayerAmuletRow, PlayerEquipmentRow, ArenaClaimRow, PlayerTechSpiritRow, BuildingEffectSummary, TechSpiritState };
+export type { PlayerEquipmentRow, ArenaClaimRow, PlayerTechSpiritRow, BuildingEffectSummary, TechSpiritState };
