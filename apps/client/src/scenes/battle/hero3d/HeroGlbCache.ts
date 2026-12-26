@@ -13,8 +13,69 @@ import {
 export interface LoadedHeroGlb {
   scene: THREE.Object3D;
   animations: THREE.AnimationClip[];
-  /** 逻辑动作名 → 实际 GLB clip 名；由索引动作映射解析，缺省回退 idle。 */
+  /** 逻辑动作名 → 实际 GLB clip 名；由索引动作映射与原版 clip 别名表解析。 */
   actionClipNames: Partial<Record<Hero3DActionName, string>>;
+  /** 骨架与材质显存体检摘要（用于 Wave C 试点与后续全量 A4 排雷）。 */
+  rigDiagnostics?: HeroGlbRigDiagnostics;
+}
+
+export interface HeroGlbRigDiagnostics {
+  boneCount: number;
+  skinnedMeshCount: number;
+  meshCount: number;
+  materialCount: number;
+  textureCount: number;
+  estimatedTextureVramBytes: number;
+  isPilotRig: boolean;
+  sourceEntry: string;
+  rawSize?: readonly [number, number, number];
+  normalizedScale?: number;
+}
+
+/**
+ * 原版 Unity 36–49 骨 / 24 骨共享骨架的 clip 命名别名表：
+ * - 修正旧逻辑仅匹配 idle/attack/ultimate/hit/die 时回退 animations[0]（会把 attack01 误当作待机循环！）的缺陷。
+ */
+export const HERO_GLB_CLIP_ALIASES: Readonly<Record<Hero3DActionName, readonly string[]>> = {
+  idle: ['idle', 'stand', 'stand01', 'idle01'],
+  showcase_idle: ['showcase_idle', 'idle', 'stand', 'stand01', 'idle01'],
+  attack: ['attack', 'attack01', 'attack03', 'atk'],
+  ultimate: ['ultimate', 'attack02', 'attack04', 'skill', 'skill01', 'jump'],
+  hit: ['hit', 'damage', 'hurt', 'blow'],
+  die: ['die', 'dead', 'death'],
+};
+
+/**
+ * 轨道 3（Wave C）3 名试点武将的压缩 GLB 原型映射（用户当前上阵阵容：云霄、美猴王、孟获）：
+ * - 默认对这 3 名试点武将开启，并预留 `?pilot3d=0` 或 `localStorage.setItem('js_pilot_3d', '0')`
+ *   开关随时回退 15 骨基线做 A/B 对比，其余 392 名武将保持基线零回归。
+ */
+export const PILOT_HERO_GLB_URLS: Readonly<Record<string, string>> = {
+  hero_gen_276: '/assets/models/heroes_pilot/hero_gen_276_pilot.glb', // 云霄（swordmaster03，21 骨）
+  hero_gen_3007: '/assets/models/heroes_pilot/hero_gen_3007_pilot.glb', // 美猴王（monkey01b，35 骨）
+  hero_gen_90: '/assets/models/heroes_pilot/hero_gen_90_pilot.glb', // 孟获（beastrider01b，20 骨）
+};
+
+const PILOT_STORAGE_KEY = 'js_pilot_3d';
+
+export function isPilotHero3DEnabled(): boolean {
+  try {
+    if (typeof window === 'undefined') return true;
+    const params = new URLSearchParams(window.location.search);
+    const param = params.get('pilot3d');
+    if (param === '0' || param === 'false') return false;
+    if (param === '1' || param === 'true') return true;
+    const saved = window.localStorage?.getItem(PILOT_STORAGE_KEY);
+    if (saved === '0') return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+export function getPilotHeroModel3DUrl(templateId: string): string | null {
+  if (!Object.prototype.hasOwnProperty.call(PILOT_HERO_GLB_URLS, templateId)) return null;
+  return PILOT_HERO_GLB_URLS[templateId] ?? null;
 }
 
 /**
@@ -37,7 +98,9 @@ function toLoaderUrl(publicEntry: string): string {
 
 /**
  * 为每个逻辑动作找到真实存在的 clip：
- * 显式 actions 优先（精确名），否则大小写不敏感匹配逻辑名，再回退 idle/首个 clip。
+ * 1) 显式 binding.actions[logical].clip 精确匹配；
+ * 2) 原版/现代别名表匹配（stand → idle, attack01 → attack, attack02/04 → ultimate, damage/blow → hit, dead → die）；
+ * 3) 回退已解析出的 idleClip（不再盲目回退 animations[0]，防止将 attack01 当成待机循环）。
  * GLB 无任何动画时返回空映射，战斗节点不会创建无效 action。
  */
 export function resolveHeroActionClipNames(
@@ -50,15 +113,222 @@ export function resolveHeroActionClipNames(
     const key = clip.name.toLowerCase();
     if (!byLower.has(key)) byLower.set(key, clip.name);
   }
-  const idleClip = byLower.get('idle') ?? animations[0]?.name;
+  const findAlias = (logical: Hero3DActionName): string | undefined => {
+    for (const alias of HERO_GLB_CLIP_ALIASES[logical]) {
+      const hit = byLower.get(alias);
+      if (hit) return hit;
+    }
+    return undefined;
+  };
+  const idleConfigured = binding?.actions?.idle?.clip;
+  const idleExact = idleConfigured ? animations.find((clip) => clip.name === idleConfigured)?.name : undefined;
+  const idleClip = idleExact ?? findAlias('idle') ?? animations[0]?.name;
   const resolved: Partial<Record<Hero3DActionName, string>> = {};
   for (const logical of HERO_3D_ACTION_NAMES) {
     const configured = binding?.actions?.[logical]?.clip;
     const exact = configured ? animations.find((clip) => clip.name === configured)?.name : undefined;
-    const clipName = exact ?? byLower.get(logical) ?? idleClip;
+    const clipName = exact ?? findAlias(logical) ?? idleClip;
     if (clipName) resolved[logical] = clipName;
   }
   return resolved;
+}
+
+/** 目标标准战台身高（与 15 骨基线 hero_gen_276 / 3007 / 90 的 1.95m 严格对齐）。 */
+export const HERO_GLB_TARGET_HEIGHT: Readonly<Record<string, number>> = {
+  hero_gen_90: 2.15, // 孟获骑乘巨兽，略高以保持骑士视觉气势
+};
+const DEFAULT_HERO_GLB_HEIGHT = 1.95;
+
+/**
+ * 将原始 Unity 导出骨架（含 0.01cm 缩放节点或 12.87m 巨型偏移根节点的 beastrider01b）
+ * 包裹进统一归一化 Group，缩放至目标身高、居中 X/Z 并把脚底精确贴合 Y=0。
+ */
+export function normalizeHeroGlbInstance(
+  clonedScene: THREE.Object3D,
+  targetHeight = DEFAULT_HERO_GLB_HEIGHT,
+): { wrapper: THREE.Group; rawSize: [number, number, number]; scaleFactor: number } {
+  const wrapper = new THREE.Group();
+  wrapper.name = 'hero-glb-normalized-root';
+  wrapper.add(clonedScene);
+  clonedScene.updateMatrixWorld(true);
+
+  const box = new THREE.Box3();
+  const meshBox = new THREE.Box3();
+  const skinnedVertices = new THREE.Vector3();
+  let foundAny = false;
+
+  clonedScene.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh) || !obj.visible) return;
+    if (obj instanceof THREE.SkinnedMesh) {
+      const geom = obj.geometry;
+      const pos = geom.getAttribute('position');
+      if (pos && pos.count > 0) {
+        // 用绑定矩阵计算首帧可靠世界包围盒，避免未更新骨骼时 Box3.setFromObject 误读或膨胀
+        meshBox.makeEmpty();
+        obj.skeleton?.update();
+        const step = Math.max(1, Math.floor(pos.count / 512));
+        for (let i = 0; i < pos.count; i += step) {
+          skinnedVertices.fromBufferAttribute(pos, i);
+          if (typeof obj.applyBoneTransform === 'function') {
+            try {
+              obj.applyBoneTransform(i, skinnedVertices);
+            } catch {
+              // 若部分导出模型缺完整权重则回退静态顶点
+            }
+          }
+          skinnedVertices.applyMatrix4(obj.matrixWorld);
+          if (
+            Number.isFinite(skinnedVertices.x) &&
+            Number.isFinite(skinnedVertices.y) &&
+            Number.isFinite(skinnedVertices.z)
+          ) {
+            meshBox.expandByPoint(skinnedVertices);
+          }
+        }
+        if (!meshBox.isEmpty()) {
+          box.union(meshBox);
+          foundAny = true;
+          return;
+        }
+      }
+    }
+    meshBox.setFromObject(obj);
+    if (!meshBox.isEmpty()) {
+      box.union(meshBox);
+      foundAny = true;
+    }
+  });
+
+  if (!foundAny || box.isEmpty()) {
+    return { wrapper, rawSize: [0, 0, 0], scaleFactor: 1 };
+  }
+
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const rawSize: [number, number, number] = [
+    Number(size.x.toFixed(4)),
+    Number(size.y.toFixed(4)),
+    Number(size.z.toFixed(4)),
+  ];
+  const height = Math.max(size.y, 1e-4);
+  const scaleFactor = targetHeight / height;
+  if (Number.isFinite(scaleFactor) && scaleFactor > 1e-4 && scaleFactor < 1e4) {
+    clonedScene.scale.multiplyScalar(scaleFactor);
+    clonedScene.position.set(
+      -center.x * scaleFactor,
+      -box.min.y * scaleFactor,
+      -center.z * scaleFactor,
+    );
+    clonedScene.updateMatrixWorld(true);
+  }
+  return { wrapper, rawSize, scaleFactor: Number(scaleFactor.toFixed(4)) };
+}
+
+/** 估算 GLB 场景骨架数量与未压缩 GPU 贴图显存占用（RGBA8 × 1.33 mipmap 因子）。 */
+export function analyzeHeroGlbSkeleton(
+  scene: THREE.Object3D,
+  options: { isPilotRig?: boolean; sourceEntry?: string } = {},
+): HeroGlbRigDiagnostics {
+  let maxBoneCount = 0;
+  let skinnedMeshCount = 0;
+  let meshCount = 0;
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
+  let estimatedTextureVramBytes = 0;
+
+  scene.traverse((obj) => {
+    if (obj instanceof THREE.SkinnedMesh) {
+      skinnedMeshCount += 1;
+      const len = obj.skeleton?.bones?.length ?? 0;
+      if (len > maxBoneCount) maxBoneCount = len;
+    }
+    if (obj instanceof THREE.Mesh) {
+      meshCount += 1;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const mat of mats) {
+        if (!mat) continue;
+        materials.add(mat);
+        if (mat instanceof THREE.MeshStandardMaterial) {
+          const slots = [
+            mat.map,
+            mat.normalMap,
+            mat.roughnessMap,
+            mat.metalnessMap,
+            mat.emissiveMap,
+            mat.aoMap,
+          ];
+          for (const tex of slots) {
+            if (!tex || textures.has(tex)) continue;
+            textures.add(tex);
+            const img = tex.image as { width?: number; height?: number } | undefined;
+            const w = img?.width ?? 0;
+            const h = img?.height ?? 0;
+            if (w > 0 && h > 0) {
+              estimatedTextureVramBytes += Math.round(w * h * 4 * 1.33);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  return {
+    boneCount: maxBoneCount,
+    skinnedMeshCount,
+    meshCount,
+    materialCount: materials.size,
+    textureCount: textures.size,
+    estimatedTextureVramBytes,
+    isPilotRig: Boolean(options.isPilotRig),
+    sourceEntry: options.sourceEntry ?? '',
+  };
+}
+
+function stabilizeHeroGlbMaterials(scene: THREE.Object3D): void {
+  // 保留 PBR 贴图通道：仅在无 roughnessMap 时设保守默认，不压平哑光布料与皮肤；兼容可选 morphTargetInfluences
+  scene.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+    if (Array.isArray(obj.morphTargetInfluences) && obj.morphTargetInfluences.length > 0) {
+      obj.updateMorphTargets();
+    }
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      // 屏蔽 Unity 重导出残留的空贴图白模材质
+      if (mat && /^DefaultMaterial/i.test(mat.name || '') && mat instanceof THREE.MeshStandardMaterial && !mat.map) {
+        obj.visible = false;
+        continue;
+      }
+      if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
+      // 关键修复：glTF 2.0 省略 metallicFactor 时 Three.js 默认 metalness=1.0（纯金属无漫反射），
+      // 会导致单材质烘焙贴图武将（脸/皮肤/衣袍）整身发黑！无 metalnessMap 且命中默认 1.0 时回落为 0.08 柔和介质。
+      if (!mat.metalnessMap && mat.metalness >= 0.95) {
+        mat.metalness = 0.08;
+      }
+      if (!mat.roughnessMap && mat.roughness >= 0.85) {
+        mat.roughness = 0.68;
+      }
+      mat.envMapIntensity = 1.15;
+      // 轻度战台轮廓光：保留完整 PBR Normal/ORM 通道，拉出武将辨识度（NaN-safe 保护，防止 HDR Bloom 黑屏）
+      mat.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <dithering_fragment>',
+          `
+          float bNLen = length(vNormal);
+          vec3 bNrm = bNLen > 1e-5 ? (vNormal / bNLen) : vec3(0.0, 1.0, 0.0);
+          float bVLen = length(vViewPosition);
+          vec3 bView = bVLen > 1e-5 ? (vViewPosition / bVLen) : vec3(0.0, 0.0, 1.0);
+          float bRim = pow(max(0.0, 1.0 - clamp(dot(bNrm, bView), 0.0, 1.0)), 3.0);
+          gl_FragColor.rgb += vec3(0.72, 0.84, 1.0) * bRim * 0.16;
+          #include <dithering_fragment>
+          `,
+        );
+      };
+      mat.customProgramCacheKey = () => 'js-battle-hero-pbr-readability-v3';
+      mat.needsUpdate = true;
+    }
+  });
 }
 
 function loadRawGltf(assetId: string, entry: string): Promise<GLTF | null> {
@@ -72,47 +342,7 @@ function loadRawGltf(assetId: string, entry: string): Promise<GLTF | null> {
       loader.load(
         url,
         (gltf) => {
-          // 保留 PBR 贴图通道：仅在无 roughnessMap 时设保守默认，不压平哑光布料与皮肤；兼容可选 morphTargetInfluences
-          gltf.scene.traverse((obj) => {
-            if (obj instanceof THREE.Mesh) {
-              obj.castShadow = true;
-              obj.receiveShadow = true;
-              if (Array.isArray(obj.morphTargetInfluences) && obj.morphTargetInfluences.length > 0) {
-                obj.updateMorphTargets();
-              }
-              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-              for (const mat of mats) {
-                if (mat instanceof THREE.MeshStandardMaterial) {
-                  // 关键修复：glTF 2.0 省略 metallicFactor 时 Three.js 默认 metalness=1.0（纯金属无漫反射），
-                  // 会导致单材质烘焙贴图武将（脸/皮肤/衣袍）整身发黑！无 metalnessMap 且命中默认 1.0 时回落为 0.08 柔和介质。
-                  if (!mat.metalnessMap && mat.metalness >= 0.95) {
-                    mat.metalness = 0.08;
-                  }
-                  if (!mat.roughnessMap && mat.roughness >= 0.85) {
-                    mat.roughness = 0.68;
-                  }
-                  mat.envMapIntensity = 1.15;
-                  // 轻度战台轮廓光：保留完整 PBR Normal/ORM 通道，拉出武将辨识度（NaN-safe 保护，防止 HDR Bloom 黑屏）
-                  mat.onBeforeCompile = (shader) => {
-                    shader.fragmentShader = shader.fragmentShader.replace(
-                      '#include <dithering_fragment>',
-                      `
-                      float bNLen = length(vNormal);
-                      vec3 bNrm = bNLen > 1e-5 ? (vNormal / bNLen) : vec3(0.0, 1.0, 0.0);
-                      float bVLen = length(vViewPosition);
-                      vec3 bView = bVLen > 1e-5 ? (vViewPosition / bVLen) : vec3(0.0, 0.0, 1.0);
-                      float bRim = pow(max(0.0, 1.0 - clamp(dot(bNrm, bView), 0.0, 1.0)), 3.0);
-                      gl_FragColor.rgb += vec3(0.72, 0.84, 1.0) * bRim * 0.16;
-                      #include <dithering_fragment>
-                      `,
-                    );
-                  };
-                  mat.customProgramCacheKey = () => 'js-battle-hero-pbr-readability-v3';
-                  mat.needsUpdate = true;
-                }
-              }
-            }
-          });
+          stabilizeHeroGlbMaterials(gltf.scene);
           markSharedAsset(gltf.scene);
           resolve(gltf);
         },
@@ -135,25 +365,72 @@ function loadRawGltf(assetId: string, entry: string): Promise<GLTF | null> {
 }
 
 /**
+ * 清理共享 GLTF 缓存与 GPU 贴图引用（用于场景切换/显存压力回归）。
+ */
+export function clearHeroGlbCache(): void {
+  gltfCache.clear();
+}
+
+export interface AcquireHeroGlbOptions {
+  /** 显式启用或禁用 Wave C 试点骨架；缺省读取 URL `?pilot3d=1` 或 localStorage。 */
+  preferPilot?: boolean;
+}
+
+/**
  * 异步获取并克隆独立骨骼的 3D 武将实例（使用 SkeletonUtils.clone 确保同场同名武将动画互不干扰）。
  * 未绑定专属 GLB 的武将严格返回 null（禁止跨武将借用 hero_main 等模型）。
+ * 若启用试点且该武将位于 PILOT_HERO_GLB_URLS，优先加载压缩后的高骨数试点 GLB，失败时安全回退基线 GLB。
  */
-export async function acquireClonedHeroGlb(templateId: string): Promise<LoadedHeroGlb | null> {
+export async function acquireClonedHeroGlb(
+  templateId: string,
+  options: AcquireHeroGlbOptions = {},
+): Promise<LoadedHeroGlb | null> {
   const assetId = getHeroGlbAssetId(templateId);
-  const entry = getHeroModel3DUrl(templateId);
-  if (!assetId || !entry) return null;
+  const baselineEntry = getHeroModel3DUrl(templateId);
+  if (!assetId || !baselineEntry) return null;
   const binding = getHeroModel3DBinding(templateId);
+  const usePilot = options.preferPilot ?? isPilotHero3DEnabled();
+  const pilotEntry = usePilot ? getPilotHeroModel3DUrl(templateId) : null;
+
   let gltf: GLTF | null = null;
-  try {
-    gltf = await loadRawGltf(assetId, entry);
-  } catch (error) {
-    console.warn('[HeroGlbCache] 读取 GLB 失败，已降级为无 3D 模型：', error);
+  let activeEntry = baselineEntry;
+  let isPilotRig = false;
+
+  if (pilotEntry) {
+    try {
+      gltf = await loadRawGltf(`${assetId}:pilot`, pilotEntry);
+      if (gltf) {
+        activeEntry = pilotEntry;
+        isPilotRig = true;
+      }
+    } catch (error) {
+      console.warn('[HeroGlbCache] 试点高骨数 GLB 加载失败，回退基线 GLB：', error);
+    }
+  }
+
+  if (!gltf) {
+    try {
+      gltf = await loadRawGltf(assetId, baselineEntry);
+    } catch (error) {
+      console.warn('[HeroGlbCache] 读取 GLB 失败，已降级为无 3D 模型：', error);
+    }
   }
   if (!gltf) return null;
+
   const cloned = SkeletonUtils.clone(gltf.scene);
+  const diagnostics = analyzeHeroGlbSkeleton(cloned, { isPilotRig, sourceEntry: activeEntry });
+  let finalScene: THREE.Object3D = cloned;
+  if (isPilotRig) {
+    const targetHeight = HERO_GLB_TARGET_HEIGHT[templateId] ?? DEFAULT_HERO_GLB_HEIGHT;
+    const normalized = normalizeHeroGlbInstance(cloned, targetHeight);
+    finalScene = normalized.wrapper;
+    diagnostics.rawSize = normalized.rawSize;
+    diagnostics.normalizedScale = normalized.scaleFactor;
+  }
   return {
-    scene: cloned,
+    scene: finalScene,
     animations: gltf.animations,
-    actionClipNames: resolveHeroActionClipNames(binding, gltf.animations),
+    actionClipNames: resolveHeroActionClipNames(isPilotRig ? null : binding, gltf.animations),
+    rigDiagnostics: diagnostics,
   };
 }
