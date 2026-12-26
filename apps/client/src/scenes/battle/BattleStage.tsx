@@ -40,6 +40,8 @@ export interface BattleStageProps {
   actionIndex: number;
   /** 画质档位，来自 useUiStore quality */
   quality: QualityLevel;
+  /** 回放倍速（1 / 2 / 3，默认 1），供技能级 VFX 延迟与时长与音频倍速同步 */
+  playbackSpeed?: number;
   /** 画布首帧渲染就绪后回调一次（上层用于隐藏加载态） */
   onReady?: () => void;
 }
@@ -506,6 +508,7 @@ export function BattleStage({
   templateByUnitId,
   actionIndex,
   quality,
+  playbackSpeed = 1,
   onReady,
 }: BattleStageProps): ReactElement {
   const timeline = useMemo(() => buildBattlePlaybackTimeline(report), [report]);
@@ -738,6 +741,7 @@ export function BattleStage({
             traumaRef={traumaRef}
             resetKey={report}
             skillQueries={skillQueries}
+            playbackSpeed={playbackSpeed}
           />
         </VfxIsolationBoundary>
 

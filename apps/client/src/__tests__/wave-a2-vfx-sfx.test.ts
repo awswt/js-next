@@ -8,11 +8,14 @@
  * - OriginalFxProPlayer 在资源未就绪 / dispose 后安全返回 false；
  * - legacy.* 原版音效 cue 计划与 AudioManager 命名解析、经典 BGM 与 VO 预留接口。
  */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   VFX_CATALOG_RAW,
+  VFX_TIER_SHARDS,
   collectSkillVfxAssets,
   dispatchSkillVfx,
   findSkillVfxAssetByGlbPath,
@@ -21,6 +24,7 @@ import {
 } from '../scenes/battle/vfx/vfx-catalog';
 import { getHeroVfxProfile } from '../scenes/battle/vfx/hero-vfx-profiles';
 import { OriginalFxProPlayer } from '../scenes/battle/vfx/OriginalFxProPlayer';
+import { AudioControls } from '../ui/components/AudioControls';
 import {
   CLASSIC_BGM_CATALOG,
   LEGACY_SFX_GAIN,
@@ -177,6 +181,48 @@ describe('Wave A2 Ch.80：技能级 VFX 索引与分档资产', () => {
     expect(animated).toBeGreaterThanOrEqual(60);
     // 每个压缩 stem 成对产出 .glb + .meta.json，外加一份 manifest.json
     expect(readdirSync(resolve(VFX_ASSETS_ROOT, 'skill_fx')).length).toBe(manifest.entries.length * 2 + 1);
+  });
+
+  it('780 目录分档 NDJSON 与 VFX_TIER_SHARDS 严格一致、互不重叠，且索引无冗余资产副本与孤儿攻击延迟', () => {
+    const seenIds = new Set<string>();
+    const tierIds = new Map<string, Set<string>>();
+    for (const shard of VFX_TIER_SHARDS) {
+      const rel = shard.file.replace(/^\/assets\//, '');
+      const fullPath = resolve(ASSETS_ROOT, rel);
+      expect(existsSync(fullPath), fullPath).toBe(true);
+      const rows = readFileSync(fullPath, 'utf-8')
+        .trim()
+        .split(/\r?\n/)
+        .map((line) => JSON.parse(line) as { id: string; stem: string });
+      expect(rows.length, `${shard.id} 行数漂移`).toBe(shard.expectedCount);
+      const idSet = new Set<string>();
+      for (const row of rows) {
+        expect(seenIds.has(row.id), `分片间重复条目: ${row.id}`).toBe(false);
+        seenIds.add(row.id);
+        idSet.add(row.id);
+      }
+      tierIds.set(shard.id, idSet);
+    }
+    expect(seenIds.size).toBe(VFX_CATALOG_RAW.totalEntries);
+
+    // 所有已打包的 skill_fx 条目均不得滞留在 tier-cdn.ndjson
+    const cdnIds = tierIds.get('cdn')!;
+    const manifest = JSON.parse(readFileSync(resolve(VFX_ASSETS_ROOT, 'skill_fx', 'manifest.json'), 'utf-8')) as {
+      entries: Array<{ stem: string; catalogId: string }>;
+    };
+    for (const entry of manifest.entries) {
+      expect(cdnIds.has(entry.catalogId), `已打包条目滞留 CDN: ${entry.catalogId}`).toBe(false);
+    }
+
+    // 索引 stats 不得重复序列化完整 bundledAssets，避免前端打包冗余
+    expect('bundledAssets' in vfxIndex.stats).toBe(false);
+
+    // 裁剪 handle 槽后，attack 槽不得保留空等延迟（消除 2026/2047/2151/12480 孤儿延迟）
+    for (const [animId, cues] of Object.entries(vfxIndex.animations)) {
+      if (!cues.h && cues.a) {
+        expect(cues.a.d, `anim=${animId} 无 handle 槽但 attack 槽存在空等延迟`).toBe(0);
+      }
+    }
   });
 });
 
@@ -459,6 +505,14 @@ describe('Wave A2 Ch.79：原版 skill_sounds / 88 战斗 SFX / 经典 BGM / VO 
       expect(audioManager.getSnapshot().bgmTrack).toBe('battle');
       expect(audioManager.getSnapshot().classicBgmTrack).toBeNull();
 
+      // 在 battle 切经典 BGM 后调用 resumeSceneBgm 应恢复回 battle，而非错切 capital
+      audioManager.playClassicBgm('capital');
+      expect(audioManager.getSnapshot().classicBgmTrack).toBe('capital');
+      expect(audioManager.getSnapshot().bgmTrack).toBeNull();
+      audioManager.resumeSceneBgm();
+      expect(audioManager.getSnapshot().bgmTrack).toBe('battle');
+      expect(audioManager.getSnapshot().classicBgmTrack).toBeNull();
+
       expect(() => audioManager.playVoice({ assetPath: '' })).not.toThrow();
       expect(() => audioManager.playVoice({ assetPath: '   ', delayMs: 10 })).not.toThrow();
       expect(() => audioManager.stopClassicBgm()).not.toThrow();
@@ -473,6 +527,82 @@ describe('Wave A2 Ch.79：原版 skill_sounds / 88 战斗 SFX / 经典 BGM / VO 
       audioManager.setScene('capital');
       audioManager.dispose();
       (globalThis as { window?: unknown }).window = originalWindow;
+    }
+  });
+
+  it('AudioManager 经典 BGM 支持未解锁排队同步、音量实时联动、切后台暂停恢复，且 AudioControls 渲染切换入口', () => {
+    const html = renderToStaticMarkup(createElement(AudioControls));
+    expect(html).toContain('配乐风格');
+    expect(html).toContain('现代配乐');
+    expect(html).toContain('主城怀旧');
+    expect(html).toContain('征战怀旧');
+
+    const originalWindow = (globalThis as { window?: unknown }).window;
+    const originalDocument = (globalThis as { document?: unknown }).document;
+    const storage = new Map<string, string>();
+    const docListeners = new Map<string, Array<() => void>>();
+    let visibilityState: 'visible' | 'hidden' = 'visible';
+
+    (globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: (k: string) => storage.get(k) ?? null,
+        setItem: (k: string, v: string) => void storage.set(k, v),
+        removeItem: (k: string) => void storage.delete(k),
+      },
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    };
+    (globalThis as { document?: unknown }).document = {
+      get visibilityState() {
+        return visibilityState;
+      },
+      addEventListener: (type: string, fn: () => void) => {
+        const list = docListeners.get(type) ?? [];
+        list.push(fn);
+        docListeners.set(type, list);
+      },
+    };
+
+    try {
+      audioManager.dispose();
+      // 1) 未解锁前请求经典 BGM：仅记状态不抛错
+      audioManager.playClassicBgm('capital');
+      expect(audioManager.getSnapshot().unlocked).toBe(false);
+      expect(audioManager.getSnapshot().classicBgmTrack).toBe('capital');
+      const countBeforeUnlock = audioManager.getSnapshot().decodedCount;
+
+      // 2) install 解锁后应自动同步创建并起播 classicBgmHowl
+      audioManager.install();
+      expect(audioManager.getSnapshot().unlocked).toBe(true);
+      expect(audioManager.getSnapshot().classicBgmTrack).toBe('capital');
+      expect(audioManager.getSnapshot().decodedCount).toBeGreaterThan(countBeforeUnlock);
+
+      // 3) 注入 spy 校验 setBgmVolume 实时同步与 visibilitychange 暂停/恢复
+      const mgr = audioManager as unknown as {
+        classicBgmHowl: { volume: (v?: number) => number; pause: () => void; play: () => number; playing: () => boolean } | null;
+      };
+      expect(mgr.classicBgmHowl).not.toBeNull();
+      const volSpy = vi.spyOn(mgr.classicBgmHowl!, 'volume');
+      const pauseSpy = vi.spyOn(mgr.classicBgmHowl!, 'pause').mockImplementation(() => mgr.classicBgmHowl as never);
+      const playSpy = vi.spyOn(mgr.classicBgmHowl!, 'play').mockReturnValue(1);
+      vi.spyOn(mgr.classicBgmHowl!, 'playing').mockReturnValue(false);
+
+      audioManager.setBgmVolume(0.32);
+      expect(volSpy).toHaveBeenCalledWith(0.32);
+
+      visibilityState = 'hidden';
+      for (const fn of docListeners.get('visibilitychange') ?? []) fn();
+      expect(pauseSpy).toHaveBeenCalledTimes(1);
+
+      visibilityState = 'visible';
+      for (const fn of docListeners.get('visibilitychange') ?? []) fn();
+      expect(playSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      audioManager.dispose();
+      (globalThis as { window?: unknown }).window = originalWindow;
+      (globalThis as { document?: unknown }).document = originalDocument;
     }
   });
 });

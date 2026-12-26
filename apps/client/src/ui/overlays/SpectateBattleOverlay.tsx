@@ -140,6 +140,7 @@ export function SpectateBattleOverlay(): ReactElement | null {
         templateByUnitId={session.templateByUnitId}
         actionIndex={frame.actionIndex}
         quality={quality}
+        playbackSpeed={speed}
         onReady={handleReady}
       />
       <BattleCutin

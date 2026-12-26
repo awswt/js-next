@@ -1,16 +1,15 @@
 #!/usr/bin/env node
 /**
- * 把 `batch-vfx-catalog.generated.json`（780 条索引）切分为 3 个 NDJSON 分档分片，
+ * 把 `batch-vfx-catalog.generated.json`（780 条索引）动态切分为 3 个 NDJSON 分档分片，
  * 输出到 `apps/client/public/assets/vfx/catalog/`，供运行时按需 HTTP 懒加载：
  *
- * - tier-core.ndjson   ：batch_01_pilot 2 条（映射到内置 zhaoyun_qiang / 9dragon_hit）
- * - tier-tiered.ndjson ：已内置 34 套 upgraded_pro GLB 对应的目录条目（含 2 个 light_di 近重复绑定）
- * - tier-cdn.ndjson    ：其余仅索引、本轮不进 APK 的 746 条（外部静态/CDN 分发）
+ * - tier-core.ndjson   ：batch_01_pilot 2 条（`vfx_zhaoyun_qiang` / `vfx_9dragon_hit`）
+ * - tier-tiered.ndjson ：其余所有已内置进 APK 的目录条目（动态扫描 `upgraded_pro/*.glb` + `skill_fx/manifest.json`）
+ * - tier-cdn.ndjson    ：其余仅索引、未打包进 APK 的条目（与 core / tiered 严格互斥，供外部静态/CDN 分发）
  *
- * 绑定 key 与 `apps/client/src/scenes/battle/vfx/vfx-catalog.ts` 中 `VFX_TIERED_BINDINGS` 的 key 保持一致；
- * 本脚本故意不 import TypeScript 源码，改为显式列表，并由 `vfx-catalog-wave-a2.test.ts` 双向校验。
+ * 由 `apps/client/src/__tests__/wave-a2-vfx-sfx.test.ts` 校验三片行数、总和与零重叠。
  */
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,46 +19,42 @@ const catalogPath = resolve(
   repoRoot,
   'apps/client/src/scenes/battle/vfx/batch-vfx-catalog.generated.json',
 );
-const outDir = resolve(repoRoot, 'apps/client/public/assets/vfx/catalog');
-
-/** 与 vfx-catalog.ts 的 VFX_TIERED_BINDINGS key 完全一致（34 个）。 */
-export const TIERED_KEYS = [
-  'vfx_zhaoyun_qiang',
-  'vfx_9dragon_hit',
-  'xiahou_slash',
-  '5secast_01',
-  '5sehit_01',
-  '5seshenguang',
-  'allstart_cast',
-  'fabaofengbao_2',
-  'hit_arrow_point',
-  'hit_impact_great',
-  'hundun_act02cast',
-  'huolongbiao',
-  'judujianyu',
-  'leiguangdianshan_hit',
-  'luori_hit',
-  'luyafeidao_hit',
-  'mingyue_dazhao',
-  'nezha2_bqhit',
-  'qiankunquan_do',
-  'qiongxiao_cast',
-  'qiongxiao_hit02',
-  'shenguanyu_hit2',
-  'shenyangjian_acc2hit',
-  'swordman_9zhuan',
-  'taishanyading',
-  'tianjueshu',
-  'wuliehongding',
-  'zhao_drbufflv3',
-  'zhujiao_icelinehit',
-  'zhujiao_lkp',
-  'zhujiao_plz',
-  'wuseshengshi_hong',
-  'wuxingfengjin',
-];
+const vfxPublicDir = resolve(repoRoot, 'apps/client/public/assets/vfx');
+const upgradedProDir = resolve(vfxPublicDir, 'upgraded_pro');
+const skillFxManifestPath = resolve(vfxPublicDir, 'skill_fx/manifest.json');
+const outDir = resolve(vfxPublicDir, 'catalog');
 
 const CORE_KEYS = ['vfx_zhaoyun_qiang', 'vfx_9dragon_hit'];
+
+/** 动态收集当前已内置进 APK（upgraded_pro + skill_fx）的所有目录条目 ID。 */
+export function collectBundledCatalogIds(entries) {
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const byStem = new Map();
+  for (const e of entries) {
+    if (!byStem.has(e.stem)) byStem.set(e.stem, e);
+  }
+  const bundledIds = new Set(CORE_KEYS);
+
+  if (existsSync(upgradedProDir)) {
+    for (const file of readdirSync(upgradedProDir).sort()) {
+      if (!file.endsWith('.glb')) continue;
+      const base = file.slice(0, -4);
+      const [key, fileStem = key] = base.split('__');
+      const hit = byId.get(key) ?? byId.get(fileStem) ?? byStem.get(fileStem) ?? byStem.get(key);
+      if (hit) bundledIds.add(hit.id);
+    }
+  }
+
+  if (existsSync(skillFxManifestPath)) {
+    const manifest = JSON.parse(readFileSync(skillFxManifestPath, 'utf-8'));
+    for (const item of manifest.entries ?? []) {
+      const hit = byId.get(item.catalogId) ?? byId.get(item.stem) ?? byStem.get(item.stem);
+      if (hit) bundledIds.add(hit.id);
+    }
+  }
+
+  return bundledIds;
+}
 
 function main() {
   if (!existsSync(catalogPath)) {
@@ -72,7 +67,8 @@ function main() {
     console.warn(`expected 780 entries, got ${entries.length}`);
   }
   const coreSet = new Set(CORE_KEYS);
-  const tieredSet = new Set(TIERED_KEYS.filter((k) => !coreSet.has(k)));
+  const bundledIds = collectBundledCatalogIds(entries);
+  const tieredSet = new Set([...bundledIds].filter((id) => !coreSet.has(id)));
   const known = new Set(entries.map((e) => e.id));
   for (const key of [...coreSet, ...tieredSet]) {
     if (!known.has(key)) {

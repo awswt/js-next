@@ -66,6 +66,8 @@ export interface BattleVfxLayerProps {
   resetKey?: unknown;
   /** Ch.80：本场权威战报里出现过的技能查询集合（skillId + skillName，用于 `skill_animations` 技能级 VFX 预热）。 */
   skillQueries?: readonly SkillVfxQuery[];
+  /** 战斗回放倍速（1 / 2 / 3），用于让技能四槽 VFX 延迟与时长同音频倍速保持同步。 */
+  playbackSpeed?: number;
 }
 
 const SLASH_POOL = 6;
@@ -179,6 +181,7 @@ export function BattleVfxLayer({
   traumaRef,
   resetKey,
   skillQueries: skillQueriesProp,
+  playbackSpeed = 1,
 }: BattleVfxLayerProps) {
   const kit = useMemo(() => {
     let quarksMatRef: MeshBasicMaterial | null = null;
@@ -544,7 +547,8 @@ export function BattleVfxLayer({
     if (vfxRuntimeFailedRef.current) return;
     try {
     const dt = Math.min(delta, 0.05);
-    proFxPlayer.update(dt, state.camera);
+    const speedFactor = Math.max(0.5, Math.min(3, playbackSpeed));
+    proFxPlayer.update(dt * speedFactor, state.camera);
     kit.pulsePlayer.update(dt, state.camera.quaternion);
     const t = state.clock.elapsedTime;
     const clock = clockRef.current;

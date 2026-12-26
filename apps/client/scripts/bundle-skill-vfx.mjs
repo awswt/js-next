@@ -53,8 +53,15 @@ const particlesDir = resolve(assetsVfx, 'upgraded_particles');
 const cliPath = resolve(repoRoot, 'node_modules', '@gltf-transform', 'cli', 'bin', 'cli.js');
 
 function argValue(name, fallback) {
-  const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
-  return hit ? hit.slice(name.length + 3) : fallback;
+  const prefix = `--${name}=`;
+  for (let i = 2; i < process.argv.length; i += 1) {
+    const arg = process.argv[i];
+    if (arg.startsWith(prefix)) return arg.slice(prefix.length);
+    if (arg === `--${name}` && i + 1 < process.argv.length && !process.argv[i + 1].startsWith('--')) {
+      return process.argv[i + 1];
+    }
+  }
+  return fallback;
 }
 const hasFlag = (name) => process.argv.includes(`--${name}`);
 
@@ -219,6 +226,9 @@ function compactMeta(runDir) {
   const upgradedDir = join(runDir, 'particle_textures', 'upgraded');
   const upgradedNames = Array.isArray(raw.particleTexUpgraded) ? raw.particleTexUpgraded : [];
   let addedParticleBytes = 0;
+  /** @type {Array<{src: string, dst: string}>} */
+  const pendingParticleCopies = [];
+  const plannedTargets = new Set();
   for (const filename of upgradedNames) {
     if (typeof filename !== 'string' || !filename) continue;
     const src = join(upgradedDir, filename);
@@ -229,17 +239,15 @@ function compactMeta(runDir) {
     fileMap[filename] = targetName;
     const withoutExt = filename.replace(/\.[a-z0-9]+$/i, '');
     if (withoutExt && withoutExt !== filename) fileMap[withoutExt] = targetName;
-    if (!DRY_RUN) {
-      mkdirSync(particlesDir, { recursive: true });
-      const dst = join(particlesDir, targetName);
-      if (!existsSync(dst)) {
-        copyFileSync(src, dst);
-        addedParticleBytes += bytes.length;
-      }
+    const dst = join(particlesDir, targetName);
+    if (!existsSync(dst) && !plannedTargets.has(targetName)) {
+      plannedTargets.add(targetName);
+      addedParticleBytes += bytes.length;
+      pendingParticleCopies.push({ src, dst });
     }
   }
   meta.particleTexFileMap = fileMap;
-  return { meta, addedParticleBytes };
+  return { meta, addedParticleBytes, pendingParticleCopies };
 }
 
 // ---------------------------------------------------------------------------
@@ -252,7 +260,7 @@ const staging = mkdtempSync(join(tmpdir(), 'vfx-skill-bundle-'));
 const manifestPath = resolve(skillFxDir, 'manifest.json');
 const previous = existsSync(manifestPath) ? readJson(manifestPath) : { entries: [] };
 /** @type {Map<string, any>} */
-const kept = new Map((previous.entries ?? []).map((e) => [e.stem, e]));
+const kept = FORCE ? new Map() : new Map((previous.entries ?? []).map((e) => [e.stem, e]));
 let totals = { glbBytes: 0, metaBytes: 0, particleBytes: 0 };
 
 function accountFor(stem, entry) {
@@ -322,11 +330,11 @@ try {
       throw new Error(`${stem}: 压缩后动画丢失（${srcAnimCount} → 0）`);
     }
 
-    const { meta, addedParticleBytes } = compactMeta(run.dir);
+    const { meta, addedParticleBytes, pendingParticleCopies } = compactMeta(run.dir);
     const metaJson = JSON.stringify(meta);
     const metaBytes = Buffer.byteLength(metaJson, 'utf-8');
 
-    // 预算门禁（增量判断，超预算则放弃该 stem，不写半成品）
+    // 预算门禁（增量判断，超预算则放弃该 stem，零磁盘写入）
     const projected =
       totals.glbBytes + totals.metaBytes + totals.particleBytes + glbBytes + metaBytes + addedParticleBytes;
     if (projected > BUDGET_BYTES) {
@@ -338,6 +346,11 @@ try {
       continue;
     }
 
+    // 预算通过后再落盘粒子贴图、GLB 与 meta，避免超预算产生孤儿贴图
+    mkdirSync(particlesDir, { recursive: true });
+    for (const copy of pendingParticleCopies) {
+      if (!existsSync(copy.dst)) copyFileSync(copy.src, copy.dst);
+    }
     copyFileSync(stageOut, outGlb);
     writeFileSync(outMeta, `${metaJson}\n`, 'utf-8');
     totals.glbBytes += glbBytes;
@@ -356,7 +369,7 @@ try {
       meta: `vfx/skill_fx/${fileBase}.meta.json`,
       animations: { src: srcAnimCount, out: dstAnimCount },
       extensionsUsed: ext,
-      particleTextures: Object.keys(meta.particleTexFileMap).length / 2,
+      particleTextures: new Set(Object.values(meta.particleTexFileMap)).size,
     });
     console.log(
       `  #${kept.size} ${stem}: raw ${(run.glbBytes / 1024).toFixed(0)}KB → glb ${(glbBytes / 1024).toFixed(0)}KB` +

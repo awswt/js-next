@@ -177,10 +177,6 @@ function buildAnimationCues(anim) {
     } else {
       durationSec = num(anim[durationCol], fallbackDur);
     }
-    if (role === 'a' && cues.h) {
-      // 攻击特效在原版主队列中排在 handle 动作之后，这里同样顺延 handle 时长。
-      delaySec = (cues.h.dur ?? 0) + num(anim.skill_attack_effect_time, 0) * 0;
-    }
     cues[role] = {
       s: stem,
       d: Math.max(0, Math.min(2500, Math.round(delaySec * 1000))),
@@ -224,7 +220,11 @@ function pruneToBundled(cues) {
       vfxStats.droppedUnbundledSlots += 1;
       continue;
     }
-    out[role] = cue;
+    out[role] = { ...cue };
+  }
+  // 仅当 handle 槽也已内置播放时，attack 槽才顺延 handle 时长；避免 handle 被丢弃后 attack 空等 2~2.5s。
+  if (out.h && out.a && out.a.d === 0) {
+    out.a.d = Math.max(0, Math.min(2500, Math.round(out.h.dur * 1000)));
   }
   return Object.keys(out).length > 0 ? out : null;
 }
@@ -265,7 +265,11 @@ const vfxIndex = {
     skills: 'data/tables/seed/skills.json',
     catalog: 'apps/client/src/scenes/battle/vfx/batch-vfx-catalog.generated.json',
   },
-  stats: { ...vfxStats, bundledAssets: bundledAssets },
+  stats: {
+    ...vfxStats,
+    bundledCoreCount: bundledStats.core,
+    bundledSkillCount: bundledStats.skill,
+  },
   assets: bundledAssets,
   skills: vfxSkills,
   names: vfxNames,

@@ -155,6 +155,7 @@ export function BattleOverlay(): ReactElement | null {
         templateByUnitId={session.templateByUnitId}
         actionIndex={frame.actionIndex}
         quality={quality}
+        playbackSpeed={speed}
         onReady={handleReady}
       />
       <BattleCutin action={frame.isTerminal ? null : frame.action} templateByUnitId={session.templateByUnitId} frameKey={frame.cursor} />

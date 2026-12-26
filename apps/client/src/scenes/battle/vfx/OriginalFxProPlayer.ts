@@ -23,7 +23,6 @@ import ORIGINAL_VFX_PRO_RAW from './original-vfx-pro.generated.json';
 import {
   collectSkillVfxAssets,
   dispatchSkillVfx,
-  findSkillVfxAssetByGlbPath,
   type SkillVfxAsset,
   type SkillVfxQuery,
   type SkillVfxRole,
@@ -78,11 +77,6 @@ interface HeroSignatureFxEntry {
   hdrBoost: number;
   flowSpeed: number;
   sparkBoost: number;
-}
-
-/** 已加载的目录技能级 GLB 资产（懒加载缓存键 = 相对 public/assets 的 glbPath）。 */
-interface CatalogFxAsset extends CachedFxAsset {
-  readonly keepSolid: boolean;
 }
 
 interface OriginalVfxProManifest {
@@ -275,20 +269,22 @@ const MAX_ACTIVE_FX = 10;
 const MAX_CONCURRENT_PRELOADS = 3;
 
 // 模块级共享缓存：跨场次复用已下载/解析的特效 GLB 网格、骨骼动画、贴图与紧凑 unity_meta.json。
+// 核心 34 套（upgraded_pro）与技能批次（skill_fx）统一归一化为 `/assets/...` 键共享同一缓存，避免双份 GPU 驻留。
 const sharedFxLoader = new GLTFLoader();
 const sharedFxCache = new Map<string, CachedFxAsset>();
 const sharedFxInflight = new Map<string, Promise<CachedFxAsset | null>>();
 const sharedMetaCache = new Map<string, UnityFxMeta>();
 const sharedMetaInflight = new Map<string, Promise<UnityFxMeta | null>>();
-/** 目录 tiered 技能级 GLB 的懒加载缓存（与核心 34 套共用底层 GLTFLoader 但独立队列/限流）。 */
-const catalogFxCache = new Map<string, CatalogFxAsset>();
-const catalogFxInflight = new Map<string, Promise<CatalogFxAsset | null>>();
 const catalogPreloadQueue: string[] = [];
 const catalogPreloadQueuedSet = new Set<string>();
 let activeCatalogPreloads = 0;
 const preloadQueue: string[] = [];
 const preloadQueuedSet = new Set<string>();
 let activePreloads = 0;
+
+function normalizeFxAssetUrl(pathOrUrl: string): string {
+  return pathOrUrl.startsWith('/assets/') ? pathOrUrl : `/assets/${pathOrUrl}`;
+}
 
 /** 技能级 VFX 角色播放风格（与核心普通/绝技特效同一量纲；数值全部显式配置）。 */
 const SKILL_FX_ROLE_STYLE: Readonly<
@@ -386,68 +382,21 @@ function loadSharedFxAsset(url: string): Promise<CachedFxAsset | null> {
 }
 
 /**
- * 懒加载技能级 GLB（带自身并发限流与缓存）：
- * - key 为相对 `public/assets` 的 `vfx/upgraded_pro/<file>.glb` 或 `vfx/skill_fx/<stem>__<stem>.glb`；
- * - 失败/404 一律返回 null 并静默降级，不阻塞战斗帧。
+ * 懒加载技能级 GLB（复用统一 `sharedFxCache` 与 `sharedFxInflight`）：
+ * - 入参为相对 `public/assets` 的 `vfx/upgraded_pro/...` 或 `vfx/skill_fx/...`，归一化为 `/assets/...` 键；
+ * - 核心 34 套若已被核心档案加载，此处直接命中缓存、零重复请求与零双份 GPU 内存。
  */
-function loadCatalogFxAsset(glbPath: string): Promise<CatalogFxAsset | null> {
-  const existing = catalogFxCache.get(glbPath);
-  if (existing) return Promise.resolve(existing);
-  const pending = catalogFxInflight.get(glbPath);
-  if (pending) return pending;
-
-  let settled = false;
-  const promise = new Promise<CatalogFxAsset | null>((resolve) => {
-    const finish = (value: CatalogFxAsset | null) => {
-      if (settled) return;
-      settled = true;
-      catalogFxInflight.delete(glbPath);
-      resolve(value);
-    };
-    try {
-      sharedFxLoader.load(
-        resolvePublicAssetUrl(`/assets/${glbPath}`),
-        (gltf: GLTF) => {
-          try {
-            const scene = gltf.scene;
-            const { maxDim, center } = computeSafeUnityFxBounds(scene);
-            markSharedAsset(scene);
-            const asset = findSkillVfxAssetByGlbPath(glbPath);
-            const cached: CatalogFxAsset = {
-              scene,
-              animations: gltf.animations ?? [],
-              normalizeScale: 1 / maxDim,
-              centerOffset: center,
-              keepSolid: asset?.keepSolid ?? false,
-            };
-            catalogFxCache.set(glbPath, cached);
-            finish(cached);
-          } catch (error) {
-            console.warn('[OriginalFxProPlayer] 技能特效目录资源解析失败，已跳过该粒子：', glbPath, error);
-            finish(null);
-          }
-        },
-        undefined,
-        () => {
-          finish(null);
-        },
-      );
-    } catch (error) {
-      console.warn('[OriginalFxProPlayer] 技能特效目录资源加载启动失败，已跳过该粒子：', glbPath, error);
-      finish(null);
-    }
-  });
-  if (!settled) catalogFxInflight.set(glbPath, promise);
-  return promise;
+function loadCatalogFxAsset(glbPath: string): Promise<CachedFxAsset | null> {
+  return loadSharedFxAsset(normalizeFxAssetUrl(glbPath));
 }
 
 function drainCatalogPreloadQueue(): void {
   while (activeCatalogPreloads < MAX_CONCURRENT_PRELOADS && catalogPreloadQueue.length > 0) {
-    const nextPath = catalogPreloadQueue.shift()!;
-    catalogPreloadQueuedSet.delete(nextPath);
-    if (catalogFxCache.has(nextPath) || catalogFxInflight.has(nextPath)) continue;
+    const nextUrl = catalogPreloadQueue.shift()!;
+    catalogPreloadQueuedSet.delete(nextUrl);
+    if (sharedFxCache.has(nextUrl) || sharedFxInflight.has(nextUrl)) continue;
     activeCatalogPreloads += 1;
-    void loadCatalogFxAsset(nextPath).finally(() => {
+    void loadSharedFxAsset(nextUrl).finally(() => {
       activeCatalogPreloads = Math.max(0, activeCatalogPreloads - 1);
       drainCatalogPreloadQueue();
     });
@@ -457,11 +406,18 @@ function drainCatalogPreloadQueue(): void {
 function enqueueCatalogPreloadPaths(paths: Iterable<string>): void {
   if (typeof window === 'undefined') return;
   for (const path of paths) {
-    if (!path || catalogFxCache.has(path) || catalogFxInflight.has(path) || catalogPreloadQueuedSet.has(path)) {
+    if (!path) continue;
+    const url = normalizeFxAssetUrl(path);
+    if (
+      sharedFxCache.has(url) ||
+      sharedFxInflight.has(url) ||
+      preloadQueuedSet.has(url) ||
+      catalogPreloadQueuedSet.has(url)
+    ) {
       continue;
     }
-    catalogPreloadQueuedSet.add(path);
-    catalogPreloadQueue.push(path);
+    catalogPreloadQueuedSet.add(url);
+    catalogPreloadQueue.push(url);
   }
   drainCatalogPreloadQueue();
 }
@@ -560,7 +516,6 @@ export class OriginalFxProPlayer {
 
   private loadAsset(url: string): Promise<CachedFxAsset | null> {
     if (this.disposed) return Promise.resolve(null);
-    // 技能级 VFX（核心 `vfx/upgraded_pro/` 与压缩技能批次 `vfx/skill_fx/`）走独立懒加载缓存。
     if (url.startsWith('vfx/upgraded_pro/') || url.startsWith('vfx/skill_fx/')) return loadCatalogFxAsset(url);
     return loadSharedFxAsset(url);
   }
@@ -674,13 +629,14 @@ export class OriginalFxProPlayer {
     flowSpeed: number,
   ): boolean {
     if (this.disposed) return false;
-    const cached = catalogFxCache.get(asset.glbPath);
+    const glbUrl = normalizeFxAssetUrl(asset.glbPath);
+    const metaUrl = normalizeFxAssetUrl(asset.metaPath);
+    const cached = sharedFxCache.get(glbUrl);
     if (!cached) {
       void this.loadAsset(asset.glbPath);
-      void loadSharedFxMeta(`/assets/${asset.metaPath}`);
+      void loadSharedFxMeta(metaUrl);
       return false;
     }
-    const metaUrl = `/assets/${asset.metaPath}`;
     const unityMeta = sharedMetaCache.get(metaUrl) ?? null;
     if (!unityMeta) void loadSharedFxMeta(metaUrl);
 
@@ -710,7 +666,7 @@ export class OriginalFxProPlayer {
     if (unityMeta) {
       unityCtrl = createUnityVfxController(clone, unityMeta, {
         particleTexBaseUrl: MANIFEST.particleTexBaseUrl ?? '/assets/vfx/upgraded_particles/',
-        keepSolid: cached.keepSolid,
+        keepSolid: asset.keepSolid,
         modernEnhanced: true,
         renderOrderBase: 19,
       });

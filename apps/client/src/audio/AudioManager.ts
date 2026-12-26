@@ -82,6 +82,7 @@ class AudioManager {
   private unlocked = false;
   private desiredTrack: BgmTrack | null = null;
   private currentTrack: BgmTrack | null = null;
+  private lastScene: 'capital' | 'campaign' | 'battle' = 'capital';
   private currentBgmId: number | null = null;
   private battleLayer: BattleBgmLayer = 'base';
   private bgmDucked = false;
@@ -179,14 +180,31 @@ class AudioManager {
             this.bgmHowls.get(overlay)?.pause();
           }
         }
-      } else if (this.unlocked && !this.settings.muted && this.currentTrack) {
-        const howl = this.bgmHowls.get(this.currentTrack);
-        if (howl && !howl.playing()) {
-          this.currentBgmId = howl.play(this.currentBgmId ?? undefined);
+        if (this.classicBgmHowl) {
+          try {
+            this.classicBgmHowl.pause();
+          } catch {
+            // ignore
+          }
         }
-        for (const overlay of this.activeBattleLayerTracks()) {
-          const oh = this.bgmHowls.get(overlay);
-          if (oh && !oh.playing()) oh.play();
+      } else if (this.unlocked && !this.settings.muted) {
+        if (this.currentTrack) {
+          const howl = this.bgmHowls.get(this.currentTrack);
+          if (howl && !howl.playing()) {
+            this.currentBgmId = howl.play(this.currentBgmId ?? undefined);
+          }
+          for (const overlay of this.activeBattleLayerTracks()) {
+            const oh = this.bgmHowls.get(overlay);
+            if (oh && !oh.playing()) oh.play();
+          }
+        } else if (this.classicBgmTrack && this.classicBgmHowl) {
+          try {
+            if (!this.classicBgmHowl.playing()) {
+              this.classicBgmHowl.play();
+            }
+          } catch {
+            // ignore
+          }
         }
       }
     });
@@ -218,6 +236,8 @@ class AudioManager {
     }
     if (this.desiredTrack && this.currentTrack !== this.desiredTrack) {
       this.startTrack(this.desiredTrack);
+    } else if (this.classicBgmTrack && !this.desiredTrack && !this.classicBgmHowl) {
+      this.startClassicBgmTrack(this.classicBgmTrack);
     }
   }
 
@@ -312,6 +332,7 @@ class AudioManager {
   }
 
   setScene(scene: 'capital' | 'campaign' | 'battle'): void {
+    this.lastScene = scene;
     if (scene === 'battle') {
       this.playBgm('battle');
     } else if (scene === 'campaign') {
@@ -319,6 +340,11 @@ class AudioManager {
     } else {
       this.playBgm('capital');
     }
+  }
+
+  /** 从经典怀旧配乐切回当前场景的现代分层配乐。 */
+  resumeSceneBgm(): void {
+    this.setScene(this.lastScene);
   }
 
   playBgm(track: BgmTrack): void {
@@ -511,7 +537,8 @@ class AudioManager {
       nextHowl.stop();
       const id = nextHowl.play();
       this.currentBgmId = id;
-      nextHowl.fade(0, targetVol, 550, id);
+      // 不传单声道 id，确保 Howl 实例级 volume() 同步更新（避免后续 duckBgm/切歌淡出误读为 0）。
+      nextHowl.fade(0, targetVol, 550);
     } catch {
       // 忽略瞬时播放拦截
     }
@@ -589,8 +616,16 @@ class AudioManager {
       this.emit();
       return;
     }
+    this.startClassicBgmTrack(track);
+  }
+
+  private startClassicBgmTrack(track: ClassicBgmTrack): void {
     const howl = this.ensureClassicBgmHowl(track);
-    if (!howl) return;
+    if (!howl) {
+      this.classicBgmTrack = track;
+      this.emit();
+      return;
+    }
     try {
       const prevClassic = this.classicBgmHowl;
       if (prevClassic && prevClassic !== howl) {
@@ -617,8 +652,9 @@ class AudioManager {
       this.classicBgmHowl = howl;
       this.classicBgmTrack = track;
       howl.stop();
-      const id = howl.play();
-      howl.fade(0, this.effectiveBgmVolume(), 400, id);
+      howl.play();
+      // 不传单声道 id，使 classicBgmHowl.volume() 同步到达目标音量。
+      howl.fade(0, this.effectiveBgmVolume(), 400);
     } catch {
       // 静默容错
     }
@@ -685,6 +721,7 @@ class AudioManager {
   playVoice(cue: VoiceLineCue): void {
     const assetPath = (cue.assetPath ?? '').trim();
     if (!assetPath || typeof window === 'undefined') return;
+    if (this.settings.muted || this.settings.battleSfxVolume <= 0) return;
     const volumeScale = cue.volumeScale ?? 1;
     const delayMs = cue.delayMs ?? 0;
     if (delayMs > 0) {
@@ -718,6 +755,13 @@ class AudioManager {
       if (bgm) bgm.volume(bgmVol);
       for (const overlay of this.activeBattleLayerTracks()) {
         this.bgmHowls.get(overlay)?.volume(bgmVol);
+      }
+    }
+    if (this.classicBgmHowl) {
+      try {
+        this.classicBgmHowl.volume(bgmVol);
+      } catch {
+        // ignore
       }
     }
     for (const stinger of this.stingerHowls.values()) {
@@ -832,6 +876,7 @@ class AudioManager {
     this.classicBgmTrack = null;
     this.desiredTrack = null;
     this.currentTrack = null;
+    this.lastScene = 'capital';
     this.currentBgmId = null;
     this.battleLayer = 'base';
     this.bgmDucked = false;

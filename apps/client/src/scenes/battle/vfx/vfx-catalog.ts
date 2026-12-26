@@ -8,7 +8,7 @@
  * - `apps/client/scripts/build-skill-media-index.mjs` 将「现代技能 → 原版 skills → skill_animations」与
  *   「stem → 已内置 GLB」预编译为 `skill-vfx-index.generated.json`；
  * - 已内置资产分两档：
- *   - `core`：`public/assets/vfx/upgraded_pro/` 核心 33 个 stem（34 个 GLB，`leiguangdianshan_hit` 有 2 个变体）；
+ *   - `core`：`public/assets/vfx/upgraded_pro/` 核心 33 个 stem（34 个 GLB，`light_di` 有 2 个变体）；
  *   - `skill`：`public/assets/vfx/skill_fx/` 经 `bundle-skill-vfx.mjs`（gltf-transform）按引用热度压缩精选的技能批次；
  * - 尚未内置的目录条目（其余 700+ 套）保持 `catalog-only`，派发时直接丢弃该槽位、由核心 `hero-vfx-profiles` 特效兜底，
  *   绝不请求不存在的 GLB（无 404）；780 套目录以 3 个分档 NDJSON 分片供外部静态/CDN 按需加载。
@@ -67,15 +67,15 @@ export interface VfxTierShardSpec {
 }
 
 /**
- * 分档口径（780 条目录，分片由 `apps/client/scripts/build-vfx-tiers.mjs` 生成）：
+ * 分档口径（780 条目录，分片由 `apps/client/scripts/build-vfx-tiers.mjs` 动态扫描生成）：
  * - core：`batch_01_pilot` 2 条（`vfx_zhaoyun_qiang` / `vfx_9dragon_hit`）；
- * - tiered：其余内置 GLB 对应的目录条目（34 套 GLB → 32 条，含 2 个 light_di 近重复绑定）；
- * - cdn：其余仅索引、不进 APK 的条目（外部静态/CDN 分发）。
+ * - tiered：其余所有已内置进 APK 的目录条目（32 条 `upgraded_pro` + 84 条 `skill_fx` = 116 条）；
+ * - cdn：其余 662 条仅索引、未进 APK 的条目（与 core / tiered 严格互斥，供外部静态/CDN 分发）。
  */
 export const VFX_TIER_SHARDS: readonly VfxTierShardSpec[] = [
   { id: 'core', file: '/assets/vfx/catalog/tier-core.ndjson', expectedCount: 2 },
-  { id: 'tiered', file: '/assets/vfx/catalog/tier-tiered.ndjson', expectedCount: 32 },
-  { id: 'cdn', file: '/assets/vfx/catalog/tier-cdn.ndjson', expectedCount: 746 },
+  { id: 'tiered', file: '/assets/vfx/catalog/tier-tiered.ndjson', expectedCount: 116 },
+  { id: 'cdn', file: '/assets/vfx/catalog/tier-cdn.ndjson', expectedCount: 662 },
 ];
 
 export const VFX_TIER_SHARD_URLS: Readonly<Record<VfxTierId, string>> = {
@@ -148,6 +148,8 @@ interface RawSkillVfxIndex {
     readonly skillsWithBundledFx: number;
     readonly namedLookupEntries: number;
     readonly droppedUnbundledSlots: number;
+    readonly bundledCoreCount?: number;
+    readonly bundledSkillCount?: number;
   };
   readonly assets: Readonly<Record<string, RawAssetBinding>>;
   readonly skills: Readonly<Record<string, number>>;
