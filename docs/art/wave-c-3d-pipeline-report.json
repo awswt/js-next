@@ -12,7 +12,7 @@
     "meshopt": false,
     "textureCompress": "webp"
   },
-  "stagingRoot": "E:\\google\\workspace\\js\\art\\unified_upgrade_runs\\_compressed_staging",
+  "stagingRoot": "art/unified_upgrade_runs/_compressed_staging",
   "hero2DBatches": {
     "totalDirs": 405,
     "totalBytes": 691318183,

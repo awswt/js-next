@@ -53,7 +53,7 @@ export const HERO_GLB_CLIP_ALIASES: Readonly<Record<Hero3DActionName, readonly s
 export const PILOT_HERO_GLB_URLS: Readonly<Record<string, string>> = {
   hero_gen_276: '/assets/models/heroes_pilot/hero_gen_276_pilot.glb', // 云霄（swordmaster03，21 骨）
   hero_gen_3007: '/assets/models/heroes_pilot/hero_gen_3007_pilot.glb', // 美猴王（monkey01b，35 骨）
-  hero_gen_90: '/assets/models/heroes_pilot/hero_gen_90_pilot.glb', // 孟获（beastrider01b，20 骨）
+  hero_gen_90: '/assets/models/heroes_pilot/hero_gen_90_pilot.glb', // 孟获（beastrider01b，最大单 Skin 30 骨，3 skins）
 };
 
 const PILOT_STORAGE_KEY = 'js_pilot_3d';
@@ -141,6 +141,14 @@ const DEFAULT_HERO_GLB_HEIGHT = 1.95;
 
 /** 武器/外伸挂件网格名匹配：归一化居中与测高时优先取躯干网格，防止大剑/弯刀/金箍棒拉偏站位。 */
 const WEAPON_MESH_NAME_RE = /(?:^|[^a-z])(blade|sword|weapon|gun|spear|bow|staff|axe|halberd|prop|fx)(?:[^a-z]|$)/i;
+/** 躯干/主体名称守卫：避免 axe_body、spear_hero 等主体网格在全量推广时被误判为武器剔除。 */
+const BODY_MESH_NAME_RE = /(?:^|[^a-z])(body|torso|head|hero|character)(?:[^a-z]|$)/i;
+
+export function isWeaponMeshName(name: string): boolean {
+  if (!name) return false;
+  if (BODY_MESH_NAME_RE.test(name)) return false;
+  return WEAPON_MESH_NAME_RE.test(name);
+}
 
 export interface NormalizeHeroGlbOptions {
   /** 可选待机动画 clip：传入时先采样 t=0 姿态再算包围盒，避免 rest pose 挂件偏移或猛兽起身/趴伏差。 */
@@ -190,7 +198,7 @@ export function normalizeHeroGlbInstance(
 
   clonedScene.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh) || !obj.visible) return;
-    const isWeaponMesh = WEAPON_MESH_NAME_RE.test(obj.name || '');
+    const isWeaponMesh = isWeaponMeshName(obj.name || '');
     meshBox.makeEmpty();
     let computed = false;
     if (obj instanceof THREE.SkinnedMesh) {
@@ -387,10 +395,58 @@ function stabilizeHeroGlbMaterials(scene: THREE.Object3D): void {
   });
 }
 
+const SHARED_TEXTURE_KEYS = [
+  'map',
+  'normalMap',
+  'roughnessMap',
+  'metalnessMap',
+  'emissiveMap',
+  'aoMap',
+  'alphaMap',
+  'bumpMap',
+  'displacementMap',
+  'lightMap',
+  'envMap',
+] as const;
+
+/** 显式释放模块级共享 GLB 场景持有的几何体、材质与贴图 GPU 资源（仅在 clearHeroGlbCache 时调用）。 */
+export function disposeSharedGlbScene(root: THREE.Object3D): void {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
+
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh || obj instanceof THREE.Line || obj instanceof THREE.Points) {
+      if (obj.geometry instanceof THREE.BufferGeometry) {
+        geometries.add(obj.geometry);
+      }
+      const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const mat of list) {
+        if (mat instanceof THREE.Material) materials.add(mat);
+      }
+    }
+  });
+
+  for (const mat of materials) {
+    const record = mat as unknown as Record<string, unknown>;
+    for (const key of SHARED_TEXTURE_KEYS) {
+      const tex = record[key];
+      if (tex instanceof THREE.Texture) textures.add(tex);
+    }
+  }
+
+  for (const tex of textures) tex.dispose();
+  for (const mat of materials) mat.dispose();
+  for (const geom of geometries) geom.dispose();
+}
+
+let cacheGeneration = 0;
+
 function loadRawGltf(assetId: string, entry: string): Promise<GLTF | null> {
   const cacheKey = `${assetId}\u0000${entry}`;
   const existing = gltfCache.get(cacheKey);
   if (existing) return existing;
+  const generation = cacheGeneration;
   const url = toLoaderUrl(entry);
   let failedSynchronously = false;
   const task = new Promise<GLTF | null>((resolve) => {
@@ -398,6 +454,11 @@ function loadRawGltf(assetId: string, entry: string): Promise<GLTF | null> {
       loader.load(
         url,
         (gltf) => {
+          if (generation !== cacheGeneration) {
+            disposeSharedGlbScene(gltf.scene);
+            resolve(null);
+            return;
+          }
           stabilizeHeroGlbMaterials(gltf.scene);
           markSharedAsset(gltf.scene);
           resolve(gltf);
@@ -405,14 +466,14 @@ function loadRawGltf(assetId: string, entry: string): Promise<GLTF | null> {
         undefined,
         () => {
           // 加载失败不永久缓存，后续仍可重试（或由上层降级显示）。
-          gltfCache.delete(cacheKey);
+          if (generation === cacheGeneration) gltfCache.delete(cacheKey);
           resolve(null);
         },
       );
     } catch (error) {
       console.warn('[HeroGlbCache] GLB 加载启动失败，已降级为无 3D 模型：', error);
       failedSynchronously = true;
-      gltfCache.delete(cacheKey);
+      if (generation === cacheGeneration) gltfCache.delete(cacheKey);
       resolve(null);
     }
   });
@@ -421,10 +482,17 @@ function loadRawGltf(assetId: string, entry: string): Promise<GLTF | null> {
 }
 
 /**
- * 清理共享 GLTF 缓存与 GPU 贴图引用（用于场景切换/显存压力回归）。
+ * 清理共享 GLTF 缓存并释放已驻留的 GPU 几何体、材质与贴图资源（用于场景切换/显存压力回归）。
  */
 export function clearHeroGlbCache(): void {
+  cacheGeneration += 1;
+  const pending = [...gltfCache.values()];
   gltfCache.clear();
+  for (const task of pending) {
+    void task.then((gltf) => {
+      if (gltf) disposeSharedGlbScene(gltf.scene);
+    });
+  }
 }
 
 export interface AcquireHeroGlbOptions {

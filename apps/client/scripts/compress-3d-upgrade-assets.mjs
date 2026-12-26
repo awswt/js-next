@@ -10,7 +10,7 @@
  *
  * 安全红线：
  * - 默认将全量压缩产物输出到仓外 `art/unified_upgrade_runs/_compressed_staging/`，严禁将 96 套场景或 136 套骨架直接塞入 Git LFS；
- * - 仅当传入 `--emit-pilots` 时，将 3 名试点武将（赵云、貂蝉、曹操）的压缩 GLB 与清单写入
+ * - 仅当传入 `--emit-pilots` 时，将 3 名试点武将（云霄、美猴王、孟获）的压缩 GLB 与清单写入
  *   `apps/client/public/assets/models/heroes_pilot/` 供真机/单测原型验证。
  *
  * 用法示例：
@@ -31,7 +31,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -547,7 +547,7 @@ function main() {
       meshopt: false,
       textureCompress: 'webp',
     },
-    stagingRoot: STAGING_ROOT,
+    stagingRoot: relative(workspaceRoot, STAGING_ROOT).replace(/\\/g, '/'),
     hero2DBatches: hero2dSummary,
     scenes: {
       summary: summarizeGroup(sceneResults),

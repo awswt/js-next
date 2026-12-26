@@ -1,11 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { AnimationClip, Box3, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, VectorKeyframeTrack } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { AnimationClip, Box3, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Texture, VectorKeyframeTrack } from 'three';
 import {
   HERO_GLB_CLIP_ALIASES,
   PILOT_HERO_GLB_URLS,
+  disposeSharedGlbScene,
   getPilotHeroModel3DUrl,
+  isWeaponMeshName,
   normalizeHeroGlbInstance,
   resolveHeroActionClipNames,
 } from '../scenes/battle/hero3d/HeroGlbCache';
@@ -237,5 +239,39 @@ describe('轨道 3（Wave C）：3D 离线压缩管线与云霄/美猴王/孟获
     expect(report.rigs.summary.ok).toBe(136);
     expect(report.rigs.summary.failed).toBe(0);
     expect(report.rigs.summary.compressedBytes).toBeLessThan(report.rigs.summary.rawBytes * 0.5);
+  });
+
+  it('武器网格过滤守卫不会误排躯干网格，且共享 GLB 释放会真实 dispose GPU 资源', () => {
+    expect(isWeaponMeshName('blade-01')).toBe(true);
+    expect(isWeaponMeshName('gun')).toBe(true);
+    expect(isWeaponMeshName('weapon_01')).toBe(true);
+    expect(isWeaponMeshName('body')).toBe(false);
+    expect(isWeaponMeshName('axe_body')).toBe(false);
+    expect(isWeaponMeshName('spear_hero')).toBe(false);
+
+    const root = new Group();
+    const geom = new BufferGeometry();
+    const tex = new Texture();
+    const mat = new MeshStandardMaterial({ map: tex });
+    const geomSpy = vi.spyOn(geom, 'dispose');
+    const matSpy = vi.spyOn(mat, 'dispose');
+    const texSpy = vi.spyOn(tex, 'dispose');
+    root.add(new Mesh(geom, mat));
+
+    disposeSharedGlbScene(root);
+    expect(geomSpy).toHaveBeenCalledTimes(1);
+    expect(matSpy).toHaveBeenCalledTimes(1);
+    expect(texSpy).toHaveBeenCalledTimes(1);
+
+    const rawReport = JSON.parse(fs.readFileSync(REPORT_PATH, 'utf8')) as {
+      stagingRoot: string;
+      scenes: {
+        summary: { compressedBytes: number };
+        byBatch: Record<string, { compressedBytes: number }>;
+      };
+    };
+    expect(rawReport.stagingRoot).not.toMatch(/^[A-Za-z]:\\/);
+    const batchSum = Object.values(rawReport.scenes.byBatch).reduce((s, b) => s + b.compressedBytes, 0);
+    expect(batchSum).toBe(rawReport.scenes.summary.compressedBytes);
   });
 });

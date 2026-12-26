@@ -170,7 +170,7 @@ export function BattleUnitNode({
       for (const m of meshMatsRef.current) m.dispose();
       meshMatsRef.current = [];
     };
-  }, [visualTemplateId]);
+  }, [visualTemplateId, bp.attackPose]);
 
   const fallbackRig = useMemo(() => {
     if (!glbUnavailable) return null;
