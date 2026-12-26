@@ -359,7 +359,6 @@ export function PresetTab() {
                                 value: String(slot),
                                 label: `${slot + 1}号位 · ${formationLocationLabel(
                                   DEFAULT_FORMATION_LOCATIONS[slot] ?? slot + 1,
-                                  slot,
                                 )}`,
                                 disabled: usedByOthers.includes(slot),
                               }))}

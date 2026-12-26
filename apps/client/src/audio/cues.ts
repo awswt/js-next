@@ -345,7 +345,9 @@ const DEBUFF_BUFF_TYPES = new Set<string>([
  * 优先级：大招/眩晕/DOT致死 > 闪避/暴击/格挡/阵亡 > 治疗/DOT/普攻命中 > 护盾/减益/增益；无事件返回 null。
  */
 export function soundForFrame(frame: DirectorFrame | null | undefined): SfxName | null {
-  if (!frame || !frame.action) return null;
+  if (!frame) return null;
+  if (frame.spiritAction) return soundForSpiritFrame(frame.spiritAction);
+  if (!frame.action) return null;
   const action = frame.action;
   if (action.actionType === 'ULTIMATE_SKILL') return 'battle.ultimate';
   if (action.actionType === 'STUN_SKIP') return 'battle.stun';
@@ -402,6 +404,24 @@ export function soundForFrame(frame: DirectorFrame | null | undefined): SfxName 
   if (hasDebuff) return 'battle.debuff';
   if (hasBuff) return 'battle.buff';
   return null;
+}
+
+/** 灵兽施法步音效：按战报实际效果给出治疗 / 击杀 / 伤害 / 增益提示。 */
+export function soundForSpiritFrame(spiritAction: {
+  events: readonly { kind: string }[];
+}): SfxName | null {
+  let hasDamage = false;
+  let hasHeal = false;
+  let hasKill = false;
+  for (const event of spiritAction.events) {
+    if (event.kind === 'DAMAGE' || event.kind === 'DOT') hasDamage = true;
+    if (event.kind === 'HEAL' || event.kind === 'HOT') hasHeal = true;
+    if (event.kind === 'DAMAGE' && (event as { killed?: boolean }).killed) hasKill = true;
+  }
+  if (hasKill) return 'battle.death';
+  if (hasHeal) return 'battle.heal';
+  if (hasDamage) return 'battle.cast.decree';
+  return 'battle.buff';
 }
 
 /**

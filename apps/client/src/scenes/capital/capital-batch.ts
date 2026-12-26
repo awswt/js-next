@@ -17,6 +17,7 @@ import {
   type Material,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { markSharedMaterial } from '../../assets/asset-registry';
 
 /**
  * 主城 3D 场景静态几何合批与共享材质工具：
@@ -92,6 +93,7 @@ totalEmissiveRadiance += vCapEmissive;`,
       );
   };
   material.needsUpdate = true;
+  markSharedMaterial(material);
   sharedCapitalPbrMaterial = material;
   return material;
 }
@@ -108,6 +110,7 @@ export function getSharedHitResources() {
       depthWrite: false,
     }),
   };
+  markSharedMaterial(sharedHitResources.hitMat);
   return sharedHitResources;
 }
 

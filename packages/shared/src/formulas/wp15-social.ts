@@ -130,13 +130,13 @@ export function validateOwnedFormation(
   ownedHeroIds: Iterable<string>,
 ): FormationValidationResult {
   if (formation.length === 0) return { ok: false, message: '阵容至少需要 1 名武将' };
-  if (formation.length > 9) return { ok: false, message: '阵容最多只能上阵 9 名武将' };
+  if (formation.length > 8) return { ok: false, message: '阵容最多只能上阵 8 名武将' };
   const owned = new Set(ownedHeroIds);
   const seenSlots = new Set<number>();
   const seenHeroes = new Set<string>();
   const normalized: FormationSlot[] = [];
   for (const item of formation) {
-    if (!Number.isInteger(item.slot) || item.slot < 0 || item.slot > 8) {
+    if (!Number.isInteger(item.slot) || item.slot < 0 || item.slot > 7) {
       return { ok: false, message: `阵位索引无效: ${String(item.slot)}` };
     }
     if (seenSlots.has(item.slot)) return { ok: false, message: `阵位重复: ${item.slot}` };

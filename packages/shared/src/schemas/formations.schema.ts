@@ -163,6 +163,8 @@ export const FormationOptionsResponseSchema = z.object({
   currentTemplateId: FormationTemplateIdSchema.default(DEFAULT_FORMATION_TEMPLATE_ID),
   luoshuLevel: NonNegInt,
   deploySlots: z.number().int().min(1).max(8).optional(),
+  /** 仅建筑提供的出战位（未叠加阵型科技），供客户端切换阵型时动态重算上限 */
+  baseDeploySlots: z.number().int().min(1).max(8).optional(),
   unlockSource: z.string().min(1),
   formations: z.array(FormationOptionSchema).length(8),
   newbieFormations: z.array(NewbieFormationPreviewSchema).length(16),
@@ -182,7 +184,7 @@ const NullableInstanceIdSchema = z.string().min(1).max(96).nullable().optional()
 
 export const FormationSetHeroInputSchema = z
   .object({
-    slot: z.number().int().min(0).max(8),
+    slot: z.number().int().min(0).max(7),
     heroId: IdSchema,
     weaponEquipmentId: NullableInstanceIdSchema,
     armorEquipmentId: NullableInstanceIdSchema,
@@ -199,7 +201,7 @@ export const FormationSetHeroInputSchema = z
 export type FormationSetHeroInput = z.infer<typeof FormationSetHeroInputSchema>;
 
 export const FormationSetHeroStateSchema = z.object({
-  slot: z.number().int().min(0).max(8),
+  slot: z.number().int().min(0).max(7),
   heroId: IdSchema,
   weaponEquipmentId: IdSchema.nullable(),
   armorEquipmentId: IdSchema.nullable(),

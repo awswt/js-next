@@ -65,14 +65,16 @@ export function openReportReplay(
     won: boolean;
     title: string;
     opponentName: string;
+    source?: 'pvp' | 'arena' | 'campaign' | 'world' | 'convoy' | 'wp8' | 'replay';
     chapterName?: string;
+    chapter?: number | null;
     rewards?: readonly Reward[];
   },
 ): void {
   const heroes = usePlayerStore.getState().snapshot?.heroes ?? [];
   const viewerReport = toViewerPerspective(report, options.won);
   useSpectateStore.getState().open({
-    source: 'pvp',
+    source: options.source ?? 'pvp',
     title: options.title,
     chapterName: options.chapterName ?? '多元社交',
     stageName: `对阵 ${options.opponentName}`,
@@ -83,6 +85,7 @@ export function openReportReplay(
     report: viewerReport,
     authoritativeReport: report,
     templateByUnitId: buildSpectateTemplateMap(viewerReport, heroes),
+    sceneChapter: options.chapter ?? null,
   });
 }
 

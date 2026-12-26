@@ -46,6 +46,8 @@ export interface BattleStageProps {
   quality: QualityLevel;
   /** 回放倍速（1 / 2 / 3，默认 1），供技能级 VFX 延迟与时长与音频倍速同步 */
   playbackSpeed?: number;
+  /** 显式指定章节战场（非主线回放传 null 避免沿用上次主线选中章节造成串场） */
+  sceneChapter?: number | null;
   /** 画布首帧渲染就绪后回调一次（上层用于隐藏加载态） */
   onReady?: () => void;
 }
@@ -513,6 +515,7 @@ export function BattleStage({
   actionIndex,
   quality,
   playbackSpeed = 1,
+  sceneChapter,
   onReady,
 }: BattleStageProps): ReactElement {
   const timeline = useMemo(() => buildBattlePlaybackTimeline(report), [report]);
@@ -683,18 +686,19 @@ export function BattleStage({
   }, [report.rounds]);
 
   const selectedStageId = useCampaignStore((state) => state.selectedStageId);
+  const effectiveSceneChapter =
+    sceneChapter !== undefined ? sceneChapter : parseChapterFromStageId(selectedStageId);
   const battleScene = useMemo(
-    () => resolveBattleScene(parseChapterFromStageId(selectedStageId)),
-    [selectedStageId],
+    () => resolveBattleScene(effectiveSceneChapter),
+    [effectiveSceneChapter],
   );
   const arenaMood = useMemo(() => {
-    const match = selectedStageId ? /^stage_(\d+)_/.exec(selectedStageId) : null;
-    const ch = match ? Number(match[1]) : 1;
+    const ch = effectiveSceneChapter ?? 1;
     if (ch >= 71) return { bg: '#0c2329', fog: '#20525c', bloomBoost: 1.15 }; // 秘境试炼（镇妖塔/地宫/无尽幻境）
     if (ch >= 57) return { bg: '#26131c', fog: '#61333b', bloomBoost: 1.18 }; // 西游终章（大闹天宫/地府）
     if (ch >= 25) return { bg: '#1a1536', fog: '#483b75', bloomBoost: 1.12 }; // 封神篇（十绝阵/诛仙阵/万仙阵）
     return { bg: '#14233f', fog: '#384e73', bloomBoost: 1.0 }; // 三国篇（落日烽火）
-  }, [selectedStageId]);
+  }, [effectiveSceneChapter]);
 
   const [postReady, setPostReady] = useState(false);
   useEffect(() => {
@@ -784,6 +788,8 @@ export function BattleStage({
                 key={`${reportGeneration}:spirit:${spirit.side}:${spirit.beastId}`}
                 side={spirit.side}
                 beastId={spirit.beastId}
+                quality={quality}
+                playbackSpeed={playbackSpeed}
                 clockRef={clockRef}
               />
             ))}

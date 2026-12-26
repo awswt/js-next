@@ -22,7 +22,7 @@ export interface SpectateHeroRef {
 }
 
 export interface SpectateSession {
-  source: 'pvp' | 'arena';
+  source: 'pvp' | 'arena' | 'campaign' | 'world' | 'convoy' | 'wp8' | 'replay';
   /** 结果面板与 HUD 铭牌展示用标题 */
   title: string;
   chapterName: string;
@@ -37,10 +37,18 @@ export interface SpectateSession {
   authoritativeReport: BattleReport;
   /** unitId → 英雄模板 id（驱动 BattleStage 的模型、头像与 Cut-in） */
   templateByUnitId: Record<string, string>;
+  /** 战斗场景章节（用于 Ch.81 章节战场懒加载；空则回退通用战场） */
+  sceneChapter?: number | null;
 }
 
 function flipSide(side: BattleSide): BattleSide {
   return side === 'PLAYER' ? 'ENEMY' : 'PLAYER';
+}
+
+function flipSpiritId(id: string): string {
+  if (id.startsWith('spirit:PLAYER:')) return `spirit:ENEMY:${id.slice('spirit:PLAYER:'.length)}`;
+  if (id.startsWith('spirit:ENEMY:')) return `spirit:PLAYER:${id.slice('spirit:ENEMY:'.length)}`;
+  return id;
 }
 
 /**
@@ -58,6 +66,19 @@ export function toViewerPerspective(report: BattleReport, viewerWon: boolean): B
     rounds: report.rounds.map((frame) => ({
       ...frame,
       actions: frame.actions.map((action) => ({ ...action, actorSide: flipSide(action.actorSide) })),
+      ...(frame.spiritActions
+        ? {
+            spiritActions: frame.spiritActions.map((spiritAction) => ({
+              ...spiritAction,
+              side: flipSide(spiritAction.side),
+              spiritId: flipSpiritId(spiritAction.spiritId),
+              events: spiritAction.events.map((event) => ({
+                ...event,
+                ...('sourceId' in event ? { sourceId: flipSpiritId(event.sourceId) } : {}),
+              })),
+            })),
+          }
+        : {}),
     })),
     finalUnits: report.finalUnits.map((unit) => ({ ...unit, side: flipSide(unit.side) })),
     summary: {
@@ -113,6 +134,7 @@ export function buildPvpSpectateSession(
     report,
     authoritativeReport: result.battleReport,
     templateByUnitId: buildSpectateTemplateMap(report, heroes),
+    sceneChapter: null,
   };
 }
 
@@ -134,5 +156,6 @@ export function buildArenaSpectateSession(
     report,
     authoritativeReport: response.battleReport,
     templateByUnitId: buildSpectateTemplateMap(report, heroes),
+    sceneChapter: null,
   };
 }

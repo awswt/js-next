@@ -191,8 +191,8 @@ export function BattleUnitNode({
   const baseYaw = unit.side === 'PLAYER' ? Math.PI / 2 : -Math.PI / 2;
 
   const statusAssets = useMemo(() => {
-    const pedestalGeo = new CylinderGeometry(0.62, 0.72, 0.1, 8);
-    const shadowGeo = new RingGeometry(0.01, 0.78, 20);
+    const pedestalGeo = new CylinderGeometry(0.52, 0.6, 0.1, 8);
+    const shadowGeo = new RingGeometry(0.01, 0.68, 20);
     const shieldSphereGeo = new IcosahedronGeometry(1.16, 1);
     const buffRingGeo = new TorusGeometry(0.84, 0.032, 6, 24);
     const debuffRingGeo = new TorusGeometry(0.76, 0.042, 5, 16);

@@ -16,8 +16,9 @@ export const GRID_LANE_COUNT = 4;
 
 /** 战场站位世界坐标常量（PLAYER 在左侧 -X，ENEMY 在右侧 +X；lane 映射 Z 纵深）。 */
 export const ARENA_DECK_Y = 0.28;
-export const RANK_X_OFFSETS = [2.05, 3.45, 4.85, 6.25] as const;
-export const LANE_Z_OFFSETS = [-3.15, -1.05, 1.05, 3.15] as const;
+/** 排距 1.45 / 路距 1.90，均大于 4×4 底座(1.24)与单位脚台直径(1.20)，且外角不越出八角石台内圈。 */
+export const RANK_X_OFFSETS = [2.0, 3.45, 4.9, 6.15] as const;
+export const LANE_Z_OFFSETS = [-2.85, -0.95, 0.95, 2.85] as const;
 
 export interface SlotGridCoord {
   rank: number;

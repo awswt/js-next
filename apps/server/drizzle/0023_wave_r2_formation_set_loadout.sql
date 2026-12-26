@@ -1,7 +1,7 @@
-ALTER TABLE `formation_set_heroes` ADD `wp10_equipment_ids_json` text DEFAULT '[]' NOT NULL;
+ALTER TABLE `formation_set_heroes` ADD `wp10_equipment_ids_json` text;
 --> statement-breakpoint
 ALTER TABLE `formation_set_heroes` ADD `wp10_amulet_id` text;
 --> statement-breakpoint
 ALTER TABLE `formation_set_heroes` ADD `wp10_artifact_id` text;
 --> statement-breakpoint
-ALTER TABLE `formation_set_heroes` ADD `wp10_rune_ids_json` text DEFAULT '[]' NOT NULL;
+ALTER TABLE `formation_set_heroes` ADD `wp10_rune_ids_json` text;

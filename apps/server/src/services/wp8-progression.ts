@@ -858,8 +858,8 @@ async function simulateGeneralStarBattle(
     if (hero) {
       const occupied = new Set(units.map((unit) => unit.slot));
       let slot = 0;
-      while (slot < 9 && occupied.has(slot)) slot += 1;
-      if (slot < 9) {
+      while (slot < 8 && occupied.has(slot)) slot += 1;
+      if (slot < 8) {
         units.push(
           createBattleUnitSnapshot({
             id: `wp8_selected_${selected.id}`,
@@ -873,6 +873,7 @@ async function simulateGeneralStarBattle(
             }),
             tables: loadedTables,
             name: selected.name,
+            formationTemplateId: ctx.formationTemplateId,
           }),
         );
       }
@@ -1103,6 +1104,7 @@ export async function reviveGeneralStarChallenge(
   await settlePlayerState(repos, loadedTables, playerId, now);
   return {
     won,
+    rounds: report.summary.roundsPlayed,
     free,
     cost: free ? { currency: 'none', amount: 0 } : { currency: 'gold', amount: cost },
     expGained,

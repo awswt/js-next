@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'rea
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { BattleSide } from '@js/shared';
+import type { QualityLevel } from '../../stores/ui-store';
 import {
   loadNormalizedCapitalGlb,
 } from '../capital/creature-glb-cache';
@@ -12,7 +13,7 @@ import {
 import type { PlaybackClockState } from './BattleUnitNode';
 import {
   SPIRIT_BEAST_FALLBACK_URL,
-  spiritBeastModelName,
+  spiritBeastModelUrl,
   spiritMountWorldPosition,
 } from './spirit-beast-assets';
 
@@ -20,6 +21,8 @@ export interface SpiritBeastNodeProps {
   side: BattleSide;
   beastId?: number;
   modelName?: string | null;
+  quality?: QualityLevel;
+  playbackSpeed?: number;
   clockRef: MutableRefObject<PlaybackClockState>;
 }
 
@@ -37,6 +40,8 @@ export function SpiritBeastNode({
   side,
   beastId,
   modelName,
+  quality = 'balanced',
+  playbackSpeed = 1,
   clockRef,
 }: SpiritBeastNodeProps) {
   const [loaded, setLoaded] = useState<LoadedSpiritModel | null>(null);
@@ -46,10 +51,12 @@ export function SpiritBeastNode({
   const pulseRef = useRef(0);
   const lastTokenRef = useRef(-1);
   const groupRef = useRef<THREE.Group>(null);
+  const castRemainingRef = useRef(0);
+  const castRestoredRef = useRef(true);
 
   const primaryUrl = useMemo(
-    () => `models/spirit_beasts/${spiritBeastModelName(beastId, modelName)}.glb`,
-    [beastId, modelName],
+    () => spiritBeastModelUrl(beastId, modelName, quality),
+    [beastId, modelName, quality],
   );
 
   useEffect(() => {
@@ -123,8 +130,9 @@ export function SpiritBeastNode({
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
+    const speed = Math.max(0.5, Math.min(3, playbackSpeed));
     const clock = clockRef.current;
-    mixerRef.current?.update(dt);
+    mixerRef.current?.update(dt * speed);
 
     const active = clock.activeSpiritAction;
     if (active && active.side === side && clock.triggerToken !== lastTokenRef.current) {
@@ -136,11 +144,16 @@ export function SpiritBeastNode({
         cast.setEffectiveWeight(1);
         cast.play();
         idleActionRef.current?.fadeOut(0.08);
-        window.setTimeout(() => {
-          if (!idleActionRef.current || !castActionRef.current) return;
-          castActionRef.current.fadeOut(0.14);
-          idleActionRef.current.reset().fadeIn(0.14).play();
-        }, 520);
+        castRemainingRef.current = 0.52 / speed;
+        castRestoredRef.current = false;
+      }
+    }
+    if (!castRestoredRef.current) {
+      castRemainingRef.current -= dt;
+      if (castRemainingRef.current <= 0) {
+        castRestoredRef.current = true;
+        castActionRef.current?.fadeOut(0.14);
+        idleActionRef.current?.reset().fadeIn(0.14).play();
       }
     }
     pulseRef.current = Math.max(0, pulseRef.current - dt * 2.4);

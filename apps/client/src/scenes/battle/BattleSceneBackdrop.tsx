@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import type * as THREE from 'three';
+import { disposeObject3D } from '../../assets/asset-registry';
 
 export interface BattleSceneBackdropProps {
   /** 相对 public/assets 的场景 GLB 路径 */
@@ -32,7 +33,11 @@ export function BattleSceneBackdrop({ url, sceneId }: BattleSceneBackdropProps):
         }),
       )
       .then((loaded) => {
-        if (cancelled || !loaded) return;
+        if (!loaded) return;
+        if (cancelled) {
+          disposeObject3D(loaded.root);
+          return;
+        }
         setRoot(loaded.root);
       })
       .catch(() => {
@@ -42,6 +47,13 @@ export function BattleSceneBackdrop({ url, sceneId }: BattleSceneBackdropProps):
       cancelled = true;
     };
   }, [url]);
+
+  useEffect(() => {
+    if (!root) return undefined;
+    return () => {
+      disposeObject3D(root);
+    };
+  }, [root]);
 
   if (!root) return null;
   return (

@@ -333,22 +333,6 @@ export function computeUnitStats(report: BattleReport): UnitBattleStats[] {
     });
   }
   const ensure = (id: string): UnitBattleStats | undefined => stats.get(id);
-  const ensureSpirit = (spiritAction: SpiritActionFrame): UnitBattleStats | undefined => {
-    const existing = stats.get(spiritAction.spiritId);
-    if (existing) return existing;
-    const created: UnitBattleStats = {
-      id: spiritAction.spiritId,
-      side: spiritAction.side,
-      slot: -1,
-      name: spiritAction.beastName,
-      damageDealt: 0,
-      healingDone: 0,
-      damageTaken: 0,
-      alive: true,
-    };
-    stats.set(spiritAction.spiritId, created);
-    return created;
-  };
   const accumulate = (
     events: readonly BattleEvent[],
     resolveSource: (id: string) => UnitBattleStats | undefined,
@@ -371,13 +355,9 @@ export function computeUnitStats(report: BattleReport): UnitBattleStats[] {
     }
   };
   for (const round of report.rounds) {
-    for (const spiritAction of round.spiritActions ?? []) ensureSpirit(spiritAction);
-  }
-  for (const round of report.rounds) {
     for (const spiritAction of round.spiritActions ?? []) {
-      accumulate(spiritAction.events, (id) =>
-        id === spiritAction.spiritId ? ensureSpirit(spiritAction) : ensure(id),
-      );
+      // 灵兽不进入武将战绩列表（避免污染存活人数/MVP）；其伤害仍计入受击武将的承伤。
+      accumulate(spiritAction.events, ensure);
     }
     for (const action of round.actions) {
       accumulate(action.events, ensure);
@@ -387,4 +367,36 @@ export function computeUnitStats(report: BattleReport): UnitBattleStats[] {
     if (a.side !== b.side) return a.side === 'PLAYER' ? -1 : 1;
     return a.slot - b.slot;
   });
+}
+
+/** 单独汇总灵兽贡献（供结算面板可选展示，不混入武将战绩/存活/MVP 计算）。 */
+export function computeSpiritStats(report: BattleReport): UnitBattleStats[] {
+  const stats = new Map<string, UnitBattleStats>();
+  const ensure = (spiritAction: SpiritActionFrame): UnitBattleStats => {
+    const existing = stats.get(spiritAction.spiritId);
+    if (existing) return existing;
+    const created: UnitBattleStats = {
+      id: spiritAction.spiritId,
+      side: spiritAction.side,
+      slot: -1,
+      name: spiritAction.beastName,
+      damageDealt: 0,
+      healingDone: 0,
+      damageTaken: 0,
+      alive: false,
+    };
+    stats.set(spiritAction.spiritId, created);
+    return created;
+  };
+  for (const round of report.rounds) {
+    for (const spiritAction of round.spiritActions ?? []) {
+      const source = ensure(spiritAction);
+      for (const event of spiritAction.events) {
+        if (event.kind === 'DAMAGE') source.damageDealt += event.hpDamage;
+        else if (event.kind === 'DOT') source.damageDealt += event.amount;
+        else if (event.kind === 'HEAL' || event.kind === 'HOT') source.healingDone += event.amount;
+      }
+    }
+  }
+  return [...stats.values()];
 }

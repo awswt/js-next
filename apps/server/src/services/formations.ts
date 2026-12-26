@@ -115,6 +115,7 @@ export function buildFormationOptions(
   formationRow: Pick<PlayerFormationRow, 'formationTemplateId' | 'luoshuLevel'> | null,
   deploySlots?: number,
   techLevels?: Readonly<Record<string, number>>,
+  baseDeploySlots?: number,
 ): FormationOptionsResponse {
   const formations = tables.formationsParity.formationTemplates
     .map((row) => {
@@ -155,6 +156,9 @@ export function buildFormationOptions(
     currentTemplateId,
     luoshuLevel,
     ...(deploySlots !== undefined ? { deploySlots: Math.max(1, Math.min(8, deploySlots)) } : {}),
+    ...(baseDeploySlots !== undefined
+      ? { baseDeploySlots: Math.max(1, Math.min(8, baseDeploySlots)) }
+      : {}),
     unlockSource: FORMATION_UNLOCK_SOURCE,
     formations,
     newbieFormations,
@@ -176,8 +180,22 @@ export async function getFormationOptions(
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   const techLevels = parseTechSpiritRow(techSpiritRow).techLevels;
   const currentTemplateId = normalizeFormationTemplateId(formationRow?.formationTemplateId);
-  const deploySlots = formationDeployCap(tables, buildingRows, currentTemplateId, techLevels);
-  return buildFormationOptions(tables, player, formationRow, deploySlots, techLevels);
+  const baseDeploySlots = summarizeBuildingEffects(tables, buildingRows).deploySlots;
+  const deploySlots = Math.max(
+    1,
+    Math.min(
+      8,
+      baseDeploySlots + getFormationDeploySlotBonus(currentTemplateId, techLevels),
+    ),
+  );
+  return buildFormationOptions(
+    tables,
+    player,
+    formationRow,
+    deploySlots,
+    techLevels,
+    baseDeploySlots,
+  );
 }
 
 function normalizeSlots(formation: readonly FormationSlot[]): (string | null)[] {
@@ -194,9 +212,9 @@ export async function updateFormation(
   body: FormationUpdateRequest,
   now: number,
 ): Promise<FormationUpdateResponse> {
-  await settlePlayerState(repos, tables, playerId, now);
-  const player = await repos.players.findById(playerId);
+  const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  await settlePlayerState(repos, tables, playerId, now);
   const heroRows = await repos.heroes.listByPlayer(playerId);
   const buildingRows = await repos.buildings.listByPlayer(playerId);
   const formationRow = await repos.formations.findByPlayerId(playerId);
@@ -260,7 +278,33 @@ export async function updateFormation(
   };
 }
 
+function loadoutInputOfRow(row: FormationSetHeroRow) {
+  // wp10EquipmentIdsJson 是 R2 新预设行的显式快照标记：非 NULL = 新预设，
+  // 此时三个单值列与 godListSlotId 的 null 都具有“显式卸下”语义，不能再折叠成 undefined。
+  // 旧存档行该列为 NULL，单值列缺省仍按未指定处理，激活时保留玩家当前穿戴。
+  const explicitLoadout =
+    row.wp10EquipmentIdsJson !== null && row.wp10EquipmentIdsJson !== undefined;
+  const wp10Equips = parseStoredIdList(row.wp10EquipmentIdsJson);
+  const wp10Runes = parseStoredIdList(row.wp10RuneIdsJson);
+  return {
+    slot: row.slot,
+    heroId: row.heroId,
+    weaponEquipmentId: row.weaponEquipmentId ?? null,
+    armorEquipmentId: row.armorEquipmentId ?? null,
+    amuletInstanceId: row.amuletInstanceId ?? null,
+    artifactId: row.artifactId ?? null,
+    godListSlotId: explicitLoadout
+      ? (row.godListSlotId ?? null)
+      : (row.godListSlotId ?? undefined),
+    wp10EquipmentIds: explicitLoadout ? (wp10Equips ?? []) : undefined,
+    wp10AmuletId: explicitLoadout ? (row.wp10AmuletId ?? null) : undefined,
+    wp10ArtifactId: explicitLoadout ? (row.wp10ArtifactId ?? null) : undefined,
+    wp10RuneIds: explicitLoadout ? (wp10Runes ?? []) : undefined,
+  };
+}
+
 function heroStateOfRow(row: FormationSetHeroRow): FormationSetHeroState {
+  const loadout = loadoutInputOfRow(row);
   return {
     slot: row.slot,
     heroId: row.heroId,
@@ -269,21 +313,23 @@ function heroStateOfRow(row: FormationSetHeroRow): FormationSetHeroState {
     amuletInstanceId: row.amuletInstanceId ?? null,
     artifactId: row.artifactId ?? null,
     godListSlotId: row.godListSlotId ?? null,
-    wp10EquipmentIds: parseStoredIdList(row.wp10EquipmentIdsJson),
-    wp10AmuletId: row.wp10AmuletId ?? null,
-    wp10ArtifactId: row.wp10ArtifactId ?? null,
-    wp10RuneIds: parseStoredIdList(row.wp10RuneIdsJson),
+    ...(loadout.wp10EquipmentIds !== undefined
+      ? { wp10EquipmentIds: loadout.wp10EquipmentIds }
+      : {}),
+    ...(loadout.wp10AmuletId !== undefined ? { wp10AmuletId: loadout.wp10AmuletId } : {}),
+    ...(loadout.wp10ArtifactId !== undefined ? { wp10ArtifactId: loadout.wp10ArtifactId } : {}),
+    ...(loadout.wp10RuneIds !== undefined ? { wp10RuneIds: loadout.wp10RuneIds } : {}),
   };
 }
 
-function parseStoredIdList(raw: string | null | undefined): string[] {
-  if (!raw) return [];
+function parseStoredIdList(raw: string | null | undefined): string[] | undefined {
+  if (raw === null || raw === undefined) return undefined;
   try {
     const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) return undefined;
     return parsed.filter((item): item is string => typeof item === 'string' && item.length > 0);
   } catch {
-    return [];
+    return undefined;
   }
 }
 
@@ -327,6 +373,12 @@ interface LoadoutValidationContext {
   godSlotIds: ReadonlySet<number>;
   godAllowedTemplatesBySlot: ReadonlyMap<number, readonly string[]>;
   heroTemplateById: ReadonlyMap<string, string>;
+  /** 当前各武将已穿戴的 WP10 实例与神格槽（保存预设缺省字段时自动快照） */
+  wp10EquipmentByHero: ReadonlyMap<string, string[]>;
+  wp10AmuletByHero: ReadonlyMap<string, string>;
+  wp10ArtifactByHero: ReadonlyMap<string, string>;
+  wp10RunesByHero: ReadonlyMap<string, string[]>;
+  godSlotByHero: ReadonlyMap<string, string>;
 }
 
 function assertUnique(values: readonly string[], label: string, reason: string): void {
@@ -346,11 +398,13 @@ interface NormalizedHeroLoadout {
   armorEquipmentId: string | null;
   amuletInstanceId: string | null;
   artifactId: string | null;
-  godListSlotId: string | null;
-  wp10EquipmentIds: string[];
-  wp10AmuletId: string | null;
-  wp10ArtifactId: string | null;
-  wp10RuneIds: string[];
+  /** undefined = 未指定（旧预设/激活时保留当前穿戴）；null = 显式无；string = 绑定槽位 */
+  godListSlotId: string | null | undefined;
+  /** undefined = 未指定（旧预设保留当前装备）；数组（含空数组）= 显式快照 */
+  wp10EquipmentIds: string[] | undefined;
+  wp10AmuletId: string | null | undefined;
+  wp10ArtifactId: string | null | undefined;
+  wp10RuneIds: string[] | undefined;
 }
 
 /** 保存与激活共用的权威校验（重复将领/阵位/上阵人数/主角/装备·护符·法宝归属与不可复制）。 */
@@ -422,19 +476,24 @@ function validateHeroLoadout(
     const armor = entry.armorEquipmentId ?? null;
     const amulet = entry.amuletInstanceId ?? null;
     const artifact = entry.artifactId ?? null;
-    const godSlot = entry.godListSlotId ?? null;
-    const wp10Equips = [...new Set(entry.wp10EquipmentIds ?? [])];
-    const wp10Amulet = entry.wp10AmuletId ?? null;
-    const wp10Artifact = entry.wp10ArtifactId ?? null;
-    const wp10Runes = [...new Set(entry.wp10RuneIds ?? [])];
-    if (wp10Equips.length > 6) {
+    const wp10Equips =
+      entry.wp10EquipmentIds === undefined || entry.wp10EquipmentIds === null
+        ? undefined
+        : [...new Set(entry.wp10EquipmentIds)];
+    const wp10Amulet = entry.wp10AmuletId;
+    const wp10Artifact = entry.wp10ArtifactId;
+    const wp10Runes =
+      entry.wp10RuneIds === undefined || entry.wp10RuneIds === null
+        ? undefined
+        : [...new Set(entry.wp10RuneIds)];
+    if (wp10Equips !== undefined && wp10Equips.length > 6) {
       throw appError('FORMATION_INVALID', 'WP10 装备最多绑定 6 件', {
         reason: 'wp10_equipment_limit_exceeded',
         heroId: entry.heroId,
         count: wp10Equips.length,
       });
     }
-    if (wp10Runes.length > 4) {
+    if (wp10Runes !== undefined && wp10Runes.length > 4) {
       throw appError('FORMATION_INVALID', 'WP10 符石最多绑定 4 枚', {
         reason: 'wp10_rune_limit_exceeded',
         heroId: entry.heroId,
@@ -460,12 +519,11 @@ function validateHeroLoadout(
     if (armor !== null) equipmentRefs.push(armor);
     if (amulet !== null) amuletRefs.push(amulet);
     if (artifact !== null) artifactRefs.push(artifact);
-    if (godSlot !== null) godSlotRefs.push(godSlot);
-    if (wp10Amulet !== null) wp10AmuletRefs.push(wp10Amulet);
-    if (wp10Artifact !== null) wp10ArtifactRefs.push(wp10Artifact);
+    if (wp10Amulet !== undefined && wp10Amulet !== null) wp10AmuletRefs.push(wp10Amulet);
+    if (wp10Artifact !== undefined && wp10Artifact !== null) wp10ArtifactRefs.push(wp10Artifact);
 
     const usedWp10Slots = new Set<string>();
-    for (const id of wp10Equips) {
+    for (const id of wp10Equips ?? []) {
       const row = ctx.wp10EquipmentById.get(id);
       if (!row) {
         throw appError('FORMATION_INVALID', `WP10 装备实例不存在或不属于当前玩家: ${id}`, {
@@ -485,7 +543,7 @@ function validateHeroLoadout(
       usedWp10Slots.add(row.slot);
       wp10EquipmentRefs.push(id);
     }
-    if (wp10Amulet !== null && !ctx.wp10AmuletIds.has(wp10Amulet)) {
+    if (wp10Amulet !== undefined && wp10Amulet !== null && !ctx.wp10AmuletIds.has(wp10Amulet)) {
       throw appError('FORMATION_INVALID', `WP10 护符实例不存在或不属于当前玩家: ${wp10Amulet}`, {
         reason: 'equipment_not_owned',
         kind: 'WP10护符',
@@ -493,7 +551,7 @@ function validateHeroLoadout(
         heroId: entry.heroId,
       });
     }
-    if (wp10Artifact !== null && !ctx.wp10ArtifactIds.has(wp10Artifact)) {
+    if (wp10Artifact !== undefined && wp10Artifact !== null && !ctx.wp10ArtifactIds.has(wp10Artifact)) {
       throw appError('FORMATION_INVALID', `WP10 法宝实例不存在或不属于当前玩家: ${wp10Artifact}`, {
         reason: 'equipment_not_owned',
         kind: 'WP10法宝',
@@ -501,7 +559,7 @@ function validateHeroLoadout(
         heroId: entry.heroId,
       });
     }
-    for (const id of wp10Runes) {
+    for (const id of wp10Runes ?? []) {
       if (!ctx.wp10RunesById.has(id)) {
         throw appError('FORMATION_INVALID', `WP10 符石实例不存在或不属于当前玩家: ${id}`, {
           reason: 'equipment_not_owned',
@@ -512,12 +570,16 @@ function validateHeroLoadout(
       }
       wp10RuneRefs.push(id);
     }
-    if (godSlot !== null) {
-      const slotId = /^\d+$/.test(godSlot) ? Number(godSlot) : Number.NaN;
+    const rawGodSlot = entry.godListSlotId;
+    let godSlot: string | null | undefined;
+    if (rawGodSlot === null || rawGodSlot === '') {
+      godSlot = null;
+    } else if (rawGodSlot !== undefined) {
+      const slotId = /^\d+$/.test(rawGodSlot) ? Number(rawGodSlot) : Number.NaN;
       if (!Number.isInteger(slotId) || !ctx.godSlotIds.has(slotId)) {
-        throw appError('FORMATION_INVALID', `神格槽位不存在: ${godSlot}`, {
+        throw appError('FORMATION_INVALID', `神格槽位不存在: ${rawGodSlot}`, {
           reason: 'god_slot_not_found',
-          godListSlotId: godSlot,
+          godListSlotId: rawGodSlot,
           heroId: entry.heroId,
         });
       }
@@ -531,6 +593,9 @@ function validateHeroLoadout(
           heroTemplateId: heroTemplate,
         });
       }
+      // 规范化数字字符串：0103 -> 103，杜绝前导零绕过字符串去重并污染 slot_equips_json。
+      godSlot = String(slotId);
+      godSlotRefs.push(godSlot);
     }
     normalized.push({
       slot: entry.slot,
@@ -576,6 +641,7 @@ async function loadLoadoutValidationContext(
     wp10ArtifactRows,
     wp10RuneRows,
     godConfig,
+    godState,
   ] = await Promise.all([
     repos.p5.equipment.listByPlayer(player.id),
     repos.p5.amulets.listByPlayer(player.id),
@@ -585,10 +651,37 @@ async function loadLoadoutValidationContext(
     repos.wp10.artifacts.listByPlayer(player.id),
     repos.wp10.runes.listByPlayer(player.id),
     getWp14aConfig(tables),
+    loadGodListPersistedState(repos, player.id),
   ]);
   const godAllowedTemplatesBySlot = new Map<number, readonly string[]>();
   for (const slot of godConfig.godList.slot_templates) {
     godAllowedTemplatesBySlot.set(slot.id, getAllowedGodSlotTemplateIds(godConfig, slot.id));
+  }
+  const wp10EquipmentByHero = new Map<string, string[]>();
+  for (const row of wp10EquipmentRows) {
+    if (!row.equippedHeroId) continue;
+    const list = wp10EquipmentByHero.get(row.equippedHeroId) ?? [];
+    list.push(row.id);
+    wp10EquipmentByHero.set(row.equippedHeroId, list);
+  }
+  const wp10AmuletByHero = new Map<string, string>();
+  for (const row of wp10AmuletRows) {
+    if (row.equippedHeroId) wp10AmuletByHero.set(row.equippedHeroId, row.id);
+  }
+  const wp10ArtifactByHero = new Map<string, string>();
+  for (const row of wp10ArtifactRows) {
+    if (row.equippedHeroId) wp10ArtifactByHero.set(row.equippedHeroId, row.id);
+  }
+  const wp10RunesByHero = new Map<string, string[]>();
+  for (const row of wp10RuneRows) {
+    if (!row.equippedHeroId) continue;
+    const list = wp10RunesByHero.get(row.equippedHeroId) ?? [];
+    list.push(row.id);
+    wp10RunesByHero.set(row.equippedHeroId, list);
+  }
+  const godSlotByHero = new Map<string, string>();
+  for (const [slotId, heroId] of Object.entries(godState.equippedSlots)) {
+    if (heroId) godSlotByHero.set(heroId, slotId);
   }
   return {
     heroRows,
@@ -603,6 +696,11 @@ async function loadLoadoutValidationContext(
     godSlotIds: new Set(godConfig.godList.slot_templates.map((slot) => slot.id)),
     godAllowedTemplatesBySlot,
     heroTemplateById: new Map(heroRows.map((row) => [row.id, row.templateId])),
+    wp10EquipmentByHero,
+    wp10AmuletByHero,
+    wp10ArtifactByHero,
+    wp10RunesByHero,
+    godSlotByHero,
   };
 }
 
@@ -623,11 +721,13 @@ function buildHeroRows(
       armorEquipmentId: entry.armorEquipmentId,
       amuletInstanceId: entry.amuletInstanceId,
       artifactId: entry.artifactId,
-      godListSlotId: entry.godListSlotId,
-      wp10EquipmentIdsJson: JSON.stringify(entry.wp10EquipmentIds),
-      wp10AmuletId: entry.wp10AmuletId,
-      wp10ArtifactId: entry.wp10ArtifactId,
-      wp10RuneIdsJson: JSON.stringify(entry.wp10RuneIds),
+      godListSlotId: entry.godListSlotId ?? null,
+      wp10EquipmentIdsJson:
+        entry.wp10EquipmentIds === undefined ? null : JSON.stringify(entry.wp10EquipmentIds),
+      wp10AmuletId: entry.wp10AmuletId ?? null,
+      wp10ArtifactId: entry.wp10ArtifactId ?? null,
+      wp10RuneIdsJson:
+        entry.wp10RuneIds === undefined ? null : JSON.stringify(entry.wp10RuneIds),
       createdAt: now,
     }));
 }
@@ -640,9 +740,9 @@ export async function saveFormationSet(
   body: FormationSetSaveRequest,
   now: number,
 ): Promise<FormationSetSaveResponse> {
-  await settlePlayerState(repos, tables, playerId, now);
-  const player = await repos.players.findById(playerId);
+  const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  await settlePlayerState(repos, tables, playerId, now);
   const [heroRows, buildingRows, existingSets, techSpiritRow] = await Promise.all([
     repos.heroes.listByPlayer(playerId),
     repos.buildings.listByPlayer(playerId),
@@ -667,7 +767,37 @@ export async function saveFormationSet(
     templateId,
     techLevels,
   );
-  const loadout = validateHeroLoadout(body.heroes, ctx);
+  // 旧前端整份请求都不带 WP10/神格字段：按当前穿戴自动快照，避免保存即清空。
+  // 新客户端只要显式提交了任一扩展字段，就沿用原显式快照语义（缺省栏位按空处理），
+  // 否则换装时把某件装备显式转给新武将、另一武将缺省快照旧装备会造成重复绑定。
+  const hasExplicitLoadoutFields = body.heroes.some(
+    (entry) =>
+      entry.wp10EquipmentIds !== undefined ||
+      entry.wp10AmuletId !== undefined ||
+      entry.wp10ArtifactId !== undefined ||
+      entry.wp10RuneIds !== undefined ||
+      entry.godListSlotId !== undefined,
+  );
+  const resolvedHeroes = body.heroes.map((entry) =>
+    hasExplicitLoadoutFields
+      ? {
+          ...entry,
+          wp10EquipmentIds: entry.wp10EquipmentIds ?? [],
+          wp10AmuletId: entry.wp10AmuletId ?? null,
+          wp10ArtifactId: entry.wp10ArtifactId ?? null,
+          wp10RuneIds: entry.wp10RuneIds ?? [],
+          godListSlotId: entry.godListSlotId ?? null,
+        }
+      : {
+          ...entry,
+          wp10EquipmentIds: ctx.wp10EquipmentByHero.get(entry.heroId) ?? [],
+          wp10AmuletId: ctx.wp10AmuletByHero.get(entry.heroId) ?? null,
+          wp10ArtifactId: ctx.wp10ArtifactByHero.get(entry.heroId) ?? null,
+          wp10RuneIds: ctx.wp10RunesByHero.get(entry.heroId) ?? [],
+          godListSlotId: ctx.godSlotByHero.get(entry.heroId) ?? null,
+        },
+  );
+  const loadout = validateHeroLoadout(resolvedHeroes, ctx);
 
   let idset: number;
   if (existing) {
@@ -729,9 +859,9 @@ export async function activateFormationSet(
   setId: string,
   now: number,
 ): Promise<FormationSetActivateResponse> {
-  await settlePlayerState(repos, tables, playerId, now);
-  const player = await repos.players.findById(playerId);
+  const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  await settlePlayerState(repos, tables, playerId, now);
   const [heroRows, buildingRows, setRow, setHeroes, equipmentRows, amuletRows, techSpiritRow] = await Promise.all([
     repos.heroes.listByPlayer(playerId),
     repos.buildings.listByPlayer(playerId),
@@ -756,7 +886,7 @@ export async function activateFormationSet(
     templateId,
     techLevels,
   );
-  const loadout = validateHeroLoadout(setHeroes.map(heroStateOfRow), ctx);
+  const loadout = validateHeroLoadout(setHeroes.map(loadoutInputOfRow), ctx);
 
   // 1) 写回当前九宫格 + 阵型；保留洛书等级。
   const currentFormationRow = await repos.formations.findByPlayerId(playerId);
@@ -819,76 +949,104 @@ export async function activateFormationSet(
     repos.wp10.runes.listByPlayer(playerId),
     loadGodListPersistedState(repos, playerId),
   ]);
+  const runeSlotById = new Map(wp10RuneRows.map((row) => [row.id, row.slotIndex ?? null]));
+  const explicitWp10EquipmentHeroes = new Set(
+    loadout.filter((entry) => entry.wp10EquipmentIds !== undefined).map((entry) => entry.heroId),
+  );
+  const explicitWp10AmuletHeroes = new Set(
+    loadout.filter((entry) => entry.wp10AmuletId !== undefined).map((entry) => entry.heroId),
+  );
+  const explicitWp10ArtifactHeroes = new Set(
+    loadout.filter((entry) => entry.wp10ArtifactId !== undefined).map((entry) => entry.heroId),
+  );
+  const explicitWp10RuneHeroes = new Set(
+    loadout.filter((entry) => entry.wp10RuneIds !== undefined).map((entry) => entry.heroId),
+  );
+  // 仅当预设显式携带该栏位（含空数组）时才重绑；旧预设缺省字段保留玩家当前穿戴。
+  // 先统一释放显式武将的旧绑定，再统一绑定新快照，避免 A 接手 B 的旧装备后被 B 的清理循环反手解绑。
   for (const row of wp10EquipmentRows) {
-    if (row.equippedHeroId && heroIdsInSet.has(row.equippedHeroId)) {
+    if (row.equippedHeroId && explicitWp10EquipmentHeroes.has(row.equippedHeroId)) {
       await repos.wp10.equipment.update(playerId, row.id, { equippedHeroId: null, updatedAt: now });
+      row.equippedHeroId = null;
     }
   }
   for (const row of wp10AmuletRows) {
-    if (row.equippedHeroId && heroIdsInSet.has(row.equippedHeroId)) {
+    if (row.equippedHeroId && explicitWp10AmuletHeroes.has(row.equippedHeroId)) {
       await repos.wp10.amulets.update(playerId, row.id, { equippedHeroId: null, updatedAt: now });
+      row.equippedHeroId = null;
     }
   }
   for (const row of wp10ArtifactRows) {
-    if (row.equippedHeroId && heroIdsInSet.has(row.equippedHeroId)) {
+    if (row.equippedHeroId && explicitWp10ArtifactHeroes.has(row.equippedHeroId)) {
       await repos.wp10.artifacts.update(playerId, row.id, { equippedHeroId: null, updatedAt: now });
+      row.equippedHeroId = null;
     }
   }
   for (const row of wp10RuneRows) {
-    if (row.equippedHeroId && heroIdsInSet.has(row.equippedHeroId)) {
+    if (row.equippedHeroId && explicitWp10RuneHeroes.has(row.equippedHeroId)) {
       await repos.wp10.runes.update(playerId, row.id, {
         equippedHeroId: null,
         slotIndex: null,
         updatedAt: now,
       });
+      row.equippedHeroId = null;
+      row.slotIndex = null;
     }
   }
-  const runeSlotById = new Map(wp10RuneRows.map((row) => [row.id, row.slotIndex ?? null]));
   for (const entry of loadout) {
-    for (const id of entry.wp10EquipmentIds) {
-      await repos.wp10.equipment.update(playerId, id, { equippedHeroId: entry.heroId, updatedAt: now });
+    if (entry.wp10EquipmentIds !== undefined) {
+      for (const id of entry.wp10EquipmentIds) {
+        await repos.wp10.equipment.update(playerId, id, { equippedHeroId: entry.heroId, updatedAt: now });
+      }
     }
-    if (entry.wp10AmuletId) {
-      await repos.wp10.amulets.update(playerId, entry.wp10AmuletId, {
-        equippedHeroId: entry.heroId,
-        updatedAt: now,
-      });
+    if (entry.wp10AmuletId !== undefined) {
+      if (entry.wp10AmuletId) {
+        await repos.wp10.amulets.update(playerId, entry.wp10AmuletId, {
+          equippedHeroId: entry.heroId,
+          updatedAt: now,
+        });
+      }
     }
-    if (entry.wp10ArtifactId) {
-      await repos.wp10.artifacts.update(playerId, entry.wp10ArtifactId, {
-        equippedHeroId: entry.heroId,
-        updatedAt: now,
-      });
+    if (entry.wp10ArtifactId !== undefined) {
+      if (entry.wp10ArtifactId) {
+        await repos.wp10.artifacts.update(playerId, entry.wp10ArtifactId, {
+          equippedHeroId: entry.heroId,
+          updatedAt: now,
+        });
+      }
     }
-    const usedRuneSlots = new Set<number>();
-    for (let index = 0; index < entry.wp10RuneIds.length; index += 1) {
-      const runeId = entry.wp10RuneIds[index]!;
-      const preferred = runeSlotById.get(runeId);
-      let slotIndex =
-        preferred !== null &&
-        preferred !== undefined &&
-        Number.isInteger(preferred) &&
-        preferred >= 0 &&
-        preferred <= 3 &&
-        !usedRuneSlots.has(preferred)
-          ? preferred
-          : [0, 1, 2, 3].find((candidate) => !usedRuneSlots.has(candidate)) ?? index;
-      slotIndex = Math.max(0, Math.min(3, slotIndex));
-      usedRuneSlots.add(slotIndex);
-      await repos.wp10.runes.update(playerId, runeId, {
-        equippedHeroId: entry.heroId,
-        slotIndex,
-        updatedAt: now,
-      });
+    if (entry.wp10RuneIds !== undefined) {
+      const usedRuneSlots = new Set<number>();
+      for (let index = 0; index < entry.wp10RuneIds.length; index += 1) {
+        const runeId = entry.wp10RuneIds[index]!;
+        const preferred = runeSlotById.get(runeId);
+        let slotIndex =
+          preferred !== null &&
+          preferred !== undefined &&
+          Number.isInteger(preferred) &&
+          preferred >= 0 &&
+          preferred <= 3 &&
+          !usedRuneSlots.has(preferred)
+            ? preferred
+            : [0, 1, 2, 3].find((candidate) => !usedRuneSlots.has(candidate)) ?? index;
+        slotIndex = Math.max(0, Math.min(3, slotIndex));
+        usedRuneSlots.add(slotIndex);
+        await repos.wp10.runes.update(playerId, runeId, {
+          equippedHeroId: entry.heroId,
+          slotIndex,
+          updatedAt: now,
+        });
+      }
     }
   }
 
-  // 4) 同步封神榜神格槽位：本套上阵武将旧槽位全部释放，再按预设绑定指定槽位。
+  // 4) 同步封神榜神格槽位：仅重绑预设显式指定的武将；旧预设缺省字段保留当前神格槽。
   const nextEquippedSlots: Record<string, string> = { ...godState.equippedSlots };
-  for (const [slotId, equippedHeroId] of Object.entries(nextEquippedSlots)) {
-    if (heroIdsInSet.has(equippedHeroId)) delete nextEquippedSlots[slotId];
-  }
   for (const entry of loadout) {
+    if (entry.godListSlotId === undefined) continue;
+    for (const [slotId, equippedHeroId] of Object.entries(nextEquippedSlots)) {
+      if (equippedHeroId === entry.heroId) delete nextEquippedSlots[slotId];
+    }
     if (entry.godListSlotId) nextEquippedSlots[entry.godListSlotId] = entry.heroId;
   }
   if (JSON.stringify(nextEquippedSlots) !== JSON.stringify(godState.equippedSlots)) {

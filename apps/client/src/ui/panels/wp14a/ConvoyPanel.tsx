@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Crown, RefreshCw, ShieldCheck, Swords, Truck } from 'lucide-react';
 import type {
   BattleReport,
+  Reward,
   Wp14aConvoyRankResponse,
   Wp14aConvoyViewResponse,
 } from '@js/shared';
@@ -31,7 +32,13 @@ export function ConvoyPanel() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [battleResult, setBattleResult] = useState<{ report: BattleReport; won: boolean; text: string } | null>(null);
+  const [battleResult, setBattleResult] = useState<{
+    report: BattleReport;
+    won: boolean;
+    text: string;
+    opponentName: string;
+    rewards: Reward[];
+  } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -125,6 +132,8 @@ export function ConvoyPanel() {
       setBattleResult({
         report: res.battleReport,
         won: res.won,
+        opponentName: name,
+        rewards: res.rewards,
         text: res.won
           ? `劫镖 ${name} 成功：夺得 ${formatNumber(res.lootCopper)} 铜钱，击毁货物 ${formatNumber(res.burnedCopper)}`
           : `劫镖 ${name} 失败：对方镖师击退了你`,
@@ -370,9 +379,12 @@ export function ConvoyPanel() {
                           onClick={() =>
                             openReportReplay(battleResult.report, {
                               won: battleResult.won,
+                              source: 'convoy',
                               title: '劫镖战报',
-                              opponentName: '镖局护卫',
+                              opponentName: battleResult.opponentName,
                               chapterName: '镖局 · 完整押运',
+                              chapter: null,
+                              rewards: battleResult.rewards,
                             })
                           }
                           className="min-h-[40px] px-3 text-[12px]"

@@ -112,6 +112,8 @@ export const BattleUnitSnapshotSchema = z.object({
   /** 4×4 阵法棋盘行列（0..3）：由阵型模板 locations[slot] 解析；旧 3×3 槽位省略时按 slot/3 投影。 */
   gridRow: z.number().int().min(0).max(3).optional(),
   gridCol: z.number().int().min(0).max(3).optional(),
+  /** 攻击距离类型（近战/远程），用于 spec_modify_dam_vs_type 的 melee / range 规则判定。 */
+  attackKind: z.enum(['MELEE', 'RANGED']).optional(),
   templateId: z.string().min(1).optional(),
   name: z.string().min(1).optional(),
   maxHp: z.number().int().positive(),
@@ -506,6 +508,7 @@ export interface BattleUnitState {
   slot: number;
   gridRow?: number;
   gridCol?: number;
+  attackKind?: 'MELEE' | 'RANGED';
   templateId?: string;
   name: string;
   maxHp: number;

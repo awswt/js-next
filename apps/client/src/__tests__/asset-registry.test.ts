@@ -13,6 +13,7 @@ import {
   createEmptyManifest,
   disposeObject3D,
   markSharedAsset,
+  markSharedMaterial,
 } from '../assets/asset-registry';
 import {
   createBuildingModel,
@@ -139,6 +140,26 @@ describe('双轨资产注册表', () => {
     expect(sharedTexSpy).not.toHaveBeenCalled();
     expect(sharedMatSpy).not.toHaveBeenCalled();
     expect(instanceShaderSpy).toHaveBeenCalledOnce();
+    expect(clonedMatSpy).toHaveBeenCalledOnce();
+  });
+
+  it('markSharedMaterial 保护模块级共享材质及其贴图，克隆材质与实例几何体仍正常释放', () => {
+    const sharedGeo = new BufferGeometry();
+    const sharedTex = new Texture();
+    const sharedMat = new MeshStandardMaterial({ map: sharedTex });
+    markSharedMaterial(sharedMat);
+    const clonedMat = sharedMat.clone();
+    const root = new Mesh(sharedGeo, [sharedMat, clonedMat]);
+
+    const geoSpy = vi.spyOn(sharedGeo, 'dispose');
+    const texSpy = vi.spyOn(sharedTex, 'dispose');
+    const sharedMatSpy = vi.spyOn(sharedMat, 'dispose');
+    const clonedMatSpy = vi.spyOn(clonedMat, 'dispose');
+
+    disposeObject3D(root);
+    expect(geoSpy).toHaveBeenCalledOnce();
+    expect(texSpy).not.toHaveBeenCalled();
+    expect(sharedMatSpy).not.toHaveBeenCalled();
     expect(clonedMatSpy).toHaveBeenCalledOnce();
   });
 });

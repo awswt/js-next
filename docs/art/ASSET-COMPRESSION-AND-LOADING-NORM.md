@@ -28,6 +28,20 @@
 
 > 780 条完整原始目录（`batch-vfx-catalog.generated.json`，780 条）保持只读，不在本波次改写；`original_motion_fx_baked` 与 `unified_upgrade_runs` 原始产物仍在仓库外 `raw_assets/`、`art/` 下，不入 Git。
 
+### 2.1 Wave R2 战场 / 灵兽 GLB 分档（2026-12-26）
+
+| 目录 | 规模 | 压缩口径 | 预算 / 门禁 |
+| --- | --- | --- | --- |
+| `public/assets/models/spirit_beasts/*.glb`（10 只灵兽） | 10 GLB，2.90 MiB | `optimize` WebP 512 | 核心内置 |
+| `public/assets/models/spirit_beasts/ui/*.glb`（1..5 阶 UI 真龙） | 5 GLB，0.34 MiB | `optimize` WebP 512 | 核心内置，无孤儿模型 |
+| `public/assets/models/battle_scenes/battle/*.glb`（通用战场） | 23 GLB，5.67 MiB | `optimize` WebP 256 | 核心内置 |
+| `public/assets/models/battle_scenes/campaign/*.glb`（核心章节） | 12 GLB，4.59 MiB | `optimize` WebP 256 | 核心内置 |
+| **核心内置 GLB 合计** | **50 GLB，14,150,036 B（13.49 MiB）；另 manifest 12,764 B** | 禁用 Draco/Meshopt | 单文件 ≤1 MiB（实测最大 734,912 B），核心 GLB 总计 ≤15 MiB；`wave-r2-battle-assets.test.ts` 锁死 |
+| 仓库外 `art/asset_cdn/models/battle_scenes/campaign/*.glb` | 51 GLB，32,826,884 B（31.31 MiB） | `optimize` WebP 256 | **仅进 `manifest.cdnCampaigns`，不得落 `public/assets`**；设置 `VITE_BATTLE_SCENE_CDN_BASE` 后按章节加载，未配置时回退通用战场 |
+
+- 同步脚本：`node scripts/art/sync-wave-r2-battle-assets.mjs [upgradeRunsDir] [cdnOutDir]`；核心档与 CDN 档严格互斥，未入册 GLB 自动清理。
+- `BattleSceneBackdrop` 仅在战斗回放中动态 import 单套场景；`assets/asset-registry.ts` 通过 `markSharedAsset` / `markSharedMaterial` 保护缓存 GLB 与主城共享 PBR 材质，避免退出战斗误释放。
+
 ## 3. 数据驱动索引（禁止手写技能名映射）
 
 - `apps/client/scripts/build-skill-media-index.mjs` 读取 `data/tables/seed/skills.json`（3307 行）、`battle-parity.json`（`skill_animations` 540 行 / `skill_sounds` 291 行）、`batch-vfx-catalog.generated.json` 与磁盘上已内置 VFX 资产，生成：
@@ -63,6 +77,6 @@ pnpm --filter @js/client android:apk              # Debug APK（约 240.9 MB）
 
 ## 6. 后续武将/场景 3D 资产（含最多 3 试点武将）
 
-- 沿用同一 `optimize` 参数与「先测体积、后入 LFS」流程；单套 GLB 目标 ≤ 1 MB（当前 `skill_fx` 84 套压缩后中位 46.7 KB、最大 `zhao_longbo` 174.0 KB；原始未压缩最大 `jinguangzhen_cast` 1.60 MB）。
+- 沿用同一 `optimize` 参数与「先测体积、后入 LFS」流程；单套 GLB 目标 ≤ 1 MB（当前 `skill_fx` 84 套压缩后中位 46.7 KB、最大 `zhao_longbo` 174.0 KB；原始未压缩最大 `jinguangzhen_cast` 1.60 MB；Wave R2 核心战场最大 `chapter_chibi.glb` 717.7 KB）。
 - 新增任何包体资产须同步更新 `wave-a2-vfx-sfx.test.ts` 或对应专项测试的预算断言；未过门禁不得合入。
 - 违反红线（裸 GLB 入库 / 启用 Draco/Meshopt / 手写中文技能名映射）由 `game-reviewer` 或独立审计直接打回。

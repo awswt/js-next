@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import {
   computeHeroStats,
   computeCombatPower,
+  normalizeFormationTemplateId,
   simulateBattle,
   type ArenaChallengeResponse,
   type ArenaClaimResponse,
@@ -30,12 +31,13 @@ import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
-import { parseTechSpiritRow, summarizeBuildingEffects } from '../domain/player-modifiers.js';
+import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { createBattleUnitSnapshot, toBattleSkill } from '../domain/battle-units.js';
 import { appError, parseStoredJson } from '../lib/errors.js';
 import { applyRewards } from './rewards.js';
 import { settle } from './phase5.js';
 import { lockPlayersInOrder } from './player-locks.js';
+import { formationDeployCap } from './formations.js';
 
 export const ARENA_STAGE_ID = 'arena';
 
@@ -141,11 +143,18 @@ export async function loadOpponentUnits(
   const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(opponentId));
   let formationRowOverride: PlayerFormationRow | null | undefined;
   if (options.formation !== undefined && options.formation !== null) {
-    const slots: (string | null)[] = Array.from({ length: 9 }, () => null);
+    const currentFormation = await repos.formations.findByPlayerId(opponentId);
+    const slots: (string | null)[] = Array.from({ length: 8 }, () => null);
     for (const item of options.formation) {
-      if (item.slot >= 0 && item.slot <= 8) slots[item.slot] = item.heroId;
+      if (item.slot >= 0 && item.slot <= 7) slots[item.slot] = item.heroId;
     }
-    formationRowOverride = { ...syntheticFormationRow(opponentId, slots, 0), updatedAt: 0 };
+    formationRowOverride = {
+      ...syntheticFormationRow(opponentId, slots, 0, {
+        formationTemplateId: normalizeFormationTemplateId(currentFormation?.formationTemplateId),
+        luoshuLevel: currentFormation?.luoshuLevel ?? 0,
+      }),
+      updatedAt: 0,
+    };
   }
   const ctx = await loadPlayerBattleContext(repos, tables, opponentId, techSpirit, {
     fairyId: opponent.fairyId ?? null,
@@ -229,10 +238,25 @@ function utcDate(nowMs: number): string {
 
 /* ------------------------------ 防守阵容 ---------------------------------- */
 
-export async function buildOwnRosterSummary(repos: Repositories, tables: LoadedTables, player: PlayerRow, buildingRows: Awaited<ReturnType<Repositories['buildings']['listByPlayer']>>, heroRows: readonly PlayerHeroRow[], formation: readonly FormationSlot[]) {
-  const slots: (string | null)[] = Array.from({ length: 9 }, () => null);
+export async function buildOwnRosterSummary(
+  repos: Repositories,
+  tables: LoadedTables,
+  player: PlayerRow,
+  buildingRows: Awaited<ReturnType<Repositories['buildings']['listByPlayer']>>,
+  heroRows: readonly PlayerHeroRow[],
+  formation: readonly FormationSlot[],
+  formationTemplateId?: string | null,
+  luoshuLevel = 0,
+) {
+  const slots: (string | null)[] = Array.from({ length: 8 }, () => null);
   for (const item of formation) slots[item.slot] = item.heroId;
-  const formationRow = { ...syntheticFormationRow(player.id, slots, 0), updatedAt: 0 };
+  const formationRow = {
+    ...syntheticFormationRow(player.id, slots, 0, {
+      formationTemplateId: normalizeFormationTemplateId(formationTemplateId),
+      luoshuLevel,
+    }),
+    updatedAt: 0,
+  };
   const [techSpiritRow, p7BonusesByHeroId, mainHeroTalentBonuses, wp8ModifierSummary, wp9Modifiers] = await Promise.all([
     repos.techSpirit.findByPlayerId(player.id),
     loadP7HeroBonusesMap(repos, tables.dir, player.id),
@@ -256,17 +280,23 @@ export async function buildOwnRosterSummary(repos: Repositories, tables: LoadedT
 }
 
 export async function saveArenaDefense(repos: Repositories, tables: LoadedTables, playerId: string, formation: readonly FormationSlot[], now: number): Promise<ArenaDefenseResponse> {
-  await settle(repos, tables, playerId, now);
-  const player = await repos.players.findById(playerId);
+  const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
-  const buildings = await repos.buildings.listByPlayer(playerId);
-  const effects = summarizeBuildingEffects(tables, buildings);
-  const heroRows = await repos.heroes.listByPlayer(playerId);
+  await settle(repos, tables, playerId, now);
+  const [buildings, heroRows, techSpiritRow, formationRow] = await Promise.all([
+    repos.buildings.listByPlayer(playerId),
+    repos.heroes.listByPlayer(playerId),
+    repos.techSpirit.findByPlayerId(playerId),
+    repos.formations.findByPlayerId(playerId),
+  ]);
+  const techLevels = parseTechSpiritRow(techSpiritRow).techLevels;
+  const templateId = normalizeFormationTemplateId(formationRow?.formationTemplateId);
+  const deployCap = formationDeployCap(tables, buildings, templateId, techLevels);
   const heroIds = new Set(heroRows.map((row) => row.id));
   const seenSlots = new Set<number>();
   const seenHeroes = new Set<string>();
   for (const slot of formation) {
-    if (!Number.isInteger(slot.slot) || slot.slot < 0 || slot.slot > 8) throw appError('FORMATION_INVALID', `阵位索引无效: ${slot.slot}`);
+    if (!Number.isInteger(slot.slot) || slot.slot < 0 || slot.slot > 7) throw appError('FORMATION_INVALID', `阵位索引无效: ${slot.slot}`);
     if (seenSlots.has(slot.slot)) throw appError('FORMATION_INVALID', `阵位重复: ${slot.slot}`);
     if (!heroIds.has(slot.heroId)) throw appError('HERO_NOT_OWNED', '防守阵容包含未拥有的武将', { heroId: slot.heroId });
     if (seenHeroes.has(slot.heroId)) throw appError('FORMATION_INVALID', '同一武将不能重复上阵');
@@ -274,9 +304,18 @@ export async function saveArenaDefense(repos: Repositories, tables: LoadedTables
     seenHeroes.add(slot.heroId);
   }
   if (formation.length === 0) throw appError('FORMATION_INVALID', '防守阵容至少需要 1 名武将');
-  if (formation.length > effects.deploySlots) throw appError('FORMATION_INVALID', `上阵人数超过当前上限 ${effects.deploySlots}`, { deploySlots: effects.deploySlots, count: formation.length });
+  if (formation.length > deployCap) throw appError('FORMATION_INVALID', `上阵人数超过当前上限 ${deployCap}`, { deploySlots: deployCap, count: formation.length });
   const normalized = [...formation].sort((a, b) => a.slot - b.slot).map((item) => ({ slot: item.slot, heroId: item.heroId }));
-  const roster = await buildOwnRosterSummary(repos, tables, player, buildings, heroRows, normalized);
+  const roster = await buildOwnRosterSummary(
+    repos,
+    tables,
+    player,
+    buildings,
+    heroRows,
+    normalized,
+    templateId,
+    formationRow?.luoshuLevel ?? 0,
+  );
   if (roster.formation.length === 0) throw appError('FORMATION_INVALID', '防守阵容没有有效上阵武将');
   await ensurePlayerEntry(repos, tables, player, now);
   await repos.p5.arena.updateEntry(playerId, { defenseFormationJson: JSON.stringify(normalized), combatPower: roster.combatPower, updatedAt: now });

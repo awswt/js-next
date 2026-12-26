@@ -32,6 +32,7 @@ import type { TurnActionFrame } from '@js/shared';
 import { getHeroCatalogEntry, type HeroQualityKey } from '../../assets/hero-visuals';
 import { drawFloatingCalloutCanvas } from './battle-textures';
 import { ARENA_DECK_Y } from './battle-timeline';
+import { spiritMountWorldPosition } from './spirit-beast-assets';
 import type { PlaybackClockState } from './BattleUnitNode';
 import { createVfxTextureAtlas } from './vfx/ProceduralVfxTextures';
 import { OriginalParticlePulsePlayer } from './vfx/OriginalParticlePulsePlayer';
@@ -1320,6 +1321,8 @@ export function BattleVfxLayer({
     const triggerSpiritAction = (spiritAction: NonNullable<PlaybackClockState['activeSpiritAction']>, token: number) => {
       const isPlayerSide = spiritAction.side === 'PLAYER';
       const profile = getHeroVfxProfile('hero_main', spiritAction.skillName);
+      const [mountX, , mountZ] = spiritMountWorldPosition(spiritAction.side);
+      traumaRef.current = Math.max(traumaRef.current, 0.24);
       const targetCoords: Array<readonly [number, number, number]> = [];
       for (const tid of spiritAction.targetIds) {
         const p = clock.unitPositions[tid];
@@ -1353,9 +1356,9 @@ export function BattleVfxLayer({
       });
       kit.pulsePlayer.spawn({
         kind: 'rageSpark',
-        x: isPlayerSide ? -6.6 : 6.6,
+        x: mountX,
         y: ARENA_DECK_Y + 2.2,
-        z: 0,
+        z: mountZ,
         outerHex: profile.outerHex,
         hotHex: '#fde68a',
         startScale: 0.7,
@@ -1364,6 +1367,21 @@ export function BattleVfxLayer({
         hdrBoost: 1.8,
         isGround: false,
       });
+      for (const targetPos of targetCoords) {
+        kit.pulsePlayer.spawn({
+          kind: 'baguaRune',
+          x: targetPos[0],
+          y: ARENA_DECK_Y + 0.06,
+          z: targetPos[2],
+          outerHex: profile.outerHex,
+          hotHex: accentHex,
+          startScale: 0.45,
+          endScale: 1.1,
+          duration: 0.5,
+          hdrBoost: 1.6,
+          isGround: true,
+        });
+      }
       spawnShards(centerX, ARENA_DECK_Y + 1.1, centerZ, 20, 0.1, accentHex, token * 131 + 7);
       const offsets = new Map<string, number>();
       const stackY = (uid: string) => {
@@ -1391,6 +1409,35 @@ export function BattleVfxLayer({
         } else if (ev.kind === 'DOT') {
           const pos = clock.unitPositions[ev.targetId];
           if (pos) spawnCallout(pos[0], stackY(ev.targetId), pos[2], `灼蚀 -${ev.amount}`, '#d8b4fe', '#3b0764', false, 0.12);
+        } else if (ev.kind === 'BUFF_APPLIED') {
+          const pos = clock.unitPositions[ev.targetId];
+          if (pos) {
+            const debuff = /DOWN|POISON|BURN|STUN|SILENCE/.test(ev.buffType);
+            spawnCallout(
+              pos[0],
+              stackY(ev.targetId),
+              pos[2],
+              debuff ? '减益' : '增益',
+              debuff ? '#fca5a5' : '#86efac',
+              debuff ? '#450a0a' : '#052e16',
+              false,
+              0.16,
+            );
+          }
+        } else if (ev.kind === 'RAGE_CHANGED') {
+          const pos = clock.unitPositions[ev.targetId];
+          if (pos) {
+            spawnCallout(
+              pos[0],
+              stackY(ev.targetId),
+              pos[2],
+              `怒气 ${ev.amount > 0 ? '+' : ''}${ev.amount}`,
+              '#fde047',
+              '#422006',
+              false,
+              0.16,
+            );
+          }
         }
       }
     };

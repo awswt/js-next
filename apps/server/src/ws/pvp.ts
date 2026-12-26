@@ -8,6 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import {
   PVP_DRAFT_SECONDS,
+  normalizeFormationTemplateId,
   simulateBattle,
   type PvpDraft,
   type PvpMatchResult,
@@ -26,6 +27,7 @@ import { assertGameplayUnlocked } from '../lib/gameplay-unlock.js';
 import { settle } from '../services/phase5.js';
 import { applyRewards } from '../services/rewards.js';
 import { loadPlayerBattleContext } from '../services/battle-context.js';
+import { formationDeployCap } from '../services/formations.js';
 import { toEnemySide } from '../services/arena.js';
 import { lockPlayersInOrder } from '../services/player-locks.js';
 
@@ -180,14 +182,18 @@ export function createPvpManager(ctx: AppContext, deliver: Deliver): PvpManager 
       heroIds.add(item.heroId);
     }
     const repos = createRepositories(ctx.db.db);
-    const [buildings, ownedRows] = await Promise.all([
+    const [buildings, ownedRows, techRow, formationRow] = await Promise.all([
       repos.buildings.listByPlayer(playerId),
       repos.heroes.listByPlayer(playerId),
+      repos.techSpirit.findByPlayerId(playerId),
+      repos.formations.findByPlayerId(playerId),
     ]);
-    const effects = summarizeBuildingEffects(ctx.tables, buildings);
-    if (formation.length > effects.deploySlots) {
-      throw appError('FORMATION_INVALID', `上阵人数超过当前上限 ${effects.deploySlots}`, {
-        deploySlots: effects.deploySlots,
+    const techLevels = parseTechSpiritRow(techRow).techLevels;
+    const templateId = normalizeFormationTemplateId(formationRow?.formationTemplateId);
+    const deployCap = formationDeployCap(ctx.tables, buildings, templateId, techLevels);
+    if (formation.length > deployCap) {
+      throw appError('FORMATION_INVALID', `上阵人数超过当前上限 ${deployCap}`, {
+        deploySlots: deployCap,
         count: formation.length,
       });
     }
@@ -256,16 +262,30 @@ export function createPvpManager(ctx: AppContext, deliver: Deliver): PvpManager 
     const timestamp = now();
 
     const repos = createRepositories(ctx.db.db);
-    const [playerA, playerB, techRowA, techRowB] = await Promise.all([
+    const [playerA, playerB, techRowA, techRowB, currentFormationA, currentFormationB] = await Promise.all([
       repos.players.findById(a.playerId),
       repos.players.findById(b.playerId),
       repos.techSpirit.findByPlayerId(a.playerId),
       repos.techSpirit.findByPlayerId(b.playerId),
+      repos.formations.findByPlayerId(a.playerId),
+      repos.formations.findByPlayerId(b.playerId),
     ]);
     const techA = parseTechSpiritRow(techRowA);
     const techB = parseTechSpiritRow(techRowB);
-    const formationRowA = { ...syntheticFormationRow(a.playerId, slotsOf(draftA), timestamp), updatedAt: timestamp };
-    const formationRowB = { ...syntheticFormationRow(b.playerId, slotsOf(draftB), timestamp), updatedAt: timestamp };
+    const formationRowA = {
+      ...syntheticFormationRow(a.playerId, slotsOf(draftA), timestamp, {
+        formationTemplateId: normalizeFormationTemplateId(currentFormationA?.formationTemplateId),
+        luoshuLevel: currentFormationA?.luoshuLevel ?? 0,
+      }),
+      updatedAt: timestamp,
+    };
+    const formationRowB = {
+      ...syntheticFormationRow(b.playerId, slotsOf(draftB), timestamp, {
+        formationTemplateId: normalizeFormationTemplateId(currentFormationB?.formationTemplateId),
+        luoshuLevel: currentFormationB?.luoshuLevel ?? 0,
+      }),
+      updatedAt: timestamp,
+    };
     const ctxA = await loadPlayerBattleContext(repos, ctx.tables, a.playerId, techA, {
       formationRowOverride: formationRowA,
       fairyId: playerA?.fairyId ?? null,

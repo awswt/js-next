@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Compass, MapPin, Shield, Swords } from 'lucide-react';
 import type {
   BattleReport,
+  Reward,
   Wp14aBattleReportSummary,
   Wp14aWorldCityView,
   Wp14aWorldMapResponse,
@@ -58,6 +59,7 @@ export function WorldMapPanel() {
     won: boolean;
     text: string;
     opponentName: string;
+    rewards: Reward[];
   } | null>(null);
 
   const load = useCallback(async () => {
@@ -114,6 +116,7 @@ export function WorldMapPanel() {
           won: res.won,
           text: res.won ? `已占领${city.name}` : `${city.name}占领失败：守军击退了你`,
           opponentName: `${city.name}守军`,
+          rewards: res.rewards,
         });
       }
       pushToast({
@@ -134,6 +137,7 @@ export function WorldMapPanel() {
           won: res.won,
           text: res.won ? `${city.name}掠夺成功` : `${city.name}掠夺失败：守军击退了你`,
           opponentName: city.ownerName ?? `${city.name}守军`,
+          rewards: res.rewards,
         });
       }
       pushToast({
@@ -154,6 +158,7 @@ export function WorldMapPanel() {
           won: res.won,
           text: res.won ? `已占领${node.name}` : `${node.name}占领失败：守军击退了你`,
           opponentName: `${node.name}守军`,
+          rewards: res.rewards,
         });
       }
       pushToast({
@@ -248,9 +253,12 @@ export function WorldMapPanel() {
                       onClick={() =>
                         openReportReplay(battleResult.report, {
                           won: battleResult.won,
+                          source: 'world',
                           title: battleResult.text,
                           opponentName: battleResult.opponentName,
                           chapterName: '世界地图',
+                          chapter: null,
+                          rewards: battleResult.rewards,
                         })
                       }
                       className="min-h-[40px] px-3 text-[12px]"

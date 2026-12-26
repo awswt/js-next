@@ -10,6 +10,7 @@ import {
 } from '@js/shared';
 import { buildApp } from '../app.js';
 import { createRepositories } from '../db/repositories.js';
+import { buildOwnRosterSummary } from '../services/arena.js';
 
 const TEST_JWT_SECRET = 'wave-r2-formations-test-secret-0123456789';
 
@@ -87,6 +88,7 @@ describe('Wave R2 Ch.05：阵容预设同步 WP10 装备/护符/法宝/宝石/�
       );
       expect(after.formations.find((item) => item.id === '1')?.techLevel).toBe(5);
       expect(after.deploySlots).toBe(Math.min(8, baseDeploy + 1));
+      expect(after.baseDeploySlots).toBe(baseDeploy);
     } finally {
       await app.close();
     }
@@ -358,6 +360,398 @@ describe('Wave R2 Ch.05：阵容预设同步 WP10 装备/护符/法宝/宝石/�
       // 失败的保存不会写入预设列表
       const listed = await call(app, 'GET', '/api/v1/formation/sets', token);
       expect(FormationSetsResponseSchema.parse(listed.body).sets).toHaveLength(0);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('旧前端缺省字段保存时快照当前穿戴，旧存档预设激活保留 WP10 与神格', async () => {
+    const app = await createTestApp();
+    try {
+      const token = (await guest(app)).token;
+      const state = PlayerStateResponseSchema.parse((await call(app, 'GET', '/api/v1/player/state', token)).body);
+      const playerId = state.player.id;
+      await setLevel(app, playerId, 8);
+      const mainHero = state.heroes.find((hero) => hero.isMainHero)!;
+      const otherHero = state.heroes.find((hero) => !hero.isMainHero)!;
+      const now = Date.UTC(2026, 11, 26, 8, 0, 0);
+
+      await app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        const equipmentBase = {
+          playerId,
+          kind: 'EQUIPMENT',
+          templateId: 'eq_tpl',
+          name: '旧存档装备',
+          equipmentType: 1,
+          quality: 2,
+          setId: 0,
+          rank: 2,
+          forgeLevel: 0,
+          forgeExp: 0,
+          enhanceLevel: 0,
+          locked: false,
+          createdAt: now,
+          updatedAt: now,
+        };
+        await repos.wp10.equipment.insert({ ...equipmentBase, id: 'eq_main', slot: 'weapon', equippedHeroId: mainHero.id });
+        await repos.wp10.equipment.insert({ ...equipmentBase, id: 'eq_other', slot: 'weapon', equippedHeroId: otherHero.id });
+        const insertAmulet = (id: string, heroId: string) =>
+          repos.wp10.amulets.insert({
+            id,
+            playerId,
+            templateId: 1,
+            name: id,
+            quality: 2,
+            rank: 1,
+            socketOpens: 2,
+            forgeCount: 0,
+            activeGemSuitId: null,
+            equippedHeroId: heroId,
+            createdAt: now,
+            updatedAt: now,
+          });
+        await insertAmulet('amu_main', mainHero.id);
+        await insertAmulet('amu_other', otherHero.id);
+        await repos.wp10.gems.insert({
+          id: 'gem_main',
+          playerId,
+          templateId: 1,
+          name: '旧存档宝石',
+          quality: 2,
+          level: 2,
+          exp: 0,
+          equippedAmuletId: 'amu_main',
+          socketIndex: 0,
+          createdAt: now,
+          updatedAt: now,
+        });
+        const insertArtifact = (id: string, heroId: string) =>
+          repos.wp10.artifacts.insert({
+            id,
+            playerId,
+            templateId: 1,
+            name: id,
+            quality: 2,
+            level: 1,
+            exp: 0,
+            forgeLevel: 0,
+            equippedHeroId: heroId,
+            inheritCount: 0,
+            zhihengCount: 0,
+            createdAt: now,
+            updatedAt: now,
+          });
+        await insertArtifact('art_main', mainHero.id);
+        await insertArtifact('art_other', otherHero.id);
+        const insertRune = (id: string, heroId: string) =>
+          repos.wp10.runes.insert({
+            id,
+            playerId,
+            templateId: 1,
+            runeType: 1,
+            rank: 1,
+            level: 1,
+            equippedHeroId: heroId,
+            slotIndex: 0,
+            createdAt: now,
+            updatedAt: now,
+          });
+        await insertRune('rune_main', mainHero.id);
+        await insertRune('rune_other', otherHero.id);
+        await repos.wp14a.godList.upsert({
+          playerId,
+          slotLevelsJson: JSON.stringify({ '103': 1, '110': 1 }),
+          slotEquipsJson: JSON.stringify({ '103': mainHero.id, '110': otherHero.id }),
+          updatedAt: now,
+        });
+      });
+
+      const saved = await call(app, 'PUT', '/api/v1/formation/sets', token, {
+        name: '旧前端无装备字段预设',
+        formationTemplateId: '1',
+        heroes: [
+          { slot: 0, heroId: mainHero.id },
+          { slot: 1, heroId: otherHero.id },
+        ],
+      });
+      expect(saved.status).toBe(200);
+      const savedSet = FormationSetSaveResponseSchema.parse(saved.body).set;
+      expect(savedSet.heroes.find((hero) => hero.heroId === mainHero.id)).toMatchObject({
+        wp10EquipmentIds: ['eq_main'],
+        wp10AmuletId: 'amu_main',
+        wp10ArtifactId: 'art_main',
+        wp10RuneIds: ['rune_main'],
+        godListSlotId: '103',
+      });
+      expect(savedSet.heroes.find((hero) => hero.heroId === otherHero.id)).toMatchObject({
+        wp10EquipmentIds: ['eq_other'],
+        wp10AmuletId: 'amu_other',
+        wp10ArtifactId: 'art_other',
+        wp10RuneIds: ['rune_other'],
+        godListSlotId: '110',
+      });
+
+      const legacyId = 'legacy-set-no-wp10';
+      await app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        await repos.formationSets.create({
+          id: legacyId,
+          playerId,
+          idset: 42,
+          name: '旧存档预设',
+          formationTemplateId: '1',
+          maincharArmyId: null,
+          maincharSkillId: null,
+          isActive: false,
+          createdAt: now,
+          updatedAt: now,
+        });
+        await repos.formationSets.replaceHeroes(playerId, legacyId, [
+          {
+            playerId,
+            setId: legacyId,
+            heroId: mainHero.id,
+            slot: 0,
+            weaponEquipmentId: null,
+            armorEquipmentId: null,
+            amuletInstanceId: null,
+            artifactId: null,
+            godListSlotId: null,
+            wp10EquipmentIdsJson: null,
+            wp10AmuletId: null,
+            wp10ArtifactId: null,
+            wp10RuneIdsJson: null,
+            createdAt: now,
+          },
+          {
+            playerId,
+            setId: legacyId,
+            heroId: otherHero.id,
+            slot: 1,
+            weaponEquipmentId: null,
+            armorEquipmentId: null,
+            amuletInstanceId: null,
+            artifactId: null,
+            godListSlotId: null,
+            wp10EquipmentIdsJson: null,
+            wp10AmuletId: null,
+            wp10ArtifactId: null,
+            wp10RuneIdsJson: null,
+            createdAt: now,
+          },
+        ]);
+      });
+
+      const activated = await call(app, 'POST', `/api/v1/formation/sets/${legacyId}/activate`, token, {});
+      expect(activated.status).toBe(200);
+      const after = await app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        const [equipment, amulets, artifacts, runes, gems, godRow] = await Promise.all([
+          repos.wp10.equipment.listByPlayer(playerId),
+          repos.wp10.amulets.listByPlayer(playerId),
+          repos.wp10.artifacts.listByPlayer(playerId),
+          repos.wp10.runes.listByPlayer(playerId),
+          repos.wp10.gems.listByPlayer(playerId),
+          repos.wp14a.godList.findByPlayerId(playerId),
+        ]);
+        return {
+          equipment: new Map(equipment.map((row) => [row.id, row.equippedHeroId])),
+          amulets: new Map(amulets.map((row) => [row.id, row.equippedHeroId])),
+          artifacts: new Map(artifacts.map((row) => [row.id, row.equippedHeroId])),
+          runes: new Map(runes.map((row) => [row.id, { heroId: row.equippedHeroId, slotIndex: row.slotIndex }])),
+          gems: new Map(gems.map((row) => [row.id, { amuletId: row.equippedAmuletId, socketIndex: row.socketIndex }])),
+          godEquips: JSON.parse(godRow?.slotEquipsJson ?? '{}') as Record<string, string>,
+        };
+      });
+      expect(after.equipment.get('eq_main')).toBe(mainHero.id);
+      expect(after.equipment.get('eq_other')).toBe(otherHero.id);
+      expect(after.amulets.get('amu_main')).toBe(mainHero.id);
+      expect(after.amulets.get('amu_other')).toBe(otherHero.id);
+      expect(after.artifacts.get('art_main')).toBe(mainHero.id);
+      expect(after.artifacts.get('art_other')).toBe(otherHero.id);
+      expect(after.runes.get('rune_main')).toEqual({ heroId: mainHero.id, slotIndex: 0 });
+      expect(after.runes.get('rune_other')).toEqual({ heroId: otherHero.id, slotIndex: 0 });
+      expect(after.gems.get('gem_main')).toEqual({ amuletId: 'amu_main', socketIndex: 0 });
+      expect(after.godEquips).toEqual({ '103': mainHero.id, '110': otherHero.id });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('godListSlotId 前导零归一化并参与去重，槽位 9 被 Schema 拒绝', async () => {
+    const app = await createTestApp();
+    try {
+      const token = (await guest(app)).token;
+      const state = PlayerStateResponseSchema.parse((await call(app, 'GET', '/api/v1/player/state', token)).body);
+      const mainHero = state.heroes.find((hero) => hero.isMainHero)!;
+      const otherHero = state.heroes.find((hero) => !hero.isMainHero)!;
+
+      const normalized = await call(app, 'PUT', '/api/v1/formation/sets', token, {
+        name: '前导零归一化',
+        formationTemplateId: '1',
+        heroes: [
+          { slot: 0, heroId: mainHero.id, godListSlotId: '0103' },
+          { slot: 1, heroId: otherHero.id, godListSlotId: '110' },
+        ],
+      });
+      expect(normalized.status).toBe(200);
+      const saved = FormationSetSaveResponseSchema.parse(normalized.body).set;
+      expect(saved.heroes.find((hero) => hero.heroId === mainHero.id)?.godListSlotId).toBe('103');
+
+      const duplicate = await call(app, 'PUT', '/api/v1/formation/sets', token, {
+        name: '前导零重复神格',
+        formationTemplateId: '1',
+        heroes: [
+          { slot: 0, heroId: mainHero.id, godListSlotId: '103' },
+          { slot: 1, heroId: otherHero.id, godListSlotId: '0103' },
+        ],
+      });
+      expect(duplicate.status).toBe(400);
+      expect(duplicate.body.details).toMatchObject({ reason: 'duplicate_god_slot' });
+
+      const slot8 = await call(app, 'PUT', '/api/v1/formation/sets', token, {
+        name: '越界九宫格槽',
+        formationTemplateId: '1',
+        heroes: [
+          { slot: 8, heroId: mainHero.id },
+          { slot: 1, heroId: otherHero.id },
+        ],
+      });
+      expect(slot8.status).toBe(400);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('显式空单值预设激活可卸下 WP10 护符/法宝与封神榜神格', async () => {
+    const app = await createTestApp();
+    try {
+      const token = (await guest(app)).token;
+      const state = PlayerStateResponseSchema.parse(
+        (await call(app, 'GET', '/api/v1/player/state', token)).body,
+      );
+      const playerId = state.player.id;
+      await setLevel(app, playerId, 8);
+      const mainHero = state.heroes.find((hero) => hero.isMainHero)!;
+      const now = Date.UTC(2026, 11, 26, 8, 0, 0);
+
+      await app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        await repos.wp10.amulets.insert({
+          id: 'amu_equipped',
+          playerId,
+          templateId: 1,
+          name: '待卸下护符',
+          quality: 2,
+          rank: 1,
+          socketOpens: 2,
+          forgeCount: 0,
+          activeGemSuitId: null,
+          equippedHeroId: mainHero.id,
+          createdAt: now,
+          updatedAt: now,
+        });
+        await repos.wp10.artifacts.insert({
+          id: 'art_equipped',
+          playerId,
+          templateId: 1,
+          name: '待卸下法宝',
+          quality: 2,
+          level: 1,
+          exp: 0,
+          forgeLevel: 0,
+          equippedHeroId: mainHero.id,
+          inheritCount: 0,
+          zhihengCount: 0,
+          createdAt: now,
+          updatedAt: now,
+        });
+        await repos.wp14a.godList.upsert({
+          playerId,
+          slotLevelsJson: JSON.stringify({ '103': 1 }),
+          slotEquipsJson: JSON.stringify({ '103': mainHero.id }),
+          updatedAt: now,
+        });
+      });
+
+      const saved = await call(app, 'PUT', '/api/v1/formation/sets', token, {
+        name: '显式空单值预设',
+        formationTemplateId: '1',
+        heroes: [
+          {
+            slot: 0,
+            heroId: mainHero.id,
+            wp10EquipmentIds: [],
+            wp10AmuletId: null,
+            wp10ArtifactId: null,
+            wp10RuneIds: [],
+            godListSlotId: null,
+          },
+        ],
+      });
+      expect(saved.status).toBe(200);
+      const savedSet = FormationSetSaveResponseSchema.parse(saved.body).set;
+      expect(savedSet.heroes[0]).toMatchObject({
+        wp10EquipmentIds: [],
+        wp10AmuletId: null,
+        wp10ArtifactId: null,
+        wp10RuneIds: [],
+        godListSlotId: null,
+      });
+
+      const activated = await call(app, 'POST', `/api/v1/formation/sets/${savedSet.id}/activate`, token, {});
+      expect(activated.status).toBe(200);
+      const after = await app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        const [amulets, artifacts, godRow] = await Promise.all([
+          repos.wp10.amulets.listByPlayer(playerId),
+          repos.wp10.artifacts.listByPlayer(playerId),
+          repos.wp14a.godList.findByPlayerId(playerId),
+        ]);
+        return {
+          amuletEquipped: amulets.find((row) => row.id === 'amu_equipped')?.equippedHeroId,
+          artifactEquipped: artifacts.find((row) => row.id === 'art_equipped')?.equippedHeroId,
+          godEquips: JSON.parse(godRow?.slotEquipsJson ?? '{}') as Record<string, string>,
+          godLevels: JSON.parse(godRow?.slotLevelsJson ?? '{}') as Record<string, number>,
+        };
+      });
+      expect(after.amuletEquipped).toBeNull();
+      expect(after.artifactEquipped).toBeNull();
+      expect(after.godEquips).toEqual({});
+      expect(after.godLevels).toEqual({ '103': 1 });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('神将榜防守战力摘要沿用玩家真实阵型模板而非默认天覆阵', async () => {
+    const app = await createTestApp();
+    try {
+      const token = (await guest(app)).token;
+      const state = PlayerStateResponseSchema.parse((await call(app, 'GET', '/api/v1/player/state', token)).body);
+      const playerId = state.player.id;
+      await setLevel(app, playerId, 8);
+      const mainHero = state.heroes.find((hero) => hero.isMainHero)!;
+      const roster = await app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        const [player, buildings, heroes] = await Promise.all([
+          repos.players.findById(playerId),
+          repos.buildings.listByPlayer(playerId),
+          repos.heroes.listByPlayer(playerId),
+        ]);
+        return buildOwnRosterSummary(
+          repos,
+          app.context.tables,
+          player!,
+          buildings,
+          heroes,
+          [{ slot: 0, heroId: mainHero.id }],
+          '8',
+          0,
+        );
+      });
+      expect(roster.formationTemplateId).toBe('8');
     } finally {
       await app.close();
     }

@@ -107,7 +107,7 @@ export function DuelTab() {
       snapshot?.formation && snapshot.formation.length > 0
         ? snapshot.formation
         : (snapshot?.heroes ?? []).slice(0, 3).map((hero, index) => ({
-            slot: [0, 1, 3][index] ?? index,
+            slot: [0, 1, 2][index] ?? index,
             heroId: hero.id,
           }));
     if (formation.length === 0) {

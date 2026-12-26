@@ -11,6 +11,7 @@ import {
   Swords,
 } from 'lucide-react';
 import type {
+  Reward,
   Wp8ActionResponse,
   Wp8GeneralBookResponse,
   Wp8GeneralUpgradePageResponse,
@@ -129,6 +130,7 @@ export function Wp8ProgressionPanel() {
     won: boolean;
     rounds: number;
     battleReport?: BattleReport;
+    rewards: Reward[];
   } | null>(null);
 
   const loadAll = async () => {
@@ -461,10 +463,25 @@ export function Wp8ProgressionPanel() {
                       (response) => {
                         const won = resultBoolean(response.result, 'won');
                         const rounds = resultNumber(response.result, 'rounds') ?? 0;
+                        const expGained = Math.max(
+                          0,
+                          Math.floor(resultNumber(response.result, 'expGained') ?? 0),
+                        );
                         const parsedReport = BattleReportSchema.safeParse(response.result.battleReport);
                         setLastBattle({
                           won: Boolean(won),
                           rounds,
+                          rewards:
+                            expGained > 0
+                              ? [
+                                  {
+                                    type: 'CURRENCY',
+                                    currencyId: 'general_star_exp',
+                                    currencyLabel: '将星经验',
+                                    amount: expGained,
+                                  },
+                                ]
+                              : [],
                           ...(parsedReport.success ? { battleReport: parsedReport.data } : {}),
                         });
                         return `已通过 ${rounds} 回合的真实战报结算`;
@@ -491,10 +508,25 @@ export function Wp8ProgressionPanel() {
                         (response) => {
                           const won = resultBoolean(response.result, 'won');
                           const rounds = resultNumber(response.result, 'rounds') ?? 0;
+                          const expGained = Math.max(
+                            0,
+                            Math.floor(resultNumber(response.result, 'expGained') ?? 0),
+                          );
                           const parsedReport = BattleReportSchema.safeParse(response.result.battleReport);
                           setLastBattle({
                             won: Boolean(won),
                             rounds,
+                            rewards:
+                              expGained > 0
+                                ? [
+                                    {
+                                      type: 'CURRENCY',
+                                      currencyId: 'general_star_exp',
+                                      currencyLabel: '将星经验',
+                                      amount: expGained,
+                                    },
+                                  ]
+                                : [],
                             ...(parsedReport.success ? { battleReport: parsedReport.data } : {}),
                           });
                           const free = resultBoolean(response.result, 'free');
@@ -525,9 +557,12 @@ export function Wp8ProgressionPanel() {
                       onClick={() =>
                         openReportReplay(lastBattle.battleReport!, {
                           won: lastBattle.won,
+                          source: 'wp8',
                           title: '将星挑战',
                           opponentName: '将星守关阵容',
                           chapterName: '将星录',
+                          chapter: null,
+                          rewards: lastBattle.rewards,
                         })
                       }
                       className="min-h-[40px] px-3 text-[12px]"

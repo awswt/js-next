@@ -23,6 +23,33 @@ export const SPIRIT_BEAST_MODEL_NAMES: Readonly<Record<number, string>> = Object
 
 export const SPIRIT_BEAST_FALLBACK_URL = 'models/beasts/whitetiger.glb';
 
+/** batch_07c 无损真龙 UI 模型（与 1..5 阶灵兽一一对应，低画质档优先复用，避免静态资产闲置）。 */
+export const SPIRIT_BEAST_UI_MODEL_BY_BEAST: Readonly<Record<number, string>> = Object.freeze({
+  1: 'spirit__zhao_qiulong_ui',
+  2: 'spirit__zhao_jiaolong_ui',
+  3: 'spirit__zhao_jaolong_ui',
+  4: 'spirit__zhao_panlong_ui',
+  5: 'spirit__zhao_yinglong_ui',
+});
+
+export function spiritBeastUiModelUrl(beastId: number | undefined): string | null {
+  if (beastId === undefined) return null;
+  const name = SPIRIT_BEAST_UI_MODEL_BY_BEAST[beastId];
+  return name ? `models/spirit_beasts/ui/${name}.glb` : null;
+}
+
+export function spiritBeastModelUrl(
+  beastId: number | undefined,
+  modelName?: string | null,
+  quality: 'ultra' | 'balanced' | 'saver' = 'balanced',
+): string {
+  if (quality === 'saver') {
+    const uiUrl = spiritBeastUiModelUrl(beastId);
+    if (uiUrl) return uiUrl;
+  }
+  return `models/spirit_beasts/${spiritBeastModelName(beastId, modelName)}.glb`;
+}
+
 export function spiritBeastModelName(beastId: number | undefined, modelName?: string | null): string {
   if (modelName && /^[a-z0-9_]+$/i.test(modelName)) return modelName;
   if (beastId !== undefined) {

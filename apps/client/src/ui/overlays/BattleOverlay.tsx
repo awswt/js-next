@@ -9,6 +9,7 @@ import { BattleCutin } from './BattleCutin';
 import { BattleHud } from './BattleHud';
 import { BattleResultModal } from './BattleResultModal';
 import { SpiritCastBanner } from './SpiritCastBanner';
+import { parseChapterFromStageId } from '../../scenes/battle/battle-scene-catalog';
 
 /**
  * Phase 4 战斗回放总控（挂载于 activeScene === 'battle' 且存在征战会话时）：
@@ -48,11 +49,8 @@ export function BattleOverlay(): ReactElement | null {
       setSpiritBanner({ key: `spirit-step-${frame.cursor}`, actions: [frame.spiritAction] });
       return;
     }
-    // 开场列阵帧预告第一回合的灵兽开场技能（逐帧回放由 frame.spiritAction 接管）。
-    const preview = frame.actionIndex < 0
-      ? report.rounds.find((round) => round.round === 1)?.spiritActions ?? []
-      : [];
-    setSpiritBanner(preview.length > 0 ? { key: `round-1-preview-${preview.length}`, actions: [...preview] } : null);
+    // 仅在显式灵兽回放帧展示横幅，避免开场列阵帧与第 1 步重复弹幕。
+    setSpiritBanner(null);
   }, [frame, report]);
 
   // 节拍推进：每个动作帧按倍速停留 frameDelayMs 后进入下一帧
@@ -144,6 +142,7 @@ export function BattleOverlay(): ReactElement | null {
         actionIndex={frame.actionIndex}
         quality={quality}
         playbackSpeed={speed}
+        sceneChapter={parseChapterFromStageId(session.stageId)}
         onReady={handleReady}
       />
       <BattleCutin action={frame.isTerminal ? null : frame.action} templateByUnitId={session.templateByUnitId} frameKey={frame.cursor} />

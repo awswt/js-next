@@ -14,6 +14,7 @@ import {
 } from 'three';
 import { ARENA_DECK_Y } from '../battle-timeline';
 import type { PlaybackClockState } from '../BattleUnitNode';
+import { spiritMountWorldPosition } from '../spirit-beast-assets';
 
 export interface BattleTelegraphLayerProps {
   clockRef: MutableRefObject<PlaybackClockState>;
@@ -146,13 +147,22 @@ export function BattleTelegraphLayer({ clockRef }: BattleTelegraphLayerProps) {
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     const clock = clockRef.current;
-    const action = clock.activeAction;
+    const heroAction = clock.activeAction;
+    const spiritAction = heroAction ? null : clock.activeSpiritAction;
+    const action = heroAction ?? spiritAction;
     const age = clock.age;
 
     const show = Boolean(
       action &&
-      (action.actionType === 'NORMAL_ATTACK' || action.actionType === 'ULTIMATE_SKILL') &&
-      age < (action.actionType === 'ULTIMATE_SKILL' ? 1.05 : 0.65),
+      (spiritAction ||
+        heroAction?.actionType === 'NORMAL_ATTACK' ||
+        heroAction?.actionType === 'ULTIMATE_SKILL') &&
+      age <
+        (spiritAction
+          ? 0.86
+          : heroAction?.actionType === 'ULTIMATE_SKILL'
+            ? 1.05
+            : 0.65),
     );
 
     if (!show || !action) {
@@ -165,7 +175,14 @@ export function BattleTelegraphLayer({ clockRef }: BattleTelegraphLayerProps) {
       return;
     }
 
-    const actorPos = clock.unitPositions[action.actorId];
+    const [spiritX, , spiritZ] = spiritAction
+      ? spiritMountWorldPosition(spiritAction.side)
+      : [0, ARENA_DECK_Y, 0] as const;
+    const actorPos = heroAction
+      ? clock.unitPositions[heroAction.actorId]
+      : spiritAction
+        ? ([spiritX, ARENA_DECK_Y, spiritZ] as const)
+        : undefined;
     const targetIds: string[] = [];
     for (const id of action.targetIds) {
       if (!targetIds.includes(id)) targetIds.push(id);
@@ -198,7 +215,17 @@ export function BattleTelegraphLayer({ clockRef }: BattleTelegraphLayerProps) {
           lineMesh.position.copy(TMP_A);
           lineMesh.quaternion.copy(TMP_QUAT);
           lineMesh.scale.set(1, 1, len);
-          assets.lineMat.color.set(isHelpful ? '#34d399' : action.actionType === 'ULTIMATE_SKILL' ? '#fde047' : '#fb7185');
+          assets.lineMat.color.set(
+            isHelpful
+              ? '#34d399'
+              : spiritAction
+                ? spiritAction.side === 'PLAYER'
+                  ? '#6ee7b7'
+                  : '#fb7185'
+                : heroAction?.actionType === 'ULTIMATE_SKILL'
+                  ? '#fde047'
+                  : '#fb7185',
+          );
           assets.lineMat.opacity = (1 - age / 0.26) * 0.72;
         } else {
           lineMesh.visible = false;

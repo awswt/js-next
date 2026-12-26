@@ -83,7 +83,6 @@ export const IMPLEMENTED_SPECIALITY_EFFECT_KINDS = [
   'spec_low_hp_recover',
   'spec_reflect_damage',
   'spec_immune_buff',
-  'spec_act_skill_before_battle',
 ] as const;
 
 export interface SpecialityEffectDescriptor {
@@ -146,6 +145,12 @@ export interface ResolvedParityTraits {
     spell: number;
     fixed: number;
   };
+  /** spec_modify_dam_vs_type：按攻击距离类型（近战/远程）区分受击乘区。 */
+  damageTakenByAttackKind: {
+    physical: { MELEE: number; RANGED: number };
+    spell: { MELEE: number; RANGED: number };
+    fixed: { MELEE: number; RANGED: number };
+  };
   /** spec_modify_dam_vs_school：对指定兵种派系造成伤害倍率（key=army.schoolId，默认 1）。 */
   damageVsSchool: Record<number, number>;
   /** spec_modify_dam_vs_school_be_hit：受到指定兵种派系伤害倍率（默认 1）。 */
@@ -159,6 +164,8 @@ export interface ResolvedParityTraits {
   damagePerKillPct: number;
   /** spec_stronger_death_num：我方每阵亡一人增加伤害（小数/阵亡）。 */
   damagePerAllyDeathPct: number;
+  /** spec_stronger_death_num：我方每阵亡一人增加免伤（小数/阵亡）。 */
+  damageReductionPerAllyDeathPct: number;
   /** spec_stronger_rage_num：每点怒气增加伤害（小数/点）。 */
   damagePerRagePct: number;
   /** spec_recover_troop：每回合行动前按最大生命回复比例。 */
@@ -216,6 +223,11 @@ export function createEmptyParityTraits(): ResolvedParityTraits {
     damageReduction: 0,
     damageReductionByType: { physical: 0, spell: 0, fixed: 0 },
     damageTakenTypeMultiplier: { physical: 1, spell: 1, fixed: 1 },
+    damageTakenByAttackKind: {
+      physical: { MELEE: 1, RANGED: 1 },
+      spell: { MELEE: 1, RANGED: 1 },
+      fixed: { MELEE: 1, RANGED: 1 },
+    },
     damageVsSchool: {},
     damageTakenVsSchool: {},
     damageBonusVsNegativePct: 0,
@@ -223,6 +235,7 @@ export function createEmptyParityTraits(): ResolvedParityTraits {
     overtimeDamagePctPerRound: 0,
     damagePerKillPct: 0,
     damagePerAllyDeathPct: 0,
+    damageReductionPerAllyDeathPct: 0,
     damagePerRagePct: 0,
     regenMaxHpPctPerRound: 0,
     flatDamageReduceByType: { physical: 0, spell: 0, fixed: 0 },
@@ -363,10 +376,19 @@ export function resolveSpecialityTraits(
         break;
       }
       case 'spec_modify_dam_vs_type': {
+        const attackTag = (effect.params[0] ?? '').toLowerCase();
         const kind = normalizeDamageKey(effect.params[1]);
         const multiplier = finiteParam(effect, 2, 1);
         if (kind && multiplier > 0) {
-          traits.damageTakenTypeMultiplier[kind] *= multiplier;
+          if (attackTag === 'range' || attackTag === 'ranged' || attackTag === 'remote') {
+            traits.damageTakenByAttackKind[kind].RANGED *= multiplier;
+          } else if (attackTag === 'melee' || attackTag === 'close') {
+            traits.damageTakenByAttackKind[kind].MELEE *= multiplier;
+          } else {
+            traits.damageTakenTypeMultiplier[kind] *= multiplier;
+            traits.damageTakenByAttackKind[kind].MELEE *= multiplier;
+            traits.damageTakenByAttackKind[kind].RANGED *= multiplier;
+          }
         }
         break;
       }
@@ -399,6 +421,7 @@ export function resolveSpecialityTraits(
         break;
       case 'spec_stronger_death_num':
         traits.damagePerAllyDeathPct += Math.max(0, finiteParam(effect, 0)) / 100;
+        traits.damageReductionPerAllyDeathPct += Math.max(0, finiteParam(effect, 1)) / 100;
         break;
       case 'spec_stronger_rage_num':
         traits.damagePerRagePct += Math.max(0, finiteParam(effect, 0)) / 100;
@@ -554,6 +577,20 @@ export function mergeParityTraits(
       spell: left.damageTakenTypeMultiplier.spell * right.damageTakenTypeMultiplier.spell,
       fixed: left.damageTakenTypeMultiplier.fixed * right.damageTakenTypeMultiplier.fixed,
     },
+    damageTakenByAttackKind: {
+      physical: {
+        MELEE: left.damageTakenByAttackKind.physical.MELEE * right.damageTakenByAttackKind.physical.MELEE,
+        RANGED: left.damageTakenByAttackKind.physical.RANGED * right.damageTakenByAttackKind.physical.RANGED,
+      },
+      spell: {
+        MELEE: left.damageTakenByAttackKind.spell.MELEE * right.damageTakenByAttackKind.spell.MELEE,
+        RANGED: left.damageTakenByAttackKind.spell.RANGED * right.damageTakenByAttackKind.spell.RANGED,
+      },
+      fixed: {
+        MELEE: left.damageTakenByAttackKind.fixed.MELEE * right.damageTakenByAttackKind.fixed.MELEE,
+        RANGED: left.damageTakenByAttackKind.fixed.RANGED * right.damageTakenByAttackKind.fixed.RANGED,
+      },
+    },
     damageVsSchool: mergeSchoolMap(left.damageVsSchool, right.damageVsSchool),
     damageTakenVsSchool: mergeSchoolMap(left.damageTakenVsSchool, right.damageTakenVsSchool),
     damageBonusVsNegativePct: left.damageBonusVsNegativePct + right.damageBonusVsNegativePct,
@@ -561,6 +598,8 @@ export function mergeParityTraits(
     overtimeDamagePctPerRound: left.overtimeDamagePctPerRound + right.overtimeDamagePctPerRound,
     damagePerKillPct: left.damagePerKillPct + right.damagePerKillPct,
     damagePerAllyDeathPct: left.damagePerAllyDeathPct + right.damagePerAllyDeathPct,
+    damageReductionPerAllyDeathPct:
+      left.damageReductionPerAllyDeathPct + right.damageReductionPerAllyDeathPct,
     damagePerRagePct: left.damagePerRagePct + right.damagePerRagePct,
     regenMaxHpPctPerRound: left.regenMaxHpPctPerRound + right.regenMaxHpPctPerRound,
     flatDamageReduceByType: {

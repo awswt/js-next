@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { FileText, RotateCcw, X } from 'lucide-react';
+import type { SpiritActionFrame } from '@js/shared';
 import BattleStage, { requestBattleCameraReset } from '../../scenes/battle/BattleStage';
 import { frameDelayMs, type DirectorSpeed } from '../../scenes/battle/battle-director';
 import { selectCurrentFrame, useBattleStore } from '../../stores/battle-store';
@@ -16,11 +17,22 @@ import { formatRewards } from '../../lib/format';
 import { BattleReportView } from '../phase5/BattleReportView';
 import { BattleCutin } from './BattleCutin';
 import { BattleHud } from './BattleHud';
+import { SpiritCastBanner } from './SpiritCastBanner';
 
 const BTN_BASE =
   'inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-xs font-bold tracking-wide transition active:scale-95 disabled:cursor-default disabled:opacity-40';
 const BTN_GOLD = `${BTN_BASE} border-amber-200/60 bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 text-slate-950 shadow-[0_4px_14px_rgba(245,158,11,0.3)] hover:brightness-110`;
 const BTN_GHOST = `${BTN_BASE} border-amber-200/30 bg-slate-950/65 text-amber-100 hover:bg-slate-900/85`;
+
+const SOURCE_LABEL: Record<string, string> = {
+  pvp: '实时在线 PK · 权威战报回放',
+  arena: '神将榜 · 权威战报回放',
+  campaign: '征战 · 权威战报回放',
+  world: '世界地图 · 权威战报回放',
+  convoy: '镖局 · 权威战报回放',
+  wp8: '将星录 · 权威战报回放',
+  replay: '权威战报回放',
+};
 
 export function SpectateBattleOverlay(): ReactElement | null {
   const session = useSpectateStore((state) => state.session);
@@ -31,6 +43,7 @@ export function SpectateBattleOverlay(): ReactElement | null {
   const [ready, setReady] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
+  const [spiritBanner, setSpiritBanner] = useState<{ key: string; actions: SpiritActionFrame[] } | null>(null);
   const detailResumeRef = useRef(false);
 
   const status = director?.status ?? 'finished';
@@ -41,8 +54,18 @@ export function SpectateBattleOverlay(): ReactElement | null {
     setReady(false);
     setShowResult(false);
     setShowDetail(false);
+    setSpiritBanner(null);
     detailResumeRef.current = false;
   }, [session]);
+
+  useEffect(() => {
+    if (!session || !report || !frame) return;
+    if (frame.spiritAction) {
+      setSpiritBanner({ key: `spectate-spirit-${frame.cursor}`, actions: [frame.spiritAction] });
+      return;
+    }
+    setSpiritBanner(null);
+  }, [session, report, frame]);
 
   // 节拍推进：与征战回放共用同一导演状态机
   useEffect(() => {
@@ -141,8 +164,12 @@ export function SpectateBattleOverlay(): ReactElement | null {
         actionIndex={frame.actionIndex}
         quality={quality}
         playbackSpeed={speed}
+        sceneChapter={session.sceneChapter ?? null}
         onReady={handleReady}
       />
+      {spiritBanner && !showResult ? (
+        <SpiritCastBanner key={spiritBanner.key} actions={spiritBanner.actions} speed={speed} />
+      ) : null}
       <BattleCutin
         action={frame.isTerminal ? null : frame.action}
         templateByUnitId={session.templateByUnitId}
@@ -184,7 +211,7 @@ export function SpectateBattleOverlay(): ReactElement | null {
         >
           <div className="battle-result-enter w-full max-w-md rounded-2xl border border-gold-300/35 bg-gradient-to-b from-ink-900 to-ink-950 p-4 shadow-2xl sm:p-5">
             <div className="text-[10px] font-bold tracking-[0.3em] text-gold-200/80">
-              {session.source === 'pvp' ? '实时在线 PK · 权威战报回放' : '神将榜 · 权威战报回放'}
+              {SOURCE_LABEL[session.source] ?? SOURCE_LABEL.replay}
             </div>
             <div
               className={`mt-1 font-display text-xl font-black leading-snug sm:text-2xl ${session.won ? 'text-emerald-200' : 'text-rose-200'}`}

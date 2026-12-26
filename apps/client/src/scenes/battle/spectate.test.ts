@@ -155,6 +155,51 @@ describe('观战回放适配层（P5-5 / P5-6）', () => {
     expect(view.finalUnits[0]?.rage).toBe(0);
   });
 
+  it('B 方观战同步翻转灵兽阵营、spiritId 与施法事件 sourceId，不修改权威战报', () => {
+    const report = makeReport();
+    report.rounds[0]!.spiritActions = [
+      {
+        spiritId: 'spirit:PLAYER:1',
+        side: 'PLAYER',
+        beastId: 1,
+        beastName: '虬龙',
+        slotIndex: 1,
+        skillId: 2,
+        skillName: '龙息',
+        targetIds: ['enemy_unit'],
+        events: [
+          {
+            kind: 'DAMAGE',
+            sourceId: 'spirit:PLAYER:1',
+            targetId: 'enemy_unit',
+            amount: 120,
+            hpDamage: 120,
+            shieldAbsorbed: 0,
+            critical: false,
+            blocked: false,
+            killed: false,
+            hpAfter: 0,
+          },
+        ],
+      },
+    ];
+    const before = structuredClone(report);
+    const view = toViewerPerspective(report, false);
+    expect(report).toEqual(before);
+    const flipped = view.rounds[0]?.spiritActions?.[0];
+    expect(flipped).toMatchObject({
+      side: 'ENEMY',
+      spiritId: 'spirit:ENEMY:1',
+      targetIds: ['enemy_unit'],
+    });
+    expect(flipped?.events[0]).toMatchObject({
+      kind: 'DAMAGE',
+      sourceId: 'spirit:ENEMY:1',
+      targetId: 'enemy_unit',
+      hpAfter: 0,
+    });
+  });
+
   it('模板映射优先使用本人武将实例 id，对手按战报单位名回退到立绘目录', () => {
     const report = makeReport();
     const map = buildSpectateTemplateMap(report, [

@@ -69,6 +69,10 @@ export function createBattleUnitSnapshot(input: CreateBattleUnitInput): BattleUn
     id: input.id,
     side: input.side,
     slot: input.slot,
+    attackKind:
+      hero.heroClass === 'ARCHER' || hero.heroClass === 'STRATEGIST' || hero.heroClass === 'SUPPORT'
+        ? 'RANGED'
+        : 'MELEE',
     ...(input.formationTemplateId
       ? (() => {
           const grid = resolveFormationGridCoord(input.formationTemplateId, input.slot);

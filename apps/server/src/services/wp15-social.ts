@@ -36,6 +36,7 @@ import {
   isReportShareActive,
   maskPlayerName,
   nextWorshipResetAt,
+  normalizeFormationTemplateId,
   resolveFriendDuelFirstMover,
   resolvePresetDuelDice,
   resolveWorshipAvailability,
@@ -110,6 +111,7 @@ import type {
 import { syntheticFormationRow } from '../db/phase5-repos.js';
 import { loadOpponentUnits } from './arena.js';
 import { loadPlayerBattleContext } from './battle-context.js';
+import { formationDeployCap } from './formations.js';
 import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import {
@@ -264,6 +266,7 @@ function requirePlayerFromMap(map: ReadonlyMap<string, PlayerRow>, id: string): 
 
 async function validateOwnedFormationForPlayer(
   repos: Repositories,
+  tables: LoadedTables,
   playerId: string,
   formation: readonly FormationSlot[],
 ): Promise<FormationSlot[]> {
@@ -273,6 +276,21 @@ async function validateOwnedFormationForPlayer(
     heroRows.map((row) => row.id),
   );
   if (!result.ok) throw appError('FORMATION_INVALID', result.message);
+  const [buildings, techRow, currentFormation] = await Promise.all([
+    repos.buildings.listByPlayer(playerId),
+    repos.techSpirit.findByPlayerId(playerId),
+    repos.formations.findByPlayerId(playerId),
+  ]);
+  const techLevels = parseTechSpiritRow(techRow).techLevels;
+  const templateId = normalizeFormationTemplateId(currentFormation?.formationTemplateId);
+  const deployCap = formationDeployCap(tables, buildings, templateId, techLevels);
+  if (result.formation.length > deployCap) {
+    throw appError('FORMATION_INVALID', `上阵人数超过当前上限（${deployCap} 人）`, {
+      reason: 'deploy_limit_exceeded',
+      maxSlots: deployCap,
+      requested: result.formation.length,
+    });
+  }
   return result.formation;
 }
 
@@ -592,7 +610,7 @@ export async function inviteDuel(
   if (!lockedPlayers.has(request.targetPlayerId)) {
     throw appError('NOT_FOUND', '目标玩家不存在', { targetPlayerId: request.targetPlayerId });
   }
-  const formation = await validateOwnedFormationForPlayer(repos, playerId, request.formation);
+  const formation = await validateOwnedFormationForPlayer(repos, tables, playerId, request.formation);
   const { source: mine, target: theirs, flags } = await relationFlags(
     repos,
     playerId,
@@ -654,6 +672,7 @@ export async function inviteDuel(
 
 async function acceptDuelInternal(
   repos: Repositories,
+  tables: LoadedTables,
   playerId: string,
   row: P9Wp15DuelRow,
   formationInput: readonly FormationSlot[] | undefined,
@@ -674,11 +693,11 @@ async function acceptDuelInternal(
 
   let formation: FormationSlot[];
   if (formationInput && formationInput.length > 0) {
-    formation = await validateOwnedFormationForPlayer(repos, playerId, formationInput);
+    formation = await validateOwnedFormationForPlayer(repos, tables, playerId, formationInput);
   } else {
     const formationRow = await repos.formations.findByPlayerId(playerId);
     const current = formationFromRow(formationRow);
-    formation = await validateOwnedFormationForPlayer(repos, playerId, current);
+    formation = await validateOwnedFormationForPlayer(repos, tables, playerId, current);
   }
   const nextStatus = transitionFriendDuelStatus('PENDING', 'accept');
   if (nextStatus !== 'ACCEPTED') throw appError('INTERNAL_ERROR', '切磋状态机迁移失败');
@@ -699,6 +718,7 @@ async function acceptDuelInternal(
 
 export async function acceptDuel(
   repos: Repositories,
+  tables: LoadedTables,
   playerId: string,
   duelId: string,
   request: DuelAcceptRequest,
@@ -709,7 +729,7 @@ export async function acceptDuel(
   if (!row) throw appError('NOT_FOUND', '切磋邀请不存在', { duelId });
   assertParticipant(row, playerId);
   if (row.status === 'EXPIRED') throw appError('EVENT_EXPIRED', '切磋邀请已过期', { duelId });
-  const accepted = await acceptDuelInternal(repos, playerId, row, request.formation, now);
+  const accepted = await acceptDuelInternal(repos, tables, playerId, row, request.formation, now);
   return buildDuelMutationResponse(repos, accepted.row, playerId, accepted.players);
 }
 
@@ -785,7 +805,7 @@ async function confirmAcceptedDuel(
   let challengerFormation = parseFormation(row.challengerFormationJson);
   let targetFormation = parseFormation(row.targetFormationJson);
   if (options.formation && options.formation.length > 0) {
-    const validated = await validateOwnedFormationForPlayer(repos, playerId, options.formation);
+    const validated = await validateOwnedFormationForPlayer(repos, tables, playerId, options.formation);
     if (playerId === row.challengerId) challengerFormation = validated;
     else targetFormation = validated;
   }
@@ -800,6 +820,7 @@ async function confirmAcceptedDuel(
   const resolvedFirstMover = resolveFriendDuelFirstMover(preference, seed);
   await lockPlayersInOrder(repos, [row.challengerId, row.targetId]);
   const challengerTech = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(row.challengerId));
+  const challengerFormationRow = await repos.formations.findByPlayerId(row.challengerId);
   const challengerCtx = await loadPlayerBattleContext(
     repos,
     tables,
@@ -811,6 +832,12 @@ async function confirmAcceptedDuel(
         row.challengerId,
         formationToSlots(challengerFormation),
         0,
+        {
+          formationTemplateId: normalizeFormationTemplateId(
+            challengerFormationRow?.formationTemplateId,
+          ),
+          luoshuLevel: challengerFormationRow?.luoshuLevel ?? 0,
+        },
       ) as PlayerFormationRow,
     },
   );
@@ -932,7 +959,7 @@ export async function replyDuel(
     return buildDuelMutationResponse(repos, updated, playerId);
   }
   if (decision === 'ACCEPT') {
-    const accepted = await acceptDuelInternal(repos, playerId, row, request.formation, now);
+    const accepted = await acceptDuelInternal(repos, tables, playerId, row, request.formation, now);
     return buildDuelMutationResponse(repos, accepted.row, playerId, accepted.players);
   }
   return confirmAcceptedDuel(

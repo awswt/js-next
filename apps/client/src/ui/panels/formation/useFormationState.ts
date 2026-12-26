@@ -3,6 +3,7 @@ import {
   computeCombatPower,
   computeFormationCombatPower,
   evaluateFormationUnlock,
+  getFormationDeploySlotBonus,
   normalizeFormationTemplateId,
   previewFormationPower,
   type FormationOption,
@@ -45,7 +46,11 @@ export function useFormationState() {
     normalizeFormationTemplateId(snapshot?.formationTemplateId),
   );
   const [serverFormations, setServerFormations] = useState<readonly FormationOption[] | null>(null);
-  const [maxDeploySlots, setMaxDeploySlots] = useState<number>(8);
+  const [serverDeploy, setServerDeploy] = useState<{
+    slots: number;
+    templateId: FormationTemplateId;
+    baseSlots?: number;
+  } | null>(null);
   const [newbieFormationIds, setNewbieFormationIds] = useState<readonly number[]>([]);
   const [sets, setSets] = useState<readonly FormationSet[]>([]);
   const [activeSetId, setActiveSetId] = useState<string | null>(null);
@@ -61,7 +66,15 @@ export function useFormationState() {
         const [options, setsResponse] = await Promise.all([formationApi.options(), formationApi.listSets()]);
         if (cancelled) return;
         setServerFormations(options.formations);
-        if (options.deploySlots !== undefined) setMaxDeploySlots(options.deploySlots);
+        if (options.deploySlots !== undefined) {
+          setServerDeploy({
+            slots: options.deploySlots,
+            templateId: options.currentTemplateId,
+            ...(options.baseDeploySlots !== undefined
+              ? { baseSlots: options.baseDeploySlots }
+              : {}),
+          });
+        }
         setNewbieFormationIds(options.newbieFormations.map((item) => item.id));
         setSelectedTemplateId(options.currentTemplateId);
         setSets(setsResponse.sets);
@@ -85,9 +98,30 @@ export function useFormationState() {
     const base = serverFormations ?? buildFallbackFormationOptions(playerLevel, techLevels);
     return base.map((option) => ({
       ...option,
-      unlocked: evaluateFormationUnlock(option.id, playerLevel, techLevels).unlocked,
+      unlocked: techLevels
+        ? evaluateFormationUnlock(option.id, playerLevel, techLevels).unlocked
+        : serverFormations
+          ? option.unlocked
+          : evaluateFormationUnlock(option.id, playerLevel).unlocked,
     }));
   }, [serverFormations, playerLevel, techLevels]);
+
+  const maxDeploySlots = useMemo(() => {
+    if (!techLevels) return serverDeploy?.slots ?? 8;
+    if (serverDeploy) {
+      const base =
+        serverDeploy.baseSlots ??
+        serverDeploy.slots - getFormationDeploySlotBonus(serverDeploy.templateId, techLevels);
+      return Math.max(
+        1,
+        Math.min(8, base + getFormationDeploySlotBonus(selectedTemplateId, techLevels)),
+      );
+    }
+    return Math.max(
+      1,
+      Math.min(8, 3 + getFormationDeploySlotBonus(selectedTemplateId, techLevels)),
+    );
+  }, [serverDeploy, selectedTemplateId, techLevels]);
 
   const selectedTemplate = useMemo(
     () => formations.find((option) => option.id === selectedTemplateId) ?? formations[0],
@@ -336,7 +370,7 @@ export function useFormationState() {
     const slotEl = under instanceof Element ? under.closest<HTMLElement>('[data-formation-slot]') : null;
     if (slotEl) {
       const slot = Number(slotEl.dataset.formationSlot);
-      if (Number.isInteger(slot) && slot >= 0 && slot <= 8) {
+      if (Number.isInteger(slot) && slot >= 0 && slot <= 7) {
         setDragOver((prev) => (prev?.type === 'slot' && prev.slot === slot ? prev : { type: 'slot', slot }));
         return;
       }
@@ -369,7 +403,7 @@ export function useFormationState() {
     const slotEl = under instanceof Element ? under.closest<HTMLElement>('[data-formation-slot]') : null;
     if (slotEl) {
       const slot = Number(slotEl.dataset.formationSlot);
-      if (Number.isInteger(slot) && slot >= 0 && slot <= 8) assignHeroToSlot(drag.heroId, slot);
+      if (Number.isInteger(slot) && slot >= 0 && slot <= 7) assignHeroToSlot(drag.heroId, slot);
       return;
     }
     if (under instanceof Element && under.closest('[data-formation-roster]')) {

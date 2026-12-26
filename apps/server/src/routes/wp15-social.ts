@@ -210,7 +210,7 @@ export const wp15SocialRoutes: FastifyPluginAsync = async (app) => {
     const now = ctx.now();
     const response = await ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return acceptDuel(repos, auth.playerId, params.id, body, now);
+      return acceptDuel(repos, ctx.tables, auth.playerId, params.id, body, now);
     });
     notifyDuel(app, [response.duel.challenger.id, response.duel.target.id], {
       duelId: response.duel.id,

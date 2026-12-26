@@ -87,6 +87,73 @@ export const CHAPTER_SCENE_SLUGS: Readonly<Record<number, string>> = Object.free
   75: 'chapter_liangongzhaohuanzhen',
 });
 
+/** 核心内置章节场景（12 套，随包体分发；与 sync-wave-r2-battle-assets.mjs 保持严格一致）。 */
+export const CORE_CAMPAIGN_SCENES: ReadonlySet<string> = new Set([
+  'chapter_chibi',
+  'chapter_shijue1',
+  'chapter_shijue2',
+  'chapter_wanxianzhen02',
+  'chapter_zhuxianjianzhen',
+  'chapter_qunxiong',
+  'chapter_bingfengqishan',
+  'chapter_digongtanbao',
+  'chapter_liangongzhaohuanzhen',
+  'chapter_hulaoguan',
+  'chapter_guofengxiao',
+  'chapter_chuangdifu',
+]);
+
+/** CDN 档章节场景 slug（不进 public/assets，仅通过外部 CDN 按需加载）。 */
+export const CDN_CAMPAIGN_SCENES: readonly string[] = [
+  'chapter_bingfachonghouhu',
+  'chapter_biyougong',
+  'chapter_biyougong2',
+  'chapter_caolu',
+  'chapter_donghailonggong',
+  'chapter_donghailonggong2',
+  'chapter_dongzhuo',
+  'chapter_erlongshan',
+  'chapter_huaguoshan',
+  'chapter_huaguoshan2',
+  'chapter_jinjiling',
+  'chapter_jiuquhuanghe',
+  'chapter_liangongtiaozhan01',
+  'chapter_liuzhangyuan',
+  'chapter_longgong1',
+  'chapter_longgong2',
+  'chapter_longgong3',
+  'chapter_nezhanaohai',
+  'chapter_pingyaowang1',
+  'chapter_pingyaowang2',
+  'chapter_shibacengdiyu',
+  'chapter_shikong',
+  'chapter_shilian04',
+  'chapter_shuiyanchentangguan',
+  'chapter_tianbinglaifa',
+  'chapter_tianfutupo_baihu',
+  'chapter_tianfutupo_qinglong',
+  'chapter_tianfutupo_xuanwu',
+  'chapter_tianfutupo_zhuque',
+  'chapter_tongquetai',
+  'chapter_weishuizhibin',
+  'chapter_wendoudazhen',
+  'chapter_wuzhangyuan',
+  'chapter_wuzhangyuan_old',
+  'chapter_xiaobawang',
+  'chapter_xinye',
+  'chapter_xiqicheng_xia',
+  'chapter_xiqicheng_xia01',
+  'chapter_xunhuojing',
+  'chapter_yangjian_jiushu',
+  'chapter_zhaixinglou',
+  'chapter_zhanguangzong',
+];
+
+function readCdnBase(): string {
+  const env = (import.meta as { env?: Record<string, string | undefined> }).env;
+  return (env?.VITE_BATTLE_SCENE_CDN_BASE ?? '').trim().replace(/\/+$/, '');
+}
+
 export interface ResolvedBattleScene {
   /** 场景 id（与 manifest 对齐） */
   id: string;
@@ -94,6 +161,8 @@ export interface ResolvedBattleScene {
   url: string;
   /** 是否命中章节专属场景（false = 通用战场轮换） */
   chapterSpecific: boolean;
+  /** CDN 档场景 slug（仅当未配置 CDN base 回退通用战场时保留，用于日志/测试） */
+  cdnSceneId?: string;
 }
 
 /** 解析章节战场场景；章节缺失时为确定性通用战场。 */
@@ -105,11 +174,31 @@ export function resolveBattleScene(chapter: number | null | undefined): Resolved
     chapter > 0;
   const safeChapter = hasChapter ? Math.max(1, Math.floor(chapter)) : 0;
   const slug = hasChapter ? CHAPTER_SCENE_SLUGS[safeChapter] : undefined;
-  if (slug) {
+  if (slug && CORE_CAMPAIGN_SCENES.has(slug)) {
     return {
       id: slug,
       url: `models/battle_scenes/campaign/${slug}.glb`,
       chapterSpecific: true,
+    };
+  }
+  if (slug && !CORE_CAMPAIGN_SCENES.has(slug)) {
+    const cdnBase = readCdnBase();
+    if (cdnBase) {
+      return {
+        id: slug,
+        url: `${cdnBase}/${slug}.glb`,
+        chapterSpecific: true,
+      };
+    }
+    // 未配置外部 CDN 时回退核心通用战场，确保 GLB 永不进包也不产生 404。
+    const fallback =
+      GENERIC_BATTLE_SCENES[(safeChapter - 1) % GENERIC_BATTLE_SCENES.length] ??
+      GENERIC_BATTLE_SCENES[0];
+    return {
+      id: fallback,
+      url: `models/battle_scenes/battle/${fallback}.glb`,
+      chapterSpecific: false,
+      cdnSceneId: slug,
     };
   }
   const generic =

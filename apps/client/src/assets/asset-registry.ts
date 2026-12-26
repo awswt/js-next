@@ -239,6 +239,22 @@ export function markSharedAsset(root: Object3D): void {
   });
 }
 
+/** 标记单个模块级共享材质及其贴图，避免 disposeObject3D 误释放。 */
+export function markSharedMaterial(material: Material): void {
+  sharedAssets.add(material);
+  const record = material as unknown as Record<string, unknown>;
+  for (const key of TEXTURE_DISPOSE_KEYS) {
+    const value = record[key];
+    if (value instanceof Texture) sharedAssets.add(value);
+  }
+  if (material instanceof ShaderMaterial) {
+    for (const uniform of Object.values(material.uniforms)) {
+      const value: unknown = uniform.value;
+      if (value instanceof Texture) sharedAssets.add(value);
+    }
+  }
+}
+
 /**
  * 切场景/卸载时统一释放非共享的几何体、材质与贴图，防止 WebGL 显存泄漏；
  * 已由 markSharedAsset 标记的模块级缓存资源会被自动保留。

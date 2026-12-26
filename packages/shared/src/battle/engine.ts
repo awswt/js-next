@@ -119,6 +119,7 @@ function normalizeUnit(snapshot: BattleUnitSnapshot, maxRage: number): BattleUni
     slot: snapshot.slot,
     ...(snapshot.gridRow !== undefined ? { gridRow: snapshot.gridRow } : {}),
     ...(snapshot.gridCol !== undefined ? { gridCol: snapshot.gridCol } : {}),
+    ...(snapshot.attackKind !== undefined ? { attackKind: snapshot.attackKind } : {}),
     ...(snapshot.templateId !== undefined ? { templateId: snapshot.templateId } : {}),
     name: snapshot.name ?? snapshot.id,
     maxHp: snapshot.maxHp,
@@ -863,12 +864,13 @@ function resolveOnTarget(
 
     // 3) 增伤 / 免伤（DESIGN.md 3.3：同一乘区内按 (1 + 增伤% - 免伤%) 合并计算）
     const damageKey = skill.damageType === 'MAGICAL' ? 'spell' : 'physical';
+    const sourceAllyDeaths = ctx.units.filter((unit) => unit.side === source.side && !unit.alive).length;
+    const targetAllyDeaths = ctx.units.filter((unit) => unit.side === target.side && !unit.alive).length;
     let dynamicBonus = 0;
     if (sourceTraits) {
       dynamicBonus += sourceTraits.overtimeDamagePctPerRound * Math.max(0, ctx.round - 1);
       dynamicBonus += sourceTraits.damagePerKillPct * (source.killCount ?? 0);
-      const allyDeaths = ctx.units.filter((unit) => unit.side === source.side && !unit.alive).length;
-      dynamicBonus += sourceTraits.damagePerAllyDeathPct * allyDeaths;
+      dynamicBonus += sourceTraits.damagePerAllyDeathPct * sourceAllyDeaths;
       dynamicBonus += sourceTraits.damagePerRagePct * source.rage;
       if (hasBuffOfPolarity(target, 'NEGATIVE')) dynamicBonus += sourceTraits.damageBonusVsNegativePct;
       if (hasBuffOfPolarity(target, 'POSITIVE')) dynamicBonus += sourceTraits.damageBonusVsPositivePct;
@@ -877,19 +879,36 @@ function resolveOnTarget(
       skill.damageType === 'MAGICAL'
         ? targetTraits?.damageReductionByType.spell ?? 0
         : targetTraits?.damageReductionByType.physical ?? 0;
-    damage *= Math.max(0, 1 + source.dmgBonus + dynamicBonus - target.dmgReduction - typedReduction);
+    const dynamicReduction =
+      (targetTraits?.damageReductionPerAllyDeathPct ?? 0) * targetAllyDeaths;
+    damage *= Math.max(
+      0,
+      1 + source.dmgBonus + dynamicBonus - target.dmgReduction - typedReduction - dynamicReduction,
+    );
     if (targetTraits) {
-      damage *= targetTraits.damageTakenTypeMultiplier[damageKey] ?? 1;
+      const attackKind = source.attackKind;
+      const typeMultiplier =
+        attackKind !== undefined
+          ? targetTraits.damageTakenByAttackKind[damageKey][attackKind]
+          : targetTraits.damageTakenTypeMultiplier[damageKey];
+      damage *= typeMultiplier ?? 1;
+      const fixedMultiplier =
+        attackKind !== undefined
+          ? targetTraits.damageTakenByAttackKind.fixed[attackKind]
+          : targetTraits.damageTakenTypeMultiplier.fixed;
+      damage *= fixedMultiplier ?? 1;
       const sourceSchool = source.army?.schoolId;
       if (sourceSchool !== undefined) {
         damage *= targetTraits.damageTakenVsSchool[sourceSchool] ?? 1;
       }
-      const targetSchool = target.army?.schoolId;
-      if (targetSchool !== undefined && sourceTraits) {
-        damage *= sourceTraits.damageVsSchool[targetSchool] ?? 1;
-      }
-      const flatReduce = targetTraits.flatDamageReduceByType[damageKey] ?? 0;
+      const flatReduce =
+        (targetTraits.flatDamageReduceByType[damageKey] ?? 0) +
+        (targetTraits.flatDamageReduceByType.fixed ?? 0);
       if (flatReduce > 0) damage = Math.max(1, damage - flatReduce);
+    }
+    const targetSchool = target.army?.schoolId;
+    if (targetSchool !== undefined && sourceTraits) {
+      damage *= sourceTraits.damageVsSchool[targetSchool] ?? 1;
     }
 
     // 4) 暴击（默认 1.5x，可快照覆盖）
@@ -897,7 +916,7 @@ function resolveOnTarget(
     if (critical) damage *= Math.max(1, source.critDamage + (sourceTraits?.critDamageAdd ?? 0));
 
     // 5) 格挡（50% 减伤）
-    const blocked = targetTraits?.ignoreBlock
+    const blocked = sourceTraits?.ignoreBlock
       ? false
       : ctx.rng.chance(getEffectiveBlockRate(target));
     if (blocked) damage *= BLOCK_DAMAGE_MULTIPLIER;

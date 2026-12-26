@@ -425,6 +425,24 @@ describe('cues 目录、v2 资产与事件映射', () => {
     expect(soundForFrame(frameOf('NORMAL_ATTACK', [{ kind: 'BUFF_APPLIED', buffType: 'ATK_UP' }]))).toBe(
       'battle.buff',
     );
+    expect(
+      soundForFrame({
+        action: null,
+        spiritAction: { events: [{ kind: 'DAMAGE', killed: false }] },
+      } as unknown as DirectorFrame),
+    ).toBe('battle.cast.decree');
+    expect(
+      soundForFrame({
+        action: null,
+        spiritAction: { events: [{ kind: 'HEAL' }] },
+      } as unknown as DirectorFrame),
+    ).toBe('battle.heal');
+    expect(
+      soundForFrame({
+        action: null,
+        spiritAction: { events: [{ kind: 'DAMAGE', killed: true }] },
+      } as unknown as DirectorFrame),
+    ).toBe('battle.death');
     expect(soundForToast('error')).toBe('ui.error');
     expect(soundForToast('reward')).toBe('ui.reward');
     expect(soundForToast('success')).toBe('ui.success');

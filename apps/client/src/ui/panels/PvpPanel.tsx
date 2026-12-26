@@ -45,6 +45,7 @@ export function PvpPanel() {
   const heroes = snapshot?.heroes ?? [];
   const [joinCode, setJoinCode] = useState('');
   const [draft, setDraft] = useState<Record<number, string>>({});
+  const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
   const [remaining, setRemaining] = useState(DRAFT_SECONDS);
   const serverOffsetRef = useRef(0);
   const formationTemplate = useMemo(
@@ -61,6 +62,7 @@ export function PvpPanel() {
   useEffect(() => {
     if (!room) {
       setDraft({});
+      setSelectedHeroId(null);
       return;
     }
     serverOffsetRef.current = room.serverTime - Date.now();
@@ -75,6 +77,7 @@ export function PvpPanel() {
         });
       }
       setDraft(preset);
+      setSelectedHeroId(null);
     }
   }, [room?.roomId]);
 
@@ -112,6 +115,7 @@ export function PvpPanel() {
 
   const togglePick = (heroId: string) => {
     if (mySubmitted || remaining <= 0) return;
+    const deployed = Object.values(draft).includes(heroId);
     setDraft((previous) => {
       const occupiedSlot = Object.entries(previous).find(([, id]) => id === heroId);
       if (occupiedSlot) {
@@ -119,13 +123,36 @@ export function PvpPanel() {
         delete next[Number(occupiedSlot[0])];
         return next;
       }
-      if (Object.keys(previous).length >= 8) return previous;
-      const freeSlot = Array.from({ length: 8 }, (_, index) => index).find(
-        (slot) => previous[slot] === undefined,
-      );
-      if (freeSlot === undefined) return previous;
-      return { ...previous, [freeSlot]: heroId };
+      return previous;
     });
+    if (deployed) {
+      setSelectedHeroId(null);
+      return;
+    }
+    setSelectedHeroId((current) => (current === heroId ? null : heroId));
+  };
+
+  const placeSelectedInSlot = (slot: number) => {
+    if (mySubmitted || remaining <= 0) return;
+    if (!selectedHeroId) {
+      const occupant = draft[slot];
+      if (occupant) togglePick(occupant);
+      return;
+    }
+    setDraft((previous) => {
+      const next: Record<number, string> = { ...previous };
+      const fromEntry = Object.entries(next).find(([, id]) => id === selectedHeroId);
+      const fromSlot = fromEntry ? Number(fromEntry[0]) : null;
+      const occupant = next[slot];
+      if (fromSlot !== null) delete next[fromSlot];
+      if (occupant && occupant !== selectedHeroId) {
+        if (fromSlot !== null) next[fromSlot] = occupant;
+        else delete next[slot];
+      }
+      next[slot] = selectedHeroId;
+      return next;
+    });
+    setSelectedHeroId(null);
   };
 
   const submit = () => {
@@ -328,11 +355,21 @@ export function PvpPanel() {
                         <button
                           key={location}
                           type="button"
-                          disabled={!hero || mySubmitted || remaining <= 0}
-                          onClick={() => hero && togglePick(hero.id)}
-                          aria-label={hero ? `${locLabel}：移除 ${hero.name}` : `${locLabel}：空阵位`}
+                          disabled={mySubmitted || remaining <= 0 || (!hero && !selectedHeroId)}
+                          onClick={() => placeSelectedInSlot(slot)}
+                          aria-label={
+                            selectedHeroId
+                              ? `${locLabel}：放置所选武将`
+                              : hero
+                                ? `${locLabel}：移除 ${hero.name}`
+                                : `${locLabel}：空阵位`
+                          }
                           className={`flex aspect-square min-h-[40px] items-center justify-center rounded-lg px-0.5 ${
-                            hero ? 'bg-gold-300/14 text-gold-100' : 'bg-white/[0.035] text-mist-500'
+                            hero
+                              ? 'bg-gold-300/14 text-gold-100'
+                              : selectedHeroId
+                                ? 'border border-dashed border-jade-300/60 bg-jade-500/10 text-jade-200'
+                                : 'bg-white/[0.035] text-mist-500'
                           } ${FOCUS_RING}`}
                         >
                           {hero ? (
@@ -355,7 +392,11 @@ export function PvpPanel() {
                           onClick={() => togglePick(hero.id)}
                           aria-pressed={active}
                           className={`flex h-[64px] w-[60px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-0.5 disabled:opacity-50 ${
-                            active ? 'bg-gold-300/18 text-gold-100' : 'text-mist-200 hover:bg-white/[0.05]'
+                            active
+                              ? 'bg-gold-300/18 text-gold-100'
+                              : selectedHeroId === hero.id
+                                ? 'bg-jade-400/15 text-jade-100 ring-1 ring-jade-300/60'
+                                : 'text-mist-200 hover:bg-white/[0.05]'
                           } ${FOCUS_RING}`}
                         >
                           <HeroAvatar templateId={hero.templateId} star={hero.star} size="sm" />

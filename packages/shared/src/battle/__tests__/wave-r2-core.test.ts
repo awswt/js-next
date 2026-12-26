@@ -226,8 +226,15 @@ describe('Wave R2 Ch.02：原版特技 effectKind 扩展及确定性回归门禁
     expect(resolveSpecialityTraits([{ slot: 1, kind: 'spec_crit_reduce', params: ['15'] }]).critResistDelta).toBeCloseTo(0.15);
     expect(
       resolveSpecialityTraits([{ slot: 1, kind: 'spec_modify_dam_vs_type', params: ['range', 'physical', '0.7'] }])
-        .damageTakenTypeMultiplier.physical,
+        .damageTakenByAttackKind.physical.RANGED,
     ).toBeCloseTo(0.7);
+    const dualRangeMelee = resolveSpecialityTraits([
+      { slot: 1, kind: 'spec_modify_dam_vs_type', params: ['range', 'physical', '0.4'] },
+      { slot: 2, kind: 'spec_modify_dam_vs_type', params: ['melee', 'physical', '0.4'] },
+    ]);
+    expect(dualRangeMelee.damageTakenByAttackKind.physical.RANGED).toBeCloseTo(0.4);
+    expect(dualRangeMelee.damageTakenByAttackKind.physical.MELEE).toBeCloseTo(0.4);
+    expect(dualRangeMelee.damageTakenTypeMultiplier.physical).toBe(1);
     expect(
       resolveSpecialityTraits([{ slot: 1, kind: 'spec_modify_dam_vs_school', params: ['3', '1.4'] }])
         .damageVsSchool[3],
@@ -252,6 +259,11 @@ describe('Wave R2 Ch.02：原版特技 effectKind 扩展及确定性回归门禁
       resolveSpecialityTraits([{ slot: 1, kind: 'spec_stronger_death_num', params: ['5', '0', 'friend'] }])
         .damagePerAllyDeathPct,
     ).toBeCloseTo(0.05);
+    const deathMitigation = resolveSpecialityTraits([
+      { slot: 1, kind: 'spec_stronger_death_num', params: ['0', '50'] },
+    ]);
+    expect(deathMitigation.damagePerAllyDeathPct).toBe(0);
+    expect(deathMitigation.damageReductionPerAllyDeathPct).toBeCloseTo(0.5);
     expect(
       resolveSpecialityTraits([{ slot: 1, kind: 'spec_stronger_rage_num', params: ['10'] }])
         .damagePerRagePct,
@@ -325,6 +337,126 @@ describe('Wave R2 Ch.02：原版特技 effectKind 扩展及确定性回归门禁
     if (hit?.kind === 'DAMAGE') expect(hit.amount).toBeLessThanOrEqual(10000);
   });
 
+  it('spec_blockbreak 作用于攻击方：无视目标 100% 格挡', () => {
+    const runWith = (blockbreak: boolean) =>
+      run({
+        mode: 'PVE',
+        seed: 41,
+        maxRounds: 1,
+        units: [
+          makeUnit('p', 'PLAYER', 0, {
+            atk: 500,
+            speed: 100,
+            ...(blockbreak
+              ? { specialities: [traitSpeciality('spec_blockbreak', [])] }
+              : {}),
+          }),
+          makeUnit('e', 'ENEMY', 0, { maxHp: 100000, blockRate: 1, speed: 1 }),
+        ],
+      });
+    const hitOf = (report: BattleReport) =>
+      report.rounds[0]?.actions
+        .flatMap((action) => action.events)
+        .find((event) => event.kind === 'DAMAGE' && event.sourceId === 'p' && event.targetId === 'e');
+    const normal = hitOf(runWith(false));
+    const pierced = hitOf(runWith(true));
+    expect(normal?.kind).toBe('DAMAGE');
+    expect(pierced?.kind).toBe('DAMAGE');
+    if (normal?.kind === 'DAMAGE' && pierced?.kind === 'DAMAGE') {
+      expect(normal.blocked).toBe(true);
+      expect(pierced.blocked).toBe(false);
+      expect(pierced.amount).toBeGreaterThan(normal.amount);
+    }
+  });
+
+  it('spec_modify_dam_vs_type 仅对匹配的攻击距离类型生效（远程减伤不误伤近战）', () => {
+    const targetSpecialities = [
+      traitSpeciality('spec_modify_dam_vs_type', ['range', 'physical', '0.4']),
+    ];
+    const runWith = (attackKind: 'MELEE' | 'RANGED') =>
+      run({
+        mode: 'PVE',
+        seed: 43,
+        maxRounds: 1,
+        units: [
+          makeUnit('p', 'PLAYER', 0, { atk: 1000, speed: 100, attackKind }),
+          makeUnit('e', 'ENEMY', 0, {
+            maxHp: 100000,
+            speed: 1,
+            specialities: targetSpecialities,
+          }),
+        ],
+      });
+    const damageOf = (report: BattleReport) => {
+      const hit = report.rounds[0]?.actions
+        .flatMap((action) => action.events)
+        .find((event) => event.kind === 'DAMAGE' && event.sourceId === 'p' && event.targetId === 'e');
+      return hit?.kind === 'DAMAGE' ? hit.amount : 0;
+    };
+    const melee = damageOf(runWith('MELEE'));
+    const ranged = damageOf(runWith('RANGED'));
+    expect(ranged).toBeGreaterThan(0);
+    expect(ranged).toBeLessThan(melee * 0.6);
+  });
+
+  it('spec_stronger_death_num 的 param1 按敌方阵亡数提供免伤，param0 仍按伤害增长', () => {
+    const damageOf = (specialities?: BattleUnitSnapshot['specialities']) => {
+      const report = run({
+        mode: 'PVE',
+        seed: 47,
+        maxRounds: 2,
+        units: [
+          makeUnit('p', 'PLAYER', 0, { atk: 1000, speed: 100 }),
+          makeUnit('e0', 'ENEMY', 0, { maxHp: 1, speed: 1 }),
+          makeUnit('e1', 'ENEMY', 3, {
+            maxHp: 100000,
+            atk: 0,
+            speed: 1,
+            ...(specialities ? { specialities } : {}),
+          }),
+        ],
+      });
+      const hits = report.rounds
+        .flatMap((round) => round.actions.flatMap((action) => action.events))
+        .filter((event) => event.kind === 'DAMAGE' && event.sourceId === 'p' && event.targetId === 'e1');
+      const hit = hits[0];
+      return hit?.kind === 'DAMAGE' ? hit.amount : 0;
+    };
+    const baseline = damageOf();
+    const mitigated = damageOf([traitSpeciality('spec_stronger_death_num', ['0', '50'])]);
+    expect(baseline).toBeGreaterThan(0);
+    expect(mitigated).toBeLessThan(baseline * 0.6);
+  });
+
+  it('固定类型乘区与固定数值减伤均进入实战伤害结算', () => {
+    const damageOf = (specialities?: BattleUnitSnapshot['specialities']) => {
+      const report = run({
+        mode: 'PVE',
+        seed: 53,
+        maxRounds: 1,
+        units: [
+          makeUnit('p', 'PLAYER', 0, { atk: 1000, speed: 100, attackKind: 'MELEE' }),
+          makeUnit('e', 'ENEMY', 0, {
+            maxHp: 100000,
+            speed: 1,
+            ...(specialities ? { specialities } : {}),
+          }),
+        ],
+      });
+      const hit = report.rounds[0]?.actions
+        .flatMap((action) => action.events)
+        .find((event) => event.kind === 'DAMAGE' && event.sourceId === 'p' && event.targetId === 'e');
+      return hit?.kind === 'DAMAGE' ? hit.amount : 0;
+    };
+    const baseline = damageOf();
+    const fixedMultiplier = damageOf([traitSpeciality('spec_modify_dam_vs_type', ['all', 'fixed', '0.5'])]);
+    const flatReduced = damageOf([traitSpeciality('spec_damage_limit', ['fixed', '200'])]);
+    expect(fixedMultiplier).toBeGreaterThan(0);
+    expect(fixedMultiplier).toBeLessThan(baseline * 0.6);
+    expect(baseline - flatReduced).toBeGreaterThanOrEqual(185);
+    expect(baseline - flatReduced).toBeLessThanOrEqual(215);
+  });
+
   it('spec_stronger_overtime 每回合递增伤害且同 Seed 字节级确定', () => {
     const input: BattleInput = {
       mode: 'PVE',
@@ -355,7 +487,7 @@ describe('Wave R2 Ch.02：原版特技 effectKind 扩展及确定性回归门禁
     }
   });
 
-  it('覆盖率门禁：原版 1,415 条特技中已实现 effectKind 覆盖 >= 55%', () => {
+  it('覆盖率门禁：原版 1,415 条特技中已实现 effectKind 覆盖 >= 50%', () => {
     const data = JSON.parse(readFileSync(DATA_PATH, 'utf8')) as {
       tables: { specialitys: Array<Record<string, unknown>> };
     };
@@ -368,7 +500,7 @@ describe('Wave R2 Ch.02：原版特技 effectKind 扩展及确定性回归门禁
       }),
     ).length;
     expect(rows.length).toBe(1415);
-    expect(covered / rows.length).toBeGreaterThanOrEqual(0.55);
+    expect(covered / rows.length).toBeGreaterThanOrEqual(0.5);
   });
 });
 

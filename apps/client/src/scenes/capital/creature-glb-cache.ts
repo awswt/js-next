@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { resolveAssetUrl } from '../../net/endpoints';
+import { markSharedAsset } from '../../assets/asset-registry';
 import { batchNormalizedHierarchy } from './capital-batch';
 
 export interface NormalizedCapitalGlb {
@@ -56,11 +57,14 @@ const rawGltfCache = new Map<string, Promise<GLTF | null>>();
 export function loadRawCapitalGltf(relativePath: string): Promise<GLTF | null> {
   const existing = rawGltfCache.get(relativePath);
   if (existing) return existing;
-  const url = resolveAssetUrl(relativePath);
+  const url = /^https?:\/\//i.test(relativePath) ? relativePath : resolveAssetUrl(relativePath);
   const task = new Promise<GLTF | null>((resolve) => {
     loader.load(
       url,
       (gltf) => {
+        // 原始缓存场景会被 SkeletonUtils.clone 共享几何体/材质/贴图，标记为跨场共享资产，
+        // 防止退出战斗时 disposeObject3D 误销毁缓存资源。
+        markSharedAsset(gltf.scene);
         gltf.scene.traverse((obj) => {
           if (obj instanceof THREE.Mesh) {
             obj.frustumCulled = false;

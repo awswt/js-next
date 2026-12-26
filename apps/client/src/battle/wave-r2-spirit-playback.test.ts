@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BattleReport, SpiritActionFrame, TurnActionFrame } from '@js/shared';
 import {
   computeUnitStats,
+  computeSpiritStats,
   describeSpiritAction,
   flattenPlaybackSteps,
   spiritDurationMs,
@@ -17,6 +18,8 @@ import {
   buildBattlePlaybackTimeline,
   getActionPlaybackInfo,
   getSnapshotForActionIndex,
+  LANE_Z_OFFSETS,
+  RANK_X_OFFSETS,
   slotToBattleWorldPosition,
   unitBattleGridKey,
 } from '../scenes/battle/battle-timeline';
@@ -117,9 +120,19 @@ describe('Wave R2 Ch.23：客户端灵兽回放链路', () => {
     expect(vitalsAt(report, 1).e1?.hp).toBe(100);
 
     const stats = computeUnitStats(report);
-    const spiritStats = stats.find((item) => item.id === 'spirit:PLAYER:1');
-    expect(spiritStats).toMatchObject({ side: 'PLAYER', name: '虬龙', damageDealt: 100 });
+    // 灵兽不混入武将战绩列表（避免存活人数/MVP 污染）
+    expect(stats.find((item) => item.id === 'spirit:PLAYER:1')).toBeUndefined();
+    expect(stats).toHaveLength(2);
     expect(stats.find((item) => item.id === 'p1')?.damageDealt).toBe(300);
+    expect(stats.find((item) => item.id === 'e1')?.damageTaken).toBe(400);
+    const spiritStats = computeSpiritStats(report);
+    expect(spiritStats[0]).toMatchObject({
+      id: 'spirit:PLAYER:1',
+      side: 'PLAYER',
+      name: '虬龙',
+      damageDealt: 100,
+      alive: false,
+    });
   });
 
   it('导演时间轴为灵兽步生成独立帧与时长，终局血量与权威战报一致', () => {
@@ -165,5 +178,16 @@ describe('Wave R2 Ch.23：客户端灵兽回放链路', () => {
     const legacyBack = slotToBattleWorldPosition('PLAYER', 6);
     expect(frontRight[0]).toBeGreaterThan(legacyBack[0]);
     expect(frontRight[2]).not.toBe(legacyBack[2]);
+  });
+
+  it('4×4 排距/路距大于底座与脚台尺寸，满员相邻站位不穿模', () => {
+    for (let index = 1; index < RANK_X_OFFSETS.length; index += 1) {
+      expect(RANK_X_OFFSETS[index]! - RANK_X_OFFSETS[index - 1]!).toBeGreaterThan(1.24);
+    }
+    for (let index = 1; index < LANE_Z_OFFSETS.length; index += 1) {
+      expect(LANE_Z_OFFSETS[index]! - LANE_Z_OFFSETS[index - 1]!).toBeGreaterThan(1.4);
+    }
+    expect(Math.max(...RANK_X_OFFSETS)).toBeLessThan(6.75);
+    expect(Math.max(...LANE_Z_OFFSETS)).toBeLessThan(3.35);
   });
 });

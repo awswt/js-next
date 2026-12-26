@@ -548,8 +548,8 @@ export function createBattleSharedGeometries(): BattleSharedGeometries {
   const arenaDeck = buildArenaDeckGeometry();
   const arenaRim = buildArenaRimGeometry();
   const arenaCliff = buildArenaCliffGeometry();
-  const gridPad = new BoxGeometry(1.42, 0.06, 1.62);
-  const gridPadFrame = new RingGeometry(0.62, 0.72, 4);
+  const gridPad = new BoxGeometry(1.24, 0.06, 1.4);
+  const gridPadFrame = new RingGeometry(0.54, 0.63, 4);
   const baguaRing = new RingGeometry(1.18, 1.32, 8);
   const pillarStone = buildPillarStoneGeometry();
   const pillarLamp = new OctahedronGeometry(0.18, 0);
