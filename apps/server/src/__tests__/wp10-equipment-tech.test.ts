@@ -877,6 +877,119 @@ describe('WP10 战斗/属性接入', () => {
     const tpl32At25 = getArtifactAttributeBonuses(wp10Tables, 32, 25);
     expect(tpl32At25.totals.spec_hp).toBe(200 + 400 + 600 + 800 + 1000 + 1200 + 1400 + 1800);
   });
+
+  it('护符自身神铸特技按阶位接入 bonusesByHeroId（S0-1：英勇→暴击伤害、闪避、兵力→HP）', async () => {
+    const guest = await createGuest();
+    await topUp(guest.playerId);
+    const state = await getState(guest.headers);
+    const heroId = state.equipment.find((row) => row.equippedHeroId)?.equippedHeroId;
+    expect(heroId).toBeTruthy();
+    const starterAmulet = state.amulets[0]!;
+    expect(starterAmulet.templateId).toBe(4); // 首发灵龟金符：1 阶桃符、未神铸、无神铸特技
+    expect(starterAmulet.specialId).toBeNull();
+
+    const flatOf = (bonus: { flatBonuses: ReadonlyArray<{ stat: string; value: number }> } | undefined) =>
+      Object.fromEntries((bonus?.flatBonuses ?? []).map((entry) => [entry.stat, entry.value])) as Record<string, number>;
+    const baseline = state.bonusesByHeroId[heroId!]!;
+    const baseFlat = flatOf(baseline);
+
+    // 兑换瑞凤神符（模板 24，唯一带 amulet_specials 神铸特技的护符）；1 阶桃符尚未神铸 → 自身不加成
+    const exchanged = await expectMutation('/api/v1/amulets/exchange', guest.headers, { templateId: 24 });
+    const amuletId = String(exchanged.result?.amuletId);
+    const equipped = await expectMutation(`/api/v1/amulets/${amuletId}/equip`, guest.headers, { heroId });
+    expect(equipped.state.amulets.find((row) => row.id === amuletId)).toMatchObject({
+      templateId: 24,
+      rank: 1,
+      specialId: null,
+      equippedHeroId: heroId,
+    });
+    expect(equipped.state.bonusesByHeroId[heroId!]).toEqual(baseline);
+
+    // 神铸到 2 阶金符：特技 2（极效英勇线）→ idsuit_effect2=403 spec_heroic=160 → critDamageBonus +1.6
+    const forged2 = await expectMutation(`/api/v1/amulets/${amuletId}/forge`, guest.headers);
+    expect(forged2.state.amulets.find((row) => row.id === amuletId)).toMatchObject({ rank: 2, specialId: 2 });
+    expect(forged2.result).toMatchObject({
+      kind: 'amulet-forge',
+      rank: 2,
+      copperCost: 40000,
+      specialId: 2,
+      specialEffectIds: [387, 403, 419, 435],
+    });
+    const bonus2 = forged2.state.bonusesByHeroId[heroId!]!;
+    expect(bonus2.percentageBonuses.critDamageBonus - baseline.percentageBonuses.critDamageBonus).toBeCloseTo(1.6, 6);
+    expect(flatOf(bonus2)).toEqual(baseFlat);
+    expect(bonus2.percentageBonuses.dodgeRateBonus).toBeCloseTo(baseline.percentageBonuses.dodgeRateBonus, 6);
+
+    // 3 阶玉符：特技 3（极效闪避线）→ idsuit_effect3=418 spec_dodge=9 → dodgeRateBonus +0.09，英勇线不再生效
+    const forged3 = await expectMutation(`/api/v1/amulets/${amuletId}/forge`, guest.headers);
+    expect(forged3.result).toMatchObject({
+      kind: 'amulet-forge',
+      rank: 3,
+      copperCost: 60000,
+      specialId: 3,
+      specialEffectIds: [386, 402, 418, 434],
+    });
+    const bonus3 = forged3.state.bonusesByHeroId[heroId!]!;
+    expect(bonus3.percentageBonuses.dodgeRateBonus - baseline.percentageBonuses.dodgeRateBonus).toBeCloseTo(0.09, 6);
+    expect(bonus3.percentageBonuses.critDamageBonus).toBeCloseTo(baseline.percentageBonuses.critDamageBonus, 6);
+
+    // 4 阶秘符：特技 4（极效兵力线）→ idsuit_effect4=569 spec_hp=1600 → HP +1600，闪避线不再生效
+    const forged4 = await expectMutation(`/api/v1/amulets/${amuletId}/forge`, guest.headers);
+    expect(forged4.result).toMatchObject({
+      kind: 'amulet-forge',
+      rank: 4,
+      copperCost: 80000,
+      specialId: 4,
+      specialEffectIds: [554, 559, 564, 569],
+    });
+    const bonus4 = forged4.state.bonusesByHeroId[heroId!]!;
+    expect(flatOf(bonus4).HP ?? 0).toBe((baseFlat.HP ?? 0) + 1600);
+    expect(flatOf(bonus4).ATK ?? 0).toBe(baseFlat.ATK ?? 0);
+    expect(bonus4.percentageBonuses.dodgeRateBonus).toBeCloseTo(baseline.percentageBonuses.dodgeRateBonus, 6);
+
+    // 已到最高阶位（4 阶）→ 409 且不扣费
+    const beforeMaxed = await balances(guest.playerId);
+    const maxed = await postMutation(`/api/v1/amulets/${amuletId}/forge`, guest.headers);
+    expect(maxed.statusCode).toBe(409);
+    expect((await balances(guest.playerId)).copper).toBe(beforeMaxed.copper);
+
+    // 战力单一管道：computeHeroStats 中 2 阶暴击伤害 +1.6、4 阶 HP +1600 均真实生效
+    const tables = app.context.tables;
+    const heroRes = await app.context.db.client.execute({
+      sql: 'SELECT template_id FROM player_heroes WHERE id = ?',
+      args: [heroId!],
+    });
+    const heroTemplateId = String((heroRes.rows[0] as unknown as Record<string, unknown>).template_id);
+    const hero = tables.heroes.find((row) => row.id === heroTemplateId);
+    expect(hero).toBeTruthy();
+    const baselineStats = computeHeroStats({
+      hero: hero!,
+      level: 1,
+      star: 1,
+      equipmentBonuses: baseline.flatBonuses,
+      percentageBonuses: baseline.percentageBonuses,
+    });
+    const stats2 = computeHeroStats({
+      hero: hero!,
+      level: 1,
+      star: 1,
+      equipmentBonuses: bonus2.flatBonuses,
+      percentageBonuses: bonus2.percentageBonuses,
+    });
+    expect(stats2.critDamage - baselineStats.critDamage).toBeCloseTo(1.6, 6);
+    const stats4 = computeHeroStats({
+      hero: hero!,
+      level: 1,
+      star: 1,
+      equipmentBonuses: bonus4.flatBonuses,
+      percentageBonuses: bonus4.percentageBonuses,
+    });
+    const hpPct = bonus4.percentageBonuses.hpPct ?? 0;
+    const baseHpFlat = baseFlat.HP ?? 0;
+    expect(stats4.hp).toBe(Math.max(1, Math.round((hero!.base.hp + baseHpFlat + 1600) * (1 + hpPct))));
+    expect(stats4.hp).toBeGreaterThan(Math.max(1, Math.round((hero!.base.hp + baseHpFlat) * (1 + hpPct))));
+    expect(stats4.atk).toBe(baselineStats.atk);
+  });
 });
 
 describe('WP10 等级硬锁（Ch.75）', () => {

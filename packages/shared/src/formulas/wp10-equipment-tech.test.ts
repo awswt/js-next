@@ -11,6 +11,7 @@ import {
   computeEquipmentSetActivation,
   computeTechTreeBonuses,
   doesGemSuitMatch,
+  getAmuletAttributeBonuses,
   getAmuletDisassembleRefund,
   getAmuletExchangeQuote,
   getAmuletForgeQuote,
@@ -387,5 +388,74 @@ describe('WP10 法宝自身词条属性（S0-2 战力单一管道）', () => {
     expect(unknown.totals).toEqual({});
     // 减伤词条受 MAX_DAMAGE_REDUCTION(0.95) 上限约束（模板 106 两条词条轨在 40 级累计远超 100%）
     expect(getArtifactAttributeBonuses(tables, 106, 40).percentageBonuses.dmgReduction).toBe(0.95);
+  });
+});
+
+describe('WP10 护符自身神铸特技（S0-1 战力单一管道）', () => {
+  it('瑞凤神符（模板 24）各特技线按当前阶位取 idsuit_effectN 对应的 gem_suits 词条', () => {
+    // 特技 2 = 极效英勇线：120 / 160 / 200 / 240 → critDamageBonus 1.2 / 1.6 / 2.0 / 2.4
+    expect(getAmuletAttributeBonuses(tables, { templateId: 24, rank: 1, specialId: 2 })).toMatchObject({
+      effectId: 387,
+      propertyName: 'spec_heroic',
+      propertyValue: 120,
+      flatBonuses: [],
+    });
+    expect(getAmuletAttributeBonuses(tables, { templateId: 24, rank: 2, specialId: 2 }).percentageBonuses.critDamageBonus).toBeCloseTo(1.6, 6);
+    expect(getAmuletAttributeBonuses(tables, { templateId: 24, rank: 3, specialId: 2 }).percentageBonuses.critDamageBonus).toBeCloseTo(2.0, 6);
+    expect(getAmuletAttributeBonuses(tables, { templateId: 24, rank: 4, specialId: 2 }).percentageBonuses.critDamageBonus).toBeCloseTo(2.4, 6);
+
+    // 特技 4 = 极效兵力线：800 / 1060 / 1320 / 1600 → HP 绝对值
+    expect(getAmuletAttributeBonuses(tables, { templateId: 24, rank: 1, specialId: 4 })).toMatchObject({
+      effectId: 554,
+      flatBonuses: [{ stat: 'HP', value: 800 }],
+    });
+    expect(getAmuletAttributeBonuses(tables, { templateId: 24, rank: 4, specialId: 4 })).toMatchObject({
+      effectId: 569,
+      flatBonuses: [{ stat: 'HP', value: 1600 }],
+    });
+
+    // 特技 5 = 极效法力线：800 / 1060 / 1320 / 1600 → ATK 绝对值
+    expect(getAmuletAttributeBonuses(tables, { templateId: 24, rank: 4, specialId: 5 })).toMatchObject({
+      effectId: 446,
+      propertyName: 'spec_spell',
+      flatBonuses: [{ stat: 'ATK', value: 1600 }],
+    });
+
+    // 特技 3 = 极效闪避线（5 / 7 / 9 / 10）与特技 7 = 极效命中线（10 / 10 / 17 / 20）、特技 8 = 极效抵挡线（10 / 13 / 17 / 20）
+    expect(getAmuletAttributeBonuses(tables, { templateId: 24, rank: 3, specialId: 3 }).percentageBonuses.dodgeRateBonus).toBeCloseTo(0.09, 6);
+    expect(getAmuletAttributeBonuses(tables, { templateId: 24, rank: 4, specialId: 7 }).percentageBonuses.critRateBonus).toBeCloseTo(0.2, 6);
+    expect(getAmuletAttributeBonuses(tables, { templateId: 24, rank: 4, specialId: 8 }).percentageBonuses.blockRateBonus).toBeCloseTo(0.2, 6);
+
+    // 特技 1 = 极效韧性线、特技 6 = 极效先攻线：引擎无对应字段 → 显式忽略，不产生任何加成
+    const resilience = getAmuletAttributeBonuses(tables, { templateId: 24, rank: 4, specialId: 1 });
+    expect(resilience.effectId).toBe(436);
+    expect(resilience.flatBonuses).toEqual([]);
+    expect(resilience.percentageBonuses).toMatchObject({ dmgReduction: 0, hpPct: 0, atkPct: 0, critRateBonus: 0 });
+    const initiative = getAmuletAttributeBonuses(tables, { templateId: 24, rank: 4, specialId: 6 });
+    expect(initiative.effectId).toBe(439);
+    expect(initiative.flatBonuses).toEqual([]);
+    expect(initiative.percentageBonuses.speedPct ?? 0).toBe(0);
+  });
+
+  it('未神铸 / 无效特技 / 非瑞凤神符模板不给自身属性；阶位越界按边界取值；结果确定', () => {
+    // 未神铸（specialId 为空）→ 无自身属性
+    const unfortged = getAmuletAttributeBonuses(tables, { templateId: 24, rank: 1, specialId: null });
+    expect(unfortged).toMatchObject({ effectId: null, flatBonuses: [] });
+    expect(unfortged.percentageBonuses).toMatchObject({ critDamageBonus: 0, dmgBonus: 0 });
+    // 特技行只属于瑞凤神符（模板 24）：其它模板即便传入 specialId 也不生效
+    expect(getAmuletAttributeBonuses(tables, { templateId: 4, rank: 2, specialId: 2 }).effectId).toBeNull();
+    // 不存在的特技行 → 无
+    expect(getAmuletAttributeBonuses(tables, { templateId: 24, rank: 2, specialId: 99 }).effectId).toBeNull();
+    // 阶位越界：0 视为 1 阶；9 按最高阶 4 取值
+    expect(getAmuletAttributeBonuses(tables, { templateId: 24, rank: 0, specialId: 2 })).toEqual(
+      getAmuletAttributeBonuses(tables, { templateId: 24, rank: 1, specialId: 2 }),
+    );
+    expect(getAmuletAttributeBonuses(tables, { templateId: 24, rank: 9, specialId: 2 })).toEqual(
+      getAmuletAttributeBonuses(tables, { templateId: 24, rank: 4, specialId: 2 }),
+    );
+    // 确定性
+    expect(getAmuletAttributeBonuses(tables, { templateId: 24, rank: 4, specialId: 4 })).toEqual(
+      getAmuletAttributeBonuses(tables, { templateId: 24, rank: 4, specialId: 4 }),
+    );
   });
 });

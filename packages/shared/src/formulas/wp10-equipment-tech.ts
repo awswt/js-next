@@ -718,6 +718,62 @@ export function getAmuletDisassembleRefund(tables: Wp10Tables, quality: number):
 }
 
 /* -------------------------------------------------------------------------- */
+/* 4.1 护符自身神铸特技 → 战斗属性（S0-1 战力单一管道）                        */
+/* -------------------------------------------------------------------------- */
+
+export interface Wp10AmuletAttributeBonuses {
+  /** 当前阶位生效的神铸特技效果 id（`gem_suits.id`）；未神铸 / 无特技 / 无效时为 null */
+  effectId: number | null;
+  propertyName: string | null;
+  propertyValue: number;
+  flatBonuses: StatBonus[];
+  percentageBonuses: PercentageModifiers;
+}
+
+/**
+ * 护符自身属性（S0-1）：原版护符表（`amulet_templates/qualitys/ranks`）只有品质与槽位数，
+ * 没有独立数值列；护符自身战力来自「神铸特技」——`amulet_specials` 行的 `idsuit_effect1..4`
+ * 依次对应阶位 1..4（桃符 / 金符 / 玉符 / 秘符）生效的 `gem_suits` 效果行。
+ * - 未神铸（`specialId` 为空）的桃符不提供自身属性；
+ * - 神铸后取 `specialId` 对应特技行在当前阶位的那一档效果（`property_name/property_value`）；
+ * - 词条落位口径与法宝词条完全一致（`resolveWp10PropertyAttributeBonuses`：绝对值词条落
+ *   ATK/DEF/HP，百分点词条 ÷100 落百分比，无引擎字段的韧性/先攻显式忽略）。
+ * @param input.rank 护符当前阶位（1..4，超出范围按边界阶位取值）
+ * @param input.specialId 护符已获得的神铸特技行 id；为空表示尚未神铸出特技
+ */
+export function getAmuletAttributeBonuses(
+  tables: Wp10Tables,
+  input: { templateId: number; rank: number; specialId?: number | null },
+): Wp10AmuletAttributeBonuses {
+  const lookup = createWp10Lookup(tables);
+  const empty: Wp10AmuletAttributeBonuses = {
+    effectId: null,
+    propertyName: null,
+    propertyValue: 0,
+    flatBonuses: [],
+    percentageBonuses: emptyWp10Percentage(),
+  };
+  const specialId = toInt(input.specialId, 0);
+  if (specialId <= 0) return empty;
+  const specials = lookup.amuletSpecialsByTemplate.get(toInt(input.templateId, 0)) ?? [];
+  const special = specials.find((row) => row.id === specialId);
+  if (!special) return empty;
+  const rank = clamp(toInt(input.rank, 1), 1, WP10_AMULET_MAX_RANK);
+  const effectIds = [special.idsuit_effect1, special.idsuit_effect2, special.idsuit_effect3, special.idsuit_effect4];
+  const effectId = effectIds[rank - 1];
+  if (typeof effectId !== 'number' || effectId <= 0) return empty;
+  const suit = lookup.gemSuitById.get(String(effectId));
+  const propertyName = suit?.property_name ?? null;
+  const propertyValue =
+    typeof suit?.property_value === 'number' && Number.isFinite(suit.property_value) ? suit.property_value : 0;
+  if (!propertyName || propertyValue === 0) {
+    return { ...empty, effectId };
+  }
+  const resolved = resolveWp10PropertyAttributeBonuses({ [propertyName]: propertyValue });
+  return { effectId, propertyName, propertyValue, ...resolved };
+}
+
+/* -------------------------------------------------------------------------- */
 /* 5. 法宝：升级 / 降级 / 继承 / 制衡                                          */
 /* -------------------------------------------------------------------------- */
 
@@ -830,12 +886,12 @@ export function resolveArtifactLuck(
  *
  * 1. 累加语义：同一模板在多个等级重复给出同名 `attrib`（甚至同 level 多行），法宝当前等级 L
  *    的词条总值 = 所有 `level <= L` 的行按属性名累加 `param`。
- * 2. 绝对值词条（`ARTIFACT_FLAT_ATTRIB_STATS`）：量级 400~1200，与 50 级英雄基础属性同阶
+ * 2. 绝对值词条（`WP10_FLAT_EFFECT_PROPERTIES`）：量级 400~1200，与 50 级英雄基础属性同阶
  *    （ATK≈1000 / DEF≈600 / HP≈9000），直接作为 StatBonus 绝对值叠加：
  *    - `spec_attack`、`spec_spell` → ATK
  *    - `spec_defence` → DEF
  *    - `spec_hp` → HP
- * 3. 百分点词条（`ARTIFACT_PERCENTAGE_ATTRIBS`，`param ÷ 100`，与科技树/宝石同口径）：
+ * 3. 百分点词条（`WP10_PERCENT_EFFECT_PROPERTIES`，`param ÷ 100`，与科技树/宝石同口径）：
  *    - `spec_hit`、`spec_crit` → critRateBonus
  *    - `spec_dodge` → dodgeRateBonus
  *    - `spec_block`、`spec_counter` → blockRateBonus
@@ -848,15 +904,16 @@ export function resolveArtifactLuck(
  *      95% 减伤或给出 +1000% 以上速度，属错误口径，故显式排除。
  *    - `spec1`~`spec6`、`skill`、`skill_mod`、`spec`、`normal_skill_mod`、
  *      `normal_additional_skill`、`additional_skill`：特殊效果 / 技能 ID，不是数值词条。
+ * 该口径同样用于护符神铸特技（`getAmuletAttributeBonuses`），两处共用 `resolveWp10PropertyAttributeBonuses`。
  */
-const ARTIFACT_FLAT_ATTRIB_STATS: Readonly<Record<string, 'ATK' | 'DEF' | 'HP'>> = {
+const WP10_FLAT_EFFECT_PROPERTIES: Readonly<Record<string, 'ATK' | 'DEF' | 'HP'>> = {
   spec_attack: 'ATK',
   spec_spell: 'ATK',
   spec_defence: 'DEF',
   spec_hp: 'HP',
 };
 
-const ARTIFACT_PERCENTAGE_ATTRIBS: Readonly<Record<string, keyof PercentageModifiers>> = {
+const WP10_PERCENT_EFFECT_PROPERTIES: Readonly<Record<string, keyof PercentageModifiers>> = {
   spec_hit: 'critRateBonus',
   spec_crit: 'critRateBonus',
   spec_dodge: 'dodgeRateBonus',
@@ -867,6 +924,42 @@ const ARTIFACT_PERCENTAGE_ATTRIBS: Readonly<Record<string, keyof PercentageModif
   spec_crit_reduce: 'dmgReduction',
   spec_heroic: 'critDamageBonus',
 };
+
+export interface Wp10PropertyAttributeBonuses {
+  flatBonuses: StatBonus[];
+  percentageBonuses: PercentageModifiers;
+}
+
+/**
+ * 将「原版词条属性名 → 数值」聚合表落位到战斗属性（法宝词条与护符神铸特技共用口径，见上方注释）。
+ * 纯函数、确定性：同一输入恒得同一输出（dmgReduction 受 MAX_DAMAGE_REDUCTION 上限约束）。
+ */
+export function resolveWp10PropertyAttributeBonuses(totals: Record<string, number>): Wp10PropertyAttributeBonuses {
+  const percentage = emptyWp10Percentage();
+  const flatMap = new Map<'ATK' | 'DEF' | 'HP', number>();
+  for (const name of Object.keys(totals).sort((a, b) => a.localeCompare(b))) {
+    const total = totals[name]!;
+    if (!Number.isFinite(total) || total === 0) continue;
+    const flatStat = WP10_FLAT_EFFECT_PROPERTIES[name];
+    if (flatStat) {
+      flatMap.set(flatStat, (flatMap.get(flatStat) ?? 0) + total);
+      continue;
+    }
+    const field = WP10_PERCENT_EFFECT_PROPERTIES[name];
+    if (!field) continue;
+    const value = total / 100;
+    if (field === 'dmgReduction') {
+      percentage.dmgReduction = Math.min(MAX_DAMAGE_REDUCTION, (percentage.dmgReduction ?? 0) + value);
+    } else {
+      percentage[field] = (percentage[field] ?? 0) + value;
+    }
+  }
+  const flatBonuses: StatBonus[] = [...flatMap.entries()]
+    .filter(([, value]) => value > 0)
+    .map(([stat, value]) => ({ stat, value }))
+    .sort((a, b) => a.stat.localeCompare(b.stat));
+  return { flatBonuses, percentageBonuses: percentage };
+}
 
 export interface Wp10ArtifactAttributeBonuses {
   /** 截至该等级按属性名累加的原始词条总值（调试 / 面板展示用） */
@@ -886,9 +979,7 @@ export function getArtifactAttributeBonuses(
   level: number,
 ): Wp10ArtifactAttributeBonuses {
   const lookup = createWp10Lookup(tables);
-  const percentage = emptyWp10Percentage();
   const totals: Record<string, number> = {};
-  const flatMap = new Map<'ATK' | 'DEF' | 'HP', number>();
   const currentLevel = Math.max(1, toInt(level, 1));
   const rows = lookup.artifactAttribParamsByTemplate.get(toInt(templateId, 0)) ?? [];
   for (const row of rows) {
@@ -899,27 +990,7 @@ export function getArtifactAttributeBonuses(
     if (!name) continue;
     totals[name] = (totals[name] ?? 0) + param;
   }
-  for (const name of Object.keys(totals).sort((a, b) => a.localeCompare(b))) {
-    const total = totals[name]!;
-    const flatStat = ARTIFACT_FLAT_ATTRIB_STATS[name];
-    if (flatStat) {
-      flatMap.set(flatStat, (flatMap.get(flatStat) ?? 0) + total);
-      continue;
-    }
-    const field = ARTIFACT_PERCENTAGE_ATTRIBS[name];
-    if (!field) continue;
-    const value = total / 100;
-    if (field === 'dmgReduction') {
-      percentage.dmgReduction = Math.min(MAX_DAMAGE_REDUCTION, (percentage.dmgReduction ?? 0) + value);
-    } else {
-      percentage[field] = (percentage[field] ?? 0) + value;
-    }
-  }
-  const flatBonuses: StatBonus[] = [...flatMap.entries()]
-    .filter(([, value]) => value > 0)
-    .map(([stat, value]) => ({ stat, value }))
-    .sort((a, b) => a.stat.localeCompare(b.stat));
-  return { totals, flatBonuses, percentageBonuses: percentage };
+  return { totals, ...resolveWp10PropertyAttributeBonuses(totals) };
 }
 
 export interface Wp10ArtifactDowngradeQuote {
