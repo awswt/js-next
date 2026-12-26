@@ -1,6 +1,7 @@
 /**
  * Phase 5 REST 路由：养成、神将榜、福利、聊天历史、秘宝迷宫。
  * （原押镖劫镖路由已于 Wave R3 下线，统一归口 WP14A 镖局 /convoy/*。）
+ * （原 /fairies* 旧仙子路由已于 Wave R3 下线，灵兽统一归口 WP3 /spirits/*。）
  * 所有结算在事务内调用权威服务完成，前端只提交意图。
  */
 import type { FastifyPluginAsync } from 'fastify';
@@ -13,7 +14,6 @@ import {
   AutoEquipRequestSchema,
   EnhanceRequestSchema,
   EquipRequestSchema,
-  FairyDeployRequestSchema,
   HeroActionParamsSchema,
   HeroAscendRequestSchema,
   HeroLevelUpRequestSchema,
@@ -39,14 +39,12 @@ import {
   activateStarSpirit,
   ascendHero,
   autoEquip,
-  deployFairy,
   equipAmulet,
   equipItem,
   enhanceEquipment,
   getCodex,
   getInventoryView,
   levelUpHero,
-  listFairies,
   listAmulets,
   listEquipmentViews,
   reforgeEquipment,
@@ -256,22 +254,6 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
       return equipAmulet(repos, ctx.tables, auth.playerId, body.heroId, body.amuletInstanceId, now);
-    });
-  });
-
-  app.get('/fairies', { preHandler: growthGuard }, async (request) => {
-    const auth = getAuth(request);
-    const repos = createRepositories(ctx.db.db);
-    return listFairies(repos, ctx.tables, auth.playerId);
-  });
-
-  app.post('/fairies/deploy', { preHandler: growthGuard }, async (request) => {
-    const auth = getAuth(request);
-    const body = parseInput(FairyDeployRequestSchema, request.body);
-    const now = ctx.now();
-    return ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return deployFairy(repos, ctx.tables, auth.playerId, body.fairyId, now);
     });
   });
 

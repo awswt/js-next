@@ -47,8 +47,6 @@ import {
   EnhanceResponseSchema,
   EquipResponseSchema,
   EquipmentListResponseSchema,
-  FairiesResponseSchema,
-  FairyDeployResponseSchema,
   HeroAscendResponseSchema,
   HeroLevelUpResponseSchema,
   InventoryViewResponseSchema,
@@ -263,14 +261,16 @@ describe('Phase 5 养成闭环（聚贤馆 → 升级升星 → 图鉴 → 装�
     const amu = parse(AmuletEquipResponseSchema, amuRes);
     expect(amu.owned.find((a) => a.id === amulets.owned[0]!.id)?.equippedHeroId).toBe(hero!.id);
 
-    // 灵兽
-    const fairies = parse(FairiesResponseSchema, await app.inject({ method: 'GET', url: '/api/v1/fairies', headers: g.headers }));
-    expect(fairies.unlockedIds.length).toBeGreaterThanOrEqual(1);
-    const fairyId = fairies.unlockedIds[0]!;
-    const deployRes = await app.inject({ method: 'POST', url: '/api/v1/fairies/deploy', headers: g.headers, payload: { fairyId } });
-    const deployed = parse(FairyDeployResponseSchema, deployRes);
-    expect(deployed.fairyId).toBe(fairyId);
-    expect(deployed.aura.length).toBeGreaterThan(0);
+    // 旧仙子路由已于 Wave R3 下线（灵兽统一归口 WP3 /spirits/*），旧入口必须 404
+    const retiredFairies = await app.inject({ method: 'GET', url: '/api/v1/fairies', headers: g.headers });
+    expect(retiredFairies.statusCode).toBe(404);
+    const retiredFairyDeploy = await app.inject({
+      method: 'POST',
+      url: '/api/v1/fairies/deploy',
+      headers: g.headers,
+      payload: { fairyId: 'fairy_xuanwu' },
+    });
+    expect(retiredFairyDeploy.statusCode).toBe(404);
 
     // 星灵（配置驱动取首个无前置节点）
     const catalog = parse(CatalogResponseSchema, await app.inject({ method: 'GET', url: '/api/v1/catalog' }));
@@ -643,7 +643,7 @@ describe('Phase 5 WebSocket：世界聊天 + 实时在线 PK', () => {
     }
   }, 20_000);
 
-  it('审计回归：护符改穿不复制属性、一键装备清空被剥离武将、实时 PK 拒绝超额/重复提交并生效灵兽光环', async () => {
+  it('审计回归：护符改穿不复制属性、一键装备清空被剥离武将、实时 PK 拒绝超额/重复提交且战报属性与面板一致（旧仙子路由已下线）', async () => {
     const port = await ensureWsPort();
     const a = await createGuest();
     const b = await createGuest();
@@ -702,12 +702,8 @@ describe('Phase 5 WebSocket：世界聊天 + 实时在线 PK', () => {
       }
     }
 
-    // 3) 实时 PK：抽卡补足 >=4 名武将 + 派遣灵兽，校验超额上阵被拒、重复提交被拒、灵兽光环进入战报属性
+    // 3) 实时 PK：抽卡补足 >=4 名武将，校验超额上阵被拒、重复提交被拒、战报属性与面板一致
     parse(RecruitResponseSchema, await app.inject({ method: 'POST', url: '/api/v1/recruit', headers: a.headers, payload: { poolId: 'pool_gold', count: 10 } }));
-    const fairies = parse(FairiesResponseSchema, await app.inject({ method: 'GET', url: '/api/v1/fairies', headers: a.headers }));
-    const fairyId = fairies.unlockedIds[0]!;
-    const deployed = parse(FairyDeployResponseSchema, await app.inject({ method: 'POST', url: '/api/v1/fairies/deploy', headers: a.headers, payload: { fairyId } }));
-    expect(deployed.fairyId).toBe(fairyId);
 
     const stA = JSON.parse((await app.inject({ method: 'GET', url: '/api/v1/player/state', headers: a.headers })).body) as {
       heroes: { id: string; stats: { hp: number } }[];
@@ -742,7 +738,7 @@ describe('Phase 5 WebSocket：世界聊天 + 实时在线 PK', () => {
       const dupErr = await wsA.waitFor((m) => m.type === 'pvp:error' && m.code === 'CONFLICT', '重复提交被拒');
       expect(dupErr.type).toBe('pvp:error');
 
-      // B 提交触发结算，验证战报中 A 单位的 maxHp 与含灵兽光环的面板 hp 一致
+      // B 提交触发结算，验证战报中 A 单位的 maxHp 与面板 hp 一致（旧仙子光环已不可再变更，未出战则无光环）
       wsB.send({ type: 'pvp:formation:set', formation: [{ slot: 0, heroId: stB.heroes[0]!.id }] });
       const resA = await wsA.waitFor((m) => m.type === 'pvp:match:result', 'A 收到结算');
       if (resA.type !== 'pvp:match:result') throw new Error('unexpected');

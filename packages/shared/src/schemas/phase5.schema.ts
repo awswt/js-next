@@ -237,22 +237,6 @@ export const AmuletEquipResponseSchema = z.object({
 });
 export type AmuletEquipResponse = z.infer<typeof AmuletEquipResponseSchema>;
 
-export const FairyDeployRequestSchema = z.object({ fairyId: z.string().min(1).nullable() });
-export type FairyDeployRequest = z.infer<typeof FairyDeployRequestSchema>;
-
-export const FairiesResponseSchema = z.object({
-  fairyId: z.string().min(1).nullable(),
-  unlockedIds: z.array(Id),
-});
-export type FairiesResponse = z.infer<typeof FairiesResponseSchema>;
-
-export const FairyDeployResponseSchema = z.object({
-  fairyId: z.string().min(1).nullable(),
-  aura: z.array(AffixSchema),
-  playerState: PlayerStateResponseSchema,
-});
-export type FairyDeployResponse = z.infer<typeof FairyDeployResponseSchema>;
-
 /* ------------------------------ 星灵 / 科技 ------------------------------- */
 
 export const StarSpiritActivateRequestSchema = z.object({ nodeId: Id });

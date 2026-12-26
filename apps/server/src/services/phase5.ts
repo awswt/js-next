@@ -8,7 +8,6 @@ import {
   WP7_BUYBACK_WINDOW_MS,
   calcBuybackPrice,
   findAmuletRow,
-  findFairyRow,
   findRecruitPool,
   createSeededRng,
   computeHeroCombatPower,
@@ -23,8 +22,6 @@ import {
   type EquipmentInstanceState,
   type EquipmentSlotName,
   type EquipResponse,
-  type FairiesResponse,
-  type FairyDeployResponse,
   type FragmentState,
   type HeroAscendResponse,
   type HeroLevelUpResponse,
@@ -830,32 +827,6 @@ export async function equipAmulet(repos: Repositories, tables: LoadedTables, pla
   const heroState = stateAfter.heroes.find((row) => row.id === hero.id);
   if (!heroState) throw appError('INTERNAL_ERROR', '护符操作后的武将未出现在玩家快照中');
   return { hero: heroState, owned: toAmuletViews(await repos.p5.amulets.listByPlayer(playerId)), playerState: stateAfter };
-}
-
-/* ------------------------------ 灵兽 -------------------------------------- */
-
-export async function listFairies(repos: Repositories, tables: LoadedTables, playerId: string): Promise<FairiesResponse> {
-  const player = await repos.players.findById(playerId);
-  if (!player) throw appError('NOT_FOUND', '玩家不存在');
-  return { fairyId: player.fairyId ?? null, unlockedIds: tables.gameConfig.fairies.filter((row) => player.level >= row.requiredPlayerLevel).map((row) => row.id) };
-}
-
-export async function deployFairy(repos: Repositories, tables: LoadedTables, playerId: string, fairyId: string | null, now: number): Promise<FairyDeployResponse> {
-  await settle(repos, tables, playerId, now);
-  const player = await repos.players.findByIdForUpdate(playerId);
-  if (!player) throw appError('NOT_FOUND', '玩家不存在');
-  let aura: Affix[] = [];
-  if (fairyId !== null) {
-    const fairy = findFairyRow(tables.gameConfig, fairyId);
-    if (!fairy) throw appError('NOT_FOUND', `未找到灵兽: ${fairyId}`, { fairyId });
-    if (player.level < fairy.requiredPlayerLevel) {
-      throw appError('PREREQUISITE_NOT_MET', `主公等级达到 ${fairy.requiredPlayerLevel} 级方可契约 ${fairy.name}`, { requiredLevel: fairy.requiredPlayerLevel, level: player.level });
-    }
-    aura = fairy.aura.map((bonus) => ({ stat: bonus.stat, value: bonus.value }));
-  }
-  await repos.players.update(playerId, { fairyId, updatedAt: now });
-  const stateAfter = await settle(repos, tables, playerId, now);
-  return { fairyId, aura, playerState: stateAfter };
 }
 
 /* ------------------------------ 星灵 / 科技 ------------------------------- */

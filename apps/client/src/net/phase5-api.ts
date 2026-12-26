@@ -14,8 +14,6 @@ import {
   EnhanceResponseSchema,
   EquipmentListResponseSchema,
   EquipResponseSchema,
-  FairiesResponseSchema,
-  FairyDeployResponseSchema,
   HeroAscendResponseSchema,
   HeroLevelUpResponseSchema,
   InventoryViewResponseSchema,
@@ -45,8 +43,6 @@ import type {
   EquipmentListResponse,
   EquipmentSlotName,
   EquipResponse,
-  FairiesResponse,
-  FairyDeployResponse,
   FormationSlot,
   HeroAscendResponse,
   HeroLevelUpResponse,
@@ -164,16 +160,6 @@ export const phase5Api = {
       method: 'POST',
       body: { heroId, amuletInstanceId },
       schema: AmuletEquipResponseSchema,
-    }),
-
-  fairies: (): Promise<FairiesResponse> =>
-    apiRequest('/fairies', { schema: FairiesResponseSchema }),
-
-  deployFairy: (fairyId: string | null): Promise<FairyDeployResponse> =>
-    apiRequest('/fairies/deploy', {
-      method: 'POST',
-      body: { fairyId },
-      schema: FairyDeployResponseSchema,
     }),
 
   activateStarSpirit: (nodeId: string): Promise<StarSpiritActivateResponse> =>
