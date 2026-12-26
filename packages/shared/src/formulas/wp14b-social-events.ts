@@ -41,7 +41,7 @@ export const SOCIAL_VISIT_FRIEND_EXP = 10;
 export const SOCIAL_ASSIST_FRIEND_EXP = 15;
 export const SOCIAL_STAMINA_GIFT_AMOUNT = 10;
 export const MAX_ONLINE_STEP_SEC = 12 * 60 * 60;
-export const RETURN_MIN_ACCOUNT_AGE_DAYS = 7;
+export const RETURN_MIN_OFFLINE_DAYS = 7;
 export const MAX_SOCIAL_FLOWERS_PER_DAY = 99;
 
 export interface FlowerRule {
@@ -671,8 +671,9 @@ export function selectRegisterAwardTemplate(
   return eligible[0] ?? null;
 }
 
-export function returnGiftEligible(createdAt: number, nowMs: number): boolean {
-  return accountAgeDays(createdAt, nowMs) >= RETURN_MIN_ACCOUNT_AGE_DAYS;
+export function returnGiftEligible(lastLoginAt: number, nowMs: number): boolean {
+  if (!Number.isFinite(lastLoginAt) || !Number.isFinite(nowMs)) return false;
+  return nowMs - lastLoginAt >= RETURN_MIN_OFFLINE_DAYS * WP14B_MS_PER_DAY;
 }
 
 /* -------------------------------------------------------------------------- */

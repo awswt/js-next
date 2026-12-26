@@ -15,6 +15,7 @@ import {
   FRIEND_LOTTERY_EXP_PER_DRAW,
   FRIEND_LOTTERY_MAX_DAILY_DRAWS,
   MAX_SOCIAL_FLOWERS_PER_DAY,
+  RETURN_MIN_OFFLINE_DAYS,
   SOCIAL_ASSIST_FRIEND_EXP,
   SOCIAL_STAMINA_GIFT_AMOUNT,
   SOCIAL_VISIT_FRIEND_EXP,
@@ -126,6 +127,7 @@ import {
   playerCampaign,
   playerHeroes,
   players,
+  users,
   type P9Wp14bChatMessageRow,
   type P9Wp14bSocialProfileRow,
   type PlayerRow,
@@ -196,6 +198,78 @@ function isUniqueViolation(error: unknown): boolean {
 
 function accountPeriodKey(createdAt: number): string {
   return `account:${utcDateKey(createdAt)}`;
+}
+
+const RETURN_GIFT_ELIGIBILITY_EVENT_KEY = 'return-gift-eligibility';
+const RETURN_GIFT_ELIGIBILITY_SLOT_KEY = 'eligible';
+const SESSION_ACTIVITY_WRITE_INTERVAL_MS = 60_000;
+
+export async function recordReturnGiftEligibilityOnLogin(
+  tx: DbExecutor,
+  player: Pick<PlayerRow, 'id' | 'createdAt'>,
+  previousLastLoginAt: number,
+  now: number,
+): Promise<boolean> {
+  if (!returnGiftEligible(previousLastLoginAt, now)) return false;
+  await tx
+    .insert(p9Wp14bEventClaims)
+    .values({
+      playerId: player.id,
+      eventKey: RETURN_GIFT_ELIGIBILITY_EVENT_KEY,
+      periodKey: accountPeriodKey(player.createdAt),
+      slotKey: RETURN_GIFT_ELIGIBILITY_SLOT_KEY,
+      sourceTable: 'auth-login',
+      rawRewardsJson: '[]',
+      appliedRewardsJson: '[]',
+      createdAt: now,
+    })
+    .onConflictDoNothing();
+  return true;
+}
+
+export async function touchPlayerSessionActivity(
+  ctx: AppContext,
+  playerId: string,
+  now: number,
+): Promise<void> {
+  await ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findById(playerId);
+    if (!player) return;
+    const user = await repos.users.findByIdForUpdate(player.userId);
+    if (!user) return;
+    await recordReturnGiftEligibilityOnLogin(tx, player, user.lastLoginAt, now);
+    if (now - user.lastLoginAt >= SESSION_ACTIVITY_WRITE_INTERVAL_MS) {
+      await repos.users.update(user.id, { lastLoginAt: now });
+    }
+  });
+}
+
+async function isReturnGiftEligible(
+  tx: DbExecutor,
+  player: Pick<PlayerRow, 'id' | 'userId' | 'createdAt'>,
+  now: number,
+): Promise<boolean> {
+  const marker = await tx
+    .select({ id: p9Wp14bEventClaims.id })
+    .from(p9Wp14bEventClaims)
+    .where(
+      and(
+        eq(p9Wp14bEventClaims.playerId, player.id),
+        eq(p9Wp14bEventClaims.eventKey, RETURN_GIFT_ELIGIBILITY_EVENT_KEY),
+        eq(p9Wp14bEventClaims.periodKey, accountPeriodKey(player.createdAt)),
+        eq(p9Wp14bEventClaims.slotKey, RETURN_GIFT_ELIGIBILITY_SLOT_KEY),
+      ),
+    )
+    .limit(1);
+  if (marker.length > 0) return true;
+  const userRows = await tx
+    .select({ lastLoginAt: users.lastLoginAt })
+    .from(users)
+    .where(eq(users.id, player.userId))
+    .limit(1);
+  const lastLoginAt = userRows[0]?.lastLoginAt;
+  return lastLoginAt !== undefined && returnGiftEligible(lastLoginAt, now);
 }
 
 function profileView(row: P9Wp14bSocialProfileRow, player: PlayerRow): Wp14bSocialProfile {
@@ -2334,8 +2408,11 @@ export async function claimReturnGift(
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const player = await requirePlayer(tx, playerId, '玩家');
-    if (!returnGiftEligible(player.createdAt, now)) {
-      throw appError('PREREQUISITE_NOT_MET', `账号注册满 7 天后可领取回归礼`);
+    if (!(await isReturnGiftEligible(tx, player, now))) {
+      throw appError(
+        'PREREQUISITE_NOT_MET',
+        `连续离线满 ${RETURN_MIN_OFFLINE_DAYS} 天后可领取回归礼`,
+      );
     }
     const row = config.tables.return_gifts.find((entry) => entry.lv === request.level);
     if (!row) throw appError('EVENT_NOT_FOUND', `未找到回归礼档位 ${request.level}`);
@@ -2396,8 +2473,11 @@ export async function claimNewYearReturn(
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const player = await requirePlayer(tx, playerId, '玩家');
-    if (!returnGiftEligible(player.createdAt, now)) {
-      throw appError('PREREQUISITE_NOT_MET', '账号注册满 7 天可领取新年回流礼');
+    if (!(await isReturnGiftEligible(tx, player, now))) {
+      throw appError(
+        'PREREQUISITE_NOT_MET',
+        `连续离线满 ${RETURN_MIN_OFFLINE_DAYS} 天后可领取新年回流礼`,
+      );
     }
     const row = config.tables.newyear_return_gifts.find((entry) => entry.id === request.id);
     if (!row) throw appError('EVENT_NOT_FOUND', `未找到新年回流礼 ${request.id}`);
@@ -2720,6 +2800,7 @@ export async function getEventState(
     const weekIndex = serverWeekIndex(player.createdAt, now);
     const accountKey = accountPeriodKey(player.createdAt);
     const newYear = newYearWindow(now);
+    const returnEligible = await isReturnGiftEligible(tx, player, now);
 
     const sevenUnlocked = sevenDayUnlockedDay(player.createdAt, now);
     for (const variant of ['STANDARD', 'NEWS'] as const) {
@@ -2947,17 +3028,20 @@ export async function getEventState(
     for (const row of config.tables.return_gifts) {
       const eventKey = 'return-gift';
       const claimed = isClaimed(eventKey, accountKey, `level:${row.lv}`);
-      const eligible = returnGiftEligible(player.createdAt, now);
       const unlocked = player.level >= row.lv;
       addOffer({
         eventKey,
         title: `老玩家回归礼 · Lv.${row.lv}`,
-        description: '账号注册满 7 天可领取',
+        description: `连续离线满 ${RETURN_MIN_OFFLINE_DAYS} 天后可领取`,
         periodKey: accountKey,
         slotKey: `level:${row.lv}`,
-        claimable: !claimed && eligible && unlocked,
+        claimable: !claimed && returnEligible && unlocked,
         claimed,
-        ...(!eligible ? { reason: '需注册满 7 天' } : !unlocked ? { reason: `需主公 Lv.${row.lv}` } : {}),
+        ...(!returnEligible
+          ? { reason: `需连续离线满 ${RETURN_MIN_OFFLINE_DAYS} 天` }
+          : !unlocked
+            ? { reason: `需主公 Lv.${row.lv}` }
+            : {}),
         rawRewards: buildReturnRewards(row),
       });
     }
@@ -2982,7 +3066,7 @@ export async function getEventState(
     for (const row of config.tables.newyear_return_gifts) {
       const eventKey = 'newyear-return-gift';
       const claimed = isClaimed(eventKey, newYear.periodKey, `id:${row.id}`);
-      const eligible = newYear.open && returnGiftEligible(player.createdAt, now);
+      const eligible = newYear.open && returnEligible;
       const unlocked = row.id <= newYear.elapsedDay;
       addOffer({
         eventKey,

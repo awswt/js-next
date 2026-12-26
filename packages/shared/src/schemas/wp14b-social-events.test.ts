@@ -128,6 +128,7 @@ describe('WP14B 服务端时钟与活动倍率', () => {
     expect(elapsedDayNumber(created, created + 3 * MS_PER_DAY)).toBe(4);
     expect(returnGiftEligible(created, created + 6 * MS_PER_DAY)).toBe(false);
     expect(returnGiftEligible(created, created + 7 * MS_PER_DAY)).toBe(true);
+    expect(returnGiftEligible(created + MS_PER_DAY, created + 7 * MS_PER_DAY)).toBe(false);
     expect(resolveRegisterWindow(tables.register_awards, 1)).toBeNull();
     const row = resolveRegisterWindow(tables.register_awards, 3);
     expect(row?.startday).toBe(2);

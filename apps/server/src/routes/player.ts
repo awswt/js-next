@@ -32,6 +32,7 @@ import {
   utcDateString,
 } from '../services/player-state.js';
 import { applyRewards } from '../services/rewards.js';
+import { touchPlayerSessionActivity } from '../services/wp14b-social-events.js';
 
 export const playerRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
@@ -39,7 +40,9 @@ export const playerRoutes: FastifyPluginAsync = async (app) => {
 
   app.get('/player/state', { preHandler: requireAuth(ctx) }, async (request) => {
     const auth = getAuth(request);
-    return getPlayerState(ctx.db, ctx.tables, auth.playerId, ctx.now());
+    const now = ctx.now();
+    await touchPlayerSessionActivity(ctx, auth.playerId, now);
+    return getPlayerState(ctx.db, ctx.tables, auth.playerId, now);
   });
 
   app.get('/player/random-names', async (request): Promise<P97RandomNamesResponse> => {

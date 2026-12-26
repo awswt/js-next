@@ -16,6 +16,7 @@ import { getAuth, issueAuthResponse, requireAuth } from '../lib/auth.js';
 import { AppError, appError, parseInput } from '../lib/errors.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
 import { evaluateUserBan } from '../services/admin-audit.js';
+import { recordReturnGiftEligibilityOnLogin } from '../services/wp14b-social-events.js';
 
 interface RateBucket {
   count: number;
@@ -148,6 +149,9 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       const repos = createRepositories(tx);
       const player = await repos.players.findByUserId(user.id);
       if (!player) throw appError('UNAUTHORIZED', '账号角色数据不存在');
+      const lockedUser = await repos.users.findByIdForUpdate(user.id);
+      if (!lockedUser) throw appError('UNAUTHORIZED', '账号不存在，请重新登录');
+      await recordReturnGiftEligibilityOnLogin(tx, player, lockedUser.lastLoginAt, now);
       await repos.users.update(user.id, { lastLoginAt: now });
       return player.id;
     });
@@ -179,6 +183,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       const player = await repos.players.findByUserId(user.id);
       if (!player) throw appError('UNAUTHORIZED', '账号角色数据不存在');
 
+      await recordReturnGiftEligibilityOnLogin(tx, player, user.lastLoginAt, now);
       await repos.users.update(user.id, {
         username: body.username,
         passwordHash,

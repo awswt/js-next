@@ -776,6 +776,11 @@ describe('WP14B 非商业活动、时间窗、防重与服务端排行 E2E', () 
       'UPDATE players SET created_at = ?, level = 20, checkin_streak = 2, last_checkin_date = ? WHERE id = ?',
       [start - 8 * 86_400_000, '2026-12-21', guest.playerId],
     );
+    await execute(
+      app,
+      'UPDATE users SET last_login_at = ? WHERE id = (SELECT user_id FROM players WHERE id = ?)',
+      [start - 8 * 86_400_000, guest.playerId],
+    );
 
     const returnRes = await app.inject({
       method: 'POST',
@@ -892,6 +897,93 @@ describe('WP14B 非商业活动、时间窗、防重与服务端排行 E2E', () 
     });
     expect(registerExpired.statusCode).toBe(400);
     expect(registerExpired.json().code).toBe('EVENT_EXPIRED');
+  });
+
+  it('连续离线满 7 天才获得回归礼资格，注册时长与近期活跃不授予资格', async () => {
+    const start = Date.UTC(2026, 11, 21, 8, 0, 0);
+    const { app, setNow } = await createTestApp(start);
+    const registered = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      payload: { username: 'return_offline_1', password: 'Return_42' },
+    });
+    expect(registered.statusCode, registered.body).toBe(201);
+    const first = AuthResponseSchema.parse(registered.json());
+    await execute(app, 'UPDATE players SET created_at = ?, level = 20 WHERE id = ?', [
+      start - 8 * 86_400_000,
+      first.playerId,
+    ]);
+
+    const ageOnly = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/return/claim',
+      headers: headers(first.token),
+      payload: { level: 10 },
+    });
+    expect(ageOnly.statusCode).toBe(400);
+    expect(ageOnly.json().code).toBe('PREREQUISITE_NOT_MET');
+    expect(ageOnly.json().message).toContain('连续离线满 7 天');
+
+    setNow(start + 6 * 86_400_000);
+    const activeState = await app.inject({
+      method: 'GET',
+      url: '/api/v1/player/state',
+      headers: headers(first.token),
+    });
+    expect(activeState.statusCode, activeState.body).toBe(200);
+    const sixDays = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/return/claim',
+      headers: headers(first.token),
+      payload: { level: 10 },
+    });
+    expect(sixDays.statusCode).toBe(400);
+    expect(sixDays.json().code).toBe('PREREQUISITE_NOT_MET');
+
+    setNow(start + 8 * 86_400_000);
+    const recentlyActive = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/return/claim',
+      headers: headers(first.token),
+      payload: { level: 10 },
+    });
+    expect(recentlyActive.statusCode).toBe(400);
+    expect(recentlyActive.json().code).toBe('PREREQUISITE_NOT_MET');
+
+    setNow(start + 15 * 86_400_000);
+    const offlineLogin = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { username: 'return_offline_1', password: 'Return_42' },
+    });
+    expect(offlineLogin.statusCode, offlineLogin.body).toBe(200);
+    const returned = AuthResponseSchema.parse(offlineLogin.json());
+    const claim = await app.inject({
+      method: 'POST',
+      url: '/api/v1/events/return/claim',
+      headers: headers(returned.token),
+      payload: { level: 10 },
+    });
+    expect(claim.statusCode, claim.body).toBe(200);
+
+    const markers = await app.context.db.client.execute({
+      sql: `SELECT COUNT(*) AS count FROM p9_wp14b_event_claims
+            WHERE player_id = ? AND event_key = 'return-gift-eligibility'`,
+      args: [first.playerId],
+    });
+    expect(Number(markers.rows[0]?.count)).toBe(1);
+    const relogin = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { username: 'return_offline_1', password: 'Return_42' },
+    });
+    expect(relogin.statusCode, relogin.body).toBe(200);
+    const markersAfter = await app.context.db.client.execute({
+      sql: `SELECT COUNT(*) AS count FROM p9_wp14b_event_claims
+            WHERE player_id = ? AND event_key = 'return-gift-eligibility'`,
+      args: [first.playerId],
+    });
+    expect(Number(markersAfter.rows[0]?.count)).toBe(1);
   });
 
   it('金币抽奖按累计元宝消费里程碑解锁、使用专用奖池且不额外扣除金币；每日排行按服务端榜单结算', async () => {
