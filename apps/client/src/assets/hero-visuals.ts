@@ -1,6 +1,7 @@
 import type { HeroState } from '@js/shared';
 import FULL_HERO_CATALOG_RAW from './full-hero-catalog.generated.json';
 import HERO_DESIGN_CARDS_RAW from './hero-design-cards.generated.json';
+import PRODUCED_ART_IDS_RAW from './hero-produced-art-ids.generated.json';
 
 export type FactionKey = 'SHEN' | 'SHU' | 'WEI' | 'WU' | 'QUN';
 export type HeroQualityKey = 'GOD' | 'RED' | 'GOLD' | 'PURPLE' | 'BLUE';
@@ -223,15 +224,20 @@ export const TRANSITION_13_ART_IDS: ReadonlySet<string> = new Set([]);
  * 由 hero-design-cards.generated.json 权威键驱动，严禁跨武将借图。
  */
 export const PRODUCED_TIERED_ART_IDS: ReadonlySet<string> = new Set<string>(
-  Object.keys(HERO_DESIGN_CARDS_RAW),
+  PRODUCED_ART_IDS_RAW as string[],
 );
 
 /**
- * RED / GOD 70 位高阶武将宽屏必杀 Cut-in (`cutins/<heroId>.webp`) 落盘集合。
+ * 已落盘立绘的 RED / GOD 70 位高阶武将宽屏必杀 Cut-in (`cutins/<heroId>.webp`) 落盘集合。
+ * 仅统计真实落盘美术的武将，新补录 53 将不伪造特写 URL。
  */
 export const PRODUCED_CUTIN_ART_IDS: ReadonlySet<string> = new Set<string>(
   Object.entries(HERO_DESIGN_CARDS_RAW as Record<string, { quality: string }>)
-    .filter(([, card]) => card.quality === 'RED' || card.quality === 'GOD')
+    .filter(
+      ([id, card]) =>
+        (card.quality === 'RED' || card.quality === 'GOD') &&
+        (PRODUCED_ART_IDS_RAW as string[]).includes(id),
+    )
     .map(([id]) => id),
 );
 

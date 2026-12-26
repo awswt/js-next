@@ -70,8 +70,8 @@ function makeOwnedHero(overrides: Partial<HeroState>): HeroState {
 }
 
 describe('hero-visuals (F-01 & F-02 anti-borrowing)', () => {
-  it('覆盖全量 395 名武将并绑定 hero-design-cards.json 权威字段（零正则猜性别）', () => {
-    expect(HERO_VISUAL_CATALOG).toHaveLength(395);
+  it('覆盖全量 448 名武将并绑定 hero-design-cards.json 权威字段（零正则猜性别）', () => {
+    expect(HERO_VISUAL_CATALOG).toHaveLength(448);
 
     const heroVisualsSource = fs.readFileSync(
       path.join(CLIENT_SRC_DIR, 'assets/hero-visuals.ts'),
@@ -90,7 +90,7 @@ describe('hero-visuals (F-01 & F-02 anti-borrowing)', () => {
       silhouetteHook: string;
     }>;
     const cardById = new Map(rawCards.map((c) => [c.heroId, c]));
-    expect(rawCards).toHaveLength(395);
+    expect(rawCards).toHaveLength(448);
 
     for (const entry of HERO_VISUAL_CATALOG) {
       const card = cardById.get(entry.templateId);
@@ -103,49 +103,62 @@ describe('hero-visuals (F-01 & F-02 anti-borrowing)', () => {
     }
   });
 
-  it('全量 395 名武将零跨武将立绘/头像/特写借图，未知武将严格返回 null', () => {
+  it('全量 448 名武将零跨武将立绘/头像/特写借图，未落盘 53 将走缺失回退，未知武将严格返回 null', () => {
     const seenPortraits = new Set<string>();
     const seenAvatars = new Set<string>();
     const seenCutins = new Set<string>();
     let producedCount = 0;
     let cutinCount = 0;
+    let missingArtCount = 0;
 
     for (const entry of HERO_VISUAL_CATALOG) {
       const portrait = getHeroPortraitUrl(entry.templateId);
       const avatar = getHeroAvatarUrl(entry.templateId);
       const cutin = getHeroCutinUrl(entry.templateId);
 
-      expect(PRODUCED_TIERED_ART_IDS.has(entry.templateId)).toBe(true);
-      producedCount += 1;
-      expect(entry.hasPortrait).toBe(true);
-      expect(portrait).toBe(`/anime-heroes/portraits/${entry.templateId}_t1.webp`);
-      expect(getHeroPortraitUrlForTier(entry.templateId, 1)).toBe(
-        `/anime-heroes/portraits/${entry.templateId}_t1.webp`,
-      );
-      expect(getHeroPortraitUrlForTier(entry.templateId, 2)).toBe(
-        `/anime-heroes/portraits/${entry.templateId}_t2.webp`,
-      );
-      expect(getHeroPortraitUrlForTier(entry.templateId, 3)).toBe(
-        `/anime-heroes/portraits/${entry.templateId}_t3.webp`,
-      );
-      expect(avatar).toBe(`/anime-heroes/avatars/${entry.templateId}.webp`);
-      expect(seenPortraits.has(portrait!)).toBe(false);
-      expect(seenAvatars.has(avatar!)).toBe(false);
-      seenPortraits.add(portrait!);
-      seenAvatars.add(avatar!);
+      if (PRODUCED_TIERED_ART_IDS.has(entry.templateId)) {
+        producedCount += 1;
+        expect(entry.hasPortrait).toBe(true);
+        expect(portrait).toBe(`/anime-heroes/portraits/${entry.templateId}_t1.webp`);
+        expect(getHeroPortraitUrlForTier(entry.templateId, 1)).toBe(
+          `/anime-heroes/portraits/${entry.templateId}_t1.webp`,
+        );
+        expect(getHeroPortraitUrlForTier(entry.templateId, 2)).toBe(
+          `/anime-heroes/portraits/${entry.templateId}_t2.webp`,
+        );
+        expect(getHeroPortraitUrlForTier(entry.templateId, 3)).toBe(
+          `/anime-heroes/portraits/${entry.templateId}_t3.webp`,
+        );
+        expect(avatar).toBe(`/anime-heroes/avatars/${entry.templateId}.webp`);
+        expect(seenPortraits.has(portrait!)).toBe(false);
+        expect(seenAvatars.has(avatar!)).toBe(false);
+        seenPortraits.add(portrait!);
+        seenAvatars.add(avatar!);
 
-      if (PRODUCED_CUTIN_ART_IDS.has(entry.templateId)) {
-        cutinCount += 1;
-        expect(cutin).toBe(`/anime-heroes/cutins/${entry.templateId}.webp`);
-        expect(seenCutins.has(cutin!)).toBe(false);
-        seenCutins.add(cutin!);
+        if (PRODUCED_CUTIN_ART_IDS.has(entry.templateId)) {
+          cutinCount += 1;
+          expect(cutin).toBe(`/anime-heroes/cutins/${entry.templateId}.webp`);
+          expect(seenCutins.has(cutin!)).toBe(false);
+          seenCutins.add(cutin!);
+        } else {
+          expect(cutin).toBeNull();
+        }
       } else {
+        // 新补录 53 将：不伪造立绘 URL，走缺失回退
+        missingArtCount += 1;
+        expect(entry.hasPortrait).toBe(false);
+        expect(portrait).toBeNull();
+        expect(avatar).toBeNull();
         expect(cutin).toBeNull();
+        expect(getHeroPortraitUrlForTier(entry.templateId, 1)).toBeNull();
+        expect(getHeroPortraitUrlForTier(entry.templateId, 2)).toBeNull();
+        expect(getHeroPortraitUrlForTier(entry.templateId, 3)).toBeNull();
       }
     }
 
     expect(producedCount).toBe(395);
     expect(cutinCount).toBe(70);
+    expect(missingArtCount).toBe(53);
     // 未知 ID 严禁回退 hero_main
     expect(getHeroPortraitUrl('unknown_id')).toBeNull();
     expect(getHeroAvatarUrl('unknown_id')).toBeNull();

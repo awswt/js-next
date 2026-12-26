@@ -4,7 +4,7 @@
 
 约束：
 - 100% 保留现有 seed/heroes.json 中的 13 位核心武将与 seed/skills.json 中的原有技能，确保既有存档与测试零破坏；
-- 剔除 old* 废弃数据、测试/系统占位行与重复名称；
+- 剔除 old* 废弃数据与测试/系统占位行，保留原版 448 行中的同名武将（按 gid 生成唯一 hero_gen_<gid>，对齐原版 448 将）；
 - 所有输出严格符合 packages/shared/src/schemas/tables.schema.ts 的 Zod 约束。
 """
 
@@ -17,7 +17,12 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-PKL_PATH = ROOT.parent / "raw_assets" / "_decoded_tables.pkl"
+# 兼容主仓与 worktree：原版解码表位于工作区上层 raw_assets/，不在单个 worktree 内。
+PKL_CANDIDATES = (
+    ROOT.parent / "raw_assets" / "_decoded_tables.pkl",
+    ROOT.parent.parent / "raw_assets" / "_decoded_tables.pkl",
+)
+PKL_PATH = next((path for path in PKL_CANDIDATES if path.exists()), PKL_CANDIDATES[0])
 SEED_DIR = ROOT / "data" / "tables" / "seed"
 CLIENT_GEN_PATH = ROOT / "apps" / "client" / "src" / "assets" / "full-hero-catalog.generated.json"
 
@@ -200,7 +205,6 @@ def main() -> None:
             or "测试" in raw_name
             or "test" in lower_name
             or raw_name in ("主角", "系统", "空白", "无")
-            or raw_name in existing_hero_names
         ):
             continue
 

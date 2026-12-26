@@ -12,6 +12,10 @@ import {
   Wp9GeneralQuestActionRequestSchema,
   Wp9GeneralQuestActionResponseSchema,
   Wp9GeneralQuestsResponseSchema,
+  Wp9PremiumChainActivateRequestSchema,
+  Wp9PremiumNewsClaimRequestSchema,
+  Wp9PurpleFreeGenClaimRequestSchema,
+  Wp9QuestSupportActionResultSchema,
   Wp9HeroSoulActionRequestSchema,
   Wp9MeditationRequestSchema,
   Wp9MeditationResponseSchema,
@@ -36,6 +40,7 @@ import {
   type Wp9FactionStateResponse,
   type Wp9GeneralQuestActionResponse,
   type Wp9GeneralQuestsResponse,
+  type Wp9QuestSupportActionResult,
   type Wp9MeditationResponse,
   type Wp9MeditationStateResponse,
   type Wp9ReputationStateResponse,
@@ -54,8 +59,11 @@ import { getAuth, requireAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
 import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import {
+  activatePremiumChain,
   challengeTalent,
   claimSalary,
+  claimPremiumNews,
+  claimPurpleFreeGen,
   exchangeSoul,
   getBondState,
   getFactionState,
@@ -434,7 +442,12 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: questAuth },
     async (request): Promise<Wp9GeneralQuestsResponse> => {
       const { playerId } = getAuth(request);
-      const result = await getGeneralQuestsState(createRepositories(ctx.db.db), data, playerId);
+      const result = await getGeneralQuestsState(
+        createRepositories(ctx.db.db),
+        data,
+        playerId,
+        ctx.tables,
+      );
       return Wp9GeneralQuestsResponseSchema.parse(result);
     },
   );
@@ -461,6 +474,78 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
         return { ...outcome, playerState };
       });
       return Wp9GeneralQuestActionResponseSchema.parse(result);
+    },
+  );
+
+  app.post(
+    '/general-quests/premium-news/claim',
+    { preHandler: questAuth },
+    async (request): Promise<Wp9QuestSupportActionResult> => {
+      const body = parseInput(Wp9PremiumNewsClaimRequestSchema, request.body);
+      const { playerId } = getAuth(request);
+      const now = ctx.now();
+      const result = await ctx.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        const outcome = await claimPremiumNews(
+          repos,
+          ctx.tables,
+          data,
+          playerId,
+          body.newsId,
+          now,
+        );
+        const playerState = await settleAfter(repos, ctx, playerId, now);
+        return { ...outcome, playerState };
+      });
+      return Wp9QuestSupportActionResultSchema.parse(result);
+    },
+  );
+
+  app.post(
+    '/general-quests/premium-chain/activate',
+    { preHandler: questAuth },
+    async (request): Promise<Wp9QuestSupportActionResult> => {
+      const body = parseInput(Wp9PremiumChainActivateRequestSchema, request.body);
+      const { playerId } = getAuth(request);
+      const now = ctx.now();
+      const result = await ctx.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        const outcome = await activatePremiumChain(
+          repos,
+          ctx.tables,
+          data,
+          playerId,
+          body.generalTemplateId,
+          now,
+        );
+        const playerState = await settleAfter(repos, ctx, playerId, now);
+        return { ...outcome, playerState };
+      });
+      return Wp9QuestSupportActionResultSchema.parse(result);
+    },
+  );
+
+  app.post(
+    '/general-quests/purple-free-gen/claim',
+    { preHandler: questAuth },
+    async (request): Promise<Wp9QuestSupportActionResult> => {
+      const body = parseInput(Wp9PurpleFreeGenClaimRequestSchema, request.body);
+      const { playerId } = getAuth(request);
+      const now = ctx.now();
+      const result = await ctx.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        const outcome = await claimPurpleFreeGen(
+          repos,
+          ctx.tables,
+          data,
+          playerId,
+          body.generalTemplateId,
+          now,
+        );
+        const playerState = await settleAfter(repos, ctx, playerId, now);
+        return { ...outcome, playerState };
+      });
+      return Wp9QuestSupportActionResultSchema.parse(result);
     },
   );
 };

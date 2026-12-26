@@ -656,3 +656,103 @@ export function describeGeneralQuestCondition(
     param0,
   };
 }
+
+/* -------------------------------------------------------------------------- */
+/* R3-C：天赋突破 / 橙将任务 / 至尊任务真实战斗关卡与练功房升级曲线              */
+/* -------------------------------------------------------------------------- */
+
+/** 抛错式关卡解析：配置缺失时给出明确错误，调用方直接透传。 */
+
+export interface Wp9StageEnemyUnit {
+  heroId: string;
+  name: string;
+  slot: number;
+  level: number;
+  star: number;
+}
+
+export interface Wp9ResolvedBattleStage {
+  stageKey: string;
+  campaignId: number;
+  enemies: Wp9StageEnemyUnit[];
+  levelCapOffset: number;
+  maxStar: number;
+  victoryReputation: number;
+  victoryReputationPerRank: number;
+}
+
+/** 从配置读取某一战斗关卡（talent / general_quest / premium_quest）的敌方阵容模板。 */
+export function resolveHeroBattleStage(
+  tables: Wp9HeroSystemsTablesData,
+  kind: 'talent' | 'general_quest' | 'premium_quest',
+  refId: string,
+): Wp9ResolvedBattleStage | null {
+  const stage = tables.tables.hero_battle_stages.find(
+    (row) => row.kind === kind && String(row.refId) === refId,
+  );
+  if (!stage) return null;
+  const rows = tables.tables.hero_stage_lineups.filter(
+    (row) => row.stageKey === stage.stageKey,
+  );
+  const selected =
+    stage.lineupMode === 'captain'
+      ? rows.filter((row) => row.captain === true).slice(0, 1)
+      : rows.slice().sort((a, b) => a.slot - b.slot).slice(0, Math.max(1, stage.maxUnits));
+  const enemies: Wp9StageEnemyUnit[] = selected.map((row) => ({
+    heroId: row.heroId,
+    name: row.name,
+    slot: Math.max(0, Math.min(8, Math.floor(row.slot))),
+    level: Math.max(1, Math.floor(row.level)),
+    star: Math.max(1, Math.min(stage.maxStar, Math.floor(row.star))),
+  }));
+  if (enemies.length === 0) return null;
+  return {
+    stageKey: stage.stageKey,
+    campaignId: stage.resolvedCampaignId,
+    enemies,
+    levelCapOffset: Math.max(0, Math.floor(stage.levelCapOffset)),
+    maxStar: Math.max(1, Math.min(6, Math.floor(stage.maxStar))),
+    victoryReputation: Math.max(0, Math.floor(stage.victoryReputation)),
+    victoryReputationPerRank: Math.max(0, Math.floor(stage.victoryReputationPerRank)),
+  };
+}
+
+/** 按关卡等级上限（playerLevel + levelCapOffset，封顶 80）计算实际出战等级。 */
+export function clampStageEnemyLevel(level: number, playerLevel: number, levelCapOffset: number): number {
+  const cap = Math.max(1, Math.min(80, Math.floor(playerLevel) + Math.max(0, Math.floor(levelCapOffset))));
+  return Math.max(1, Math.min(cap, Math.floor(level)));
+}
+
+export const HERO_EXP_LEVEL_CAP = 110;
+
+/** 单级武将升级所需经验（原版 exp_requires；1 级为 0）。 */
+export function getHeroExpRequirement(tables: Wp9HeroSystemsTablesData, level: number): number {
+  const rows = tables.tables.hero_exp_requires;
+  const exact = rows.find((row) => row.level === level);
+  if (exact) return Math.max(0, Math.floor(finite(exact.exp)));
+  const sorted = rows.slice().sort((a, b) => a.level - b.level);
+  const next = sorted.find((row) => row.level >= level) ?? sorted[sorted.length - 1];
+  return Math.max(0, Math.floor(finite(next?.exp ?? 0)));
+}
+
+/** 按升级经验曲线结算一次经验注入：返回新等级、剩余经验与累计升级次数。 */
+export function applyHeroExpGain(
+  tables: Wp9HeroSystemsTablesData,
+  level: number,
+  exp: number,
+  gained: number,
+  levelCap: number = HERO_EXP_LEVEL_CAP,
+): { level: number; exp: number; levelsGained: number } {
+  const cap = Math.max(1, Math.min(HERO_EXP_LEVEL_CAP, Math.floor(levelCap)));
+  let nextLevel = Math.max(1, Math.floor(level));
+  let nextExp = Math.max(0, Math.floor(exp)) + Math.max(0, Math.floor(gained));
+  let levelsGained = 0;
+  while (nextLevel < cap) {
+    const required = getHeroExpRequirement(tables, nextLevel + 1);
+    if (required <= 0 || nextExp < required) break;
+    nextExp -= required;
+    nextLevel += 1;
+    levelsGained += 1;
+  }
+  return { level: nextLevel, exp: nextExp, levelsGained };
+}

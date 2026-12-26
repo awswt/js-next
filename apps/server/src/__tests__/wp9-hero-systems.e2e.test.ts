@@ -208,6 +208,10 @@ describe('WP9 武将成长与门派 E2E', () => {
     expect(challenge.rankAfter).toBe(1);
     expect(challenge.battleReport.summary.winnerSide).toBe('PLAYER');
     expect(challenge.reputationGained).toBeGreaterThan(0);
+    // R3-C：天赋突破真实出战配置关卡敌方（hero_battle_stages/hero_stage_lineups 派生）。
+    expect(challenge.stageKey).toBe('campaign:319:5');
+    expect(challenge.enemies).toHaveLength(1);
+    expect(challenge.enemies[0]?.name).toBe('乱世战神');
 
     // 4) 四色将魂：免费聚魂 → 聚魂成长 → 蓝换红，每次转换留痕。
     const soulRes = await app.inject({

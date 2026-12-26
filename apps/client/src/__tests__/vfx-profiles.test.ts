@@ -26,10 +26,10 @@ const VFX_SOURCE_PATH = resolve(
 
 const designCards: DesignCard[] = JSON.parse(readFileSync(DESIGN_CARDS_PATH, 'utf-8'));
 
-describe('Phase 4 T-05: 395 Explicit Hero VFX Profiles', () => {
-  it('covers all 395 heroes explicitly from hero-design-cards.json', () => {
-    expect(designCards).toHaveLength(395);
-    expect(Object.keys(HERO_VFX_PROFILES)).toHaveLength(395);
+describe('Phase 4 T-05: 448 Explicit Hero VFX Profiles', () => {
+  it('covers all 448 heroes explicitly from hero-design-cards.json', () => {
+    expect(designCards).toHaveLength(448);
+    expect(Object.keys(HERO_VFX_PROFILES)).toHaveLength(448);
 
     for (const card of designCards) {
       const explicit = HERO_VFX_PROFILES[card.heroId];
@@ -50,7 +50,7 @@ describe('Phase 4 T-05: 395 Explicit Hero VFX Profiles', () => {
     expect(src).not.toMatch(/new RegExp\(/);
   });
 
-  it('produces 395 unique full profile tuples and 395 unique 8-field core tuples', () => {
+  it('produces 448 unique full profile tuples and 448 unique 8-field core tuples', () => {
     const fullTuples = new Set<string>();
     const coreTuples = new Set<string>();
 
@@ -83,8 +83,8 @@ describe('Phase 4 T-05: 395 Explicit Hero VFX Profiles', () => {
       fullTuples.add(fullKey);
     }
 
-    expect(coreTuples.size).toBe(395);
-    expect(fullTuples.size).toBe(395);
+    expect(coreTuples.size).toBe(448);
+    expect(fullTuples.size).toBe(448);
   });
 
   it('differentiates adjacent same-tier same-family heroes in at least 2 attributes', () => {
