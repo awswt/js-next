@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 /**
- * 模拟 ModalHost 的深色玻璃舞台：用于独立预览弹窗内部面板（QualityModal / SoonModal 等）。
+ * 模拟 ModalHost 的深色玻璃舞台：用于独立预览弹窗内部面板（QualityModal 等）。
  * 只还原外框与背景，不复制任何业务逻辑。
  */
 export function ModalFrame({

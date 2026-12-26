@@ -64,6 +64,20 @@ export function formatDurationText(totalSeconds: number): string {
   return parts.length > 0 ? parts.join(' ') : '立即完成';
 }
 
+export function formatTimeOfDay(timestampMs: number): string {
+  if (!Number.isFinite(timestampMs) || timestampMs <= 0) return '—';
+  const date = new Date(timestampMs);
+  if (Number.isNaN(date.getTime())) return '—';
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+export function formatMonthDayTime(timestampMs: number): string {
+  if (!Number.isFinite(timestampMs) || timestampMs <= 0) return '—';
+  const date = new Date(timestampMs);
+  if (Number.isNaN(date.getTime())) return '—';
+  return `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
 export function formatDateTime(timestampMs: number): string {
   if (!Number.isFinite(timestampMs) || timestampMs <= 0) return '—';
   try {

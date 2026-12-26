@@ -17,6 +17,7 @@ import type {
   P97OfferView,
   P97RawRewardView,
 } from '@js/shared';
+import { formatDateTime } from '../../../lib/format';
 import { p97MonetizationEventsApi } from '../../../net/p97-monetization-events-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
@@ -71,10 +72,8 @@ function reasonLabel(reason: string | undefined): string {
 
 function formatLegacyTimestamp(value: number): string {
   const ms = value < 1_000_000_000_000 ? value * 1000 : value;
-  const date = new Date(ms);
-  return Number.isNaN(date.getTime())
-    ? String(value)
-    : date.toISOString().slice(0, 16).replace('T', ' ');
+  const formatted = formatDateTime(ms);
+  return formatted === '—' ? String(value) : formatted;
 }
 
 function OfferCard({
@@ -780,7 +779,7 @@ export function LiveOpsEventsPanel({
                       </p>
                       <p className="text-[12px] text-mist-400">
                         排期 {formatLegacyTimestamp(state.packgeneral.time.starttime)} 至{' '}
-                        {formatLegacyTimestamp(state.packgeneral.time.endtime)} UTC
+                        {formatLegacyTimestamp(state.packgeneral.time.endtime)}
                       </p>
                       {!state.packgeneral.purchased &&
                       state.packgeneral.unavailableReason ? (

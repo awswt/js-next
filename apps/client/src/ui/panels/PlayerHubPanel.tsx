@@ -676,7 +676,7 @@ export function PlayerHubPanel({ initialTab = 'account' }: PlayerHubPanelProps) 
                     切磋权限 · 头像切换
                   </p>
                   <p className="mt-1 text-[12px] leading-snug text-mist-400">
-                    OptionUI 切磋权限（关闭/仅好友/好友与同盟/所有人）与 IconUI 头像拥有校验。
+                    切磋权限（关闭 / 仅好友 / 好友与同盟 / 所有人）与头像切换。
                   </p>
                 </div>
                 <button

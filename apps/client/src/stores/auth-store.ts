@@ -36,7 +36,7 @@ interface AuthStoreState {
   status: AuthStatus;
   error: string | null;
   serverUrl: string;
-  guestLogin: () => Promise<boolean>;
+  guestLogin: (name?: string) => Promise<boolean>;
   login: (input: LoginRequest) => Promise<boolean>;
   register: (input: RegisterRequest) => Promise<boolean>;
   bindAccount: (input: AuthBindRequest) => Promise<{ ok: boolean; error?: string }>;
@@ -133,7 +133,7 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => {
     error: null,
     serverUrl: getStoredServerUrl(),
 
-    guestLogin: () => performAuth(() => authApi.guest()),
+    guestLogin: (name?: string) => performAuth(() => authApi.guest(name ? { name } : undefined)),
 
     login: (input) => performAuth(() => authApi.login(input)),
 

@@ -3,7 +3,7 @@ import { Gift, Inbox, Mail, RefreshCw, Trash2 } from 'lucide-react';
 import type { MailView } from '@js/shared';
 import { useMailStore } from '../../stores/mail-store';
 import { useUiStore } from '../../stores/ui-store';
-import { formatRewards } from '../../lib/format';
+import { formatMonthDayTime, formatRewards } from '../../lib/format';
 import { ModalHeader } from '../components/ModalChrome';
 import { SealButton } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
@@ -24,12 +24,7 @@ function categoryLabel(category: string): string {
 }
 
 function formatMailTime(timestamp: number): string {
-  const date = new Date(timestamp);
-  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(date.getUTCDate()).padStart(2, '0');
-  const hour = String(date.getUTCHours()).padStart(2, '0');
-  const minute = String(date.getUTCMinutes()).padStart(2, '0');
-  return `${month}-${day} ${hour}:${minute}`;
+  return formatMonthDayTime(timestamp);
 }
 
 function hasClaimableAttachment(mail: MailView): boolean {
@@ -353,7 +348,7 @@ export function MailModal({ preview }: MailModalProps) {
                 </div>
                 {selected.expiresAt !== null ? (
                   <p className="mt-2 text-[12px] text-mist-500">
-                    有效期至 {formatMailTime(selected.expiresAt)} UTC
+                    有效期至 {formatMailTime(selected.expiresAt)}
                   </p>
                 ) : null}
               </footer>

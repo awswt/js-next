@@ -53,7 +53,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   };
 
   app.post('/auth/guest', { preHandler: enforceAuthRateLimit }, async (request, reply) => {
-    parseInput(GuestAuthRequestSchema, request.body ?? {});
+    const body = parseInput(GuestAuthRequestSchema, request.body ?? {});
     const now = ctx.now();
     const userId = randomUUID();
     let username = '';
@@ -79,7 +79,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       });
       const created = await createNewPlayer(repos, ctx.tables, {
         userId,
-        name: '新手指挥官',
+        name: body.name?.trim() || '新手指挥官',
         now,
       });
       return created.playerId;
