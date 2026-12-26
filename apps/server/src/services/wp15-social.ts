@@ -225,6 +225,23 @@ function toPlayerSummary(player: PlayerRow): Wp15PlayerSummary {
   };
 }
 
+async function migrateLegacyFriendships(
+  repos: Repositories,
+  profile: P9Wp15ProfileRow,
+  now: number,
+): Promise<P9Wp15ProfileRow> {
+  const legacyFriendIds = parseIdList(profile.friendIdsJson);
+  if (legacyFriendIds.length === 0) return profile;
+  const existingPlayers = await loadPlayerMap(repos, legacyFriendIds);
+  for (const targetId of legacyFriendIds) {
+    if (targetId !== profile.playerId && existingPlayers.has(targetId)) {
+      await repos.wp15.friendLinks.setMutualFollow(profile.playerId, targetId, true, now);
+    }
+  }
+  await repos.wp15.profiles.update(profile.playerId, { friendIdsJson: '[]', updatedAt: now });
+  return { ...profile, friendIdsJson: '[]', updatedAt: now };
+}
+
 async function ensureProfile(
   repos: Repositories,
   playerId: string,
@@ -233,7 +250,7 @@ async function ensureProfile(
   await repos.wp15.profiles.insertDefaultIfMissing(playerId, now);
   const row = await repos.wp15.profiles.findByPlayerId(playerId);
   if (!row) throw appError('INTERNAL_ERROR', '玩家社交档案初始化失败');
-  return row;
+  return migrateLegacyFriendships(repos, row, now);
 }
 
 async function ensureProfileForUpdate(
@@ -244,7 +261,7 @@ async function ensureProfileForUpdate(
   await repos.wp15.profiles.insertDefaultIfMissing(playerId, now);
   const row = await repos.wp15.profiles.findByPlayerIdForUpdate(playerId);
   if (!row) throw appError('INTERNAL_ERROR', '玩家社交档案初始化失败');
-  return row;
+  return migrateLegacyFriendships(repos, row, now);
 }
 
 async function loadPlayerMap(
@@ -392,8 +409,14 @@ async function relationFlags(
 ): Promise<{ flags: { friend: boolean; guild: boolean; blocked: boolean }; source: P9Wp15ProfileRow; target: P9Wp15ProfileRow }> {
   const source = await ensureProfile(repos, sourceId, now);
   const target = await ensureProfile(repos, targetId, now);
-  const sourceFriends = new Set(parseIdList(source.friendIdsJson));
-  const targetFriends = new Set(parseIdList(target.friendIdsJson));
+  const links = await repos.wp15.friendLinks.listBetween(sourceId, targetId);
+  const friendIds = canonicalFriendIds(links, sourceId);
+  const canonicalBlocked = links.some(
+    (link) =>
+      link.kind === 'BLOCK' &&
+      ((link.playerId === sourceId && link.targetId === targetId) ||
+        (link.playerId === targetId && link.targetId === sourceId)),
+  );
   const sourceGuilds = new Set(parseIdList(source.guildIdsJson));
   const targetGuilds = new Set(parseIdList(target.guildIdsJson));
   const sourceBlocked = new Set(parseIdList(source.blockedIdsJson));
@@ -402,11 +425,36 @@ async function relationFlags(
     source,
     target,
     flags: {
-      friend: sourceFriends.has(targetId) || targetFriends.has(sourceId),
+      friend: friendIds.has(targetId),
       guild: sourceGuilds.has(targetId) || targetGuilds.has(sourceId),
-      blocked: sourceBlocked.has(targetId) || targetBlocked.has(sourceId),
+      blocked: canonicalBlocked || sourceBlocked.has(targetId) || targetBlocked.has(sourceId),
     },
   };
+}
+
+function canonicalFriendIds(
+  links: readonly { playerId: string; targetId: string; kind: string }[],
+  playerId: string,
+): Set<string> {
+  const following = new Set(
+    links
+      .filter((link) => link.kind === 'FOLLOW' && link.playerId === playerId)
+      .map((link) => link.targetId),
+  );
+  const followers = new Set(
+    links
+      .filter((link) => link.kind === 'FOLLOW' && link.targetId === playerId)
+      .map((link) => link.playerId),
+  );
+  const blocked = new Set(
+    links
+      .filter((link) => link.kind === 'BLOCK')
+      .flatMap((link) => [
+        ...(link.playerId === playerId ? [link.targetId] : []),
+        ...(link.targetId === playerId ? [link.playerId] : []),
+      ]),
+  );
+  return new Set([...following].filter((targetId) => followers.has(targetId) && !blocked.has(targetId)));
 }
 
 async function summariesForIds(
@@ -425,8 +473,11 @@ export async function getSocialRelations(
   now: number,
 ): Promise<SocialRelationsResponse> {
   const profile = await ensureProfile(repos, playerId, now);
+  const links = await repos.wp15.friendLinks.listConnected(playerId);
+  const locallyBlocked = new Set(parseIdList(profile.blockedIdsJson));
+  const friendIds = [...canonicalFriendIds(links, playerId)].filter((id) => !locallyBlocked.has(id));
   const [friends, guilds, blocked] = await Promise.all([
-    summariesForIds(repos, parseIdList(profile.friendIdsJson)),
+    summariesForIds(repos, friendIds),
     summariesForIds(repos, parseIdList(profile.guildIdsJson)),
     summariesForIds(repos, parseIdList(profile.blockedIdsJson)),
   ]);
@@ -466,15 +517,29 @@ export async function setSocialRelation(
       blockedIdsJson: mutateIdList(mine.blockedIdsJson, request.targetPlayerId, request.active),
       updatedAt: now,
     });
+  } else if (relation === 'FRIEND') {
+    const links = await repos.wp15.friendLinks.listBetween(playerId, request.targetPlayerId);
+    const canonicalBlocked = links.some((link) => link.kind === 'BLOCK');
+    const locallyBlocked =
+      parseIdList(mine.blockedIdsJson).includes(request.targetPlayerId) ||
+      parseIdList(theirs.blockedIdsJson).includes(playerId);
+    if (request.active && (canonicalBlocked || locallyBlocked)) {
+      throw appError('FORBIDDEN', '存在黑名单关系，无法添加好友');
+    }
+    await repos.wp15.friendLinks.setMutualFollow(
+      playerId,
+      request.targetPlayerId,
+      request.active,
+      now,
+    );
   } else {
-    const column = relation === 'FRIEND' ? 'friendIdsJson' : 'guildIdsJson';
     await Promise.all([
       repos.wp15.profiles.update(playerId, {
-        [column]: mutateIdList(mine[column], request.targetPlayerId, request.active),
+        guildIdsJson: mutateIdList(mine.guildIdsJson, request.targetPlayerId, request.active),
         updatedAt: now,
       }),
       repos.wp15.profiles.update(request.targetPlayerId, {
-        [column]: mutateIdList(theirs[column], playerId, request.active),
+        guildIdsJson: mutateIdList(theirs.guildIdsJson, playerId, request.active),
         updatedAt: now,
       }),
     ]);

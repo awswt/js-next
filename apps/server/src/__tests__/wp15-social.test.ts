@@ -20,6 +20,8 @@ import {
   ReportShareResponseSchema,
   ReportViewResponseSchema,
   SocialDirectoryResponseSchema,
+  SocialFriendsResponseSchema,
+  SocialRelationResponseSchema,
   SocialRelationsResponseSchema,
 } from '@js/shared';
 import { buildApp } from '../app.js';
@@ -102,6 +104,90 @@ async function getState(app: FastifyInstance, player: Player) {
 }
 
 describe('WP15 好友切磋：权限、阻塞、幂等状态机与真实快照战报', () => {
+  it('WP15 与 WP14B 共用唯一好友关系表并互相同步', async () => {
+    const ctx = await createTestApp();
+    try {
+      const a = await registerPlayer(ctx.app, 'wp15_friend_union_a');
+      const b = await registerPlayer(ctx.app, 'wp15_friend_union_b');
+
+      await ctx.app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        await repos.wp15.profiles.insertDefaultIfMissing(a.playerId, ctx.now());
+        await repos.wp15.profiles.update(a.playerId, {
+          friendIdsJson: JSON.stringify([b.playerId]),
+          updatedAt: ctx.now(),
+        });
+      });
+      const migrated = await inject(ctx.app, SocialRelationsResponseSchema, {
+        method: 'GET',
+        url: '/api/v1/player/social-relations',
+        headers: a.headers,
+      });
+      expect(migrated.friends.map((row) => row.id)).toContain(b.playerId);
+      const migratedProfile = await ctx.app.context.db.withTransaction((tx) =>
+        createRepositories(tx).wp15.profiles.findByPlayerId(a.playerId),
+      );
+      expect(migratedProfile?.friendIdsJson).toBe('[]');
+
+      await inject(ctx.app, SocialRelationsResponseSchema, {
+        method: 'PUT',
+        url: '/api/v1/player/social-relations',
+        headers: a.headers,
+        payload: { targetPlayerId: b.playerId, relation: 'FRIEND', active: true },
+      });
+
+      const fromWp14b = await inject(ctx.app, SocialFriendsResponseSchema, {
+        method: 'GET',
+        url: '/api/v1/social/friends',
+        headers: b.headers,
+      });
+      expect(fromWp14b.friends).toContainEqual(
+        expect.objectContaining({ playerId: a.playerId, friend: true, following: true, follower: true }),
+      );
+
+      await inject(ctx.app, SocialRelationResponseSchema, {
+        method: 'POST',
+        url: '/api/v1/social/friends/unfollow',
+        headers: b.headers,
+        payload: { targetPlayerId: a.playerId },
+      });
+      const afterOneWay = await inject(ctx.app, SocialRelationsResponseSchema, {
+        method: 'GET',
+        url: '/api/v1/player/social-relations',
+        headers: a.headers,
+      });
+      expect(afterOneWay.friends.map((row) => row.id)).not.toContain(b.playerId);
+
+      await inject(ctx.app, SocialRelationResponseSchema, {
+        method: 'POST',
+        url: '/api/v1/social/friends/follow',
+        headers: b.headers,
+        payload: { targetPlayerId: a.playerId },
+      });
+      const mutualAgain = await inject(ctx.app, SocialRelationsResponseSchema, {
+        method: 'GET',
+        url: '/api/v1/player/social-relations',
+        headers: a.headers,
+      });
+      expect(mutualAgain.friends.map((row) => row.id)).toContain(b.playerId);
+
+      await inject(ctx.app, SocialRelationsResponseSchema, {
+        method: 'PUT',
+        url: '/api/v1/player/social-relations',
+        headers: a.headers,
+        payload: { targetPlayerId: b.playerId, relation: 'FRIEND', active: false },
+      });
+      const afterWp15Remove = await inject(ctx.app, SocialFriendsResponseSchema, {
+        method: 'GET',
+        url: '/api/v1/social/friends',
+        headers: b.headers,
+      });
+      expect(afterWp15Remove.friends.map((row) => row.playerId)).not.toContain(a.playerId);
+    } finally {
+      await ctx.app.close();
+    }
+  });
+
   it('权限持久化、好友/同盟/屏蔽校验，接受→确认生成双方一致且可回放的 PVP 战报', async () => {
     const ctx = await createTestApp();
     try {

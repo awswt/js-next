@@ -6,6 +6,7 @@ import { and, asc, desc, eq, gt, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import type { DbExecutor } from './client.js';
 import { getActiveSchemaDialect } from './schema.js';
 import {
+  p9Wp14bFriendLinks,
   p9Wp15Duels,
   p9Wp15PresetMatches,
   p9Wp15Profiles,
@@ -66,6 +67,83 @@ export function createWp15Repositories(exec: DbExecutor) {
         .from(players)
         .orderBy(desc(players.level), asc(players.id))
         .limit(limit);
+    },
+  };
+
+  const friendLinksRepo = {
+    async listConnected(playerId: string) {
+      return exec
+        .select()
+        .from(p9Wp14bFriendLinks)
+        .where(
+          or(
+            eq(p9Wp14bFriendLinks.playerId, playerId),
+            eq(p9Wp14bFriendLinks.targetId, playerId),
+          ),
+        );
+    },
+    async listBetween(playerId: string, targetId: string) {
+      return exec
+        .select()
+        .from(p9Wp14bFriendLinks)
+        .where(
+          or(
+            and(
+              eq(p9Wp14bFriendLinks.playerId, playerId),
+              eq(p9Wp14bFriendLinks.targetId, targetId),
+            ),
+            and(
+              eq(p9Wp14bFriendLinks.playerId, targetId),
+              eq(p9Wp14bFriendLinks.targetId, playerId),
+            ),
+          ),
+        );
+    },
+    async setMutualFollow(
+      playerId: string,
+      targetId: string,
+      active: boolean,
+      now: number,
+    ): Promise<void> {
+      if (active) {
+        await exec
+          .insert(p9Wp14bFriendLinks)
+          .values([
+            {
+              playerId,
+              targetId,
+              kind: 'FOLLOW',
+              createdAt: now,
+              updatedAt: now,
+            },
+            {
+              playerId: targetId,
+              targetId: playerId,
+              kind: 'FOLLOW',
+              createdAt: now,
+              updatedAt: now,
+            },
+          ])
+          .onConflictDoNothing();
+        return;
+      }
+      await exec
+        .delete(p9Wp14bFriendLinks)
+        .where(
+          and(
+            eq(p9Wp14bFriendLinks.kind, 'FOLLOW'),
+            or(
+              and(
+                eq(p9Wp14bFriendLinks.playerId, playerId),
+                eq(p9Wp14bFriendLinks.targetId, targetId),
+              ),
+              and(
+                eq(p9Wp14bFriendLinks.playerId, targetId),
+                eq(p9Wp14bFriendLinks.targetId, playerId),
+              ),
+            ),
+          ),
+        );
     },
   };
 
@@ -356,6 +434,7 @@ export function createWp15Repositories(exec: DbExecutor) {
 
   return {
     profiles: profilesRepo,
+    friendLinks: friendLinksRepo,
     duels: duelsRepo,
     presetMatches: presetMatchesRepo,
     worship: worshipRepo,
