@@ -137,6 +137,16 @@ describe('WP14B 好友、送花与友情抽奖 E2E', () => {
     expect(flower.broadcast.message).toContain('9');
     expect(flower.targetProfile.reputation).toBe(10);
     expect(flower.playerState.player.friendship).toBeLessThanOrEqual(50);
+    const canonicalReputation = await app.context.db.client.execute({
+      sql: 'SELECT reputation FROM player_reputation WHERE player_id = ?',
+      args: [b.playerId],
+    });
+    expect(Number(canonicalReputation.rows[0]?.reputation)).toBe(10);
+    const legacyProfile = await app.context.db.client.execute({
+      sql: 'SELECT reputation FROM p9_wp14b_social_profiles WHERE player_id = ?',
+      args: [b.playerId],
+    });
+    expect(Number(legacyProfile.rows[0]?.reputation)).toBe(0);
 
     const visit = await app.inject({
       method: 'POST',

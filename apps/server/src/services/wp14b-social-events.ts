@@ -130,6 +130,10 @@ import { applyRewards } from './rewards.js';
 import { chargeRewards, settle } from './phase5.js';
 import { lockPlayersInOrder } from './player-locks.js';
 import { claimLegacyFestivalReward } from './p97-festivals.js';
+import {
+  addPlayerReputationInTransaction,
+  ensurePlayerReputationInTransaction,
+} from './player-reputation.js';
 
 const CONFIG_CACHE = new Map<string, Promise<Wp14bConfig>>();
 const ONLINE_WINDOW_MS = 5 * 60_000;
@@ -209,13 +213,28 @@ async function ensureSocialProfile(
   now: number,
   config: Wp14bConfig,
 ): Promise<P9Wp14bSocialProfileRow> {
-  const existing = first(
+  let existing = first(
     await tx
       .select()
       .from(p9Wp14bSocialProfiles)
       .where(eq(p9Wp14bSocialProfiles.playerId, player.id))
       .limit(1),
   );
+  let canonicalReputation = await ensurePlayerReputationInTransaction(tx, player.id, now);
+  if (existing && existing.reputation > 0) {
+    const migrated = await addPlayerReputationInTransaction(
+      tx,
+      player.id,
+      existing.reputation,
+      now,
+    );
+    canonicalReputation = { ...canonicalReputation, reputation: migrated };
+    await tx
+      .update(p9Wp14bSocialProfiles)
+      .set({ reputation: 0, updatedAt: now })
+      .where(eq(p9Wp14bSocialProfiles.playerId, player.id));
+    existing = { ...existing, reputation: 0, updatedAt: now };
+  }
   const baseOnline = existing
     ? {
         dateKey: existing.onlineDateKey,
@@ -258,7 +277,7 @@ async function ensureSocialProfile(
         .limit(1),
     );
     if (!inserted) throw appError('INTERNAL_ERROR', '社交档案初始化失败');
-    return inserted;
+    return { ...inserted, reputation: canonicalReputation.reputation };
   }
 
   const changed =
@@ -267,9 +286,10 @@ async function ensureSocialProfile(
     existing.onlineSecondsToday !== online.seconds ||
     existing.onlineDateKey !== online.dateKey ||
     existing.lastOnlineAt !== online.lastSeenAt;
-  if (!changed) return existing;
+  if (!changed) return { ...existing, reputation: canonicalReputation.reputation };
   const next: P9Wp14bSocialProfileRow = {
     ...existing,
+    reputation: canonicalReputation.reputation,
     friendLotteryLevel: lottery.level,
     totalCheckins,
     onlineSecondsToday: online.seconds,
@@ -442,6 +462,12 @@ export async function getSocialFriends(ctx: AppContext, playerId: string): Promi
           .where(inArray(p9Wp14bSocialProfiles.playerId, playerIds))
       : [];
     const profileById = new Map(profileRows.map((row) => [row.playerId, row]));
+    const canonicalReputationById = new Map(
+      (await repos.wp9.reputation.listByPlayers(playerIds)).map((row) => [
+        row.playerId,
+        row.reputation,
+      ]),
+    );
     const playerById = new Map(allPlayers.map((row) => [row.id, row]));
     playerById.set(self.id, self);
 
@@ -451,10 +477,12 @@ export async function getSocialFriends(ctx: AppContext, playerId: string): Promi
           ? { following: false, follower: false, friend: false, blocked: false, blockedBy: false }
           : flagsFromLinks(links, self.id, target.id);
       const targetProfile = profileById.get(target.id);
+      const targetReputation =
+        (canonicalReputationById.get(target.id) ?? 0) + (targetProfile?.reputation ?? 0);
       return cardView(
         target,
         flags,
-        targetProfile?.reputation ?? 0,
+        targetReputation,
         target.id === self.id || isOnline(targetProfile?.lastOnlineAt, now),
       );
     };
@@ -753,11 +781,12 @@ export async function sendFlower(
 
     await ensureSocialProfile(tx, sender, now, config);
     const targetProfile = await ensureSocialProfile(tx, target, now, config);
-    const nextTargetReputation = targetProfile.reputation + rule.reputation;
-    await tx
-      .update(p9Wp14bSocialProfiles)
-      .set({ reputation: nextTargetReputation, updatedAt: now })
-      .where(eq(p9Wp14bSocialProfiles.playerId, target.id));
+    const nextTargetReputation = await addPlayerReputationInTransaction(
+      tx,
+      target.id,
+      rule.reputation,
+      now,
+    );
 
     const applied = await applyRewards(
       repos,
@@ -1725,7 +1754,12 @@ async function grantClaim(
   const playerAfter = (await readPlayer(tx, player.id)) ?? player;
   const nextFriendExp = profile.friendExp + friendExpGained;
   const level = resolveFriendLotteryProgress(config.tables.friend_lottery_levels, nextFriendExp).level;
-  const nextReputation = profile.reputation + reputationGained;
+  const nextReputation = await addPlayerReputationInTransaction(
+    tx,
+    player.id,
+    reputationGained,
+    now,
+  );
   const nextProfile: P9Wp14bSocialProfileRow = {
     ...profile,
     reputation: nextReputation,
@@ -1736,7 +1770,6 @@ async function grantClaim(
   await tx
     .update(p9Wp14bSocialProfiles)
     .set({
-      reputation: nextReputation,
       friendExp: nextFriendExp,
       friendLotteryLevel: level,
       updatedAt: now,

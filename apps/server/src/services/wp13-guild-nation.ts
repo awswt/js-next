@@ -124,6 +124,10 @@ import { appError, parseStoredJson } from '../lib/errors.js';
 import { buildConfiguredEnemyUnits, ensurePlayerEntry, loadOpponentUnits } from './arena.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { chargeRewards, settle, utcDay } from './phase5.js';
+import {
+  addPlayerReputationInTransaction,
+  ensurePlayerReputationInTransaction,
+} from './player-reputation.js';
 import { applyRewards } from './rewards.js';
 
 type Row = Wp13TableRow;
@@ -1374,6 +1378,34 @@ async function ensureNationParticipant(
   return rows[0];
 }
 
+async function loadUnifiedNationReputation(
+  tx: DbExecutor,
+  playerId: string,
+  now: number,
+): Promise<number> {
+  let canonical = await ensurePlayerReputationInTransaction(tx, playerId, now);
+  const rows = await dbQuery(
+    tx,
+    `SELECT COALESCE(SUM(reputation), 0) AS total
+     FROM p9_wp13_nation_participants
+     WHERE player_id = ?`,
+    [playerId],
+  );
+  const legacySeasonTotal = Math.max(0, Math.floor(num(rows[0], 'total')));
+  if (legacySeasonTotal > canonical.reputation) {
+    canonical = {
+      ...canonical,
+      reputation: await addPlayerReputationInTransaction(
+        tx,
+        playerId,
+        legacySeasonTotal - canonical.reputation,
+        now,
+      ),
+    };
+  }
+  return canonical.reputation;
+}
+
 async function getMembershipOptional(
   tx: DbExecutor,
   playerId: string,
@@ -1497,7 +1529,7 @@ export async function getNationState(
       events,
       myGuildId: membership?.guildId ?? null,
       myContribution: Math.max(0, Math.floor(num(participant, 'contribution'))),
-      myReputation: Math.max(0, Math.floor(num(participant, 'reputation'))),
+      myReputation: await loadUnifiedNationReputation(tx, playerId, now),
       myWins: Math.max(0, Math.floor(num(participant, 'wins'))),
       myLosses: Math.max(0, Math.floor(num(participant, 'losses'))),
       ownedCityCount,
@@ -1635,6 +1667,7 @@ export async function attackNationCity(
         now,
       ],
     );
+    await addPlayerReputationInTransaction(tx, playerId, reputation, now);
     await dbQuery(
       tx,
       `INSERT INTO p9_wp13_nation_marches
@@ -1771,6 +1804,7 @@ export async function settleNationCity(
        WHERE player_id = ? AND season_key = ?`,
       [now, playerId, seasonKey],
     );
+    await addPlayerReputationInTransaction(tx, playerId, 10, now);
     return {
       claimType: 'nation_settle',
       claimKey,

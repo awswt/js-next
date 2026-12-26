@@ -266,6 +266,11 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     const battle = parse(Wp13NationBattleResponseSchema, battleRes);
     expect(battle.won).toBe(true);
     expect(battle.city.ownerPlayerId).toBe(player.playerId);
+    const reputationAfterBattle = await app.context.db.client.execute({
+      sql: 'SELECT reputation FROM player_reputation WHERE player_id = ?',
+      args: [player.playerId],
+    });
+    expect(Number(reputationAfterBattle.rows[0]?.reputation)).toBe(battle.reputationGained);
 
     const replayRes = await app.inject({
       method: 'POST',
@@ -276,6 +281,11 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     const replay = parse(Wp13NationBattleResponseSchema, replayRes);
     expect(replay.seed).toBe(battle.seed);
     expect(replay.city.captureCount).toBe(1);
+    const reputationAfterReplay = await app.context.db.client.execute({
+      sql: 'SELECT reputation FROM player_reputation WHERE player_id = ?',
+      args: [player.playerId],
+    });
+    expect(Number(reputationAfterReplay.rows[0]?.reputation)).toBe(battle.reputationGained);
 
     const attackOwn = await app.inject({
       method: 'POST',
@@ -303,6 +313,13 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     });
     const settled = parse(Wp13ClaimRewardResponseSchema, settleRes);
     expect(settled.claimType).toBe('nation_settle');
+    const reputationAfterSettle = await app.context.db.client.execute({
+      sql: 'SELECT reputation FROM player_reputation WHERE player_id = ?',
+      args: [player.playerId],
+    });
+    expect(Number(reputationAfterSettle.rows[0]?.reputation)).toBe(
+      battle.reputationGained + 10,
+    );
     const duplicateSettle = await app.inject({
       method: 'POST',
       url: '/api/v1/wp13/nation/cities/1/settle',

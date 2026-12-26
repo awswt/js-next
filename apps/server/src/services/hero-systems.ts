@@ -83,6 +83,7 @@ import { buildEnemyUnits } from '../domain/battle-units.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
+import { addPlayerReputation, ensurePlayerReputation } from './player-reputation.js';
 import { applyRewards } from './rewards.js';
 
 const MEDITATION_CAP_HOURS = 12;
@@ -202,16 +203,7 @@ async function ensureReputationRow(
   playerId: string,
   now: number,
 ): Promise<Wp9ReputationRow> {
-  let row = await repos.wp9.reputation.findByPlayer(playerId);
-  if (!row) {
-    row = await repos.wp9.reputation.insert({
-      playerId,
-      reputation: 0,
-      lastSalaryDate: null,
-      updatedAt: now,
-    });
-  }
-  return row;
+  return ensurePlayerReputation(repos, playerId, now);
 }
 
 async function ensureFactionRow(
@@ -254,10 +246,7 @@ async function addReputation(
   delta: number,
   now: number,
 ): Promise<number> {
-  const row = await ensureReputationRow(repos, playerId, now);
-  const next = Math.max(0, row.reputation + Math.max(0, Math.floor(delta)));
-  await repos.wp9.reputation.update(playerId, { reputation: next, updatedAt: now });
-  return next;
+  return addPlayerReputation(repos, playerId, delta, now);
 }
 
 async function totalSoulCount(

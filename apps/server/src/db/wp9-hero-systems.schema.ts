@@ -8,7 +8,7 @@
  * - 俸禄与每日巡查使用唯一约束的领取账本，重复请求在数据库层兜底；
  * - 天赋、练功房、冥想、门派、橙将任务均为服务端权威状态。
  */
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
   bigint,
   index as pgIndex,
@@ -753,6 +753,14 @@ export function createWp9Repositories(exec: DbExecutor) {
         .where(eq(playerReputation.playerId, playerId))
         .limit(1);
       return rows[0] ?? null;
+    },
+    async listByPlayers(playerIds: readonly string[]): Promise<Wp9ReputationRow[]> {
+      if (playerIds.length === 0) return [];
+      const { playerReputation } = tables();
+      return exec
+        .select()
+        .from(playerReputation)
+        .where(inArray(playerReputation.playerId, [...new Set(playerIds)]));
     },
     async insert(row: typeof playerReputationSqlite.$inferInsert): Promise<Wp9ReputationRow> {
       const { playerReputation } = tables();
