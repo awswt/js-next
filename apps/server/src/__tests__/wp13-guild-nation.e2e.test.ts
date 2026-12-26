@@ -24,7 +24,10 @@ import {
   Wp13LadderStateResponseSchema,
   Wp13ModeSummaryResponseSchema,
   Wp13NationBattleResponseSchema,
+  Wp13NationCardCraftResponseSchema,
+  Wp13NationCardUseResponseSchema,
   Wp13NationGarrisonResponseSchema,
+  Wp13NationMarchResponseSchema,
   Wp13NationStateResponseSchema,
   Wp13PointRaceChallengeResponseSchema,
   Wp13PointRaceClaimResponseSchema,
@@ -327,6 +330,150 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
       payload: {},
     });
     expect(duplicateSettle.statusCode).toBe(409);
+  });
+
+  it('国战行军、计略卡打造与使用、真实攻城回放和城池军资产出', async () => {
+    const now = Date.UTC(2026, 11, 22, 8, 0, 0);
+    const player = await createGuest();
+    const initial = parse(
+      Wp13NationStateResponseSchema,
+      await app.inject({
+        method: 'GET',
+        url: '/api/v1/wp13/nation/state',
+        headers: player.headers,
+      }),
+    );
+    expect(initial.profile?.stationCityId).toBe(1);
+    expect(initial.profile?.resource).toBe(0);
+
+    const farMarch = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/nation/march',
+      headers: player.headers,
+      payload: { cityId: 47 },
+    });
+    expect(farMarch.statusCode).toBe(400);
+
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_nation_profiles
+            SET resource = 40000, resource_at = ? WHERE player_id = ?`,
+      args: [now, player.playerId],
+    });
+    for (const [cardId, count] of [
+      [1, 5],
+      [6, 1],
+      [7, 1],
+      [8, 1],
+    ] as const) {
+      const craft = parse(
+        Wp13NationCardCraftResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp13/nation/cards/craft',
+          headers: player.headers,
+          payload: { cardId, count },
+        }),
+      );
+      expect(craft.count).toBe(count);
+    }
+    const insufficientCraft = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp13/nation/cards/craft',
+      headers: player.headers,
+      payload: { cardId: 1, count: 5 },
+    });
+    expect(insufficientCraft.statusCode).toBe(400);
+
+    const march = parse(
+      Wp13NationMarchResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/nation/march',
+        headers: player.headers,
+        payload: { cityId: 22 },
+      }),
+    );
+    expect(march.moveSeconds).toBe(120);
+    expect(march.profile.movingToCityId).toBe(22);
+    expect(march.arriveAt).toBe(now + 120_000);
+
+    const dash = parse(
+      Wp13NationCardUseResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/nation/cards/6/use',
+        headers: player.headers,
+        payload: {},
+      }),
+    );
+    expect(dash.profile.stationCityId).toBe(22);
+    expect(dash.profile.movingToCityId).toBeNull();
+    expect(dash.owned).toBe(0);
+
+    const scout = parse(
+      Wp13NationCardUseResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/nation/cards/8/use',
+        headers: player.headers,
+        payload: { cityId: 22 },
+      }),
+    );
+    expect(scout.message).toContain('守军');
+
+    const battle = parse(
+      Wp13NationBattleResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/nation/cities/22/battle',
+        headers: player.headers,
+        payload: { requestId: 'nation-cards-battle-1', cardIds: [1] },
+      }),
+    );
+    expect(battle.won).toBe(true);
+    expect(battle.usedCards).toEqual([1]);
+    expect(battle.battleReport?.summary.winnerSide).toBe('PLAYER');
+    expect(battle.replayId).toBeTruthy();
+
+    const replay = parse(
+      Wp13NationBattleResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/nation/cities/22/battle',
+        headers: player.headers,
+        payload: { requestId: 'nation-cards-battle-1' },
+      }),
+    );
+    expect(replay.replayId).toBe(battle.replayId);
+    expect(replay.battleReport?.seed).toBe(battle.seed);
+
+    const revive = parse(
+      Wp13NationCardUseResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp13/nation/cards/7/use',
+        headers: player.headers,
+        payload: {},
+      }),
+    );
+    expect(revive.profile.awaitingRevive).toBe(false);
+    expect(revive.profile.resource).toBe(9000);
+    const card1Remaining = revive.profile.ownedCards.find((card) => card.cardId === 1);
+    expect(card1Remaining?.count).toBe(4);
+
+    await app.context.db.client.execute({
+      sql: 'UPDATE p9_wp13_nation_profiles SET resource_at = ? WHERE player_id = ?',
+      args: [now - 60_000, player.playerId],
+    });
+    const afterIncome = parse(
+      Wp13NationStateResponseSchema,
+      await app.inject({
+        method: 'GET',
+        url: '/api/v1/wp13/nation/state',
+        headers: player.headers,
+      }),
+    );
+    expect(afterIncome.profile?.resource).toBe(9240);
   });
 
   it('天梯：匹配积分、请求重放幂等与日/赛季奖励防重', async () => {

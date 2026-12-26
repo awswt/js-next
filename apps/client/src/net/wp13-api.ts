@@ -25,7 +25,10 @@ import {
   Wp13LadderStateResponseSchema,
   Wp13ModeSummaryResponseSchema,
   Wp13NationBattleResponseSchema,
+  Wp13NationCardCraftResponseSchema,
+  Wp13NationCardUseResponseSchema,
   Wp13NationGarrisonResponseSchema,
+  Wp13NationMarchResponseSchema,
   Wp13NationStateResponseSchema,
   Wp13PointRaceChallengeResponseSchema,
   Wp13PointRaceClaimResponseSchema,
@@ -141,6 +144,24 @@ export const wp13Api = {
       method: 'POST',
       body: {},
       schema: Wp13ClaimRewardResponseSchema,
+    }),
+  nationMarch: (cityId: number) =>
+    apiRequest('/wp13/nation/march', {
+      method: 'POST',
+      body: { cityId },
+      schema: Wp13NationMarchResponseSchema,
+    }),
+  nationCraftCard: (cardId: number, count: number) =>
+    apiRequest('/wp13/nation/cards/craft', {
+      method: 'POST',
+      body: { cardId, count },
+      schema: Wp13NationCardCraftResponseSchema,
+    }),
+  nationUseCard: (cardId: number, cityId?: number | null) =>
+    apiRequest(`/wp13/nation/cards/${cardId}/use`, {
+      method: 'POST',
+      body: cityId === undefined ? {} : { cityId },
+      schema: Wp13NationCardUseResponseSchema,
     }),
 
   ladderState: () =>

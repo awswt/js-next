@@ -14,7 +14,12 @@ import {
   buildNationAdjacency,
   guildLevelForExp,
   guildMemberCan,
+  isNationBattleCard,
+  isNationEventOpen,
   ladderScoreTier,
+  NATION_RESOURCE_CAP,
+  nationCardBattleModifiers,
+  nationResourceIncome,
   nationMarchTime,
   pointRaceLevelForPoints,
   resolveNationBattle,
@@ -84,6 +89,27 @@ describe('WP13 共享纯函数', () => {
     expect(wp13DeterministicBattle({ attackPower: 100, defensePower: 100, seed: 1 })).toEqual(
       wp13DeterministicBattle({ attackPower: 100, defensePower: 100, seed: 1 }),
     );
+  });
+
+  it('国战军资产出、事件时段与 8 张计略卡效果遵循共享规则', () => {
+    expect(nationResourceIncome(0, 120, 5 * 60_000)).toEqual({ resource: 600, gained: 600 });
+    expect(nationResourceIncome(NATION_RESOURCE_CAP - 50, 120, 60_000)).toEqual({
+      resource: NATION_RESOURCE_CAP,
+      gained: 50,
+    });
+    expect(nationResourceIncome(100, 120, 59_999).gained).toBe(0);
+    expect(isNationEventOpen(2, 2, 72_900)).toBe(true);
+    expect(isNationEventOpen(2, 2, 80_100)).toBe(true);
+    expect(isNationEventOpen(2, 3, 72_900)).toBe(false);
+    expect(isNationEventOpen(2, 2, 72_899)).toBe(false);
+    expect([1, 2, 3, 4, 5].every((cardId) => isNationBattleCard(cardId))).toBe(true);
+    expect([6, 7, 8, 1000].some((cardId) => isNationBattleCard(cardId))).toBe(false);
+    expect(nationCardBattleModifiers([1, 3, 4, 5])).toEqual({
+      damageBonus: 0.35,
+      guardLevelDelta: -6,
+      guardStarDelta: -1,
+      guardCountDelta: -1,
+    });
   });
 
   it('天梯/乱斗/要塞/积分赛规则按配置投影', () => {

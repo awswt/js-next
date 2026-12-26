@@ -50,6 +50,11 @@ import {
   ladderSeasonRewards,
   nationBattleContribution,
   nationBattleRewards,
+  NATION_RESOURCE_CAP,
+  isNationBattleCard,
+  isNationEventOpen,
+  nationCardBattleModifiers,
+  nationResourceIncome,
   nationEffectiveDefense,
   nationMarchTime,
   pointRaceLevelForPoints,
@@ -101,8 +106,11 @@ import {
   type Wp13LadderTier,
   type Wp13ModeSummaryResponse,
   type Wp13NationBattleResponse,
+  type Wp13NationCardCraftResponse,
+  type Wp13NationCardUseResponse,
   type Wp13NationCity,
   type Wp13NationGarrisonResponse,
+  type Wp13NationMarchResponse,
   type Wp13NationStateResponse,
   type Wp13PointRaceChallengeResponse,
   type Wp13PointRaceClaimResponse,
@@ -124,6 +132,7 @@ import { appError, parseStoredJson } from '../lib/errors.js';
 import { buildConfiguredEnemyUnits, ensurePlayerEntry, loadOpponentUnits } from './arena.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { chargeRewards, settle, utcDay } from './phase5.js';
+import { ensureNationRuntimeSchema } from '../db/wp13-nation-runtime.schema.js';
 import {
   addPlayerReputationInTransaction,
   ensurePlayerReputationInTransaction,
@@ -1378,6 +1387,214 @@ async function ensureNationParticipant(
   return rows[0];
 }
 
+type NationProfileView = NonNullable<Wp13NationStateResponse['profile']>;
+
+function nationCardsById(catalog: Wp13Catalog): Map<number, Row> {
+  return new Map(
+    rowsOf(catalog, 'nation_card_templates')
+      .filter((row) => num(row, 'id') > 0 && num(row, 'id') < 1000)
+      .map((row) => [Math.floor(num(row, 'id')), row]),
+  );
+}
+
+async function ensureNationProfile(
+  tx: DbExecutor,
+  catalog: Wp13Catalog,
+  playerId: string,
+  seasonKey: string,
+  now: number,
+): Promise<Row> {
+  await dbQuery(
+    tx,
+    `INSERT INTO p9_wp13_nation_profiles
+      (player_id, season_key, resource, resource_at, station_city_id, moving_to_city_id,
+       move_from_city_id, move_arrive_at, awaiting_revive, updated_at)
+     VALUES (?, ?, 0, ?, 1, NULL, NULL, NULL, 0, ?)
+     ON CONFLICT (player_id, season_key) DO NOTHING`,
+    [playerId, seasonKey, now, now],
+  );
+  const rows = await dbQuery(
+    tx,
+    'SELECT * FROM p9_wp13_nation_profiles WHERE player_id = ? AND season_key = ?',
+    [playerId, seasonKey],
+  );
+  if (!rows[0]) throw appError('INTERNAL_ERROR', '国战个人状态创建失败');
+  return rows[0];
+}
+
+function nationGuardSpec(template: Row): { level: number; star: number; count: number } {
+  const defence = Math.max(0, Math.floor(num(template, 'defence')));
+  return {
+    level: Math.max(1, Math.min(60, 3 + Math.floor(defence / 12000))),
+    star: Math.max(1, Math.min(5, Math.ceil(defence / 50000))),
+    count: Math.max(1, Math.min(3, Math.ceil(defence / 100000))),
+  };
+}
+
+async function settleNationProfile(
+  tx: DbExecutor,
+  catalog: Wp13Catalog,
+  playerId: string,
+  seasonKey: string,
+  membership: { guildId: string; role: Wp13GuildRole } | null,
+  now: number,
+): Promise<Row> {
+  let row = await ensureNationProfile(tx, catalog, playerId, seasonKey, now);
+  const movingTo = row.moving_to_city_id === null ? null : Math.floor(num(row, 'moving_to_city_id'));
+  const arriveAt =
+    row.move_arrive_at === null ? null : Math.floor(num(row, 'move_arrive_at'));
+  if (movingTo !== null && arriveAt !== null && now >= arriveAt) {
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_nation_profiles
+       SET station_city_id = ?, moving_to_city_id = NULL, move_from_city_id = NULL,
+           move_arrive_at = NULL, updated_at = ?
+       WHERE player_id = ? AND season_key = ?`,
+      [movingTo, now, playerId, seasonKey],
+    );
+    row = {
+      ...row,
+      station_city_id: movingTo,
+      moving_to_city_id: null,
+      move_from_city_id: null,
+      move_arrive_at: null,
+    };
+  }
+  const ownedRows = await dbQuery(
+    tx,
+    `SELECT c.city_id, c.owner_player_id, c.owner_guild_id
+     FROM p9_wp13_nation_cities c`,
+  );
+  const templates = nationTemplateMap(catalog);
+  let perMinute = 0;
+  for (const owned of ownedRows) {
+    const mine =
+      str(owned, 'owner_player_id') === playerId ||
+      (membership !== null && str(owned, 'owner_guild_id') === membership.guildId);
+    if (!mine) continue;
+    const template = templates.get(Math.floor(num(owned, 'city_id')));
+    if (template) perMinute += Math.max(0, Math.floor(num(template, 'resource')));
+  }
+  const resourceAt = Math.max(0, Math.floor(num(row, 'resource_at', now)));
+  const elapsed = Math.max(0, now - resourceAt);
+  const income = nationResourceIncome(num(row, 'resource'), perMinute, elapsed);
+  if (elapsed >= 60_000 || income.gained > 0 || resourceAt === 0) {
+    const nextResourceAt = income.gained > 0 || elapsed >= 60_000 ? now : resourceAt;
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_nation_profiles
+       SET resource = ?, resource_at = ?, updated_at = ?
+       WHERE player_id = ? AND season_key = ?`,
+      [
+        Math.min(NATION_RESOURCE_CAP, income.resource),
+        nextResourceAt,
+        now,
+        playerId,
+        seasonKey,
+      ],
+    );
+    row = {
+      ...row,
+      resource: Math.min(NATION_RESOURCE_CAP, income.resource),
+      resource_at: nextResourceAt,
+    };
+  }
+  return row;
+}
+
+async function loadNationOwnedCards(
+  tx: DbExecutor,
+  playerId: string,
+  seasonKey: string,
+): Promise<Array<{ cardId: number; count: number }>> {
+  const rows = await dbQuery(
+    tx,
+    `SELECT card_id, COUNT(*) AS count
+     FROM p9_wp13_nation_cards
+     WHERE player_id = ? AND season_key = ?
+     GROUP BY card_id
+     ORDER BY card_id`,
+    [playerId, seasonKey],
+  );
+  return rows.map((row) => ({
+    cardId: Math.floor(num(row, 'card_id')),
+    count: Math.max(0, Math.floor(num(row, 'count'))),
+  }));
+}
+
+function nationProfileView(
+  row: Row,
+  ownedCards: Array<{ cardId: number; count: number }>,
+): NationProfileView {
+  return {
+    resource: Math.max(0, Math.min(NATION_RESOURCE_CAP, Math.floor(num(row, 'resource')))),
+    stationCityId:
+      row.station_city_id === null || row.station_city_id === undefined
+        ? null
+        : Math.floor(num(row, 'station_city_id')),
+    movingToCityId:
+      row.moving_to_city_id === null || row.moving_to_city_id === undefined
+        ? null
+        : Math.floor(num(row, 'moving_to_city_id')),
+    moveFromCityId:
+      row.move_from_city_id === null || row.move_from_city_id === undefined
+        ? null
+        : Math.floor(num(row, 'move_from_city_id')),
+    moveArriveAt:
+      row.move_arrive_at === null || row.move_arrive_at === undefined
+        ? null
+        : Math.floor(num(row, 'move_arrive_at')),
+    awaitingRevive: boolValue(row.awaiting_revive),
+    ownedCards,
+  };
+}
+
+async function loadNationProfileView(
+  tx: DbExecutor,
+  playerId: string,
+  seasonKey: string,
+  row: Row,
+): Promise<NationProfileView> {
+  return nationProfileView(row, await loadNationOwnedCards(tx, playerId, seasonKey));
+}
+
+async function consumeNationCardInTx(
+  tx: DbExecutor,
+  playerId: string,
+  seasonKey: string,
+  cardId: number,
+  action: string,
+  cityId: number | null,
+  detail: Record<string, unknown>,
+  now: number,
+): Promise<{ remaining: number; rowId: string }> {
+  const rows = await dbQuery(
+    tx,
+    `SELECT id FROM p9_wp13_nation_cards
+     WHERE player_id = ? AND season_key = ? AND card_id = ?
+     ORDER BY created_at, id LIMIT 1`,
+    [playerId, seasonKey, cardId],
+  );
+  const cardRow = rows[0];
+  if (!cardRow) throw appError('INSUFFICIENT_RESOURCES', `计略卡 ${cardId} 数量不足`);
+  const rowId = str(cardRow, 'id');
+  await dbQuery(tx, 'DELETE FROM p9_wp13_nation_cards WHERE id = ?', [rowId]);
+  await dbQuery(
+    tx,
+    `INSERT INTO p9_wp13_nation_card_actions
+      (id, player_id, season_key, card_id, action, city_id, detail_json, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [randomUUID(), playerId, seasonKey, cardId, action, cityId, JSON.stringify(detail), now],
+  );
+  const countRows = await dbQuery(
+    tx,
+    `SELECT COUNT(*) AS count FROM p9_wp13_nation_cards
+     WHERE player_id = ? AND season_key = ? AND card_id = ?`,
+    [playerId, seasonKey, cardId],
+  );
+  return { remaining: Math.max(0, Math.floor(num(countRows[0], 'count'))), rowId };
+}
+
 async function loadUnifiedNationReputation(
   tx: DbExecutor,
   playerId: string,
@@ -1478,12 +1695,22 @@ export async function getNationState(
   playerId: string,
 ): Promise<Wp13NationStateResponse> {
   const catalog = await loadWp13Catalog(ctx);
+  await ensureNationRuntimeSchema(ctx.db);
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
     await ensureNationCities(tx, catalog, now);
     await ensureNationParticipant(tx, playerId, seasonKey, now);
     const membership = await getMembershipOptional(tx, playerId);
+    const profileRow = await settleNationProfile(
+      tx,
+      catalog,
+      playerId,
+      seasonKey,
+      membership,
+      now,
+    );
+    const profile = await loadNationProfileView(tx, playerId, seasonKey, profileRow);
     const participantRows = await dbQuery(
       tx,
       'SELECT * FROM p9_wp13_nation_participants WHERE player_id = ? AND season_key = ?',
@@ -1491,9 +1718,10 @@ export async function getNationState(
     );
     const participant = participantRows[0] ?? {};
     const cities = await loadNationCityViews(tx, catalog, playerId, now);
+    const ownedCards = new Map(profile.ownedCards.map((item) => [item.cardId, item.count]));
     const mapRow = rowsOf(catalog, 'nation_maps')[0] ?? {};
     const cards = rowsOf(catalog, 'nation_card_templates')
-      .filter((row) => num(row, 'id') > 0)
+      .filter((row) => num(row, 'id') > 0 && num(row, 'id') < 1000)
       .map((row) => ({
         id: Math.floor(num(row, 'id')),
         name: str(row, 'name', `计略${num(row, 'id')}`),
@@ -1501,15 +1729,39 @@ export async function getNationState(
         desc: str(row, 'desc'),
         resource: Math.max(0, Math.floor(num(row, 'resource'))),
         time: Math.max(0, Math.floor(num(row, 'time'))),
+        ...(num(row, 'idskill') > 0 ? { idSkill: Math.floor(num(row, 'idskill')) } : {}),
+        owned: ownedCards.get(Math.floor(num(row, 'id'))) ?? 0,
       }));
     const eventTemplates = new Map(
       rowsOf(catalog, 'nation_event_templates').map((row) => [num(row, 'id'), str(row, 'name')]),
+    );
+    const dateKey = utcDay(now);
+    const dayOfWeekRaw = new Date(now).getUTCDay();
+    const dayOfWeek = dayOfWeekRaw === 0 ? 7 : dayOfWeekRaw;
+    const secondsOfDay = Math.floor((now % 86_400_000) / 1000);
+    const scoreRows = await dbQuery(
+      tx,
+      `SELECT event_id, contribution, kills FROM p9_wp13_nation_event_scores
+       WHERE player_id = ? AND season_key = ? AND date_key = ?`,
+      [playerId, seasonKey, dateKey],
+    );
+    const scoresByEvent = new Map(
+      scoreRows.map((row) => [Math.floor(num(row, 'event_id')), row]),
     );
     const events = rowsOf(catalog, 'nation_events').map((row) => ({
       id: Math.max(1, Math.floor(num(row, 'id'))),
       day: Math.max(1, Math.floor(num(row, 'day'))),
       eventId: Math.max(1, Math.floor(num(row, 'idevent'))),
       name: eventTemplates.get(num(row, 'idevent')) ?? '',
+      openNow: isNationEventOpen(num(row, 'day'), dayOfWeek, secondsOfDay),
+      personalContribution: Math.max(
+        0,
+        Math.floor(num(scoresByEvent.get(Math.floor(num(row, 'idevent'))), 'contribution')),
+      ),
+      personalKills: Math.max(
+        0,
+        Math.floor(num(scoresByEvent.get(Math.floor(num(row, 'idevent'))), 'kills')),
+      ),
     }));
     const ownedCityCount = cities.filter(
       (city) =>
@@ -1518,7 +1770,7 @@ export async function getNationState(
     ).length;
     return {
       seasonKey,
-      dateKey: utcDay(now),
+      dateKey,
       map: {
         id: Math.max(1, Math.floor(num(mapRow, 'id', 1))),
         name: str(mapRow, 'name', '官渡之战'),
@@ -1527,6 +1779,7 @@ export async function getNationState(
       cities,
       cards,
       events,
+      profile,
       myGuildId: membership?.guildId ?? null,
       myContribution: Math.max(0, Math.floor(num(participant, 'contribution'))),
       myReputation: await loadUnifiedNationReputation(tx, playerId, now),
@@ -1543,12 +1796,24 @@ export async function attackNationCity(
   cityId: number,
   fromCityId: number | null | undefined,
   requestId: string | undefined,
+  cardIds: number[] | undefined = undefined,
 ): Promise<Wp13NationBattleResponse> {
   const catalog = await loadWp13Catalog(ctx);
+  await ensureNationRuntimeSchema(ctx.db);
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
     await ensureNationCities(tx, catalog, now);
+    await ensureNationParticipant(tx, playerId, seasonKey, now);
+    const membership = await getMembershipOptional(tx, playerId);
+    const profileRow = await settleNationProfile(
+      tx,
+      catalog,
+      playerId,
+      seasonKey,
+      membership,
+      now,
+    );
     if (requestId) {
       const priorRows = await dbQuery(
         tx,
@@ -1557,6 +1822,11 @@ export async function attackNationCity(
       );
       const prior = priorRows[0];
       if (prior) {
+        const replay = await findWp13ReplayByStageId(
+          tx,
+          playerId,
+          `wp13_nation:${str(prior, 'id')}`,
+        );
         const views = await loadNationCityViews(tx, catalog, playerId, now);
         const city = views.find((item) => item.id === cityId);
         if (!city) throw appError('INTERNAL_ERROR', '重放国战城池缺失');
@@ -1571,6 +1841,9 @@ export async function attackNationCity(
           contributionGained: Math.max(0, Math.floor(num(prior, 'contribution'))),
           reputationGained: boolValue(prior.won) ? 20 : 5,
           rewards: parseRewards(prior.rewards_json),
+          ...(replay
+            ? { battleReport: replay.report, replayId: replay.id }
+            : {}),
           playerState,
         };
       }
@@ -1585,11 +1858,19 @@ export async function attackNationCity(
     if (!cityRow) throw appError('NOT_FOUND', '国战城池不存在');
     const template = nationTemplateMap(catalog).get(cityId);
     if (!template) throw appError('NOT_FOUND', '国战城池模板不存在');
-    const membership = await getMembershipOptional(tx, playerId);
     const sameOwner =
       str(cityRow, 'owner_player_id') === playerId ||
       (membership !== null && str(cityRow, 'owner_guild_id') === membership.guildId);
     if (sameOwner) throw appError('CONFLICT', '不能进攻己方已占领的城池');
+    const stationCityId =
+      profileRow.station_city_id === null ? null : Math.floor(num(profileRow, 'station_city_id'));
+    const movingToCityId =
+      profileRow.moving_to_city_id === null
+        ? null
+        : Math.floor(num(profileRow, 'moving_to_city_id'));
+    if (movingToCityId !== null && movingToCityId !== cityId) {
+      throw appError('PREREQUISITE_NOT_MET', '部队行军中，无法进攻其他城池');
+    }
     if (fromCityId !== null && fromCityId !== undefined) {
       const fromRows = await dbQuery(
         tx,
@@ -1604,26 +1885,66 @@ export async function attackNationCity(
       if (!fromMine) throw appError('PREREQUISITE_NOT_MET', '只能从己方城池出征');
       const moveTime = nationMarchTime(fromCityId, cityId, rowsOf(catalog, 'nation_city_neighbors'));
       if (moveTime === null) throw appError('PREREQUISITE_NOT_MET', '目标城池与出发城池不相邻');
+      if (stationCityId !== fromCityId) {
+        throw appError('PREREQUISITE_NOT_MET', '部队尚未抵达出发城池');
+      }
     }
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
-    const guild = membership
-      ? await loadGuildSummary(tx, catalog, membership.guildId)
-      : null;
+    const requestedCards = cardIds ?? [];
+    if (requestedCards.length > 5) throw appError('VALIDATION_ERROR', '单次最多使用 5 张计略卡');
+    if (new Set(requestedCards).size !== requestedCards.length) {
+      throw appError('VALIDATION_ERROR', '计略卡不能重复选择');
+    }
+    if (requestedCards.some((cardIdValue) => !isNationBattleCard(cardIdValue))) {
+      throw appError('VALIDATION_ERROR', '该计略卡不能用于攻城战斗');
+    }
+    if (requestedCards.length > 0) {
+      const ownedCardRows = await loadNationOwnedCards(tx, playerId, seasonKey);
+      const ownedCounts = new Map(ownedCardRows.map((item) => [item.cardId, item.count]));
+      for (const cardIdValue of requestedCards) {
+        if ((ownedCounts.get(cardIdValue) ?? 0) < 1) {
+          throw appError('INSUFFICIENT_RESOURCES', `计略卡 ${cardIdValue} 数量不足`);
+        }
+      }
+    }
+    const modifiers = nationCardBattleModifiers(requestedCards);
     const seed = ctx.nextSeed() >>> 0;
-    const outcome = resolveNationBattle({
-      attackPower: Math.max(1, Math.floor(player.combatPower)),
-      baseDefence: Math.floor(num(template, 'defence')),
-      garrison: Math.max(0, Math.floor(num(cityRow, 'garrison'))),
-      seed,
-      bonusPct: guild ? Math.min(20, guild.level * 2) : 0,
+    const baseGuard = nationGuardSpec(template);
+    const playerContext = await loadWp13PlayerContext(
+      repos,
+      ctx.tables,
+      playerId,
+      modifiers.damageBonus,
+    );
+    const guardUnits = buildWp13GuardUnits(ctx.tables, {
+      prefix: `wp13_nation_${seed}_${cityId}`,
+      level: Math.max(1, baseGuard.level + modifiers.guardLevelDelta),
+      star: Math.max(1, baseGuard.star + modifiers.guardStarDelta),
+      count: Math.max(1, baseGuard.count + modifiers.guardCountDelta),
+      rotation: seed,
     });
-    const contribution = nationBattleContribution(outcome.won, player.level);
-    const reputation = outcome.won ? 20 + player.level * 2 : 5;
-    const rewards = nationBattleRewards(outcome.won, player.level);
+    const battleReport = simulateBattle({
+      mode: 'PVE',
+      seed,
+      units: [...playerContext.units, ...guardUnits],
+      ...(playerContext.spiritBeast ? { spiritBeasts: { PLAYER: playerContext.spiritBeast } } : {}),
+    });
+    const won = battleReport.summary.winnerSide === 'PLAYER';
+    const contribution = nationBattleContribution(won, player.level);
+    const reputation = won ? 20 + player.level * 2 : 5;
+    const rewards = nationBattleRewards(won, player.level);
+    const attackPower = Math.max(1, Math.floor(player.combatPower));
+    const defensePower = nationEffectiveDefense(
+      Math.floor(num(template, 'defence')),
+      Math.max(0, Math.floor(num(cityRow, 'garrison'))),
+    );
+    for (const cardIdValue of requestedCards) {
+      await consumeNationCardInTx(tx, playerId, seasonKey, cardIdValue, 'battle', cityId, {}, now);
+    }
     const appliedRewards = await applyRewards(repos, ctx.tables, playerId, rewards, now);
-    if (outcome.won) {
+    if (won) {
       await dbQuery(
         tx,
         `UPDATE p9_wp13_nation_cities
@@ -1662,12 +1983,48 @@ export async function attackNationCity(
         seasonKey,
         contribution,
         reputation,
-        outcome.won ? 1 : 0,
-        outcome.won ? 0 : 1,
+        won ? 1 : 0,
+        won ? 0 : 1,
         now,
       ],
     );
     await addPlayerReputationInTransaction(tx, playerId, reputation, now);
+    const marchId = randomUUID();
+    const stageId = `wp13_nation:${marchId}`;
+    const nextStation = won
+      ? cityId
+      : stationCityId ?? (fromCityId ?? 1);
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_nation_profiles
+       SET station_city_id = ?, moving_to_city_id = NULL, move_from_city_id = NULL,
+           move_arrive_at = NULL, awaiting_revive = ?, updated_at = ?
+       WHERE player_id = ? AND season_key = ?`,
+      [nextStation, boolParam(ctx, !won), now, playerId, seasonKey],
+    );
+    const dayOfWeekRaw = new Date(now).getUTCDay();
+    const dayOfWeek = dayOfWeekRaw === 0 ? 7 : dayOfWeekRaw;
+    const secondsOfDay = Math.floor((now % 86_400_000) / 1000);
+    const todayEvent = rowsOf(catalog, 'nation_events').find(
+      (row) =>
+        Math.floor(num(row, 'day')) === dayOfWeek &&
+        isNationEventOpen(num(row, 'day'), dayOfWeek, secondsOfDay),
+    );
+    if (todayEvent) {
+      const eventId = Math.floor(num(todayEvent, 'idevent'));
+      const kills = Math.max(0, guardUnits.length - battleReport.summary.enemySurvivors);
+      await dbQuery(
+        tx,
+        `INSERT INTO p9_wp13_nation_event_scores
+          (player_id, season_key, date_key, event_id, contribution, kills, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (player_id, season_key, date_key, event_id) DO UPDATE SET
+           contribution = p9_wp13_nation_event_scores.contribution + excluded.contribution,
+           kills = p9_wp13_nation_event_scores.kills + excluded.kills,
+           updated_at = excluded.updated_at`,
+        [playerId, seasonKey, utcDay(now), eventId, contribution, kills, now],
+      );
+    }
     await dbQuery(
       tx,
       `INSERT INTO p9_wp13_nation_marches
@@ -1675,34 +2032,281 @@ export async function attackNationCity(
          contribution, rewards_json, request_id, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        randomUUID(),
+        marchId,
         playerId,
         membership?.guildId ?? null,
         cityId,
         fromCityId ?? null,
         seed,
-        boolParam(ctx, outcome.won),
-        outcome.attackPower,
-        outcome.defensePower,
+        boolParam(ctx, won),
+        attackPower,
+        defensePower,
         contribution,
         jsonRewards(appliedRewards),
         requestId ?? null,
         now,
       ],
     );
+    const replayId = await saveWp13Replay(repos, {
+      playerId,
+      opponentId: `nation_city_${cityId}`,
+      mode: 'PVE',
+      stageId,
+      seed,
+      won,
+      report: battleReport,
+      rewards: appliedRewards,
+      now,
+    });
     const playerState = await settle(repos, ctx.tables, playerId, now);
     const views = await loadNationCityViews(tx, catalog, playerId, now);
     const city = views.find((item) => item.id === cityId);
     if (!city) throw appError('INTERNAL_ERROR', '国战城池刷新失败');
     return {
       city,
-      won: outcome.won,
+      won,
       seed,
-      attackPower: outcome.attackPower,
-      defensePower: outcome.defensePower,
+      attackPower,
+      defensePower,
       contributionGained: contribution,
       reputationGained: reputation,
       rewards: appliedRewards,
+      ...(requestedCards.length > 0 ? { usedCards: requestedCards } : {}),
+      battleReport,
+      replayId,
+      playerState,
+    };
+  });
+}
+
+export async function marchNationCity(
+  ctx: AppContext,
+  playerId: string,
+  cityId: number,
+): Promise<Wp13NationMarchResponse> {
+  const catalog = await loadWp13Catalog(ctx);
+  await ensureNationRuntimeSchema(ctx.db);
+  const now = ctx.now();
+  const seasonKey = arenaSeasonKey(now);
+  return ctx.db.withTransaction(async (tx) => {
+    await ensureNationCities(tx, catalog, now);
+    const membership = await getMembershipOptional(tx, playerId);
+    const profileRow = await settleNationProfile(
+      tx,
+      catalog,
+      playerId,
+      seasonKey,
+      membership,
+      now,
+    );
+    const target = rowsOf(catalog, 'nation_city_templates').find(
+      (row) => Math.floor(num(row, 'id')) === cityId,
+    );
+    if (!target) throw appError('NOT_FOUND', '国战城池不存在');
+    if (profileRow.moving_to_city_id !== null) {
+      throw appError('PREREQUISITE_NOT_MET', '部队正在行军中');
+    }
+    const fromCityId = Math.floor(num(profileRow, 'station_city_id', 1));
+    if (fromCityId === cityId) {
+      throw appError('VALIDATION_ERROR', '部队已驻扎在目标城池');
+    }
+    const moveSeconds = nationMarchTime(
+      fromCityId,
+      cityId,
+      rowsOf(catalog, 'nation_city_neighbors'),
+    );
+    if (moveSeconds === null) throw appError('PREREQUISITE_NOT_MET', '目标城池与出发城池不相邻');
+    const arriveAt = now + Math.max(0, Math.floor(moveSeconds)) * 1000;
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_nation_profiles
+       SET moving_to_city_id = ?, move_from_city_id = ?, move_arrive_at = ?, updated_at = ?
+       WHERE player_id = ? AND season_key = ?`,
+      [cityId, fromCityId, arriveAt, now, playerId, seasonKey],
+    );
+    const updatedRow = {
+      ...profileRow,
+      moving_to_city_id: cityId,
+      move_from_city_id: fromCityId,
+      move_arrive_at: arriveAt,
+    };
+    return {
+      fromCityId,
+      toCityId: cityId,
+      moveSeconds: Math.max(0, Math.floor(moveSeconds)),
+      arriveAt,
+      profile: await loadNationProfileView(tx, playerId, seasonKey, updatedRow),
+    };
+  });
+}
+
+export async function craftNationCard(
+  ctx: AppContext,
+  playerId: string,
+  cardId: number,
+  count: number,
+): Promise<Wp13NationCardCraftResponse> {
+  const catalog = await loadWp13Catalog(ctx);
+  await ensureNationRuntimeSchema(ctx.db);
+  const now = ctx.now();
+  const seasonKey = arenaSeasonKey(now);
+  return ctx.db.withTransaction(async (tx) => {
+    await ensureNationCities(tx, catalog, now);
+    const template = nationCardsById(catalog).get(cardId);
+    if (!template) throw appError('NOT_FOUND', '计略卡不存在');
+    if (count < 1 || count > 5) throw appError('VALIDATION_ERROR', '单次只能打造 1 至 5 张计略卡');
+    const unitCost = Math.max(0, Math.floor(num(template, 'resource')));
+    if (unitCost <= 0) throw appError('VALIDATION_ERROR', '该计略卡不可打造');
+    const resourceCost = unitCost * count;
+    const membership = await getMembershipOptional(tx, playerId);
+    const profileRow = await settleNationProfile(
+      tx,
+      catalog,
+      playerId,
+      seasonKey,
+      membership,
+      now,
+    );
+    const cardRows = await dbQuery(
+      tx,
+      'SELECT COUNT(*) AS count FROM p9_wp13_nation_cards WHERE player_id = ? AND season_key = ?',
+      [playerId, seasonKey],
+    );
+    const bag = Math.max(0, Math.floor(num(cardRows[0], 'count')));
+    if (bag + count > 60) throw appError('PREREQUISITE_NOT_MET', '计略卡背包已满（上限 60 张）');
+    const resource = Math.max(0, Math.floor(num(profileRow, 'resource')));
+    if (resource < resourceCost) {
+      throw appError('INSUFFICIENT_RESOURCES', `国战军资不足（需要 ${resourceCost}，当前 ${resource}）`);
+    }
+    for (let index = 0; index < count; index += 1) {
+      await dbQuery(
+        tx,
+        `INSERT INTO p9_wp13_nation_cards
+          (id, player_id, season_key, card_id, created_at)
+         VALUES (?, ?, ?, ?, ?)`,
+        [randomUUID(), playerId, seasonKey, cardId, now],
+      );
+    }
+    const nextResource = resource - resourceCost;
+    await dbQuery(
+      tx,
+      `UPDATE p9_wp13_nation_profiles
+       SET resource = ?, updated_at = ? WHERE player_id = ? AND season_key = ?`,
+      [nextResource, now, playerId, seasonKey],
+    );
+    const ownedRows = await loadNationOwnedCards(tx, playerId, seasonKey);
+    const profile = await loadNationProfileView(
+      tx,
+      playerId,
+      seasonKey,
+      { ...profileRow, resource: nextResource },
+    );
+    const repos = createRepositories(tx);
+    const playerState = await settle(repos, ctx.tables, playerId, now);
+    return {
+      cardId,
+      count,
+      resourceCost,
+      resource: nextResource,
+      owned: ownedRows.find((item) => item.cardId === cardId)?.count ?? 0,
+      playerState,
+    };
+  });
+}
+
+export async function useNationCard(
+  ctx: AppContext,
+  playerId: string,
+  cardId: number,
+  cityId: number | null | undefined,
+): Promise<Wp13NationCardUseResponse> {
+  const catalog = await loadWp13Catalog(ctx);
+  await ensureNationRuntimeSchema(ctx.db);
+  const now = ctx.now();
+  const seasonKey = arenaSeasonKey(now);
+  return ctx.db.withTransaction(async (tx) => {
+    await ensureNationCities(tx, catalog, now);
+    const template = nationCardsById(catalog).get(cardId);
+    if (!template) throw appError('NOT_FOUND', '计略卡不存在');
+    if (cardId >= 1 && cardId <= 5) {
+      throw appError('VALIDATION_ERROR', '强攻、舍身、援兵、破城、斩将卡需在攻城战斗时携带使用');
+    }
+    const membership = await getMembershipOptional(tx, playerId);
+    const profileRow = await settleNationProfile(
+      tx,
+      catalog,
+      playerId,
+      seasonKey,
+      membership,
+      now,
+    );
+    const cardName = str(template, 'name', `计略${cardId}`);
+    let message = '';
+    if (cardId === 6) {
+      const movingTo = profileRow.moving_to_city_id;
+      if (movingTo === null || movingTo === undefined) {
+        throw appError('PREREQUISITE_NOT_MET', '部队当前未在行军');
+      }
+      const destination = Math.floor(Number(movingTo));
+      if (cityId !== null && cityId !== undefined && cityId !== destination) {
+        throw appError('VALIDATION_ERROR', '神行卡目标与行军目的地不一致');
+      }
+      await dbQuery(
+        tx,
+        `UPDATE p9_wp13_nation_profiles
+         SET station_city_id = ?, moving_to_city_id = NULL, move_from_city_id = NULL,
+             move_arrive_at = NULL, updated_at = ?
+         WHERE player_id = ? AND season_key = ?`,
+        [destination, now, playerId, seasonKey],
+      );
+      message = `使用${cardName}，部队已抵达城池 ${destination}`;
+    } else if (cardId === 7) {
+      await dbQuery(
+        tx,
+        `UPDATE p9_wp13_nation_profiles
+         SET awaiting_revive = 0, updated_at = ? WHERE player_id = ? AND season_key = ?`,
+        [now, playerId, seasonKey],
+      );
+      message = `使用${cardName}，部队已全体复苏`;
+    } else if (cardId === 8) {
+      if (cityId === null || cityId === undefined) {
+        throw appError('VALIDATION_ERROR', '天眼卡需要指定侦察城池');
+      }
+      const cityRow = (
+        await dbQuery(tx, 'SELECT * FROM p9_wp13_nation_cities WHERE city_id = ?', [cityId])
+      )[0];
+      const cityTemplate = nationTemplateMap(catalog).get(cityId);
+      if (!cityRow || !cityTemplate) throw appError('NOT_FOUND', '侦察城池不存在');
+      const guard = nationGuardSpec(cityTemplate);
+      message = `使用${cardName}，探明城池 ${cityId} 守军：${guard.count} 队 · 等级 ${guard.level} · ${guard.star} 星 · 驻防 ${Math.floor(num(cityRow, 'garrison'))}`;
+    } else {
+      throw appError('VALIDATION_ERROR', '该计略卡暂无主动使用效果');
+    }
+    const consumed = await consumeNationCardInTx(
+      tx,
+      playerId,
+      seasonKey,
+      cardId,
+      'use',
+      cityId ?? null,
+      { message },
+      now,
+    );
+    const refreshed = (
+      await dbQuery(
+        tx,
+        'SELECT * FROM p9_wp13_nation_profiles WHERE player_id = ? AND season_key = ?',
+        [playerId, seasonKey],
+      )
+    )[0];
+    const profile = await loadNationProfileView(tx, playerId, seasonKey, refreshed ?? profileRow);
+    const repos = createRepositories(tx);
+    const playerState = await settle(repos, ctx.tables, playerId, now);
+    return {
+      cardId,
+      owned: consumed.remaining,
+      message,
+      profile,
       playerState,
     };
   });

@@ -355,6 +355,74 @@ export function nationBattleRewards(won: boolean, level: number): Reward[] {
   ]);
 }
 
+export const NATION_RESOURCE_CAP = 100_000;
+export const NATION_EVENT_START_SECOND = 72_900;
+export const NATION_EVENT_END_SECOND = 80_100;
+
+/** 国战事件按 UTC 星期（1=周一）匹配 nation_events.day，并在原版 20:15–22:15 窗口开放。 */
+export function isNationEventOpen(
+  eventDay: number,
+  utcDayOfWeek: number,
+  utcSecondsOfDay: number,
+): boolean {
+  return (
+    Math.floor(eventDay) === Math.floor(utcDayOfWeek) &&
+    utcSecondsOfDay >= NATION_EVENT_START_SECOND &&
+    utcSecondsOfDay <= NATION_EVENT_END_SECOND
+  );
+}
+
+/** 已占城池按模板 resource 每分钟产出战略资源，离线累计并由服务端惰性结算至上限。 */
+export function nationResourceIncome(
+  current: number,
+  perMinute: number,
+  elapsedMs: number,
+): { resource: number; gained: number } {
+  const safeCurrent = Math.max(0, Math.min(NATION_RESOURCE_CAP, Math.floor(current)));
+  const minutes = Math.max(0, Math.floor(Math.max(0, elapsedMs) / 60_000));
+  const gained = Math.min(
+    NATION_RESOURCE_CAP - safeCurrent,
+    minutes * Math.max(0, Math.floor(perMinute)),
+  );
+  return { resource: safeCurrent + gained, gained };
+}
+
+export interface NationCardBattleModifiers {
+  damageBonus: number;
+  guardLevelDelta: number;
+  guardStarDelta: number;
+  guardCountDelta: number;
+}
+
+const NATION_BATTLE_CARDS = new Set([1, 2, 3, 4, 5]);
+
+/** 国战计略 1–5 为攻城前生效的战斗卡，效果文本见 nation_card_templates。 */
+export function nationCardBattleModifiers(cardIds: readonly number[]): NationCardBattleModifiers {
+  const result: NationCardBattleModifiers = {
+    damageBonus: 0,
+    guardLevelDelta: 0,
+    guardStarDelta: 0,
+    guardCountDelta: 0,
+  };
+  for (const raw of cardIds) {
+    const id = Math.floor(raw);
+    if (!NATION_BATTLE_CARDS.has(id)) continue;
+    if (id === 1) result.damageBonus += 0.2;
+    if (id === 2) result.damageBonus += 0.25;
+    if (id === 3) {
+      result.damageBonus += 0.15;
+      result.guardCountDelta -= 1;
+    }
+    if (id === 4) result.guardStarDelta -= 1;
+    if (id === 5) result.guardLevelDelta -= 6;
+  }
+  return result;
+}
+
+export function isNationBattleCard(cardId: number): boolean {
+  return NATION_BATTLE_CARDS.has(Math.floor(cardId));
+}
+
 export function nationCityFallbackBonus(level: number): {
   reputationPerHour: number;
   contributionPerBattle: number;

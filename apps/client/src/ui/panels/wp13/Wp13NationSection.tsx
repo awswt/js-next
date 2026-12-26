@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Castle, MapPin, Shield, Swords } from 'lucide-react';
-import type { Wp13NationBattleResponse, Wp13NationCity, Wp13NationStateResponse } from '@js/shared';
+import { Castle, MapPin, Route, Shield, Sparkles, Swords } from 'lucide-react';
+import type {
+  Wp13NationBattleResponse,
+  Wp13NationCity,
+  Wp13NationStateResponse,
+} from '@js/shared';
 import { formatNumber, formatRewards } from '../../../lib/format';
 import { wp13Api } from '../../../net/wp13-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { SealButton } from '../../kit';
+import { openReportReplay } from '../wp15/Wp15Shared';
 import { Wp13Error, Wp13Loading, Wp13SectionTitle, Wp13Stat, WP13_CARD, WP13_SUBCARD } from './wp13-ui';
 
 export function Wp13NationSection({
@@ -22,6 +27,7 @@ export function Wp13NationSection({
   );
   const [busy, setBusy] = useState<string | null>(null);
   const [lastBattle, setLastBattle] = useState<Wp13NationBattleResponse | null>(null);
+  const [selectedCards, setSelectedCards] = useState<number[]>([]);
 
   const load = async () => {
     try {
@@ -57,9 +63,22 @@ export function Wp13NationSection({
 
   const attack = (city: Wp13NationCity) =>
     run(`battle:${city.id}`, async () => {
-      const response = await wp13Api.nationBattle(city.id, {});
+      const response = await wp13Api.nationBattle(city.id, {
+        ...(selectedCards.length > 0 ? { cardIds: selectedCards } : {}),
+      });
       setLastBattle(response);
       usePlayerStore.getState().applySnapshot(response.playerState);
+      setSelectedCards([]);
+      if (response.battleReport) {
+        openReportReplay(response.battleReport, {
+          won: response.won,
+          title: `国战攻城 · ${response.city.name}`,
+          opponentName: `${response.city.name}守军`,
+          source: 'wp13',
+          chapterName: '军团与跨服竞技',
+          rewards: response.rewards,
+        });
+      }
       useUiStore.getState().pushToast({
         tone: response.won ? 'reward' : 'info',
         title: response.won ? `占领「${response.city.name}」` : `强攻「${response.city.name}」失利`,
@@ -92,6 +111,37 @@ export function Wp13NationSection({
       await load();
     });
 
+  const march = (city: Wp13NationCity) =>
+    run(`march:${city.id}`, async () => {
+      const response = await wp13Api.nationMarch(city.id);
+      useUiStore.getState().pushToast({
+        tone: 'info',
+        title: `部队正向「${city.name}」行军`,
+        message: `预计 ${Math.ceil(response.moveSeconds / 60)} 分钟抵达`,
+      });
+      await load();
+    });
+
+  const craftCard = (cardId: number, count: number) =>
+    run(`craft:${cardId}:${count}`, async () => {
+      const response = await wp13Api.nationCraftCard(cardId, count);
+      usePlayerStore.getState().applySnapshot(response.playerState);
+      useUiStore.getState().pushToast({
+        tone: 'success',
+        title: `打造计略卡 ×${response.count}`,
+        message: `消耗军资 ${formatNumber(response.resourceCost)} · 现有 ${response.owned} 张`,
+      });
+      await load();
+    });
+
+  const useCard = (cardId: number, cityId: number | null) =>
+    run(`use:${cardId}`, async () => {
+      const response = await wp13Api.nationUseCard(cardId, cityId);
+      usePlayerStore.getState().applySnapshot(response.playerState);
+      useUiStore.getState().pushToast({ tone: 'info', title: '计略生效', message: response.message });
+      await load();
+    });
+
   if (status === 'loading' && !state) return <Wp13Loading label="正在读取官渡 47 城…" />;
   if (status === 'error' && !state) return <Wp13Error message="国战地图加载失败" onRetry={() => void load()} />;
   if (!state) return null;
@@ -101,6 +151,9 @@ export function Wp13NationSection({
     selected !== null &&
     (selected.ownerPlayerId === usePlayerStore.getState().snapshot?.player.id ||
       (state.myGuildId !== null && selected.ownerGuildId === state.myGuildId));
+  const profile = state.profile;
+  const battleCards = state.cards.filter((card) => card.id >= 1 && card.id <= 5 && (card.owned ?? 0) > 0);
+  const lastReport = lastBattle?.battleReport ?? null;
 
   return (
     <div className="thin-scroll h-full min-h-0 overflow-y-auto px-3 pb-4 pt-2" data-testid="wp13-nation-section">
@@ -111,6 +164,24 @@ export function Wp13NationSection({
         <Wp13Stat label="战绩" value={`${state.myWins} 胜 / ${state.myLosses} 负`} />
         <Wp13Stat label="已占城池" value={formatNumber(state.ownedCityCount)} />
       </div>
+      {profile ? (
+        <div className={`${WP13_SUBCARD} mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-mist-200`}>
+          <span>国战军资 <b className="tabular-nums text-gold-200">{formatNumber(profile.resource)}</b></span>
+          <span>驻扎城池 #{profile.stationCityId ?? '—'}</span>
+          {profile.movingToCityId !== null ? (
+            <span className="text-jade-200">
+              <Route size={13} className="mr-1 inline" aria-hidden="true" />
+              行军中 → #{profile.movingToCityId}
+              {profile.moveArriveAt !== null
+                ? ` · ${new Date(profile.moveArriveAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} 抵达`
+                : ''}
+            </span>
+          ) : (
+            <span className="text-mist-400">待命</span>
+          )}
+          {profile.awaitingRevive ? <span className="text-rose-300">部队待复苏</span> : null}
+        </div>
+      ) : null}
 
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1.45fr)_320px]">
         <section className={WP13_CARD}>
@@ -179,6 +250,32 @@ export function Wp13NationSection({
                     邻接：{selected.adjacentCityIds.join(' / ') || '无'}
                   </div>
                 </div>
+                {battleCards.length > 0 ? (
+                  <div className="mb-2 flex flex-wrap gap-1.5">
+                    {battleCards.map((card) => {
+                      const active = selectedCards.includes(card.id);
+                      return (
+                        <button
+                          key={card.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() =>
+                            setSelectedCards((current) =>
+                              active ? current.filter((id) => id !== card.id) : [...current, card.id],
+                            )
+                          }
+                          className={`rounded-lg border px-2 py-1 text-[11px] ${
+                            active
+                              ? 'border-gold-200/70 bg-gold-300/20 text-gold-100'
+                              : 'border-white/10 bg-white/[0.03] text-mist-300'
+                          }`}
+                        >
+                          {card.name} ×{card.owned}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
                 <div className="grid gap-2">
                   <SealButton
                     loading={busy === `battle:${selected.id}`}
@@ -187,6 +284,15 @@ export function Wp13NationSection({
                   >
                     <Swords size={15} aria-hidden="true" />
                     {isMine ? '己方城池' : '宣战并结算'}
+                  </SealButton>
+                  <SealButton
+                    variant="secondary"
+                    loading={busy === `march:${selected.id}`}
+                    disabled={busy !== null || isMine || profile?.movingToCityId !== null}
+                    onClick={() => void march(selected)}
+                  >
+                    <Route size={15} aria-hidden="true" />
+                    行军至 #{selected.id}
                   </SealButton>
                   <SealButton
                     variant="secondary"
@@ -211,6 +317,24 @@ export function Wp13NationSection({
                     最近战报：{lastBattle.won ? '胜利' : '失利'} · 攻 {formatNumber(lastBattle.attackPower)} / 守{' '}
                     {formatNumber(lastBattle.defensePower)} · 战功 +{lastBattle.contributionGained} ·{' '}
                     {formatRewards(lastBattle.rewards)}
+                    {lastReport ? (
+                      <button
+                        type="button"
+                        className="ml-2 text-gold-200 underline underline-offset-2"
+                        onClick={() =>
+                          openReportReplay(lastReport, {
+                            won: lastBattle?.won ?? false,
+                            title: `国战攻城 · ${lastBattle?.city.name ?? ''}`,
+                            opponentName: `${lastBattle?.city.name ?? ''}守军`,
+                            source: 'wp13',
+                            chapterName: '军团与跨服竞技',
+                            rewards: lastBattle?.rewards ?? [],
+                          })
+                        }
+                      >
+                        查看回放
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
               </>
@@ -220,12 +344,87 @@ export function Wp13NationSection({
           </section>
 
           <section className={WP13_CARD}>
+            <Wp13SectionTitle
+              title="国战计略"
+              detail={`背包 ${profile?.ownedCards.reduce((sum, card) => sum + card.count, 0) ?? 0}/60 · 强攻/舍身/援兵/破城/斩将在攻城时勾选携带`}
+            />
+            <div className="space-y-2">
+              {state.cards.map((card) => {
+                const owned = card.owned ?? 0;
+                const craftable = card.resource > 0;
+                const activeUsable = card.id === 6 || card.id === 7 || card.id === 8;
+                return (
+                  <div key={card.id} className={`${WP13_SUBCARD} text-[12px]`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-mist-100">
+                        <Sparkles size={12} className="mr-1 inline text-gold-200" aria-hidden="true" />
+                        {card.name} · {card.desc}
+                      </span>
+                      <span className="shrink-0 text-[11px] text-mist-400">持有 {owned}</span>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {craftable ? (
+                        <>
+                          <span className="text-[11px] text-mist-400">
+                            军资 {formatNumber(card.resource)}/张
+                          </span>
+                          <button
+                            type="button"
+                            className="rounded-md border border-gold-200/35 px-2 py-0.5 text-[11px] text-gold-100 disabled:opacity-40"
+                            disabled={busy !== null || (profile?.resource ?? 0) < card.resource}
+                            onClick={() => void craftCard(card.id, 1)}
+                          >
+                            打造 ×1
+                          </button>
+                          <button
+                            type="button"
+                            className="rounded-md border border-gold-200/35 px-2 py-0.5 text-[11px] text-gold-100 disabled:opacity-40"
+                            disabled={busy !== null || (profile?.resource ?? 0) < card.resource * 5}
+                            onClick={() => void craftCard(card.id, 5)}
+                          >
+                            打造 ×5
+                          </button>
+                        </>
+                      ) : null}
+                      {activeUsable && owned > 0 ? (
+                        <button
+                          type="button"
+                          className="rounded-md border border-jade-300/40 px-2 py-0.5 text-[11px] text-jade-200 disabled:opacity-40"
+                          disabled={busy !== null || (card.id === 6 && profile?.movingToCityId === null)}
+                          onClick={() =>
+                            void useCard(
+                              card.id,
+                              card.id === 8 ? selectedId : profile?.movingToCityId ?? null,
+                            )
+                          }
+                        >
+                          {card.id === 8 ? `侦察 #${selectedId}` : '使用'}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className={WP13_CARD}>
             <Wp13SectionTitle title="国战事件" detail={`${state.events.length} 个日程节点`} />
             <div className="space-y-1.5">
               {state.events.map((event) => (
                 <div key={event.id} className={`${WP13_SUBCARD} flex items-center justify-between text-[12px]`}>
-                  <span className="text-mist-100">{event.name || `事件 ${event.eventId}`}</span>
-                  <span className="text-gold-200">第 {event.day} 天</span>
+                  <span className="text-mist-100">
+                    {event.name || `事件 ${event.eventId}`}
+                    {event.openNow ? <span className="ml-1 text-jade-300">进行中</span> : null}
+                  </span>
+                  <span className="text-right text-[11px] text-gold-200">
+                    第 {event.day} 天
+                    {event.personalContribution ? (
+                      <span className="block text-mist-400">
+                        个人战功 {event.personalContribution} · 击杀 {event.personalKills ?? 0}
+                      </span>
+                    ) : null}
+                  </span>
                 </div>
               ))}
             </div>

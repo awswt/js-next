@@ -273,6 +273,8 @@ export const Wp13NationStateResponseSchema = z.object({
       desc: z.string(),
       resource: NonNegInt,
       time: NonNegInt,
+      idSkill: NonNegInt.optional(),
+      owned: NonNegInt.optional(),
     }),
   ),
   events: z.array(
@@ -281,8 +283,25 @@ export const Wp13NationStateResponseSchema = z.object({
       day: PosInt,
       eventId: PosInt,
       name: z.string(),
+      openNow: z.boolean().optional(),
+      personalContribution: NonNegInt.optional(),
+      personalKills: NonNegInt.optional(),
     }),
   ),
+  profile: z
+    .object({
+      resource: NonNegInt,
+      stationCityId: PosInt.nullable(),
+      movingToCityId: PosInt.nullable(),
+      moveFromCityId: PosInt.nullable(),
+      moveArriveAt: TimestampSchema.nullable(),
+      awaitingRevive: z.boolean(),
+      ownedCards: z.array(
+        z.object({ cardId: PosInt, count: NonNegInt }).strict(),
+      ),
+    })
+    .strict()
+    .optional(),
   myGuildId: Id.nullable(),
   myContribution: NonNegInt,
   myReputation: NonNegInt,
@@ -296,6 +315,7 @@ export const Wp13NationBattleRequestSchema = z
   .object({
     fromCityId: PosInt.nullable().optional(),
     requestId: z.string().min(1).max(64).optional(),
+    cardIds: z.array(PosInt).max(5).optional(),
   })
   .strict();
 export type Wp13NationBattleRequest = z.infer<typeof Wp13NationBattleRequestSchema>;
@@ -309,9 +329,63 @@ export const Wp13NationBattleResponseSchema = z.object({
   contributionGained: NonNegInt,
   reputationGained: NonNegInt,
   rewards: RewardListSchema,
+  usedCards: z.array(PosInt).optional(),
+  battleReport: BattleReportSchema.optional(),
+  replayId: Id.optional(),
   playerState: PlayerStateResponseSchema,
 });
 export type Wp13NationBattleResponse = z.infer<typeof Wp13NationBattleResponseSchema>;
+
+export const Wp13NationMarchRequestSchema = z
+  .object({ cityId: PosInt })
+  .strict();
+export type Wp13NationMarchRequest = z.infer<typeof Wp13NationMarchRequestSchema>;
+
+export const Wp13NationMarchResponseSchema = z.object({
+  fromCityId: PosInt,
+  toCityId: PosInt,
+  moveSeconds: PosInt,
+  arriveAt: TimestampSchema,
+  profile: z.object({
+    resource: NonNegInt,
+    stationCityId: PosInt.nullable(),
+    movingToCityId: PosInt.nullable(),
+    moveFromCityId: PosInt.nullable(),
+    moveArriveAt: TimestampSchema.nullable(),
+    awaitingRevive: z.boolean(),
+    ownedCards: z.array(z.object({ cardId: PosInt, count: NonNegInt }).strict()),
+  }),
+});
+export type Wp13NationMarchResponse = z.infer<typeof Wp13NationMarchResponseSchema>;
+
+export const Wp13NationCardCraftRequestSchema = z
+  .object({ cardId: PosInt, count: z.number().int().min(1).max(5) })
+  .strict();
+export type Wp13NationCardCraftRequest = z.infer<typeof Wp13NationCardCraftRequestSchema>;
+
+export const Wp13NationCardCraftResponseSchema = z.object({
+  cardId: PosInt,
+  count: PosInt,
+  resourceCost: NonNegInt,
+  resource: NonNegInt,
+  owned: NonNegInt,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13NationCardCraftResponse = z.infer<typeof Wp13NationCardCraftResponseSchema>;
+
+export const Wp13NationCardUseRequestSchema = z
+  .object({ cityId: PosInt.nullable().optional() })
+  .strict();
+export type Wp13NationCardUseRequest = z.infer<typeof Wp13NationCardUseRequestSchema>;
+
+export const Wp13NationCardUseResponseSchema = z.object({
+  cardId: PosInt,
+  owned: NonNegInt,
+  message: z.string(),
+  profile: Wp13NationMarchResponseSchema.shape.profile,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp13NationCardUseResponse = z.infer<typeof Wp13NationCardUseResponseSchema>;
 
 export const Wp13NationGarrisonRequestSchema = z
   .object({

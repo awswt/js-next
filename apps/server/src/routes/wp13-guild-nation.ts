@@ -14,7 +14,10 @@ import {
   Wp13LadderClaimRequestSchema,
   Wp13LadderMatchRequestSchema,
   Wp13NationBattleRequestSchema,
+  Wp13NationCardCraftRequestSchema,
+  Wp13NationCardUseRequestSchema,
   Wp13NationGarrisonRequestSchema,
+  Wp13NationMarchRequestSchema,
   Wp13PointRaceChallengeRequestSchema,
   Wp13UpdateMemberRoleRequestSchema,
 } from '@js/shared';
@@ -34,6 +37,7 @@ import {
   claimLadderReward,
   claimPointRace,
   claimRescueDaily,
+  craftNationCard,
   createGuild,
   donateGuild,
   fightBrawlRound,
@@ -58,6 +62,7 @@ import {
   kickGuildMember,
   leaveGuild,
   listGuilds,
+  marchNationCity,
   playLadderMatch,
   refreshPointRace,
   resolveGuildApplication,
@@ -65,6 +70,7 @@ import {
   transferGuildLeader,
   updateGuildMemberRole,
   upgradeGuildTech,
+  useNationCard,
 } from '../services/wp13-guild-nation.js';
 
 const GuildIdParamsSchema = z.object({ guildId: z.string().min(1).max(128) });
@@ -75,6 +81,7 @@ const TechParamsSchema = z.object({
 });
 const TaskParamsSchema = z.object({ taskId: z.string().min(1).max(64) });
 const CityParamsSchema = z.object({ cityId: z.coerce.number().int().positive() });
+const NationCardParamsSchema = z.object({ cardId: z.coerce.number().int().positive() });
 const QuestParamsSchema = z.object({ questId: z.coerce.number().int().positive() });
 const GuildListQuerySchema = z.object({ q: z.string().max(64).optional() });
 const TransferLeaderBodySchema = z.object({ playerId: z.string().min(1).max(128) }).strict();
@@ -185,7 +192,24 @@ export const wp13GuildNationRoutes: FastifyPluginAsync = async (app) => {
       params.cityId,
       body.fromCityId ?? null,
       body.requestId,
+      body.cardIds,
     );
+  });
+  app.post('/wp13/nation/march', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13NationMarchRequestSchema, request.body ?? {});
+    return marchNationCity(ctx, auth.playerId, body.cityId);
+  });
+  app.post('/wp13/nation/cards/craft', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const body = parseInput(Wp13NationCardCraftRequestSchema, request.body ?? {});
+    return craftNationCard(ctx, auth.playerId, body.cardId, body.count);
+  });
+  app.post('/wp13/nation/cards/:cardId/use', { preHandler: authGuard }, async (request) => {
+    const auth = getAuth(request);
+    const params = parseInput(NationCardParamsSchema, request.params);
+    const body = parseInput(Wp13NationCardUseRequestSchema, request.body ?? {});
+    return useNationCard(ctx, auth.playerId, params.cardId, body.cityId ?? null);
   });
   app.post('/wp13/nation/cities/:cityId/garrison', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
