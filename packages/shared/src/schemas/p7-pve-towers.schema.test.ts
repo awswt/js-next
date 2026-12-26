@@ -6,6 +6,16 @@ import { HeroTableFileSchema, ItemTableFileSchema } from '../index.js';
 import {
   P7PveTowersConfigSchema,
   P7SealDevilChallengeRequestSchema,
+  P7SealDevilGroupClaimRequestSchema,
+  P7SealDevilGroupCreateRequestSchema,
+  P7SealDevilGroupFightRequestSchema,
+  P7SealDevilGroupInviteRequestSchema,
+  P7SealDevilGroupJoinRequestSchema,
+  P7SealDevilGroupLeaveRequestSchema,
+  P7SealDevilGroupReadyRequestSchema,
+  P7SealDevilGroupSetGenRequestSchema,
+  P7SealDevilGroupSettleRequestSchema,
+  SEAL_DEVIL_GROUP_STATUSES,
   P7TowerChallengeRequestSchema,
   P7TowerLotteryDrawRequestSchema,
   P7TowerLotteryRemoveRequestSchema,
@@ -120,5 +130,86 @@ describe('Phase 7 WT-3 p7-pve-towers.json 契约与外键闭合校验', () => {
 
     expect(P7TrialChallengeRequestSchema.safeParse({ trialId: 'trial_62' }).success).toBe(true);
     expect(P7TrialChallengeRequestSchema.safeParse({ trialId: '' }).success).toBe(false);
+  });
+
+  it('R3-B 封魔组队配置：共享 Boss 血量、人数上限、贡献系数与名次/通关奖励闭合', () => {
+    const cfg = P7PveTowersConfigSchema.parse(rawConfig);
+    const group = cfg.sealDevil.group;
+    expect(group.maxMembers).toBe(4);
+    expect(group.listLimit).toBeGreaterThan(0);
+    expect(group.contributionWeightPct).toBeGreaterThan(0);
+
+    // 名次奖励：覆盖 1..maxMembers 连续名次
+    const ranks = group.rankRewards.map((r) => r.rank).sort((a, b) => a - b);
+    expect(ranks).toEqual(Array.from({ length: group.maxMembers }, (_, i) => i + 1));
+
+    // 每个 Boss 都配置了共享血量（正整数）
+    for (const boss of cfg.sealDevil.bosses) {
+      expect(Number.isInteger(boss.assistHp)).toBe(true);
+      expect(boss.assistHp).toBeGreaterThan(0);
+    }
+
+    // 名次奖励与通关额外奖励中的道具 100% 闭合
+    for (const tier of [...group.rankRewards.flatMap((r) => r.rewards), ...group.bossClearBonus]) {
+      if (tier.type === 'ITEM') {
+        expect(itemIds.has(tier.itemId!), `封魔组队奖励无效道具 ${tier.itemId}`).toBe(true);
+      }
+    }
+    // 玄铁材料必须出现在名次奖励与通关奖励中
+    const rankItemIds = new Set(
+      group.rankRewards.flatMap((r) => r.rewards.filter((x) => x.type === 'ITEM').map((x) => x.itemId)),
+    );
+    expect(rankItemIds.has('item_mat_xuantie')).toBe(true);
+    expect(group.bossClearBonus.some((x) => x.type === 'ITEM' && x.itemId === 'item_mat_xuantie')).toBe(true);
+
+    // 重复名次 / 名次越界 / 缺少第 1 名会被 superRefine 拒绝
+    const base = JSON.parse(JSON.stringify(rawConfig)) as { sealDevil: { group: { rankRewards: { rank: number }[] } } };
+    base.sealDevil.group.rankRewards[1]!.rank = 1;
+    expect(P7PveTowersConfigSchema.safeParse(base).success).toBe(false);
+    const base2 = JSON.parse(JSON.stringify(rawConfig)) as { sealDevil: { group: { rankRewards: { rank: number }[] } } };
+    base2.sealDevil.group.rankRewards[0]!.rank = 9;
+    expect(P7PveTowersConfigSchema.safeParse(base2).success).toBe(false);
+  });
+
+  it('R3-B 封魔组队 REST 请求 Schema 边界：严格拒绝未知字段与非法值', () => {
+    expect(SEAL_DEVIL_GROUP_STATUSES).toEqual(['waiting', 'ready', 'fighting', 'settled']);
+
+    // 建房：空对象使用默认 Boss/波次；可选 isPublic/bossId/waveIndex
+    expect(P7SealDevilGroupCreateRequestSchema.safeParse({}).success).toBe(true);
+    expect(P7SealDevilGroupCreateRequestSchema.safeParse({ bossId: 'seal_boss_1', waveIndex: 3, isPublic: false }).success).toBe(true);
+    expect(P7SealDevilGroupCreateRequestSchema.safeParse({ waveIndex: 4 }).success).toBe(false);
+    expect(P7SealDevilGroupCreateRequestSchema.safeParse({ waveIndex: 0 }).success).toBe(false);
+    expect(P7SealDevilGroupCreateRequestSchema.safeParse({ bossId: '' }).success).toBe(false);
+    expect(P7SealDevilGroupCreateRequestSchema.safeParse({ extra: true }).success).toBe(false);
+
+    // 加入：groupId 或 inviteCode 至少其一；空对象/未知字段拒绝
+    expect(P7SealDevilGroupJoinRequestSchema.safeParse({}).success).toBe(false);
+    expect(P7SealDevilGroupJoinRequestSchema.safeParse({ groupId: 'sdg_1' }).success).toBe(true);
+    expect(P7SealDevilGroupJoinRequestSchema.safeParse({ inviteCode: 'ABC123' }).success).toBe(true);
+    expect(P7SealDevilGroupJoinRequestSchema.safeParse({ groupId: 'sdg_1', inviteCode: 'ABC123' }).success).toBe(true);
+    expect(P7SealDevilGroupJoinRequestSchema.safeParse({ groupId: 'sdg_1', extra: 1 }).success).toBe(false);
+    expect(P7SealDevilGroupJoinRequestSchema.safeParse({ inviteCode: 'A' }).success).toBe(false);
+
+    // 准备 / 邀请 / 设定目标
+    expect(P7SealDevilGroupReadyRequestSchema.safeParse({ ready: true }).success).toBe(true);
+    expect(P7SealDevilGroupReadyRequestSchema.safeParse({ ready: 'yes' }).success).toBe(false);
+    expect(P7SealDevilGroupReadyRequestSchema.safeParse({}).success).toBe(false);
+    expect(P7SealDevilGroupInviteRequestSchema.safeParse({}).success).toBe(true);
+    expect(P7SealDevilGroupInviteRequestSchema.safeParse({ invitePlayerId: 'p1' }).success).toBe(true);
+    expect(P7SealDevilGroupInviteRequestSchema.safeParse({ invitePlayerId: '' }).success).toBe(false);
+    expect(P7SealDevilGroupSetGenRequestSchema.safeParse({ bossId: 'seal_boss_1', waveIndex: 2 }).success).toBe(true);
+    expect(P7SealDevilGroupSetGenRequestSchema.safeParse({ bossId: 'seal_boss_1', waveIndex: 4 }).success).toBe(false);
+    expect(P7SealDevilGroupSetGenRequestSchema.safeParse({ bossId: 'seal_boss_1' }).success).toBe(false);
+
+    // 空体动作：离开 / 开战 / 结算 / 领奖
+    for (const schema of [
+      P7SealDevilGroupLeaveRequestSchema,
+      P7SealDevilGroupFightRequestSchema,
+      P7SealDevilGroupSettleRequestSchema,
+      P7SealDevilGroupClaimRequestSchema,
+    ]) {
+      expect(schema.safeParse({}).success).toBe(true);
+      expect(schema.safeParse({ extra: true }).success).toBe(false);
+    }
   });
 });

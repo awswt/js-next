@@ -8,8 +8,8 @@
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { and, desc, eq } from 'drizzle-orm';
 import {
   createSeededRng,
   simulateBattle,
@@ -26,6 +26,16 @@ import {
   type P7PveTowersStateResponse,
   type P7SealDevilChallengeResponse,
   type P7SealDevilClaimResponse,
+  type P7SealDevilGroupClaimResponse,
+  type P7SealDevilGroupCreateRequest,
+  type P7SealDevilGroupFightResponse,
+  type P7SealDevilGroupInviteResponse,
+  type P7SealDevilGroupJoinRequest,
+  type P7SealDevilGroupLeaveResponse,
+  type P7SealDevilGroupListResponse,
+  type P7SealDevilGroupResponse,
+  type P7SealDevilGroupSetGenRequest,
+  type P7SealDevilGroupSettleResponse,
   type P7SealDevilInspireResponse,
   type P7TowerChallengeResponse,
   type P7TowerLotteryDrawResponse,
@@ -34,6 +44,10 @@ import {
   type P7TrialChallengeResponse,
   type SealDevilBossView,
   type SealDevilDamageTierView,
+  type SealDevilGroupDetail,
+  type SealDevilGroupMemberView,
+  type SealDevilGroupStatus,
+  type SealDevilGroupSummary,
   type SealDevilStateView,
   type TowerChestItem,
   type TowerFloorConfig,
@@ -50,6 +64,8 @@ import {
   type PlayerP7SealDevilDailyRow,
   type PlayerP7TowerProgressRow,
   type PlayerP7TrialProgressRow,
+  type P7SealDevilGroupRow,
+  type P7SealDevilMemberRow,
 } from '../db/p7-pve-towers.schema.js';
 import type { Repositories } from '../db/repositories.js';
 import { buildEnemyUnits } from '../domain/battle-units.js';
@@ -115,6 +131,10 @@ function validateConfigRefs(config: P7PveTowersConfig, tables: LoadedTables): vo
   for (const tier of config.sealDevil.damageTiers) {
     checkRewardList(tier.rewards, `封魔伤害档位 ${tier.id} 奖励`);
   }
+  for (const rankReward of config.sealDevil.group.rankRewards) {
+    checkRewardList(rankReward.rewards, `封魔组队第 ${rankReward.rank} 名奖励`);
+  }
+  checkRewardList(config.sealDevil.group.bossClearBonus, '封魔组队 Boss 通关奖励');
 
   for (const trial of config.trials.stages) {
     if (!tables.heroesById.has(trial.bossHeroId)) {
@@ -244,6 +264,59 @@ function createP7Repos(exec: DbExecutor) {
         } else {
           await exec.insert(t.sealDevilDaily).values(row);
         }
+      },
+    },
+    sealGroups: {
+      insert: async (row: typeof t.sealDevilGroups.$inferInsert): Promise<void> => {
+        await exec.insert(t.sealDevilGroups).values(row);
+      },
+      findById: async (id: string): Promise<P7SealDevilGroupRow | null> => {
+        const rows = await exec.select().from(t.sealDevilGroups).where(eq(t.sealDevilGroups.id, id)).limit(1);
+        return rows[0] ?? null;
+      },
+      findByInviteCode: async (inviteCode: string): Promise<P7SealDevilGroupRow | null> => {
+        const rows = await exec
+          .select()
+          .from(t.sealDevilGroups)
+          .where(eq(t.sealDevilGroups.inviteCode, inviteCode))
+          .limit(1);
+        return rows[0] ?? null;
+      },
+      listPublicToday: async (today: string, limit: number): Promise<P7SealDevilGroupRow[]> =>
+        exec
+          .select()
+          .from(t.sealDevilGroups)
+          .where(and(eq(t.sealDevilGroups.isPublic, 1), eq(t.sealDevilGroups.dateKey, today)))
+          .orderBy(desc(t.sealDevilGroups.createdAt))
+          .limit(limit),
+      update: async (
+        id: string,
+        patch: Partial<typeof t.sealDevilGroups.$inferInsert>,
+      ): Promise<void> => {
+        await exec.update(t.sealDevilGroups).set(patch).where(eq(t.sealDevilGroups.id, id));
+      },
+      deleteById: async (id: string): Promise<void> => {
+        await exec.delete(t.sealDevilGroups).where(eq(t.sealDevilGroups.id, id));
+      },
+    },
+    sealMembers: {
+      insert: async (row: typeof t.sealDevilMembers.$inferInsert): Promise<void> => {
+        await exec.insert(t.sealDevilMembers).values(row);
+      },
+      listByGroup: async (groupId: string): Promise<P7SealDevilMemberRow[]> =>
+        exec
+          .select()
+          .from(t.sealDevilMembers)
+          .where(eq(t.sealDevilMembers.groupId, groupId))
+          .orderBy(t.sealDevilMembers.id),
+      updateById: async (
+        id: number,
+        patch: Partial<typeof t.sealDevilMembers.$inferInsert>,
+      ): Promise<void> => {
+        await exec.update(t.sealDevilMembers).set(patch).where(eq(t.sealDevilMembers.id, id));
+      },
+      deleteById: async (id: number): Promise<void> => {
+        await exec.delete(t.sealDevilMembers).where(eq(t.sealDevilMembers.id, id));
       },
     },
     trials: {
@@ -1114,6 +1187,748 @@ export async function claimSealDevilTier(
     tierId,
     rewards,
     sealDevil: buildSealDevilView(config, tables, nextState, playerState.player.level),
+    playerState,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 3.1 36 封魔 · 多人组队开房协作副本                                           */
+/* -------------------------------------------------------------------------- */
+
+type P7SealGroupRepos = ReturnType<typeof createP7Repos>;
+
+function generateSealInviteCode(): string {
+  return randomBytes(4).toString('hex').toUpperCase().slice(0, 6);
+}
+
+function resolveSealGroupBossWave(
+  config: P7PveTowersConfig,
+  bossId: string,
+  waveIndex: number,
+): {
+  boss: P7PveTowersConfig['sealDevil']['bosses'][number];
+  wave: P7PveTowersConfig['sealDevil']['bosses'][number]['waves'][number];
+} {
+  const boss = config.sealDevil.bosses.find((b) => b.id === bossId);
+  if (!boss) throw appError('NOT_FOUND', `封魔首领不存在: ${bossId}`, { bossId });
+  const wave = boss.waves.find((w) => w.waveIndex === waveIndex);
+  if (!wave) throw appError('NOT_FOUND', `封魔波次不存在: ${waveIndex}`, { bossId, waveIndex });
+  return { boss, wave };
+}
+
+/** 房间状态投影：存储状态 waiting 时，若全员已准备则展示为 ready。 */
+function sealGroupStatus(group: P7SealDevilGroupRow, members: readonly P7SealDevilMemberRow[]): SealDevilGroupStatus {
+  if (group.status === 'settled') return 'settled';
+  if (group.status === 'fighting') return 'fighting';
+  if (group.status === 'waiting' && members.length > 0 && members.every((m) => m.isReady === 1)) return 'ready';
+  return 'waiting';
+}
+
+function sealContribution(member: Pick<P7SealDevilMemberRow, 'damageTotal'>, config: P7PveTowersConfig): number {
+  return Math.floor((member.damageTotal * config.sealDevil.group.contributionWeightPct) / 100);
+}
+
+/** 结算奖励 = 名次奖励 + （Boss 血量归零时的）全队通关奖励，经 mergeRewards 合并同类项。 */
+function computeSealMemberRewards(
+  config: P7PveTowersConfig,
+  group: P7SealDevilGroupRow,
+  member: Pick<P7SealDevilMemberRow, 'rank' | 'damageTotal'>,
+): Reward[] {
+  if (member.rank === null || member.damageTotal <= 0) return [];
+  const rankCfg = config.sealDevil.group.rankRewards.find((r) => r.rank === member.rank);
+  const list: Reward[] = [];
+  if (rankCfg) list.push(...rankCfg.rewards.map((r) => ({ ...r })));
+  if (group.bossHp === 0) list.push(...config.sealDevil.group.bossClearBonus.map((r) => ({ ...r })));
+  return list.length > 0 ? mergeRewards(list) : [];
+}
+
+/** 名次按贡献值降序（同贡献比累计伤害，再比入队时间/成员 id），仅造成伤害的参与者上榜。 */
+function computeSealGroupRanks(
+  members: readonly P7SealDevilMemberRow[],
+  config: P7PveTowersConfig,
+): Map<number, number> {
+  const ranked = members
+    .filter((m) => m.damageTotal > 0)
+    .slice()
+    .sort((a, b) => {
+      const ca = sealContribution(a, config);
+      const cb = sealContribution(b, config);
+      if (cb !== ca) return cb - ca;
+      if (b.damageTotal !== a.damageTotal) return b.damageTotal - a.damageTotal;
+      if (a.joinedAt !== b.joinedAt) return a.joinedAt - b.joinedAt;
+      return a.id - b.id;
+    });
+  return new Map(ranked.map((m, idx): [number, number] => [m.id, idx + 1]));
+}
+
+function canSealMemberClaim(
+  status: SealDevilGroupStatus,
+  group: P7SealDevilGroupRow,
+  member: P7SealDevilMemberRow,
+  config: P7PveTowersConfig,
+): boolean {
+  return (
+    status === 'settled' &&
+    member.rewardClaimedAt === null &&
+    computeSealMemberRewards(config, group, member).length > 0
+  );
+}
+
+function sealGroupDescriptor(
+  config: P7PveTowersConfig,
+  group: P7SealDevilGroupRow,
+): { bossName: string; bossTitle: string; waveName: string } {
+  const boss = config.sealDevil.bosses.find((b) => b.id === group.bossId);
+  const wave = boss?.waves.find((w) => w.waveIndex === group.waveIndex);
+  return {
+    bossName: boss?.name ?? group.bossId,
+    bossTitle: boss?.title ?? group.bossId,
+    waveName: wave?.name ?? `第 ${group.waveIndex} 波`,
+  };
+}
+
+interface SealGroupDetailInput {
+  config: P7PveTowersConfig;
+  group: P7SealDevilGroupRow;
+  members: P7SealDevilMemberRow[];
+  viewerId: string;
+}
+
+function buildSealGroupDetail(input: SealGroupDetailInput): SealDevilGroupDetail {
+  const { config, group, members, viewerId } = input;
+  const desc = sealGroupDescriptor(config, group);
+  const status = sealGroupStatus(group, members);
+  const viewerMember = members.find((m) => m.playerId === viewerId) ?? null;
+  const isHost = viewerMember?.isHost === 1 && group.hostPlayerId === viewerId;
+  const sortedMembers = members.slice().sort((a, b) => {
+    if (a.rank !== null && b.rank !== null && a.rank !== b.rank) return a.rank - b.rank;
+    if (a.rank !== null && b.rank === null) return -1;
+    if (a.rank === null && b.rank !== null) return 1;
+    if (a.isHost !== b.isHost) return b.isHost - a.isHost;
+    if (a.joinedAt !== b.joinedAt) return a.joinedAt - b.joinedAt;
+    return a.id - b.id;
+  });
+  const memberViews: SealDevilGroupMemberView[] = sortedMembers.map((m) => {
+    const canClaim = canSealMemberClaim(status, group, m, config);
+    return {
+      playerId: m.playerId,
+      playerName: m.playerName,
+      isHost: m.isHost === 1,
+      ready: m.isReady === 1,
+      damageTotal: m.damageTotal,
+      fightsCount: m.fightsCount,
+      contribution: sealContribution(m, config),
+      rank: m.rank,
+      rewardClaimed: m.rewardClaimedAt !== null,
+      canClaim,
+      rewards: canClaim ? computeSealMemberRewards(config, group, m) : [],
+      joinedAt: m.joinedAt,
+    };
+  });
+  return {
+    id: group.id,
+    hostPlayerId: group.hostPlayerId,
+    hostName: group.hostName,
+    bossId: group.bossId,
+    bossName: desc.bossName,
+    bossTitle: desc.bossTitle,
+    waveIndex: group.waveIndex,
+    waveName: desc.waveName,
+    isPublic: group.isPublic === 1,
+    status,
+    memberCount: members.length,
+    maxMembers: config.sealDevil.group.maxMembers,
+    bossHp: group.bossHp,
+    bossMaxHp: group.bossMaxHp,
+    totalDamage: group.totalDamage,
+    createdAt: group.createdAt,
+    settledAt: group.settledAt ?? null,
+    isMember: viewerMember !== null,
+    isHost,
+    inviteCode: isHost ? group.inviteCode : null,
+    invitedPlayerIds: isHost ? parseStringArray(group.invitedPlayerIdsJson) : [],
+    members: memberViews,
+    viewer: {
+      playerId: viewerId,
+      isMember: viewerMember !== null,
+      isHost,
+      ready: viewerMember?.isReady === 1,
+      rank: viewerMember?.rank ?? null,
+      contribution: viewerMember ? sealContribution(viewerMember, config) : 0,
+      rewardClaimed: viewerMember !== null && viewerMember.rewardClaimedAt !== null,
+      canClaim: viewerMember !== null && canSealMemberClaim(status, group, viewerMember, config),
+    },
+  };
+}
+
+function toSealGroupSummary(detail: SealDevilGroupDetail): SealDevilGroupSummary {
+  return {
+    id: detail.id,
+    hostPlayerId: detail.hostPlayerId,
+    hostName: detail.hostName,
+    bossId: detail.bossId,
+    bossName: detail.bossName,
+    bossTitle: detail.bossTitle,
+    waveIndex: detail.waveIndex,
+    waveName: detail.waveName,
+    isPublic: detail.isPublic,
+    status: detail.status,
+    memberCount: detail.memberCount,
+    maxMembers: detail.maxMembers,
+    bossHp: detail.bossHp,
+    bossMaxHp: detail.bossMaxHp,
+    totalDamage: detail.totalDamage,
+    createdAt: detail.createdAt,
+    settledAt: detail.settledAt,
+    isMember: detail.isMember,
+    isHost: detail.isHost,
+  };
+}
+
+async function loadSealGroupOrThrow(p7Repos: P7SealGroupRepos, groupId: string): Promise<P7SealDevilGroupRow> {
+  const group = await p7Repos.sealGroups.findById(groupId);
+  if (!group) throw appError('NOT_FOUND', `封魔组队房间不存在: ${groupId}`, { groupId });
+  return group;
+}
+
+/** 房间列表：仅当日公开房间（私人房间通过邀请码/房主直邀加入）。 */
+export async function listSealDevilGroups(
+  exec: DbExecutor,
+  _repos: Repositories,
+  tables: LoadedTables,
+  viewerId: string,
+  now: number,
+): Promise<P7SealDevilGroupListResponse> {
+  const config = await loadP7PveTowersConfig(tables);
+  const today = utcDateString(now);
+  const p7Repos = createP7Repos(exec);
+  const rows = await p7Repos.sealGroups.listPublicToday(today, config.sealDevil.group.listLimit);
+  const groups: SealDevilGroupSummary[] = [];
+  for (const group of rows) {
+    const members = await p7Repos.sealMembers.listByGroup(group.id);
+    if (members.length === 0) continue;
+    groups.push(toSealGroupSummary(buildSealGroupDetail({ config, group, members, viewerId })));
+  }
+  return { serverDate: today, groups };
+}
+
+export async function createSealDevilGroup(
+  exec: DbExecutor,
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  input: P7SealDevilGroupCreateRequest,
+  now: number,
+): Promise<P7SealDevilGroupResponse> {
+  await settlePlayerState(repos, tables, playerId, now);
+  const config = await loadP7PveTowersConfig(tables);
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  const bossId = input.bossId ?? config.sealDevil.bosses[0]!.id;
+  const waveIndex = input.waveIndex ?? 1;
+  const { boss } = resolveSealGroupBossWave(config, bossId, waveIndex);
+  if (player.level < boss.unlockLevel) {
+    throw appError('PREREQUISITE_NOT_MET', `需要主角 Lv.${boss.unlockLevel} 解锁「${boss.name}」`, {
+      requiredLevel: boss.unlockLevel,
+      currentLevel: player.level,
+    });
+  }
+
+  const p7Repos = createP7Repos(exec);
+  let inviteCode = generateSealInviteCode();
+  let taken = await p7Repos.sealGroups.findByInviteCode(inviteCode);
+  for (let attempt = 0; taken && attempt < 9; attempt += 1) {
+    inviteCode = generateSealInviteCode();
+    taken = await p7Repos.sealGroups.findByInviteCode(inviteCode);
+  }
+  if (taken) throw appError('CONFLICT', '邀请码生成失败，请稍后重试');
+
+  const id = `sdg_${randomUUID()}`;
+  const today = utcDateString(now);
+  const bossMaxHp = boss.assistHp;
+  await p7Repos.sealGroups.insert({
+    id,
+    inviteCode,
+    hostPlayerId: playerId,
+    hostName: player.name,
+    bossId,
+    waveIndex,
+    isPublic: input.isPublic === false ? 0 : 1,
+    status: 'waiting',
+    bossHp: bossMaxHp,
+    bossMaxHp,
+    totalDamage: 0,
+    dateKey: today,
+    invitedPlayerIdsJson: '[]',
+    settledAt: null,
+    createdAt: now,
+    updatedAt: now,
+  });
+  await p7Repos.sealMembers.insert({
+    groupId: id,
+    playerId,
+    playerName: player.name,
+    isHost: 1,
+    isReady: 0,
+    damageTotal: 0,
+    fightsCount: 0,
+    rank: null,
+    rewardClaimedAt: null,
+    joinedAt: now,
+    updatedAt: now,
+  });
+  const group = await loadSealGroupOrThrow(p7Repos, id);
+  const members = await p7Repos.sealMembers.listByGroup(id);
+  return { group: buildSealGroupDetail({ config, group, members, viewerId: playerId }) };
+}
+
+export async function getSealDevilGroup(
+  exec: DbExecutor,
+  _repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  groupId: string,
+): Promise<P7SealDevilGroupResponse> {
+  const config = await loadP7PveTowersConfig(tables);
+  const p7Repos = createP7Repos(exec);
+  const group = await loadSealGroupOrThrow(p7Repos, groupId);
+  const members = await p7Repos.sealMembers.listByGroup(groupId);
+  const isMember = members.some((m) => m.playerId === playerId);
+  if (group.isPublic !== 1 && !isMember && group.hostPlayerId !== playerId) {
+    throw appError('FORBIDDEN', '仅房间成员可查看私有房间', { groupId });
+  }
+  return { group: buildSealGroupDetail({ config, group, members, viewerId: playerId }) };
+}
+
+export async function joinSealDevilGroup(
+  exec: DbExecutor,
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  input: P7SealDevilGroupJoinRequest,
+  now: number,
+): Promise<P7SealDevilGroupResponse> {
+  await settlePlayerState(repos, tables, playerId, now);
+  const config = await loadP7PveTowersConfig(tables);
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  const p7Repos = createP7Repos(exec);
+  const inviteCode = input.inviteCode?.trim().toUpperCase();
+  let group: P7SealDevilGroupRow | null = null;
+  if (input.groupId) {
+    group = await p7Repos.sealGroups.findById(input.groupId);
+    if (!group) throw appError('NOT_FOUND', `封魔组队房间不存在: ${input.groupId}`, { groupId: input.groupId });
+    if (inviteCode) {
+      if (inviteCode !== group.inviteCode) throw appError('FORBIDDEN', '邀请码不匹配', { groupId: group.id });
+    } else if (group.isPublic !== 1) {
+      if (!parseStringArray(group.invitedPlayerIdsJson).includes(playerId)) {
+        throw appError('FORBIDDEN', '私有房间需要邀请码或房主直邀', { groupId: group.id });
+      }
+    }
+  } else if (inviteCode) {
+    group = await p7Repos.sealGroups.findByInviteCode(inviteCode);
+    if (!group) throw appError('NOT_FOUND', '邀请码无效或房间不存在', { inviteCode });
+  }
+  if (!group) throw appError('VALIDATION_ERROR', '请提供房间 ID 或邀请码');
+
+  const members = await p7Repos.sealMembers.listByGroup(group.id);
+  if (members.some((m) => m.playerId === playerId)) {
+    throw appError('CONFLICT', '你已在该房间中', { groupId: group.id });
+  }
+  if (group.dateKey !== utcDateString(now)) {
+    throw appError('CONFLICT', '房间已过期，请创建或加入今日新房间', { groupId: group.id });
+  }
+  if (group.status !== 'waiting') {
+    throw appError('CONFLICT', '房间战斗已开始或已结算，无法加入', { groupId: group.id, status: group.status });
+  }
+  if (members.length >= config.sealDevil.group.maxMembers) {
+    throw appError('CONFLICT', `房间人数已满（最多 ${config.sealDevil.group.maxMembers} 人）`, {
+      groupId: group.id,
+      maxMembers: config.sealDevil.group.maxMembers,
+    });
+  }
+  await p7Repos.sealMembers.insert({
+    groupId: group.id,
+    playerId,
+    playerName: player.name,
+    isHost: 0,
+    isReady: 0,
+    damageTotal: 0,
+    fightsCount: 0,
+    rank: null,
+    rewardClaimedAt: null,
+    joinedAt: now,
+    updatedAt: now,
+  });
+  await p7Repos.sealGroups.update(group.id, { updatedAt: now });
+  const nextMembers = await p7Repos.sealMembers.listByGroup(group.id);
+  return {
+    group: buildSealGroupDetail({ config, group: { ...group, updatedAt: now }, members: nextMembers, viewerId: playerId }),
+  };
+}
+
+export async function leaveSealDevilGroup(
+  exec: DbExecutor,
+  _repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  groupId: string,
+  now: number,
+): Promise<P7SealDevilGroupLeaveResponse> {
+  const config = await loadP7PveTowersConfig(tables);
+  const p7Repos = createP7Repos(exec);
+  const group = await loadSealGroupOrThrow(p7Repos, groupId);
+  const members = await p7Repos.sealMembers.listByGroup(groupId);
+  const me = members.find((m) => m.playerId === playerId);
+  if (!me) throw appError('FORBIDDEN', '你不在该房间中', { groupId });
+  if (group.status !== 'waiting') {
+    throw appError('CONFLICT', '战斗已开始或已结算，无法离开房间', { groupId, status: group.status });
+  }
+  const others = members
+    .filter((m) => m.playerId !== playerId)
+    .slice()
+    .sort((a, b) => a.joinedAt - b.joinedAt || a.id - b.id);
+  await p7Repos.sealMembers.deleteById(me.id);
+  if (others.length === 0) {
+    await p7Repos.sealGroups.deleteById(groupId);
+    return { left: true, disbanded: true, group: null };
+  }
+  let nextHostId = group.hostPlayerId;
+  let nextHostName = group.hostName;
+  if (group.hostPlayerId === playerId || me.isHost === 1) {
+    const promoted = others[0]!;
+    await p7Repos.sealMembers.updateById(promoted.id, { isHost: 1, updatedAt: now });
+    nextHostId = promoted.playerId;
+    nextHostName = promoted.playerName;
+    await p7Repos.sealGroups.update(groupId, {
+      hostPlayerId: nextHostId,
+      hostName: nextHostName,
+      updatedAt: now,
+    });
+  } else {
+    await p7Repos.sealGroups.update(groupId, { updatedAt: now });
+  }
+  const nextMembers = await p7Repos.sealMembers.listByGroup(groupId);
+  const nextGroup: P7SealDevilGroupRow = {
+    ...group,
+    hostPlayerId: nextHostId,
+    hostName: nextHostName,
+    updatedAt: now,
+  };
+  return {
+    left: true,
+    disbanded: false,
+    group: buildSealGroupDetail({ config, group: nextGroup, members: nextMembers, viewerId: playerId }),
+  };
+}
+
+export async function setSealDevilGroupReady(
+  exec: DbExecutor,
+  _repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  groupId: string,
+  ready: boolean,
+  now: number,
+): Promise<P7SealDevilGroupResponse> {
+  const config = await loadP7PveTowersConfig(tables);
+  const p7Repos = createP7Repos(exec);
+  const group = await loadSealGroupOrThrow(p7Repos, groupId);
+  const members = await p7Repos.sealMembers.listByGroup(groupId);
+  const me = members.find((m) => m.playerId === playerId);
+  if (!me) throw appError('FORBIDDEN', '你不在该房间中', { groupId });
+  if (group.status !== 'waiting') {
+    throw appError('CONFLICT', '当前房间状态不可更改准备状态', { groupId, status: group.status });
+  }
+  await p7Repos.sealMembers.updateById(me.id, { isReady: ready ? 1 : 0, updatedAt: now });
+  await p7Repos.sealGroups.update(groupId, { updatedAt: now });
+  const nextMembers = await p7Repos.sealMembers.listByGroup(groupId);
+  return {
+    group: buildSealGroupDetail({ config, group: { ...group, updatedAt: now }, members: nextMembers, viewerId: playerId }),
+  };
+}
+
+export async function setSealDevilGroupGen(
+  exec: DbExecutor,
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  groupId: string,
+  input: P7SealDevilGroupSetGenRequest,
+  now: number,
+): Promise<P7SealDevilGroupResponse> {
+  await settlePlayerState(repos, tables, playerId, now);
+  const config = await loadP7PveTowersConfig(tables);
+  const p7Repos = createP7Repos(exec);
+  const group = await loadSealGroupOrThrow(p7Repos, groupId);
+  const members = await p7Repos.sealMembers.listByGroup(groupId);
+  const me = members.find((m) => m.playerId === playerId);
+  if (!me) throw appError('FORBIDDEN', '你不在该房间中', { groupId });
+  if (group.hostPlayerId !== playerId || me.isHost !== 1) {
+    throw appError('FORBIDDEN', '仅房主可设定挑战目标', { groupId });
+  }
+  if (group.status !== 'waiting') {
+    throw appError('CONFLICT', '战斗开始后不可更改挑战目标', { groupId, status: group.status });
+  }
+  const { boss } = resolveSealGroupBossWave(config, input.bossId, input.waveIndex);
+  if (group.dateKey !== utcDateString(now)) {
+    throw appError('CONFLICT', '房间已过期，请创建今日新房间', { groupId });
+  }
+  const player = await repos.players.findById(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  if (player.level < boss.unlockLevel) {
+    throw appError('PREREQUISITE_NOT_MET', `需要主角 Lv.${boss.unlockLevel} 解锁「${boss.name}」`, {
+      requiredLevel: boss.unlockLevel,
+      currentLevel: player.level,
+    });
+  }
+  const patch: Partial<P7SealDevilGroupRow> = {
+    bossId: input.bossId,
+    waveIndex: input.waveIndex,
+    bossMaxHp: boss.assistHp,
+    bossHp: boss.assistHp,
+    totalDamage: 0,
+    updatedAt: now,
+  };
+  if (input.isPublic !== undefined) patch.isPublic = input.isPublic ? 1 : 0;
+  await p7Repos.sealGroups.update(groupId, patch);
+  for (const m of members) {
+    if (m.isReady !== 0 || m.damageTotal !== 0 || m.fightsCount !== 0 || m.rank !== null) {
+      await p7Repos.sealMembers.updateById(m.id, {
+        isReady: 0,
+        damageTotal: 0,
+        fightsCount: 0,
+        rank: null,
+        updatedAt: now,
+      });
+    }
+  }
+  const nextGroup: P7SealDevilGroupRow = { ...group, ...patch };
+  const nextMembers = await p7Repos.sealMembers.listByGroup(groupId);
+  return { group: buildSealGroupDetail({ config, group: nextGroup, members: nextMembers, viewerId: playerId }) };
+}
+
+export async function inviteSealDevilGroup(
+  exec: DbExecutor,
+  repos: Repositories,
+  _tables: LoadedTables,
+  playerId: string,
+  groupId: string,
+  invitePlayerId: string | undefined,
+  now: number,
+): Promise<P7SealDevilGroupInviteResponse> {
+  const p7Repos = createP7Repos(exec);
+  const group = await loadSealGroupOrThrow(p7Repos, groupId);
+  const members = await p7Repos.sealMembers.listByGroup(groupId);
+  const me = members.find((m) => m.playerId === playerId);
+  if (!me) throw appError('FORBIDDEN', '你不在该房间中', { groupId });
+  if (group.status !== 'waiting') {
+    throw appError('CONFLICT', '战斗已开始或已结算，无法邀请', { groupId, status: group.status });
+  }
+  const invited = parseStringArray(group.invitedPlayerIdsJson);
+  if (invitePlayerId) {
+    const target = await repos.players.findById(invitePlayerId);
+    if (!target) throw appError('NOT_FOUND', '受邀玩家不存在', { invitePlayerId });
+    if (members.some((m) => m.playerId === invitePlayerId)) {
+      throw appError('CONFLICT', '受邀玩家已在房间中', { invitePlayerId });
+    }
+    if (!invited.includes(invitePlayerId)) invited.push(invitePlayerId);
+    await p7Repos.sealGroups.update(groupId, {
+      invitedPlayerIdsJson: JSON.stringify(invited),
+      updatedAt: now,
+    });
+  }
+  return { groupId, inviteCode: group.inviteCode, invitedPlayerIds: invited };
+}
+
+export async function fightSealDevilGroup(
+  exec: DbExecutor,
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  groupId: string,
+  now: number,
+  seed: number,
+): Promise<P7SealDevilGroupFightResponse> {
+  await settlePlayerState(repos, tables, playerId, now);
+  const config = await loadP7PveTowersConfig(tables);
+  const p7Repos = createP7Repos(exec);
+  const group = await loadSealGroupOrThrow(p7Repos, groupId);
+  const members = await p7Repos.sealMembers.listByGroup(groupId);
+  const me = members.find((m) => m.playerId === playerId);
+  if (!me) throw appError('FORBIDDEN', '你不在该房间中，无法参战', { groupId });
+
+  const currentStatus = sealGroupStatus(group, members);
+  if (currentStatus === 'settled') {
+    throw appError('CONFLICT', '本轮封魔讨伐已结算', { groupId });
+  }
+  if (group.dateKey !== utcDateString(now)) {
+    throw appError('CONFLICT', '房间已过期，请创建或加入今日新房间', { groupId });
+  }
+  if (currentStatus === 'waiting') {
+    throw appError('PREREQUISITE_NOT_MET', '全员准备后才能开战', {
+      groupId,
+      total: members.length,
+      ready: members.filter((m) => m.isReady === 1).length,
+    });
+  }
+
+  const { wave } = resolveSealGroupBossWave(config, group.bossId, group.waveIndex);
+  const today = utcDateString(now);
+  const daily = normalizeSealDevilRow(await p7Repos.sealDevil.findByPlayerId(playerId), today);
+  if (daily.challengesUsed >= config.sealDevil.dailyChallenges) {
+    throw appError('CONFLICT', '今日封魔挑战次数已用完', {
+      used: daily.challengesUsed,
+      limit: config.sealDevil.dailyChallenges,
+    });
+  }
+  await consumeStamina(repos, playerId, wave.staminaCost, now);
+
+  const atkMultiplier = 1 + (daily.inspireStacks * config.sealDevil.inspireAtkPctPerStack) / 100;
+  const { units: playerUnits, spiritBeast: playerBeast } = await loadPlayerUnits(repos, tables, playerId, atkMultiplier);
+  const enemyUnits = buildEnemyUnits(wave.enemies, tables);
+  const battleReport = simulateBattle({
+    mode: 'PVE',
+    seed,
+    units: [...playerUnits, ...enemyUnits],
+    ...(playerBeast ? { spiritBeasts: { PLAYER: playerBeast } } : {}),
+  });
+  const won = battleReport.summary.winnerSide === 'PLAYER';
+  const damageDealt = Math.max(0, Math.round(battleReport.summary.playerTotalDamage));
+
+  const nextDaily: NormalizedSealDevilState = {
+    ...daily,
+    challengesUsed: daily.challengesUsed + 1,
+    dailyDamageTotal: daily.dailyDamageTotal + damageDealt,
+  };
+  await p7Repos.sealDevil.upsert({
+    playerId,
+    dateKey: today,
+    challengesUsed: nextDaily.challengesUsed,
+    inspireStacks: nextDaily.inspireStacks,
+    dailyDamageTotal: nextDaily.dailyDamageTotal,
+    claimedTierIdsJson: JSON.stringify(nextDaily.claimedTierIds),
+    updatedAt: now,
+  });
+
+  await p7Repos.sealMembers.updateById(me.id, {
+    damageTotal: me.damageTotal + damageDealt,
+    fightsCount: me.fightsCount + 1,
+    updatedAt: now,
+  });
+  const updatedMembers: P7SealDevilMemberRow[] = members.map((m) =>
+    m.id === me.id
+      ? { ...m, damageTotal: m.damageTotal + damageDealt, fightsCount: m.fightsCount + 1, updatedAt: now }
+      : m,
+  );
+  const nextBossHp = Math.max(0, group.bossHp - damageDealt);
+  const nextTotalDamage = group.totalDamage + damageDealt;
+  const bossDefeated = nextBossHp === 0;
+  const groupPatch: Partial<P7SealDevilGroupRow> = {
+    bossHp: nextBossHp,
+    totalDamage: nextTotalDamage,
+    status: bossDefeated ? 'settled' : 'fighting',
+    settledAt: bossDefeated ? now : null,
+    updatedAt: now,
+  };
+  let finalMembers = updatedMembers;
+  if (bossDefeated) {
+    const ranks = computeSealGroupRanks(updatedMembers, config);
+    for (const m of updatedMembers) {
+      const rank = ranks.get(m.id) ?? null;
+      await p7Repos.sealMembers.updateById(m.id, { rank, updatedAt: now });
+    }
+    finalMembers = updatedMembers.map((m) => ({ ...m, rank: ranks.get(m.id) ?? null, updatedAt: now }));
+  }
+  await p7Repos.sealGroups.update(groupId, groupPatch);
+  const playerState = await settlePlayerState(repos, tables, playerId, now);
+  const nextGroup: P7SealDevilGroupRow = { ...group, ...groupPatch };
+  return {
+    group: buildSealGroupDetail({ config, group: nextGroup, members: finalMembers, viewerId: playerId }),
+    won,
+    damageDealt,
+    bossDefeated,
+    battleReport,
+    rewards: [],
+    playerState,
+  };
+}
+
+export async function settleSealDevilGroup(
+  exec: DbExecutor,
+  _repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  groupId: string,
+  now: number,
+): Promise<P7SealDevilGroupSettleResponse> {
+  const config = await loadP7PveTowersConfig(tables);
+  const p7Repos = createP7Repos(exec);
+  const group = await loadSealGroupOrThrow(p7Repos, groupId);
+  const members = await p7Repos.sealMembers.listByGroup(groupId);
+  const me = members.find((m) => m.playerId === playerId);
+  if (!me) throw appError('FORBIDDEN', '你不在该房间中', { groupId });
+  if (group.hostPlayerId !== playerId || me.isHost !== 1) {
+    throw appError('FORBIDDEN', '仅房主可结算本轮讨伐', { groupId });
+  }
+  if (group.status === 'settled') {
+    return { group: buildSealGroupDetail({ config, group, members, viewerId: playerId }) };
+  }
+  if (group.status === 'waiting') {
+    throw appError('PREREQUISITE_NOT_MET', '尚未开战，无法结算', { groupId });
+  }
+  if (group.totalDamage <= 0) {
+    throw appError('PREREQUISITE_NOT_MET', '本轮尚无有效伤害，无法结算', { groupId });
+  }
+  const ranks = computeSealGroupRanks(members, config);
+  for (const m of members) {
+    const rank = ranks.get(m.id) ?? null;
+    if (m.rank !== rank) await p7Repos.sealMembers.updateById(m.id, { rank, updatedAt: now });
+  }
+  const patch: Partial<P7SealDevilGroupRow> = { status: 'settled', settledAt: now, updatedAt: now };
+  await p7Repos.sealGroups.update(groupId, patch);
+  const nextMembers = await p7Repos.sealMembers.listByGroup(groupId);
+  return { group: buildSealGroupDetail({ config, group: { ...group, ...patch }, members: nextMembers, viewerId: playerId }) };
+}
+
+export async function claimSealDevilGroupReward(
+  exec: DbExecutor,
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  groupId: string,
+  now: number,
+): Promise<P7SealDevilGroupClaimResponse> {
+  await settlePlayerState(repos, tables, playerId, now);
+  const config = await loadP7PveTowersConfig(tables);
+  const p7Repos = createP7Repos(exec);
+  const group = await loadSealGroupOrThrow(p7Repos, groupId);
+  const members = await p7Repos.sealMembers.listByGroup(groupId);
+  const me = members.find((m) => m.playerId === playerId);
+  if (!me) throw appError('FORBIDDEN', '你不在该房间中，无法领取奖励', { groupId });
+  if (group.status !== 'settled') {
+    throw appError('PREREQUISITE_NOT_MET', '本轮讨伐尚未结算，无法领奖', { groupId, status: group.status });
+  }
+  if (me.rewardClaimedAt !== null) {
+    throw appError('CONFLICT', '本轮奖励已领取，不可重复领取', { groupId });
+  }
+  const rank = me.rank;
+  if (rank === null || me.damageTotal <= 0) {
+    throw appError('PREREQUISITE_NOT_MET', '未参与本轮挑战，无奖励可领', { groupId });
+  }
+  const rewards = computeSealMemberRewards(config, group, me);
+  if (rewards.length === 0) {
+    throw appError('PREREQUISITE_NOT_MET', '当前名次无奖励可领', { groupId, rank });
+  }
+  await p7Repos.sealMembers.updateById(me.id, { rewardClaimedAt: now, updatedAt: now });
+  await applyRewards(repos, tables, playerId, rewards, now);
+  const playerState = await settlePlayerState(repos, tables, playerId, now);
+  const nextMembers = await p7Repos.sealMembers.listByGroup(groupId);
+  return {
+    group: buildSealGroupDetail({ config, group, members: nextMembers, viewerId: playerId }),
+    rank,
+    contribution: sealContribution(me, config),
+    rewards,
     playerState,
   };
 }

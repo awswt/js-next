@@ -6175,7 +6175,8 @@
             ],
             "sourceCampaignId": 148
           }
-        ]
+        ],
+        "assistHp": 2500
       },
       {
         "id": "seal_boss_2",
@@ -6345,7 +6346,8 @@
             ],
             "sourceCampaignId": 151
           }
-        ]
+        ],
+        "assistHp": 6000
       },
       {
         "id": "seal_boss_3",
@@ -6521,7 +6523,8 @@
             ],
             "sourceCampaignId": 154
           }
-        ]
+        ],
+        "assistHp": 12000
       },
       {
         "id": "seal_boss_4",
@@ -6697,7 +6700,8 @@
             ],
             "sourceCampaignId": 157
           }
-        ]
+        ],
+        "assistHp": 20000
       },
       {
         "id": "seal_boss_5",
@@ -6873,7 +6877,8 @@
             ],
             "sourceCampaignId": 160
           }
-        ]
+        ],
+        "assistHp": 50000
       },
       {
         "id": "seal_boss_6",
@@ -7049,7 +7054,8 @@
             ],
             "sourceCampaignId": 270
           }
-        ]
+        ],
+        "assistHp": 70000
       },
       {
         "id": "seal_boss_7",
@@ -7225,7 +7231,8 @@
             ],
             "sourceCampaignId": 299
           }
-        ]
+        ],
+        "assistHp": 95000
       },
       {
         "id": "seal_boss_8",
@@ -7401,7 +7408,8 @@
             ],
             "sourceCampaignId": 662
           }
-        ]
+        ],
+        "assistHp": 130000
       }
     ],
     "damageTiers": [
@@ -7489,7 +7497,106 @@
           }
         ]
       }
-    ]
+    ],
+    "group": {
+      "maxMembers": 4,
+      "contributionWeightPct": 100,
+      "listLimit": 20,
+      "rankRewards": [
+        {
+          "rank": 1,
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 12000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 900
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_xuantie",
+              "amount": 12
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_xingchen",
+              "amount": 4
+            }
+          ]
+        },
+        {
+          "rank": 2,
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 8000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 600
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_xuantie",
+              "amount": 8
+            }
+          ]
+        },
+        {
+          "rank": 3,
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 6000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 450
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_xuantie",
+              "amount": 6
+            }
+          ]
+        },
+        {
+          "rank": 4,
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 4000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 300
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_xuantie",
+              "amount": 4
+            }
+          ]
+        }
+      ],
+      "bossClearBonus": [
+        {
+          "type": "COPPER",
+          "amount": 6000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 300
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 6
+        }
+      ]
+    }
   },
   "trials": {
     "defaultDailyLimit": 3,

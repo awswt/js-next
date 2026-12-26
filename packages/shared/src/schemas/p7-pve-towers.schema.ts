@@ -140,6 +140,8 @@ export const SealDevilBossConfigSchema = z.object({
   title: z.string().min(1).max(32),
   bossHeroId: IdSchema,
   unlockLevel: PositiveInt,
+  /** 组队协作副本的共享 Boss 血量（全队累计伤害扣减，不随波次重置） */
+  assistHp: PositiveInt,
   description: z.string().min(1).max(200),
   waves: z.array(SealDevilWaveConfigSchema).min(1),
 });
@@ -153,6 +155,26 @@ export const SealDevilDamageTierConfigSchema = z.object({
 });
 export type SealDevilDamageTierConfig = z.infer<typeof SealDevilDamageTierConfigSchema>;
 
+export const SealDevilRankRewardConfigSchema = z.object({
+  rank: PositiveInt,
+  rewards: z.array(RewardSchema).min(1),
+});
+export type SealDevilRankRewardConfig = z.infer<typeof SealDevilRankRewardConfigSchema>;
+
+export const SealDevilGroupConfigSchema = z.object({
+  /** 房间人数上限（含房主） */
+  maxMembers: PositiveInt,
+  /** 贡献系数：贡献值 = floor(累计伤害 × contributionWeightPct / 100)，按贡献值排行 */
+  contributionWeightPct: PositiveInt,
+  /** 房间列表最多返回条数 */
+  listLimit: PositiveInt,
+  /** 按结算名次发放的奖励（结算时按累计贡献排名，未参与者无奖励） */
+  rankRewards: z.array(SealDevilRankRewardConfigSchema).min(1),
+  /** Boss 被击败后的全队通关额外奖励（仅参与者可领） */
+  bossClearBonus: z.array(RewardSchema),
+});
+export type SealDevilGroupConfig = z.infer<typeof SealDevilGroupConfigSchema>;
+
 export const SealDevilConfigSchema = z.object({
   dailyChallenges: PositiveInt,
   inspireMaxStacks: PositiveInt,
@@ -160,6 +182,8 @@ export const SealDevilConfigSchema = z.object({
   inspireAtkPctPerStack: PositiveInt,
   bosses: z.array(SealDevilBossConfigSchema).min(1),
   damageTiers: z.array(SealDevilDamageTierConfigSchema).min(1),
+  /** 36 封魔 · 多人组队开房协作副本配置 */
+  group: SealDevilGroupConfigSchema,
 });
 export type SealDevilConfig = z.infer<typeof SealDevilConfigSchema>;
 
@@ -244,6 +268,29 @@ export const P7PveTowersConfigSchema = z
       }
       prevDamage = tier.minDamage;
     });
+    // 2.1 组队名次奖励：名次不可重复、不可越界，且必须包含第 1 名
+    const groupCfg = cfg.sealDevil.group;
+    const rankSet = new Set<number>();
+    groupCfg.rankRewards.forEach((item, idx) => {
+      if (item.rank > groupCfg.maxMembers) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['sealDevil', 'group', 'rankRewards', idx, 'rank'],
+          message: `组队名次奖励 rank 超出 maxMembers（${item.rank} > ${groupCfg.maxMembers}）`,
+        });
+      }
+      if (rankSet.has(item.rank)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['sealDevil', 'group', 'rankRewards', idx, 'rank'],
+          message: `组队名次奖励 rank 重复: ${item.rank}`,
+        });
+      }
+      rankSet.add(item.rank);
+    });
+    if (!rankSet.has(1)) {
+      ctx.addIssue({ code: 'custom', path: ['sealDevil', 'group', 'rankRewards'], message: '组队名次奖励必须包含第 1 名' });
+    }
     // 3. 试炼关卡 ID 唯一
     const trialIds = new Set<string>();
     cfg.trials.stages.forEach((t, idx) => {
@@ -495,6 +542,183 @@ export const P7SealDevilClaimResponseSchema = z.object({
   playerState: PlayerStateResponseSchema,
 });
 export type P7SealDevilClaimResponse = z.infer<typeof P7SealDevilClaimResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* 2.1 36 封魔 · 组队协作副本（房间 / 成员 / 排行结算）视图与 REST 契约           */
+/* -------------------------------------------------------------------------- */
+
+export const SEAL_DEVIL_GROUP_STATUSES = ['waiting', 'ready', 'fighting', 'settled'] as const;
+export const SealDevilGroupStatusSchema = z.enum(SEAL_DEVIL_GROUP_STATUSES);
+export type SealDevilGroupStatus = z.infer<typeof SealDevilGroupStatusSchema>;
+
+export const SealDevilGroupMemberViewSchema = z.object({
+  playerId: IdSchema,
+  playerName: z.string().min(1),
+  isHost: z.boolean(),
+  ready: z.boolean(),
+  damageTotal: NonNegativeInt,
+  fightsCount: NonNegativeInt,
+  /** 贡献值 = floor(累计伤害 × contributionWeightPct / 100) */
+  contribution: NonNegativeInt,
+  rank: PositiveInt.nullable(),
+  rewardClaimed: z.boolean(),
+  canClaim: z.boolean(),
+  /** 该成员当前可领取的奖励预览（结算后按名次 + Boss 通关奖励计算） */
+  rewards: z.array(RewardSchema),
+  joinedAt: NonNegativeInt,
+});
+export type SealDevilGroupMemberView = z.infer<typeof SealDevilGroupMemberViewSchema>;
+
+export const SealDevilGroupViewerSchema = z.object({
+  playerId: IdSchema,
+  isMember: z.boolean(),
+  isHost: z.boolean(),
+  ready: z.boolean(),
+  rank: PositiveInt.nullable(),
+  contribution: NonNegativeInt,
+  rewardClaimed: z.boolean(),
+  canClaim: z.boolean(),
+});
+export type SealDevilGroupViewer = z.infer<typeof SealDevilGroupViewerSchema>;
+
+export const SealDevilGroupSummarySchema = z.object({
+  id: IdSchema,
+  hostPlayerId: IdSchema,
+  hostName: z.string().min(1),
+  bossId: IdSchema,
+  bossName: z.string().min(1),
+  bossTitle: z.string().min(1),
+  waveIndex: z.number().int().min(1).max(3),
+  waveName: z.string().min(1),
+  isPublic: z.boolean(),
+  status: SealDevilGroupStatusSchema,
+  memberCount: PositiveInt,
+  maxMembers: PositiveInt,
+  bossHp: NonNegativeInt,
+  bossMaxHp: PositiveInt,
+  totalDamage: NonNegativeInt,
+  createdAt: NonNegativeInt,
+  settledAt: NonNegativeInt.nullable(),
+  /** 当前查看者是否为成员 / 房主 */
+  isMember: z.boolean(),
+  isHost: z.boolean(),
+});
+export type SealDevilGroupSummary = z.infer<typeof SealDevilGroupSummarySchema>;
+
+export const SealDevilGroupDetailSchema = SealDevilGroupSummarySchema.extend({
+  /** 邀请码仅房主可见（非房主为 null） */
+  inviteCode: z.string().min(1).nullable(),
+  /** 直邀玩家 ID 列表（仅房主可见） */
+  invitedPlayerIds: z.array(IdSchema),
+  members: z.array(SealDevilGroupMemberViewSchema).min(1),
+  viewer: SealDevilGroupViewerSchema,
+});
+export type SealDevilGroupDetail = z.infer<typeof SealDevilGroupDetailSchema>;
+
+export const P7SealDevilGroupListResponseSchema = z.object({
+  serverDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  groups: z.array(SealDevilGroupSummarySchema),
+});
+export type P7SealDevilGroupListResponse = z.infer<typeof P7SealDevilGroupListResponseSchema>;
+
+export const P7SealDevilGroupCreateRequestSchema = z
+  .object({
+    bossId: IdSchema.optional(),
+    waveIndex: z.number().int().min(1).max(3).optional(),
+    isPublic: z.boolean().optional(),
+  })
+  .strict();
+export type P7SealDevilGroupCreateRequest = z.infer<typeof P7SealDevilGroupCreateRequestSchema>;
+
+export const P7SealDevilGroupResponseSchema = z.object({
+  group: SealDevilGroupDetailSchema,
+});
+export type P7SealDevilGroupResponse = z.infer<typeof P7SealDevilGroupResponseSchema>;
+
+export const P7SealDevilGroupJoinRequestSchema = z
+  .object({
+    groupId: IdSchema.optional(),
+    inviteCode: z.string().min(4).max(16).optional(),
+  })
+  .strict()
+  .refine((v) => Boolean(v.groupId || v.inviteCode), { message: 'groupId 与 inviteCode 至少提供一项' });
+export type P7SealDevilGroupJoinRequest = z.infer<typeof P7SealDevilGroupJoinRequestSchema>;
+
+export const P7SealDevilGroupLeaveRequestSchema = z.object({}).strict();
+export type P7SealDevilGroupLeaveRequest = z.infer<typeof P7SealDevilGroupLeaveRequestSchema>;
+
+export const P7SealDevilGroupLeaveResponseSchema = z.object({
+  left: z.literal(true),
+  disbanded: z.boolean(),
+  /** 离开后房间详情（解散时为 null；查看者已非成员） */
+  group: SealDevilGroupDetailSchema.nullable(),
+});
+export type P7SealDevilGroupLeaveResponse = z.infer<typeof P7SealDevilGroupLeaveResponseSchema>;
+
+export const P7SealDevilGroupReadyRequestSchema = z
+  .object({
+    ready: z.boolean(),
+  })
+  .strict();
+export type P7SealDevilGroupReadyRequest = z.infer<typeof P7SealDevilGroupReadyRequestSchema>;
+
+export const P7SealDevilGroupInviteRequestSchema = z
+  .object({
+    invitePlayerId: IdSchema.optional(),
+  })
+  .strict();
+export type P7SealDevilGroupInviteRequest = z.infer<typeof P7SealDevilGroupInviteRequestSchema>;
+
+export const P7SealDevilGroupInviteResponseSchema = z.object({
+  groupId: IdSchema,
+  inviteCode: z.string().min(1),
+  invitedPlayerIds: z.array(IdSchema),
+});
+export type P7SealDevilGroupInviteResponse = z.infer<typeof P7SealDevilGroupInviteResponseSchema>;
+
+export const P7SealDevilGroupSetGenRequestSchema = z
+  .object({
+    bossId: IdSchema,
+    waveIndex: z.number().int().min(1).max(3),
+    isPublic: z.boolean().optional(),
+  })
+  .strict();
+export type P7SealDevilGroupSetGenRequest = z.infer<typeof P7SealDevilGroupSetGenRequestSchema>;
+
+export const P7SealDevilGroupFightRequestSchema = z.object({}).strict();
+export type P7SealDevilGroupFightRequest = z.infer<typeof P7SealDevilGroupFightRequestSchema>;
+
+export const P7SealDevilGroupFightResponseSchema = z.object({
+  group: SealDevilGroupDetailSchema,
+  won: z.boolean(),
+  damageDealt: NonNegativeInt,
+  bossDefeated: z.boolean(),
+  battleReport: BattleReportSchema,
+  /** 组队讨伐阶段不即时发放波次奖励，统一在结算名次奖励中发放 */
+  rewards: z.array(RewardSchema),
+  playerState: PlayerStateResponseSchema,
+});
+export type P7SealDevilGroupFightResponse = z.infer<typeof P7SealDevilGroupFightResponseSchema>;
+
+export const P7SealDevilGroupSettleRequestSchema = z.object({}).strict();
+export type P7SealDevilGroupSettleRequest = z.infer<typeof P7SealDevilGroupSettleRequestSchema>;
+
+export const P7SealDevilGroupSettleResponseSchema = z.object({
+  group: SealDevilGroupDetailSchema,
+});
+export type P7SealDevilGroupSettleResponse = z.infer<typeof P7SealDevilGroupSettleResponseSchema>;
+
+export const P7SealDevilGroupClaimRequestSchema = z.object({}).strict();
+export type P7SealDevilGroupClaimRequest = z.infer<typeof P7SealDevilGroupClaimRequestSchema>;
+
+export const P7SealDevilGroupClaimResponseSchema = z.object({
+  group: SealDevilGroupDetailSchema,
+  rank: PositiveInt,
+  contribution: NonNegativeInt,
+  rewards: z.array(RewardSchema).min(1),
+  playerState: PlayerStateResponseSchema,
+});
+export type P7SealDevilGroupClaimResponse = z.infer<typeof P7SealDevilGroupClaimResponseSchema>;
 
 export const P7TrialChallengeRequestSchema = z
   .object({

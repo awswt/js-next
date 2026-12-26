@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Phase 7 WT-3 服务端权威集成测试（真实 Fastify + 临时 SQLite）：
  * 覆盖通天塔（逐层挑战 / 宝箱剔除与抽奖 / 一键扫荡 / 跨日重置）、
  * 封魔/降魔（鼓舞 / Boss 波次战斗 / 伤害累计领奖 / 次数上限）、
@@ -27,6 +27,10 @@ import { buildApp } from '../app.js';
 import {
   P7_PVE_TOWERS_PG_DDL,
   P7_PVE_TOWERS_SQLITE_DDL,
+  p7SealDevilGroupPg,
+  p7SealDevilGroupSqlite,
+  p7SealDevilMemberPg,
+  p7SealDevilMemberSqlite,
   playerP7SealDevilDailyPg,
   playerP7SealDevilDailySqlite,
   playerP7TowerProgressPg,
@@ -117,11 +121,13 @@ afterAll(async () => {
 }, 30_000);
 
 describe('Phase 7 WT-3 双端 DB Schema 与鉴权边界', () => {
-  it('SQLite 与 PostgreSQL 三张表列定义与表名逐列对齐', () => {
+  it('SQLite 与 PostgreSQL 五张表列定义与表名逐列对齐', () => {
     const pairs = [
       [playerP7TowerProgressSqlite, playerP7TowerProgressPg],
       [playerP7SealDevilDailySqlite, playerP7SealDevilDailyPg],
       [playerP7TrialProgressSqlite, playerP7TrialProgressPg],
+      [p7SealDevilGroupSqlite, p7SealDevilGroupPg],
+      [p7SealDevilMemberSqlite, p7SealDevilMemberPg],
     ] as const;
 
     for (const [sq, pg] of pairs) {
@@ -131,8 +137,8 @@ describe('Phase 7 WT-3 双端 DB Schema 与鉴权边界', () => {
       expect(sqCfg.columns.map((c) => c.name)).toEqual(pgCfg.columns.map((c) => c.name));
     }
 
-    expect(P7_PVE_TOWERS_SQLITE_DDL).toHaveLength(5);
-    expect(P7_PVE_TOWERS_PG_DDL).toHaveLength(5);
+    expect(P7_PVE_TOWERS_SQLITE_DDL).toHaveLength(12);
+    expect(P7_PVE_TOWERS_PG_DDL).toHaveLength(12);
   });
 
   it('未携带 JWT 访问全部 P7 接口均返回 401', async () => {
@@ -145,6 +151,17 @@ describe('Phase 7 WT-3 双端 DB Schema 与鉴权边界', () => {
       ['POST', '/api/v1/p7/pve-towers/seal-devil/inspire'],
       ['POST', '/api/v1/p7/pve-towers/seal-devil/challenge'],
       ['POST', '/api/v1/p7/pve-towers/seal-devil/claim'],
+      ['GET', '/api/v1/p7/pve-towers/seal-devil/groups'],
+      ['POST', '/api/v1/p7/pve-towers/seal-devil/groups'],
+      ['GET', '/api/v1/p7/pve-towers/seal-devil/groups/g1'],
+      ['POST', '/api/v1/p7/pve-towers/seal-devil/groups/join'],
+      ['POST', '/api/v1/p7/pve-towers/seal-devil/groups/g1/leave'],
+      ['POST', '/api/v1/p7/pve-towers/seal-devil/groups/g1/ready'],
+      ['POST', '/api/v1/p7/pve-towers/seal-devil/groups/g1/invite'],
+      ['POST', '/api/v1/p7/pve-towers/seal-devil/groups/g1/set-gen'],
+      ['POST', '/api/v1/p7/pve-towers/seal-devil/groups/g1/fight'],
+      ['POST', '/api/v1/p7/pve-towers/seal-devil/groups/g1/settle'],
+      ['POST', '/api/v1/p7/pve-towers/seal-devil/groups/g1/claim'],
       ['POST', '/api/v1/p7/pve-towers/trials/challenge'],
     ];
     for (const [method, url] of endpoints) {
