@@ -35,6 +35,7 @@ describe('Phase 9.5 WP15 多元社交 UI（SSR 与 Android WebView 静态红线�
         expect(html, `${tab} 不应泄露内部术语 OptionUI`).not.toContain('OptionUI');
         expect(html, `${tab} 不应泄露内部术语 IconUI`).not.toContain('IconUI');
         expect(html, `${tab} 不应泄露字段名 simple_duel_permission`).not.toContain('simple_duel_permission');
+        expect(html, `${tab} 不应泄露内部表名 icon_templates`).not.toContain('icon_templates');
       }
     }
   });

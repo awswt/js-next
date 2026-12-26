@@ -50,7 +50,10 @@ export interface MallFeaturedViewProps {
   overview: MallOverviewResponse;
   busyKey: string | null;
   onBuy: (good: MallGoodView, quantity: number) => void;
-  onJumpTab: (tab: 'limited' | 'privilege' | 'vault' | 'exchange') => void;
+  onJumpTab: (
+    tab: 'limited' | 'privilege' | 'vault' | 'exchange',
+    options?: { exchangeSubTab?: 'mystery' | 'exchange' | 'workshop' },
+  ) => void;
   onOpenFestivalTab?: (
     tab: 'first-recharge' | 'funds' | 'gift-bags' | 'groupon' | 'consume' | 'sp-general' | 'lottery' | 'festival',
   ) => void;
@@ -216,7 +219,7 @@ export function MallFeaturedView({
             <button
               type="button"
               data-testid="mall-shortcut-cdk"
-              onClick={() => onJumpTab('exchange')}
+              onClick={() => onJumpTab('exchange', { exchangeSubTab: 'workshop' })}
               className={`${SCROLL_SEAL_BTN} min-h-[34px] px-2.5 text-[12px] lg:min-h-[38px] ${FOCUS_RING}`}
             >
               礼令/招财

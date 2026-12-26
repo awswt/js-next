@@ -158,6 +158,8 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
   const [exchangeSubTab, setExchangeSubTab] = useState<'mystery' | 'exchange' | 'workshop'>('mystery');
   const [wealthState, setWealthState] = useState<Wp7WealthExchangeState | null>(null);
   const [godState, setGodState] = useState<Wp7GodCollectStateResponse | null>(null);
+  const [wealthLoadFailed, setWealthLoadFailed] = useState(false);
+  const [godLoadFailed, setGodLoadFailed] = useState(false);
   const [cdkCode, setCdkCode] = useState('');
   const [cdkMessage, setCdkMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [overview, setOverview] = useState<MallOverviewResponse | null>(null);
@@ -257,6 +259,8 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
               wp7ShopApi.godState().catch(() => null),
             ]);
             setCatalogs((prev) => ({ ...prev, mystery, exchange }));
+            setWealthLoadFailed(wealth === null);
+            setGodLoadFailed(god === null);
             if (wealth) setWealthState(wealth);
             if (god) setGodState(god);
             break;
@@ -479,9 +483,22 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
         title: res.crit ? '招财暴击！' : '招财成功',
         message: `消耗元宝 ${res.goldCost} · 获得铜钱 ${formatNumber(res.copperGained)}（第 ${res.attempt}/${res.dailyLimit} 次）`,
       });
+      setWealthState((prev) =>
+        prev
+          ? {
+              ...prev,
+              used: res.attempt,
+              dailyLimit: res.dailyLimit,
+              remaining: Math.max(0, res.dailyLimit - res.attempt),
+            }
+          : prev,
+      );
       refreshPlayer();
       const next = await wp7ShopApi.wealthState().catch(() => null);
-      if (next) setWealthState(next);
+      if (next) {
+        setWealthState(next);
+        setWealthLoadFailed(false);
+      }
     });
   };
 
@@ -493,9 +510,22 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
         title: '天神赐宝',
         message: `获得铭石 ×${formatNumber(res.stone)} · 今日 ${res.timesUsed}/${res.dailyLimit} 次`,
       });
+      setGodState((prev) =>
+        prev
+          ? {
+              ...prev,
+              timesUsed: res.timesUsed,
+              dailyLimit: res.dailyLimit,
+              remaining: Math.max(0, res.dailyLimit - res.timesUsed),
+            }
+          : prev,
+      );
       refreshPlayer();
       const next = await wp7ShopApi.godState().catch(() => null);
-      if (next) setGodState(next);
+      if (next) {
+        setGodState(next);
+        setGodLoadFailed(false);
+      }
     });
   };
 
@@ -517,7 +547,7 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
       setCdkCode('');
       setCdkMessage({
         tone: 'success',
-        text: `兑换成功：获得 ${res.rewards.map((item) => `${item.type} ×${item.amount}`).join('、') || '礼匣奖励'}`,
+        text: `兑换成功：获得 ${res.rewards.map((item) => `${item.label} ×${formatNumber(item.amount)}`).join('、') || '礼匣奖励'}`,
       });
       pushToast({ tone: 'reward', title: '礼令兑换成功', message: '奖励已发放到账' });
       refreshPlayer();
@@ -673,7 +703,7 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
       <section
         aria-label="万宝天阁"
         data-testid="wanbao-mall-panel"
-        className="hud-safe relative flex h-full max-h-[min(720px,100%,56.25vw)] w-full max-w-[1280px] flex-col overflow-hidden border-[rgba(242,213,143,0.3)] bg-[linear-gradient(155deg,#18243a_0%,#11192b_58%,#1e2433_100%)] text-[#f8f5ec] shadow-[0_24px_64px_rgba(0,0,0,0.62)] sm:rounded-[14px] sm:border"
+        className="hud-safe relative flex h-full w-full max-w-[1280px] flex-col overflow-hidden border-[rgba(242,213,143,0.3)] bg-[linear-gradient(155deg,#18243a_0%,#11192b_58%,#1e2433_100%)] text-[#f8f5ec] shadow-[0_24px_64px_rgba(0,0,0,0.62)] sm:max-h-[min(720px,100%,56.25vw)] sm:rounded-[14px] sm:border"
       >
       {/* 顶部薄资源条 */}
       <header className="flex min-h-[44px] shrink-0 items-center justify-between gap-2 border-b border-[rgba(242,213,143,0.26)] bg-[rgba(14,22,38,0.88)] px-3 py-1">
@@ -808,7 +838,10 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
                 overview={overview}
                 busyKey={busyKey}
                 onBuy={handleBuyGood}
-                onJumpTab={(nextTab) => setTab(nextTab)}
+                onJumpTab={(nextTab, opts) => {
+                  if (opts?.exchangeSubTab) setExchangeSubTab(opts.exchangeSubTab);
+                  setTab(nextTab);
+                }}
                 onOpenFestivalTab={(nextFestivalTab) =>
                   openModal({ type: 'p97-liveops', initialTab: nextFestivalTab })
                 }
@@ -1203,6 +1236,10 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
                           <p className="mt-2 tabular-nums text-[12px] font-medium text-[#7c5312]">
                             今日已用 {wealthState.used}/{wealthState.dailyLimit} 次 · {wealthState.goldCost} 元宝 → {formatNumber(wealthState.baseCopper)} 铜钱（暴击 {wealthState.critChancePct}%）
                           </p>
+                        ) : wealthLoadFailed ? (
+                          <p role="alert" className="mt-2 text-[12px] text-[#9b3024]">
+                            招财状态同步失败，请稍后重新打开或刷新页签。
+                          </p>
                         ) : null}
                       </div>
                       <button
@@ -1210,16 +1247,22 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
                         data-testid="mall-wealth-btn"
                         disabled={
                           busyKey !== null ||
-                          (wealthState ? wealthState.remaining <= 0 : false)
+                          wealthLoadFailed ||
+                          !wealthState ||
+                          wealthState.remaining <= 0
                         }
                         onClick={handleWealthExchange}
                         className={`${SCROLL_SEAL_BTN} w-full ${FOCUS_RING}`}
                       >
                         {busyKey === 'workshop:wealth'
                           ? '招财中…'
-                          : wealthState && wealthState.remaining <= 0
-                            ? '今日次数已满'
-                            : '招财进宝'}
+                          : wealthLoadFailed
+                            ? '暂不可用'
+                            : !wealthState
+                              ? '状态载入中…'
+                              : wealthState.remaining <= 0
+                                ? '今日次数已满'
+                                : '招财进宝'}
                       </button>
                     </article>
 
@@ -1237,6 +1280,10 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
                               ? `今日已领 ${godState.timesUsed}/${godState.dailyLimit} 次 · 基础铭石 ×${formatNumber(godState.baseStone)}`
                               : `主公达到 Lv.${godState.unlockLevel} 后开放`}
                           </p>
+                        ) : godLoadFailed ? (
+                          <p role="alert" className="mt-2 text-[12px] text-[#9b3024]">
+                            赐宝状态同步失败，请稍后重新打开或刷新页签。
+                          </p>
                         ) : null}
                       </div>
                       <button
@@ -1244,18 +1291,26 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
                         data-testid="mall-god-collect-btn"
                         disabled={
                           busyKey !== null ||
-                          (godState ? !godState.unlocked || godState.remaining <= 0 || godState.baseStone <= 0 : false)
+                          godLoadFailed ||
+                          !godState ||
+                          !godState.unlocked ||
+                          godState.remaining <= 0 ||
+                          godState.baseStone <= 0
                         }
                         onClick={handleGodCollect}
                         className={`${SCROLL_SEAL_BTN} w-full ${FOCUS_RING}`}
                       >
                         {busyKey === 'workshop:god'
                           ? '祈福中…'
-                          : godState && !godState.unlocked
-                            ? `Lv.${godState.unlockLevel} 开放`
-                            : godState && godState.remaining <= 0
-                              ? '今日次数已满'
-                              : '天神赐宝'}
+                          : godLoadFailed
+                            ? '暂不可用'
+                            : !godState
+                              ? '状态载入中…'
+                              : !godState.unlocked
+                                ? `Lv.${godState.unlockLevel} 开放`
+                                : godState.remaining <= 0
+                                  ? '今日次数已满'
+                                  : '天神赐宝'}
                       </button>
                     </article>
                   </div>

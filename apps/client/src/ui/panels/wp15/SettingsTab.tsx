@@ -171,7 +171,7 @@ export function SettingsTab() {
             <div>
               <h3 className="font-display text-[17px] font-semibold text-gold-100">头像切换</h3>
               <p className="mt-0.5 text-[12px] text-mist-300">
-                模板来自 `icon_templates`；服务端执行模板存在与拥有校验。
+                选择已解锁的武将与主公头像，切换后即时生效。
               </p>
             </div>
           </div>

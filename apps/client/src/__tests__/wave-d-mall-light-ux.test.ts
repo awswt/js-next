@@ -84,12 +84,32 @@ describe('轨道 4（Wave D）：新商城补齐与外围体验统一', () => {
     expect(GuestAuthRequestSchema.safeParse({ extraField: 1 }).success).toBe(false);
   });
 
-  it('WanbaoMallPanel 使用横屏手游比例框、紧凑侧栏并严格互斥渲染行商/招财礼令/兑换', () => {
+  it('WanbaoMallPanel 使用横屏响应式比例框、直达礼令招财子页签、中文 CDK 文案并含失败态容错', () => {
     const src = fs.readFileSync(path.join(CLIENT_SRC, 'ui/panels/mall-v2/WanbaoMallPanel.tsx'), 'utf8');
-    expect(src).toContain('max-h-[min(720px,100%,56.25vw)]');
+    const featuredSrc = fs.readFileSync(path.join(CLIENT_SRC, 'ui/panels/mall-v2/MallFeaturedView.tsx'), 'utf8');
+    const authSrc = fs.readFileSync(path.join(CLIENT_SRC, 'ui/panels/AuthModal.tsx'), 'utf8');
+    expect(src).toContain('sm:max-h-[min(720px,100%,56.25vw)]');
     expect(src).toContain('max-w-[1280px]');
     expect(src).toMatch(/exchangeSubTab === 'mystery'\s*\?\s*'神秘行商'\s*:\s*exchangeSubTab === 'workshop'/);
     expect(src).toContain(") : exchangeSubTab === 'workshop' ? (");
     expect(src).not.toContain('flex min-h-0 flex-1 flex-col justify-between gap-0.5');
+    expect(featuredSrc).toContain("onJumpTab('exchange', { exchangeSubTab: 'workshop' })");
+    expect(src).toContain('if (opts?.exchangeSubTab) setExchangeSubTab(opts.exchangeSubTab)');
+    expect(src).toContain('`${item.label} ×${formatNumber(item.amount)}`');
+    expect(src).not.toContain('`${item.type} ×${item.amount}`');
+    expect(src).toContain('wealthLoadFailed');
+    expect(src).toContain('godLoadFailed');
+    expect(authSrc).toContain('const [guestName, setGuestName] = useState');
+    expect(authSrc).toContain("tab === 'login' ?");
+  });
+
+  it('Ch.60：神将榜主面板内嵌月度宝箱页签，消除跨窗跳第二套神将榜割裂', () => {
+    const arenaSrc = fs.readFileSync(path.join(CLIENT_SRC, 'ui/panels/ArenaPanel.tsx'), 'utf8');
+    const wp13ArenaSrc = fs.readFileSync(path.join(CLIENT_SRC, 'ui/panels/wp13/Wp13ArenaSection.tsx'), 'utf8');
+    expect(arenaSrc).toContain("{ key: 'chests', label: '月度宝箱' }");
+    expect(arenaSrc).toContain('<Wp13ArenaSection embedded />');
+    expect(arenaSrc).not.toContain('Wp13EntryAction');
+    expect(wp13ArenaSrc).toContain('wp13-arena-goto-main');
+    expect(wp13ArenaSrc).toContain("openModal({ type: 'arena' })");
   });
 });
