@@ -6,6 +6,7 @@ import type {
   EventWindowView,
   ItemCategory,
   MallCurrencyType,
+  MallGoodPriceCurrency,
   MallGoodsCategory,
   MallGoodsConfigList,
   MallLimitCycle,
@@ -317,6 +318,7 @@ export type {
   AnnouncementView,
   EventWindowView,
   MallCurrencyType,
+  MallGoodPriceCurrency,
   MallGoodsCategory,
   MallLimitCycle,
   OpsConfigKey,
@@ -354,6 +356,11 @@ export const MALL_CURRENCY_LABELS: Record<MallCurrencyType, string> = {
   friendship: '友情点',
 };
 
+export const MALL_GOOD_PRICE_CURRENCY_LABELS: Record<MallGoodPriceCurrency, string> = {
+  ...MALL_CURRENCY_LABELS,
+  rmb: '人民币（¥，单位：分）',
+};
+
 export const MALL_LIMIT_LABELS: Record<MallLimitCycle, string> = {
   daily: '每日',
   weekly: '每周',
@@ -387,4 +394,5 @@ export const PRODUCT_KIND_LABELS: Record<PaymentProductKind, string> = {
   groupon: '团购',
   recharge_activity: '累充活动',
   christmas_recharge: '节日充值',
+  mall_good: '商城礼包',
 };

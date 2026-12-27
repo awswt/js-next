@@ -1,6 +1,6 @@
 import type {
   CdkRewardItem,
-  MallCurrencyType,
+  MallGoodPriceCurrency,
   MallGoodsCategory,
   P97LimitedShopItemView,
   Reward,
@@ -46,12 +46,19 @@ export const PRIVILEGE_CARD_IMAGES = {
   lifetime: `${MALL_ASSET_BASE}/card_lifetime_dragon.webp`,
 } as const;
 
-export const CURRENCY_LABEL: Readonly<Record<MallCurrencyType, string>> = {
+export const CURRENCY_LABEL: Readonly<Record<MallGoodPriceCurrency, string>> = {
   gold: '元宝',
   copper: '铜钱',
   spirit: '灵气',
   friendship: '友情点',
+  rmb: '人民币',
 };
+
+/** 礼包定价文案：人民币直购价以「分」入库，展示统一为 ¥x.xx。 */
+export function formatMallPrice(currency: MallGoodPriceCurrency, price: number): string {
+  if (currency === 'rmb') return `¥${(price / 100).toFixed(2)}`;
+  return `${formatNumber(price)} ${CURRENCY_LABEL[currency]}`;
+}
 
 export const REWARD_TYPE_LABEL: Readonly<Record<string, string>> = {
   COPPER: '铜钱',

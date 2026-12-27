@@ -31,7 +31,7 @@ import { MallGoodsTab } from './MallGoodsTab';
 import { MallPrivilegeTab } from './MallPrivilegeTab';
 import { MallRechargeTab } from './MallRechargeTab';
 import { MallVipLedgerTab } from './MallVipLedgerTab';
-import { MALL_SURFACE } from './mall-shared';
+import { MALL_SURFACE, formatMallPrice } from './mall-shared';
 
 export type PlayerMallTab =
   | 'goods'
@@ -121,6 +121,33 @@ export function PlayerMallPanel({ initialTab = 'goods', onClose }: PlayerMallPan
 
   const handleBuyGood = async (good: MallGoodView, quantity: number) => {
     if (busyKey !== null) return;
+    if (good.priceCurrency === 'rmb') {
+      if (!overview?.paymentChannelsEnabled) return;
+      setBusyKey(`buy:${good.id}`);
+      try {
+        const order = await p10PlayerMallApi.createPaymentOrder({
+          productKind: 'mall_good',
+          productRefId: good.id,
+          amountCents: good.price,
+          currency: 'CNY',
+          idempotencyKey: makeMallRequestId('pay'),
+        });
+        pushToast({
+          tone: 'info',
+          title: '直购订单已创建',
+          message: `订单 ${order.orderId.slice(0, 12)}（${formatMallPrice('rmb', good.price)}）待支付完成`,
+        });
+      } catch (err) {
+        pushToast({
+          tone: 'error',
+          title: '下单失败',
+          message: err instanceof Error ? err.message : '请稍后重试',
+        });
+      } finally {
+        setBusyKey(null);
+      }
+      return;
+    }
     setBusyKey(`buy:${good.id}`);
     try {
       await p10PlayerMallApi.buy({

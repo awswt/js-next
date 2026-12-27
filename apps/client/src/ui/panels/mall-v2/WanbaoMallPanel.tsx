@@ -59,6 +59,7 @@ import {
   cleanOfferDisplayName,
   formatCostOption,
   formatCountdownClock,
+  formatMallPrice,
   formatRewardsSummary,
   formatTimeCompact,
   grantToDisplayItem,
@@ -324,6 +325,24 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
   );
 
   const handleBuyGood = (good: MallGoodView, quantity: number) => {
+    if (good.priceCurrency === 'rmb') {
+      if (!overview?.paymentChannelsEnabled) return;
+      void runAction(`buy:${good.id}`, async () => {
+        const order = await p10PlayerMallApi.createPaymentOrder({
+          productKind: 'mall_good',
+          productRefId: good.id,
+          amountCents: good.price,
+          currency: 'CNY',
+          idempotencyKey: makeMallRequestId('pay'),
+        });
+        pushToast({
+          tone: 'info',
+          title: '订单已生成',
+          message: `单号 ${order.orderId.slice(0, 12)}（${formatMallPrice('rmb', good.price)}）待支付完成`,
+        });
+      });
+      return;
+    }
     void runAction(`buy:${good.id}`, async () => {
       await p10PlayerMallApi.buy({
         goodId: good.id,

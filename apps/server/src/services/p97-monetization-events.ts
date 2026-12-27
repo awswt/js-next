@@ -60,6 +60,12 @@ import {
 } from '../db/p97-payment-events.schema.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
 import { appError } from '../lib/errors.js';
+import { getMallGoodsConfig, getOpsFeatureFlags } from './ops-runtime-config.js';
+import {
+  isGoodInWindow,
+  readMallGoodQuotaInTx,
+  settleMallGoodPurchaseInTx,
+} from './p10-player-mall.js';
 import { recordPlayerConsumeInTx } from './p97-consume-ledger.js';
 import {
   assertPaymentChannelEnabled,
@@ -1817,6 +1823,21 @@ async function resolveP97PaymentSku(
       label: `充值档位 ${input.productRefId}`,
     };
   }
+  if (input.productKind === 'mall_good') {
+    const mallGoodsCfg = await getMallGoodsConfig(ctx.db.db);
+    const good = mallGoodsCfg.goods.find((row) => row.id === input.productRefId);
+    if (!good) throw appError('EVENT_NOT_FOUND', '商城礼包不存在');
+    if (good.priceCurrency !== 'rmb') {
+      throw appError('VALIDATION_ERROR', '该礼包为游戏内货币售卖，不支持人民币直购下单');
+    }
+    return {
+      productKind: input.productKind,
+      productRefId: good.id,
+      amountCents: good.price,
+      currency: 'CNY',
+      label: `商城礼包 ${good.name}`,
+    };
+  }
   throw appError('VALIDATION_ERROR', '该商品类型不支持法币支付下单');
 }
 
@@ -1851,6 +1872,10 @@ export async function createP97PaymentOrder(
   const now = ctx.now();
   const sku = await resolveP97PaymentSku(ctx, input);
   const nowWindows = await effectiveWindows(ctx, now);
+  const mallGoodsCfg =
+    sku.productKind === 'mall_good' ? await getMallGoodsConfig(ctx.db.db) : null;
+  const opsFlags =
+    sku.productKind === 'mall_good' ? await getOpsFeatureFlags(ctx.db.db) : null;
 
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
@@ -1938,6 +1963,33 @@ export async function createP97PaymentOrder(
       if (pendingOrder) return paymentOrderFromRow(pendingOrder);
     }
 
+    if (sku.productKind === 'mall_good') {
+      const good = mallGoodsCfg?.goods.find((row) => row.id === sku.productRefId);
+      if (!good) throw appError('EVENT_NOT_FOUND', '商城礼包不存在');
+      const pendingOrder = await repo.findPendingOrderByProduct(
+        playerId,
+        sku.productKind,
+        sku.productRefId,
+      );
+      if (pendingOrder) return paymentOrderFromRow(pendingOrder);
+      if (opsFlags?.playerMallEnabled !== true) {
+        throw appError('FORBIDDEN', '玩家商城暂未开放');
+      }
+      if (!isGoodInWindow(good, now)) {
+        throw appError('SHOP_ITEM_UNAVAILABLE', '礼包不存在或已下架');
+      }
+      if (player.level < good.minLevel) {
+        throw appError('PREREQUISITE_NOT_MET', `需要主公达到 Lv.${good.minLevel}`);
+      }
+      const quota = await readMallGoodQuotaInTx(tx, playerId, good, now);
+      if (quota.remainingCount !== null && quota.remainingCount <= 0) {
+        throw appError(
+          'SHOP_LIMIT_REACHED',
+          `该礼包本周期限购 ${good.limitCount} 次（已购 ${quota.purchasedCount}）`,
+        );
+      }
+    }
+
     const inserted = await repo.insertOrderIfAbsent({
       orderId: `po_${randomUUID()}`,
       playerId,
@@ -1968,6 +2020,7 @@ export async function fulfillP97PaymentOrder(
   await ensureP97PaymentSchema(ctx.db);
   await ensureP97MonetizationSchema(ctx.db);
   const config = await loadP97MonetizationConfig(ctx.tables.dir);
+  const mallGoodsCfg = await getMallGoodsConfig(ctx.db.db);
   const now = ctx.now();
   const result = await fulfillPaymentOrderIntentWithEffects(
     ctx,
@@ -2035,6 +2088,38 @@ export async function fulfillP97PaymentOrder(
           message: `原版礼包 #${bagId} 支付回调履约成功`,
         });
         return { giftBagClaimed: true };
+      }
+      if (order.productKind === 'mall_good') {
+        const good = mallGoodsCfg.goods.find((row) => row.id === order.productRefId);
+        if (!good) throw appError('EVENT_NOT_FOUND', '商城礼包不存在');
+        if (good.priceCurrency !== 'rmb') {
+          throw appError('VALIDATION_ERROR', '该礼包为游戏内货币售卖，不支持人民币直购下单');
+        }
+        const repos = createRepositories(tx);
+        const player = await repos.players.findByIdForUpdate(order.playerId);
+        if (!player) throw appError('NOT_FOUND', '玩家不存在');
+        const quota = await readMallGoodQuotaInTx(tx, order.playerId, good, fulfilledAt);
+        if (quota.remainingCount !== null && quota.remainingCount <= 0) {
+          throw appError(
+            'SHOP_LIMIT_REACHED',
+            `该礼包本周期限购 ${good.limitCount} 次（已购 ${quota.purchasedCount}）`,
+          );
+        }
+        await settleMallGoodPurchaseInTx({
+          ctx,
+          tx,
+          repos,
+          playerId: order.playerId,
+          good,
+          quantity: 1,
+          requestId: `pay:${order.orderId}`,
+          priceCurrency: 'rmb',
+          totalCost: order.amountCents,
+          periodKey: quota.periodKey,
+          purchasedCountBefore: quota.purchasedCount,
+          now: fulfilledAt,
+        });
+        return { mallGoodPurchased: true };
       }
       if (
         order.productKind === 'direct_recharge' ||

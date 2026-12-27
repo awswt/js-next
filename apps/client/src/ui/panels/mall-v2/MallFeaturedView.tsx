@@ -20,6 +20,7 @@ import {
   PACK_IMAGE_BY_CATEGORY,
   SCROLL_GHOST_BTN,
   SCROLL_SEAL_BTN,
+  formatMallPrice,
   goodCategoryToQuality,
   normalizeMallLabel,
   rewardToDisplayItem,
@@ -92,7 +93,8 @@ export function MallFeaturedView({
     [category, overview.goods],
   );
 
-  const readWallet = (currency: MallGoodView['priceCurrency']) => overview.wallet[currency] ?? 0;
+  const readWallet = (currency: MallGoodView['priceCurrency']) =>
+    currency === 'rmb' ? 0 : (overview.wallet[currency] ?? 0);
 
   const openConfirm = (good: MallGoodView) => {
     setSelectedGood(good);
@@ -111,6 +113,7 @@ export function MallFeaturedView({
 
   const maxBuyQty = useMemo(() => {
     if (!selectedGood) return 1;
+    if (selectedGood.priceCurrency === 'rmb') return 1;
     const balance = readWallet(selectedGood.priceCurrency);
     const affordableQty = Math.floor(balance / Math.max(1, selectedGood.price));
     const quotaCap = selectedGood.remainingCount === null ? 99 : selectedGood.remainingCount;
@@ -118,11 +121,12 @@ export function MallFeaturedView({
   }, [selectedGood, overview.wallet]);
 
   const totalPrice = selectedGood ? selectedGood.price * quantity : 0;
+  const selectedIsRmb = selectedGood?.priceCurrency === 'rmb';
   const selectedBalance = selectedGood ? readWallet(selectedGood.priceCurrency) : 0;
   const canConfirm = Boolean(
     selectedGood &&
       selectedGood.canBuy &&
-      selectedBalance >= totalPrice &&
+      (selectedIsRmb || selectedBalance >= totalPrice) &&
       busyKey === null,
   );
 
@@ -262,11 +266,13 @@ export function MallFeaturedView({
         ) : (
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
             {visibleGoods.map((good) => {
+              const isRmb = good.priceCurrency === 'rmb';
               const balance = readWallet(good.priceCurrency);
-              const affordable = balance >= good.price;
+              const affordable = isRmb ? true : balance >= good.price;
               const isBusy = busyKey === `buy:${good.id}`;
               const disabled = busyKey !== null || !good.canBuy || !affordable;
               const currencyText = CURRENCY_LABEL[good.priceCurrency];
+              const priceText = formatMallPrice(good.priceCurrency, good.price);
               const quotaLabel =
                 good.remainingCount !== null
                   ? `${LIMIT_CYCLE_LABEL[good.limitCycle]} ${good.purchasedCount}/${good.limitCount}`
@@ -284,7 +290,9 @@ export function MallFeaturedView({
                     : (good.unavailableReason ?? '暂不可购')
                   : !affordable
                     ? `${currencyText}不足`
-                    : `${formatNumber(good.price)} ${currencyText}`;
+                    : isRmb
+                      ? `${priceText} 直购`
+                      : `${formatNumber(good.price)} ${currencyText}`;
 
               return (
                 <TreasureCard
@@ -296,10 +304,10 @@ export function MallFeaturedView({
                   fallbackIcon={pickGoodFallbackIcon(good.category)}
                   quality={goodCategoryToQuality(good.category)}
                   quotaLabel={quotaLabel}
-                  priceLabel={`${formatNumber(good.price)} ${currencyText}`}
+                  priceLabel={priceText}
                   actionLabel={actionLabel}
                   currencyIcon={
-                    good.canBuy && affordable && !isBusy ? (
+                    good.canBuy && affordable && !isBusy && !isRmb ? (
                       good.priceCurrency === 'copper' ? (
                         <Coins size={14} aria-hidden="true" />
                       ) : (
@@ -311,7 +319,7 @@ export function MallFeaturedView({
                   onAction={() => openConfirm(good)}
                   {...(sealText ? { sealText } : {})}
                   {...(good.originalPrice && good.originalPrice > good.price
-                    ? { originalPriceLabel: `${formatNumber(good.originalPrice)} ${currencyText}` }
+                    ? { originalPriceLabel: formatMallPrice(good.priceCurrency, good.originalPrice) }
                     : {})}
                 />
               );
@@ -397,42 +405,57 @@ export function MallFeaturedView({
                     <div className="mb-1 flex items-center justify-between text-[12px] font-medium text-[#5d6475]">
                       <span>请购数量</span>
                       <span className="tabular-nums">
-                        单价 {formatNumber(selectedGood.price)} {CURRENCY_LABEL[selectedGood.priceCurrency]}
+                        单价 {formatMallPrice(selectedGood.priceCurrency, selectedGood.price)}
                       </span>
                     </div>
-                    <QuantityStepper
-                      value={quantity}
-                      min={1}
-                      max={maxBuyQty}
-                      tone="scroll"
-                      disabled={maxBuyQty <= 1}
-                      ariaLabel="礼匣请购数量"
-                      testId="mall-confirm-quantity"
-                      onChange={setQuantity}
-                    />
+                    {selectedIsRmb ? (
+                      <div className="flex min-h-[44px] items-center rounded-[8px] border border-[rgba(168,134,72,0.24)] bg-[#f3ead6] px-2.5 text-[12px] text-[#5d6475]">
+                        每笔支付订单固定 1 份，支付完成后自动到账
+                      </div>
+                    ) : (
+                      <QuantityStepper
+                        value={quantity}
+                        min={1}
+                        max={maxBuyQty}
+                        tone="scroll"
+                        disabled={maxBuyQty <= 1}
+                        ariaLabel="礼匣请购数量"
+                        testId="mall-confirm-quantity"
+                        onChange={setQuantity}
+                      />
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between border-t border-[rgba(168,134,72,0.24)] pt-2">
                     <div className="min-w-0">
                       <div className="text-[11px] text-[#5d6475]">应付总额</div>
                       <div className="inline-flex items-center gap-1 tabular-nums text-[16px] font-bold text-[#9a6c1c]">
-                        {selectedGood.priceCurrency === 'copper' ? (
+                        {selectedIsRmb ? null : selectedGood.priceCurrency === 'copper' ? (
                           <Coins size={15} aria-hidden="true" />
                         ) : (
                           <YuanbaoIcon size={16} />
                         )}
-                        {formatNumber(totalPrice)} {CURRENCY_LABEL[selectedGood.priceCurrency]}
+                        {formatMallPrice(selectedGood.priceCurrency, totalPrice)}
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="text-[11px] text-[#5d6475]">当前拥有</div>
-                      <div
-                        className={`tabular-nums text-[13px] font-semibold ${
-                          selectedBalance >= totalPrice ? 'text-[#1d7a6e]' : 'text-[#c74636]'
-                        }`}
-                      >
-                        {formatNumber(selectedBalance)}
-                      </div>
+                      {selectedIsRmb ? (
+                        <>
+                          <div className="text-[11px] text-[#5d6475]">支付方式</div>
+                          <div className="text-[13px] font-semibold text-[#1d7a6e]">人民币直购</div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-[11px] text-[#5d6475]">当前拥有</div>
+                          <div
+                            className={`tabular-nums text-[13px] font-semibold ${
+                              selectedBalance >= totalPrice ? 'text-[#1d7a6e]' : 'text-[#c74636]'
+                            }`}
+                          >
+                            {formatNumber(selectedBalance)}
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -456,7 +479,7 @@ export function MallFeaturedView({
                       }}
                       className={`${SCROLL_SEAL_BTN} flex-1 px-3 ${FOCUS_RING}`}
                     >
-                      {busyKey !== null ? '处理中…' : '确认请购'}
+                      {busyKey !== null ? '处理中…' : selectedIsRmb ? '生成支付订单' : '确认请购'}
                     </button>
                   </div>
                 </div>
