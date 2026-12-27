@@ -74,5 +74,16 @@ describe('reward-display (99 种原版道具中文名 + 升级版 p7/items 零 4
     });
     expect(item.label).toBe('强化石');
     expect(item.imageSrc).toContain('/assets/p7/items/enchant_stone.webp');
+    // 基础货币与珍宝拼图 6 幅法宝（item90072..item90123）独立图标解析校验
+    for (const key of ['money', 'copper', 'mana', 'practice', 'spirit', 'gold', 'experience', 'pve_ticket']) {
+      const url = getTreasureIconUrl(key);
+      expect(url, key).toBeTruthy();
+      expect(fs.existsSync(path.join(PUBLIC_ITEMS_DIR, path.basename(url!))), key).toBe(true);
+    }
+    for (const stem of ['item90072', 'item90091', 'item90094', 'item90110', 'item90113', 'item90123']) {
+      const url = getTreasureIconUrl(stem);
+      expect(url, stem).toContain(`/assets/p7/items/${stem}.webp`);
+      expect(fs.existsSync(path.join(PUBLIC_ITEMS_DIR, `${stem}.webp`)), stem).toBe(true);
+    }
   });
 });
