@@ -89,3 +89,74 @@
 - 测试：新增 `apps/server/src/__tests__/wave-r5-main-hero-star-tech.test.ts`（4 项：760 行配表/公式与 `isall` 共鸣、星灵等级解锁/预览 0.75 边界、49 次参悟全流程与非法/满级分支、天赋等级/神魂门槛与四形态独立结算）；改写 `apps/server/src/__tests__/main-hero-forms.test.ts`（初始修为余额 200、星灵科技逐级扣费解锁 1002 与战技 2190、修为不足与重复升级、天赋升级不改变 `starTechLevel`）与 `apps/server/src/__tests__/sprint5-talents-vip.test.ts`（`army_stars` 成本 2000/星、固定值加成与余额不足）。
 - 验证（全绿）：`@js/shared`、`@js/server`、`@js/client` typecheck 通过；`@js/shared build`、`@js/server build`、`@js/client build` 通过（客户端仅有既有 chunk 体积警告）；server vitest `--maxWorkers=2`：`wave-r5-main-hero-star-tech` 4/4、`main-hero-forms` 9/9、`sprint5-talents-vip` 2/2、`campaign-parity` 3/3、`wp15-social` 10/10、`wave-r3-closure` 3/3；client：`p9-sprint4-main-hero.test.tsx` 2/2；`@js/shared` 全量 suite 33 文件通过 / 1 跳过（306 passed / 7 skipped）。
 - 未执行：完整串行全量门禁、浏览器 / MuMu 12 实机验收（留待阶段收尾）。
+
+## 7. 追加交付：主城 / 战场 DrawCall ≤ 80（`fc8d94d`、`f7df72e`，报告阶段 5「性能与发布门禁」）
+
+### 统计口径
+
+- 以 three `renderer.info.render.calls` 语义为准：主渲染 pass + 主光阴影 pass 的场景绘制次数；`EffectComposer` 的全屏后处理 pass（Bloom / ToneMapping / Vignette）不计入基线。战斗 `Canvas` 未开启 `shadows`，无阴影 pass。
+- 透明 + `DoubleSide` 的材质在未设置 `forceSinglePass` 时会提交 2 次 DrawCall；本轮对所有相关材质统一加 `forceSinglePass: true` 或归一化 `side`。
+- 仅静态预算测试（Node 里跑真实 GLB 合批并用同口径计数），Release 包无 WebView DevTools socket，无法在真机读 `renderer.info`。
+
+### 主城（`fc8d94d`，57 文件）
+
+- 新脚本 `scripts/art/normalize-capital-glb-alpha.py`：读 `baseColorTexture` alpha 通道，把 R4-Art 导出的 `capital/landmarks`、`capital/wp12` 材质 `alphaMode` 归一化（无 alpha / 全 255 → `OPAQUE`；硬边 → `MASK` + `alphaCutoff 0.5`；大面积为半透明 → 保持 `BLEND`），仅改 JSON chunk，不动 BIN。
+- `CapitalLandmarksLayer.tsx` / `CapitalOriginalFxLayer.tsx` / `BuildingNode.tsx` / `CityEventNode.tsx` / `FloatingIsland.tsx` / `capital-batch.ts`：静态网格按材质合批、InstancedMesh 化、隐藏热区 0 DrawCall。
+- 结果（`apps/client/src/__tests__/capital-perf.test.ts`）：默认城基线 **78**（天空 1 + 云海 3 + 浮空奇观 3 + 岛体地形 14 + 6 大建筑 15 + 圆环 1 + 原始光效 4 + R4 十座地标 23 + 平台底座 2 + 3 个事件 12）；最轻灵兽 +1 = **79**，最重灵兽（混沌双网格）+2 = **80**，≤ 80。玩家自建 `wp12` 建筑按已建数量增量叠加，不计入默认城基线。
+- 验证：`@js/client typecheck` / `build`、`capital-perf.test.ts` 全绿。
+
+### 战场（`f7df72e`，6 文件）
+
+- `BattleStage.tsx`：单位阴影、底座、神环全部收编为 `InstancedMesh`。阴影 1 个（`RingGeometry`）、底座 1 个（`CylinderGeometry`）、神环 2 桶（RED 单环 / GOD 双环 + 6 宝石合并几何体），每单位 `useFrame` 写矩阵；底座 `emissive` 通过 `onBeforeCompile` 按 `instanceColor` 着色，复刻原品质发光色（GOD 0.44 / RED 0.32 / 其它 0.2，基准 `BATTLE_PEDESTAL_EMISSIVE_BASE = 0.32`）。
+- `BattleUnitNode.tsx`：移除节点内阴影 / 底座 / 神环 mesh，每单位只保留模型 + 头顶血条 sprite（+ 激活时状态特效）。
+- `BattleArena.tsx`：4 个槽位框 `InstancedMesh` 合并为 1 个（`instanceColor` 表达 player/active/enemy/target 四色），并对 `cloudTop/cloudBottom/padFrame/bagua/playerPillar/enemyPillar` 设置 `forceSinglePass: true`。
+- `HeroGlbCache.ts`：`stabilizeHeroGlbMaterials` 对透明双面材质补 `forceSinglePass`；`battle-perf-constants.ts` 新增两个常量。
+- 结果（`apps/client/src/__tests__/battle-perf.test.ts`）：86 个真实战场 GLB 合批后最差 **19**（`chapter_chibi` 409→19）；竞技场 19（省电模式 18）+ 光环 1 + 阴影 1 + 底座 1 + 神环桶 ≤ 2 + 每单位（模型 1 + 血条 1）+ 灵兽 ≤ 2 + 战场背景 ≤ 19 → **典型 5v5（含 2 GOD）64**，**最差 8v8 全 GOD 77**，最重主角模型 `hero_main_female_mage.glb`（4 网格）+3 = **80**。397 个武将 GLB 中 395 个单网格。
+- 验证：`@js/client typecheck` / `build`；vitest `--maxWorkers=2` 7 文件 69 tests（`battle-perf`、`battle-ux`、`wave-r2-battle-assets`、`hero-visuals`、`hero-visual-pipeline`、`wave-r3d-hero-rig`、`hero-live2d-layer-rig`）全绿。
+
+## 8. 追加交付：超大面板拆分起点、Chrome 110 CSS 门禁与 UI 守卫修复（`9a8767c`、`7e4af8e`、`4cd77ea`）
+
+- `9a8767c refactor(social)`：`SocialEventsPanel.tsx` 1093 → 49 行，拆出同目录 `social-shared.ts`、`FriendCardView.tsx`、`FriendsSection.tsx`、`ChatSection.tsx`、`LotterySection.tsx`、`EventsSection.tsx` 六个文件，导出与行为不变；`wave-d-mall-light-ux.test.ts` 的时区静态检查目标同步扩展到新文件。vitest：`wave-d-mall-light-ux` 7/7、`p97-festivals-ui` 4/4、`wp14b-social-events` 4/4。按 WP29 原则（只拆高频维护 / 有 bug 的文件）作为后续渐进拆分起点；其余超大面板（`WanbaoMallPanel` 1562、`Wp10EquipmentPanel` 1461、`Wp8ProgressionPanel` 1384、`ShopPanel` 1244、`Wp12ContentPanel` 1237 等）记录为后续待办，未纳入本阶段。
+- `7e4af8e chore(webview)`：新增 `apps/client/scripts/check-webview-css.mjs` 与 `pnpm --filter @js/client check:webview-css` 脚本，扫描构建产物 CSS 中未加 `@supports` 保护的 `oklch()/oklab()/color-mix()`、`@starting-style`、`view-transition`、`text-wrap: balance`；当前 dist 0 违规（240.7 KB，451 处 `color-mix` 全部位于 `@supports` 内）。已知遗留：Tailwind 任意属性 `[field-sizing:content]`（`seal-devil-group-panel.tsx:108`）在 Chrome 123+ 才原生生效，旧 WebView 退化为单行输入，可接受。
+- `4cd77ea fix(ui)`：全量门禁暴露既有 `ui-modernization-guard.test.ts` 失败（`Wp13CrossServerSection.tsx` 使用原生 `<select>` + 工程黑话「服务端权威结算」）；改为 `SelectMenu`（跨服/世界/战术争霸）并改写说明文案，定向 `ui-modernization-guard + wp13-teamfight-ui + wp13-guild-nation-ui` 19/19 通过。
+
+## 9. 全量无缓存门禁结果（单包串行）
+
+- `@js/shared`：typecheck 通过；vitest `--maxWorkers=2` 33 passed | 1 skipped 文件，306 passed | 7 skipped 用例（10.97s），build 通过。
+- `@js/server`：typecheck 通过；vitest `--maxWorkers=2` 52 passed | 1 skipped 文件，338 passed | 4 skipped 用例（228.73s），build 通过。
+- `@js/client`：typecheck 通过；首次全量 vitest 36.39s 暴露 `ui-modernization-guard` 2 项失败（78 文件中 1 失败，467 用例 2 失败）→ `4cd77ea` 修复后**全量重跑 78/78 文件、467/467 用例通过（35.46s）**；build 18.39s 通过（仅既有 chunk 体积警告）；`check:webview-css` 通过（1 个 CSS 产物）。
+- `@js/admin`：typecheck、build 通过（该包无 test 脚本）。
+- 修复提交只动了客户端文件，重跑范围为该包的 typecheck + 全量 vitest + build。
+- 门禁脚本与日志在项目外 `work\gate.ps1` / `work\gate.log`、`work\client-test-rerun.log`，不入库。
+
+## 10. Release APK 与 MuMu 12 全链路实机终验
+
+### APK
+
+- 通过 `pnpm --filter @js/client build` → `pnpm --filter @js/client exec cap sync android` → `node scripts/run-android-gradle.mjs assembleRelease` 构建（JDK 由脚本自动挑选非 Graal 版本）；签名用的 `apps/client/android/keystore.properties`、`keystore/jiangshen-release-key` 从主工作区只读拷贝，均为 gitignore 项，未入库。
+- 产物 `apps/client/android/app/build/outputs/apk/release/app-release.apk`：**495,651,174 字节**（约 472.7 MiB），SHA-256 `E7F1C5FC99BD7ED508B3F0E7606CDB29B714D9565DD702EF1162F40E75F8232E`，`apksigner verify` 通过，签名者 `CN=Jiangshen Remake, OU=Game, O=Jiangshen Local`，证书 SHA-256 `aff5fa7130422409ed6d934f1bdfc8d757d7429177c76e8540956e0f31685c04`，versionName 1.0 / versionCode 1。与设备旧包签名不同，先 `adb uninstall com.jiangshen.game` 再安装成功。
+
+### 验证环境
+
+- 独立验证库（不碰开发存档）：`E:/google/workspace/js/art/verify_shots/r5_device.sqlite`（全新 sqlite，服务端自动迁移）；`PORT=3002 HOST=0.0.0.0 ENABLE_GM=true`，GM 账号 `gm_device`（测试GM Lv.99 战力 36,590,539）；设备 `127.0.0.1:16448`（MuMu 12，BRA-AL00）通过 `http://10.0.2.2:3002` 访问。
+- 设备 WebView：`com.android.webview` **110.0.5481.154.1**（Chrome 110）。
+
+### 全链路结果
+
+- 登录：`切换区服` 设为自定义 URL 后登录成功（WS + REST 均打到验证库）。
+- 主城：3D 主城正常渲染（主殿/灵泉/兵营/钱庄/铁匠铺/聚贤馆 Lv.30，HUD 资源与活动入口齐全，无缺失模型）。
+- 征战：关卡抽屉（初入浮空岛 第1章·第1关，守关敌将 典韦/貂蝉）→ 出征 → 剧情「新序章2」→ 跳过 → 3D 战斗回放（第1回合 终局、暴击 -1,627,851、我 100% 敌 0%）→ 结算「战斗大捷 ★★★、激战1回合、存活 9/9 : 0/2、铜钱+680·主公经验+60·道具×3」→「回放」可重新播放（GM 两动战斗回放很快再次结算，属正常）→ 主城进度「已通 1/420」。
+- 第二关：迷雾林缘 → 跳过剧情「废城斩妖」→ 3D 战斗回放（第1回合 交锋，我 100% / 敌 56%，赵云 龙胆亮银枪）→ 结算「战斗大捷 ★★★、铜钱+770·主公经验+70」→ 主城「已通 2/420」；征战天下章节地图正常（1/2 关 ★★★ 已通，第 3 关 妖兽前哨 解锁）。
+- 画面检查（新战场合批上线后）：单位阴影、底座、品质底座发光、RED/GOD 神环、四色槽位框（己方青 / 行动黄 / 敌方粉 / 目标橙）与旧视觉一致，未发现缺失网格、错位、透明白边或排序异常。
+- 日志：`adb logcat` 过滤 `Capacitor/Console|Uncaught|TypeError|ReferenceError|FATAL|GLTFLoader` 全程 0 命中。
+- 运行期内存（`dumpsys meminfo com.jiangshen.game`，KB）：主城稳定后 **TOTAL PSS 121,938 / RSS 246,736**（Native 36,060 / Java 5,860）；首次战斗结算后 140,383 / 267,772（Native 41,676 / Java 3,780）；复播回放中 128,269 / 253,684（Native 39,220 / Java 4,504）。改造前旧包主城基线 140,930 / 252,876，当前处于同一水平，无内存异常或 OOM。
+- 证据截图：`E:/google/workspace/js/art/verify_shots/r5_*.png`（含 `r5_after_login_13` 主城、`r5_campaign_14` 关卡抽屉、`r5_battle_17` 3D 战场、`r5_battle_18` 结算、`r5_stage2_25` 第二关战斗、`r5_stage2_27` 结算、`r5_play_29` 章节地图、`r5_capital_30` 已通 2/420）。
+- 未在真机覆盖：RMB 直购礼包界面（种子数据无 `rmb` 币种礼包，且 `PAYMENT_CHANNELS_ENABLED=false`；由服务端/客户端自动化测试覆盖）。
+
+## 11. 遗留项与收尾状态
+
+- **`models/heroes/` 旧版基线评估结论：v1.0.0-ts 不能退场**。397 个 GLB 共 172.41 MB；`hero-rig-index.generated.json` 统计 `copied 136 / usable 123 / unusable 13 / rigCount 136 / heroesMapped 280 / heroesUsable 265`，`hero-visual-index.generated.json` 中 396 个武将含 `model3d`，其中 **131 个仅基线模型可用**（如 `hero_gen_117..122`、`hero_gen_1222..1225`），265 个有可用共享骨架的武将也仍以基线作为最终回退（`resolveHeroGlbCandidates`：pilot → rig → baseline）；`HeroPreview3D.tsx`、`HeroGlbCache.ts` 直接读基线路径，另有 1 个 GLB 未被引用。退场需先把 131 个仅基线武将迁到可用共享骨架，列入后续版本。
+- **已合入历史分支清理**：按计划文档 §5 WP29 第 3 条需负责人二次确认后才可删分支，本轮只梳理候选项（`git branch --merged origin/main` 合并基线 `origin/main = f4847a7`）：`audit/full-gameplay-parity-20261225`、`audit/original-apk-gap`、`feat/art-integration-wave-a1`、`feat/art-wave-a2-vfx-sfx`、`feat/original-vfx-building-fx`、`feat/p7-5-data-wiring-supplement`、`feat/p9.5-wp*`（15 个）、`feat/p9.6-progression-onboarding`、`feat/ui-redesign-dual-track`、`feat/wave-c-3d-pipeline-pilot`、`feat/wave-d-mall-light-ux`、`feat/wave-r1-rewards-security`、`feat/wave-r2-battle-core`、`feat/wave-r3-progression-core`、`feat/wave-r4-city-social`、`fix/item-icons-authentic-mapping`、`kinder/zoanthid`、`r4-art` 等（多个仍被现存 worktree 占用，需先移除 worktree 才可删分支）。**未删除任何分支 / worktree**。
+- **Release Tag `v1.0.0-ts`**：待本分支审计、合入 `main` 并推送后由合入者打 tag（附 APK SHA-256）。
+- **阶段 5 尚未交付的数据治理项**（报告第 112–115 行）：14 全量武将表 448 将同名去重清洗（43 组同名中 23 组为跨品质正常设计、12 组手写种子撞车、8 组原版占位/脏数据，需带存量存档映射迁移；本轮核实**尚未实现**，仅方案分析）；31/32 地宫与洞天协议深度（地宫 3D 回放、12 条原版协议、洞天时间加速/突发事件）；07–12 养成长尾（橙宝石摘除、法宝降级返还，缺原版配表与产品返还规则）。
+- **合入状态**：分支 `feat/wave-r5-mall-release` 当前基于 `origin/main f4847a7`，含提交 `5bd23f1`、`d93470f`、`30dee76`、`ab6fe16`、`cc1286b`、`a46581b`、`45e40f4`、`fc8d94d`、`f7df72e`、`9a8767c`、`7e4af8e`、`4cd77ea` 及本文档提交；**尚未审计、未合入 `main`、未推送**。注意本地 `main`（主工作区 `E:/google/workspace/js/js-next`，当前被其它会话占用并领先 `origin/main` 3 个提交 `8c79050/21d9e1f/ddf065f`，工作区有未提交改动）不要直接推送。
