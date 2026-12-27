@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { type ThreeEvent } from '@react-three/fiber';
+import { Mesh, MeshStandardMaterial } from 'three';
 import { disposeObject3D } from '../../assets/asset-registry';
 import { useUiStore } from '../../stores/ui-store';
 import { getSharedHitResources } from './capital-batch';
@@ -82,6 +83,19 @@ function CapitalLandmarkNode({ spec }: { spec: CapitalLandmarkSpec }) {
         disposeObject3D(loaded.root);
         return;
       }
+      // 修正原版烘焙 GLB 省略 metallicFactor（glTF 默认 1.0）导致木构建筑发黑的问题
+      loaded.root.traverse((obj) => {
+        if (!(obj instanceof Mesh)) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) {
+          if (mat instanceof MeshStandardMaterial) {
+            mat.metalness = Math.min(mat.metalness, 0.08);
+            mat.roughness = Math.max(mat.roughness, 0.68);
+            mat.envMapIntensity = 1.25;
+            mat.needsUpdate = true;
+          }
+        }
+      });
       mounted = loaded;
       setGlbAsset(loaded);
     });
@@ -105,12 +119,13 @@ function CapitalLandmarkNode({ spec }: { spec: CapitalLandmarkSpec }) {
 
   return (
     <group position={spec.position} name={`capital-landmark-${spec.id}`} onClick={handleClick}>
-      {/* 卫星仙坊白玉浮石台座 */}
-      <mesh position={[0, -0.22, 0]} scale={[r, 0.44, r]} geometry={hitResources.cylinderGeo} receiveShadow dispose={null}>
-        <meshStandardMaterial color="#cbd5e1" roughness={0.68} metalness={0.08} />
+      {/* 卫星仙坊白玉台面 + 倒锥形青岩浮石底座 */}
+      <mesh position={[0, -0.18, 0]} scale={[r, 0.36, r]} geometry={hitResources.cylinderGeo} receiveShadow dispose={null}>
+        <meshStandardMaterial color="#d8d2c3" roughness={0.72} metalness={0.05} />
       </mesh>
-      <mesh position={[0, -0.92, 0]} scale={[r * 0.72, 1.0, r * 0.72]} geometry={hitResources.cylinderGeo} dispose={null}>
-        <meshStandardMaterial color="#475569" roughness={0.9} metalness={0.04} />
+      <mesh position={[0, -1.05, 0]} scale={[r * 0.94, 1.5, r * 0.94]} dispose={null}>
+        <cylinderGeometry args={[1, 0.24, 1, 12]} />
+        <meshStandardMaterial color="#4a5f70" roughness={0.92} metalness={0.04} />
       </mesh>
       <group rotation={[0, rotationY, 0]}>
         {glbAsset ? <primitive object={glbAsset.root} /> : null}

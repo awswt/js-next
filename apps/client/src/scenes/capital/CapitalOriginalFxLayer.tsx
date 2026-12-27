@@ -223,7 +223,12 @@ export function CapitalOriginalFxLayer({
   const { petalMat, moteMat, landmarkRingMat, splashMat, beamMat, auraMats, textures } = useMemo(() => {
     const loadedTex: Texture[] = [];
     const petalTex = loadOriginalTexture('/assets/vfx/capital/petal_peach.webp');
-    if (petalTex) loadedTex.push(petalTex);
+    if (petalTex) {
+      // petal_peach.webp 为 4x4 花瓣图集，采样单瓣避免整张 16 宫格飘落
+      petalTex.repeat.set(0.25, 0.25);
+      petalTex.offset.set(0.25, 0.5);
+      loadedTex.push(petalTex);
+    }
 
     const splashTex = loadOriginalTexture('/assets/vfx/capital/water_splash_3x3.webp');
     if (splashTex) loadedTex.push(splashTex);
