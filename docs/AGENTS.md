@@ -36,7 +36,7 @@ DSH（主力开发 & 任务编排者，DeepSeek Harness）
    - DSH 编写共享类型与核心逻辑；
    - 对于可并行的前端 3D/UI 或 Android 适配子任务，DSH 通过原生 **`subagent` 子智能体工具** 委派 **AGY** 协同完成：分派时指定模型为 **Gemini 4 Hydrogen（Antigravity / agy CLI）**（`provider: antigravity`、`model: gemini-4-hydrogen`、`reasoning_effort: xhigh`），并由 DSH 统一集成。
 3. **Self-Check（开发侧自检）**：
-   - DSH 在交付审计前，必须自检：`pnpm typecheck`、`pnpm test`、`pnpm build` 全部通过。
+   - DSH 在交付审计前，必须自检：`pnpm typecheck`、`pnpm test`、`pnpm build` 全部通过（全量测试必须遵守 §5.6 并发限制，禁止多包并行拉满 CPU）。
 4. **Audit（Gemini 独立任务审计）**：
    - Gemini 通过本地工具执行独立审计（详见下方「审计清单」），若发现问题则退回 DSH 修复（给出精确文件路径与报错行号）；全部通过则更新 `ROADMAP.md` 与 `MEMORY.md`。
 5. **Demo（向用户交付）**：
@@ -50,7 +50,7 @@ DSH（主力开发 & 任务编排者，DeepSeek Harness）
 
 1. **静态与类型审计**：`pnpm typecheck` 零错误，无新增未校验的 `any` 或绕过 Zod 的接口。
 2. **权威性审计**：确认资源扣减、战斗演算、掉落结算全部在 `apps/server` + `packages/shared` 完成，前端无伪造逻辑。
-3. **测试审计**：`pnpm test` 全绿；核心战斗引擎保持「同输入 + 同 Seed = 100% 相同结果」。
+3. **测试审计**：`pnpm test` 全绿（须按 §5.6 限制包级与 Worker 并发）；核心战斗引擎保持「同输入 + 同 Seed = 100% 相同结果」。
 4. **端到端运行审计**：确认 `:3001`（Server）与 `:5173`（Client）启动无报错，Console 无未捕获异常，关键页面/3D 场景可正常渲染（含 Android 端横屏触控与 APK 构建检查）。
 5. **合规与仓库卫生审计**：`raw_assets/`、`*.db`、`data/tables/extracted/`、签名密钥与 `.env` 未被误纳入 Git 追踪；无残留充值/支付逻辑。
 
@@ -96,6 +96,17 @@ DSH（主力开发 & 任务编排者，DeepSeek Harness）
 ### 5.5 工作区卫生红线
 - 严禁在 `E:\google\workspace\js\js-next\` 内残留任何探索性 `_scratch_*` 临时脚本或原版资产。
 - 在 `E:\google\workspace\js\raw_assets\` 下创建的 `_scratch_*` 临时脚本与中间 dump 文件，必须在当前阶段收尾提交审计前清理干净，仅保留正式报告（`pull_report.json`、`probe_report.json`）与原始解包目录。
+
+### 5.6 全量单元测试并发限制（防止本机 CPU 100% 卡死）
+- **严禁无限制并发跑全量测试**：禁止把 `typecheck`、`test`、`build` 同时并发启动，也禁止直接无参数执行多包并行 `pnpm -r test` 或默认并发 `turbo run test`（多包叠加 Vitest 默认拉满全部 CPU 核心，会导致本机卡死）。
+- **强制串行分包 + 限制 Worker 数**：运行全量单元测试时，必须串行逐包执行并限制 Vitest 并发数（例如 `--maxWorkers=2` 或 `maxConcurrency` 不超过 CPU 核数一半，建议上限 `2`）：
+  ```powershell
+  pnpm --filter @js/shared exec vitest run --maxWorkers=2
+  pnpm --filter @js/server exec vitest run --maxWorkers=2
+  pnpm --filter @js/client exec vitest run --maxWorkers=2
+  ```
+  如通过 pnpm/turbo 统一调度，也必须显式限制为单包串行并透传 Worker 上限（如 `pnpm -r --workspace-concurrency=1 exec vitest run --maxWorkers=2`，或 `pnpm exec turbo run test --concurrency=1 -- --maxWorkers=2`）。
+- **改动局部验证优先**：开发与复核期间优先只跑受影响包或单测试文件（如 `pnpm --filter @js/server exec vitest run src/__tests__/xxx.test.ts --maxWorkers=2`），仅在阶段收尾与合并门禁时再按上述串行限流方式跑全量。
 
 ## 6. Git 分支、阶段提交与合并推送规范
 

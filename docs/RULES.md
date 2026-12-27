@@ -49,6 +49,13 @@
 1. **战斗引擎必测**：`packages/shared` 的九宫格站位目标选择、怒气积攒/释放、伤害/暴击/格挡/闪避、Buff/Debuff、胜负判定必须具备高覆盖率单元测试（Vitest），且同一输入 + 同一 Seed 多次运行结果 100% 一致。
 2. **服务端核心流必测**：建号 → 领地收菜/升级建筑 → 布阵 → 发起征战 → 结算发奖 → 存档持久化，需有自动化集成测试。
 3. **禁止“盲改盲交”**：每次改动后必须执行对应包的类型检查与测试命令，确认通过后再提交。
+4. **全量单元测试并发限制（防本机 CPU 100% 卡死）**：
+   - 严禁把 `typecheck`、`test`、`build` 同时并发执行，严禁无并发限制同时拉起全部包的 Vitest。
+   - 运行全量单元测试必须**单包串行 + 限制 Vitest Worker 上限（`--maxWorkers=2`）**，例如依次执行：
+     - `pnpm --filter @js/shared exec vitest run --maxWorkers=2`
+     - `pnpm --filter @js/server exec vitest run --maxWorkers=2`
+     - `pnpm --filter @js/client exec vitest run --maxWorkers=2`
+   - 或使用 `pnpm -r --workspace-concurrency=1 exec vitest run --maxWorkers=2` / `pnpm exec turbo run test --concurrency=1 -- --maxWorkers=2`。日常开发优先定向运行受影响的测试文件。
 
 ---
 
