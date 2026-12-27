@@ -61,10 +61,10 @@ export function StageShell({
           </button>
         ) : null}
 
-        <div className="flex min-w-0 shrink-0 items-center gap-2 pr-1">
+        <div className="flex min-w-0 shrink items-center gap-1.5 pr-0.5 sm:gap-2 sm:pr-1 lg:shrink-0">
           <span aria-hidden="true" className="liyue-diamond shrink-0" />
           <div className="min-w-0">
-            <h2 className="gold-text truncate font-display text-[18px] font-semibold leading-tight tracking-wide sm:text-[20px]">
+            <h2 className="gold-text truncate font-display text-[15px] font-semibold leading-tight tracking-wide sm:text-[16px] lg:text-[20px]">
               {title}
             </h2>
             {subtitle ? (
@@ -78,7 +78,7 @@ export function StageShell({
         {tabs && tabs.length > 0 ? (
           <nav
             aria-label={`${title}页签`}
-            className="scrollbar-none flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1"
+            className="scrollbar-none flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-0.5 sm:px-1"
           >
             {tabs.map((tab) => {
               const active = tab.key === activeTab;
@@ -89,7 +89,7 @@ export function StageShell({
                   data-testid={tab.testId}
                   onClick={() => onTabChange?.(tab.key)}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-[14px] font-medium transition-[color,background-color] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:px-3 ${
+                  className={`relative inline-flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap px-2 text-[13px] font-medium transition-[color,background-color] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:px-2.5 lg:gap-1.5 lg:px-3 lg:text-[14px] ${
                     active ? 'text-gold-100' : 'text-mist-300 hover:bg-white/5 hover:text-mist-100'
                   } ${FOCUS_RING}`}
                 >
