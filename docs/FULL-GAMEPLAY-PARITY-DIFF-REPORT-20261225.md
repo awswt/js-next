@@ -106,8 +106,9 @@
   - ~~统一邮件/聊天时区显示（69）；还原创角起名并移除 `SoonModal.tsx` 占位路由（74）~~（**69 与 74 占位弹窗下线/游客自定义道号已完成 · Wave D `main a7d9abb`，原版创角选将流程与防沉迷 M0 待后续**）；角色 VO 注册式音轨通道已落地（78，**通道就绪但原版包体无任何 VO 素材，核心武将语音需外部录制后挂接**）。
 
 ### 阶段 5（Wave R5 · 新玩家商城补齐、阶段 3 遗留数据/深度治理、性能 QA 门禁与 v1.0.0-ts 发版）
-- **附录 B 新玩家商城 10 项遗漏补齐（9/10 已通过 Wave D `main a7d9abb` 补齐入口与热控，剩余第 3 项 RMB 直购礼包配置框架）**：
-  - 已在 `WanbaoMallPanel` / `FestivalHubPanel` 与 `apps/admin` 中补齐首充/首单、成长基金、累充累消、团购、SP/礼包武将、运营抽奖、节令活动、VIP 每日商店/权益表、限时商店与玩家侧 CDK/招财/天神赐宝入口及后台 14 活动键快捷覆盖；剩余 **第 3 项 RMB 直购礼包配置框架**（保持 `PAYMENT_CHANNELS_ENABLED=false` fail-closed）待阶段 5 收口。
+> **交付记录（进行中）**：见 [`HANDOFF-20261227-WAVE-R5-RMB-MALL.md`](memory/handoffs/HANDOFF-20261227-WAVE-R5-RMB-MALL.md)（本地分支 `feat/wave-r5-mall-release`，提交 `0a81eb5`，未合并/未推送）。附录 B 第 3 项 RMB 直购礼包配置框架已落地（支付关闭 fail-closed）；阶段 5 其余数据治理 / 性能门禁 / 发版项待继续。
+- **附录 B 新玩家商城 10 项遗漏补齐（10/10：9 项经 Wave D `main a7d9abb` 补齐入口与热控，第 3 项 RMB 直购礼包配置框架经 `feat/wave-r5-mall-release` `0a81eb5` 补齐）**：
+  - 已在 `WanbaoMallPanel` / `FestivalHubPanel` 与 `apps/admin` 中补齐首充/首单、成长基金、累充累消、团购、SP/礼包武将、运营抽奖、节令活动、VIP 每日商店/权益表、限时商店与玩家侧 CDK/招财/天神赐宝入口及后台 14 活动键快捷覆盖；**第 3 项 RMB 直购礼包配置框架**已在 `feat/wave-r5-mall-release`（`0a81eb5`）落地：礼包支持 `rmb` 币种配置（单位：分），经 `mall_good` 支付订单下单与回调履约发奖并写入购买记录，保持 `PAYMENT_CHANNELS_ENABLED=false` fail-closed（未合并/未推送）。
 - **阶段 3 转入的数据治理与长尾深度对齐（视 v1.0 窗口在阶段 5 或 v1.1 M0-B 批次落地）**：
   - **14 全量武将表 448 将同名去重清洗**：实查 43 组同名中 23 组为跨品质同名（如蓝/紫/橙同将）属正常设计应保留；仅 **12 组手写种子与原版全量撞车**（关羽/诸葛亮/孙尚香/黄忠等）与 **8 组原版占位/同品质脏数据**（含 7 个 `？？？` 蓝将）需制定带存量存档映射迁移的清洗脚本统一收口。
   - **31/32 地宫与洞天协议深度对齐（约 2–4 人日）**：当前 23 冢战斗/开箱/掉落与洞天探索/派遣/研究已闭环可玩，剩余地宫 3D 战斗回放、全 12 条原版协议及洞天时间加速/突发事件转入后续深度对齐。
@@ -558,13 +559,13 @@
 
 ### B. 新玩家商城遗漏的旧版充值 / 礼包能力清单（10 项 · Wave D `main a7d9abb` 后完成 9/10）
 
-> **Wave D（`main a7d9abb`）更新说明**：`WanbaoMallPanel.tsx` 与 `FestivalHubPanel.tsx` 已取代旧 `PlayerMallPanel.tsx` / `ShopPanel.tsx` 成为主入口，并在精选推荐页接通盛典 7 入口与「礼令/招财」直达（内置 CDK 兑换、招财进宝、天神赐宝），`apps/admin` 的 `EventsPage.tsx` 已补齐 14 个活动键快捷热覆盖清单，客户端全局已锁定 16:9 横屏手游画框。当前仅剩 **第 3 项 RMB 直购礼包配置框架** 未补齐。
+> **Wave D（`main a7d9abb`）更新说明**：`WanbaoMallPanel.tsx` 与 `FestivalHubPanel.tsx` 已取代旧 `PlayerMallPanel.tsx` / `ShopPanel.tsx` 成为主入口，并在精选推荐页接通盛典 7 入口与「礼令/招财」直达（内置 CDK 兑换、招财进宝、天神赐宝），`apps/admin` 的 `EventsPage.tsx` 已补齐 14 个活动键快捷热覆盖清单，客户端全局已锁定 16:9 横屏手游画框。**第 3 项 RMB 直购礼包配置框架** 已在 `feat/wave-r5-mall-release`（`0a81eb5`，待审计合入）补齐。
 
 | # | 遗漏能力 | 旧版代码 / 原版协议证据 | 现状与完成标记 |
 |---|---|---|---|
 | 1 | **首充礼包 & 首单奖励** | `POST /events/liveops/first-recharge/claim`, `/first-order/claim` (`routes/p97-monetization-events.ts:53-70`); 原版 `CSFirstRechargeAward_0x3A4`, `CSFirstOrderBonus_0x703` | **【已完成 · `main a7d9abb`】** `WanbaoMallPanel` 精选页已提供「首单献礼」直达 `FestivalHubPanel` 对应页签，浏览器实测通过 |
 | 2 | **成长基金（多日/等级返利基金）** | `POST /events/liveops/funds/:fundId/activate`, `/claim` (`routes/p97-monetization-events.ts:72-92`); 原版 `SCFundBuy_0x71E`, `SCFundReturnGet_0x71D` | **【已完成 · `main a7d9abb`】** 精选页已提供「成长基金」直达 `FestivalHubPanel` 基金页签 |
-| 3 | **RMB 直购礼包 & 活动专属礼包** | `POST /events/liveops/gift-bags/:bagId/purchase` (`routes/p97-monetization-events.ts:94-103`) | **【待补 · 阶段 5】** `p10-player-mall.ts:82-94` `priceCurrency` 仍仅支持 `gold/copper/spirit/friendship`，不支持 RMB 直购配置框架 |
+| 3 | **RMB 直购礼包 & 活动专属礼包** | `POST /events/liveops/gift-bags/:bagId/purchase` (`routes/p97-monetization-events.ts:94-103`) | **【已完成 · `feat/wave-r5-mall-release` `0a81eb5` 待审计合入】** 商城礼包配置新增 `rmb` 售价（单位：分）；`POST /api/v1/payments/orders` 新增商品类型 `mall_good`，按服务端配置定价、幂等下单，校验商城开关/上架时段/等级/限购后生成待支付订单；`POST /api/v1/payments/callback/fulfill` 在履约事务内发奖并写入 `player_mall_purchases`（重复回调幂等）；`PAYMENT_CHANNELS_ENABLED=false` 时下单 403、overview 显示 `PAYMENT_DISABLED_REASON`，`POST /api/v1/mall/buy` 拒绝 RMB 礼包；`mall-v2` / 旧 `mall` 面板与 `apps/admin` 配置编辑器同步支持 |
 | 4 | **累充档位宝箱 / 累消档位 / 累消抽奖 / 消费次数奖** | `POST /events/liveops/recharge-activity/claim`, `/consume-activity/claim`, `/consume-lottery/draw`, `/cost-times/claim` (`routes/p97-monetization-events.ts:105-143`) | **【已完成 · `main a7d9abb`】** 精选页已提供「累充累消」直达 `FestivalHubPanel` 累充累消页签 |
 | 5 | **限时团购（Groupon）** | `POST /events/liveops/groupon/join`, `/claim` (`routes/p97-monetization-events.ts:145-163`) | **【已完成 · `main a7d9abb`】** 精选页已提供「全服团购」直达 `FestivalHubPanel` 团购页签 |
 | 6 | **SP 武将抽奖 / 礼包武将直购 / 单将直购** | `POST /events/liveops/sp-general/draw`, `/packgeneral/buy` (`routes/p97-monetization-events.ts:165-193`); 原版 `PackGeneralShopUI` (`0x81F`), `OneGeneralShopBuyUI` (`0x820`) | **【已完成 · `main a7d9abb`】** 精选页已提供「限时神将」直达 `FestivalHubPanel` 限时神将页签 |
