@@ -70,6 +70,31 @@ export const wp10EquipmentApi = {
   enchantDig: (mode: 'sliver' | 'gold'): Promise<Wp10MutationResponse> =>
     apiRequest(mode === 'sliver' ? '/enchant/dig-sliver' : '/enchant/dig-gold', {
       method: 'POST',
+      body: {},
+      schema: Wp10MutationResponseSchema,
+    }),
+
+  /** R3-B 08：金龙镐连抽（times ∈ [1,150]）。 */
+  enchantDigGoldMany: (times: number): Promise<Wp10MutationResponse> =>
+    apiRequest('/enchant/dig-gold-many', {
+      method: 'POST',
+      body: { times },
+      schema: Wp10MutationResponseSchema,
+    }),
+
+  /** R3-B 08：采石龙脉保护确认（protect=true 保留龙脉按 0 层结算；false 放弃翻倍领取高倍强化石）。 */
+  enchantDragonProtect: (protect: boolean): Promise<Wp10MutationResponse> =>
+    apiRequest('/enchant/dragon-protect', {
+      method: 'POST',
+      body: { protect },
+      schema: Wp10MutationResponseSchema,
+    }),
+
+  /** R3-B 08：购买灵石镐（元宝购买，受 VIP 每日上限约束）。 */
+  enchantBuySilverPick: (): Promise<Wp10MutationResponse> =>
+    apiRequest('/enchant/buy-silver-pick', {
+      method: 'POST',
+      body: {},
       schema: Wp10MutationResponseSchema,
     }),
 

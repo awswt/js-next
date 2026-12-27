@@ -2072,7 +2072,7 @@ export function getEquipmentMainStatBonuses(
   const templateId =
     typeof input.templateId === 'number'
       ? input.templateId
-      : Number(/^main_(\d+)$/i.exec(input.templateId)?.[1] ?? NaN);
+      : Number(/^(?:main_)?(\d+)$/i.exec(input.templateId)?.[1] ?? NaN);
   if (!Number.isFinite(templateId)) return [];
   const main = tables.equipment_mains.find((row) => row.id === templateId);
   if (!main) return [];

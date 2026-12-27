@@ -185,13 +185,8 @@ export function computeRoster(
   if (teamAttributeBonuses) {
     mods.teamAttributeBonuses = teamAttributeBonuses;
   }
-  // 灵兽助战光环：已契约出战的灵兽为全队每名武将提供固定属性加成
-  if (fairyId) {
-    const fairy = tables.gameConfig.fairies.find((row) => row.id === fairyId);
-    if (fairy) {
-      for (const bonus of fairy.aura) mods.teamBonuses.push({ stat: bonus.stat, value: bonus.value });
-    }
-  }
+  // 旧 Phase 5 仙子（player.fairyId）已随 Wave R3 下线并由 WP3 灵兽特技（teamAttributeBonuses）替代，不再注入幽灵战力。
+  void fairyId;
   // 将谱图鉴收集里程碑：按拥有的不同武将模板数激活全队百分比加成
   const ownedTemplateCount = new Set(heroRows.map((row) => row.templateId)).size;
   let activeCodexTier: (typeof tables.gameConfig.growth.codex.tiers)[number] | null = null;

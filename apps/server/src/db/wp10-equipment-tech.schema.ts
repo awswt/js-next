@@ -794,7 +794,12 @@ export function createWp10Repositories(exec: DbExecutor) {
     update: async (
       playerId: string,
       id: string,
-      patch: Partial<Pick<Wp10EquipmentRow, 'forgeLevel' | 'forgeExp' | 'specialityId' | 'equippedHeroId' | 'enhanceLevel' | 'locked' | 'updatedAt'>>,
+      patch: Partial<
+        Pick<
+          Wp10EquipmentRow,
+          'templateId' | 'name' | 'forgeLevel' | 'forgeExp' | 'specialityId' | 'equippedHeroId' | 'enhanceLevel' | 'locked' | 'updatedAt'
+        >
+      >,
     ): Promise<void> => {
       const { wp10Equipment } = tables();
       await exec

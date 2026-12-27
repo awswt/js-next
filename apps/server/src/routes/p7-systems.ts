@@ -50,7 +50,7 @@ const GraveChestClaimBodySchema = z.object({
 
 const DongtianDispatchBodySchema = z.object({
   dongtianId: z.string().min(1).max(64),
-  heroIds: z.array(z.string().min(1).max(128)).min(1).max(9),
+  heroIds: z.array(z.string().min(1).max(128)).min(1).max(3),
 });
 
 const DispatchActionBodySchema = z.object({

@@ -64,7 +64,7 @@ export async function buildSpiritAscendEnemyUnits(tablesDir: string, stage: numb
     const physical = template.spell_modify_grow == null && template.magic_modify_grow == null;
     const averageDamage = (num(template.damage_min) + num(template.damage_max)) / 2 / 100;
     units.push({
-      id: `spirit_ascend_${stage}_${bossTroop.idtroop}_${army.id}`,
+      id: `spirit_ascend_${stage}_${bossTroop.idtroop}_${slot}_${army.id}`,
       side: 'ENEMY', slot,
       templateId: `army_${template.id}`,
       name: army.name || template.name || `龙仙界敌军${army.id}`,
