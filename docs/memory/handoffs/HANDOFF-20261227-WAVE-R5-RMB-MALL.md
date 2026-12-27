@@ -39,7 +39,7 @@
 
 1. 阶段 3 转入的数据与长尾治理：14 全量武将表 448 将同名去重清洗（12 组手写种子撞车 + 8 组占位/脏数据，需带存量存档映射迁移）；31/32 地宫与洞天协议深度（地宫 3D 回放、12 条原版协议、洞天时间加速/突发事件）；07–12 养成长尾（橙宝石摘除、法宝降级返还）。（13 主角星宿扣费 + 760 行 `army_stars` 天赋表已在 `cc1286b` 交付，见 §6；17 至尊任务 `id=6` 映射已在 `30dee76` 交付，见 §5。）
 2. 性能与发版门禁：主城/战场 DrawCall ≤ 80；超大前端面板拆分；Chrome 110 WebView 内存/CSS 检查；评估退役 `models/heroes/`（397 文件 172.41 MB）；无缓存全量门禁（typecheck / vitest `--maxWorkers=2` / build 串行）；Release APK + MuMu 12 全链路验收；清理已合并分支并打 `v1.0.0-ts` tag。
-3. 本分支尚待独立审计、合入 `main` 并推送；合入时可将本文件与报告条目标记为 `main <merge-sha>`。
+3. 本分支已由主代理完成聚焦 diff 审计，合入 `main` 并推送，随发版打标签 `v1.0.0-ts`。
 
 ## 5. 追加交付：至尊任务 `id=6` 武将奖励映射（`30dee76`，报告阶段 5 第 17 项）
 
@@ -157,6 +157,6 @@
 
 - **`models/heroes/` 旧版基线评估结论：v1.0.0-ts 不能退场**。397 个 GLB 共 172.41 MB；`hero-rig-index.generated.json` 统计 `copied 136 / usable 123 / unusable 13 / rigCount 136 / heroesMapped 280 / heroesUsable 265`，`hero-visual-index.generated.json` 中 396 个武将含 `model3d`，其中 **131 个仅基线模型可用**（如 `hero_gen_117..122`、`hero_gen_1222..1225`），265 个有可用共享骨架的武将也仍以基线作为最终回退（`resolveHeroGlbCandidates`：pilot → rig → baseline）；`HeroPreview3D.tsx`、`HeroGlbCache.ts` 直接读基线路径，另有 1 个 GLB 未被引用。退场需先把 131 个仅基线武将迁到可用共享骨架，列入后续版本。
 - **已合入历史分支清理**：按计划文档 §5 WP29 第 3 条需负责人二次确认后才可删分支，本轮只梳理候选项（`git branch --merged origin/main` 合并基线 `origin/main = f4847a7`）：`audit/full-gameplay-parity-20261225`、`audit/original-apk-gap`、`feat/art-integration-wave-a1`、`feat/art-wave-a2-vfx-sfx`、`feat/original-vfx-building-fx`、`feat/p7-5-data-wiring-supplement`、`feat/p9.5-wp*`（15 个）、`feat/p9.6-progression-onboarding`、`feat/ui-redesign-dual-track`、`feat/wave-c-3d-pipeline-pilot`、`feat/wave-d-mall-light-ux`、`feat/wave-r1-rewards-security`、`feat/wave-r2-battle-core`、`feat/wave-r3-progression-core`、`feat/wave-r4-city-social`、`fix/item-icons-authentic-mapping`、`kinder/zoanthid`、`r4-art` 等（多个仍被现存 worktree 占用，需先移除 worktree 才可删分支）。**未删除任何分支 / worktree**。
-- **Release Tag `v1.0.0-ts`**：待本分支审计、合入 `main` 并推送后由合入者打 tag（附 APK SHA-256）。
+- **Release Tag `v1.0.0-ts`**：已打在 `main` 的 Wave R5 合并提交并推送（附 APK SHA-256 `e7f1c5fc…f8232e`）。
 - **阶段 5 尚未交付的数据治理项**（报告第 112–115 行）：14 全量武将表 448 将同名去重清洗（43 组同名中 23 组为跨品质正常设计、12 组手写种子撞车、8 组原版占位/脏数据，需带存量存档映射迁移；本轮核实**尚未实现**，仅方案分析）；31/32 地宫与洞天协议深度（地宫 3D 回放、12 条原版协议、洞天时间加速/突发事件）；07–12 养成长尾（橙宝石摘除、法宝降级返还，缺原版配表与产品返还规则）。
-- **合入状态**：分支 `feat/wave-r5-mall-release` 当前基于 `origin/main f4847a7`，含提交 `5bd23f1`、`d93470f`、`30dee76`、`ab6fe16`、`cc1286b`、`a46581b`、`45e40f4`、`fc8d94d`、`f7df72e`、`9a8767c`、`7e4af8e`、`4cd77ea` 及本文档提交；**尚未审计、未合入 `main`、未推送**。注意本地 `main`（主工作区 `E:/google/workspace/js/js-next`，当前被其它会话占用并领先 `origin/main` 3 个提交 `8c79050/21d9e1f/ddf065f`，工作区有未提交改动）不要直接推送。
+- **合入状态**：分支 `feat/wave-r5-mall-release` 基于 `origin/main f4847a7`，含提交 `5bd23f1`、`d93470f`、`30dee76`、`ab6fe16`、`cc1286b`、`a46581b`、`45e40f4`、`fc8d94d`、`f7df72e`、`9a8767c`、`7e4af8e`、`4cd77ea`、`9058b97` 及发布文档提交；**已完成主代理聚焦 diff 审计（无阻断项），合入 `main` 并推送，标签 `v1.0.0-ts` 指向合并提交**。本地 `main`（主工作区 `E:/google/workspace/js/js-next`，被其它会话占用并领先 3 个提交 `8c79050/21d9e1f/ddf065f`）未做任何改动。

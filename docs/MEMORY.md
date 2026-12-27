@@ -17,6 +17,8 @@
 - **美术资源底座升级重构**（`ADR-20261226-05`）：由早期 Hunyuan3D 从零建模切换为**「极致原模翻新 + Blender 5.3 保骨保动画 + ComfyUI Krea2 Turbo 2× 贴图 + `unity_meta.json` 粒子/曲线回放」**（详见 `art/UNIFIED_ART_UPGRADE_PLAN.md` v2.1.0，16 批次 / 1,494 项离线生产已全绿收官）；画风沿用 D-06 裁决的 7.5 头身东方仙侠半厚涂（已废止旧全员性转条款）。
 
 ## 3. 最近里程碑与当前首要任务（2026-12-26）
+
+- **v1.0.0-ts 正式发版（2026-12-28）**：阶段 1–5（Wave R1–R5）已全部合入 `main` 并打正式 Release Tag `v1.0.0-ts`。Wave R5 收口内容包括：附录 B 第 3 项 RMB 直购礼包配置框架（`PAYMENT_CHANNELS_ENABLED` 默认关闭 fail-closed）、至尊任务 `id=6` 武将奖励映射、主角星灵科技修为扣费 + 760 行 `army_stars` 完整天赋表、主城 DrawCall 78/79/80 与战场 64/77/80（≤80 达标）、社交面板按页签拆分、Chrome 110 WebView CSS 产物门禁（`check:webview-css`）、全量无缓存串行门禁（shared 306 / server 338 / client 467 用例全绿）与 Release APK + MuMu 12 全链路终验（APK SHA-256 `e7f1c5fc…f8232e`、0 运行期报错、PSS 121–140 MB）。**后续版本**：14 全量武将表同名去重与存档映射迁移、31/32 地宫/洞天协议深度、07–12 养成长尾（橙宝石摘除、法宝降级返还）列入 v1.1 M0-B；`models/heroes/` 397 文件 172.41 MB 因 131 名武将仅基线暂保留；其余超大面板渐进拆分与已合入历史分支清理（需负责人二次确认）。详见 `docs/memory/handoffs/HANDOFF-20261227-WAVE-R5-RMB-MALL.md`。
 - **已合入 `main`**：Phase 0–9.7（`7c641df`）、Phase 10 核心 WP23–26/WP30（`c67a6b4`）、UI 双线重构（`8fca234` / `4997204`）、美术升级 v2.1.0 与 Wave A0 基线提交（`ceff2e6` / `5282543` / `43b7c1d` / `de0d6fa`）。
 - **已完成全量玩法对照只读审计**：产出 `FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`（81 章、109 条差异 + 商城 10 项遗漏，第零章已于 2026-12-26 按零返工依赖重排）与 `AUDIT-WAVE1~5` 报告。
 - **当前进度（Phase 11-A 解耦视听接入）**：Wave A1（`feat/art-integration-wave-a1`）已审计收口合入 `main`；**Wave A2（Ch.80 技能级 VFX + Ch.79 原版 88 战斗 SFX/经典怀旧 BGM 切换 + 3D 压缩规范）已在 `feat/art-wave-a2-vfx-sfx` 完成独立审计及 2 P1 + 5 P2 全部收口（typecheck / 61 文件 362 用例 / build / Debug APK 全绿；780 目录动态切分 core 2 / tiered 116 / cdn 662 严格互斥；MuMu 12 真机实证美猴王奥义 `ruyijingubang_cast`、2× 倍速战斗、怀旧配乐 `p7/audio/bgm_*.mp3` 加载与主城连续拖拽 0 误触）**，详见 `memory/handoffs/HANDOFF-20261226-WAVE-A2-DONE.md`。

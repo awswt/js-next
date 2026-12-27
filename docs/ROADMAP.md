@@ -6,6 +6,11 @@
 
 ## 当前总览
 
+> **状态更新（2026-12-28 · Wave R5 / `v1.0.0-ts` 正式发版）**：
+> - **阶段 1–5（Wave R1–R5）已全部合入 `main` 并打正式 Release Tag `v1.0.0-ts`**：Wave R1 发奖与存档安全（`de958d4`）、Wave A1/A2/C/D 美术与 3D 管线（`1494b1d` / `cdbd919` / `1d1fdc5` / `a7d9abb`）、Wave R3 双轨清理与战力统一（`1c39ba7`）、Wave R4 主城/军团/社交/任务与 r4-art 美术全量升级（`f4847a7`）、Wave R5 阶段 5 收口（RMB 直购礼包配置框架、至尊任务 `id=6`、星灵科技修为扣费与 760 行 `army_stars`、主城/战场 DrawCall ≤80、Chrome 110 CSS 门禁、全量无缓存门禁与 Release APK + MuMu 12 实机终验）。
+> - **v1.0.0-ts 已知后续项（不阻塞发版，见阶段 5 报告与 R5 交接单 §11）**：14 全量武将表同名去重与存档映射迁移、31/32 地宫/洞天协议深度、07–12 养成长尾（橙宝石摘除、法宝降级返还）、131 名仅基线武将迁入共享骨架后评估退役 `models/heroes/`、其余超大前端面板渐进拆分、已合入历史分支清理（需负责人二次确认）。
+> - 下方 2026-12-26 状态块保留为历史记录，其中“进行中”事项以上述更新为准。
+
 > **状态更新（2026-12-26 · 结合 DSH 实况重排）**：
 > - **已完成并合入 `main`**：Phase 0–9.7（含 `7c641df` P9.7 全量限时/商业化活动与 126 条 `sfx_v2` 音频）、Phase 10 核心（`c67a6b4` WP23–WP26/WP30 + PostgreSQL 16 双栈迁移）、现代化手游 UI 双线重构（`8fca234` / `4997204`）、**美术资源底座离线生产全量收官（[`art/UNIFIED_ART_UPGRADE_PLAN.md`](./art/UNIFIED_ART_UPGRADE_PLAN.md) v2.1.0：16 批次 / 1,494 项全绿）** 与 **Wave A0 基线分组提交（`ceff2e6` / `5282543` / `43b7c1d` / `de0d6fa`）**。
 > - **当前衔接（Phase 11-A · 解耦视听接入）**：**Wave A1（主城特效贴图纠错、batch_04 四灵兽接入、蒙皮包围盒与工坊跳转修复，`feat/art-integration-wave-a1` 提交 `c908c06` + `2c23141` + P2 收口 `d95f0ad`）已通过独立审计（0 P0 / 0 P1）且 3 项 P2 全部修复，合入 `main`**；**Wave A2（Ch.80 技能级 VFX 数据驱动目录派发与 84 套压缩资产懒加载 + Ch.79 原版 88 战斗 SFX/经典怀旧 BGM 切换 + Ch.78 VO 总线预留 + 3D 资产压缩规范）已在 `feat/art-wave-a2-vfx-sfx` 完成独立审计与全部 2 P1 + 5 P2 收口（61 文件 362 用例全绿；MuMu 12 真机实证美猴王奥义 `ruyijingubang_cast`、2× 倍速战斗、怀旧配乐 `p7/audio/bgm_*.mp3` 加载与主城连续拖拽 0 误触），具备合入 `main` 条件**（详见 [`HANDOFF-20261226-WAVE-A2-DONE.md`](./memory/handoffs/HANDOFF-20261226-WAVE-A2-DONE.md) 与 [`art/ASSET-COMPRESSION-AND-LOADING-NORM.md`](./art/ASSET-COMPRESSION-AND-LOADING-NORM.md)）。
