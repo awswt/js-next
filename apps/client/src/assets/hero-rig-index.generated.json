@@ -11,11 +11,12 @@
   "stats": {
     "copied": 136,
     "skipped": 0,
-    "usable": 122,
-    "unusable": 14,
-    "totalBytes": 86174484,
+    "usable": 123,
+    "unusable": 13,
+    "totalBytes": 85891100,
     "heroesMapped": 280,
-    "heroesUsable": 264
+    "heroesUsable": 265,
+    "rigCount": 136
   },
   "rigs": {
     "ape01b": {
@@ -47,8 +48,8 @@
     },
     "archer01b": {
       "entry": "/assets/models/heroes_rigs/archer01b.glb",
-      "bytes": 217816,
-      "sha256": "0c297d5cfa1b9899db6915878502550c96fe4733f490bcb0b2062ad8c05dc440",
+      "bytes": 229096,
+      "sha256": "9cf4d04e59f63fbb9b55132cc7413eb7b1aa518f17f6de1d0aea17646535e4af",
       "bones": 21,
       "skins": 1,
       "meshes": 2,
@@ -75,8 +76,8 @@
     },
     "archer02": {
       "entry": "/assets/models/heroes_rigs/archer02.glb",
-      "bytes": 218036,
-      "sha256": "68f5db56e4db74db836b24aebaa5a0b816acc661333633536050b52e3cc6b6d2",
+      "bytes": 229224,
+      "sha256": "9991a2149cd3b01906cce78ee4dca27716114907306e33b67a671e88ed6d604d",
       "bones": 21,
       "skins": 1,
       "meshes": 2,
@@ -103,8 +104,8 @@
     },
     "archer03": {
       "entry": "/assets/models/heroes_rigs/archer03.glb",
-      "bytes": 218036,
-      "sha256": "68f5db56e4db74db836b24aebaa5a0b816acc661333633536050b52e3cc6b6d2",
+      "bytes": 229144,
+      "sha256": "9dffd59207ff48bfdd601100ee96ab21f51a99780e4004088cc62b389afbc134",
       "bones": 21,
       "skins": 1,
       "meshes": 2,
@@ -268,10 +269,10 @@
     },
     "cavalry01b": {
       "entry": "/assets/models/heroes_rigs/cavalry01b.glb",
-      "bytes": 458180,
-      "sha256": "14560b9e531a95f31c9772b3c8526c67727f4f40b531e561980bfd54f50dc088",
-      "bones": 49,
-      "skins": 1,
+      "bytes": 418340,
+      "sha256": "53fe1ed68599c860f6014f4a91edd587206e91a194d8745ee64142633fc8a6fe",
+      "bones": 28,
+      "skins": 3,
       "meshes": 3,
       "clips": [
         "attack01",
@@ -295,10 +296,10 @@
     },
     "cavalry02": {
       "entry": "/assets/models/heroes_rigs/cavalry02.glb",
-      "bytes": 460080,
-      "sha256": "c0e42e28aa441bc10c4d2f2b062f03a4974b94d05c8a9a696c55c5aafaf73ccb",
-      "bones": 49,
-      "skins": 1,
+      "bytes": 419044,
+      "sha256": "bbe146fcb18791a9b778f59e07c0d612db9b34f4e51287474f2c6766090f7977",
+      "bones": 28,
+      "skins": 3,
       "meshes": 3,
       "clips": [
         "attack01",
@@ -322,10 +323,10 @@
     },
     "cavalry_liubei": {
       "entry": "/assets/models/heroes_rigs/cavalry_liubei.glb",
-      "bytes": 458880,
-      "sha256": "0158a7e5817ceaa8e7a796e125b858c3049c7820a94a05398034118c92af69b3",
-      "bones": 49,
-      "skins": 1,
+      "bytes": 417848,
+      "sha256": "d2b8721cde175d469ec29393db210e7903c1f565cba7b2f33a32972591d6399e",
+      "bones": 28,
+      "skins": 3,
       "meshes": 3,
       "clips": [
         "attack01",
@@ -841,8 +842,8 @@
     },
     "hero03": {
       "entry": "/assets/models/heroes_rigs/hero03.glb",
-      "bytes": 706140,
-      "sha256": "91af96557b340af148a72e9c503eec1dd45839d632c7e72378cef9b65706f1cb",
+      "bytes": 742304,
+      "sha256": "6dafb13cfaf6638707977412dd96c8668293f46eb047ac9c19db227906dc75cb",
       "bones": 48,
       "skins": 1,
       "meshes": 5,
@@ -851,6 +852,7 @@
         "attack02",
         "attack03",
         "attack04",
+        "damage",
         "dead",
         "jump",
         "run",
@@ -860,12 +862,12 @@
         "idle": "stand",
         "attack": "attack01",
         "ultimate": "attack02",
+        "hit": "damage",
         "die": "dead"
       },
       "tier": "tiered",
-      "contractReady": false,
-      "usable": false,
-      "rejectReason": "incomplete-action-contract"
+      "contractReady": true,
+      "usable": true
     },
     "hero04": {
       "entry": "/assets/models/heroes_rigs/hero04.glb",
@@ -2129,8 +2131,8 @@
     },
     "nezha01": {
       "entry": "/assets/models/heroes_rigs/nezha01.glb",
-      "bytes": 661880,
-      "sha256": "1f85b237292e3b9534bed6d630a18e7ee175962cb1b92746a58ab45423f9a94c",
+      "bytes": 661724,
+      "sha256": "a2bc5a0e9c5008e0ba1dd8c4012aa99d67e304c9a80639eb0a70830dd3f2b203",
       "bones": 59,
       "skins": 1,
       "meshes": 6,
@@ -2399,10 +2401,10 @@
     },
     "recon01b": {
       "entry": "/assets/models/heroes_rigs/recon01b.glb",
-      "bytes": 482024,
-      "sha256": "74b0ffdbc4bdc0965f2c542f0cef13d695109a51e1983655b0f154e0c98c61af",
-      "bones": 52,
-      "skins": 1,
+      "bytes": 408696,
+      "sha256": "0d1b02b381cc51a1cb3a9075c99e1dc59528e2107a75802733849e7ee8fa4390",
+      "bones": 26,
+      "skins": 3,
       "meshes": 3,
       "clips": [
         "attack01",
@@ -2426,10 +2428,10 @@
     },
     "recon02": {
       "entry": "/assets/models/heroes_rigs/recon02.glb",
-      "bytes": 469360,
-      "sha256": "bb22cca4c5b541f6309b0ab08c0f40671030fbfe47339b88cf90641c4b53335f",
-      "bones": 52,
-      "skins": 1,
+      "bytes": 396260,
+      "sha256": "f568fc9abb55868172270632bd33d3707624a8d2475617beaf58583c10966cc9",
+      "bones": 26,
+      "skins": 3,
       "meshes": 3,
       "clips": [
         "attack01",
@@ -2704,10 +2706,10 @@
     },
     "sunquanb": {
       "entry": "/assets/models/heroes_rigs/sunquanb.glb",
-      "bytes": 592956,
-      "sha256": "8beabe9ee619e77b692bb35935cdeffa0491293c342ec7daad154d3ef9c172b2",
-      "bones": 48,
-      "skins": 1,
+      "bytes": 508324,
+      "sha256": "274a1c8b0335e35fe6ecefb6f059132083d16aad698fda4aab7d2c19be194906",
+      "bones": 26,
+      "skins": 2,
       "meshes": 3,
       "clips": [
         "attack01",

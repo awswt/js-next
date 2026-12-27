@@ -144,7 +144,7 @@ export interface HeroRigBinding {
  * 原版男女主角四形态（1001 乱世 / 1002 不败 / 1003 神翎 / 1004 灵法）高骨数共享骨架映射：
  * - 1003 神翎：男 hero02（54骨9动作）/ 女 heroine02（31骨9动作），100% 原版完整动作；
  * - 1004 灵法：男 hero04（54骨8动作）/ 女 heroine04（30骨8动作），100% 原版完整动作；
- * - 1002 不败：男 hero03（48骨8动作，仅缺 damage，受击由 stand+闪白承接）；女 heroine03 原包 0 动作暂由 heroine02 承接；
+ * - 1002 不败：男 hero03（48骨9动作，Wave R4-Art-6 已从 hero02 移植真实 damage 动作）；女 heroine03 原包 0 动作暂由 heroine02 承接；
  * - 1001 乱世：男 hero1 / 女 heroine01 原包仅 dead 无 stand/attack，运行时分别由 hero02 / heroine02 完整动作高模承接，避免退回无五官低模或站立躺尸。
  */
 const PROTAGONIST_FORM_RIG_MAP: Readonly<Record<'MALE' | 'FEMALE', Readonly<Record<string, { stem: string; bones: number }>>>> = {
@@ -198,22 +198,10 @@ export function isHeroRig3DEnabled(): boolean {
 
 /**
  * 运行时排除的共享骨架 stem：
- * - 骑兵/熊骑兵/孙权（cavalry01b / cavalry02 / cavalry_liubei / recon01b / recon02 / sunquanb）：
- *   核心实体网格（骑手、武器）未蒙皮且挂在根节点，导致站立与受击时人马分离、武器飘空；
- * - 弓兵（archer01b / archer02 / archer03）：0 张贴图，完全是纯灰白坯；
- * 仅在运行时回退至 396/396 完整的基线专属模型，不篡改入库索引 hero-rig-index.generated.json。
+ * Wave R4-Art-6 已从原版 `.unity3d` 包无损重建全部 6 套骑兵/孙权（3 SMR 或 2 SMR+挂骨剑）
+ * 并为 3 套弓兵补回原版贴图且通过 WebP 512 校验，当前排除集合已清空。
  */
-export const RUNTIME_EXCLUDED_RIG_STEMS: ReadonlySet<string> = new Set([
-  'cavalry01b',
-  'cavalry02',
-  'cavalry_liubei',
-  'recon01b',
-  'recon02',
-  'sunquanb',
-  'archer01b',
-  'archer02',
-  'archer03',
-]);
+export const RUNTIME_EXCLUDED_RIG_STEMS: ReadonlySet<string> = new Set([]);
 
 /** 原版共享骨架中混入的未蒙皮特效/控制器节点名，运行期隐藏且不参与包围盒归一化。 */
 const RIG_FX_NODE_NAME_RE = /^(han\d*|v\d+(?:\.\d+)?|airbain\d*|cast_\d+|hicube_\d+|1juezheng(?:\.\d+)?|judubaofa.*|ctl\s)/i;

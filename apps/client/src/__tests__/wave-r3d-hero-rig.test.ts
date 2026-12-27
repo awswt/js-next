@@ -91,14 +91,16 @@ describe('Wave R3-D：36–47 骨原版武将共享骨架入库与运行时映�
   it('不可用骨架均有明确拒绝原因，且绝不进入可用绑定', () => {
     const allowed = new Set(['unskinned', 'incomplete-clip-contract', 'incomplete-action-contract', 'forbidden-compression-extension', 'non-webp-image']);
     const unusable = Object.entries(index.rigs).filter(([, rig]) => !rig.usable);
-    expect(unusable.length).toBe(14);
+    expect(unusable.length).toBe(13);
     for (const [stem, rig] of unusable) {
       expect(allowed.has(rig.rejectReason ?? ''), `${stem}:${rig.rejectReason}`).toBe(true);
       expect(rig.contractReady, stem).toBe(false);
     }
     const unskinned = unusable.filter(([, rig]) => rig.rejectReason === 'unskinned').map(([stem]) => stem);
     expect(unskinned).toEqual(['huluwa7']);
-    expect(unusable.some(([stem]) => stem === 'hero03')).toBe(true);
+    // hero03 已于 Wave R4-Art-6 移植真实 damage 动画并升级为 usable
+    expect(index.rigs.hero03?.usable).toBe(true);
+    expect(index.rigs.hero03?.clips).toContain('damage');
   });
 
   it('getHeroRigBinding：可用映射返回站内路径，坏骨架/未映射/原型链键严格返回 null', () => {
@@ -113,8 +115,10 @@ describe('Wave R3-D：36–47 骨原版武将共享骨架入库与运行时映�
     expect(binding!.bones).toBeGreaterThanOrEqual(1);
     expect(getHeroRigModel3DUrl(usableHeroId)).toBe(binding!.entry);
 
-    // 映射到不可用骨架（hero03 / huluwa7 等 16 将）→ 回退基线
-    for (const badHeroId of ['hero_main', 'hero_gen_219', 'hero_gen_3005']) {
+    // 映射到不可用骨架（huluwa7 等剩余未修骨架）→ 回退基线；hero_main 指向 hero03 已修复可用
+    expect(index.rigs[index.heroes.hero_main!.stem]?.usable).toBe(true);
+    expect(getHeroRigBinding('hero_main')).not.toBeNull();
+    for (const badHeroId of ['hero_gen_219', 'hero_gen_3005']) {
       expect(index.heroes[badHeroId], badHeroId).toBeDefined();
       expect(index.rigs[index.heroes[badHeroId]!.stem]?.usable, badHeroId).toBe(false);
       expect(getHeroRigBinding(badHeroId), badHeroId).toBeNull();
@@ -151,9 +155,9 @@ describe('Wave R3-D：36–47 骨原版武将共享骨架入库与运行时映�
     const off = resolveHeroGlbCandidates(pilotRigHero, { preferPilot: false, preferRig: false });
     expect(off.map((c) => c.kind)).toEqual(['baseline']);
 
-    // 坏骨架武将 hero_main → 无 rig 候选，直接基线
-    const broken = resolveHeroGlbCandidates('hero_main', { preferPilot: false, preferRig: true });
-    expect(broken.map((c) => c.kind)).toEqual(['baseline']);
+    // hero_main 对应 hero03 已于 Wave R4-Art-6 补齐 damage 动作恢复可用
+    const mainCandidates = resolveHeroGlbCandidates('hero_main', { preferPilot: false, preferRig: true });
+    expect(mainCandidates.map((c) => c.kind)).toEqual(['rig', 'baseline']);
 
     // 未映射武将 → 仅基线
     const unmapped = resolveHeroGlbCandidates('hero_gen_117', { preferPilot: false, preferRig: true });
@@ -200,10 +204,11 @@ describe('Wave R3-D：36–47 骨原版武将共享骨架入库与运行时映�
       .toMatchObject({ kind: 'rig', stem: 'heroine04' });
   });
 
-  it('已知散架/纯灰模骨架（含曹操 cavalry01b、archer01b..03、sunquanb）在运行时回退基线', () => {
+  it('Wave R4-Art-6：修复后的 9 套骑兵/弓兵/孙权骨架全部恢复可用并命中高骨数共享骨架', () => {
+    expect(RUNTIME_EXCLUDED_RIG_STEMS.size).toBe(0);
     for (const heroId of ['hero_caocao', 'hero_zhangliao', 'hero_huangzhong', 'hero_gen_123']) {
-      expect(getHeroRigBinding(heroId), heroId).toBeNull();
-      expect(resolveHeroGlbCandidates(heroId, { preferPilot: false, preferRig: true }).map((c) => c.kind)).toEqual(['baseline']);
+      expect(getHeroRigBinding(heroId), heroId).not.toBeNull();
+      expect(resolveHeroGlbCandidates(heroId, { preferPilot: false, preferRig: true })[0]?.kind).toBe('rig');
     }
   });
 
