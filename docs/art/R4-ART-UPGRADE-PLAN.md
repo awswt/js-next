@@ -68,3 +68,15 @@
   1. 逐项修复 9 套坏共享骨架（`cavalry01b / cavalry02 / cavalry_liubei / recon01b / recon02 / sunquanb` 骑手/武器蒙皮权重与挂骨；`archer01b / archer02 / archer03` 贴图缺失补回），修复 `nezha01` 混天绫飘带材质与风火轮朝向，补修男主 `hero03` 受击动作（`damage`）。
   2. 修复验收通过的骨架逐个从 `RUNTIME_EXCLUDED_RIG_STEMS` 移出，重新压缩并同步 `models/heroes_rigs/`。
   3. 同步更新 `FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`（第 03/13/43/80/81 章状态与最新体积）、跑串行限流门禁（`typecheck` + 定向/全量 `vitest --maxWorkers=2` + `vite build` + Android Debug APK 构建验证），合入 `main` 后推送 `origin`（含 Git LFS）。
+
+---
+
+## 三、交付验收摘要（2026-12-27）
+
+- Wave R4-Art-1（`ffc5d7b`）：63 套章节战场场景全量内置（`models/battle_scenes/` 87 文件 / 41.58 MB），修正总报告口径。
+- Wave R4-Art-2（`828c4b6`）：780/780 套翻新 VFX 与粒子贴图全量压缩内置（`tier-core=2 / tier-tiered=778 / cdn=0`）。
+- Wave R4-Art-3（`7de13a5`）：补齐 14 块初始地块、10 座外环原版景观建筑与全岛灵气粒子/光环特效。
+- Wave R4-Art-4（`cb92b69`）：ComfyUI 补齐 28 枚基础货币/道具图标，修复 6 幅珍宝法宝独立图标映射。
+- Wave R4-Art-5（`2cee220`）：重绘女主无脸 2D 立绘与头像，导出男女主四形态 8 张独立 2D 立绘。
+- Wave R4-Art-6（`413c71c`、`08d5c5b`）：从原版 `.unity3d` 包无损修复 9 套缺陷共享骨架、`nezha01` 材质与 `hero03` 受击动作，回写仓外 `_compressed_staging/rigs/` 并加固导入门禁（零贴图拦截/散架检测/SHA-256）。
+- 真机复验修复（`034b8d4`、`6832f06`）：修正 `petal_peach.webp` 4×4 图集单瓣 UV 采样、下沉缩小主岛外围 `floating-rocks` 消除对卫星浮台遮挡、修正外环建筑金属度/粗糙度/贴图自发光补光与几何体 StrictMode 释放；Android Debug APK 最终 481.24 MB，MuMu 12 真机抽检关键资源 25/25 HTTP 200、Console Error 0、主城全貌/女主立绘与 3D/男主 3D/哪吒 3D 均目检通过。
