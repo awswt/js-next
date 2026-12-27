@@ -24,19 +24,30 @@ import {
   WP15_WORSHIP_DAILY_LIMIT,
   WP15_WORSHIP_STATUE_CAP,
   Wp15SocialSeedSchema,
+  addTechParamToPercentage,
   battleValueMetric,
   buildCombatPowerBreakdown,
   buildCombatPowerCompare,
   buildStatueWorshipRewards,
+  computeEquipmentSetActivation,
   computeHeroCombatPower,
   computeHeroStats,
+  computeTechTreeBonuses,
+  doesGemSuitMatch,
+  emptyWp10Percentage,
   evaluateDuelInvitePermission,
+  getAmuletAttributeBonuses,
+  getArtifactAttributeBonuses,
+  getEquipmentForgeRankBonuses,
+  getEquipmentMainStatBonuses,
   getHeroStatueProfile,
   isBattleReportCompatible,
   isReportShareActive,
   maskPlayerName,
+  mergeWp10Percentage,
   nextWorshipResetAt,
   normalizeFormationTemplateId,
+  resolveActiveWp10RuneSet,
   resolveFriendDuelFirstMover,
   resolvePresetDuelDice,
   resolveWorshipAvailability,
@@ -128,10 +139,11 @@ import {
 } from '../domain/player-modifiers.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
-import { loadWp10HeroBonusesMap } from './wp10-equipment-tech.js';
+import { loadWp10HeroBonusesMap, loadWp10Tables } from './wp10-equipment-tech.js';
+import { loadWp13Catalog } from './wp13-guild-nation.js';
 import { loadWp14aGodListBonuses } from '../domain/wp14a-godlist.js';
 import { loadSpiritsParity } from './spirits-config.js';
-import { loadTeamAttributeBonuses } from './team-attribute-bonuses.js';
+import { loadTeamAttributeBonuses, resolveLegionTechAttributeBonuses } from './team-attribute-bonuses.js';
 import { appError } from '../lib/errors.js';
 
 export const WP15_DUEL_DEFAULT_TTL_SEC = 120;
@@ -479,12 +491,17 @@ export async function getSocialRelations(
 ): Promise<SocialRelationsResponse> {
   const profile = await ensureProfile(repos, playerId, now);
   const links = await repos.wp15.friendLinks.listConnected(playerId);
-  const locallyBlocked = new Set(parseIdList(profile.blockedIdsJson));
-  const friendIds = [...canonicalFriendIds(links, playerId)].filter((id) => !locallyBlocked.has(id));
+  const blockedIds = new Set(parseIdList(profile.blockedIdsJson));
+  for (const link of links) {
+    if (link.kind === 'BLOCK' && link.playerId === playerId) {
+      blockedIds.add(link.targetId);
+    }
+  }
+  const friendIds = [...canonicalFriendIds(links, playerId)].filter((id) => !blockedIds.has(id));
   const [friends, guilds, blocked] = await Promise.all([
     summariesForIds(repos, friendIds),
     summariesForIds(repos, parseIdList(profile.guildIdsJson)),
-    summariesForIds(repos, parseIdList(profile.blockedIdsJson)),
+    summariesForIds(repos, [...blockedIds]),
   ]);
   return { friends, guilds, blocked, updatedAt: profile.updatedAt };
 }
@@ -518,6 +535,12 @@ export async function setSocialRelation(
 
   const relation: SocialRelationKind = request.relation;
   if (relation === 'BLOCK') {
+    await repos.wp15.friendLinks.setBlocked(
+      playerId,
+      request.targetPlayerId,
+      request.active,
+      now,
+    );
     await repos.wp15.profiles.update(playerId, {
       blockedIdsJson: mutateIdList(mine.blockedIdsJson, request.targetPlayerId, request.active),
       updatedAt: now,
@@ -530,6 +553,17 @@ export async function setSocialRelation(
       parseIdList(theirs.blockedIdsJson).includes(playerId);
     if (request.active && (canonicalBlocked || locallyBlocked)) {
       throw appError('FORBIDDEN', '存在黑名单关系，无法添加好友');
+    }
+    if (request.active && !canonicalFriendIds(links, playerId).has(request.targetPlayerId)) {
+      const existingLinks = await repos.wp15.friendLinks.listConnected(playerId);
+      const currentFriends = canonicalFriendIds(existingLinks, playerId);
+      const maxFriends = 12;
+      if (currentFriends.size >= maxFriends) {
+        throw appError('PREREQUISITE_NOT_MET', `好友数量已达上限（${maxFriends}）`, {
+          current: currentFriends.size,
+          limit: maxFriends,
+        });
+      }
     }
     await repos.wp15.friendLinks.setMutualFollow(
       playerId,
@@ -1808,6 +1842,16 @@ function weightedBonusMetric(bonuses: readonly { stat: string; value: number }[]
   return Math.round(total);
 }
 
+function weightedPctMetric(pct: object): number {
+  let total = 0;
+  for (const value of Object.values(pct)) {
+    if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+      total += value * 1000;
+    }
+  }
+  return Math.round(total);
+}
+
 async function computeCombatPowerBreakdownInternal(
   repos: Repositories,
   tables: LoadedTables,
@@ -1868,16 +1912,143 @@ async function computeCombatPowerBreakdownInternal(
   );
   const formedIds = new Set(roster.formation.map((slot) => slot.heroId));
 
+  let wp10TechPctMetric = 0;
+  let legionTechPctMetric = 0;
+  let equipmentMetric = 0;
+  let artifactMetric = 0;
+  let amuletMetric = 0;
+  try {
+    const [wp10Tables, wp10EquipRows, wp10AmuletRows, wp10ArtifactRows, wp10GemRows, wp10RuneRows, wp10TechNodes, wp13Catalog, guildTechLevels] =
+      await Promise.all([
+        loadWp10Tables(tables.dir),
+        repos.wp10.equipment.listByPlayer(playerId),
+        repos.wp10.amulets.listByPlayer(playerId),
+        repos.wp10.artifacts.listByPlayer(playerId),
+        repos.wp10.gems.listByPlayer(playerId),
+        repos.wp10.runes.listByPlayer(playerId),
+        repos.wp10.techNodes.listByPlayer(playerId),
+        loadWp13Catalog({ tables: { dir: tables.dir } }),
+        repos.teamAttributeSources.listGuildTechs(playerId),
+      ]);
+
+    const techLevels: Record<string, number> = {};
+    for (const row of wp10TechNodes) {
+      if (row.level > 0) techLevels[String(row.nodeId)] = row.level;
+    }
+    const wp10Tech = computeTechTreeBonuses(wp10Tables, techLevels);
+    wp10TechPctMetric = weightedPctMetric(wp10Tech.percentage);
+
+    const guildTechTemplates = (wp13Catalog.tables.guild_tech_templates ?? []).map((row) => ({
+      id: Number(row.id),
+      ...(typeof row.param1 === 'number' ? { param1: row.param1 } : {}),
+    }));
+    const legionTech = resolveLegionTechAttributeBonuses(guildTechTemplates, guildTechLevels);
+    legionTechPctMetric = weightedPctMetric(legionTech.percentageBonuses);
+
+    for (const heroId of formedIds) {
+      const equipped = wp10EquipRows.filter((row) => row.equippedHeroId === heroId);
+      let equipPct = emptyWp10Percentage();
+      const equipFlats: { stat: string; value: number }[] = [];
+      for (const row of equipped) {
+        equipFlats.push(
+          ...getEquipmentMainStatBonuses(wp10Tables, {
+            templateId: row.templateId,
+            enhanceLevel: row.enhanceLevel,
+          }),
+        );
+        const forgeRank = getEquipmentForgeRankBonuses(wp10Tables, {
+          equipmentType: row.equipmentType,
+          rank: row.rank,
+        });
+        equipFlats.push(...forgeRank.flatBonuses);
+        equipPct = mergeWp10Percentage(equipPct, forgeRank.percentageBonuses);
+      }
+      const activation = computeEquipmentSetActivation(
+        wp10Tables,
+        equipped.map((row) => row.setId),
+      );
+      for (const effect of activation.effects) {
+        equipFlats.push(...effect.flatBonuses);
+        equipPct = mergeWp10Percentage(equipPct, effect.percentageBonuses);
+      }
+      const heroRunes = wp10RuneRows
+        .filter((row) => row.equippedHeroId === heroId)
+        .map((row) => ({ runeType: row.runeType, rank: row.rank }));
+      const runeSet = resolveActiveWp10RuneSet(wp10Tables, heroRunes);
+      if (runeSet) {
+        const damage = runeSet.bonuses.find((entry) => entry.spec === 16)?.param ?? runeSet.bonuses[0]?.param ?? 0;
+        const guard = runeSet.bonuses.find((entry) => entry.spec === 17)?.param ?? runeSet.bonuses[1]?.param ?? 0;
+        equipPct.dmgBonus = (equipPct.dmgBonus ?? 0) + damage / 100;
+        equipPct.dmgReduction = (equipPct.dmgReduction ?? 0) + guard / 100;
+      }
+      equipmentMetric += weightedBonusMetric(equipFlats) + weightedPctMetric(equipPct);
+
+      const amulet = wp10AmuletRows.find((row) => row.equippedHeroId === heroId);
+      if (amulet) {
+        let amuletPct = emptyWp10Percentage();
+        const socketed = wp10GemRows.filter((gem) => gem.equippedAmuletId === amulet.id);
+        for (const gem of socketed) {
+          const template = wp10Tables.gem_templates.find((row) => row.id === gem.templateId);
+          if (!template) continue;
+          const propertyIds = [template.idproperty1, template.idproperty2, template.idproperty3].filter(
+            (value): value is number => typeof value === 'number' && value > 0,
+          );
+          const factor = 1 + Math.max(0, gem.level - 1) * 0.25;
+          for (const propertyId of propertyIds) {
+            const property = wp10Tables.gem_propertys.find((row) => row.id === propertyId);
+            if (!property) continue;
+            addTechParamToPercentage(amuletPct, property.property_name, property.property_value * factor);
+          }
+        }
+        if (amulet.activeGemSuitId) {
+          const suit = wp10Tables.gem_suits.find((row) => String(row.id) === amulet.activeGemSuitId);
+          if (suit && doesGemSuitMatch(wp10Tables, suit, socketed.map((gem) => ({ templateId: gem.templateId, level: gem.level })))) {
+            if (suit.property_name && typeof suit.property_value === 'number') {
+              addTechParamToPercentage(amuletPct, suit.property_name, suit.property_value);
+            }
+            amuletPct.dmgBonus = (amuletPct.dmgBonus ?? 0) + (suit.quality ?? 2) * 0.005;
+          }
+        }
+        const amuletSelf = getAmuletAttributeBonuses(wp10Tables, {
+          templateId: amulet.templateId,
+          rank: amulet.rank,
+          specialId: amulet.specialId,
+        });
+        amuletPct = mergeWp10Percentage(amuletPct, amuletSelf.percentageBonuses);
+        amuletMetric +=
+          Math.max(0, Math.floor(amulet.rank)) * 10 +
+          weightedBonusMetric(amuletSelf.flatBonuses) +
+          weightedPctMetric(amuletPct);
+      }
+
+      const artifact = wp10ArtifactRows.find((row) => row.equippedHeroId === heroId);
+      if (artifact) {
+        const artifactBonuses = getArtifactAttributeBonuses(
+          wp10Tables,
+          artifact.templateId,
+          artifact.level,
+          artifact.forgeLevel,
+        );
+        artifactMetric +=
+          Math.max(0, Math.floor(artifact.level)) * 5 +
+          Math.max(0, Math.floor(artifact.forgeLevel)) * 10 +
+          weightedBonusMetric(artifactBonuses.flatBonuses) +
+          weightedPctMetric(artifactBonuses.percentageBonuses);
+      }
+    }
+  } catch {
+    for (const heroId of formedIds) {
+      const bonus = wp10BonusesByHeroId.get(heroId);
+      if (bonus) equipmentMetric += weightedBonusMetric(bonus.flatBonuses);
+    }
+  }
+
   const startechMetric =
     Object.values(techSpirit.techLevels).reduce((sum, level) => sum + Math.max(0, Math.floor(level)), 0) +
     Object.values(techSpirit.starSpiritNodes).reduce((sum, level) => sum + Math.max(0, Math.floor(level)) * 10, 0) +
-    Math.max(0, Math.round(effects.armyAtkPct + effects.armyDefPct + effects.armyHpPct));
-
-  let equipmentMetric = 0;
-  for (const heroId of formedIds) {
-    const bonus = wp10BonusesByHeroId.get(heroId);
-    if (bonus) equipmentMetric += weightedBonusMetric(bonus.flatBonuses);
-  }
+    Math.max(0, Math.round(effects.armyAtkPct + effects.armyDefPct + effects.armyHpPct)) +
+    wp10TechPctMetric +
+    legionTechPctMetric;
 
   const spiritSpecBonuses = spiritRow ? resolveSpiritSpecBonuses(spiritsParity, spiritRow) : undefined;
   const spiritSpecPctMetric = spiritSpecBonuses
@@ -1897,12 +2068,6 @@ async function computeCombatPowerBreakdownInternal(
   const recruitMetric =
     ownedTemplates * 10 +
     heroRows.reduce((sum, row) => sum + Math.max(1, Math.floor(row.level)), 0);
-
-  // 旧 P7 神器/宝石/法宝已随 Wave R3 下线：法宝词条加成并入 WP10 装备/法宝管道，战力拆解终校归 Wave R4-65。
-  const artifactMetric = 0;
-
-  // WP10 护符与装备统一计入 equip/WP10 flat 指标，旧 P5 护符不再参与拆解。
-  const amuletMetric = 0;
 
   const divinestarMetric = forms.length * 1000 + skills.length * 200 + (formationRow ? 1 : 0);
   const armystarMetric = talentBonuses

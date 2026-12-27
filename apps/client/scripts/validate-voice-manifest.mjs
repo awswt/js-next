@@ -44,10 +44,18 @@ for (const [index, cue] of (Array.isArray(manifest?.cues) ? manifest.cues : []).
     errors.push(`${label}.assetPath 越界: ${assetPath}`);
   } else if (!existsSync(fullPath)) {
     errors.push(`${label} 资源不存在: ${assetPath}`);
-  } else if (statSync(fullPath).size <= 0) {
-    errors.push(`${label} 资源为空文件: ${assetPath}`);
+  } else {
+    const stats = statSync(fullPath);
+    if (!stats.isFile()) {
+      errors.push(`${label} 资源不是常规文件: ${assetPath}`);
+    } else if (stats.size <= 0) {
+      errors.push(`${label} 资源为空文件: ${assetPath}`);
+    }
   }
   if (cue?.format !== 'mp3') errors.push(`${label}.format 必须为 mp3`);
+  if (cue?.gainDb !== undefined && !Number.isFinite(cue.gainDb)) {
+    errors.push(`${label}.gainDb 非法`);
+  }
 }
 
 for (const [index, binding] of (Array.isArray(manifest?.bindings) ? manifest.bindings : []).entries()) {

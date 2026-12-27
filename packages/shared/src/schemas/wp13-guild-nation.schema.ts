@@ -626,7 +626,7 @@ export type Wp13AssaultStateResponse = z.infer<typeof Wp13AssaultStateResponseSc
 
 export const Wp13AssaultFormationSlotSchema = z
   .object({
-    slot: z.number().int().min(0).max(8),
+    slot: z.number().int().min(0).max(7),
     heroId: Id,
   })
   .strict();
@@ -1109,7 +1109,7 @@ export const Wp13CraftStateResponseSchema = z.object({
           formation: z.array(
             z
               .object({
-                slot: z.number().int().min(0).max(8),
+                slot: z.number().int().min(0).max(7),
                 heroId: Id,
               })
               .strict(),
@@ -1177,7 +1177,7 @@ export const Wp13CraftSignupRecordSchema = z
     formation: z.array(
       z
         .object({
-          slot: z.number().int().min(0).max(8),
+          slot: z.number().int().min(0).max(7),
           heroId: Id,
         })
         .strict(),

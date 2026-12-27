@@ -8,7 +8,7 @@
  * - 俸禄与每日巡查使用唯一约束的领取账本，重复请求在数据库层兜底；
  * - 天赋、练功房、冥想、门派、橙将任务均为服务端权威状态。
  */
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import {
   bigint,
   index as pgIndex,
@@ -24,7 +24,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 import type { DatabaseHandle, DbExecutor } from './client.js';
-import { getActiveSchemaDialect, type SchemaDialect } from './schema.js';
+import { getActiveSchemaDialect, p9Wp14bSocialProfiles, type SchemaDialect } from './schema.js';
 import { players as sqlitePlayers } from './schema.sqlite.js';
 import { players as pgPlayers } from './schema.pg.js';
 
@@ -766,6 +766,54 @@ export function createWp9Repositories(exec: DbExecutor) {
       const { playerReputation } = tables();
       await exec.insert(playerReputation).values(row);
       return { ...row, reputation: row.reputation ?? 0, lastSalaryDate: row.lastSalaryDate ?? null };
+    },
+    async insertIgnore(row: typeof playerReputationSqlite.$inferInsert): Promise<void> {
+      const { playerReputation } = tables();
+      await exec.insert(playerReputation).values(row).onConflictDoNothing();
+    },
+    async addAtomic(playerId: string, delta: number, now: number): Promise<number> {
+      const { playerReputation } = tables();
+      const safeDelta = Math.max(0, Math.floor(delta));
+      if (safeDelta > 0) {
+        await exec
+          .update(playerReputation)
+          .set({
+            reputation: sql`${playerReputation.reputation} + ${safeDelta}`,
+            updatedAt: now,
+          })
+          .where(eq(playerReputation.playerId, playerId));
+      }
+      const fresh = await exec
+        .select({ reputation: playerReputation.reputation })
+        .from(playerReputation)
+        .where(eq(playerReputation.playerId, playerId))
+        .limit(1);
+      return fresh[0]?.reputation ?? 0;
+    },
+    async drainLegacySocialReputation(playerId: string, now: number): Promise<number> {
+      const legacy = await exec
+        .select({ reputation: p9Wp14bSocialProfiles.reputation })
+        .from(p9Wp14bSocialProfiles)
+        .where(
+          and(
+            eq(p9Wp14bSocialProfiles.playerId, playerId),
+            gt(p9Wp14bSocialProfiles.reputation, 0),
+          ),
+        )
+        .limit(1);
+      const amount = legacy[0]?.reputation ?? 0;
+      if (amount <= 0) return 0;
+      const cleared = await exec
+        .update(p9Wp14bSocialProfiles)
+        .set({ reputation: 0, updatedAt: now })
+        .where(
+          and(
+            eq(p9Wp14bSocialProfiles.playerId, playerId),
+            eq(p9Wp14bSocialProfiles.reputation, amount),
+          ),
+        )
+        .returning({ playerId: p9Wp14bSocialProfiles.playerId });
+      return cleared.length > 0 ? amount : 0;
     },
     async update(
       playerId: string,

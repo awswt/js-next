@@ -81,7 +81,10 @@ export function loadRawCapitalGltf(relativePath: string): Promise<GLTF | null> {
         resolve(gltf);
       },
       undefined,
-      () => resolve(null),
+      () => {
+        rawGltfCache.delete(relativePath);
+        resolve(null);
+      },
     );
   });
   rawGltfCache.set(relativePath, task);

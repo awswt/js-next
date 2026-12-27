@@ -1045,6 +1045,29 @@ export async function buildWp12CityBuilding(
       })
       .returning();
     if (!inserted) throw appError('INTERNAL_ERROR', '建筑落库失败');
+    const buildReturn = data.city.returns.find((item) => item.idBuilding === building.id);
+    if (buildReturn) {
+      const returnBundles = [];
+      const returnMaterial = Number(buildReturn.material);
+      if (Number.isFinite(returnMaterial) && returnMaterial > 0) {
+        returnBundles.push(grantOriginalTreasure(data.treasureKinds, 65, returnMaterial));
+      }
+      const returnTreasureType = Number(buildReturn.treasureType);
+      const returnParam1 = Number(buildReturn.param1);
+      if (
+        Number.isFinite(returnTreasureType) &&
+        Number.isFinite(returnParam1) &&
+        returnParam1 > 0
+      ) {
+        returnBundles.push(
+          grantOriginalTreasure(data.treasureKinds, returnTreasureType, returnParam1),
+        );
+      }
+      const returnBundle = mergeRewardBundles(returnBundles);
+      if (returnBundle.rewards.length > 0) {
+        await applyRewards(repos, ctx.tables, playerId, returnBundle.rewards, now);
+      }
+    }
     const wallet = await readWallet(tx, playerId);
     const materials = await readCityMaterials(repos, playerId);
     return Wp12CityBuildResponseSchema.parse({
@@ -1178,12 +1201,21 @@ export async function harvestWp12CityBuilding(ctx: AppContext, playerId: string,
     }
     const roll = seedToRoll(ctx.nextSeed());
     const drop = pickHarvestTreasure(data.city.harvestTreasures, row.buildingId, roll);
-    if (!drop) throw appError('NOT_FOUND', '该建筑暂无可收获产出', { instanceId, buildingId: row.buildingId });
-    const bundle = mergeRewardBundles([
-      grantOriginalTreasure(data.treasureKinds, drop.treasureType, drop.param1),
-    ]);
+    const harvestConfig = data.city.harvests.find((item) => item.id === row.buildingId);
+    const materialReturn = Math.max(0, Math.floor(harvestConfig?.materialReturn ?? 0));
+    if (!drop && materialReturn <= 0) {
+      throw appError('NOT_FOUND', '该建筑暂无可收获产出', { instanceId, buildingId: row.buildingId });
+    }
+    const bundles = [];
+    if (drop) {
+      bundles.push(grantOriginalTreasure(data.treasureKinds, drop.treasureType, drop.param1));
+    }
+    if (materialReturn > 0) {
+      bundles.push(grantOriginalTreasure(data.treasureKinds, 65, materialReturn));
+    }
+    const bundle = mergeRewardBundles(bundles);
     if (bundle.rewards.length === 0 && bundle.unmapped.length === 0) {
-      throw appError('VALIDATION_ERROR', '收获掉落为空', { dropId: drop.id });
+      throw appError('VALIDATION_ERROR', '收获掉落为空', { dropId: drop?.id ?? 0 });
     }
     if (bundle.rewards.length > 0) {
       await applyRewards(repos, ctx.tables, playerId, bundle.rewards, now);
@@ -1196,8 +1228,10 @@ export async function harvestWp12CityBuilding(ctx: AppContext, playerId: string,
     const wallet = await readWallet(tx, playerId);
     return Wp12CityHarvestResponseSchema.parse({
       placed: toPlacedView(data, refreshed),
-      dropId: drop.id,
-      treasureName: findTreasureKind(data.treasureKinds, drop.treasureType)?.name ?? `treasure_${drop.treasureType}`,
+      dropId: drop?.id ?? 0,
+      treasureName: drop
+        ? (findTreasureKind(data.treasureKinds, drop.treasureType)?.name ?? `treasure_${drop.treasureType}`)
+        : (findTreasureKind(data.treasureKinds, 65)?.name ?? BUILDING_MATERIAL_CURRENCY),
       cooldownSec,
       rewards: bundle.rewards,
       unmapped: bundle.unmapped,
@@ -1219,6 +1253,9 @@ export async function startWp12CityEvent(
   const now = ctx.now();
 
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) toWalletOnMissing();
     const existing = await findActiveCityEvent(tx, playerId);
     if (existing) {
       throw appError('CONFLICT', '已有进行中的城市事件', { instanceId: existing.id, eventId: existing.eventId });
@@ -1545,6 +1582,9 @@ export async function startWp12Patrol(ctx: AppContext, playerId: string): Promis
   const now = ctx.now();
 
   const session = await ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) toWalletOnMissing();
     const existing = await tx
       .select()
       .from(p9Wp12PatrolSessions)
@@ -1609,6 +1649,7 @@ export async function chooseWp12Patrol(
       battleReport = simulateBattle({
         mode: 'PVE',
         seed,
+        formationId: battleContext.formationTemplateId,
         units: [...battleContext.units, ...enemyUnits],
         ...(battleContext.spiritBeast
           ? { spiritBeasts: { PLAYER: battleContext.spiritBeast } }
@@ -1775,6 +1816,9 @@ export async function refreshWp12FlipState(ctx: AppContext, playerId: string): P
   const now = ctx.now();
   const dateKey = utcDateString(now);
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) toWalletOnMissing();
     await getOrCreateFlipRow(tx, playerId, dateKey, now);
     const row = await getOrCreateFlipRow(tx, playerId, dateKey, now);
     if (row.refreshes >= 1) throw appError('CONFLICT', '今日已刷新过翻牌', { refreshes: row.refreshes });

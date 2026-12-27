@@ -63,7 +63,23 @@ export function Wp13NationSection({
 
   const attack = (city: Wp13NationCity) =>
     run(`battle:${city.id}`, async () => {
+      const stationId = state?.profile?.stationCityId ?? null;
+      const stationCity =
+        stationId !== null ? state?.cities.find((entry) => entry.id === stationId) ?? null : null;
+      const myPlayerId = usePlayerStore.getState().snapshot?.player.id;
+      const stationIsMine =
+        stationCity !== null &&
+        (stationCity.ownerPlayerId === myPlayerId ||
+          (state?.myGuildId !== null && stationCity.ownerGuildId === state?.myGuildId));
+      const fromCityId =
+        stationId !== null &&
+        stationId !== city.id &&
+        stationIsMine &&
+        city.adjacentCityIds.includes(stationId)
+          ? stationId
+          : undefined;
       const response = await wp13Api.nationBattle(city.id, {
+        ...(fromCityId !== undefined ? { fromCityId } : {}),
         ...(selectedCards.length > 0 ? { cardIds: selectedCards } : {}),
       });
       setLastBattle(response);
@@ -152,6 +168,23 @@ export function Wp13NationSection({
     (selected.ownerPlayerId === usePlayerStore.getState().snapshot?.player.id ||
       (state.myGuildId !== null && selected.ownerGuildId === state.myGuildId));
   const profile = state.profile;
+  const stationCityId = profile?.stationCityId ?? null;
+  const isAtSelected = selected !== null && stationCityId === selected.id;
+  const isAdjacentToStation =
+    selected !== null &&
+    stationCityId !== null &&
+    selected.adjacentCityIds.includes(stationCityId);
+  const canAttackSelected =
+    selected !== null &&
+    !isMine &&
+    !profile?.awaitingRevive &&
+    profile?.movingToCityId === null &&
+    (stationCityId === null || isAtSelected || isAdjacentToStation);
+  const canMarchSelected =
+    selected !== null &&
+    profile?.movingToCityId === null &&
+    !isAtSelected &&
+    isAdjacentToStation;
   const battleCards = state.cards.filter((card) => card.id >= 1 && card.id <= 5 && (card.owned ?? 0) > 0);
   const lastReport = lastBattle?.battleReport ?? null;
 
@@ -279,20 +312,30 @@ export function Wp13NationSection({
                 <div className="grid gap-2">
                   <SealButton
                     loading={busy === `battle:${selected.id}`}
-                    disabled={busy !== null || isMine}
+                    disabled={busy !== null || !canAttackSelected}
                     onClick={() => void attack(selected)}
                   >
                     <Swords size={15} aria-hidden="true" />
-                    {isMine ? '己方城池' : '宣战并结算'}
+                    {isMine
+                      ? '己方城池'
+                      : profile?.awaitingRevive
+                        ? '待复苏（请使用复苏卡）'
+                        : !isAtSelected && !isAdjacentToStation && stationCityId !== null
+                          ? '需先行军至相邻城池'
+                          : '宣战并结算'}
                   </SealButton>
                   <SealButton
                     variant="secondary"
                     loading={busy === `march:${selected.id}`}
-                    disabled={busy !== null || isMine || profile?.movingToCityId !== null}
+                    disabled={busy !== null || !canMarchSelected}
                     onClick={() => void march(selected)}
                   >
                     <Route size={15} aria-hidden="true" />
-                    行军至 #{selected.id}
+                    {isAtSelected
+                      ? `已驻扎 #${selected.id}`
+                      : isMine
+                        ? `调兵至己方 #${selected.id}`
+                        : `行军至 #${selected.id}`}
                   </SealButton>
                   <SealButton
                     variant="secondary"

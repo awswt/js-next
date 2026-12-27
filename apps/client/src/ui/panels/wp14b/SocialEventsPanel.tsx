@@ -147,13 +147,37 @@ function FriendCardView({
                   },
                 ],
                 [
+                  'assist-elite',
+                  '助战老妖',
+                  async () => {
+                    refreshAfterPlayerState(
+                      await wp14bSocialEventsApi.assist({
+                        targetPlayerId: card.playerId,
+                        kind: 'ELITE',
+                      }),
+                    );
+                  },
+                ],
+                [
                   'assist-demon',
-                  '助战魔王',
+                  '助战魔头',
                   async () => {
                     refreshAfterPlayerState(
                       await wp14bSocialEventsApi.assist({
                         targetPlayerId: card.playerId,
                         kind: 'DEMON',
+                      }),
+                    );
+                  },
+                ],
+                [
+                  'assist-mutant',
+                  '助战魔王',
+                  async () => {
+                    refreshAfterPlayerState(
+                      await wp14bSocialEventsApi.assist({
+                        targetPlayerId: card.playerId,
+                        kind: 'MUTANT',
                       }),
                     );
                   },
@@ -657,7 +681,7 @@ function LotterySection() {
     void load();
   }, [load]);
 
-  const draw = async (count: 1 | 10) => {
+  const draw = async (count: 1 | 5 | 10) => {
     if (busy) return;
     setBusy(`draw:${count}`);
     try {
@@ -742,11 +766,11 @@ function LotterySection() {
         </SealButton>
         <SealButton
           variant="secondary"
-          loading={busy === 'draw:10'}
-          disabled={busy !== null || (state?.drawsAvailable ?? 0) < 10}
-          onClick={() => void draw(10)}
+          loading={busy === 'draw:5'}
+          disabled={busy !== null || (state?.drawsAvailable ?? 0) < 5}
+          onClick={() => void draw(5)}
         >
-          十连抽（{(state?.drawCost ?? 10) * 10} 友情点）
+          五连抽（{(state?.drawCost ?? 10) * 5} 友情点）
         </SealButton>
         <SealButton
           loading={busy === 'chest'}

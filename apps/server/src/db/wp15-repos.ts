@@ -145,6 +145,52 @@ export function createWp15Repositories(exec: DbExecutor) {
           ),
         );
     },
+    async setBlocked(
+      playerId: string,
+      targetId: string,
+      active: boolean,
+      now: number,
+    ): Promise<void> {
+      if (active) {
+        await exec
+          .insert(p9Wp14bFriendLinks)
+          .values({
+            playerId,
+            targetId,
+            kind: 'BLOCK',
+            createdAt: now,
+            updatedAt: now,
+          })
+          .onConflictDoNothing();
+        await exec
+          .delete(p9Wp14bFriendLinks)
+          .where(
+            and(
+              eq(p9Wp14bFriendLinks.kind, 'FOLLOW'),
+              or(
+                and(
+                  eq(p9Wp14bFriendLinks.playerId, playerId),
+                  eq(p9Wp14bFriendLinks.targetId, targetId),
+                ),
+                and(
+                  eq(p9Wp14bFriendLinks.playerId, targetId),
+                  eq(p9Wp14bFriendLinks.targetId, playerId),
+                ),
+              ),
+            ),
+          );
+        return;
+      }
+      await exec
+        .delete(p9Wp14bFriendLinks)
+        .where(
+          and(
+            eq(p9Wp14bFriendLinks.playerId, playerId),
+            eq(p9Wp14bFriendLinks.targetId, targetId),
+            eq(p9Wp14bFriendLinks.kind, 'BLOCK'),
+          ),
+        );
+    },
   };
 
   const duelsRepo = {

@@ -93,6 +93,7 @@ import {
   rescueDailyRewards,
   rescueTokenForQuest,
   rescueTokenGain,
+  resolveCraftSchedule,
   resolveNationBattle,
   resolveOriginalTreasureReward,
   selectCraftSupportBonus,
@@ -935,13 +936,23 @@ export async function joinGuild(
 ): Promise<Wp13JoinGuildResponse> {
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
+  const lock = ctx.db.dialect === 'postgres' ? ' FOR UPDATE' : '';
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const existing = await dbQuery(
       tx,
       'SELECT guild_id FROM p9_wp13_guild_members WHERE player_id = ?',
       [playerId],
     );
     if (existing.length > 0) throw appError('CONFLICT', '已加入其他同盟');
+    const lockedGuild = await dbQuery(
+      tx,
+      `SELECT id FROM p9_wp13_guilds WHERE id = ?${lock}`,
+      [guildId],
+    );
+    if (lockedGuild.length === 0) throw appError('NOT_FOUND', '同盟不存在');
     const guild = await loadGuildSummary(tx, catalog, guildId);
     if (!guild) throw appError('NOT_FOUND', '同盟不存在');
     if (guild.memberCount >= guild.capacity) throw appError('CONFLICT', '同盟成员已满');
@@ -1002,15 +1013,21 @@ export async function resolveGuildApplication(
 ): Promise<Wp13GuildStateResponse> {
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
+  const lock = ctx.db.dialect === 'postgres' ? ' FOR UPDATE' : '';
   return ctx.db.withTransaction(async (tx) => {
     const actor = await requireMembership(tx, playerId);
     if (!guildMemberCan(actor.role, 'APPROVE')) {
       throw appError('FORBIDDEN', '仅盟主或官员可审批申请');
     }
+    await dbQuery(
+      tx,
+      `SELECT id FROM p9_wp13_guilds WHERE id = ?${lock}`,
+      [actor.guildId],
+    );
     const apps = await dbQuery(
       tx,
       `SELECT * FROM p9_wp13_guild_applications
-       WHERE id = ? AND guild_id = ? AND status = 'PENDING'`,
+       WHERE id = ? AND guild_id = ? AND status = 'PENDING'${lock}`,
       [applicationId, actor.guildId],
     );
     const app = apps[0];
@@ -1027,6 +1044,8 @@ export async function resolveGuildApplication(
     if (!guild) throw appError('NOT_FOUND', '同盟不存在');
     if (guild.memberCount >= guild.capacity) throw appError('CONFLICT', '同盟成员已满');
     const applicantId = str(app, 'player_id');
+    const repos = createRepositories(tx);
+    await repos.players.findByIdForUpdate(applicantId);
     const hasGuild = await dbQuery(
       tx,
       'SELECT guild_id FROM p9_wp13_guild_members WHERE player_id = ?',
@@ -1189,7 +1208,11 @@ export async function donateGuild(
 ): Promise<Wp13DonateGuildResponse> {
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
+  const lock = ctx.db.dialect === 'postgres' ? ' FOR UPDATE' : '';
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const member = await requireMembership(tx, playerId);
     const dateKey = utcDay(now);
     const used = str(member.row, 'last_donate_date') === dateKey ? num(member.row, 'donations_today') : 0;
@@ -1200,7 +1223,7 @@ export async function donateGuild(
     await debit(tx, playerId, cost, now);
     const contribution = guildContributionForDonation(body.resource, body.amount);
     const guildExp = guildExpForDonation(body.resource, body.amount);
-    const guildRows = await dbQuery(tx, 'SELECT * FROM p9_wp13_guilds WHERE id = ?', [
+    const guildRows = await dbQuery(tx, `SELECT * FROM p9_wp13_guilds WHERE id = ?${lock}`, [
       member.guildId,
     ]);
     const guildRow = guildRows[0];
@@ -1228,7 +1251,6 @@ export async function donateGuild(
        WHERE id = ?`,
       [nextExp, nextLevel, contribution, now, member.guildId],
     );
-    const repos = createRepositories(tx);
     const playerState = await settle(repos, ctx.tables, playerId, now);
     const guild = await loadGuildSummary(tx, catalog, member.guildId);
     if (!guild) throw appError('INTERNAL_ERROR', '同盟状态刷新失败');
@@ -1252,6 +1274,7 @@ export async function upgradeGuildTech(
 ): Promise<Wp13UpgradeTechResponse> {
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
+  const lock = ctx.db.dialect === 'postgres' ? ' FOR UPDATE' : '';
   return ctx.db.withTransaction(async (tx) => {
     const member = await requireMembership(tx, playerId);
     if (!guildMemberCan(member.role, 'TECH_UPGRADE')) {
@@ -1261,6 +1284,12 @@ export async function upgradeGuildTech(
       (row) => Math.floor(num(row, 'id')) === techId,
     );
     if (!template) throw appError('NOT_FOUND', '同盟科技不存在');
+    const lockedGuild = await dbQuery(
+      tx,
+      `SELECT id FROM p9_wp13_guilds WHERE id = ?${lock}`,
+      [member.guildId],
+    );
+    if (lockedGuild.length === 0) throw appError('NOT_FOUND', '同盟不存在');
     const guildBefore = await loadGuildSummary(tx, catalog, member.guildId);
     if (!guildBefore) throw appError('NOT_FOUND', '同盟不存在');
     const techRows = await dbQuery(
@@ -1539,9 +1568,15 @@ async function settleNationProfile(
   }
   const resourceAt = Math.max(0, Math.floor(num(row, 'resource_at', now)));
   const elapsed = Math.max(0, now - resourceAt);
+  const wholeMinutes = Math.floor(elapsed / 60_000);
   const income = nationResourceIncome(num(row, 'resource'), perMinute, elapsed);
-  if (elapsed >= 60_000 || income.gained > 0 || resourceAt === 0) {
-    const nextResourceAt = income.gained > 0 || elapsed >= 60_000 ? now : resourceAt;
+  if (wholeMinutes > 0 || income.gained > 0 || resourceAt === 0) {
+    const nextResourceAt =
+      resourceAt === 0
+        ? now
+        : wholeMinutes > 0
+          ? resourceAt + wholeMinutes * 60_000
+          : resourceAt;
     await dbQuery(
       tx,
       `UPDATE p9_wp13_nation_profiles
@@ -1865,6 +1900,9 @@ export async function attackNationCity(
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     await ensureNationCities(tx, catalog, now);
     await ensureNationParticipant(tx, playerId, seasonKey, now);
     const membership = await getMembershipOptional(tx, playerId);
@@ -1884,24 +1922,28 @@ export async function attackNationCity(
       );
       const prior = priorRows[0];
       if (prior) {
+        const priorCityId = Math.floor(num(prior, 'city_id'));
+        if (priorCityId !== cityId) {
+          throw appError('CONFLICT', '该请求编号已用于进攻其他城池');
+        }
         const replay = await findWp13ReplayByStageId(
           tx,
           playerId,
           `wp13_nation:${str(prior, 'id')}`,
         );
         const views = await loadNationCityViews(tx, catalog, playerId, now);
-        const city = views.find((item) => item.id === cityId);
+        const city = views.find((item) => item.id === priorCityId);
         if (!city) throw appError('INTERNAL_ERROR', '重放国战城池缺失');
-        const repos = createRepositories(tx);
         const playerState = await settle(repos, ctx.tables, playerId, now);
+        const priorWon = boolValue(prior.won);
         return {
           city,
-          won: boolValue(prior.won),
+          won: priorWon,
           seed: Math.max(0, Math.floor(num(prior, 'seed'))),
           attackPower: Math.max(1, Math.floor(num(prior, 'attack_power', 1))),
           defensePower: Math.max(1, Math.floor(num(prior, 'defense_power', 1))),
           contributionGained: Math.max(0, Math.floor(num(prior, 'contribution'))),
-          reputationGained: boolValue(prior.won) ? 20 : 5,
+          reputationGained: priorWon ? 20 + player.level * 2 : 5,
           rewards: parseRewards(prior.rewards_json),
           ...(replay
             ? { battleReport: replay.report, replayId: replay.id }
@@ -1911,12 +1953,21 @@ export async function attackNationCity(
       }
     }
     const lockSuffix = ctx.db.dialect === 'postgres' ? ' FOR UPDATE' : '';
-    const cityRows = await dbQuery(
-      tx,
-      `SELECT * FROM p9_wp13_nation_cities WHERE city_id = ?${lockSuffix}`,
-      [cityId],
-    );
-    const cityRow = cityRows[0];
+    const cityIdsToLock = [
+      ...new Set(
+        fromCityId !== null && fromCityId !== undefined ? [fromCityId, cityId] : [cityId],
+      ),
+    ].sort((a, b) => a - b);
+    const lockedCities = new Map<number, Row>();
+    for (const lockCityId of cityIdsToLock) {
+      const rows = await dbQuery(
+        tx,
+        `SELECT * FROM p9_wp13_nation_cities WHERE city_id = ?${lockSuffix}`,
+        [lockCityId],
+      );
+      if (rows[0]) lockedCities.set(lockCityId, rows[0]);
+    }
+    const cityRow = lockedCities.get(cityId);
     if (!cityRow) throw appError('NOT_FOUND', '国战城池不存在');
     const template = nationTemplateMap(catalog).get(cityId);
     if (!template) throw appError('NOT_FOUND', '国战城池模板不存在');
@@ -1924,6 +1975,9 @@ export async function attackNationCity(
       str(cityRow, 'owner_player_id') === playerId ||
       (membership !== null && str(cityRow, 'owner_guild_id') === membership.guildId);
     if (sameOwner) throw appError('CONFLICT', '不能进攻己方已占领的城池');
+    if (boolValue(profileRow.awaiting_revive)) {
+      throw appError('PREREQUISITE_NOT_MET', '部队战败待复苏，请先使用复苏计略卡');
+    }
     const stationCityId =
       profileRow.station_city_id === null ? null : Math.floor(num(profileRow, 'station_city_id'));
     const movingToCityId =
@@ -1934,12 +1988,7 @@ export async function attackNationCity(
       throw appError('PREREQUISITE_NOT_MET', '部队行军中，无法进攻其他城池');
     }
     if (fromCityId !== null && fromCityId !== undefined) {
-      const fromRows = await dbQuery(
-        tx,
-        `SELECT * FROM p9_wp13_nation_cities WHERE city_id = ?${lockSuffix}`,
-        [fromCityId],
-      );
-      const fromCity = fromRows[0];
+      const fromCity = lockedCities.get(fromCityId);
       if (!fromCity) throw appError('NOT_FOUND', '出发城池不存在');
       const fromMine =
         str(fromCity, 'owner_player_id') === playerId ||
@@ -1950,10 +1999,16 @@ export async function attackNationCity(
       if (stationCityId !== fromCityId) {
         throw appError('PREREQUISITE_NOT_MET', '部队尚未抵达出发城池');
       }
+    } else if (stationCityId !== null && stationCityId !== cityId) {
+      const moveTime = nationMarchTime(
+        stationCityId,
+        cityId,
+        rowsOf(catalog, 'nation_city_neighbors'),
+      );
+      if (moveTime === null) {
+        throw appError('PREREQUISITE_NOT_MET', '目标城池不在当前驻地及相邻范围内，请先行军');
+      }
     }
-    const repos = createRepositories(tx);
-    const player = await repos.players.findByIdForUpdate(playerId);
-    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const requestedCards = cardIds ?? [];
     if (requestedCards.length > 5) throw appError('VALIDATION_ERROR', '单次最多使用 5 张计略卡');
     if (new Set(requestedCards).size !== requestedCards.length) {
@@ -2062,7 +2117,7 @@ export async function attackNationCity(
        SET station_city_id = ?, moving_to_city_id = NULL, move_from_city_id = NULL,
            move_arrive_at = NULL, awaiting_revive = ?, updated_at = ?
        WHERE player_id = ? AND season_key = ?`,
-      [nextStation, boolParam(ctx, !won), now, playerId, seasonKey],
+      [nextStation, !won ? 1 : 0, now, playerId, seasonKey],
     );
     const dayOfWeekRaw = new Date(now).getUTCDay();
     const dayOfWeek = dayOfWeekRaw === 0 ? 7 : dayOfWeekRaw;
@@ -2151,6 +2206,9 @@ export async function marchNationCity(
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     await ensureNationCities(tx, catalog, now);
     const membership = await getMembershipOptional(tx, playerId);
     const profileRow = await settleNationProfile(
@@ -2213,6 +2271,9 @@ export async function craftNationCard(
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     await ensureNationCities(tx, catalog, now);
     const template = nationCardsById(catalog).get(cardId);
     if (!template) throw appError('NOT_FOUND', '计略卡不存在');
@@ -2263,7 +2324,6 @@ export async function craftNationCard(
       seasonKey,
       { ...profileRow, resource: nextResource },
     );
-    const repos = createRepositories(tx);
     const playerState = await settle(repos, ctx.tables, playerId, now);
     return {
       cardId,
@@ -2287,6 +2347,9 @@ export async function useNationCard(
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     await ensureNationCities(tx, catalog, now);
     const template = nationCardsById(catalog).get(cardId);
     if (!template) throw appError('NOT_FOUND', '计略卡不存在');
@@ -2362,7 +2425,6 @@ export async function useNationCard(
       )
     )[0];
     const profile = await loadNationProfileView(tx, playerId, seasonKey, refreshed ?? profileRow);
-    const repos = createRepositories(tx);
     const playerState = await settle(repos, ctx.tables, playerId, now);
     return {
       cardId,
@@ -2383,9 +2445,13 @@ export async function garrisonNationCity(
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
+  const lock = ctx.db.dialect === 'postgres' ? ' FOR UPDATE' : '';
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     await ensureNationCities(tx, catalog, now);
-    const cityRows = await dbQuery(tx, 'SELECT * FROM p9_wp13_nation_cities WHERE city_id = ?', [
+    const cityRows = await dbQuery(tx, `SELECT * FROM p9_wp13_nation_cities WHERE city_id = ?${lock}`, [
       cityId,
     ]);
     const cityRow = cityRows[0];
@@ -2412,7 +2478,6 @@ export async function garrisonNationCity(
        WHERE player_id = ? AND season_key = ?`,
       [Math.max(1, Math.floor(troops / 100)), now, playerId, seasonKey],
     );
-    const repos = createRepositories(tx);
     const playerState = await settle(repos, ctx.tables, playerId, now);
     const views = await loadNationCityViews(tx, catalog, playerId, now);
     const city = views.find((item) => item.id === cityId);
@@ -3132,6 +3197,9 @@ export async function heartenBrawl(
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const dateKey = utcDay(now);
     const row = await ensureBrawlProfile(tx, ctx, playerId, dateKey, now);
     const level = Math.max(0, Math.floor(num(row, 'hearten_level')));
@@ -3152,7 +3220,6 @@ export async function heartenBrawl(
        WHERE player_id = ? AND date_key = ?`,
       [nextLevel, now, playerId, dateKey],
     );
-    const repos = createRepositories(tx);
     const playerState = await settle(repos, ctx.tables, playerId, now);
     const state = await buildBrawlStateTx(tx, ctx, catalog, playerId, now);
     return {
@@ -3432,6 +3499,8 @@ export async function battleAssault(
   const dateKey = utcDay(now);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const levelRows = rowsOf(catalog, 'assault_stronghold_levels');
     const rateRows = rowsOf(catalog, 'assault_stronghold_monster_rates');
     if (body.requestId) {
@@ -3529,7 +3598,6 @@ export async function battleAssault(
           storedFormation.slot5 ? { slot: 5, heroId: storedFormation.slot5 } : null,
           storedFormation.slot6 ? { slot: 6, heroId: storedFormation.slot6 } : null,
           storedFormation.slot7 ? { slot: 7, heroId: storedFormation.slot7 } : null,
-          storedFormation.slot8 ? { slot: 8, heroId: storedFormation.slot8 } : null,
         ].filter((entry): entry is { slot: number; heroId: string } => entry !== null)
       : [];
     const requestedFormation =
@@ -3546,11 +3614,14 @@ export async function battleAssault(
     let formationCost = 0;
     for (const entry of requestedFormation) {
       if (
+        !Number.isInteger(entry.slot) ||
+        entry.slot < 0 ||
+        entry.slot > 7 ||
         usedSlots.has(entry.slot) ||
         usedHeroes.has(entry.heroId) ||
         !ownedById.has(entry.heroId)
       ) {
-        throw appError('FORMATION_INVALID', '要塞阵型包含重复或未拥有的武将');
+        throw appError('FORMATION_INVALID', '要塞阵型包含无效槽位、重复或未拥有的武将');
       }
       if (deadSet.has(entry.heroId)) {
         throw appError('FORMATION_INVALID', '阵亡武将需先复活才能上阵');
@@ -3569,7 +3640,7 @@ export async function battleAssault(
       );
     }
     const formationSlots = requestedFormation;
-    const formationValues = new Array<string | null>(9).fill(null);
+    const formationValues = new Array<string | null>(8).fill(null);
     for (const entry of formationSlots) formationValues[entry.slot] = entry.heroId;
     const formationRow: PlayerFormationRow = {
       playerId,
@@ -3581,7 +3652,7 @@ export async function battleAssault(
       slot5: formationValues[5] ?? null,
       slot6: formationValues[6] ?? null,
       slot7: formationValues[7] ?? null,
-      slot8: formationValues[8] ?? null,
+      slot8: null,
       formationTemplateId: storedFormation?.formationTemplateId ?? '1',
       luoshuLevel: storedFormation?.luoshuLevel ?? 0,
       updatedAt: now,
@@ -3594,8 +3665,6 @@ export async function battleAssault(
       techSpirit,
       { formationRowOverride: formationRow },
     );
-    const player = await repos.players.findByIdForUpdate(playerId);
-    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const wave = assaultMonsterWave(monsterType, rowsOf(catalog, 'assault_stronghold_monsters'));
     const enemyLevel =
       Math.max(1, player.level) + Math.max(1, body.level - 1) + (boss ? 5 : 0);
@@ -3787,6 +3856,8 @@ export async function buyAssaultStamina(
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const claimKey = `stamina:${body.requestId ?? randomUUID()}`;
     const prior = body.requestId ? await assaultPurchaseDone(tx, playerId, claimKey) : null;
     if (prior !== null) {
@@ -3845,6 +3916,8 @@ export async function buyAssaultDouble(
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const claimKey = `double:${body.requestId ?? randomUUID()}`;
     const prior = body.requestId ? await assaultPurchaseDone(tx, playerId, claimKey) : null;
     if (prior !== null) {
@@ -3901,6 +3974,8 @@ export async function reviveAssaultHero(
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const claimKey = `revive:${body.heroId}:${body.requestId ?? randomUUID()}`;
     const prior = body.requestId ? await assaultPurchaseDone(tx, playerId, claimKey) : null;
     if (prior !== null) {
@@ -3951,6 +4026,9 @@ export async function refreshAssault(
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const { runtime } = await loadAssaultContext(tx, ctx, playerId, seasonKey, now);
     const refreshAt = Math.max(now, Math.floor(num(runtime, 'refresh_at', now)));
     if (now < refreshAt) {
@@ -3982,6 +4060,9 @@ export async function finishAssault(
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const { row, runtime } = await loadAssaultContext(tx, ctx, playerId, seasonKey, now);
     const layer = Math.max(1, Math.floor(num(runtime, 'layer', 1)));
     const strongholdsCleared = Math.max(
@@ -4009,8 +4090,6 @@ export async function finishAssault(
        WHERE player_id = ? AND season_key = ?`,
       [nextLayer, now + WP13_ASSAULT_REFRESH_INTERVAL_MS, now, playerId, seasonKey],
     );
-    const repos = createRepositories(tx);
-    await repos.players.findByIdForUpdate(playerId);
     return {
       finished: true,
       layer,
@@ -4406,6 +4485,9 @@ export async function refreshPointRace(
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const row = await ensurePointRaceProfile(tx, playerId, seasonKey, now);
     const refreshUsed = Math.max(0, Math.floor(num(row, 'refresh_used')));
     if (refreshUsed >= 3) throw appError('CONFLICT', '今日积分赛刷新已达 3 次上限');
@@ -4417,7 +4499,6 @@ export async function refreshPointRace(
        WHERE player_id = ? AND season_key = ?`,
       [refreshUsed + 1, now, playerId, seasonKey],
     );
-    const repos = createRepositories(tx);
     const playerState = await settle(repos, ctx.tables, playerId, now);
     const state = await buildPointRaceStateTx(tx, catalog, playerId, now);
     return {
@@ -4438,6 +4519,9 @@ export async function claimPointRace(
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const row = await ensurePointRaceProfile(tx, playerId, seasonKey, now);
     const points = Math.max(0, Math.floor(num(row, 'points')));
     const level = pointRaceLevelForPoints(points);
@@ -4588,6 +4672,9 @@ export async function challengeRescueQuest(
   const now = ctx.now();
   const dateKey = utcDay(now);
   return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const quest = rowsOf(catalog, 'rescue_quest_templates').find(
       (item) => Math.floor(num(item, 'id')) === questId,
     );
@@ -4597,9 +4684,6 @@ export async function challengeRescueQuest(
     if (cleared.includes(questId)) {
       throw appError('CONFLICT', '该驰援关卡今日已通关');
     }
-    const repos = createRepositories(tx);
-    const player = await repos.players.findByIdForUpdate(playerId);
-    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const seed = ctx.nextSeed() >>> 0;
     const npcRows = rowsOf(catalog, 'rescue_quest_npcs').filter(
       (item) => Math.floor(num(item, 'questid')) === questId,
@@ -5026,6 +5110,7 @@ export async function getTeamfightState(
   ctx: AppContext,
   playerId?: string,
 ): Promise<Wp13TeamfightStateResponse> {
+  await ensureTeamfightRuntimeSchema(ctx.db);
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const season = teamfightContext(ctx, catalog, now);
@@ -5035,7 +5120,6 @@ export async function getTeamfightState(
       return buildTeamfightStateTx(tx, season, null);
     });
   }
-  await ensureTeamfightRuntimeSchema(ctx.db);
   return ctx.db.withTransaction(async (tx) => {
     await ensureTeamfightSeason(tx, season);
     const profile = await settleTeamfightProfile(tx, ctx, season, playerId);
@@ -5142,12 +5226,18 @@ async function teamfightEnemyUnits(
   cityType: number,
   ownerPlayerId: string | null,
   seed: number,
-): Promise<ReturnType<typeof buildWp13GuardUnits>> {
+): Promise<{
+  units: ReturnType<typeof buildWp13GuardUnits>;
+  spiritBeast?: Awaited<ReturnType<typeof loadWp13PlayerContext>>['spiritBeast'];
+}> {
   if (ownerPlayerId && ownerPlayerId !== playerId) {
     try {
       const opponent = await loadWp13PlayerContext(repos, ctx.tables, ownerPlayerId);
       if (opponent.units.length > 0) {
-        return opponent.units.map((unit) => ({ ...unit, side: 'ENEMY' as const }));
+        return {
+          units: opponent.units.map((unit) => ({ ...unit, side: 'ENEMY' as const })),
+          ...(opponent.spiritBeast ? { spiritBeast: opponent.spiritBeast } : {}),
+        };
       }
     } catch {
       // 对手未布阵或数据不完整时，使用该城点的配置守卫兜底。
@@ -5155,13 +5245,15 @@ async function teamfightEnemyUnits(
   }
   const basecamp = cityType === WP13_TEAMFIGHT_CITY_TYPE.BASECAMP;
   const fortress = cityType === WP13_TEAMFIGHT_CITY_TYPE.FORTRESS || cityType === WP13_TEAMFIGHT_CITY_TYPE.TOWN;
-  return buildWp13GuardUnits(ctx.tables, {
-    prefix: `wp13_teamfight_${cityId}_${seed}`,
-    level: Math.max(1, playerLevel + (basecamp ? 4 : fortress ? 1 : -2)),
-    star: basecamp ? 4 : fortress ? 3 : 2,
-    count: basecamp ? 5 : fortress ? 4 : 3,
-    rotation: seed + cityId,
-  });
+  return {
+    units: buildWp13GuardUnits(ctx.tables, {
+      prefix: `wp13_teamfight_${cityId}_${seed}`,
+      level: Math.max(1, playerLevel + (basecamp ? 4 : fortress ? 1 : -2)),
+      star: basecamp ? 4 : fortress ? 3 : 2,
+      count: basecamp ? 5 : fortress ? 4 : 3,
+      rotation: seed + cityId,
+    }),
+  };
 }
 
 export async function commandTeamfight(
@@ -5224,8 +5316,13 @@ export async function commandTeamfight(
           ? 0
           : nationMarchTime(stationCityId, targetCityId, rowsOf(catalog, 'teamfight_city_neighbors'));
         if (adjacency === null) throw appError('PREREQUISITE_NOT_MET', '只能攻击驻地或相邻城池');
-        const cityRows = await loadTeamfightCityRows(tx, season.seasonKey);
-        const runtimeCity = cityRows.get(targetCityId);
+        const lock = ctx.db.dialect === 'postgres' ? ' FOR UPDATE' : '';
+        const lockedCityRows = await dbQuery(
+          tx,
+          `SELECT * FROM p9_wp13_teamfight_cities WHERE season_key = ? AND city_id = ?${lock}`,
+          [season.seasonKey, targetCityId],
+        );
+        const runtimeCity = lockedCityRows[0];
         if (!runtimeCity) throw appError('NOT_FOUND', '团战城池未初始化');
         if (Math.floor(num(runtimeCity, 'owner_side')) === side) {
           throw appError('CONFLICT', '不能攻击己方阵营城池');
@@ -5240,7 +5337,7 @@ export async function commandTeamfight(
         }
         const seed = ctx.nextSeed() >>> 0;
         const playerContext = await loadWp13PlayerContext(repos, ctx.tables, playerId);
-        const enemyUnits = await teamfightEnemyUnits(
+        const enemyContext = await teamfightEnemyUnits(
           tx,
           ctx,
           repos,
@@ -5251,13 +5348,17 @@ export async function commandTeamfight(
           ownerPlayerId,
           seed,
         );
+        const spiritBeasts: {
+          PLAYER?: NonNullable<typeof playerContext.spiritBeast>;
+          ENEMY?: NonNullable<typeof enemyContext.spiritBeast>;
+        } = {};
+        if (playerContext.spiritBeast) spiritBeasts.PLAYER = playerContext.spiritBeast;
+        if (enemyContext.spiritBeast) spiritBeasts.ENEMY = enemyContext.spiritBeast;
         const battleReport = simulateBattle({
           mode: 'PVP',
           seed,
-          units: [...playerContext.units, ...enemyUnits],
-          ...(playerContext.spiritBeast
-            ? { spiritBeasts: { PLAYER: playerContext.spiritBeast } }
-            : {}),
+          units: [...playerContext.units, ...enemyContext.units],
+          ...(Object.keys(spiritBeasts).length > 0 ? { spiritBeasts } : {}),
         });
         const won = battleReport.summary.winnerSide === 'PLAYER';
         const garrisonRemaining = won ? Math.max(0, garrison - 1) : garrison;
@@ -5342,8 +5443,13 @@ export async function commandTeamfight(
         if (teamfightCityType(targetTemplate) === WP13_TEAMFIGHT_CITY_TYPE.GRAVE) {
           throw appError('CONFLICT', '墓地不可占领');
         }
-        const cityRows = await loadTeamfightCityRows(tx, season.seasonKey);
-        const runtimeCity = cityRows.get(targetCityId);
+        const lock = ctx.db.dialect === 'postgres' ? ' FOR UPDATE' : '';
+        const lockedCityRows = await dbQuery(
+          tx,
+          `SELECT * FROM p9_wp13_teamfight_cities WHERE season_key = ? AND city_id = ?${lock}`,
+          [season.seasonKey, targetCityId],
+        );
+        const runtimeCity = lockedCityRows[0];
         if (!runtimeCity) throw appError('NOT_FOUND', '团战城池未初始化');
         if (Math.floor(num(runtimeCity, 'owner_side')) === side) {
           throw appError('CONFLICT', '该城池已属于己方阵营');
@@ -5542,30 +5648,44 @@ export async function buyTeamfightShopItem(
     );
     if (!shopRow) throw appError('NOT_FOUND', '团战商店商品不存在');
     const costHonorPoint = Math.max(0, Math.floor(num(shopRow, 'cost_honor_point')));
-    const claimKey = input.requestId
-      ? `teamfight-shop:${input.requestId}`
-      : `teamfight-shop:${randomUUID()}`;
-    const existingRows = await dbQuery(
-      tx,
-      `SELECT rewards_json FROM p9_wp13_claim_ledger
-       WHERE player_id = ? AND claim_type = ? AND claim_key = ? LIMIT 1`,
-      [playerId, 'teamfight_shop', claimKey],
+    const expectedReward = resolveOriginalTreasureReward(
+      Math.floor(num(shopRow, 'item_treasure_type')),
+      Math.floor(num(shopRow, 'item_param1')),
     );
-    if (existingRows[0]) {
-      const rewards = parseRewards(str(existingRows[0], 'rewards_json', '[]'));
-      const balance = await repos.wp7.currencies.get(playerId, 'honor_point');
-      const playerState = await settle(repos, ctx.tables, playerId, season.now);
-      const state = await buildTeamfightStateTx(tx, season, profile);
-      return {
-        operate: 'OK',
-        itemId: input.itemId,
-        costHonorPoint,
-        honorPointConsumed: costHonorPoint,
-        honorPointBalance: balance,
-        rewards,
-        playerState,
-        state,
-      };
+    if (!expectedReward) throw appError('INTERNAL_ERROR', '团战商店奖励类型尚未映射');
+    const claimKey = input.requestId ? `teamfight-shop:${input.requestId}` : null;
+    if (claimKey) {
+      const existingRows = await dbQuery(
+        tx,
+        `SELECT rewards_json FROM p9_wp13_claim_ledger
+         WHERE player_id = ? AND claim_type = ? AND claim_key = ? LIMIT 1`,
+        [playerId, 'teamfight_shop', claimKey],
+      );
+      if (existingRows[0]) {
+        const rewards = parseRewards(str(existingRows[0], 'rewards_json', '[]'));
+        const sameItem =
+          rewards.length === 1 &&
+          rewards[0]?.type === expectedReward.type &&
+          rewards[0]?.amount === expectedReward.amount &&
+          rewards[0]?.itemId === expectedReward.itemId &&
+          rewards[0]?.currencyId === expectedReward.currencyId;
+        if (!sameItem) {
+          throw appError('CONFLICT', '该请求编号已用于兑换其他商品');
+        }
+        const balance = await repos.wp7.currencies.get(playerId, 'honor_point');
+        const playerState = await settle(repos, ctx.tables, playerId, season.now);
+        const state = await buildTeamfightStateTx(tx, season, profile);
+        return {
+          operate: 'OK',
+          itemId: input.itemId,
+          costHonorPoint,
+          honorPointConsumed: costHonorPoint,
+          honorPointBalance: balance,
+          rewards,
+          playerState,
+          state,
+        };
+      }
     }
     const spent = await repos.wp7.currencies.trySpend(playerId, 'honor_point', costHonorPoint, season.now);
     if (!spent) {
@@ -5575,13 +5695,10 @@ export async function buyTeamfightShopItem(
         `荣誉点不足（需要 ${costHonorPoint}，当前 ${balance}）`,
       );
     }
-    const reward = resolveOriginalTreasureReward(
-      Math.floor(num(shopRow, 'item_treasure_type')),
-      Math.floor(num(shopRow, 'item_param1')),
-    );
-    if (!reward) throw appError('INTERNAL_ERROR', '团战商店奖励类型尚未映射');
-    const rewards = await applyRewards(repos, ctx.tables, playerId, [reward], season.now);
-    await insertClaimLedger(tx, playerId, 'teamfight_shop', claimKey, rewards, season.now);
+    const rewards = await applyRewards(repos, ctx.tables, playerId, [expectedReward], season.now);
+    if (claimKey) {
+      await insertClaimLedger(tx, playerId, 'teamfight_shop', claimKey, rewards, season.now);
+    }
     const balance = await repos.wp7.currencies.get(playerId, 'honor_point');
     const playerState = await settle(repos, ctx.tables, playerId, season.now);
     const state = await buildTeamfightStateTx(tx, season, profile);
@@ -5619,20 +5736,60 @@ function craftSupportBonusRows(catalog: Wp13Catalog): Array<{
     }));
 }
 
+function normalCraftTimeRow(catalog?: Wp13Catalog): Row | null {
+  if (!catalog) return null;
+  const rows = rowsOf(catalog, 'craft_times');
+  return (
+    rows.find((row) => Math.floor(num(row, 'id')) === 2) ??
+    rows.find((row) => str(row, 'name') === 'normal') ??
+    rows[0] ??
+    null
+  );
+}
+
 async function ensureCraftSeasonTx(
   tx: DbExecutor,
   seasonKey: string,
   now: number,
+  catalog?: Wp13Catalog,
 ): Promise<void> {
+  const timeRow = normalCraftTimeRow(catalog);
+  const currentStage = resolveCraftSchedule(now, timeRow);
   for (const matchType of WP13_CRAFT_SUPPORT_MATCH_TYPES) {
     await dbQuery(
       tx,
       `INSERT INTO p9_wp13_craft_contexts
         (season_key, match_type, status, turn, round, idcraft, updated_at)
-       VALUES (?, ?, 6, 0, 0, 1, ?)
+       VALUES (?, ?, ?, ?, ?, 1, ?)
        ON CONFLICT (season_key, match_type) DO NOTHING`,
-      [seasonKey, matchType, now],
+      [seasonKey, matchType, currentStage.status, currentStage.turn, currentStage.round, now],
     );
+    const existingRows = await dbQuery(
+      tx,
+      `SELECT updated_at FROM p9_wp13_craft_contexts
+       WHERE season_key = ? AND match_type = ?`,
+      [seasonKey, matchType],
+    );
+    const existing = existingRows[0];
+    if (existing) {
+      const updatedAt = Math.max(0, Math.floor(num(existing, 'updated_at', now)));
+      if (now > updatedAt) {
+        const previousStage = resolveCraftSchedule(updatedAt, timeRow);
+        if (
+          previousStage.status !== currentStage.status ||
+          previousStage.turn !== currentStage.turn ||
+          previousStage.round !== currentStage.round
+        ) {
+          await dbQuery(
+            tx,
+            `UPDATE p9_wp13_craft_contexts
+             SET status = ?, turn = ?, round = ?, updated_at = ?
+             WHERE season_key = ? AND match_type = ?`,
+            [currentStage.status, currentStage.turn, currentStage.round, now, seasonKey, matchType],
+          );
+        }
+      }
+    }
   }
 }
 
@@ -5674,7 +5831,7 @@ export async function signCraft(
         `争霸赛报名需达到 ${WP13_CRAFT_SIGN_MIN_LEVEL} 级`,
       );
     }
-    await ensureCraftSeasonTx(tx, seasonKey, now);
+    await ensureCraftSeasonTx(tx, seasonKey, now, catalog);
     const context = await craftContextRowTx(tx, seasonKey, matchType);
     const status = Math.max(1, Math.floor(num(context, 'status', 6)));
     if (!isCraftSignOpen(status)) {
@@ -5763,7 +5920,7 @@ export async function saveCraftLegion(
     await settle(repos, ctx.tables, playerId, now);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
-    await ensureCraftSeasonTx(tx, seasonKey, now);
+    await ensureCraftSeasonTx(tx, seasonKey, now, catalog);
     const context = await craftContextRowTx(tx, seasonKey, matchType);
     const status = Math.max(1, Math.floor(num(context, 'status', 6)));
     if (!canSaveCraftLegion(status)) {
@@ -5850,7 +6007,7 @@ function parseCraftFormation(raw: unknown): Array<{ slot: number; heroId: string
       if (!entry || typeof entry !== 'object') return [];
       const slot = Number((entry as { slot?: unknown }).slot);
       const heroId = (entry as { heroId?: unknown }).heroId;
-      if (!Number.isInteger(slot) || slot < 0 || slot > 8 || typeof heroId !== 'string' || !heroId) {
+      if (!Number.isInteger(slot) || slot < 0 || slot > 7 || typeof heroId !== 'string' || !heroId) {
         return [];
       }
       return [{ slot, heroId }];
@@ -5939,7 +6096,7 @@ async function buildCraftStateTx(
   now: number,
 ): Promise<Wp13CraftStateResponse> {
   const seasonKey = teamfightSeasonKey(now);
-  await ensureCraftSeasonTx(tx, seasonKey, now);
+  await ensureCraftSeasonTx(tx, seasonKey, now, catalog);
   const contextRows = await dbQuery(
     tx,
     `SELECT season_key, match_type, status, turn, round, idcraft, updated_at
@@ -6098,7 +6255,7 @@ export async function supportCraftPlayer(
     }
     const target = await repos.players.findById(input.targetPlayerId);
     if (!target) throw appError('NOT_FOUND', '被助威玩家不存在');
-    await ensureCraftSeasonTx(tx, seasonKey, now);
+    await ensureCraftSeasonTx(tx, seasonKey, now, catalog);
     const contextRows = await dbQuery(
       tx,
       `SELECT status, turn, round, idcraft
@@ -6133,8 +6290,12 @@ export async function supportCraftPlayer(
     );
     const prior = priorRows[0];
     if (prior) {
-      if (str(prior, 'player_id') !== playerId) {
-        throw appError('CONFLICT', '助威请求编号已被占用');
+      if (
+        str(prior, 'player_id') !== playerId ||
+        str(prior, 'target_player_id') !== input.targetPlayerId ||
+        Math.floor(num(prior, 'match_type')) !== matchType
+      ) {
+        throw appError('CONFLICT', '助威请求编号已被占用或参数不一致');
       }
       const state = await buildCraftStateTx(tx, ctx, catalog, playerId, now);
       return { operate: 'OK', support: craftSupportRecordView(prior), state };

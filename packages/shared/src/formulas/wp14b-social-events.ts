@@ -39,6 +39,7 @@ export const FRIEND_LOTTERY_MAX_DAILY_DRAWS = 10;
 export const FRIEND_CHEST_UPGRADE_MIN_EXP = 100;
 export const SOCIAL_VISIT_FRIEND_EXP = 10;
 export const SOCIAL_ASSIST_FRIEND_EXP = 15;
+export const SOCIAL_ASSIST_DAILY_TOTAL_CAP = 12;
 export const SOCIAL_STAMINA_GIFT_AMOUNT = 10;
 export const MAX_ONLINE_STEP_SEC = 12 * 60 * 60;
 export const RETURN_MIN_OFFLINE_DAYS = 7;
@@ -721,7 +722,12 @@ export function resolveRankingScore(rankingType: number, metrics: Wp14bRankingMe
     case 10:
       return safe(metrics.spirit + metrics.totalHeroLevels * 10);
     case 11:
-      return safe(metrics.level * 100 + metrics.totalHeroLevels * 20 + metrics.guildLevel * 1000);
+      return safe(
+        metrics.level * 100 +
+          metrics.totalHeroLevels * 20 +
+          metrics.guildLevel * 1000 +
+          metrics.guildReputation,
+      );
     case 12:
       return safe(metrics.copper + metrics.campaignClears * 1000);
     case 13:

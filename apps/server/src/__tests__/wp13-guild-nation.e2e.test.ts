@@ -1380,7 +1380,29 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     expect(initial.supportBonuses).toHaveLength(45);
     expect(initial.seasonKey).toBeTruthy();
     expect(initial.contexts).toHaveLength(3);
+    // 2026-12-22 08:00 UTC（周二）自然处于报名期（status=2），不再写死在 status=6
     expect(initial.contexts?.find((entry) => entry.matchType === 1)).toMatchObject({
+      status: 2,
+      turn: 0,
+      round: 0,
+      craftType: null,
+      canSupport: false,
+    });
+    const seasonKey = initial.seasonKey!;
+    await app.context.db.client.execute({
+      sql: `UPDATE p9_wp13_craft_contexts SET status = 6, turn = 0, round = 0
+            WHERE season_key = ?`,
+      args: [seasonKey],
+    });
+    const supportOpenState = parse(
+      Wp13CraftStateResponseSchema,
+      await app.inject({
+        method: 'GET',
+        url: '/api/v1/wp13/craft/state',
+        headers: supporter.headers,
+      }),
+    );
+    expect(supportOpenState.contexts?.find((entry) => entry.matchType === 1)).toMatchObject({
       status: 6,
       turn: 0,
       round: 0,
@@ -1446,7 +1468,6 @@ describe('WP13 同盟 / 国战 / 跨服 E2E', () => {
     });
     expect(Number((rows.rows[0] as { count?: number } | undefined)?.count ?? 0)).toBe(1);
 
-    const seasonKey = initial.seasonKey!;
     await app.context.db.client.execute({
       sql: `UPDATE p9_wp13_craft_contexts SET turn = 1, status = 6, round = 0
             WHERE season_key = ? AND match_type = 1`,

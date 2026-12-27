@@ -81,6 +81,18 @@ const BACKUP_TABLE_EXCLUSIONS: Readonly<Record<string, string>> = {
   p9_wp15_report_links: '战报分享链接：引用全局回放表并含对外分享令牌',
   p7_sealdevil_members: '封魔组队成员：跨玩家共享队伍状态，单玩家回滚会篡改或破坏他人的队伍',
   p7_sealdevil_messages: '封魔组队邀请：跨玩家消息，由 sender 与队伍状态共同拥有',
+  p9_wp13_nation_profiles: '国战赛季档案：绑定全服赛季城池与阵营态势，单玩家回滚会导致城池驻地不一致',
+  p9_wp13_nation_cards: '国战赛季锦囊卡：绑定当前国战赛季状态',
+  p9_wp13_nation_card_actions: '国战锦囊行动审计：跨玩家城池影响流水',
+  p9_wp13_nation_event_scores: '国战每日事件榜：全服共享排行榜数据',
+  p9_wp13_assault_runtime: '突袭赛季进度：按赛季自动轮换重置',
+  p9_wp13_teamfight_profiles: '阵营团战赛季档案：绑定跨玩家阵营与城池态势',
+  p9_wp13_teamfight_cities: '阵营团战城池状态：全服跨玩家共享地图',
+  p9_wp13_teamfight_side_stats: '阵营团战阵营资源：全服阵营共享状态',
+  p9_wp13_teamfight_actions: '阵营团战行动日志：跨玩家阵营行动审计',
+  p9_wp13_craft_contexts: '跨服争霸赛赛程上下文：全服公共赛程状态',
+  p9_wp13_craft_supports: '跨服争霸赛助威记录：关联跨玩家选手与赛程结算',
+  p9_wp13_craft_signups: '跨服争霸赛报名快照：全服公共匹配与排名池',
 };
 
 const PLAYER_TABLE_NAME = 'players';

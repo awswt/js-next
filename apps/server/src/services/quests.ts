@@ -50,7 +50,6 @@ import type {
   PlayerActivityClaimRow,
   PlayerBuildingRow,
   PlayerCampaignRow,
-  PlayerEquipmentRow,
   PlayerFormationRow,
   PlayerHeroRow,
   PlayerInventoryRow,
@@ -61,6 +60,13 @@ import type {
   PlayerTitleRow,
   PlayerActivityEventRow,
 } from '../db/schema.js';
+import type {
+  Wp10AmuletRow,
+  Wp10ArtifactRow,
+  Wp10EquipmentRow,
+  Wp10RuneRow,
+  Wp10TechNodeRow,
+} from '../db/wp10-equipment-tech.schema.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
 import { settlePlayerState } from './player-state.js';
@@ -123,18 +129,19 @@ function getQuestIndex(tables: LoadedTables): QuestIndex {
   return index;
 }
 
-type P7ArtifactList = Awaited<ReturnType<Repositories['p7ArtifactGem']['artifacts']['listByPlayer']>>;
-
 interface PlayerGameplaySnapshot {
   player: PlayerRow;
   heroes: PlayerHeroRow[];
   formation: PlayerFormationRow | null;
   campaign: PlayerCampaignRow[];
   buildings: PlayerBuildingRow[];
-  equipment: PlayerEquipmentRow[];
+  wp10Equipment: Wp10EquipmentRow[];
+  wp10Amulets: Wp10AmuletRow[];
+  wp10Artifacts: Wp10ArtifactRow[];
+  wp10Runes: Wp10RuneRow[];
+  wp10TechNodes: Wp10TechNodeRow[];
   inventory: PlayerInventoryRow[];
   techSpirit: PlayerTechSpiritRow | null;
-  artifacts: P7ArtifactList;
   arenaRank: ArenaRankingRow | null;
 }
 
@@ -148,10 +155,13 @@ async function loadSnapshot(
     formation,
     campaign,
     buildings,
-    equipment,
+    wp10Equipment,
+    wp10Amulets,
+    wp10Artifacts,
+    wp10Runes,
+    wp10TechNodes,
     inventory,
     techSpirit,
-    artifacts,
     arenaRank,
   ] = await Promise.all([
     repos.players.findById(playerId),
@@ -159,14 +169,31 @@ async function loadSnapshot(
     repos.formations.findByPlayerId(playerId),
     repos.campaign.listByPlayer(playerId),
     repos.buildings.listByPlayer(playerId),
-    repos.p5.equipment.listByPlayer(playerId),
+    repos.wp10.equipment.listByPlayer(playerId),
+    repos.wp10.amulets.listByPlayer(playerId),
+    repos.wp10.artifacts.listByPlayer(playerId),
+    repos.wp10.runes.listByPlayer(playerId),
+    repos.wp10.techNodes.listByPlayer(playerId),
     repos.inventory.listByPlayer(playerId),
     repos.techSpirit.findByPlayerId(playerId),
-    repos.p7ArtifactGem.artifacts.listByPlayer(playerId),
     repos.arena.findByPlayerId(playerId),
   ]);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
-  return { player, heroes, formation, campaign, buildings, equipment, inventory, techSpirit, artifacts, arenaRank };
+  return {
+    player,
+    heroes,
+    formation,
+    campaign,
+    buildings,
+    wp10Equipment,
+    wp10Amulets,
+    wp10Artifacts,
+    wp10Runes,
+    wp10TechNodes,
+    inventory,
+    techSpirit,
+    arenaRank,
+  };
 }
 
 function rewardItemOrFallback(tables: LoadedTables, preferred: string): string {
@@ -268,15 +295,6 @@ function claimActivityChestRewards(rankId: number): Reward[] {
   return (ACTIVITY_CHEST_REWARDS[rankId] ?? []).map((reward) => ({ ...reward }));
 }
 
-function equipmentJsonHasItem(raw: string): boolean {
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) && Object.keys(parsed).length > 0;
-  } catch {
-    return false;
-  }
-}
-
 function clearedCampaignCount(snapshot: PlayerGameplaySnapshot): number {
   return snapshot.campaign.reduce(
     (sum, row) =>
@@ -299,7 +317,7 @@ function maxSpiritNodeLevel(snapshot: PlayerGameplaySnapshot): number {
 }
 
 function maxEquipmentEnhance(snapshot: PlayerGameplaySnapshot): number {
-  return snapshot.equipment.reduce((max, row) => Math.max(max, row.enhanceLevel), 0);
+  return snapshot.wp10Equipment.reduce((max, row) => Math.max(max, row.enhanceLevel), 0);
 }
 
 function formationHeroCount(snapshot: PlayerGameplaySnapshot): number {
@@ -318,11 +336,22 @@ function formationHeroCount(snapshot: PlayerGameplaySnapshot): number {
 }
 
 function equippedHeroCount(snapshot: PlayerGameplaySnapshot): number {
-  return snapshot.heroes.filter((hero) => equipmentJsonHasItem(hero.equipmentJson)).length;
+  const heroIds = new Set<string>();
+  for (const list of [
+    snapshot.wp10Equipment,
+    snapshot.wp10Amulets,
+    snapshot.wp10Artifacts,
+    snapshot.wp10Runes,
+  ]) {
+    for (const row of list) {
+      if (row.equippedHeroId) heroIds.add(row.equippedHeroId);
+    }
+  }
+  return heroIds.size;
 }
 
 function ownedEquipmentCount(tables: LoadedTables, snapshot: PlayerGameplaySnapshot): number {
-  const instanceCount = snapshot.equipment.length;
+  const instanceCount = snapshot.wp10Equipment.length;
   const inventoryEquipment = snapshot.inventory.reduce((sum, row) => {
     const item = tables.itemsById.get(row.itemId);
     return sum + (item?.category === 'EQUIPMENT' ? row.quantity : 0);
@@ -337,6 +366,7 @@ function deriveQuestProgress(
   activityScore: number,
 ): number {
   switch (row.condition_type) {
+    case 1:
     case 26:
       return snapshot.player.level;
     case 3:
@@ -349,11 +379,16 @@ function deriveQuestProgress(
     case 41:
       return maxEquipmentEnhance(snapshot);
     case 44:
-      return maxTechLevel(snapshot);
+      return Math.max(
+        maxTechLevel(snapshot),
+        ...snapshot.wp10TechNodes.map((node) => Math.max(0, Math.floor(node.level))),
+      );
     case 46:
       return snapshot.heroes.length;
     case 47:
       return snapshot.buildings.reduce((max, building) => Math.max(max, building.level), 0);
+    case 52:
+      return maxSpiritNodeLevel(snapshot);
     case 53:
       return snapshot.arenaRank
         ? Math.max(0, Math.floor((row.condition_param1 ?? 2) / 2) - snapshot.arenaRank.rank + 1)
@@ -374,11 +409,14 @@ function deriveNewbieProgress(
     case 1:
       return maxSpiritNodeLevel(snapshot);
     case 2:
-      return ownedEquipmentCount(tables, snapshot) > 0 ? 1 : 0;
+      return snapshot.wp10Equipment.some((item) => item.equippedHeroId !== null) ||
+        ownedEquipmentCount(tables, snapshot) > 0
+        ? 1
+        : 0;
     case 3:
       return maxEquipmentEnhance(snapshot);
     case 4:
-      return snapshot.artifacts.some((artifact) => artifact.equippedHeroId !== null) ? 1 : 0;
+      return snapshot.wp10Artifacts.some((artifact) => artifact.equippedHeroId !== null) ? 1 : 0;
     case 6:
       return snapshot.heroes.length;
     case 7:
@@ -397,7 +435,10 @@ function deriveNewbieProgress(
         ? 1
         : 0;
     case 12:
-      return snapshot.artifacts.some((artifact) => artifact.level > 1 || artifact.forgeTier > 0) ? 1 : 0;
+      return snapshot.wp10Equipment.some((item) => item.rank > 0) ||
+        snapshot.wp10Artifacts.some((artifact) => artifact.level > 1 || artifact.forgeLevel > 0)
+        ? 1
+        : 0;
     case 14:
       return snapshot.buildings.length > 0 ? 1 : 0;
     default:

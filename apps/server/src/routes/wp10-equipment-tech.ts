@@ -95,6 +95,7 @@ import {
   zhihengArtifact,
   type Wp10ActionOutcome,
 } from '../services/wp10-equipment-tech.js';
+import { recordQuestEvent } from '../services/quests.js';
 
 type AuthRepoRunner = <T>(
   request: FastifyRequest,
@@ -192,9 +193,11 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
 
   app.post('/equipment/forge', { preHandler: auth }, async (request) => {
     const body = parseInput(Wp10ForgeEquipmentRequestSchema, request.body ?? {});
-    return mutate(request, ({ repos, tables, playerId, now, nextRandom }) =>
-      forgeEquipment(repos, tables, playerId, body, now, nextRandom),
-    );
+    return mutate(request, async ({ repos, tables, playerId, now, nextRandom }) => {
+      const outcome = await forgeEquipment(repos, tables, playerId, body, now, nextRandom);
+      await recordQuestEvent(repos, ctx.tables, playerId, { newbieType: 12, now });
+      return outcome;
+    });
   });
 
   app.post('/equipment/batch-forge', { preHandler: auth }, async (request) => {
@@ -214,9 +217,13 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   app.post('/equipment/:id/equip', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
     const body = parseInput(Wp10EquipEquipmentRequestSchema, request.body ?? {});
-    return mutate(request, ({ repos, playerId, now }) =>
-      equipWp10Equipment(repos, playerId, { equipmentId: id, heroId: body.heroId }, now),
-    );
+    return mutate(request, async ({ repos, playerId, now }) => {
+      const outcome = await equipWp10Equipment(repos, playerId, { equipmentId: id, heroId: body.heroId }, now);
+      if (body.heroId) {
+        await recordQuestEvent(repos, ctx.tables, playerId, { conditionType: 40, newbieType: 2, now });
+      }
+      return outcome;
+    });
   });
 
   // R3-B · 08 装备附魔（对照原版 CSEquipmentEnchant_0x450 / EquipmentReinforceUI.cs L2177-2294）：
@@ -225,7 +232,11 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   app.post('/equipment/:id/enchant', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
     parseInput(Wp10EnchantEquipmentRequestSchema, request.body ?? {});
-    return mutate(request, ({ repos, tables, playerId, now }) => enchantEquipment(repos, tables, playerId, id, now));
+    return mutate(request, async ({ repos, tables, playerId, now }) => {
+      const outcome = await enchantEquipment(repos, tables, playerId, id, now);
+      await recordQuestEvent(repos, ctx.tables, playerId, { conditionType: 41, newbieType: 3, now });
+      return outcome;
+    });
   });
 
   /* --------------------- 08 采石（对照原版 EnchantUI.cs） ------------------- */
@@ -319,7 +330,11 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
 
   app.post('/artifacts/:id/upgrade', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
-    return mutate(request, ({ repos, tables, playerId, now }) => upgradeArtifact(repos, tables, playerId, id, now));
+    return mutate(request, async ({ repos, tables, playerId, now }) => {
+      const outcome = await upgradeArtifact(repos, tables, playerId, id, now);
+      await recordQuestEvent(repos, ctx.tables, playerId, { newbieType: 12, now });
+      return outcome;
+    });
   });
 
   app.post('/artifacts/:id/downgrade', { preHandler: auth }, async (request) => {
@@ -343,7 +358,13 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   app.post('/artifacts/:id/equip', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
     const body = parseInput(Wp10ArtifactEquipRequestSchema, request.body ?? {});
-    return mutate(request, ({ repos, playerId, now }) => equipArtifact(repos, playerId, id, body, now));
+    return mutate(request, async ({ repos, playerId, now }) => {
+      const outcome = await equipArtifact(repos, playerId, id, body, now);
+      if (body.heroId) {
+        await recordQuestEvent(repos, ctx.tables, playerId, { newbieType: 4, now });
+      }
+      return outcome;
+    });
   });
 
   // R3-B · 12 法宝材料兑换（铜钱 → 法宝精魄）
@@ -358,7 +379,11 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   app.post('/artifacts/:id/forge', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
     parseInput(Wp10ArtifactForgeRequestSchema, request.body ?? {});
-    return mutate(request, ({ repos, tables, playerId, now }) => forgeArtifact(repos, tables, playerId, id, now));
+    return mutate(request, async ({ repos, tables, playerId, now }) => {
+      const outcome = await forgeArtifact(repos, tables, playerId, id, now);
+      await recordQuestEvent(repos, ctx.tables, playerId, { newbieType: 12, now });
+      return outcome;
+    });
   });
 
   /* --------------------------------- 宝石 ---------------------------------- */

@@ -4,6 +4,7 @@ import { useAuthStore } from '../../stores/auth-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { useWp12CityStore } from '../../stores/wp12-city-store';
+import { disposeObject3D } from '../../assets/asset-registry';
 import { getSharedHitResources } from './capital-batch';
 import { isDragGestureActive } from './CameraRig';
 import { registerBubbleAnchor, unregisterBubbleAnchor } from './bubble-registry';
@@ -29,6 +30,7 @@ function Wp12BuildingNode({ view }: { view: Wp12CapitalBuildingView }) {
     setGlbAsset(null);
     if (!modelPath) return undefined;
     let cancelled = false;
+    let mountedAsset: NormalizedCapitalGlb | null = null;
     void loadNormalizedCapitalGlb(modelPath, {
       targetSize,
       fitAxis: 'footprint',
@@ -36,10 +38,20 @@ function Wp12BuildingNode({ view }: { view: Wp12CapitalBuildingView }) {
       castShadow: true,
       receiveShadow: true,
     }).then((loaded) => {
-      if (!cancelled && loaded) setGlbAsset(loaded);
+      if (!loaded) return;
+      if (cancelled) {
+        disposeObject3D(loaded.root);
+        return;
+      }
+      mountedAsset = loaded;
+      setGlbAsset(loaded);
     });
     return () => {
       cancelled = true;
+      if (mountedAsset) {
+        disposeObject3D(mountedAsset.root);
+        mountedAsset = null;
+      }
     };
   }, [modelPath, targetSize]);
 

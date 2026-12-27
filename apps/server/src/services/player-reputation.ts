@@ -10,20 +10,30 @@ export async function ensurePlayerReputation(
   playerId: string,
   now: number,
 ): Promise<Wp9ReputationRow> {
-  const existing = await repos.wp9.reputation.findByPlayer(playerId);
-  if (existing) return existing;
-  try {
-    return await repos.wp9.reputation.insert({
+  let row = await repos.wp9.reputation.findByPlayer(playerId);
+  if (!row) {
+    await repos.wp9.reputation.insertIgnore({
       playerId,
       reputation: 0,
       lastSalaryDate: null,
       updatedAt: now,
     });
-  } catch (error) {
-    const raced = await repos.wp9.reputation.findByPlayer(playerId);
-    if (raced) return raced;
-    throw error;
+    row = await repos.wp9.reputation.findByPlayer(playerId);
+    if (!row) {
+      row = {
+        playerId,
+        reputation: 0,
+        lastSalaryDate: null,
+        updatedAt: now,
+      };
+    }
   }
+  const legacyAmount = await repos.wp9.reputation.drainLegacySocialReputation(playerId, now);
+  if (legacyAmount > 0) {
+    const merged = await repos.wp9.reputation.addAtomic(playerId, legacyAmount, now);
+    return { ...row, reputation: merged, updatedAt: now };
+  }
+  return row;
 }
 
 export async function addPlayerReputation(
@@ -33,11 +43,9 @@ export async function addPlayerReputation(
   now: number,
 ): Promise<number> {
   const row = await ensurePlayerReputation(repos, playerId, now);
-  const next = Math.max(0, row.reputation + Math.max(0, Math.floor(delta)));
-  if (next !== row.reputation) {
-    await repos.wp9.reputation.update(playerId, { reputation: next, updatedAt: now });
-  }
-  return next;
+  const safeDelta = Math.max(0, Math.floor(delta));
+  if (safeDelta <= 0) return row.reputation;
+  return repos.wp9.reputation.addAtomic(playerId, safeDelta, now);
 }
 
 export async function ensurePlayerReputationInTransaction(

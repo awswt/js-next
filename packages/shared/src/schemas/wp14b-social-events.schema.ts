@@ -22,7 +22,7 @@ export type Wp14bFlowerCount = (typeof WP14B_FLOWER_COUNTS)[number];
 export const WP14B_CHAT_CHANNELS = ['world', 'system', 'friend', 'private'] as const;
 export type Wp14bChatChannel = (typeof WP14B_CHAT_CHANNELS)[number];
 
-export const WP14B_ASSIST_KINDS = ['MONSTER', 'DEMON'] as const;
+export const WP14B_ASSIST_KINDS = ['MONSTER', 'ELITE', 'DEMON', 'MUTANT'] as const;
 export type Wp14bAssistKind = (typeof WP14B_ASSIST_KINDS)[number];
 
 export const WP14B_NEWBIE_KINDS = ['days', 'exchange', 'levelup', 'general', 'enchant'] as const;
@@ -533,7 +533,7 @@ export const FriendLotteryStateResponseSchema = z
 export type FriendLotteryStateResponse = z.infer<typeof FriendLotteryStateResponseSchema>;
 
 export const FriendLotteryDrawRequestSchema = z
-  .object({ count: z.union([z.literal(1), z.literal(10)]).default(1) })
+  .object({ count: z.union([z.literal(1), z.literal(5), z.literal(10)]).default(1) })
   .strict();
 export type FriendLotteryDrawRequest = z.infer<typeof FriendLotteryDrawRequestSchema>;
 
@@ -552,7 +552,7 @@ export const FriendLotteryDrawResultSchema = z
 
 export const FriendLotteryDrawResponseSchema = z
   .object({
-    count: z.union([z.literal(1), z.literal(10)]),
+    count: z.union([z.literal(1), z.literal(5), z.literal(10)]),
     cost: PosInt,
     friendExpGained: NonNegInt,
     results: z.array(FriendLotteryDrawResultSchema),

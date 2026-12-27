@@ -65,6 +65,7 @@ import {
   ensureP97PaymentSchema,
 } from '../db/p97-payment-events.schema.js';
 import { createRepositories } from '../db/repositories.js';
+import { addPlayerReputationInTransaction } from './player-reputation.js';
 import {
   p9Wp14bEventClaims,
   p9Wp14bRewardLedger,
@@ -407,9 +408,10 @@ async function insertRewardClaim(
   const friendExpGained = rawRewards
     .filter((reward) => reward.treasureType === 67)
     .reduce((sum, reward) => sum + reward.amount, 0);
+  const canonicalReputation = await addPlayerReputationInTransaction(tx, player.id, reputationGained, now);
   const rewardProfile: P9Wp14bSocialProfileRow = {
     ...profile,
-    reputation: profile.reputation + reputationGained,
+    reputation: canonicalReputation,
     friendExp: profile.friendExp + friendExpGained,
     updatedAt: now,
   };
@@ -420,7 +422,7 @@ async function insertRewardClaim(
   await tx
     .update(p9Wp14bSocialProfiles)
     .set({
-      reputation: updatedProfile.reputation,
+      reputation: 0,
       friendExp: updatedProfile.friendExp,
       totalCheckins: updatedProfile.totalCheckins,
       updatedAt: now,

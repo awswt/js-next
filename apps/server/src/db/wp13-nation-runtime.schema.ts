@@ -1,6 +1,6 @@
 import type { DatabaseHandle } from './client.js';
 
-const ensured = new WeakSet<DatabaseHandle>();
+const ensurePromises = new WeakMap<DatabaseHandle, Promise<void>>();
 
 function statements(dialect: DatabaseHandle['dialect']): string[] {
   const big = dialect === 'postgres' ? 'BIGINT' : 'INTEGER';
@@ -49,9 +49,16 @@ function statements(dialect: DatabaseHandle['dialect']): string[] {
 }
 
 export async function ensureNationRuntimeSchema(handle: DatabaseHandle): Promise<void> {
-  if (ensured.has(handle)) return;
-  for (const ddl of statements(handle.dialect)) {
-    await handle.client.execute(ddl);
-  }
-  ensured.add(handle);
+  const existing = ensurePromises.get(handle);
+  if (existing) return existing;
+  const run = (async () => {
+    for (const ddl of statements(handle.dialect)) {
+      await handle.client.execute(ddl);
+    }
+  })().catch((error) => {
+    ensurePromises.delete(handle);
+    throw error;
+  });
+  ensurePromises.set(handle, run);
+  return run;
 }

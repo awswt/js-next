@@ -121,14 +121,20 @@ export const useBattleStore = create<BattleStoreState>()((set, get) => ({
     const { director } = get();
     if (!director) return;
     const next = toggleDirectorPlay(director);
-    if (next !== director) set({ director: next });
+    if (next !== director) {
+      if (next.status !== 'playing') audioManager.stopVoice();
+      set({ director: next });
+    }
   },
 
   pause: () => {
     const { director } = get();
     if (!director) return;
     const next = pause(director);
-    if (next !== director) set({ director: next });
+    if (next !== director) {
+      audioManager.stopVoice();
+      set({ director: next });
+    }
   },
 
   resume: () => {
@@ -167,7 +173,10 @@ export const useBattleStore = create<BattleStoreState>()((set, get) => ({
     const { director } = get();
     if (!director) return;
     const next = jumpToFrame(director, cursor);
-    if (next !== director) set({ director: next });
+    if (next !== director) {
+      audioManager.stopVoice();
+      set({ director: next });
+    }
   },
 
   clear: () => {

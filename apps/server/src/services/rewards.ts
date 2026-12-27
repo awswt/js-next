@@ -13,6 +13,7 @@ import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
 import { appError } from '../lib/errors.js';
 import type { VipConfigStore } from './vip-config.js';
+import { addPlayerReputation } from './player-reputation.js';
 import { grantWp10InstanceRewards, type Wp10InstanceGrant } from './wp10-instance-grants.js';
 
 export const MAX_PLAYER_LEVEL = 999;
@@ -81,6 +82,8 @@ export async function applyRewards(
   let wp8SkillPointDelta = 0;
   // R3-C Ch.26：兵书残卷（book_scroll）经统一奖励通道写入 WP8 兵书抄录钱包。
   let bookScrollDelta = 0;
+  // R4 Ch.64：声望（reputation）经统一奖励通道写入 player_reputation 唯一事实源。
+  let reputationDelta = 0;
   const currencyDeltas = new Map<string, number>();
   // Ch.03：原版宝藏 3/36/42/43/54/60/84 → 真实 wp10 实例（装备/法宝/宝石/护符/符石），不再当钱包货币吞掉。
   const instanceGrants: Wp10InstanceGrant[] = [];
@@ -154,6 +157,9 @@ export async function applyRewards(
         } else if (currencyId === 'book_scroll') {
           // R3-C Ch.26：兵书残卷产出统一经 applyRewards 落入 player_book_copy.scrolls。
           bookScrollDelta += reward.amount;
+        } else if (currencyId === 'reputation') {
+          // R4 Ch.64：声望唯一事实源为 player_reputation，不再落入 wp7_player_currencies。
+          reputationDelta += reward.amount;
         } else {
           currencyDeltas.set(currencyId, (currencyDeltas.get(currencyId) ?? 0) + reward.amount);
         }
@@ -233,6 +239,9 @@ export async function applyRewards(
   }
   if (bookScrollDelta > 0) {
     await repos.wp8.bookCopy.addScrolls(playerId, bookScrollDelta, now);
+  }
+  if (reputationDelta > 0) {
+    await addPlayerReputation(repos, playerId, reputationDelta, now);
   }
   return rewards.map((reward) => ({ ...reward }));
 }

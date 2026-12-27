@@ -34,6 +34,7 @@ import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { applyRewards } from './rewards.js';
+import { addPlayerReputation } from './player-reputation.js';
 import { settlePlayerState } from './player-state.js';
 import {
   computeSpiritSpecStates,
@@ -404,19 +405,7 @@ async function creditReputation(
   amount: number,
   now: number,
 ): Promise<number> {
-  const gain = Math.max(0, Math.floor(amount));
-  let row = await repos.wp9.reputation.findByPlayer(playerId);
-  if (!row) {
-    row = await repos.wp9.reputation.insert({
-      playerId,
-      reputation: 0,
-      lastSalaryDate: null,
-      updatedAt: now,
-    });
-  }
-  const next = Math.max(0, row.reputation + gain);
-  await repos.wp9.reputation.update(playerId, { reputation: next, updatedAt: now });
-  return next;
+  return addPlayerReputation(repos, playerId, amount, now);
 }
 
 export async function trainSpirit(

@@ -21,7 +21,7 @@ import { resolveSpiritSpecBonuses } from './spirit-specs.js';
 import { getActiveEquippedTitleId } from './quests.js';
 import { loadWp12Content } from './wp12-content.js';
 import { loadWp13Catalog } from './wp13-guild-nation.js';
-import type { LoadedTables } from '../tables/loader.js';
+import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
 
 /** 全队词条加成的来源标识（用于审计与后续扩展）。 */

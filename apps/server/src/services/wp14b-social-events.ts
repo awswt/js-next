@@ -16,6 +16,7 @@ import {
   FRIEND_LOTTERY_MAX_DAILY_DRAWS,
   MAX_SOCIAL_FLOWERS_PER_DAY,
   RETURN_MIN_OFFLINE_DAYS,
+  SOCIAL_ASSIST_DAILY_TOTAL_CAP,
   SOCIAL_ASSIST_FRIEND_EXP,
   SOCIAL_STAMINA_GIFT_AMOUNT,
   SOCIAL_VISIT_FRIEND_EXP,
@@ -202,7 +203,30 @@ function accountPeriodKey(createdAt: number): string {
 
 const RETURN_GIFT_ELIGIBILITY_EVENT_KEY = 'return-gift-eligibility';
 const RETURN_GIFT_ELIGIBILITY_SLOT_KEY = 'eligible';
+const RETURN_GIFT_ELIGIBILITY_WINDOW_MS = 30 * 86_400_000;
 const SESSION_ACTIVITY_WRITE_INTERVAL_MS = 60_000;
+
+function resolveFriendCap(
+  rows: Wp14bTables['buddy_list_levels'],
+  level: number,
+): number {
+  const sorted = [...rows].sort((a, b) => a.level - b.level);
+  let cap = sorted[0]?.show ?? 12;
+  for (const row of sorted) {
+    if (level >= row.level && row.show > 0) cap = row.show;
+  }
+  return Math.max(1, cap);
+}
+
+function nextSlotSequence(slotKeys: readonly string[], prefix: string): number {
+  let maxSeq = 0;
+  for (const key of slotKeys) {
+    if (!key.startsWith(prefix)) continue;
+    const parsed = Number.parseInt(key.slice(prefix.length), 10);
+    if (Number.isFinite(parsed) && parsed > maxSeq) maxSeq = parsed;
+  }
+  return maxSeq + 1;
+}
 
 export async function recordReturnGiftEligibilityOnLogin(
   tx: DbExecutor,
@@ -211,12 +235,36 @@ export async function recordReturnGiftEligibilityOnLogin(
   now: number,
 ): Promise<boolean> {
   if (!returnGiftEligible(previousLastLoginAt, now)) return false;
+  const periodKey = accountPeriodKey(player.createdAt);
+  const existing = first(
+    await tx
+      .select({ id: p9Wp14bEventClaims.id, createdAt: p9Wp14bEventClaims.createdAt })
+      .from(p9Wp14bEventClaims)
+      .where(
+        and(
+          eq(p9Wp14bEventClaims.playerId, player.id),
+          eq(p9Wp14bEventClaims.eventKey, RETURN_GIFT_ELIGIBILITY_EVENT_KEY),
+          eq(p9Wp14bEventClaims.periodKey, periodKey),
+          eq(p9Wp14bEventClaims.slotKey, RETURN_GIFT_ELIGIBILITY_SLOT_KEY),
+        ),
+      )
+      .limit(1),
+  );
+  if (existing) {
+    if (now - existing.createdAt > RETURN_GIFT_ELIGIBILITY_WINDOW_MS) {
+      await tx
+        .update(p9Wp14bEventClaims)
+        .set({ createdAt: now })
+        .where(eq(p9Wp14bEventClaims.id, existing.id));
+    }
+    return true;
+  }
   await tx
     .insert(p9Wp14bEventClaims)
     .values({
       playerId: player.id,
       eventKey: RETURN_GIFT_ELIGIBILITY_EVENT_KEY,
-      periodKey: accountPeriodKey(player.createdAt),
+      periodKey,
       slotKey: RETURN_GIFT_ELIGIBILITY_SLOT_KEY,
       sourceTable: 'auth-login',
       rawRewardsJson: '[]',
@@ -251,7 +299,7 @@ async function isReturnGiftEligible(
   now: number,
 ): Promise<boolean> {
   const marker = await tx
-    .select({ id: p9Wp14bEventClaims.id })
+    .select({ id: p9Wp14bEventClaims.id, createdAt: p9Wp14bEventClaims.createdAt })
     .from(p9Wp14bEventClaims)
     .where(
       and(
@@ -262,7 +310,7 @@ async function isReturnGiftEligible(
       ),
     )
     .limit(1);
-  if (marker.length > 0) return true;
+  if (marker[0] && now - marker[0].createdAt <= RETURN_GIFT_ELIGIBILITY_WINDOW_MS) return true;
   const userRows = await tx
     .select({ lastLoginAt: users.lastLoginAt })
     .from(users)
@@ -774,11 +822,59 @@ async function mutateRelation(
   const config = await loadWp14bConfig(ctx.tables.dir);
   const now = ctx.now();
   return ctx.db.withTransaction(async (tx) => {
-    const target = await requirePlayer(tx, targetId, '目标玩家');
+    const repos = createRepositories(tx);
+    const locked = await lockPlayersInOrder(repos, [playerId, targetId]);
+    const self = locked.get(playerId);
+    const target = locked.get(targetId);
+    if (!self) throw appError('NOT_FOUND', '玩家不存在');
+    if (!target) throw appError('NOT_FOUND', '目标玩家不存在');
     let changed = false;
     if (action === 'follow') {
       const flags = await readRelationFlags(tx, playerId, targetId);
       assertNoBlock(flags);
+      if (flags.follower && !flags.following) {
+        const cap = resolveFriendCap(config.tables.buddy_list_levels, self.level);
+        const connectedLinks = await tx
+          .select({
+            playerId: p9Wp14bFriendLinks.playerId,
+            targetId: p9Wp14bFriendLinks.targetId,
+            kind: p9Wp14bFriendLinks.kind,
+          })
+          .from(p9Wp14bFriendLinks)
+          .where(
+            or(
+              eq(p9Wp14bFriendLinks.playerId, playerId),
+              eq(p9Wp14bFriendLinks.targetId, playerId),
+            ),
+          );
+        const followingIds = new Set(
+          connectedLinks
+            .filter((link) => link.kind === 'FOLLOW' && link.playerId === playerId)
+            .map((link) => link.targetId),
+        );
+        const followerIds = new Set(
+          connectedLinks
+            .filter((link) => link.kind === 'FOLLOW' && link.targetId === playerId)
+            .map((link) => link.playerId),
+        );
+        const blockedIds = new Set(
+          connectedLinks
+            .filter((link) => link.kind === 'BLOCK')
+            .flatMap((link) => [
+              ...(link.playerId === playerId ? [link.targetId] : []),
+              ...(link.targetId === playerId ? [link.playerId] : []),
+            ]),
+        );
+        const currentFriendCount = [...followingIds].filter(
+          (id) => followerIds.has(id) && !blockedIds.has(id),
+        ).length;
+        if (currentFriendCount >= cap) {
+          throw appError('PREREQUISITE_NOT_MET', `好友数量已达上限（${cap}）`, {
+            current: currentFriendCount,
+            limit: cap,
+          });
+        }
+      }
       const inserted = await tx
         .insert(p9Wp14bFriendLinks)
         .values({ playerId, targetId, kind: 'FOLLOW', createdAt: now, updatedAt: now })
@@ -835,7 +931,6 @@ async function mutateRelation(
         .returning({ id: p9Wp14bFriendLinks.id });
       changed = deleted.length > 0;
     }
-    const self = await requirePlayer(tx, playerId, '玩家');
     await ensureSocialProfile(tx, self, now, config);
     const flags = await readRelationFlags(tx, playerId, targetId);
     const targetProfile = await ensureSocialProfile(tx, target, now, config);
@@ -1025,8 +1120,11 @@ export async function visitFriend(
   const dateKey = utcDateKey(now);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
-    const self = await requirePlayer(tx, playerId, '玩家');
-    const target = await requirePlayer(tx, targetId, '目标玩家');
+    const locked = await lockPlayersInOrder(repos, [playerId, targetId]);
+    const self = locked.get(playerId);
+    const target = locked.get(targetId);
+    if (!self) throw appError('NOT_FOUND', '玩家不存在');
+    if (!target) throw appError('NOT_FOUND', '目标玩家不存在');
     assertFriend(await readRelationFlags(tx, self.id, target.id));
     if (!(await addDailyAction(tx, self.id, target.id, 'VISIT', dateKey, now))) {
       throw appError('EVENT_ALREADY_CLAIMED', '今日已拜访过该好友');
@@ -1102,9 +1200,28 @@ export async function assistFriend(
   const actionKind = `ASSIST_${request.kind}`;
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
-    const self = await requirePlayer(tx, playerId, '玩家');
-    const target = await requirePlayer(tx, request.targetPlayerId, '目标玩家');
+    const locked = await lockPlayersInOrder(repos, [playerId, request.targetPlayerId]);
+    const self = locked.get(playerId);
+    const target = locked.get(request.targetPlayerId);
+    if (!self) throw appError('NOT_FOUND', '玩家不存在');
+    if (!target) throw appError('NOT_FOUND', '目标玩家不存在');
     assertFriend(await readRelationFlags(tx, self.id, target.id));
+    const dailyAssistRows = await tx
+      .select({ kind: p9Wp14bFriendDailyActions.kind })
+      .from(p9Wp14bFriendDailyActions)
+      .where(
+        and(
+          eq(p9Wp14bFriendDailyActions.playerId, self.id),
+          eq(p9Wp14bFriendDailyActions.periodKey, dateKey),
+        ),
+      );
+    const totalAssistsToday = dailyAssistRows.filter((row) => row.kind.startsWith('ASSIST_')).length;
+    if (totalAssistsToday >= SOCIAL_ASSIST_DAILY_TOTAL_CAP) {
+      throw appError('PREREQUISITE_NOT_MET', `每日好友助战最多 ${SOCIAL_ASSIST_DAILY_TOTAL_CAP} 次`, {
+        used: totalAssistsToday,
+        limit: SOCIAL_ASSIST_DAILY_TOTAL_CAP,
+      });
+    }
     if (!(await addDailyAction(tx, self.id, target.id, actionKind, dateKey, now))) {
       throw appError('EVENT_ALREADY_CLAIMED', '今日已协助该好友完成此玩法');
     }
@@ -1270,10 +1387,11 @@ export async function drawFriendLottery(
   const dateKey = utcDateKey(now);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
-    let player = await requirePlayer(tx, playerId, '玩家');
+    let player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     let profile = await ensureSocialProfile(tx, player, now, config);
     const priorClaims = await tx
-      .select({ id: p9Wp14bEventClaims.id })
+      .select({ id: p9Wp14bEventClaims.id, slotKey: p9Wp14bEventClaims.slotKey })
       .from(p9Wp14bEventClaims)
       .where(
         and(
@@ -1300,7 +1418,10 @@ export async function drawFriendLottery(
     const level = resolveFriendLotteryProgress(config.tables.friend_lottery_levels, profile.friendExp).level;
     const results: FriendLotteryDrawResponse['results'] = [];
     const allRawRewards: Wp14bRawReward[] = [];
-    const firstSequence = priorClaims.length + 1;
+    const firstSequence = nextSlotSequence(
+      priorClaims.map((row) => row.slotKey),
+      'draw:',
+    );
     for (let index = 0; index < request.count; index += 1) {
       const seed = ctx.nextSeed();
       const rng = createSeededRng(seed);
@@ -1394,7 +1515,8 @@ export async function openFriendLotteryChest(
   const dateKey = utcDateKey(now);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
-    const player = await requirePlayer(tx, playerId, '玩家');
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     let profile = await ensureSocialProfile(tx, player, now, config);
     const chestRows = config.tables.friend_lottery_chest_amounts;
     const chestProgress = resolveFriendChestProgress(chestRows, player.friendship);
@@ -1435,7 +1557,7 @@ export async function openFriendLotteryChest(
     const applied = await applyRewards(repos, ctx.tables, playerId, rewards, now);
 
     const priorClaims = await tx
-      .select({ id: p9Wp14bEventClaims.id })
+      .select({ id: p9Wp14bEventClaims.id, slotKey: p9Wp14bEventClaims.slotKey })
       .from(p9Wp14bEventClaims)
       .where(
         and(
@@ -1444,7 +1566,10 @@ export async function openFriendLotteryChest(
           eq(p9Wp14bEventClaims.periodKey, dateKey),
         ),
       );
-    const sequence = priorClaims.length + 1;
+    const sequence = nextSlotSequence(
+      priorClaims.map((row) => row.slotKey),
+      'open:',
+    );
     await tx.insert(p9Wp14bEventClaims).values({
       playerId,
       eventKey: 'friend-chest',
@@ -2407,7 +2532,8 @@ export async function claimReturnGift(
   const now = ctx.now();
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
-    const player = await requirePlayer(tx, playerId, '玩家');
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     if (!(await isReturnGiftEligible(tx, player, now))) {
       throw appError(
         'PREREQUISITE_NOT_MET',
@@ -2419,12 +2545,16 @@ export async function claimReturnGift(
     if (player.level < row.lv) {
       throw appError('PREREQUISITE_NOT_MET', `主公等级达到 ${row.lv} 级可领取回归礼`);
     }
+    const rawRewards = buildReturnRewards(row);
+    if (rawRewards.length === 0) {
+      throw appError('PREREQUISITE_NOT_MET', `回归礼 ${row.lv} 档奖励配置缺失，暂不可领取`);
+    }
     return grantClaim(tx, repos, ctx, config, player, now, {
       eventKey: 'return-gift',
       periodKey: accountPeriodKey(player.createdAt),
       slotKey: `level:${row.lv}`,
       sourceTable: 'return_gifts',
-      rawRewards: buildReturnRewards(row),
+      rawRewards,
       message: `老玩家回归礼 ${row.lv} 档已领取`,
     });
   });
@@ -3029,20 +3159,24 @@ export async function getEventState(
       const eventKey = 'return-gift';
       const claimed = isClaimed(eventKey, accountKey, `level:${row.lv}`);
       const unlocked = player.level >= row.lv;
+      const rawRewards = buildReturnRewards(row);
+      const configured = rawRewards.length > 0;
       addOffer({
         eventKey,
         title: `老玩家回归礼 · Lv.${row.lv}`,
         description: `连续离线满 ${RETURN_MIN_OFFLINE_DAYS} 天后可领取`,
         periodKey: accountKey,
         slotKey: `level:${row.lv}`,
-        claimable: !claimed && returnEligible && unlocked,
+        claimable: !claimed && returnEligible && unlocked && configured,
         claimed,
-        ...(!returnEligible
-          ? { reason: `需连续离线满 ${RETURN_MIN_OFFLINE_DAYS} 天` }
-          : !unlocked
-            ? { reason: `需主公 Lv.${row.lv}` }
-            : {}),
-        rawRewards: buildReturnRewards(row),
+        ...(!configured
+          ? { reason: '奖励配置缺失，暂不可领取' }
+          : !returnEligible
+            ? { reason: `需连续离线满 ${RETURN_MIN_OFFLINE_DAYS} 天` }
+            : !unlocked
+              ? { reason: `需主公 Lv.${row.lv}` }
+              : {}),
+        rawRewards,
       });
     }
     for (const row of config.tables.newyear_checkins) {
@@ -3180,13 +3314,14 @@ async function grantGoldLottery(
   const now = ctx.now();
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
-    const player = await requirePlayer(tx, playerId, '玩家');
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
     await ensureSocialProfile(tx, player, now, config);
     const accountKey = accountPeriodKey(player.createdAt);
     const totalConsumed = await getPlayerConsumeTotalInTx(tx, playerId, ctx.db.dialect);
     const progress = resolveGoldConsumeLotteryProgress(totalConsumed);
     const claimedRows = await tx
-      .select({ id: p9Wp14bEventClaims.id })
+      .select({ id: p9Wp14bEventClaims.id, slotKey: p9Wp14bEventClaims.slotKey })
       .from(p9Wp14bEventClaims)
       .where(
         and(
@@ -3202,6 +3337,10 @@ async function grantGoldLottery(
         `累计消费元宝不足：已累计 ${totalConsumed}，下一档还需 ${progress.remainingToNext} 元宝`,
       );
     }
+    const sequence = nextSlotSequence(
+      claimedRows.map((row) => row.slotKey),
+      'draw:',
+    );
     const pool = [...p97Config.tables.gold_consume_lotterys].sort((a, b) => a.id - b.id);
     const rng = createSeededRng(ctx.nextSeed());
     const item = pickByChance(pool, rng.next());
@@ -3209,10 +3348,10 @@ async function grantGoldLottery(
     return grantClaim(tx, repos, ctx, config, player, now, {
       eventKey: 'gold-lottery',
       periodKey: accountKey,
-      slotKey: `draw:${claimedCount + 1}`,
+      slotKey: `draw:${sequence}`,
       sourceTable: 'gold_consume_lotterys',
       rawRewards: [makeRawReward(item.idtreasure_type, item.param1)],
-      message: `累计消费 ${totalConsumed} 元宝 · 金币抽奖第 ${claimedCount + 1} 次获得 ${treasureLabel(item.idtreasure_type)}×${item.param1}`,
+      message: `累计消费 ${totalConsumed} 元宝 · 金币抽奖第 ${sequence} 次获得 ${treasureLabel(item.idtreasure_type)}×${item.param1}`,
     });
   });
 }

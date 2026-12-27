@@ -176,6 +176,13 @@
       "when": 1798350000000,
       "tag": "0024_wave_r3_progression_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1798360000000,
+      "tag": "0025_wave_r4_wp13_runtime_tables",
+      "breakpoints": true
     }
   ]
 }

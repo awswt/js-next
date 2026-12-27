@@ -318,6 +318,9 @@ export function Wp13AssaultSection({
   if (!state) return null;
 
   const selected = state.levels.find((item) => item.level === selectedLevel) ?? state.levels[0] ?? null;
+  const refreshAt = state.war.refreshAt;
+  const refreshCooldownSec = Math.max(0, Math.ceil((refreshAt - Date.now()) / 1000));
+  const refreshDisabled = busy !== null || refreshCooldownSec > 0;
   const deadHeroIds = state.war.deadHeroIds;
   const deadHeroIdSet = new Set(deadHeroIds);
   const heroes = snapshot?.heroes ?? [];
@@ -355,13 +358,13 @@ export function Wp13AssaultSection({
               <SealButton
                 variant="secondary"
                 loading={busy === 'refresh'}
-                disabled={busy !== null}
+                disabled={refreshDisabled}
                 onClick={() => void refreshWar()}
                 className="px-3"
                 data-testid="wp13-assault-refresh"
               >
                 <RefreshCw size={14} aria-hidden="true" />
-                刷新要塞
+                {refreshCooldownSec > 0 ? `刷新冷却 ${refreshCooldownSec}s` : '刷新要塞'}
               </SealButton>
               <SealButton
                 variant="secondary"

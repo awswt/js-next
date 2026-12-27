@@ -1033,6 +1033,53 @@ export function canSaveCraftLegion(status: number): boolean {
   return WP13_CRAFT_LEGION_SAVE_STATUSES.includes(status);
 }
 
+export interface CraftScheduleStage {
+  status: number;
+  turn: number;
+  round: number;
+}
+
+const WEEK_SECONDS = 7 * 24 * 60 * 60;
+
+/**
+ * 依据原版 `craft_times` 周期（以 UTC 周一 00:00 为 0 秒起点）推导当前争霸赛阶段：
+ * - [0, lsign_time_over)：报名期（status=2，支持报名与保存阵容）
+ * - [lsign_time_over, ltrial_time)：备阵锁定前调整期（status=3，可保存阵容）
+ * - [ltrial_time, lknockout_time)：本服助威/初赛期（status=6，turn 0..4，round=0）
+ * - [lknockout_time, WEEK_SECONDS)：跨服淘汰助威期（status=12，turn 0..4，round=0）
+ */
+export function resolveCraftSchedule(
+  nowMs: number,
+  craftTimeRow?: Row | null,
+): CraftScheduleStage {
+  const safeNow = Math.max(0, Math.floor(Number.isFinite(nowMs) ? nowMs : 0));
+  const date = new Date(safeNow);
+  const utcDay = date.getUTCDay(); // 0=Sun..6=Sat
+  const daysSinceMonday = utcDay === 0 ? 6 : utcDay - 1;
+  const secondsOfDay =
+    date.getUTCHours() * 3600 + date.getUTCMinutes() * 60 + date.getUTCSeconds();
+  const weekSec = daysSinceMonday * 86_400 + secondsOfDay;
+
+  const signOverSec = clampInt(wp13Num(craftTimeRow, 'lsign_time_over', 270_000), 3600, WEEK_SECONDS - 7200);
+  const trialSec = clampInt(wp13Num(craftTimeRow, 'ltrial_time', 273_600), signOverSec + 600, WEEK_SECONDS - 3600);
+  const knockoutSec = clampInt(wp13Num(craftTimeRow, 'lknockout_time', 468_000), trialSec + 3600, WEEK_SECONDS - 1800);
+
+  if (weekSec < signOverSec) {
+    return { status: 2, turn: 0, round: 0 };
+  }
+  if (weekSec < trialSec) {
+    return { status: 3, turn: 0, round: 0 };
+  }
+  if (weekSec < knockoutSec) {
+    const span = Math.max(1, knockoutSec - trialSec);
+    const turn = clampInt(Math.floor(((weekSec - trialSec) * 5) / span), 0, 4);
+    return { status: 6, turn, round: 0 };
+  }
+  const span = Math.max(1, WEEK_SECONDS - knockoutSec);
+  const turn = clampInt(Math.floor(((weekSec - knockoutSec) * 5) / span), 0, 4);
+  return { status: 12, turn, round: 0 };
+}
+
 export interface CraftSupportBonusLike {
   id: number;
   type: number;

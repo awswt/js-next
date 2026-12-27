@@ -237,6 +237,8 @@ export class AudioManager {
             // ignore
           }
         }
+      } else {
+        this.releasePausedVoices();
       }
     });
   }
@@ -354,20 +356,37 @@ export class AudioManager {
     const cached = this.voiceHowls.get(cueId);
     if (cached) return cached;
     try {
+      let howlRef: Howl | null = null;
+      let failedSync = false;
       const howlOptions: ConstructorParameters<typeof Howl>[0] = {
         src: [resolveAssetUrl(asset.assetPath)],
         format: ['mp3'],
         preload: true,
         pool: VOICE_BUS_RESERVATION.maxConcurrent,
         volume: this.settings.battleSfxVolume,
-        onend: (soundId: number) => this.finishVoicePlayback(howl, soundId),
-        onstop: (soundId: number) => this.finishVoicePlayback(howl, soundId),
-        onloaderror: () => this.discardUnavailableVoice(cueId, howl),
-        onplayerror: () => this.discardUnavailableVoice(cueId, howl),
+        onend: (soundId: number) => {
+          if (howlRef) this.finishVoicePlayback(howlRef, soundId);
+        },
+        onstop: (soundId: number) => {
+          if (howlRef) this.finishVoicePlayback(howlRef, soundId);
+        },
+        onloaderror: () => {
+          if (howlRef) this.discardUnavailableVoice(cueId, howlRef);
+          else failedSync = true;
+        },
+        onplayerror: () => {
+          if (howlRef) this.discardUnavailableVoice(cueId, howlRef);
+          else failedSync = true;
+        },
       };
       const howl = this.createVoiceHowl
         ? this.createVoiceHowl(howlOptions)
         : new Howl(howlOptions);
+      howlRef = howl;
+      if (failedSync) {
+        this.discardUnavailableVoice(cueId, howl);
+        return null;
+      }
       this.voiceHowls.set(cueId, howl);
       return howl;
     } catch {
@@ -422,20 +441,47 @@ export class AudioManager {
     }
   }
 
+  private releasePausedVoices(): void {
+    let removed = false;
+    for (let index = this.activeVoices.length - 1; index >= 0; index -= 1) {
+      const entry = this.activeVoices[index];
+      if (!entry?.pausedByVisibility) continue;
+      this.activeVoices.splice(index, 1);
+      removed = true;
+      try {
+        entry.howl.stop(entry.soundId);
+      } catch {
+        // ignore
+      }
+    }
+    if (removed && this.activeVoices.length === 0) {
+      this.releaseBgmDuck('voice');
+    }
+  }
+
   private resumeVoicesForVisibility(): void {
-    for (const entry of this.activeVoices) {
+    const entries = [...this.activeVoices];
+    for (const entry of entries) {
       if (!entry.pausedByVisibility) continue;
       try {
-        entry.howl.play(entry.soundId);
+        const result = entry.howl.play(entry.soundId);
         entry.pausedByVisibility = false;
+        if (typeof result === 'number' && !Number.isFinite(result)) {
+          this.finishVoicePlayback(entry.howl, entry.soundId);
+        }
       } catch {
         entry.pausedByVisibility = false;
+        this.finishVoicePlayback(entry.howl, entry.soundId);
       }
+    }
+    if (this.activeVoices.length === 0) {
+      this.releaseBgmDuck('voice');
     }
   }
 
   setScene(scene: 'capital' | 'campaign' | 'battle'): void {
     this.lastScene = scene;
+    if (scene !== 'battle') this.stopVoice();
     if (scene === 'battle') {
       this.playBgm('battle');
     } else if (scene === 'campaign') {
@@ -971,6 +1017,7 @@ export class AudioManager {
   }
 
   setMuted(muted: boolean): void {
+    if (muted) this.stopVoice();
     this.updateSettings({ ...this.settings, muted });
   }
 

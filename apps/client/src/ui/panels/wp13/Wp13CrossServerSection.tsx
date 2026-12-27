@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   WP13_CRAFT_SIGN_MIN_LEVEL,
   canSaveCraftLegion,
@@ -117,7 +117,10 @@ function statusSummary(
     };
   }
   const stationName = cityName(state, profile.stationCityId);
-  const until = profile.statusUntil;
+  const until =
+    profile.status === 1
+      ? (profile.moveArriveAt ?? profile.statusUntil)
+      : profile.statusUntil;
   const remaining = until === null ? 0 : Math.max(0, Math.ceil((until - now) / 1000));
   if (profile.status === 1) {
     const target =
@@ -173,6 +176,7 @@ export function Wp13CrossServerSection({
   const [lastCraftSupport, setLastCraftSupport] =
     useState<Wp13CraftSupportResponse['support'] | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const autoReloadedUntilRef = useRef<number | null>(null);
 
   const load = async () => {
     try {
@@ -191,12 +195,30 @@ export function Wp13CrossServerSection({
   }, []);
 
   const profileStatus = teamfight?.profile?.status ?? 0;
+  const activeUntil =
+    profileStatus === 1
+      ? (teamfight?.profile?.moveArriveAt ?? teamfight?.profile?.statusUntil ?? null)
+      : profileStatus === 4 || profileStatus === 5
+        ? (teamfight?.profile?.statusUntil ?? null)
+        : null;
   useEffect(() => {
-    if (profileStatus !== 1 && profileStatus !== 4 && profileStatus !== 5) return;
+    if (profileStatus !== 1 && profileStatus !== 4 && profileStatus !== 5) {
+      autoReloadedUntilRef.current = null;
+      return;
+    }
     setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [profileStatus]);
+
+  useEffect(() => {
+    if (activeUntil === null) return;
+    if (now < activeUntil) return;
+    if (autoReloadedUntilRef.current === activeUntil) return;
+    autoReloadedUntilRef.current = activeUntil;
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeUntil, now]);
 
   if (status === 'loading' && (!teamfight || !craft)) {
     return <Wp13Loading label="正在读取跨服团战与争霸赛配置…" />;

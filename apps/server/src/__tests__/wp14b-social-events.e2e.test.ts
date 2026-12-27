@@ -1204,7 +1204,7 @@ describe('WP14B 非商业活动、时间窗、防重与服务端排行 E2E', () 
       'INSERT INTO p9_wp13_guild_members (guild_id, player_id, role, contribution, donations_today, joined_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
       ['guild-ranking-test', guest.playerId, 'LEADER', 0, 0, start, start],
     );
-    expect(await readRankingScore(11)).toBe(beforeScore + 3 * 1000);
+    expect(await readRankingScore(11)).toBe(beforeScore + 3 * 1000 + 777);
   });
 
   it('等级奖励中的高阶铭石与强化石按原版资源表真实入账，不再被静默吞掉', async () => {
