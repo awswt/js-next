@@ -14,6 +14,7 @@ import {
   getHeroCutinUrl,
   getHeroPortraitUrl,
   getHeroPortraitUrlForTier,
+  getProtagonistFormPortraitUrl,
   getUnlockedAscensionTier,
 } from '../assets/hero-visuals';
 import { BUILT_HERO_GLB_IDS, getHeroGlbAssetId } from '../scenes/battle/hero3d/HeroGlbCache';
@@ -171,6 +172,14 @@ describe('hero-visuals (F-01 & F-02 anti-borrowing)', () => {
     expect(getHeroPortraitUrl('unknown_id')).toBeNull();
     expect(getHeroAvatarUrl('unknown_id')).toBeNull();
     expect(getHeroCutinUrl('unknown_id')).toBeNull();
+    // 男女主角四形态独立 2D 立绘均真实存在
+    for (const heroId of ['hero_main', 'hero_main_female']) {
+      for (const formId of ['1001', '1002', '1003', '1004']) {
+        const url = getProtagonistFormPortraitUrl(heroId, formId);
+        expect(url).toBe(`/anime-heroes/portraits/${heroId}_form_${formId}.webp`);
+        expect(fs.existsSync(path.resolve(__dirname, '../../public', url!.slice(1))), url!).toBe(true);
+      }
+    }
   });
 
   it('apps/client/src 源码中零 hue-rotate 与零 artHueRotate', () => {

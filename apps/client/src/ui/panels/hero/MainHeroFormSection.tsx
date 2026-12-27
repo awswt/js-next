@@ -13,7 +13,9 @@ import {
   type MainHeroFormsResponse,
   type MainHeroTalentsResponse,
 } from '@js/shared';
+import { getProtagonistFormPortraitUrl } from '../../../assets/hero-visuals';
 import { ApiClientError, mainHeroApi } from '../../../net/http';
+import { useHeroGenderStore } from '../../../stores/hero-gender-store';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { FOCUS_RING } from '../../lib/styles';
@@ -107,6 +109,8 @@ function buildFallbackState(
 
 export function MainHeroFormSection() {
   const player = usePlayerStore((state) => state.snapshot?.player ?? null);
+  const heroGender = useHeroGenderStore((state) => state.gender);
+  const protagonistVisualId = heroGender === 'FEMALE' ? 'hero_main_female' : 'hero_main';
   const refreshState = usePlayerStore((state) => state.fetchState);
   const pushToast = useUiStore((state) => state.pushToast);
 
@@ -515,6 +519,7 @@ export function MainHeroFormSection() {
             const locked = !form.owned;
             const normalReady = isMainHeroFormBattleReady(form.id);
             const noReadySkill = !locked && (!normalReady || form.compatibleSkillIds.length === 0);
+            const portraitUrl = getProtagonistFormPortraitUrl(protagonistVisualId, form.id);
             return (
               <button
                 key={form.id}
@@ -523,7 +528,7 @@ export function MainHeroFormSection() {
                 disabled={!verified || loading || locked || noReadySkill || switchingKey !== null}
                 aria-pressed={active}
                 onClick={() => void handleSwitch({ formId: form.id }, `form:${form.id}`)}
-                className={`flex min-h-[52px] flex-col items-start justify-center rounded-xl px-2.5 py-1.5 text-left ring-1 ${
+                className={`flex min-h-[58px] items-center gap-2 rounded-xl px-2 py-1.5 text-left ring-1 ${
                   active
                     ? 'bg-gold-300/20 text-gold-100 ring-gold-300/70'
                     : locked
@@ -531,6 +536,14 @@ export function MainHeroFormSection() {
                       : 'bg-white/[0.05] text-mist-100 ring-white/12 hover:bg-white/[0.10]'
                 } ${FOCUS_RING}`}
               >
+                {portraitUrl ? (
+                  <img
+                    src={portraitUrl}
+                    alt={form.name}
+                    className="h-11 w-11 shrink-0 rounded-lg bg-ink-950/70 object-cover object-top ring-1 ring-white/15"
+                  />
+                ) : null}
+                <span className="flex min-w-0 flex-1 flex-col justify-center">
                 <span className="flex w-full items-center justify-between gap-1 text-[13px] font-semibold">
                   <span className="truncate">{form.name}</span>
                   {locked ? <Lock size={12} className="shrink-0 text-mist-400" aria-hidden="true" /> : null}
@@ -547,6 +560,7 @@ export function MainHeroFormSection() {
                         : noReadySkill
                         ? '暂无可用战技'
                         : form.normalSkillName}
+                </span>
                 </span>
               </button>
             );

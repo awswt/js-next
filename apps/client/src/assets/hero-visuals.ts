@@ -382,6 +382,24 @@ export function getHeroCatalogEntry(templateId: string): HeroVisualCatalogEntry 
   return CATALOG_BY_ID.get(templateId) ?? HERO_VISUAL_CATALOG[0]!;
 }
 
+const PROTAGONIST_FORM_IDS = new Set(['1001', '1002', '1003', '1004']);
+
+/**
+ * 返回男女主角指定形态（1001 乱世 / 1002 不败 / 1003 神翎 / 1004 灵法）的独立 2D 立绘路径。
+ * 非主角或未知形态安全回退 `getHeroPortraitUrl`。
+ */
+export function getProtagonistFormPortraitUrl(
+  templateId: string,
+  mainHeroFormId?: string | null,
+): string | null {
+  const artId = resolveHeroArtId(templateId);
+  if (artId === 'hero_main' || artId === MAIN_HERO_FEMALE_VISUAL_ID) {
+    const formKey = mainHeroFormId && PROTAGONIST_FORM_IDS.has(mainHeroFormId) ? mainHeroFormId : '1001';
+    return `/anime-heroes/portraits/${artId}_form_${formKey}.webp`;
+  }
+  return getHeroPortraitUrl(templateId);
+}
+
 /**
  * 返回武将专属全身立绘路径（显式同名补录别名复用基准武将）；未落盘武将严格返回 `null`。
  */
