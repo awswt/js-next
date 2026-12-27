@@ -1,7 +1,7 @@
 # HANDOFF — Wave R5（阶段 5）RMB 直购礼包配置框架交付记录（2026-12-27）
 
 > 对应 [`FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`](../../FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md) 阶段 5 / 附录 B 第 3 项「RMB 直购礼包配置框架」。
-> 工作树 `E:\google\workspace\js\worktrees\wave-r5`，分支 `feat/wave-r5-mall-release`（基线 `main c4c9c82`），本地提交 `0a81eb5`（RMB 礼包框架）、`ed94961`（至尊任务 id=6）、`2620e3d`（主角星灵科技与 army_stars 天赋表），**尚未审计、合并或推送**。未触碰 `r4-art` 所在主仓库工作树，也未改动 `models/heroes/`、`raw_assets/` 等美术资源。
+> 工作树 `E:\google\workspace\js\worktrees\wave-r5`，分支 `feat/wave-r5-mall-release`（基线 `main c4c9c82`），本地提交 `5bd23f1`（RMB 礼包框架）、`30dee76`（至尊任务 id=6）、`cc1286b`（主角星灵科技与 army_stars 天赋表），**尚未审计、合并或推送**。未触碰 `r4-art` 所在主仓库工作树，也未改动 `models/heroes/`、`raw_assets/` 等美术资源。
 
 ## 1. 交付摘要
 
@@ -37,11 +37,11 @@
 
 ## 4. 阶段 5 剩余项（未在本分支完成）
 
-1. 阶段 3 转入的数据与长尾治理：14 全量武将表 448 将同名去重清洗（12 组手写种子撞车 + 8 组占位/脏数据，需带存量存档映射迁移）；31/32 地宫与洞天协议深度（地宫 3D 回放、12 条原版协议、洞天时间加速/突发事件）；07–12 养成长尾（橙宝石摘除、法宝降级返还）。（13 主角星宿扣费 + 760 行 `army_stars` 天赋表已在 `2620e3d` 交付，见 §6；17 至尊任务 `id=6` 映射已在 `ed94961` 交付，见 §5。）
+1. 阶段 3 转入的数据与长尾治理：14 全量武将表 448 将同名去重清洗（12 组手写种子撞车 + 8 组占位/脏数据，需带存量存档映射迁移）；31/32 地宫与洞天协议深度（地宫 3D 回放、12 条原版协议、洞天时间加速/突发事件）；07–12 养成长尾（橙宝石摘除、法宝降级返还）。（13 主角星宿扣费 + 760 行 `army_stars` 天赋表已在 `cc1286b` 交付，见 §6；17 至尊任务 `id=6` 映射已在 `30dee76` 交付，见 §5。）
 2. 性能与发版门禁：主城/战场 DrawCall ≤ 80；超大前端面板拆分；Chrome 110 WebView 内存/CSS 检查；评估退役 `models/heroes/`（397 文件 172.41 MB）；无缓存全量门禁（typecheck / vitest `--maxWorkers=2` / build 串行）；Release APK + MuMu 12 全链路验收；清理已合并分支并打 `v1.0.0-ts` tag。
 3. 本分支尚待独立审计、合入 `main` 并推送；合入时可将本文件与报告条目标记为 `main <merge-sha>`。
 
-## 5. 追加交付：至尊任务 `id=6` 武将奖励映射（`ed94961`，报告阶段 5 第 17 项）
+## 5. 追加交付：至尊任务 `id=6` 武将奖励映射（`30dee76`，报告阶段 5 第 17 项）
 
 ### 原表与反编译依据
 
@@ -64,7 +64,7 @@
 - 验证（全绿）：`@js/server typecheck`、`@js/client typecheck`；server `p97-wp21-creation-quests.e2e.test.ts` 3/3、`wp9-hero-systems.e2e.test.ts` 3/3；client `p97-wp21-ui.test.tsx` + `wp9-ui.test.tsx` 9/9（均 `--maxWorkers=2`）。
 - 未执行：完整全量门禁、浏览器 / MuMu 12 实机验收（留待阶段收尾）。
 
-## 6. 追加交付：主角星灵科技修为扣费与 `army_stars` 760 行完整天赋表（`2620e3d`，报告阶段 5 第 13 项）
+## 6. 追加交付：主角星灵科技修为扣费与 `army_stars` 760 行完整天赋表（`cc1286b`，报告阶段 5 第 13 项）
 
 ### 原版依据与口径
 
