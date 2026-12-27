@@ -15,6 +15,7 @@ import type {
   Wp14aGodChengjiu,
   Wp14aGodCost,
   Wp14aGodElementView,
+  Wp14aGodMaterialNeed,
   Wp14aGodListConfig,
   Wp14aGodSlotTemplate,
   Wp14aGodSlotUpgrade,
@@ -150,8 +151,10 @@ export function getGodSlotUpgradeResourceRows(
 }
 
 /**
- * 下一级消耗：把 16,762 行资源表中的 param1 汇总为神格精粹单位，
- * 以 100:1 折算铜钱、10:1 折算灵气，避免把原版大数值材料表直接硬塞进玩家钱包。
+ * 下一级消耗汇总：原版 `SCGodListSlotUpgrade_0x742.costs` 即 `god_list_slot_upgrade_resources`
+ * 的资源行（need_treasure=182 → treasure_types id 91 `god_list_element`，param0=元素 id，
+ * param1=数量）。原版升级只校验这组材料（GodListTrainUI.cs 的 `needtre.make(need_treasure,
+ * param0, param1)` + `Global.character_.checkBonus`），不再折算铜钱/灵气。
  */
 export function calcGodSlotUpgradeCost(
   config: Wp14aGodListConfig,
@@ -162,9 +165,44 @@ export function calcGodSlotUpgradeCost(
   if (upgradeId === null) return null;
   const rows = getGodSlotUpgradeResourceRows(config, upgradeId);
   const rawUnits = rows.reduce((sum, row) => sum + Math.max(0, Math.floor(row.param1)), 0);
-  const copper = rawUnits > 0 ? Math.ceil(rawUnits / 100) : 0;
-  const spirit = copper > 0 ? Math.ceil(copper / 10) : 0;
-  return { copper, spirit, rawUnits, materialRows: rows.length };
+  return { rawUnits, materialRows: rows.length };
+}
+
+/**
+ * R3-C Ch.27：神格槽升级的材料需求。
+ *
+ * 原版 god_list_slot_upgrade_resources 每行 param0=神性元素 id、param1=数量；
+ * 同一 upgrade 内同一元素出现多行时累加。返回按 elementId 升序的稳定顺序。
+ */
+export function calcGodSlotUpgradeMaterials(
+  config: Wp14aGodListWorldConfig,
+  slotId: number,
+  currentLevel: number,
+): Wp14aGodMaterialNeed[] {
+  const upgradeId = getGodSlotUpgradeIdAtLevel(config.godList, slotId, currentLevel);
+  if (upgradeId === null) return [];
+  const rows = getGodSlotUpgradeResourceRows(config.godList, upgradeId);
+  const merged = new Map<number, number>();
+  for (const row of rows) {
+    const elementId = Math.floor(row.param0);
+    const amount = Math.max(0, Math.floor(row.param1));
+    if (elementId <= 0 || amount <= 0) continue;
+    merged.set(elementId, (merged.get(elementId) ?? 0) + amount);
+  }
+  const elementById = new Map(config.godList.element_templates.map((el) => [el.id, el]));
+  const result: Wp14aGodMaterialNeed[] = [];
+  for (const [elementId, amount] of merged) {
+    const el = elementById.get(elementId);
+    result.push({
+      elementId,
+      elementType: el?.element_type ?? 0,
+      elementRank: el?.element_rank ?? 0,
+      quality: el?.quality ?? 0,
+      label: el ? buildGodElementView(el).label : `神性元素 ${elementId}`,
+      amount,
+    });
+  }
+  return result.sort((a, b) => a.elementId - b.elementId);
 }
 
 export function summarizeGodSlotLevelBonuses(
@@ -340,6 +378,7 @@ export function buildGodSlotView(
   const capped = Math.max(0, Math.min(maxLevel, Math.floor(level)));
   const upgradeId = getGodSlotUpgradeIdAtLevel(config.godList, slot.id, capped);
   const cost = calcGodSlotUpgradeCost(config.godList, slot.id, capped);
+  const materials = calcGodSlotUpgradeMaterials(config, slot.id, capped);
   const nextUpgrade =
     upgradeId !== null && cost
       ? {
@@ -350,6 +389,7 @@ export function buildGodSlotView(
             type: row.type,
             param: row.param,
           })),
+          materials,
         }
       : null;
   return {

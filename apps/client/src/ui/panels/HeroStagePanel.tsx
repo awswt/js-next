@@ -9,7 +9,6 @@ import {
   Maximize2,
   Sparkles,
   Star,
-  Swords,
   X,
 } from 'lucide-react';
 import { computeHeroCombatPower, type CodexResponse, type HeroState } from '@js/shared';
@@ -52,7 +51,6 @@ import {
 type StageTabKey =
   | 'overview'
   | 'forms'
-  | 'equipment'
   | 'skills'
   | 'bond'
   | 'talent'
@@ -63,7 +61,6 @@ type StageTabKey =
 const STAGE_TABS: readonly { key: StageTabKey; label: string; mainHeroOnly?: boolean }[] = [
   { key: 'overview', label: '总览' },
   { key: 'forms', label: '流派', mainHeroOnly: true },
-  { key: 'equipment', label: '装备' },
   { key: 'skills', label: '绝技' },
   { key: 'bond', label: '羁绊' },
   { key: 'talent', label: '天赋' },
@@ -71,13 +68,6 @@ const STAGE_TABS: readonly { key: StageTabKey; label: string; mainHeroOnly?: boo
   { key: 'ascend', label: '突破' },
   { key: 'bio', label: '传记' },
 ];
-
-const EQUIPMENT_SLOTS = [
-  { key: 'WEAPON', label: '武器' },
-  { key: 'ARMOR', label: '护甲' },
-  { key: 'ACCESSORY', label: '饰品' },
-  { key: 'MOUNT', label: '坐骑' },
-] as const;
 
 const TOP_ICON_BUTTON =
   `inline-flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full bg-ink-950/28 text-mist-100 backdrop-blur-md hover:bg-ink-900/55 hover:text-gold-100 ${FOCUS_RING}`;
@@ -273,10 +263,6 @@ export function HeroStagePanel({
       openModal({ type: 'recruit' });
       return;
     }
-    if (activeTab === 'equipment') {
-      openModal({ type: 'equipment' });
-      return;
-    }
     if (activeTab === 'ascend') {
       void handleAscend();
       return;
@@ -304,9 +290,7 @@ export function HeroStagePanel({
   const visibleAvatarStrip = filteredHeroes.slice(0, 60);
   const primaryLabel = !current.ownedState
     ? '聚贤结缘'
-    : activeTab === 'equipment'
-      ? '神兵行囊'
-      : activeTab === 'ascend'
+    : activeTab === 'ascend'
         ? current.star >= 6
           ? '已封神'
           : '升星突破'
@@ -317,12 +301,11 @@ export function HeroStagePanel({
   const primaryLoading =
     activeTab === 'ascend'
       ? busy === 'ascend'
-      : activeTab !== 'equipment' && Boolean(busy?.startsWith('lv:'));
+      : Boolean(busy?.startsWith('lv:'));
   const showQuickTenLevels =
     Boolean(current.ownedState) &&
     (activeTab === 'overview' || activeTab === 'skills' || activeTab === 'bio');
   const showPrimaryAction = activeTab !== 'bond' && activeTab !== 'talent' && activeTab !== 'quest';
-  const equippedSlots = current.ownedState?.equipment ?? {};
 
   return (
     <div
@@ -729,25 +712,6 @@ export function HeroStagePanel({
               <MainHeroFormSection />
             ) : null}
 
-            {activeTab === 'equipment' ? (
-              <div>
-                <p className="mb-2 text-[12px] leading-5 text-mist-300">
-                  当前武将的装备强化、洗练与替换统一在神兵行囊完成。
-                </p>
-                {EQUIPMENT_SLOTS.map((slot) => (
-                  <StatLine
-                    key={slot.key}
-                    label={slot.label}
-                    value={equippedSlots[slot.key] ? '已装备' : '未装备'}
-                  />
-                ))}
-                <div className="mt-3 inline-flex items-center gap-2 text-[12px] text-gold-200/90">
-                  <Grid3X3 size={15} aria-hidden="true" />
-                  <span>点击下方主按钮打开中心检视台</span>
-                </div>
-              </div>
-            ) : null}
-
             {activeTab === 'skills' ? (
               <div>
                 {current.catalog.skills.length === 0 ? (
@@ -905,8 +869,6 @@ export function HeroStagePanel({
                 <Sparkles size={17} aria-hidden="true" />
               ) : activeTab === 'ascend' ? (
                 <ArrowUpCircle size={17} aria-hidden="true" />
-              ) : activeTab === 'equipment' ? (
-                <Swords size={17} aria-hidden="true" />
               ) : (
                 <ChevronUp size={17} aria-hidden="true" />
               )}

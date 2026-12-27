@@ -138,12 +138,9 @@ describe('Batch 4 竞技、社交拆页与建筑抽屉', () => {
     expect(welfare).toContain('grid-cols-1');
     expect(welfare).toContain('sm:grid-cols-[minmax(320px,0.92fr)_minmax(0,1.08fr)]');
 
-    const equipment = fs.readFileSync(
-      path.join(PANELS_ROOT, 'EquipmentPanel.tsx'),
-      'utf8',
-    );
-    expect(equipment).toContain('grid-cols-1');
-    expect(equipment).toContain('md:grid-cols-[minmax(270px,0.9fr)_minmax(310px,1.1fr)]');
+    // Wave R3：旧 4 槽神兵行囊已下线，装备/护符/法宝统一归口 WP10 炼器阁面板
+    expect(fs.existsSync(path.join(PANELS_ROOT, 'EquipmentPanel.tsx'))).toBe(false);
+    expect(fs.existsSync(path.join(PANELS_ROOT, 'p7/Wp10EquipmentPanel.tsx'))).toBe(true);
 
     const modalHost = fs.readFileSync(
       path.join(UI_ROOT, 'overlays/ModalHost.tsx'),

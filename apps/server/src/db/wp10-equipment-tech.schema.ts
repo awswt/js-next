@@ -198,6 +198,40 @@ const wp10ActionLogSqlite = sqliteTable(
   ],
 );
 
+/**
+ * 08 采石（原版 EnchantUI）：角色字段 gold_pick_times / enchant_pick(sliver_pick) / buy_silverpick /
+ * enchant_double（龙脉层数）/ enchant_no_dragon / enchant_dragon_protect 的持久化，以及每日 05:00（UTC+8）业务日 key。
+ * dig_count / gold_dig_count 为累计统计（不驱动奖励）。
+ */
+const wp10EnchantStateSqlite = sqliteTable('p9_wp10_player_enchant_state', {
+  playerId: text('player_id')
+    .primaryKey()
+    .references(() => sqlitePlayers.id, { onDelete: 'cascade' }),
+  dayKey: text('day_key').notNull().default(''),
+  goldPickTimes: integer('gold_pick_times').notNull().default(0),
+  sliverPick: integer('sliver_pick').notNull().default(0),
+  buySilverPick: integer('buy_silver_pick').notNull().default(0),
+  enchantDouble: integer('enchant_double').notNull().default(0),
+  noDragon: integer('no_dragon').notNull().default(0),
+  dragonProtectPending: integer('dragon_protect_pending').notNull().default(0),
+  digCount: integer('dig_count').notNull().default(0),
+  goldDigCount: integer('gold_dig_count').notNull().default(0),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+/** 10 符石：玩家已开启的扩展孔位（下标 >= 配置表 base_slots）。 */
+const wp10RuneSlotSqlite = sqliteTable(
+  'p9_wp10_player_rune_slots',
+  {
+    playerId: text('player_id')
+      .notNull()
+      .references(() => sqlitePlayers.id, { onDelete: 'cascade' }),
+    slotIndex: integer('slot_index').notNull(),
+    openedAt: integer('opened_at').notNull(),
+  },
+  (t) => [uniqueIndex('uq_p9_wp10_rune_slots_player_slot').on(t.playerId, t.slotIndex)],
+);
+
 export const wp10SqliteTables = {
   wp10Equipment: wp10EquipmentSqlite,
   wp10Amulets: wp10AmuletSqlite,
@@ -207,6 +241,8 @@ export const wp10SqliteTables = {
   wp10TechNodes: wp10TechNodeSqlite,
   wp10TechState: wp10TechStateSqlite,
   wp10ActionLog: wp10ActionLogSqlite,
+  wp10EnchantState: wp10EnchantStateSqlite,
+  wp10RuneSlots: wp10RuneSlotSqlite,
 } as const;
 
 /* -------------------------------------------------------------------------- */
@@ -379,6 +415,34 @@ const wp10ActionLogPg = pgTable(
   ],
 );
 
+const wp10EnchantStatePg = pgTable('p9_wp10_player_enchant_state', {
+  playerId: pgText('player_id')
+    .primaryKey()
+    .references(() => pgPlayers.id, { onDelete: 'cascade' }),
+  dayKey: pgText('day_key').notNull().default(''),
+  goldPickTimes: pgInt64('gold_pick_times').notNull().default(0),
+  sliverPick: pgInt64('sliver_pick').notNull().default(0),
+  buySilverPick: pgInt64('buy_silver_pick').notNull().default(0),
+  enchantDouble: pgInt64('enchant_double').notNull().default(0),
+  noDragon: pgInt64('no_dragon').notNull().default(0),
+  dragonProtectPending: pgInt64('dragon_protect_pending').notNull().default(0),
+  digCount: pgInt64('dig_count').notNull().default(0),
+  goldDigCount: pgInt64('gold_dig_count').notNull().default(0),
+  updatedAt: pgInt64('updated_at').notNull(),
+});
+
+const wp10RuneSlotPg = pgTable(
+  'p9_wp10_player_rune_slots',
+  {
+    playerId: pgText('player_id')
+      .notNull()
+      .references(() => pgPlayers.id, { onDelete: 'cascade' }),
+    slotIndex: pgInt64('slot_index').notNull(),
+    openedAt: pgInt64('opened_at').notNull(),
+  },
+  (t) => [pgUniqueIndex('uq_p9_wp10_rune_slots_player_slot').on(t.playerId, t.slotIndex)],
+);
+
 export const wp10PgTables = {
   wp10Equipment: wp10EquipmentPg,
   wp10Amulets: wp10AmuletPg,
@@ -388,6 +452,8 @@ export const wp10PgTables = {
   wp10TechNodes: wp10TechNodePg,
   wp10TechState: wp10TechStatePg,
   wp10ActionLog: wp10ActionLogPg,
+  wp10EnchantState: wp10EnchantStatePg,
+  wp10RuneSlots: wp10RuneSlotPg,
 } as const;
 
 export type Wp10EquipmentRow = typeof wp10EquipmentSqlite.$inferSelect;
@@ -403,6 +469,8 @@ export type Wp10RuneInsert = typeof wp10RuneSqlite.$inferInsert;
 export type Wp10TechNodeRow = typeof wp10TechNodeSqlite.$inferSelect;
 export type Wp10TechStateRow = typeof wp10TechStateSqlite.$inferSelect;
 export type Wp10ActionLogRow = typeof wp10ActionLogSqlite.$inferSelect;
+export type Wp10EnchantStateRow = typeof wp10EnchantStateSqlite.$inferSelect;
+export type Wp10RuneSlotRow = typeof wp10RuneSlotSqlite.$inferSelect;
 
 /** 运行期按活动方言解析真实 Drizzle 表对象（静态类型沿用 SQLite 版）。 */
 export function getWp10Tables(dialect: SchemaDialect = getActiveSchemaDialect()): typeof wp10SqliteTables {
@@ -525,6 +593,25 @@ const SQLITE_DDL: readonly string[] = [
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS uq_p9_wp10_action_log_key ON p9_wp10_action_log(player_id, idempotency_key)`,
   `CREATE INDEX IF NOT EXISTS idx_p9_wp10_action_log_player ON p9_wp10_action_log(player_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS p9_wp10_player_enchant_state (
+    player_id TEXT PRIMARY KEY NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    day_key TEXT NOT NULL DEFAULT '',
+    gold_pick_times INTEGER NOT NULL DEFAULT 0,
+    sliver_pick INTEGER NOT NULL DEFAULT 0,
+    buy_silver_pick INTEGER NOT NULL DEFAULT 0,
+    enchant_double INTEGER NOT NULL DEFAULT 0,
+    no_dragon INTEGER NOT NULL DEFAULT 0,
+    dragon_protect_pending INTEGER NOT NULL DEFAULT 0,
+    dig_count INTEGER NOT NULL DEFAULT 0,
+    gold_dig_count INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS p9_wp10_player_rune_slots (
+    player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    slot_index INTEGER NOT NULL,
+    opened_at INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uq_p9_wp10_rune_slots_player_slot ON p9_wp10_player_rune_slots(player_id, slot_index)`,
 ];
 
 const PG_DDL: readonly string[] = [
@@ -639,6 +726,25 @@ const PG_DDL: readonly string[] = [
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS uq_p9_wp10_action_log_key ON p9_wp10_action_log(player_id, idempotency_key)`,
   `CREATE INDEX IF NOT EXISTS idx_p9_wp10_action_log_player ON p9_wp10_action_log(player_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS p9_wp10_player_enchant_state (
+    player_id TEXT PRIMARY KEY NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    day_key TEXT NOT NULL DEFAULT '',
+    gold_pick_times BIGINT NOT NULL DEFAULT 0,
+    sliver_pick BIGINT NOT NULL DEFAULT 0,
+    buy_silver_pick BIGINT NOT NULL DEFAULT 0,
+    enchant_double BIGINT NOT NULL DEFAULT 0,
+    no_dragon BIGINT NOT NULL DEFAULT 0,
+    dragon_protect_pending BIGINT NOT NULL DEFAULT 0,
+    dig_count BIGINT NOT NULL DEFAULT 0,
+    gold_dig_count BIGINT NOT NULL DEFAULT 0,
+    updated_at BIGINT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS p9_wp10_player_rune_slots (
+    player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    slot_index BIGINT NOT NULL,
+    opened_at BIGINT NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uq_p9_wp10_rune_slots_player_slot ON p9_wp10_player_rune_slots(player_id, slot_index)`,
 ];
 
 export async function ensureWp10Schema(handle: DatabaseHandle): Promise<void> {
@@ -688,7 +794,12 @@ export function createWp10Repositories(exec: DbExecutor) {
     update: async (
       playerId: string,
       id: string,
-      patch: Partial<Pick<Wp10EquipmentRow, 'forgeLevel' | 'forgeExp' | 'specialityId' | 'equippedHeroId' | 'enhanceLevel' | 'locked' | 'updatedAt'>>,
+      patch: Partial<
+        Pick<
+          Wp10EquipmentRow,
+          'templateId' | 'name' | 'forgeLevel' | 'forgeExp' | 'specialityId' | 'equippedHeroId' | 'enhanceLevel' | 'locked' | 'updatedAt'
+        >
+      >,
     ): Promise<void> => {
       const { wp10Equipment } = tables();
       await exec
@@ -990,6 +1101,82 @@ export function createWp10Repositories(exec: DbExecutor) {
     },
   };
 
+  const enchantStateRepo = {
+    findByPlayer: async (playerId: string): Promise<Wp10EnchantStateRow | null> => {
+      const { wp10EnchantState } = tables();
+      const rows = await exec
+        .select()
+        .from(wp10EnchantState)
+        .where(eq(wp10EnchantState.playerId, playerId))
+        .limit(1);
+      return rows[0] ?? null;
+    },
+    upsert: async (
+      playerId: string,
+      patch: Partial<
+        Pick<
+          Wp10EnchantStateRow,
+          | 'dayKey'
+          | 'goldPickTimes'
+          | 'sliverPick'
+          | 'buySilverPick'
+          | 'enchantDouble'
+          | 'noDragon'
+          | 'dragonProtectPending'
+          | 'digCount'
+          | 'goldDigCount'
+        >
+      >,
+      now: number,
+    ): Promise<void> => {
+      const { wp10EnchantState } = tables();
+      const existing = await enchantStateRepo.findByPlayer(playerId);
+      if (existing) {
+        const update: Partial<Wp10EnchantStateRow> = { updatedAt: now };
+        if (patch.dayKey !== undefined) update.dayKey = patch.dayKey;
+        if (patch.goldPickTimes !== undefined) update.goldPickTimes = patch.goldPickTimes;
+        if (patch.sliverPick !== undefined) update.sliverPick = patch.sliverPick;
+        if (patch.buySilverPick !== undefined) update.buySilverPick = patch.buySilverPick;
+        if (patch.enchantDouble !== undefined) update.enchantDouble = patch.enchantDouble;
+        if (patch.noDragon !== undefined) update.noDragon = patch.noDragon;
+        if (patch.dragonProtectPending !== undefined) update.dragonProtectPending = patch.dragonProtectPending;
+        if (patch.digCount !== undefined) update.digCount = patch.digCount;
+        if (patch.goldDigCount !== undefined) update.goldDigCount = patch.goldDigCount;
+        await exec.update(wp10EnchantState).set(update).where(eq(wp10EnchantState.playerId, playerId));
+        return;
+      }
+      await exec.insert(wp10EnchantState).values({
+        playerId,
+        dayKey: patch.dayKey ?? '',
+        goldPickTimes: patch.goldPickTimes ?? 0,
+        sliverPick: patch.sliverPick ?? 0,
+        buySilverPick: patch.buySilverPick ?? 0,
+        enchantDouble: patch.enchantDouble ?? 0,
+        noDragon: patch.noDragon ?? 0,
+        dragonProtectPending: patch.dragonProtectPending ?? 0,
+        digCount: patch.digCount ?? 0,
+        goldDigCount: patch.goldDigCount ?? 0,
+        updatedAt: now,
+      });
+    },
+  };
+
+  const runeSlotsRepo = {
+    listByPlayer: async (playerId: string): Promise<number[]> => {
+      const { wp10RuneSlots } = tables();
+      const rows = await exec
+        .select()
+        .from(wp10RuneSlots)
+        .where(eq(wp10RuneSlots.playerId, playerId))
+        .orderBy(asc(wp10RuneSlots.slotIndex));
+      return rows.map((row) => row.slotIndex);
+    },
+    insert: async (playerId: string, slotIndex: number, now: number): Promise<void> => {
+      const { wp10RuneSlots } = tables();
+      await exec.insert(wp10RuneSlots).values({ playerId, slotIndex, openedAt: now });
+    },
+  };
+
   return {
     equipment: equipmentRepo,
     amulets: amuletRepo,
@@ -999,6 +1186,8 @@ export function createWp10Repositories(exec: DbExecutor) {
     techNodes: techNodesRepo,
     techState: techStateRepo,
     actionLog: actionLogRepo,
+    enchantState: enchantStateRepo,
+    runeSlots: runeSlotsRepo,
   };
 }
 

@@ -116,6 +116,14 @@ export const Wp10EquipmentItemRowSchema = looseRow({
   idequipment_type: OptInt,
   idequipment_color: OptInt,
   level: OptInt,
+  attack: OptNum,
+  attack_add: OptNum,
+  defence: OptNum,
+  defence_add: OptNum,
+  spell: OptNum,
+  spell_add: OptNum,
+  soldier: OptNum,
+  soldier_add: OptNum,
   next_id: OptInt,
   next_material: OptInt,
   next_material_count: OptInt,
@@ -128,6 +136,7 @@ export const Wp10EquipmentEnchantRowSchema = looseRow({
   idequipment_color: PosInt,
   level_min: OptInt,
   level_max: OptInt,
+  require_enchant: OptInt,
 });
 export type Wp10EquipmentEnchantRow = z.infer<typeof Wp10EquipmentEnchantRowSchema>;
 
@@ -550,6 +559,7 @@ export const Wp10EnchantDigAwardRowSchema = looseRow({
   times: OptInt,
   treasure_type: OptInt,
   param1: OptNum,
+  isgold: z.boolean().optional(),
 });
 export const Wp10EnchantHarvestChanceRowSchema = looseRow({
   id: PosInt,
@@ -557,6 +567,9 @@ export const Wp10EnchantHarvestChanceRowSchema = looseRow({
   num: OptInt,
   sliver_chance: OptInt,
   buffed_sliver_chance: OptInt,
+  gold_chance: OptInt,
+  buffed_gold_chance: OptInt,
+  isdouble: z.boolean().optional(),
 });
 export const Wp10EnchantHarvestGoldRowSchema = looseRow({
   time: PosInt,
@@ -566,15 +579,141 @@ export const Wp10EnchantPriceRowSchema = looseRow({
   level: PosInt,
   weapon: OptInt,
   armor: OptInt,
+  enchant: OptNum,
+  up: OptInt,
   weapon_value: OptNum,
   armor_value: OptNum,
 });
 export const Wp10EnchantTimeRowSchema = looseRow({
   idenchant_time: PosInt,
+  start_time: OptInt,
   end_time: OptInt,
   prev_time: OptInt,
   desc: OptStr,
 });
+export type Wp10EnchantTimeRow = z.infer<typeof Wp10EnchantTimeRowSchema>;
+
+/**
+ * 原版 vip_template 的采石字段映射：goldenchantharvest_times（每日金镐次数上限）与 buy_silver（终身可购买银镐次数）。
+ * 不再自造次数——逐级对应原版 vip_template（level 0..10）。
+ */
+export const Wp10EnchantVipLimitRowSchema = looseRow({
+  level: NonNegInt,
+  goldenchantharvest_times: NonNegInt,
+  buy_silver: NonNegInt,
+});
+export type Wp10EnchantVipLimitRow = z.infer<typeof Wp10EnchantVipLimitRowSchema>;
+
+/** 原版银镐购买（EnchantUI.cs `setConsume(5, 38, OnComfirmBuySilver)` → cs_buysilver / sc_buysilver.cost）：花费元宝 gold_cost，consume_tip=38 为原版确认弹窗提示 id。 */
+export const Wp10EnchantSilverPurchaseRowSchema = looseRow({
+  id: PosInt,
+  gold_cost: PosInt,
+  consume_tip: PosInt,
+});
+export type Wp10EnchantSilverPurchaseRow = z.infer<typeof Wp10EnchantSilverPurchaseRowSchema>;
+
+/** 原版角色货币 enchant_stone → 本作背包道具的显式映射（EnchantUI/EquipmentReinforceUI 中的强化石）。 */
+export const Wp10EnchantStoneItemRowSchema = looseRow({
+  id: PosInt,
+  source_currency: z.literal('enchant_stone'),
+  material_id: z.string().min(1),
+});
+export type Wp10EnchantStoneItemRow = z.infer<typeof Wp10EnchantStoneItemRowSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* 1b. R3-B 养成闭环扩展表（材料消耗 / 附魔挖矿采灵 / 法宝锻造 / 符石开孔）        */
+/* -------------------------------------------------------------------------- */
+
+/** 装备炼化玄铁消耗：按装备品阶（rank）配置材料与数量。 */
+export const Wp10ForgeMaterialCostRowSchema = looseRow({
+  id: PosInt,
+  rank: PosInt,
+  material_id: z.string().min(1),
+  count: NonNegInt,
+});
+export type Wp10ForgeMaterialCostRow = z.infer<typeof Wp10ForgeMaterialCostRowSchema>;
+
+/** 护符工具（原版 amulet_forge_tool）消耗：按操作类型配置工具数量与附加铜钱。 */
+export const Wp10AmuletForgeToolRowSchema = looseRow({
+  id: PosInt,
+  op: z.enum(['exchange', 'slot_open', 'forge']),
+  material_id: z.string().min(1),
+  count: NonNegInt,
+  copper: NonNegInt,
+});
+export type Wp10AmuletForgeToolRow = z.infer<typeof Wp10AmuletForgeToolRowSchema>;
+
+/** 宝石合成配方：按目标品质消耗宝石精华与铜钱。 */
+export const Wp10GemSynthesisRecipeRowSchema = looseRow({
+  id: PosInt,
+  quality: PosInt,
+  material_id: z.string().min(1),
+  count: NonNegInt,
+  copper: NonNegInt,
+});
+export type Wp10GemSynthesisRecipeRow = z.infer<typeof Wp10GemSynthesisRecipeRowSchema>;
+
+/** 宝石培养材料：按当前宝石等级消耗宝石精华。 */
+export const Wp10GemTrainMaterialRowSchema = looseRow({
+  id: PosInt,
+  level: PosInt,
+  material_id: z.string().min(1),
+  count: NonNegInt,
+});
+export type Wp10GemTrainMaterialRow = z.infer<typeof Wp10GemTrainMaterialRowSchema>;
+
+/** 宝石分解产出：按宝石品质产出宝石碎片。 */
+export const Wp10GemDisassembleMaterialRowSchema = looseRow({
+  id: PosInt,
+  quality: PosInt,
+  material_id: z.string().min(1),
+  count: NonNegInt,
+});
+export type Wp10GemDisassembleMaterialRow = z.infer<typeof Wp10GemDisassembleMaterialRowSchema>;
+
+/** 符石材料消耗：兑换 / 合成 / 一键升级各自消耗的符石碎片数量。 */
+export const Wp10RuneMaterialRowSchema = looseRow({
+  id: PosInt,
+  op: z.enum(['exchange', 'fuse', 'rapid_up']),
+  material_id: z.string().min(1),
+  count: NonNegInt,
+  copper: NonNegInt,
+  spirit: NonNegInt,
+});
+export type Wp10RuneMaterialRow = z.infer<typeof Wp10RuneMaterialRowSchema>;
+
+/** 符石孔位规则：基础孔位、上限与扩展孔位的材料/铜钱递增。 */
+export const Wp10RuneSlotRuleRowSchema = looseRow({
+  id: PosInt,
+  base_slots: PosInt,
+  max_slots: PosInt,
+  material_id: z.string().min(1),
+  base_count: NonNegInt,
+  count_step: NonNegInt,
+  base_copper: NonNegInt,
+  copper_step: NonNegInt,
+});
+export type Wp10RuneSlotRuleRow = z.infer<typeof Wp10RuneSlotRuleRowSchema>;
+
+/** 法宝精魄兑换：铜钱 → 法宝精魄数量。 */
+export const Wp10ArtifactMaterialExchangeRowSchema = looseRow({
+  id: PosInt,
+  material_id: z.string().min(1),
+  copper: NonNegInt,
+  quantity: PosInt,
+});
+export type Wp10ArtifactMaterialExchangeRow = z.infer<typeof Wp10ArtifactMaterialExchangeRowSchema>;
+
+/** 法宝锻造等级：从 forgeLevel 升到下一级所需精魄/铜钱与该级战力乘区百分比。 */
+export const Wp10ArtifactForgeLevelRowSchema = looseRow({
+  id: PosInt,
+  forgeLevel: NonNegInt,
+  material_id: z.string().min(1),
+  count: NonNegInt,
+  copper: NonNegInt,
+  bonus_pct: NonNegInt,
+});
+export type Wp10ArtifactForgeLevelRow = z.infer<typeof Wp10ArtifactForgeLevelRowSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* 2. Seed 上下文                                                             */
@@ -655,9 +794,21 @@ export const Wp10TablesSchema = z.object({
   tech_book_copy_settings: z.array(Wp10TechBookCopySettingRowSchema),
   enchant_dig_awards: z.array(Wp10EnchantDigAwardRowSchema),
   enchant_harvest_chances: z.array(Wp10EnchantHarvestChanceRowSchema),
-  enchant_harvest_golds: z.array(Wp10EnchantHarvestGoldRowSchema),
-  enchant_prices: z.array(Wp10EnchantPriceRowSchema),
-  enchant_times: z.array(Wp10EnchantTimeRowSchema),
+enchant_harvest_golds: z.array(Wp10EnchantHarvestGoldRowSchema),
+enchant_prices: z.array(Wp10EnchantPriceRowSchema),
+enchant_times: z.array(Wp10EnchantTimeRowSchema),
+enchant_vip_limits: z.array(Wp10EnchantVipLimitRowSchema),
+enchant_silver_purchase: z.array(Wp10EnchantSilverPurchaseRowSchema),
+enchant_stone_item: z.array(Wp10EnchantStoneItemRowSchema),
+forge_material_costs: z.array(Wp10ForgeMaterialCostRowSchema),
+amulet_forge_tool: z.array(Wp10AmuletForgeToolRowSchema),
+gem_synthesis_recipes: z.array(Wp10GemSynthesisRecipeRowSchema),
+  gem_train_materials: z.array(Wp10GemTrainMaterialRowSchema),
+  gem_disassemble_materials: z.array(Wp10GemDisassembleMaterialRowSchema),
+  rune_materials: z.array(Wp10RuneMaterialRowSchema),
+rune_slot_rules: z.array(Wp10RuneSlotRuleRowSchema),
+artifact_material_exchange: z.array(Wp10ArtifactMaterialExchangeRowSchema),
+artifact_forge_levels: z.array(Wp10ArtifactForgeLevelRowSchema),
 });
 export type Wp10Tables = z.infer<typeof Wp10TablesSchema>;
 
@@ -778,8 +929,25 @@ export const Wp10EnchantSectionSchema = z.object({
   harvestGolds: z.array(Wp10EnchantHarvestGoldRowSchema),
   prices: z.array(Wp10EnchantPriceRowSchema),
   times: z.array(Wp10EnchantTimeRowSchema),
+  vipLimits: z.array(Wp10EnchantVipLimitRowSchema),
+  silverPurchase: z.array(Wp10EnchantSilverPurchaseRowSchema),
+  stoneItemId: z.string().nullable(),
 });
 export type Wp10EnchantSection = z.infer<typeof Wp10EnchantSectionSchema>;
+
+/** R3-B 养成闭环材料/规则分区：所有材料消耗数值来自配置表，前端据此展示需求。 */
+export const Wp10MaterialSectionSchema = z.object({
+  forgeCosts: z.array(Wp10ForgeMaterialCostRowSchema),
+  amuletTools: z.array(Wp10AmuletForgeToolRowSchema),
+  gemSynthesis: z.array(Wp10GemSynthesisRecipeRowSchema),
+  gemTrain: z.array(Wp10GemTrainMaterialRowSchema),
+  gemDisassemble: z.array(Wp10GemDisassembleMaterialRowSchema),
+  runeMaterials: z.array(Wp10RuneMaterialRowSchema),
+  runeSlotRules: z.array(Wp10RuneSlotRuleRowSchema),
+  artifactExchange: z.array(Wp10ArtifactMaterialExchangeRowSchema),
+  artifactForgeLevels: z.array(Wp10ArtifactForgeLevelRowSchema),
+});
+export type Wp10MaterialSection = z.infer<typeof Wp10MaterialSectionSchema>;
 
 export const Wp10SeedMetaViewSchema = z.object({
   tableCounts: z.record(z.string(), NonNegInt),
@@ -797,6 +965,7 @@ export const Wp10CatalogResponseSchema = z.object({
   rune: Wp10RuneSectionSchema,
   tech: Wp10TechSectionSchema,
   enchant: Wp10EnchantSectionSchema,
+  materials: Wp10MaterialSectionSchema,
 });
 export type Wp10CatalogResponse = z.infer<typeof Wp10CatalogResponseSchema>;
 
@@ -935,6 +1104,31 @@ export const Wp10PlayerStateSchema = Wp10TechTreeStateSchema.extend({
   artifacts: z.array(Wp10ArtifactViewSchema),
   gems: z.array(Wp10GemViewSchema),
   runes: z.array(Wp10RuneViewSchema),
+  /** 玩家背包中与 WP10 养成相关的材料数量（itemId → quantity，含 0 项以便前端展示）。 */
+  materials: z.record(z.string(), NonNegInt),
+  /**
+   * 08 采石（EnchantUI）状态：对应原版角色字段 enchant_stone / enchant_pick / gold_pick_times /
+   * buy_silverpick / enchant_double / enchant_no_dragon / enchant_dragon_protect，并在每日 05:00（东八区）重置。
+   */
+  enchant: z.object({
+    dayKey: z.string(),
+    goldPickTimes: NonNegInt,
+    goldenHarvestTimes: NonNegInt,
+    sliverPick: NonNegInt,
+    buySilverPick: NonNegInt,
+    buySilverLimit: NonNegInt,
+    enchantDouble: NonNegInt,
+    noDragon: NonNegInt,
+    dragonProtectPending: z.boolean(),
+    stoneCount: NonNegInt,
+    vipLevel: NonNegInt,
+    inWindow: z.boolean(),
+    windowId: OptInt,
+    digCount: NonNegInt,
+    goldDigCount: NonNegInt,
+  }),
+  /** 10 符石已开启的扩展孔位下标（升序）。 */
+  runeSlots: z.array(NonNegInt),
   activeSetsByHeroId: z.record(z.string(), z.array(PosInt)),
   heroicWillHeroIds: z.array(IdSchema),
   bonusesByHeroId: z.record(z.string(), Wp10ComputedBonusSummarySchema),
@@ -1119,6 +1313,73 @@ export const Wp10TechBranchQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(120).default(60),
 });
 export type Wp10TechBranchQuery = z.infer<typeof Wp10TechBranchQuerySchema>;
+
+/* -------------------------------------------------------------------------- */
+/* 6b. R3-B 养成闭环请求体 Schema                                             */
+/* -------------------------------------------------------------------------- */
+
+/** 08 装备附魔：路径参数为装备 id，无请求体。 */
+export const Wp10EnchantEquipmentRequestSchema = z.object({}).strict();
+export type Wp10EnchantEquipmentRequest = z.infer<typeof Wp10EnchantEquipmentRequestSchema>;
+
+/** 08 采石·银镐单抽（原版 CSEnchantDigSliver_0x339 / cs_enchant_dig_sliver）：无请求体。 */
+export const Wp10EnchantDigSliverRequestSchema = z.object({}).strict();
+export type Wp10EnchantDigSliverRequest = z.infer<typeof Wp10EnchantDigSliverRequestSchema>;
+
+/** 08 采石·金镐单抽（原版 CSEnchantDigGoldNew_0x33C）：无请求体，花费由 enchant_harvest_golds 按 gold_pick_times 计算。 */
+export const Wp10EnchantDigGoldRequestSchema = z.object({}).strict();
+export type Wp10EnchantDigGoldRequest = z.infer<typeof Wp10EnchantDigGoldRequestSchema>;
+
+/** 08 采石·金镐连抽（原版 CSEnchantDigGoldMany_0x33A）：times 1..150 且不得超过当日剩余金镐次数。 */
+export const Wp10EnchantDigGoldManyRequestSchema = z
+  .object({ times: z.number().int().min(1).max(150) })
+  .strict();
+export type Wp10EnchantDigGoldManyRequest = z.infer<typeof Wp10EnchantDigGoldManyRequestSchema>;
+
+/** 08 采石·龙脉保护（原版 CSEnchantDragonProtect_0x33B）：protect=true 保留龙脉按 0 层结算，false 放弃龙脉按当前层数结算。 */
+export const Wp10EnchantDragonProtectRequestSchema = z.object({ protect: z.boolean() }).strict();
+export type Wp10EnchantDragonProtectRequest = z.infer<typeof Wp10EnchantDragonProtectRequestSchema>;
+
+/** 08 采石·购买银镐（原版 cs_buysilver → SCBuySilver_0x177）：无请求体，价格取 enchant_silver_purchase。 */
+export const Wp10BuySilverPickRequestSchema = z.object({}).strict();
+export type Wp10BuySilverPickRequest = z.infer<typeof Wp10BuySilverPickRequestSchema>;
+
+/** 09 宝石合成：按目标品质消耗宝石精华与铜钱，结果为随机一颗该品质宝石模板。 */
+export const Wp10GemSynthesizeRequestSchema = z
+  .object({ quality: z.number().int().min(2).max(5) })
+  .strict();
+export type Wp10GemSynthesizeRequest = z.infer<typeof Wp10GemSynthesizeRequestSchema>;
+
+/** 11 护符互换（原版 CSAmuletSwap_0x4D1）：把护符移到目标武将槽位，目标武将原有护符随之换位/卸下。 */
+export const Wp10AmuletSwapRequestSchema = z.object({ heroId: IdSchema }).strict();
+export type Wp10AmuletSwapRequest = z.infer<typeof Wp10AmuletSwapRequestSchema>;
+
+/** 10 符石兑换：消耗符石碎片与铜钱换取指定类型 1 阶符石。 */
+export const Wp10RuneExchangeRequestSchema = z
+  .object({
+    runeType: z.number().int().min(1).max(9),
+    count: z.number().int().min(1).max(20).optional(),
+  })
+  .strict();
+export type Wp10RuneExchangeRequest = z.infer<typeof Wp10RuneExchangeRequestSchema>;
+
+/** 10 符石开孔：开启指定扩展孔位（下标从 base_slots 起）。 */
+export const Wp10RuneSlotOpenRequestSchema = z
+  .object({ slotIndex: z.number().int().min(0).max(7) })
+  .strict();
+export type Wp10RuneSlotOpenRequest = z.infer<typeof Wp10RuneSlotOpenRequestSchema>;
+
+/** 12 法宝精魄兑换：消耗铜钱换取法宝精魄。 */
+export const Wp10ArtifactMaterialExchangeRequestSchema = z
+  .object({ count: z.number().int().min(1).max(99).optional() })
+  .strict();
+export type Wp10ArtifactMaterialExchangeRequest = z.infer<
+  typeof Wp10ArtifactMaterialExchangeRequestSchema
+>;
+
+/** 12 法宝锻造：路径参数为法宝 id，无请求体。 */
+export const Wp10ArtifactForgeRequestSchema = z.object({}).strict();
+export type Wp10ArtifactForgeRequest = z.infer<typeof Wp10ArtifactForgeRequestSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* 7. 轻量辅助（类型守卫）                                                     */

@@ -130,6 +130,9 @@ export const Wp12PuzzleParamsSchema = z.object({
 });
 export type Wp12PuzzleParams = z.infer<typeof Wp12PuzzleParamsSchema>;
 
+export const Wp12PuzzleIconKindSchema = z.enum(['hero', 'artifact', 'token', 'spirit_skill']);
+export type Wp12PuzzleIconKind = z.infer<typeof Wp12PuzzleIconKindSchema>;
+
 export const Wp12PuzzleTemplateSchema = z.object({
   id: PosInt,
   size: PosInt,
@@ -139,6 +142,9 @@ export const Wp12PuzzleTemplateSchema = z.object({
   param1: NonNegInt.optional(),
   treasureType: PosInt.optional(),
   requireDays: NonNegInt.optional(),
+  displayName: z.string().min(1).optional(),
+  iconKind: Wp12PuzzleIconKindSchema.optional(),
+  iconKey: z.string().min(1).optional(),
 });
 export type Wp12PuzzleTemplate = z.infer<typeof Wp12PuzzleTemplateSchema>;
 
@@ -627,6 +633,9 @@ export const Wp12CodexTemplateViewSchema = z.object({
   param1: NonNegInt.optional(),
   treasureType: PosInt.optional(),
   requireDays: NonNegInt.optional(),
+  displayName: z.string().min(1).optional(),
+  iconKind: Wp12PuzzleIconKindSchema.optional(),
+  iconKey: z.string().min(1).optional(),
   pieces: NonNegInt,
   unlocked: z.boolean(),
 });

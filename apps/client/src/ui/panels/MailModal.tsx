@@ -4,8 +4,9 @@ import type { MailView } from '@js/shared';
 import { useMailStore } from '../../stores/mail-store';
 import { useUiStore } from '../../stores/ui-store';
 import { formatMonthDayTime, formatRewards } from '../../lib/format';
+import { rewardsToDisplayItems } from '../../lib/reward-display';
 import { ModalHeader } from '../components/ModalChrome';
-import { SealButton } from '../kit';
+import { RewardIconRow, SealButton } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -316,13 +317,22 @@ export function MailModal({ preview }: MailModalProps) {
 
               <footer className="shrink-0 rounded-xl border border-gold-300/20 bg-ink-950/28 p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="text-[12px] font-semibold text-gold-200">邮件附件</p>
-                    <p className="mt-0.5 truncate text-[12px] text-mist-300">
-                      {selected.attachments.length > 0
-                        ? formatRewards(selected.attachments)
-                        : '此邮件不包含附件'}
-                    </p>
+                    {selected.attachments.length > 0 ? (
+                      <div className="mt-1">
+                        <RewardIconRow
+                          items={rewardsToDisplayItems(selected.attachments)}
+                          size="xs"
+                          tone="stage"
+                        />
+                        <p className="mt-1 truncate text-[11px] text-mist-400">
+                          {formatRewards(selected.attachments)}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="mt-0.5 truncate text-[12px] text-mist-300">此邮件不包含附件</p>
+                    )}
                   </div>
                   {selected.attachments.length > 0 ? (
                     selected.isClaimed ? (

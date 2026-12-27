@@ -20,6 +20,8 @@ import type {
   Wp10AmuletSlotOpenRow,
   Wp10AmuletSpecialRow,
   Wp10AmuletTemplateRow,
+  Wp10ArtifactAttribParamRow,
+  Wp10ArtifactAttributeRow,
   Wp10ArtifactExpBandRow,
   Wp10ArtifactForgeInfoRow,
   Wp10ArtifactLuckChanceRow,
@@ -35,6 +37,7 @@ import type {
   Wp10EquipmentSetRow,
   Wp10EquipmentSpecialityRow,
   Wp10EquipmentTypeRow,
+  Wp10EnchantTimeRow,
   Wp10GemGrowRow,
   Wp10GemSuitRow,
   Wp10GemTemplateRow,
@@ -159,6 +162,8 @@ export interface Wp10Lookup {
   readonly artifactUpgradeByLevel: ReadonlyMap<number, Wp10ArtifactUpgradeRow>;
   readonly artifactAdvancedByLevel: ReadonlyMap<number, Wp10ArtifactUpgradeAdvancedRow>;
   readonly artifactLuckByLevel: ReadonlyMap<number, Wp10ArtifactLuckChanceRow[]>;
+  readonly artifactAttribParamsByTemplate: ReadonlyMap<number, Wp10ArtifactAttribParamRow[]>;
+  readonly artifactAttributeById: ReadonlyMap<number, Wp10ArtifactAttributeRow>;
   readonly gemTemplateById: ReadonlyMap<number, Wp10GemTemplateRow>;
   readonly gemGrowByQuality: ReadonlyMap<number, Wp10GemGrowRow>;
   readonly gemTrainById: ReadonlyMap<number, Wp10GemTrainRow>;
@@ -218,6 +223,13 @@ export function createWp10Lookup(tables: Wp10Tables): Wp10Lookup {
   const artifactAdvancedByLevel = new Map(tables.artifact_upgrade_advanceds.map((row) => [row.level, row]));
   const artifactLuckByLevel = new Map<number, Wp10ArtifactLuckChanceRow[]>();
   for (const row of tables.artifact_luck_chances) pushMap(artifactLuckByLevel, row.id_level, row);
+  const artifactAttribParamsByTemplate = new Map<number, Wp10ArtifactAttribParamRow[]>();
+  for (const row of tables.artifact_attrib_params) pushMap(artifactAttribParamsByTemplate, row.idartifact_template, row);
+  for (const list of artifactAttribParamsByTemplate.values()) list.sort((a, b) => a.level - b.level || a.id - b.id);
+  const artifactAttributeById = new Map<number, Wp10ArtifactAttributeRow>();
+  for (const row of tables.artifact_attributes) {
+    if (typeof row.id === 'number' && !artifactAttributeById.has(row.id)) artifactAttributeById.set(row.id, row);
+  }
 
   const gemTemplateById = new Map(tables.gem_templates.map((row) => [row.id, row]));
   const gemGrowByQuality = new Map(tables.gem_grows.map((row) => [row.quality, row]));
@@ -265,6 +277,8 @@ export function createWp10Lookup(tables: Wp10Tables): Wp10Lookup {
     artifactUpgradeByLevel,
     artifactAdvancedByLevel,
     artifactLuckByLevel,
+    artifactAttribParamsByTemplate,
+    artifactAttributeById,
     gemTemplateById,
     gemGrowByQuality,
     gemTrainById,
@@ -705,6 +719,62 @@ export function getAmuletDisassembleRefund(tables: Wp10Tables, quality: number):
 }
 
 /* -------------------------------------------------------------------------- */
+/* 4.1 护符自身神铸特技 → 战斗属性（S0-1 战力单一管道）                        */
+/* -------------------------------------------------------------------------- */
+
+export interface Wp10AmuletAttributeBonuses {
+  /** 当前阶位生效的神铸特技效果 id（`gem_suits.id`）；未神铸 / 无特技 / 无效时为 null */
+  effectId: number | null;
+  propertyName: string | null;
+  propertyValue: number;
+  flatBonuses: StatBonus[];
+  percentageBonuses: PercentageModifiers;
+}
+
+/**
+ * 护符自身属性（S0-1）：原版护符表（`amulet_templates/qualitys/ranks`）只有品质与槽位数，
+ * 没有独立数值列；护符自身战力来自「神铸特技」——`amulet_specials` 行的 `idsuit_effect1..4`
+ * 依次对应阶位 1..4（桃符 / 金符 / 玉符 / 秘符）生效的 `gem_suits` 效果行。
+ * - 未神铸（`specialId` 为空）的桃符不提供自身属性；
+ * - 神铸后取 `specialId` 对应特技行在当前阶位的那一档效果（`property_name/property_value`）；
+ * - 词条落位口径与法宝词条完全一致（`resolveWp10PropertyAttributeBonuses`：绝对值词条落
+ *   ATK/DEF/HP，百分点词条 ÷100 落百分比，无引擎字段的韧性/先攻显式忽略）。
+ * @param input.rank 护符当前阶位（1..4，超出范围按边界阶位取值）
+ * @param input.specialId 护符已获得的神铸特技行 id；为空表示尚未神铸出特技
+ */
+export function getAmuletAttributeBonuses(
+  tables: Wp10Tables,
+  input: { templateId: number; rank: number; specialId?: number | null },
+): Wp10AmuletAttributeBonuses {
+  const lookup = createWp10Lookup(tables);
+  const empty: Wp10AmuletAttributeBonuses = {
+    effectId: null,
+    propertyName: null,
+    propertyValue: 0,
+    flatBonuses: [],
+    percentageBonuses: emptyWp10Percentage(),
+  };
+  const specialId = toInt(input.specialId, 0);
+  if (specialId <= 0) return empty;
+  const specials = lookup.amuletSpecialsByTemplate.get(toInt(input.templateId, 0)) ?? [];
+  const special = specials.find((row) => row.id === specialId);
+  if (!special) return empty;
+  const rank = clamp(toInt(input.rank, 1), 1, WP10_AMULET_MAX_RANK);
+  const effectIds = [special.idsuit_effect1, special.idsuit_effect2, special.idsuit_effect3, special.idsuit_effect4];
+  const effectId = effectIds[rank - 1];
+  if (typeof effectId !== 'number' || effectId <= 0) return empty;
+  const suit = lookup.gemSuitById.get(String(effectId));
+  const propertyName = suit?.property_name ?? null;
+  const propertyValue =
+    typeof suit?.property_value === 'number' && Number.isFinite(suit.property_value) ? suit.property_value : 0;
+  if (!propertyName || propertyValue === 0) {
+    return { ...empty, effectId };
+  }
+  const resolved = resolveWp10PropertyAttributeBonuses({ [propertyName]: propertyValue });
+  return { effectId, propertyName, propertyValue, ...resolved };
+}
+
+/* -------------------------------------------------------------------------- */
 /* 5. 法宝：升级 / 降级 / 继承 / 制衡                                          */
 /* -------------------------------------------------------------------------- */
 
@@ -805,6 +875,169 @@ export function resolveArtifactLuck(
   }
   const last = rows[rows.length - 1]!;
   return { luck: last.luck ?? 0, chance: round4(last.chance / total) };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5.1 法宝自身词条 → 战斗属性（S0-2 战力单一管道）                            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * 法宝词条表 `artifact_attrib_params(idartifact_template, level, attrib, param)` 的读取口径
+ * （原版客户端只带数据模型与 UI，未包含词条→战斗数值公式；此处为显式、可审计的适配策略）：
+ *
+ * 1. 累加语义：同一模板在多个等级重复给出同名 `attrib`（甚至同 level 多行），法宝当前等级 L
+ *    的词条总值 = 所有 `level <= L` 的行按属性名累加 `param`。
+ * 2. 绝对值词条（`WP10_FLAT_EFFECT_PROPERTIES`）：量级 400~1200，与 50 级英雄基础属性同阶
+ *    （ATK≈1000 / DEF≈600 / HP≈9000），直接作为 StatBonus 绝对值叠加：
+ *    - `spec_attack`、`spec_spell` → ATK
+ *    - `spec_defence` → DEF
+ *    - `spec_hp` → HP
+ * 3. 百分点词条（`WP10_PERCENT_EFFECT_PROPERTIES`，`param ÷ 100`，与科技树/宝石同口径）：
+ *    - `spec_hit`、`spec_crit` → critRateBonus
+ *    - `spec_dodge` → dodgeRateBonus
+ *    - `spec_block`、`spec_counter` → blockRateBonus
+ *    - `spec_damage` → dmgBonus
+ *    - `spec_protection`、`spec_crit_reduce` → dmgReduction（受 MAX_DAMAGE_REDUCTION 上限约束）
+ *    - `spec_heroic` → critDamageBonus
+ * 4. 不落数值字段的词条（忽略，不产生加成）：
+ *    - `spec_resilience`、`spec_initiative`：原版「韧性 / 先攻」为独立对抗维度，本引擎
+ *      PercentageModifiers 无对应字段；若按 ÷100 落 dmgReduction / speedPct，单件即会触顶
+ *      95% 减伤或给出 +1000% 以上速度，属错误口径，故显式排除。
+ *    - `spec1`~`spec6`、`skill`、`skill_mod`、`spec`、`normal_skill_mod`、
+ *      `normal_additional_skill`、`additional_skill`：特殊效果 / 技能 ID，不是数值词条。
+ * 该口径同样用于护符神铸特技（`getAmuletAttributeBonuses`），两处共用 `resolveWp10PropertyAttributeBonuses`。
+ */
+const WP10_FLAT_EFFECT_PROPERTIES: Readonly<Record<string, 'ATK' | 'DEF' | 'HP'>> = {
+  spec_attack: 'ATK',
+  spec_spell: 'ATK',
+  spec_defence: 'DEF',
+  spec_hp: 'HP',
+};
+
+const WP10_PERCENT_EFFECT_PROPERTIES: Readonly<Record<string, keyof PercentageModifiers>> = {
+  spec_hit: 'critRateBonus',
+  spec_crit: 'critRateBonus',
+  spec_dodge: 'dodgeRateBonus',
+  spec_block: 'blockRateBonus',
+  spec_counter: 'blockRateBonus',
+  spec_damage: 'dmgBonus',
+  spec_protection: 'dmgReduction',
+  spec_crit_reduce: 'dmgReduction',
+  spec_heroic: 'critDamageBonus',
+};
+
+export interface Wp10PropertyAttributeBonuses {
+  flatBonuses: StatBonus[];
+  percentageBonuses: PercentageModifiers;
+}
+
+/**
+ * 将「原版词条属性名 → 数值」聚合表落位到战斗属性（法宝词条与护符神铸特技共用口径，见上方注释）。
+ * 纯函数、确定性：同一输入恒得同一输出（dmgReduction 受 MAX_DAMAGE_REDUCTION 上限约束）。
+ */
+export function resolveWp10PropertyAttributeBonuses(totals: Record<string, number>): Wp10PropertyAttributeBonuses {
+  const percentage = emptyWp10Percentage();
+  const flatMap = new Map<'ATK' | 'DEF' | 'HP', number>();
+  for (const name of Object.keys(totals).sort((a, b) => a.localeCompare(b))) {
+    const total = totals[name]!;
+    if (!Number.isFinite(total) || total === 0) continue;
+    const flatStat = WP10_FLAT_EFFECT_PROPERTIES[name];
+    if (flatStat) {
+      flatMap.set(flatStat, (flatMap.get(flatStat) ?? 0) + total);
+      continue;
+    }
+    const field = WP10_PERCENT_EFFECT_PROPERTIES[name];
+    if (!field) continue;
+    const value = total / 100;
+    if (field === 'dmgReduction') {
+      percentage.dmgReduction = Math.min(MAX_DAMAGE_REDUCTION, (percentage.dmgReduction ?? 0) + value);
+    } else {
+      percentage[field] = (percentage[field] ?? 0) + value;
+    }
+  }
+  const flatBonuses: StatBonus[] = [...flatMap.entries()]
+    .filter(([, value]) => value > 0)
+    .map(([stat, value]) => ({ stat, value }))
+    .sort((a, b) => a.stat.localeCompare(b.stat));
+  return { flatBonuses, percentageBonuses: percentage };
+}
+
+/**
+ * 汇聚多个「词条属性加成」来源（法宝/护符自身词条、灵兽专精，以及后续主城拼图/军团科技/称号等全队来源）。
+ * 纯函数、确定性：flatBonuses 按 stat 累加并升序输出；percentageBonuses 逐源走 mergeWp10Percentage
+ * （dmgReduction 封顶 MAX_DAMAGE_REDUCTION）；零值/非有限值被忽略。
+ * 无任何有效加成时返回 undefined，调用方无需为「空来源」改变既有管道状态。
+ */
+export function mergeWp10PropertyAttributeBonuses(
+  sources: readonly (Wp10PropertyAttributeBonuses | null | undefined)[],
+): Wp10PropertyAttributeBonuses | undefined {
+  const flatMap = new Map<StatBonus['stat'], number>();
+  let percentage: PercentageModifiers | undefined;
+  for (const source of sources) {
+    if (!source) continue;
+    for (const bonus of source.flatBonuses) {
+      if (!Number.isFinite(bonus.value) || bonus.value === 0) continue;
+      flatMap.set(bonus.stat, (flatMap.get(bonus.stat) ?? 0) + bonus.value);
+    }
+    const pct = source.percentageBonuses;
+    if (pct && Object.values(pct).some((value) => typeof value === 'number' && Number.isFinite(value) && value !== 0)) {
+      percentage = mergeWp10Percentage(percentage ?? emptyWp10Percentage(), pct);
+    }
+  }
+  const flatBonuses: StatBonus[] = [...flatMap.entries()]
+    .filter(([, value]) => value !== 0)
+    .map(([stat, value]) => ({ stat, value }))
+    .sort((a, b) => a.stat.localeCompare(b.stat));
+  if (flatBonuses.length === 0 && !percentage) return undefined;
+  return { flatBonuses, percentageBonuses: percentage ?? emptyWp10Percentage() };
+}
+
+export interface Wp10ArtifactAttributeBonuses {
+  /** 截至该等级按属性名累加的原始词条总值（调试 / 面板展示用） */
+  totals: Record<string, number>;
+  flatBonuses: StatBonus[];
+  percentageBonuses: PercentageModifiers;
+}
+
+/**
+ * 法宝在指定等级提供的自身属性加成（纯函数、确定性）。
+ * @param templateId `artifact_templates.idartifact_template`
+ * @param level 法宝当前等级（< 1 视为 1；仅统计 `level <= 当前等级` 的词条行）
+ */
+export function getArtifactAttributeBonuses(
+  tables: Wp10Tables,
+  templateId: number,
+  level: number,
+  forgeLevel = 0,
+): Wp10ArtifactAttributeBonuses {
+  const lookup = createWp10Lookup(tables);
+  const totals: Record<string, number> = {};
+  const currentLevel = Math.max(1, toInt(level, 1));
+  const rows = lookup.artifactAttribParamsByTemplate.get(toInt(templateId, 0)) ?? [];
+  for (const row of rows) {
+    if (row.level > currentLevel) break; // 已按 level,id 升序
+    const param = Number.isFinite(row.param) ? row.param : 0;
+    if (param === 0) continue;
+    const name = lookup.artifactAttributeById.get(row.attrib)?.name;
+    if (!name) continue;
+    totals[name] = (totals[name] ?? 0) + param;
+  }
+  const base = resolveWp10PropertyAttributeBonuses(totals);
+  const bonusPct = getArtifactForgeBonusPct(tables, forgeLevel);
+  if (bonusPct <= 0) return { totals, ...base };
+  const factor = 1 + bonusPct / 100;
+  const percentage: PercentageModifiers = { ...base.percentageBonuses };
+  for (const key of Object.keys(percentage) as (keyof PercentageModifiers)[]) {
+    const value = percentage[key];
+    if (typeof value === 'number' && Number.isFinite(value) && value !== 0) {
+      percentage[key] = key === 'dmgReduction' ? Math.min(MAX_DAMAGE_REDUCTION, value * factor) : value * factor;
+    }
+  }
+  return {
+    totals,
+    flatBonuses: base.flatBonuses.map((bonus) => ({ stat: bonus.stat, value: Math.round(bonus.value * factor) })),
+    percentageBonuses: percentage,
+  };
 }
 
 export interface Wp10ArtifactDowngradeQuote {
@@ -1197,12 +1430,46 @@ export function getTechNodeInfoRows(tables: Wp10Tables, nodeId: number): Wp10Tec
   return [...(createWp10Lookup(tables).techInfosByNode.get(toInt(nodeId, 0)) ?? [])];
 }
 
-/** 科技节点第 `level` 级成本：count1 → 铜钱；count2 → 灵石（×50）；其余 count 原表多为 0/缺省。 */
+/** 原版宝藏表中的“兵书残卷”类型（cost_treasure_typeN === 138 即残卷）。 */
+export const WP10_TECH_SCROLL_TREASURE_TYPE = 138 as const;
+
+/**
+ * R3-C Ch.25/26：科技节点某一级的兵书残卷消耗。
+ * 原版把残卷放在 cost_treasure_type2=138 / cost_treasure_count2 列，与 count2 的灵气倍率
+ * 语义冲突——残卷走兵书抄录钱包（player_book_copy.scrolls），不得再折算成灵气。
+ */
+export function getTechLevelScrollCost(info: Wp10TechNodeInfoRow | null | undefined): number {
+  if (!info) return 0;
+  const raw = info as unknown as Record<string, unknown>;
+  let total = 0;
+  for (let slot = 1; slot <= 5; slot += 1) {
+    if (raw[`cost_treasure_type${slot}`] === WP10_TECH_SCROLL_TREASURE_TYPE) {
+      const count = Number(raw[`cost_treasure_count${slot}`] ?? 0);
+      if (Number.isFinite(count) && count > 0) total += Math.round(count);
+    }
+  }
+  return total;
+}
+
+/** R3-C Ch.25：取某节点某一级的配置行（含残卷所在列），供消耗预览与扣减校验复用。 */
+export function getTechNodeLevelInfo(
+  tables: Wp10Tables,
+  nodeId: number,
+  level: number,
+): Wp10TechNodeInfoRow | null {
+  const lookup = createWp10Lookup(tables);
+  const rows = lookup.techInfosByNode.get(toInt(nodeId, 0)) ?? [];
+  return rows.find((row) => row.idtech_point === toInt(level, 0)) ?? null;
+}
+
+/** 科技节点第 `level` 级成本：count1 → 铜钱；count2 → 灵石（×50）；残卷行（type=138）不计入灵气。 */
 export function getTechLevelCost(
   info: Wp10TechNodeInfoRow,
 ): { copper: number; spirit: number } {
   const copper = Math.max(0, Math.round(info.cost_treasure_count1 ?? 0));
-  const spirit = Math.max(0, Math.round((info.cost_treasure_count2 ?? 0) * 50));
+  const spiritUnits =
+    info.cost_treasure_type2 === WP10_TECH_SCROLL_TREASURE_TYPE ? 0 : (info.cost_treasure_count2 ?? 0);
+  const spirit = Math.max(0, Math.round(spiritUnits * 50));
   return { copper, spirit };
 }
 
@@ -1532,3 +1799,545 @@ export function normalizeWp10Percentage(percentage: PercentageModifiers): Requir
     initRage: round4(percentage.initRage ?? 0),
   };
 }
+
+/* -------------------------------------------------------------------------- */
+/* R3-B 养成闭环：材料消耗、08 附魔与挖矿采灵、12 法宝锻造                      */
+/* 所有数值均来自配置表（data/tables/seed/wp10-equipment-tech.json）            */
+/* -------------------------------------------------------------------------- */
+
+export interface Wp10MaterialCost {
+  materialId: string;
+  count: number;
+  copper: number;
+  spirit: number;
+}
+
+/** 07 装备炼化：按装备品阶（rank）读取玄铁消耗。 */
+export function getEquipmentForgeMaterialCost(tables: Wp10Tables, rank: number): Wp10MaterialCost | null {
+  const row = tables.forge_material_costs.find((entry) => entry.rank === toInt(rank, 0));
+  if (!row) return null;
+  return { materialId: row.material_id, count: row.count, copper: 0, spirit: 0 };
+}
+
+/** 11 护符：按操作类型读取护符锻造工具消耗（附带的 copper 为额外铜钱，可为 0）。 */
+export function getAmuletForgeToolCost(
+  tables: Wp10Tables,
+  op: 'exchange' | 'slot_open' | 'forge' | 'swap',
+): Wp10MaterialCost | null {
+  const row = tables.amulet_forge_tool.find((entry) => entry.op === op);
+  if (!row) return null;
+  return { materialId: row.material_id, count: row.count, copper: row.copper ?? 0, spirit: 0 };
+}
+
+export interface Wp10GemSynthesisRecipe {
+  quality: number;
+  materialId: string;
+  count: number;
+  copper: number;
+}
+
+/** 09 宝石合成配方：按目标品质读取宝石精华消耗。 */
+export function getGemSynthesisRecipe(tables: Wp10Tables, quality: number): Wp10GemSynthesisRecipe | null {
+  const row = tables.gem_synthesis_recipes.find((entry) => entry.quality === toInt(quality, 0));
+  if (!row) return null;
+  return { quality: row.quality, materialId: row.material_id, count: row.count, copper: row.copper };
+}
+
+/** 09 宝石培养：按当前宝石等级读取宝石精华消耗（等级超过表内最大档位时沿用最高档）。 */
+export function getGemTrainMaterial(tables: Wp10Tables, level: number): { materialId: string; count: number } | null {
+  const rows = [...tables.gem_train_materials].sort((a, b) => a.level - b.level);
+  if (rows.length === 0) return null;
+  const target = Math.max(1, toInt(level, 1));
+  const row = rows.find((entry) => entry.level === target) ?? rows[rows.length - 1]!;
+  return { materialId: row.material_id, count: row.count };
+}
+
+/** 09 宝石分解：按宝石品质读取宝石碎片产出。 */
+export function getGemDisassembleMaterial(
+  tables: Wp10Tables,
+  quality: number,
+): { materialId: string; count: number } | null {
+  const row = tables.gem_disassemble_materials.find((entry) => entry.quality === toInt(quality, 0));
+  if (!row) return null;
+  return { materialId: row.material_id, count: row.count };
+}
+
+/** 10 符石：按操作类型读取符石碎片消耗（附带的 copper/spirit 为额外资源成本）。 */
+export function getRuneMaterialCost(
+  tables: Wp10Tables,
+  op: 'exchange' | 'fuse' | 'rapid_up',
+): Wp10MaterialCost | null {
+  const row = tables.rune_materials.find((entry) => entry.op === op);
+  if (!row) return null;
+  return { materialId: row.material_id, count: row.count, copper: row.copper ?? 0, spirit: row.spirit ?? 0 };
+}
+
+export interface Wp10RuneSlotRule {
+  baseSlots: number;
+  maxSlots: number;
+  materialId: string;
+  baseCount: number;
+  countStep: number;
+  baseCopper: number;
+  copperStep: number;
+}
+
+export function getRuneSlotRule(tables: Wp10Tables): Wp10RuneSlotRule | null {
+  const row = tables.rune_slot_rules[0];
+  if (!row) return null;
+  return {
+    baseSlots: row.base_slots,
+    maxSlots: row.max_slots,
+    materialId: row.material_id,
+    baseCount: row.base_count,
+    countStep: row.count_step,
+    baseCopper: row.base_copper,
+    copperStep: row.copper_step,
+  };
+}
+
+export interface Wp10RuneSlotOpenQuote {
+  baseSlots: number;
+  maxSlots: number;
+  openedCount: number;
+  nextSlotIndex: number;
+  materialId: string;
+  count: number;
+  copper: number;
+}
+
+/** 10 符石开孔：已开启 openedCount 个扩展孔位时，下一个孔位的下标与递增成本。 */
+export function getRuneSlotOpenQuote(tables: Wp10Tables, openedCount: number): Wp10RuneSlotOpenQuote | null {
+  const rule = getRuneSlotRule(tables);
+  if (!rule) return null;
+  const capacity = Math.max(0, rule.maxSlots - rule.baseSlots);
+  const opened = clamp(toInt(openedCount, 0), 0, capacity);
+  if (opened >= capacity) return null;
+  return {
+    baseSlots: rule.baseSlots,
+    maxSlots: rule.maxSlots,
+    openedCount: opened,
+    nextSlotIndex: rule.baseSlots + opened,
+    materialId: rule.materialId,
+    count: rule.baseCount + rule.countStep * opened,
+    copper: rule.baseCopper + rule.copperStep * opened,
+  };
+}
+
+export interface Wp10ArtifactMaterialExchangeQuote {
+  materialId: string;
+  copper: number;
+  quantity: number;
+}
+
+/** 12 法宝精魄兑换：单次消耗铜钱换取的精魄数量。 */
+export function getArtifactMaterialExchangeQuote(tables: Wp10Tables): Wp10ArtifactMaterialExchangeQuote | null {
+  const row = tables.artifact_material_exchange[0];
+  if (!row) return null;
+  return { materialId: row.material_id, copper: row.copper, quantity: row.quantity };
+}
+
+/** 12 法宝锻造等级提供的战力乘区百分比（0 级取第一条表的 bonus_pct，通常为 0）。 */
+export function getArtifactForgeBonusPct(tables: Wp10Tables, forgeLevel: number): number {
+  const rows = [...tables.artifact_forge_levels].sort((a, b) => a.forgeLevel - b.forgeLevel);
+  if (rows.length === 0) return 0;
+  const max = rows[rows.length - 1]!.forgeLevel;
+  const level = clamp(toInt(forgeLevel, 0), 0, max);
+  let bonus = 0;
+  for (const row of rows) {
+    if (row.forgeLevel <= level) bonus = row.bonus_pct;
+  }
+  return bonus;
+}
+
+export function getArtifactMaxForgeLevel(tables: Wp10Tables): number {
+  const rows = [...tables.artifact_forge_levels].sort((a, b) => a.forgeLevel - b.forgeLevel);
+  return rows.length === 0 ? 0 : rows[rows.length - 1]!.forgeLevel;
+}
+
+export interface Wp10ArtifactForgeQuote {
+  currentForgeLevel: number;
+  nextForgeLevel: number;
+  materialId: string;
+  count: number;
+  copper: number;
+  currentBonusPct: number;
+  nextBonusPct: number;
+  maxForgeLevel: number;
+}
+
+/** 12 法宝锻造：当前锻造等级对应的消耗行（material_id/count/copper）产出下一等级。 */
+export function getArtifactForgeQuote(tables: Wp10Tables, currentForgeLevel: number): Wp10ArtifactForgeQuote | null {
+  const rows = [...tables.artifact_forge_levels].sort((a, b) => a.forgeLevel - b.forgeLevel);
+  if (rows.length === 0) return null;
+  const max = rows[rows.length - 1]!.forgeLevel;
+  const level = clamp(toInt(currentForgeLevel, 0), 0, max);
+  const row = rows.find((entry) => entry.forgeLevel === level);
+  const next = rows.find((entry) => entry.forgeLevel === level + 1);
+  if (!row || !next) return null;
+  return {
+    currentForgeLevel: level,
+    nextForgeLevel: level + 1,
+    materialId: row.material_id,
+    count: row.count,
+    copper: row.copper,
+    currentBonusPct: row.bonus_pct,
+    nextBonusPct: next.bonus_pct,
+    maxForgeLevel: max,
+  };
+}
+
+/* -------------------------------- 08 附魔 -------------------------------- */
+
+export interface Wp10EnchantEquipmentQuote {
+  targetLevel: number;
+  copperCost: number;
+  stoneCost: number;
+  stat: 'ATK' | 'DEF';
+  statGain: number;
+  raisesMainTo: number | null;
+}
+
+/** 原版附魔仅作用于武器(1)/盔甲(2)两槽：equipment_types.enchantable === true 且类型为 1/2。 */
+export function isEnchantableEquipmentType(tables: Wp10Tables, equipmentType: number): boolean {
+  const type = toInt(equipmentType, 0);
+  if (type !== 1 && type !== 2) return false;
+  const row = tables.equipment_types.find((entry) => entry.id === type);
+  return row ? row.enchantable === true : false;
+}
+
+/**
+ * 08 装备附魔下一级报价（对照原版 EquipmentReinforceUI.cs L2177–2205 / L2251–2294）：
+ * - 目标等级 = 当前附魔等级 + 1，价格行取 `enchant_prices[level = targetLevel]`（无行则不可附魔）；
+ * - 铜钱：武器型取 `weapon`，其余（盔甲）取 `armor`；强化石：取 `enchant`（原版角色货币 enchant_stone → 配置映射的道具）；
+ * - 原版 `enchant_level < 玩家等级`（Global.character_.level）为硬上限，由调用方传入 playerLevel 校验；
+ * - `up === 1` 时原版把装备主模板升到 main.next_id（升阶转生），返回值 raisesMainTo 供服务端落库；
+ * - `weapon_value` / `armor_value` 为当前等级的总加成（原版 Battle_Value.cs 按 enchant_prices[enchant_level] 一次性计入）。
+ * - `equipment_enchants.require_enchant` 在原版 Assembly-CSharp / Assembly-CSharp-firstpass 中无任何引用，不作为门槛。
+ */
+export function getEnchantEquipmentQuote(
+  tables: Wp10Tables,
+  input: { equipmentType: number; currentEnhanceLevel: number; templateId?: number },
+): Wp10EnchantEquipmentQuote | null {
+  if (!isEnchantableEquipmentType(tables, input.equipmentType)) return null;
+  const current = Math.max(0, toInt(input.currentEnhanceLevel, 0));
+  const target = current + 1;
+  const priceRow = tables.enchant_prices.find((entry) => entry.level === target);
+  if (!priceRow) return null;
+  const isWeapon = toInt(input.equipmentType, 0) === 1;
+  const copperCost = isWeapon ? (priceRow.weapon ?? 0) : (priceRow.armor ?? 0);
+  const stoneCost = priceRow.enchant ?? 0;
+  const statGain = isWeapon ? (priceRow.weapon_value ?? 0) : (priceRow.armor_value ?? 0);
+  let raisesMainTo: number | null = null;
+  if (priceRow.up === 1 && input.templateId !== undefined) {
+    const main = tables.equipment_mains.find((entry) => entry.id === input.templateId);
+    const nextId = main?.next_id ?? null;
+    if (nextId !== null && nextId > 0) raisesMainTo = nextId;
+  }
+  return {
+    targetLevel: target,
+    copperCost,
+    stoneCost,
+    stat: isWeapon ? 'ATK' : 'DEF',
+    statGain,
+    raisesMainTo,
+  };
+}
+
+/** 已附魔装备在战斗中提供的 flat 属性加成（ATK/DEF，取当前附魔等级对应 enchant_prices 行的数值）。 */
+export function getEquipmentEnchantStatBonus(
+  tables: Wp10Tables,
+  input: { equipmentType: number; enhanceLevel: number },
+): StatBonus | null {
+  const level = toInt(input.enhanceLevel, 0);
+  if (level <= 0) return null;
+  if (!isEnchantableEquipmentType(tables, input.equipmentType)) return null;
+  const row = tables.enchant_prices.find((entry) => entry.level === level);
+  if (!row) return null;
+  const isWeapon = toInt(input.equipmentType, 0) === 1;
+  const value = isWeapon ? (row.weapon_value ?? 0) : (row.armor_value ?? 0);
+  if (value <= 0) return null;
+  return { stat: isWeapon ? 'ATK' : 'DEF', value };
+}
+
+/**
+ * 装备主属性（原版 Equipment.make / EquipmentPart.make）：
+ * attack/defence/soldier + *_add × 强化等级 ÷ 100。
+ * 原版 spell 为独立法攻；本引擎沿用既有 spec_spell → ATK 口径。
+ */
+export function getEquipmentMainStatBonuses(
+  tables: Wp10Tables,
+  input: { templateId: string | number; enhanceLevel: number },
+): StatBonus[] {
+  const templateId =
+    typeof input.templateId === 'number'
+      ? input.templateId
+      : Number(/^(?:main_)?(\d+)$/i.exec(input.templateId)?.[1] ?? NaN);
+  if (!Number.isFinite(templateId)) return [];
+  const main = tables.equipment_mains.find((row) => row.id === templateId);
+  if (!main) return [];
+  const level = Math.max(0, toInt(input.enhanceLevel, 0));
+  const attack = (main.attack ?? 0) + ((main.attack_add ?? 0) * level) / 100;
+  const defence = (main.defence ?? 0) + ((main.defence_add ?? 0) * level) / 100;
+  const spell = (main.spell ?? 0) + ((main.spell_add ?? 0) * level) / 100;
+  const hp = (main.soldier ?? 0) + ((main.soldier_add ?? 0) * level) / 100;
+  const map = new Map<'ATK' | 'DEF' | 'HP', number>();
+  const add = (stat: 'ATK' | 'DEF' | 'HP', value: number) => {
+    if (value > 0) map.set(stat, (map.get(stat) ?? 0) + value);
+  };
+  add('ATK', attack + spell);
+  add('DEF', defence);
+  add('HP', hp);
+  return [...map.entries()]
+    .map(([stat, value]) => ({ stat, value }))
+    .sort((a, b) => a.stat.localeCompare(b.stat));
+}
+
+export interface Wp10ForgeRankBonuses {
+  flatBonuses: StatBonus[];
+  percentageBonuses: PercentageModifiers;
+}
+
+/**
+ * 炼化阶位额外属性（equipment_forge_bonuss）。原版按 rank 取该档位词条；
+ * 导出表中同档位以 type=2（防具）/type=4（武器）配对，映射回 idequipment_type 1/2。
+ * 参数沿用原版 Mod_Result 口径：攻击/防御/兵力为绝对值，命中/暴击等为万分比。
+ */
+export function getEquipmentForgeRankBonuses(
+  tables: Wp10Tables,
+  input: { equipmentType: number; rank: number },
+): Wp10ForgeRankBonuses {
+  const rank = Math.max(0, toInt(input.rank, 0));
+  if (rank <= 0) return { flatBonuses: [], percentageBonuses: {} };
+  const wantedType = toInt(input.equipmentType, 0) === 1 ? 4 : 2;
+  const rows = tables.equipment_forge_bonuss.filter(
+    (row) => row.rank === rank && row.type === wantedType,
+  );
+  const flat = new Map<'ATK' | 'DEF' | 'HP', number>();
+  const percentage: PercentageModifiers = {};
+  const addFlat = (stat: 'ATK' | 'DEF' | 'HP', value: number) => {
+    if (value > 0) flat.set(stat, (flat.get(stat) ?? 0) + value);
+  };
+  const addPct = (field: keyof PercentageModifiers, raw: number) => {
+    if (!(raw > 0)) return;
+    const value = raw / 10000;
+    if (field === 'dmgReduction') {
+      percentage.dmgReduction = Math.min(MAX_DAMAGE_REDUCTION, (percentage.dmgReduction ?? 0) + value);
+    } else {
+      percentage[field] = (percentage[field] ?? 0) + value;
+    }
+  };
+  for (const row of rows) {
+    for (const index of [1, 2, 3, 4] as const) {
+      const type = row[`type${index}`] ?? 0;
+      const param = row[`param${index}`] ?? 0;
+      switch (type) {
+        case 4:
+        case 6:
+          addFlat('ATK', param);
+          break;
+        case 5:
+          addFlat('DEF', param);
+          break;
+        case 7:
+          addFlat('HP', param);
+          break;
+        case 8:
+          addPct('critRateBonus', param);
+          break;
+        case 9:
+          addPct('dodgeRateBonus', param);
+          break;
+        case 10:
+          addPct('critRateBonus', param);
+          break;
+        case 11:
+        case 17:
+          addPct('dmgReduction', param);
+          break;
+        case 12:
+          addPct('critDamageBonus', param);
+          break;
+        case 16:
+          addPct('dmgBonus', param);
+          break;
+        default:
+          break;
+      }
+    }
+  }
+  return {
+    flatBonuses: [...flat.entries()]
+      .map(([stat, value]) => ({ stat, value }))
+      .sort((a, b) => a.stat.localeCompare(b.stat)),
+    percentageBonuses: percentage,
+  };
+}
+
+/* -------------------------------- 08 采石（原版 EnchantUI） -------------------------------- */
+
+/** 原版 vip_template 映射：每日金镐次数上限 goldenchantharvest_times 与终身可购银镐数 buy_silver。 */
+export function getEnchantVipLimit(tables: Wp10Tables, vipLevel: number): { level: number; goldenHarvestTimes: number; buySilverLimit: number } {
+  const level = Math.max(0, toInt(vipLevel, 0));
+  const rows = [...tables.enchant_vip_limits].sort((a, b) => a.level - b.level);
+  let chosen = rows[0];
+  for (const row of rows) {
+    if (row.level <= level) chosen = row;
+  }
+  return {
+    level: chosen?.level ?? 0,
+    goldenHarvestTimes: chosen?.goldenchantharvest_times ?? 0,
+    buySilverLimit: chosen?.buy_silver ?? 0,
+  };
+}
+
+/** 原版银镐购买价格（EnchantUI.cs setConsume(5, consume_tip=38) → cs_buysilver → sc_buysilver.cost）。 */
+export function getEnchantSilverPurchase(tables: Wp10Tables): { goldCost: number; consumeTip: number } | null {
+  const rows = [...tables.enchant_silver_purchase].sort((a, b) => a.id - b.id);
+  const row = rows[0];
+  if (!row) return null;
+  return { goldCost: row.gold_cost, consumeTip: row.consume_tip };
+}
+
+/** 原版角色货币 enchant_stone 的背包道具映射（背包中实际发放/消耗的道具 itemId）。 */
+export function getEnchantStoneItemId(tables: Wp10Tables): string | null {
+  const rows = [...tables.enchant_stone_item].sort((a, b) => a.id - b.id);
+  return rows[0]?.material_id ?? null;
+}
+
+/** 服务器时间（毫秒）换算为 UTC+8 当日秒数，用于匹配 `enchant_times`（原版服务端窗口）。 */
+export function getUtc8SecondsOfDay(nowMs: number): number {
+  const shifted = nowMs + 8 * 3_600_000;
+  return Math.floor((shifted % 86_400_000) / 1000);
+}
+
+/** 原版每日 05:00（UTC+8）重置日（acsharp\RootUI.cs sc_player_refresh_fiveclock_0x24）：返回该时刻所属的业务日 YYYY-MM-DD。 */
+export function getUtc8DayKey(nowMs: number): string {
+  const shifted = new Date(nowMs + 8 * 3_600_000 - 5 * 3_600_000);
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** 判断秒数是否落在某个采石时间窗口内：[start_time ?? 0, end_time)；支持跨午夜。 */
+export function isInEnchantTimeWindow(
+  row: { start_time?: number; end_time?: number },
+  secondsOfDay: number,
+): boolean {
+  const start = row.start_time ?? 0;
+  const end = row.end_time ?? 0;
+  if (end === start) return false;
+  if (end > start) return secondsOfDay >= start && secondsOfDay < end;
+  return secondsOfDay >= start || secondsOfDay < end;
+}
+
+/** 当前秒数命中的采石窗口，未命中返回 null（窗口外所有采石操作均应拒绝）。 */
+export function getEnchantTimeWindow(
+  tables: Wp10Tables,
+  secondsOfDay: number,
+): Wp10EnchantTimeRow | null {
+  return tables.enchant_times.find((row) => isInEnchantTimeWindow(row, secondsOfDay)) ?? null;
+}
+
+/**
+ * 原版 EnchantUI.cs GetGoldCost(num)：金镐花费 = Σ_{i=1..num} enchant_harvest_golds[row.time = goldPickTimes + i].gold。
+ * 任一档位缺行则返回 null（原版同样不允许越过配置表的可用次数）。
+ */
+export function getEnchantHarvestGoldCost(
+  tables: Wp10Tables,
+  goldPickTimes: number,
+  times: number,
+): { cost: number; rows: number[] } | null {
+  const used = Math.max(0, toInt(goldPickTimes, 0));
+  const count = toInt(times, 0);
+  if (count <= 0) return null;
+  const byTime = new Map<number, number>();
+  for (const row of tables.enchant_harvest_golds) {
+    byTime.set(row.time, row.gold ?? 0);
+  }
+  let cost = 0;
+  const rows: number[] = [];
+  for (let i = 1; i <= count; i += 1) {
+    const gold = byTime.get(used + i);
+    if (gold === undefined) return null;
+    cost += gold;
+    rows.push(gold);
+  }
+  return { cost, rows };
+}
+
+export interface Wp10EnchantDigChance {
+  chanceId: number;
+  name: string;
+  num: number;
+  isDouble: boolean;
+  weight: number;
+}
+
+/**
+ * 采石抽取权重：直接使用 enchant_harvest_chances 的原始概率字段（不再自造 weight 列）：
+ * - mode=sliver 取 sliver_chance（存在龙脉 enchant_double 时取 buffed_sliver_chance）；
+ * - mode=gold 取 gold_chance（存在龙脉时取 buffed_gold_chance）；
+ * - 失败档（无任何概率字段）的权重 = max(0, 100 - 其余档位权重和)，其余档按权重归一化抽取。
+ * 原版 type: 1/2/3/4/7 = 强化石(num × 2^enchant_double)，5(isdouble) = 龙脉层数 +1，6 = 失败（清空龙脉）。
+ */
+export function listEnchantDigChances(tables: Wp10Tables, mode: 'sliver' | 'gold', buffed: boolean): Wp10EnchantDigChance[] {
+  const rows = [...tables.enchant_harvest_chances].sort((a, b) => a.id - b.id);
+  const weights = rows.map((row) => {
+    const raw = mode === 'sliver'
+      ? (buffed ? (row.buffed_sliver_chance ?? row.sliver_chance) : row.sliver_chance)
+      : (buffed ? (row.buffed_gold_chance ?? row.gold_chance) : row.gold_chance);
+    const w = raw !== undefined && raw > 0 ? raw : 0;
+    return { row, weight: w };
+  });
+  const positive = weights.reduce((sum, entry) => sum + entry.weight, 0);
+  const failWeight = Math.max(0, 100 - positive);
+  return weights
+    .map((entry) => ({
+      chanceId: entry.row.id,
+      name: entry.row.name ?? '',
+      num: entry.row.num ?? (entry.row.isdouble === true ? 0 : 0),
+      isDouble: entry.row.isdouble === true,
+      weight: entry.weight > 0 ? entry.weight : entry.weight === 0 && positive > 0 ? 0 : 0,
+      failCandidate: entry.row.sliver_chance === undefined && entry.row.buffed_sliver_chance === undefined && entry.row.gold_chance === undefined && entry.row.buffed_gold_chance === undefined && entry.row.isdouble !== true,
+    }))
+    .map((entry) => (entry.failCandidate ? { ...entry, weight: failWeight } : entry))
+    .map(({ failCandidate: _failCandidate, ...rest }) => rest)
+    .filter((entry) => entry.weight > 0);
+}
+
+/** 按权重抽取一个采石结果（roll ∈ [0, 1)，由调用方注入种子随机源保证确定性）。 */
+export function resolveEnchantDigChance(
+  tables: Wp10Tables,
+  input: { mode: 'sliver' | 'gold'; buffed: boolean; roll: number },
+): Wp10EnchantDigChance | null {
+  const pool = listEnchantDigChances(tables, input.mode, input.buffed);
+  if (pool.length === 0) return null;
+  const total = pool.reduce((sum, entry) => sum + entry.weight, 0);
+  const roll = Math.min(Math.max(input.roll, 0), 0.999999999);
+  let pick = roll * total;
+  for (const entry of pool) {
+    pick -= entry.weight;
+    if (pick < 0) return entry;
+  }
+  return pool[pool.length - 1]!;
+}
+
+/** 原版 phaseDig 的纯计算：返回本次应发放的强化石数与结算后的龙脉层数。 */
+export function applyEnchantPhaseDig(
+  input: { isDouble: boolean; num: number; enchantDouble: number; keepDouble?: boolean },
+): { stoneGain: number; nextDouble: number; isFail: boolean } {
+  const double = Math.max(0, toInt(input.enchantDouble, 0));
+  if (input.isDouble) {
+    return { stoneGain: 0, nextDouble: Math.min(30, double + 1), isFail: false };
+  }
+  if (input.num > 0) {
+    const stoneGain = input.num * 2 ** Math.min(30, double);
+    return { stoneGain, nextDouble: input.keepDouble === true ? double : 0, isFail: false };
+  }
+  return { stoneGain: 0, nextDouble: input.keepDouble === true ? double : 0, isFail: true };
+}
+
+/** 原版龙脉保护（CSEnchantDragonProtect）结算档位：protect=true 用 type=2（少量石头 num），false 用 type=4（一些石头 num）。 */
+export const WP10_ENCHANT_PROTECT_CHANCE_ID = { keep: 2, release: 4 } as const;

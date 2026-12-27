@@ -3,31 +3,35 @@ import {
   BookOpen,
   Compass,
   Gift,
-  MapPin,
-  ShieldCheck,
   Sparkles,
-  Swords,
-  Truck,
   Trophy,
 } from 'lucide-react';
 import { z } from 'zod';
 import { PlayerStateResponseSchema } from '@js/shared';
-import type {
-  BattleReport,
-  CatalogResponse,
-  MazeMoveResponse,
-  YabiaoRaidResponse,
-  YabiaoViewResponse,
-} from '@js/shared';
+import type { MazeMoveResponse } from '@js/shared';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { phase5Api } from '../../net/phase5-api';
 import { apiRequest } from '../../net/http';
+import {
+  p7GraveApi,
+  type P7DongtianGraveState,
+  type P7ExploreResponse,
+} from '../../net/p7-grave-api';
 import { formatNumber, formatRewards } from '../../lib/format';
 import { SealButton, StageShell, StatLine, type StageTab } from '../kit';
 import { BattleReportView } from '../phase5/BattleReportView';
 import { FOCUS_RING } from '../lib/styles';
 import { Wp13EntryAction } from './wp13/Wp13GuildNationPanel';
+
+const DONG_TIAN_DIFFICULTY_LABELS: Readonly<Record<string, string>> = {
+  EASY: '简单',
+  NORMAL: '普通',
+  ELITE: '精英',
+  HARD: '困难',
+  BOSS: '首领',
+  HELL: '炼狱',
+};
 
 const TABS: readonly StageTab[] = [
   { key: 'maze', label: '秘宝迷宫' },
@@ -37,35 +41,315 @@ const TABS: readonly StageTab[] = [
   { key: 'guildnation', label: '军团·国战·多人' },
 ];
 
-const DongtianGraveResponseSchema = z.object({
-  dongtians: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      difficulty: z.string().optional(),
-      unlockLevel: z.number().optional(),
-    }),
-  ),
-  graves: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      minLevel: z.number().optional(),
-      unlockLevel: z.number().optional(),
-    }),
-  ),
-});
+function formatRemainingSeconds(totalSec: number): string {
+  const sec = Math.max(0, Math.ceil(totalSec));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (h > 0) return `${h}小时${m}分`;
+  if (m > 0) return `${m}分${s}秒`;
+  return `${s}秒`;
+}
 
-const ExploreResponseSchema = z.object({
-  kind: z.enum(['dongtian', 'grave']),
-  id: z.string(),
-  name: z.string(),
-  rewardCopper: z.number(),
-  rewardSpirit: z.number(),
-  dailyUsed: z.number().optional(),
-  dailyLimit: z.number().optional(),
-  playerState: PlayerStateResponseSchema,
-});
+export interface DongtianGraveBoardProps {
+  state: P7DongtianGraveState;
+  busy: string | null;
+  onExploreDongtian: (id: string) => void;
+  onChallengeGrave: (id: string) => void;
+  onClaimChest: (graveId: string) => void;
+  onDispatch: (dongtianId: string, heroIds: string[]) => void;
+  onClaimDispatch: (dispatchId: number) => void;
+  onCancelDispatch: (dispatchId: number) => void;
+  onResearch: (schoolId: string) => void;
+}
+
+/**
+ * R3-B 32 洞天福地 + 31 皇陵探宝 纯展示面板：
+ * 左列：洞天研究流派、驻守武将点选、洞天探索/派遣/领取/取消；
+ * 右列：23 冢进度（解锁/已通关/首通宝箱/每日挑战次数）与探宝/开箱按钮。
+ */
+export function DongtianGraveBoard({
+  state,
+  busy,
+  onExploreDongtian,
+  onChallengeGrave,
+  onClaimChest,
+  onDispatch,
+  onClaimDispatch,
+  onCancelDispatch,
+  onResearch,
+}: DongtianGraveBoardProps) {
+  const [pickedHeroIds, setPickedHeroIds] = useState<string[]>([]);
+  const stationedHeroIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const dispatch of state.dispatches) {
+      if (dispatch.status === 'ACTIVE') {
+        for (const heroId of dispatch.heroIds) set.add(heroId);
+      }
+    }
+    return set;
+  }, [state.dispatches]);
+  const heroOptions = useMemo(
+    () => state.playerState.heroes.filter((hero) => !stationedHeroIds.has(hero.id)),
+    [state.playerState.heroes, stationedHeroIds],
+  );
+  const availableHeroIds = useMemo(
+    () => new Set(heroOptions.map((hero) => hero.id)),
+    [heroOptions],
+  );
+  const maxDispatchHeroes = Math.max(1, state.dispatchMaxHeroes ?? 3);
+  const selectedHeroIds = pickedHeroIds
+    .filter((heroId) => availableHeroIds.has(heroId))
+    .slice(0, maxDispatchHeroes);
+  const toggleHero = (heroId: string) => {
+    setPickedHeroIds((previous) => {
+      const valid = previous.filter((id) => availableHeroIds.has(id));
+      if (valid.includes(heroId)) return valid.filter((id) => id !== heroId);
+      if (valid.length >= maxDispatchHeroes) return valid;
+      return [...valid, heroId];
+    });
+  };
+
+  return (
+    <div
+      className="grid min-h-0 flex-1 grid-cols-2 gap-4 px-3 pb-3"
+      data-testid="p7-dongtian-grave-board"
+    >
+      <section
+        className="thin-scroll min-h-0 overflow-y-auto pr-1"
+        data-testid="p7-dongtian-section"
+      >
+        <h3 className="mb-1 flex items-center gap-2 font-display text-[18px] font-semibold text-gold-100">
+          <Sparkles size={18} aria-hidden="true" />
+          洞天福地 · {state.dongtians.length}
+          <span className="ml-auto text-[12px] font-normal text-mist-300" data-testid="p7-dongtian-daily">
+            今日探索 {state.dongtianDaily.used}/{state.dongtianDaily.limit}
+          </span>
+        </h3>
+        {state.research.schools.length > 0 ? (
+          <div
+            className="mb-2 rounded-md border border-gold-100/15 bg-ink-900/40 p-2"
+            data-testid="p7-dongtian-research"
+          >
+            <div className="mb-1 text-[12px] font-semibold text-gold-100/90">
+              洞天研究 · 流派加成
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {state.research.schools.map((school) => (
+                <div
+                  key={school.id}
+                  className="flex items-center gap-2"
+                  data-testid={`p7-research-row-${school.id}`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13px] font-semibold text-mist-100">
+                      {school.name} Lv.{school.level}/{school.maxLevel}
+                      <span className="ml-1 text-[11px] font-normal text-jade-300">
+                        当前 +{school.currentBonusPct}%
+                      </span>
+                    </div>
+                    <div className="truncate text-[11px] text-mist-300">
+                      {school.nextCost
+                        ? `下一级：铜钱 ${formatNumber(school.nextCost.copper)} · 灵晶 ${formatNumber(school.nextCost.spirit)}（+${school.bonusPerLevelPct}%/级）`
+                        : `已满级（+${school.currentBonusPct}%）`}
+                    </div>
+                  </div>
+                  <SealButton
+                    variant="secondary"
+                    loading={busy === `dt-research:${school.id}`}
+                    disabled={busy !== null || !school.canResearch}
+                    onClick={() => onResearch(school.id)}
+                    className="min-w-[68px] px-2"
+                  >
+                    研究
+                  </SealButton>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        <div
+          className="mb-2 rounded-md border border-gold-100/15 bg-ink-900/40 p-2"
+          data-testid="p7-dongtian-hero-pick"
+        >
+          <div className="mb-1 text-[12px] font-semibold text-gold-100/90">
+            驻守武将（点选，1-{maxDispatchHeroes} 名）· 已选 {selectedHeroIds.length}/{maxDispatchHeroes}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {heroOptions.length === 0 ? (
+              <span className="text-[12px] text-mist-300">暂无可派遣武将（全部驻守中）</span>
+            ) : (
+              heroOptions.map((hero) => {
+                const picked = selectedHeroIds.includes(hero.id);
+                return (
+                  <button
+                    key={hero.id}
+                    type="button"
+                    data-testid={`p7-hero-pick-${hero.id}`}
+                    aria-pressed={picked}
+                    onClick={() => toggleHero(hero.id)}
+                    className={`rounded border px-2 py-0.5 text-[12px] ${
+                      picked
+                        ? 'border-gold-100/60 bg-gold-100/20 text-gold-100'
+                        : 'border-mist-100/15 bg-ink-900/40 text-mist-200'
+                    } ${FOCUS_RING}`}
+                  >
+                    {hero.name} Lv.{hero.level}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+        {state.dongtians.map((item) => {
+          const dispatch = item.activeDispatch;
+          const remainingSec = dispatch ? (dispatch.finishAt - Date.now()) / 1000 : 0;
+          const claimable = dispatch ? dispatch.status === 'ACTIVE' && remainingSec <= 0 : false;
+          return (
+            <div
+              key={item.id}
+              className="flex min-h-[64px] items-center gap-3 py-2"
+              data-testid={`p7-dongtian-row-${item.id}`}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[14px] font-semibold text-mist-100">
+                  {item.name}
+                </div>
+                <div className="text-[12px] text-mist-300">
+                  {DONG_TIAN_DIFFICULTY_LABELS[item.difficulty] ?? item.difficulty} · 推荐 Lv.{item.unlockLevel} · 驻守{' '}
+                  {Math.max(1, Math.round(item.effectiveDurationSec / 60))} 分钟
+                </div>
+                <div className="text-[11px] text-mist-300/80">
+                  派遣产出：{formatRewards(item.dispatchRewards)}
+                </div>
+                {!item.unlocked ? (
+                  <div className="text-[11px] text-cinnabar-400">
+                    未解锁 · 需主公等级 Lv.{item.unlockLevel}
+                  </div>
+                ) : dispatch ? (
+                  <div className="text-[11px] text-jade-300">
+                    {claimable
+                      ? '驻守完成，可领取'
+                      : `驻守中 · 剩余 ${formatRemainingSeconds(remainingSec)}`}
+                    {` · ${dispatch.heroIds.length} 名武将`}
+                  </div>
+                ) : null}
+              </div>
+              <div className="flex flex-none items-center gap-1.5">
+                {item.unlocked && dispatch ? (
+                  <>
+                    <SealButton
+                      variant="secondary"
+                      loading={busy === `dt-claim:${dispatch.id}`}
+                      disabled={busy !== null || !claimable}
+                      onClick={() => onClaimDispatch(dispatch.id)}
+                      className="min-w-[68px] px-2"
+                    >
+                      领取
+                    </SealButton>
+                    <SealButton
+                      variant="secondary"
+                      loading={busy === `dt-cancel:${dispatch.id}`}
+                      disabled={busy !== null}
+                      onClick={() => onCancelDispatch(dispatch.id)}
+                      className="min-w-[60px] px-2"
+                    >
+                      取消
+                    </SealButton>
+                  </>
+                ) : item.unlocked ? (
+                  <SealButton
+                    variant="secondary"
+                    loading={busy === `dt-dispatch:${item.id}`}
+                    disabled={busy !== null || selectedHeroIds.length === 0}
+                    onClick={() => onDispatch(item.id, selectedHeroIds)}
+                    className="min-w-[68px] px-2"
+                  >
+                    派遣
+                  </SealButton>
+                ) : null}
+                <SealButton
+                  variant="secondary"
+                  loading={busy === `dt:${item.id}`}
+                  disabled={
+                    busy !== null ||
+                    !item.unlocked ||
+                    state.dongtianDaily.used >= state.dongtianDaily.limit
+                  }
+                  onClick={() => onExploreDongtian(item.id)}
+                  className="min-w-[84px] px-3"
+                >
+                  探索
+                </SealButton>
+              </div>
+            </div>
+          );
+        })}
+      </section>
+      <section
+        className="thin-scroll min-h-0 overflow-y-auto pr-1"
+        data-testid="p7-grave-section"
+      >
+        <h3 className="mb-1 flex items-center gap-2 font-display text-[18px] font-semibold text-gold-100">
+          <Trophy size={18} aria-hidden="true" />
+          皇陵探宝 · {state.graves.length}
+          <span className="ml-auto text-[12px] font-normal text-mist-300" data-testid="p7-grave-daily">
+            今日挑战 {state.graveDaily.used}/{state.graveDaily.limit}
+          </span>
+        </h3>
+        {state.graves.map((item) => (
+          <div
+            key={item.id}
+            className="flex min-h-[64px] items-center gap-3 py-2"
+            data-testid={`p7-grave-row-${item.id}`}
+          >
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[14px] font-semibold text-mist-100">
+                {item.name}
+              </div>
+              <div className="text-[12px] text-mist-300">
+                推荐 Lv.{item.minLevel} · 战力 {formatNumber(item.recommendedPower)} ·{' '}
+                {item.cleared ? `已通关 ×${item.clears}` : '未通关'}
+                {item.pendingChests > 0 ? ` · 宝箱待开启 ×${item.pendingChests}` : ''}
+              </div>
+              {!item.unlocked ? (
+                <div className="text-[11px] text-cinnabar-400">
+                  未解锁 · 需主公等级 Lv.{item.minLevel} 并通关前置陵冢
+                </div>
+              ) : !item.canChallenge ? (
+                <div className="text-[11px] text-cinnabar-400">
+                  今日挑战次数已用尽（{state.graveDaily.used}/{state.graveDaily.limit}）
+                </div>
+              ) : null}
+            </div>
+            <div className="flex flex-none items-center gap-1.5">
+              {item.pendingChests > 0 ? (
+                <SealButton
+                  variant="secondary"
+                  loading={busy === `gc:${item.id}`}
+                  disabled={busy !== null}
+                  onClick={() => onClaimChest(item.id)}
+                  className="min-w-[68px] px-2"
+                >
+                  开箱
+                </SealButton>
+              ) : null}
+              <SealButton
+                variant="secondary"
+                loading={busy === `gr:${item.id}`}
+                disabled={busy !== null || !item.canChallenge}
+                onClick={() => onChallengeGrave(item.id)}
+                className="min-w-[84px] px-3"
+              >
+                探宝
+              </SealButton>
+            </div>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
 
 const GuildNationResponseSchema = z.object({
   guild: z.object({
@@ -147,31 +431,17 @@ const TILE_META: Record<string, { label: string; className: string }> = {
   EXIT: { label: '出', className: 'bg-sky-400/20 text-sky-100 border-sky-300/45' },
 };
 
-function formatDuration(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(total / 60)}分${String(total % 60).padStart(2, '0')}秒`;
-}
-
 export function AdventurePanel({
   initialTab = 'maze',
 }: {
-  initialTab?: 'maze' | 'yabiao';
+  initialTab?: 'maze';
 } = {}) {
   const closeModal = useUiStore((state) => state.closeModal);
   const applySnapshot = usePlayerStore((state) => state.applySnapshot);
-  const snapshot = usePlayerStore((state) => state.snapshot);
   const [tab, setTab] = useState<string>(initialTab);
   const [busy, setBusy] = useState<string | null>(null);
   const [maze, setMaze] = useState<MazeMoveResponse['state'] | null>(null);
   const [mazeResult, setMazeResult] = useState<MazeMoveResponse | null>(null);
-  const [yabiao, setYabiao] = useState<YabiaoViewResponse | null>(null);
-  const [yabiaoResult, setYabiaoResult] = useState<{
-    report: BattleReport;
-    won: boolean;
-    text: string;
-  } | null>(null);
-  const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
-  const [now, setNow] = useState(() => Date.now());
   const [quizBankTotal, setQuizBankTotal] = useState(500);
   const [quizList, setQuizList] = useState<QuizItem[] | null>(null);
   const [quizIdx, setQuizIdx] = useState(0);
@@ -181,9 +451,8 @@ export function AdventurePanel({
     rewardCopper: number;
     rewardSpirit: number;
   } | null>(null);
-  const [dongtianGrave, setDongtianGrave] = useState<z.infer<
-    typeof DongtianGraveResponseSchema
-  > | null>(null);
+  const [dongtianState, setDongtianState] = useState<P7DongtianGraveState | null>(null);
+  const [graveResult, setGraveResult] = useState<P7ExploreResponse | null>(null);
   const [guildNation, setGuildNation] = useState<z.infer<
     typeof GuildNationResponseSchema
   > | null>(null);
@@ -194,10 +463,6 @@ export function AdventurePanel({
   useEffect(() => {
     if (tab === 'maze' && !maze) {
       void phase5Api.maze().then((data) => setMaze(data.state)).catch(() => undefined);
-    }
-    if (tab === 'yabiao') {
-      void phase5Api.yabiao().then(setYabiao).catch(() => undefined);
-      if (!catalog) void phase5Api.catalog().then(setCatalog).catch(() => undefined);
     }
     if (tab === 'quiz' && !quizList) {
       setLoadErrors((previous) => ({ ...previous, quiz: false }));
@@ -212,12 +477,11 @@ export function AdventurePanel({
         })
         .catch(() => setLoadErrors((previous) => ({ ...previous, quiz: true })));
     }
-    if (tab === 'dongtian' && !dongtianGrave) {
+    if (tab === 'dongtian' && !dongtianState) {
       setLoadErrors((previous) => ({ ...previous, dongtian: false }));
-      void apiRequest('/p7/dongtian-grave', {
-        schema: DongtianGraveResponseSchema,
-      })
-        .then(setDongtianGrave)
+      void p7GraveApi
+        .getState()
+        .then(setDongtianState)
         .catch(() => setLoadErrors((previous) => ({ ...previous, dongtian: true })));
     }
     if (tab === 'guildnation') {
@@ -237,13 +501,7 @@ export function AdventurePanel({
           .catch(() => setLoadErrors((previous) => ({ ...previous, guildnation: true })));
       }
     }
-  }, [catalog, dongtianGrave, guildNation, maze, pvpCoop, quizList, retryTick, tab]);
-
-  useEffect(() => {
-    if (tab !== 'yabiao') return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [tab]);
+  }, [dongtianState, guildNation, maze, pvpCoop, quizList, retryTick, tab]);
 
   const run = async (key: string, fn: () => Promise<void>) => {
     if (busy) return;
@@ -265,44 +523,105 @@ export function AdventurePanel({
       applySnapshot(response.playerState);
     });
 
-  const startYabiao = (qualityId: string) =>
-    run(`yb:${qualityId}`, async () => {
-      const response = await phase5Api.yabiaoStart(qualityId);
+  // R3-B 31/32 洞天福地与皇陵探宝：所有写操作以服务端权威结果为准，成功后回拉全域状态
+  const reloadDongtianState = async () => {
+    setDongtianState(await p7GraveApi.getState());
+  };
+  const showDongtianToast = (
+    tone: 'success' | 'error' | 'info' | 'reward',
+    title: string,
+    message: string,
+  ) => {
+    useUiStore.getState().pushToast({ tone, title, message });
+  };
+
+  const exploreDongtian = (id: string) =>
+    void run(`dt:${id}`, async () => {
+      const response = await p7GraveApi.explore('dongtian', id);
       applySnapshot(response.playerState);
-      setYabiao((previous) =>
-        previous ? { ...previous, state: response.state } : previous,
+      showDongtianToast(
+        'reward',
+        `探索「${response.name}」成功`,
+        `铜钱 +${formatNumber(response.rewardCopper)} · 灵晶 +${formatNumber(response.rewardSpirit)} · ${formatRewards(response.rewards)}`,
       );
-      useUiStore.getState().pushToast({
-        tone: 'success',
-        title: '镖车已出发，护送结束后可领取奖励',
-      });
-      void phase5Api.yabiao().then(setYabiao).catch(() => undefined);
+      await reloadDongtianState();
     });
 
-  const claimYabiao = () =>
-    run('ybclaim', async () => {
-      const response = await phase5Api.yabiaoClaim();
+  const challengeGrave = (id: string) =>
+    void run(`gr:${id}`, async () => {
+      const response = await p7GraveApi.explore('grave', id);
       applySnapshot(response.playerState);
-      useUiStore.getState().pushToast({
-        tone: 'reward',
-        title: '押镖完成',
-        message: formatRewards(response.rewards),
-      });
-      void phase5Api.yabiao().then(setYabiao).catch(() => undefined);
+      setGraveResult(response);
+      if (response.won === false) {
+        showDongtianToast(
+          'error',
+          `探宝「${response.name}」挑战失败`,
+          '调整阵容或提升战力后再来挑战',
+        );
+      } else {
+        showDongtianToast(
+          'reward',
+          `探宝「${response.name}」成功`,
+          `${response.firstClear ? '首次通关！' : ''}${formatRewards(response.rewards)}`,
+        );
+      }
+      await reloadDongtianState();
     });
 
-  const raidYabiao = (targetPlayerId: string) =>
-    run(`raid:${targetPlayerId}`, async () => {
-      const response: YabiaoRaidResponse = await phase5Api.yabiaoRaid(targetPlayerId);
+  const claimGraveChest = (graveId: string) =>
+    void run(`gc:${graveId}`, async () => {
+      const response = await p7GraveApi.claimChest(graveId);
       applySnapshot(response.playerState);
-      setYabiaoResult({
-        report: response.battleReport,
-        won: response.won,
-        text: response.won
-          ? `劫镖成功：夺得 ${formatNumber(response.lootCopper)} 铜钱，对方损失 ${formatNumber(response.targetLossCopper)}`
-          : '劫镖失败：对方镖师击退了你',
-      });
-      void phase5Api.yabiao().then(setYabiao).catch(() => undefined);
+      showDongtianToast('reward', '宝箱开启成功', formatRewards(response.rewards));
+      await reloadDongtianState();
+    });
+
+  const dispatchDongtian = (dongtianId: string, heroIds: string[]) =>
+    void run(`dt-dispatch:${dongtianId}`, async () => {
+      const response = await p7GraveApi.dispatch(dongtianId, heroIds);
+      applySnapshot(response.playerState);
+      showDongtianToast(
+        'info',
+        `已派遣驻守「${response.dispatch.dongtianName}」`,
+        `${response.dispatch.heroIds.length} 名武将驻守中，完成后可领取 ${formatRewards(response.dispatch.rewardsPreview)}`,
+      );
+      await reloadDongtianState();
+    });
+
+  const claimDongtianDispatch = (dispatchId: number) =>
+    void run(`dt-claim:${dispatchId}`, async () => {
+      const response = await p7GraveApi.claimDispatch(dispatchId);
+      applySnapshot(response.playerState);
+      showDongtianToast(
+        'reward',
+        `驻守「${response.dispatch.dongtianName}」产出已领取`,
+        formatRewards(response.rewards),
+      );
+      await reloadDongtianState();
+    });
+
+  const cancelDongtianDispatch = (dispatchId: number) =>
+    void run(`dt-cancel:${dispatchId}`, async () => {
+      const response = await p7GraveApi.cancelDispatch(dispatchId);
+      applySnapshot(response.playerState);
+      showDongtianToast(
+        'info',
+        `已取消驻守「${response.dispatch.dongtianName}」`,
+        '本次驻守产出已放弃，武将已可重新派遣',
+      );
+      await reloadDongtianState();
+    });
+
+  const researchDongtian = (schoolId: string) =>
+    void run(`dt-research:${schoolId}`, async () => {
+      const response = await p7GraveApi.research(schoolId);
+      applySnapshot(response.playerState);
+      showDongtianToast(
+        'success',
+        `研究「${response.school.name}」提升至 Lv.${response.school.level}`,
+        `当前流派加成 +${response.school.currentBonusPct}%`,
+      );
+      await reloadDongtianState();
     });
 
   const mazeCells = useMemo(() => {
@@ -324,17 +643,6 @@ export function AdventurePanel({
     return list;
   }, [maze]);
 
-  const myId = snapshot?.player.id ?? '';
-  const ybState = yabiao?.state;
-  const qualities = catalog?.gameConfig.yabiao.qualities ?? [];
-  const ybRemaining = ybState?.status === 'ESCORTING' && ybState.endsAt ? ybState.endsAt - now : 0;
-  const activeQuality = qualities.find((quality) => quality.id === ybState?.qualityId);
-  const ybDurationMs = Math.max(1, (activeQuality?.durationSec ?? 300) * 1000);
-  const escortProgress =
-    ybState?.status === 'ESCORTING'
-      ? Math.min(1, Math.max(0, 1 - ybRemaining / ybDurationMs))
-      : 0;
-  const otherEscorts = (yabiao?.queue ?? []).filter((item) => item.playerId !== myId);
   const currentQuiz = quizList?.[quizIdx];
 
   return (
@@ -454,213 +762,33 @@ export function AdventurePanel({
         ) : null}
 
         {tab === 'yabiao' ? (
-          yabiao === null ? (
-            <div className="flex h-full items-center justify-center text-[14px] text-mist-300">
-              正在整理镖局情报…
-            </div>
-          ) : (
-            <div className="thin-scroll h-full min-h-0 overflow-y-auto px-3 pb-3">
-              <section
-                data-testid="adventure-yabiao-route"
-                className="relative flex min-h-[132px] flex-col justify-center overflow-hidden rounded-[24px] bg-[radial-gradient(ellipse_at_50%_35%,rgba(242,213,143,0.16),rgba(9,17,32,0.5)_55%,rgba(5,11,24,0.78))] px-5"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-[14px] font-semibold text-gold-100">
-                    <Truck size={19} aria-hidden="true" />
-                    镖局押运路线
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {ybState?.status === 'ESCORTING' ? (
-                      <SealButton
-                        variant="secondary"
-                        loading={busy === 'ybclaim'}
-                        disabled={busy !== null || ybRemaining > 0}
-                        onClick={() => void claimYabiao()}
-                        className="min-w-[128px] px-3"
-                      >
-                        {ybRemaining > 0
-                          ? formatDuration(ybRemaining)
-                          : '领取押镖奖励'}
-                      </SealButton>
-                    ) : (
-                      <span className="text-[12px] text-mist-300">
-                        当前没有进行中的镖车
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="relative mx-5 mt-6 h-[2px] bg-gold-200/24">
-                  <div
-                    className="absolute inset-y-0 left-0 bg-gradient-to-r from-jade-400 to-gold-200"
-                    style={{ width: `${escortProgress * 100}%` }}
-                  />
-                  <span className="absolute -left-2 top-1/2 h-[16px] w-[16px] -translate-y-1/2 rounded-full bg-jade-400/70" />
-                  <span className="absolute -right-2 top-1/2 h-[18px] w-[18px] -translate-y-1/2 rotate-45 border border-gold-200/65 bg-ink-950" />
-                  {ybState?.status === 'ESCORTING' ? (
-                    <span
-                      className="absolute top-1/2 flex h-[48px] w-[48px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-gold-300/20 text-gold-100 ring-1 ring-gold-200/55"
-                      style={{
-                        left: `calc(48px + (100% - 96px) * ${escortProgress})`,
-                      }}
-                    >
-                      <Truck size={24} aria-hidden="true" />
-                    </span>
-                  ) : null}
-                </div>
-                <div className="mt-5 flex items-center justify-between text-[12px] text-mist-300">
-                  <span>仙城镖局</span>
-                  <span>
-                    {ybState?.status === 'ESCORTING'
-                      ? `${activeQuality?.name ?? ybState.qualityId}镖车 · ${formatNumber(ybState.rewardCopper)} 铜钱`
-                      : '选择品质后发车'}
-                  </span>
-                  <span>目的地</span>
-                </div>
-              </section>
-
-              <div className="mt-3 grid grid-cols-[minmax(0,1fr)_220px] gap-3">
-                <section>
-                  <h3 className="mb-1 text-[14px] font-semibold text-gold-100">
-                    发车品质
-                  </h3>
-                  <div className="grid grid-cols-3 gap-2">
-                    {qualities.map((quality) => {
-                      const canStart =
-                        ybState?.status === 'IDLE' &&
-                        ybState.escortsStartedToday < yabiao.dailyStartLimit &&
-                        (snapshot?.player.level ?? 1) >= quality.requiredPlayerLevel;
-                      return (
-                        <button
-                          key={quality.id}
-                          type="button"
-                          disabled={busy !== null || !canStart}
-                          onClick={() => void startYabiao(quality.id)}
-                          className={`min-h-[86px] rounded-[18px] px-3 py-2 text-left disabled:opacity-45 ${
-                            canStart
-                              ? 'bg-white/[0.05] hover:bg-white/[0.08]'
-                              : 'bg-white/[0.025]'
-                          } ${FOCUS_RING}`}
-                        >
-                          <span className="block text-[14px] font-semibold text-gold-100">
-                            {quality.name}镖车
-                          </span>
-                          <span className="mt-1 block text-[12px] text-mist-300">
-                            {formatNumber(quality.rewardCopper)} 铜钱 ·{' '}
-                            {quality.durationSec}s
-                          </span>
-                          <span className="mt-1 block text-[12px] text-mist-400">
-                            Lv.{quality.requiredPlayerLevel} · 点击发车
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                <section className="text-[12px] text-mist-300">
-                  <StatLine
-                    label="今日发车"
-                    value={`${ybState?.escortsStartedToday ?? 0}/${yabiao.dailyStartLimit}`}
-                  />
-                  <StatLine
-                    label="今日劫镖"
-                    value={`${ybState?.raidsDoneToday ?? 0}/${yabiao.dailyRaidLimit}`}
-                  />
-                  <StatLine
-                    label="今日被劫"
-                    value={`${ybState?.raidsReceivedToday ?? 0}/${yabiao.dailyRaidsReceivedLimit}`}
-                  />
-                </section>
+          <div className="thin-scroll h-full min-h-0 overflow-y-auto px-3 pb-3">
+            <section
+              data-testid="adventure-yabiao-route"
+              className="relative flex min-h-[132px] flex-col justify-center gap-3 overflow-hidden rounded-[24px] bg-[radial-gradient(ellipse_at_50%_35%,rgba(242,213,143,0.16),rgba(9,17,32,0.5)_55%,rgba(5,11,24,0.78))] px-5 py-4"
+            >
+              <div className="flex items-center gap-2 text-[14px] font-semibold text-gold-100">
+                <Sparkles size={19} aria-hidden="true" />
+                镖局押运路线
               </div>
-
-              {yabiaoResult ? (
-                <section className="mt-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div
-                      className={`text-[14px] font-semibold ${
-                        yabiaoResult.won ? 'text-jade-300' : 'text-cinnabar-400'
-                      }`}
-                    >
-                      {yabiaoResult.text}
-                    </div>
-                    <SealButton
-                      variant="ghost"
-                      onClick={() => setYabiaoResult(null)}
-                      className="px-3"
-                    >
-                      收起战报
-                    </SealButton>
-                  </div>
-                  <BattleReportView
-                    report={yabiaoResult.report}
-                    defaultPlayerWon={yabiaoResult.won}
-                  />
-                </section>
-              ) : null}
-
-              <section className="mt-3">
-                <h3 className="mb-1 flex items-center gap-1.5 text-[14px] font-semibold text-gold-100">
-                  <MapPin size={16} aria-hidden="true" />
-                  镖局护送中的镖车
-                </h3>
-                {otherEscorts.length === 0 ? (
-                  <p className="text-[12px] text-mist-300">此刻没有其他玩家的镖车在途。</p>
-                ) : (
-                  <div className="grid grid-cols-3 gap-2">
-                    {otherEscorts.slice(0, 3).map((item) => {
-                      const left = item.endsAt - now;
-                      const canRaid =
-                        !item.protected &&
-                        (ybState?.status ?? 'IDLE') === 'IDLE' &&
-                        (ybState?.raidsDoneToday ?? 0) < yabiao.dailyRaidLimit &&
-                        item.raidsReceivedToday < yabiao.dailyRaidsReceivedLimit;
-                      return (
-                        <div
-                          key={item.playerId}
-                          className="flex min-h-[92px] items-center gap-3 rounded-[18px] bg-white/[0.04] px-3 py-2"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="truncate text-[14px] font-semibold text-mist-100">
-                                {item.name}
-                              </span>
-                              {item.protected ? (
-                                <ShieldCheck
-                                  size={14}
-                                  className="text-jade-300"
-                                  aria-label="护镖中"
-                                />
-                              ) : null}
-                            </div>
-                            <div className="truncate text-[12px] text-mist-300">
-                              {item.qualityName} · 赏金 {formatNumber(item.rewardCopper)}
-                            </div>
-                            <div className="text-[12px] text-mist-400">
-                              到达 {left > 0 ? formatDuration(left) : '即将到达'} · 战力{' '}
-                              {formatNumber(item.combatPower)}
-                            </div>
-                          </div>
-                          <SealButton
-                            variant="secondary"
-                            loading={busy === `raid:${item.playerId}`}
-                            disabled={busy !== null || !canRaid}
-                            onClick={() => void raidYabiao(item.playerId)}
-                            className="min-w-[76px] shrink-0 px-2 text-cinnabar-400"
-                          >
-                            <Swords size={15} aria-hidden="true" />
-                            劫镖
-                          </SealButton>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            </div>
-          )
+              <p className="text-[12px] text-mist-300">
+                原版 16 段镖局护送与劫镖已统一归口「镖局」面板：发车、护镖事件、劫镖结算与到达领奖均在其中完成。
+              </p>
+              <div>
+                <SealButton
+                  variant="primary"
+                  onClick={() => {
+                    closeModal();
+                    useUiStore.getState().openModal({ type: 'convoy' });
+                  }}
+                  className="min-w-[160px] px-4"
+                >
+                  前往镖局
+                </SealButton>
+              </div>
+            </section>
+          </div>
         ) : null}
-
         {tab === 'quiz' ? (
           quizList === null ? (
             loadErrors.quiz ? (
@@ -800,7 +928,7 @@ export function AdventurePanel({
         ) : null}
 
         {tab === 'dongtian' ? (
-          dongtianGrave === null ? (
+          dongtianState === null ? (
             loadErrors.dongtian ? (
               <div className="flex h-full flex-col items-center justify-center gap-3">
                 <p className="text-[14px] text-cinnabar-400">洞天与皇陵配置加载失败</p>
@@ -814,92 +942,46 @@ export function AdventurePanel({
               </div>
             )
           ) : (
-            <div className="grid h-full min-h-0 grid-cols-2 gap-4 px-3 pb-3">
-              <section className="thin-scroll min-h-0 overflow-y-auto pr-1">
-                <h3 className="mb-1 flex items-center gap-2 font-display text-[18px] font-semibold text-gold-100">
-                  <Sparkles size={18} aria-hidden="true" />
-                  洞天福地 · {dongtianGrave.dongtians.length}
-                </h3>
-                {dongtianGrave.dongtians.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex min-h-[64px] items-center gap-3 py-2 after:pointer-events-none"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-[14px] font-semibold text-mist-100">
-                        {item.name}
-                      </div>
-                      <div className="text-[12px] text-mist-300">
-                        {item.difficulty ?? '秘境'} · 推荐 Lv.{item.unlockLevel ?? 10}
-                      </div>
-                    </div>
-                    <SealButton
-                      variant="secondary"
-                      loading={busy === `dt:${item.id}`}
-                      disabled={busy !== null}
-                      onClick={() =>
-                        void run(`dt:${item.id}`, async () => {
-                          const response = await apiRequest('/p7/dongtian-grave/explore', {
-                            method: 'POST',
-                            body: { kind: 'dongtian', id: item.id },
-                            schema: ExploreResponseSchema,
-                          });
-                          applySnapshot(response.playerState);
-                          useUiStore.getState().pushToast({
-                            tone: 'reward',
-                            title: `探索「${response.name}」成功`,
-                            message: `铜钱 +${formatNumber(response.rewardCopper)} · 灵晶 +${formatNumber(response.rewardSpirit)}`,
-                          });
-                        })
-                      }
-                      className="min-w-[84px] px-3"
-                    >
-                      探索
-                    </SealButton>
+            <div className="flex h-full min-h-0 flex-col">
+              {graveResult && graveResult.kind === 'grave' && graveResult.won !== undefined ? (
+                <div
+                  className="mx-3 mb-2 rounded-md border border-gold-100/15 bg-ink-900/50 p-2"
+                  data-testid="p7-grave-result"
+                >
+                  <div className="flex items-center gap-2 text-[13px] font-semibold">
+                    <span className={graveResult.won ? 'text-jade-300' : 'text-cinnabar-400'}>
+                      {graveResult.won ? '挑战成功' : '挑战失败'}
+                    </span>
+                    <span className="text-mist-200">{graveResult.name}</span>
+                    {graveResult.firstClear ? (
+                      <span className="text-gold-100">首次通关</span>
+                    ) : null}
+                    {graveResult.chestUnlocked ? (
+                      <span className="text-gold-100">解锁首通宝箱</span>
+                    ) : null}
+                    <span className="ml-auto text-[12px] font-normal text-mist-300">
+                      {graveResult.won ? formatRewards(graveResult.rewards) : '未获得奖励'}
+                    </span>
                   </div>
-                ))}
-              </section>
-              <section className="thin-scroll min-h-0 overflow-y-auto pr-1">
-                <h3 className="mb-1 flex items-center gap-2 font-display text-[18px] font-semibold text-gold-100">
-                  <Trophy size={18} aria-hidden="true" />
-                  皇陵探宝 · {dongtianGrave.graves.length}
-                </h3>
-                {dongtianGrave.graves.map((item) => (
-                  <div key={item.id} className="flex min-h-[64px] items-center gap-3 py-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-[14px] font-semibold text-mist-100">
-                        {item.name}
-                      </div>
-                      <div className="text-[12px] text-mist-300">
-                        推荐 Lv.{item.minLevel ?? item.unlockLevel ?? 20}
-                      </div>
-                    </div>
-                    <SealButton
-                      variant="secondary"
-                      loading={busy === `gr:${item.id}`}
-                      disabled={busy !== null}
-                      onClick={() =>
-                        void run(`gr:${item.id}`, async () => {
-                          const response = await apiRequest('/p7/dongtian-grave/explore', {
-                            method: 'POST',
-                            body: { kind: 'grave', id: item.id },
-                            schema: ExploreResponseSchema,
-                          });
-                          applySnapshot(response.playerState);
-                          useUiStore.getState().pushToast({
-                            tone: 'reward',
-                            title: `探宝「${response.name}」成功`,
-                            message: `铜钱 +${formatNumber(response.rewardCopper)} · 灵晶 +${formatNumber(response.rewardSpirit)}`,
-                          });
-                        })
-                      }
-                      className="min-w-[84px] px-3"
-                    >
-                      探宝
-                    </SealButton>
-                  </div>
-                ))}
-              </section>
+                  {graveResult.battleReport ? (
+                    <BattleReportView
+                      report={graveResult.battleReport}
+                      defaultPlayerWon={graveResult.won}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+              <DongtianGraveBoard
+                state={dongtianState}
+                busy={busy}
+                onExploreDongtian={exploreDongtian}
+                onChallengeGrave={challengeGrave}
+                onClaimChest={claimGraveChest}
+                onDispatch={dispatchDongtian}
+                onClaimDispatch={claimDongtianDispatch}
+                onCancelDispatch={cancelDongtianDispatch}
+                onResearch={researchDongtian}
+              />
             </div>
           )
         ) : null}

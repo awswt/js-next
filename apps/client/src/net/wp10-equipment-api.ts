@@ -58,6 +58,46 @@ export const wp10EquipmentApi = {
       schema: Wp10MutationResponseSchema,
     }),
 
+  /** R3-B 08：装备附魔（消耗铜钱，按品质档位受玄铁炼化等级门槛限制）。 */
+  enchantEquipment: (equipmentId: string): Promise<Wp10MutationResponse> =>
+    apiRequest(`/equipment/${encodeURIComponent(equipmentId)}/enchant`, {
+      method: 'POST',
+      body: {},
+      schema: Wp10MutationResponseSchema,
+    }),
+
+  /** R3-B 08：挖矿（sliver=灵石镐扣铜钱；gold=金龙镐扣元宝），累计次数命中里程碑发强化石。 */
+  enchantDig: (mode: 'sliver' | 'gold'): Promise<Wp10MutationResponse> =>
+    apiRequest(mode === 'sliver' ? '/enchant/dig-sliver' : '/enchant/dig-gold', {
+      method: 'POST',
+      body: {},
+      schema: Wp10MutationResponseSchema,
+    }),
+
+  /** R3-B 08：金龙镐连抽（times ∈ [1,150]）。 */
+  enchantDigGoldMany: (times: number): Promise<Wp10MutationResponse> =>
+    apiRequest('/enchant/dig-gold-many', {
+      method: 'POST',
+      body: { times },
+      schema: Wp10MutationResponseSchema,
+    }),
+
+  /** R3-B 08：采石龙脉保护确认（protect=true 保留龙脉按 0 层结算；false 放弃翻倍领取高倍强化石）。 */
+  enchantDragonProtect: (protect: boolean): Promise<Wp10MutationResponse> =>
+    apiRequest('/enchant/dragon-protect', {
+      method: 'POST',
+      body: { protect },
+      schema: Wp10MutationResponseSchema,
+    }),
+
+  /** R3-B 08：购买灵石镐（元宝购买，受 VIP 每日上限约束）。 */
+  enchantBuySilverPick: (): Promise<Wp10MutationResponse> =>
+    apiRequest('/enchant/buy-silver-pick', {
+      method: 'POST',
+      body: {},
+      schema: Wp10MutationResponseSchema,
+    }),
+
   exchangeAmulet: (templateId: number): Promise<Wp10MutationResponse> =>
     apiRequest('/amulets/exchange', {
       method: 'POST',
@@ -88,6 +128,14 @@ export const wp10EquipmentApi = {
 
   amuletEquip: (amuletId: string, heroId: string | null): Promise<Wp10MutationResponse> =>
     apiRequest(`/amulets/${encodeURIComponent(amuletId)}/equip`, {
+      method: 'POST',
+      body: { heroId },
+      schema: Wp10MutationResponseSchema,
+    }),
+
+  /** R3-B 11：护符互换（将护符移至指定武将，目标武将已佩戴时互换）。 */
+  amuletSwap: (amuletId: string, heroId: string): Promise<Wp10MutationResponse> =>
+    apiRequest(`/amulets/${encodeURIComponent(amuletId)}/swap`, {
       method: 'POST',
       body: { heroId },
       schema: Wp10MutationResponseSchema,
@@ -135,6 +183,22 @@ export const wp10EquipmentApi = {
       schema: Wp10MutationResponseSchema,
     }),
 
+  /** R3-B 12：法宝精魄兑换（铜钱换法宝锻造材料）。 */
+  artifactMaterialExchange: (count = 1): Promise<Wp10MutationResponse> =>
+    apiRequest('/artifacts/material/exchange', {
+      method: 'POST',
+      body: { count },
+      schema: Wp10MutationResponseSchema,
+    }),
+
+  /** R3-B 12：法宝锻造（消耗法宝精魄 + 铜钱，提升 forgeLevel 并放大词条战力）。 */
+  artifactForge: (artifactId: string): Promise<Wp10MutationResponse> =>
+    apiRequest(`/artifacts/${encodeURIComponent(artifactId)}/forge`, {
+      method: 'POST',
+      body: {},
+      schema: Wp10MutationResponseSchema,
+    }),
+
   gemTrain: (gemId: string, trainId?: number): Promise<Wp10MutationResponse> =>
     apiRequest(`/gems/${encodeURIComponent(gemId)}/train`, {
       method: 'POST',
@@ -160,6 +224,14 @@ export const wp10EquipmentApi = {
     apiRequest(`/gems/${encodeURIComponent(gemId)}/disassemble`, {
       method: 'POST',
       body: {},
+      schema: Wp10MutationResponseSchema,
+    }),
+
+  /** R3-B 09：宝石合成（消耗宝石精华 + 铜钱，随机产出指定品质宝石）。 */
+  synthesizeGem: (quality: number): Promise<Wp10MutationResponse> =>
+    apiRequest('/gems/synthesize', {
+      method: 'POST',
+      body: { quality },
       schema: Wp10MutationResponseSchema,
     }),
 
@@ -195,6 +267,22 @@ export const wp10EquipmentApi = {
     apiRequest(`/runes/${encodeURIComponent(runeId)}/rapid-up`, {
       method: 'POST',
       body: { targetRank },
+      schema: Wp10MutationResponseSchema,
+    }),
+
+  /** R3-B 10：符石兑换（消耗符石碎片 + 铜钱换随机 1 阶符石）。 */
+  exchangeRune: (runeType: number, count = 1): Promise<Wp10MutationResponse> =>
+    apiRequest('/runes/exchange', {
+      method: 'POST',
+      body: { runeType, count },
+      schema: Wp10MutationResponseSchema,
+    }),
+
+  /** R3-B 10：符石槽位开孔（从基础 6 槽起依次开启，消耗符石碎片 + 铜钱）。 */
+  openRuneSlot: (slotIndex: number): Promise<Wp10MutationResponse> =>
+    apiRequest('/runes/slots/open', {
+      method: 'POST',
+      body: { slotIndex },
       schema: Wp10MutationResponseSchema,
     }),
 

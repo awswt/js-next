@@ -1,0 +1,3350 @@
+{
+  "version": 1,
+  "source": "extracted from HEAD:data/tables/seed/p7-dongtian-grave.json as gameplay overlay for v2 p7-dongtian-grave.json",
+  "rules": {
+    "dongtianExploreDailyLimit": 10,
+    "dongtianExplore": {
+      "copperBase": 1200,
+      "copperPerTier": 180,
+      "spiritBase": 15,
+      "spiritPerTier": 1.6,
+      "tierCapLevelOffset": 15,
+      "tierCapMin": 15
+    },
+    "graveDailyLimit": 10,
+    "graveChestMaxPending": 5,
+    "dispatchMaxHeroes": 3,
+    "dispatchMaxActivePerPlayer": 3
+  },
+  "research": {
+    "schools": [
+      {
+        "id": "harvest",
+        "name": "丰饶流派",
+        "description": "每级提升洞天派遣铜钱 / 灵晶产出 +10%",
+        "maxLevel": 5,
+        "bonusPerLevelPct": 10,
+        "costs": [
+          {
+            "copper": 2000,
+            "spirit": 20
+          },
+          {
+            "copper": 5000,
+            "spirit": 40
+          },
+          {
+            "copper": 10000,
+            "spirit": 80
+          },
+          {
+            "copper": 20000,
+            "spirit": 120
+          },
+          {
+            "copper": 40000,
+            "spirit": 200
+          }
+        ]
+      },
+      {
+        "id": "artisan",
+        "name": "匠作流派",
+        "description": "每级提升洞天派遣材料产出 +10%",
+        "maxLevel": 5,
+        "bonusPerLevelPct": 10,
+        "costs": [
+          {
+            "copper": 2500,
+            "spirit": 25
+          },
+          {
+            "copper": 6000,
+            "spirit": 50
+          },
+          {
+            "copper": 12000,
+            "spirit": 100
+          },
+          {
+            "copper": 24000,
+            "spirit": 150
+          },
+          {
+            "copper": 48000,
+            "spirit": 250
+          }
+        ]
+      },
+      {
+        "id": "swift",
+        "name": "疾行流派",
+        "description": "每级缩短洞天派遣时长 8%",
+        "maxLevel": 5,
+        "bonusPerLevelPct": 8,
+        "costs": [
+          {
+            "copper": 3000,
+            "spirit": 30
+          },
+          {
+            "copper": 7000,
+            "spirit": 60
+          },
+          {
+            "copper": 14000,
+            "spirit": 120
+          },
+          {
+            "copper": 28000,
+            "spirit": 180
+          },
+          {
+            "copper": 56000,
+            "spirit": 300
+          }
+        ]
+      }
+    ]
+  },
+  "dongtians": {
+    "dongtian_1": {
+      "dispatchDurationSec": 600,
+      "dispatchRewards": [
+        {
+          "type": "COPPER",
+          "amount": 1800
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 35
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 3
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 1
+        }
+      ]
+    },
+    "dongtian_2": {
+      "dispatchDurationSec": 900,
+      "dispatchRewards": [
+        {
+          "type": "COPPER",
+          "amount": 2400
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 55
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 4
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 2
+        }
+      ]
+    },
+    "dongtian_3": {
+      "dispatchDurationSec": 1200,
+      "dispatchRewards": [
+        {
+          "type": "COPPER",
+          "amount": 3000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 75
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 5
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 2
+        }
+      ]
+    },
+    "dongtian_4": {
+      "dispatchDurationSec": 1500,
+      "dispatchRewards": [
+        {
+          "type": "COPPER",
+          "amount": 3600
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 95
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 6
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 3
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 1
+        }
+      ]
+    },
+    "dongtian_5": {
+      "dispatchDurationSec": 1800,
+      "dispatchRewards": [
+        {
+          "type": "COPPER",
+          "amount": 4200
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 115
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 7
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 3
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 1
+        }
+      ]
+    },
+    "dongtian_6": {
+      "dispatchDurationSec": 2400,
+      "dispatchRewards": [
+        {
+          "type": "COPPER",
+          "amount": 4800
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 135
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 8
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 4
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 1
+        }
+      ]
+    },
+    "dongtian_7": {
+      "dispatchDurationSec": 1500,
+      "dispatchRewards": [
+        {
+          "type": "COPPER",
+          "amount": 3900
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 105
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 6
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 3
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 1
+        }
+      ]
+    },
+    "dongtian_8": {
+      "dispatchDurationSec": 900,
+      "dispatchRewards": [
+        {
+          "type": "COPPER",
+          "amount": 2700
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 65
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 4
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 2
+        }
+      ]
+    },
+    "dongtian_9": {
+      "dispatchDurationSec": 1200,
+      "dispatchRewards": [
+        {
+          "type": "COPPER",
+          "amount": 3300
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 85
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 5
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 2
+        }
+      ]
+    },
+    "dongtian_10": {
+      "dispatchDurationSec": 1800,
+      "dispatchRewards": [
+        {
+          "type": "COPPER",
+          "amount": 4500
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 125
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 7
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 3
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 1
+        }
+      ]
+    },
+    "dongtian_11": {
+      "dispatchDurationSec": 900,
+      "dispatchRewards": [
+        {
+          "type": "COPPER",
+          "amount": 2700
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 65
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 4
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 2
+        }
+      ]
+    },
+    "dongtian_12": {
+      "dispatchDurationSec": 900,
+      "dispatchRewards": [
+        {
+          "type": "COPPER",
+          "amount": 2700
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 65
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 4
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 2
+        }
+      ]
+    },
+    "dongtian_13": {
+      "dispatchDurationSec": 1200,
+      "dispatchRewards": [
+        {
+          "type": "COPPER",
+          "amount": 3000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 75
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 5
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 2
+        }
+      ]
+    },
+    "dongtian_14": {
+      "dispatchDurationSec": 1200,
+      "dispatchRewards": [
+        {
+          "type": "COPPER",
+          "amount": 3300
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 85
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 5
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 2
+        }
+      ]
+    }
+  },
+  "graves": {
+    "grave_1": {
+      "recommendedPower": 1400,
+      "enemies": [
+        {
+          "heroId": "hero_gen_262",
+          "level": 21,
+          "slot": 1,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_9",
+          "level": 21,
+          "slot": 4,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_21",
+          "level": 21,
+          "slot": 7,
+          "star": 1
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 8000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 80
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 7
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 4
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "amount": 1
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 1600
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 21
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 1
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.1
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 4000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 50
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 3
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 2
+        }
+      ]
+    },
+    "grave_2": {
+      "recommendedPower": 1900,
+      "enemies": [
+        {
+          "heroId": "hero_gen_286",
+          "level": 24,
+          "slot": 1,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_20",
+          "level": 24,
+          "slot": 4,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_6",
+          "level": 24,
+          "slot": 7,
+          "star": 1
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 10000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 100
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 9
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 5
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:gem",
+          "currencyLabel": "宝石实例",
+          "amount": 1
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 2000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 27
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 1
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.11
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 5000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 60
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 4
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 3
+        }
+      ]
+    },
+    "grave_3": {
+      "recommendedPower": 2400,
+      "enemies": [
+        {
+          "heroId": "hero_gen_9",
+          "level": 27,
+          "slot": 1,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_21",
+          "level": 27,
+          "slot": 4,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_3",
+          "level": 27,
+          "slot": 7,
+          "star": 1
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 12000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 120
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 11
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 6
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:artifact",
+          "currencyLabel": "法宝实例",
+          "amount": 1
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 2400
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 33
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 2
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.13
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 6000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 70
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 5
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 3
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "amount": 1
+        }
+      ]
+    },
+    "grave_4": {
+      "recommendedPower": 2900,
+      "enemies": [
+        {
+          "heroId": "hero_gen_20",
+          "level": 30,
+          "slot": 1,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_6",
+          "level": 30,
+          "slot": 4,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_4",
+          "level": 30,
+          "slot": 7,
+          "star": 1
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 14000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 140
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 13
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 7
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "amount": 1
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 2800
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 39
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 2
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.14
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 7000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 80
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 6
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 4
+        }
+      ]
+    },
+    "grave_5": {
+      "recommendedPower": 3400,
+      "enemies": [
+        {
+          "heroId": "hero_gen_21",
+          "level": 33,
+          "slot": 1,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_3",
+          "level": 33,
+          "slot": 4,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_19",
+          "level": 33,
+          "slot": 7,
+          "star": 1
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 16000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 160
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 15
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 8
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:gem",
+          "currencyLabel": "宝石实例",
+          "amount": 1
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 3200
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 45
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 2
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.15
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 8000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 90
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 7
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 4
+        }
+      ]
+    },
+    "grave_6": {
+      "recommendedPower": 3900,
+      "enemies": [
+        {
+          "heroId": "hero_gen_6",
+          "level": 36,
+          "slot": 1,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_4",
+          "level": 36,
+          "slot": 4,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_16",
+          "level": 36,
+          "slot": 7,
+          "star": 1
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 18000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 180
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 17
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 9
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:artifact",
+          "currencyLabel": "法宝实例",
+          "amount": 1
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 3600
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 51
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 3
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.17
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 9000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 100
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 8
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 5
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "amount": 1
+        }
+      ]
+    },
+    "grave_7": {
+      "recommendedPower": 4400,
+      "enemies": [
+        {
+          "heroId": "hero_gen_3",
+          "level": 39,
+          "slot": 1,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_19",
+          "level": 39,
+          "slot": 4,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_17",
+          "level": 39,
+          "slot": 7,
+          "star": 1
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 20000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 200
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 19
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 10
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "amount": 1
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 4000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 57
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 3
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.18
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 10000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 110
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 9
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 5
+        }
+      ]
+    },
+    "grave_8": {
+      "recommendedPower": 4900,
+      "enemies": [
+        {
+          "heroId": "hero_gen_4",
+          "level": 42,
+          "slot": 1,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_16",
+          "level": 42,
+          "slot": 4,
+          "star": 1
+        },
+        {
+          "heroId": "hero_gen_18",
+          "level": 42,
+          "slot": 7,
+          "star": 1
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 22000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 220
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 21
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 11
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:gem",
+          "currencyLabel": "宝石实例",
+          "amount": 1
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 4400
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 63
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 3
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.2
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 11000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 120
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 10
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 6
+        }
+      ]
+    },
+    "grave_9": {
+      "recommendedPower": 5400,
+      "enemies": [
+        {
+          "heroId": "hero_gen_19",
+          "level": 45,
+          "slot": 0,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_17",
+          "level": 45,
+          "slot": 2,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_262",
+          "level": 45,
+          "slot": 6,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_9",
+          "level": 45,
+          "slot": 8,
+          "star": 2
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 24000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 240
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 23
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 12
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:artifact",
+          "currencyLabel": "法宝实例",
+          "amount": 1
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 4800
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 69
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 4
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.22
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 12000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 130
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 11
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 6
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "amount": 1
+        }
+      ]
+    },
+    "grave_10": {
+      "recommendedPower": 5900,
+      "enemies": [
+        {
+          "heroId": "hero_gen_16",
+          "level": 48,
+          "slot": 0,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_18",
+          "level": 48,
+          "slot": 2,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_286",
+          "level": 48,
+          "slot": 6,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_20",
+          "level": 48,
+          "slot": 8,
+          "star": 2
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 26000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 260
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 25
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 13
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "amount": 1
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 2
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 5200
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 75
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 4
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.23
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 13000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 140
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 12
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 7
+        }
+      ]
+    },
+    "grave_11": {
+      "recommendedPower": 6400,
+      "enemies": [
+        {
+          "heroId": "hero_gen_17",
+          "level": 51,
+          "slot": 0,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_262",
+          "level": 51,
+          "slot": 2,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_9",
+          "level": 51,
+          "slot": 6,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_21",
+          "level": 51,
+          "slot": 8,
+          "star": 2
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 28000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 280
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 27
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 14
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:gem",
+          "currencyLabel": "宝石实例",
+          "amount": 1
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 2
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 5600
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 81
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 4
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.24
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 14000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 150
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 13
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 7
+        }
+      ]
+    },
+    "grave_12": {
+      "recommendedPower": 6900,
+      "enemies": [
+        {
+          "heroId": "hero_gen_18",
+          "level": 54,
+          "slot": 0,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_286",
+          "level": 54,
+          "slot": 2,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_20",
+          "level": 54,
+          "slot": 6,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_6",
+          "level": 54,
+          "slot": 8,
+          "star": 2
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 30000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 300
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 29
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 15
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:artifact",
+          "currencyLabel": "法宝实例",
+          "amount": 1
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 2
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 6000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 87
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 5
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.26
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 15000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 160
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 14
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 8
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "amount": 1
+        }
+      ]
+    },
+    "grave_13": {
+      "recommendedPower": 7400,
+      "enemies": [
+        {
+          "heroId": "hero_gen_262",
+          "level": 57,
+          "slot": 0,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_9",
+          "level": 57,
+          "slot": 2,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_21",
+          "level": 57,
+          "slot": 6,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_3",
+          "level": 57,
+          "slot": 8,
+          "star": 2
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 32000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 320
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 31
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 16
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "amount": 1
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 2
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 6400
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 93
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 5
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.28
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 16000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 170
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 15
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 8
+        }
+      ]
+    },
+    "grave_14": {
+      "recommendedPower": 7900,
+      "enemies": [
+        {
+          "heroId": "hero_gen_286",
+          "level": 60,
+          "slot": 0,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_20",
+          "level": 60,
+          "slot": 2,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_6",
+          "level": 60,
+          "slot": 6,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_4",
+          "level": 60,
+          "slot": 8,
+          "star": 2
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 34000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 340
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 33
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 17
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:gem",
+          "currencyLabel": "宝石实例",
+          "amount": 1
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 2
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 6800
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 99
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 5
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.29
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 17000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 180
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 16
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 9
+        }
+      ]
+    },
+    "grave_15": {
+      "recommendedPower": 8400,
+      "enemies": [
+        {
+          "heroId": "hero_gen_9",
+          "level": 63,
+          "slot": 0,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_21",
+          "level": 63,
+          "slot": 2,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_3",
+          "level": 63,
+          "slot": 6,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_19",
+          "level": 63,
+          "slot": 8,
+          "star": 2
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 36000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 360
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 35
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 18
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:artifact",
+          "currencyLabel": "法宝实例",
+          "amount": 1
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 3
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 7200
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 105
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 6
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.3
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 18000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 190
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 17
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 9
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "amount": 1
+        }
+      ]
+    },
+    "grave_16": {
+      "recommendedPower": 8900,
+      "enemies": [
+        {
+          "heroId": "hero_gen_20",
+          "level": 66,
+          "slot": 0,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_6",
+          "level": 66,
+          "slot": 2,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_4",
+          "level": 66,
+          "slot": 6,
+          "star": 2
+        },
+        {
+          "heroId": "hero_gen_16",
+          "level": 66,
+          "slot": 8,
+          "star": 2
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 38000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 380
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 37
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 19
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "amount": 1
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 3
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 7600
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 111
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 6
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.32
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 19000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 200
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 18
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 10
+        }
+      ]
+    },
+    "grave_17": {
+      "recommendedPower": 9400,
+      "enemies": [
+        {
+          "heroId": "hero_gen_21",
+          "level": 69,
+          "slot": 0,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_3",
+          "level": 69,
+          "slot": 2,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_19",
+          "level": 69,
+          "slot": 4,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_17",
+          "level": 69,
+          "slot": 6,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_262",
+          "level": 69,
+          "slot": 8,
+          "star": 3
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 40000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 400
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 39
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 20
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:gem",
+          "currencyLabel": "宝石实例",
+          "amount": 1
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 3
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 8000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 117
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 6
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.34
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 20000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 210
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 19
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 10
+        }
+      ]
+    },
+    "grave_18": {
+      "recommendedPower": 9900,
+      "enemies": [
+        {
+          "heroId": "hero_gen_6",
+          "level": 72,
+          "slot": 0,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_4",
+          "level": 72,
+          "slot": 2,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_16",
+          "level": 72,
+          "slot": 4,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_18",
+          "level": 72,
+          "slot": 6,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_286",
+          "level": 72,
+          "slot": 8,
+          "star": 3
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 42000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 420
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 41
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 21
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:artifact",
+          "currencyLabel": "法宝实例",
+          "amount": 1
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 3
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 8400
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 123
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 7
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.35
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 21000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 220
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 20
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 11
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "amount": 1
+        }
+      ]
+    },
+    "grave_19": {
+      "recommendedPower": 10400,
+      "enemies": [
+        {
+          "heroId": "hero_gen_3",
+          "level": 75,
+          "slot": 0,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_19",
+          "level": 75,
+          "slot": 2,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_17",
+          "level": 75,
+          "slot": 4,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_262",
+          "level": 75,
+          "slot": 6,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_9",
+          "level": 75,
+          "slot": 8,
+          "star": 3
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 44000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 440
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 43
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 22
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "amount": 1
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 3
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 8800
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 129
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 7
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.36
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 22000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 230
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 21
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 11
+        }
+      ]
+    },
+    "grave_20": {
+      "recommendedPower": 10900,
+      "enemies": [
+        {
+          "heroId": "hero_gen_4",
+          "level": 78,
+          "slot": 0,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_16",
+          "level": 78,
+          "slot": 2,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_18",
+          "level": 78,
+          "slot": 4,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_286",
+          "level": 78,
+          "slot": 6,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_20",
+          "level": 78,
+          "slot": 8,
+          "star": 3
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 46000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 460
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 45
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 23
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:gem",
+          "currencyLabel": "宝石实例",
+          "amount": 1
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 4
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 9200
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 135
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 7
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.38
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 23000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 240
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 22
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 12
+        }
+      ]
+    },
+    "grave_21": {
+      "recommendedPower": 11400,
+      "enemies": [
+        {
+          "heroId": "hero_gen_19",
+          "level": 81,
+          "slot": 0,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_17",
+          "level": 81,
+          "slot": 2,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_262",
+          "level": 81,
+          "slot": 4,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_9",
+          "level": 81,
+          "slot": 6,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_21",
+          "level": 81,
+          "slot": 8,
+          "star": 3
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 48000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 480
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 47
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 24
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:artifact",
+          "currencyLabel": "法宝实例",
+          "amount": 1
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 4
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 9600
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 141
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 8
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.4
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 24000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 250
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 23
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 12
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "amount": 1
+        }
+      ]
+    },
+    "grave_22": {
+      "recommendedPower": 11900,
+      "enemies": [
+        {
+          "heroId": "hero_gen_16",
+          "level": 84,
+          "slot": 0,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_18",
+          "level": 84,
+          "slot": 2,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_286",
+          "level": 84,
+          "slot": 4,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_20",
+          "level": 84,
+          "slot": 6,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_6",
+          "level": 84,
+          "slot": 8,
+          "star": 3
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 50000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 500
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 49
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 25
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "amount": 1
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 4
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 10000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 147
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 8
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.41
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 25000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 260
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 24
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 13
+        }
+      ]
+    },
+    "grave_23": {
+      "recommendedPower": 12400,
+      "enemies": [
+        {
+          "heroId": "hero_gen_17",
+          "level": 87,
+          "slot": 0,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_262",
+          "level": 87,
+          "slot": 2,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_9",
+          "level": 87,
+          "slot": 4,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_21",
+          "level": 87,
+          "slot": 6,
+          "star": 3
+        },
+        {
+          "heroId": "hero_gen_3",
+          "level": 87,
+          "slot": 8,
+          "star": 3
+        }
+      ],
+      "firstClearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 52000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 520
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 51
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 26
+        },
+        {
+          "type": "CURRENCY",
+          "currencyId": "instance:gem",
+          "currencyLabel": "宝石实例",
+          "amount": 1
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "amount": 4
+        }
+      ],
+      "clearRewards": [
+        {
+          "type": "COPPER",
+          "amount": 10400
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 153
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 8
+        }
+      ],
+      "dropTable": [
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "minAmount": 1,
+          "maxAmount": 2,
+          "chance": 1
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "minAmount": 1,
+          "maxAmount": 3,
+          "chance": 0.7
+        },
+        {
+          "kind": "ITEM",
+          "itemId": "item_mat_xingchen",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.42
+        },
+        {
+          "kind": "CURRENCY",
+          "currencyId": "instance:equipment",
+          "currencyLabel": "装备实例",
+          "minAmount": 1,
+          "maxAmount": 1,
+          "chance": 0.05
+        }
+      ],
+      "chestRewards": [
+        {
+          "type": "COPPER",
+          "amount": 26000
+        },
+        {
+          "type": "SPIRIT",
+          "amount": 270
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_enhance_stone",
+          "amount": 25
+        },
+        {
+          "type": "ITEM",
+          "itemId": "item_mat_xuantie",
+          "amount": 13
+        }
+      ]
+    }
+  }
+}

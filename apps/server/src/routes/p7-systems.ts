@@ -4,7 +4,12 @@
  * - 养成深度全量配置：兵书 83 + 武将升阶 165/18 + 神将星盘 9/450（GET /api/v1/p7/progression）
  * - 军团（16 表核心）+ 国家战（官渡之战 47 城/13 战卡）（GET /api/v1/p7/guild-nation）
  * - 天梯 + 乱斗 + 团战 47 城 + 突袭 10 关 + 营救 12 关（GET /api/v1/p7/pvp-coop）
- * - 洞天福地（14 境）/ 皇陵探宝（23 冢）权威探索结算（POST /api/v1/p7/dongtian-grave/explore）
+ * - 洞天福地（14 境）/ 皇陵探宝（23 冢）权威玩法：
+ *   - 地宫挑战（真实确定性战斗 + 首通/掉落/宝箱/每日次数/进度）POST /p7/dongtian-grave/explore {kind:'grave'}
+ *   - 地宫开箱 POST /p7/dongtian-grave/chest/claim
+ *   - 洞天探索（每日限次）POST /p7/dongtian-grave/explore {kind:'dongtian'}
+ *   - 洞天派遣/领取/取消/研究 POST /p7/dongtian-grave/dongtian/{dispatch,claim,cancel,research}
+ *   - 全域状态 GET /p7/dongtian-grave/state
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -18,8 +23,17 @@ import { appError, parseInput } from '../lib/errors.js';
 import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import { settlePlayerState, utcDateString } from '../services/player-state.js';
 import { recordQuestEvent } from '../services/quests.js';
-
-const DAILY_EXPLORE_LIMIT = 10;
+import { ensureP7DongtianGraveTables } from '../db/p7-dongtian-grave.schema.js';
+import {
+  cancelDongtianDispatch,
+  challengeGrave,
+  claimDongtianDispatch,
+  claimGraveChest,
+  exploreDongtian,
+  getP7DongtianGraveState,
+  researchDongtianSchool,
+  startDongtianDispatch,
+} from '../services/p7-dongtian-grave.js';
 
 const GenderBodySchema = z.object({
   gender: z.enum(['MALE', 'FEMALE']),
@@ -28,6 +42,23 @@ const GenderBodySchema = z.object({
 const ExploreBodySchema = z.object({
   kind: z.enum(['dongtian', 'grave']),
   id: z.string().min(1).max(64),
+});
+
+const GraveChestClaimBodySchema = z.object({
+  graveId: z.string().min(1).max(64),
+});
+
+const DongtianDispatchBodySchema = z.object({
+  dongtianId: z.string().min(1).max(64),
+  heroIds: z.array(z.string().min(1).max(128)).min(1).max(3),
+});
+
+const DispatchActionBodySchema = z.object({
+  dispatchId: z.number().int().positive(),
+});
+
+const DongtianResearchBodySchema = z.object({
+  school: z.string().min(1).max(64),
 });
 
 const systemTablesInitialized = new WeakSet<DatabaseHandle>();
@@ -93,32 +124,14 @@ async function ensureSystemTables(db: DatabaseHandle): Promise<void> {
   systemTablesInitialized.add(db);
 }
 
-interface DongtianEntry {
-  id: string;
-  name: string;
-  unlockLevel?: number;
-  dimension?: number;
-}
-
-interface GraveEntry {
-  id: string;
-  name: string;
-  minLevel?: number;
-  maxLevel?: number;
-  unlockLevel?: number;
-}
-
-interface DongtianGraveCatalog {
-  dongtians: DongtianEntry[];
-  graves: GraveEntry[];
-}
-
 export const p7SystemsRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
   const authGuard = requireAuth(ctx);
   const wp8Guard = requireAuthAndUnlock(ctx, 'wp8-progression');
+  const adventureGuard = requireAuthAndUnlock(ctx, 'adventure');
   // 启动阶段完成辅助表建表，避免新账号首屏并发请求在慢事务期间裸 CREATE TABLE 触发 SQLITE_BUSY。
   await ensureSystemTables(ctx.db);
+  await ensureP7DongtianGraveTables(ctx.db);
 
   // 主角性别读取
   app.get('/p7/hero-main/gender', { preHandler: authGuard }, async (request) => {
@@ -168,89 +181,95 @@ export const p7SystemsRoutes: FastifyPluginAsync = async (app) => {
     return loadSeedJson(ctx.tables.dir, 'p7-pvp-coop.json');
   });
 
-  // 洞天福地 / 皇陵探宝权威探索结算（每日限 10 次 + 防越级奖励缩放）
-  app.post('/p7/dongtian-grave/explore', { preHandler: requireAuthAndUnlock(ctx, 'adventure') }, async (request) => {
+  // 洞天福地 / 皇陵探宝全域状态（进度、次数、可挑战冢、派遣、可领取、研究项、玩家快照）
+  // 状态查询只要求登录：低等级新号也能看到锁定态与门槛（Lv.1 首屏），写操作仍走 adventure 门禁。
+  app.get('/p7/dongtian-grave/state', { preHandler: authGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return getP7DongtianGraveState(tx, repos, ctx.tables, auth.playerId, now);
+    });
+  });
+
+  // 洞天探索（每日限次采集） / 皇陵地宫挑战（真实确定性战斗 + 首通 + 掉落 + 宝箱解锁）
+  app.post('/p7/dongtian-grave/explore', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
     const auth = getAuth(request);
     const body = parseInput(ExploreBodySchema, request.body ?? {});
-    const catalog = await loadSeedJson<DongtianGraveCatalog>(ctx.tables.dir, 'p7-dongtian-grave.json');
-    const target =
-      body.kind === 'dongtian'
-        ? catalog.dongtians.find((d) => d.id === body.id)
-        : catalog.graves.find((g) => g.id === body.id);
-    if (!target) {
-      throw appError('NOT_FOUND', `未找到目标秘境：${body.id}`);
-    }
-
     const now = ctx.now();
-    const dateKey = utcDateString(now);
-    // 原子扣减当日探索次数，杜绝并发刷资源；裸写与普通事务共用 DB 写队列。
-    const dailyUsed = await ctx.db.serializeWrite(async () => {
-      await ctx.db.client.execute({
-        sql: `
-          INSERT INTO p7_explore_daily (player_id, date_key, used_count, updated_at)
-          VALUES (?, ?, 0, ?)
-          ON CONFLICT (player_id, date_key) DO NOTHING
-        `,
-        args: [auth.playerId, dateKey, now],
+    if (body.kind === 'dongtian') {
+      return ctx.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        return exploreDongtian(tx, repos, ctx.tables, auth.playerId, body.id, now);
       });
-      const incRes = await ctx.db.client.execute({
-        sql: `
-          UPDATE p7_explore_daily
-          SET used_count = used_count + 1, updated_at = ?
-          WHERE player_id = ? AND date_key = ? AND used_count < ?
-        `,
-        args: [now, auth.playerId, dateKey, DAILY_EXPLORE_LIMIT],
-      });
-      if ((incRes.rowsAffected ?? 0) === 0) return null;
-      const usedRes = await ctx.db.client.execute({
-        sql: 'SELECT used_count FROM p7_explore_daily WHERE player_id = ? AND date_key = ?',
-        args: [auth.playerId, dateKey],
-      });
-      return Number(usedRes.rows[0]?.used_count ?? 1);
-    });
-    if (dailyUsed === null) {
-      throw appError('CONFLICT', `今日洞天/皇陵探索次数已用完（每日限 ${DAILY_EXPLORE_LIMIT} 次）`);
     }
-
-    const rawTier =
-      body.kind === 'dongtian'
-        ? Math.max(1, Number((target as DongtianEntry).unlockLevel ?? 10))
-        : Math.max(1, Number((target as GraveEntry).minLevel ?? (target as GraveEntry).unlockLevel ?? 20));
-
-    let rewardCopper = 0;
-    let rewardSpirit = 0;
-    const playerState = await ctx.db.withTransaction(async (tx) => {
+    const seed = ctx.nextSeed();
+    return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      const row = await repos.players.findByIdForUpdate(auth.playerId);
-      if (!row) throw appError('NOT_FOUND', '玩家不存在');
-      // 防越级白嫖高阶秘境满额奖励：按玩家等级动态限制有效阶梯
-      const effectiveTier = Math.min(rawTier, Math.max(15, row.level + 15));
-      rewardCopper = body.kind === 'dongtian' ? effectiveTier * 180 + 1200 : effectiveTier * 240 + 1500;
-      rewardSpirit = body.kind === 'dongtian' ? Math.round(effectiveTier * 1.6) + 15 : Math.round(effectiveTier * 2.1) + 20;
-      await repos.players.update(auth.playerId, {
-        copper: row.copper + rewardCopper,
-        spirit: row.spirit + rewardSpirit,
-        updatedAt: now,
-      });
-      await recordQuestEvent(repos, ctx.tables, auth.playerId, {
-        activityId: 17,
-        uiButtonId: 50,
-        conditionType: 36,
-        now,
-      });
-      return settlePlayerState(repos, ctx.tables, auth.playerId, now);
+      return challengeGrave(tx, repos, ctx.tables, auth.playerId, body.id, now, seed);
     });
+  });
 
-    return {
-      kind: body.kind,
-      id: target.id,
-      name: target.name,
-      rewardCopper,
-      rewardSpirit,
-      dailyUsed,
-      dailyLimit: DAILY_EXPLORE_LIMIT,
-      playerState,
-    };
+  // 地宫开箱（领取通关解锁的宝箱）
+  app.post('/p7/dongtian-grave/chest/claim', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const body = parseInput(GraveChestClaimBodySchema, request.body ?? {});
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return claimGraveChest(tx, repos, ctx.tables, auth.playerId, body.graveId, now);
+    });
+  });
+
+  // 洞天派遣：派武将驻守指定洞天，按配置时长产出
+  app.post('/p7/dongtian-grave/dongtian/dispatch', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const body = parseInput(DongtianDispatchBodySchema, request.body ?? {});
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return startDongtianDispatch(tx, repos, ctx.tables, auth.playerId, body.dongtianId, body.heroIds, now);
+    });
+  });
+
+  // 洞天派遣领取（到期后领取产出）
+  app.post('/p7/dongtian-grave/dongtian/claim', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const body = parseInput(DispatchActionBodySchema, request.body ?? {});
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return claimDongtianDispatch(tx, repos, ctx.tables, auth.playerId, body.dispatchId, now);
+    });
+  });
+
+  // 洞天派遣取消（放弃本次驻守，不返还奖励）
+  app.post('/p7/dongtian-grave/dongtian/cancel', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const body = parseInput(DispatchActionBodySchema, request.body ?? {});
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return cancelDongtianDispatch(tx, repos, ctx.tables, auth.playerId, body.dispatchId, now);
+    });
+  });
+
+  // 洞天研究：消耗铜钱/灵晶研究流派等级，提升派遣产出或缩短时长
+  app.post('/p7/dongtian-grave/dongtian/research', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const body = parseInput(DongtianResearchBodySchema, request.body ?? {});
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return researchDongtianSchool(tx, repos, ctx.tables, auth.playerId, body.school, now);
+    });
   });
 
   // 全量物品与装备图鉴（692 项：seed 核心 + 有效原版装备 + 原版材料 + 原版道具/符石/玉符）

@@ -155,6 +155,13 @@
       "when": 1798213200000,
       "tag": "0021_wave_r2_formation_set_loadout",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798350000000,
+      "tag": "0022_wave_r3_progression_tables",
+      "breakpoints": true
     }
   ]
 }

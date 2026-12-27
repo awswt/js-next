@@ -49,6 +49,44 @@ export interface Wp10GrantedInstance {
  */
 export const WP10_INSTANCE_GRANT_MAX_PER_CALL = 50_000;
 
+/** 按原版法宝模板发放指定等级的法宝实例（调用方事务内执行）。 */
+export async function grantWp10ArtifactInstance(
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  templateId: number,
+  level: number,
+  now: number,
+): Promise<{ id: string; templateId: number; name: string }> {
+  const wp10 = await loadWp10Tables(tables.dir);
+  const template = wp10.artifact_templates.find((row) => row.idartifact_template === templateId);
+  if (!template) {
+    throw appError('INTERNAL_ERROR', `原版法宝模板 ${templateId} 不存在，无法发放奖励`);
+  }
+  const info = wp10.artifact_forge_infos.find(
+    (row) => row.idartifact_template === templateId && (row.forge_level ?? 0) === 0,
+  );
+  const maxLevel = Math.max(1, info?.maxlevel ?? 1);
+  const row: Wp10ArtifactRow = {
+    id: randomUUID(),
+    playerId,
+    templateId,
+    name: info?.name ?? getArtifactTemplateName(wp10, templateId),
+    quality: info?.color ?? 2,
+    level: Math.min(maxLevel, Math.max(1, Math.floor(level))),
+    exp: 0,
+    forgeLevel: 0,
+    equippedHeroId: null,
+    inheritCount: 0,
+    zhihengCount: 0,
+    lastZhihengAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await repos.wp10.artifacts.insert(row);
+  return { id: row.id, templateId, name: row.name };
+}
+
 /** FNV-1a → [0, 1)，与 wp10 服务端选特技的确定性口径一致。 */
 function hashUnit(seed: string): number {
   let hash = 0x811c9dc5;

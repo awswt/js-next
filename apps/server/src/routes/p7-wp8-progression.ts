@@ -101,8 +101,9 @@ export const p7Wp8ProgressionRoutes: FastifyPluginAsync = async (app) => {
 
   app.post('/p7/general-book/acquire', { preHandler: authGuard }, async (request) => {
     const body = parseInput(Wp8GeneralBookAcquireRequestSchema, request.body ?? {});
+    const seeds = Array.from({ length: 2 }, () => ctx.nextSeed());
     return mutate(request, 'general-book/acquire', (repos, _tx, playerId, now) =>
-      acquireGeneralBook(repos, ctx.tables, playerId, body.bookId, now),
+      acquireGeneralBook(repos, ctx.tables, playerId, body.bookId, now, seeds),
     );
   });
 
@@ -196,8 +197,9 @@ export const p7Wp8ProgressionRoutes: FastifyPluginAsync = async (app) => {
 
   app.post('/p7/divine-general/finish-quest', { preHandler: authGuard }, async (request) => {
     const body = parseInput(Wp8DivineFinishQuestRequestSchema, request.body ?? {});
+    const seeds = Array.from({ length: 2 }, () => ctx.nextSeed());
     return mutate(request, 'divine-general/finish-quest', (repos, _tx, playerId, now) =>
-      finishDivineGeneralQuest(repos, ctx.tables, playerId, body.questId, now),
+      finishDivineGeneralQuest(repos, ctx.tables, playerId, body.questId, now, seeds),
     );
   });
 

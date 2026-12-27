@@ -77,6 +77,10 @@ export async function applyRewards(
   let heroExpDelta = 0;
   let practiceDelta = 0;
   let divineSoulDelta = 0;
+  let wp8OrangeSoulDelta = 0;
+  let wp8SkillPointDelta = 0;
+  // R3-C Ch.26：兵书残卷（book_scroll）经统一奖励通道写入 WP8 兵书抄录钱包。
+  let bookScrollDelta = 0;
   const currencyDeltas = new Map<string, number>();
   // Ch.03：原版宝藏 3/36/42/43/54/60/84 → 真实 wp10 实例（装备/法宝/宝石/护符/符石），不再当钱包货币吞掉。
   const instanceGrants: Wp10InstanceGrant[] = [];
@@ -141,6 +145,15 @@ export async function applyRewards(
           practiceDelta += reward.amount;
         } else if (currencyId === 'divine_soul') {
           divineSoulDelta += reward.amount;
+        } else if (currencyId === 'wp8_orange_soul') {
+          // Ch.21：神将试炼奖励走统一发奖通道，写入 WP8 神将钱包（橙魂）。
+          wp8OrangeSoulDelta += reward.amount;
+        } else if (currencyId === 'wp8_skill_point') {
+          // Ch.21：神将试炼奖励走统一发奖通道，写入 WP8 神将钱包（技能点）。
+          wp8SkillPointDelta += reward.amount;
+        } else if (currencyId === 'book_scroll') {
+          // R3-C Ch.26：兵书残卷产出统一经 applyRewards 落入 player_book_copy.scrolls。
+          bookScrollDelta += reward.amount;
         } else {
           currencyDeltas.set(currencyId, (currencyDeltas.get(currencyId) ?? 0) + reward.amount);
         }
@@ -203,6 +216,23 @@ export async function applyRewards(
   }
   if (instanceGrants.length > 0) {
     await grantWp10InstanceRewards(repos, tables, playerId, instanceGrants, now);
+  }
+  if (wp8OrangeSoulDelta > 0 || wp8SkillPointDelta > 0) {
+    const current = await repos.wp8.divineGeneral.findByPlayerId(playerId);
+    await repos.wp8.divineGeneral.upsert({
+      playerId,
+      level: current?.level ?? 1,
+      exp: current?.exp ?? 0,
+      skillPoints: (current?.skillPoints ?? 0) + wp8SkillPointDelta,
+      soul: (current?.soul ?? 0) + wp8OrangeSoulDelta,
+      ownedNodesJson: current?.ownedNodesJson ?? '[]',
+      completedQuestsJson: current?.completedQuestsJson ?? '{}',
+      lastResetDate: current?.lastResetDate ?? '',
+      updatedAt: now,
+    });
+  }
+  if (bookScrollDelta > 0) {
+    await repos.wp8.bookCopy.addScrolls(playerId, bookScrollDelta, now);
   }
   return rewards.map((reward) => ({ ...reward }));
 }

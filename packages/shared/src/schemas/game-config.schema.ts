@@ -278,9 +278,6 @@ export function findAmuletRow(config: GameConfig, amuletId: string): AmuletRow |
   return config.amulets.list.find((row) => row.id === amuletId);
 }
 
-export function findFairyRow(config: GameConfig, fairyId: string): FairyRow | undefined {
-  return config.fairies.find((row) => row.id === fairyId);
-}
 
 export function findRecruitPool(config: GameConfig, poolId: string): RecruitPool | undefined {
   return config.recruit.pools.find((pool) => pool.id === poolId);

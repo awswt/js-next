@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Flame, Gift, Lock, RefreshCw, Sparkles, X } from 'lucide-react';
 import { PVE_TOWERS_TAB_UNLOCKS, type BattleReport } from '@js/shared';
 import type {
@@ -28,6 +28,7 @@ import {
   SecondaryActionButton,
 } from './pve-towers-parts';
 import { Wp11PvePanel } from './Wp11PvePanel';
+import { SealDevilGroupPanel, type SealDevilGroupBattlePayload } from './seal-devil-group-panel';
 
 export type PveTowersTab = 'tower' | 'sealDevil' | 'trials' | 'dungeons';
 
@@ -88,6 +89,9 @@ export function PveTowersPanel({
 
   // 封魔波次难度（1=普通 / 2=精英 / 3=英雄）
   const [selectedWave, setSelectedWave] = useState<1 | 2 | 3>(1);
+
+  // 封魔玩法模式：组队开房（R3-B 多人协作副本） / 单人速战（等价原单人玩法）
+  const [sealMode, setSealMode] = useState<'team' | 'solo'>('team');
 
   // 试炼筛选状态
   const [trialFilter, setTrialFilter] = useState<'ALL' | 'ELITE' | 'HERO'>('ALL');
@@ -295,6 +299,28 @@ export function PveTowersPanel({
         message: res.rewards.map(formatReward).join(' · '),
       });
     });
+  };
+
+  /** 组队讨伐/领奖后静默刷新封魔状态（每日次数、累计伤害），不触发整屏加载态。 */
+  const refreshSealStateSilently = () => {
+    void p7PveTowersApi
+      .getState()
+      .then((data) => setState(data))
+      .catch(() => {
+        // 静默刷新失败不打断当前操作
+      });
+  };
+
+  /** 组队房间讨伐完成：把权威 BattleReport 接入 3D 战场演出。 */
+  const handleSealGroupBattle = (payload: SealDevilGroupBattlePayload) => {
+    launchBattle(
+      payload.battleReport,
+      `封魔组队 · ${payload.bossName}`,
+      payload.bossTitle,
+      payload.waveName,
+      payload.difficulty,
+      payload.rewards,
+    );
   };
 
   const handleTrialTargetChallenge = (trial: TrialStageView) => {
@@ -626,14 +652,45 @@ export function PveTowersPanel({
           {tab === 'sealDevil' && sealState ? (
             <div className="flex min-h-0 w-full flex-col gap-2 overflow-hidden px-3 py-2">
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5 text-[12px] text-[#d5dceb]">
+                <div className="flex min-w-0 flex-wrap items-center gap-2.5 text-[12px] text-[#d5dceb]">
+                  <div
+                    role="group"
+                    aria-label="封魔玩法模式"
+                    className="inline-flex items-center rounded-full bg-ink-950/55 p-0.5 ring-1 ring-[#ecd9ad]/24"
+                  >
+                    {(
+                      [
+                        { mode: 'team' as const, label: '组队开房', testId: 'p7-seal-mode-team' },
+                        { mode: 'solo' as const, label: '单人速战', testId: 'p7-seal-mode-solo' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = sealMode === opt.mode;
+                      return (
+                        <button
+                          key={opt.mode}
+                          type="button"
+                          aria-pressed={active}
+                          data-testid={opt.testId}
+                          onClick={() => setSealMode(opt.mode)}
+                          className={`min-h-[44px] rounded-full px-3 text-[12px] font-semibold ${D9_TRANSITION} ${FOCUS_RING} ${
+                            active
+                              ? 'bg-[#e8c982]/24 text-[#fcf0cf]'
+                              : 'text-[#d5dceb]/75 hover:text-[#f8f5ec]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                   <span className="font-semibold text-[#e8c982]">封魔悬赏</span>
                   <span className="tabular">伤害 {formatNumber(sealState.dailyDamageTotal)}</span>
                   <span className="tabular">余 {sealDailyRemain}/{sealState.challengesLimit}</span>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {/* 1/2/3 难度波次分段切换器（恢复精英与英雄难度） */}
+                  {/* 1/2/3 难度波次分段切换器（恢复精英与英雄难度，仅单人模式） */}
+                  {sealMode === 'solo' ? (
                   <div
                     role="group"
                     aria-label="封魔波次难度"
@@ -665,6 +722,7 @@ export function PveTowersPanel({
                       );
                     })}
                   </div>
+                  ) : null}
 
                   <SecondaryActionButton
                     onClick={handleSealInspire}
@@ -682,6 +740,15 @@ export function PveTowersPanel({
                 </div>
               </div>
 
+              {sealMode === 'team' ? (
+                <SealDevilGroupPanel
+                  bosses={sealState.bosses}
+                  onPlayerState={applySnapshot}
+                  onBattle={handleSealGroupBattle}
+                  onStateRefresh={refreshSealStateSilently}
+                />
+              ) : (
+              <>
               <div className="grid min-h-0 flex-1 grid-cols-3 gap-3">
                 {sealState.bosses.slice(0, 3).map((boss) => {
                   const wave =
@@ -771,6 +838,8 @@ export function PveTowersPanel({
                   );
                 })}
               </div>
+              </>
+              )}
             </div>
           ) : null}
 

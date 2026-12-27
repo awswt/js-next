@@ -20,6 +20,7 @@ import type { BackupTableCount } from '@js/shared';
 import type { DbExecutor } from './client.js';
 import { getP7Tables } from './p7-artifact-gem.schema.js';
 import { getP7PveTowersTables } from './p7-pve-towers.schema.js';
+import { getP7DongtianGraveTables } from './p7-dongtian-grave.schema.js';
 import { getOnboardingTables } from './p96-onboarding.schema.js';
 import { lockPlayerRowForUpdate } from './repositories.js';
 import * as schema from './schema.js';
@@ -78,6 +79,8 @@ const BACKUP_TABLE_EXCLUSIONS: Readonly<Record<string, string>> = {
   p9_wp13_guild_donations: '公会捐赠记录：计入公会共享经验/贡献，跨玩家共享',
   p9_wp14b_friend_links: '好友关系：双向关系，回滚会单方面恢复已解除的好友关系',
   p9_wp15_report_links: '战报分享链接：引用全局回放表并含对外分享令牌',
+  p7_sealdevil_members: '封魔组队成员：跨玩家共享队伍状态，单玩家回滚会篡改或破坏他人的队伍',
+  p7_sealdevil_messages: '封魔组队邀请：跨玩家消息，由 sender 与队伍状态共同拥有',
 };
 
 const PLAYER_TABLE_NAME = 'players';
@@ -201,6 +204,7 @@ function listBackupTables(): BackupTableSpec[] {
   for (const [key, value] of Object.entries(getWp10Tables())) consider(key, value);
   for (const [key, value] of Object.entries(getP7Tables())) consider(key, value);
   for (const [key, value] of Object.entries(getP7PveTowersTables())) consider(key, value);
+  for (const [key, value] of Object.entries(getP7DongtianGraveTables())) consider(key, value);
   for (const [key, value] of Object.entries(getOnboardingTables())) consider(key, value);
 
   const root = ordered.find((spec) => spec.key === 'players');

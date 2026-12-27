@@ -186,27 +186,8 @@ export async function createNewPlayer(
   // 4) 默认养成数据
   await repos.techSpirit.upsert(playerId, '{}', '{}', now);
 
-  // 4.5) Phase 5 初始养成物品：聚贤馆外的第一套装备与护符（配置驱动）
-  for (const itemId of tables.gameConfig.equipment.starterItems) {
-    await repos.p5.equipment.insert({
-      id: randomUUID(),
-      playerId,
-      itemId,
-      enhanceLevel: 0,
-      extraStatsJson: '[]',
-      equippedHeroId: null,
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
-  await repos.p5.amulets.insert({
-    id: randomUUID(),
-    playerId,
-    amuletId: tables.gameConfig.amulets.starterAmuletId,
-    equippedHeroId: null,
-    createdAt: now,
-  });
-
+  // 4.5) 旧 Phase 5 初始养成物品（旧 4 槽装备/护符/仙子）已随 Wave R3 全部下线：新号不再发放，
+  // 装备统一由 WP10 炼器阁（player_wp10_equipment）按配置与引导产出。
   // 5) 三个岛屿事件（BEAST / TREASURE / ORE 各一个）
   const eventRows = buildCityEventWave(playerId, 0, now, tables);
   await repos.events.createMany(eventRows);

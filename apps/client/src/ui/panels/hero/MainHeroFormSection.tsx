@@ -37,7 +37,11 @@ const DAMAGE_LABELS: Record<string, string> = {
 };
 
 function formatUnlockLabel(unlock: MainHeroFormView['unlock']): string {
-  if (unlock.kind === 'star-tech') return `星灵科技 Lv.${unlock.level}（待接入）`;
+  if (unlock.kind === 'star-tech') {
+    return unlock.requirePractice > 0
+      ? `星灵科技 Lv.${unlock.level} · 修为 ${unlock.requirePractice}`
+      : `星灵科技 Lv.${unlock.level}`;
+  }
   return '创角 / GM 发放';
 }
 
@@ -482,8 +486,8 @@ export function MainHeroFormSection() {
           {!currentSkillReady ? (
             <div data-testid="main-hero-current-skill-pending" className="text-[12px] text-amber-200/90">
               {data.currentFormId === '1001' && currentActiveSkill?.id === '2189'
-                ? '2189 原版规则待接入；为保持旧主线平衡，默认形态暂保留旧版兼容绝技，不代表 2189 已还原。'
-                : '当前战技仅保留原版归属数据，战斗规则待接入，不会注入战斗。'}
+                ? '当前绝技暂未开放完整结算；默认形态继续沿用旧版兼容绝技。'
+                : '当前战技暂未开放战斗结算，不会注入战斗。'}
             </div>
           ) : null}
         </div>
@@ -502,7 +506,7 @@ export function MainHeroFormSection() {
       <div>
             <div className="mb-1.5 flex items-center justify-between text-[12px] text-mist-300">
           <span>英雄形态</span>
-          <span>星灵科技 Lv.70 / 84 / 98（P1 接入前仅展示门槛）</span>
+          <span>星灵科技 Lv.70 / 84 / 98 解锁</span>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           {heroForms.map((form) => {
@@ -537,11 +541,11 @@ export function MainHeroFormSection() {
                     : active
                       ? currentSkillReady
                         ? '当前使用'
-                        : '当前战技待接入'
+                        : '当前战技暂未开放'
                       : !normalReady
-                        ? '普攻规则待接入'
+                        ? '普攻暂未开放'
                         : noReadySkill
-                        ? '暂无已接入战技'
+                        ? '暂无可用战技'
                         : form.normalSkillName}
                 </span>
               </button>
@@ -588,11 +592,11 @@ export function MainHeroFormSection() {
                     : active
                       ? currentSkillReady
                         ? '当前使用'
-                        : '当前战技待接入'
+                        : '当前战技暂未开放'
                       : !normalReady
-                        ? '普攻规则待接入'
+                        ? '普攻暂未开放'
                         : noReadySkill
-                        ? '暂无已接入战技'
+                        ? '暂无可用战技'
                         : form.normalSkillName}
                 </span>
               </button>
@@ -636,7 +640,7 @@ export function MainHeroFormSection() {
                   </span>
                   <span className="shrink-0 text-[12px] text-gold-200/90">
                     {locked && skill.limitedArmyDomain > 0
-                      ? '星灵科技待接入'
+                      ? '星灵科技未达成'
                       : `${RANGE_LABELS[skill.range] ?? skill.range} · ${DAMAGE_LABELS[skill.damageType] ?? skill.damageType}`}
                   </span>
                 </span>

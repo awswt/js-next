@@ -8,19 +8,31 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import {
   Wp10AmuletEquipRequestSchema,
   Wp10AmuletExchangeRequestSchema,
+  Wp10AmuletSwapRequestSchema,
   Wp10ArtifactEquipRequestSchema,
   Wp10ArtifactExchangeRequestSchema,
+  Wp10ArtifactForgeRequestSchema,
   Wp10ArtifactInheritRequestSchema,
+  Wp10ArtifactMaterialExchangeRequestSchema,
   Wp10BatchForgeEquipmentRequestSchema,
+  Wp10BuySilverPickRequestSchema,
+  Wp10EnchantDigGoldManyRequestSchema,
+  Wp10EnchantDigGoldRequestSchema,
+  Wp10EnchantDigSliverRequestSchema,
+  Wp10EnchantDragonProtectRequestSchema,
+  Wp10EnchantEquipmentRequestSchema,
   Wp10EquipEquipmentRequestSchema,
   Wp10ForgeEquipmentRequestSchema,
   Wp10ForgeExchangeRequestSchema,
   Wp10GemPlaceRequestSchema,
   Wp10GemSuitActivateRequestSchema,
+  Wp10GemSynthesizeRequestSchema,
   Wp10GemTrainRequestSchema,
   Wp10RuneEquipRequestSchema,
+  Wp10RuneExchangeRequestSchema,
   Wp10RuneFuseRequestSchema,
   Wp10RuneRapidUpRequestSchema,
+  Wp10RuneSlotOpenRequestSchema,
   Wp10TechBranchQuerySchema,
   Wp10TechNodeUpRequestSchema,
   type Wp10EquipmentSetsResponse,
@@ -43,14 +55,23 @@ import {
   clearTechQueueCd,
   disassembleAmulet,
   disassembleGem,
+  buySilverPick,
+  digEnchantGold,
+  digEnchantGoldMany,
+  digEnchantSliver,
   downgradeArtifact,
+  enchantDragonProtect,
+  enchantEquipment,
   equipAmulet,
   equipArtifact,
   equipRune,
   equipWp10Equipment,
   exchangeAmulet,
   exchangeArtifact,
+  exchangeArtifactMaterial,
   exchangeForgeEquipment,
+  exchangeRune,
+  forgeArtifact,
   forgeAmulet,
   forgeEquipment,
   fuseRunes,
@@ -61,9 +82,12 @@ import {
   loadWp10Catalog,
   loadWp10Tables,
   openAmuletSlot,
+  openRuneSlot,
   placeGem,
   rapidUpRune,
   researchTechNode,
+  swapAmulet,
+  synthesizeGem,
   trainGem,
   unequipRune,
   unloadGem,
@@ -135,6 +159,10 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     }) => Promise<Wp10ActionOutcome>,
   ): Promise<Wp10MutationResponse> =>
     runAuth(request, async (params) => {
+      // Every WP10 mutation shares the per-player serialization lock before any
+      // equipment/amulet/artifact/material read, so concurrent requests cannot
+      // double-spend currency or mutate the same row from stale snapshots.
+      await params.repos.players.findByIdForUpdate(params.playerId);
       const outcome = await fn(params);
       return buildWp10MutationResponse(params.repos, params.tables, params.playerId, outcome, params.now);
     });
@@ -191,6 +219,56 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     );
   });
 
+  // R3-B · 08 装备附魔（对照原版 CSEquipmentEnchant_0x450 / EquipmentReinforceUI.cs L2177-2294）：
+  // 仅武器/盔甲可附魔；铜钱取 enchant_prices[enhanceLevel+1].weapon|armor，强化石取 .enchant；
+  // enchant_level < 玩家等级；up=1 档同时把装备主模板升到 equipment_mains.next_id。
+  app.post('/equipment/:id/enchant', { preHandler: auth }, async (request) => {
+    const id = parseIdParam(request);
+    parseInput(Wp10EnchantEquipmentRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) => enchantEquipment(repos, tables, playerId, id, now));
+  });
+
+  /* --------------------- 08 采石（对照原版 EnchantUI.cs） ------------------- */
+
+  // 银镐采集（CSEnchantDigSliver_0x339）：消耗 1 次 sliver_pick，仅在 enchant_times 时段窗口内；每日 05:00 重置
+  app.post('/enchant/dig-sliver', { preHandler: auth }, async (request) => {
+    parseInput(Wp10EnchantDigSliverRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now, nextRandom }) =>
+      digEnchantSliver(repos, tables, playerId, now, nextRandom),
+    );
+  });
+
+  // 金镐单抽（CSEnchantDigGoldNew_0x33C）：消耗 1 次 gold_pick_times（受 VIP goldenchantharvest_times 上限约束），
+  // 元宝花费 = Σ enchant_harvest_golds[goldPickTimes+1]，命中龙脉且已有翻倍层数时进入保护待确认状态（CSEnchantDragonProtect_0x33B）
+  app.post('/enchant/dig-gold', { preHandler: auth }, async (request) => {
+    parseInput(Wp10EnchantDigGoldRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now, nextRandom }) =>
+      digEnchantGold(repos, tables, playerId, now, nextRandom),
+    );
+  });
+
+  // 金镐连抽（CSEnchantDigGoldMany_0x33A）：times ∈ [1,150]，一次性扣除 Σ enchant_harvest_golds 元宝，按顺序逐次结算
+  app.post('/enchant/dig-gold-many', { preHandler: auth }, async (request) => {
+    const body = parseInput(Wp10EnchantDigGoldManyRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now, nextRandom }) =>
+      digEnchantGoldMany(repos, tables, playerId, body, now, nextRandom),
+    );
+  });
+
+  // 龙脉保护确认（CSEnchantDragonProtect_0x33B）：protect=true 保留翻倍层数并领取 id=2 行数量强化石；false 放弃翻倍领取 id=4 行数量
+  app.post('/enchant/dragon-protect', { preHandler: auth }, async (request) => {
+    const body = parseInput(Wp10EnchantDragonProtectRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) =>
+      enchantDragonProtect(repos, tables, playerId, body, now),
+    );
+  });
+
+  // 购买银镐（cs_buysilver → SCBuySilver_0x177）：元宝花费取 enchant_silver_purchase.gold_cost，每日购买次数受 VIP buy_silver 上限约束
+  app.post('/enchant/buy-silver-pick', { preHandler: auth }, async (request) => {
+    parseInput(Wp10BuySilverPickRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) => buySilverPick(repos, tables, playerId, now));
+  });
+
   /* ---------------------------------- 护符 --------------------------------- */
 
   app.post('/amulets/exchange', { preHandler: auth }, async (request) => {
@@ -208,6 +286,13 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   app.post('/amulets/:id/forge', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
     return mutate(request, ({ repos, tables, playerId, now }) => forgeAmulet(repos, tables, playerId, id, now));
+  });
+
+  // 原版护符互换（CSAmuletSwap）：把护符改配到目标武将（heroId）；若目标武将已佩戴其他护符则两者互换（对方护符移到本护符原佩戴武将），不消耗材料
+  app.post('/amulets/:id/swap', { preHandler: auth }, async (request) => {
+    const id = parseIdParam(request);
+    const body = parseInput(Wp10AmuletSwapRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, playerId, now }) => swapAmulet(repos, playerId, id, body, now));
   });
 
   app.post('/amulets/:id/disassemble', { preHandler: auth }, async (request) => {
@@ -261,6 +346,21 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     return mutate(request, ({ repos, playerId, now }) => equipArtifact(repos, playerId, id, body, now));
   });
 
+  // R3-B · 12 法宝材料兑换（铜钱 → 法宝精魄）
+  app.post('/artifacts/material/exchange', { preHandler: auth }, async (request) => {
+    const body = parseInput(Wp10ArtifactMaterialExchangeRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) =>
+      exchangeArtifactMaterial(repos, tables, playerId, body, now),
+    );
+  });
+
+  // R3-B · 12 法宝锻造：消耗法宝精魄 + 铜钱提升 forgeLevel（放大法宝词条加成）
+  app.post('/artifacts/:id/forge', { preHandler: auth }, async (request) => {
+    const id = parseIdParam(request);
+    parseInput(Wp10ArtifactForgeRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) => forgeArtifact(repos, tables, playerId, id, now));
+  });
+
   /* --------------------------------- 宝石 ---------------------------------- */
 
   app.post('/gems/:id/train', { preHandler: auth }, async (request) => {
@@ -290,6 +390,14 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     return mutate(request, ({ repos, tables, playerId, now }) => activateGemSuit(repos, tables, playerId, body, now));
   });
 
+  // R3-B · 09 宝石合成：消耗宝石精华 + 铜钱，按品质随机产出一枚 Lv.1 宝石
+  app.post('/gems/synthesize', { preHandler: auth }, async (request) => {
+    const body = parseInput(Wp10GemSynthesizeRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now, nextRandom }) =>
+      synthesizeGem(repos, tables, playerId, body, now, nextRandom),
+    );
+  });
+
   /* --------------------------------- 符石 ---------------------------------- */
 
   app.post('/runes/:id/fuse', { preHandler: auth }, async (request) => {
@@ -301,7 +409,7 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   app.post('/runes/:id/equip', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
     const body = parseInput(Wp10RuneEquipRequestSchema, request.body ?? {});
-    return mutate(request, ({ repos, playerId, now }) => equipRune(repos, playerId, id, body, now));
+    return mutate(request, ({ repos, tables, playerId, now }) => equipRune(repos, tables, playerId, id, body, now));
   });
 
   app.post('/runes/:id/unequip', { preHandler: auth }, async (request) => {
@@ -313,6 +421,18 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     const id = parseIdParam(request);
     const body = parseInput(Wp10RuneRapidUpRequestSchema, request.body ?? {});
     return mutate(request, ({ repos, tables, playerId, now }) => rapidUpRune(repos, tables, playerId, id, body, now));
+  });
+
+  // R3-B · 10 符石兑换：消耗符石碎片 + 铜钱，产出指定类型的 1 阶符石
+  app.post('/runes/exchange', { preHandler: auth }, async (request) => {
+    const body = parseInput(Wp10RuneExchangeRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) => exchangeRune(repos, tables, playerId, body, now));
+  });
+
+  // R3-B · 10 符石开孔：按 rune_slot_rules 解锁基础槽位之外的扩展槽位
+  app.post('/runes/slots/open', { preHandler: auth }, async (request) => {
+    const body = parseInput(Wp10RuneSlotOpenRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) => openRuneSlot(repos, tables, playerId, body, now));
   });
 
   /* -------------------------------- 科技树 --------------------------------- */

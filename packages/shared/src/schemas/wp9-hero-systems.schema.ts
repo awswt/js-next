@@ -302,6 +302,53 @@ export const Wp9PatrolTemplateRowSchema = LooseRow({
   xunlian_desc: OptionalString,
 });
 
+/** R3-C：天赋/橙将任务/至尊任务真实战斗的九宫格敌方阵容行（由原版 campaign_troops/campaign_troop_armys 派生）。 */
+export const Wp9HeroStageLineupRowSchema = LooseRow({
+  stageKey: z.string().min(1),
+  campaignId: z.number().int(),
+  troop: z.number().int(),
+  order: z.number().int(),
+  slot: z.number().int().min(0).max(8),
+  heroId: z.string().min(1),
+  name: z.string(),
+  level: z.number().int().min(1),
+  star: z.number().int().min(1).max(6),
+  captain: OptionalBoolean,
+  idarmy: OptionalInt,
+  idname: OptionalInt,
+});
+
+/** 战斗关卡配置：talent=天赋突破 / general_quest=橙将任务关卡 / premium_quest=至尊任务。 */
+export const Wp9HeroBattleStageRowSchema = LooseRow({
+  kind: z.enum(['talent', 'general_quest', 'premium_quest']),
+  refId: z.string().min(1),
+  stageKey: z.string().min(1),
+  originCampaignId: z.number().int(),
+  resolvedCampaignId: z.number().int(),
+  fallbackFrom: OptionalInt,
+  lineupMode: z.enum(['captain', 'full']),
+  maxUnits: z.number().int().min(1).max(9),
+  levelCapOffset: z.number().int(),
+  maxStar: z.number().int().min(1).max(6),
+  victoryReputation: z.number().int().nonnegative(),
+  victoryReputationPerRank: z.number().int().nonnegative(),
+});
+
+/** 练功房/武将升级经验曲线（原版 exp_requires：level=目标等级 → exp=升到该级所需经验）。 */
+export const Wp9HeroExpRequireRowSchema = LooseRow({
+  level: z.number().int().min(1),
+  exp: OptionalNumber,
+});
+
+export const Wp9HeroGeneralStageLineupsTablesSchema = z.object({
+  hero_stage_lineups: z.array(Wp9HeroStageLineupRowSchema).default([]),
+  hero_battle_stages: z.array(Wp9HeroBattleStageRowSchema).default([]),
+  hero_exp_requires: z.array(Wp9HeroExpRequireRowSchema).default([]),
+});
+export type Wp9HeroStageLineupRow = z.infer<typeof Wp9HeroStageLineupRowSchema>;
+export type Wp9HeroBattleStageRow = z.infer<typeof Wp9HeroBattleStageRowSchema>;
+export type Wp9HeroExpRequireRow = z.infer<typeof Wp9HeroExpRequireRowSchema>;
+
 export const Wp9HeroSystemsTablesSchema = z.object({
   schemaVersion: z.literal(1),
   source: z.string().min(1),
@@ -354,6 +401,8 @@ export const Wp9HeroSystemsTablesSchema = z.object({
     training_types: z.array(Wp9TrainingTypeRowSchema),
     meditation_exps: z.array(Wp9MeditationExpRowSchema),
     general_patrol_templates: z.array(Wp9PatrolTemplateRowSchema),
+    // R3-C 派生表：缺省为空数组，兼容旧 seed 文件
+    ...Wp9HeroGeneralStageLineupsTablesSchema.shape,
   }),
 });
 export type Wp9HeroSystemsTablesData = z.infer<typeof Wp9HeroSystemsTablesSchema>;
@@ -483,6 +532,15 @@ export const Wp9TalentStateResponseSchema = z.object({
 export type Wp9TalentStateResponse = z.infer<typeof Wp9TalentStateResponseSchema>;
 
 export const Wp9TalentChallengeRequestSchema = z.object({}).strict();
+/** R3-C：天赋突破真实战斗的敌方阵容摘要（来自 hero_stage_lineups，九宫格站位）。 */
+export const Wp9BattleStageEnemySchema = z.object({
+  heroId: IdSchema,
+  name: z.string(),
+  slot: z.number().int().min(0).max(8),
+  level: PositiveInt,
+  star: PositiveInt,
+});
+export type Wp9BattleStageEnemy = z.infer<typeof Wp9BattleStageEnemySchema>;
 export const Wp9TalentChallengeResponseSchema = z.object({
   heroId: IdSchema,
   won: z.boolean(),
@@ -491,6 +549,9 @@ export const Wp9TalentChallengeResponseSchema = z.object({
   cost: RewardListSchema,
   battleReport: BattleReportSchema,
   reputationGained: NonNegativeInt,
+  /** 本场真实出战的敌方阵容（配置表派生，非占位假敌）。 */
+  enemies: z.array(Wp9BattleStageEnemySchema).default([]),
+  stageKey: z.string().min(1).nullable().default(null),
   state: Wp9TalentStateResponseSchema,
 });
 export type Wp9TalentChallengeResponse = z.infer<typeof Wp9TalentChallengeResponseSchema>;
@@ -510,9 +571,22 @@ export const Wp9SoulTransformViewSchema = z.object({
 });
 export type Wp9SoulTransformView = z.infer<typeof Wp9SoulTransformViewSchema>;
 
+/** 橙魂熔炉兑换项（由 orange_soul_exchanges 原表驱动，替代客户端硬编码 120/240）。 */
+export const Wp9OrangeSoulExchangeViewSchema = z.object({
+  id: PositiveInt,
+  orangeCost: NonNegativeInt,
+  skillPoints: NonNegativeInt,
+  chance: z.number().min(0).max(100),
+  affordable: z.boolean(),
+  description: z.string().min(1),
+});
+export type Wp9OrangeSoulExchangeView = z.infer<typeof Wp9OrangeSoulExchangeViewSchema>;
+
 export const Wp9SoulStateResponseSchema = z.object({
   heroId: IdSchema,
   colors: Wp9SoulCountsSchema,
+  /** 橙魂兑换项（服务端按原表计算可兑状态）。 */
+  orangeExchanges: z.array(Wp9OrangeSoulExchangeViewSchema).default([]),
   soulLevel: PositiveInt,
   soulExp: NonNegativeInt,
   nextLevelExp: PositiveInt,
@@ -642,6 +716,21 @@ export const Wp9TrainingStateResponseSchema = z.object({
     }),
   ),
   classNames: z.record(z.string(), z.string()),
+  /** 当前生效的训练加成（由各槽位等级按 training_events 分档决定）。 */
+  activeBonuses: z.array(
+    z.object({
+      slot: PositiveInt,
+      templateId: PositiveInt,
+      level: PositiveInt,
+      eventId: PositiveInt,
+      eventName: z.string(),
+      bonus: NonNegativeInt,
+    }),
+  ).default([]),
+  heroLevel: PositiveInt.default(1),
+  heroLevelCap: PositiveInt.default(100),
+  heroExp: NonNegativeInt.default(0),
+  heroNextLevelExp: NonNegativeInt.nullable().default(null),
 });
 export type Wp9TrainingStateResponse = z.infer<typeof Wp9TrainingStateResponseSchema>;
 
@@ -664,6 +753,14 @@ export const Wp9TrainingResponseSchema = z.object({
   heroExpGained: NonNegativeInt,
   cost: RewardListSchema,
   rewards: RewardListSchema,
+  /** 本次修炼触发的经验加成事件（由训练等级档位决定）。 */
+  eventName: z.string().nullable().default(null),
+  eventBonusPct: NonNegativeInt.default(0),
+  /** 武将经验真实升级结果（升级消耗英雄经验并提升等级）。 */
+  heroLevelsGained: NonNegativeInt.default(0),
+  heroLevelBefore: PositiveInt.default(1),
+  heroLevelAfter: PositiveInt.default(1),
+  rewardsApplied: RewardListSchema.default([]),
 });
 export type Wp9TrainingResponse = z.infer<typeof Wp9TrainingResponseSchema>;
 
@@ -870,26 +967,54 @@ export const Wp9PremiumQuestViewSchema = z.object({
   friendship: z.number().nullable(),
   goldCost: z.number().nullable(),
   desc: z.string(),
+  /** 数据驱动条件说明（由配置表解析，不再使用「原版精彩任务 #」占位）。 */
+  conditionText: z.string().default(''),
+  /** 数据驱动奖励说明。 */
+  rewardText: z.string().default(''),
+  /** 精彩活动新闻是否已领取。 */
+  claimed: z.boolean().default(false),
+  /** 精彩活动新闻当前是否满足领取条件。 */
+  claimable: z.boolean().default(false),
 });
+export type Wp9PremiumQuestView = z.infer<typeof Wp9PremiumQuestViewSchema>;
+
+/** 至尊任务链视图（premium_general_quests 派生）。 */
+export const Wp9PremiumChainViewSchema = z.object({
+  generalTemplateId: PositiveInt,
+  generalName: z.string().default(''),
+  startQuestId: PositiveInt,
+  maxStep: PositiveInt,
+  /** 该链覆盖的常规任务 id（quest_startid 起连续 maxStep 步，受表内实际任务约束）。 */
+  questIds: z.array(PositiveInt).default([]),
+  /** 是否已拥有对应武将。 */
+  owned: z.boolean().default(false),
+  /** 该至尊任务链是否已激活（wp9_claims premium_chain）。 */
+  active: z.boolean().default(false),
+  /** 该链内已领取任务数。 */
+  claimedCount: NonNegativeInt.default(0),
+});
+export type Wp9PremiumChainView = z.infer<typeof Wp9PremiumChainViewSchema>;
+
+/** 免费紫将视图（purple_gen_frees 派生）。 */
+export const Wp9PurpleFreeGenViewSchema = z.object({
+  origin: PositiveInt,
+  originName: z.string().default(''),
+  generalTemplateId: PositiveInt,
+  generalName: z.string().default(''),
+  /** 是否已拥有 origin 武将。 */
+  owned: z.boolean().default(false),
+  /** 是否已领取该免费紫将。 */
+  claimed: z.boolean().default(false),
+});
+export type Wp9PurpleFreeGenView = z.infer<typeof Wp9PurpleFreeGenViewSchema>;
 
 export const Wp9GeneralQuestsResponseSchema = z.object({
   chains: z.array(Wp9OrangeQuestChainViewSchema).length(4),
   quests: z.array(Wp9GeneralQuestViewSchema),
   premiumQuests: z.array(Wp9PremiumQuestViewSchema),
   premiumNews: z.array(Wp9PremiumQuestViewSchema),
-  premiumChains: z.array(
-    z.object({
-      generalTemplateId: PositiveInt,
-      startQuestId: PositiveInt,
-      maxStep: PositiveInt,
-    }),
-  ),
-  purpleFreeGens: z.array(
-    z.object({
-      origin: PositiveInt,
-      generalTemplateId: PositiveInt,
-    }),
-  ),
+  premiumChains: z.array(Wp9PremiumChainViewSchema),
+  purpleFreeGens: z.array(Wp9PurpleFreeGenViewSchema),
   orangeSoulCount: NonNegativeInt,
   ownedGeneralIds: z.array(PositiveInt),
   premiumQuestProgress: NonNegativeInt,
@@ -924,10 +1049,52 @@ export const Wp9GeneralQuestActionResponseSchema = z.object({
   unappliedRewards: z.array(Wp9GeneralQuestUnappliedRewardSchema),
   unlockedHeroTemplateId: z.string().min(1).nullable(),
   reputationGained: NonNegativeInt,
+  /** 本场真实出战的敌方阵容（配置表派生）。 */
+  enemies: z.array(Wp9BattleStageEnemySchema).default([]),
+  stageKey: z.string().min(1).nullable().default(null),
   state: Wp9GeneralQuestsResponseSchema,
   playerState: PlayerStateResponseSchema,
 });
 export type Wp9GeneralQuestActionResponse = z.infer<typeof Wp9GeneralQuestActionResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* 10.1 至尊任务扩展：精彩活动新闻 / 至尊任务链 / 免费紫将写入接口              */
+/* -------------------------------------------------------------------------- */
+
+export const Wp9PremiumNewsClaimRequestSchema = z.object({
+  newsId: PositiveInt,
+});
+export type Wp9PremiumNewsClaimRequest = z.infer<typeof Wp9PremiumNewsClaimRequestSchema>;
+
+export const Wp9PremiumChainActivateRequestSchema = z.object({
+  generalTemplateId: PositiveInt,
+});
+export type Wp9PremiumChainActivateRequest = z.infer<
+  typeof Wp9PremiumChainActivateRequestSchema
+>;
+
+export const Wp9PurpleFreeGenClaimRequestSchema = z.object({
+  generalTemplateId: PositiveInt,
+});
+export type Wp9PurpleFreeGenClaimRequest = z.infer<
+  typeof Wp9PurpleFreeGenClaimRequestSchema
+>;
+
+/** 至尊任务三张原表写接口共用的权威结果契约。 */
+export const Wp9QuestSupportActionResultSchema = z.object({
+  kind: z.enum(['premium_news', 'premium_chain', 'purple_free_gen']),
+  targetId: PositiveInt,
+  rewards: RewardListSchema,
+  unappliedRewards: z.array(Wp9GeneralQuestUnappliedRewardSchema),
+  reputationGained: NonNegativeInt,
+  unlockedHeroTemplateId: z.string().min(1).nullable(),
+  message: z.string().min(1),
+  state: Wp9GeneralQuestsResponseSchema,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp9QuestSupportActionResult = z.infer<
+  typeof Wp9QuestSupportActionResultSchema
+>;
 
 /* -------------------------------------------------------------------------- */
 /* 11. 武魄总览（用于前端首屏一次拉取）                                        */

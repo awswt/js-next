@@ -428,12 +428,32 @@ export const Wp14aGodBonusSummarySchema = z.object({
 export type Wp14aGodBonusSummary = z.infer<typeof Wp14aGodBonusSummarySchema>;
 
 export const Wp14aGodCostSchema = z.object({
-  copper: NonNegativeInt,
-  spirit: NonNegativeInt,
   rawUnits: NonNegativeInt,
   materialRows: NonNegativeInt,
 });
 export type Wp14aGodCost = z.infer<typeof Wp14aGodCostSchema>;
+
+/** R3-C Ch.27：神格槽下一级升级所需的元素材料（来自 slot_upgrade_resources 的 param0/param1）。 */
+export const Wp14aGodMaterialNeedSchema = z.object({
+  elementId: PositiveInt,
+  elementType: PositiveInt,
+  elementRank: PositiveInt,
+  quality: PositiveInt,
+  label: z.string().min(1),
+  amount: PositiveInt,
+});
+export type Wp14aGodMaterialNeed = z.infer<typeof Wp14aGodMaterialNeedSchema>;
+
+/** R3-C Ch.27：玩家当前持有的神格元素材料（钱包 god_element:<elementId>）。 */
+export const Wp14aGodMaterialHoldingSchema = z.object({
+  elementId: PositiveInt,
+  elementType: PositiveInt,
+  elementRank: PositiveInt,
+  quality: PositiveInt,
+  label: z.string().min(1),
+  amount: NonNegativeInt,
+});
+export type Wp14aGodMaterialHolding = z.infer<typeof Wp14aGodMaterialHoldingSchema>;
 
 export const Wp14aGodSlotViewSchema = z.object({
   id: PositiveInt,
@@ -458,6 +478,7 @@ export const Wp14aGodSlotViewSchema = z.object({
       upgradeId: PositiveInt,
       cost: Wp14aGodCostSchema,
       effectSummary: z.array(z.object({ type: z.string(), param: z.number() })),
+      materials: z.array(Wp14aGodMaterialNeedSchema),
     })
     .nullable(),
 });
@@ -497,6 +518,7 @@ export const Wp14aGodListStateResponseSchema = z.object({
   slots: z.array(Wp14aGodSlotViewSchema),
   achievements: z.array(Wp14aGodAchievementViewSchema),
   elements: z.array(Wp14aGodElementViewSchema),
+  materials: z.array(Wp14aGodMaterialHoldingSchema),
   framePositions: z.array(Wp14aGodPositionViewSchema),
   linePositions: z.array(Wp14aGodPositionViewSchema),
   skillUpgradeRows: z.array(PassthroughRow),
@@ -507,6 +529,7 @@ export const Wp14aGodSlotMutationResponseSchema = z.object({
   slot: Wp14aGodSlotViewSchema,
   summary: Wp14aGodBonusSummarySchema,
   cost: Wp14aGodCostSchema.nullable(),
+  materials: z.array(Wp14aGodMaterialNeedSchema),
   playerState: PlayerStateResponseSchema,
 });
 export type Wp14aGodSlotMutationResponse = z.infer<typeof Wp14aGodSlotMutationResponseSchema>;

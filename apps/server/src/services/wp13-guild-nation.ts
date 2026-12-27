@@ -330,7 +330,7 @@ async function resolveSeedPath(tablesDir: string, filename: string): Promise<str
   throw appError('INTERNAL_ERROR', `未找到 WP13 配置表 ${filename}`);
 }
 
-export async function loadWp13Catalog(ctx: Pick<AppContext, 'tables'>): Promise<Wp13Catalog> {
+export async function loadWp13Catalog(ctx: { tables: { dir: string } }): Promise<Wp13Catalog> {
   const cacheKey = `${ctx.tables.dir}::${CATALOG_FILENAME}`;
   let cached = catalogCache.get(cacheKey);
   if (!cached) {

@@ -12640,5 +12640,1701 @@
     "avatar": "avatar_gen_3014",
     "model": "model_gen_3014",
     "description": "天帝信使"
+  },
+  {
+    "id": "hero_gen_64",
+    "name": "关羽",
+    "title": "无双猛将",
+    "faction": "SHU",
+    "heroClass": "WARRIOR",
+    "quality": "PURPLE",
+    "isMainHero": false,
+    "base": {
+      "hp": 1075,
+      "atk": 119,
+      "def": 62,
+      "speed": 98,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 76,
+      "atk": 8.8,
+      "def": 4.2,
+      "speed": 0.8
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_64"
+    ],
+    "avatar": "avatar_gen_64",
+    "model": "model_gen_64",
+    "description": "河东解良人，本字长生，后改字云长。身长九尺，髯长二尺；面如重枣，唇若涂脂；丹凤眼，卧蚕眉，相貌堂堂，威风凛凛。使一把八十二斤重的青龙偃月刀，为人文武双全，忠心不二。"
+  },
+  {
+    "id": "hero_gen_65",
+    "name": "张飞",
+    "title": "无双猛将",
+    "faction": "SHU",
+    "heroClass": "WARRIOR",
+    "quality": "PURPLE",
+    "isMainHero": false,
+    "base": {
+      "hp": 1001,
+      "atk": 124,
+      "def": 61,
+      "speed": 98,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 76,
+      "atk": 8.8,
+      "def": 4.2,
+      "speed": 0.8
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_65"
+    ],
+    "avatar": "avatar_gen_65",
+    "model": "model_gen_65",
+    "description": "字翼德，世居涿郡，卖酒屠猪为业。身长八尺，面目黝黑，豹头环眼，燕颔虎须；声若巨雷，势如奔马。使一杆丈八点钢矛，有万夫不当之勇。"
+  },
+  {
+    "id": "hero_gen_66",
+    "name": "赵云",
+    "title": "无双猛将",
+    "faction": "SHU",
+    "heroClass": "WARRIOR",
+    "quality": "PURPLE",
+    "isMainHero": false,
+    "base": {
+      "hp": 1044,
+      "atk": 116,
+      "def": 63,
+      "speed": 98,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 76,
+      "atk": 8.8,
+      "def": 4.2,
+      "speed": 0.8
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_66"
+    ],
+    "avatar": "avatar_gen_66",
+    "model": "model_gen_66",
+    "description": "常山真定人，字子龙。身长八尺，浓眉大眼，阔面重颐。初仕公孙瓒，瓒死，仕刘备。"
+  },
+  {
+    "id": "hero_gen_67",
+    "name": "关羽",
+    "title": "近战输出将 直线物攻",
+    "faction": "SHU",
+    "heroClass": "STRATEGIST",
+    "quality": "GOLD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1040,
+      "atk": 161,
+      "def": 57,
+      "speed": 105,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 86,
+      "atk": 10.2,
+      "def": 4.8,
+      "speed": 0.9
+    },
+    "skillIds": [
+      "skill_gen_normal_strategist",
+      "skill_gen_ult_67"
+    ],
+    "avatar": "avatar_gen_67",
+    "model": "model_gen_67",
+    "description": "河东解良人，本字长生，后改字云长。长得身长九尺，髯长二尺；面如重枣，唇若涂脂；丹凤眼，卧蚕眉，相貌堂堂，威风凛凛。使一把八十二斤重的青龙偃月刀，为人文武双全，忠心不二。蜀汉五虎上将之首。"
+  },
+  {
+    "id": "hero_gen_68",
+    "name": "张飞",
+    "title": "辅助输出将 十字碎甲",
+    "faction": "SHU",
+    "heroClass": "SUPPORT",
+    "quality": "GOLD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1088,
+      "atk": 139,
+      "def": 69,
+      "speed": 109,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 86,
+      "atk": 10.2,
+      "def": 4.8,
+      "speed": 0.9
+    },
+    "skillIds": [
+      "skill_gen_normal_support",
+      "skill_gen_ult_68"
+    ],
+    "avatar": "avatar_gen_68",
+    "model": "model_gen_68",
+    "description": "字翼德，世居涿郡，卖酒屠猪为业。身长八尺，面目黝黑，豹头环眼，燕颔虎须；声若巨雷，势如奔马。使一杆丈八点钢矛，有万夫不当之勇。曾于长坂坡当阳桥头上一声吼，吓退曹操八十三万大军，吓死夏侯杰。"
+  },
+  {
+    "id": "hero_gen_69",
+    "name": "赵云",
+    "title": "物理防御将 持续回复",
+    "faction": "SHU",
+    "heroClass": "GUARDIAN",
+    "quality": "GOLD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1576,
+      "atk": 111,
+      "def": 93,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.14
+    },
+    "growth": {
+      "hp": 86,
+      "atk": 10.2,
+      "def": 4.8,
+      "speed": 0.9
+    },
+    "skillIds": [
+      "skill_gen_normal_guardian",
+      "skill_gen_ult_69"
+    ],
+    "avatar": "avatar_gen_69",
+    "model": "model_gen_69",
+    "description": "常山真定人，字子龙。身长八尺，浓眉大眼，阔面重颐。初仕公孙瓒，瓒死，仕刘备。刘备兵败长坂坡，赵云为保护刘备家小，单骑杀入曹军中，七进七出。被刘备称赞：“子龙一身皆是胆也。"
+  },
+  {
+    "id": "hero_gen_76",
+    "name": "张辽",
+    "title": "远程输出将 远程封技",
+    "faction": "WEI",
+    "heroClass": "ARCHER",
+    "quality": "GOLD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1158,
+      "atk": 150,
+      "def": 64,
+      "speed": 113,
+      "critRate": 0.16,
+      "critDamage": 1.65,
+      "dodgeRate": 0.08,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 86,
+      "atk": 10.2,
+      "def": 4.8,
+      "speed": 0.9
+    },
+    "skillIds": [
+      "skill_gen_normal_archer",
+      "skill_gen_ult_76"
+    ],
+    "avatar": "avatar_gen_76",
+    "model": "model_gen_76",
+    "description": "字文远。本为吕布部将，吕布败后归附曹操，为曹操五子良将之首。常驻合淝，与孙权作战，使孙权北上屡屡失败。江东小儿听见“张文远”之名便害怕得不敢夜啼。"
+  },
+  {
+    "id": "hero_gen_77",
+    "name": "周瑜",
+    "title": "法术输出将 横排法攻",
+    "faction": "WU",
+    "heroClass": "STRATEGIST",
+    "quality": "GOLD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1105,
+      "atk": 168,
+      "def": 57,
+      "speed": 105,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 86,
+      "atk": 10.2,
+      "def": 4.8,
+      "speed": 0.9
+    },
+    "skillIds": [
+      "skill_gen_normal_strategist",
+      "skill_gen_ult_77"
+    ],
+    "avatar": "avatar_gen_77",
+    "model": "model_gen_77",
+    "description": "字公瑾，庐陵人。孙策的义兄弟，人称“美周郎”。有智谋、通音律。赤壁一战，指挥孙、刘联军以火攻大破曹操。"
+  },
+  {
+    "id": "hero_gen_83",
+    "name": "孙尚香",
+    "title": "远程输出将 直线物攻",
+    "faction": "WU",
+    "heroClass": "ARCHER",
+    "quality": "PURPLE",
+    "isMainHero": false,
+    "base": {
+      "hp": 901,
+      "atk": 135,
+      "def": 61,
+      "speed": 105,
+      "critRate": 0.16,
+      "critDamage": 1.65,
+      "dodgeRate": 0.08,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 76,
+      "atk": 8.8,
+      "def": 4.2,
+      "speed": 0.8
+    },
+    "skillIds": [
+      "skill_gen_normal_archer",
+      "skill_gen_ult_83"
+    ],
+    "avatar": "avatar_gen_83",
+    "model": "model_gen_83",
+    "description": "孙权之妹。自幼喜好武艺，手下侍女皆带刀具，常以与人击剑为乐，有不让须眉之志。因嫁与“枭雄”刘备，世称“枭姬”。"
+  },
+  {
+    "id": "hero_gen_86",
+    "name": "吕布",
+    "title": "怒气压制将 强力降怒",
+    "faction": "QUN",
+    "heroClass": "STRATEGIST",
+    "quality": "GOLD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1137,
+      "atk": 154,
+      "def": 56,
+      "speed": 105,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 86,
+      "atk": 10.2,
+      "def": 4.8,
+      "speed": 0.9
+    },
+    "skillIds": [
+      "skill_gen_normal_strategist",
+      "skill_gen_ult_86"
+    ],
+    "avatar": "avatar_gen_86",
+    "model": "model_gen_86",
+    "description": "五原郡九原县人，字奉先。曾先后为丁原、董卓的部将，也曾为袁术效力，故有“三姓家奴”之称。后汉末年著名将领，群雄之一，被誉为“三国第一猛将”。"
+  },
+  {
+    "id": "hero_gen_95",
+    "name": "典韦",
+    "title": "物理防御将 强化先制",
+    "faction": "WEI",
+    "heroClass": "GUARDIAN",
+    "quality": "PURPLE",
+    "isMainHero": false,
+    "base": {
+      "hp": 1383,
+      "atk": 99,
+      "def": 75,
+      "speed": 86,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.14
+    },
+    "growth": {
+      "hp": 76,
+      "atk": 8.8,
+      "def": 4.2,
+      "speed": 0.8
+    },
+    "skillIds": [
+      "skill_gen_normal_guardian",
+      "skill_gen_ult_95"
+    ],
+    "avatar": "avatar_gen_95",
+    "model": "model_gen_95",
+    "description": "陈留己吾人，曹操爱将，被曹操称为“吾之恶来”，负责近身侍卫曹操。宛城之战中，因武器双铁戟被盗走，为保护曹操力战而亡。"
+  },
+  {
+    "id": "hero_gen_96",
+    "name": "黄忠",
+    "title": "远程输出将 范围物攻",
+    "faction": "SHU",
+    "heroClass": "ARCHER",
+    "quality": "GOLD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1114,
+      "atk": 153,
+      "def": 65,
+      "speed": 113,
+      "critRate": 0.16,
+      "critDamage": 1.65,
+      "dodgeRate": 0.08,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 86,
+      "atk": 10.2,
+      "def": 4.8,
+      "speed": 0.9
+    },
+    "skillIds": [
+      "skill_gen_normal_archer",
+      "skill_gen_ult_96"
+    ],
+    "avatar": "avatar_gen_96",
+    "model": "model_gen_96",
+    "description": "字汉升，南阳人。本为刘表部下，刘表死，为长沙太守韩玄部下。刘备攻占长沙后归顺刘备。在定军山一战中袭斩夏侯渊，为刘备攻占汉中立下大功。为五虎上将之一，老当益壮的代名词。"
+  },
+  {
+    "id": "hero_gen_99",
+    "name": "貂蝉",
+    "title": "单体鼓舞将 吸取怒气",
+    "faction": "QUN",
+    "heroClass": "SUPPORT",
+    "quality": "GOLD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1174,
+      "atk": 129,
+      "def": 70,
+      "speed": 109,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 86,
+      "atk": 10.2,
+      "def": 4.8,
+      "speed": 0.9
+    },
+    "skillIds": [
+      "skill_gen_normal_support",
+      "skill_gen_ult_99"
+    ],
+    "avatar": "avatar_gen_99",
+    "model": "model_gen_99",
+    "description": "中国古代四大美女之一，司徒王允的义女。为诛杀董卓，在王允授意下施行连环计，被王允献给董卓，使董卓、吕布两人反目成仇，最终借吕布之手除掉了恶贼董卓。"
+  },
+  {
+    "id": "hero_gen_101",
+    "name": "诸葛亮",
+    "title": "法术控制将 横排封技",
+    "faction": "SHU",
+    "heroClass": "STRATEGIST",
+    "quality": "GOLD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1035,
+      "atk": 171,
+      "def": 53,
+      "speed": 105,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 86,
+      "atk": 10.2,
+      "def": 4.8,
+      "speed": 0.9
+    },
+    "skillIds": [
+      "skill_gen_normal_strategist",
+      "skill_gen_ult_101"
+    ],
+    "avatar": "avatar_gen_101",
+    "model": "model_gen_101",
+    "description": "字孔明，人称“伏龙”“卧龙”。汉末离乱，隐居于南阳。后受刘备三顾茅庐之恩，出山相助。因其料事如神，算无遗策，民间视其为智慧的化身。"
+  },
+  {
+    "id": "hero_gen_102",
+    "name": "曹操",
+    "title": "范围鼓舞将 全体强化",
+    "faction": "WEI",
+    "heroClass": "SUPPORT",
+    "quality": "GOLD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1105,
+      "atk": 140,
+      "def": 64,
+      "speed": 109,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 86,
+      "atk": 10.2,
+      "def": 4.8,
+      "speed": 0.9
+    },
+    "skillIds": [
+      "skill_gen_normal_support",
+      "skill_gen_ult_102"
+    ],
+    "avatar": "avatar_gen_102",
+    "model": "model_gen_102",
+    "description": "字孟德，人称“奸雄”，魏国的奠基者。本夏侯氏子孙，因父亲被过继给宦官曹腾为子而改姓曹。汉末乱起，曹操挟天子以令诸侯，自领丞相，破吕布，败袁绍，统一北方。"
+  },
+  {
+    "id": "hero_gen_156",
+    "name": "荀攸",
+    "title": "法术输出将 横排法攻",
+    "faction": "WEI",
+    "heroClass": "STRATEGIST",
+    "quality": "PURPLE",
+    "isMainHero": false,
+    "base": {
+      "hp": 973,
+      "atk": 135,
+      "def": 48,
+      "speed": 98,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 76,
+      "atk": 8.8,
+      "def": 4.2,
+      "speed": 0.8
+    },
+    "skillIds": [
+      "skill_gen_normal_strategist",
+      "skill_gen_ult_156"
+    ],
+    "avatar": "avatar_gen_156",
+    "model": "model_gen_156",
+    "description": "字公达，颍川颍阴人。曹操早期重要的谋士之一，被誉为“谋主”。擅长灵活多变的克敌战术和军事策略。"
+  },
+  {
+    "id": "hero_gen_199",
+    "name": "袁绍",
+    "title": "远程物理将 封印普攻",
+    "faction": "QUN",
+    "heroClass": "ARCHER",
+    "quality": "GOLD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1119,
+      "atk": 159,
+      "def": 65,
+      "speed": 113,
+      "critRate": 0.16,
+      "critDamage": 1.65,
+      "dodgeRate": 0.08,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 86,
+      "atk": 10.2,
+      "def": 4.8,
+      "speed": 0.9
+    },
+    "skillIds": [
+      "skill_gen_normal_archer",
+      "skill_gen_ult_199"
+    ],
+    "avatar": "avatar_gen_199",
+    "model": "model_gen_199",
+    "description": "出身名门望族，自曾祖父起四代有五人位居三公，自己也居三公之上，其家族也因此有“四世三公”之称。在官渡之战中大败于曹操。"
+  },
+  {
+    "id": "hero_gen_213",
+    "name": "郑伦",
+    "title": "近战控制将 混乱驱散",
+    "faction": "QUN",
+    "heroClass": "STRATEGIST",
+    "quality": "PURPLE",
+    "isMainHero": false,
+    "base": {
+      "hp": 899,
+      "atk": 135,
+      "def": 48,
+      "speed": 98,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 76,
+      "atk": 8.8,
+      "def": 4.2,
+      "speed": 0.8
+    },
+    "skillIds": [
+      "skill_gen_normal_strategist",
+      "skill_gen_ult_213"
+    ],
+    "avatar": "avatar_gen_213",
+    "model": "model_gen_213",
+    "description": "哼哈二将之一。能鼻哼白气制敌。"
+  },
+  {
+    "id": "hero_gen_215",
+    "name": "黄天化",
+    "title": "远程输出将 狙击多人",
+    "faction": "QUN",
+    "heroClass": "ARCHER",
+    "quality": "GOLD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1158,
+      "atk": 161,
+      "def": 71,
+      "speed": 113,
+      "critRate": 0.16,
+      "critDamage": 1.65,
+      "dodgeRate": 0.08,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 86,
+      "atk": 10.2,
+      "def": 4.8,
+      "speed": 0.9
+    },
+    "skillIds": [
+      "skill_gen_normal_archer",
+      "skill_gen_ult_215"
+    ],
+    "avatar": "avatar_gen_215",
+    "model": "model_gen_215",
+    "description": "道德真君门下，黄飞虎之子，武艺出色，虽然拥有众多法宝，但不喜好使用法宝——在众人强烈要求下最终使用法宝钻心钉出战。"
+  },
+  {
+    "id": "hero_gen_216",
+    "name": "魔礼青",
+    "title": "法术输出将 强力变身",
+    "faction": "SHEN",
+    "heroClass": "STRATEGIST",
+    "quality": "GOLD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1126,
+      "atk": 157,
+      "def": 56,
+      "speed": 105,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 86,
+      "atk": 10.2,
+      "def": 4.8,
+      "speed": 0.9
+    },
+    "skillIds": [
+      "skill_gen_normal_strategist",
+      "skill_gen_ult_216"
+    ],
+    "avatar": "avatar_gen_216",
+    "model": "model_gen_216",
+    "description": "魔家四将之一，神通广大，手持青锋宝剑。奉命镇守佳梦关，战死之后被封神，称为增长天王，职风。"
+  },
+  {
+    "id": "hero_gen_218",
+    "name": "崇黑虎",
+    "title": "混合输出将 法攻偷袭",
+    "faction": "QUN",
+    "heroClass": "GUARDIAN",
+    "quality": "PURPLE",
+    "isMainHero": false,
+    "base": {
+      "hp": 1301,
+      "atk": 99,
+      "def": 82,
+      "speed": 86,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.14
+    },
+    "growth": {
+      "hp": 76,
+      "atk": 8.8,
+      "def": 4.2,
+      "speed": 0.8
+    },
+    "skillIds": [
+      "skill_gen_normal_guardian",
+      "skill_gen_ult_218"
+    ],
+    "avatar": "avatar_gen_218",
+    "model": "model_gen_218",
+    "description": "殷商北方侯崇侯虎的弟弟。能使铁嘴神鹰。"
+  },
+  {
+    "id": "hero_gen_231",
+    "name": "苏全忠",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_231"
+    ],
+    "avatar": "avatar_gen_231",
+    "model": "model_gen_231",
+    "description": "苏全忠，无双猛将。应星穹召唤降临浮空仙城，可历经升阶与封神突破觉醒终极神格。"
+  },
+  {
+    "id": "hero_gen_233",
+    "name": "菡芝仙",
+    "title": "全体辅助将 法术抑制",
+    "faction": "QUN",
+    "heroClass": "SUPPORT",
+    "quality": "PURPLE",
+    "isMainHero": false,
+    "base": {
+      "hp": 976,
+      "atk": 119,
+      "def": 59,
+      "speed": 101,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 76,
+      "atk": 8.8,
+      "def": 4.2,
+      "speed": 0.8
+    },
+    "skillIds": [
+      "skill_gen_normal_support",
+      "skill_gen_ult_233"
+    ],
+    "avatar": "avatar_gen_233",
+    "model": "model_gen_233",
+    "description": "截教门人，隐居于东海金鳌岛，与十天君、彩云仙子等皆是好友。黄河阵被破后，菡芝仙亦被杀死，一道灵魂往封神台去了。死后封为助风神，雷部二十四位天君之一。"
+  },
+  {
+    "id": "hero_gen_245",
+    "name": "马元",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_245"
+    ],
+    "avatar": "avatar_gen_245",
+    "model": "model_gen_245",
+    "description": "马元，无双猛将。应星穹召唤降临浮空仙城，可历经升阶与封神突破觉醒终极神格。"
+  },
+  {
+    "id": "hero_gen_256",
+    "name": "戴礼",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_256"
+    ],
+    "avatar": "avatar_gen_256",
+    "model": "model_gen_256",
+    "description": "戴礼，无双猛将。应星穹召唤降临浮空仙城，可历经升阶与封神突破觉醒终极神格。"
+  },
+  {
+    "id": "hero_gen_271",
+    "name": "龙吉公主",
+    "title": "鼓舞治疗将 前排护盾",
+    "faction": "SHEN",
+    "heroClass": "SUPPORT",
+    "quality": "GOD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1385,
+      "atk": 167,
+      "def": 86,
+      "speed": 122,
+      "critRate": 0.12,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 108,
+      "atk": 13.0,
+      "def": 6.0,
+      "speed": 1.1
+    },
+    "skillIds": [
+      "skill_gen_normal_support",
+      "skill_gen_ult_271"
+    ],
+    "avatar": "avatar_gen_271",
+    "model": "model_gen_271",
+    "description": "昊天上帝和瑶池金母的女儿，是昆仑山女仙人，掌管水的女仙。"
+  },
+  {
+    "id": "hero_gen_272",
+    "name": "火灵圣母",
+    "title": "法术输出将 单体强攻",
+    "faction": "QUN",
+    "heroClass": "STRATEGIST",
+    "quality": "PURPLE",
+    "isMainHero": false,
+    "base": {
+      "hp": 922,
+      "atk": 137,
+      "def": 51,
+      "speed": 98,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 76,
+      "atk": 8.8,
+      "def": 4.2,
+      "speed": 0.8
+    },
+    "skillIds": [
+      "skill_gen_normal_strategist",
+      "skill_gen_ult_272"
+    ],
+    "avatar": "avatar_gen_272",
+    "model": "model_gen_272",
+    "description": "邱鸣山散仙，截教多宝道人门下弟子，为报徒弟被杀之仇与西周军对阵。"
+  },
+  {
+    "id": "hero_gen_279",
+    "name": "？？？",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_279"
+    ],
+    "avatar": "avatar_gen_279",
+    "model": "model_gen_279",
+    "description": "南华老仙"
+  },
+  {
+    "id": "hero_gen_280",
+    "name": "？？？",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_280"
+    ],
+    "avatar": "avatar_gen_280",
+    "model": "model_gen_280",
+    "description": "多宝道人"
+  },
+  {
+    "id": "hero_gen_281",
+    "name": "？？？",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_281"
+    ],
+    "avatar": "avatar_gen_281",
+    "model": "model_gen_281",
+    "description": "火灵圣母"
+  },
+  {
+    "id": "hero_gen_282",
+    "name": "黄月英",
+    "title": "强力治疗将 治疗减伤",
+    "faction": "SHU",
+    "heroClass": "SUPPORT",
+    "quality": "GOD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1422,
+      "atk": 184,
+      "def": 81,
+      "speed": 122,
+      "critRate": 0.12,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 108,
+      "atk": 13.0,
+      "def": 6.0,
+      "speed": 1.1
+    },
+    "skillIds": [
+      "skill_gen_normal_support",
+      "skill_gen_ult_282"
+    ],
+    "avatar": "avatar_gen_282",
+    "model": "model_gen_282",
+    "description": "黄承彦之女，诸葛亮之妻。传说她长相丑陋，但是极有才学。诸葛亮造木牛流马，相传就是受妻子的启发而来。"
+  },
+  {
+    "id": "hero_gen_289",
+    "name": "？？？",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_289"
+    ],
+    "avatar": "avatar_gen_289",
+    "model": "model_gen_289",
+    "description": "？？？，无双猛将。应星穹召唤降临浮空仙城，可历经升阶与封神突破觉醒终极神格。"
+  },
+  {
+    "id": "hero_gen_290",
+    "name": "洪锦",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_290"
+    ],
+    "avatar": "avatar_gen_290",
+    "model": "model_gen_290",
+    "description": "洪锦，无双猛将。应星穹召唤降临浮空仙城，可历经升阶与封神突破觉醒终极神格。"
+  },
+  {
+    "id": "hero_gen_291",
+    "name": "陈奇",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_291"
+    ],
+    "avatar": "avatar_gen_291",
+    "model": "model_gen_291",
+    "description": "陈奇，无双猛将。应星穹召唤降临浮空仙城，可历经升阶与封神突破觉醒终极神格。"
+  },
+  {
+    "id": "hero_gen_292",
+    "name": "？？？",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_292"
+    ],
+    "avatar": "avatar_gen_292",
+    "model": "model_gen_292",
+    "description": "鸡祥大仙"
+  },
+  {
+    "id": "hero_gen_1202",
+    "name": "定光仙",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 956,
+      "atk": 109,
+      "def": 49,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_1202"
+    ],
+    "avatar": "avatar_gen_1202",
+    "model": "model_gen_1202",
+    "description": "通天教主弟子，后叛逃西方教。"
+  },
+  {
+    "id": "hero_gen_1203",
+    "name": "碧霄",
+    "title": "无双猛将",
+    "faction": "SHEN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 952,
+      "atk": 106,
+      "def": 54,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_1203"
+    ],
+    "avatar": "avatar_gen_1203",
+    "model": "model_gen_1203",
+    "description": "三仙岛三位仙姑之一，赵公明的妹妹，法力高强。曾设黄河阵大挫阐教仙人锐气。"
+  },
+  {
+    "id": "hero_gen_1217",
+    "name": "金灵圣母",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 956,
+      "atk": 111,
+      "def": 52,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_1217"
+    ],
+    "avatar": "avatar_gen_1217",
+    "model": "model_gen_1217",
+    "description": "截教通天教主坐下四位首席大弟子之一，万仙阵之战与阐教仙人大战，法力高深，威不可当。"
+  },
+  {
+    "id": "hero_gen_1219",
+    "name": "？？？",
+    "title": "0",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_1219"
+    ],
+    "avatar": "avatar_gen_1219",
+    "model": "model_gen_1219",
+    "description": "斗姆元君"
+  },
+  {
+    "id": "hero_gen_1221",
+    "name": "明月",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_1221"
+    ],
+    "avatar": "avatar_gen_1221",
+    "model": "model_gen_1221",
+    "description": "圣诞明月"
+  },
+  {
+    "id": "hero_gen_1227",
+    "name": "敖丙",
+    "title": "后排控制将 控制辅助",
+    "faction": "QUN",
+    "heroClass": "SUPPORT",
+    "quality": "GOLD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1082,
+      "atk": 135,
+      "def": 68,
+      "speed": 109,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 86,
+      "atk": 10.2,
+      "def": 4.8,
+      "speed": 0.9
+    },
+    "skillIds": [
+      "skill_gen_normal_support",
+      "skill_gen_ult_1227"
+    ],
+    "avatar": "avatar_gen_1227",
+    "model": "model_gen_1227",
+    "description": "东海龙王三太子。乃兴云布雨滋生万物的正神。在与7岁哪吒对峙时亡于乾坤圈下，后被其抽筋扒皮，事后才知摊上了大事。"
+  },
+  {
+    "id": "hero_gen_1238",
+    "name": "孙权",
+    "title": "范围鼓舞将 辅助控制",
+    "faction": "WU",
+    "heroClass": "SUPPORT",
+    "quality": "GOD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1487,
+      "atk": 174,
+      "def": 87,
+      "speed": 122,
+      "critRate": 0.12,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 108,
+      "atk": 13.0,
+      "def": 6.0,
+      "speed": 1.1
+    },
+    "skillIds": [
+      "skill_gen_normal_support",
+      "skill_gen_ult_1238"
+    ],
+    "avatar": "avatar_gen_1238",
+    "model": "model_gen_1238",
+    "description": "字仲谋，三国时期政治家，自幼文武双全，早年随父兄征战天下。善骑射，年轻时常骑马射虎，胆略超群。其继位统领江东到逝世为止长达半个世纪左右，是三国时代在位最久、最长寿的帝王。"
+  },
+  {
+    "id": "hero_gen_1242",
+    "name": "清风",
+    "title": "远程法术将 多人攻击",
+    "faction": "QUN",
+    "heroClass": "ARCHER",
+    "quality": "GOLD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1032,
+      "atk": 149,
+      "def": 69,
+      "speed": 113,
+      "critRate": 0.16,
+      "critDamage": 1.65,
+      "dodgeRate": 0.08,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 86,
+      "atk": 10.2,
+      "def": 4.8,
+      "speed": 0.9
+    },
+    "skillIds": [
+      "skill_gen_normal_archer",
+      "skill_gen_ult_1242"
+    ],
+    "avatar": "avatar_gen_1242",
+    "model": "model_gen_1242",
+    "description": "明月师姐，常年呆在师门清修很少下山。"
+  },
+  {
+    "id": "hero_gen_1244",
+    "name": "普贤真人",
+    "title": "远程法术将 十字攻击",
+    "faction": "SHEN",
+    "heroClass": "ARCHER",
+    "quality": "GOD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1389,
+      "atk": 209,
+      "def": 85,
+      "speed": 127,
+      "critRate": 0.16,
+      "critDamage": 1.65,
+      "dodgeRate": 0.08,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 108,
+      "atk": 13.0,
+      "def": 6.0,
+      "speed": 1.1
+    },
+    "skillIds": [
+      "skill_gen_normal_archer",
+      "skill_gen_ult_1244"
+    ],
+    "avatar": "avatar_gen_1244",
+    "model": "model_gen_1244",
+    "description": "十二金仙之一，法宝有吴钩双剑、三法金莲等，收有弟子木吒。"
+  },
+  {
+    "id": "hero_gen_1246",
+    "name": "雷震子",
+    "title": "远程法术将 单体连击",
+    "faction": "SHEN",
+    "heroClass": "ARCHER",
+    "quality": "GOD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1425,
+      "atk": 198,
+      "def": 85,
+      "speed": 127,
+      "critRate": 0.16,
+      "critDamage": 1.65,
+      "dodgeRate": 0.08,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 108,
+      "atk": 13.0,
+      "def": 6.0,
+      "speed": 1.1
+    },
+    "skillIds": [
+      "skill_gen_normal_archer",
+      "skill_gen_ult_1246"
+    ],
+    "avatar": "avatar_gen_1246",
+    "model": "model_gen_1246",
+    "description": "姬昌前往朝歌途中偶遇一婴儿并收作义子，云中子收其为徒并命名为雷震子。后下山助周灭纣，时常担任先锋。殷商灭亡后，肉身成圣。"
+  },
+  {
+    "id": "hero_gen_1262",
+    "name": "李靖",
+    "title": "范围辅助将 净化再动",
+    "faction": "SHEN",
+    "heroClass": "SUPPORT",
+    "quality": "GOD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1451,
+      "atk": 169,
+      "def": 87,
+      "speed": 122,
+      "critRate": 0.12,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 108,
+      "atk": 13.0,
+      "def": 6.0,
+      "speed": 1.1
+    },
+    "skillIds": [
+      "skill_gen_normal_support",
+      "skill_gen_ult_1262"
+    ],
+    "avatar": "avatar_gen_1262",
+    "model": "model_gen_1262",
+    "description": "曾任陈塘关总兵，育有三子，分别是金吒、木吒和哪吒。后助周武王讨伐商纣，立有大功。功成名遂之后，退隐山林潜心修练，终于得道登天，位列仙班。"
+  },
+  {
+    "id": "hero_gen_1271",
+    "name": "元始天尊",
+    "title": "范围防御将 十字控制",
+    "faction": "SHEN",
+    "heroClass": "GUARDIAN",
+    "quality": "GOD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1976,
+      "atk": 141,
+      "def": 114,
+      "speed": 103,
+      "critRate": 0.12,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.14
+    },
+    "growth": {
+      "hp": 108,
+      "atk": 13.0,
+      "def": 6.0,
+      "speed": 1.1
+    },
+    "skillIds": [
+      "skill_gen_normal_guardian",
+      "skill_gen_ult_1271"
+    ],
+    "avatar": "avatar_gen_1271",
+    "model": "model_gen_1271",
+    "description": "与太上老君、通天教主同出于鸿钧道人门下，三教共同签压“封神榜”后，遣姜子牙下山助纣灭商执行封神的计划。"
+  },
+  {
+    "id": "hero_gen_2018",
+    "name": "惧留孙",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_2018"
+    ],
+    "avatar": "avatar_gen_2018",
+    "model": "model_gen_2018",
+    "description": "惧留孙，无双猛将。应星穹召唤降临浮空仙城，可历经升阶与封神突破觉醒终极神格。"
+  },
+  {
+    "id": "hero_gen_2020",
+    "name": "慈航道人",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_2020"
+    ],
+    "avatar": "avatar_gen_2020",
+    "model": "model_gen_2020",
+    "description": "慈航道人，无双猛将。应星穹召唤降临浮空仙城，可历经升阶与封神突破觉醒终极神格。"
+  },
+  {
+    "id": "hero_gen_2021",
+    "name": "普贤真人",
+    "title": "无双猛将",
+    "faction": "QUN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_2021"
+    ],
+    "avatar": "avatar_gen_2021",
+    "model": "model_gen_2021",
+    "description": "普贤真人，无双猛将。应星穹召唤降临浮空仙城，可历经升阶与封神突破觉醒终极神格。"
+  },
+  {
+    "id": "hero_gen_2024",
+    "name": "通天教主",
+    "title": "无双猛将",
+    "faction": "SHEN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 864,
+      "atk": 101,
+      "def": 48,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_2024"
+    ],
+    "avatar": "avatar_gen_2024",
+    "model": "model_gen_2024",
+    "description": "通天教主，无双猛将。应星穹召唤降临浮空仙城，可历经升阶与封神突破觉醒终极神格。"
+  },
+  {
+    "id": "hero_gen_3003",
+    "name": "孙尚香",
+    "title": "远程输出将 直线物攻",
+    "faction": "WU",
+    "heroClass": "ARCHER",
+    "quality": "GOD",
+    "isMainHero": false,
+    "base": {
+      "hp": 1361,
+      "atk": 198,
+      "def": 81,
+      "speed": 127,
+      "critRate": 0.16,
+      "critDamage": 1.65,
+      "dodgeRate": 0.08,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 108,
+      "atk": 13.0,
+      "def": 6.0,
+      "speed": 1.1
+    },
+    "skillIds": [
+      "skill_gen_normal_archer",
+      "skill_gen_ult_3003"
+    ],
+    "avatar": "avatar_gen_3003",
+    "model": "model_gen_3003",
+    "description": "孙权之妹。自幼喜好武艺，手下侍女皆带刀具，常以与人击剑为乐，有不让须眉之志。因嫁与“枭雄”刘备，世称“枭姬”。"
+  },
+  {
+    "id": "hero_gen_3015",
+    "name": "玉帝",
+    "title": "无双猛将",
+    "faction": "SHEN",
+    "heroClass": "WARRIOR",
+    "quality": "BLUE",
+    "isMainHero": false,
+    "base": {
+      "hp": 966,
+      "atk": 114,
+      "def": 50,
+      "speed": 92,
+      "critRate": 0.08,
+      "critDamage": 1.55,
+      "dodgeRate": 0.05,
+      "blockRate": 0.04
+    },
+    "growth": {
+      "hp": 68,
+      "atk": 7.5,
+      "def": 3.6,
+      "speed": 0.7
+    },
+    "skillIds": [
+      "skill_gen_normal_warrior",
+      "skill_gen_ult_3015"
+    ],
+    "avatar": "avatar_gen_3015",
+    "model": "model_gen_3015",
+    "description": "天帝"
   }
 ]

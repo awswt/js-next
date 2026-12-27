@@ -1179,14 +1179,24 @@ export function parseRewardList(raw: string, label: string): Reward[] {
   return parsed.data;
 }
 
+export function getActiveEquippedTitleId(
+  tables: LoadedTables,
+  owned: readonly PlayerTitleRow[],
+  now: number,
+): number | null {
+  const equipped = owned.find((row) => row.isEquipped);
+  if (!equipped) return null;
+  const def = getQuestIndex(tables).achievementsById.get(equipped.titleId);
+  if (!def || now >= titleExpiresAt(def, equipped.claimedAt)) return null;
+  return equipped.titleId;
+}
+
 export function getEquippedTitleName(
   tables: LoadedTables,
   owned: readonly PlayerTitleRow[],
   now: number,
 ): string | null {
-  const equipped = owned.find((row) => row.isEquipped);
-  if (!equipped) return null;
-  const def = getQuestIndex(tables).achievementsById.get(equipped.titleId);
-  if (!def || now >= titleExpiresAt(def, equipped.claimedAt)) return null;
-  return def.name;
+  const activeId = getActiveEquippedTitleId(tables, owned, now);
+  if (activeId === null) return null;
+  return getQuestIndex(tables).achievementsById.get(activeId)?.name ?? null;
 }

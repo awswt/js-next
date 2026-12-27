@@ -11,6 +11,11 @@
  */
 import type { BattleSkill } from '../battle/types.js';
 import type { HeroClass } from '../types/enums.js';
+import type { MainHeroActiveSkillCombat, MainHeroStarTechRow } from '../schemas/main-hero-star-progression.schema.js';
+import {
+  collectStarTechGrantedSkillIds,
+  mergeMainHeroSkillCombat,
+} from './main-hero-star-progression.js';
 
 export const DEFAULT_MAIN_HERO_FORM_ID = '1001';
 export const DEFAULT_MAIN_HERO_ACTIVE_SKILL_ID = '2189';
@@ -566,14 +571,59 @@ export const P0_INITIAL_OWNED_SKILL_IDS: readonly string[] = Object.freeze([DEFA
  * 六初始流派来自创角池，必须由创角流程或 GM 调试显式赋权；星灵科技进阶与 12 个星域战技
  * 在权威 star_techs / require_practice 数据与校验接入前不得按伪造节点或总等级自动发放。
  */
-export function evaluateMainHeroProgressionUnlocks(): {
-  unlockedForms: Array<{ formId: string; source: 'initial' }>;
-  unlockedSkills: Array<{ skillId: string; source: 'initial' }>;
+export type MainHeroUnlockSource = 'initial' | 'star-tech';
+
+/**
+ * 养成解锁判定（R3-C）：
+ * - 传入玩家等级 + 修为 + star_techs 行时，按配置解锁 1002/1003/1004
+ *   （等级达到 unlock.level 且修为达到 unlock.requirePractice）；
+ * - 形态解锁时同时发放该形态的 defaultGiftSkillId，及修为已达成的星灵节点
+ *   `skill` 奖励（仅限已在战斗白名单内的主动技）；
+ * - 不传上下文时保持旧语义（仅初始形态 1001 + 初始主动技 2189）。
+ */
+export function evaluateMainHeroProgressionUnlocks(ctx?: {
+  playerLevel: number;
+  practice: number;
+  starTechRows: readonly MainHeroStarTechRow[];
+}): {
+  unlockedForms: Array<{ formId: string; source: MainHeroUnlockSource }>;
+  unlockedSkills: Array<{ skillId: string; source: MainHeroUnlockSource }>;
 } {
-  return {
-    unlockedForms: [{ formId: DEFAULT_MAIN_HERO_FORM_ID, source: 'initial' }],
-    unlockedSkills: [{ skillId: DEFAULT_MAIN_HERO_ACTIVE_SKILL_ID, source: 'initial' }],
+  const unlockedForms: Array<{ formId: string; source: MainHeroUnlockSource }> = [
+    { formId: DEFAULT_MAIN_HERO_FORM_ID, source: 'initial' },
+  ];
+  const unlockedSkills: Array<{ skillId: string; source: MainHeroUnlockSource }> = [
+    { skillId: DEFAULT_MAIN_HERO_ACTIVE_SKILL_ID, source: 'initial' },
+  ];
+  if (!ctx) return { unlockedForms, unlockedSkills };
+
+  const seenSkills = new Set(unlockedSkills.map((item) => item.skillId));
+  const pushSkill = (skillId: string, source: MainHeroUnlockSource): void => {
+    if (seenSkills.has(skillId)) return;
+    seenSkills.add(skillId);
+    unlockedSkills.push({ skillId, source });
   };
+  const level = Math.max(0, Math.floor(ctx.playerLevel));
+  const practice = Math.max(0, Math.floor(ctx.practice));
+
+  for (const form of MAIN_HERO_FORM_DEFS) {
+    if (form.unlock.kind !== 'star-tech') continue;
+    if (level < form.unlock.level || practice < form.unlock.requirePractice) continue;
+    unlockedForms.push({ formId: form.id, source: 'star-tech' });
+    if (isMainHeroSkillBattleReady(form.defaultGiftSkillId)) {
+      pushSkill(form.defaultGiftSkillId, 'star-tech');
+    }
+  }
+
+  const unlockedFormIds = unlockedForms.map((item) => item.formId);
+  for (const skillId of collectStarTechGrantedSkillIds(ctx.starTechRows, practice)) {
+    const def = MAIN_HERO_SKILL_BY_ID.get(skillId);
+    if (!def || def.kind !== 'active' || !isMainHeroSkillBattleReady(skillId)) continue;
+    if (!unlockedFormIds.some((formId) => isMainHeroSkillDomainCompatible(skillId, formId))) continue;
+    pushSkill(skillId, 'star-tech');
+  }
+
+  return { unlockedForms, unlockedSkills };
 }
 
 /**
@@ -584,7 +634,13 @@ export function evaluateMainHeroProgressionUnlocks(): {
  * 新号默认拥有的 2189 横扫千军，其原表 spell_modify=0.1）在补齐原版结算前只能
  * 作为已拥有数据保留，不得发放为可用、装备、自动替换或注入战斗。
  */
-export const MAIN_HERO_BATTLE_READY_SKILL_IDS: ReadonlySet<string> = new Set(['2005', '2006']);
+export const MAIN_HERO_BATTLE_READY_SKILL_IDS: ReadonlySet<string> = new Set([
+  '2005', '2006',
+  // R3-C：四形态默认绝技 + 星灵节点发放绝技（效果来自 main-hero-progression.json）
+  '2189', '2190', '2192', '2193',
+  '2188', '2147', '2148', '2194', '2197', '2175',
+  '2195', '2198', '2176', '2196', '2199', '2200',
+]);
 
 /** 主动战技是否已进入可信白名单；普通攻击不走此判定。 */
 export function isMainHeroSkillBattleReady(skillId: string): boolean {
@@ -634,6 +690,7 @@ export function getMainHeroCompatibleSkills(
 export function resolveMainHeroBattleSkills(
   formId: string | null | undefined,
   activeSkillId: string | null | undefined,
+  combatConfig?: Readonly<Record<string, MainHeroActiveSkillCombat>>,
 ): { normalSkill?: BattleSkill; ultimateSkill?: BattleSkill } {
   const form = MAIN_HERO_FORM_BY_ID.get(formId ?? '') ?? MAIN_HERO_FORM_BY_ID.get(DEFAULT_MAIN_HERO_FORM_ID)!;
   if (!isMainHeroFormBattleReady(form.id)) return {};
@@ -646,8 +703,13 @@ export function resolveMainHeroBattleSkills(
     activeDef = gift && isMainHeroSkillCompatible(gift.id, form.id) ? gift : undefined;
   }
 
+  const ultimateBase = activeDef
+    ? combatConfig
+      ? mergeMainHeroSkillCombat(activeDef.battleSkill, combatConfig[activeDef.id])
+      : { ...activeDef.battleSkill }
+    : undefined;
   return {
     normalSkill: { ...normalDef.battleSkill },
-    ...(activeDef ? { ultimateSkill: { ...activeDef.battleSkill } } : {}),
+    ...(ultimateBase ? { ultimateSkill: ultimateBase } : {}),
   };
 }

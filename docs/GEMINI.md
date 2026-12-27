@@ -31,7 +31,7 @@
 ## 3. 审计工作流（Audit Workflow）
 
 1. **读状态**：审阅 `ROADMAP.md` 与 `git_inspect`（status / diff_stat / log），确认本次变更范围是否匹配任务目标。
-2. **跑门禁**：并发执行 `pnpm typecheck`、`pnpm test`、`pnpm build`（或对应模块的验证脚本）。
+2. **跑门禁**：按顺序串行执行 `pnpm typecheck`、限流全量测试（单包串行 + `--maxWorkers=2`，禁止与 `typecheck`/`build` 并发叠加拉满本机 CPU，详见 `AGENTS.md` §5.6）、`pnpm build`（或对应模块的定向验证脚本）。
 3. **查红线**：
    - 检查 `packages/shared` 是否保持前后端及 `apps/admin` 单一数据源；
    - 检查服务端是否具备完整 Zod 校验、PostgreSQL 16 + SQLite 双端迁移一致与串行事务保护；

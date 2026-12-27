@@ -72,8 +72,14 @@ function Wp9SoulPanelBody() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2" data-testid="wp9-soul-panel">
-      <div className="scrollbar-none flex shrink-0 gap-1 overflow-x-auto pb-0.5">
-        {heroes.slice(0, 16).map((hero) => (
+      <div className="flex shrink-0 items-center justify-between text-[10px] text-mist-400">
+        <span>选择炼魂武将</span>
+        <span className="tabular-nums" data-testid="wp9-soul-hero-count">
+          共 {heroes.length} 名，全部可选
+        </span>
+      </div>
+      <div className="scrollbar-none flex shrink-0 gap-1 overflow-x-auto pb-0.5" data-testid="wp9-soul-hero-list">
+        {heroes.map((hero) => (
           <button
             key={hero.id}
             type="button"
@@ -186,20 +192,50 @@ function Wp9SoulPanelBody() {
             >
               {busy === 'convert' ? '转换中…' : '6 蓝魂 → 红魂'}
             </button>
-            <button
-              type="button"
-              disabled={busy !== null || data.colors.orange < 120}
-              onClick={() =>
-                void run(
-                  'skill',
-                  () => wp9Api.exchangeSoul({ heroId, mode: 'skill', exchangeId: 2 }),
-                  '120 橙魂已炼为 240 技能点',
-                )
-              }
-              className={`min-h-[44px] rounded-xl border border-white/15 bg-ink-950/45 px-1 text-[11px] font-semibold text-mist-200 disabled:opacity-45 ${FOCUS_RING}`}
-            >
-              {busy === 'skill' ? '炼魂中…' : '120 橙魂 → 技能点'}
-            </button>
+          </div>
+
+          <div className="shrink-0 rounded-xl border border-white/10 bg-ink-950/25 p-2" data-testid="wp9-orange-exchanges">
+            <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-mist-300">
+              <span>橙魂熔炉兑换</span>
+              <span className="tabular-nums text-amber-300">
+                持有橙魂 {formatNumber(data.colors.orange)}
+              </span>
+            </div>
+            {data.orangeExchanges.length === 0 ? (
+              <p className="text-[11px] text-mist-400">暂无可用兑换项。</p>
+            ) : (
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {data.orangeExchanges.map((exchange) => (
+                  <button
+                    key={exchange.id}
+                    type="button"
+                    data-testid={`wp9-orange-exchange-${exchange.id}`}
+                    disabled={busy !== null || !exchange.affordable}
+                    onClick={() =>
+                      void run(
+                        `skill-${exchange.id}`,
+                        () =>
+                          wp9Api.exchangeSoul({
+                            heroId,
+                            mode: 'skill',
+                            exchangeId: exchange.id,
+                          }),
+                        `${exchange.orangeCost} 橙魂已炼为 ${exchange.skillPoints} 技能点`,
+                      )
+                    }
+                    className={`min-h-[44px] rounded-xl border border-white/15 bg-ink-950/45 px-2 text-left text-[11px] font-semibold text-mist-200 disabled:opacity-45 ${FOCUS_RING}`}
+                  >
+                    <span className="block">
+                      {busy === `skill-${exchange.id}` ? '炼魂中…' : exchange.description}
+                    </span>
+                    <span className="mt-0.5 block text-[10px] font-normal text-mist-400">
+                      成功率 {exchange.chance}% ·{' '}
+                      {exchange.affordable ? '可兑换' : `还需 ${formatNumber(exchange.orangeCost - data.colors.orange)} 橙魂`}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-white/10 bg-ink-950/25 p-2">

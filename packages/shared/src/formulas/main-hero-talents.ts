@@ -97,6 +97,10 @@ export interface MainHeroTalentBonus {
   defPct: number;
   spdFlat: number;
   critRateBonus: number;
+  /** R3-C 星灵科技（star_techs spec_*）叠加的平战属性，仅作用于主角。 */
+  hpFlat?: number;
+  atkFlat?: number;
+  defFlat?: number;
 }
 
 export function clampMainHeroTalentStars(stars: number): number {
@@ -127,6 +131,27 @@ export function calcMainHeroTalentUpgradeCost(currentStars: number): MainHeroTal
         : 0
       : 10 + tier * 15 + (isBreakthrough ? 20 : 0);
   return { practice, divineSoul };
+}
+
+/** 计算单个形态从 0 星升至 stars 累计已消耗的修为（复用升级单价公式）。 */
+export function calcMainHeroTalentCumulativePracticeCost(stars: number): number {
+  const safe = clampMainHeroTalentStars(stars);
+  let total = 0;
+  for (let i = 0; i < safe; i += 1) {
+    total += calcMainHeroTalentUpgradeCost(i)?.practice ?? 0;
+  }
+  return total;
+}
+
+/** 汇总所有形态天赋升星累计已消耗的修为。 */
+export function calcTotalMainHeroTalentSpentPractice(
+  rows: ReadonlyArray<{ stars: number }>,
+): number {
+  let total = 0;
+  for (const row of rows) {
+    total += calcMainHeroTalentCumulativePracticeCost(row.stars);
+  }
+  return total;
 }
 
 function roundStat(value: number): number {

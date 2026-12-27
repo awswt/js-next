@@ -197,12 +197,21 @@ export type TreasureResolution =
   | { ok: false; reason: string };
 
 /** 把原版宝藏类型解析为重制版奖励；未映射模板类型明确返回失败原因。 */
-export function resolveTreasureReward(treasureType: number, amount: number): TreasureResolution {
+export function resolveTreasureReward(treasureType: number, amount: number, param0?: number): TreasureResolution {
   const safeAmount = Math.floor(Number.isFinite(amount) ? amount : 0);
   if (safeAmount <= 0) return { ok: false, reason: '奖励数量必须为正整数' };
   const spec = WP7_TREASURE_SPECS[treasureType];
   if (!spec) return { ok: false, reason: `原版宝藏类型 ${treasureType} 尚未映射到重制版资产` };
   if (spec.mode === 'unsupported') return { ok: false, reason: spec.reason };
+  if (treasureType === 91) {
+    if (param0 === undefined || !Number.isInteger(param0) || param0 <= 0) {
+      return { ok: false, reason: '神性奖励缺少元素类型 param0，无法入账对应元素钱包' };
+    }
+    return {
+      ok: true,
+      grant: { kind: spec.kind, key: `god_element:${param0}`, label: `${spec.label}·${param0}`, amount: safeAmount },
+    };
+  }
   return {
     ok: true,
     grant: { kind: spec.kind, key: spec.key, label: spec.label, amount: safeAmount },

@@ -5,7 +5,10 @@ import {
   type HeroVisualEntry,
   type HeroVisualIndex,
 } from '@js/shared';
+import rawHeroArtAliases from './hero-art-aliases.generated.json';
 import rawHeroVisualIndex from './hero-visual-index.generated.json';
+
+const HERO_ART_ALIASES = rawHeroArtAliases as Readonly<Record<string, string>>;
 
 const EMPTY_INDEX: HeroVisualIndex = {
   schemaVersion: 1,
@@ -42,8 +45,17 @@ export function getHeroVisualIndex(): HeroVisualIndex {
 function lookupEntry(templateId: string | null | undefined): HeroVisualEntry | null {
   if (!templateId) return null;
   const heroes = HERO_VISUAL_INDEX.heroes;
-  if (!Object.prototype.hasOwnProperty.call(heroes, templateId)) return null;
-  return heroes[templateId] ?? null;
+  if (Object.prototype.hasOwnProperty.call(heroes, templateId)) {
+    return heroes[templateId] ?? null;
+  }
+  // 53 名显式同名补录武将复用基准武将的视觉绑定；未知 ID 依然严格返回 null。
+  if (Object.prototype.hasOwnProperty.call(HERO_ART_ALIASES, templateId)) {
+    const targetId = HERO_ART_ALIASES[templateId];
+    if (targetId && Object.prototype.hasOwnProperty.call(heroes, targetId)) {
+      return heroes[targetId] ?? null;
+    }
+  }
+  return null;
 }
 
 /** 只按当前武将 ID 精确查找，绝不跨武将借用视觉资产。 */

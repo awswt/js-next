@@ -9,7 +9,11 @@ import type { PercentageModifiers, StatBonus } from './stats.js';
 import type { StatKey } from '../schemas/tables.schema.js';
 import type {
   Wp8BonusView,
+  Wp8DivineGeneralSettingsRow,
+  Wp8DivineGeneralTrainingRow,
   Wp8DivineStarRow,
+  Wp8DivineTrialStageRow,
+  Wp8GeneralBookGuardRow,
   Wp8GeneralBookTemplateRow,
   Wp8GeneralShengjieBagRow,
   Wp8GeneralShengjieTemplateRow,
@@ -812,4 +816,139 @@ export function buildGeneralStarPoolEntries(
     });
   }
   return entries;
+}
+
+// ───────────────────────── Ch.20–22 配置驱动查询与结算纯函数 ─────────────────────────
+
+/** Ch.20：读取某神将录条目的守卫战配置；缺失返回 null（调用方报配置缺失）。 */
+export function getGeneralBookGuard(
+  tables: Wp8ProgressionTables,
+  bookId: number,
+): Wp8GeneralBookGuardRow | null {
+  const guards = tables.general_book_guards;
+  if (!guards || guards.length === 0) return null;
+  return guards.find((row) => row.book_id === bookId) ?? null;
+}
+
+/** Ch.20：校验守卫配置引用的武将模板是否都存在，返回缺失模板 id 列表。 */
+export function validateGuardEnemyTemplates(
+  guard: Pick<Wp8GeneralBookGuardRow, 'enemy_template_ids'>,
+  hasHero: (heroId: string) => boolean,
+): string[] {
+  return guard.enemy_template_ids.filter((heroId) => !hasHero(heroId));
+}
+
+/** Ch.21：按星树读取神将试炼关卡配置。 */
+export function getDivineTrialStage(
+  tables: Wp8ProgressionTables,
+  treeId: number,
+): Wp8DivineTrialStageRow | null {
+  const stages = tables.divine_trial_stages;
+  if (!stages || stages.length === 0) return null;
+  return stages.find((row) => row.tree_id === treeId) ?? null;
+}
+
+/** Ch.22：神将培养/兑换全局参数（缺失返回 null）。 */
+export function getDivineGeneralSettings(
+  tables: Wp8ProgressionTables,
+): Wp8DivineGeneralSettingsRow | null {
+  const rows = tables.divine_general_settings;
+  if (!rows || rows.length === 0) return null;
+  return [...rows].sort((a, b) => a.id - b.id)[0] ?? null;
+}
+
+/** Ch.22：升到 `nextLevel` 所需经验行；缺失返回 null。 */
+export function getDivineTrainingLevelRequirement(
+  tables: Wp8ProgressionTables,
+  nextLevel: number,
+): Wp8DivineGeneralTrainingRow | null {
+  const rows = tables.divine_general_training;
+  if (!rows || rows.length === 0) return null;
+  return rows.find((row) => row.level === nextLevel) ?? null;
+}
+
+export interface DivineTrainingOutcome {
+  level: number;
+  exp: number;
+  leveled: number;
+}
+
+/**
+ * Ch.22：神将培养结算——按配置表经验曲线逐级升级，受 train_max_level 限制。
+ * 配置表缺失或等级无对应经验行时停止升级（不硬编码上限/阈值）。
+ */
+export function resolveDivineTraining(
+  tables: Wp8ProgressionTables,
+  levelInput: number,
+  expInput: number,
+): DivineTrainingOutcome {
+  const settings = getDivineGeneralSettings(tables);
+  let level = Math.max(1, Math.floor(levelInput));
+  let exp = Math.max(0, Math.floor(expInput));
+  let leveled = 0;
+  if (!settings) return { level, exp, leveled };
+  const maxLevel = Math.max(1, settings.train_max_level);
+  const guardLimit = Math.max(0, (tables.divine_general_training?.length ?? 0) + 1);
+  while (level < maxLevel && leveled <= guardLimit) {
+    const next = getDivineTrainingLevelRequirement(tables, level + 1);
+    if (!next || exp < next.exp) break;
+    exp -= next.exp;
+    level = next.level;
+    leveled += 1;
+  }
+  return { level, exp, leveled };
+}
+
+/**
+ * Ch.21/22：神将试炼奖励换算为统一 Reward 列表（CURRENCY 通道由服务端 applyRewards 发放）。
+ * currencyId 固定为 WP8 专属钱包 id，不占用主线货币。
+ */
+export const WP8_ORANGE_SOUL_CURRENCY = 'wp8_orange_soul';
+export const WP8_SKILL_POINT_CURRENCY = 'wp8_skill_point';
+
+export interface Wp8CurrencyReward {
+  type: 'CURRENCY';
+  currencyId: string;
+  amount: number;
+}
+
+export function buildDivineTrialRewards(stage: Wp8DivineTrialStageRow): Wp8CurrencyReward[] {
+  const rewards: Wp8CurrencyReward[] = [];
+  if (stage.soul_reward > 0) {
+    rewards.push({ type: 'CURRENCY', currencyId: WP8_ORANGE_SOUL_CURRENCY, amount: stage.soul_reward });
+  }
+  if (stage.skill_point_reward > 0) {
+    rewards.push({
+      type: 'CURRENCY',
+      currencyId: WP8_SKILL_POINT_CURRENCY,
+      amount: stage.skill_point_reward,
+    });
+  }
+  return rewards;
+}
+
+/**
+ * Ch.21：试炼次数门禁判定——返回 null 表示可挑战，否则返回拒绝原因。
+ */
+export function checkDivineTrialAttempt(
+  stage: Wp8DivineTrialStageRow,
+  attemptsUsed: number,
+  completedToday: boolean,
+): 'completed' | 'exhausted' | null {
+  if (completedToday) return 'completed';
+  if (attemptsUsed >= stage.daily_limit) return 'exhausted';
+  return null;
+}
+
+/**
+ * Ch.20：橙魂铜钱购买门禁——返回 null 表示可购买，否则返回当前已购/上限。
+ */
+export function checkSoulPurchaseLimit(
+  settings: Wp8DivineGeneralSettingsRow,
+  boughtToday: number,
+  amount: number,
+): { allowed: boolean; nextBought: number; limit: number } {
+  const limit = Math.max(0, settings.soul_daily_limit);
+  const nextBought = boughtToday + amount;
+  return { allowed: nextBought <= limit, nextBought, limit };
 }
