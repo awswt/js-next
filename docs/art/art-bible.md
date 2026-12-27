@@ -3,7 +3,10 @@
 > 版本：v1.5 ｜ 2026-12-18 创意总监拍板后落盘；同日负责人裁决补记（§0 第 6/7/8/10 条）与解包结论采纳（§0 第 9 条，含二次全量动作/特效库更新与手游双轨 2D 规格拍板）
 > 范围：全量 395 名武将的 2D 立绘 / 头像 / Cut-in、3D 模型 / 贴图 / 动作、战斗特效、角色舞台与资产验收
 > 上位基线：[ART_DIRECTION.md](../ART_DIRECTION.md)、[DESIGN.md](../DESIGN.md)
-> 效力：本文记录创意总监美学总锚与品阶权重基准；**2026-12-24 起，实际 3D/2D/特效生产管线已切换为 [`UNIFIED_ART_UPGRADE_PLAN.md`](UNIFIED_ART_UPGRADE_PLAN.md)（极致原模翻新 + Blender 5.3 保骨保动画 + ComfyUI Krea2 Turbo + `unity_meta.json` 粒子回放，见 `ADR-20261226-05`）**，下文 §0 中早期 Hunyuan3D 从零建模 / 15 骨重绑 / Animagine XL 4.0 条目仅保留作历史参考，画风/品阶权重与命名规范继续生效。
+> 效力（2026-12-27 同步）：本文保留创意总监美学总锚、战场五层视觉可读性与品阶演出梯度基准。以下早期条款已由现行决策替代，仅留作历史参考、不再作为执行红线：
+> 1. 3D/2D/特效生产管线已由 [`UNIFIED_ART_UPGRADE_PLAN.md`](UNIFIED_ART_UPGRADE_PLAN.md) v2.1.0 与 [`ASSET-COMPRESSION-AND-LOADING-NORM.md`](ASSET-COMPRESSION-AND-LOADING-NORM.md) 覆盖（极致原模翻新 36–47 骨共享骨架 + ComfyUI Krea2 Turbo 2× 贴图，替代早期 Hunyuan3D 从零建模 / 15 骨重绑 / Animagine XL 4.0）；
+> 2. 2D 画风已由 [`ART_SEMI_AUTO_REFINEMENT_SPEC.md`](ART_SEMI_AUTO_REFINEMENT_SPEC.md) D-06 裁决为「区分男女与长者体型、7.5 头身东方仙侠半厚涂」（废止早期全员性转/全员丝袜高跟条款）；
+> 3. 全量武将池已于阶段 3 扩展至 **448 名**（`data/tables/seed/heroes.json`）。
 
 ---
 

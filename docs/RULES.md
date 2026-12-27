@@ -1,13 +1,13 @@
 # RULES.md — 工程规范、架构红线与合规准则
 
-本文件为《将神》现代重制项目的强制性规则，所有人类开发者与 AI 代理（Gemini / Antigravity）均须严格遵守。
+本文件为《将神》现代重制项目的强制性规则，所有人类开发者与 AI 代理（DSH / Codex / Antigravity）均须严格遵守。
 
 ---
 
 ## 1. 合法性与个人纪念边界
 
 1. **严格限定个人学习与纪念用途**：本项目仅用于个人技术研究、经典游戏机制复刻与怀旧体验，**禁止**任何形式的商业化发行、收费充值系统接入、公网私服运营或对外分发原版受版权保护的美术/音频资源包。
-2. **原始资产隔离与开源边界**：从原版 APK 提取的原始文件统一存放于 `raw_assets/`，解析产生的中间数据存放在 `data/tables/extracted/`；两者均严格纳入 `.gitignore`，绝不入库或对外分发。Git 开源仓库仅托管自主编写的源代码、脱敏示例配置、工程文档（`docs/`）以及经 Git LFS 托管的自制/AI 重绘衍生游戏资产。
+2. **原始资产隔离与开源边界**：原版完整解包检索仓位于 `E:\google\workspace\js\js-origin`（首选逻辑与表查询），初次解包与烘焙美术对照仓位于 `E:\google\workspace\js\raw_assets`（全程只读不改），解析中间数据位于 `data/tables/extracted/`；上述目录均严禁纳入 Git 仓库或对外分发。Git 开源仓库仅托管自主编写的源代码、脱敏示例配置、工程文档（`docs/`）以及经 Git LFS 托管的自制/翻新衍生游戏资产。
 3. **支付通道默认关闭（Fail-Closed）**：玩家商城与运营活动（VIP 成长、特权卡、礼包、砸金蛋）全部走服务端权威校验，真实法币支付通道默认 `PAYMENT_CHANNELS_ENABLED=false`（法币下单强制返回 `403`），所有核心玩法与奖励均支持游戏内免费元宝、签到或 CDK 体验。
 
 ---
@@ -46,7 +46,7 @@
 
 ## 4. 测试与验收门禁
 
-1. **战斗引擎必测**：`packages/shared` 的九宫格站位目标选择、怒气积攒/释放、伤害/暴击/格挡/闪避、Buff/Debuff、胜负判定必须具备高覆盖率单元测试（Vitest），且同一输入 + 同一 Seed 多次运行结果 100% 一致。
+1. **战斗引擎必测**：`packages/shared` 的 4×4 阵法站位目标选择、怒气积攒/释放、灵兽开场施法、伤害/暴击/格挡/闪避、Buff/Debuff、特技与胜负判定必须具备高覆盖率单元测试（Vitest），且同一输入 + 同一 Seed 多次运行结果 100% 一致。
 2. **服务端核心流必测**：建号 → 领地收菜/升级建筑 → 布阵 → 发起征战 → 结算发奖 → 存档持久化，需有自动化集成测试。
 3. **禁止“盲改盲交”**：每次改动后必须执行对应包的类型检查与测试命令，确认通过后再提交。
 4. **全量单元测试并发限制（防本机 CPU 100% 卡死）**：
@@ -61,8 +61,8 @@
 
 ## 5. Git 与目录管理规范
 
-- **代码仓库路径**：所有源码、开源文档与提交统一在 `E:\google\workspace\js\js-next`（`https://github.com/awswt/js-next`，已于 2026-12-19 设为 Public 开源）进行；原始资产 `raw_assets/` 物理隔离在父目录 `E:\google\workspace\js\raw_assets\`，绝不进入仓库。
+- **代码仓库路径**：所有源码、开源文档与提交统一在 `E:\google\workspace\js\js-next`（`https://github.com/awswt/js-next`，已于 2026-12-19 设为 Public 开源）进行；原版检索仓 `js-origin/` 与烘焙对照仓 `raw_assets/` 物理隔离在父目录 `E:\google\workspace\js\`，绝不进入仓库。
 - **文档与 LFS 托管**：项目全部非逆向资产类文档统一同步在 `js-next/docs/` 并随仓库提交；客户端生产衍生美术/音频资产（`apps/client/public/assets/` 与 `anime-heroes/`）经 Git LFS 托管。
 - 提交信息遵循 Conventional Commits：`feat:`、`fix:`、`docs:`、`refactor:`、`test:`、`chore:`。
-- 严禁提交以下内容：`node_modules/`、`dist/`、`raw_assets/`、`data/tables/extracted/`、`apps/server/data/*.db*`、`.env`、签名密钥（`*.keystore` / `*.jks` / `keystore.properties`）以及本地代理笔记目录（`.agents/` / `.claude/` / `.dsh/` / `.gemini/`）。
+- 严禁提交以下内容：`node_modules/`、`dist/`、`raw_assets/`、`js-origin/`、`data/tables/extracted/`、`apps/server/data/*.db*`、`.env`、签名密钥（`*.keystore` / `*.jks` / `keystore.properties`）以及本地代理笔记目录（`.agents/` / `.claude/` / `.dsh/` / `.gemini/`）。
 - 对模拟器内原版游戏只做**只读提取**，绝不向模拟器推送修改包或清理其游戏数据。

@@ -7,17 +7,17 @@
 [![Fastify](https://img.shields.io/badge/Fastify-5-000000.svg)](https://fastify.dev/)
 [![Capacitor](https://img.shields.io/badge/Capacitor-7_Android-119eff.svg)](https://capacitorjs.com/)
 
-> 面向现代 3D Web 与跨端体验重构的东方奇幻策略回合制游戏全栈开源工程（灵感致敬经典策略回合制游戏《将神》），支持 **Web 3D 浏览器** 与 **Android APK** 双端游玩，并内置权威服务端支持异步神将榜与实时联网 PK 对战。
+> 面向现代 3D Web 与跨端体验重构的东方奇幻策略回合制游戏全栈开源工程（致敬经典策略回合制游戏《将神》），支持 **Web 3D 浏览器** 与 **Android APK** 双端游玩，并内置权威服务端与独立运营后台（LiveOps Studio），支持异步神将榜、大型国战与实时联网 PK 对战。
 
 ---
 
 ## 核心特性
 
-- **清透二次元东方幻想视听**：昼景悬空仙宫主城（动态云海、体积光柱、三渲二 NPR 着色）、全屏无裁切角色展示舞台（395 名武将三阶立绘切换与鉴赏灯箱）与全量 395 位 15 骨 3D 骨骼武将模型。
-- **确定性九宫格怒气回合制战斗**：前后端共享 `@js/shared` 确定性引擎（Mulberry32 PRNG），支持 3×3 拖拽布阵、1x/2x/3x 倍速回放、大招斜切 Cut-in、24 份 Pro 战斗粒子特效与全武器家族音效同步（`howler.js` + `three.quarks`）。
-- **全系统养成、75 章征战与联网玩法**：70 章原版主线 + 5 章秘境试炼（450 关卡、主城建筑 Lv.30、最高 9 将大阵）、武将招募、装备洗练、星灵星座、护符、科技树、灵兽助战、秘宝迷宫、押镖劫镖、世界聊天、异步神将榜与 WebSocket 实时盲选 PK。
-- **双端运行与零运维部署**：支持本地 SQLite（WAL）零配置启动，也支持 PostgreSQL 16 + Redis 7 Docker Compose 一键部署，并封装为 Capacitor 7 横屏沉浸式 Android APK。
-- **服务端权威与安全防线**：全路由 Zod 校验 + 数据库串行事务保护，生产模式下启用 HMAC-SHA256 防篡改存档导出/导入签名校验。
+- **清透东方幻想 3D 视听**：昼景悬空仙宫主城（含 14 初始地块、10 座外环景观建筑、WP12 建筑 3D 投影与四灵兽奇遇）、136 套 36–47 骨原模翻新共享骨架、全量 448 武将 2D 立绘/头像（含主角四形态 8 张独立立绘）与「象牙宣纸 × 琉璃星穹」亮底卷轴 16:9 横屏手游 UI。
+- **确定性 4×4 阵法怒气回合制战斗**：前后端共享 `@js/shared` 确定性引擎（Seeded PRNG），支持 4×4 拖拽布阵与阵型科技解锁、多套阵容预设原子换装、灵兽开场施法与 3D 回放、45 种高频原版特技、63 套章节战场 + 23 套通用战场与 780/780 套全内置翻新 VFX、`sfx_v2` 126 条音效及现代/怀旧双配乐切换。
+- **全系统养成、75 章征战与联网玩法**：70 主线 + 5 秘境试炼（450 关卡）、统一 WP10 炼器阁（装备/附魔采石/护符/法宝/宝石/符石/1,200 节点科技树）、皇陵地宫、洞天福地、封魔协作、神将录/将星、龙仙界、封神榜、47 城国战、突袭/乱斗/营救/天梯/组队战/跨服争霸、万宝天阁商城、盛典活动中心、异步神将榜与 WebSocket 实时盲选 PK。
+- **双栈数据库与独立后台**：Drizzle ORM 同步维护 SQLite 与 PostgreSQL 16 共 125 张表定义，配独立 `apps/admin` 运营后台（`:5174`，线上 `/admin` 托管），并支持 Docker Compose 与 Capacitor 7 横屏沉浸式 Android APK 打包。
+- **服务端权威与安全防线**：全路由 Zod 校验、等级解锁守卫、事务串行保护与动态全表 HMAC-SHA256 存档签名验签；法币支付默认 `PAYMENT_CHANNELS_ENABLED=false`（fail-closed）。
 
 ---
 
@@ -25,11 +25,12 @@
 
 | 模块 | 技术选型 |
 | --- | --- |
-| **Monorepo** | `pnpm` Workspaces + `Turborepo` + TypeScript 5（`strict` + `noUncheckedIndexedAccess`） |
-| **前端 3D 客户端** | Vite 6 + React 19 + Three.js (`@react-three/fiber` / `@react-three/drei` / `three.quarks`) + Tailwind CSS 4 + Zustand + Framer Motion |
-| **权威游戏服务端** | Node.js + Fastify 5 + `@fastify/websocket` + Drizzle ORM（SQLite / PostgreSQL + Redis） |
-| **共享引擎内核** | `@js/shared`（Zod 协议、确定性九宫格战斗引擎、属性与战力公式） |
-| **移动端封装** | Capacitor 7（横屏沉浸式 Android APK） |
+| **Monorepo** | `pnpm@11.25.0` Workspaces + `Turborepo` + TypeScript 5.9（`strict` + `noUncheckedIndexedAccess`） |
+| **前端 3D 客户端** | Vite 6.4 + React 19.3 + Three.js 0.187 (`@react-three/fiber` 9.8 / `@react-three/drei` / `three.quarks` / `UnityVfxRuntime`) + Tailwind CSS 4 + Zustand + Framer Motion |
+| **独立运营后台** | `@js/admin`（Vite 6 + React 19 + Tailwind CSS 4，端口 `5174`） |
+| **权威游戏服务端** | Node.js + Fastify 5.12 + `@fastify/websocket` + Drizzle ORM 0.45（PostgreSQL 16 / SQLite 双栈 + Redis 7） |
+| **共享引擎内核** | `@js/shared`（Zod 4.6 协议、确定性 4×4 战斗引擎、统一战力与共享公式） |
+| **移动端封装** | Capacitor 7.6（横屏沉浸式 Android APK） |
 | **资产版本管理** | Git LFS（`apps/client/public/assets/` 与 `apps/client/public/anime-heroes/`） |
 
 ---
@@ -40,16 +41,16 @@
 js-next/
 ├── apps/
 │   ├── client/               # React 19 + Three.js (R3F) 3D 前端客户端（含 Capacitor Android 壳）
-│   ├── server/               # Fastify 5 + WebSocket + Drizzle 权威游戏服务端（SQLite / PG16 双栈）
+│   ├── server/               # Fastify 5 + WebSocket + Drizzle 权威游戏服务端（PG16 / SQLite 双栈）
 │   └── admin/                # Vite 6 + React 19 + Tailwind 4 独立运营后台（LiveOps Studio，端口 5174）
 ├── packages/
-│   └── shared/               # 前后端共享：协议 Schema、确定性战斗引擎、数值公式
+│   └── shared/               # 前后端共享：Zod 契约、确定性 4×4 战斗引擎、数值公式
 ├── data/
-│   └── tables/seed/          # 脱敏数据驱动配置表（武将、技能、关卡、星灵、科技、设计卡）
+│   └── tables/seed/          # 脱敏数据驱动配置表（448 武将、3,360 技能、75 章 450 关等）
 ├── deploy/                   # Nginx 反向代理与生产部署配置
-├── docs/                     # 项目唯一权威文档中心（SSOT：架构、策划、美术/声音圣经、路线图、审计与归档）
-├── scripts/                  # Docker 部署与辅助脚本
-├── tools/extractor/          # 资产提取、转换与压缩脚手架脚本
+├── docs/                     # 项目唯一权威文档中心（SSOT：路线图、剩余差异账本、架构、策划、美术/声音与归档）
+├── scripts/                  # Docker 部署与资产同步脚本
+├── tools/                    # 资产提取与导入校验脚本
 ├── docker-compose.yml        # SQLite 默认部署编排
 ├── docker-compose.postgres.yml # PostgreSQL 16 + Redis 7 联机扩展编排
 ├── start-jiangshen.bat       # Windows 本地一键启动脚本
@@ -65,19 +66,17 @@ js-next/
 
 | 文档 | 说明 |
 | --- | --- |
-| [游戏策划案（GDD）](./docs/DESIGN.md) | 核心循环、经济资源、战斗与系统边界 |
-| [全栈技术架构](./docs/ARCHITECTURE.md) | Monorepo 划分（含 `apps/admin`）、3D 渲染管线、双栈数据库与实时 PK |
-| [UI 与画风升级规范](./docs/ART_DIRECTION.md) | 象牙宣纸 × 琉璃星穹双轨 UI 令牌、组件纪律与渲染规范 |
-| [开发路线图](./docs/ROADMAP.md) | 全阶段里程碑总览、当前美术升级与后续玩法修复排期 |
-| [长期记忆索引](./docs/MEMORY.md) & [架构决策日志（ADR）](./docs/memory/DECISIONS.md) | 已验证环境事实、当前生效架构结论与重大技术裁决 |
-| [工程规范与合规准则](./docs/RULES.md) | 代码质量、权威性红线、PG16/SQLite 双栈迁移与开源边界 |
-| [多 Agent 协作契约](./docs/AGENTS.md) | DSH + AGY + Gemini 协同分工与独立审计门禁 |
-| [Gemini 审计工作指南](./docs/GEMINI.md) | 独立任务审计核查清单 |
+| [开发路线图](./docs/ROADMAP.md) | 已完成里程碑总表、阶段 5 发版收口与阶段 6/7 优化排期 |
+| [当前剩余差异与后续排期总账](./docs/REMAINING-PARITY-AND-BACKLOG.md) | 对齐主分支代码的剩余待办、缺源长尾项与 33 项原版未落地玩法清单 |
+| [长期记忆索引](./docs/MEMORY.md) & [架构决策日志（ADR）](./docs/memory/DECISIONS.md) | 已验证环境事实、原版真源索引与核心技术裁决 |
+| [游戏策划案（GDD）](./docs/DESIGN.md) | 核心循环、经济资源、4×4 战斗与各玩法系统边界 |
+| [全栈技术架构](./docs/ARCHITECTURE.md) | Monorepo 划分、125 张双栈表、3D 按需释放管线与实时 PK |
+| [UI 与画风升级规范](./docs/ART_DIRECTION.md) | 象牙宣纸 × 琉璃星穹双轨 UI 令牌、D-06 画风与原模翻新规范 |
+| [工程规范与合规准则](./docs/RULES.md) | 代码质量、权威性红线、单包串行测试限流与开源边界 |
+| [三方协作与审计契约](./docs/AGENTS.md) & [审计指南](./docs/GEMINI.md) | DSH + Codex + Antigravity 分工、`js-origin` 检索规范与审计门禁 |
 | [Skills 与双端规范矩阵](./docs/SKILLS.md) | Web 3D、Android 横屏适配、手势与性能基准 |
-| [美术与音频文档中心](./docs/art/README.md) | 含 [统一原模翻新升级方案](./docs/art/UNIFIED_ART_UPGRADE_PLAN.md)、[美术圣经](./docs/art/art-bible.md)、[声音圣经](./docs/art/sound-bible.md) 与 [精细化半自动规范](./docs/art/ART_SEMI_AUTO_REFINEMENT_SPEC.md) |
-| [全量玩法对照审计总报告](./docs/FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md) | 81 章全量差异审查与「先美术底座升级、后核心玩法修复」首要任务排期 |
-| [SFX 音效管线文档](./docs/audio/sfx_v2_README.md) | `sfx_v2` 音效库（已扩充至 126 条）声学设计与复验说明 |
-| [历史归档目录](./docs/archive/) | 已完结的 Phase 8.5 / 9 / 9.5 / 9.6 / 9.7 / 10 方案与早期审计只读存档 |
+| [美术与音频文档中心](./docs/art/README.md) | [统一原模翻新方案](./docs/art/UNIFIED_ART_UPGRADE_PLAN.md)、[3D 压缩与按需释放规范](./docs/art/ASSET-COMPRESSION-AND-LOADING-NORM.md)、[美术圣经](./docs/art/art-bible.md)、[声音圣经](./docs/art/sound-bible.md) 与 [SFX 管线说明](./docs/audio/sfx_v2_README.md) |
+| [历史归档目录](./docs/archive/) | 已完结的历史方案与 2026-12-25 原始全量审查快照（只读留存） |
 
 ---
 
@@ -97,70 +96,60 @@ git lfs pull
 # 2. 安装依赖
 pnpm install
 
-# 3. 一键并发启动前端 (:5173) 与权威服务端 (:3001)
+# 3. 启动前端 (:5173) 与权威服务端 (:3001)
 pnpm dev
 
-# 4. 运行全仓类型检查、单元测试与生产构建
+# 4. 类型检查、单包串行限流单元测试（防拉满 CPU）与生产构建
 pnpm typecheck
-pnpm test
+pnpm --filter @js/shared exec vitest run --maxWorkers=2
+pnpm --filter @js/server exec vitest run --maxWorkers=2
+pnpm --filter @js/client exec vitest run --maxWorkers=2
 pnpm build
 ```
 
 ### Windows 一键启动
 
-双击或命令行运行仓库根目录的 [`start-jiangshen.bat`](./start-jiangshen.bat)：自动检测 Node.js 与 pnpm、首次运行自动安装依赖、分别拉起权威服务端（`:3001`）与前端（`:5173`）并在健康检查通过后打开浏览器。设置环境变量 `JS_NEXT_CHECK_ONLY=1` 可执行干跑检查。
+双击或命令行运行仓库根目录的 [`start-jiangshen.bat`](./start-jiangshen.bat)：自动检测 Node.js 与 pnpm、首次运行自动安装依赖、拉起服务端（`:3001`）与前端（`:5173`）并在健康检查通过后打开浏览器。设置 `JS_NEXT_CHECK_ONLY=1` 可执行干跑检查。
 
 ### 组件工坊（Storybook 11）
 
-客户端内置 Storybook，用于脱离权威服务端与 Three.js 场景，快速调试和验收界面组件：
-
 ```bash
-# 开发模式：http://127.0.0.1:6006 （热更新，无需启动 :3001 / :5173）
-pnpm --filter @js/client storybook
-
-# 构建静态站点到 apps/client/storybook-static（已在 .gitignore 中忽略）
+pnpm --filter @js/client storybook         # http://127.0.0.1:6006
 pnpm --filter @js/client build-storybook
 ```
-
-- 故事文件位于 `apps/client/src/stories/`，配置位于 `apps/client/.storybook/`（`preview.tsx` 已注入真实的 `src/index.css` 主题与全局样式）。
-- 已覆盖：主城 HUD（顶栏、底部导航、音画设置、提示条、整栏合成预览）、弹窗与面板（弹窗骨架、画质设置、奖励/资源标签、音量控制）、战斗（战报回放、结算弹窗）、Phase5 组件套件，以及主题色板与玻璃材质速查。
-- 故事通过 `src/stories/fixtures/` 的固定夹具（`midGamePlayerState`、`victoryReport`、`defeatReport` 等）与 `src/stories/helpers/seed.ts` 注入 Zustand 状态，不依赖网络与数据库；桌面（1440×900）与手机横屏（844×390）视口可在工具栏直接切换。
 
 ---
 
 ## Docker 一键部署
 
-前置：Docker Desktop（含 Docker Compose v2）。项目名固定为 `js-next-p6`，容器、网络与命名卷均带该前缀。
+前置：Docker Desktop（含 Docker Compose v2）。项目名固定为 `js-next-p6`。
 
 ```powershell
-# 默认 SQLite 模式（server + nginx，Web 入口 http://localhost:8080）
+# 默认 SQLite 模式（Web 入口 http://localhost:8080）
 .\scripts\deploy.ps1 -Action up
 
 # PostgreSQL 16 + Redis 7 模式
 .\scripts\deploy.ps1 -Action up -Mode postgres
 
-# 查看状态 / 健康检查 / 停止（保留卷）
+# 状态 / 健康检查 / 停止
 .\scripts\deploy.ps1 -Action status
 .\scripts\deploy.ps1 -Action health
 .\scripts\deploy.ps1 -Action down
 ```
-
-- 首次运行如缺少 `JWT_SECRET`（及 postgres 模式的 `POSTGRES_PASSWORD`），脚本会在本地 `.env`（已 gitignore）自动生成随机密钥。
-- 若本机 `3001` / `8080` 端口已被占用，可在执行前设置环境变量 `$env:SERVER_PORT` 与 `$env:WEB_PORT`。
 
 ### 核心服务端环境变量
 
 | 变量 | 说明 | 默认值 |
 | --- | --- | --- |
 | `JWT_SECRET` | JWT 与存档签名密钥（**生产必填**且长度 ≥ 16） | 非生产环境含开发兜底值 |
-| `DB_DIALECT` | 数据库方言 `sqlite` \| `postgres`（主开发与联机环境标准化推荐 `postgres`） | `sqlite` |
+| `DB_DIALECT` | 数据库方言 `sqlite` \| `postgres`（主开发与联机推荐 `postgres`） | `sqlite` |
 | `DATABASE_URL` | 数据库连接串 | `file:<apps/server>/data/jiangshen.db` |
-| `REDIS_URL` | 可选 Redis 地址（仅探活/健康检查与优雅关闭） | 未配置 |
-| `ENABLE_GM` | 旧版 GM 接口兼容开关（生产已由独立 `apps/admin` + `requireAdminAccess` 承接，**生产请保持 `false`**） | `false` |
-| `PAYMENT_CHANNELS_ENABLED` | 真实法币支付通道开关（`fail-closed`），仅 `'true'`/`'1'` 开启；关闭时玩家商城与活动预览、免费/元宝/CDK 参与仍可用 | `false` |
-| `ALLOW_GM_MOCK_RECHARGE` | 允许后台 GM 模拟入账；生产环境仅显式 `'true'` 才开放 | `false` |
-| `PAYMENT_CALLBACK_SECRET` | 受信支付渠道履约回调密钥（请求头 `X-Payment-Callback-Secret`）；未配置时回调接口关闭 | 未配置 |
-| `ADMIN_CONSOLE_KEY` | VIP/后台与 P9.7 事件窗口管理密钥；未配置时受保护的管理接口禁用 | 未配置 |
+| `REDIS_URL` | 可选 Redis 地址（探活与健康检查） | 未配置 |
+| `ENABLE_GM` | 旧版 GM 接口兼容开关（生产请保持 `false`，由 `apps/admin` 承接） | `false` |
+| `PAYMENT_CHANNELS_ENABLED` | 真实法币支付通道开关（`fail-closed`），关闭时免费/元宝/CDK 与活动正常可用 | `false` |
+| `ALLOW_GM_MOCK_RECHARGE` | 允许后台 GM 模拟入账；生产仅显式 `'true'` 才开放 | `false` |
+| `PAYMENT_CALLBACK_SECRET` | 受信支付回调密钥（请求头 `X-Payment-Callback-Secret`） | 未配置 |
+| `ADMIN_CONSOLE_KEY` | 独立后台与活动窗口管理密钥 | 未配置 |
 | `PORT` / `HOST` | 服务端监听端口与地址 | `3001` / `0.0.0.0` |
 | `TABLES_DIR` | 配置表路径 | `../../data/tables/seed` |
 | `CORS_ORIGIN` | 允许的跨域来源 | `*` |
@@ -169,27 +158,21 @@ pnpm --filter @js/client build-storybook
 
 ## Android 客户端构建
 
-Android 壳工程位于 [`apps/client/android`](./apps/client/android)，基于 Capacitor 7 封装（应用 ID：`com.jiangshen.game`）。需要 JDK 21 与 Android SDK（API 35）。
+Android 壳工程位于 [`apps/client/android`](./apps/client/android)，基于 Capacitor 7 封装（应用 ID：`com.jiangshen.game`），需要 JDK 21 与 Android SDK（API 35）。
 
 ```bash
 pnpm --filter @js/client build
 cd apps/client
 pnpm run android:apk           # 构建 Debug APK
-pnpm run android:apk:release   # 构建 Release APK（签名配置见下方说明）
+pnpm run android:apk:release   # 构建 Release APK（本地需配置未入库的 keystore.properties）
 ```
 
-Release 签名需在本地创建被 `.gitignore` 排除的 `apps/client/android/keystore.properties` 与 `apps/client/android/keystore/`，**严禁将签名密钥或口令提交到仓库**。更多真机与终验清单见 [Phase 6.5 交接单](./docs/PHASE6_5_KICKOFF_HANDOFF.md)。
+> 严禁将 `keystore.properties`、`*.keystore` / `*.jks` 或密钥口令提交至仓库。
 
 ---
 
-## 参与贡献与安全
+## 参与贡献、安全与开源协议
 
-- 请阅读 [CONTRIBUTING.md](./CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) 了解分支与提交规范。
-- 若发现安全漏洞或配置隐患，请遵循 [SECURITY.md](./SECURITY.md) 私下反馈。
-
----
-
-## 开源协议与声明
-
+- 请阅读 [CONTRIBUTING.md](./CONTRIBUTING.md)、[CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) 与 [SECURITY.md](./SECURITY.md)。
 - 代码与自主创作/衍生内容基于 **[MIT License](./LICENSE)** 开源。
-- 本项目仅用于个人技术研究、现代 3D 全栈工程实践与经典玩法纪念，**不包含也不分发任何第三方受版权保护的原版美术、音频、脚本或商业游戏二进制文件**，且无任何商业充值与付费功能。
+- 本项目仅用于个人技术研究与经典玩法纪念，**不包含也不分发任何第三方受版权保护的原版美术、音频、脚本或商业游戏二进制文件**，且无任何商业充值与付费功能。

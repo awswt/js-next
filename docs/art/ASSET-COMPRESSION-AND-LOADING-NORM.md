@@ -1,82 +1,69 @@
-# 3D 资产压缩、分档与按需加载规范（Wave A2 定稿）
+# 3D 资产压缩、全量内置与运行期按需释放规范（R4-Art 定稿）
 
-> 适用：`apps/client/public/assets/vfx/**` 及后续 3D 武将/场景 GLB 接入（Phase 11-B）。
-> 工具链：`@gltf-transform/cli@4.5.1`（`optimize`，零新增 Draco/Meshopt 解码依赖）。包管理 `pnpm`。
-> 红线：**严禁把 `art/unified_upgrade_runs` 全量原始 GLB（124.99 MB）直接入库/进 APK**；任何新增 3D 资产必须先过本规范与 `wave-a2-vfx-sfx.test.ts` 体积/VFX 门禁。
+> 适用范围：`apps/client/public/assets/vfx/**`、`public/assets/models/**` 及后续新增 3D 场景/角色/特效资产。
+> 压缩工具：`@gltf-transform/cli@4.5.1`（`optimize`，**禁用 Draco / Meshopt**，移动端零额外解码依赖）。
+> 策略更新（2026-12-27）：经用户拍板取消 APK 体积硬上限，**全部 16 批次翻新资产（含 63 套章节战场、23 套通用战场与 780/780 套翻新 VFX）已全量压缩内置入包**；客户端运行期严格执行「按需解码加载 + 退场 `dispose` 释放 + 共享资源防误释放」策略，保护 WebView 110 显存稳定。
 
-## 1. 压缩口径（`optimize`）
+---
+
+## 1. 压缩参数口径（`optimize`）
 
 | 参数 | 取值 | 说明 |
 | --- | --- | --- |
-| `--compress` | `false` | 禁用 Draco / Meshopt（移动端不引入额外 decoder） |
-| `--texture-compress` / `--texture-size` | `webp` / `256` | 粒子/贴图统一 WebP 256，文件名保持原引用 |
-| `--join` / `--flatten` / `--instance` / `--palette` / `--simplify` | `false` | 保留骨骼、节点动画与原始层级语义 |
-| 保留 meta | `mainClip,hasDissolveAlpha,clips,materials,particleSystems,legacyParticles,trails,nodeTransformClips,particleTexFileMap` | 由原始 `unity_meta.json` 精简，供运行期材质/粒子/动画重建 |
+| `--compress` | `false` | 禁用 Draco / Meshopt，不引入额外解码器 |
+| `--texture-compress` | `webp` | 统一 WebP 贴图压缩（VFX/场景默认 `256`，角色骨架/灵兽默认 `512`） |
+| `--join` / `--flatten` / `--instance` / `--palette` / `--simplify` | `false` | 100% 保留原版骨骼、蒙皮权重、节点动画与原始层级语义 |
+| 伴随元数据 `.meta.json` | 精简保留 | 保留 `mainClip`、`hasDissolveAlpha`、`clips`、`materials`、`particleSystems`、`legacyParticles`、`trails`、`nodeTransformClips`、`particleTexFileMap` |
 
-- 单文件压缩示例：`node node_modules/@gltf-transform/cli/bin/cli.js optimize <src.glb> <dst.glb> --compress false --texture-compress webp --texture-size 256 --join false --flatten false --instance false --palette false --simplify false`
-- 实测压缩率：`skill_fx` 84 套原始 GLB 15.63 MB（16,393,144 B）→ 4.28 MB（4,484,684 B，−72.6%），精简 meta 1.36 MB（1,430,740 B）；单套 0.5 s 左右。
+单文件压缩命令示例：
+```powershell
+node node_modules/@gltf-transform/cli/bin/cli.js optimize <src.glb> <dst.glb> `
+  --compress false --texture-compress webp --texture-size 256 `
+  --join false --flatten false --instance false --palette false --simplify false
+```
 
-## 2. 资产落盘命名与预算
+---
 
-| 目录 | 命名 | 当前规模（Wave A2 完成时） | 预算 / 门禁 |
+## 2. 当前实盘资产目录与规模（2026-12-27 实测）
+
+| 目录（`apps/client/public/assets/`） | 内容说明 | 实测规模（Git LFS） | 运行期加载策略 |
 | --- | --- | --- | --- |
-| `public/assets/vfx/upgraded_pro/` | `<stem>__<stem>.glb` + `.meta.json` | 34 GLB + 34 meta，14.20 MB（68 文件；LFS） | 核心档既有 34 套，不扩表 |
-| `public/assets/vfx/skill_fx/` | `<stem>__<stem>.glb` + `<stem>__<stem>.meta.json` + 聚合 `manifest.json` | 84 GLB + 84 meta + manifest = 169 文件，5.69 MB（GLB 4.28 MB + meta 1.36 MB + manifest 52.5 KB；LFS） | `maxFiles=84`、`budgetMb=10`；测试锁死 169 文件（`manifest.entries.length * 2 + 1`）且 GLB 合计 < 6 MB |
-| `public/assets/vfx/upgraded_particles/` | `pt_<sha1(bytes)前12位>.png`（按内容寻址去重） | 96 文件，5.29 MB（新增 60 张；原 36 张） | 只随被选中的技能特效增量引入 |
-| `public/assets/vfx/catalog/` | `tier-core.ndjson`(2)、`tier-tiered.ndjson`(116)、`tier-cdn.ndjson`(662) | 3 文件，217.3 KB（222,509 B） | 仅索引，不含 GLB；`tiered` 覆盖已内置的 32 条 `upgraded_pro` + 84 条 `skill_fx`，`cdn` 档 662 条与内置资产严格互斥、永不打包 |
-| `public/assets/vfx/` 合计 | — | 30.84 MB（`public/assets` 总计 229.77 MB） | Debug APK 实测约 240.9 MB，较 Wave A1 234.50 MB +6.4 MB |
+| `models/battle_scenes/battle/` | 通用战场场景（`batch_05c`） | 23 文件，5.67 MB | 按战斗模式动态按需加载，退战 `dispose` |
+| `models/battle_scenes/campaign/` | 全部章节战场场景（`batch_07b`） | 63 文件，35.90 MB（总计 87 文件 41.58 MB） | 按当前章节动态按需加载，退战 `dispose` |
+| `models/spirit_beasts/` | 10 只原版灵兽真龙 + 5 套 UI 真龙 | 15 文件，3.23 MB | 按上阵/预览灵兽懒加载 |
+| `models/capital/` | 6 主殿地标 + 25 WP12 建筑 + 14 初始地块 + 10 外环景观建筑等 | 61 文件，11.57 MB | 主城分级加载，共享材质标记保护 |
+| `models/beasts/` | 主城 4 只骨骼奇遇灵兽（白虎/混沌/瑞狮/异兽） | 4 文件，2.21 MB | 仅在对应奇遇点存在时加载，卸载时清理克隆材质与 Mixer |
+| `models/heroes_rigs/` | 全量 36–47 骨去重共享骨架（9 套缺陷骨架已全部无损修复） | 136 文件，81.91 MB | `RUNTIME_EXCLUDED_RIG_STEMS` 已清空；按本场出战阵容懒加载 |
+| `models/heroes_pilot/` | Wave C 3 试点高骨数原型（云霄/美猴王/孟获） | 4 文件，1.14 MB | 保留对照 |
+| `models/heroes/` | 旧版 15 骨武将基线（历史遗留） | 397 文件，172.41 MB | **阶段 5 评估退场**（共享骨架全绿后可择机清理瘦身） |
+| `vfx/upgraded_pro/` | 核心 34 套技能特效（GLB + meta） | 68 文件，14.20 MB | 核心档，战前共享缓存加载 |
+| `vfx/skill_fx/` | 首批 84 套高频技能特效（GLB + meta + manifest） | 169 文件，5.69 MB | 随本场技能列表预热懒加载 |
+| `vfx/all_fx/` | R4-Art-2 全量补齐的其余翻新 VFX（GLB + meta） | 1,154 文件，68.09 MB | 随本场技能与事件按需加载 |
+| `vfx/upgraded_particles/` | 去重 2× 粒子贴图（`pt_<sha1前12>.png`） | 395 文件，55.05 MB | 按内容寻址去重复用 |
+| `vfx/catalog/` | 780 套完整目录分片索引 | 3 文件，0.21 MB | `tier-core`: 2 行、`tier-tiered`: 778 行、`tier-cdn`: **0 行**（780/780 全部本地内置） |
 
-> 780 条完整原始目录（`batch-vfx-catalog.generated.json`，780 条）保持只读，不在本波次改写；`original_motion_fx_baked` 与 `unified_upgrade_runs` 原始产物仍在仓库外 `raw_assets/`、`art/` 下，不入 Git。
+> 2026-12-27 实测全量内置后的 Android Debug APK 体积约 **481.24 MB**；MuMu 12 真机实测关键资源 25/25 HTTP 200、Console Error 0。
 
-### 2.1 Wave R2 战场 / 灵兽 GLB 分档（2026-12-26）
+---
 
-| 目录 | 规模 | 压缩口径 | 预算 / 门禁 |
-| --- | --- | --- | --- |
-| `public/assets/models/spirit_beasts/*.glb`（10 只灵兽） | 10 GLB，2.90 MiB | `optimize` WebP 512 | 核心内置 |
-| `public/assets/models/spirit_beasts/ui/*.glb`（1..5 阶 UI 真龙） | 5 GLB，0.34 MiB | `optimize` WebP 512 | 核心内置，无孤儿模型 |
-| `public/assets/models/battle_scenes/battle/*.glb`（通用战场） | 23 GLB，5.67 MiB | `optimize` WebP 256 | 核心内置 |
-| `public/assets/models/battle_scenes/campaign/*.glb`（核心章节） | 12 GLB，4.59 MiB | `optimize` WebP 256 | 核心内置 |
-| **核心内置 GLB 合计** | **50 GLB，14,150,036 B（13.49 MiB）；另 manifest 12,764 B** | 禁用 Draco/Meshopt | 单文件 ≤1 MiB（实测最大 734,912 B），核心 GLB 总计 ≤15 MiB；`wave-r2-battle-assets.test.ts` 锁死 |
-| 仓库外 `art/asset_cdn/models/battle_scenes/campaign/*.glb` | 51 GLB，32,826,884 B（31.31 MiB） | `optimize` WebP 256 | **仅进 `manifest.cdnCampaigns`，不得落 `public/assets`**；设置 `VITE_BATTLE_SCENE_CDN_BASE` 后按章节加载，未配置时回退通用战场 |
+## 3. 数据驱动索引与共享骨架导入门禁
 
-- 同步脚本：`node scripts/art/sync-wave-r2-battle-assets.mjs [upgradeRunsDir] [cdnOutDir]`；核心档与 CDN 档严格互斥，未入册 GLB 自动清理。
-- `BattleSceneBackdrop` 仅在战斗回放中动态 import 单套场景；`assets/asset-registry.ts` 通过 `markSharedAsset` / `markSharedMaterial` 保护缓存 GLB 与主城共享 PBR 材质，避免退出战斗误释放。
+1. **禁止手写中文技能名映射**：`apps/client/scripts/build-skill-media-index.mjs` 读取 `skills.json`（3,360 行）、`battle-parity.json`（`skill_animations` / `skill_sounds`）与已内置 VFX/SFX 磁盘资产，自动生成 `skill-vfx-index.generated.json` 与 `skill-sfx-index.generated.json`。R4-Art-2 全量内置后，技能 VFX 命中提升至 **2,476 / 3,360**。
+2. **共享骨架防退化门禁**：`08d5c5b` 已加固共享骨架导入校验，包含**零贴图白坯拦截、根节点散架检测与 SHA-256 完整性校验**，任何回退或坏骨在单测阶段即被拦下。
+3. **共享缓存防误释放**：客户端 `asset-registry.ts` 通过 `markSharedAsset` / `markSharedMaterial` 保护共享 GLB 与 PBR 材质，切换战斗或卸载事件节点时仅释放实例独占材质与 `AnimationMixer` 缓存（`stopAllAction` + `uncacheRoot`）。
 
-## 3. 数据驱动索引（禁止手写技能名映射）
+---
 
-- `apps/client/scripts/build-skill-media-index.mjs` 读取 `data/tables/seed/skills.json`（3307 行）、`battle-parity.json`（`skill_animations` 540 行 / `skill_sounds` 291 行）、`batch-vfx-catalog.generated.json` 与磁盘上已内置 VFX 资产，生成：
-  - `apps/client/src/scenes/battle/vfx/skill-vfx-index.generated.json`（88.2 KB / 90,335 B）：现代技能 → 原版 `skill_animations.id` → 四槽 `h/a/f/i`（`handle / attack / fly / hit`）`{stem, 延迟ms, 持续秒}`，仅保留资产已内置的槽位（且丢弃未内置 `handle` 槽后自动清零孤儿 `attack` 延迟，避免空等 2–2.5s）。
-  - `apps/client/src/audio/skill-sfx-index.generated.json`（62.2 KB）：同动画 → 四槽 `{原版音效短名, 延迟ms}`。
-- 覆盖实测（生成期固化）：现代技能 3307 → 命中 3105 → 解析动画 2858；有内置 VFX 槽的技能 1622 / 动画 143；未内置槽位 1661 丢弃；内置资产 117 stem（core 33 + skill 84）。SFX：命中技能 1332 / 动画 180 / 62 个原版短名（全部落盘），空 `skill_sounds` 行 110。
-- 唯一合法关联：`skill_<num>` → 原版 `skills.id`；415 个命名技能（`skill_<hero>_*`、`skill_gen_*`）只按原版 `skills.name` 精确匹配（命中 213 个，含 `skill_zhaoyun_ult`→「七进七出」、`skill_huangzhong_normal`→「百步穿杨」）。**禁止中文名正则或手工错配表**；未命中的核心名将技能（如 `skill_guanyu_ult`「武圣·青龙横斩」）走核心 VFX 档案兜底，不臆造。
-
-## 4. 分档与按需加载
-
-1. **core 档**：34 个既有核心特效（`upgraded_pro`），由 `HERO_SIGNATURE_BINDINGS`/核心档案在战前加载。
-2. **skill 档**：84 个压缩后的高频技能特效（`skill_fx`，含 `apps/client/scripts/skill-vfx-hero-priority.json` 指定的主力阵容优先批次），**懒加载**——`BattleStage` 从 `report.rounds[].actions[]` 收集本场 `{skillId, skillName}` 传入 `BattleVfxLayer`，后者 `preloadForSkills` 预热；首次命中经 `OriginalFxProPlayer.spawnSkillCatalog` → `loadCatalogFxAsset` 加载 GLB+meta；未就绪返回 `false`，当帧回退 `spawnNormal/spawnUlt` 核心特效，加载完成后下一帧接棒。dispose 时清空队列/缓存（`resetVfxTierCache`、`catalogFxCache`）。
-3. **cdn 档**：780 目录中其余 662 条未打包条目只存在于 `tier-cdn.ndjson`（与 `core` 2 条、`tiered` 116 条严格互斥），通过 `loadVfxTier('cdn')` 按需拉取（不预取、不进 APK）；新增 `skill_fx` 资产落册一律先入 `bundle-skill-vfx.mjs` 的引用频次排序 + 预算门禁，再重跑 `build-skill-media-index.mjs` 与 `build-vfx-tiers.mjs`。
-4. 粒子去重：`particleTexFileMap` 的每个值映射为 `pt_<sha1前12>.png`，跨技能同内容只存一份。
-
-## 5. 复现/校验命令
+## 4. 常用重建与校验命令
 
 ```powershell
 cd E:\google\workspace\js\js-next
-# 1) 压缩 84 套技能特效（同时支持 --name=val 与 --name val；预算门禁通过后再写粒子贴图；--force 支持满额重建）
-node apps/client/scripts/bundle-skill-vfx.mjs --max-files 84 --budget-mb 10
-# 2) 重建 VFX / SFX 两套数据索引（数据表或资产变动后必跑）
+# 重建技能 VFX / SFX 数据索引与 780 目录分档索引
 node apps/client/scripts/build-skill-media-index.mjs
-# 3) 重建 780 目录分档 NDJSON（动态扫描 upgraded_pro + skill_fx，保持三片互斥）
 node apps/client/scripts/build-vfx-tiers.mjs
-# 4) 门禁
+
+# 专项资产与 VFX / 场景门禁（遵守单包限流规范）
 pnpm --filter @js/client typecheck
-pnpm --filter @js/client exec vitest run src/__tests__/wave-a2-vfx-sfx.test.ts
-pnpm --filter @js/client exec vitest run          # 全量 61 文件 362 用例
-pnpm --filter @js/client build                    # Vite 生产构建
-pnpm --filter @js/client android:apk              # Debug APK（约 240.9 MB）
+pnpm --filter @js/client exec vitest run src/__tests__/wave-a2-vfx-sfx.test.ts src/__tests__/wave-r2-battle-assets.test.ts src/__tests__/vfx-resilience.test.ts --maxWorkers=2
+pnpm --filter @js/client build
 ```
-
-## 6. 后续武将/场景 3D 资产（含最多 3 试点武将）
-
-- 沿用同一 `optimize` 参数与「先测体积、后入 LFS」流程；单套 GLB 目标 ≤ 1 MB（当前 `skill_fx` 84 套压缩后中位 46.7 KB、最大 `zhao_longbo` 174.0 KB；原始未压缩最大 `jinguangzhen_cast` 1.60 MB；Wave R2 核心战场最大 `chapter_chibi.glb` 717.7 KB）。
-- 新增任何包体资产须同步更新 `wave-a2-vfx-sfx.test.ts` 或对应专项测试的预算断言；未过门禁不得合入。
-- 违反红线（裸 GLB 入库 / 启用 Draco/Meshopt / 手写中文技能名映射）由 `game-reviewer` 或独立审计直接打回。
