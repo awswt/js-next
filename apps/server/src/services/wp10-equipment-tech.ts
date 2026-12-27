@@ -2238,7 +2238,8 @@ export async function enchantEquipment(
   if (!isEnchantableEquipmentType(tables, row.equipmentType)) {
     throw appError('CONFLICT', '该类型装备不可附魔', { equipmentId, equipmentType: row.equipmentType });
   }
-  const templateId = Number(row.templateId);
+  const templateIdMatch = /^(?:main_)?(\d+)$/i.exec(row.templateId);
+  const templateId = templateIdMatch ? Number(templateIdMatch[1]) : Number.NaN;
   const quote = getEnchantEquipmentQuote(tables, {
     equipmentType: row.equipmentType,
     currentEnhanceLevel: row.enhanceLevel,
@@ -2270,7 +2271,7 @@ export async function enchantEquipment(
     const main = tables.equipment_mains.find((entry) => entry.id === quote.raisesMainTo);
     if (main) {
       raisedMainTemplateId = quote.raisesMainTo;
-      patch.templateId = String(quote.raisesMainTo);
+      patch.templateId = `main_${quote.raisesMainTo}`;
       const nextMainName = typeof main.name_fix === 'string' && main.name_fix.length > 0
         ? main.name_fix
         : (typeof main.name === 'string' && main.name.length > 0 ? main.name : '');

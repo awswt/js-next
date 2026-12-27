@@ -139,7 +139,7 @@ export type P7GraveChestClaimRequest = z.infer<typeof P7GraveChestClaimRequestSc
 
 export const P7DongtianDispatchRequestSchema = z.object({
   dongtianId: z.string().min(1).max(64),
-  heroIds: z.array(z.string().min(1).max(128)).min(1).max(9),
+  heroIds: z.array(z.string().min(1).max(128)).min(1).max(3),
 });
 export type P7DongtianDispatchRequest = z.infer<typeof P7DongtianDispatchRequestSchema>;
 

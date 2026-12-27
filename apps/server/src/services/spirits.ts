@@ -1039,7 +1039,9 @@ export async function claimSpiritAscendSalary(
       treasures[key] = (treasures[key] ?? 0) + row.param1;
       rewards.push({ type: `TREASURE_${row.treasureType}`, amount: row.param1 });
     } else {
-      rewards.push({ type: `TREASURE_${row.treasureType}`, amount: row.param1 });
+      throw appError('INTERNAL_ERROR', `未识别的龙仙界俸禄奖励类型：${row.treasureType}`, {
+        treasureType: row.treasureType,
+      });
     }
   }
   if (rewards.length === 0) {

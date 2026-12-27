@@ -113,6 +113,7 @@ import { loadOpponentUnits } from './arena.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { formationDeployCap } from './formations.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
+import { resolveSpiritSpecBonuses } from './spirit-specs.js';
 import {
   computeRoster,
   formationFromRow,
@@ -1809,8 +1810,20 @@ async function computeCombatPowerBreakdownInternal(
     if (bonus) equipmentMetric += weightedBonusMetric(bonus.flatBonuses);
   }
 
-  const fairy = player.fairyId ? tables.gameConfig.fairies.find((row) => row.id === player.fairyId) : undefined;
-  const spiritMetric = fairy ? weightedBonusMetric(fairy.aura) + 10 : 0;
+  const spiritSpecBonuses = spiritRow ? resolveSpiritSpecBonuses(spiritsParity, spiritRow) : undefined;
+  const spiritSpecPctMetric = spiritSpecBonuses
+    ? Math.round(
+        ((spiritSpecBonuses.percentageBonuses.atkPct ?? 0) +
+          (spiritSpecBonuses.percentageBonuses.defPct ?? 0) +
+          (spiritSpecBonuses.percentageBonuses.hpPct ?? 0)) *
+          1000,
+      )
+    : 0;
+  const spiritMetric = spiritRow
+    ? Math.max(0, Math.floor(spiritRow.level)) * 10 +
+      (spiritSpecBonuses ? weightedBonusMetric(spiritSpecBonuses.flatBonuses) : 0) +
+      spiritSpecPctMetric
+    : 0;
   const ownedTemplates = new Set(heroRows.map((row) => row.templateId)).size;
   const recruitMetric =
     ownedTemplates * 10 +

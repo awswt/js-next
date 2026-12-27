@@ -221,4 +221,4 @@ CREATE TABLE IF NOT EXISTS p9_wp10_player_rune_slots (
     opened_at INTEGER NOT NULL
   );
 --> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS uq_p9_wp10_rune_slots_player_slot ON p9_wp10_player_rune_slots(player_id, slot_index);;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_p9_wp10_rune_slots_player_slot ON p9_wp10_player_rune_slots(player_id, slot_index);

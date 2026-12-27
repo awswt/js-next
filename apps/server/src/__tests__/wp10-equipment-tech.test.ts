@@ -1235,10 +1235,10 @@ describe('R3-B 养成闭环：材料消耗 / 附魔挖矿采灵 / 宝石符石�
     expect(capped.json()).toMatchObject({ code: 'CONFLICT', message: '附魔等级不能超过玩家等级' });
     await app.context.db.client.execute({ sql: 'UPDATE players SET level = 200 WHERE id = ?', args: [guest.playerId] });
 
-    // up=1 升阶档（level 11）：enchant_prices 行 weapon 9000 / enchant 50 / weapon_value 420，主模板升到 next_id=2
+    // up=1 升阶档（level 11）：enchant_prices 行 weapon 9000 / enchant 50 / weapon_value 420，主模板由真实 main_1 升到 main_2
     await app.context.db.client.execute({
       sql: 'UPDATE p9_wp10_player_equipment SET enhance_level = 10, template_id = ? WHERE id = ? AND player_id = ?',
-      args: ['1', weapon.id, guest.playerId],
+      args: ['main_1', weapon.id, guest.playerId],
     });
     // 强化石不足 → 400 回滚，铜钱不扣
     await app.context.db.client.execute({
@@ -1271,8 +1271,14 @@ describe('R3-B 养成闭环：材料消耗 / 附魔挖矿采灵 / 宝石符石�
     const nextMain = wp10Tables.equipment_mains.find((row) => row.id === 2)!;
     const raisedRow = up.state.equipment.find((row) => row.id === weapon.id)!;
     expect(raisedRow.enhanceLevel).toBe(11);
-    expect(raisedRow.templateId).toBe('2');
+    expect(raisedRow.templateId).toBe('main_2');
     expect(raisedRow.name).toBe(nextMain.name_fix ?? nextMain.name);
+    const raisedBonuses = getEquipmentMainStatBonuses(wp10Tables, {
+      templateId: raisedRow.templateId,
+      enhanceLevel: raisedRow.enhanceLevel,
+    });
+    expect(raisedBonuses.length).toBeGreaterThan(0);
+    expect(raisedBonuses.some((bonus) => bonus.value > 0)).toBe(true);
 
     // 超过最高价格档（enchant_prices 最大 level=110）→ 409 装备已达附魔上限
     await app.context.db.client.execute({

@@ -1167,6 +1167,8 @@ export async function claimGraveChest(
   const config = await loadP7DongtianGraveConfig(tables);
   const grave = config.graves.find((g) => g.id === graveId);
   if (!grave) throw appError('NOT_FOUND', `未找到皇陵：${graveId}`);
+  const player = await repos.players.findByIdForUpdate(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
   const r = createDGRepos(exec);
   const existing = await r.graveClears.findByPlayerGrave(playerId, graveId);
   const pending = Number(existing?.pendingChests ?? 0);
@@ -1212,7 +1214,7 @@ export async function startDongtianDispatch(
   const config = await loadP7DongtianGraveConfig(tables);
   const dt = config.dongtians.find((d) => d.id === dongtianId);
   if (!dt) throw appError('NOT_FOUND', `未找到洞天：${dongtianId}`);
-  const player = await repos.players.findById(playerId);
+  const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   if (player.level < dt.unlockLevel) {
     throw new AppError(
@@ -1285,6 +1287,8 @@ export async function claimDongtianDispatch(
   now: number,
 ): Promise<P7DongtianDispatchClaimResult> {
   const config = await loadP7DongtianGraveConfig(tables);
+  const player = await repos.players.findByIdForUpdate(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
   const r = createDGRepos(exec);
   const row = await r.dispatches.findById(dispatchId);
   if (!row || row.playerId !== playerId) {
@@ -1329,6 +1333,8 @@ export async function cancelDongtianDispatch(
   now: number,
 ): Promise<P7DongtianDispatchResult> {
   const config = await loadP7DongtianGraveConfig(tables);
+  const player = await repos.players.findByIdForUpdate(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
   const r = createDGRepos(exec);
   const row = await r.dispatches.findById(dispatchId);
   if (!row || row.playerId !== playerId) {
@@ -1359,6 +1365,8 @@ export async function researchDongtianSchool(
   const config = await loadP7DongtianGraveConfig(tables);
   const school = findSchool(config, schoolId);
   if (!school) throw appError('NOT_FOUND', `未找到洞天研究流派：${schoolId}`);
+  const player = await repos.players.findByIdForUpdate(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
   const r = createDGRepos(exec);
   const researchRow = await r.research.findByPlayer(playerId);
   const levels = parseNumberMap(researchRow?.levelsJson);
@@ -1369,8 +1377,6 @@ export async function researchDongtianSchool(
   const cost = school.costs[Math.min(currentLevel, school.costs.length - 1)];
   if (!cost) throw appError('INTERNAL_ERROR', `研究流派 ${school.id} 缺少等级 ${currentLevel + 1} 的费用配置`);
 
-  const player = await repos.players.findByIdForUpdate(playerId);
-  if (!player) throw appError('NOT_FOUND', '玩家不存在');
   if (player.copper < cost.copper) {
     throw appError('INSUFFICIENT_RESOURCES', `铜钱不足（需要 ${cost.copper}，当前 ${player.copper}）`, {
       resource: 'COPPER',

@@ -672,7 +672,7 @@ function Wp10EquipmentPanelBody() {
               <button
                 type="button"
                 className={BTN_PRIMARY}
-                disabled={busy !== null}
+                disabled={busy !== null || state.enchant.dragonProtectPending}
                 onClick={() => void run('enchant-dig-sliver', () => wp10EquipmentApi.enchantDig('sliver'))}
               >
                 灵石镐挖矿
@@ -680,11 +680,45 @@ function Wp10EquipmentPanelBody() {
               <button
                 type="button"
                 className={BTN}
-                disabled={busy !== null}
+                disabled={busy !== null || state.enchant.dragonProtectPending}
                 onClick={() => void run('enchant-dig-gold', () => wp10EquipmentApi.enchantDig('gold'))}
               >
                 金龙镐挖矿
               </button>
+              <button
+                type="button"
+                className={BTN}
+                disabled={busy !== null || state.enchant.buySilverPick >= state.enchant.buySilverLimit}
+                onClick={() => void run('enchant-buy-silver', () => wp10EquipmentApi.enchantBuySilverPick())}
+              >
+                购买灵石镐（{state.enchant.buySilverPick}/{state.enchant.buySilverLimit}）
+              </button>
+              {state.enchant.dragonProtectPending ? (
+                <div
+                  className="mt-1 flex w-full flex-wrap items-center gap-2 rounded border border-[#c9a252]/60 bg-[#2a1f10]/80 px-2.5 py-1.5"
+                  data-testid="wp10-enchant-dragon-protect"
+                >
+                  <span className="text-[11px] text-[#f4d88a]">
+                    命中龙脉（当前翻倍层数 {state.enchant.enchantDouble}），请先选择保护龙脉或放弃翻倍后再继续挖矿：
+                  </span>
+                  <button
+                    type="button"
+                    className={BTN_PRIMARY}
+                    disabled={busy !== null}
+                    onClick={() => void run('enchant-dragon-protect-yes', () => wp10EquipmentApi.enchantDragonProtect(true))}
+                  >
+                    保护龙脉
+                  </button>
+                  <button
+                    type="button"
+                    className={BTN}
+                    disabled={busy !== null}
+                    onClick={() => void run('enchant-dragon-protect-no', () => wp10EquipmentApi.enchantDragonProtect(false))}
+                  >
+                    放弃保护
+                  </button>
+                </div>
+              ) : null}
             </div>
           </div>
         ) : null}
