@@ -45,6 +45,10 @@ describe('轨道 4（Wave D）：新商城补齐与外围体验统一', () => {
       'ui/panels/WelfarePanel.tsx',
       'ui/panels/p97/LiveOpsEventsPanel.tsx',
       'ui/panels/wp14b/SocialEventsPanel.tsx',
+      'ui/panels/wp14b/social-shared.ts',
+      'ui/panels/wp14b/ChatSection.tsx',
+      'ui/panels/wp14b/EventsSection.tsx',
+      'ui/panels/wp14b/LotterySection.tsx',
     ];
     for (const rel of targets) {
       const content = fs.readFileSync(path.join(CLIENT_SRC, rel), 'utf8');
