@@ -247,13 +247,19 @@ describe('P9.7 WP21 四橙将任务链与赵子龙精彩活动全流程', () => 
       type: 'FRIENDSHIP',
       amount: 20,
     });
-    expect(step3.unappliedRewards).toHaveLength(1);
-    expect(step3.unappliedRewards[0]).toMatchObject({
-      sourceTable: 'premium_quests',
-      sourceQuestId: 6,
-      param0: 422,
-      amount: 2,
+    // 原表缺 award_treasure 按 0=general 读取：award_param=422 → army_templates#422 孙尚香 →
+    // general_templates#3003（hero_gen_3003）；amount=2 首份解锁本体，重复 1 份折算为碎片。
+    expect(step3.unappliedRewards).toEqual([]);
+    expect(step3.unlockedHeroTemplateId).toBe('hero_gen_3003');
+    expect(step3.rewards).toContainEqual({
+      type: 'CURRENCY',
+      currencyId: 'hero:hero_gen_3003',
+      currencyLabel: '孙尚香',
+      amount: 1,
     });
+    expect(step3.quest.rewardText).toContain('武将 孙尚香 ×2');
+    expect(step3.quest.rewardText).not.toContain('额外奖励 #422');
+    expect(step3.state.ownedGeneralIds).toContain(3003);
 
     let step4Challenge: ReturnType<typeof Wp9GeneralQuestActionResponseSchema.parse> | null =
       null;
@@ -335,6 +341,11 @@ describe('P9.7 WP21 四橙将任务链与赵子龙精彩活动全流程', () => 
         artifactWallet: await repos.wp7.currencies.get(playerId, 'artifact'),
         artifacts: await repos.wp10.artifacts.listByPlayer(playerId),
         souls: await repos.wp9.souls.listByPlayer(playerId),
+        sunShangxiangFragment: await repos.p5.fragments.findByPlayerTemplate(
+          playerId,
+          'hero_gen_3003',
+        ),
+        heroes: await repos.heroes.listByPlayer(playerId),
       };
     });
     expect(finalState.player?.copper).toBe(1_800_000);
@@ -350,5 +361,111 @@ describe('P9.7 WP21 四橙将任务链与赵子龙精彩活动全流程', () => 
     }
     expect(finalState.souls.reduce((sum, row) => sum + row.purple, 0)).toBe(3_000);
     expect(finalState.souls.reduce((sum, row) => sum + row.orange, 0)).toBe(1_000);
+    expect(finalState.sunShangxiangFragment?.quantity).toBe(1);
+    expect(
+      finalState.heroes.filter((hero) => hero.templateId === 'hero_gen_3003'),
+    ).toHaveLength(1);
+  }, 120_000);
+});
+
+describe('P9.7 WP21 至尊任务 id=6 武将奖励重复份数', () => {
+  it('已拥有孙尚香时 id=6 的两份武将奖励全部折算为碎片', async () => {
+    const app = await makeApp();
+    const guest = await createGuest(app);
+    const headers = guest.headers;
+    const playerId = guest.playerId;
+
+    await app.context.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      await repos.players.update(playerId, {
+        copper: 2_000_000,
+        gold: 20_000,
+        level: 100,
+        stamina: 1_000,
+        updatedAt: BASE_TIME,
+      });
+      const heroes = await repos.heroes.listByPlayer(playerId);
+      for (const hero of heroes) {
+        await repos.heroes.update(hero.id, {
+          level: 100,
+          star: 10,
+          updatedAt: BASE_TIME,
+        });
+      }
+      await repos.wp9.souls.insert({
+        id: randomUUID(),
+        playerId,
+        heroId: heroes[0]!.id,
+        blue: 0,
+        purple: 15_000,
+        orange: 5_000,
+        red: 0,
+        soulLevel: 1,
+        soulExp: 0,
+        skillPoints: 0,
+        gatherLevel: 1,
+        gatherUsedToday: 0,
+        gatherDate: null,
+        updatedAt: BASE_TIME,
+      });
+      await repos.wp9.quests.insert({
+        id: randomUUID(),
+        playerId,
+        questId: 100_999,
+        progress: 200,
+        completedAt: BASE_TIME,
+        updatedAt: BASE_TIME,
+      });
+      await repos.heroes.createMany([
+        {
+          id: randomUUID(),
+          playerId,
+          templateId: 'hero_gen_3003',
+          level: 1,
+          star: 1,
+          exp: 0,
+          isMainHero: false,
+          equipmentJson: '{}',
+          amuletId: null,
+          createdAt: BASE_TIME,
+          updatedAt: BASE_TIME,
+        },
+      ]);
+    });
+    await app.context.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      await repos.wp7.currencies.add(playerId, 'premium_quest_points', 130, BASE_TIME);
+      await repos.inventory.add(playerId, 'item_mat_enhance_stone', 10_000, BASE_TIME);
+    });
+
+    const claim = async (questId: number) => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/v1/general-quests',
+        headers,
+        payload: { questId, action: 'claim' },
+      });
+      expect(response.statusCode, response.body).toBe(200);
+      return Wp9GeneralQuestActionResponseSchema.parse(response.json());
+    };
+
+    await claim(100002);
+    await claim(100004);
+    const step3 = await claim(100006);
+    expect(step3.unlockedHeroTemplateId).toBeNull();
+    expect(step3.unappliedRewards).toEqual([]);
+    expect(step3.rewards).toContainEqual({ type: 'FRIENDSHIP', amount: 20 });
+    expect(step3.rewards).toContainEqual({
+      type: 'CURRENCY',
+      currencyId: 'hero_fragment:hero_gen_3003',
+      currencyLabel: '孙尚香碎片',
+      amount: 2,
+    });
+    expect(step3.state.ownedGeneralIds.filter((id) => id === 3003)).toEqual([3003]);
+
+    const fragments = await app.context.db.withTransaction(async (tx) =>
+      createRepositories(tx).p5.fragments.findByPlayerTemplate(playerId, 'hero_gen_3003'),
+    );
+    expect(fragments?.quantity).toBe(2);
   }, 120_000);
 });

@@ -258,6 +258,9 @@ export function Wp9OrangeQuestSection() {
           rounds: result.battleReport?.rounds.length ?? 0,
         });
       }
+      const heroUnlockReward = result.rewards.find(
+        (item) => item.type === 'CURRENCY' && item.currencyId?.startsWith('hero:'),
+      );
       pushToast({
         tone: action === 'claim' ? 'reward' : result.won ? 'success' : 'error',
         title:
@@ -269,7 +272,9 @@ export function Wp9OrangeQuestSection() {
                 : '任务战斗胜利'
               : '任务战斗失败',
         message: result.unlockedHeroTemplateId
-          ? `解锁橙将 ${result.quest.chainGeneralName}`
+          ? heroUnlockReward?.currencyLabel
+            ? `解锁武将 ${heroUnlockReward.currencyLabel}`
+            : `解锁橙将 ${result.quest.chainGeneralName}`
           : result.unappliedRewards.length > 0
             ? `待映射奖励已登记：${result.unappliedRewards.map((entry) => entry.label).join(' · ')}`
           : action === 'claim'
