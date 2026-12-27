@@ -11,6 +11,9 @@ import {
   islandRadius,
 } from '../scenes/capital/layout';
 import {
+  CAPITAL_LANDMARKS,
+} from '../scenes/capital/CapitalLandmarksLayer';
+import {
   WP12_CAPITAL_MODELS,
   resolveWp12CapitalBuildings,
   wp12ModelKey,
@@ -72,9 +75,9 @@ function readGlb(relPath: string) {
 }
 
 describe('WP12 主城 3D 投影（43/44：原版建筑扩展 + 2D/3D 状态同步）', () => {
-  it('已发布的 25 个原版 capital0 建筑 GLB 直接可被 GLTFLoader 解码（无 draco/meshopt）且总体积 <= 7.5MB', () => {
+  it('已发布的 39 个原版 capital0 建筑/地块 GLB 直接可被 GLTFLoader 解码（无 draco/meshopt）且总体积 <= 10MB', () => {
     const entries = Object.entries(WP12_CAPITAL_MODELS);
-    expect(entries).toHaveLength(25);
+    expect(entries).toHaveLength(39);
     let totalBytes = 0;
     for (const [key, spec] of entries) {
       const { json, bytes } = readGlb(`models/capital/wp12/${spec.file}`);
@@ -85,10 +88,24 @@ describe('WP12 主城 3D 投影（43/44：原版建筑扩展 + 2D/3D 状态同�
       expect(((json['meshes'] as unknown[]) ?? []).length, `${key} 缺网格`).toBeGreaterThan(0);
       expect(spec.targetSize).toBeGreaterThan(2);
     }
-    expect(totalBytes).toBeLessThan(7.5 * 1024 * 1024);
+    expect(totalBytes).toBeLessThan(10 * 1024 * 1024);
   });
 
-  it('投影只来自已建造建筑：按建造时间稳定入座、超过 9 席截断、缺模型退化为占位', () => {
+  it('外环 10 座原版主城景观建筑 GLB 全部可解（无 draco/meshopt）且总体积 <= 1.5MB', () => {
+    expect(CAPITAL_LANDMARKS).toHaveLength(10);
+    let totalBytes = 0;
+    for (const lm of CAPITAL_LANDMARKS) {
+      const { json, bytes } = readGlb(lm.modelPath);
+      totalBytes += bytes;
+      const extensions = (json['extensionsUsed'] as string[] | undefined) ?? [];
+      expect(extensions, `${lm.id} 不得依赖 draco`).not.toContain('KHR_draco_mesh_compression');
+      expect(extensions, `${lm.id} 不得依赖 meshopt`).not.toContain('EXT_meshopt_compression');
+      expect(((json['meshes'] as unknown[]) ?? []).length, `${lm.id} 缺网格`).toBeGreaterThan(0);
+    }
+    expect(totalBytes).toBeLessThan(1.5 * 1024 * 1024);
+  });
+
+  it('投影只来自已建造建筑：按建造时间稳定入座、超过 9 席截断、全部 39 模型均命中真实 GLB', () => {
     const placed = [
       placedBuilding(3, { createdAt: 3000, modelName: 'capital0/zc_yaocaidian' }),
       placedBuilding(1, { createdAt: 1000, modelName: 'capital0/zc_fudi', level: 4 }),
@@ -102,7 +119,7 @@ describe('WP12 主城 3D 投影（43/44：原版建筑扩展 + 2D/3D 状态同�
     expect(views.map((view) => view.placed.id)).toEqual([1, 2, 3, 10, 11, 12, 13, 14, 15]);
     expect(views[0]!.placed.level).toBe(4);
     expect(views[0]!.modelPath).toBe('models/capital/wp12/zc_fudi.glb');
-    expect(views[1]!.modelPath).toBeNull();
+    expect(views[1]!.modelPath).toBe('models/capital/wp12/zc_chushidikuai001.glb');
     expect(views[1]!.targetSize).toBe(2.8);
     views.forEach((view, index) => {
       expect(view.slot).toEqual(CAPITAL_WP12_SLOTS[index]);

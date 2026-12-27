@@ -1,0 +1,141 @@
+import { useEffect, useMemo, useState } from 'react';
+import { type ThreeEvent } from '@react-three/fiber';
+import { disposeObject3D } from '../../assets/asset-registry';
+import { useUiStore } from '../../stores/ui-store';
+import { getSharedHitResources } from './capital-batch';
+import { isDragGestureActive } from './CameraRig';
+import { loadNormalizedCapitalGlb, type NormalizedCapitalGlb } from './creature-glb-cache';
+import { GROUND_Y } from './layout';
+
+export interface CapitalLandmarkSpec {
+  readonly id: string;
+  readonly label: string;
+  readonly modelPath: string;
+  /** 卫星仙坊浮台中心 [x, y, z]（位于主岛外环，避开全部 6 座核心地标与 9 席 WP12 槽位） */
+  readonly position: readonly [number, number, number];
+  /** 建筑归一化占地尺寸 */
+  readonly targetSize: number;
+  /** 浮台底座半径 */
+  readonly platformRadius: number;
+  /** 光环配色 */
+  readonly auraHex: string;
+  /** 点击打开对应玩法入口 */
+  readonly action: 'wp12' | 'recruit' | 'spirits' | 'equipment' | 'barracks';
+}
+
+/**
+ * 原版 capital0 10 座经典景观建筑群（Wave R4-Art-3 压缩自 baked/glb/capital0，合计仅 0.76 MB）。
+ * 环绕主岛布置在 10 座浮空仙坊台座上，让主城自 1 级起即呈现完整的仙侠主城群落。
+ */
+export const CAPITAL_LANDMARKS: readonly CapitalLandmarkSpec[] = [
+  { id: 'zc_juhuntai', label: '聚魂台', modelPath: 'models/capital/landmarks/zc_juhuntai.glb', position: [-12.6, GROUND_Y + 0.35, -6.2], targetSize: 3.8, platformRadius: 2.3, auraHex: '#a78bfa', action: 'recruit' },
+  { id: 'zc_zhaohuanshoutai', label: '御兽台', modelPath: 'models/capital/landmarks/zc_zhaohuanshoutai.glb', position: [12.8, GROUND_Y + 0.35, -5.8], targetSize: 3.6, platformRadius: 2.2, auraHex: '#38bdf8', action: 'spirits' },
+  { id: 'zc_linqichi', label: '古灵气池', modelPath: 'models/capital/landmarks/zc_linqichi.glb', position: [-10.4, GROUND_Y - 0.1, -10.8], targetSize: 3.5, platformRadius: 2.2, auraHex: '#5eead4', action: 'wp12' },
+  { id: 'zc_bingjiapu', label: '兵甲铺', modelPath: 'models/capital/landmarks/zc_bingjiapu.glb', position: [-13.6, GROUND_Y - 0.05, 0.2], targetSize: 3.2, platformRadius: 2.0, auraHex: '#f97316', action: 'equipment' },
+  { id: 'zc_tongqipu', label: '铜器铺', modelPath: 'models/capital/landmarks/zc_tongqipu.glb', position: [13.8, GROUND_Y - 0.05, 0.6], targetSize: 3.2, platformRadius: 2.0, auraHex: '#eab308', action: 'equipment' },
+  { id: 'zc_cangku', label: '镇库仓', modelPath: 'models/capital/landmarks/zc_cangku.glb', position: [10.6, GROUND_Y - 0.15, -10.6], targetSize: 3.0, platformRadius: 1.9, auraHex: '#fbbf24', action: 'wp12' },
+  { id: 'zc_yuefang', label: '霓裳乐坊', modelPath: 'models/capital/landmarks/zc_yuefang.glb', position: [11.8, GROUND_Y + 0.1, 7.2], targetSize: 3.8, platformRadius: 2.3, auraHex: '#fb7185', action: 'wp12' },
+  { id: 'zc_yutang', label: '云津鱼塘', modelPath: 'models/capital/landmarks/zc_yutang.glb', position: [-11.8, GROUND_Y - 0.35, 7.6], targetSize: 3.6, platformRadius: 2.2, auraHex: '#7dd3fc', action: 'wp12' },
+  { id: 'zc_haozhai01', label: '名士豪宅', modelPath: 'models/capital/landmarks/zc_haozhai01.glb', position: [6.4, GROUND_Y - 0.25, -12.8], targetSize: 3.1, platformRadius: 1.95, auraHex: '#fcd34d', action: 'wp12' },
+  { id: 'zc_mingju01', label: '青瓦民居', modelPath: 'models/capital/landmarks/zc_mingju01.glb', position: [-6.2, GROUND_Y - 0.25, -12.9], targetSize: 2.9, platformRadius: 1.85, auraHex: '#e2e8f0', action: 'barracks' },
+];
+
+function openLandmarkAction(action: CapitalLandmarkSpec['action']): void {
+  const ui = useUiStore.getState();
+  switch (action) {
+    case 'recruit':
+      ui.openModal({ type: 'recruit' });
+      break;
+    case 'spirits':
+      ui.openModal({ type: 'growth', initialTab: 'fairy' });
+      break;
+    case 'equipment':
+      ui.openModal({ type: 'equipment' });
+      break;
+    case 'barracks':
+      ui.openModal({ type: 'building', buildingType: 'BARRACKS' });
+      break;
+    case 'wp12':
+    default:
+      ui.openModal({ type: 'wp12', initialTab: 'city' });
+      break;
+  }
+}
+
+function CapitalLandmarkNode({ spec }: { spec: CapitalLandmarkSpec }) {
+  const hitResources = useMemo(() => getSharedHitResources(), []);
+  const [glbAsset, setGlbAsset] = useState<NormalizedCapitalGlb | null>(null);
+
+  useEffect(() => {
+    setGlbAsset(null);
+    let cancelled = false;
+    let mounted: NormalizedCapitalGlb | null = null;
+    void loadNormalizedCapitalGlb(spec.modelPath, {
+      targetSize: spec.targetSize,
+      fitAxis: 'footprint',
+      groundY: true,
+      castShadow: false,
+      receiveShadow: true,
+    }).then((loaded) => {
+      if (!loaded) return;
+      if (cancelled) {
+        disposeObject3D(loaded.root);
+        return;
+      }
+      mounted = loaded;
+      setGlbAsset(loaded);
+    });
+    return () => {
+      cancelled = true;
+      if (mounted) {
+        disposeObject3D(mounted.root);
+        mounted = null;
+      }
+    };
+  }, [spec.modelPath, spec.targetSize]);
+
+  const rotationY = Math.atan2(-spec.position[0], -spec.position[2]);
+  const r = spec.platformRadius;
+
+  const handleClick = (event: ThreeEvent<MouseEvent>): void => {
+    if (event.delta > 8 || isDragGestureActive()) return;
+    event.stopPropagation();
+    openLandmarkAction(spec.action);
+  };
+
+  return (
+    <group position={spec.position} name={`capital-landmark-${spec.id}`} onClick={handleClick}>
+      {/* 卫星仙坊白玉浮石台座 */}
+      <mesh position={[0, -0.22, 0]} scale={[r, 0.44, r]} geometry={hitResources.cylinderGeo} receiveShadow dispose={null}>
+        <meshStandardMaterial color="#cbd5e1" roughness={0.68} metalness={0.08} />
+      </mesh>
+      <mesh position={[0, -0.92, 0]} scale={[r * 0.72, 1.0, r * 0.72]} geometry={hitResources.cylinderGeo} dispose={null}>
+        <meshStandardMaterial color="#475569" roughness={0.9} metalness={0.04} />
+      </mesh>
+      <group rotation={[0, rotationY, 0]}>
+        {glbAsset ? <primitive object={glbAsset.root} /> : null}
+      </group>
+      {/* 隐形点击柱 */}
+      <mesh
+        position={[0, 1.8, 0]}
+        scale={[r * 0.9, 3.8, r * 0.9]}
+        geometry={hitResources.cylinderGeo}
+        material={hitResources.hitMat}
+        dispose={null}
+      />
+    </group>
+  );
+}
+
+/** 原版主城外环 10 座经典景观建筑层（与既有 6 地标和 WP12 9 席零重叠）。 */
+export function CapitalLandmarksLayer() {
+  return (
+    <group name="capital-landmarks-layer">
+      {CAPITAL_LANDMARKS.map((spec) => (
+        <CapitalLandmarkNode key={spec.id} spec={spec} />
+      ))}
+    </group>
+  );
+}
+
+export default CapitalLandmarksLayer;

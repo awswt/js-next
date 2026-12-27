@@ -18,6 +18,7 @@ import {
 import type { BuildingState, BuildingType } from '@js/shared';
 import { resolvePublicAssetUrl } from '../../net/endpoints';
 import { useUiStore } from '../../stores/ui-store';
+import { CAPITAL_LANDMARKS } from './CapitalLandmarksLayer';
 import { BUILDING_LAYOUT, GROUND_Y } from './layout';
 
 /**
@@ -52,6 +53,7 @@ export const BUILDING_AURA_PALETTE: Record<BuildingType, { outerHex: string; hot
 };
 
 const PETAL_COUNT = 36;
+const AMBIENT_MOTE_COUNT = 48;
 
 interface PetalSeed {
   x: number;
@@ -176,6 +178,8 @@ export function CapitalOriginalFxLayer({
   groundY = GROUND_Y,
 }: CapitalOriginalFxLayerProps) {
   const petalMeshRef = useRef<InstancedMesh | null>(null);
+  const moteMeshRef = useRef<InstancedMesh | null>(null);
+  const landmarkRingRef = useRef<InstancedMesh | null>(null);
   const splashMeshRef = useRef<Mesh | null>(null);
   const beamMeshRef = useRef<Mesh | null>(null);
   const auraMeshRef = useRef<Mesh | null>(null);
@@ -190,6 +194,8 @@ export function CapitalOriginalFxLayer({
 
   const dummy = useMemo(() => new Object3D(), []);
   const petalGeo = useMemo(() => new PlaneGeometry(0.42, 0.42), []);
+  const moteGeo = useMemo(() => new PlaneGeometry(0.2, 0.2), []);
+  const landmarkRingGeo = useMemo(() => new PlaneGeometry(4.4, 4.4), []);
   const splashGeo = useMemo(() => new PlaneGeometry(2.6, 1.8), []);
   const beamGeo = useMemo(() => new PlaneGeometry(3.2, 6.4), []);
   const auraGeo = useMemo(() => new PlaneGeometry(5.6, 2.55), []);
@@ -214,7 +220,7 @@ export function CapitalOriginalFxLayer({
     return out;
   }, [groundY]);
 
-  const { petalMat, splashMat, beamMat, auraMats, textures } = useMemo(() => {
+  const { petalMat, moteMat, landmarkRingMat, splashMat, beamMat, auraMats, textures } = useMemo(() => {
     const loadedTex: Texture[] = [];
     const petalTex = loadOriginalTexture('/assets/vfx/capital/petal_peach.webp');
     if (petalTex) loadedTex.push(petalTex);
@@ -275,7 +281,25 @@ export function CapitalOriginalFxLayer({
       });
     });
 
-    return { petalMat: pMat, splashMat: sMat, beamMat: bMat, auraMats: aMats, textures: loadedTex };
+    // 全岛灵气浮尘与外环 10 座仙坊建筑共用柔和发光环（仅 +2 DrawCall）
+    const mMat = createCapitalFxMaterial({
+      map: null,
+      outerHex: '#7dd3fc',
+      hotHex: '#fffbeb',
+      opacity: 0.48,
+      hdrGain: 1.55,
+      radialFeather: true,
+    });
+    const lrMat = createCapitalFxMaterial({
+      map: null,
+      outerHex: '#fbbf24',
+      hotHex: '#fef9c3',
+      opacity: 0.34,
+      hdrGain: 1.25,
+      radialFeather: true,
+    });
+
+    return { petalMat: pMat, moteMat: mMat, landmarkRingMat: lrMat, splashMat: sMat, beamMat: bMat, auraMats: aMats, textures: loadedTex };
   }, []);
 
   const mountedRef = useRef(true);
@@ -287,17 +311,21 @@ export function CapitalOriginalFxLayer({
       window.setTimeout(() => {
         if (mountedRef.current) return;
         petalGeo.dispose();
+        moteGeo.dispose();
+        landmarkRingGeo.dispose();
         splashGeo.dispose();
         beamGeo.dispose();
         auraGeo.dispose();
         petalMat.dispose();
+        moteMat.dispose();
+        landmarkRingMat.dispose();
         splashMat.dispose();
         beamMat.dispose();
         Object.values(auraMats).forEach((m) => m.dispose());
         textures.forEach((t) => t.dispose());
       }, 0);
     };
-  }, [petalGeo, splashGeo, beamGeo, auraGeo, petalMat, splashMat, beamMat, auraMats, textures]);
+  }, [petalGeo, moteGeo, landmarkRingGeo, splashGeo, beamGeo, auraGeo, petalMat, moteMat, landmarkRingMat, splashMat, beamMat, auraMats, textures]);
 
   const springPos = BUILDING_LAYOUT.SPIRIT_SPRING;
   const activeBuilding: BuildingType =
@@ -328,6 +356,40 @@ export function CapitalOriginalFxLayer({
         petalMesh.setMatrixAt(i, dummy.matrix);
       }
       petalMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // 1b. 全岛仙侠灵气浮尘与外环 10 座原版仙坊底座柔光（batch_07a capital0_fx 环境氛围收尾）
+    const moteMesh = moteMeshRef.current;
+    if (moteMesh) {
+      for (let i = 0; i < AMBIENT_MOTE_COUNT; i += 1) {
+        const angle = (i * 2.39996) % (Math.PI * 2);
+        const radius = 2.4 + ((i * 5.71) % 13.8);
+        const lift = ((t * (0.28 + (i % 4) * 0.08) + i * 1.1) % 7.2);
+        dummy.position.set(
+          Math.cos(angle + t * 0.04) * radius,
+          groundY + 0.5 + lift,
+          Math.sin(angle + t * 0.04) * radius,
+        );
+        dummy.lookAt(state.camera.position);
+        const pulseScale = 0.55 + 0.45 * Math.sin(t * 2.2 + i * 0.8);
+        dummy.scale.setScalar(pulseScale);
+        dummy.updateMatrix();
+        moteMesh.setMatrixAt(i, dummy.matrix);
+      }
+      moteMesh.instanceMatrix.needsUpdate = true;
+    }
+    const lrMesh = landmarkRingRef.current;
+    if (lrMesh) {
+      for (let i = 0; i < CAPITAL_LANDMARKS.length; i += 1) {
+        const lm = CAPITAL_LANDMARKS[i]!;
+        const s = (lm.platformRadius / 2.2) * (0.96 + 0.06 * Math.sin(t * 1.8 + i));
+        dummy.position.set(lm.position[0], lm.position[1] + 0.04, lm.position[2]);
+        dummy.rotation.set(-Math.PI / 2, 0, t * 0.15 + i);
+        dummy.scale.set(s, s, 1);
+        dummy.updateMatrix();
+        lrMesh.setMatrixAt(i, dummy.matrix);
+      }
+      lrMesh.instanceMatrix.needsUpdate = true;
     }
 
     // 2. 灵泉 3x3 原版水花序列帧（10 fps 循环，Shader UV offset 驱动）
@@ -362,6 +424,26 @@ export function CapitalOriginalFxLayer({
         name="capital-original-petals"
         args={[petalGeo, petalMat, PETAL_COUNT]}
         renderOrder={4}
+        frustumCulled={false}
+        dispose={null}
+      />
+
+      {/* 全岛仙侠灵气微尘粒子（1 DrawCall） */}
+      <instancedMesh
+        ref={moteMeshRef}
+        name="capital-ambient-motes"
+        args={[moteGeo, moteMat, AMBIENT_MOTE_COUNT]}
+        renderOrder={4}
+        frustumCulled={false}
+        dispose={null}
+      />
+
+      {/* 外环 10 座原版仙坊浮台灵气光环（1 DrawCall） */}
+      <instancedMesh
+        ref={landmarkRingRef}
+        name="capital-landmark-rings"
+        args={[landmarkRingGeo, landmarkRingMat, CAPITAL_LANDMARKS.length]}
+        renderOrder={3}
         frustumCulled={false}
         dispose={null}
       />

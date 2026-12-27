@@ -9,6 +9,7 @@ import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { createGameRenderer } from '../renderer-factory';
 import { BuildingNode, BuildingRingsLayer } from './BuildingNode';
+import { CapitalLandmarksLayer } from './CapitalLandmarksLayer';
 import { CapitalOriginalFxLayer } from './CapitalOriginalFxLayer';
 import { CameraRig } from './CameraRig';
 import { CelestialWonders } from './CelestialWonders';
@@ -140,6 +141,7 @@ export function CapitalScene({ onReady, paused = false }: CapitalSceneProps) {
           ))}
           <BuildingRingsLayer buildings={buildings} />
           <CapitalOriginalFxLayer buildings={buildings} />
+          <CapitalLandmarksLayer />
           <Wp12CityLayer />
           {activeEvents.map((event) => (
             <CityEventNode key={event.id} event={event} />

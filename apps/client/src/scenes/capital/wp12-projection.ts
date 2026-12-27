@@ -38,6 +38,20 @@ export const WP12_CAPITAL_MODELS: Readonly<Record<string, Wp12CapitalModelSpec>>
   zc_kewajue_jiancai: { file: 'zc_kewajue_jiancai.glb', targetSize: 3.0 },
   zc_benzunjianzhu_nv: { file: 'zc_benzunjianzhu_nv.glb', targetSize: 3.0 },
   zc_benzunjianzhu_nan: { file: 'zc_benzunjianzhu_nan.glb', targetSize: 3.0 },
+  zc_chushidikuai001: { file: 'zc_chushidikuai001.glb', targetSize: 2.8 },
+  zc_chushidikuai002: { file: 'zc_chushidikuai002.glb', targetSize: 2.8 },
+  zc_chushidikuai003: { file: 'zc_chushidikuai003.glb', targetSize: 2.8 },
+  zc_chushidikuai004: { file: 'zc_chushidikuai004.glb', targetSize: 2.8 },
+  zc_chushidikuai005: { file: 'zc_chushidikuai005.glb', targetSize: 2.8 },
+  zc_chushidikuai006: { file: 'zc_chushidikuai006.glb', targetSize: 2.8 },
+  zc_chushidikuai007: { file: 'zc_chushidikuai007.glb', targetSize: 2.8 },
+  zc_chushidikuai008: { file: 'zc_chushidikuai008.glb', targetSize: 2.8 },
+  zc_chushidikuai009: { file: 'zc_chushidikuai009.glb', targetSize: 2.8 },
+  zc_chushidikuai010: { file: 'zc_chushidikuai010.glb', targetSize: 2.8 },
+  zc_chushidikuai011: { file: 'zc_chushidikuai011.glb', targetSize: 2.8 },
+  zc_chushidikuai012: { file: 'zc_chushidikuai012.glb', targetSize: 2.8 },
+  zc_chushidikuai013: { file: 'zc_chushidikuai013.glb', targetSize: 2.8 },
+  zc_chushidikuai014: { file: 'zc_chushidikuai014.glb', targetSize: 2.8 },
 };
 
 export const WP12_CAPITAL_MODEL_DIR = 'models/capital/wp12';
