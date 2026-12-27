@@ -74,8 +74,8 @@ export interface VfxTierShardSpec {
  */
 export const VFX_TIER_SHARDS: readonly VfxTierShardSpec[] = [
   { id: 'core', file: '/assets/vfx/catalog/tier-core.ndjson', expectedCount: 2 },
-  { id: 'tiered', file: '/assets/vfx/catalog/tier-tiered.ndjson', expectedCount: 116 },
-  { id: 'cdn', file: '/assets/vfx/catalog/tier-cdn.ndjson', expectedCount: 662 },
+  { id: 'tiered', file: '/assets/vfx/catalog/tier-tiered.ndjson', expectedCount: 778 },
+  { id: 'cdn', file: '/assets/vfx/catalog/tier-cdn.ndjson', expectedCount: 0 },
 ];
 
 export const VFX_TIER_SHARD_URLS: Readonly<Record<VfxTierId, string>> = {
@@ -89,7 +89,7 @@ export const VFX_TIER_SHARD_URLS: Readonly<Record<VfxTierId, string>> = {
 /* -------------------------------------------------------------------------- */
 
 export type SkillVfxRole = 'handle' | 'attack' | 'fly' | 'hit';
-export type SkillVfxAssetTier = 'core' | 'skill';
+export type SkillVfxAssetTier = 'core' | 'skill' | 'all';
 
 export interface SkillVfxAsset {
   /** 对应 battle_effects.name / 目录 stem */

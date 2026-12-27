@@ -22,6 +22,7 @@ const catalogPath = resolve(
 const vfxPublicDir = resolve(repoRoot, 'apps/client/public/assets/vfx');
 const upgradedProDir = resolve(vfxPublicDir, 'upgraded_pro');
 const skillFxManifestPath = resolve(vfxPublicDir, 'skill_fx/manifest.json');
+const allFxManifestPath = resolve(vfxPublicDir, 'all_fx/manifest.json');
 const outDir = resolve(vfxPublicDir, 'catalog');
 
 const CORE_KEYS = ['vfx_zhaoyun_qiang', 'vfx_9dragon_hit'];
@@ -47,6 +48,14 @@ export function collectBundledCatalogIds(entries) {
 
   if (existsSync(skillFxManifestPath)) {
     const manifest = JSON.parse(readFileSync(skillFxManifestPath, 'utf-8'));
+    for (const item of manifest.entries ?? []) {
+      const hit = byId.get(item.catalogId) ?? byId.get(item.stem) ?? byStem.get(item.stem);
+      if (hit) bundledIds.add(hit.id);
+    }
+  }
+
+  if (existsSync(allFxManifestPath)) {
+    const manifest = JSON.parse(readFileSync(allFxManifestPath, 'utf-8'));
     for (const item of manifest.entries ?? []) {
       const hit = byId.get(item.catalogId) ?? byId.get(item.stem) ?? byStem.get(item.stem);
       if (hit) bundledIds.add(hit.id);

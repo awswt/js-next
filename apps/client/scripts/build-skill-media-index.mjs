@@ -135,6 +135,31 @@ function registerBundledDir(dirName, tier) {
 registerBundledDir('upgraded_pro', 'core');
 registerBundledDir('skill_fx', 'skill');
 
+// 注册 Wave R4-Art-2 全量压缩批次（含复用 battle_scenes/spirit_beasts 的 GLB 与纯粒子条目）
+const allFxManifestPath = resolve(vfxRoot, 'all_fx', 'manifest.json');
+if (existsSync(allFxManifestPath)) {
+  const allFxManifest = readJson(allFxManifestPath);
+  for (const item of allFxManifest.entries ?? []) {
+    if (!item || !item.glbPath || !item.metaPath) continue;
+    const absGlb = resolve(assetsRoot, item.glbPath);
+    const absMeta = resolve(assetsRoot, item.metaPath);
+    if (!existsSync(absGlb) || !existsSync(absMeta)) continue;
+    const entry = catalogById.get(item.catalogId) ?? catalogByStem.get(item.stem) ?? null;
+    const stem = entry?.stem ?? item.stem;
+    if (!stem || bundledAssets[stem]) {
+      bundledStats.duplicateStems += 1;
+      continue;
+    }
+    bundledAssets[stem] = {
+      g: item.glbPath,
+      m: item.metaPath,
+      k: Boolean(item.keepSolid ?? entry?.keepSolid),
+      t: 'all',
+    };
+    bundledStats.all = (bundledStats.all ?? 0) + 1;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 3. 现代技能 → 原版 skills → skill_animations
 // ---------------------------------------------------------------------------
