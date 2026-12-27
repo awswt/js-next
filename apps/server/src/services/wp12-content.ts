@@ -34,6 +34,7 @@ import {
   findTreasureKind,
   formatNewHintLabel,
   grantOriginalTreasure,
+  isPatrolEventSupported,
   listCityEventBranches,
   listCityEventStages,
   mergeRewardBundles,
@@ -1597,7 +1598,7 @@ export async function startWp12Patrol(ctx: AppContext, playerId: string): Promis
       throw appError('CONFLICT', '已有进行中的城市巡查', { sessionId: existing[0].id });
     }
     const roll = seedToRoll(ctx.nextSeed());
-    const event = pickPatrolEvent(data.patrol.events, roll);
+    const event = pickPatrolEvent(data.patrol.events.filter(isPatrolEventSupported), roll);
     if (!event) throw appError('NOT_FOUND', '没有可用的巡查事件');
     const [inserted] = await tx
       .insert(p9Wp12PatrolSessions)
@@ -1633,7 +1634,19 @@ export async function chooseWp12Patrol(
     }
     const event = data.patrol.events.find((item) => item.id === row.eventId);
     if (!event) throw appError('INTERNAL_ERROR', `巡查事件配置缺失: ${row.eventId}`);
-    const reward = calcPatrolReward(event, input.choice, player.level);
+    let reward;
+    try {
+      reward = calcPatrolReward(event, input.choice, player.level);
+    } catch (error) {
+      if (error instanceof RangeError) {
+        throw appError('CONFLICT', error.message, {
+          eventId: event.id,
+          choice: input.choice,
+          awardKind: input.choice === 1 ? event.awardKind1 : event.awardKind2,
+        });
+      }
+      throw error;
+    }
     const bundle = mergeRewardBundles([reward.bundle]);
     const fightDifficulty =
       (input.choice === 1 ? event.fightDifficulty1 : event.fightDifficulty2) ?? 0;

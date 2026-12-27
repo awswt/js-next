@@ -240,8 +240,27 @@ const AWARD_KIND_TO_TREASURE: Readonly<Record<string, number>> = Object.freeze({
   钱币: 4,
   历练: 8,
   强化石: 10,
+  // 原版 NationDailyQuestUI.cs:464 / NationUI.cs:2319 固定走 treasure_type=19 (nation_reputation)
+  国家威望: 19,
+  // 原版 treasure_types[23] guild_contribution（quests.id=65 明示门派宝物消费同盟贡献）
+  门派贡献: 23,
   铭石: 30,
 });
+
+/** 巡查奖励名是否映射到原版已登记的 treasure_type（不自行发明特训符或黑市触发器映射）。 */
+export function isPatrolAwardKindMapped(awardKind: string): boolean {
+  const treasureType = AWARD_KIND_TO_TREASURE[awardKind.trim()];
+  return treasureType !== undefined && ORIGINAL_TREASURE_REWARD_SPECS[treasureType] !== undefined;
+}
+
+/** 仅原表带正权重且双分支奖励均有原版 treasure_type 映射的巡查事件可进入随机抽取池。 */
+export function isPatrolEventSupported(event: Wp12PatrolEvent): boolean {
+  return (
+    (event.weight ?? 0) > 0 &&
+    isPatrolAwardKindMapped(event.awardKind1) &&
+    isPatrolAwardKindMapped(event.awardKind2)
+  );
+}
 
 /** 按原版 `treasure_types.name` 还原到可入账的 Reward 类型；无法一一对应的返回 null。 */
 export function mapOriginalTreasureKindName(name: string): Reward['type'] | null {
@@ -979,12 +998,13 @@ export function buildCityEventRewardBundle(
 /* -------------------------------------------------------------------------- */
 
 export function pickPatrolEvent(events: readonly Wp12PatrolEvent[], roll: number): Wp12PatrolEvent | null {
-  if (events.length === 0) return null;
+  const weighted = events.filter((item) => (item.weight ?? 0) > 0);
+  if (weighted.length === 0) return null;
   const index = pickWeightedIndex(
-    events.map((item) => Math.max(1, item.weight ?? 1)),
+    weighted.map((item) => item.weight!),
     roll,
   );
-  return events[index] ?? null;
+  return weighted[index] ?? null;
 }
 
 export interface Wp12PatrolReward {

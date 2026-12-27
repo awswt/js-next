@@ -18,6 +18,7 @@ import {
   evaluateCodexDraw,
   evaluateWp12Formula,
   grantOriginalTreasure,
+  isPatrolEventSupported,
   listCityEventBranches,
   mergeRewardBundles,
   pickCityEvent,
@@ -355,6 +356,26 @@ describe('WP12 纯函数：剧情触发器 / 主城 / 事件 / 巡查 / 翻牌 /
     const stone = file.patrol.events.find((e) => e.id === 2)!;
     expect(calcPatrolReward(stone, 1, 25).bundle.rewards).toEqual([
       { type: 'ITEM', itemId: 'item_mat_enhance_stone', amount: 5 },
+    ]);
+    // 原版已登记映射：国家威望 -> 19 (nation_reputation)，门派贡献 -> 23 (guild_contribution)
+    const antique = file.patrol.events.find((e) => e.id === 5)!;
+    expect(calcPatrolReward(antique, 2, 10).bundle.rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'nation_reputation', currencyLabel: '军衔值', amount: 150 },
+    ]);
+    const godWealth = file.patrol.events.find((e) => e.id === 6)!;
+    expect(calcPatrolReward(godWealth, 2, 10).bundle.rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'guild_contribution', currencyLabel: '同盟贡献', amount: 300 },
+    ]);
+    // 原表无 weight 的黑市商人(id=10)不入随机池；特训符/黑市商人继续 fail-closed 抛 RangeError
+    const merchant = file.patrol.events.find((e) => e.id === 10)!;
+    expect(isPatrolEventSupported(merchant)).toBe(false);
+    expect(pickPatrolEvent([merchant], 0.5)).toBeNull();
+    expect(() => calcPatrolReward(merchant, 1, 10)).toThrow(RangeError);
+    const samurai = file.patrol.events.find((e) => e.id === 12)!;
+    expect(isPatrolEventSupported(samurai)).toBe(false);
+    expect(() => calcPatrolReward(samurai, 1, 10)).toThrow(RangeError);
+    expect(file.patrol.events.filter(isPatrolEventSupported).map((e) => e.id)).toEqual([
+      1, 2, 4, 5, 6, 7, 9, 11, 13,
     ]);
     const picked = pickPatrolEvent(file.patrol.events, 0.5);
     expect(picked).not.toBeNull();
