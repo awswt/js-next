@@ -4,6 +4,7 @@
  * 所有结算在服务端事务内完成，响应只返回权威状态与战斗报告。
  */
 import type { FastifyPluginAsync } from 'fastify';
+import { recordQuestEvent } from '../services/quests.js';
 import { z } from 'zod';
 import {
   Wp9FactionExchangeRequestSchema,
@@ -251,6 +252,12 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
           body,
           now,
         );
+        if (body.action !== 'buy-slot') {
+          await recordQuestEvent(repos, ctx.tables, playerId, {
+            conditionTypes: [45, 67],
+            now,
+          });
+        }
         await settleAfter(repos, ctx, playerId, now);
         return outcome;
       });
@@ -277,6 +284,7 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
           ctx.nextSeed,
           now,
         );
+        await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 21, now });
         await settleAfter(repos, ctx, playerId, now);
         return outcome;
       });
@@ -303,6 +311,11 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
           ctx.nextSeed,
           now,
         );
+        await recordQuestEvent(repos, ctx.tables, playerId, {
+          activityId: 5,
+          conditionType: 50,
+          now,
+        });
         await settleAfter(repos, ctx, playerId, now);
         return outcome;
       });
@@ -321,6 +334,7 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
         const repos = createRepositories(tx);
         const heroId = await resolveSoulHeroId(repos, playerId, body.heroId);
         const outcome = await exchangeSoul(repos, data, playerId, heroId, body, now);
+        await recordQuestEvent(repos, ctx.tables, playerId, { conditionType: 51, now });
         await settleAfter(repos, ctx, playerId, now);
         return outcome;
       });
@@ -395,6 +409,11 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
       const result = await ctx.db.withTransaction(async (tx) => {
         const repos = createRepositories(tx);
         const outcome = await claimSalary(repos, ctx.tables, data, playerId, now);
+        await recordQuestEvent(repos, ctx.tables, playerId, {
+          activityId: 2,
+          conditionType: 43,
+          now,
+        });
         const playerState = await settleAfter(repos, ctx, playerId, now);
         return { ...outcome, playerState };
       });

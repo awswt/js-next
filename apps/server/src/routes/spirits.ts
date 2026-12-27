@@ -5,6 +5,7 @@
  * 战斗 / 随机过程使用服务端权威 seed（ctx.nextSeed）。
  */
 import type { FastifyPluginAsync } from 'fastify';
+import { recordQuestEvent } from '../services/quests.js';
 import {
   SpiritAscendChallengeRequestSchema,
   SpiritDeployRequestSchema,
@@ -68,7 +69,9 @@ export const spiritRoutes: FastifyPluginAsync = async (app) => {
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
       await settlePlayerState(repos, ctx.tables, auth.playerId, now);
-      return trainSpirit(repos, ctx.tables, auth.playerId, body, now, seed);
+      const outcome = await trainSpirit(repos, ctx.tables, auth.playerId, body, now, seed);
+      await recordQuestEvent(repos, ctx.tables, auth.playerId, { activityId: 6, now });
+      return outcome;
     });
   });
 

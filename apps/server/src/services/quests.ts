@@ -841,6 +841,7 @@ export interface QuestEventInput {
   activityId?: number;
   uiButtonId?: number;
   conditionType?: number;
+  conditionTypes?: readonly number[];
   newbieType?: number;
   delta?: number;
   now: number;
@@ -893,9 +894,16 @@ export async function recordQuestEvent(
     );
   }
 
-  if (input.conditionType !== undefined) {
+  const conditionTypes: number[] = [];
+  if (input.conditionType !== undefined) conditionTypes.push(input.conditionType);
+  if (input.conditionTypes) {
+    for (const ct of input.conditionTypes) {
+      if (!conditionTypes.includes(ct)) conditionTypes.push(ct);
+    }
+  }
+  for (const conditionType of conditionTypes) {
     for (const def of index.parity.quests) {
-      if (def.condition_type !== input.conditionType) continue;
+      if (def.condition_type !== conditionType) continue;
       const periodKey = questPeriodKey(
         def.refresh_type,
         index.refreshTypesById.get(def.refresh_type),
@@ -1085,8 +1093,9 @@ function titleRequirementLabel(requiredRank: number): string {
   return `神将榜前 ${requiredRank} 名`;
 }
 
-function titleExpiresAt(def: AchievementTableRow, claimedAt: number): number {
-  return claimedAt + Math.max(1, def.time_limit) * 1000;
+function titleExpiresAt(def: AchievementTableRow, claimedAt: number): number | null {
+  if (!Number.isFinite(def.time_limit) || def.time_limit <= 0) return null;
+  return claimedAt + def.time_limit * 1000;
 }
 
 function buildTitlesResponse(
@@ -1200,7 +1209,8 @@ export async function equipTitle(
   await repos.players.findByIdForUpdate(playerId);
   const owned = await repos.titles.listByPlayer(playerId);
   const current = owned.find((row) => row.titleId === titleId);
-  if (!current || now >= titleExpiresAt(def, current.claimedAt)) {
+  const expiresAt = current ? titleExpiresAt(def, current.claimedAt) : null;
+  if (!current || (expiresAt !== null && now >= expiresAt)) {
     throw appError('PREREQUISITE_NOT_MET', '该称号已过期或尚未获得', { titleId });
   }
   const equipped = await repos.titles.equip(playerId, titleId, now);
@@ -1228,7 +1238,9 @@ export function getActiveEquippedTitleId(
   const equipped = owned.find((row) => row.isEquipped);
   if (!equipped) return null;
   const def = getQuestIndex(tables).achievementsById.get(equipped.titleId);
-  if (!def || now >= titleExpiresAt(def, equipped.claimedAt)) return null;
+  if (!def) return null;
+  const expiresAt = titleExpiresAt(def, equipped.claimedAt);
+  if (expiresAt !== null && now >= expiresAt) return null;
   return equipped.titleId;
 }
 

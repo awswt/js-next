@@ -43,7 +43,8 @@ export const mainHeroRoutes: FastifyPluginAsync = async (app) => {
       throw appError('CONFLICT', '当前正处于实时对决中，请先结束战斗后再切换形态或战技');
     }
     const body = parseInput(MainHeroSwitchRequestSchema, request.body);
-    return switchMainHero(ctx.db, auth.playerId, body, ctx.now());
+    const now = ctx.now();
+    return switchMainHero(ctx.db, auth.playerId, body, now, ctx.tables);
   });
 
   app.get('/main-hero/talents', { preHandler: requireAuth(ctx) }, async (request): Promise<MainHeroTalentsResponse> => {

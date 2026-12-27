@@ -3,6 +3,7 @@
  * 所有写接口在事务内委托权威服务完成扣费、发奖、状态机推进与战报落库。
  */
 import type { FastifyPluginAsync } from 'fastify';
+import { recordQuestEvent } from '../services/quests.js';
 import {
   Wp14aConvoyClaimResponseSchema,
   Wp14aConvoyClearCdResponseSchema,
@@ -143,9 +144,13 @@ export const wp14aGodListWorldRoutes: FastifyPluginAsync = async (app) => {
     const seed = ctx.nextSeed();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return Wp14aWorldCityActionResponseSchema.parse(
+      const outcome = Wp14aWorldCityActionResponseSchema.parse(
         await patrolWorldCity(repos, ctx.tables, auth.playerId, params.id, now, seed),
       );
+      if (outcome.won) {
+        await recordQuestEvent(repos, ctx.tables, auth.playerId, { conditionType: 33, now });
+      }
+      return outcome;
     });
   });
 
@@ -171,9 +176,13 @@ export const wp14aGodListWorldRoutes: FastifyPluginAsync = async (app) => {
     const seed = ctx.nextSeed();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return Wp14aWorldCityActionResponseSchema.parse(
+      const outcome = Wp14aWorldCityActionResponseSchema.parse(
         await plunderWorldCity(repos, ctx.tables, auth.playerId, params.id, now, seed),
       );
+      if (outcome.won) {
+        await recordQuestEvent(repos, ctx.tables, auth.playerId, { conditionType: 59, now });
+      }
+      return outcome;
     });
   });
 
@@ -194,9 +203,13 @@ export const wp14aGodListWorldRoutes: FastifyPluginAsync = async (app) => {
     const seed = ctx.nextSeed();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return Wp14aWorldResourceOccupyResponseSchema.parse(
+      const outcome = Wp14aWorldResourceOccupyResponseSchema.parse(
         await occupyWorldResource(repos, ctx.tables, auth.playerId, params.id, now, seed),
       );
+      if (outcome.won) {
+        await recordQuestEvent(repos, ctx.tables, auth.playerId, { conditionType: 58, now });
+      }
+      return outcome;
     });
   });
 
@@ -267,9 +280,13 @@ export const wp14aGodListWorldRoutes: FastifyPluginAsync = async (app) => {
     const seed = ctx.nextSeed();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return Wp14aConvoyRaidResponseSchema.parse(
+      const outcome = Wp14aConvoyRaidResponseSchema.parse(
         await raidConvoy(repos, ctx.tables, auth.playerId, body.targetPlayerId, now, seed),
       );
+      if (outcome.won) {
+        await recordQuestEvent(repos, ctx.tables, auth.playerId, { conditionType: 59, now });
+      }
+      return outcome;
     });
   });
 

@@ -25,9 +25,11 @@ import {
   type MainHeroSwitchRequest,
   type MainHeroSwitchResponse,
 } from '@js/shared';
+import type { LoadedTables } from '../config/table-loader.js';
 import type { DatabaseHandle } from '../db/client.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
 import { appError } from '../lib/errors.js';
+import { recordQuestEvent } from './quests.js';
 import {
   getMainHeroPracticeSnapshot,
   type MainHeroPracticeSnapshot,
@@ -286,6 +288,7 @@ export async function switchMainHero(
   playerId: string,
   input: MainHeroSwitchRequest,
   now: number,
+  tables?: LoadedTables,
 ): Promise<MainHeroSwitchResponse> {
   return db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
@@ -352,6 +355,9 @@ export async function switchMainHero(
         mainHeroActiveSkillId: targetSkillId,
         updatedAt: now,
       });
+    }
+    if (tables && targetFormId !== currentFormId) {
+      await recordQuestEvent(repos, tables, playerId, { conditionType: 65, now });
     }
 
     const normalSkill = MAIN_HERO_SKILL_BY_ID.get(formDef.normalSkillId);

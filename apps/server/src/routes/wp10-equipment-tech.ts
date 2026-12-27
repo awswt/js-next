@@ -234,7 +234,11 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     parseInput(Wp10EnchantEquipmentRequestSchema, request.body ?? {});
     return mutate(request, async ({ repos, tables, playerId, now }) => {
       const outcome = await enchantEquipment(repos, tables, playerId, id, now);
-      await recordQuestEvent(repos, ctx.tables, playerId, { conditionType: 41, newbieType: 3, now });
+      await recordQuestEvent(repos, ctx.tables, playerId, {
+        conditionType: 41,
+        newbieType: 3,
+        now,
+      });
       return outcome;
     });
   });
@@ -244,26 +248,32 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   // 银镐采集（CSEnchantDigSliver_0x339）：消耗 1 次 sliver_pick，仅在 enchant_times 时段窗口内；每日 05:00 重置
   app.post('/enchant/dig-sliver', { preHandler: auth }, async (request) => {
     parseInput(Wp10EnchantDigSliverRequestSchema, request.body ?? {});
-    return mutate(request, ({ repos, tables, playerId, now, nextRandom }) =>
-      digEnchantSliver(repos, tables, playerId, now, nextRandom),
-    );
+    return mutate(request, async ({ repos, tables, playerId, now, nextRandom }) => {
+      const outcome = await digEnchantSliver(repos, tables, playerId, now, nextRandom);
+      await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 16, now });
+      return outcome;
+    });
   });
 
   // 金镐单抽（CSEnchantDigGoldNew_0x33C）：消耗 1 次 gold_pick_times（受 VIP goldenchantharvest_times 上限约束），
   // 元宝花费 = Σ enchant_harvest_golds[goldPickTimes+1]，命中龙脉且已有翻倍层数时进入保护待确认状态（CSEnchantDragonProtect_0x33B）
   app.post('/enchant/dig-gold', { preHandler: auth }, async (request) => {
     parseInput(Wp10EnchantDigGoldRequestSchema, request.body ?? {});
-    return mutate(request, ({ repos, tables, playerId, now, nextRandom }) =>
-      digEnchantGold(repos, tables, playerId, now, nextRandom),
-    );
+    return mutate(request, async ({ repos, tables, playerId, now, nextRandom }) => {
+      const outcome = await digEnchantGold(repos, tables, playerId, now, nextRandom);
+      await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 16, now });
+      return outcome;
+    });
   });
 
   // 金镐连抽（CSEnchantDigGoldMany_0x33A）：times ∈ [1,150]，一次性扣除 Σ enchant_harvest_golds 元宝，按顺序逐次结算
   app.post('/enchant/dig-gold-many', { preHandler: auth }, async (request) => {
     const body = parseInput(Wp10EnchantDigGoldManyRequestSchema, request.body ?? {});
-    return mutate(request, ({ repos, tables, playerId, now, nextRandom }) =>
-      digEnchantGoldMany(repos, tables, playerId, body, now, nextRandom),
-    );
+    return mutate(request, async ({ repos, tables, playerId, now, nextRandom }) => {
+      const outcome = await digEnchantGoldMany(repos, tables, playerId, body, now, nextRandom);
+      await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 16, delta: body.times, now });
+      return outcome;
+    });
   });
 
   // 龙脉保护确认（CSEnchantDragonProtect_0x33B）：protect=true 保留翻倍层数并领取 id=2 行数量强化石；false 放弃翻倍领取 id=4 行数量
@@ -428,7 +438,11 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   app.post('/runes/:id/fuse', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
     const body = parseInput(Wp10RuneFuseRequestSchema, request.body ?? {});
-    return mutate(request, ({ repos, tables, playerId, now }) => fuseRunes(repos, tables, playerId, id, body, now));
+    return mutate(request, async ({ repos, tables, playerId, now }) => {
+      const outcome = await fuseRunes(repos, tables, playerId, id, body, now);
+      await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 7, now });
+      return outcome;
+    });
   });
 
   app.post('/runes/:id/equip', { preHandler: auth }, async (request) => {
@@ -451,7 +465,11 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   // R3-B · 10 符石兑换：消耗符石碎片 + 铜钱，产出指定类型的 1 阶符石
   app.post('/runes/exchange', { preHandler: auth }, async (request) => {
     const body = parseInput(Wp10RuneExchangeRequestSchema, request.body ?? {});
-    return mutate(request, ({ repos, tables, playerId, now }) => exchangeRune(repos, tables, playerId, body, now));
+    return mutate(request, async ({ repos, tables, playerId, now }) => {
+      const outcome = await exchangeRune(repos, tables, playerId, body, now);
+      await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 7, now });
+      return outcome;
+    });
   });
 
   // R3-B · 10 符石开孔：按 rune_slot_rules 解锁基础槽位之外的扩展槽位

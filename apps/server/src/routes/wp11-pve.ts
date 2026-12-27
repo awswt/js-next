@@ -12,6 +12,7 @@
  * 写操作全部在事务内执行；战斗种子由 ctx.nextSeed() 注入。
  */
 import type { FastifyPluginAsync } from 'fastify';
+import { recordQuestEvent } from '../services/quests.js';
 import {
   Wp11ActionRequestSchema,
   Wp11ChallengeRequestSchema,
@@ -43,6 +44,23 @@ async function resolveModeRequirement(tables: Parameters<typeof getWp11ModeOpenL
     label: WP11_MODE_LABELS[mode],
     feature: 'wp11-pve-dungeons' as const,
   };
+}
+
+function wp11QuestEventForMode(mode: Wp11PveMode, won: boolean, now: number) {
+  switch (mode) {
+    case 'dummy':
+      return { activityId: 22, now };
+    case 'trials':
+      return won
+        ? { activityId: 14, conditionType: 63, now }
+        : { conditionType: 63, now };
+    case 'sealMonster':
+      return won ? { activityId: 23, now } : null;
+    case 'lakeTemple':
+      return won ? { activityId: 8, now } : null;
+    default:
+      return { conditionType: 63, now };
+  }
 }
 
 export const wp11PveRoutes: FastifyPluginAsync = async (app) => {
@@ -89,7 +107,12 @@ export const wp11PveRoutes: FastifyPluginAsync = async (app) => {
     const seed = ctx.nextSeed();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return challengeWp11Stage(tx, repos, ctx.tables, session.playerId, mode, body, now, seed);
+      const outcome = await challengeWp11Stage(tx, repos, ctx.tables, session.playerId, mode, body, now, seed);
+      const questEvent = wp11QuestEventForMode(mode, outcome.won, now);
+      if (questEvent) {
+        await recordQuestEvent(repos, ctx.tables, session.playerId, questEvent);
+      }
+      return outcome;
     });
   });
 
@@ -101,7 +124,12 @@ export const wp11PveRoutes: FastifyPluginAsync = async (app) => {
     const now = ctx.now();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return sweepWp11Stages(tx, repos, ctx.tables, session.playerId, mode, body.toIndex, now);
+      const outcome = await sweepWp11Stages(tx, repos, ctx.tables, session.playerId, mode, body.toIndex, now);
+      const questEvent = wp11QuestEventForMode(mode, true, now);
+      if (questEvent) {
+        await recordQuestEvent(repos, ctx.tables, session.playerId, questEvent);
+      }
+      return outcome;
     });
   });
 

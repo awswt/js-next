@@ -9,6 +9,7 @@
  * - SQL 占位符统一 `?`，由 Drizzle sql 模板按方言参数化。
  */
 import { randomUUID } from 'node:crypto';
+import { recordQuestEvent } from './quests.js';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sql, type SQL } from 'drizzle-orm';
@@ -925,6 +926,7 @@ export async function createGuild(
        WHERE player_id = ? AND status = 'PENDING'`,
       [now, playerId],
     );
+    await recordQuestEvent(createRepositories(tx), ctx.tables, playerId, { conditionTypes: [29, 31], now });
     return getGuildStateTx(tx, ctx, playerId, now, catalog);
   });
 }
@@ -986,6 +988,10 @@ export async function joinGuild(
        WHERE player_id = ? AND status = 'PENDING'`,
       [now, playerId],
     );
+    await recordQuestEvent(createRepositories(tx), ctx.tables, playerId, {
+      conditionTypes: [29, 31],
+      now,
+    });
     const state = await getGuildStateTx(tx, ctx, playerId, now, catalog);
     return { status: 'JOINED' as const, guild: state.guild ?? guild, state };
   });
@@ -1251,6 +1257,7 @@ export async function donateGuild(
        WHERE id = ?`,
       [nextExp, nextLevel, contribution, now, member.guildId],
     );
+    await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 20, now });
     const playerState = await settle(repos, ctx.tables, playerId, now);
     const guild = await loadGuildSummary(tx, catalog, member.guildId);
     if (!guild) throw appError('INTERNAL_ERROR', '同盟状态刷新失败');
@@ -2175,6 +2182,10 @@ export async function attackNationCity(
       rewards: appliedRewards,
       now,
     });
+    await recordQuestEvent(repos, ctx.tables, playerId, {
+      conditionTypes: [30, 34, 60],
+      now,
+    });
     const playerState = await settle(repos, ctx.tables, playerId, now);
     const views = await loadNationCityViews(tx, catalog, playerId, now);
     const city = views.find((item) => item.id === cityId);
@@ -2318,12 +2329,6 @@ export async function craftNationCard(
       [nextResource, now, playerId, seasonKey],
     );
     const ownedRows = await loadNationOwnedCards(tx, playerId, seasonKey);
-    const profile = await loadNationProfileView(
-      tx,
-      playerId,
-      seasonKey,
-      { ...profileRow, resource: nextResource },
-    );
     const playerState = await settle(repos, ctx.tables, playerId, now);
     return {
       cardId,
@@ -2919,6 +2924,7 @@ export async function playLadderMatch(
       rewards: appliedRewards,
       now,
     });
+    await recordQuestEvent(repos, ctx.tables, playerId, { conditionType: 38, now });
     const playerState = await settle(repos, ctx.tables, playerId, now);
     const profile = await ladderProfileView(tx, catalog, playerId, seasonKey, now);
     return {
@@ -3172,6 +3178,11 @@ export async function fightBrawlRound(
       won,
       report: battleReport,
       rewards: applied,
+      now,
+    });
+    await recordQuestEvent(repos, ctx.tables, playerId, {
+      activityId: 13,
+      conditionType: 37,
       now,
     });
     const playerState = await settle(repos, ctx.tables, playerId, now);
@@ -3788,6 +3799,7 @@ export async function battleAssault(
       rewards: applied,
       now,
     });
+    await recordQuestEvent(repos, ctx.tables, playerId, { conditionType: 61, now });
     const playerState = await settle(repos, ctx.tables, playerId, now);
     const state = await buildAssaultStateTx(tx, ctx, catalog, playerId, now);
     return {
@@ -4461,6 +4473,7 @@ export async function challengePointRace(
       rewards: applied,
       now,
     });
+    await recordQuestEvent(repos, ctx.tables, playerId, { conditionType: 38, now });
     const playerState = await settle(repos, ctx.tables, playerId, now);
     return {
       matchId,
@@ -5413,30 +5426,13 @@ export async function commandTeamfight(
           { won, seed, garrisonRemaining, replayId, opponentPlayerId: ownerPlayerId },
           season.now,
         );
-        const state = await buildTeamfightStateTx(
-          tx,
-          season,
-          await settleTeamfightProfile(tx, ctx, season, playerId),
-        );
-        const commandResponse: Wp13TeamfightCommandResponse = {
-          command: input.command,
-          seasonKey: season.seasonKey,
-          message: won
-            ? `攻破 ${str(targetTemplate, 'name', `城点${targetCityId}`)} 一层守军`
-            : `进攻 ${str(targetTemplate, 'name', `城点${targetCityId}`)} 失败`,
-          state,
-          battle: {
-            cityId: targetCityId,
-            opponentPlayerId: ownerPlayerId,
-            won,
-            seed,
-            battleReport,
-            replayId,
-            garrisonRemaining,
-            pointGained: 0,
-          },
-        };
-        return commandResponse.message;
+        await recordQuestEvent(repos, ctx.tables, playerId, {
+          conditionType: 60,
+          now: season.now,
+        });
+        return won
+          ? `攻破 ${str(targetTemplate, 'name', `城点${targetCityId}`)} 一层守军`
+          : `进攻 ${str(targetTemplate, 'name', `城点${targetCityId}`)} 失败`;
       }
       if (input.command === WP13_TEAMFIGHT_COMMAND_OCCUPY) {
         if (targetCityId !== stationCityId) throw appError('PREREQUISITE_NOT_MET', '只能在当前驻地占领城池');

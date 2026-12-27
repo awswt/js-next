@@ -5,6 +5,7 @@
  * 战斗均通过 @js/shared 的确定性九宫格引擎生成完整 BattleReport。
  */
 import type { FastifyPluginAsync } from 'fastify';
+import { recordQuestEvent } from '../services/quests.js';
 import {
   PVE_TOWERS_TAB_UNLOCKS,
   P7SealDevilChallengeRequestSchema,
@@ -86,7 +87,9 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     const seed = ctx.nextSeed();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return challengeTowerFloor(tx, repos, ctx.tables, session.playerId, body.floor, now, seed);
+      const outcome = await challengeTowerFloor(tx, repos, ctx.tables, session.playerId, body.floor, now, seed);
+      await recordQuestEvent(repos, ctx.tables, session.playerId, { conditionType: 63, now });
+      return outcome;
     });
   });
 
@@ -97,7 +100,9 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     const now = ctx.now();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return sweepTower(tx, repos, ctx.tables, session.playerId, body.toFloor, now);
+      const outcome = await sweepTower(tx, repos, ctx.tables, session.playerId, body.toFloor, now);
+      await recordQuestEvent(repos, ctx.tables, session.playerId, { conditionType: 63, now });
+      return outcome;
     });
   });
 
@@ -143,7 +148,7 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     const seed = ctx.nextSeed();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return challengeSealDevil(
+      const outcome = await challengeSealDevil(
         tx,
         repos,
         ctx.tables,
@@ -153,6 +158,10 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
         now,
         seed,
       );
+      if (outcome.won) {
+        await recordQuestEvent(repos, ctx.tables, session.playerId, { activityId: 23, now });
+      }
+      return outcome;
     });
   });
 
@@ -279,7 +288,11 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     const seed = ctx.nextSeed();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return fightSealDevilGroup(tx, repos, ctx.tables, session.playerId, params.id, now, seed);
+      const outcome = await fightSealDevilGroup(tx, repos, ctx.tables, session.playerId, params.id, now, seed);
+      if (outcome.won) {
+        await recordQuestEvent(repos, ctx.tables, session.playerId, { activityId: 23, now });
+      }
+      return outcome;
     });
   });
 
@@ -304,7 +317,11 @@ export const p7PveTowersRoutes: FastifyPluginAsync = async (app) => {
     const seed = ctx.nextSeed();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return challengeTrial(tx, repos, ctx.tables, session.playerId, body.trialId, now, seed);
+      const outcome = await challengeTrial(tx, repos, ctx.tables, session.playerId, body.trialId, now, seed);
+      if (outcome.won) {
+        await recordQuestEvent(repos, ctx.tables, session.playerId, { activityId: 14, now });
+      }
+      return outcome;
     });
   });
 };

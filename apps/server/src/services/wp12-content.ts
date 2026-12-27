@@ -116,6 +116,7 @@ import type { AppContext } from '../context.js';
 import { SERVER_ROOT } from '../config/table-loader.js';
 import type { DbExecutor } from '../db/client.js';
 import { createRepositories } from '../db/repositories.js';
+import { recordQuestEvent } from './quests.js';
 import {
   battleReplays,
   p9Wp12CityAreas,
@@ -1224,6 +1225,7 @@ export async function harvestWp12CityBuilding(ctx: AppContext, playerId: string,
       .update(p9Wp12CityBuildings)
       .set({ lastHarvestAt: now, updatedAt: now })
       .where(eq(p9Wp12CityBuildings.id, instanceId));
+    await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 1, now });
     const refreshed = await lockPlacedBuilding(tx, playerId, instanceId);
     const wallet = await readWallet(tx, playerId);
     return Wp12CityHarvestResponseSchema.parse({
@@ -1352,6 +1354,7 @@ export async function chooseWp12CityEvent(ctx: AppContext, playerId: string, inp
         completedAt: now,
       })
       .where(eq(p9Wp12CityEvents.id, active.id));
+    await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 15, now });
     const updated = await findActiveCityEvent(tx, playerId);
     const doneRows = updated
       ? []
@@ -1687,6 +1690,9 @@ export async function chooseWp12Patrol(
         resolvedAt: now,
       })
       .where(and(eq(p9Wp12PatrolSessions.id, row.id), eq(p9Wp12PatrolSessions.status, 'ACTIVE')));
+    if (rewardGranted) {
+      await recordQuestEvent(repos, ctx.tables, playerId, { conditionTypes: [33, 48], now });
+    }
     const refreshed = await tx
       .select()
       .from(p9Wp12PatrolSessions)
@@ -1921,6 +1927,7 @@ export async function interactWithWp12FriendBuilding(
       rewardsJson: JSON.stringify(bundle),
       createdAt: now,
     });
+    await recordQuestEvent(repos, ctx.tables, visitorId, { activityId: 10, now });
     const wallet = await readWallet(tx, visitorId);
     const payload: Wp12FriendInteractResponse = {
       hostPlayerId: hostId,

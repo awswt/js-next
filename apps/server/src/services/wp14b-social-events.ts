@@ -111,6 +111,7 @@ import { SERVER_ROOT } from '../config/table-loader.js';
 import type { AppContext } from '../context.js';
 import type { DbExecutor } from '../db/client.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
+import { recordQuestEvent } from './quests.js';
 import {
   arenaRankings,
   chatMessages,
@@ -1081,6 +1082,7 @@ export async function sendFlower(
       reputation: nextTargetReputation,
       updatedAt: now,
     };
+    await recordQuestEvent(repos, ctx.tables, sender.id, { activityId: 11, now });
     const playerState = await settle(repos, ctx.tables, sender.id, now);
     const senderFresh = (await readPlayer(tx, sender.id)) ?? sender;
     await ensureSocialProfile(tx, senderFresh, now, config);
@@ -1252,6 +1254,7 @@ export async function assistFriend(
         createdAt: now,
       })
       .onConflictDoNothing();
+    await recordQuestEvent(repos, ctx.tables, self.id, { activityId: 10, now });
     const assistsToday =
       (
         await tx
@@ -1494,6 +1497,12 @@ export async function drawFriendLottery(
         createdAt: now,
       })
       .onConflictDoNothing();
+    await recordQuestEvent(repos, ctx.tables, playerId, {
+      activityId: 18,
+      conditionType: 42,
+      delta: request.count,
+      now,
+    });
     const playerState = await settle(repos, ctx.tables, playerId, now);
     return {
       count: request.count,
