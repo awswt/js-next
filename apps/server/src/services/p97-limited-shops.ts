@@ -181,7 +181,7 @@ function waveItems(
  * `param0` 仍随目录视图透传保留，便于后续按需扩展细粒度道具/将魂映射。
  */
 function resolveItemReward(item: P97ShopLimitItemSourceRow) {
-  return resolveTreasureReward(item.treasure_type, item.param1);
+  return resolveTreasureReward(item.treasure_type, item.param1, item.param0);
 }
 
 function formatGrant(grant: Wp7RewardGrant): string {

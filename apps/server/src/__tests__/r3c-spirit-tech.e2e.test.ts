@@ -167,6 +167,7 @@ async function dbSnapshot(env: TestEnv, playerId: string): Promise<DbSnapshot> {
     const reputation = await repos.wp9.reputation.findByPlayer(playerId);
     const currencies = await repos.wp7.currencies.listByPlayer(playerId);
     const bookCopy = await repos.wp8.bookCopy.findByPlayerId(playerId);
+    const inventory = await repos.inventory.listByPlayer(playerId);
     const godElements: Record<number, number> = {};
     for (const [key, amount] of Object.entries(currencies)) {
       const prefix = 'god_element:';
@@ -180,7 +181,9 @@ async function dbSnapshot(env: TestEnv, playerId: string): Promise<DbSnapshot> {
       spirit: player?.spirit ?? 0,
       gold: player?.gold ?? 0,
       reputation: reputation?.reputation ?? 0,
-      enchantStone: currencies['enchant_stone'] ?? 0,
+      enchantStone: inventory
+        .filter((row) => row.itemId === 'item_mat_enhance_stone')
+        .reduce((sum, row) => sum + row.quantity, 0),
       scrolls: bookCopy?.scrolls ?? 0,
       spiritTier: spirit?.tier ?? null,
       spiritLevel: spirit?.level ?? null,

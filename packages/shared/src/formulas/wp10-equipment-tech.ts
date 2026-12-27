@@ -2060,6 +2060,120 @@ export function getEquipmentEnchantStatBonus(
   return { stat: isWeapon ? 'ATK' : 'DEF', value };
 }
 
+/**
+ * 装备主属性（原版 Equipment.make / EquipmentPart.make）：
+ * attack/defence/soldier + *_add × 强化等级 ÷ 100。
+ * 原版 spell 为独立法攻；本引擎沿用既有 spec_spell → ATK 口径。
+ */
+export function getEquipmentMainStatBonuses(
+  tables: Wp10Tables,
+  input: { templateId: string | number; enhanceLevel: number },
+): StatBonus[] {
+  const templateId =
+    typeof input.templateId === 'number'
+      ? input.templateId
+      : Number(/^main_(\d+)$/i.exec(input.templateId)?.[1] ?? NaN);
+  if (!Number.isFinite(templateId)) return [];
+  const main = tables.equipment_mains.find((row) => row.id === templateId);
+  if (!main) return [];
+  const level = Math.max(0, toInt(input.enhanceLevel, 0));
+  const attack = (main.attack ?? 0) + ((main.attack_add ?? 0) * level) / 100;
+  const defence = (main.defence ?? 0) + ((main.defence_add ?? 0) * level) / 100;
+  const spell = (main.spell ?? 0) + ((main.spell_add ?? 0) * level) / 100;
+  const hp = (main.soldier ?? 0) + ((main.soldier_add ?? 0) * level) / 100;
+  const map = new Map<'ATK' | 'DEF' | 'HP', number>();
+  const add = (stat: 'ATK' | 'DEF' | 'HP', value: number) => {
+    if (value > 0) map.set(stat, (map.get(stat) ?? 0) + value);
+  };
+  add('ATK', attack + spell);
+  add('DEF', defence);
+  add('HP', hp);
+  return [...map.entries()]
+    .map(([stat, value]) => ({ stat, value }))
+    .sort((a, b) => a.stat.localeCompare(b.stat));
+}
+
+export interface Wp10ForgeRankBonuses {
+  flatBonuses: StatBonus[];
+  percentageBonuses: PercentageModifiers;
+}
+
+/**
+ * 炼化阶位额外属性（equipment_forge_bonuss）。原版按 rank 取该档位词条；
+ * 导出表中同档位以 type=2（防具）/type=4（武器）配对，映射回 idequipment_type 1/2。
+ * 参数沿用原版 Mod_Result 口径：攻击/防御/兵力为绝对值，命中/暴击等为万分比。
+ */
+export function getEquipmentForgeRankBonuses(
+  tables: Wp10Tables,
+  input: { equipmentType: number; rank: number },
+): Wp10ForgeRankBonuses {
+  const rank = Math.max(0, toInt(input.rank, 0));
+  if (rank <= 0) return { flatBonuses: [], percentageBonuses: {} };
+  const wantedType = toInt(input.equipmentType, 0) === 1 ? 4 : 2;
+  const rows = tables.equipment_forge_bonuss.filter(
+    (row) => row.rank === rank && row.type === wantedType,
+  );
+  const flat = new Map<'ATK' | 'DEF' | 'HP', number>();
+  const percentage: PercentageModifiers = {};
+  const addFlat = (stat: 'ATK' | 'DEF' | 'HP', value: number) => {
+    if (value > 0) flat.set(stat, (flat.get(stat) ?? 0) + value);
+  };
+  const addPct = (field: keyof PercentageModifiers, raw: number) => {
+    if (!(raw > 0)) return;
+    const value = raw / 10000;
+    if (field === 'dmgReduction') {
+      percentage.dmgReduction = Math.min(MAX_DAMAGE_REDUCTION, (percentage.dmgReduction ?? 0) + value);
+    } else {
+      percentage[field] = (percentage[field] ?? 0) + value;
+    }
+  };
+  for (const row of rows) {
+    for (const index of [1, 2, 3, 4] as const) {
+      const type = row[`type${index}`] ?? 0;
+      const param = row[`param${index}`] ?? 0;
+      switch (type) {
+        case 4:
+        case 6:
+          addFlat('ATK', param);
+          break;
+        case 5:
+          addFlat('DEF', param);
+          break;
+        case 7:
+          addFlat('HP', param);
+          break;
+        case 8:
+          addPct('critRateBonus', param);
+          break;
+        case 9:
+          addPct('dodgeRateBonus', param);
+          break;
+        case 10:
+          addPct('critRateBonus', param);
+          break;
+        case 11:
+        case 17:
+          addPct('dmgReduction', param);
+          break;
+        case 12:
+          addPct('critDamageBonus', param);
+          break;
+        case 16:
+          addPct('dmgBonus', param);
+          break;
+        default:
+          break;
+      }
+    }
+  }
+  return {
+    flatBonuses: [...flat.entries()]
+      .map(([stat, value]) => ({ stat, value }))
+      .sort((a, b) => a.stat.localeCompare(b.stat)),
+    percentageBonuses: percentage,
+  };
+}
+
 /* -------------------------------- 08 采石（原版 EnchantUI） -------------------------------- */
 
 /** 原版 vip_template 映射：每日金镐次数上限 goldenchantharvest_times 与终身可购银镐数 buy_silver。 */

@@ -68,17 +68,8 @@ export const wp10EquipmentApi = {
 
   /** R3-B 08：挖矿（sliver=灵石镐扣铜钱；gold=金龙镐扣元宝），累计次数命中里程碑发强化石。 */
   enchantDig: (mode: 'sliver' | 'gold'): Promise<Wp10MutationResponse> =>
-    apiRequest('/enchant/dig', {
+    apiRequest(mode === 'sliver' ? '/enchant/dig-sliver' : '/enchant/dig-gold', {
       method: 'POST',
-      body: { mode },
-      schema: Wp10MutationResponseSchema,
-    }),
-
-  /** R3-B 08：挖矿采灵（仅 UTC+8 采灵时段可采，产出强化石 / 元宝由表驱动）。 */
-  enchantHarvest: (): Promise<Wp10MutationResponse> =>
-    apiRequest('/enchant/harvest', {
-      method: 'POST',
-      body: {},
       schema: Wp10MutationResponseSchema,
     }),
 
@@ -117,11 +108,11 @@ export const wp10EquipmentApi = {
       schema: Wp10MutationResponseSchema,
     }),
 
-  /** R3-B 11：护符特技替换（消耗护符工具，确定性重随机同模板其他特技）。 */
-  amuletSwap: (amuletId: string): Promise<Wp10MutationResponse> =>
+  /** R3-B 11：护符互换（将护符移至指定武将，目标武将已佩戴时互换）。 */
+  amuletSwap: (amuletId: string, heroId: string): Promise<Wp10MutationResponse> =>
     apiRequest(`/amulets/${encodeURIComponent(amuletId)}/swap`, {
       method: 'POST',
-      body: {},
+      body: { heroId },
       schema: Wp10MutationResponseSchema,
     }),
 

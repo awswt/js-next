@@ -122,10 +122,15 @@ import { applyRewards } from './rewards.js';
 import { lockPlayersInOrder } from './player-locks.js';
 import { createBattleUnitSnapshot } from '../domain/battle-units.js';
 import {
-  collectHeroEquipmentBonuses,
   parseTechSpiritRow,
   summarizeBuildingEffects,
 } from '../domain/player-modifiers.js';
+import { loadWp8ModifierSummary } from './wp8-modifiers.js';
+import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
+import { loadWp10HeroBonusesMap } from './wp10-equipment-tech.js';
+import { loadWp14aGodListBonuses } from '../domain/wp14a-godlist.js';
+import { loadSpiritsParity } from './spirits-config.js';
+import { loadTeamAttributeBonuses } from './team-attribute-bonuses.js';
 import { appError } from '../lib/errors.js';
 
 export const WP15_DUEL_DEFAULT_TTL_SEC = 120;
@@ -1751,23 +1756,32 @@ async function computeCombatPowerBreakdownInternal(
     heroRows,
     formationRow,
     talentBonuses,
-    equipmentRows,
     forms,
     skills,
-    amuletRows,
+    wp8ModifierSummary,
+    wp9Modifiers,
+    wp10BonusesByHeroId,
+    godListBonuses,
+    spiritRow,
+    spiritsParity,
   ] = await Promise.all([
     repos.buildings.listByPlayer(playerId),
     repos.techSpirit.findByPlayerId(playerId),
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
     loadMainHeroTalentBonuses(repos, playerId),
-    repos.p5.equipment.listByPlayer(playerId),
     repos.mainHero.listForms(playerId),
     repos.mainHero.listSkills(playerId),
-    repos.p5.amulets.listByPlayer(playerId),
+    loadWp8ModifierSummary(repos, tables, playerId),
+    loadWp9ModifierSet(repos, tables, playerId),
+    loadWp10HeroBonusesMap(repos, tables.dir, playerId),
+    loadWp14aGodListBonuses(repos, tables, playerId),
+    repos.spiritStates.findByPlayerId(playerId),
+    loadSpiritsParity(tables.dir),
   ]);
   const techSpirit = parseTechSpiritRow(techSpiritRow);
   const effects = summarizeBuildingEffects(tables, buildings);
+  const teamAttributeBonuses = await loadTeamAttributeBonuses(repos, tables.dir, playerId, { spiritsParity, spiritRow });
   const roster = computeRoster(
     tables,
     buildings,
@@ -1776,6 +1790,11 @@ async function computeCombatPowerBreakdownInternal(
     formationRow,
     player.fairyId ?? null,
     talentBonuses,
+    wp8ModifierSummary,
+    wp9Modifiers,
+    wp10BonusesByHeroId,
+    godListBonuses,
+    teamAttributeBonuses,
   );
   const formedIds = new Set(roster.formation.map((slot) => slot.heroId));
 
@@ -1785,13 +1804,9 @@ async function computeCombatPowerBreakdownInternal(
     Math.max(0, Math.round(effects.armyAtkPct + effects.armyDefPct + effects.armyHpPct));
 
   let equipmentMetric = 0;
-  for (const row of equipmentRows) {
-    if (!row.equippedHeroId || !formedIds.has(row.equippedHeroId)) continue;
-    const item = tables.itemsById.get(row.itemId);
-    if (!item) continue;
-    const factor = 1 + (item.enhanceGrowthPct / 100) * row.enhanceLevel * (1 + effects.equipEnhancePct / 100);
-    equipmentMetric += Math.round(weightedBonusMetric(item.bonuses.map((bonus) => ({ stat: bonus.stat, value: bonus.value * factor }))));
-    equipmentMetric += row.enhanceLevel * 10;
+  for (const heroId of formedIds) {
+    const bonus = wp10BonusesByHeroId.get(heroId);
+    if (bonus) equipmentMetric += weightedBonusMetric(bonus.flatBonuses);
   }
 
   const fairy = player.fairyId ? tables.gameConfig.fairies.find((row) => row.id === player.fairyId) : undefined;
@@ -1804,23 +1819,8 @@ async function computeCombatPowerBreakdownInternal(
   // 旧 P7 神器/宝石/法宝已随 Wave R3 下线：法宝词条加成并入 WP10 装备/法宝管道，战力拆解终校归 Wave R4-65。
   const artifactMetric = 0;
 
-  let amuletMetric = 0;
-  const equippedAmuletRows = new Map<string, (typeof amuletRows)[number]>();
-  for (const row of amuletRows) {
-    if (row.equippedHeroId && formedIds.has(row.equippedHeroId)) {
-      equippedAmuletRows.set(row.equippedHeroId, row);
-    }
-  }
-  for (const row of heroRows) {
-    const amuletId = row.amuletId ?? equippedAmuletRows.get(row.id)?.amuletId;
-    if (!amuletId) continue;
-    const amulet = tables.gameConfig.amulets.list.find((entry) => entry.id === amuletId);
-    if (!amulet) continue;
-    amuletMetric += weightedBonusMetric(amulet.bonuses);
-    amuletMetric += Math.round(
-      (amulet.special.dmgBonus + amulet.special.dmgReduction) * 200 + amulet.special.initRage * 2,
-    );
-  }
+  // WP10 护符与装备统一计入 equip/WP10 flat 指标，旧 P5 护符不再参与拆解。
+  const amuletMetric = 0;
 
   const divinestarMetric = forms.length * 1000 + skills.length * 200 + (formationRow ? 1 : 0);
   const armystarMetric = talentBonuses

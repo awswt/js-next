@@ -720,8 +720,9 @@ export function disposeSharedGlbScene(root: THREE.Object3D): void {
 
 let cacheGeneration = 0;
 
-function loadRawGltf(assetId: string, entry: string): Promise<GLTF | null> {
-  const cacheKey = `${assetId}\u0000${entry}`;
+function loadRawGltf(entry: string): Promise<GLTF | null> {
+  // GLB 场景与动画由 URL 唯一决定；按资源地址共享解码结果，避免不同 assetId 重复解码同一模型/骨架。
+  const cacheKey = entry;
   const existing = gltfCache.get(cacheKey);
   if (existing) return existing;
   const generation = cacheGeneration;
@@ -810,8 +811,7 @@ export async function acquireClonedHeroGlb(
 
   for (const candidate of candidates) {
     try {
-      const cacheId = candidate.kind === 'baseline' ? assetId : `${assetId}:${candidate.kind}${candidate.stem ? `:${candidate.stem}` : ''}`;
-      gltf = await loadRawGltf(cacheId, candidate.entry);
+      gltf = await loadRawGltf(candidate.entry);
     } catch (error) {
       console.warn(`[HeroGlbCache] ${candidate.kind} GLB 加载异常，尝试下一候选：`, error);
       gltf = null;

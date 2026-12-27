@@ -245,7 +245,7 @@ function toPreviewRewards(inputs: readonly RawRewardInput[]): Reward[] {
   const merged = new Map<string, Reward>();
   for (const input of inputs) {
     if (input.amount <= 0) continue;
-    const resolved = resolveTreasureReward(input.treasureType, input.amount);
+    const resolved = resolveTreasureReward(input.treasureType, input.amount, input.param0);
     if (!resolved.ok) continue;
     const { kind, key } = resolved.grant;
     let reward: Reward | null = null;
@@ -301,7 +301,7 @@ async function applyRawRewards(
   const currencies = new Map<string, number>();
   for (const input of inputs) {
     if (input.amount <= 0) continue;
-    const resolved = resolveTreasureReward(input.treasureType, input.amount);
+    const resolved = resolveTreasureReward(input.treasureType, input.amount, input.param0);
     if (!resolved.ok) {
       throw appError(
         'INTERNAL_ERROR',

@@ -350,6 +350,7 @@ export async function equipGodSlot(
   heroId: string,
   now: number,
 ): Promise<Wp14aGodSlotMutationResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   const slot = config.godList.slot_templates.find((row) => row.id === slotId);
   if (!slot) throw appError('NOT_FOUND', `未找到神格槽: ${slotId}`, { slotId });
@@ -398,6 +399,7 @@ export async function unequipGodSlot(
   slotId: number,
   now: number,
 ): Promise<Wp14aGodSlotMutationResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   const slot = config.godList.slot_templates.find((row) => row.id === slotId);
   if (!slot) throw appError('NOT_FOUND', `未找到神格槽: ${slotId}`, { slotId });
@@ -435,6 +437,7 @@ export async function upgradeGodSlot(
   slotId: number,
   now: number,
 ): Promise<Wp14aGodSlotMutationResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   const slot = config.godList.slot_templates.find((row) => row.id === slotId);
   if (!slot) throw appError('NOT_FOUND', `未找到神格槽: ${slotId}`, { slotId });
@@ -554,6 +557,7 @@ export async function claimGodAchievement(
   achievementId: number,
   now: number,
 ): Promise<Wp14aGodAchievementClaimResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   const achievement = config.godList.chengjius.find((row) => row.id === achievementId);
   if (!achievement) {
@@ -1665,6 +1669,7 @@ export async function escortConvoy(
   playerId: string,
   now: number,
 ): Promise<Wp14aConvoyEscortResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   const params = getConvoyParams(config.convoy);
   let row = await normalizeConvoyRow(repos, playerId, now);
@@ -1809,6 +1814,7 @@ export async function claimConvoy(
   playerId: string,
   now: number,
 ): Promise<Wp14aConvoyClaimResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   let row = await normalizeConvoyRow(repos, playerId, now);
   row = advanceConvoyRow(row, config.convoy, now);
@@ -1834,6 +1840,7 @@ export async function clearConvoyCd(
   playerId: string,
   now: number,
 ): Promise<Wp14aConvoyClearCdResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   const params = getConvoyParams(config.convoy);
   let row = await normalizeConvoyRow(repos, playerId, now);
@@ -1933,6 +1940,7 @@ export async function claimConvoyRank(
   playerId: string,
   now: number,
 ): Promise<Wp14aConvoyRankClaimResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   await normalizeConvoyRow(repos, playerId, now);
   const dateKey = utcDateString(now);

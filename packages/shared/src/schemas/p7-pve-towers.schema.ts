@@ -624,6 +624,10 @@ export const SealDevilGroupReportSchema = z.object({
   name: z.string().min(1),
   pos: z.number().int().min(0).max(3),
   battleReport: BattleReportSchema,
+  /** 共享 Boss 战报中该成员实际造成的生命伤害（不含 AI 援军与队友）。 */
+  damageDealt: z.number().int().min(0).default(0),
+  /** 该成员伤害占全队玩家伤害的比例（0..1）。 */
+  damageShare: z.number().min(0).max(1).default(0),
 });
 export type SealDevilGroupReport = z.infer<typeof SealDevilGroupReportSchema>;
 

@@ -293,41 +293,12 @@ function itemBonuses(
 }
 
 export function collectHeroEquipmentBonuses(
-  heroRow: PlayerHeroRow,
-  tables: LoadedTables,
-  equipEnhancePct = 0,
+  _heroRow: PlayerHeroRow,
+  _tables: LoadedTables,
+  _equipEnhancePct = 0,
 ): StatBonus[] {
-  const bonuses: StatBonus[] = [];
-  const equipment = parseEquipmentJson(heroRow.equipmentJson);
-  for (const raw of Object.values(equipment)) {
-    if (typeof raw === 'string') {
-      bonuses.push(...itemBonuses(tables, raw, 0, equipEnhancePct));
-      continue;
-    }
-    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-      const record = raw as Record<string, unknown>;
-      if (typeof record.itemId === 'string') {
-        const enhance = typeof record.enhanceLevel === 'number' ? record.enhanceLevel : 0;
-        bonuses.push(...itemBonuses(tables, record.itemId, enhance, equipEnhancePct));
-        if (Array.isArray(record.extraStats)) {
-          for (const affix of record.extraStats) {
-            if (affix && typeof affix === 'object' && typeof (affix as StatBonus).stat === 'string' && typeof (affix as StatBonus).value === 'number') {
-              bonuses.push({ stat: (affix as StatBonus).stat, value: (affix as StatBonus).value });
-            }
-          }
-        }
-      }
-    }
-  }
-  if (heroRow.amuletId) {
-    const amulet = tables.gameConfig.amulets.list.find((row) => row.id === heroRow.amuletId);
-    if (amulet) {
-      for (const bonus of amulet.bonuses) bonuses.push({ stat: bonus.stat, value: bonus.value });
-    } else {
-      bonuses.push(...itemBonuses(tables, heroRow.amuletId, 0, 0));
-    }
-  }
-  return bonuses;
+  // 旧 P5 装备/护符已下线；属性只由 WP10 统一管道贡献，历史 JSON 字段不再参与计算。
+  return [];
 }
 
 export function collectStarSpiritBonuses(
@@ -388,16 +359,6 @@ export function computeHeroStatsForRow(
       target[key] = (target[key] ?? 0) + value;
     }
   };
-  if (heroRow.amuletId) {
-    const amulet = tables.gameConfig.amulets.list.find((row) => row.id === heroRow.amuletId);
-    if (amulet) {
-      if (amulet.special.dmgBonus > 0) percentage.dmgBonus = (percentage.dmgBonus ?? 0) + amulet.special.dmgBonus;
-      if (amulet.special.dmgReduction > 0) {
-        percentage.dmgReduction = Math.min(1, (percentage.dmgReduction ?? 0) + amulet.special.dmgReduction);
-      }
-      if (amulet.special.initRage > 0) percentage.initRage = (percentage.initRage ?? 0) + amulet.special.initRage;
-    }
-  }
   if (mods.wp8) {
     const wp = mods.wp8.percentage;
     percentage = {

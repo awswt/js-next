@@ -6,6 +6,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  grantWp10ArtifactInstance,
+  WP10_INSTANCE_GRANT_MAX_PER_CALL,
+} from './wp10-instance-grants.js';
+import {
   INITIAL_MAIN_HERO_DIVINE_SOUL,
   INITIAL_MAIN_HERO_PRACTICE,
   calcFactionExchangeCost,
@@ -1552,6 +1556,7 @@ interface PremiumRequirement {
 
 interface PremiumRewardAnalysis {
   grants: Wp7RewardGrant[];
+  artifacts: { templateId: number; level: number }[];
   pending: Wp9GeneralQuestUnappliedReward[];
   text: string;
 }
@@ -1598,7 +1603,9 @@ function describePremiumQuestText(row: PremiumQuestRow): string {
   const awardAmount = Math.max(0, Math.floor(row.award_amount ?? 0));
   const rewardParts: string[] = [];
   if (row.award_treasure === 255) {
-    if (awardAmount > 0) rewardParts.push(`精彩活动积分 ×${awardAmount}`);
+    // 原版空奖励哨兵。
+  } else if (row.award_treasure === 36) {
+    if (awardAmount > 0) rewardParts.push(`法宝 #${row.award_param ?? '?'} ×${awardAmount}`);
   } else if (row.award_treasure !== undefined && awardAmount > 0) {
     rewardParts.push(`${premiumTreasureText(row.award_treasure)} ×${awardAmount}`);
   } else if (row.award_param !== undefined && awardAmount > 0) {
@@ -1687,35 +1694,37 @@ function resolvePremiumRequirement(row: PremiumQuestRow): PremiumRequirement {
 function analyzePremiumReward(row: PremiumQuestRow): PremiumRewardAnalysis {
   const pending: Wp9GeneralQuestUnappliedReward[] = [];
   const grants: Wp7RewardGrant[] = [];
+  const artifacts: { templateId: number; level: number }[] = [];
   const amount = Math.max(0, Math.floor(row.award_amount ?? 0));
 
   if (row.award_treasure === 255) {
-    if (amount > 0) {
+    // 255 是原版 _Treasure.make 的空奖励哨兵（直接 return），不产生资产。
+  } else if (row.award_treasure === 36) {
+    if (
+      row.award_param !== undefined &&
+      Number.isInteger(row.award_param) &&
+      row.award_param > 0 &&
+      amount > 0
+    ) {
+      // 原版 type=36：param0 是法宝模板 id，param1 是件数，每件为 1 级实例。
+      for (let count = 0; count < Math.min(amount, WP10_INSTANCE_GRANT_MAX_PER_CALL); count += 1) {
+        artifacts.push({ templateId: row.award_param, level: 1 });
+      }
+    } else if (amount > 0) {
       pending.push({
         sourceTable: 'premium_quests',
         sourceQuestId: row.id,
         treasureType: row.award_treasure,
         param0: row.award_param ?? null,
-        amount: amount || null,
-        reason: '原版奖励类型 255 无直接奖励，已保留原档元数据',
-        label: `精彩活动积分 ×${amount}`,
+        amount,
+        reason: '法宝奖励缺少合法模板或件数',
+        label: `法宝 #${row.award_param ?? '?'} ×${amount}`,
       });
     }
   } else if (row.award_treasure !== undefined && amount > 0) {
-    const resolved = resolveTreasureReward(row.award_treasure, amount);
+    const resolved = resolveTreasureReward(row.award_treasure, amount, row.award_param);
     if (resolved.ok) {
       grants.push(resolved.grant);
-      if (row.award_param !== undefined) {
-        pending.push({
-          sourceTable: 'premium_quests',
-          sourceQuestId: row.id,
-          treasureType: row.award_treasure,
-          param0: row.award_param,
-          amount,
-          reason: '原版奖励参数已按原字段保留，主奖励按 award_treasure 入账',
-          label: `额外奖励 #${row.award_param} ×${amount}`,
-        });
-      }
     } else {
       pending.push({
         sourceTable: 'premium_quests',
@@ -1727,6 +1736,9 @@ function analyzePremiumReward(row: PremiumQuestRow): PremiumRewardAnalysis {
         label: `奖励类型 ${row.award_treasure} ×${amount}`,
       });
     }
+  } else if (row.award_treasure === undefined && row.award_param === 468) {
+    // 原表缺 award_treasure 时按 0（general）读取，但本服模板目录没有 #468，
+    // 且原版客户端仅用于展示“获得武将”弹窗。保持无资产产生的原语义，不能捏造奖励。
   } else if (row.award_param !== undefined && amount > 0) {
     pending.push({
       sourceTable: 'premium_quests',
@@ -1750,9 +1762,10 @@ function analyzePremiumReward(row: PremiumQuestRow): PremiumRewardAnalysis {
 
   const labels: string[] = [];
   for (const grant of grants) labels.push(`${grant.label} ×${grant.amount}`);
+  for (const artifact of artifacts) labels.push(`法宝 #${artifact.templateId} Lv.${artifact.level}`);
   for (const item of pending) labels.push(item.label);
   if (labels.length === 0) labels.push('无直接奖励（积分类型 255 未配置数量）');
-  return { grants, pending, text: labels.join(' + ') };
+  return { grants, artifacts, pending, text: labels.join(' + ') };
 }
 
 function walletAmountForGrant(
@@ -1956,7 +1969,7 @@ export async function getGeneralQuestsState(
       const met = currentProgress >= conditionInfo.requiredProgress;
       const rewardResolution =
         reward?.treasure_type !== undefined && (reward.param1 ?? 0) > 0
-          ? resolveTreasureReward(reward.treasure_type, reward.param1 ?? 0)
+          ? resolveTreasureReward(reward.treasure_type, reward.param1 ?? 0, reward.param0)
           : null;
       const rewardText = reward?.param0
         ? `解锁橙将 #${reward.param0}`
@@ -2692,6 +2705,22 @@ async function handlePremiumQuestAction(
       rewards.push(applied.reward);
       reputationGained += applied.reputation;
     }
+    for (const artifact of rewardAnalysis.artifacts) {
+      const granted = await grantWp10ArtifactInstance(
+        repos,
+        loadedTables,
+        playerId,
+        artifact.templateId,
+        artifact.level,
+        now,
+      );
+      rewards.push({
+        type: 'CURRENCY',
+        currencyId: `wp10_artifact:${granted.templateId}`,
+        currencyLabel: granted.name,
+        amount: 1,
+      });
+    }
     unappliedRewards.push(...rewardAnalysis.pending);
     if (index === rows.length - 1) {
       unlockedHeroTemplateId = await unlockGeneralTemplate(
@@ -2830,6 +2859,22 @@ export async function claimPremiumNews(
     const applied = await applyQuestRewardGrant(repos, loadedTables, playerId, grant, now);
     rewards.push(applied.reward);
     reputationGained += applied.reputation;
+  }
+  for (const artifact of rewardAnalysis.artifacts) {
+    const granted = await grantWp10ArtifactInstance(
+      repos,
+      loadedTables,
+      playerId,
+      artifact.templateId,
+      artifact.level,
+      now,
+    );
+    rewards.push({
+      type: 'CURRENCY',
+      currencyId: `wp10_artifact:${granted.templateId}`,
+      currencyLabel: granted.name,
+      amount: 1,
+    });
   }
   const state = await getGeneralQuestsState(repos, data, playerId, loadedTables);
   return {
@@ -3152,7 +3197,7 @@ export async function handleGeneralQuestAction(
         now,
       );
     } else if (reward?.treasure_type !== undefined && (reward.param1 ?? 0) > 0) {
-      const resolved = resolveTreasureReward(reward.treasure_type, reward.param1 ?? 0);
+      const resolved = resolveTreasureReward(reward.treasure_type, reward.param1 ?? 0, reward.param0);
       if (!resolved.ok) throw appError('PREREQUISITE_NOT_MET', resolved.reason);
       const applied = await applyQuestRewardGrant(
         repos,

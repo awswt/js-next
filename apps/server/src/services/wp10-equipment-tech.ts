@@ -47,7 +47,10 @@ import {
   getArtifactUpgradeQuote,
   getArtifactZhihengQuote,
   getEquipmentForgeQuote,
-  getEquipmentEnchantStatBonus,
+  getTechLevelScrollCost,
+  getTechNodeLevelInfo,
+  getEquipmentForgeRankBonuses,
+  getEquipmentMainStatBonuses,
   getEquipmentForgeMaterialCost,
   isEnchantableEquipmentType,
   getEquipmentRankName,
@@ -377,6 +380,7 @@ async function consumeMaterial(
   count: number,
   now: number,
 ): Promise<ConsumedMaterial> {
+  await repos.players.findByIdForUpdate(playerId);
   const need = Math.max(0, Math.floor(count));
   const row = need > 0 ? await repos.inventory.findByPlayerItem(playerId, materialId) : null;
   const owned = row?.quantity ?? 0;
@@ -404,6 +408,7 @@ async function grantMaterial(
   now: number,
 ): Promise<void> {
   if (count <= 0) return;
+  await repos.players.findByIdForUpdate(playerId);
   await repos.inventory.add(playerId, itemId, count, now);
 }
 
@@ -620,12 +625,13 @@ export function parseTechQueue(raw: string): Wp10TechQueueEntry[] {
   }
 }
 
-async function settleTechQueue(
+export async function settleTechQueue(
   repos: Repositories,
   tables: Wp10Tables,
   playerId: string,
   now: number,
 ): Promise<{ queue: Wp10TechQueueEntry[]; queueSlots: number; queueBuys: number; cdClearCount: number }> {
+  await repos.players.findByIdForUpdate(playerId);
   const row = await repos.wp10.techState.findByPlayer(playerId);
   if (!row) {
     await repos.wp10.techState.upsert(playerId, {}, now);
@@ -800,13 +806,20 @@ export function computeWp10Bonuses(tables: Wp10Tables, input: Wp10BonusInput): W
     };
 
     const equipped = input.equipment.filter((row) => row.equippedHeroId === heroId);
-    // 08 装备附魔：已附魔装备按当前附魔等级提供 flat ATK（武器）/ DEF（盔甲）
+    // 装备属性：主属性（随附魔等级成长）+ 强化阶位词条；附魔价格表只用于战力展示/扣费。
     for (const row of equipped) {
-      const enchantBonus = getEquipmentEnchantStatBonus(tables, {
-        equipmentType: row.equipmentType,
+      for (const bonus of getEquipmentMainStatBonuses(tables, {
+        templateId: row.templateId,
         enhanceLevel: row.enhanceLevel,
+      })) {
+        addFlat(bonus.stat, bonus.value);
+      }
+      const forgeRank = getEquipmentForgeRankBonuses(tables, {
+        equipmentType: row.equipmentType,
+        rank: row.rank,
       });
-      if (enchantBonus) addFlat(enchantBonus.stat, enchantBonus.value);
+      for (const bonus of forgeRank.flatBonuses) addFlat(bonus.stat, bonus.value);
+      Object.assign(percentage, mergeWp10Percentage(percentage, forgeRank.percentageBonuses));
     }
     const activation = computeEquipmentSetActivation(
       tables,
@@ -2291,6 +2304,7 @@ export async function digEnchantSliver(
   now: number,
   nextRandom: () => number,
 ): Promise<Wp10ActionOutcome> {
+  await repos.players.findByIdForUpdate(playerId);
   const window = requireEnchantWindow(tables, now);
   const state = await ensureEnchantDayState(repos, tables, playerId, now);
   if (state.dragonProtectPending === 1) {
@@ -2346,6 +2360,7 @@ export async function digEnchantGold(
   now: number,
   nextRandom: () => number,
 ): Promise<Wp10ActionOutcome> {
+  await repos.players.findByIdForUpdate(playerId);
   const window = requireEnchantWindow(tables, now);
   const state = await ensureEnchantDayState(repos, tables, playerId, now);
   if (state.dragonProtectPending === 1) {
@@ -2436,6 +2451,7 @@ export async function digEnchantGoldMany(
   now: number,
   nextRandom: () => number,
 ): Promise<Wp10ActionOutcome> {
+  await repos.players.findByIdForUpdate(playerId);
   const times = input.times;
   if (!Number.isInteger(times) || times < 1 || times > 150) {
     throw appError('VALIDATION_ERROR', '连抽次数必须为 1..150 的整数', { times: input.times });
@@ -2515,6 +2531,7 @@ export async function enchantDragonProtect(
   input: { protect: boolean },
   now: number,
 ): Promise<Wp10ActionOutcome> {
+  await repos.players.findByIdForUpdate(playerId);
   const state = await ensureEnchantDayState(repos, tables, playerId, now);
   if (state.dragonProtectPending !== 1) {
     throw appError('CONFLICT', '当前没有待处理的龙脉保护');
@@ -2566,6 +2583,7 @@ export async function buySilverPick(
   playerId: string,
   now: number,
 ): Promise<Wp10ActionOutcome> {
+  await repos.players.findByIdForUpdate(playerId);
   const purchase = getEnchantSilverPurchase(tables);
   if (!purchase) throw appError('NOT_FOUND', '银镐购买配置缺失');
   const state = await ensureEnchantDayState(repos, tables, playerId, now);
@@ -2657,6 +2675,7 @@ export async function researchTechNode(
   input: { queue?: boolean },
   now: number,
 ): Promise<Wp10ActionOutcome> {
+  await repos.players.findByIdForUpdate(playerId);
   const settled = await settleTechQueue(repos, tables, playerId, now);
   const levelMap = await loadTechLevels(repos, playerId);
   const player = await repos.players.findById(playerId);
@@ -2678,7 +2697,12 @@ export async function researchTechNode(
   }
   const template = tables.tech_tree_node_templates.find((row) => row.id === nodeId);
   if (!template) throw appError('NOT_FOUND', '科技节点不存在');
-
+  if (settled.queue.some((entry) => entry.nodeId === nodeId)) {
+    throw appError('CONFLICT', '该节点已在研究队列中，等待完成后可继续研究', {
+      nodeId,
+      targetLevel: check.targetLevel,
+    });
+  }
   if (input.queue === true) {
     if (settled.queue.length >= settled.queueSlots) {
       throw appError('CONFLICT', '科技研究队列已满，可购买队列槽位或清除当前冷却', {
@@ -2686,6 +2710,42 @@ export async function researchTechNode(
         active: settled.queue.length,
       });
     }
+  } else if (settled.queue.length > 0) {
+    // A direct upgrade must not bypass the active research cooldown. Finish it
+    // by waiting, buy another queue slot and enqueue, or pay to clear the queue.
+    throw appError('CONFLICT', '当前有正在研究的科技冷却，请等待完成、加入队列或清除冷却后再立即研究', {
+      active: settled.queue.length,
+      queueSlots: settled.queueSlots,
+    });
+  }
+  const levelInfo = getTechNodeLevelInfo(tables, nodeId, check.targetLevel);
+  const scrollCost = getTechLevelScrollCost(levelInfo);
+  if (scrollCost > 0) {
+    const bookCopy = await repos.wp8.bookCopy.findByPlayerId(playerId);
+    if ((bookCopy?.scrolls ?? 0) < scrollCost) {
+      throw appError(
+        'INSUFFICIENT_RESOURCES',
+        `兵书残卷不足：研究该节点第 ${check.targetLevel} 级需要 ${scrollCost} 卷`,
+        {
+          resource: 'book_scroll',
+          required: scrollCost,
+          available: bookCopy?.scrolls ?? 0,
+          nodeId,
+          targetLevel: check.targetLevel,
+        },
+      );
+    }
+    const spent = await repos.wp8.bookCopy.trySpendScrolls(playerId, scrollCost, now);
+    if (!spent) {
+      throw appError(
+        'INSUFFICIENT_RESOURCES',
+        `兵书残卷不足：研究该节点第 ${check.targetLevel} 级需要 ${scrollCost} 卷`,
+        { resource: 'book_scroll', required: scrollCost, nodeId, targetLevel: check.targetLevel },
+      );
+    }
+  }
+
+  if (input.queue === true) {
     await chargePlayer(repos, playerId, check.cost, now, {
       productKind: 'wp10_tech_queue',
       productRefId: `node:${nodeId}:level:${check.targetLevel}`,
@@ -2736,6 +2796,7 @@ export async function buyTechQueueSlot(
   playerId: string,
   now: number,
 ): Promise<Wp10ActionOutcome> {
+  await repos.players.findByIdForUpdate(playerId);
   const settled = await settleTechQueue(repos, tables, playerId, now);
   const quote = getTechQueueBuyQuote(tables, settled.queueBuys);
   if (!quote) throw appError('CONFLICT', '科技队列槽位已达上限');
@@ -2761,6 +2822,7 @@ export async function clearTechQueueCd(
   playerId: string,
   now: number,
 ): Promise<Wp10ActionOutcome> {
+  await repos.players.findByIdForUpdate(playerId);
   const settled = await settleTechQueue(repos, tables, playerId, now);
   const quote = getTechCdClearQuote(tables, settled.queue.length);
   if (!quote) throw appError('CONFLICT', '当前没有进行中的科技研究');

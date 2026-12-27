@@ -64,7 +64,7 @@ import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
 import type { Wp9ModifierSet } from '../domain/wp9-modifiers.js';
 import { loadWp10HeroBonusesMap } from './wp10-equipment-tech.js';
-import { buildTeamAttributeBonuses } from './team-attribute-bonuses.js';
+import { loadTeamAttributeBonuses } from './team-attribute-bonuses.js';
 import { loadSpiritsParity } from './spirits-config.js';
 import { ensureOnboardingSchema } from '../db/p96-onboarding.schema.js';
 import { syncOnboardingStateInTx } from './onboarding.js';
@@ -215,6 +215,7 @@ export function computeRoster(
     }
     const stats = computeHeroStatsForRow(heroRow, tables, mods);
     statsByHeroId.set(heroRow.id, stats);
+    // 兼容旧存档的只读展示字段；旧 P5 装备/护符已退出任何属性与战力计算。
     let equipment: Record<string, unknown> = {};
     try {
       const parsed = JSON.parse(heroRow.equipmentJson) as unknown;
@@ -491,7 +492,7 @@ export async function settlePlayerState(
     loadSpiritsParity(tables.dir),
   ]);
   // 全队词条加成（灵兽专精已接入；主城拼图/军团科技/称号从同一入口追加）：与 WP10 词条同口径进入面板与战力
-  const teamAttributeBonuses = buildTeamAttributeBonuses({ spiritsParity, spiritRow });
+  const teamAttributeBonuses = await loadTeamAttributeBonuses(repos, tables.dir, playerId, { spiritsParity, spiritRow });
   const roster = computeRoster(
     tables,
     buildings,

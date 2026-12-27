@@ -159,6 +159,10 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     }) => Promise<Wp10ActionOutcome>,
   ): Promise<Wp10MutationResponse> =>
     runAuth(request, async (params) => {
+      // Every WP10 mutation shares the per-player serialization lock before any
+      // equipment/amulet/artifact/material read, so concurrent requests cannot
+      // double-spend currency or mutate the same row from stale snapshots.
+      await params.repos.players.findByIdForUpdate(params.playerId);
       const outcome = await fn(params);
       return buildWp10MutationResponse(params.repos, params.tables, params.playerId, outcome, params.now);
     });

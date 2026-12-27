@@ -25,7 +25,7 @@ import {
 import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
 import { appError } from '../lib/errors.js';
-import { loadWp10Seed, researchTechNode } from './wp10-equipment-tech.js';
+import { loadWp10Seed, researchTechNode, settleTechQueue } from './wp10-equipment-tech.js';
 
 interface PersistedQueueEntry {
   nodeId: number;
@@ -77,6 +77,7 @@ async function loadTechProjection(
   playerId: string,
   now: number,
 ): Promise<TechProjection> {
+  await settleTechQueue(repos, wp10, playerId, now);
   const [nodeRows, stateRow] = await Promise.all([
     repos.wp10.techNodes.listByPlayer(playerId),
     repos.wp10.techState.findByPlayer(playerId),
@@ -85,20 +86,8 @@ async function loadTechProjection(
   for (const row of nodeRows) {
     if (row.level > 0) levels[String(row.nodeId)] = row.level;
   }
-  const all = parseQueueJson(stateRow?.queueJson);
-  const active: PersistedQueueEntry[] = [];
-  for (const entry of all) {
-    if (entry.finishAt > now) {
-      active.push(entry);
-      continue;
-    }
-    const template = wp10.tech_tree_node_templates.find((node) => node.id === entry.nodeId);
-    if (!template) continue;
-    const current = levels[String(entry.nodeId)] ?? 0;
-    const next = Math.min(template.max_tech_point, Math.max(current, entry.targetLevel));
-    if (next > current) levels[String(entry.nodeId)] = next;
-  }
-  return { levels, queue: active, queueSlots: Math.max(1, stateRow?.queueSlots ?? 1) };
+  const queue = parseQueueJson(stateRow?.queueJson).filter((entry) => entry.finishAt > now);
+  return { levels, queue, queueSlots: Math.max(1, stateRow?.queueSlots ?? 1) };
 }
 
 async function loadScrolls(repos: Repositories, playerId: string): Promise<number> {
@@ -312,50 +301,16 @@ export async function researchR3cTechNode(
 
   const info = getTechNodeLevelInfo(wp10, input.nodeId, check.targetLevel);
   const scrollCost = getTechLevelScrollCost(info);
-  const scrollsNow = await loadScrolls(repos, playerId);
-  // 先一次性校验铜钱/灵气/兵书残卷，避免扣了残卷再因铜钱或灵气不足整笔回滚报错不清晰。
-  const missingMessage = describeMissingResources(
-    { copper: player.copper, spirit: player.spirit },
-    scrollsNow,
-    { copper: check.cost.copper, spirit: check.cost.spirit, scrolls: scrollCost },
+  // 铜钱/灵气/兵书残卷统一由 WP10 权威服务在同一事务内校验并扣减；
+  // R3C 仅做响应适配，不再预扣或手工退款。
+  const outcome = await researchTechNode(
+    repos,
+    wp10,
+    playerId,
+    input.nodeId,
+    input.queue === true ? { queue: true } : {},
+    now,
   );
-  if (missingMessage) {
-    throw appError('INSUFFICIENT_RESOURCES', missingMessage, {
-      resource: 'mixed',
-      required: { copper: check.cost.copper, spirit: check.cost.spirit, scrolls: scrollCost },
-      available: { copper: player.copper, spirit: player.spirit, scrolls: scrollsNow },
-      nodeId: input.nodeId,
-      targetLevel: check.targetLevel,
-    });
-  }
-  if (scrollCost > 0) {
-    const spent = await repos.wp8.bookCopy.trySpendScrolls(playerId, scrollCost, now);
-    if (!spent) {
-      throw appError(
-        'INSUFFICIENT_RESOURCES',
-        `兵书残卷不足：研究该节点第 ${check.targetLevel} 级需要 ${scrollCost} 卷`,
-        { resource: 'book_scroll', required: scrollCost, nodeId: input.nodeId, targetLevel: check.targetLevel },
-      );
-    }
-  }
-
-  let outcome;
-  try {
-    outcome = await researchTechNode(
-      repos,
-      wp10,
-      playerId,
-      input.nodeId,
-      input.queue === true ? { queue: true } : {},
-      now,
-    );
-  } catch (error) {
-    // 委托层失败（如并发扣费不足）：退回已扣的兵书残卷，再抛出原错误。
-    if (scrollCost > 0) {
-      await repos.wp8.bookCopy.addScrolls(playerId, scrollCost, now).catch(() => undefined);
-    }
-    throw error;
-  }
   const state = await getR3cTechState(repos, tables, playerId, now);
   return {
     state,

@@ -53,6 +53,7 @@ export const Wp7SimpleShopItemSchema = z.object({
   costType: z.number().int(),
   costParam1: z.number().int(),
   quality: z.number().int(),
+  param0: OptInt,
 });
 
 export const Wp7SpecialItemShopSchema = z.object({
@@ -140,6 +141,7 @@ export const Wp7VipDailyShopSchema = z.object({
   originalPrice: NonNegInt,
   quality: z.number().int(),
   vipLevel: OptInt,
+  param0: OptInt,
 });
 
 export const Wp7PracticeExchangeGoldSchema = z.object({ times: PosInt, gold: NonNegInt });
@@ -230,6 +232,7 @@ export const Wp7VipRewardSchema = z.object({
   vipLevel: NonNegInt,
   treasureType: z.number().int(),
   param1: z.number().int(),
+  param0: OptInt,
 });
 
 export const Wp7TablesDataSchema = z.object({

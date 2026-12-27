@@ -496,6 +496,54 @@ export function resolveCodexRewardTiers(
   }));
 }
 
+/** 已完成拼图模板的中性贡献事实，供统一战力管道消费；不重复解释奖励资源。 */
+export interface Wp12PuzzleBonusContributionEntry {
+  templateId: number;
+  quality: number;
+  size: number;
+  saleRate: number;
+  treasureType?: number;
+  param0?: number;
+  param1?: number;
+}
+
+export interface Wp12PuzzleBonusContribution {
+  source: 'cityPuzzle';
+  completedCount: number;
+  completedTemplateIds: number[];
+  entries: Wp12PuzzleBonusContributionEntry[];
+}
+
+export function resolveWp12PuzzleBonusContribution(
+  templates: readonly Wp12PuzzleTemplate[],
+  ownedPieces: Readonly<Record<string, number>>,
+): Wp12PuzzleBonusContribution {
+  const progress = resolveCodexProgress(templates, ownedPieces);
+  const completed = new Set(progress.unlockedIds);
+  const entries = templates
+    .filter((template) => completed.has(template.id))
+    .slice()
+    .sort((left, right) => left.id - right.id)
+    .map((template) => {
+      const entry: Wp12PuzzleBonusContributionEntry = {
+        templateId: template.id,
+        quality: template.quality,
+        size: template.size,
+        saleRate: template.saleRate,
+      };
+      if (template.treasureType !== undefined) entry.treasureType = template.treasureType;
+      if (template.param0 !== undefined) entry.param0 = template.param0;
+      if (template.param1 !== undefined) entry.param1 = template.param1;
+      return entry;
+    });
+  return {
+    source: 'cityPuzzle',
+    completedCount: progress.completedCount,
+    completedTemplateIds: progress.unlockedIds.slice().sort((left, right) => left - right),
+    entries,
+  };
+}
+
 /* -------------------------------------------------------------------------- */
 /* 解锁预告 / 变强指引 / 名言 / 战斗内引导                                      */
 /* -------------------------------------------------------------------------- */

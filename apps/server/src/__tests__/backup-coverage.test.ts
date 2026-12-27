@@ -144,7 +144,7 @@ describe('存档覆盖：WP7~P97 新系统表自动纳入', () => {
     expect(tableRows(exported, 'p9Wp11Progress')[0]?.bestScore).toBe(999);
     expect(tableRows(exported, 'wp10Amulets')[0]?.name).toBe('覆盖测试护符');
     expect(tableRows(exported, 'p9Wp15Profiles')[0]?.playerId).toBe(playerId);
-    for (const excluded of ['battleReplays', 'arenaRankings', 'cdkRedemptions', 'p97PaymentOrderIntents', 'p97PlayerRechargeLedger', 'p9Wp13GuildMembers', 'p9Wp14bFriendLinks', 'p9Wp15ReportLinks']) {
+    for (const excluded of ['battleReplays', 'arenaRankings', 'cdkRedemptions', 'p97PaymentOrderIntents', 'p97PlayerRechargeLedger', 'p9Wp13GuildMembers', 'p9Wp14bFriendLinks', 'p9Wp15ReportLinks', 'sealDevilMembers', 'sealDevilMessages']) {
       expect(tableRows(exported, excluded)).toHaveLength(0);
     }
 

@@ -663,7 +663,7 @@ function Wp10EquipmentPanelBody() {
             </div>
             <div className={`${CARD} flex flex-wrap items-center gap-2`} data-testid="wp10-enchant-dig-harvest">
               <span className="text-[11px] text-[#a9b8cf]">
-                挖矿：灵石镐扣铜钱 / 金龙镐扣元宝，累计次数命中里程碑发强化石；采灵仅在 00:00-00:15、12:00-12:15、19:00-19:15（UTC+8）时段开放。
+                挖矿：灵石镐扣铜钱 / 金龙镐扣元宝，累计次数命中里程碑发强化石。
               </span>
               <span className={`text-[11px] ${NUM} text-[#cfe0f6]`}>
                 灵石镐 {state.enchant.sliverPick} 次 · 金龙镐 {state.enchant.goldPickTimes} 次 · 采灵{' '}
@@ -684,14 +684,6 @@ function Wp10EquipmentPanelBody() {
                 onClick={() => void run('enchant-dig-gold', () => wp10EquipmentApi.enchantDig('gold'))}
               >
                 金龙镐挖矿
-              </button>
-              <button
-                type="button"
-                className={BTN_PRIMARY}
-                disabled={busy !== null}
-                onClick={() => void run('enchant-harvest', () => wp10EquipmentApi.enchantHarvest())}
-              >
-                挖矿采灵
               </button>
             </div>
           </div>
@@ -810,10 +802,10 @@ function Wp10EquipmentPanelBody() {
                     <button
                       type="button"
                       className={BTN}
-                      disabled={busy !== null}
-                      onClick={() => void run(`amulet-swap-${amulet.id}`, () => wp10EquipmentApi.amuletSwap(amulet.id))}
+                      disabled={busy !== null || !heroId}
+                      onClick={() => void run(`amulet-swap-${amulet.id}`, () => wp10EquipmentApi.amuletSwap(amulet.id, heroId))}
                     >
-                      替换特技
+                      换给所选武将
                     </button>
                     <button
                       type="button"

@@ -30,6 +30,9 @@ import {
   playerCampaignConditionResults,
   playerCampaignStarClaims,
   playerCityEvents,
+  p9Wp12CodexPieces,
+  p9Wp13GuildTechs,
+  p9Wp13GuildMembers,
   playerFormations,
   playerHeroes,
   playerInventory,
@@ -933,6 +936,21 @@ export function createRepositories(exec: DbExecutor) {
     wp10: createWp10Repositories(exec),
     wp15: createWp15Repositories(exec),
     wp14a: createWp14aRepositories(exec),
+    teamAttributeSources: {
+      async listCodexPieces(playerId: string): Promise<Array<{ templateId: number; pieces: number }>> {
+        return exec
+          .select({ templateId: p9Wp12CodexPieces.templateId, pieces: p9Wp12CodexPieces.pieces })
+          .from(p9Wp12CodexPieces)
+          .where(eq(p9Wp12CodexPieces.playerId, playerId));
+      },
+      async listGuildTechs(playerId: string): Promise<Array<{ techId: number; level: number }>> {
+        return exec
+          .select({ techId: p9Wp13GuildTechs.techId, level: p9Wp13GuildTechs.level })
+          .from(p9Wp13GuildTechs)
+          .innerJoin(p9Wp13GuildMembers, eq(p9Wp13GuildMembers.guildId, p9Wp13GuildTechs.guildId))
+          .where(eq(p9Wp13GuildMembers.playerId, playerId));
+      },
+    },
     onboarding: createOnboardingRepository(exec),
     p97Consume,
   };

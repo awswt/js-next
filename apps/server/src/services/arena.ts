@@ -30,7 +30,9 @@ import { loadPlayerBattleContext } from './battle-context.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
-import { buildTeamAttributeBonuses } from './team-attribute-bonuses.js';
+import { loadTeamAttributeBonuses } from './team-attribute-bonuses.js';
+import { loadWp10HeroBonusesMap } from './wp10-equipment-tech.js';
+import { loadWp14aGodListBonuses } from '../domain/wp14a-godlist.js';
 import { loadSpiritsParity } from './spirits-config.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { createBattleUnitSnapshot, toBattleSkill } from '../domain/battle-units.js';
@@ -258,17 +260,19 @@ export async function buildOwnRosterSummary(
     }),
     updatedAt: 0,
   };
-  const [techSpiritRow, mainHeroTalentBonuses, wp8ModifierSummary, wp9Modifiers, spiritRow, spiritsParity] = await Promise.all([
+  const [techSpiritRow, mainHeroTalentBonuses, wp8ModifierSummary, wp9Modifiers, spiritRow, spiritsParity, wp10BonusesByHeroId, godListBonuses] = await Promise.all([
     repos.techSpirit.findByPlayerId(player.id),
     loadMainHeroTalentBonuses(repos, player.id),
     loadWp8ModifierSummary(repos, tables, player.id),
     loadWp9ModifierSet(repos, tables, player.id),
     repos.spiritStates.findByPlayerId(player.id),
     loadSpiritsParity(tables.dir),
+    loadWp10HeroBonusesMap(repos, tables.dir, player.id),
+    loadWp14aGodListBonuses(repos, tables, player.id),
   ]);
   const techSpirit = parseTechSpiritRow(techSpiritRow);
   // 全队词条加成（灵兽专精已接入；主城拼图/军团科技/称号从同一入口追加）
-  const teamAttributeBonuses = buildTeamAttributeBonuses({ spiritsParity, spiritRow });
+  const teamAttributeBonuses = await loadTeamAttributeBonuses(repos, tables.dir, player.id, { spiritsParity, spiritRow });
   return computeRoster(
     tables,
     buildingRows,
@@ -279,8 +283,8 @@ export async function buildOwnRosterSummary(
     mainHeroTalentBonuses,
     wp8ModifierSummary,
     wp9Modifiers,
-    undefined,
-    undefined,
+    wp10BonusesByHeroId,
+    godListBonuses,
     teamAttributeBonuses,
   );
 }

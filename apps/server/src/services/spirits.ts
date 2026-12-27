@@ -29,11 +29,12 @@ import {
 import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
 import type { PlayerSpiritStateRow, PlayerRow } from '../db/schema.js';
-import { buildEnemyUnits } from '../domain/battle-units.js';
+import { buildSpiritAscendEnemyUnits } from './spirits-ascend-enemies.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { applyRewards } from './rewards.js';
+import { settlePlayerState } from './player-state.js';
 import {
   computeSpiritSpecStates,
   deriveSpecLevel,
@@ -149,6 +150,7 @@ async function ensureSpiritState(
   playerId: string,
   now: number,
 ): Promise<PlayerSpiritStateRow> {
+  await repos.players.findByIdForUpdate(playerId);
   const existing = await repos.spiritStates.findByPlayerId(playerId);
   if (existing) return existing;
   await repos.spiritStates.insert({
@@ -188,25 +190,12 @@ function energyCapOf(parity: SpiritsParityData, level: number): number {
   return template?.cost ?? 11;
 }
 
-function computeTotalPower(parity: SpiritsParityData, row: PlayerSpiritStateRow, state: ParsedSpiritState): number {
-  const index = getSpiritIndex(parity);
-  const specContribution = computeSpiritSpecStates(parity, state.specs, row.level).reduce<number>(
-    (sum, spec) => sum + (spec.unlocked ? Math.round(spec.param * 6) : 0),
-    0,
-  );
-  const equippedContribution = state.equipped.reduce<number>((sum, skillId) => {
-    if (!skillId) return sum;
-    const skill = index.skillById.get(skillId);
-    return sum + (skill ? skill.quality * 40 : 0);
-  }, 0);
-  return Math.floor(row.level * 18 + row.tier * 160 + specContribution + equippedContribution);
-}
-
 /** 组装 GET /spirits/state 的完整响应（供所有写接口复用返回最新状态）。 */
 export function buildSpiritStateResponse(
   parity: SpiritsParityData,
   row: PlayerSpiritStateRow,
   now: number,
+  totalPower: number,
 ): SpiritStateResponse {
   const index = getSpiritIndex(parity);
   const state = parseStateRow(row);
@@ -337,9 +326,21 @@ export function buildSpiritStateResponse(
     fruitTransforms,
     skillCatalog,
     ascendStages,
-    totalPower: computeTotalPower(parity, row, state),
+    totalPower,
   };
   return SpiritStateResponseSchema.parse(response);
+}
+
+async function buildSettledSpiritStateResponse(
+  repos: Repositories,
+  tables: LoadedTables,
+  parity: SpiritsParityData,
+  playerId: string,
+  row: PlayerSpiritStateRow,
+  now: number,
+): Promise<SpiritStateResponse> {
+  const playerState = await settlePlayerState(repos, tables, playerId, now);
+  return buildSpiritStateResponse(parity, row, now, playerState.player.combatPower);
 }
 
 export async function getSpiritStateResponse(
@@ -350,7 +351,7 @@ export async function getSpiritStateResponse(
 ): Promise<SpiritStateResponse> {
   const parity = await loadSpiritsParity(tables.dir);
   const row = await ensureSpiritState(repos, playerId, now);
-  return buildSpiritStateResponse(parity, row, now);
+  return buildSettledSpiritStateResponse(repos, tables, parity, playerId, row, now);
 }
 
 async function mutateState(
@@ -388,7 +389,7 @@ export async function deploySpiritBeast(
   if (!beast) throw appError('NOT_FOUND', '灵兽不存在');
   const { row } = await mutateState(repos, tables, playerId, now, { beastId });
   return SpiritMutationResponseSchema.parse({
-    state: buildSpiritStateResponse(parity, row, now),
+    state: await buildSettledSpiritStateResponse(repos, tables, parity, playerId, row, now),
     message: `出战灵兽已切换为 ${beast.name}`,
   });
 }
@@ -428,6 +429,7 @@ export async function trainSpirit(
 ): Promise<SpiritTrainResponse> {
   const player = assertPlayerExists(await repos.players.findByIdForUpdate(playerId));
   const parity = await loadSpiritsParity(tables.dir);
+  const enchantStoneItemId = 'item_mat_enhance_stone';
   const index = getSpiritIndex(parity);
   const current = await ensureSpiritState(repos, playerId, now);
   const count = Math.max(1, Math.floor(input.count));
@@ -534,8 +536,8 @@ export async function trainSpirit(
       }
       if (award.enchantStone > 0) {
         awards.push({ type: 'ENCHANT_STONE', amount: award.enchantStone });
-        // 强化石走统一奖励通道，落入 wp7 钱包 enchant_stone。
-        rewardList.push({ type: 'CURRENCY', currencyId: 'enchant_stone', amount: award.enchantStone });
+        // WP10 强化消耗背包强化石，灵兽升阶产出一并落入同一背包道具。
+        rewardList.push({ type: 'ITEM', itemId: enchantStoneItemId, amount: award.enchantStone });
       }
       if (award.blackFruit > 0) {
         awards.push({ type: 'BLACK_FRUIT', amount: award.blackFruit });
@@ -563,7 +565,7 @@ export async function trainSpirit(
   const { row } = await mutateState(repos, tables, playerId, now, patch);
 
   return SpiritTrainResponseSchema.parse({
-    state: buildSpiritStateResponse(parity, row, now),
+    state: await buildSettledSpiritStateResponse(repos, tables, parity, playerId, row, now),
     message: tierUp
       ? `灵兽突破至 ${row.tier} 阶！`
       : `灵兽培养完成，获得 ${gainedExp} 经验`,
@@ -624,7 +626,7 @@ export async function equipSpiritSkills(
     .map((id, slot) => (id != null ? `${slot + 1}槽·${index.skillById.get(id)?.name ?? id}` : null))
     .filter((text): text is string => text !== null);
   return SpiritMutationResponseSchema.parse({
-    state: buildSpiritStateResponse(parity, row, now),
+    state: await buildSettledSpiritStateResponse(repos, tables, parity, playerId, row, now),
     message: names.length > 0 ? `已装配灵兽技能：${names.join('、')}` : '已清空灵兽技能槽',
   });
 }
@@ -665,7 +667,7 @@ export async function upgradeSpiritEnergy(
     dragonSoul: current.dragonSoul - next.needDragonSoul,
   });
   return SpiritMutationResponseSchema.parse({
-    state: buildSpiritStateResponse(parity, row, now),
+    state: await buildSettledSpiritStateResponse(repos, tables, parity, playerId, row, now),
     message: `第 ${slot} 槽灵格升至 ${level + 1} 级（单槽消耗上限 ${next.cost}）`,
   });
 }
@@ -749,7 +751,7 @@ export async function offerSpiritFruit(
     levelAfter: deriveSpecLevel(specs[String(specTypeId)]?.exp ?? 0, index.specExpByLevel).level,
   }));
   return SpiritFruitOfferResponseSchema.parse({
-    state: buildSpiritStateResponse(parity, row, now),
+    state: await buildSettledSpiritStateResponse(repos, tables, parity, playerId, row, now),
     message:
       learnedSkillIds.length > 0
         ? `龙珠上供完成，领悟技能：${learnedSkillIds.map((id) => index.skillById.get(id)?.name ?? `#${id}`).join('、')}`
@@ -792,7 +794,7 @@ export async function transformSpiritFruit(
     fruitInventoryJson: JSON.stringify(fruitInventory),
   });
   return SpiritMutationResponseSchema.parse({
-    state: buildSpiritStateResponse(parity, row, now),
+    state: await buildSettledSpiritStateResponse(repos, tables, parity, playerId, row, now),
     message: `消耗 ${totalCost} 颗${parity.spiritFruitTypes[input.sourceType - 1]?.name ?? '龙珠'}，转化为 ${count} 颗${parity.spiritFruitTypes[transform.target - 1]?.name ?? '龙珠'}`,
   });
 }
@@ -838,7 +840,7 @@ export async function buySpiritSkill(
     ownedSkillsJson: JSON.stringify(owned),
   });
   return SpiritMutationResponseSchema.parse({
-    state: buildSpiritStateResponse(parity, row, now),
+    state: await buildSettledSpiritStateResponse(repos, tables, parity, playerId, row, now),
     message: `花费 ${copperCost} 铜钱购得灵兽技能「${skill.name}」`,
   });
 }
@@ -889,7 +891,7 @@ export async function upgradeSpiritSkill(
     skillUpgradesJson: JSON.stringify(skillUpgrades),
   });
   return SpiritMutationResponseSchema.parse({
-    state: buildSpiritStateResponse(parity, row, now),
+    state: await buildSettledSpiritStateResponse(repos, tables, parity, playerId, row, now),
     message: success
       ? `精魄淬炼成功！「${skill.name}」升至 ${currentUpgrade + 1} 级`
       : `精魄淬炼未触发突破，「${skill.name}」维持 ${currentUpgrade} 级`,
@@ -938,21 +940,8 @@ export async function challengeSpiritAscend(
   const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
   const battleContext = await loadPlayerBattleContext(repos, tables, playerId, techSpirit);
   if (battleContext.units.length === 0) throw appError('FORMATION_INVALID', '请先布阵再挑战龙仙界');
-  // 原版龙仙界为军团单位（spirit_ascend_campaigns.idcampaign → campaign_troops → campaign_troop_armys，
-  // army_templates/army_categorys 209 飞升_4），当前战斗引擎仅有英雄单位快照，暂沿用基线占位敌军，
-  // 未编造英雄阵容（见交付报告「未完成项」）。
-  const stagePool = tables.stages;
-  const templateStage = stagePool[(stage * 37 + 11) % stagePool.length] ?? stagePool[0];
-  if (!templateStage) throw appError('INTERNAL_ERROR', '关卡配置为空');
-  const enemySkills: Array<{ heroId: string; level: number; slot: number; star: number }> = templateStage.enemies
-    .slice(0, 3)
-    .map((enemy) => ({
-      heroId: enemy.heroId,
-      level: Math.max(1, 60 + stage * 2),
-      slot: enemy.slot,
-      star: 3,
-    }));
-  const enemyUnits = buildEnemyUnits(enemySkills, tables);
+  const enemyUnits = await buildSpiritAscendEnemyUnits(tables.dir, stage);
+  if (enemyUnits.length === 0) throw appError('INTERNAL_ERROR', '龙仙界敌军配置为空');
   const { beast: enemyBeast } = buildEnemySpiritBeastForAscendStage(parity, stage);
   const spiritBeasts: { PLAYER?: BattleSpiritBeastSnapshot; ENEMY?: BattleSpiritBeastSnapshot } = {};
   if (battleContext.spiritBeast) spiritBeasts.PLAYER = battleContext.spiritBeast;
@@ -1008,7 +997,7 @@ export async function challengeSpiritAscend(
     ownedSkillsJson: JSON.stringify([...owned].sort((a, b) => a - b)),
   });
   return SpiritAscendChallengeResponseSchema.parse({
-    state: buildSpiritStateResponse(parity, row, now),
+    state: await buildSettledSpiritStateResponse(repos, tables, parity, playerId, row, now),
     message: won ? `龙仙界第 ${stage} 层通关！` : `龙仙界第 ${stage} 层挑战失败，请提升战力后再试`,
     battleReport,
     won,
@@ -1063,7 +1052,7 @@ export async function claimSpiritAscendSalary(
     ascendSalaryDate: today,
   });
   return SpiritAscendSalaryResponseSchema.parse({
-    state: buildSpiritStateResponse(parity, row, now),
+    state: await buildSettledSpiritStateResponse(repos, tables, parity, playerId, row, now),
     message: `已领取龙仙界第 ${current.ascendStage} 层俸禄`,
     rewards,
   });

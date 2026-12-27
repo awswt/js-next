@@ -229,17 +229,17 @@ describe('Phase 9.5 WP4 八大阵型 + 多套阵容预设', () => {
       expect(noMain.body.code).toBe('FORMATION_INVALID');
       expect(noMain.body.details).toMatchObject({ reason: 'main_hero_required' });
 
-      // 未拥有装备
+      // 旧装备字段已下线：历史请求字段被忽略，不再作为预设装备校验
       const unknownEquip = await call(app, 'PUT', '/api/v1/formation/sets', guest.token, {
         name: '未拥有装备',
         heroes: [{ slot: 0, heroId: mainHero.id, weaponEquipmentId: 'not-owned-equipment' }],
       });
-      expect(unknownEquip.status).toBe(400);
-      expect(unknownEquip.body.code).toBe('FORMATION_INVALID');
-      expect(unknownEquip.body.details).toMatchObject({ reason: 'equipment_not_owned' });
+      expect(unknownEquip.status).toBe(200);
+      const legacyPresetIds = [
+        FormationSetSaveResponseSchema.parse(unknownEquip.body).set.id,
+      ];
 
-      // 重复护符（同一护符实例不能复制给两名武将）
-      // Wave R3 S1-3：新玩家不再由 seed 发放旧护符；此处手工插入一条旧存档护符行，验证祖父兼容的归属校验仍生效。
+      // 旧护符字段已下线：即使历史请求重复引用也不再参与校验或绑定
       const legacyAmuletId = 'legacy-amulet-wp4-test';
       const ownedAmulet = await app.context.db.withTransaction(async (tx) => {
         const repos = createRepositories(tx);
@@ -260,9 +260,13 @@ describe('Phase 9.5 WP4 八大阵型 + 多套阵容预设', () => {
           { slot: 1, heroId: otherHero.id, amuletInstanceId: ownedAmulet!.id },
         ],
       });
-      expect(dupAmulet.status).toBe(400);
-      expect(dupAmulet.body.code).toBe('FORMATION_INVALID');
-      expect(dupAmulet.body.details).toMatchObject({ reason: 'duplicate_amulet', value: ownedAmulet!.id });
+      expect(dupAmulet.status).toBe(200);
+      legacyPresetIds.push(FormationSetSaveResponseSchema.parse(dupAmulet.body).set.id);
+      // 两个历史请求只验证旧字段被忽略；清理它们，保持后续新预设编号断言独立。
+      await app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        for (const id of legacyPresetIds) await repos.formationSets.remove(guest.playerId, id);
+      });
 
       // 锁定阵型（Lv.8 时 3 号阵地载阵需 Lv.16）
       const lockedTemplate = await call(app, 'PUT', '/api/v1/formation/sets', guest.token, {
@@ -439,9 +443,9 @@ describe('Phase 9.5 WP4 八大阵型 + 多套阵容预设', () => {
       const activatedBody = FormationSetActivateResponseSchema.parse(activated.body);
       expect(activatedBody.formationTemplateId).toBe('2');
       expect(activatedBody.set.heroes.find((hero) => hero.heroId === mainHero.id)).toMatchObject({
-        weaponEquipmentId: weapon!.id,
-        armorEquipmentId: armor!.id,
-        amuletInstanceId: amulet.id,
+        weaponEquipmentId: null,
+        armorEquipmentId: null,
+        amuletInstanceId: null,
         artifactId: null,
         godListSlotId: '103',
       });
@@ -456,12 +460,12 @@ describe('Phase 9.5 WP4 八大阵型 + 多套阵容预设', () => {
           hero: (await repos.heroes.listByPlayer(guest.playerId)).find((row) => row.id === mainHero.id),
         };
       });
-      expect(assignments.weapon?.equippedHeroId).toBe(mainHero.id);
-      expect(assignments.armor?.equippedHeroId).toBe(mainHero.id);
-      expect(assignments.amulet?.equippedHeroId).toBe(mainHero.id);
-      // 旧 P7 法宝归属绑定已随 Wave R3 下线：请求里的 artifactId 被忽略，旧表行不再被改绑。
+      // 旧 P5 装备/护符与旧 P7 法宝归属均已下线，激活预设只同步 WP10 归属。
+      expect(assignments.weapon?.equippedHeroId).toBeNull();
+      expect(assignments.armor?.equippedHeroId).toBeNull();
+      expect(assignments.amulet?.equippedHeroId).toBeNull();
       expect(assignments.artifact?.equippedHeroId).toBeNull();
-      expect(assignments.hero?.amuletId).toBe(amulet.amuletId);
+      expect(assignments.hero?.amuletId).toBeNull();
 
       // 保存并激活不带装备的预设：本套上阵武将旧归属被清空
       const plainSaved = await call(app, 'PUT', '/api/v1/formation/sets', guest.token, {
@@ -488,7 +492,7 @@ describe('Phase 9.5 WP4 八大阵型 + 多套阵容预设', () => {
       expect(cleared.artifact?.equippedHeroId).toBeNull();
       expect(cleared.hero?.amuletId).toBeNull();
 
-      // 损坏预设（同一护符复制给两名武将）激活时必须 400，且不修改当前阵型与装备归属
+      // 历史预设中的旧装备引用不影响激活，也不会写入旧表
       await app.context.db.withTransaction(async (tx) => {
         const repos = createRepositories(tx);
         await repos.formationSets.replaceHeroes(guest.playerId, set.id, [
@@ -496,14 +500,8 @@ describe('Phase 9.5 WP4 八大阵型 + 多套阵容预设', () => {
           { playerId: guest.playerId, setId: set.id, heroId: otherHero.id, slot: 1, weaponEquipmentId: null, armorEquipmentId: null, amuletInstanceId: amulet.id, artifactId: null, godListSlotId: null, createdAt: now },
         ]);
       });
-      const stateBeforeBad = await getState(app, guest.token);
       const badActivate = await call(app, 'POST', `/api/v1/formation/sets/${set.id}/activate`, guest.token, {});
-      expect(badActivate.status).toBe(400);
-      expect(badActivate.body.code).toBe('FORMATION_INVALID');
-      expect(badActivate.body.details).toMatchObject({ reason: 'duplicate_amulet' });
-      const stateAfterBad = await getState(app, guest.token);
-      expect(stateAfterBad.formation).toEqual(stateBeforeBad.formation);
-      expect(stateAfterBad.formationTemplateId).toBe(stateBeforeBad.formationTemplateId);
+      expect(badActivate.status).toBe(200);
       const equipmentAfterBad = await app.context.db.withTransaction(async (tx) => {
         return createRepositories(tx).p5.equipment.findById(guest.playerId, weapon!.id);
       });

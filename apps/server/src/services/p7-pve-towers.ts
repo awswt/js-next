@@ -1519,6 +1519,49 @@ function deriveSealMemberSeed(baseSeed: number, pos: number, index: number): num
   return mixed === 0 ? 1 : mixed;
 }
 
+function buildSealAiFillUnits(params: {
+  groupId: string;
+  templateUnits: readonly BattleUnitSnapshot[];
+  occupiedPositions: ReadonlySet<number>;
+  capacity: number;
+}): BattleUnitSnapshot[] {
+  const { groupId, templateUnits, occupiedPositions, capacity } = params;
+  if (capacity <= 0 || templateUnits.length === 0) return [];
+  const anchor = templateUnits[0]!;
+  const missing = [0, 1, 2, 3].filter((pos) => !occupiedPositions.has(pos)).slice(0, capacity);
+  const scale = 0.7;
+  return missing.map((pos) => ({
+    ...anchor,
+    id: `${groupId}_ai${pos}_g1`,
+    name: 'AI援军',
+    side: 'PLAYER',
+    maxHp: Math.max(1, Math.floor(anchor.maxHp * scale)),
+    atk: Math.max(1, Math.floor(anchor.atk * scale)),
+    def: Math.floor((anchor.def ?? 0) * scale),
+    gridRow: 1,
+    gridCol: pos,
+  }));
+}
+
+function attributeSealBattleDamage(
+  report: ReturnType<typeof simulateBattle>,
+  sourceIds: ReadonlySet<string>,
+): number {
+  let damage = 0;
+  for (const round of report.rounds) {
+    for (const action of round.actions) {
+      for (const event of action.events) {
+        if (event.kind === 'DAMAGE' && sourceIds.has(event.sourceId)) {
+          damage += event.hpDamage;
+        } else if (event.kind === 'DOT' && sourceIds.has(event.sourceId)) {
+          damage += event.amount;
+        }
+      }
+    }
+  }
+  return Math.max(0, Math.round(damage));
+}
+
 export async function listSealDevilGroups(
   exec: DbExecutor,
   _repos: Repositories,
@@ -1925,27 +1968,35 @@ export async function fightSealDevilGroup(
   now: number,
   seed: number,
 ): Promise<P7SealDevilGroupFightResponse> {
-  await settlePlayerState(repos, tables, playerId, now);
-  const leaderPlayer = await repos.players.findByIdForUpdate(playerId);
-  if (!leaderPlayer) throw appError('NOT_FOUND', '玩家不存在');
   const config = await loadP7PveTowersConfig(tables);
   const p7Repos = createP7Repos(exec);
-  const group = await p7Repos.sealGroups.findById(groupId);
-  if (!group) throw appError('NOT_FOUND', `封魔讨伐队伍不存在: ${groupId}`, { groupId });
-  const members = await p7Repos.sealMembers.listByGroup(groupId);
-  const me = members.find((m) => m.playerId === playerId);
+  const initialGroup = await p7Repos.sealGroups.findById(groupId);
+  if (!initialGroup) throw appError('NOT_FOUND', `封魔讨伐队伍不存在: ${groupId}`, { groupId });
+  const initialMembers = await p7Repos.sealMembers.listByGroup(groupId);
+  const me = initialMembers.find((m) => m.playerId === playerId);
   if (!me) throw appError('FORBIDDEN', '你不在该封魔讨伐队伍中，无法发起讨伐', { groupId });
-  if (!sealMemberIsLeader(group, me)) throw appError('FORBIDDEN', '仅队长可发起组队讨伐', { groupId });
-  if (group.status !== 'waiting') throw appError('CONFLICT', '本轮组队讨伐已结束', { groupId, status: group.status });
+  if (!sealMemberIsLeader(initialGroup, me)) throw appError('FORBIDDEN', '仅队长可发起组队讨伐', { groupId });
+  if (initialGroup.status !== 'waiting') throw appError('CONFLICT', '本轮组队讨伐已结束', { groupId, status: initialGroup.status });
+  const group = initialGroup;
+  const members = initialMembers;
   const { wave } = resolveSealGroupBossWave(config, group.bossId, group.waveIndex);
   const maxMembers = config.sealDevil.group.maxMembers;
   if (maxMembers < 4) throw appError('INTERNAL_ERROR', '封魔组队人数配置异常');
   const advisories: SealDevilGroupAdvisory[] = [];
   if (members.some((m) => m.playerId !== playerId && m.isReady !== 1)) advisories.push('NOT_ALL_READY');
   if (members.length < 4) advisories.push('MEMBER_COUNT_LT_4');
+  // All resource-bearing rows touched by a team battle are locked in a stable order.
+  // This serializes concurrent fight/claim/join mutations for every participating player.
+  const ordered = [...members].sort((a, b) => a.pos - b.pos || a.id - b.id);
+  const lockOrder = [...new Set(ordered.map((m) => m.playerId))].sort();
+  for (const memberPlayerId of lockOrder) {
+    const locked = await repos.players.findByIdForUpdate(memberPlayerId);
+    if (!locked) throw appError('NOT_FOUND', `队伍成员玩家不存在: ${memberPlayerId}`, { playerId: memberPlayerId });
+    await settlePlayerState(repos, tables, memberPlayerId, now);
+  }
   const today = utcDateString(now);
   const dailyByPlayer = new Map<string, NormalizedSealDevilState>();
-  for (const member of members) {
+  for (const member of ordered) {
     const memberPlayer = await repos.players.findById(member.playerId);
     if (!memberPlayer) throw appError('NOT_FOUND', `队伍成员玩家不存在: ${member.playerId}`, { playerId: member.playerId });
     if (memberPlayer.level < wave.startLevel) {
@@ -1965,9 +2016,9 @@ export async function fightSealDevilGroup(
     }
     dailyByPlayer.set(member.playerId, memberDaily);
   }
-  const ordered = [...members].sort((a, b) => a.pos - b.pos || a.id - b.id);
   const enemyUnits = buildEnemyUnits(wave.enemies, tables);
-  const reports: SealDevilGroupReport[] = [];
+  const memberUnits = new Map<string, BattleUnitSnapshot[]>();
+  let leaderSpiritBeast: NonNullable<PlayerBattleContext['spiritBeast']> | null = null;
   for (let index = 0; index < ordered.length; index += 1) {
     const member = ordered[index]!;
     const memberPlayer = await repos.players.findById(member.playerId);
@@ -1979,22 +2030,72 @@ export async function fightSealDevilGroup(
     if (unitSpecs.length === 0) {
       throw appError('FORMATION_INVALID', `队员「${member.name}」没有可出战的主角`, { playerId: member.playerId });
     }
-    const memberSeed = deriveSealMemberSeed(seed, member.pos, index);
-    const battleReport = simulateBattle({
-      mode: 'PVE',
-      seed: memberSeed,
-      units: [...unitSpecs, ...enemyUnits],
-      ...(member.playerId === group.leaderId && ctx.spiritBeast ? { spiritBeasts: { PLAYER: ctx.spiritBeast } } : {}),
-    });
-    reports.push({ playerId: member.playerId, name: member.name, pos: clampSealPos(member.pos), battleReport });
+    memberUnits.set(member.playerId, unitSpecs);
+    if (member.playerId === group.leaderId) leaderSpiritBeast = ctx.spiritBeast ?? null;
   }
-  const won = reports.every((item) => item.battleReport.summary.winnerSide === 'PLAYER');
+  const memberUnitIds = new Map<string, Set<string>>();
+  const playerUnits: BattleUnitSnapshot[] = [];
+  const occupiedPositions = new Set<number>();
+  for (const member of ordered) {
+    const units = memberUnits.get(member.playerId) ?? [];
+    memberUnitIds.set(member.playerId, new Set(units.map((unit) => unit.id)));
+    occupiedPositions.add(clampSealPos(member.pos));
+    playerUnits.push(...units);
+  }
+  const lockedGroup = await p7Repos.sealGroups.findById(groupId);
+  if (!lockedGroup) throw appError('NOT_FOUND', `封魔讨伐队伍不存在: ${groupId}`, { groupId });
+  if (lockedGroup.status !== 'waiting') {
+    throw appError('CONFLICT', '本轮组队讨伐已结束', { groupId, status: lockedGroup.status });
+  }
+  const lockedMembers = await p7Repos.sealMembers.listByGroup(groupId);
+  if (
+    lockedMembers.length !== members.length ||
+    lockedMembers.some((member) => !members.some((previous) => previous.id === member.id))
+  ) {
+    throw appError('CONFLICT', '队伍成员已变更，请重新发起讨伐', { groupId });
+  }
+  const aiUnits = buildSealAiFillUnits({
+    groupId,
+    templateUnits: playerUnits,
+    occupiedPositions,
+    capacity: Math.max(0, 9 - playerUnits.length),
+  });
+  const combinedPlayerUnits = [...playerUnits, ...aiUnits].slice(0, 9).map((unit, slot) => ({
+    ...unit,
+    side: 'PLAYER' as const,
+    slot,
+  }));
+  // Every member and AI ally participates in one shared simulation against one Boss.
+  const battleReport = simulateBattle({
+    mode: 'PVE',
+    seed: deriveSealMemberSeed(seed, 0, 0),
+    units: [...combinedPlayerUnits, ...enemyUnits],
+    ...(leaderSpiritBeast ? { spiritBeasts: { PLAYER: leaderSpiritBeast } } : {}),
+  });
+  const damageByPlayer = new Map<string, number>();
+  for (const member of ordered) {
+    const ids = memberUnitIds.get(member.playerId) ?? new Set<string>();
+    damageByPlayer.set(member.playerId, attributeSealBattleDamage(battleReport, ids));
+  }
+  const teamDamage = [...damageByPlayer.values()].reduce((sum, damage) => sum + damage, 0);
+  const reports: SealDevilGroupReport[] = ordered.map((member) => {
+    const damageDealt = damageByPlayer.get(member.playerId) ?? 0;
+    return {
+      playerId: member.playerId,
+      name: member.name,
+      pos: clampSealPos(member.pos),
+      battleReport,
+      damageDealt,
+      damageShare: teamDamage > 0 ? damageDealt / teamDamage : 0,
+    };
+  });
+  const won = battleReport.summary.winnerSide === 'PLAYER';
   const rewards: Reward[] = won ? mergeRewards(wave.clearRewards.map((r) => ({ ...r }))) : [];
   if (won) {
     for (const item of reports) {
       const prev = dailyByPlayer.get(item.playerId);
       if (!prev) continue;
-      const dealt = Math.max(0, Math.round(item.battleReport.summary.playerTotalDamage));
+      const dealt = Math.max(0, item.damageDealt);
       await p7Repos.sealDevil.upsert({
         playerId: item.playerId,
         dateKey: today,

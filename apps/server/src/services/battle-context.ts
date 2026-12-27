@@ -27,7 +27,7 @@ import { loadWp14aGodListBonuses } from '../domain/wp14a-godlist.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { loadMainHeroProgressionConfig } from './main-hero-star-progression.js';
 import { buildPlayerSpiritBeastSnapshot, loadSpiritsParity } from './spirits-config.js';
-import { buildTeamAttributeBonuses } from './team-attribute-bonuses.js';
+import { loadTeamAttributeBonuses } from './team-attribute-bonuses.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
 import type { Wp9ModifierSet } from '../domain/wp9-modifiers.js';
@@ -166,7 +166,7 @@ export async function loadPlayerBattleContext(
     ? { formId: player.mainHeroFormId, activeSkillId: player.mainHeroActiveSkillId }
     : undefined;
   // 全队词条加成：与主城结算共用 buildTeamAttributeBonuses，战斗单位属性与面板一致
-  const teamAttributeBonuses = buildTeamAttributeBonuses({ spiritsParity: parity, spiritRow });
+  const teamAttributeBonuses = await loadTeamAttributeBonuses(repos, tables.dir, playerId, { spiritsParity: parity, spiritRow });
   const context = buildPlayerBattleContext(
     tables,
     buildings,

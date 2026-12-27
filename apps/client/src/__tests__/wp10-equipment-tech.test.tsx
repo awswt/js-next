@@ -199,9 +199,9 @@ describe('WP10 装备/护符/法宝/科技树面板', () => {
     };
 
     expectCall(await record(() => wp10EquipmentApi.enchantEquipment('eq/1')), '/equipment/eq%2F1/enchant', {});
-    expectCall(await record(() => wp10EquipmentApi.enchantDig('gold')), '/enchant/dig', { mode: 'gold' });
-    expectCall(await record(() => wp10EquipmentApi.enchantHarvest()), '/enchant/harvest', {});
-    expectCall(await record(() => wp10EquipmentApi.amuletSwap('am 1')), '/amulets/am%201/swap', {});
+    expectCall(await record(() => wp10EquipmentApi.enchantDig('sliver')), '/enchant/dig-sliver');
+    expectCall(await record(() => wp10EquipmentApi.enchantDig('gold')), '/enchant/dig-gold');
+    expectCall(await record(() => wp10EquipmentApi.amuletSwap('am 1', 'hero-1')), '/amulets/am%201/swap', { heroId: 'hero-1' });
     expectCall(await record(() => wp10EquipmentApi.artifactMaterialExchange(3)), '/artifacts/material/exchange', {
       count: 3,
     });

@@ -462,7 +462,7 @@ def build_derived_tables(
                 "originCampaignId": cid,
                 "resolvedCampaignId": cid,
                 "lineupMode": "captain",
-                "maxUnits": 1,
+                "maxUnits": max(1, len(lineups[stage_key])),
                 "levelCapOffset": 0,
                 "maxStar": 6,
                 "victoryReputation": 0,

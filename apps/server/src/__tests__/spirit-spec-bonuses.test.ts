@@ -102,6 +102,7 @@ describe('R3-A S0-3 — 灵兽专精加成接入统一战力管道', () => {
       const afterState = PlayerStateResponseSchema.parse(
         (await app.inject({ method: 'GET', url: '/api/v1/player/state', headers: guest.headers })).json(),
       );
+      expect(spiritState.totalPower).toBe(afterState.player.combatPower);
       const afterCtx = await loadContext(app, guest.playerId);
 
       // 修正集合：专精加成按统一管道并入
