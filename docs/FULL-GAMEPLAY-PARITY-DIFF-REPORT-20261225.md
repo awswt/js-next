@@ -106,14 +106,14 @@
   - ~~统一邮件/聊天时区显示（69）；还原创角起名并移除 `SoonModal.tsx` 占位路由（74）~~（**69 与 74 占位弹窗下线/游客自定义道号已完成 · Wave D `main a7d9abb`，原版创角选将流程与防沉迷 M0 待后续**）；角色 VO 注册式音轨通道已落地（78，**通道就绪但原版包体无任何 VO 素材，核心武将语音需外部录制后挂接**）。
 
 ### 阶段 5（Wave R5 · 新玩家商城补齐、阶段 3 遗留数据/深度治理、性能 QA 门禁与 v1.0.0-ts 发版）
-> **交付记录（进行中）**：见 [`HANDOFF-20261227-WAVE-R5-RMB-MALL.md`](memory/handoffs/HANDOFF-20261227-WAVE-R5-RMB-MALL.md)（本地分支 `feat/wave-r5-mall-release`，提交 `0a81eb5`、`ed94961`，未合并/未推送）。已落地：附录 B 第 3 项 RMB 直购礼包配置框架（`0a81eb5`，支付关闭 fail-closed）、第 17 项至尊任务 `id=6` 武将奖励映射（`ed94961`）；阶段 5 其余数据治理 / 性能门禁 / 发版项待继续。
+> **交付记录（进行中）**：见 [`HANDOFF-20261227-WAVE-R5-RMB-MALL.md`](memory/handoffs/HANDOFF-20261227-WAVE-R5-RMB-MALL.md)（本地分支 `feat/wave-r5-mall-release`，提交 `0a81eb5`、`ed94961`、`2620e3d`，未合并/未推送）。已落地：附录 B 第 3 项 RMB 直购礼包配置框架（`0a81eb5`，支付关闭 fail-closed）、第 17 项至尊任务 `id=6` 武将奖励映射（`ed94961`）、第 13 项主角星灵科技修为扣费 + `army_stars` 760 行完整天赋表（`2620e3d`）；阶段 5 其余数据治理 / 性能门禁 / 发版项待继续。
 - **附录 B 新玩家商城 10 项遗漏补齐（10/10：9 项经 Wave D `main a7d9abb` 补齐入口与热控，第 3 项 RMB 直购礼包配置框架经 `feat/wave-r5-mall-release` `0a81eb5` 补齐）**：
   - 已在 `WanbaoMallPanel` / `FestivalHubPanel` 与 `apps/admin` 中补齐首充/首单、成长基金、累充累消、团购、SP/礼包武将、运营抽奖、节令活动、VIP 每日商店/权益表、限时商店与玩家侧 CDK/招财/天神赐宝入口及后台 14 活动键快捷覆盖；**第 3 项 RMB 直购礼包配置框架**已在 `feat/wave-r5-mall-release`（`0a81eb5`）落地：礼包支持 `rmb` 币种配置（单位：分），经 `mall_good` 支付订单下单与回调履约发奖并写入购买记录，保持 `PAYMENT_CHANNELS_ENABLED=false` fail-closed（未合并/未推送）。
 - **阶段 3 转入的数据治理与长尾深度对齐（视 v1.0 窗口在阶段 5 或 v1.1 M0-B 批次落地）**：
   - **14 全量武将表 448 将同名去重清洗**：实查 43 组同名中 23 组为跨品质同名（如蓝/紫/橙同将）属正常设计应保留；仅 **12 组手写种子与原版全量撞车**（关羽/诸葛亮/孙尚香/黄忠等）与 **8 组原版占位/同品质脏数据**（含 7 个 `？？？` 蓝将）需制定带存量存档映射迁移的清洗脚本统一收口。
   - **31/32 地宫与洞天协议深度对齐（约 2–4 人日）**：当前 23 冢战斗/开箱/掉落与洞天探索/派遣/研究已闭环可玩，剩余地宫 3D 战斗回放、全 12 条原版协议及洞天时间加速/突发事件转入后续深度对齐。
   - **07–12 养成长尾操作（约 1 人日）**：橙宝石摘除与法宝降级返还无原版独立配表，待产品确定返还比例规则后统一补齐。
-  - **13 主角星宿扣费与 760 行天赋表切换**：当前 `star_techs` 采用累计修为只读解锁（不扣减余额）且天赋页沿用精简结构；切回原版星宿修为扣费模式与 760 行 `army_stars` 完整天赋表改动面大，列入后续专项迭代。
+  - **13 主角星宿扣费与 760 行天赋表切换（已完成，`2620e3d`）**：星灵科技改为按 `star_techs.require_practice` 逐节点扣减修为余额（`player_main_hero_currencies.star_tech_level` 持久化，新增 sqlite `0026` / pg `0024` 迁移），形态解锁由星灵科技等级（Lv.70/84/98）判定；天赋页切换为 `army_stars` 760 行完整表（四形态各 190 星，含 `reqlevel` 与 `divine_soul` 门槛、`isall` 共鸣），主角属性按当前形态 + `isall` 结算（详见 handoff 文档 §6）。
   - **17 至尊任务 `id=6` 配表缺口（已完成，`ed94961`）**：`id=6` 原表缺 `award_treasure` 按 0=`general` 读取，`award_param=422` 经 `army_templates#422` 孙尚香映射到 `general_templates#3003`（`hero_gen_3003`）；`award_amount=2` 首份解锁武将本体、重复份折算碎片（`hero_fragment:hero_gen_3003`），`unappliedRewards` 清空；`premium_quest_news` / `premium_general_quests` / `purple_gen_frees` 写接口已在同服务补齐（详见 handoff 文档）。
 - **全量性能与发布门禁（原 Wave A5 + P10 WP29）**：
   - 主城与战场 `DrawCall <= 80`、拆分超大前端面板组件、校验 Chrome 110 WebView 运行期内存与 CSS 兼容（APK 包体不设硬上限，全部 16 批次翻新资源全量内置；评估 `models/heroes/` 397 文件 172.41 MB 旧版基线是否在 9 套坏共享骨架修好后退场）。

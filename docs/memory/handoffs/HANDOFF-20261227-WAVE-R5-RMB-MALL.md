@@ -1,7 +1,7 @@
 # HANDOFF — Wave R5（阶段 5）RMB 直购礼包配置框架交付记录（2026-12-27）
 
 > 对应 [`FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`](../../FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md) 阶段 5 / 附录 B 第 3 项「RMB 直购礼包配置框架」。
-> 工作树 `E:\google\workspace\js\worktrees\wave-r5`，分支 `feat/wave-r5-mall-release`（基线 `main c4c9c82`），本地提交 `0a81eb5`（RMB 礼包框架）、`ed94961`（至尊任务 id=6），**尚未审计、合并或推送**。未触碰 `r4-art` 所在主仓库工作树，也未改动 `models/heroes/`、`raw_assets/` 等美术资源。
+> 工作树 `E:\google\workspace\js\worktrees\wave-r5`，分支 `feat/wave-r5-mall-release`（基线 `main c4c9c82`），本地提交 `0a81eb5`（RMB 礼包框架）、`ed94961`（至尊任务 id=6）、`2620e3d`（主角星灵科技与 army_stars 天赋表），**尚未审计、合并或推送**。未触碰 `r4-art` 所在主仓库工作树，也未改动 `models/heroes/`、`raw_assets/` 等美术资源。
 
 ## 1. 交付摘要
 
@@ -37,7 +37,7 @@
 
 ## 4. 阶段 5 剩余项（未在本分支完成）
 
-1. 阶段 3 转入的数据与长尾治理：14 全量武将表 448 将同名去重清洗（12 组手写种子撞车 + 8 组占位/脏数据，需带存量存档映射迁移）；31/32 地宫与洞天协议深度（地宫 3D 回放、12 条原版协议、洞天时间加速/突发事件）；07–12 养成长尾（橙宝石摘除、法宝降级返还）；13 主角星宿扣费 + 760 行 `army_stars` 天赋表。（17 至尊任务 `id=6` 映射已在 `ed94961` 交付，见 §5。）
+1. 阶段 3 转入的数据与长尾治理：14 全量武将表 448 将同名去重清洗（12 组手写种子撞车 + 8 组占位/脏数据，需带存量存档映射迁移）；31/32 地宫与洞天协议深度（地宫 3D 回放、12 条原版协议、洞天时间加速/突发事件）；07–12 养成长尾（橙宝石摘除、法宝降级返还）。（13 主角星宿扣费 + 760 行 `army_stars` 天赋表已在 `2620e3d` 交付，见 §6；17 至尊任务 `id=6` 映射已在 `ed94961` 交付，见 §5。）
 2. 性能与发版门禁：主城/战场 DrawCall ≤ 80；超大前端面板拆分；Chrome 110 WebView 内存/CSS 检查；评估退役 `models/heroes/`（397 文件 172.41 MB）；无缓存全量门禁（typecheck / vitest `--maxWorkers=2` / build 串行）；Release APK + MuMu 12 全链路验收；清理已合并分支并打 `v1.0.0-ts` tag。
 3. 本分支尚待独立审计、合入 `main` 并推送；合入时可将本文件与报告条目标记为 `main <merge-sha>`。
 
@@ -63,3 +63,29 @@
 - 测试更新：`p97-wp21-creation-quests.e2e.test.ts` step3 断言改为 `unappliedRewards: []`、`unlockedHeroTemplateId: 'hero_gen_3003'`、`hero:hero_gen_3003` reward、`ownedGeneralIds` 含 3003、`rewardText` 含 `武将 孙尚香 ×2` 且不含 `额外奖励 #422`；新增「已拥有孙尚香时两份全转碎片」用例。
 - 验证（全绿）：`@js/server typecheck`、`@js/client typecheck`；server `p97-wp21-creation-quests.e2e.test.ts` 3/3、`wp9-hero-systems.e2e.test.ts` 3/3；client `p97-wp21-ui.test.tsx` + `wp9-ui.test.tsx` 9/9（均 `--maxWorkers=2`）。
 - 未执行：完整全量门禁、浏览器 / MuMu 12 实机验收（留待阶段收尾）。
+
+## 6. 追加交付：主角星灵科技修为扣费与 `army_stars` 760 行完整天赋表（`2620e3d`，报告阶段 5 第 13 项）
+
+### 原版依据与口径
+
+- 反编译 `StarTechUI.cs` `cs_upgrade_startech`（opcode 514）→ `SCStarTechUpgrade {level, practice}`，`practice` 为扣费后的修为余额；`Character.cs` `NextStarTechPractice = star_tech+1` 行的 `require_practice`，`scanStarTech` 以 `star_tech >= id` 判定已点亮。对应我方 `star_techs` 行 `value = id/2`（1..196），「星灵科技 Lv.N」取节点 `id`（2..392，即形态解锁表的 `unlock.level` 70/84/98）。
+- `star_techs` 196 行消耗：`value=1` 为 5；`value=35`（id 70）累计 3705，解锁形态 1002；`value=42`（id 84）累计 5000，解锁 1003；`value=49`（id 98）累计 6365，解锁 1004；全表累计 51200。战技节点 `value` → 技能：1→2188、14→2147、21→2148、63→2194、77→2195、91→2196、112→2197、126→2198、140→2199、161→2175、175→2176、189→2200。
+- 反编译 `GeniusUI.cs` `cs_army_star_up`（opcode 862）→ `SCArmyStarUp {operate, practice, divine_soul}` 为扣费后余额；门槛 `level >= relevel.reqlevel`、`practice >= relevel.practice`、`divine_soul >= relevel.divine_soul`。`army_stars` 760 行 = 4 形态（2002/2004/2006/2008）各 190 行（`value` 1..190，按 `army_star_starts.start_id/max_id` 2..380 / 382..760 / 762..1140 / 1142..1520 分块）；每形态消耗合计 4,950,000，`value=1` 为 2000，`value=21` 为 2800 且 `reqlevel=120`，`value=110` 为 10000 且 `divine_soul=2`、`reqlevel=180`，`value=190` 为 120000、`divine_soul=14`、`reqlevel=214`；`isall` 每形态 10 行（`value` 9,19,…,99）。
+- `FormGeneral.cs` `apply_army_star`：仅 `i == 当前形态 || army_star.isall` 生效且 `type != 'skill'`；`spec_*` 走 `calc_spec_mod`。沿用 WP10 既有 `spec_*` 口径：`spec_attack/spec_spell` → 攻击固定值、`spec_defence` → 防御固定值、`spec_hp` → 生命固定值、`spec_strength` → 攻击百分比（`param/100`）、`spec_leadership` → 生命百分比、`spec_power` → 防御百分比、`spec_fixeddamage` → `dmgBonus`（`param/100`）、`spec_fixedprotection` → `dmgReduction`（上限 0.95）、`spec_heroic` → `critDamageBonus`（`param/100`）；`spec`、`spec_resilience` 忽略。星灵科技 `army_type` 节点作为形态解锁门槛、`skill` 节点授予战技、其余 `spec_*` 仍按原累计汇总口径计入 `starTech` 加成。
+
+### 行为
+
+- 数据：`data/tables/seed/main-hero-progression.json` 追加 `armyStarStarts`（4 行）与 `armyStars`（760 行），逐行镜像 `battle-parity.json`；`MainHeroProgressionConfigSchema` 增加两字段及 `MainHeroArmyStarStartSchema` / `MainHeroArmyStarRowSchema`。
+- 迁移：`player_main_hero_currencies` 新增 `star_tech_level integer NOT NULL DEFAULT 0`（`schema.sqlite.ts` / `schema.pg.ts`，Drizzle `0026_wave_r5_main_hero_star_tech_level.sql`、`drizzle-pg/0024_...sql` 及 journal）；`mainHeroRepo.upsertCurrencies(playerId, practice, divineSoul, updatedAt, starTechLevel?)` 第 5 参可选，旧 4 参调用保持原 `star_tech_level`。
+- 星灵科技（`packages/shared/src/formulas/main-hero-star-progression.ts`、`apps/server/src/services/main-hero-star-progression.ts`、`main-hero.ts`、`routes/main-hero.ts`）：`starTechLevel` 记录最高已点亮节点 `id`（0,2,…,392），初始 0；`GET /api/v1/main-hero/forms` 的 `progression` 返回 `practice`（修为余额）、`starTechLevel`、`starTechValue`（已参悟节点数）、`starTechNextName`、`starTechNextRequirePractice` 等；新 `POST /api/v1/main-hero/star-tech/upgrade` 在事务内锁定玩家 → 取下一节点 → 校验修为（不足 `400 INSUFFICIENT_RESOURCES`「修为不足：需要 X，当前仅有 Y」）→ 扣减修为并写入 `star_tech_level = 节点 id` → 重新同步解锁（形态 / 战技）→ 返回 `MainHeroStarTechUpgradeResponse`（`level/value/nodeId/nodeName/nodeValue/cost/currencies/starTech/newlyUnlockedFormIds/newlyUnlockedSkillIds`）；全部点亮后 `409 CONFLICT`「星灵科技已全部点亮（196/196）」；实时对决中 `409 CONFLICT`。神魂不受星灵科技影响。
+- 形态解锁（`packages/shared/src/formulas/main-hero-forms.ts`、`calcMainHeroFormUnlockProgress`）：`starTechLevel >= unlock.level` 即解锁（1002/1003/1004 对应 Lv.70/84/98），不再看主公等级或累计修为；`unlockProgress = min(1, starTechLevel / unlock.level)`，`previewUnlocked = owned || progress >= talentPagePreviewThreshold(0.75)`；`collectStarTechGrantedSkillIds(rows, starTechLevel)` 收敛已点亮节点的 `skill` 奖励。
+- 天赋页（`packages/shared/src/formulas/main-hero-talents.ts`、`apps/server/src/services/main-hero-talents.ts`）：`stars`（0..190）复用 `player_main_hero_talents.stars` 表示已激活行数；下一星取 `value = stars + 1` 行，`cost = { practice: row.practice, divineSoul: row.divine_soul ?? 0 }`，`reqlevel` 不满足 → `400 PREREQUISITE_NOT_MET`「主公等级不足：需要 Lv.X，当前 Lv.Y，无法继续星阶突破」；修为 / 神魂不足分别 `INSUFFICIENT_RESOURCES`；满 190 星 `409 CONFLICT`「该形态天赋已达满星（190/190）」；未拥有形态 `PREREQUISITE_NOT_MET`「尚未解锁该英雄形态，无法进行天赋升星」。`GET /api/v1/main-hero/talents` 返回四形态 `pages`（`stars/tier/starInTier/nextCost/bonuses/unlockProgress/previewUnlocked/requiredLevel/requiredPractice`）与 `totalBonuses`（当前形态全部行 + 四形态全部 `isall` 行的共鸣），`loadMainHeroTalentBonuses` 同口径叠加星灵科技汇总加成后进入 `player-modifiers`。
+- 战斗属性（`apps/server/src/domain/player-modifiers.ts`）：主角行除固定 `hpFlat/atkFlat/defFlat/spdFlat` 与百分比外，新增 `dmgBonus` 累加、`dmgReduction` 累加并夹 0.95、`critDamageBonus` 累加。
+- 客户端（`apps/client/src/net/http.ts` `mainHeroApi.upgradeStarTech`；`MainHeroFormSection.tsx`）：形态页新增「星灵科技」卡片（`main-hero-star-tech-level`：`Lv.N · 已参悟 x/196`；下一节点名称与修为消耗；`main-hero-star-tech-btn`「参悟星灵」，未同步 / 无下一节点 / 修为不足时禁用），成功后 toast「星灵节点「X」已点亮」并刷新形态与天赋；天赋详情补充固定值与 `dmgBonus/dmgReduction/critDamageBonus` 展示，总加成标题改为「当前生效总加成（当前形态 + 四形态共鸣）」。
+
+### 文件与验证
+
+- 改动：`data/tables/seed/main-hero-progression.json`；`packages/shared/src/schemas/{main-hero-star-progression.schema.ts,api.schema.ts}`、`packages/shared/src/formulas/{main-hero-star-progression.ts,main-hero-forms.ts,main-hero-talents.ts}`；`apps/server/src/db/{schema.sqlite.ts,schema.pg.ts,repositories.ts}`、`apps/server/drizzle/0026_wave_r5_main_hero_star_tech_level.sql`、`apps/server/drizzle-pg/0024_wave_r5_main_hero_star_tech_level.sql`（含两份 journal）、`apps/server/src/{domain/player-modifiers.ts,routes/main-hero.ts,services/main-hero.ts,services/main-hero-star-progression.ts,services/main-hero-talents.ts}`；`apps/client/src/net/http.ts`、`apps/client/src/ui/panels/hero/MainHeroFormSection.tsx`。
+- 测试：新增 `apps/server/src/__tests__/wave-r5-main-hero-star-tech.test.ts`（4 项：760 行配表/公式与 `isall` 共鸣、星灵等级解锁/预览 0.75 边界、49 次参悟全流程与非法/满级分支、天赋等级/神魂门槛与四形态独立结算）；改写 `apps/server/src/__tests__/main-hero-forms.test.ts`（初始修为余额 200、星灵科技逐级扣费解锁 1002 与战技 2190、修为不足与重复升级、天赋升级不改变 `starTechLevel`）与 `apps/server/src/__tests__/sprint5-talents-vip.test.ts`（`army_stars` 成本 2000/星、固定值加成与余额不足）。
+- 验证（全绿）：`@js/shared`、`@js/server`、`@js/client` typecheck 通过；`@js/shared build`、`@js/server build`、`@js/client build` 通过（客户端仅有既有 chunk 体积警告）；server vitest `--maxWorkers=2`：`wave-r5-main-hero-star-tech` 4/4、`main-hero-forms` 9/9、`sprint5-talents-vip` 2/2、`campaign-parity` 3/3、`wp15-social` 10/10、`wave-r3-closure` 3/3；client：`p9-sprint4-main-hero.test.tsx` 2/2；`@js/shared` 全量 suite 33 文件通过 / 1 跳过（306 passed / 7 skipped）。
+- 未执行：完整串行全量门禁、浏览器 / MuMu 12 实机验收（留待阶段收尾）。
