@@ -106,7 +106,7 @@
   - ~~统一邮件/聊天时区显示（69）；还原创角起名并移除 `SoonModal.tsx` 占位路由（74）~~（**69 与 74 占位弹窗下线/游客自定义道号已完成 · Wave D `main a7d9abb`，原版创角选将流程与防沉迷 M0 待后续**）；角色 VO 注册式音轨通道已落地（78，**通道就绪但原版包体无任何 VO 素材，核心武将语音需外部录制后挂接**）。
 
 ### 阶段 5（Wave R5 · 新玩家商城补齐、阶段 3 遗留数据/深度治理、性能 QA 门禁与 v1.0.0-ts 发版）
-> **交付记录（进行中）**：见 [`HANDOFF-20261227-WAVE-R5-RMB-MALL.md`](memory/handoffs/HANDOFF-20261227-WAVE-R5-RMB-MALL.md)（本地分支 `feat/wave-r5-mall-release`，提交 `0a81eb5`，未合并/未推送）。附录 B 第 3 项 RMB 直购礼包配置框架已落地（支付关闭 fail-closed）；阶段 5 其余数据治理 / 性能门禁 / 发版项待继续。
+> **交付记录（进行中）**：见 [`HANDOFF-20261227-WAVE-R5-RMB-MALL.md`](memory/handoffs/HANDOFF-20261227-WAVE-R5-RMB-MALL.md)（本地分支 `feat/wave-r5-mall-release`，提交 `0a81eb5`、`ed94961`，未合并/未推送）。已落地：附录 B 第 3 项 RMB 直购礼包配置框架（`0a81eb5`，支付关闭 fail-closed）、第 17 项至尊任务 `id=6` 武将奖励映射（`ed94961`）；阶段 5 其余数据治理 / 性能门禁 / 发版项待继续。
 - **附录 B 新玩家商城 10 项遗漏补齐（10/10：9 项经 Wave D `main a7d9abb` 补齐入口与热控，第 3 项 RMB 直购礼包配置框架经 `feat/wave-r5-mall-release` `0a81eb5` 补齐）**：
   - 已在 `WanbaoMallPanel` / `FestivalHubPanel` 与 `apps/admin` 中补齐首充/首单、成长基金、累充累消、团购、SP/礼包武将、运营抽奖、节令活动、VIP 每日商店/权益表、限时商店与玩家侧 CDK/招财/天神赐宝入口及后台 14 活动键快捷覆盖；**第 3 项 RMB 直购礼包配置框架**已在 `feat/wave-r5-mall-release`（`0a81eb5`）落地：礼包支持 `rmb` 币种配置（单位：分），经 `mall_good` 支付订单下单与回调履约发奖并写入购买记录，保持 `PAYMENT_CHANNELS_ENABLED=false` fail-closed（未合并/未推送）。
 - **阶段 3 转入的数据治理与长尾深度对齐（视 v1.0 窗口在阶段 5 或 v1.1 M0-B 批次落地）**：
@@ -114,7 +114,7 @@
   - **31/32 地宫与洞天协议深度对齐（约 2–4 人日）**：当前 23 冢战斗/开箱/掉落与洞天探索/派遣/研究已闭环可玩，剩余地宫 3D 战斗回放、全 12 条原版协议及洞天时间加速/突发事件转入后续深度对齐。
   - **07–12 养成长尾操作（约 1 人日）**：橙宝石摘除与法宝降级返还无原版独立配表，待产品确定返还比例规则后统一补齐。
   - **13 主角星宿扣费与 760 行天赋表切换**：当前 `star_techs` 采用累计修为只读解锁（不扣减余额）且天赋页沿用精简结构；切回原版星宿修为扣费模式与 760 行 `army_stars` 完整天赋表改动面大，列入后续专项迭代。
-  - **17 至尊任务 `id=6` 配表缺口**：`type=36` 法宝入库主链路已打通，仅 `id=6` 缺原版 `award_treasure` 字段（目前显式回传在 `unappliedRewards` 中不静默吞奖），待补充目标法宝映射。
+  - **17 至尊任务 `id=6` 配表缺口（已完成，`ed94961`）**：`id=6` 原表缺 `award_treasure` 按 0=`general` 读取，`award_param=422` 经 `army_templates#422` 孙尚香映射到 `general_templates#3003`（`hero_gen_3003`）；`award_amount=2` 首份解锁武将本体、重复份折算碎片（`hero_fragment:hero_gen_3003`），`unappliedRewards` 清空；`premium_quest_news` / `premium_general_quests` / `purple_gen_frees` 写接口已在同服务补齐（详见 handoff 文档）。
 - **全量性能与发布门禁（原 Wave A5 + P10 WP29）**：
   - 主城与战场 `DrawCall <= 80`、拆分超大前端面板组件、校验 Chrome 110 WebView 运行期内存与 CSS 兼容（APK 包体不设硬上限，全部 16 批次翻新资源全量内置；评估 `models/heroes/` 397 文件 172.41 MB 旧版基线是否在 9 套坏共享骨架修好后退场）。
   - 跑通全量无缓存门禁（单包串行执行 `typecheck` / `vitest --maxWorkers=2` / `build`）、构建最终 Release APK 在 MuMu 12 全链路实机终验、清理已合入历史分支并打正式 Release Tag（`v1.0.0-ts`）。
@@ -229,6 +229,7 @@
 ### 17. 至尊任务与免费紫将
 - **S0 · 至尊任务丢奖励 + 占位文案 + 3 张关联表仅只读**：`premium_quests` 未映射奖励进 `unappliedRewards` 不发放且展示 `原版精彩任务 #${row.desc}` 占位文案；`premium_quest_news` / `premium_general_quests` / `purple_gen_frees` 仅只读 0 写接口。
   - 证据：`services/hero-systems.ts:1938-1962, 2268-2281, 2502-2516`
+  - 交付（2026-12-27，`feat/wave-r5-mall-release` `ed94961`）：至尊任务 `id=6` 原表缺 `award_treasure` 按 0=`general` 读取，`award_param=422` → `army_templates#422` 孙尚香 → `general_templates#3003`（`hero_gen_3003`）；`award_amount=2` 首份解锁武将本体、重复份自动折算碎片（`hero_fragment:hero_gen_3003`），`unappliedRewards` 清空；已拥有时两份全部转碎片。`premium_quest_news` / `premium_general_quests` / `purple_gen_frees` 写接口与 `premium_quests` 其余已定义 `award_treasure` 映射已在同服务补齐并有 E2E 覆盖。
 
 ### 18. 圣阶抽卡
 - **M0 · 0% 落地**：原版 `GeneralShengJieLotteryUI`（`CSGeneralShengJieLottery_0x817`, `Resolve_0x816`, `Exchange_0x815`）全缺。
