@@ -1,7 +1,7 @@
 /**
  * Phase 9 WP8 repositories. All queries run on the caller's transaction executor.
  */
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { DbExecutor } from './client.js';
 import {
   playerBookCopy,
@@ -236,6 +236,20 @@ export function createWp8Repositories(exec: DbExecutor) {
     },
   };
 
+  /** R3-C Ch.25/26：原子条件扣减兵书残卷（余额不足时不更新并返回 false）。 */
+  const trySpendBookScrolls = async (playerId: string, amount: number, now: number): Promise<boolean> => {
+    if (amount <= 0) return true;
+    const rows = await exec
+      .update(playerBookCopy)
+      .set({
+        scrolls: sql`${playerBookCopy.scrolls} - ${amount}`,
+        updatedAt: now,
+      })
+      .where(and(eq(playerBookCopy.playerId, playerId), sql`${playerBookCopy.scrolls} >= ${amount}`))
+      .returning({ scrolls: playerBookCopy.scrolls });
+    return rows.length > 0;
+  };
+
   const bookCopy = {
     findByPlayerId: (playerId: string): Promise<PlayerBookCopyRow | null> =>
       first(
@@ -252,6 +266,40 @@ export function createWp8Repositories(exec: DbExecutor) {
         .values(row)
         .onConflictDoUpdate({ target: playerBookCopy.playerId, set: patch });
     },
+    /**
+     * R3-C Ch.26：原子发放兵书残卷（奖励通道 / 抄录产出统一入口），返回变更后余额。
+     * 行不存在时创建默认状态行；余额永不为负。
+     */
+    addScrolls: async (playerId: string, delta: number, now: number): Promise<number> => {
+      if (delta <= 0) {
+        if (delta < 0) await trySpendBookScrolls(playerId, -delta, now);
+        const existing = await first(
+          exec.select().from(playerBookCopy).where(eq(playerBookCopy.playerId, playerId)).limit(1),
+        );
+        return existing?.scrolls ?? 0;
+      }
+      const rows = await exec
+        .insert(playerBookCopy)
+        .values({
+          playerId,
+          dateKey: '',
+          freeUsed: 0,
+          lastFreeAt: null,
+          queueJson: '[]',
+          scrolls: delta,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: playerBookCopy.playerId,
+          set: {
+            scrolls: sql`${playerBookCopy.scrolls} + ${delta}`,
+            updatedAt: now,
+          },
+        })
+        .returning({ scrolls: playerBookCopy.scrolls });
+      return rows[0]?.scrolls ?? 0;
+    },
+    trySpendScrolls: trySpendBookScrolls,
   };
 
   return {

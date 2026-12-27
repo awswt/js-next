@@ -9,9 +9,10 @@ import {
   type BattleSpiritBeastSnapshot,
   type BattleUnitSnapshot,
   type MainHeroTalentBonus,
-  type P7ComputedBonusSummary,
+  type MainHeroActiveSkillCombat,
   type Wp8ModifierSummary,
   type Wp10ComputedBonusSummary,
+  type Wp10PropertyAttributeBonuses,
   type Wp14aGodBonusSummary,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
@@ -24,8 +25,9 @@ import type {
 import { createBattleUnitSnapshot } from '../domain/battle-units.js';
 import { loadWp14aGodListBonuses } from '../domain/wp14a-godlist.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
-import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
+import { loadMainHeroProgressionConfig } from './main-hero-star-progression.js';
 import { buildPlayerSpiritBeastSnapshot, loadSpiritsParity } from './spirits-config.js';
+import { loadTeamAttributeBonuses } from './team-attribute-bonuses.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
 import type { Wp9ModifierSet } from '../domain/wp9-modifiers.js';
@@ -56,13 +58,14 @@ export function buildPlayerBattleContext(
   heroRows: readonly PlayerHeroRow[],
   formationRow: PlayerFormationRow | null,
   fairyId: string | null = null,
-  p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>,
   mainHeroSelection?: { formId: string; activeSkillId: string },
   mainHeroTalentBonuses?: MainHeroTalentBonus,
   wp8ModifierSummary?: Wp8ModifierSummary,
   wp9Modifiers?: Wp9ModifierSet,
   wp10BonusesByHeroId?: ReadonlyMap<string, Wp10ComputedBonusSummary>,
   godListBonuses?: Wp14aGodBonusSummary,
+  teamAttributeBonuses?: Wp10PropertyAttributeBonuses,
+  mainHeroCombatConfig?: Readonly<Record<string, MainHeroActiveSkillCombat>>,
 ): PlayerBattleContext {
   const roster = computeRoster(
     tables,
@@ -71,18 +74,22 @@ export function buildPlayerBattleContext(
     heroRows,
     formationRow,
     fairyId,
-    p7BonusesByHeroId,
     mainHeroTalentBonuses,
     wp8ModifierSummary,
     wp9Modifiers,
     wp10BonusesByHeroId,
     godListBonuses,
+    teamAttributeBonuses,
   );
   const heroRowById = new Map(heroRows.map((row) => [row.id, row]));
   const units: BattleUnitSnapshot[] = [];
   const formationTemplateId = normalizeFormationTemplateId(formationRow?.formationTemplateId);
   const mainHeroSkills = mainHeroSelection
-    ? resolveMainHeroBattleSkills(mainHeroSelection.formId, mainHeroSelection.activeSkillId)
+    ? resolveMainHeroBattleSkills(
+        mainHeroSelection.formId,
+        mainHeroSelection.activeSkillId,
+        mainHeroCombatConfig,
+      )
     : null;
   if (mainHeroSelection && !mainHeroSkills?.normalSkill) {
     throw appError('PREREQUISITE_NOT_MET', '当前主角形态的战斗规则尚未接入，无法进入战斗');
@@ -140,12 +147,11 @@ export async function loadPlayerBattleContext(
   techSpirit: TechSpiritState,
   options: { fairyId?: string | null; formationRowOverride?: PlayerFormationRow | null } = {},
 ): Promise<PlayerBattleContext> {
-  const [player, buildings, heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, spiritRow, parity, wp8ModifierSummary, wp9Modifiers, wp10BonusesByHeroId, godListBonuses] = await Promise.all([
+  const [player, buildings, heroRows, formationRow, mainHeroTalentBonuses, spiritRow, parity, wp8ModifierSummary, wp9Modifiers, wp10BonusesByHeroId, godListBonuses] = await Promise.all([
     repos.players.findById(playerId),
     repos.buildings.listByPlayer(playerId),
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
-    loadP7HeroBonusesMap(repos, tables.dir, playerId),
     loadMainHeroTalentBonuses(repos, playerId),
     repos.spiritStates.findByPlayerId(playerId),
     loadSpiritsParity(tables.dir),
@@ -154,10 +160,13 @@ export async function loadPlayerBattleContext(
     loadWp10HeroBonusesMap(repos, tables.dir, playerId),
     loadWp14aGodListBonuses(repos, tables, playerId),
   ]);
+  const mainHeroProgressionConfig = await loadMainHeroProgressionConfig(tables.dir);
   const effectiveFormation = options.formationRowOverride !== undefined ? options.formationRowOverride : formationRow;
   const mainHeroSelection = player
     ? { formId: player.mainHeroFormId, activeSkillId: player.mainHeroActiveSkillId }
     : undefined;
+  // 全队词条加成：与主城结算共用 buildTeamAttributeBonuses，战斗单位属性与面板一致
+  const teamAttributeBonuses = await loadTeamAttributeBonuses(repos, tables.dir, playerId, { spiritsParity: parity, spiritRow });
   const context = buildPlayerBattleContext(
     tables,
     buildings,
@@ -165,13 +174,14 @@ export async function loadPlayerBattleContext(
     heroRows,
     effectiveFormation,
     options.fairyId ?? null,
-    p7BonusesByHeroId,
     mainHeroSelection,
     mainHeroTalentBonuses,
     wp8ModifierSummary,
     wp9Modifiers,
     wp10BonusesByHeroId,
     godListBonuses,
+    teamAttributeBonuses,
+    mainHeroProgressionConfig.activeSkillCombat,
   );
   const spiritBeast = spiritRow ? buildPlayerSpiritBeastSnapshot(parity, spiritRow) : undefined;
   return spiritBeast ? { ...context, spiritBeast } : context;

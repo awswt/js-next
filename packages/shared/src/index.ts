@@ -39,6 +39,7 @@ export * from './formulas/p97-festivals.js';
 export * from './schemas/p97-creation.schema.js';
 export * from './schemas/p97-monetization-events.schema.js';
 export * from './schemas/p10-player-mall.schema.js';
+export * from './schemas/p7-dongtian-grave.schema.js';
 export * from './schemas/p10-ops-admin.schema.js';
 export * from './math/prng.js';
 export * from './formulas/stats.js';
@@ -57,6 +58,7 @@ export * from './formulas/formations.js';
 export * from './formulas/quests.js';
 export * from './formulas/wp8-progression.js';
 export * from './formulas/wp10-equipment-tech.js';
+export * from './formulas/spirits-parity.js';
 export * from './formulas/wp10-instance-rewards.js';
 export * from './formulas/wp11-pve.js';
 export * from './formulas/wp12-content.js';
@@ -72,3 +74,6 @@ export * from './battle/engine.js';
 
 /** 共享内核版本标识（便于联调时确认前后端包版本一致） */
 export const SHARED_KERNEL_VERSION = '0.2.0';
+export * from './schemas/r3c-progression.schema.js';
+export * from './schemas/main-hero-star-progression.schema.js';
+export * from './formulas/main-hero-star-progression.js';

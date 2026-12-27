@@ -28,9 +28,12 @@ import { syntheticFormationRow } from '../db/phase5-repos.js';
 import { computeRoster } from './player-state.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
-import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
+import { loadTeamAttributeBonuses } from './team-attribute-bonuses.js';
+import { loadWp10HeroBonusesMap } from './wp10-equipment-tech.js';
+import { loadWp14aGodListBonuses } from '../domain/wp14a-godlist.js';
+import { loadSpiritsParity } from './spirits-config.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { createBattleUnitSnapshot, toBattleSkill } from '../domain/battle-units.js';
 import { appError, parseStoredJson } from '../lib/errors.js';
@@ -257,14 +260,19 @@ export async function buildOwnRosterSummary(
     }),
     updatedAt: 0,
   };
-  const [techSpiritRow, p7BonusesByHeroId, mainHeroTalentBonuses, wp8ModifierSummary, wp9Modifiers] = await Promise.all([
+  const [techSpiritRow, mainHeroTalentBonuses, wp8ModifierSummary, wp9Modifiers, spiritRow, spiritsParity, wp10BonusesByHeroId, godListBonuses] = await Promise.all([
     repos.techSpirit.findByPlayerId(player.id),
-    loadP7HeroBonusesMap(repos, tables.dir, player.id),
     loadMainHeroTalentBonuses(repos, player.id),
     loadWp8ModifierSummary(repos, tables, player.id),
     loadWp9ModifierSet(repos, tables, player.id),
+    repos.spiritStates.findByPlayerId(player.id),
+    loadSpiritsParity(tables.dir),
+    loadWp10HeroBonusesMap(repos, tables.dir, player.id),
+    loadWp14aGodListBonuses(repos, tables, player.id),
   ]);
   const techSpirit = parseTechSpiritRow(techSpiritRow);
+  // 全队词条加成（灵兽专精已接入；主城拼图/军团科技/称号从同一入口追加）
+  const teamAttributeBonuses = await loadTeamAttributeBonuses(repos, tables.dir, player.id, { spiritsParity, spiritRow });
   return computeRoster(
     tables,
     buildingRows,
@@ -272,10 +280,12 @@ export async function buildOwnRosterSummary(
     heroRows,
     formationRow as unknown as PlayerFormationRow,
     player.fairyId ?? null,
-    p7BonusesByHeroId,
     mainHeroTalentBonuses,
     wp8ModifierSummary,
     wp9Modifiers,
+    wp10BonusesByHeroId,
+    godListBonuses,
+    teamAttributeBonuses,
   );
 }
 

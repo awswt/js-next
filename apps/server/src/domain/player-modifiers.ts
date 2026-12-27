@@ -11,18 +11,17 @@ import {
   BUILDING_TYPES,
   DEPLOY_SLOTS_HARD_CAP,
   computeHeroStats,
-  mergeP7PercentageModifiers,
   mergeWp10Percentage,
   type BuildingLevel,
   type BuildingType,
   type ComputedStats,
   type MainHeroTalentBonus,
-  type P7ComputedBonusSummary,
   type PercentageModifiers,
   type StatBonus,
   type TechBonusKind,
   type Wp8ModifierSummary,
   type Wp10ComputedBonusSummary,
+  type Wp10PropertyAttributeBonuses,
   type Wp14aGodBonusSummary,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
@@ -213,7 +212,6 @@ export interface PlayerModifierSet {
   /** 全队额外固定加成（灵兽助战光环 / 图鉴收集等团队型效果） */
   teamBonuses: StatBonus[];
   /** Phase 7 单武将神器/宝石/套装/符文聚合加成 */
-  p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>;
   /** Phase 9 WP7 (P1-b) 主角四形态天赋累计加成（仅作用于主角） */
   mainHeroTalentBonuses?: MainHeroTalentBonus;
   /** Phase 9 WP8 将星录/神将录/名将升阶/神将星图/将星挑战聚合加成 */
@@ -224,6 +222,12 @@ export interface PlayerModifierSet {
   wp10BonusesByHeroId?: ReadonlyMap<string, Wp10ComputedBonusSummary>;
   /** Phase 9 WP14A 封神榜神格修正（已装备槽位升级 + 已领取神格成就） */
   godListBonuses?: Wp14aGodBonusSummary;
+  /**
+   * R3-A S0-4 全队词条属性加成（统一挂载位，与 WP10 词条同口径）。
+   * 由 services/team-attribute-bonuses.ts 汇聚：灵兽专精（WP3）已接入；
+   * 主城拼图（46）/军团科技（48）/称号（68）后续从同一入口追加。
+   */
+  teamAttributeBonuses?: Wp10PropertyAttributeBonuses;
 }
 
 export function buildPlayerModifierSet(
@@ -289,41 +293,12 @@ function itemBonuses(
 }
 
 export function collectHeroEquipmentBonuses(
-  heroRow: PlayerHeroRow,
-  tables: LoadedTables,
-  equipEnhancePct = 0,
+  _heroRow: PlayerHeroRow,
+  _tables: LoadedTables,
+  _equipEnhancePct = 0,
 ): StatBonus[] {
-  const bonuses: StatBonus[] = [];
-  const equipment = parseEquipmentJson(heroRow.equipmentJson);
-  for (const raw of Object.values(equipment)) {
-    if (typeof raw === 'string') {
-      bonuses.push(...itemBonuses(tables, raw, 0, equipEnhancePct));
-      continue;
-    }
-    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-      const record = raw as Record<string, unknown>;
-      if (typeof record.itemId === 'string') {
-        const enhance = typeof record.enhanceLevel === 'number' ? record.enhanceLevel : 0;
-        bonuses.push(...itemBonuses(tables, record.itemId, enhance, equipEnhancePct));
-        if (Array.isArray(record.extraStats)) {
-          for (const affix of record.extraStats) {
-            if (affix && typeof affix === 'object' && typeof (affix as StatBonus).stat === 'string' && typeof (affix as StatBonus).value === 'number') {
-              bonuses.push({ stat: (affix as StatBonus).stat, value: (affix as StatBonus).value });
-            }
-          }
-        }
-      }
-    }
-  }
-  if (heroRow.amuletId) {
-    const amulet = tables.gameConfig.amulets.list.find((row) => row.id === heroRow.amuletId);
-    if (amulet) {
-      for (const bonus of amulet.bonuses) bonuses.push({ stat: bonus.stat, value: bonus.value });
-    } else {
-      bonuses.push(...itemBonuses(tables, heroRow.amuletId, 0, 0));
-    }
-  }
-  return bonuses;
+  // 旧 P5 装备/护符已下线；属性只由 WP10 统一管道贡献，历史 JSON 字段不再参与计算。
+  return [];
 }
 
 export function collectStarSpiritBonuses(
@@ -351,28 +326,27 @@ export function computeHeroStatsForRow(
   mods: Pick<PlayerModifierSet, 'percentage' | 'techSpirit'> & {
     buildingEffects?: Pick<BuildingEffectSummary, 'equipEnhancePct'>;
     teamBonuses?: StatBonus[];
-    p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>;
     mainHeroTalentBonuses?: MainHeroTalentBonus;
     wp8?: Wp8ModifierSummary;
     wp9?: Wp9ModifierSet;
     wp10BonusesByHeroId?: ReadonlyMap<string, Wp10ComputedBonusSummary>;
+    teamAttributeBonuses?: Wp10PropertyAttributeBonuses;
   },
 ): ComputedStats {
   const hero = tables.heroesById.get(heroRow.templateId);
   if (!hero) throw new Error(`玩家武将 ${heroRow.id} 引用了不存在的配置模板 ${heroRow.templateId}`);
   const equipEnhancePct = mods.buildingEffects?.equipEnhancePct ?? 0;
-  const p7Bonus = mods.p7BonusesByHeroId?.get(heroRow.id);
   const wp9HeroBonus = mods.wp9?.heroBonuses.get(heroRow.id);
   const wp10Bonus = mods.wp10BonusesByHeroId?.get(heroRow.id);
   const equipmentBonuses: StatBonus[] = [
     ...collectHeroEquipmentBonuses(heroRow, tables, equipEnhancePct),
     ...collectStarSpiritBonuses(heroRow, tables, mods.techSpirit.starSpiritNodes),
     ...(mods.teamBonuses ?? []),
-    ...(p7Bonus?.flatBonuses ?? []),
     ...(mods.wp8?.flatBonuses ?? []),
     ...(mods.wp9?.globalFlat ?? []),
     ...(wp9HeroBonus?.flat ?? []),
     ...(wp10Bonus?.flatBonuses ?? []),
+    ...(mods.teamAttributeBonuses?.flatBonuses ?? []),
   ];
   let percentage: PercentageModifiers = { ...mods.percentage };
   const addPercentage = (source: PercentageModifiers | undefined): void => {
@@ -385,19 +359,6 @@ export function computeHeroStatsForRow(
       target[key] = (target[key] ?? 0) + value;
     }
   };
-  if (heroRow.amuletId) {
-    const amulet = tables.gameConfig.amulets.list.find((row) => row.id === heroRow.amuletId);
-    if (amulet) {
-      if (amulet.special.dmgBonus > 0) percentage.dmgBonus = (percentage.dmgBonus ?? 0) + amulet.special.dmgBonus;
-      if (amulet.special.dmgReduction > 0) {
-        percentage.dmgReduction = Math.min(1, (percentage.dmgReduction ?? 0) + amulet.special.dmgReduction);
-      }
-      if (amulet.special.initRage > 0) percentage.initRage = (percentage.initRage ?? 0) + amulet.special.initRage;
-    }
-  }
-  if (p7Bonus) {
-    percentage = mergeP7PercentageModifiers(percentage, p7Bonus.percentageBonuses);
-  }
   if (mods.wp8) {
     const wp = mods.wp8.percentage;
     percentage = {
@@ -418,6 +379,9 @@ export function computeHeroStatsForRow(
   if (wp10Bonus) {
     percentage = mergeWp10Percentage(percentage, wp10Bonus.percentageBonuses);
   }
+  if (mods.teamAttributeBonuses) {
+    percentage = mergeWp10Percentage(percentage, mods.teamAttributeBonuses.percentageBonuses);
+  }
   if (heroRow.isMainHero && mods.mainHeroTalentBonuses) {
     const tb = mods.mainHeroTalentBonuses;
     if (tb.hpPct > 0) percentage.hpPct = (percentage.hpPct ?? 0) + tb.hpPct;
@@ -425,6 +389,10 @@ export function computeHeroStatsForRow(
     if (tb.defPct > 0) percentage.defPct = (percentage.defPct ?? 0) + tb.defPct;
     if (tb.critRateBonus > 0) percentage.critRateBonus = (percentage.critRateBonus ?? 0) + tb.critRateBonus;
     if (tb.spdFlat > 0) equipmentBonuses.push({ stat: 'SPEED', value: tb.spdFlat });
+    // R3-C 星灵科技（star_techs spec_*）平战属性
+    if ((tb.hpFlat ?? 0) > 0) equipmentBonuses.push({ stat: 'HP', value: tb.hpFlat! });
+    if ((tb.atkFlat ?? 0) > 0) equipmentBonuses.push({ stat: 'ATK', value: tb.atkFlat! });
+    if ((tb.defFlat ?? 0) > 0) equipmentBonuses.push({ stat: 'DEF', value: tb.defFlat! });
   }
   addPercentage(mods.wp9?.globalPercentage);
   addPercentage(wp9HeroBonus?.percentage);

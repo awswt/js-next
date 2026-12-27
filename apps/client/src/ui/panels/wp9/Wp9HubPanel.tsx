@@ -329,6 +329,14 @@ function TrainingTab() {
   const [templateId, setTemplateId] = useState(1);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lastResult, setLastResult] = useState<{
+    heroExpGained: number;
+    eventName: string | null;
+    eventBonusPct: number;
+    heroLevelsGained: number;
+    heroLevelBefore: number;
+    heroLevelAfter: number;
+  } | null>(null);
   const pushToast = useUiStore((store) => store.pushToast);
 
   useEffect(() => {
@@ -362,10 +370,29 @@ function TrainingTab() {
     try {
       const result = await wp9Api.trainingAction(heroId, action);
       setState(result.state);
+      setLastResult({
+        heroExpGained: result.heroExpGained,
+        eventName: result.eventName,
+        eventBonusPct: result.eventBonusPct,
+        heroLevelsGained: result.heroLevelsGained,
+        heroLevelBefore: result.heroLevelBefore,
+        heroLevelAfter: result.heroLevelAfter,
+      });
       pushToast({
         tone: 'success',
         title,
-        message: result.heroExpGained > 0 ? `武将经验 +${formatNumber(result.heroExpGained)}` : undefined,
+        message:
+          result.heroExpGained > 0
+            ? `武将经验 +${formatNumber(result.heroExpGained)}${
+                result.eventName
+                  ? ` · ${result.eventName} +${result.eventBonusPct}%`
+                  : ''
+              }${
+                result.heroLevelsGained > 0
+                  ? ` · 升级 Lv.${result.heroLevelBefore}→Lv.${result.heroLevelAfter}`
+                  : ''
+              }`
+            : undefined,
       });
       await usePlayerStore.getState().fetchState({ silent: true });
     } catch {
@@ -408,6 +435,65 @@ function TrainingTab() {
         <p className="rounded-xl border border-white/10 bg-ink-950/35 p-2.5 text-[11px] leading-5 text-mist-300">
           {selected.description || selected.name} · 每级 {formatStatLabel(selected.bonusType)} +{selected.bonusValue} · 上限 {selected.maxLevel} 级
         </p>
+      ) : null}
+      <div
+        className="rounded-xl border border-jade-400/25 bg-jade-500/10 p-2.5 text-[11px] leading-5 text-mist-200"
+        data-testid="wp9-training-summary"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[12px] font-semibold text-jade-200">
+            练功武将 Lv.{state.heroLevel}/{state.heroLevelCap}
+          </span>
+          <span className="text-[11px] tabular-nums text-mist-300">
+            经验 {formatNumber(state.heroExp)}
+            {state.heroNextLevelExp !== null
+              ? `/${formatNumber(state.heroNextLevelExp)}`
+              : ' · 已达上限'}
+          </span>
+        </div>
+        {state.activeBonuses.length > 0 ? (
+          <ul className="mt-1 space-y-0.5">
+            {state.activeBonuses.map((bonus) => (
+              <li key={`${bonus.slot}:${bonus.eventId}`} className="text-jade-200/90">
+                槽 {bonus.slot} · {bonus.eventName}（模板 #{bonus.templateId} Lv.{bonus.level}）经验加成 +{bonus.bonus}%
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1 text-mist-400">当前槽位等级未触发修炼事件，经验加成为 0%。</p>
+        )}
+      </div>
+      {lastResult ? (
+        <div
+          className="rounded-xl border border-gold-300/30 bg-gold-300/10 p-2.5 text-[11px] leading-5 text-gold-100"
+          data-testid="wp9-training-last-result"
+        >
+          <div className="text-[12px] font-semibold">
+            最近一次修炼：经验 +{formatNumber(lastResult.heroExpGained)}
+          </div>
+          <p className="mt-0.5 text-mist-200">
+            {lastResult.eventName
+              ? `触发事件「${lastResult.eventName}」加成 +${lastResult.eventBonusPct}%`
+              : '本次未触发事件加成'}
+            {lastResult.heroLevelsGained > 0
+              ? ` · 升级 ${lastResult.heroLevelsGained} 次：Lv.${lastResult.heroLevelBefore} → Lv.${lastResult.heroLevelAfter}`
+              : ' · 未升级'}
+          </p>
+        </div>
+      ) : null}
+      {state.events.length > 0 ? (
+        <details className="rounded-xl border border-white/10 bg-ink-950/35 p-2.5 text-[11px] leading-5 text-mist-300">
+          <summary className="cursor-pointer text-[12px] font-semibold text-mist-100">
+            修炼事件档位（{state.events.length} 档）
+          </summary>
+          <ul className="mt-1 space-y-0.5" data-testid="wp9-training-events">
+            {state.events.map((event) => (
+              <li key={event.id}>
+                Lv.{event.level} · {event.name}（{event.type}）加成 +{event.bonus}%
+              </li>
+            ))}
+          </ul>
+        </details>
       ) : null}
       <div className="grid gap-2 sm:grid-cols-2">
         {state.slots.map((slot) => (

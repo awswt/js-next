@@ -25,10 +25,10 @@ import {
   type HeroState,
   type InventoryItemState,
   type MainHeroTalentBonus,
-  type P7ComputedBonusSummary,
   type PlayerStateResponse,
   type Wp8ModifierSummary,
   type Wp10ComputedBonusSummary,
+  type Wp10PropertyAttributeBonuses,
   type Wp14aGodBonusSummary,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
@@ -60,11 +60,12 @@ import {
 } from '../domain/player-modifiers.js';
 import { appError, parseStoredJson } from '../lib/errors.js';
 import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
-import { loadP7HeroBonusesMap } from './p7-artifact-gem.js';
 import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
 import type { Wp9ModifierSet } from '../domain/wp9-modifiers.js';
 import { loadWp10HeroBonusesMap } from './wp10-equipment-tech.js';
+import { loadTeamAttributeBonuses } from './team-attribute-bonuses.js';
+import { loadSpiritsParity } from './spirits-config.js';
 import { ensureOnboardingSchema } from '../db/p96-onboarding.schema.js';
 import { syncOnboardingStateInTx } from './onboarding.js';
 import { z } from 'zod';
@@ -161,17 +162,14 @@ export function computeRoster(
   heroRows: readonly PlayerHeroRow[],
   formationRow: PlayerFormationRow | null,
   fairyId: string | null = null,
-  p7BonusesByHeroId?: ReadonlyMap<string, P7ComputedBonusSummary>,
   mainHeroTalentBonuses?: MainHeroTalentBonus,
   wp8ModifierSummary?: Wp8ModifierSummary,
   wp9Modifiers?: Wp9ModifierSet,
   wp10BonusesByHeroId?: ReadonlyMap<string, Wp10ComputedBonusSummary>,
   godListBonuses?: Wp14aGodBonusSummary,
+  teamAttributeBonuses?: Wp10PropertyAttributeBonuses,
 ): ComputedPlayerRoster {
   const mods = buildPlayerModifierSet(tables, buildingRows, techSpirit, godListBonuses);
-  if (p7BonusesByHeroId && p7BonusesByHeroId.size > 0) {
-    mods.p7BonusesByHeroId = p7BonusesByHeroId;
-  }
   if (mainHeroTalentBonuses) {
     mods.mainHeroTalentBonuses = mainHeroTalentBonuses;
   }
@@ -183,6 +181,9 @@ export function computeRoster(
   }
   if (wp10BonusesByHeroId && wp10BonusesByHeroId.size > 0) {
     mods.wp10BonusesByHeroId = wp10BonusesByHeroId;
+  }
+  if (teamAttributeBonuses) {
+    mods.teamAttributeBonuses = teamAttributeBonuses;
   }
   // 灵兽助战光环：已契约出战的灵兽为全队每名武将提供固定属性加成
   if (fairyId) {
@@ -214,6 +215,7 @@ export function computeRoster(
     }
     const stats = computeHeroStatsForRow(heroRow, tables, mods);
     statsByHeroId.set(heroRow.id, stats);
+    // 兼容旧存档的只读展示字段；旧 P5 装备/护符已退出任何属性与战力计算。
     let equipment: Record<string, unknown> = {};
     try {
       const parsed = JSON.parse(heroRow.equipmentJson) as unknown;
@@ -477,17 +479,20 @@ export async function settlePlayerState(
     events = await repos.events.listByPlayer(playerId);
   }
 
-  // 4) 武将属性与战力（P7 神器 + WP7 主角天赋 + WP8 将星录 + WP9 羁绊/官职/聚魂 + WP10 装备套装/科技树 + WP14A 神格）
-  const [heroRows, formationRow, p7BonusesByHeroId, mainHeroTalentBonuses, wp8ModifierSummary, wp9Modifiers, wp10BonusesByHeroId, godListBonuses] = await Promise.all([
+  // 4) 武将属性与战力（WP7 主角天赋 + WP8 将星录 + WP9 羁绊/官职/聚魂 + WP10 装备/护符/法宝/宝石/符石/科技树 + WP14A 神格；旧 P7 神器/宝石/符文已随 Wave R3 下线）
+  const [heroRows, formationRow, mainHeroTalentBonuses, wp8ModifierSummary, wp9Modifiers, wp10BonusesByHeroId, godListBonuses, spiritRow, spiritsParity] = await Promise.all([
     repos.heroes.listByPlayer(playerId),
     repos.formations.findByPlayerId(playerId),
-    loadP7HeroBonusesMap(repos, tables.dir, playerId),
     loadMainHeroTalentBonuses(repos, playerId),
     loadWp8ModifierSummary(repos, tables, playerId),
     loadWp9ModifierSet(repos, tables, playerId),
     loadWp10HeroBonusesMap(repos, tables.dir, playerId),
     loadWp14aGodListBonuses(repos, tables, playerId),
+    repos.spiritStates.findByPlayerId(playerId),
+    loadSpiritsParity(tables.dir),
   ]);
+  // 全队词条加成（灵兽专精已接入；主城拼图/军团科技/称号从同一入口追加）：与 WP10 词条同口径进入面板与战力
+  const teamAttributeBonuses = await loadTeamAttributeBonuses(repos, tables.dir, playerId, { spiritsParity, spiritRow });
   const roster = computeRoster(
     tables,
     buildings,
@@ -495,12 +500,12 @@ export async function settlePlayerState(
     heroRows,
     formationRow,
     player.fairyId ?? null,
-    p7BonusesByHeroId,
     mainHeroTalentBonuses,
     wp8ModifierSummary,
     wp9Modifiers,
     wp10BonusesByHeroId,
     godListBonuses,
+    teamAttributeBonuses,
   );
   if (roster.combatPower !== player.combatPower) patch.combatPower = roster.combatPower;
 

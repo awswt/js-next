@@ -516,6 +516,7 @@ function mapRewardForOffer(
   treasureType: number | undefined,
   amount: number,
   labels: TreasureLabelMap,
+  param0?: number,
 ): MappedReward {
   const safeAmount = Math.max(1, Math.floor(amount));
   if (treasureType === undefined) {
@@ -525,7 +526,7 @@ function mapRewardForOffer(
       reason: '原版商品缺少宝藏类型，无法映射到重制版奖励',
     };
   }
-  const resolved = resolveTreasureReward(treasureType, safeAmount);
+  const resolved = resolveTreasureReward(treasureType, safeAmount, param0);
   if (resolved.ok) {
     return { grants: [{ ...resolved.grant }], ok: true };
   }
@@ -679,7 +680,7 @@ function buildShopDrafts(seed: Wp7TablesData, shopType: Exclude<Wp7ShopType, 'my
         })
         .sort((a, b) => (a.sortId ?? a.id) - (b.sortId ?? b.id) || a.id - b.id)
         .map((row) => {
-          const reward = mapRewardForOffer(row.treasureType, row.param1, labels);
+          const reward = mapRewardForOffer(row.treasureType, row.param1, labels, row.param0);
           const cost = mapCostForOffer(row.costType, row.cost, labels);
           const cleanName = row.name ? stripColorTags(row.name) : '';
           const cleanTooltip = row.tooltip ? stripColorTags(row.tooltip) : '';
@@ -702,7 +703,7 @@ function buildShopDrafts(seed: Wp7TablesData, shopType: Exclude<Wp7ShopType, 'my
     }
     case 'simple': {
       return seed.simpleShopItems.map((row) => {
-        const reward = mapRewardForOffer(row.treasureType, row.param1, labels);
+        const reward = mapRewardForOffer(row.treasureType, row.param1, labels, row.param0);
         const cost = mapCostForOffer(row.costType, row.costParam1, labels);
         return {
           offerId: `simple:${row.id}`,
@@ -721,7 +722,7 @@ function buildShopDrafts(seed: Wp7TablesData, shopType: Exclude<Wp7ShopType, 'my
     }
     case 'special': {
       return seed.specialItemShops.map((row) => {
-        const reward = mapRewardForOffer(row.treasureType, row.param1, labels);
+        const reward = mapRewardForOffer(row.treasureType, row.param1, labels, row.param0);
         const cost = mapCostForOffer(61, row.price, labels);
         return {
           offerId: `special:${row.id}`,
@@ -740,7 +741,7 @@ function buildShopDrafts(seed: Wp7TablesData, shopType: Exclude<Wp7ShopType, 'my
     }
     case 'vip_daily': {
       return seed.vipDailyShops.map((row) => {
-        const reward = mapRewardForOffer(row.treasureType, row.param1, labels);
+        const reward = mapRewardForOffer(row.treasureType, row.param1, labels, row.param0);
         const cost = mapCostForOffer(7, row.price, labels);
         return {
           offerId: `vip_daily:${row.id}`,
@@ -760,7 +761,7 @@ function buildShopDrafts(seed: Wp7TablesData, shopType: Exclude<Wp7ShopType, 'my
     }
     case 'exchange': {
       return seed.exchangeShops.map((shop) => {
-        const reward = mapRewardForOffer(shop.right.treasureType, shop.right.param1, labels);
+        const reward = mapRewardForOffer(shop.right.treasureType, shop.right.param1, labels, shop.right.param0);
         const costOptions = shop.lefts.map((left) => mapCostForOffer(left.treasureType, left.param1, labels));
         const costsOk = costOptions.every((option) => option.ok);
         const firstReason = costOptions.find((option) => !option.ok)?.reason;
@@ -967,7 +968,7 @@ function buildMysteryOfferDraft(
   if (specialDayOffset !== undefined) {
     const template = findMysterySpecialTemplate(seed, entry.templateId);
     if (!template) return null;
-    const reward = mapRewardForOffer(template.treasureType, template.param1, labels);
+    const reward = mapRewardForOffer(template.treasureType, template.param1, labels, template.param0);
     const cost = mapCostForOffer(template.costType, template.cost, labels);
     return {
       offerId: `mystery:${entry.stockId}`,
@@ -988,7 +989,7 @@ function buildMysteryOfferDraft(
   }
   const template = findMysteryTemplate(seed, entry.templateId);
   if (!template) return null;
-  const reward = mapRewardForOffer(template.treasureType, template.param1, labels);
+  const reward = mapRewardForOffer(template.treasureType, template.param1, labels, template.param0);
   const cost = mapCostForOffer(template.costType, template.cost, labels);
   return {
     offerId: `mystery:${entry.stockId}`,
@@ -2255,12 +2256,12 @@ export async function getVipPrivileges(
       .map(toRow);
     const current = levels.find((row) => row.vipLevel === progress.level) ?? levels[0]!;
     const groupRewards = (
-      rows: ReadonlyArray<{ vipLevel?: number; treasureType: number; param1: number }>,
+      rows: ReadonlyArray<{ vipLevel?: number; treasureType: number; param1: number; param0?: number }>,
       fallbackVipLevel = 0,
     ) => {
       const byLevel = new Map<number, Wp7RewardGrantView[]>();
       for (const row of rows) {
-        const mapped = mapRewardForOffer(row.treasureType, row.param1, labels);
+        const mapped = mapRewardForOffer(row.treasureType, row.param1, labels, row.param0);
         if (!mapped.ok) continue;
         const levelKey = row.vipLevel ?? fallbackVipLevel;
         const list = byLevel.get(levelKey) ?? [];

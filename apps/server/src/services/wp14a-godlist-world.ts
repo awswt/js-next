@@ -15,6 +15,7 @@ import {
   calcConvoyRaidLoot,
   calcGodListTotalSlotLevels,
   calcGodSlotUpgradeCost,
+  calcGodSlotUpgradeMaterials,
   calcResourceProduction,
   calcWorldCityPlunderReward,
   calcWorldCityPatrolReward,
@@ -62,6 +63,8 @@ import {
   type Wp14aGodAchievementClaimResponse,
   type Wp14aGodAchievementView,
   type Wp14aGodListStateResponse,
+  type Wp14aGodMaterialHolding,
+  type Wp14aGodMaterialNeed,
   type Wp14aGodSlotMutationResponse,
   type Wp14aGodSlotView,
   type Wp14aGodListWorldConfig,
@@ -85,7 +88,11 @@ import type {
   Wp14aWorldResourceStateRow,
 } from '../db/schema.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
-import { loadGodListPersistedState } from '../domain/wp14a-godlist.js';
+import {
+  godElementCurrencyKey,
+  loadGodElementWallet,
+  loadGodListPersistedState,
+} from '../domain/wp14a-godlist.js';
 import { appError } from '../lib/errors.js';
 import { buildConfiguredEnemyUnits, loadOpponentUnits } from './arena.js';
 import { loadPlayerBattleContext } from './battle-context.js';
@@ -262,9 +269,10 @@ async function buildGodListResponse(
   config: Wp14aGodListWorldConfig,
   playerId: string,
 ): Promise<Wp14aGodListStateResponse> {
-  const [state, heroRows] = await Promise.all([
+  const [state, heroRows, wallet] = await Promise.all([
     loadGodListPersistedState(repos, playerId),
     repos.heroes.listByPlayer(playerId),
+    loadGodElementWallet(repos, playerId),
   ]);
   const summary = summarizeGodListBonuses(config.godList, state);
   const heroById = new Map(heroRows.map((row) => [row.id, row]));
@@ -298,6 +306,17 @@ async function buildGodListResponse(
     slots,
     achievements,
     elements: config.godList.element_templates.map(buildGodElementView),
+    materials: config.godList.element_templates
+      .slice()
+      .sort((a, b) => a.id - b.id)
+      .map((el): Wp14aGodMaterialHolding => ({
+        elementId: el.id,
+        elementType: el.element_type,
+        elementRank: el.element_rank,
+        quality: el.quality,
+        label: buildGodElementView(el).label,
+        amount: wallet[el.id] ?? 0,
+      })),
     framePositions: config.godList.frame_positions.map((row) => ({
       id: row.id,
       group: row.group,
@@ -331,6 +350,7 @@ export async function equipGodSlot(
   heroId: string,
   now: number,
 ): Promise<Wp14aGodSlotMutationResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   const slot = config.godList.slot_templates.find((row) => row.id === slotId);
   if (!slot) throw appError('NOT_FOUND', `未找到神格槽: ${slotId}`, { slotId });
@@ -369,7 +389,7 @@ export async function equipGodSlot(
     templateId: heroRow.templateId,
     name: heroDef?.name ?? heroRow.templateId,
   });
-  return { slot: view, summary, cost: null, playerState };
+  return { slot: view, summary, cost: null, materials: [], playerState };
 }
 
 export async function unequipGodSlot(
@@ -379,6 +399,7 @@ export async function unequipGodSlot(
   slotId: number,
   now: number,
 ): Promise<Wp14aGodSlotMutationResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   const slot = config.godList.slot_templates.find((row) => row.id === slotId);
   if (!slot) throw appError('NOT_FOUND', `未找到神格槽: ${slotId}`, { slotId });
@@ -404,6 +425,7 @@ export async function unequipGodSlot(
     slot: buildGodSlotView(config, slot, state.slotLevels[String(slotId)] ?? 0, null),
     summary,
     cost: null,
+    materials: [],
     playerState,
   };
 }
@@ -415,6 +437,7 @@ export async function upgradeGodSlot(
   slotId: number,
   now: number,
 ): Promise<Wp14aGodSlotMutationResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   const slot = config.godList.slot_templates.find((row) => row.id === slotId);
   if (!slot) throw appError('NOT_FOUND', `未找到神格槽: ${slotId}`, { slotId });
@@ -434,7 +457,66 @@ export async function upgradeGodSlot(
   }
   const cost = calcGodSlotUpgradeCost(config.godList, slotId, currentLevel);
   if (!cost) throw appError('CONFLICT', '未找到下一级升级配置', { slotId, level: currentLevel });
-  await spendCurrencies(repos, playerId, { copper: cost.copper, spirit: cost.spirit }, now);
+  // R3-C Ch.27：原版 CSGodListSlotUpgrade_0x742(idslot) → SCGodListSlotUpgrade_0x742.costs，
+  // 消耗来自 god_list_slot_upgrade_resources（need_treasure=182 → treasure_types id 91 god_list_element，
+  // param0=元素 id、param1=数量）；原版升级只扣这组材料，不扣铜钱/灵气（GodListTrainUI.cs:363-416）。
+  // 同元素多行已合并；材料钱包存于 wp7 通用货币表 god_element:<elementId>（对应原版 m_godListElements）。
+  const neededMaterials: Wp14aGodMaterialNeed[] = calcGodSlotUpgradeMaterials(config, slotId, currentLevel);
+  if (cost.materialRows > 0 && neededMaterials.length === 0) {
+    throw appError('CONFLICT', '神格槽升级材料配置无法解析', { slotId, level: currentLevel });
+  }
+  if (neededMaterials.length > 0) {
+    const wallet = await loadGodElementWallet(repos, playerId);
+    const missing = neededMaterials.filter((need) => (wallet[need.elementId] ?? 0) < need.amount);
+    if (missing.length > 0) {
+      const first = missing[0]!;
+      throw appError(
+        'INSUFFICIENT_RESOURCES',
+        `神格材料不足：「${first.label}」需要 ${first.amount}，当前 ${wallet[first.elementId] ?? 0}`,
+        {
+          resource: godElementCurrencyKey(first.elementId),
+          elementId: first.elementId,
+          required: first.amount,
+          available: wallet[first.elementId] ?? 0,
+          slotId,
+          targetLevel: currentLevel + 1,
+          missing: missing.map((need) => ({
+            elementId: need.elementId,
+            required: need.amount,
+            available: wallet[need.elementId] ?? 0,
+          })),
+        },
+      );
+    }
+    // 逐项原子条件扣减：并发请求下任一材料被抢空时，退还已扣部分并整体拒绝，避免负余额。
+    const spent: Wp14aGodMaterialNeed[] = [];
+    for (const need of neededMaterials) {
+      const ok = await repos.wp7.currencies.trySpend(
+        playerId,
+        godElementCurrencyKey(need.elementId),
+        need.amount,
+        now,
+      );
+      if (!ok) {
+        for (const refund of spent) {
+          await repos.wp7.currencies.add(
+            playerId,
+            godElementCurrencyKey(refund.elementId),
+            refund.amount,
+            now,
+          );
+        }
+        throw appError('INSUFFICIENT_RESOURCES', `神格材料不足：「${need.label}」需要 ${need.amount}`, {
+          resource: godElementCurrencyKey(need.elementId),
+          elementId: need.elementId,
+          required: need.amount,
+          slotId,
+          targetLevel: currentLevel + 1,
+        });
+      }
+      spent.push(need);
+    }
+  }
   const nextLevels = { ...state.slotLevels, [String(slotId)]: currentLevel + 1 };
   await repos.wp14a.godList.upsert({
     playerId,
@@ -463,6 +545,7 @@ export async function upgradeGodSlot(
     slot: buildGodSlotView(config, slot, currentLevel + 1, equippedHero),
     summary,
     cost,
+    materials: neededMaterials,
     playerState,
   };
 }
@@ -474,6 +557,7 @@ export async function claimGodAchievement(
   achievementId: number,
   now: number,
 ): Promise<Wp14aGodAchievementClaimResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   const achievement = config.godList.chengjius.find((row) => row.id === achievementId);
   if (!achievement) {
@@ -1585,6 +1669,7 @@ export async function escortConvoy(
   playerId: string,
   now: number,
 ): Promise<Wp14aConvoyEscortResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   const params = getConvoyParams(config.convoy);
   let row = await normalizeConvoyRow(repos, playerId, now);
@@ -1729,6 +1814,7 @@ export async function claimConvoy(
   playerId: string,
   now: number,
 ): Promise<Wp14aConvoyClaimResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   let row = await normalizeConvoyRow(repos, playerId, now);
   row = advanceConvoyRow(row, config.convoy, now);
@@ -1754,6 +1840,7 @@ export async function clearConvoyCd(
   playerId: string,
   now: number,
 ): Promise<Wp14aConvoyClearCdResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   const params = getConvoyParams(config.convoy);
   let row = await normalizeConvoyRow(repos, playerId, now);
@@ -1853,6 +1940,7 @@ export async function claimConvoyRank(
   playerId: string,
   now: number,
 ): Promise<Wp14aConvoyRankClaimResponse> {
+  await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
   await normalizeConvoyRow(repos, playerId, now);
   const dateKey = utcDateString(now);

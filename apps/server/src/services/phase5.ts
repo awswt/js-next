@@ -7,24 +7,13 @@ import {
   QUALITIES,
   WP7_BUYBACK_WINDOW_MS,
   calcBuybackPrice,
-  findAmuletRow,
-  findFairyRow,
   findRecruitPool,
   createSeededRng,
   computeHeroCombatPower,
   computeHeroStats,
   type Affix,
-  type AmuletEquipResponse,
-  type AmuletsResponse,
-  type AutoEquipResponse,
   type CodexEntry,
   type CodexResponse,
-  type EnhanceResponse,
-  type EquipmentInstanceState,
-  type EquipmentSlotName,
-  type EquipResponse,
-  type FairiesResponse,
-  type FairyDeployResponse,
   type FragmentState,
   type HeroAscendResponse,
   type HeroLevelUpResponse,
@@ -33,19 +22,16 @@ import {
   type PlayerStateResponse,
   type Quality,
   type RecruitResponse,
-  type ReforgeResponse,
   type Reward,
   type SellResponse,
   type StarSpiritActivateResponse,
   type TechResearchResponse,
-  type UnequipRequest,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
 import { syncMainHeroProgression } from './main-hero.js';
 import type {
   ArenaClaimRow,
-  PlayerAmuletRow,
   PlayerBuildingRow,
   PlayerEquipmentRow,
   PlayerFormationRow,
@@ -144,93 +130,6 @@ function assertAffordable(player: PlayerRow, cost: { COPPER?: number; GOLD?: num
 
 export function qualityRank(quality: string): number {
   return QUALITIES.indexOf(quality as Quality) + 1;
-}
-
-function parseExtraStats(raw: string): Affix[] {
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    const out: Affix[] = [];
-    for (const item of parsed) {
-      if (item && typeof item === 'object' && typeof (item as Affix).stat === 'string' && typeof (item as Affix).value === 'number') {
-        out.push({ stat: (item as Affix).stat, value: (item as Affix).value });
-      }
-    }
-    return out;
-  } catch {
-    return [];
-  }
-}
-
-const STAT_SCORE_WEIGHT: Record<string, number> = {
-  HP: 0.25,
-  ATK: 2.5,
-  DEF: 2.5,
-  SPEED: 3,
-  CRIT_RATE: 600,
-  CRIT_DAMAGE: 200,
-  DODGE_RATE: 400,
-  BLOCK_RATE: 400,
-};
-
-function affixScore(affixes: readonly Affix[]): number {
-  return affixes.reduce((sum, affix) => sum + affix.value * (STAT_SCORE_WEIGHT[affix.stat] ?? 1), 0);
-}
-
-/* ------------------------------ 装备实例视图 ------------------------------ */
-
-export function toEquipmentState(
-  tables: LoadedTables,
-  row: PlayerEquipmentRow,
-  equipEnhancePct = 0,
-): EquipmentInstanceState {
-  const item = tables.itemsById.get(row.itemId);
-  if (!item || item.category !== 'EQUIPMENT' || !item.slot) {
-    throw appError('INTERNAL_ERROR', `装备实例 ${row.id} 引用了无效的装备模板 ${row.itemId}`);
-  }
-  const extraStats = parseExtraStats(row.extraStatsJson);
-  const enhanceBonusMultiplier = 1 + Math.max(0, equipEnhancePct) / 100;
-  const factor = 1 + (item.enhanceGrowthPct / 100) * row.enhanceLevel * enhanceBonusMultiplier;
-  const baseScore = item.bonuses.reduce((sum, bonus) => sum + bonus.value * factor * (STAT_SCORE_WEIGHT[bonus.stat] ?? 1), 0);
-  return {
-    id: row.id,
-    itemId: row.itemId,
-    name: item.name,
-    slot: item.slot as EquipmentSlotName,
-    quality: item.quality as Quality,
-    basePrice: item.basePrice,
-    enhanceLevel: row.enhanceLevel,
-    extraStats,
-    equippedHeroId: row.equippedHeroId ?? null,
-    powerScore: Math.round(baseScore + affixScore(extraStats)),
-  };
-}
-
-export async function listEquipmentViews(repos: Repositories, tables: LoadedTables, playerId: string): Promise<EquipmentInstanceState[]> {
-  const [rows, buildings] = await Promise.all([
-    repos.p5.equipment.listByPlayer(playerId),
-    repos.buildings.listByPlayer(playerId),
-  ]);
-  const { equipEnhancePct } = summarizeBuildingEffects(tables, buildings);
-  return rows.map((row) => toEquipmentState(tables, row, equipEnhancePct));
-}
-
-/** 由装备实例行重建某武将的 equipmentJson（按槽位索引，保留客户端依赖的 itemId/enhanceLevel/extraStats）。 */
-function buildHeroEquipmentRecord(tables: LoadedTables, rows: readonly PlayerEquipmentRow[], heroId: string): Record<string, unknown> {
-  const record: Record<string, unknown> = {};
-  for (const row of rows) {
-    if (row.equippedHeroId !== heroId) continue;
-    const item = tables.itemsById.get(row.itemId);
-    if (!item || !item.slot) continue;
-    record[item.slot] = { itemId: row.itemId, enhanceLevel: row.enhanceLevel, extraStats: parseExtraStats(row.extraStatsJson) };
-  }
-  return record;
-}
-
-async function syncHeroEquipment(repos: Repositories, tables: LoadedTables, playerId: string, heroId: string, rows: readonly PlayerEquipmentRow[], now: number): Promise<void> {
-  const record = buildHeroEquipmentRecord(tables, rows, heroId);
-  await repos.heroes.update(heroId, { equipmentJson: JSON.stringify(record), updatedAt: now });
-  void playerId;
 }
 
 async function requireOwnedHero(repos: Repositories, playerId: string, heroId: string): Promise<PlayerHeroRow> {
@@ -483,379 +382,62 @@ export async function getCodex(repos: Repositories, tables: LoadedTables, player
   return { entries, ownedCount, totalCount: tables.heroes.length, activeTier, nextTier, fragments };
 }
 
-/* ------------------------------ 装备操作 ---------------------------------- */
+/* ------------------------------ 背包（道具栏） ---------------------------- */
 
-export async function equipItem(repos: Repositories, tables: LoadedTables, playerId: string, heroId: string, equipmentId: string, now: number): Promise<EquipResponse> {
-  await settle(repos, tables, playerId, now);
-  const hero = await requireOwnedHero(repos, playerId, heroId);
-  const target = await repos.p5.equipment.findById(playerId, equipmentId);
-  if (!target) throw appError('NOT_FOUND', '装备不存在', { equipmentId });
-  const item = tables.itemsById.get(target.itemId);
-  if (!item || item.category !== 'EQUIPMENT' || !item.slot) throw appError('INTERNAL_ERROR', '装备模板无效');
-  if (target.equippedHeroId && target.equippedHeroId !== heroId) throw appError('CONFLICT', '该装备已被其他武将穿戴，请先卸下', { equippedHeroId: target.equippedHeroId });
-  const rows = await repos.p5.equipment.listByPlayer(playerId);
-  for (const row of rows) {
-    if (row.equippedHeroId === heroId && row.id !== target.id && tables.itemsById.get(row.itemId)?.slot === item.slot) {
-      await repos.p5.equipment.update(playerId, row.id, { equippedHeroId: null, updatedAt: now });
-      row.equippedHeroId = null;
-    }
-  }
-  await repos.p5.equipment.update(playerId, target.id, { equippedHeroId: heroId, updatedAt: now });
-  target.equippedHeroId = heroId;
-  await syncHeroEquipment(repos, tables, playerId, heroId, rows, now);
-  const stateAfter = await settle(repos, tables, playerId, now);
-  const heroState = stateAfter.heroes.find((row) => row.id === hero.id);
-  if (!heroState) throw appError('INTERNAL_ERROR', '穿戴后的武将未出现在玩家快照中');
-  return { hero: heroState, instances: await listEquipmentViews(repos, tables, playerId), playerState: stateAfter };
-}
-
-export async function unequipItem(repos: Repositories, tables: LoadedTables, playerId: string, body: UnequipRequest, now: number): Promise<EquipResponse> {
-  await settle(repos, tables, playerId, now);
-  const hero = await requireOwnedHero(repos, playerId, body.heroId);
-  const rows = await repos.p5.equipment.listByPlayer(playerId);
-  let changed = false;
-  for (const row of rows) {
-    if (row.equippedHeroId === hero.id && tables.itemsById.get(row.itemId)?.slot === body.slot) {
-      await repos.p5.equipment.update(playerId, row.id, { equippedHeroId: null, updatedAt: now });
-      row.equippedHeroId = null;
-      changed = true;
-    }
-  }
-  if (!changed) throw appError('NOT_FOUND', '该武将的对应槽位没有穿戴装备');
-  await syncHeroEquipment(repos, tables, playerId, hero.id, rows, now);
-  const stateAfter = await settle(repos, tables, playerId, now);
-  const heroState = stateAfter.heroes.find((row) => row.id === hero.id);
-  if (!heroState) throw appError('INTERNAL_ERROR', '卸下后的武将未出现在玩家快照中');
-  return { hero: heroState, instances: await listEquipmentViews(repos, tables, playerId), playerState: stateAfter };
-}
-
-function enhanceLimit(tables: LoadedTables, buildingRows: readonly PlayerBuildingRow[]): number {
-  const cfg = tables.gameConfig.equipment;
-  const forge = buildingRows.find((row) => row.buildingType === 'FORGE');
-  const forgeLevel = forge?.level ?? 1;
-  return Math.min(cfg.maxEnhanceLevel, forgeLevel * cfg.maxEnhancePerForgeLevel);
-}
-
-export async function enhanceEquipment(repos: Repositories, tables: LoadedTables, playerId: string, equipmentId: string, now: number): Promise<EnhanceResponse> {
-  await settle(repos, tables, playerId, now);
-  const target = await repos.p5.equipment.findById(playerId, equipmentId);
-  if (!target) throw appError('NOT_FOUND', '装备不存在', { equipmentId });
-  const item = tables.itemsById.get(target.itemId);
-  if (!item || item.category !== 'EQUIPMENT') throw appError('INTERNAL_ERROR', '装备模板无效');
-  const cfg = tables.gameConfig.equipment;
-  const buildings = await repos.buildings.listByPlayer(playerId);
-  const limit = enhanceLimit(tables, buildings);
-  if (target.enhanceLevel >= limit) {
-    throw appError('PREREQUISITE_NOT_MET', `强化等级已达当前上限 ${limit} 级（提升铁匠铺等级可解锁更高强化）`, { limit, enhanceLevel: target.enhanceLevel });
-  }
-  const copper = Math.round(item.basePrice * (cfg.enhanceCostFactorBase + cfg.enhanceCostFactorPerLevel * target.enhanceLevel));
-  const cost: Reward[] = [{ type: 'COPPER', amount: copper }];
-  await chargeRewards(repos, playerId, cost, now, {
-    productKind: 'equipment_enhance',
-    productRefId: equipmentId,
-  });
-  const nextLevel = target.enhanceLevel + 1;
-  await repos.p5.equipment.update(playerId, target.id, { enhanceLevel: nextLevel, updatedAt: now });
-  let hero: EquipResponse['hero'] | null = null;
-  if (target.equippedHeroId) {
-    const rows = await repos.p5.equipment.listByPlayer(playerId);
-    await syncHeroEquipment(repos, tables, playerId, target.equippedHeroId, rows, now);
-  }
-  const stateAfter = await settle(repos, tables, playerId, now);
-  if (target.equippedHeroId) hero = stateAfter.heroes.find((row) => row.id === target.equippedHeroId) ?? null;
-  const refreshed = await repos.p5.equipment.findById(playerId, target.id);
-  if (!refreshed) throw appError('INTERNAL_ERROR', '强化后的装备实例丢失');
-  const { equipEnhancePct } = summarizeBuildingEffects(tables, buildings);
-  return { instance: toEquipmentState(tables, refreshed, equipEnhancePct), cost, hero, playerState: stateAfter };
-}
-
-export function rollAffixes(tables: LoadedTables, seed: number, previous: Affix[], lockIndices: readonly number[]): Affix[] {
-  const cfg = tables.gameConfig.equipment;
-  const lockSet = new Set(lockIndices);
-  const rng = createSeededRng(seed >>> 0);
-  const pool = cfg.affixPool.filter((entry) => entry.weight > 0);
-  const total = pool.reduce((sum, entry) => sum + entry.weight, 0);
-  const out: Affix[] = [];
-  for (let i = 0; i < cfg.affixCount; i += 1) {
-    if (lockSet.has(i) && previous[i]) {
-      out.push({ stat: previous[i]!.stat, value: previous[i]!.value });
-      continue;
-    }
-    let roll = rng.next() * total;
-    let picked = pool[pool.length - 1]!;
-    for (const entry of pool) {
-      roll -= entry.weight;
-      if (roll < 0) {
-        picked = entry;
-        break;
-      }
-    }
-    const raw = rng.range(picked.min, picked.max);
-    const value = Math.round(raw * 1000) / 1000;
-    out.push({ stat: picked.stat, value });
-  }
-  return out;
-}
-
-export async function reforgeEquipment(repos: Repositories, tables: LoadedTables, playerId: string, equipmentId: string, lockIndices: readonly number[] | undefined, now: number, seed: number): Promise<ReforgeResponse> {
-  await settle(repos, tables, playerId, now);
-  const target = await repos.p5.equipment.findById(playerId, equipmentId);
-  if (!target) throw appError('NOT_FOUND', '装备不存在', { equipmentId });
-  const item = tables.itemsById.get(target.itemId);
-  if (!item || item.category !== 'EQUIPMENT') throw appError('INTERNAL_ERROR', '装备模板无效');
-  const cfg = tables.gameConfig.equipment;
-  const before = parseExtraStats(target.extraStatsJson);
-  const locks = [...new Set(lockIndices ?? [])].sort((a, b) => a - b);
-  for (const index of locks) {
-    if (index < 0 || index >= cfg.affixCount || !before[index]) {
-      throw appError('VALIDATION_ERROR', `锁定词条索引无效: ${index}`, { lockIndices: locks });
-    }
-  }
-  if (locks.length >= cfg.affixCount) throw appError('VALIDATION_ERROR', '至少保留一条可重铸词条');
-  const copper = Math.round(item.basePrice * (cfg.reforgeCostFactor + cfg.reforgeCostPerLevel * target.enhanceLevel) * (1 + (cfg.lockExtraPct * locks.length) / 100));
-  const cost: Reward[] = [{ type: 'COPPER', amount: copper }];
-  await chargeRewards(repos, playerId, cost, now, {
-    productKind: 'equipment_reforge',
-    productRefId: equipmentId,
-  });
-  const after = rollAffixes(tables, seed, before, locks);
-  await repos.p5.equipment.update(playerId, target.id, { extraStatsJson: JSON.stringify(after), updatedAt: now });
-  let hero: EquipResponse['hero'] | null = null;
-  if (target.equippedHeroId) {
-    const rows = await repos.p5.equipment.listByPlayer(playerId);
-    await syncHeroEquipment(repos, tables, playerId, target.equippedHeroId, rows, now);
-  }
-  const stateAfter = await settle(repos, tables, playerId, now);
-  if (target.equippedHeroId) hero = stateAfter.heroes.find((row) => row.id === target.equippedHeroId) ?? null;
-  const refreshed = await repos.p5.equipment.findById(playerId, target.id);
-  if (!refreshed) throw appError('INTERNAL_ERROR', '洗练后的装备实例丢失');
-  const buildings = await repos.buildings.listByPlayer(playerId);
-  const { equipEnhancePct } = summarizeBuildingEffects(tables, buildings);
-  return { instance: toEquipmentState(tables, refreshed, equipEnhancePct), before, after, cost, hero, playerState: stateAfter };
-}
-
-export async function autoEquip(repos: Repositories, tables: LoadedTables, playerId: string, now: number): Promise<AutoEquipResponse> {
-  await settle(repos, tables, playerId, now);
-  const buildings = await repos.buildings.listByPlayer(playerId);
-  const heroRows = await repos.heroes.listByPlayer(playerId);
-  const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
-  const equipmentRows = await repos.p5.equipment.listByPlayer(playerId);
-  const slotsOrder: EquipmentSlotName[] = ['WEAPON', 'ARMOR', 'ACCESSORY', 'MOUNT'];
-  const modifierSet = buildPlayerModifierSet(tables, buildings, techSpirit);
-  const used = new Set<string>();
-  const assignments: AutoEquipResponse['assignments'] = [];
-  const assignedByHero = new Map<string, Map<string, string>>();
-  for (const heroRow of heroRows) {
-    const def = tables.heroesById.get(heroRow.templateId);
-    if (!def) continue;
-    const baseRow: PlayerHeroRow = { ...heroRow, equipmentJson: '{}' };
-    const baseStats = computeHeroStatsForRow(baseRow, tables, modifierSet);
-    const heroAssigned = new Map<string, string>();
-    for (const slot of slotsOrder) {
-      let bestId: string | null = null;
-      let bestScore = computeHeroCombatPower(baseStats) - 1;
-      for (const row of equipmentRows) {
-        if (used.has(row.id)) continue;
-        const item = tables.itemsById.get(row.itemId);
-        if (!item || item.slot !== slot) continue;
-        const extraStats = parseExtraStats(row.extraStatsJson);
-        const trial: PlayerHeroRow = {
-          ...heroRow,
-          equipmentJson: JSON.stringify({ [slot]: { itemId: row.itemId, enhanceLevel: row.enhanceLevel, extraStats } }),
-        };
-        try {
-          const stats = computeHeroStatsForRow(trial, tables, modifierSet);
-          const score = computeHeroCombatPower(stats);
-          if (score > bestScore) {
-            bestScore = score;
-            bestId = row.id;
-          }
-        } catch {
-          // 单件装备数值异常时跳过该候选
-        }
-      }
-      if (bestId) {
-        used.add(bestId);
-        heroAssigned.set(slot, bestId);
-        assignments.push({ heroId: heroRow.id, slot, equipmentId: bestId, replacedEquipmentId: equipmentRows.find((e) => e.equippedHeroId === heroRow.id && tables.itemsById.get(e.itemId)?.slot === slot)?.id ?? null });
-      }
-    }
-    assignedByHero.set(heroRow.id, heroAssigned);
-  }
-  // 落库：先全部卸下，再按分配结果写回，避免同一件装备被多人穿戴
-  for (const row of equipmentRows) {
-    if (row.equippedHeroId !== null) {
-      await repos.p5.equipment.update(playerId, row.id, { equippedHeroId: null, updatedAt: now });
-      row.equippedHeroId = null;
-    }
-  }
-  for (const [heroId, slotMap] of assignedByHero) {
-    let changed = false;
-    for (const equipmentId of slotMap.values()) {
-      await repos.p5.equipment.update(playerId, equipmentId, { equippedHeroId: heroId, updatedAt: now });
-      const row = equipmentRows.find((item) => item.id === equipmentId);
-      if (row) row.equippedHeroId = heroId;
-      changed = true;
-    }
-    if (changed) await syncHeroEquipment(repos, tables, playerId, heroId, equipmentRows, now);
-  }
-  // 未获得任何装备但此前穿有装备的武将也要清空
-  for (const heroRow of heroRows) {
-    if ((assignedByHero.get(heroRow.id)?.size ?? 0) > 0) continue;
-    const record = parseEquipmentJson(heroRow.equipmentJson);
-    if (Object.keys(record).length > 0) await repos.heroes.update(heroRow.id, { equipmentJson: '{}', updatedAt: now });
-  }
-  const stateAfter = await settle(repos, tables, playerId, now);
-  return { assignments, instances: await listEquipmentViews(repos, tables, playerId), playerState: stateAfter };
-}
-
-/* ------------------------------ 背包视图 / 整理 / 出售 -------------------- */
-
-export function sortInventory(items: InventoryItemState[], equipment: EquipmentInstanceState[], by: 'QUALITY' | 'CATEGORY' | 'QUANTITY'): { items: InventoryItemState[]; equipment: EquipmentInstanceState[]; orderKey: string } {
-  const rank = (quality: string) => qualityRank(quality);
+export function sortInventory(items: InventoryItemState[], by: 'QUALITY' | 'CATEGORY' | 'QUANTITY'): { items: InventoryItemState[]; orderKey: string } {
   const sortedItems = [...items].sort((a, b) => {
     if (by === 'CATEGORY') return a.itemId.localeCompare(b.itemId) || a.id - b.id;
     if (by === 'QUANTITY') return b.quantity - a.quantity || a.id - b.id;
     return b.quantity - a.quantity || a.itemId.localeCompare(b.itemId);
   });
-  const sortedEquipment = [...equipment].sort((a, b) => {
-    const qa = -rank(a.quality);
-    const qb = -rank(b.quality);
-    if (by === 'QUANTITY') return b.enhanceLevel - a.enhanceLevel || qa - qb || a.id.localeCompare(b.id);
-    return qa - qb || b.powerScore - a.powerScore || a.id.localeCompare(b.id);
-  });
-  return { items: sortedItems, equipment: sortedEquipment, orderKey: by };
+  return { items: sortedItems, orderKey: by };
+}
+
+function toInventoryItemStates(rows: readonly { id: number; itemId: string; quantity: number; enhanceLevel: number; extraStatsJson: string }[]): InventoryItemState[] {
+  return rows.map((row) => ({ id: row.id, itemId: row.itemId, quantity: row.quantity, enhanceLevel: row.enhanceLevel, extraStats: parseEquipmentJson(row.extraStatsJson) }));
 }
 
 export async function getInventoryView(repos: Repositories, tables: LoadedTables, playerId: string, by: 'QUALITY' | 'CATEGORY' | 'QUANTITY', now: number): Promise<InventoryViewResponse> {
   await settle(repos, tables, playerId, now);
-  const [items, equipment] = await Promise.all([repos.inventory.listByPlayer(playerId), listEquipmentViews(repos, tables, playerId)]);
-  const itemStates: InventoryItemState[] = items.map((row) => ({ id: row.id, itemId: row.itemId, quantity: row.quantity, enhanceLevel: row.enhanceLevel, extraStats: parseEquipmentJson(row.extraStatsJson) }));
-  return sortInventory(itemStates, equipment, by);
+  const items = await repos.inventory.listByPlayer(playerId);
+  return sortInventory(toInventoryItemStates(items), by);
 }
 
+/** 道具栏出售（仅 ITEM）：登记 WP7 坊市折价回购窗口；旧 4 槽装备实例已下线，EQUIPMENT 一律拒绝。 */
 export async function sellFromInventory(repos: Repositories, tables: LoadedTables, playerId: string, body: { kind: 'ITEM' | 'EQUIPMENT'; targetId: string; quantity?: number }, now: number): Promise<SellResponse> {
   await settle(repos, tables, playerId, now);
   const cfg = tables.gameConfig.equipment;
-  let copperGained = 0;
-  let quantitySold = 1;
-  let soldItemId = body.targetId;
-  let soldBasePrice = 0;
-  if (body.kind === 'ITEM') {
-    const row = await repos.inventory.findByPlayerItem(playerId, body.targetId, 0);
-    if (!row || row.quantity <= 0) throw appError('NOT_FOUND', '背包中没有该道具', { itemId: body.targetId });
-    const item = tables.itemsById.get(body.targetId);
-    if (!item) throw appError('INTERNAL_ERROR', '道具模板不存在');
-    if (item.category === 'EQUIPMENT') throw appError('VALIDATION_ERROR', '装备类模板请通过装备实例出售接口处理');
-    const qty = body.quantity ?? 1;
-    if (qty > row.quantity) throw appError('VALIDATION_ERROR', `出售数量超过持有数量（持有 ${row.quantity}）`, { available: row.quantity });
-    copperGained = Math.max(1, Math.floor((item.basePrice * cfg.sellRatePct) / 100)) * qty;
-    quantitySold = qty;
-    soldItemId = body.targetId;
-    soldBasePrice = item.basePrice;
-    if (row.quantity - qty <= 0) await repos.p5.growth.deleteInventoryRow(playerId, row.id);
-    else await repos.p5.growth.updateInventoryQuantity(playerId, row.id, row.quantity - qty, now);
-  } else {
-    const row = await repos.p5.equipment.findById(playerId, body.targetId);
-    if (!row) throw appError('NOT_FOUND', '装备实例不存在', { equipmentId: body.targetId });
-    if (row.equippedHeroId) throw appError('CONFLICT', '已穿戴的装备不能出售，请先卸下');
-    const item = tables.itemsById.get(row.itemId);
-    if (!item) throw appError('INTERNAL_ERROR', '装备模板不存在');
-    const factor = 1 + (item.enhanceGrowthPct / 100) * row.enhanceLevel;
-    copperGained = Math.max(1, Math.floor((item.basePrice * factor * cfg.sellRatePct) / 100));
-    quantitySold = 1;
-    soldItemId = row.itemId;
-    soldBasePrice = item.basePrice;
-    await repos.p5.equipment.remove(playerId, row.id);
-  }
+  if (body.kind !== 'ITEM') throw appError('VALIDATION_ERROR', '旧 4 槽装备实例已下线，装备请使用炼器阁（WP10）');
+  const row = await repos.inventory.findByPlayerItem(playerId, body.targetId, 0);
+  if (!row || row.quantity <= 0) throw appError('NOT_FOUND', '背包中没有该道具', { itemId: body.targetId });
+  const item = tables.itemsById.get(body.targetId);
+  if (!item) throw appError('INTERNAL_ERROR', '道具模板不存在');
+  if (item.category === 'EQUIPMENT') throw appError('VALIDATION_ERROR', '旧装备模板已下线，请使用炼器阁（WP10）');
+  const qty = body.quantity ?? 1;
+  if (qty > row.quantity) throw appError(
+'VALIDATION_ERROR'
+, `出售数量超过持有数量（持有 ${row.quantity}）`, { available: row.quantity });
+  const copperGained = Math.max(1, Math.floor((item.basePrice * cfg.sellRatePct) / 100)) * qty;
+  if (row.quantity - qty <= 0) await repos.p5.growth.deleteInventoryRow(playerId, row.id);
+  else await repos.p5.growth.updateInventoryQuantity(playerId, row.id, row.quantity - qty, now);
   await applyRewards(repos, tables, playerId, [{ type: 'COPPER', amount: copperGained }], now);
-  // WP7 回购：出售给坊市的道具/装备登记折价回购窗口（卖出返 40%，24 小时内可按原价 60% 回购）。
-  if (soldBasePrice > 0) {
+  // WP7 回购：出售给坊市的道具登记折价回购窗口（卖出返 40%，24 小时内可按原价 60% 回购）。
+  if (item.basePrice > 0) {
     await repos.wp7.buyback.insert({
       id: randomUUID(),
       playerId,
-      itemId: soldItemId,
-      quantity: quantitySold,
+      itemId: body.targetId,
+      quantity: qty,
       paidCopper: copperGained,
-      backPrice: calcBuybackPrice(soldBasePrice, quantitySold),
+      backPrice: calcBuybackPrice(item.basePrice, qty),
       soldAt: now,
       expiresAt: now + WP7_BUYBACK_WINDOW_MS,
       boughtBackAt: null,
     });
   }
   const stateAfter = await settle(repos, tables, playerId, now);
-  const [invRows, equipment] = await Promise.all([repos.inventory.listByPlayer(playerId), listEquipmentViews(repos, tables, playerId)]);
-  const items: InventoryItemState[] = invRows.map((row) => ({ id: row.id, itemId: row.itemId, quantity: row.quantity, enhanceLevel: row.enhanceLevel, extraStats: parseEquipmentJson(row.extraStatsJson) }));
-  return { kind: body.kind, targetId: body.targetId, quantitySold, copperGained, items, equipment, playerState: stateAfter };
-}
-
-/* ------------------------------ 护符 -------------------------------------- */
-
-export function toAmuletViews(rows: readonly PlayerAmuletRow[]) {
-  return rows.map((row) => ({ id: row.id, amuletId: row.amuletId, equippedHeroId: row.equippedHeroId ?? null }));
-}
-
-export async function listAmulets(repos: Repositories, playerId: string): Promise<AmuletsResponse> {
-  return { owned: toAmuletViews(await repos.p5.amulets.listByPlayer(playerId)) };
-}
-
-export async function equipAmulet(repos: Repositories, tables: LoadedTables, playerId: string, heroId: string, amuletInstanceId: string | null, now: number): Promise<AmuletEquipResponse> {
-  await settle(repos, tables, playerId, now);
-  const hero = await requireOwnedHero(repos, playerId, heroId);
-  const rows = await repos.p5.amulets.listByPlayer(playerId);
-  const target = amuletInstanceId !== null ? rows.find((row) => row.id === amuletInstanceId) : null;
-  if (amuletInstanceId !== null) {
-    if (!target) throw appError('NOT_FOUND', '护符实例不存在', { amuletInstanceId });
-    if (!findAmuletRow(tables.gameConfig, target.amuletId)) throw appError('INTERNAL_ERROR', '护符模板无效');
-  }
-  // 先卸下该武将当前护符
-  for (const row of rows) {
-    if (row.equippedHeroId === heroId) {
-      await repos.p5.amulets.update(playerId, row.id, { equippedHeroId: null });
-      row.equippedHeroId = null;
-    }
-  }
-  if (target) {
-    // 若该护符原由其他武将穿戴，同步清空原持有武将的 amuletId，防止多武将重复生效
-    if (target.equippedHeroId && target.equippedHeroId !== heroId) {
-      await repos.heroes.update(target.equippedHeroId, { amuletId: null, updatedAt: now });
-    }
-    await repos.p5.amulets.update(playerId, target.id, { equippedHeroId: heroId });
-    target.equippedHeroId = heroId;
-    await repos.heroes.update(heroId, { amuletId: target.amuletId, updatedAt: now });
-  } else {
-    await repos.heroes.update(heroId, { amuletId: null, updatedAt: now });
-  }
-  const stateAfter = await settle(repos, tables, playerId, now);
-  const heroState = stateAfter.heroes.find((row) => row.id === hero.id);
-  if (!heroState) throw appError('INTERNAL_ERROR', '护符操作后的武将未出现在玩家快照中');
-  return { hero: heroState, owned: toAmuletViews(await repos.p5.amulets.listByPlayer(playerId)), playerState: stateAfter };
-}
-
-/* ------------------------------ 灵兽 -------------------------------------- */
-
-export async function listFairies(repos: Repositories, tables: LoadedTables, playerId: string): Promise<FairiesResponse> {
-  const player = await repos.players.findById(playerId);
-  if (!player) throw appError('NOT_FOUND', '玩家不存在');
-  return { fairyId: player.fairyId ?? null, unlockedIds: tables.gameConfig.fairies.filter((row) => player.level >= row.requiredPlayerLevel).map((row) => row.id) };
-}
-
-export async function deployFairy(repos: Repositories, tables: LoadedTables, playerId: string, fairyId: string | null, now: number): Promise<FairyDeployResponse> {
-  await settle(repos, tables, playerId, now);
-  const player = await repos.players.findByIdForUpdate(playerId);
-  if (!player) throw appError('NOT_FOUND', '玩家不存在');
-  let aura: Affix[] = [];
-  if (fairyId !== null) {
-    const fairy = findFairyRow(tables.gameConfig, fairyId);
-    if (!fairy) throw appError('NOT_FOUND', `未找到灵兽: ${fairyId}`, { fairyId });
-    if (player.level < fairy.requiredPlayerLevel) {
-      throw appError('PREREQUISITE_NOT_MET', `主公等级达到 ${fairy.requiredPlayerLevel} 级方可契约 ${fairy.name}`, { requiredLevel: fairy.requiredPlayerLevel, level: player.level });
-    }
-    aura = fairy.aura.map((bonus) => ({ stat: bonus.stat, value: bonus.value }));
-  }
-  await repos.players.update(playerId, { fairyId, updatedAt: now });
-  const stateAfter = await settle(repos, tables, playerId, now);
-  return { fairyId, aura, playerState: stateAfter };
+  const invRows = await repos.inventory.listByPlayer(playerId);
+  return { kind: body.kind, targetId: body.targetId, quantitySold: qty, copperGained, items: toInventoryItemStates(invRows), playerState: stateAfter };
 }
 
 /* ------------------------------ 星灵 / 科技 ------------------------------- */
@@ -938,4 +520,4 @@ export function formationRowFromSlots(playerId: string, formation: readonly { sl
 }
 
 export { emptyTechSpiritState, parseTechSpiritRow };
-export type { PlayerAmuletRow, PlayerEquipmentRow, ArenaClaimRow, PlayerTechSpiritRow, BuildingEffectSummary, TechSpiritState };
+export type { PlayerEquipmentRow, ArenaClaimRow, PlayerTechSpiritRow, BuildingEffectSummary, TechSpiritState };

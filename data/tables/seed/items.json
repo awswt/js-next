@@ -1034,5 +1034,65 @@
     "enhanceGrowthPct": 0,
     "icon": "icon_item_consumable_spirit_food",
     "description": "原版灵兽培育所用的仙果。"
+  },
+  {
+    "id": "gem_essence",
+    "name": "宝石精华",
+    "category": "MATERIAL",
+    "quality": "BLUE",
+    "bonuses": [],
+    "basePrice": 500,
+    "stackable": true,
+    "enhanceGrowthPct": 0,
+    "icon": "gem_essence",
+    "description": "原版宝石精华（cost_type=46），宝石合成与宝石培养的基础材料。"
+  },
+  {
+    "id": "gem_shard",
+    "name": "宝石碎片",
+    "category": "MATERIAL",
+    "quality": "BLUE",
+    "bonuses": [],
+    "basePrice": 300,
+    "stackable": true,
+    "enhanceGrowthPct": 0,
+    "icon": "gem_shard",
+    "description": "原版宝石碎片（cost_type=45），宝石分解所得，可用于兑换与合成。"
+  },
+  {
+    "id": "amulet",
+    "name": "护符锻造工具",
+    "category": "MATERIAL",
+    "quality": "PURPLE",
+    "bonuses": [],
+    "basePrice": 800,
+    "stackable": true,
+    "enhanceGrowthPct": 0,
+    "icon": "amulet",
+    "description": "护符兑换、开槽、神铸与护符替换所需的锻造工具（原版 amulet_forge_tool）。"
+  },
+  {
+    "id": "rune1",
+    "name": "符石碎片",
+    "category": "MATERIAL",
+    "quality": "BLUE",
+    "bonuses": [],
+    "basePrice": 400,
+    "stackable": true,
+    "enhanceGrowthPct": 0,
+    "icon": "rune1",
+    "description": "符石兑换、合成、开孔与一键升级所需的符石碎片。"
+  },
+  {
+    "id": "relic",
+    "name": "法宝精魄",
+    "category": "MATERIAL",
+    "quality": "PURPLE",
+    "bonuses": [],
+    "basePrice": 600,
+    "stackable": true,
+    "enhanceGrowthPct": 0,
+    "icon": "relic",
+    "description": "法宝锻造与进阶所需的法宝精魄。"
   }
 ]

@@ -1,6 +1,8 @@
 import type { HeroState } from '@js/shared';
 import FULL_HERO_CATALOG_RAW from './full-hero-catalog.generated.json';
+import HERO_ART_ALIASES_RAW from './hero-art-aliases.generated.json';
 import HERO_DESIGN_CARDS_RAW from './hero-design-cards.generated.json';
+import PRODUCED_ART_IDS_RAW from './hero-produced-art-ids.generated.json';
 
 export type FactionKey = 'SHEN' | 'SHU' | 'WEI' | 'WU' | 'QUN';
 export type HeroQualityKey = 'GOD' | 'RED' | 'GOLD' | 'PURPLE' | 'BLUE';
@@ -223,15 +225,20 @@ export const TRANSITION_13_ART_IDS: ReadonlySet<string> = new Set([]);
  * 由 hero-design-cards.generated.json 权威键驱动，严禁跨武将借图。
  */
 export const PRODUCED_TIERED_ART_IDS: ReadonlySet<string> = new Set<string>(
-  Object.keys(HERO_DESIGN_CARDS_RAW),
+  PRODUCED_ART_IDS_RAW as string[],
 );
 
 /**
- * RED / GOD 70 位高阶武将宽屏必杀 Cut-in (`cutins/<heroId>.webp`) 落盘集合。
+ * 已落盘立绘的 RED / GOD 70 位高阶武将宽屏必杀 Cut-in (`cutins/<heroId>.webp`) 落盘集合。
+ * 仅统计真实落盘美术的武将，新补录 53 将不伪造特写 URL。
  */
 export const PRODUCED_CUTIN_ART_IDS: ReadonlySet<string> = new Set<string>(
   Object.entries(HERO_DESIGN_CARDS_RAW as Record<string, { quality: string }>)
-    .filter(([, card]) => card.quality === 'RED' || card.quality === 'GOD')
+    .filter(
+      ([id, card]) =>
+        (card.quality === 'RED' || card.quality === 'GOD') &&
+        (PRODUCED_ART_IDS_RAW as string[]).includes(id),
+    )
     .map(([id]) => id),
 );
 
@@ -291,13 +298,28 @@ function defaultWeaponFamilyForClass(heroClass: HeroClassKey): WeaponFamily {
   return 'blade';
 }
 
+/**
+ * Wave R3-C 补录 53 名同名武将的显式美术复用映射（只映射到 395 名已落盘自有美术的同名基准武将）。
+ * 未知 ID 不在此表内，依然严格返回 `null`。
+ */
+export const HERO_ART_ALIASES: Readonly<Record<string, string>> =
+  HERO_ART_ALIASES_RAW as Readonly<Record<string, string>>;
+
+export function resolveHeroArtId(templateId: string): string {
+  if (Object.prototype.hasOwnProperty.call(HERO_ART_ALIASES, templateId)) {
+    return HERO_ART_ALIASES[templateId]!;
+  }
+  return templateId;
+}
+
 const MAIN_HERO_FEMALE_VISUAL_ID = 'hero_main_female';
 
 export function hasHeroArt(templateId: string): boolean {
+  const artId = resolveHeroArtId(templateId);
   return (
-    templateId === MAIN_HERO_FEMALE_VISUAL_ID ||
-    PRODUCED_TIERED_ART_IDS.has(templateId) ||
-    TRANSITION_13_ART_IDS.has(templateId)
+    artId === MAIN_HERO_FEMALE_VISUAL_ID ||
+    PRODUCED_TIERED_ART_IDS.has(artId) ||
+    TRANSITION_13_ART_IDS.has(artId)
   );
 }
 
@@ -361,50 +383,54 @@ export function getHeroCatalogEntry(templateId: string): HeroVisualCatalogEntry 
 }
 
 /**
- * 返回武将专属全身立绘路径；未落盘武将严格返回 `null`（禁止跨武将借图）。
+ * 返回武将专属全身立绘路径（显式同名补录别名复用基准武将）；未落盘武将严格返回 `null`。
  */
 export function getHeroPortraitUrl(templateId: string): string | null {
-  if (templateId === MAIN_HERO_FEMALE_VISUAL_ID) {
+  const artId = resolveHeroArtId(templateId);
+  if (artId === MAIN_HERO_FEMALE_VISUAL_ID) {
     return '/anime-heroes/portraits/hero_main_female_t1.webp';
   }
-  if (PRODUCED_TIERED_ART_IDS.has(templateId)) {
-    return `/anime-heroes/portraits/${templateId}_t1.webp`;
+  if (PRODUCED_TIERED_ART_IDS.has(artId)) {
+    return `/anime-heroes/portraits/${artId}_t1.webp`;
   }
   return null;
 }
 
 /**
  * 返回武将指定突破阶位立绘路径：`<heroId>_t1.webp` / `_t2.webp` / `_t3.webp`；
- * 未落盘武将严格返回 `null`。
+ * 显式同名补录别名复用基准武将，未落盘武将严格返回 `null`。
  */
 export function getHeroPortraitUrlForTier(templateId: string, tier: AscensionTier): string | null {
-  if (templateId === MAIN_HERO_FEMALE_VISUAL_ID) {
+  const artId = resolveHeroArtId(templateId);
+  if (artId === MAIN_HERO_FEMALE_VISUAL_ID) {
     return '/anime-heroes/portraits/hero_main_female_t1.webp';
   }
-  if (PRODUCED_TIERED_ART_IDS.has(templateId)) {
-    return `/anime-heroes/portraits/${templateId}_t${tier}.webp`;
+  if (PRODUCED_TIERED_ART_IDS.has(artId)) {
+    return `/anime-heroes/portraits/${artId}_t${tier}.webp`;
   }
   return null;
 }
 
-/** 返回武将专属 1:1 头像路径；未落盘武将严格返回 `null` */
+/** 返回武将专属 1:1 头像路径（显式同名补录别名复用基准武将）；未落盘武将严格返回 `null` */
 export function getHeroAvatarUrl(templateId: string): string | null {
-  if (templateId === MAIN_HERO_FEMALE_VISUAL_ID) {
+  const artId = resolveHeroArtId(templateId);
+  if (artId === MAIN_HERO_FEMALE_VISUAL_ID) {
     return '/anime-heroes/avatars/hero_main_female.webp';
   }
-  if (PRODUCED_TIERED_ART_IDS.has(templateId)) {
-    return `/anime-heroes/avatars/${templateId}.webp`;
+  if (PRODUCED_TIERED_ART_IDS.has(artId)) {
+    return `/anime-heroes/avatars/${artId}.webp`;
   }
   return null;
 }
 
 /** 返回 RED/GOD 武将专属宽屏大招特写横幅路径；非 RED/GOD 或未落盘武将严格返回 `null` */
 export function getHeroCutinUrl(templateId: string): string | null {
-  if (templateId === MAIN_HERO_FEMALE_VISUAL_ID) {
+  const artId = resolveHeroArtId(templateId);
+  if (artId === MAIN_HERO_FEMALE_VISUAL_ID) {
     return '/anime-heroes/cutins/hero_main_female.webp';
   }
-  if (PRODUCED_CUTIN_ART_IDS.has(templateId)) {
-    return `/anime-heroes/cutins/${templateId}.webp`;
+  if (PRODUCED_CUTIN_ART_IDS.has(artId)) {
+    return `/anime-heroes/cutins/${artId}.webp`;
   }
   return null;
 }

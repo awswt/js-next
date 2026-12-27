@@ -90,12 +90,10 @@ describe('WP14A 封神榜神格纯函数', () => {
     expect(getGodSlotMaxLevel(config.godList, 1)).toBe(30);
     expect(getGodSlotMaxLevel(config.godList, 116)).toBe(60);
     const first = calcGodSlotUpgradeCost(config.godList, 1, 0);
-    expect(first).toEqual({ copper: 30, spirit: 3, rawUnits: 3000, materialRows: 3 });
+    expect(first).toEqual({ rawUnits: 3000, materialRows: 3 });
     expect(calcGodSlotUpgradeCost(config.godList, 1, 30)).toBeNull();
     const second = calcGodSlotUpgradeCost(config.godList, 1, 1);
-    expect(second?.copper).toBe(45);
-    expect(second?.spirit).toBe(5);
-    expect(second?.rawUnits).toBe(4500);
+            expect(second?.rawUnits).toBe(4500);
   });
 
   it('神格槽按装备生效、成就按累计等级生效，且给出真实扁平/百分比修正', () => {

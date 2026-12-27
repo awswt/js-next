@@ -6075,7 +6075,8 @@
                 "amount": 1
               }
             ],
-            "sourceCampaignId": 146
+            "sourceCampaignId": 146,
+            "startLevel": 10
           },
           {
             "waveIndex": 2,
@@ -6124,7 +6125,8 @@
                 "amount": 2
               }
             ],
-            "sourceCampaignId": 147
+            "sourceCampaignId": 147,
+            "startLevel": 10
           },
           {
             "waveIndex": 3,
@@ -6173,7 +6175,8 @@
                 "amount": 3
               }
             ],
-            "sourceCampaignId": 148
+            "sourceCampaignId": 148,
+            "startLevel": 10
           }
         ]
       },
@@ -6233,7 +6236,8 @@
                 "amount": 2
               }
             ],
-            "sourceCampaignId": 149
+            "sourceCampaignId": 149,
+            "startLevel": 35
           },
           {
             "waveIndex": 2,
@@ -6288,7 +6292,8 @@
                 "amount": 3
               }
             ],
-            "sourceCampaignId": 150
+            "sourceCampaignId": 150,
+            "startLevel": 35
           },
           {
             "waveIndex": 3,
@@ -6343,7 +6348,8 @@
                 "amount": 4
               }
             ],
-            "sourceCampaignId": 151
+            "sourceCampaignId": 151,
+            "startLevel": 35
           }
         ]
       },
@@ -6409,7 +6415,8 @@
                 "amount": 2
               }
             ],
-            "sourceCampaignId": 152
+            "sourceCampaignId": 152,
+            "startLevel": 45
           },
           {
             "waveIndex": 2,
@@ -6464,7 +6471,8 @@
                 "amount": 3
               }
             ],
-            "sourceCampaignId": 153
+            "sourceCampaignId": 153,
+            "startLevel": 45
           },
           {
             "waveIndex": 3,
@@ -6519,7 +6527,8 @@
                 "amount": 4
               }
             ],
-            "sourceCampaignId": 154
+            "sourceCampaignId": 154,
+            "startLevel": 45
           }
         ]
       },
@@ -6585,7 +6594,8 @@
                 "amount": 3
               }
             ],
-            "sourceCampaignId": 155
+            "sourceCampaignId": 155,
+            "startLevel": 55
           },
           {
             "waveIndex": 2,
@@ -6640,7 +6650,8 @@
                 "amount": 4
               }
             ],
-            "sourceCampaignId": 156
+            "sourceCampaignId": 156,
+            "startLevel": 55
           },
           {
             "waveIndex": 3,
@@ -6695,7 +6706,8 @@
                 "amount": 5
               }
             ],
-            "sourceCampaignId": 157
+            "sourceCampaignId": 157,
+            "startLevel": 55
           }
         ]
       },
@@ -6761,7 +6773,8 @@
                 "amount": 3
               }
             ],
-            "sourceCampaignId": 158
+            "sourceCampaignId": 158,
+            "startLevel": 65
           },
           {
             "waveIndex": 2,
@@ -6816,7 +6829,8 @@
                 "amount": 4
               }
             ],
-            "sourceCampaignId": 159
+            "sourceCampaignId": 159,
+            "startLevel": 65
           },
           {
             "waveIndex": 3,
@@ -6871,7 +6885,8 @@
                 "amount": 5
               }
             ],
-            "sourceCampaignId": 160
+            "sourceCampaignId": 160,
+            "startLevel": 65
           }
         ]
       },
@@ -6937,7 +6952,8 @@
                 "amount": 4
               }
             ],
-            "sourceCampaignId": 271
+            "sourceCampaignId": 271,
+            "startLevel": 75
           },
           {
             "waveIndex": 2,
@@ -6992,7 +7008,8 @@
                 "amount": 5
               }
             ],
-            "sourceCampaignId": 272
+            "sourceCampaignId": 272,
+            "startLevel": 75
           },
           {
             "waveIndex": 3,
@@ -7047,7 +7064,8 @@
                 "amount": 6
               }
             ],
-            "sourceCampaignId": 270
+            "sourceCampaignId": 270,
+            "startLevel": 75
           }
         ]
       },
@@ -7113,7 +7131,8 @@
                 "amount": 4
               }
             ],
-            "sourceCampaignId": 297
+            "sourceCampaignId": 297,
+            "startLevel": 80
           },
           {
             "waveIndex": 2,
@@ -7168,7 +7187,8 @@
                 "amount": 5
               }
             ],
-            "sourceCampaignId": 298
+            "sourceCampaignId": 298,
+            "startLevel": 80
           },
           {
             "waveIndex": 3,
@@ -7223,7 +7243,8 @@
                 "amount": 6
               }
             ],
-            "sourceCampaignId": 299
+            "sourceCampaignId": 299,
+            "startLevel": 80
           }
         ]
       },
@@ -7289,7 +7310,8 @@
                 "amount": 5
               }
             ],
-            "sourceCampaignId": 660
+            "sourceCampaignId": 660,
+            "startLevel": 85
           },
           {
             "waveIndex": 2,
@@ -7344,7 +7366,8 @@
                 "amount": 6
               }
             ],
-            "sourceCampaignId": 661
+            "sourceCampaignId": 661,
+            "startLevel": 85
           },
           {
             "waveIndex": 3,
@@ -7399,7 +7422,8 @@
                 "amount": 7
               }
             ],
-            "sourceCampaignId": 662
+            "sourceCampaignId": 662,
+            "startLevel": 85
           }
         ]
       }
@@ -7489,7 +7513,12 @@
           }
         ]
       }
-    ]
+    ],
+    "group": {
+      "maxMembers": 4,
+      "listLimit": 20,
+      "messageLimit": 20
+    }
   },
   "trials": {
     "defaultDailyLimit": 3,

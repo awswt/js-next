@@ -218,6 +218,7 @@ def build_payload(tables: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     # ---- 珍宝图鉴 / 拼图 ---------------------------------------------------
     puzzle_param_rows, _ = clean_table(tables.get("puzzle_params", []), require_any=True)
     puzzle_template_rows, _ = clean_table(tables.get("puzzle_templates", []), require_any=True)
+    enrich_puzzle_templates(tables, puzzle_template_rows)
     puzzle_treasure_rows, _ = clean_table(tables.get("puzzle_treasures", []), require_any=True)
     treasure_codex = {
         "params": puzzle_param_rows[0] if puzzle_param_rows else None,
@@ -454,6 +455,105 @@ def build_payload(tables: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         "patrol": patrol,
         "treasureKinds": treasure_kinds,
     }
+
+
+def enrich_puzzle_templates(tables: dict[str, list[dict[str, Any]]], rows: list[dict[str, Any]]) -> None:
+    """关联原版将领、升阶将领与法宝表，补齐拼图模板的中文展示名与升级图标键。"""
+    texts = {
+        int(row["id"]): clean_text(str(row.get("text_chs") or ""))
+        for row in tables.get("texts", [])
+        if isinstance(row, dict) and "id" in row
+    }
+    generals = {
+        int(row["id"]): row
+        for row in tables.get("general_templates", [])
+        if isinstance(row, dict) and "id" in row
+    }
+    shengjie_rows = [
+        row for row in tables.get("general_shengjie_templates", []) if isinstance(row, dict)
+    ]
+    shengjie_by_origin = {
+        int(row["origin_id"]): row
+        for row in shengjie_rows
+        if row.get("origin_id") is not None
+    }
+    artifacts = {
+        int(row["idartifact_template"]): row
+        for row in tables.get("artifact_forge_infos", [])
+        if isinstance(row, dict) and row.get("idartifact_template") is not None
+    }
+
+    heroes_path = REPO_ROOT / "data" / "tables" / "seed" / "heroes.json"
+    avatars_dir = REPO_ROOT / "apps" / "client" / "public" / "anime-heroes" / "avatars"
+    available_avatars = (
+        {p.stem for p in avatars_dir.glob("*.webp")} if avatars_dir.is_dir() else set()
+    )
+    heroes_by_name: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    if heroes_path.exists():
+        raw_heroes = json.loads(heroes_path.read_text(encoding="utf-8"))
+        hero_list = raw_heroes if isinstance(raw_heroes, list) else raw_heroes.get("heroes", [])
+        for hero in hero_list:
+            if isinstance(hero, dict) and hero.get("name") and hero.get("id"):
+                heroes_by_name[str(hero["name"])].append(hero)
+
+    quality_rank = {"GOD": 5, "RED": 4, "GOLD": 3, "PURPLE": 2, "BLUE": 1}
+
+    def pick_hero_id(name: str) -> str | None:
+        candidates = heroes_by_name.get(name, [])
+        if not candidates:
+            return None
+        with_avatar = [h for h in candidates if str(h["id"]) in available_avatars]
+        pool = with_avatar or candidates
+        pool_sorted = sorted(
+            pool,
+            key=lambda h: (-quality_rank.get(str(h.get("quality", "")), 0), str(h["id"])),
+        )
+        return str(pool_sorted[0]["id"])
+
+    for tpl in rows:
+        kind = int(tpl.get("treasureType") or 0)
+        p0 = tpl.get("param0")
+        if kind == 36 and p0 is not None:
+            art = artifacts.get(int(p0))
+            if art and art.get("name"):
+                tpl["displayName"] = clean_text(str(art["name"]))
+            else:
+                tpl["displayName"] = f"法宝 #{p0}"
+            tpl["iconKind"] = "artifact"
+            tpl["iconKey"] = "relic"
+        elif kind == 56:
+            tpl["displayName"] = "英雄帖"
+            tpl["iconKind"] = "token"
+            tpl["iconKey"] = "hero_token"
+        elif kind == 53:
+            tpl["displayName"] = "灵兽技能"
+            tpl["iconKind"] = "spirit_skill"
+            tpl["iconKey"] = "spirit_skill_money"
+        elif kind == 0 and p0 is not None:
+            p0_int = int(p0)
+            gen = generals.get(p0_int)
+            name: str | None = clean_text(str(gen.get("name") or "")) if gen else None
+            if not name:
+                sj = shengjie_by_origin.get(p0_int)
+                if not sj:
+                    sj = next(
+                        (
+                            row
+                            for row in shengjie_rows
+                            if int(row.get("upgrade_start_id") or 0)
+                            <= p0_int
+                            <= int(row.get("upgrade_max_id") or -1)
+                        ),
+                        None,
+                    )
+                if sj and sj.get("card_name") is not None:
+                    name = texts.get(int(sj["card_name"])) or None
+            if name:
+                tpl["displayName"] = name
+                hero_id = pick_hero_id(name)
+                if hero_id:
+                    tpl["iconKind"] = "hero"
+                    tpl["iconKey"] = hero_id
 
 
 def main() -> int:

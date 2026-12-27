@@ -1,8 +1,10 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Wp10ComputedBonusSummary, Wp10EquipmentSetsResponse, Wp10TechBranchNode } from '@js/shared';
 import { useUiStore } from '../stores/ui-store';
+import { apiRequest } from '../net/http';
+import { wp10EquipmentApi } from '../net/wp10-equipment-api';
 import {
   Wp10EquipmentPanel,
   Wp10SetCard,
@@ -10,6 +12,10 @@ import {
   formatWp10Percent,
   summarizeWp10Bonuses,
 } from '../ui/panels/p7/Wp10EquipmentPanel';
+
+vi.mock('../net/http', () => ({
+  apiRequest: vi.fn(async (path: string, options: unknown) => ({ path, options })),
+}));
 
 const SET_FIXTURE: Wp10EquipmentSetsResponse['sets'][number] = {
   setId: 4,
@@ -165,5 +171,50 @@ describe('WP10 装备/护符/法宝/科技树面板', () => {
     useUiStore.getState().openModal({ type: 'wp10-equipment' });
     expect(useUiStore.getState().modalStack.filter((entry) => entry.type === 'wp10-equipment')).toHaveLength(1);
     useUiStore.getState().closeAllModals();
+  });
+
+  it('R3-B 新端点客户端封装：路径/方法/请求体与统一 mutation 校验', async () => {
+    const mock = vi.mocked(apiRequest);
+    mock.mockClear();
+    const calls: Array<[string, { body?: unknown; method?: string; schema?: unknown }]> = [];
+    const record = async (
+      run: () => Promise<unknown>,
+    ): Promise<[string, { body?: unknown; method?: string; schema?: unknown }]> => {
+      await run();
+      const call = mock.mock.calls.at(-1);
+      if (!call) throw new Error('apiRequest 未被调用');
+      const entry: [string, { body?: unknown; method?: string; schema?: unknown }] = [
+        call[0],
+        call[1] as { body?: unknown; method?: string; schema?: unknown },
+      ];
+      calls.push(entry);
+      return entry;
+    };
+
+    const expectCall = (entry: [string, { body?: unknown; method?: string; schema?: unknown }], path: string, body?: unknown) => {
+      expect(entry[0]).toBe(path);
+      expect(entry[1].method).toBe('POST');
+      if (body === undefined) expect(entry[1].body).toBeUndefined();
+      else expect(entry[1].body).toEqual(body);
+    };
+
+    expectCall(await record(() => wp10EquipmentApi.enchantEquipment('eq/1')), '/equipment/eq%2F1/enchant', {});
+    expectCall(await record(() => wp10EquipmentApi.enchantDig('sliver')), '/enchant/dig-sliver');
+    expectCall(await record(() => wp10EquipmentApi.enchantDig('gold')), '/enchant/dig-gold');
+    expectCall(await record(() => wp10EquipmentApi.amuletSwap('am 1', 'hero-1')), '/amulets/am%201/swap', { heroId: 'hero-1' });
+    expectCall(await record(() => wp10EquipmentApi.artifactMaterialExchange(3)), '/artifacts/material/exchange', {
+      count: 3,
+    });
+    expectCall(await record(() => wp10EquipmentApi.artifactMaterialExchange()), '/artifacts/material/exchange', {
+      count: 1,
+    });
+    expectCall(await record(() => wp10EquipmentApi.artifactForge('art1')), '/artifacts/art1/forge', {});
+    expectCall(await record(() => wp10EquipmentApi.synthesizeGem(4)), '/gems/synthesize', { quality: 4 });
+    expectCall(await record(() => wp10EquipmentApi.exchangeRune(3)), '/runes/exchange', { runeType: 3, count: 1 });
+    expectCall(await record(() => wp10EquipmentApi.exchangeRune(3, 2)), '/runes/exchange', { runeType: 3, count: 2 });
+    expectCall(await record(() => wp10EquipmentApi.openRuneSlot(6)), '/runes/slots/open', { slotIndex: 6 });
+
+    expect(calls).toHaveLength(11);
+    for (const call of calls) expect(call[1].schema).toBeDefined();
   });
 });

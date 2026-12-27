@@ -32,8 +32,30 @@ import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore, type ModalInput, type Wp12Tab } from '../../../stores/ui-store';
 import { wp12Api } from '../../../net/wp12-content-api';
 import { formatNumber, formatRewards } from '../../../lib/format';
+import { getHeroAvatarUrl } from '../../../assets/hero-visuals';
+import { getTreasureIconUrl, rewardsToDisplayItems, translateTreasureKey } from '../../../lib/reward-display';
+import { RewardIconRow } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
 import { SelectMenu } from '../../kit';
+
+const PUZZLE_QUALITY_LABELS: Record<number, string> = {
+  1: '白品',
+  2: '绿品',
+  3: '蓝品',
+  4: '紫品',
+  5: '橙品',
+  6: '红品',
+  7: '紫红品',
+};
+
+function getPuzzleTemplateIconUrl(template: {
+  iconKind?: 'hero' | 'artifact' | 'token' | 'spirit_skill';
+  iconKey?: string;
+}): string | null {
+  if (!template.iconKey) return null;
+  if (template.iconKind === 'hero') return getHeroAvatarUrl(template.iconKey);
+  return getTreasureIconUrl(template.iconKey);
+}
 
 const TAB_DEFS: readonly { key: Wp12Tab; label: string; icon: typeof BookOpen }[] = [
   { key: 'codex', label: '珍宝图鉴', icon: Gift },
@@ -81,15 +103,8 @@ const CHIP = 'inline-flex items-center gap-1 rounded-full border border-gold-300
 function RewardLine({ rewards }: { rewards: readonly Reward[] }) {
   if (rewards.length === 0) return null;
   return (
-    <div className="mt-1.5 flex flex-wrap gap-1.5 text-[12px] text-gold-200">
-      {rewards.map((reward) => (
-        <span key={`${reward.type}:${reward.itemId ?? reward.currencyId ?? ''}`} className={CHIP}>
-          {reward.type === 'CURRENCY'
-            ? (reward.currencyLabel ?? REWARD_TYPE_LABELS.CURRENCY)
-            : REWARD_TYPE_LABELS[reward.type]}{' '}
-          +{formatNumber(reward.amount)}
-        </span>
-      ))}
+    <div className="mt-1.5">
+      <RewardIconRow items={rewardsToDisplayItems(rewards)} size="xs" tone="stage" />
     </div>
   );
 }
@@ -193,8 +208,8 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
           result.unlockedNow ? 'reward' : result.duplicate ? 'info' : 'success',
           result.duplicate ? '重复拼图碎片' : result.unlockedNow ? '拼图集齐，图鉴点亮！' : `获得拼图碎片 ×1`,
           result.duplicate
-            ? `模板 #${result.template.id} 已集齐，本次未增加进度`
-            : `模板 #${result.template.id}：${result.template.pieces}/${result.template.size}（已点亮 ${result.completedCount} 幅）`,
+            ? `${selectedTemplate && selectedTemplate.id === result.template.id && selectedTemplate.displayName ? selectedTemplate.displayName : `模板 #${result.template.id}`} 已集齐，本次未增加进度`
+            : `${selectedTemplate && selectedTemplate.id === result.template.id && selectedTemplate.displayName ? selectedTemplate.displayName : `模板 #${result.template.id}`}：${result.template.pieces}/${result.template.size}（已点亮 ${result.completedCount} 幅）`,
         );
       });
     const claim = (rewardId: number) =>
@@ -223,7 +238,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
               onClick={() => void draw('COPPER', selectedTemplate?.id)}
             >
               <Sparkles size={15} aria-hidden="true" />
-              {selectedTemplate ? `定向寻珍 #${selectedTemplate.id}` : '铜钱寻珍'} · {formatNumber(params.cost)}
+              {selectedTemplate ? `定向寻珍 · ${selectedTemplate.displayName ?? `#${selectedTemplate.id}`}` : '铜钱寻珍'} · {formatNumber(params.cost)}
             </button>
             <button
               type="button"
@@ -248,32 +263,46 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
             <span className="text-[12px] text-mist-300">完成 {codex.completedCount} 幅拼图</span>
           </div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {codex.treasures.map((treasure) => (
-              <div
-                key={treasure.id}
-                data-testid={`wp12-codex-treasure-${treasure.id}`}
-                className="flex items-center justify-between gap-2 rounded-md border border-gold-300/18 bg-ink-950/45 px-2.5 py-2"
-              >
-                <div className="min-w-0">
-                  <div className="truncate text-[13px] font-semibold text-mist-100">
-                    #{treasure.id} · {treasure.treasureName} ×{formatNumber(treasure.param1)}
+            {codex.treasures.map((treasure) => {
+              const iconSrc = getTreasureIconUrl(treasure.treasureName);
+              const zhName = translateTreasureKey(treasure.treasureName);
+              return (
+                <div
+                  key={treasure.id}
+                  data-testid={`wp12-codex-treasure-${treasure.id}`}
+                  className="flex items-center justify-between gap-2 rounded-md border border-gold-300/18 bg-ink-950/45 px-2.5 py-2"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    {iconSrc ? (
+                      <img
+                        src={iconSrc}
+                        alt=""
+                        className="h-9 w-9 shrink-0 rounded-md border border-gold-300/30 bg-ink-950/70 object-contain p-0.5"
+                        loading="lazy"
+                      />
+                    ) : null}
+                    <div className="min-w-0">
+                      <div className="truncate text-[13px] font-semibold text-mist-100">
+                        #{treasure.id} · {zhName} ×{formatNumber(treasure.param1)}
+                      </div>
+                      <div className="text-[12px] text-mist-500">需点亮 {treasure.requiredCompleted} 幅拼图</div>
+                    </div>
                   </div>
-                  <div className="text-[12px] text-mist-500">需点亮 {treasure.requiredCompleted} 幅拼图</div>
+                  {treasure.claimed ? (
+                    <span className="shrink-0 text-[12px] font-semibold text-jade-300">已领取</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`${BTN} shrink-0 px-2.5 ${FOCUS_RING}`}
+                      disabled={!treasure.unlocked || busy !== null}
+                      onClick={() => void claim(treasure.id)}
+                    >
+                      {treasure.unlocked ? '领取' : '未解锁'}
+                    </button>
+                  )}
                 </div>
-                {treasure.claimed ? (
-                  <span className="shrink-0 text-[12px] font-semibold text-jade-300">已领取</span>
-                ) : (
-                  <button
-                    type="button"
-                    className={`${BTN} shrink-0 px-2.5 ${FOCUS_RING}`}
-                    disabled={!treasure.unlocked || busy !== null}
-                    onClick={() => void claim(treasure.id)}
-                  >
-                    {treasure.unlocked ? '领取' : '未解锁'}
-                  </button>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
@@ -285,30 +314,54 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
           <div className="grid max-h-[320px] gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
             {codex.templates.map((template) => {
               const active = template.id === selectedTemplateId;
+              const iconSrc = getPuzzleTemplateIconUrl(template);
+              const title = template.displayName ?? `拼图 #${template.id}`;
+              const qualityLabel = PUZZLE_QUALITY_LABELS[template.quality] ?? `品质 ${template.quality}`;
+              const isHero = template.iconKind === 'hero';
               return (
                 <button
                   key={template.id}
                   type="button"
+                  data-testid={`wp12-puzzle-template-${template.id}`}
                   onClick={() => setSelectedTemplateId(active ? null : template.id)}
                   aria-pressed={active}
-                  className={`flex flex-col gap-1 rounded-md border px-2.5 py-2 text-left transition-[border-color,background-color] duration-150 ${
+                  className={`flex items-center gap-2.5 rounded-md border px-2.5 py-2 text-left transition-[border-color,background-color] duration-150 ${
                     active ? 'border-gold-200 bg-[rgba(242,213,143,0.16)]' : 'border-mist-300/18 bg-ink-950/40 hover:border-gold-300/45'
                   } ${FOCUS_RING}`}
                 >
-                  <span className="flex items-center justify-between text-[12px]">
-                    <span className="font-semibold text-mist-100">拼图 #{template.id}</span>
-                    <span className={template.unlocked ? 'text-jade-300' : 'text-mist-500'}>
-                      {template.unlocked ? '已点亮' : `${template.pieces}/${template.size}`}
-                    </span>
-                  </span>
-                  <span className="h-1.5 w-full overflow-hidden rounded-full bg-ink-950/80" aria-hidden="true">
-                    <span
-                      className="block h-full rounded-full bg-gradient-to-r from-jade-400 to-gold-200"
-                      style={{ width: `${Math.min(100, Math.round((template.pieces / template.size) * 100))}%` }}
+                  {iconSrc ? (
+                    <img
+                      src={iconSrc}
+                      alt={title}
+                      className={`h-10 w-10 shrink-0 rounded-md border border-gold-300/30 bg-ink-950/75 ${
+                        isHero ? 'object-cover object-top' : 'object-contain p-0.5'
+                      }`}
+                      loading="lazy"
                     />
-                  </span>
-                  <span className="text-[11px] leading-4 text-mist-500">
-                    品质 {template.quality} · 售价系数 {template.saleRate}
+                  ) : (
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gold-300/20 bg-ink-950/60 text-gold-200/80"
+                      aria-hidden="true"
+                    >
+                      <Sparkles size={16} />
+                    </span>
+                  )}
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex items-center justify-between gap-2 text-[12px]">
+                      <span className="min-w-0 truncate font-semibold text-mist-100">{title}</span>
+                      <span className={`shrink-0 tabular-nums ${template.unlocked ? 'text-jade-300' : 'text-mist-500'}`}>
+                        {template.unlocked ? '已点亮' : `${template.pieces}/${template.size}`}
+                      </span>
+                    </span>
+                    <span className="h-1.5 w-full overflow-hidden rounded-full bg-ink-950/80" aria-hidden="true">
+                      <span
+                        className="block h-full rounded-full bg-gradient-to-r from-jade-400 to-gold-200"
+                        style={{ width: `${Math.min(100, Math.round((template.pieces / template.size) * 100))}%` }}
+                      />
+                    </span>
+                    <span className="truncate text-[11px] leading-4 text-mist-500">
+                      #{template.id} · {qualityLabel} · 售价系数 {template.saleRate}
+                    </span>
                   </span>
                 </button>
               );
@@ -612,7 +665,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
       run(`harvest:${instanceId}`, async () => {
         const result = await wp12Api.harvestBuilding(instanceId);
         await reloadCity();
-        toast('reward', `收获 ${result.treasureName}`, describeBundle(result.rewards));
+        toast('reward', `收获 ${translateTreasureKey(result.treasureName)}`, describeBundle(result.rewards));
       });
     const startEvent = () =>
       run('event:start', async () => {
@@ -645,7 +698,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
         if (!friendCapital) return;
         const result = await wp12Api.interactFriend(friendCapital.playerId, buildingId);
         refreshPlayerState();
-        toast('reward', `好友主城互动 · ${result.treasureName} ×${formatNumber(result.amount)}`, describeBundle(result.rewards));
+        toast('reward', `好友主城互动 · ${translateTreasureKey(result.treasureName)} ×${formatNumber(result.amount)}`, describeBundle(result.rewards));
       });
 
     return (
@@ -872,7 +925,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
       run(`patrol:choose:${sessionId}:${choice}`, async () => {
         const result = await wp12Api.choosePatrol(sessionId, choice);
         await reloadPatrol();
-        toast('reward', `巡查结算 · ${result.rewardKind} ×${formatNumber(result.rewardAmount)}`, describeBundle(result.rewards));
+        toast('reward', `巡查结算 · ${translateTreasureKey(result.rewardKind)} ×${formatNumber(result.rewardAmount)}`, describeBundle(result.rewards));
       });
     const flip = (kind: Wp12FlipKind) =>
       run(`flip:${kind}`, async () => {
@@ -1016,7 +1069,7 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
                       #{session.id} {session.eventName}
                     </span>
                     <span className="text-gold-200">
-                      {session.rewardKind ?? '已结算'} ×{session.rewardAmount ?? 0}
+                      {session.rewardKind ? translateTreasureKey(session.rewardKind) : '已结算'} ×{session.rewardAmount ?? 0}
                     </span>
                   </div>
                 ))}

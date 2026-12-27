@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { HeroState } from '@js/shared';
 import {
   ASCENSION_TIERS,
+  HERO_ART_ALIASES,
   HERO_VISUAL_CATALOG,
   PRODUCED_CUTIN_ART_IDS,
   PRODUCED_TIERED_ART_IDS,
@@ -70,8 +71,8 @@ function makeOwnedHero(overrides: Partial<HeroState>): HeroState {
 }
 
 describe('hero-visuals (F-01 & F-02 anti-borrowing)', () => {
-  it('覆盖全量 395 名武将并绑定 hero-design-cards.json 权威字段（零正则猜性别）', () => {
-    expect(HERO_VISUAL_CATALOG).toHaveLength(395);
+  it('覆盖全量 448 名武将并绑定 hero-design-cards.json 权威字段（零正则猜性别）', () => {
+    expect(HERO_VISUAL_CATALOG).toHaveLength(448);
 
     const heroVisualsSource = fs.readFileSync(
       path.join(CLIENT_SRC_DIR, 'assets/hero-visuals.ts'),
@@ -90,7 +91,7 @@ describe('hero-visuals (F-01 & F-02 anti-borrowing)', () => {
       silhouetteHook: string;
     }>;
     const cardById = new Map(rawCards.map((c) => [c.heroId, c]));
-    expect(rawCards).toHaveLength(395);
+    expect(rawCards).toHaveLength(448);
 
     for (const entry of HERO_VISUAL_CATALOG) {
       const card = cardById.get(entry.templateId);
@@ -103,49 +104,69 @@ describe('hero-visuals (F-01 & F-02 anti-borrowing)', () => {
     }
   });
 
-  it('全量 395 名武将零跨武将立绘/头像/特写借图，未知武将严格返回 null', () => {
+  it('全量 448 名武将：395 名自有美术零借图，53 名补录同名武将显式复用同名基准武将，未知武将严格返回 null', () => {
     const seenPortraits = new Set<string>();
     const seenAvatars = new Set<string>();
     const seenCutins = new Set<string>();
+    const entryById = new Map(HERO_VISUAL_CATALOG.map((e) => [e.templateId, e]));
     let producedCount = 0;
     let cutinCount = 0;
+    let aliasedCount = 0;
 
     for (const entry of HERO_VISUAL_CATALOG) {
       const portrait = getHeroPortraitUrl(entry.templateId);
       const avatar = getHeroAvatarUrl(entry.templateId);
       const cutin = getHeroCutinUrl(entry.templateId);
 
-      expect(PRODUCED_TIERED_ART_IDS.has(entry.templateId)).toBe(true);
-      producedCount += 1;
-      expect(entry.hasPortrait).toBe(true);
-      expect(portrait).toBe(`/anime-heroes/portraits/${entry.templateId}_t1.webp`);
-      expect(getHeroPortraitUrlForTier(entry.templateId, 1)).toBe(
-        `/anime-heroes/portraits/${entry.templateId}_t1.webp`,
-      );
-      expect(getHeroPortraitUrlForTier(entry.templateId, 2)).toBe(
-        `/anime-heroes/portraits/${entry.templateId}_t2.webp`,
-      );
-      expect(getHeroPortraitUrlForTier(entry.templateId, 3)).toBe(
-        `/anime-heroes/portraits/${entry.templateId}_t3.webp`,
-      );
-      expect(avatar).toBe(`/anime-heroes/avatars/${entry.templateId}.webp`);
-      expect(seenPortraits.has(portrait!)).toBe(false);
-      expect(seenAvatars.has(avatar!)).toBe(false);
-      seenPortraits.add(portrait!);
-      seenAvatars.add(avatar!);
+      if (PRODUCED_TIERED_ART_IDS.has(entry.templateId)) {
+        producedCount += 1;
+        expect(entry.hasPortrait).toBe(true);
+        expect(portrait).toBe(`/anime-heroes/portraits/${entry.templateId}_t1.webp`);
+        expect(getHeroPortraitUrlForTier(entry.templateId, 1)).toBe(
+          `/anime-heroes/portraits/${entry.templateId}_t1.webp`,
+        );
+        expect(getHeroPortraitUrlForTier(entry.templateId, 2)).toBe(
+          `/anime-heroes/portraits/${entry.templateId}_t2.webp`,
+        );
+        expect(getHeroPortraitUrlForTier(entry.templateId, 3)).toBe(
+          `/anime-heroes/portraits/${entry.templateId}_t3.webp`,
+        );
+        expect(avatar).toBe(`/anime-heroes/avatars/${entry.templateId}.webp`);
+        expect(seenPortraits.has(portrait!)).toBe(false);
+        expect(seenAvatars.has(avatar!)).toBe(false);
+        seenPortraits.add(portrait!);
+        seenAvatars.add(avatar!);
 
-      if (PRODUCED_CUTIN_ART_IDS.has(entry.templateId)) {
-        cutinCount += 1;
-        expect(cutin).toBe(`/anime-heroes/cutins/${entry.templateId}.webp`);
-        expect(seenCutins.has(cutin!)).toBe(false);
-        seenCutins.add(cutin!);
+        if (PRODUCED_CUTIN_ART_IDS.has(entry.templateId)) {
+          cutinCount += 1;
+          expect(cutin).toBe(`/anime-heroes/cutins/${entry.templateId}.webp`);
+          expect(seenCutins.has(cutin!)).toBe(false);
+          seenCutins.add(cutin!);
+        } else {
+          expect(cutin).toBeNull();
+        }
       } else {
-        expect(cutin).toBeNull();
+        // Wave R3 收口：53 名补录同名武将通过显式别名表复用同名基准武将美术
+        aliasedCount += 1;
+        const targetId = HERO_ART_ALIASES[entry.templateId];
+        expect(targetId).toBeTruthy();
+        expect(PRODUCED_TIERED_ART_IDS.has(targetId!)).toBe(true);
+        expect(entryById.get(targetId!)?.name).toBe(entry.name);
+        expect(entry.hasPortrait).toBe(true);
+        expect(portrait).toBe(`/anime-heroes/portraits/${targetId}_t1.webp`);
+        expect(getHeroPortraitUrlForTier(entry.templateId, 2)).toBe(
+          `/anime-heroes/portraits/${targetId}_t2.webp`,
+        );
+        expect(avatar).toBe(`/anime-heroes/avatars/${targetId}.webp`);
+        expect(cutin).toBe(
+          PRODUCED_CUTIN_ART_IDS.has(targetId!) ? `/anime-heroes/cutins/${targetId}.webp` : null,
+        );
       }
     }
 
     expect(producedCount).toBe(395);
     expect(cutinCount).toBe(70);
+    expect(aliasedCount).toBe(53);
     // 未知 ID 严禁回退 hero_main
     expect(getHeroPortraitUrl('unknown_id')).toBeNull();
     expect(getHeroAvatarUrl('unknown_id')).toBeNull();
@@ -164,12 +185,16 @@ describe('hero-visuals (F-01 & F-02 anti-borrowing)', () => {
     expect(violations).toEqual([]);
   });
 
-  it('HeroGlbCache.getHeroGlbAssetId 严禁为非 hero_main 武将回退 hero_main', () => {
+  it('HeroGlbCache.getHeroGlbAssetId 严禁为非 hero_main 武将回退 hero_main（仅 53 名同名补录别名复用基准）', () => {
     expect(getHeroGlbAssetId('hero_main')).toBe('hero_main');
     for (const entry of HERO_VISUAL_CATALOG) {
       const assetId = getHeroGlbAssetId(entry.templateId);
+      const aliasTarget = HERO_ART_ALIASES[entry.templateId];
       if (BUILT_HERO_GLB_IDS.has(entry.templateId)) {
         expect(assetId).toBe(entry.templateId);
+      } else if (aliasTarget && BUILT_HERO_GLB_IDS.has(aliasTarget)) {
+        expect(assetId).toBe(entry.templateId);
+        expect(assetId).not.toBe('hero_main');
       } else {
         expect(assetId).toBeNull();
         expect(assetId).not.toBe('hero_main');

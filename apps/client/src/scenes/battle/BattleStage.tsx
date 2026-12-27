@@ -27,6 +27,7 @@ import {
   unitBattleGridKey,
 } from './battle-timeline';
 import { BattleArena } from './BattleArena';
+import { clearHeroGlbCache } from './hero3d/HeroGlbCache';
 import { BattleSceneBackdrop } from './BattleSceneBackdrop';
 import { BattleUnitNode, type PlaybackClockState } from './BattleUnitNode';
 import { SpiritBeastNode } from './SpiritBeastNode';
@@ -558,6 +559,18 @@ export function BattleStage({
       }, 0);
     };
   }, [auraMaterial]);
+
+  // 离开战斗场景后释放共享 GLB 场景；延迟一拍以兼容 React StrictMode 的假卸载。
+  const glbCacheAliveRef = useRef(false);
+  useEffect(() => {
+    glbCacheAliveRef.current = true;
+    return () => {
+      glbCacheAliveRef.current = false;
+      window.setTimeout(() => {
+        if (!glbCacheAliveRef.current) clearHeroGlbCache();
+      }, 0);
+    };
+  }, []);
 
   const unitPositions = useMemo(() => {
     const map: Record<string, readonly [number, number, number]> = {};

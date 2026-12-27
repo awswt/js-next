@@ -33,10 +33,13 @@ const raw = readFileSync(
 const tables = Wp9HeroSystemsTablesSchema.parse(JSON.parse(raw) as unknown);
 
 describe('WP9 原版 34 表配置校验', () => {
-  it('提取 34 张表、1655 行且 meta 与真实行数一致', () => {
+  it('提取 34 张原版表并附带 3 张派生表，总计 2417 行且 meta 与真实行数一致', () => {
     expect(tables.meta.expectedTableCount).toBe(34);
     expect(tables.meta.presentTableCount).toBe(34);
-    expect(tables.meta.totalRows).toBe(1655);
+    expect(tables.meta.totalRows).toBe(2417);
+    expect(tables.meta.derivedTables).toEqual(
+      expect.arrayContaining(['hero_battle_stages', 'hero_exp_requires', 'hero_stage_lineups']),
+    );
     expect(tables.meta.missingTables).toEqual([]);
     expect(tables.meta.missingFields).toEqual({});
     expect(tables.meta.tableCounts.general_groups).toBe(67);

@@ -30,6 +30,8 @@ describe('Phase 9 Sprint 4 (WP7 P0): 原版流派池与星域门槛展示', () =
     expect(html).toContain('星灵科技 Lv.70');
     expect(html).toContain('星灵科技 Lv.84');
     expect(html).toContain('星灵科技 Lv.98');
+    expect(html).not.toContain('待接入');
+    expect(html).not.toContain('P1 接入前');
     expect(html).not.toContain('transition-all');
     expect(html).not.toContain('text-[9px]');
     expect(html).not.toContain('text-[10px]');
@@ -49,21 +51,26 @@ describe('Phase 9 Sprint 4 (WP7 P0): 原版流派池与星域门槛展示', () =
       expect(starter.starDomainId).toBe(0);
     }
 
-    // 原版归属 all-domain 与 P0 可装备白名单是两个独立维度；只有 2005/2006 已接入完整结算。
-    expect(isMainHeroSkillCompatible('2189', '1001')).toBe(false);
+    // R3-C：2005/2006 + 四形态默认绝技（2189/2190/2192/2193）+ 12 个星灵节点绝技已接入战斗白名单。
+    const readyIds = [
+      '2005', '2006',
+      '2189', '2190', '2192', '2193',
+      '2188', '2147', '2148', '2194', '2197', '2175',
+      '2195', '2198', '2176', '2196', '2199', '2200',
+    ];
+    expect(isMainHeroSkillCompatible('2189', '1001')).toBe(true);
     expect(isMainHeroSkillCompatible('2190', '1001')).toBe(false);
     expect(isMainHeroSkillDomainCompatible('2190', '1002')).toBe(true);
-    expect(isMainHeroSkillCompatible('2190', '1002')).toBe(false);
+    expect(isMainHeroSkillCompatible('2190', '1002')).toBe(true);
     for (const readyId of ['2005', '2006']) {
       expect(isMainHeroSkillBattleReady(readyId), readyId).toBe(true);
       expect(isMainHeroSkillCompatible(readyId, '1001'), readyId).toBe(true);
       expect(isMainHeroSkillCompatible(readyId, '1701'), readyId).toBe(true);
     }
-    // 只有两个纯物理直线/横排战技进入正向白名单；其余连同原版默认 2189 均只保留归属数据。
     for (const skill of MAIN_HERO_SKILL_DEFS.filter((s) => s.kind === 'active')) {
-      expect(isMainHeroSkillBattleReady(skill.id), skill.id).toBe(['2005', '2006'].includes(skill.id));
+      expect(isMainHeroSkillBattleReady(skill.id), skill.id).toBe(readyIds.includes(skill.id));
     }
-    for (const pendingId of ['2189', '2190', '2192', '2193', '2025', '2004', '2027', '2008', '2010', '2033', '2041', '2054', '2055']) {
+    for (const pendingId of ['2025', '2004', '2027', '2008', '2010', '2033', '2041', '2054', '2055']) {
       expect(isMainHeroSkillBattleReady(pendingId), pendingId).toBe(false);
       expect(isMainHeroSkillCompatible(pendingId, '1001'), pendingId).toBe(false);
     }

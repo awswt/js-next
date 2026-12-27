@@ -287,7 +287,7 @@ describe('P9.7 WP21 四橙将任务链与赵子龙精彩活动全流程', () => 
     const step7 = await claim(100014);
     expect(step7.rewards).toEqual([]);
     expect(step7.unappliedRewards).toEqual([]);
-    expect(step7.quest.rewardText).toContain('255');
+    expect(step7.quest.rewardText).toContain('无直接奖励');
 
     await app.context.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
@@ -295,16 +295,16 @@ describe('P9.7 WP21 四橙将任务链与赵子龙精彩活动全流程', () => 
     });
     const step8 = await claim(100016);
     expect(step8.rewards).toEqual([]);
-    expect(step8.unappliedRewards[0]).toMatchObject({ param0: 468, amount: 2 });
+    expect(step8.unappliedRewards).toEqual([]);
 
     const step9 = await claim(100018);
     expect(step9.unlockedHeroTemplateId).toBe('hero_gen_234');
-    expect(step9.unappliedRewards).toHaveLength(1);
-    expect(step9.unappliedRewards[0]).toMatchObject({
-      treasureType: 36,
-      param0: 62,
-      amount: 2,
-    });
+    expect(step9.unappliedRewards).toEqual([]);
+    expect(step9.rewards).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'CURRENCY', currencyId: 'wp10_artifact:62', amount: 1 }),
+      ]),
+    );
     expect(step9.state.ownedGeneralIds).toContain(234);
     expect(step9.state.chains.find((chain) => chain.key === 'zhaozilong')).toMatchObject({
       targetOwned: true,

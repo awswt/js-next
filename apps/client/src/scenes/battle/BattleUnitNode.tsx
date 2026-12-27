@@ -26,7 +26,7 @@ import {
   SRGBColorSpace,
   TorusGeometry,
 } from 'three';
-import type { SpiritActionFrame, TurnActionFrame } from '@js/shared';
+import { DEFAULT_MAIN_HERO_FORM_ID, type SpiritActionFrame, type TurnActionFrame } from '@js/shared';
 import { getHeroCatalogEntry, getHeroQualityMeta } from '../../assets/hero-visuals';
 import type { BattleSharedGeometries } from './battle-geometries';
 import { drawOverheadCanvas, type BattleTextureManager } from './battle-textures';
@@ -40,6 +40,7 @@ import { getHero3DBlueprint } from './hero3d/hero3d-blueprints';
 import { buildHero3DRig } from './hero3d/Hero3DModelFactory';
 import { acquireClonedHeroGlb, type LoadedHeroGlb } from './hero3d/HeroGlbCache';
 import { resolveHeroVisualId, useHeroGenderStore } from '../../stores/hero-gender-store';
+import { usePlayerStore } from '../../stores/player-store';
 
 export interface PlaybackClockState {
   actionIndex: number;
@@ -97,7 +98,12 @@ export function BattleUnitNode({
   const qualityMeta = useMemo(() => getHeroQualityMeta(catalog.quality), [catalog.quality]);
   const bp = useMemo(() => getHero3DBlueprint(templateId), [templateId]);
   const heroGender = useHeroGenderStore((state) => state.gender);
+  const mainHeroFormId = usePlayerStore((s) => s.snapshot?.player?.mainHeroFormId ?? DEFAULT_MAIN_HERO_FORM_ID);
   const visualTemplateId = resolveHeroVisualId(templateId, heroGender);
+  const effectiveFormId =
+    visualTemplateId === 'hero_main' || visualTemplateId === 'hero_main_female'
+      ? mainHeroFormId
+      : null;
 
   const [loadedGlb, setLoadedGlb] = useState<LoadedHeroGlb | null>(null);
   const [glbUnavailable, setGlbUnavailable] = useState(false);
@@ -110,7 +116,7 @@ export function BattleUnitNode({
     let active = true;
     setLoadedGlb(null);
     setGlbUnavailable(false);
-    void acquireClonedHeroGlb(visualTemplateId).then((res) => {
+    void acquireClonedHeroGlb(visualTemplateId, { mainHeroFormId: effectiveFormId }).then((res) => {
       if (!active) return;
       if (!res) {
         // 专属 GLB 缺席：退回程序化关节占位模型，保证战斗站位/动作节奏仍可读，绝不借用他人模型。
@@ -171,7 +177,7 @@ export function BattleUnitNode({
       for (const m of meshMatsRef.current) m.dispose();
       meshMatsRef.current = [];
     };
-  }, [visualTemplateId, bp.attackPose]);
+  }, [visualTemplateId, effectiveFormId, bp.attackPose]);
 
   const fallbackRig = useMemo(() => {
     if (!glbUnavailable) return null;

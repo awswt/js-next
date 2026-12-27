@@ -26,31 +26,6 @@ const Rewards = RewardListSchema;
 export const FragmentStateSchema = z.object({ templateId: Id, quantity: NonNegInt });
 export type FragmentState = z.infer<typeof FragmentStateSchema>;
 
-export const EquipmentSlotSchema = z.enum(['WEAPON', 'ARMOR', 'ACCESSORY', 'MOUNT']);
-export type EquipmentSlotName = z.infer<typeof EquipmentSlotSchema>;
-
-export const EquipmentInstanceStateSchema = z.object({
-  id: Id,
-  itemId: Id,
-  name: z.string().min(1),
-  slot: EquipmentSlotSchema,
-  quality: QualitySchema,
-  basePrice: NonNegInt,
-  enhanceLevel: NonNegInt,
-  extraStats: z.array(AffixSchema),
-  equippedHeroId: z.string().min(1).nullable(),
-  /** 装备模板基础加成 + 强化 + 洗练词条折算后的总战力分（仅展示） */
-  powerScore: NonNegInt,
-});
-export type EquipmentInstanceState = z.infer<typeof EquipmentInstanceStateSchema>;
-
-export const AmuletInstanceStateSchema = z.object({
-  id: Id,
-  amuletId: Id,
-  equippedHeroId: z.string().min(1).nullable(),
-});
-export type AmuletInstanceState = z.infer<typeof AmuletInstanceStateSchema>;
-
 /* ------------------------------ 聚贤馆招募 -------------------------------- */
 
 export const RecruitRequestSchema = z.object({
@@ -132,66 +107,10 @@ export const CodexResponseSchema = z.object({
 });
 export type CodexResponse = z.infer<typeof CodexResponseSchema>;
 
-/* ------------------------------ 装备 -------------------------------- */
-
-export const EquipmentListResponseSchema = z.object({
-  instances: z.array(EquipmentInstanceStateSchema),
-});
-export type EquipmentListResponse = z.infer<typeof EquipmentListResponseSchema>;
-
-export const EquipRequestSchema = z.object({ heroId: Id, equipmentId: Id });
-export type EquipRequest = z.infer<typeof EquipRequestSchema>;
-
-export const UnequipRequestSchema = z.object({ heroId: Id, slot: EquipmentSlotSchema });
-export type UnequipRequest = z.infer<typeof UnequipRequestSchema>;
-
-export const EquipResponseSchema = z.object({
-  hero: HeroStateSchema,
-  instances: z.array(EquipmentInstanceStateSchema),
-  playerState: PlayerStateResponseSchema,
-});
-export type EquipResponse = z.infer<typeof EquipResponseSchema>;
-
-export const EnhanceRequestSchema = z.object({ equipmentId: Id });
-export type EnhanceRequest = z.infer<typeof EnhanceRequestSchema>;
-
-export const EnhanceResponseSchema = z.object({
-  instance: EquipmentInstanceStateSchema,
-  cost: Rewards,
-  hero: HeroStateSchema.nullable(),
-  playerState: PlayerStateResponseSchema,
-});
-export type EnhanceResponse = z.infer<typeof EnhanceResponseSchema>;
-
-export const ReforgeRequestSchema = z.object({
-  equipmentId: Id,
-  lockIndices: z.array(z.number().int().min(0).max(8)).max(8).optional(),
-});
-export type ReforgeRequest = z.infer<typeof ReforgeRequestSchema>;
-
-export const ReforgeResponseSchema = z.object({
-  instance: EquipmentInstanceStateSchema,
-  before: z.array(AffixSchema),
-  after: z.array(AffixSchema),
-  cost: Rewards,
-  hero: HeroStateSchema.nullable(),
-  playerState: PlayerStateResponseSchema,
-});
-export type ReforgeResponse = z.infer<typeof ReforgeResponseSchema>;
-
-export const AutoEquipRequestSchema = z.object({}).strict();
-export const AutoEquipResponseSchema = z.object({
-  assignments: z.array(
-    z.object({ heroId: Id, slot: EquipmentSlotSchema, equipmentId: Id, replacedEquipmentId: Id.nullable() }),
-  ),
-  instances: z.array(EquipmentInstanceStateSchema),
-  playerState: PlayerStateResponseSchema,
-});
-export type AutoEquipResponse = z.infer<typeof AutoEquipResponseSchema>;
+/* ------------------------------ 背包（道具栏） -------------------------- */
 
 export const InventoryViewResponseSchema = z.object({
   items: z.array(InventoryItemStateSchema),
-  equipment: z.array(EquipmentInstanceStateSchema),
   orderKey: z.string().min(1),
 });
 export type InventoryViewResponse = z.infer<typeof InventoryViewResponseSchema>;
@@ -214,44 +133,9 @@ export const SellResponseSchema = z.object({
   quantitySold: PosInt,
   copperGained: NonNegInt,
   items: z.array(InventoryItemStateSchema),
-  equipment: z.array(EquipmentInstanceStateSchema),
   playerState: PlayerStateResponseSchema,
 });
 export type SellResponse = z.infer<typeof SellResponseSchema>;
-
-/* ------------------------------ 护符 / 灵兽 ------------------------------- */
-
-export const AmuletsResponseSchema = z.object({ owned: z.array(AmuletInstanceStateSchema) });
-export type AmuletsResponse = z.infer<typeof AmuletsResponseSchema>;
-
-export const AmuletEquipRequestSchema = z.object({
-  heroId: Id,
-  amuletInstanceId: z.string().min(1).nullable(),
-});
-export type AmuletEquipRequest = z.infer<typeof AmuletEquipRequestSchema>;
-
-export const AmuletEquipResponseSchema = z.object({
-  hero: HeroStateSchema,
-  owned: z.array(AmuletInstanceStateSchema),
-  playerState: PlayerStateResponseSchema,
-});
-export type AmuletEquipResponse = z.infer<typeof AmuletEquipResponseSchema>;
-
-export const FairyDeployRequestSchema = z.object({ fairyId: z.string().min(1).nullable() });
-export type FairyDeployRequest = z.infer<typeof FairyDeployRequestSchema>;
-
-export const FairiesResponseSchema = z.object({
-  fairyId: z.string().min(1).nullable(),
-  unlockedIds: z.array(Id),
-});
-export type FairiesResponse = z.infer<typeof FairiesResponseSchema>;
-
-export const FairyDeployResponseSchema = z.object({
-  fairyId: z.string().min(1).nullable(),
-  aura: z.array(AffixSchema),
-  playerState: PlayerStateResponseSchema,
-});
-export type FairyDeployResponse = z.infer<typeof FairyDeployResponseSchema>;
 
 /* ------------------------------ 星灵 / 科技 ------------------------------- */
 
@@ -457,75 +341,6 @@ export const MazeMoveResponseSchema = z.object({
   playerState: PlayerStateResponseSchema,
 });
 export type MazeMoveResponse = z.infer<typeof MazeMoveResponseSchema>;
-
-/* ------------------------------ 押镖劫镖 ---------------------------------- */
-
-export const YabiaoStateSchema = z.object({
-  status: z.enum(['IDLE', 'ESCORTING']),
-  qualityId: Id.nullable(),
-  startedAt: TimestampSchema.nullable(),
-  endsAt: TimestampSchema.nullable(),
-  rewardCopper: NonNegInt,
-  escortsStartedToday: NonNegInt,
-  raidsDoneToday: NonNegInt,
-  raidsReceivedToday: NonNegInt,
-  lastResetDate: z.string().nullable(),
-});
-export type YabiaoState = z.infer<typeof YabiaoStateSchema>;
-
-export const YabiaoQueueEntrySchema = z.object({
-  playerId: Id,
-  name: z.string().min(1),
-  level: PosInt,
-  qualityId: Id,
-  qualityName: z.string().min(1),
-  rewardCopper: NonNegInt,
-  startedAt: TimestampSchema,
-  endsAt: TimestampSchema,
-  raidsReceivedToday: NonNegInt,
-  protected: z.boolean(),
-  combatPower: NonNegInt,
-});
-export type YabiaoQueueEntry = z.infer<typeof YabiaoQueueEntrySchema>;
-
-export const YabiaoViewResponseSchema = z.object({
-  date: z.string().min(1),
-  state: YabiaoStateSchema,
-  queue: z.array(YabiaoQueueEntrySchema),
-  dailyStartLimit: PosInt,
-  dailyRaidLimit: PosInt,
-  dailyRaidsReceivedLimit: PosInt,
-});
-export type YabiaoViewResponse = z.infer<typeof YabiaoViewResponseSchema>;
-
-export const YabiaoStartRequestSchema = z.object({ qualityId: Id });
-export type YabiaoStartRequest = z.infer<typeof YabiaoStartRequestSchema>;
-
-export const YabiaoStartResponseSchema = z.object({ state: YabiaoStateSchema, playerState: PlayerStateResponseSchema });
-export type YabiaoStartResponse = z.infer<typeof YabiaoStartResponseSchema>;
-
-export const YabiaoClaimRequestSchema = z.object({}).strict();
-export const YabiaoClaimResponseSchema = z.object({
-  rewards: Rewards,
-  state: YabiaoStateSchema,
-  playerState: PlayerStateResponseSchema,
-});
-export type YabiaoClaimResponse = z.infer<typeof YabiaoClaimResponseSchema>;
-
-export const YabiaoRaidRequestSchema = z.object({ targetPlayerId: Id });
-export type YabiaoRaidRequest = z.infer<typeof YabiaoRaidRequestSchema>;
-
-export const YabiaoRaidResponseSchema = z.object({
-  won: z.boolean(),
-  battleReport: BattleReportSchema,
-  rewards: Rewards,
-  lootCopper: NonNegInt,
-  targetLossCopper: NonNegInt,
-  targetPlayerId: Id,
-  state: YabiaoStateSchema,
-  playerState: PlayerStateResponseSchema,
-});
-export type YabiaoRaidResponse = z.infer<typeof YabiaoRaidResponseSchema>;
 
 /* ------------------------------ 静态配置目录 ------------------------------ */
 

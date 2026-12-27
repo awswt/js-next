@@ -11,8 +11,11 @@ import {
   Wp8BookCopyJobSchema,
   Wp8GeneralStarPoolEntrySchema,
   applyGeneralStarExp,
+  buildDivineTrialRewards,
   bookCopyCooldownRemainingMs,
   bookCopyFreeReadyAt,
+  checkDivineTrialAttempt,
+  checkSoulPurchaseLimit,
   buildGeneralStarPoolEntries,
   calcGeneralStarChallengeCost,
   calcGeneralStarRefreshCost,
@@ -29,11 +32,15 @@ import {
   generalStarEnemyCount,
   generalStarExpReward,
   getGeneralStarParams,
+  getDivineGeneralSettings,
+  getDivineTrialStage,
+  getGeneralBookGuard,
   getGeneralUpgradeExpConsume,
   getGeneralUpgradeMaxLevel,
   getGeneralUpgradeNext,
   getShengjieUpgradeStep,
   parseWp8GeneralId,
+  resolveDivineTraining,
   resolveGeneralBookBonusLabel,
   resolveShengjieDraw,
   simulateBattle,
@@ -69,6 +76,7 @@ import { computeHeroStats } from '@js/shared';
 import { buildEnemyUnits, createBattleUnitSnapshot } from '../domain/battle-units.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
+import { applyRewards } from './rewards.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { settlePlayerState, utcDateString } from './player-state.js';
 import { loadWp8ProgressionPack } from './wp8-config.js';
@@ -206,6 +214,10 @@ interface DivineState {
   ownedNodeIds: string[];
   completedDateKey: string;
   completedQuestIds: string[];
+  /** Ch.21：各试炼当日已用挑战次数（key 为 canonical questId）。 */
+  trialAttempts: Record<string, number>;
+  /** Ch.22：当日已用铜钱购买橙魂数量。 */
+  soulBoughtToday: number;
 }
 
 function normalizeDivine(row: PlayerDivineGeneralRow | null, today: string): DivineState {
@@ -218,6 +230,8 @@ function normalizeDivine(row: PlayerDivineGeneralRow | null, today: string): Div
       ownedNodeIds: [],
       completedDateKey: today,
       completedQuestIds: [],
+      trialAttempts: {},
+      soulBoughtToday: 0,
     };
   }
   const questLog = parseWp8Record(row.completedQuestsJson);
@@ -227,6 +241,21 @@ function normalizeDivine(row: PlayerDivineGeneralRow | null, today: string): Div
   const rawIds = Array.isArray(questLog.completed)
     ? questLog.completed.filter((id): id is string => typeof id === 'string' && id.length > 0)
     : [];
+  const rawAttempts =
+    questLog.attempts && typeof questLog.attempts === 'object' && !Array.isArray(questLog.attempts)
+      ? (questLog.attempts as Record<string, unknown>)
+      : {};
+  const trialAttempts: Record<string, number> = {};
+  if (sameDay) {
+    for (const [key, value] of Object.entries(rawAttempts)) {
+      if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+        trialAttempts[key] = Math.floor(value);
+      }
+    }
+  }
+  const rawSoulBought = typeof questLog.soulBought === 'number' && Number.isFinite(questLog.soulBought)
+    ? Math.max(0, Math.floor(questLog.soulBought))
+    : 0;
   return {
     level: Math.max(1, row.level),
     exp: Math.max(0, row.exp),
@@ -235,6 +264,8 @@ function normalizeDivine(row: PlayerDivineGeneralRow | null, today: string): Div
     ownedNodeIds: parseWp8StringArray(row.ownedNodesJson),
     completedDateKey: today,
     completedQuestIds: sameDay ? rawIds : [],
+    trialAttempts,
+    soulBoughtToday: sameDay ? rawSoulBought : 0,
   };
 }
 
@@ -255,6 +286,8 @@ async function saveDivine(
     completedQuestsJson: JSON.stringify({
       dateKey: today,
       completed: state.completedQuestIds,
+      attempts: state.trialAttempts,
+      soulBought: state.soulBoughtToday,
     }),
     lastResetDate: today,
     updatedAt: now,
@@ -398,8 +431,9 @@ export async function getWp8ProgressionState(
   const nextGoldCost = costForNext(goldCount + 1);
 
   const divine = normalizeDivine(divineRow, today);
-  const firstDivineNode = pack.tables.divine_general_stars[0];
-  const skillPointsPerSoul = Math.max(1, firstDivineNode?.skill_point ?? 100);
+  const divineSettings = getDivineGeneralSettings(pack.tables);
+  if (!divineSettings) throw appError('INTERNAL_ERROR', '神将培养配置缺失');
+  const skillPointsPerSoul = Math.max(1, divineSettings.skill_points_per_soul);
   const consume = getGeneralUpgradeExpConsume(pack.tables);
   const upgradeRecords: Wp8GeneralUpgradeRecord[] = upgradeRows.map((row) => {
     const next = getGeneralUpgradeNext(pack.tables, row.generalId, row.level);
@@ -480,8 +514,48 @@ export async function getWp8ProgressionState(
         skillPointCost: Math.max(0, node.skill_point),
         powerValue: node.value,
       })),
-      exchangeRate: { soulCost: 1, skillPointsPerSoul },
-      trainCost: { expPerTrain: consume.expPerItem, copperCost: consume.copperCost },
+      exchangeRate: {
+        soulCost: 1,
+        skillPointsPerSoul,
+        copperCostPerSoul: Math.max(0, divineSettings.soul_copper_cost),
+        dailySoulLimit: Math.max(0, divineSettings.soul_daily_limit),
+        soulBoughtToday: divine.soulBoughtToday,
+      },
+      trainCost: {
+        expPerTrain: divineSettings.train_exp_per_item,
+        copperCost: divineSettings.train_copper_cost,
+        maxLevel: divineSettings.train_max_level,
+      },
+      trials: [...(pack.tables.divine_trial_stages ?? [])]
+        .filter((stage) => {
+          const tree = pack.tables.divine_general_star_starts.find(
+            (row) => row.id === stage.tree_id || row.treeid === stage.tree_id,
+          );
+          if (!tree) return false;
+          return true;
+        })
+        .map((stage) => {
+          const tree = pack.tables.divine_general_star_starts.find(
+            (row) => row.id === stage.tree_id || row.treeid === stage.tree_id,
+          )!;
+          const questId = `divine_quest_${tree.id}`;
+          return {
+            questId,
+            treeId: tree.id,
+            name: String(tree.name ?? ''),
+            minPlayerLevel: stage.min_player_level,
+            enemyTemplateIds: stage.enemy_template_ids,
+            enemyLevel: stage.enemy_level,
+            enemyStar: stage.enemy_star,
+            maxRounds: stage.max_rounds,
+            dailyLimit: stage.daily_limit,
+            attemptsUsed: divine.trialAttempts[questId] ?? 0,
+            completed: divine.completedQuestIds.includes(questId),
+            soulReward: stage.soul_reward,
+            skillPointReward: stage.skill_point_reward,
+          };
+        })
+        .sort((a, b) => a.treeId - b.treeId),
     },
     generalUpgrades: {
       records: upgradeRecords,
@@ -515,6 +589,7 @@ export async function getWp8GeneralBook(
     .map((template) => {
       const bookId = wp8BookId(template.id);
       const row = byBookId.get(bookId);
+      const guard = getGeneralBookGuard(pack.tables, template.id);
       return {
         id: bookId,
         origId: template.id,
@@ -526,6 +601,16 @@ export async function getWp8GeneralBook(
         bonusLabel: resolveGeneralBookBonusLabel(template),
         owned: Boolean(row),
         deployedSlot: row?.deployedSlot ?? null,
+        ...(guard
+          ? {
+              guard: {
+                enemyTemplateIds: guard.enemy_template_ids,
+                enemyLevel: guard.enemy_level,
+                enemyStar: guard.enemy_star,
+                maxRounds: guard.max_rounds,
+              },
+            }
+          : {}),
       };
     })
     .sort((a, b) => a.origId - b.origId);
@@ -545,6 +630,7 @@ export async function acquireGeneralBook(
   playerId: string,
   bookIdInput: string,
   now: number,
+  seeds: readonly number[] = [1],
 ): Promise<Record<string, unknown>> {
   const pack = await loadWp8ProgressionPack(loadedTables);
   const player = await lockPlayer(repos, playerId);
@@ -561,6 +647,46 @@ export async function acquireGeneralBook(
       currentLevel: player.level,
     });
   }
+  // Ch.20：收录必须真实通过守卫战（配置驱动敌阵 + 服务端种子确定性战斗）。
+  const guard = getGeneralBookGuard(pack.tables, template.id);
+  if (!guard) throw appError('INTERNAL_ERROR', `神将录守卫配置缺失：${template.id}`);
+  const missing = guard.enemy_template_ids.filter((heroId) => !loadedTables.heroesById.has(heroId));
+  if (guard.enemy_template_ids.length === 0 || guard.enemy_level < 1 || missing.length > 0) {
+    throw appError('INTERNAL_ERROR', '神将录守卫配置无效', { missing });
+  }
+  const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
+  const ctx = await loadPlayerBattleContext(repos, loadedTables, playerId, techSpirit, {
+    fairyId: player.fairyId ?? null,
+  });
+  if (ctx.units.length === 0) throw appError('FORMATION_INVALID', '请先布阵再挑战神将录守卫');
+  const battleSeed = (seeds[0] ?? 1) >>> 0;
+  const enemies: StageEnemy[] = guard.enemy_template_ids.slice(0, 5).map((heroId, index) => ({
+    heroId,
+    level: Math.max(1, guard.enemy_level),
+    slot: index,
+    star: Math.max(1, guard.enemy_star),
+  }));
+  const enemyUnits = buildEnemyUnits(enemies, loadedTables);
+  const report = simulateBattle({
+    mode: 'PVE',
+    seed: battleSeed,
+    maxRounds: Math.max(1, guard.max_rounds),
+    units: [...ctx.units, ...enemyUnits],
+    ...(ctx.spiritBeast ? { spiritBeasts: { PLAYER: ctx.spiritBeast } } : {}),
+  });
+  const won = report.summary.winnerSide === 'PLAYER';
+  if (!won) {
+    return {
+      bookId,
+      origId,
+      acquired: false,
+      won: false,
+      rounds: report.summary.roundsPlayed,
+      battleReport: report,
+      seed: battleSeed,
+      bonusLabel: resolveGeneralBookBonusLabel(template),
+    };
+  }
   await repos.wp8.generalBook.insert({
     playerId,
     bookId,
@@ -569,7 +695,16 @@ export async function acquireGeneralBook(
     updatedAt: now,
   });
   await settlePlayerState(repos, loadedTables, playerId, now);
-  return { bookId, origId, bonusLabel: resolveGeneralBookBonusLabel(template) };
+  return {
+    bookId,
+    origId,
+    acquired: true,
+    won: true,
+    rounds: report.summary.roundsPlayed,
+    battleReport: report,
+    seed: battleSeed,
+    bonusLabel: resolveGeneralBookBonusLabel(template),
+  };
 }
 
 export async function deployGeneralBook(
@@ -1125,26 +1260,27 @@ export async function trainDivineGeneral(
   let player = await lockPlayer(repos, playerId);
   const today = utcDateString(now);
   const divine = normalizeDivine(await repos.wp8.divineGeneral.findByPlayerId(playerId), today);
-  const consume = getGeneralUpgradeExpConsume(pack.tables);
-  if (consume.expPerItem <= 0) throw appError('INTERNAL_ERROR', '神将培养经验配置缺失');
-  const times = Math.max(1, Math.min(10, Math.floor(count)));
-  player = await chargeCurrency(repos, player, 'copper', consume.copperCost * times, now);
-  divine.exp += consume.expPerItem * times;
-  let leveled = 0;
-  while (divine.level < 51) {
-    const next = getGeneralUpgradeNext(pack.tables, wp8GeneralId(77), divine.level);
-    if (!next || divine.exp < next.exp) break;
-    divine.exp -= next.exp;
-    divine.level = next.gen_lv;
-    leveled += 1;
+  const settings = getDivineGeneralSettings(pack.tables);
+  if (!settings || settings.train_exp_per_item <= 0) {
+    throw appError('INTERNAL_ERROR', '神将培养配置缺失');
   }
+  const times = Math.max(1, Math.min(10, Math.floor(count)));
+  const copperCost = settings.train_copper_cost * times;
+  player = await chargeCurrency(repos, player, 'copper', copperCost, now);
+  const expGained = settings.train_exp_per_item * times;
+  const outcome = resolveDivineTraining(pack.tables, divine.level, divine.exp + expGained);
+  divine.level = outcome.level;
+  divine.exp = outcome.exp;
+  const leveled = outcome.leveled;
   await saveDivine(repos, playerId, divine, today, now);
+  await settlePlayerState(repos, loadedTables, playerId, now);
   return {
     level: divine.level,
     exp: divine.exp,
-    expGained: consume.expPerItem * times,
-    copperCost: consume.copperCost * times,
+    expGained,
+    copperCost,
     leveled,
+    maxLevel: settings.train_max_level,
   };
 }
 
@@ -1196,19 +1332,31 @@ export async function exchangeDivineGeneral(
   let player = await lockPlayer(repos, playerId);
   const today = utcDateString(now);
   const divine = normalizeDivine(await repos.wp8.divineGeneral.findByPlayerId(playerId), today);
-  const consume = getGeneralUpgradeExpConsume(pack.tables);
+  const settings = getDivineGeneralSettings(pack.tables);
+  if (!settings) throw appError('INTERNAL_ERROR', '神将兑换配置缺失');
   const amount = Math.max(1, Math.min(100, Math.floor(amountInput)));
-  const skillPointsPerSoul = Math.max(1, pack.tables.divine_general_stars[0]?.skill_point ?? 100);
+  const skillPointsPerSoul = Math.max(1, settings.skill_points_per_soul);
   if (kind === 'soul') {
-    const copperCost = consume.copperCost * amount;
+    const limitCheck = checkSoulPurchaseLimit(settings, divine.soulBoughtToday, amount);
+    if (!limitCheck.allowed) {
+      throw appError('CONFLICT', `今日橙魂购买已达上限（${limitCheck.limit}）`, {
+        boughtToday: divine.soulBoughtToday,
+        limit: limitCheck.limit,
+        requested: amount,
+      });
+    }
+    const copperCost = settings.soul_copper_cost * amount;
     player = await chargeCurrency(repos, player, 'copper', copperCost, now);
     divine.soul += amount;
+    divine.soulBoughtToday = limitCheck.nextBought;
     await saveDivine(repos, playerId, divine, today, now);
     return {
       kind,
       soulGained: amount,
       soul: divine.soul,
       copperCost,
+      soulBoughtToday: divine.soulBoughtToday,
+      dailySoulLimit: limitCheck.limit,
     };
   }
   const soulCost = amount;
@@ -1237,9 +1385,10 @@ export async function finishDivineGeneralQuest(
   playerId: string,
   questId: string,
   now: number,
+  seeds: readonly number[] = [1],
 ): Promise<Record<string, unknown>> {
   const pack = await loadWp8ProgressionPack(loadedTables);
-  await lockPlayer(repos, playerId);
+  const player = await lockPlayer(repos, playerId);
   const today = utcDateString(now);
   const divine = normalizeDivine(await repos.wp8.divineGeneral.findByPlayerId(playerId), today);
   const numeric = parseNumericSuffix(questId);
@@ -1248,20 +1397,86 @@ export async function finishDivineGeneralQuest(
     : undefined;
   if (!tree) throw appError('NOT_FOUND', `神将试炼任务不存在：${questId}`);
   const canonical = `divine_quest_${tree.id}`;
-  if (divine.completedQuestIds.includes(canonical)) {
+  // 试炼关卡以神将星图行 id 关联（divine_general_star_starts.id）。
+  const stage = getDivineTrialStage(pack.tables, tree.id) ?? getDivineTrialStage(pack.tables, tree.treeid);
+  if (!stage) throw appError('INTERNAL_ERROR', `神将试炼配置缺失：${tree.id}`);
+  const attemptsUsed = divine.trialAttempts[canonical] ?? 0;
+  const blocked = checkDivineTrialAttempt(
+    stage,
+    attemptsUsed,
+    divine.completedQuestIds.includes(canonical),
+  );
+  if (blocked === 'completed') {
     throw appError('CONFLICT', '该神将试炼今日已完成');
   }
-  const firstNode = pack.tables.divine_general_stars.find((row) => row.id === tree.start_id);
-  const skillReward = Math.max(1, firstNode?.skill_point ?? 100);
-  divine.completedQuestIds.push(canonical);
-  divine.soul += 1;
-  divine.skillPoints += skillReward;
+  if (blocked === 'exhausted') {
+    throw appError('CONFLICT', `神将试炼今日挑战次数已用完（${stage.daily_limit} 次）`, {
+      used: attemptsUsed,
+      limit: stage.daily_limit,
+    });
+  }
+  if (player.level < stage.min_player_level) {
+    throw appError('PREREQUISITE_NOT_MET', `需要主角 Lv.${stage.min_player_level} 解锁神将试炼`, {
+      requiredLevel: stage.min_player_level,
+      currentLevel: player.level,
+    });
+  }
+  const missing = stage.enemy_template_ids.filter((heroId) => !loadedTables.heroesById.has(heroId));
+  if (stage.enemy_template_ids.length === 0 || stage.enemy_level < 1 || missing.length > 0) {
+    throw appError('INTERNAL_ERROR', '神将试炼敌方配置无效', { missing });
+  }
+
+  // 次数先记：无论胜负都消耗一次当日挑战机会。
+  divine.trialAttempts[canonical] = attemptsUsed + 1;
+
+  const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
+  const ctx = await loadPlayerBattleContext(repos, loadedTables, playerId, techSpirit, {
+    fairyId: player.fairyId ?? null,
+  });
+  if (ctx.units.length === 0) throw appError('FORMATION_INVALID', '请先布阵再挑战神将试炼');
+  const battleSeed = (seeds[0] ?? 1) >>> 0;
+  const enemies: StageEnemy[] = stage.enemy_template_ids.slice(0, 5).map((heroId, index) => ({
+    heroId,
+    level: Math.max(1, stage.enemy_level),
+    slot: index,
+    star: Math.max(1, stage.enemy_star),
+  }));
+  const enemyUnits = buildEnemyUnits(enemies, loadedTables);
+  const report = simulateBattle({
+    mode: 'PVE',
+    seed: battleSeed,
+    maxRounds: Math.max(1, stage.max_rounds),
+    units: [...ctx.units, ...enemyUnits],
+    ...(ctx.spiritBeast ? { spiritBeasts: { PLAYER: ctx.spiritBeast } } : {}),
+  });
+  const won = report.summary.winnerSide === 'PLAYER';
+  let rewards: ReturnType<typeof buildDivineTrialRewards> = [];
+  if (won) {
+    divine.completedQuestIds.push(canonical);
+    rewards = buildDivineTrialRewards(stage);
+  }
   await saveDivine(repos, playerId, divine, today, now);
+  if (rewards.length > 0) {
+    // Ch.21：奖励必须经由统一发奖通道发放。
+    await applyRewards(repos, loadedTables, playerId, rewards, now);
+  }
+  if (won) await settlePlayerState(repos, loadedTables, playerId, now);
+  const refreshed = await repos.wp8.divineGeneral.findByPlayerId(playerId);
   return {
     questId: canonical,
-    rewards: { soul: 1, skillPoints: skillReward },
-    soul: divine.soul,
-    skillPoints: divine.skillPoints,
+    treeId: tree.id,
+    won,
+    rounds: report.summary.roundsPlayed,
+    battleReport: report,
+    seed: battleSeed,
+    completed: won,
+    attemptsUsed: divine.trialAttempts[canonical] ?? attemptsUsed + 1,
+    dailyLimit: stage.daily_limit,
+    rewards: won
+      ? { soul: stage.soul_reward, skillPoints: stage.skill_point_reward }
+      : { soul: 0, skillPoints: 0 },
+    soul: refreshed?.soul ?? divine.soul,
+    skillPoints: refreshed?.skillPoints ?? divine.skillPoints,
   };
 }
 
@@ -1297,6 +1512,7 @@ export async function injectGeneralUpgradeExp(
     exp,
     updatedAt: now,
   });
+  await settlePlayerState(repos, loadedTables, playerId, now);
   return { generalId: canonical, exp, expAdded, copperCost, level };
 }
 

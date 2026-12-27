@@ -40288,5 +40288,753 @@
     "rageGainOnHit": 0,
     "effects": [],
     "description": "开场自身及周围3×3友军免驱减伤40%持续3回合。"
+  },
+  {
+    "id": "skill_gen_ult_64",
+    "name": "长驱直入",
+    "type": "ULTIMATE",
+    "range": "ALL",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.45,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "关羽催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_65",
+    "name": "百战不殆",
+    "type": "ULTIMATE",
+    "range": "LANE",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.72,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "张飞催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_66",
+    "name": "力拔千钧",
+    "type": "ULTIMATE",
+    "range": "LANE",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.72,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "赵云催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_67",
+    "name": "长驱直入",
+    "type": "ULTIMATE",
+    "range": "ALL",
+    "damageType": "MAGICAL",
+    "multiplier": 1.45,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "关羽催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_68",
+    "name": "破阵强袭",
+    "type": "ULTIMATE",
+    "range": "HEAL_ALLY",
+    "damageType": "HEAL",
+    "multiplier": 1.35,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [
+      {
+        "buffType": "ATK_UP",
+        "target": "ALLY",
+        "chance": 1.0,
+        "duration": 2,
+        "value": 0.15
+      }
+    ],
+    "description": "张飞催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_69",
+    "name": "一身是胆",
+    "type": "ULTIMATE",
+    "range": "LANE",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.72,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [
+      {
+        "buffType": "SHIELD",
+        "target": "SELF",
+        "chance": 1.0,
+        "duration": 2,
+        "value": 0.25
+      }
+    ],
+    "description": "赵云催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_76",
+    "name": "夺魂一箭",
+    "type": "ULTIMATE",
+    "range": "LANE",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.72,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "张辽催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_77",
+    "name": "千里冰封",
+    "type": "ULTIMATE",
+    "range": "ALL",
+    "damageType": "MAGICAL",
+    "multiplier": 1.45,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "周瑜催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_83",
+    "name": "穿刺射击",
+    "type": "ULTIMATE",
+    "range": "ALL",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.45,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "孙尚香催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_86",
+    "name": "三国无双",
+    "type": "ULTIMATE",
+    "range": "ALL",
+    "damageType": "MAGICAL",
+    "multiplier": 1.45,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "吕布催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_95",
+    "name": "刀锋坚城",
+    "type": "ULTIMATE",
+    "range": "HEAL_ALLY",
+    "damageType": "HEAL",
+    "multiplier": 1.35,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [
+      {
+        "buffType": "SHIELD",
+        "target": "SELF",
+        "chance": 1.0,
+        "duration": 2,
+        "value": 0.25
+      }
+    ],
+    "description": "典韦催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_96",
+    "name": "万箭齐发",
+    "type": "ULTIMATE",
+    "range": "ALL",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.45,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "黄忠催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_99",
+    "name": "吸精大法",
+    "type": "ULTIMATE",
+    "range": "HEAL_ALLY",
+    "damageType": "HEAL",
+    "multiplier": 1.35,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [
+      {
+        "buffType": "ATK_UP",
+        "target": "ALLY",
+        "chance": 1.0,
+        "duration": 2,
+        "value": 0.15
+      }
+    ],
+    "description": "貂蝉催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_101",
+    "name": "五行封禁",
+    "type": "ULTIMATE",
+    "range": "ALL",
+    "damageType": "MAGICAL",
+    "multiplier": 1.45,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "诸葛亮催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_102",
+    "name": "突击号令",
+    "type": "ULTIMATE",
+    "range": "HEAL_ALLY",
+    "damageType": "HEAL",
+    "multiplier": 1.35,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [
+      {
+        "buffType": "ATK_UP",
+        "target": "ALLY",
+        "chance": 1.0,
+        "duration": 2,
+        "value": 0.15
+      }
+    ],
+    "description": "曹操催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_156",
+    "name": "寒冰破",
+    "type": "ULTIMATE",
+    "range": "ALL",
+    "damageType": "MAGICAL",
+    "multiplier": 1.45,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "荀攸催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_199",
+    "name": "天罗地网",
+    "type": "ULTIMATE",
+    "range": "ALL",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.45,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "袁绍催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_213",
+    "name": "哼！",
+    "type": "ULTIMATE",
+    "range": "LANE",
+    "damageType": "MAGICAL",
+    "multiplier": 1.72,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "郑伦催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_215",
+    "name": "钻心钉",
+    "type": "ULTIMATE",
+    "range": "LANE",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.72,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "黄天化催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_216",
+    "name": "天王变",
+    "type": "ULTIMATE",
+    "range": "HEAL_ALLY",
+    "damageType": "HEAL",
+    "multiplier": 1.35,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "魔礼青催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_218",
+    "name": "黑鹰强袭",
+    "type": "ULTIMATE",
+    "range": "LANE",
+    "damageType": "MAGICAL",
+    "multiplier": 1.72,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [
+      {
+        "buffType": "SHIELD",
+        "target": "SELF",
+        "chance": 1.0,
+        "duration": 2,
+        "value": 0.25
+      }
+    ],
+    "description": "崇黑虎催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_231",
+    "name": "苏全忠·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "苏全忠凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_233",
+    "name": "风墙结界",
+    "type": "ULTIMATE",
+    "range": "HEAL_ALLY",
+    "damageType": "HEAL",
+    "multiplier": 1.35,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [
+      {
+        "buffType": "ATK_UP",
+        "target": "ALLY",
+        "chance": 1.0,
+        "duration": 2,
+        "value": 0.15
+      }
+    ],
+    "description": "菡芝仙催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_245",
+    "name": "马元·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "马元凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_256",
+    "name": "戴礼·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "戴礼凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_271",
+    "name": "枯木逢春",
+    "type": "ULTIMATE",
+    "range": "HEAL_ALLY",
+    "damageType": "HEAL",
+    "multiplier": 1.35,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [
+      {
+        "buffType": "ATK_UP",
+        "target": "ALLY",
+        "chance": 1.0,
+        "duration": 2,
+        "value": 0.15
+      }
+    ],
+    "description": "龙吉公主催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_272",
+    "name": "玉石俱焚",
+    "type": "ULTIMATE",
+    "range": "LANE",
+    "damageType": "MAGICAL",
+    "multiplier": 1.72,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "火灵圣母催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_279",
+    "name": "？？？·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "？？？凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_280",
+    "name": "？？？·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "？？？凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_281",
+    "name": "？？？·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "？？？凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_282",
+    "name": "化险为夷",
+    "type": "ULTIMATE",
+    "range": "HEAL_ALLY",
+    "damageType": "HEAL",
+    "multiplier": 1.35,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [
+      {
+        "buffType": "ATK_UP",
+        "target": "ALLY",
+        "chance": 1.0,
+        "duration": 2,
+        "value": 0.15
+      }
+    ],
+    "description": "黄月英催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_289",
+    "name": "？？？·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "？？？凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_290",
+    "name": "洪锦·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "洪锦凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_291",
+    "name": "陈奇·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "陈奇凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_292",
+    "name": "？？？·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "？？？凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_1202",
+    "name": "灰飞烟灭",
+    "type": "ULTIMATE",
+    "range": "ALL",
+    "damageType": "MAGICAL",
+    "multiplier": 1.45,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "定光仙催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_1203",
+    "name": "狂乱射击",
+    "type": "ULTIMATE",
+    "range": "LANE",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.72,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "碧霄催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_1217",
+    "name": "九天幻境",
+    "type": "ULTIMATE",
+    "range": "ALL",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.45,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "金灵圣母催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_1219",
+    "name": "？？？·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "？？？凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_1221",
+    "name": "明月·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "明月凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_1227",
+    "name": "古龙柱",
+    "type": "ULTIMATE",
+    "range": "HEAL_ALLY",
+    "damageType": "HEAL",
+    "multiplier": 1.35,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [
+      {
+        "buffType": "ATK_UP",
+        "target": "ALLY",
+        "chance": 1.0,
+        "duration": 2,
+        "value": 0.15
+      }
+    ],
+    "description": "敖丙催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_1238",
+    "name": "卧薪尝胆",
+    "type": "ULTIMATE",
+    "range": "HEAL_ALLY",
+    "damageType": "HEAL",
+    "multiplier": 1.35,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [
+      {
+        "buffType": "ATK_UP",
+        "target": "ALLY",
+        "chance": 1.0,
+        "duration": 2,
+        "value": 0.15
+      }
+    ],
+    "description": "孙权催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_1242",
+    "name": "疾锋浪涌",
+    "type": "ULTIMATE",
+    "range": "LANE",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.72,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "清风催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_1244",
+    "name": "吴钩双剑",
+    "type": "ULTIMATE",
+    "range": "ALL",
+    "damageType": "MAGICAL",
+    "multiplier": 1.45,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "普贤真人催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_1246",
+    "name": "雷光电闪",
+    "type": "ULTIMATE",
+    "range": "LANE",
+    "damageType": "MAGICAL",
+    "multiplier": 1.72,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [
+      {
+        "buffType": "STUN",
+        "target": "ENEMY",
+        "chance": 0.3,
+        "duration": 1,
+        "value": 0
+      }
+    ],
+    "description": "雷震子催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_1262",
+    "name": "军阵指挥",
+    "type": "ULTIMATE",
+    "range": "HEAL_ALLY",
+    "damageType": "HEAL",
+    "multiplier": 1.35,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [
+      {
+        "buffType": "ATK_UP",
+        "target": "ALLY",
+        "chance": 1.0,
+        "duration": 2,
+        "value": 0.15
+      }
+    ],
+    "description": "李靖催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_1271",
+    "name": "混元太虚",
+    "type": "ULTIMATE",
+    "range": "ALL",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.45,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [
+      {
+        "buffType": "SHIELD",
+        "target": "SELF",
+        "chance": 1.0,
+        "duration": 2,
+        "value": 0.25
+      }
+    ],
+    "description": "元始天尊催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_2018",
+    "name": "惧留孙·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "惧留孙凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_2020",
+    "name": "慈航道人·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "慈航道人凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_2021",
+    "name": "普贤真人·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "普贤真人凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_2024",
+    "name": "通天教主·无双破阵",
+    "type": "ULTIMATE",
+    "range": "RANK",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.85,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "通天教主凝聚灵脉神力，施展专属奥义重创敌阵。"
+  },
+  {
+    "id": "skill_gen_ult_3003",
+    "name": "赤星锁",
+    "type": "ULTIMATE",
+    "range": "ALL",
+    "damageType": "PHYSICAL",
+    "multiplier": 1.45,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "孙尚香催动无双灵力重创敌军。"
+  },
+  {
+    "id": "skill_gen_ult_3015",
+    "name": "天绝术",
+    "type": "ULTIMATE",
+    "range": "ALL",
+    "damageType": "MAGICAL",
+    "multiplier": 1.45,
+    "rageCost": 100,
+    "rageGainOnHit": 0,
+    "effects": [],
+    "description": "玉帝催动无双灵力重创敌军。"
   }
 ]

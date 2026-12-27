@@ -7,6 +7,7 @@
  * - 切换免费、无冷却、不写任何货币扣减；严格校验拥有权与归一化星域兼容性。
  */
 import {
+  calcMainHeroFormUnlockProgress,
   DEFAULT_MAIN_HERO_ACTIVE_SKILL_ID,
   DEFAULT_MAIN_HERO_FORM_ID,
   MAIN_HERO_FORM_BY_ID,
@@ -20,12 +21,17 @@ import {
   isMainHeroSkillBattleReady,
   isMainHeroSkillCompatible,
   type MainHeroFormsResponse,
+  type MainHeroProgressionOverview,
   type MainHeroSwitchRequest,
   type MainHeroSwitchResponse,
 } from '@js/shared';
 import type { DatabaseHandle } from '../db/client.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
 import { appError } from '../lib/errors.js';
+import {
+  getMainHeroPracticeSnapshot,
+  type MainHeroPracticeSnapshot,
+} from './main-hero-star-progression.js';
 
 export interface MainHeroSyncResult {
   currentFormId: string;
@@ -33,6 +39,8 @@ export interface MainHeroSyncResult {
   ownedFormIds: Set<string>;
   ownedSkillIds: Set<string>;
   playerLevel: number;
+  practice: number;
+  starTech: MainHeroPracticeSnapshot['starTech'];
   newlyUnlockedFormIds: string[];
   newlyUnlockedSkillIds: string[];
 }
@@ -41,6 +49,7 @@ export async function syncMainHeroProgression(
   repos: Repositories,
   playerId: string,
   now: number,
+  options: { tablesDir?: string } = {},
 ): Promise<MainHeroSyncResult> {
   const [player, existingForms, existingSkills] = await Promise.all([
     repos.players.findById(playerId),
@@ -48,11 +57,20 @@ export async function syncMainHeroProgression(
     repos.mainHero.listSkills(playerId),
   ]);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  const { practice, starTech, config } = await getMainHeroPracticeSnapshot(
+    repos,
+    playerId,
+    options.tablesDir,
+  );
 
   const ownedFormIds = new Set(existingForms.map((f) => f.formId));
   const ownedSkillIds = new Set(existingSkills.map((s) => s.skillId));
 
-  const evaluation = evaluateMainHeroProgressionUnlocks();
+  const evaluation = evaluateMainHeroProgressionUnlocks({
+    playerLevel: player.level,
+    practice,
+    starTechRows: config.starTechs,
+  });
   const newlyUnlockedFormIds: string[] = [];
   const newlyUnlockedSkillIds: string[] = [];
 
@@ -118,6 +136,8 @@ export async function syncMainHeroProgression(
     ownedFormIds,
     ownedSkillIds,
     playerLevel: player.level,
+    practice,
+    starTech,
     newlyUnlockedFormIds,
     newlyUnlockedSkillIds,
   };
@@ -126,10 +146,43 @@ export async function syncMainHeroProgression(
 /** 兼容旧名：同步主角默认与养成解锁状态。 */
 export const ensureMainHeroDefaults = syncMainHeroProgression;
 
+/** R3-C 主角进阶总览：修为、星灵节点、四形态解锁进度（供面板与接口复用）。 */
+export async function getMainHeroProgressionOverview(
+  db: DatabaseHandle,
+  playerId: string,
+  now: number,
+  tablesDir?: string,
+): Promise<MainHeroProgressionOverview> {
+  return db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const { ownedFormIds } = await syncMainHeroProgression(repos, playerId, now, { tablesDir });
+    const player = await repos.players.findById(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const snapshot = await getMainHeroPracticeSnapshot(repos, playerId, tablesDir);
+    return {
+      playerLevel: player.level,
+      practice: snapshot.practice,
+      divineSoul: snapshot.divineSoul,
+      starTech: snapshot.starTech,
+      forms: MAIN_HERO_FORM_DEFS.map((def) =>
+        calcMainHeroFormUnlockProgress(
+          def.id,
+          def.unlock,
+          player.level,
+          snapshot.practice,
+          ownedFormIds.has(def.id),
+          snapshot.config.talentPagePreviewThreshold,
+        ),
+      ),
+    };
+  });
+}
+
 export async function getMainHeroFormsState(
   db: DatabaseHandle,
   playerId: string,
   now: number,
+  tablesDir?: string,
 ): Promise<MainHeroFormsResponse> {
   return db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
@@ -139,7 +192,10 @@ export async function getMainHeroFormsState(
       ownedFormIds,
       ownedSkillIds,
       playerLevel,
-    } = await syncMainHeroProgression(repos, playerId, now);
+      practice,
+      starTech,
+    } = await syncMainHeroProgression(repos, playerId, now, { tablesDir });
+    const { config } = await getMainHeroPracticeSnapshot(repos, playerId, tablesDir);
 
     const forms = MAIN_HERO_FORM_DEFS.map((def) => {
       const normalSkill = MAIN_HERO_SKILL_BY_ID.get(def.normalSkillId);
@@ -160,6 +216,23 @@ export async function getMainHeroFormsState(
               requirePractice: def.unlock.requirePractice,
             };
 
+      const unlockProgress =
+        unlock.kind === 'initial'
+          ? { progress: 1, previewUnlocked: true, requiredLevel: 0, requiredPractice: 0 }
+          : (() => {
+              const requiredPractice = unlock.requirePractice;
+              const progress =
+                requiredPractice <= 0
+                  ? 1
+                  : Math.min(1, Math.max(0, practice / requiredPractice));
+              return {
+                progress: Math.round(progress * 10000) / 10000,
+                previewUnlocked: ownedFormIds.has(def.id) || progress >= config.talentPagePreviewThreshold,
+                requiredLevel: unlock.level,
+                requiredPractice,
+              };
+            })();
+
       return {
         id: def.id,
         name: def.name,
@@ -173,6 +246,10 @@ export async function getMainHeroFormsState(
         owned: ownedFormIds.has(def.id),
         unlock,
         compatibleSkillIds,
+        unlockProgress: unlockProgress.progress,
+        previewUnlocked: unlockProgress.previewUnlocked,
+        requiredLevel: unlockProgress.requiredLevel,
+        requiredPractice: unlockProgress.requiredPractice,
       };
     });
 
@@ -192,6 +269,11 @@ export async function getMainHeroFormsState(
       currentActiveSkillId,
       progression: {
         playerLevel,
+        practice,
+        starTechValue: starTech.value,
+        starTechEligibleCount: starTech.eligibleCount,
+        starTechNextRequirePractice: starTech.nextRequirePractice,
+        talentPagePreviewThreshold: config.talentPagePreviewThreshold,
       },
       forms,
       skills,
@@ -218,7 +300,7 @@ export async function switchMainHero(
     if (!ownedFormIds.has(targetFormId)) {
       const hint =
         formDef.unlock.kind === 'star-tech'
-          ? `（需星灵科技 Lv.${formDef.unlock.level} 解锁）`
+          ? `（需等级 Lv.${formDef.unlock.level} 且修为达到 ${formDef.unlock.requirePractice}）`
           : '（由创角流程或 GM 调试发放）';
       throw appError('MAIN_HERO_FORM_LOCKED', `尚未解锁形态「${formDef.name}」${hint}`);
     }

@@ -28,10 +28,14 @@ const packPath = resolve(here, '../../../../data/tables/seed/wp8-progression.jso
 const pack = Wp8ProgressionPackSchema.parse(JSON.parse(readFileSync(packPath, 'utf8')));
 
 describe('WP8 配置包与纯函数', () => {
-  it('整包 Zod 校验并精确覆盖 24 张原表行数与缺失表', () => {
+  it('整包 Zod 校验并精确覆盖 28 张原表行数与缺失表', () => {
     expect(pack.schemaVersion).toBe(1);
-    expect(pack.meta.tableCount).toBe(24);
-    expect(pack.meta.totalRows).toBe(15654);
+    expect(pack.meta.tableCount).toBe(28);
+    expect(pack.meta.totalRows).toBe(15796);
+    expect(pack.tables.general_book_guards?.length ?? 0).toBeGreaterThan(0);
+    expect(pack.tables.divine_trial_stages?.length ?? 0).toBeGreaterThan(0);
+    expect(pack.tables.divine_general_settings?.length ?? 0).toBeGreaterThan(0);
+    expect(pack.tables.divine_general_training?.length ?? 0).toBeGreaterThan(0);
     expect(pack.tables.general_book_templates).toHaveLength(83);
     expect(pack.tables.general_book_user_armys).toHaveLength(614);
     expect(pack.tables.general_star_categorys).toHaveLength(9);

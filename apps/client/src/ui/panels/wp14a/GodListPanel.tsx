@@ -75,7 +75,11 @@ export function GodListPanel() {
         tone: 'success',
         title: `${slot.name}升至 Lv.${res.slot.level}`,
         message: res.cost
-          ? `消耗 ${formatNumber(res.cost.copper)} 铜钱 / ${formatNumber(res.cost.spirit)} 灵气`
+          ? res.materials.length > 0
+            ? `消耗神性元素 ${res.materials.length} 种 · 共 ${formatNumber(
+                res.materials.reduce((sum, need) => sum + need.amount, 0),
+              )}`
+            : undefined
           : undefined,
       });
       await load();
@@ -129,7 +133,10 @@ export function GodListPanel() {
               </div>
               <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
                 <StatLine label="已装备槽位" value={`${data.summary.equippedCount}`} />
-                <StatLine label="已领成就" value={`${data.summary.claimedAchievementCount}/216`} />
+                <StatLine
+                  label="已领成就"
+                  value={`${data.summary.claimedAchievementCount}/${data.achievements.length}`}
+                />
                 <StatLine label="全队攻击" value={`+${formatNumber(data.summary.atk)}`} />
                 <StatLine label="全队生命/防御" value={`+${formatNumber(data.summary.hp)}/+${formatNumber(data.summary.def)}`} />
                 <StatLine label="增伤" value={`${(data.summary.dmgBonus * 100).toFixed(1)}%`} />
@@ -151,7 +158,6 @@ export function GodListPanel() {
                       slot.allowedTemplateIds.includes(hero.templateId),
                     );
                     const canEquip = !slot.equippedHero && matchedHero !== undefined;
-                    const upgradeCost = slot.nextUpgrade?.cost;
                     return (
                       <article
                         key={slot.id}
@@ -182,6 +188,32 @@ export function GodListPanel() {
                             <span className="text-mist-400">需拥有该槽指定神将</span>
                           )}
                         </div>
+                        {slot.nextUpgrade && slot.nextUpgrade.materials.length > 0 ? (
+                          <div
+                            data-testid={`god-slot-materials-${slot.id}`}
+                            className="mt-2 space-y-1 rounded-[12px] bg-ink-950/40 px-2.5 py-2 text-[12px]"
+                          >
+                            {slot.nextUpgrade.materials.map((mat) => {
+                              const owned =
+                                data.materials.find((item) => item.elementId === mat.elementId)
+                                  ?.amount ?? 0;
+                              const enough = owned >= mat.amount;
+                              return (
+                                <div
+                                  key={mat.elementId}
+                                  className={`flex items-center justify-between gap-2 ${
+                                    enough ? 'text-jade-300' : 'text-cinnabar-400'
+                                  }`}
+                                >
+                                  <span className="truncate">{mat.label}</span>
+                                  <span className="shrink-0 tabular-nums">
+                                    {formatNumber(owned)}/{formatNumber(mat.amount)}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : null}
                         <div className="mt-2 flex flex-wrap gap-2">
                           {slot.equippedHero ? (
                             <SealButton
@@ -215,7 +247,7 @@ export function GodListPanel() {
                           >
                             {slot.nextUpgrade === null
                               ? '已满级'
-                              : `升级 ${formatNumber(upgradeCost?.copper ?? 0)}铜`}
+                              : `升级（神性元素 ${slot.nextUpgrade.materials.length} 种）`}
                           </SealButton>
                         </div>
                       </article>
@@ -291,8 +323,10 @@ export function GodListPanel() {
                   )}
                 </div>
                 <div className="mt-3 rounded-[14px] border border-gold-300/20 bg-gold-300/5 p-3 text-[12px] text-mist-300">
-                  神性元素 {data.elements.length} 种 · 已接入升级技能表 {data.skillUpgradeRows.length} 行
-                  （原版 pkl 缺失时如实为空）。
+                  神性元素 {data.elements.length} 种 · 神格槽升级消耗神性元素材料；
+                  {data.skillUpgradeRows.length > 0
+                    ? `技能升级表 ${data.skillUpgradeRows.length} 行。`
+                    : '技能升级表暂未开放。'}
                 </div>
               </section>
             </div>

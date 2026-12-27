@@ -241,6 +241,69 @@ export const Wp8GeneralUpgradeExpConsumeRowSchema = z
   })
   .passthrough();
 
+/**
+ * Ch.20 神将录守卫：收录图鉴前必须打赢的配置化守卫战。
+ * enemy_template_ids 必须全部命中武将表；book_id 对应 general_book_templates.id。
+ */
+export const Wp8GeneralBookGuardRowSchema = z
+  .object({
+    id: z.number().int(),
+    book_id: z.number().int(),
+    enemy_template_ids: z.array(z.string().min(1)).min(1),
+    enemy_level: z.number().int().min(1),
+    enemy_star: z.number().int().min(1),
+    max_rounds: z.number().int().min(1),
+  })
+  .strict();
+export type Wp8GeneralBookGuardRow = z.infer<typeof Wp8GeneralBookGuardRowSchema>;
+
+/**
+ * Ch.21 神将试炼：每个神将星树（divine_general_star_starts.id）的每日试炼关卡配置。
+ */
+export const Wp8DivineTrialStageRowSchema = z
+  .object({
+    id: z.number().int(),
+    tree_id: z.number().int(),
+    min_player_level: z.number().int().min(1),
+    enemy_template_ids: z.array(z.string().min(1)).min(1),
+    enemy_level: z.number().int().min(1),
+    enemy_star: z.number().int().min(1),
+    max_rounds: z.number().int().min(1),
+    daily_limit: z.number().int().min(1),
+    soul_reward: z.number().int().min(0),
+    skill_point_reward: z.number().int().min(0),
+  })
+  .strict();
+export type Wp8DivineTrialStageRow = z.infer<typeof Wp8DivineTrialStageRowSchema>;
+
+/**
+ * Ch.22 将星培养/兑换参数：去硬编码 77 号将升级表与铜钱兑换常量。
+ */
+export const Wp8DivineGeneralSettingsRowSchema = z
+  .object({
+    id: z.number().int(),
+    train_max_level: z.number().int().min(1),
+    train_exp_per_item: z.number().int().min(1),
+    train_copper_cost: z.number().int().min(0),
+    soul_copper_cost: z.number().int().min(0),
+    soul_daily_limit: z.number().int().min(0),
+    skill_points_per_soul: z.number().int().min(1),
+  })
+  .strict();
+export type Wp8DivineGeneralSettingsRow = z.infer<typeof Wp8DivineGeneralSettingsRowSchema>;
+
+/**
+ * Ch.22 神将培养等级经验表（level 为该级所需经验；从 level 1 起逐级判定）。
+ */
+export const Wp8DivineGeneralTrainingRowSchema = z
+  .object({
+    id: z.number().int(),
+    level: z.number().int().min(2),
+    exp: z.number().int().min(0),
+  })
+  .strict();
+export type Wp8DivineGeneralTrainingRow = z.infer<typeof Wp8DivineGeneralTrainingRowSchema>;
+
 const Wp8UnknownTableSchema = z.array(z.record(z.string(), z.unknown())).optional();
 
 export const Wp8ProgressionTablesSchema = z
@@ -272,6 +335,10 @@ export const Wp8ProgressionTablesSchema = z
     general_shengjie_skill: Wp8UnknownTableSchema,
     card_rank_up: Wp8UnknownTableSchema,
     general_recruit: Wp8UnknownTableSchema,
+    general_book_guards: z.array(Wp8GeneralBookGuardRowSchema).optional(),
+    divine_trial_stages: z.array(Wp8DivineTrialStageRowSchema).optional(),
+    divine_general_settings: z.array(Wp8DivineGeneralSettingsRowSchema).optional(),
+    divine_general_training: z.array(Wp8DivineGeneralTrainingRowSchema).optional(),
   })
   .passthrough();
 
@@ -516,11 +583,34 @@ export const Wp8ProgressionStateSchema = z.object({
     exchangeRate: z.object({
       soulCost: z.number().int(),
       skillPointsPerSoul: z.number().int(),
+      copperCostPerSoul: z.number().int().optional(),
+      dailySoulLimit: z.number().int().optional(),
+      soulBoughtToday: z.number().int().optional(),
     }),
     trainCost: z.object({
       expPerTrain: z.number().int(),
       copperCost: z.number().int(),
+      maxLevel: z.number().int().optional(),
     }),
+    trials: z
+      .array(
+        z.object({
+          questId: z.string(),
+          treeId: z.number().int(),
+          name: z.string(),
+          minPlayerLevel: z.number().int(),
+          enemyTemplateIds: z.array(z.string()),
+          enemyLevel: z.number().int(),
+          enemyStar: z.number().int(),
+          maxRounds: z.number().int(),
+          dailyLimit: z.number().int(),
+          attemptsUsed: z.number().int(),
+          completed: z.boolean(),
+          soulReward: z.number().int(),
+          skillPointReward: z.number().int(),
+        }),
+      )
+      .optional(),
   }),
   generalUpgrades: z.object({
     records: z.array(Wp8GeneralUpgradeRecordSchema),
@@ -561,6 +651,14 @@ export const Wp8GeneralBookItemSchema = z.object({
   bonusLabel: z.string(),
   owned: z.boolean(),
   deployedSlot: z.number().int().nullable(),
+  guard: z
+    .object({
+      enemyTemplateIds: z.array(z.string()),
+      enemyLevel: z.number().int(),
+      enemyStar: z.number().int(),
+      maxRounds: z.number().int(),
+    })
+    .optional(),
 });
 export type Wp8GeneralBookItem = z.infer<typeof Wp8GeneralBookItemSchema>;
 

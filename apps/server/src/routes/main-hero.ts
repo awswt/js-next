@@ -5,6 +5,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import {
   MainHeroSwitchRequestSchema,
   MainHeroTalentUpgradeRequestSchema,
+  type MainHeroProgressionOverview,
   type MainHeroFormsResponse,
   type MainHeroSwitchResponse,
   type MainHeroTalentUpgradeResponse,
@@ -12,7 +13,11 @@ import {
 } from '@js/shared';
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { appError, parseInput } from '../lib/errors.js';
-import { getMainHeroFormsState, switchMainHero } from '../services/main-hero.js';
+import {
+  getMainHeroFormsState,
+  getMainHeroProgressionOverview,
+  switchMainHero,
+} from '../services/main-hero.js';
 import { getMainHeroTalentsState, upgradeMainHeroTalent } from '../services/main-hero-talents.js';
 
 export const mainHeroRoutes: FastifyPluginAsync = async (app) => {
@@ -20,8 +25,17 @@ export const mainHeroRoutes: FastifyPluginAsync = async (app) => {
 
   app.get('/main-hero/forms', { preHandler: requireAuth(ctx) }, async (request): Promise<MainHeroFormsResponse> => {
     const auth = getAuth(request);
-    return getMainHeroFormsState(ctx.db, auth.playerId, ctx.now());
+    return getMainHeroFormsState(ctx.db, auth.playerId, ctx.now(), ctx.tables.dir);
   });
+
+  app.get(
+    '/main-hero/progression',
+    { preHandler: requireAuth(ctx) },
+    async (request): Promise<MainHeroProgressionOverview> => {
+      const auth = getAuth(request);
+      return getMainHeroProgressionOverview(ctx.db, auth.playerId, ctx.now(), ctx.tables.dir);
+    },
+  );
 
   app.post('/main-hero/switch', { preHandler: requireAuth(ctx) }, async (request): Promise<MainHeroSwitchResponse> => {
     const auth = getAuth(request);
@@ -34,7 +48,7 @@ export const mainHeroRoutes: FastifyPluginAsync = async (app) => {
 
   app.get('/main-hero/talents', { preHandler: requireAuth(ctx) }, async (request): Promise<MainHeroTalentsResponse> => {
     const auth = getAuth(request);
-    return getMainHeroTalentsState(ctx.db, auth.playerId, ctx.now());
+    return getMainHeroTalentsState(ctx.db, auth.playerId, ctx.now(), ctx.tables.dir);
   });
 
   app.post(
@@ -46,7 +60,7 @@ export const mainHeroRoutes: FastifyPluginAsync = async (app) => {
         throw appError('CONFLICT', '当前正处于实时对决中，请先结束战斗后再进行天赋升星');
       }
       const body = parseInput(MainHeroTalentUpgradeRequestSchema, request.body);
-      return upgradeMainHeroTalent(ctx.db, auth.playerId, body.formId, ctx.now());
+      return upgradeMainHeroTalent(ctx.db, auth.playerId, body.formId, ctx.now(), ctx.tables.dir);
     },
   );
 };

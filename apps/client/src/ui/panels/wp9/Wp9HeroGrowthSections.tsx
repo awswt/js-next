@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Wp9BonusBundle, Wp9BondStateResponse, Wp9GeneralQuestsResponse, Wp9TalentStateResponse } from '@js/shared';
+import type {
+  Wp9BonusBundle,
+  Wp9BondStateResponse,
+  Wp9GeneralQuestActionResponse,
+  Wp9GeneralQuestsResponse,
+  Wp9TalentStateResponse,
+} from '@js/shared';
 import { formatNumber } from '../../../lib/format';
 import { wp9Api } from '../../../net/wp9-api';
 import { usePlayerStore } from '../../../stores/player-store';
@@ -217,6 +223,12 @@ export function Wp9OrangeQuestSection() {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [selectedChain, setSelectedChain] =
     useState<Wp9GeneralQuestsResponse['chains'][number]['key']>('guanyu');
+  const [lastBattle, setLastBattle] = useState<{
+    questName: string;
+    won: boolean;
+    enemies: Wp9GeneralQuestActionResponse['enemies'];
+    rounds: number;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pushToast = useUiStore((state) => state.pushToast);
 
@@ -238,6 +250,14 @@ export function Wp9OrangeQuestSection() {
     try {
       const result = await wp9Api.generalQuestAction(questId, action);
       setData(result.state);
+      if (action === 'challenge' && result.won !== null) {
+        setLastBattle({
+          questName: result.quest.name,
+          won: result.won,
+          enemies: result.enemies,
+          rounds: result.battleReport?.rounds.length ?? 0,
+        });
+      }
       pushToast({
         tone: action === 'claim' ? 'reward' : result.won ? 'success' : 'error',
         title:
@@ -251,7 +271,7 @@ export function Wp9OrangeQuestSection() {
         message: result.unlockedHeroTemplateId
           ? `解锁橙将 ${result.quest.chainGeneralName}`
           : result.unappliedRewards.length > 0
-            ? `原版奖励已登记：${result.unappliedRewards.map((entry) => entry.label).join(' · ')}`
+            ? `待映射奖励已登记：${result.unappliedRewards.map((entry) => entry.label).join(' · ')}`
           : action === 'claim'
             ? result.reputationGained > 0
               ? `声望 +${formatNumber(result.reputationGained)}`
@@ -259,6 +279,35 @@ export function Wp9OrangeQuestSection() {
             : result.quest.isPremium
               ? '活动进度 / 精彩活动积分 +10'
               : '已消耗 10 体力',
+      });
+      await usePlayerStore.getState().fetchState({ silent: true });
+    } catch {
+      // http 层统一提示
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const runSupport = async (kind: 'news' | 'chain' | 'free', id: number) => {
+    if (busyKey) return;
+    const key = `${kind}:${id}`;
+    setBusyKey(key);
+    try {
+      const result =
+        kind === 'news'
+          ? await wp9Api.claimPremiumNews(id)
+          : kind === 'chain'
+            ? await wp9Api.activatePremiumChain(id)
+            : await wp9Api.claimPurpleFreeGen(id);
+      setData(result.state);
+      pushToast({
+        tone: 'success',
+        title: result.message,
+        message: result.unlockedHeroTemplateId
+          ? `解锁武将 ${result.unlockedHeroTemplateId}`
+          : result.rewards.length > 0
+            ? `奖励已入账 ×${result.rewards.length}`
+            : '服务端已结算',
       });
       await usePlayerStore.getState().fetchState({ silent: true });
     } catch {
@@ -340,7 +389,7 @@ export function Wp9OrangeQuestSection() {
             <b className="text-[13px] text-gold-100">{activeChain.generalName}</b>
             <span className="ml-2 text-mist-300">
               {activeChain.source === 'premium_quests'
-                ? `UI #${activeChain.uiButtonId} ${activeChain.uiButtonName} · 原版精彩活动任务`
+                ? `UI #${activeChain.uiButtonId} ${activeChain.uiButtonName} · 精彩活动任务`
                 : `UI #${activeChain.uiButtonId} ${activeChain.uiButtonName} · 常规橙将招募链`}
             </span>
           </span>
@@ -410,7 +459,7 @@ export function Wp9OrangeQuestSection() {
             <p className="mt-1 text-[11px] text-jade-200">奖励：{quest.rewardText}</p>
             {quest.unappliedRewardText ? (
               <p className="mt-0.5 text-[11px] leading-4 text-gold-200/80">
-                原档登记：{quest.unappliedRewardText}（不伪造到账）
+                待映射奖励：{quest.unappliedRewardText}（已登记，不伪造到账）
               </p>
             ) : null}
             <div className="mt-2 flex gap-1.5">
@@ -442,6 +491,134 @@ export function Wp9OrangeQuestSection() {
           </article>
         );
       })}
+
+      {lastBattle ? (
+        <div
+          className="rounded-xl border border-white/10 bg-ink-950/40 p-2.5 text-[11px] leading-4 text-mist-200"
+          data-testid="wp9-last-battle"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-gold-100">上一场战斗 · {lastBattle.questName}</span>
+            <span
+              className={`rounded-full border px-1.5 py-0.5 ${
+                lastBattle.won
+                  ? 'border-jade-400/40 bg-jade-500/10 text-jade-200'
+                  : 'border-red-400/40 bg-red-500/10 text-red-200'
+              }`}
+            >
+              {lastBattle.won ? '胜利' : '失败'}
+            </span>
+          </div>
+          <p className="mt-1 text-mist-300">
+            {lastBattle.rounds > 0 ? `共 ${lastBattle.rounds} 回合 · ` : ''}敌方阵容：
+            {lastBattle.enemies.length > 0
+              ? lastBattle.enemies
+                  .map((enemy) => `${enemy.name} Lv.${enemy.level} ${enemy.star}★`)
+                  .join('、')
+              : '未记录'}
+          </p>
+        </div>
+      ) : null}
+
+      <section className="space-y-1.5" data-testid="wp9-premium-chains">
+        <h3 className="text-[12px] font-semibold text-gold-100">至尊任务链</h3>
+        {data.premiumChains.map((chain) => (
+          <article
+            key={chain.generalTemplateId}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-ink-950/35 p-2.5 text-[11px] text-mist-200"
+          >
+            <div className="min-w-0">
+              <div className="text-[12px] font-semibold text-mist-100">
+                {chain.generalName} · {chain.questIds.length} 阶（起始任务 #{chain.startQuestId}）
+              </div>
+              <p className="mt-0.5 text-mist-300">
+                {chain.active
+                  ? `已激活 · 已领取 ${chain.claimedCount}/${chain.questIds.length}`
+                  : chain.owned
+                    ? '已拥有对应橙将，可激活至尊任务链'
+                    : '需先拥有对应橙将'}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={busyKey !== null || chain.active || !chain.owned}
+              onClick={() => void runSupport('chain', chain.generalTemplateId)}
+              className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border border-gold-300/35 bg-gold-300/15 px-3 text-[11px] font-semibold text-gold-100 disabled:opacity-45 ${FOCUS_RING}`}
+            >
+              {busyKey === `chain:${chain.generalTemplateId}`
+                ? '激活中…'
+                : chain.active
+                  ? '已激活'
+                  : '激活至尊任务链'}
+            </button>
+          </article>
+        ))}
+      </section>
+
+      <section className="space-y-1.5" data-testid="wp9-premium-news">
+        <h3 className="text-[12px] font-semibold text-gold-100">精彩活动新闻</h3>
+        {data.premiumNews.map((news) => (
+          <article
+            key={news.id}
+            className="rounded-xl border border-white/10 bg-ink-950/35 p-2.5 text-[11px] leading-4 text-mist-200"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[12px] font-semibold text-mist-100">活动新闻 #{news.id}</div>
+                <p className="mt-0.5 text-mist-300">{news.desc}</p>
+                <p className="mt-0.5 text-mist-300">当前进度：{news.conditionText}</p>
+                <p className="mt-0.5 text-jade-200">奖励：{news.rewardText}</p>
+              </div>
+              <span className="shrink-0 rounded-full border border-white/10 px-1.5 py-0.5 text-mist-300">
+                {news.claimed ? '已领取' : news.claimable ? '可领取' : '未达标'}
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={busyKey !== null || news.claimed || !news.claimable}
+              onClick={() => void runSupport('news', news.id)}
+              className={`mt-2 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-gold-300/35 bg-gold-300/15 px-3 text-[11px] font-semibold text-gold-100 disabled:opacity-45 ${FOCUS_RING}`}
+            >
+              {busyKey === `news:${news.id}` ? '领取中…' : news.claimed ? '已领取' : '领取活动新闻'}
+            </button>
+          </article>
+        ))}
+      </section>
+
+      <section className="space-y-1.5" data-testid="wp9-purple-free-gens">
+        <h3 className="text-[12px] font-semibold text-gold-100">免费紫将</h3>
+        {data.purpleFreeGens.map((gen) => (
+          <article
+            key={`${gen.origin}:${gen.generalTemplateId}`}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-ink-950/35 p-2.5 text-[11px] text-mist-200"
+          >
+            <div className="min-w-0">
+              <div className="text-[12px] font-semibold text-mist-100">
+                {gen.originName} → {gen.generalName}
+              </div>
+              <p className="mt-0.5 text-mist-300">
+                {gen.claimed
+                  ? '已领取'
+                  : gen.owned
+                    ? `已拥有「${gen.originName}」，可领取「${gen.generalName}」`
+                    : `需先拥有「${gen.originName}」`}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={busyKey !== null || gen.claimed || !gen.owned}
+              onClick={() => void runSupport('free', gen.generalTemplateId)}
+              className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border border-jade-400/45 bg-jade-500/15 px-3 text-[11px] font-semibold text-jade-200 disabled:opacity-45 ${FOCUS_RING}`}
+            >
+              {busyKey === `free:${gen.generalTemplateId}`
+                ? '领取中…'
+                : gen.claimed
+                  ? '已领取'
+                  : '领取免费紫将'}
+            </button>
+          </article>
+        ))}
+      </section>
     </div>
   );
 }

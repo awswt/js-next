@@ -445,6 +445,9 @@ async function buildCodexState(exec: DbExecutor, data: Wp12ContentFile, playerId
     if (tpl.param1 !== undefined) view.param1 = tpl.param1;
     if (tpl.treasureType !== undefined) view.treasureType = tpl.treasureType;
     if (tpl.requireDays !== undefined) view.requireDays = tpl.requireDays;
+    if (tpl.displayName !== undefined) view.displayName = tpl.displayName;
+    if (tpl.iconKind !== undefined) view.iconKind = tpl.iconKind;
+    if (tpl.iconKey !== undefined) view.iconKey = tpl.iconKey;
     return view;
   });
   const treasureViews: Wp12CodexTreasureView[] = treasures.map((treasure) => {
