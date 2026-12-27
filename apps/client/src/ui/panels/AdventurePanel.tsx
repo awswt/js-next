@@ -97,12 +97,16 @@ export function DongtianGraveBoard({
     () => new Set(heroOptions.map((hero) => hero.id)),
     [heroOptions],
   );
-  const selectedHeroIds = pickedHeroIds.filter((heroId) => availableHeroIds.has(heroId));
+  const maxDispatchHeroes = Math.max(1, state.dispatchMaxHeroes ?? 3);
+  const selectedHeroIds = pickedHeroIds
+    .filter((heroId) => availableHeroIds.has(heroId))
+    .slice(0, maxDispatchHeroes);
   const toggleHero = (heroId: string) => {
     setPickedHeroIds((previous) => {
-      if (previous.includes(heroId)) return previous.filter((id) => id !== heroId);
-      if (previous.length >= 9) return previous;
-      return [...previous, heroId];
+      const valid = previous.filter((id) => availableHeroIds.has(id));
+      if (valid.includes(heroId)) return valid.filter((id) => id !== heroId);
+      if (valid.length >= maxDispatchHeroes) return valid;
+      return [...valid, heroId];
     });
   };
 
@@ -169,7 +173,7 @@ export function DongtianGraveBoard({
           data-testid="p7-dongtian-hero-pick"
         >
           <div className="mb-1 text-[12px] font-semibold text-gold-100/90">
-            驻守武将（点选，1-9 名）· 已选 {selectedHeroIds.length}
+            驻守武将（点选，1-{maxDispatchHeroes} 名）· 已选 {selectedHeroIds.length}/{maxDispatchHeroes}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {heroOptions.length === 0 ? (

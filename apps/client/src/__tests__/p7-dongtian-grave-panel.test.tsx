@@ -73,6 +73,7 @@ function buildState(): P7DongtianGraveState {
   return {
     date: '2026-12-26',
     playerLevel: 85,
+    dispatchMaxHeroes: 3,
     dongtianDaily: { used: 1, limit: 10 },
     graveDaily: { used: 2, limit: 10 },
     dongtians: [
@@ -213,7 +214,8 @@ describe('R3-B 31 地宫 + 32 洞天福地 客户端面板', () => {
     expect(html).toContain('已满级');
     expect(html).toContain('data-testid="p7-research-row-harvest"');
 
-    // 驻守武将点选：仅展示未被派驻的武将
+    // 驻守武将点选：仅展示未被派驻的武将，上限跟随服务端配置
+    expect(html).toContain('驻守武将（点选，1-3 名）· 已选 0/3');
     expect(html).toContain('data-testid="p7-hero-pick-hero_3"');
     expect(html).toContain('刘备 Lv.70');
     expect(html).not.toContain('p7-hero-pick-hero_1');

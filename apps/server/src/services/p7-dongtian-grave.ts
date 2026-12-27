@@ -735,6 +735,7 @@ export interface P7DongtianResearchResult {
 export interface P7DongtianGraveStateResult {
   date: string;
   playerLevel: number;
+  dispatchMaxHeroes: number;
   dongtianDaily: { used: number; limit: number };
   graveDaily: { used: number; limit: number };
   dongtians: Array<{
@@ -911,6 +912,7 @@ export async function getP7DongtianGraveState(
   return {
     date: today,
     playerLevel: player.level,
+    dispatchMaxHeroes: config.rules.dispatchMaxHeroes,
     dongtianDaily: { used: dongtianUsed, limit: config.rules.dongtianExploreDailyLimit },
     graveDaily: { used: graveUsed, limit: config.rules.graveDailyLimit },
     dongtians,

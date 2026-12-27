@@ -95,6 +95,7 @@ export type P7GraveStateItem = z.infer<typeof P7GraveStateItemSchema>;
 export const P7DongtianGraveStateSchema = z.object({
   date: z.string(),
   playerLevel: z.number().int(),
+  dispatchMaxHeroes: z.number().int().positive().default(3),
   dongtianDaily: DailyCounterSchema,
   graveDaily: DailyCounterSchema,
   dongtians: z.array(P7DongtianStateItemSchema),

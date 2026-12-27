@@ -1957,7 +1957,15 @@
  ],
  "activeSkillCombat": {
   "2189": {
-   "effects": []
+   "effects": [
+    {
+     "buffType": "ATK_UP",
+     "target": "SELF",
+     "value": 0.15,
+     "duration": 2,
+     "chance": 1
+    }
+   ]
   },
   "2190": {
    "effects": [
@@ -1971,7 +1979,15 @@
    ]
   },
   "2192": {
-   "effects": []
+   "effects": [
+    {
+     "buffType": "CRIT_UP",
+     "target": "SELF",
+     "value": 0.25,
+     "duration": 2,
+     "chance": 1
+    }
+   ]
   },
   "2193": {
    "effects": [
@@ -1985,7 +2001,15 @@
    ]
   },
   "2188": {
-   "effects": []
+   "effects": [
+    {
+     "buffType": "ATK_UP",
+     "target": "SELF",
+     "value": 0.15,
+     "duration": 2,
+     "chance": 1
+    }
+   ]
   },
   "2147": {
    "effects": [
@@ -2021,7 +2045,22 @@
    ]
   },
   "2197": {
-   "effects": []
+   "effects": [
+    {
+     "buffType": "ATK_UP",
+     "target": "ALLY",
+     "value": 0.15,
+     "duration": 3,
+     "chance": 1
+    },
+    {
+     "buffType": "CRIT_UP",
+     "target": "ALLY",
+     "value": 0.15,
+     "duration": 3,
+     "chance": 1
+    }
+   ]
   },
   "2175": {
    "effects": [
@@ -2035,10 +2074,26 @@
    ]
   },
   "2195": {
-   "effects": []
+   "effects": [
+    {
+     "buffType": "CRIT_UP",
+     "target": "SELF",
+     "value": 0.25,
+     "duration": 2,
+     "chance": 1
+    }
+   ]
   },
   "2198": {
-   "effects": []
+   "effects": [
+    {
+     "buffType": "CRIT_UP",
+     "target": "SELF",
+     "value": 0.3,
+     "duration": 2,
+     "chance": 1
+    }
+   ]
   },
   "2176": {
    "effects": [
@@ -2052,13 +2107,44 @@
    ]
   },
   "2196": {
-   "effects": []
+   "effects": [
+    {
+     "buffType": "BURN_DOT",
+     "target": "ENEMY",
+     "value": 0.25,
+     "duration": 2,
+     "chance": 1
+    }
+   ]
   },
   "2199": {
-   "effects": []
+   "effects": [
+    {
+     "buffType": "ATK_DOWN",
+     "target": "ENEMY",
+     "value": 0.15,
+     "duration": 2,
+     "chance": 1
+    }
+   ]
   },
   "2200": {
-   "effects": []
+   "effects": [
+    {
+     "buffType": "DEF_DOWN",
+     "target": "ENEMY",
+     "value": 0.2,
+     "duration": 2,
+     "chance": 1
+    },
+    {
+     "buffType": "ATK_UP",
+     "target": "SELF",
+     "value": 0.2,
+     "duration": 2,
+     "chance": 1
+    }
+   ]
   }
  }
 }
