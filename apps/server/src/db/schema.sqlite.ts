@@ -563,6 +563,8 @@ export const playerMainHeroCurrencies = sqliteTable('player_main_hero_currencies
     .references(() => players.id, { onDelete: 'cascade' }),
   practice: integer('practice').notNull().default(200),
   divineSoul: integer('divine_soul').notNull().default(50),
+  /** Wave R5：已点亮的最高星灵节点 id（0 未点亮；节点 id = 原版 star_techs 行 id 70/84/98…）。 */
+  starTechLevel: integer('star_tech_level').notNull().default(0),
   updatedAt: integer('updated_at').notNull(),
 });
 

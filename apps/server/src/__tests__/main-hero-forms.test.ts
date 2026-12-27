@@ -9,6 +9,7 @@ import {
   MAIN_HERO_SKILL_BY_ID,
   MAIN_HERO_SKILL_DEFS,
   MainHeroFormsResponseSchema,
+  MainHeroStarTechUpgradeResponseSchema,
   MainHeroSwitchResponseSchema,
   PlayerStateResponseSchema,
   isMainHeroSkillBattleReady,
@@ -17,6 +18,7 @@ import {
   resolveMainHeroBattleSkills,
   selectTargets,
   simulateBattle,
+  type MainHeroStarTechUpgradeResponse,
 } from '@js/shared';
 import { buildApp } from '../app.js';
 import { createRepositories } from '../db/repositories.js';
@@ -94,7 +96,7 @@ describe('Phase 9 WP7 主角形态与原版权威规则', () => {
       expect(initial.currentActiveSkillId).toBe('2189');
       expect(initial.progression).toMatchObject({
         playerLevel: 1,
-        practice: 0,
+        practice: INITIAL_MAIN_HERO_PRACTICE,
         starTechValue: 0,
         starTechEligibleCount: 0,
         talentPagePreviewThreshold: 0.75,
@@ -502,36 +504,76 @@ describe('Phase 9 WP7 主角形态与原版权威规则', () => {
     }
   });
 
-  it('R3-C 星灵科技使用累计修为解锁 1002，天赋升星扣费不会导致星灵进度或战力倒退', async () => {
+  it('R3-C/Wave R5 星灵科技扣费参悟到节点 70 解锁 1002，天赋升星不改变星灵进度', async () => {
     const app = await createTestApp();
     try {
       const player = await createPlayer(app);
       const headers = { authorization: `Bearer ${player.token}` };
       await app.context.db.withTransaction(async (tx) => {
         const repos = createRepositories(tx);
-        const now = Date.now();
-        await repos.players.update(player.playerId, { level: 70, updatedAt: now });
-        await repos.mainHero.upsertCurrencies(
-          player.playerId,
-          INITIAL_MAIN_HERO_PRACTICE + 310,
-          100,
-          now,
-        );
+        await repos.mainHero.upsertCurrencies(player.playerId, 5000, 100, Date.now());
       });
 
+      const initialForms = await getForms(app, player.token);
+      expect(initialForms.forms.find((f) => f.id === '1002')?.owned).toBe(false);
+      expect(initialForms.progression.starTechValue).toBe(0);
+
+      // Wave R5：星灵科技逐节点扣 require_practice；前 35 个节点累计消耗 3705 修为，
+      // 第 35 个节点 id=70（require_practice 310）点亮即解锁形态 1002 与其默认绝技 2190。
+      let lastUpgrade: MainHeroStarTechUpgradeResponse | null = null;
+      for (let step = 1; step <= 35; step += 1) {
+        const up = await app.inject({
+          method: 'POST',
+          url: '/api/v1/main-hero/star-tech/upgrade',
+          headers,
+        });
+        expect(up.statusCode).toBe(200);
+        lastUpgrade = MainHeroStarTechUpgradeResponseSchema.parse(up.json());
+        expect(lastUpgrade.value).toBe(step);
+      }
+      expect(lastUpgrade?.nodeId).toBe(70);
+      expect(lastUpgrade?.level).toBe(70);
+      expect(lastUpgrade?.cost).toBe(310);
+      expect(lastUpgrade?.currencies.practice).toBe(5000 - 3705);
+      expect(lastUpgrade?.newlyUnlockedFormIds).toContain('1002');
+      expect(lastUpgrade?.newlyUnlockedSkillIds).toContain('2190');
+
       const unlocked = await getForms(app, player.token);
-      expect(unlocked.progression.practice).toBe(310);
+      expect(unlocked.progression.starTechLevel).toBe(70);
+      expect(unlocked.progression.starTechValue).toBe(35);
+      expect(unlocked.progression.practice).toBe(1295);
+      expect(unlocked.progression.starTechNextRequirePractice).toBe(150);
       expect(unlocked.forms.find((f) => f.id === '1002')?.owned).toBe(true);
       expect(unlocked.skills.find((s) => s.id === '2190')?.owned).toBe(true);
       const beforeEligible = unlocked.progression.starTechEligibleCount ?? 0;
-      expect(beforeEligible).toBeGreaterThan(0);
+      expect(beforeEligible).toBe(35);
 
       const stateBefore = PlayerStateResponseSchema.parse(
         (await app.inject({ method: 'GET', url: '/api/v1/player/state', headers })).json(),
       );
       const heroBefore = stateBefore.heroes.find((h) => h.isMainHero)!;
 
-      // 连续给 1001 升 3 颗天赋星（消耗 30 + 45 + 60 = 135 修为余额）
+      // 余额不足时参悟星灵被 INSUFFICIENT_RESOURCES 拒绝，且不改变进度
+      await app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        await repos.mainHero.upsertCurrencies(player.playerId, 0, 100, Date.now());
+      });
+      const poor = await app.inject({
+        method: 'POST',
+        url: '/api/v1/main-hero/star-tech/upgrade',
+        headers,
+      });
+      expect(poor.statusCode).toBe(400);
+      expect(poor.json().code).toBe('INSUFFICIENT_RESOURCES');
+      expect(poor.json().message).toContain('修为不足');
+      const stillLocked = await getForms(app, player.token);
+      expect(stillLocked.progression.starTechValue).toBe(35);
+
+      // 补充修为后给 1001 连升 3 颗天赋星（每颗 2000 修为），星灵科技进度保持不变
+      await app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        await repos.mainHero.upsertCurrencies(player.playerId, 6000, 100, Date.now());
+      });
       for (let i = 0; i < 3; i += 1) {
         const up = await app.inject({
           method: 'POST',
@@ -543,7 +585,9 @@ describe('Phase 9 WP7 主角形态与原版权威规则', () => {
       }
 
       const after = await getForms(app, player.token);
-      expect(after.progression.practice).toBe(310);
+      expect(after.progression.practice).toBe(0);
+      expect(after.progression.starTechLevel).toBe(70);
+      expect(after.progression.starTechValue).toBe(35);
       expect(after.progression.starTechEligibleCount).toBe(beforeEligible);
       expect(after.forms.find((f) => f.id === '1002')?.owned).toBe(true);
 
@@ -551,8 +595,10 @@ describe('Phase 9 WP7 主角形态与原版权威规则', () => {
         (await app.inject({ method: 'GET', url: '/api/v1/player/state', headers })).json(),
       );
       const heroAfter = stateAfter.heroes.find((h) => h.isMainHero)!;
+      // 3 颗天赋星（1 星 spec_attack 240 / 2 星 spec_defence 180 / 3 星 spec_spell 120）叠加星灵科技平战属性
       expect(heroAfter.stats.atk).toBeGreaterThan(heroBefore.stats.atk);
-      expect(heroAfter.stats.hp).toBeGreaterThan(heroBefore.stats.hp);
+      expect(heroAfter.stats.def).toBeGreaterThanOrEqual(heroBefore.stats.def);
+      expect(stateAfter.player.combatPower).toBeGreaterThanOrEqual(stateBefore.player.combatPower);
     } finally {
       await app.close();
     }

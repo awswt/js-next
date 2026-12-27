@@ -15,6 +15,7 @@ import type { MainHeroActiveSkillCombat, MainHeroStarTechRow } from '../schemas/
 import {
   collectStarTechGrantedSkillIds,
   mergeMainHeroSkillCombat,
+  normalizeMainHeroStarTechLevel,
 } from './main-hero-star-progression.js';
 
 export const DEFAULT_MAIN_HERO_FORM_ID = '1001';
@@ -574,16 +575,15 @@ export const P0_INITIAL_OWNED_SKILL_IDS: readonly string[] = Object.freeze([DEFA
 export type MainHeroUnlockSource = 'initial' | 'star-tech';
 
 /**
- * 养成解锁判定（R3-C）：
- * - 传入玩家等级 + 修为 + star_techs 行时，按配置解锁 1002/1003/1004
- *   （等级达到 unlock.level 且修为达到 unlock.requirePractice）；
- * - 形态解锁时同时发放该形态的 defaultGiftSkillId，及修为已达成的星灵节点
- *   `skill` 奖励（仅限已在战斗白名单内的主动技）；
+ * 养成解锁判定（Wave R5：星灵科技扣费参悟 + 持久化节点）：
+ * - 传入已点亮星灵节点 id（starTechLevel）与 star_techs 行时，按配置解锁 1002/1003/1004
+ *   （已点亮节点 id 达到 unlock.level = 70/84/98，即对应 army_type 节点）；
+ * - 形态解锁时同时发放该形态的 defaultGiftSkillId，及已点亮节点的 `skill` 奖励
+ *   （仅限已在战斗白名单内的主动技）；
  * - 不传上下文时保持旧语义（仅初始形态 1001 + 初始主动技 2189）。
  */
 export function evaluateMainHeroProgressionUnlocks(ctx?: {
-  playerLevel: number;
-  practice: number;
+  starTechLevel: number;
   starTechRows: readonly MainHeroStarTechRow[];
 }): {
   unlockedForms: Array<{ formId: string; source: MainHeroUnlockSource }>;
@@ -603,12 +603,11 @@ export function evaluateMainHeroProgressionUnlocks(ctx?: {
     seenSkills.add(skillId);
     unlockedSkills.push({ skillId, source });
   };
-  const level = Math.max(0, Math.floor(ctx.playerLevel));
-  const practice = Math.max(0, Math.floor(ctx.practice));
+  const starTechLevel = normalizeMainHeroStarTechLevel(ctx.starTechRows, ctx.starTechLevel);
 
   for (const form of MAIN_HERO_FORM_DEFS) {
     if (form.unlock.kind !== 'star-tech') continue;
-    if (level < form.unlock.level || practice < form.unlock.requirePractice) continue;
+    if (starTechLevel < form.unlock.level) continue;
     unlockedForms.push({ formId: form.id, source: 'star-tech' });
     if (isMainHeroSkillBattleReady(form.defaultGiftSkillId)) {
       pushSkill(form.defaultGiftSkillId, 'star-tech');
@@ -616,7 +615,7 @@ export function evaluateMainHeroProgressionUnlocks(ctx?: {
   }
 
   const unlockedFormIds = unlockedForms.map((item) => item.formId);
-  for (const skillId of collectStarTechGrantedSkillIds(ctx.starTechRows, practice)) {
+  for (const skillId of collectStarTechGrantedSkillIds(ctx.starTechRows, starTechLevel)) {
     const def = MAIN_HERO_SKILL_BY_ID.get(skillId);
     if (!def || def.kind !== 'active' || !isMainHeroSkillBattleReady(skillId)) continue;
     if (!unlockedFormIds.some((formId) => isMainHeroSkillDomainCompatible(skillId, formId))) continue;

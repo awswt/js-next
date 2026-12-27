@@ -389,10 +389,17 @@ export function computeHeroStatsForRow(
     if (tb.defPct > 0) percentage.defPct = (percentage.defPct ?? 0) + tb.defPct;
     if (tb.critRateBonus > 0) percentage.critRateBonus = (percentage.critRateBonus ?? 0) + tb.critRateBonus;
     if (tb.spdFlat > 0) equipmentBonuses.push({ stat: 'SPEED', value: tb.spdFlat });
-    // R3-C 星灵科技（star_techs spec_*）平战属性
+    // R3-C 星灵科技（star_techs spec_*）与 Wave R5 星阶（army_stars）平战属性
     if ((tb.hpFlat ?? 0) > 0) equipmentBonuses.push({ stat: 'HP', value: tb.hpFlat! });
     if ((tb.atkFlat ?? 0) > 0) equipmentBonuses.push({ stat: 'ATK', value: tb.atkFlat! });
     if ((tb.defFlat ?? 0) > 0) equipmentBonuses.push({ stat: 'DEF', value: tb.defFlat! });
+    if ((tb.dmgBonus ?? 0) > 0) percentage.dmgBonus = (percentage.dmgBonus ?? 0) + tb.dmgBonus!;
+    if ((tb.dmgReduction ?? 0) > 0) {
+      percentage.dmgReduction = Math.min(0.95, (percentage.dmgReduction ?? 0) + tb.dmgReduction!);
+    }
+    if ((tb.critDamageBonus ?? 0) > 0) {
+      percentage.critDamageBonus = (percentage.critDamageBonus ?? 0) + tb.critDamageBonus!;
+    }
   }
   addPercentage(mods.wp9?.globalPercentage);
   addPercentage(wp9HeroBonus?.percentage);

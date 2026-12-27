@@ -7,6 +7,7 @@ import {
   MainHeroTalentUpgradeRequestSchema,
   type MainHeroProgressionOverview,
   type MainHeroFormsResponse,
+  type MainHeroStarTechUpgradeResponse,
   type MainHeroSwitchResponse,
   type MainHeroTalentUpgradeResponse,
   type MainHeroTalentsResponse,
@@ -17,6 +18,7 @@ import {
   getMainHeroFormsState,
   getMainHeroProgressionOverview,
   switchMainHero,
+  upgradeMainHeroStarTech,
 } from '../services/main-hero.js';
 import { getMainHeroTalentsState, upgradeMainHeroTalent } from '../services/main-hero-talents.js';
 
@@ -62,6 +64,18 @@ export const mainHeroRoutes: FastifyPluginAsync = async (app) => {
       }
       const body = parseInput(MainHeroTalentUpgradeRequestSchema, request.body);
       return upgradeMainHeroTalent(ctx.db, auth.playerId, body.formId, ctx.now(), ctx.tables.dir);
+    },
+  );
+
+  app.post(
+    '/main-hero/star-tech/upgrade',
+    { preHandler: requireAuth(ctx) },
+    async (request): Promise<MainHeroStarTechUpgradeResponse> => {
+      const auth = getAuth(request);
+      if (app.wsHub?.isPlayerInPvpBattle(auth.playerId)) {
+        throw appError('CONFLICT', '当前正处于实时对决中，请先结束战斗后再参悟星灵科技');
+      }
+      return upgradeMainHeroStarTech(ctx.db, auth.playerId, ctx.now(), ctx.tables.dir);
     },
   );
 };

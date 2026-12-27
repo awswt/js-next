@@ -16,12 +16,14 @@ import {
   MAIN_HERO_SKILL_DEFS,
   MAIN_HERO_STARTER_DEFS,
   evaluateMainHeroProgressionUnlocks,
+  findNextMainHeroStarTechRow,
   getMainHeroCompatibleSkills,
   isMainHeroFormBattleReady,
   isMainHeroSkillBattleReady,
   isMainHeroSkillCompatible,
   type MainHeroFormsResponse,
   type MainHeroProgressionOverview,
+  type MainHeroStarTechUpgradeResponse,
   type MainHeroSwitchRequest,
   type MainHeroSwitchResponse,
 } from '@js/shared';
@@ -42,6 +44,7 @@ export interface MainHeroSyncResult {
   ownedSkillIds: Set<string>;
   playerLevel: number;
   practice: number;
+  starTechLevel: number;
   starTech: MainHeroPracticeSnapshot['starTech'];
   newlyUnlockedFormIds: string[];
   newlyUnlockedSkillIds: string[];
@@ -59,7 +62,7 @@ export async function syncMainHeroProgression(
     repos.mainHero.listSkills(playerId),
   ]);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
-  const { practice, starTech, config } = await getMainHeroPracticeSnapshot(
+  const { practice, starTechLevel, starTech, config } = await getMainHeroPracticeSnapshot(
     repos,
     playerId,
     options.tablesDir,
@@ -69,8 +72,7 @@ export async function syncMainHeroProgression(
   const ownedSkillIds = new Set(existingSkills.map((s) => s.skillId));
 
   const evaluation = evaluateMainHeroProgressionUnlocks({
-    playerLevel: player.level,
-    practice,
+    starTechLevel,
     starTechRows: config.starTechs,
   });
   const newlyUnlockedFormIds: string[] = [];
@@ -139,6 +141,7 @@ export async function syncMainHeroProgression(
     ownedSkillIds,
     playerLevel: player.level,
     practice,
+    starTechLevel,
     starTech,
     newlyUnlockedFormIds,
     newlyUnlockedSkillIds,
@@ -170,8 +173,7 @@ export async function getMainHeroProgressionOverview(
         calcMainHeroFormUnlockProgress(
           def.id,
           def.unlock,
-          player.level,
-          snapshot.practice,
+          snapshot.starTechLevel,
           ownedFormIds.has(def.id),
           snapshot.config.talentPagePreviewThreshold,
         ),
@@ -195,6 +197,7 @@ export async function getMainHeroFormsState(
       ownedSkillIds,
       playerLevel,
       practice,
+      starTechLevel,
       starTech,
     } = await syncMainHeroProgression(repos, playerId, now, { tablesDir });
     const { config } = await getMainHeroPracticeSnapshot(repos, playerId, tablesDir);
@@ -218,22 +221,13 @@ export async function getMainHeroFormsState(
               requirePractice: def.unlock.requirePractice,
             };
 
-      const unlockProgress =
-        unlock.kind === 'initial'
-          ? { progress: 1, previewUnlocked: true, requiredLevel: 0, requiredPractice: 0 }
-          : (() => {
-              const requiredPractice = unlock.requirePractice;
-              const progress =
-                requiredPractice <= 0
-                  ? 1
-                  : Math.min(1, Math.max(0, practice / requiredPractice));
-              return {
-                progress: Math.round(progress * 10000) / 10000,
-                previewUnlocked: ownedFormIds.has(def.id) || progress >= config.talentPagePreviewThreshold,
-                requiredLevel: unlock.level,
-                requiredPractice,
-              };
-            })();
+      const unlockProgress = calcMainHeroFormUnlockProgress(
+        def.id,
+        def.unlock,
+        starTechLevel,
+        ownedFormIds.has(def.id),
+        config.talentPagePreviewThreshold,
+      );
 
       return {
         id: def.id,
@@ -272,8 +266,10 @@ export async function getMainHeroFormsState(
       progression: {
         playerLevel,
         practice,
+        starTechLevel,
         starTechValue: starTech.value,
         starTechEligibleCount: starTech.eligibleCount,
+        starTechNextName: starTech.nextName,
         starTechNextRequirePractice: starTech.nextRequirePractice,
         talentPagePreviewThreshold: config.talentPagePreviewThreshold,
       },
@@ -303,7 +299,7 @@ export async function switchMainHero(
     if (!ownedFormIds.has(targetFormId)) {
       const hint =
         formDef.unlock.kind === 'star-tech'
-          ? `（需等级 Lv.${formDef.unlock.level} 且修为达到 ${formDef.unlock.requirePractice}）`
+          ? `（需星灵科技达到 Lv.${formDef.unlock.level}）`
           : '（由创角流程或 GM 调试发放）';
       throw appError('MAIN_HERO_FORM_LOCKED', `尚未解锁形态「${formDef.name}」${hint}`);
     }
@@ -405,4 +401,56 @@ export async function grantMainHeroStarterPool(
     }
   }
   return { addedFormIds, addedSkillIds };
+}
+
+/**
+ * Wave R5：参悟下一星灵节点（原版 CSStarTechUpgrade → SCStarTechUpgrade{level, practice}）。
+ * 事务内校验余额、扣 require_practice 修为、持久化节点 id，并同步新解锁的形态与主动绝技。
+ */
+export async function upgradeMainHeroStarTech(
+  db: DatabaseHandle,
+  playerId: string,
+  now: number,
+  tablesDir?: string,
+): Promise<MainHeroStarTechUpgradeResponse> {
+  return db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    await syncMainHeroProgression(repos, playerId, now, { tablesDir });
+    const snapshot = await getMainHeroPracticeSnapshot(repos, playerId, tablesDir);
+    const nextRow = findNextMainHeroStarTechRow(snapshot.config.starTechs, snapshot.starTechLevel);
+    if (!nextRow) {
+      throw appError('CONFLICT', '星灵科技已全部点亮（196/196）');
+    }
+    const cost = Math.max(0, nextRow.require_practice);
+    if (snapshot.practice < cost) {
+      throw appError(
+        'INSUFFICIENT_RESOURCES',
+        `修为不足：需要 ${cost}，当前仅有 ${snapshot.practice}`,
+      );
+    }
+    const nextPractice = snapshot.practice - cost;
+    await repos.mainHero.upsertCurrencies(
+      playerId,
+      nextPractice,
+      snapshot.divineSoul,
+      now,
+      nextRow.id,
+    );
+    const sync = await syncMainHeroProgression(repos, playerId, now, { tablesDir });
+    const after = await getMainHeroPracticeSnapshot(repos, playerId, tablesDir);
+    return {
+      level: after.starTechLevel,
+      value: after.starTech.value,
+      nodeId: nextRow.id,
+      nodeName: nextRow.name,
+      nodeValue: nextRow.value,
+      cost,
+      currencies: { practice: nextPractice, divineSoul: snapshot.divineSoul },
+      starTech: after.starTech,
+      newlyUnlockedFormIds: sync.newlyUnlockedFormIds,
+      newlyUnlockedSkillIds: sync.newlyUnlockedSkillIds,
+    };
+  });
 }

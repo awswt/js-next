@@ -693,6 +693,7 @@ export function createRepositories(exec: DbExecutor) {
       practice: number,
       divineSoul: number,
       updatedAt: number,
+      starTechLevel?: number,
     ): Promise<PlayerMainHeroCurrencyRow> {
       const existing = first(
         await exec
@@ -702,16 +703,19 @@ export function createRepositories(exec: DbExecutor) {
           .limit(1),
       );
       if (existing) {
+        const nextStarTechLevel = starTechLevel ?? existing.starTechLevel;
         await exec
           .update(playerMainHeroCurrencies)
-          .set({ practice, divineSoul, updatedAt })
+          .set({ practice, divineSoul, updatedAt, starTechLevel: nextStarTechLevel })
           .where(eq(playerMainHeroCurrencies.playerId, playerId));
       } else {
+        const nextStarTechLevel = starTechLevel ?? 0;
         await exec
           .insert(playerMainHeroCurrencies)
-          .values({ playerId, practice, divineSoul, updatedAt });
+          .values({ playerId, practice, divineSoul, updatedAt, starTechLevel: nextStarTechLevel });
+        return { playerId, practice, divineSoul, updatedAt, starTechLevel: nextStarTechLevel };
       }
-      return { playerId, practice, divineSoul, updatedAt };
+      return { ...existing, practice, divineSoul, updatedAt, starTechLevel: starTechLevel ?? existing.starTechLevel };
     },
   };
 
