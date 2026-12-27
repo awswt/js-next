@@ -640,6 +640,11 @@ function stabilizeHeroGlbMaterials(scene: THREE.Object3D): void {
         mat.roughness = 0.68;
       }
       mat.envMapIntensity = 1.15;
+      // 透明双面材质（如主角女法袍摆）默认会被 three 拆成背面+正面两趟绘制；强制单趟渲染，
+      // 避免单个武将模型占用 2× 绘制数（视觉差异仅为极薄的透明层叠顺序）。
+      if (mat.transparent && mat.side === THREE.DoubleSide) {
+        mat.forceSinglePass = true;
+      }
       // 轻度战台轮廓光：保留完整 PBR Normal/ORM 通道，拉出武将辨识度（NaN-safe 保护，防止 HDR Bloom 黑屏）
       mat.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader.replace(
