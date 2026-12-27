@@ -7,7 +7,6 @@ import {
   CanvasTexture,
   ClampToEdgeWrapping,
   Color,
-  CylinderGeometry,
   DoubleSide,
   Group,
   IcosahedronGeometry,
@@ -15,20 +14,20 @@ import {
   LinearFilter,
   LoopOnce,
   LoopRepeat,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
-  OctahedronGeometry,
-  RingGeometry,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
   TorusGeometry,
 } from 'three';
 import { DEFAULT_MAIN_HERO_FORM_ID, type SpiritActionFrame, type TurnActionFrame } from '@js/shared';
-import { getHeroCatalogEntry, getHeroQualityMeta } from '../../assets/hero-visuals';
+import { getHeroQualityMeta } from '../../assets/hero-visuals';
 import type { BattleSharedGeometries } from './battle-geometries';
+import { BATTLE_PEDESTAL_EMISSIVE_BASE } from './battle-perf-constants';
 import { drawOverheadCanvas, type BattleTextureManager } from './battle-textures';
 import {
   ARENA_DECK_Y,
@@ -60,6 +59,10 @@ export interface BattleUnitNodeProps {
   isActing: boolean;
   isTargeted: boolean;
   auraMeshRef: MutableRefObject<InstancedMesh | null>;
+  shadowMeshRef: MutableRefObject<InstancedMesh | null>;
+  pedestalMeshRef: MutableRefObject<InstancedMesh | null>;
+  haloMeshRef: MutableRefObject<InstancedMesh | null> | null;
+  haloSlot: number;
   unitIndex: number;
 }
 
@@ -92,11 +95,14 @@ export function BattleUnitNode({
   isActing,
   isTargeted,
   auraMeshRef,
+  shadowMeshRef,
+  pedestalMeshRef,
+  haloMeshRef,
+  haloSlot,
   unitIndex,
 }: BattleUnitNodeProps) {
-  const catalog = useMemo(() => getHeroCatalogEntry(templateId), [templateId]);
-  const qualityMeta = useMemo(() => getHeroQualityMeta(catalog.quality), [catalog.quality]);
   const bp = useMemo(() => getHero3DBlueprint(templateId), [templateId]);
+  const qualityMeta = useMemo(() => getHeroQualityMeta(bp.quality), [bp.quality]);
   const heroGender = useHeroGenderStore((state) => state.gender);
   const mainHeroFormId = usePlayerStore((s) => s.snapshot?.player?.mainHeroFormId ?? DEFAULT_MAIN_HERO_FORM_ID);
   const visualTemplateId = resolveHeroVisualId(templateId, heroGender);
@@ -204,29 +210,9 @@ export function BattleUnitNode({
   const baseYaw = unit.side === 'PLAYER' ? Math.PI / 2 : -Math.PI / 2;
 
   const statusAssets = useMemo(() => {
-    const pedestalGeo = new CylinderGeometry(0.52, 0.6, 0.1, 8);
-    const shadowGeo = new RingGeometry(0.01, 0.68, 20);
     const shieldSphereGeo = new IcosahedronGeometry(1.16, 1);
     const buffRingGeo = new TorusGeometry(0.84, 0.032, 6, 24);
     const debuffRingGeo = new TorusGeometry(0.76, 0.042, 5, 16);
-    const haloRingGeo = new TorusGeometry(0.62, 0.024, 8, 32);
-    const haloOuterGeo = new TorusGeometry(0.78, 0.016, 6, 36);
-    const haloGemGeo = new OctahedronGeometry(0.065, 0);
-
-    const pedestalMat = new MeshStandardMaterial({
-      color: '#18243b',
-      roughness: 0.35,
-      metalness: 0.75,
-      emissive: new Color(qualityMeta.ringHex),
-      emissiveIntensity: bp.quality === 'GOD' ? 0.44 : bp.quality === 'RED' ? 0.32 : 0.2,
-    });
-    const shadowMat = new MeshBasicMaterial({
-      color: '#030712',
-      transparent: true,
-      opacity: 0.56,
-      depthWrite: false,
-      side: DoubleSide,
-    });
     const shieldMat = new MeshBasicMaterial({
       color: '#38bdf8',
       transparent: true,
@@ -261,15 +247,6 @@ export function BattleUnitNode({
       depthWrite: false,
       toneMapped: false,
     });
-    const haloMat = new MeshBasicMaterial({
-      color: bp.palette.glow,
-      transparent: true,
-      opacity: 0.78,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      side: DoubleSide,
-      toneMapped: false,
-    });
     const stunMat = new MeshBasicMaterial({
       color: '#fde047',
       transparent: true,
@@ -280,24 +257,16 @@ export function BattleUnitNode({
     });
 
     return {
-      pedestalGeo,
-      shadowGeo,
       shieldSphereGeo,
       buffRingGeo,
       debuffRingGeo,
-      haloRingGeo,
-      haloOuterGeo,
-      haloGemGeo,
-      pedestalMat,
-      shadowMat,
       shieldMat,
       shieldInnerMat,
       buffMat,
       debuffMat,
-      haloMat,
       stunMat,
     };
-  }, [qualityMeta.ringHex, bp.quality, bp.palette.glow]);
+  }, []);
 
   const overheadBundle = useMemo(() => {
     if (typeof document === 'undefined') return null;
@@ -327,21 +296,13 @@ export function BattleUnitNode({
       mountedRef.current = false;
       window.setTimeout(() => {
         if (mountedRef.current) return;
-        statusAssets.pedestalGeo.dispose();
-        statusAssets.shadowGeo.dispose();
         statusAssets.shieldSphereGeo.dispose();
         statusAssets.buffRingGeo.dispose();
         statusAssets.debuffRingGeo.dispose();
-        statusAssets.haloRingGeo.dispose();
-        statusAssets.haloOuterGeo.dispose();
-        statusAssets.haloGemGeo.dispose();
-        statusAssets.pedestalMat.dispose();
-        statusAssets.shadowMat.dispose();
         statusAssets.shieldMat.dispose();
         statusAssets.shieldInnerMat.dispose();
         statusAssets.buffMat.dispose();
         statusAssets.debuffMat.dispose();
-        statusAssets.haloMat.dispose();
         statusAssets.stunMat.dispose();
         if (overheadBundle) {
           overheadBundle.material.dispose();
@@ -370,7 +331,6 @@ export function BattleUnitNode({
 
   const rootRef = useRef<Group>(null);
   const modelWrapRef = useRef<Group>(null);
-  const backHaloRef = useRef<Group>(null);
   const shieldGroupRef = useRef<Group>(null);
   const buffGroupRef = useRef<Group>(null);
   const debuffGroupRef = useRef<Group>(null);
@@ -378,6 +338,15 @@ export function BattleUnitNode({
   const overheadSpriteRef = useRef<Sprite>(null);
   const auraDummy = useMemo(() => new Object3D(), []);
   const auraColorScratch = useMemo(() => new Color(), []);
+  // 品阶底座的自发光色 = 品阶环色 × 旧版强度（共享材质 emissive 为白色基准强度，乘进实例色）。
+  const pedestalTint = useMemo(() => {
+    const intensity = bp.quality === 'GOD' ? 0.44 : bp.quality === 'RED' ? 0.32 : 0.2;
+    return new Color(qualityMeta.ringHex).multiplyScalar(intensity / BATTLE_PEDESTAL_EMISSIVE_BASE);
+  }, [bp.quality, qualityMeta.ringHex]);
+  const pedestalTintRef = useRef<{ mesh: InstancedMesh; unitIndex: number } | null>(null);
+  const haloRootDummy = useMemo(() => new Object3D(), []);
+  const haloLocalDummy = useMemo(() => new Object3D(), []);
+  const haloWriteMatrix = useMemo(() => new Matrix4(), []);
   const deathBlendRef = useRef(unit.alive ? 0 : 1);
   const prevActionKeyRef = useRef(-999);
   const triggeredHitTokenRef = useRef(-999);
@@ -556,11 +525,6 @@ export function BattleUnitNode({
       rootRef.current.visible = deadFactor < 0.96;
     }
 
-    // 竖直悬浮于角色正后方的 RED / GOD 神环
-    if (backHaloRef.current) {
-      backHaloRef.current.rotation.z = t * (bp.quality === 'GOD' ? 1.3 : 0.85);
-    }
-
     if (shieldGroupRef.current) {
       const show = currentUnit.alive && currentUnit.hasShield;
       shieldGroupRef.current.visible = show;
@@ -642,6 +606,70 @@ export function BattleUnitNode({
       auraMesh.instanceMatrix.needsUpdate = true;
       if (auraMesh.instanceColor) auraMesh.instanceColor.needsUpdate = true;
     }
+
+    // 全员接地软阴影 + 品阶鎏金底座：写入 BattleStage 共享的 InstancedMesh（2 次绘制覆盖全队）。
+    const hiddenBase = deadFactor >= 0.96;
+    const shadowMesh = shadowMeshRef.current;
+    if (shadowMesh) {
+      const dummy = auraDummy;
+      if (hiddenBase) {
+        dummy.position.set(0, -999, 0);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(0);
+      } else {
+        dummy.position.set(homePos[0] + offsetX, homePos[1] + 0.02, homePos[2] + offsetZ);
+        dummy.rotation.set(-Math.PI / 2, 0, 0);
+        dummy.scale.setScalar(1);
+      }
+      dummy.updateMatrix();
+      shadowMesh.setMatrixAt(unitIndex, dummy.matrix);
+      shadowMesh.instanceMatrix.needsUpdate = true;
+    }
+    const pedestalMesh = pedestalMeshRef.current;
+    if (pedestalMesh) {
+      const dummy = auraDummy;
+      if (hiddenBase) {
+        dummy.position.set(0, -999, 0);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(0);
+      } else {
+        dummy.position.set(homePos[0] + offsetX, homePos[1] + 0.05, homePos[2] + offsetZ);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(1);
+        const appliedTint = pedestalTintRef.current;
+        if (!appliedTint || appliedTint.mesh !== pedestalMesh || appliedTint.unitIndex !== unitIndex) {
+          pedestalMesh.setColorAt(unitIndex, pedestalTint);
+          if (pedestalMesh.instanceColor) pedestalMesh.instanceColor.needsUpdate = true;
+          pedestalTintRef.current = { mesh: pedestalMesh, unitIndex };
+        }
+      }
+      dummy.updateMatrix();
+      pedestalMesh.setMatrixAt(unitIndex, dummy.matrix);
+      pedestalMesh.instanceMatrix.needsUpdate = true;
+    }
+    // 竖直悬浮于角色正后方的 RED / GOD 神环：写入 BattleStage 的共享实例网格（全队至多 2 次绘制）。
+    const haloMesh = haloMeshRef?.current;
+    if (haloMesh && haloSlot >= 0) {
+      if (hiddenBase) {
+        haloRootDummy.position.set(0, -999, 0);
+        haloRootDummy.rotation.set(0, 0, 0);
+        haloRootDummy.scale.setScalar(0);
+        haloRootDummy.updateMatrix();
+        haloMesh.setMatrixAt(haloSlot, haloRootDummy.matrix);
+      } else {
+        haloRootDummy.position.set(homePos[0] + offsetX, homePos[1], homePos[2] + offsetZ);
+        haloRootDummy.rotation.set(0, dynamicYaw, 0);
+        haloRootDummy.scale.setScalar(1);
+        haloRootDummy.updateMatrix();
+        haloLocalDummy.position.set(0, 1.38, -0.34);
+        haloLocalDummy.rotation.set(0, 0, t * (bp.quality === 'GOD' ? 1.3 : 0.85));
+        haloLocalDummy.scale.setScalar(1);
+        haloLocalDummy.updateMatrix();
+        haloWriteMatrix.multiplyMatrices(haloRootDummy.matrix, haloLocalDummy.matrix);
+        haloMesh.setMatrixAt(haloSlot, haloWriteMatrix);
+      }
+      haloMesh.instanceMatrix.needsUpdate = true;
+    }
   });
 
   return (
@@ -651,21 +679,6 @@ export function BattleUnitNode({
       position={[homePos[0], homePos[1], homePos[2]]}
       rotation={[0, baseYaw, 0]}
     >
-      {/* 接地软阴影 + 品阶鎏金底座 */}
-      <mesh
-        geometry={statusAssets.shadowGeo}
-        material={statusAssets.shadowMat}
-        position={[0, 0.02, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        dispose={null}
-      />
-      <mesh
-        geometry={statusAssets.pedestalGeo}
-        material={statusAssets.pedestalMat}
-        position={[0, 0.05, 0]}
-        dispose={null}
-      />
-
       {/* 真·高精 3D 骨骼动画角色模型（Hunyuan3D-2 + Blender 绑定骨骼） */}
       <group ref={modelWrapRef} position={[0, 0.1, 0]}>
         {loadedGlb ? (
@@ -674,30 +687,6 @@ export function BattleUnitNode({
           <primitive object={fallbackRig.root} />
         ) : null}
       </group>
-
-      {/* RED / GOD 品阶专属竖直背光神环（立于背后正中，绝不斜套腰间） */}
-      {bp.hasBackHalo ? (
-        <group ref={backHaloRef} position={[0, 1.38, -0.34]}>
-          <mesh geometry={statusAssets.haloRingGeo} material={statusAssets.haloMat} dispose={null} />
-          {bp.quality === 'GOD' ? (
-            <>
-              <mesh geometry={statusAssets.haloOuterGeo} material={statusAssets.haloMat} dispose={null} />
-              {[0, 1, 2, 3, 4, 5].map((i) => {
-                const ang = (i / 6) * Math.PI * 2;
-                return (
-                  <mesh
-                    key={i}
-                    geometry={statusAssets.haloGemGeo}
-                    material={statusAssets.haloMat}
-                    position={[Math.cos(ang) * 0.78, Math.sin(ang) * 0.78, 0]}
-                    dispose={null}
-                  />
-                );
-              })}
-            </>
-          ) : null}
-        </group>
-      ) : null}
 
       {/* 持续 3D 护盾球壳 */}
       <group ref={shieldGroupRef} visible={false} position={[0, 1.1, 0]}>

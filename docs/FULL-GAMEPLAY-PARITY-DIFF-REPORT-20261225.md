@@ -106,17 +106,24 @@
   - ~~统一邮件/聊天时区显示（69）；还原创角起名并移除 `SoonModal.tsx` 占位路由（74）~~（**69 与 74 占位弹窗下线/游客自定义道号已完成 · Wave D `main a7d9abb`，原版创角选将流程与防沉迷 M0 待后续**）；角色 VO 注册式音轨通道已落地（78，**通道就绪但原版包体无任何 VO 素材，核心武将语音需外部录制后挂接**）。
 
 ### 阶段 5（Wave R5 · 新玩家商城补齐、阶段 3 遗留数据/深度治理、性能 QA 门禁与 v1.0.0-ts 发版）
-- **附录 B 新玩家商城 10 项遗漏补齐（9/10 已通过 Wave D `main a7d9abb` 补齐入口与热控，剩余第 3 项 RMB 直购礼包配置框架）**：
-  - 已在 `WanbaoMallPanel` / `FestivalHubPanel` 与 `apps/admin` 中补齐首充/首单、成长基金、累充累消、团购、SP/礼包武将、运营抽奖、节令活动、VIP 每日商店/权益表、限时商店与玩家侧 CDK/招财/天神赐宝入口及后台 14 活动键快捷覆盖；剩余 **第 3 项 RMB 直购礼包配置框架**（保持 `PAYMENT_CHANNELS_ENABLED=false` fail-closed）待阶段 5 收口。
+> **交付记录（已合入 `main` · `v1.0.0-ts`）**：见 [`HANDOFF-20261227-WAVE-R5-RMB-MALL.md`](memory/handoffs/HANDOFF-20261227-WAVE-R5-RMB-MALL.md)（分支 `feat/wave-r5-mall-release`，基于 `main f4847a7`，已由主代理完成聚焦 diff 审计并合入 `main`，随发版打标签 `v1.0.0-ts`）。已落地：附录 B 第 3 项 RMB 直购礼包配置框架（`5bd23f1`，支付关闭 fail-closed）、第 17 项至尊任务 `id=6` 武将奖励映射（`30dee76`）、第 13 项主角星灵科技修为扣费 + `army_stars` 760 行完整天赋表（`cc1286b`）、主城 DrawCall 治理（`fc8d94d`）、战场 DrawCall 治理（`f7df72e`）、社交面板拆分（`9a8767c`）、Chrome 110 CSS 产物门禁（`7e4af8e`）、UI 现代化守卫修复（`4cd77ea`）、全量无缓存串行门禁与 Release APK + MuMu 12 全链路实机终验（见 §10）。阶段 5 长尾项留待 v1.1 M0-B 批次：武将同名去重清洗、地宫/洞天协议深度、07–12 养成长尾；历史分支清理需负责人二次确认（候选清单见交接单 §11）。
+- **附录 B 新玩家商城 10 项遗漏补齐（10/10：9 项经 Wave D `main a7d9abb` 补齐入口与热控，第 3 项 RMB 直购礼包配置框架经 `feat/wave-r5-mall-release` `5bd23f1` 补齐）**：
+  - 已在 `WanbaoMallPanel` / `FestivalHubPanel` 与 `apps/admin` 中补齐首充/首单、成长基金、累充累消、团购、SP/礼包武将、运营抽奖、节令活动、VIP 每日商店/权益表、限时商店与玩家侧 CDK/招财/天神赐宝入口及后台 14 活动键快捷覆盖；**第 3 项 RMB 直购礼包配置框架**已在 `feat/wave-r5-mall-release`（`5bd23f1`）落地：礼包支持 `rmb` 币种配置（单位：分），经 `mall_good` 支付订单下单与回调履约发奖并写入购买记录，保持 `PAYMENT_CHANNELS_ENABLED=false` fail-closed（未合并/未推送）。
 - **阶段 3 转入的数据治理与长尾深度对齐（视 v1.0 窗口在阶段 5 或 v1.1 M0-B 批次落地）**：
   - **14 全量武将表 448 将同名去重清洗**：实查 43 组同名中 23 组为跨品质同名（如蓝/紫/橙同将）属正常设计应保留；仅 **12 组手写种子与原版全量撞车**（关羽/诸葛亮/孙尚香/黄忠等）与 **8 组原版占位/同品质脏数据**（含 7 个 `？？？` 蓝将）需制定带存量存档映射迁移的清洗脚本统一收口。
   - **31/32 地宫与洞天协议深度对齐（约 2–4 人日）**：当前 23 冢战斗/开箱/掉落与洞天探索/派遣/研究已闭环可玩，剩余地宫 3D 战斗回放、全 12 条原版协议及洞天时间加速/突发事件转入后续深度对齐。
   - **07–12 养成长尾操作（约 1 人日）**：橙宝石摘除与法宝降级返还无原版独立配表，待产品确定返还比例规则后统一补齐。
-  - **13 主角星宿扣费与 760 行天赋表切换**：当前 `star_techs` 采用累计修为只读解锁（不扣减余额）且天赋页沿用精简结构；切回原版星宿修为扣费模式与 760 行 `army_stars` 完整天赋表改动面大，列入后续专项迭代。
-  - **17 至尊任务 `id=6` 配表缺口**：`type=36` 法宝入库主链路已打通，仅 `id=6` 缺原版 `award_treasure` 字段（目前显式回传在 `unappliedRewards` 中不静默吞奖），待补充目标法宝映射。
+  - **13 主角星宿扣费与 760 行天赋表切换（已完成，`cc1286b`）**：星灵科技改为按 `star_techs.require_practice` 逐节点扣减修为余额（`player_main_hero_currencies.star_tech_level` 持久化，新增 sqlite `0026` / pg `0024` 迁移），形态解锁由星灵科技等级（Lv.70/84/98）判定；天赋页切换为 `army_stars` 760 行完整表（四形态各 190 星，含 `reqlevel` 与 `divine_soul` 门槛、`isall` 共鸣），主角属性按当前形态 + `isall` 结算（详见 handoff 文档 §6）。
+  - **17 至尊任务 `id=6` 配表缺口（已完成，`30dee76`）**：`id=6` 原表缺 `award_treasure` 按 0=`general` 读取，`award_param=422` 经 `army_templates#422` 孙尚香映射到 `general_templates#3003`（`hero_gen_3003`）；`award_amount=2` 首份解锁武将本体、重复份折算碎片（`hero_fragment:hero_gen_3003`），`unappliedRewards` 清空；`premium_quest_news` / `premium_general_quests` / `purple_gen_frees` 写接口已在同服务补齐（详见 handoff 文档）。
 - **全量性能与发布门禁（原 Wave A5 + P10 WP29）**：
-  - 主城与战场 `DrawCall <= 80`、拆分超大前端面板组件、校验 Chrome 110 WebView 运行期内存与 CSS 兼容（APK 包体不设硬上限，全部 16 批次翻新资源全量内置；评估 `models/heroes/` 397 文件 172.41 MB 旧版基线是否在 9 套坏共享骨架修好后退场）。
-  - 跑通全量无缓存门禁（单包串行执行 `typecheck` / `vitest --maxWorkers=2` / `build`）、构建最终 Release APK 在 MuMu 12 全链路实机终验、清理已合入历史分支并打正式 Release Tag（`v1.0.0-ts`）。
+  - **主城 `DrawCall <= 80`（已完成，`fc8d94d`）**：归一化 R4 地标/`wp12` GLB 材质 `alphaMode`（新增 `scripts/art/normalize-capital-glb-alpha.py`，仅改 JSON chunk）、静态网格合批 + InstancedMesh。默认城基线 **78**（天空 1 + 云海 3 + 浮空奇观 3 + 岛体地形 14 + 6 大建筑 16 + 原始光效 4 + R4 十座地标 23 + 平台底座 2 + 3 个事件 12），最轻灵兽 79、最重灵兽（混沌双网格）**80**；口径为 `renderer.info.render.calls`（主渲染 + 主光阴影 pass，后处理全屏 pass 与玩家自建 `wp12` 增量不计）。验收测试 `apps/client/src/__tests__/capital-perf.test.ts`。
+  - **战场 `DrawCall <= 80`（已完成，`f7df72e`）**：单位阴影 / 底座 / 神环全部实例化（阴影 1 + 底座 1 + 神环 RED/GOD 2 桶，底座发光用 `instanceColor` 复刻品质色），槽位框 4 合 1（`instanceColor` 四色），透明双面材质统一 `forceSinglePass`（含 `HeroGlbCache` 对武将 GLB 的稳定化）。86 个真实战场 GLB 合批后最差 **19**；**典型 5v5（含 2 GOD）64**、**最差 8v8 全 GOD 77**、最重主角模型 `hero_main_female_mage.glb`（4 网格）+3 = **80**。验收测试 `apps/client/src/__tests__/battle-perf.test.ts`。
+  - **超大前端面板拆分（起点，`9a8767c`）**：按 WP29「只拆高频维护 / 有 bug 的文件」原则，`SocialEventsPanel.tsx` 1093 → 49 行，拆为 `social-shared.ts`、`FriendCardView.tsx`、`FriendsSection.tsx`、`ChatSection.tsx`、`LotterySection.tsx`、`EventsSection.tsx`（导出与行为不变，定向测试 15/15）。其余超大面板（`WanbaoMallPanel` 1562、`Wp10EquipmentPanel` 1461、`Wp8ProgressionPanel` 1384、`ShopPanel` 1244、`Wp12ContentPanel` 1237 等）转入后续渐进拆分待办。
+  - **Chrome 110 WebView 运行期内存与 CSS 兼容（已完成，`7e4af8e` + 真机）**：新增 `pnpm --filter @js/client check:webview-css`（`apps/client/scripts/check-webview-css.mjs`）扫描未加 `@supports` 保护的 `oklch()/oklab()/color-mix()`、`@starting-style`、`view-transition`、`text-wrap: balance`，当前 dist 0 违规（451 处 `color-mix` 全部在 `@supports` 内）；真机 WebView `110.0.5481.154.1` 上主城 / 征战 / 3D 战斗回放 / 结算 / 回放复播全链路通过，logcat 0 异常，PSS 主城 121,938 KB、结算后 140,383 KB、回放中 128,269 KB（改造前旧包主城基线 140,930 KB），同水平无异常。已知遗留：`[field-sizing:content]`（`seal-devil-group-panel.tsx:108`，Chrome 123+）旧 WebView 退化为单行输入，可接受。APK 包体不设硬上限（Release APK 495,651,174 字节，全部资源内置）。
+  - **`models/heroes/` 旧版基线评估（结论：v1.0.0-ts 不能退场）**：397 个 GLB / 172.41 MB；`hero-rig-index.generated.json` 统计 `copied 136 / usable 123 / unusable 13 / heroesMapped 280 / heroesUsable 265`，396 个武将含 `model3d`，其中 **131 个仅基线可用**（如 `hero_gen_117..122`、`hero_gen_1222..1225`），265 个有可用共享骨架的武将也仍以基线作最终回退（`resolveHeroGlbCandidates`：pilot → rig → baseline）；`HeroPreview3D.tsx` / `HeroGlbCache.ts` 直接读基线路径，另有 1 个 GLB 未被引用。待后续把 131 个仅基线武将迁到可用共享骨架后再退役。
+  - **全量无缓存门禁（已完成）**：单包串行 `typecheck` / `vitest --maxWorkers=2` / `build`。`@js/shared` 33 passed | 1 skipped 文件、306 passed | 7 skipped 用例；`@js/server` 52 passed | 1 skipped 文件、338 passed | 4 skipped 用例；`@js/admin` typecheck + build 通过（无 test 脚本）；`@js/client` 首次全量暴露既有 `ui-modernization-guard` 2 项失败（`Wp13CrossServerSection.tsx` 原生 `<select>` + 工程黑话），经 `4cd77ea` 改为 `SelectMenu` 并改写文案后**全量重跑 78/78 文件、467/467 用例通过**，build 通过（仅既有 chunk 体积警告），`check:webview-css` 通过。
+  - **Release APK + MuMu 12 全链路实机终验（已完成）**：`cap sync android` + `assembleRelease` 产出 `app-release.apk`（495,651,174 字节，SHA-256 `E7F1C5FC99BD7ED508B3F0E7606CDB29B714D9565DD702EF1162F40E75F8232E`，已签名 `CN=Jiangshen Remake`），安装到 MuMu 12（`127.0.0.1:16448`，WebView 110）；独立验证库 `r5_device.sqlite` 上完成 登录 → 主城 → 第 1 章第 1 关（剧情跳过 → 3D 战斗回放 → 大捷 ★★★ → 回放 → 主城 1/420）→ 第 1 章第 2 关（大捷 ★★★ → 主城 2/420）→ 章节地图；截图与内存数据见 handoff §10。
+  - **清理已合入历史分支与打正式 Release Tag（`v1.0.0-ts`）（部分完成）**：Release Tag `v1.0.0-ts` 已打在 `main` 的 Wave R5 合并提交并推送；分支清理按计划文档 §5 WP29 第 3 条需负责人二次确认（本轮只列出 `git branch --merged origin/main` 候选清单，未删除任何分支 / worktree）。
 
 ### 附：40 项 M0（原版 0% 未落地玩法）分级治理清单（防止拖垮 v1.0 主线）
 - **M0-A（随阶段 2–3 顺手落地的高价值闭环，8 章）**：`01` 战斗冷却基础支持、`08` 装备附魔与挖矿采灵、`09` 宝石分解/培养/橙宝石摘除、`10` 符石开孔/镶嵌/合成、`11` 护符分解/替换、`12` 法宝锻造/进阶/降级、`25` 科技树队列/CD、`29` 主线战役扫荡托管（高频刚需）。
@@ -228,6 +235,7 @@
 ### 17. 至尊任务与免费紫将
 - **S0 · 至尊任务丢奖励 + 占位文案 + 3 张关联表仅只读**：`premium_quests` 未映射奖励进 `unappliedRewards` 不发放且展示 `原版精彩任务 #${row.desc}` 占位文案；`premium_quest_news` / `premium_general_quests` / `purple_gen_frees` 仅只读 0 写接口。
   - 证据：`services/hero-systems.ts:1938-1962, 2268-2281, 2502-2516`
+  - 交付（2026-12-27，`feat/wave-r5-mall-release` `30dee76`）：至尊任务 `id=6` 原表缺 `award_treasure` 按 0=`general` 读取，`award_param=422` → `army_templates#422` 孙尚香 → `general_templates#3003`（`hero_gen_3003`）；`award_amount=2` 首份解锁武将本体、重复份自动折算碎片（`hero_fragment:hero_gen_3003`），`unappliedRewards` 清空；已拥有时两份全部转碎片。`premium_quest_news` / `premium_general_quests` / `purple_gen_frees` 写接口与 `premium_quests` 其余已定义 `award_treasure` 映射已在同服务补齐并有 E2E 覆盖。
 
 ### 18. 圣阶抽卡
 - **M0 · 0% 落地**：原版 `GeneralShengJieLotteryUI`（`CSGeneralShengJieLottery_0x817`, `Resolve_0x816`, `Exchange_0x815`）全缺。
@@ -558,13 +566,13 @@
 
 ### B. 新玩家商城遗漏的旧版充值 / 礼包能力清单（10 项 · Wave D `main a7d9abb` 后完成 9/10）
 
-> **Wave D（`main a7d9abb`）更新说明**：`WanbaoMallPanel.tsx` 与 `FestivalHubPanel.tsx` 已取代旧 `PlayerMallPanel.tsx` / `ShopPanel.tsx` 成为主入口，并在精选推荐页接通盛典 7 入口与「礼令/招财」直达（内置 CDK 兑换、招财进宝、天神赐宝），`apps/admin` 的 `EventsPage.tsx` 已补齐 14 个活动键快捷热覆盖清单，客户端全局已锁定 16:9 横屏手游画框。当前仅剩 **第 3 项 RMB 直购礼包配置框架** 未补齐。
+> **Wave D（`main a7d9abb`）更新说明**：`WanbaoMallPanel.tsx` 与 `FestivalHubPanel.tsx` 已取代旧 `PlayerMallPanel.tsx` / `ShopPanel.tsx` 成为主入口，并在精选推荐页接通盛典 7 入口与「礼令/招财」直达（内置 CDK 兑换、招财进宝、天神赐宝），`apps/admin` 的 `EventsPage.tsx` 已补齐 14 个活动键快捷热覆盖清单，客户端全局已锁定 16:9 横屏手游画框。**第 3 项 RMB 直购礼包配置框架** 已在 `feat/wave-r5-mall-release`（`5bd23f1`，待审计合入）补齐。
 
 | # | 遗漏能力 | 旧版代码 / 原版协议证据 | 现状与完成标记 |
 |---|---|---|---|
 | 1 | **首充礼包 & 首单奖励** | `POST /events/liveops/first-recharge/claim`, `/first-order/claim` (`routes/p97-monetization-events.ts:53-70`); 原版 `CSFirstRechargeAward_0x3A4`, `CSFirstOrderBonus_0x703` | **【已完成 · `main a7d9abb`】** `WanbaoMallPanel` 精选页已提供「首单献礼」直达 `FestivalHubPanel` 对应页签，浏览器实测通过 |
 | 2 | **成长基金（多日/等级返利基金）** | `POST /events/liveops/funds/:fundId/activate`, `/claim` (`routes/p97-monetization-events.ts:72-92`); 原版 `SCFundBuy_0x71E`, `SCFundReturnGet_0x71D` | **【已完成 · `main a7d9abb`】** 精选页已提供「成长基金」直达 `FestivalHubPanel` 基金页签 |
-| 3 | **RMB 直购礼包 & 活动专属礼包** | `POST /events/liveops/gift-bags/:bagId/purchase` (`routes/p97-monetization-events.ts:94-103`) | **【待补 · 阶段 5】** `p10-player-mall.ts:82-94` `priceCurrency` 仍仅支持 `gold/copper/spirit/friendship`，不支持 RMB 直购配置框架 |
+| 3 | **RMB 直购礼包 & 活动专属礼包** | `POST /events/liveops/gift-bags/:bagId/purchase` (`routes/p97-monetization-events.ts:94-103`) | **【已完成 · `feat/wave-r5-mall-release` `5bd23f1` 待审计合入】** 商城礼包配置新增 `rmb` 售价（单位：分）；`POST /api/v1/payments/orders` 新增商品类型 `mall_good`，按服务端配置定价、幂等下单，校验商城开关/上架时段/等级/限购后生成待支付订单；`POST /api/v1/payments/callback/fulfill` 在履约事务内发奖并写入 `player_mall_purchases`（重复回调幂等）；`PAYMENT_CHANNELS_ENABLED=false` 时下单 403、overview 显示 `PAYMENT_DISABLED_REASON`，`POST /api/v1/mall/buy` 拒绝 RMB 礼包；`mall-v2` / 旧 `mall` 面板与 `apps/admin` 配置编辑器同步支持 |
 | 4 | **累充档位宝箱 / 累消档位 / 累消抽奖 / 消费次数奖** | `POST /events/liveops/recharge-activity/claim`, `/consume-activity/claim`, `/consume-lottery/draw`, `/cost-times/claim` (`routes/p97-monetization-events.ts:105-143`) | **【已完成 · `main a7d9abb`】** 精选页已提供「累充累消」直达 `FestivalHubPanel` 累充累消页签 |
 | 5 | **限时团购（Groupon）** | `POST /events/liveops/groupon/join`, `/claim` (`routes/p97-monetization-events.ts:145-163`) | **【已完成 · `main a7d9abb`】** 精选页已提供「全服团购」直达 `FestivalHubPanel` 团购页签 |
 | 6 | **SP 武将抽奖 / 礼包武将直购 / 单将直购** | `POST /events/liveops/sp-general/draw`, `/packgeneral/buy` (`routes/p97-monetization-events.ts:165-193`); 原版 `PackGeneralShopUI` (`0x81F`), `OneGeneralShopBuyUI` (`0x820`) | **【已完成 · `main a7d9abb`】** 精选页已提供「限时神将」直达 `FestivalHubPanel` 限时神将页签 |

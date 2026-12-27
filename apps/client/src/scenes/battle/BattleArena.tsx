@@ -48,6 +48,14 @@ import {
 
 const SUN_DIRECTION = new Vector3(0.45, 0.24, -0.86).normalize();
 
+// 槽位框实例色：颜色 × 原透明度（加法混合下与「原色 + opacity」逐像素等价）。
+const PAD_FRAME_COLORS = {
+  player: new Color('#5ce8dc').multiplyScalar(0.34),
+  active: new Color('#ffe38a').multiplyScalar(0.92),
+  enemy: new Color('#f27862').multiplyScalar(0.34),
+  target: new Color('#ff9070').multiplyScalar(0.9),
+} as const;
+
 const PILLAR_CORNERS: readonly { pos: readonly [number, number, number]; side: BattleSide }[] = [
   { pos: [-7.9, 0.26, -4.4], side: 'PLAYER' },
   { pos: [-7.9, 0.26, 4.4], side: 'PLAYER' },
@@ -170,6 +178,7 @@ export function BattleArena({
       transparent: true,
       depthWrite: false,
       side: DoubleSide,
+      forceSinglePass: true,
       fog: false,
       toneMapped: true,
     });
@@ -191,6 +200,7 @@ export function BattleArena({
       transparent: true,
       depthWrite: false,
       side: DoubleSide,
+      forceSinglePass: true,
       fog: false,
       toneMapped: true,
     });
@@ -244,43 +254,16 @@ export function BattleArena({
       envMapIntensity: 1.0,
     });
 
-    const playerPadFrame = new MeshBasicMaterial({
-      color: '#5ce8dc',
+    // 槽位框（我方/敌方常驻 + 行动/受击高亮）共 1 个材质：颜色与亮度写入实例色，
+    // 加法混合下「亮色 × 亮度」等价于原先的「颜色 × 透明度」，四组批次合并为 1 次绘制。
+    const padFrame = new MeshBasicMaterial({
+      color: '#ffffff',
       transparent: true,
-      opacity: 0.34,
+      opacity: 1,
       blending: AdditiveBlending,
       depthWrite: false,
       side: DoubleSide,
-      toneMapped: false,
-    });
-
-    const playerPadFrameActive = new MeshBasicMaterial({
-      color: '#ffe38a',
-      transparent: true,
-      opacity: 0.92,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      side: DoubleSide,
-      toneMapped: false,
-    });
-
-    const enemyPadFrame = new MeshBasicMaterial({
-      color: '#f27862',
-      transparent: true,
-      opacity: 0.34,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      side: DoubleSide,
-      toneMapped: false,
-    });
-
-    const enemyPadFrameTarget = new MeshBasicMaterial({
-      color: '#ff9070',
-      transparent: true,
-      opacity: 0.9,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      side: DoubleSide,
+      forceSinglePass: true,
       toneMapped: false,
     });
 
@@ -291,6 +274,7 @@ export function BattleArena({
       blending: AdditiveBlending,
       depthWrite: false,
       side: DoubleSide,
+      forceSinglePass: true,
       toneMapped: false,
     });
 
@@ -306,6 +290,7 @@ export function BattleArena({
       depthWrite: false,
       blending: AdditiveBlending,
       side: DoubleSide,
+      forceSinglePass: true,
       toneMapped: false,
     });
 
@@ -321,6 +306,7 @@ export function BattleArena({
       depthWrite: false,
       blending: AdditiveBlending,
       side: DoubleSide,
+      forceSinglePass: true,
       toneMapped: false,
     });
 
@@ -372,10 +358,7 @@ export function BattleArena({
       rimGold,
       cliff,
       padBase,
-      playerPadFrame,
-      playerPadFrameActive,
-      enemyPadFrame,
-      enemyPadFrameTarget,
+      padFrame,
       baguaMat,
       playerPillar,
       enemyPillar,
@@ -488,10 +471,7 @@ export function BattleArena({
         currentMats.rimGold.dispose();
         currentMats.cliff.dispose();
         currentMats.padBase.dispose();
-        currentMats.playerPadFrame.dispose();
-        currentMats.playerPadFrameActive.dispose();
-        currentMats.enemyPadFrame.dispose();
-        currentMats.enemyPadFrameTarget.dispose();
+        currentMats.padFrame.dispose();
         currentMats.baguaMat.dispose();
         currentMats.playerPillar.dispose();
         currentMats.enemyPillar.dispose();
@@ -554,10 +534,7 @@ export function BattleArena({
   const playerLampRef = useRef<InstancedMesh>(null);
   const enemyLampRef = useRef<InstancedMesh>(null);
   const bannerPoleRef = useRef<InstancedMesh>(null);
-  const playerFrameRef = useRef<InstancedMesh>(null);
-  const playerActiveFrameRef = useRef<InstancedMesh>(null);
-  const enemyFrameRef = useRef<InstancedMesh>(null);
-  const enemyTargetFrameRef = useRef<InstancedMesh>(null);
+  const padFrameRef = useRef<InstancedMesh>(null);
 
   // 静态实例矩阵：远峰 / 32 格 4×4 底座 / 4 石灯柱 / 4 灵灯 / 4 旗杆。
   useLayoutEffect(() => {
@@ -630,43 +607,35 @@ export function BattleArena({
     }
   }, [gridPads]);
 
-  // 动态槽位框：按四种材质实例化，最多 4 次 DrawCall 取代原来的逐个 Mesh。
+  // 动态槽位框：单实例化网格 + 实例色（行动/受击高亮），最多 1 次 DrawCall。
   useLayoutEffect(() => {
+    const mesh = padFrameRef.current;
+    if (!mesh) return;
     const dummy = new Object3D();
-    const buckets: Record<'player' | 'active' | 'enemy' | 'target', Array<{ pad: (typeof gridPads)[number]; scale: number }>> = {
-      player: [],
-      active: [],
-      enemy: [],
-      target: [],
-    };
+    let index = 0;
     for (const pad of gridPads) {
       const isOccupied = occupiedSlots.has(pad.key);
       const isActing = actingKey === pad.key;
       const isTargeted = targetedKeys.has(pad.key);
       if (!isOccupied && !isActing && !isTargeted) continue;
-      const bucket = isActing ? 'active' : isTargeted ? 'target' : pad.side === 'PLAYER' ? 'player' : 'enemy';
-      buckets[bucket].push({ pad, scale: isActing || isTargeted ? 1.15 : 1.0 });
+      const color = isActing
+        ? PAD_FRAME_COLORS.active
+        : isTargeted
+          ? PAD_FRAME_COLORS.target
+          : pad.side === 'PLAYER'
+            ? PAD_FRAME_COLORS.player
+            : PAD_FRAME_COLORS.enemy;
+      dummy.position.set(pad.pos[0], ARENA_DECK_Y + 0.048, pad.pos[2]);
+      dummy.rotation.set(-Math.PI / 2, 0, Math.PI / 4);
+      dummy.scale.setScalar(isActing || isTargeted ? 1.15 : 1.0);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(index, dummy.matrix);
+      mesh.setColorAt(index, color);
+      index += 1;
     }
-    const meshByBucket = {
-      player: playerFrameRef.current,
-      active: playerActiveFrameRef.current,
-      enemy: enemyFrameRef.current,
-      target: enemyTargetFrameRef.current,
-    };
-    (Object.keys(buckets) as Array<keyof typeof buckets>).forEach((key) => {
-      const mesh = meshByBucket[key];
-      if (!mesh) return;
-      const items = buckets[key];
-      mesh.count = items.length;
-      items.forEach((item, idx) => {
-        dummy.position.set(item.pad.pos[0], ARENA_DECK_Y + 0.048, item.pad.pos[2]);
-        dummy.rotation.set(-Math.PI / 2, 0, Math.PI / 4);
-        dummy.scale.setScalar(item.scale);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(idx, dummy.matrix);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-    });
+    mesh.count = index;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }, [gridPads, occupiedSlots, actingKey, targetedKeys]);
 
   return (
@@ -738,7 +707,7 @@ export function BattleArena({
       />
 
       {/* 双方 3x3 九宫格符文槽位 */}
-      {/* 32 格 4×4 底座实例化 1 次；槽位高亮框按材质分桶最多 4 次 */}
+      {/* 32 格底座实例化 1 次；槽位框（我方/敌方/行动/受击）共用 1 个实例网格 + 实例色 */}
       <instancedMesh
         ref={padBaseRef}
         args={[geometries.gridPad, materials.padBase, gridPads.length]}
@@ -746,29 +715,8 @@ export function BattleArena({
         dispose={null}
       />
       <instancedMesh
-        ref={playerFrameRef}
-        args={[geometries.gridPadFrame, materials.playerPadFrame, gridPads.length]}
-        frustumCulled={false}
-        renderOrder={2}
-        dispose={null}
-      />
-      <instancedMesh
-        ref={playerActiveFrameRef}
-        args={[geometries.gridPadFrame, materials.playerPadFrameActive, gridPads.length]}
-        frustumCulled={false}
-        renderOrder={2}
-        dispose={null}
-      />
-      <instancedMesh
-        ref={enemyFrameRef}
-        args={[geometries.gridPadFrame, materials.enemyPadFrame, gridPads.length]}
-        frustumCulled={false}
-        renderOrder={2}
-        dispose={null}
-      />
-      <instancedMesh
-        ref={enemyTargetFrameRef}
-        args={[geometries.gridPadFrame, materials.enemyPadFrameTarget, gridPads.length]}
+        ref={padFrameRef}
+        args={[geometries.gridPadFrame, materials.padFrame, gridPads.length]}
         frustumCulled={false}
         renderOrder={2}
         dispose={null}

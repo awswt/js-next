@@ -9,6 +9,7 @@ import {
   MALL_CARD,
   MALL_GHOST_BTN,
   MALL_PRIMARY_BTN,
+  formatMallPrice,
   formatRewardList,
 } from './mall-shared';
 
@@ -30,7 +31,8 @@ export function MallGoodsTab({ overview, busyKey, onBuy }: MallGoodsTabProps) {
     [category, overview.goods],
   );
 
-  const readWallet = (currency: MallGoodView['priceCurrency']) => overview.wallet[currency] ?? 0;
+  const readWallet = (currency: MallGoodView['priceCurrency']) =>
+    currency === 'rmb' ? 0 : (overview.wallet[currency] ?? 0);
 
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
@@ -66,8 +68,9 @@ export function MallGoodsTab({ overview, busyKey, onBuy }: MallGoodsTabProps) {
       ) : (
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
           {visibleGoods.map((good) => {
+            const isRmb = good.priceCurrency === 'rmb';
             const balance = readWallet(good.priceCurrency);
-            const affordable = balance >= good.price;
+            const affordable = isRmb ? true : balance >= good.price;
             const isBusy = busyKey === `buy:${good.id}`;
             const disabled = busyKey !== null || !good.canBuy || !affordable;
             const btnLabel = isBusy
@@ -78,7 +81,9 @@ export function MallGoodsTab({ overview, busyKey, onBuy }: MallGoodsTabProps) {
                   : '暂不可购'
                 : !affordable
                   ? `${CURRENCY_LABEL[good.priceCurrency]}不足`
-                  : `购买`;
+                    : isRmb
+                      ? '人民币直购'
+                      : '购买';
 
             return (
               <div
@@ -109,7 +114,7 @@ export function MallGoodsTab({ overview, busyKey, onBuy }: MallGoodsTabProps) {
                 <div className="flex items-center justify-between gap-2 border-t border-[rgba(236,217,173,0.14)] pt-2">
                   <div className="min-w-0">
                     <div className="tabular text-[13px] font-bold text-[#f7d887]">
-                      {formatNumber(good.price)} {CURRENCY_LABEL[good.priceCurrency]}
+                      {formatMallPrice(good.priceCurrency, good.price)}
                     </div>
                     <div className="tabular text-[10px] text-[#a7a08f]">
                       {good.remainingCount !== null
@@ -150,7 +155,8 @@ export function MallGoodsTab({ overview, busyKey, onBuy }: MallGoodsTabProps) {
               奖励内容：{formatRewardList(confirmGood.rewards)}
             </p>
             <p className="mt-1 tabular text-[12px] font-semibold text-[#f2d58f]">
-              需消耗：{formatNumber(confirmGood.price)} {CURRENCY_LABEL[confirmGood.priceCurrency]}
+              {confirmGood.priceCurrency === 'rmb' ? '需支付：' : '需消耗：'}
+              {formatMallPrice(confirmGood.priceCurrency, confirmGood.price)}
             </p>
             <div className="mt-3.5 flex justify-end gap-2">
               <button

@@ -821,8 +821,10 @@ export const MainHeroFormsResponseSchema = z.object({
   progression: z.object({
     playerLevel: z.number().int().min(1),
     practice: z.number().int().nonnegative().optional(),
+    starTechLevel: z.number().int().nonnegative().optional(),
     starTechValue: z.number().int().nonnegative().optional(),
     starTechEligibleCount: z.number().int().nonnegative().optional(),
+    starTechNextName: z.string().nullable().optional(),
     starTechNextRequirePractice: z.number().int().nullable().optional(),
     talentPagePreviewThreshold: z.number().min(0).max(1).optional(),
   }),
@@ -868,6 +870,13 @@ export const MainHeroTalentBonusSchema = z.object({
   defPct: z.number().nonnegative(),
   spdFlat: z.number().int().nonnegative(),
   critRateBonus: z.number().nonnegative(),
+  /** Wave R5：星阶 army_stars 与星灵科技 spec_* 的平战属性（可缺省）。 */
+  hpFlat: z.number().nonnegative().optional(),
+  atkFlat: z.number().nonnegative().optional(),
+  defFlat: z.number().nonnegative().optional(),
+  dmgBonus: z.number().nonnegative().optional(),
+  dmgReduction: z.number().nonnegative().optional(),
+  critDamageBonus: z.number().nonnegative().optional(),
 });
 export type MainHeroTalentBonusView = z.infer<typeof MainHeroTalentBonusSchema>;
 

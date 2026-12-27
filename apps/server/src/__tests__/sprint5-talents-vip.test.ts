@@ -72,8 +72,25 @@ describe('Phase 9 Sprint 5: 主角四形态独立天赋升星 + VIP 等级礼包
       expect(lockedRes.statusCode).toBe(400);
       expect(lockedRes.json().code).toBe('PREREQUISITE_NOT_MET');
 
-      // 3. 1001 连续升星 3 次（消耗 30 + 45 + 60 = 135 修为）
-      for (let expectedStar = 1; expectedStar <= 3; expectedStar += 1) {
+      // 3. 初始 200 修为不足以支付 1001 第 1 星（army_stars value=1 消耗 2000 修为）
+      const initialPage1001 = talents.pages.find((p) => p.formId === '1001')!;
+      expect(initialPage1001.nextCost).toEqual({ practice: 2000, divineSoul: 0 });
+      const poorInitRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/main-hero/talents/upgrade',
+        headers,
+        payload: { formId: '1001' },
+      });
+      expect(poorInitRes.statusCode).toBe(400);
+      expect(poorInitRes.json().code).toBe('INSUFFICIENT_RESOURCES');
+      expect(poorInitRes.json().message).toContain('修为不足：需要 2000');
+
+      // 4. 补充修为后 1001 连升 5 星（army_stars value 1..5 每星 2000 修为，共消耗 10000）
+      await app.context.db.withTransaction(async (tx) => {
+        const repos = createRepositories(tx);
+        await repos.mainHero.upsertCurrencies(auth.playerId, 10000, 100, now);
+      });
+      for (let expectedStar = 1; expectedStar <= 5; expectedStar += 1) {
         const upRes = await app.inject({
           method: 'POST',
           url: '/api/v1/main-hero/talents/upgrade',
@@ -84,9 +101,26 @@ describe('Phase 9 Sprint 5: 主角四形态独立天赋升星 + VIP 等级礼包
         const up = MainHeroTalentUpgradeResponseSchema.parse(upRes.json());
         expect(up.stars).toBe(expectedStar);
         expect(up.page.stars).toBe(expectedStar);
+        expect(up.tier).toBe(0);
+        expect(up.starInTier).toBe(expectedStar);
+        expect(up.cost).toEqual({ practice: 2000, divineSoul: 0 });
+        expect(up.currencies).toEqual({
+          practice: 10000 - expectedStar * 2000,
+          divineSoul: 100,
+        });
       }
 
-      // 4. 第 4 次需要 75 修为，当前剩余 65 修为，应返回 400 INSUFFICIENT_RESOURCES
+      // 5 星合计词条：spec_attack 240×2 + spec_spell 120 → atkFlat 600；spec_defence 180；spec_hp 180
+      const midTalents = MainHeroTalentsResponseSchema.parse(
+        (await app.inject({ method: 'GET', url: '/api/v1/main-hero/talents', headers })).json(),
+      );
+      const midPage1001 = midTalents.pages.find((p) => p.formId === '1001')!;
+      expect(midPage1001.bonuses.atkFlat).toBe(600);
+      expect(midPage1001.bonuses.defFlat).toBe(180);
+      expect(midPage1001.bonuses.hpFlat).toBe(180);
+      expect(midPage1001.nextCost).toEqual({ practice: 2000, divineSoul: 0 });
+
+      // 5. 第 6 星需要 2000 修为，当前余额 0 → 400 INSUFFICIENT_RESOURCES
       const poorRes = await app.inject({
         method: 'POST',
         url: '/api/v1/main-hero/talents/upgrade',
@@ -94,8 +128,9 @@ describe('Phase 9 Sprint 5: 主角四形态独立天赋升星 + VIP 等级礼包
         payload: { formId: '1001' },
       });
       expect(poorRes.statusCode).toBe(400);
+      expect(poorRes.json().code).toBe('INSUFFICIENT_RESOURCES');
 
-      // 5. 校验主角属性与战力因天赋升星而提升
+      // 6. 校验主角属性与战力因星阶天赋而提升
       const stateAfter = PlayerStateResponseSchema.parse(
         (await app.inject({ method: 'GET', url: '/api/v1/player/state', headers })).json(),
       );
@@ -104,11 +139,11 @@ describe('Phase 9 Sprint 5: 主角四形态独立天赋升星 + VIP 等级礼包
       expect(mainHeroAfter.stats.hp).toBeGreaterThan(mainHeroBefore.stats.hp);
       expect(stateAfter.player.combatPower).toBeGreaterThan(stateBefore.player.combatPower);
 
-      // 6. 解锁 1002 并补充修为，验证四形态独立星级互不覆盖
+      // 7. 解锁 1002 并补充修为，验证四形态独立星级互不覆盖
       await app.context.db.withTransaction(async (tx) => {
         const repos = createRepositories(tx);
         await repos.mainHero.addForm(auth.playerId, '1002', 'test', now);
-        await repos.mainHero.upsertCurrencies(auth.playerId, 500, 100, now);
+        await repos.mainHero.upsertCurrencies(auth.playerId, 4000, 100, now);
       });
       const up1002Res = await app.inject({
         method: 'POST',
@@ -117,11 +152,17 @@ describe('Phase 9 Sprint 5: 主角四形态独立天赋升星 + VIP 等级礼包
         payload: { formId: '1002' },
       });
       expect(up1002Res.statusCode).toBe(200);
+      const up1002 = MainHeroTalentUpgradeResponseSchema.parse(up1002Res.json());
+      expect(up1002.currencies).toEqual({ practice: 2000, divineSoul: 100 });
       const finalTalents = MainHeroTalentsResponseSchema.parse(
         (await app.inject({ method: 'GET', url: '/api/v1/main-hero/talents', headers })).json(),
       );
-      expect(finalTalents.pages.find((p) => p.formId === '1001')?.stars).toBe(3);
+      expect(finalTalents.pages.find((p) => p.formId === '1001')?.stars).toBe(5);
       expect(finalTalents.pages.find((p) => p.formId === '1002')?.stars).toBe(1);
+      // 当前形态 1001：生效总加成 = 1001 自身 5 星 + 四形态 isall（此时尚无 isall 星）
+      expect(finalTalents.totalBonuses.atkFlat).toBe(600);
+      expect(finalTalents.totalBonuses.defFlat).toBe(180);
+      expect(finalTalents.totalBonuses.hpFlat).toBe(180);
     } finally {
       await app.close();
     }

@@ -1,8 +1,8 @@
 {
  "schemaVersion": 1,
  "meta": {
-  "source": "battle-parity.json star_techs + 原版主角主动绝技效果映射",
-  "notes": "starTechs 逐行镜像原版 star_techs 196 行；activeSkillCombat 将原版主动绝技的增益/减益映射为本项目战斗引擎支持的 buff 类型（碎甲→DEF_DOWN、封技→SILENCE、混乱→STUN、护盾→SHIELD），数值为配置值，代码不硬编码。"
+  "source": "battle-parity.json star_techs + army_stars/army_star_starts + 原版主角主动绝技效果映射",
+  "notes": "starTechs 逐行镜像原版 star_techs 196 行；activeSkillCombat 将原版主动绝技的增益/减益映射为本项目战斗引擎支持的 buff 类型（碎甲→DEF_DOWN、封技→SILENCE、混乱→STUN、护盾→SHIELD），数值为配置值，代码不硬编码。 Wave R5 追加 armyStarStarts 4 行 + armyStars 760 行，逐行镜像 battle-parity.json（来源 pkl army_star_starts/army_stars），供主角星阶天赋页与 apply_army_star 口径使用。"
  },
  "talentPagePreviewThreshold": 0.75,
  "starTechs": [
@@ -1953,6 +1953,6866 @@
    "name": "轸宿七",
    "require_practice": 540,
    "value": 196
+  }
+ ],
+ "armyStarStarts": [
+  {
+   "armyid": 2002,
+   "max_id": 380,
+   "start_id": 2
+  },
+  {
+   "armyid": 2004,
+   "max_id": 760,
+   "start_id": 382
+  },
+  {
+   "armyid": 2006,
+   "max_id": 1140,
+   "start_id": 762
+  },
+  {
+   "armyid": 2008,
+   "max_id": 1520,
+   "start_id": 1142
+  }
+ ],
+ "armyStars": [
+  {
+   "id": 2,
+   "param": 240,
+   "practice": 2000,
+   "tooltip": 22002,
+   "type": "spec_attack",
+   "value": 1
+  },
+  {
+   "id": 4,
+   "param": 180,
+   "practice": 2000,
+   "tooltip": 22004,
+   "type": "spec_defence",
+   "value": 2
+  },
+  {
+   "id": 6,
+   "param": 120,
+   "practice": 2000,
+   "tooltip": 22006,
+   "type": "spec_spell",
+   "value": 3
+  },
+  {
+   "id": 8,
+   "param": 180,
+   "practice": 2000,
+   "tooltip": 22008,
+   "type": "spec_hp",
+   "value": 4
+  },
+  {
+   "id": 10,
+   "param": 240,
+   "practice": 2000,
+   "tooltip": 22010,
+   "type": "spec_attack",
+   "value": 5
+  },
+  {
+   "id": 12,
+   "param": 180,
+   "practice": 2000,
+   "tooltip": 22012,
+   "type": "spec_defence",
+   "value": 6
+  },
+  {
+   "id": 14,
+   "param": 120,
+   "practice": 2000,
+   "tooltip": 22014,
+   "type": "spec_spell",
+   "value": 7
+  },
+  {
+   "id": 16,
+   "param": 180,
+   "practice": 2000,
+   "tooltip": 22016,
+   "type": "spec_hp",
+   "value": 8
+  },
+  {
+   "id": 18,
+   "isall": true,
+   "param": 200,
+   "practice": 2000,
+   "tooltip": 22018,
+   "type": "spec_attack",
+   "value": 9
+  },
+  {
+   "id": 20,
+   "param": 4088,
+   "practice": 3000,
+   "tooltip": 22020,
+   "type": "spec",
+   "value": 10
+  },
+  {
+   "id": 22,
+   "param": 240,
+   "practice": 2400,
+   "tooltip": 22022,
+   "type": "spec_attack",
+   "value": 11
+  },
+  {
+   "id": 24,
+   "param": 180,
+   "practice": 2400,
+   "tooltip": 22024,
+   "type": "spec_defence",
+   "value": 12
+  },
+  {
+   "id": 26,
+   "param": 120,
+   "practice": 2400,
+   "tooltip": 22026,
+   "type": "spec_spell",
+   "value": 13
+  },
+  {
+   "id": 28,
+   "param": 180,
+   "practice": 2400,
+   "tooltip": 22028,
+   "type": "spec_hp",
+   "value": 14
+  },
+  {
+   "id": 30,
+   "param": 240,
+   "practice": 2400,
+   "tooltip": 22030,
+   "type": "spec_attack",
+   "value": 15
+  },
+  {
+   "id": 32,
+   "param": 180,
+   "practice": 2400,
+   "tooltip": 22032,
+   "type": "spec_defence",
+   "value": 16
+  },
+  {
+   "id": 34,
+   "param": 120,
+   "practice": 2400,
+   "tooltip": 22034,
+   "type": "spec_spell",
+   "value": 17
+  },
+  {
+   "id": 36,
+   "param": 180,
+   "practice": 2400,
+   "tooltip": 22036,
+   "type": "spec_hp",
+   "value": 18
+  },
+  {
+   "id": 38,
+   "isall": true,
+   "param": 200,
+   "practice": 2400,
+   "tooltip": 22038,
+   "type": "spec_defence",
+   "value": 19
+  },
+  {
+   "id": 40,
+   "param": 10002,
+   "practice": 3400,
+   "tooltip": 22040,
+   "type": "skill",
+   "value": 20
+  },
+  {
+   "id": 42,
+   "param": 240,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22042,
+   "type": "spec_attack",
+   "value": 21
+  },
+  {
+   "id": 44,
+   "param": 180,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22044,
+   "type": "spec_defence",
+   "value": 22
+  },
+  {
+   "id": 46,
+   "param": 120,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22046,
+   "type": "spec_spell",
+   "value": 23
+  },
+  {
+   "id": 48,
+   "param": 180,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22048,
+   "type": "spec_hp",
+   "value": 24
+  },
+  {
+   "id": 50,
+   "param": 240,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22050,
+   "type": "spec_attack",
+   "value": 25
+  },
+  {
+   "id": 52,
+   "param": 180,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22052,
+   "type": "spec_defence",
+   "value": 26
+  },
+  {
+   "id": 54,
+   "param": 120,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22054,
+   "type": "spec_spell",
+   "value": 27
+  },
+  {
+   "id": 56,
+   "param": 180,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22056,
+   "type": "spec_hp",
+   "value": 28
+  },
+  {
+   "id": 58,
+   "isall": true,
+   "param": 200,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22058,
+   "type": "spec_spell",
+   "value": 29
+  },
+  {
+   "id": 60,
+   "param": 10006,
+   "practice": 3800,
+   "reqlevel": 120,
+   "tooltip": 22060,
+   "type": "skill",
+   "value": 30
+  },
+  {
+   "id": 62,
+   "param": 240,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22062,
+   "type": "spec_attack",
+   "value": 31
+  },
+  {
+   "id": 64,
+   "param": 180,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22064,
+   "type": "spec_defence",
+   "value": 32
+  },
+  {
+   "id": 66,
+   "param": 120,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22066,
+   "type": "spec_spell",
+   "value": 33
+  },
+  {
+   "id": 68,
+   "param": 180,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22068,
+   "type": "spec_hp",
+   "value": 34
+  },
+  {
+   "id": 70,
+   "param": 240,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22070,
+   "type": "spec_attack",
+   "value": 35
+  },
+  {
+   "id": 72,
+   "param": 180,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22072,
+   "type": "spec_defence",
+   "value": 36
+  },
+  {
+   "id": 74,
+   "param": 120,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22074,
+   "type": "spec_spell",
+   "value": 37
+  },
+  {
+   "id": 76,
+   "param": 180,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22076,
+   "type": "spec_hp",
+   "value": 38
+  },
+  {
+   "id": 78,
+   "isall": true,
+   "param": 200,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22078,
+   "type": "spec_hp",
+   "value": 39
+  },
+  {
+   "id": 80,
+   "param": 10008,
+   "practice": 4200,
+   "reqlevel": 130,
+   "tooltip": 22080,
+   "type": "skill",
+   "value": 40
+  },
+  {
+   "id": 82,
+   "param": 240,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22082,
+   "type": "spec_attack",
+   "value": 41
+  },
+  {
+   "id": 84,
+   "param": 180,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22084,
+   "type": "spec_defence",
+   "value": 42
+  },
+  {
+   "id": 86,
+   "param": 120,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22086,
+   "type": "spec_spell",
+   "value": 43
+  },
+  {
+   "id": 88,
+   "param": 180,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22088,
+   "type": "spec_hp",
+   "value": 44
+  },
+  {
+   "id": 90,
+   "param": 240,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22090,
+   "type": "spec_attack",
+   "value": 45
+  },
+  {
+   "id": 92,
+   "param": 180,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22092,
+   "type": "spec_defence",
+   "value": 46
+  },
+  {
+   "id": 94,
+   "param": 120,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22094,
+   "type": "spec_spell",
+   "value": 47
+  },
+  {
+   "id": 96,
+   "param": 180,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22096,
+   "type": "spec_hp",
+   "value": 48
+  },
+  {
+   "id": 98,
+   "isall": true,
+   "param": 200,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22098,
+   "type": "spec_attack",
+   "value": 49
+  },
+  {
+   "id": 100,
+   "param": 10010,
+   "practice": 4600,
+   "reqlevel": 140,
+   "tooltip": 22100,
+   "type": "skill",
+   "value": 50
+  },
+  {
+   "id": 102,
+   "param": 240,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22102,
+   "type": "spec_attack",
+   "value": 51
+  },
+  {
+   "id": 104,
+   "param": 180,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22104,
+   "type": "spec_defence",
+   "value": 52
+  },
+  {
+   "id": 106,
+   "param": 120,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22106,
+   "type": "spec_spell",
+   "value": 53
+  },
+  {
+   "id": 108,
+   "param": 180,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22108,
+   "type": "spec_hp",
+   "value": 54
+  },
+  {
+   "id": 110,
+   "param": 240,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22110,
+   "type": "spec_attack",
+   "value": 55
+  },
+  {
+   "id": 112,
+   "param": 180,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22112,
+   "type": "spec_defence",
+   "value": 56
+  },
+  {
+   "id": 114,
+   "param": 120,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22114,
+   "type": "spec_spell",
+   "value": 57
+  },
+  {
+   "id": 116,
+   "param": 180,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22116,
+   "type": "spec_hp",
+   "value": 58
+  },
+  {
+   "id": 118,
+   "isall": true,
+   "param": 200,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22118,
+   "type": "spec_defence",
+   "value": 59
+  },
+  {
+   "id": 120,
+   "param": 10,
+   "practice": 5000,
+   "reqlevel": 150,
+   "tooltip": 22120,
+   "type": "spec_strength",
+   "value": 60
+  },
+  {
+   "id": 122,
+   "param": 240,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22122,
+   "type": "spec_attack",
+   "value": 61
+  },
+  {
+   "id": 124,
+   "param": 180,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22124,
+   "type": "spec_defence",
+   "value": 62
+  },
+  {
+   "id": 126,
+   "param": 120,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22126,
+   "type": "spec_spell",
+   "value": 63
+  },
+  {
+   "id": 128,
+   "param": 180,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22128,
+   "type": "spec_hp",
+   "value": 64
+  },
+  {
+   "id": 130,
+   "param": 240,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22130,
+   "type": "spec_attack",
+   "value": 65
+  },
+  {
+   "id": 132,
+   "param": 180,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22132,
+   "type": "spec_defence",
+   "value": 66
+  },
+  {
+   "id": 134,
+   "param": 120,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22134,
+   "type": "spec_spell",
+   "value": 67
+  },
+  {
+   "id": 136,
+   "param": 180,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22136,
+   "type": "spec_hp",
+   "value": 68
+  },
+  {
+   "id": 138,
+   "isall": true,
+   "param": 200,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22138,
+   "type": "spec_attack",
+   "value": 69
+  },
+  {
+   "id": 140,
+   "param": 10,
+   "practice": 5400,
+   "reqlevel": 160,
+   "tooltip": 22140,
+   "type": "spec_leadership",
+   "value": 70
+  },
+  {
+   "id": 142,
+   "param": 240,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22142,
+   "type": "spec_attack",
+   "value": 71
+  },
+  {
+   "id": 144,
+   "param": 180,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22144,
+   "type": "spec_defence",
+   "value": 72
+  },
+  {
+   "id": 146,
+   "param": 120,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22146,
+   "type": "spec_spell",
+   "value": 73
+  },
+  {
+   "id": 148,
+   "param": 180,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22148,
+   "type": "spec_hp",
+   "value": 74
+  },
+  {
+   "id": 150,
+   "param": 240,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22150,
+   "type": "spec_attack",
+   "value": 75
+  },
+  {
+   "id": 152,
+   "param": 180,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22152,
+   "type": "spec_defence",
+   "value": 76
+  },
+  {
+   "id": 154,
+   "param": 120,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22154,
+   "type": "spec_spell",
+   "value": 77
+  },
+  {
+   "id": 156,
+   "param": 180,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22156,
+   "type": "spec_hp",
+   "value": 78
+  },
+  {
+   "id": 158,
+   "isall": true,
+   "param": 200,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22158,
+   "type": "spec_defence",
+   "value": 79
+  },
+  {
+   "id": 160,
+   "param": 10,
+   "practice": 5800,
+   "reqlevel": 170,
+   "tooltip": 22160,
+   "type": "spec_strength",
+   "value": 80
+  },
+  {
+   "id": 162,
+   "param": 240,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22162,
+   "type": "spec_attack",
+   "value": 81
+  },
+  {
+   "id": 164,
+   "param": 180,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22164,
+   "type": "spec_defence",
+   "value": 82
+  },
+  {
+   "id": 166,
+   "param": 120,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22166,
+   "type": "spec_spell",
+   "value": 83
+  },
+  {
+   "id": 168,
+   "param": 180,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22168,
+   "type": "spec_hp",
+   "value": 84
+  },
+  {
+   "id": 170,
+   "param": 240,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22170,
+   "type": "spec_attack",
+   "value": 85
+  },
+  {
+   "id": 172,
+   "param": 180,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22172,
+   "type": "spec_defence",
+   "value": 86
+  },
+  {
+   "id": 174,
+   "param": 120,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22174,
+   "type": "spec_spell",
+   "value": 87
+  },
+  {
+   "id": 176,
+   "param": 180,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22176,
+   "type": "spec_hp",
+   "value": 88
+  },
+  {
+   "id": 178,
+   "isall": true,
+   "param": 400,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22178,
+   "type": "spec_spell",
+   "value": 89
+  },
+  {
+   "id": 180,
+   "param": 10,
+   "practice": 6200,
+   "reqlevel": 180,
+   "tooltip": 22180,
+   "type": "spec_leadership",
+   "value": 90
+  },
+  {
+   "id": 182,
+   "param": 240,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22182,
+   "type": "spec_attack",
+   "value": 91
+  },
+  {
+   "id": 184,
+   "param": 180,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22184,
+   "type": "spec_defence",
+   "value": 92
+  },
+  {
+   "id": 186,
+   "param": 120,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22186,
+   "type": "spec_spell",
+   "value": 93
+  },
+  {
+   "id": 188,
+   "param": 180,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22188,
+   "type": "spec_hp",
+   "value": 94
+  },
+  {
+   "id": 190,
+   "param": 240,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22190,
+   "type": "spec_attack",
+   "value": 95
+  },
+  {
+   "id": 192,
+   "param": 180,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22192,
+   "type": "spec_defence",
+   "value": 96
+  },
+  {
+   "id": 194,
+   "param": 120,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22194,
+   "type": "spec_spell",
+   "value": 97
+  },
+  {
+   "id": 196,
+   "param": 180,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22196,
+   "type": "spec_hp",
+   "value": 98
+  },
+  {
+   "id": 198,
+   "isall": true,
+   "param": 400,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22198,
+   "type": "spec_hp",
+   "value": 99
+  },
+  {
+   "id": 200,
+   "param": 10,
+   "practice": 6600,
+   "reqlevel": 190,
+   "tooltip": 22200,
+   "type": "spec_strength",
+   "value": 100
+  },
+  {
+   "id": 202,
+   "param": 400,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 101
+  },
+  {
+   "id": 204,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 102
+  },
+  {
+   "id": 206,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 103
+  },
+  {
+   "id": 208,
+   "param": 400,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 104
+  },
+  {
+   "id": 210,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 105
+  },
+  {
+   "id": 212,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 106
+  },
+  {
+   "id": 214,
+   "param": 400,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 107
+  },
+  {
+   "id": 216,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 108
+  },
+  {
+   "id": 218,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 109
+  },
+  {
+   "divine_soul": 2,
+   "id": 220,
+   "param": 60,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71438,
+   "type": "spec_strength",
+   "value": 110
+  },
+  {
+   "id": 222,
+   "param": 400,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 111
+  },
+  {
+   "id": 224,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 112
+  },
+  {
+   "id": 226,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 113
+  },
+  {
+   "id": 228,
+   "param": 400,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 114
+  },
+  {
+   "id": 230,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 115
+  },
+  {
+   "id": 232,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 116
+  },
+  {
+   "id": 234,
+   "param": 400,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 117
+  },
+  {
+   "id": 236,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 118
+  },
+  {
+   "id": 238,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 119
+  },
+  {
+   "divine_soul": 4,
+   "id": 240,
+   "param": 60,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71440,
+   "type": "spec_leadership",
+   "value": 120
+  },
+  {
+   "id": 242,
+   "param": 400,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 121
+  },
+  {
+   "id": 244,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 122
+  },
+  {
+   "id": 246,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 123
+  },
+  {
+   "id": 248,
+   "param": 400,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 124
+  },
+  {
+   "id": 250,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 125
+  },
+  {
+   "id": 252,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 126
+  },
+  {
+   "id": 254,
+   "param": 400,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 127
+  },
+  {
+   "id": 256,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 128
+  },
+  {
+   "id": 258,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 129
+  },
+  {
+   "divine_soul": 6,
+   "id": 260,
+   "param": 60,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71442,
+   "type": "spec_power",
+   "value": 130
+  },
+  {
+   "id": 262,
+   "param": 400,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 131
+  },
+  {
+   "id": 264,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 132
+  },
+  {
+   "id": 266,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 133
+  },
+  {
+   "id": 268,
+   "param": 400,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 134
+  },
+  {
+   "id": 270,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 135
+  },
+  {
+   "id": 272,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 136
+  },
+  {
+   "id": 274,
+   "param": 400,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 137
+  },
+  {
+   "id": 276,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 138
+  },
+  {
+   "id": 278,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 139
+  },
+  {
+   "divine_soul": 8,
+   "id": 280,
+   "param": 60,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71438,
+   "type": "spec_strength",
+   "value": 140
+  },
+  {
+   "id": 282,
+   "param": 400,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 141
+  },
+  {
+   "id": 284,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 142
+  },
+  {
+   "id": 286,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 143
+  },
+  {
+   "id": 288,
+   "param": 400,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 144
+  },
+  {
+   "id": 290,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 145
+  },
+  {
+   "id": 292,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 146
+  },
+  {
+   "id": 294,
+   "param": 400,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 147
+  },
+  {
+   "id": 296,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 148
+  },
+  {
+   "id": 298,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 149
+  },
+  {
+   "divine_soul": 10,
+   "id": 300,
+   "param": 60,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71440,
+   "type": "spec_leadership",
+   "value": 150
+  },
+  {
+   "id": 302,
+   "param": 400,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 151
+  },
+  {
+   "id": 304,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 152
+  },
+  {
+   "id": 306,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 153
+  },
+  {
+   "id": 308,
+   "param": 400,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 154
+  },
+  {
+   "id": 310,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 155
+  },
+  {
+   "id": 312,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 156
+  },
+  {
+   "id": 314,
+   "param": 400,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71432,
+   "type": "spec_attack",
+   "value": 157
+  },
+  {
+   "id": 316,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71434,
+   "type": "spec_defence",
+   "value": 158
+  },
+  {
+   "id": 318,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71436,
+   "type": "spec_spell",
+   "value": 159
+  },
+  {
+   "divine_soul": 12,
+   "id": 320,
+   "param": 60,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71442,
+   "type": "spec_power",
+   "value": 160
+  },
+  {
+   "id": 322,
+   "param": 1600,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201002,
+   "type": "spec_attack",
+   "value": 161
+  },
+  {
+   "id": 324,
+   "param": 1600,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201004,
+   "type": "spec_defence",
+   "value": 162
+  },
+  {
+   "id": 326,
+   "param": 1600,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201006,
+   "type": "spec_spell",
+   "value": 163
+  },
+  {
+   "id": 328,
+   "param": 700,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201008,
+   "type": "spec_hp",
+   "value": 164
+  },
+  {
+   "id": 330,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201010,
+   "type": "spec_fixeddamage",
+   "value": 165
+  },
+  {
+   "id": 332,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201012,
+   "type": "spec_fixedprotection",
+   "value": 166
+  },
+  {
+   "id": 334,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201014,
+   "type": "spec_heroic",
+   "value": 167
+  },
+  {
+   "id": 336,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201016,
+   "type": "spec_resilience",
+   "value": 168
+  },
+  {
+   "id": 338,
+   "param": 700,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201018,
+   "type": "spec_hp",
+   "value": 169
+  },
+  {
+   "divine_soul": 14,
+   "id": 340,
+   "param": 60,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201020,
+   "type": "spec_strength",
+   "value": 170
+  },
+  {
+   "id": 342,
+   "param": 1600,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201002,
+   "type": "spec_attack",
+   "value": 171
+  },
+  {
+   "id": 344,
+   "param": 1600,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201004,
+   "type": "spec_defence",
+   "value": 172
+  },
+  {
+   "id": 346,
+   "param": 1600,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201006,
+   "type": "spec_spell",
+   "value": 173
+  },
+  {
+   "id": 348,
+   "param": 700,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201008,
+   "type": "spec_hp",
+   "value": 174
+  },
+  {
+   "id": 350,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201010,
+   "type": "spec_fixeddamage",
+   "value": 175
+  },
+  {
+   "id": 352,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201012,
+   "type": "spec_fixedprotection",
+   "value": 176
+  },
+  {
+   "id": 354,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201014,
+   "type": "spec_heroic",
+   "value": 177
+  },
+  {
+   "id": 356,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201016,
+   "type": "spec_resilience",
+   "value": 178
+  },
+  {
+   "id": 358,
+   "param": 700,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201018,
+   "type": "spec_hp",
+   "value": 179
+  },
+  {
+   "divine_soul": 14,
+   "id": 360,
+   "param": 60,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201022,
+   "type": "spec_leadership",
+   "value": 180
+  },
+  {
+   "id": 362,
+   "param": 1600,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201002,
+   "type": "spec_attack",
+   "value": 181
+  },
+  {
+   "id": 364,
+   "param": 1600,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201004,
+   "type": "spec_defence",
+   "value": 182
+  },
+  {
+   "id": 366,
+   "param": 1600,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201006,
+   "type": "spec_spell",
+   "value": 183
+  },
+  {
+   "id": 368,
+   "param": 700,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201008,
+   "type": "spec_hp",
+   "value": 184
+  },
+  {
+   "id": 370,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201010,
+   "type": "spec_fixeddamage",
+   "value": 185
+  },
+  {
+   "id": 372,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201012,
+   "type": "spec_fixedprotection",
+   "value": 186
+  },
+  {
+   "id": 374,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201014,
+   "type": "spec_heroic",
+   "value": 187
+  },
+  {
+   "id": 376,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201016,
+   "type": "spec_resilience",
+   "value": 188
+  },
+  {
+   "id": 378,
+   "param": 700,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201018,
+   "type": "spec_hp",
+   "value": 189
+  },
+  {
+   "divine_soul": 14,
+   "id": 380,
+   "param": 60,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201024,
+   "type": "spec_power",
+   "value": 190
+  },
+  {
+   "id": 382,
+   "param": 280,
+   "practice": 2000,
+   "tooltip": 22202,
+   "type": "spec_defence",
+   "value": 1
+  },
+  {
+   "id": 384,
+   "param": 80,
+   "practice": 2000,
+   "tooltip": 22204,
+   "type": "spec_attack",
+   "value": 2
+  },
+  {
+   "id": 386,
+   "param": 80,
+   "practice": 2000,
+   "tooltip": 22206,
+   "type": "spec_spell",
+   "value": 3
+  },
+  {
+   "id": 388,
+   "param": 280,
+   "practice": 2000,
+   "tooltip": 22208,
+   "type": "spec_hp",
+   "value": 4
+  },
+  {
+   "id": 390,
+   "param": 280,
+   "practice": 2000,
+   "tooltip": 22210,
+   "type": "spec_defence",
+   "value": 5
+  },
+  {
+   "id": 392,
+   "param": 80,
+   "practice": 2000,
+   "tooltip": 22212,
+   "type": "spec_attack",
+   "value": 6
+  },
+  {
+   "id": 394,
+   "param": 80,
+   "practice": 2000,
+   "tooltip": 22214,
+   "type": "spec_spell",
+   "value": 7
+  },
+  {
+   "id": 396,
+   "param": 280,
+   "practice": 2000,
+   "tooltip": 22216,
+   "type": "spec_hp",
+   "value": 8
+  },
+  {
+   "id": 398,
+   "isall": true,
+   "param": 100,
+   "practice": 2000,
+   "tooltip": 22218,
+   "type": "spec_attack",
+   "value": 9
+  },
+  {
+   "id": 400,
+   "param": 2002,
+   "practice": 3000,
+   "tooltip": 22220,
+   "type": "spec",
+   "value": 10
+  },
+  {
+   "id": 402,
+   "param": 280,
+   "practice": 2400,
+   "tooltip": 22222,
+   "type": "spec_defence",
+   "value": 11
+  },
+  {
+   "id": 404,
+   "param": 80,
+   "practice": 2400,
+   "tooltip": 22224,
+   "type": "spec_attack",
+   "value": 12
+  },
+  {
+   "id": 406,
+   "param": 80,
+   "practice": 2400,
+   "tooltip": 22226,
+   "type": "spec_spell",
+   "value": 13
+  },
+  {
+   "id": 408,
+   "param": 280,
+   "practice": 2400,
+   "tooltip": 22228,
+   "type": "spec_hp",
+   "value": 14
+  },
+  {
+   "id": 410,
+   "param": 280,
+   "practice": 2400,
+   "tooltip": 22230,
+   "type": "spec_defence",
+   "value": 15
+  },
+  {
+   "id": 412,
+   "param": 80,
+   "practice": 2400,
+   "tooltip": 22232,
+   "type": "spec_attack",
+   "value": 16
+  },
+  {
+   "id": 414,
+   "param": 80,
+   "practice": 2400,
+   "tooltip": 22234,
+   "type": "spec_spell",
+   "value": 17
+  },
+  {
+   "id": 416,
+   "param": 280,
+   "practice": 2400,
+   "tooltip": 22236,
+   "type": "spec_hp",
+   "value": 18
+  },
+  {
+   "id": 418,
+   "isall": true,
+   "param": 400,
+   "practice": 2400,
+   "tooltip": 22238,
+   "type": "spec_defence",
+   "value": 19
+  },
+  {
+   "id": 420,
+   "param": 10012,
+   "practice": 3400,
+   "tooltip": 22240,
+   "type": "skill",
+   "value": 20
+  },
+  {
+   "id": 422,
+   "param": 280,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22242,
+   "type": "spec_defence",
+   "value": 21
+  },
+  {
+   "id": 424,
+   "param": 80,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22244,
+   "type": "spec_attack",
+   "value": 22
+  },
+  {
+   "id": 426,
+   "param": 80,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22246,
+   "type": "spec_spell",
+   "value": 23
+  },
+  {
+   "id": 428,
+   "param": 280,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22248,
+   "type": "spec_hp",
+   "value": 24
+  },
+  {
+   "id": 430,
+   "param": 280,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22250,
+   "type": "spec_defence",
+   "value": 25
+  },
+  {
+   "id": 432,
+   "param": 80,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22252,
+   "type": "spec_attack",
+   "value": 26
+  },
+  {
+   "id": 434,
+   "param": 80,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22254,
+   "type": "spec_spell",
+   "value": 27
+  },
+  {
+   "id": 436,
+   "param": 280,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22256,
+   "type": "spec_hp",
+   "value": 28
+  },
+  {
+   "id": 438,
+   "isall": true,
+   "param": 100,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22258,
+   "type": "spec_spell",
+   "value": 29
+  },
+  {
+   "id": 440,
+   "param": 10018,
+   "practice": 3800,
+   "reqlevel": 120,
+   "tooltip": 22260,
+   "type": "skill",
+   "value": 30
+  },
+  {
+   "id": 442,
+   "param": 280,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22262,
+   "type": "spec_defence",
+   "value": 31
+  },
+  {
+   "id": 444,
+   "param": 80,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22264,
+   "type": "spec_attack",
+   "value": 32
+  },
+  {
+   "id": 446,
+   "param": 80,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22266,
+   "type": "spec_spell",
+   "value": 33
+  },
+  {
+   "id": 448,
+   "param": 280,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22268,
+   "type": "spec_hp",
+   "value": 34
+  },
+  {
+   "id": 450,
+   "param": 280,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22270,
+   "type": "spec_defence",
+   "value": 35
+  },
+  {
+   "id": 452,
+   "param": 80,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22272,
+   "type": "spec_attack",
+   "value": 36
+  },
+  {
+   "id": 454,
+   "param": 80,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22274,
+   "type": "spec_spell",
+   "value": 37
+  },
+  {
+   "id": 456,
+   "param": 280,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22276,
+   "type": "spec_hp",
+   "value": 38
+  },
+  {
+   "id": 458,
+   "isall": true,
+   "param": 200,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22278,
+   "type": "spec_hp",
+   "value": 39
+  },
+  {
+   "id": 460,
+   "param": 10026,
+   "practice": 4200,
+   "reqlevel": 130,
+   "tooltip": 22280,
+   "type": "skill",
+   "value": 40
+  },
+  {
+   "id": 462,
+   "param": 280,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22282,
+   "type": "spec_defence",
+   "value": 41
+  },
+  {
+   "id": 464,
+   "param": 80,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22284,
+   "type": "spec_attack",
+   "value": 42
+  },
+  {
+   "id": 466,
+   "param": 80,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22286,
+   "type": "spec_spell",
+   "value": 43
+  },
+  {
+   "id": 468,
+   "param": 280,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22288,
+   "type": "spec_hp",
+   "value": 44
+  },
+  {
+   "id": 470,
+   "param": 280,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22290,
+   "type": "spec_defence",
+   "value": 45
+  },
+  {
+   "id": 472,
+   "param": 80,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22292,
+   "type": "spec_attack",
+   "value": 46
+  },
+  {
+   "id": 474,
+   "param": 80,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22294,
+   "type": "spec_spell",
+   "value": 47
+  },
+  {
+   "id": 476,
+   "param": 280,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22296,
+   "type": "spec_hp",
+   "value": 48
+  },
+  {
+   "id": 478,
+   "isall": true,
+   "param": 100,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22298,
+   "type": "spec_attack",
+   "value": 49
+  },
+  {
+   "id": 480,
+   "param": 10028,
+   "practice": 4600,
+   "reqlevel": 140,
+   "tooltip": 22300,
+   "type": "skill",
+   "value": 50
+  },
+  {
+   "id": 482,
+   "param": 280,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22302,
+   "type": "spec_defence",
+   "value": 51
+  },
+  {
+   "id": 484,
+   "param": 80,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22304,
+   "type": "spec_attack",
+   "value": 52
+  },
+  {
+   "id": 486,
+   "param": 80,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22306,
+   "type": "spec_spell",
+   "value": 53
+  },
+  {
+   "id": 488,
+   "param": 280,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22308,
+   "type": "spec_hp",
+   "value": 54
+  },
+  {
+   "id": 490,
+   "param": 280,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22310,
+   "type": "spec_defence",
+   "value": 55
+  },
+  {
+   "id": 492,
+   "param": 80,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22312,
+   "type": "spec_attack",
+   "value": 56
+  },
+  {
+   "id": 494,
+   "param": 80,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22314,
+   "type": "spec_spell",
+   "value": 57
+  },
+  {
+   "id": 496,
+   "param": 280,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22316,
+   "type": "spec_hp",
+   "value": 58
+  },
+  {
+   "id": 498,
+   "isall": true,
+   "param": 400,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22318,
+   "type": "spec_defence",
+   "value": 59
+  },
+  {
+   "id": 500,
+   "param": 10,
+   "practice": 5000,
+   "reqlevel": 150,
+   "tooltip": 22320,
+   "type": "spec_leadership",
+   "value": 60
+  },
+  {
+   "id": 502,
+   "param": 280,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22322,
+   "type": "spec_defence",
+   "value": 61
+  },
+  {
+   "id": 504,
+   "param": 80,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22324,
+   "type": "spec_attack",
+   "value": 62
+  },
+  {
+   "id": 506,
+   "param": 80,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22326,
+   "type": "spec_spell",
+   "value": 63
+  },
+  {
+   "id": 508,
+   "param": 280,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22328,
+   "type": "spec_hp",
+   "value": 64
+  },
+  {
+   "id": 510,
+   "param": 280,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22330,
+   "type": "spec_defence",
+   "value": 65
+  },
+  {
+   "id": 512,
+   "param": 80,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22332,
+   "type": "spec_attack",
+   "value": 66
+  },
+  {
+   "id": 514,
+   "param": 80,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22334,
+   "type": "spec_spell",
+   "value": 67
+  },
+  {
+   "id": 516,
+   "param": 280,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22336,
+   "type": "spec_hp",
+   "value": 68
+  },
+  {
+   "id": 518,
+   "isall": true,
+   "param": 100,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22338,
+   "type": "spec_spell",
+   "value": 69
+  },
+  {
+   "id": 520,
+   "param": 10,
+   "practice": 5400,
+   "reqlevel": 160,
+   "tooltip": 22340,
+   "type": "spec_leadership",
+   "value": 70
+  },
+  {
+   "id": 522,
+   "param": 280,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22342,
+   "type": "spec_defence",
+   "value": 71
+  },
+  {
+   "id": 524,
+   "param": 80,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22344,
+   "type": "spec_attack",
+   "value": 72
+  },
+  {
+   "id": 526,
+   "param": 80,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22346,
+   "type": "spec_spell",
+   "value": 73
+  },
+  {
+   "id": 528,
+   "param": 280,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22348,
+   "type": "spec_hp",
+   "value": 74
+  },
+  {
+   "id": 530,
+   "param": 280,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22350,
+   "type": "spec_defence",
+   "value": 75
+  },
+  {
+   "id": 532,
+   "param": 80,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22352,
+   "type": "spec_attack",
+   "value": 76
+  },
+  {
+   "id": 534,
+   "param": 80,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22354,
+   "type": "spec_spell",
+   "value": 77
+  },
+  {
+   "id": 536,
+   "param": 280,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22356,
+   "type": "spec_hp",
+   "value": 78
+  },
+  {
+   "id": 538,
+   "isall": true,
+   "param": 200,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22358,
+   "type": "spec_hp",
+   "value": 79
+  },
+  {
+   "id": 540,
+   "param": 10,
+   "practice": 5800,
+   "reqlevel": 170,
+   "tooltip": 22360,
+   "type": "spec_strength",
+   "value": 80
+  },
+  {
+   "id": 542,
+   "param": 280,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22362,
+   "type": "spec_defence",
+   "value": 81
+  },
+  {
+   "id": 544,
+   "param": 80,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22364,
+   "type": "spec_attack",
+   "value": 82
+  },
+  {
+   "id": 546,
+   "param": 80,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22366,
+   "type": "spec_spell",
+   "value": 83
+  },
+  {
+   "id": 548,
+   "param": 280,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22368,
+   "type": "spec_hp",
+   "value": 84
+  },
+  {
+   "id": 550,
+   "param": 280,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22370,
+   "type": "spec_defence",
+   "value": 85
+  },
+  {
+   "id": 552,
+   "param": 80,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22372,
+   "type": "spec_attack",
+   "value": 86
+  },
+  {
+   "id": 554,
+   "param": 80,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22374,
+   "type": "spec_spell",
+   "value": 87
+  },
+  {
+   "id": 556,
+   "param": 280,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22376,
+   "type": "spec_hp",
+   "value": 88
+  },
+  {
+   "id": 558,
+   "isall": true,
+   "param": 400,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22378,
+   "type": "spec_defence",
+   "value": 89
+  },
+  {
+   "id": 560,
+   "param": 10,
+   "practice": 6200,
+   "reqlevel": 180,
+   "tooltip": 22380,
+   "type": "spec_leadership",
+   "value": 90
+  },
+  {
+   "id": 562,
+   "param": 280,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22382,
+   "type": "spec_defence",
+   "value": 91
+  },
+  {
+   "id": 564,
+   "param": 80,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22384,
+   "type": "spec_attack",
+   "value": 92
+  },
+  {
+   "id": 566,
+   "param": 80,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22386,
+   "type": "spec_spell",
+   "value": 93
+  },
+  {
+   "id": 568,
+   "param": 280,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22388,
+   "type": "spec_hp",
+   "value": 94
+  },
+  {
+   "id": 570,
+   "param": 280,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22390,
+   "type": "spec_defence",
+   "value": 95
+  },
+  {
+   "id": 572,
+   "param": 80,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22392,
+   "type": "spec_attack",
+   "value": 96
+  },
+  {
+   "id": 574,
+   "param": 80,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22394,
+   "type": "spec_spell",
+   "value": 97
+  },
+  {
+   "id": 576,
+   "param": 280,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22396,
+   "type": "spec_hp",
+   "value": 98
+  },
+  {
+   "id": 578,
+   "isall": true,
+   "param": 400,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22398,
+   "type": "spec_hp",
+   "value": 99
+  },
+  {
+   "id": 580,
+   "param": 10,
+   "practice": 6600,
+   "reqlevel": 190,
+   "tooltip": 22400,
+   "type": "spec_leadership",
+   "value": 100
+  },
+  {
+   "id": 582,
+   "param": 400,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 101
+  },
+  {
+   "id": 584,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 102
+  },
+  {
+   "id": 586,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 103
+  },
+  {
+   "id": 588,
+   "param": 400,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 104
+  },
+  {
+   "id": 590,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 105
+  },
+  {
+   "id": 592,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 106
+  },
+  {
+   "id": 594,
+   "param": 400,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 107
+  },
+  {
+   "id": 596,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 108
+  },
+  {
+   "id": 598,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 109
+  },
+  {
+   "divine_soul": 2,
+   "id": 600,
+   "param": 60,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71460,
+   "type": "spec_leadership",
+   "value": 110
+  },
+  {
+   "id": 602,
+   "param": 400,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 111
+  },
+  {
+   "id": 604,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 112
+  },
+  {
+   "id": 606,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 113
+  },
+  {
+   "id": 608,
+   "param": 400,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 114
+  },
+  {
+   "id": 610,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 115
+  },
+  {
+   "id": 612,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 116
+  },
+  {
+   "id": 614,
+   "param": 400,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 117
+  },
+  {
+   "id": 616,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 118
+  },
+  {
+   "id": 618,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 119
+  },
+  {
+   "divine_soul": 4,
+   "id": 620,
+   "param": 60,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71462,
+   "type": "spec_strength",
+   "value": 120
+  },
+  {
+   "id": 622,
+   "param": 400,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 121
+  },
+  {
+   "id": 624,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 122
+  },
+  {
+   "id": 626,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 123
+  },
+  {
+   "id": 628,
+   "param": 400,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 124
+  },
+  {
+   "id": 630,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 125
+  },
+  {
+   "id": 632,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 126
+  },
+  {
+   "id": 634,
+   "param": 400,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 127
+  },
+  {
+   "id": 636,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 128
+  },
+  {
+   "id": 638,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 129
+  },
+  {
+   "divine_soul": 6,
+   "id": 640,
+   "param": 60,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71464,
+   "type": "spec_power",
+   "value": 130
+  },
+  {
+   "id": 642,
+   "param": 400,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 131
+  },
+  {
+   "id": 644,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 132
+  },
+  {
+   "id": 646,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 133
+  },
+  {
+   "id": 648,
+   "param": 400,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 134
+  },
+  {
+   "id": 650,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 135
+  },
+  {
+   "id": 652,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 136
+  },
+  {
+   "id": 654,
+   "param": 400,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 137
+  },
+  {
+   "id": 656,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 138
+  },
+  {
+   "id": 658,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 139
+  },
+  {
+   "divine_soul": 8,
+   "id": 660,
+   "param": 60,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71460,
+   "type": "spec_leadership",
+   "value": 140
+  },
+  {
+   "id": 662,
+   "param": 400,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 141
+  },
+  {
+   "id": 664,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 142
+  },
+  {
+   "id": 666,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 143
+  },
+  {
+   "id": 668,
+   "param": 400,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 144
+  },
+  {
+   "id": 670,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 145
+  },
+  {
+   "id": 672,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 146
+  },
+  {
+   "id": 674,
+   "param": 400,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 147
+  },
+  {
+   "id": 676,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 148
+  },
+  {
+   "id": 678,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 149
+  },
+  {
+   "divine_soul": 10,
+   "id": 680,
+   "param": 60,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71462,
+   "type": "spec_strength",
+   "value": 150
+  },
+  {
+   "id": 682,
+   "param": 400,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 151
+  },
+  {
+   "id": 684,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 152
+  },
+  {
+   "id": 686,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 153
+  },
+  {
+   "id": 688,
+   "param": 400,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 154
+  },
+  {
+   "id": 690,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 155
+  },
+  {
+   "id": 692,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 156
+  },
+  {
+   "id": 694,
+   "param": 400,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71454,
+   "type": "spec_defence",
+   "value": 157
+  },
+  {
+   "id": 696,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71456,
+   "type": "spec_attack",
+   "value": 158
+  },
+  {
+   "id": 698,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71458,
+   "type": "spec_spell",
+   "value": 159
+  },
+  {
+   "divine_soul": 12,
+   "id": 700,
+   "param": 60,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71464,
+   "type": "spec_power",
+   "value": 160
+  },
+  {
+   "id": 702,
+   "param": 1600,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201202,
+   "type": "spec_attack",
+   "value": 161
+  },
+  {
+   "id": 704,
+   "param": 1600,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201204,
+   "type": "spec_defence",
+   "value": 162
+  },
+  {
+   "id": 706,
+   "param": 1600,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201206,
+   "type": "spec_spell",
+   "value": 163
+  },
+  {
+   "id": 708,
+   "param": 700,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201208,
+   "type": "spec_hp",
+   "value": 164
+  },
+  {
+   "id": 710,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201210,
+   "type": "spec_fixeddamage",
+   "value": 165
+  },
+  {
+   "id": 712,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201212,
+   "type": "spec_fixedprotection",
+   "value": 166
+  },
+  {
+   "id": 714,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201214,
+   "type": "spec_heroic",
+   "value": 167
+  },
+  {
+   "id": 716,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201216,
+   "type": "spec_resilience",
+   "value": 168
+  },
+  {
+   "id": 718,
+   "param": 700,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201218,
+   "type": "spec_hp",
+   "value": 169
+  },
+  {
+   "divine_soul": 14,
+   "id": 720,
+   "param": 60,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201220,
+   "type": "spec_leadership",
+   "value": 170
+  },
+  {
+   "id": 722,
+   "param": 1600,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201202,
+   "type": "spec_attack",
+   "value": 171
+  },
+  {
+   "id": 724,
+   "param": 1600,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201204,
+   "type": "spec_defence",
+   "value": 172
+  },
+  {
+   "id": 726,
+   "param": 1600,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201206,
+   "type": "spec_spell",
+   "value": 173
+  },
+  {
+   "id": 728,
+   "param": 700,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201208,
+   "type": "spec_hp",
+   "value": 174
+  },
+  {
+   "id": 730,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201210,
+   "type": "spec_fixeddamage",
+   "value": 175
+  },
+  {
+   "id": 732,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201212,
+   "type": "spec_fixedprotection",
+   "value": 176
+  },
+  {
+   "id": 734,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201214,
+   "type": "spec_heroic",
+   "value": 177
+  },
+  {
+   "id": 736,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201216,
+   "type": "spec_resilience",
+   "value": 178
+  },
+  {
+   "id": 738,
+   "param": 700,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201218,
+   "type": "spec_hp",
+   "value": 179
+  },
+  {
+   "divine_soul": 14,
+   "id": 740,
+   "param": 60,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201222,
+   "type": "spec_strength",
+   "value": 180
+  },
+  {
+   "id": 742,
+   "param": 1600,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201202,
+   "type": "spec_attack",
+   "value": 181
+  },
+  {
+   "id": 744,
+   "param": 1600,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201204,
+   "type": "spec_defence",
+   "value": 182
+  },
+  {
+   "id": 746,
+   "param": 1600,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201206,
+   "type": "spec_spell",
+   "value": 183
+  },
+  {
+   "id": 748,
+   "param": 700,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201208,
+   "type": "spec_hp",
+   "value": 184
+  },
+  {
+   "id": 750,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201210,
+   "type": "spec_fixeddamage",
+   "value": 185
+  },
+  {
+   "id": 752,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201212,
+   "type": "spec_fixedprotection",
+   "value": 186
+  },
+  {
+   "id": 754,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201214,
+   "type": "spec_heroic",
+   "value": 187
+  },
+  {
+   "id": 756,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201216,
+   "type": "spec_resilience",
+   "value": 188
+  },
+  {
+   "id": 758,
+   "param": 700,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201218,
+   "type": "spec_hp",
+   "value": 189
+  },
+  {
+   "divine_soul": 14,
+   "id": 760,
+   "param": 60,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201224,
+   "type": "spec_power",
+   "value": 190
+  },
+  {
+   "id": 762,
+   "param": 300,
+   "practice": 2000,
+   "tooltip": 22402,
+   "type": "spec_attack",
+   "value": 1
+  },
+  {
+   "id": 764,
+   "param": 120,
+   "practice": 2000,
+   "tooltip": 22404,
+   "type": "spec_defence",
+   "value": 2
+  },
+  {
+   "id": 766,
+   "param": 120,
+   "practice": 2000,
+   "tooltip": 22406,
+   "type": "spec_spell",
+   "value": 3
+  },
+  {
+   "id": 768,
+   "param": 180,
+   "practice": 2000,
+   "tooltip": 22408,
+   "type": "spec_hp",
+   "value": 4
+  },
+  {
+   "id": 770,
+   "param": 300,
+   "practice": 2000,
+   "tooltip": 22410,
+   "type": "spec_attack",
+   "value": 5
+  },
+  {
+   "id": 772,
+   "param": 120,
+   "practice": 2000,
+   "tooltip": 22412,
+   "type": "spec_defence",
+   "value": 6
+  },
+  {
+   "id": 774,
+   "param": 120,
+   "practice": 2000,
+   "tooltip": 22414,
+   "type": "spec_spell",
+   "value": 7
+  },
+  {
+   "id": 776,
+   "param": 180,
+   "practice": 2000,
+   "tooltip": 22416,
+   "type": "spec_hp",
+   "value": 8
+  },
+  {
+   "id": 778,
+   "isall": true,
+   "param": 300,
+   "practice": 2000,
+   "tooltip": 22418,
+   "type": "spec_attack",
+   "value": 9
+  },
+  {
+   "id": 780,
+   "param": 8002,
+   "practice": 3000,
+   "tooltip": 22420,
+   "type": "skill",
+   "value": 10
+  },
+  {
+   "id": 782,
+   "param": 300,
+   "practice": 2400,
+   "tooltip": 22422,
+   "type": "spec_attack",
+   "value": 11
+  },
+  {
+   "id": 784,
+   "param": 120,
+   "practice": 2400,
+   "tooltip": 22424,
+   "type": "spec_defence",
+   "value": 12
+  },
+  {
+   "id": 786,
+   "param": 120,
+   "practice": 2400,
+   "tooltip": 22426,
+   "type": "spec_spell",
+   "value": 13
+  },
+  {
+   "id": 788,
+   "param": 180,
+   "practice": 2400,
+   "tooltip": 22428,
+   "type": "spec_hp",
+   "value": 14
+  },
+  {
+   "id": 790,
+   "param": 300,
+   "practice": 2400,
+   "tooltip": 22430,
+   "type": "spec_attack",
+   "value": 15
+  },
+  {
+   "id": 792,
+   "param": 120,
+   "practice": 2400,
+   "tooltip": 22432,
+   "type": "spec_defence",
+   "value": 16
+  },
+  {
+   "id": 794,
+   "param": 120,
+   "practice": 2400,
+   "tooltip": 22434,
+   "type": "spec_spell",
+   "value": 17
+  },
+  {
+   "id": 796,
+   "param": 180,
+   "practice": 2400,
+   "tooltip": 22436,
+   "type": "spec_hp",
+   "value": 18
+  },
+  {
+   "id": 798,
+   "isall": true,
+   "param": 100,
+   "practice": 2400,
+   "tooltip": 22438,
+   "type": "spec_defence",
+   "value": 19
+  },
+  {
+   "id": 800,
+   "param": 10032,
+   "practice": 3400,
+   "tooltip": 22440,
+   "type": "skill",
+   "value": 20
+  },
+  {
+   "id": 802,
+   "param": 300,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22442,
+   "type": "spec_attack",
+   "value": 21
+  },
+  {
+   "id": 804,
+   "param": 120,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22444,
+   "type": "spec_defence",
+   "value": 22
+  },
+  {
+   "id": 806,
+   "param": 120,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22446,
+   "type": "spec_spell",
+   "value": 23
+  },
+  {
+   "id": 808,
+   "param": 180,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22448,
+   "type": "spec_hp",
+   "value": 24
+  },
+  {
+   "id": 810,
+   "param": 300,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22450,
+   "type": "spec_attack",
+   "value": 25
+  },
+  {
+   "id": 812,
+   "param": 120,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22452,
+   "type": "spec_defence",
+   "value": 26
+  },
+  {
+   "id": 814,
+   "param": 120,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22454,
+   "type": "spec_spell",
+   "value": 27
+  },
+  {
+   "id": 816,
+   "param": 180,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22456,
+   "type": "spec_hp",
+   "value": 28
+  },
+  {
+   "id": 818,
+   "isall": true,
+   "param": 200,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22458,
+   "type": "spec_spell",
+   "value": 29
+  },
+  {
+   "id": 820,
+   "param": 10034,
+   "practice": 3800,
+   "reqlevel": 120,
+   "tooltip": 22460,
+   "type": "skill",
+   "value": 30
+  },
+  {
+   "id": 822,
+   "param": 300,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22462,
+   "type": "spec_attack",
+   "value": 31
+  },
+  {
+   "id": 824,
+   "param": 120,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22464,
+   "type": "spec_defence",
+   "value": 32
+  },
+  {
+   "id": 826,
+   "param": 120,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22466,
+   "type": "spec_spell",
+   "value": 33
+  },
+  {
+   "id": 828,
+   "param": 180,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22468,
+   "type": "spec_hp",
+   "value": 34
+  },
+  {
+   "id": 830,
+   "param": 300,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22470,
+   "type": "spec_attack",
+   "value": 35
+  },
+  {
+   "id": 832,
+   "param": 120,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22472,
+   "type": "spec_defence",
+   "value": 36
+  },
+  {
+   "id": 834,
+   "param": 120,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22474,
+   "type": "spec_spell",
+   "value": 37
+  },
+  {
+   "id": 836,
+   "param": 180,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22476,
+   "type": "spec_hp",
+   "value": 38
+  },
+  {
+   "id": 838,
+   "isall": true,
+   "param": 200,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22478,
+   "type": "spec_hp",
+   "value": 39
+  },
+  {
+   "id": 840,
+   "param": 10036,
+   "practice": 4200,
+   "reqlevel": 130,
+   "tooltip": 22480,
+   "type": "skill",
+   "value": 40
+  },
+  {
+   "id": 842,
+   "param": 300,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22482,
+   "type": "spec_attack",
+   "value": 41
+  },
+  {
+   "id": 844,
+   "param": 120,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22484,
+   "type": "spec_defence",
+   "value": 42
+  },
+  {
+   "id": 846,
+   "param": 120,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22486,
+   "type": "spec_spell",
+   "value": 43
+  },
+  {
+   "id": 848,
+   "param": 180,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22488,
+   "type": "spec_hp",
+   "value": 44
+  },
+  {
+   "id": 850,
+   "param": 300,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22490,
+   "type": "spec_attack",
+   "value": 45
+  },
+  {
+   "id": 852,
+   "param": 120,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22492,
+   "type": "spec_defence",
+   "value": 46
+  },
+  {
+   "id": 854,
+   "param": 120,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22494,
+   "type": "spec_spell",
+   "value": 47
+  },
+  {
+   "id": 856,
+   "param": 180,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22496,
+   "type": "spec_hp",
+   "value": 48
+  },
+  {
+   "id": 858,
+   "isall": true,
+   "param": 300,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22498,
+   "type": "spec_attack",
+   "value": 49
+  },
+  {
+   "id": 860,
+   "param": 10038,
+   "practice": 4600,
+   "reqlevel": 140,
+   "tooltip": 22500,
+   "type": "skill",
+   "value": 50
+  },
+  {
+   "id": 862,
+   "param": 300,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22502,
+   "type": "spec_attack",
+   "value": 51
+  },
+  {
+   "id": 864,
+   "param": 120,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22504,
+   "type": "spec_defence",
+   "value": 52
+  },
+  {
+   "id": 866,
+   "param": 120,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22506,
+   "type": "spec_spell",
+   "value": 53
+  },
+  {
+   "id": 868,
+   "param": 180,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22508,
+   "type": "spec_hp",
+   "value": 54
+  },
+  {
+   "id": 870,
+   "param": 300,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22510,
+   "type": "spec_attack",
+   "value": 55
+  },
+  {
+   "id": 872,
+   "param": 120,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22512,
+   "type": "spec_defence",
+   "value": 56
+  },
+  {
+   "id": 874,
+   "param": 120,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22514,
+   "type": "spec_spell",
+   "value": 57
+  },
+  {
+   "id": 876,
+   "param": 180,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22516,
+   "type": "spec_hp",
+   "value": 58
+  },
+  {
+   "id": 878,
+   "isall": true,
+   "param": 100,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22518,
+   "type": "spec_defence",
+   "value": 59
+  },
+  {
+   "id": 880,
+   "param": 10,
+   "practice": 5000,
+   "reqlevel": 150,
+   "tooltip": 22520,
+   "type": "spec_strength",
+   "value": 60
+  },
+  {
+   "id": 882,
+   "param": 300,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22522,
+   "type": "spec_attack",
+   "value": 61
+  },
+  {
+   "id": 884,
+   "param": 120,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22524,
+   "type": "spec_defence",
+   "value": 62
+  },
+  {
+   "id": 886,
+   "param": 120,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22526,
+   "type": "spec_spell",
+   "value": 63
+  },
+  {
+   "id": 888,
+   "param": 180,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22528,
+   "type": "spec_hp",
+   "value": 64
+  },
+  {
+   "id": 890,
+   "param": 300,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22530,
+   "type": "spec_attack",
+   "value": 65
+  },
+  {
+   "id": 892,
+   "param": 120,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22532,
+   "type": "spec_defence",
+   "value": 66
+  },
+  {
+   "id": 894,
+   "param": 120,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22534,
+   "type": "spec_spell",
+   "value": 67
+  },
+  {
+   "id": 896,
+   "param": 180,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22536,
+   "type": "spec_hp",
+   "value": 68
+  },
+  {
+   "id": 898,
+   "isall": true,
+   "param": 200,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22538,
+   "type": "spec_spell",
+   "value": 69
+  },
+  {
+   "id": 900,
+   "param": 10,
+   "practice": 5400,
+   "reqlevel": 160,
+   "tooltip": 22540,
+   "type": "spec_strength",
+   "value": 70
+  },
+  {
+   "id": 902,
+   "param": 300,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22542,
+   "type": "spec_attack",
+   "value": 71
+  },
+  {
+   "id": 904,
+   "param": 120,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22544,
+   "type": "spec_defence",
+   "value": 72
+  },
+  {
+   "id": 906,
+   "param": 120,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22546,
+   "type": "spec_spell",
+   "value": 73
+  },
+  {
+   "id": 908,
+   "param": 180,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22548,
+   "type": "spec_hp",
+   "value": 74
+  },
+  {
+   "id": 910,
+   "param": 300,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22550,
+   "type": "spec_attack",
+   "value": 75
+  },
+  {
+   "id": 912,
+   "param": 120,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22552,
+   "type": "spec_defence",
+   "value": 76
+  },
+  {
+   "id": 914,
+   "param": 120,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22554,
+   "type": "spec_spell",
+   "value": 77
+  },
+  {
+   "id": 916,
+   "param": 180,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22556,
+   "type": "spec_hp",
+   "value": 78
+  },
+  {
+   "id": 918,
+   "isall": true,
+   "param": 200,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22558,
+   "type": "spec_hp",
+   "value": 79
+  },
+  {
+   "id": 920,
+   "param": 10,
+   "practice": 5800,
+   "reqlevel": 170,
+   "tooltip": 22560,
+   "type": "spec_leadership",
+   "value": 80
+  },
+  {
+   "id": 922,
+   "param": 300,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22562,
+   "type": "spec_attack",
+   "value": 81
+  },
+  {
+   "id": 924,
+   "param": 120,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22564,
+   "type": "spec_defence",
+   "value": 82
+  },
+  {
+   "id": 926,
+   "param": 120,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22566,
+   "type": "spec_spell",
+   "value": 83
+  },
+  {
+   "id": 928,
+   "param": 180,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22568,
+   "type": "spec_hp",
+   "value": 84
+  },
+  {
+   "id": 930,
+   "param": 300,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22570,
+   "type": "spec_attack",
+   "value": 85
+  },
+  {
+   "id": 932,
+   "param": 120,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22572,
+   "type": "spec_defence",
+   "value": 86
+  },
+  {
+   "id": 934,
+   "param": 120,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22574,
+   "type": "spec_spell",
+   "value": 87
+  },
+  {
+   "id": 936,
+   "param": 180,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22576,
+   "type": "spec_hp",
+   "value": 88
+  },
+  {
+   "id": 938,
+   "isall": true,
+   "param": 100,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22578,
+   "type": "spec_hp",
+   "value": 89
+  },
+  {
+   "id": 940,
+   "param": 10,
+   "practice": 6200,
+   "reqlevel": 180,
+   "tooltip": 22580,
+   "type": "spec_strength",
+   "value": 90
+  },
+  {
+   "id": 942,
+   "param": 300,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22582,
+   "type": "spec_attack",
+   "value": 91
+  },
+  {
+   "id": 944,
+   "param": 120,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22584,
+   "type": "spec_defence",
+   "value": 92
+  },
+  {
+   "id": 946,
+   "param": 120,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22586,
+   "type": "spec_spell",
+   "value": 93
+  },
+  {
+   "id": 948,
+   "param": 180,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22588,
+   "type": "spec_hp",
+   "value": 94
+  },
+  {
+   "id": 950,
+   "param": 300,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22590,
+   "type": "spec_attack",
+   "value": 95
+  },
+  {
+   "id": 952,
+   "param": 120,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22592,
+   "type": "spec_defence",
+   "value": 96
+  },
+  {
+   "id": 954,
+   "param": 120,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22594,
+   "type": "spec_spell",
+   "value": 97
+  },
+  {
+   "id": 956,
+   "param": 180,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22596,
+   "type": "spec_hp",
+   "value": 98
+  },
+  {
+   "id": 958,
+   "isall": true,
+   "param": 600,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22598,
+   "type": "spec_attack",
+   "value": 99
+  },
+  {
+   "id": 960,
+   "param": 10,
+   "practice": 6600,
+   "reqlevel": 190,
+   "tooltip": 22600,
+   "type": "spec_strength",
+   "value": 100
+  },
+  {
+   "id": 962,
+   "param": 500,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71466,
+   "type": "spec_attack",
+   "value": 101
+  },
+  {
+   "id": 964,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 102
+  },
+  {
+   "id": 966,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 103
+  },
+  {
+   "id": 968,
+   "param": 400,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71472,
+   "type": "spec_attack",
+   "value": 104
+  },
+  {
+   "id": 970,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 105
+  },
+  {
+   "id": 972,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 106
+  },
+  {
+   "id": 974,
+   "param": 400,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71472,
+   "type": "spec_attack",
+   "value": 107
+  },
+  {
+   "id": 976,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 108
+  },
+  {
+   "id": 978,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 109
+  },
+  {
+   "divine_soul": 2,
+   "id": 980,
+   "param": 60,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71474,
+   "type": "spec_strength",
+   "value": 110
+  },
+  {
+   "id": 982,
+   "param": 500,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71466,
+   "type": "spec_attack",
+   "value": 111
+  },
+  {
+   "id": 984,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 112
+  },
+  {
+   "id": 986,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 113
+  },
+  {
+   "id": 988,
+   "param": 400,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71472,
+   "type": "spec_attack",
+   "value": 114
+  },
+  {
+   "id": 990,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 115
+  },
+  {
+   "id": 992,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 116
+  },
+  {
+   "id": 994,
+   "param": 400,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71472,
+   "type": "spec_attack",
+   "value": 117
+  },
+  {
+   "id": 996,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 118
+  },
+  {
+   "id": 998,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 119
+  },
+  {
+   "divine_soul": 4,
+   "id": 1000,
+   "param": 60,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71476,
+   "type": "spec_leadership",
+   "value": 120
+  },
+  {
+   "id": 1002,
+   "param": 500,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71466,
+   "type": "spec_attack",
+   "value": 121
+  },
+  {
+   "id": 1004,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 122
+  },
+  {
+   "id": 1006,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 123
+  },
+  {
+   "id": 1008,
+   "param": 400,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71472,
+   "type": "spec_attack",
+   "value": 124
+  },
+  {
+   "id": 1010,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 125
+  },
+  {
+   "id": 1012,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 126
+  },
+  {
+   "id": 1014,
+   "param": 400,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71472,
+   "type": "spec_attack",
+   "value": 127
+  },
+  {
+   "id": 1016,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 128
+  },
+  {
+   "id": 1018,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 129
+  },
+  {
+   "divine_soul": 6,
+   "id": 1020,
+   "param": 60,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71478,
+   "type": "spec_power",
+   "value": 130
+  },
+  {
+   "id": 1022,
+   "param": 500,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71466,
+   "type": "spec_attack",
+   "value": 131
+  },
+  {
+   "id": 1024,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 132
+  },
+  {
+   "id": 1026,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 133
+  },
+  {
+   "id": 1028,
+   "param": 400,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71472,
+   "type": "spec_attack",
+   "value": 134
+  },
+  {
+   "id": 1030,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 135
+  },
+  {
+   "id": 1032,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 136
+  },
+  {
+   "id": 1034,
+   "param": 400,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71472,
+   "type": "spec_attack",
+   "value": 137
+  },
+  {
+   "id": 1036,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 138
+  },
+  {
+   "id": 1038,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 139
+  },
+  {
+   "divine_soul": 8,
+   "id": 1040,
+   "param": 60,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71474,
+   "type": "spec_strength",
+   "value": 140
+  },
+  {
+   "id": 1042,
+   "param": 500,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71466,
+   "type": "spec_attack",
+   "value": 141
+  },
+  {
+   "id": 1044,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 142
+  },
+  {
+   "id": 1046,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 143
+  },
+  {
+   "id": 1048,
+   "param": 400,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71472,
+   "type": "spec_attack",
+   "value": 144
+  },
+  {
+   "id": 1050,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 145
+  },
+  {
+   "id": 1052,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 146
+  },
+  {
+   "id": 1054,
+   "param": 400,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71472,
+   "type": "spec_attack",
+   "value": 147
+  },
+  {
+   "id": 1056,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 148
+  },
+  {
+   "id": 1058,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 149
+  },
+  {
+   "divine_soul": 10,
+   "id": 1060,
+   "param": 60,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71476,
+   "type": "spec_leadership",
+   "value": 150
+  },
+  {
+   "id": 1062,
+   "param": 500,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71466,
+   "type": "spec_attack",
+   "value": 151
+  },
+  {
+   "id": 1064,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 152
+  },
+  {
+   "id": 1066,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 153
+  },
+  {
+   "id": 1068,
+   "param": 400,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71472,
+   "type": "spec_attack",
+   "value": 154
+  },
+  {
+   "id": 1070,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 155
+  },
+  {
+   "id": 1072,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 156
+  },
+  {
+   "id": 1074,
+   "param": 400,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71472,
+   "type": "spec_attack",
+   "value": 157
+  },
+  {
+   "id": 1076,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71468,
+   "type": "spec_defence",
+   "value": 158
+  },
+  {
+   "id": 1078,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71470,
+   "type": "spec_spell",
+   "value": 159
+  },
+  {
+   "divine_soul": 12,
+   "id": 1080,
+   "param": 60,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71478,
+   "type": "spec_power",
+   "value": 160
+  },
+  {
+   "id": 1082,
+   "param": 1600,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201402,
+   "type": "spec_attack",
+   "value": 161
+  },
+  {
+   "id": 1084,
+   "param": 1600,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201404,
+   "type": "spec_defence",
+   "value": 162
+  },
+  {
+   "id": 1086,
+   "param": 1600,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201406,
+   "type": "spec_spell",
+   "value": 163
+  },
+  {
+   "id": 1088,
+   "param": 700,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201408,
+   "type": "spec_hp",
+   "value": 164
+  },
+  {
+   "id": 1090,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201410,
+   "type": "spec_fixeddamage",
+   "value": 165
+  },
+  {
+   "id": 1092,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201412,
+   "type": "spec_fixedprotection",
+   "value": 166
+  },
+  {
+   "id": 1094,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201414,
+   "type": "spec_heroic",
+   "value": 167
+  },
+  {
+   "id": 1096,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201416,
+   "type": "spec_resilience",
+   "value": 168
+  },
+  {
+   "id": 1098,
+   "param": 700,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201418,
+   "type": "spec_hp",
+   "value": 169
+  },
+  {
+   "divine_soul": 14,
+   "id": 1100,
+   "param": 60,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201420,
+   "type": "spec_strength",
+   "value": 170
+  },
+  {
+   "id": 1102,
+   "param": 1600,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201402,
+   "type": "spec_attack",
+   "value": 171
+  },
+  {
+   "id": 1104,
+   "param": 1600,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201404,
+   "type": "spec_defence",
+   "value": 172
+  },
+  {
+   "id": 1106,
+   "param": 1600,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201406,
+   "type": "spec_spell",
+   "value": 173
+  },
+  {
+   "id": 1108,
+   "param": 700,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201408,
+   "type": "spec_hp",
+   "value": 174
+  },
+  {
+   "id": 1110,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201410,
+   "type": "spec_fixeddamage",
+   "value": 175
+  },
+  {
+   "id": 1112,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201412,
+   "type": "spec_fixedprotection",
+   "value": 176
+  },
+  {
+   "id": 1114,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201414,
+   "type": "spec_heroic",
+   "value": 177
+  },
+  {
+   "id": 1116,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201416,
+   "type": "spec_resilience",
+   "value": 178
+  },
+  {
+   "id": 1118,
+   "param": 700,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201418,
+   "type": "spec_hp",
+   "value": 179
+  },
+  {
+   "divine_soul": 14,
+   "id": 1120,
+   "param": 60,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201422,
+   "type": "spec_leadership",
+   "value": 180
+  },
+  {
+   "id": 1122,
+   "param": 1600,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201402,
+   "type": "spec_attack",
+   "value": 181
+  },
+  {
+   "id": 1124,
+   "param": 1600,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201404,
+   "type": "spec_defence",
+   "value": 182
+  },
+  {
+   "id": 1126,
+   "param": 1600,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201406,
+   "type": "spec_spell",
+   "value": 183
+  },
+  {
+   "id": 1128,
+   "param": 700,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201408,
+   "type": "spec_hp",
+   "value": 184
+  },
+  {
+   "id": 1130,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201410,
+   "type": "spec_fixeddamage",
+   "value": 185
+  },
+  {
+   "id": 1132,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201412,
+   "type": "spec_fixedprotection",
+   "value": 186
+  },
+  {
+   "id": 1134,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201414,
+   "type": "spec_heroic",
+   "value": 187
+  },
+  {
+   "id": 1136,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201416,
+   "type": "spec_resilience",
+   "value": 188
+  },
+  {
+   "id": 1138,
+   "param": 700,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201418,
+   "type": "spec_hp",
+   "value": 189
+  },
+  {
+   "divine_soul": 14,
+   "id": 1140,
+   "param": 60,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201424,
+   "type": "spec_power",
+   "value": 190
+  },
+  {
+   "id": 1142,
+   "param": 300,
+   "practice": 2000,
+   "tooltip": 22602,
+   "type": "spec_spell",
+   "value": 1
+  },
+  {
+   "id": 1144,
+   "param": 120,
+   "practice": 2000,
+   "tooltip": 22604,
+   "type": "spec_defence",
+   "value": 2
+  },
+  {
+   "id": 1146,
+   "param": 120,
+   "practice": 2000,
+   "tooltip": 22606,
+   "type": "spec_attack",
+   "value": 3
+  },
+  {
+   "id": 1148,
+   "param": 180,
+   "practice": 2000,
+   "tooltip": 22608,
+   "type": "spec_hp",
+   "value": 4
+  },
+  {
+   "id": 1150,
+   "param": 300,
+   "practice": 2000,
+   "tooltip": 22610,
+   "type": "spec_spell",
+   "value": 5
+  },
+  {
+   "id": 1152,
+   "param": 120,
+   "practice": 2000,
+   "tooltip": 22612,
+   "type": "spec_defence",
+   "value": 6
+  },
+  {
+   "id": 1154,
+   "param": 120,
+   "practice": 2000,
+   "tooltip": 22614,
+   "type": "spec_attack",
+   "value": 7
+  },
+  {
+   "id": 1156,
+   "param": 180,
+   "practice": 2000,
+   "tooltip": 22616,
+   "type": "spec_hp",
+   "value": 8
+  },
+  {
+   "id": 1158,
+   "isall": true,
+   "param": 300,
+   "practice": 2000,
+   "tooltip": 22618,
+   "type": "spec_spell",
+   "value": 9
+  },
+  {
+   "id": 1160,
+   "param": 8004,
+   "practice": 3000,
+   "tooltip": 22620,
+   "type": "skill",
+   "value": 10
+  },
+  {
+   "id": 1162,
+   "param": 300,
+   "practice": 2400,
+   "tooltip": 22622,
+   "type": "spec_spell",
+   "value": 11
+  },
+  {
+   "id": 1164,
+   "param": 120,
+   "practice": 2400,
+   "tooltip": 22624,
+   "type": "spec_defence",
+   "value": 12
+  },
+  {
+   "id": 1166,
+   "param": 120,
+   "practice": 2400,
+   "tooltip": 22626,
+   "type": "spec_attack",
+   "value": 13
+  },
+  {
+   "id": 1168,
+   "param": 180,
+   "practice": 2400,
+   "tooltip": 22628,
+   "type": "spec_hp",
+   "value": 14
+  },
+  {
+   "id": 1170,
+   "param": 300,
+   "practice": 2400,
+   "tooltip": 22630,
+   "type": "spec_spell",
+   "value": 15
+  },
+  {
+   "id": 1172,
+   "param": 120,
+   "practice": 2400,
+   "tooltip": 22632,
+   "type": "spec_defence",
+   "value": 16
+  },
+  {
+   "id": 1174,
+   "param": 120,
+   "practice": 2400,
+   "tooltip": 22634,
+   "type": "spec_attack",
+   "value": 17
+  },
+  {
+   "id": 1176,
+   "param": 180,
+   "practice": 2400,
+   "tooltip": 22636,
+   "type": "spec_hp",
+   "value": 18
+  },
+  {
+   "id": 1178,
+   "isall": true,
+   "param": 200,
+   "practice": 2400,
+   "tooltip": 22638,
+   "type": "spec_defence",
+   "value": 19
+  },
+  {
+   "id": 1180,
+   "param": 10022,
+   "practice": 3400,
+   "tooltip": 22640,
+   "type": "skill",
+   "value": 20
+  },
+  {
+   "id": 1182,
+   "param": 300,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22642,
+   "type": "spec_spell",
+   "value": 21
+  },
+  {
+   "id": 1184,
+   "param": 120,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22644,
+   "type": "spec_defence",
+   "value": 22
+  },
+  {
+   "id": 1186,
+   "param": 120,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22646,
+   "type": "spec_attack",
+   "value": 23
+  },
+  {
+   "id": 1188,
+   "param": 180,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22648,
+   "type": "spec_hp",
+   "value": 24
+  },
+  {
+   "id": 1190,
+   "param": 300,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22650,
+   "type": "spec_spell",
+   "value": 25
+  },
+  {
+   "id": 1192,
+   "param": 120,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22652,
+   "type": "spec_defence",
+   "value": 26
+  },
+  {
+   "id": 1194,
+   "param": 120,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22654,
+   "type": "spec_attack",
+   "value": 27
+  },
+  {
+   "id": 1196,
+   "param": 180,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22656,
+   "type": "spec_hp",
+   "value": 28
+  },
+  {
+   "id": 1198,
+   "isall": true,
+   "param": 200,
+   "practice": 2800,
+   "reqlevel": 120,
+   "tooltip": 22658,
+   "type": "spec_attack",
+   "value": 29
+  },
+  {
+   "id": 1200,
+   "param": 10046,
+   "practice": 3800,
+   "reqlevel": 120,
+   "tooltip": 22660,
+   "type": "skill",
+   "value": 30
+  },
+  {
+   "id": 1202,
+   "param": 300,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22662,
+   "type": "spec_spell",
+   "value": 31
+  },
+  {
+   "id": 1204,
+   "param": 120,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22664,
+   "type": "spec_defence",
+   "value": 32
+  },
+  {
+   "id": 1206,
+   "param": 120,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22666,
+   "type": "spec_attack",
+   "value": 33
+  },
+  {
+   "id": 1208,
+   "param": 180,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22668,
+   "type": "spec_hp",
+   "value": 34
+  },
+  {
+   "id": 1210,
+   "param": 300,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22670,
+   "type": "spec_spell",
+   "value": 35
+  },
+  {
+   "id": 1212,
+   "param": 120,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22672,
+   "type": "spec_defence",
+   "value": 36
+  },
+  {
+   "id": 1214,
+   "param": 120,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22674,
+   "type": "spec_attack",
+   "value": 37
+  },
+  {
+   "id": 1216,
+   "param": 180,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22676,
+   "type": "spec_hp",
+   "value": 38
+  },
+  {
+   "id": 1218,
+   "isall": true,
+   "param": 100,
+   "practice": 3200,
+   "reqlevel": 130,
+   "tooltip": 22678,
+   "type": "spec_hp",
+   "value": 39
+  },
+  {
+   "id": 1220,
+   "param": 10048,
+   "practice": 4200,
+   "reqlevel": 130,
+   "tooltip": 22680,
+   "type": "skill",
+   "value": 40
+  },
+  {
+   "id": 1222,
+   "param": 300,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22682,
+   "type": "spec_spell",
+   "value": 41
+  },
+  {
+   "id": 1224,
+   "param": 120,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22684,
+   "type": "spec_defence",
+   "value": 42
+  },
+  {
+   "id": 1226,
+   "param": 120,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22686,
+   "type": "spec_attack",
+   "value": 43
+  },
+  {
+   "id": 1228,
+   "param": 180,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22688,
+   "type": "spec_hp",
+   "value": 44
+  },
+  {
+   "id": 1230,
+   "param": 300,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22690,
+   "type": "spec_spell",
+   "value": 45
+  },
+  {
+   "id": 1232,
+   "param": 120,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22692,
+   "type": "spec_defence",
+   "value": 46
+  },
+  {
+   "id": 1234,
+   "param": 120,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22694,
+   "type": "spec_attack",
+   "value": 47
+  },
+  {
+   "id": 1236,
+   "param": 180,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22696,
+   "type": "spec_hp",
+   "value": 48
+  },
+  {
+   "id": 1238,
+   "isall": true,
+   "param": 300,
+   "practice": 3600,
+   "reqlevel": 140,
+   "tooltip": 22698,
+   "type": "spec_spell",
+   "value": 49
+  },
+  {
+   "id": 1240,
+   "param": 10050,
+   "practice": 4600,
+   "reqlevel": 140,
+   "tooltip": 22700,
+   "type": "skill",
+   "value": 50
+  },
+  {
+   "id": 1242,
+   "param": 300,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22702,
+   "type": "spec_spell",
+   "value": 51
+  },
+  {
+   "id": 1244,
+   "param": 120,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22704,
+   "type": "spec_defence",
+   "value": 52
+  },
+  {
+   "id": 1246,
+   "param": 120,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22706,
+   "type": "spec_attack",
+   "value": 53
+  },
+  {
+   "id": 1248,
+   "param": 180,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22708,
+   "type": "spec_hp",
+   "value": 54
+  },
+  {
+   "id": 1250,
+   "param": 300,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22710,
+   "type": "spec_spell",
+   "value": 55
+  },
+  {
+   "id": 1252,
+   "param": 120,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22712,
+   "type": "spec_defence",
+   "value": 56
+  },
+  {
+   "id": 1254,
+   "param": 120,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22714,
+   "type": "spec_attack",
+   "value": 57
+  },
+  {
+   "id": 1256,
+   "param": 180,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22716,
+   "type": "spec_hp",
+   "value": 58
+  },
+  {
+   "id": 1258,
+   "isall": true,
+   "param": 200,
+   "practice": 4000,
+   "reqlevel": 150,
+   "tooltip": 22718,
+   "type": "spec_defence",
+   "value": 59
+  },
+  {
+   "id": 1260,
+   "param": 10,
+   "practice": 5000,
+   "reqlevel": 150,
+   "tooltip": 22720,
+   "type": "spec_power",
+   "value": 60
+  },
+  {
+   "id": 1262,
+   "param": 300,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22722,
+   "type": "spec_spell",
+   "value": 61
+  },
+  {
+   "id": 1264,
+   "param": 120,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22724,
+   "type": "spec_defence",
+   "value": 62
+  },
+  {
+   "id": 1266,
+   "param": 120,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22726,
+   "type": "spec_attack",
+   "value": 63
+  },
+  {
+   "id": 1268,
+   "param": 180,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22728,
+   "type": "spec_hp",
+   "value": 64
+  },
+  {
+   "id": 1270,
+   "param": 300,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22730,
+   "type": "spec_spell",
+   "value": 65
+  },
+  {
+   "id": 1272,
+   "param": 120,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22732,
+   "type": "spec_defence",
+   "value": 66
+  },
+  {
+   "id": 1274,
+   "param": 120,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22734,
+   "type": "spec_attack",
+   "value": 67
+  },
+  {
+   "id": 1276,
+   "param": 180,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22736,
+   "type": "spec_hp",
+   "value": 68
+  },
+  {
+   "id": 1278,
+   "isall": true,
+   "param": 200,
+   "practice": 4400,
+   "reqlevel": 160,
+   "tooltip": 22738,
+   "type": "spec_attack",
+   "value": 69
+  },
+  {
+   "id": 1280,
+   "param": 10,
+   "practice": 5400,
+   "reqlevel": 160,
+   "tooltip": 22740,
+   "type": "spec_power",
+   "value": 70
+  },
+  {
+   "id": 1282,
+   "param": 300,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22742,
+   "type": "spec_spell",
+   "value": 71
+  },
+  {
+   "id": 1284,
+   "param": 120,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22744,
+   "type": "spec_defence",
+   "value": 72
+  },
+  {
+   "id": 1286,
+   "param": 120,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22746,
+   "type": "spec_attack",
+   "value": 73
+  },
+  {
+   "id": 1288,
+   "param": 180,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22748,
+   "type": "spec_hp",
+   "value": 74
+  },
+  {
+   "id": 1290,
+   "param": 300,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22750,
+   "type": "spec_spell",
+   "value": 75
+  },
+  {
+   "id": 1292,
+   "param": 120,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22752,
+   "type": "spec_defence",
+   "value": 76
+  },
+  {
+   "id": 1294,
+   "param": 120,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22754,
+   "type": "spec_attack",
+   "value": 77
+  },
+  {
+   "id": 1296,
+   "param": 180,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22756,
+   "type": "spec_hp",
+   "value": 78
+  },
+  {
+   "id": 1298,
+   "isall": true,
+   "param": 200,
+   "practice": 4800,
+   "reqlevel": 170,
+   "tooltip": 22758,
+   "type": "spec_hp",
+   "value": 79
+  },
+  {
+   "id": 1300,
+   "param": 10,
+   "practice": 5800,
+   "reqlevel": 170,
+   "tooltip": 22760,
+   "type": "spec_leadership",
+   "value": 80
+  },
+  {
+   "id": 1302,
+   "param": 300,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22762,
+   "type": "spec_spell",
+   "value": 81
+  },
+  {
+   "id": 1304,
+   "param": 120,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22764,
+   "type": "spec_defence",
+   "value": 82
+  },
+  {
+   "id": 1306,
+   "param": 120,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22766,
+   "type": "spec_attack",
+   "value": 83
+  },
+  {
+   "id": 1308,
+   "param": 180,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22768,
+   "type": "spec_hp",
+   "value": 84
+  },
+  {
+   "id": 1310,
+   "param": 300,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22770,
+   "type": "spec_spell",
+   "value": 85
+  },
+  {
+   "id": 1312,
+   "param": 120,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22772,
+   "type": "spec_defence",
+   "value": 86
+  },
+  {
+   "id": 1314,
+   "param": 120,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22774,
+   "type": "spec_attack",
+   "value": 87
+  },
+  {
+   "id": 1316,
+   "param": 180,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22776,
+   "type": "spec_hp",
+   "value": 88
+  },
+  {
+   "id": 1318,
+   "isall": true,
+   "param": 200,
+   "practice": 5200,
+   "reqlevel": 180,
+   "tooltip": 22778,
+   "type": "spec_hp",
+   "value": 89
+  },
+  {
+   "id": 1320,
+   "param": 10,
+   "practice": 6200,
+   "reqlevel": 180,
+   "tooltip": 22780,
+   "type": "spec_power",
+   "value": 90
+  },
+  {
+   "id": 1322,
+   "param": 300,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22782,
+   "type": "spec_spell",
+   "value": 91
+  },
+  {
+   "id": 1324,
+   "param": 120,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22784,
+   "type": "spec_defence",
+   "value": 92
+  },
+  {
+   "id": 1326,
+   "param": 120,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22786,
+   "type": "spec_attack",
+   "value": 93
+  },
+  {
+   "id": 1328,
+   "param": 180,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22788,
+   "type": "spec_hp",
+   "value": 94
+  },
+  {
+   "id": 1330,
+   "param": 300,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22790,
+   "type": "spec_spell",
+   "value": 95
+  },
+  {
+   "id": 1332,
+   "param": 120,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22792,
+   "type": "spec_defence",
+   "value": 96
+  },
+  {
+   "id": 1334,
+   "param": 120,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22794,
+   "type": "spec_attack",
+   "value": 97
+  },
+  {
+   "id": 1336,
+   "param": 180,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22796,
+   "type": "spec_hp",
+   "value": 98
+  },
+  {
+   "id": 1338,
+   "isall": true,
+   "param": 600,
+   "practice": 5600,
+   "reqlevel": 190,
+   "tooltip": 22798,
+   "type": "spec_spell",
+   "value": 99
+  },
+  {
+   "id": 1340,
+   "param": 10,
+   "practice": 6600,
+   "reqlevel": 190,
+   "tooltip": 22800,
+   "type": "spec_power",
+   "value": 100
+  },
+  {
+   "id": 1342,
+   "param": 400,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 101
+  },
+  {
+   "id": 1344,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 102
+  },
+  {
+   "id": 1346,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 103
+  },
+  {
+   "id": 1348,
+   "param": 400,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 104
+  },
+  {
+   "id": 1350,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 105
+  },
+  {
+   "id": 1352,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 106
+  },
+  {
+   "id": 1354,
+   "param": 400,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 107
+  },
+  {
+   "id": 1356,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 108
+  },
+  {
+   "id": 1358,
+   "param": 300,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 109
+  },
+  {
+   "divine_soul": 2,
+   "id": 1360,
+   "param": 60,
+   "practice": 10000,
+   "reqlevel": 180,
+   "tooltip": 71486,
+   "type": "spec_power",
+   "value": 110
+  },
+  {
+   "id": 1362,
+   "param": 400,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 111
+  },
+  {
+   "id": 1364,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 112
+  },
+  {
+   "id": 1366,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 113
+  },
+  {
+   "id": 1368,
+   "param": 400,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 114
+  },
+  {
+   "id": 1370,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 115
+  },
+  {
+   "id": 1372,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 116
+  },
+  {
+   "id": 1374,
+   "param": 400,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 117
+  },
+  {
+   "id": 1376,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 118
+  },
+  {
+   "id": 1378,
+   "param": 300,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 119
+  },
+  {
+   "divine_soul": 4,
+   "id": 1380,
+   "param": 60,
+   "practice": 12000,
+   "reqlevel": 184,
+   "tooltip": 71488,
+   "type": "spec_leadership",
+   "value": 120
+  },
+  {
+   "id": 1382,
+   "param": 400,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 121
+  },
+  {
+   "id": 1384,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 122
+  },
+  {
+   "id": 1386,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 123
+  },
+  {
+   "id": 1388,
+   "param": 400,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 124
+  },
+  {
+   "id": 1390,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 125
+  },
+  {
+   "id": 1392,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 126
+  },
+  {
+   "id": 1394,
+   "param": 400,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 127
+  },
+  {
+   "id": 1396,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 128
+  },
+  {
+   "id": 1398,
+   "param": 300,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 129
+  },
+  {
+   "divine_soul": 6,
+   "id": 1400,
+   "param": 60,
+   "practice": 14000,
+   "reqlevel": 188,
+   "tooltip": 71490,
+   "type": "spec_strength",
+   "value": 130
+  },
+  {
+   "id": 1402,
+   "param": 400,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 131
+  },
+  {
+   "id": 1404,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 132
+  },
+  {
+   "id": 1406,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 133
+  },
+  {
+   "id": 1408,
+   "param": 400,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 134
+  },
+  {
+   "id": 1410,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 135
+  },
+  {
+   "id": 1412,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 136
+  },
+  {
+   "id": 1414,
+   "param": 400,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 137
+  },
+  {
+   "id": 1416,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 138
+  },
+  {
+   "id": 1418,
+   "param": 300,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 139
+  },
+  {
+   "divine_soul": 8,
+   "id": 1420,
+   "param": 60,
+   "practice": 20000,
+   "reqlevel": 192,
+   "tooltip": 71486,
+   "type": "spec_power",
+   "value": 140
+  },
+  {
+   "id": 1422,
+   "param": 400,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 141
+  },
+  {
+   "id": 1424,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 142
+  },
+  {
+   "id": 1426,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 143
+  },
+  {
+   "id": 1428,
+   "param": 400,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 144
+  },
+  {
+   "id": 1430,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 145
+  },
+  {
+   "id": 1432,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 146
+  },
+  {
+   "id": 1434,
+   "param": 400,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 147
+  },
+  {
+   "id": 1436,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 148
+  },
+  {
+   "id": 1438,
+   "param": 300,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 149
+  },
+  {
+   "divine_soul": 10,
+   "id": 1440,
+   "param": 60,
+   "practice": 40000,
+   "reqlevel": 196,
+   "tooltip": 71488,
+   "type": "spec_leadership",
+   "value": 150
+  },
+  {
+   "id": 1442,
+   "param": 400,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 151
+  },
+  {
+   "id": 1444,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 152
+  },
+  {
+   "id": 1446,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 153
+  },
+  {
+   "id": 1448,
+   "param": 400,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 154
+  },
+  {
+   "id": 1450,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 155
+  },
+  {
+   "id": 1452,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 156
+  },
+  {
+   "id": 1454,
+   "param": 400,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71480,
+   "type": "spec_spell",
+   "value": 157
+  },
+  {
+   "id": 1456,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71482,
+   "type": "spec_defence",
+   "value": 158
+  },
+  {
+   "id": 1458,
+   "param": 300,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71484,
+   "type": "spec_attack",
+   "value": 159
+  },
+  {
+   "divine_soul": 12,
+   "id": 1460,
+   "param": 60,
+   "practice": 60000,
+   "reqlevel": 200,
+   "tooltip": 71490,
+   "type": "spec_strength",
+   "value": 160
+  },
+  {
+   "id": 1462,
+   "param": 1600,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201602,
+   "type": "spec_attack",
+   "value": 161
+  },
+  {
+   "id": 1464,
+   "param": 1600,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201604,
+   "type": "spec_defence",
+   "value": 162
+  },
+  {
+   "id": 1466,
+   "param": 1600,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201606,
+   "type": "spec_spell",
+   "value": 163
+  },
+  {
+   "id": 1468,
+   "param": 700,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201608,
+   "type": "spec_hp",
+   "value": 164
+  },
+  {
+   "id": 1470,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201610,
+   "type": "spec_fixeddamage",
+   "value": 165
+  },
+  {
+   "id": 1472,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201612,
+   "type": "spec_fixedprotection",
+   "value": 166
+  },
+  {
+   "id": 1474,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201614,
+   "type": "spec_heroic",
+   "value": 167
+  },
+  {
+   "id": 1476,
+   "param": 200,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201616,
+   "type": "spec_resilience",
+   "value": 168
+  },
+  {
+   "id": 1478,
+   "param": 700,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201618,
+   "type": "spec_hp",
+   "value": 169
+  },
+  {
+   "divine_soul": 14,
+   "id": 1480,
+   "param": 60,
+   "practice": 80000,
+   "reqlevel": 214,
+   "tooltip": 201620,
+   "type": "spec_power",
+   "value": 170
+  },
+  {
+   "id": 1482,
+   "param": 1600,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201602,
+   "type": "spec_attack",
+   "value": 171
+  },
+  {
+   "id": 1484,
+   "param": 1600,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201604,
+   "type": "spec_defence",
+   "value": 172
+  },
+  {
+   "id": 1486,
+   "param": 1600,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201606,
+   "type": "spec_spell",
+   "value": 173
+  },
+  {
+   "id": 1488,
+   "param": 700,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201608,
+   "type": "spec_hp",
+   "value": 174
+  },
+  {
+   "id": 1490,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201610,
+   "type": "spec_fixeddamage",
+   "value": 175
+  },
+  {
+   "id": 1492,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201612,
+   "type": "spec_fixedprotection",
+   "value": 176
+  },
+  {
+   "id": 1494,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201614,
+   "type": "spec_heroic",
+   "value": 177
+  },
+  {
+   "id": 1496,
+   "param": 200,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201616,
+   "type": "spec_resilience",
+   "value": 178
+  },
+  {
+   "id": 1498,
+   "param": 700,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201618,
+   "type": "spec_hp",
+   "value": 179
+  },
+  {
+   "divine_soul": 14,
+   "id": 1500,
+   "param": 60,
+   "practice": 100000,
+   "reqlevel": 214,
+   "tooltip": 201622,
+   "type": "spec_leadership",
+   "value": 180
+  },
+  {
+   "id": 1502,
+   "param": 1600,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201602,
+   "type": "spec_attack",
+   "value": 181
+  },
+  {
+   "id": 1504,
+   "param": 1600,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201604,
+   "type": "spec_defence",
+   "value": 182
+  },
+  {
+   "id": 1506,
+   "param": 1600,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201606,
+   "type": "spec_spell",
+   "value": 183
+  },
+  {
+   "id": 1508,
+   "param": 700,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201608,
+   "type": "spec_hp",
+   "value": 184
+  },
+  {
+   "id": 1510,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201610,
+   "type": "spec_fixeddamage",
+   "value": 185
+  },
+  {
+   "id": 1512,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201612,
+   "type": "spec_fixedprotection",
+   "value": 186
+  },
+  {
+   "id": 1514,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201614,
+   "type": "spec_heroic",
+   "value": 187
+  },
+  {
+   "id": 1516,
+   "param": 200,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201616,
+   "type": "spec_resilience",
+   "value": 188
+  },
+  {
+   "id": 1518,
+   "param": 700,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201618,
+   "type": "spec_hp",
+   "value": 189
+  },
+  {
+   "divine_soul": 14,
+   "id": 1520,
+   "param": 60,
+   "practice": 120000,
+   "reqlevel": 214,
+   "tooltip": 201624,
+   "type": "spec_strength",
+   "value": 190
   }
  ],
  "activeSkillCombat": {

@@ -28,7 +28,7 @@ import { formatDateTime, formatNumber, formatRewards } from '../../../lib/format
 import { wp13Api } from '../../../net/wp13-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
-import { SealButton } from '../../kit';
+import { SealButton, SelectMenu } from '../../kit';
 import { makeRequestId, openReportReplay } from '../wp15/Wp15Shared';
 import { Wp13Error, Wp13Loading, Wp13SectionTitle, Wp13Stat, WP13_CARD, WP13_SUBCARD } from './wp13-ui';
 
@@ -571,18 +571,19 @@ export function Wp13CrossServerSection({
                   onChange={(event) => setCraftTargetId(event.target.value)}
                   className="min-h-[38px] rounded border border-white/15 bg-black/30 px-2 text-[12px] text-mist-100"
                 />
-                <select
-                  aria-label="助威赛事"
-                  value={craftMatchType}
-                  onChange={(event) =>
-                    setCraftMatchType(Number(event.target.value) as Wp13CraftSupportMatchType)
+                <SelectMenu
+                  ariaLabel="助威赛事"
+                  value={String(craftMatchType)}
+                  onChange={(value) =>
+                    setCraftMatchType(Number(value) as Wp13CraftSupportMatchType)
                   }
-                  className="min-h-[38px] rounded border border-white/15 bg-black/30 px-2 text-[12px] text-mist-100"
-                >
-                  <option value={1}>跨服争霸</option>
-                  <option value={3}>世界争霸</option>
-                  <option value={4}>战术争霸</option>
-                </select>
+                  options={[
+                    { value: '1', label: '跨服争霸' },
+                    { value: '3', label: '世界争霸' },
+                    { value: '4', label: '战术争霸' },
+                  ]}
+                  className="min-h-[38px]"
+                />
                 <SealButton
                   variant="primary"
                   className="min-h-[38px] px-4 text-[12px]"
@@ -650,7 +651,7 @@ export function Wp13CrossServerSection({
         <section className={`${WP13_CARD} mt-3`} data-testid="teamfight-shop">
           <Wp13SectionTitle
             title="团战荣誉商店"
-            detail="使用荣誉点兑换原版道具，奖励由服务端权威结算"
+            detail="使用荣誉点兑换道具，兑换成功后奖励自动发放"
             action={
               <span className="text-[11px] text-gold-100">
                 荣誉点余额：{shopBalance === null ? '购买后结算显示' : formatNumber(shopBalance)}

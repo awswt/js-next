@@ -169,6 +169,13 @@
       "when": 1798360000000,
       "tag": "0023_wave_r4_wp13_runtime_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798450000000,
+      "tag": "0024_wave_r5_main_hero_star_tech_level",
+      "breakpoints": true
     }
   ]
 }

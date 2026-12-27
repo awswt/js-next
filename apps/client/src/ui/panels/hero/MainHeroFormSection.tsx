@@ -131,6 +131,7 @@ export function MainHeroFormSection() {
   const [talentsLoading, setTalentsLoading] = useState(false);
   const [selectedTalentFormId, setSelectedTalentFormId] = useState<string>(DEFAULT_MAIN_HERO_FORM_ID);
   const [upgradingFormId, setUpgradingFormId] = useState<string | null>(null);
+  const [upgradingStarTech, setUpgradingStarTech] = useState(false);
 
   const loadForms = useCallback(async () => {
     setLoading(true);
@@ -204,6 +205,33 @@ export function MainHeroFormSection() {
     },
     [pushToast, refreshState, upgradingFormId],
   );
+
+  const handleUpgradeStarTech = useCallback(async () => {
+    if (upgradingStarTech) return;
+    setUpgradingStarTech(true);
+    setErrorText(null);
+    try {
+      const res = await mainHeroApi.upgradeStarTech(true);
+      const unlockedNote =
+        res.newlyUnlockedFormIds.length > 0
+          ? ` · 解锁形态 ${res.newlyUnlockedFormIds.join('/')}`
+          : '';
+      pushToast({
+        tone: 'success',
+        title: `星灵节点「${res.nodeName}」已点亮`,
+        message: `星灵科技 Lv.${res.level} · 消耗修为 ${res.cost}${unlockedNote}`,
+      });
+      await loadForms();
+      if (talents) void loadTalents();
+      void refreshState({ silent: true });
+    } catch (error) {
+      const msg = error instanceof ApiClientError ? error.message : '参悟失败，请稍后重试';
+      setErrorText(msg);
+      pushToast({ tone: 'error', title: '无法参悟星灵', message: msg });
+    } finally {
+      setUpgradingStarTech(false);
+    }
+  }, [loadForms, loadTalents, pushToast, refreshState, talents, upgradingStarTech]);
 
   const activeTalentPage = useMemo(() => {
     if (!talents) return null;
@@ -394,6 +422,23 @@ export function MainHeroFormSection() {
                   速度 +{activeTalentPage.bonuses.spdFlat} · 暴击 +{(activeTalentPage.bonuses.critRateBonus * 100).toFixed(1)}%
                 </div>
               </div>
+              {((activeTalentPage.bonuses.hpFlat ?? 0) > 0 ||
+                (activeTalentPage.bonuses.atkFlat ?? 0) > 0 ||
+                (activeTalentPage.bonuses.defFlat ?? 0) > 0) ? (
+                <div className="text-[12px] text-mist-200">
+                  生命 +{activeTalentPage.bonuses.hpFlat ?? 0} · 攻击 +{activeTalentPage.bonuses.atkFlat ?? 0} · 防御 +
+                  {activeTalentPage.bonuses.defFlat ?? 0}
+                </div>
+              ) : null}
+              {((activeTalentPage.bonuses.dmgBonus ?? 0) > 0 ||
+                (activeTalentPage.bonuses.dmgReduction ?? 0) > 0 ||
+                (activeTalentPage.bonuses.critDamageBonus ?? 0) > 0) ? (
+                <div className="text-[12px] text-mist-200">
+                  伤害 +{((activeTalentPage.bonuses.dmgBonus ?? 0) * 100).toFixed(1)}% · 减伤 +
+                  {((activeTalentPage.bonuses.dmgReduction ?? 0) * 100).toFixed(1)}% · 暴伤 +
+                  {((activeTalentPage.bonuses.critDamageBonus ?? 0) * 100).toFixed(1)}%
+                </div>
+              ) : null}
               {activeTalentPage.nextCost ? (
                 <div className="text-[12px] text-mist-300">
                   下一星消耗：修为 {activeTalentPage.nextCost.practice}
@@ -430,11 +475,30 @@ export function MainHeroFormSection() {
           ) : null}
 
           {talents ? (
-            <div className="rounded-xl bg-white/[0.04] px-3 py-2 text-[12px] text-mist-300 ring-1 ring-white/10">
-              四形态累计总加成：生命 +{(talents.totalBonuses.hpPct * 100).toFixed(1)}% · 攻击 +
-              {(talents.totalBonuses.atkPct * 100).toFixed(1)}% · 防御 +
-              {(talents.totalBonuses.defPct * 100).toFixed(1)}% · 速度 +{talents.totalBonuses.spdFlat} · 暴击 +
-              {(talents.totalBonuses.critRateBonus * 100).toFixed(1)}%
+            <div className="space-y-1 rounded-xl bg-white/[0.04] px-3 py-2 text-[12px] text-mist-300 ring-1 ring-white/10">
+              <div>
+                当前生效总加成（当前形态 + 四形态共鸣）：生命 +{(talents.totalBonuses.hpPct * 100).toFixed(1)}% · 攻击 +
+                {(talents.totalBonuses.atkPct * 100).toFixed(1)}% · 防御 +
+                {(talents.totalBonuses.defPct * 100).toFixed(1)}% · 速度 +{talents.totalBonuses.spdFlat} · 暴击 +
+                {(talents.totalBonuses.critRateBonus * 100).toFixed(1)}%
+              </div>
+              {((talents.totalBonuses.hpFlat ?? 0) > 0 ||
+                (talents.totalBonuses.atkFlat ?? 0) > 0 ||
+                (talents.totalBonuses.defFlat ?? 0) > 0) ? (
+                <div>
+                  生命 +{talents.totalBonuses.hpFlat ?? 0} · 攻击 +{talents.totalBonuses.atkFlat ?? 0} · 防御 +
+                  {talents.totalBonuses.defFlat ?? 0}
+                </div>
+              ) : null}
+              {((talents.totalBonuses.dmgBonus ?? 0) > 0 ||
+                (talents.totalBonuses.dmgReduction ?? 0) > 0 ||
+                (talents.totalBonuses.critDamageBonus ?? 0) > 0) ? (
+                <div>
+                  伤害 +{((talents.totalBonuses.dmgBonus ?? 0) * 100).toFixed(1)}% · 减伤 +
+                  {((talents.totalBonuses.dmgReduction ?? 0) * 100).toFixed(1)}% · 暴伤 +
+                  {((talents.totalBonuses.critDamageBonus ?? 0) * 100).toFixed(1)}%
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -494,6 +558,43 @@ export function MainHeroFormSection() {
                 : '当前战技暂未开放战斗结算，不会注入战斗。'}
             </div>
           ) : null}
+        </div>
+      </div>
+
+      {/* 星灵科技：消耗修为逐节点参悟（原版 CSStarTechUpgrade 扣费口径） */}
+      <div className="rounded-xl bg-ink-950/60 px-2.5 py-2 ring-1 ring-gold-300/25">
+        <div className="flex items-center justify-between gap-2 text-[12px]">
+          <span className="font-semibold text-gold-100">星灵科技</span>
+          <span data-testid="main-hero-star-tech-level" className="text-mist-200">
+            {verified
+              ? `Lv.${data.progression.starTechLevel ?? 0} · 已参悟 ${data.progression.starTechValue ?? 0}/196`
+              : '本地预览'}
+          </span>
+        </div>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <span className="min-w-0 flex-1 truncate text-[12px] text-mist-300">
+            {verified && data.progression.starTechNextName
+              ? `下一节点：${data.progression.starTechNextName} · 消耗修为 ${data.progression.starTechNextRequirePractice ?? 0}`
+              : verified
+                ? '星灵节点已全部点亮'
+                : '等待同步星灵科技进度'}
+          </span>
+          <button
+            type="button"
+            data-testid="main-hero-star-tech-btn"
+            disabled={
+              !verified ||
+              loading ||
+              switchingKey !== null ||
+              upgradingStarTech ||
+              !data.progression.starTechNextName ||
+              (data.progression.practice ?? 0) < (data.progression.starTechNextRequirePractice ?? 0)
+            }
+            onClick={() => void handleUpgradeStarTech()}
+            className={`inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-lg border border-gold-300/50 bg-gold-300/15 px-2.5 text-[12px] font-semibold text-gold-100 transition-colors hover:bg-gold-300/25 disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS_RING}`}
+          >
+            {upgradingStarTech ? '参悟中...' : '参悟星灵'}
+          </button>
         </div>
       </div>
 

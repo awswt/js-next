@@ -21,6 +21,7 @@ import {
   type MallEggDrawResultItem,
   type MallEggStateResponse,
   type MallGoodConfig,
+  type MallGoodPriceCurrency,
   type MallLedgerResponse,
   type MallLimitCycle,
   type MallOverviewResponse,
@@ -29,6 +30,7 @@ import {
   type Reward,
 } from '@js/shared';
 import type { AppContext } from '../context.js';
+import type { DbExecutor } from '../db/client.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
 import {
   p97PlayerConsumeLedger,
@@ -138,11 +140,130 @@ function toWalletSnapshot(ctx: AppContext, player: PlayerRow) {
   };
 }
 
-function isGoodInWindow(good: MallGoodConfig, now: number): boolean {
+export function isGoodInWindow(good: MallGoodConfig, now: number): boolean {
   if (!good.enabled) return false;
   if (good.startsAt !== undefined && good.startsAt !== null && now < good.startsAt) return false;
   if (good.expiresAt !== undefined && good.expiresAt !== null && now > good.expiresAt) return false;
   return true;
+}
+
+export interface MallGoodQuotaSnapshot {
+  periodKey: string;
+  purchasedCount: number;
+  remainingCount: number | null;
+}
+
+/** 在事务内读取某礼包当前周期的已购数量与剩余额度（与 overview 同口径）。 */
+export async function readMallGoodQuotaInTx(
+  tx: DbExecutor,
+  playerId: string,
+  good: MallGoodConfig,
+  now: number,
+): Promise<MallGoodQuotaSnapshot> {
+  const periodKey = periodKeyForCycle(good.limitCycle, now);
+  if (good.limitCycle === 'none' || good.limitCount === 0) {
+    return { periodKey, purchasedCount: 0, remainingCount: null };
+  }
+  const prior = await tx
+    .select({ quantity: playerMallPurchases.quantity })
+    .from(playerMallPurchases)
+    .where(
+      and(
+        eq(playerMallPurchases.playerId, playerId),
+        eq(playerMallPurchases.goodId, good.id),
+        eq(playerMallPurchases.periodKey, periodKey),
+      ),
+    );
+  const purchasedCount = prior.reduce((sum, row) => sum + row.quantity, 0);
+  return {
+    periodKey,
+    purchasedCount,
+    remainingCount: Math.max(0, good.limitCount - purchasedCount),
+  };
+}
+
+export interface MallGoodSettlementInput {
+  ctx: AppContext;
+  tx: DbExecutor;
+  repos: Repositories;
+  playerId: string;
+  good: MallGoodConfig;
+  quantity: number;
+  requestId: string;
+  priceCurrency: MallGoodPriceCurrency;
+  totalCost: number;
+  periodKey: string;
+  purchasedCountBefore: number;
+  now: number;
+}
+
+/**
+ * 礼包成交落库：发奖、写 player_mall_purchases 并返回 MallBuyResponse。
+ * 调用方负责完成前置校验、扣费（游戏内货币）或支付订单履约（rmb）。
+ */
+export async function settleMallGoodPurchaseInTx(
+  input: MallGoodSettlementInput,
+): Promise<MallBuyResponse> {
+  const {
+    ctx,
+    tx,
+    repos,
+    playerId,
+    good,
+    quantity,
+    requestId,
+    priceCurrency,
+    totalCost,
+    periodKey,
+    purchasedCountBefore,
+    now,
+  } = input;
+
+  const expandedRewards: Reward[] = good.rewards.map((r) => ({
+    ...r,
+    amount: r.amount * quantity,
+  }));
+  await applyRewards(repos, ctx.tables, playerId, expandedRewards, now, ctx.vipConfig);
+
+  const fresh = await repos.players.findById(playerId);
+  if (!fresh) throw appError('NOT_FOUND', '玩家不存在');
+
+  const purchasedCount = purchasedCountBefore + quantity;
+  const remainingCount =
+    good.limitCycle === 'none' || good.limitCount === 0
+      ? null
+      : Math.max(0, good.limitCount - purchasedCount);
+
+  const purchaseId = `mp_${randomUUID()}`;
+  const response: MallBuyResponse = {
+    purchaseId,
+    requestId,
+    goodId: good.id,
+    quantity,
+    priceCurrency,
+    totalCost,
+    rewards: expandedRewards,
+    wallet: toWalletSnapshot(ctx, fresh),
+    purchasedCount,
+    remainingCount,
+    idempotentReplay: false,
+  };
+
+  await tx.insert(playerMallPurchases).values({
+    id: purchaseId,
+    playerId,
+    goodId: good.id,
+    periodKey,
+    quantity,
+    priceCurrency,
+    totalCost,
+    rewardsJson: JSON.stringify(expandedRewards),
+    resultJson: JSON.stringify(response),
+    requestId,
+    createdAt: now,
+  });
+
+  return response;
 }
 
 export async function getMallOverview(
@@ -180,6 +301,7 @@ export async function getMallOverview(
   const cardByType = new Map(cardRows.map((c) => [c.cardType, c]));
   const rechargedTierIds = new Set(rechargeRows.map((r) => r.productRefId));
   const vip = ctx.vipConfig.calcProgress(player.vipGrowth);
+  const paymentChannelsEnabled = isPaymentChannelsEnabled(ctx);
 
   const goods = goodsCfg.goods
     .slice()
@@ -197,6 +319,9 @@ export async function getMallOverview(
       else if (!inWindow) unavailableReason = '该礼包当前不在上架时段';
       else if (player.level < good.minLevel) unavailableReason = `需要主公 Lv.${good.minLevel}`;
       else if (remainingCount !== null && remainingCount <= 0) unavailableReason = '已达本周期限购上限';
+      else if (good.priceCurrency === 'rmb' && !paymentChannelsEnabled) {
+        unavailableReason = PAYMENT_DISABLED_REASON;
+      }
       return {
         ...good,
         purchasedCount,
@@ -235,7 +360,7 @@ export async function getMallOverview(
   const eggState = eggRows[0];
   return {
     serverNow: now,
-    paymentChannelsEnabled: isPaymentChannelsEnabled(ctx),
+    paymentChannelsEnabled,
     paymentDisabledReason: PAYMENT_DISABLED_REASON,
     isProduction: process.env.NODE_ENV === 'production',
     flags,
@@ -311,33 +436,23 @@ export async function buyMallGood(
     if (!good || !isGoodInWindow(good, now)) {
       throw appError('SHOP_ITEM_UNAVAILABLE', '礼包不存在或已下架');
     }
+    const priceCurrency = good.priceCurrency;
+    if (priceCurrency === 'rmb') {
+      throw appError('VALIDATION_ERROR', '该礼包为人民币直购，请通过支付订单购买');
+    }
 
     if (player.level < good.minLevel) {
       throw appError('PREREQUISITE_NOT_MET', `需要主公达到 Lv.${good.minLevel}`);
     }
 
-    const pKey = periodKeyForCycle(good.limitCycle, now);
-    let currentBought = 0;
-    if (good.limitCycle !== 'none' && good.limitCount > 0) {
-      const prior = await tx
-        .select({ quantity: playerMallPurchases.quantity })
-        .from(playerMallPurchases)
-        .where(
-          and(
-            eq(playerMallPurchases.playerId, playerId),
-            eq(playerMallPurchases.goodId, good.id),
-            eq(playerMallPurchases.periodKey, pKey),
-          ),
-        );
-      currentBought = prior.reduce((s, r) => s + r.quantity, 0);
-      if (currentBought + body.quantity > good.limitCount) {
-        throw appError('SHOP_LIMIT_REACHED', `该礼包本周期限购 ${good.limitCount} 次（已购 ${currentBought}）`);
-      }
+    const quota = await readMallGoodQuotaInTx(tx, playerId, good, now);
+    if (quota.remainingCount !== null && quota.purchasedCount + body.quantity > good.limitCount) {
+      throw appError('SHOP_LIMIT_REACHED', `该礼包本周期限购 ${good.limitCount} 次（已购 ${quota.purchasedCount}）`);
     }
 
     const totalCost = good.price * body.quantity;
-    await deductCurrencyInTx(repos, player, good.priceCurrency, totalCost, now);
-    if (good.priceCurrency === 'gold') {
+    await deductCurrencyInTx(repos, player, priceCurrency, totalCost, now);
+    if (priceCurrency === 'gold') {
       await recordPlayerConsumeInTx(
         tx,
         playerId,
@@ -351,51 +466,20 @@ export async function buyMallGood(
       );
     }
 
-    const expandedRewards: Reward[] = good.rewards.map((r) => ({
-      ...r,
-      amount: r.amount * body.quantity,
-    }));
-    await applyRewards(repos, ctx.tables, playerId, expandedRewards, now, ctx.vipConfig);
-
-    const fresh = await repos.players.findById(playerId);
-    if (!fresh) throw appError('NOT_FOUND', '玩家不存在');
-
-    const purchasedCount = currentBought + body.quantity;
-    const remainingCount =
-      good.limitCycle === 'none' || good.limitCount === 0
-        ? null
-        : Math.max(0, good.limitCount - purchasedCount);
-
-    const purchaseId = `mp_${randomUUID()}`;
-    const response: MallBuyResponse = {
-      purchaseId,
-      requestId: body.requestId,
-      goodId: good.id,
-      quantity: body.quantity,
-      priceCurrency: good.priceCurrency,
-      totalCost,
-      rewards: expandedRewards,
-      wallet: toWalletSnapshot(ctx, fresh),
-      purchasedCount,
-      remainingCount,
-      idempotentReplay: false,
-    };
-
-    await tx.insert(playerMallPurchases).values({
-      id: purchaseId,
+    return settleMallGoodPurchaseInTx({
+      ctx,
+      tx,
+      repos,
       playerId,
-      goodId: good.id,
-      periodKey: pKey,
+      good,
       quantity: body.quantity,
-      priceCurrency: good.priceCurrency,
-      totalCost,
-      rewardsJson: JSON.stringify(expandedRewards),
-      resultJson: JSON.stringify(response),
       requestId: body.requestId,
-      createdAt: now,
+      priceCurrency,
+      totalCost,
+      periodKey: quota.periodKey,
+      purchasedCountBefore: quota.purchasedCount,
+      now,
     });
-
-    return response;
   });
 }
 

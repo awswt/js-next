@@ -20,6 +20,7 @@ import {
   FormationSetsResponseSchema,
   FormationUpdateResponseSchema,
   MainHeroFormsResponseSchema,
+  MainHeroStarTechUpgradeResponseSchema,
   MainHeroSwitchResponseSchema,
   MainHeroTalentUpgradeResponseSchema,
   MainHeroTalentsResponseSchema,
@@ -60,6 +61,7 @@ import type {
   FormationUpdateResponse,
   LoginRequest,
   MainHeroFormsResponse,
+  MainHeroStarTechUpgradeResponse,
   MainHeroSwitchRequest,
   MainHeroSwitchResponse,
   MainHeroTalentUpgradeResponse,
@@ -314,6 +316,13 @@ export const mainHeroApi = {
       method: 'POST',
       body: { formId },
       schema: MainHeroTalentUpgradeResponseSchema,
+      silentError,
+    }),
+
+  upgradeStarTech: (silentError = true): Promise<MainHeroStarTechUpgradeResponse> =>
+    apiRequest('/main-hero/star-tech/upgrade', {
+      method: 'POST',
+      schema: MainHeroStarTechUpgradeResponseSchema,
       silentError,
     }),
 };

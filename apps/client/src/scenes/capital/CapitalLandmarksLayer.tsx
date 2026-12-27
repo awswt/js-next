@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type ThreeEvent } from '@react-three/fiber';
-import { CylinderGeometry, Mesh, MeshStandardMaterial } from 'three';
+import { CylinderGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { disposeObject3D } from '../../assets/asset-registry';
 import { useUiStore } from '../../stores/ui-store';
 import { getSharedHitResources } from './capital-batch';
@@ -65,10 +65,8 @@ function openLandmarkAction(action: CapitalLandmarkSpec['action']): void {
 
 function CapitalLandmarkNode({
   spec,
-  baseConeGeo,
 }: {
   spec: CapitalLandmarkSpec;
-  baseConeGeo: CylinderGeometry;
 }) {
   const hitResources = useMemo(() => getSharedHitResources(), []);
   const [glbAsset, setGlbAsset] = useState<NormalizedCapitalGlb | null>(null);
@@ -131,13 +129,6 @@ function CapitalLandmarkNode({
 
   return (
     <group position={spec.position} name={`capital-landmark-${spec.id}`} onClick={handleClick}>
-      {/* 卫星仙坊白玉台面 + 倒锥形青岩浮石底座 */}
-      <mesh position={[0, -0.18, 0]} scale={[r, 0.36, r]} geometry={hitResources.cylinderGeo} receiveShadow dispose={null}>
-        <meshStandardMaterial color="#d8d2c3" roughness={0.72} metalness={0.05} />
-      </mesh>
-      <mesh position={[0, -1.05, 0]} scale={[r * 0.94, 1.5, r * 0.94]} geometry={baseConeGeo} dispose={null}>
-        <meshStandardMaterial color="#4a5f70" roughness={0.92} metalness={0.04} />
-      </mesh>
       <group rotation={[0, rotationY, 0]}>
         {glbAsset ? <primitive object={glbAsset.root} /> : null}
       </group>
@@ -153,10 +144,41 @@ function CapitalLandmarkNode({
   );
 }
 
+const LANDMARK_PLATFORM_MATERIAL = new MeshStandardMaterial({ color: '#d8d2c3', roughness: 0.72, metalness: 0.05 });
+const LANDMARK_CONE_MATERIAL = new MeshStandardMaterial({ color: '#4a5f70', roughness: 0.92, metalness: 0.04 });
+
 /** 原版主城外环 10 座经典景观建筑层（与既有 6 地标和 WP12 9 席零重叠）。 */
 export function CapitalLandmarksLayer() {
+  const hitResources = useMemo(() => getSharedHitResources(), []);
   const baseConeGeo = useMemo(() => new CylinderGeometry(1, 0.24, 1, 12), []);
+  const platformRef = useRef<InstancedMesh | null>(null);
+  const coneRef = useRef<InstancedMesh | null>(null);
   const aliveRef = useRef(true);
+
+  useLayoutEffect(() => {
+    const matrix = new Matrix4();
+    const position = new Vector3();
+    const quaternion = new Quaternion();
+    const scale = new Vector3();
+    const platform = platformRef.current;
+    const cone = coneRef.current;
+    if (platform && cone) {
+      CAPITAL_LANDMARKS.forEach((spec, index) => {
+        const r = spec.platformRadius;
+        position.set(spec.position[0], spec.position[1] - 0.18, spec.position[2]);
+        scale.set(r, 0.36, r);
+        platform.setMatrixAt(index, matrix.compose(position, quaternion, scale));
+        position.set(spec.position[0], spec.position[1] - 1.05, spec.position[2]);
+        scale.set(r * 0.94, 1.5, r * 0.94);
+        cone.setMatrixAt(index, matrix.compose(position, quaternion, scale));
+      });
+      platform.instanceMatrix.needsUpdate = true;
+      cone.instanceMatrix.needsUpdate = true;
+      platform.computeBoundingSphere();
+      cone.computeBoundingSphere();
+    }
+  }, []);
+
   useEffect(() => {
     aliveRef.current = true;
     return () => {
@@ -169,8 +191,24 @@ export function CapitalLandmarksLayer() {
 
   return (
     <group name="capital-landmarks-layer">
+      {/* 10 座卫星仙坊的白玉台面 + 倒锥青岩底座：两类几何各自 InstancedMesh 合批（2 次 DrawCall 取代 20 次） */}
+      <instancedMesh
+        ref={platformRef}
+        name="landmark-platforms"
+        args={[hitResources.cylinderGeo, LANDMARK_PLATFORM_MATERIAL, CAPITAL_LANDMARKS.length]}
+        receiveShadow
+        frustumCulled={false}
+        dispose={null}
+      />
+      <instancedMesh
+        ref={coneRef}
+        name="landmark-cones"
+        args={[baseConeGeo, LANDMARK_CONE_MATERIAL, CAPITAL_LANDMARKS.length]}
+        frustumCulled={false}
+        dispose={null}
+      />
       {CAPITAL_LANDMARKS.map((spec) => (
-        <CapitalLandmarkNode key={spec.id} spec={spec} baseConeGeo={baseConeGeo} />
+        <CapitalLandmarkNode key={spec.id} spec={spec} />
       ))}
     </group>
   );

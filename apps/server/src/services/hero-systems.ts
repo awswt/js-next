@@ -1490,6 +1490,19 @@ const PREMIUM_ACTIVITY_STEP = 10;
 const PREMIUM_PROGRESS_KEY = 'premium_quest_progress';
 const PREMIUM_POINTS_KEY = 'premium_quest_points';
 
+/**
+ * 至尊任务原表 `award_treasure` 缺省时，原版按 0 = treasure_type#0「general」读取
+ * （`_Treasure.make(0, param0=general_template id, amount)`，见 PremiumUI.cs `sc_mingyue_quest`）。
+ * `premium_quests#6` 的 `award_param=422` 在 general_templates 没有对应行（原版 i==2 分支直接按
+ * `general_template(422)` 展示武将名），全表 id 422 只命中 `army_templates#422`「孙尚香」，
+ * 而 `general_templates#3003` 孙尚香 的 `idarmy_template` 正是 422，故映射到 3003（hero_gen_3003）。
+ */
+const PREMIUM_GENERAL_AWARDS: Readonly<
+  Record<number, { templateId: number; label: string }>
+> = {
+  422: { templateId: 3003, label: '孙尚香' },
+};
+
 interface OrangeQuestChainDefinition {
   key: Wp9OrangeQuestChainKey;
   generalName: string;
@@ -1543,9 +1556,16 @@ interface PremiumRequirement {
   soulCost: { color: Wp9SoulColor; amount: number } | null;
 }
 
+interface PremiumGeneralAward {
+  templateId: number;
+  label: string;
+  amount: number;
+}
+
 interface PremiumRewardAnalysis {
   grants: Wp7RewardGrant[];
   artifacts: { templateId: number; level: number }[];
+  generals: PremiumGeneralAward[];
   pending: Wp9GeneralQuestUnappliedReward[];
   text: string;
 }
@@ -1595,8 +1615,14 @@ function describePremiumQuestText(row: PremiumQuestRow): string {
     // 原版空奖励哨兵。
   } else if (row.award_treasure === 36) {
     if (awardAmount > 0) rewardParts.push(`法宝 #${row.award_param ?? '?'} ×${awardAmount}`);
-  } else if (row.award_treasure !== undefined && awardAmount > 0) {
+  } else if (row.award_treasure !== undefined && row.award_treasure !== 0 && awardAmount > 0) {
     rewardParts.push(`${premiumTreasureText(row.award_treasure)} ×${awardAmount}`);
+  } else if (
+    row.award_param !== undefined &&
+    PREMIUM_GENERAL_AWARDS[row.award_param] !== undefined &&
+    awardAmount > 0
+  ) {
+    rewardParts.push(`武将 ${PREMIUM_GENERAL_AWARDS[row.award_param]!.label} ×${awardAmount}`);
   } else if (row.award_param !== undefined && awardAmount > 0) {
     rewardParts.push(`额外奖励 #${row.award_param} ×${awardAmount}`);
   }
@@ -1684,6 +1710,7 @@ function analyzePremiumReward(row: PremiumQuestRow): PremiumRewardAnalysis {
   const pending: Wp9GeneralQuestUnappliedReward[] = [];
   const grants: Wp7RewardGrant[] = [];
   const artifacts: { templateId: number; level: number }[] = [];
+  const generals: PremiumGeneralAward[] = [];
   const amount = Math.max(0, Math.floor(row.award_amount ?? 0));
 
   if (row.award_treasure === 255) {
@@ -1710,7 +1737,7 @@ function analyzePremiumReward(row: PremiumQuestRow): PremiumRewardAnalysis {
         label: `法宝 #${row.award_param ?? '?'} ×${amount}`,
       });
     }
-  } else if (row.award_treasure !== undefined && amount > 0) {
+  } else if (row.award_treasure !== undefined && row.award_treasure !== 0 && amount > 0) {
     const resolved = resolveTreasureReward(row.award_treasure, amount, row.award_param);
     if (resolved.ok) {
       grants.push(resolved.grant);
@@ -1728,6 +1755,15 @@ function analyzePremiumReward(row: PremiumQuestRow): PremiumRewardAnalysis {
   } else if (row.award_treasure === undefined && row.award_param === 468) {
     // 原表缺 award_treasure 时按 0（general）读取，但本服模板目录没有 #468，
     // 且原版客户端仅用于展示“获得武将”弹窗。保持无资产产生的原语义，不能捏造奖励。
+  } else if (
+    (row.award_treasure === undefined || row.award_treasure === 0) &&
+    row.award_param !== undefined &&
+    PREMIUM_GENERAL_AWARDS[row.award_param] !== undefined &&
+    amount > 0
+  ) {
+    // 原表缺 award_treasure（原版读 0 = general 类型），按已核实映射入库武将。
+    const mapped = PREMIUM_GENERAL_AWARDS[row.award_param]!;
+    generals.push({ templateId: mapped.templateId, label: mapped.label, amount });
   } else if (row.award_param !== undefined && amount > 0) {
     pending.push({
       sourceTable: 'premium_quests',
@@ -1752,9 +1788,10 @@ function analyzePremiumReward(row: PremiumQuestRow): PremiumRewardAnalysis {
   const labels: string[] = [];
   for (const grant of grants) labels.push(`${grant.label} ×${grant.amount}`);
   for (const artifact of artifacts) labels.push(`法宝 #${artifact.templateId} Lv.${artifact.level}`);
+  for (const general of generals) labels.push(`武将 ${general.label} ×${general.amount}`);
   for (const item of pending) labels.push(item.label);
   if (labels.length === 0) labels.push('无直接奖励（积分类型 255 未配置数量）');
-  return { grants, artifacts, pending, text: labels.join(' + ') };
+  return { grants, artifacts, generals, pending, text: labels.join(' + ') };
 }
 
 function walletAmountForGrant(
@@ -2419,6 +2456,52 @@ async function unlockGeneralTemplate(
   return templateId;
 }
 
+/**
+ * 至尊任务「general」类奖励（原版 `_Treasure.make(0=general, general_template id, amount)`）：
+ * 首份解锁武将本体，重复份数按现有武将重复约定折算为碎片（同 grantHeroOrFragment）。
+ */
+async function grantPremiumGeneralAward(
+  repos: Repositories,
+  loadedTables: LoadedTables,
+  playerId: string,
+  award: PremiumGeneralAward,
+  now: number,
+): Promise<{ reward: Reward; unlockedHeroTemplateId: string | null }> {
+  const templateId = `hero_gen_${award.templateId}`;
+  const existing = await repos.heroes.findByPlayerAndTemplate(playerId, templateId);
+  if (existing) {
+    await repos.p5.fragments.add(playerId, templateId, award.amount, now);
+    return {
+      reward: {
+        type: 'CURRENCY',
+        currencyId: `hero_fragment:${templateId}`,
+        currencyLabel: `${award.label}碎片`,
+        amount: award.amount,
+      },
+      unlockedHeroTemplateId: null,
+    };
+  }
+  const unlocked = await unlockGeneralTemplate(
+    repos,
+    loadedTables,
+    playerId,
+    award.templateId,
+    now,
+  );
+  if (award.amount > 1) {
+    await repos.p5.fragments.add(playerId, unlocked, award.amount - 1, now);
+  }
+  return {
+    reward: {
+      type: 'CURRENCY',
+      currencyId: `hero:${templateId}`,
+      currencyLabel: award.label,
+      amount: 1,
+    },
+    unlockedHeroTemplateId: unlocked,
+  };
+}
+
 async function incrementPremiumActivity(
   repos: Repositories,
   playerId: string,
@@ -2710,6 +2793,19 @@ async function handlePremiumQuestAction(
         amount: 1,
       });
     }
+    for (const general of rewardAnalysis.generals) {
+      const granted = await grantPremiumGeneralAward(
+        repos,
+        loadedTables,
+        playerId,
+        general,
+        now,
+      );
+      rewards.push(granted.reward);
+      if (granted.unlockedHeroTemplateId !== null) {
+        unlockedHeroTemplateId = granted.unlockedHeroTemplateId;
+      }
+    }
     unappliedRewards.push(...rewardAnalysis.pending);
     if (index === rows.length - 1) {
       unlockedHeroTemplateId = await unlockGeneralTemplate(
@@ -2843,6 +2939,7 @@ export async function claimPremiumNews(
     }),
   });
   const rewards: Reward[] = [];
+  let unlockedHeroTemplateId: string | null = null;
   let reputationGained = 0;
   for (const grant of rewardAnalysis.grants) {
     const applied = await applyQuestRewardGrant(repos, loadedTables, playerId, grant, now);
@@ -2865,6 +2962,13 @@ export async function claimPremiumNews(
       amount: 1,
     });
   }
+  for (const general of rewardAnalysis.generals) {
+    const granted = await grantPremiumGeneralAward(repos, loadedTables, playerId, general, now);
+    rewards.push(granted.reward);
+    if (granted.unlockedHeroTemplateId !== null) {
+      unlockedHeroTemplateId = granted.unlockedHeroTemplateId;
+    }
+  }
   const state = await getGeneralQuestsState(repos, data, playerId, loadedTables);
   return {
     kind: 'premium_news',
@@ -2872,7 +2976,7 @@ export async function claimPremiumNews(
     rewards,
     unappliedRewards: rewardAnalysis.pending,
     reputationGained,
-    unlockedHeroTemplateId: null,
+    unlockedHeroTemplateId,
     message: `已领取活动新闻 #${row.id}：${rewardAnalysis.text}`,
     state,
   };

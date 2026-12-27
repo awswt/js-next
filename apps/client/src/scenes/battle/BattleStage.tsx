@@ -5,13 +5,21 @@ import { ToneMappingMode } from 'postprocessing';
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
+  BufferGeometry,
+  Color,
+  CylinderGeometry,
   DoubleSide,
   HalfFloatType,
   InstancedMesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
+  OctahedronGeometry,
   PerspectiveCamera,
+  RingGeometry,
+  TorusGeometry,
   Vector3,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BattleReport } from '@js/shared';
 import { disposeObject3D } from '../../assets/asset-registry';
 import type { QualityLevel } from '../../stores/ui-store';
@@ -31,6 +39,8 @@ import { clearHeroGlbCache } from './hero3d/HeroGlbCache';
 import { BattleSceneBackdrop } from './BattleSceneBackdrop';
 import { BattleUnitNode, type PlaybackClockState } from './BattleUnitNode';
 import { SpiritBeastNode } from './SpiritBeastNode';
+import { getHero3DBlueprint } from './hero3d/hero3d-blueprints';
+import { BATTLE_HALO_OPACITY, BATTLE_PEDESTAL_EMISSIVE_BASE } from './battle-perf-constants';
 import { BattleVfxLayer } from './BattleVfxLayer';
 import { VfxIsolationBoundary } from './VfxIsolationBoundary';
 import { BattleTelegraphLayer } from './vfx/BattleTelegraphLayer';
@@ -560,6 +570,92 @@ export function BattleStage({
     };
   }, [auraMaterial]);
 
+  // 全员接地软阴影 + 品阶底座 + RED/GOD 背光神环：由各 BattleUnitNode 逐帧写入共享实例矩阵，
+  // 全队合计至多 4 次绘制（取代此前每单位 3~5 个独立网格，满编 8v8 时仅这几项就超 60 次）。
+  const shadowMeshRef = useRef<InstancedMesh>(null);
+  const pedestalMeshRef = useRef<InstancedMesh>(null);
+  const haloRedMeshRef = useRef<InstancedMesh>(null);
+  const haloGodMeshRef = useRef<InstancedMesh>(null);
+  const unitBaseAssets = useMemo(
+    () => {
+      const haloRing = new TorusGeometry(0.62, 0.024, 8, 32).toNonIndexed();
+      const haloGodParts: BufferGeometry[] = [haloRing.clone()];
+      const haloOuter = new TorusGeometry(0.78, 0.016, 6, 36).toNonIndexed();
+      haloGodParts.push(haloOuter);
+      const haloGem = new OctahedronGeometry(0.065, 0).toNonIndexed();
+      for (let i = 0; i < 6; i += 1) {
+        const ang = (i / 6) * Math.PI * 2;
+        const gemClone = haloGem.clone();
+        gemClone.translate(Math.cos(ang) * 0.78, Math.sin(ang) * 0.78, 0);
+        haloGodParts.push(gemClone);
+      }
+      haloGem.dispose();
+      const haloGodGeometry = mergeGeometries(haloGodParts, false) ?? haloGodParts[0]!;
+      for (const part of haloGodParts) {
+        if (part !== haloGodGeometry) part.dispose();
+      }
+      // 底座：发光色随品阶变化（旧版每单位独立材质），这里保持同一份材质，
+      // 把「品阶环色 × 原自发光强度」写入实例色，片元阶段乘到自发光项上。
+      const pedestalMaterial = new MeshStandardMaterial({
+        color: '#18243b',
+        roughness: 0.35,
+        metalness: 0.75,
+        emissive: '#ffffff',
+        emissiveIntensity: BATTLE_PEDESTAL_EMISSIVE_BASE,
+      });
+      pedestalMaterial.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          '#include <color_fragment>\n#ifdef USE_INSTANCING_COLOR\n\ttotalEmissiveRadiance *= vColor;\n#endif',
+        );
+      };
+      pedestalMaterial.customProgramCacheKey = () => 'battle-pedestal-instanced-emissive';
+      return {
+        shadowGeometry: new RingGeometry(0.01, 0.68, 20),
+        pedestalGeometry: new CylinderGeometry(0.52, 0.6, 0.1, 8),
+        haloRedGeometry: haloRing,
+        haloGodGeometry,
+        shadowMaterial: new MeshBasicMaterial({
+          color: '#030712',
+          transparent: true,
+          opacity: 0.56,
+          depthWrite: false,
+          side: DoubleSide,
+          forceSinglePass: true,
+        }),
+        pedestalMaterial,
+        haloMaterial: new MeshBasicMaterial({
+          color: '#ffffff',
+          transparent: true,
+          opacity: BATTLE_HALO_OPACITY,
+          blending: AdditiveBlending,
+          depthWrite: false,
+          side: DoubleSide,
+          toneMapped: false,
+          forceSinglePass: true,
+        }),
+      };
+    },
+    [],
+  );
+  const unitBaseAliveRef = useRef(false);
+  useEffect(() => {
+    unitBaseAliveRef.current = true;
+    return () => {
+      unitBaseAliveRef.current = false;
+      window.setTimeout(() => {
+        if (unitBaseAliveRef.current) return;
+        unitBaseAssets.shadowGeometry.dispose();
+        unitBaseAssets.pedestalGeometry.dispose();
+        unitBaseAssets.haloRedGeometry.dispose();
+        unitBaseAssets.haloGodGeometry.dispose();
+        unitBaseAssets.shadowMaterial.dispose();
+        unitBaseAssets.pedestalMaterial.dispose();
+        unitBaseAssets.haloMaterial.dispose();
+      }, 0);
+    };
+  }, [unitBaseAssets]);
+
   // 离开战斗场景后释放共享 GLB 场景；延迟一拍以兼容 React StrictMode 的假卸载。
   const glbCacheAliveRef = useRef(false);
   useEffect(() => {
@@ -681,6 +777,40 @@ export function BattleStage({
       .filter((u): u is NonNullable<typeof u> => u !== undefined);
   }, [report.finalUnits, snapshot.unitsById]);
 
+  // 背光神环实例槽位：GOD（环+外环+六芒星）/ RED（单环）各占一个桶，同桶共用 1 次绘制。
+  const haloSlots = useMemo(() => {
+    const slots = new Map<string, { bucket: 'RED' | 'GOD'; slot: number }>();
+    let redCount = 0;
+    let godCount = 0;
+    for (const unit of orderedUnits) {
+      const templateId = templateByUnitId[unit.id] || 'hero_main';
+      const quality = getHero3DBlueprint(templateId).quality;
+      if (quality === 'GOD') slots.set(unit.id, { bucket: 'GOD', slot: godCount++ });
+      else if (quality === 'RED') slots.set(unit.id, { bucket: 'RED', slot: redCount++ });
+    }
+    return { slots, redCount, godCount };
+  }, [orderedUnits, templateByUnitId]);
+
+  // 神环颜色只取角色 3D 蓝图光色，入场时写入一次实例色；矩阵由各 BattleUnitNode 逐帧写入。
+  useLayoutEffect(() => {
+    const redMesh = haloRedMeshRef.current;
+    const godMesh = haloGodMeshRef.current;
+    if (redMesh) redMesh.count = haloSlots.redCount;
+    if (godMesh) godMesh.count = haloSlots.godCount;
+    const color = new Color();
+    for (const unit of orderedUnits) {
+      const info = haloSlots.slots.get(unit.id);
+      if (!info) continue;
+      const mesh = info.bucket === 'GOD' ? godMesh : redMesh;
+      if (!mesh) continue;
+      const templateId = templateByUnitId[unit.id] || 'hero_main';
+      color.set(getHero3DBlueprint(templateId).palette.glow);
+      mesh.setColorAt(info.slot, color);
+    }
+    if (redMesh?.instanceColor) redMesh.instanceColor.needsUpdate = true;
+    if (godMesh?.instanceColor) godMesh.instanceColor.needsUpdate = true;
+  }, [orderedUnits, haloSlots, templateByUnitId]);
+
   // 本场参战灵兽（按权威战报 spiritActions 去重，每侧一只，用于 3D 舞台挂点渲染）。
   const battleSpirits = useMemo(() => {
     const bySide = new Map<'PLAYER' | 'ENEMY', { side: 'PLAYER' | 'ENEMY'; beastId: number; beastName: string }>();
@@ -765,6 +895,36 @@ export function BattleStage({
         />
 
         <instancedMesh
+          ref={shadowMeshRef}
+          args={[unitBaseAssets.shadowGeometry, unitBaseAssets.shadowMaterial, Math.max(1, orderedUnits.length)]}
+          frustumCulled={false}
+          dispose={null}
+        />
+
+        <instancedMesh
+          ref={pedestalMeshRef}
+          args={[unitBaseAssets.pedestalGeometry, unitBaseAssets.pedestalMaterial, Math.max(1, orderedUnits.length)]}
+          frustumCulled={false}
+          dispose={null}
+        />
+
+        <instancedMesh
+          ref={haloRedMeshRef}
+          args={[unitBaseAssets.haloRedGeometry, unitBaseAssets.haloMaterial, Math.max(1, haloSlots.redCount)]}
+          frustumCulled={false}
+          renderOrder={3}
+          dispose={null}
+        />
+
+        <instancedMesh
+          ref={haloGodMeshRef}
+          args={[unitBaseAssets.haloGodGeometry, unitBaseAssets.haloMaterial, Math.max(1, haloSlots.godCount)]}
+          frustumCulled={false}
+          renderOrder={3}
+          dispose={null}
+        />
+
+        <instancedMesh
           ref={auraMeshRef}
           args={[sharedGeometries.unitPedestalRing, auraMaterial, Math.max(1, orderedUnits.length)]}
           frustumCulled={false}
@@ -777,6 +937,7 @@ export function BattleStage({
             const templateId = templateByUnitId[unit.id] || 'hero_main';
             const isActing = playbackInfo.action?.actorId === unit.id;
             const isTargeted = targetedIdSet.has(unit.id);
+            const haloInfo = haloSlots.slots.get(unit.id);
             return (
               <BattleUnitNode
                 key={`${reportGeneration}:${unit.id}`}
@@ -788,6 +949,12 @@ export function BattleStage({
                 isActing={isActing}
                 isTargeted={isTargeted}
                 auraMeshRef={auraMeshRef}
+                shadowMeshRef={shadowMeshRef}
+                pedestalMeshRef={pedestalMeshRef}
+                haloMeshRef={
+                  haloInfo ? (haloInfo.bucket === 'GOD' ? haloGodMeshRef : haloRedMeshRef) : null
+                }
+                haloSlot={haloInfo ? haloInfo.slot : -1}
                 unitIndex={unitIndex}
               />
             );

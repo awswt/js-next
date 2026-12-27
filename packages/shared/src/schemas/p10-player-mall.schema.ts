@@ -27,6 +27,15 @@ export const MALL_CURRENCY_TYPES = ['gold', 'copper', 'spirit', 'friendship'] as
 export const MallCurrencyTypeSchema = z.enum(MALL_CURRENCY_TYPES);
 export type MallCurrencyType = z.infer<typeof MallCurrencyTypeSchema>;
 
+/**
+ * 礼包定价币种：游戏内货币 + 人民币直购（rmb）。
+ * rmb 礼包 price 单位为「分」，只能走支付订单（POST /payments/orders, productKind='mall_good'）下单与履约，
+ * 不允许通过 POST /mall/buy 直接购买。
+ */
+export const MALL_GOOD_PRICE_CURRENCIES = [...MALL_CURRENCY_TYPES, 'rmb'] as const;
+export const MallGoodPriceCurrencySchema = z.enum(MALL_GOOD_PRICE_CURRENCIES);
+export type MallGoodPriceCurrency = z.infer<typeof MallGoodPriceCurrencySchema>;
+
 export const MALL_LIMIT_CYCLES = ['daily', 'weekly', 'lifetime', 'none'] as const;
 export const MallLimitCycleSchema = z.enum(MALL_LIMIT_CYCLES);
 export type MallLimitCycle = z.infer<typeof MallLimitCycleSchema>;
@@ -49,7 +58,7 @@ export const MallGoodConfigSchema = z
     name: z.string().trim().min(1).max(40),
     description: z.string().trim().max(160).default(''),
     category: MallGoodsCategorySchema,
-    priceCurrency: MallCurrencyTypeSchema,
+    priceCurrency: MallGoodPriceCurrencySchema,
     price: PosInt.max(10_000_000),
     originalPrice: PosInt.max(10_000_000).optional(),
     rewards: z.array(RewardSchema).min(1).max(12),
@@ -253,7 +262,7 @@ export const MallBuyResponseSchema = z.object({
   requestId: z.string(),
   goodId: z.string(),
   quantity: PosInt,
-  priceCurrency: MallCurrencyTypeSchema,
+  priceCurrency: MallGoodPriceCurrencySchema,
   totalCost: NonNegInt,
   rewards: z.array(RewardSchema),
   wallet: z.object({

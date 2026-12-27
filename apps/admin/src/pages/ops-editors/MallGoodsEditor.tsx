@@ -4,10 +4,10 @@ import type { MallGoodsConfigList } from '@js/shared';
 import { datetimeLocalToTs, tsToDatetimeLocal } from '../../lib/format';
 import {
   MALL_CATEGORY_LABELS,
-  MALL_CURRENCY_LABELS,
+  MALL_GOOD_PRICE_CURRENCY_LABELS,
   MALL_LIMIT_LABELS,
   type AdminItemCatalogEntry,
-  type MallCurrencyType,
+  type MallGoodPriceCurrency,
   type MallGoodsCategory,
   type MallLimitCycle,
 } from '../../lib/types';
@@ -124,7 +124,7 @@ export function MallGoodsEditor({
                 {good.name || '未命名礼包'}
               </span>
               <span className="font-mono text-[12px] text-[var(--color-fg-subtle)]">
-                #{idx + 1} · {good.id} · {good.price} {MALL_CURRENCY_LABELS[good.priceCurrency]}
+                #{idx + 1} · {good.id} · {good.price} {MALL_GOOD_PRICE_CURRENCY_LABELS[good.priceCurrency]}
               </span>
             </button>
             <div className="flex items-center gap-3">
@@ -198,23 +198,25 @@ export function MallGoodsEditor({
             </label>
 
             <label className="space-y-1">
-              <span className="text-[12px] text-[var(--color-fg-muted)]">货币类型</span>
+              <span className="text-[12px] text-[var(--color-fg-muted)]">售价货币</span>
               <select
                 className="admin-input w-full"
                 value={good.priceCurrency}
                 onChange={(e) =>
-                  updateGood(idx, { priceCurrency: e.target.value as MallCurrencyType })
+                  updateGood(idx, { priceCurrency: e.target.value as MallGoodPriceCurrency })
                 }
               >
-                {(Object.keys(MALL_CURRENCY_LABELS) as MallCurrencyType[]).map((c) => (
+                {(Object.keys(MALL_GOOD_PRICE_CURRENCY_LABELS) as MallGoodPriceCurrency[]).map((c) => (
                   <option key={c} value={c}>
-                    {MALL_CURRENCY_LABELS[c]}
+                    {MALL_GOOD_PRICE_CURRENCY_LABELS[c]}
                   </option>
                 ))}
               </select>
             </label>
             <label className="space-y-1">
-              <span className="text-[12px] text-[var(--color-fg-muted)]">售价</span>
+              <span className="text-[12px] text-[var(--color-fg-muted)]">
+                售价{good.priceCurrency === 'rmb' ? '（单位：分，600 = ¥6.00）' : ''}
+              </span>
               <input
                 type="number"
                 min={1}

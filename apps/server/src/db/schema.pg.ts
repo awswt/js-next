@@ -534,6 +534,8 @@ export const playerMainHeroCurrencies = pgTable('player_main_hero_currencies', {
     .references(() => players.id, { onDelete: 'cascade' }),
   practice: int64('practice').notNull().default(200),
   divineSoul: int64('divine_soul').notNull().default(50),
+  /** Wave R5：已点亮的最高星灵节点 id（0 未点亮；节点 id = 原版 star_techs 行 id 70/84/98…）。 */
+  starTechLevel: int64('star_tech_level').notNull().default(0),
   updatedAt: int64('updated_at').notNull(),
 });
 

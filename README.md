@@ -11,6 +11,14 @@
 
 ---
 
+## 当前版本
+
+- **`v1.0.0-ts`（2026-12-28）**：阶段 1–5（Wave R1–R5）全部合入 `main`。覆盖发奖与存档安全、4×4 战斗底座与灵兽回放、双轨清理与战力统一、主城/军团/社交与玩家商城、RMB 直购礼包配置框架（`PAYMENT_CHANNELS_ENABLED` 默认关闭、fail-closed）、主角星灵科技修为扣费与 `army_stars` 760 行完整天赋表、主城/战场 DrawCall 治理（主城 78/79/80、战场 64/77/80）以及 Chrome 110 WebView CSS 门禁。
+- **Release APK**（`app-release.apk`，本地签名构建，签名密钥不入库）：495,651,174 字节，SHA-256 `e7f1c5fc99bd7ed508b3f0e7606cdb29b714d9565dd702ef1162f40e75f8232e`，已在 MuMu 12（Android WebView 110.0.5481.154.1）完成登录 → 主城 → 征战 → 剧情 → 3D 战斗 → 结算 → 再战全链路验收。
+- **发布说明与遗留项**：[`FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`](./docs/FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md) · [`HANDOFF-20261227-WAVE-R5-RMB-MALL.md`](./docs/memory/handoffs/HANDOFF-20261227-WAVE-R5-RMB-MALL.md)（武将同名去重、地宫/洞天协议深度、07–12 养成长尾等留待 v1.1 M0-B 批次）。
+
+---
+
 ## 核心特性
 
 - **清透二次元东方幻想视听**：昼景悬空仙宫主城（动态云海、体积光柱、三渲二 NPR 着色）、全屏无裁切角色展示舞台（395 名武将三阶立绘切换与鉴赏灯箱）与全量 395 位 15 骨 3D 骨骼武将模型。

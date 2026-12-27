@@ -42,6 +42,7 @@ export const P97_PAYMENT_PRODUCT_KINDS = [
   'groupon',
   'recharge_activity',
   'christmas_recharge',
+  'mall_good',
 ] as const;
 
 export const EventKeySchema = z
@@ -163,6 +164,7 @@ export const PaymentFulfillCallbackResponseSchema = z
       .object({
         fundActivated: z.boolean().optional(),
         giftBagClaimed: z.boolean().optional(),
+        mallGoodPurchased: z.boolean().optional(),
         goldCredited: z.number().int().nonnegative().optional(),
         vipGrowthCredited: z.number().int().nonnegative().optional(),
       })

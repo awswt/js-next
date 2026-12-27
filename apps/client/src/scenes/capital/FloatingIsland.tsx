@@ -751,7 +751,7 @@ export function FloatingIsland() {
       <mesh name="island-gold-ring" geometry={goldRingGeo} material={goldMat} dispose={null} />
 
       {/* 殿前蜿蜒入云的汉白玉长阶与白玉雕栏 */}
-      <mesh name="grand-jade-stairs" geometry={stairsGeo} material={jadeStoneMat} castShadow receiveShadow dispose={null} />
+      <mesh name="grand-jade-stairs" geometry={stairsGeo} material={jadeStoneMat} receiveShadow dispose={null} />
 
       {/* 中央汉白玉玉坪广场 */}
       <mesh
@@ -774,7 +774,6 @@ export function FloatingIsland() {
         ref={rocksRef}
         name="floating-rocks"
         args={[rocksGeo, rocksMat, ROCK_COUNT]}
-        castShadow
         receiveShadow
         frustumCulled={false}
         dispose={null}
@@ -788,7 +787,6 @@ export function FloatingIsland() {
         ref={postRef}
         name="lantern-posts"
         args={[lanternPostGeo, postMat, allLampCoords.length]}
-        castShadow
         dispose={null}
       />
       <instancedMesh
@@ -948,7 +946,6 @@ function FairylandGardenLayer() {
           ref={plumRef}
           name="plum-blossoms"
           args={[gardenGeos.plum, pbrMaterial, PLUM_PLACEMENTS.length]}
-          castShadow
           receiveShadow
           frustumCulled={false}
           dispose={null}
@@ -959,7 +956,6 @@ function FairylandGardenLayer() {
           ref={bambooRef}
           name="bamboo-clumps"
           args={[gardenGeos.bamboo, pbrMaterial, BAMBOO_PLACEMENTS.length]}
-          castShadow
           receiveShadow
           frustumCulled={false}
           dispose={null}
@@ -970,7 +966,6 @@ function FairylandGardenLayer() {
           name="fairyland-landmarks"
           geometry={gardenGeos.landmarks}
           material={pbrMaterial}
-          castShadow
           receiveShadow
           dispose={null}
         />

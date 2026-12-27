@@ -1,22 +1,28 @@
 /**
- * Phase 9 WP7 (P1-b): 主角四形态独立天赋升星服务。
+ * Wave R5 主角四形态星阶天赋服务（原版 army_stars 760 行）。
  *
- * - 四形态（1001/1002/1003/1004）各自独立 190 星（19 阶 × 10 星），互不覆盖；
- * - 服务端权威持久化修为（practice）与神魂（divine_soul），事务内原子校验形态拥有权、余额并扣费升星；
- * - 汇总属性加成通过 loadMainHeroTalentBonuses 注入主角战斗与战力结算。
+ * - 四形态（1001/1002/1003/1004）各自独立 190 星，逐星消耗原表行 practice + divine_soul，
+ *   带 reqlevel 的行还要求主公等级达标（原版 GeniusUI 红点 / 升星门槛）；
+ * - 服务端权威持久化修为 / 神魂 / 星灵节点，事务内原子校验形态拥有权、等级与余额并扣费升星；
+ * - 汇总属性加成通过 loadMainHeroTalentBonuses 注入主角战斗与战力结算：
+ *   当前形态自身星阶 + 四形态 isall 星阶 + 星灵科技平战属性（原版 apply_army_star / apply_star_tech 口径）。
  */
 import {
-  INITIAL_MAIN_HERO_DIVINE_SOUL,
+  DEFAULT_MAIN_HERO_FORM_ID,
   INITIAL_MAIN_HERO_PRACTICE,
+  MAIN_HERO_FORM_BY_ID,
   MAIN_HERO_TALENT_CONFIGS,
   MAIN_HERO_TALENT_MAX_STARS,
-  MAIN_HERO_FORM_BY_ID,
-  calcMainHeroFormUnlockProgress,
+  addMainHeroTalentBonuses,
+  buildMainHeroStarTechSummary,
   calcMainHeroFormTalentBonus,
-  calcMainHeroTalentUpgradeCost,
-  calcTotalMainHeroTalentBonuses,
+  calcMainHeroFormUnlockProgress,
+  calcMainHeroTalentActiveBonus,
+  clampMainHeroTalentStars,
+  getMainHeroTalentNextStep,
   isMainHeroTalentFormId,
   splitMainHeroTalentTierAndStar,
+  type MainHeroProgressionConfig,
   type MainHeroTalentBonus,
   type MainHeroTalentFormPage,
   type MainHeroTalentUpgradeResponse,
@@ -27,64 +33,63 @@ import { createRepositories, type Repositories } from '../db/repositories.js';
 import { appError } from '../lib/errors.js';
 import { syncMainHeroProgression } from './main-hero.js';
 import {
+  ensureMainHeroCurrencies,
   loadMainHeroProgressionConfig,
-  resolveMainHeroStarTechPractice,
   starTechFlatBonus,
   type MainHeroUnlockProgressMap,
 } from './main-hero-star-progression.js';
-import { buildMainHeroStarTechSummary } from '@js/shared';
+
+function collectStarsByFormId(
+  rows: ReadonlyArray<{ formId: string; stars: number }>,
+): Record<string, number> {
+  const starsByFormId: Record<string, number> = {};
+  for (const row of rows) {
+    starsByFormId[row.formId] = row.stars;
+  }
+  return starsByFormId;
+}
 
 export async function loadMainHeroTalentBonuses(
   repos: Repositories,
   playerId: string,
 ): Promise<MainHeroTalentBonus> {
-  const [rows, config, currencies] = await Promise.all([
+  const [rows, config, currencies, player] = await Promise.all([
     repos.mainHero.listTalents(playerId),
     loadMainHeroProgressionConfig(),
     repos.mainHero.getCurrencies(playerId),
+    repos.players.findById(playerId),
   ]);
-  const starTechPractice = resolveMainHeroStarTechPractice(
-    currencies?.practice ?? INITIAL_MAIN_HERO_PRACTICE,
-    rows,
+  const starsByFormId = collectStarsByFormId(rows);
+  const armyStarBonus = calcMainHeroTalentActiveBonus(
+    config.armyStars,
+    config.armyStarStarts,
+    player?.mainHeroFormId || DEFAULT_MAIN_HERO_FORM_ID,
+    starsByFormId,
   );
-  const starTech = buildMainHeroStarTechSummary(config, starTechPractice);
-  const flat = starTechFlatBonus(starTech);
-  if (rows.length === 0) {
-    return { hpPct: 0, atkPct: 0, defPct: 0, spdFlat: 0, critRateBonus: 0, ...flat };
-  }
-  const starsByFormId: Record<string, number> = {};
-  for (const row of rows) {
-    starsByFormId[row.formId] = row.stars;
-  }
-  return { ...calcTotalMainHeroTalentBonuses(starsByFormId), ...flat };
-}
-
-async function ensureCurrencies(
-  repos: Repositories,
-  playerId: string,
-  now: number,
-): Promise<{ practice: number; divineSoul: number }> {
-  const existing = await repos.mainHero.getCurrencies(playerId);
-  if (existing) {
-    return { practice: existing.practice, divineSoul: existing.divineSoul };
-  }
-  const created = await repos.mainHero.upsertCurrencies(
-    playerId,
-    INITIAL_MAIN_HERO_PRACTICE,
-    INITIAL_MAIN_HERO_DIVINE_SOUL,
-    now,
-  );
-  return { practice: created.practice, divineSoul: created.divineSoul };
+  const starTech = buildMainHeroStarTechSummary(config, {
+    level: currencies?.starTechLevel ?? 0,
+    practice: currencies?.practice ?? INITIAL_MAIN_HERO_PRACTICE,
+  });
+  return addMainHeroTalentBonuses(armyStarBonus, starTechFlatBonus(starTech));
 }
 
 function buildTalentPages(
+  config: MainHeroProgressionConfig,
   ownedFormIds: ReadonlySet<string>,
   starsByFormId: Readonly<Record<string, number>>,
+  currentFormId: string,
   progressMap?: MainHeroUnlockProgressMap,
 ): { pages: MainHeroTalentFormPage[]; totalBonuses: MainHeroTalentBonus } {
   const pages: MainHeroTalentFormPage[] = MAIN_HERO_TALENT_CONFIGS.map((cfg) => {
-    const stars = Math.max(0, Math.min(MAIN_HERO_TALENT_MAX_STARS, starsByFormId[cfg.formId] ?? 0));
+    const stars = clampMainHeroTalentStars(starsByFormId[cfg.formId] ?? 0);
     const { tier, starInTier } = splitMainHeroTalentTierAndStar(stars);
+    const nextStep = getMainHeroTalentNextStep(
+      config.armyStars,
+      config.armyStarStarts,
+      cfg.formId,
+      stars,
+    );
+    const progress = progressMap?.get(cfg.formId);
     return {
       formId: cfg.formId,
       name: cfg.name,
@@ -94,22 +99,55 @@ function buildTalentPages(
       maxStars: MAIN_HERO_TALENT_MAX_STARS,
       tier,
       starInTier,
-      nextCost: calcMainHeroTalentUpgradeCost(stars),
-      bonuses: calcMainHeroFormTalentBonus(cfg.formId, stars),
-      ...(progressMap?.get(cfg.formId)
+      nextCost: nextStep ? { practice: nextStep.practice, divineSoul: nextStep.divineSoul } : null,
+      bonuses: calcMainHeroFormTalentBonus(
+        config.armyStars,
+        config.armyStarStarts,
+        cfg.formId,
+        stars,
+      ),
+      ...(progress
         ? {
-            unlockProgress: progressMap.get(cfg.formId)!.progress,
-            previewUnlocked: progressMap.get(cfg.formId)!.previewUnlocked,
-            requiredLevel: progressMap.get(cfg.formId)!.requiredLevel,
-            requiredPractice: progressMap.get(cfg.formId)!.requiredPractice,
+            unlockProgress: progress.progress,
+            previewUnlocked: progress.previewUnlocked,
+            requiredLevel: progress.requiredLevel,
+            requiredPractice: progress.requiredPractice,
           }
         : {}),
     };
   });
   return {
     pages,
-    totalBonuses: calcTotalMainHeroTalentBonuses(starsByFormId),
+    totalBonuses: calcMainHeroTalentActiveBonus(
+      config.armyStars,
+      config.armyStarStarts,
+      currentFormId,
+      starsByFormId,
+    ),
   };
+}
+
+function buildProgressMap(
+  config: MainHeroProgressionConfig,
+  ownedFormIds: ReadonlySet<string>,
+  starTechLevel: number,
+): MainHeroUnlockProgressMap {
+  const progressMap: MainHeroUnlockProgressMap = new Map();
+  for (const cfg of MAIN_HERO_TALENT_CONFIGS) {
+    const def = MAIN_HERO_FORM_BY_ID.get(cfg.formId);
+    if (!def) continue;
+    progressMap.set(
+      cfg.formId,
+      calcMainHeroFormUnlockProgress(
+        cfg.formId,
+        def.unlock,
+        starTechLevel,
+        ownedFormIds.has(cfg.formId),
+        config.talentPagePreviewThreshold,
+      ),
+    );
+  }
+  return progressMap;
 }
 
 export async function getMainHeroTalentsState(
@@ -123,35 +161,26 @@ export async function getMainHeroTalentsState(
     // 行级锁串行化同一玩家的货币初始化与升星扣费事务，防止 PG 并发撞主键或双扣/丢星
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
-    const { ownedFormIds, practice: syncPractice } = await syncMainHeroProgression(repos, playerId, now, { tablesDir });
-    const [currencies, talentRows] = await Promise.all([
-      ensureCurrencies(repos, playerId, now),
+    const { ownedFormIds } = await syncMainHeroProgression(repos, playerId, now, { tablesDir });
+    const [currencies, talentRows, config] = await Promise.all([
+      ensureMainHeroCurrencies(repos, playerId, now),
       repos.mainHero.listTalents(playerId),
+      loadMainHeroProgressionConfig(tablesDir),
     ]);
-    const starsByFormId: Record<string, number> = {};
-    for (const row of talentRows) {
-      starsByFormId[row.formId] = row.stars;
-    }
-    const config = await loadMainHeroProgressionConfig(tablesDir);
-    const starTechPractice = syncPractice;
-    const progressMap: MainHeroUnlockProgressMap = new Map();
-    for (const cfg of MAIN_HERO_TALENT_CONFIGS) {
-      const def = MAIN_HERO_FORM_BY_ID.get(cfg.formId);
-      if (!def) continue;
-      progressMap.set(
-        cfg.formId,
-        calcMainHeroFormUnlockProgress(
-          cfg.formId,
-          def.unlock,
-          player.level,
-          starTechPractice,
-          ownedFormIds.has(cfg.formId),
-          config.talentPagePreviewThreshold,
-        ),
-      );
-    }
-    const { pages, totalBonuses } = buildTalentPages(ownedFormIds, starsByFormId, progressMap);
-    return { currencies, pages, totalBonuses };
+    const starsByFormId = collectStarsByFormId(talentRows);
+    const progressMap = buildProgressMap(config, ownedFormIds, currencies.starTechLevel);
+    const { pages, totalBonuses } = buildTalentPages(
+      config,
+      ownedFormIds,
+      starsByFormId,
+      player.mainHeroFormId || DEFAULT_MAIN_HERO_FORM_ID,
+      progressMap,
+    );
+    return {
+      currencies: { practice: currencies.practice, divineSoul: currencies.divineSoul },
+      pages,
+      totalBonuses,
+    };
   });
 }
 
@@ -174,19 +203,29 @@ export async function upgradeMainHeroTalent(
     if (!ownedFormIds.has(formId)) {
       throw appError('PREREQUISITE_NOT_MET', '尚未解锁该英雄形态，无法进行天赋升星');
     }
-    const [currencies, talentRows] = await Promise.all([
-      ensureCurrencies(repos, playerId, now),
+    const [currencies, talentRows, config] = await Promise.all([
+      ensureMainHeroCurrencies(repos, playerId, now),
       repos.mainHero.listTalents(playerId),
+      loadMainHeroProgressionConfig(tablesDir),
     ]);
-    const starsByFormId: Record<string, number> = {};
-    for (const row of talentRows) {
-      starsByFormId[row.formId] = row.stars;
-    }
+    const starsByFormId = collectStarsByFormId(talentRows);
     const currentStars = starsByFormId[formId] ?? 0;
-    const cost = calcMainHeroTalentUpgradeCost(currentStars);
-    if (!cost) {
+    const step = getMainHeroTalentNextStep(
+      config.armyStars,
+      config.armyStarStarts,
+      formId,
+      currentStars,
+    );
+    if (!step) {
       throw appError('CONFLICT', '该形态天赋已达满星（190/190）');
     }
+    if (step.reqLevel !== null && player.level < step.reqLevel) {
+      throw appError(
+        'PREREQUISITE_NOT_MET',
+        `主公等级不足：需要 Lv.${step.reqLevel}，当前 Lv.${player.level}，无法继续星阶突破`,
+      );
+    }
+    const cost = { practice: step.practice, divineSoul: step.divineSoul };
     if (currencies.practice < cost.practice) {
       throw appError(
         'INSUFFICIENT_RESOURCES',
@@ -210,26 +249,15 @@ export async function upgradeMainHeroTalent(
     ]);
 
     starsByFormId[formId] = nextStars;
-    const config = await loadMainHeroProgressionConfig(tablesDir);
-    const updatedTalentRows = Object.values(starsByFormId).map((stars) => ({ stars }));
-    const starTechPractice = resolveMainHeroStarTechPractice(nextPractice, updatedTalentRows);
-    const progressMap: MainHeroUnlockProgressMap = new Map();
-    for (const cfg of MAIN_HERO_TALENT_CONFIGS) {
-      const def = MAIN_HERO_FORM_BY_ID.get(cfg.formId);
-      if (!def) continue;
-      progressMap.set(
-        cfg.formId,
-        calcMainHeroFormUnlockProgress(
-          cfg.formId,
-          def.unlock,
-          player.level,
-          starTechPractice,
-          ownedFormIds.has(cfg.formId),
-          config.talentPagePreviewThreshold,
-        ),
-      );
-    }
-    const { pages, totalBonuses } = buildTalentPages(ownedFormIds, starsByFormId, progressMap);
+    const currentFormId = player.mainHeroFormId || DEFAULT_MAIN_HERO_FORM_ID;
+    const progressMap = buildProgressMap(config, ownedFormIds, currencies.starTechLevel);
+    const { pages, totalBonuses } = buildTalentPages(
+      config,
+      ownedFormIds,
+      starsByFormId,
+      currentFormId,
+      progressMap,
+    );
     const page = pages.find((p) => p.formId === formId)!;
     const { tier, starInTier } = splitMainHeroTalentTierAndStar(nextStars);
 

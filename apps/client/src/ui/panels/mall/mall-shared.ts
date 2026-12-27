@@ -1,4 +1,4 @@
-import type { MallCurrencyType, Reward } from '@js/shared';
+import type { MallGoodPriceCurrency, Reward } from '@js/shared';
 import { formatNumber } from '../../../lib/format';
 
 export const MALL_SURFACE =
@@ -13,12 +13,19 @@ export const MALL_PRIMARY_BTN =
 export const MALL_GHOST_BTN =
   'inline-flex min-h-[36px] items-center justify-center gap-1 rounded-md border border-[rgba(236,217,173,0.3)] bg-[rgba(14,22,38,0.72)] px-3 text-[12px] font-semibold text-[#f3edde] transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45';
 
-export const CURRENCY_LABEL: Record<MallCurrencyType, string> = {
+export const CURRENCY_LABEL: Record<MallGoodPriceCurrency, string> = {
   gold: '金币',
   copper: '铜钱',
   spirit: '灵气',
   friendship: '友情点',
+  rmb: '人民币',
 };
+
+/** 礼包定价文案：人民币直购价以「分」入库，展示统一为 ¥x.xx。 */
+export function formatMallPrice(currency: MallGoodPriceCurrency, price: number): string {
+  if (currency === 'rmb') return `¥${(price / 100).toFixed(2)}`;
+  return `${formatNumber(price)} ${CURRENCY_LABEL[currency]}`;
+}
 
 const REWARD_LABEL: Record<string, string> = {
   COPPER: '铜钱',
