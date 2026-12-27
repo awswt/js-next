@@ -1,0 +1,4654 @@
+{
+  "schemaVersion": 1,
+  "lang": "zh-CN",
+  "generatedFrom": {
+    "heroes": "data/tables/seed/heroes.json",
+    "totalHeroesInTable": 448,
+    "selectedQualities": [
+      "RED",
+      "GOD"
+    ],
+    "note": "78 将 = RED 5 + GOD 73（含主角 hero_main）；每将 4 个动作各 1 条 cue。"
+  },
+  "cueNaming": {
+    "cueId": "<heroId>.<actionKey>.<seq>，例如 hero_caocao.normal_attack.1",
+    "assetPath": "audio/voice_v2/heroes/<heroId>_<actionKey>_<seq>.mp3（相对 apps/client/public/assets/）",
+    "actionKeys": {
+      "NORMAL_ATTACK": "normal_attack",
+      "ULTIMATE_SKILL": "ultimate_skill",
+      "STUN_SKIP": "stun_skip",
+      "DEFEATED_BY_DOT": "defeated_by_dot"
+    }
+  },
+  "stats": {
+    "heroes": 78,
+    "cues": 312,
+    "byQuality": {
+      "RED": 5,
+      "GOD": 73
+    },
+    "byAction": {
+      "NORMAL_ATTACK": 78,
+      "ULTIMATE_SKILL": 78,
+      "STUN_SKIP": 78,
+      "DEFEATED_BY_DOT": 78
+    },
+    "overrideHeroes": [
+      "hero_caocao",
+      "hero_gen_1220",
+      "hero_gen_2",
+      "hero_gen_212",
+      "hero_gen_247",
+      "hero_gen_37",
+      "hero_gen_60",
+      "hero_lvbu",
+      "hero_main",
+      "hero_zhouyu",
+      "hero_zhugeliang"
+    ]
+  },
+  "voices": [
+    {
+      "heroId": "hero_caocao",
+      "name": "曹操",
+      "title": "乱世奸雄",
+      "quality": "RED",
+      "heroClass": "STRATEGIST",
+      "faction": "WEI",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_caocao.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "宁我负人！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_caocao_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_caocao.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "天下英雄，尽入我彀中！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_caocao_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_caocao.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "这……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_caocao_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_caocao.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "竟死于小人之手……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_caocao_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1220",
+      "name": "斗姆元君",
+      "title": "远程法术将 多人攻击",
+      "quality": "RED",
+      "heroClass": "ARCHER",
+      "faction": "QUN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1220.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看招。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1220_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1220.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "此局，星象已定！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1220_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1220.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "一时失察……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1220_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1220.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "此毒，污我清修……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1220_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_212",
+      "name": "关圣帝君",
+      "title": "近战输出将 直线秒杀",
+      "quality": "RED",
+      "heroClass": "STRATEGIST",
+      "faction": "QUN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_212.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "义之所在！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_212_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_212.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "青龙偃月，斩尽宵小！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_212_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_212.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "刀……提不动了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_212_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_212.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "此毒，阴损……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_212_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_247",
+      "name": "二郎真君",
+      "title": "攻守兼备将 三段强攻",
+      "quality": "RED",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_247.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "接招！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_247_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_247.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "三尖两刃，斩妖除魔！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_247_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_247.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "这……竟困得住我……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_247_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_247.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "不甘……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_247_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_zhouyu",
+      "name": "周瑜",
+      "title": "大都督",
+      "quality": "RED",
+      "heroClass": "STRATEGIST",
+      "faction": "WU",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_zhouyu.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "破！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_zhouyu_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_zhouyu.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "既生瑜，何生亮——且看此计！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_zhouyu_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_zhouyu.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "咳……气血翻涌……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_zhouyu_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_zhouyu.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒火攻心……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_zhouyu_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_115",
+      "name": "刘备",
+      "title": "范围净化将 强力辅助",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHU",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_115.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "得罪了！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_115_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_115.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "诸位，随我！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_115_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_115.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "撑住……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_115_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_115.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒性发作了……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_115_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1204",
+      "name": "灵牙仙",
+      "title": "近战群攻将 群体固伤",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1204.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "去。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1204_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1204.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "天地为局，落子无悔！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1204_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1204.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "失策……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1204_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1204.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒计……算到我头上……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1204_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1205",
+      "name": "虬首仙",
+      "title": "近战物理将 连续攻击",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1205.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看招。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1205_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1205.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "星移斗转，听我号令！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1205_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1205.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "阵脚乱了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1205_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1205.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "这毒，解得晚了一步……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1205_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1208",
+      "name": "琼霄",
+      "title": "近战物理将 V型攻击",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1208.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看招。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1208_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1208.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "星移斗转，听我号令！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1208_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1208.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "阵脚乱了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1208_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1208.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "机关算尽，反受其害……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1208_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1228",
+      "name": "龙王",
+      "title": "辅助群疗将 开盾复活",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHEN",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1228.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "我也能战！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1228_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1228.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "这一手，稳住阵脚！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1228_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1228.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "啊……站不稳了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1228_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1228.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒性发作了……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1228_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1231",
+      "name": "牛魔王",
+      "title": "近战物理将 范围高攻",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1231.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看招。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1231_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1231.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "此局，已定！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1231_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1231.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "被算了一步……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1231_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1231.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "这毒，解得晚了一步……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1231_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1232",
+      "name": "银角大王",
+      "title": "远程法术将 控怒标记",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "SHEN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1232.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看箭！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1232_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1232.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "这一箭，避无可避！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1232_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1232.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "可恶……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1232_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1232.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "不甘心……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1232_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1233",
+      "name": "金角大王",
+      "title": "远程法术将 追标攻击",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "SHEN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1233.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "中！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1233_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1233.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "这一箭，避无可避！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1233_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1233.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "手……抬不起来……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1233_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1233.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "不甘心……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1233_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1234",
+      "name": "巨灵神",
+      "title": "近战群攻将 群体固伤",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1234.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "去。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1234_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1234.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "天地为局，落子无悔！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1234_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1234.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "棋差一着……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1234_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1234.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "机关算尽，反受其害……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1234_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1237",
+      "name": "夏侯惇【异界】",
+      "title": "近战物理将 多人攻击",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "WEI",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1237.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看招。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1237_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1237.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "天地为局，落子无悔！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1237_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1237.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "失策……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1237_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1237.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒计……算到我头上……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1237_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1238",
+      "name": "孙权",
+      "title": "范围鼓舞将 辅助控制",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "WU",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1238.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "得罪了！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1238_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1238.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "同心协力，护我全军！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1238_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1238.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "这……怎么动不了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1238_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1238.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "大家，小心那毒……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1238_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1239",
+      "name": "鬼神吕布",
+      "title": "近战物理将 范围攻击",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHEN",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1239.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看这里！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1239_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1239.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "交给我吧！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1239_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1239.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "撑住……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1239_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1239.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "大家，小心那毒……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1239_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1241",
+      "name": "红孩儿",
+      "title": "近战法术将 范围攻击",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1241.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看招。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1241_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1241.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "此局，已定！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1241_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1241.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "失策……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1241_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1241.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "机关算尽，反受其害……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1241_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1243",
+      "name": "度厄真人",
+      "title": "强力辅助将 防御治疗",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHEN",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1243.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看这里！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1243_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1243.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "交给我吧！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1243_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1243.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "可恶……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1243_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1243.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "没能撑住……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1243_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1244",
+      "name": "普贤真人",
+      "title": "远程法术将 十字攻击",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "SHEN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1244.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "中！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1244_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1244.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "百步穿杨，落！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1244_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1244.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "这……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1244_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1244.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "箭未出，人先倒……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1244_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1245",
+      "name": "嫦娥",
+      "title": "范围鼓舞将 单体复活",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHEN",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1245.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "别小看我！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1245_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1245.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "这一手，稳住阵脚！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1245_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1245.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "可恶……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1245_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1245.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒性发作了……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1245_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1246",
+      "name": "雷震子",
+      "title": "远程法术将 单体连击",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "SHEN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1246.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "别动。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1246_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1246.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "万箭齐发！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1246_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1246.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "手……抬不起来……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1246_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1246.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "不甘心……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1246_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1247",
+      "name": "镇元大仙",
+      "title": "高兵防御将 范围固伤",
+      "quality": "GOD",
+      "heroClass": "GUARDIAN",
+      "faction": "SHEN",
+      "voiceStyleHint": "厚重沉稳、带胸腔共鸣的盾卫声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1247.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "来！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1247_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1247.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "以我之躯，守我全军！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1247_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1247.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "被压制了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1247_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1247.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "守住了阵，没守住自己……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1247_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1248",
+      "name": "大羿",
+      "title": "远程输出将 连续高伤",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "SHEN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1248.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "别动。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1248_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1248.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "箭雨，覆盖！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1248_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1248.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "手……抬不起来……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1248_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1248.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "不甘心……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1248_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1249",
+      "name": "蝎子精",
+      "title": "法术输出将 直线施毒",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1249.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "落。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1249_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1249.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "天地为局，落子无悔！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1249_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1249.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "失策……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1249_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1249.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "天不遂人愿……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1249_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1250",
+      "name": "子龙·凶",
+      "title": "近战攻击将 闪避重击",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1250.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "起风了。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1250_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1250.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "星移斗转，听我号令！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1250_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1250.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "棋差一着……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1250_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1250.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒计……算到我头上……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1250_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1251",
+      "name": "龙吉·凶",
+      "title": "范围治疗将 高血护盾",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHEN",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1251.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "得罪了！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1251_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1251.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "同心协力，护我全军！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1251_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1251.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "啊……站不稳了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1251_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1251.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒性发作了……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1251_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1252",
+      "name": "牛魔王·凶",
+      "title": "近战防御将 吸收伤害",
+      "quality": "GOD",
+      "heroClass": "GUARDIAN",
+      "faction": "SHEN",
+      "voiceStyleHint": "厚重沉稳、带胸腔共鸣的盾卫声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1252.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "来！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1252_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1252.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "盾在，阵在！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1252_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1252.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "这力道……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1252_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1252.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒，穿透了甲……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1252_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1253",
+      "name": "龙王·凶",
+      "title": "法术输出将 横排法攻",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1253.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看招。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1253_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1253.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "天地为局，落子无悔！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1253_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1253.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "被算了一步……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1253_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1253.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "机关算尽，反受其害……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1253_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1254",
+      "name": "黄月英·凶",
+      "title": "范围辅助将 净化鼓舞",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHU",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1254.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "得罪了！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1254_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1254.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "这一手，稳住阵脚！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1254_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1254.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "这……怎么动不了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1254_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1254.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "没能撑住……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1254_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1255",
+      "name": "吕玲绮·凶",
+      "title": "近战物理将 范围攻击",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "SHEN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1255.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "别动。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1255_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1255.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "这一箭，避无可避！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1255_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1255.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "被近了身……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1255_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1255.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "好狠的毒……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1255_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1256",
+      "name": "妖狐·凶",
+      "title": "远程法术将 妖气扩散",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "SHEN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1256.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看箭！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1256_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1256.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "百步穿杨，落！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1256_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1256.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "被近了身……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1256_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1256.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "不甘心……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1256_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1257",
+      "name": "邓婵玉·凶",
+      "title": "远程输出将 多段攻击",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "SHEN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1257.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看箭！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1257_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1257.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "箭雨，覆盖！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1257_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1257.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "手……抬不起来……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1257_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1257.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒……进了血脉……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1257_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1258",
+      "name": "琼霄·凶",
+      "title": "近战物理将 U型攻击",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1258.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "落。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1258_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1258.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "计成，收网！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1258_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1258.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "棋差一着……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1258_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1258.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "机关算尽，反受其害……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1258_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1259",
+      "name": "巨灵神·凶",
+      "title": "近战防御将 自身阻挡",
+      "quality": "GOD",
+      "heroClass": "GUARDIAN",
+      "faction": "SHEN",
+      "voiceStyleHint": "厚重沉稳、带胸腔共鸣的盾卫声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1259.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "不退！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1259_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1259.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "盾在，阵在！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1259_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1259.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "硬骨头……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1259_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1259.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "守住了阵，没守住自己……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1259_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1260",
+      "name": "雷震子·凶",
+      "title": "远程法术将 十字法攻",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "SHEN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1260.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "别动。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1260_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1260.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "这一箭，避无可避！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1260_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1260.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "可恶……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1260_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1260.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "不甘心……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1260_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1261",
+      "name": "孙尚香·凶",
+      "title": "远程输出将 直线固伤",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "WU",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1261.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "别动。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1261_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1261.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "百步穿杨，落！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1261_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1261.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "被近了身……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1261_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1261.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒……进了血脉……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1261_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1262",
+      "name": "李靖",
+      "title": "范围辅助将 净化再动",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHEN",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1262.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "别小看我！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1262_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1262.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "诸位，随我！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1262_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1262.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "这……怎么动不了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1262_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1262.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "大家，小心那毒……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1262_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1263",
+      "name": "辟尘大王",
+      "title": "物理输出将 十字碎甲",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1263.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "落。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1263_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1263.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "天地为局，落子无悔！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1263_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1263.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "被算了一步……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1263_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1263.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "这毒，解得晚了一步……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1263_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1264",
+      "name": "卷帘大将",
+      "title": "范围防御将 十字固伤",
+      "quality": "GOD",
+      "heroClass": "GUARDIAN",
+      "faction": "SHEN",
+      "voiceStyleHint": "厚重沉稳、带胸腔共鸣的盾卫声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1264.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "撞开！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1264_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1264.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "以我之躯，守我全军！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1264_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1264.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "硬骨头……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1264_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1264.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒，穿透了甲……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1264_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1265",
+      "name": "黄风大圣",
+      "title": "法术辅助将 三列法攻",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHEN",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1265.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "我也能战！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1265_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1265.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "交给我吧！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1265_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1265.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "可恶……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1265_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1265.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "没能撑住……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1265_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1266",
+      "name": "齐天大圣",
+      "title": "近战攻击将 纵排攻击",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1266.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "起风了。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1266_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1266.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "计成，收网！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1266_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1266.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "被算了一步……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1266_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1266.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "天不遂人愿……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1266_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1267",
+      "name": "灵宝天尊",
+      "title": "远程法术将 范围攻击",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "SHEN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1267.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "中！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1267_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1267.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "箭雨，覆盖！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1267_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1267.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "可恶……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1267_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1267.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒……进了血脉……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1267_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1268",
+      "name": "玄坛财神",
+      "title": "近战攻击将 范围增益",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1268.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "去。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1268_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1268.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "天地为局，落子无悔！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1268_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1268.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "棋差一着……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1268_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1268.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒计……算到我头上……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1268_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1269",
+      "name": "金蝉子",
+      "title": "范围治疗将 净化回复",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHEN",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1269.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "得罪了！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1269_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1269.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "诸位，随我！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1269_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1269.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "撑住……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1269_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1269.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒性发作了……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1269_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1270",
+      "name": "玉帝",
+      "title": "法术控制将 范围法攻",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1270.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看招。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1270_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1270.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "计成，收网！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1270_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1270.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "失策……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1270_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1270.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "天不遂人愿……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1270_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1271",
+      "name": "元始天尊",
+      "title": "范围防御将 十字控制",
+      "quality": "GOD",
+      "heroClass": "GUARDIAN",
+      "faction": "SHEN",
+      "voiceStyleHint": "厚重沉稳、带胸腔共鸣的盾卫声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1271.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "接下这一击！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1271_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1271.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "盾在，阵在！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1271_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1271.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "被压制了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1271_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1271.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒，穿透了甲……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1271_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1272",
+      "name": "猪刚鬣",
+      "title": "近战物理将 范围攻击",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1272.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "起风了。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1272_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1272.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "天地为局，落子无悔！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1272_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1272.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "被算了一步……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1272_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1272.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "这毒，解得晚了一步……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1272_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1273",
+      "name": "真武大帝",
+      "title": "远程攻击将 物法斩杀",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "SHEN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1273.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "别动。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1273_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1273.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "箭雨，覆盖！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1273_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1273.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "被近了身……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1273_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1273.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "不甘心……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1273_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1274",
+      "name": "帝辛",
+      "title": "辅助控制将 击杀鼓舞",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHEN",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1274.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "得罪了！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1274_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1274.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "同心协力，护我全军！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1274_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1274.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "可恶……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1274_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1274.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "大家，小心那毒……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1274_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1275",
+      "name": "孔雀明王",
+      "title": "远程法术将 持续伤害",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "SHEN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1275.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "中！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1275_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1275.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "箭雨，覆盖！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1275_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1275.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "可恶……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1275_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1275.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒……进了血脉……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1275_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1276",
+      "name": "太乙天尊",
+      "title": "辅助群疗将 复活净化",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHEN",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1276.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "得罪了！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1276_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1276.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "诸位，随我！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1276_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1276.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "啊……站不稳了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1276_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1276.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "大家，小心那毒……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1276_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1277",
+      "name": "六耳猕猴",
+      "title": "变身攻击将 后排攻击",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1277.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "起风了。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1277_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1277.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "此局，已定！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1277_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1277.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "失策……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1277_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1277.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒计……算到我头上……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1277_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1278",
+      "name": "黑风大王",
+      "title": "近战物理将 范围攻击",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1278.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "去。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1278_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1278.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "此局，已定！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1278_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1278.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "失策……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1278_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1278.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "这毒，解得晚了一步……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1278_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1279",
+      "name": "黄眉大王",
+      "title": "法术控制将 范围法攻",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1279.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "落。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1279_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1279.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "天地为局，落子无悔！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1279_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1279.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "棋差一着……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1279_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1279.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "天不遂人愿……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1279_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1280",
+      "name": "蚩尤",
+      "title": "近战物理将 范围攻击",
+      "quality": "GOD",
+      "heroClass": "WARRIOR",
+      "faction": "SHEN",
+      "voiceStyleHint": "低沉有力、短促爆发的猛将声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1280.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看刀！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1280_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1280.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "一击定胜负！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1280_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1280.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "身体，不听使唤……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1280_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1280.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "不甘……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1280_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1281",
+      "name": "炎帝·神农",
+      "title": "辅助群疗将 护盾治疗",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHEN",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1281.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看这里！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1281_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1281.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "交给我吧！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1281_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1281.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "可恶……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1281_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1281.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "没能撑住……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1281_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1282",
+      "name": "烛九阴",
+      "title": "后排辅助将 立刻行动",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHEN",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1282.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "得罪了！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1282_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1282.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "诸位，随我！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1282_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1282.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "撑住……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1282_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1282.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "先走一步……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1282_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1283",
+      "name": "九头鸟",
+      "title": "法术爆发将 3x3压制",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1283.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "去。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1283_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1283.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "此局，已定！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1283_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1283.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "棋差一着……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1283_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1283.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "这毒，解得晚了一步……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1283_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1284",
+      "name": "刑天",
+      "title": "近战防御将 3x3护卫",
+      "quality": "GOD",
+      "heroClass": "GUARDIAN",
+      "faction": "SHEN",
+      "voiceStyleHint": "厚重沉稳、带胸腔共鸣的盾卫声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1284.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "撞开！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1284_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1284.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "以我之躯，守我全军！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1284_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1284.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "被压制了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1284_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1284.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "这毒……阴狠……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1284_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1285",
+      "name": "水神·共工",
+      "title": "法术压制将 蓄洪清算",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1285.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看招。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1285_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1285.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "星移斗转，听我号令！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1285_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1285.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "失策……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1285_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1285.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "这毒，解得晚了一步……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1285_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_1286",
+      "name": "雷祖·闻仲",
+      "title": "法术输出将 多段落雷",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_1286.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "起风了。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1286_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1286.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "星移斗转，听我号令！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1286_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1286.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "棋差一着……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1286_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_1286.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "天不遂人愿……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_1286_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_2",
+      "name": "哪吒",
+      "title": "变身攻击将 涅槃重生",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_2.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "哼，接招！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_2_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_2.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "乾坤圈，去！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_2_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_2.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "可恶！",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_2_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_2.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "小爷……不服……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_2_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_211",
+      "name": "明月仙子",
+      "title": "全体治疗将 十字轰炸",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHEN",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_211.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "得罪了！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_211_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_211.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "这一手，稳住阵脚！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_211_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_211.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "这……怎么动不了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_211_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_211.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒性发作了……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_211_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_234",
+      "name": "赵子龙",
+      "title": "攻守兼备将 多重性能",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_234.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "去。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_234_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_234.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "星移斗转，听我号令！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_234_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_234.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "阵脚乱了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_234_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_234.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "机关算尽，反受其害……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_234_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_238",
+      "name": "战神吕布",
+      "title": "怒气压制将 强力降怒",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_238.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看招。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_238_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_238.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "计成，收网！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_238_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_238.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "被算了一步……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_238_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_238.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒计……算到我头上……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_238_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_239",
+      "name": "迅影吕玲绮",
+      "title": "闪避攻击将 闪避强攻",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "SHEN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_239.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "一箭足矣。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_239_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_239.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "万箭齐发！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_239_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_239.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "被近了身……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_239_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_239.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "毒……进了血脉……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_239_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_271",
+      "name": "龙吉公主",
+      "title": "鼓舞治疗将 前排护盾",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHEN",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_271.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "得罪了！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_271_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_271.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "这一手，稳住阵脚！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_271_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_271.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "可恶……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_271_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_271.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "先走一步……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_271_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_282",
+      "name": "黄月英",
+      "title": "强力治疗将 治疗减伤",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHU",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_282.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "我也能战！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_282_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_282.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "交给我吧！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_282_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_282.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "撑住……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_282_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_282.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "没能撑住……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_282_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_3001",
+      "name": "山精",
+      "title": "物理输出将 封技控制",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_3001.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "起风了。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3001_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_3001.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "星移斗转，听我号令！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3001_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_3001.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "阵脚乱了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3001_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_3001.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "机关算尽，反受其害……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3001_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_3002",
+      "name": "水精",
+      "title": "法术输出将 纵排降怒",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHEN",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_3002.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看招。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3002_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_3002.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "此局，已定！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3002_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_3002.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "阵脚乱了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3002_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_3002.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "天不遂人愿……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3002_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_3003",
+      "name": "孙尚香",
+      "title": "远程输出将 直线物攻",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "WU",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_3003.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "别动。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3003_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_3003.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "箭雨，覆盖！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3003_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_3003.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "手……抬不起来……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3003_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_3003.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "好狠的毒……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3003_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_3004",
+      "name": "妖狐妲己",
+      "title": "远程法术将 单体攻击",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "SHEN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_3004.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "一箭足矣。",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3004_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_3004.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "百步穿杨，落！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3004_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_3004.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "可恶……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3004_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_3004.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "好狠的毒……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_3004_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_37",
+      "name": "邓婵玉",
+      "title": "远程输出将 多段攻击",
+      "quality": "GOD",
+      "heroClass": "ARCHER",
+      "faction": "SHEN",
+      "voiceStyleHint": "利落干脆、偏年轻的弓手声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_37.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "去！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_37_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_37.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "石子无眼，可别怪我！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_37_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_37.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "这……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_37_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_37.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "不甘心……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_37_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_gen_60",
+      "name": "妲己",
+      "title": "全能辅助将 攻守兼备",
+      "quality": "GOD",
+      "heroClass": "SUPPORT",
+      "faction": "SHEN",
+      "voiceStyleHint": "温和清亮、带安抚感的辅助声线",
+      "cues": [
+        {
+          "cueId": "hero_gen_60.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "看招～",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_60_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_60.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "这一局，你输定了～",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_60_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_60.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "动弹不得了……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_60_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_gen_60.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "好手段……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_gen_60_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_lvbu",
+      "name": "吕布",
+      "title": "飞将",
+      "quality": "GOD",
+      "heroClass": "WARRIOR",
+      "faction": "QUN",
+      "voiceStyleHint": "低沉有力、短促爆发的猛将声线",
+      "cues": [
+        {
+          "cueId": "hero_lvbu.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "谁堪一击！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_lvbu_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_lvbu.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "画戟所指，寸草不生！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_lvbu_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_lvbu.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "这……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_lvbu_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_lvbu.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "可恨……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_lvbu_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_main",
+      "name": "云策",
+      "title": "天命之子",
+      "quality": "GOD",
+      "heroClass": "WARRIOR",
+      "faction": "SHEN",
+      "voiceStyleHint": "低沉有力、短促爆发的猛将声线",
+      "cues": [
+        {
+          "cueId": "hero_main.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "接招！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_main_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_main.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "云开见日，策定乾坤！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_main_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_main.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "这……就是天命的代价吗……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_main_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_main.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "不甘……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_main_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "heroId": "hero_zhugeliang",
+      "name": "诸葛亮",
+      "title": "卧龙",
+      "quality": "GOD",
+      "heroClass": "STRATEGIST",
+      "faction": "SHU",
+      "voiceStyleHint": "从容清朗、字句分明的谋士/法系声线",
+      "cues": [
+        {
+          "cueId": "hero_zhugeliang.normal_attack.1",
+          "actionType": "NORMAL_ATTACK",
+          "actionLabel": "普通攻击",
+          "seq": 1,
+          "line": "落！",
+          "durationSecMax": 1.6,
+          "assetPath": "audio/voice_v2/heroes/hero_zhugeliang_normal_attack_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_zhugeliang.ultimate_skill.1",
+          "actionType": "ULTIMATE_SKILL",
+          "actionLabel": "终极技能",
+          "seq": 1,
+          "line": "鞠躬尽瘁，死而后已！",
+          "durationSecMax": 2.8,
+          "assetPath": "audio/voice_v2/heroes/hero_zhugeliang_ultimate_skill_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_zhugeliang.stun_skip.1",
+          "actionType": "STUN_SKIP",
+          "actionLabel": "眩晕跳过回合",
+          "seq": 1,
+          "line": "阵眼被制……",
+          "durationSecMax": 1.4,
+          "assetPath": "audio/voice_v2/heroes/hero_zhugeliang_stun_skip_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        },
+        {
+          "cueId": "hero_zhugeliang.defeated_by_dot.1",
+          "actionType": "DEFEATED_BY_DOT",
+          "actionLabel": "持续伤害阵亡",
+          "seq": 1,
+          "line": "此毒，非寻常之物……",
+          "durationSecMax": 2.0,
+          "assetPath": "audio/voice_v2/heroes/hero_zhugeliang_defeated_by_dot_1.mp3",
+          "recordStatus": "pending",
+          "performer": "",
+          "notes": ""
+        }
+      ]
+    }
+  ]
+}
