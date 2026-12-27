@@ -87,37 +87,30 @@ export const CHAPTER_SCENE_SLUGS: Readonly<Record<number, string>> = Object.free
   75: 'chapter_liangongzhaohuanzhen',
 });
 
-/** 核心内置章节场景（12 套，随包体分发；与 sync-wave-r2-battle-assets.mjs 保持严格一致）。 */
+/** 全量内置章节场景（63 套，含 batch_07b 全部场景；2026-12-27 起全量本地入包、运行期按章节懒加载）。 */
 export const CORE_CAMPAIGN_SCENES: ReadonlySet<string> = new Set([
-  'chapter_chibi',
-  'chapter_shijue1',
-  'chapter_shijue2',
-  'chapter_wanxianzhen02',
-  'chapter_zhuxianjianzhen',
-  'chapter_qunxiong',
-  'chapter_bingfengqishan',
-  'chapter_digongtanbao',
-  'chapter_liangongzhaohuanzhen',
-  'chapter_hulaoguan',
-  'chapter_guofengxiao',
-  'chapter_chuangdifu',
-]);
-
-/** CDN 档章节场景 slug（不进 public/assets，仅通过外部 CDN 按需加载）。 */
-export const CDN_CAMPAIGN_SCENES: readonly string[] = [
   'chapter_bingfachonghouhu',
+  'chapter_bingfengqishan',
   'chapter_biyougong',
   'chapter_biyougong2',
   'chapter_caolu',
+  'chapter_chibi',
+  'chapter_chuangdifu',
+  'chapter_digongtanbao',
+  'chapter_digongtanbao01',
+  'chapter_digongtanbao02',
   'chapter_donghailonggong',
   'chapter_donghailonggong2',
   'chapter_dongzhuo',
   'chapter_erlongshan',
+  'chapter_guofengxiao',
   'chapter_huaguoshan',
   'chapter_huaguoshan2',
+  'chapter_hulaoguan',
   'chapter_jinjiling',
   'chapter_jiuquhuanghe',
   'chapter_liangongtiaozhan01',
+  'chapter_liangongzhaohuanzhen',
   'chapter_liuzhangyuan',
   'chapter_longgong1',
   'chapter_longgong2',
@@ -125,7 +118,10 @@ export const CDN_CAMPAIGN_SCENES: readonly string[] = [
   'chapter_nezhanaohai',
   'chapter_pingyaowang1',
   'chapter_pingyaowang2',
+  'chapter_qunxiong',
   'chapter_shibacengdiyu',
+  'chapter_shijue1',
+  'chapter_shijue2',
   'chapter_shikong',
   'chapter_shilian04',
   'chapter_shuiyanchentangguan',
@@ -135,6 +131,7 @@ export const CDN_CAMPAIGN_SCENES: readonly string[] = [
   'chapter_tianfutupo_xuanwu',
   'chapter_tianfutupo_zhuque',
   'chapter_tongquetai',
+  'chapter_wanxianzhen02',
   'chapter_weishuizhibin',
   'chapter_wendoudazhen',
   'chapter_wuzhangyuan',
@@ -147,7 +144,18 @@ export const CDN_CAMPAIGN_SCENES: readonly string[] = [
   'chapter_yangjian_jiushu',
   'chapter_zhaixinglou',
   'chapter_zhanguangzong',
-];
+  'chapter_zhuxianjianzhen',
+  'tongquetai',
+  'tongquetai2',
+  'tongquetai3',
+  'treasure01',
+  'treasure02',
+  'treasure03',
+  'treasure04',
+]);
+
+/** CDN 档章节场景 slug（已于 2026-12-27 全量并入 CORE_CAMPAIGN_SCENES 本地入包，保留空数组兼容既有导出）。 */
+export const CDN_CAMPAIGN_SCENES: readonly string[] = [];
 
 function readCdnBase(): string {
   const env = (import.meta as { env?: Record<string, string | undefined> }).env;

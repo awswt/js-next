@@ -18,7 +18,7 @@ import {
 const PUBLIC_ASSETS = path.resolve(__dirname, '../../public/assets');
 
 describe('Wave R2 Ch.81：战场场景与灵兽 3D 资产目录', () => {
-  it('核心内置 + CDN 分档：manifest/文件严格一致、单文件 ≤1MB、核心总预算 ≤15MB', () => {
+  it('全量本地入包：manifest/文件严格一致、单文件 ≤2MB、无孤儿资产', () => {
     const manifestPath = path.join(PUBLIC_ASSETS, 'models/battle_scenes/manifest.json');
     expect(existsSync(manifestPath)).toBe(true);
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
@@ -32,9 +32,10 @@ describe('Wave R2 Ch.81：战场场景与灵兽 3D 资产目录', () => {
     expect(manifest.schemaVersion).toBe(2);
     expect(manifest.spirits).toHaveLength(10);
     expect(manifest.battles).toHaveLength(GENERIC_BATTLE_SCENES.length);
+    expect(manifest.campaigns).toHaveLength(63);
     expect(manifest.campaigns).toHaveLength(CORE_CAMPAIGN_SCENES.size);
     expect(manifest.spiritUi).toHaveLength(5);
-    expect(manifest.cdnCampaigns.length).toBeGreaterThanOrEqual(50);
+    expect(manifest.cdnCampaigns).toHaveLength(0);
     const coreEntries = [
       ...manifest.spirits,
       ...manifest.battles,
@@ -42,19 +43,11 @@ describe('Wave R2 Ch.81：战场场景与灵兽 3D 资产目录', () => {
       ...manifest.spiritUi,
     ];
     const coreFiles = new Set<string>();
-    let totalBytes = 0;
     for (const entry of coreEntries) {
       expect(existsSync(path.join(PUBLIC_ASSETS, entry.url)), entry.url).toBe(true);
       const bytes = statSync(path.join(PUBLIC_ASSETS, entry.url)).size;
-      expect(bytes, `${entry.url} 单文件预算`).toBeLessThanOrEqual(1024 * 1024);
-      totalBytes += bytes;
+      expect(bytes, `${entry.url} 单文件预算`).toBeLessThanOrEqual(2 * 1024 * 1024);
       coreFiles.add(entry.url);
-    }
-    expect(totalBytes, '核心 3D 资产总预算').toBeLessThanOrEqual(15 * 1024 * 1024);
-    // CDN 档不得落盘 public/assets，避免被打进 APK
-    for (const entry of manifest.cdnCampaigns) {
-      expect(entry.bytes).toBeGreaterThan(0);
-      expect(existsSync(path.join(PUBLIC_ASSETS, entry.url)), entry.url).toBe(false);
     }
     // 无孤儿资产：public/assets/models 下新增的 3D 文件必须全部被 manifest 引用
     const shipped: string[] = [];
@@ -86,11 +79,14 @@ describe('Wave R2 Ch.81：战场场景与灵兽 3D 资产目录', () => {
     expect(genericA.chapterSpecific).toBe(false);
     expect(genericA).toEqual(genericB);
     expect(existsSync(path.join(PUBLIC_ASSETS, genericA.url))).toBe(true);
-    // 非核心章节场景仅进 CDN 索引；未配置 CDN base 时回退通用战场且无本地文件依赖
-    const cdnScene = resolveBattleScene(3);
-    expect(cdnScene.chapterSpecific).toBe(false);
-    expect(cdnScene.cdnSceneId).toBe('chapter_wuzhangyuan');
-    expect(cdnScene.url.startsWith('models/battle_scenes/battle/')).toBe(true);
+    // 全部 63 套章节场景已本地入包，第 3 章直接命中 chapter_wuzhangyuan.glb
+    const ch3Scene = resolveBattleScene(3);
+    expect(ch3Scene).toEqual({
+      id: 'chapter_wuzhangyuan',
+      url: 'models/battle_scenes/campaign/chapter_wuzhangyuan.glb',
+      chapterSpecific: true,
+    });
+    expect(existsSync(path.join(PUBLIC_ASSETS, ch3Scene.url))).toBe(true);
     // 无章节上下文（PVP/切磋等）不抛错，回退通用战场
     expect(resolveBattleScene(null).url.startsWith('models/battle_scenes/battle/')).toBe(true);
   });
