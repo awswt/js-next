@@ -101,13 +101,26 @@ function analyzeGlb(buf) {
   const exts = Array.isArray(json.extensionsUsed) ? json.extensionsUsed : [];
   const images = Array.isArray(json.images) ? json.images : [];
   const imageMimes = [...new Set(images.map((img) => img.mimeType).filter(Boolean))];
+  const nodes = Array.isArray(json.nodes) ? json.nodes : [];
+  const rootSceneNodes = new Set((json.scenes?.[json.scene ?? 0]?.nodes ?? []));
+  // 统计挂在根层级的未蒙皮且非 FX 的网格节点（防止骑手/武器散架模型混入可用列表）
+  const fxNameRe = /^(han\d*|v\d+(?:\.\d+)?|airbain\d*|cast_\d+|hicube_\d+|1juezheng(?:\.\d+)?|judubaofa.*|ctl\s)/i;
+  let rootUnskinnedMeshes = 0;
+  for (const ni of rootSceneNodes) {
+    const n = nodes[ni];
+    if (n && n.mesh !== undefined && n.skin === undefined && !fxNameRe.test(n.name || '')) {
+      rootUnskinnedMeshes += 1;
+    }
+  }
   return {
     bones,
     skins: skins.length,
     meshes: Array.isArray(json.meshes) ? json.meshes.length : 0,
     clips,
     exts,
+    imageCount: images.length,
     imageMimes,
+    rootUnskinnedMeshes,
   };
 }
 
@@ -126,20 +139,22 @@ function resolveClipMap(clips) {
   return map;
 }
 
-/** 契约与安全判定：有蒙皮、有有效 idle/attack 别名、无 Draco/Meshopt、贴图全 WebP。 */
+/** 契约与安全判定：有蒙皮、有贴图、无根节点散架部件、有有效 idle/attack 别名、无 Draco/Meshopt、贴图全 WebP。 */
 function evaluateUsable(stats, clipMap) {
   const forbidden = stats.exts.some((e) => e === 'KHR_draco_mesh_compression' || e === 'EXT_meshopt_compression');
   const hasSkin = stats.skins >= 1 && stats.bones >= 1;
   const hasIdle = Boolean(clipMap.idle);
   const hasAttack = Boolean(clipMap.attack);
+  const missingTextures = stats.imageCount === 0;
   const nonWebpImage = stats.imageMimes.some((m) => m !== 'image/webp');
   const contractReady =
-    !forbidden && hasSkin && ['idle', 'attack', 'ultimate', 'hit', 'die'].every((k) => Boolean(clipMap[k]));
+    !forbidden && hasSkin && !missingTextures && ['idle', 'attack', 'ultimate', 'hit', 'die'].every((k) => Boolean(clipMap[k]));
   return {
     contractReady,
     forbidden,
+    missingTextures,
     nonWebpImage,
-    usable: contractReady && !forbidden && !nonWebpImage && hasIdle && hasAttack,
+    usable: contractReady && !forbidden && !missingTextures && !nonWebpImage && hasIdle && hasAttack,
   };
 }
 
@@ -189,10 +204,12 @@ function main() {
       contractReady: verdict.contractReady,
       usable: verdict.usable,
       ...(verdict.forbidden ? { rejectReason: 'forbidden-compression-extension' } : {}),
+      ...(verdict.missingTextures ? { rejectReason: 'missing-textures' } : {}),
       ...(verdict.nonWebpImage ? { rejectReason: 'non-webp-image' } : {}),
-      ...(!verdict.usable && !verdict.forbidden && !verdict.nonWebpImage
+      ...(!verdict.usable && !verdict.forbidden && !verdict.missingTextures && !verdict.nonWebpImage
         ? { rejectReason: glb.skins < 1 ? 'unskinned' : !clipMap.idle || !clipMap.attack ? 'incomplete-clip-contract' : 'incomplete-action-contract' }
         : {}),
+      ...(glb.rootUnskinnedMeshes > 0 ? { rootUnskinnedMeshes: glb.rootUnskinnedMeshes } : {}),
       ...(broken?.missingStrict?.length ? { reportMissingClips: broken.missingStrict } : {}),
     };
     rigs[stem] = entry;
@@ -201,7 +218,7 @@ function main() {
     else stats.unusable += 1;
 
     if (DRY_RUN) continue;
-    const upToDate = existsSync(dstPath) && statSync(dstPath).size === buf.length;
+    const upToDate = existsSync(dstPath) && statSync(dstPath).size === buf.length && sha256(readFileSync(dstPath)) === entry.sha256;
     if (upToDate) {
       stats.skipped += 1;
     } else {
