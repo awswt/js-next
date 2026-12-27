@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { type ThreeEvent } from '@react-three/fiber';
-import { Mesh, MeshStandardMaterial } from 'three';
+import { CylinderGeometry, Mesh, MeshStandardMaterial } from 'three';
 import { disposeObject3D } from '../../assets/asset-registry';
 import { useUiStore } from '../../stores/ui-store';
 import { getSharedHitResources } from './capital-batch';
@@ -63,7 +63,13 @@ function openLandmarkAction(action: CapitalLandmarkSpec['action']): void {
   }
 }
 
-function CapitalLandmarkNode({ spec }: { spec: CapitalLandmarkSpec }) {
+function CapitalLandmarkNode({
+  spec,
+  baseConeGeo,
+}: {
+  spec: CapitalLandmarkSpec;
+  baseConeGeo: CylinderGeometry;
+}) {
   const hitResources = useMemo(() => getSharedHitResources(), []);
   const [glbAsset, setGlbAsset] = useState<NormalizedCapitalGlb | null>(null);
 
@@ -83,7 +89,8 @@ function CapitalLandmarkNode({ spec }: { spec: CapitalLandmarkSpec }) {
         disposeObject3D(loaded.root);
         return;
       }
-      // 修正原版烘焙 GLB 省略 metallicFactor（glTF 默认 1.0）导致木构建筑发黑的问题
+      // 修正原版烘焙 GLB 省略 metallicFactor（glTF 默认 1.0）导致木构建筑发黑的问题，
+      // 并用贴图自身微弱自发光提亮背光暗面，保留原有木石彩绘纹理
       loaded.root.traverse((obj) => {
         if (!(obj instanceof Mesh)) return;
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -91,7 +98,12 @@ function CapitalLandmarkNode({ spec }: { spec: CapitalLandmarkSpec }) {
           if (mat instanceof MeshStandardMaterial) {
             mat.metalness = Math.min(mat.metalness, 0.08);
             mat.roughness = Math.max(mat.roughness, 0.68);
-            mat.envMapIntensity = 1.25;
+            mat.envMapIntensity = 1.65;
+            if (mat.map && !mat.emissiveMap) {
+              mat.emissiveMap = mat.map;
+              mat.emissive.set('#fff3dc');
+              mat.emissiveIntensity = 0.28;
+            }
             mat.needsUpdate = true;
           }
         }
@@ -123,8 +135,7 @@ function CapitalLandmarkNode({ spec }: { spec: CapitalLandmarkSpec }) {
       <mesh position={[0, -0.18, 0]} scale={[r, 0.36, r]} geometry={hitResources.cylinderGeo} receiveShadow dispose={null}>
         <meshStandardMaterial color="#d8d2c3" roughness={0.72} metalness={0.05} />
       </mesh>
-      <mesh position={[0, -1.05, 0]} scale={[r * 0.94, 1.5, r * 0.94]} dispose={null}>
-        <cylinderGeometry args={[1, 0.24, 1, 12]} />
+      <mesh position={[0, -1.05, 0]} scale={[r * 0.94, 1.5, r * 0.94]} geometry={baseConeGeo} dispose={null}>
         <meshStandardMaterial color="#4a5f70" roughness={0.92} metalness={0.04} />
       </mesh>
       <group rotation={[0, rotationY, 0]}>
@@ -144,10 +155,22 @@ function CapitalLandmarkNode({ spec }: { spec: CapitalLandmarkSpec }) {
 
 /** 原版主城外环 10 座经典景观建筑层（与既有 6 地标和 WP12 9 席零重叠）。 */
 export function CapitalLandmarksLayer() {
+  const baseConeGeo = useMemo(() => new CylinderGeometry(1, 0.24, 1, 12), []);
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+      window.setTimeout(() => {
+        if (!aliveRef.current) baseConeGeo.dispose();
+      }, 0);
+    };
+  }, [baseConeGeo]);
+
   return (
     <group name="capital-landmarks-layer">
       {CAPITAL_LANDMARKS.map((spec) => (
-        <CapitalLandmarkNode key={spec.id} spec={spec} />
+        <CapitalLandmarkNode key={spec.id} spec={spec} baseConeGeo={baseConeGeo} />
       ))}
     </group>
   );

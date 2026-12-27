@@ -190,11 +190,11 @@ export function buildRockSpecs(rng: SceneSeed, count = 16): RockSpec[] {
   const rocks: RockSpec[] = [];
   for (let i = 0; i < count; i += 1) {
     const angle = (i / count) * Math.PI * 2 + rng.range(-0.16, 0.16);
-    const radius = rng.range(13.4, 17.4);
-    const size = rng.range(0.38, 1.08);
+    const radius = rng.range(11.6, 15.8);
+    const size = rng.range(0.24, 0.56);
     rocks.push({
       x: Math.cos(angle) * radius,
-      y: rng.range(-4.2, 3.4),
+      y: rng.range(-6.2, -2.6),
       z: Math.sin(angle) * radius,
       scaleX: size * rng.range(0.95, 1.45),
       scaleY: size * rng.range(0.7, 1.05),

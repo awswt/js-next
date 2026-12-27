@@ -56,11 +56,11 @@ export function SceneLighting({ quality }: SceneLightingProps) {
         position={[17, 15, -14]}
       />
 
-      {/* 前侧柔暖补光：柔和勾勒九根白玉柱盘龙纹理，绝不过曝白玉长阶 */}
-      <directionalLight color="#f5dec0" intensity={0.62} position={[-10, 9, 16]} />
+      {/* 前侧柔暖补光：柔和勾勒九根白玉柱盘龙纹理与外环仙坊正面细节 */}
+      <directionalLight color="#f5dec0" intensity={1.05} position={[-10, 9, 16]} />
 
-      {/* 半球天光：冷青晨穹 + 幽深松石谷底反射，拉出 UE5 电影级冷暖反差 */}
-      <hemisphereLight color="#7db2e8" groundColor="#1a2738" intensity={0.78} />
+      {/* 半球天光：冷青晨穹 + 温润青岩谷底反射，避免外环建筑正面陷入死黑 */}
+      <hemisphereLight color="#7db2e8" groundColor="#30455e" intensity={0.95} />
 
       {/* 殿前幽蓝长明灯氛围冷点光（与金色晨雾形成电影级冷暖冲撞，不投影） */}
       <pointLight color="#38d8ff" intensity={11} distance={13} decay={1.8} position={[0, 2.2, 5.4]} />
