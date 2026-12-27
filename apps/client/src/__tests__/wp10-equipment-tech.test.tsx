@@ -199,8 +199,11 @@ describe('WP10 装备/护符/法宝/科技树面板', () => {
     };
 
     expectCall(await record(() => wp10EquipmentApi.enchantEquipment('eq/1')), '/equipment/eq%2F1/enchant', {});
-    expectCall(await record(() => wp10EquipmentApi.enchantDig('sliver')), '/enchant/dig-sliver');
-    expectCall(await record(() => wp10EquipmentApi.enchantDig('gold')), '/enchant/dig-gold');
+    expectCall(await record(() => wp10EquipmentApi.enchantDig('sliver')), '/enchant/dig-sliver', {});
+    expectCall(await record(() => wp10EquipmentApi.enchantDig('gold')), '/enchant/dig-gold', {});
+    expectCall(await record(() => wp10EquipmentApi.enchantDigGoldMany(10)), '/enchant/dig-gold-many', { times: 10 });
+    expectCall(await record(() => wp10EquipmentApi.enchantDragonProtect(true)), '/enchant/dragon-protect', { protect: true });
+    expectCall(await record(() => wp10EquipmentApi.enchantBuySilverPick()), '/enchant/buy-silver-pick', {});
     expectCall(await record(() => wp10EquipmentApi.amuletSwap('am 1', 'hero-1')), '/amulets/am%201/swap', { heroId: 'hero-1' });
     expectCall(await record(() => wp10EquipmentApi.artifactMaterialExchange(3)), '/artifacts/material/exchange', {
       count: 3,
@@ -214,7 +217,7 @@ describe('WP10 装备/护符/法宝/科技树面板', () => {
     expectCall(await record(() => wp10EquipmentApi.exchangeRune(3, 2)), '/runes/exchange', { runeType: 3, count: 2 });
     expectCall(await record(() => wp10EquipmentApi.openRuneSlot(6)), '/runes/slots/open', { slotIndex: 6 });
 
-    expect(calls).toHaveLength(11);
+    expect(calls).toHaveLength(14);
     for (const call of calls) expect(call[1].schema).toBeDefined();
   });
 });
