@@ -41,6 +41,8 @@ interface BuildingGlbSpec {
   ringRadius: number;
   /** 铭牌额外微调高度 */
   labelOffsetY?: number;
+  /** 是否参与主光阴影（大面数建筑关闭以守住单场景 DrawCall 预算） */
+  castShadow?: boolean;
 }
 
 /** 六大仙境建筑对应的真实东方 3D GLB 模型配置（按岛面构图统一比例与朝向） */
@@ -60,6 +62,7 @@ const BUILDING_GLB_SPECS: Record<BuildingType, BuildingGlbSpec> = {
     rotationY: 0.42,
     ringRadius: 2.2,
     labelOffsetY: 0.4,
+    castShadow: false,
   },
   BANK: {
     path: 'models/capital/bank.glb',
@@ -124,7 +127,7 @@ export function BuildingNode({
       targetSize: spec.targetSize,
       fitAxis: spec.fitAxis,
       groundY: true,
-      castShadow: true,
+      castShadow: spec.castShadow !== false,
       receiveShadow: true,
       activeAnimationPattern: /idle|bell|drum/i,
     }).then((loaded) => {

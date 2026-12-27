@@ -203,7 +203,8 @@ export function CityEventNode({ event }: CityEventNodeProps) {
       targetSize: beastVisual.targetSize,
       fitAxis: 'footprint',
       groundY: true,
-      castShadow: true,
+      // 灵兽本体不参与主光投影：双网格灵兽投影会使全场景越过 80 DrawCall 预算
+      castShadow: false,
       receiveShadow: true,
       // 蒙皮网格不可参与静态合批，保留骨骼与材质绑定
       batchStatic: false,

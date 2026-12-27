@@ -28,9 +28,29 @@ import {
   buildMergedGodRaysGeometry,
   buildMergedPeaksGeometry,
 } from '../scenes/capital/CelestialWonders';
+import { CAPITAL_LANDMARKS } from '../scenes/capital/CapitalLandmarksLayer';
 import { CLOUD_SEA_LAYERS } from '../scenes/capital/layout';
 
 const CAPITAL_MODELS_DIR = path.resolve(__dirname, '../../public/assets/models/capital');
+const CAPITAL_ASSETS_DIR = path.resolve(__dirname, '../../public/assets');
+// node 环境下 three 的 GLTFLoader 解析 WebP 贴图时会读取 self
+(globalThis as unknown as { self: unknown }).self = globalThis;
+
+/** 按 loadNormalizedCapitalGlb 的口径（不保留动画节点、不投影）统计单个 R4 模型的绘制数 */
+async function countBatchedCapitalModelDraws(assetRelativePath: string): Promise<number> {
+  const buf = fs.readFileSync(path.join(CAPITAL_ASSETS_DIR, assetRelativePath));
+  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  const gltf = await new Promise<GLTF>((resolve, reject) => {
+    new GLTFLoader().parse(ab, '', resolve, reject);
+  });
+  const batched = batchNormalizedHierarchy(gltf.scene, { preserveNodeNames: new Set() });
+  batched.traverse((obj) => {
+    if (!(obj instanceof Mesh)) return;
+    obj.castShadow = false;
+    obj.receiveShadow = true;
+  });
+  return countSceneDrawCalls(batched);
+}
 
 function parseGlbFile(fileName: string): Promise<GLTF> {
   const loader = new GLTFLoader();
@@ -153,15 +173,15 @@ describe('主城 3D 场景 DrawCall 与合批优化', () => {
     const pbrMat = getSharedCapitalPbrMaterial();
     const gardenGroup = new Object3D();
     const plumInst = new InstancedMesh(plumGeo!, pbrMat, 8);
-    plumInst.castShadow = true;
+    plumInst.receiveShadow = true;
     const bambooInst = new InstancedMesh(bambooGeo!, pbrMat, 7);
-    bambooInst.castShadow = true;
+    bambooInst.receiveShadow = true;
     const landmarkMesh = new Mesh(mergedLandmarks, pbrMat);
-    landmarkMesh.castShadow = true;
+    landmarkMesh.receiveShadow = true;
     gardenGroup.add(plumInst, bambooInst, landmarkMesh);
 
-    // 8 棵仙梅 + 7 丛翠竹 + 3 座礼制地标（含投影）总共仅 6 DrawCalls（原为 88 DrawCalls）
-    expect(countSceneDrawCalls(gardenGroup)).toBe(6);
+    // 8 棵仙梅 + 7 丛翠竹 + 3 座礼制地标总共仅 3 DrawCalls（原为 88 DrawCalls；小件不参与主光投影以守住预算）
+    expect(countSceneDrawCalls(gardenGroup)).toBe(3);
 
     plumGeo?.dispose();
     bambooGeo?.dispose();
@@ -225,7 +245,10 @@ describe('主城 3D 场景 DrawCall 与合批优化', () => {
     disposeSharedCapitalResources();
   });
 
-  it('主城全量场景估算 DrawCall（含阴影与 3 个事件）严格 <= 80', () => {
+  it('主城全量场景估算 DrawCall（含阴影、R4 地标与 3 个事件）严格 <= 80', async () => {
+    // 统计口径：主渲染 pass + 主光阴影 pass 的场景绘制次数（three renderer.info.render.calls 口径）；
+    // 后处理全屏 pass（EffectComposer 的 Bloom/ToneMapping/Vignette）不计入该基线，
+    // 玩家自建 wp12 建筑（Wp12CityLayer）按已建数量增量叠加，也不计入默认城基线。
     const skyDraws = 1;
     const cloudSeaDraws = CLOUD_SEA_LAYERS.length; // forceSinglePass: 3
     const wondersDraws = 1 + 1 + 1; // peaks + instanced chains + god rays
@@ -233,28 +256,51 @@ describe('主城 3D 场景 DrawCall 与合批优化', () => {
       1 + // island-top
       1 + // island-cliff (receiveShadow only)
       1 + // island-gold-ring
-      2 + // grand-jade-stairs (main + shadow)
+      1 + // grand-jade-stairs (仅 receiveShadow，不投影)
       1 + // island-plaza
       1 + // island-paths
       1 + // spirit-stream (forceSinglePass)
       1 + // spirit-waterfall (forceSinglePass)
-      2 + // floating-rocks InstancedMesh (main + shadow)
-      2 + // lantern-posts InstancedMesh (main + shadow)
+      1 + // floating-rocks InstancedMesh (不投影)
+      1 + // lantern-posts InstancedMesh (不投影)
       1 + // lantern-lamps InstancedMesh
-      2 + // plum-blossoms InstancedMesh (main + shadow)
-      2 + // bamboo-clumps InstancedMesh (main + shadow)
-      2; // fairyland-landmarks merged (main + shadow)
-    const buildingsDraws = 19 + 1; // 6 buildings batched + BuildingRingsLayer InstancedMesh
+      1 + // plum-blossoms InstancedMesh (不投影)
+      1 + // bamboo-clumps InstancedMesh (不投影)
+      1; // fairyland-landmarks merged (不投影)
+    expect(islandTerrainDraws).toBe(14);
+    // 6 大建筑：main_hall 2(本体+影) + barracks 4(4 网格合批, 关闭投影) + bank 3(1 透明 + 1 不透明含影)
+    // + spirit_spring 2 + forge 2 + recruit_hall 2（三座单网格建筑仍参与主光投影）
+    const buildingBodyDraws = 2 + 4 + 3 + 2 + 2 + 2;
+    const buildingsDraws = buildingBodyDraws + 1; // + BuildingRingsLayer InstancedMesh
+    expect(buildingsDraws).toBe(16);
+    // CapitalOriginalFxLayer：桃花瓣 + 灵泉水花 + 激活建筑底座光效 + 竖向灵气光柱
+    const fxDraws = 4;
+    // R4 外环 10 座地标：真实 GLB 合批结果 + 平台/底座 2 个 InstancedMesh
+    const landmarkModelDraws = (
+      await Promise.all(CAPITAL_LANDMARKS.map((landmark) => countBatchedCapitalModelDraws(landmark.modelPath)))
+    ).reduce((sum, draws) => sum + draws, 0);
+    expect(CAPITAL_LANDMARKS.length).toBe(10);
+    expect(landmarkModelDraws).toBe(23);
+    const landmarksDraws = landmarkModelDraws + 2;
     // TREASURE(5) + ORE(5) + BEAST（原版灵兽本体+投影 = 网格数 * 2，加 ring + pillar 各 1）
     const eventsDrawsBase = 5 + 5 + 2;
     const baseDraws =
-      skyDraws + cloudSeaDraws + wondersDraws + islandTerrainDraws + buildingsDraws + eventsDrawsBase;
+      skyDraws +
+      cloudSeaDraws +
+      wondersDraws +
+      islandTerrainDraws +
+      buildingsDraws +
+      fxDraws +
+      landmarksDraws +
+      eventsDrawsBase;
     const beastMeshCounts = BEAST_ROSTER.map((beast) => beast.meshes);
-    const minBeastDraws = Math.min(...beastMeshCounts) * 2;
-    const maxBeastDraws = Math.max(...beastMeshCounts) * 2;
+    // 灵兽本体不投影（stabilizeBeastMaterials 后每个网格 1 DrawCall）
+    const minBeastDraws = Math.min(...beastMeshCounts);
+    const maxBeastDraws = Math.max(...beastMeshCounts);
 
-    // 最轻灵兽（单网格）：61 DrawCalls；最重灵兽（混沌双网格）：63 DrawCalls
-    expect(baseDraws + minBeastDraws).toBe(61);
+    // 基线 78；最轻灵兽（单网格）79 DrawCalls；最重灵兽（混沌双网格）80 DrawCalls
+    expect(baseDraws).toBe(78);
+    expect(baseDraws + minBeastDraws).toBe(79);
     expect(baseDraws + maxBeastDraws).toBeLessThanOrEqual(80);
   });
 });

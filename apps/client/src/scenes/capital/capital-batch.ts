@@ -339,7 +339,7 @@ export interface BatchHierarchyOptions {
  * 将已归一化（已缩放/贴地）的主城根节点静态子网格按材质合批：
  * - 无贴图不透明 MeshStandardMaterial -> 合并为 1 个共享 CapitalPackedPbrMaterial 网格；
  * - 同贴图且 PBR 参数相近的 MeshStandardMaterial -> 合并为 1 个顶点色+贴图网格；
- * - 透明材质（如 bank.glb 的 glass）保留原始材质且标记 castShadow=false；
+ * - 透明材质（如 bank.glb 的 glass）与 alphaTest 硬边遮罩材质按材质合批，并保留原 alphaMode 语义；
  * - 动画目标节点保留原位并可内部合批同材质。
  */
 export function batchNormalizedHierarchy(
@@ -376,7 +376,7 @@ export function batchNormalizedHierarchy(
       const mat = node.material;
       const rel = rootInv.clone().multiply(node.matrixWorld);
 
-      if (mat.transparent) {
+      if (mat.transparent || mat.alphaTest > 0) {
         const key = mat.uuid;
         let bucket = transparentBuckets.get(key);
         if (!bucket) {
