@@ -138,7 +138,7 @@
    - `Batch-B`（军团/专属任务线）：`services/wp13-guild-nation.ts`、`routes/guild.ts`、`routes/wave6c-guild-*.ts`、`services/wave6c-guild-*.ts`、`routes/wave6c-premium-quests.ts`、`services/hero-systems.ts`（premium 段）、`ui/panels/wp13/*`、`ui/panels/Premium*`。
    - `T6C-9` 最后做，独占 `services/quests.ts`。
 2. **共享入口最小追加**：`routes/index.ts`、`ModalHost.tsx` 仅追加注册行；`data/tables/seed/index`（若有注册表）仅追加导出。
-3. **数据库迁移**：SQLite `apps/server/drizzle/0029_wave_6c_guild_city.sql`、PG `apps/server/drizzle-pg/0027_wave_6c_guild_city.sql`；新增 schema 放 `apps/server/src/db/wave6c-guild-city.schema.ts` 并提供幂等 `ensureWave6cTables`。
+3. **数据库迁移（已由 main 底座提交定稿，见 [`WAVE-6-SCHEMA-CONTRACT.md`](./WAVE-6-SCHEMA-CONTRACT.md)）**：SQLite `apps/server/drizzle/0029_wave_6c_guild_city.sql`、PG `apps/server/drizzle-pg/0027_wave_6c_guild_city.sql`；幂等建表在 `apps/server/src/db/wave6c-guild-city.schema.ts` 的 `ensureWave6cGuildCitySchema`；并行分支**不得新增迁移文件或改动已定稿列名**。
 4. **禁改**：6A 的 `services/team-attribute-bonuses.ts`、`services/wp8-progression.ts`、`services/wp14a-godlist-world.ts`、`services/practice-exchange.ts`、`services/hero-switch.ts`、`routes/campaign.ts`、`ui/panels/CampaignPanel.tsx`、`ui/panels/StageBriefingDrawer.tsx`；6B 的 `routes/p7-pve-towers.ts`、`routes/wp11-pve.ts`、`routes/p7-systems.ts`、`routes/wave6b-*.ts`、`services/wp11-pve.ts`、`services/p7-dongtian-grave.ts`、`services/anecdote-elite.ts`、`services/trial-maze.ts`、`services/heaven-expedition.ts`、`ui/panels/p7/PveTowersPanel.tsx`、`ui/panels/p7/Wp11PvePanel.tsx`、`ui/panels/p7/AnecdotePanel.tsx`、`ui/panels/p7/TrialMazePanel.tsx`。
 
 ---

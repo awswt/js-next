@@ -138,7 +138,7 @@
 
 1. **专属负责的共享热点**：凡涉及统一战力管道 [`apps/server/src/services/team-attribute-bonuses.ts`](../../apps/server/src/services/team-attribute-bonuses.ts) 的新属性汇入，**由 Wave 6A 独占修改**（Wave 6B 不修改该文件）。
 2. **集中入口最小化追加**：在 `apps/server/src/routes/index.ts`、`apps/client/src/ui/overlays/ModalHost.tsx` 仅追加独立导出行；新增服务尽量放独立新文件（如 `practice-exchange.ts`、`hero-switch.ts`、`divinity-mine.ts`）。
-3. **数据库迁移隔离**：Wave 6A 新增表先写成独立 schema 文件（如 `apps/server/src/db/wave6a-growth.schema.ts`），并在 `ensure*Tables` 中幂等建表；SQLite / PG 顺序迁移号与 Wave 6B 错开或合入 `main` 时统一编排（建议 Wave 6A 先占 `0026_wave_6a_growth.sql`）。
+3. **数据库迁移隔离（已由 main 底座提交定稿，见 [`WAVE-6-SCHEMA-CONTRACT.md`](./WAVE-6-SCHEMA-CONTRACT.md)）**：6A 新增表已落盘 SQLite `apps/server/drizzle/0027_wave_6a_growth.sql` / PG `apps/server/drizzle-pg/0025_wave_6a_growth.sql`，幂等建表在 `apps/server/src/db/wave6a-growth.schema.ts` 的 `ensureWave6aGrowthSchema`；并行分支**不得新增迁移文件或改动已定稿列名**，后续确需新表用下一空号（SQLite 0030+ / PG 0028+）。
 4. **严禁触碰的 Wave 6B 文件**：`routes/p7-pve-towers.ts`、`routes/wp11-pve.ts`、`routes/p7-systems.ts`、`services/wp11-pve.ts`、`services/p7-dongtian-grave.ts`、`ui/panels/p7/PveTowersPanel.tsx`、`ui/panels/p7/Wp11PvePanel.tsx`。
 
 ---

@@ -136,7 +136,7 @@
 
 1. **只读共享养成与战力管道**：Wave 6B **严禁修改** `services/team-attribute-bonuses.ts`、`services/wp8-progression.ts`、`services/wp14a-godlist-world.ts`、`routes/campaign.ts`、`routes/heroes-growth.ts`、`routes/p7-wp8-progression.ts`、`ui/panels/p7/Wp8ProgressionPanel.tsx`、`ui/panels/wp14a/GodListPanel.tsx`。
 2. **新副本全部独立建文件**：外传（`wave6b-anecdote.ts`）、迷宫（`wave6b-maze.ts`）、天界（`wave6b-heaven.ts`）均拆成独立路由/服务/面板文件，仅在 `routes/index.ts` 与 `ModalHost.tsx` 追加 1–3 行注册。
-3. **数据库迁移隔离**：Wave 6B 新增表集中放在 `apps/server/src/db/wave6b-pve.schema.ts`（并支持幂等 `ensureWave6bPveTables`）；顺序迁移号避开 Wave 6A 的 `0026`，建议使用 `0027_wave_6b_pve.sql`（如先于 6A 合入则顺延由后合入方重编号）。
+3. **数据库迁移隔离（已由 main 底座提交定稿，见 [`WAVE-6-SCHEMA-CONTRACT.md`](./WAVE-6-SCHEMA-CONTRACT.md)）**：6B 新增表已落盘 SQLite `apps/server/drizzle/0028_wave_6b_pve.sql` / PG `apps/server/drizzle-pg/0026_wave_6b_pve.sql`，幂等建表在 `apps/server/src/db/wave6b-pve.schema.ts`（`ensureWave6bPveSchema`，外传/天界）与 `apps/server/src/db/wave6b-maze.schema.ts`（`ensureWave6bMazeSchema`，试炼迷宫）；并行分支**不得新增迁移文件或改动已定稿列名**。
 4. **安全红线**：迷宫资源公式 `param1_min_expr` / `param1_max_expr` 必须用白名单递归下降解析器或受限表达式计算器求值，禁止动态执行脚本字符串。
 
 ---
