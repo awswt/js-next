@@ -44,6 +44,7 @@ export * from './schemas/p10-ops-admin.schema.js';
 export * from './math/prng.js';
 export * from './formulas/stats.js';
 export * from './formulas/economy.js';
+export * from './formulas/player-level.js';
 export * from './formulas/vip.js';
 export * from './formulas/wp7-economy.js';
 export * from './formulas/main-hero-forms.js';

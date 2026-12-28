@@ -92,7 +92,7 @@ describe('Wave 6A T6A-1 主线自动征战托管前端', () => {
     expect(html).toContain('进度 2/5（40%） · 剩余 3 轮');
     expect(html).toContain('data-testid="campaign-auto-countdown-stage_1_1"');
     expect(html).toContain('下次结算 00:18');
-    expect(html).toContain('累计奖励预览：铜钱 +300');
+    expect(html).toContain('累计已获奖励：铜钱 +300');
     expect(html).toContain('元宝立即完成需 30 元宝 · 15 体力');
     expect(isDisabledButton(html, 'campaign-auto-refresh-stage_1_1')).toBe(false);
     expect(isDisabledButton(html, 'campaign-auto-stop-stage_1_1')).toBe(false);

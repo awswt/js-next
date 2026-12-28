@@ -469,7 +469,11 @@ export const Wp8DivineExchangeRequestSchema = z
     amount: z.number().int().min(1).max(100).optional(),
     tierId: z.number().int().positive().optional(),
   })
-  .strict();
+  .strict()
+  .refine((value) => value.kind === 'skill' || value.tierId === undefined, {
+    message: '仅 kind=skill 时支持指定 tierId 橙魂档位',
+    path: ['tierId'],
+  });
 export type Wp8DivineExchangeRequest = z.infer<typeof Wp8DivineExchangeRequestSchema>;
 export const Wp8DivineFinishQuestRequestSchema = z.object({ questId: trimmedId }).strict();
 export const Wp8BookCopyClaimRequestSchema = z.object({ jobId: trimmedId.optional() }).strict();

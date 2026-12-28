@@ -589,8 +589,8 @@ describe('Phase 2 核心闭环（真实 SQLite + /api/v1）', () => {
       ]),
     );
     expect(sweep.rewards.some((reward) => reward.type === 'ITEM')).toBe(false);
-    // 640 + 230*2 = 1100；exp 60 + 60*2 = 180 → 升到 2 级余 80（1→2 需 100）；体力 107 - 10 = 97
-    expect(sweep.playerState.player).toMatchObject({ copper: 1100, level: 2, exp: 80, stamina: 97 });
+    // 640 + 230*2 = 1100；exp 60 + 60*2 = 180 → 按原版表 1→2 需 65、2→3 需 80，连升至 3 级余 35；体力 107 - 10 = 97
+    expect(sweep.playerState.player).toMatchObject({ copper: 1100, level: 3, exp: 35, stamina: 97 });
     const sweptProgress = sweep.playerState.campaign.find((item) => item.stageId === 'stage_1_1');
     expect(sweptProgress).toMatchObject({ clears: 3, dailyAttempts: 3, stars: report.summary.stars });
     expect(sweptProgress?.clearedAt).toBe(persisted.campaign[0]?.clearedAt);

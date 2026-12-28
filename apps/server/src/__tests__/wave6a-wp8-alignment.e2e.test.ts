@@ -504,9 +504,46 @@ describe('Wave 6A WP8 原版对齐（T6A-5/6/7）', () => {
       const revived = await action(app, headers, '/api/v1/p7/general-star/revive', payload);
       expect(revived.result.free).toBe(true);
       expect(revived.result.cost).toMatchObject({ amount: 0 });
-      expect((revived.result.battleReport as { maxRounds: number }).maxRounds).toBe(10);
-      expect(revived.result.deadPoolIds as string[]).not.toContain(pool[0]!.id);
+      const report = revived.result.battleReport as {
+        maxRounds: number;
+        finalUnits: Array<{ id: string; alive: boolean }>;
+      };
+      expect(report.maxRounds).toBe(10);
+      if (revived.result.won === true) {
+        expect(revived.result.deadPoolIds).toEqual([]);
+      } else {
+        const targetUnit = report.finalUnits.find((u) => u.id === `wp8_selected_${pool[0]!.id}`);
+        if (targetUnit && targetUnit.alive) {
+          expect(revived.result.deadPoolIds as string[]).not.toContain(pool[0]!.id);
+        }
+      }
     }
+
+    // 未结算失败挑战下：存活将不可定向复活（409）、已阵亡将不可编入阵容（409）、禁止刷池洗白（409）
+    await writeFailedChallenge(0);
+    const reviveAlive = await app.inject({
+      method: 'POST',
+      url: '/api/v1/p7/general-star/revive',
+      headers,
+      payload: { challengeId: 'wp8-failed-6a', poolId: pool[2]!.id },
+    });
+    expect(reviveAlive.statusCode).toBe(409);
+
+    const selectDead = await app.inject({
+      method: 'POST',
+      url: '/api/v1/p7/general-star/select',
+      headers,
+      payload: { poolIds: [pool[0]!.id] },
+    });
+    expect(selectDead.statusCode).toBe(409);
+
+    const refreshDuringActive = await app.inject({
+      method: 'POST',
+      url: '/api/v1/p7/general-star/refresh',
+      headers,
+      payload: {},
+    });
+    expect(refreshDuringActive.statusCode).toBe(409);
 
     // 第 5 次复活（usedRevives=4 已达免费上限）→ 扣 40 元宝
     await writeFailedChallenge(4);
@@ -529,5 +566,94 @@ describe('Wave 6A WP8 原版对齐（T6A-5/6/7）', () => {
       payload: { challengeId: 'wp8-failed-6a', poolId: 'nonexistent_pool' },
     });
     expect(badRevive.statusCode).toBe(404);
+  });
+
+  it('T6A-6 回归：抽卡→分解删卡不可绕过日上限（跨日重置日次数但保留保底），且禁止分解已升阶主卡', async () => {
+    let seedValue = 7000;
+    let clockMs = Date.UTC(2026, 11, 22, 8, 0, 0);
+    const app = await openApp(() => clockMs, () => ++seedValue);
+    const auth = await login(app);
+    const headers = { authorization: `Bearer ${auth.token}` };
+    await setPlayer(app, auth.playerId, {
+      level: 80,
+      copper: 100_000_000,
+      gold: 100_000_000,
+      spirit: 100_000_000,
+    });
+
+    const initialState = await readState(app, headers);
+    const freeLimit = initialState.shengjie.freeDrawsRemaining;
+    const bagId = (initialState.shengjie.bags ?? [1])[0]!;
+    expect(freeLimit).toBeGreaterThan(0);
+
+    // 抽满免费次数并在每抽后立刻分解删除该卡，验证日次数严格保留在 player_shengjie_lottery_state
+    for (let i = 0; i < freeLimit; i += 1) {
+      const drawn = await action(app, headers, '/api/v1/p7/shengjie/draw', { mode: 'free', bagId });
+      const card = drawn.result.card as { id: string };
+      await action(app, headers, '/api/v1/p7/shengjie/disassemble', { cardId: card.id, count: 1 });
+    }
+    const afterAllFree = await readState(app, headers);
+    expect(afterAllFree.shengjie.freeDrawsRemaining).toBe(0);
+    const baodiBeforeDayFlip = afterAllFree.shengjie.baodiTimes ?? 0;
+
+    // 即使卡表为空，再次免费抽卡仍必须被 409 拦截
+    const exploitDraw = await app.inject({
+      method: 'POST',
+      url: '/api/v1/p7/shengjie/draw',
+      headers,
+      payload: { mode: 'free', bagId },
+    });
+    expect(exploitDraw.statusCode).toBe(409);
+
+    // 跨 UTC 日切：免费次数归 0 可再抽，但保底计数保留
+    clockMs += 24 * 60 * 60 * 1000;
+    const nextDayState = await readState(app, headers);
+    expect(nextDayState.shengjie.freeDrawsRemaining).toBe(freeLimit);
+    expect(nextDayState.shengjie.baodiTimes).toBe(baodiBeforeDayFlip);
+
+    // 已升阶主卡禁止分解：准备 2 张同名白卡 + 1 张已升阶主卡，验证按 cardId 拆主卡 409，按 templateId 只拆白卡保护主卡
+    const pack = await loadWp8ProgressionPack(app.context.tables);
+    const tpl = pack.tables.general_shengjie_templates[0]!;
+    const templateId = wp8ShengjieTemplateId(tpl.upgrade_start_id);
+    await app.context.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      await repos.wp8.shengjieCards.insert({
+        id: 'sj-main-upgraded',
+        playerId: auth.playerId,
+        templateId,
+        upgradeId: tpl.upgrade_start_id + 1,
+        source: 'money',
+        acquiredDateKey: '2026-12-23',
+        createdAt: clockMs - 2000,
+        updatedAt: clockMs - 2000,
+      });
+      await repos.wp8.shengjieCards.insert({
+        id: 'sj-dup-base',
+        playerId: auth.playerId,
+        templateId,
+        upgradeId: tpl.upgrade_start_id,
+        source: 'money',
+        acquiredDateKey: '2026-12-23',
+        createdAt: clockMs - 1000,
+        updatedAt: clockMs - 1000,
+      });
+    });
+
+    const rejectMain = await app.inject({
+      method: 'POST',
+      url: '/api/v1/p7/shengjie/disassemble',
+      headers,
+      payload: { cardId: 'sj-main-upgraded', count: 1 },
+    });
+    expect(rejectMain.statusCode).toBe(409);
+
+    const safeDisassemble = await action(app, headers, '/api/v1/p7/shengjie/disassemble', {
+      templateId,
+      count: 1,
+    });
+    expect(safeDisassemble.result.cardIds).toEqual(['sj-dup-base']);
+    const remainingIds = safeDisassemble.state.shengjie.cards.map((c) => c.id);
+    expect(remainingIds).toContain('sj-main-upgraded');
+    expect(remainingIds).not.toContain('sj-dup-base');
   });
 });

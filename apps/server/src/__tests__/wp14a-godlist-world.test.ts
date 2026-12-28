@@ -214,7 +214,7 @@ describe('WP14A 封神榜神格权威闭环', () => {
     ).heroes.find((hero) => hero.isMainHero)!;
     expect(mainHeroAtkAfter.stats.atk).toBeGreaterThan(mainHeroAtkBefore);
 
-    // 升到累计 10 级解锁成就 1，重复领取返回 409。
+    // 仅将单个槽位升到 10 级不满足第 1 组全部 slot_type 最低等级 >= 10，不可领取成就 1。
     for (let level = 2; level <= 10; level += 1) {
       const res = await env.app.inject({
         method: 'POST',
@@ -223,6 +223,34 @@ describe('WP14A 封神榜神格权威闭环', () => {
         payload: {},
       });
       expect(res.statusCode, `upgrade level ${level}`).toBe(200);
+    }
+    const stateSingleSlot10 = Wp14aGodListStateResponseSchema.parse(
+      (await env.app.inject({ method: 'GET', url: '/api/v1/god-list/state', headers: auth.headers })).json(),
+    );
+    expect(stateSingleSlot10.achievements.find((item) => item.id === 1)?.claimable).toBe(false);
+    const blockedSingleClaim = await env.app.inject({
+      method: 'POST',
+      url: '/api/v1/god-list/achievements/1/claim',
+      headers: auth.headers,
+      payload: {},
+    });
+    expect(blockedSingleClaim.statusCode).toBe(400);
+
+    // 将第 1 组其余每个 slot_type 代表槽位全部升至 10 级后解锁成就 1，重复领取返回 409。
+    const seenGroup1Types = new Set<number>([slot1.slotType]);
+    for (const candidate of stateBefore.slots) {
+      if (Math.floor(candidate.sortId / 100) !== 1) continue;
+      if (seenGroup1Types.has(candidate.slotType)) continue;
+      seenGroup1Types.add(candidate.slotType);
+      for (let level = 1; level <= 10; level += 1) {
+        const res = await env.app.inject({
+          method: 'POST',
+          url: `/api/v1/god-list/slots/${candidate.id}/upgrade`,
+          headers: auth.headers,
+          payload: {},
+        });
+        expect(res.statusCode, `group1 slot ${candidate.id} level ${level}`).toBe(200);
+      }
     }
     const stateAt10 = Wp14aGodListStateResponseSchema.parse(
       (await env.app.inject({ method: 'GET', url: '/api/v1/god-list/state', headers: auth.headers })).json(),

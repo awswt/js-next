@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, Sparkles } from 'lucide-react';
 import {
   PRACTICE_EXCHANGE_EXP_MIN_LEVEL,
@@ -93,6 +93,7 @@ interface ExchangeCardProps {
   note?: string;
   disabledReason: string | null;
   busy: boolean;
+  anyBusy: boolean;
   onExchange: () => void;
 }
 
@@ -104,6 +105,7 @@ function ExchangeCard({
   note,
   disabledReason,
   busy,
+  anyBusy,
   onExchange,
 }: ExchangeCardProps) {
   return (
@@ -129,7 +131,7 @@ function ExchangeCard({
         <SealButton
           variant="secondary"
           className="w-full"
-          disabled={disabledReason !== null}
+          disabled={disabledReason !== null || anyBusy}
           loading={busy}
           onClick={onExchange}
         >
@@ -260,6 +262,7 @@ export function PracticeExchangeView({
               note={`经验 ${state.expTimes} 次 · 元宝 ${state.goldTimes} 次；经验与元宝共享每日 ${state.expGoldLimit} 次`}
               disabledReason={resolveDisabledReason('exp', state, goldBalance, copperBalance)}
               busy={busyKind === 'exp'}
+              anyBusy={busyKind !== null}
               onExchange={() => handleExchange('exp')}
             />
 
@@ -288,6 +291,7 @@ export function PracticeExchangeView({
               note={`暴击概率：70% 1倍 / 20% 1.5倍 / 10% 2倍；经验与元宝共享每日 ${state.expGoldLimit} 次`}
               disabledReason={resolveDisabledReason('gold', state, goldBalance, copperBalance)}
               busy={busyKind === 'gold'}
+              anyBusy={busyKind !== null}
               onExchange={() => handleExchange('gold')}
             />
 
@@ -309,6 +313,7 @@ export function PracticeExchangeView({
               note="铜钱兑换无暴击，收益固定。"
               disabledReason={resolveDisabledReason('copper', state, goldBalance, copperBalance)}
               busy={busyKind === 'copper'}
+              anyBusy={busyKind !== null}
               onExchange={() => handleExchange('copper')}
             />
           </div>
@@ -326,18 +331,31 @@ export function PracticeExchangeSection() {
   const [busyKind, setBusyKind] = useState<PracticeExchangeKind | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const busyRef = useRef(false);
+  const loadSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const loadState = useCallback(async (showError: boolean) => {
+    const seq = ++loadSeqRef.current;
     try {
       const next = await practiceExchangeApi.getState(true);
+      if (!mountedRef.current || seq !== loadSeqRef.current) return;
       setState(next);
       setError(null);
     } catch (err) {
+      if (!mountedRef.current || seq !== loadSeqRef.current) return;
       if (showError) {
         setError(err instanceof Error ? err.message : '读取修为兑换状态失败');
       }
     } finally {
-      setLoading(false);
+      if (mountedRef.current && seq === loadSeqRef.current) setLoading(false);
     }
   }, []);
 
@@ -347,10 +365,12 @@ export function PracticeExchangeSection() {
 
   const handleExchange = useCallback(
     async (kind: PracticeExchangeKind) => {
-      if (busyKind !== null) return;
+      if (busyRef.current) return;
+      busyRef.current = true;
       setBusyKind(kind);
       try {
         const result = await practiceExchangeApi.exchange(kind);
+        if (!mountedRef.current) return;
         setLastResult(result);
         setError(null);
         const title = formatExchangeResultTitle(result);
@@ -359,17 +379,20 @@ export function PracticeExchangeSection() {
           title,
           message: `扣费 ${formatCosts(result)}，获得修为 ${formatNumber(result.practiceGained)}`,
         });
-        // 费率随共享次数递增，兑换后必须重新拉完整 state 同步 next*Cost / ratePct。
-        await loadState(false);
-        // 同步顶部经验 / 元宝 / 铜钱栏与修为钱包。
-        void usePlayerStore.getState().fetchState({ silent: true });
+        // 并行刷新修为兑换状态与主城资源快照，保证元宝/铜钱/经验与下次消耗同步到位。
+        await Promise.all([
+          loadState(false),
+          usePlayerStore.getState().fetchState({ silent: true }),
+        ]);
       } catch (err) {
+        if (!mountedRef.current) return;
         setError(err instanceof Error ? err.message : '兑换失败，请稍后重试');
       } finally {
-        setBusyKind(null);
+        busyRef.current = false;
+        if (mountedRef.current) setBusyKind(null);
       }
     },
-    [busyKind, loadState],
+    [loadState],
   );
 
   return (

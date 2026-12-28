@@ -235,6 +235,12 @@ export async function divinityBattle(
     if ((row.defeatedMask & (1 << slotIndex)) !== 0) {
       throw appError('CONFLICT', '该神格守军今日已被击败', { slotIndex });
     }
+    if (slotIndex > 0 && (row.defeatedMask & (1 << (slotIndex - 1))) === 0) {
+      throw appError('PREREQUISITE_NOT_MET', `请先击败第 ${slotIndex} 关神格守军后再挑战下一关`, {
+        slotIndex,
+        requiredPrevSlotIndex: slotIndex - 1,
+      });
+    }
     if (row.cooldownUntil > now) {
       throw appError('CONFLICT', '神格挑战冷却中，请稍后再试', {
         cooldownUntil: row.cooldownUntil,
@@ -403,17 +409,15 @@ export async function divinityHarvest(
       harvestTimesUsed: row.harvestTimesUsed + 1,
     };
     await saveMineRow(tx, playerId, dateKey, nextRow, now);
-    await settlePlayerState(repos, ctx.tables, playerId, now);
 
     const freshPlayer = (await repos.players.findById(playerId)) ?? lockedPlayer;
-    const finalStoneBalance = await repos.wp7.currencies.get(playerId, config.currencyId);
     const state = buildStateSnapshot(
       config,
       ctx,
       freshPlayer,
       nextRow,
       dateKey,
-      finalStoneBalance || stoneBalance,
+      stoneBalance,
       now,
     );
 

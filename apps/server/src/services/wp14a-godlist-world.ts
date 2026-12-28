@@ -423,10 +423,6 @@ async function buildGodListResponse(
         equippedHeroBySlot(slot.id),
       ),
     );
-  const achievements: Wp14aGodAchievementView[] = config.godList.chengjius
-    .slice()
-    .sort((a, b) => a.id - b.id)
-    .map((row) => buildGodAchievementView(row, state.claimedAchievementIds, summary.totalSlotLevels));
   const achievementGroups = listGodAchievementGroupIds(config.godList).map((group) =>
     buildGodAchievementGroupView(
       config.godList,
@@ -435,6 +431,20 @@ async function buildGodListResponse(
       state.slotLevels,
     ),
   );
+  const groupViewById = new Map(achievementGroups.map((view) => [view.group, view]));
+  const claimedSet = new Set(state.claimedAchievementIds);
+  const achievements: Wp14aGodAchievementView[] = config.godList.chengjius
+    .slice()
+    .sort((a, b) => a.id - b.id)
+    .map((row) => {
+      const groupMinLevel = groupViewById.get(row.group)?.minSlotLevel ?? 0;
+      const prevTierClaimed =
+        row.index <= 1 ||
+        config.godList.chengjius
+          .filter((item) => item.group === row.group && item.index === row.index - 1)
+          .every((item) => claimedSet.has(item.id));
+      return buildGodAchievementView(row, state.claimedAchievementIds, groupMinLevel, prevTierClaimed);
+    });
   return {
     summary,
     slots,
@@ -605,9 +615,29 @@ export async function upgradeGodSlot(
   if (neededMaterials.length > 0) {
     const wallet = await loadGodElementWallet(repos, playerId);
     const missing = neededMaterials.filter((need) => (wallet[need.elementId] ?? 0) < need.amount);
+    if (missing.length > 0 && !options?.useStone) {
+      const first = missing[0]!;
+      throw appError(
+        'INSUFFICIENT_RESOURCES',
+        `神格材料不足：「${first.label}」需要 ${first.amount}，当前 ${wallet[first.elementId] ?? 0}`,
+        {
+          resource: godElementCurrencyKey(first.elementId),
+          elementId: first.elementId,
+          required: first.amount,
+          available: wallet[first.elementId] ?? 0,
+          slotId,
+          targetLevel: currentLevel + 1,
+          missing: missing.map((need) => ({
+            elementId: need.elementId,
+            required: need.amount,
+            available: wallet[need.elementId] ?? 0,
+          })),
+        },
+      );
+    }
+
     if (missing.length > 0 && options?.useStone) {
-      // Wave 6A（T6A-4）：神格采矿收获的神格石（铭石 'stone'，与天神赐宝 god_collect 同一钱包键）
-      // 经玩家显式确认后可补足神格元素材料缺口；先补入元素钱包，再走下方统一原子扣减。
+      // Wave 6A（T6A-4）：神格石直接补足缺口，不向元素表写入零余额中转行，依赖事务保证原子性。
       const stoneNeeded = missing.reduce(
         (sum, need) =>
           sum + (need.amount - (wallet[need.elementId] ?? 0)) * GOD_SLOT_STONE_PER_ELEMENT_UNIT,
@@ -634,55 +664,19 @@ export async function upgradeGodSlot(
         );
       }
       stoneSpent = stoneNeeded;
-      for (const need of missing) {
-        await repos.wp7.currencies.add(
-          playerId,
-          godElementCurrencyKey(need.elementId),
-          need.amount - (wallet[need.elementId] ?? 0),
-          now,
-        );
-      }
-    } else if (missing.length > 0) {
-      const first = missing[0]!;
-      throw appError(
-        'INSUFFICIENT_RESOURCES',
-        `神格材料不足：「${first.label}」需要 ${first.amount}，当前 ${wallet[first.elementId] ?? 0}`,
-        {
-          resource: godElementCurrencyKey(first.elementId),
-          elementId: first.elementId,
-          required: first.amount,
-          available: wallet[first.elementId] ?? 0,
-          slotId,
-          targetLevel: currentLevel + 1,
-          missing: missing.map((need) => ({
-            elementId: need.elementId,
-            required: need.amount,
-            available: wallet[need.elementId] ?? 0,
-          })),
-        },
-      );
     }
-    // 逐项原子条件扣减：并发请求下任一材料被抢空时，退还已扣部分并整体拒绝，避免负余额。
-    const spent: Wp14aGodMaterialNeed[] = [];
+
+    // 事务内已持玩家行锁，仅扣减玩家实际拥有的元素份额，任一扣减失败即抛错由事务整体回滚。
     for (const need of neededMaterials) {
+      const owned = Math.min(wallet[need.elementId] ?? 0, need.amount);
+      if (owned <= 0) continue;
       const ok = await repos.wp7.currencies.trySpend(
         playerId,
         godElementCurrencyKey(need.elementId),
-        need.amount,
+        owned,
         now,
       );
       if (!ok) {
-        for (const refund of spent) {
-          await repos.wp7.currencies.add(
-            playerId,
-            godElementCurrencyKey(refund.elementId),
-            refund.amount,
-            now,
-          );
-        }
-        if (stoneSpent > 0) {
-          await repos.wp7.currencies.add(playerId, 'stone', stoneSpent, now);
-        }
         throw appError('INSUFFICIENT_RESOURCES', `神格材料不足：「${need.label}」需要 ${need.amount}`, {
           resource: godElementCurrencyKey(need.elementId),
           elementId: need.elementId,
@@ -691,7 +685,6 @@ export async function upgradeGodSlot(
           targetLevel: currentLevel + 1,
         });
       }
-      spent.push(need);
     }
   }
   const nextLevels = { ...state.slotLevels, [String(slotId)]: currentLevel + 1 };
@@ -745,13 +738,22 @@ export async function claimGodAchievement(
   if (state.claimedAchievementIds.includes(achievementId)) {
     throw appError('CONFLICT', '该神格成就已领取', { achievementId });
   }
-  const totalSlotLevels = calcGodListTotalSlotLevels(config.godList, state.slotLevels);
-  if (totalSlotLevels < achievement.needlevel) {
-    throw appError('PREREQUISITE_NOT_MET', `神格累计等级达到 ${achievement.needlevel} 方可领取`, {
-      achievementId,
-      requiredLevel: achievement.needlevel,
-      totalSlotLevels,
-    });
+  const groupMinSlotLevel = calcGodAchievementGroupMinSlotLevel(
+    config.godList,
+    state.slotLevels,
+    achievement.group,
+  );
+  if (groupMinSlotLevel < achievement.needlevel) {
+    throw appError(
+      'PREREQUISITE_NOT_MET',
+      `第 ${achievement.group} 组神格槽最低等级达到 ${achievement.needlevel} 方可领取`,
+      {
+        achievementId,
+        group: achievement.group,
+        requiredLevel: achievement.needlevel,
+        minSlotLevel: groupMinSlotLevel,
+      },
+    );
   }
   if (achievement.index > 1) {
     const prevTierRows = config.godList.chengjius.filter(
@@ -780,7 +782,7 @@ export async function claimGodAchievement(
   });
   const playerState = await settlePlayerState(repos, tables, playerId, now);
   return {
-    achievement: buildGodAchievementView(achievement, nextClaimed, totalSlotLevels),
+    achievement: buildGodAchievementView(achievement, nextClaimed, groupMinSlotLevel, true),
     summary,
     playerState,
   };
@@ -862,7 +864,7 @@ export async function activateGodAchievementGroup(
       needLevel: nextTier.needLevel,
       achievementIds: nextTier.rows.map((row) => row.id),
       achievements: nextTier.rows.map((row) =>
-        buildGodAchievementView(row, nextClaimed, summary.totalSlotLevels),
+        buildGodAchievementView(row, nextClaimed, nextView.minSlotLevel, true),
       ),
     },
     summary,

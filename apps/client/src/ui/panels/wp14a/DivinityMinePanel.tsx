@@ -37,20 +37,27 @@ export function DivinityMinePanel({ onClose, embedded = false }: DivinityMinePan
   const [lastHarvest, setLastHarvest] = useState<DivinityHarvestResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [localCooldownMs, setLocalCooldownMs] = useState(0);
+  const cooldownDeadlineRef = useRef(0);
   const previousCooldownRef = useRef(0);
+
+  const syncCooldownFromServer = useCallback((remainingMs: number) => {
+    const clamped = Math.max(0, remainingMs);
+    cooldownDeadlineRef.current = clamped > 0 ? Date.now() + clamped : 0;
+    setLocalCooldownMs(clamped);
+  }, []);
 
   const load = useCallback(async () => {
     setFailed(false);
     try {
       const next = await divinityApi.state();
       setState(next);
-      setLocalCooldownMs(next.cooldownRemainingMs);
+      syncCooldownFromServer(next.cooldownRemainingMs);
       return next;
     } catch {
       setFailed(true);
       return null;
     }
-  }, []);
+  }, [syncCooldownFromServer]);
 
   useEffect(() => {
     void load();
@@ -58,10 +65,19 @@ export function DivinityMinePanel({ onClose, embedded = false }: DivinityMinePan
 
   useEffect(() => {
     if (localCooldownMs <= 0) return;
-    const timer = window.setInterval(() => {
-      setLocalCooldownMs((prev) => Math.max(0, prev - 1000));
-    }, 1000);
-    return () => window.clearInterval(timer);
+    const syncRemaining = () => {
+      const nextRemaining =
+        cooldownDeadlineRef.current > 0
+          ? Math.max(0, cooldownDeadlineRef.current - Date.now())
+          : 0;
+      setLocalCooldownMs(nextRemaining);
+    };
+    const timer = window.setInterval(syncRemaining, 1000);
+    document.addEventListener('visibilitychange', syncRemaining);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', syncRemaining);
+    };
   }, [localCooldownMs > 0]);
 
   useEffect(() => {
@@ -100,7 +116,7 @@ export function DivinityMinePanel({ onClose, embedded = false }: DivinityMinePan
       setLastHarvest(res);
       setLastBattle(null);
       setState(res.state);
-      setLocalCooldownMs(res.state.cooldownRemainingMs);
+      syncCooldownFromServer(res.state.cooldownRemainingMs);
       void fetchState({ silent: true });
       pushToast({
         tone: 'reward',
@@ -118,7 +134,7 @@ export function DivinityMinePanel({ onClose, embedded = false }: DivinityMinePan
       setLastBattle(res);
       setLastHarvest(null);
       setState(res.state);
-      setLocalCooldownMs(res.state.cooldownRemainingMs);
+      syncCooldownFromServer(res.state.cooldownRemainingMs);
       void fetchState({ silent: true });
       pushToast(
         res.won
@@ -145,10 +161,7 @@ export function DivinityMinePanel({ onClose, embedded = false }: DivinityMinePan
       opponentName: `矿脉守军 #${battle.slotIndex + 1}`,
       chapterName: '神格秘境 · 采矿',
       chapter: null,
-      rewards:
-        battle.stoneGained > 0
-          ? [{ type: 'CURRENCY', currencyId: 'stone', amount: battle.stoneGained }]
-          : [],
+      rewards: battle.rewards,
     });
   }, []);
 
@@ -163,6 +176,7 @@ export function DivinityMinePanel({ onClose, embedded = false }: DivinityMinePan
       busyKey={busyKey}
       cooldownRemainingMs={localCooldownMs}
       gold={snapshot?.player.gold}
+      embedded={embedded}
       error={error}
       onRetry={() => void load()}
     />

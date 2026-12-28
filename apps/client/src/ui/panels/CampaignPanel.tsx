@@ -78,6 +78,10 @@ export function CampaignPanel({
   const [autoConfirmStopStageId, setAutoConfirmStopStageId] = useState<string | null>(null);
   const [autoActionText, setAutoActionText] = useState<string | null>(null);
   const autoRefreshingRef = useRef(false);
+  const autoActionLockRef = useRef(false);
+  const autoSeqRef = useRef(0);
+  const autoAnchorLocalMsRef = useRef(0);
+  const mountedRef = useRef(true);
   const [pendingScenario, setPendingScenario] = useState<{
     stageId: string;
     scenarios: ScenarioEntry[];
@@ -137,7 +141,7 @@ export function CampaignPanel({
     ) ?? null;
   const displayStamina = playerSnapshot ? stamina : (autoState?.stamina ?? stamina);
   const displayMaxStamina = playerSnapshot ? maxStamina : (autoState?.maxStamina ?? maxStamina);
-  const autoServerTime = autoState?.serverTime ?? Date.now();
+  const autoServerTime = autoState?.serverTime ?? 0;
   const autoIntervalSec = autoState?.intervalSec ?? CAMPAIGN_AUTO_INTERVAL_SEC;
   const autoFinishGoldPerRound =
     autoState?.finishGoldPerRound ?? CAMPAIGN_AUTO_FINISH_GOLD_PER_ROUND;
@@ -149,49 +153,78 @@ export function CampaignPanel({
     [catalog],
   );
 
-  const applyAutoResponse = useCallback((result: CampaignAutoActionResponse) => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const applyAutoResponse = useCallback((result: CampaignAutoActionResponse, seq?: number) => {
+    if (!mountedRef.current) return;
+    if (seq !== undefined && seq !== autoSeqRef.current) return;
     usePlayerStore.getState().applySnapshot(result.playerState);
+    autoAnchorLocalMsRef.current = Date.now();
     setAutoState((prev) => ({
       tasks: result.tasks,
       stamina: result.playerState.player.stamina,
       maxStamina: result.playerState.player.maxStamina,
-      serverTime: Date.now(),
+      serverTime: result.serverTime,
       intervalSec: prev?.intervalSec ?? CAMPAIGN_AUTO_INTERVAL_SEC,
       finishGoldPerRound: prev?.finishGoldPerRound ?? CAMPAIGN_AUTO_FINISH_GOLD_PER_ROUND,
     }));
     setAutoTickMs(0);
   }, []);
 
-  // 挂载时拉取托管任务状态；失败静默降级，不阻断主线推图
+  // 挂载时拉取托管任务状态；若有已到期的 RUNNING 任务立即刷新一次结算，失败静默降级
   useEffect(() => {
     let cancelled = false;
+    const seq = ++autoSeqRef.current;
     setAutoLoading(true);
     void campaignAutoApi
       .getState()
       .then((state) => {
-        if (!cancelled) {
-          setAutoState(state);
-          setAutoTickMs(0);
+        if (cancelled || !mountedRef.current || seq !== autoSeqRef.current) return;
+        autoAnchorLocalMsRef.current = Date.now();
+        setAutoState(state);
+        setAutoTickMs(0);
+        const hasDueRunning = state.tasks.some(
+          (task) =>
+            task.status === 'RUNNING' &&
+            task.nextTickAt !== null &&
+            task.nextTickAt <= state.serverTime,
+        );
+        if (hasDueRunning && !autoRefreshingRef.current) {
+          autoRefreshingRef.current = true;
+          const refreshSeq = autoSeqRef.current;
+          void campaignAutoApi
+            .refresh()
+            .then((result) => applyAutoResponse(result, refreshSeq))
+            .catch(() => {})
+            .finally(() => {
+              autoRefreshingRef.current = false;
+            });
         }
       })
       .catch(() => {})
       .finally(() => {
-        if (!cancelled) setAutoLoading(false);
+        if (!cancelled && mountedRef.current) setAutoLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [applyAutoResponse]);
 
-  // 有 RUNNING 任务时每 10s 结算一次到期轮次，组件卸载时清理定时器
+  // 有 RUNNING 任务时每 10s 结算一次到期轮次，组件卸载或有新手动操作时自动作废过期轮询结果
   useEffect(() => {
     if (!hasRunningAuto) return;
     const timer = window.setInterval(() => {
-      if (autoRefreshingRef.current) return;
+      if (autoRefreshingRef.current || autoActionLockRef.current) return;
       autoRefreshingRef.current = true;
+      const pollSeq = autoSeqRef.current;
       void campaignAutoApi
         .refresh()
-        .then((result) => applyAutoResponse(result))
+        .then((result) => applyAutoResponse(result, pollSeq))
         .catch(() => {})
         .finally(() => {
           autoRefreshingRef.current = false;
@@ -200,36 +233,50 @@ export function CampaignPanel({
     return () => window.clearInterval(timer);
   }, [hasRunningAuto, applyAutoResponse]);
 
-  // 本地 1Hz tick 平滑倒计时（非帧循环）
+  // 本地 1Hz tick：基于本地单调锚点差值计算，切后台恢复后立刻对齐不滞后
   useEffect(() => {
     if (!hasRunningAuto) return;
-    const timer = window.setInterval(() => {
-      setAutoTickMs((value) => value + 1000);
-    }, 1000);
-    return () => window.clearInterval(timer);
+    const syncTick = () => {
+      if (autoAnchorLocalMsRef.current > 0) {
+        setAutoTickMs(Math.max(0, Date.now() - autoAnchorLocalMsRef.current));
+      }
+    };
+    const timer = window.setInterval(syncTick, 1000);
+    document.addEventListener('visibilitychange', syncTick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', syncTick);
+    };
   }, [hasRunningAuto]);
 
   const handleAutoStart = useCallback(
     async (stageId: string, count: number) => {
+      if (autoActionLockRef.current) return;
+      autoActionLockRef.current = true;
+      const seq = ++autoSeqRef.current;
       const safeCount = Math.max(1, Math.min(100, Math.round(count)));
       setAutoStarting(true);
       setAutoActionText(null);
       try {
         const result = await campaignAutoApi.start({ stageId, count: safeCount });
-        applyAutoResponse(result);
+        applyAutoResponse(result, seq);
+        if (!mountedRef.current) return;
         setAutoSectionOpen(true);
-        setAutoActionText(summarizeAutoResponse(result));
+        const startSummary = `已开启 ${safeCount} 轮自动征战，每 ${autoIntervalSec} 秒结算 1 轮`;
+        setAutoActionText(startSummary);
         pushToast({
           tone: 'success',
           title: '自动征战已开启',
           message: `共 ${safeCount} 轮，每 ${autoIntervalSec} 秒结算 1 轮`,
         });
       } catch (error) {
+        if (!mountedRef.current) return;
         const message = autoErrorMessage(error);
         setAutoActionText(message);
         pushToast({ tone: 'error', title: '开启托管失败', message });
       } finally {
-        setAutoStarting(false);
+        autoActionLockRef.current = false;
+        if (mountedRef.current) setAutoStarting(false);
       }
     },
     [applyAutoResponse, autoIntervalSec, pushToast],
@@ -237,23 +284,29 @@ export function CampaignPanel({
 
   const handleAutoRefresh = useCallback(
     async (stageId: string) => {
+      if (autoActionLockRef.current) return;
+      autoActionLockRef.current = true;
+      const seq = ++autoSeqRef.current;
       setAutoBusyStageId(stageId);
       try {
         const result = await campaignAutoApi.refresh(stageId);
-        applyAutoResponse(result);
+        applyAutoResponse(result, seq);
+        if (!mountedRef.current) return;
         const summary = `[${result.task?.stageName ?? '托管任务'}] ${summarizeAutoResponse(result)}`;
         setAutoActionText(summary);
         pushToast({
           tone: result.roundsSettled > 0 ? 'reward' : 'info',
-          title: result.roundsSettled > 0 ? '结算领取成功' : '暂未到结算时间',
+          title: result.roundsSettled > 0 ? '刷新结算成功' : '暂未到结算时间',
           message: summary,
         });
       } catch (error) {
+        if (!mountedRef.current) return;
         const message = autoErrorMessage(error);
         setAutoActionText(message);
         pushToast({ tone: 'error', title: '结算失败', message });
       } finally {
-        setAutoBusyStageId(null);
+        autoActionLockRef.current = false;
+        if (mountedRef.current) setAutoBusyStageId(null);
       }
     },
     [applyAutoResponse, pushToast],
@@ -261,20 +314,26 @@ export function CampaignPanel({
 
   const handleAutoStop = useCallback(
     async (stageId: string) => {
+      if (autoActionLockRef.current) return;
+      autoActionLockRef.current = true;
+      const seq = ++autoSeqRef.current;
       setAutoBusyStageId(stageId);
       try {
         const result = await campaignAutoApi.stop(stageId);
-        applyAutoResponse(result);
+        applyAutoResponse(result, seq);
+        if (!mountedRef.current) return;
         setAutoConfirmStopStageId(null);
         const summary = `[${result.task?.stageName ?? '托管任务'}] 已停止托管（不扣剩余体力） · ${summarizeAutoResponse(result)}`;
         setAutoActionText(summary);
         pushToast({ tone: 'success', title: '托管已停止', message: summary });
       } catch (error) {
+        if (!mountedRef.current) return;
         const message = autoErrorMessage(error);
         setAutoActionText(message);
         pushToast({ tone: 'error', title: '停止托管失败', message });
       } finally {
-        setAutoBusyStageId(null);
+        autoActionLockRef.current = false;
+        if (mountedRef.current) setAutoBusyStageId(null);
       }
     },
     [applyAutoResponse, pushToast],
@@ -282,6 +341,7 @@ export function CampaignPanel({
 
   const handleAutoFinish = useCallback(
     async (stageId: string) => {
+      if (autoActionLockRef.current) return;
       const task = autoTasks.find((item) => item.stageId === stageId);
       if (!task || task.status !== 'RUNNING') return;
       const goldCost = task.remainingCount * autoFinishGoldPerRound;
@@ -292,19 +352,24 @@ export function CampaignPanel({
         pushToast({ tone: 'error', title: '无法立即完成', message });
         return;
       }
+      autoActionLockRef.current = true;
+      const seq = ++autoSeqRef.current;
       setAutoBusyStageId(stageId);
       try {
         const result = await campaignAutoApi.finish(stageId);
-        applyAutoResponse(result);
+        applyAutoResponse(result, seq);
+        if (!mountedRef.current) return;
         const summary = `[${result.task?.stageName ?? '托管任务'}] ${summarizeAutoResponse(result)}`;
         setAutoActionText(summary);
         pushToast({ tone: 'reward', title: '元宝立即完成', message: summary });
       } catch (error) {
+        if (!mountedRef.current) return;
         const message = autoErrorMessage(error);
         setAutoActionText(message);
         pushToast({ tone: 'error', title: '立即完成失败', message });
       } finally {
-        setAutoBusyStageId(null);
+        autoActionLockRef.current = false;
+        if (mountedRef.current) setAutoBusyStageId(null);
       }
     },
     [

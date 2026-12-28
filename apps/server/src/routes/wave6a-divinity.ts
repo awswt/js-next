@@ -10,7 +10,8 @@ import {
   DivinityBattleRequestSchema,
   DivinityHarvestRequestSchema,
 } from '@js/shared';
-import { getAuth, requireAuth } from '../lib/auth.js';
+import { getAuth } from '../lib/auth.js';
+import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import { parseInput } from '../lib/errors.js';
 import {
   divinityBattle,
@@ -20,7 +21,7 @@ import {
 
 export const wave6aDivinityRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
-  const authGuard = requireAuth(ctx);
+  const authGuard = requireAuthAndUnlock(ctx, 'god-list');
 
   app.get('/divinity/state', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);

@@ -129,12 +129,13 @@ function renderView(overrides: Partial<DivinityMineViewProps> = {}): string {
 }
 
 describe('Wave 6A · T6A-4 神格采矿面板与 API', () => {
-  it('① 初始 5 名守军可挑战、三档收获按钮与闭环/日切/VIP 文案正确', () => {
+  it('① 初始逐级开放第 1 名守军可挑战、三档收获按钮与闭环/日切/VIP 文案正确', () => {
     const html = renderView();
     for (let i = 1; i <= 5; i += 1) {
       expect(html).toContain(`data-testid="divinity-guard-${i}"`);
     }
-    expect((html.match(/挑战守军/g) ?? []).length).toBe(5);
+    expect((html.match(/挑战守军/g) ?? []).length).toBe(1);
+    expect((html.match(/前置未击败/g) ?? []).length).toBe(4);
     expect(html).toContain('可挑战');
     expect(html).toContain('击败全部5名守军可享矿脉等级+5');
     expect(html).toContain('铭石可用于神格槽升级材料不足时一键补足');
@@ -146,16 +147,17 @@ describe('Wave 6A · T6A-4 神格采矿面板与 API', () => {
     expect(html).toContain('10 元宝 · 预计得 60 铭石');
     expect(html).toContain('3x 元宝收获');
     expect(html).toContain('20 元宝 · 预计得 90 铭石');
-    expect(html).not.toContain('disabled=""');
+    expect((html.match(/disabled=""/g) ?? []).length).toBe(4);
   });
 
-  it('② 已击败守军按钮禁用并显示已击败', () => {
+  it('② 已击败第 1 名守军后第 2 名开放，其余前置未击败禁用', () => {
     const html = renderView({
       state: makeState({ defeatedMask: 0b00001, harvestTimesUsed: 0 }),
     });
     expect(html).toContain('已击败 ✓');
-    expect((html.match(/disabled=""/g) ?? []).length).toBe(1);
-    expect((html.match(/挑战守军/g) ?? []).length).toBe(4);
+    expect((html.match(/disabled=""/g) ?? []).length).toBe(4);
+    expect((html.match(/挑战守军/g) ?? []).length).toBe(1);
+    expect((html.match(/前置未击败/g) ?? []).length).toBe(3);
     expect(html).toContain('守军进度');
     expect(html).toContain('1/5 名已击败');
   });
@@ -195,8 +197,8 @@ describe('Wave 6A · T6A-4 神格采矿面板与 API', () => {
       }),
     });
     expect(html).toContain('今日收获次数已用完');
-    expect((html.match(/disabled=""/g) ?? []).length).toBe(3);
-    expect((html.match(/挑战守军/g) ?? []).length).toBe(5);
+    expect((html.match(/disabled=""/g) ?? []).length).toBe(7);
+    expect((html.match(/挑战守军/g) ?? []).length).toBe(1);
   });
 
   it('⑥ 失败结果展示 60 秒冷却提示，胜利结果展示铭石获得与全清横幅', () => {

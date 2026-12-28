@@ -413,6 +413,7 @@ async function dumpSwitchState(app: FastifyInstance, playerId: string) {
       formation: await repos.formations.findByPlayerId(playerId),
       formationSets: sortBy(await repos.formationSets.listByPlayer(playerId), (r) => r.id),
       setHeroes: sortBy(await repos.formationSets.listHeroesByPlayer(playerId), (r) => `${r.setId}:${r.slot}`),
+      wp9Souls: sortBy(await repos.wp9.souls.listByPlayer(playerId), (r) => r.heroId),
       wp10Equipment: sortBy(await repos.wp10.equipment.listByPlayer(playerId), (r) => r.id),
       wp10Amulets: sortBy(await repos.wp10.amulets.listByPlayer(playerId), (r) => r.id),
       wp10Artifacts: sortBy(await repos.wp10.artifacts.listByPlayer(playerId), (r) => r.id),
@@ -828,5 +829,123 @@ describe('Wave 6A · T6A-3 武将互换 / 培养无损转换（/heroes/switch*�
     const state = await dumpSwitchState(app, ids.playerId);
     expect(state.heroes.find((h) => h.id === ids.heroAId)?.level).toBe(45);
     await assertNoDuplicateFormationRefs(app, ids);
+  });
+
+  it('聚魂（WP9 player_souls）双侧互换与单侧迁移无损生效，且 preview 与 execute 战力一致、回滚无脏数据', async () => {
+    const app = await openApp();
+    const ids = await seedSwitchFixture(app);
+
+    // 1) 双侧均有聚魂记录：验证所有字段精准对调且 preview/execute 战力完全一致
+    await app.context.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      await repos.wp9.souls.insert({
+        id: 'soul-row-a',
+        playerId: ids.playerId,
+        heroId: ids.heroAId,
+        blue: 30,
+        purple: 18,
+        orange: 9,
+        red: 4,
+        soulLevel: 12,
+        soulExp: 450,
+        skillPoints: 7,
+        gatherLevel: 3,
+        gatherUsedToday: 2,
+        gatherDate: '2026-06-01',
+        updatedAt: NOW,
+      });
+      await repos.wp9.souls.insert({
+        id: 'soul-row-b',
+        playerId: ids.playerId,
+        heroId: ids.heroBId,
+        blue: 5,
+        purple: 2,
+        orange: 0,
+        red: 0,
+        soulLevel: 3,
+        soulExp: 60,
+        skillPoints: 1,
+        gatherLevel: 1,
+        gatherUsedToday: 0,
+        gatherDate: '2026-06-01',
+        updatedAt: NOW,
+      });
+    });
+
+    const previewRes = await post(app, '/api/v1/heroes/switch/preview', ids.token, {
+      heroIdA: ids.heroAId,
+      heroIdB: ids.heroBId,
+      swapEquipment: false,
+      swapArtifact: false,
+    });
+    expect(previewRes.status).toBe(200);
+    const preview = HeroSwitchPreviewResponseSchema.parse(previewRes.body);
+    expect(preview.heroA.before.soul).toMatchObject({ soulLevel: 12, blue: 30, orange: 9, red: 4, skillPoints: 7 });
+    expect(preview.heroA.after.soul).toMatchObject({ soulLevel: 3, blue: 5, orange: 0, red: 0, skillPoints: 1 });
+    expect(preview.heroB.before.soul).toMatchObject({ soulLevel: 3, blue: 5 });
+    expect(preview.heroB.after.soul).toMatchObject({ soulLevel: 12, blue: 30, orange: 9, red: 4, skillPoints: 7 });
+
+    const execRes = await post(app, '/api/v1/heroes/switch', ids.token, {
+      heroIdA: ids.heroAId,
+      heroIdB: ids.heroBId,
+      swapEquipment: false,
+      swapArtifact: false,
+    });
+    expect(execRes.status).toBe(200);
+    const executed = HeroSwitchResponseSchema.parse(execRes.body);
+    expect(executed.heroA.after.combatPower).toBe(preview.heroA.after.combatPower);
+    expect(executed.heroB.after.combatPower).toBe(preview.heroB.after.combatPower);
+
+    const afterBoth = await dumpSwitchState(app, ids.playerId);
+    const soulA = afterBoth.wp9Souls.find((r) => r.heroId === ids.heroAId);
+    const soulB = afterBoth.wp9Souls.find((r) => r.heroId === ids.heroBId);
+    expect(soulA).toMatchObject({
+      blue: 5,
+      purple: 2,
+      orange: 0,
+      red: 0,
+      soulLevel: 3,
+      soulExp: 60,
+      skillPoints: 1,
+      gatherLevel: 1,
+      gatherUsedToday: 0,
+    });
+    expect(soulB).toMatchObject({
+      blue: 30,
+      purple: 18,
+      orange: 9,
+      red: 4,
+      soulLevel: 12,
+      soulExp: 450,
+      skillPoints: 7,
+      gatherLevel: 3,
+      gatherUsedToday: 2,
+    });
+
+    // 2) 仅单侧有聚魂记录：删除 A 的记录，再互换一次，验证 B 的聚魂无损迁到 A 且 B 不留残留行
+    await app.context.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      await repos.wp9.souls.deleteByPlayerHero(ids.playerId, ids.heroAId);
+    });
+
+    const singleRes = await post(app, '/api/v1/heroes/switch', ids.token, {
+      heroIdA: ids.heroAId,
+      heroIdB: ids.heroBId,
+    });
+    expect(singleRes.status).toBe(200);
+    const afterSingle = await dumpSwitchState(app, ids.playerId);
+    expect(afterSingle.wp9Souls).toHaveLength(1);
+    expect(afterSingle.wp9Souls[0]).toMatchObject({
+      heroId: ids.heroAId,
+      blue: 30,
+      purple: 18,
+      orange: 9,
+      red: 4,
+      soulLevel: 12,
+      soulExp: 450,
+      skillPoints: 7,
+      gatherLevel: 3,
+      gatherUsedToday: 2,
+    });
   });
 });

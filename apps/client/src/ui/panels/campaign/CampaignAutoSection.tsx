@@ -105,8 +105,9 @@ export function CampaignAutoSection({
           {tasks.map((task) => {
             const meta = STATUS_META[task.status];
             const isRunning = task.status === 'RUNNING';
-            const busy = busyStageId === task.stageId;
+            const busy = busyStageId !== null;
             const staminaCost = staminaCostByStage[task.stageId] ?? 0;
+            const pausedByStamina = isRunning && staminaCost > 0 && stamina < staminaCost;
             const goldCost = task.remainingCount * finishGoldPerRound;
             const staminaCostTotal = task.remainingCount * staminaCost;
             const insufficientGold = gold < goldCost;
@@ -150,16 +151,22 @@ export function CampaignAutoSection({
 
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-mist-300">
                   {isRunning ? (
-                    <span data-testid={`campaign-auto-countdown-${task.stageId}`}>
-                      下次结算 {formatCountdown(remainingMs)}（{task.intervalSec || intervalSec} 秒/轮）
-                    </span>
+                    pausedByStamina ? (
+                      <span data-testid={`campaign-auto-countdown-${task.stageId}`} className="text-cinnabar-400">
+                        体力不足暂停中（单轮需 {staminaCost} 体力）
+                      </span>
+                    ) : (
+                      <span data-testid={`campaign-auto-countdown-${task.stageId}`}>
+                        下次结算 {formatCountdown(remainingMs)}（{task.intervalSec || intervalSec} 秒/轮）
+                      </span>
+                    )
                   ) : task.status === 'FINISHED' ? (
                     <span>全部轮次已完成</span>
                   ) : (
                     <span>已停止托管，剩余次数已取消且不扣剩余体力</span>
                   )}
                   <span>
-                    累计奖励预览：{formatRewards(task.pendingRewards)}
+                    累计已获奖励：{formatRewards(task.pendingRewards)}
                   </span>
                 </div>
 
@@ -211,7 +218,7 @@ export function CampaignAutoSection({
                       data-testid={`campaign-auto-refresh-${task.stageId}`}
                       onClick={() => onRefresh?.(task.stageId)}
                     >
-                      结算领取
+                      刷新结算
                     </SealButton>
                     <SealButton
                       variant="ghost"

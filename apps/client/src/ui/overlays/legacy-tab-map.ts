@@ -1,11 +1,10 @@
-import type { WanbaoMallTab } from '../panels/mall-v2/WanbaoMallPanel';
+import type { WanbaoExchangeSubTab, WanbaoMallTab } from '../panels/mall-v2/WanbaoMallPanel';
 
 /**
- * 旧版商店入口 initialTab → 新·万宝坊市页签映射（Wave A1 修复）。
+ * 商店弹窗 initialTab → 万宝天阁页签映射。
  *
- * 旧 ShopPanel 的 'workshop'（资源工坊：wealth / practice / god / depot）在新面板没有独立页签，
- * 此前落到 default → 'featured'，导致建筑弹窗里银库的「前往坊市」快捷按钮看起来无反应。
- * 现映射到含「简单资源包」的 'market'（坊市），保留旧入口的语义去向。
+ * 资源工坊（workshop：礼令兑换、招财进宝、神格采矿与修为兑换）已完整迁入万宝天阁
+ * 「行商与兑换 → 资源工坊」子页签，银库「前往坊市」快捷入口直达该工坊。
  */
 export function mapLegacyShopTab(tab?: string): WanbaoMallTab | 'back' {
   switch (tab) {
@@ -16,16 +15,22 @@ export function mapLegacyShopTab(tab?: string): WanbaoMallTab | 'back' {
       return 'limited';
     case 'market':
     case 'diamond':
-    case 'workshop':
       return 'market';
     case 'vault':
       return 'vault';
     case 'exchange':
     case 'mystery':
+    case 'workshop':
       return 'exchange';
     case 'back':
       return 'back';
     default:
       return 'featured';
   }
+}
+
+export function mapLegacyShopExchangeSubTab(tab?: string): WanbaoExchangeSubTab {
+  if (tab === 'workshop') return 'workshop';
+  if (tab === 'exchange') return 'exchange';
+  return 'mystery';
 }

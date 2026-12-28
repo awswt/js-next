@@ -1,6 +1,6 @@
 /**
- * Phase 9.5 WP7 客户端 REST 接口：商店 / 神秘商店 / 兑换 / 回购 / 招财 / 战魂兑换 /
- * 天神赐宝 / 仓库扩容 / VIP 权益投影。
+ * Phase 9.5 WP7 客户端 REST 接口：商店 / 神秘商店 / 兑换 / 回购 / 招财 /
+ * 仓库扩容 / VIP 权益投影。
  *
  * 所有响应均经 @js/shared Zod 校验；价格、扣费与发奖由权威服务端事务计算，前端仅提交意图。
  */
@@ -10,10 +10,6 @@ import {
   Wp7BuybackResponseSchema,
   Wp7DepotExpandResponseSchema,
   Wp7DepotStateResponseSchema,
-  Wp7GodCollectResponseSchema,
-  Wp7GodCollectStateResponseSchema,
-  Wp7PracticeExchangeCatalogResponseSchema,
-  Wp7PracticeExchangeResponseSchema,
   Wp7ShopActionResponseSchema,
   Wp7ShopCatalogResponseSchema,
   Wp7VipPrivilegesResponseSchema,
@@ -24,11 +20,6 @@ import {
   type Wp7BuybackResponse,
   type Wp7DepotExpandResponse,
   type Wp7DepotStateResponse,
-  type Wp7GodCollectResponse,
-  type Wp7GodCollectStateResponse,
-  type Wp7PracticeExchangeCatalogResponse,
-  type Wp7PracticeExchangeMode,
-  type Wp7PracticeExchangeResponse,
   type Wp7ShopActionResponse,
   type Wp7ShopCatalogResponse,
   type Wp7ShopType,
@@ -108,29 +99,6 @@ export const wp7ShopApi = {
       method: 'POST',
       body: { requestId },
       schema: Wp7WealthExchangeResponseSchema,
-    }),
-
-  practiceCatalog: (): Promise<Wp7PracticeExchangeCatalogResponse> =>
-    apiRequest('/exchange/practice', { schema: Wp7PracticeExchangeCatalogResponseSchema }),
-
-  practiceExchange: (
-    mode: Wp7PracticeExchangeMode,
-    requestId = makeRequestId('practice'),
-  ): Promise<Wp7PracticeExchangeResponse> =>
-    apiRequest('/exchange/practice', {
-      method: 'POST',
-      body: { mode, requestId },
-      schema: Wp7PracticeExchangeResponseSchema,
-    }),
-
-  godState: (): Promise<Wp7GodCollectStateResponse> =>
-    apiRequest('/god-collect', { schema: Wp7GodCollectStateResponseSchema }),
-
-  godCollect: (requestId = makeRequestId('god')): Promise<Wp7GodCollectResponse> =>
-    apiRequest('/god-collect', {
-      method: 'POST',
-      body: { requestId },
-      schema: Wp7GodCollectResponseSchema,
     }),
 
   depotState: (): Promise<Wp7DepotStateResponse> =>

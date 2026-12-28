@@ -3,7 +3,7 @@
  *
  * 语义模型（heroIdA / heroIdB 均为 `player_heroes.id` 武将实例 id，不是模板 templateId）：
  * 1. 实例行身份（id、playerId、templateId、isMainHero、createdAt）保持不变；
- * 2. 培养/进度互换：交换两行 `level`、`exp`、`star`（主角 `isMainHero=true` 禁止互换）；
+ * 2. 培养/进度互换：交换两行 `level`、`exp`、`star`，并同事务无损互换双方 WP9 聚魂 `player_souls`（主角 `isMainHero=true` 禁止互换）；
  * 3. `swapEquipment=true`：交换双方全部已穿戴装备归属——
  *    WP10 装备 `wp10Equipment`、WP10 护符 `wp10Amulets`、WP10 符石 `wp10Runes`（保留各自 slotIndex）、
  *    旧 P5 装备 `player_equipment` 与护符 `player_amulets`、旧 P7 宝石/符石 `p7_player_gems`/`p7_player_runes` 的
@@ -21,13 +21,22 @@
  *      快照装备/护符/法宝/符石列表刷新为该实例互换后真实穿戴，避免日后激活预设把装备换回旧归属。
  * 6. 执行全程在单个事务内完成，结束时调用 `settlePlayerState` 触发服务端权威属性与总战力重算；preview 纯只读不写库。
  */
-import { computeCombatPower } from '@js/shared';
+import { randomUUID } from 'node:crypto';
+import {
+  computeCombatPower,
+  getAllowedGodSlotTemplateIds,
+  resolveTalentArmyId,
+  type Wp9HeroSystemsTablesData,
+  type Wp10ComputedBonusSummary,
+  type Wp10Tables,
+} from '@js/shared';
 import type {
   HeroSwitchFormationChange,
   HeroSwitchPreviewResponse,
   HeroSwitchRequest,
   HeroSwitchResponse,
   HeroSwitchSidePreview,
+  HeroSwitchSoulSummary,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
@@ -39,14 +48,30 @@ import type {
   PlayerHeroRow,
 } from '../db/schema.js';
 import type {
+  Wp9HeroTalentRow,
+  Wp9ReputationRow,
+  Wp9SoulRow,
+  Wp9TrainingRow,
+} from '../db/wp9-hero-systems.schema.js';
+import type {
   Wp10AmuletRow,
   Wp10ArtifactRow,
   Wp10EquipmentRow,
+  Wp10GemRow,
   Wp10RuneRow,
 } from '../db/wp10-equipment-tech.schema.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
+import { loadWp14aGodListBonuses } from '../domain/wp14a-godlist.js';
+import { buildWp9ModifierSet } from '../domain/wp9-modifiers.js';
 import { appError } from '../lib/errors.js';
+import { loadMainHeroTalentBonuses } from './main-hero-talents.js';
 import { computeRoster, formationSlotsToArray, settlePlayerState } from './player-state.js';
+import { loadSpiritsParity } from './spirits-config.js';
+import { loadTeamAttributeBonuses } from './team-attribute-bonuses.js';
+import { computeWp10Bonuses, loadWp10Tables } from './wp10-equipment-tech.js';
+import { getWp14aConfig } from './wp14a-config.js';
+import { loadWp8ModifierSummary } from './wp8-modifiers.js';
+import { loadWp9Tables } from './wp9-modifier-loader.js';
 
 export const MAIN_FORMATION_CHANGE_ID = 'main';
 
@@ -55,6 +80,7 @@ export interface SwitchSourceState {
   formationRow: PlayerFormationRow | null;
   formationSets: FormationSetRow[];
   setHeroes: FormationSetHeroRow[];
+  wp9Souls: Wp9SoulRow[];
   wp10Equipment: Wp10EquipmentRow[];
   wp10Amulets: Wp10AmuletRow[];
   wp10Artifacts: Wp10ArtifactRow[];
@@ -65,6 +91,44 @@ export interface SwitchSourceState {
   p7Gems: Array<{ id: string; equippedHeroId: string | null }>;
   p7Runes: Array<{ id: string; equippedHeroId: string | null }>;
 }
+
+type SoulTransferOp =
+  | {
+      kind: 'update';
+      heroId: string;
+      patch: Pick<
+        Wp9SoulRow,
+        | 'blue'
+        | 'purple'
+        | 'orange'
+        | 'red'
+        | 'soulLevel'
+        | 'soulExp'
+        | 'skillPoints'
+        | 'gatherLevel'
+        | 'gatherUsedToday'
+        | 'gatherDate'
+        | 'updatedAt'
+      >;
+    }
+  | {
+      kind: 'move';
+      fromHeroId: string;
+      toHeroId: string;
+      row: Pick<
+        Wp9SoulRow,
+        | 'blue'
+        | 'purple'
+        | 'orange'
+        | 'red'
+        | 'soulLevel'
+        | 'soulExp'
+        | 'skillPoints'
+        | 'gatherLevel'
+        | 'gatherUsedToday'
+        | 'gatherDate'
+      >;
+    };
 
 type OwnerChangeCategory =
   | 'wp10Equipment'
@@ -89,6 +153,7 @@ interface SwitchComputation {
     id: string;
     patch: Partial<Omit<PlayerHeroRow, 'id' | 'playerId'>>;
   }>;
+  soulOps: SoulTransferOp[];
   ownerChanges: OwnerChange[];
   mainSlotsChanged: boolean;
   mainSlotsAfter: (string | null)[];
@@ -121,6 +186,7 @@ async function loadSourceState(repos: Repositories, playerId: string): Promise<S
     formationRow,
     formationSets,
     setHeroes,
+    wp9Souls,
     wp10Equipment,
     wp10Amulets,
     wp10Artifacts,
@@ -135,6 +201,7 @@ async function loadSourceState(repos: Repositories, playerId: string): Promise<S
     repos.formations.findByPlayerId(playerId),
     repos.formationSets.listByPlayer(playerId),
     repos.formationSets.listHeroesByPlayer(playerId),
+    repos.wp9.souls.listByPlayer(playerId),
     repos.wp10.equipment.listByPlayer(playerId),
     repos.wp10.amulets.listByPlayer(playerId),
     repos.wp10.artifacts.listByPlayer(playerId),
@@ -150,6 +217,7 @@ async function loadSourceState(repos: Repositories, playerId: string): Promise<S
     formationRow,
     formationSets,
     setHeroes,
+    wp9Souls,
     wp10Equipment,
     wp10Amulets,
     wp10Artifacts,
@@ -180,9 +248,23 @@ function validateSwitchPair(source: SwitchSourceState, playerId: string, heroIdA
   return { heroA, heroB };
 }
 
+function toSoulSummary(row: Wp9SoulRow | null | undefined): HeroSwitchSoulSummary {
+  return {
+    soulLevel: Math.max(1, row?.soulLevel ?? 1),
+    soulExp: Math.max(0, row?.soulExp ?? 0),
+    blue: Math.max(0, row?.blue ?? 0),
+    purple: Math.max(0, row?.purple ?? 0),
+    orange: Math.max(0, row?.orange ?? 0),
+    red: Math.max(0, row?.red ?? 0),
+    skillPoints: Math.max(0, row?.skillPoints ?? 0),
+    gatherLevel: Math.max(1, row?.gatherLevel ?? 1),
+  };
+}
+
 function buildSideSnapshot(
   heroRow: PlayerHeroRow,
   formationRow: PlayerFormationRow | null,
+  soulRow: Wp9SoulRow | null | undefined,
   wp10Equipment: readonly { id: string; equippedHeroId: string | null }[],
   wp10Amulets: readonly { id: string; equippedHeroId: string | null; createdAt: number }[],
   wp10Artifacts: readonly { id: string; equippedHeroId: string | null; createdAt: number }[],
@@ -210,12 +292,113 @@ function buildSideSnapshot(
     level: heroRow.level,
     exp: heroRow.exp,
     star: heroRow.star,
+    soul: toSoulSummary(soulRow),
     equipmentCount: equipmentIds.length,
     equipmentIds,
     amuletId: amulet?.id ?? null,
     artifactId: artifact?.id ?? null,
     formationSlots,
     combatPower: powerByHeroId.get(heroRow.id) ?? 0,
+  };
+}
+
+export interface HeroSwitchRosterContext {
+  fairyId: string | null;
+  mainHeroTalentBonuses: Parameters<typeof computeRoster>[6];
+  wp8ModifierSummary: Parameters<typeof computeRoster>[7];
+  wp9Tables: Wp9HeroSystemsTablesData | null;
+  wp9Reputation: Wp9ReputationRow | null;
+  wp9Talents: Wp9HeroTalentRow[];
+  wp9Training: Wp9TrainingRow[];
+  heroArmyIds: ReadonlyMap<string, number>;
+  godListBonuses: Parameters<typeof computeRoster>[10];
+  teamAttributeBonuses: Parameters<typeof computeRoster>[11];
+  wp10Tables: Wp10Tables | null;
+  wp10Gems: Wp10GemRow[];
+  wp10TechLevels: Record<string, number>;
+  godAllowedTemplatesBySlot: ReadonlyMap<number, readonly string[]>;
+}
+
+async function loadRosterContext(
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  heroRows: readonly PlayerHeroRow[],
+): Promise<HeroSwitchRosterContext> {
+  const [
+    player,
+    mainHeroTalentBonuses,
+    wp8ModifierSummary,
+    wp9Tables,
+    wp9Reputation,
+    wp9Talents,
+    wp9Training,
+    godListBonuses,
+    spiritRow,
+    spiritsParity,
+    wp10Gems,
+    wp10TechNodes,
+    wp10Tables,
+    godConfig,
+  ] = await Promise.all([
+    repos.players.findById(playerId),
+    loadMainHeroTalentBonuses(repos, playerId),
+    loadWp8ModifierSummary(repos, tables, playerId),
+    loadWp9Tables(tables.dir).catch(() => null),
+    repos.wp9.reputation.findByPlayer(playerId),
+    repos.wp9.talents.listByPlayer(playerId),
+    repos.wp9.training.listByPlayer(playerId),
+    loadWp14aGodListBonuses(repos, tables, playerId),
+    repos.spiritStates.findByPlayerId(playerId),
+    loadSpiritsParity(tables.dir),
+    repos.wp10.gems.listByPlayer(playerId),
+    repos.wp10.techNodes.listByPlayer(playerId),
+    loadWp10Tables(tables.dir).catch(() => null),
+    getWp14aConfig(tables).catch(() => null),
+  ]);
+  const teamAttributeBonuses = await loadTeamAttributeBonuses(repos, tables.dir, playerId, {
+    spiritsParity,
+    spiritRow,
+    tables,
+  });
+  const heroArmyIds = new Map<string, number>();
+  for (const heroRow of heroRows) {
+    const hero = tables.heroesById.get(heroRow.templateId);
+    if (!hero) continue;
+    heroArmyIds.set(
+      heroRow.id,
+      resolveTalentArmyId(
+        heroRow.templateId,
+        hero.heroClass,
+        heroRow.isMainHero ? player?.mainHeroFormId : undefined,
+      ),
+    );
+  }
+  const wp10TechLevels: Record<string, number> = {};
+  for (const row of wp10TechNodes) {
+    if (row.level > 0) wp10TechLevels[String(row.nodeId)] = row.level;
+  }
+  const godAllowedTemplatesBySlot = new Map<number, readonly string[]>();
+  if (godConfig) {
+    for (const slot of godConfig.godList.slot_templates) {
+      godAllowedTemplatesBySlot.set(slot.id, getAllowedGodSlotTemplateIds(godConfig, slot.id));
+    }
+  }
+  return {
+    fairyId: player?.fairyId ?? null,
+    mainHeroTalentBonuses,
+    wp8ModifierSummary,
+    wp9Tables,
+    wp9Reputation,
+    wp9Talents,
+    wp9Training,
+    heroArmyIds,
+    godListBonuses,
+    teamAttributeBonuses,
+    wp10Tables,
+    wp10Gems,
+    wp10TechLevels,
+    godAllowedTemplatesBySlot,
   };
 }
 
@@ -231,6 +414,7 @@ export function computeSwitchPlan(
   now: number,
   buildingRows: Awaited<ReturnType<Repositories['buildings']['listByPlayer']>>,
   techSpirit: Parameters<typeof computeRoster>[2],
+  rosterContext?: HeroSwitchRosterContext,
 ): SwitchComputation {
   const { heroA, heroB } = validateSwitchPair(source, playerId, input.heroIdA, input.heroIdB);
   const heroIdA = heroA.id;
@@ -347,17 +531,197 @@ export function computeSwitchPlan(
       }
     : null;
 
-  const powerMapFor = (heroRows: readonly PlayerHeroRow[], formationRow: PlayerFormationRow | null) => {
-    const roster = computeRoster(tables, buildingRows, techSpirit, heroRows, formationRow);
+  const wp10EquipRowsAfter: Wp10EquipmentRow[] = source.wp10Equipment.map((r) => ({
+    ...r,
+    equippedHeroId: wp10EquipOwnerAfter.get(r.id) ?? null,
+  }));
+  const wp10AmuletRowsAfter: Wp10AmuletRow[] = source.wp10Amulets.map((r) => ({
+    ...r,
+    equippedHeroId: wp10AmuletOwnerAfter.get(r.id) ?? null,
+  }));
+  const wp10ArtifactRowsAfter: Wp10ArtifactRow[] = source.wp10Artifacts.map((r) => ({
+    ...r,
+    equippedHeroId: wp10ArtifactOwnerAfter.get(r.id) ?? null,
+  }));
+  const wp10RuneRowsAfter: Wp10RuneRow[] = source.wp10Runes.map((r) => ({
+    ...r,
+    equippedHeroId: wp10RuneOwnerAfter.get(r.id) ?? null,
+  }));
+
+  const wp10BonusesFor = (
+    heroRows: readonly PlayerHeroRow[],
+    equipment: readonly Wp10EquipmentRow[],
+    amulets: readonly Wp10AmuletRow[],
+    artifacts: readonly Wp10ArtifactRow[],
+    runes: readonly Wp10RuneRow[],
+  ): ReadonlyMap<string, Wp10ComputedBonusSummary> | undefined => {
+    if (!rosterContext?.wp10Tables) return undefined;
+    const heroIds = new Set<string>(heroRows.map((h) => h.id));
+    for (const list of [equipment, amulets, artifacts, runes]) {
+      for (const row of list) {
+        if (row.equippedHeroId) heroIds.add(row.equippedHeroId);
+      }
+    }
+    return computeWp10Bonuses(rosterContext.wp10Tables, {
+      heroIds: [...heroIds],
+      equipment: [...equipment],
+      amulets: [...amulets],
+      artifacts: [...artifacts],
+      gems: rosterContext.wp10Gems,
+      runes: [...runes],
+      techLevels: rosterContext.wp10TechLevels,
+    }).bonusesByHeroId;
+  };
+
+  // WP9 聚魂（player_souls）：始终纳入无损培养互换，双侧互换字段、单侧安全迁移，绝不触发唯一索引冲突。
+  const soulABefore = source.wp9Souls.find((r) => r.heroId === heroIdA) ?? null;
+  const soulBBefore = source.wp9Souls.find((r) => r.heroId === heroIdB) ?? null;
+  const soulOps: SoulTransferOp[] = [];
+  if (soulABefore && soulBBefore) {
+    soulOps.push(
+      {
+        kind: 'update',
+        heroId: heroIdA,
+        patch: {
+          blue: soulBBefore.blue,
+          purple: soulBBefore.purple,
+          orange: soulBBefore.orange,
+          red: soulBBefore.red,
+          soulLevel: soulBBefore.soulLevel,
+          soulExp: soulBBefore.soulExp,
+          skillPoints: soulBBefore.skillPoints,
+          gatherLevel: soulBBefore.gatherLevel,
+          gatherUsedToday: soulBBefore.gatherUsedToday,
+          gatherDate: soulBBefore.gatherDate,
+          updatedAt: now,
+        },
+      },
+      {
+        kind: 'update',
+        heroId: heroIdB,
+        patch: {
+          blue: soulABefore.blue,
+          purple: soulABefore.purple,
+          orange: soulABefore.orange,
+          red: soulABefore.red,
+          soulLevel: soulABefore.soulLevel,
+          soulExp: soulABefore.soulExp,
+          skillPoints: soulABefore.skillPoints,
+          gatherLevel: soulABefore.gatherLevel,
+          gatherUsedToday: soulABefore.gatherUsedToday,
+          gatherDate: soulABefore.gatherDate,
+          updatedAt: now,
+        },
+      },
+    );
+  } else if (soulABefore && !soulBBefore) {
+    soulOps.push({
+      kind: 'move',
+      fromHeroId: heroIdA,
+      toHeroId: heroIdB,
+      row: {
+        blue: soulABefore.blue,
+        purple: soulABefore.purple,
+        orange: soulABefore.orange,
+        red: soulABefore.red,
+        soulLevel: soulABefore.soulLevel,
+        soulExp: soulABefore.soulExp,
+        skillPoints: soulABefore.skillPoints,
+        gatherLevel: soulABefore.gatherLevel,
+        gatherUsedToday: soulABefore.gatherUsedToday,
+        gatherDate: soulABefore.gatherDate,
+      },
+    });
+  } else if (!soulABefore && soulBBefore) {
+    soulOps.push({
+      kind: 'move',
+      fromHeroId: heroIdB,
+      toHeroId: heroIdA,
+      row: {
+        blue: soulBBefore.blue,
+        purple: soulBBefore.purple,
+        orange: soulBBefore.orange,
+        red: soulBBefore.red,
+        soulLevel: soulBBefore.soulLevel,
+        soulExp: soulBBefore.soulExp,
+        skillPoints: soulBBefore.skillPoints,
+        gatherLevel: soulBBefore.gatherLevel,
+        gatherUsedToday: soulBBefore.gatherUsedToday,
+        gatherDate: soulBBefore.gatherDate,
+      },
+    });
+  }
+
+  const wp9SoulsAfter: Wp9SoulRow[] = source.wp9Souls.map((row) => {
+    if (row.heroId === heroIdA) return { ...row, heroId: heroIdB, updatedAt: now };
+    if (row.heroId === heroIdB) return { ...row, heroId: heroIdA, updatedAt: now };
+    return row;
+  });
+  const soulAAfter = wp9SoulsAfter.find((r) => r.heroId === heroIdA) ?? null;
+  const soulBAfter = wp9SoulsAfter.find((r) => r.heroId === heroIdB) ?? null;
+
+  const wp9ModifiersFor = (
+    heroRows: readonly PlayerHeroRow[],
+    souls: readonly Wp9SoulRow[],
+  ): Parameters<typeof computeRoster>[8] => {
+    if (!rosterContext?.wp9Tables) return undefined;
+    return buildWp9ModifierSet(rosterContext.wp9Tables, {
+      ownedTemplateIds: heroRows.map((row) => row.templateId),
+      heroArmyIds: rosterContext.heroArmyIds,
+      reputation: rosterContext.wp9Reputation,
+      souls,
+      talents: rosterContext.wp9Talents,
+      training: rosterContext.wp9Training,
+    });
+  };
+  const wp9ModifiersBefore = wp9ModifiersFor(source.heroes, source.wp9Souls);
+  const wp9ModifiersAfter = wp9ModifiersFor(heroRowsAfter, wp9SoulsAfter);
+
+  const wp10BonusesBefore = wp10BonusesFor(
+    source.heroes,
+    source.wp10Equipment,
+    source.wp10Amulets,
+    source.wp10Artifacts,
+    source.wp10Runes,
+  );
+  const wp10BonusesAfter = wp10BonusesFor(
+    heroRowsAfter,
+    wp10EquipRowsAfter,
+    wp10AmuletRowsAfter,
+    wp10ArtifactRowsAfter,
+    wp10RuneRowsAfter,
+  );
+
+  const powerMapFor = (
+    heroRows: readonly PlayerHeroRow[],
+    formationRow: PlayerFormationRow | null,
+    wp9Modifiers: Parameters<typeof computeRoster>[8],
+    wp10BonusesByHeroId: ReadonlyMap<string, Wp10ComputedBonusSummary> | undefined,
+  ) => {
+    const roster = computeRoster(
+      tables,
+      buildingRows,
+      techSpirit,
+      heroRows,
+      formationRow,
+      rosterContext?.fairyId ?? null,
+      rosterContext?.mainHeroTalentBonuses,
+      rosterContext?.wp8ModifierSummary,
+      wp9Modifiers,
+      wp10BonusesByHeroId,
+      rosterContext?.godListBonuses,
+      rosterContext?.teamAttributeBonuses,
+    );
     const map = new Map<string, number>();
     for (const [id, stats] of roster.statsByHeroId) {
       map.set(id, computeCombatPower([stats]));
     }
     return map;
   };
-  const powerBefore = powerMapFor(source.heroes, source.formationRow);
-  const powerAfter = powerMapFor(heroRowsAfter, mainFormationRowAfter);
+  const powerBefore = powerMapFor(source.heroes, source.formationRow, wp9ModifiersBefore, wp10BonusesBefore);
+  const powerAfter = powerMapFor(heroRowsAfter, mainFormationRowAfter, wp9ModifiersAfter, wp10BonusesAfter);
   const nameOf = (row: PlayerHeroRow) => tables.heroesById.get(row.templateId)?.name ?? row.templateId;
+  const heroTemplateById = new Map(source.heroes.map((h) => [h.id, h.templateId]));
 
   const heroAAfter = heroRowsAfter.find((r) => r.id === heroIdA)!;
   const heroBAfter = heroRowsAfter.find((r) => r.id === heroIdB)!;
@@ -367,7 +731,7 @@ export function computeSwitchPlan(
     wp10ArtifactsBefore: source.wp10Artifacts,
   };
 
-  // 阵型预设：收集每个涉及 A/B 的 set 的新行（slot 不变，heroId 对调，快照字段同步刷新）
+  // 阵型预设：仅修改涉及 A/B 的行，严禁覆写同预设内主角或其他无关武将的独立配装快照。
   const presetReplacements: Array<{ setId: string; rows: NewFormationSetHeroRow[] }> = [];
   const formationChanges: HeroSwitchFormationChange[] = [];
   if (!slotsEqual(mainSlotsBefore, mainSlotsAfter)) {
@@ -380,6 +744,16 @@ export function computeSwitchPlan(
     });
   }
 
+  const parseJsonIds = (raw: string | null): string[] => {
+    if (!raw) return [];
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+    } catch {
+      return [];
+    }
+  };
+
   const setIdsWithPair = new Set<string>();
   for (const row of source.setHeroes) {
     if (row.heroId === heroIdA || row.heroId === heroIdB) setIdsWithPair.add(row.setId);
@@ -389,13 +763,104 @@ export function computeSwitchPlan(
     const setRowsBefore = source.setHeroes
       .filter((r) => r.setId === set.id)
       .sort((a, b) => a.slot - b.slot);
+    const rowByHeroId = new Map(setRowsBefore.map((r) => [r.heroId, r]));
+    const otherRowsEquipIds = new Set<string>();
+    const otherRowsAmuletIds = new Set<string>();
+    const otherRowsArtifactIds = new Set<string>();
+    const otherRowsRuneIds = new Set<string>();
+    for (const row of setRowsBefore) {
+      if (row.heroId === heroIdA || row.heroId === heroIdB) continue;
+      for (const id of parseJsonIds(row.wp10EquipmentIdsJson)) otherRowsEquipIds.add(id);
+      if (row.wp10AmuletId) otherRowsAmuletIds.add(row.wp10AmuletId);
+      if (row.wp10ArtifactId) otherRowsArtifactIds.add(row.wp10ArtifactId);
+      for (const id of parseJsonIds(row.wp10RuneIdsJson)) otherRowsRuneIds.add(id);
+    }
+
     const newRows: NewFormationSetHeroRow[] = setRowsBefore.map((row) => {
+      // 同预设中的非 A/B 武将（含主角）完全保持原样，不触碰其快照或神格槽。
+      if (row.heroId !== heroIdA && row.heroId !== heroIdB) {
+        return {
+          playerId: row.playerId,
+          setId: row.setId,
+          heroId: row.heroId,
+          slot: row.slot,
+          weaponEquipmentId: row.weaponEquipmentId,
+          armorEquipmentId: row.armorEquipmentId,
+          amuletInstanceId: row.amuletInstanceId,
+          artifactId: row.artifactId,
+          godListSlotId: row.godListSlotId,
+          wp10EquipmentIdsJson: row.wp10EquipmentIdsJson,
+          wp10AmuletId: row.wp10AmuletId,
+          wp10ArtifactId: row.wp10ArtifactId,
+          wp10RuneIdsJson: row.wp10RuneIdsJson,
+          createdAt: row.createdAt,
+        };
+      }
+
       const mappedHeroId = swapPairId(row.heroId, heroIdA, heroIdB)!;
+      const peerRow = rowByHeroId.get(mappedHeroId) ?? null;
+
+      // 神格槽有武将模板白名单：若换入的新武将不允许装备该神格槽，自动置 null 防止预设激活失败。
+      let nextGodListSlotId = row.godListSlotId;
+      if (nextGodListSlotId !== null && rosterContext) {
+        const slotIdNum = Number(nextGodListSlotId);
+        const allowed = Number.isInteger(slotIdNum)
+          ? rosterContext.godAllowedTemplatesBySlot.get(slotIdNum)
+          : undefined;
+        const mappedTemplateId = heroTemplateById.get(mappedHeroId);
+        if (allowed && allowed.length > 0 && (!mappedTemplateId || !allowed.includes(mappedTemplateId))) {
+          nextGodListSlotId = null;
+        }
+      }
+
       const hasWp10Snapshot =
         row.wp10EquipmentIdsJson !== null ||
         row.wp10AmuletId !== null ||
         row.wp10ArtifactId !== null ||
         row.wp10RuneIdsJson !== null;
+
+      let nextWp10EquipmentIdsJson = row.wp10EquipmentIdsJson;
+      let nextWp10AmuletId = row.wp10AmuletId;
+      let nextWp10RuneIdsJson = row.wp10RuneIdsJson;
+      let nextWp10ArtifactId = row.wp10ArtifactId;
+
+      if (hasWp10Snapshot) {
+        if (!swapEquipment) {
+          if (peerRow) {
+            // 同预设内 A/B 均在场且不换装备：把装备/护符/符石快照跟回原武将，不覆写为实时穿戴。
+            nextWp10EquipmentIdsJson = peerRow.wp10EquipmentIdsJson;
+            nextWp10AmuletId = peerRow.wp10AmuletId;
+            nextWp10RuneIdsJson = peerRow.wp10RuneIdsJson;
+          } else {
+            // 预设仅含单侧且不换装备：用新武将自身互换后不与同预设其他行冲突的实时穿戴替代，避免引用仍属旧将的装备。
+            const ownEquips = source.wp10Equipment
+              .filter(
+                (eqRow) =>
+                  (wp10EquipOwnerAfter.get(eqRow.id) ?? null) === mappedHeroId &&
+                  !otherRowsEquipIds.has(eqRow.id),
+              )
+              .map((eqRow) => eqRow.id)
+              .sort();
+            const ownAmulet = pickFirstAmuletId(mappedHeroId);
+            const ownRunes = (runeIdsByOwnerAfter.get(mappedHeroId) ?? []).filter(
+              (id) => !otherRowsRuneIds.has(id),
+            );
+            nextWp10EquipmentIdsJson = row.wp10EquipmentIdsJson !== null ? JSON.stringify(ownEquips) : null;
+            nextWp10AmuletId = ownAmulet && !otherRowsAmuletIds.has(ownAmulet) ? ownAmulet : null;
+            nextWp10RuneIdsJson = row.wp10RuneIdsJson !== null ? JSON.stringify(ownRunes) : null;
+          }
+        }
+        if (!swapArtifact) {
+          if (peerRow) {
+            nextWp10ArtifactId = peerRow.wp10ArtifactId;
+          } else {
+            const ownArtifact = pickFirstArtifactId(mappedHeroId);
+            nextWp10ArtifactId =
+              ownArtifact && !otherRowsArtifactIds.has(ownArtifact) ? ownArtifact : null;
+          }
+        }
+      }
+
       return {
         playerId: row.playerId,
         setId: row.setId,
@@ -405,22 +870,11 @@ export function computeSwitchPlan(
         armorEquipmentId: row.armorEquipmentId,
         amuletInstanceId: row.amuletInstanceId,
         artifactId: row.artifactId,
-        godListSlotId: row.godListSlotId,
-        wp10EquipmentIdsJson:
-          hasWp10Snapshot && row.wp10EquipmentIdsJson !== null
-            ? JSON.stringify(
-                source.wp10Equipment
-                  .filter((eqRow) => (wp10EquipOwnerAfter.get(eqRow.id) ?? null) === mappedHeroId)
-                  .map((eqRow) => eqRow.id)
-                  .sort(),
-              )
-            : row.wp10EquipmentIdsJson,
-        wp10AmuletId: hasWp10Snapshot ? pickFirstAmuletId(mappedHeroId) : row.wp10AmuletId,
-        wp10ArtifactId: hasWp10Snapshot ? pickFirstArtifactId(mappedHeroId) : row.wp10ArtifactId,
-        wp10RuneIdsJson:
-          hasWp10Snapshot && row.wp10RuneIdsJson !== null
-            ? JSON.stringify(runeIdsByOwnerAfter.get(mappedHeroId) ?? [])
-            : row.wp10RuneIdsJson,
+        godListSlotId: nextGodListSlotId,
+        wp10EquipmentIdsJson: nextWp10EquipmentIdsJson,
+        wp10AmuletId: nextWp10AmuletId,
+        wp10ArtifactId: nextWp10ArtifactId,
+        wp10RuneIdsJson: nextWp10RuneIdsJson,
         createdAt: row.createdAt,
       };
     });
@@ -440,6 +894,7 @@ export function computeSwitchPlan(
         before: buildSideSnapshot(
           heroA,
           source.formationRow,
+          soulABefore,
           sideOptions.wp10EquipmentBefore,
           sideOptions.wp10AmuletsBefore,
           sideOptions.wp10ArtifactsBefore,
@@ -449,6 +904,7 @@ export function computeSwitchPlan(
         after: buildSideSnapshot(
           heroAAfter,
           mainFormationRowAfter,
+          soulAAfter,
           wp10EquipAfter,
           wp10AmuletAfter,
           wp10ArtifactAfter,
@@ -460,6 +916,7 @@ export function computeSwitchPlan(
         before: buildSideSnapshot(
           heroB,
           source.formationRow,
+          soulBBefore,
           sideOptions.wp10EquipmentBefore,
           sideOptions.wp10AmuletsBefore,
           sideOptions.wp10ArtifactsBefore,
@@ -469,6 +926,7 @@ export function computeSwitchPlan(
         after: buildSideSnapshot(
           heroBAfter,
           mainFormationRowAfter,
+          soulBAfter,
           wp10EquipAfter,
           wp10AmuletAfter,
           wp10ArtifactAfter,
@@ -484,6 +942,7 @@ export function computeSwitchPlan(
       { id: heroIdA, patch: heroPatchA },
       { id: heroIdB, patch: heroPatchB },
     ],
+    soulOps,
     ownerChanges,
     mainSlotsChanged: !slotsEqual(mainSlotsBefore, mainSlotsAfter),
     mainSlotsAfter,
@@ -500,10 +959,14 @@ export async function previewHeroSwitch(
   input: HeroSwitchRequest,
   now: number,
 ): Promise<HeroSwitchPreviewResponse> {
-  const source = await loadSourceState(repos, playerId);
-  const buildingRows = await repos.buildings.listByPlayer(playerId);
-  const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
-  return computeSwitchPlan(source, tables, playerId, input, now, buildingRows, techSpirit).preview;
+  const [source, buildingRows, techSpiritRow] = await Promise.all([
+    loadSourceState(repos, playerId),
+    repos.buildings.listByPlayer(playerId),
+    repos.techSpirit.findByPlayerId(playerId),
+  ]);
+  const rosterContext = await loadRosterContext(repos, tables, playerId, source.heroes);
+  const techSpirit = parseTechSpiritRow(techSpiritRow);
+  return computeSwitchPlan(source, tables, playerId, input, now, buildingRows, techSpirit, rosterContext).preview;
 }
 
 /**
@@ -521,14 +984,34 @@ export async function executeHeroSwitch(
   const beforeState = await settlePlayerState(repos, tables, playerId, now);
   const combatPowerBefore = beforeState.player.combatPower;
 
-  const source = await loadSourceState(repos, playerId);
-  const buildingRows = await repos.buildings.listByPlayer(playerId);
-  const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
-  const plan = computeSwitchPlan(source, tables, playerId, input, now, buildingRows, techSpirit);
+  const [source, buildingRows, techSpiritRow] = await Promise.all([
+    loadSourceState(repos, playerId),
+    repos.buildings.listByPlayer(playerId),
+    repos.techSpirit.findByPlayerId(playerId),
+  ]);
+  const rosterContext = await loadRosterContext(repos, tables, playerId, source.heroes);
+  const techSpirit = parseTechSpiritRow(techSpiritRow);
+  const plan = computeSwitchPlan(source, tables, playerId, input, now, buildingRows, techSpirit, rosterContext);
 
   // 1) 武将实例行进度字段互换
   for (const update of plan.heroUpdates) {
     await repos.heroes.update(update.id, update.patch);
+  }
+
+  // 1.5) WP9 聚魂（player_souls）无损互换（双侧直接换列，单侧同事务删旧插新，不撞唯一索引）
+  for (const op of plan.soulOps) {
+    if (op.kind === 'update') {
+      await repos.wp9.souls.update(playerId, op.heroId, op.patch);
+    } else {
+      await repos.wp9.souls.deleteByPlayerHero(playerId, op.fromHeroId);
+      await repos.wp9.souls.insert({
+        id: randomUUID(),
+        playerId,
+        heroId: op.toHeroId,
+        ...op.row,
+        updatedAt: now,
+      });
+    }
   }
 
   // 2) 装备/护符/符石/法宝归属互换（两阶段清归属 → 写新归属，彻底规避任何瞬时槽位唯一约束冲突）

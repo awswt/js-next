@@ -66,6 +66,15 @@ function powerTone(before: number, after: number): string {
   return 'text-mist-200';
 }
 
+function formatSoulBrief(
+  soul: HeroSwitchPreviewResponse['heroA']['before']['soul'],
+): string {
+  const level = soul?.soulLevel ?? 1;
+  const total =
+    (soul?.blue ?? 0) + (soul?.purple ?? 0) + (soul?.orange ?? 0) + (soul?.red ?? 0);
+  return `Lv.${level} · ${formatNumber(total)}魂`;
+}
+
 function SideCompareCard({
   tag,
   pair,
@@ -107,6 +116,14 @@ function SideCompareCard({
             {before.star}★ → {after.star}★
           </dd>
         </div>
+        {before.soul || after.soul ? (
+          <div className="flex items-center justify-between gap-2">
+            <dt className="text-mist-300">聚魂</dt>
+            <dd className="tabular-nums text-mist-100">
+              {formatSoulBrief(before.soul)} → {formatSoulBrief(after.soul)}
+            </dd>
+          </div>
+        ) : null}
         <div className="flex items-center justify-between gap-2">
           <dt className="text-mist-300">参考战力</dt>
           <dd className={`tabular-nums font-semibold ${powerTone(before.combatPower, after.combatPower)}`}>
@@ -196,7 +213,7 @@ export function HeroSwitchCompareView({
               法宝：{preview.swapArtifact ? '跟随互换' : '保持原样'}
             </div>
             <div className="text-mist-300">
-              培养互换只改变培养进度、穿戴与站位，武将本身不变
+              培养互换同步无损转移等级、星级、聚魂、穿戴与站位，武将本身不变
             </div>
           </div>
 
@@ -238,7 +255,7 @@ export function HeroSwitchCompareView({
 
       <div className="flex items-center justify-between gap-3 pt-1">
         <span className="text-[12px] text-mist-300">
-          {confirming ? '请再次点击按钮确认执行' : '互换前可核对等级、星级、装备与站位变化'}
+          {confirming ? '请再次点击按钮确认执行' : '互换前可核对等级、星级、聚魂、装备与站位变化'}
         </span>
         <SealButton
           type="button"
@@ -268,12 +285,14 @@ function HeroPickerColumn({
   selectedId,
   heroes,
   formationSlots,
+  disabled = false,
   onSelect,
 }: {
   title: string;
   selectedId: string | null;
   heroes: readonly HeroState[];
   formationSlots: readonly number[];
+  disabled?: boolean;
   onSelect: (heroId: string) => void;
 }) {
   const heroGender = useHeroGenderStore((state) => state.gender);
@@ -290,6 +309,7 @@ function HeroPickerColumn({
           className="mt-1.5"
           ariaLabel={`选择${title}`}
           value={selectedId ?? ''}
+          disabled={disabled}
           onChange={onSelect}
           placeholder="请选择武将"
           options={heroes.map((hero) => ({
@@ -353,35 +373,55 @@ export function HeroSwitchModal({
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const requestSeqRef = useRef(0);
+  const wasOpenRef = useRef(false);
 
+  // 弹窗每次打开时重置二次确认与上次错误/开关态，并按当前有效武将列表初始化默认选择；
+  // 已打开状态下仅在原选中 ID 失效时自动回退，绝不静默把同人选择改成第三个无关武将。
   useEffect(() => {
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
     if (!open) return;
+
     const validIds = new Set(switchableHeroes.map((hero) => hero.id));
-    const nextA =
-      (heroIdA && validIds.has(heroIdA) ? heroIdA : null) ??
-      (initialHeroIdA && validIds.has(initialHeroIdA) ? initialHeroIdA : null) ??
-      switchableHeroes[0]?.id ??
-      null;
-    const nextB =
-      (heroIdB && validIds.has(heroIdB) && heroIdB !== nextA ? heroIdB : null) ??
-      (initialHeroIdB && validIds.has(initialHeroIdB) && initialHeroIdB !== nextA ? initialHeroIdB : null) ??
-      switchableHeroes.find((hero) => hero.id !== nextA)?.id ??
-      null;
-    if (nextA !== heroIdA) setHeroIdA(nextA);
-    if (nextB !== heroIdB) setHeroIdB(nextB);
+    if (justOpened) {
+      setConfirming(false);
+      setExecuteError(null);
+      setSwapEquipment(true);
+      setSwapArtifact(true);
+      const nextA =
+        (initialHeroIdA && validIds.has(initialHeroIdA) ? initialHeroIdA : null) ??
+        switchableHeroes[0]?.id ??
+        null;
+      const nextB =
+        (initialHeroIdB && validIds.has(initialHeroIdB) && initialHeroIdB !== nextA
+          ? initialHeroIdB
+          : null) ??
+        switchableHeroes.find((hero) => hero.id !== nextA)?.id ??
+        null;
+      setHeroIdA(nextA);
+      setHeroIdB(nextB);
+      return;
+    }
+
+    if (heroIdA && !validIds.has(heroIdA)) {
+      setHeroIdA(switchableHeroes[0]?.id ?? null);
+    }
+    if (heroIdB && !validIds.has(heroIdB)) {
+      setHeroIdB(switchableHeroes.find((hero) => hero.id !== heroIdA)?.id ?? null);
+    }
   }, [open, switchableHeroes, initialHeroIdA, initialHeroIdB, heroIdA, heroIdB]);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.isComposing) {
+      if (event.key === 'Escape' && !event.isComposing && !busy) {
         event.stopPropagation();
         onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, busy, onClose]);
 
   useEffect(() => {
     const seq = ++requestSeqRef.current;
@@ -459,7 +499,9 @@ export function HeroSwitchModal({
   return (
     <div
       className="fixed inset-0 z-[95] flex items-center justify-center bg-ink-950/78 p-3 backdrop-blur-sm sm:p-6"
-      onClick={() => onClose()}
+      onClick={() => {
+        if (!busy) onClose();
+      }}
     >
       <div
         role="dialog"
@@ -472,14 +514,15 @@ export function HeroSwitchModal({
           <div>
             <h2 className="gold-text font-display text-[20px] font-semibold">武将互换 · 培养无损转换</h2>
             <p className="mt-0.5 text-[12px] text-mist-300">
-              等级、经验、星级与阵位对调；主角不参与互换
+              等级、经验、星级、聚魂与阵位对调；主角不参与互换
             </p>
           </div>
           <button
             type="button"
+            disabled={busy}
             onClick={onClose}
             aria-label="关闭武将互换"
-            className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full text-gold-100 hover:bg-white/10 ${FOCUS_RING}`}
+            className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full text-gold-100 hover:bg-white/10 disabled:opacity-40 ${FOCUS_RING}`}
           >
             <X size={20} aria-hidden="true" />
           </button>
@@ -492,18 +535,21 @@ export function HeroSwitchModal({
               selectedId={heroIdA}
               heroes={switchableHeroes}
               formationSlots={formation.filter((item) => item.heroId === heroIdA).map((item) => item.slot)}
+              disabled={busy}
               onSelect={(id) => changeSelection('A', id)}
             />
             <button
               type="button"
+              disabled={busy}
               aria-label="对调将 A 与将 B 选择"
               title="对调将 A 与将 B 选择"
               onClick={() => {
                 setConfirming(false);
+                setExecuteError(null);
                 setHeroIdA(heroIdB);
                 setHeroIdB(heroIdA);
               }}
-              className={`self-center inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-gold-100 hover:bg-white/[0.12] ${FOCUS_RING}`}
+              className={`self-center inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-gold-100 hover:bg-white/[0.12] disabled:opacity-40 ${FOCUS_RING}`}
             >
               <ArrowLeftRight size={18} aria-hidden="true" />
             </button>
@@ -512,6 +558,7 @@ export function HeroSwitchModal({
               selectedId={heroIdB}
               heroes={switchableHeroes}
               formationSlots={formation.filter((item) => item.heroId === heroIdB).map((item) => item.slot)}
+              disabled={busy}
               onSelect={(id) => changeSelection('B', id)}
             />
           </div>
@@ -522,6 +569,7 @@ export function HeroSwitchModal({
               disabled={busy}
               onCheckedChange={(checked) => {
                 setConfirming(false);
+                setExecuteError(null);
                 setSwapEquipment(checked);
               }}
               label="同时互换装备/护符/符石"
@@ -536,6 +584,7 @@ export function HeroSwitchModal({
               disabled={busy}
               onCheckedChange={(checked) => {
                 setConfirming(false);
+                setExecuteError(null);
                 setSwapArtifact(checked);
               }}
               label="同时互换法宝"

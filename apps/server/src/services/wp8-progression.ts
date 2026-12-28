@@ -270,12 +270,15 @@ async function readShengjieLotteryRow(
       baodiTimes: Number(row.baodi_times ?? 0),
       dateKey: String(row.date_key ?? ''),
     };
-  } catch {
-    return null;
+  } catch (error) {
+    // 仅在绕过 ensure 的极少数直调缺表场景兜底返回 null；真实 DB/事务异常不可静默吞掉导致保底清零。
+    const message = error instanceof Error ? error.message : String(error);
+    if (/no such table|does not exist/i.test(message)) return null;
+    throw error;
   }
 }
 
-/** 先 SELECT 后 UPDATE/INSERT（兼容 SQLite/PG），并在事务内执行。 */
+/** 单条原子 UPSERT（兼容 SQLite / PostgreSQL），并在事务内执行。 */
 async function writeShengjieLotteryRow(
   exec: DbExecutor | undefined,
   row: ShengjieLotteryRow,
@@ -283,29 +286,54 @@ async function writeShengjieLotteryRow(
 ): Promise<void> {
   if (!exec) return;
   try {
-    const existing = await queryRawRows<{ player_id: string }>(
+    await runRawStatement(
       exec,
-      sql`SELECT player_id FROM player_shengjie_lottery_state WHERE player_id = ${row.playerId} LIMIT 1`,
+      sql`INSERT INTO player_shengjie_lottery_state (player_id, bag_id, free_times, money_times, gold_times, baodi_times, date_key, updated_at)
+        VALUES (${row.playerId}, ${row.bagId}, ${row.freeTimes}, ${row.moneyTimes}, ${row.goldTimes}, ${row.baodiTimes}, ${row.dateKey}, ${now})
+        ON CONFLICT (player_id) DO UPDATE SET
+          bag_id = ${row.bagId},
+          free_times = ${row.freeTimes},
+          money_times = ${row.moneyTimes},
+          gold_times = ${row.goldTimes},
+          baodi_times = ${row.baodiTimes},
+          date_key = ${row.dateKey},
+          updated_at = ${now}`,
     );
-    if (existing.length > 0) {
-      await runRawStatement(
-        exec,
-        sql`UPDATE player_shengjie_lottery_state
-          SET bag_id = ${row.bagId}, free_times = ${row.freeTimes}, money_times = ${row.moneyTimes}, gold_times = ${row.goldTimes}, baodi_times = ${row.baodiTimes}, date_key = ${row.dateKey}, updated_at = ${now}
-          WHERE player_id = ${row.playerId}`,
-      );
-    } else {
-      await runRawStatement(
-        exec,
-        sql`INSERT INTO player_shengjie_lottery_state (player_id, bag_id, free_times, money_times, gold_times, baodi_times, date_key, updated_at)
-          VALUES (${row.playerId}, ${row.bagId}, ${row.freeTimes}, ${row.moneyTimes}, ${row.goldTimes}, ${row.baodiTimes}, ${row.dateKey}, ${now})`,
-      );
-    }
   } catch (error) {
     // 表尚未建（极少数绕过 ensure 的直调场景）时保底不炸主流程；正常路由均已 ensure。
     const message = error instanceof Error ? error.message : String(error);
     if (!/no such table|does not exist/i.test(message)) throw error;
   }
+}
+
+/**
+ * 解析圣阶当日抽卡次数（权威源为 player_shengjie_lottery_state）：
+ * - 当状态行存在且 date_key === today：直接使用状态行计数（分解/升阶删卡不回退日次数）；
+ * - 当状态行存在且 date_key !== today：跨 UTC 日切重置日次数为 0（baodi_times 跨日保留）；
+ * - 首次无状态行时，fallback 现存卡表计数以兼容历史老存档平滑迁移。
+ */
+async function resolveShengjieDailyCounts(
+  repos: Repositories,
+  playerId: string,
+  today: string,
+  lotteryRow: ShengjieLotteryRow | null,
+): Promise<{ free: number; money: number; gold: number }> {
+  if (lotteryRow) {
+    if (lotteryRow.dateKey === today) {
+      return {
+        free: Math.max(0, lotteryRow.freeTimes),
+        money: Math.max(0, lotteryRow.moneyTimes),
+        gold: Math.max(0, lotteryRow.goldTimes),
+      };
+    }
+    return { free: 0, money: 0, gold: 0 };
+  }
+  const [free, money, gold] = await Promise.all([
+    repos.wp8.shengjieCards.countBySourceDate(playerId, 'free', today),
+    repos.wp8.shengjieCards.countBySourceDate(playerId, 'money', today),
+    repos.wp8.shengjieCards.countBySourceDate(playerId, 'gold', today),
+  ]);
+  return { free, money, gold };
 }
 
 function normalizeQueue(raw: string): Wp8BookCopyJob[] {
@@ -496,6 +524,7 @@ async function chargeCurrency(
   currency: Wp8CurrencyKey | 'none',
   amount: number,
   now: number,
+  consumeMeta?: { productKind: string; productRefId?: string },
 ): Promise<PlayerRow> {
   const cost = Math.max(0, Math.ceil(amount));
   if (currency === 'none' || cost === 0) return player;
@@ -510,11 +539,13 @@ async function chargeCurrency(
   const patch = { [currency]: balance - cost, updatedAt: now } as Partial<PlayerRow>;
   await repos.players.update(player.id, patch);
   if (currency === 'gold' && cost > 0) {
+    const productKind = consumeMeta?.productKind ?? 'wp8_progression';
+    const productRefId = consumeMeta?.productRefId ?? `${player.id}:${now}`;
     await repos.p97Consume.recordGold(player.id, {
       amount: cost,
-      productKind: 'wp8_progression',
-      productRefId: `${player.id}:${now}`,
-      idempotencyKey: `wp8_progression:${player.id}:${now}:${randomUUID()}`,
+      productKind,
+      productRefId,
+      idempotencyKey: `${productKind}:${player.id}:${now}:${randomUUID()}`,
       now,
     });
   }
@@ -579,12 +610,11 @@ export async function getWp8ProgressionState(
   const lotteryCosts = [...pack.tables.general_shengjie_lottery_costs].sort(
     (a, b) => a.times - b.times,
   );
-  const sourceCount = (source: 'free' | 'money' | 'gold') =>
-    cards.filter((row) => row.source === source && row.acquiredDateKey === today).length;
-  const freeCount = sourceCount('free');
-  const moneyCount = sourceCount('money');
-  const goldCount = sourceCount('gold');
   const lotteryRow = await readShengjieLotteryRow(executor, playerId);
+  const dailyCounts = await resolveShengjieDailyCounts(repos, playerId, today, lotteryRow);
+  const freeCount = dailyCounts.free;
+  const moneyCount = dailyCounts.money;
+  const goldCount = dailyCounts.gold;
   const bagIds = listShengjieBagIds(pack.tables);
   const generalSeal = await repos.wp7.currencies.get(playerId, SHENGJIE_SEAL_CURRENCY);
   const costForNext = (nextTime: number) =>
@@ -639,7 +669,7 @@ export async function getWp8ProgressionState(
       selectedPoolId: star.selectedPoolId,
       pool: star.pool,
       activeChallenge: star.active,
-      reviveFreeUsed: star.active?.usedRevives ?? 0,
+      reviveFreeUsed: Math.min(params.revive_free_times, star.active?.usedRevives ?? 0),
       reviveFreeLimit: params.revive_free_times,
       reviveGoldCost: params.revive_gold_cost,
       breakthroughChancePct: generalStarBreakthroughChancePct(pack.tables, star.starLevel),
@@ -975,7 +1005,9 @@ export async function drawShengjieCard(
       validBagIds,
     });
   }
-  const usedToday = await repos.wp8.shengjieCards.countBySourceDate(playerId, mode, today);
+  const previousLottery = await readShengjieLotteryRow(executor, playerId);
+  const dailyCounts = await resolveShengjieDailyCounts(repos, playerId, today, previousLottery);
+  const usedToday = dailyCounts[mode];
   const limit =
     mode === 'free' ? lottery.free_times : mode === 'money' ? lottery.money_times : lottery.gold_times;
   if (usedToday >= limit) throw appError('CONFLICT', '今日该类型升阶抽卡次数已用完');
@@ -996,10 +1028,12 @@ export async function drawShengjieCard(
     currency = 'gold';
     cost = costRow.gold_cost;
   }
-  player = await chargeCurrency(repos, player, currency, cost, now);
+  player = await chargeCurrency(repos, player, currency, cost, now, {
+    productKind: 'wp8_shengjie_draw',
+    productRefId: `${today}:bag${bagIdInput ?? 0}:${usedToday + 1}`,
+  });
 
   // 保底计数跨 UTC 日累计（原版保底不清零，仅 free/money/gold 日次数按日切重置）。
-  const previousLottery = await readShengjieLotteryRow(executor, playerId);
   const priorBaodi = previousLottery?.baodiTimes ?? 0;
   const isBaodi = priorBaodi + 1 >= SHENGJIE_BAODI_THRESHOLD;
   const outcome = isBaodi
@@ -1021,9 +1055,9 @@ export async function drawShengjieCard(
   const isHighTier =
     outcome.rank === SHENGJIE_HIGH_RANK || outcome.template.card_rank === SHENGJIE_HIGH_RANK;
   const nextBaodi = isHighTier ? 0 : priorBaodi + 1;
-  const freeAfter = await repos.wp8.shengjieCards.countBySourceDate(playerId, 'free', today);
-  const moneyAfter = await repos.wp8.shengjieCards.countBySourceDate(playerId, 'money', today);
-  const goldAfter = await repos.wp8.shengjieCards.countBySourceDate(playerId, 'gold', today);
+  const freeAfter = dailyCounts.free + (mode === 'free' ? 1 : 0);
+  const moneyAfter = dailyCounts.money + (mode === 'money' ? 1 : 0);
+  const goldAfter = dailyCounts.gold + (mode === 'gold' ? 1 : 0);
   await writeShengjieLotteryRow(
     executor,
     {
@@ -1085,22 +1119,42 @@ export async function disassembleShengjieCard(
   let template: NonNullable<ReturnType<typeof findShengjieTemplateById>>;
   let firstCard: PlayerShengjieCardRow | null = null;
   const count = input.count ?? 1;
+  if (!Number.isInteger(count) || count < 1) {
+    throw appError('VALIDATION_ERROR', '分解数量须为正整数', { count });
+  }
   if (input.cardId !== undefined) {
     firstCard = await repos.wp8.shengjieCards.findById(playerId, input.cardId);
     if (!firstCard) throw appError('NOT_FOUND', '卡牌不存在或不属于当前玩家');
     const found = findShengjieTemplateById(pack.tables, firstCard.templateId);
     if (!found) throw appError('INTERNAL_ERROR', '卡牌模板不存在');
+    if (input.templateId !== undefined || input.originId !== undefined) {
+      const requested = resolveShengjieTargetTemplate(pack, input);
+      if (requested.upgrade_start_id !== found.upgrade_start_id) {
+        throw appError('VALIDATION_ERROR', 'cardId 与指定模板或 originId 不匹配');
+      }
+    }
+    if (firstCard.upgradeId > found.upgrade_start_id) {
+      throw appError('CONFLICT', '已升阶的主卡不可分解为将印', {
+        cardId: firstCard.id,
+        upgradeId: firstCard.upgradeId,
+        baseUpgradeId: found.upgrade_start_id,
+      });
+    }
     template = found;
   } else {
     template = resolveShengjieTargetTemplate(pack, input);
   }
   const canonicalTemplateId = wp8ShengjieTemplateId(template.upgrade_start_id);
   const owned = await repos.wp8.shengjieCards.listByTemplate(playerId, canonicalTemplateId);
+  // 仅允许分解未升阶的基础白卡，并按 createdAt DESC 优先拆最新获得的多余副本，保护最早的主卡。
+  const disassemblable = owned
+    .filter((row) => row.upgradeId === template.upgrade_start_id)
+    .sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
   const ordered = firstCard
-    ? [firstCard, ...owned.filter((row) => row.id !== firstCard!.id)]
-    : owned;
-  if (count < 1 || ordered.length < count) {
-    throw appError('PREREQUISITE_NOT_MET', `同名圣阶卡不足（需要 ${count} 张，持有 ${ordered.length} 张）`, {
+    ? [firstCard, ...disassemblable.filter((row) => row.id !== firstCard!.id)]
+    : disassemblable;
+  if (ordered.length < count) {
+    throw appError('PREREQUISITE_NOT_MET', `可分解的未升阶同名圣阶卡不足（需要 ${count} 张，可分解 ${ordered.length} 张）`, {
       required: count,
       available: ordered.length,
     });
@@ -1322,7 +1376,7 @@ async function simulateGeneralStarBattle(
   const ctx = await loadPlayerBattleContext(repos, loadedTables, playerId, techSpirit, {
     fairyId: player.fairyId ?? null,
   });
-  const units: BattleUnitSnapshot[] = [...ctx.units];
+  const baseUnits: BattleUnitSnapshot[] = [...ctx.units];
   // 多将上阵：lineupPoolIds 非空时注入全部存活候选（跳过阵亡将）；否则回退旧 selectedPoolId 单将逻辑。
   const isMultiLineup = star.lineupPoolIds.length > 0;
   const deadSet = new Set(star.deadPoolIds);
@@ -1331,6 +1385,7 @@ async function simulateGeneralStarBattle(
     : star.selectedPoolId
       ? [star.selectedPoolId]
       : [];
+  const selectedToDeploy: Array<{ entry: (typeof star.pool)[number]; hero: NonNullable<ReturnType<typeof loadedTables.heroesById.get>> }> = [];
   const deployed = new Set<string>();
   for (const poolEntryId of lineupIds) {
     if (isMultiLineup && deadSet.has(poolEntryId)) continue;
@@ -1339,28 +1394,32 @@ async function simulateGeneralStarBattle(
     const selected = star.pool.find((entry) => entry.id === poolEntryId);
     if (!selected) continue;
     const hero = loadedTables.heroesById.get(selected.templateId);
-    if (hero) {
-      const occupied = new Set(units.map((unit) => unit.slot));
-      let slot = 0;
-      while (slot < 8 && occupied.has(slot)) slot += 1;
-      if (slot < 8) {
-        units.push(
-          createBattleUnitSnapshot({
-            id: `wp8_selected_${selected.id}`,
-            side: 'PLAYER',
-            slot,
+    if (hero) selectedToDeploy.push({ entry: selected, hero });
+  }
+  // 九宫格共 9 槽（0..8）：若主阵型 + 选将总数超过 9，优先保留全部选中的将星，从主阵型末尾腾出非首槽位。
+  const maxBaseCount = Math.max(0, 9 - selectedToDeploy.length);
+  const units: BattleUnitSnapshot[] = baseUnits.slice(0, maxBaseCount);
+  for (const { entry: selected, hero } of selectedToDeploy) {
+    const occupied = new Set(units.map((unit) => unit.slot));
+    let slot = 0;
+    while (slot < 9 && occupied.has(slot)) slot += 1;
+    if (slot < 9) {
+      units.push(
+        createBattleUnitSnapshot({
+          id: `wp8_selected_${selected.id}`,
+          side: 'PLAYER',
+          slot,
+          hero,
+          stats: computeHeroStats({
             hero,
-            stats: computeHeroStats({
-              hero,
-              level: Math.max(1, player.level),
-              star: 1,
-            }),
-            tables: loadedTables,
-            name: selected.name,
-            formationTemplateId: ctx.formationTemplateId,
+            level: Math.max(1, player.level),
+            star: 1,
           }),
-        );
-      }
+          tables: loadedTables,
+          name: selected.name,
+          formationTemplateId: ctx.formationTemplateId,
+        }),
+      );
     }
   }
   if (units.length === 0) throw appError('FORMATION_INVALID', '请先布阵再发起将星挑战');
@@ -1392,8 +1451,16 @@ export async function refreshGeneralStarPool(
   let player = await lockPlayer(repos, playerId);
   const today = utcDateString(now);
   const star = normalizeStar(await repos.wp8.generalStar.findByPlayerId(playerId), today);
+  if (star.active && !star.active.won) {
+    throw appError('CONFLICT', '存在未结算的将星挑战，请先复活完成后再刷新将星池', {
+      challengeId: star.active.id,
+    });
+  }
   const quote = calcGeneralStarRefreshCost(pack.tables, star.refreshUsed);
-  player = await chargeCurrency(repos, player, quote.currency, quote.amount, now);
+  player = await chargeCurrency(repos, player, quote.currency, quote.amount, now, {
+    productKind: 'wp8_general_star_refresh',
+    productRefId: `${today}:${star.refreshUsed + 1}`,
+  });
   star.pool = buildGeneralStarPoolEntries(pack.tables, loadedTables.heroes, seed >>> 0);
   if (!star.pool.some((entry) => entry.id === star.selectedPoolId)) star.selectedPoolId = null;
   const refreshedIds = new Set(star.pool.map((entry) => entry.id));
@@ -1431,6 +1498,9 @@ export async function selectGeneralStarGeneral(
     if (!star.pool.some((item) => item.id === id)) {
       throw appError('NOT_FOUND', `将星池不存在该候选：${id}`);
     }
+    if (star.deadPoolIds.includes(id)) {
+      throw appError('CONFLICT', `候选将 ${id} 已阵亡，请先复活后再上阵`, { poolId: id });
+    }
   }
   star.lineupPoolIds = uniqueIds;
   const preferred =
@@ -1438,7 +1508,6 @@ export async function selectGeneralStarGeneral(
       ? poolIdOrInput.poolId
       : uniqueIds[0]!;
   star.selectedPoolId = preferred;
-  star.deadPoolIds = star.deadPoolIds.filter((id) => uniqueIds.includes(id));
   star.dailyDateKey = today;
   await saveStar(repos, playerId, star, now);
   const selected = star.pool.find((item) => item.id === star.selectedPoolId)!;
@@ -1471,7 +1540,10 @@ export async function challengeGeneralStar(
     });
   }
   const quote = calcGeneralStarChallengeCost(pack.tables, star.dailyUsed);
-  player = await chargeCurrency(repos, player, quote.currency, quote.amount, now);
+  player = await chargeCurrency(repos, player, quote.currency, quote.amount, now, {
+    productKind: 'wp8_general_star_challenge',
+    productRefId: `${today}:${star.dailyUsed + 1}`,
+  });
 
   if (star.pool.length === 0) {
     star.pool = buildGeneralStarPoolEntries(pack.tables, loadedTables.heroes, seeds[0] ?? 1);
@@ -1525,7 +1597,11 @@ export async function challengeGeneralStar(
       : star.selectedPoolId
         ? [star.selectedPoolId]
         : [];
-    star.deadPoolIds = Array.from(new Set([...star.deadPoolIds, ...deployedIds]));
+    const defeatedSelectedIds = report.finalUnits
+      .filter((unit) => unit.id.startsWith('wp8_selected_') && !unit.alive)
+      .map((unit) => unit.id.slice('wp8_selected_'.length));
+    const newlyDead = defeatedSelectedIds.length > 0 ? defeatedSelectedIds : deployedIds;
+    star.deadPoolIds = Array.from(new Set([...star.deadPoolIds, ...newlyDead]));
     star.active = {
       id: randomUUID(),
       enemyTemplateIds,
@@ -1579,26 +1655,53 @@ export async function reviveGeneralStarChallenge(
   const targeted = Boolean(input.heroId || input.poolId);
   let targetPoolId: string | null = null;
   if (targeted) {
-    const key = input.poolId ?? input.heroId!;
-    const entry = star.pool.find(
-      (item) =>
-        item.id === key ||
-        item.templateId === key ||
-        String(item.sourceTemplateId) === key ||
-        (input.heroId !== undefined && (item.templateId === input.heroId || item.id === input.heroId)),
-    );
-    if (!entry) throw appError('NOT_FOUND', `将星池不存在该复活候选：${key}`);
+    const byPoolId = input.poolId
+      ? star.pool.find((item) => item.id === input.poolId) ?? null
+      : null;
+    if (input.poolId && !byPoolId) {
+      throw appError('NOT_FOUND', `将星池不存在该复活候选：${input.poolId}`);
+    }
+    const byHeroId = input.heroId
+      ? star.pool.find(
+          (item) =>
+            item.id === input.heroId ||
+            item.templateId === input.heroId ||
+            String(item.sourceTemplateId) === input.heroId,
+        ) ?? null
+      : null;
+    if (input.heroId && !byHeroId) {
+      throw appError('NOT_FOUND', `将星池不存在该复活候选：${input.heroId}`);
+    }
+    if (byPoolId && byHeroId && byPoolId.id !== byHeroId.id) {
+      throw appError('VALIDATION_ERROR', 'poolId 与 heroId 指向不同的将星候选', {
+        poolId: input.poolId,
+        heroId: input.heroId,
+      });
+    }
+    const entry = byPoolId ?? byHeroId!;
+    if (!star.deadPoolIds.includes(entry.id)) {
+      throw appError('CONFLICT', '该将星候选当前未阵亡，无需复活', {
+        poolId: entry.id,
+        deadPoolIds: star.deadPoolIds,
+      });
+    }
     targetPoolId = entry.id;
   }
   const params = getGeneralStarParams(pack.tables);
   const freeRemaining = Math.max(0, params.revive_free_times - star.active.usedRevives);
   const free = freeRemaining > 0;
   const cost = free ? 0 : params.revive_gold_cost;
-  if (!free) player = await chargeCurrency(repos, player, 'gold', cost, now);
+  if (!free) {
+    player = await chargeCurrency(repos, player, 'gold', cost, now, {
+      productKind: 'wp8_general_star_revive',
+      productRefId: `${star.active.id}:${star.active.usedRevives + 1}`,
+    });
+  }
 
+  // 指定目标时仅复活目标将；无定向复活（主按钮复活继续）时复活全部阵亡选将参与再战，再战若阵亡由战报重新记录。
   const nextDeadIds = targetPoolId
     ? star.deadPoolIds.filter((id) => id !== targetPoolId)
-    : star.deadPoolIds;
+    : [];
   const battleStar: StarState = targetPoolId
     ? {
         ...star,
@@ -1615,7 +1718,10 @@ export async function reviveGeneralStarChallenge(
         ),
         deadPoolIds: nextDeadIds,
       }
-    : star;
+    : {
+        ...star,
+        deadPoolIds: [],
+      };
 
   const battleSeed = seeds[0] ?? 1;
   const report = await simulateGeneralStarBattle(
@@ -1646,14 +1752,20 @@ export async function reviveGeneralStarChallenge(
     star.active = null;
     star.deadPoolIds = [];
   } else {
-    star.deadPoolIds = nextDeadIds;
+    // 按本次战报真实存活态更新阵亡集，避免残余旧 active.deadPoolIds 覆盖已复活且存活的将星。
+    const defeatedInRevive = report.finalUnits
+      .filter((unit) => unit.id.startsWith('wp8_selected_') && !unit.alive)
+      .map((unit) => unit.id.slice('wp8_selected_'.length));
+    const updatedDeadIds = Array.from(new Set([...nextDeadIds, ...defeatedInRevive]));
+    star.deadPoolIds = updatedDeadIds;
+    const { deadPoolIds: _staleDeadPoolIds, ...activeBase } = star.active;
     star.active = {
-      ...star.active,
+      ...activeBase,
       seed: battleSeed,
       usedRevives: star.active.usedRevives + 1,
       won: false,
       rounds: report.summary.roundsPlayed,
-      ...(nextDeadIds.length > 0 ? { deadPoolIds: nextDeadIds } : {}),
+      ...(updatedDeadIds.length > 0 ? { deadPoolIds: updatedDeadIds } : {}),
     };
   }
   star.dailyDateKey = today;

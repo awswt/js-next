@@ -33,7 +33,6 @@ export const wave6aPracticeExchangeRoutes: FastifyPluginAsync = async (app) => {
     '/practice-exchange/state',
     { preHandler: auth },
     async (request): Promise<PracticeExchangeStateResponse> => {
-      await ensureWave6aGrowthSchema(ctx.db);
       const { playerId } = getAuth(request);
       const now = ctx.now();
       const result = await ctx.db.withTransaction(async (tx) => {
@@ -49,7 +48,6 @@ export const wave6aPracticeExchangeRoutes: FastifyPluginAsync = async (app) => {
       { preHandler: auth },
       async (request): Promise<PracticeExchangeActionResponse> => {
         parseInput(PracticeExchangeActionRequestSchema, request.body ?? {});
-        await ensureWave6aGrowthSchema(ctx.db);
         const { playerId } = getAuth(request);
         const now = ctx.now();
         const seed = ctx.nextSeed();

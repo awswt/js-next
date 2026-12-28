@@ -646,5 +646,51 @@ describe('Wave 6A T6A-1 主线自动征战托管 E2E', () => {
     expect(Number((ledgerRs.rows[0] as Record<string, unknown>).amount)).toBe(
       3 * CAMPAIGN_AUTO_FINISH_GOLD_PER_ROUND,
     );
+
+    // 已 FINISHED 任务不可被 stop 篡改回 IDLE（返回 409）
+    const stopFinished = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/campaign/auto/stop',
+      headers: h.headers,
+      payload: { stageId },
+    });
+    expect(stopFinished.statusCode).toBe(409);
+  });
+
+  it('体力不足暂停期间不累积免冷却信用，且到期满额时 stop 保持 FINISHED', async () => {
+    const h = await openHarness();
+    const stageId = pickStageId(h.app, 0);
+    const stage = h.app.context.tables.stagesById.get(stageId)!;
+    await seedCampaignProgress(h.app, h.playerId, stageId, 3, h.now());
+    await setPlayerResources(h.app, h.playerId, {
+      stamina: 0,
+      maxStamina: 120,
+      gold: 500,
+      lastStaminaAt: h.now(),
+    });
+
+    await postAction(h, 'start', { stageId, count: 4 });
+    // 0 体力空挂 3 轮时间后 refresh：无法结算，且计时锚点应推进到当前时刻
+    h.advance(CAMPAIGN_AUTO_INTERVAL_SEC * 3 * 1000);
+    const pausedRefresh = await postAction(h, 'refresh', { stageId });
+    expect(pausedRefresh.roundsSettled).toBe(0);
+    expect(pausedRefresh.task?.status).toBe('RUNNING');
+    expect(pausedRefresh.serverTime).toBe(h.now());
+
+    // 立刻补满体力后再 refresh：不得利用空挂时间瞬间免费结清 3 轮
+    await setPlayerResources(h.app, h.playerId, {
+      stamina: stage.staminaCost * 10,
+      maxStamina: 120,
+      gold: 500,
+      lastStaminaAt: h.now(),
+    });
+    const immediateRefresh = await postAction(h, 'refresh', { stageId });
+    expect(immediateRefresh.roundsSettled).toBe(0);
+
+    // 推进 4 轮时间使全部轮次到期后直接调用 stop：应保持 FINISHED 而非退回 IDLE
+    h.advance(CAMPAIGN_AUTO_INTERVAL_SEC * 4 * 1000);
+    const stopWhenDue = await postAction(h, 'stop', { stageId });
+    expect(stopWhenDue.roundsSettled).toBe(4);
+    expect(stopWhenDue.task?.status).toBe('FINISHED');
   });
 });

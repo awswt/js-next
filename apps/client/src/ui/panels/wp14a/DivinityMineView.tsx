@@ -24,6 +24,8 @@ export interface DivinityMineViewProps {
   cooldownRemainingMs: number;
   /** 玩家当前元宝余额；用于禁用元宝不足的收获档位。 */
   gold?: number;
+  /** 嵌入到封神榜页签时去掉外层重复滚动与内边距，避免双层滚动条。 */
+  embedded?: boolean;
   error?: string | null;
   onRetry?: () => void;
 }
@@ -61,6 +63,7 @@ export function DivinityMineView({
   busyKey,
   cooldownRemainingMs,
   gold,
+  embedded = false,
   error = null,
   onRetry,
 }: DivinityMineViewProps) {
@@ -72,7 +75,7 @@ export function DivinityMineView({
   return (
     <div
       data-testid="divinity-mine-view"
-      className="thin-scroll h-full min-h-0 overflow-y-auto p-3"
+      className={embedded ? 'min-h-0' : 'thin-scroll h-full min-h-0 overflow-y-auto p-3'}
     >
       <section
         data-testid="divinity-mine-overview"
@@ -196,17 +199,22 @@ export function DivinityMineView({
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
           {state.guards.map((guard, index) => {
             const key = `battle:${guard.slotIndex}`;
-            const guardDisabled = guard.defeated || inCooldown || busy;
+            const prevLocked = index > 0 && !state.guards[index - 1]?.defeated;
+            const guardDisabled = guard.defeated || prevLocked || inCooldown || busy;
             const statusText = guard.defeated
               ? '已击败 ✓'
-              : inCooldown
-                ? `挑战冷却中 ${cdSec} s`
-                : '可挑战';
+              : prevLocked
+                ? `需先击败第 ${index} 名守军`
+                : inCooldown
+                  ? `挑战冷却中 ${cdSec} s`
+                  : '可挑战';
             const buttonText = guard.defeated
               ? '已击败'
-              : inCooldown
-                ? `挑战冷却中 ${cdSec} s`
-                : '挑战守军';
+              : prevLocked
+                ? '前置未击败'
+                : inCooldown
+                  ? `挑战冷却中 ${cdSec} s`
+                  : '挑战守军';
             return (
               <article
                 key={key}

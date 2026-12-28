@@ -72,7 +72,7 @@ function OrangeSoulTierCard({
           <QuantityStepper
             value={amount}
             min={1}
-            max={999}
+            max={100}
             showSlider={false}
             showMaxButton={false}
             onChange={(next) => setAmountText(String(next))}
@@ -490,12 +490,7 @@ export function GeneralStarLineupSection({
   useEffect(() => {
     const validIds = new Set(pool.map((entry) => entry.id));
     const nextLineup = (generalStar.lineupPoolIds ?? []).filter((id) => validIds.has(id));
-    setSelectedIds((current) => {
-      const kept = current.filter((id) => validIds.has(id));
-      if (nextLineup.length > 0 && kept.length === 0) return nextLineup;
-      if (kept.length !== current.length) return kept;
-      return current;
-    });
+    setSelectedIds(nextLineup);
   }, [poolKey, lineupKey]);
   const full = selectedIds.length >= 5;
   const toggle = (id: string) => {

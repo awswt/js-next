@@ -109,7 +109,8 @@ describe('轨道 4（Wave D）：新商城补齐与外围体验统一', () => {
     expect(src).toContain('`${item.label} ×${formatNumber(item.amount)}`');
     expect(src).not.toContain('`${item.type} ×${item.amount}`');
     expect(src).toContain('wealthLoadFailed');
-    expect(src).toContain('godLoadFailed');
+    expect(src).toContain('divinityLoadMessage');
+    expect(src).toContain('<PracticeExchangeSection');
     expect(authSrc).toContain('const [guestName, setGuestName] = useState');
     expect(authSrc).toContain("tab === 'login' ?");
   });

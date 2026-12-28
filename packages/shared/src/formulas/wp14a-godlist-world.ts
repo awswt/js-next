@@ -348,7 +348,6 @@ export function summarizeGodListBonuses(
   let claimedAchievementCount = 0;
   for (const achievement of config.chengjius) {
     if (!claimed.has(achievement.id)) continue;
-    if (totalSlotLevels < achievement.needlevel) continue;
     claimedAchievementCount += 1;
     addEffect(total, achievement.type, achievement.param);
   }
@@ -414,7 +413,8 @@ export function buildGodSlotView(
 export function buildGodAchievementView(
   achievement: Wp14aGodChengjiu,
   claimedIds: readonly number[],
-  totalSlotLevels: number,
+  effectiveSlotLevel: number,
+  prevTierClaimed = true,
 ): Wp14aGodAchievementView {
   const claimed = claimedIds.includes(achievement.id);
   return {
@@ -425,7 +425,7 @@ export function buildGodAchievementView(
     type: achievement.type,
     param: achievement.param,
     claimed,
-    claimable: !claimed && totalSlotLevels >= achievement.needlevel,
+    claimable: !claimed && prevTierClaimed && effectiveSlotLevel >= achievement.needlevel,
   };
 }
 

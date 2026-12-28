@@ -18,6 +18,16 @@ const PREVIEW: HeroSwitchPreviewResponse = {
       level: 40,
       exp: 1250,
       star: 3,
+      soul: {
+        soulLevel: 8,
+        soulExp: 200,
+        blue: 10,
+        purple: 5,
+        orange: 2,
+        red: 1,
+        skillPoints: 3,
+        gatherLevel: 2,
+      },
       equipmentCount: 4,
       equipmentIds: ['eq-a-1'],
       amuletId: 'amulet-instance-secret-a',
@@ -32,6 +42,16 @@ const PREVIEW: HeroSwitchPreviewResponse = {
       level: 68,
       exp: 4800,
       star: 5,
+      soul: {
+        soulLevel: 2,
+        soulExp: 40,
+        blue: 3,
+        purple: 1,
+        orange: 0,
+        red: 0,
+        skillPoints: 0,
+        gatherLevel: 1,
+      },
       equipmentCount: 2,
       equipmentIds: ['eq-b-1'],
       amuletId: 'amulet-instance-secret-b',
@@ -114,6 +134,8 @@ describe('Wave 6A · T6A-3 武将互换前端', () => {
     expect(html).toContain('Lv.40 → Lv.68');
     expect(html).toContain('1,250 → 4,800');
     expect(html).toContain('3★ → 5★');
+    expect(html).toContain('聚魂');
+    expect(html).toContain('Lv.8 · 18魂 → Lv.2 · 4魂');
     expect(html).toContain('5,200 → 8,600');
     expect(html).toContain('text-jade-300');
     expect(html).toContain('text-cinnabar-400');

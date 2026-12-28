@@ -357,7 +357,7 @@ export function resolveShengjieBaodiDraw(
       if (template) {
         return {
           rank: template.card_rank,
-          bagId: bagId ?? bag.bag_id,
+          bagId: bag.bag_id,
           templateId: wp8ShengjieTemplateId(template.upgrade_start_id),
           template,
         };
@@ -419,7 +419,7 @@ export function resolveShengjieDraw(
   if (!template) return null;
   return {
     rank: rankSet.rank,
-    bagId: bag.id,
+    bagId: bag.bag_id,
     templateId: wp8ShengjieTemplateId(template.upgrade_start_id),
     template,
   };

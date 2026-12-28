@@ -10,9 +10,6 @@ import { z } from 'zod';
 import { SERVER_ROOT, type LoadedTables } from '../config/table-loader.js';
 import { appError } from '../lib/errors.js';
 
-/** 默认战斗失败冷却时长（ms），实际以 JSON 中 `cooldownMs` 为准。 */
-export const DIVINITY_COOLDOWN_MS = 60_000;
-
 const GodYieldRowSchema = z.object({
   level: z.number().int().positive(),
   stone: z.number().int().nonnegative(),
@@ -136,27 +133,33 @@ export function resolveDivinityGuardLevel(playerLevel: number, levelDown: number
 
 /**
  * 挑战请求的槽位规范化：
- * 1. 显式 `slotIndex`（0..4）优先；
- * 2. `idtroop` 先精确匹配 `godBonuss` 的 `idtroop`（0/2/4/6/8）；
- * 3. 未命中且为 1..5 整数时按 1..5 槽位号容错映射为 `idtroop - 1`。
+ * 1. 显式 `slotIndex`（0..4）必须有效；若同时提供 `idtroop`，必须与该槽位的 `godBonuss.idtroop` 精确一致；
+ * 2. 仅提供 `idtroop` 时精确匹配 `godBonuss` 的 `idtroop`（0/2/4/6/8），不做易碰撞的模糊回退。
  */
 export function normalizeDivinitySlotIndex(
   config: DivinityMineConfig,
   input: { idtroop?: number | undefined; slotIndex?: number | undefined },
 ): number {
   if (input.slotIndex !== undefined) {
-    if (Number.isInteger(input.slotIndex) && input.slotIndex >= 0 && input.slotIndex < config.godBonuss.length) {
-      return input.slotIndex;
+    if (!Number.isInteger(input.slotIndex) || input.slotIndex < 0 || input.slotIndex >= config.godBonuss.length) {
+      throw appError('VALIDATION_ERROR', '无效的守军 slotIndex', { slotIndex: input.slotIndex });
     }
-    throw appError('VALIDATION_ERROR', '无效的守军 slotIndex', { slotIndex: input.slotIndex });
+    if (input.idtroop !== undefined) {
+      const expectedTroop = config.godBonuss[input.slotIndex]?.idtroop;
+      if (expectedTroop !== input.idtroop) {
+        throw appError('VALIDATION_ERROR', 'slotIndex 与 idtroop 不匹配', {
+          slotIndex: input.slotIndex,
+          idtroop: input.idtroop,
+          expectedIdtroop: expectedTroop,
+        });
+      }
+    }
+    return input.slotIndex;
   }
   const idtroop = input.idtroop;
   if (idtroop !== undefined) {
     const exact = config.godBonuss.findIndex((row) => row.idtroop === idtroop);
     if (exact >= 0) return exact;
-    if (Number.isInteger(idtroop) && idtroop >= 1 && idtroop <= config.godBonuss.length) {
-      return idtroop - 1;
-    }
   }
   throw appError('VALIDATION_ERROR', '未知的神格守军 idtroop', { idtroop: idtroop ?? null });
 }

@@ -919,7 +919,13 @@ export function HeroStagePanel({
         }}
       />
 
-      <HeroSwitchModal open={heroSwitchOpen} onClose={() => setHeroSwitchOpen(false)} />
+      <HeroSwitchModal
+        open={heroSwitchOpen}
+        onClose={() => setHeroSwitchOpen(false)}
+        initialHeroIdA={
+          current.ownedState && !current.ownedState.isMainHero ? current.ownedState.id : null
+        }
+      />
 
       {inspectOpen && activePortraitUrl ? (
         <div

@@ -84,13 +84,21 @@ afterEach(async () => {
 });
 
 describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
-  it('未登录访问返回 401', async () => {
+  it('未登录访问返回 401，未达封神榜解锁等级返回 403', async () => {
     const app = await openApp(() => Date.UTC(2026, 11, 28, 8, 0, 0), () => 7);
     const res = await app.inject({ method: 'GET', url: '/api/v1/divinity/state' });
     expect(res.statusCode).toBe(401);
+
+    const auth = await login(app);
+    const lockedRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/divinity/state',
+      headers: headers(auth.token),
+    });
+    expect(lockedRes.statusCode).toBe(403);
   });
 
-  it('state 初始阵容与公式 → 挑战胜利发 stone 货币 → 重复挑战/容错映射 → 全清 killall 与跨日重置', async () => {
+  it('state 初始阵容与公式 → 逐级守军校验/精准映射 → 挑战胜利发 stone 货币 → 全清 killall 与跨日重置', async () => {
     const startMs = Date.UTC(2026, 11, 28, 10, 0, 0);
     let clockMs = startMs;
     const app = await openApp(() => clockMs, () => 12345);
@@ -98,13 +106,13 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
     const auth = await login(app);
     const token = auth.token;
 
-    // 设定等级 20 便于核对 mineLevel 与 guardLevel 公式；武将拉高保证必胜。
-    await setPlayerLevel(app, auth.playerId, 20);
-    await setHeroLevels(app, auth.playerId, 120, 5);
+    // 设定等级 60（满足封神榜解锁等级）便于核对 mineLevel 与 guardLevel 公式；武将拉高保证必胜。
+    await setPlayerLevel(app, auth.playerId, 60);
+    await setHeroLevels(app, auth.playerId, 160, 5);
 
     const initial = await getState(app, token);
-    expect(initial.mineLevel).toBe(20);
-    expect(initial.baseStonePerHarvest).toBe(resolveGodYield(pack.godYields, 20)!.stone);
+    expect(initial.mineLevel).toBe(60);
+    expect(initial.baseStonePerHarvest).toBe(resolveGodYield(pack.godYields, 60)!.stone);
     expect(initial.dailyHarvestLimit).toBe(1);
     expect(initial.harvestTimesUsed).toBe(0);
     expect(initial.harvestRemaining).toBe(1);
@@ -116,8 +124,8 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
     expect(initial.dateKey).toBe('2026-12-28');
     expect(initial.guards.map((g) => g.idtroop)).toEqual([0, 2, 4, 6, 8]);
     expect(initial.guards.map((g) => g.slotIndex)).toEqual([0, 1, 2, 3, 4]);
-    expect(initial.guards[0]!.level).toBe(20 - 16);
-    expect(initial.guards[4]!.level).toBe(20);
+    expect(initial.guards[0]!.level).toBe(60 - 16);
+    expect(initial.guards[4]!.level).toBe(60);
     for (const guard of initial.guards) {
       expect(guard.heroIds.length).toBeGreaterThanOrEqual(3);
       expect(guard.heroIds.length).toBeLessThanOrEqual(5);
@@ -125,15 +133,27 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
       expect(guard.cooldownRemainingMs).toBe(0);
     }
 
-    // 非法 idtroop 返回 400 VALIDATION_ERROR
-    const badBattle = await app.inject({
+    // 非法 idtroop 与矛盾的 slotIndex/idtroop 组合均返回 400 VALIDATION_ERROR
+    for (const badPayload of [{ idtroop: 999 }, { idtroop: 1 }, { slotIndex: 0, idtroop: 2 }]) {
+      const badBattle = await app.inject({
+        method: 'POST',
+        url: '/api/v1/divinity/battle',
+        headers: headers(token),
+        payload: badPayload,
+      });
+      expect(badBattle.statusCode).toBe(400);
+      expect(badBattle.json().code).toBe('VALIDATION_ERROR');
+    }
+
+    // 逐级挑战校验：未击败第 1 关时不可跳关直接打第 5 关首领（400 PREREQUISITE_NOT_MET）
+    const skipBoss = await app.inject({
       method: 'POST',
       url: '/api/v1/divinity/battle',
       headers: headers(token),
-      payload: { idtroop: 999 },
+      payload: { idtroop: 8 },
     });
-    expect(badBattle.statusCode).toBe(400);
-    expect(badBattle.json().code).toBe('VALIDATION_ERROR');
+    expect(skipBoss.statusCode).toBe(400);
+    expect(skipBoss.json().code).toBe('PREREQUISITE_NOT_MET');
 
     // 用 idtroop=0 挑战 slotIndex=0 胜利
     const res0 = await app.inject({
@@ -182,15 +202,6 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
     expect(dup.statusCode).toBe(409);
     expect(dup.json().code).toBe('CONFLICT');
 
-    // 容错映射：idtroop=1 不在 god_bonuss(0/2/4/6/8)，映射到槽位 1（slotIndex 0）——因 slotIndex 0 已击败返回 409
-    const alias = await app.inject({
-      method: 'POST',
-      url: '/api/v1/divinity/battle',
-      headers: headers(token),
-      payload: { idtroop: 1 },
-    });
-    expect(alias.statusCode).toBe(409);
-
     // 用 slotIndex 兼容参数依次击败剩余 4 关
     for (let slot = 1; slot < 5; slot++) {
       const res = await app.inject({
@@ -211,8 +222,8 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
     const afterClear = await getState(app, token);
     expect(afterClear.killall).toBe(true);
     expect(afterClear.defeatedMask).toBe(0b11111);
-    expect(afterClear.mineLevel).toBe(25); // 20 + killallMineLevelBonus(5)
-    expect(afterClear.baseStonePerHarvest).toBe(resolveGodYield(pack.godYields, 25)!.stone);
+    expect(afterClear.mineLevel).toBe(65); // 60 + killallMineLevelBonus(5)
+    expect(afterClear.baseStonePerHarvest).toBe(resolveGodYield(pack.godYields, 65)!.stone);
     expect(afterClear.stoneBalance).toBe(50 + 50 + 50 + 50 + 150);
 
     // 全清后再次挑战返回 409
@@ -268,7 +279,7 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
     expect(nextDay.harvestRemaining).toBe(1);
     expect(nextDay.killall).toBe(false);
     expect(nextDay.cooldownUntil).toBe(0);
-    expect(nextDay.mineLevel).toBe(20);
+    expect(nextDay.mineLevel).toBe(60);
     expect(nextDay.stoneBalance).toBe(harvest.stoneBalance);
     expect(nextDay.guards.every((g) => !g.defeated)).toBe(true);
   });
@@ -278,7 +289,7 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
     const pack = await loadDivinityMineConfig(app.context.tables);
     const auth = await login(app);
     const token = auth.token;
-    await setPlayerLevel(app, auth.playerId, 30);
+    await setPlayerLevel(app, auth.playerId, 60);
 
     // 非法收获档位 → 400 VALIDATION_ERROR
     for (const bad of [0, 4, 1.5]) {
@@ -368,7 +379,7 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
     const auth = await login(app);
     const token = auth.token;
 
-    // 玩家等级拉到 100（守军 slot4 等级 = 100 - 0 = 100），但武将保持 1 级 1 星 → 必败
+    // 玩家等级拉到 100（第 1 关守军等级 = 100 - 16 = 84），但武将保持 1 级 1 星 → 合法顺序挑战第 1 关必败
     await setPlayerLevel(app, auth.playerId, 100);
     await setHeroLevels(app, auth.playerId, 1, 1);
 
@@ -377,14 +388,14 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
       method: 'POST',
       url: '/api/v1/divinity/battle',
       headers: headers(token),
-      payload: { idtroop: 8 },
+      payload: { idtroop: 0 },
     });
     expect(loseRes.statusCode).toBe(200);
     const lose = DivinityBattleResponseSchema.parse(loseRes.json());
     expect(lose.won).toBe(false);
     expect(lose.iswin).toBe(0);
-    expect(lose.idtroop).toBe(8);
-    expect(lose.slotIndex).toBe(4);
+    expect(lose.idtroop).toBe(0);
+    expect(lose.slotIndex).toBe(0);
     expect(lose.stoneGained).toBe(0);
     expect(lose.cooldownUntil).toBe(startMs + initial.cooldownMs);
     expect(lose.cooldownRemainingMs).toBe(initial.cooldownMs);
@@ -393,7 +404,7 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
     expect(lose.state.defeatedMask).toBe(0);
     expect(lose.state.cooldownUntil).toBe(startMs + initial.cooldownMs);
 
-    // 冷却期内挑战其他守军也返回 409 CONFLICT
+    // 冷却期内再次挑战第 1 关返回 409 CONFLICT
     clockMs += 5_000;
     const inCooldown = await app.inject({
       method: 'POST',
@@ -411,8 +422,8 @@ describe('Wave 6A · T6A-4 神格采矿 E2E', () => {
     expect(afterWait.cooldownRemainingMs).toBe(0);
 
     // 强化玩家后再次挑战恢复胜利
-    await setPlayerLevel(app, auth.playerId, 20);
-    await setHeroLevels(app, auth.playerId, 150, 5);
+    await setPlayerLevel(app, auth.playerId, 60);
+    await setHeroLevels(app, auth.playerId, 180, 5);
     const winAgain = await app.inject({
       method: 'POST',
       url: '/api/v1/divinity/battle',

@@ -28,6 +28,7 @@ export const campaignAutoApi = {
       method: 'POST',
       body: input,
       schema: CampaignAutoActionResponseSchema,
+      silentError: true,
     });
   },
 
@@ -36,6 +37,7 @@ export const campaignAutoApi = {
       method: 'POST',
       body: { stageId },
       schema: CampaignAutoActionResponseSchema,
+      silentError: true,
     });
   },
 
@@ -44,6 +46,7 @@ export const campaignAutoApi = {
       method: 'POST',
       body: { stageId },
       schema: CampaignAutoActionResponseSchema,
+      silentError: true,
     });
   },
 

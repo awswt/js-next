@@ -46,7 +46,8 @@ export const CampaignAutoStartRequestSchema = z
   .object({
     stageId: z.string().min(1).max(96),
     count: z.number().int().min(1).max(100),
-    materialTimes: z.number().int().min(0).default(0),
+    /** 协议预留字段（对应原版 material_times）；加 10000 上界防 PG 32-bit INTEGER 溢出。 */
+    materialTimes: z.number().int().min(0).max(10_000).default(0),
   })
   .strict();
 export type CampaignAutoStartRequest = z.infer<typeof CampaignAutoStartRequestSchema>;
@@ -82,6 +83,7 @@ export const CampaignAutoActionResponseSchema = z.object({
   staminaSpent: z.number().int().nonnegative(),
   goldSpent: z.number().int().nonnegative(),
   roundsSettled: z.number().int().nonnegative(),
+  serverTime: TimestampSchema,
   playerState: PlayerStateResponseSchema,
 });
 export type CampaignAutoActionResponse = z.infer<typeof CampaignAutoActionResponseSchema>;

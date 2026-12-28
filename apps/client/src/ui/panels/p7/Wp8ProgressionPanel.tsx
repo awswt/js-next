@@ -59,8 +59,6 @@ const CARD =
   'rounded-xl border border-gold-300/20 bg-ink-950/58 p-3 shadow-[0_12px_30px_rgba(0,0,0,0.18)]';
 const MINI_BTN =
   `inline-flex min-h-[44px] items-center justify-center rounded-full border border-gold-300/30 bg-ink-900/60 px-3 text-[12px] font-semibold text-gold-100 transition-colors hover:border-gold-200/70 hover:bg-ink-800/80 disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS_RING}`;
-const NUMBER_INPUT =
-  `min-h-[44px] w-full rounded-xl border border-gold-300/25 bg-ink-950/70 px-3 text-[13px] text-mist-100 outline-none placeholder:text-mist-400 focus:border-gold-200/70`;
 
 const WP8_STAT_LABELS: Readonly<Record<string, string>> = {
   HP: '兵力',
@@ -148,7 +146,7 @@ export function Wp8ProgressionPanel() {
     templateId: string;
     sealCost: number;
   } | null>(null);
-  const [lastBattle, setLastBattle] = useState<{
+  const [lastStarBattle, setLastStarBattle] = useState<{
     won: boolean;
     rounds: number;
     battleReport?: BattleReport;
@@ -270,7 +268,6 @@ export function Wp8ProgressionPanel() {
           title: `神将录 #${item.origId} 已收录`,
           message: `守卫战胜利 · ${rounds} 回合 · ${item.bonusLabel}`,
         });
-        setLastBattle({ won: true, rounds, battleReport: extractBattleReport(response.result), rewards: [] });
       } else if (won === false) {
         useUiStore.getState().pushToast({
           tone: 'error',
@@ -367,9 +364,10 @@ export function Wp8ProgressionPanel() {
   );
   const cardPageSize = 12;
   const cardTotalPages = Math.max(1, Math.ceil(state.shengjie.cards.length / cardPageSize));
+  const safeCardPage = Math.min(cardPage, cardTotalPages);
   const pagedCards = state.shengjie.cards.slice(
-    (cardPage - 1) * cardPageSize,
-    cardPage * cardPageSize,
+    (safeCardPage - 1) * cardPageSize,
+    safeCardPage * cardPageSize,
   );
   const generalUpgradeConsume = state.generalUpgrades.expConsume;
   const upgradeExpStep = Math.max(1, generalUpgradeConsume.expPerItem);
@@ -559,7 +557,7 @@ export function Wp8ProgressionPanel() {
                 <StatLine label="行动回合上限" value={`${state.generalStar.maxRound} 回合`} />
                 <StatLine
                   label="免费复活"
-                  value={`${state.generalStar.reviveFreeLimit - state.generalStar.reviveFreeUsed}/${state.generalStar.reviveFreeLimit}`}
+                  value={`${Math.max(0, state.generalStar.reviveFreeLimit - state.generalStar.reviveFreeUsed)}/${state.generalStar.reviveFreeLimit}`}
                 />
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -594,8 +592,8 @@ export function Wp8ProgressionPanel() {
                           0,
                           Math.floor(resultNumber(response.result, 'expGained') ?? 0),
                         );
-                        const parsedReport = BattleReportSchema.safeParse(response.result.battleReport);
-                        setLastBattle({
+                        const battleReport = extractBattleReport(response.result);
+                        setLastStarBattle({
                           won: Boolean(won),
                           rounds,
                           rewards:
@@ -609,7 +607,7 @@ export function Wp8ProgressionPanel() {
                                   },
                                 ]
                               : [],
-                          ...(parsedReport.success ? { battleReport: parsedReport.data } : {}),
+                          ...(battleReport ? { battleReport } : {}),
                         });
                         return `已通过 ${rounds} 回合的真实战报结算`;
                       },
@@ -639,8 +637,8 @@ export function Wp8ProgressionPanel() {
                             0,
                             Math.floor(resultNumber(response.result, 'expGained') ?? 0),
                           );
-                          const parsedReport = BattleReportSchema.safeParse(response.result.battleReport);
-                          setLastBattle({
+                          const battleReport = extractBattleReport(response.result);
+                          setLastStarBattle({
                             won: Boolean(won),
                             rounds,
                             rewards:
@@ -654,7 +652,7 @@ export function Wp8ProgressionPanel() {
                                     },
                                   ]
                                 : [],
-                            ...(parsedReport.success ? { battleReport: parsedReport.data } : {}),
+                            ...(battleReport ? { battleReport } : {}),
                           });
                           const free = resultBoolean(response.result, 'free');
                           return free ? '本次免费复活' : '已消耗元宝复活';
@@ -673,23 +671,23 @@ export function Wp8ProgressionPanel() {
                   {state.generalStar.activeChallenge.usedRevives} 次
                 </p>
               ) : null}
-              {lastBattle ? (
+              {lastStarBattle ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <p className={`text-[12px] ${lastBattle.won ? 'text-jade-300' : 'text-cinnabar-400'}`}>
-                    最近战报：{lastBattle.won ? '胜利' : '失败'} · {lastBattle.rounds} 回合
+                  <p className={`text-[12px] ${lastStarBattle.won ? 'text-jade-300' : 'text-cinnabar-400'}`}>
+                    最近战报：{lastStarBattle.won ? '胜利' : '失败'} · {lastStarBattle.rounds} 回合
                   </p>
-                  {lastBattle.battleReport ? (
+                  {lastStarBattle.battleReport ? (
                     <SealButton
                       variant="secondary"
                       onClick={() =>
-                        openReportReplay(lastBattle.battleReport!, {
-                          won: lastBattle.won,
+                        openReportReplay(lastStarBattle.battleReport!, {
+                          won: lastStarBattle.won,
                           source: 'wp8',
                           title: '将星挑战',
                           opponentName: '将星守关阵容',
                           chapterName: '将星录',
                           chapter: null,
-                          rewards: lastBattle.rewards,
+                          rewards: lastStarBattle.rewards,
                         })
                       }
                       className="min-h-[40px] px-3 text-[12px]"
@@ -776,12 +774,26 @@ export function Wp8ProgressionPanel() {
                       const won = resultBoolean(response.result, 'won') === true;
                       const free = resultBoolean(response.result, 'free') === true;
                       const rounds = resultNumber(response.result, 'rounds') ?? 0;
-                      const parsedReport = BattleReportSchema.safeParse(response.result.battleReport);
-                      setLastBattle({
+                      const expGained = Math.max(
+                        0,
+                        Math.floor(resultNumber(response.result, 'expGained') ?? 0),
+                      );
+                      const battleReport = extractBattleReport(response.result);
+                      setLastStarBattle({
                         won,
                         rounds,
-                        rewards: [],
-                        ...(parsedReport.success ? { battleReport: parsedReport.data } : {}),
+                        rewards:
+                          expGained > 0
+                            ? [
+                                {
+                                  type: 'CURRENCY',
+                                  currencyId: 'general_star_exp',
+                                  currencyLabel: '将星经验',
+                                  amount: expGained,
+                                },
+                              ]
+                            : [],
+                        ...(battleReport ? { battleReport } : {}),
                       });
                       return `${free ? '本次免费复活' : '已消耗元宝复活'} · 再战 ${rounds} 回合 · ${won ? '胜利' : '未分胜负'}`;
                     },
@@ -863,19 +875,19 @@ export function Wp8ProgressionPanel() {
                   <button
                     type="button"
                     aria-label="名将卡牌上一页"
-                    disabled={cardPage <= 1}
-                    onClick={() => setCardPage((page) => Math.max(1, page - 1))}
+                    disabled={safeCardPage <= 1}
+                    onClick={() => setCardPage((page) => Math.max(1, Math.min(page, cardTotalPages) - 1))}
                     className={MINI_BTN}
                   >
                     <ChevronLeft size={16} aria-hidden="true" />
                   </button>
                   <span className="text-[12px] tabular-nums text-mist-300">
-                    {cardPage}/{cardTotalPages}
+                    {safeCardPage}/{cardTotalPages}
                   </span>
                   <button
                     type="button"
                     aria-label="名将卡牌下一页"
-                    disabled={cardPage >= cardTotalPages}
+                    disabled={safeCardPage >= cardTotalPages}
                     onClick={() => setCardPage((page) => Math.min(cardTotalPages, page + 1))}
                     className={MINI_BTN}
                   >
@@ -954,7 +966,7 @@ export function Wp8ProgressionPanel() {
                             )
                           }
                         >
-                          分解
+                          拆为灵力
                         </button>
                       </div>
                     </article>

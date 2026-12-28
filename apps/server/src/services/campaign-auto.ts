@@ -6,6 +6,7 @@
  * - 所有体力/元宝扣减、奖励发放、关卡进度与任务推进均在同一事务内完成。
  * - 体力按实际完成轮次实扣：refresh 遇到期轮次，体力不足时结算可负担轮数后保留剩余进度，不报错。
  */
+import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import {
   CAMPAIGN_AUTO_FINISH_GOLD_PER_ROUND,
@@ -157,22 +158,14 @@ function toTaskView(tables: LoadedTables, row: CampaignAutoRow): CampaignAutoTas
   };
 }
 
-async function selectPlayerRows(tx: DbExecutor, playerId: string, onlyRunning: boolean): Promise<CampaignAutoRow[]> {
-  const rows = onlyRunning
-    ? await selectRows<RawCampaignAutoRow>(
-        tx,
-        sql`SELECT player_id, stage_id, target_count, completed_count, material_times, started_at, interval_sec, status, pending_rewards_json, updated_at
-            FROM player_campaign_auto
-            WHERE player_id = ${playerId} AND status = ${AUTO_STATUS_RUNNING}
-            ORDER BY stage_id ASC`,
-      )
-    : await selectRows<RawCampaignAutoRow>(
-        tx,
-        sql`SELECT player_id, stage_id, target_count, completed_count, material_times, started_at, interval_sec, status, pending_rewards_json, updated_at
-            FROM player_campaign_auto
-            WHERE player_id = ${playerId}
-            ORDER BY stage_id ASC`,
-      );
+async function selectPlayerRows(tx: DbExecutor, playerId: string): Promise<CampaignAutoRow[]> {
+  const rows = await selectRows<RawCampaignAutoRow>(
+    tx,
+    sql`SELECT player_id, stage_id, target_count, completed_count, material_times, started_at, interval_sec, status, pending_rewards_json, updated_at
+        FROM player_campaign_auto
+        WHERE player_id = ${playerId}
+        ORDER BY stage_id ASC`,
+  );
   return rows.map(mapRow);
 }
 
@@ -234,8 +227,9 @@ type AutoPlayer = NonNullable<Awaited<ReturnType<Repositories['players']['findBy
 type AutoProgress = NonNullable<Awaited<ReturnType<Repositories['campaign']['findByPlayerAndStage']>>>;
 
 /**
- * 与 `/campaign/sweep` 完全一致的 n 轮扫荡结算公式：
- * 体力扣除（满体力扣时重置 lastStaminaAt）、奖励 multiply + applyRewards、dailyAttempts / clears、两次任务事件。
+ * 与 `/campaign/sweep` 共享同一套掉落与体力扣减公式：
+ * 体力扣除（满体力扣时重置 lastStaminaAt）、可选元宝扣减与累消账本、奖励 multiply + applyRewards、
+ * dailyAttempts / clears 推进，以及按本次结算轮次（delta: count）上报主线任务事件。
  */
 async function applySweepBatchFormula(
   repos: Repositories,
@@ -245,14 +239,26 @@ async function applySweepBatchFormula(
   stage: StageTableRow,
   count: number,
   now: number,
+  options?: { goldSpent?: number },
 ): Promise<{ rewards: Reward[]; staminaSpent: number }> {
   const staminaSpent = stage.staminaCost * count;
+  const goldSpent = options?.goldSpent ?? 0;
   const startedFromFullStamina = player.stamina >= player.maxStamina;
   await repos.players.update(player.id, {
+    ...(goldSpent > 0 ? { gold: player.gold - goldSpent } : {}),
     stamina: player.stamina - staminaSpent,
     ...(startedFromFullStamina ? { lastStaminaAt: now } : {}),
     updatedAt: now,
   });
+  if (goldSpent > 0) {
+    await repos.p97Consume.recordGold(player.id, {
+      amount: goldSpent,
+      productKind: 'campaign_auto_finish',
+      productRefId: stage.id,
+      idempotencyKey: `campaign_auto_finish:${player.id}:${stage.id}:${now}:${randomUUID()}`,
+      now,
+    });
+  }
 
   const rewards = multiplyRewards(stage.clearRewards, count);
   await applyRewards(repos, tables, player.id, rewards, now);
@@ -317,6 +323,7 @@ async function settleDueRounds(
   const affordableRounds =
     stage.staminaCost > 0 ? Math.max(0, Math.floor(player.stamina / stage.staminaCost)) : dueCount;
   const roundsToSettle = Math.min(dueCount, affordableRounds);
+  const pausedByStamina = dueCount > roundsToSettle;
 
   if (roundsToSettle <= 0) {
     // 目标轮次已全部达成但状态尚未收敛到 FINISHED 时，仅修正状态，不重复发奖。
@@ -329,6 +336,21 @@ async function settleDueRounds(
       );
       return {
         row: { ...row, status: AUTO_STATUS_FINISHED, updatedAt: now },
+        roundsSettled: 0,
+        staminaSpent: 0,
+        rewards: [],
+      };
+    }
+    // 体力不足导致到期轮次无法结算时，将计时锚点推进至 now，防止空挂透支免冷却/免元宝信用。
+    if (pausedByStamina && row.startedAt < now) {
+      await executeStatement(
+        tx,
+        sql`UPDATE player_campaign_auto
+            SET started_at = ${now}, updated_at = ${now}
+            WHERE player_id = ${playerId} AND stage_id = ${row.stageOrder}`,
+      );
+      return {
+        row: { ...row, startedAt: now, updatedAt: now },
         roundsSettled: 0,
         staminaSpent: 0,
         rewards: [],
@@ -355,7 +377,11 @@ async function settleDueRounds(
   const nextCompleted = row.completedCount + roundsToSettle;
   const nextStatus: CampaignAutoStatus =
     nextCompleted >= row.targetCount ? AUTO_STATUS_FINISHED : AUTO_STATUS_RUNNING;
-  const nextStartedAt = row.startedAt + roundsToSettle * intervalMs;
+  // 若体力不足被截断且任务仍在运行，将计时锚点对齐到 now，防止剩余无体力时段转化为免冷却信用。
+  const nextStartedAt =
+    pausedByStamina && nextStatus === AUTO_STATUS_RUNNING
+      ? now
+      : row.startedAt + roundsToSettle * intervalMs;
   const mergedPending = mergeRewards([
     ...parseStoredJson(RewardListSchema, row.pendingRewardsJson, 'player_campaign_auto.pending_rewards_json'),
     ...rewards,
@@ -406,14 +432,17 @@ async function buildActionResponse(
     staminaSpent: number;
     goldSpent: number;
     roundsSettled: number;
+    rows?: CampaignAutoRow[];
+    cachedPlayerState?: Awaited<ReturnType<typeof settlePlayerState>>;
   },
 ): Promise<CampaignAutoActionResponse> {
-  const rows = await selectPlayerRows(tx, playerId, false);
+  const rows = partial.rows ?? (await selectPlayerRows(tx, playerId));
   const tasks = rows
     .map((row) => toTaskView(deps.tables, row))
     .filter((task): task is CampaignAutoTask => task !== null)
     .sort((a, b) => a.stageOrder - b.stageOrder);
-  const playerState = await settlePlayerState(repos, deps.tables, playerId, now);
+  const playerState =
+    partial.cachedPlayerState ?? (await settlePlayerState(repos, deps.tables, playerId, now));
   return {
     task: partial.task,
     tasks,
@@ -421,6 +450,7 @@ async function buildActionResponse(
     staminaSpent: partial.staminaSpent,
     goldSpent: partial.goldSpent,
     roundsSettled: partial.roundsSettled,
+    serverTime: now,
     playerState,
   };
 }
@@ -434,7 +464,7 @@ export async function getCampaignAutoState(
   return deps.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const playerState = await settlePlayerState(repos, deps.tables, playerId, now);
-    const rows = await selectPlayerRows(tx, playerId, false);
+    const rows = await selectPlayerRows(tx, playerId);
     const tasks = rows
       .map((row) => toTaskView(deps.tables, row))
       .filter((task): task is CampaignAutoTask => task !== null)
@@ -533,36 +563,44 @@ export async function stopCampaignAuto(
     if (!existing) {
       throw appError('NOT_FOUND', '该关卡没有自动征战任务', { stageId: stage.id });
     }
+    if (existing.status !== AUTO_STATUS_RUNNING) {
+      throw appError('CONFLICT', '自动征战任务不在进行中，无法停止', {
+        stageId: stage.id,
+        status: existing.status,
+      });
+    }
 
-    const settled =
-      existing.status === AUTO_STATUS_RUNNING
-        ? await settleDueRounds(tx, repos, deps.tables, playerId, existing, now)
-        : { row: existing, roundsSettled: 0, staminaSpent: 0, rewards: [] as Reward[] };
+    const settled = await settleDueRounds(tx, repos, deps.tables, playerId, existing, now);
+    // 若到期结算恰好已完成全部目标轮次，保持 FINISHED，不得降级为 IDLE。
+    let finalRow: CampaignAutoRow;
+    if (settled.row.status === AUTO_STATUS_FINISHED) {
+      finalRow = settled.row;
+    } else {
+      finalRow = {
+        ...settled.row,
+        targetCount: settled.row.completedCount,
+        status: AUTO_STATUS_IDLE,
+        updatedAt: now,
+      };
+      await upsertAutoRow(
+        tx,
+        existing,
+        {
+          playerId,
+          stageOrder,
+          targetCount: finalRow.targetCount,
+          completedCount: finalRow.completedCount,
+          materialTimes: finalRow.materialTimes,
+          startedAt: finalRow.startedAt,
+          intervalSec: finalRow.intervalSec,
+          status: finalRow.status,
+          pendingRewardsJson: finalRow.pendingRewardsJson,
+        },
+        now,
+      );
+    }
 
-    const stoppedRow: CampaignAutoRow = {
-      ...settled.row,
-      targetCount: settled.row.completedCount,
-      status: AUTO_STATUS_IDLE,
-      updatedAt: now,
-    };
-    await upsertAutoRow(
-      tx,
-      existing,
-      {
-        playerId,
-        stageOrder,
-        targetCount: stoppedRow.targetCount,
-        completedCount: stoppedRow.completedCount,
-        materialTimes: stoppedRow.materialTimes,
-        startedAt: stoppedRow.startedAt,
-        intervalSec: stoppedRow.intervalSec,
-        status: stoppedRow.status,
-        pendingRewardsJson: stoppedRow.pendingRewardsJson,
-      },
-      now,
-    );
-
-    const task = toTaskView(deps.tables, stoppedRow);
+    const task = toTaskView(deps.tables, finalRow);
     return buildActionResponse(tx, repos, deps, playerId, now, {
       task,
       rewards: settled.rewards,
@@ -627,42 +665,17 @@ export async function finishCampaignAuto(
       if (!progress || progress.clearedAt === null || progress.stars < 3) {
         throw appError('STAGE_NOT_CLEARED', '三星通关该关卡后才能结算自动征战', { stageId: stage.id });
       }
-
-      const startedFromFullStamina = refreshedPlayer.stamina >= refreshedPlayer.maxStamina;
-      await repos.players.update(playerId, {
-        gold: refreshedPlayer.gold - goldSpent,
-        stamina: refreshedPlayer.stamina - staminaSpent,
-        ...(startedFromFullStamina ? { lastStaminaAt: now } : {}),
-        updatedAt: now,
-      });
-      if (goldSpent > 0) {
-        await repos.p97Consume.recordGold(playerId, {
-          amount: goldSpent,
-          productKind: 'campaign_auto_finish',
-          productRefId: stage.id,
-          idempotencyKey: `campaign_auto_finish:${playerId}:${stage.id}:${now}:${settled.row.completedCount}`,
-          now,
-        });
-      }
-
-      rewards = multiplyRewards(stage.clearRewards, remaining);
-      await applyRewards(repos, deps.tables, playerId, rewards, now);
-      await repos.campaign.update(progress.id, {
-        dailyAttempts: nextDailyAttempts(progress, now, remaining),
-        clears: progress.clears + remaining,
-        updatedAt: now,
-      });
-      await recordQuestEvent(repos, deps.tables, playerId, {
-        conditionType: 3,
-        newbieType: 8,
+      const batch = await applySweepBatchFormula(
+        repos,
+        deps.tables,
+        refreshedPlayer,
+        progress,
+        stage,
+        remaining,
         now,
-        delta: remaining,
-      });
-      await recordQuestEvent(repos, deps.tables, playerId, {
-        conditionType: 27,
-        now,
-        delta: remaining,
-      });
+        { goldSpent },
+      );
+      rewards = batch.rewards;
     }
 
     const mergedPending = mergeRewards([
@@ -709,11 +722,11 @@ export async function refreshCampaignAuto(
 
   return deps.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
-    await settlePlayerState(repos, deps.tables, playerId, now);
+    const initialPlayerState = await settlePlayerState(repos, deps.tables, playerId, now);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
 
-    const allRowsBefore = await selectPlayerRows(tx, playerId, false);
+    const allRowsBefore = await selectPlayerRows(tx, playerId);
     const targetRows = targetStage
       ? allRowsBefore.filter(
           (row) =>
@@ -725,15 +738,17 @@ export async function refreshCampaignAuto(
     let roundsSettled = 0;
     let staminaSpent = 0;
     let totalRewards: Reward[] = [];
+    const updatedByOrder = new Map<number, CampaignAutoRow>();
 
     for (const candidate of targetRows) {
       const outcome = await settleDueRounds(tx, repos, deps.tables, playerId, candidate, now);
+      updatedByOrder.set(candidate.stageOrder, outcome.row);
       roundsSettled += outcome.roundsSettled;
       staminaSpent += outcome.staminaSpent;
       totalRewards = mergeRewards([...totalRewards, ...outcome.rewards]);
     }
 
-    const allRowsAfter = await selectPlayerRows(tx, playerId, false);
+    const allRowsAfter = allRowsBefore.map((row) => updatedByOrder.get(row.stageOrder) ?? row);
     let task: CampaignAutoTask | null = null;
     if (targetStage) {
       const order = campaignAutoStageOrder(targetStage.chapter, targetStage.index);
@@ -747,6 +762,8 @@ export async function refreshCampaignAuto(
       staminaSpent,
       goldSpent: 0,
       roundsSettled,
+      rows: allRowsAfter,
+      ...(roundsSettled === 0 ? { cachedPlayerState: initialPlayerState } : {}),
     });
   });
 }

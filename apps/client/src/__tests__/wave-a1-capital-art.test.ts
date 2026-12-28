@@ -6,7 +6,7 @@ import {
   BUILDING_AURA_PALETTE,
   BUILDING_FX_TEXTURES,
 } from '../scenes/capital/CapitalOriginalFxLayer';
-import { mapLegacyShopTab } from '../ui/overlays/legacy-tab-map';
+import { mapLegacyShopExchangeSubTab, mapLegacyShopTab } from '../ui/overlays/legacy-tab-map';
 
 const PUBLIC_DIR = path.resolve(__dirname, '../../public');
 const ASSETS_DIR = path.join(PUBLIC_DIR, 'assets');
@@ -83,8 +83,11 @@ describe('Wave A1 主城美术底座修复', () => {
     }
   });
 
-  it('旧商店页签映射：银库「前往坊市」的 workshop 不再回退到 featured', () => {
-    expect(mapLegacyShopTab('workshop')).toBe('market');
+  it('商店页签映射：银库「前往坊市」的 workshop 直达行商与兑换 → 资源工坊', () => {
+    expect(mapLegacyShopTab('workshop')).toBe('exchange');
+    expect(mapLegacyShopExchangeSubTab('workshop')).toBe('workshop');
+    expect(mapLegacyShopExchangeSubTab('exchange')).toBe('exchange');
+    expect(mapLegacyShopExchangeSubTab('mystery')).toBe('mystery');
     expect(mapLegacyShopTab('privilege')).toBe('privilege');
     expect(mapLegacyShopTab('vip')).toBe('privilege');
     expect(mapLegacyShopTab('limited')).toBe('limited');

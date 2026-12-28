@@ -13,8 +13,11 @@ import {
 import { apiRequest } from './http';
 
 export const divinityApi = {
-  state: (): Promise<DivinityStateResponse> =>
-    apiRequest('/divinity/state', { schema: DivinityStateResponseSchema }),
+  state: (opts?: { silentError?: boolean }): Promise<DivinityStateResponse> =>
+    apiRequest('/divinity/state', {
+      schema: DivinityStateResponseSchema,
+      silentError: opts?.silentError,
+    }),
 
   battle: (guardSlot: number): Promise<DivinityBattleResponse> =>
     apiRequest('/divinity/battle', {

@@ -133,7 +133,7 @@ export function GodAchievementGroupsSection({
                   {group.tiers.map((tier) => (
                     <span
                       key={tier.index}
-                      title={`第 ${tier.index} 阶：需累计等级 ${tier.needLevel}，含 ${tier.achievementIds.length} 条成就（${TIER_STATE_LABEL[tier.state]}）`}
+                      title={`第 ${tier.index} 阶：需组内槽位最低 Lv.${tier.needLevel}，含 ${tier.achievementIds.length} 条成就（${TIER_STATE_LABEL[tier.state]}）`}
                       className={`rounded-full border px-2 py-0.5 text-[12px] ${groupTierClass(tier.state)}`}
                     >
                       {tier.index}阶·Lv.{tier.needLevel}·{TIER_STATE_LABEL[tier.state]}

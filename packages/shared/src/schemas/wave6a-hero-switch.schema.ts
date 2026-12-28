@@ -17,6 +17,19 @@ export const HeroSwitchRequestSchema = z.object({
 });
 export type HeroSwitchRequest = z.infer<typeof HeroSwitchRequestSchema>;
 
+/** 聚魂培养摘要（WP9 player_souls 按武将绑定，互换时无损转移） */
+export const HeroSwitchSoulSummarySchema = z.object({
+  soulLevel: z.number().int().min(1),
+  soulExp: z.number().int().min(0),
+  blue: z.number().int().min(0),
+  purple: z.number().int().min(0),
+  orange: z.number().int().min(0),
+  red: z.number().int().min(0),
+  skillPoints: z.number().int().min(0),
+  gatherLevel: z.number().int().min(1),
+});
+export type HeroSwitchSoulSummary = z.infer<typeof HeroSwitchSoulSummarySchema>;
+
 /** 单侧武将在互换前/后的快照（before / after 同构，方便前端直接对比） */
 export const HeroSwitchSidePreviewSchema = z.object({
   heroId: z.string(),
@@ -25,6 +38,8 @@ export const HeroSwitchSidePreviewSchema = z.object({
   level: z.number().int().min(1),
   exp: z.number().int().min(0),
   star: z.number().int().min(1),
+  /** WP9 聚魂培养摘要（无记录时默认为 1 级且四色将魂为 0） */
+  soul: HeroSwitchSoulSummarySchema.optional(),
   /** WP10 已穿戴装备件数 */
   equipmentCount: z.number().int().min(0),
   /** WP10 已穿戴装备实例 id（升序） */

@@ -3,13 +3,13 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   AuthResponseSchema,
+  PracticeExchangeActionResponseSchema,
   RecruitResponseSchema,
   Wp10MutationResponseSchema,
   Wp14aConvoyClearCdResponseSchema,
   Wp14aConvoyEscortResponseSchema,
   Wp14aConvoyRefreshNpcResponseSchema,
   Wp14aConvoyStartResponseSchema,
-  Wp7PracticeExchangeResponseSchema,
   Wp7WealthExchangeResponseSchema,
 } from '@js/shared';
 import { buildApp } from '../app.js';
@@ -56,7 +56,7 @@ async function setup(username: string) {
 async function setPlayer(
   app: FastifyInstance,
   playerId: string,
-  patch: { level?: number; gold?: number; copper?: number },
+  patch: { level?: number; exp?: number; gold?: number; copper?: number },
 ): Promise<void> {
   await app.context.db.withTransaction(async (tx) => {
     await createRepositories(tx).players.update(playerId, { ...patch, updatedAt: NOW });
@@ -107,43 +107,42 @@ describe('P9.7 消费流水：真实扣元宝入口接线', () => {
     expect(await readConsumes(app, auth.playerId)).toHaveLength(1);
   });
 
-  it('战魂兑换的真实 GOLD deductCosts 写入 ledger，幂等重放不重复', async () => {
+  it('修为元宝兑换（Wave 6A 权威入口）写入 ledger，元宝不足失败不落账', async () => {
     const { app, auth, headers } = await setup('p97_consume_practice');
     await setPlayer(app, auth.playerId, {
       level: 90,
+      exp: 500_000,
       copper: 5_000_000,
       gold: 50_000,
     });
 
-    const payload = { mode: 'gold', requestId: 'consume-practice-gold-0001' };
     const first = await app.inject({
       method: 'POST',
-      url: '/api/v1/exchange/practice',
+      url: '/api/v1/practice-exchange/gold',
       headers,
-      payload,
+      payload: {},
     });
     expect(first.statusCode, first.body).toBe(200);
-    const parsed = Wp7PracticeExchangeResponseSchema.parse(first.json());
-    expect(parsed.cost).toMatchObject({ kind: 'GOLD' });
-    const cost = (parsed.cost as { amount: number }).amount;
+    const parsed = PracticeExchangeActionResponseSchema.parse(first.json());
+    expect(parsed.goldCost).toBeGreaterThan(0);
 
-    const replay = await app.inject({
+    // 余额不足失败不应新增账本记录
+    await setPlayer(app, auth.playerId, { gold: 0 });
+    const poor = await app.inject({
       method: 'POST',
-      url: '/api/v1/exchange/practice',
+      url: '/api/v1/practice-exchange/gold',
       headers,
-      payload,
+      payload: {},
     });
-    expect(replay.statusCode, replay.body).toBe(200);
-    expect(Wp7PracticeExchangeResponseSchema.parse(replay.json()).idempotentReplay).toBe(true);
+    expect(poor.statusCode).toBe(400);
 
     const rows = await readConsumes(app, auth.playerId);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
-      amount: cost,
+      amount: parsed.goldCost,
       spendKind: 'gold',
-      productKind: 'wp7_practice',
-      productRefId: 'mode:gold',
-      idempotencyKey: 'wp7:practice:gold:consume-practice-gold-0001',
+      productKind: 'practice_exchange_gold',
+      productRefId: '2026-01-01:1',
     });
   });
 
