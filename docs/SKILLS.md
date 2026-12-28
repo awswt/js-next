@@ -1,6 +1,6 @@
 # SKILLS.md — 开发与设计 Skills 矩阵（含 Android 专项）
 
-本文件汇总《将神》现代重制版在 **DSH（主力开发）+ AGY（DSH 子智能体，模型 Gemini 4 Hydrogen）+ Gemini（任务审计）** 混合开发模式下所需的设计与开发 Skills，重点覆盖 **Web 3D、权威服务端、以及 Android 端封装/触控/逆向提取**。
+本文件汇总《将神》现代重制版在 **DSH + Codex + Antigravity** 三方混合开发模式下所需的设计与开发 Skills，重点覆盖 **Web 3D、权威服务端、以及 Android 端封装/触控/原版资产检索**。
 
 ---
 
@@ -90,9 +90,9 @@
   - 实时过滤报错日志：`adb -s 127.0.0.1:16448 logcat -s Chromium WebView Capacitor`
   - WebView 远程调试：通过 Chrome DevTools (`chrome://inspect`) 直接检查安卓端 3D 帧率、内存与网络请求。
 
-### 3.3 `unity-apk-asset-pipeline`（原版 APK 与 Unity3D 资源提取）
-- **核心工具**：Python 3.13 + `UnityPy` + `Pillow` + `adb`（原版目录锚点见 [`AGENTS.md`](./AGENTS.md) §5.4）。
-- **职责**：只读拉取原版 `com.gmarksoft.JiangShen` 的 `base.apk` 与 `files/assets/`，探测加密状态，提取 `db_template1~3` 数值表、UI 贴图、音效与 3D 模型。
+### 3.3 `unity-apk-asset-pipeline`（原版玩法检索与 Unity3D 资源参考）
+- **首选检索仓**：`E:\google\workspace\js\js-origin`（通过 `scripts/08_find.py` 与 `docs/MODULES.md` 快速检索 551 张配置表、8,242 个 C# 源码与协议，用法见 [`AGENTS.md`](./AGENTS.md) §5.4）。
+- **烘焙对照仓**：`E:\google\workspace\js\raw_assets`（全程只读不改，仅作已烘焙美术/动效与概念图对照）。
 
 ### 3.4 `android-gradle-signing-release`（Gradle 构建与自签名打包）
 - **职责**：配置 JDK（本机已安装 Java）、Android SDK 编译环境，生成可安装在任意安卓手机与模拟器上的调试/发布版签名 APK。

@@ -190,6 +190,27 @@
       "when": 1798450000000,
       "tag": "0026_wave_r5_main_hero_star_tech_level",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1798460000000,
+      "tag": "0027_wave_6a_growth",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1798470000000,
+      "tag": "0028_wave_6b_pve",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1798480000000,
+      "tag": "0029_wave_6c_guild_city",
+      "breakpoints": true
     }
   ]
 }
