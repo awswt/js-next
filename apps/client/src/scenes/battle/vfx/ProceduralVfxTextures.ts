@@ -111,9 +111,10 @@ export function createVfxNoiseAtlas(size = 192): THREE.DataTexture {
 
       const rVal = periodicFbm(u + wx * 0.26, v + wy * 0.26, 5, 5, 3, 47);
       const gWarp = (periodicFbm(u, v, 3, 8, 2, 71) - 0.5) * 0.15;
-      const gVal = periodicFbm(u + gWarp * 0.4, v + gWarp * 0.15, 3, 14, 3, 103);
-      const bRaw = periodicFbm(u, v + wy * 0.08, 4, 24, 3, 157);
-      const bVal = Math.max(0, Math.min(1, (bRaw - 0.27) * 2.15));
+      const gVal = periodicFbm(u + gWarp * 0.4, v + gWarp * 0.15, 3, 10, 3, 103);
+      // 降低高频噪声采样频率（24→12），消除直出高光下亚像素雪花/颗粒噪点
+      const bRaw = periodicFbm(u, v + wy * 0.08, 4, 12, 3, 157);
+      const bVal = Math.max(0, Math.min(1, (bRaw - 0.25) * 1.95));
       const aVal = periodicVoronoiEdge(u + wx * 0.08, v + wy * 0.08, 6, 6, 211);
 
       const idx = (y * size + x) * 4;

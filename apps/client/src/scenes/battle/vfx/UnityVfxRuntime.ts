@@ -26,6 +26,7 @@ import {
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Material,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   NormalBlending,
@@ -212,6 +213,14 @@ export interface UnityFxMeta {
   particleTexFileMap?: Readonly<Record<string, string>>;
 }
 
+export interface UnityPrebakedTracks {
+  readonly sampleFps: number;
+  readonly loopStart: number;
+  readonly loopEnd: number;
+  readonly fullDur: number;
+  readonly tracksByPath: ReadonlyMap<string, { readonly pos: readonly Vector3[]; readonly quat: readonly Quaternion[] }>;
+}
+
 export interface UnityVfxControllerOptions {
   /** 共享 2× 粒子贴图目录（默认 /assets/vfx/upgraded_particles/），优先按 particleTexFileMap 查找去重文件名 */
   particleTexBaseUrl?: string;
@@ -223,6 +232,8 @@ export interface UnityVfxControllerOptions {
   modernEnhanced?: boolean;
   /** 自定义渲染层级 */
   renderOrderBase?: number;
+  /** 外部预烘焙的相对根节点局部轨迹缓存（命中时跳过帧内 bakeNodeTracks，对象池跨位置复用无偏移） */
+  prebakedTracks?: UnityPrebakedTracks | null;
 }
 
 export interface UnityVfxController {
@@ -235,6 +246,8 @@ export interface UnityVfxController {
   readonly fxGroup: Group;
   bakeNodeTracks(mixer: AnimationMixer | null, clips: readonly AnimationClip[]): void;
   update(t: number, camera?: Camera | null, modernEnhanced?: boolean): void;
+  /** 归还对象池时清空粒子/拖尾缓冲并重置材质曲线状态 */
+  reset(): void;
   dispose(): void;
 }
 
@@ -696,6 +709,8 @@ const PARTICLE_FRAG = /* glsl */ `
   void main() {
     vec4 tex = texture2D(uMap, vUv);
     vec3 rgb = tex.rgb * vColor.rgb * uBoost;
+    // 无 Bloom 直出下对高光做温和软滚降，防止纯白截断与颗粒感
+    rgb = rgb / (vec3(1.0) + rgb * 0.22);
     float a = tex.a * vColor.a;
     if (a < 0.004) discard;
     gl_FragColor = vec4(rgb, a);
@@ -887,20 +902,17 @@ interface NodeTrack {
   quat: Quaternion[];
 }
 
-export function createUnityVfxController(
-  root: Object3D,
-  unityMeta: UnityFxMeta,
-  options: UnityVfxControllerOptions = {},
-): UnityVfxController {
-  const particleBaseUrl = (options.particleTexBaseUrl ?? '/assets/vfx/upgraded_particles/').replace(/\/?$/, '/');
-  const keepSolid = Boolean(options.keepSolid);
-  const defaultModern = options.modernEnhanced ?? true;
-  const renderOrderBase = options.renderOrderBase ?? 19;
+const PREBAKE_SAMPLE_FPS = 30;
 
+function computeUnityClipTiming(unityMeta: UnityFxMeta): {
+  mainClip: UnityClipMeta;
+  loopStart: number;
+  loopEnd: number;
+  fullDur: number;
+} {
   const mainClip: UnityClipMeta =
     (unityMeta.clips ?? []).find((c) => c.name === unityMeta.mainClip) ??
     unityMeta.clips?.[0] ?? { name: 'default', duration: 2.0, floatCurves: [] };
-  const matMetaMap = unityMeta.materials ?? {};
 
   let firstActive = Infinity;
   let lastActive = 0;
@@ -950,8 +962,198 @@ export function createUnityVfxController(
   const loopStart = Number.isFinite(Math.min(firstActive, psFirst))
     ? Math.max(0, Math.min(firstActive, psFirst) - 0.08)
     : 0;
-  const maxContentEnd = Math.max(lastActive > 0 ? lastActive + 0.25 : 0, psLast > 0 ? Math.min(psLast, fullDur + 2.2) : 0);
+  const maxContentEnd = Math.max(
+    lastActive > 0 ? lastActive + 0.25 : 0,
+    psLast > 0 ? Math.min(psLast, fullDur + 2.2) : 0,
+  );
   const loopEnd = maxContentEnd > loopStart + 0.1 ? Math.max(loopStart + 0.5, maxContentEnd) : fullDur;
+  return { mainClip, loopStart, loopEnd, fullDur };
+}
+
+function buildNodeCurveBindings(root: Object3D, unityMeta: UnityFxMeta, fullDur: number): NodeCurveBinding[] {
+  const nodeCurveBindings: NodeCurveBinding[] = [];
+  if (!unityMeta.nodeTransformClips || unityMeta.nodeTransformClips.length === 0) return nodeCurveBindings;
+
+  const origNodeByName = new Map<string, Object3D[]>();
+  root.traverse((obj) => {
+    if (obj === root) return;
+    const rawName = obj.name || '';
+    const baseName = stripBlenderDup(rawName);
+    let list = origNodeByName.get(rawName);
+    if (!list) {
+      list = [];
+      origNodeByName.set(rawName, list);
+    }
+    list.push(obj);
+    if (baseName && baseName !== rawName) {
+      let blist = origNodeByName.get(baseName);
+      if (!blist) {
+        blist = [];
+        origNodeByName.set(baseName, blist);
+      }
+      blist.push(obj);
+    }
+  });
+
+  const boundScaleNodes = new Set<Object3D>();
+  for (const nt of unityMeta.nodeTransformClips) {
+    const targetPath = nt.path ?? '';
+    let targetObj = targetPath ? findGlbNodeByPath(root, targetPath) : null;
+    if (!targetObj && nt.goName) {
+      const cands = origNodeByName.get(nt.goName) ?? [];
+      if (cands.length === 1) targetObj = cands[0]!;
+      else if (cands.length > 1) {
+        targetObj =
+          cands.find((o) => normKey(getGlbRelSegments(o, root).join('/')) === normKey(targetPath)) ?? cands[0]!;
+      }
+    }
+    if (!targetObj) continue;
+    const useScale =
+      Array.isArray(nt.scale) &&
+      nt.scale.length > 0 &&
+      (nt.isRoot === true || targetObj.scale.x === 0 || targetObj.scale.y === 0 || targetObj.scale.z === 0);
+    const usePos = Array.isArray(nt.pos) && nt.pos.length > 0 && (nt.isRoot === true || nt.missingInGlb === true);
+    const useRot = Array.isArray(nt.rot) && nt.rot.length > 0 && (nt.isRoot === true || nt.missingInGlb === true);
+    const restScale = nt.restScale ?? null;
+    const needRestScale =
+      Boolean(restScale) &&
+      targetObj.scale.x === 0 &&
+      targetObj.scale.y === 0 &&
+      targetObj.scale.z === 0 &&
+      !useScale;
+    if (!useScale && !usePos && !useRot && !needRestScale) continue;
+    if (useScale && boundScaleNodes.has(targetObj)) continue;
+    if (useScale) boundScaleNodes.add(targetObj);
+    nodeCurveBindings.push({
+      node: targetObj,
+      pos: usePos ? (nt.pos ?? null) : null,
+      rot: useRot ? (nt.rot ?? null) : null,
+      scale: useScale ? (nt.scale ?? null) : null,
+      restScale: needRestScale ? restScale : null,
+      coordMode: nt.coordMode ?? 'blender_z',
+      duration: Number(nt.duration ?? fullDur),
+      wrap: Number(nt.wrap ?? 0),
+    });
+  }
+  return nodeCurveBindings;
+}
+
+function applyNodeCurveBindingsAt(bindings: readonly NodeCurveBinding[], t: number, scratchQ: Quaternion): void {
+  for (const nb of bindings) {
+    const ct = nb.wrap === 2 && nb.duration > 1e-4 ? t % nb.duration : Math.min(t, nb.duration);
+    if (nb.pos) {
+      const pv = evalUnityVec3Keys(nb.pos, ct);
+      if (pv) {
+        if (nb.coordMode === 'blender_z') nb.node.position.set(-pv[0], pv[2], -pv[1]);
+        else nb.node.position.set(-pv[0], pv[1], pv[2]);
+      }
+    }
+    if (nb.rot && evalUnityQuatKeys(nb.rot, ct, scratchQ)) {
+      if (nb.coordMode === 'blender_z') nb.node.quaternion.set(scratchQ.x, -scratchQ.z, scratchQ.y, scratchQ.w).normalize();
+      else nb.node.quaternion.set(scratchQ.x, -scratchQ.y, -scratchQ.z, scratchQ.w).normalize();
+    }
+    if (nb.scale) {
+      const sv = evalUnityVec3Keys(nb.scale, ct);
+      if (sv) {
+        if (nb.coordMode === 'blender_z') nb.node.scale.set(sv[0], sv[2], sv[1]);
+        else nb.node.scale.set(sv[0], sv[1], sv[2]);
+      }
+    } else if (nb.restScale) {
+      if (nb.coordMode === 'blender_z') nb.node.scale.set(nb.restScale[0], nb.restScale[2], nb.restScale[1]);
+      else nb.node.scale.set(nb.restScale[0], nb.restScale[1], nb.restScale[2]);
+    }
+  }
+}
+
+/**
+ * 在局部单位坐标系下按 30fps 预烘焙粒子/拖尾发射器轨迹（相对 GLB 根节点），供同资产所有池化实例共享。
+ * 不污染 `sourceScene` 原始节点变换，且每个 `(glbUrl, metaUrl)` 仅需计算一次。
+ */
+export function prebakeUnityNodeTracks(
+  sourceScene: Object3D,
+  clips: readonly AnimationClip[],
+  unityMeta: UnityFxMeta,
+): UnityPrebakedTracks {
+  const { loopStart, loopEnd, fullDur } = computeUnityClipTiming(unityMeta);
+  const sampleFps = PREBAKE_SAMPLE_FPS;
+  const tracksByPath = new Map<string, NodeTrack>();
+
+  const candidatePaths: string[] = [];
+  for (const ps of unityMeta.particleSystems ?? []) {
+    if (ps.active !== false && ps.enabled !== false && ps.path) candidatePaths.push(ps.path);
+  }
+  for (const lp of unityMeta.legacyParticles ?? []) {
+    if (lp.active !== false && lp.enabled !== false && lp.path) candidatePaths.push(lp.path);
+  }
+  for (const tr of unityMeta.trails ?? []) {
+    if (tr.enabled !== false && tr.path) candidatePaths.push(tr.path);
+  }
+  if (candidatePaths.length === 0) {
+    return { sampleFps, loopStart, loopEnd, fullDur, tracksByPath };
+  }
+
+  const bakeRoot = sourceScene.clone(true);
+  bakeRoot.position.set(0, 0, 0);
+  bakeRoot.quaternion.identity();
+  bakeRoot.scale.set(1, 1, 1);
+
+  const trackNodeEntries: Array<{ key: string; node: Object3D; rec: NodeTrack }> = [];
+  const seenKeys = new Set<string>();
+  for (const p of candidatePaths) {
+    const node = findGlbNodeByPath(bakeRoot, p);
+    if (!node) continue;
+    const relKey = getGlbRelSegments(node, bakeRoot).join('/');
+    if (seenKeys.has(relKey)) continue;
+    seenKeys.add(relKey);
+    const rec: NodeTrack = { pos: [], quat: [] };
+    tracksByPath.set(relKey, rec);
+    trackNodeEntries.push({ key: relKey, node, rec });
+  }
+  if (trackNodeEntries.length === 0) {
+    return { sampleFps, loopStart, loopEnd, fullDur, tracksByPath };
+  }
+
+  const nodeBindings = buildNodeCurveBindings(bakeRoot, unityMeta, fullDur);
+  const mixer = clips.length > 0 ? new AnimationMixer(bakeRoot) : null;
+  if (mixer) {
+    for (const c of clips) {
+      if (c.duration <= 0.02) continue;
+      mixer.clipAction(c).reset().play();
+    }
+  }
+
+  const sampleCount = Math.max(2, Math.ceil(loopEnd * sampleFps) + 1);
+  const scratchQ = new Quaternion();
+  const wp = new Vector3();
+  const wq = new Quaternion();
+  const ws = new Vector3();
+  for (let i = 0; i < sampleCount; i++) {
+    const st = i / sampleFps;
+    if (mixer) mixer.setTime(Math.min(st, fullDur));
+    applyNodeCurveBindingsAt(nodeBindings, st, scratchQ);
+    bakeRoot.updateMatrixWorld(true);
+    for (const entry of trackNodeEntries) {
+      entry.node.matrixWorld.decompose(wp, wq, ws);
+      entry.rec.pos.push(wp.clone());
+      entry.rec.quat.push(wq.clone());
+    }
+  }
+  mixer?.stopAllAction();
+  return { sampleFps, loopStart, loopEnd, fullDur, tracksByPath };
+}
+
+export function createUnityVfxController(
+  root: Object3D,
+  unityMeta: UnityFxMeta,
+  options: UnityVfxControllerOptions = {},
+): UnityVfxController {
+  const particleBaseUrl = (options.particleTexBaseUrl ?? '/assets/vfx/upgraded_particles/').replace(/\/?$/, '/');
+  const keepSolid = Boolean(options.keepSolid);
+  const defaultModern = options.modernEnhanced ?? true;
+  const renderOrderBase = options.renderOrderBase ?? 19;
+
+  const { mainClip, loopStart, loopEnd, fullDur } = computeUnityClipTiming(unityMeta);
+  const matMetaMap = unityMeta.materials ?? {};
 
   const ownedMaterials: Material[] = [];
   const ownedClonedTextures: Texture[] = [];
@@ -993,38 +1195,7 @@ export function createUnityVfxController(
       keepSolid && !uShader.includes('particle') && !uShader.includes('add') && SOLID_SHADER_RE.test(uShader);
     if (isSolidKeep) return;
 
-    const tex = origMap ? origMap.clone() : null;
-    if (tex) {
-      tex.wrapS = RepeatWrapping;
-      tex.wrapT = RepeatWrapping;
-      if (uMat) {
-        tex.repeat.set(uMat.texScale?.[0] ?? 1, uMat.texScale?.[1] ?? 1);
-        tex.offset.set(uMat.texOffset?.[0] ?? 0, uMat.texOffset?.[1] ?? 0);
-      }
-      tex.needsUpdate = true;
-      ownedClonedTextures.push(tex);
-    }
-
-    const isBlendNotAdd = BLEND_NOT_ADD_RE.test(uShader) && !uShader.includes('add');
-    const isAdd = uMat ? !isBlendNotAdd && uMat.isAdditive !== false : true;
-    const bt = uMat?.tintColor ?? [1, 1, 1, 0.85];
-    const baseTint: [number, number, number, number] = [bt[0], bt[1], bt[2], bt[3]];
-
-    const basicMat = new MeshBasicMaterial({
-      map: tex,
-      color: new Color(baseTint[0], baseTint[1], baseTint[2]),
-      transparent: true,
-      opacity: baseTint[3],
-      blending: isAdd ? AdditiveBlending : NormalBlending,
-      depthWrite: false,
-      side: DoubleSide,
-      toneMapped: false,
-    });
-    mesh.material = basicMat;
-    mesh.renderOrder = renderOrderBase;
-    mesh.frustumCulled = false;
-    ownedMaterials.push(basicMat);
-
+    // 先收集材质曲线，再判断是否需要独立 Texture 句柄（无 UV 偏移曲线且默认 repeat/offset 时直接共享 origMap，零克隆零上传）
     const myCurves: Record<string, readonly UnityCurveKey[]> = {};
     const pathCandidates = [relPath];
     let pCur: Object3D | null = mesh.parent;
@@ -1057,12 +1228,60 @@ export function createUnityVfxController(
       if (matchedAny) break;
     }
 
+    const scaleX = uMat?.texScale?.[0] ?? 1;
+    const scaleY = uMat?.texScale?.[1] ?? 1;
+    const offX = uMat?.texOffset?.[0] ?? 0;
+    const offY = uMat?.texOffset?.[1] ?? 0;
+    const hasUvCurve = Boolean(myCurves['_MainTex.offset.x'] || myCurves['_MainTex.offset.y']);
+    const needCustomUv = hasUvCurve || scaleX !== 1 || scaleY !== 1 || offX !== 0 || offY !== 0;
+
+    let tex: Texture | null = null;
+    if (origMap) {
+      if (needCustomUv) {
+        // 仅克隆轻量句柄共享底层 GPU Texture Source；Three.js Texture.copy() 内部会调用 needsUpdate=true
+        // 从而自增共享 source.version 触发 gl.texImage2D 重传，这里恢复原 source.version 以阻断冗余上传。
+        const prevSourceVersion = origMap.source.version;
+        tex = origMap.clone();
+        tex.source.version = prevSourceVersion;
+        tex.wrapS = RepeatWrapping;
+        tex.wrapT = RepeatWrapping;
+        tex.repeat.set(scaleX, scaleY);
+        tex.offset.set(offX, offY);
+        ownedClonedTextures.push(tex);
+      } else {
+        if (origMap.wrapS !== RepeatWrapping) origMap.wrapS = RepeatWrapping;
+        if (origMap.wrapT !== RepeatWrapping) origMap.wrapT = RepeatWrapping;
+        tex = origMap;
+      }
+    }
+
+    const isBlendNotAdd = BLEND_NOT_ADD_RE.test(uShader) && !uShader.includes('add');
+    const isAdd = uMat ? !isBlendNotAdd && uMat.isAdditive !== false : true;
+    const bt = uMat?.tintColor ?? [1, 1, 1, 0.85];
+    const baseTint: [number, number, number, number] = [bt[0], bt[1], bt[2], bt[3]];
+
+    const basicMat = new MeshBasicMaterial({
+      map: tex,
+      color: new Color(baseTint[0], baseTint[1], baseTint[2]),
+      transparent: true,
+      opacity: baseTint[3],
+      blending: isAdd ? AdditiveBlending : NormalBlending,
+      depthWrite: false,
+      side: DoubleSide,
+      forceSinglePass: true,
+      toneMapped: false,
+    });
+    mesh.material = basicMat;
+    mesh.renderOrder = renderOrderBase;
+    mesh.frustumCulled = false;
+    ownedMaterials.push(basicMat);
+
     bindings.push({
       mesh,
       mat: basicMat,
-      tex,
+      tex: needCustomUv ? tex : null,
       baseTint,
-      baseOffset: [uMat?.texOffset?.[0] ?? 0, uMat?.texOffset?.[1] ?? 0],
+      baseOffset: [offX, offY],
       curves: myCurves,
     });
   });
@@ -1078,14 +1297,19 @@ export function createUnityVfxController(
     return getSharedParticleTexture(`${particleBaseUrl}${encodeURIComponent(mapped)}`);
   };
 
-  const glbTop = root.children[0];
-  const derivedUnitScale =
-    glbTop && glbTop.scale.y > 1e-4 && glbTop.scale.y < 10
-      ? root.scale.y * glbTop.scale.y
-      : glbTop
-        ? root.scale.y * 0.01
-        : 0.28;
-  const unitScale = Math.max(0.01, Math.min(0.65, options.unitScale ?? derivedUnitScale));
+  const computeUnitScale = (): number => {
+    if (options.unitScale !== undefined) {
+      return Math.max(0.01, Math.min(0.65, options.unitScale));
+    }
+    const glbTop = root.children[0];
+    const derived =
+      glbTop && glbTop.scale.y > 1e-4 && glbTop.scale.y < 10
+        ? root.scale.y * glbTop.scale.y
+        : glbTop
+          ? root.scale.y * 0.01
+          : 0.28;
+    return Math.max(0.01, Math.min(0.65, derived));
+  };
 
   const psRuntimes: Array<{
     ps: UnityParticleSystemMeta;
@@ -1103,9 +1327,9 @@ export function createUnityVfxController(
   }> = [];
   const trailRuntimes: TrailRuntime[] = [];
   const trackNodes = new Set<Object3D>();
-  const sampleFps = 60;
+  const sampleFps = options.prebakedTracks?.sampleFps ?? PREBAKE_SAMPLE_FPS;
   const sampleCount = Math.max(2, Math.ceil(loopEnd * sampleFps) + 1);
-  const nodeTracks = new Map<Object3D, NodeTrack>();
+  const nodeTracks = new Map<Object3D, { readonly pos: readonly Vector3[]; readonly quat: readonly Quaternion[] }>();
   let tracksBaked = false;
 
   // Shuriken ParticleSystem
@@ -1298,96 +1522,20 @@ export function createUnityVfxController(
   }
 
   // nodeTransformClips 补轨
-  const nodeCurveBindings: NodeCurveBinding[] = [];
-  if (unityMeta.nodeTransformClips && unityMeta.nodeTransformClips.length > 0) {
-    const origNodeByName = new Map<string, Object3D[]>();
-    root.traverse((obj) => {
-      if (obj === root) return;
-      const rawName = obj.name || '';
-      const baseName = stripBlenderDup(rawName);
-      let list = origNodeByName.get(rawName);
-      if (!list) {
-        list = [];
-        origNodeByName.set(rawName, list);
-      }
-      list.push(obj);
-      if (baseName && baseName !== rawName) {
-        let blist = origNodeByName.get(baseName);
-        if (!blist) {
-          blist = [];
-          origNodeByName.set(baseName, blist);
-        }
-        blist.push(obj);
-      }
-    });
+  const nodeCurveBindings = buildNodeCurveBindings(root, unityMeta, fullDur);
 
-    const boundScaleNodes = new Set<Object3D>();
-    for (const nt of unityMeta.nodeTransformClips) {
-      const targetPath = nt.path ?? '';
-      let targetObj = targetPath ? findGlbNodeByPath(root, targetPath) : null;
-      if (!targetObj && nt.goName) {
-        const cands = origNodeByName.get(nt.goName) ?? [];
-        if (cands.length === 1) targetObj = cands[0]!;
-        else if (cands.length > 1) {
-          targetObj = cands.find((o) => normKey(getGlbRelSegments(o, root).join('/')) === normKey(targetPath)) ?? cands[0]!;
-        }
-      }
-      if (!targetObj) continue;
-      const useScale =
-        Array.isArray(nt.scale) &&
-        nt.scale.length > 0 &&
-        (nt.isRoot === true || targetObj.scale.x === 0 || targetObj.scale.y === 0 || targetObj.scale.z === 0);
-      const usePos = Array.isArray(nt.pos) && nt.pos.length > 0 && (nt.isRoot === true || nt.missingInGlb === true);
-      const useRot = Array.isArray(nt.rot) && nt.rot.length > 0 && (nt.isRoot === true || nt.missingInGlb === true);
-      const restScale = nt.restScale ?? null;
-      const needRestScale =
-        Boolean(restScale) &&
-        targetObj.scale.x === 0 &&
-        targetObj.scale.y === 0 &&
-        targetObj.scale.z === 0 &&
-        !useScale;
-      if (!useScale && !usePos && !useRot && !needRestScale) continue;
-      if (useScale && boundScaleNodes.has(targetObj)) continue;
-      if (useScale) boundScaleNodes.add(targetObj);
-      nodeCurveBindings.push({
-        node: targetObj,
-        pos: usePos ? (nt.pos ?? null) : null,
-        rot: useRot ? (nt.rot ?? null) : null,
-        scale: useScale ? (nt.scale ?? null) : null,
-        restScale: needRestScale ? restScale : null,
-        coordMode: nt.coordMode ?? 'blender_z',
-        duration: Number(nt.duration ?? fullDur),
-        wrap: Number(nt.wrap ?? 0),
-      });
+  // 若已注入局部预烘焙轨迹，直接绑定（对象池与多实例零烘焙开销）
+  if (options.prebakedTracks) {
+    for (const node of trackNodes) {
+      const rec = options.prebakedTracks.tracksByPath.get(getRelPath(node));
+      if (rec) nodeTracks.set(node, rec);
     }
+    tracksBaked = true;
   }
 
   const _ntQ = new Quaternion();
   const applyNodeTransformCurves = (t: number): void => {
-    for (const nb of nodeCurveBindings) {
-      const ct = nb.wrap === 2 && nb.duration > 1e-4 ? t % nb.duration : Math.min(t, nb.duration);
-      if (nb.pos) {
-        const pv = evalUnityVec3Keys(nb.pos, ct);
-        if (pv) {
-          if (nb.coordMode === 'blender_z') nb.node.position.set(-pv[0], pv[2], -pv[1]);
-          else nb.node.position.set(-pv[0], pv[1], pv[2]);
-        }
-      }
-      if (nb.rot && evalUnityQuatKeys(nb.rot, ct, _ntQ)) {
-        if (nb.coordMode === 'blender_z') nb.node.quaternion.set(_ntQ.x, -_ntQ.z, _ntQ.y, _ntQ.w).normalize();
-        else nb.node.quaternion.set(_ntQ.x, -_ntQ.y, -_ntQ.z, _ntQ.w).normalize();
-      }
-      if (nb.scale) {
-        const sv = evalUnityVec3Keys(nb.scale, ct);
-        if (sv) {
-          if (nb.coordMode === 'blender_z') nb.node.scale.set(sv[0], sv[2], sv[1]);
-          else nb.node.scale.set(sv[0], sv[1], sv[2]);
-        }
-      } else if (nb.restScale) {
-        if (nb.coordMode === 'blender_z') nb.node.scale.set(nb.restScale[0], nb.restScale[2], nb.restScale[1]);
-        else nb.node.scale.set(nb.restScale[0], nb.restScale[1], nb.restScale[2]);
-      }
-    }
+    applyNodeCurveBindingsAt(nodeCurveBindings, t, _ntQ);
   };
 
   const _tmpP = new Vector3();
@@ -1400,6 +1548,13 @@ export function createUnityVfxController(
   const _tmpOff = new Vector3();
   const _tmpVel = new Vector3();
   const _tmpScale = new Vector3();
+  const _rootWorldPos = new Vector3();
+  const _rootWorldQuat = new Quaternion();
+  const _rootWorldScale = new Vector3();
+  const _invRootWorld = new Matrix4();
+  const _relMat = new Matrix4();
+  const _invFxWorld = new Matrix4();
+  const _localCamPos = new Vector3();
 
   const bakeNodeTracks = (mixer: AnimationMixer | null, clips: readonly AnimationClip[]): void => {
     if (tracksBaked || trackNodes.size === 0) return;
@@ -1407,6 +1562,7 @@ export function createUnityVfxController(
     if (mixer && clips.length > 0) {
       mixer.stopAllAction();
       for (const c of clips) {
+        if (c.duration <= 0.02) continue;
         mixer.clipAction(c).reset().play();
       }
     }
@@ -1416,14 +1572,18 @@ export function createUnityVfxController(
     for (const node of trackNodes) {
       nodeTracks.set(node, { pos: [], quat: [] });
     }
+    // 烘焙成相对 root 自身的局部轨迹，保证池化重定位/旋转/缩放时仍保持空间一致
+    root.updateMatrixWorld(true);
+    _invRootWorld.copy(root.matrixWorld).invert();
     for (let i = 0; i < sampleCount; i++) {
       const st = i / sampleFps;
       if (mixer) mixer.setTime(Math.min(st, fullDur));
       applyNodeTransformCurves(st);
       root.updateMatrixWorld(true);
       for (const node of trackNodes) {
-        node.matrixWorld.decompose(wp, wq, ws);
-        const rec = nodeTracks.get(node)!;
+        _relMat.multiplyMatrices(_invRootWorld, node.matrixWorld);
+        _relMat.decompose(wp, wq, ws);
+        const rec = nodeTracks.get(node) as NodeTrack;
         rec.pos.push(wp.clone());
         rec.quat.push(wq.clone());
       }
@@ -1434,16 +1594,16 @@ export function createUnityVfxController(
     }
   };
 
-  const sampleNodeTransform = (node: Object3D | null, t: number, outPos: Vector3, outQuat: Quaternion): void => {
+  const sampleNodeTransformLocal = (node: Object3D | null, t: number, outPos: Vector3, outQuat: Quaternion): boolean => {
     if (!node) {
       outPos.set(0, 1.0, 0);
       outQuat.identity();
-      return;
+      return false;
     }
     const rec = nodeTracks.get(node);
     if (!rec || rec.pos.length === 0) {
       node.matrixWorld.decompose(outPos, outQuat, _tmpScale);
-      return;
+      return false;
     }
     const fx = Math.max(0, Math.min(rec.pos.length - 1, t * sampleFps));
     const i0 = Math.floor(fx);
@@ -1451,11 +1611,41 @@ export function createUnityVfxController(
     const f = fx - i0;
     outPos.copy(rec.pos[i0]!).lerp(rec.pos[i1]!, f);
     outQuat.copy(rec.quat[i0]!).slerp(rec.quat[i1]!, f);
+    return true;
+  };
+
+  const sampleNodeTransformWorld = (node: Object3D | null, t: number, outPos: Vector3, outQuat: Quaternion): void => {
+    const isLocal = sampleNodeTransformLocal(node, t, outPos, outQuat);
+    if (isLocal) {
+      outPos.applyMatrix4(root.matrixWorld);
+      outQuat.premultiply(_rootWorldQuat);
+    }
+  };
+
+  const sampleNodeTransformTrail = (
+    node: Object3D | null,
+    t: number,
+    useFxLocal: boolean,
+    outPos: Vector3,
+    outQuat: Quaternion,
+  ): void => {
+    const isLocal = sampleNodeTransformLocal(node, t, outPos, outQuat);
+    if (!isLocal) return;
+    if (useFxLocal) {
+      outPos.applyMatrix4(root.matrix);
+      outQuat.premultiply(root.quaternion);
+    } else {
+      outPos.applyMatrix4(root.matrixWorld);
+      outQuat.premultiply(_rootWorldQuat);
+    }
   };
 
   const update = (t: number, camera: Camera | null = null, modernEnhanced = defaultModern): void => {
     applyNodeTransformCurves(t);
-    root.updateMatrixWorld(true);
+    if (root.parent) root.parent.updateMatrixWorld(true);
+    else root.updateMatrixWorld(true);
+    root.matrixWorld.decompose(_rootWorldPos, _rootWorldQuat, _rootWorldScale);
+    const unitScale = computeUnitScale();
 
     for (const b of bindings) {
       let [r, g, bl, a] = b.baseTint;
@@ -1524,8 +1714,8 @@ export function createUnityVfxController(
         if (age < 0 || age > p.life) continue;
         const n = age / p.life;
 
-        if (ps.moveWithTransform !== false) sampleNodeTransform(node, t, _tmpP, _tmpQ);
-        else sampleNodeTransform(node, p.spawnTime, _tmpP, _tmpQ);
+        if (ps.moveWithTransform !== false) sampleNodeTransformWorld(node, t, _tmpP, _tmpQ);
+        else sampleNodeTransformWorld(node, p.spawnTime, _tmpP, _tmpQ);
 
         _tmpOff.copy(p.off).applyQuaternion(_tmpQ).multiplyScalar(unitScale);
         _tmpVel.copy(p.dir).multiplyScalar(p.speed).applyQuaternion(_tmpQ);
@@ -1624,8 +1814,8 @@ export function createUnityVfxController(
         if (age < 0 || age > p.life) continue;
         const n = age / p.life;
 
-        if (!lp.worldSpace) sampleNodeTransform(node, t, _tmpP, _tmpQ);
-        else sampleNodeTransform(node, p.spawnTime, _tmpP, _tmpQ);
+        if (!lp.worldSpace) sampleNodeTransformWorld(node, t, _tmpP, _tmpQ);
+        else sampleNodeTransformWorld(node, p.spawnTime, _tmpP, _tmpQ);
 
         _tmpOff.copy(p.off).applyQuaternion(_tmpQ).multiplyScalar(unitScale);
         _tmpVel.copy(p.localVel).applyQuaternion(_tmpQ).add(p.worldVel);
@@ -1678,7 +1868,11 @@ export function createUnityVfxController(
     }
 
     // 3. TrailRenderer 拖尾丝带更新
-    const camPos = camera ? camera.position : _tmpP1.set(0, 6, 12);
+    const trailUseFxLocal = Boolean(fxGroup.parent && fxGroup.parent === root.parent);
+    const rawCamPos = camera ? camera.position : _tmpP1.set(0, 6, 12);
+    const camPos = trailUseFxLocal
+      ? _localCamPos.copy(rawCamPos).applyMatrix4(_invFxWorld.copy(fxGroup.matrixWorld).invert())
+      : rawCamPos;
     for (const rt of trailRuntimes) {
       const { tr, node, segs, positions, colors, geo, rInfo } = rt;
       const tLen = Math.max(0.05, tr.time ?? 0.5);
@@ -1694,13 +1888,13 @@ export function createUnityVfxController(
       for (let i = 0; i <= segs; i++) {
         const u = i / segs;
         const st = Math.max(0, t - u * tLen);
-        sampleNodeTransform(node, st, _tmpP, _tmpQ);
+        sampleNodeTransformTrail(node, st, trailUseFxLocal, _tmpP, _tmpQ);
         const stNext = Math.max(0, Math.min(fullDur, st - 0.015));
-        sampleNodeTransform(node, stNext, _tmpP0, _tmpQ);
+        sampleNodeTransformTrail(node, stNext, trailUseFxLocal, _tmpP0, _tmpQ);
         _tmpDir.copy(_tmpP).sub(_tmpP0);
         if (_tmpDir.lengthSq() < 1e-8) {
           const stPrev = Math.min(fullDur, st + 0.015);
-          sampleNodeTransform(node, stPrev, _tmpP0, _tmpQ);
+          sampleNodeTransformTrail(node, stPrev, trailUseFxLocal, _tmpP0, _tmpQ);
           _tmpDir.copy(_tmpP0).sub(_tmpP);
         }
         if (_tmpDir.lengthSq() < 1e-8) _tmpDir.set(0, 1, 0);
@@ -1735,6 +1929,21 @@ export function createUnityVfxController(
     }
   };
 
+  const reset = (): void => {
+    for (const r of psRuntimes) r.layer.commit(0);
+    for (const r of legacyRuntimes) r.layer.commit(0);
+    for (const r of trailRuntimes) {
+      r.positions.fill(0);
+      r.colors.fill(0);
+      (r.geo.attributes.position as BufferAttribute).needsUpdate = true;
+      (r.geo.attributes.color as BufferAttribute).needsUpdate = true;
+    }
+    for (const b of bindings) {
+      b.mesh.visible = false;
+      if (b.tex) b.tex.offset.set(b.baseOffset[0], b.baseOffset[1]);
+    }
+  };
+
   const dispose = (): void => {
     for (const r of psRuntimes) r.layer.dispose();
     for (const r of legacyRuntimes) r.layer.dispose();
@@ -1757,6 +1966,7 @@ export function createUnityVfxController(
     fxGroup,
     bakeNodeTracks,
     update,
+    reset,
     dispose,
   };
 }

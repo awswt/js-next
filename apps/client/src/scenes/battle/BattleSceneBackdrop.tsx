@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { memo, useEffect, useState, type ReactElement } from 'react';
 import type * as THREE from 'three';
 import { disposeObject3D } from '../../assets/asset-registry';
 
@@ -23,7 +23,10 @@ const BACKDROP_POSITION: readonly [number, number, number] = [0, -5, -28];
  * - 与 `BattleArena` 战斗棋盘分层组合（场景提供地貌/建筑氛围，棋盘保证 4×4 站位可读）；
  * - 网络/资源失败静默回退原石台，不阻断战斗回放。
  */
-export function BattleSceneBackdrop({ url, sceneId }: BattleSceneBackdropProps): ReactElement | null {
+export const BattleSceneBackdrop = memo(function BattleSceneBackdrop({
+  url,
+  sceneId,
+}: BattleSceneBackdropProps): ReactElement | null {
   const [root, setRoot] = useState<THREE.Group | null>(null);
 
   useEffect(() => {
@@ -69,4 +72,4 @@ export function BattleSceneBackdrop({ url, sceneId }: BattleSceneBackdropProps):
       <primitive object={root} />
     </group>
   );
-}
+});

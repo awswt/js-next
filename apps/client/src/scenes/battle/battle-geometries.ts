@@ -32,6 +32,7 @@ void main() {
 `;
 
 export const BATTLE_SKY_FRAGMENT = /* glsl */ `
+uniform sampler2D uCloudTex;
 uniform float uTime;
 uniform vec3 uZenith;
 uniform vec3 uMid;
@@ -41,35 +42,6 @@ uniform vec3 uSunDir;
 
 varying vec3 vDir;
 
-float hash21(vec2 p) {
-  p = fract(p * vec2(127.1, 311.7));
-  p += dot(p, p + 34.5);
-  return fract(p.x * p.y);
-}
-
-float vnoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
-    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
-    u.y
-  );
-}
-
-float fbm(vec2 p) {
-  float v = 0.0;
-  float a = 0.5;
-  mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
-  for (int i = 0; i < 4; i++) {
-    v += a * vnoise(p);
-    p = rot * p * 2.04 + vec2(11.3, 5.7);
-    a *= 0.5;
-  }
-  return v;
-}
-
 void main() {
   vec3 dir = normalize(vDir + vec3(1e-5));
   float h = clamp(dir.y, -1.0, 1.0);
@@ -77,10 +49,12 @@ void main() {
   vec3 col = mix(uHorizon, uMid, smoothstep(-0.08, 0.28, h));
   col = mix(col, uZenith, smoothstep(0.24, 0.85, h));
 
-  // 黄昏卷云丝带
+  // 黄昏卷云丝带（预烘焙无缝云纹双层 UV 滚动，零动态 FBM 哈希）
   if (h > -0.02) {
-    vec2 cloudUv = dir.xz / (max(0.05, h + 0.28)) * 1.35 + vec2(uTime * 0.01, -uTime * 0.006);
-    float wisp = fbm(cloudUv);
+    vec2 cloudUv = dir.xz / (max(0.05, h + 0.28)) * 0.26 + vec2(uTime * 0.004, -uTime * 0.0025);
+    float c1 = texture2D(uCloudTex, cloudUv).r;
+    float c2 = texture2D(uCloudTex, cloudUv * 1.65 - vec2(uTime * 0.002, uTime * 0.0015)).g;
+    float wisp = c1 * 0.68 + c2 * 0.32;
     float mask = smoothstep(0.46, 0.82, wisp) * smoothstep(-0.02, 0.22, h) * (1.0 - smoothstep(0.62, 0.94, h));
     vec3 cloudTint = mix(vec3(0.95, 0.72, 0.54), vec3(0.99, 0.92, 0.78), smoothstep(0.15, 0.55, h));
     col = mix(col, cloudTint, mask * 0.42);
@@ -109,6 +83,7 @@ void main() {
 `;
 
 export const BATTLE_CLOUD_FRAGMENT = /* glsl */ `
+uniform sampler2D uCloudTex;
 uniform float uTime;
 uniform float uOpacity;
 uniform float uScale;
@@ -120,40 +95,15 @@ uniform vec3 uSun;
 
 varying vec3 vWorldPos;
 
-float hash21c(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-
-float vnoiseC(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash21c(i), hash21c(i + vec2(1.0, 0.0)), u.x),
-    mix(hash21c(i + vec2(0.0, 1.0)), hash21c(i + vec2(1.0, 1.0)), u.x),
-    u.y
-  );
-}
-
-float fbmC(vec2 p) {
-  float v = 0.0;
-  float a = 0.5;
-  mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
-  for (int i = 0; i < 4; i++) {
-    v += a * vnoiseC(p);
-    p = rot * p * 2.02 + vec2(17.1, 9.2);
-    a *= 0.5;
-  }
-  return v;
-}
-
 void main() {
-  vec2 p = vWorldPos.xz * uScale;
-  float t = uTime * uSpeed;
-  vec2 q = vec2(fbmC(p + vec2(0.0, t * 0.28)), fbmC(p + vec2(4.2, 1.7) - vec2(t * 0.18, 0.0)));
-  float f = fbmC(p + 2.1 * q);
+  // 预烘焙无缝云纹 + 轻量双层 UV 滚动扭曲，替代每像素 48–96 次动态 4-octave FBM
+  vec2 p = vWorldPos.xz * (uScale * 0.22);
+  float t = uTime * uSpeed * 0.055;
+  vec2 warp = texture2D(uCloudTex, p * 0.85 + vec2(0.0, t)).rg - vec2(0.5);
+  float base = texture2D(uCloudTex, p + warp * 0.24 + vec2(-t * 0.45, t * 0.25)).r;
+  float detail = texture2D(uCloudTex, p * 1.75 - warp * 0.16 + vec2(t * 0.35, -t * 0.2)).b;
+  float f = base * 0.68 + detail * 0.32;
+
   float density = smoothstep(0.32, 0.8, f);
   float dist = length(vWorldPos.xz);
   float edge = 1.0 - smoothstep(18.0, 44.0, dist);

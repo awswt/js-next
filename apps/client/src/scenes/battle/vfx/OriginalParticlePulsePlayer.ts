@@ -70,13 +70,14 @@ const ADAPTED_PARTICLE_FRAG = /* glsl */ `
     float fadeIn = smoothstep(0.0, 0.14, uProgress);
     float fadeOut = 1.0 - smoothstep(0.52, 1.0, uProgress);
     float alpha = alphaBase * radialMask * fadeIn * fadeOut;
-    if (alpha < 0.012) discard;
+    if (alpha < 0.004) discard;
 
-    // 去旧色偏 + 重映射现代双色阶 HDR 仙侠色板
+    // 去旧色偏 + 重映射现代双色阶仙侠色板（无 Bloom 直出下柔化高光避免硬边白斑）
     float desatLuma = pow(clamp(luma, 0.0, 1.0), 0.85);
     vec3 graded = mix(uOuterColor, uHotColor, smoothstep(0.22, 0.86, desatLuma));
-    vec3 finalRgb = graded * (0.45 + 0.95 * desatLuma) * uHdrBoost;
-    finalRgb = clamp(finalRgb, vec3(0.0), vec3(5.5));
+    vec3 finalRgb = graded * (0.45 + 0.90 * desatLuma) * min(uHdrBoost, 2.2);
+    finalRgb = finalRgb / (vec3(1.0) + finalRgb * 0.26);
+    finalRgb = clamp(finalRgb, vec3(0.0), vec3(2.4));
 
     gl_FragColor = vec4(finalRgb, clamp(alpha, 0.0, 1.0));
   }
@@ -98,6 +99,7 @@ export class OriginalParticlePulsePlayer {
         transparent: true,
         depthWrite: false,
         side: DoubleSide,
+        forceSinglePass: true,
         blending: AdditiveBlending,
         toneMapped: false,
         uniforms: {

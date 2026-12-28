@@ -1,7 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactElement } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactElement } from 'react';
 import { Canvas, useFrame, useThree, type GLProps, type RootState } from '@react-three/fiber';
-import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing';
-import { ToneMappingMode } from 'postprocessing';
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
@@ -9,7 +7,6 @@ import {
   Color,
   CylinderGeometry,
   DoubleSide,
-  HalfFloatType,
   InstancedMesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -520,7 +517,7 @@ function BattleSceneDisposal({
 /**
  * 3D 九宫格战斗回放舞台组件（纯只读可视化，零战斗结算逻辑）。
  */
-export function BattleStage({
+export const BattleStage = memo(function BattleStage({
   report,
   templateByUnitId,
   actionIndex,
@@ -845,23 +842,11 @@ export function BattleStage({
   );
   const arenaMood = useMemo(() => {
     const ch = effectiveSceneChapter ?? 1;
-    if (ch >= 71) return { bg: '#0c2329', fog: '#20525c', bloomBoost: 1.15 }; // 秘境试炼（镇妖塔/地宫/无尽幻境）
-    if (ch >= 57) return { bg: '#26131c', fog: '#61333b', bloomBoost: 1.18 }; // 西游终章（大闹天宫/地府）
-    if (ch >= 25) return { bg: '#1a1536', fog: '#483b75', bloomBoost: 1.12 }; // 封神篇（十绝阵/诛仙阵/万仙阵）
-    return { bg: '#14233f', fog: '#384e73', bloomBoost: 1.0 }; // 三国篇（落日烽火）
+    if (ch >= 71) return { bg: '#0c2329', fog: '#20525c' }; // 秘境试炼（镇妖塔/地宫/无尽幻境）
+    if (ch >= 57) return { bg: '#26131c', fog: '#61333b' }; // 西游终章（大闹天宫/地府）
+    if (ch >= 25) return { bg: '#1a1536', fog: '#483b75' }; // 封神篇（十绝阵/诛仙阵/万仙阵）
+    return { bg: '#14233f', fog: '#384e73' }; // 三国篇（落日烽火）
   }, [effectiveSceneChapter]);
-
-  const [postReady, setPostReady] = useState(false);
-  useEffect(() => {
-    let raf2 = 0;
-    const raf1 = window.requestAnimationFrame(() => {
-      raf2 = window.requestAnimationFrame(() => setPostReady(true));
-    });
-    return () => {
-      window.cancelAnimationFrame(raf1);
-      if (raf2) window.cancelAnimationFrame(raf2);
-    };
-  }, []);
 
   const reportGeneration = getReportGeneration(report);
 
@@ -996,22 +981,9 @@ export function BattleStage({
           />
         </VfxIsolationBoundary>
 
-        {quality !== 'saver' && postReady ? (
-          <EffectComposer multisampling={0} frameBufferType={HalfFloatType}>
-            <Bloom
-              mipmapBlur
-              luminanceThreshold={1.15}
-              luminanceSmoothing={0.22}
-              intensity={quality === 'ultra' ? 0.42 : 0.28}
-              radius={0.38}
-            />
-            <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-          </EffectComposer>
-        ) : null}
-
       </Canvas>
     </div>
   );
-}
+});
 
 export default BattleStage;

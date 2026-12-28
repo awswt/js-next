@@ -1,7 +1,11 @@
 import {
   CanvasTexture,
   ClampToEdgeWrapping,
+  DataTexture,
   LinearFilter,
+  LinearMipmapLinearFilter,
+  RepeatWrapping,
+  RGBAFormat,
   SRGBColorSpace,
   Texture,
   TextureLoader,
@@ -10,6 +14,109 @@ import { getHeroAvatarUrl, getHeroPortraitUrl } from '../../assets/hero-visuals'
 import type { BattleUnitFrameState } from './battle-timeline';
 
 const FONT_STACK = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
+
+function hashPeriodic2(ix: number, iy: number, px: number, py: number, seed: number): number {
+  const x = ((ix % px) + px) % px;
+  const y = ((iy % py) + py) % py;
+  let n = Math.imul(x + 37, 374761393) ^ Math.imul(y + 91, 668265263) ^ Math.imul(seed, 1442695041);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+function periodicSmoothNoise(u: number, v: number, px: number, py: number, seed: number): number {
+  const x = u * px;
+  const y = v * py;
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const a = hashPeriodic2(ix, iy, px, py, seed);
+  const b = hashPeriodic2(ix + 1, iy, px, py, seed);
+  const c = hashPeriodic2(ix, iy + 1, px, py, seed);
+  const d = hashPeriodic2(ix + 1, iy + 1, px, py, seed);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+
+function periodicCloudFbm(u: number, v: number, basePeriod: number, octaves: number, seed: number): number {
+  let sum = 0;
+  let amp = 0.5;
+  let norm = 0;
+  let p = basePeriod;
+  for (let i = 0; i < octaves; i += 1) {
+    sum += amp * periodicSmoothNoise(u, v, p, p, seed + i * 31);
+    norm += amp;
+    amp *= 0.5;
+    p *= 2;
+  }
+  return sum / Math.max(1e-5, norm);
+}
+
+/**
+ * 预烘焙无缝平铺的战场云海与天幕卷云噪声纹理（256×256 RGBA DataTexture，零 DOM 依赖）：
+ * - R：主 3-octave 柔和云团 FBM
+ * - G：次级 2-octave 相移云丝（用于 UV 流场偏移与双层云叠加）
+ * - B：宽尺度云脊高光起伏
+ * 替代云海/天幕片元着色器中每像素 48–96 次实时 FBM 哈希计算。
+ */
+export function createBattleCloudNoiseTexture(size = 256): DataTexture {
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    const v = y / size;
+    for (let x = 0; x < size; x += 1) {
+      const u = x / size;
+      const r = periodicCloudFbm(u, v, 4, 3, 101);
+      const g = periodicCloudFbm(u + 0.31, v + 0.17, 3, 2, 239);
+      const b = periodicCloudFbm(u + 0.13, v + 0.43, 6, 2, 389);
+      const o = (y * size + x) * 4;
+      data[o] = Math.round(r * 255);
+      data[o + 1] = Math.round(g * 255);
+      data[o + 2] = Math.round(b * 255);
+      data[o + 3] = 255;
+    }
+  }
+  const tex = new DataTexture(data, size, size, RGBAFormat);
+  tex.wrapS = RepeatWrapping;
+  tex.wrapT = RepeatWrapping;
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * 径向羽化软圆点星尘贴图（64×64 RGBA DataTexture），供 BattleArena 浮尘 PointsMaterial 绑定，
+ * 避免无贴图时 WebGL 光栅化出硬边正方形像素块。
+ */
+export function createSoftMoteTexture(size = 64): DataTexture {
+  const data = new Uint8Array(size * size * 4);
+  const half = (size - 1) * 0.5;
+  for (let y = 0; y < size; y += 1) {
+    const dy = (y - half) / half;
+    for (let x = 0; x < size; x += 1) {
+      const dx = (x - half) / half;
+      const r = Math.hypot(dx, dy);
+      const soft = r >= 1 ? 0 : Math.pow(1 - r * r, 2.2);
+      const core = r >= 1 ? 0 : Math.exp(-r * r * 5.2);
+      const alpha = Math.max(0, Math.min(1, soft * 0.85 + core * 0.15));
+      const o = (y * size + x) * 4;
+      data[o] = 255;
+      data[o + 1] = 250;
+      data[o + 2] = 235;
+      data[o + 3] = Math.round(alpha * 255);
+    }
+  }
+  const tex = new DataTexture(data, size, size, RGBAFormat);
+  tex.wrapS = ClampToEdgeWrapping;
+  tex.wrapT = ClampToEdgeWrapping;
+  tex.minFilter = LinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
 
 export interface OverheadDisplayParams {
   unit: BattleUnitFrameState;

@@ -1,4 +1,10 @@
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
+import {
+  CanvasTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RepeatWrapping,
+  SRGBColorSpace,
+} from 'three';
 
 export interface ProceduralTextureSet {
   /** 建筑综合微纹理（琉璃瓦垄 / 汉白玉细腻石纹） */
@@ -45,20 +51,30 @@ function makePalaceBumpTexture(): CanvasTexture | null {
   for (let y = 0; y < size; y += 32) {
     ctx.fillRect(0, y, size, 3);
   }
-  // 细微石材颗粒噪点
+  // 柔和石材大尺度微起伏（移除 2×2 随机像素方块，避免斜视角 dFdx/dFdy 法线导数闪烁成颗粒感）
   const rng = createSeededNoise(20261216);
-  for (let i = 0; i < 1800; i += 1) {
-    const px = Math.floor(rng() * size);
-    const py = Math.floor(rng() * size);
-    const v = Math.floor(105 + rng() * 55);
-    ctx.fillStyle = `rgba(${v},${v},${v},0.22)`;
-    ctx.fillRect(px, py, 2, 2);
+  for (let i = 0; i < 42; i += 1) {
+    const cx = rng() * size;
+    const cy = rng() * size;
+    const r = 14 + rng() * 26;
+    const v = Math.floor(118 + rng() * 24);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, `rgba(${v},${v},${v},0.16)`);
+    g.addColorStop(1, `rgba(${v},${v},${v},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   const tex = new CanvasTexture(canvas);
   tex.wrapS = RepeatWrapping;
   tex.wrapT = RepeatWrapping;
   tex.repeat.set(3, 3);
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
@@ -91,18 +107,29 @@ function makeCliffBumpTexture(): CanvasTexture | null {
     ctx.fillStyle = `rgba(${shade},${shade},${shade},0.42)`;
     ctx.fillRect(0, y, size, h);
   }
-  for (let i = 0; i < 2400; i += 1) {
-    const px = Math.floor(rng() * size);
-    const py = Math.floor(rng() * size);
-    const v = Math.floor(70 + rng() * 120);
-    ctx.fillStyle = `rgba(${v},${v},${v},0.24)`;
-    ctx.fillRect(px, py, 2, 2);
+  // 柔和岩面风化起伏（替代 2×2 随机噪点方块，保留山岩层理同时杜绝颗粒闪烁）
+  for (let i = 0; i < 64; i += 1) {
+    const cx = rng() * size;
+    const cy = rng() * size;
+    const r = 10 + rng() * 22;
+    const v = Math.floor(96 + rng() * 64);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, `rgba(${v},${v},${v},0.18)`);
+    g.addColorStop(1, `rgba(${v},${v},${v},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   const tex = new CanvasTexture(canvas);
   tex.wrapS = RepeatWrapping;
   tex.wrapT = RepeatWrapping;
   tex.repeat.set(4, 3);
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
@@ -155,6 +182,10 @@ function makeTerrainBumpTexture(): CanvasTexture | null {
   tex.wrapT = RepeatWrapping;
   tex.repeat.set(5, 5);
   tex.colorSpace = SRGBColorSpace;
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }

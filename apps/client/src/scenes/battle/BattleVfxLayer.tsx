@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending,
@@ -176,7 +176,7 @@ const QUALITY_VFX_SCALE: Readonly<Record<HeroQualityKey, { scale: number; burstC
  *   24fps 动态分形闪电链、极坐标流场火海/星涡、6 种 SDF 阵法印记、菲涅尔能量护盾穹顶）
  * - 与权威战报事件严格同步，暴击/绝技精准驱动震屏 Trauma 与悬浮战报飘字
  */
-export function BattleVfxLayer({
+export const BattleVfxLayer = memo(function BattleVfxLayer({
   clockRef,
   templateByUnitId,
   traumaRef,
@@ -277,7 +277,7 @@ export function BattleVfxLayer({
         depthTest: false,
         toneMapped: false,
       });
-      return { canvas, texture, material };
+      return { canvas, texture, material, lastKey: '' };
     });
 
     const pulsePlayer = new OriginalParticlePulsePlayer(atlas.originalParticles);
@@ -544,16 +544,13 @@ export function BattleVfxLayer({
     }
   }, [proFxPlayer, templateByUnitId]);
 
-  useFrame((state, delta) => {
-    if (vfxRuntimeFailedRef.current) return;
-    try {
-    const dt = Math.min(delta, 0.05);
-    const speedFactor = Math.max(0.5, Math.min(3, playbackSpeed));
-    proFxPlayer.update(dt * speedFactor, state.camera);
-    kit.pulsePlayer.update(dt, state.camera.quaternion);
-    const t = state.clock.elapsedTime;
-    const clock = clockRef.current;
+  const templateByUnitIdRef = useRef(templateByUnitId);
+  templateByUnitIdRef.current = templateByUnitId;
+  const playbackSpeedRef = useRef(playbackSpeed);
+  playbackSpeedRef.current = playbackSpeed;
 
+  // 将 9 个动作派发/粒子槽位写入闭包提到 useFrame 外（仅随 kit/proFxPlayer 初始化一次），消除 60Hz 闭包分配与 GC 压力。
+  const vfxDispatcher = useMemo(() => {
     const applyProfilePalette = (mat: { uniforms: Record<string, { value: unknown }> }, profile: HeroVfxProfile) => {
       (mat.uniforms.uColorOuter?.value as Color | undefined)?.set(profile.outerHex);
       (mat.uniforms.uColorMid?.value as Color | undefined)?.set(profile.midHex);
@@ -673,8 +670,12 @@ export function BattleVfxLayer({
       const slot = calloutSlotsRef.current[idx]!;
       const item = kit.calloutItems[idx]!;
       if (item.canvas && item.texture) {
-        drawFloatingCalloutCanvas(item.canvas, text, fillHex, strokeHex, emphasize);
-        item.texture.needsUpdate = true;
+        const key = `${text}|${fillHex}|${strokeHex}|${emphasize ? '1' : '0'}`;
+        if (item.lastKey !== key) {
+          item.lastKey = key;
+          drawFloatingCalloutCanvas(item.canvas, text, fillHex, strokeHex, emphasize);
+          item.texture.needsUpdate = true;
+        }
       }
       slot.active = true;
       slot.age = 0;
@@ -687,7 +688,8 @@ export function BattleVfxLayer({
     };
 
     const triggerHeroAction = (action: TurnActionFrame, token: number) => {
-      const actorTpl = templateByUnitId[action.actorId] ?? 'hero_main';
+      const clock = clockRef.current;
+      const actorTpl = templateByUnitIdRef.current[action.actorId] ?? 'hero_main';
       const actorCatalog = getHeroCatalogEntry(actorTpl);
       const qScale = QUALITY_VFX_SCALE[actorCatalog.quality] ?? QUALITY_VFX_SCALE.GOLD;
       const profile = getHeroVfxProfile(actorTpl, action.skillName ?? '');
@@ -1319,6 +1321,7 @@ export function BattleVfxLayer({
     };
 
     const triggerSpiritAction = (spiritAction: NonNullable<PlaybackClockState['activeSpiritAction']>, token: number) => {
+      const clock = clockRef.current;
       const isPlayerSide = spiritAction.side === 'PLAYER';
       const profile = getHeroVfxProfile('hero_main', spiritAction.skillName);
       const [mountX, , mountZ] = spiritMountWorldPosition(spiritAction.side);
@@ -1442,12 +1445,25 @@ export function BattleVfxLayer({
       }
     };
 
+    return { triggerHeroAction, triggerSpiritAction };
+  }, [kit, proFxPlayer, clockRef, traumaRef]);
+
+  useFrame((state, delta) => {
+    if (vfxRuntimeFailedRef.current) return;
+    try {
+    const dt = Math.min(delta, 0.05);
+    const speedFactor = Math.max(0.5, Math.min(3, playbackSpeedRef.current));
+    proFxPlayer.update(dt * speedFactor, state.camera);
+    kit.pulsePlayer.update(dt, state.camera.quaternion);
+    const t = state.clock.elapsedTime;
+    const clock = clockRef.current;
+
     if (clock.triggerToken !== lastTokenRef.current) {
       lastTokenRef.current = clock.triggerToken;
       if (clock.activeAction) {
-        triggerHeroAction(clock.activeAction, clock.triggerToken);
+        vfxDispatcher.triggerHeroAction(clock.activeAction, clock.triggerToken);
       } else if (clock.activeSpiritAction) {
-        triggerSpiritAction(clock.activeSpiritAction, clock.triggerToken);
+        vfxDispatcher.triggerSpiritAction(clock.activeSpiritAction, clock.triggerToken);
       }
     }
 
@@ -1905,4 +1921,4 @@ export function BattleVfxLayer({
       ))}
     </group>
   );
-}
+});

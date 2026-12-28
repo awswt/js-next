@@ -1,5 +1,6 @@
 import {
   AdditiveBlending,
+  AnimationAction,
   AnimationClip,
   AnimationMixer,
   Camera,
@@ -30,7 +31,9 @@ import {
 import {
   computeSafeUnityFxBounds,
   createUnityVfxController,
+  prebakeUnityNodeTracks,
   type UnityFxMeta,
+  type UnityPrebakedTracks,
   type UnityVfxController,
 } from './UnityVfxRuntime';
 
@@ -124,8 +127,12 @@ interface CachedFxAsset {
 }
 
 interface ActiveFxInstance {
+  poolKey: string;
   root: Group;
+  clone: Group;
+  cached: CachedFxAsset;
   mixer: AnimationMixer;
+  actions: AnimationAction[];
   materials: ShaderMaterial[];
   unityCtrl: UnityVfxController | null;
   age: number;
@@ -218,14 +225,15 @@ const PRO_VFX_FRAG = /* glsl */ `
     float fadeOut = 1.0 - smoothstep(0.78, 1.0, uProgress);
     float alpha = baseAlpha * fadeIn * mix(1.0, dissolveEdge, smoothstep(0.68, 0.95, uProgress)) * fadeOut;
 
-    if (alpha < 0.015) discard;
+    if (alpha < 0.004) discard;
 
-    // Pro dual-tone HDR color grading: desaturate legacy 2013 RGB cast and remap into modern hero palette
+    // Pro dual-tone color grading: 无 Bloom 直出下对高光做软压缩，兼顾仙侠透亮感与抗锯齿柔边
     vec3 graded = mix(uOuterColor, uHotColor, smoothstep(0.25, 0.88, luma + fresnel * 0.35));
     vec3 detailTint = mix(vec3(luma), tex.rgb, 0.22);
-    vec3 finalRgb = mix(detailTint * graded * 1.45, graded * (0.55 + 0.75 * luma), 0.58) + uHotColor * fresnel * 0.48;
-    finalRgb *= uHdrBoost * (0.92 + 0.16 * sin(uTime * 14.0 + wave * 6.2831));
-    finalRgb = clamp(finalRgb, vec3(0.0), vec3(6.0));
+    vec3 finalRgb = mix(detailTint * graded * 1.32, graded * (0.55 + 0.72 * luma), 0.58) + uHotColor * fresnel * 0.42;
+    finalRgb *= min(uHdrBoost, 2.2) * (0.94 + 0.12 * sin(uTime * 14.0 + wave * 6.2831));
+    finalRgb = finalRgb / (vec3(1.0) + finalRgb * 0.28);
+    finalRgb = clamp(finalRgb, vec3(0.0), vec3(2.4));
 
     gl_FragColor = vec4(finalRgb, clamp(alpha, 0.0, 1.0));
   }
@@ -250,6 +258,7 @@ function createProVfxMaterial(
     transparent: true,
     depthWrite: false,
     side: DoubleSide,
+    forceSinglePass: true,
     blending: AdditiveBlending,
     toneMapped: false,
     uniforms: {
@@ -267,14 +276,67 @@ function createProVfxMaterial(
 
 const MAX_ACTIVE_FX = 10;
 const MAX_CONCURRENT_PRELOADS = 3;
+const MAX_POOL_PER_KEY = 2;
+const MAX_TOTAL_POOLED_FX = 18;
 
-// 模块级共享缓存：跨场次复用已下载/解析的特效 GLB 网格、骨骼动画、贴图与紧凑 unity_meta.json。
+// 模块级共享缓存：跨场次复用已下载/解析的特效 GLB 网格、骨骼动画、贴图、紧凑 unity_meta.json 与预烘焙局部轨迹。
 // 核心 34 套（upgraded_pro）与技能批次（skill_fx）统一归一化为 `/assets/...` 键共享同一缓存，避免双份 GPU 驻留。
 const sharedFxLoader = new GLTFLoader();
 const sharedFxCache = new Map<string, CachedFxAsset>();
 const sharedFxInflight = new Map<string, Promise<CachedFxAsset | null>>();
 const sharedMetaCache = new Map<string, UnityFxMeta>();
 const sharedMetaInflight = new Map<string, Promise<UnityFxMeta | null>>();
+const sharedPrebakedTracks = new Map<string, UnityPrebakedTracks>();
+const pendingPrebakePairs = new Map<string, { glbUrl: string; metaUrl: string }>();
+
+function getOrPrebakeTracks(
+  glbUrl: string,
+  metaUrl: string,
+  cached: CachedFxAsset,
+  unityMeta: UnityFxMeta,
+): UnityPrebakedTracks {
+  const key = `${glbUrl}|${metaUrl}`;
+  const existing = sharedPrebakedTracks.get(key);
+  if (existing) return existing;
+  const baked = prebakeUnityNodeTracks(cached.scene, cached.animations, unityMeta);
+  sharedPrebakedTracks.set(key, baked);
+  return baked;
+}
+
+function schedulePrebakeIfReady(glbUrl: string, metaUrl: string | undefined): void {
+  if (!metaUrl) return;
+  const key = `${glbUrl}|${metaUrl}`;
+  if (sharedPrebakedTracks.has(key)) return;
+  const cached = sharedFxCache.get(glbUrl);
+  const meta = sharedMetaCache.get(metaUrl);
+  if (cached && meta) {
+    pendingPrebakePairs.delete(key);
+    // 异步在浏览器空闲或下一个宏任务预烘焙，避免与加载解析挤在同一帧
+    const run = () => {
+      if (sharedPrebakedTracks.has(key)) return;
+      getOrPrebakeTracks(glbUrl, metaUrl, cached, meta);
+    };
+    if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
+      window.setTimeout(run, 0);
+    } else {
+      run();
+    }
+    return;
+  }
+  pendingPrebakePairs.set(key, { glbUrl, metaUrl });
+}
+
+function flushReadyPrebakePairs(): void {
+  for (const [key, pair] of pendingPrebakePairs) {
+    if (sharedPrebakedTracks.has(key)) {
+      pendingPrebakePairs.delete(key);
+      continue;
+    }
+    if (sharedFxCache.has(pair.glbUrl) && sharedMetaCache.has(pair.metaUrl)) {
+      schedulePrebakeIfReady(pair.glbUrl, pair.metaUrl);
+    }
+  }
+}
 const catalogPreloadQueue: string[] = [];
 const catalogPreloadQueuedSet = new Set<string>();
 let activeCatalogPreloads = 0;
@@ -319,6 +381,7 @@ function loadSharedFxMeta(url: string | undefined): Promise<UnityFxMeta | null> 
       if (!resp.ok) return null;
       const meta = (await resp.json()) as UnityFxMeta;
       sharedMetaCache.set(url, meta);
+      flushReadyPrebakePairs();
       return meta;
     })
     .catch(() => null)
@@ -358,6 +421,7 @@ function loadSharedFxAsset(url: string): Promise<CachedFxAsset | null> {
               centerOffset: center,
             };
             sharedFxCache.set(url, cached);
+            flushReadyPrebakePairs();
             finish(cached);
           } catch (error) {
             // 单个粒子包结构异常只跳过该特效，不向战斗帧继续冒泡。
@@ -473,6 +537,8 @@ export function collectFxUrlsForProfiles(profiles: readonly HeroVfxProfile[]): s
 export class OriginalFxProPlayer {
   public readonly group = new Group();
   private readonly active: ActiveFxInstance[] = [];
+  private readonly pool = new Map<string, ActiveFxInstance[]>();
+  private readonly poolLru: ActiveFxInstance[] = [];
   private disposed = false;
 
   constructor() {
@@ -489,14 +555,24 @@ export class OriginalFxProPlayer {
     enqueuePreloadUrls(collectFxUrlsForProfiles(profiles));
     for (const profile of profiles) {
       const normalEntry = MANIFEST.normal[profile.normalKind];
-      if (normalEntry?.unityMetaUrl) void loadSharedFxMeta(normalEntry.unityMetaUrl);
+      if (normalEntry?.unityMetaUrl) {
+        void loadSharedFxMeta(normalEntry.unityMetaUrl);
+        schedulePrebakeIfReady(normalEntry.glbUrl, normalEntry.unityMetaUrl);
+      }
       const ultEntry = MANIFEST.ult[profile.ultKind];
       if (ultEntry) {
-        if (ultEntry.castUnityMetaUrl) void loadSharedFxMeta(ultEntry.castUnityMetaUrl);
+        if (ultEntry.castUnityMetaUrl) {
+          void loadSharedFxMeta(ultEntry.castUnityMetaUrl);
+          schedulePrebakeIfReady(ultEntry.castGlbUrl, ultEntry.castUnityMetaUrl);
+        }
         const sigKey = HERO_SIGNATURE_BINDINGS[profile.templateId];
         const sigEntry = sigKey ? MANIFEST.heroSignatures?.[sigKey] : undefined;
+        const impactGlbUrl = sigEntry?.glbUrl ?? ultEntry.impactGlbUrl;
         const impactMetaUrl = sigEntry?.unityMetaUrl ?? ultEntry.impactUnityMetaUrl;
-        if (impactMetaUrl) void loadSharedFxMeta(impactMetaUrl);
+        if (impactMetaUrl) {
+          void loadSharedFxMeta(impactMetaUrl);
+          schedulePrebakeIfReady(impactGlbUrl, impactMetaUrl);
+        }
       }
     }
   }
@@ -510,7 +586,9 @@ export class OriginalFxProPlayer {
     const assets = collectSkillVfxAssets(queries);
     enqueueCatalogPreloadPaths(assets.map((asset) => asset.glbPath));
     for (const asset of assets) {
-      void loadSharedFxMeta(`/assets/${asset.metaPath}`);
+      const metaUrl = `/assets/${asset.metaPath}`;
+      void loadSharedFxMeta(metaUrl);
+      schedulePrebakeIfReady(normalizeFxAssetUrl(asset.glbPath), metaUrl);
     }
   }
 
@@ -610,6 +688,164 @@ export class OriginalFxProPlayer {
   }
 
   /**
+   * 从对象池复用或新建单个特效实例：
+   * - 命中池中闲置实例时零 clone(true)、零新 ShaderMaterial、零粒子缓冲分配、零轨迹烘焙；
+   * - 首次构建时注入 `sharedPrebakedTracks` 30fps 局部轨迹缓存，消除帧内 60Hz 暴力烘焙阻塞。
+   */
+  private acquireOrCreateInstance(
+    glbUrl: string,
+    cached: CachedFxAsset,
+    unityMeta: UnityFxMeta | null,
+    metaUrl: string | undefined,
+    keepSolid: boolean,
+    outerHex: string,
+    hotHex: string,
+    x: number,
+    y: number,
+    z: number,
+    rotY: number,
+    targetRadius: number,
+    duration: number,
+    delay: number,
+    hdrBoost: number,
+    flowSpeed: number,
+    minFallbackDur: number,
+  ): ActiveFxInstance {
+    const poolKey = `${glbUrl}|${unityMeta ? (metaUrl ?? 'meta') : ''}|${keepSolid ? '1' : '0'}`;
+    const bucket = this.pool.get(poolKey);
+    let inst = bucket?.pop();
+    if (inst) {
+      const lruIdx = this.poolLru.indexOf(inst);
+      if (lruIdx >= 0) this.poolLru.splice(lruIdx, 1);
+    }
+
+    const baseScale = cached.normalizeScale * targetRadius;
+    const offX = -cached.centerOffset.x * cached.normalizeScale * targetRadius;
+    const offY = -cached.centerOffset.y * cached.normalizeScale * targetRadius * 0.45;
+    const offZ = -cached.centerOffset.z * cached.normalizeScale * targetRadius;
+
+    if (inst) {
+      inst.clone.position.set(offX, offY, offZ);
+      inst.clone.scale.setScalar(baseScale);
+      inst.root.position.set(x, y, z);
+      inst.root.rotation.y = rotY;
+      inst.root.visible = delay <= 0;
+      inst.age = 0;
+      inst.delay = delay;
+      inst.duration = duration;
+      inst.baseScale = baseScale;
+      if (!inst.root.parent) this.group.add(inst.root);
+
+      if (inst.unityCtrl) {
+        inst.playbackSpan = Math.max(0.35, inst.unityCtrl.loopEnd - inst.unityCtrl.loopStart);
+        for (const action of inst.actions) {
+          action.reset().play();
+        }
+        inst.mixer.setTime(inst.unityCtrl.loopStart);
+        inst.unityCtrl.update(inst.unityCtrl.loopStart, null, true);
+      } else {
+        inst.playbackSpan = duration;
+        for (const mat of inst.materials) {
+          (mat.uniforms.uOuterColor?.value as Color | undefined)?.set(outerHex);
+          (mat.uniforms.uHotColor?.value as Color | undefined)?.set(hotHex);
+          if (mat.uniforms.uHdrBoost) mat.uniforms.uHdrBoost.value = hdrBoost;
+          if (mat.uniforms.uFlowSpeed) mat.uniforms.uFlowSpeed.value = flowSpeed;
+          if (mat.uniforms.uTime) mat.uniforms.uTime.value = 0;
+          if (mat.uniforms.uProgress) mat.uniforms.uProgress.value = 0;
+        }
+        for (const action of inst.actions) {
+          action.timeScale = Math.max(
+            0.5,
+            Math.min(3.0, action.getClip().duration / Math.max(duration, minFallbackDur)),
+          );
+          action.reset().play();
+        }
+      }
+      return inst;
+    }
+
+    const clone = cached.scene.clone(true);
+    const materials: ShaderMaterial[] = [];
+    const root = new Group();
+    clone.position.set(offX, offY, offZ);
+    clone.scale.setScalar(baseScale);
+    root.add(clone);
+    root.position.set(x, y, z);
+    root.rotation.y = rotY;
+    root.visible = delay <= 0;
+    this.group.add(root);
+
+    const mixer = new AnimationMixer(clone);
+    const actions: AnimationAction[] = [];
+    let unityCtrl: UnityVfxController | null = null;
+    let playbackSpan = duration;
+
+    if (unityMeta) {
+      const prebakedTracks = metaUrl ? getOrPrebakeTracks(glbUrl, metaUrl, cached, unityMeta) : null;
+      unityCtrl = createUnityVfxController(clone, unityMeta, {
+        particleTexBaseUrl: MANIFEST.particleTexBaseUrl ?? '/assets/vfx/upgraded_particles/',
+        keepSolid,
+        modernEnhanced: true,
+        renderOrderBase: 19,
+        prebakedTracks,
+      });
+      root.add(unityCtrl.fxGroup);
+      if (!prebakedTracks) {
+        unityCtrl.bakeNodeTracks(mixer, cached.animations);
+      }
+      playbackSpan = Math.max(0.35, unityCtrl.loopEnd - unityCtrl.loopStart);
+      for (const clip of cached.animations) {
+        if (clip.duration <= 0.02) continue;
+        const action = mixer.clipAction(clip);
+        action.setLoop(LoopOnce, 1);
+        action.clampWhenFinished = true;
+        action.reset().play();
+        actions.push(action);
+      }
+      unityCtrl.update(unityCtrl.loopStart, null, true);
+    } else {
+      clone.traverse((obj: Object3D) => {
+        if ((obj as Mesh).isMesh) {
+          const mesh = obj as Mesh;
+          mesh.frustumCulled = false;
+          mesh.renderOrder = 19;
+          const srcMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+          const tex = extractPrimaryTexture(srcMat);
+          const proMat = createProVfxMaterial(tex, outerHex, hotHex, hdrBoost, flowSpeed);
+          mesh.material = proMat;
+          materials.push(proMat);
+        }
+      });
+      for (const clip of cached.animations) {
+        if (clip.duration <= 0.02) continue;
+        const action = mixer.clipAction(clip);
+        action.setLoop(LoopOnce, 1);
+        action.clampWhenFinished = true;
+        action.timeScale = Math.max(0.5, Math.min(3.0, clip.duration / Math.max(duration, minFallbackDur)));
+        action.play();
+        actions.push(action);
+      }
+    }
+
+    inst = {
+      poolKey,
+      root,
+      clone,
+      cached,
+      mixer,
+      actions,
+      materials,
+      unityCtrl,
+      age: 0,
+      delay,
+      duration,
+      playbackSpan,
+      baseScale,
+    };
+    return inst;
+  }
+
+  /**
    * Ch.80：技能级特效（`skill_animations` 四槽）播放单条 cue。
    * - 资产已就绪 → 播放 GLB 并返回 true；
    * - 尚未加载 → 触发懒加载并返回 false，由调用方当帧回退核心特效（绝不静默丢失特效）。
@@ -635,85 +871,40 @@ export class OriginalFxProPlayer {
     if (!cached) {
       void this.loadAsset(asset.glbPath);
       void loadSharedFxMeta(metaUrl);
+      schedulePrebakeIfReady(glbUrl, metaUrl);
       return false;
     }
     const unityMeta = sharedMetaCache.get(metaUrl) ?? null;
-    if (!unityMeta) void loadSharedFxMeta(metaUrl);
+    if (!unityMeta) {
+      void loadSharedFxMeta(metaUrl);
+      schedulePrebakeIfReady(glbUrl, metaUrl);
+    }
 
     if (this.active.length >= MAX_ACTIVE_FX) {
       const oldest = this.active.shift();
-      if (oldest) this.cleanupInstance(oldest);
+      if (oldest) this.releaseInstance(oldest);
     }
-    const clone = cached.scene.clone(true);
-    const materials: ShaderMaterial[] = [];
-    const root = new Group();
-    const baseScale = cached.normalizeScale * targetRadius;
-    clone.position.set(
-      -cached.centerOffset.x * cached.normalizeScale * targetRadius,
-      -cached.centerOffset.y * cached.normalizeScale * targetRadius * 0.45,
-      -cached.centerOffset.z * cached.normalizeScale * targetRadius,
-    );
-    clone.scale.setScalar(baseScale);
-    root.add(clone);
-    root.position.set(x, y, z);
-    root.rotation.y = rotY;
-    root.visible = delay <= 0;
-    this.group.add(root);
 
-    const mixer = new AnimationMixer(clone);
-    let unityCtrl: UnityVfxController | null = null;
-    let playbackSpan = duration;
-    if (unityMeta) {
-      unityCtrl = createUnityVfxController(clone, unityMeta, {
-        particleTexBaseUrl: MANIFEST.particleTexBaseUrl ?? '/assets/vfx/upgraded_particles/',
-        keepSolid: asset.keepSolid,
-        modernEnhanced: true,
-        renderOrderBase: 19,
-      });
-      root.add(unityCtrl.fxGroup);
-      unityCtrl.bakeNodeTracks(mixer, cached.animations);
-      playbackSpan = Math.max(0.35, unityCtrl.loopEnd - unityCtrl.loopStart);
-      for (const clip of cached.animations) {
-        if (clip.duration <= 0.02) continue;
-        const action = mixer.clipAction(clip);
-        action.setLoop(LoopOnce, 1);
-        action.clampWhenFinished = true;
-        action.reset().play();
-      }
-      unityCtrl.update(unityCtrl.loopStart, null, true);
-    } else {
-      clone.traverse((obj: Object3D) => {
-        if ((obj as Mesh).isMesh) {
-          const mesh = obj as Mesh;
-          mesh.frustumCulled = false;
-          mesh.renderOrder = 19;
-          const srcMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-          const tex = extractPrimaryTexture(srcMat);
-          const proMat = createProVfxMaterial(tex, outerHex, hotHex, hdrBoost, flowSpeed);
-          mesh.material = proMat;
-          materials.push(proMat);
-        }
-      });
-      for (const clip of cached.animations) {
-        if (clip.duration <= 0.02) continue;
-        const action = mixer.clipAction(clip);
-        action.setLoop(LoopOnce, 1);
-        action.clampWhenFinished = true;
-        action.timeScale = Math.max(0.5, Math.min(3.0, clip.duration / Math.max(duration, 0.4)));
-        action.play();
-      }
-    }
-    this.active.push({
-      root,
-      mixer,
-      materials,
-      unityCtrl,
-      age: 0,
-      delay,
+    const inst = this.acquireOrCreateInstance(
+      glbUrl,
+      cached,
+      unityMeta,
+      metaUrl,
+      asset.keepSolid,
+      outerHex,
+      hotHex,
+      x,
+      y,
+      z,
+      rotY,
+      targetRadius,
       duration,
-      playbackSpan,
-      baseScale,
-    });
+      delay,
+      hdrBoost,
+      flowSpeed,
+      0.4,
+    );
+    this.active.push(inst);
     return true;
   }
 
@@ -786,93 +977,44 @@ export class OriginalFxProPlayer {
     if (!cached) {
       // Trigger lazy load for next cast without stalling current frame
       void this.loadAsset(url);
-      if (unityMetaUrl) void loadSharedFxMeta(unityMetaUrl);
+      if (unityMetaUrl) {
+        void loadSharedFxMeta(unityMetaUrl);
+        schedulePrebakeIfReady(url, unityMetaUrl);
+      }
       return;
     }
 
     const unityMeta = unityMetaUrl ? sharedMetaCache.get(unityMetaUrl) ?? null : null;
     if (unityMetaUrl && !unityMeta) {
       void loadSharedFxMeta(unityMetaUrl);
+      schedulePrebakeIfReady(url, unityMetaUrl);
     }
 
     if (this.active.length >= MAX_ACTIVE_FX) {
       const oldest = this.active.shift();
-      if (oldest) this.cleanupInstance(oldest);
+      if (oldest) this.releaseInstance(oldest);
     }
 
-    const clone = cached.scene.clone(true);
-    const materials: ShaderMaterial[] = [];
-
-    const root = new Group();
-    const baseScale = cached.normalizeScale * targetRadius;
-    clone.position.set(
-      -cached.centerOffset.x * cached.normalizeScale * targetRadius,
-      -cached.centerOffset.y * cached.normalizeScale * targetRadius * 0.45,
-      -cached.centerOffset.z * cached.normalizeScale * targetRadius,
-    );
-    clone.scale.setScalar(baseScale);
-    root.add(clone);
-    root.position.set(x, y, z);
-    root.rotation.y = rotY;
-    root.visible = delay <= 0;
-    this.group.add(root);
-
-    const mixer = new AnimationMixer(clone);
-    let unityCtrl: UnityVfxController | null = null;
-    let playbackSpan = duration;
-
-    if (unityMeta) {
-      unityCtrl = createUnityVfxController(clone, unityMeta, {
-        particleTexBaseUrl: MANIFEST.particleTexBaseUrl ?? '/assets/vfx/upgraded_particles/',
-        keepSolid,
-        modernEnhanced: true,
-        renderOrderBase: 19,
-      });
-      root.add(unityCtrl.fxGroup);
-      unityCtrl.bakeNodeTracks(mixer, cached.animations);
-      playbackSpan = Math.max(0.35, unityCtrl.loopEnd - unityCtrl.loopStart);
-      for (const clip of cached.animations) {
-        if (clip.duration <= 0.02) continue;
-        const action = mixer.clipAction(clip);
-        action.setLoop(LoopOnce, 1);
-        action.clampWhenFinished = true;
-        action.reset().play();
-      }
-      unityCtrl.update(unityCtrl.loopStart, null, true);
-    } else {
-      clone.traverse((obj: Object3D) => {
-        if ((obj as Mesh).isMesh) {
-          const mesh = obj as Mesh;
-          mesh.frustumCulled = false;
-          mesh.renderOrder = 19;
-          const srcMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-          const tex = extractPrimaryTexture(srcMat);
-          const proMat = createProVfxMaterial(tex, outerHex, hotHex, hdrBoost, flowSpeed);
-          mesh.material = proMat;
-          materials.push(proMat);
-        }
-      });
-      for (const clip of cached.animations) {
-        if (clip.duration <= 0.02) continue;
-        const action = mixer.clipAction(clip);
-        action.setLoop(LoopOnce, 1);
-        action.clampWhenFinished = true;
-        action.timeScale = Math.max(0.5, Math.min(3.0, clip.duration / Math.max(duration, 0.35)));
-        action.play();
-      }
-    }
-
-    this.active.push({
-      root,
-      mixer,
-      materials,
-      unityCtrl,
-      age: 0,
-      delay,
+    const inst = this.acquireOrCreateInstance(
+      url,
+      cached,
+      unityMeta,
+      unityMetaUrl,
+      keepSolid,
+      outerHex,
+      hotHex,
+      x,
+      y,
+      z,
+      rotY,
+      targetRadius,
       duration,
-      playbackSpan,
-      baseScale,
-    });
+      delay,
+      hdrBoost,
+      flowSpeed,
+      0.35,
+    );
+    this.active.push(inst);
   }
 
   public update(dt: number, camera: Camera | null = null): void {
@@ -886,7 +1028,7 @@ export class OriginalFxProPlayer {
       }
       const localAge = inst.age - inst.delay;
       if (localAge >= inst.duration) {
-        this.cleanupInstance(inst);
+        this.releaseInstance(inst);
         this.active.splice(i, 1);
         continue;
       }
@@ -906,7 +1048,39 @@ export class OriginalFxProPlayer {
     }
   }
 
-  private cleanupInstance(inst: ActiveFxInstance): void {
+  /** 播放完毕归还对象池（池满按 LRU 淘汰并销毁旧实例），消除高频出招的深克隆与着色器编译开销。 */
+  private releaseInstance(inst: ActiveFxInstance): void {
+    inst.mixer.stopAllAction();
+    inst.unityCtrl?.reset();
+    inst.root.visible = false;
+    if (this.disposed) {
+      this.destroyInstance(inst);
+      return;
+    }
+    let bucket = this.pool.get(inst.poolKey);
+    if (!bucket) {
+      bucket = [];
+      this.pool.set(inst.poolKey, bucket);
+    }
+    if (bucket.length >= MAX_POOL_PER_KEY) {
+      this.destroyInstance(inst);
+      return;
+    }
+    bucket.push(inst);
+    this.poolLru.push(inst);
+    while (this.poolLru.length > MAX_TOTAL_POOLED_FX) {
+      const victim = this.poolLru.shift();
+      if (!victim) break;
+      const vBucket = this.pool.get(victim.poolKey);
+      if (vBucket) {
+        const idx = vBucket.indexOf(victim);
+        if (idx >= 0) vBucket.splice(idx, 1);
+      }
+      this.destroyInstance(victim);
+    }
+  }
+
+  private destroyInstance(inst: ActiveFxInstance): void {
     inst.mixer.stopAllAction();
     inst.unityCtrl?.dispose();
     this.group.remove(inst.root);
@@ -915,16 +1089,24 @@ export class OriginalFxProPlayer {
     }
   }
 
-  /** 清空当前所有活跃特效实例（切换新战报/再战时调用），保持播放器可继续复用。 */
+  /** 清空当前所有活跃特效实例（切换新战报/再战时调用），已建实例归还池中以加速下局首招。 */
   public clearActive(): void {
     for (const inst of this.active) {
-      this.cleanupInstance(inst);
+      this.releaseInstance(inst);
     }
     this.active.length = 0;
   }
 
   public dispose(): void {
     this.disposed = true;
-    this.clearActive();
+    for (const inst of this.active) {
+      this.destroyInstance(inst);
+    }
+    this.active.length = 0;
+    for (const inst of this.poolLru) {
+      this.destroyInstance(inst);
+    }
+    this.poolLru.length = 0;
+    this.pool.clear();
   }
 }

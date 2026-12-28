@@ -13,6 +13,7 @@ export function createGroundVortexMaterial(noiseTex: THREE.Texture, flowTex: THR
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     blending: THREE.AdditiveBlending,
     toneMapped: false,
     uniforms: {
@@ -73,8 +74,9 @@ export function createGroundVortexMaterial(noiseTex: THREE.Texture, flowTex: THR
         col = mix(col, uColorHot * 1.75, smoothstep(0.62, 0.92, energy));
         col += uColorHot * erodeEdge * 1.05;
 
+        col = col / (vec3(1.0) + col * 0.24);
         float alpha = clamp(mask * uOpacity, 0.0, 0.92);
-        if (alpha < 0.01) discard;
+        if (alpha < 0.004) discard;
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -86,6 +88,7 @@ export function createEnergyRibbonMaterial(noiseTex: THREE.Texture): THREE.Shade
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     blending: THREE.AdditiveBlending,
     toneMapped: false,
     uniforms: {
@@ -131,8 +134,9 @@ export function createEnergyRibbonMaterial(noiseTex: THREE.Texture): THREE.Shade
         vec3 col = mix(uColorOuter * 1.2, uColorMid * 1.5, smoothstep(0.14, 0.54, energy));
         col = mix(col, uColorHot * 1.8, smoothstep(0.58, 0.9, energy));
 
+        col = col / (vec3(1.0) + col * 0.24);
         float alpha = clamp(mask * uOpacity, 0.0, 0.95);
-        if (alpha < 0.01) discard;
+        if (alpha < 0.004) discard;
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -144,6 +148,7 @@ export function createEnergyDomeMaterial(noiseTex: THREE.Texture): THREE.ShaderM
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     blending: THREE.AdditiveBlending,
     toneMapped: false,
     uniforms: {
@@ -188,8 +193,9 @@ export function createEnergyDomeMaterial(noiseTex: THREE.Texture): THREE.ShaderM
         vec3 col = mix(uColorBase, uColorRim * 1.35, clamp(fresnel + caustics * 0.5, 0.0, 1.0));
         col += uColorHot * (baseRim + fresnel * caustics * 0.8) * 1.4;
 
+        col = col / (vec3(1.0) + col * 0.24);
         float alpha = clamp((0.18 + fresnel * 0.72 + caustics * 0.26 + baseRim * 0.6) * uOpacity, 0.0, 1.0);
-        if (alpha < 0.01) discard;
+        if (alpha < 0.004) discard;
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -203,6 +209,7 @@ export function createSdfSigilMaterial(): THREE.ShaderMaterial {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     blending: THREE.AdditiveBlending,
     toneMapped: false,
     uniforms: {
@@ -295,9 +302,11 @@ export function createSdfSigilMaterial(): THREE.ShaderMaterial {
         float edgeFade = 1.0 - smoothstep(0.92, 1.0, r);
         vec3 col = uPrimaryColor * line * 1.45 + uSecondaryColor * accent * 1.55 +
                    uCoreColor * max(line, accent) * 0.65;
+        vec3 outCol = col * uIntensity;
+        outCol = outCol / (vec3(1.0) + outCol * 0.22);
         float alpha = clamp((line + accent) * edgeFade * uIntensity, 0.0, 0.94);
-        if (alpha < 0.01) discard;
-        gl_FragColor = vec4(col * uIntensity, alpha);
+        if (alpha < 0.004) discard;
+        gl_FragColor = vec4(outCol, alpha);
       }
     `,
   });
@@ -308,6 +317,7 @@ export function createSkyPillarMaterial(noiseTex: THREE.Texture): THREE.ShaderMa
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     blending: THREE.AdditiveBlending,
     toneMapped: false,
     uniforms: {
@@ -344,8 +354,9 @@ export function createSkyPillarMaterial(noiseTex: THREE.Texture): THREE.ShaderMa
         float streak = clamp(0.45 + n.b * 0.65 + n.g * 0.35, 0.0, 1.0);
         vec3 col = mix(uColorOuter * 1.2, uColorMid * 1.55, smoothstep(0.22, 0.7, streak));
         col = mix(col, uColorHot * 1.8, smoothstep(0.72, 0.95, streak));
+        col = col / (vec3(1.0) + col * 0.24);
         float alpha = clamp(verticalFade * streak * uOpacity, 0.0, 0.92);
-        if (alpha < 0.01) discard;
+        if (alpha < 0.004) discard;
         gl_FragColor = vec4(col, alpha);
       }
     `,

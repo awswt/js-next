@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { BattleSide } from '@js/shared';
@@ -36,7 +36,7 @@ interface LoadedSpiritModel {
  * - 灵兽常驻己方阵后挂点待机；当导演推进到本方 spiritActions 帧时，播放攻击动作 + 蓄势脉冲；
  * - 模型懒加载自原版 batch_04 压缩 GLB，失败时回退既有原版白虎，再失败则静默隐藏（不阻断战斗回放）。
  */
-export function SpiritBeastNode({
+export const SpiritBeastNode = memo(function SpiritBeastNode({
   side,
   beastId,
   modelName,
@@ -177,4 +177,4 @@ export function SpiritBeastNode({
       <primitive object={loaded.root} />
     </group>
   );
-}
+});

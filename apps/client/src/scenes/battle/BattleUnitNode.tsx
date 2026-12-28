@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending,
@@ -72,6 +72,89 @@ const DOT_FLASH_COLOR = new Color('#c084fc');
 const HEAL_FLASH_COLOR = new Color('#5effad');
 const ZERO_COLOR = new Color('#000000');
 
+interface SharedUnitStatusAssets {
+  shieldSphereGeo: IcosahedronGeometry;
+  buffRingGeo: TorusGeometry;
+  debuffRingGeo: TorusGeometry;
+  shieldMat: MeshBasicMaterial;
+  shieldInnerMat: MeshBasicMaterial;
+  buffMat: MeshBasicMaterial;
+  debuffMat: MeshBasicMaterial;
+  stunMat: MeshBasicMaterial;
+}
+
+let sharedUnitStatusAssets: SharedUnitStatusAssets | null = null;
+
+/** 全场所有 BattleUnitNode 共享 3 个状态几何与 5 个状态材质，消除每单位重复实例化与 GPU 缓冲分配。 */
+function getSharedUnitStatusAssets(): SharedUnitStatusAssets {
+  if (sharedUnitStatusAssets) return sharedUnitStatusAssets;
+  sharedUnitStatusAssets = {
+    shieldSphereGeo: new IcosahedronGeometry(1.16, 1),
+    buffRingGeo: new TorusGeometry(0.84, 0.032, 6, 24),
+    debuffRingGeo: new TorusGeometry(0.76, 0.042, 5, 16),
+    shieldMat: new MeshBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0.34,
+      wireframe: true,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+    shieldInnerMat: new MeshBasicMaterial({
+      color: '#0ea5e9',
+      transparent: true,
+      opacity: 0.14,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+      toneMapped: false,
+      forceSinglePass: true,
+    }),
+    buffMat: new MeshBasicMaterial({
+      color: '#facc15',
+      transparent: true,
+      opacity: 0.78,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+    debuffMat: new MeshBasicMaterial({
+      color: '#c026d3',
+      transparent: true,
+      opacity: 0.88,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+    stunMat: new MeshBasicMaterial({
+      color: '#fde047',
+      transparent: true,
+      opacity: 0.95,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  };
+  return sharedUnitStatusAssets;
+}
+
+/** 单帧头顶血条残影 Canvas 上传配额，防止 AOE 命中 5–9 名单位时同帧批量触发 texImage2D 造成卡顿尖峰。 */
+let lastOverheadUploadFrame = -1;
+let overheadUploadsThisFrame = 0;
+const MAX_OVERHEAD_UPLOADS_PER_FRAME = 2;
+
+function tryConsumeOverheadUploadSlot(elapsedTime: number): boolean {
+  const frameBucket = Math.floor(elapsedTime * 60);
+  if (frameBucket !== lastOverheadUploadFrame) {
+    lastOverheadUploadFrame = frameBucket;
+    overheadUploadsThisFrame = 0;
+  }
+  if (overheadUploadsThisFrame >= MAX_OVERHEAD_UPLOADS_PER_FRAME) return false;
+  overheadUploadsThisFrame += 1;
+  return true;
+}
+
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
@@ -87,7 +170,7 @@ function easeOutCubic(t: number): number {
  * - 使用 THREE.AnimationMixer 驱动 5 条独立骨骼动画（idle / attack / ultimate / hit / die）；
  * - 品阶专属竖直背光神环（RED / GOD 专属）+ 清晰可辨的 3D 持续护盾/Buff/Debuff/眩晕特效。
  */
-export function BattleUnitNode({
+export const BattleUnitNode = memo(function BattleUnitNode({
   unit,
   templateId,
   geometries,
@@ -209,65 +292,7 @@ export function BattleUnitNode({
   const facingDir = unit.side === 'PLAYER' ? 1 : -1;
   const baseYaw = unit.side === 'PLAYER' ? Math.PI / 2 : -Math.PI / 2;
 
-  const statusAssets = useMemo(() => {
-    const shieldSphereGeo = new IcosahedronGeometry(1.16, 1);
-    const buffRingGeo = new TorusGeometry(0.84, 0.032, 6, 24);
-    const debuffRingGeo = new TorusGeometry(0.76, 0.042, 5, 16);
-    const shieldMat = new MeshBasicMaterial({
-      color: '#38bdf8',
-      transparent: true,
-      opacity: 0.34,
-      wireframe: true,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    });
-    const shieldInnerMat = new MeshBasicMaterial({
-      color: '#0ea5e9',
-      transparent: true,
-      opacity: 0.14,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      side: DoubleSide,
-      toneMapped: false,
-      forceSinglePass: true,
-    });
-    const buffMat = new MeshBasicMaterial({
-      color: '#facc15',
-      transparent: true,
-      opacity: 0.85,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    });
-    const debuffMat = new MeshBasicMaterial({
-      color: '#c026d3',
-      transparent: true,
-      opacity: 0.88,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    });
-    const stunMat = new MeshBasicMaterial({
-      color: '#fde047',
-      transparent: true,
-      opacity: 0.95,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    });
-
-    return {
-      shieldSphereGeo,
-      buffRingGeo,
-      debuffRingGeo,
-      shieldMat,
-      shieldInnerMat,
-      buffMat,
-      debuffMat,
-      stunMat,
-    };
-  }, []);
+  const statusAssets = useMemo(() => getSharedUnitStatusAssets(), []);
 
   const overheadBundle = useMemo(() => {
     if (typeof document === 'undefined') return null;
@@ -297,21 +322,13 @@ export function BattleUnitNode({
       mountedRef.current = false;
       window.setTimeout(() => {
         if (mountedRef.current) return;
-        statusAssets.shieldSphereGeo.dispose();
-        statusAssets.buffRingGeo.dispose();
-        statusAssets.debuffRingGeo.dispose();
-        statusAssets.shieldMat.dispose();
-        statusAssets.shieldInnerMat.dispose();
-        statusAssets.buffMat.dispose();
-        statusAssets.debuffMat.dispose();
-        statusAssets.stunMat.dispose();
         if (overheadBundle) {
           overheadBundle.material.dispose();
           overheadBundle.texture.dispose();
         }
       }, 0);
     };
-  }, [statusAssets, overheadBundle]);
+  }, [overheadBundle]);
 
   const displayHpRef = useRef(unit.hp);
   const lastRedrawAgeRef = useRef(0);
@@ -348,6 +365,17 @@ export function BattleUnitNode({
   const haloRootDummy = useMemo(() => new Object3D(), []);
   const haloLocalDummy = useMemo(() => new Object3D(), []);
   const haloWriteMatrix = useMemo(() => new Matrix4(), []);
+  const lastBaseTransformRef = useRef<{
+    shadowMesh: InstancedMesh | null;
+    pedestalMesh: InstancedMesh | null;
+    unitIndex: number;
+    x: number;
+    y: number;
+    z: number;
+    hidden: boolean;
+  } | null>(null);
+  const lastAuraHiddenRef = useRef(false);
+  const lastHaloHiddenRef = useRef(false);
   const deathBlendRef = useRef(unit.alive ? 0 : 1);
   const prevActionKeyRef = useRef(-999);
   const triggeredHitTokenRef = useRef(-999);
@@ -437,11 +465,13 @@ export function BattleUnitNode({
       playClip('die');
     }
 
-    // 血条缓动残影
+    // 血条缓动残影（错峰节流 + 单帧上传配额，避免 AOE 多目标同帧上传阻塞）
     if (overheadBundle && currentUnit.alive && displayHpRef.current > currentUnit.hp + 0.5) {
       displayHpRef.current += (currentUnit.hp - displayHpRef.current) * Math.min(1, dt * 6.5);
       if (Math.abs(displayHpRef.current - currentUnit.hp) <= 0.8) displayHpRef.current = currentUnit.hp;
-      if (t - lastRedrawAgeRef.current > 0.045 || displayHpRef.current === currentUnit.hp) {
+      const staggerInterval = 0.085 + (unitIndex % 3) * 0.015;
+      const reachedEnd = displayHpRef.current === currentUnit.hp;
+      if ((t - lastRedrawAgeRef.current > staggerInterval || reachedEnd) && tryConsumeOverheadUploadSlot(t)) {
         lastRedrawAgeRef.current = t;
         drawOverheadCanvas(overheadBundle.canvas, {
           unit: currentUnit,
@@ -539,9 +569,11 @@ export function BattleUnitNode({
       const show = currentUnit.alive && currentUnit.hasPositiveBuff;
       buffGroupRef.current.visible = show;
       if (show) {
+        const cycle = (t * 0.9) % 1.2;
+        const pulse = Math.sin((cycle / 1.2) * Math.PI);
         buffGroupRef.current.rotation.y = t * 2.5;
-        buffGroupRef.current.position.y = 0.45 + ((t * 0.9) % 1.2);
-        statusAssets.buffMat.opacity = 0.85 * Math.sin((((t * 0.9) % 1.2) / 1.2) * Math.PI);
+        buffGroupRef.current.position.y = 0.45 + cycle;
+        buffGroupRef.current.scale.setScalar(0.86 + pulse * 0.2);
       }
     }
 
@@ -573,16 +605,17 @@ export function BattleUnitNode({
     if (auraMesh) {
       const dummy = auraDummy;
       if (currentUnit.alive) {
+        lastAuraHiddenRef.current = false;
         const fullRage = currentUnit.rage >= currentUnit.maxRage;
-        const pulse = 0.5 + 0.5 * Math.sin(t * (isActing || fullRage ? 5.2 : 2.2) + currentUnit.slot);
+        const pulse = 0.5 + 0.5 * Math.sin(t * (currentState.isActing || fullRage ? 5.2 : 2.2) + currentUnit.slot);
         let auraHex = currentUnit.side === 'PLAYER' ? '#38e8c6' : '#f87171';
         let auraOpacity = 0.34 + pulse * 0.14;
         let auraScale = 1.12;
-        if (isActing) {
+        if (currentState.isActing) {
           auraHex = '#fde047';
           auraOpacity = 0.84;
           auraScale = 1.3 + pulse * 0.08;
-        } else if (isTargeted) {
+        } else if (currentState.isTargeted) {
           auraHex = '#fb7185';
           auraOpacity = 0.86;
           auraScale = 1.26;
@@ -598,72 +631,109 @@ export function BattleUnitNode({
         auraMesh.setMatrixAt(unitIndex, dummy.matrix);
         auraColorScratch.set(auraHex).multiplyScalar(auraOpacity);
         auraMesh.setColorAt(unitIndex, auraColorScratch);
-      } else {
+        auraMesh.instanceMatrix.needsUpdate = true;
+        if (auraMesh.instanceColor) auraMesh.instanceColor.needsUpdate = true;
+      } else if (!lastAuraHiddenRef.current) {
+        lastAuraHiddenRef.current = true;
         dummy.position.set(0, -999, 0);
         dummy.scale.setScalar(0);
         dummy.updateMatrix();
         auraMesh.setMatrixAt(unitIndex, dummy.matrix);
+        auraMesh.instanceMatrix.needsUpdate = true;
       }
-      auraMesh.instanceMatrix.needsUpdate = true;
-      if (auraMesh.instanceColor) auraMesh.instanceColor.needsUpdate = true;
     }
 
-    // 全员接地软阴影 + 品阶鎏金底座：写入 BattleStage 共享的 InstancedMesh（2 次绘制覆盖全队）。
+    // 全员接地软阴影 + 品阶鎏金底座：仅在坐标/显隐/槽位变化时写入矩阵并标脏，静止单位零上传。
     const hiddenBase = deadFactor >= 0.96;
     const shadowMesh = shadowMeshRef.current;
-    if (shadowMesh) {
-      const dummy = auraDummy;
-      if (hiddenBase) {
-        dummy.position.set(0, -999, 0);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.setScalar(0);
-      } else {
-        dummy.position.set(homePos[0] + offsetX, homePos[1] + 0.02, homePos[2] + offsetZ);
-        dummy.rotation.set(-Math.PI / 2, 0, 0);
-        dummy.scale.setScalar(1);
-      }
-      dummy.updateMatrix();
-      shadowMesh.setMatrixAt(unitIndex, dummy.matrix);
-      shadowMesh.instanceMatrix.needsUpdate = true;
-    }
     const pedestalMesh = pedestalMeshRef.current;
-    if (pedestalMesh) {
-      const dummy = auraDummy;
-      if (hiddenBase) {
-        dummy.position.set(0, -999, 0);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.setScalar(0);
-      } else {
-        dummy.position.set(homePos[0] + offsetX, homePos[1] + 0.05, homePos[2] + offsetZ);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.setScalar(1);
-        const appliedTint = pedestalTintRef.current;
-        if (
-          !appliedTint ||
-          appliedTint.mesh !== pedestalMesh ||
-          appliedTint.unitIndex !== unitIndex ||
-          appliedTint.tint !== pedestalTint
-        ) {
-          pedestalMesh.setColorAt(unitIndex, pedestalTint);
-          if (pedestalMesh.instanceColor) pedestalMesh.instanceColor.needsUpdate = true;
-          pedestalTintRef.current = { mesh: pedestalMesh, unitIndex, tint: pedestalTint };
+    const worldX = homePos[0] + offsetX;
+    const worldY = homePos[1];
+    const worldZ = homePos[2] + offsetZ;
+    const prevBase = lastBaseTransformRef.current;
+    const baseDirty =
+      !prevBase ||
+      prevBase.shadowMesh !== shadowMesh ||
+      prevBase.pedestalMesh !== pedestalMesh ||
+      prevBase.unitIndex !== unitIndex ||
+      prevBase.hidden !== hiddenBase ||
+      (!hiddenBase &&
+        (Math.abs(prevBase.x - worldX) > 1e-4 ||
+          Math.abs(prevBase.y - worldY) > 1e-4 ||
+          Math.abs(prevBase.z - worldZ) > 1e-4));
+
+    if (baseDirty) {
+      if (shadowMesh) {
+        const dummy = auraDummy;
+        if (hiddenBase) {
+          dummy.position.set(0, -999, 0);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.setScalar(0);
+        } else {
+          dummy.position.set(worldX, worldY + 0.02, worldZ);
+          dummy.rotation.set(-Math.PI / 2, 0, 0);
+          dummy.scale.setScalar(1);
         }
+        dummy.updateMatrix();
+        shadowMesh.setMatrixAt(unitIndex, dummy.matrix);
+        shadowMesh.instanceMatrix.needsUpdate = true;
       }
-      dummy.updateMatrix();
-      pedestalMesh.setMatrixAt(unitIndex, dummy.matrix);
-      pedestalMesh.instanceMatrix.needsUpdate = true;
+      if (pedestalMesh) {
+        const dummy = auraDummy;
+        if (hiddenBase) {
+          dummy.position.set(0, -999, 0);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.setScalar(0);
+        } else {
+          dummy.position.set(worldX, worldY + 0.05, worldZ);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.setScalar(1);
+        }
+        dummy.updateMatrix();
+        pedestalMesh.setMatrixAt(unitIndex, dummy.matrix);
+        pedestalMesh.instanceMatrix.needsUpdate = true;
+      }
+      lastBaseTransformRef.current = {
+        shadowMesh,
+        pedestalMesh,
+        unitIndex,
+        x: worldX,
+        y: worldY,
+        z: worldZ,
+        hidden: hiddenBase,
+      };
     }
+
+    if (pedestalMesh && !hiddenBase) {
+      const appliedTint = pedestalTintRef.current;
+      if (
+        !appliedTint ||
+        appliedTint.mesh !== pedestalMesh ||
+        appliedTint.unitIndex !== unitIndex ||
+        appliedTint.tint !== pedestalTint
+      ) {
+        pedestalMesh.setColorAt(unitIndex, pedestalTint);
+        if (pedestalMesh.instanceColor) pedestalMesh.instanceColor.needsUpdate = true;
+        pedestalTintRef.current = { mesh: pedestalMesh, unitIndex, tint: pedestalTint };
+      }
+    }
+
     // 竖直悬浮于角色正后方的 RED / GOD 神环：写入 BattleStage 的共享实例网格（全队至多 2 次绘制）。
     const haloMesh = haloMeshRef?.current;
     if (haloMesh && haloSlot >= 0) {
       if (hiddenBase) {
-        haloRootDummy.position.set(0, -999, 0);
-        haloRootDummy.rotation.set(0, 0, 0);
-        haloRootDummy.scale.setScalar(0);
-        haloRootDummy.updateMatrix();
-        haloMesh.setMatrixAt(haloSlot, haloRootDummy.matrix);
+        if (!lastHaloHiddenRef.current) {
+          lastHaloHiddenRef.current = true;
+          haloRootDummy.position.set(0, -999, 0);
+          haloRootDummy.rotation.set(0, 0, 0);
+          haloRootDummy.scale.setScalar(0);
+          haloRootDummy.updateMatrix();
+          haloMesh.setMatrixAt(haloSlot, haloRootDummy.matrix);
+          haloMesh.instanceMatrix.needsUpdate = true;
+        }
       } else {
-        haloRootDummy.position.set(homePos[0] + offsetX, homePos[1], homePos[2] + offsetZ);
+        lastHaloHiddenRef.current = false;
+        haloRootDummy.position.set(worldX, worldY, worldZ);
         haloRootDummy.rotation.set(0, dynamicYaw, 0);
         haloRootDummy.scale.setScalar(1);
         haloRootDummy.updateMatrix();
@@ -673,8 +743,8 @@ export function BattleUnitNode({
         haloLocalDummy.updateMatrix();
         haloWriteMatrix.multiplyMatrices(haloRootDummy.matrix, haloLocalDummy.matrix);
         haloMesh.setMatrixAt(haloSlot, haloWriteMatrix);
+        haloMesh.instanceMatrix.needsUpdate = true;
       }
-      haloMesh.instanceMatrix.needsUpdate = true;
     }
   });
 
@@ -744,4 +814,4 @@ export function BattleUnitNode({
       )}
     </group>
   );
-}
+});

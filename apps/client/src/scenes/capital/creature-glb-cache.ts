@@ -73,6 +73,14 @@ export function loadRawCapitalGltf(relativePath: string): Promise<GLTF | null> {
               if (mat instanceof THREE.MeshStandardMaterial) {
                 mat.envMapIntensity = Math.max(mat.envMapIntensity, 1.15);
                 mat.roughness = Math.min(0.88, Math.max(0.28, mat.roughness));
+                // 开启各向异性过滤与三线性过滤，减轻 41° 斜视角下远景背景贴图拉伸颗粒感与闪烁
+                for (const tex of [mat.map, mat.emissiveMap, mat.normalMap, mat.roughnessMap]) {
+                  if (!tex) continue;
+                  tex.anisotropy = Math.max(tex.anisotropy, 4);
+                  tex.minFilter = THREE.LinearMipmapLinearFilter;
+                  tex.magFilter = THREE.LinearFilter;
+                  tex.generateMipmaps = true;
+                }
                 mat.needsUpdate = true;
               }
             }

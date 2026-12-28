@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import type { SpiritActionFrame } from '@js/shared';
 import BattleStage, { requestBattleCameraReset } from '../../scenes/battle/BattleStage';
 import { frameDelayMs, type DirectorSpeed } from '../../scenes/battle/battle-director';
@@ -32,6 +32,10 @@ export function BattleOverlay(): ReactElement | null {
   const status = director?.status ?? 'finished';
   const speed = director?.speed ?? 1;
   const sessionKey = session ? `${session.stageId}:${session.replayId}` : null;
+  const sceneChapter = useMemo(
+    () => (session ? parseChapterFromStageId(session.stageId) : null),
+    [session],
+  );
 
   // 新战报（首次进入 / 再战 / 下一关 / 录像回放）：重置舞台就绪与结算状态
   useEffect(() => {
@@ -142,7 +146,7 @@ export function BattleOverlay(): ReactElement | null {
         actionIndex={frame.actionIndex}
         quality={quality}
         playbackSpeed={speed}
-        sceneChapter={parseChapterFromStageId(session.stageId)}
+        sceneChapter={sceneChapter}
         onReady={handleReady}
       />
       <BattleCutin action={frame.isTerminal ? null : frame.action} templateByUnitId={session.templateByUnitId} frameKey={frame.cursor} />

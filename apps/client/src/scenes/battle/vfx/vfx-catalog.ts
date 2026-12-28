@@ -67,10 +67,11 @@ export interface VfxTierShardSpec {
 }
 
 /**
- * 分档口径（780 条目录，分片由 `apps/client/scripts/build-vfx-tiers.mjs` 动态扫描生成）：
+ * 分档口径（780 条目录，分片由 `apps/client/scripts/build-vfx-tiers.mjs` 动态扫描生成；
+ * 按 2026-12-27 全量本地内置策略，当前 780 条全部随包内置，不切分 CDN）：
  * - core：`batch_01_pilot` 2 条（`vfx_zhaoyun_qiang` / `vfx_9dragon_hit`）；
- * - tiered：其余所有已内置进 APK 的目录条目（32 条 `upgraded_pro` + 84 条 `skill_fx` = 116 条）；
- * - cdn：其余 662 条仅索引、未进 APK 的条目（与 core / tiered 严格互斥，供外部静态/CDN 分发）。
+ * - tiered：其余 778 条已内置进 APK 的目录条目（与 core 互斥，按需懒加载）；
+ * - cdn：当前为 0 条（保留结构接口，供后续如需外置 CDN 分发时扩展）。
  */
 export const VFX_TIER_SHARDS: readonly VfxTierShardSpec[] = [
   { id: 'core', file: '/assets/vfx/catalog/tier-core.ndjson', expectedCount: 2 },

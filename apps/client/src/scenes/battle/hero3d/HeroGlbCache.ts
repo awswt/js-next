@@ -616,10 +616,11 @@ export function analyzeHeroGlbSkeleton(
 
 function stabilizeHeroGlbMaterials(scene: THREE.Object3D): void {
   // 保留 PBR 贴图通道：仅在无 roughnessMap 时设保守默认，不压平哑光布料与皮肤；兼容可选 morphTargetInfluences
+  // 战场使用假底座阴影不启用 shadowMap，显式关闭 castShadow/receiveShadow 避免保留多余阴影着色器变体
   scene.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
-    obj.castShadow = true;
-    obj.receiveShadow = true;
+    obj.castShadow = false;
+    obj.receiveShadow = false;
     if (Array.isArray(obj.morphTargetInfluences) && obj.morphTargetInfluences.length > 0) {
       obj.updateMorphTargets();
     }

@@ -1,8 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three';
+import {
+  AnimationClip,
+  BoxGeometry,
+  DataTexture,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  RGBAFormat,
+  VectorKeyframeTrack,
+} from 'three';
 import { collectFxUrlsForProfiles, OriginalFxProPlayer } from '../scenes/battle/vfx/OriginalFxProPlayer';
 import { getHeroVfxProfile } from '../scenes/battle/vfx/hero-vfx-profiles';
-import { computeSafeUnityFxBounds, createUnityVfxController } from '../scenes/battle/vfx/UnityVfxRuntime';
+import {
+  computeSafeUnityFxBounds,
+  createUnityVfxController,
+  prebakeUnityNodeTracks,
+} from '../scenes/battle/vfx/UnityVfxRuntime';
 import { VfxIsolationBoundary } from '../scenes/battle/VfxIsolationBoundary';
 
 describe('战斗特效缺席时的容错', () => {
@@ -129,5 +142,108 @@ describe('战斗特效缺席时的容错', () => {
     expect(dashDefaultMesh.visible).toBe(false);
     expect(lostAlphaTestMesh.visible).toBe(false);
     ctrl.dispose();
+  });
+
+  it('prebakeUnityNodeTracks 在局部空间按 30fps 预烘焙轨迹且不污染源场景，支持复用与 reset', () => {
+    const srcRoot = new Group();
+    const prefab = new Group();
+    prefab.name = 'vfx_prefab_root';
+    const emitter = new Group();
+    emitter.name = 'fx_emitter';
+    emitter.position.set(1, 2, 3);
+    prefab.add(emitter);
+    srcRoot.add(prefab);
+
+    const clip = new AnimationClip('play', 1.0, [
+      new VectorKeyframeTrack('fx_emitter.position', [0, 1], [1, 2, 3, 4, 5, 6]),
+    ]);
+    const meta = {
+      mainClip: 'play',
+      clips: [{ name: 'play', duration: 1.0, floatCurves: [] }],
+      particleSystems: [
+        {
+          path: 'fx_emitter',
+          delay: 0,
+          length: 0.5,
+          init: { maxNum: 10, lifetime: { k: 0.4 }, speed: { k: 1 }, size: { k: 0.5 } },
+          emission: { enabled: true, rate: { k: 10 } },
+        },
+      ],
+    };
+
+    const prebaked = prebakeUnityNodeTracks(srcRoot, [clip], meta);
+    expect(prebaked.sampleFps).toBe(30);
+    const track = prebaked.tracksByPath.get('fx_emitter');
+    expect(track).toBeDefined();
+    // delay=0, length=0.5, lifetime=0.4 → loopEnd=0.9s，30fps 下采样 ceil(0.9*30)+1 = 28 帧
+    expect(track!.pos.length).toBe(Math.ceil(prebaked.loopEnd * 30) + 1);
+    // 源场景节点未被烘焙修改
+    expect(emitter.position.x).toBe(1);
+    expect(emitter.position.y).toBe(2);
+    expect(emitter.position.z).toBe(3);
+
+    const wrapper = new Group();
+    const inst = srcRoot.clone(true);
+    wrapper.add(inst);
+    wrapper.position.set(10, 0, -5);
+    const ctrl = createUnityVfxController(inst, meta, { prebakedTracks: prebaked });
+    wrapper.add(ctrl.fxGroup);
+    expect(() => ctrl.update(0.25, null, true)).not.toThrow();
+    expect(() => ctrl.reset()).not.toThrow();
+    // 池化重定位后继续更新仍安全
+    wrapper.position.set(-8, 1, 4);
+    expect(() => ctrl.update(0.5, null, true)).not.toThrow();
+    ctrl.dispose();
+  });
+
+  it('createUnityVfxController 贴图复用与浅克隆均不递增 source.version（避免 GPU 重传）', () => {
+    const texA = new DataTexture(new Uint8Array(16), 2, 2, RGBAFormat);
+    const texB = new DataTexture(new Uint8Array(16), 2, 2, RGBAFormat);
+    const verA0 = texA.source.version;
+    const verB0 = texB.source.version;
+
+    const root = new Group();
+    const prefab = new Group();
+    prefab.name = 'vfx_prefab_root';
+    root.add(prefab);
+
+    const matA = new MeshBasicMaterial({ map: texA });
+    matA.name = 'StaticMat';
+    const meshA = new Mesh(new BoxGeometry(1, 1, 1), matA);
+    meshA.name = 'mesh_static';
+    prefab.add(meshA);
+
+    const matB = new MeshBasicMaterial({ map: texB });
+    matB.name = 'ScrollMat';
+    const meshB = new Mesh(new BoxGeometry(1, 1, 1), matB);
+    meshB.name = 'mesh_scroll';
+    prefab.add(meshB);
+
+    const ctrl = createUnityVfxController(root, {
+      mainClip: 'idle',
+      clips: [
+        {
+          name: 'idle',
+          duration: 1.0,
+          floatCurves: [{ path: 'mesh_scroll', attr: '_MainTex.offset.x', keys: [[0, 0], [1, 1]] }],
+        },
+      ],
+      materials: {
+        StaticMat: { shader: 'Particles/Additive', isAdditive: true },
+        ScrollMat: { shader: 'Particles/Additive', isAdditive: true },
+      },
+    });
+
+    // 无 UV 动画曲线与默认 repeat/offset：直接共享原贴图句柄，零克隆
+    expect((meshA.material as MeshBasicMaterial).map).toBe(texA);
+    // 有 UV 动画曲线：浅克隆句柄共享底层 source，绝不递增 source.version 触发 gl.texImage2D
+    const scrollMap = (meshB.material as MeshBasicMaterial).map!;
+    expect(scrollMap).not.toBe(texB);
+    expect(scrollMap.source).toBe(texB.source);
+    expect(texA.source.version).toBe(verA0);
+    expect(texB.source.version).toBe(verB0);
+    ctrl.dispose();
+    texA.dispose();
+    texB.dispose();
   });
 });

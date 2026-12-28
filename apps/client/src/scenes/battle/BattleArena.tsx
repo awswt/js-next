@@ -45,6 +45,7 @@ import {
   GRID_RANK_COUNT,
   slotToBattleWorldPosition,
 } from './battle-timeline';
+import { createBattleCloudNoiseTexture, createSoftMoteTexture } from './battle-textures';
 
 const SUN_DIRECTION = new Vector3(0.45, 0.24, -0.86).normalize();
 
@@ -133,7 +134,7 @@ const BattleLighting = memo(function BattleLighting() {
  * - 八角汉白玉浮空石台、鎏金护边、中线八卦阵纹与 32 格 4×4 棋盘符文座
  * - 阵营战旗（Shader 飘动）与四角灵灯柱光束
  */
-export function BattleArena({
+export const BattleArena = memo(function BattleArena({
   quality,
   geometries,
   occupiedSlots,
@@ -141,6 +142,13 @@ export function BattleArena({
   targetedKeys,
 }: BattleArenaProps) {
   const textures = useMemo(() => getProceduralTextureSet(), []);
+  const arenaTextures = useMemo(
+    () => ({
+      cloudNoise: createBattleCloudNoiseTexture(256),
+      softMote: createSoftMoteTexture(64),
+    }),
+    [],
+  );
 
   const materials = useMemo(() => {
     const sky = new ShaderMaterial({
@@ -148,6 +156,7 @@ export function BattleArena({
       vertexShader: BATTLE_SKY_VERTEX,
       fragmentShader: BATTLE_SKY_FRAGMENT,
       uniforms: {
+        uCloudTex: { value: arenaTextures.cloudNoise },
         uTime: { value: 0 },
         uZenith: { value: new Color('#132340') },
         uMid: { value: new Color('#294970') },
@@ -166,6 +175,7 @@ export function BattleArena({
       vertexShader: BATTLE_CLOUD_VERTEX,
       fragmentShader: BATTLE_CLOUD_FRAGMENT,
       uniforms: {
+        uCloudTex: { value: arenaTextures.cloudNoise },
         uTime: { value: 0 },
         uOpacity: { value: 0.78 },
         uScale: { value: 0.082 },
@@ -188,6 +198,7 @@ export function BattleArena({
       vertexShader: BATTLE_CLOUD_VERTEX,
       fragmentShader: BATTLE_CLOUD_FRAGMENT,
       uniforms: {
+        uCloudTex: { value: arenaTextures.cloudNoise },
         uTime: { value: 0 },
         uOpacity: { value: 0.68 },
         uScale: { value: 0.055 },
@@ -213,7 +224,7 @@ export function BattleArena({
         metalness: 0.28,
         envMapIntensity: 1.05,
         bumpMap: textures?.palaceBump ?? null,
-        bumpScale: 0.035,
+        bumpScale: 0.012,
       }),
       {
         shadowTint: '#162540',
@@ -240,7 +251,7 @@ export function BattleArena({
       metalness: 0.12,
       flatShading: true,
       bumpMap: textures?.cliffBump ?? null,
-      bumpScale: 0.055,
+      bumpScale: 0.022,
     });
 
     const padBase = new MeshStandardMaterial({
@@ -341,9 +352,11 @@ export function BattleArena({
 
     const moteMat = new PointsMaterial({
       color: '#ffe29e',
-      size: 0.14,
+      map: arenaTextures.softMote,
+      size: 0.22,
       transparent: true,
       opacity: 0.72,
+      alphaTest: 0.005,
       blending: AdditiveBlending,
       depthWrite: false,
       sizeAttenuation: true,
@@ -369,7 +382,7 @@ export function BattleArena({
       peakMat,
       moteMat,
     };
-  }, [textures]);
+  }, [textures, arenaTextures]);
 
   const moteGeometry = useMemo(() => {
     const count = quality === 'ultra' ? 96 : quality === 'balanced' ? 60 : 28;
@@ -465,6 +478,7 @@ export function BattleArena({
   useEffect(() => {
     mountedRef.current = true;
     const currentMats = materials;
+    const currentTex = arenaTextures;
     return () => {
       mountedRef.current = false;
       window.setTimeout(() => {
@@ -486,9 +500,11 @@ export function BattleArena({
         currentMats.moteMat.dispose();
         currentMats.playerBanner.dispose();
         currentMats.enemyBanner.dispose();
+        currentTex.cloudNoise.dispose();
+        currentTex.softMote.dispose();
       }, 0);
     };
-  }, [materials]);
+  }, [materials, arenaTextures]);
 
   const activeMoteGeoRef = useRef<BufferGeometry | null>(null);
   useEffect(() => {
@@ -693,12 +709,10 @@ export function BattleArena({
         renderOrder={3}
       />
 
-      {/* 主八角浮空石台与悬崖底部 */}
+      {/* 主八角浮空石台与悬崖底部（前向直出管线无实时阴影贴图，不挂载 shadow 标记） */}
       <mesh
         geometry={geometries.arenaDeck}
         material={materials.stone}
-        receiveShadow
-        castShadow
         dispose={null}
       />
       <mesh geometry={geometries.arenaRim} material={materials.rimGold} dispose={null} />
@@ -773,4 +787,4 @@ export function BattleArena({
       <mesh geometry={arenaExtras.enemyCloth} material={materials.enemyBanner} dispose={null} />
     </group>
   );
-}
+});

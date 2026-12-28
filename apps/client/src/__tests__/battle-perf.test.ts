@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { Mesh, type Object3D } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { batchNormalizedHierarchy, disposeSharedCapitalResources } from '../scenes/capital/capital-batch';
+import { BATTLE_CLOUD_FRAGMENT, BATTLE_SKY_FRAGMENT } from '../scenes/battle/battle-geometries';
+import { createBattleCloudNoiseTexture, createSoftMoteTexture } from '../scenes/battle/battle-textures';
 
 const ASSETS_DIR = path.resolve(__dirname, '../../public/assets');
 const BACKDROP_DIR = path.join(ASSETS_DIR, 'models/battle_scenes');
@@ -173,5 +175,40 @@ describe('战场 3D 场景 DrawCall 预算（<= 80）', () => {
       stageSrc.indexOf('const auraMaterialAliveRef'),
     );
     expect(auraBlock).toContain('forceSinglePass: true');
+  });
+
+  it('战斗舞台走原生硬件 MSAA 直出（无 EffectComposer），且云海与星尘均使用预烘焙贴图', () => {
+    const stageSrc = fs.readFileSync(
+      path.resolve(__dirname, '../scenes/battle/BattleStage.tsx'),
+      'utf8',
+    );
+    const arenaSrc = fs.readFileSync(
+      path.resolve(__dirname, '../scenes/battle/BattleArena.tsx'),
+      'utf8',
+    );
+    const heroCacheSrc = fs.readFileSync(
+      path.resolve(__dirname, '../scenes/battle/hero3d/HeroGlbCache.ts'),
+      'utf8',
+    );
+
+    expect(stageSrc).not.toContain('EffectComposer');
+    expect(stageSrc).not.toContain('<Bloom');
+    expect(arenaSrc).not.toContain('receiveShadow');
+    expect(arenaSrc).not.toContain('castShadow');
+    expect(heroCacheSrc).toContain('obj.castShadow = false;');
+    expect(heroCacheSrc).toContain('obj.receiveShadow = false;');
+    expect(arenaSrc).toContain('map: arenaTextures.softMote');
+
+    expect(BATTLE_CLOUD_FRAGMENT).toContain('uniform sampler2D uCloudTex');
+    expect(BATTLE_CLOUD_FRAGMENT).not.toContain('fbmC');
+    expect(BATTLE_SKY_FRAGMENT).toContain('uniform sampler2D uCloudTex');
+    expect(BATTLE_SKY_FRAGMENT).not.toContain('float fbm(');
+
+    const cloudTex = createBattleCloudNoiseTexture(64);
+    const moteTex = createSoftMoteTexture(32);
+    expect(cloudTex.image.width).toBe(64);
+    expect(moteTex.image.width).toBe(32);
+    cloudTex.dispose();
+    moteTex.dispose();
   });
 });
