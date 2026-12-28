@@ -45,8 +45,14 @@ const list: TrialMazeListResponse = {
     nextRefreshAt: 1700001800,
     refreshSec: 1800,
     buyTimes: 1,
-    buyLimit: 5,
-    buyGold: 20,
+    buyLimit: 20,
+    buyGold: 5,
+    nextBuyGold: 5,
+  },
+  prices: {
+    remoteDiceGold: 10,
+    summonGodGold: 20,
+    banishGodGold: 20,
   },
   mazes: [
     mazeItem(1, { name: '寻游迷宫1', status: 'IN_PROGRESS' }),
@@ -212,7 +218,7 @@ describe('T6B-7 大富翁迷宫面板', () => {
     const chanceHtml = renderBoard({ run: makeRun({ phase: 'CHANCE', pending: chancePending }) });
     expect(chanceHtml).toContain('data-testid="maze-chance-panel"');
     expect(chanceHtml).toContain('data-testid="maze-chance-btn"');
-    expect(chanceHtml).toContain('奇遇宝箱');
+    expect(chanceHtml).toContain('机会大转盘');
 
     const exchangePending: TrialMazePendingEvent = { kind: 'exchange', cellId: 5, offers: SAMPLE_OFFERS };
     const exchangeHtml = renderBoard({ run: makeRun({ phase: 'EXCHANGE', pending: exchangePending }) });
@@ -316,7 +322,7 @@ describe('T6B-7 大富翁迷宫面板', () => {
 
     const noBuyTimes: TrialMazeListResponse = {
       ...list,
-      stamina: { ...list.stamina, buyTimes: 5 },
+      stamina: { ...list.stamina, buyTimes: 20 },
     };
     expect(
       openTag(renderBoard({ run: makeRun({ stamina: noBuyTimes.stamina }), list: noBuyTimes }), 'maze-buy-stamina-btn'),
@@ -327,6 +333,56 @@ describe('T6B-7 大富翁迷宫面板', () => {
       expect(openTag(html, 'maze-buy-stamina-btn'), status).not.toContain('disabled=""');
       expect(openTag(html, 'maze-buy-remote-btn'), status).toContain('disabled=""');
     }
+  });
+
+  it('买后立即移动：0 体力展示 11/12 按钮与阶梯价，动作 10 不入包且受衰神 1~3 限制', () => {
+    const emptyStamina = {
+      ...list.stamina,
+      stamina: 0,
+      buyTimes: 2,
+      buyGold: 5,
+      nextBuyGold: 5,
+    };
+    const emptyList: TrialMazeListResponse = { ...list, stamina: emptyStamina };
+    const basePlayer = { ...makeRun().player, remoteDice: 0, godId: 6, godTurns: 3 };
+    const unluckyZero = renderBoard({
+      list: emptyList,
+      run: makeRun({ stamina: emptyStamina, player: basePlayer }),
+      remoteValue: 4,
+    });
+    expect(unluckyZero).toContain('买体力并随机掷骰（5 元宝）');
+    expect(unluckyZero).toContain('买体力并遥控 4 点（5 元宝）');
+    expect(openTag(unluckyZero, 'maze-buy-stamina-move-btn')).not.toContain('disabled=""');
+    expect(openTag(unluckyZero, 'maze-buy-stamina-remote-btn')).toContain('disabled=""');
+    expect(openTag(unluckyZero, 'maze-remote-value-4')).toContain('disabled=""');
+    expect(openTag(unluckyZero, 'maze-remote-value-3')).not.toContain('disabled=""');
+
+    const readyStamina = { ...list.stamina, stamina: 2, nextBuyGold: 5 };
+    const readyList: TrialMazeListResponse = {
+      ...list,
+      stamina: readyStamina,
+      prices: { ...list.prices, remoteDiceGold: 7 },
+    };
+    const normalPlayer = { ...makeRun().player, remoteDice: 0, godId: 0, godTurns: 0 };
+    const normal = renderBoard({
+      list: readyList,
+      run: makeRun({ stamina: readyStamina, player: normalPlayer }),
+      remoteValue: 4,
+    });
+    expect(openTag(normal, 'maze-buy-remote-btn')).not.toContain('disabled=""');
+    expect(normal).toContain('购买并使用遥控骰子（7 元宝）');
+    expect(openTag(normal, 'maze-remote-value-4')).not.toContain('disabled=""');
+
+    const unluckyReady = renderBoard({
+      list: readyList,
+      run: makeRun({
+        stamina: readyStamina,
+        player: { ...normalPlayer, godId: 6, godTurns: 3 },
+      }),
+      remoteValue: 4,
+    });
+    expect(openTag(unluckyReady, 'maze-buy-remote-btn')).toContain('disabled=""');
+    expect(openTag(unluckyReady, 'maze-remote-value-4')).toContain('disabled=""');
   });
 
   it('回合上限展示：有限回合显示 当前/上限 与剩余，不限回合显示 不限回合', () => {

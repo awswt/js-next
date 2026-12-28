@@ -41,8 +41,11 @@ import { buildEnemyUnits } from '../domain/battle-units.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
-import { settlePlayerState } from './player-state.js';
+import { settlePlayerState, utcDateString } from './player-state.js';
 import { applyRewards } from './rewards.js';
+
+export const HEAVEN_BATTLE_STAMINA_COST = 5;
+export const HEAVEN_GOLD_RESET_DAILY_LIMIT = 3;
 
 const HEAVEN_TABLE_FILE = 'heaven-campaigns.json';
 const HEAVEN_MAX_ROUNDS = 30;
@@ -274,6 +277,37 @@ function parseTotalClears(progressJson: string): number {
   }
 }
 
+interface HeavenResetState {
+  totalClears: number;
+  goldResetDay: string;
+  goldResetCount: number;
+}
+
+function parseResetState(progressJson: string): HeavenResetState {
+  try {
+    const parsed = JSON.parse(progressJson) as Record<string, unknown>;
+    const count = Number(parsed.goldResetCount);
+    return {
+      totalClears: parseTotalClears(progressJson),
+      goldResetDay: typeof parsed.goldResetDay === 'string' ? parsed.goldResetDay : '',
+      goldResetCount: Number.isFinite(count) && count > 0 ? Math.floor(count) : 0,
+    };
+  } catch {
+    return { totalClears: 0, goldResetDay: '', goldResetCount: 0 };
+  }
+}
+
+function resetStateForDay(progressJson: string, now: number): HeavenResetState {
+  const state = parseResetState(progressJson);
+  const today = utcDateString(now);
+  return state.goldResetDay === today ? state : { ...state, goldResetDay: today, goldResetCount: 0 };
+}
+
+function heavenGoldResetCost(heaven: HeavenDefinition, progressJson: string, now: number): number {
+  const state = resetStateForDay(progressJson, now);
+  return heaven.goldResetCost * (state.goldResetCount + 1);
+}
+
 /** 每日到点后把当日进度回卷到第 1 层（保留 `started=1`，玩家可直接续战）。返回 `true` 表示本次发生了到点重置。 */
 async function refreshIfDue(
   tx: DbExecutor,
@@ -332,6 +366,7 @@ function buildHeavenView(
   heaven: HeavenDefinition,
   row: HeavenProgressRow | undefined,
   playerLevel: number,
+  now: number,
 ): HeavenView {
   const unlocked = playerLevel >= heaven.unlockLevel;
   const started = Boolean(row?.started);
@@ -341,7 +376,7 @@ function buildHeavenView(
     name: heaven.name,
     unlockLevel: heaven.unlockLevel,
     campaignCount: heaven.campaignCount,
-    goldResetCost: heaven.goldResetCost,
+    goldResetCost: heavenGoldResetCost(heaven, row?.progressJson ?? '{}', now),
     unlocked,
     started,
     finished,
@@ -365,7 +400,7 @@ async function buildState(
   for (const heaven of seed.heavens) {
     const existing = await findProgressRow(tx, playerId, heaven.id);
     const { row } = await refreshIfDue(tx, playerId, existing, now);
-    heavens.push(buildHeavenView(heaven, row, playerLevel));
+    heavens.push(buildHeavenView(heaven, row, playerLevel, now));
   }
   return { heavens, serverTime: now, resetHourUtc: HEAVEN_DAILY_RESET_HOUR_UTC };
 }
@@ -417,7 +452,7 @@ export async function getHeavenState(
     for (const heaven of seed.heavens) {
       const existing = await findProgressRow(tx, playerId, heaven.id);
       const { row } = await refreshIfDue(tx, playerId, existing, now);
-      heavens.push(buildHeavenView(heaven, row, player.level));
+      heavens.push(buildHeavenView(heaven, row, player.level, now));
     }
     return { heavens, serverTime: now, resetHourUtc: HEAVEN_DAILY_RESET_HOUR_UTC };
   });
@@ -498,6 +533,17 @@ export async function battleHeavenLayer(
 
     const player = await repos.players.findById(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    if (player.stamina < HEAVEN_BATTLE_STAMINA_COST) {
+      throw appError('STAMINA_INSUFFICIENT', '粮草不足，无法挑战天界守军', {
+        required: HEAVEN_BATTLE_STAMINA_COST,
+        current: player.stamina,
+      });
+    }
+    await repos.players.update(playerId, {
+      stamina: player.stamina - HEAVEN_BATTLE_STAMINA_COST,
+      ...(player.stamina >= player.maxStamina ? { lastStaminaAt: now } : {}),
+      updatedAt: now,
+    });
     const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
     const ctx = await loadPlayerBattleContext(repos, deps.tables, playerId, techSpirit, {
       fairyId: player.fairyId ?? null,
@@ -535,7 +581,10 @@ export async function battleHeavenLayer(
         finished,
         currentLayer: finished ? heaven.layers.length : nextLayer,
         clearedLayers,
-        progressJson: JSON.stringify({ totalClears: parseTotalClears(baseRow.progressJson) + (firstClear ? 1 : 0) }),
+        progressJson: JSON.stringify({
+          ...parseResetState(baseRow.progressJson),
+          totalClears: parseTotalClears(baseRow.progressJson) + (firstClear ? 1 : 0),
+        }),
         nextRefreshAt: baseRow.nextRefreshAt > 0 ? baseRow.nextRefreshAt : nextHeavenRefreshAt(now),
         updatedAt: now,
       };
@@ -569,9 +618,9 @@ async function chargeHeavenResetGold(
   repos: Repositories,
   playerId: string,
   heaven: HeavenDefinition,
+  cost: number,
   now: number,
 ): Promise<number> {
-  const cost = heaven.goldResetCost;
   if (cost <= 0) return 0;
   const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
@@ -622,14 +671,25 @@ export async function resetHeavenExpedition(
         });
       }
     } else if (row?.started && isResettable(row)) {
-      goldSpent = await chargeHeavenResetGold(repos, playerId, heaven, now);
+      const resetState = resetStateForDay(row.progressJson, now);
+      if (resetState.goldResetCount >= HEAVEN_GOLD_RESET_DAILY_LIMIT) {
+        throw appError('CONFLICT', `今日元宝重置次数已用尽（上限 ${HEAVEN_GOLD_RESET_DAILY_LIMIT} 次）`, {
+          heavenId,
+          limit: HEAVEN_GOLD_RESET_DAILY_LIMIT,
+        });
+      }
+      const cost = heavenGoldResetCost(heaven, row.progressJson, now);
+      goldSpent = await chargeHeavenResetGold(repos, playerId, heaven, cost, now);
       const next = {
         heavenId,
         started: true,
         finished: false,
         currentLayer: 1,
         clearedLayers: [] as number[],
-        progressJson: '{}',
+        progressJson: JSON.stringify({
+          goldResetDay: resetState.goldResetDay,
+          goldResetCount: resetState.goldResetCount + 1,
+        }),
         nextRefreshAt: nextHeavenRefreshAt(now),
       };
       await saveProgressRow(tx, playerId, next, existing, now);

@@ -727,8 +727,6 @@ def build_earth_pavilion(pkl: dict[str, list[dict[str, Any]]], ctx: dict[str, An
             {"type": "SPIRIT", "amount": p5 * 30},
             {"type": "ITEM", "itemId": "item_treasure_mibao", "amount": 1},
         ]
-        if _int(row.get("level_reward")) == 72:
-            first.append({"type": "ITEM", "itemId": "item_mat_xingchen", "amount": max(1, _int(row.get("level_reward_param0"), 56) // 20)})
         repeat = [
             {"type": "COPPER", "amount": p1 * 20},
             {"type": "SPIRIT", "amount": p5 * 10},
@@ -989,6 +987,23 @@ def main() -> int:
             table_counts[name] = 0
             continue
         cleaned = stable_rows(list(rows))
+        if name == "earthpavilion_rewards":
+            def zigzag(value: Any) -> int:
+                raw_value = int(value or 0)
+                return (raw_value >> 1) ^ -(raw_value & 1)
+
+            decoded = []
+            for row in cleaned:
+                next_row = dict(row)
+                for field in (
+                    "reward1", "param1", "reward2", "param2", "reward3", "param3",
+                    "reward4", "param4", "reward5", "param5",
+                    "level_reward", "level_reward_param0",
+                ):
+                    if field in next_row:
+                        next_row[field] = zigzag(next_row[field])
+                decoded.append(next_row)
+            cleaned = decoded
         tables[name] = cleaned
         table_counts[name] = len(cleaned)
 

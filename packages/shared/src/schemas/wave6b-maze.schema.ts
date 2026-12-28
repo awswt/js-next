@@ -127,9 +127,26 @@ export const TrialMazeStaminaConfigSchema = z.object({
 });
 export type TrialMazeStaminaConfig = z.infer<typeof TrialMazeStaminaConfigSchema>;
 
+export const TrialMazeBuyTemplateSchema = z.object({
+  id: PositiveIntSchema,
+  type: NonNegIntSchema,
+  countMin: NonNegIntSchema,
+  countMax: NonNegIntSchema,
+  gold: NonNegIntSchema,
+});
+export type TrialMazeBuyTemplate = z.infer<typeof TrialMazeBuyTemplateSchema>;
+
+export const TrialMazePricesSchema = z.object({
+  remoteDiceGold: NonNegIntSchema,
+  summonGodGold: NonNegIntSchema,
+  banishGodGold: NonNegIntSchema,
+});
+export type TrialMazePrices = z.infer<typeof TrialMazePricesSchema>;
+
 export const TrialMazeTableFileSchema = z.object({
   version: z.literal(1),
   stamina: TrialMazeStaminaConfigSchema,
+  buyTemplates: z.array(TrialMazeBuyTemplateSchema),
   mazes: z.array(TrialMazeInfoSchema).min(1),
   templates: z.record(z.string(), z.array(TrialMazeLayoutCellSchema).min(1)),
   blockAssets: z.array(TrialMazeBlockAssetSchema),
@@ -449,6 +466,7 @@ export const TrialMazeBoardSchema = z.object({
   width: PositiveIntSchema,
   height: PositiveIntSchema,
   cells: z.array(TrialMazeBoardCellSchema),
+  historyFinished: z.boolean().optional(),
 });
 export type TrialMazeBoard = z.infer<typeof TrialMazeBoardSchema>;
 
@@ -477,6 +495,7 @@ export const TrialMazePendingEventSchema = z.discriminatedUnion('kind', [
     poolId: PositiveIntSchema,
     monsterLevel: PositiveIntSchema,
     monsterName: z.string(),
+    isBoss: z.boolean().optional(),
   }),
   z.object({
     kind: z.literal('chance'),
@@ -502,6 +521,7 @@ export const TrialMazeStaminaViewSchema = z.object({
   buyTimes: NonNegIntSchema,
   buyLimit: NonNegIntSchema,
   buyGold: PositiveIntSchema,
+  nextBuyGold: PositiveIntSchema,
 });
 export type TrialMazeStaminaView = z.infer<typeof TrialMazeStaminaViewSchema>;
 
@@ -564,6 +584,7 @@ export type TrialMazeListItem = z.infer<typeof TrialMazeListItemSchema>;
 
 export const TrialMazeListResponseSchema = z.object({
   stamina: TrialMazeStaminaViewSchema,
+  prices: TrialMazePricesSchema,
   mazes: z.array(TrialMazeListItemSchema),
 });
 export type TrialMazeListResponse = z.infer<typeof TrialMazeListResponseSchema>;
@@ -584,6 +605,24 @@ export const TrialMazeActionRequestSchema = z.object({
 });
 export type TrialMazeActionRequest = z.infer<typeof TrialMazeActionRequestSchema>;
 
+export const TrialMazeChanceResultSchema = z.object({
+  /** 1 宝物 / 2 传送 / 3 生命 / 4 怪物 / 5 钥匙 / 6 骰子 / 7 神仙 / 8 宝箱 / 9 精英。 */
+  targetType: z.number().int().min(1).max(9),
+  label: z.string(),
+  detail: z.string(),
+  teleportCellId: PositiveIntSchema.nullable(),
+  hiddenTrialId: PositiveIntSchema.nullable(),
+  godId: z.number().int().min(2).max(6).nullable(),
+  diceCount: NonNegIntSchema.nullable(),
+});
+export type TrialMazeChanceResult = z.infer<typeof TrialMazeChanceResultSchema>;
+
+export const TrialMazeMoneyGodBonusSchema = z.object({
+  roll: z.number().int().min(0).max(9999),
+  rewards: z.array(RewardSchema),
+});
+export type TrialMazeMoneyGodBonus = z.infer<typeof TrialMazeMoneyGodBonusSchema>;
+
 export const TrialMazeActionResponseSchema = z.object({
   action: z.number().int(),
   result: z.number().int(),
@@ -593,6 +632,11 @@ export const TrialMazeActionResponseSchema = z.object({
   goldConsumed: NonNegIntSchema,
   dice: z.object({ value: z.number().int().min(1).max(6) }).nullable(),
   battleReport: BattleReportSchema.nullable(),
+  activeGod: z.number().int().min(0).max(6).optional(),
+  godFinish: z.boolean().optional(),
+  moneyGodBonus: TrialMazeMoneyGodBonusSchema.nullable().optional(),
+  chanceResult: TrialMazeChanceResultSchema.nullable().optional(),
+  path: z.array(PositiveIntSchema).optional(),
   playerState: PlayerStateResponseSchema,
 });
 export type TrialMazeActionResponse = z.infer<typeof TrialMazeActionResponseSchema>;

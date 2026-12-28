@@ -42,7 +42,7 @@ export const wave6bAnecdoteRoutes: FastifyPluginAsync = async (app) => {
   app.get('/anecdote/state', { preHandler: guard }, async (request) => {
     await ensureWave6bPveSchema(ctx.db);
     const playerId = getAuth(request).playerId;
-    return getAnecdoteState(deps(), playerId, ctx.now());
+    return getAnecdoteState(deps(), playerId, ctx.now(), ctx.serverOpenTime);
   });
 
   app.post('/anecdote/challenge', { preHandler: guard }, async (request) => {
@@ -56,7 +56,7 @@ export const wave6bAnecdoteRoutes: FastifyPluginAsync = async (app) => {
     await ensureWave6bPveSchema(ctx.db);
     const playerId = getAuth(request).playerId;
     const params = parseInput(AnecdoteRewardClaimParamsSchema, request.params ?? {});
-    return claimAnecdoteReward(deps(), playerId, params.id, ctx.now());
+    return claimAnecdoteReward(deps(), playerId, params.id, ctx.now(), ctx.serverOpenTime);
   });
 
   app.post('/anecdote/hero-buy', { preHandler: guard }, async (request) => {

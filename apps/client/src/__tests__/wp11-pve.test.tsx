@@ -360,12 +360,13 @@ describe('WP11 Wp11PveBoard 高阶副本看板', () => {
       />,
     );
     expect(html).toContain('data-testid="wp11-bagua-panel"');
-    expect(html).toContain('回血药');
-    expect(html).toContain('复活药');
+    expect(html).toContain('单体恢复药');
+    expect(html).toContain('全体恢复药');
     expect(html).toContain('data-testid="wp11-bagua-hero-hero_1"');
     expect(html).toContain('50/100');
     expect(html).toContain('data-testid="wp11-bagua-recover-hero_1"');
-    expect(html).toContain('data-testid="wp11-bagua-revive-hero_2"');
+    expect(html).toContain('data-testid="wp11-bagua-recover-hero_2"');
+    expect(html).toContain('data-testid="wp11-bagua-revive-all"');
     expect(html).toContain('阵亡');
     // 已通关未开箱的 3 层展示前 5 个候选与抽取按钮（第 6 件不在奖池内）
     expect(html).toContain('data-testid="wp11-lottery-bagua_3"');

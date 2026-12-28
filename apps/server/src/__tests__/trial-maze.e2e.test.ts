@@ -309,7 +309,14 @@ describe('T6B-7 大富翁迷宫 / 限时试炼迷宫', () => {
 
     let list = await getJson(h, '/api/v1/maze/list', (value) => TrialMazeListResponseSchema.parse(value));
     expect(list.mazes).toHaveLength(46);
-    expect(list.stamina).toMatchObject({ stamina: 5, limit: 5, buyLimit: 5, buyGold: 20, refreshSec: 1800 });
+    expect(list.stamina).toMatchObject({
+      stamina: 5,
+      limit: 5,
+      buyLimit: 20,
+      buyGold: 5,
+      nextBuyGold: 5,
+      refreshSec: 1800,
+    });
     const first = list.mazes.find((maze) => maze.trialId === 1)!;
     expect(first).toMatchObject({ unlocked: false, status: 'LOCKED', type: 1 });
     for (const trialId of [2, 15]) {
@@ -382,7 +389,14 @@ describe('T6B-7 大富翁迷宫 / 限时试炼迷宫', () => {
     const table = await loadTrialMazeTable(h.app.context.tables.dir);
     const maze = table.mazes.find((item) => item.trialId === 1)!;
     const generated = generateTrialMazeBoard(maze, table, first.run.seed);
-    expect(generated.board).toEqual(first.run.board);
+    const withoutPlacedGods = (board: typeof first.run.board) => ({
+      ...board,
+      cells: board.cells.map(({ param0: _param0, ...cell }) => cell),
+    });
+    expect(withoutPlacedGods(generated.board)).toEqual(withoutPlacedGods(first.run.board));
+    expect(first.run.board.cells.filter((cell) => cell.param0 !== null).map((cell) => cell.param0).sort()).toEqual([
+      2, 3, 4,
+    ]);
     expect(generateTrialMazeBoard(maze, table, first.run.seed).board).toEqual(generated.board);
   });
 
@@ -502,33 +516,39 @@ describe('T6B-7 大富翁迷宫 / 限时试炼迷宫', () => {
     const noRemote = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.REMOTE_DICE, diceNum: 6 });
     expect(noRemote.result).toBe(TRIAL_MAZE_RESULT.INVALID_ACTION);
 
-    // 购买遥控骰子：30 元宝（先清掉首次掷骰可能触发的待处理事件）
+    // 无库存遥控骰时：花 10 元宝购买并立即按指定点数移动，不入库存
     await seedPending(h, 1, {});
-    const buyDice = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE });
+    const buyDice = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE, diceNum: 2 });
     expect(buyDice.result, buyDice.message).toBe(TRIAL_MAZE_RESULT.OK);
-    expect(buyDice.goldConsumed).toBe(30);
-    expect(buyDice.run.player.remoteDice).toBe(1);
+    expect(buyDice.goldConsumed).toBe(10);
+    expect(buyDice.dice).toEqual({ value: 2 });
+    expect(buyDice.run.player.remoteDice).toBe(0);
+    expect(buyDice.run.player.turn).toBe(2);
+    expect(buyDice.run.stamina.stamina).toBe(4);
     const rowsGold = await h.sql('SELECT gold FROM players WHERE id = ?', [h.playerId]);
-    expect(Number(rowsGold.rows[0]?.gold)).toBe(970);
+    expect(Number(rowsGold.rows[0]?.gold)).toBe(990);
 
-    // 需要无 pending 才能使用遥控骰子
+    // 通过事件/宝藏获得的库存遥控骰仍用动作 2 消耗；同样消耗体力与回合
+    await seedPending(h, 1, {});
+    await h.sql('UPDATE player_maze_runs SET remote_dice = 1 WHERE player_id = ? AND trial_id = 1', [h.playerId]);
     const remote = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.REMOTE_DICE, diceNum: 6 });
     expect(remote.result, remote.message).toBe(TRIAL_MAZE_RESULT.OK);
     expect(remote.dice).toEqual({ value: 6 });
     expect(remote.run.player.remoteDice).toBe(0);
-    expect(remote.run.stamina.stamina).toBe(4);
+    expect(remote.run.stamina.stamina).toBe(3);
+    expect(remote.run.player.turn).toBe(3);
 
     await seedPending(h, 1, {});
     const exhausted = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.REMOTE_DICE, diceNum: 6 });
     expect(exhausted.result).toBe(TRIAL_MAZE_RESULT.INVALID_ACTION);
     expect(exhausted.run.player.remoteDice).toBe(0);
 
-    // 购买迷宫体力：20 元宝，每日 5 次上限；元宝不足返回 NO_GOLD
-    await h.sql('UPDATE player_maze_stamina SET stamina = 2 WHERE player_id = ?', [h.playerId]);
+    // 购买迷宫体力：阶梯首档 5 元宝，日限 20 次；元宝不足返回 NO_GOLD
+    await h.sql('UPDATE player_maze_stamina SET stamina = 2, buy_times = 0 WHERE player_id = ?', [h.playerId]);
     const buyStamina = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BUY_STAMINA });
     expect(buyStamina.result, buyStamina.message).toBe(TRIAL_MAZE_RESULT.OK);
-    expect(buyStamina.goldConsumed).toBe(20);
-    expect(buyStamina.run.stamina).toMatchObject({ stamina: 3, buyTimes: 1 });
+    expect(buyStamina.goldConsumed).toBe(5);
+    expect(buyStamina.run.stamina).toMatchObject({ stamina: 3, buyTimes: 1, nextBuyGold: 5 });
     await setPlayer(h, { gold: 0 });
     const noGold = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BUY_STAMINA });
     expect(noGold.result).toBe(TRIAL_MAZE_RESULT.NO_GOLD);
@@ -566,10 +586,18 @@ describe('T6B-7 大富翁迷宫 / 限时试炼迷宫', () => {
     await seedPending(h, 1, { kind: 'chance', cellId: chanceCell.id, poolId: 1001 });
     const chance = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.CHANCE_LOTTERY });
     expect(chance.result, chance.message).toBe(TRIAL_MAZE_RESULT.OK);
-    expect(chance.run.pending).toBeNull();
     expect(chance.message).toContain('机会抽奖');
-    const chanceCellAfter = chance.run.board.cells.find((cell) => cell.id === chanceCell.id)!;
-    expect(chanceCellAfter.type).toBe(1);
+    expect(chance.chanceResult).not.toBeNull();
+    expect(chance.chanceResult!.targetType).toBeGreaterThanOrEqual(1);
+    expect(chance.chanceResult!.targetType).toBeLessThanOrEqual(9);
+    if (chance.run.pending?.kind === 'battle') {
+      const chanceBattle = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.FIGHT });
+      expect(chanceBattle.result, chanceBattle.message).toBe(TRIAL_MAZE_RESULT.OK);
+    } else {
+      expect(chance.run.pending).toBeNull();
+      const chanceCellAfter = chance.run.board.cells.find((cell) => cell.id === chanceCell.id)!;
+      expect(chanceCellAfter.type).toBe(1);
+    }
 
     // 兑换：资源不足 → NO_ENOUGH_RESOURCE，不扣资源；放弃（不传 offerId）→ OK 并清空事件
     await setPlayer(h, { copper: 0 });
@@ -830,7 +858,7 @@ describe('复审修复：SETTLE 与终态', () => {
     await setPlayer(h, { gold: 100 });
     const buyAfterAbandon = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BUY_STAMINA });
     expect(buyAfterAbandon.result, buyAfterAbandon.message).toBe(TRIAL_MAZE_RESULT.OK);
-    expect(buyAfterAbandon.goldConsumed).toBe(20);
+    expect(buyAfterAbandon.goldConsumed).toBe(5);
     expect(buyAfterAbandon.run.status).toBe('ABANDONED');
     expect(buyAfterAbandon.run.stamina.stamina).toBe(3);
 
@@ -848,7 +876,7 @@ describe('复审修复：SETTLE 与终态', () => {
     await setPlayer(h2, { gold: 100 });
     const buyHp0 = await postAction(h2, 1, { action: TRIAL_MAZE_ACTION.BUY_STAMINA });
     expect(buyHp0.result, buyHp0.message).toBe(TRIAL_MAZE_RESULT.OK);
-    expect(buyHp0.goldConsumed).toBe(20);
+    expect(buyHp0.goldConsumed).toBe(5);
     expect(buyHp0.run.status).toBe('HP_0');
     expect(buyHp0.run.stamina.stamina).toBe(3);
     const row = await runRow(h2, 1);
@@ -876,7 +904,7 @@ describe('复审修复：SETTLE 与终态', () => {
     await setPlayer(h3, { gold: 100 });
     const buyTurn0 = await postAction(h3, 16, { action: TRIAL_MAZE_ACTION.BUY_STAMINA });
     expect(buyTurn0.result, buyTurn0.message).toBe(TRIAL_MAZE_RESULT.OK);
-    expect(buyTurn0.goldConsumed).toBe(20);
+    expect(buyTurn0.goldConsumed).toBe(5);
     expect(buyTurn0.run.status).toBe('TURN_0');
     expect(buyTurn0.run.stamina.stamina).toBe(3);
     const row3 = await runRow(h3, 16);
@@ -899,14 +927,18 @@ describe('复审修复：回合上限 turnLimit', () => {
     const unlimited = await enterMaze(h, 1);
     expect(unlimited.run.turnLimit).toBe(-1);
     expect(unlimited.run.turnRemaining).toBeNull();
-    const buy = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE });
+    const buy = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE, diceNum: 2 });
     expect(buy.result, buy.message).toBe(TRIAL_MAZE_RESULT.OK);
+    expect(buy.run.player.turn).toBe(1);
+    expect(buy.run.player.remoteDice).toBe(0);
+    await seedPending(h, 1, {});
+    await h.sql('UPDATE player_maze_runs SET remote_dice = 1 WHERE player_id = ? AND trial_id = 1', [h.playerId]);
     const remote = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.REMOTE_DICE, diceNum: 2 });
     expect(remote.result, remote.message).toBe(TRIAL_MAZE_RESULT.OK);
-    expect(remote.run.player.turn).toBe(1);
+    expect(remote.run.player.turn).toBe(2);
     expect(remote.run.turnRemaining).toBeNull();
     const unlimitedAfter = await drivePendingUntilIdle(h, 1, remote.run);
-    expect(unlimitedAfter.player.turn).toBe(1);
+    expect(unlimitedAfter.player.turn).toBe(2);
 
     // 隐藏迷宫（16..30）turnLimit=5：找一个 5 回合内未通关的局，验证第 5 回合耗尽进入 TURN_0
     let usedTrial = -1;
@@ -1070,23 +1102,29 @@ describe('复审修复 r2：退出/通关分离、HTTP 幂等与终态购买体�
 
     const firstBuy = await postAction(h, 1, {
       action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE,
+      diceNum: 1,
       idempotencyKey: 'http-remote-1',
     });
     expect(firstBuy.result, firstBuy.message).toBe(TRIAL_MAZE_RESULT.OK);
-    expect(firstBuy.goldConsumed).toBe(30);
-    expect(firstBuy.run.player.remoteDice).toBe(1);
+    expect(firstBuy.goldConsumed).toBe(10);
+    expect(firstBuy.run.player.remoteDice).toBe(0);
+    expect(firstBuy.run.player.turn).toBe(1);
+    expect(firstBuy.run.stamina.stamina).toBe(4);
     let goldRow = await h.sql('SELECT gold FROM players WHERE id = ?', [h.playerId]);
-    expect(Number(goldRow.rows[0]?.gold)).toBe(70);
+    expect(Number(goldRow.rows[0]?.gold)).toBe(90);
 
     // 元宝清零（新购买必 NO_GOLD）后重放同一 key：仍返回重复成功，不扣费、不重复发骰、不重复记流水
     await setPlayer(h, { gold: 0 });
     const replayPoor = await postAction(h, 1, {
       action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE,
+      diceNum: 1,
       idempotencyKey: 'http-remote-1',
     });
     expect(replayPoor.result, replayPoor.message).toBe(TRIAL_MAZE_RESULT.OK);
     expect(replayPoor.goldConsumed).toBe(0);
-    expect(replayPoor.run.player.remoteDice).toBe(1);
+    expect(replayPoor.run.player.remoteDice).toBe(0);
+    expect(replayPoor.run.player.turn).toBe(1);
+    expect(replayPoor.run.stamina.stamina).toBe(4);
     expect(replayPoor.message).toContain('重复请求');
     goldRow = await h.sql('SELECT gold FROM players WHERE id = ?', [h.playerId]);
     expect(Number(goldRow.rows[0]?.gold)).toBe(0);
@@ -1135,7 +1173,7 @@ describe('复审修复 r2：退出/通关分离、HTTP 幂等与终态购买体�
     });
     assertError(crossAction, 409, 'CONFLICT');
     const trial1Row = await runRow(h, 1);
-    expect(Number(trial1Row?.turn)).toBe(0);
+    expect(Number(trial1Row?.turn)).toBe(1);
     ledger = await h.sql(
       'SELECT COUNT(*) AS count FROM player_consume_ledger WHERE player_id = ? AND idempotency_key = ?',
       [h.playerId, 'http-remote-1'],
@@ -1148,7 +1186,7 @@ describe('复审修复 r2：退出/通关分离、HTTP 幂等与终态购买体�
       idempotencyKey: 'http-stamina-1',
     });
     expect(firstStamina.result, firstStamina.message).toBe(TRIAL_MAZE_RESULT.OK);
-    expect(firstStamina.goldConsumed).toBe(20);
+    expect(firstStamina.goldConsumed).toBe(5);
     expect(firstStamina.run.stamina.stamina).toBe(3);
     expect(firstStamina.run.stamina.buyTimes).toBe(1);
     // 体力已满 + 元宝清零
@@ -1190,7 +1228,8 @@ describe('复审修复 r2：退出/通关分离、HTTP 幂等与终态购买体�
     });
     expect(replayTerminal.result, replayTerminal.message).toBe(TRIAL_MAZE_RESULT.OK);
     expect(replayTerminal.goldConsumed).toBe(0);
-    expect(replayTerminal.run.player.remoteDice).toBe(1);
+    expect(replayTerminal.run.player.remoteDice).toBe(0);
+    expect(replayTerminal.run.player.turn).toBe(1);
     expect(replayTerminal.run.status).toBe('FINISHED');
     const freshTerminal = await postAction(h, 1, {
       action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE,
@@ -1200,9 +1239,11 @@ describe('复审修复 r2：退出/通关分离、HTTP 幂等与终态购买体�
 
     // 失败请求（元宝不足）不会烧掉 key：补足元宝后同一 key 仍可正常首次购买
     await h.sql("UPDATE player_maze_runs SET status = 'ACTIVE' WHERE player_id = ? AND trial_id = 1", [h.playerId]);
+    await seedPending(h, 1, {});
     await setPlayer(h, { gold: 0 });
     const poorAttempt = await postAction(h, 1, {
       action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE,
+      diceNum: 1,
       idempotencyKey: 'http-poor-key',
     });
     expect(poorAttempt.result).toBe(TRIAL_MAZE_RESULT.NO_GOLD);
@@ -1214,11 +1255,14 @@ describe('复审修复 r2：退出/通关分离、HTTP 幂等与终态购买体�
     await setPlayer(h, { gold: 100 });
     const retriedAfterPoor = await postAction(h, 1, {
       action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE,
+      diceNum: 1,
       idempotencyKey: 'http-poor-key',
     });
     expect(retriedAfterPoor.result, retriedAfterPoor.message).toBe(TRIAL_MAZE_RESULT.OK);
-    expect(retriedAfterPoor.goldConsumed).toBe(30);
-    expect(retriedAfterPoor.run.player.remoteDice).toBe(2);
+    expect(retriedAfterPoor.goldConsumed).toBe(10);
+    expect(retriedAfterPoor.run.player.remoteDice).toBe(0);
+    expect(retriedAfterPoor.run.player.turn).toBe(2);
+    expect(retriedAfterPoor.run.stamina.stamina).toBe(1);
     poorLedger = await h.sql(
       'SELECT COUNT(*) AS count FROM player_consume_ledger WHERE player_id = ? AND idempotency_key = ?',
       [h.playerId, 'http-poor-key'],
@@ -1241,7 +1285,7 @@ describe('复审修复 r2：退出/通关分离、HTTP 幂等与终态购买体�
       await setPlayer(h, { gold: 500 });
       const bought = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BUY_STAMINA });
       expect(bought.result, `${status}: ${bought.message}`).toBe(TRIAL_MAZE_RESULT.OK);
-      expect(bought.goldConsumed).toBe(20);
+      expect(bought.goldConsumed).toBe(5);
       expect(bought.run.status).toBe(status);
       expect(bought.run.stamina.stamina).toBe(3);
       expect(bought.run.stamina.buyTimes).toBe(1);
@@ -1367,21 +1411,35 @@ describe('复审修复：购买幂等', () => {
     await enterMaze(h, 1);
     const deps = { db: h.app.context.db, tables: h.app.context.tables };
     const now = BASE_NOW + 5000;
-    const first = await applyTrialMazeAction(deps, h.playerId, 1, { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE }, now, () => 1, {
-      idempotencyKey: 'retry-key-1',
-    });
+    const first = await applyTrialMazeAction(
+      deps,
+      h.playerId,
+      1,
+      { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE, diceNum: 1 },
+      now,
+      () => 1,
+      { idempotencyKey: 'retry-key-1' },
+    );
     expect(first.result).toBe(TRIAL_MAZE_RESULT.OK);
-    expect(first.goldConsumed).toBe(30);
-    expect(first.run.player.remoteDice).toBe(1);
-    const retry = await applyTrialMazeAction(deps, h.playerId, 1, { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE }, now, () => 1, {
-      idempotencyKey: 'retry-key-1',
-    });
+    expect(first.goldConsumed).toBe(10);
+    expect(first.run.player.remoteDice).toBe(0);
+    expect(first.run.player.turn).toBe(1);
+    const retry = await applyTrialMazeAction(
+      deps,
+      h.playerId,
+      1,
+      { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE, diceNum: 1 },
+      now,
+      () => 1,
+      { idempotencyKey: 'retry-key-1' },
+    );
     expect(retry.result).toBe(TRIAL_MAZE_RESULT.OK);
     expect(retry.goldConsumed).toBe(0);
-    expect(retry.run.player.remoteDice).toBe(1);
+    expect(retry.run.player.remoteDice).toBe(0);
+    expect(retry.run.player.turn).toBe(1);
     expect(retry.message).toContain('重复请求');
     let goldRow = await h.sql('SELECT gold FROM players WHERE id = ?', [h.playerId]);
-    expect(Number(goldRow.rows[0]?.gold)).toBe(470);
+    expect(Number(goldRow.rows[0]?.gold)).toBe(490);
     let ledger = await h.sql(
       'SELECT COUNT(*) AS count FROM player_consume_ledger WHERE player_id = ? AND idempotency_key = ?',
       [h.playerId, 'retry-key-1'],
@@ -1389,15 +1447,32 @@ describe('复审修复：购买幂等', () => {
     expect(Number(ledger.rows[0]?.count)).toBe(1);
 
     // 两次真实购买（不传 key）：每次生成唯一 key，均扣费且发骰
-    const second = await applyTrialMazeAction(deps, h.playerId, 1, { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE }, now + 1000, () => 1);
-    const third = await applyTrialMazeAction(deps, h.playerId, 1, { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE }, now + 1000, () => 1);
+    await seedPending(h, 1, {});
+    const second = await applyTrialMazeAction(
+      deps,
+      h.playerId,
+      1,
+      { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE, diceNum: 1 },
+      now + 1000,
+      () => 1,
+    );
+    await seedPending(h, 1, {});
+    const third = await applyTrialMazeAction(
+      deps,
+      h.playerId,
+      1,
+      { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE, diceNum: 1 },
+      now + 1000,
+      () => 1,
+    );
     expect(second.result).toBe(TRIAL_MAZE_RESULT.OK);
     expect(third.result).toBe(TRIAL_MAZE_RESULT.OK);
-    expect(second.goldConsumed).toBe(30);
-    expect(third.goldConsumed).toBe(30);
-    expect(third.run.player.remoteDice).toBe(3);
+    expect(second.goldConsumed).toBe(10);
+    expect(third.goldConsumed).toBe(10);
+    expect(third.run.player.remoteDice).toBe(0);
+    expect(third.run.player.turn).toBe(3);
     goldRow = await h.sql('SELECT gold FROM players WHERE id = ?', [h.playerId]);
-    expect(Number(goldRow.rows[0]?.gold)).toBe(410);
+    expect(Number(goldRow.rows[0]?.gold)).toBe(470);
     ledger = await h.sql('SELECT COUNT(*) AS count FROM player_consume_ledger WHERE player_id = ?', [h.playerId]);
     expect(Number(ledger.rows[0]?.count)).toBe(3);
 
@@ -1430,13 +1505,348 @@ describe('复审修复：购买幂等', () => {
       idempotencyKey: 'stamina-key-1',
     });
     expect(staminaFirst.result).toBe(TRIAL_MAZE_RESULT.OK);
-    expect(staminaFirst.goldConsumed).toBe(20);
+    expect(staminaFirst.goldConsumed).toBe(5);
     expect(staminaFirst.run.stamina.stamina).toBe(3);
     expect(staminaRetry.result).toBe(TRIAL_MAZE_RESULT.OK);
     expect(staminaRetry.goldConsumed).toBe(0);
     expect(staminaRetry.run.stamina.stamina).toBe(3);
     expect(staminaRetry.run.stamina.buyTimes).toBe(1);
     goldRow = await h.sql('SELECT gold FROM players WHERE id = ?', [h.playerId]);
-    expect(Number(goldRow.rows[0]?.gold)).toBe(390);
+    expect(Number(goldRow.rows[0]?.gold)).toBe(465);
   });
+});
+
+describe('补充证据：迷宫购买与移动、神仙效果、机会大转盘', () => {
+  it('动作 10/11/12 买后立即移动、阶梯价、衰神点数限制与无库存入包', async () => {
+    const h = await openHarness();
+    await setPlayer(h, { level: 30, gold: 1000, copper: 0 });
+    const entered = await enterMaze(h, 1);
+    const initial = await runRow(h, 1);
+    const startX = Number(initial?.pos_x);
+    const startY = Number(initial?.pos_y);
+    const maxHp = Number(initial?.max_hp);
+    const resetMovingRun = async (options: { godId?: number; godTurns?: number; stamina?: number; buyTimes?: number } = {}) => {
+      await h.sql(
+        `UPDATE player_maze_runs
+         SET pos_x = ?, pos_y = ?, status = 'ACTIVE', pending_event_json = 'null',
+             god_id = ?, god_turns = ?, remote_dice = 0, turn = 0, hp = ?, max_hp = ?
+         WHERE player_id = ? AND trial_id = ?`,
+        [
+          startX,
+          startY,
+          options.godId ?? 0,
+          options.godTurns ?? 0,
+          maxHp,
+          maxHp,
+          h.playerId,
+          1,
+        ],
+      );
+      await h.sql('UPDATE player_maze_stamina SET stamina = ?, buy_times = ? WHERE player_id = ?', [
+        options.stamina ?? 0,
+        options.buyTimes ?? 0,
+        h.playerId,
+      ]);
+    };
+
+    await resetMovingRun({ buyTimes: 0 });
+    const randomPack = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BUY_STAMINA_MOVE });
+    expect(randomPack.result, randomPack.message).toBe(TRIAL_MAZE_RESULT.OK);
+    expect(randomPack.goldConsumed).toBe(5);
+    expect(randomPack.dice?.value).toBeGreaterThanOrEqual(1);
+    expect(randomPack.dice?.value).toBeLessThanOrEqual(6);
+    expect(randomPack.run.player.remoteDice).toBe(0);
+    expect(randomPack.run.player.turn).toBe(1);
+    expect(randomPack.run.stamina).toMatchObject({ stamina: 0, buyTimes: 1 });
+    expect(randomPack.path?.length ?? 0).toBeGreaterThan(0);
+
+    await resetMovingRun({ buyTimes: 1 });
+    const remotePack = await postAction(h, 1, {
+      action: TRIAL_MAZE_ACTION.BUY_STAMINA_REMOTE_DICE,
+      diceNum: 4,
+    });
+    expect(remotePack.result, remotePack.message).toBe(TRIAL_MAZE_RESULT.OK);
+    expect(remotePack.goldConsumed).toBe(5);
+    expect(remotePack.dice).toEqual({ value: 4 });
+    expect(remotePack.run.player.remoteDice).toBe(0);
+
+    // 第 6~10 次为 5 元宝，第 11~20 次为 10 元宝。
+    await resetMovingRun({ buyTimes: 9 });
+    const tierTen = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BUY_STAMINA_MOVE });
+    expect(tierTen.result, tierTen.message).toBe(TRIAL_MAZE_RESULT.OK);
+    expect(tierTen.goldConsumed).toBe(5);
+    await resetMovingRun({ buyTimes: 10 });
+    const tierEleven = await postAction(h, 1, {
+      action: TRIAL_MAZE_ACTION.BUY_STAMINA_REMOTE_DICE,
+      diceNum: 2,
+    });
+    expect(tierEleven.result, tierEleven.message).toBe(TRIAL_MAZE_RESULT.OK);
+    expect(tierEleven.goldConsumed).toBe(10);
+    await resetMovingRun({ buyTimes: 19 });
+    const tierTwenty = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BUY_STAMINA_MOVE });
+    expect(tierTwenty.result, tierTwenty.message).toBe(TRIAL_MAZE_RESULT.OK);
+    expect(tierTwenty.goldConsumed).toBe(10);
+
+    // 体力不为 0 时 11/12 不触发，也不扣费/不增加次数。
+    const goldBeforeReject = Number((await h.sql('SELECT gold FROM players WHERE id = ?', [h.playerId])).rows[0]?.gold);
+    await resetMovingRun({ stamina: 1, buyTimes: 3 });
+    const notZero = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BUY_STAMINA_MOVE });
+    expect(notZero.result).toBe(TRIAL_MAZE_RESULT.INVALID_ACTION);
+    expect(notZero.run.stamina).toMatchObject({ stamina: 1, buyTimes: 3 });
+    expect(Number((await h.sql('SELECT gold FROM players WHERE id = ?', [h.playerId])).rows[0]?.gold)).toBe(
+      goldBeforeReject,
+    );
+
+    // 无库存遥控骰时动作 10 付款后立即移动，不是把骰子塞进背包；衰神时禁止 4~6。
+    await resetMovingRun({ stamina: 2, buyTimes: 0 });
+    const remoteBuy = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE, diceNum: 3 });
+    expect(remoteBuy.result, remoteBuy.message).toBe(TRIAL_MAZE_RESULT.OK);
+    expect(remoteBuy.goldConsumed).toBe(10);
+    expect(remoteBuy.dice).toEqual({ value: 3 });
+    expect(remoteBuy.run.player.remoteDice).toBe(0);
+    expect(remoteBuy.run.stamina.stamina).toBe(1);
+    expect(remoteBuy.run.player.turn).toBe(1);
+
+    await resetMovingRun({ godId: 6, godTurns: 3, stamina: 2, buyTimes: 0 });
+    const goldBeforeUnlucky = Number((await h.sql('SELECT gold FROM players WHERE id = ?', [h.playerId])).rows[0]?.gold);
+    const unluckyBuy = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE, diceNum: 4 });
+    expect(unluckyBuy.result).toBe(TRIAL_MAZE_RESULT.INVALID_ACTION);
+    expect(unluckyBuy.run.stamina.stamina).toBe(2);
+    expect(Number((await h.sql('SELECT gold FROM players WHERE id = ?', [h.playerId])).rows[0]?.gold)).toBe(
+      goldBeforeUnlucky,
+    );
+
+    await resetMovingRun({ godId: 6, godTurns: 3, stamina: 0, buyTimes: 0 });
+    const unluckyPack = await postAction(h, 1, {
+      action: TRIAL_MAZE_ACTION.BUY_STAMINA_REMOTE_DICE,
+      diceNum: 4,
+    });
+    expect(unluckyPack.result).toBe(TRIAL_MAZE_RESULT.INVALID_ACTION);
+    const unluckyRandom = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BUY_STAMINA_MOVE });
+    expect(unluckyRandom.result, unluckyRandom.message).toBe(TRIAL_MAZE_RESULT.OK);
+    expect(unluckyRandom.dice!.value).toBeLessThanOrEqual(3);
+    expect(unluckyRandom.run.player.godId).toBe(6);
+    expect(unluckyRandom.run.player.godTurns).toBe(2);
+    expect(entered.run.board.cells.length).toBeGreaterThan(0);
+  });
+
+  it('财神自动钱币机、福神/穷神 ±20%、战神免非 Boss 扣血', async () => {
+    const h = await openHarness();
+    await setPlayer(h, { level: 30, gold: 500, copper: 0 });
+    await enterMaze(h, 1);
+    const initial = await runRow(h, 1);
+    const startX = Number(initial?.pos_x);
+    const startY = Number(initial?.pos_y);
+    const board = JSON.parse(String(initial?.board_json)) as TrialMazeBoard;
+    const chanceCell = board.cells.find((cell) => cell.type !== 2)!;
+    const table = await loadTrialMazeTable(h.app.context.tables.dir);
+    const maze = table.mazes.find((item) => item.trialId === 1)!;
+
+    await h.sql(
+      `UPDATE player_maze_runs
+       SET pos_x = ?, pos_y = ?, god_id = 2, god_turns = 1, turn = 0, status = 'ACTIVE',
+           pending_event_json = 'null', hp = max_hp
+       WHERE player_id = ? AND trial_id = 1`,
+      [startX, startY, h.playerId],
+    );
+    await h.sql('UPDATE player_maze_stamina SET stamina = 5, buy_times = 0 WHERE player_id = ?', [h.playerId]);
+    const moneyMove = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.DICE });
+    expect(moneyMove.result, moneyMove.message).toBe(TRIAL_MAZE_RESULT.OK);
+    expect(moneyMove.moneyGodBonus).not.toBeNull();
+    expect(moneyMove.moneyGodBonus!.roll).toBeGreaterThanOrEqual(0);
+    expect(moneyMove.moneyGodBonus!.roll).toBeLessThanOrEqual(9999);
+    if (moneyMove.moneyGodBonus!.roll > 0) {
+      expect(moneyMove.moneyGodBonus!.rewards).toEqual([
+        { type: 'COPPER', amount: moneyMove.moneyGodBonus!.roll },
+      ]);
+      const copperReward = moneyMove.rewards.find((reward) => reward.type === 'COPPER');
+      expect(copperReward && copperReward.type === 'COPPER' ? copperReward.amount : 0).toBeGreaterThanOrEqual(
+        moneyMove.moneyGodBonus!.roll,
+      );
+    } else {
+      expect(moneyMove.moneyGodBonus!.rewards).toEqual([]);
+    }
+    expect(moneyMove.godFinish).toBe(true);
+    expect(moneyMove.activeGod).toBe(0);
+    expect(moneyMove.run.player.godId).toBe(0);
+
+    // 生命子池：满血仍返回完整的大转盘结果（targetType=3），不把机会事件吞掉。
+    await h.sql(
+      `UPDATE player_maze_runs SET pending_event_json = ?, god_id = 0, god_turns = 0, turn = 0,
+         status = 'ACTIVE', hp = max_hp WHERE player_id = ? AND trial_id = 1`,
+      [JSON.stringify({ kind: 'chance', cellId: chanceCell.id, poolId: 2 }), h.playerId],
+    );
+    const fullHpChance = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.CHANCE_LOTTERY });
+    expect(fullHpChance.result, fullHpChance.message).toBe(TRIAL_MAZE_RESULT.OK);
+    expect(fullHpChance.chanceResult).toMatchObject({ targetType: 3, label: '生命' });
+    expect(fullHpChance.message).toContain('机会抽奖');
+
+    // 单条目经验子池：福神 +20%，穷神 -20%，加成都只结算一次。
+    const lo = maze.level * maze.level;
+    const hi = 2 * maze.level * maze.level;
+    for (const [godId, factor] of [
+      [3, 1.2],
+      [5, 0.8],
+    ] as const) {
+      await h.sql(
+        `UPDATE player_maze_runs SET pending_event_json = ?, god_id = ?, god_turns = 3, turn = 0,
+           status = 'ACTIVE', hp = max_hp WHERE player_id = ? AND trial_id = 1`,
+        [JSON.stringify({ kind: 'chance', cellId: chanceCell.id, poolId: 1 }), godId, h.playerId],
+      );
+      const scaled = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.CHANCE_LOTTERY });
+      expect(scaled.result, scaled.message).toBe(TRIAL_MAZE_RESULT.OK);
+      expect(scaled.chanceResult).toMatchObject({ targetType: 1, label: '宝物' });
+      const expRewards = scaled.rewards.filter((reward) => reward.type === 'PLAYER_EXP');
+      expect(expRewards).toHaveLength(1);
+      const amount = expRewards[0]!.type === 'PLAYER_EXP' ? expRewards[0]!.amount : 0;
+      expect(amount).toBeGreaterThanOrEqual(Math.max(1, Math.floor(lo * factor)));
+      expect(amount).toBeLessThanOrEqual(Math.max(1, Math.floor(hi * factor)));
+    }
+
+    // 战神：普通/精英战败不扣迷宫 HP，Boss 战败仍扣 1。
+    const fightWith = async (pending: Record<string, unknown>) => {
+      await h.sql(
+        `UPDATE player_maze_runs SET pending_event_json = ?, god_id = 4, god_turns = 2,
+           status = 'ACTIVE', hp = 5, max_hp = 5 WHERE player_id = ? AND trial_id = 1`,
+        [JSON.stringify(pending), h.playerId],
+      );
+      return postAction(h, 1, { action: TRIAL_MAZE_ACTION.FIGHT });
+    };
+    const nonBoss = await fightWith({
+      kind: 'battle',
+      cellId: chanceCell.id,
+      poolId: 701,
+      monsterLevel: 120,
+      monsterName: 'elite25',
+      isBoss: false,
+    });
+    expect(nonBoss.battleReport?.summary.winnerSide).toBe('ENEMY');
+    expect(nonBoss.run.player.hp).toBe(5);
+    expect(nonBoss.run.player.godId).toBe(4);
+    const boss = await fightWith({
+      kind: 'battle',
+      cellId: chanceCell.id,
+      poolId: 716,
+      monsterLevel: 120,
+      monsterName: 'boss25',
+      isBoss: true,
+    });
+    expect(boss.battleReport?.summary.winnerSide).toBe('ENEMY');
+    expect(boss.run.player.hp).toBe(4);
+  }, 60_000);
+
+  it('机会大转盘覆盖 1~9 九类且每个子池只结算一次；请神/送神扣 20 元宝', async () => {
+    const h = await openHarness();
+    await setPlayer(h, { level: 30, gold: 500 });
+    const entered = await enterMaze(h, 1);
+    const initial = await runRow(h, 1);
+    const board = JSON.parse(String(initial?.board_json)) as TrialMazeBoard;
+    const chanceCell = board.cells.find((cell) => cell.type !== 2)!;
+    const table = await loadTrialMazeTable(h.app.context.tables.dir);
+    const maze = table.mazes.find((item) => item.trialId === 1)!;
+    const deps = { db: h.app.context.db, tables: h.app.context.tables };
+    const seenTargets = new Set<number>();
+    let sawEliteBattle = false;
+    for (let seed = 1; seed <= 320 && (seenTargets.size < 9 || !sawEliteBattle); seed += 1) {
+      await h.sql(
+        `UPDATE player_maze_runs
+         SET seed = ?, turn = 0, god_id = 0, god_turns = 0, status = 'ACTIVE',
+             pending_event_json = ?, hp = max_hp, remote_dice = 0
+         WHERE player_id = ? AND trial_id = 1`,
+        [
+          seed,
+          JSON.stringify({ kind: 'chance', cellId: chanceCell.id, poolId: 1001 }),
+          h.playerId,
+        ],
+      );
+      const chance = await applyTrialMazeAction(
+        deps,
+        h.playerId,
+        1,
+        { action: TRIAL_MAZE_ACTION.CHANCE_LOTTERY },
+        BASE_NOW,
+        () => 1,
+      );
+      expect(chance.result, chance.message).toBe(TRIAL_MAZE_RESULT.OK);
+      const result = chance.chanceResult!;
+      seenTargets.add(result.targetType);
+      expect(result.detail.length).toBeGreaterThan(0);
+      if (result.targetType === 2) expect(result.teleportCellId).not.toBeNull();
+      if (result.targetType === 5) expect([16, 17]).toContain(result.hiddenTrialId);
+      if (result.targetType === 6) {
+        expect(result.diceCount).toBe(1);
+        expect(chance.run.player.remoteDice).toBe(1);
+      }
+      if (result.targetType === 7) {
+        expect(result.godId).toBeGreaterThanOrEqual(2);
+        expect(result.godId).toBeLessThanOrEqual(4);
+        expect(chance.run.player.godTurns).toBe(maze.godTurnNum);
+      }
+      if (result.targetType === 1 || result.targetType === 4 || result.targetType === 8) {
+        expect(chance.run.pending).toBeNull();
+        expect(chance.rewards).toHaveLength(1);
+      }
+      if (result.targetType === 9) {
+        if (chance.run.pending?.kind === 'battle') {
+          sawEliteBattle = true;
+          expect(chance.run.pending.poolId).toBe(701);
+          expect(chance.rewards).toEqual([]);
+        } else {
+          expect(chance.run.pending).toBeNull();
+          expect(chance.rewards).toHaveLength(1);
+        }
+      }
+    }
+    expect([...seenTargets].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(sawEliteBattle).toBe(true);
+
+    // 请神：20 元宝，只请财/福/战，取走附近善神；已有神不能再请。
+    await h.sql("UPDATE player_maze_runs SET status = 'ACTIVE', pending_event_json = 'null', god_id = 0, god_turns = 0 WHERE player_id = ? AND trial_id = 1", [
+      h.playerId,
+    ]);
+    const beforeSummon = await runRow(h, 1);
+    const boardBefore = JSON.parse(String(beforeSummon?.board_json)) as TrialMazeBoard;
+    const candidate = boardBefore.cells.find((cell) => cell.param0 !== null && [2, 3, 4].includes(cell.param0));
+    expect(candidate).toBeDefined();
+    await setPlayer(h, { gold: 100 });
+    const summoned = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.SUMMON_GOD });
+    expect(summoned.result, summoned.message).toBe(TRIAL_MAZE_RESULT.OK);
+    expect(summoned.goldConsumed).toBe(20);
+    expect([2, 3, 4]).toContain(summoned.run.player.godId);
+    expect(summoned.run.player.godTurns).toBe(maze.godTurnNum);
+    expect(Number((await h.sql('SELECT gold FROM players WHERE id = ?', [h.playerId])).rows[0]?.gold)).toBe(80);
+    const remain = summoned.run.board.cells.filter(
+      (cell) => cell.param0 !== null && [2, 3, 4].includes(cell.param0),
+    );
+    expect(remain.length).toBe(
+      boardBefore.cells.filter((cell) => cell.param0 !== null && [2, 3, 4].includes(cell.param0)).length - 1,
+    );
+    const again = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.SUMMON_GOD });
+    expect(again.result).not.toBe(TRIAL_MAZE_RESULT.OK);
+    expect(again.goldConsumed).toBe(0);
+
+    const banished = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BANISH_GOD });
+    expect(banished.result, banished.message).toBe(TRIAL_MAZE_RESULT.OK);
+    expect(banished.goldConsumed).toBe(20);
+    expect(banished.godFinish).toBe(true);
+    expect(banished.run.player.godId).toBe(0);
+    expect(Number((await h.sql('SELECT gold FROM players WHERE id = ?', [h.playerId])).rows[0]?.gold)).toBe(60);
+    const banishNone = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.BANISH_GOD });
+    expect(banishNone.result).toBe(TRIAL_MAZE_RESULT.NO_GOD);
+    expect(banishNone.goldConsumed).toBe(0);
+
+    // 附近十格内没有善神时，请神返回 NO_GOD 且不扣费。
+    const clearBoard = await runRow(h, 1);
+    const cleared = JSON.parse(String(clearBoard?.board_json)) as TrialMazeBoard;
+    for (const cell of cleared.cells) cell.param0 = null;
+    await h.sql('UPDATE player_maze_runs SET board_json = ? WHERE player_id = ? AND trial_id = 1', [
+      JSON.stringify(cleared),
+      h.playerId,
+    ]);
+    const noCandidate = await postAction(h, 1, { action: TRIAL_MAZE_ACTION.SUMMON_GOD });
+    expect(noCandidate.result).toBe(TRIAL_MAZE_RESULT.NO_GOD);
+    expect(noCandidate.goldConsumed).toBe(0);
+    expect(Number((await h.sql('SELECT gold FROM players WHERE id = ?', [h.playerId])).rows[0]?.gold)).toBe(60);
+    expect(entered.run.board.cells.length).toBeGreaterThan(0);
+  }, 60_000);
 });

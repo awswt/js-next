@@ -150,7 +150,7 @@ export function GameplayMenuDock({
       unlockedWp14aEntries: wp14aUnlocked,
       upcomingPreviews: previews.slice(0, 2),
       totalUnlockedCount: unlockedTotal,
-      layout: computeGameplayDrawerLayout(legacyUnlockedTotal),
+      layout: computeGameplayDrawerLayout(unlockedTotal),
       drawerSubtitle:
         subtitleParts.length > 0
           ? subtitleParts.join(' · ')

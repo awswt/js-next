@@ -239,7 +239,7 @@ export function AnecdoteBoard({
                     className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-[rgba(232,201,130,0.28)] bg-[#e8c982]/[0.07] px-2 py-1.5 text-[11px] text-[#f2e3c0]"
                   >
                     <Gift size={12} aria-hidden="true" className="shrink-0 text-[#e8c982]" />
-                    <span className="font-semibold text-[#e8c982]">通关奖励（{stage.rewardDays} 天内领取）</span>
+                    <span className="font-semibold text-[#e8c982]">通关奖励（开服第 {stage.rewardDays} 天开放）</span>
                     <span className="min-w-0 flex-1 truncate text-[#d5dceb]/85">{rewardSummary(stage.rewardRewards)}</span>
                     {stage.rewardClaimed ? (
                       <span className="inline-flex items-center gap-0.5 text-[#5ec4b6]">

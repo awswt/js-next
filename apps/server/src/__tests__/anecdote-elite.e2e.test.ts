@@ -262,7 +262,7 @@ describe('Wave 6B · T6B-6 外传与精英战役', () => {
     expect(errorCode(badQuery)).toBe('VALIDATION_ERROR');
   });
 
-  it('英雄外传次数：首通扣次数、已通关不扣、次数耗尽拒绝、元宝购买与跨日重置', async () => {
+  it('英雄外传次数：每次进攻都扣次数、已通关也消耗、次数耗尽拒绝、元宝购买与跨日重置', async () => {
     const h = await openHarness();
     await bumpPlayer(h.app, h.playerId, { stamina: 500, gold: 25 });
 
@@ -290,10 +290,10 @@ describe('Wave 6B · T6B-6 外传与精英战役', () => {
     });
     expect(secondRes.statusCode).toBe(200);
     const second = AnecdoteChallengeResponseSchema.parse(secondRes.json());
-    expect(second.heroTriesRemaining).toBe(9);
+    expect(second.heroTriesRemaining).toBe(8);
 
     const state1 = await getState(h);
-    expect(state1.hero.tries).toBe(9);
+    expect(state1.hero.tries).toBe(8);
 
     // 把每日次数清零后挑战另一个未通关英雄外传战役应被拒绝，且不扣粮草。
     await execSql(
@@ -312,11 +312,9 @@ describe('Wave 6B · T6B-6 外传与精英战役', () => {
     expect(errorCode(rejected)).toBe('PREREQUISITE_NOT_MET');
     expect((await readWallet(h.app, h.playerId)).stamina).toBe(walletBeforeReject.stamina);
 
-    // 已通关关卡在 0 次数时仍可复战，且状态视图不再标记为消耗次数。
+    // 已通关关卡仍属于英雄外传，每次进攻都要消耗次数。
     const zeroTriesState = await getState(h);
-    expect(
-      zeroTriesState.campaigns.find((c) => c.id === ANECDOTE_STAGE)?.consumesHeroTry,
-    ).toBe(false);
+    expect(zeroTriesState.campaigns.find((c) => c.id === ANECDOTE_STAGE)?.consumesHeroTry).toBe(true);
     expect(
       zeroTriesState.campaigns.find((c) => c.id === 456)?.consumesHeroTry,
     ).toBe(true);
@@ -326,10 +324,7 @@ describe('Wave 6B · T6B-6 外传与精英战役', () => {
       headers: h.headers,
       payload: { campaignId: ANECDOTE_STAGE },
     });
-    expect(replayRes.statusCode).toBe(200);
-    const replay = AnecdoteChallengeResponseSchema.parse(replayRes.json());
-    expect(replay.won).toBe(true);
-    expect(replay.heroTriesRemaining).toBe(0);
+    expect(errorCode(replayRes)).toBe('PREREQUISITE_NOT_MET');
     expect((await getState(h)).hero.tries).toBe(0);
 
     // 元宝购买次数：10 元宝 / 次。
@@ -387,7 +382,7 @@ describe('Wave 6B · T6B-6 外传与精英战役', () => {
     expect(errorCode(limitRes)).toBe('CONFLICT');
   });
 
-  it('外传奖励领取：未通关拒绝、通关后发放并标记、重复领取拒绝、超期拒绝', async () => {
+  it('外传奖励领取：未通关拒绝、开服天数不足拒绝、到天数后发放并标记、重复领取拒绝', async () => {
     const h = await openHarness();
     await bumpPlayer(h.app, h.playerId, { stamina: 500 });
 
@@ -403,7 +398,17 @@ describe('Wave 6B · T6B-6 外传与精英战役', () => {
     const state = await getState(h);
     const stageView = state.campaigns.find((c) => c.id === REWARD_STAGE);
     expect(stageView?.progress.cleared).toBe(true);
-    expect(stageView?.rewardClaimable).toBe(true);
+    expect(stageView?.rewardClaimable).toBe(false);
+
+    const earlyRes = await h.app.inject({
+      method: 'POST',
+      url: `/api/v1/anecdote/rewards/${REWARD_STAGE}/claim`,
+      headers: h.headers,
+    });
+    expect(errorCode(earlyRes)).toBe('EVENT_EXPIRED');
+
+    h.advance((stageView?.rewardDays ?? 1) * DAY_MS - DAY_MS);
+    expect((await getState(h)).campaigns.find((c) => c.id === REWARD_STAGE)?.rewardClaimable).toBe(true);
 
     const claimRes = await h.app.inject({
       method: 'POST',
@@ -434,16 +439,6 @@ describe('Wave 6B · T6B-6 外传与精英战役', () => {
     });
     expect(errorCode(missing)).toBe('NOT_FOUND');
 
-    // 另一名玩家超过 days 时限后领取失败（账号创建于基准时刻，5 天后已超过 4 天时限）。
-    const late = await openHarness();
-    await insertClearedProgress(late.app, late.playerId, REWARD_STAGE, 'anecdote', BASE_NOW);
-    late.advance(5 * DAY_MS);
-    const expired = await late.app.inject({
-      method: 'POST',
-      url: `/api/v1/anecdote/rewards/${REWARD_STAGE}/claim`,
-      headers: late.headers,
-    });
-    expect(errorCode(expired)).toBe('EVENT_EXPIRED');
   });
 
   it('托管：开启需通关、按间隔结算扣粮草发奖、停止置 IDLE、元宝立即完成与刷新', async () => {

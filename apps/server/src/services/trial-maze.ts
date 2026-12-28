@@ -34,13 +34,16 @@ import {
   type TrialMazeActionResponse,
   type TrialMazeBoard,
   type TrialMazeBoardCell,
+  type TrialMazeChanceResult,
   type TrialMazeEnterResponse,
   type TrialMazeExchangeOffer,
   type TrialMazeInfo,
   type TrialMazeLayoutCell,
   type TrialMazeListResponse,
+  type TrialMazeMoneyGodBonus,
   type TrialMazeObjectSetting,
   type TrialMazePendingEvent,
+  type TrialMazePrices,
   type TrialMazeResourceItem,
   type TrialMazeRunStatus,
   type TrialMazeRunView,
@@ -62,7 +65,24 @@ import { applyRewards, mergeRewards } from './rewards.js';
 /* 常量                                                                        */
 /* -------------------------------------------------------------------------- */
 
-export const TRIAL_MAZE_REMOTE_DICE_GOLD = 30;
+const TRIAL_MAZE_BUY_TEMPLATE_IDS = {
+  staminaTiers: [52, 53, 54, 55],
+  remoteDice: 56,
+  summonGod: 57,
+  banishGod: 58,
+} as const;
+const TRIAL_MAZE_GOD_MONEY = 2;
+const TRIAL_MAZE_GOD_LUCKY = 3;
+const TRIAL_MAZE_GOD_BATTLE = 4;
+const TRIAL_MAZE_GOD_POOR = 5;
+const TRIAL_MAZE_GOD_UNLUCKY = 6;
+const TRIAL_MAZE_GOD_NAMES: Readonly<Record<number, string>> = {
+  2: '财神',
+  3: '福神',
+  4: '战神',
+  5: '穷神',
+  6: '衰神',
+};
 const TRIAL_MAZE_TYPE_LABELS: Readonly<Record<number, string>> = {
   1: '寻游迷宫',
   2: '隐藏迷宫',
@@ -329,8 +349,9 @@ export function generateTrialMazeBoard(
     }
     const picked = weightedPick(rng, pool, (setting) => setting.weight) ?? pool[0]!;
     const assetType = picked.assetType;
+    // ref: blockSettings assetType=3 引用小怪战斗收益池（如 monster_res），不是 object pool。
     const resourceId =
-      assetType === 3 || assetType === 4 || assetType === 10 ? null : (picked.resourceId ?? null);
+      assetType === 4 || assetType === 10 ? null : (picked.resourceId ?? null);
     return { id, x, y, connect: raw.connect, type: assetType, resourceId, param0: null };
   });
   const width = maxX - minX + 1;
@@ -473,6 +494,7 @@ function buildStaminaView(row: StaminaRow, file: TrialMazeTableFile, nowSec: num
     buyTimes: row.buyTimes,
     buyLimit: cfg.buyLimit,
     buyGold: cfg.buyGold,
+    nextBuyGold: staminaGoldForNextBuy(row.buyTimes + 1, file),
   };
 }
 
@@ -618,11 +640,16 @@ interface UnlockEvaluation {
   schedule: TrialMazeSchedule | null;
 }
 
+interface RunStatusInfo {
+  status: string;
+  clearedEver: boolean;
+}
+
 function evaluateUnlock(
   indexes: FileIndexes,
   maze: TrialMazeInfo,
   playerLevel: number,
-  runStatuses: ReadonlyMap<number, string>,
+  runStatuses: ReadonlyMap<number, RunStatusInfo>,
   nowSec: number,
 ): UnlockEvaluation {
   const now = nowSec;
@@ -631,7 +658,10 @@ function evaluateUnlock(
   let unlockHint = '';
   if (maze.type === 1 && maze.trialId > 1) {
     const prev = indexes.mazeByTrial.get(maze.trialId - 1);
-    const prevFinished = prev !== undefined && prev.type === 1 && runStatuses.get(prev.trialId) === 'FINISHED';
+    const prevFinished =
+      prev !== undefined &&
+      prev.type === 1 &&
+      (runStatuses.get(prev.trialId)?.status === 'FINISHED' || runStatuses.get(prev.trialId)?.clearedEver === true);
     const levelEnough = playerLevel >= maze.enterLevel;
     if (levelEnough && (prevFinished || playerLevel >= maze.level + 5)) {
       unlocked = true;
@@ -656,7 +686,7 @@ function assertCanEnter(
   indexes: FileIndexes,
   maze: TrialMazeInfo,
   playerLevel: number,
-  runStatuses: ReadonlyMap<number, string>,
+  runStatuses: ReadonlyMap<number, RunStatusInfo>,
   now: number,
 ): void {
   const evaluation = evaluateUnlock(indexes, maze, playerLevel, runStatuses, Math.floor(now / 1000));
@@ -677,13 +707,23 @@ function assertCanEnter(
   }
 }
 
-async function loadRunStatuses(tx: DbExecutor, playerId: string): Promise<Map<number, string>> {
-  const rows = await selectRows<{ trial_id: number | string; status: string }>(
+async function loadRunStatuses(tx: DbExecutor, playerId: string): Promise<Map<number, RunStatusInfo>> {
+  const rows = await selectRows<{ trial_id: number | string; status: string; board_json?: string }>(
     tx,
-    sql`SELECT trial_id, status FROM player_maze_runs WHERE player_id = ${playerId}`,
+    sql`SELECT trial_id, status, board_json FROM player_maze_runs WHERE player_id = ${playerId}`,
   );
-  const map = new Map<number, string>();
-  for (const row of rows) map.set(Number(row.trial_id), String(row.status));
+  const map = new Map<number, RunStatusInfo>();
+  for (const row of rows) {
+    let historyFinished = false;
+    try {
+      const board = JSON.parse(String(row.board_json ?? '{}')) as { historyFinished?: unknown };
+      historyFinished = board.historyFinished === true;
+    } catch {
+      historyFinished = false;
+    }
+    const status = String(row.status);
+    map.set(Number(row.trial_id), { status, clearedEver: status === 'FINISHED' || historyFinished });
+  }
   return map;
 }
 
@@ -789,13 +829,89 @@ function describeRewardList(rewards: readonly Reward[]): string {
   return merged.map((reward) => `${rewardLabel(reward)}×${reward.amount}`).join('、');
 }
 
-function addReward(rewards: Reward[], reward: Reward | null, godActive: boolean): void {
-  if (!reward || reward.amount <= 0) return;
-  if (godActive && (reward.type === 'COPPER' || reward.type === 'GOLD')) {
-    rewards.push({ ...reward, amount: reward.amount * 2 });
-    return;
+function godAdjustedReward(reward: Reward | null, godId: number): Reward | null {
+  if (!reward || reward.amount <= 0) return null;
+  if (godId === TRIAL_MAZE_GOD_LUCKY) {
+    return { ...reward, amount: Math.max(1, Math.floor((reward.amount * 120) / 100)) };
   }
-  rewards.push(reward);
+  if (godId === TRIAL_MAZE_GOD_POOR) {
+    return { ...reward, amount: Math.max(1, Math.floor((reward.amount * 80) / 100)) };
+  }
+  return reward;
+}
+
+function addReward(rewards: Reward[], reward: Reward | null, godId: number): Reward | null {
+  const adjusted = godAdjustedReward(reward, godId);
+  if (!adjusted) return null;
+  rewards.push(adjusted);
+  return adjusted;
+}
+
+function buyTemplateGold(file: TrialMazeTableFile, id: number): number {
+  const template = file.buyTemplates.find((row) => row.id === id);
+  if (!template) throw new Error(`trial-maze seed missing buy_templates id ${id}`);
+  return template.gold;
+}
+
+function readTrialMazePrices(file: TrialMazeTableFile): TrialMazePrices {
+  return {
+    remoteDiceGold: buyTemplateGold(file, TRIAL_MAZE_BUY_TEMPLATE_IDS.remoteDice),
+    summonGodGold: buyTemplateGold(file, TRIAL_MAZE_BUY_TEMPLATE_IDS.summonGod),
+    banishGodGold: buyTemplateGold(file, TRIAL_MAZE_BUY_TEMPLATE_IDS.banishGod),
+  };
+}
+
+function staminaGoldForNextBuy(nextBuyTimes: number, file: TrialMazeTableFile): number {
+  const tiers = file.buyTemplates
+    .filter((row) => (TRIAL_MAZE_BUY_TEMPLATE_IDS.staminaTiers as readonly number[]).includes(row.id))
+    .sort((left, right) => left.countMin - right.countMin);
+  if (tiers.length === 0) throw new Error('trial-maze seed missing MAZE_STAMINA buy templates');
+  const tier =
+    tiers.find((row) => nextBuyTimes >= row.countMin && nextBuyTimes <= row.countMax) ?? tiers[tiers.length - 1]!;
+  return tier.gold;
+}
+
+function cellsWithinSteps(index: BoardIndex, startCellId: number, maxSteps: number): TrialMazeBoardCell[] {
+  const start = index.byId.get(startCellId);
+  if (!start) return [];
+  const seen = new Set<number>([start.id]);
+  const queue: Array<{ cell: TrialMazeBoardCell; distance: number }> = [{ cell: start, distance: 0 }];
+  const result: TrialMazeBoardCell[] = [];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (current.distance > 0) result.push(current.cell);
+    if (current.distance >= maxSteps) continue;
+    for (const move of neighborMoves(current.cell, index)) {
+      if (seen.has(move.cell.id)) continue;
+      seen.add(move.cell.id);
+      queue.push({ cell: move.cell, distance: current.distance + 1 });
+    }
+  }
+  return result;
+}
+
+function placeNearbyGoodGods(board: TrialMazeBoard, entranceCellId: number): void {
+  const index = indexBoard(board);
+  const candidates = cellsWithinSteps(index, entranceCellId, 10).filter(
+    (cell) => cell.type !== 2 && cell.param0 === null,
+  );
+  const rng = createSeededRng(mixSeed(board.cells.length, entranceCellId, 0x60d5));
+  const available = [...candidates];
+  for (const godId of [TRIAL_MAZE_GOD_MONEY, TRIAL_MAZE_GOD_LUCKY, TRIAL_MAZE_GOD_BATTLE]) {
+    const picked = weightedPick(rng, available, () => 1);
+    if (!picked) break;
+    picked.param0 = godId;
+    available.splice(available.indexOf(picked), 1);
+  }
+}
+
+function nearbyGoodGodCells(index: BoardIndex, entranceCellId: number): TrialMazeBoardCell[] {
+  return cellsWithinSteps(index, entranceCellId, 10).filter(
+    (cell) =>
+      cell.param0 === TRIAL_MAZE_GOD_MONEY ||
+      cell.param0 === TRIAL_MAZE_GOD_LUCKY ||
+      cell.param0 === TRIAL_MAZE_GOD_BATTLE,
+  );
 }
 
 function rollItemAmount(rng: SeededRng, item: TrialMazeResourceItem, level: number): number {
@@ -891,6 +1007,7 @@ interface WalkContext {
   rewards: Reward[];
   now: number;
   message: string;
+  path: number[];
 }
 
 function boardResourceType(indexes: FileIndexes, resourceId: number): number {
@@ -913,13 +1030,14 @@ function pickObjectPool(
 function monsterLevelForPool(indexes: FileIndexes, poolId: number, mazeLevel: number): number {
   // 原版资源道具 TYPE：2=TREASURE, 3=TROOP, 4=GOD, 5=KEY, 6=DICE, 7=HP, 8=RES, 9=TELEPORT。
   const metaItem = itemsForResource(indexes, poolId).find((item) => item.type === 3);
-  const base = metaItem?.param0 && metaItem.param0 > 0 ? metaItem.param0 : 6;
-  return Math.max(1, Math.min(120, base + Math.max(0, mazeLevel - 25)));
+  // ref: type=3 条目的 param0 是 1..10 难度档位，不是绝对等级；按迷宫等级缩放。
+  const difficulty = metaItem?.param0 && metaItem.param0 > 0 ? metaItem.param0 : 1;
+  return Math.max(1, Math.min(120, mazeLevel + difficulty - 1));
 }
 
 function grantBlockReward(run: RunState, cell: TrialMazeBoardCell, ctx: WalkContext): void {
   const level = ctx.maze.level;
-  const godActive = run.godId > 0;
+  const godId = run.godId;
   // 解码后的原版 treasure id：4=铜钱, 7=金币, 37=银采石镐, 57=玄铁。
   const wantedByType: Record<number, number> = { 5: 4, 6: 37, 7: 7, 11: 57 };
   const wanted = wantedByType[cell.type] ?? 0;
@@ -932,7 +1050,7 @@ function grantBlockReward(run: RunState, cell: TrialMazeBoardCell, ctx: WalkCont
       const amount = rollItemAmount(ctx.rng, item, level);
       const reward = resolveGrantReward(wanted, amount, item.param0);
       if (reward) {
-        addReward(ctx.rewards, reward, godActive);
+        addReward(ctx.rewards, reward, godId);
         granted = true;
       }
     }
@@ -940,16 +1058,16 @@ function grantBlockReward(run: RunState, cell: TrialMazeBoardCell, ctx: WalkCont
   if (!granted) {
     switch (cell.type) {
       case 5:
-        addReward(ctx.rewards, { type: 'COPPER', amount: rngInt(ctx.rng, 50 * level + 900, 100 * level + 1800) }, godActive);
+        addReward(ctx.rewards, { type: 'COPPER', amount: rngInt(ctx.rng, 50 * level + 900, 100 * level + 1800) }, godId);
         break;
       case 6:
-        addReward(ctx.rewards, resolveGrantReward(37, rngInt(ctx.rng, 1, 5)), false);
+        addReward(ctx.rewards, resolveGrantReward(37, rngInt(ctx.rng, 1, 5)), godId);
         break;
       case 7:
-        addReward(ctx.rewards, { type: 'GOLD', amount: rngInt(ctx.rng, 1, 5) }, godActive);
+        addReward(ctx.rewards, { type: 'GOLD', amount: rngInt(ctx.rng, 1, 5) }, godId);
         break;
       case 11:
-        addReward(ctx.rewards, resolveGrantReward(57, rngInt(ctx.rng, 50 * level, 100 * level)), false);
+        addReward(ctx.rewards, resolveGrantReward(57, rngInt(ctx.rng, 50 * level, 100 * level)), godId);
         break;
       default:
         break;
@@ -999,13 +1117,12 @@ function resolveLanding(run: RunState, cell: TrialMazeBoardCell, ctx: WalkContex
     case 1:
       return false;
     case 2: {
-      const godActive = run.godId > 0;
       const bonus = ctx.maze.level * 1000;
-      addReward(ctx.rewards, { type: 'COPPER', amount: bonus }, godActive);
+      const granted = addReward(ctx.rewards, { type: 'COPPER', amount: bonus }, run.godId);
       run.status = 'FINISHED';
       run.finishedAt = ctx.now;
       run.pending = null;
-      ctx.message = `到达终点，迷宫通关！获得${describeRewardList([{ type: 'COPPER', amount: godActive ? bonus * 2 : bonus }])}`;
+      ctx.message = `到达终点，迷宫通关！获得${describeRewardList(granted ? [granted] : [])}`;
       return true;
     }
     case 3: {
@@ -1104,6 +1221,7 @@ function walkFrom(
     run.dir = move.dir;
     cameFrom = cell.id;
     cell = move.cell;
+    ctx.path.push(cell.id);
     remaining -= 1;
     const stop = resolveLanding(run, cell, ctx);
     if (stop) return;
@@ -1117,10 +1235,13 @@ async function createRun(
   file: TrialMazeTableFile,
   now: number,
   nextSeed: () => number,
+  historyFinished = false,
 ): Promise<RunState> {
   const rawSeed = nextSeed();
   const seed = (Number.isFinite(rawSeed) ? Math.floor(rawSeed) : 1) >>> 0 || 1;
   const generated = generateTrialMazeBoard(maze, file, seed);
+  if (historyFinished) generated.board.historyFinished = true;
+  placeNearbyGoodGods(generated.board, generated.entranceCellId);
   const start = generated.board.cells.find((cell) => cell.id === generated.entranceCellId) ?? generated.board.cells[0]!;
   const run: RunState = {
     playerId,
@@ -1154,12 +1275,12 @@ function buildListItems(
   file: TrialMazeTableFile,
   indexes: FileIndexes,
   playerLevel: number,
-  runStatuses: ReadonlyMap<number, string>,
+  runStatuses: ReadonlyMap<number, RunStatusInfo>,
   nowSec: number,
 ): TrialMazeListResponse['mazes'] {
   return file.mazes.map((maze) => {
     const evaluation = evaluateUnlock(indexes, maze, playerLevel, runStatuses, nowSec);
-    const runStatus = runStatuses.get(maze.trialId);
+    const runStatus = runStatuses.get(maze.trialId)?.status;
     let status: TrialMazeListResponse['mazes'][number]['status'];
     if (!evaluation.unlocked) status = 'LOCKED';
     else if (maze.schedule && !evaluation.windowOpen) status = 'WINDOW_CLOSED';
@@ -1203,6 +1324,7 @@ export async function getTrialMazeList(
     const runStatuses = await loadRunStatuses(tx, playerId);
     return {
       stamina: buildStaminaView(staminaRow, file, nowSec),
+      prices: readTrialMazePrices(file),
       mazes: buildListItems(file, indexes, player.level, runStatuses, nowSec),
     };
   });
@@ -1239,7 +1361,15 @@ export async function enterTrialMaze(
       } else {
         const runStatuses = await loadRunStatuses(tx, playerId);
         assertCanEnter(indexes, maze, player.level, runStatuses, now);
-        run = await createRun(tx, playerId, maze, file, now, nextSeed);
+        run = await createRun(
+          tx,
+          playerId,
+          maze,
+          file,
+          now,
+          nextSeed,
+          existing.status === 'FINISHED' || existing.board.historyFinished === true,
+        );
       }
     } else {
       const runStatuses = await loadRunStatuses(tx, playerId);
@@ -1265,6 +1395,11 @@ interface ActionOutcome {
   goldConsumed: number;
   dice: { value: number } | null;
   battleReport: BattleReport | null;
+  activeGod: number;
+  godFinish: boolean;
+  moneyGodBonus: TrialMazeMoneyGodBonus | null;
+  chanceResult: TrialMazeChanceResult | null;
+  path: number[];
 }
 
 function fail(outcome: ActionOutcome, result: number, message: string): void {
@@ -1274,13 +1409,21 @@ function fail(outcome: ActionOutcome, result: number, message: string): void {
   outcome.goldConsumed = 0;
   outcome.dice = null;
   outcome.battleReport = null;
+  outcome.activeGod = 0;
+  outcome.godFinish = false;
+  outcome.moneyGodBonus = null;
+  outcome.chanceResult = null;
+  outcome.path = [];
 }
 
 type MazePurchaseKind =
   | 'maze_stamina'
   | 'maze_remote_dice'
   | 'maze_stamina_move_pack'
-  | 'maze_stamina_remote_pack';
+  | 'maze_stamina_remote_pack'
+  | 'maze_summon_god'
+  | 'maze_banish_god'
+  | 'maze_exchange';
 
 function purchaseKindForAction(action: number): MazePurchaseKind | null {
   switch (action) {
@@ -1292,6 +1435,12 @@ function purchaseKindForAction(action: number): MazePurchaseKind | null {
       return 'maze_stamina_move_pack';
     case TRIAL_MAZE_ACTION.BUY_STAMINA_REMOTE_DICE:
       return 'maze_stamina_remote_pack';
+    case TRIAL_MAZE_ACTION.SELECT_EXCHANGE:
+      return 'maze_exchange';
+    case TRIAL_MAZE_ACTION.SUMMON_GOD:
+      return 'maze_summon_god';
+    case TRIAL_MAZE_ACTION.BANISH_GOD:
+      return 'maze_banish_god';
     default:
       return null;
   }
@@ -1386,7 +1535,7 @@ async function buyMazeStamina(
   if (staminaRow.stamina >= cfg.limit) {
     return { ok: false, result: TRIAL_MAZE_RESULT.CANNOT_BUY_STAMINA, message: '迷宫体力已满，无需购买' };
   }
-  const cost = cfg.buyGold + extraGold;
+  const cost = staminaGoldForNextBuy(staminaRow.buyTimes + 1, file) + extraGold;
   const charged = await chargeGold(
     repos,
     playerId,
@@ -1416,7 +1565,8 @@ async function deductTreasure(
   treasure: number,
   amount: number,
   now: number,
-): Promise<'ok' | 'insufficient' | 'unsupported'> {
+  idempotency?: { key: string; productRefId: string },
+): Promise<'ok' | 'duplicate' | 'insufficient' | 'unsupported'> {
   const resolved = resolveTreasureCost(treasure, amount);
   if (!resolved.ok || !isPayableGrant(resolved.grant)) return 'unsupported';
   const grant = resolved.grant;
@@ -1431,6 +1581,16 @@ async function deductTreasure(
         await repos.players.update(playerId, { copper: player.copper - amount, updatedAt: now });
       } else if (grant.kind === 'GOLD') {
         if (player.gold < amount) return 'insufficient';
+        if (idempotency) {
+          const ledger = await repos.p97Consume.recordGold(playerId, {
+            amount,
+            productKind: 'maze_exchange',
+            productRefId: idempotency.productRefId,
+            idempotencyKey: idempotency.key,
+            now,
+          });
+          if (ledger.idempotent) return 'duplicate';
+        }
         await repos.players.update(playerId, { gold: player.gold - amount, updatedAt: now });
       } else {
         if (player.spirit < amount) return 'insufficient';
@@ -1439,6 +1599,10 @@ async function deductTreasure(
       return 'ok';
     }
     case 'CURRENCY': {
+      if (grant.key === 'tech_book') {
+        const spent = await repos.wp8.bookCopy.trySpendScrolls(playerId, amount, now);
+        return spent ? 'ok' : 'insufficient';
+      }
       const spent = await repos.wp7.currencies.trySpend(playerId, grant.key, amount, now);
       return spent ? 'ok' : 'insufficient';
     }
@@ -1453,45 +1617,116 @@ async function deductTreasure(
   }
 }
 
+const CHANCE_TARGET_TYPE_BY_RESOURCE_TYPE: Readonly<Record<number, number>> = {
+  2: 1, // 宝物
+  9: 2, // 传送
+  7: 3, // 生命
+  3: 4, // 怪物
+  5: 5, // 钥匙/隐藏迷宫
+  6: 6, // 骰子
+  4: 7, // 神仙
+  8: 8, // 宝箱
+};
+
+const CHANCE_LABELS: Readonly<Record<number, string>> = {
+  1: '宝物',
+  2: '传送',
+  3: '生命',
+  4: '怪物',
+  5: '隐藏迷宫钥匙',
+  6: '骰子',
+  7: '神仙',
+  8: '宝箱',
+  9: '精英',
+};
+
 function chanceItemViable(indexes: FileIndexes, item: TrialMazeResourceItem): boolean {
   if (item.type === 2) return resolveTreasureReward(item.idtemplate ?? 0, 1, item.param0 ?? undefined).ok;
-  if (item.type === 6 || item.type === 7) return true;
+  if (item.type === 3 || item.type === 4 || item.type === 7 || item.type === 9) return true;
+  if (item.type === 5) return item.idtemplate !== null;
+  if (item.type === 6) return true;
   if (item.type === 8 && item.idtemplate !== null) {
+    const allowed = new Set([2, 3, 4, 5, 6, 7, 9]);
     return itemsForResource(indexes, item.idtemplate).some(
       (sub) =>
-        sub.type === 6 ||
-        sub.type === 7 ||
-        (sub.type === 2 && resolveTreasureReward(sub.idtemplate ?? 0, 1, sub.param0 ?? undefined).ok),
+        allowed.has(sub.type) &&
+        (sub.type !== 2 || resolveTreasureReward(sub.idtemplate ?? 0, 1, sub.param0 ?? undefined).ok),
     );
   }
   return false;
+}
+
+function emptyChanceResult(): TrialMazeChanceResult {
+  return {
+    targetType: 1,
+    label: '',
+    detail: '',
+    teleportCellId: null,
+    hiddenTrialId: null,
+    godId: null,
+    diceCount: null,
+  };
+}
+
+function setChanceTarget(result: TrialMazeChanceResult, targetType: number): void {
+  result.targetType = targetType;
+  result.label = CHANCE_LABELS[targetType] ?? '机会奖励';
+}
+
+function chanceBranchTargetType(
+  indexes: FileIndexes,
+  wrapper: TrialMazeResourceItem,
+  picked: TrialMazeResourceItem,
+): number {
+  if (wrapper.param0 === 3) return 4;
+  if (wrapper.param0 === 4) return 3;
+  if (wrapper.param0 === 8) return 6;
+  const subPool = indexes.resourcesById.get(wrapper.idtemplate ?? 0);
+  if (subPool?.type === 2) return 8;
+  if (subPool?.type === 3) return 9;
+  if (subPool?.type === 4) return 7;
+  return CHANCE_TARGET_TYPE_BY_RESOURCE_TYPE[picked.type] ?? 9;
+}
+
+interface ChanceApplication {
+  gained: string[];
+  battlePoolId: number | null;
 }
 
 function applyChanceItem(
   run: RunState,
   item: TrialMazeResourceItem,
   indexes: FileIndexes,
+  boardIndex: BoardIndex,
   level: number,
   rng: SeededRng,
   rewards: Reward[],
-  godActive: boolean,
-): string[] {
+  godId: number,
+  result: TrialMazeChanceResult,
+  owningPoolId: number,
+  godTurnNum: number,
+  forcedTarget?: number,
+): ChanceApplication {
   const gained: string[] = [];
+  if (forcedTarget !== undefined) {
+    setChanceTarget(result, forcedTarget);
+  } else if (item.type !== 8) {
+    setChanceTarget(result, CHANCE_TARGET_TYPE_BY_RESOURCE_TYPE[item.type] ?? 9);
+  }
+  const done = (battlePoolId: number | null = null): ChanceApplication => ({ gained, battlePoolId });
   if (item.type === 2) {
     const amount = rollItemAmount(rng, item, level);
     const reward = resolveGrantReward(item.idtemplate ?? 0, amount, item.param0);
-    if (reward) {
-      addReward(rewards, reward, godActive);
-      const finalAmount = godActive && (reward.type === 'COPPER' || reward.type === 'GOLD') ? reward.amount * 2 : reward.amount;
-      gained.push(`${rewardLabel(reward)}×${finalAmount}`);
-    }
-    return gained;
+    const granted = addReward(rewards, reward, godId);
+    if (granted) gained.push(`${rewardLabel(granted)}×${granted.amount}`);
+    return done();
   }
   if (item.type === 6) {
     const count = Math.max(1, Math.min(3, item.idtemplate ?? 1));
     run.remoteDice += count;
+    result.diceCount = count;
     gained.push(`遥控骰子×${count}`);
-    return gained;
+    return done();
   }
   if (item.type === 7) {
     if (run.hp < run.maxHp) {
@@ -1500,16 +1735,75 @@ function applyChanceItem(
     } else {
       gained.push('生命已满');
     }
-    return gained;
+    return done();
+  }
+  if (item.type === 4) {
+    const raw = item.idtemplate ?? item.param0 ?? 0;
+    const goodGods = [2, 3, 4] as const;
+    const selected = raw >= 2 && raw <= 6 ? raw : (goodGods[rngInt(rng, 0, 2)] ?? 3);
+    run.godId = selected;
+    run.godTurns = Math.max(1, godTurnNum);
+    result.godId = selected;
+    gained.push(`${TRIAL_MAZE_GOD_NAMES[selected] ?? '神仙'}附身`);
+    return done();
+  }
+  if (item.type === 5) {
+    result.hiddenTrialId = item.idtemplate ?? null;
+    gained.push(`隐藏迷宫钥匙（迷宫 ${item.idtemplate ?? '?'}）`);
+    return done();
+  }
+  if (item.type === 9) {
+    let target: TrialMazeBoardCell | undefined =
+      item.param0 !== null ? (boardIndex.byId.get(item.param0) ?? undefined) : undefined;
+    if (!target) {
+      const candidates = [...boardIndex.byId.values()].filter(
+        (cell) => cell.type !== 2 && (cell.x !== run.posX || cell.y !== run.posY),
+      );
+      target = weightedPick(rng, candidates, () => 1) ?? undefined;
+    }
+    if (target) {
+      run.posX = target.x;
+      run.posY = target.y;
+      result.teleportCellId = target.id;
+      gained.push(`传送至格子 ${target.id}`);
+    } else {
+      gained.push('传送目标无效');
+    }
+    return done();
+  }
+  if (item.type === 3) {
+    gained.push('遭遇精英');
+    return done(owningPoolId);
   }
   if (item.type === 8 && item.idtemplate !== null) {
-    for (const sub of itemsForResource(indexes, item.idtemplate)) {
-      if (sub.type === 2 || sub.type === 6 || sub.type === 7) {
-        gained.push(...applyChanceItem(run, sub, indexes, level, rng, rewards, godActive));
-      }
+    const allowed = new Set([2, 3, 4, 5, 6, 7, 9]);
+    const subPoolId = item.idtemplate;
+    const subs = itemsForResource(indexes, item.idtemplate).filter((sub) => allowed.has(sub.type) && chanceItemViable(indexes, sub));
+    const picked = weightedPick(rng, subs, (sub) => sub.weight);
+    if (picked) {
+      const branchTarget = chanceBranchTargetType(indexes, item, picked);
+      const inner = applyChanceItem(
+        run,
+        picked,
+        indexes,
+        boardIndex,
+        level,
+        rng,
+        rewards,
+        godId,
+        result,
+        subPoolId,
+        godTurnNum,
+        branchTarget,
+      );
+      gained.push(...inner.gained);
+      return done(inner.battlePoolId);
+    } else {
+      setChanceTarget(result, CHANCE_TARGET_TYPE_BY_RESOURCE_TYPE[item.type] ?? 9);
+      gained.push('宝箱为空');
     }
   }
-  return gained;
+  return done();
 }
 
 function buildEnemyLineup(
@@ -1547,6 +1841,7 @@ export async function applyTrialMazeAction(
   void nextSeed;
   const file = await loadTrialMazeTable(deps.tables.dir);
   const indexes = indexesFor(file);
+  const prices = readTrialMazePrices(file);
   const maze = indexes.mazeByTrial.get(trialId);
   if (!maze) throw appError('NOT_FOUND', `迷宫 ${trialId} 不存在`);
   const nowSec = Math.floor(now / 1000);
@@ -1577,7 +1872,13 @@ export async function applyTrialMazeAction(
       goldConsumed: 0,
       dice: null,
       battleReport: null,
+      activeGod: run.godId,
+      godFinish: false,
+      moneyGodBonus: null,
+      chanceResult: null,
+      path: [],
     };
+    const boardIndex = indexBoard(run.board);
     let runDirty = false;
     let runSaved = false;
 
@@ -1620,8 +1921,44 @@ export async function applyTrialMazeAction(
     if (run.status !== 'ACTIVE' && !allowedWhileTerminal) {
       fail(outcome, TRIAL_MAZE_RESULT.INVALID_MAZE, terminalRunMessage(run.status));
     } else {
-      const boardIndex = indexBoard(run.board);
       const progress: { rewards: Reward[]; message: string } = { rewards: [], message: '' };
+
+      const performMovement = (diceValue: number): string => {
+        outcome.dice = { value: diceValue };
+        outcome.path = [];
+        run.turn += 1;
+        run.pending = null;
+        runDirty = true;
+        let prefix = '';
+        if (run.godId === TRIAL_MAZE_GOD_MONEY) {
+          const moneyRng = createSeededRng(mixSeed(run.seed, run.turn, run.posX, run.posY, 0xc01a));
+          const roll = rngInt(moneyRng, 0, 9999);
+          const reward = roll > 0 ? addReward(progress.rewards, { type: 'COPPER', amount: roll }, 0) : null;
+          outcome.moneyGodBonus = { roll, rewards: reward ? [reward] : [] };
+          prefix = `财神钱币机 ${String(roll).padStart(4, '0')}${reward ? `，获得${rewardLabel(reward)}×${reward.amount}` : ''}`;
+        }
+        const walkCtx: WalkContext = {
+          file,
+          indexes,
+          maze,
+          boardIndex,
+          rng: createSeededRng(mixSeed(run.seed, run.turn, run.posX, run.posY, 0x57a7)),
+          rewards: progress.rewards,
+          now,
+          message: '',
+          path: outcome.path,
+        };
+        walkFrom(run, diceValue, null, walkCtx);
+        if (run.godId > 0) {
+          run.godTurns = Math.max(0, run.godTurns - 1);
+          if (run.godTurns === 0) {
+            run.godId = 0;
+            outcome.godFinish = true;
+            walkCtx.message = `${walkCtx.message ? `${walkCtx.message}；` : ''}神仙附身效果已结束`;
+          }
+        }
+        return `${prefix ? `${prefix}；` : ''}${walkCtx.message}`;
+      };
 
       switch (action) {
         case TRIAL_MAZE_ACTION.DICE:
@@ -1647,6 +1984,10 @@ export async function applyTrialMazeAction(
               fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '遥控骰子需要指定 1-6 的点数');
               break;
             }
+            if (run.godId === TRIAL_MAZE_GOD_UNLUCKY && need > 3) {
+              fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '衰神附身期间遥控骰子只能指定 1-3 点');
+              break;
+            }
             if (run.remoteDice <= 0) {
               fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '遥控骰子不足，无法指定点数');
               break;
@@ -1654,34 +1995,14 @@ export async function applyTrialMazeAction(
             diceValue = need;
             run.remoteDice -= 1;
           } else {
-            diceValue = rngInt(diceRng, 1, 6);
+            diceValue = rngInt(diceRng, 1, run.godId === TRIAL_MAZE_GOD_UNLUCKY ? 3 : 6);
           }
+          outcome.activeGod = run.godId;
           if (staminaRow.stamina >= file.stamina.limit) staminaRow.staminaAt = nowSec;
           staminaRow.stamina -= 1;
           await persistStaminaRow(tx, staminaRow, now);
-          run.turn += 1;
-          run.pending = null;
-          runDirty = true;
-          const walkCtx: WalkContext = {
-            file,
-            indexes,
-            maze,
-            boardIndex,
-            rng: createSeededRng(mixSeed(run.seed, run.turn, run.posX, run.posY, 0x57a7)),
-            rewards: progress.rewards,
-            now,
-            message: '',
-          };
-          walkFrom(run, diceValue, null, walkCtx);
-          if (run.godId > 0) {
-            run.godTurns = Math.max(0, run.godTurns - 1);
-            if (run.godTurns === 0) {
-              run.godId = 0;
-              walkCtx.message = `${walkCtx.message ? `${walkCtx.message}；` : ''}神仙附身效果已结束`;
-            }
-          }
-          outcome.dice = { value: diceValue };
-          outcome.message = `掷出 ${diceValue} 点${walkCtx.message ? `，${walkCtx.message}` : ''}`;
+          const moved = performMovement(diceValue);
+          outcome.message = `掷出 ${diceValue} 点${moved ? `，${moved}` : ''}`;
           break;
         }
         case TRIAL_MAZE_ACTION.SELECT_DIR: {
@@ -1708,7 +2029,9 @@ export async function applyTrialMazeAction(
           run.posX = move.cell.x;
           run.posY = move.cell.y;
           run.dir = dir;
+          outcome.path.push(move.cell.id);
           runDirty = true;
+          outcome.activeGod = run.godId;
           const walkCtx: WalkContext = {
             file,
             indexes,
@@ -1718,6 +2041,7 @@ export async function applyTrialMazeAction(
             rewards: progress.rewards,
             now,
             message: '',
+            path: outcome.path,
           };
           const stop = resolveLanding(run, move.cell, walkCtx);
           if (!stop && stepsLeft > 0) walkFrom(run, stepsLeft, fromCell.id, walkCtx);
@@ -1748,20 +2072,35 @@ export async function applyTrialMazeAction(
           });
           outcome.battleReport = battleReport;
           const cell = boardIndex.byId.get(pending.cellId);
+          const blockRewardPool = cell?.resourceId ?? null;
           run.pending = null;
           runDirty = true;
+          outcome.activeGod = run.godId;
           if (battleReport.summary.winnerSide === 'PLAYER') {
             const level = maze.level;
-            const godActive = run.godId > 0;
             const before = progress.rewards.length;
             const rewardItems = itemsForResource(indexes, pending.poolId).filter((item) => item.type === 2);
             const fightRng = createSeededRng(mixSeed(run.seed, run.turn, pending.cellId, 0xf16b7));
-            for (const item of rewardItems) {
+            const rewardItem = weightedPick(fightRng, rewardItems, (item) => item.weight);
+            if (rewardItem) {
+              const item = rewardItem;
               const amount = rollItemAmount(fightRng, item, level);
-              addReward(progress.rewards, resolveGrantReward(item.idtemplate ?? 0, amount, item.param0), godActive);
+              addReward(progress.rewards, resolveGrantReward(item.idtemplate ?? 0, amount, item.param0), run.godId);
+            }
+            if (blockRewardPool !== null) {
+              const blockItems = itemsForResource(indexes, blockRewardPool).filter((item) => item.type === 2);
+              const blockItem = weightedPick(fightRng, blockItems, (item) => item.weight);
+              if (blockItem) {
+                const amount = rollItemAmount(fightRng, blockItem, level);
+                addReward(
+                  progress.rewards,
+                  resolveGrantReward(blockItem.idtemplate ?? 0, amount, blockItem.param0),
+                  run.godId,
+                );
+              }
             }
             if (progress.rewards.length === before) {
-              addReward(progress.rewards, { type: 'COPPER', amount: rngInt(fightRng, 100 * level, 200 * level) }, godActive);
+              addReward(progress.rewards, { type: 'COPPER', amount: rngInt(fightRng, 100 * level, 200 * level) }, run.godId);
             }
             if (cell) {
               cell.type = 1;
@@ -1769,6 +2108,10 @@ export async function applyTrialMazeAction(
             }
             outcome.message = `战斗胜利！获得${describeRewardList(progress.rewards.slice(before)) || '奖励'}`;
           } else {
+            if (run.godId === TRIAL_MAZE_GOD_BATTLE && !pending.isBoss) {
+              outcome.message = '战神护体：本次战斗不损失迷宫生命';
+              break;
+            }
             run.hp = Math.max(0, run.hp - 1);
             if (run.hp <= 0) {
               run.status = 'HP_0';
@@ -1780,15 +2123,18 @@ export async function applyTrialMazeAction(
           }
           break;
         }
-        case TRIAL_MAZE_ACTION.MONEY_LOTTERY:
+        case TRIAL_MAZE_ACTION.MONEY_LOTTERY: {
+          fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '财神奖励在移动前自动结算，无需单独抽奖');
+          break;
+        }
         case TRIAL_MAZE_ACTION.CHANCE_LOTTERY: {
           const pending = run.pending;
           if (!pending || pending.kind !== 'chance') {
             fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '当前没有可抽取的机会事件');
             break;
           }
-          const candidates = itemsForResource(indexes, pending.poolId).filter(
-            (item) => chanceItemViable(indexes, item),
+          const candidates = itemsForResource(indexes, pending.poolId).filter((item) =>
+            chanceItemViable(indexes, item),
           );
           const chanceRng = createSeededRng(mixSeed(run.seed, run.turn, pending.cellId, pending.poolId, 0xc4aace));
           const picked = weightedPick(chanceRng, candidates, (item) => item.weight);
@@ -1796,24 +2142,45 @@ export async function applyTrialMazeAction(
             fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '机会池为空，无法抽奖');
             break;
           }
-          const gained = applyChanceItem(
+          outcome.activeGod = run.godId;
+          const chanceResult = emptyChanceResult();
+          const appliedChance = applyChanceItem(
             run,
             picked,
             indexes,
+            boardIndex,
             maze.level,
             chanceRng,
             progress.rewards,
-            run.godId > 0,
+            run.godId,
+            chanceResult,
+            pending.poolId,
+            maze.godTurnNum,
           );
-          const cell = boardIndex.byId.get(pending.cellId);
-          if (cell) {
-            cell.type = 1;
-            cell.resourceId = null;
-          }
-          run.pending = null;
+          chanceResult.detail = appliedChance.gained.length > 0 ? appliedChance.gained.join('、') : '奖励已发放';
           runDirty = true;
-          const gainedText = gained.length > 0 ? gained.join('、') : '奖励已发放';
-          outcome.message = `机会抽奖：获得${gainedText}`;
+          if (appliedChance.battlePoolId !== null) {
+            const poolId = appliedChance.battlePoolId;
+            const monsterName = indexes.resourcesById.get(poolId)?.name ?? '机会怪物';
+            run.pending = {
+              kind: 'battle',
+              cellId: pending.cellId,
+              poolId,
+              monsterLevel: monsterLevelForPool(indexes, poolId, maze.level),
+              monsterName,
+              isBoss: /boss/i.test(monsterName),
+            };
+            outcome.message = `机会抽奖：${chanceResult.label}，遭遇${run.pending.monsterName}，请迎战`;
+          } else {
+            const cell = boardIndex.byId.get(pending.cellId);
+            if (cell) {
+              cell.type = 1;
+              cell.resourceId = null;
+            }
+            run.pending = null;
+            outcome.message = `机会抽奖：${chanceResult.label}，${chanceResult.detail}`;
+          }
+          outcome.chanceResult = chanceResult;
           break;
         }
         case TRIAL_MAZE_ACTION.SUMMON_GOD: {
@@ -1825,14 +2192,48 @@ export async function applyTrialMazeAction(
             fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '当前已有神仙附身');
             break;
           }
-          const godRng = createSeededRng(mixSeed(run.seed, run.turn, 0x60d));
-          const godId = pickObjectPool(indexes, maze.settingId, 4, godRng, 401);
+          const currentCell = boardIndex.byPos.get(`${run.posX},${run.posY}`);
+          if (!currentCell) {
+            fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '当前位置不在棋盘内，无法请神');
+            break;
+          }
+          const goodCandidates = nearbyGoodGodCells(boardIndex, currentCell.id);
+          if (goodCandidates.length === 0) {
+            fail(outcome, TRIAL_MAZE_RESULT.NO_GOD, '附近十格内没有可请的善神');
+            break;
+          }
+          const godRng = createSeededRng(mixSeed(run.seed, run.turn, run.posX, run.posY, 0x60d));
+          const chosenCell = weightedPick(godRng, goodCandidates, () => 1)!;
+          const godId = chosenCell.param0!;
+          const charged = await chargeGold(
+            repos,
+            playerId,
+            prices.summonGodGold,
+            'maze_summon_god',
+            `trial:${trialId}`,
+            idempotencyKeyFor('maze_summon_god'),
+            now,
+          );
+          if (charged === 'insufficient') {
+            fail(
+              outcome,
+              TRIAL_MAZE_RESULT.NO_GOLD,
+              `元宝不足，请神需要 ${prices.summonGodGold} 元宝`,
+            );
+            break;
+          }
+          if (charged === 'duplicate') {
+            outcome.message = '重复请求：本次请神已处理，未重复扣费';
+            break;
+          }
+          chosenCell.param0 = null;
           run.godId = godId;
           run.godTurns = maze.godTurnNum;
           runDirty = true;
-          const godName = godId === 402 ? '隐世神仙' : '财神';
-          const info = file.worshipInfos.length > 0 ? file.worshipInfos[rngInt(godRng, 0, file.worshipInfos.length - 1)] : undefined;
-          outcome.message = `神仙祈福：${godName}附身，接下来 ${maze.godTurnNum} 次掷骰期间铜钱/元宝收益与终点奖励翻倍${info?.text ? `（${info.text}）` : ''}`;
+          outcome.goldConsumed = prices.summonGodGold;
+          outcome.activeGod = godId;
+          const godName = TRIAL_MAZE_GOD_NAMES[godId] ?? '神仙';
+          outcome.message = `花费 ${prices.summonGodGold} 元宝请神：${godName}附身，接下来 ${maze.godTurnNum} 次有效移动`;
           break;
         }
         case TRIAL_MAZE_ACTION.BANISH_GOD: {
@@ -1840,10 +2241,30 @@ export async function applyTrialMazeAction(
             fail(outcome, TRIAL_MAZE_RESULT.NO_GOD, '当前没有神仙附身');
             break;
           }
+          outcome.activeGod = run.godId;
+          const charged = await chargeGold(
+            repos,
+            playerId,
+            prices.banishGodGold,
+            'maze_banish_god',
+            `trial:${trialId}`,
+            idempotencyKeyFor('maze_banish_god'),
+            now,
+          );
+          if (charged === 'insufficient') {
+            fail(outcome, TRIAL_MAZE_RESULT.NO_GOLD, `元宝不足，送神需要 ${prices.banishGodGold} 元宝`);
+            break;
+          }
+          if (charged === 'duplicate') {
+            outcome.message = '重复请求：本次送神已处理，未重复扣费';
+            break;
+          }
           run.godId = 0;
           run.godTurns = 0;
           runDirty = true;
-          outcome.message = '已送走附身神仙';
+          outcome.goldConsumed = prices.banishGodGold;
+          outcome.godFinish = true;
+          outcome.message = `花费 ${prices.banishGodGold} 元宝送走附身神仙`;
           break;
         }
         case TRIAL_MAZE_ACTION.BUY_STAMINA: {
@@ -1874,27 +2295,55 @@ export async function applyTrialMazeAction(
             fail(outcome, TRIAL_MAZE_RESULT.INVALID_MAZE, '本局迷宫已结束，无法购买遥控骰子');
             break;
           }
+          if (run.pending) {
+            fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '当前有待处理事件，请先完成后再使用遥控骰子');
+            break;
+          }
+          if (maze.turnLimit > 0 && run.turn >= maze.turnLimit) {
+            fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '回合已用尽，请重新进入迷宫');
+            break;
+          }
+          if (staminaRow.stamina <= 0) {
+            fail(outcome, TRIAL_MAZE_RESULT.NO_STAMINA, '迷宫体力不足，无法使用遥控骰子');
+            break;
+          }
+          if (run.remoteDice > 0) {
+            fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '当前已有遥控骰子库存，请直接使用库存');
+            break;
+          }
+          const need = input.diceNum;
+          if (need === undefined || !Number.isInteger(need) || need < 1 || need > 6) {
+            fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '购买并使用遥控骰子需要指定 1-6 的点数');
+            break;
+          }
+          if (run.godId === TRIAL_MAZE_GOD_UNLUCKY && need > 3) {
+            fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '衰神附身期间遥控骰子只能指定 1-3 点');
+            break;
+          }
           const charged = await chargeGold(
             repos,
             playerId,
-            TRIAL_MAZE_REMOTE_DICE_GOLD,
+            prices.remoteDiceGold,
             'maze_remote_dice',
             `trial:${trialId}`,
             idempotencyKeyFor('maze_remote_dice'),
             now,
           );
           if (charged === 'insufficient') {
-            fail(outcome, TRIAL_MAZE_RESULT.NO_GOLD, `元宝不足，购买遥控骰子需要 ${TRIAL_MAZE_REMOTE_DICE_GOLD} 元宝`);
+            fail(outcome, TRIAL_MAZE_RESULT.NO_GOLD, `元宝不足，购买遥控骰子需要 ${prices.remoteDiceGold} 元宝`);
             break;
           }
           if (charged === 'duplicate') {
             outcome.message = '重复请求：本次购买已处理，未重复扣费';
             break;
           }
-          run.remoteDice += 1;
-          runDirty = true;
-          outcome.goldConsumed = TRIAL_MAZE_REMOTE_DICE_GOLD;
-          outcome.message = `花费 ${TRIAL_MAZE_REMOTE_DICE_GOLD} 元宝购买遥控骰子×1`;
+          if (staminaRow.stamina >= file.stamina.limit) staminaRow.staminaAt = nowSec;
+          staminaRow.stamina -= 1;
+          await persistStaminaRow(tx, staminaRow, now);
+          outcome.goldConsumed = prices.remoteDiceGold;
+          outcome.activeGod = run.godId;
+          const moved = performMovement(need);
+          outcome.message = `花费 ${prices.remoteDiceGold} 元宝购买并立即使用 ${need} 点遥控骰子${moved ? `，${moved}` : ''}`;
           break;
         }
         case TRIAL_MAZE_ACTION.BUY_STAMINA_MOVE:
@@ -1903,8 +2352,31 @@ export async function applyTrialMazeAction(
             fail(outcome, TRIAL_MAZE_RESULT.INVALID_MAZE, '本局迷宫已结束，无法购买体力与遥控骰子');
             break;
           }
-          const diceCount = action === TRIAL_MAZE_ACTION.BUY_STAMINA_MOVE ? 1 : 2;
-          const productKind = diceCount === 1 ? 'maze_stamina_move_pack' : 'maze_stamina_remote_pack';
+          if (run.pending) {
+            fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '当前有待处理事件，请先完成后再购买并移动');
+            break;
+          }
+          if (maze.turnLimit > 0 && run.turn >= maze.turnLimit) {
+            fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '回合已用尽，请重新进入迷宫');
+            break;
+          }
+          if (staminaRow.stamina > 0) {
+            fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '仅在迷宫体力为 0 时可购买体力并立即移动');
+            break;
+          }
+          const isRemote = action === TRIAL_MAZE_ACTION.BUY_STAMINA_REMOTE_DICE;
+          if (isRemote) {
+            const need = input.diceNum;
+            if (need === undefined || !Number.isInteger(need) || need < 1 || need > 6) {
+              fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '购买体力并使用遥控骰子需要指定 1-6 的点数');
+              break;
+            }
+            if (run.godId === TRIAL_MAZE_GOD_UNLUCKY && need > 3) {
+              fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '衰神附身期间遥控骰子只能指定 1-3 点');
+              break;
+            }
+          }
+          const productKind = isRemote ? 'maze_stamina_remote_pack' : 'maze_stamina_move_pack';
           const bought = await buyMazeStamina(
             tx,
             repos,
@@ -1914,7 +2386,7 @@ export async function applyTrialMazeAction(
             now,
             productKind,
             `trial:${trialId}`,
-            TRIAL_MAZE_REMOTE_DICE_GOLD * diceCount,
+            0,
             idempotencyKeyFor(productKind),
           );
           if (!bought.ok) {
@@ -1925,10 +2397,24 @@ export async function applyTrialMazeAction(
             outcome.message = '重复请求：本次购买已处理，未重复扣费';
             break;
           }
-          run.remoteDice += diceCount;
-          runDirty = true;
+          const diceValue = isRemote
+            ? input.diceNum!
+            : rngInt(
+                createSeededRng(mixSeed(run.seed, run.turn + 1, run.posX, run.posY, 0xd1ce)),
+                1,
+                run.godId === TRIAL_MAZE_GOD_UNLUCKY ? 3 : 6,
+              );
+          if (staminaRow.stamina <= 0) {
+            // 购买回来的体力在同一动作中立即用于本次移动，净体力仍为 0。
+            fail(outcome, TRIAL_MAZE_RESULT.INVALID_ACTION, '购买后的体力不足以移动');
+            break;
+          }
+          staminaRow.stamina -= 1;
+          await persistStaminaRow(tx, staminaRow, now);
           outcome.goldConsumed = bought.goldConsumed;
-          outcome.message = `购买体力×${file.stamina.buyAmount}并获赠遥控骰子×${diceCount}，当前体力 ${staminaRow.stamina}/${file.stamina.limit}`;
+          outcome.activeGod = run.godId;
+          const moved = performMovement(diceValue);
+          outcome.message = `花费 ${bought.goldConsumed} 元宝购买 1 点体力并${isRemote ? `指定 ${diceValue} 点遥控骰子` : `掷出 ${diceValue} 点`}${moved ? `，${moved}` : ''}`;
           break;
         }
         case TRIAL_MAZE_ACTION.SELECT_EXCHANGE: {
@@ -1964,7 +2450,18 @@ export async function applyTrialMazeAction(
             fail(outcome, TRIAL_MAZE_RESULT.INVALID_EXCHANGE, '该兑换项奖励暂不支持发放');
             break;
           }
-          const deduction = await deductTreasure(repos, playerId, offer.cost.treasure, offer.cost.amount, now);
+          const deduction = await deductTreasure(
+            repos,
+            playerId,
+            offer.cost.treasure,
+            offer.cost.amount,
+            now,
+            providedKey ? { key: idempotencyKeyFor('maze_exchange'), productRefId: `trial:${trialId}` } : undefined,
+          );
+          if (deduction === 'duplicate') {
+            outcome.message = '重复请求：本次财神兑换已处理，未重复扣费';
+            break;
+          }
           if (deduction === 'unsupported') {
             fail(outcome, TRIAL_MAZE_RESULT.INVALID_EXCHANGE, '该兑换项所需资源暂不支持扣除');
             break;
@@ -1973,7 +2470,7 @@ export async function applyTrialMazeAction(
             fail(outcome, TRIAL_MAZE_RESULT.NO_ENOUGH_RESOURCE, `资源不足：需要 ${offer.cost.label}×${offer.cost.amount}`);
             break;
           }
-          addReward(progress.rewards, gainReward, false);
+          addReward(progress.rewards, gainReward, 0);
           const cell = boardIndex.byId.get(pending.cellId);
           if (cell) {
             cell.type = 1;
@@ -2031,6 +2528,11 @@ export async function applyTrialMazeAction(
       goldConsumed: outcome.goldConsumed,
       dice: outcome.dice,
       battleReport: outcome.battleReport,
+      activeGod: run.godId,
+      godFinish: outcome.godFinish,
+      moneyGodBonus: outcome.moneyGodBonus,
+      chanceResult: outcome.chanceResult,
+      path: outcome.path,
       playerState,
     };
   });

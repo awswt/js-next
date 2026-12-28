@@ -67,13 +67,13 @@ describe('Phase 9.6 WP1+WP2: 玩法渐进开放与动态抽屉尺寸', () => {
     expect(openHtml).not.toContain('data-testid="gameplay-upcoming-preview"');
   });
 
-  it('Lv.20 不再全量暴露：仅显示 6 个已开放入口（420px）+ 1 个通天降魔（Lv.23）即将开启预告', () => {
+  it('Lv.20 不再全量暴露：显示 7 个已开放入口（含 Lv.1 天界，560px）+ 1 个通天降魔（Lv.23）即将开启预告', () => {
     const html = renderToStaticMarkup(
       createElement(GameplayMenuDock, { open: true, playerLevel: 20 }),
     );
-    expect(html).toContain('width:420px');
+    expect(html).toContain('width:560px');
 
-    for (const unlocked of ['growth', 'artifact-gem', 'adventure', 'arena', 'pvp', 'social']) {
+    for (const unlocked of ['heaven-expedition', 'growth', 'artifact-gem', 'adventure', 'arena', 'pvp', 'social']) {
       expect(html).toContain(`data-testid="more-entry-${unlocked}"`);
     }
     // Lv.23 通天降魔进入即将开启预告条

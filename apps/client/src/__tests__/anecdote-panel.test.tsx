@@ -69,7 +69,7 @@ function makeStage(
     rewardRewards: [],
     rewardClaimed: false,
     rewardClaimable: false,
-    consumesHeroTry: mode === 'anecdote' && !(overrides.progress?.cleared ?? false),
+    consumesHeroTry: mode === 'anecdote',
     ...overrides,
   };
 }
@@ -189,14 +189,14 @@ describe('外传与精英战役面板（T6B-6）', () => {
     expect(html).not.toContain('data-testid="anecdote-stage-135"');
     expect(html).not.toContain('data-testid="anecdote-stage-62"');
 
-    // 英雄外传未通关且次数耗尽 → 禁止挑战；已通关关卡不再消耗次数 → 可再次挑战。
+    // 英雄外传每次进攻都消耗次数，次数耗尽后已通关关卡也不可再次挑战。
     expect(isDisabled(html, 'anecdote-challenge-450')).toBe(true);
-    expect(isDisabled(html, 'anecdote-challenge-441')).toBe(false);
+    expect(isDisabled(html, 'anecdote-challenge-441')).toBe(true);
     // 次数耗尽但元宝可购买时购买按钮仍可点击。
     expect(isDisabled(html, 'anecdote-hero-buy')).toBe(false);
   });
 
-  it('已通关英雄外传关卡在 0 次数时仍可复战，不显示次数消耗；未通关关卡被禁用', () => {
+  it('已通关英雄外传关卡仍显示次数消耗，0 次数时不可复战', () => {
     const clearedReplay = makeStage(441, 'anecdote', '英雄·张角1星', {
       level: 36,
       progress: {
@@ -210,8 +210,7 @@ describe('外传与精英战役面板（T6B-6）', () => {
       },
     });
     const uncleared = makeStage(450, 'anecdote', '英雄·卧龙初试1重', { level: 30 });
-    // 契约：consumesHeroTry = mode === 'anecdote' && !progress.cleared
-    expect(clearedReplay.consumesHeroTry).toBe(false);
+    expect(clearedReplay.consumesHeroTry).toBe(true);
     expect(uncleared.consumesHeroTry).toBe(true);
     const html = renderBoard({
       state: makeState({ hero: { tries: 0 }, campaigns: [clearedReplay, uncleared] }),
@@ -220,7 +219,7 @@ describe('外传与精英战役面板（T6B-6）', () => {
     });
     expect(html).toContain('再次挑战');
     expect(html).toContain('挑战（-1 次数）');
-    expect(isDisabled(html, 'anecdote-challenge-441')).toBe(false);
+    expect(isDisabled(html, 'anecdote-challenge-441')).toBe(true);
     expect(isDisabled(html, 'anecdote-challenge-450')).toBe(true);
   });
 
@@ -228,7 +227,7 @@ describe('外传与精英战役面板（T6B-6）', () => {
     const claimable = renderBoard({ state: makeState(), activeMode: 'anecdote' });
     expect(claimable).toContain('data-testid="anecdote-reward-441"');
     expect(isDisabled(claimable, 'anecdote-claim-441')).toBe(false);
-    expect(claimable).toContain('4 天内领取');
+    expect(claimable).toContain('开服第 4 天开放');
 
     const claimedStage = makeStage(427, 'anecdote', '英雄·小乔1星', {
       progress: {

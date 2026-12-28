@@ -240,8 +240,16 @@ export function Wp11PveBoard({
             data-testid="wp11-bagua-panel"
             className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-[rgba(236,217,173,0.2)] bg-ink-950/32 px-3 py-2 text-[12px] text-[#d5dceb]/85"
           >
-            <span>回血药 <span className="tabular text-[#5ec4b6]">{mode.bagua.hpRecoverNum}</span></span>
-            <span>复活药 <span className="tabular text-[#5ec4b6]">{mode.bagua.reviveNum}</span></span>
+            <span>单体恢复药 <span className="tabular text-[#5ec4b6]">{mode.bagua.hpRecoverNum}</span></span>
+            <button
+              type="button"
+              data-testid="wp11-bagua-revive-all"
+              disabled={busy || (mode.bagua?.reviveNum ?? 0) <= 0}
+              onClick={() => onAction('use_potion', { potion: 'revive' })}
+              className="rounded-md bg-[#e8c982]/16 px-1.5 py-0.5 text-[10px] text-[#e8c982] disabled:opacity-40"
+            >
+              全体恢复药×{mode.bagua.reviveNum} · 全体回满
+            </button>
             <span className="text-[11px] text-[#d5dceb]/65">武将生命</span>
             {mode.bagua.heroes.length === 0 ? (
               <span className="text-[11px] text-[#d5dceb]/60">尚无出战武将记录</span>
@@ -260,17 +268,7 @@ export function Wp11PveBoard({
                 <span className="tabular">
                   {hero.dead ? '阵亡' : `${hero.hp}/${hero.maxHp}`}
                 </span>
-                {hero.dead ? (
-                  <button
-                    type="button"
-                    data-testid={`wp11-bagua-revive-${hero.heroId}`}
-                    disabled={busy || (mode.bagua?.reviveNum ?? 0) <= 0}
-                    onClick={() => onAction('use_potion', { potion: 'revive', heroId: hero.heroId })}
-                    className="rounded-md bg-[#e8c982]/16 px-1.5 py-0.5 text-[10px] text-[#e8c982] disabled:opacity-40"
-                  >
-                    复活
-                  </button>
-                ) : hero.hp < hero.maxHp ? (
+                {(!hero.dead && hero.hp < hero.maxHp) || hero.dead ? (
                   <button
                     type="button"
                     data-testid={`wp11-bagua-recover-${hero.heroId}`}
@@ -278,7 +276,7 @@ export function Wp11PveBoard({
                     onClick={() => onAction('use_potion', { potion: 'recover', heroId: hero.heroId })}
                     className="rounded-md bg-[#e8c982]/16 px-1.5 py-0.5 text-[10px] text-[#e8c982] disabled:opacity-40"
                   >
-                    回血
+                    {hero.dead ? '单体恢复20%' : '回血20%'}
                   </button>
                 ) : null}
               </span>

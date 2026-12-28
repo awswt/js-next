@@ -38,6 +38,7 @@ TABLES = [
     "maze_resource_items",
     "maze_worship_exchanges",
     "maze_worship_infos",
+    "buy_templates",
 ]
 
 # 原版布局模板中仅出现的三种标记（ZigZag 解码后的逻辑值）：
@@ -46,12 +47,10 @@ TABLES = [
 TEMPLATE_ENTRANCE_TYPE = 1
 TEMPLATE_EXIT_TYPE = 2
 
-# 原版迷宫体力（自然恢复 30 分钟 +1；满上限 5；元宝购买 20 金/次、日限 5 次）。
+# 原版迷宫体力（自然恢复 30 分钟 +1；满上限 5）。阶梯价与日限从 buy_templates 解码。
 STAMINA = {
     "limit": 5,
     "refreshSec": 1800,
-    "buyGold": 20,
-    "buyLimit": 5,
     "buyAmount": 1,
 }
 
@@ -104,6 +103,27 @@ def _zz_opt(value: Any) -> int | None:
 
 def build(origin: Path) -> dict[str, Any]:
     tables = {name: _load(origin, name) for name in TABLES}
+
+    buy_templates = [
+        {
+            "id": _int(row.get("id")),
+            "type": _zz(row.get("type")),
+            "countMin": _zz(row.get("count_min")),
+            "countMax": _zz(row.get("count_max")),
+            "gold": _zz(row.get("gold")),
+        }
+        for row in tables["buy_templates"]
+        if _int(row.get("id")) > 0
+    ]
+    buy_templates.sort(key=lambda item: item["id"])
+    stamina_tiers = [item for item in buy_templates if item["id"] in (52, 53, 54, 55)]
+    if not stamina_tiers:
+        raise ValueError("buy_templates 缺少 MAZE_STAMINA (id 52..55)")
+    stamina = {
+        **STAMINA,
+        "buyGold": stamina_tiers[0]["gold"],
+        "buyLimit": max(item["countMax"] for item in stamina_tiers),
+    }
 
     schedules: dict[int, dict[str, int]] = {}
     for row in tables["trial_maze_schedules"]:
@@ -250,7 +270,8 @@ def build(origin: Path) -> dict[str, Any]:
 
     return {
         "version": 1,
-        "stamina": STAMINA,
+        "stamina": stamina,
+        "buyTemplates": buy_templates,
         "mazes": mazes,
         "templates": dict(sorted(templates.items(), key=lambda kv: int(kv[0]))),
         "blockAssets": block_assets,

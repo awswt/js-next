@@ -409,7 +409,8 @@ export const Wp11BaguaLotteryViewSchema = z.object({
 });
 export type Wp11BaguaLotteryView = z.infer<typeof Wp11BaguaLotteryViewSchema>;
 
-export const WP11_BAGUA_HP_RECOVER_INIT = 1;
+export const WP11_BAGUA_HP_RECOVER_INIT = 0;
+export const WP11_BAGUA_REVIVE_INIT = 1;
 export const WP11_BAGUA_ONE_KILL_GOLD = 50;
 
 export const Wp11BaguaStateViewSchema = z.object({
@@ -423,7 +424,7 @@ export type Wp11BaguaStateView = z.infer<typeof Wp11BaguaStateViewSchema>;
 
 /** 地阁：战败挂起态（isDead/retryTime/pendingStageId）与每层 5 步守军进度 step。 */
 export const WP11_EARTH_STEP_MAX = 5;
-export const WP11_EARTH_REVIVE_GOLD = 20;
+export const WP11_EARTH_REVIVE_GOLD = 50;
 export const WP11_EARTH_ONE_KILL_GOLD = 30;
 
 export const Wp11EarthPavilionStateViewSchema = z.object({

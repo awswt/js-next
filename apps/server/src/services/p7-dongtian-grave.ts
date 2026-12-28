@@ -1186,21 +1186,18 @@ export async function challengeGrave(
   const existing = await r.graveClears.findByPlayerGrave(playerId, graveId);
   const firstClear = won && existing?.firstClearedAt == null;
 
-  let rewards: Reward[] = won
-    ? mergeRewards([
-        ...(firstClear ? grave.firstClearRewards : []),
-        ...grave.clearRewards,
-        ...rollDrops(grave.dropTable, seed),
-      ])
+  const guaranteedRewards: Reward[] = won
+    ? [...(firstClear ? grave.firstClearRewards : []), ...grave.clearRewards]
     : [];
+  let sellableRewards: Reward[] = won ? rollDrops(grave.dropTable, seed) : [];
   // 0x345 Auto `autosell + sellblue`：胜场掉落的蓝品（BLUE）道具按坊市出售比例折算为铜钱，
   // 不再进入背包；其余品质原样保留。与 phase5 背包出售同一 `sellRatePct` 公式。
   let soldCount = 0;
   let soldCopper = 0;
-  if (won && options?.autoSellBlue && rewards.length > 0) {
+  if (won && options?.autoSellBlue && sellableRewards.length > 0) {
     const sellRatePct = tables.gameConfig.equipment.sellRatePct;
     const kept: Reward[] = [];
-    for (const reward of rewards) {
+    for (const reward of sellableRewards) {
       if (reward.type === 'ITEM' && reward.itemId) {
         const item = tables.itemsById.get(reward.itemId);
         if (item && item.quality === 'BLUE') {
@@ -1213,8 +1210,9 @@ export async function challengeGrave(
       kept.push(reward);
     }
     if (soldCopper > 0) kept.push({ type: 'COPPER', amount: soldCopper });
-    rewards = mergeRewards(kept);
+    sellableRewards = mergeRewards(kept);
   }
+  let rewards: Reward[] = won ? mergeRewards([...guaranteedRewards, ...sellableRewards]) : [];
 
   const prevClears = Number(existing?.clears ?? 0);
   const prevFirstClearedAt = existing?.firstClearedAt != null ? Number(existing.firstClearedAt) : null;

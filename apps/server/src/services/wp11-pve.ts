@@ -17,6 +17,7 @@ import {
   createSeededRng,
   simulateBattle,
   WP11_BAGUA_HP_RECOVER_INIT,
+  WP11_BAGUA_REVIVE_INIT,
   WP11_BAGUA_ONE_KILL_GOLD,
   WP11_EARTH_ONE_KILL_GOLD,
   WP11_EARTH_REVIVE_GOLD,
@@ -88,6 +89,7 @@ import {
 } from '../db/schema.js';
 import type { Repositories } from '../db/repositories.js';
 import { buildEnemyUnits } from '../domain/battle-units.js';
+import { grantWp10ArtifactInstance } from './wp10-instance-grants.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
 import {
@@ -338,7 +340,9 @@ function readBaguaState(state: StoredModeState): StoredBaguaState {
       ? Math.max(0, Math.floor(raw.hpRecoverNum))
       : WP11_BAGUA_HP_RECOVER_INIT;
   const reviveNum =
-    raw && typeof raw.reviveNum === 'number' && Number.isFinite(raw.reviveNum) ? Math.max(0, Math.floor(raw.reviveNum)) : 1;
+    raw && typeof raw.reviveNum === 'number' && Number.isFinite(raw.reviveNum)
+      ? Math.max(0, Math.floor(raw.reviveNum))
+      : WP11_BAGUA_REVIVE_INIT;
   let lottery: StoredBaguaState['lottery'] = null;
   if (raw?.lottery && typeof raw.lottery.stageId === 'string' && Array.isArray(raw.lottery.removedIds)) {
     lottery = {
@@ -478,16 +482,22 @@ function baguaDropPercent(seed: Wp11PveSeed, stageIndex: number): number | null 
 }
 
 function earthRawRewardToReward(type: unknown, param: unknown): Reward | null {
-  const rawType = Number(type);
-  const rawParam = Number(param);
-  if (!Number.isFinite(rawType) || !Number.isFinite(rawParam) || rawParam <= 0) return null;
-  if (rawType === 126) {
-    return { type: 'CURRENCY', currencyId: 'event_points', amount: Math.max(1, Math.floor(rawParam)) };
-  }
-  if (rawType === 72) {
-    return { type: 'ITEM', itemId: 'item_mat_xingchen', amount: Math.max(1, Math.floor(rawParam / 20)) };
+  const rewardType = Number(type);
+  const rewardParam = Number(param);
+  if (!Number.isFinite(rewardType) || !Number.isFinite(rewardParam) || rewardParam <= 0) return null;
+  if (rewardType === 63) {
+    return { type: 'CURRENCY', currencyId: 'high_stone', amount: Math.max(1, Math.floor(rewardParam)) };
   }
   return null;
+}
+
+function earthLevelArtifactTemplate(seed: Wp11PveSeed, stage: Wp11StageConfig): number | null {
+  const row = earthRewardRow(seed, stage);
+  if (!row) return null;
+  const rewardType = Number(row.level_reward);
+  const templateId = Number(row.level_reward_param0);
+  if (rewardType !== 36 || !Number.isInteger(templateId) || templateId <= 0) return null;
+  return templateId;
 }
 
 function earthRewardRow(seed: Wp11PveSeed, stage: Wp11StageConfig): Record<string, unknown> | null {
@@ -515,8 +525,11 @@ function earthStepRewards(seed: Wp11PveSeed, stage: Wp11StageConfig, step: numbe
 
 function earthFloorSummaryRewards(seed: Wp11PveSeed, stage: Wp11StageConfig): Reward[] {
   const merged = new Map<string, Reward>();
+  const allRewards: Reward[] = [...wp11SelectRewards(stage, true)];
   for (let step = 1; step <= WP11_EARTH_STEP_MAX; step += 1) {
-    for (const reward of earthStepRewards(seed, stage, step)) {
+    allRewards.push(...earthStepRewards(seed, stage, step));
+  }
+  for (const reward of allRewards) {
       const key =
         reward.type === 'ITEM'
           ? `ITEM:${reward.itemId}`
@@ -529,7 +542,6 @@ function earthFloorSummaryRewards(seed: Wp11PveSeed, stage: Wp11StageConfig): Re
       } else {
         merged.set(key, { ...reward });
       }
-    }
   }
   return [...merged.values()].map((reward) => ({ ...reward }));
 }
@@ -1089,6 +1101,7 @@ async function runWp11Challenge(
     earthBefore && earthBefore.floorStageId === stage.id
       ? Math.min(WP11_EARTH_STEP_MAX - 1, earthBefore.step)
       : 0;
+  const earthAttemptConsumed = mode === 'earthPavilion' && earthStepBefore === 0;
   const lakeBefore = mode === 'lakeTemple' ? readLakeState(modeState, maxClearedBefore, stages) : null;
   const lakeCondition = mode === 'lakeTemple' ? (lakeBefore?.condition ?? stage.condition ?? null) : null;
 
@@ -1138,7 +1151,7 @@ async function runWp11Challenge(
     tower: section.tower,
     maxCleared: modeStateBefore.maxCleared,
     stageIndex: stage.index,
-    dailyUsed: modeStateBefore.dailyUsed,
+    dailyUsed: mode === 'earthPavilion' && !earthAttemptConsumed ? 0 : modeStateBefore.dailyUsed,
     dailyLimit: modeStateBefore.dailyLimit,
   });
   if (!check.ok) {
@@ -1160,7 +1173,7 @@ async function runWp11Challenge(
       productRefId: opts.goldCost.productRefId,
     });
   }
-  await consumeStamina(repos, playerId, stage.staminaCost, now);
+  if (mode !== 'zhenyaota') await consumeStamina(repos, playerId, stage.staminaCost, now);
   const loaded = await loadPlayerUnits(repos, tables, playerId);
   let playerUnits: BattleUnitSnapshot[] = loaded.units;
   const playerBeast = loaded.spiritBeast;
@@ -1184,7 +1197,7 @@ async function runWp11Challenge(
     playerUnits = loaded.units.flatMap((unit) => {
       const hero = baguaState!.heroes.find((item) => item.id === unit.id);
       if (!hero || hero.dead || hero.hp <= 0) return [];
-      return [{ ...unit, maxHp: Math.max(1, Math.min(unit.maxHp, Math.floor(hero.hp))) }];
+      return [{ ...unit, initialHp: Math.max(1, Math.min(unit.maxHp, Math.floor(hero.hp))) }];
     });
     if (playerUnits.length === 0) {
       throw appError('CONFLICT', '八卦塔武将全部阵亡，请先使用复活药');
@@ -1244,6 +1257,7 @@ async function runWp11Challenge(
   const rewards: Reward[] = [];
   let earthNextStep = earthStepBefore;
   let earthClearedFloor = false;
+  let earthArtifactTemplate: number | null = null;
   let nextProgress: { cleared: boolean; clears: number; bestScore: number };
   if (mode === 'earthPavilion') {
     if (completed) {
@@ -1256,6 +1270,8 @@ async function runWp11Challenge(
         const alreadyClaimed = await hasClaim(exec, playerId, mode, firstKey);
         firstClear = !alreadyClaimed;
         if (!alreadyClaimed) await insertClaim(exec, playerId, mode, firstKey, now);
+        rewards.push(...wp11SelectRewards(stage, firstClear));
+        earthArtifactTemplate = earthLevelArtifactTemplate(seed, stage);
       }
     }
     nextProgress = {
@@ -1353,7 +1369,7 @@ async function runWp11Challenge(
           earth: {
             ...es,
             isDead: false,
-            retryTime: 0,
+            retryTime: earthClearedFloor ? 0 : es.retryTime,
             pendingStageId: null,
             floorStageId: earthClearedFloor ? null : stage.id,
             step: earthClearedFloor ? 0 : earthNextStep,
@@ -1371,7 +1387,7 @@ async function runWp11Challenge(
           earth: {
             ...es,
             isDead: true,
-            retryTime: now,
+            retryTime: Math.min(2, es.retryTime + 1),
             pendingStageId: stage.id,
             floorStageId: stage.id,
             step: earthStepBefore,
@@ -1382,9 +1398,10 @@ async function runWp11Challenge(
     }
   } else if (mode === 'lakeTemple' && lakeBefore) {
     let tier = lakeBefore.tier;
+    let nextTier = tier;
     let condition = lakeBefore.condition ?? lakeCondition ?? null;
     if (completed) {
-      const nextTier = Math.min(stages.length, Math.max(tier, stage.index + 1 + (lakeLevelup ? 1 : 0)));
+      nextTier = Math.min(stages.length, Math.max(tier, stage.index + 1 + (lakeLevelup ? 1 : 0)));
       if (nextTier !== tier) {
         condition = rerollLakeCondition(seed, nextTier, battleSeed, condition);
         tier = nextTier;
@@ -1398,9 +1415,9 @@ async function runWp11Challenge(
         ...modeState,
         lake: {
           tier,
-          bonusRank: lakeBefore.bonusRank,
+          bonusRank: nextTier !== lakeBefore.tier ? 1 : lakeBefore.bonusRank,
           isLevelup: lakeLevelup,
-          refreshedCount: lakeBefore.refreshedCount,
+          refreshedCount: nextTier !== lakeBefore.tier ? 0 : lakeBefore.refreshedCount,
           condition,
         },
       },
@@ -1426,7 +1443,7 @@ async function runWp11Challenge(
     mode,
     today,
     {
-      attemptsUsed: modeStateBefore.dailyUsed + 1,
+      attemptsUsed: modeStateBefore.dailyUsed + (mode === 'earthPavilion' ? (earthClearedFloor ? 1 : 0) : 1),
       sweepUsed: rt.daily?.sweepUsed ?? 0,
     },
     rt.daily,
@@ -1435,6 +1452,12 @@ async function runWp11Challenge(
 
   if (rewards.length > 0) {
     await applyRewards(repos, tables, playerId, rewards, now);
+  }
+  if (earthArtifactTemplate !== null) {
+    const owned = await repos.wp10.artifacts.listByPlayer(playerId);
+    if (!owned.some((item) => item.templateId === earthArtifactTemplate)) {
+      await grantWp10ArtifactInstance(repos, tables, playerId, earthArtifactTemplate, player.level, now);
+    }
   }
   const playerState: PlayerStateResponse = await settlePlayerState(repos, tables, playerId, now);
 
@@ -1490,6 +1513,9 @@ export async function sweepWp11Stages(
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   requireUnlocked(mode, section, player.level);
   const before = buildModeState(mode, player.level, rt);
+  if (mode === 'earthPavilion' && readEarthState(rt.modeState).isDead) {
+    throw appError('CONFLICT', '地阁战败挂起中，请先选择复活或放弃本轮');
+  }
 
   const check = wp11CheckSweep({
     tower: section.tower,
@@ -1674,7 +1700,6 @@ export async function applyWp11ModeAction(
       modeState: result.modeState,
       playerState: result.playerState,
       rewards: result.rewards,
-      battleReport: result.battleReport,
       stage: result.stage,
     };
   }
@@ -1731,21 +1756,24 @@ export async function applyWp11ModeAction(
       if (bs.heroes.length === 0) {
         throw appError('PREREQUISITE_NOT_MET', '尚未在八卦塔出战，暂无武将状态');
       }
-      const hero = body.heroId ? bs.heroes.find((item) => item.templateId === body.heroId || item.id === body.heroId) : undefined;
-      if (!hero) throw appError('NOT_FOUND', '未找到对应武将');
       if (body.potion === 'recover') {
-        if (hero.dead || hero.hp <= 0) throw appError('CONFLICT', '阵亡武将需使用复活药');
-        if (hero.hp >= hero.maxHp) throw appError('CONFLICT', '该武将体力已满，无需回血');
+        const hero = body.heroId
+          ? bs.heroes.find((item) => item.templateId === body.heroId || item.id === body.heroId)
+          : undefined;
+        if (!hero) throw appError('NOT_FOUND', '未找到对应武将');
+        if (!hero.dead && hero.hp >= hero.maxHp) throw appError('CONFLICT', '该武将体力已满，无需回血');
         if (bs.hpRecoverNum < 1) throw appError('CONFLICT', '回血药不足', { hpRecoverNum: bs.hpRecoverNum });
         bs.hpRecoverNum -= 1;
-        hero.hp = hero.maxHp;
+        const heal = Math.max(1, Math.ceil(hero.maxHp * 0.2));
+        hero.hp = hero.dead ? Math.min(hero.maxHp, heal) : Math.min(hero.maxHp, hero.hp + heal);
         hero.dead = false;
       } else if (body.potion === 'revive') {
-        if (!hero.dead && hero.hp > 0) throw appError('CONFLICT', '该武将未阵亡');
-        if (bs.reviveNum < 1) throw appError('CONFLICT', '复活药不足', { reviveNum: bs.reviveNum });
+        if (bs.reviveNum < 1) throw appError('CONFLICT', '全体恢复药不足', { reviveNum: bs.reviveNum });
         bs.reviveNum -= 1;
-        hero.dead = false;
-        hero.hp = Math.max(1, Math.ceil(hero.maxHp * 0.5));
+        for (const member of bs.heroes) {
+          member.dead = false;
+          member.hp = member.maxHp;
+        }
       } else {
         throw appError('PREREQUISITE_NOT_MET', '请指定药水类型（recover / revive）');
       }
@@ -1811,23 +1839,21 @@ export async function applyWp11ModeAction(
       if (body.num === undefined || !Number.isInteger(body.num) || body.num < 1) {
         throw appError('PREREQUISITE_NOT_MET', '请指定补充体力数量');
       }
-      const bought = Math.max(0, Math.floor(extra.tiliBought ?? 0));
-      if (bought >= WP11_ZHENYAOTA_TILI_BUY_LIMIT) {
-        throw appError('CONFLICT', '今日补充体力次数已达上限', { bought, limit: WP11_ZHENYAOTA_TILI_BUY_LIMIT });
-      }
       const tili = readZhenyaotaState(rt.modeState).tili;
       if (tili >= WP11_ZHENYAOTA_TILI_MAX) {
         throw appError('CONFLICT', '镇妖塔体力已满', { tili, max: WP11_ZHENYAOTA_TILI_MAX });
       }
-      const added = Math.min(Math.floor(body.num), WP11_ZHENYAOTA_TILI_MAX - tili);
       const payWith = body.payWith ?? 'gold';
+      const bought = Math.max(0, Math.floor(extra.tiliBought ?? 0));
+      let added = Math.min(Math.floor(body.num), WP11_ZHENYAOTA_TILI_MAX - tili);
       if (payWith === 'item') {
         if (body.itemId !== WP11_ZHENYAOTA_TILI_ITEM_ID) {
           throw appError('PREREQUISITE_NOT_MET', '请指定可用于补充体力的道具', {
             itemId: WP11_ZHENYAOTA_TILI_ITEM_ID,
           });
         }
-        const requiredItems = added * WP11_ZHENYAOTA_TILI_ITEM_PER_UNIT;
+        added = WP11_ZHENYAOTA_TILI_MAX - tili;
+        const requiredItems = WP11_ZHENYAOTA_TILI_ITEM_PER_UNIT;
         const row = await repos.inventory.findByPlayerItem(playerId, WP11_ZHENYAOTA_TILI_ITEM_ID);
         if (!row || row.quantity < requiredItems) {
           throw appError('INSUFFICIENT_RESOURCES', `道具不足（需要 ${requiredItems}，当前 ${row?.quantity ?? 0}）`, {
@@ -1855,6 +1881,13 @@ export async function applyWp11ModeAction(
         );
         costGold = 0;
       } else {
+        if (bought >= WP11_ZHENYAOTA_TILI_BUY_LIMIT) {
+          throw appError('CONFLICT', '今日补充体力次数已达上限', { bought, limit: WP11_ZHENYAOTA_TILI_BUY_LIMIT });
+        }
+        added = Math.min(added, WP11_ZHENYAOTA_TILI_BUY_LIMIT - bought);
+        if (added <= 0) {
+          throw appError('CONFLICT', '今日补充体力次数已达上限', { bought, limit: WP11_ZHENYAOTA_TILI_BUY_LIMIT });
+        }
         costGold = added * WP11_ZHENYAOTA_TILI_PRICE;
         await chargeGold(repos, playerId, costGold, now, {
           productKind: 'wp11_zhenyaota_tili',
@@ -1862,7 +1895,7 @@ export async function applyWp11ModeAction(
         });
       }
       await saveModeState(exec, playerId, mode, { ...rt.modeState, tili: tili + added }, now);
-      extra.tiliBought = bought + 1;
+      if (payWith === 'gold') extra.tiliBought = bought + added;
       applied = true;
     } else if (action === 'refresh_floor') {
       const floorIndex = body.level ?? body.targetIndex;
@@ -1888,15 +1921,6 @@ export async function applyWp11ModeAction(
         progressRow,
         now,
       );
-      await exec
-        .delete(p9Wp11Claims)
-        .where(
-          and(
-            eq(p9Wp11Claims.playerId, playerId),
-            eq(p9Wp11Claims.mode, mode),
-            eq(p9Wp11Claims.claimKey, wp11ClaimKey('first', stage.id)),
-          ),
-        );
       extra.tiliRefresh = refreshes + 1;
       applied = true;
     } else {
@@ -1912,6 +1936,9 @@ export async function applyWp11ModeAction(
     const es = readEarthState(rt.modeState);
     if (!es.isDead) throw appError('CONFLICT', '当前未处于战败挂起状态');
     if (body.doRevive) {
+      if (es.retryTime >= 2) {
+        throw appError('CONFLICT', '本轮复活次数已达上限，请放弃后重新挑战');
+      }
       costGold = WP11_EARTH_REVIVE_GOLD;
       await chargeGold(repos, playerId, costGold, now, {
         productKind: 'wp11_earth_revive',
@@ -1921,7 +1948,7 @@ export async function applyWp11ModeAction(
         exec,
         playerId,
         mode,
-        { ...rt.modeState, earth: { ...es, isDead: false, retryTime: 0, pendingStageId: null } },
+        { ...rt.modeState, earth: { ...es, isDead: false, pendingStageId: null } },
         now,
       );
     } else {
@@ -1972,7 +1999,17 @@ export async function applyWp11ModeAction(
         exec,
         playerId,
         mode,
-        { ...rt.modeState, lake: { ...ls, tier, isLevelup: false, condition } },
+        {
+          ...rt.modeState,
+          lake: {
+            ...ls,
+            tier,
+            bonusRank: lowered ? 1 : ls.bonusRank,
+            isLevelup: false,
+            refreshedCount: lowered ? 0 : ls.refreshedCount,
+            condition,
+          },
+        },
         now,
       );
       applied = lowered || ls.isLevelup;

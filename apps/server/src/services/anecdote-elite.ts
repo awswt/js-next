@@ -51,6 +51,21 @@ const DAY_MS = 86_400_000;
 const HERO_DAILY_CAMPAIGN_ID = 0;
 const HERO_DAILY_MODE = 'hero_daily';
 
+async function resolveServerOpenTime(db: DatabaseHandle, configured?: number | null): Promise<number> {
+  if (configured != null && Number.isFinite(configured) && configured > 0) return configured;
+  const result = await db.client.execute({
+    sql: 'SELECT MIN(created_at) AS server_open_at FROM users',
+    args: [],
+  });
+  const value = Number((result.rows[0] as { server_open_at?: unknown } | undefined)?.server_open_at ?? 0);
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+function serverOpenDays(serverOpenTime: number, now: number): number {
+  if (serverOpenTime <= 0) return 1;
+  return Math.max(1, Math.floor(now / DAY_MS) - Math.floor(serverOpenTime / DAY_MS) + 1);
+}
+
 export const ANECDOTE_AUTO_STATUS_IDLE = 'IDLE' as const satisfies AnecdoteAutoStatus;
 export const ANECDOTE_AUTO_STATUS_RUNNING = 'RUNNING' as const satisfies AnecdoteAutoStatus;
 export const ANECDOTE_AUTO_STATUS_FINISHED = 'FINISHED' as const satisfies AnecdoteAutoStatus;
@@ -636,7 +651,7 @@ function toStageView(
   stage: AnecdoteStageConfig,
   progressRow: ProgressRow | undefined,
   autoRow: AutoRow | undefined,
-  playerCreatedAt: number,
+  serverOpenTime: number,
   now: number,
 ): AnecdoteStageView {
   const reward = seed.anecdoteRewards.find((item) => item.id === stage.id);
@@ -647,7 +662,7 @@ function toStageView(
     Boolean(reward) &&
     progress.cleared &&
     !rewardClaimed &&
-    now - playerCreatedAt < (reward?.days ?? 0) * DAY_MS;
+    serverOpenDays(serverOpenTime, now) >= (reward?.days ?? 0);
   return {
     ...stage,
     progress,
@@ -657,7 +672,7 @@ function toStageView(
     rewardRewards: reward?.rewards ?? [],
     rewardClaimed,
     rewardClaimable,
-    consumesHeroTry: stage.mode === 'anecdote' && !progress.cleared,
+    consumesHeroTry: stage.mode === 'anecdote',
   };
 }
 
@@ -666,8 +681,10 @@ export async function getAnecdoteState(
   deps: AnecdoteServiceDeps,
   playerId: string,
   now: number,
+  configuredOpenTime?: number | null,
 ): Promise<AnecdoteStateResponse> {
   const seed = await loadAnecdoteSeed(deps.tables);
+  const serverOpenTime = await resolveServerOpenTime(deps.db, configuredOpenTime);
   return deps.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const playerState = await settlePlayerState(repos, deps.tables, playerId, now);
@@ -676,14 +693,13 @@ export async function getAnecdoteState(
     const autoRows = await selectAutoRows(tx, playerId);
     const progressByKey = new Map(progressRows.map((row) => [`${row.campaignId}:${row.mode}`, row]));
     const autoByCampaign = new Map(autoRows.map((row) => [row.campaignId, row]));
-    const playerCreatedAt = playerState.player.createdAt;
     const campaigns = seed.campaigns.map((stage) =>
       toStageView(
         seed,
         stage,
         progressByKey.get(`${stage.id}:${stage.mode}`),
         autoByCampaign.get(stage.id),
-        playerCreatedAt,
+        serverOpenTime,
         now,
       ),
     );
@@ -723,8 +739,7 @@ export async function challengeAnecdote(
 
     const heroDaily = await ensureHeroDaily(tx, playerId, now, seed.heroBuy);
     const existingProgress = await selectProgressRow(tx, playerId, stage.id, stage.mode);
-    const progressBefore = toProgressView(stage, existingProgress);
-    const consumesHeroTry = stage.mode === 'anecdote' && !progressBefore.cleared;
+    const consumesHeroTry = stage.mode === 'anecdote';
     if (consumesHeroTry && heroDaily.tries <= 0) {
       throw appError('PREREQUISITE_NOT_MET', '今日英雄挑战次数已用完，可购买次数后再挑战', { tries: 0 });
     }
@@ -825,8 +840,10 @@ export async function claimAnecdoteReward(
   playerId: string,
   rewardId: number,
   now: number,
+  configuredOpenTime?: number | null,
 ): Promise<AnecdoteRewardClaimResponse> {
   const seed = await loadAnecdoteSeed(deps.tables);
+  const serverOpenTime = await resolveServerOpenTime(deps.db, configuredOpenTime);
   const reward = seed.anecdoteRewards.find((item) => item.id === rewardId);
   if (!reward) throw appError('NOT_FOUND', '外传奖励不存在', { rewardId });
   const campaignId = reward.id;
@@ -835,7 +852,7 @@ export async function claimAnecdoteReward(
 
   return deps.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
-    const playerStateBefore = await settlePlayerState(repos, deps.tables, playerId, now);
+    await settlePlayerState(repos, deps.tables, playerId, now);
     const progress = await selectProgressRow(tx, playerId, campaignId, 'anecdote');
     if (!progress || !progress.cleared) {
       throw appError('STAGE_NOT_CLEARED', '通关该外传战役后才能领取奖励', { campaignId });
@@ -843,8 +860,14 @@ export async function claimAnecdoteReward(
     if (progress.rewardClaimed) {
       throw appError('EVENT_ALREADY_CLAIMED', '该外传奖励已领取', { rewardId });
     }
-    if (now - playerStateBefore.player.createdAt >= reward.days * DAY_MS) {
-      throw appError('EVENT_EXPIRED', '该外传奖励已超过领取期限', { rewardId, days: reward.days });
+    const daysOpen = serverOpenDays(serverOpenTime, now);
+    if (daysOpen < reward.days) {
+      throw appError('EVENT_EXPIRED', '服务器开服天数不足，尚未开放该外传奖励', {
+        rewardId,
+        days: reward.days,
+        daysOpen,
+        daysRemaining: reward.days - daysOpen,
+      });
     }
 
     const rewards = await applyRewards(repos, deps.tables, playerId, mergeRewards(reward.rewards), now);

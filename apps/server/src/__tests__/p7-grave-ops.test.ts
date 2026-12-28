@@ -476,7 +476,7 @@ describe('T6B-5 地宫 12 条原版协议', () => {
     );
     expect(keptStones?.amount).toBeGreaterThan(0);
 
-    // 开启 autosell+sellblue：蓝品全部折算铜钱，奖励里不再有增幅石
+    // 开启 autosell+sellblue：仅随机掉落蓝品折算铜钱，首通蓝品必须保留（// ref: p7-dongtian-grave firstClearRewards）
     const sellGuest = await createGuest(200, 5000);
     await boostHeroes(sellGuest.playerId, 200, 5);
     seedCursor = blueDropSeed - 1;
@@ -493,10 +493,11 @@ describe('T6B-5 地宫 12 条原版协议', () => {
       totalRewards: RewardLike[];
     };
     expect(sellBody.qo).toBe(3);
-    expect(sellBody.soldCount).toBe((keptStones?.amount ?? 0));
-    expect(
-      sellBody.totalRewards.some((r) => r.type === 'ITEM' && r.itemId === 'item_mat_enhance_stone'),
-    ).toBe(false);
+    const remainingStones = sellBody.totalRewards.find(
+      (r) => r.type === 'ITEM' && r.itemId === 'item_mat_enhance_stone',
+    );
+    expect(remainingStones?.amount).toBeGreaterThan(0);
+    expect(sellBody.soldCount).toBe((keptStones?.amount ?? 0) - (remainingStones?.amount ?? 0));
 
     const item = app.context.tables.itemsById.get('item_mat_enhance_stone');
     expect(item?.quality).toBe('BLUE');

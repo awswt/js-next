@@ -474,7 +474,7 @@ describe('WP11 试炼塔 46 关 / 地阁 / 斩妖训练 / 兑泽寺', () => {
     );
     expect(firstStep.completed).toBe(true);
     expect(firstStep.firstClear).toBe(false);
-    expect(firstStep.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'event_points', amount: 40 }]);
+    expect(firstStep.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'high_stone', amount: 20 }]);
     for (let step = 2; step <= 5; step += 1) {
       const res = parseJson(
         Wp11ChallengeResponseSchema,
@@ -488,15 +488,22 @@ describe('WP11 试炼塔 46 关 / 地阁 / 斩妖训练 / 兑泽寺', () => {
       expect(res.completed).toBe(true);
       if (step < 5) {
         expect(res.firstClear).toBe(false);
-        expect(res.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'event_points', amount: 40 }]);
+        expect(res.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'high_stone', amount: 20 }]);
       } else {
         expect(res.firstClear).toBe(true);
         expect(res.rewards).toEqual([
-          { type: 'CURRENCY', currencyId: 'event_points', amount: 60 },
-          { type: 'ITEM', itemId: 'item_mat_xingchen', amount: 2 },
+          { type: 'CURRENCY', currencyId: 'high_stone', amount: 30 },
+          { type: 'COPPER', amount: 2400 },
+          { type: 'SPIRIT', amount: 1800 },
+          { type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 },
         ]);
       }
     }
+    const artifacts = await app.context.db.client.execute({
+      sql: 'SELECT template_id FROM p9_wp10_player_artifacts WHERE player_id = ?',
+      args: [g.playerId],
+    });
+    expect(artifacts.rows.map((row) => Number(row.template_id))).toContain(28);
   });
 
   it('斩妖训练：鼓舞叠加、查表加经验、刷新清零', async () => {
@@ -596,6 +603,8 @@ describe('WP11 八卦塔：每日次数 / 购买次数 / 宝箱防重领 / 元�
     expect(detail.stages).toHaveLength(50);
     expect(detail.templates).toHaveLength(5);
     expect(detail.mode.dailyLimit).toBe(6);
+    expect(detail.mode.bagua!.hpRecoverNum).toBe(0);
+    expect(detail.mode.bagua!.reviveNum).toBe(1);
 
     for (const floor of [1, 2, 3]) {
       const res = parseJson(
@@ -810,10 +819,10 @@ describe('Wave 6B 镇妖塔：体力消耗 / 补充体力 / 重置楼层', () =>
         payload: { action: 'add_tili', num: 20 },
       }),
     );
-    expect(addToMax.costGold).toBe(180);
-    expect(addToMax.modeState.zhenyaota!.tili).toBe(10);
-    expect(addToMax.modeState.zhenyaota!.tiliBoughtToday).toBe(2);
-    expect(addToMax.playerState.player.gold).toBe(300);
+    expect(addToMax.costGold).toBe(80);
+    expect(addToMax.modeState.zhenyaota!.tili).toBe(5);
+    expect(addToMax.modeState.zhenyaota!.tiliBoughtToday).toBe(5);
+    expect(addToMax.playerState.player.gold).toBe(400);
 
     const addFull = await app.inject({
       method: 'POST',
@@ -853,7 +862,7 @@ describe('Wave 6B 镇妖塔：体力消耗 / 补充体力 / 重置楼层', () =>
         await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/zhenyaota', headers: g.headers }),
       );
       expect(detail.stages[0]!.cleared).toBe(false);
-      expect(detail.stages[0]!.firstClearClaimed).toBe(false);
+      expect(detail.stages[0]!.firstClearClaimed).toBe(true);
 
       const again = parseJson(
         Wp11ChallengeResponseSchema,
@@ -865,7 +874,7 @@ describe('Wave 6B 镇妖塔：体力消耗 / 补充体力 / 重置楼层', () =>
         }),
       );
       expect(again.completed).toBe(true);
-      expect(again.firstClear).toBe(true);
+      expect(again.firstClear).toBe(false);
       expect(again.modeState.maxCleared).toBe(1);
     }
     const refreshLimit = await app.inject({
@@ -914,22 +923,26 @@ describe('Wave 6B 镇妖塔：体力消耗 / 补充体力 / 重置楼层', () =>
     expect(itemAdd.applied).toBe(true);
     expect(itemAdd.costGold).toBe(0);
     expect(itemAdd.modeState.zhenyaota!.tili).toBe(10);
-    expect(itemAdd.modeState.zhenyaota!.tiliBoughtToday).toBe(1);
+    expect(itemAdd.modeState.zhenyaota!.tiliBoughtToday).toBe(0);
     expect(itemAdd.playerState.player.gold).toBe(500);
 
     const inventoryAfter = await app.context.db.client.execute({
       sql: 'SELECT quantity FROM player_inventory WHERE player_id = ? AND item_id = ?',
       args: [g.playerId, 'item_consumable_stamina'],
     });
-    expect(inventoryAfter.rows).toHaveLength(0);
+    expect(Number(inventoryAfter.rows[0]!.quantity)).toBe(1);
     const ledger = await app.context.db.client.execute({
       sql: 'SELECT amount, spend_kind, product_kind, product_ref_id FROM player_consume_ledger WHERE player_id = ? AND product_kind = ?',
       args: [g.playerId, 'wp11_zhenyaota_tili'],
     });
     expect(ledger.rows).toHaveLength(1);
-    expect(Number(ledger.rows[0]!.amount)).toBe(2);
+    expect(Number(ledger.rows[0]!.amount)).toBe(1);
     expect(String(ledger.rows[0]!.spend_kind)).toBe('item');
     expect(String(ledger.rows[0]!.product_ref_id)).toContain('item_consumable_stamina');
+    await app.context.db.client.execute({
+      sql: 'DELETE FROM player_inventory WHERE player_id = ? AND item_id = ?',
+      args: [g.playerId, 'item_consumable_stamina'],
+    });
 
     parseJson(
       Wp11ChallengeResponseSchema,
@@ -958,7 +971,7 @@ describe('Wave 6B 镇妖塔：体力消耗 / 补充体力 / 重置楼层', () =>
       await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/zhenyaota', headers: g.headers }),
     );
     expect(detailAfterFail.mode.zhenyaota!.tili).toBe(9);
-    expect(detailAfterFail.mode.zhenyaota!.tiliBoughtToday).toBe(1);
+    expect(detailAfterFail.mode.zhenyaota!.tiliBoughtToday).toBe(0);
 
     const goldAdd = parseJson(
       Wp11ActionResponseSchema,
@@ -971,7 +984,7 @@ describe('Wave 6B 镇妖塔：体力消耗 / 补充体力 / 重置楼层', () =>
     );
     expect(goldAdd.costGold).toBe(20);
     expect(goldAdd.modeState.zhenyaota!.tili).toBe(10);
-    expect(goldAdd.modeState.zhenyaota!.tiliBoughtToday).toBe(2);
+    expect(goldAdd.modeState.zhenyaota!.tiliBoughtToday).toBe(1);
     expect(goldAdd.playerState.player.gold).toBe(480);
   });
 });
@@ -1031,7 +1044,7 @@ describe('Wave 6B 八卦塔：武将生命续航 / 丹药 / 奖池 / 一击必�
     expect(carried.completed).toBe(true);
     expect(carried.modeState.bagua!.heroes.find((hero) => hero.heroId === heroId)!.hp).toBeLessThanOrEqual(1);
 
-    // 回血药：残血恢复满，扣除 1 瓶
+    // 单体恢复药：剩 1 血恢复 max(1, ceil(maxHp×20%))，扣除 1 瓶
     const raw2 = (await readModeState(g.playerId, 'bagua')) as { bagua: RawBagua };
     const hpRecoverBefore = raw2.bagua.hpRecoverNum;
     raw2.bagua.heroes[0]!.hp = 1;
@@ -1050,9 +1063,14 @@ describe('Wave 6B 八卦塔：武将生命续航 / 丹药 / 奖池 / 一击必�
     expect(recover.costGold).toBe(0);
     expect(recover.modeState.bagua!.hpRecoverNum).toBe(hpRecoverBefore - 1);
     const healed = recover.modeState.bagua!.heroes.find((hero) => hero.heroId === heroId)!;
-    expect(healed.hp).toBe(healed.maxHp);
+    expect(healed.hp).toBe(Math.min(healed.maxHp, 1 + Math.max(1, Math.ceil(healed.maxHp * 0.2))));
     expect(healed.dead).toBe(false);
 
+    const rawFull = (await readModeState(g.playerId, 'bagua')) as { bagua: RawBagua };
+    rawFull.bagua.heroes[0]!.hp = rawFull.bagua.heroes[0]!.maxHp;
+    rawFull.bagua.heroes[0]!.dead = false;
+    rawFull.bagua.hpRecoverNum = 1;
+    await writeModeState(g.playerId, 'bagua', rawFull);
     const recoverFull = await app.inject({
       method: 'POST',
       url: '/api/v1/wp11/modes/bagua/action',
@@ -1071,10 +1089,34 @@ describe('Wave 6B 八卦塔：武将生命续航 / 丹药 / 奖池 / 一击必�
     expect(missingHero.statusCode).toBe(404);
     expect(errorCode(missingHero)).toBe('NOT_FOUND');
 
-    // 复活药：阵亡恢复 50% 生命
+    // 单体恢复药也可对已阵亡武将使用：恢复 20% 并解除阵亡
+    const rawDeadRecover = (await readModeState(g.playerId, 'bagua')) as { bagua: RawBagua };
+    rawDeadRecover.bagua.heroes[0]!.hp = 0;
+    rawDeadRecover.bagua.heroes[0]!.dead = true;
+    rawDeadRecover.bagua.hpRecoverNum = 1;
+    await writeModeState(g.playerId, 'bagua', rawDeadRecover);
+    const deadRecover = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/bagua/action',
+        headers: g.headers,
+        payload: { action: 'use_potion', potion: 'recover', heroId },
+      }),
+    );
+    expect(deadRecover.applied).toBe(true);
+    const recoveredDead = deadRecover.modeState.bagua!.heroes.find((hero) => hero.heroId === heroId)!;
+    expect(recoveredDead.dead).toBe(false);
+    expect(recoveredDead.hp).toBe(Math.max(1, Math.ceil(recoveredDead.maxHp * 0.2)));
+    expect(deadRecover.modeState.bagua!.hpRecoverNum).toBe(0);
+
+    // 全体恢复药：不需要 heroId，一次性让所有武将满血并解除阵亡
     const raw3 = (await readModeState(g.playerId, 'bagua')) as { bagua: RawBagua };
-    raw3.bagua.heroes[0]!.hp = 0;
-    raw3.bagua.heroes[0]!.dead = true;
+    for (const hero of raw3.bagua.heroes) {
+      hero.hp = 0;
+      hero.dead = true;
+    }
+    raw3.bagua.reviveNum = 1;
     await writeModeState(g.playerId, 'bagua', raw3);
     const revive = parseJson(
       Wp11ActionResponseSchema,
@@ -1082,19 +1124,21 @@ describe('Wave 6B 八卦塔：武将生命续航 / 丹药 / 奖池 / 一击必�
         method: 'POST',
         url: '/api/v1/wp11/modes/bagua/action',
         headers: g.headers,
-        payload: { action: 'use_potion', potion: 'revive', heroId },
+        payload: { action: 'use_potion', potion: 'revive' },
       }),
     );
     expect(revive.modeState.bagua!.reviveNum).toBe(0);
-    const revived = revive.modeState.bagua!.heroes.find((hero) => hero.heroId === heroId)!;
-    expect(revived.dead).toBe(false);
-    expect(revived.hp).toBe(Math.ceil(revived.maxHp * 0.5));
+    expect(revive.modeState.bagua!.heroes.length).toBeGreaterThanOrEqual(2);
+    for (const revived of revive.modeState.bagua!.heroes) {
+      expect(revived.dead).toBe(false);
+      expect(revived.hp).toBe(revived.maxHp);
+    }
 
     const reviveAlive = await app.inject({
       method: 'POST',
       url: '/api/v1/wp11/modes/bagua/action',
       headers: g.headers,
-      payload: { action: 'use_potion', potion: 'revive', heroId },
+      payload: { action: 'use_potion', potion: 'revive' },
     });
     expect(reviveAlive.statusCode).toBe(409);
     expect(errorCode(reviveAlive)).toBe('CONFLICT');
@@ -1295,7 +1339,7 @@ describe('Wave 6B 八卦塔：武将生命续航 / 丹药 / 奖池 / 一击必�
     expect(kill.applied).toBe(true);
     expect(kill.costGold).toBe(50);
     expect(kill.playerState.player.gold).toBe(gold - 50);
-    expect(kill.battleReport).toBeDefined();
+    expect(kill.battleReport).toBeUndefined();
     expect(kill.stage!.id).toBe('bagua_4');
     expect(kill.modeState.maxCleared).toBe(4);
     expect(kill.rewards!.length).toBeGreaterThan(0);
@@ -1318,7 +1362,7 @@ describe('Wave 6B 八卦塔：武将生命续航 / 丹药 / 奖池 / 一击必�
 });
 
 describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 / 一击必杀', () => {
-  it('每层 5 步才通关并解锁下一层，逐步结算 event_points 与 level_reward；复活保留 step，放弃重置当前层且保留已通关层', async () => {
+  it('每层 5 步才通关并解锁下一层，逐步结算高阶铭石与一次性法宝；复活保留 step，放弃重置当前层且保留已通关层', async () => {
     const originalNow = currentNowMs;
     try {
       const g = await createGuest();
@@ -1339,7 +1383,7 @@ describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 /
         expect(win.modeState.maxCleared).toBe(0);
         expect(win.modeState.earthPavilion!.step).toBe(step);
         expect(win.modeState.earthPavilion!.isDead).toBe(false);
-        expect(win.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'event_points', amount: 40 }]);
+        expect(win.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'high_stone', amount: 20 }]);
         if (step === 1) {
           const lockedNext = await app.inject({
             method: 'POST',
@@ -1358,8 +1402,10 @@ describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 /
       expect(beforeClear.stages[0]!.cleared).toBe(false);
       expect(beforeClear.stages[1]!.cleared).toBe(false);
       expect(beforeClear.stages[0]!.firstClearRewards).toEqual([
-        { type: 'CURRENCY', currencyId: 'event_points', amount: 220 },
-        { type: 'ITEM', itemId: 'item_mat_xingchen', amount: 2 },
+        { type: 'COPPER', amount: 2400 },
+        { type: 'SPIRIT', amount: 1800 },
+        { type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 },
+        { type: 'CURRENCY', currencyId: 'high_stone', amount: 110 },
       ]);
 
       currentNowMs = originalNow + 86_400_000;
@@ -1377,8 +1423,10 @@ describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 /
       expect(win5.modeState.maxCleared).toBe(1);
       expect(win5.modeState.earthPavilion!.step).toBe(0);
       expect(win5.rewards).toEqual([
-        { type: 'CURRENCY', currencyId: 'event_points', amount: 60 },
-        { type: 'ITEM', itemId: 'item_mat_xingchen', amount: 2 },
+        { type: 'CURRENCY', currencyId: 'high_stone', amount: 30 },
+        { type: 'COPPER', amount: 2400 },
+        { type: 'SPIRIT', amount: 1800 },
+        { type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 },
       ]);
       const afterClear = parseJson(
         Wp11ModeDetailResponseSchema,
@@ -1387,11 +1435,11 @@ describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 /
       expect(afterClear.stages[0]!.cleared).toBe(true);
       expect(afterClear.stages[0]!.firstClearClaimed).toBe(true);
       expect(afterClear.stages[1]!.cleared).toBe(false);
-      const xingchen = await app.context.db.client.execute({
-        sql: 'SELECT quantity FROM player_inventory WHERE player_id = ? AND item_id = ?',
-        args: [g.playerId, 'item_mat_xingchen'],
+      const artifact = await app.context.db.client.execute({
+        sql: 'SELECT template_id FROM p9_wp10_player_artifacts WHERE player_id = ? AND template_id = 28',
+        args: [g.playerId],
       });
-      expect(Number(xingchen.rows[0]!.quantity)).toBe(2);
+      expect(artifact.rows).toHaveLength(1);
 
       const floor2Step1 = parseJson(
         Wp11ChallengeResponseSchema,
@@ -1406,7 +1454,7 @@ describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 /
       expect(floor2Step1.firstClear).toBe(false);
       expect(floor2Step1.modeState.maxCleared).toBe(1);
       expect(floor2Step1.modeState.earthPavilion!.step).toBe(1);
-      expect(floor2Step1.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'event_points', amount: 42 }]);
+      expect(floor2Step1.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'high_stone', amount: 21 }]);
 
       await app.context.db.client.execute({
         sql: 'UPDATE player_heroes SET level = 1 WHERE player_id = ?',
@@ -1445,11 +1493,11 @@ describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 /
         }),
       );
       expect(revive.applied).toBe(true);
-      expect(revive.costGold).toBe(20);
+      expect(revive.costGold).toBe(50);
       expect(revive.modeState.earthPavilion!.isDead).toBe(false);
       expect(revive.modeState.earthPavilion!.pendingStageId).toBeNull();
       expect(revive.modeState.earthPavilion!.step).toBe(1);
-      expect(revive.playerState.player.gold).toBe(480);
+      expect(revive.playerState.player.gold).toBe(450);
 
       await app.context.db.client.execute({
         sql: 'UPDATE player_heroes SET level = 200 WHERE player_id = ?',
@@ -1466,7 +1514,7 @@ describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 /
       );
       expect(floor2Step2.completed).toBe(true);
       expect(floor2Step2.modeState.earthPavilion!.step).toBe(2);
-      expect(floor2Step2.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'event_points', amount: 42 }]);
+      expect(floor2Step2.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'high_stone', amount: 21 }]);
 
       await app.context.db.client.execute({
         sql: 'UPDATE player_heroes SET level = 1 WHERE player_id = ?',
@@ -1495,7 +1543,7 @@ describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 /
       );
       expect(abandon.applied).toBe(true);
       expect(abandon.costGold).toBe(0);
-      expect(abandon.playerState.player.gold).toBe(480);
+      expect(abandon.playerState.player.gold).toBe(450);
       expect(abandon.modeState.earthPavilion!.isDead).toBe(false);
       expect(abandon.modeState.earthPavilion!.step).toBe(0);
       expect(abandon.modeState.earthPavilion!.pendingStageId).toBeNull();
@@ -1543,23 +1591,25 @@ describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 /
     expect(killRemaining.applied).toBe(true);
     expect(killRemaining.costGold).toBe(30);
     expect(killRemaining.playerState.player.gold).toBe(470);
-    expect(killRemaining.battleReport).toBeDefined();
+    expect(killRemaining.battleReport).toBeUndefined();
     expect(killRemaining.stage!.id).toBe('earth_1');
     expect(killRemaining.stage!.cleared).toBe(true);
     expect(killRemaining.modeState.maxCleared).toBe(1);
     expect(killRemaining.modeState.earthPavilion!.step).toBe(0);
     expect(killRemaining.modeState.claimedKeys).toContain('first:earth_1');
     expect(killRemaining.rewards).toEqual([
-      { type: 'CURRENCY', currencyId: 'event_points', amount: 40 },
-      { type: 'CURRENCY', currencyId: 'event_points', amount: 40 },
-      { type: 'CURRENCY', currencyId: 'event_points', amount: 40 },
-      { type: 'CURRENCY', currencyId: 'event_points', amount: 60 },
-      { type: 'ITEM', itemId: 'item_mat_xingchen', amount: 2 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 20 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 20 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 20 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 30 },
+      { type: 'COPPER', amount: 2400 },
+      { type: 'SPIRIT', amount: 1800 },
+      { type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 },
     ]);
-    const firstKillEventPoints = killRemaining
-      .rewards!.filter((reward) => reward.type === 'CURRENCY' && reward.currencyId === 'event_points')
+    const firstKillHighStones = killRemaining
+      .rewards!.filter((reward) => reward.type === 'CURRENCY' && reward.currencyId === 'high_stone')
       .reduce((sum, reward) => sum + reward.amount, 0);
-    expect(firstKillEventPoints).toBe(180);
+    expect(firstKillHighStones).toBe(90);
 
     const killNextFloor = parseJson(
       Wp11ActionResponseSchema,
@@ -1576,11 +1626,14 @@ describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 /
     expect(killNextFloor.modeState.maxCleared).toBe(2);
     expect(killNextFloor.stage!.cleared).toBe(true);
     expect(killNextFloor.rewards).toEqual([
-      { type: 'CURRENCY', currencyId: 'event_points', amount: 42 },
-      { type: 'CURRENCY', currencyId: 'event_points', amount: 42 },
-      { type: 'CURRENCY', currencyId: 'event_points', amount: 42 },
-      { type: 'CURRENCY', currencyId: 'event_points', amount: 42 },
-      { type: 'CURRENCY', currencyId: 'event_points', amount: 62 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 21 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 21 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 21 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 21 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 31 },
+      { type: 'COPPER', amount: 2520 },
+      { type: 'SPIRIT', amount: 1860 },
+      { type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 },
     ]);
   });
 });
@@ -1674,8 +1727,9 @@ describe('Wave 6B 兑泽寺：持久条件 / 奖励加成刷新 / 降阶 / 放�
       }),
     );
     expect(res.completed).toBe(true);
-    expect(res.modeState.lakeTemple!.bonusMult).toBeCloseTo(1.8);
-    expect(res.modeState.lakeTemple!.bonusRank).toBe(5);
+    expect(res.modeState.lakeTemple!.bonusMult).toBeCloseTo(1);
+    expect(res.modeState.lakeTemple!.bonusRank).toBe(1);
+    expect(res.modeState.lakeTemple!.refreshedCount).toBe(0);
     for (const base of baseStage.firstClearRewards) {
       const scaled = res.rewards.find((reward) => sameReward(reward, base));
       expect(scaled).toBeDefined();
@@ -1726,6 +1780,8 @@ describe('Wave 6B 兑泽寺：持久条件 / 奖励加成刷新 / 降阶 / 放�
     expect(degrade.costGold).toBe(0);
     expect(degrade.modeState.lakeTemple!.tier).toBe(tierAfterWin - 1);
     expect(degrade.modeState.lakeTemple!.isLevelup).toBe(false);
+    expect(degrade.modeState.lakeTemple!.refreshedCount).toBe(0);
+    expect(degrade.modeState.lakeTemple!.bonusRank).toBe(1);
     const persistedAfterDegrade = await readLake(g.playerId);
     expect(persistedAfterDegrade.tier).toBe(tierAfterWin - 1);
     expect(conditionSignature(persistedAfterDegrade.condition)).not.toBe(
@@ -1842,7 +1898,7 @@ describe('Wave 6B 兑泽寺：持久条件 / 奖励加成刷新 / 降阶 / 放�
     expect(kill.applied).toBe(true);
     expect(kill.costGold).toBe(50);
     expect(kill.playerState.player.gold).toBe(450);
-    expect(kill.battleReport).toBeDefined();
+    expect(kill.battleReport).toBeUndefined();
     expect(kill.stage!.id).toBe('lakedungeon_1');
     expect(kill.rewards!.length).toBeGreaterThan(0);
     expect(kill.modeState.lakeTemple!.tier).toBeGreaterThanOrEqual(2);

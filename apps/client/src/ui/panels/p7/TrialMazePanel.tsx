@@ -35,6 +35,7 @@ const TILE_ICON: Record<number, string> = {
 };
 
 const DIR_LABELS: Record<number, string> = { 0: '左', 1: '右', 2: '上', 3: '下' };
+const GOD_NAMES: Record<number, string> = { 2: '财神', 3: '福神', 4: '战神', 5: '穷神', 6: '衰神' };
 const TYPE_ORDER = [1, 2, 4, 3];
 const TYPE_FALLBACK: Record<number, string> = { 1: '寻游迷宫', 2: '隐藏迷宫', 4: '资源迷宫', 3: '限时活动' };
 const LIST_STATUS_LABEL: Record<string, string> = {
@@ -86,6 +87,9 @@ const MAZE_PURCHASE_ACTIONS: ReadonlySet<number> = new Set([
   TRIAL_MAZE_ACTION.BUY_REMOTE_DICE,
   TRIAL_MAZE_ACTION.BUY_STAMINA_MOVE,
   TRIAL_MAZE_ACTION.BUY_STAMINA_REMOTE_DICE,
+  TRIAL_MAZE_ACTION.SUMMON_GOD,
+  TRIAL_MAZE_ACTION.BANISH_GOD,
+  TRIAL_MAZE_ACTION.SELECT_EXCHANGE,
 ]);
 
 export function isMazePurchaseAction(action: number): boolean {
@@ -167,6 +171,8 @@ export interface TrialMazeBoardProps {
   onBanishGod: () => void;
   onBuyStamina: () => void;
   onBuyRemoteDice: () => void;
+  onBuyStaminaMove?: () => void;
+  onBuyStaminaRemoteDice?: () => void;
 }
 
 /** 纯展示棋盘（SSR 可测）：数值全部来自服务端状态投影，不在此计算任何发奖/移动。 */
@@ -190,6 +196,8 @@ export function TrialMazeBoard({
   onBanishGod,
   onBuyStamina,
   onBuyRemoteDice,
+  onBuyStaminaMove = () => {},
+  onBuyStaminaRemoteDice = () => {},
 }: TrialMazeBoardProps) {
   const activeItem = list.mazes.find((item) => item.trialId === activeTrialId) ?? null;
   const currentRun = run && run.trialId === activeTrialId ? run : null;
@@ -328,16 +336,24 @@ export function TrialMazeBoard({
                   onClick={onBuyStamina}
                   className={CHIP_BTN}
                 >
-                  购买体力（{stamina.buyGold} 元宝）
+                  购买体力（{stamina.nextBuyGold} 元宝）
                 </button>
                 <button
                   type="button"
                   data-testid="maze-buy-remote-btn"
-                  disabled={busy || !currentRun || currentRun.status !== 'ACTIVE'}
+                  disabled={
+                    busy ||
+                    !isActive ||
+                    stamina.stamina <= 0 ||
+                    currentRun.player.remoteDice > 0 ||
+                    pending !== null ||
+                    (currentRun.turnLimit > 0 && (currentRun.turnRemaining ?? 0) <= 0) ||
+                    (currentRun.player.godId === 6 && remoteValue > 3)
+                  }
                   onClick={onBuyRemoteDice}
                   className={CHIP_BTN}
                 >
-                  购买遥控骰子（30 元宝）
+                  购买并使用遥控骰子（{list.prices.remoteDiceGold} 元宝）
                 </button>
                 {currentRun && currentRun.status === 'ACTIVE' ? (
                   <button
@@ -387,7 +403,7 @@ export function TrialMazeBoard({
                   </span>
                   <span data-testid="maze-god-status" className="text-[#e8c982]">
                     {currentRun.player.godId > 0
-                      ? `神仙附体 #${currentRun.player.godId}（剩余 ${currentRun.player.godTurns} 回合）`
+                      ? `${GOD_NAMES[currentRun.player.godId] ?? `神仙#${currentRun.player.godId}`}附体（剩余 ${currentRun.player.godTurns} 次有效移动）`
                       : '尚未召唤神仙'}
                   </span>
                   <div className="ml-auto flex items-center gap-1.5">
@@ -398,7 +414,7 @@ export function TrialMazeBoard({
                       onClick={onSummonGod}
                       className={CHIP_BTN}
                     >
-                      召唤神仙
+                      请神（{list.prices.summonGodGold} 元宝）
                     </button>
                     <button
                       type="button"
@@ -407,7 +423,7 @@ export function TrialMazeBoard({
                       onClick={onBanishGod}
                       className={CHIP_BTN}
                     >
-                      送走神仙
+                      送神（{list.prices.banishGodGold} 元宝）
                     </button>
                   </div>
                 </div>
@@ -476,7 +492,11 @@ export function TrialMazeBoard({
                     <button
                       type="button"
                       data-testid="maze-dice-btn"
-                      disabled={busy || stamina.stamina <= 0}
+                      disabled={
+                        busy ||
+                        stamina.stamina <= 0 ||
+                        (currentRun.turnLimit > 0 && (currentRun.turnRemaining ?? 0) <= 0)
+                      }
                       onClick={onDice}
                       className={GOLD_BTN}
                     >
@@ -497,6 +517,7 @@ export function TrialMazeBoard({
                             <button
                               key={value}
                               type="button"
+                              disabled={currentRun.player.godId === 6 && value > 3}
                               aria-pressed={selected}
                               data-testid={`maze-remote-value-${value}`}
                               onClick={() => onRemoteValueChange(value)}
@@ -514,7 +535,12 @@ export function TrialMazeBoard({
                       <button
                         type="button"
                         data-testid="maze-remote-dice-btn"
-                        disabled={busy || stamina.stamina <= 0 || currentRun.player.remoteDice <= 0}
+                        disabled={
+                          busy ||
+                          stamina.stamina <= 0 ||
+                          currentRun.player.remoteDice <= 0 ||
+                          (currentRun.player.godId === 6 && remoteValue > 3)
+                        }
                         onClick={onRemoteDice}
                         className={CHIP_BTN}
                       >
@@ -522,7 +548,31 @@ export function TrialMazeBoard({
                       </button>
                     </div>
                     {stamina.stamina <= 0 ? (
-                      <span className="text-[11px] text-[#e05a47]">体力不足，等待自然恢复或购买体力</span>
+                      <>
+                        <span className="text-[11px] text-[#e05a47]">体力不足，等待自然恢复或购买并立即移动</span>
+                        <button
+                          type="button"
+                          data-testid="maze-buy-stamina-move-btn"
+                          disabled={busy || stamina.buyTimes >= stamina.buyLimit}
+                          onClick={onBuyStaminaMove}
+                          className={CHIP_BTN}
+                        >
+                          买体力并随机掷骰（{stamina.nextBuyGold} 元宝）
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="maze-buy-stamina-remote-btn"
+                          disabled={
+                            busy ||
+                            stamina.buyTimes >= stamina.buyLimit ||
+                            (currentRun.player.godId === 6 && remoteValue > 3)
+                          }
+                          onClick={onBuyStaminaRemoteDice}
+                          className={CHIP_BTN}
+                        >
+                          买体力并遥控 {remoteValue} 点（{stamina.nextBuyGold} 元宝）
+                        </button>
+                      </>
                     ) : null}
                   </div>
                 ) : null}
@@ -587,13 +637,13 @@ export function TrialMazeBoard({
                     <div className="flex items-center gap-2">
                       <Gift size={16} aria-hidden="true" className="text-[#e8c982]" />
                       <div>
-                        <div className="text-[13px] font-semibold text-[#f8f5ec]">奇遇宝箱</div>
-                        <div className="text-[11px] text-[#d5dceb]/70">打开即可抽取一份随机奖励</div>
+                        <div className="text-[13px] font-semibold text-[#f8f5ec]">机会大转盘</div>
+                        <div className="text-[11px] text-[#d5dceb]/70">抽取一次机会事件</div>
                       </div>
                     </div>
                     <button type="button" data-testid="maze-chance-btn" disabled={busy} onClick={onChance} className={GOLD_BTN}>
                       <Gift size={14} aria-hidden="true" />
-                      开启宝箱
+                      转动转盘
                     </button>
                   </div>
                 ) : null}
@@ -875,7 +925,16 @@ export function TrialMazePanel({ initialTrialId, onLaunchBattle }: TrialMazePane
         onSummonGod={() => submitAction('god', { action: TRIAL_MAZE_ACTION.SUMMON_GOD })}
         onBanishGod={() => submitAction('banish', { action: TRIAL_MAZE_ACTION.BANISH_GOD })}
         onBuyStamina={() => submitAction('buyStamina', { action: TRIAL_MAZE_ACTION.BUY_STAMINA })}
-        onBuyRemoteDice={() => submitAction('buyRemoteDice', { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE })}
+        onBuyRemoteDice={() =>
+          submitAction('buyRemoteDice', { action: TRIAL_MAZE_ACTION.BUY_REMOTE_DICE, diceNum: remoteValue })
+        }
+        onBuyStaminaMove={() => submitAction('buyStaminaMove', { action: TRIAL_MAZE_ACTION.BUY_STAMINA_MOVE })}
+        onBuyStaminaRemoteDice={() =>
+          submitAction('buyStaminaRemoteDice', {
+            action: TRIAL_MAZE_ACTION.BUY_STAMINA_REMOTE_DICE,
+            diceNum: remoteValue,
+          })
+        }
       />
     </div>
   );

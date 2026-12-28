@@ -101,6 +101,8 @@ export type ModalEntry =
   | { id: string; type: 'wp10-equipment' }
   | { id: string; type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' | 'dungeons' }
   | { id: string; type: 'heaven-expedition' }
+  | { id: string; type: 'trial-maze' }
+  | { id: string; type: 'anecdote' }
   | { id: string; type: 'mail' }
   | { id: string; type: 'shop'; initialTab?: ShopModalTab }
   | { id: string; type: 'player-mall'; initialTab?: 'goods' | 'recharge' | 'privilege' | 'vip' | 'activity' | 'egg' }
@@ -139,6 +141,8 @@ export type ModalInput =
   | { type: 'wp10-equipment' }
   | { type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' | 'dungeons' }
   | { type: 'heaven-expedition' }
+  | { type: 'trial-maze' }
+  | { type: 'anecdote' }
   | { type: 'mail' }
   | { type: 'shop'; initialTab?: ShopModalTab }
   | { type: 'player-mall'; initialTab?: 'goods' | 'recharge' | 'privilege' | 'vip' | 'activity' | 'egg' }

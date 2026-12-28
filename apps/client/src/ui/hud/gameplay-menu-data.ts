@@ -22,6 +22,8 @@ export type GameplayModalType =
   | 'artifact-gem'
   | 'p7-pve-towers'
   | 'heaven-expedition'
+  | 'trial-maze'
+  | 'anecdote'
   | 'adventure'
   | 'arena'
   | 'pvp'
@@ -155,6 +157,26 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
 
 /** Wave 6B 天界征战：独立于原玩法解锁表，Lv.1 即可进入无限幻境·试炼。 */
 export const WAVE6B_DRAWER_ENTRIES: readonly MoreMenuEntry[] = [
+  {
+    modal: 'trial-maze',
+    title: '试炼迷宫',
+    shortTitle: '迷宫',
+    description: '寻游探索 · 遥控骰子',
+    unlockLevel: 25,
+    fallbackIcon: Compass,
+    icon: Compass,
+    tone: 'teal',
+  },
+  {
+    modal: 'anecdote',
+    title: '外传战役',
+    shortTitle: '外传',
+    description: '英雄外传 · 精英战役',
+    unlockLevel: 30,
+    fallbackIcon: BookMarked,
+    icon: BookMarked,
+    tone: 'crimson',
+  },
   {
     modal: 'heaven-expedition',
     title: '天界征战',
