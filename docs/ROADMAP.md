@@ -8,7 +8,8 @@
 
 > **状态更新（2026-12-28 · Wave R5 / `v1.0.0-ts` 正式发版）**：
 > - **阶段 1–5（Wave R1–R5）已全部合入 `main` 并打正式 Release Tag `v1.0.0-ts`**：Wave R1 发奖与存档安全（`de958d4`）、Wave A1/A2/C/D 美术与 3D 管线（`1494b1d` / `cdbd919` / `1d1fdc5` / `a7d9abb`）、Wave R3 双轨清理与战力统一（`1c39ba7`）、Wave R4 主城/军团/社交/任务与 r4-art 美术全量升级（`f4847a7`）、Wave R5 阶段 5 收口（RMB 直购礼包配置框架、至尊任务 `id=6`、星灵科技修为扣费与 760 行 `army_stars`、主城/战场 DrawCall ≤80、Chrome 110 CSS 门禁、全量无缓存门禁与 Release APK + MuMu 12 实机终验）。
-> - **v1.0.0-ts 已知后续项（不阻塞发版，见阶段 5 报告与 R5 交接单 §11）**：14 全量武将表同名去重与存档映射迁移、31/32 地宫/洞天协议深度、07–12 养成长尾（橙宝石摘除、法宝降级返还）、131 名仅基线武将迁入共享骨架后评估退役 `models/heroes/`、其余超大前端面板渐进拆分、已合入历史分支清理（需负责人二次确认）。
+> - **v1.0.0-ts 已知后续项（不阻塞发版，见阶段 5 报告与 R5 交接单 §11）**：31/32 地宫/洞天协议深度、07–12 养成长尾（橙宝石摘除、法宝降级返还）、131 名仅基线武将迁入共享骨架后评估退役 `models/heroes/`、其余超大前端面板渐进拆分、已合入历史分支清理（需负责人二次确认）。
+> - **阶段 5 长尾 Ch.14 已补交（2026-12-28，`613a070`）**：全量武将表同名去重清洗 + 存档/备份旧 ID 规范化迁移（448→421 将，27 组跨品质同名保留，目录/资产/wp14a 映射全量重生成；详见 [`HANDOFF-20261228-STAGE5-HERO-DEDUPE.md`](./memory/handoffs/HANDOFF-20261228-STAGE5-HERO-DEDUPE.md)）。
 > - 下方 2026-12-26 状态块保留为历史记录，其中“进行中”事项以上述更新为准。
 
 > **状态更新（2026-12-26 · 结合 DSH 实况重排）**：
@@ -30,6 +31,7 @@
 - [x] **Phase 10（WP23–WP26 / WP30）& UI 双线重构**：独立 `apps/admin` 运营后台、一体化「万宝天阁」玩家商城、PostgreSQL 16 双栈迁移与旧后台退役（已完成并合入 `main`：`c67a6b4` / `8fca234` / `4997204`）
 - [ ] **Phase 11-A（Wave A2 审计与 P1/P2 已收口待合入 main）：美术底座离线生产（v2.1.0 已完工）与解耦视听接入（Wave A0/A1 已合入 main；Wave A2 已在 `feat/art-wave-a2-vfx-sfx` 完成 2 P1 + 5 P2 收口与真机全量回归）**（详见 [`art/UNIFIED_ART_UPGRADE_PLAN.md`](./art/UNIFIED_ART_UPGRADE_PLAN.md)、[`HANDOFF-20261226-WAVE-A1-DONE.md`](./memory/handoffs/HANDOFF-20261226-WAVE-A1-DONE.md) 与 [`HANDOFF-20261226-WAVE-A2-DONE.md`](./memory/handoffs/HANDOFF-20261226-WAVE-A2-DONE.md)；Wave A2 含 Ch.80 技能 VFX 数据驱动派发/分档懒加载、Ch.79 原版 88 战斗 SFX 与经典怀旧 BGM 切换、Ch.78 VO 总线预留、3D 资产 gltf-transform 压缩与按需加载规范）
 - [ ] **Phase 11-B（Wave A2 完成后启动）：全量 81 章玩法对照修复（含合并原 Wave A3/A4 强耦合 3D 接入）+ WP29 性能精修与 `v1.0.0-ts` 发版**（详见 [`FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md`](./FULL-GAMEPLAY-PARITY-DIFF-REPORT-20261225.md) 第零章）
+- [x] Ch.14 · 448 武将表同名去重清洗（已完成 — 2026-12-28，`613a070`，详见 [`HANDOFF-20261228-STAGE5-HERO-DEDUPE.md`](./memory/handoffs/HANDOFF-20261228-STAGE5-HERO-DEDUPE.md)）
 
 ---
 
