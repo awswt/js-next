@@ -17,12 +17,18 @@ import {
   P7_DONGTIAN_GRAVE_SQLITE_DDL,
   p7DongtianDispatchesPg,
   p7DongtianDispatchesSqlite,
+  p7DongtianDispatchEventsPg,
+  p7DongtianDispatchEventsSqlite,
   p7DongtianResearchPg,
   p7DongtianResearchSqlite,
   p7ExploreDailyPg,
   p7ExploreDailySqlite,
+  p7GraveCampaignPg,
+  p7GraveCampaignSqlite,
   p7GraveClearsPg,
   p7GraveClearsSqlite,
+  p7GraveInfoPg,
+  p7GraveInfoSqlite,
   p7GraveProgressPg,
   p7GraveProgressSqlite,
 } from '../db/p7-dongtian-grave.schema.js';
@@ -109,13 +115,16 @@ afterAll(async () => {
 }, 30_000);
 
 describe('R3-B 双端 DB Schema 与鉴权边界', () => {
-  it('SQLite 与 PostgreSQL 五张表列定义与表名逐列对齐，DDL 各含 8 条语句', () => {
+  it('SQLite 与 PostgreSQL 八张表列定义与表名逐列对齐，DDL 各含 11 条语句', () => {
     const pairs = [
       [p7GraveProgressSqlite, p7GraveProgressPg],
       [p7GraveClearsSqlite, p7GraveClearsPg],
       [p7DongtianDispatchesSqlite, p7DongtianDispatchesPg],
       [p7DongtianResearchSqlite, p7DongtianResearchPg],
       [p7ExploreDailySqlite, p7ExploreDailyPg],
+      [p7GraveInfoSqlite, p7GraveInfoPg],
+      [p7GraveCampaignSqlite, p7GraveCampaignPg],
+      [p7DongtianDispatchEventsSqlite, p7DongtianDispatchEventsPg],
     ] as const;
     for (const [sq, pg] of pairs) {
       const sqCfg = getSqliteTableConfig(sq);
@@ -123,8 +132,8 @@ describe('R3-B 双端 DB Schema 与鉴权边界', () => {
       expect(sqCfg.name).toBe(pgCfg.name);
       expect(sqCfg.columns.map((c) => c.name)).toEqual(pgCfg.columns.map((c) => c.name));
     }
-    expect(P7_DONGTIAN_GRAVE_SQLITE_DDL).toHaveLength(8);
-    expect(P7_DONGTIAN_GRAVE_PG_DDL).toHaveLength(8);
+    expect(P7_DONGTIAN_GRAVE_SQLITE_DDL).toHaveLength(11);
+    expect(P7_DONGTIAN_GRAVE_PG_DDL).toHaveLength(11);
   });
 
   it('未登录访问状态与操作端点一律 401', async () => {
