@@ -9,11 +9,18 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt } from 'drizzle-orm';
 import {
+  INITIAL_MAIN_HERO_DIVINE_SOUL,
+  INITIAL_MAIN_HERO_PRACTICE,
   WP12_FLIP_DAILY_BUY_LIMIT,
   WP12_FLIP_DAILY_FREE_SLOTS,
   ORIGINAL_TREASURE_REWARD_SPECS,
+  Wave6cPatrolConfigSchema,
+  Wave6cPatrolSlotBuyResponseSchema,
+  Wave6cPatrolSlotsViewSchema,
+  Wave6cTalismanExchangeResultSchema,
+  Wave6cTrainingStateSchema,
   Wp12ContentFileSchema,
   buildBattleGuides,
   buildCityEventRewardBundle,
@@ -87,6 +94,11 @@ import {
   type Wp12TipSeenResponse,
   type Wp12TriggerType,
   type Wp12Wallet,
+  type Wave6cPatrolConfig,
+  type Wave6cPatrolSlotBuyResponse,
+  type Wave6cPatrolSlotsView,
+  type Wave6cTalismanExchangeResult,
+  type Wave6cTrainingState,
   type Wp12UnlockTipView,
   Wp12ContentOverviewResponseSchema,
   Wp12CodexStateResponseSchema,
@@ -146,6 +158,7 @@ import { buildConfiguredEnemyUnits } from './arena.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { settlePlayerState, utcDateString } from './player-state.js';
 import { applyRewards } from './rewards.js';
+import { recordPlayerConsumeInTx } from './p97-consume-ledger.js';
 
 type Repos = ReturnType<typeof createRepositories>;
 
@@ -1560,7 +1573,7 @@ export async function getWp12PatrolState(ctx: AppContext, playerId: string): Pro
       sinceEnchant: 0,
       updatedAt: now,
     };
-  const payload = {
+  const payload: Record<string, unknown> = {
     events: data.patrol.events,
     areaBonuses: data.patrol.areaBonuses,
     areaBonusValues: data.patrol.areaBonuses.map((bonus) => ({
@@ -1578,11 +1591,17 @@ export async function getWp12PatrolState(ctx: AppContext, playerId: string): Pro
     flip: flipStateView(flipRow),
     wallet: walletFromRow(player),
   };
+  const wave6cConfig = await loadWave6cPatrolConfig(ctx.tables.dir);
+  if (wave6cConfig) {
+    payload.patrolSlots = await buildWp12PatrolSlotsView(exec, repos, playerId, wave6cConfig, now);
+    payload.training = await buildWp12TrainingState(repos, playerId, wave6cConfig, now);
+  }
   return Wp12PatrolStateResponseSchema.parse(payload);
 }
 
 export async function startWp12Patrol(ctx: AppContext, playerId: string): Promise<Wp12PatrolStartResponse> {
   const data = await loadWp12Content(ctx.tables.dir);
+  const wave6cConfig = await loadWave6cPatrolConfig(ctx.tables.dir);
   const now = ctx.now();
 
   const session = await ctx.db.withTransaction(async (tx) => {
@@ -1596,6 +1615,21 @@ export async function startWp12Patrol(ctx: AppContext, playerId: string): Promis
       .limit(1);
     if (existing[0]) {
       throw appError('CONFLICT', '已有进行中的城市巡查', { sessionId: existing[0].id });
+    }
+    if (wave6cConfig && wave6cConfig.patrol.enforceDailyLimit) {
+      const tiers = sortedPatrolTiers(wave6cConfig);
+      const rawPurchased = await repos.wp7.currencies.get(playerId, WAVE6C_PATROL_SLOT_KEY);
+      const purchased = normalizePurchasedSlot(wave6cConfig, rawPurchased);
+      const limit = Math.max(wave6cConfig.patrol.baseSlots, purchased);
+      const usedToday = await countPatrolDispatchesToday(tx, playerId, now);
+      if (usedToday >= limit) {
+        const nextTier = tiers.find((tier) => tier.slot > purchased) ?? null;
+        throw appError(
+          'CONFLICT',
+          `今日巡查派发次数已达上限（${limit} 次），购买巡查槽位可提升派发上限`,
+          { usedToday, limit, nextSlot: nextTier?.slot ?? null, nextCost: nextTier?.cost ?? null },
+        );
+      }
     }
     const roll = seedToRoll(ctx.nextSeed());
     const event = pickPatrolEvent(data.patrol.events.filter(isPatrolEventSupported), roll);
@@ -1954,5 +1988,445 @@ export async function interactWithWp12FriendBuilding(
       wallet,
     };
     return Wp12FriendInteractResponseSchema.parse(payload);
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Wave 6C T6C-1：巡查槽位购买、练功房特训与特训符兑换（自设字段见配置表）          */
+/* -------------------------------------------------------------------------- */
+
+/** 已购巡查槽位档位持久化键（wp7 玩家货币表，值 = 已购最高档位槽位数；未购时不写行）。 */
+export const WAVE6C_PATROL_SLOT_KEY = 'wp12_patrol_slots';
+/** 每日特训已使用次数计数器键（wp7 每日计数器表，dateKey 为 UTC 日期）。 */
+const WAVE6C_TRAINING_COUNTER_KEY = 'wp12_training_used';
+
+const patrolConfigCache = new Map<string, Promise<Wave6cPatrolConfig | null>>();
+
+/**
+ * 加载 Wave 6C 巡查/特训/黑市配置表。
+ * - 缺失文件返回 null（调用方 fail-closed 保持既有行为）；
+ * - JSON 损坏或不符合 schema 时抛出 INTERNAL_ERROR；
+ * - 环境变量 WAVE6C_PATROL_FILE 存在时仅读取该路径（供测试隔离，不回退仓库默认表）。
+ */
+export function loadWave6cPatrolConfig(tablesDir: string): Promise<Wave6cPatrolConfig | null> {
+  const envPath = process.env.WAVE6C_PATROL_FILE?.trim();
+  const cacheKey = envPath ? `env:${path.resolve(envPath)}` : `dir:${path.resolve(tablesDir)}`;
+  const cached = patrolConfigCache.get(cacheKey);
+  if (cached) return cached;
+  const promise = (async (): Promise<Wave6cPatrolConfig | null> => {
+    const candidates = envPath
+      ? [path.resolve(envPath)]
+      : [
+          path.join(tablesDir, 'wave6c-patrol.json'),
+          path.resolve(SERVER_ROOT, '../../data/tables/seed/wave6c-patrol.json'),
+        ];
+    let filePath: string | null = null;
+    for (const candidate of candidates) {
+      try {
+        await readFile(candidate, 'utf8');
+        filePath = candidate;
+        break;
+      } catch {
+        // 尝试下一个候选路径
+      }
+    }
+    if (!filePath) return null;
+    const rawText = await readFile(filePath, 'utf8');
+    let rawJson: unknown;
+    try {
+      rawJson = JSON.parse(rawText) as unknown;
+    } catch {
+      throw appError('INTERNAL_ERROR', 'Wave 6C 巡查配置 wave6c-patrol.json JSON 解析失败');
+    }
+    const parsed = Wave6cPatrolConfigSchema.safeParse(rawJson);
+    if (!parsed.success) {
+      throw appError('INTERNAL_ERROR', 'Wave 6C 巡查配置 wave6c-patrol.json 校验失败', {
+        issue: parsed.error.issues[0]?.message,
+      });
+    }
+    return freezeDeep(parsed.data);
+  })().catch((error: unknown) => {
+    patrolConfigCache.delete(cacheKey);
+    throw error;
+  });
+  patrolConfigCache.set(cacheKey, promise);
+  return promise;
+}
+
+/** 仅测试/热更使用：清空 Wave 6C 配置缓存。 */
+export function clearWave6cPatrolConfigCache(): void {
+  patrolConfigCache.clear();
+}
+
+function sortedPatrolTiers(config: Wave6cPatrolConfig) {
+  return config.buyPatrolSlots.slice().sort((a, b) => a.slot - b.slot);
+}
+
+function normalizePurchasedSlot(config: Wave6cPatrolConfig, raw: number): number {
+  const value = Math.max(0, Math.floor(raw));
+  return sortedPatrolTiers(config).some((tier) => tier.slot === value) ? value : 0;
+}
+
+function wave6cDayBounds(now: number): { dayStart: number; dayEnd: number } {
+  const [year, month, day] = utcDateString(now).split('-').map(Number) as [number, number, number];
+  const dayStart = Date.UTC(year, month - 1, day);
+  return { dayStart, dayEnd: dayStart + 86_400_000 };
+}
+
+async function countPatrolDispatchesToday(
+  exec: DbExecutor,
+  playerId: string,
+  now: number,
+): Promise<number> {
+  const { dayStart, dayEnd } = wave6cDayBounds(now);
+  const rows = await exec
+    .select({ id: p9Wp12PatrolSessions.id })
+    .from(p9Wp12PatrolSessions)
+    .where(
+      and(
+        eq(p9Wp12PatrolSessions.playerId, playerId),
+        gte(p9Wp12PatrolSessions.startedAt, dayStart),
+        lt(p9Wp12PatrolSessions.startedAt, dayEnd),
+      ),
+    );
+  return rows.length;
+}
+
+async function buildWp12PatrolSlotsView(
+  exec: DbExecutor,
+  repos: Repos,
+  playerId: string,
+  config: Wave6cPatrolConfig,
+  now: number,
+): Promise<Wave6cPatrolSlotsView> {
+  const tiers = sortedPatrolTiers(config);
+  const rawPurchased = await repos.wp7.currencies.get(playerId, WAVE6C_PATROL_SLOT_KEY);
+  const purchasedSlot = normalizePurchasedSlot(config, rawPurchased);
+  const currentSlots = Math.max(config.patrol.baseSlots, purchasedSlot);
+  const nextTier = tiers.find((tier) => tier.slot > purchasedSlot) ?? null;
+  const usedToday = await countPatrolDispatchesToday(exec, playerId, now);
+  const currency = config.patrol.costCurrency;
+  const currencyLabel =
+    config.patrol.costCurrencyLabel ?? (currency === 'copper' ? '铜钱' : currency);
+  return Wave6cPatrolSlotsViewSchema.parse({
+    baseSlots: config.patrol.baseSlots,
+    currentSlots,
+    purchasedSlot: purchasedSlot > 0 ? purchasedSlot : null,
+    currency,
+    currencyLabel,
+    dailyLimitEnabled: config.patrol.enforceDailyLimit,
+    dispatchesUsedToday: usedToday,
+    dispatchesRemainingToday: Math.max(0, currentSlots - usedToday),
+    tiers: tiers.map((tier) => ({
+      slot: tier.slot,
+      cost: tier.cost,
+      status: tier.slot <= purchasedSlot ? 'owned' : nextTier?.slot === tier.slot ? 'next' : 'locked',
+      owned: tier.slot <= purchasedSlot,
+      next: nextTier?.slot === tier.slot,
+    })),
+    nextSlot: nextTier?.slot ?? null,
+    nextCost: nextTier?.cost ?? null,
+  });
+}
+
+async function readMainHeroCurrency(
+  repos: Repos,
+  playerId: string,
+): Promise<{ practice: number; divineSoul: number }> {
+  const row = await repos.mainHero.getCurrencies(playerId);
+  return {
+    practice: row?.practice ?? INITIAL_MAIN_HERO_PRACTICE,
+    divineSoul: row?.divineSoul ?? INITIAL_MAIN_HERO_DIVINE_SOUL,
+  };
+}
+
+async function buildWp12TrainingState(
+  repos: Repos,
+  playerId: string,
+  config: Wave6cPatrolConfig,
+  now: number,
+): Promise<Wave6cTrainingState> {
+  const cfg = config.trainingTalisman;
+  const dateKey = utcDateString(now);
+  const used = await repos.wp7.counters.get(playerId, dateKey, WAVE6C_TRAINING_COUNTER_KEY);
+  const freeUsed = Math.min(cfg.freePerDay, Math.max(0, used));
+  const item = await repos.inventory.findByPlayerItem(playerId, cfg.itemId, 0);
+  const hero = await readMainHeroCurrency(repos, playerId);
+  return Wave6cTrainingStateSchema.parse({
+    dateKey,
+    talismanItemId: cfg.itemId,
+    talismanName: cfg.name,
+    talismanDesc: cfg.desc,
+    talismanOwned: Math.max(0, item?.quantity ?? 0),
+    perTrainingCost: cfg.perTrainingCost,
+    freePerDay: cfg.freePerDay,
+    freeUsed,
+    freeRemaining: Math.max(0, cfg.freePerDay - used),
+    practiceReward: cfg.practiceReward,
+    practiceBalance: Math.max(0, hero.practice),
+    exchange: {
+      costCurrency: cfg.exchange.costCurrency,
+      costCurrencyLabel: cfg.exchange.costCurrencyLabel,
+      costAmount: cfg.exchange.costAmount,
+      receive: cfg.exchange.receive,
+      maxPerCall: cfg.exchange.maxPerCall ?? 10,
+      currencyOwned: Math.max(0, hero.practice),
+    },
+  });
+}
+
+/** POST /wp12/patrol/slots/buy：按档位递增购买巡查槽位（铜钱或其他 wp7 货币）。 */
+export async function buyWp12PatrolSlot(
+  ctx: AppContext,
+  playerId: string,
+  input: { slot: number },
+): Promise<Wave6cPatrolSlotBuyResponse> {
+  const config = await loadWave6cPatrolConfig(ctx.tables.dir);
+  if (!config) throw appError('INTERNAL_ERROR', '未找到 Wave 6C 巡查配置 wave6c-patrol.json');
+  const tiers = sortedPatrolTiers(config);
+  const tier = tiers.find((item) => item.slot === input.slot);
+  if (!tier) {
+    throw appError('VALIDATION_ERROR', `无效的巡查槽位档位: ${String(input.slot)}`, {
+      validSlots: tiers.map((item) => item.slot),
+    });
+  }
+  const now = ctx.now();
+  const currency = config.patrol.costCurrency;
+  const currencyLabel =
+    config.patrol.costCurrencyLabel ?? (currency === 'copper' ? '铜钱' : currency);
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) toWalletOnMissing();
+    const rawPurchased = await repos.wp7.currencies.get(playerId, WAVE6C_PATROL_SLOT_KEY);
+    const purchased = normalizePurchasedSlot(config, rawPurchased);
+    const nextTier = tiers.find((item) => item.slot > purchased) ?? null;
+    if (!nextTier) {
+      throw appError('CONFLICT', '已购买全部巡查槽位档位', { currentSlot: purchased });
+    }
+    if (tier.slot <= purchased) {
+      throw appError('CONFLICT', `巡查槽位档位 ${tier.slot} 已购买，不能重复购买`, {
+        requestedSlot: tier.slot,
+        currentSlot: purchased,
+      });
+    }
+    if (tier.slot !== nextTier.slot) {
+      throw appError('CONFLICT', `巡查槽位必须按档位顺序购买，下一可购档位为 ${nextTier.slot}`, {
+        requestedSlot: tier.slot,
+        expectedSlot: nextTier.slot,
+        currentSlot: purchased,
+      });
+    }
+    if (currency === 'copper') {
+      if (player.copper < tier.cost) {
+        throw appError('INSUFFICIENT_RESOURCES', `铜钱不足（需要 ${tier.cost}，当前 ${player.copper}）`, {
+          required: tier.cost,
+          current: player.copper,
+        });
+      }
+      await repos.players.update(playerId, { copper: player.copper - tier.cost, updatedAt: now });
+    } else {
+      const ok = await repos.wp7.currencies.trySpend(playerId, currency, tier.cost, now);
+      if (!ok) {
+        const current = await repos.wp7.currencies.get(playerId, currency);
+        throw appError('INSUFFICIENT_RESOURCES', `${currencyLabel}不足（需要 ${tier.cost}，当前 ${current}）`, {
+          required: tier.cost,
+          current,
+        });
+      }
+    }
+    if (tier.cost > 0) {
+      await recordPlayerConsumeInTx(
+        tx,
+        playerId,
+        tier.cost,
+        currency,
+        'wp12_patrol_slot',
+        `slot:${tier.slot}`,
+        `wp12:patrol-slot:${playerId}:${tier.slot}`,
+        now,
+        ctx.db.dialect,
+      );
+    }
+    await repos.wp7.currencies.add(playerId, WAVE6C_PATROL_SLOT_KEY, tier.slot - purchased, now);
+    const patrolSlots = await buildWp12PatrolSlotsView(tx, repos, playerId, config, now);
+    return Wave6cPatrolSlotBuyResponseSchema.parse({
+      purchaseId: randomUUID(),
+      slot: tier.slot,
+      cost: tier.cost,
+      currency,
+      currencyLabel,
+      purchasedSlot: tier.slot,
+      currentSlots: patrolSlots.currentSlots,
+      patrolSlots,
+    });
+  });
+}
+
+/** GET /wp12/training/state：练功房特训状态（免费次数、特训符持有与兑换比）。 */
+export async function getWp12TrainingState(
+  ctx: AppContext,
+  playerId: string,
+): Promise<Wave6cTrainingState> {
+  const config = await loadWave6cPatrolConfig(ctx.tables.dir);
+  if (!config) throw appError('INTERNAL_ERROR', '未找到 Wave 6C 巡查配置 wave6c-patrol.json');
+  const repos = createRepositories(ctx.db.db);
+  const player = await repos.players.findById(playerId);
+  if (!player) toWalletOnMissing();
+  return buildWp12TrainingState(repos, playerId, config, ctx.now());
+}
+
+export interface TrainingTalismanGateResult {
+  /** 本次训练的总次数（1..10）。 */
+  times: number;
+  /** 实际消耗的每日免费次数。 */
+  freeUsed: number;
+  /** 实际消耗的特训符张数。 */
+  talismanSpent: number;
+  /** 剩余每日免费次数（本次结算后）。 */
+  freeRemaining: number;
+  /** 本次结算后玩家持有的特训符张数（练功房真实道具库存）。 */
+  talismanOwned: number;
+}
+
+/**
+ * T6C-2 特训符消耗门：挂在真实练功房训练入口 POST /heroes/:id/training（action=train）的事务内，
+ * 必须在 handleTrainingAction 之前调用（同事务回滚，扣符与训练成败原子一致）。
+ *
+ * - 每日前 freePerDay 次训练 0 消耗（按 times 逐次计，可跨免费/付费两段）；
+ * - 超出后每次训练消耗 perTrainingCost 张特训符，库存不足抛 INSUFFICIENT_RESOURCES；
+ * - 逐次扣减写 `recordPlayerConsumeInTx` 消费账本，幂等键按玩家+日期+当日已用次数定位。
+ */
+export async function consumeTrainingTalismanGate(
+  tx: DbExecutor,
+  repos: Repos,
+  playerId: string,
+  times: number,
+  config: Wave6cPatrolConfig,
+  now: number,
+  dialect?: Parameters<typeof recordPlayerConsumeInTx>[8],
+): Promise<TrainingTalismanGateResult> {
+  const cfg = config.trainingTalisman;
+  const dateKey = utcDateString(now);
+  const used = await repos.wp7.counters.get(playerId, dateKey, WAVE6C_TRAINING_COUNTER_KEY);
+  const freeLeft = Math.max(0, cfg.freePerDay - used);
+  const freeUsed = Math.min(freeLeft, times);
+  const paidTimes = Math.max(0, times - freeUsed);
+  const talismanNeeded = paidTimes * cfg.perTrainingCost;
+  let talismanSpent = 0;
+  let talismanOwned = 0;
+  if (talismanNeeded > 0) {
+    const row = await repos.inventory.findByPlayerItem(playerId, cfg.itemId, 0);
+    talismanOwned = row?.quantity ?? 0;
+    if (!row || talismanOwned < talismanNeeded) {
+      throw appError(
+        'INSUFFICIENT_RESOURCES',
+        `特训符不足（今日免费训练次数已用完，本次训练需要 ${talismanNeeded} 张，当前 ${talismanOwned} 张）`,
+        { required: talismanNeeded, current: talismanOwned, itemId: cfg.itemId },
+      );
+    }
+    if (talismanOwned - talismanNeeded <= 0) {
+      await repos.p5.growth.deleteInventoryRow(playerId, row.id);
+    } else {
+      await repos.p5.growth.updateInventoryQuantity(
+        playerId,
+        row.id,
+        talismanOwned - talismanNeeded,
+        now,
+      );
+    }
+    await recordPlayerConsumeInTx(
+      tx,
+      playerId,
+      talismanNeeded,
+      'item',
+      'wp9_training',
+      cfg.itemId,
+      `wp9:training:${playerId}:${dateKey}:${used}`,
+      now,
+      dialect,
+    );
+    talismanSpent = talismanNeeded;
+    talismanOwned -= talismanNeeded;
+  } else {
+    const row = await repos.inventory.findByPlayerItem(playerId, cfg.itemId, 0);
+    talismanOwned = row?.quantity ?? 0;
+  }
+  await repos.wp7.counters.increment(playerId, dateKey, WAVE6C_TRAINING_COUNTER_KEY, times, now);
+  return {
+    times,
+    freeUsed,
+    talismanSpent,
+    freeRemaining: Math.max(0, cfg.freePerDay - (used + times)),
+    talismanOwned,
+  };
+}
+
+/**
+ * POST /wp12/training/talisman/exchange：用战魂按配置兑换比兑换特训符（任务 2006 奖励亦发放同款道具）。
+ * 配置的 costCurrency 目前只支持主将战魂（practice）。
+ */
+export async function exchangeWp12TrainingTalisman(
+  ctx: AppContext,
+  playerId: string,
+  input: { quantity: number },
+): Promise<Wave6cTalismanExchangeResult> {
+  const config = await loadWave6cPatrolConfig(ctx.tables.dir);
+  if (!config) throw appError('INTERNAL_ERROR', '未找到 Wave 6C 巡查配置 wave6c-patrol.json');
+  const cfg = config.trainingTalisman;
+  const exchange = cfg.exchange;
+  const maxPerCall = exchange.maxPerCall ?? 10;
+  const quantity = Math.floor(input.quantity);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > maxPerCall) {
+    throw appError('VALIDATION_ERROR', `单次兑换数量必须在 1-${maxPerCall} 之间`, {
+      maxPerCall,
+      quantity: input.quantity,
+    });
+  }
+  if (exchange.costCurrency !== 'practice') {
+    throw appError('INTERNAL_ERROR', `暂不支持的特训符兑换货币: ${exchange.costCurrency}`);
+  }
+  const now = ctx.now();
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    const player = await repos.players.findByIdForUpdate(playerId);
+    if (!player) toWalletOnMissing();
+    const hero = await readMainHeroCurrency(repos, playerId);
+    const costPaid = exchange.costAmount * quantity;
+    if (hero.practice < costPaid) {
+      throw appError('INSUFFICIENT_RESOURCES', `${exchange.costCurrencyLabel}不足（需要 ${costPaid}，当前 ${hero.practice}）`, {
+        required: costPaid,
+        current: hero.practice,
+      });
+    }
+    await repos.mainHero.upsertCurrencies(playerId, hero.practice - costPaid, hero.divineSoul, now);
+    const received = exchange.receive * quantity;
+    await applyRewards(
+      repos,
+      ctx.tables,
+      playerId,
+      [{ type: 'ITEM', itemId: cfg.itemId, amount: received }],
+      now,
+    );
+    await recordPlayerConsumeInTx(
+      tx,
+      playerId,
+      costPaid,
+      'practice',
+      'wp12_talisman_exchange',
+      cfg.itemId,
+      `wp12:talisman-exchange:${randomUUID()}`,
+      now,
+      ctx.db.dialect,
+    );
+    const training = await buildWp12TrainingState(repos, playerId, config, now);
+    return Wave6cTalismanExchangeResultSchema.parse({
+      quantity,
+      costCurrency: exchange.costCurrency,
+      costCurrencyLabel: exchange.costCurrencyLabel,
+      costPaid,
+      received,
+      training,
+    });
   });
 }

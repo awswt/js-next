@@ -1,0 +1,731 @@
+{
+  "version": 1,
+  "meta": {
+    "costPerDraw": 400,
+    "dailyLimit": 5,
+    "singleDrawCount": 1,
+    "multiDrawCount": 5
+  },
+  "rows": [
+    {
+      "id": 1,
+      "level": 1,
+      "idtreasure_type": 4,
+      "param1": 40000,
+      "ratio": 100,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 2,
+      "level": 1,
+      "idtreasure_type": 6,
+      "param1": 100,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 3,
+      "level": 1,
+      "idtreasure_type": 7,
+      "param1": 20,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 4,
+      "level": 1,
+      "idtreasure_type": 8,
+      "param1": 10000,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 5,
+      "level": 1,
+      "idtreasure_type": 9,
+      "param1": 4,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 6,
+      "level": 1,
+      "idtreasure_type": 10,
+      "param1": 50,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 7,
+      "level": 1,
+      "idtreasure_type": 4,
+      "param1": 100000,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 8,
+      "level": 1,
+      "idtreasure_type": 6,
+      "param1": 400,
+      "ratio": 10,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 9,
+      "level": 2,
+      "idtreasure_type": 4,
+      "param1": 48000,
+      "ratio": 100,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 10,
+      "level": 2,
+      "idtreasure_type": 6,
+      "param1": 120,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 11,
+      "level": 2,
+      "idtreasure_type": 7,
+      "param1": 24,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 12,
+      "level": 2,
+      "idtreasure_type": 8,
+      "param1": 20000,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 13,
+      "level": 2,
+      "idtreasure_type": 9,
+      "param1": 4,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 14,
+      "level": 2,
+      "idtreasure_type": 10,
+      "param1": 60,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 15,
+      "level": 2,
+      "idtreasure_type": 4,
+      "param1": 120000,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 16,
+      "level": 2,
+      "idtreasure_type": 6,
+      "param1": 480,
+      "ratio": 10,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 17,
+      "level": 3,
+      "idtreasure_type": 4,
+      "param1": 56000,
+      "ratio": 60,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 18,
+      "level": 3,
+      "idtreasure_type": 6,
+      "param1": 140,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 19,
+      "level": 3,
+      "idtreasure_type": 7,
+      "param1": 28,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 20,
+      "level": 3,
+      "idtreasure_type": 8,
+      "param1": 30000,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 21,
+      "level": 3,
+      "idtreasure_type": 9,
+      "param1": 4,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 22,
+      "level": 3,
+      "idtreasure_type": 10,
+      "param1": 70,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 23,
+      "level": 3,
+      "idtreasure_type": 4,
+      "param1": 140000,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 24,
+      "level": 3,
+      "idtreasure_type": 6,
+      "param1": 520,
+      "ratio": 10,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 25,
+      "level": 4,
+      "idtreasure_type": 4,
+      "param1": 64000,
+      "ratio": 60,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 26,
+      "level": 4,
+      "idtreasure_type": 6,
+      "param1": 160,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 27,
+      "level": 4,
+      "idtreasure_type": 7,
+      "param1": 32,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 28,
+      "level": 4,
+      "idtreasure_type": 8,
+      "param1": 40000,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 29,
+      "level": 4,
+      "idtreasure_type": 9,
+      "param1": 4,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 30,
+      "level": 4,
+      "idtreasure_type": 10,
+      "param1": 80,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 31,
+      "level": 4,
+      "idtreasure_type": 4,
+      "param1": 160000,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 32,
+      "level": 4,
+      "idtreasure_type": 6,
+      "param1": 560,
+      "ratio": 10,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 33,
+      "level": 5,
+      "idtreasure_type": 4,
+      "param1": 72000,
+      "ratio": 60,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 34,
+      "level": 5,
+      "idtreasure_type": 6,
+      "param1": 180,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 35,
+      "level": 5,
+      "idtreasure_type": 7,
+      "param1": 36,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 36,
+      "level": 5,
+      "idtreasure_type": 8,
+      "param1": 50000,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 37,
+      "level": 5,
+      "idtreasure_type": 9,
+      "param1": 8,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 38,
+      "level": 5,
+      "idtreasure_type": 10,
+      "param1": 90,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 39,
+      "level": 5,
+      "idtreasure_type": 4,
+      "param1": 180000,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 40,
+      "level": 5,
+      "idtreasure_type": 6,
+      "param1": 600,
+      "ratio": 10,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 41,
+      "level": 6,
+      "idtreasure_type": 4,
+      "param1": 80000,
+      "ratio": 60,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 42,
+      "level": 6,
+      "idtreasure_type": 6,
+      "param1": 200,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 43,
+      "level": 6,
+      "idtreasure_type": 7,
+      "param1": 40,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 44,
+      "level": 6,
+      "idtreasure_type": 8,
+      "param1": 60000,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 45,
+      "level": 6,
+      "idtreasure_type": 9,
+      "param1": 8,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 46,
+      "level": 6,
+      "idtreasure_type": 10,
+      "param1": 100,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 47,
+      "level": 6,
+      "idtreasure_type": 4,
+      "param1": 200000,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 48,
+      "level": 6,
+      "idtreasure_type": 6,
+      "param1": 640,
+      "ratio": 10,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 49,
+      "level": 7,
+      "idtreasure_type": 4,
+      "param1": 88000,
+      "ratio": 60,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 50,
+      "level": 7,
+      "idtreasure_type": 6,
+      "param1": 220,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 51,
+      "level": 7,
+      "idtreasure_type": 7,
+      "param1": 44,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 52,
+      "level": 7,
+      "idtreasure_type": 8,
+      "param1": 70000,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 53,
+      "level": 7,
+      "idtreasure_type": 9,
+      "param1": 8,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 54,
+      "level": 7,
+      "idtreasure_type": 10,
+      "param1": 110,
+      "ratio": 20,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 55,
+      "level": 7,
+      "idtreasure_type": 4,
+      "param1": 220000,
+      "ratio": 10,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 56,
+      "level": 7,
+      "idtreasure_type": 6,
+      "param1": 680,
+      "ratio": 100,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 57,
+      "level": 8,
+      "idtreasure_type": 4,
+      "param1": 96000,
+      "ratio": 60,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 58,
+      "level": 8,
+      "idtreasure_type": 6,
+      "param1": 240,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 59,
+      "level": 8,
+      "idtreasure_type": 7,
+      "param1": 48,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 60,
+      "level": 8,
+      "idtreasure_type": 8,
+      "param1": 80000,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 61,
+      "level": 8,
+      "idtreasure_type": 9,
+      "param1": 8,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 62,
+      "level": 8,
+      "idtreasure_type": 10,
+      "param1": 120,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 63,
+      "level": 8,
+      "idtreasure_type": 4,
+      "param1": 240000,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 64,
+      "level": 8,
+      "idtreasure_type": 6,
+      "param1": 720,
+      "ratio": 10,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 65,
+      "level": 9,
+      "idtreasure_type": 4,
+      "param1": 104000,
+      "ratio": 60,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 66,
+      "level": 9,
+      "idtreasure_type": 6,
+      "param1": 260,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 67,
+      "level": 9,
+      "idtreasure_type": 7,
+      "param1": 52,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 68,
+      "level": 9,
+      "idtreasure_type": 8,
+      "param1": 90000,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 69,
+      "level": 9,
+      "idtreasure_type": 9,
+      "param1": 8,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 70,
+      "level": 9,
+      "idtreasure_type": 10,
+      "param1": 130,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 71,
+      "level": 9,
+      "idtreasure_type": 4,
+      "param1": 260000,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 72,
+      "level": 9,
+      "idtreasure_type": 6,
+      "param1": 760,
+      "ratio": 10,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 73,
+      "level": 10,
+      "idtreasure_type": 4,
+      "param1": 112000,
+      "ratio": 60,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 74,
+      "level": 10,
+      "idtreasure_type": 6,
+      "param1": 280,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 75,
+      "level": 10,
+      "idtreasure_type": 7,
+      "param1": 56,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 76,
+      "level": 10,
+      "idtreasure_type": 8,
+      "param1": 100000,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 77,
+      "level": 10,
+      "idtreasure_type": 9,
+      "param1": 8,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 78,
+      "level": 10,
+      "idtreasure_type": 10,
+      "param1": 140,
+      "ratio": 40,
+      "message": true,
+      "quality": 3
+    },
+    {
+      "id": 79,
+      "level": 10,
+      "idtreasure_type": 4,
+      "param1": 280000,
+      "ratio": 20,
+      "message": true,
+      "quality": 4
+    },
+    {
+      "id": 80,
+      "level": 10,
+      "idtreasure_type": 6,
+      "param1": 800,
+      "ratio": 10,
+      "message": true,
+      "quality": 4
+    }
+  ]
+}

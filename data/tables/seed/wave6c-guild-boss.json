@@ -1,0 +1,259 @@
+{
+  "guild_campaigns": [
+    {
+      "id": 1,
+      "idcampaign": 27,
+      "name": "西岐军演",
+      "hitpoint": 20000,
+      "valid_time": 172800,
+      "army_categorys": "3",
+      "refresh_cd": 172800,
+      "desc": "为了与朝歌大军抗衡，西岐军邀请你们同盟进行军演。推荐玩家挑战等级30。",
+      "boss_name": "姜子牙",
+      "boss_icon": 90,
+      "army_name": "西岐部队",
+      "daily_challenges": 3
+    },
+    {
+      "id": 2,
+      "start_level": 4,
+      "idcampaign": 27,
+      "name": "轩辕坟群妖之乱",
+      "hitpoint": 30000,
+      "valid_time": 345600,
+      "army_categorys": "10",
+      "refresh_cd": 1209600,
+      "desc": "轩辕坟群妖在受到招妖幡的鼓动后狂性大发，组成联军为祸人间。你的同盟为民除害而全体出动。推荐玩家挑战等级45。",
+      "boss_name": "妖魔之首",
+      "boss_icon": 6000,
+      "army_name": "妖兵部队",
+      "daily_challenges": 3
+    }
+  ],
+  "guild_campaign_bosss": [
+    {
+      "id": 1,
+      "idguild_campaign": 1,
+      "name": "西岐军统",
+      "hitpoint": 4000,
+      "count": 60,
+      "level": 1
+    },
+    {
+      "id": 2,
+      "idguild_campaign": 1,
+      "idboss": 1,
+      "name": "西岐军统",
+      "hitpoint": 10000,
+      "count": 60,
+      "level": 1
+    },
+    {
+      "id": 3,
+      "idguild_campaign": 1,
+      "idboss": 2,
+      "idarmy_category": 1,
+      "name": "姜子牙",
+      "hitpoint": 19000,
+      "count": 1,
+      "level": 1
+    },
+    {
+      "id": 4,
+      "idguild_campaign": 2,
+      "idarmy_category": 2,
+      "name": "妖族首领",
+      "hitpoint": 10000,
+      "count": 60,
+      "level": 4
+    },
+    {
+      "id": 5,
+      "idguild_campaign": 2,
+      "idboss": 1,
+      "idarmy_category": 3,
+      "name": "玄武",
+      "hitpoint": 28000,
+      "count": 1,
+      "level": 4
+    },
+    {
+      "id": 6,
+      "idguild_campaign": 2,
+      "idboss": 2,
+      "idarmy_category": 2,
+      "name": "妖族首领",
+      "level": 4,
+      "hitpoint": 18000,
+      "count": 100
+    }
+  ],
+  "guild_raid_bonuss": [
+    {
+      "id": 1,
+      "treasure_type": 15,
+      "count": 2,
+      "rate": 16
+    },
+    {
+      "id": 2,
+      "treasure_type": 16,
+      "count": 2,
+      "rate": 16
+    },
+    {
+      "id": 3,
+      "treasure_type": 17,
+      "count": 2,
+      "rate": 16
+    },
+    {
+      "id": 4,
+      "treasure_type": 9,
+      "count": 2,
+      "rate": 8
+    },
+    {
+      "id": 5,
+      "treasure_type": 10,
+      "count": 2,
+      "rate": 8
+    }
+  ],
+  "guild_raid_win_bonuss": [
+    {
+      "id": 1,
+      "idguild_campaign": 1,
+      "idtreasure_type": 3,
+      "param0": 2002,
+      "param1": 2,
+      "ratio": 30
+    },
+    {
+      "id": 2,
+      "idguild_campaign": 1,
+      "idtreasure_type": 3,
+      "param0": 2006,
+      "param1": 2,
+      "ratio": 30
+    },
+    {
+      "id": 3,
+      "idguild_campaign": 1,
+      "idtreasure_type": 3,
+      "param0": 2010,
+      "param1": 2,
+      "ratio": 30
+    },
+    {
+      "id": 4,
+      "idguild_campaign": 1,
+      "idtreasure_type": 3,
+      "param0": 2014,
+      "param1": 2,
+      "ratio": 30
+    },
+    {
+      "id": 5,
+      "idguild_campaign": 1,
+      "reserve": true,
+      "idtreasure_type": 15,
+      "param1": 20,
+      "ratio": 30
+    },
+    {
+      "id": 6,
+      "idguild_campaign": 1,
+      "reserve": true,
+      "idtreasure_type": 16,
+      "param1": 20,
+      "ratio": 30
+    },
+    {
+      "id": 7,
+      "idguild_campaign": 1,
+      "reserve": true,
+      "idtreasure_type": 17,
+      "param1": 20,
+      "ratio": 30
+    },
+    {
+      "id": 8,
+      "idguild_campaign": 2,
+      "idtreasure_type": 3,
+      "param0": 2004,
+      "param1": 2,
+      "ratio": 30
+    },
+    {
+      "id": 9,
+      "idguild_campaign": 2,
+      "idtreasure_type": 3,
+      "param0": 2008,
+      "param1": 2,
+      "ratio": 30
+    },
+    {
+      "id": 10,
+      "idguild_campaign": 2,
+      "idtreasure_type": 3,
+      "param0": 2012,
+      "param1": 2,
+      "ratio": 30
+    },
+    {
+      "id": 11,
+      "idguild_campaign": 2,
+      "idtreasure_type": 3,
+      "param0": 2016,
+      "param1": 2,
+      "ratio": 30
+    },
+    {
+      "id": 12,
+      "idguild_campaign": 2,
+      "idtreasure_type": 3,
+      "param0": 2032,
+      "param1": 2,
+      "ratio": 30
+    },
+    {
+      "id": 13,
+      "idguild_campaign": 2,
+      "idtreasure_type": 3,
+      "param0": 2034,
+      "param1": 2,
+      "ratio": 30
+    },
+    {
+      "id": 14,
+      "idguild_campaign": 2,
+      "reserve": true,
+      "idtreasure_type": 15,
+      "param1": 40,
+      "ratio": 30
+    },
+    {
+      "id": 15,
+      "idguild_campaign": 2,
+      "reserve": true,
+      "idtreasure_type": 16,
+      "param1": 40,
+      "ratio": 30
+    },
+    {
+      "id": 16,
+      "idguild_campaign": 2,
+      "reserve": true,
+      "idtreasure_type": 17,
+      "param1": 40,
+      "ratio": 30
+    }
+  ],
+  "combat": {
+    "enemyHeroId": "hero_gen_69",
+    "enemyStar": 5,
+    "enemySlot": 4,
+    "maxRounds": 20
+  }
+}

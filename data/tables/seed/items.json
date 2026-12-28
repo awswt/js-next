@@ -1094,5 +1094,17 @@
     "enhanceGrowthPct": 0,
     "icon": "relic",
     "description": "法宝锻造与进阶所需的法宝精魄。"
+  },
+  {
+    "id": "item_training_talisman",
+    "name": "特训符",
+    "category": "CONSUMABLE",
+    "quality": "PURPLE",
+    "bonuses": [],
+    "basePrice": 500,
+    "stackable": true,
+    "enhanceGrowthPct": 0,
+    "icon": "training_talisman",
+    "description": "练功房特训所需消耗品。每日免费次数用尽后每次特训消耗 1 张，可通过任务 2006 或战魂兑换获得。"
   }
 ]

@@ -26,6 +26,7 @@ import {
   WP7_BUYBACK_WINDOW_MS,
   WP7_DEPOT_BASE_SLOTS,
   WP7_DEPOT_SLOTS_PER_TIER,
+  Wave6cBlackMarketStateSchema,
   Wp7BuyResponseSchema,
   Wp7BuybackResponseSchema,
   Wp7DepotExpandResponseSchema,
@@ -35,6 +36,7 @@ import {
   calcBuybackPrice,
   calcDepotSlots,
   calcWealthExchange,
+  createSeededRng,
   mysterySpecialDayOffsetForTime,
   parseWp10InstanceCurrencyId,
   resolveActiveMysterySpecialDay,
@@ -69,6 +71,9 @@ import {
   type Wp7WalletSnapshot,
   type Wp7WealthExchangeResponse,
   type Wp7WealthExchangeState,
+  type Wave6cBlackMarketOffer,
+  type Wave6cBlackMarketState,
+  type Wave6cPatrolConfig,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
 import { SERVER_ROOT } from '../config/table-loader.js';
@@ -78,6 +83,7 @@ import { createRepositories, type Repositories } from '../db/repositories.js';
 import type { PlayerRow, Wp7ShopPurchaseRow } from '../db/schema.js';
 import { appError } from '../lib/errors.js';
 import { applyRewards } from './rewards.js';
+import { loadWave6cPatrolConfig } from './wp12-content.js';
 
 type MysteryTemplateRow = Wp7MysteryShopItemTemplate;
 type MysterySpecialTemplateRow = Wp7MysteryShopSpecialItemTemplate;
@@ -996,6 +1002,161 @@ function buildMysteryOfferDraft(
 }
 
 /* -------------------------------------------------------------------------- */
+/* 3.1 Wave 6C T6C-2：黑市（刷新确定性生成折扣货架与限购，配置缺失 fail-closed）     */
+/* -------------------------------------------------------------------------- */
+
+const BLACK_MARKET_OFFER_PREFIX = 'black:';
+const BLACK_MARKET_COUNTER_PREFIX = 'black:';
+
+function utcDayStart(now: number): number {
+  const [year, month, day] = utcDateKey(now).split('-').map(Number) as [number, number, number];
+  return Date.UTC(year, month - 1, day);
+}
+
+function mixBlackMarketSeed(seed: number, salt: number): number {
+  let x = (seed ^ salt) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x7feb352d) >>> 0;
+  x = Math.imul(x ^ (x >>> 15), 0x846ca68b) >>> 0;
+  return (x ^ (x >>> 16)) >>> 0;
+}
+
+function discountBlackMarketAmount(amount: number, rate: number): number {
+  return Math.max(1, Math.ceil(amount * rate));
+}
+
+interface BuiltBlackMarketState {
+  view: Wave6cBlackMarketState;
+  costsByOfferId: Map<string, Wp7RewardGrantView[]>;
+  rewardsByOfferId: Map<string, Wp7RewardGrantView[]>;
+}
+
+/**
+ * 基于神秘商店已持久化的 rollSeed（确定性种子）生成黑市货架：
+ * - 触发判定：`createSeededRng(mix(rollSeed, salt)).chance(triggerRate)`，同一 rollSeed 恒同结果；
+ * - 货架：`rollMysteryStock` 按 shelfSize 取模板，折扣率 discountRate（向上取整、下限 1）；
+ * - 限购：每件 stockLimit，已购计数存 wp7 每日计数器键 `black:<stockId>`（不新增表）。
+ */
+function buildBlackMarketState(
+  cfg: NonNullable<Wave6cPatrolConfig['blackMarket']>,
+  seed: Wp7TablesData,
+  player: PlayerRow,
+  labels: TreasureLabelMap,
+  counters: ReadonlyMap<string, number>,
+  rollSeed: number,
+  refreshCount: number,
+  vipLevel: number,
+  now: number,
+): BuiltBlackMarketState {
+  const costsByOfferId = new Map<string, Wp7RewardGrantView[]>();
+  const rewardsByOfferId = new Map<string, Wp7RewardGrantView[]>();
+  const dateKey = utcDateKey(now);
+  const expiresAt = utcDayStart(now) + cfg.refreshHours * 3_600_000;
+  // 刷新次数一并混入种子：即使底层 rollSeed 没变（同值种子源），刷新后也必然重掷货架。
+  const epochSeed = mixBlackMarketSeed(rollSeed, (refreshCount + 1) >>> 0);
+  const triggerSeed = mixBlackMarketSeed(epochSeed, 0x626c6163);
+  const triggerRng = createSeededRng(triggerSeed);
+  const active = triggerRng.chance(cfg.triggerRate ?? 1);
+  const offers: Wave6cBlackMarketOffer[] = [];
+  if (active) {
+    const shelfSize = cfg.shelfSize ?? MYSTERY_STOCK_SIZE;
+    const shelfSeed = mixBlackMarketSeed(triggerSeed, 0x7368656c);
+    const picked = rollMysteryStock(
+      seed.mysteryShopItemTemplates,
+      player.level,
+      vipLevel,
+      shelfSize,
+      shelfSeed,
+    );
+    picked.forEach((template, index) => {
+      const stockId = `b-${refreshCount}-${index}-${template.id}`;
+      const entry: MysteryStockEntry = { stockId, templateId: template.id, purchased: false };
+      const base = buildMysteryOfferDraft(entry, seed, labels);
+      if (!base) return;
+      const originalGrants = base.costOptions[0] ?? [];
+      if (originalGrants.length === 0) return;
+      const discountedGrants: Wp7RewardGrantView[] = originalGrants.map((grant) => ({
+        ...grant,
+        amount: discountBlackMarketAmount(grant.amount, cfg.discountRate),
+      }));
+      if (discountedGrants.some((grant) => grant.amount <= 0)) return;
+      const purchased = counters.get(`${BLACK_MARKET_COUNTER_PREFIX}${stockId}`) ?? 0;
+      const remaining = Math.max(0, cfg.stockLimit - purchased);
+      const offerId = `${BLACK_MARKET_OFFER_PREFIX}${stockId}`;
+      offers.push({
+        stockId,
+        offerId,
+        templateId: template.id,
+        name: base.name,
+        description: base.description ?? `黑市限时折扣 ${Math.round(cfg.discountRate * 100)}%`,
+        rewards: base.rewards,
+        originalCost: originalGrants,
+        cost: discountedGrants,
+        discountRate: cfg.discountRate,
+        stockLimit: cfg.stockLimit,
+        purchased,
+        remaining,
+        soldOut: remaining <= 0,
+      });
+      costsByOfferId.set(offerId, discountedGrants);
+      rewardsByOfferId.set(offerId, base.rewards);
+    });
+  }
+  const view = Wave6cBlackMarketStateSchema.parse({
+    active,
+    trigger: cfg.trigger,
+    dateKey,
+    refreshCount,
+    rollSeed,
+    discountRate: cfg.discountRate,
+    stockLimit: cfg.stockLimit,
+    refreshHours: cfg.refreshHours,
+    expiresAt,
+    offers,
+  });
+  return { view, costsByOfferId, rewardsByOfferId };
+}
+
+async function resolveBlackMarketForCatalog(
+  ctx: AppContext,
+  seed: Wp7TablesData,
+  player: PlayerRow,
+  labels: TreasureLabelMap,
+  counters: ReadonlyMap<string, number>,
+  state: ParsedMysteryState,
+  vipLevel: number,
+  now: number,
+): Promise<Wave6cBlackMarketState | undefined> {
+  const wave6cConfig = await loadWave6cPatrolConfig(ctx.tables.dir);
+  const cfg = wave6cConfig?.blackMarket;
+  if (!cfg) return undefined;
+  if (!cfg.enabled) {
+    return Wave6cBlackMarketStateSchema.parse({
+      active: false,
+      trigger: cfg.trigger,
+      dateKey: utcDateKey(now),
+      refreshCount: state.row.refreshCount,
+      rollSeed: state.row.rollSeed,
+      discountRate: cfg.discountRate,
+      stockLimit: cfg.stockLimit,
+      refreshHours: cfg.refreshHours,
+      expiresAt: utcDayStart(now) + cfg.refreshHours * 3_600_000,
+      offers: [],
+    });
+  }
+  return buildBlackMarketState(
+    cfg,
+    seed,
+    player,
+    labels,
+    counters,
+    state.row.rollSeed,
+    state.row.refreshCount,
+    vipLevel,
+    now,
+  ).view;
+}
+
+/* -------------------------------------------------------------------------- */
 /* 4. 商店目录                                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -1040,6 +1201,17 @@ async function buildCatalog(
     response.offers = offers;
     response.specialOffers = specialOffers;
     response.mystery = buildMysteryStateView(state, seed, now);
+    const blackMarket = await resolveBlackMarketForCatalog(
+      ctx,
+      seed,
+      player,
+      labels,
+      counters,
+      state,
+      vipLevel,
+      now,
+    );
+    if (blackMarket) response.blackMarket = blackMarket;
     return response;
   }
 
@@ -1158,6 +1330,119 @@ async function buyStandard(
   });
 }
 
+async function buyBlackMarketOffer(
+  ctx: AppContext,
+  tx: DbExecutor,
+  repos: Repositories,
+  player: PlayerRow,
+  seed: Wp7TablesData,
+  body: Wp7BuyRequest,
+  now: number,
+  labels: TreasureLabelMap,
+  vipLevel: number,
+  counters: ReadonlyMap<string, number>,
+  dateKey: string,
+  state: ParsedMysteryState,
+): Promise<Wp7BuyResponse> {
+  const wave6cConfig = await loadWave6cPatrolConfig(ctx.tables.dir);
+  const cfg = wave6cConfig?.blackMarket;
+  if (!cfg || !cfg.enabled) {
+    throw appError('SHOP_ITEM_UNAVAILABLE', '黑市当前未开放', { offerId: body.offerId });
+  }
+  const built = buildBlackMarketState(
+    cfg,
+    seed,
+    player,
+    labels,
+    counters,
+    state.row.rollSeed,
+    state.row.refreshCount,
+    vipLevel,
+    now,
+  );
+  const offer = built.view.offers.find((item) => item.offerId === body.offerId);
+  if (!offer) throw appError('NOT_FOUND', '黑市货架中不存在该商品（可能已刷新）', { offerId: body.offerId });
+  const paymentGrants = built.costsByOfferId.get(offer.offerId) ?? [];
+  const rewardGrants = built.rewardsByOfferId.get(offer.offerId) ?? [];
+  if (paymentGrants.length === 0 || rewardGrants.length === 0) {
+    throw appError('SHOP_ITEM_UNAVAILABLE', '黑市商品映射不可用', { offerId: offer.offerId });
+  }
+  const quantity = body.quantity ?? 1;
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    throw appError('VALIDATION_ERROR', '购买数量无效', { quantity });
+  }
+  if (offer.soldOut || offer.purchased + quantity > offer.stockLimit) {
+    throw appError(
+      'SHOP_LIMIT_REACHED',
+      offer.soldOut ? '该黑市商品本期限购已售罄' : '黑市商品购买数量超过剩余限购',
+      {
+        offerId: offer.offerId,
+        stockLimit: offer.stockLimit,
+        purchased: offer.purchased,
+        remaining: offer.remaining,
+        requested: quantity,
+      },
+    );
+  }
+  const totalCost = multiplyGrants(paymentGrants, quantity);
+  const totalRewards = multiplyGrants(rewardGrants, quantity);
+  await deductCosts(tx, repos, player, totalCost, now, {
+    productKind: 'wp7_black_market',
+    productRefId: offer.offerId,
+    idempotencyKey: `wp7:black-market:${body.requestId}`,
+  });
+  await applyGrants(tx, repos, ctx, player.id, totalRewards, now);
+  const purchased = await repos.wp7.counters.increment(
+    player.id,
+    dateKey,
+    `${BLACK_MARKET_COUNTER_PREFIX}${offer.stockId}`,
+    quantity,
+    now,
+  );
+  const freshCounters = await repos.wp7.counters.listByDate(player.id, dateKey);
+  const refreshed = buildBlackMarketState(
+    cfg,
+    seed,
+    player,
+    labels,
+    freshCounters,
+    state.row.rollSeed,
+    state.row.refreshCount,
+    vipLevel,
+    now,
+  ).view;
+  const purchaseId = randomUUID();
+  const wallet = await buildWalletSnapshot(ctx, repos, player.id);
+  const response: Wp7BuyResponse = {
+    purchaseId,
+    requestId: body.requestId,
+    shopType: 'mystery',
+    offerId: offer.offerId,
+    quantity,
+    cost: totalCost,
+    rewards: totalRewards,
+    wallet,
+    purchasedToday: purchased,
+    remainingToday: Math.max(0, offer.stockLimit - purchased),
+    idempotentReplay: false,
+    blackMarket: refreshed,
+  };
+  await recordPurchase(repos, {
+    id: purchaseId,
+    playerId: player.id,
+    requestId: body.requestId,
+    shopType: 'mystery',
+    offerId: offer.offerId,
+    quantity,
+    cost: totalCost,
+    rewards: totalRewards,
+    result: response,
+    dateKey,
+    now,
+  });
+  return response;
+}
+
 async function buyMystery(
   ctx: AppContext,
   playerId: string,
@@ -1177,6 +1462,22 @@ async function buyMystery(
     const vipLevel = ctx.vipConfig.calcLevelFromGrowth(player.vipGrowth);
     const counters = await repos.wp7.counters.listByDate(playerId, dateKey);
     const state = await ensureMysteryState(ctx, repos, player, seed, now);
+    if (body.offerId.startsWith(BLACK_MARKET_OFFER_PREFIX)) {
+      return buyBlackMarketOffer(
+        ctx,
+        tx,
+        repos,
+        player,
+        seed,
+        body,
+        now,
+        labels,
+        vipLevel,
+        counters,
+        dateKey,
+        state,
+      );
+    }
     const prefix = 'mystery:';
     if (!body.offerId.startsWith(prefix)) throw appError('NOT_FOUND', '商品不存在', { offerId: body.offerId });
     const stockId = body.offerId.slice(prefix.length);

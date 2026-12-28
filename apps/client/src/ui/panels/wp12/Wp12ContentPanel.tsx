@@ -39,6 +39,7 @@ import { RewardIconRow } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
 import { SelectMenu } from '../../kit';
 import { openReportReplay } from '../wp15/Wp15Shared';
+import { Wp12PatrolSlotsSection, Wp12TrainingSection } from './Wave6cPatrolSections';
 
 const PUZZLE_QUALITY_LABELS: Record<number, string> = {
   1: '白品',
@@ -123,6 +124,8 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
   const city = useWp12CityStore((state) => state.city);
   const [patrol, setPatrol] = useState<Wp12PatrolStateResponse | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // Wave 6C T6C-1：巡查槽位购买的内联二次确认目标（档位 slot；null 表示未确认）
+  const [slotConfirm, setSlotConfirm] = useState<number | null>(null);
   const [quoteIndex, setQuoteIndex] = useState(0);
   const [selectedTemplateId, setSelectedTemplateId] = useState<number | null>(null);
   const [selectedBuildingId, setSelectedBuildingId] = useState<number | null>(null);
@@ -1016,6 +1019,29 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
         await reloadPatrol();
         toast('info', '翻牌次数已刷新', `剩余 ${result.state.remainingSlots} 次`);
       });
+    // Wave 6C T6C-1：巡查槽位购买（服务端校验档位递增/货币扣减，成功后刷新权威状态）
+    const buySlot = (slot: number) =>
+      run(`patrol:slot:${slot}`, async () => {
+        const result = await wp12Api.buyPatrolSlot(slot);
+        setSlotConfirm(null);
+        await reloadPatrol();
+        toast(
+          'success',
+          '巡查槽位已扩展',
+          `已开启槽位 +${result.slot}，消耗${result.currencyLabel} ${formatNumber(result.cost)}，每日巡查派发上限提升至 ${result.currentSlots} 次`,
+        );
+      });
+    // Wave 6C T6C-1：战魂兑换特训符（按 1 份发起，服务端权威扣减）
+    const exchangeTalisman = () =>
+      run('training:exchange', async () => {
+        const result = await wp12Api.exchangeTalisman(1);
+        await reloadPatrol();
+        toast(
+          'success',
+          `${result.training.talismanName}兑换成功`,
+          `消耗 ${formatNumber(result.costPaid)} ${result.costCurrencyLabel}，获得 ${result.training.talismanName} ×${result.received}`,
+        );
+      });
     const flipState = patrol.flip;
 
     return (
@@ -1063,6 +1089,26 @@ export function Wp12ContentPanel({ initialTab = 'codex' }: { initialTab?: Wp12Ta
               ))}
             </div>
           </div>
+        ) : null}
+
+        {patrol.patrolSlots ? (
+          <Wp12PatrolSlotsSection
+            slots={patrol.patrolSlots}
+            wallet={{ copper: patrol.wallet.copper, spirit: patrol.wallet.spirit }}
+            busy={busy !== null}
+            confirmSlot={slotConfirm}
+            onRequestBuy={(slot) => setSlotConfirm(slot)}
+            onConfirmBuy={(slot) => void buySlot(slot)}
+            onCancelBuy={() => setSlotConfirm(null)}
+          />
+        ) : null}
+
+        {patrol.training ? (
+          <Wp12TrainingSection
+            training={patrol.training}
+            busy={busy !== null}
+            onExchange={() => void exchangeTalisman()}
+          />
         ) : null}
 
         <div className={`${CARD}`}>

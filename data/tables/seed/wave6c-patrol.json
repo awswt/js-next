@@ -1,0 +1,40 @@
+{
+  "source": "js-origin extracted/tables/device/buy_patrol_slots.json + 自设 Wave 6C 训练与黑市字段（见 docs/plans/WAVE-6C-PRODUCT-DECISIONS.md）",
+  "buyPatrolSlots": [
+    { "slot": 2, "cost": 100 },
+    { "slot": 4, "cost": 200 },
+    { "slot": 6, "cost": 400 },
+    { "slot": 8, "cost": 800 }
+  ],
+  "patrol": {
+    "baseSlots": 1,
+    "costCurrency": "copper",
+    "costCurrencyLabel": "铜钱",
+    "enforceDailyLimit": true
+  },
+  "trainingTalisman": {
+    "itemId": "item_training_talisman",
+    "name": "特训符",
+    "desc": "每日免费特训次数用尽后，每次练功房特训消耗 1 张特训符；也可用战魂兑换。",
+    "sourceQuestId": 2006,
+    "perTrainingCost": 1,
+    "freePerDay": 3,
+    "practiceReward": 200,
+    "exchange": {
+      "costCurrency": "practice",
+      "costCurrencyLabel": "战魂",
+      "costAmount": 1000,
+      "receive": 1,
+      "maxPerCall": 10
+    }
+  },
+  "blackMarket": {
+    "enabled": true,
+    "trigger": "shop-refresh",
+    "discountRate": 0.8,
+    "stockLimit": 2,
+    "refreshHours": 24,
+    "triggerRate": 0.6,
+    "shelfSize": 2
+  }
+}

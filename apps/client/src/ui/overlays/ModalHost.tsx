@@ -77,6 +77,9 @@ const Wp15ParityPanel = lazy(() =>
 const Wp13GuildNationPanel = lazy(() =>
   import('../panels/wp13/Wp13GuildNationPanel').then((m) => ({ default: m.Wp13GuildNationPanel })),
 );
+const PremiumQuestPanel = lazy(() =>
+  import('../panels/premium/PremiumQuestPanel').then((m) => ({ default: m.PremiumQuestPanel })),
+);
 const Wp14bSocialEventsPanel = lazy(() =>
   import('../panels/wp14b/SocialEventsPanel').then((m) => ({ default: m.Wp14bSocialEventsPanel })),
 );
@@ -128,6 +131,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   wp12: 'h-[88%] max-h-[560px] max-w-[900px]',
   'wp15-social': 'h-[88%] max-h-[560px] max-w-[920px]',
   wp13: 'h-full max-w-none',
+  'premium-quests': 'h-full max-w-none',
   'god-list': 'max-w-none',
   'world-map': 'max-w-none',
   convoy: 'max-w-none',
@@ -152,6 +156,7 @@ const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'wp12',
   'wp15-social',
   'wp13',
+  'premium-quests',
   'god-list',
   'world-map',
   'convoy',
@@ -225,6 +230,8 @@ function getModalLabel(entry: ModalEntry): string {
       return '多元社交';
     case 'wp13':
       return '九州国战 · 演武争锋';
+    case 'premium-quests':
+      return '高级招募任务线';
     case 'god-list':
       return '封神榜 · 神格';
     case 'world-map':
@@ -376,6 +383,8 @@ function renderModalContent(entry: ModalEntry) {
       return <Wp15ParityPanel initialTab={entry.initialTab} />;
     case 'wp13':
       return <Wp13GuildNationPanel initialTab={entry.initialTab} />;
+    case 'premium-quests':
+      return <PremiumQuestPanel initialLine={entry.initialLine} />;
     case 'god-list':
       return <Wp14aGodListPanel initialTab={entry.initialTab} />;
     case 'world-map':

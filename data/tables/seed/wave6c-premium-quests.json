@@ -1,0 +1,177 @@
+{
+  "premium_quests": [
+    {
+      "id": 2,
+      "need_treasure": 4,
+      "need_amount": 200000,
+      "award_treasure": 18,
+      "award_amount": 1000,
+      "desc": 41250,
+      "friendship": 60,
+      "gold_cost": 100
+    },
+    {
+      "id": 4,
+      "need_treasure": 10,
+      "need_amount": 400,
+      "award_treasure": 8,
+      "award_amount": 300000,
+      "desc": 41252,
+      "friendship": 40,
+      "gold_cost": 200
+    },
+    {
+      "id": 6,
+      "need_treasure": 39,
+      "need_amount": 12000,
+      "award_param": 422,
+      "award_amount": 2,
+      "desc": 41254,
+      "friendship": 20,
+      "gold_cost": 3200
+    },
+    {
+      "id": 8,
+      "need_treasure": 255,
+      "need_amount": 140,
+      "award_treasure": 18,
+      "award_amount": 2000,
+      "desc": 41710,
+      "gold_cost": 1000
+    },
+    {
+      "id": 10,
+      "need_amount": 138,
+      "award_treasure": 18,
+      "award_amount": 2000,
+      "desc": 41712,
+      "gold_cost": 1000
+    },
+    {
+      "id": 12,
+      "need_treasure": 10,
+      "need_amount": 6000,
+      "award_treasure": 18,
+      "award_amount": 10000,
+      "desc": 41714,
+      "gold_cost": 2000
+    },
+    {
+      "id": 14,
+      "need_treasure": 40,
+      "need_amount": 4000,
+      "award_treasure": 255,
+      "desc": 41716,
+      "gold_cost": 4000
+    },
+    {
+      "id": 16,
+      "need_treasure": 255,
+      "need_amount": 140,
+      "award_param": 468,
+      "award_amount": 2
+    },
+    {
+      "id": 18,
+      "need_treasure": 254,
+      "need_amount": 14,
+      "award_treasure": 36,
+      "award_param": 62,
+      "award_amount": 2
+    }
+  ],
+  "premium_general_quests": [
+    {
+      "idgeneral_template": 44,
+      "quest_startid": 2,
+      "quest_maxstep": 6
+    },
+    {
+      "idgeneral_template": 138,
+      "quest_startid": 8,
+      "quest_maxstep": 10
+    }
+  ],
+  "premium_quest_news": [
+    {
+      "id": 8,
+      "need_treasure": 255,
+      "need_amount": 140,
+      "award_treasure": 18,
+      "award_amount": 2000,
+      "desc": 41710,
+      "gold_cost": 1000
+    },
+    {
+      "id": 10,
+      "need_amount": 138,
+      "award_treasure": 18,
+      "award_amount": 2000,
+      "desc": 41712,
+      "gold_cost": 1000
+    },
+    {
+      "id": 12,
+      "need_treasure": 10,
+      "need_amount": 6000,
+      "award_treasure": 30,
+      "award_amount": 10000,
+      "desc": 41714,
+      "gold_cost": 2000
+    },
+    {
+      "id": 14,
+      "need_treasure": 40,
+      "need_amount": 4000,
+      "award_treasure": 255,
+      "desc": 41716,
+      "gold_cost": 4000
+    },
+    {
+      "id": 16,
+      "need_treasure": 255,
+      "need_amount": 140,
+      "award_param": 468,
+      "award_amount": 2
+    },
+    {
+      "id": 18,
+      "need_treasure": 254,
+      "need_amount": 14,
+      "award_treasure": 36,
+      "award_param": 62,
+      "award_amount": 2
+    }
+  ],
+  "premium_purple_gens": [
+    {
+      "num": 1,
+      "type": 18,
+      "amount": 20
+    },
+    {
+      "num": 2,
+      "type": 20,
+      "amount": 200
+    },
+    {
+      "num": 3,
+      "type": 60,
+      "amount": 2000
+    }
+  ],
+  "quest_lines": [
+    {
+      "line": "mingyue",
+      "title": "明月",
+      "general_name": "明月",
+      "general_template": 44
+    },
+    {
+      "line": "zhaoyun",
+      "title": "赵云",
+      "general_name": "赵云",
+      "general_template": 138
+    }
+  ]
+}

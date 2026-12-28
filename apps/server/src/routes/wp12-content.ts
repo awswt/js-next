@@ -13,6 +13,7 @@
  *   POST /wp12/patrol/start | choose
  *   POST /wp12/flip/draw | buy | refresh
  *   POST /wp12/friends/:playerId/interact
+ *   Wave 6C：POST /wp12/patrol/slots/buy | GET /wp12/training/state | POST /wp12/training | POST /wp12/training/talisman/exchange
  */
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -28,6 +29,8 @@ import {
   Wp12PatrolChooseRequestSchema,
   Wp12StoryAdvanceRequestSchema,
   Wp12TipSeenRequestSchema,
+  Wave6cPatrolSlotBuyRequestSchema,
+  Wave6cTalismanExchangeRequestSchema,
 } from '@js/shared';
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { parseInput } from '../lib/errors.js';
@@ -36,11 +39,13 @@ import {
   advanceWp12StoryTrigger,
   buildWp12CityBuilding,
   buyWp12FlipSlot,
+  buyWp12PatrolSlot,
   chooseWp12CityEvent,
   chooseWp12Patrol,
   claimWp12CodexReward,
   drawWp12Codex,
   drawWp12Flip,
+  exchangeWp12TrainingTalisman,
   getWp12CityState,
   getWp12CodexState,
   getWp12FriendCapital,
@@ -48,6 +53,7 @@ import {
   getWp12Overview,
   getWp12PatrolState,
   getWp12StoryState,
+  getWp12TrainingState,
   harvestWp12CityBuilding,
   interactWithWp12FriendBuilding,
   markWp12TipSeen,
@@ -213,6 +219,37 @@ export const wp12ContentRoutes: FastifyPluginAsync = async (app) => {
       const auth = getAuth(request);
       const body = parseInput(Wp12PatrolChooseRequestSchema, request.body ?? {});
       return chooseWp12Patrol(ctx, auth.playerId, body);
+    },
+  );
+
+  // Wave 6C T6C-1：按档位递增购买巡查槽位（服务端权威校验 + 事务扣费 + 消费账本）
+  app.post(
+    '/wp12/patrol/slots/buy',
+    { preHandler: requireAuthAndUnlock(ctx, 'city-patrol') },
+    async (request) => {
+      const auth = getAuth(request);
+      const body = parseInput(Wave6cPatrolSlotBuyRequestSchema, request.body ?? {});
+      return buyWp12PatrolSlot(ctx, auth.playerId, body);
+    },
+  );
+
+  app.get(
+    '/wp12/training/state',
+    { preHandler: requireAuthAndUnlock(ctx, 'city-patrol') },
+    async (request) => {
+      const auth = getAuth(request);
+      return getWp12TrainingState(ctx, auth.playerId);
+    },
+  );
+
+  // Wave 6C T6C-1：特训符兑换（战魂 → 特训符，兑换比进配置表）
+  app.post(
+    '/wp12/training/talisman/exchange',
+    { preHandler: requireAuthAndUnlock(ctx, 'city-patrol') },
+    async (request) => {
+      const auth = getAuth(request);
+      const body = parseInput(Wave6cTalismanExchangeRequestSchema, request.body ?? {});
+      return exchangeWp12TrainingTalisman(ctx, auth.playerId, body);
     },
   );
 

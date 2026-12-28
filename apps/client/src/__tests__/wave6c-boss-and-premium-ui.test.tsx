@@ -1,0 +1,589 @@
+/**
+ * Wave 6C · T6C-5 帮派 Boss 与 T6C-8 高级招募任务线：客户端展示与网络契约单测。
+ *
+ * 约束：
+ * - 不引入 jsdom / testing-library；展示层用 react-dom/server 静态渲染断言首屏状态。
+ * - 回放走 mock 的 Wp15Shared.openReportReplay（复用既有 3D 战报回放），不启动 Three.js。
+ * - apiRequest 用 mock 捕获路径 / 方法 / 请求体 / Zod schema。断言出处见各条 // ref:。
+ */
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  GuildBossChallengeResponseSchema,
+  GuildBossClaimResponseSchema,
+  GuildBossRefreshResponseSchema,
+  GuildBossStateResponseSchema,
+  PremiumQuestActionResponseSchema,
+  PremiumQuestStateResponseSchema,
+  type GuildBossChallengeResponse,
+  type GuildBossStateResponse,
+  type PremiumQuestLineState,
+  type PremiumQuestStateResponse,
+  type PremiumQuestStep,
+} from '@js/shared';
+
+const { apiRequestMock, openReportReplayMock } = vi.hoisted(() => ({
+  apiRequestMock: vi.fn(),
+  openReportReplayMock: vi.fn(),
+}));
+
+vi.mock('../net/http', () => ({ apiRequest: apiRequestMock }));
+vi.mock('../ui/panels/wp15/Wp15Shared', () => ({ openReportReplay: openReportReplayMock }));
+
+import { wave6cGuildBossApi } from '../net/wave6c-guild-boss-api';
+import { wave6cPremiumQuestsApi } from '../net/wave6c-premium-quests-api';
+import { Wp13BossSection, defaultBossReplay } from '../ui/panels/wp13/Wp13BossSection';
+import { PremiumQuestPanel } from '../ui/panels/premium/PremiumQuestPanel';
+import type { Wave6cGuildBossApi } from '../net/wave6c-guild-boss-api';
+import type { Wave6cPremiumQuestsApi } from '../net/wave6c-premium-quests-api';
+
+const FIXED_NOW = 1_700_000_000_000;
+
+function tagOf(html: string, testId: string): string {
+  const marker = `data-testid="${testId}"`;
+  const idx = html.indexOf(marker);
+  if (idx < 0) return '';
+  const start = html.lastIndexOf('<', idx);
+  const end = html.indexOf('>', idx);
+  return html.slice(start, end + 1);
+}
+
+function isDisabled(html: string, testId: string): boolean {
+  return /\sdisabled(=|\s|>)/.test(tagOf(html, testId));
+}
+
+function bossState(overrides: Partial<GuildBossStateResponse> = {}): GuildBossStateResponse {
+  return {
+    serverTime: FIXED_NOW,
+    campaignId: 1,
+    campaignName: '同盟演习',
+    campaignDesc: '同盟成员合力讨伐关卡 Boss',
+    bossId: 1,
+    bossName: '吕布',
+    bossIcon: 101,
+    bossRowId: 1,
+    hp: 600_000,
+    maxHp: 1_000_000,
+    killed: false,
+    validUntil: FIXED_NOW + 86_400_000,
+    refreshCdSec: 3_600,
+    canRefresh: false,
+    nextRefreshAt: FIXED_NOW + 3_600_000,
+    dailyChallenges: 3,
+    remainingChallenges: 2,
+    myDamage: 400_000,
+    myHits: 1,
+    ranks: [
+      { rank: 1, playerId: 'player-b', damage: 500_000 },
+      { rank: 2, playerId: 'player-a', damage: 400_000 },
+    ],
+    canClaim: false,
+    claimed: false,
+    lastRecordId: null,
+    campaignIds: [1, 2],
+    ...overrides,
+  };
+}
+
+// 明月线 6 步（premium_quests id 2/4/6/8/10/12）——数值取自 wave6c-premium-quests.json 原表。
+const MINGYUE_STEPS: PremiumQuestStep[] = [
+  {
+    index: 0, questId: 2, needTreasure: 4, needAmount: 200_000, awardTreasure: 18, awardParam: 18,
+    awardAmount: 1000, descId: null, friendship: 60, goldCost: 100, goldPaid: false, done: false,
+  },
+  {
+    index: 1, questId: 4, needTreasure: 10, needAmount: 400, awardTreasure: 8, awardParam: 8,
+    awardAmount: 300_000, descId: null, friendship: 40, goldCost: 200, goldPaid: false, done: false,
+  },
+  {
+    index: 2, questId: 6, needTreasure: 39, needAmount: 12_000, awardTreasure: 422, awardParam: 422,
+    awardAmount: 2, descId: null, friendship: 20, goldCost: 3200, goldPaid: false, done: false,
+  },
+  {
+    index: 3, questId: 8, needTreasure: 255, needAmount: 140, awardTreasure: 18, awardParam: 18,
+    awardAmount: 2000, descId: null, friendship: 0, goldCost: 1000, goldPaid: false, done: false,
+  },
+  {
+    index: 4, questId: 10, needTreasure: null, needAmount: 138, awardTreasure: 18, awardParam: 18,
+    awardAmount: 2000, descId: null, friendship: 0, goldCost: 1000, goldPaid: false, done: false,
+  },
+  {
+    index: 5, questId: 12, needTreasure: 10, needAmount: 6000, awardTreasure: 18, awardParam: 18,
+    awardAmount: 10_000, descId: null, friendship: 0, goldCost: 2000, goldPaid: false, done: false,
+  },
+];
+
+// 赵云线 10 步（general_quests id138 start_id=8 maxstep=10 → premium_quests id 8..26 步）。仅前 5 步用于断言 goldCost=0 的原表行 id16。
+const ZHAOYUN_STEPS: PremiumQuestStep[] = Array.from({ length: 10 }, (_, index) => ({
+  index,
+  questId: 8 + index * 2,
+  needTreasure: 4,
+  needAmount: 100,
+  awardTreasure: 18,
+  awardParam: 18,
+  awardAmount: 100,
+  descId: null,
+  friendship: 0,
+  goldCost: 100,
+  goldPaid: false,
+  done: false,
+}));
+// ref: data/tables/extracted/device/premium_quests.json id=16 无 gold_cost 字段（元宝档缺失）
+ZHAOYUN_STEPS[4] = {
+  index: 4, questId: 16, needTreasure: 255, needAmount: 140, awardTreasure: 468, awardParam: 468,
+  awardAmount: 2, descId: null, friendship: 0, goldCost: 0, goldPaid: false, done: false,
+};
+
+const PURPLE_GENS = [
+  { num: 1, type: 18, amount: 20 },
+  { num: 2, type: 20, amount: 200 },
+  { num: 3, type: 60, amount: 2000 },
+];
+
+function markProgress(steps: PremiumQuestStep[], currentStep: number, goldPaidIndex = -1): PremiumQuestStep[] {
+  return steps.map((step, index) => ({
+    ...step,
+    done: index < currentStep,
+    goldPaid: index === goldPaidIndex,
+  }));
+}
+
+function lineState(
+  line: 'mingyue' | 'zhaoyun',
+  overrides: Partial<PremiumQuestLineState> = {},
+): PremiumQuestLineState {
+  const isMingyue = line === 'mingyue';
+  const base = isMingyue
+    ? {
+        line,
+        title: '明月',
+        generalName: '明月',
+        generalTemplateId: 44,
+        steps: MINGYUE_STEPS,
+        currentStep: 2,
+      }
+    : {
+        line,
+        title: '赵云',
+        generalName: '赵云',
+        generalTemplateId: 138,
+        steps: ZHAOYUN_STEPS,
+        currentStep: 4,
+      };
+  const currentStep = overrides.currentStep ?? base.currentStep;
+  const purpleClaimed = overrides.purpleClaimed ?? false;
+  const claimedAt = overrides.claimedAt ?? 0;
+  const steps = (overrides.steps ?? base.steps).map((step, index) => ({
+    ...step,
+    done: index < currentStep,
+  }));
+  const completed = overrides.completed ?? currentStep >= steps.length;
+  return {
+    line: overrides.line ?? base.line,
+    title: overrides.title ?? base.title,
+    generalName: overrides.generalName ?? base.generalName,
+    generalTemplateId: overrides.generalTemplateId ?? base.generalTemplateId,
+    steps,
+    currentStep,
+    completed,
+    purpleClaimed,
+    claimedAt,
+    // ref: Service state：canClaim = completed && claimedAt<=0（purple_claimed_at 未写入）
+    canClaim: overrides.canClaim ?? (completed && claimedAt <= 0),
+  };
+}
+
+function premiumState(overrides: Partial<PremiumQuestStateResponse> = {}): PremiumQuestStateResponse {
+  return {
+    serverTime: FIXED_NOW,
+    lines: [lineState('mingyue'), lineState('zhaoyun')],
+    purpleGens: PURPLE_GENS,
+    ...overrides,
+  };
+}
+
+function stubBossApi(overrides: Partial<Wave6cGuildBossApi> = {}): Wave6cGuildBossApi {
+  return {
+    getState: vi.fn().mockReturnValue(new Promise(() => {})),
+    challenge: vi.fn().mockReturnValue(new Promise(() => {})),
+    claim: vi.fn().mockReturnValue(new Promise(() => {})),
+    refresh: vi.fn().mockReturnValue(new Promise(() => {})),
+    ...overrides,
+  };
+}
+
+function stubPremiumApi(overrides: Partial<Wave6cPremiumQuestsApi> = {}): Wave6cPremiumQuestsApi {
+  return {
+    getState: vi.fn().mockReturnValue(new Promise(() => {})),
+    advance: vi.fn().mockReturnValue(new Promise(() => {})),
+    gold: vi.fn().mockReturnValue(new Promise(() => {})),
+    claim: vi.fn().mockReturnValue(new Promise(() => {})),
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  apiRequestMock.mockReset();
+  openReportReplayMock.mockReset();
+  apiRequestMock.mockResolvedValue({});
+});
+
+describe('Wp13BossSection · 帮派 Boss 展示与按钮态', () => {
+  it('BOSS 存活未击杀：血量条/剩余次数/我的伤害/排名/奖励预览齐全，挑战可点，领奖与刷新禁用', () => {
+    const html = renderToStaticMarkup(
+      <Wp13BossSection initialState={bossState()} api={stubBossApi()} />,
+    );
+    // ref: TASK-T6C-5 state 返回共享血量/次数/排名；GuildBossStateResponseSchema
+    expect(html).toContain('data-testid="boss-hp-text"');
+    expect(html).toContain('600,000 / 1,000,000');
+    // ref: 血量条语义 role=progressbar + aria-valuenow=hp
+    expect(tagOf(html, 'boss-hp-bar')).toContain('role="progressbar"');
+    expect(tagOf(html, 'boss-hp-bar')).toContain('aria-valuenow="600000"');
+    expect(tagOf(html, 'boss-hp-bar')).toContain('aria-valuemax="1000000"');
+    // ref: GuildBossStateResponseSchema.remainingChallenges / dailyChallenges
+    expect(tagOf(html, 'boss-remaining')).not.toBe('');
+    expect(html).toContain('2 / 3');
+    // ref: state.myDamage / myHits（GuildBossStateResponseSchema 字段原值）
+    expect(html).toContain('400,000');
+    expect(html).toMatch(/data-testid="boss-my-hits"[^>]*>1</);
+    // ref: 排名按服务端采集的伤害排序（rank 1 = player-b 500,000）
+    expect(html).toContain('data-testid="boss-rank-1"');
+    expect(html).toContain('data-testid="boss-rank-2"');
+    expect(html.indexOf('player-b')).toBeLessThan(html.indexOf('player-a'));
+    // ref: service getState canClaim = 未领取 且 (killed 或 expired) 且 myDamage>=maxHp*ratio；此处未击杀 → 领奖禁用
+    expect(isDisabled(html, 'boss-challenge-btn')).toBe(false);
+    expect(isDisabled(html, 'boss-claim-btn')).toBe(true);
+    expect(html).toContain('领取讨伐奖励');
+    // ref: service canRefresh = now>=readyAt；此处 now<nextRefreshAt(1h) → 刷新禁用并提示冷却
+    expect(isDisabled(html, 'boss-refresh-btn')).toBe(true);
+    expect(html).toContain('刷新冷却中，约 1 小时 0 分 后可刷新。');
+    expect(html).not.toContain('boss-killed-badge');
+  });
+
+  it('BOSS 已击杀且可领奖：击杀徽标出现，挑战禁用、领奖可用，血量归零', () => {
+    const html = renderToStaticMarkup(
+      <Wp13BossSection
+        initialState={bossState({ hp: 0, killed: true, canClaim: true })}
+        api={stubBossApi()}
+      />,
+    );
+    // ref: T6C-5「血量归零标记击杀」；GuildBossStateResponseSchema.killed
+    expect(html).toContain('data-testid="boss-killed-badge"');
+    expect(html).toContain('0 / 1,000,000');
+    // ref: service challenge 拒绝 killed 状态（活动已结束）；领奖条件 canClaim=true
+    expect(isDisabled(html, 'boss-challenge-btn')).toBe(true);
+    expect(isDisabled(html, 'boss-claim-btn')).toBe(false);
+  });
+
+  it('已领取奖励：领奖按钮禁用并显示「奖励已领取」', () => {
+    const html = renderToStaticMarkup(
+      <Wp13BossSection
+        initialState={bossState({ hp: 0, killed: true, canClaim: false, claimed: true })}
+        api={stubBossApi()}
+      />,
+    );
+    // ref: T6C-5 claim 幂等（guild_boss_claims 唯一键），重复拒绝；前端据 state.claimed 置灰
+    expect(isDisabled(html, 'boss-claim-btn')).toBe(true);
+    expect(html).toContain('奖励已领取');
+    expect(html).not.toContain('领取讨伐奖励');
+  });
+
+  it('今日挑战次数耗尽：挑战按钮禁用并提示次数用完', () => {
+    const html = renderToStaticMarkup(
+      <Wp13BossSection
+        initialState={bossState({ remainingChallenges: 0 })}
+        api={stubBossApi()}
+      />,
+    );
+    // ref: T6C-5 challenge 每日次数上限；GuildBossStateResponseSchema.remainingChallenges
+    expect(isDisabled(html, 'boss-challenge-btn')).toBe(true);
+    expect(html).toContain('今日挑战次数已用完');
+  });
+
+  it('活动过期且可刷新：挑战禁用、刷新可用并提示可刷新演习', () => {
+    const html = renderToStaticMarkup(
+      <Wp13BossSection
+        initialState={bossState({
+          serverTime: FIXED_NOW + 90_000_000,
+          validUntil: FIXED_NOW + 86_400_000,
+          canRefresh: true,
+          nextRefreshAt: FIXED_NOW + 90_000_000,
+        })}
+        api={stubBossApi()}
+      />,
+    );
+    // ref: T6C-5 refresh 校验冷却与有效期；state.canRefresh 由服务端计算
+    expect(isDisabled(html, 'boss-challenge-btn')).toBe(true);
+    expect(isDisabled(html, 'boss-refresh-btn')).toBe(false);
+    expect(html).toContain('过期');
+    expect(html).toContain('BOSS 已击败或活动到期，可刷新演习。');
+  });
+
+  it('加载态：未预置状态时不渲染主体，显示加载占位', () => {
+    const html = renderToStaticMarkup(<Wp13BossSection api={stubBossApi()} />);
+    // ref: 任务单前端「空/加载/错误/禁用态」
+    expect(html).toContain('data-testid="boss-loading"');
+    expect(html).not.toContain('data-testid="boss-hp-bar"');
+    expect(html).not.toContain('data-testid="boss-challenge-btn"');
+  });
+
+  it('空态与错误态：无活动数据时可重试；预置错误信息显示错误横幅', () => {
+    const empty = renderToStaticMarkup(
+      <Wp13BossSection initialState={null} api={stubBossApi()} />,
+    );
+    expect(empty).toContain('data-testid="boss-empty"');
+    expect(empty).toContain('data-testid="boss-retry"');
+    expect(isDisabled(empty, 'boss-retry')).toBe(false);
+
+    const failed = renderToStaticMarkup(
+      <Wp13BossSection initialState={null} initialError="尚未加入帮派" api={stubBossApi()} />,
+    );
+    expect(failed).toContain('尚未加入帮派');
+    expect(failed).toContain('data-testid="boss-retry"');
+
+    const banner = renderToStaticMarkup(
+      <Wp13BossSection initialState={bossState()} initialError="今日挑战次数已用完" api={stubBossApi()} />,
+    );
+    expect(banner).toContain('data-testid="boss-error"');
+    expect(banner).toContain('今日挑战次数已用完');
+  });
+
+  it('默认回放复用既有 3D 战报回放：击杀/未击杀对应 won 与标题、source=wp13', () => {
+    const rewards = [{ type: 'item' as const, itemId: 100, amount: 950 }];
+    const report = { battleId: 'boss-record-1' } as unknown as GuildBossChallengeResponse['report'];
+    const wonResult = {
+      killed: true,
+      bossName: '吕布',
+      rewards,
+      report,
+    } as unknown as GuildBossChallengeResponse;
+    defaultBossReplay(wonResult);
+    // ref: Wp15Shared.openReportReplay 选项契约（source:'wp13' 写入 spectate-store 供 SpectateBattleOverlay 3D 回放）
+    expect(openReportReplayMock).toHaveBeenCalledTimes(1);
+    expect(openReportReplayMock).toHaveBeenCalledWith(report, {
+      won: true,
+      title: '同盟演习 · 讨伐成功',
+      opponentName: '吕布',
+      source: 'wp13',
+      rewards,
+    });
+
+    openReportReplayMock.mockReset();
+    const lostResult = {
+      killed: false,
+      bossName: '吕布',
+      rewards: [],
+      report,
+    } as unknown as GuildBossChallengeResponse;
+    defaultBossReplay(lostResult);
+    // ref: 未击杀时 won=false（战报回放失败态），同样走既有回放通道
+    expect(openReportReplayMock).toHaveBeenCalledWith(report, {
+      won: false,
+      title: '同盟演习 · 战报回放',
+      opponentName: '吕布',
+      source: 'wp13',
+      rewards: [],
+    });
+  });
+});
+
+describe('PremiumQuestPanel · 高级招募任务线（明月 / 赵云）', () => {
+  it('明月线首屏：两页签、6 步进度、当前步条件/奖励/元宝档，紫将领取禁用并提示', () => {
+    const state = premiumState({
+      lines: [lineState('mingyue', { currentStep: 2 }), lineState('zhaoyun')],
+    });
+    const html = renderToStaticMarkup(
+      <PremiumQuestPanel initialState={state} api={stubPremiumApi()} />,
+    );
+    // ref: general_quests id44（明月，premium_quests id 2..12 共 6 步）
+    expect(html).toContain('data-testid="premium-line-mingyue"');
+    expect(html).toContain('data-testid="premium-line-zhaoyun"');
+    expect(html).toContain('data-testid="premium-line-header"');
+    expect(html).toContain('明月');
+    expect(tagOf(html, 'premium-progress-bar')).toContain('aria-valuenow="2"');
+    expect(tagOf(html, 'premium-progress-bar')).toContain('aria-valuemax="6"');
+    for (let index = 0; index < 6; index += 1) {
+      expect(html).toContain(`data-testid="premium-step-${index}"`);
+    }
+    expect(tagOf(html, 'premium-step-0')).toContain('data-status="done"');
+    expect(tagOf(html, 'premium-step-1')).toContain('data-status="done"');
+    expect(tagOf(html, 'premium-step-2')).toContain('data-status="current"');
+    expect(tagOf(html, 'premium-step-3')).toContain('data-status="locked"');
+    // ref: premium_quests id=6：need39×12000 / award422×2 / friendship20 / gold_cost3200
+    expect(html).toContain('任务 #6');
+    expect(html).toContain('条件类型 #39 × 12,000');
+    expect(html).toContain('奖励 #422 × 2');
+    expect(html).toContain('好感度 +20');
+    expect(html).toContain('元宝领取 · 3,200');
+    expect(isDisabled(html, 'premium-advance-btn')).toBe(false);
+    expect(isDisabled(html, 'premium-gold-btn')).toBe(false);
+    // ref: T6C-8 紫将奖励须完成整条线才可领取；Service claim 校验 completed
+    expect(isDisabled(html, 'premium-claim-btn')).toBe(true);
+    expect(html).toContain('完成全部 6 步后可领取紫将奖励。');
+  });
+
+  it('赵云线（initialLine=zhaoyun）：10 步进度，第 5 步原表无元宝档时元宝按钮禁用', () => {
+    const state = premiumState({
+      lines: [lineState('mingyue'), lineState('zhaoyun', { currentStep: 4 })],
+    });
+    const html = renderToStaticMarkup(
+      <PremiumQuestPanel initialState={state} initialLine="zhaoyun" api={stubPremiumApi()} />,
+    );
+    // ref: general_quests id138（赵云，start_id=8 maxstep=10 → 10 步）
+    expect(html).toContain('赵云');
+    expect(tagOf(html, 'premium-progress-bar')).toContain('aria-valuemax="10"');
+    for (let index = 0; index < 10; index += 1) {
+      expect(html).toContain(`data-testid="premium-step-${index}"`);
+    }
+    expect(tagOf(html, 'premium-step-4')).toContain('data-status="current"');
+    // ref: premium_quests id=16 无 gold_cost → goldCost=0 → 元宝领取禁用，推进仍可用
+    expect(isDisabled(html, 'premium-gold-btn')).toBe(true);
+    expect(html).toContain('该步不可元宝领取');
+    expect(html).toContain('原表未配置元宝价格');
+    expect(isDisabled(html, 'premium-advance-btn')).toBe(false);
+  });
+
+  it('整线完成未领紫将：无当前步操作按钮，紫将领取可用且展示三档紫将奖励', () => {
+    const completedLine = lineState('mingyue', { currentStep: 6 });
+    const state = premiumState({ lines: [completedLine, lineState('zhaoyun')] });
+    const html = renderToStaticMarkup(
+      <PremiumQuestPanel initialState={state} api={stubPremiumApi()} />,
+    );
+    // ref: Service state：completed = currentStep>=steps.length；currentStep=6 时无当前步可操作
+    expect(html).not.toContain('data-testid="premium-advance-btn"');
+    expect(html).not.toContain('data-testid="premium-gold-btn"');
+    expect(html).toContain('本线全部 6 步已完成');
+    // ref: service canClaim = completed && claimedAt<=0；此处未领取 → 可领
+    expect(isDisabled(html, 'premium-claim-btn')).toBe(false);
+    expect(html).toContain('领取紫将奖励');
+    // ref: premium_purple_gens 三档：{num1,type18,amount20}/{num2,type20,amount200}/{num3,type60,amount2000}
+    expect(html).toContain('奖励 #1：类型 #18 × 20');
+    expect(html).toContain('奖励 #2：类型 #20 × 200');
+    expect(html).toContain('奖励 #3：类型 #60 × 2,000');
+    expect(html).not.toContain('data-testid="premium-claimed-badge"');
+  });
+
+  it('紫将奖励已领取：领取按钮禁用显示「紫将奖励已领取」，显示已领取徽标与时间，不可重复领取', () => {
+    const completedLine = lineState('mingyue', {
+      currentStep: 6,
+      purpleClaimed: true,
+      claimedAt: FIXED_NOW,
+      canClaim: false,
+    });
+    const state = premiumState({ lines: [completedLine, lineState('zhaoyun')] });
+    const html = renderToStaticMarkup(
+      <PremiumQuestPanel initialState={state} api={stubPremiumApi()} />,
+    );
+    // ref: T6C-8 重复领取幂等拒绝；service 以 player_premium_quests.purple_claimed_at>0 判定
+    expect(isDisabled(html, 'premium-claim-btn')).toBe(true);
+    expect(html).toContain('紫将奖励已领取');
+    expect(html).toContain('data-testid="premium-claimed-badge"');
+    expect(html).toContain('已于');
+    expect(html).toContain('不可重复领取');
+  });
+
+  it('沉没元宝领取记录展示：已用元宝完成的步骤带「元宝领取」标记', () => {
+    const steps = markProgress(MINGYUE_STEPS, 2, 1);
+    const state = premiumState({
+      lines: [lineState('mingyue', { steps, currentStep: 2, completed: false, canClaim: false }), lineState('zhaoyun')],
+    });
+    const html = renderToStaticMarkup(
+      <PremiumQuestPanel initialState={state} api={stubPremiumApi()} />,
+    );
+    // ref: PremiumQuestStepSchema.goldPaid（player_premium_quests.gold_paid）
+    expect(tagOf(html, 'premium-step-1')).toContain('data-status="done"');
+    expect(html).toContain('元宝领取');
+  });
+
+  it('加载态 / 空态 / 错误态：未预置状态显示加载；无线索显示空态与重试；预置错误显示横幅', () => {
+    const loading = renderToStaticMarkup(<PremiumQuestPanel api={stubPremiumApi()} />);
+    // ref: 任务单前端「空/加载/错误/禁用态」
+    expect(loading).toContain('data-testid="premium-loading"');
+    expect(loading).not.toContain('data-testid="premium-line-header"');
+    expect(loading).not.toContain('data-testid="premium-step-0"');
+
+    const empty = renderToStaticMarkup(
+      <PremiumQuestPanel initialState={{ serverTime: FIXED_NOW, lines: [], purpleGens: [] }} api={stubPremiumApi()} />,
+    );
+    expect(empty).toContain('data-testid="premium-empty"');
+    expect(empty).toContain('data-testid="premium-retry"');
+    expect(isDisabled(empty, 'premium-retry')).toBe(false);
+
+    const failed = renderToStaticMarkup(
+      <PremiumQuestPanel
+        initialState={{ serverTime: FIXED_NOW, lines: [], purpleGens: [] }}
+        initialError="任务线配置缺失"
+        api={stubPremiumApi()}
+      />,
+    );
+    expect(failed).toContain('任务线配置缺失');
+
+    const banner = renderToStaticMarkup(
+      <PremiumQuestPanel initialState={premiumState()} initialError="元宝不足" api={stubPremiumApi()} />,
+    );
+    expect(banner).toContain('data-testid="premium-error"');
+    expect(banner).toContain('元宝不足');
+  });
+});
+
+describe('Wave 6C 客户端网络层 · 路径 / 方法 / 请求体 / Zod Schema', () => {
+  it('帮派 Boss：state GET，challenge/claim/refresh POST 且绑定共享 Schema', async () => {
+    await wave6cGuildBossApi.getState();
+    // ref: T6C-5 端点 GET /guild/boss/state + GuildBossStateResponseSchema
+    expect(apiRequestMock).toHaveBeenNthCalledWith(1, '/guild/boss/state', {
+      schema: GuildBossStateResponseSchema,
+    });
+
+    await wave6cGuildBossApi.challenge({ campaignId: 2 });
+    // ref: T6C-5 端点 POST /guild/boss/challenge + GuildBossChallengeResponseSchema
+    expect(apiRequestMock).toHaveBeenNthCalledWith(2, '/guild/boss/challenge', {
+      method: 'POST',
+      body: { campaignId: 2 },
+      schema: GuildBossChallengeResponseSchema,
+    });
+
+    await wave6cGuildBossApi.claim(1);
+    // ref: T6C-5 端点 POST /guild/boss/claim + GuildBossClaimResponseSchema
+    expect(apiRequestMock).toHaveBeenNthCalledWith(3, '/guild/boss/claim', {
+      method: 'POST',
+      body: { campaignId: 1 },
+      schema: GuildBossClaimResponseSchema,
+    });
+
+    await wave6cGuildBossApi.claim();
+    expect(apiRequestMock).toHaveBeenNthCalledWith(4, '/guild/boss/claim', {
+      method: 'POST',
+      body: {},
+      schema: GuildBossClaimResponseSchema,
+    });
+
+    await wave6cGuildBossApi.refresh();
+    // ref: T6C-5 端点 POST /guild/boss/refresh + GuildBossRefreshResponseSchema
+    expect(apiRequestMock).toHaveBeenNthCalledWith(5, '/guild/boss/refresh', {
+      method: 'POST',
+      body: {},
+      schema: GuildBossRefreshResponseSchema,
+    });
+  });
+
+  it('高级招募任务线：state GET，advance/gold/claim 按线 POST 且绑定共享 Schema', async () => {
+    await wave6cPremiumQuestsApi.getState();
+    // ref: T6C-8 端点 GET /premium-quests/state + PremiumQuestStateResponseSchema
+    expect(apiRequestMock).toHaveBeenNthCalledWith(1, '/premium-quests/state', {
+      schema: PremiumQuestStateResponseSchema,
+    });
+
+    for (const line of ['mingyue', 'zhaoyun'] as const) {
+      for (const action of ['advance', 'gold', 'claim'] as const) {
+        apiRequestMock.mockClear();
+        await wave6cPremiumQuestsApi[action](line);
+        // ref: T6C-8 端点 POST /premium-quests/:line/{advance,gold,claim} + PremiumQuestActionResponseSchema
+        expect(apiRequestMock).toHaveBeenCalledWith(`/premium-quests/${line}/${action}`, {
+          method: 'POST',
+          body: {},
+          schema: PremiumQuestActionResponseSchema,
+        });
+      }
+    }
+  });
+});

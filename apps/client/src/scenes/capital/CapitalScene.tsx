@@ -1,15 +1,19 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Canvas, useThree, type GLProps, type RootState } from '@react-three/fiber';
 import { PCFShadowMap } from 'three';
-import { isBuildingUnlocked } from '@js/shared';
+import { isBuildingUnlocked, type CapitalMonster, type CapitalMonstersResponse } from '@js/shared';
 import { disposeObject3D } from '../../assets/asset-registry';
 import { disposeProceduralModels } from '../../assets/procedural-meshes';
 import { disposeProceduralTextures } from '../../assets/procedural-textures';
+import { capitalMonstersApi } from '../../net/capital-monsters-api';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
+import { CapitalMonstersPanel } from '../../ui/panels/capital/CapitalMonstersPanel';
 import { createGameRenderer } from '../renderer-factory';
 import { BuildingNode, BuildingRingsLayer } from './BuildingNode';
 import { CapitalLandmarksLayer } from './CapitalLandmarksLayer';
+import { CapitalMonsterBubbles } from './CapitalMonsterBubbles';
+import { CapitalMonstersLayer } from './CapitalMonstersLayer';
 import { CapitalOriginalFxLayer } from './CapitalOriginalFxLayer';
 import { CameraRig } from './CameraRig';
 import { CelestialWonders } from './CelestialWonders';
@@ -100,10 +104,46 @@ export function CapitalScene({ onReady, paused = false }: CapitalSceneProps) {
   }, []);
 
   const playerLevel = snapshot?.player?.level ?? 1;
+  const playerId = snapshot?.player?.id ?? null;
   const buildings = (snapshot?.buildings ?? []).filter((b) =>
     isBuildingUnlocked(b.buildingType, playerLevel),
   );
   const activeEvents = (snapshot?.events ?? []).filter((event) => event.status === 'ACTIVE');
+
+  // Wave 6C · T6C-3 主城清剿怪物：名单与 3D 标记均来自服务端权威接口（GET /capital/monsters）
+  const [monsterState, setMonsterState] = useState<CapitalMonstersResponse | null>(null);
+  const [monsterPanelOpen, setMonsterPanelOpen] = useState(false);
+  const monstersAliveRef = useRef(true);
+  useEffect(() => {
+    monstersAliveRef.current = true;
+    return () => {
+      monstersAliveRef.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    // 未登录或进入战斗（paused）时不拉取；回到主城（paused=false）时重新拉取以覆盖跨日刷新
+    if (!playerId || paused) return undefined;
+    let cancelled = false;
+    capitalMonstersApi
+      .list()
+      .then((response) => {
+        if (cancelled || !monstersAliveRef.current) return;
+        setMonsterState(response);
+      })
+      .catch(() => {
+        // 名单拉取失败不阻塞主城渲染；面板打开时会自行请求并展示错误态
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [playerId, paused]);
+
+  const monsters: readonly CapitalMonster[] = monsterState?.monsters ?? [];
+  const openMonsterPanel = useCallback(() => setMonsterPanelOpen(true), []);
+  const closeMonsterPanel = useCallback(() => setMonsterPanelOpen(false), []);
+  const handleMonstersChanged = useCallback((next: readonly CapitalMonster[]) => {
+    setMonsterState((prev) => (prev ? { ...prev, monsters: [...next] } : prev));
+  }, []);
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#1e3a63]">
@@ -146,6 +186,8 @@ export function CapitalScene({ onReady, paused = false }: CapitalSceneProps) {
           {activeEvents.map((event) => (
             <CityEventNode key={event.id} event={event} />
           ))}
+          {/* 主城清剿怪物 3D 标记（位置取自原表 building_monsters 坐标） */}
+          <CapitalMonstersLayer monsters={monsters} onSelect={openMonsterPanel} />
         </FloatingWorld>
 
         {/* 按画质重挂载：saver 档不渲染 composer，由 renderer 自带 ACESFilmic 直接输出 */}
@@ -154,6 +196,24 @@ export function CapitalScene({ onReady, paused = false }: CapitalSceneProps) {
 
       {/* DOM 气泡层（名称/倒计时/收菜/事件按钮）：暂停/切战斗时卸载，避免内联 visibility/pointer-events 穿透与后台倒计时重渲染 */}
       {!paused ? <WorldBubbleLayer buildings={buildings} events={activeEvents} /> : null}
+      {/* 主城怪物气泡层：与事件气泡同策略，暂停/切战斗时卸载 */}
+      {!paused ? <CapitalMonsterBubbles monsters={monsters} onSelect={openMonsterPanel} /> : null}
+
+      {/* 主城怪物面板（名单 / 刷新 / 挑战 / 清剿 / 好友协助 / 3D 战报回放入口） */}
+      {monsterPanelOpen ? (
+        <div
+          data-testid="capital-monsters-overlay"
+          className="pointer-events-auto absolute inset-0 z-30 flex items-start justify-center overflow-y-auto bg-black/60 p-3"
+        >
+          <div className="my-auto w-full max-w-[760px]">
+            <CapitalMonstersPanel
+              initialState={monsterState}
+              onChanged={handleMonstersChanged}
+              onClose={closeMonsterPanel}
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

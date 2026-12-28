@@ -27,6 +27,9 @@ import {
   Wp12StoryAdvanceResponseSchema,
   Wp12StoryStateResponseSchema,
   Wp12TipSeenResponseSchema,
+  Wave6cPatrolSlotBuyResponseSchema,
+  Wave6cTalismanExchangeResultSchema,
+  Wave6cTrainingStateSchema,
   type Wp12CityBuildRequest,
   type Wp12CityProduceRequest,
   type Wp12CodexDrawRequest,
@@ -149,6 +152,25 @@ export const wp12Api = {
     apiRequest('/wp12/flip/refresh', {
       method: 'POST',
       schema: Wp12FlipRefreshResponseSchema,
+    }),
+
+  // Wave 6C T6C-1：巡查槽位购买（按档位递增）与特训符状态 / 兑换（服务端权威结算）
+  buyPatrolSlot: (slot: number) =>
+    apiRequest('/wp12/patrol/slots/buy', {
+      method: 'POST',
+      body: { slot },
+      schema: Wave6cPatrolSlotBuyResponseSchema,
+    }),
+  trainingState: () =>
+    apiRequest('/wp12/training/state', {
+      schema: Wave6cTrainingStateSchema,
+      silentError: true,
+    }),
+  exchangeTalisman: (quantity = 1) =>
+    apiRequest('/wp12/training/talisman/exchange', {
+      method: 'POST',
+      body: { quantity },
+      schema: Wave6cTalismanExchangeResultSchema,
     }),
 
   friendCapital: (playerId: string) =>
