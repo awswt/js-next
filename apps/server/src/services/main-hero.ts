@@ -56,12 +56,12 @@ export async function syncMainHeroProgression(
   now: number,
   options: { tablesDir?: string } = {},
 ): Promise<MainHeroSyncResult> {
-  const [player, existingForms, existingSkills] = await Promise.all([
-    repos.players.findById(playerId),
+  const player = await repos.players.findByIdForUpdate(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  const [existingForms, existingSkills] = await Promise.all([
     repos.mainHero.listForms(playerId),
     repos.mainHero.listSkills(playerId),
   ]);
-  if (!player) throw appError('NOT_FOUND', '玩家不存在');
   const { practice, starTechLevel, starTech, config } = await getMainHeroPracticeSnapshot(
     repos,
     playerId,
@@ -71,8 +71,37 @@ export async function syncMainHeroProgression(
   const ownedFormIds = new Set(existingForms.map((f) => f.formId));
   const ownedSkillIds = new Set(existingSkills.map((s) => s.skillId));
 
+  // 存量存档兼容：升级前已通过旧版累计修为解锁星灵形态（1002/1003/1004）但 star_tech_level 仍为默认 0 时，
+  // 按已拥有最高星灵形态的门槛回填 star_tech_level，避免平战属性归零与战力回退。
+  let effectiveStarTechLevel = starTechLevel;
+  let effectiveStarTech = starTech;
+  if (effectiveStarTechLevel === 0) {
+    let minBackfillLevel = 0;
+    for (const def of MAIN_HERO_FORM_DEFS) {
+      if (
+        def.unlock.kind === 'star-tech' &&
+        existingForms.some((f) => f.formId === def.id && f.source === 'star-tech')
+      ) {
+        minBackfillLevel = Math.max(minBackfillLevel, def.unlock.level);
+      }
+    }
+    if (minBackfillLevel > 0) {
+      const currencies = await repos.mainHero.getCurrencies(playerId);
+      await repos.mainHero.upsertCurrencies(
+        playerId,
+        currencies?.practice ?? practice,
+        currencies?.divineSoul ?? 50,
+        now,
+        minBackfillLevel,
+      );
+      const refreshed = await getMainHeroPracticeSnapshot(repos, playerId, options.tablesDir);
+      effectiveStarTechLevel = refreshed.starTechLevel;
+      effectiveStarTech = refreshed.starTech;
+    }
+  }
+
   const evaluation = evaluateMainHeroProgressionUnlocks({
-    starTechLevel,
+    starTechLevel: effectiveStarTechLevel,
     starTechRows: config.starTechs,
   });
   const newlyUnlockedFormIds: string[] = [];
@@ -141,8 +170,8 @@ export async function syncMainHeroProgression(
     ownedSkillIds,
     playerLevel: player.level,
     practice,
-    starTechLevel,
-    starTech,
+    starTechLevel: effectiveStarTechLevel,
+    starTech: effectiveStarTech,
     newlyUnlockedFormIds,
     newlyUnlockedSkillIds,
   };
@@ -288,8 +317,9 @@ export async function switchMainHero(
 ): Promise<MainHeroSwitchResponse> {
   return db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
+    await repos.players.findByIdForUpdate(playerId);
     const { currentFormId, currentActiveSkillId, ownedFormIds, ownedSkillIds } =
-      await syncMainHeroProgression(repos, playerId, now);
+      await syncMainHeroProgression(repos, playerId, now, { tablesDir: tables?.dir });
 
     const targetFormId = input.formId ?? currentFormId;
     const formDef = MAIN_HERO_FORM_BY_ID.get(targetFormId);

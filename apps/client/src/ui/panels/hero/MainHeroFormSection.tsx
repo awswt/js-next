@@ -189,6 +189,13 @@ export function MainHeroFormSection() {
               }
             : prev,
         );
+        setData((prev) => ({
+          ...prev,
+          progression: {
+            ...prev.progression,
+            practice: res.currencies.practice,
+          },
+        }));
         pushToast({
           tone: 'success',
           title: `${res.page.name} 天赋升星成功`,
@@ -272,6 +279,7 @@ export function MainHeroFormSection() {
             title: '已切换主角配置',
             message: `${res.normalSkillName} · ${res.activeSkillName}（免费无冷却）`,
           });
+          if (talents) void loadTalents();
         }
         void refreshState({ silent: true });
       } catch (error) {
@@ -282,7 +290,7 @@ export function MainHeroFormSection() {
         setSwitchingKey(null);
       }
     },
-    [loading, pushToast, refreshState, switchingKey, verified],
+    [loadTalents, loading, pushToast, refreshState, switchingKey, talents, verified],
   );
 
   return (
@@ -445,6 +453,9 @@ export function MainHeroFormSection() {
                   {activeTalentPage.nextCost.divineSoul > 0
                     ? ` · 神魂 ${activeTalentPage.nextCost.divineSoul}`
                     : ''}
+                  {activeTalentPage.nextReqLevel != null
+                    ? ` · 需主公 Lv.${activeTalentPage.nextReqLevel}`
+                    : ''}
                 </div>
               ) : (
                 <div className="text-[12px] text-jade-300">该形态天赋已达满星（190/190）</div>
@@ -456,6 +467,8 @@ export function MainHeroFormSection() {
                   !activeTalentPage.owned ||
                   !activeTalentPage.nextCost ||
                   upgradingFormId !== null ||
+                  (activeTalentPage.nextReqLevel != null &&
+                    (player?.level ?? data.progression.playerLevel ?? 1) < activeTalentPage.nextReqLevel) ||
                   (talents?.currencies.practice ?? 0) < (activeTalentPage.nextCost?.practice ?? 0) ||
                   (talents?.currencies.divineSoul ?? 0) < (activeTalentPage.nextCost?.divineSoul ?? 0)
                 }
@@ -467,9 +480,12 @@ export function MainHeroFormSection() {
                   ? '尚未解锁该形态'
                   : !activeTalentPage.nextCost
                     ? '已满星'
-                    : upgradingFormId === activeTalentPage.formId
-                      ? '升星中...'
-                      : '升星突破'}
+                    : activeTalentPage.nextReqLevel != null &&
+                        (player?.level ?? data.progression.playerLevel ?? 1) < activeTalentPage.nextReqLevel
+                      ? `需主公 Lv.${activeTalentPage.nextReqLevel}`
+                      : upgradingFormId === activeTalentPage.formId
+                        ? '升星中...'
+                        : '升星突破'}
               </button>
             </div>
           ) : null}

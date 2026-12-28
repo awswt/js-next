@@ -1825,21 +1825,6 @@ async function resolveP97PaymentSku(
       label: `充值档位 ${input.productRefId}`,
     };
   }
-  if (input.productKind === 'mall_good') {
-    const mallGoodsCfg = await getMallGoodsConfig(ctx.db.db);
-    const good = mallGoodsCfg.goods.find((row) => row.id === input.productRefId);
-    if (!good) throw appError('EVENT_NOT_FOUND', '商城礼包不存在');
-    if (good.priceCurrency !== 'rmb') {
-      throw appError('VALIDATION_ERROR', '该礼包为游戏内货币售卖，不支持人民币直购下单');
-    }
-    return {
-      productKind: input.productKind,
-      productRefId: good.id,
-      amountCents: good.price,
-      currency: 'CNY',
-      label: `商城礼包 ${good.name}`,
-    };
-  }
   throw appError('VALIDATION_ERROR', '该商品类型不支持法币支付下单');
 }
 
@@ -1872,10 +1857,28 @@ export async function createP97PaymentOrder(
   await ensureP97MonetizationSchema(ctx.db);
   const config = await loadP97MonetizationConfig(ctx.tables.dir);
   const now = ctx.now();
-  const sku = await resolveP97PaymentSku(ctx, input);
+  const mallGood =
+    input.productKind === 'mall_good'
+      ? (await getMallGoodsConfig(ctx.db.db)).goods.find((row) => row.id === input.productRefId) ??
+        null
+      : null;
+  const sku =
+    input.productKind === 'mall_good'
+      ? (() => {
+          if (!mallGood) throw appError('EVENT_NOT_FOUND', '商城礼包不存在');
+          if (mallGood.priceCurrency !== 'rmb') {
+            throw appError('VALIDATION_ERROR', '该礼包为游戏内货币售卖，不支持人民币直购下单');
+          }
+          return {
+            productKind: input.productKind,
+            productRefId: mallGood.id,
+            amountCents: mallGood.price,
+            currency: 'CNY',
+            label: `商城礼包 ${mallGood.name}`,
+          };
+        })()
+      : await resolveP97PaymentSku(ctx, input);
   const nowWindows = await effectiveWindows(ctx, now);
-  const mallGoodsCfg =
-    sku.productKind === 'mall_good' ? await getMallGoodsConfig(ctx.db.db) : null;
   const opsFlags =
     sku.productKind === 'mall_good' ? await getOpsFeatureFlags(ctx.db.db) : null;
 
@@ -1966,14 +1969,8 @@ export async function createP97PaymentOrder(
     }
 
     if (sku.productKind === 'mall_good') {
-      const good = mallGoodsCfg?.goods.find((row) => row.id === sku.productRefId);
-      if (!good) throw appError('EVENT_NOT_FOUND', '商城礼包不存在');
-      const pendingOrder = await repo.findPendingOrderByProduct(
-        playerId,
-        sku.productKind,
-        sku.productRefId,
-      );
-      if (pendingOrder) return paymentOrderFromRow(pendingOrder);
+      if (!mallGood) throw appError('EVENT_NOT_FOUND', '商城礼包不存在');
+      const good = mallGood;
       if (opsFlags?.playerMallEnabled !== true) {
         throw appError('FORBIDDEN', '玩家商城暂未开放');
       }
@@ -1989,6 +1986,20 @@ export async function createP97PaymentOrder(
           'SHOP_LIMIT_REACHED',
           `该礼包本周期限购 ${good.limitCount} 次（已购 ${quota.purchasedCount}）`,
         );
+      }
+      const pendingOrder = await repo.findPendingOrderByProduct(
+        playerId,
+        sku.productKind,
+        sku.productRefId,
+      );
+      if (pendingOrder) {
+        if (
+          pendingOrder.amountCents === sku.amountCents &&
+          pendingOrder.currency === sku.currency
+        ) {
+          return paymentOrderFromRow(pendingOrder);
+        }
+        await repo.cancelPendingOrder(pendingOrder.orderId, now);
       }
     }
 
@@ -2022,7 +2033,6 @@ export async function fulfillP97PaymentOrder(
   await ensureP97PaymentSchema(ctx.db);
   await ensureP97MonetizationSchema(ctx.db);
   const config = await loadP97MonetizationConfig(ctx.tables.dir);
-  const mallGoodsCfg = await getMallGoodsConfig(ctx.db.db);
   const now = ctx.now();
   const result = await fulfillPaymentOrderIntentWithEffects(
     ctx,
@@ -2092,6 +2102,7 @@ export async function fulfillP97PaymentOrder(
         return { giftBagClaimed: true };
       }
       if (order.productKind === 'mall_good') {
+        const mallGoodsCfg = await getMallGoodsConfig(tx);
         const good = mallGoodsCfg.goods.find((row) => row.id === order.productRefId);
         if (!good) throw appError('EVENT_NOT_FOUND', '商城礼包不存在');
         if (good.priceCurrency !== 'rmb') {

@@ -211,6 +211,24 @@ export function createP97PaymentRepository(
       return rows[0] ?? null;
     },
 
+    cancelPendingOrder: async (
+      orderId: string,
+      now: number,
+    ): Promise<PaymentOrderIntentRow | null> => {
+      const { paymentOrderIntents } = tables();
+      const rows = await exec
+        .update(paymentOrderIntents)
+        .set({ status: 'cancelled', updatedAt: now })
+        .where(
+          and(
+            eq(paymentOrderIntents.orderId, orderId),
+            eq(paymentOrderIntents.status, 'pending'),
+          ),
+        )
+        .returning();
+      return rows[0] ?? null;
+    },
+
     findPendingOrderByProduct: async (
       playerId: string,
       productKind: string,

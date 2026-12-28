@@ -135,7 +135,7 @@ export function PlayerMallPanel({ initialTab = 'goods', onClose }: PlayerMallPan
         pushToast({
           tone: 'info',
           title: '直购订单已创建',
-          message: `订单 ${order.orderId.slice(0, 12)}（${formatMallPrice('rmb', good.price)}）待支付完成`,
+          message: `订单 ${order.orderId.slice(0, 12)}（${formatMallPrice('rmb', order.amountCents)}）待支付完成`,
         });
       } catch (err) {
         pushToast({

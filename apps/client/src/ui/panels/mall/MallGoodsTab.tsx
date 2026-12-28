@@ -27,7 +27,9 @@ export function MallGoodsTab({ overview, busyKey, onBuy }: MallGoodsTabProps) {
 
   const visibleGoods = useMemo(
     () =>
-      overview.goods.filter((g) => (category === 'all' ? true : g.category === category)),
+      overview.goods.filter(
+        (g) => g.enabled !== false && (category === 'all' ? true : g.category === category),
+      ),
     [category, overview.goods],
   );
 

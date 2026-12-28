@@ -52,10 +52,11 @@ function collectStarsByFormId(
 export async function loadMainHeroTalentBonuses(
   repos: Repositories,
   playerId: string,
+  tablesDir?: string,
 ): Promise<MainHeroTalentBonus> {
   const [rows, config, currencies, player] = await Promise.all([
     repos.mainHero.listTalents(playerId),
-    loadMainHeroProgressionConfig(),
+    loadMainHeroProgressionConfig(tablesDir),
     repos.mainHero.getCurrencies(playerId),
     repos.players.findById(playerId),
   ]);
@@ -100,6 +101,7 @@ function buildTalentPages(
       tier,
       starInTier,
       nextCost: nextStep ? { practice: nextStep.practice, divineSoul: nextStep.divineSoul } : null,
+      nextReqLevel: nextStep ? nextStep.reqLevel : null,
       bonuses: calcMainHeroFormTalentBonus(
         config.armyStars,
         config.armyStarStarts,
@@ -243,10 +245,8 @@ export async function upgradeMainHeroTalent(
     const nextPractice = currencies.practice - cost.practice;
     const nextDivineSoul = currencies.divineSoul - cost.divineSoul;
 
-    await Promise.all([
-      repos.mainHero.upsertTalent(playerId, formId, nextStars, now),
-      repos.mainHero.upsertCurrencies(playerId, nextPractice, nextDivineSoul, now),
-    ]);
+    await repos.mainHero.upsertTalent(playerId, formId, nextStars, now);
+    await repos.mainHero.upsertCurrencies(playerId, nextPractice, nextDivineSoul, now);
 
     starsByFormId[formId] = nextStars;
     const currentFormId = player.mainHeroFormId || DEFAULT_MAIN_HERO_FORM_ID;

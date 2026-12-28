@@ -78,7 +78,21 @@ export const MallGoodsConfigListSchema = z
   .object({
     goods: z.array(MallGoodConfigSchema).max(100),
   })
-  .strict();
+  .strict()
+  .superRefine((val, ctx) => {
+    const seen = new Set<string>();
+    val.goods.forEach((good, index) => {
+      if (seen.has(good.id)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['goods', index, 'id'],
+          message: `礼包 id 重复: ${good.id}`,
+        });
+      } else {
+        seen.add(good.id);
+      }
+    });
+  });
 export type MallGoodsConfigList = z.infer<typeof MallGoodsConfigListSchema>;
 
 export const RechargeTierConfigSchema = z

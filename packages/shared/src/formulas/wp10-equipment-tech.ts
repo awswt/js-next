@@ -1074,9 +1074,11 @@ export function getArtifactDowngradeQuote(
 ): Wp10ArtifactDowngradeQuote | null {
   const level = toInt(currentLevel, 1);
   if (level <= 1) return null;
+  const maxUpgradeLevel = upgrades.reduce((max, entry) => Math.max(max, toInt(entry.level, 0)), 0);
+  const cappedLevel = Math.min(level, maxUpgradeLevel);
   let totalCopper = 0;
   let totalSpirit = 0;
-  for (let target = 2; target <= level; target += 1) {
+  for (let target = 2; target <= cappedLevel; target += 1) {
     const row = upgrades.find((entry) => entry.level === target);
     const stones = Math.max(0, toInt(row?.stones ?? 0, 0));
     totalCopper += stones;
@@ -1262,7 +1264,12 @@ export function getGemGrowthValue(
   const row = grows.find((entry) => toInt(entry.quality, 0) === toInt(quality, 2)) ?? grows[0];
   if (!row) return 0;
   const lv = clamp(toInt(level, 1), 1, WP10_GEM_MAX_LEVEL);
-  let total = Math.max(0, toInt(exp, 0));
+  let safeExp = 0;
+  if (lv < WP10_GEM_MAX_LEVEL) {
+    const nextNeed = Math.max(0, toInt(recordNum(row, `grow${lv + 1}`, 0), 0));
+    safeExp = nextNeed > 0 ? clamp(toInt(exp, 0), 0, nextNeed - 1) : Math.max(0, toInt(exp, 0));
+  }
+  let total = safeExp;
   for (let step = 2; step <= lv; step += 1) {
     total += Math.max(0, toInt(recordNum(row, `grow${step}`, 0), 0));
   }

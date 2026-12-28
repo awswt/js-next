@@ -396,6 +396,7 @@ function Wp10EquipmentPanelBody() {
           prev.map((node) => ({ ...node, currentLevel: res.state.techNodes[String(node.id)] ?? 0 })),
         );
         useUiStore.getState().pushToast({ tone: 'success', title: '养成完成', message: res.message });
+        void usePlayerStore.getState().fetchState({ silent: true });
         void wp10EquipmentApi
           .equipmentSets()
           .then(setSetsInfo)
@@ -1545,7 +1546,7 @@ function Wp10EquipmentPanelBody() {
                 <button
                   type="button"
                   className={BTN_PRIMARY}
-                  disabled={busy !== null}
+                  disabled={busy !== null || (snapshot?.player.gold ?? 0) < artifactDownQuote.goldCost}
                   data-testid="wp10-artifact-downgrade-paid"
                   onClick={() => {
                     const id = artifactDownTarget.id;
@@ -1553,7 +1554,9 @@ function Wp10EquipmentPanelBody() {
                     void run(`artifact-down-${id}`, () => wp10EquipmentApi.artifactDowngrade(id, true));
                   }}
                 >
-                  元宝降级（{artifactDownQuote.goldCost} 元宝）
+                  {(snapshot?.player.gold ?? 0) < artifactDownQuote.goldCost
+                    ? `元宝不足（需 ${artifactDownQuote.goldCost}）`
+                    : `元宝降级（${artifactDownQuote.goldCost} 元宝）`}
                 </button>
               </div>
             </div>
@@ -1623,7 +1626,12 @@ function Wp10EquipmentPanelBody() {
                 <button
                   type="button"
                   className={BTN_PRIMARY}
-                  disabled={busy !== null || Boolean(orangeGemBlockedReason)}
+                  disabled={
+                    busy !== null ||
+                    Boolean(orangeGemBlockedReason) ||
+                    (orangeGemPaidQuote.goldCost > 0 &&
+                      (snapshot?.player.gold ?? 0) < orangeGemPaidQuote.goldCost)
+                  }
                   data-testid="wp10-orange-remove-paid"
                   onClick={() => {
                     const id = orangeGemTarget.id;
@@ -1631,7 +1639,10 @@ function Wp10EquipmentPanelBody() {
                     void run(`gem-orange-${id}`, () => wp10EquipmentApi.gemRemoveOrange(id, true));
                   }}
                 >
-                  元宝摘除（{orangeGemPaidQuote.goldCost} 元宝）
+                  {orangeGemPaidQuote.goldCost > 0 &&
+                  (snapshot?.player.gold ?? 0) < orangeGemPaidQuote.goldCost
+                    ? `元宝不足（需 ${orangeGemPaidQuote.goldCost}）`
+                    : `元宝摘除（${orangeGemPaidQuote.goldCost} 元宝）`}
                 </button>
               </div>
             </div>

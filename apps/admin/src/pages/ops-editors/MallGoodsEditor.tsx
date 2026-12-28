@@ -228,7 +228,9 @@ export function MallGoodsEditor({
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[12px] text-[var(--color-fg-muted)]">划线原价（可选）</span>
+              <span className="text-[12px] text-[var(--color-fg-muted)]">
+                划线原价（可选{good.priceCurrency === 'rmb' ? '，单位：分' : ''}）
+              </span>
               <input
                 type="number"
                 min={1}

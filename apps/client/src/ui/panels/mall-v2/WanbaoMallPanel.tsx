@@ -338,7 +338,7 @@ export function WanbaoMallPanel({ initialTab = 'featured', onClose }: WanbaoMall
         pushToast({
           tone: 'info',
           title: '订单已生成',
-          message: `单号 ${order.orderId.slice(0, 12)}（${formatMallPrice('rmb', good.price)}）待支付完成`,
+          message: `单号 ${order.orderId.slice(0, 12)}（${formatMallPrice('rmb', order.amountCents)}）待支付完成`,
         });
       });
       return;

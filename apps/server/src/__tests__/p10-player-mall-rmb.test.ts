@@ -391,4 +391,121 @@ describe('Wave R5 RMB 直购礼包配置框架（mall_good 支付商品）', () 
     expect(orderRes.statusCode, orderRes.body).toBe(403);
     expect(orderRes.json().code).toBe('FORBIDDEN');
   });
+
+  it('存在未支付挂单时，商城关停禁止复用旧单；调价后取消旧挂单并按新价建单', async () => {
+    const app = await createApp(true);
+    await configureMallGoods(app);
+    const guest = await createGuest(app);
+    const auth = { authorization: `Bearer ${guest.token}` };
+
+    const first = await app.inject({
+      method: 'POST',
+      url: '/api/v1/payments/orders',
+      headers: auth,
+      payload: {
+        productKind: 'mall_good',
+        productRefId: RMB_GOOD_ID,
+        amountCents: 600,
+        currency: 'CNY',
+        idempotencyKey: 'mall-rmb-stale-0001',
+      },
+    });
+    expect(first.statusCode, first.body).toBe(201);
+    const firstOrder = first.json() as { orderId: string; amountCents: number };
+    expect(firstOrder.amountCents).toBe(600);
+
+    // 关闭商城总开关后，即使已有 pending 订单也不得绕过门禁复用旧单
+    const disableMall = await app.inject({
+      method: 'PUT',
+      url: '/api/v1/admin/ops-config/ops_feature_flags',
+      headers: { 'x-admin-key': ADMIN_KEY },
+      payload: {
+        expectedVersion: 0,
+        config: {
+          playerMallEnabled: false,
+          eggEventEnabled: true,
+          fissionPromoEnabled: false,
+          crownApplyEnabled: true,
+          maintenanceNotice: '',
+          maintenanceWindowHint: '',
+        },
+      },
+    });
+    expect(disableMall.statusCode, disableMall.body).toBe(200);
+    const blocked = await app.inject({
+      method: 'POST',
+      url: '/api/v1/payments/orders',
+      headers: auth,
+      payload: {
+        productKind: 'mall_good',
+        productRefId: RMB_GOOD_ID,
+        amountCents: 600,
+        currency: 'CNY',
+        idempotencyKey: 'mall-rmb-stale-0002',
+      },
+    });
+    expect(blocked.statusCode, blocked.body).toBe(403);
+
+    // 重新开启商城并将礼包价格从 600 分调整为 1200 分
+    await app.inject({
+      method: 'PUT',
+      url: '/api/v1/admin/ops-config/ops_feature_flags',
+      headers: { 'x-admin-key': ADMIN_KEY },
+      payload: {
+        expectedVersion: 1,
+        config: {
+          playerMallEnabled: true,
+          eggEventEnabled: true,
+          fissionPromoEnabled: false,
+          crownApplyEnabled: true,
+          maintenanceNotice: '',
+          maintenanceWindowHint: '',
+        },
+      },
+    });
+    const reprice = await app.inject({
+      method: 'PUT',
+      url: '/api/v1/admin/ops-config/mall_goods',
+      headers: { 'x-admin-key': ADMIN_KEY },
+      payload: {
+        expectedVersion: 1,
+        config: {
+          goods: [
+            {
+              id: RMB_GOOD_ID,
+              name: '六元直购元宝袋',
+              description: '调价测试',
+              category: 'daily_boost',
+              priceCurrency: 'rmb',
+              price: 1200,
+              rewards: [{ type: 'GOLD', amount: 120 }],
+              limitCycle: 'daily',
+              limitCount: 1,
+              minLevel: 1,
+              sortOrder: 10,
+              enabled: true,
+            },
+          ],
+        },
+      },
+    });
+    expect(reprice.statusCode, reprice.body).toBe(200);
+
+    const repricedOrderRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/payments/orders',
+      headers: auth,
+      payload: {
+        productKind: 'mall_good',
+        productRefId: RMB_GOOD_ID,
+        amountCents: 1200,
+        currency: 'CNY',
+        idempotencyKey: 'mall-rmb-stale-0003',
+      },
+    });
+    expect(repricedOrderRes.statusCode, repricedOrderRes.body).toBe(201);
+    const repricedOrder = repricedOrderRes.json() as { orderId: string; amountCents: number };
+    expect(repricedOrder.orderId).not.toBe(firstOrder.orderId);
+    expect(repricedOrder.amountCents).toBe(1200);
+  });
 });

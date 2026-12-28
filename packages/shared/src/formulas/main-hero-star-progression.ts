@@ -155,7 +155,7 @@ export function calcMainHeroFormUnlockProgress(
   }
   const requiredLevel = Math.max(0, Math.floor(unlock.level));
   const safeLevel = Number.isFinite(starTechLevel) ? Math.max(0, Math.floor(starTechLevel)) : 0;
-  const progress = requiredLevel <= 0 ? 1 : Math.min(1, safeLevel / requiredLevel);
+  const progress = owned || requiredLevel <= 0 ? 1 : Math.min(1, safeLevel / requiredLevel);
   const previewUnlocked = owned || progress >= previewThreshold;
   return {
     formId,

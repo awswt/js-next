@@ -299,7 +299,11 @@ export async function getMallOverview(
   }
 
   const cardByType = new Map(cardRows.map((c) => [c.cardType, c]));
-  const rechargedTierIds = new Set(rechargeRows.map((r) => r.productRefId));
+  const rechargedTierIds = new Set(
+    rechargeRows
+      .filter((r) => r.productKind === 'direct_recharge')
+      .map((r) => r.productRefId),
+  );
   const vip = ctx.vipConfig.calcProgress(player.vipGrowth);
   const paymentChannelsEnabled = isPaymentChannelsEnabled(ctx);
 

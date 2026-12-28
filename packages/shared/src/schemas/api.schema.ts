@@ -890,6 +890,7 @@ export const MainHeroTalentFormPageSchema = z.object({
   tier: z.number().int().min(0).max(19),
   starInTier: z.number().int().min(0).max(9),
   nextCost: MainHeroTalentCostSchema.nullable(),
+  nextReqLevel: z.number().int().positive().nullable().optional(),
   bonuses: MainHeroTalentBonusSchema,
   /** R3-C：形态解锁进度（0..1）、75% 预览门槛是否达成、解锁条件。 */
   unlockProgress: z.number().min(0).max(1).optional(),
