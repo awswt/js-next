@@ -74,6 +74,8 @@ const RulesSchema = z.object({
   graveChestMaxPending: PositiveInt,
   dispatchMaxHeroes: PositiveInt,
   dispatchMaxActivePerPlayer: PositiveInt,
+  /** 原版 enemyProjection 的精简：洞天守卫战使用的基准守卫（等级按玩家等级换算）。 */
+  eventGuard: z.object({ heroId: z.string().min(1), star: PositiveInt }).optional(),
 });
 
 const ResearchSchoolSchema = z.object({
@@ -137,6 +139,8 @@ const GraveConfigSchema = z.object({
   icon: z.string().optional(),
   recommendedPower: NonNegInt.optional(),
   staminaCost: NonNegInt.default(0),
+  troopCount: PositiveInt.optional(),
+  bossTroopId: PositiveInt.optional(),
   enemies: z.array(GraveEnemySchema).min(1),
   firstClearRewards: z.array(RewardLikeSchema).default([]),
   clearRewards: z.array(RewardLikeSchema).default([]),
@@ -152,7 +156,7 @@ const DongtianGraveConfigSchema = z.object({
   graves: z.array(GraveConfigSchema).min(23),
 });
 
-type DongtianGraveConfig = z.infer<typeof DongtianGraveConfigSchema>;
+export type DongtianGraveConfig = z.infer<typeof DongtianGraveConfigSchema>;
 type DongtianConfig = z.infer<typeof DongtianConfigSchema>;
 type GraveConfig = z.infer<typeof GraveConfigSchema>;
 type ResearchSchoolConfig = z.infer<typeof ResearchSchoolSchema>;
@@ -380,6 +384,8 @@ async function readAndParseConfig(tables: LoadedTables): Promise<DongtianGraveCo
       icon: grave.icon,
       recommendedPower: ext.recommendedPower ?? 0,
       staminaCost: 0,
+      troopCount: grave.troopCount,
+      bossTroopId: grave.bossTroopId,
       enemies: ext.enemies,
       firstClearRewards: ext.firstClearRewards,
       clearRewards: ext.clearRewards,
@@ -394,6 +400,20 @@ async function readAndParseConfig(tables: LoadedTables): Promise<DongtianGraveCo
       ...play.rules,
       // 原版 seed 的每日地宫挑战次数为权威值。
       graveDailyLimit: seed.rules.graveBaseDailyTimes,
+      ...(seed.rules.enemyProjection
+        ? {
+            eventGuard: {
+              heroId:
+                typeof seed.rules.enemyProjection.baseHeroId === 'string'
+                  ? seed.rules.enemyProjection.baseHeroId
+                  : 'hero_gen_262',
+              star:
+                typeof seed.rules.enemyProjection.baseStar === 'number' && seed.rules.enemyProjection.baseStar >= 1
+                  ? Math.floor(seed.rules.enemyProjection.baseStar)
+                  : 1,
+            },
+          }
+        : {}),
     },
     research: play.research,
     dongtians,
@@ -605,13 +625,13 @@ function researchPct(config: DongtianGraveConfig, levels: Record<string, number>
 }
 
 /** 派遣有效时长：swift 流派按百分比缩短，最多缩短 80%，至少 1 秒。 */
-function effectiveDispatchDuration(config: DongtianGraveConfig, levels: Record<string, number>, baseSec: number): number {
+export function effectiveDispatchDuration(config: DongtianGraveConfig, levels: Record<string, number>, baseSec: number): number {
   const swiftPct = Math.min(80, researchPct(config, levels, 'swift'));
   return Math.max(1, Math.ceil((baseSec * (100 - swiftPct)) / 100));
 }
 
 /** 派遣奖励结算：harvest 提升 COPPER/SPIRIT，artisan 提升 ITEM 数量（向下取整，至少 1）。 */
-function buildDispatchRewards(base: readonly Reward[], config: DongtianGraveConfig, levels: Record<string, number>): Reward[] {
+export function buildDispatchRewards(base: readonly Reward[], config: DongtianGraveConfig, levels: Record<string, number>): Reward[] {
   const harvestPct = researchPct(config, levels, 'harvest');
   const artisanPct = researchPct(config, levels, 'artisan');
   const scaled = base.map((r): Reward => {
@@ -626,7 +646,7 @@ function buildDispatchRewards(base: readonly Reward[], config: DongtianGraveConf
   return mergeRewards(scaled);
 }
 
-function rollDrops(dropTable: GraveConfig['dropTable'], seed: number): Reward[] {
+export function rollDrops(dropTable: GraveConfig['dropTable'], seed: number): Reward[] {
   const rng = createSeededRng(seed);
   const picked: Reward[] = [];
   for (const drop of dropTable) {
@@ -671,6 +691,18 @@ export interface P7DispatchView {
   status: 'ACTIVE' | 'CLAIMED' | 'CANCELLED';
   claimable: boolean;
   rewardsPreview: Reward[];
+  eventType: P7DispatchEventType;
+  eventRewardsPreview: Reward[];
+}
+
+export type P7DispatchEventType = 'NONE' | 'EXTRA_CHEST' | 'GUARD_BATTLE';
+
+export interface P7DispatchEventView {
+  type: P7DispatchEventType;
+  rollBp: number;
+  extraRewards: Reward[];
+  guardWon?: boolean;
+  battleReport?: BattleReport;
 }
 
 export interface P7ResearchSchoolView {
@@ -725,6 +757,7 @@ export interface P7DongtianDispatchClaimResult {
   dispatch: P7DispatchView;
   rewards: Reward[];
   playerState: PlayerStateResponse;
+  event: P7DispatchEventView | null;
 }
 
 export interface P7DongtianResearchResult {
@@ -779,7 +812,38 @@ export interface P7DongtianGraveStateResult {
 /* 5. 视图构造                                                                  */
 /* -------------------------------------------------------------------------- */
 
-function toDispatchView(
+function parseEventRow(row: {
+  eventType: string;
+  rollBp: number;
+  extraRewardsJson: string;
+  battleReportJson: string | null;
+}): P7DispatchEventView {
+  const type: P7DispatchEventType =
+    row.eventType === 'EXTRA_CHEST' || row.eventType === 'GUARD_BATTLE' ? row.eventType : 'NONE';
+  let extraRewards: Reward[] = [];
+  try {
+    const parsed: unknown = JSON.parse(row.extraRewardsJson);
+    if (Array.isArray(parsed)) extraRewards = parsed as Reward[];
+  } catch {
+    extraRewards = [];
+  }
+  let battleReport: BattleReport | undefined;
+  if (row.battleReportJson) {
+    try {
+      battleReport = JSON.parse(row.battleReportJson) as BattleReport;
+    } catch {
+      battleReport = undefined;
+    }
+  }
+  const view: P7DispatchEventView = { type, rollBp: Number(row.rollBp), extraRewards };
+  if (battleReport) {
+    view.battleReport = battleReport;
+    view.guardWon = extraRewards.length > 0;
+  }
+  return view;
+}
+
+export function toDispatchView(
   row: {
     id: number;
     dongtianId: string;
@@ -792,6 +856,7 @@ function toDispatchView(
   config: DongtianGraveConfig,
   levels: Record<string, number>,
   now: number,
+  event?: P7DispatchEventView | null,
 ): P7DispatchView {
   const status: P7DispatchView['status'] =
     row.status === 'CLAIMED' || row.status === 'CANCELLED' ? row.status : 'ACTIVE';
@@ -806,6 +871,8 @@ function toDispatchView(
     status,
     claimable: status === 'ACTIVE' && now >= Number(row.finishAt),
     rewardsPreview: dongtian ? buildDispatchRewards(dongtian.dispatchRewards, config, levels) : [],
+    eventType: event?.type ?? 'NONE',
+    eventRewardsPreview: event?.extraRewards ?? [],
   };
 }
 
@@ -842,13 +909,16 @@ export async function getP7DongtianGraveState(
   const player = playerState.player;
   const today = utcDateString(now);
   const r = createDGRepos(exec);
-  const [progressRow, clearRows, dispatchRows, researchRow, exploreRow] = await Promise.all([
+  const t = getP7DongtianGraveTables();
+  const [progressRow, clearRows, dispatchRows, researchRow, exploreRow, eventRows] = await Promise.all([
     r.graveProgress.findByPlayer(playerId),
     r.graveClears.listByPlayer(playerId),
     r.dispatches.listByPlayer(playerId),
     r.research.findByPlayer(playerId),
     r.exploreDaily.findByPlayerDate(playerId, today),
+    exec.select().from(t.dispatchEvents).where(eq(t.dispatchEvents.playerId, playerId)),
   ]);
+  const eventsByDispatch = new Map(eventRows.map((row) => [Number(row.dispatchId), parseEventRow(row)]));
   const levels = parseNumberMap(researchRow?.levelsJson);
   const clearsByGrave = new Map(clearRows.map((row) => [row.graveId, row]));
   const graveUsed =
@@ -857,7 +927,7 @@ export async function getP7DongtianGraveState(
 
   const dispatchViews = dispatchRows
     .slice(0, 30)
-    .map((row) => toDispatchView(row, config, levels, now));
+    .map((row) => toDispatchView(row, config, levels, now, eventsByDispatch.get(Number(row.id)) ?? null));
   const activeDispatches = dispatchRows.filter((row) => row.status === 'ACTIVE');
 
   const dongtians = config.dongtians.map((dt) => {
@@ -874,7 +944,9 @@ export async function getP7DongtianGraveState(
       dispatchDurationSec: dt.dispatchDurationSec,
       effectiveDurationSec: effectiveDispatchDuration(config, levels, dt.dispatchDurationSec),
       dispatchRewards: buildDispatchRewards(dt.dispatchRewards, config, levels),
-      activeDispatch: activeRow ? toDispatchView(activeRow, config, levels, now) : null,
+      activeDispatch: activeRow
+        ? toDispatchView(activeRow, config, levels, now, eventsByDispatch.get(Number(activeRow.id)) ?? null)
+        : null,
     };
   });
 
@@ -1027,8 +1099,15 @@ export async function challengeGrave(
   }
 
   const today = utcDateString(now);
-  const limit = config.rules.graveDailyLimit;
   const r = createDGRepos(exec);
+  const infoRows = await exec
+    .select()
+    .from(getP7DongtianGraveTables().graveInfo)
+    .where(eq(getP7DongtianGraveTables().graveInfo.playerId, playerId))
+    .limit(1);
+  const infoRow = infoRows[0];
+  const buytimes = infoRow && infoRow.dateKey === today ? Number(infoRow.buytimes) : 0;
+  const limit = config.rules.graveDailyLimit + buytimes;
 
   if (index > 0) {
     const prev = config.graves[index - 1] as GraveConfig;
@@ -1202,6 +1281,84 @@ export async function claimGraveChest(
 /* 10. 洞天派遣 / 领取 / 取消 / 研究                                            */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * 派遣开始时按种子确定性抽取突发事件：
+ * - roll < 0.2：额外宝箱（完成时额外获得 50% 派遣产出，向下取整至少 1）
+ * - roll < 0.4：守卫战（按玩家等级生成 1 名基准守卫并立即生成战报；胜利额外获得 50% 派遣产出）
+ * - 其余：无事件
+ * 抽取结果与战报写入 p7_dongtian_dispatch_events，领取时一次性结算。
+ */
+async function createDongtianDispatchEvent(
+  exec: DbExecutor,
+  repos: Repositories,
+  tables: LoadedTables,
+  config: DongtianGraveConfig,
+  playerId: string,
+  playerLevel: number,
+  dispatchId: number,
+  dt: DongtianConfig,
+  levels: Record<string, number>,
+  now: number,
+  seed: number,
+): Promise<P7DispatchEventView> {
+  const t = getP7DongtianGraveTables();
+  const roll = createSeededRng(seed).next();
+  const rollBp = Math.max(0, Math.min(10000, Math.floor(roll * 10000)));
+  let type: P7DispatchEventType = 'NONE';
+  if (roll < 0.2) type = 'EXTRA_CHEST';
+  else if (roll < 0.4) type = 'GUARD_BATTLE';
+
+  const halfRewards = (): Reward[] => {
+    const base = buildDispatchRewards(dt.dispatchRewards, config, levels);
+    return mergeRewards(base.map((r) => ({ ...r, amount: Math.max(1, Math.floor(r.amount / 2)) })));
+  };
+
+  let extraRewards: Reward[] = [];
+  let battleReport: BattleReport | undefined;
+  if (type === 'EXTRA_CHEST') {
+    extraRewards = halfRewards();
+  } else if (type === 'GUARD_BATTLE') {
+    const guardSpec = config.rules.eventGuard ?? {
+      heroId: config.graves[0]?.enemies[0]?.heroId ?? 'hero_gen_262',
+      star: 1,
+    };
+    const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
+    const battleCtx = await loadPlayerBattleContext(repos, tables, playerId, techSpirit, { fairyId: null });
+    if (battleCtx.units.length > 0) {
+      const enemyUnits = buildEnemyUnits(
+        [{ heroId: guardSpec.heroId, level: Math.max(1, Math.min(300, playerLevel)), slot: 4, star: guardSpec.star }],
+        tables,
+      );
+      battleReport = simulateBattle({
+        mode: 'PVE',
+        seed: seed + 1,
+        units: [...battleCtx.units, ...enemyUnits],
+        ...(battleCtx.spiritBeast ? { spiritBeasts: { PLAYER: battleCtx.spiritBeast } } : {}),
+      });
+      if (battleReport.summary.winnerSide === 'PLAYER') {
+        extraRewards = halfRewards();
+      }
+    }
+  }
+
+  await exec.insert(t.dispatchEvents).values({
+    dispatchId,
+    playerId,
+    eventType: type,
+    rollBp,
+    extraRewardsJson: JSON.stringify(extraRewards),
+    battleReportJson: battleReport ? JSON.stringify(battleReport) : null,
+    claimed: 0,
+    createdAt: now,
+  });
+  return {
+    type,
+    rollBp,
+    extraRewards,
+    ...(battleReport ? { battleReport, guardWon: extraRewards.length > 0 } : {}),
+  };
+}
+
 export async function startDongtianDispatch(
   exec: DbExecutor,
   repos: Repositories,
@@ -1210,6 +1367,7 @@ export async function startDongtianDispatch(
   dongtianId: string,
   heroIds: readonly string[],
   now: number,
+  seed?: number,
 ): Promise<P7DongtianDispatchResult> {
   const config = await loadP7DongtianGraveConfig(tables);
   const dt = config.dongtians.find((d) => d.id === dongtianId);
@@ -1274,8 +1432,24 @@ export async function startDongtianDispatch(
     updatedAt: now,
   });
   if (!inserted) throw appError('INTERNAL_ERROR', '创建派遣记录失败');
+  let event: P7DispatchEventView | null = null;
+  if (seed !== undefined) {
+    event = await createDongtianDispatchEvent(
+      exec,
+      repos,
+      tables,
+      config,
+      playerId,
+      player.level,
+      Number(inserted.id),
+      dt,
+      levels,
+      now,
+      seed,
+    );
+  }
   const playerState = await settlePlayerState(repos, tables, playerId, now);
-  return { dispatch: toDispatchView(inserted, config, levels, now), playerState };
+  return { dispatch: toDispatchView(inserted, config, levels, now, event), playerState };
 }
 
 export async function claimDongtianDispatch(
@@ -1309,7 +1483,21 @@ export async function claimDongtianDispatch(
   if (!dt) throw appError('INTERNAL_ERROR', `派遣配置缺失：${row.dongtianId}`);
   const researchRow = await r.research.findByPlayer(playerId);
   const levels = parseNumberMap(researchRow?.levelsJson);
-  const rewards = buildDispatchRewards(dt.dispatchRewards, config, levels);
+  const baseRewards = buildDispatchRewards(dt.dispatchRewards, config, levels);
+  const t = getP7DongtianGraveTables();
+  const eventRows = await exec
+    .select()
+    .from(t.dispatchEvents)
+    .where(eq(t.dispatchEvents.dispatchId, dispatchId))
+    .limit(1);
+  const eventRow = eventRows[0] ?? null;
+  const event = eventRow ? parseEventRow(eventRow) : null;
+  let extraRewards: Reward[] = [];
+  if (eventRow && Number(eventRow.claimed) === 0) {
+    extraRewards = event?.extraRewards ?? [];
+    await exec.update(t.dispatchEvents).set({ claimed: 1 }).where(eq(t.dispatchEvents.dispatchId, dispatchId));
+  }
+  const rewards = mergeRewards([...baseRewards, ...extraRewards]);
 
   await r.dispatches.update(dispatchId, { status: 'CLAIMED', claimedAt: now, updatedAt: now });
   if (rewards.length > 0) {
@@ -1318,9 +1506,10 @@ export async function claimDongtianDispatch(
   const playerState = await settlePlayerState(repos, tables, playerId, now);
   const updated = await r.dispatches.findById(dispatchId);
   return {
-    dispatch: toDispatchView(updated ?? { ...row, status: 'CLAIMED' }, config, levels, now),
+    dispatch: toDispatchView(updated ?? { ...row, status: 'CLAIMED' }, config, levels, now, event),
     rewards,
     playerState,
+    event,
   };
 }
 
@@ -1346,10 +1535,17 @@ export async function cancelDongtianDispatch(
   await r.dispatches.update(dispatchId, { status: 'CANCELLED', updatedAt: now });
   const researchRow = await r.research.findByPlayer(playerId);
   const levels = parseNumberMap(researchRow?.levelsJson);
+  const t = getP7DongtianGraveTables();
+  const eventRows = await exec
+    .select()
+    .from(t.dispatchEvents)
+    .where(eq(t.dispatchEvents.dispatchId, dispatchId))
+    .limit(1);
+  const event = eventRows[0] ? parseEventRow(eventRows[0]) : null;
   const playerState = await settlePlayerState(repos, tables, playerId, now);
   const updated = await r.dispatches.findById(dispatchId);
   return {
-    dispatch: toDispatchView(updated ?? { ...row, status: 'CANCELLED' }, config, levels, now),
+    dispatch: toDispatchView(updated ?? { ...row, status: 'CANCELLED' }, config, levels, now, event),
     playerState,
   };
 }

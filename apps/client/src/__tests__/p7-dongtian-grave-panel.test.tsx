@@ -3,10 +3,15 @@ import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import type { PlayerStateResponse } from '@js/shared';
 import { apiRequest } from '../net/http';
 import { DongtianGraveBoard } from '../ui/panels/AdventurePanel';
-import type { P7DongtianGraveState } from '../net/p7-grave-api';
+import type { P7DongtianGraveState, P7GraveStatus } from '../net/p7-grave-api';
 import { p7GraveApi } from '../net/p7-grave-api';
+import { useBattleStore } from '../stores/battle-store';
+import { useCampaignStore } from '../stores/campaign-store';
+import { useUiStore } from '../stores/ui-store';
+import { victoryReport } from '../stories/fixtures/battle';
 
 vi.mock('../net/http', () => ({ apiRequest: vi.fn(async () => ({})) }));
 
@@ -333,5 +338,254 @@ describe('R3-B 31 地宫 + 32 洞天福地 客户端面板', () => {
     ]) {
       expect(apiSource).toContain(endpoint);
     }
+  });
+});
+
+function buildGraveStatus(): P7GraveStatus {
+  return {
+    date: '2026-12-26',
+    buytimes: 1,
+    vipBuyCap: 5,
+    times: 12,
+    dailyUsed: 2,
+    dailyLimit: 11,
+    chests: [1, 2, 3, 2, 1],
+    chestOpen: 1,
+    chestTimes: 3,
+    chestSize: 5,
+    nextChestCost: 20000,
+    superchestTimes: 0,
+    nextSuperChestCost: 50,
+    eventChestTimes: 5,
+    nextEventChestCost: 10,
+    eventCap: 500,
+    eventAvailable: true,
+    eventOrigIds: [21, 22, 23],
+    pocket: [
+      {
+        id: 1,
+        label: '月光宝石',
+        rewards: [{ type: 'CURRENCY', currencyId: 'instance:gem', amount: 1 }],
+        disenchantable: true,
+      },
+    ],
+    pocketMax: 10,
+    nextBuytimesCost: 600,
+    campaign: {
+      graveId: 'grave_1',
+      name: '梁孝王冢',
+      finish: 1,
+      soldier: 150000,
+      showBoss: true,
+      reseted: false,
+      troopCount: 6,
+      bossTroopId: 6,
+    },
+    playerState: {
+      heroes: [hero('hero_1', '云策', 85)],
+      player: { level: 85, gold: 5000, copper: 500000, spirit: 5000 },
+    },
+  } as unknown as P7GraveStatus;
+}
+
+describe('T6B-5 地宫 12 协议 + 洞天加速客户端接线', () => {
+  it('DongtianGraveBoard 渲染地宫军情/宝箱/口袋/战役/自动出征/活动宝箱与洞天加速入口', () => {
+    const noop = () => undefined;
+    const html = renderToStaticMarkup(
+      createElement(DongtianGraveBoard, {
+        state: buildState(),
+        busy: null,
+        onExploreDongtian: noop,
+        onChallengeGrave: noop,
+        onClaimChest: noop,
+        onDispatch: noop,
+        onClaimDispatch: noop,
+        onCancelDispatch: noop,
+        onResearch: noop,
+        graveStatus: buildGraveStatus(),
+        onLoadGraveStatus: noop,
+        onEnterGrave: noop,
+        onGraveBattle: noop,
+        onAutoGrave: noop,
+        onBuyGraveTimes: noop,
+        onSurrenderGrave: noop,
+        onOpenGraveChest: noop,
+        onRefreshGraveChest: noop,
+        onOpenGraveSuperChest: noop,
+        onOpenGraveEventChest: noop,
+        onDisenchantPocket: noop,
+        onLootAllPocket: noop,
+        onSpeedupDispatch: noop,
+      }),
+    );
+    expect(html).toContain('data-testid="p7-grave-ops"');
+    expect(html).toContain('地宫军情');
+    expect(html).toContain('今日 2/11');
+    expect(html).toContain('购买次数（600 元宝）');
+    expect(html).toContain('本轮宝箱：');
+    expect(html).toContain('青铜');
+    expect(html).toContain('白银');
+    expect(html).toContain('黄金');
+    expect(html).toContain('（已开 1/5 · 第 4 轮）');
+    expect(html).toContain('开宝箱（20000 铜钱）');
+    expect(html).toContain('刷新宝箱（600 元宝）');
+    expect(html).toContain('超级宝箱（50 元宝）');
+    expect(html).toContain('活动宝箱 5/500');
+    expect(html).toContain('活动单抽');
+    expect(html).toContain('活动十连');
+    expect(html).toContain('月光宝石');
+    expect(html).toContain('data-testid="p7-grave-disenchant-1"');
+    expect(html).toContain('一键拾取');
+    expect(html).toContain('data-testid="p7-grave-campaign"');
+    expect(html).toContain('挑战第 2 阵');
+    expect(html).toContain('投降');
+    expect(html).toContain('data-testid="p7-grave-auto-times"');
+    expect(html).toContain('自动买次数');
+    expect(html).toContain('进入地宫');
+    expect(html).toContain('自动');
+    // 洞天进行中的派遣提供元宝加速入口
+    expect(html).toContain('data-testid="p7-dt-speedup-6"');
+    expect(html).toContain('加速');
+    // 进行中派遣的奇遇提示
+    expect(html).toContain('驻守中');
+  });
+
+  it('p7GraveApi 新端点契约：12 协议 + 洞天加速', async () => {
+    const mocked = vi.mocked(apiRequest);
+    mocked.mockClear();
+
+    await p7GraveApi.speedupDispatch(9);
+    expect(mocked).toHaveBeenLastCalledWith(
+      '/p7/dongtian-grave/dongtian/speedup',
+      expect.objectContaining({ method: 'POST', body: { dispatchId: 9 } }),
+    );
+    await p7GraveApi.loadGrave();
+    expect(mocked).toHaveBeenLastCalledWith(
+      '/p7/dongtian-grave/grave/load',
+      expect.objectContaining({ method: 'POST', body: {} }),
+    );
+    await p7GraveApi.loadCampaign('grave_1');
+    expect(mocked).toHaveBeenLastCalledWith(
+      '/p7/dongtian-grave/grave/load-campaign',
+      expect.objectContaining({ method: 'POST', body: { graveId: 'grave_1' } }),
+    );
+    await p7GraveApi.graveBattle('grave_1', 2);
+    expect(mocked).toHaveBeenLastCalledWith(
+      '/p7/dongtian-grave/grave/battle',
+      expect.objectContaining({ method: 'POST', body: { graveId: 'grave_1', idtroop: 2 } }),
+    );
+    await p7GraveApi.buyGraveTimes();
+    expect(mocked).toHaveBeenLastCalledWith(
+      '/p7/dongtian-grave/grave/buy-times',
+      expect.objectContaining({ method: 'POST', body: {} }),
+    );
+    await p7GraveApi.autoGrave({
+      graveId: 'grave_1',
+      autobuy: true,
+      autosell: true,
+      sellblue: false,
+      times: 3,
+    });
+    expect(mocked).toHaveBeenLastCalledWith(
+      '/p7/dongtian-grave/grave/auto',
+      expect.objectContaining({
+        method: 'POST',
+        body: { graveId: 'grave_1', autobuy: true, autosell: true, sellblue: false, times: 3 },
+      }),
+    );
+    await p7GraveApi.surrenderGrave('grave_1');
+    expect(mocked).toHaveBeenLastCalledWith(
+      '/p7/dongtian-grave/grave/surrender',
+      expect.objectContaining({ method: 'POST', body: { graveId: 'grave_1' } }),
+    );
+    await p7GraveApi.openGraveChest('grave_1');
+    expect(mocked).toHaveBeenLastCalledWith(
+      '/p7/dongtian-grave/grave/chest/open',
+      expect.objectContaining({ method: 'POST', body: { graveId: 'grave_1' } }),
+    );
+    await p7GraveApi.refreshGraveChest();
+    expect(mocked).toHaveBeenLastCalledWith(
+      '/p7/dongtian-grave/grave/chest/refresh',
+      expect.objectContaining({ method: 'POST', body: {} }),
+    );
+    await p7GraveApi.openGraveSuperChest('grave_1');
+    expect(mocked).toHaveBeenLastCalledWith(
+      '/p7/dongtian-grave/grave/chest/super',
+      expect.objectContaining({ method: 'POST', body: { graveId: 'grave_1' } }),
+    );
+    await p7GraveApi.openGraveEventChest('grave_21', 10);
+    expect(mocked).toHaveBeenLastCalledWith(
+      '/p7/dongtian-grave/grave/chest/event',
+      expect.objectContaining({ method: 'POST', body: { graveId: 'grave_21', draws: 10 } }),
+    );
+    await p7GraveApi.disenchantGravePocket(3);
+    expect(mocked).toHaveBeenLastCalledWith(
+      '/p7/dongtian-grave/grave/pocket/disenchant',
+      expect.objectContaining({ method: 'POST', body: { pocketId: 3 } }),
+    );
+    await p7GraveApi.lootAllGravePocket();
+    expect(mocked).toHaveBeenLastCalledWith(
+      '/p7/dongtian-grave/grave/pocket/loot-all',
+      expect.objectContaining({ method: 'POST', body: {} }),
+    );
+
+    const apiSource = fs.readFileSync(apiPath, 'utf8');
+    for (const endpoint of [
+      '/p7/dongtian-grave/dongtian/speedup',
+      '/p7/dongtian-grave/grave/load',
+      '/p7/dongtian-grave/grave/load-campaign',
+      '/p7/dongtian-grave/grave/battle',
+      '/p7/dongtian-grave/grave/buy-times',
+      '/p7/dongtian-grave/grave/auto',
+      '/p7/dongtian-grave/grave/surrender',
+      '/p7/dongtian-grave/grave/chest/open',
+      '/p7/dongtian-grave/grave/chest/refresh',
+      '/p7/dongtian-grave/grave/chest/super',
+      '/p7/dongtian-grave/grave/chest/event',
+      '/p7/dongtian-grave/grave/pocket/disenchant',
+      '/p7/dongtian-grave/grave/pocket/loot-all',
+    ]) {
+      expect(apiSource).toContain(endpoint);
+    }
+  });
+
+  it('startGraveBattle 用权威 battleReport 拉起同一套 3D 战斗回放，并在结束时返回洞天·皇陵面板', () => {
+    useUiStore.setState({ activeScene: 'capital', modalStack: [] });
+    const snapshot = {
+      heroes: [
+        {
+          id: 'p-yunce',
+          templateId: 'hero_yunce',
+          name: '云策',
+        },
+      ],
+    };
+    const started = useCampaignStore.getState().startGraveBattle({
+      graveId: 'grave_1',
+      graveName: '梁孝王冢',
+      idtroop: 2,
+      isBoss: false,
+      battleReport: victoryReport,
+      rewards: [{ type: 'COPPER', amount: 8000 }],
+      won: true,
+      playerState: snapshot as unknown as PlayerStateResponse,
+    });
+    expect(started).toBe(true);
+    const session = useCampaignStore.getState().session;
+    expect(session?.source).toBe('grave');
+    expect(session?.stageId).toBe('grave:grave_1:2');
+    expect(session?.stageName).toContain('梁孝王冢');
+    expect(session?.chapterName).toBe('皇陵探宝');
+    expect(session?.templateByUnitId['p-yunce']).toBe('hero_yunce');
+    expect(useBattleStore.getState().report).toBe(victoryReport);
+    expect(useBattleStore.getState().templateByUnitId['p-yunce']).toBe('hero_yunce');
+    expect(useUiStore.getState().activeScene).toBe('battle');
+    expect(useUiStore.getState().modalStack).toHaveLength(0);
+
+    useCampaignStore.getState().endBattle();
+    expect(useCampaignStore.getState().session).toBeNull();
+    expect(useBattleStore.getState().report).toBeNull();
+    expect(useUiStore.getState().activeScene).toBe('capital');
+    expect(useUiStore.getState().modalStack.some((entry) => entry.type === 'adventure')).toBe(true);
   });
 });
