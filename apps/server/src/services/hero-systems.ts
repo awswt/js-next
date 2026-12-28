@@ -2180,19 +2180,20 @@ export async function getGeneralQuestsState(
         (await repos.wp9.claims.find(playerId, 'general_quest', String(questId))) !== null;
       if (claimed) claimedCount += 1;
     }
+    const canonicalGid = canonicalizeHeroGid(row.idgeneral_template);
     const active =
       (await repos.wp9.claims.find(
         playerId,
         'premium_chain',
-        String(row.idgeneral_template),
+        String(canonicalGid),
       )) !== null;
     premiumChainModels.push({
-      generalTemplateId: row.idgeneral_template,
-      generalName: heroGeneralName(row.idgeneral_template),
+      generalTemplateId: canonicalGid,
+      generalName: heroGeneralName(canonicalGid),
       startQuestId,
       maxStep,
       questIds,
-      owned: ownedGeneralIds.includes(row.idgeneral_template),
+      owned: ownedGeneralIds.includes(canonicalGid),
       active,
       claimedCount,
     });
@@ -2202,18 +2203,20 @@ export async function getGeneralQuestsState(
   for (const row of data.tables.purple_gen_frees
     .slice()
     .sort((a, b) => a.origin - b.origin)) {
+    const canonicalGid = canonicalizeHeroGid(row.idgeneral_template);
+    const canonicalOrigin = canonicalizeHeroGid(row.origin);
     const claimed =
       (await repos.wp9.claims.find(
         playerId,
         'purple_gen_free',
-        String(row.idgeneral_template),
+        String(canonicalGid),
       )) !== null;
     purpleFreeGenModels.push({
-      origin: row.origin,
-      originName: heroGeneralName(row.origin),
-      generalTemplateId: row.idgeneral_template,
-      generalName: heroGeneralName(row.idgeneral_template),
-      owned: ownedGeneralIds.includes(row.origin),
+      origin: canonicalOrigin,
+      originName: heroGeneralName(canonicalOrigin),
+      generalTemplateId: canonicalGid,
+      generalName: heroGeneralName(canonicalGid),
+      owned: ownedGeneralIds.includes(canonicalOrigin),
       claimed,
     });
   }

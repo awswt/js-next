@@ -109,10 +109,14 @@ async function loadSchema(exec: DbExecutor, dialect: DbDialect): Promise<SchemaI
   if (dialect === 'postgres') {
     const columns = await dbQuery(
       exec,
-      `SELECT table_name, column_name, data_type
-         FROM information_schema.columns
-        WHERE table_schema = current_schema()
-        ORDER BY table_name, ordinal_position`,
+      `SELECT c.table_name, c.column_name, c.data_type
+         FROM information_schema.columns c
+         JOIN information_schema.tables t
+           ON t.table_schema = c.table_schema
+          AND t.table_name = c.table_name
+        WHERE c.table_schema = current_schema()
+          AND t.table_type = 'BASE TABLE'
+        ORDER BY c.table_name, c.ordinal_position`,
     );
     for (const row of columns) {
       const table = String(row.table_name);
@@ -239,7 +243,7 @@ async function canonicalizePlayerHeroes(
       sorted.map((row) => String(row.equipment_json ?? '{}')).find((value) => value !== '' && value !== '{}') ??
       String(survivor.equipment_json ?? '{}');
     const amuletId =
-      group.map((row) => row.amulet_id).find((value) => value !== null && value !== undefined && value !== '') ??
+      sorted.map((row) => row.amulet_id).find((value) => value !== null && value !== undefined && value !== '') ??
       null;
     const createdAt = Math.min(...group.map((row) => num(row.created_at)));
     const updatedAt = Math.max(...group.map((row) => num(row.updated_at)));
@@ -346,62 +350,137 @@ async function transferHeroReferences(
         }
       }
     }
-    const directColumns: ReadonlyArray<readonly [string, string]> = [
-      ['player_equipment', 'equipped_hero_id'],
-      ['player_amulets', 'equipped_hero_id'],
-      ['p7_player_artifacts', 'equipped_hero_id'],
-      ['p7_player_gems', 'equipped_hero_id'],
-      ['p7_player_runes', 'equipped_hero_id'],
-      ['p9_wp10_player_equipment', 'equipped_hero_id'],
-      ['p9_wp10_player_amulets', 'equipped_hero_id'],
-      ['p9_wp10_player_artifacts', 'equipped_hero_id'],
-      ['player_soul_transforms', 'hero_id'],
-    ];
-    for (const [table, column] of directColumns) {
-      if (!hasColumn(schema, table, column) || !hasColumn(schema, table, 'player_id')) continue;
-      await dbQuery(
+    // 1. 单件绑定表（每武将至多穿戴 1 件）：若 survivor 已有穿戴则将 loser 装备卸下，防止双穿与僵尸绑定。
+    const singleEquippedTables = [
+      'player_amulets',
+      'p7_player_artifacts',
+      'p9_wp10_player_amulets',
+      'p9_wp10_player_artifacts',
+    ] as const;
+    for (const table of singleEquippedTables) {
+      if (!hasColumn(schema, table, 'equipped_hero_id') || !hasColumn(schema, table, 'player_id')) continue;
+      const survivorItems = await dbQuery(
         exec,
-        `UPDATE ${quoteIdent(table)} SET ${quoteIdent(column)} = ?
-          WHERE player_id = ? AND ${quoteIdent(column)} = ?`,
-        [survivorId, playerId, loserId],
-      );
-    }
-    if (hasColumn(schema, 'p9_wp10_player_runes', 'equipped_hero_id')) {
-      const survivorRunes = await dbQuery(
-        exec,
-        `SELECT slot_index FROM ${quoteIdent('p9_wp10_player_runes')}
-          WHERE player_id = ? AND equipped_hero_id = ?`,
+        `SELECT id FROM ${quoteIdent(table)} WHERE player_id = ? AND equipped_hero_id = ? LIMIT 1`,
         [playerId, survivorId],
       );
-      const usedSlots = new Set(
-        survivorRunes.map((row) =>
-          row.slot_index === null || row.slot_index === undefined ? '__null__' : String(row.slot_index),
-        ),
-      );
-      const loserRunes = await dbQuery(
+      let hasEquipped = survivorItems.length > 0;
+      const loserItems = await dbQuery(
         exec,
-        `SELECT id, slot_index FROM ${quoteIdent('p9_wp10_player_runes')}
-          WHERE player_id = ? AND equipped_hero_id = ?`,
+        `SELECT id FROM ${quoteIdent(table)} WHERE player_id = ? AND equipped_hero_id = ? ORDER BY id`,
         [playerId, loserId],
       );
-      for (const rune of loserRunes) {
-        const slotKey =
-          rune.slot_index === null || rune.slot_index === undefined ? '__null__' : String(rune.slot_index);
-        if (usedSlots.has(slotKey)) {
+      for (const item of loserItems) {
+        if (hasEquipped) {
           await dbQuery(
             exec,
-            `UPDATE ${quoteIdent('p9_wp10_player_runes')} SET equipped_hero_id = NULL WHERE id = ?`,
-            [rune.id],
+            `UPDATE ${quoteIdent(table)} SET equipped_hero_id = NULL WHERE id = ?`,
+            [item.id],
           );
         } else {
           await dbQuery(
             exec,
-            `UPDATE ${quoteIdent('p9_wp10_player_runes')} SET equipped_hero_id = ? WHERE id = ?`,
-            [survivorId, rune.id],
+            `UPDATE ${quoteIdent(table)} SET equipped_hero_id = ? WHERE id = ?`,
+            [survivorId, item.id],
+          );
+          hasEquipped = true;
+        }
+      }
+    }
+
+    // 2. 分槽位穿戴表：按槽位去重，冲突项卸下并同步清空槽位列（socket_index / slot_index）。
+    const slottedTables: ReadonlyArray<{ table: string; slotCol: string; clearSlot: boolean }> = [
+      { table: 'p9_wp10_player_equipment', slotCol: 'slot', clearSlot: false },
+      { table: 'p7_player_gems', slotCol: 'socket_index', clearSlot: true },
+      { table: 'p7_player_runes', slotCol: 'slot_index', clearSlot: true },
+      { table: 'p9_wp10_player_runes', slotCol: 'slot_index', clearSlot: true },
+    ];
+    for (const { table, slotCol, clearSlot } of slottedTables) {
+      if (
+        !hasColumn(schema, table, 'equipped_hero_id') ||
+        !hasColumn(schema, table, slotCol) ||
+        !hasColumn(schema, table, 'player_id')
+      ) {
+        continue;
+      }
+      const survivorRows = await dbQuery(
+        exec,
+        `SELECT ${quoteIdent(slotCol)} AS slot_val FROM ${quoteIdent(table)}
+          WHERE player_id = ? AND equipped_hero_id = ?`,
+        [playerId, survivorId],
+      );
+      const usedSlots = new Set(
+        survivorRows.map((row) =>
+          row.slot_val === null || row.slot_val === undefined ? '__null__' : String(row.slot_val),
+        ),
+      );
+      const loserRows = await dbQuery(
+        exec,
+        `SELECT id, ${quoteIdent(slotCol)} AS slot_val FROM ${quoteIdent(table)}
+          WHERE player_id = ? AND equipped_hero_id = ? ORDER BY id`,
+        [playerId, loserId],
+      );
+      for (const item of loserRows) {
+        const slotKey =
+          item.slot_val === null || item.slot_val === undefined ? '__null__' : String(item.slot_val);
+        if (usedSlots.has(slotKey)) {
+          await dbQuery(
+            exec,
+            clearSlot
+              ? `UPDATE ${quoteIdent(table)} SET equipped_hero_id = NULL, ${quoteIdent(slotCol)} = NULL WHERE id = ?`
+              : `UPDATE ${quoteIdent(table)} SET equipped_hero_id = NULL WHERE id = ?`,
+            [item.id],
+          );
+        } else {
+          await dbQuery(
+            exec,
+            `UPDATE ${quoteIdent(table)} SET equipped_hero_id = ? WHERE id = ?`,
+            [survivorId, item.id],
           );
           usedSlots.add(slotKey);
         }
       }
+    }
+
+    // 3. 旧版 player_equipment：若 survivor 已穿戴同 item_id（或全部去重），避免重复穿戴；无冲突直接迁移。
+    if (hasColumn(schema, 'player_equipment', 'equipped_hero_id') && hasColumn(schema, 'player_equipment', 'player_id')) {
+      const survivorEquip = await dbQuery(
+        exec,
+        `SELECT item_id FROM ${quoteIdent('player_equipment')} WHERE player_id = ? AND equipped_hero_id = ?`,
+        [playerId, survivorId],
+      );
+      const usedItems = new Set(survivorEquip.map((r) => String(r.item_id ?? '')));
+      const loserEquip = await dbQuery(
+        exec,
+        `SELECT id, item_id FROM ${quoteIdent('player_equipment')} WHERE player_id = ? AND equipped_hero_id = ? ORDER BY id`,
+        [playerId, loserId],
+      );
+      for (const item of loserEquip) {
+        const key = String(item.item_id ?? '');
+        if (usedItems.has(key)) {
+          await dbQuery(
+            exec,
+            `UPDATE ${quoteIdent('player_equipment')} SET equipped_hero_id = NULL WHERE id = ?`,
+            [item.id],
+          );
+        } else {
+          await dbQuery(
+            exec,
+            `UPDATE ${quoteIdent('player_equipment')} SET equipped_hero_id = ? WHERE id = ?`,
+            [survivorId, item.id],
+          );
+          usedItems.add(key);
+        }
+      }
+    }
+
+    if (hasColumn(schema, 'player_soul_transforms', 'hero_id') && hasColumn(schema, 'player_soul_transforms', 'player_id')) {
+      await dbQuery(
+        exec,
+        `UPDATE ${quoteIdent('player_soul_transforms')} SET ${quoteIdent('hero_id')} = ?
+          WHERE player_id = ? AND ${quoteIdent('hero_id')} = ?`,
+        [survivorId, playerId, loserId],
+      );
     }
     if (hasColumn(schema, 'p7_hero_gem_suits', 'hero_id')) {
       const loserSuits = await dbQuery(
@@ -457,10 +536,12 @@ async function transferHeroReferences(
           ]);
           continue;
         }
-        const sameGatherDate =
-          loserSoul.gather_date !== null &&
-          loserSoul.gather_date !== undefined &&
-          String(loserSoul.gather_date) === String(survivorSoul.gather_date ?? '');
+        const mergedGather = mergeDailyCounter(
+          survivorSoul.gather_date,
+          num(survivorSoul.gather_used_today),
+          loserSoul.gather_date,
+          num(loserSoul.gather_used_today),
+        );
         await dbQuery(
           exec,
           `UPDATE ${quoteIdent('player_souls')}
@@ -477,10 +558,8 @@ async function transferHeroReferences(
             Math.max(num(survivorSoul.soul_exp), num(loserSoul.soul_exp)),
             num(survivorSoul.skill_points) + num(loserSoul.skill_points),
             Math.max(num(survivorSoul.gather_level, 1), num(loserSoul.gather_level, 1)),
-            sameGatherDate
-              ? num(survivorSoul.gather_used_today) + num(loserSoul.gather_used_today)
-              : num(survivorSoul.gather_used_today),
-            survivorSoul.gather_date ?? loserSoul.gather_date ?? null,
+            mergedGather.count,
+            mergedGather.date,
             Math.max(num(survivorSoul.updated_at), num(loserSoul.updated_at)),
             survivorSoul.id,
           ],
@@ -509,10 +588,12 @@ async function transferHeroReferences(
           );
           continue;
         }
-        const sameAttemptsDate =
-          loserTalent.attempts_date !== null &&
-          loserTalent.attempts_date !== undefined &&
-          String(loserTalent.attempts_date) === String(survivorTalent.attempts_date ?? '');
+        const mergedAttempts = mergeDailyCounter(
+          survivorTalent.attempts_date,
+          num(survivorTalent.attempts_used),
+          loserTalent.attempts_date,
+          num(loserTalent.attempts_used),
+        );
         await dbQuery(
           exec,
           `UPDATE ${quoteIdent('player_hero_talents')}
@@ -520,10 +601,8 @@ async function transferHeroReferences(
             WHERE id = ?`,
           [
             Math.max(num(survivorTalent.rank), num(loserTalent.rank)),
-            sameAttemptsDate
-              ? num(survivorTalent.attempts_used) + num(loserTalent.attempts_used)
-              : num(survivorTalent.attempts_used),
-            survivorTalent.attempts_date ?? loserTalent.attempts_date ?? null,
+            mergedAttempts.count,
+            mergedAttempts.date,
             Math.max(num(survivorTalent.updated_at), num(loserTalent.updated_at)),
             survivorTalent.id,
           ],
@@ -713,12 +792,60 @@ function buildStringTokens(pairs: readonly HeroMergePair[]): Array<readonly [str
   return [...tokens.entries()].sort((a, b) => b[0].length - a[0].length);
 }
 
-function replaceStringTokens(value: string, tokens: ReadonlyArray<readonly [string, string]>): string {
-  let result = value;
-  for (const [from, to] of tokens) {
-    if (result.includes(from)) result = result.split(from).join(to);
+function mergeDailyCounter(
+  aDateRaw: unknown,
+  aCount: number,
+  bDateRaw: unknown,
+  bCount: number,
+): { date: string | null; count: number } {
+  const aDate =
+    aDateRaw !== null && aDateRaw !== undefined && String(aDateRaw).length > 0
+      ? String(aDateRaw)
+      : null;
+  const bDate =
+    bDateRaw !== null && bDateRaw !== undefined && String(bDateRaw).length > 0
+      ? String(bDateRaw)
+      : null;
+  if (aDate && bDate) {
+    if (aDate === bDate) return { date: aDate, count: aCount + bCount };
+    return aDate > bDate ? { date: aDate, count: aCount } : { date: bDate, count: bCount };
   }
-  return result;
+  if (aDate) return { date: aDate, count: aCount };
+  if (bDate) return { date: bDate, count: bCount };
+  return { date: null, count: Math.max(aCount, bCount) };
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+interface CompiledTokenReplacer {
+  regex: RegExp;
+  map: Map<string, string>;
+}
+
+function compileTokenReplacer(
+  tokens: ReadonlyArray<readonly [string, string]>,
+): CompiledTokenReplacer | null {
+  if (tokens.length === 0) return null;
+  const map = new Map<string, string>();
+  const parts: string[] = [];
+  for (const [from, to] of tokens) {
+    if (!from || from === to || map.has(from)) continue;
+    map.set(from, to);
+    parts.push(escapeRegExp(from));
+  }
+  if (parts.length === 0) return null;
+  // 使用非标识符边界做单趟合并正则替换，避免前缀误伤（如 hero_gen_249 误改 hero_gen_2490）与链式二次替换。
+  const regex = new RegExp(`(?<![A-Za-z0-9_-])(?:${parts.join('|')})(?![A-Za-z0-9_-])`, 'g');
+  return { regex, map };
+}
+
+function replaceStringTokens(value: string, replacer: CompiledTokenReplacer | null): string {
+  if (!replacer || value.length === 0) return value;
+  const exact = replacer.map.get(value);
+  if (exact !== undefined) return exact;
+  return value.replace(replacer.regex, (matched) => replacer.map.get(matched) ?? matched);
 }
 
 function isGidHint(key: string): boolean {
@@ -734,11 +861,11 @@ function isGeneralUpgradeHint(key: string): boolean {
 function rewriteJsonValue(
   value: unknown,
   hint: string,
-  tokens: ReadonlyArray<readonly [string, string]>,
+  replacer: CompiledTokenReplacer | null,
   state: { changed: boolean },
 ): unknown {
   if (typeof value === 'string') {
-    let next = replaceStringTokens(value, tokens);
+    let next = replaceStringTokens(value, replacer);
     if (next === value && /currency/i.test(hint)) {
       const canonical = canonicalizeHeroCurrencyId(next);
       if (canonical !== next) next = canonical;
@@ -763,14 +890,56 @@ function rewriteJsonValue(
     return value;
   }
   if (Array.isArray(value)) {
-    return value.map((item) => rewriteJsonValue(item, hint, tokens, state));
+    const mapped = value.map((item) => rewriteJsonValue(item, hint, replacer, state));
+    if (/^(hero_ids_json|heroIdsJson|dead_heroes_json|deadHeroesJson)$/i.test(hint)) {
+      const seen = new Set<unknown>();
+      const deduped: unknown[] = [];
+      for (const item of mapped) {
+        if (seen.has(item)) {
+          state.changed = true;
+          continue;
+        }
+        seen.add(item);
+        deduped.push(item);
+      }
+      return deduped;
+    }
+    return mapped;
   }
   if (value && typeof value === 'object') {
+    const src = value as Record<string, unknown>;
     const output: Record<string, unknown> = {};
-    for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-      const nextKey = replaceStringTokens(key, tokens);
+    // 若为封神榜神格槽映射（slot -> heroId），先保留原本即指向 canonical/survivor 的槽位，避免合并后同一 heroId 占双槽。
+    const isSlotEquips = /^(slot_equips_json|slotEquipsJson)$/i.test(hint);
+    const seenHeroValues = new Set<string>();
+    const entries = Object.entries(src);
+    if (isSlotEquips) {
+      for (const [key, child] of entries) {
+        if (typeof child === 'string' && replaceStringTokens(child, replacer) === child) {
+          seenHeroValues.add(child);
+          output[key] = child;
+        }
+      }
+    }
+    for (const [key, child] of entries) {
+      if (isSlotEquips && Object.prototype.hasOwnProperty.call(output, key)) continue;
+      const nextKey = replaceStringTokens(key, replacer);
       if (nextKey !== key) state.changed = true;
-      output[nextKey] = rewriteJsonValue(child, nextKey, tokens, state);
+      const rewrittenChild = rewriteJsonValue(child, nextKey, replacer, state);
+      if (isSlotEquips && typeof rewrittenChild === 'string') {
+        if (seenHeroValues.has(rewrittenChild)) {
+          state.changed = true;
+          continue;
+        }
+        seenHeroValues.add(rewrittenChild);
+      }
+      // 防止旧 key 映射后静默覆盖原对象中已存在的 canonical key。
+      if (nextKey !== key && Object.prototype.hasOwnProperty.call(src, nextKey)) {
+        continue;
+      }
+      if (!Object.prototype.hasOwnProperty.call(output, nextKey)) {
+        output[nextKey] = rewrittenChild;
+      }
     }
     return output;
   }
@@ -780,24 +949,79 @@ function rewriteJsonValue(
 function rewriteStringValue(
   value: string,
   hint: string,
-  tokens: ReadonlyArray<readonly [string, string]>,
+  replacer: CompiledTokenReplacer | null,
 ): string {
   const trimmed = value.trimStart();
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     try {
       const parsed: unknown = JSON.parse(value);
       const state = { changed: false };
-      const rewritten = rewriteJsonValue(parsed, hint, tokens, state);
+      const rewritten = rewriteJsonValue(parsed, hint, replacer, state);
       return state.changed ? JSON.stringify(rewritten) : value;
     } catch {
       // Not JSON; fall back to token replacement for plain strings.
     }
   }
-  return replaceStringTokens(value, tokens);
+  return replaceStringTokens(value, replacer);
 }
 
 function isJsonLikeColumn(column: string): boolean {
   return /_(json|ids)$/i.test(column);
+}
+
+async function canonicalizeSealDevilMembers(exec: DbExecutor, schema: SchemaInfo): Promise<void> {
+  if (!hasColumn(schema, 'p7_sealdevil_members', 'gen2_id')) return;
+  const rows = await dbQuery(
+    exec,
+    `SELECT id, gen2_id FROM ${quoteIdent('p7_sealdevil_members')} WHERE gen2_id IS NOT NULL`,
+  );
+  for (const row of rows) {
+    if (typeof row.gen2_id !== 'string' || row.gen2_id.length === 0) continue;
+    const canonical = canonicalizeHeroTemplateId(row.gen2_id);
+    if (canonical !== row.gen2_id) {
+      await dbQuery(
+        exec,
+        `UPDATE ${quoteIdent('p7_sealdevil_members')} SET gen2_id = ? WHERE id = ?`,
+        [canonical, row.id],
+      );
+    }
+  }
+}
+
+async function canonicalizeWp9Claims(exec: DbExecutor, schema: SchemaInfo): Promise<void> {
+  if (
+    !hasColumn(schema, 'wp9_claims', 'claim_kind') ||
+    !hasColumn(schema, 'wp9_claims', 'claim_key') ||
+    !hasColumn(schema, 'wp9_claims', 'player_id')
+  ) {
+    return;
+  }
+  const rows = await dbQuery(
+    exec,
+    `SELECT id, player_id, claim_kind, claim_key FROM ${quoteIdent('wp9_claims')}
+      WHERE claim_kind IN ('premium_chain', 'purple_gen_free')`,
+  );
+  for (const row of rows) {
+    const rawKey = String(row.claim_key ?? '');
+    if (!/^\d+$/.test(rawKey)) continue;
+    const canonicalKey = String(canonicalizeHeroGid(Number(rawKey)));
+    if (canonicalKey === rawKey) continue;
+    const existing = await dbQuery(
+      exec,
+      `SELECT id FROM ${quoteIdent('wp9_claims')}
+        WHERE player_id = ? AND claim_kind = ? AND claim_key = ? LIMIT 1`,
+      [row.player_id, row.claim_kind, canonicalKey],
+    );
+    if (existing.length > 0) {
+      await dbQuery(exec, `DELETE FROM ${quoteIdent('wp9_claims')} WHERE id = ?`, [row.id]);
+    } else {
+      await dbQuery(
+        exec,
+        `UPDATE ${quoteIdent('wp9_claims')} SET claim_key = ? WHERE id = ?`,
+        [canonicalKey, row.id],
+      );
+    }
+  }
 }
 
 async function rewritePersistedStructuredColumns(
@@ -805,21 +1029,25 @@ async function rewritePersistedStructuredColumns(
   schema: SchemaInfo,
   pairs: readonly HeroMergePair[],
 ): Promise<void> {
-  const tokens = buildStringTokens(pairs);
-  if (tokens.length === 0) return;
+  const replacer = compileTokenReplacer(buildStringTokens(pairs));
+  if (!replacer) return;
   for (const [table, info] of schema) {
+    if (table === '_js_data_migrations') continue;
     const candidateColumns = [...info.columns.entries()]
       .filter(([column, type]) => isTextType(type) && isJsonLikeColumn(column))
       .map(([column]) => column);
-    if (candidateColumns.length === 0) continue;
-    const rows = await dbQuery(exec, `SELECT * FROM ${quoteIdent(table)}`);
+    if (candidateColumns.length === 0 || info.primaryKey.length === 0) continue;
+    const selectCols = [...new Set([...info.primaryKey, ...candidateColumns])]
+      .map((col) => quoteIdent(col))
+      .join(', ');
+    const rows = await dbQuery(exec, `SELECT ${selectCols} FROM ${quoteIdent(table)}`);
     if (rows.length === 0) continue;
     for (const row of rows) {
       const patch: Record<string, unknown> = {};
       for (const column of candidateColumns) {
         const value = row[column];
         if (typeof value !== 'string' || value.length === 0) continue;
-        const next = rewriteStringValue(value, column, tokens);
+        const next = rewriteStringValue(value, column, replacer);
         if (next !== value) patch[column] = next;
       }
       if (Object.keys(patch).length > 0) {
@@ -899,8 +1127,9 @@ export function canonicalizeBackupRows(rows: Record<string, Record<string, unkno
       }
       if ('amuletId' in survivor) {
         survivor.amuletId =
-          allRows.map((row) => row.amuletId).find((value) => value !== null && value !== undefined && value !== '') ??
-          null;
+          sorted
+            .map((entry) => entry.row.amuletId)
+            .find((value) => value !== null && value !== undefined && value !== '') ?? null;
       }
       if ('createdAt' in survivor) survivor.createdAt = Math.min(...allRows.map((row) => num(row.createdAt)));
       if ('updatedAt' in survivor) survivor.updatedAt = Math.max(...allRows.map((row) => num(row.updatedAt)));
@@ -914,11 +1143,11 @@ export function canonicalizeBackupRows(rows: Record<string, Record<string, unkno
     rows.heroes = heroes.filter((hero) => !loserIds.has(String(hero.id ?? '')));
   }
 
-  const tokens = buildBackupStringTokens(idMap);
+  const replacer = compileTokenReplacer(buildBackupStringTokens(idMap));
   const rewriteJsonFields = (row: Record<string, unknown>): void => {
     for (const [key, value] of Object.entries(row)) {
       if (typeof value !== 'string' || !/Json$/.test(key)) continue;
-      const next = rewriteStringValue(value, key, tokens);
+      const next = rewriteStringValue(value, key, replacer);
       if (next !== value) row[key] = next;
     }
   };
@@ -927,11 +1156,35 @@ export function canonicalizeBackupRows(rows: Record<string, Record<string, unkno
   for (const row of rows.formationSetHeroes ?? []) {
     if (typeof row.heroId === 'string' && !idMap.has(row.heroId)) preferredFormationSetRows.add(row);
   }
-  const preferredWp10RuneRows = new Set<Record<string, unknown>>();
-  for (const row of rows.wp10Runes ?? []) {
-    if (typeof row.equippedHeroId === 'string' && !idMap.has(row.equippedHeroId)) {
-      preferredWp10RuneRows.add(row);
+  const preferredEquipRows = new Set<Record<string, unknown>>();
+  for (const tableKey of [
+    'wp10Equipment',
+    'wp10Amulets',
+    'wp10Artifacts',
+    'wp10Runes',
+    'equipment',
+    'amulets',
+    'p7Artifacts',
+    'p7Gems',
+    'p7Runes',
+  ] as const) {
+    for (const row of rows[tableKey] ?? []) {
+      if (typeof row.equippedHeroId === 'string' && !idMap.has(row.equippedHeroId)) {
+        preferredEquipRows.add(row);
+      }
     }
+  }
+  const preferredSoulRows = new Set<Record<string, unknown>>();
+  for (const row of rows.wp9Souls ?? []) {
+    if (typeof row.heroId === 'string' && !idMap.has(row.heroId)) preferredSoulRows.add(row);
+  }
+  const preferredTalentRows = new Set<Record<string, unknown>>();
+  for (const row of rows.wp9HeroTalents ?? []) {
+    if (typeof row.heroId === 'string' && !idMap.has(row.heroId)) preferredTalentRows.add(row);
+  }
+  const preferredGemSuitRows = new Set<Record<string, unknown>>();
+  for (const row of rows.p7HeroGemSuits ?? []) {
+    if (typeof row.heroId === 'string' && !idMap.has(row.heroId)) preferredGemSuitRows.add(row);
   }
   for (const [tableKey, list] of Object.entries(rows)) {
     if (!Array.isArray(list)) continue;
@@ -942,6 +1195,9 @@ export function canonicalizeBackupRows(rows: Record<string, Record<string, unkno
       if (typeof row.equippedHeroId === 'string' && idMap.has(row.equippedHeroId)) {
         row.equippedHeroId = idMap.get(row.equippedHeroId);
       }
+      if (typeof row.gen2Id === 'string' && row.gen2Id.length > 0) {
+        row.gen2Id = canonicalizeHeroTemplateId(row.gen2Id);
+      }
       if (tableKey === 'fragments' && typeof row.templateId === 'string') {
         row.templateId = canonicalizeHeroTemplateId(row.templateId);
       }
@@ -950,6 +1206,14 @@ export function canonicalizeBackupRows(rows: Record<string, Record<string, unkno
       }
       if (tableKey === 'wp7PlayerCurrencies' && typeof row.currency === 'string') {
         row.currency = canonicalizeHeroCurrencyId(row.currency);
+      }
+      if (
+        tableKey === 'wp9Claims' &&
+        (row.claimKind === 'premium_chain' || row.claimKind === 'purple_gen_free') &&
+        typeof row.claimKey === 'string' &&
+        /^\d+$/.test(row.claimKey)
+      ) {
+        row.claimKey = String(canonicalizeHeroGid(Number(row.claimKey)));
       }
       rewriteJsonFields(row);
     }
@@ -1059,7 +1323,10 @@ export function canonicalizeBackupRows(rows: Record<string, Record<string, unkno
   }
   if (Array.isArray(rows.wp9Souls)) {
     const byHero = new Map<string, Record<string, unknown>>();
-    for (const row of rows.wp9Souls) {
+    const orderedSouls = [...rows.wp9Souls].sort(
+      (a, b) => Number(preferredSoulRows.has(b)) - Number(preferredSoulRows.has(a)),
+    );
+    for (const row of orderedSouls) {
       const key = `${String(row.playerId ?? '')}\u0000${String(row.heroId ?? '')}`;
       const existing = byHero.get(key);
       if (!existing) {
@@ -1074,20 +1341,24 @@ export function canonicalizeBackupRows(rows: Record<string, Record<string, unkno
       existing.soulExp = Math.max(num(existing.soulExp), num(row.soulExp));
       existing.skillPoints = num(existing.skillPoints) + num(row.skillPoints);
       existing.gatherLevel = Math.max(num(existing.gatherLevel, 1), num(row.gatherLevel, 1));
-      if (
-        row.gatherDate !== null &&
-        row.gatherDate !== undefined &&
-        String(row.gatherDate) === String(existing.gatherDate ?? '')
-      ) {
-        existing.gatherUsedToday = num(existing.gatherUsedToday) + num(row.gatherUsedToday);
-      }
+      const mergedGather = mergeDailyCounter(
+        existing.gatherDate,
+        num(existing.gatherUsedToday),
+        row.gatherDate,
+        num(row.gatherUsedToday),
+      );
+      existing.gatherDate = mergedGather.date;
+      existing.gatherUsedToday = mergedGather.count;
       existing.updatedAt = Math.max(num(existing.updatedAt), num(row.updatedAt));
     }
     rows.wp9Souls = [...byHero.values()];
   }
   if (Array.isArray(rows.wp9HeroTalents)) {
     const byHero = new Map<string, Record<string, unknown>>();
-    for (const row of rows.wp9HeroTalents) {
+    const orderedTalents = [...rows.wp9HeroTalents].sort(
+      (a, b) => Number(preferredTalentRows.has(b)) - Number(preferredTalentRows.has(a)),
+    );
+    for (const row of orderedTalents) {
       const key = `${String(row.playerId ?? '')}\u0000${String(row.heroId ?? '')}`;
       const existing = byHero.get(key);
       if (!existing) {
@@ -1095,20 +1366,33 @@ export function canonicalizeBackupRows(rows: Record<string, Record<string, unkno
         continue;
       }
       existing.rank = Math.max(num(existing.rank), num(row.rank));
-      if (
-        row.attemptsDate !== null &&
-        row.attemptsDate !== undefined &&
-        String(row.attemptsDate) === String(existing.attemptsDate ?? '')
-      ) {
-        existing.attemptsUsed = num(existing.attemptsUsed) + num(row.attemptsUsed);
-      }
+      const mergedAttempts = mergeDailyCounter(
+        existing.attemptsDate,
+        num(existing.attemptsUsed),
+        row.attemptsDate,
+        num(row.attemptsUsed),
+      );
+      existing.attemptsDate = mergedAttempts.date;
+      existing.attemptsUsed = mergedAttempts.count;
       existing.updatedAt = Math.max(num(existing.updatedAt), num(row.updatedAt));
     }
     rows.wp9HeroTalents = [...byHero.values()];
   }
+  if (Array.isArray(rows.wp9Claims)) {
+    const seen = new Set<string>();
+    rows.wp9Claims = rows.wp9Claims.filter((row) => {
+      const key = `${String(row.playerId ?? '')}\u0000${String(row.claimKind ?? '')}\u0000${String(row.claimKey ?? '')}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
   if (Array.isArray(rows.p7HeroGemSuits)) {
     const byHero = new Map<string, Record<string, unknown>>();
-    for (const row of rows.p7HeroGemSuits) {
+    const orderedGemSuits = [...rows.p7HeroGemSuits].sort(
+      (a, b) => Number(preferredGemSuitRows.has(b)) - Number(preferredGemSuitRows.has(a)),
+    );
+    for (const row of orderedGemSuits) {
       const key = `${String(row.playerId ?? '')}\u0000${String(row.heroId ?? '')}`;
       const existing = byHero.get(key);
       if (!existing) {
@@ -1125,35 +1409,115 @@ export function canonicalizeBackupRows(rows: Record<string, Record<string, unkno
     }
     rows.p7HeroGemSuits = [...byHero.values()];
   }
-  if (Array.isArray(rows.wp10Runes)) {
-    const usedSlots = new Set<string>();
-    const orderedRunes = [...rows.wp10Runes].sort(
-      (a, b) => Number(preferredWp10RuneRows.has(b)) - Number(preferredWp10RuneRows.has(a)),
+  // 备份侧穿戴冲突治理：单件表限 1 件，分槽表按槽去重并同步清空槽位列。
+  for (const singleKey of ['wp10Amulets', 'wp10Artifacts', 'amulets', 'p7Artifacts'] as const) {
+    const list = rows[singleKey];
+    if (!Array.isArray(list)) continue;
+    const seenHeroes = new Set<string>();
+    const ordered = [...list].sort(
+      (a, b) => Number(preferredEquipRows.has(b)) - Number(preferredEquipRows.has(a)),
     );
-    for (const row of orderedRunes) {
+    for (const row of ordered) {
       if (typeof row.equippedHeroId !== 'string') continue;
-      const slotKey = `${String(row.playerId ?? '')}\u0000${row.equippedHeroId}\u0000${String(row.slotIndex ?? '')}`;
-      if (row.slotIndex !== null && row.slotIndex !== undefined && usedSlots.has(slotKey)) {
+      const heroKey = `${String(row.playerId ?? '')}\u0000${row.equippedHeroId}`;
+      if (seenHeroes.has(heroKey)) row.equippedHeroId = null;
+      else seenHeroes.add(heroKey);
+    }
+  }
+  const backupSlotted: ReadonlyArray<{ key: string; slotField: string; clearSlot: boolean }> = [
+    { key: 'wp10Equipment', slotField: 'slot', clearSlot: false },
+    { key: 'equipment', slotField: 'itemId', clearSlot: false },
+    { key: 'p7Gems', slotField: 'socketIndex', clearSlot: true },
+    { key: 'p7Runes', slotField: 'slotIndex', clearSlot: true },
+    { key: 'wp10Runes', slotField: 'slotIndex', clearSlot: true },
+  ];
+  for (const { key, slotField, clearSlot } of backupSlotted) {
+    const list = rows[key];
+    if (!Array.isArray(list)) continue;
+    const usedSlots = new Set<string>();
+    const ordered = [...list].sort(
+      (a, b) => Number(preferredEquipRows.has(b)) - Number(preferredEquipRows.has(a)),
+    );
+    for (const row of ordered) {
+      if (typeof row.equippedHeroId !== 'string') continue;
+      const slotVal = row[slotField];
+      const slotToken = slotVal === null || slotVal === undefined ? '__NULL__' : String(slotVal);
+      const slotKey = `${String(row.playerId ?? '')}\u0000${row.equippedHeroId}\u0000${slotToken}`;
+      if (usedSlots.has(slotKey)) {
         row.equippedHeroId = null;
-      } else if (row.slotIndex !== null && row.slotIndex !== undefined) {
+        if (clearSlot) row[slotField] = null;
+      } else {
         usedSlots.add(slotKey);
       }
     }
   }
 }
 
+const HERO_DEDUPE_MIGRATION_KEY = 'stage5_hero_dedupe_v1';
+const LEGACY_HERO_TEMPLATE_IDS = Object.keys(HERO_TEMPLATE_ID_REMAP);
+
+async function ensureMigrationMarkerTable(exec: DbExecutor, dialect: DbDialect): Promise<void> {
+  const tsType = dialect === 'postgres' ? 'BIGINT' : 'INTEGER';
+  await dbQuery(
+    exec,
+    `CREATE TABLE IF NOT EXISTS ${quoteIdent('_js_data_migrations')} (
+      key TEXT PRIMARY KEY,
+      applied_at ${tsType} NOT NULL
+    )`,
+  );
+}
+
+async function hasLegacyHeroOrFragmentRows(exec: DbExecutor, schema: SchemaInfo): Promise<boolean> {
+  if (LEGACY_HERO_TEMPLATE_IDS.length === 0) return false;
+  const placeholders = LEGACY_HERO_TEMPLATE_IDS.map(() => '?').join(', ');
+  for (const table of ['player_heroes', 'player_fragments'] as const) {
+    if (!hasColumn(schema, table, 'template_id')) continue;
+    const found = await dbQuery(
+      exec,
+      `SELECT 1 AS hit FROM ${quoteIdent(table)} WHERE template_id IN (${placeholders}) LIMIT 1`,
+      LEGACY_HERO_TEMPLATE_IDS,
+    );
+    if (found.length > 0) return true;
+  }
+  return false;
+}
+
 /**
  * 幂等地归一化存量存档中的旧武将模板 id 与重复武将行。
- * 在 `migrateDatabase` 完成建表 / 版本迁移后调用。
+ * 在 `migrateDatabase` 完成建表 / 版本迁移后调用；启用 `skipIfCompleted` 时，若已完成标记存在且
+ * 抽检未发现遗留旧模板行，将 O(1) 跳过 64 张 *_json 表的全量扫描，避免服务重启慢启动或 OOM。
  */
-export async function canonicalizePersistedHeroSaves(handle: DatabaseHandle): Promise<void> {
+export async function canonicalizePersistedHeroSaves(
+  handle: DatabaseHandle,
+  options: { skipIfCompleted?: boolean } = {},
+): Promise<void> {
   await handle.withTransaction(async (tx) => {
+    await ensureMigrationMarkerTable(tx, handle.dialect);
     const schema = await loadSchema(tx, handle.dialect);
+    if (options.skipIfCompleted) {
+      const done = await dbQuery(
+        tx,
+        `SELECT key FROM ${quoteIdent('_js_data_migrations')} WHERE key = ? LIMIT 1`,
+        [HERO_DEDUPE_MIGRATION_KEY],
+      );
+      if (done.length > 0 && !(await hasLegacyHeroOrFragmentRows(tx, schema))) {
+        return;
+      }
+    }
     const pairs = await canonicalizePlayerHeroes(tx, schema, handle.dialect);
     await transferHeroReferences(tx, schema, pairs);
     await canonicalizeFragments(tx, schema);
     await canonicalizeGeneralUpgrades(tx, schema);
     await canonicalizeCurrencies(tx, schema);
+    await canonicalizeSealDevilMembers(tx, schema);
+    await canonicalizeWp9Claims(tx, schema);
     await rewritePersistedStructuredColumns(tx, schema, pairs);
+    await dbQuery(
+      tx,
+      `INSERT INTO ${quoteIdent('_js_data_migrations')} (key, applied_at)
+        VALUES (?, ?)
+        ON CONFLICT (key) DO UPDATE SET applied_at = EXCLUDED.applied_at`,
+      [HERO_DEDUPE_MIGRATION_KEY, Date.now()],
+    );
   });
 }

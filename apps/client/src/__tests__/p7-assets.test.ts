@@ -93,7 +93,8 @@ describe('p7-assets 技能图标解析与优雅降级', () => {
     }
 
     expect(resolveSkillIcon('skill_main_ult').isFallback).toBe(false);
-    expect(resolveSkillIcon('skill_guanyu_ult').assetKey).toBe('skill42');
+    expect(resolveSkillIcon('skill_gen_ult_67').assetKey).toBe('skill42');
+    expect(resolveSkillIcon('skill_gen_ult_67').isFallback).toBe(false);
     expect(resolveSkillIcon('skill_gen_ult_1266').assetKey).toBe('skill2');
   });
 

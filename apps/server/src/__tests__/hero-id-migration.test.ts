@@ -615,10 +615,88 @@ describe('Stage-5 hero dedupe save migration', () => {
     expect(rows.wp9Souls?.[0]).toMatchObject({ heroId: 'new', blue: 4, purple: 6, skillPoints: 3 });
     const runes = new Map(rows.wp10Runes?.map((row) => [row.id, row]));
     expect(runes.get('r1')?.equippedHeroId).toBeNull();
+    expect(runes.get('r1')?.slotIndex).toBeNull();
     expect(runes.get('r2')?.equippedHeroId).toBe('new');
 
     const snapshot = JSON.stringify(rows);
     canonicalizeBackupRows(rows);
     expect(JSON.stringify(rows)).toBe(snapshot);
+  });
+
+  it('prevents equipment/amulet slot collision, prefix corruption, and daily counter reset', () => {
+    const rows: Record<string, Record<string, unknown>[]> = {
+      players: [{ id: 'p1' }],
+      heroes: [
+        { id: 'old', playerId: 'p1', templateId: 'hero_guanyu', level: 5, star: 2, exp: 0, isMainHero: false, equipmentJson: '{}', amuletId: null, createdAt: 1, updatedAt: 1 },
+        { id: 'new', playerId: 'p1', templateId: 'hero_gen_67', level: 10, star: 4, exp: 0, isMainHero: false, equipmentJson: '{}', amuletId: null, createdAt: 2, updatedAt: 2 },
+      ],
+      wp10Equipment: [
+        { playerId: 'p1', id: 'e-old-w', equippedHeroId: 'old', slot: 'WEAPON' },
+        { playerId: 'p1', id: 'e-new-w', equippedHeroId: 'new', slot: 'WEAPON' },
+        { playerId: 'p1', id: 'e-old-a', equippedHeroId: 'old', slot: 'ARMOR' },
+      ],
+      wp10Amulets: [
+        { playerId: 'p1', id: 'am-old', equippedHeroId: 'old' },
+        { playerId: 'p1', id: 'am-new', equippedHeroId: 'new' },
+      ],
+      wp14aGodListState: [
+        { playerId: 'p1', slotEquipsJson: JSON.stringify({ '1': 'old', '2': 'new' }) },
+      ],
+      dongtianDispatches: [
+        { playerId: 'p1', heroIdsJson: JSON.stringify(['old', 'new']) },
+      ],
+      playerMails: [
+        {
+          playerId: 'p1',
+          attachmentsJson: JSON.stringify([
+            { note: 'hero_gen_2490', extra: 'general_2491', real: 'hero_gen_249' },
+          ]),
+        },
+      ],
+      wp9Souls: [
+        { playerId: 'p1', heroId: 'new', blue: 1, purple: 0, orange: 0, red: 0, soulLevel: 1, soulExp: 0, skillPoints: 0, gatherLevel: 1, gatherDate: null, gatherUsedToday: 0, updatedAt: 1 },
+        { playerId: 'p1', heroId: 'old', blue: 2, purple: 0, orange: 0, red: 0, soulLevel: 1, soulExp: 0, skillPoints: 0, gatherLevel: 1, gatherDate: '2026-12-28', gatherUsedToday: 3, updatedAt: 2 },
+      ],
+      p7HeroGemSuits: [
+        { id: 'p1:old', playerId: 'p1', heroId: 'old', activeSuitId: 'suit_old', updatedAt: 5 },
+        { id: 'p1:new', playerId: 'p1', heroId: 'new', activeSuitId: 'suit_new', updatedAt: 4 },
+      ],
+      p7Gems: [
+        { id: 'gem-old-null', playerId: 'p1', equippedHeroId: 'old', socketIndex: null },
+        { id: 'gem-new-null', playerId: 'p1', equippedHeroId: 'new', socketIndex: null },
+      ],
+    };
+
+    canonicalizeBackupRows(rows);
+
+    const eqById = new Map(rows.wp10Equipment?.map((r) => [r.id, r]));
+    expect(eqById.get('e-new-w')?.equippedHeroId).toBe('new');
+    expect(eqById.get('e-old-w')?.equippedHeroId).toBeNull();
+    expect(eqById.get('e-old-a')?.equippedHeroId).toBe('new');
+
+    const amById = new Map(rows.wp10Amulets?.map((r) => [r.id, r]));
+    expect(amById.get('am-new')?.equippedHeroId).toBe('new');
+    expect(amById.get('am-old')?.equippedHeroId).toBeNull();
+
+    expect(JSON.parse(String(rows.wp14aGodListState?.[0]?.slotEquipsJson))).toEqual({ '2': 'new' });
+    expect(JSON.parse(String(rows.dongtianDispatches?.[0]?.heroIdsJson))).toEqual(['new']);
+    expect(JSON.parse(String(rows.playerMails?.[0]?.attachmentsJson))).toEqual([
+      { note: 'hero_gen_2490', extra: 'general_2491', real: 'hero_gen_256' },
+    ]);
+    expect(rows.wp9Souls).toHaveLength(1);
+    expect(rows.wp9Souls?.[0]).toMatchObject({
+      heroId: 'new',
+      gatherDate: '2026-12-28',
+      gatherUsedToday: 3,
+    });
+    expect(rows.p7HeroGemSuits).toHaveLength(1);
+    expect(rows.p7HeroGemSuits?.[0]).toMatchObject({
+      id: 'p1:new',
+      heroId: 'new',
+      activeSuitId: 'suit_new',
+    });
+    const gemById = new Map(rows.p7Gems?.map((r) => [r.id, r]));
+    expect(gemById.get('gem-new-null')?.equippedHeroId).toBe('new');
+    expect(gemById.get('gem-old-null')?.equippedHeroId).toBeNull();
   });
 });

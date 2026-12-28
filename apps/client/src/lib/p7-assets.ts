@@ -390,36 +390,11 @@ const ITEM_EXACT_MAP: Readonly<Record<string, number | string>> = {
 
 export const DEFAULT_ITEM_ID = 0;
 
-/** 13 位核心名将及通用职业普攻精确技能图标映射（skill0..skill120） */
+/** 主角及通用职业普攻精确技能图标映射（skill0..skill120） */
 const SKILL_EXACT_MAP: Readonly<Record<string, number>> = {
   skill_main_normal: 2,
   skill_main_ult: 114,
   skill_main_passive: 30,
-  skill_guanyu_normal: 1,
-  skill_guanyu_ult: 42,
-  skill_zhangfei_normal: 20,
-  skill_zhangfei_ult: 59,
-  skill_zhaoyun_normal: 13,
-  skill_zhaoyun_ult: 115,
-  skill_zhugeliang_normal: 32,
-  skill_zhugeliang_ult: 57,
-  skill_zhugeliang_passive: 97,
-  skill_huangzhong_normal: 7,
-  skill_huangzhong_ult: 53,
-  skill_caocao_normal: 50,
-  skill_caocao_ult: 105,
-  skill_dianwei_normal: 22,
-  skill_dianwei_ult: 87,
-  skill_zhangliao_normal: 11,
-  skill_zhangliao_ult: 72,
-  skill_zhouyu_normal: 40,
-  skill_zhouyu_ult: 110,
-  skill_sunshangxiang_normal: 26,
-  skill_sunshangxiang_ult: 28,
-  skill_lvbu_normal: 101,
-  skill_lvbu_ult: 44,
-  skill_diaochan_normal: 37,
-  skill_diaochan_ult: 109,
   skill_gen_normal_warrior: 2,
   skill_gen_normal_guardian: 10,
   skill_gen_normal_strategist: 23,
@@ -427,21 +402,22 @@ const SKILL_EXACT_MAP: Readonly<Record<string, number>> = {
   skill_gen_normal_support: 37,
 };
 
-/** 111 条由原版 general_templates -> skills.icon//2 精确回溯的 skill_gen_ult_<gid> 映射 */
+/** 123 条精确回溯的 skill_gen_ult_<gid> 映射（含 12 位核心名将 canonical gid） */
 const GEN_ULT_EXACT_SKILL_ICON: Readonly<Record<number, number>> = {
   3: 18, 6: 17, 7: 27, 8: 16, 9: 32, 16: 10, 20: 10, 21: 2, 22: 23, 23: 20,
   24: 7, 26: 27, 27: 43, 28: 28, 29: 14, 30: 3, 32: 8, 33: 12, 35: 30, 38: 10,
   39: 8, 40: 17, 41: 1, 42: 4, 43: 35, 44: 29, 45: 21, 46: 24, 47: 22, 49: 18,
-  50: 12, 51: 3, 53: 19, 54: 16, 55: 16, 56: 20, 59: 1, 62: 19, 63: 20, 70: 10,
-  71: 11, 72: 27, 73: 7, 74: 12, 75: 1, 78: 16, 79: 15, 80: 17, 81: 24, 84: 21,
-  85: 25, 87: 16, 88: 18, 89: 26, 90: 17, 91: 37, 92: 16, 93: 38, 94: 31, 97: 30,
-  98: 32, 100: 34, 103: 24, 104: 3, 105: 6, 113: 29, 116: 20, 153: 10, 154: 3,
-  155: 7, 157: 8, 1101: 19, 1102: 6, 1103: 1, 1104: 32, 1105: 2, 1106: 38,
+  50: 12, 51: 3, 53: 19, 54: 16, 55: 16, 56: 20, 59: 1, 62: 19, 63: 20, 67: 42,
+  68: 59, 69: 115, 70: 10, 71: 11, 72: 27, 73: 7, 74: 12, 75: 1, 76: 72, 77: 110,
+  78: 16, 79: 15, 80: 17, 81: 24, 84: 21, 85: 25, 86: 44, 87: 16, 88: 18, 89: 26,
+  90: 17, 91: 37, 92: 16, 93: 38, 94: 31, 95: 87, 96: 53, 97: 30, 98: 32, 99: 109,
+  100: 34, 101: 57, 102: 105, 103: 24, 104: 3, 105: 6, 113: 29, 116: 20, 153: 10,
+  154: 3, 155: 7, 157: 8, 1101: 19, 1102: 6, 1103: 1, 1104: 32, 1105: 2, 1106: 38,
   1107: 10, 1108: 18, 1109: 24, 1110: 1, 1111: 18, 1112: 28, 1113: 24, 1114: 1,
   1115: 35, 1118: 1, 1201: 10, 1210: 5, 1215: 8, 1216: 12, 1218: 1, 1241: 6,
   1243: 21, 1248: 13, 1252: 1, 1253: 35, 1260: 29, 1263: 8, 1266: 2, 1267: 14,
   1269: 37, 1270: 18, 1273: 8, 1275: 13, 1277: 2, 1278: 2, 1281: 37, 1282: 2,
-  2035: 28, 3014: 18,
+  2035: 28, 3003: 28, 3014: 18,
 };
 
 export const DEFAULT_SKILL_ID = 2;
