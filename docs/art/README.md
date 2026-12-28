@@ -10,6 +10,7 @@
 | [ASSET-COMPRESSION-AND-LOADING-NORM.md](ASSET-COMPRESSION-AND-LOADING-NORM.md) | **现行 3D/VFX 压缩、全量内置与运行期按需释放规范**（R4-Art 定稿） | 现行入包、共享骨架门禁与显存回收唯一工程规范 |
 | [hero-visual-pipeline.md](hero-visual-pipeline.md) | 客户端视觉资产导入契约、选型/降级逻辑与运行包 Schema | 现行工程接入规范 |
 | [ART_SEMI_AUTO_REFINEMENT_SPEC.md](ART_SEMI_AUTO_REFINEMENT_SPEC.md) | 质量红线、分产线独立审批账本（D-04）与区分男女 7.5 头身东方仙侠画风裁决（D-06） | 现行画风与审批治理基线 |
+| [../3D-ASSET-UPGRADE-SOP.md](../3D-ASSET-UPGRADE-SOP.md) | 3D 美术资产精细化升级落地 SOP（v1.1：对账分桶、贴图哈希去重与档位预算、12 项回归、索引重建） | 待执行工程 SOP，已对齐现行压缩规范与 ADR-20261226-05；开工前须在 `docs/plans/` 落任务单 |
 | [art-bible.md](art-bible.md) | 美术圣经：视觉总锚、品阶权重阶梯与战场三渲二可读性标准 | 上游美学参考（早期 15 骨 / Hunyuan3D / 全员丝袜高跟条款已由原模翻新与 D-06 替代） |
 | [sound-bible.md](sound-bible.md) | 声音圣经：甲方案「玉磬开声 · 金铁落拍 · 丝弦收尾」、混音组与预算 | 上游音频设计基线 |
 | [../audio/sfx_v2_README.md](../audio/sfx_v2_README.md) | `sfx_v2` 音效包（126 条，含原版 88 战斗音效）声学设计与复验说明 | 现行音效工程说明 |

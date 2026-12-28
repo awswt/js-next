@@ -50,6 +50,14 @@ Antigravity（架构把关 & 独立任务审计官） ◄── 独立审阅 Dif
 4. **运行与兼容审计**：`:3001`（Server）、`:5173`（Client）、`:5174`（Admin）启动无报错，Console 零未捕获异常，通过 WebView 110 CSS 兼容与零表格/零黑话门禁，关键交互与 3D 场景在 MuMu 12 正常渲染。
 5. **合规与仓库卫生审计**：`raw_assets/`、`js-origin/`、`*.db`、`data/tables/extracted/`、签名密钥与 `.env` 未被误纳入 Git 追踪；法币支付保持 `PAYMENT_CHANNELS_ENABLED=false` fail-closed。
 
+### 3.1 审计文档落盘与命名规范（强制）
+
+- **统一输出目录**：每次代码审计（含常规阶段验收与临时专项审查）完成后，**必须**在仓库根目录下 `audit/bugs/`（即 `E:\google\workspace\js\js-next\audit\bugs\`）产出对应的 Markdown 审计文档。
+- **阶段 / 轮次与专项标记**：
+  - **常规开发阶段**（默认均带有阶段与轮次标记）：文件名与文档头部元信息须明确标注当前**开发阶段（Phase）**与**轮次（Wave / Round）**，例如 `phase10-wave-r4-battle-audit.md`。
+  - **用户特殊要求 / 专项审查**（非常规阶段的临时排查，如战斗卡顿与颗粒感专项等）：须在文件名与文档头部显式标注**用户特殊要求 / 专项主题**及日期，例如 `2026-12-28-special-battle-stutter-graininess-audit.md`。
+- **必备头部元信息**：每份审计文档开头须包含审计日期、开发阶段/轮次（或用户专项说明）、审计模式、目标范围、问题严重度统计（P0/P1/P2）及最终结论（`PASS` / `BLOCKED`），便于后续分支修复与复审闭环追踪。
+
 ---
 
 ## 4. 端口与工作区约定
