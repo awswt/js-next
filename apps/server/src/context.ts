@@ -25,6 +25,8 @@ export interface AppContext {
   jwtSecret: string;
   jwtTtlSec: number;
   now: () => number;
+  /** 全服开服时间（毫秒）；null 时由服务使用最早注册用户时间兜底。 */
+  serverOpenTime: number | null;
   /** 权威服务端战斗种子源（uint32）；禁止从客户端请求体读取。 */
   nextSeed: () => number;
   heartbeatIntervalMs: number;

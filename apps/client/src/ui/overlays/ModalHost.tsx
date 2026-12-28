@@ -28,6 +28,15 @@ const Wp10EquipmentPanel = lazy(() =>
 const PveTowersPanel = lazy(() =>
   import('../panels/p7/PveTowersPanel').then((m) => ({ default: m.PveTowersPanel })),
 );
+const HeavenExpeditionPanel = lazy(() =>
+  import('../panels/p7/HeavenExpeditionPanel').then((m) => ({ default: m.HeavenExpeditionPanel })),
+);
+const TrialMazePanel = lazy(() =>
+  import('../panels/p7/TrialMazePanel').then((m) => ({ default: m.TrialMazePanel })),
+);
+const AnecdotePanel = lazy(() =>
+  import('../panels/p7/AnecdotePanel').then((m) => ({ default: m.AnecdotePanel })),
+);
 const WanbaoMallPanel = lazy(() =>
   import('../panels/mall-v2/WanbaoMallPanel').then((m) => ({ default: m.WanbaoMallPanel })),
 );
@@ -110,6 +119,9 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   'artifact-gem': 'h-[88%] max-h-[540px] max-w-[820px]',
   'wp10-equipment': 'h-[88%] max-h-[560px] max-w-[860px]',
   'p7-pve-towers': 'h-[88%] max-h-[540px] max-w-[820px]',
+  'heaven-expedition': 'h-[88%] max-h-[620px] max-w-[860px]',
+  'trial-maze': 'h-[90%] max-h-[700px] max-w-[960px]',
+  anecdote: 'h-[88%] max-h-[640px] max-w-[880px]',
   shop: 'h-full max-w-none',
   'player-mall': 'h-full max-w-none',
   'wp9-hub': 'max-w-[860px]',
@@ -132,6 +144,9 @@ const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'artifact-gem',
   'wp10-equipment',
   'p7-pve-towers',
+  'heaven-expedition',
+  'trial-maze',
+  'anecdote',
   'shop',
   'player-mall',
   'wp12',
@@ -191,6 +206,12 @@ function getModalLabel(entry: ModalEntry): string {
       return '神兵 · 护符 · 法宝 · 科技树';
     case 'p7-pve-towers':
       return '通天降魔录';
+    case 'heaven-expedition':
+      return '天界征战 · 无限幻境';
+    case 'trial-maze':
+      return '试炼迷宫';
+    case 'anecdote':
+      return '外传战役';
     case 'mail':
       return '传书信箱';
     case 'shop':
@@ -275,6 +296,69 @@ function renderModalContent(entry: ModalEntry) {
               won: report.summary.winnerSide === 'PLAYER',
               rewards: [],
               opponentName: '镇守妖将',
+              report,
+              authoritativeReport: report,
+              templateByUnitId: buildSpectateTemplateMap(report, heroes),
+            });
+          }}
+        />
+      );
+    case 'heaven-expedition':
+      return (
+        <HeavenExpeditionPanel
+          onLaunchBattle={(report) => {
+            const heroes = usePlayerStore.getState().snapshot?.heroes ?? [];
+            useSpectateStore.getState().open({
+              source: 'arena',
+              title: '天界征战 · 战报',
+              chapterName: '无限幻境',
+              stageName: '天界试炼',
+              difficulty: 'ELITE',
+              won: report.summary.winnerSide === 'PLAYER',
+              rewards: [],
+              opponentName: '天界守军',
+              report,
+              authoritativeReport: report,
+              templateByUnitId: buildSpectateTemplateMap(report, heroes),
+            });
+          }}
+        />
+      );
+    case 'trial-maze':
+      return (
+        <TrialMazePanel
+          onLaunchBattle={(report) => {
+            const heroes = usePlayerStore.getState().snapshot?.heroes ?? [];
+            useSpectateStore.getState().open({
+              source: 'arena',
+              title: '试炼迷宫 · 战报',
+              chapterName: '试炼迷宫',
+              stageName: '迷宫守卫',
+              difficulty: 'ELITE',
+              won: report.summary.winnerSide === 'PLAYER',
+              rewards: [],
+              opponentName: '迷宫守卫',
+              report,
+              authoritativeReport: report,
+              templateByUnitId: buildSpectateTemplateMap(report, heroes),
+            });
+          }}
+        />
+      );
+    case 'anecdote':
+      return (
+        <AnecdotePanel
+          onLaunchBattle={(report) => {
+            const heroes = usePlayerStore.getState().snapshot?.heroes ?? [];
+            useSpectateStore.getState().open({
+              source: 'arena',
+              title: '外传战役 · 战报',
+              chapterName: '外传战役',
+              stageName: '外传守军',
+              difficulty: 'ELITE',
+              won: report.summary.winnerSide === 'PLAYER',
+              rewards: [],
+              opponentName: '外传守军',
               report,
               authoritativeReport: report,
               templateByUnitId: buildSpectateTemplateMap(report, heroes),

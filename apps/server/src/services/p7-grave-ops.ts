@@ -1130,6 +1130,7 @@ export async function autoGraveExpedition(
   const bonuses: Array<{ won: boolean; rewards: Reward[] }> = [];
   let goldSpent = 0;
   let runtimes = 0;
+  let soldCount = 0;
 
   for (let i = 0; i < maxRuns; i += 1) {
     const state = await readGraveInfo(exec, playerId, today, raw.rules.graveChestsPerRound);
@@ -1148,8 +1149,11 @@ export async function autoGraveExpedition(
       state.buytimes += 1;
       await writeGraveInfo(exec, playerId, state, now);
     }
-    const result: P7ExploreResult = await challengeGrave(exec, repos, tables, playerId, graveId, now, seed + i);
+    const result: P7ExploreResult = await challengeGrave(exec, repos, tables, playerId, graveId, now, seed + i, {
+      autoSellBlue: params.autosell && params.sellblue,
+    });
     runtimes += 1;
+    soldCount += result.soldCount ?? 0;
     bonuses.push({ won: result.won === true, rewards: result.rewards });
     if (result.won !== true) break;
   }
@@ -1167,10 +1171,11 @@ export async function autoGraveExpedition(
     buytimes: finalState.buytimes,
     gold: playerState.player.gold,
     goldSpent,
-    // 原版自动分解按宝石/护符品质阈值 qo 处理；本适配层奖励为聚合表且无品质字段，
-    // 因此接受 autosell/sellblue 入参并回显 qo 阈值，不对聚合奖励做折算（soldCount=0）。
+    // qo 阈值回显与原版选项一致：0=不拆，1=绿及以下，3=绿蓝（含蓝）。
+    // 当前道具品质枚举最低为 BLUE：autosell 单独开启无更低品质可卖，autosell+sellblue
+    // 时把蓝品道具按坊市出售比例折算为铜钱（soldCount 为折算的蓝品件数）。
     qo: params.sellblue ? 3 : params.autosell ? 1 : 0,
-    soldCount: 0,
+    soldCount,
     bonuses,
     totalRewards,
     dailyUsed: used,

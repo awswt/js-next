@@ -7,6 +7,7 @@ import {
   Wp11PveStateResponseSchema,
   Wp11SweepResponseSchema,
   type Wp11ActionResponse,
+  type Wp11ActionRequest,
   type Wp11ChallengeRequest,
   type Wp11ChallengeResponse,
   type Wp11ClaimResponse,
@@ -54,10 +55,14 @@ export const wp11PveApi = {
       schema: Wp11ClaimResponseSchema,
     }),
 
-  action: (mode: Wp11PveMode, action: Wp11ModeAction): Promise<Wp11ActionResponse> =>
+  action: (
+    mode: Wp11PveMode,
+    action: Wp11ModeAction,
+    payload?: Omit<Wp11ActionRequest, 'action'>,
+  ): Promise<Wp11ActionResponse> =>
     apiRequest(`/wp11/modes/${mode}/action`, {
       method: 'POST',
-      body: { action },
+      body: { ...payload, action },
       schema: Wp11ActionResponseSchema,
     }),
 };

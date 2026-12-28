@@ -87,6 +87,22 @@ function errorCode(res: { body: string }): string {
   return (JSON.parse(res.body) as { code: string }).code;
 }
 
+async function readModeState(playerId: string, mode: string): Promise<Record<string, unknown>> {
+  const result = await app.context.db.client.execute({
+    sql: 'SELECT state_json FROM p9_wp11_mode_state WHERE player_id = ? AND mode = ?',
+    args: [playerId, mode],
+  });
+  const raw = result.rows[0]?.state_json;
+  return raw ? (JSON.parse(String(raw)) as Record<string, unknown>) : {};
+}
+
+async function writeModeState(playerId: string, mode: string, state: Record<string, unknown>): Promise<void> {
+  await app.context.db.client.execute({
+    sql: 'UPDATE p9_wp11_mode_state SET state_json = ? WHERE player_id = ? AND mode = ?',
+    args: [JSON.stringify(state), playerId, mode],
+  });
+}
+
 beforeAll(async () => {
   tempDir = await mkdtemp(path.join(tmpdir(), 'js-wp11-pve-'));
   app = await buildApp({
@@ -447,7 +463,7 @@ describe('WP11 试炼塔 46 关 / 地阁 / 斩妖训练 / 兑泽寺', () => {
       await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/earthPavilion', headers: g.headers }),
     );
     expect(detail.stages).toHaveLength(63);
-    const res = parseJson(
+    const firstStep = parseJson(
       Wp11ChallengeResponseSchema,
       await app.inject({
         method: 'POST',
@@ -456,9 +472,38 @@ describe('WP11 试炼塔 46 关 / 地阁 / 斩妖训练 / 兑泽寺', () => {
         payload: { targetIndex: 1 },
       }),
     );
-    expect(res.completed).toBe(true);
-    expect(res.firstClear).toBe(true);
-    expect(res.rewards.length).toBeGreaterThan(0);
+    expect(firstStep.completed).toBe(true);
+    expect(firstStep.firstClear).toBe(false);
+    expect(firstStep.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'high_stone', amount: 20 }]);
+    for (let step = 2; step <= 5; step += 1) {
+      const res = parseJson(
+        Wp11ChallengeResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp11/modes/earthPavilion/challenge',
+          headers: g.headers,
+          payload: { targetIndex: 1 },
+        }),
+      );
+      expect(res.completed).toBe(true);
+      if (step < 5) {
+        expect(res.firstClear).toBe(false);
+        expect(res.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'high_stone', amount: 20 }]);
+      } else {
+        expect(res.firstClear).toBe(true);
+        expect(res.rewards).toEqual([
+          { type: 'CURRENCY', currencyId: 'high_stone', amount: 30 },
+          { type: 'COPPER', amount: 2400 },
+          { type: 'SPIRIT', amount: 1800 },
+          { type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 },
+        ]);
+      }
+    }
+    const artifacts = await app.context.db.client.execute({
+      sql: 'SELECT template_id FROM p9_wp10_player_artifacts WHERE player_id = ?',
+      args: [g.playerId],
+    });
+    expect(artifacts.rows.map((row) => Number(row.template_id))).toContain(28);
   });
 
   it('斩妖训练：鼓舞叠加、查表加经验、刷新清零', async () => {
@@ -558,6 +603,8 @@ describe('WP11 八卦塔：每日次数 / 购买次数 / 宝箱防重领 / 元�
     expect(detail.stages).toHaveLength(50);
     expect(detail.templates).toHaveLength(5);
     expect(detail.mode.dailyLimit).toBe(6);
+    expect(detail.mode.bagua!.hpRecoverNum).toBe(0);
+    expect(detail.mode.bagua!.reviveNum).toBe(1);
 
     for (const floor of [1, 2, 3]) {
       const res = parseJson(
@@ -579,22 +626,30 @@ describe('WP11 八卦塔：每日次数 / 购买次数 / 宝箱防重领 / 元�
     expect(stage3.chestPool && stage3.chestPool.length).toBeGreaterThan(0);
 
     const chest = parseJson(
-      Wp11ClaimResponseSchema,
+      Wp11ActionResponseSchema,
       await app.inject({
         method: 'POST',
-        url: '/api/v1/wp11/modes/bagua/claim',
+        url: '/api/v1/wp11/modes/bagua/action',
         headers: g.headers,
-        payload: { claimKey: 'chest:bagua_3' },
+        payload: { action: 'lottery_draw', stageId: 'bagua_3' },
       }),
     );
-    expect(chest.claimKey).toBe('chest:bagua_3');
+    expect(chest.applied).toBe(true);
+    expect(chest.drawnItemId).toBeTruthy();
     expect(chest.rewards).toHaveLength(1);
     expect(chest.modeState.claimedKeys).toContain('chest:bagua_3');
-    const dupChest = await app.inject({
+    const legacyChest = await app.inject({
       method: 'POST',
       url: '/api/v1/wp11/modes/bagua/claim',
       headers: g.headers,
       payload: { claimKey: 'chest:bagua_3' },
+    });
+    expect(legacyChest.statusCode).toBe(404);
+    const dupChest = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/bagua/action',
+      headers: g.headers,
+      payload: { action: 'lottery_draw', stageId: 'bagua_3' },
     });
     expect(dupChest.statusCode).toBe(409);
 
@@ -698,5 +753,1160 @@ describe('WP11 失败与回滚：战败不推进进度、不发奖', () => {
     expect(res.stage.firstClearClaimed).toBe(false);
     expect(res.modeState.claimedKeys).toEqual([]);
     expect(res.modeState.dailyUsed).toBe(1);
+  });
+});
+
+describe('Wave 6B 镇妖塔：体力消耗 / 补充体力 / 重置楼层', () => {
+  it('每次挑战消耗 1 点体力，耗尽拦截；补充体力扣元宝且受每日上限约束；重置楼层可重新首通', async () => {
+    const g = await createGuest();
+    await boostPlayer(g.playerId, { gold: 500 });
+
+    const first = parseJson(
+      Wp11ChallengeResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/zhenyaota/challenge',
+        headers: g.headers,
+        payload: { targetIndex: 1 },
+      }),
+    );
+    expect(first.completed).toBe(true);
+    expect(first.modeState.zhenyaota!.tili).toBe(9);
+
+    for (let i = 0; i < 9; i += 1) {
+      const res = parseJson(
+        Wp11ChallengeResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp11/modes/zhenyaota/challenge',
+          headers: g.headers,
+          payload: { targetIndex: 1 },
+        }),
+      );
+      expect(res.completed).toBe(true);
+    }
+    const exhausted = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/zhenyaota/challenge',
+      headers: g.headers,
+      payload: { targetIndex: 1 },
+    });
+    expect(exhausted.statusCode).toBe(409);
+    expect(errorCode(exhausted)).toBe('CONFLICT');
+
+    const addOne = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/zhenyaota/action',
+        headers: g.headers,
+        payload: { action: 'add_tili', num: 1 },
+      }),
+    );
+    expect(addOne.applied).toBe(true);
+    expect(addOne.costGold).toBe(20);
+    expect(addOne.modeState.zhenyaota!.tili).toBe(1);
+    expect(addOne.modeState.zhenyaota!.tiliBoughtToday).toBe(1);
+    expect(addOne.playerState.player.gold).toBe(480);
+
+    // 请求 20 点，但只补到上限 10 点，只按实际补充的 9 点收费
+    const addToMax = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/zhenyaota/action',
+        headers: g.headers,
+        payload: { action: 'add_tili', num: 20 },
+      }),
+    );
+    expect(addToMax.costGold).toBe(80);
+    expect(addToMax.modeState.zhenyaota!.tili).toBe(5);
+    expect(addToMax.modeState.zhenyaota!.tiliBoughtToday).toBe(5);
+    expect(addToMax.playerState.player.gold).toBe(400);
+
+    const addFull = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/zhenyaota/action',
+      headers: g.headers,
+      payload: { action: 'add_tili', num: 1 },
+    });
+    expect(addFull.statusCode).toBe(409);
+    expect(errorCode(addFull)).toBe('CONFLICT');
+
+    const uncleared = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/zhenyaota/action',
+      headers: g.headers,
+      payload: { action: 'refresh_floor', level: 5 },
+    });
+    expect(uncleared.statusCode).toBe(400);
+    expect(errorCode(uncleared)).toBe('PREREQUISITE_NOT_MET');
+
+    for (let i = 1; i <= 3; i += 1) {
+      const refresh = parseJson(
+        Wp11ActionResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp11/modes/zhenyaota/action',
+          headers: g.headers,
+          payload: { action: 'refresh_floor', level: 1 },
+        }),
+      );
+      expect(refresh.applied).toBe(true);
+      expect(refresh.costGold).toBe(0);
+      expect(refresh.modeState.zhenyaota!.refreshesToday).toBe(i);
+      expect(refresh.modeState.clearedCount).toBe(0);
+
+      const detail = parseJson(
+        Wp11ModeDetailResponseSchema,
+        await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/zhenyaota', headers: g.headers }),
+      );
+      expect(detail.stages[0]!.cleared).toBe(false);
+      expect(detail.stages[0]!.firstClearClaimed).toBe(true);
+
+      const again = parseJson(
+        Wp11ChallengeResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp11/modes/zhenyaota/challenge',
+          headers: g.headers,
+          payload: { targetIndex: 1 },
+        }),
+      );
+      expect(again.completed).toBe(true);
+      expect(again.firstClear).toBe(false);
+      expect(again.modeState.maxCleared).toBe(1);
+    }
+    const refreshLimit = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/zhenyaota/action',
+      headers: g.headers,
+      payload: { action: 'refresh_floor', level: 1 },
+    });
+    expect(refreshLimit.statusCode).toBe(409);
+    expect(errorCode(refreshLimit)).toBe('CONFLICT');
+  });
+
+  it('补充体力支持道具支付：扣除背包军粮丸并写入 consume 账本，默认仍扣元宝', async () => {
+    const g = await createGuest();
+    await boostPlayer(g.playerId, { gold: 500 });
+    for (let i = 0; i < 2; i += 1) {
+      parseJson(
+        Wp11ChallengeResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp11/modes/zhenyaota/challenge',
+          headers: g.headers,
+          payload: { targetIndex: 1 },
+        }),
+      );
+    }
+    await app.context.db.client.execute({
+      sql: 'INSERT INTO player_inventory (player_id, item_id, quantity, enhance_level, extra_stats_json, updated_at) VALUES (?, ?, ?, 0, ?, ?)',
+      args: [g.playerId, 'item_consumable_stamina', 2, '{}', currentNowMs],
+    });
+
+    const itemAdd = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/zhenyaota/action',
+        headers: g.headers,
+        payload: {
+          action: 'add_tili',
+          num: 2,
+          payWith: 'item',
+          itemId: 'item_consumable_stamina',
+        },
+      }),
+    );
+    expect(itemAdd.applied).toBe(true);
+    expect(itemAdd.costGold).toBe(0);
+    expect(itemAdd.modeState.zhenyaota!.tili).toBe(10);
+    expect(itemAdd.modeState.zhenyaota!.tiliBoughtToday).toBe(0);
+    expect(itemAdd.playerState.player.gold).toBe(500);
+
+    const inventoryAfter = await app.context.db.client.execute({
+      sql: 'SELECT quantity FROM player_inventory WHERE player_id = ? AND item_id = ?',
+      args: [g.playerId, 'item_consumable_stamina'],
+    });
+    expect(Number(inventoryAfter.rows[0]!.quantity)).toBe(1);
+    const ledger = await app.context.db.client.execute({
+      sql: 'SELECT amount, spend_kind, product_kind, product_ref_id FROM player_consume_ledger WHERE player_id = ? AND product_kind = ?',
+      args: [g.playerId, 'wp11_zhenyaota_tili'],
+    });
+    expect(ledger.rows).toHaveLength(1);
+    expect(Number(ledger.rows[0]!.amount)).toBe(1);
+    expect(String(ledger.rows[0]!.spend_kind)).toBe('item');
+    expect(String(ledger.rows[0]!.product_ref_id)).toContain('item_consumable_stamina');
+    await app.context.db.client.execute({
+      sql: 'DELETE FROM player_inventory WHERE player_id = ? AND item_id = ?',
+      args: [g.playerId, 'item_consumable_stamina'],
+    });
+
+    parseJson(
+      Wp11ChallengeResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/zhenyaota/challenge',
+        headers: g.headers,
+        payload: { targetIndex: 1 },
+      }),
+    );
+    const insufficientItem = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/zhenyaota/action',
+      headers: g.headers,
+      payload: {
+        action: 'add_tili',
+        num: 1,
+        payWith: 'item',
+        itemId: 'item_consumable_stamina',
+      },
+    });
+    expect(insufficientItem.statusCode).toBe(400);
+    expect(errorCode(insufficientItem)).toBe('INSUFFICIENT_RESOURCES');
+    const detailAfterFail = parseJson(
+      Wp11ModeDetailResponseSchema,
+      await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/zhenyaota', headers: g.headers }),
+    );
+    expect(detailAfterFail.mode.zhenyaota!.tili).toBe(9);
+    expect(detailAfterFail.mode.zhenyaota!.tiliBoughtToday).toBe(0);
+
+    const goldAdd = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/zhenyaota/action',
+        headers: g.headers,
+        payload: { action: 'add_tili', num: 1 },
+      }),
+    );
+    expect(goldAdd.costGold).toBe(20);
+    expect(goldAdd.modeState.zhenyaota!.tili).toBe(10);
+    expect(goldAdd.modeState.zhenyaota!.tiliBoughtToday).toBe(1);
+    expect(goldAdd.playerState.player.gold).toBe(480);
+  });
+});
+
+describe('Wave 6B 八卦塔：武将生命续航 / 丹药 / 奖池 / 一击必杀', () => {
+  interface RawBaguaHero {
+    id: string;
+    templateId: string;
+    hp: number;
+    maxHp: number;
+    dead: boolean;
+  }
+  interface RawBagua {
+    heroes: RawBaguaHero[];
+    hpRecoverNum: number;
+    reviveNum: number;
+  }
+
+  it('武将生命跨层保留，回血/复活药消耗与校验，全灭拦截挑战', async () => {
+    const g = await createGuest();
+    await boostPlayer(g.playerId, { gold: 1000 });
+
+    const first = parseJson(
+      Wp11ChallengeResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/bagua/challenge',
+        headers: g.headers,
+        payload: { targetIndex: 1 },
+      }),
+    );
+    const view = first.modeState.bagua!;
+    expect(view.heroes.length).toBeGreaterThan(0);
+    for (const hero of view.heroes) {
+      expect(hero.maxHp).toBeGreaterThan(0);
+      expect(hero.hp).toBeGreaterThanOrEqual(0);
+      expect(hero.hp).toBeLessThanOrEqual(hero.maxHp);
+    }
+    const heroId = view.heroes[0]!.heroId;
+
+    // 构造残血状态：进入战斗时的生命上限不超过残留生命，战后写回
+    const raw = (await readModeState(g.playerId, 'bagua')) as { bagua: RawBagua };
+    raw.bagua.heroes[0]!.hp = 1;
+    raw.bagua.heroes[0]!.dead = false;
+    raw.bagua.hpRecoverNum = 1;
+    raw.bagua.reviveNum = 1;
+    await writeModeState(g.playerId, 'bagua', raw);
+    const carried = parseJson(
+      Wp11ChallengeResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/bagua/challenge',
+        headers: g.headers,
+        payload: { targetIndex: 1 },
+      }),
+    );
+    expect(carried.completed).toBe(true);
+    expect(carried.modeState.bagua!.heroes.find((hero) => hero.heroId === heroId)!.hp).toBeLessThanOrEqual(1);
+
+    // 单体恢复药：剩 1 血恢复 max(1, ceil(maxHp×20%))，扣除 1 瓶
+    const raw2 = (await readModeState(g.playerId, 'bagua')) as { bagua: RawBagua };
+    const hpRecoverBefore = raw2.bagua.hpRecoverNum;
+    raw2.bagua.heroes[0]!.hp = 1;
+    raw2.bagua.heroes[0]!.dead = false;
+    await writeModeState(g.playerId, 'bagua', raw2);
+    const recover = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/bagua/action',
+        headers: g.headers,
+        payload: { action: 'use_potion', potion: 'recover', heroId },
+      }),
+    );
+    expect(recover.applied).toBe(true);
+    expect(recover.costGold).toBe(0);
+    expect(recover.modeState.bagua!.hpRecoverNum).toBe(hpRecoverBefore - 1);
+    const healed = recover.modeState.bagua!.heroes.find((hero) => hero.heroId === heroId)!;
+    expect(healed.hp).toBe(Math.min(healed.maxHp, 1 + Math.max(1, Math.ceil(healed.maxHp * 0.2))));
+    expect(healed.dead).toBe(false);
+
+    const rawFull = (await readModeState(g.playerId, 'bagua')) as { bagua: RawBagua };
+    rawFull.bagua.heroes[0]!.hp = rawFull.bagua.heroes[0]!.maxHp;
+    rawFull.bagua.heroes[0]!.dead = false;
+    rawFull.bagua.hpRecoverNum = 1;
+    await writeModeState(g.playerId, 'bagua', rawFull);
+    const recoverFull = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/bagua/action',
+      headers: g.headers,
+      payload: { action: 'use_potion', potion: 'recover', heroId },
+    });
+    expect(recoverFull.statusCode).toBe(409);
+    expect(errorCode(recoverFull)).toBe('CONFLICT');
+
+    const missingHero = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/bagua/action',
+      headers: g.headers,
+      payload: { action: 'use_potion', potion: 'recover', heroId: 'hero_not_exist' },
+    });
+    expect(missingHero.statusCode).toBe(404);
+    expect(errorCode(missingHero)).toBe('NOT_FOUND');
+
+    // 单体恢复药也可对已阵亡武将使用：恢复 20% 并解除阵亡
+    const rawDeadRecover = (await readModeState(g.playerId, 'bagua')) as { bagua: RawBagua };
+    rawDeadRecover.bagua.heroes[0]!.hp = 0;
+    rawDeadRecover.bagua.heroes[0]!.dead = true;
+    rawDeadRecover.bagua.hpRecoverNum = 1;
+    await writeModeState(g.playerId, 'bagua', rawDeadRecover);
+    const deadRecover = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/bagua/action',
+        headers: g.headers,
+        payload: { action: 'use_potion', potion: 'recover', heroId },
+      }),
+    );
+    expect(deadRecover.applied).toBe(true);
+    const recoveredDead = deadRecover.modeState.bagua!.heroes.find((hero) => hero.heroId === heroId)!;
+    expect(recoveredDead.dead).toBe(false);
+    expect(recoveredDead.hp).toBe(Math.max(1, Math.ceil(recoveredDead.maxHp * 0.2)));
+    expect(deadRecover.modeState.bagua!.hpRecoverNum).toBe(0);
+
+    // 全体恢复药：不需要 heroId，一次性让所有武将满血并解除阵亡
+    const raw3 = (await readModeState(g.playerId, 'bagua')) as { bagua: RawBagua };
+    for (const hero of raw3.bagua.heroes) {
+      hero.hp = 0;
+      hero.dead = true;
+    }
+    raw3.bagua.reviveNum = 1;
+    await writeModeState(g.playerId, 'bagua', raw3);
+    const revive = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/bagua/action',
+        headers: g.headers,
+        payload: { action: 'use_potion', potion: 'revive' },
+      }),
+    );
+    expect(revive.modeState.bagua!.reviveNum).toBe(0);
+    expect(revive.modeState.bagua!.heroes.length).toBeGreaterThanOrEqual(2);
+    for (const revived of revive.modeState.bagua!.heroes) {
+      expect(revived.dead).toBe(false);
+      expect(revived.hp).toBe(revived.maxHp);
+    }
+
+    const reviveAlive = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/bagua/action',
+      headers: g.headers,
+      payload: { action: 'use_potion', potion: 'revive' },
+    });
+    expect(reviveAlive.statusCode).toBe(409);
+    expect(errorCode(reviveAlive)).toBe('CONFLICT');
+
+    // 全员阵亡：挑战被拦截；复活药耗尽时无法复活
+    const raw4 = (await readModeState(g.playerId, 'bagua')) as { bagua: RawBagua };
+    for (const hero of raw4.bagua.heroes) {
+      hero.hp = 0;
+      hero.dead = true;
+    }
+    raw4.bagua.reviveNum = 0;
+    await writeModeState(g.playerId, 'bagua', raw4);
+    const deadBlocked = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/bagua/challenge',
+      headers: g.headers,
+      payload: { targetIndex: 1 },
+    });
+    expect(deadBlocked.statusCode).toBe(409);
+    expect(errorCode(deadBlocked)).toBe('CONFLICT');
+    const noPotion = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/bagua/action',
+      headers: g.headers,
+      payload: { action: 'use_potion', potion: 'revive', heroId },
+    });
+    expect(noPotion.statusCode).toBe(409);
+    expect(errorCode(noPotion)).toBe('CONFLICT');
+
+    // 恢复一名武将后可继续挑战
+    const raw5 = (await readModeState(g.playerId, 'bagua')) as { bagua: RawBagua };
+    raw5.bagua.heroes[0]!.hp = raw5.bagua.heroes[0]!.maxHp;
+    raw5.bagua.heroes[0]!.dead = false;
+    await writeModeState(g.playerId, 'bagua', raw5);
+    const recovered = parseJson(
+      Wp11ChallengeResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/bagua/challenge',
+        headers: g.headers,
+        payload: { targetIndex: 1 },
+      }),
+    );
+    expect(recovered.completed).toBe(true);
+  });
+
+  it('奖池移除扣费递增、至少保留一件，抽取后不可重复领取；一击必杀扣元宝通关', async () => {
+    const g = await createGuest();
+    await boostPlayer(g.playerId, { gold: 1000 });
+    for (const floor of [1, 2, 3]) {
+      parseJson(
+        Wp11ChallengeResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp11/modes/bagua/challenge',
+          headers: g.headers,
+          payload: { targetIndex: floor },
+        }),
+      );
+    }
+
+    const drawLocked = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/bagua/action',
+      headers: g.headers,
+      payload: { action: 'lottery_draw', stageId: 'bagua_4' },
+    });
+    expect(drawLocked.statusCode).toBe(400);
+    expect(errorCode(drawLocked)).toBe('STAGE_LOCKED');
+    const removeLocked = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/bagua/action',
+      headers: g.headers,
+      payload: { action: 'lottery_remove', stageId: 'bagua_4', itemId: 'bagua_chest_1_4_1' },
+    });
+    expect(removeLocked.statusCode).toBe(400);
+    expect(errorCode(removeLocked)).toBe('STAGE_LOCKED');
+    const afterLockedRemove = parseJson(
+      Wp11PveStateResponseSchema,
+      await app.inject({ method: 'GET', url: '/api/v1/wp11/state', headers: g.headers }),
+    );
+    expect(afterLockedRemove.modes.find((m) => m.mode === 'bagua')!.bagua!.lottery).toBeNull();
+
+    const remove1 = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/bagua/action',
+        headers: g.headers,
+        payload: { action: 'lottery_remove', stageId: 'bagua_3', itemId: 'bagua_chest_1_3_1' },
+      }),
+    );
+    expect(remove1.applied).toBe(true);
+    expect(remove1.costGold).toBe(0);
+    expect(remove1.modeState.bagua!.lottery!.removedIds).toEqual(['bagua_chest_1_3_1']);
+    expect(remove1.playerState.player.gold).toBe(1000);
+
+    const dupRemove = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/bagua/action',
+      headers: g.headers,
+      payload: { action: 'lottery_remove', stageId: 'bagua_3', itemId: 'bagua_chest_1_3_1' },
+    });
+    expect(dupRemove.statusCode).toBe(409);
+    expect(errorCode(dupRemove)).toBe('CONFLICT');
+
+    // 第 6 件不在前 5 个候选内，不可移除
+    const notCandidate = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/bagua/action',
+      headers: g.headers,
+      payload: { action: 'lottery_remove', stageId: 'bagua_3', itemId: 'bagua_chest_1_3_6' },
+    });
+    expect(notCandidate.statusCode).toBe(404);
+    expect(errorCode(notCandidate)).toBe('NOT_FOUND');
+
+    let gold = 1000;
+    const removals = [
+      ['bagua_chest_1_3_2', 10],
+      ['bagua_chest_1_3_3', 30],
+      ['bagua_chest_1_3_4', 60],
+    ] as const;
+    for (const [itemId, cost] of removals) {
+      const removed = parseJson(
+        Wp11ActionResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp11/modes/bagua/action',
+          headers: g.headers,
+          payload: { action: 'lottery_remove', stageId: 'bagua_3', itemId },
+        }),
+      );
+      gold -= cost;
+      expect(removed.costGold).toBe(cost);
+      expect(removed.playerState.player.gold).toBe(gold);
+    }
+    const keepLast = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/bagua/action',
+      headers: g.headers,
+      payload: { action: 'lottery_remove', stageId: 'bagua_3', itemId: 'bagua_chest_1_3_5' },
+    });
+    expect(keepLast.statusCode).toBe(409);
+    expect(errorCode(keepLast)).toBe('CONFLICT');
+
+    const draw = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/bagua/action',
+        headers: g.headers,
+        payload: { action: 'lottery_draw', stageId: 'bagua_3' },
+      }),
+    );
+    expect(draw.applied).toBe(true);
+    expect(draw.drawnItemId).toBe('bagua_chest_1_3_5');
+    expect(draw.rewards).toHaveLength(1);
+    expect(draw.rewards![0]).toMatchObject({ type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 });
+    expect(draw.modeState.bagua!.lottery).toBeNull();
+    expect(draw.modeState.claimedKeys).toContain('chest:bagua_3');
+
+    const drawAgain = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/bagua/action',
+      headers: g.headers,
+      payload: { action: 'lottery_draw', stageId: 'bagua_3' },
+    });
+    expect(drawAgain.statusCode).toBe(409);
+    expect(errorCode(drawAgain)).toBe('CONFLICT');
+    const removeClaimed = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/bagua/action',
+      headers: g.headers,
+      payload: { action: 'lottery_remove', stageId: 'bagua_3', itemId: 'bagua_chest_1_3_2' },
+    });
+    expect(removeClaimed.statusCode).toBe(409);
+    expect(errorCode(removeClaimed)).toBe('CONFLICT');
+    const stateAfterClaimedRemove = parseJson(
+      Wp11PveStateResponseSchema,
+      await app.inject({ method: 'GET', url: '/api/v1/wp11/state', headers: g.headers }),
+    );
+    expect(stateAfterClaimedRemove.modes.find((m) => m.mode === 'bagua')!.bagua!.lottery).toBeNull();
+    const goldAfterClaimedRemove = await app.context.db.client.execute({
+      sql: 'SELECT gold FROM players WHERE id = ?',
+      args: [g.playerId],
+    });
+    expect(Number(goldAfterClaimedRemove.rows[0]!.gold)).toBe(gold);
+
+    const kill = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/bagua/action',
+        headers: g.headers,
+        payload: { action: 'one_kill', stageId: 'bagua_4' },
+      }),
+    );
+    expect(kill.applied).toBe(true);
+    expect(kill.costGold).toBe(50);
+    expect(kill.playerState.player.gold).toBe(gold - 50);
+    expect(kill.battleReport).toBeUndefined();
+    expect(kill.stage!.id).toBe('bagua_4');
+    expect(kill.modeState.maxCleared).toBe(4);
+    expect(kill.rewards!.length).toBeGreaterThan(0);
+
+    await app.context.db.client.execute({ sql: 'UPDATE players SET gold = 0 WHERE id = ?', args: [g.playerId] });
+    const broke = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/bagua/action',
+      headers: g.headers,
+      payload: { action: 'one_kill', stageId: 'bagua_4' },
+    });
+    expect(broke.statusCode).toBe(400);
+    expect(errorCode(broke)).toBe('INSUFFICIENT_RESOURCES');
+    const state = parseJson(
+      Wp11PveStateResponseSchema,
+      await app.inject({ method: 'GET', url: '/api/v1/wp11/state', headers: g.headers }),
+    );
+    expect(state.modes.find((m) => m.mode === 'bagua')!.maxCleared).toBe(4);
+  });
+});
+
+describe('Wave 6B 地阁：五步守军 / 逐步奖励 / 失败复活与放弃 / 一击必杀', () => {
+  it('每层 5 步才通关并解锁下一层，逐步结算高阶铭石与一次性法宝；复活保留 step，放弃重置当前层且保留已通关层', async () => {
+    const originalNow = currentNowMs;
+    try {
+      const g = await createGuest();
+      await boostPlayer(g.playerId, { level: 100, heroLevel: 200, gold: 500 });
+
+      for (let step = 1; step <= 4; step += 1) {
+        const win = parseJson(
+          Wp11ChallengeResponseSchema,
+          await app.inject({
+            method: 'POST',
+            url: '/api/v1/wp11/modes/earthPavilion/challenge',
+            headers: g.headers,
+            payload: { targetIndex: 1 },
+          }),
+        );
+        expect(win.completed).toBe(true);
+        expect(win.firstClear).toBe(false);
+        expect(win.modeState.maxCleared).toBe(0);
+        expect(win.modeState.earthPavilion!.step).toBe(step);
+        expect(win.modeState.earthPavilion!.isDead).toBe(false);
+        expect(win.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'high_stone', amount: 20 }]);
+        if (step === 1) {
+          const lockedNext = await app.inject({
+            method: 'POST',
+            url: '/api/v1/wp11/modes/earthPavilion/challenge',
+            headers: g.headers,
+            payload: { targetIndex: 2 },
+          });
+          expect(lockedNext.statusCode).toBe(400);
+          expect(errorCode(lockedNext)).toBe('STAGE_LOCKED');
+        }
+      }
+      const beforeClear = parseJson(
+        Wp11ModeDetailResponseSchema,
+        await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/earthPavilion', headers: g.headers }),
+      );
+      expect(beforeClear.stages[0]!.cleared).toBe(false);
+      expect(beforeClear.stages[1]!.cleared).toBe(false);
+      expect(beforeClear.stages[0]!.firstClearRewards).toEqual([
+        { type: 'COPPER', amount: 2400 },
+        { type: 'SPIRIT', amount: 1800 },
+        { type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 },
+        { type: 'CURRENCY', currencyId: 'high_stone', amount: 110 },
+      ]);
+
+      currentNowMs = originalNow + 86_400_000;
+      const win5 = parseJson(
+        Wp11ChallengeResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp11/modes/earthPavilion/challenge',
+          headers: g.headers,
+          payload: { targetIndex: 1 },
+        }),
+      );
+      expect(win5.completed).toBe(true);
+      expect(win5.firstClear).toBe(true);
+      expect(win5.modeState.maxCleared).toBe(1);
+      expect(win5.modeState.earthPavilion!.step).toBe(0);
+      expect(win5.rewards).toEqual([
+        { type: 'CURRENCY', currencyId: 'high_stone', amount: 30 },
+        { type: 'COPPER', amount: 2400 },
+        { type: 'SPIRIT', amount: 1800 },
+        { type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 },
+      ]);
+      const afterClear = parseJson(
+        Wp11ModeDetailResponseSchema,
+        await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/earthPavilion', headers: g.headers }),
+      );
+      expect(afterClear.stages[0]!.cleared).toBe(true);
+      expect(afterClear.stages[0]!.firstClearClaimed).toBe(true);
+      expect(afterClear.stages[1]!.cleared).toBe(false);
+      const artifact = await app.context.db.client.execute({
+        sql: 'SELECT template_id FROM p9_wp10_player_artifacts WHERE player_id = ? AND template_id = 28',
+        args: [g.playerId],
+      });
+      expect(artifact.rows).toHaveLength(1);
+
+      const floor2Step1 = parseJson(
+        Wp11ChallengeResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp11/modes/earthPavilion/challenge',
+          headers: g.headers,
+          payload: { targetIndex: 2 },
+        }),
+      );
+      expect(floor2Step1.completed).toBe(true);
+      expect(floor2Step1.firstClear).toBe(false);
+      expect(floor2Step1.modeState.maxCleared).toBe(1);
+      expect(floor2Step1.modeState.earthPavilion!.step).toBe(1);
+      expect(floor2Step1.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'high_stone', amount: 21 }]);
+
+      await app.context.db.client.execute({
+        sql: 'UPDATE player_heroes SET level = 1 WHERE player_id = ?',
+        args: [g.playerId],
+      });
+      const lost = parseJson(
+        Wp11ChallengeResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp11/modes/earthPavilion/challenge',
+          headers: g.headers,
+          payload: { targetIndex: 2 },
+        }),
+      );
+      expect(lost.won).toBe(false);
+      expect(lost.completed).toBe(false);
+      expect(lost.modeState.earthPavilion!.isDead).toBe(true);
+      expect(lost.modeState.earthPavilion!.pendingStageId).toBe('earth_2');
+      expect(lost.modeState.earthPavilion!.step).toBe(1);
+      const deadBlocked = await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/earthPavilion/challenge',
+        headers: g.headers,
+        payload: { targetIndex: 2 },
+      });
+      expect(deadBlocked.statusCode).toBe(409);
+      expect(errorCode(deadBlocked)).toBe('CONFLICT');
+
+      const revive = parseJson(
+        Wp11ActionResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp11/modes/earthPavilion/action',
+          headers: g.headers,
+          payload: { action: 'revive', doRevive: true },
+        }),
+      );
+      expect(revive.applied).toBe(true);
+      expect(revive.costGold).toBe(50);
+      expect(revive.modeState.earthPavilion!.isDead).toBe(false);
+      expect(revive.modeState.earthPavilion!.pendingStageId).toBeNull();
+      expect(revive.modeState.earthPavilion!.step).toBe(1);
+      expect(revive.playerState.player.gold).toBe(450);
+
+      await app.context.db.client.execute({
+        sql: 'UPDATE player_heroes SET level = 200 WHERE player_id = ?',
+        args: [g.playerId],
+      });
+      const floor2Step2 = parseJson(
+        Wp11ChallengeResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp11/modes/earthPavilion/challenge',
+          headers: g.headers,
+          payload: { targetIndex: 2 },
+        }),
+      );
+      expect(floor2Step2.completed).toBe(true);
+      expect(floor2Step2.modeState.earthPavilion!.step).toBe(2);
+      expect(floor2Step2.rewards).toEqual([{ type: 'CURRENCY', currencyId: 'high_stone', amount: 21 }]);
+
+      await app.context.db.client.execute({
+        sql: 'UPDATE player_heroes SET level = 1 WHERE player_id = ?',
+        args: [g.playerId],
+      });
+      const lostAgain = parseJson(
+        Wp11ChallengeResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp11/modes/earthPavilion/challenge',
+          headers: g.headers,
+          payload: { targetIndex: 2 },
+        }),
+      );
+      expect(lostAgain.modeState.earthPavilion!.isDead).toBe(true);
+      expect(lostAgain.modeState.earthPavilion!.step).toBe(2);
+
+      const abandon = parseJson(
+        Wp11ActionResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp11/modes/earthPavilion/action',
+          headers: g.headers,
+          payload: { action: 'revive', doRevive: false },
+        }),
+      );
+      expect(abandon.applied).toBe(true);
+      expect(abandon.costGold).toBe(0);
+      expect(abandon.playerState.player.gold).toBe(450);
+      expect(abandon.modeState.earthPavilion!.isDead).toBe(false);
+      expect(abandon.modeState.earthPavilion!.step).toBe(0);
+      expect(abandon.modeState.earthPavilion!.pendingStageId).toBeNull();
+      const finalDetail = parseJson(
+        Wp11ModeDetailResponseSchema,
+        await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/earthPavilion', headers: g.headers }),
+      );
+      expect(finalDetail.mode.maxCleared).toBe(1);
+      expect(finalDetail.stages[0]!.cleared).toBe(true);
+      expect(finalDetail.stages[0]!.firstClearClaimed).toBe(true);
+      expect(finalDetail.stages[1]!.cleared).toBe(false);
+      expect(finalDetail.stages[1]!.clears).toBe(0);
+      expect(finalDetail.stages[1]!.firstClearClaimed).toBe(false);
+      expect(finalDetail.mode.claimedKeys).toContain('first:earth_1');
+      expect(finalDetail.mode.claimedKeys).not.toContain('first:earth_2');
+    } finally {
+      currentNowMs = originalNow;
+    }
+  });
+
+  it('一击必杀完成剩余步骤并结算所有剩余奖励；仅最后一步标记通关解锁下一层', async () => {
+    const g = await createGuest();
+    await boostPlayer(g.playerId, { level: 100, heroLevel: 200, gold: 500 });
+    const first = parseJson(
+      Wp11ChallengeResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/earthPavilion/challenge',
+        headers: g.headers,
+        payload: { targetIndex: 1 },
+      }),
+    );
+    expect(first.modeState.earthPavilion!.step).toBe(1);
+    expect(first.modeState.maxCleared).toBe(0);
+
+    const killRemaining = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/earthPavilion/action',
+        headers: g.headers,
+        payload: { action: 'one_kill', stageId: 'earth_1' },
+      }),
+    );
+    expect(killRemaining.applied).toBe(true);
+    expect(killRemaining.costGold).toBe(30);
+    expect(killRemaining.playerState.player.gold).toBe(470);
+    expect(killRemaining.battleReport).toBeUndefined();
+    expect(killRemaining.stage!.id).toBe('earth_1');
+    expect(killRemaining.stage!.cleared).toBe(true);
+    expect(killRemaining.modeState.maxCleared).toBe(1);
+    expect(killRemaining.modeState.earthPavilion!.step).toBe(0);
+    expect(killRemaining.modeState.claimedKeys).toContain('first:earth_1');
+    expect(killRemaining.rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 20 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 20 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 20 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 30 },
+      { type: 'COPPER', amount: 2400 },
+      { type: 'SPIRIT', amount: 1800 },
+      { type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 },
+    ]);
+    const firstKillHighStones = killRemaining
+      .rewards!.filter((reward) => reward.type === 'CURRENCY' && reward.currencyId === 'high_stone')
+      .reduce((sum, reward) => sum + reward.amount, 0);
+    expect(firstKillHighStones).toBe(90);
+
+    const killNextFloor = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/earthPavilion/action',
+        headers: g.headers,
+        payload: { action: 'one_kill', stageId: 'earth_2' },
+      }),
+    );
+    expect(killNextFloor.applied).toBe(true);
+    expect(killNextFloor.costGold).toBe(30);
+    expect(killNextFloor.playerState.player.gold).toBe(440);
+    expect(killNextFloor.modeState.maxCleared).toBe(2);
+    expect(killNextFloor.stage!.cleared).toBe(true);
+    expect(killNextFloor.rewards).toEqual([
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 21 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 21 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 21 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 21 },
+      { type: 'CURRENCY', currencyId: 'high_stone', amount: 31 },
+      { type: 'COPPER', amount: 2520 },
+      { type: 'SPIRIT', amount: 1860 },
+      { type: 'ITEM', itemId: 'item_treasure_mibao', amount: 1 },
+    ]);
+  });
+});
+
+describe('Wave 6B 兑泽寺：持久条件 / 奖励加成刷新 / 降阶 / 放弃本轮 / 一击必杀', () => {
+  interface RawLakeCondition {
+    type: number;
+    param: number;
+    levelupType: number;
+    levelupParam: number;
+    maxLevel: number;
+  }
+  interface RawLakeState {
+    tier: number;
+    bonusRank: number;
+    isLevelup: boolean;
+    refreshedCount: number;
+    condition: RawLakeCondition | null;
+  }
+  function conditionSignature(condition: RawLakeCondition | null | undefined): string {
+    return condition
+      ? `${condition.type}:${condition.param}:${condition.levelupType}:${condition.levelupParam}:${condition.maxLevel}`
+      : '';
+  }
+  async function readLake(playerId: string): Promise<RawLakeState> {
+    const raw = (await readModeState(playerId, 'lakeTemple')) as { lake?: RawLakeState };
+    expect(raw.lake).toBeDefined();
+    return raw.lake!;
+  }
+  function sameReward(a: { type: string; itemId?: string }, b: { type: string; itemId?: string }): boolean {
+    if (a.type !== b.type) return false;
+    if (a.type === 'ITEM') return a.itemId === b.itemId;
+    return true;
+  }
+
+  it('奖励加成刷新保持条件，通关升阶重掷并持久新条件；降阶后重掷且禁止挑战原高阶', async () => {
+    const g = await createGuest();
+    await boostPlayer(g.playerId, { gold: 1000 });
+    const initialDetail = parseJson(
+      Wp11ModeDetailResponseSchema,
+      await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/lakeTemple', headers: g.headers }),
+    );
+    const initialCondition = initialDetail.stages[0]!.condition!;
+    const initialSignature = conditionSignature(initialCondition);
+    expect(initialDetail.mode.lakeTemple!.conditionType).toBe(initialCondition.type);
+    expect(initialDetail.stages[0]!.condition).toEqual(initialCondition);
+
+    let gold = 1000;
+    for (let i = 1; i <= 4; i += 1) {
+      const refresh = parseJson(
+        Wp11ActionResponseSchema,
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/wp11/modes/lakeTemple/action',
+          headers: g.headers,
+          payload: { action: 'bonus_refresh' },
+        }),
+      );
+      gold -= 30;
+      expect(refresh.applied).toBe(true);
+      expect(refresh.costGold).toBe(30);
+      expect(refresh.playerState.player.gold).toBe(gold);
+      expect(refresh.modeState.lakeTemple!.bonusRank).toBe(1 + i);
+      expect(refresh.modeState.lakeTemple!.refreshedCount).toBe(i);
+      expect(refresh.modeState.lakeTemple!.conditionType).toBe(initialCondition.type);
+      expect(refresh.modeState.lakeTemple!.conditionParam).toBe(initialCondition.param);
+      const persisted = await readLake(g.playerId);
+      expect(conditionSignature(persisted.condition)).toBe(initialSignature);
+    }
+    const atMax = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/lakeTemple/action',
+      headers: g.headers,
+      payload: { action: 'bonus_refresh' },
+    });
+    expect(atMax.statusCode).toBe(409);
+    expect(errorCode(atMax)).toBe('CONFLICT');
+
+    const detail = parseJson(
+      Wp11ModeDetailResponseSchema,
+      await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/lakeTemple', headers: g.headers }),
+    );
+    const baseStage = detail.stages[0]!;
+    const res = parseJson(
+      Wp11ChallengeResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/lakeTemple/challenge',
+        headers: g.headers,
+        payload: { targetIndex: 1 },
+      }),
+    );
+    expect(res.completed).toBe(true);
+    expect(res.modeState.lakeTemple!.bonusMult).toBeCloseTo(1);
+    expect(res.modeState.lakeTemple!.bonusRank).toBe(1);
+    expect(res.modeState.lakeTemple!.refreshedCount).toBe(0);
+    for (const base of baseStage.firstClearRewards) {
+      const scaled = res.rewards.find((reward) => sameReward(reward, base));
+      expect(scaled).toBeDefined();
+      expect(scaled!.amount).toBe(Math.max(1, Math.round(base.amount * 1.8)));
+    }
+
+    const tierAfterWin = res.modeState.lakeTemple!.tier;
+    expect(tierAfterWin).toBeGreaterThanOrEqual(2);
+    const persistedAfterWin = await readLake(g.playerId);
+    expect(persistedAfterWin.tier).toBe(tierAfterWin);
+    expect(persistedAfterWin.condition).not.toBeNull();
+    expect(conditionSignature(persistedAfterWin.condition)).not.toBe(initialSignature);
+    expect(res.modeState.lakeTemple!.conditionType).toBe(persistedAfterWin.condition!.type);
+    expect(res.modeState.lakeTemple!.conditionParam).toBe(persistedAfterWin.condition!.param);
+    expect(res.modeState.lakeTemple!.maxConditionLevel).toBe(persistedAfterWin.condition!.maxLevel);
+    const detailAfterWin = parseJson(
+      Wp11ModeDetailResponseSchema,
+      await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/lakeTemple', headers: g.headers }),
+    );
+    expect(detailAfterWin.mode.lakeTemple!.conditionType).toBe(persistedAfterWin.condition!.type);
+    expect(detailAfterWin.mode.lakeTemple!.conditionParam).toBe(persistedAfterWin.condition!.param);
+    expect(detailAfterWin.stages[tierAfterWin - 1]!.condition).toEqual(persistedAfterWin.condition);
+    const repeatedDetail = parseJson(
+      Wp11ModeDetailResponseSchema,
+      await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/lakeTemple', headers: g.headers }),
+    );
+    expect(repeatedDetail.stages[tierAfterWin - 1]!.condition).toEqual(persistedAfterWin.condition);
+
+    const oldTierBlocked = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/lakeTemple/challenge',
+      headers: g.headers,
+      payload: { targetIndex: 1 },
+    });
+    expect(oldTierBlocked.statusCode).toBe(400);
+    expect(errorCode(oldTierBlocked)).toBe('STAGE_LOCKED');
+
+    const degrade = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/lakeTemple/action',
+        headers: g.headers,
+        payload: { action: 'degrade' },
+      }),
+    );
+    expect(degrade.applied).toBe(true);
+    expect(degrade.costGold).toBe(0);
+    expect(degrade.modeState.lakeTemple!.tier).toBe(tierAfterWin - 1);
+    expect(degrade.modeState.lakeTemple!.isLevelup).toBe(false);
+    expect(degrade.modeState.lakeTemple!.refreshedCount).toBe(0);
+    expect(degrade.modeState.lakeTemple!.bonusRank).toBe(1);
+    const persistedAfterDegrade = await readLake(g.playerId);
+    expect(persistedAfterDegrade.tier).toBe(tierAfterWin - 1);
+    expect(conditionSignature(persistedAfterDegrade.condition)).not.toBe(
+      conditionSignature(persistedAfterWin.condition),
+    );
+    expect(degrade.modeState.lakeTemple!.conditionType).toBe(persistedAfterDegrade.condition!.type);
+    expect(degrade.modeState.lakeTemple!.conditionParam).toBe(persistedAfterDegrade.condition!.param);
+
+    const degradedHighTierBlocked = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp11/modes/lakeTemple/challenge',
+      headers: g.headers,
+      payload: { targetIndex: tierAfterWin },
+    });
+    expect(degradedHighTierBlocked.statusCode).toBe(400);
+    expect(errorCode(degradedHighTierBlocked)).toBe('STAGE_LOCKED');
+  });
+
+  it('显示与战斗均采用持久化条件；放弃本轮重掷并重置加成，底层降阶不重掷', async () => {
+    const g = await createGuest();
+    await boostPlayer(g.playerId, { level: 100, heroLevel: 200, gold: 1000 });
+    parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/lakeTemple/action',
+        headers: g.headers,
+        payload: { action: 'bonus_refresh' },
+      }),
+    );
+    const raw = (await readModeState(g.playerId, 'lakeTemple')) as { lake: RawLakeState };
+    raw.lake.condition = { type: 1, param: 0, levelupType: 1, levelupParam: 0, maxLevel: 999 };
+    await writeModeState(g.playerId, 'lakeTemple', raw);
+    const persistedCustom = await readLake(g.playerId);
+    expect(conditionSignature(persistedCustom.condition)).toBe('1:0:1:0:999');
+
+    const detail = parseJson(
+      Wp11ModeDetailResponseSchema,
+      await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/lakeTemple', headers: g.headers }),
+    );
+    expect(detail.mode.lakeTemple!.conditionType).toBe(1);
+    expect(detail.mode.lakeTemple!.conditionParam).toBe(0);
+    expect(detail.stages[0]!.condition).toEqual({ type: 1, param: 0, levelupType: 1, levelupParam: 0, maxLevel: 999 });
+
+    const battle = parseJson(
+      Wp11ChallengeResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/lakeTemple/challenge',
+        headers: g.headers,
+        payload: { targetIndex: 1 },
+      }),
+    );
+    expect(battle.won).toBe(true);
+    expect(battle.conditionMet).toBe(false);
+    expect(battle.completed).toBe(false);
+    expect(battle.modeState.maxCleared).toBe(0);
+
+    const giveup = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/lakeTemple/action',
+        headers: g.headers,
+        payload: { action: 'giveup' },
+      }),
+    );
+    expect(giveup.applied).toBe(true);
+    expect(giveup.costGold).toBe(0);
+    expect(giveup.modeState.lakeTemple!.tier).toBe(Math.min(78, giveup.modeState.maxCleared + 1));
+    expect(giveup.modeState.lakeTemple!.bonusRank).toBe(1);
+    expect(giveup.modeState.lakeTemple!.bonusMult).toBe(1);
+    expect(giveup.modeState.lakeTemple!.refreshedCount).toBe(0);
+    expect(giveup.modeState.lakeTemple!.isLevelup).toBe(false);
+    const afterGiveup = await readLake(g.playerId);
+    expect(conditionSignature(afterGiveup.condition)).not.toBe('1:0:1:0:999');
+    expect(giveup.modeState.lakeTemple!.conditionType).toBe(afterGiveup.condition!.type);
+    expect(giveup.modeState.lakeTemple!.conditionParam).toBe(afterGiveup.condition!.param);
+    const detailAfterGiveup = parseJson(
+      Wp11ModeDetailResponseSchema,
+      await app.inject({ method: 'GET', url: '/api/v1/wp11/modes/lakeTemple', headers: g.headers }),
+    );
+    expect(detailAfterGiveup.mode.lakeTemple!.conditionType).toBe(afterGiveup.condition!.type);
+    expect(detailAfterGiveup.mode.lakeTemple!.conditionParam).toBe(afterGiveup.condition!.param);
+    expect(detailAfterGiveup.stages[0]!.condition).toEqual(afterGiveup.condition);
+
+    const degradeAtFloor = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/lakeTemple/action',
+        headers: g.headers,
+        payload: { action: 'degrade' },
+      }),
+    );
+    expect(degradeAtFloor.applied).toBe(false);
+    expect(degradeAtFloor.modeState.lakeTemple!.tier).toBe(1);
+    const afterFloorDegrade = await readLake(g.playerId);
+    expect(conditionSignature(afterFloorDegrade.condition)).toBe(conditionSignature(afterGiveup.condition));
+  });
+
+  it('一击必杀强制达成条件并扣费升阶，同时为新 tier 持久重掷条件', async () => {
+    const k = await createGuest();
+    await boostPlayer(k.playerId, { gold: 500 });
+    const kill = parseJson(
+      Wp11ActionResponseSchema,
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp11/modes/lakeTemple/action',
+        headers: k.headers,
+        payload: { action: 'one_kill', stageId: 'lakedungeon_1' },
+      }),
+    );
+    expect(kill.applied).toBe(true);
+    expect(kill.costGold).toBe(50);
+    expect(kill.playerState.player.gold).toBe(450);
+    expect(kill.battleReport).toBeUndefined();
+    expect(kill.stage!.id).toBe('lakedungeon_1');
+    expect(kill.rewards!.length).toBeGreaterThan(0);
+    expect(kill.modeState.lakeTemple!.tier).toBeGreaterThanOrEqual(2);
+    expect(kill.modeState.maxCleared).toBeGreaterThanOrEqual(1);
+    const persisted = await readLake(k.playerId);
+    expect(persisted.tier).toBe(kill.modeState.lakeTemple!.tier);
+    expect(persisted.condition).not.toBeNull();
+    expect(kill.modeState.lakeTemple!.conditionType).toBe(persisted.condition!.type);
+    expect(kill.modeState.lakeTemple!.conditionParam).toBe(persisted.condition!.param);
   });
 });

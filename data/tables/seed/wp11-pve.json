@@ -122696,824 +122696,824 @@
     "earthpavilion_rewards": [
       {
         "level": 202,
-        "reward1": 126,
-        "param1": 40,
-        "reward2": 126,
-        "param2": 40,
-        "reward3": 126,
-        "param3": 40,
-        "reward4": 126,
-        "param4": 40,
-        "reward5": 126,
-        "param5": 60,
-        "level_reward": 72,
-        "level_reward_param0": 56
+        "reward1": 63,
+        "param1": 20,
+        "reward2": 63,
+        "param2": 20,
+        "reward3": 63,
+        "param3": 20,
+        "reward4": 63,
+        "param4": 20,
+        "reward5": 63,
+        "param5": 30,
+        "level_reward": 36,
+        "level_reward_param0": 28
       },
       {
         "level": 206,
-        "reward1": 126,
-        "param1": 42,
-        "reward2": 126,
-        "param2": 42,
-        "reward3": 126,
-        "param3": 42,
-        "reward4": 126,
-        "param4": 42,
-        "reward5": 126,
-        "param5": 62
+        "reward1": 63,
+        "param1": 21,
+        "reward2": 63,
+        "param2": 21,
+        "reward3": 63,
+        "param3": 21,
+        "reward4": 63,
+        "param4": 21,
+        "reward5": 63,
+        "param5": 31
       },
       {
         "level": 210,
-        "reward1": 126,
-        "param1": 44,
-        "reward2": 126,
-        "param2": 44,
-        "reward3": 126,
-        "param3": 44,
-        "reward4": 126,
-        "param4": 44,
-        "reward5": 126,
-        "param5": 64
+        "reward1": 63,
+        "param1": 22,
+        "reward2": 63,
+        "param2": 22,
+        "reward3": 63,
+        "param3": 22,
+        "reward4": 63,
+        "param4": 22,
+        "reward5": 63,
+        "param5": 32
       },
       {
         "level": 214,
-        "reward1": 126,
-        "param1": 46,
-        "reward2": 126,
-        "param2": 46,
-        "reward3": 126,
-        "param3": 46,
-        "reward4": 126,
-        "param4": 46,
-        "reward5": 126,
-        "param5": 66
+        "reward1": 63,
+        "param1": 23,
+        "reward2": 63,
+        "param2": 23,
+        "reward3": 63,
+        "param3": 23,
+        "reward4": 63,
+        "param4": 23,
+        "reward5": 63,
+        "param5": 33
       },
       {
         "level": 218,
-        "reward1": 126,
-        "param1": 48,
-        "reward2": 126,
-        "param2": 48,
-        "reward3": 126,
-        "param3": 48,
-        "reward4": 126,
-        "param4": 48,
-        "reward5": 126,
-        "param5": 68
+        "reward1": 63,
+        "param1": 24,
+        "reward2": 63,
+        "param2": 24,
+        "reward3": 63,
+        "param3": 24,
+        "reward4": 63,
+        "param4": 24,
+        "reward5": 63,
+        "param5": 34
       },
       {
         "level": 222,
-        "reward1": 126,
-        "param1": 50,
-        "reward2": 126,
-        "param2": 50,
-        "reward3": 126,
-        "param3": 50,
-        "reward4": 126,
-        "param4": 50,
-        "reward5": 126,
-        "param5": 70
+        "reward1": 63,
+        "param1": 25,
+        "reward2": 63,
+        "param2": 25,
+        "reward3": 63,
+        "param3": 25,
+        "reward4": 63,
+        "param4": 25,
+        "reward5": 63,
+        "param5": 35
       },
       {
         "level": 226,
-        "reward1": 126,
-        "param1": 52,
-        "reward2": 126,
-        "param2": 52,
-        "reward3": 126,
-        "param3": 52,
-        "reward4": 126,
-        "param4": 52,
-        "reward5": 126,
-        "param5": 72
+        "reward1": 63,
+        "param1": 26,
+        "reward2": 63,
+        "param2": 26,
+        "reward3": 63,
+        "param3": 26,
+        "reward4": 63,
+        "param4": 26,
+        "reward5": 63,
+        "param5": 36
       },
       {
         "level": 230,
-        "reward1": 126,
-        "param1": 54,
-        "reward2": 126,
-        "param2": 54,
-        "reward3": 126,
-        "param3": 54,
-        "reward4": 126,
-        "param4": 54,
-        "reward5": 126,
-        "param5": 74
+        "reward1": 63,
+        "param1": 27,
+        "reward2": 63,
+        "param2": 27,
+        "reward3": 63,
+        "param3": 27,
+        "reward4": 63,
+        "param4": 27,
+        "reward5": 63,
+        "param5": 37
       },
       {
         "level": 234,
-        "reward1": 126,
-        "param1": 56,
-        "reward2": 126,
-        "param2": 56,
-        "reward3": 126,
-        "param3": 56,
-        "reward4": 126,
-        "param4": 56,
-        "reward5": 126,
-        "param5": 76
+        "reward1": 63,
+        "param1": 28,
+        "reward2": 63,
+        "param2": 28,
+        "reward3": 63,
+        "param3": 28,
+        "reward4": 63,
+        "param4": 28,
+        "reward5": 63,
+        "param5": 38
       },
       {
         "level": 238,
-        "reward1": 126,
-        "param1": 58,
-        "reward2": 126,
-        "param2": 58,
-        "reward3": 126,
-        "param3": 58,
-        "reward4": 126,
-        "param4": 58,
-        "reward5": 126,
-        "param5": 78
+        "reward1": 63,
+        "param1": 29,
+        "reward2": 63,
+        "param2": 29,
+        "reward3": 63,
+        "param3": 29,
+        "reward4": 63,
+        "param4": 29,
+        "reward5": 63,
+        "param5": 39
       },
       {
         "level": 242,
-        "reward1": 126,
-        "param1": 60,
-        "reward2": 126,
-        "param2": 60,
-        "reward3": 126,
-        "param3": 60,
-        "reward4": 126,
-        "param4": 60,
-        "reward5": 126,
-        "param5": 80
+        "reward1": 63,
+        "param1": 30,
+        "reward2": 63,
+        "param2": 30,
+        "reward3": 63,
+        "param3": 30,
+        "reward4": 63,
+        "param4": 30,
+        "reward5": 63,
+        "param5": 40
       },
       {
         "level": 246,
-        "reward1": 126,
-        "param1": 62,
-        "reward2": 126,
-        "param2": 62,
-        "reward3": 126,
-        "param3": 62,
-        "reward4": 126,
-        "param4": 62,
-        "reward5": 126,
-        "param5": 82
+        "reward1": 63,
+        "param1": 31,
+        "reward2": 63,
+        "param2": 31,
+        "reward3": 63,
+        "param3": 31,
+        "reward4": 63,
+        "param4": 31,
+        "reward5": 63,
+        "param5": 41
       },
       {
         "level": 250,
-        "reward1": 126,
-        "param1": 64,
-        "reward2": 126,
-        "param2": 64,
-        "reward3": 126,
-        "param3": 64,
-        "reward4": 126,
-        "param4": 64,
-        "reward5": 126,
-        "param5": 84
+        "reward1": 63,
+        "param1": 32,
+        "reward2": 63,
+        "param2": 32,
+        "reward3": 63,
+        "param3": 32,
+        "reward4": 63,
+        "param4": 32,
+        "reward5": 63,
+        "param5": 42
       },
       {
         "level": 254,
-        "reward1": 126,
-        "param1": 66,
-        "reward2": 126,
-        "param2": 66,
-        "reward3": 126,
-        "param3": 66,
-        "reward4": 126,
-        "param4": 66,
-        "reward5": 126,
-        "param5": 86
+        "reward1": 63,
+        "param1": 33,
+        "reward2": 63,
+        "param2": 33,
+        "reward3": 63,
+        "param3": 33,
+        "reward4": 63,
+        "param4": 33,
+        "reward5": 63,
+        "param5": 43
       },
       {
         "level": 258,
-        "reward1": 126,
-        "param1": 68,
-        "reward2": 126,
-        "param2": 68,
-        "reward3": 126,
-        "param3": 68,
-        "reward4": 126,
-        "param4": 68,
-        "reward5": 126,
-        "param5": 88
+        "reward1": 63,
+        "param1": 34,
+        "reward2": 63,
+        "param2": 34,
+        "reward3": 63,
+        "param3": 34,
+        "reward4": 63,
+        "param4": 34,
+        "reward5": 63,
+        "param5": 44
       },
       {
         "level": 262,
-        "reward1": 126,
-        "param1": 70,
-        "reward2": 126,
-        "param2": 70,
-        "reward3": 126,
-        "param3": 70,
-        "reward4": 126,
-        "param4": 70,
-        "reward5": 126,
-        "param5": 90
+        "reward1": 63,
+        "param1": 35,
+        "reward2": 63,
+        "param2": 35,
+        "reward3": 63,
+        "param3": 35,
+        "reward4": 63,
+        "param4": 35,
+        "reward5": 63,
+        "param5": 45
       },
       {
         "level": 266,
-        "reward1": 126,
-        "param1": 72,
-        "reward2": 126,
-        "param2": 72,
-        "reward3": 126,
-        "param3": 72,
-        "reward4": 126,
-        "param4": 72,
-        "reward5": 126,
-        "param5": 92
+        "reward1": 63,
+        "param1": 36,
+        "reward2": 63,
+        "param2": 36,
+        "reward3": 63,
+        "param3": 36,
+        "reward4": 63,
+        "param4": 36,
+        "reward5": 63,
+        "param5": 46
       },
       {
         "level": 270,
-        "reward1": 126,
-        "param1": 74,
-        "reward2": 126,
-        "param2": 74,
-        "reward3": 126,
-        "param3": 74,
-        "reward4": 126,
-        "param4": 74,
-        "reward5": 126,
-        "param5": 94
+        "reward1": 63,
+        "param1": 37,
+        "reward2": 63,
+        "param2": 37,
+        "reward3": 63,
+        "param3": 37,
+        "reward4": 63,
+        "param4": 37,
+        "reward5": 63,
+        "param5": 47
       },
       {
         "level": 274,
-        "reward1": 126,
-        "param1": 76,
-        "reward2": 126,
-        "param2": 76,
-        "reward3": 126,
-        "param3": 76,
-        "reward4": 126,
-        "param4": 76,
-        "reward5": 126,
-        "param5": 96
+        "reward1": 63,
+        "param1": 38,
+        "reward2": 63,
+        "param2": 38,
+        "reward3": 63,
+        "param3": 38,
+        "reward4": 63,
+        "param4": 38,
+        "reward5": 63,
+        "param5": 48
       },
       {
         "level": 278,
-        "reward1": 126,
-        "param1": 78,
-        "reward2": 126,
-        "param2": 78,
-        "reward3": 126,
-        "param3": 78,
-        "reward4": 126,
-        "param4": 78,
-        "reward5": 126,
-        "param5": 98
+        "reward1": 63,
+        "param1": 39,
+        "reward2": 63,
+        "param2": 39,
+        "reward3": 63,
+        "param3": 39,
+        "reward4": 63,
+        "param4": 39,
+        "reward5": 63,
+        "param5": 49
       },
       {
         "level": 282,
-        "reward1": 126,
-        "param1": 80,
-        "reward2": 126,
-        "param2": 80,
-        "reward3": 126,
-        "param3": 80,
-        "reward4": 126,
-        "param4": 80,
-        "reward5": 126,
-        "param5": 100
+        "reward1": 63,
+        "param1": 40,
+        "reward2": 63,
+        "param2": 40,
+        "reward3": 63,
+        "param3": 40,
+        "reward4": 63,
+        "param4": 40,
+        "reward5": 63,
+        "param5": 50
       },
       {
         "level": 286,
-        "reward1": 126,
-        "param1": 82,
-        "reward2": 126,
-        "param2": 82,
-        "reward3": 126,
-        "param3": 82,
-        "reward4": 126,
-        "param4": 82,
-        "reward5": 126,
-        "param5": 102
+        "reward1": 63,
+        "param1": 41,
+        "reward2": 63,
+        "param2": 41,
+        "reward3": 63,
+        "param3": 41,
+        "reward4": 63,
+        "param4": 41,
+        "reward5": 63,
+        "param5": 51
       },
       {
         "level": 290,
-        "reward1": 126,
-        "param1": 84,
-        "reward2": 126,
-        "param2": 84,
-        "reward3": 126,
-        "param3": 84,
-        "reward4": 126,
-        "param4": 84,
-        "reward5": 126,
-        "param5": 104
+        "reward1": 63,
+        "param1": 42,
+        "reward2": 63,
+        "param2": 42,
+        "reward3": 63,
+        "param3": 42,
+        "reward4": 63,
+        "param4": 42,
+        "reward5": 63,
+        "param5": 52
       },
       {
         "level": 294,
-        "reward1": 126,
-        "param1": 86,
-        "reward2": 126,
-        "param2": 86,
-        "reward3": 126,
-        "param3": 86,
-        "reward4": 126,
-        "param4": 86,
-        "reward5": 126,
-        "param5": 106
+        "reward1": 63,
+        "param1": 43,
+        "reward2": 63,
+        "param2": 43,
+        "reward3": 63,
+        "param3": 43,
+        "reward4": 63,
+        "param4": 43,
+        "reward5": 63,
+        "param5": 53
       },
       {
         "level": 298,
-        "reward1": 126,
-        "param1": 88,
-        "reward2": 126,
-        "param2": 88,
-        "reward3": 126,
-        "param3": 88,
-        "reward4": 126,
-        "param4": 88,
-        "reward5": 126,
-        "param5": 108
+        "reward1": 63,
+        "param1": 44,
+        "reward2": 63,
+        "param2": 44,
+        "reward3": 63,
+        "param3": 44,
+        "reward4": 63,
+        "param4": 44,
+        "reward5": 63,
+        "param5": 54
       },
       {
         "level": 302,
-        "reward1": 126,
-        "param1": 90,
-        "reward2": 126,
-        "param2": 90,
-        "reward3": 126,
-        "param3": 90,
-        "reward4": 126,
-        "param4": 90,
-        "reward5": 126,
-        "param5": 110
+        "reward1": 63,
+        "param1": 45,
+        "reward2": 63,
+        "param2": 45,
+        "reward3": 63,
+        "param3": 45,
+        "reward4": 63,
+        "param4": 45,
+        "reward5": 63,
+        "param5": 55
       },
       {
         "level": 306,
-        "reward1": 126,
-        "param1": 92,
-        "reward2": 126,
-        "param2": 92,
-        "reward3": 126,
-        "param3": 92,
-        "reward4": 126,
-        "param4": 92,
-        "reward5": 126,
-        "param5": 112
+        "reward1": 63,
+        "param1": 46,
+        "reward2": 63,
+        "param2": 46,
+        "reward3": 63,
+        "param3": 46,
+        "reward4": 63,
+        "param4": 46,
+        "reward5": 63,
+        "param5": 56
       },
       {
         "level": 310,
-        "reward1": 126,
-        "param1": 94,
-        "reward2": 126,
-        "param2": 94,
-        "reward3": 126,
-        "param3": 94,
-        "reward4": 126,
-        "param4": 94,
-        "reward5": 126,
-        "param5": 114
+        "reward1": 63,
+        "param1": 47,
+        "reward2": 63,
+        "param2": 47,
+        "reward3": 63,
+        "param3": 47,
+        "reward4": 63,
+        "param4": 47,
+        "reward5": 63,
+        "param5": 57
       },
       {
         "level": 314,
-        "reward1": 126,
-        "param1": 96,
-        "reward2": 126,
-        "param2": 96,
-        "reward3": 126,
-        "param3": 96,
-        "reward4": 126,
-        "param4": 96,
-        "reward5": 126,
-        "param5": 116
+        "reward1": 63,
+        "param1": 48,
+        "reward2": 63,
+        "param2": 48,
+        "reward3": 63,
+        "param3": 48,
+        "reward4": 63,
+        "param4": 48,
+        "reward5": 63,
+        "param5": 58
       },
       {
         "level": 318,
-        "reward1": 126,
-        "param1": 98,
-        "reward2": 126,
-        "param2": 98,
-        "reward3": 126,
-        "param3": 98,
-        "reward4": 126,
-        "param4": 98,
-        "reward5": 126,
-        "param5": 118
+        "reward1": 63,
+        "param1": 49,
+        "reward2": 63,
+        "param2": 49,
+        "reward3": 63,
+        "param3": 49,
+        "reward4": 63,
+        "param4": 49,
+        "reward5": 63,
+        "param5": 59
       },
       {
         "level": 322,
-        "reward1": 126,
-        "param1": 100,
-        "reward2": 126,
-        "param2": 100,
-        "reward3": 126,
-        "param3": 100,
-        "reward4": 126,
-        "param4": 100,
-        "reward5": 126,
-        "param5": 120
+        "reward1": 63,
+        "param1": 50,
+        "reward2": 63,
+        "param2": 50,
+        "reward3": 63,
+        "param3": 50,
+        "reward4": 63,
+        "param4": 50,
+        "reward5": 63,
+        "param5": 60
       },
       {
         "level": 326,
-        "reward1": 126,
-        "param1": 102,
-        "reward2": 126,
-        "param2": 102,
-        "reward3": 126,
-        "param3": 102,
-        "reward4": 126,
-        "param4": 102,
-        "reward5": 126,
-        "param5": 122
+        "reward1": 63,
+        "param1": 51,
+        "reward2": 63,
+        "param2": 51,
+        "reward3": 63,
+        "param3": 51,
+        "reward4": 63,
+        "param4": 51,
+        "reward5": 63,
+        "param5": 61
       },
       {
         "level": 330,
-        "reward1": 126,
-        "param1": 104,
-        "reward2": 126,
-        "param2": 104,
-        "reward3": 126,
-        "param3": 104,
-        "reward4": 126,
-        "param4": 104,
-        "reward5": 126,
-        "param5": 124
+        "reward1": 63,
+        "param1": 52,
+        "reward2": 63,
+        "param2": 52,
+        "reward3": 63,
+        "param3": 52,
+        "reward4": 63,
+        "param4": 52,
+        "reward5": 63,
+        "param5": 62
       },
       {
         "level": 334,
-        "reward1": 126,
-        "param1": 106,
-        "reward2": 126,
-        "param2": 106,
-        "reward3": 126,
-        "param3": 106,
-        "reward4": 126,
-        "param4": 106,
-        "reward5": 126,
-        "param5": 126
+        "reward1": 63,
+        "param1": 53,
+        "reward2": 63,
+        "param2": 53,
+        "reward3": 63,
+        "param3": 53,
+        "reward4": 63,
+        "param4": 53,
+        "reward5": 63,
+        "param5": 63
       },
       {
         "level": 338,
-        "reward1": 126,
-        "param1": 108,
-        "reward2": 126,
-        "param2": 108,
-        "reward3": 126,
-        "param3": 108,
-        "reward4": 126,
-        "param4": 108,
-        "reward5": 126,
-        "param5": 128
+        "reward1": 63,
+        "param1": 54,
+        "reward2": 63,
+        "param2": 54,
+        "reward3": 63,
+        "param3": 54,
+        "reward4": 63,
+        "param4": 54,
+        "reward5": 63,
+        "param5": 64
       },
       {
         "level": 342,
-        "reward1": 126,
-        "param1": 110,
-        "reward2": 126,
-        "param2": 110,
-        "reward3": 126,
-        "param3": 110,
-        "reward4": 126,
-        "param4": 110,
-        "reward5": 126,
-        "param5": 130
+        "reward1": 63,
+        "param1": 55,
+        "reward2": 63,
+        "param2": 55,
+        "reward3": 63,
+        "param3": 55,
+        "reward4": 63,
+        "param4": 55,
+        "reward5": 63,
+        "param5": 65
       },
       {
         "level": 346,
-        "reward1": 126,
-        "param1": 112,
-        "reward2": 126,
-        "param2": 112,
-        "reward3": 126,
-        "param3": 112,
-        "reward4": 126,
-        "param4": 112,
-        "reward5": 126,
-        "param5": 132
+        "reward1": 63,
+        "param1": 56,
+        "reward2": 63,
+        "param2": 56,
+        "reward3": 63,
+        "param3": 56,
+        "reward4": 63,
+        "param4": 56,
+        "reward5": 63,
+        "param5": 66
       },
       {
         "level": 350,
-        "reward1": 126,
-        "param1": 114,
-        "reward2": 126,
-        "param2": 114,
-        "reward3": 126,
-        "param3": 114,
-        "reward4": 126,
-        "param4": 114,
-        "reward5": 126,
-        "param5": 134
+        "reward1": 63,
+        "param1": 57,
+        "reward2": 63,
+        "param2": 57,
+        "reward3": 63,
+        "param3": 57,
+        "reward4": 63,
+        "param4": 57,
+        "reward5": 63,
+        "param5": 67
       },
       {
         "level": 354,
-        "reward1": 126,
-        "param1": 116,
-        "reward2": 126,
-        "param2": 116,
-        "reward3": 126,
-        "param3": 116,
-        "reward4": 126,
-        "param4": 116,
-        "reward5": 126,
-        "param5": 136
+        "reward1": 63,
+        "param1": 58,
+        "reward2": 63,
+        "param2": 58,
+        "reward3": 63,
+        "param3": 58,
+        "reward4": 63,
+        "param4": 58,
+        "reward5": 63,
+        "param5": 68
       },
       {
         "level": 358,
-        "reward1": 126,
-        "param1": 118,
-        "reward2": 126,
-        "param2": 118,
-        "reward3": 126,
-        "param3": 118,
-        "reward4": 126,
-        "param4": 118,
-        "reward5": 126,
-        "param5": 138
+        "reward1": 63,
+        "param1": 59,
+        "reward2": 63,
+        "param2": 59,
+        "reward3": 63,
+        "param3": 59,
+        "reward4": 63,
+        "param4": 59,
+        "reward5": 63,
+        "param5": 69
       },
       {
         "level": 362,
-        "reward1": 126,
-        "param1": 120,
-        "reward2": 126,
-        "param2": 120,
-        "reward3": 126,
-        "param3": 120,
-        "reward4": 126,
-        "param4": 120,
-        "reward5": 126,
-        "param5": 140
+        "reward1": 63,
+        "param1": 60,
+        "reward2": 63,
+        "param2": 60,
+        "reward3": 63,
+        "param3": 60,
+        "reward4": 63,
+        "param4": 60,
+        "reward5": 63,
+        "param5": 70
       },
       {
         "level": 366,
-        "reward1": 126,
-        "param1": 122,
-        "reward2": 126,
-        "param2": 122,
-        "reward3": 126,
-        "param3": 122,
-        "reward4": 126,
-        "param4": 122,
-        "reward5": 126,
-        "param5": 142
+        "reward1": 63,
+        "param1": 61,
+        "reward2": 63,
+        "param2": 61,
+        "reward3": 63,
+        "param3": 61,
+        "reward4": 63,
+        "param4": 61,
+        "reward5": 63,
+        "param5": 71
       },
       {
         "level": 370,
-        "reward1": 126,
-        "param1": 124,
-        "reward2": 126,
-        "param2": 124,
-        "reward3": 126,
-        "param3": 124,
-        "reward4": 126,
-        "param4": 124,
-        "reward5": 126,
-        "param5": 144
+        "reward1": 63,
+        "param1": 62,
+        "reward2": 63,
+        "param2": 62,
+        "reward3": 63,
+        "param3": 62,
+        "reward4": 63,
+        "param4": 62,
+        "reward5": 63,
+        "param5": 72
       },
       {
         "level": 374,
-        "reward1": 126,
-        "param1": 126,
-        "reward2": 126,
-        "param2": 126,
-        "reward3": 126,
-        "param3": 126,
-        "reward4": 126,
-        "param4": 126,
-        "reward5": 126,
-        "param5": 146
+        "reward1": 63,
+        "param1": 63,
+        "reward2": 63,
+        "param2": 63,
+        "reward3": 63,
+        "param3": 63,
+        "reward4": 63,
+        "param4": 63,
+        "reward5": 63,
+        "param5": 73
       },
       {
         "level": 378,
-        "reward1": 126,
-        "param1": 128,
-        "reward2": 126,
-        "param2": 128,
-        "reward3": 126,
-        "param3": 128,
-        "reward4": 126,
-        "param4": 128,
-        "reward5": 126,
-        "param5": 148
+        "reward1": 63,
+        "param1": 64,
+        "reward2": 63,
+        "param2": 64,
+        "reward3": 63,
+        "param3": 64,
+        "reward4": 63,
+        "param4": 64,
+        "reward5": 63,
+        "param5": 74
       },
       {
         "level": 382,
-        "reward1": 126,
-        "param1": 130,
-        "reward2": 126,
-        "param2": 130,
-        "reward3": 126,
-        "param3": 130,
-        "reward4": 126,
-        "param4": 130,
-        "reward5": 126,
-        "param5": 150
+        "reward1": 63,
+        "param1": 65,
+        "reward2": 63,
+        "param2": 65,
+        "reward3": 63,
+        "param3": 65,
+        "reward4": 63,
+        "param4": 65,
+        "reward5": 63,
+        "param5": 75
       },
       {
         "level": 386,
-        "reward1": 126,
-        "param1": 132,
-        "reward2": 126,
-        "param2": 132,
-        "reward3": 126,
-        "param3": 132,
-        "reward4": 126,
-        "param4": 132,
-        "reward5": 126,
-        "param5": 152
+        "reward1": 63,
+        "param1": 66,
+        "reward2": 63,
+        "param2": 66,
+        "reward3": 63,
+        "param3": 66,
+        "reward4": 63,
+        "param4": 66,
+        "reward5": 63,
+        "param5": 76
       },
       {
         "level": 390,
-        "reward1": 126,
-        "param1": 134,
-        "reward2": 126,
-        "param2": 134,
-        "reward3": 126,
-        "param3": 134,
-        "reward4": 126,
-        "param4": 134,
-        "reward5": 126,
-        "param5": 154
+        "reward1": 63,
+        "param1": 67,
+        "reward2": 63,
+        "param2": 67,
+        "reward3": 63,
+        "param3": 67,
+        "reward4": 63,
+        "param4": 67,
+        "reward5": 63,
+        "param5": 77
       },
       {
         "level": 394,
-        "reward1": 126,
-        "param1": 136,
-        "reward2": 126,
-        "param2": 136,
-        "reward3": 126,
-        "param3": 136,
-        "reward4": 126,
-        "param4": 136,
-        "reward5": 126,
-        "param5": 156
+        "reward1": 63,
+        "param1": 68,
+        "reward2": 63,
+        "param2": 68,
+        "reward3": 63,
+        "param3": 68,
+        "reward4": 63,
+        "param4": 68,
+        "reward5": 63,
+        "param5": 78
       },
       {
         "level": 398,
-        "reward1": 126,
-        "param1": 138,
-        "reward2": 126,
-        "param2": 138,
-        "reward3": 126,
-        "param3": 138,
-        "reward4": 126,
-        "param4": 138,
-        "reward5": 126,
-        "param5": 158
+        "reward1": 63,
+        "param1": 69,
+        "reward2": 63,
+        "param2": 69,
+        "reward3": 63,
+        "param3": 69,
+        "reward4": 63,
+        "param4": 69,
+        "reward5": 63,
+        "param5": 79
       },
       {
         "level": 402,
-        "reward1": 126,
-        "param1": 140,
-        "reward2": 126,
-        "param2": 140,
-        "reward3": 126,
-        "param3": 140,
-        "reward4": 126,
-        "param4": 140,
-        "reward5": 126,
-        "param5": 160
+        "reward1": 63,
+        "param1": 70,
+        "reward2": 63,
+        "param2": 70,
+        "reward3": 63,
+        "param3": 70,
+        "reward4": 63,
+        "param4": 70,
+        "reward5": 63,
+        "param5": 80
       },
       {
         "level": 406,
-        "reward1": 126,
-        "param1": 142,
-        "reward2": 126,
-        "param2": 142,
-        "reward3": 126,
-        "param3": 142,
-        "reward4": 126,
-        "param4": 142,
-        "reward5": 126,
-        "param5": 162
+        "reward1": 63,
+        "param1": 71,
+        "reward2": 63,
+        "param2": 71,
+        "reward3": 63,
+        "param3": 71,
+        "reward4": 63,
+        "param4": 71,
+        "reward5": 63,
+        "param5": 81
       },
       {
         "level": 410,
-        "reward1": 126,
-        "param1": 144,
-        "reward2": 126,
-        "param2": 144,
-        "reward3": 126,
-        "param3": 144,
-        "reward4": 126,
-        "param4": 144,
-        "reward5": 126,
-        "param5": 164
+        "reward1": 63,
+        "param1": 72,
+        "reward2": 63,
+        "param2": 72,
+        "reward3": 63,
+        "param3": 72,
+        "reward4": 63,
+        "param4": 72,
+        "reward5": 63,
+        "param5": 82
       },
       {
         "level": 414,
-        "reward1": 126,
-        "param1": 146,
-        "reward2": 126,
-        "param2": 146,
-        "reward3": 126,
-        "param3": 146,
-        "reward4": 126,
-        "param4": 146,
-        "reward5": 126,
-        "param5": 166
+        "reward1": 63,
+        "param1": 73,
+        "reward2": 63,
+        "param2": 73,
+        "reward3": 63,
+        "param3": 73,
+        "reward4": 63,
+        "param4": 73,
+        "reward5": 63,
+        "param5": 83
       },
       {
         "level": 418,
-        "reward1": 126,
-        "param1": 148,
-        "reward2": 126,
-        "param2": 148,
-        "reward3": 126,
-        "param3": 148,
-        "reward4": 126,
-        "param4": 148,
-        "reward5": 126,
-        "param5": 168
+        "reward1": 63,
+        "param1": 74,
+        "reward2": 63,
+        "param2": 74,
+        "reward3": 63,
+        "param3": 74,
+        "reward4": 63,
+        "param4": 74,
+        "reward5": 63,
+        "param5": 84
       },
       {
         "level": 422,
-        "reward1": 126,
-        "param1": 150,
-        "reward2": 126,
-        "param2": 150,
-        "reward3": 126,
-        "param3": 150,
-        "reward4": 126,
-        "param4": 150,
-        "reward5": 126,
-        "param5": 170
+        "reward1": 63,
+        "param1": 75,
+        "reward2": 63,
+        "param2": 75,
+        "reward3": 63,
+        "param3": 75,
+        "reward4": 63,
+        "param4": 75,
+        "reward5": 63,
+        "param5": 85
       },
       {
         "level": 426,
-        "reward1": 126,
-        "param1": 152,
-        "reward2": 126,
-        "param2": 152,
-        "reward3": 126,
-        "param3": 152,
-        "reward4": 126,
-        "param4": 152,
-        "reward5": 126,
-        "param5": 172
+        "reward1": 63,
+        "param1": 76,
+        "reward2": 63,
+        "param2": 76,
+        "reward3": 63,
+        "param3": 76,
+        "reward4": 63,
+        "param4": 76,
+        "reward5": 63,
+        "param5": 86
       },
       {
         "level": 430,
-        "reward1": 126,
-        "param1": 154,
-        "reward2": 126,
-        "param2": 154,
-        "reward3": 126,
-        "param3": 154,
-        "reward4": 126,
-        "param4": 154,
-        "reward5": 126,
-        "param5": 174
+        "reward1": 63,
+        "param1": 77,
+        "reward2": 63,
+        "param2": 77,
+        "reward3": 63,
+        "param3": 77,
+        "reward4": 63,
+        "param4": 77,
+        "reward5": 63,
+        "param5": 87
       },
       {
         "level": 434,
-        "reward1": 126,
-        "param1": 156,
-        "reward2": 126,
-        "param2": 156,
-        "reward3": 126,
-        "param3": 156,
-        "reward4": 126,
-        "param4": 156,
-        "reward5": 126,
-        "param5": 176
+        "reward1": 63,
+        "param1": 78,
+        "reward2": 63,
+        "param2": 78,
+        "reward3": 63,
+        "param3": 78,
+        "reward4": 63,
+        "param4": 78,
+        "reward5": 63,
+        "param5": 88
       },
       {
         "level": 438,
-        "reward1": 126,
-        "param1": 158,
-        "reward2": 126,
-        "param2": 158,
-        "reward3": 126,
-        "param3": 158,
-        "reward4": 126,
-        "param4": 158,
-        "reward5": 126,
-        "param5": 178
+        "reward1": 63,
+        "param1": 79,
+        "reward2": 63,
+        "param2": 79,
+        "reward3": 63,
+        "param3": 79,
+        "reward4": 63,
+        "param4": 79,
+        "reward5": 63,
+        "param5": 89
       },
       {
         "level": 442,
-        "reward1": 126,
-        "param1": 160,
-        "reward2": 126,
-        "param2": 160,
-        "reward3": 126,
-        "param3": 160,
-        "reward4": 126,
-        "param4": 160,
-        "reward5": 126,
-        "param5": 180
+        "reward1": 63,
+        "param1": 80,
+        "reward2": 63,
+        "param2": 80,
+        "reward3": 63,
+        "param3": 80,
+        "reward4": 63,
+        "param4": 80,
+        "reward5": 63,
+        "param5": 90
       },
       {
         "level": 446,
-        "reward1": 126,
-        "param1": 162,
-        "reward2": 126,
-        "param2": 162,
-        "reward3": 126,
-        "param3": 162,
-        "reward4": 126,
-        "param4": 162,
-        "reward5": 126,
-        "param5": 182
+        "reward1": 63,
+        "param1": 81,
+        "reward2": 63,
+        "param2": 81,
+        "reward3": 63,
+        "param3": 81,
+        "reward4": 63,
+        "param4": 81,
+        "reward5": 63,
+        "param5": 91
       },
       {
         "level": 450,
-        "reward1": 126,
-        "param1": 164,
-        "reward2": 126,
-        "param2": 164,
-        "reward3": 126,
-        "param3": 164,
-        "reward4": 126,
-        "param4": 164,
-        "reward5": 126,
-        "param5": 184
+        "reward1": 63,
+        "param1": 82,
+        "reward2": 63,
+        "param2": 82,
+        "reward3": 63,
+        "param3": 82,
+        "reward4": 63,
+        "param4": 82,
+        "reward5": 63,
+        "param5": 92
       }
     ],
     "earthpavilion_spirit_beasts": [
@@ -163496,7 +163496,7 @@
           "staminaCost": 0,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 30,
               "slot": 4,
               "star": 1
@@ -163752,7 +163752,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 55,
               "slot": 0,
               "star": 1
@@ -163796,7 +163796,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 60,
               "slot": 4,
               "star": 1
@@ -163902,7 +163902,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 70,
               "slot": 0,
               "star": 1
@@ -163946,7 +163946,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 75,
               "slot": 4,
               "star": 1
@@ -164232,7 +164232,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 100,
               "slot": 1,
               "star": 1
@@ -164282,7 +164282,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 105,
               "slot": 0,
               "star": 1
@@ -164332,7 +164332,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 110,
               "slot": 4,
               "star": 1
@@ -164568,7 +164568,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 130,
               "slot": 1,
               "star": 1
@@ -164618,7 +164618,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 135,
               "slot": 0,
               "star": 1
@@ -164668,7 +164668,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 140,
               "slot": 4,
               "star": 1
@@ -164736,7 +164736,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 145,
               "slot": 1,
               "star": 1
@@ -164786,7 +164786,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 150,
               "slot": 0,
               "star": 1
@@ -164836,7 +164836,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 155,
               "slot": 4,
               "star": 1
@@ -165128,7 +165128,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 180,
               "slot": 1,
               "star": 1
@@ -165178,7 +165178,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 185,
               "slot": 0,
               "star": 1
@@ -165237,7 +165237,7 @@
           "staminaCost": 0,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 90,
               "slot": 4,
               "star": 1
@@ -165533,7 +165533,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 90,
               "slot": 0,
               "star": 1
@@ -165585,7 +165585,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 90,
               "slot": 4,
               "star": 1
@@ -165707,7 +165707,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 90,
               "slot": 0,
               "star": 1
@@ -165759,7 +165759,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 90,
               "slot": 4,
               "star": 1
@@ -166085,7 +166085,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 91,
               "slot": 1,
               "star": 1
@@ -166143,7 +166143,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 91,
               "slot": 0,
               "star": 1
@@ -166201,7 +166201,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 91,
               "slot": 4,
               "star": 1
@@ -166469,7 +166469,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 92,
               "slot": 1,
               "star": 1
@@ -166527,7 +166527,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 92,
               "slot": 0,
               "star": 1
@@ -166585,7 +166585,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 92,
               "slot": 4,
               "star": 1
@@ -166661,7 +166661,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 92,
               "slot": 1,
               "star": 1
@@ -166719,7 +166719,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 92,
               "slot": 0,
               "star": 1
@@ -166777,7 +166777,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 92,
               "slot": 4,
               "star": 1
@@ -167109,7 +167109,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 93,
               "slot": 1,
               "star": 1
@@ -167167,7 +167167,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 93,
               "slot": 0,
               "star": 1
@@ -167225,7 +167225,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 93,
               "slot": 4,
               "star": 1
@@ -167493,7 +167493,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 93,
               "slot": 1,
               "star": 1
@@ -167551,7 +167551,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 93,
               "slot": 0,
               "star": 1
@@ -167609,7 +167609,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 93,
               "slot": 4,
               "star": 1
@@ -167685,7 +167685,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 93,
               "slot": 1,
               "star": 1
@@ -167743,7 +167743,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 94,
               "slot": 0,
               "star": 1
@@ -167801,7 +167801,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 94,
               "slot": 4,
               "star": 1
@@ -168133,7 +168133,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 94,
               "slot": 1,
               "star": 1
@@ -168191,7 +168191,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 94,
               "slot": 0,
               "star": 1
@@ -168249,7 +168249,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 94,
               "slot": 4,
               "star": 1
@@ -168517,7 +168517,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 95,
               "slot": 1,
               "star": 1
@@ -168575,7 +168575,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 95,
               "slot": 0,
               "star": 1
@@ -168633,7 +168633,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 95,
               "slot": 4,
               "star": 1
@@ -168709,7 +168709,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 95,
               "slot": 1,
               "star": 1
@@ -168767,7 +168767,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 95,
               "slot": 0,
               "star": 1
@@ -168825,7 +168825,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 95,
               "slot": 4,
               "star": 1
@@ -169157,7 +169157,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 97,
               "slot": 1,
               "star": 1
@@ -169215,7 +169215,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 97,
               "slot": 0,
               "star": 1
@@ -169273,7 +169273,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 97,
               "slot": 4,
               "star": 1
@@ -169541,7 +169541,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 97,
               "slot": 1,
               "star": 1
@@ -169599,7 +169599,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 97,
               "slot": 0,
               "star": 1
@@ -169657,7 +169657,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 98,
               "slot": 4,
               "star": 1
@@ -169733,7 +169733,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 98,
               "slot": 1,
               "star": 1
@@ -169791,7 +169791,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 98,
               "slot": 0,
               "star": 1
@@ -169849,7 +169849,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 98,
               "slot": 4,
               "star": 1
@@ -170181,7 +170181,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 98,
               "slot": 1,
               "star": 1
@@ -170239,7 +170239,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 98,
               "slot": 0,
               "star": 1
@@ -170297,7 +170297,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 99,
               "slot": 4,
               "star": 1
@@ -170565,7 +170565,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 99,
               "slot": 1,
               "star": 1
@@ -170623,7 +170623,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 99,
               "slot": 0,
               "star": 1
@@ -170681,7 +170681,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 99,
               "slot": 4,
               "star": 1
@@ -170757,7 +170757,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 99,
               "slot": 1,
               "star": 1
@@ -170815,7 +170815,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 99,
               "slot": 0,
               "star": 1
@@ -170873,7 +170873,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 99,
               "slot": 4,
               "star": 1
@@ -171205,7 +171205,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 100,
               "slot": 1,
               "star": 1
@@ -171263,7 +171263,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 100,
               "slot": 0,
               "star": 1
@@ -171321,7 +171321,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 100,
               "slot": 4,
               "star": 1
@@ -171589,7 +171589,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 101,
               "slot": 1,
               "star": 1
@@ -171647,7 +171647,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 101,
               "slot": 0,
               "star": 1
@@ -171705,7 +171705,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 101,
               "slot": 4,
               "star": 1
@@ -171781,7 +171781,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 101,
               "slot": 1,
               "star": 1
@@ -171839,7 +171839,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 101,
               "slot": 0,
               "star": 1
@@ -171897,7 +171897,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 101,
               "slot": 4,
               "star": 1
@@ -172229,7 +172229,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 101,
               "slot": 1,
               "star": 1
@@ -172287,7 +172287,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 101,
               "slot": 0,
               "star": 1
@@ -172345,7 +172345,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 101,
               "slot": 4,
               "star": 1
@@ -172613,7 +172613,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 101,
               "slot": 1,
               "star": 1
@@ -172671,7 +172671,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 101,
               "slot": 0,
               "star": 1
@@ -172729,7 +172729,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 101,
               "slot": 4,
               "star": 1
@@ -172805,7 +172805,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 101,
               "slot": 1,
               "star": 1
@@ -172863,7 +172863,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 101,
               "slot": 0,
               "star": 1
@@ -172921,7 +172921,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 101,
               "slot": 4,
               "star": 1
@@ -173253,7 +173253,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 101,
               "slot": 1,
               "star": 1
@@ -173311,7 +173311,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 101,
               "slot": 0,
               "star": 1
@@ -173369,7 +173369,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 101,
               "slot": 4,
               "star": 1
@@ -173637,7 +173637,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 101,
               "slot": 1,
               "star": 1
@@ -173695,7 +173695,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 101,
               "slot": 0,
               "star": 1
@@ -173753,7 +173753,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 101,
               "slot": 4,
               "star": 1
@@ -173829,7 +173829,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 101,
               "slot": 1,
               "star": 1
@@ -173887,7 +173887,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 101,
               "slot": 0,
               "star": 1
@@ -173945,7 +173945,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 101,
               "slot": 4,
               "star": 1
@@ -174277,7 +174277,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 101,
               "slot": 1,
               "star": 1
@@ -174335,7 +174335,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 101,
               "slot": 0,
               "star": 1
@@ -174393,7 +174393,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 101,
               "slot": 4,
               "star": 1
@@ -174661,7 +174661,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 101,
               "slot": 1,
               "star": 1
@@ -174719,7 +174719,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 101,
               "slot": 0,
               "star": 1
@@ -174777,7 +174777,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 105,
               "slot": 4,
               "star": 1
@@ -174853,7 +174853,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 105,
               "slot": 1,
               "star": 1
@@ -174911,7 +174911,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 105,
               "slot": 0,
               "star": 1
@@ -174969,7 +174969,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 105,
               "slot": 4,
               "star": 1
@@ -175301,7 +175301,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 105,
               "slot": 1,
               "star": 1
@@ -175359,7 +175359,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 105,
               "slot": 0,
               "star": 1
@@ -175417,7 +175417,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 106,
               "slot": 4,
               "star": 1
@@ -175685,7 +175685,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 106,
               "slot": 1,
               "star": 1
@@ -175743,7 +175743,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 106,
               "slot": 0,
               "star": 1
@@ -175801,7 +175801,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 106,
               "slot": 4,
               "star": 1
@@ -175877,7 +175877,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 106,
               "slot": 1,
               "star": 1
@@ -175935,7 +175935,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 106,
               "slot": 0,
               "star": 1
@@ -175993,7 +175993,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 106,
               "slot": 4,
               "star": 1
@@ -176325,7 +176325,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 107,
               "slot": 1,
               "star": 1
@@ -176383,7 +176383,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 107,
               "slot": 0,
               "star": 1
@@ -176441,7 +176441,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 107,
               "slot": 4,
               "star": 1
@@ -176709,7 +176709,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 108,
               "slot": 1,
               "star": 1
@@ -176767,7 +176767,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 108,
               "slot": 0,
               "star": 1
@@ -176825,7 +176825,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 108,
               "slot": 4,
               "star": 1
@@ -176901,7 +176901,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 108,
               "slot": 1,
               "star": 1
@@ -176959,7 +176959,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 108,
               "slot": 0,
               "star": 1
@@ -177017,7 +177017,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 108,
               "slot": 4,
               "star": 1
@@ -177349,7 +177349,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 109,
               "slot": 1,
               "star": 1
@@ -177407,7 +177407,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 109,
               "slot": 0,
               "star": 1
@@ -177465,7 +177465,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 109,
               "slot": 4,
               "star": 1
@@ -177733,7 +177733,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 109,
               "slot": 1,
               "star": 1
@@ -177791,7 +177791,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 109,
               "slot": 0,
               "star": 1
@@ -177849,7 +177849,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 109,
               "slot": 4,
               "star": 1
@@ -177925,7 +177925,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 110,
               "slot": 1,
               "star": 1
@@ -177990,7 +177990,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 25,
               "slot": 4,
               "star": 1
@@ -178265,7 +178265,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 50,
               "slot": 0,
               "star": 1
@@ -178312,7 +178312,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 55,
               "slot": 4,
               "star": 1
@@ -178424,7 +178424,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 65,
               "slot": 0,
               "star": 1
@@ -178471,7 +178471,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 70,
               "slot": 4,
               "star": 1
@@ -178764,7 +178764,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 95,
               "slot": 1,
               "star": 1
@@ -178821,7 +178821,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 52,
               "slot": 0,
               "star": 1
@@ -178874,7 +178874,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 54,
               "slot": 4,
               "star": 1
@@ -179126,7 +179126,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 62,
               "slot": 1,
               "star": 1
@@ -179179,7 +179179,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 64,
               "slot": 0,
               "star": 1
@@ -179232,7 +179232,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 66,
               "slot": 4,
               "star": 1
@@ -179303,7 +179303,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 68,
               "slot": 1,
               "star": 1
@@ -179356,7 +179356,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 70,
               "slot": 0,
               "star": 1
@@ -179413,7 +179413,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 75,
               "slot": 4,
               "star": 1
@@ -179724,7 +179724,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 82,
               "slot": 1,
               "star": 1
@@ -179777,7 +179777,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 84,
               "slot": 0,
               "star": 1
@@ -179830,7 +179830,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 86,
               "slot": 4,
               "star": 1
@@ -180082,7 +180082,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 94,
               "slot": 1,
               "star": 1
@@ -180135,7 +180135,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 96,
               "slot": 0,
               "star": 1
@@ -180188,7 +180188,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 98,
               "slot": 4,
               "star": 1
@@ -180259,7 +180259,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 100,
               "slot": 1,
               "star": 1
@@ -180316,7 +180316,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 102,
               "slot": 0,
               "star": 1
@@ -180369,7 +180369,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 104,
               "slot": 4,
               "star": 1
@@ -180752,7 +180752,7 @@
           "staminaCost": 0,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 60,
               "slot": 4,
               "star": 1
@@ -181213,7 +181213,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 65,
               "slot": 0,
               "star": 1
@@ -181324,7 +181324,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 66,
               "slot": 4,
               "star": 1
@@ -181564,7 +181564,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 68,
               "slot": 0,
               "star": 1
@@ -181675,7 +181675,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 69,
               "slot": 4,
               "star": 1
@@ -182172,7 +182172,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 74,
               "slot": 1,
               "star": 1
@@ -182293,7 +182293,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 75,
               "slot": 0,
               "star": 1
@@ -182410,7 +182410,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 76,
               "slot": 4,
               "star": 1
@@ -182918,7 +182918,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 80,
               "slot": 1,
               "star": 1
@@ -182968,7 +182968,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 81,
               "slot": 0,
               "star": 1
@@ -183018,7 +183018,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 82,
               "slot": 4,
               "star": 1
@@ -183153,7 +183153,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 83,
               "slot": 1,
               "star": 1
@@ -183270,7 +183270,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 84,
               "slot": 0,
               "star": 1
@@ -183391,7 +183391,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 85,
               "slot": 4,
               "star": 1
@@ -184022,7 +184022,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 90,
               "slot": 1,
               "star": 1
@@ -184072,7 +184072,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 91,
               "slot": 0,
               "star": 1
@@ -184122,7 +184122,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 92,
               "slot": 4,
               "star": 1
@@ -184630,7 +184630,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 96,
               "slot": 1,
               "star": 1
@@ -184747,7 +184747,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 97,
               "slot": 0,
               "star": 1
@@ -184864,7 +184864,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 98,
               "slot": 4,
               "star": 1
@@ -184999,7 +184999,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 99,
               "slot": 1,
               "star": 1
@@ -185120,7 +185120,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 100,
               "slot": 0,
               "star": 1
@@ -185170,7 +185170,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 101,
               "slot": 4,
               "star": 1
@@ -185734,7 +185734,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 106,
               "slot": 1,
               "star": 1
@@ -185851,7 +185851,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 107,
               "slot": 0,
               "star": 1
@@ -185968,7 +185968,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 108,
               "slot": 4,
               "star": 1
@@ -186259,11 +186259,6 @@
               "type": "ITEM",
               "itemId": "item_treasure_mibao",
               "amount": 1
-            },
-            {
-              "type": "ITEM",
-              "itemId": "item_mat_xingchen",
-              "amount": 2
             }
           ],
           "repeatRewards": [
@@ -186294,7 +186289,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 84,
               "slot": 0,
               "star": 1
@@ -186337,7 +186332,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 86,
               "slot": 4,
               "star": 1
@@ -186441,7 +186436,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 90,
               "slot": 0,
               "star": 1
@@ -186484,7 +186479,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 92,
               "slot": 4,
               "star": 1
@@ -186741,7 +186736,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 102,
               "slot": 1,
               "star": 1
@@ -186790,7 +186785,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 104,
               "slot": 0,
               "star": 1
@@ -186839,7 +186834,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 106,
               "slot": 4,
               "star": 1
@@ -187071,7 +187066,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 114,
               "slot": 1,
               "star": 1
@@ -187120,7 +187115,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 116,
               "slot": 0,
               "star": 1
@@ -187169,7 +187164,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 118,
               "slot": 4,
               "star": 1
@@ -187236,7 +187231,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 120,
               "slot": 1,
               "star": 1
@@ -187285,7 +187280,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 122,
               "slot": 0,
               "star": 1
@@ -187334,7 +187329,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 124,
               "slot": 4,
               "star": 1
@@ -187621,7 +187616,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 134,
               "slot": 1,
               "star": 1
@@ -187670,7 +187665,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 136,
               "slot": 0,
               "star": 1
@@ -187719,7 +187714,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 138,
               "slot": 4,
               "star": 1
@@ -187951,7 +187946,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 146,
               "slot": 1,
               "star": 1
@@ -188000,7 +187995,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 148,
               "slot": 0,
               "star": 1
@@ -188049,7 +188044,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 150,
               "slot": 4,
               "star": 1
@@ -188116,7 +188111,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 152,
               "slot": 1,
               "star": 1
@@ -188165,7 +188160,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 154,
               "slot": 0,
               "star": 1
@@ -188214,7 +188209,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 156,
               "slot": 4,
               "star": 1
@@ -188501,7 +188496,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 166,
               "slot": 1,
               "star": 1
@@ -188550,7 +188545,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 168,
               "slot": 0,
               "star": 1
@@ -188599,7 +188594,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 170,
               "slot": 4,
               "star": 1
@@ -188831,7 +188826,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 178,
               "slot": 1,
               "star": 1
@@ -188880,7 +188875,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 180,
               "slot": 0,
               "star": 1
@@ -188929,7 +188924,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 182,
               "slot": 4,
               "star": 1
@@ -188996,7 +188991,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 184,
               "slot": 1,
               "star": 1
@@ -189045,7 +189040,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 186,
               "slot": 0,
               "star": 1
@@ -189094,7 +189089,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 188,
               "slot": 4,
               "star": 1
@@ -189381,7 +189376,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 198,
               "slot": 1,
               "star": 1
@@ -189430,7 +189425,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 200,
               "slot": 0,
               "star": 1
@@ -189479,7 +189474,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 200,
               "slot": 4,
               "star": 1
@@ -189777,7 +189772,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 20,
               "slot": 4,
               "star": 1
@@ -189987,7 +189982,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 20,
               "slot": 1,
               "star": 1
@@ -190032,7 +190027,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 40,
               "slot": 0,
               "star": 1
@@ -190071,7 +190066,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 40,
               "slot": 4,
               "star": 1
@@ -190134,7 +190129,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 40,
               "slot": 1,
               "star": 1
@@ -190179,7 +190174,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 40,
               "slot": 0,
               "star": 1
@@ -190224,7 +190219,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 40,
               "slot": 4,
               "star": 1
@@ -190485,7 +190480,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 60,
               "slot": 1,
               "star": 1
@@ -190530,7 +190525,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 80,
               "slot": 0,
               "star": 1
@@ -190569,7 +190564,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 80,
               "slot": 4,
               "star": 1
@@ -190824,7 +190819,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 100,
               "slot": 0,
               "star": 1
@@ -190869,7 +190864,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 100,
               "slot": 4,
               "star": 1
@@ -190932,7 +190927,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 100,
               "slot": 1,
               "star": 1
@@ -190977,7 +190972,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 100,
               "slot": 0,
               "star": 1
@@ -191022,7 +191017,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 120,
               "slot": 4,
               "star": 1
@@ -191322,7 +191317,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 140,
               "slot": 0,
               "star": 1
@@ -191367,7 +191362,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 140,
               "slot": 4,
               "star": 1
@@ -191577,7 +191572,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 160,
               "slot": 1,
               "star": 1
@@ -191622,7 +191617,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 160,
               "slot": 0,
               "star": 1
@@ -191667,7 +191662,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 160,
               "slot": 4,
               "star": 1
@@ -191730,7 +191725,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 160,
               "slot": 1,
               "star": 1
@@ -191775,7 +191770,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 180,
               "slot": 0,
               "star": 1
@@ -191814,7 +191809,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 180,
               "slot": 4,
               "star": 1
@@ -192075,7 +192070,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 200,
               "slot": 1,
               "star": 1
@@ -192120,7 +192115,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 200,
               "slot": 0,
               "star": 1
@@ -192165,7 +192160,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 200,
               "slot": 4,
               "star": 1
@@ -192375,7 +192370,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 200,
               "slot": 1,
               "star": 1
@@ -192420,7 +192415,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 200,
               "slot": 0,
               "star": 1
@@ -192465,7 +192460,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 200,
               "slot": 4,
               "star": 1
@@ -192567,7 +192562,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 200,
               "slot": 0,
               "star": 1
@@ -192612,7 +192607,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 200,
               "slot": 4,
               "star": 1
@@ -193041,7 +193036,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 34,
               "slot": 0,
               "star": 1
@@ -193097,7 +193092,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 35,
               "slot": 4,
               "star": 1
@@ -193357,7 +193352,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 39,
               "slot": 1,
               "star": 1
@@ -193413,7 +193408,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 40,
               "slot": 0,
               "star": 1
@@ -193469,7 +193464,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 41,
               "slot": 4,
               "star": 1
@@ -193543,7 +193538,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 42,
               "slot": 1,
               "star": 1
@@ -193599,7 +193594,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 43,
               "slot": 0,
               "star": 1
@@ -193655,7 +193650,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 44,
               "slot": 4,
               "star": 1
@@ -193959,7 +193954,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 49,
               "slot": 1,
               "star": 1
@@ -194015,7 +194010,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 50,
               "slot": 0,
               "star": 1
@@ -194071,7 +194066,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 51,
               "slot": 4,
               "star": 1
@@ -194331,7 +194326,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 55,
               "slot": 1,
               "star": 1
@@ -194387,7 +194382,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 56,
               "slot": 0,
               "star": 1
@@ -194443,7 +194438,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 57,
               "slot": 4,
               "star": 1
@@ -194561,7 +194556,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 59,
               "slot": 0,
               "star": 1
@@ -194611,7 +194606,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 60,
               "slot": 4,
               "star": 1
@@ -194933,7 +194928,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 65,
               "slot": 1,
               "star": 1
@@ -194989,7 +194984,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 66,
               "slot": 0,
               "star": 1
@@ -195045,7 +195040,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 67,
               "slot": 4,
               "star": 1
@@ -195349,7 +195344,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 72,
               "slot": 0,
               "star": 1
@@ -195399,7 +195394,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 73,
               "slot": 4,
               "star": 1
@@ -195473,7 +195468,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 74,
               "slot": 1,
               "star": 1
@@ -195529,7 +195524,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 75,
               "slot": 0,
               "star": 1
@@ -195585,7 +195580,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 76,
               "slot": 4,
               "star": 1
@@ -195907,7 +195902,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 81,
               "slot": 1,
               "star": 1
@@ -195963,7 +195958,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 82,
               "slot": 0,
               "star": 1
@@ -196019,7 +196014,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 83,
               "slot": 4,
               "star": 1
@@ -196261,7 +196256,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 87,
               "slot": 1,
               "star": 1
@@ -196317,7 +196312,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 88,
               "slot": 0,
               "star": 1
@@ -196373,7 +196368,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 89,
               "slot": 4,
               "star": 1
@@ -196447,7 +196442,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 90,
               "slot": 1,
               "star": 1
@@ -196503,7 +196498,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 91,
               "slot": 0,
               "star": 1
@@ -196559,7 +196554,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 92,
               "slot": 4,
               "star": 1
@@ -196925,7 +196920,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 98,
               "slot": 0,
               "star": 1
@@ -196975,7 +196970,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_9",
+              "heroId": "hero_gen_216",
               "level": 99,
               "slot": 4,
               "star": 1
@@ -197235,7 +197230,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 103,
               "slot": 1,
               "star": 1
@@ -197291,7 +197286,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 104,
               "slot": 0,
               "star": 1
@@ -197347,7 +197342,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_16",
+              "heroId": "hero_gen_1246",
               "level": 105,
               "slot": 4,
               "star": 1
@@ -197421,7 +197416,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 106,
               "slot": 1,
               "star": 1
@@ -197477,7 +197472,7 @@
               "star": 1
             },
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 107,
               "slot": 0,
               "star": 1
@@ -197533,7 +197528,7 @@
           "staminaCost": 5,
           "enemies": [
             {
-              "heroId": "hero_gen_275",
+              "heroId": "hero_gen_1203",
               "level": 108,
               "slot": 4,
               "star": 1

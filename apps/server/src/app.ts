@@ -29,6 +29,8 @@ export interface BuildAppOptions {
   jwtTtlSec?: number;
   tablesDir?: string;
   now?: () => number;
+  /** 全服开服时间（Unix 毫秒）；缺省读取 SERVER_OPEN_TIME，未配置时取最早注册用户时间。 */
+  serverOpenTime?: number;
   /** 测试可注入确定性的战斗种子源；生产环境默认使用 node:crypto 随机 uint32。 */
   seedGenerator?: () => number;
   migrate?: boolean;
@@ -195,6 +197,11 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       jwtSecret,
       jwtTtlSec,
       now: options.now ?? Date.now,
+      serverOpenTime:
+        options.serverOpenTime ??
+        (Number.isFinite(Number(process.env.SERVER_OPEN_TIME)) && Number(process.env.SERVER_OPEN_TIME) > 0
+          ? Number(process.env.SERVER_OPEN_TIME)
+          : null),
       nextSeed: () => {
         const seed = seedGenerator();
         if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {

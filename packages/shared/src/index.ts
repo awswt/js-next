@@ -83,3 +83,6 @@ export * from './schemas/wave6a-campaign-auto.schema.js';
 export * from './schemas/wave6a-practice-exchange.schema.js';
 export * from './schemas/wave6a-hero-switch.schema.js';
 export * from './schemas/wave6a-divinity.schema.js';
+export * from './schemas/wave6b-anecdote.schema.js';
+export * from './schemas/wave6b-maze.schema.js';
+export * from './schemas/wave6b-heaven.schema.js';

@@ -117,6 +117,8 @@ export const BattleUnitSnapshotSchema = z.object({
   templateId: z.string().min(1).optional(),
   name: z.string().min(1).optional(),
   maxHp: z.number().int().positive(),
+  /** 可选初始生命；仅影响开战时的 hp，不改变 maxHp 与伤害上限。 */
+  initialHp: z.number().int().positive().optional(),
   atk: z.number().min(0),
   def: z.number().min(0).optional(),
   speed: z.number().min(0),

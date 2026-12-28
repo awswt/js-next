@@ -369,6 +369,96 @@ export type Wp11PveSeed = z.infer<typeof Wp11PveSeedSchema>;
 /* 2. 状态投影视图                                                             */
 /* -------------------------------------------------------------------------- */
 
+/* -------------------------------------------------------------------------- */
+/* Wave 6B：各高阶副本独占运行态视图（可选：仅对应模式返回）                      */
+/* -------------------------------------------------------------------------- */
+
+/** 镇妖塔：体力（tili）初始/上限、每日购买与指定层刷新次数。 */
+export const WP11_ZHENYAOTA_TILI_MAX = 10;
+export const WP11_ZHENYAOTA_TILI_PRICE = 20;
+export const WP11_ZHENYAOTA_TILI_BUY_LIMIT = 5;
+export const WP11_ZHENYAOTA_REFRESH_LIMIT = 3;
+export const WP11_ZHENYAOTA_TILI_ITEM_ID = 'item_consumable_stamina';
+export const WP11_ZHENYAOTA_TILI_ITEM_PER_UNIT = 1;
+
+export const Wp11ZhenyaotaStateViewSchema = z.object({
+  tili: NonNegativeInt,
+  tiliMax: PositiveInt,
+  tiliBoughtToday: NonNegativeInt,
+  tiliBuyLimit: NonNegativeInt,
+  tiliBuyPrice: NonNegativeInt,
+  refreshesToday: NonNegativeInt,
+  refreshLimit: NonNegativeInt,
+});
+export type Wp11ZhenyaotaStateView = z.infer<typeof Wp11ZhenyaotaStateViewSchema>;
+
+/** 八卦塔：己方武将跨层剩余 HP（maxHp 为原始血量上限）、药水库存、一击必杀价格。 */
+export const Wp11BaguaHeroHpViewSchema = z.object({
+  heroId: IdSchema,
+  name: z.string().min(1),
+  hp: NonNegativeInt,
+  maxHp: PositiveInt,
+  dead: z.boolean(),
+});
+export type Wp11BaguaHeroHpView = z.infer<typeof Wp11BaguaHeroHpViewSchema>;
+
+export const Wp11BaguaLotteryViewSchema = z.object({
+  stageId: IdSchema,
+  candidates: z.array(Wp11ChestItemSchema),
+  removedIds: z.array(IdSchema),
+});
+export type Wp11BaguaLotteryView = z.infer<typeof Wp11BaguaLotteryViewSchema>;
+
+export const WP11_BAGUA_HP_RECOVER_INIT = 0;
+export const WP11_BAGUA_REVIVE_INIT = 1;
+export const WP11_BAGUA_ONE_KILL_GOLD = 50;
+
+export const Wp11BaguaStateViewSchema = z.object({
+  heroes: z.array(Wp11BaguaHeroHpViewSchema),
+  hpRecoverNum: NonNegativeInt,
+  reviveNum: NonNegativeInt,
+  oneKillGold: NonNegativeInt,
+  lottery: Wp11BaguaLotteryViewSchema.nullable(),
+});
+export type Wp11BaguaStateView = z.infer<typeof Wp11BaguaStateViewSchema>;
+
+/** 地阁：战败挂起态（isDead/retryTime/pendingStageId）与每层 5 步守军进度 step。 */
+export const WP11_EARTH_STEP_MAX = 5;
+export const WP11_EARTH_REVIVE_GOLD = 50;
+export const WP11_EARTH_ONE_KILL_GOLD = 30;
+
+export const Wp11EarthPavilionStateViewSchema = z.object({
+  isDead: z.boolean(),
+  step: NonNegativeInt,
+  stepMax: PositiveInt,
+  retryTime: NonNegativeInt,
+  pendingStageId: IdSchema.nullable(),
+  reviveGold: NonNegativeInt,
+  oneKillGold: NonNegativeInt,
+});
+export type Wp11EarthPavilionStateView = z.infer<typeof Wp11EarthPavilionStateViewSchema>;
+
+/** 镜湖神庙：当前层 tier、条件、奖励档位倍率、是否可跳级与刷奖/一击必杀价格。 */
+export const WP11_LAKE_BONUS_MAX_RANK = 5;
+export const WP11_LAKE_BONUS_STEP = 0.2;
+export const WP11_LAKE_REFRESH_GOLD = 30;
+export const WP11_LAKE_ONE_KILL_GOLD = 50;
+
+export const Wp11LakeTempleStateViewSchema = z.object({
+  tier: PositiveInt,
+  conditionType: NonNegativeInt.optional(),
+  conditionParam: NonNegativeInt.optional(),
+  maxConditionLevel: PositiveInt.optional(),
+  bonusRank: PositiveInt,
+  bonusMult: z.number().min(0),
+  isLevelup: z.boolean(),
+  refreshedCount: NonNegativeInt,
+  refreshGold: NonNegativeInt,
+  refreshMax: NonNegativeInt,
+  oneKillGold: NonNegativeInt,
+});
+export type Wp11LakeTempleStateView = z.infer<typeof Wp11LakeTempleStateViewSchema>;
+
 export const Wp11ModeStateViewSchema = z.object({
   mode: z.enum(WP11_PVE_MODES),
   label: z.string().min(1),
@@ -387,6 +477,10 @@ export const Wp11ModeStateViewSchema = z.object({
   claimedKeys: z.array(IdSchema),
   bestScore: NonNegativeInt,
   dailyExtra: z.record(z.string(), z.number()),
+  zhenyaota: Wp11ZhenyaotaStateViewSchema.optional(),
+  bagua: Wp11BaguaStateViewSchema.optional(),
+  earthPavilion: Wp11EarthPavilionStateViewSchema.optional(),
+  lakeTemple: Wp11LakeTempleStateViewSchema.optional(),
 });
 export type Wp11ModeStateView = z.infer<typeof Wp11ModeStateViewSchema>;
 
@@ -521,12 +615,35 @@ export const Wp11ClaimResponseSchema = z.object({
 });
 export type Wp11ClaimResponse = z.infer<typeof Wp11ClaimResponseSchema>;
 
-export const WP11_MODE_ACTIONS = ['inspire', 'buy_attempts', 'refresh'] as const;
+export const WP11_MODE_ACTIONS = [
+  'inspire',
+  'buy_attempts',
+  'refresh',
+  'add_tili',
+  'refresh_floor',
+  'use_potion',
+  'lottery_remove',
+  'lottery_draw',
+  'one_kill',
+  'revive',
+  'degrade',
+  'giveup',
+  'bonus_refresh',
+] as const;
 export type Wp11ModeAction = (typeof WP11_MODE_ACTIONS)[number];
 
 export const Wp11ActionRequestSchema = z
   .object({
     action: z.enum(WP11_MODE_ACTIONS),
+    num: PositiveInt.optional(),
+    level: PositiveInt.optional(),
+    potion: z.enum(['recover', 'revive']).optional(),
+    heroId: IdSchema.optional(),
+    stageId: IdSchema.optional(),
+    targetIndex: PositiveInt.optional(),
+    itemId: IdSchema.optional(),
+    payWith: z.enum(['gold', 'item']).optional(),
+    doRevive: z.boolean().optional(),
   })
   .strict();
 export type Wp11ActionRequest = z.infer<typeof Wp11ActionRequestSchema>;
@@ -538,5 +655,9 @@ export const Wp11ActionResponseSchema = z.object({
   costGold: NonNegativeInt,
   modeState: Wp11ModeStateViewSchema,
   playerState: PlayerStateResponseSchema,
+  rewards: z.array(RewardSchema).optional(),
+  battleReport: BattleReportSchema.optional(),
+  stage: Wp11StageViewSchema.optional(),
+  drawnItemId: IdSchema.optional(),
 });
 export type Wp11ActionResponse = z.infer<typeof Wp11ActionResponseSchema>;

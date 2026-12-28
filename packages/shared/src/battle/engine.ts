@@ -123,7 +123,7 @@ function normalizeUnit(snapshot: BattleUnitSnapshot, maxRage: number): BattleUni
     ...(snapshot.templateId !== undefined ? { templateId: snapshot.templateId } : {}),
     name: snapshot.name ?? snapshot.id,
     maxHp: snapshot.maxHp,
-    hp: snapshot.maxHp,
+    hp: Math.max(1, Math.min(snapshot.maxHp, snapshot.initialHp ?? snapshot.maxHp)),
     atk: snapshot.atk,
     def: snapshot.def ?? 0,
     speed: snapshot.speed,

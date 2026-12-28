@@ -438,6 +438,86 @@ describe('T6B-5 地宫 12 条原版协议', () => {
     void auto2;
   });
 
+  it('0x345 Auto autosell+sellblue：蓝品道具按坊市比例折算铜钱，未开启时不折算（确定性种子）', async () => {
+    // 找一个让 grave_1 第二条掉落（item_mat_enhance_stone，chance 0.7）命中的确定性种子：
+    // rollDrops 每命中一条消耗 2 次 rng.next（概率、数量），首条 xuantie chance=1 固定命中。
+    let blueDropSeed = 0;
+    for (let seed = 1; seed < 50_000; seed += 1) {
+      const rng = createSeededRng(seed);
+      rng.next();
+      rng.next();
+      if (rng.next() < 0.7) {
+        blueDropSeed = seed;
+        break;
+      }
+    }
+    expect(blueDropSeed).toBeGreaterThan(0);
+
+    // 先验证不开启自动卖蓝：蓝品增幅石原样进入奖励与背包
+    const keepGuest = await createGuest(200, 5000);
+    await boostHeroes(keepGuest.playerId, 200, 5);
+    seedCursor = blueDropSeed - 1;
+    const keptRes = await post(keepGuest, '/api/v1/p7/dongtian-grave/grave/auto', {
+      graveId: 'grave_1',
+      times: 1,
+      autosell: false,
+      sellblue: false,
+    });
+    expect(keptRes.statusCode, keptRes.body).toBe(200);
+    const keptBody = JSON.parse(keptRes.body) as {
+      soldCount: number;
+      qo: number;
+      totalRewards: RewardLike[];
+    };
+    expect(keptBody.qo).toBe(0);
+    expect(keptBody.soldCount).toBe(0);
+    const keptStones = keptBody.totalRewards.find(
+      (r) => r.type === 'ITEM' && r.itemId === 'item_mat_enhance_stone',
+    );
+    expect(keptStones?.amount).toBeGreaterThan(0);
+
+    // 开启 autosell+sellblue：仅随机掉落蓝品折算铜钱，首通蓝品必须保留（// ref: p7-dongtian-grave firstClearRewards）
+    const sellGuest = await createGuest(200, 5000);
+    await boostHeroes(sellGuest.playerId, 200, 5);
+    seedCursor = blueDropSeed - 1;
+    const sellRes = await post(sellGuest, '/api/v1/p7/dongtian-grave/grave/auto', {
+      graveId: 'grave_1',
+      times: 1,
+      autosell: true,
+      sellblue: true,
+    });
+    expect(sellRes.statusCode, sellRes.body).toBe(200);
+    const sellBody = JSON.parse(sellRes.body) as {
+      soldCount: number;
+      qo: number;
+      totalRewards: RewardLike[];
+    };
+    expect(sellBody.qo).toBe(3);
+    const remainingStones = sellBody.totalRewards.find(
+      (r) => r.type === 'ITEM' && r.itemId === 'item_mat_enhance_stone',
+    );
+    expect(remainingStones?.amount).toBeGreaterThan(0);
+    expect(sellBody.soldCount).toBe((keptStones?.amount ?? 0) - (remainingStones?.amount ?? 0));
+
+    const item = app.context.tables.itemsById.get('item_mat_enhance_stone');
+    expect(item?.quality).toBe('BLUE');
+    const sellRatePct = app.context.tables.gameConfig.equipment.sellRatePct;
+    const expectedSoldCopper =
+      Math.max(1, Math.floor(((item?.basePrice ?? 0) * sellRatePct) / 100)) * sellBody.soldCount;
+    const keptCopper = keptBody.totalRewards
+      .filter((r) => r.type === 'COPPER')
+      .reduce((sum, r) => sum + r.amount, 0);
+    const sellCopper = sellBody.totalRewards
+      .filter((r) => r.type === 'COPPER')
+      .reduce((sum, r) => sum + r.amount, 0);
+    expect(expectedSoldCopper).toBeGreaterThan(0);
+    expect(sellCopper).toBe(keptCopper + expectedSoldCopper);
+    // 紫品玄铁不受卖蓝影响
+    expect(
+      sellBody.totalRewards.some((r) => r.type === 'ITEM' && r.itemId === 'item_mat_xuantie'),
+    ).toBe(true);
+  });
+
   it('0x34E/0x34F/0x35B/0x350/0x351：开箱扣铜钱/口袋上限、刷新、超级宝箱、分解、一键拾取', async () => {
     const guest = await createGuest(200, 10_000);
     const lc = await post(guest, '/api/v1/p7/dongtian-grave/grave/load-campaign', { graveId: 'grave_1' });
