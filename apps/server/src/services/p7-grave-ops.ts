@@ -23,6 +23,7 @@
  * 结果由路由传入的 nextSeed() 派生，可确定性测试。
  */
 import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -524,6 +525,24 @@ async function requirePlayer(repos: Repositories, playerId: string): Promise<Pla
   const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   return player;
+}
+
+async function recordGraveGoldSpend(
+  repos: Repositories,
+  playerId: string,
+  amount: number,
+  productKind: string,
+  productRefId: string,
+  now: number,
+): Promise<void> {
+  if (amount <= 0) return;
+  await repos.p97Consume.recordGold(playerId, {
+    amount,
+    productKind,
+    productRefId,
+    idempotencyKey: `p97-consume:${productKind}:${randomUUID()}`,
+    now,
+  });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1030,6 +1049,7 @@ export async function buyGraveTimes(
     });
   }
   await repos.players.update(playerId, { gold: player.gold - price.gold, updatedAt: now });
+  await recordGraveGoldSpend(repos, playerId, price.gold, 'p7_grave_buy_times', today, now);
   state.buytimes += 1;
   await writeGraveInfo(exec, playerId, state, now);
   const used = await readDailyUsed(exec, playerId, today);
@@ -1089,6 +1109,7 @@ export async function autoGraveExpedition(
       const price = raw.graveBuyPrices[state.buytimes];
       if (!price || player.gold < price.gold) break;
       await repos.players.update(playerId, { gold: player.gold - price.gold, updatedAt: now });
+      await recordGraveGoldSpend(repos, playerId, price.gold, 'p7_grave_auto_buy_times', graveId, now);
       goldSpent += price.gold;
       state.buytimes += 1;
       await writeGraveInfo(exec, playerId, state, now);
@@ -1276,6 +1297,7 @@ export async function refreshGraveChests(
     });
   }
   await repos.players.update(playerId, { gold: player.gold - price.gold, updatedAt: now });
+  await recordGraveGoldSpend(repos, playerId, price.gold, 'p7_grave_refresh_chests', today, now);
   state.buytimes += 1;
   state.chestOpen = 0;
   state.chests = rollChests(raw, state.chestTimes, seed);
@@ -1327,6 +1349,7 @@ export async function openGraveSuperChest(
     });
   }
   await repos.players.update(playerId, { gold: player.gold - cost, updatedAt: now });
+  await recordGraveGoldSpend(repos, playerId, cost, 'p7_grave_super_chest', graveId, now);
   const rng = createSeededRng(seed);
   const isGem = rng.next() < 0.5;
   const rewardList = scaleRewards(grave.chestRewards, 2);
@@ -1398,6 +1421,7 @@ export async function openGraveEventChest(
   }
   if (cost > 0) {
     await repos.players.update(playerId, { gold: player.gold - cost, updatedAt: now });
+    await recordGraveGoldSpend(repos, playerId, cost, 'p7_grave_event_chest', graveId, now);
   }
   const newTimes = counter + draws;
   const otherBonus: Reward[] = [];
@@ -1542,6 +1566,7 @@ export async function speedupDongtianDispatch(
     });
   }
   await repos.players.update(playerId, { gold: player.gold - goldCost, updatedAt: now });
+  await recordGraveGoldSpend(repos, playerId, goldCost, 'p7_dongtian_speedup', String(dispatchId), now);
   await exec
     .update(t.dongtianDispatches)
     .set({ finishAt: now, updatedAt: now })

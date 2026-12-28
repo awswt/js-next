@@ -346,6 +346,12 @@ describe('T6B-5 地宫 12 条原版协议', () => {
     expect(b2.statusCode, b2.body).toBe(200);
     const buy2 = JSON.parse(b2.body) as { buytimes: number; goldCost: number; times: number; gold: number };
     expect(buy2).toMatchObject({ buytimes: 2, goldCost: 600, times: 12, gold: 4000 });
+    // 元宝消耗必须进入累消流水（p97 player_consume_ledger），否则累消类运营活动会漏记
+    const ledger = await queryRows<{ amount: number }>(
+      'SELECT amount FROM player_consume_ledger WHERE player_id = ? AND product_kind = ? ORDER BY amount',
+      [guest.playerId, 'p7_grave_buy_times'],
+    );
+    expect(ledger.map((row) => row.amount)).toEqual([400, 600]);
 
     // VIP 上限 9 但余额不足：拒绝
     await execSql('UPDATE players SET vip_level = 9, gold = 100 WHERE id = ?', [guest.playerId]);
