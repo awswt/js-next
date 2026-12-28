@@ -509,6 +509,15 @@ async function chargeCurrency(
   }
   const patch = { [currency]: balance - cost, updatedAt: now } as Partial<PlayerRow>;
   await repos.players.update(player.id, patch);
+  if (currency === 'gold' && cost > 0) {
+    await repos.p97Consume.recordGold(player.id, {
+      amount: cost,
+      productKind: 'wp8_progression',
+      productRefId: `${player.id}:${now}`,
+      idempotencyKey: `wp8_progression:${player.id}:${now}:${randomUUID()}`,
+      now,
+    });
+  }
   return { ...player, ...patch };
 }
 

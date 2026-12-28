@@ -380,6 +380,13 @@ export async function divinityHarvest(
     }
     if (goldConsume > 0) {
       await repos.players.update(playerId, { gold: lockedPlayer.gold - goldConsume, updatedAt: now });
+      await repos.p97Consume.recordGold(playerId, {
+        amount: goldConsume,
+        productKind: 'divinity_harvest',
+        productRefId: `${dateKey}:tier${harvestTimesTier}:${row.harvestTimesUsed + 1}`,
+        idempotencyKey: `divinity_harvest:${playerId}:${dateKey}:${row.harvestTimesUsed + 1}`,
+        now,
+      });
     }
 
     const mineLevel = resolveDivinityMineLevel(config, lockedPlayer.level, row.killall);

@@ -616,4 +616,35 @@ describe('Wave 6A T6A-1 主线自动征战托管 E2E', () => {
     expect(autoProgress.clears - initialProgress.clears).toBe(sweepProgress.clears - initialProgress.clears);
     expect(autoProgress.dailyAttempts).toBe(sweepProgress.dailyAttempts);
   });
+
+  it('finish 先结算已到期轮次再仅对未到期轮次扣元宝，并写入 player_consume_ledger', async () => {
+    const h = await openHarness();
+    const stageId = pickStageId(h.app, 0);
+    await seedCampaignProgress(h.app, h.playerId, stageId, 3, h.now());
+    await setPlayerResources(h.app, h.playerId, {
+      stamina: 120,
+      maxStamina: 120,
+      gold: 500,
+      lastStaminaAt: h.now(),
+    });
+
+    await postAction(h, 'start', { stageId, count: 5 });
+    h.advance(CAMPAIGN_AUTO_INTERVAL_SEC * 2 * 1000 + 1_000); // 2 轮已自然到期，仅剩 3 轮未到期
+
+    const res = await postAction(h, 'finish', { stageId });
+    expect(res.task?.status).toBe('FINISHED');
+    expect(res.task?.completedCount).toBe(5);
+    expect(res.roundsSettled).toBe(5);
+    expect(res.goldSpent).toBe(3 * CAMPAIGN_AUTO_FINISH_GOLD_PER_ROUND);
+    expect(res.playerState.player.gold).toBe(500 - 3 * CAMPAIGN_AUTO_FINISH_GOLD_PER_ROUND);
+
+    const ledgerRs = await h.app.context.db.client.execute({
+      sql: "SELECT amount, product_kind FROM player_consume_ledger WHERE player_id = ? AND product_kind = 'campaign_auto_finish'",
+      args: [h.playerId],
+    });
+    expect(ledgerRs.rows).toHaveLength(1);
+    expect(Number((ledgerRs.rows[0] as Record<string, unknown>).amount)).toBe(
+      3 * CAMPAIGN_AUTO_FINISH_GOLD_PER_ROUND,
+    );
+  });
 });

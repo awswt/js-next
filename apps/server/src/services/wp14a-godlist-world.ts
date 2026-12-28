@@ -753,6 +753,24 @@ export async function claimGodAchievement(
       totalSlotLevels,
     });
   }
+  if (achievement.index > 1) {
+    const prevTierRows = config.godList.chengjius.filter(
+      (row) => row.group === achievement.group && row.index === achievement.index - 1,
+    );
+    const claimedSet = new Set(state.claimedAchievementIds);
+    if (!prevTierRows.every((row) => claimedSet.has(row.id))) {
+      throw appError(
+        'PREREQUISITE_NOT_MET',
+        `请先激活第 ${achievement.group} 组第 ${achievement.index - 1} 阶神格成就，不可跳阶领取`,
+        {
+          achievementId,
+          group: achievement.group,
+          index: achievement.index,
+          requiredPrevIndex: achievement.index - 1,
+        },
+      );
+    }
+  }
   await repos.wp14a.godClaims.insertClaim(playerId, achievementId, now);
   const nextClaimed = [...state.claimedAchievementIds, achievementId].sort((a, b) => a - b);
   const summary = summarizeGodListBonuses(config.godList, {

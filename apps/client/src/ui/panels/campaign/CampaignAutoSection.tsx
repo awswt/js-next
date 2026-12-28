@@ -154,7 +154,7 @@ export function CampaignAutoSection({
                       下次结算 {formatCountdown(remainingMs)}（{task.intervalSec || intervalSec} 秒/轮）
                     </span>
                   ) : task.status === 'FINISHED' ? (
-                    <span>全部轮次已由元宝立即完成</span>
+                    <span>全部轮次已完成</span>
                   ) : (
                     <span>已停止托管，剩余次数已取消且不扣剩余体力</span>
                   )}

@@ -13,6 +13,7 @@ import { ApiClientError } from '../../../net/http';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { SealButton, StageShell } from '../../kit';
+import { openReportReplay } from '../wp15/Wp15Shared';
 import { DivinityMineView } from './DivinityMineView';
 
 export { DivinityMineView } from './DivinityMineView';
@@ -136,11 +137,27 @@ export function DivinityMinePanel({ onClose, embedded = false }: DivinityMinePan
       );
     });
 
+  const handleReplay = useCallback((battle: DivinityBattleResponse) => {
+    openReportReplay(battle.battleReport, {
+      won: battle.won,
+      source: 'world',
+      title: '神格秘境守军挑战',
+      opponentName: `矿脉守军 #${battle.slotIndex + 1}`,
+      chapterName: '神格秘境 · 采矿',
+      chapter: null,
+      rewards:
+        battle.stoneGained > 0
+          ? [{ type: 'CURRENCY', currencyId: 'stone', amount: battle.stoneGained }]
+          : [],
+    });
+  }, []);
+
   const content = state ? (
     <DivinityMineView
       state={state}
       onHarvest={handleHarvest}
       onBattle={handleBattle}
+      onReplay={handleReplay}
       lastBattle={lastBattle}
       lastHarvest={lastHarvest}
       busyKey={busyKey}

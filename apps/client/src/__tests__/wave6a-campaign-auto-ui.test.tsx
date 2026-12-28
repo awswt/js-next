@@ -184,7 +184,7 @@ describe('Wave 6A T6A-1 主线自动征战托管前端', () => {
     );
     expect(finished).toContain('data-status="FINISHED"');
     expect(finished).toContain('已完成');
-    expect(finished).toContain('全部轮次已由元宝立即完成');
+    expect(finished).toContain('全部轮次已完成');
     for (const testId of [
       'campaign-auto-refresh-stage_1_1',
       'campaign-auto-stop-stage_1_1',

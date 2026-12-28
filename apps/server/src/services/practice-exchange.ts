@@ -373,6 +373,15 @@ export async function practiceExchangeInTx(
   if (expCost > 0 || goldCost > 0 || moneyCost > 0) {
     await repos.players.update(playerId, playerPatch);
   }
+  if (goldCost > 0) {
+    await repos.p97Consume.recordGold(playerId, {
+      amount: goldCost,
+      productKind: 'practice_exchange_gold',
+      productRefId: `${dateKey}:${daily.goldTimes + 1}`,
+      idempotencyKey: `practice_exchange_gold:${playerId}:${dateKey}:${daily.goldTimes + 1}`,
+      now,
+    });
+  }
 
   // 修为统一走 applyRewards 落 player_main_hero_currencies.practice，保持奖励账本一致。
   await applyRewards(

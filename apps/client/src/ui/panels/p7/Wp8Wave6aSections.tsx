@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Wp8ProgressionState, Wp8ShengjieCardView } from '@js/shared';
 import { QuantityStepper, SealButton } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
@@ -485,6 +485,18 @@ export function GeneralStarLineupSection({
   const initialLineup = generalStar.lineupPoolIds ?? [];
   const [selectedIds, setSelectedIds] = useState<string[]>(initialLineup);
   const pool = generalStar.pool ?? [];
+  const poolKey = pool.map((entry) => entry.id).join(',');
+  const lineupKey = initialLineup.join(',');
+  useEffect(() => {
+    const validIds = new Set(pool.map((entry) => entry.id));
+    const nextLineup = (generalStar.lineupPoolIds ?? []).filter((id) => validIds.has(id));
+    setSelectedIds((current) => {
+      const kept = current.filter((id) => validIds.has(id));
+      if (nextLineup.length > 0 && kept.length === 0) return nextLineup;
+      if (kept.length !== current.length) return kept;
+      return current;
+    });
+  }, [poolKey, lineupKey]);
   const full = selectedIds.length >= 5;
   const toggle = (id: string) => {
     setSelectedIds((current) => {

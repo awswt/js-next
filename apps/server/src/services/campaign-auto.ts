@@ -600,20 +600,24 @@ export async function finishCampaignAuto(
       });
     }
 
-    const remaining = Math.max(0, existing.targetCount - existing.completedCount);
+    const settled = await settleDueRounds(tx, repos, deps.tables, playerId, existing, now);
+    const refreshedPlayer = await repos.players.findByIdForUpdate(playerId);
+    if (!refreshedPlayer) throw appError('NOT_FOUND', '玩家不存在');
+
+    const remaining = Math.max(0, settled.row.targetCount - settled.row.completedCount);
     const goldSpent = remaining * CAMPAIGN_AUTO_FINISH_GOLD_PER_ROUND;
     const staminaSpent = remaining * stage.staminaCost;
 
-    if (player.gold < goldSpent) {
+    if (refreshedPlayer.gold < goldSpent) {
       throw appError('INSUFFICIENT_RESOURCES', '元宝不足，无法立即完成剩余轮次', {
         required: goldSpent,
-        current: player.gold,
+        current: refreshedPlayer.gold,
       });
     }
-    if (player.stamina < staminaSpent) {
+    if (refreshedPlayer.stamina < staminaSpent) {
       throw appError('STAMINA_INSUFFICIENT', '粮草不足，无法立即完成剩余轮次', {
         required: staminaSpent,
-        current: player.stamina,
+        current: refreshedPlayer.stamina,
       });
     }
 
@@ -624,13 +628,22 @@ export async function finishCampaignAuto(
         throw appError('STAGE_NOT_CLEARED', '三星通关该关卡后才能结算自动征战', { stageId: stage.id });
       }
 
-      const startedFromFullStamina = player.stamina >= player.maxStamina;
+      const startedFromFullStamina = refreshedPlayer.stamina >= refreshedPlayer.maxStamina;
       await repos.players.update(playerId, {
-        gold: player.gold - goldSpent,
-        stamina: player.stamina - staminaSpent,
+        gold: refreshedPlayer.gold - goldSpent,
+        stamina: refreshedPlayer.stamina - staminaSpent,
         ...(startedFromFullStamina ? { lastStaminaAt: now } : {}),
         updatedAt: now,
       });
+      if (goldSpent > 0) {
+        await repos.p97Consume.recordGold(playerId, {
+          amount: goldSpent,
+          productKind: 'campaign_auto_finish',
+          productRefId: stage.id,
+          idempotencyKey: `campaign_auto_finish:${playerId}:${stage.id}:${now}:${settled.row.completedCount}`,
+          now,
+        });
+      }
 
       rewards = multiplyRewards(stage.clearRewards, remaining);
       await applyRewards(repos, deps.tables, playerId, rewards, now);
@@ -653,14 +666,14 @@ export async function finishCampaignAuto(
     }
 
     const mergedPending = mergeRewards([
-      ...parseStoredJson(RewardListSchema, existing.pendingRewardsJson, 'player_campaign_auto.pending_rewards_json'),
+      ...parseStoredJson(RewardListSchema, settled.row.pendingRewardsJson, 'player_campaign_auto.pending_rewards_json'),
       ...rewards,
     ]);
     const pendingRewardsJson = JSON.stringify(mergedPending);
     await executeStatement(
       tx,
       sql`UPDATE player_campaign_auto
-          SET completed_count = ${existing.targetCount},
+          SET completed_count = ${settled.row.targetCount},
               status = ${AUTO_STATUS_FINISHED},
               pending_rewards_json = ${pendingRewardsJson},
               updated_at = ${now}
@@ -668,8 +681,8 @@ export async function finishCampaignAuto(
     );
 
     const finishedRow: CampaignAutoRow = {
-      ...existing,
-      completedCount: existing.targetCount,
+      ...settled.row,
+      completedCount: settled.row.targetCount,
       status: AUTO_STATUS_FINISHED,
       pendingRewardsJson,
       updatedAt: now,
@@ -677,10 +690,10 @@ export async function finishCampaignAuto(
     const task = toTaskView(deps.tables, finishedRow);
     return buildActionResponse(tx, repos, deps, playerId, now, {
       task,
-      rewards,
-      staminaSpent,
+      rewards: mergeRewards([...settled.rewards, ...rewards]),
+      staminaSpent: settled.staminaSpent + staminaSpent,
       goldSpent,
-      roundsSettled: remaining,
+      roundsSettled: settled.roundsSettled + remaining,
     });
   });
 }

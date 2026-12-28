@@ -249,6 +249,12 @@ describe('Wave 6A T6A-2 修为兑换 E2E', () => {
     const after1 = await readPlayerAssets(env, player.playerId);
     expect(after1.gold).toBe(before1.gold - goldRow0.gold);
     expect(after1.exp).toBe(before1.exp - b1.expCost);
+    const ledgerRs = await env.app.context.db.client.execute({
+      sql: "SELECT amount FROM player_consume_ledger WHERE player_id = ? AND product_kind = 'practice_exchange_gold'",
+      args: [player.playerId],
+    });
+    expect(ledgerRs.rows).toHaveLength(1);
+    expect(Number((ledgerRs.rows[0] as Record<string, unknown>).amount)).toBe(goldRow0.gold);
 
     // 第 2 次走元宝：goldTimes=1 -> golds[1].gold=100，经验下标 expTimes+goldTimes=1 -> rate=60%
     const res2 = await postExchange(env, player.headers, 'gold', {}, SEED_CRI_0);

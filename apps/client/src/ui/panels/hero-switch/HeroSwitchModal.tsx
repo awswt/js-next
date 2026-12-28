@@ -356,6 +356,23 @@ export function HeroSwitchModal({
 
   useEffect(() => {
     if (!open) return;
+    const validIds = new Set(switchableHeroes.map((hero) => hero.id));
+    const nextA =
+      (heroIdA && validIds.has(heroIdA) ? heroIdA : null) ??
+      (initialHeroIdA && validIds.has(initialHeroIdA) ? initialHeroIdA : null) ??
+      switchableHeroes[0]?.id ??
+      null;
+    const nextB =
+      (heroIdB && validIds.has(heroIdB) && heroIdB !== nextA ? heroIdB : null) ??
+      (initialHeroIdB && validIds.has(initialHeroIdB) && initialHeroIdB !== nextA ? initialHeroIdB : null) ??
+      switchableHeroes.find((hero) => hero.id !== nextA)?.id ??
+      null;
+    if (nextA !== heroIdA) setHeroIdA(nextA);
+    if (nextB !== heroIdB) setHeroIdB(nextB);
+  }, [open, switchableHeroes, initialHeroIdA, initialHeroIdB, heroIdA, heroIdB]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.isComposing) {
         event.stopPropagation();

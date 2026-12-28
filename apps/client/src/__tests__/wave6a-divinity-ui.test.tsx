@@ -224,11 +224,14 @@ describe('Wave 6A · T6A-4 神格采矿面板与 API', () => {
         state: makeState({ killall: true, defeatedMask: 0b11111, mineLevel: 25 }),
       }),
       lastHarvest: makeHarvestResponse({ goldConsume: 10, stoneOutput: 60, harvestTimes: 2 }),
+      onReplay: () => {},
     });
     expect(wonHtml).toContain('挑战胜利 · 获得铭石 +150');
     expect(wonHtml).toContain('已全清守军！矿脉等级 +5，收获产量大幅提升');
     expect(wonHtml).toContain('共 8 回合');
     expect(wonHtml).toContain('我方胜出');
+    expect(wonHtml).toContain('divinity-battle-3d-replay');
+    expect(wonHtml).toContain('观看 3D 战报回放');
     expect(wonHtml).toContain('收获成功 · 获得铭石 +60');
     expect(wonHtml).toContain('消耗元宝 10');
   });
@@ -257,6 +260,8 @@ describe('Wave 6A · T6A-4 神格采矿面板与 API', () => {
     expect(apiSource).toContain('DivinityStateResponseSchema');
     expect(apiSource).toContain('DivinityBattleResponseSchema');
     expect(apiSource).toContain('DivinityHarvestResponseSchema');
+    const panelSource = fs.readFileSync(files[2]!, 'utf8');
+    expect(panelSource).toContain('openReportReplay');
 
     const html = [
       renderView(),

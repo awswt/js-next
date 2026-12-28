@@ -175,6 +175,22 @@ describe('Wave 6A T6A-8 封神榜成就分组激活与全量展示（CSGodListCh
       expect(afterState.achievements.find((a) => a.id === id)?.claimed).toBe(true);
     }
 
+    // 防跳阶旁路：旧单条领取接口不可跳过未激活的上一阶（找一个尚在 0 阶且有第 2 阶的分组）
+    const unactivatedGroup = afterState.achievementGroups.find(
+      (g) => g.level === 0 && g.tiers.length >= 2,
+    );
+    if (unactivatedGroup) {
+      const tier2Id = unactivatedGroup.tiers[1]!.achievementIds[0]!;
+      const skipRes = await env.app.inject({
+        method: 'POST',
+        url: `/api/v1/god-list/achievements/${tier2Id}/claim`,
+        headers: auth.headers,
+        payload: {},
+      });
+      expect(skipRes.statusCode).toBe(400);
+      expect(skipRes.json().code).toBe('PREREQUISITE_NOT_MET');
+    }
+
     // 未知分组 404
     const notFound = await env.app.inject({
       method: 'POST',

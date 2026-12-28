@@ -16,6 +16,7 @@ export interface DivinityMineViewProps {
   state: DivinityStateResponse;
   onHarvest: (harvestTimes: 1 | 2 | 3) => void;
   onBattle: (guardSlot: number) => void;
+  onReplay?: (battle: DivinityBattleResponse) => void;
   lastBattle: DivinityBattleResponse | null;
   lastHarvest?: DivinityHarvestResponse | null;
   busyKey: string | null;
@@ -54,6 +55,7 @@ export function DivinityMineView({
   state,
   onHarvest,
   onBattle,
+  onReplay,
   lastBattle,
   lastHarvest = null,
   busyKey,
@@ -298,6 +300,18 @@ export function DivinityMineView({
             {lastBattle.battleReport.summary.playerSurvivors} 人 / 敌方存活{' '}
             {lastBattle.battleReport.summary.enemySurvivors} 人
           </p>
+          {onReplay ? (
+            <div className="mt-2">
+              <SealButton
+                variant="secondary"
+                data-testid="divinity-battle-3d-replay"
+                onClick={() => onReplay(lastBattle)}
+                className="min-h-[40px] px-3 text-[12px]"
+              >
+                观看 3D 战报回放
+              </SealButton>
+            </div>
+          ) : null}
         </section>
       ) : null}
 

@@ -975,8 +975,10 @@ export function Wp8ProgressionPanel() {
                   (response) => {
                     const sealGained = resultNumber(response.result, 'sealGained') ?? 0;
                     const disassembledCount = resultNumber(response.result, 'disassembledCount') ?? input.count;
+                    const nextSeal =
+                      resultNumber(response.result, 'generalSeal') ?? state.shengjie.generalSeal ?? 0;
                     setLastDisassemble({ sealGained, disassembledCount });
-                    return `分解 ${disassembledCount} 张，将印 +${sealGained}，当前余额 ${state.shengjie.generalSeal ?? 0}`;
+                    return `分解 ${disassembledCount} 张，将印 +${sealGained}，当前余额 ${nextSeal}`;
                   },
                 )
               }
