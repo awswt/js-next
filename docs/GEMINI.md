@@ -27,7 +27,7 @@
 ## 3. 独立审计标准流程
 
 1. **读状态**：核对 [`ROADMAP.md`](./ROADMAP.md)、`git status`、`git diff --stat` 与最近提交日志，确认改动范围未越界、未干扰并行 worktree。
-2. **跑门禁**：按 [`AGENTS.md`](./AGENTS.md) §5.6 严守单包串行与 `--maxWorkers=2` 执行 `typecheck`、`vitest`、`build`（禁止多包并发拉满本机 CPU）。
+2. **跑门禁**：按 [`AGENTS.md`](./AGENTS.md) §5.6 严守单包串行与 `--maxWorkers=10` 执行 `typecheck`、`vitest`、`build`（禁止多包并发拉满本机 CPU）。
 3. **查红线**：
    - `packages/shared` 是否保持客户端、服务端与 `apps/admin` 单一契约源；
    - 服务端是否全路由 Zod 校验、PG16 + SQLite 双端迁移同步、事务幂等与防重领完备；

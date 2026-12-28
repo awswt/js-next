@@ -30,7 +30,7 @@
 | 数据治理 | Ch.14 · 448 武将表同名去重清洗 | 保留 23 组跨品质合理同名；清洗 12 组手写种子与原版撞车及 8 组原版占位脏数据（含 7 个 `？？？` 蓝将），并附带存量存档映射迁移脚本 |
 | 性能与代码债 | WP29 · DrawCall 与大面板治理 | 主城与战场 `DrawCall <= 80`；拆分超大前端面板组件；评估旧版 15 骨 `public/assets/models/heroes/`（397 文件 172.41 MB）在共享骨架全修复后的退场方案；清理不再挂载的旧面板残留文件（`PlayerMallPanel.tsx` / `ShopPanel.tsx`） |
 | 观察项排查 | R4 真机遗留观察项 | 排查 WP13 3D 战斗回放首帧背景偏暗深蓝现象；优化已入盟时团战报名静态文案；补跑 WP13 突袭与巡查战斗真机点击复核 |
-| 终验与发版 | `v1.0.0-ts` 最终门禁 | 合入 `main` 最新 R4-Art 成果后，单包串行跑通 `typecheck` / `vitest --maxWorkers=2` / `build`；构建最终 Release APK 在 MuMu 12 完成全链路终验；清理已合入的历史分支与旧 worktree，打标签 `v1.0.0-ts` |
+| 终验与发版 | `v1.0.0-ts` 最终门禁 | 合入 `main` 最新 R4-Art 成果后，单包串行跑通 `typecheck` / `vitest --maxWorkers=10` / `build`；构建最终 Release APK 在 MuMu 12 完成全链路终验；清理已合入的历史分支与旧 worktree，打标签 `v1.0.0-ts` |
 
 ---
 

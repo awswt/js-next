@@ -148,9 +148,9 @@
    pnpm --filter @js/shared typecheck
    pnpm --filter @js/server typecheck
    pnpm --filter @js/client typecheck
-   pnpm --filter @js/shared exec vitest run --maxWorkers=2
-   pnpm --filter @js/server exec vitest run --maxWorkers=2
-   pnpm --filter @js/client exec vitest run --maxWorkers=2
+   pnpm --filter @js/shared exec vitest run --maxWorkers=10
+   pnpm --filter @js/server exec vitest run --maxWorkers=10
+   pnpm --filter @js/client exec vitest run --maxWorkers=10
    ```
 2. **关键端到端闭环验证**：
    - `6B-1`：镇妖塔买体力/刷层、八卦塔残血+药水+5 选 1 抽奖+一击必杀、地阁战败复活/放弃+一击必杀、镜湖降级/放弃/刷奖/一击必杀、地宫 3D 回放+自动刷冢+超级宝箱、洞天加速/突发事件；

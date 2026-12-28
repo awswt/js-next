@@ -72,7 +72,7 @@
 1. **路线**：`ADR-20261226-05` 已生效——「极致原模翻新」是唯一路线；不新建模、不重绑骨（**无 M4 轨道 B**）。
 2. **压缩**：`--compress false`（**禁用 Draco / Meshopt**），`--texture-compress webp`，`--join/--flatten/--instance/--palette/--simplify false`；`apps/client/src` 有 5 个测试文件断言 `extensionsUsed` 不含 `EXT_meshopt_compression`（`wave-a2-vfx-sfx`、`wave-c-3d-pilot`、`wave-a1-capital-art`、`wave-r3d-hero-rig`、`wp12-capital-projection`），client 无 `setMeshoptDecoder`。
 3. **索引唯一事实来源**：`hero-rig-index.generated.json`（`scripts/art/import-wave-r3-hero-rigs.mjs` 生成）、`hero-visual-index.generated.json`（`pnpm art:ingest`）、`models-manifest.json`；任何 GLB 替换必须同步索引里的 `bytes` / `sha256` / `bones` / `clips` / `clipMap` / `stats`。
-4. **质量门禁**：`AGENTS.md` §5.6 单包串行 + `--maxWorkers=2`（禁止并发跑 `typecheck` / `test` / `build`）；§2「无单不开工」——开工前在 `docs/plans/` 落任务单。
+4. **质量门禁**：`AGENTS.md` §5.6 单包串行 + `--maxWorkers=10`（禁止并发跑 `typecheck` / `test` / `build`）；§2「无单不开工」——开工前在 `docs/plans/` 落任务单。
 5. **美术方向**：`ART_DIRECTION.md` §4 为三渲二；PBR 是可选增强，须在 Batch 0 目检定档（可降级 `PBR_MODE=LITE`）。
 6. **只读与仓库卫生**：`raw_assets/` 严禁写入；`apps/client/public/assets/**` 走 Git LFS；`docs/art/README.md` 是美术文档唯一入口。
 
@@ -228,7 +228,7 @@
 | --- | --- | --- | --- | --- | --- |
 | **M5.1** | 验收通过资产同步 + 索引重建 | `[R-NODE]` | M3.5 | 仅读取 `qa_decisions.json` 中 `APPROVED` 的资产：先将目标旧文件备份到 `05_qa_gallery/_backup_pre_sync/`，再按下方映射表复制到 `models/` 对应子目录并生成 `upgrade_sync_manifest.json`；然后重建相关索引（`hero-rig-index.generated.json` ← 先放入 `art/unified_upgrade_runs/_compressed_staging/rigs/` 再跑 `node scripts/art/import-wave-r3-hero-rigs.mjs`；`hero-visual-index.generated.json` ← `pnpm art:ingest`；同步 `models-manifest.json` 与各子目录 manifest） | 每条 dst 存在且 sha256 与 manifest 一致；索引 bytes/sha256/stats 同步更新；`--dry-run` 无差异；`git status` 只显示预期 LFS 文件 |
 | **M5.2** | 客户端 PBR 光照与资源释放校验 | `[R-AI-DEV]` | M5.1 | 检查 `js-next` 战斗场景是否有 IBL（`<Environment>` / `RoomEnvironment` + `PMREMGenerator`）与 `ACESFilmicToneMapping`；确认 `stabilizeHeroGlbMaterials` 的 metalness 回落逻辑、`markSharedAsset` / `markSharedMaterial`、`disposeSharedGlbScene` 覆盖 `normalMap/roughnessMap/metalnessMap/aoMap`；确认 `normalizeHeroGlbInstance`（目标身高 1.95 m，`hero_gen_90` 2.2 m）对新包围盒无回归 | Web 预览铠甲有自然高光、暗部不死黑；切换/退场后无纹理泄漏（显存回落） |
-| **M5.3** | 单包串行门禁 + APK 体积检查 | `[R-AI-DEV]` | M5.2 | 在 `js-next` 根依次执行（**遵守 AGENTS §5.6 单包串行，不并发**）：<br>`pnpm --filter @js/client typecheck`<br>`pnpm --filter @js/client exec vitest run src/__tests__/wave-r3d-hero-rig.test.ts src/__tests__/wave-c-3d-pilot.test.ts src/__tests__/wave-r2-battle-assets.test.ts src/__tests__/wave-a2-vfx-sfx.test.ts --maxWorkers=2`<br>`pnpm --filter @js/client build`<br>`pnpm --filter @js/client run android:apk` | 四条命令全绿；`models/` 总大小 ≤600 MB；记录 APK 升级前后体积差（APK 无硬上限，但需报告） |
+| **M5.3** | 单包串行门禁 + APK 体积检查 | `[R-AI-DEV]` | M5.2 | 在 `js-next` 根依次执行（**遵守 AGENTS §5.6 单包串行，不并发**）：<br>`pnpm --filter @js/client typecheck`<br>`pnpm --filter @js/client exec vitest run src/__tests__/wave-r3d-hero-rig.test.ts src/__tests__/wave-c-3d-pilot.test.ts src/__tests__/wave-r2-battle-assets.test.ts src/__tests__/wave-a2-vfx-sfx.test.ts --maxWorkers=10`<br>`pnpm --filter @js/client build`<br>`pnpm --filter @js/client run android:apk` | 四条命令全绿；`models/` 总大小 ≤600 MB；记录 APK 升级前后体积差（APK 无硬上限，但需报告） |
 | **M5.4** | MuMu 12 真机战斗压测与截图验收 | `[R-AI-DEV]` + `[R-USER-QA]` | M5.3 | 先 `pwsh -File E:\google\workspace\js\start-dev-mumu.ps1` 拉起 MuMu 与 `adb reverse`（adb：`E:\Program Files\Netease\MuMu\nx_main\adb.exe`，CDP `127.0.0.1:16448`；**MuMu 未启动时 16448 拒绝连接属正常**）；满编战斗实测：① CDP 0 Console Error / 0 WebGL Shader 编译错误 / 0 纹理 OOM ② 帧率：平均 ≥55 fps 且 1% low ≥30 fps（CDP tracing） ③ 动作触发点与技能特效同步无偏移 ④ 截前后对比图交用户终审 | 0 白屏/0 报错；帧率达标；用户视觉终审签字 |
 | **M5.5** | Git 分支提交与回滚归档 | `[R-AI-DEV]` | M5.4 | 独立分支 `feat/art-3d-pbr-upgrade` 按批次提交（资产走 LFS）；保留 `qa_decisions.json`、`upgrade_sync_manifest.json`、`budget_check.json` 作审计证据；提供 `rollback_sync.ps1`（读 manifest 恢复备份并重置索引） | 分支干净；回滚脚本演练通过；待合并 `main` |
 
@@ -297,7 +297,7 @@ Push-Location 'E:\google\workspace\js\js-next'; pnpm art:ingest; Pop-Location
 
 # M5.3 单包串行门禁（逐条执行，不并发）
 pnpm --filter @js/client typecheck
-pnpm --filter @js/client exec vitest run src/__tests__/wave-r3d-hero-rig.test.ts src/__tests__/wave-c-3d-pilot.test.ts src/__tests__/wave-r2-battle-assets.test.ts src/__tests__/wave-a2-vfx-sfx.test.ts --maxWorkers=2
+pnpm --filter @js/client exec vitest run src/__tests__/wave-r3d-hero-rig.test.ts src/__tests__/wave-c-3d-pilot.test.ts src/__tests__/wave-r2-battle-assets.test.ts src/__tests__/wave-a2-vfx-sfx.test.ts --maxWorkers=10
 pnpm --filter @js/client build
 pnpm --filter @js/client run android:apk
 

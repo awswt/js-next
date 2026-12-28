@@ -107,13 +107,13 @@ Antigravity（架构把关 & 独立任务审计官） ◄── 独立审阅 Dif
 
 ### 5.6 全量单元测试并发限制（防止本机 CPU 100% 卡死）
 - **严禁无限制并发跑全量测试**：禁止把 `typecheck`、`test`、`build` 同时并发启动，禁止直接无参数运行多包并行 `pnpm -r test` 或默认并发 `turbo run test`。
-- **强制单包串行 + 限制 Worker 上限（`--maxWorkers=2`）**：
+- **强制单包串行 + 限制 Worker 上限（`--maxWorkers=10`）**：
   ```powershell
-  pnpm --filter @js/shared exec vitest run --maxWorkers=2
-  pnpm --filter @js/server exec vitest run --maxWorkers=2
-  pnpm --filter @js/client exec vitest run --maxWorkers=2
+  pnpm --filter @js/shared exec vitest run --maxWorkers=10
+  pnpm --filter @js/server exec vitest run --maxWorkers=10
+  pnpm --filter @js/client exec vitest run --maxWorkers=10
   ```
-  或 `pnpm -r --workspace-concurrency=1 exec vitest run --maxWorkers=2` / `pnpm exec turbo run test --concurrency=1 -- --maxWorkers=2`。日常开发优先只跑受影响包或单测试文件。
+  或 `pnpm -r --workspace-concurrency=1 exec vitest run --maxWorkers=10` / `pnpm exec turbo run test --concurrency=1 -- --maxWorkers=10`。日常开发优先只跑受影响包或单测试文件。
 
 ---
 

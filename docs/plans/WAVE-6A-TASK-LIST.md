@@ -150,9 +150,9 @@
    pnpm --filter @js/shared typecheck
    pnpm --filter @js/server typecheck
    pnpm --filter @js/client typecheck
-   pnpm --filter @js/shared exec vitest run --maxWorkers=2
-   pnpm --filter @js/server exec vitest run --maxWorkers=2
-   pnpm --filter @js/client exec vitest run --maxWorkers=2
+   pnpm --filter @js/shared exec vitest run --maxWorkers=10
+   pnpm --filter @js/server exec vitest run --maxWorkers=10
+   pnpm --filter @js/client exec vitest run --maxWorkers=10
    ```
 2. **关键端到端闭环验证**：浏览器/真机实测主线自动托管、修为 3 路径兑换、两武将互换（含阵型与装备）、神格采矿战斗+收获、圣阶抽卡保底+拆换、将星复活、封神榜成就分组激活，Console 零报错。
 3. **收尾交接义务（遵循 `AGENTS.md` §2）**：Wave 6A 通过审计并合并 `main` 后，须同步更新 `ROADMAP.md`、`REMAINING-PARITY-AND-BACKLOG.md`、`MEMORY.md`，并在 `docs/plans/` 下产出下一波次详细任务单（`WAVE-6C-TASK-LIST.md`）。

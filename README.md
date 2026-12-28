@@ -109,9 +109,9 @@ pnpm dev
 
 # 4. 类型检查、单包串行限流单元测试（防拉满 CPU）与生产构建
 pnpm typecheck
-pnpm --filter @js/shared exec vitest run --maxWorkers=2
-pnpm --filter @js/server exec vitest run --maxWorkers=2
-pnpm --filter @js/client exec vitest run --maxWorkers=2
+pnpm --filter @js/shared exec vitest run --maxWorkers=10
+pnpm --filter @js/server exec vitest run --maxWorkers=10
+pnpm --filter @js/client exec vitest run --maxWorkers=10
 pnpm build
 ```
 
