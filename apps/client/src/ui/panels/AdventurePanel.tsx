@@ -21,7 +21,7 @@ import {
   type P7GraveStatus,
 } from '../../net/p7-grave-api';
 import { formatNumber, formatRewards } from '../../lib/format';
-import { SealButton, StageShell, StatLine, type StageTab } from '../kit';
+import { QuantityStepper, SealButton, StageShell, StatLine, ToggleSwitch, type StageTab } from '../kit';
 import { BattleReportView } from '../phase5/BattleReportView';
 import { FOCUS_RING } from '../lib/styles';
 import { Wp13EntryAction } from './wp13/Wp13GuildNationPanel';
@@ -593,52 +593,50 @@ export function DongtianGraveBoard({
                   </div>
                 ) : null}
                 <div
-                  className="mt-1 flex flex-wrap items-center gap-1.5"
+                  className="mt-1.5 space-y-1.5 rounded-lg border border-gold-100/20 bg-ink-950/40 px-2 py-1.5"
                   data-testid="p7-grave-auto-config"
                 >
-                  <span className="text-[11px] text-mist-300">自动出征：</span>
-                  <label className="inline-flex items-center gap-1 text-[11px] text-mist-200">
-                    次数
-                    <input
-                      type="number"
-                      min={1}
-                      max={100}
-                      value={autoTimes}
-                      onChange={(event) => setAutoTimes(Number(event.target.value))}
-                      className="w-12 rounded border border-gold-100/20 bg-ink-950/50 px-1 py-0.5 text-[11px] text-mist-100"
-                      data-testid="p7-grave-auto-times"
-                    />
-                  </label>
-                  <label className="inline-flex items-center gap-1 text-[11px] text-mist-200">
-                    <input
-                      type="checkbox"
-                      checked={autoBuy}
-                      onChange={(event) => setAutoBuy(event.target.checked)}
-                      data-testid="p7-grave-auto-buy"
-                    />
-                    自动买次数
-                  </label>
-                  <label className="inline-flex items-center gap-1 text-[11px] text-mist-200">
-                    <input
-                      type="checkbox"
-                      checked={autoSell}
-                      onChange={(event) => setAutoSell(event.target.checked)}
-                      data-testid="p7-grave-auto-sell"
-                    />
-                    卖白绿
-                  </label>
-                  <label className="inline-flex items-center gap-1 text-[11px] text-mist-200">
-                    <input
-                      type="checkbox"
-                      checked={autoSellBlue}
-                      onChange={(event) => {
-                        setAutoSellBlue(event.target.checked);
-                        if (event.target.checked) setAutoSell(true);
-                      }}
-                      data-testid="p7-grave-auto-sellblue"
-                    />
-                    含蓝
-                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] text-mist-300">自动出征次数（1–100）</span>
+                    <div className="min-w-[180px] flex-1" data-testid="p7-grave-auto-times">
+                      <QuantityStepper
+                        value={autoTimesClamped}
+                        min={1}
+                        max={100}
+                        tone="stage"
+                        showSlider={false}
+                        showMaxButton={false}
+                        ariaLabel="自动出征次数"
+                        onChange={setAutoTimes}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-3">
+                    <div data-testid="p7-grave-auto-buy">
+                      <ToggleSwitch
+                        checked={autoBuy}
+                        onCheckedChange={setAutoBuy}
+                        label={<span className="text-[12px]">自动买次数</span>}
+                      />
+                    </div>
+                    <div data-testid="p7-grave-auto-sell">
+                      <ToggleSwitch
+                        checked={autoSell}
+                        onCheckedChange={setAutoSell}
+                        label={<span className="text-[12px]">卖白绿</span>}
+                      />
+                    </div>
+                    <div data-testid="p7-grave-auto-sellblue">
+                      <ToggleSwitch
+                        checked={autoSellBlue}
+                        onCheckedChange={(checked) => {
+                          setAutoSellBlue(checked);
+                          if (checked) setAutoSell(true);
+                        }}
+                        label={<span className="text-[12px]">含蓝</span>}
+                      />
+                    </div>
+                  </div>
                 </div>
               </>
             ) : null}
