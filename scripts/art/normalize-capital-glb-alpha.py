@@ -102,11 +102,14 @@ def classify_material(json_doc: dict, bin_chunk: bytes, base_color_index: int | 
     if key in cache:
         return cache[key]
     result = ("OPAQUE", "no-alpha")
-    source = texture_source(json_doc, base_color_index)
-    if source is not None:
-        try:
+    try:
+        source = texture_source(json_doc, base_color_index)
+        if source is not None:
             image = Image.open(io.BytesIO(image_bytes(json_doc, bin_chunk, source)))
-            if image.mode in ("RGBA", "LA", "PA"):
+            has_alpha = image.mode in ("RGBA", "LA", "PA") or (
+                image.mode == "P" and "transparency" in image.info
+            )
+            if has_alpha:
                 alpha = image.convert("RGBA").getchannel("A")
                 histogram = alpha.histogram()
                 total = float(sum(histogram))
@@ -124,8 +127,8 @@ def classify_material(json_doc: dict, bin_chunk: bytes, base_color_index: int | 
                     result = ("BLEND", f"semi {semi:.2f}")
                 else:
                     result = ("MASK", f"cutout <128:{below_128:.2f} <250:{below_250:.2f}")
-        except Exception as exc:  # pragma: no cover - 诊断用
-            result = ("BLEND", f"decode-error {type(exc).__name__}")
+    except Exception as exc:  # pragma: no cover - 诊断用
+        result = ("BLEND", f"decode-error {type(exc).__name__}")
     cache[key] = result
     return result
 
@@ -135,10 +138,20 @@ def normalize_file(path: Path, dry_run: bool):
     materials = json_doc.get("materials", [])
     cache: dict = {}
     changes = []
+    mutated = False
     for material in materials:
         pbr = material.get("pbrMetallicRoughness", {})
+        base_color_factor = pbr.get("baseColorFactor")
+        factor_alpha = (
+            float(base_color_factor[3])
+            if isinstance(base_color_factor, list) and len(base_color_factor) >= 4
+            else 1.0
+        )
         base_color = pbr.get("baseColorTexture", {}).get("index")
-        mode, note = classify_material(json_doc, bin_chunk, base_color, cache)
+        if factor_alpha < 0.999:
+            mode, note = "BLEND", f"factor-alpha {factor_alpha:.2f}"
+        else:
+            mode, note = classify_material(json_doc, bin_chunk, base_color, cache)
         original = material.get("alphaMode", "OPAQUE")
         if original == "BLEND" and mode in ("OPAQUE", "MASK"):
             material["alphaMode"] = mode
@@ -147,9 +160,10 @@ def normalize_file(path: Path, dry_run: bool):
             else:
                 material.pop("alphaCutoff", None)
             changes.append((material.get("name", "?"), original, mode, note))
+            mutated = True
         elif mode == "BLEND" and original == "BLEND":
             changes.append((material.get("name", "?"), original, "BLEND(keep)", note))
-    if not dry_run:
+    if not dry_run and mutated:
         write_glb(path, json_doc, bin_chunk)
     return len(materials), changes
 

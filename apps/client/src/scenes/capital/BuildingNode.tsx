@@ -12,6 +12,7 @@ import {
   type InstancedMesh,
 } from 'three';
 import type { BuildingState, BuildingType } from '@js/shared';
+import { disposeObject3D } from '../../assets/asset-registry';
 import {
   createBuildingModel,
   getSharedProceduralMaterials,
@@ -123,6 +124,8 @@ export function BuildingNode({
 
   useEffect(() => {
     let cancelled = false;
+    let mounted: NormalizedCapitalGlb | null = null;
+    setGlbAsset(null);
     void loadNormalizedCapitalGlb(spec.path, {
       targetSize: spec.targetSize,
       fitAxis: spec.fitAxis,
@@ -131,7 +134,11 @@ export function BuildingNode({
       receiveShadow: true,
       activeAnimationPattern: /idle|bell|drum/i,
     }).then((loaded) => {
-      if (cancelled || !loaded) return;
+      if (!loaded) return;
+      if (cancelled) {
+        disposeObject3D(loaded.root);
+        return;
+      }
       // 播放建筑自带环境动画（如城楼钟鼓摆动、铁匠工坊待机）
       const idleClip =
         loaded.animations.find((clip) => /idle|bell|drum/i.test(clip.name)) ?? null;
@@ -140,12 +147,20 @@ export function BuildingNode({
         mixer.clipAction(idleClip).play();
         mixerRef.current = mixer;
       }
+      mounted = loaded;
       setGlbAsset(loaded);
     });
     return () => {
       cancelled = true;
-      mixerRef.current?.stopAllAction();
-      mixerRef.current = null;
+      if (mixerRef.current) {
+        mixerRef.current.stopAllAction();
+        mixerRef.current.uncacheRoot(mixerRef.current.getRoot());
+        mixerRef.current = null;
+      }
+      if (mounted) {
+        disposeObject3D(mounted.root);
+        mounted = null;
+      }
     };
   }, [spec.path, spec.targetSize, spec.fitAxis]);
 

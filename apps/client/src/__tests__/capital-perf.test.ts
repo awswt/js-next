@@ -303,4 +303,15 @@ describe('主城 3D 场景 DrawCall 与合批优化', () => {
     expect(baseDraws + minBeastDraws).toBe(79);
     expect(baseDraws + maxBeastDraws).toBeLessThanOrEqual(80);
   });
+
+  it('CapitalOriginalFxLayer 全部双面透明材质均设置 forceSinglePass，防止真实绘制翻倍', () => {
+    const fxSrc = fs.readFileSync(
+      path.resolve(__dirname, '../scenes/capital/CapitalOriginalFxLayer.tsx'),
+      'utf8',
+    );
+    const doubleSideMatches = fxSrc.match(/side:\s*DoubleSide/g) ?? [];
+    const singlePassMatches = fxSrc.match(/forceSinglePass:\s*true/g) ?? [];
+    expect(doubleSideMatches.length).toBeGreaterThanOrEqual(2);
+    expect(singlePassMatches.length).toBeGreaterThanOrEqual(doubleSideMatches.length);
+  });
 });

@@ -159,4 +159,19 @@ describe('战场 3D 场景 DrawCall 预算（<= 80）', () => {
     expect(worstBaseDraws + heaviestMainHeroExtra).toBeLessThanOrEqual(80);
     expect(typicalDraws).toBeLessThanOrEqual(80);
   });
+
+  it('BattleStage 底座着色器使用片元宏 USE_COLOR 且光环材质启用 forceSinglePass', () => {
+    const stageSrc = fs.readFileSync(
+      path.resolve(__dirname, '../scenes/battle/BattleStage.tsx'),
+      'utf8',
+    );
+    expect(stageSrc).not.toContain('USE_INSTANCING_COLOR');
+    expect(stageSrc).toContain('#ifdef USE_COLOR');
+    expect(stageSrc).toContain('totalEmissiveRadiance *= vColor.rgb;');
+    const auraBlock = stageSrc.slice(
+      stageSrc.indexOf('const auraMaterial = useMemo('),
+      stageSrc.indexOf('const auraMaterialAliveRef'),
+    );
+    expect(auraBlock).toContain('forceSinglePass: true');
+  });
 });

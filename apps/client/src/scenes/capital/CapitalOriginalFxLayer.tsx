@@ -138,6 +138,7 @@ function createCapitalFxMaterial(opts: {
     transparent: true,
     depthWrite: false,
     side: DoubleSide,
+    forceSinglePass: true,
     blending: AdditiveBlending,
     toneMapped: false,
     uniforms: {
@@ -239,6 +240,7 @@ export function CapitalOriginalFxLayer({
       opacity: 0.84,
       depthWrite: false,
       side: DoubleSide,
+      forceSinglePass: true,
       toneMapped: true,
     });
 

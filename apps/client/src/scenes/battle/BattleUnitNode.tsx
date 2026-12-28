@@ -230,6 +230,7 @@ export function BattleUnitNode({
       depthWrite: false,
       side: DoubleSide,
       toneMapped: false,
+      forceSinglePass: true,
     });
     const buffMat = new MeshBasicMaterial({
       color: '#facc15',
@@ -343,7 +344,7 @@ export function BattleUnitNode({
     const intensity = bp.quality === 'GOD' ? 0.44 : bp.quality === 'RED' ? 0.32 : 0.2;
     return new Color(qualityMeta.ringHex).multiplyScalar(intensity / BATTLE_PEDESTAL_EMISSIVE_BASE);
   }, [bp.quality, qualityMeta.ringHex]);
-  const pedestalTintRef = useRef<{ mesh: InstancedMesh; unitIndex: number } | null>(null);
+  const pedestalTintRef = useRef<{ mesh: InstancedMesh; unitIndex: number; tint: Color } | null>(null);
   const haloRootDummy = useMemo(() => new Object3D(), []);
   const haloLocalDummy = useMemo(() => new Object3D(), []);
   const haloWriteMatrix = useMemo(() => new Matrix4(), []);
@@ -637,10 +638,15 @@ export function BattleUnitNode({
         dummy.rotation.set(0, 0, 0);
         dummy.scale.setScalar(1);
         const appliedTint = pedestalTintRef.current;
-        if (!appliedTint || appliedTint.mesh !== pedestalMesh || appliedTint.unitIndex !== unitIndex) {
+        if (
+          !appliedTint ||
+          appliedTint.mesh !== pedestalMesh ||
+          appliedTint.unitIndex !== unitIndex ||
+          appliedTint.tint !== pedestalTint
+        ) {
           pedestalMesh.setColorAt(unitIndex, pedestalTint);
           if (pedestalMesh.instanceColor) pedestalMesh.instanceColor.needsUpdate = true;
-          pedestalTintRef.current = { mesh: pedestalMesh, unitIndex };
+          pedestalTintRef.current = { mesh: pedestalMesh, unitIndex, tint: pedestalTint };
         }
       }
       dummy.updateMatrix();

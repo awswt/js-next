@@ -553,6 +553,7 @@ export function BattleStage({
         depthWrite: false,
         side: DoubleSide,
         toneMapped: false,
+        forceSinglePass: true,
       }),
     [],
   );
@@ -604,9 +605,12 @@ export function BattleStage({
         emissiveIntensity: BATTLE_PEDESTAL_EMISSIVE_BASE,
       });
       pedestalMaterial.onBeforeCompile = (shader) => {
+        // Three.js 片元阶段对 instanceColor 启用的是 USE_COLOR（varying vec4 vColor），
+        // 直接替换 #include <color_fragment> 以避免把发光缩放比误乘入 diffuseColor，
+        // 仅将 vColor.rgb 乘入 totalEmissiveRadiance（vec3）复刻品阶发光色与强度。
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <color_fragment>',
-          '#include <color_fragment>\n#ifdef USE_INSTANCING_COLOR\n\ttotalEmissiveRadiance *= vColor;\n#endif',
+          '#ifdef USE_COLOR\n\ttotalEmissiveRadiance *= vColor.rgb;\n#endif',
         );
       };
       pedestalMaterial.customProgramCacheKey = () => 'battle-pedestal-instanced-emissive';
@@ -767,6 +771,7 @@ export function BattleStage({
   const handleCreated = useCallback((state: RootState) => {
     // 战场采用「顶点色卡通渲染 + 加法透明光效」的轻量前向管线：
     // 不使用实时阴影贴图与后期合成（每帧 DrawCall 预算 < 80），明暗层次由材质与假底座阴影承担。
+    state.gl.shadowMap.enabled = false;
     state.gl.toneMapping = ACESFilmicToneMapping;
     state.gl.toneMappingExposure = 1.04;
   }, []);
@@ -791,8 +796,11 @@ export function BattleStage({
     return { slots, redCount, godCount };
   }, [orderedUnits, templateByUnitId]);
 
-  // 神环颜色只取角色 3D 蓝图光色，入场时写入一次实例色；矩阵由各 BattleUnitNode 逐帧写入。
+  // 神环颜色只取角色 3D 蓝图光色，入场时写入一次实例色；同时同步阴影/底座/光环实例数，避免空战报在原点残留幽灵网格。
   useLayoutEffect(() => {
+    if (shadowMeshRef.current) shadowMeshRef.current.count = orderedUnits.length;
+    if (pedestalMeshRef.current) pedestalMeshRef.current.count = orderedUnits.length;
+    if (auraMeshRef.current) auraMeshRef.current.count = orderedUnits.length;
     const redMesh = haloRedMeshRef.current;
     const godMesh = haloGodMeshRef.current;
     if (redMesh) redMesh.count = haloSlots.redCount;

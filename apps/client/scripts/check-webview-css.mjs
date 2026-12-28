@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Chrome 110 WebView CSS 兼容门禁：扫描 vite build 产物，拦截未降级的 CSS Color 4 / 新语法。
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -18,18 +17,24 @@ const RULES = [
 ];
 
 /**
- * 扫描压缩后的 CSS 文本，只在 @supports (color: color-mix(...)) 保护块之外报错。
+ * 扫描压缩后的 CSS 文本，只在 `@supports (color: color-mix(...))` 保护块之外报错。
+ * 词法阶段正确跳过 CSS 注释与单双引号字符串，避免字符串内的 `{` / `}` / `;` 破坏保护栈，
+ * 并在 `;` 与 `}` 处均扫描声明片段，防止分号结尾的违禁属性漏报。
  * @param {string} css
  */
 export function analyzeWebviewCss(css) {
   const violations = [];
   const stack = [{ guarded: false }];
   let prelude = '';
-  let line = 1;
   const pushViolation = (rule, index) => {
-    violations.push({ label: rule.label, line: lineAt(css, index), sample: css.slice(Math.max(0, index - 40), index + 60) });
+    violations.push({
+      label: rule.label,
+      line: lineAt(css, index),
+      sample: css.slice(Math.max(0, index - 40), index + 60),
+    });
   };
   const scanTokens = (chunk, offset, guarded) => {
+    if (!chunk) return;
     for (const rule of RULES) {
       if (guarded && rule.allowInSupports) continue;
       let from = 0;
@@ -42,13 +47,61 @@ export function analyzeWebviewCss(css) {
     }
   };
   let chunkStart = 0;
+  let inComment = false;
+  let quote = '';
   for (let i = 0; i < css.length; i += 1) {
     const ch = css[i];
+    if (inComment) {
+      if (ch === '*' && css[i + 1] === '/') {
+        inComment = false;
+        i += 1;
+        chunkStart = i + 1;
+      }
+      continue;
+    }
+    if (quote) {
+      if (ch === '\\') {
+        i += 1;
+      } else if (ch === quote) {
+        quote = '';
+        chunkStart = i + 1;
+      }
+      continue;
+    }
+    if (ch === '/' && css[i + 1] === '*') {
+      const top = stack[stack.length - 1];
+      scanTokens(css.slice(chunkStart, i), chunkStart, Boolean(top.guarded));
+      inComment = true;
+      i += 1;
+      continue;
+    }
+    if (ch === '\\') {
+      prelude += ch;
+      if (i + 1 < css.length) {
+        prelude += css[i + 1];
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const top = stack[stack.length - 1];
+      scanTokens(css.slice(chunkStart, i), chunkStart, Boolean(top.guarded));
+      quote = ch;
+      prelude += ch;
+      continue;
+    }
     if (ch === '{') {
       const top = stack[stack.length - 1];
       const trimmed = prelude.trim();
       const isGuardedSupports =
-        /^@supports\b/i.test(trimmed) && !/^@supports\s+not\b/i.test(trimmed) && /color-mix\s*\(/i.test(trimmed);
+        /^@supports\b/i.test(trimmed) &&
+        !/\bnot\b/i.test(trimmed) &&
+        !/\bor\b/i.test(trimmed) &&
+        /color-mix\s*\(/i.test(trimmed);
+      // 检查 @supports 等块头之外的序言（如 @starting-style）
+      if (!isGuardedSupports) {
+        scanTokens(css.slice(chunkStart, i), chunkStart, Boolean(top.guarded));
+      }
       const guarded = Boolean(top.guarded || isGuardedSupports);
       stack.push({ guarded });
       prelude = '';
@@ -60,14 +113,17 @@ export function analyzeWebviewCss(css) {
       prelude = '';
       chunkStart = i + 1;
     } else if (ch === ';') {
+      const top = stack[stack.length - 1];
+      scanTokens(css.slice(chunkStart, i), chunkStart, Boolean(top.guarded));
       prelude = '';
       chunkStart = i + 1;
     } else {
       prelude += ch;
     }
-    if (ch === '\n') line += 1;
   }
-  scanTokens(css.slice(chunkStart), chunkStart, Boolean(stack[stack.length - 1].guarded));
+  if (!inComment && !quote) {
+    scanTokens(css.slice(chunkStart), chunkStart, Boolean(stack[stack.length - 1].guarded));
+  }
   return violations;
 }
 
@@ -88,10 +144,9 @@ function main() {
     process.exit(2);
   }
   let total = 0;
-  let guardedColorMix = 0;
   for (const name of files) {
     const css = readFileSync(join(assetsDir, name), 'utf8');
-    guardedColorMix += (css.match(/color-mix\s*\(/gi) ?? []).length;
+    const guardedColorMix = (css.match(/color-mix\s*\(/gi) ?? []).length;
     const violations = analyzeWebviewCss(css);
     total += violations.length;
     for (const item of violations) {

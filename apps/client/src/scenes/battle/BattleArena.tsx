@@ -444,14 +444,19 @@ export function BattleArena({
     };
   }, []);
 
+  const arenaExtrasAliveRef = useRef(false);
   useEffect(() => {
+    arenaExtrasAliveRef.current = true;
+    const currentExtras = arenaExtras;
     return () => {
+      arenaExtrasAliveRef.current = false;
       window.setTimeout(() => {
-        arenaExtras.peaks.dispose();
-        arenaExtras.playerBeam.dispose();
-        arenaExtras.enemyBeam.dispose();
-        arenaExtras.playerCloth.dispose();
-        arenaExtras.enemyCloth.dispose();
+        if (arenaExtrasAliveRef.current) return;
+        currentExtras.peaks.dispose();
+        currentExtras.playerBeam.dispose();
+        currentExtras.enemyBeam.dispose();
+        currentExtras.playerCloth.dispose();
+        currentExtras.enemyCloth.dispose();
       }, 0);
     };
   }, [arenaExtras]);
@@ -485,12 +490,15 @@ export function BattleArena({
     };
   }, [materials]);
 
+  const activeMoteGeoRef = useRef<BufferGeometry | null>(null);
   useEffect(() => {
-    let alive = true;
+    activeMoteGeoRef.current = moteGeometry;
+    const currentGeo = moteGeometry;
     return () => {
-      alive = false;
+      if (activeMoteGeoRef.current === currentGeo) activeMoteGeoRef.current = null;
       window.setTimeout(() => {
-        if (!alive) moteGeometry.dispose();
+        if (activeMoteGeoRef.current === currentGeo) return;
+        currentGeo.dispose();
       }, 0);
     };
   }, [moteGeometry]);

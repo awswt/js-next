@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { oklabToRgba, oklchToRgba, transformWebviewCss } from '../lib/webview-css-compat';
+// @ts-expect-error 构建门禁脚本为纯 ESM (.mjs)，无独立类型声明
+import { analyzeWebviewCss } from '../../scripts/check-webview-css.mjs';
 
 describe('webview-css-compat (Android WebView 110 / Tailwind v4 兼容)', () => {
   it('将 oklch() 准确转换为 sRGB 十六进制或 rgba', () => {
@@ -64,5 +66,33 @@ describe('webview-css-compat (Android WebView 110 / Tailwind v4 兼容)', () => 
       ':root{--color-amber-200:oklch(92.4% .12 95.746)}.bg-gradient-to-r{--tw-gradient-position:to right in oklab}';
     const once = transformWebviewCss(complex);
     expect(transformWebviewCss(once)).toBe(once);
+  });
+
+  it('门禁解析器拦截分号结尾/块中段的未降级声明，同时忽略注释与字符串并防 or 旁路', () => {
+    expect(analyzeWebviewCss('.a{color:oklch(0.7 0.1 200);background:red}')).toHaveLength(1);
+    expect(analyzeWebviewCss('.a{color:oklch(0.7 0.1 200);}')).toHaveLength(1);
+    expect(analyzeWebviewCss('.a{color:oklab(0.7 0.1 0.1);border:0}')).toHaveLength(1);
+    expect(analyzeWebviewCss('.a{color:color-mix(in srgb, red 50%, blue);background:red}')).toHaveLength(1);
+    expect(analyzeWebviewCss('.a{text-wrap:balance;color:red}')).toHaveLength(1);
+
+    const guarded =
+      '@supports (color: color-mix(in lab, red, red)) { .a { content: "}"; color: color-mix(in srgb, red, blue); } }';
+    expect(analyzeWebviewCss(guarded)).toHaveLength(0);
+
+    const orBypass =
+      '@supports (display: block) or (color: color-mix(in lab, red, red)) { .a { color: color-mix(in srgb, red, blue); } }';
+    expect(analyzeWebviewCss(orBypass).length).toBeGreaterThanOrEqual(1);
+
+    const parenNotBypass =
+      '@supports (not (color: color-mix(in lab, red, red))) { .a { color: color-mix(in srgb, red, blue); } }';
+    expect(analyzeWebviewCss(parenNotBypass).length).toBeGreaterThanOrEqual(1);
+
+    const escapedQuoteSelector =
+      ".\\[content\\:\\'x\\'\\]{color:oklch(0.7 0.1 200);}";
+    expect(analyzeWebviewCss(escapedQuoteSelector)).toHaveLength(1);
+
+    const inCommentAndString =
+      '/* color: oklch(0.5 0.1 100); */ .ok { content: "oklab(0.5 0.1 0.1)"; color: #fff; }';
+    expect(analyzeWebviewCss(inCommentAndString)).toHaveLength(0);
   });
 });
