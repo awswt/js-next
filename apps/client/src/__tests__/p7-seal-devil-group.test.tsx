@@ -46,7 +46,7 @@ function fixtureBosses(): SealDevilBossView[] {
       stageOrder: 8,
       name: '封魔 · 魔王降临',
       title: '36 封魔 · 第八阶',
-      bossHeroId: 'hero_lvbu_2',
+      bossHeroId: 'hero_gen_86_2',
       bossName: '董卓',
       unlockLevel: 36,
       unlocked: false,
@@ -262,7 +262,7 @@ describe('R3-B 36 封魔 · 组队协作面板（原版协议语义）', () => {
     await p7PveTowersApi.inviteSealDevilGroup('sdg_abc', false);
     await p7PveTowersApi.inviteSealDevilGroup('sdg_abc', true);
     await p7PveTowersApi.setSealDevilGroupGen('sdg_abc', { genId: '0', pos: 2 });
-    await p7PveTowersApi.setSealDevilGroupGen('sdg_abc', { genId: 'hero_guanyu_1', pos: 1 });
+    await p7PveTowersApi.setSealDevilGroupGen('sdg_abc', { genId: 'hero_gen_67_1', pos: 1 });
     await p7PveTowersApi.fightSealDevilGroup('sdg_abc');
     await p7PveTowersApi.claimSealDevilGroupReward('sdg_abc');
     await p7PveTowersApi.leaveSealDevilGroup('sdg_abc');
@@ -279,7 +279,7 @@ describe('R3-B 36 封魔 · 组队协作面板（原版协议语义）', () => {
       'POST /p7/pve-towers/seal-devil/groups/sdg_abc/invite {"globalInvite":false}',
       'POST /p7/pve-towers/seal-devil/groups/sdg_abc/invite {"globalInvite":true}',
       'POST /p7/pve-towers/seal-devil/groups/sdg_abc/set-gen {"genId":"0","pos":2}',
-      'POST /p7/pve-towers/seal-devil/groups/sdg_abc/set-gen {"genId":"hero_guanyu_1","pos":1}',
+      'POST /p7/pve-towers/seal-devil/groups/sdg_abc/set-gen {"genId":"hero_gen_67_1","pos":1}',
       'POST /p7/pve-towers/seal-devil/groups/sdg_abc/fight {}',
       'POST /p7/pve-towers/seal-devil/groups/sdg_abc/reward {}',
       'POST /p7/pve-towers/seal-devil/groups/sdg_abc/leave {}',

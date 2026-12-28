@@ -49,7 +49,7 @@ import { parseChapterFromStageId, resolveBattleScene } from './battle-scene-cata
 export interface BattleStageProps {
   /** 权威战报（只读回放数据源） */
   report: BattleReport;
-  /** unitId -> 英雄模板 ID（heroes 表主键，如 hero_zhaoyun / hero_dianwei），用于头像、阵营与品质配色；缺失时回退 'hero_main' */
+  /** unitId -> 英雄模板 ID（heroes 表主键，如 hero_gen_69 / hero_gen_95），用于头像、阵营与品质配色；缺失时回退 'hero_main' */
   templateByUnitId: Record<string, string>;
   /** 已播放到的动作序号：全局 TurnActionFrame 线性序号（从 0 开始）；-1 表示开场待机；>= 动作总数表示已结束。由上层播放引擎按节拍推进 */
   actionIndex: number;

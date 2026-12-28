@@ -149,7 +149,7 @@ describe('WP14A 封神榜神格权威闭环', () => {
     const env = await openApp();
     const auth = await register(env.app, 'wp14a_god_tester');
     await patchPlayer(env, auth.playerId, { copper: 1_000_000_000, spirit: 1_000_000_000, gold: 10_000 });
-    const heroId = await addOwnedHero(env, auth.playerId, 'hero_zhugeliang');
+    const heroId = await addOwnedHero(env, auth.playerId, 'hero_gen_101');
 
     const stateBeforeRes = await env.app.inject({
       method: 'GET',
@@ -166,7 +166,7 @@ describe('WP14A 封神榜神格权威闭环', () => {
     expect(stateBefore.skillUpgradeRows).toEqual([]);
     expect(stateBefore.summary.totalSlotLevels).toBe(0);
     const slot1 = stateBefore.slots.find((slot) => slot.id === 1)!;
-    expect(slot1.allowedTemplateIds).toContain('hero_zhugeliang');
+    expect(slot1.allowedTemplateIds).toContain('hero_gen_101');
     expect(slot1.maxLevel).toBe(30);
     expect(slot1.nextUpgrade?.cost).toEqual({ rawUnits: 3000, materialRows: 3 });
     expect(slot1.nextUpgrade?.materials.map((m) => [m.elementId, m.amount])).toEqual([
@@ -188,7 +188,7 @@ describe('WP14A 封神榜神格权威闭环', () => {
     });
     expect(equipRes.statusCode).toBe(200);
     const equipped = Wp14aGodSlotMutationResponseSchema.parse(equipRes.json());
-    expect(equipped.slot.equippedHero).toMatchObject({ heroId, templateId: 'hero_zhugeliang' });
+    expect(equipped.slot.equippedHero).toMatchObject({ heroId, templateId: 'hero_gen_101' });
     expect(equipped.summary.equippedCount).toBe(1);
     expect(equipped.playerState.player.combatPower).toBe(powerBase);
     const mainHeroAtkBefore = PlayerStateResponseSchema.parse(

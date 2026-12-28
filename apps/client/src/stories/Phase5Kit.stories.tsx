@@ -36,7 +36,7 @@ function ShellDemo() {
             <div className="space-y-3">
               <P5Card>
                 <div className="flex items-center gap-3">
-                  <HeroAvatar templateId="hero_guanyu" star={12} size="lg" />
+                  <HeroAvatar templateId="hero_gen_67" star={12} size="lg" />
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-display text-base font-black text-gold-100">关羽</span>
@@ -55,7 +55,7 @@ function ShellDemo() {
               </P5Card>
               <P5Card>
                 <div className="flex items-center gap-3">
-                  <HeroAvatar templateId="hero_zhugeliang" star={6} size="md" />
+                  <HeroAvatar templateId="hero_gen_101" star={6} size="md" />
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-display text-base font-black text-gold-100">诸葛亮</span>
@@ -211,11 +211,11 @@ export const Avatars = meta.story({
           <p className="mb-3 text-[11px] font-semibold tracking-wider text-gold-200/85">不同阵营武将（立绘 / 头像 / 兜底）</p>
           <div className="flex flex-wrap items-end gap-4">
             {[
-              { id: 'hero_guanyu', name: '关羽 · 蜀', star: 12 },
-              { id: 'hero_caocao', name: '曹操 · 魏', star: 10 },
-              { id: 'hero_zhouyu', name: '周瑜 · 吴', star: 8 },
-              { id: 'hero_lvbu', name: '吕布 · 群', star: 15 },
-              { id: 'hero_diaochan', name: '貂蝉 · 群', star: 6 },
+              { id: 'hero_gen_67', name: '关羽 · 蜀', star: 12 },
+              { id: 'hero_gen_102', name: '曹操 · 魏', star: 10 },
+              { id: 'hero_gen_77', name: '周瑜 · 吴', star: 8 },
+              { id: 'hero_gen_86', name: '吕布 · 群', star: 15 },
+              { id: 'hero_gen_99', name: '貂蝉 · 群', star: 6 },
               { id: 'hero_not_exist', name: '未收录武将（兜底）', star: 1 },
             ].map((item) => (
               <div key={item.id} className="flex w-[96px] flex-col items-center gap-1.5 text-center">

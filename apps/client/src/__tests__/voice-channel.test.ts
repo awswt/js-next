@@ -31,7 +31,7 @@ const TEST_CATALOG: VoiceCueCatalog = {
   ],
   bindings: [
     {
-      heroId: 'hero_guanyu',
+      heroId: 'hero_gen_67',
       actionType: 'ULTIMATE_SKILL',
       skillId: 'skill_qinglong',
       cueId: 'guanyu.ult.1',
@@ -39,12 +39,12 @@ const TEST_CATALOG: VoiceCueCatalog = {
       volumeScale: 0.8,
     },
     {
-      heroId: 'hero_guanyu',
+      heroId: 'hero_gen_67',
       actionType: 'NORMAL_ATTACK',
       cueId: 'guanyu.normal.1',
     },
     {
-      heroId: 'hero_guanyu',
+      heroId: 'hero_gen_67',
       actionType: 'ULTIMATE_SKILL',
       skillId: 'skill_other',
       cueId: 'guanyu.ult.1',
@@ -153,7 +153,7 @@ describe('VO 注册表与显式绑定', () => {
       actionType: 'ULTIMATE_SKILL',
       skillId: 'skill_qinglong',
     } as TurnActionFrame;
-    expect(voiceCuesForHeroAction(ultimate, 'hero_guanyu')).toEqual([]);
+    expect(voiceCuesForHeroAction(ultimate, 'hero_gen_67')).toEqual([]);
   });
 
   it('只按 heroId/actionType/skillId 精确解析 JSON 绑定，并拒绝路径穿越', () => {
@@ -177,14 +177,14 @@ describe('VO 注册表与显式绑定', () => {
       actionType: 'ULTIMATE_SKILL',
       skillId: 'skill_qinglong',
     } as TurnActionFrame;
-    expect(voiceCuesForHeroAction(ultimate, 'hero_guanyu', TEST_CATALOG)).toEqual([
+    expect(voiceCuesForHeroAction(ultimate, 'hero_gen_67', TEST_CATALOG)).toEqual([
       { cueId: 'guanyu.ult.1', delayMs: 120, volumeScale: 0.8 },
     ]);
-    expect(voiceCuesForHeroAction(ultimate, 'hero_zhangfei', TEST_CATALOG)).toEqual([]);
+    expect(voiceCuesForHeroAction(ultimate, 'hero_gen_68', TEST_CATALOG)).toEqual([]);
     expect(
       voiceCuesForHeroAction(
         { actionType: 'NORMAL_ATTACK', skillId: null } as TurnActionFrame,
-        'hero_guanyu',
+        'hero_gen_67',
         TEST_CATALOG,
       ),
     ).toEqual([{ cueId: 'guanyu.normal.1' }]);

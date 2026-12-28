@@ -95,23 +95,23 @@ interface OriginalVfxProManifest {
  * 优先命中原版 APK 中对应的专属烘焙 GLB，仍经 PRO_VFX_FRAG 做现代 HDR/色板/消散风格化适配。
  */
 const HERO_SIGNATURE_BINDINGS: Readonly<Record<string, string>> = {
-  hero_guanyu: 'shenguanyu_cleave',
+  hero_gen_67: 'shenguanyu_cleave',
   hero_gen_2: 'nezha_ring',
   hero_main: 'zhujiao_lkp',
   hero_main_female: 'zhujiao_lkp',
-  hero_huangzhong: 'luori_strike',
-  hero_sunshangxiang: 'luori_strike',
+  hero_gen_96: 'luori_strike',
+  hero_gen_3003: 'luori_strike',
   hero_gen_1261: 'luori_strike',
-  hero_zhangfei: 'taishan_crush',
-  hero_lvbu: 'great_impact',
+  hero_gen_68: 'taishan_crush',
+  hero_gen_86: 'great_impact',
   hero_gen_238: 'taishan_crush',
-  hero_zhugeliang: 'tianjue_art',
+  hero_gen_101: 'tianjue_art',
   hero_gen_1208: 'tianjue_art',
   hero_gen_1258: 'tianjue_art',
   hero_gen_1275: 'wuse_crimson',
   hero_gen_60: 'wuse_crimson',
   hero_gen_3004: 'wuse_crimson',
-  hero_zhouyu: 'wuse_crimson',
+  hero_gen_77: 'wuse_crimson',
 };
 
 const MANIFEST = ORIGINAL_VFX_PRO_RAW as unknown as OriginalVfxProManifest;

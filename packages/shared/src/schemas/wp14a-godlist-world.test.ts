@@ -98,7 +98,7 @@ describe('WP14A 封神榜神格纯函数', () => {
 
   it('神格槽按装备生效、成就按累计等级生效，且给出真实扁平/百分比修正', () => {
     const allowed = getAllowedGodSlotTemplateIds(config, 1);
-    expect(allowed).toContain('hero_zhugeliang');
+    expect(allowed).toContain('hero_gen_101');
     expect(allowed.length).toBeGreaterThan(20);
 
     const unequipped = summarizeGodListBonuses(config.godList, {

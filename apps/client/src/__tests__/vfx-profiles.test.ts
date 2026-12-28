@@ -26,10 +26,10 @@ const VFX_SOURCE_PATH = resolve(
 
 const designCards: DesignCard[] = JSON.parse(readFileSync(DESIGN_CARDS_PATH, 'utf-8'));
 
-describe('Phase 4 T-05: 448 Explicit Hero VFX Profiles', () => {
-  it('covers all 448 heroes explicitly from hero-design-cards.json', () => {
-    expect(designCards).toHaveLength(448);
-    expect(Object.keys(HERO_VFX_PROFILES)).toHaveLength(448);
+describe('Phase 4 T-05: 421 Explicit Hero VFX Profiles', () => {
+  it('covers all 421 heroes explicitly from hero-design-cards.json', () => {
+    expect(designCards).toHaveLength(421);
+    expect(Object.keys(HERO_VFX_PROFILES)).toHaveLength(421);
 
     for (const card of designCards) {
       const explicit = HERO_VFX_PROFILES[card.heroId];
@@ -50,7 +50,7 @@ describe('Phase 4 T-05: 448 Explicit Hero VFX Profiles', () => {
     expect(src).not.toMatch(/new RegExp\(/);
   });
 
-  it('produces 448 unique full profile tuples and 448 unique 8-field core tuples', () => {
+  it('produces 421 unique full profile tuples and 421 unique 8-field core tuples', () => {
     const fullTuples = new Set<string>();
     const coreTuples = new Set<string>();
 
@@ -83,8 +83,8 @@ describe('Phase 4 T-05: 448 Explicit Hero VFX Profiles', () => {
       fullTuples.add(fullKey);
     }
 
-    expect(coreTuples.size).toBe(448);
-    expect(fullTuples.size).toBe(448);
+    expect(coreTuples.size).toBe(421);
+    expect(fullTuples.size).toBe(421);
   });
 
   it('differentiates adjacent same-tier same-family heroes in at least 2 attributes', () => {
@@ -124,19 +124,19 @@ describe('Phase 4 T-05: 448 Explicit Hero VFX Profiles', () => {
 
   it('differentiates previously overlapping 13 core GOLD+ normalKinds', () => {
     // Former heavy_cleave x3: guanyu, lvbu, zhangfei
-    const guanyu = getHeroVfxProfile('hero_guanyu');
-    const lvbu = getHeroVfxProfile('hero_lvbu');
-    const zhangfei = getHeroVfxProfile('hero_zhangfei');
+    const guanyu = getHeroVfxProfile('hero_gen_67');
+    const lvbu = getHeroVfxProfile('hero_gen_86');
+    const zhangfei = getHeroVfxProfile('hero_gen_68');
     expect(new Set([guanyu.normalKind, lvbu.normalKind, zhangfei.normalKind]).size).toBe(3);
 
     // Former thunder_strike x2: caocao, zhangliao
-    const caocao = getHeroVfxProfile('hero_caocao');
-    const zhangliao = getHeroVfxProfile('hero_zhangliao');
+    const caocao = getHeroVfxProfile('hero_gen_102');
+    const zhangliao = getHeroVfxProfile('hero_gen_76');
     expect(caocao.normalKind).not.toBe(zhangliao.normalKind);
 
     // Former arrow_bolt x2: huangzhong, sunshangxiang
-    const huangzhong = getHeroVfxProfile('hero_huangzhong');
-    const sunshangxiang = getHeroVfxProfile('hero_sunshangxiang');
+    const huangzhong = getHeroVfxProfile('hero_gen_96');
+    const sunshangxiang = getHeroVfxProfile('hero_gen_3003');
     expect(huangzhong.normalKind).not.toBe(sunshangxiang.normalKind);
   });
 

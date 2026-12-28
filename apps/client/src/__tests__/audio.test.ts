@@ -458,28 +458,28 @@ describe('cues 目录、v2 资产与事件映射', () => {
 
     const blockPlan = soundPlanForHeroAction(
       actionOf('NORMAL_ATTACK', [{ kind: 'DAMAGE', critical: false, blocked: true, killed: false }]),
-      'hero_zhaoyun',
+      'hero_gen_69',
     );
     expect(blockPlan.map((c) => c.name)).toEqual(['battle.cast.spear', 'battle.block']);
 
     const debuffPlan = soundPlanForHeroAction(
       actionOf('NORMAL_ATTACK', [{ kind: 'BUFF_APPLIED', buffType: 'DEF_DOWN' }]),
-      'hero_caocao',
+      'hero_gen_102',
     );
     expect(debuffPlan.map((c) => c.name)).toEqual(['battle.cast.decree', 'battle.debuff']);
 
     const killPlan = soundPlanForHeroAction(
       actionOf('NORMAL_ATTACK', [{ kind: 'DAMAGE', critical: false, blocked: false, killed: true }]),
-      'hero_guanyu',
+      'hero_gen_67',
     );
     expect(killPlan.map((c) => c.name)).toEqual(['battle.cast.blade', 'battle.hit', 'battle.death']);
   });
 
-  it('448/448 武将显式 audioProfile 解析完整三段音效（cast -> burst -> hit），零正则回退', () => {
-    expect(HERO_AUDIO_PROFILE_COUNT).toBe(448);
+  it('421/421 武将显式 audioProfile 解析完整三段音效（cast -> burst -> hit），零正则回退', () => {
+    expect(HERO_AUDIO_PROFILE_COUNT).toBe(421);
     const cardsPath = resolve(process.cwd(), '..', '..', 'data', 'tables', 'seed', 'hero-design-cards.json');
     const cards = JSON.parse(readFileSync(cardsPath, 'utf-8')) as Array<{ heroId: string }>;
-    expect(cards.length).toBe(448);
+    expect(cards.length).toBe(421);
 
     for (const card of cards) {
       expect(HERO_AUDIO_PROFILES[card.heroId], card.heroId).toBeDefined();

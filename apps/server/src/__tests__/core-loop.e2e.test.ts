@@ -223,7 +223,7 @@ describe('Phase 2 核心闭环（真实 SQLite + /api/v1）', () => {
     });
     expect(initial.player.combatPower).toBeGreaterThan(0);
     expect(initial.heroes.map((hero) => hero.templateId).sort()).toEqual(
-      ['hero_guanyu', 'hero_main', 'hero_zhangfei'].sort(),
+      ['hero_gen_67', 'hero_main', 'hero_gen_68'].sort(),
     );
     expect(initial.heroes.filter((hero) => hero.isMainHero)).toHaveLength(1);
     const mainHero = initial.heroes.find((hero) => hero.isMainHero);

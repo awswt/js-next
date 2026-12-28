@@ -89,22 +89,35 @@ def normalize_rows(
 def build_general_template_map(
     tables: dict[str, Any],
     seed_heroes_path: Path,
+    dedupe_map_path: Path,
 ) -> dict[str, str]:
-    """原始 general_templates.id -> 现有 heroes.json 的模板 id（按名称匹配）。"""
+    """原始 general_templates.id -> 现有 heroes.json 的模板 id（按 gid 匹配，重复行按去重映射收敛）。"""
     if not seed_heroes_path.exists():
         return {}
     heroes = json.loads(seed_heroes_path.read_text(encoding="utf-8"))
-    hero_id_by_name = {
-        hero["name"]: hero["id"]
+    hero_ids = {
+        hero["id"]
         for hero in heroes
-        if isinstance(hero, dict) and isinstance(hero.get("name"), str) and isinstance(hero.get("id"), str)
+        if isinstance(hero, dict) and isinstance(hero.get("id"), str)
     }
+    gid_remap: dict[int, int] = {}
+    if dedupe_map_path.exists():
+        dedupe = json.loads(dedupe_map_path.read_text(encoding="utf-8"))
+        for entry in dedupe.get("entries", []):
+            old_gid = entry.get("oldGid")
+            canonical_gid = entry.get("canonicalGid")
+            if isinstance(old_gid, int) and isinstance(canonical_gid, int):
+                gid_remap[old_gid] = canonical_gid
     mapping: dict[str, str] = {}
     for row in tables.get("general_templates", []):
         raw_id = row.get("id")
-        name = row.get("name")
-        if isinstance(raw_id, (int, float)) and isinstance(name, str) and name in hero_id_by_name:
-            mapping[str(int(raw_id))] = hero_id_by_name[name]
+        if not isinstance(raw_id, (int, float)):
+            continue
+        gid = int(raw_id)
+        target_gid = gid_remap.get(gid, gid)
+        template_id = f"hero_gen_{target_gid}"
+        if template_id in hero_ids:
+            mapping[str(gid)] = template_id
     return {key: mapping[key] for key in sorted(mapping.keys(), key=lambda value: int(value))}
 
 
@@ -257,6 +270,7 @@ def build_payload(pkl_path: Path) -> dict[str, Any]:
     derived_map = build_general_template_map(
         tables,
         REPO_ROOT / "data" / "tables" / "seed" / "heroes.json",
+        REPO_ROOT / "data" / "tables" / "seed" / "hero-dedupe-map.json",
     )
 
     return {
