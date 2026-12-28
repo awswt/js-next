@@ -25,6 +25,14 @@ import { useUiStore } from '../../../stores/ui-store';
 import { QuantityStepper, SealButton, SelectMenu, StatLine } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
 import { openReportReplay } from '../wp15/Wp15Shared';
+import {
+  DivineSoulTierSection,
+  GeneralStarLineupSection,
+  GeneralStarReviveSection,
+  ShengjieBagProgressSection,
+  ShengjieBuySection,
+  ShengjieDisassembleSection,
+} from './Wp8Wave6aSections';
 
 type Wp8View =
   | 'general-book'
@@ -127,6 +135,19 @@ export function Wp8ProgressionPanel() {
   // 不设硬编码默认武将：默认项来自将星录配置分页返回的第一位在册名将。
   const [injectGeneralId, setInjectGeneralId] = useState('');
   const [injectExp, setInjectExp] = useState('');
+  const [selectedBagId, setSelectedBagId] = useState<number | null>(null);
+  const [lastShengjieDraw, setLastShengjieDraw] = useState<{
+    isBaodi: boolean;
+    rank: number;
+  } | null>(null);
+  const [lastDisassemble, setLastDisassemble] = useState<{
+    sealGained: number;
+    disassembledCount: number;
+  } | null>(null);
+  const [lastBoughtCard, setLastBoughtCard] = useState<{
+    templateId: string;
+    sealCost: number;
+  } | null>(null);
   const [lastBattle, setLastBattle] = useState<{
     won: boolean;
     rounds: number;
@@ -204,6 +225,26 @@ export function Wp8ProgressionPanel() {
 
   const refreshBookList = async () => {
     setBooks(await wp8ProgressionApi.getGeneralBook());
+  };
+
+  const runShengjieDraw = (mode: 'free' | 'money' | 'gold') => {
+    const bagId = state
+      ? (selectedBagId ?? state.shengjie.bagId ?? state.shengjie.bags?.[0] ?? 1)
+      : (selectedBagId ?? 1);
+    const title = mode === 'free' ? '免费升阶抽卡' : mode === 'money' ? '铜钱升阶抽卡' : '元宝升阶抽卡';
+    return perform(
+      `sj-${mode}`,
+      () => wp8ProgressionApi.drawShengjie(mode, bagId),
+      title,
+      (response) => {
+        const card = response.result.card as { templateId?: string; cardRank?: number } | undefined;
+        setLastShengjieDraw({
+          isBaodi: resultBoolean(response.result, 'isBaodi') ?? false,
+          rank: resultNumber(response.result, 'rank') ?? card?.cardRank ?? 0,
+        });
+        return card?.templateId ?? '已获得新卡牌';
+      },
+    );
   };
 
   const extractBattleReport = (result: Record<string, unknown>): BattleReport | undefined => {
@@ -700,6 +741,54 @@ export function Wp8ProgressionPanel() {
                 </div>
               )}
             </section>
+            <div className="space-y-3 xl:col-span-2">
+              <GeneralStarLineupSection
+                generalStar={state.generalStar}
+                busy={globalBusy}
+                onConfirm={(poolIds) =>
+                  void perform(
+                    'star-select-multi',
+                    () => wp8ProgressionApi.selectGeneralStar(poolIds),
+                    '已确认多将出战阵容',
+                    (response) => {
+                      const lineup = Array.isArray(response.result.lineupPoolIds)
+                        ? response.result.lineupPoolIds.length
+                        : poolIds.length;
+                      return `已上阵 ${lineup} 名武将`;
+                    },
+                  )
+                }
+              />
+              <GeneralStarReviveSection
+                generalStar={state.generalStar}
+                gold={state.player.gold}
+                busy={globalBusy}
+                onReviveTarget={(poolId) =>
+                  void perform(
+                    `star-revive-target-${poolId}`,
+                    () =>
+                      wp8ProgressionApi.reviveGeneralStar({
+                        challengeId: state.generalStar.activeChallenge?.id,
+                        poolId,
+                      }),
+                    '指定武将复活再战',
+                    (response) => {
+                      const won = resultBoolean(response.result, 'won') === true;
+                      const free = resultBoolean(response.result, 'free') === true;
+                      const rounds = resultNumber(response.result, 'rounds') ?? 0;
+                      const parsedReport = BattleReportSchema.safeParse(response.result.battleReport);
+                      setLastBattle({
+                        won,
+                        rounds,
+                        rewards: [],
+                        ...(parsedReport.success ? { battleReport: parsedReport.data } : {}),
+                      });
+                      return `${free ? '本次免费复活' : '已消耗元宝复活'} · 再战 ${rounds} 回合 · ${won ? '胜利' : '未分胜负'}`;
+                    },
+                  )
+                }
+              />
+            </div>
           </div>
         ) : null}
 
@@ -722,17 +811,7 @@ export function Wp8ProgressionPanel() {
                     variant="secondary"
                     loading={busy === 'sj-free'}
                     disabled={globalBusy || state.shengjie.freeDrawsRemaining <= 0}
-                    onClick={() =>
-                      void perform(
-                        'sj-free',
-                        () => wp8ProgressionApi.drawShengjie('free'),
-                        '免费升阶抽卡',
-                        (response) => {
-                          const card = response.result.card as { templateId?: string } | undefined;
-                          return card?.templateId ?? '已获得新卡牌';
-                        },
-                      )
-                    }
+                    onClick={() => void runShengjieDraw('free')}
                   >
                     免费抽卡
                   </SealButton>
@@ -740,34 +819,14 @@ export function Wp8ProgressionPanel() {
                     variant="secondary"
                     loading={busy === 'sj-money'}
                     disabled={globalBusy || state.shengjie.moneyDrawsRemaining <= 0}
-                    onClick={() =>
-                      void perform(
-                        'sj-money',
-                        () => wp8ProgressionApi.drawShengjie('money'),
-                        '铜钱升阶抽卡',
-                        (response) => {
-                          const card = response.result.card as { templateId?: string } | undefined;
-                          return card?.templateId ?? '已获得新卡牌';
-                        },
-                      )
-                    }
+                    onClick={() => void runShengjieDraw('money')}
                   >
                     铜钱抽卡
                   </SealButton>
                   <SealButton
                     loading={busy === 'sj-gold'}
                     disabled={globalBusy || state.shengjie.goldDrawsRemaining <= 0}
-                    onClick={() =>
-                      void perform(
-                        'sj-gold',
-                        () => wp8ProgressionApi.drawShengjie('gold'),
-                        '元宝升阶抽卡',
-                        (response) => {
-                          const card = response.result.card as { templateId?: string } | undefined;
-                          return card?.templateId ?? '已获得新卡牌';
-                        },
-                      )
-                    }
+                    onClick={() => void runShengjieDraw('gold')}
                   >
                     元宝抽卡
                   </SealButton>
@@ -786,6 +845,15 @@ export function Wp8ProgressionPanel() {
                   ))}
               </div>
             </section>
+            <ShengjieBagProgressSection
+              shengjie={state.shengjie}
+              selectedBagId={
+                selectedBagId ?? state.shengjie.bagId ?? state.shengjie.bags?.[0] ?? 1
+              }
+              onSelectBag={setSelectedBagId}
+              lastDraw={lastShengjieDraw}
+              busy={globalBusy}
+            />
             <section className={CARD}>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h4 className="font-display text-[16px] font-semibold text-gold-100">
@@ -894,6 +962,47 @@ export function Wp8ProgressionPanel() {
                 </div>
               )}
             </section>
+            <ShengjieDisassembleSection
+              cards={state.shengjie.cards}
+              generalSeal={state.shengjie.generalSeal}
+              busy={globalBusy}
+              lastResult={lastDisassemble}
+              onDisassemble={(input) =>
+                void perform(
+                  `sj-disassemble-${input.templateId}`,
+                  () => wp8ProgressionApi.disassembleShengjie(input),
+                  '圣阶卡分解为将印',
+                  (response) => {
+                    const sealGained = resultNumber(response.result, 'sealGained') ?? 0;
+                    const disassembledCount = resultNumber(response.result, 'disassembledCount') ?? input.count;
+                    setLastDisassemble({ sealGained, disassembledCount });
+                    return `分解 ${disassembledCount} 张，将印 +${sealGained}，当前余额 ${state.shengjie.generalSeal ?? 0}`;
+                  },
+                )
+              }
+            />
+            <ShengjieBuySection
+              cards={state.shengjie.cards}
+              generalSeal={state.shengjie.generalSeal}
+              busy={globalBusy}
+              lastBought={lastBoughtCard}
+              onBuy={(input) =>
+                void perform(
+                  `sj-buy-${input.templateId}`,
+                  () => wp8ProgressionApi.buyShengjie(input),
+                  '将印购买指定卡成功',
+                  (response) => {
+                    const templateId =
+                      typeof response.result.templateId === 'string'
+                        ? response.result.templateId
+                        : input.templateId;
+                    const sealCost = resultNumber(response.result, 'sealCost') ?? 0;
+                    setLastBoughtCard({ templateId, sealCost });
+                    return `获得 ${templateId}，消耗 ${sealCost} 将印，可前往升阶`;
+                  },
+                )
+              }
+            />
           </div>
         ) : null}
 
@@ -972,6 +1081,27 @@ export function Wp8ProgressionPanel() {
                   橙魂换技能点
                 </SealButton>
               </div>
+              <DivineSoulTierSection
+                tiers={state.divineGeneral.orangeSoulTiers}
+                soul={state.divineGeneral.soul}
+                skillPoints={state.divineGeneral.skillPoints}
+                busy={globalBusy}
+                onExchange={(tierId, amount) =>
+                  void perform(
+                    `divine-soul-tier-${tierId}`,
+                    () => wp8ProgressionApi.exchangeDivine('skill', amount, tierId),
+                    `橙魂档位 ${tierId} 兑换`,
+                    (response) => {
+                      const unitCost =
+                        state.divineGeneral.orangeSoulTiers?.find((tier) => tier.tierId === tierId)
+                          ?.orangeCost ?? 0;
+                      const cost = resultNumber(response.result, 'soulCost') ?? unitCost * amount;
+                      const gained = resultNumber(response.result, 'skillPointsGained') ?? 0;
+                      return `消耗 ${cost} 橙魂，技能点 +${gained}`;
+                    },
+                  )
+                }
+              />
               <h5 className="mt-4 text-[13px] font-semibold text-gold-100">专属试炼任务</h5>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {state.divineGeneral.trees.map((tree) => {

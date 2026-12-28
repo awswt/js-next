@@ -78,3 +78,7 @@ export * from './schemas/r3c-progression.schema.js';
 export * from './schemas/main-hero-star-progression.schema.js';
 export * from './formulas/main-hero-star-progression.js';
 export * from './heroes/canonical-hero-id.js';
+export * from './schemas/wave6a-campaign-auto.schema.js';
+export * from './schemas/wave6a-practice-exchange.schema.js';
+export * from './schemas/wave6a-hero-switch.schema.js';
+export * from './schemas/wave6a-divinity.schema.js';

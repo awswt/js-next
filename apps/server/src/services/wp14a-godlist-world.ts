@@ -30,6 +30,7 @@ import {
   getConvoyTotalDurationMs,
   getGodSlotMaxLevel,
   getGodSlotUpgradeRows,
+  GOD_SLOT_STONE_PER_ELEMENT_UNIT,
   getWorldCityLuckId,
   isConvoyProtected,
   parseCityPortalIds,
@@ -61,7 +62,12 @@ import {
   type Wp14aConvoyClearCdResponse,
   type Wp14aConvoyEscortResponse,
   type Wp14aGodAchievementClaimResponse,
+  type Wp14aGodAchievementGroupActivateResponse,
+  type Wp14aGodAchievementGroupTierView,
+  type Wp14aGodAchievementGroupView,
   type Wp14aGodAchievementView,
+  type Wp14aGodChengjiu,
+  type Wp14aGodListConfig,
   type Wp14aGodListStateResponse,
   type Wp14aGodMaterialHolding,
   type Wp14aGodMaterialNeed,
@@ -263,6 +269,126 @@ function buildNeutralGarrison(
 /* 封神榜神格                                                                  */
 /* -------------------------------------------------------------------------- */
 
+/** 原版 Character.getGodListSlotMinLvl 的初始最小值（所有槽位类型均未拥有时）。 */
+const GOD_ACHIEVEMENT_GROUP_MIN_INITIAL_LEVEL = 1000;
+
+interface GodAchievementGroupTier {
+  index: number;
+  needLevel: number;
+  rows: Wp14aGodChengjiu[];
+}
+
+/** 读取 god_list_chengjius 中某个 group 的全部阶（按 index 升序，阶内按 id 升序）。 */
+function collectGodAchievementGroupTiers(
+  config: Wp14aGodListConfig,
+  group: number,
+): GodAchievementGroupTier[] {
+  const byIndex = new Map<number, Wp14aGodChengjiu[]>();
+  for (const row of config.chengjius) {
+    if (row.group !== group) continue;
+    const bucket = byIndex.get(row.index);
+    if (bucket) bucket.push(row);
+    else byIndex.set(row.index, [row]);
+  }
+  return [...byIndex.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([index, rows]) => ({
+      index,
+      // 原版同阶 4 行 needlevel 相同；若配置不一致，按最严格一行取最大值。
+      needLevel: rows.reduce((max, row) => Math.max(max, row.needlevel), 0),
+      rows: rows.slice().sort((a, b) => a.id - b.id),
+    }));
+}
+
+/** 配置中存在的全部成就分组（升序）。 */
+export function listGodAchievementGroupIds(config: Wp14aGodListConfig): number[] {
+  const groups = new Set<number>();
+  for (const row of config.chengjius) groups.add(row.group);
+  return [...groups].sort((a, b) => a - b);
+}
+
+/**
+ * 原版 Character.getGodListSlotMinLvl(group)：
+ * - 槽位按 `floor(sort_id / 100) === group` 归属分组；
+ * - 按 slot_type 归并，未拥有（slotLevels 无该槽记录）的 slot_type 记为 0；
+ * - 同一 slot_type 对应多个槽位（rank1/rank2）时原版哈希字典覆盖顺序不确定，
+ *   这里确定性地取已拥有槽位的最高等级；
+ * - 返回组内全部 slot_type 等级的最小值。
+ */
+export function calcGodAchievementGroupMinSlotLevel(
+  config: Wp14aGodListConfig,
+  slotLevels: Readonly<Record<string, number>>,
+  group: number,
+): number {
+  const levelByType = new Map<number, number>();
+  for (const slot of config.slot_templates) {
+    if (Math.floor(slot.sort_id / 100) !== group) continue;
+    const owned = Object.prototype.hasOwnProperty.call(slotLevels, String(slot.id));
+    if (!owned) {
+      if (!levelByType.has(slot.slot_type)) levelByType.set(slot.slot_type, 0);
+      continue;
+    }
+    const maxLevel = getGodSlotMaxLevel(config, slot.id);
+    const raw = Math.floor(slotLevels[String(slot.id)] ?? 0);
+    const level = Math.max(0, Math.min(maxLevel, raw));
+    levelByType.set(slot.slot_type, Math.max(levelByType.get(slot.slot_type) ?? 0, level));
+  }
+  if (levelByType.size === 0) return 0;
+  let min = GOD_ACHIEVEMENT_GROUP_MIN_INITIAL_LEVEL;
+  for (const level of levelByType.values()) min = Math.min(min, level);
+  return min;
+}
+
+/**
+ * 构建单个成就分组视图：
+ * - level 为从第 1 阶起连续完整激活的阶数（原版 m_group.level）；
+ * - 未激活阶只有在所有前序阶已激活时才可能 READY；
+ * - READY 需要组内最小神格槽等级 >= 该阶 needlevel。
+ */
+export function buildGodAchievementGroupView(
+  config: Wp14aGodListConfig,
+  group: number,
+  claimedIds: readonly number[],
+  slotLevels: Readonly<Record<string, number>>,
+): Wp14aGodAchievementGroupView {
+  const tiers = collectGodAchievementGroupTiers(config, group);
+  const claimed = new Set(claimedIds);
+  const minSlotLevel = calcGodAchievementGroupMinSlotLevel(config, slotLevels, group);
+  let level = 0;
+  let prefixComplete = true;
+  const tierViews: Wp14aGodAchievementGroupTierView[] = tiers.map((tier) => {
+    const activated = tier.rows.every((row) => claimed.has(row.id));
+    let state: Wp14aGodAchievementGroupTierView['state'];
+    if (activated) {
+      state = 'ACTIVATED';
+      if (prefixComplete) level += 1;
+    } else if (!prefixComplete) {
+      state = 'LOCKED_PREV';
+    } else if (minSlotLevel >= tier.needLevel) {
+      state = 'READY';
+    } else {
+      state = 'LOCKED_LEVEL';
+    }
+    prefixComplete = prefixComplete && activated;
+    return {
+      index: tier.index,
+      needLevel: tier.needLevel,
+      achievementIds: tier.rows.map((row) => row.id),
+      state,
+    };
+  });
+  const nextTier = tiers[level] ?? null;
+  return {
+    group,
+    level,
+    maxLevel: tiers.length,
+    minSlotLevel,
+    nextNeedLevel: nextTier ? nextTier.needLevel : null,
+    canActivate: nextTier !== null && minSlotLevel >= nextTier.needLevel,
+    tiers: tierViews,
+  };
+}
+
 async function buildGodListResponse(
   repos: Repositories,
   tables: LoadedTables,
@@ -301,10 +427,19 @@ async function buildGodListResponse(
     .slice()
     .sort((a, b) => a.id - b.id)
     .map((row) => buildGodAchievementView(row, state.claimedAchievementIds, summary.totalSlotLevels));
+  const achievementGroups = listGodAchievementGroupIds(config.godList).map((group) =>
+    buildGodAchievementGroupView(
+      config.godList,
+      group,
+      state.claimedAchievementIds,
+      state.slotLevels,
+    ),
+  );
   return {
     summary,
     slots,
     achievements,
+    achievementGroups,
     elements: config.godList.element_templates.map(buildGodElementView),
     materials: config.godList.element_templates
       .slice()
@@ -436,6 +571,7 @@ export async function upgradeGodSlot(
   playerId: string,
   slotId: number,
   now: number,
+  options?: { useStone?: boolean },
 ): Promise<Wp14aGodSlotMutationResponse> {
   await repos.players.findByIdForUpdate(playerId);
   const config = await getWp14aConfig(tables);
@@ -465,10 +601,48 @@ export async function upgradeGodSlot(
   if (cost.materialRows > 0 && neededMaterials.length === 0) {
     throw appError('CONFLICT', '神格槽升级材料配置无法解析', { slotId, level: currentLevel });
   }
+  let stoneSpent = 0;
   if (neededMaterials.length > 0) {
     const wallet = await loadGodElementWallet(repos, playerId);
     const missing = neededMaterials.filter((need) => (wallet[need.elementId] ?? 0) < need.amount);
-    if (missing.length > 0) {
+    if (missing.length > 0 && options?.useStone) {
+      // Wave 6A（T6A-4）：神格采矿收获的神格石（铭石 'stone'，与天神赐宝 god_collect 同一钱包键）
+      // 经玩家显式确认后可补足神格元素材料缺口；先补入元素钱包，再走下方统一原子扣减。
+      const stoneNeeded = missing.reduce(
+        (sum, need) =>
+          sum + (need.amount - (wallet[need.elementId] ?? 0)) * GOD_SLOT_STONE_PER_ELEMENT_UNIT,
+        0,
+      );
+      const paidStone = await repos.wp7.currencies.trySpend(playerId, 'stone', stoneNeeded, now);
+      if (!paidStone) {
+        const stoneAll = await repos.wp7.currencies.listByPlayer(playerId);
+        throw appError(
+          'INSUFFICIENT_RESOURCES',
+          `神格材料不足且神格石不足以补足：需神格石 ${stoneNeeded}，当前 ${stoneAll['stone'] ?? 0}`,
+          {
+            resource: 'stone',
+            required: stoneNeeded,
+            available: stoneAll['stone'] ?? 0,
+            slotId,
+            targetLevel: currentLevel + 1,
+            missing: missing.map((need) => ({
+              elementId: need.elementId,
+              required: need.amount,
+              available: wallet[need.elementId] ?? 0,
+            })),
+          },
+        );
+      }
+      stoneSpent = stoneNeeded;
+      for (const need of missing) {
+        await repos.wp7.currencies.add(
+          playerId,
+          godElementCurrencyKey(need.elementId),
+          need.amount - (wallet[need.elementId] ?? 0),
+          now,
+        );
+      }
+    } else if (missing.length > 0) {
       const first = missing[0]!;
       throw appError(
         'INSUFFICIENT_RESOURCES',
@@ -505,6 +679,9 @@ export async function upgradeGodSlot(
             refund.amount,
             now,
           );
+        }
+        if (stoneSpent > 0) {
+          await repos.wp7.currencies.add(playerId, 'stone', stoneSpent, now);
         }
         throw appError('INSUFFICIENT_RESOURCES', `神格材料不足：「${need.label}」需要 ${need.amount}`, {
           resource: godElementCurrencyKey(need.elementId),
@@ -546,6 +723,7 @@ export async function upgradeGodSlot(
     summary,
     cost,
     materials: neededMaterials,
+    stoneSpent,
     playerState,
   };
 }
@@ -585,6 +763,90 @@ export async function claimGodAchievement(
   const playerState = await settlePlayerState(repos, tables, playerId, now);
   return {
     achievement: buildGodAchievementView(achievement, nextClaimed, totalSlotLevels),
+    summary,
+    playerState,
+  };
+}
+
+/**
+ * 原版 CSGodListChengJiuActive_0x81D(group)：按分组一键激活下一阶。
+ *
+ * 语义对齐原版 GodListChengJiuUI / FormGeneral.apply_god_list_chengjiu：
+ * - 每次只激活当前连续进度的下一阶，前阶未激活不可跳阶；
+ * - 该阶全部成就行（4 条属性）在同一事务内一并写入 p9_wp14a_god_claims；
+ * - 门槛为 getGodListSlotMinLvl(group) >= 该阶 needlevel；
+ * - 激活无资源消耗，激活后立即汇入 summarizeGodListBonuses → settlePlayerState 战力。
+ */
+export async function activateGodAchievementGroup(
+  repos: Repositories,
+  tables: LoadedTables,
+  playerId: string,
+  group: number,
+  now: number,
+): Promise<Wp14aGodAchievementGroupActivateResponse> {
+  await repos.players.findByIdForUpdate(playerId);
+  const config = await getWp14aConfig(tables);
+  const tiers = collectGodAchievementGroupTiers(config.godList, group);
+  if (tiers.length === 0) {
+    throw appError('NOT_FOUND', `未找到神格成就分组: ${group}`, { group });
+  }
+  const state = await loadGodListPersistedState(repos, playerId);
+  const currentView = buildGodAchievementGroupView(
+    config.godList,
+    group,
+    state.claimedAchievementIds,
+    state.slotLevels,
+  );
+  const nextTier = tiers[currentView.level] ?? null;
+  if (!nextTier) {
+    throw appError('CONFLICT', '该分组神格成就已全部激活', {
+      group,
+      level: currentView.level,
+      maxLevel: currentView.maxLevel,
+    });
+  }
+  if (currentView.minSlotLevel < nextTier.needLevel) {
+    throw appError(
+      'PREREQUISITE_NOT_MET',
+      `该分组神格槽最低等级达到 ${nextTier.needLevel} 方可激活第 ${nextTier.index} 阶`,
+      {
+        group,
+        tierIndex: nextTier.index,
+        requiredLevel: nextTier.needLevel,
+        minSlotLevel: currentView.minSlotLevel,
+      },
+    );
+  }
+  const claimed = new Set(state.claimedAchievementIds);
+  const insertedIds: number[] = [];
+  for (const row of nextTier.rows) {
+    if (claimed.has(row.id)) continue;
+    await repos.wp14a.godClaims.insertClaim(playerId, row.id, now);
+    insertedIds.push(row.id);
+  }
+  const nextClaimed = [...state.claimedAchievementIds, ...insertedIds].sort((a, b) => a - b);
+  const summary = summarizeGodListBonuses(config.godList, {
+    slotLevels: state.slotLevels,
+    equippedSlots: state.equippedSlots,
+    claimedAchievementIds: nextClaimed,
+  });
+  const playerState = await settlePlayerState(repos, tables, playerId, now);
+  const nextView = buildGodAchievementGroupView(
+    config.godList,
+    group,
+    nextClaimed,
+    state.slotLevels,
+  );
+  return {
+    group: nextView,
+    tier: {
+      index: nextTier.index,
+      needLevel: nextTier.needLevel,
+      achievementIds: nextTier.rows.map((row) => row.id),
+      achievements: nextTier.rows.map((row) =>
+        buildGodAchievementView(row, nextClaimed, summary.totalSlotLevels),
+      ),
+    },
     summary,
     playerState,
   };

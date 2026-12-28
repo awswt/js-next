@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Crown, Sparkles } from 'lucide-react';
-import type { Wp14aGodListStateResponse, Wp14aGodSlotView } from '@js/shared';
+import type {
+  Wp14aGodAchievementGroupView,
+  Wp14aGodListStateResponse,
+  Wp14aGodSlotView,
+} from '@js/shared';
 import { formatNumber } from '../../../lib/format';
 import { formatStatLabel } from '../../../lib/zh-labels';
 import { wp14aApi } from '../../../net/wp14a-api';
@@ -8,6 +12,8 @@ import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { SealButton, StageShell, StatLine } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
+import { GodAchievementGroupsSection } from './GodAchievementGroupsSection';
+import { DivinityMinePanel } from './DivinityMinePanel';
 
 export function GodListPanel() {
   const closeModal = useUiStore((state) => state.closeModal);
@@ -19,6 +25,9 @@ export function GodListPanel() {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [achievementFilter, setAchievementFilter] = useState<'all' | 'claimable'>('all');
+  const [achievementMode, setAchievementMode] = useState<'groups' | 'single'>('groups');
+  const [groupFilter, setGroupFilter] = useState<'all' | 'ready'>('all');
+  const [viewTab, setViewTab] = useState<'god' | 'divinity'>('god');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -67,20 +76,34 @@ export function GodListPanel() {
       await load();
     });
 
-  const upgradeSlot = (slot: Wp14aGodSlotView) =>
-    run(`upgrade:${slot.id}`, async () => {
-      const res = await wp14aApi.godListUpgrade(slot.id);
+  const upgradeSlot = (slot: Wp14aGodSlotView, useStone = false) =>
+    run(useStone ? `upgrade-stone:${slot.id}` : `upgrade:${slot.id}`, async () => {
+      const res = await wp14aApi.godListUpgrade(slot.id, useStone);
       applySnapshot(res.playerState);
       pushToast({
         tone: 'success',
         title: `${slot.name}升至 Lv.${res.slot.level}`,
-        message: res.cost
-          ? res.materials.length > 0
-            ? `消耗神性元素 ${res.materials.length} 种 · 共 ${formatNumber(
-                res.materials.reduce((sum, need) => sum + need.amount, 0),
-              )}`
-            : undefined
-          : undefined,
+        message: res.stoneSpent
+          ? `使用神格石 ×${formatNumber(res.stoneSpent)} 补足材料完成升级`
+          : res.cost
+            ? res.materials.length > 0
+              ? `消耗神性元素 ${res.materials.length} 种 · 共 ${formatNumber(
+                  res.materials.reduce((sum, need) => sum + need.amount, 0),
+                )}`
+              : undefined
+            : undefined,
+      });
+      await load();
+    });
+
+  const activateGroup = (group: Wp14aGodAchievementGroupView) =>
+    run(`group-ach:${group.group}`, async () => {
+      const res = await wp14aApi.godListActivateAchievementGroup(group.group);
+      applySnapshot(res.playerState);
+      pushToast({
+        tone: 'reward',
+        title: `第 ${group.group} 组神格成就已激活至 ${res.group.level} 阶`,
+        message: `本阶 ${res.tier.achievements.length} 条成就永久加成已生效`,
       });
       await load();
     });
@@ -100,6 +123,10 @@ export function GodListPanel() {
       ? data.achievements.filter((item) => item.claimable)
       : data.achievements;
   }, [achievementFilter, data]);
+  const readyGroupCount = useMemo(
+    () => (data ? data.achievementGroups.filter((g) => g.canActivate).length : 0),
+    [data],
+  );
 
   return (
     <div data-testid="wp14a-god-list-panel" className="h-full w-full">
@@ -121,6 +148,31 @@ export function GodListPanel() {
           </div>
         ) : data ? (
           <div className="thin-scroll h-full min-h-0 overflow-y-auto p-3">
+            <div className="mb-3 flex gap-1" data-testid="god-list-view-tabs">
+              <button
+                type="button"
+                onClick={() => setViewTab('god')}
+                className={`min-h-[36px] rounded-full px-3 text-[12px] ${
+                  viewTab === 'god' ? 'bg-gold-300/20 text-gold-100' : 'text-mist-300'
+                } ${FOCUS_RING}`}
+              >
+                神格养成
+              </button>
+              <button
+                type="button"
+                data-testid="god-list-tab-divinity"
+                onClick={() => setViewTab('divinity')}
+                className={`min-h-[36px] rounded-full px-3 text-[12px] ${
+                  viewTab === 'divinity' ? 'bg-gold-300/20 text-gold-100' : 'text-mist-300'
+                } ${FOCUS_RING}`}
+              >
+                神格秘境 · 采矿
+              </button>
+            </div>
+            {viewTab === 'divinity' ? (
+              <DivinityMinePanel embedded />
+            ) : (
+              <>
             <section className="mb-3 rounded-[20px] border border-gold-300/25 bg-ink-950/45 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-[16px] font-semibold text-gold-100">
@@ -242,13 +294,31 @@ export function GodListPanel() {
                             variant="primary"
                             loading={busy === `upgrade:${slot.id}`}
                             disabled={busy !== null || slot.nextUpgrade === null}
-                            onClick={() => void upgradeSlot(slot)}
+                            onClick={() => void upgradeSlot(slot, false)}
                             className="min-h-[44px] px-3 text-[12px]"
                           >
                             {slot.nextUpgrade === null
                               ? '已满级'
                               : `升级（神性元素 ${slot.nextUpgrade.materials.length} 种）`}
                           </SealButton>
+                          {slot.nextUpgrade &&
+                          slot.nextUpgrade.materials.some(
+                            (mat) =>
+                              (data.materials.find((m) => m.elementId === mat.elementId)?.amount ??
+                                0) < mat.amount,
+                          ) ? (
+                            <SealButton
+                              variant="secondary"
+                              data-testid={`god-slot-stone-upgrade-${slot.id}`}
+                              loading={busy === `upgrade-stone:${slot.id}`}
+                              disabled={busy !== null}
+                              onClick={() => void upgradeSlot(slot, true)}
+                              className="min-h-[44px] px-3 text-[12px]"
+                              title="神格元素不足时，消耗采矿获得的神格石补足缺口完成升级"
+                            >
+                              神格石补足升级
+                            </SealButton>
+                          ) : null}
                         </div>
                       </article>
                     );
@@ -256,72 +326,114 @@ export function GodListPanel() {
                 </div>
               </section>
 
-              <section className="min-w-0">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="text-[14px] font-semibold text-gold-100">
-                    神格成就（{data.achievements.length}）
-                  </div>
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setAchievementFilter('all')}
-                      className={`min-h-[36px] rounded-full px-3 text-[12px] ${
-                        achievementFilter === 'all'
-                          ? 'bg-gold-300/20 text-gold-100'
-                          : 'text-mist-300'
-                      } ${FOCUS_RING}`}
-                    >
-                      全部
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAchievementFilter('claimable')}
-                      className={`min-h-[36px] rounded-full px-3 text-[12px] ${
-                        achievementFilter === 'claimable'
-                          ? 'bg-gold-300/20 text-gold-100'
-                          : 'text-mist-300'
-                      } ${FOCUS_RING}`}
-                    >
-                      可领取
-                    </button>
-                  </div>
-                </div>
-                <div className="thin-scroll max-h-[560px] space-y-2 overflow-y-auto pr-1">
-                  {visibleAchievements.length === 0 ? (
-                    <p className="rounded-[16px] border border-white/10 bg-white/[0.03] p-3 text-[12px] text-mist-400">
-                      当前筛选下没有可领取的神格成就。
-                    </p>
-                  ) : (
-                    visibleAchievements.map((item) => (
-                      <article
-                        key={item.id}
-                        className="flex items-center justify-between gap-2 rounded-[14px] border border-white/10 bg-white/[0.03] p-2.5"
+              <section className="min-w-0" data-testid="god-achievement-section">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-[14px] font-semibold text-gold-100">
+                    <span>神格成就（{data.achievements.length}）</span>
+                    {readyGroupCount > 0 ? (
+                      <span
+                        data-testid="god-achievement-ready-badge"
+                        className="rounded-full bg-cinnabar-500/80 px-2 py-0.5 text-[12px] text-white"
                       >
-                        <div className="min-w-0">
-                          <div className="text-[13px] font-semibold text-mist-100">
-                            成就 #{item.id} · 组{item.group}-档{item.index}
-                          </div>
-                          <div className="text-[12px] text-mist-400">
-                            累计神格等级 {item.needLevel} · {formatStatLabel(item.type)} +{formatNumber(item.param)}
-                          </div>
-                        </div>
-                        {item.claimed ? (
-                          <span className="shrink-0 text-[12px] text-jade-300">已领取</span>
-                        ) : (
-                          <SealButton
-                            variant={item.claimable ? 'primary' : 'ghost'}
-                            loading={busy === `ach:${item.id}`}
-                            disabled={busy !== null || !item.claimable}
-                            onClick={() => void claimAchievement(item.id)}
-                            className="min-h-[40px] shrink-0 px-3 text-[12px]"
-                          >
-                            {item.claimable ? '领取' : '未达成'}
-                          </SealButton>
-                        )}
-                      </article>
-                    ))
-                  )}
+                        {readyGroupCount} 组可激活
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setAchievementMode('groups')}
+                      className={`min-h-[36px] rounded-full px-3 text-[12px] ${
+                        achievementMode === 'groups' ? 'bg-gold-300/20 text-gold-100' : 'text-mist-300'
+                      } ${FOCUS_RING}`}
+                    >
+                      分组
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAchievementMode('single')}
+                      className={`min-h-[36px] rounded-full px-3 text-[12px] ${
+                        achievementMode === 'single' ? 'bg-gold-300/20 text-gold-100' : 'text-mist-300'
+                      } ${FOCUS_RING}`}
+                    >
+                      单条
+                    </button>
+                  </div>
                 </div>
+
+                {achievementMode === 'groups' ? (
+                  <GodAchievementGroupsSection
+                    groups={data?.achievementGroups ?? []}
+                    readyCount={readyGroupCount}
+                    groupFilter={groupFilter}
+                    busyKey={busy}
+                    onGroupFilterChange={setGroupFilter}
+                    onActivate={(group) => void activateGroup(group)}
+                  />
+                ) : (
+                  <>
+                    <div className="mb-2 flex justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setAchievementFilter('all')}
+                        className={`min-h-[36px] rounded-full px-3 text-[12px] ${
+                          achievementFilter === 'all'
+                            ? 'bg-gold-300/20 text-gold-100'
+                            : 'text-mist-300'
+                        } ${FOCUS_RING}`}
+                      >
+                        全部
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAchievementFilter('claimable')}
+                        className={`min-h-[36px] rounded-full px-3 text-[12px] ${
+                          achievementFilter === 'claimable'
+                            ? 'bg-gold-300/20 text-gold-100'
+                            : 'text-mist-300'
+                        } ${FOCUS_RING}`}
+                      >
+                        可领取
+                      </button>
+                    </div>
+                    <div className="thin-scroll max-h-[560px] space-y-2 overflow-y-auto pr-1">
+                      {visibleAchievements.length === 0 ? (
+                        <p className="rounded-[16px] border border-white/10 bg-white/[0.03] p-3 text-[12px] text-mist-400">
+                          当前筛选下没有可领取的神格成就。
+                        </p>
+                      ) : (
+                        visibleAchievements.map((item) => (
+                          <article
+                            key={item.id}
+                            className="flex items-center justify-between gap-2 rounded-[14px] border border-white/10 bg-white/[0.03] p-2.5"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-[13px] font-semibold text-mist-100">
+                                成就 #{item.id} · 组{item.group}-档{item.index}
+                              </div>
+                              <div className="text-[12px] text-mist-400">
+                                累计神格等级 {item.needLevel} · {formatStatLabel(item.type)} +{formatNumber(item.param)}
+                              </div>
+                            </div>
+                            {item.claimed ? (
+                              <span className="shrink-0 text-[12px] text-jade-300">已领取</span>
+                            ) : (
+                              <SealButton
+                                variant={item.claimable ? 'primary' : 'ghost'}
+                                loading={busy === `ach:${item.id}`}
+                                disabled={busy !== null || !item.claimable}
+                                onClick={() => void claimAchievement(item.id)}
+                                className="min-h-[40px] shrink-0 px-3 text-[12px]"
+                              >
+                                {item.claimable ? '领取' : '未达成'}
+                              </SealButton>
+                            )}
+                          </article>
+                        ))
+                      )}
+                    </div>
+                  </>
+                )}
                 <div className="mt-3 rounded-[14px] border border-gold-300/20 bg-gold-300/5 p-3 text-[12px] text-mist-300">
                   神性元素 {data.elements.length} 种 · 神格槽升级消耗神性元素材料；
                   {data.skillUpgradeRows.length > 0
@@ -330,6 +442,8 @@ export function GodListPanel() {
                 </div>
               </section>
             </div>
+              </>
+            )}
           </div>
         ) : null}
       </StageShell>

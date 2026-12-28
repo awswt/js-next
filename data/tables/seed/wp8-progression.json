@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "meta": {
     "source": "raw_assets/_decoded_tables.pkl",
-    "tableCount": 28,
-    "totalRows": 15796,
+    "tableCount": 29,
+    "totalRows": 15798,
     "tableCounts": {
       "general_book_templates": 83,
       "general_book_user_armys": 614,
@@ -35,7 +35,8 @@
       "general_book_guards": 83,
       "divine_trial_stages": 9,
       "divine_general_settings": 1,
-      "divine_general_training": 49
+      "divine_general_training": 49,
+      "orange_soul_exchanges": 2
     },
     "missing": [
       {
@@ -161322,6 +161323,20 @@
         "id": 49,
         "level": 50,
         "exp": 5300
+      }
+    ],
+    "orange_soul_exchanges": [
+      {
+        "id": 2,
+        "orange_cost": 120,
+        "skill_point": 240,
+        "chance": 100
+      },
+      {
+        "id": 4,
+        "orange_cost": 120,
+        "skill_point": 480,
+        "chance": 100
       }
     ]
   }

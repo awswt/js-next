@@ -6,10 +6,14 @@
  * performed server-side from the loaded WP8 table pack.
  */
 import { randomUUID } from 'node:crypto';
+import { sql, type SQL } from 'drizzle-orm';
 import {
   Wp8ActiveChallengeSchema,
   Wp8BookCopyJobSchema,
   Wp8GeneralStarPoolEntrySchema,
+  SHENGJIE_BAODI_THRESHOLD,
+  SHENGJIE_HIGH_RANK,
+  SHENGJIE_SEAL_CURRENCY,
   applyGeneralStarExp,
   buildDivineTrialRewards,
   bookCopyCooldownRemainingMs,
@@ -39,13 +43,19 @@ import {
   getGeneralUpgradeMaxLevel,
   getGeneralUpgradeNext,
   getShengjieUpgradeStep,
+  listShengjieBagIds,
   parseWp8GeneralId,
   resolveDivineTraining,
   resolveGeneralBookBonusLabel,
+  resolveOrangeSoulTierExchange,
+  resolveShengjieBagDraw,
+  resolveShengjieBaodiDraw,
   resolveShengjieDraw,
   simulateBattle,
+  getOrangeSoulExchangeTiers,
   wp8BookId,
   wp8GeneralId,
+  wp8ShengjieTemplateId,
   type BattleReport,
   type BattleUnitSnapshot,
   type Wp8ActionResponse,
@@ -92,16 +102,39 @@ interface StarState {
   refreshUsed: number;
   pool: Wp8GeneralStarPoolEntry[];
   selectedPoolId: string | null;
+  lineupPoolIds: string[];
+  deadPoolIds: string[];
   active: Wp8ActiveChallenge | null;
 }
 
-function parsePool(raw: string): Wp8GeneralStarPoolEntry[] {
+function parseStringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+function parseStarPoolEnvelope(raw: string): {
+  pool: Wp8GeneralStarPoolEntry[];
+  lineupPoolIds: string[];
+  deadPoolIds: string[];
+} {
   try {
-    const parsed = Wp8GeneralStarPoolEntrySchema.array().safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : [];
+    const value = JSON.parse(raw) as unknown;
+    if (Array.isArray(value)) {
+      const parsed = Wp8GeneralStarPoolEntrySchema.array().safeParse(value);
+      return { pool: parsed.success ? parsed.data : [], lineupPoolIds: [], deadPoolIds: [] };
+    }
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const envelope = value as { pool?: unknown; lineupPoolIds?: unknown; deadPoolIds?: unknown };
+      const parsed = Wp8GeneralStarPoolEntrySchema.array().safeParse(envelope.pool);
+      return {
+        pool: parsed.success ? parsed.data : [],
+        lineupPoolIds: parseStringList(envelope.lineupPoolIds),
+        deadPoolIds: parseStringList(envelope.deadPoolIds),
+      };
+    }
   } catch {
-    return [];
+    // 损坏 JSON 回退为空池。
   }
+  return { pool: [], lineupPoolIds: [], deadPoolIds: [] };
 }
 
 function parseActive(raw: string): Wp8ActiveChallenge | null {
@@ -123,19 +156,30 @@ function normalizeStar(row: PlayerGeneralStarRow | null, today: string): StarSta
       refreshUsed: 0,
       pool: [],
       selectedPoolId: null,
+      lineupPoolIds: [],
+      deadPoolIds: [],
       active: null,
     };
   }
   const sameDay = row.dailyDateKey === today;
+  const parsedPool = parseStarPoolEnvelope(row.poolJson);
+  const validPoolIds = new Set(parsedPool.pool.map((entry) => entry.id));
+  const lineupPoolIds = parsedPool.lineupPoolIds.filter((id) => validPoolIds.has(id));
+  const active = parseActive(row.activeChallengeJson);
+  const storedDead = parsedPool.deadPoolIds.filter((id) => validPoolIds.has(id));
+  const activeDead = (active?.deadPoolIds ?? []).filter((id) => validPoolIds.has(id));
+  const deadPoolIds = Array.from(new Set([...storedDead, ...activeDead]));
   return {
     starLevel: Math.max(0, row.starLevel),
     starExp: Math.max(0, row.starExp),
     dailyDateKey: today,
     dailyUsed: sameDay ? Math.max(0, row.dailyUsed) : 0,
     refreshUsed: sameDay ? Math.max(0, row.refreshUsed) : 0,
-    pool: parsePool(row.poolJson),
+    pool: parsedPool.pool,
     selectedPoolId: row.selectedPoolId,
-    active: parseActive(row.activeChallengeJson),
+    lineupPoolIds,
+    deadPoolIds,
+    active,
   };
 }
 
@@ -152,11 +196,116 @@ async function saveStar(
     dailyDateKey: state.dailyDateKey,
     dailyUsed: state.dailyUsed,
     refreshUsed: state.refreshUsed,
-    poolJson: JSON.stringify(state.pool),
+    poolJson: JSON.stringify({
+      pool: state.pool,
+      lineupPoolIds: state.lineupPoolIds,
+      deadPoolIds: state.deadPoolIds,
+    }),
     selectedPoolId: state.selectedPoolId,
     activeChallengeJson: JSON.stringify(state.active),
     updatedAt: now,
   });
+}
+
+interface ShengjieLotteryRow {
+  playerId: string;
+  bagId: number;
+  freeTimes: number;
+  moneyTimes: number;
+  goldTimes: number;
+  baodiTimes: number;
+  dateKey: string;
+}
+
+async function queryRawRows<T>(exec: DbExecutor, query: SQL): Promise<T[]> {
+  const candidate = exec as unknown as {
+    all?: (q: SQL) => Promise<unknown>;
+    execute?: (q: SQL) => Promise<unknown>;
+  };
+  if (typeof candidate.all === 'function') {
+    const rows = await candidate.all(query);
+    return Array.isArray(rows) ? (rows as T[]) : [];
+  }
+  if (typeof candidate.execute === 'function') {
+    const result = await candidate.execute(query);
+    if (Array.isArray(result)) return result as T[];
+    const rows = (result as { rows?: unknown } | null)?.rows;
+    return Array.isArray(rows) ? (rows as T[]) : [];
+  }
+  return [];
+}
+
+async function runRawStatement(exec: DbExecutor, query: SQL): Promise<void> {
+  const candidate = exec as unknown as {
+    run?: (q: SQL) => Promise<unknown>;
+    execute?: (q: SQL) => Promise<unknown>;
+  };
+  if (typeof candidate.run === 'function') {
+    await candidate.run(query);
+    return;
+  }
+  if (typeof candidate.execute === 'function') {
+    await candidate.execute(query);
+  }
+}
+
+async function readShengjieLotteryRow(
+  exec: DbExecutor | undefined,
+  playerId: string,
+): Promise<ShengjieLotteryRow | null> {
+  if (!exec) return null;
+  try {
+    const rows = await queryRawRows<Record<string, unknown>>(
+      exec,
+      sql`SELECT player_id, bag_id, free_times, money_times, gold_times, baodi_times, date_key FROM player_shengjie_lottery_state WHERE player_id = ${playerId} LIMIT 1`,
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      playerId,
+      bagId: Number(row.bag_id ?? 0),
+      freeTimes: Number(row.free_times ?? 0),
+      moneyTimes: Number(row.money_times ?? 0),
+      goldTimes: Number(row.gold_times ?? 0),
+      baodiTimes: Number(row.baodi_times ?? 0),
+      dateKey: String(row.date_key ?? ''),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** 先 SELECT 后 UPDATE/INSERT（兼容 SQLite/PG），并在事务内执行。 */
+async function writeShengjieLotteryRow(
+  exec: DbExecutor | undefined,
+  row: ShengjieLotteryRow,
+  now: number,
+): Promise<void> {
+  if (!exec) return;
+  try {
+    const existing = await queryRawRows<{ player_id: string }>(
+      exec,
+      sql`SELECT player_id FROM player_shengjie_lottery_state WHERE player_id = ${row.playerId} LIMIT 1`,
+    );
+    if (existing.length > 0) {
+      await runRawStatement(
+        exec,
+        sql`UPDATE player_shengjie_lottery_state
+          SET bag_id = ${row.bagId}, free_times = ${row.freeTimes}, money_times = ${row.moneyTimes}, gold_times = ${row.goldTimes}, baodi_times = ${row.baodiTimes}, date_key = ${row.dateKey}, updated_at = ${now}
+          WHERE player_id = ${row.playerId}`,
+      );
+    } else {
+      await runRawStatement(
+        exec,
+        sql`INSERT INTO player_shengjie_lottery_state (player_id, bag_id, free_times, money_times, gold_times, baodi_times, date_key, updated_at)
+          VALUES (${row.playerId}, ${row.bagId}, ${row.freeTimes}, ${row.moneyTimes}, ${row.goldTimes}, ${row.baodiTimes}, ${row.dateKey}, ${now})`,
+      );
+    }
+  } catch (error) {
+    // 表尚未建（极少数绕过 ensure 的直调场景）时保底不炸主流程；正常路由均已 ensure。
+    const message = error instanceof Error ? error.message : String(error);
+    if (!/no such table|does not exist/i.test(message)) throw error;
+  }
 }
 
 function normalizeQueue(raw: string): Wp8BookCopyJob[] {
@@ -327,7 +476,7 @@ function cardView(
     upgradeId: row.upgradeId,
     maxUpgradeId: template?.upgrade_max_id ?? row.upgradeId,
     source:
-      row.source === 'money' || row.source === 'gold' || row.source === 'seed'
+      row.source === 'money' || row.source === 'gold' || row.source === 'seed' || row.source === 'buy'
         ? row.source
         : 'free',
     acquiredDateKey: row.acquiredDateKey,
@@ -382,6 +531,7 @@ export async function getWp8ProgressionState(
   loadedTables: LoadedTables,
   playerId: string,
   now: number,
+  executor?: DbExecutor,
 ): Promise<Wp8ProgressionState> {
   const pack = await loadWp8ProgressionPack(loadedTables);
   const today = utcDateString(now);
@@ -425,6 +575,9 @@ export async function getWp8ProgressionState(
   const freeCount = sourceCount('free');
   const moneyCount = sourceCount('money');
   const goldCount = sourceCount('gold');
+  const lotteryRow = await readShengjieLotteryRow(executor, playerId);
+  const bagIds = listShengjieBagIds(pack.tables);
+  const generalSeal = await repos.wp7.currencies.get(playerId, SHENGJIE_SEAL_CURRENCY);
   const costForNext = (nextTime: number) =>
     lotteryCosts.find((row) => row.times >= nextTime) ?? lotteryCosts[lotteryCosts.length - 1];
   const nextMoneyCost = costForNext(moneyCount + 1);
@@ -481,6 +634,9 @@ export async function getWp8ProgressionState(
       reviveFreeLimit: params.revive_free_times,
       reviveGoldCost: params.revive_gold_cost,
       breakthroughChancePct: generalStarBreakthroughChancePct(pack.tables, star.starLevel),
+      lineupPoolIds: star.lineupPoolIds,
+      deadPoolIds: star.deadPoolIds,
+      currentRound: star.active?.round ?? Math.min(params.max_round, Math.max(1, star.starLevel + 1)),
     },
     shengjie: {
       cards: cards.map((row) => cardView(pack, row)),
@@ -491,6 +647,11 @@ export async function getWp8ProgressionState(
       moneyCost: nextMoneyCost?.money_cost ?? 0,
       goldCost: nextGoldCost?.gold_cost ?? 0,
       resonances: computeShengjieResonanceStatus(pack.tables, cards.length),
+      bagId: lotteryRow && lotteryRow.bagId > 0 ? lotteryRow.bagId : (bagIds[0] ?? 1),
+      bags: bagIds,
+      baodiTimes: lotteryRow?.baodiTimes ?? 0,
+      baodiThreshold: SHENGJIE_BAODI_THRESHOLD,
+      generalSeal,
     },
     divineGeneral: {
       level: divine.level,
@@ -526,6 +687,7 @@ export async function getWp8ProgressionState(
         copperCost: divineSettings.train_copper_cost,
         maxLevel: divineSettings.train_max_level,
       },
+      orangeSoulTiers: getOrangeSoulExchangeTiers(pack.tables),
       trials: [...(pack.tables.divine_trial_stages ?? [])]
         .filter((stage) => {
           const tree = pack.tables.divine_general_star_starts.find(
@@ -790,12 +952,20 @@ export async function drawShengjieCard(
   now: number,
   seed: number,
   mode: 'free' | 'money' | 'gold',
+  bagIdInput?: number,
+  executor?: DbExecutor,
 ): Promise<Record<string, unknown>> {
   const pack = await loadWp8ProgressionPack(loadedTables);
   let player = await lockPlayer(repos, playerId);
   const today = utcDateString(now);
   const lottery = pack.tables.general_shengjie_lotterys[0];
   if (!lottery) throw appError('INTERNAL_ERROR', '升阶抽卡配置缺失');
+  const validBagIds = listShengjieBagIds(pack.tables);
+  if (bagIdInput !== undefined && !validBagIds.includes(bagIdInput)) {
+    throw appError('VALIDATION_ERROR', `非法圣阶卡包 bagId：${bagIdInput}`, {
+      validBagIds,
+    });
+  }
   const usedToday = await repos.wp8.shengjieCards.countBySourceDate(playerId, mode, today);
   const limit =
     mode === 'free' ? lottery.free_times : mode === 'money' ? lottery.money_times : lottery.gold_times;
@@ -819,7 +989,15 @@ export async function drawShengjieCard(
   }
   player = await chargeCurrency(repos, player, currency, cost, now);
 
-  const outcome = resolveShengjieDraw(pack.tables, seed >>> 0);
+  // 保底计数跨 UTC 日累计（原版保底不清零，仅 free/money/gold 日次数按日切重置）。
+  const previousLottery = await readShengjieLotteryRow(executor, playerId);
+  const priorBaodi = previousLottery?.baodiTimes ?? 0;
+  const isBaodi = priorBaodi + 1 >= SHENGJIE_BAODI_THRESHOLD;
+  const outcome = isBaodi
+    ? resolveShengjieBaodiDraw(pack.tables, bagIdInput, seed >>> 0)
+    : bagIdInput !== undefined
+      ? resolveShengjieBagDraw(pack.tables, bagIdInput, seed >>> 0)
+      : resolveShengjieDraw(pack.tables, seed >>> 0);
   if (!outcome) throw appError('INTERNAL_ERROR', '升阶卡池配置为空');
   const inserted = await repos.wp8.shengjieCards.insert({
     id: randomUUID(),
@@ -831,6 +1009,25 @@ export async function drawShengjieCard(
     createdAt: now,
     updatedAt: now,
   });
+  const isHighTier =
+    outcome.rank === SHENGJIE_HIGH_RANK || outcome.template.card_rank === SHENGJIE_HIGH_RANK;
+  const nextBaodi = isHighTier ? 0 : priorBaodi + 1;
+  const freeAfter = await repos.wp8.shengjieCards.countBySourceDate(playerId, 'free', today);
+  const moneyAfter = await repos.wp8.shengjieCards.countBySourceDate(playerId, 'money', today);
+  const goldAfter = await repos.wp8.shengjieCards.countBySourceDate(playerId, 'gold', today);
+  await writeShengjieLotteryRow(
+    executor,
+    {
+      playerId,
+      bagId: bagIdInput ?? (previousLottery?.bagId ?? 0),
+      freeTimes: freeAfter,
+      moneyTimes: moneyAfter,
+      goldTimes: goldAfter,
+      baodiTimes: nextBaodi,
+      dateKey: today,
+    },
+    now,
+  );
   await settlePlayerState(repos, loadedTables, playerId, now);
   return {
     card: cardView(pack, inserted),
@@ -839,6 +1036,137 @@ export async function drawShengjieCard(
     cost: { currency, amount: cost },
     usedToday: usedToday + 1,
     dailyLimit: limit,
+    isBaodi,
+    baodiTimes: nextBaodi,
+  };
+}
+
+function resolveShengjieTargetTemplate(
+  pack: Awaited<ReturnType<typeof loadWp8ProgressionPack>>,
+  input: { templateId?: string; originId?: number },
+): NonNullable<ReturnType<typeof findShengjieTemplateById>> {
+  if (input.templateId !== undefined) {
+    const byId = findShengjieTemplateById(pack.tables, input.templateId);
+    if (!byId) throw appError('NOT_FOUND', `圣阶模板不存在：${input.templateId}`);
+    if (input.originId !== undefined && byId.origin_id !== input.originId) {
+      throw appError('VALIDATION_ERROR', 'templateId 与 originId 不匹配');
+    }
+    return byId;
+  }
+  if (input.originId !== undefined) {
+    const candidates = pack.tables.general_shengjie_templates
+      .filter((row) => row.origin_id === input.originId)
+      .sort((a, b) => a.upgrade_start_id - b.upgrade_start_id);
+    const found = candidates[0];
+    if (found) return found;
+    throw appError('NOT_FOUND', `未找到 origin_id=${input.originId} 对应的圣阶模板`);
+  }
+  throw appError('VALIDATION_ERROR', '缺少 templateId 或 originId');
+}
+
+export async function disassembleShengjieCard(
+  repos: Repositories,
+  loadedTables: LoadedTables,
+  playerId: string,
+  input: { cardId?: string; templateId?: string; originId?: number; count?: number },
+  now: number,
+): Promise<Record<string, unknown>> {
+  const pack = await loadWp8ProgressionPack(loadedTables);
+  await lockPlayer(repos, playerId);
+  let template: NonNullable<ReturnType<typeof findShengjieTemplateById>>;
+  let firstCard: PlayerShengjieCardRow | null = null;
+  const count = input.count ?? 1;
+  if (input.cardId !== undefined) {
+    firstCard = await repos.wp8.shengjieCards.findById(playerId, input.cardId);
+    if (!firstCard) throw appError('NOT_FOUND', '卡牌不存在或不属于当前玩家');
+    const found = findShengjieTemplateById(pack.tables, firstCard.templateId);
+    if (!found) throw appError('INTERNAL_ERROR', '卡牌模板不存在');
+    template = found;
+  } else {
+    template = resolveShengjieTargetTemplate(pack, input);
+  }
+  const canonicalTemplateId = wp8ShengjieTemplateId(template.upgrade_start_id);
+  const owned = await repos.wp8.shengjieCards.listByTemplate(playerId, canonicalTemplateId);
+  const ordered = firstCard
+    ? [firstCard, ...owned.filter((row) => row.id !== firstCard!.id)]
+    : owned;
+  if (count < 1 || ordered.length < count) {
+    throw appError('PREREQUISITE_NOT_MET', `同名圣阶卡不足（需要 ${count} 张，持有 ${ordered.length} 张）`, {
+      required: count,
+      available: ordered.length,
+    });
+  }
+  const selected = ordered.slice(0, count);
+  const set = pack.tables.general_shengjie_sets.find((row) => row.rank === template.card_rank);
+  const perCard = Math.max(0, set?.disassemble_num ?? 0);
+  const sealGained = perCard * count;
+  for (const row of selected) {
+    await repos.wp8.shengjieCards.remove(playerId, row.id);
+  }
+  const generalSeal = await repos.wp7.currencies.add(
+    playerId,
+    SHENGJIE_SEAL_CURRENCY,
+    sealGained,
+    now,
+  );
+  await settlePlayerState(repos, loadedTables, playerId, now);
+  return {
+    disassembledCount: count,
+    sealGained,
+    generalSeal,
+    cardIds: selected.map((row) => row.id),
+    cardRank: template.card_rank,
+  };
+}
+
+export async function buyShengjieCard(
+  repos: Repositories,
+  loadedTables: LoadedTables,
+  playerId: string,
+  input: { templateId?: string; originId?: number },
+  now: number,
+): Promise<Record<string, unknown>> {
+  const pack = await loadWp8ProgressionPack(loadedTables);
+  await lockPlayer(repos, playerId);
+  const template = resolveShengjieTargetTemplate(pack, input);
+  const canonicalTemplateId = wp8ShengjieTemplateId(template.upgrade_start_id);
+  const set = pack.tables.general_shengjie_sets.find((row) => row.rank === template.card_rank);
+  if (!set) throw appError('INTERNAL_ERROR', `圣阶品阶 ${template.card_rank} 配置缺失`);
+  const sealCost = Math.max(0, set.buy_num);
+  if (sealCost > 0) {
+    const spent = await repos.wp7.currencies.trySpend(
+      playerId,
+      SHENGJIE_SEAL_CURRENCY,
+      sealCost,
+      now,
+    );
+    if (!spent) {
+      const available = await repos.wp7.currencies.get(playerId, SHENGJIE_SEAL_CURRENCY);
+      throw appError('INSUFFICIENT_RESOURCES', `圣阶碎片不足（需要 ${sealCost}，当前 ${available}）`, {
+        required: sealCost,
+        available,
+      });
+    }
+  }
+  const today = utcDateString(now);
+  const inserted = await repos.wp8.shengjieCards.insert({
+    id: randomUUID(),
+    playerId,
+    templateId: canonicalTemplateId,
+    upgradeId: template.upgrade_start_id,
+    source: 'buy',
+    acquiredDateKey: today,
+    createdAt: now,
+    updatedAt: now,
+  });
+  const generalSeal = await repos.wp7.currencies.get(playerId, SHENGJIE_SEAL_CURRENCY);
+  await settlePlayerState(repos, loadedTables, playerId, now);
+  return {
+    card: cardView(pack, inserted),
+    templateId: canonicalTemplateId,
+    sealCost,
+    generalSeal,
+    kind: 'buy',
   };
 }
 
@@ -986,9 +1314,21 @@ async function simulateGeneralStarBattle(
     fairyId: player.fairyId ?? null,
   });
   const units: BattleUnitSnapshot[] = [...ctx.units];
-  const selectedId = star.selectedPoolId;
-  const selected = star.pool.find((entry) => entry.id === selectedId);
-  if (selected) {
+  // 多将上阵：lineupPoolIds 非空时注入全部存活候选（跳过阵亡将）；否则回退旧 selectedPoolId 单将逻辑。
+  const isMultiLineup = star.lineupPoolIds.length > 0;
+  const deadSet = new Set(star.deadPoolIds);
+  const lineupIds = isMultiLineup
+    ? star.lineupPoolIds
+    : star.selectedPoolId
+      ? [star.selectedPoolId]
+      : [];
+  const deployed = new Set<string>();
+  for (const poolEntryId of lineupIds) {
+    if (isMultiLineup && deadSet.has(poolEntryId)) continue;
+    if (deployed.has(poolEntryId)) continue;
+    deployed.add(poolEntryId);
+    const selected = star.pool.find((entry) => entry.id === poolEntryId);
+    if (!selected) continue;
     const hero = loadedTables.heroesById.get(selected.templateId);
     if (hero) {
       const occupied = new Set(units.map((unit) => unit.slot));
@@ -1047,6 +1387,9 @@ export async function refreshGeneralStarPool(
   player = await chargeCurrency(repos, player, quote.currency, quote.amount, now);
   star.pool = buildGeneralStarPoolEntries(pack.tables, loadedTables.heroes, seed >>> 0);
   if (!star.pool.some((entry) => entry.id === star.selectedPoolId)) star.selectedPoolId = null;
+  const refreshedIds = new Set(star.pool.map((entry) => entry.id));
+  star.lineupPoolIds = star.lineupPoolIds.filter((id) => refreshedIds.has(id));
+  star.deadPoolIds = star.deadPoolIds.filter((id) => refreshedIds.has(id));
   star.refreshUsed += 1;
   star.dailyDateKey = today;
   await saveStar(repos, playerId, star, now);
@@ -1057,19 +1400,40 @@ export async function selectGeneralStarGeneral(
   repos: Repositories,
   loadedTables: LoadedTables,
   playerId: string,
-  poolId: string,
+  poolIdOrInput: string | { poolId?: string; poolIds?: string[] },
   now: number,
 ): Promise<Record<string, unknown>> {
   await lockPlayer(repos, playerId);
   const today = utcDateString(now);
   const star = normalizeStar(await repos.wp8.generalStar.findByPlayerId(playerId), today);
   if (star.pool.length === 0) throw appError('PREREQUISITE_NOT_MET', '请先刷新将星池');
-  const entry = star.pool.find((item) => item.id === poolId);
-  if (!entry) throw appError('NOT_FOUND', `将星池不存在该候选：${poolId}`);
-  star.selectedPoolId = entry.id;
+  const requestedIds = typeof poolIdOrInput === 'string'
+    ? [poolIdOrInput]
+    : (poolIdOrInput.poolIds && poolIdOrInput.poolIds.length > 0
+        ? poolIdOrInput.poolIds
+        : poolIdOrInput.poolId
+          ? [poolIdOrInput.poolId]
+          : []);
+  const uniqueIds = Array.from(new Set(requestedIds));
+  if (uniqueIds.length === 0 || uniqueIds.length > 5) {
+    throw appError('VALIDATION_ERROR', '将星上阵数量须为 1~5 名');
+  }
+  for (const id of uniqueIds) {
+    if (!star.pool.some((item) => item.id === id)) {
+      throw appError('NOT_FOUND', `将星池不存在该候选：${id}`);
+    }
+  }
+  star.lineupPoolIds = uniqueIds;
+  const preferred =
+    typeof poolIdOrInput !== 'string' && poolIdOrInput.poolId && uniqueIds.includes(poolIdOrInput.poolId)
+      ? poolIdOrInput.poolId
+      : uniqueIds[0]!;
+  star.selectedPoolId = preferred;
+  star.deadPoolIds = star.deadPoolIds.filter((id) => uniqueIds.includes(id));
   star.dailyDateKey = today;
   await saveStar(repos, playerId, star, now);
-  return { selected: entry };
+  const selected = star.pool.find((item) => item.id === star.selectedPoolId)!;
+  return { selected, lineupPoolIds: star.lineupPoolIds };
 }
 
 export async function challengeGeneralStar(
@@ -1113,7 +1477,7 @@ export async function challengeGeneralStar(
     star.selectedPoolId = star.pool[0]?.id ?? null;
   }
 
-  const round = Math.min(5, Math.max(1, star.starLevel + 1));
+  const round = Math.min(params.max_round, Math.max(1, star.starLevel + 1));
   const enemyCount = generalStarEnemyCount(pack.tables, round);
   const enemyTemplateIds = chooseEnemyTemplates(loadedTables, pack, enemyCount, seeds[0] ?? 1);
   const battleSeed = seeds[1] ?? 1;
@@ -1145,7 +1509,14 @@ export async function challengeGeneralStar(
     star.starExp = applied.exp;
     breakthrough = applied.attempts;
     star.active = null;
+    star.deadPoolIds = [];
   } else {
+    const deployedIds = star.lineupPoolIds.length > 0
+      ? star.lineupPoolIds.filter((id) => !star.deadPoolIds.includes(id))
+      : star.selectedPoolId
+        ? [star.selectedPoolId]
+        : [];
+    star.deadPoolIds = Array.from(new Set([...star.deadPoolIds, ...deployedIds]));
     star.active = {
       id: randomUUID(),
       enemyTemplateIds,
@@ -1155,6 +1526,7 @@ export async function challengeGeneralStar(
       won: false,
       rounds,
       createdAt: now,
+      ...(star.deadPoolIds.length > 0 ? { deadPoolIds: star.deadPoolIds } : {}),
     };
   }
   star.dailyUsed += 1;
@@ -1180,23 +1552,61 @@ export async function reviveGeneralStarChallenge(
   playerId: string,
   now: number,
   seeds: readonly number[],
-  challengeId?: string,
+  challengeIdOrInput?: string | { challengeId?: string; heroId?: string; poolId?: string },
 ): Promise<Record<string, unknown>> {
   const pack = await loadWp8ProgressionPack(loadedTables);
   let player = await lockPlayer(repos, playerId);
   const today = utcDateString(now);
   const star = normalizeStar(await repos.wp8.generalStar.findByPlayerId(playerId), today);
+  const input = typeof challengeIdOrInput === 'string' || challengeIdOrInput === undefined
+    ? { challengeId: typeof challengeIdOrInput === 'string' ? challengeIdOrInput : undefined }
+    : challengeIdOrInput;
   if (!star.active || star.active.won) {
     throw appError('CONFLICT', '当前没有可复活的将星挑战');
   }
-  if (challengeId && star.active.id !== challengeId) {
+  if (input.challengeId && star.active.id !== input.challengeId) {
     throw appError('CONFLICT', '挑战编号不匹配');
+  }
+  const targeted = Boolean(input.heroId || input.poolId);
+  let targetPoolId: string | null = null;
+  if (targeted) {
+    const key = input.poolId ?? input.heroId!;
+    const entry = star.pool.find(
+      (item) =>
+        item.id === key ||
+        item.templateId === key ||
+        String(item.sourceTemplateId) === key ||
+        (input.heroId !== undefined && (item.templateId === input.heroId || item.id === input.heroId)),
+    );
+    if (!entry) throw appError('NOT_FOUND', `将星池不存在该复活候选：${key}`);
+    targetPoolId = entry.id;
   }
   const params = getGeneralStarParams(pack.tables);
   const freeRemaining = Math.max(0, params.revive_free_times - star.active.usedRevives);
   const free = freeRemaining > 0;
   const cost = free ? 0 : params.revive_gold_cost;
   if (!free) player = await chargeCurrency(repos, player, 'gold', cost, now);
+
+  const nextDeadIds = targetPoolId
+    ? star.deadPoolIds.filter((id) => id !== targetPoolId)
+    : star.deadPoolIds;
+  const battleStar: StarState = targetPoolId
+    ? {
+        ...star,
+        selectedPoolId: targetPoolId,
+        lineupPoolIds: Array.from(
+          new Set([
+            ...(star.lineupPoolIds.length > 0
+              ? star.lineupPoolIds
+              : star.selectedPoolId
+                ? [star.selectedPoolId]
+                : []),
+            targetPoolId,
+          ]),
+        ),
+        deadPoolIds: nextDeadIds,
+      }
+    : star;
 
   const battleSeed = seeds[0] ?? 1;
   const report = await simulateGeneralStarBattle(
@@ -1205,7 +1615,7 @@ export async function reviveGeneralStarChallenge(
     pack,
     player,
     playerId,
-    star,
+    battleStar,
     star.active.enemyTemplateIds,
     battleSeed,
   );
@@ -1225,13 +1635,16 @@ export async function reviveGeneralStarChallenge(
     star.starExp = applied.exp;
     breakthrough = applied.attempts;
     star.active = null;
+    star.deadPoolIds = [];
   } else {
+    star.deadPoolIds = nextDeadIds;
     star.active = {
       ...star.active,
       seed: battleSeed,
       usedRevives: star.active.usedRevives + 1,
       won: false,
       rounds: report.summary.roundsPlayed,
+      ...(nextDeadIds.length > 0 ? { deadPoolIds: nextDeadIds } : {}),
     };
   }
   star.dailyDateKey = today;
@@ -1246,6 +1659,8 @@ export async function reviveGeneralStarChallenge(
     breakthrough,
     battleReport: report,
     activeChallenge: star.active,
+    deadPoolIds: star.deadPoolIds,
+    ...(targetPoolId ? { poolId: targetPoolId } : {}),
   };
 }
 
@@ -1327,6 +1742,8 @@ export async function exchangeDivineGeneral(
   now: number,
   kind: 'soul' | 'skill',
   amountInput = 1,
+  tierId?: number,
+  seed = 1,
 ): Promise<Record<string, unknown>> {
   const pack = await loadWp8ProgressionPack(loadedTables);
   let player = await lockPlayer(repos, playerId);
@@ -1357,6 +1774,35 @@ export async function exchangeDivineGeneral(
       copperCost,
       soulBoughtToday: divine.soulBoughtToday,
       dailySoulLimit: limitCheck.limit,
+    };
+  }
+  // T6A-5：传入 tierId 时按 orange_soul_exchanges 档位扣 orange_cost*amount，按 chance 发 skill_point*amount。
+  if (tierId !== undefined) {
+    const resolved = resolveOrangeSoulTierExchange(pack.tables, tierId, amount, seed >>> 0);
+    if (!resolved) {
+      throw appError('NOT_FOUND', `橙魂兑换档位不存在：${tierId}`, { tierId });
+    }
+    const soulCost = resolved.orangeCost;
+    if (divine.soul < soulCost) {
+      throw appError('INSUFFICIENT_RESOURCES', '橙魂不足，无法按档位兑换技能点', {
+        required: soulCost,
+        available: divine.soul,
+        tierId,
+      });
+    }
+    divine.soul -= soulCost;
+    divine.skillPoints += resolved.skillPoints;
+    await saveDivine(repos, playerId, divine, today, now);
+    return {
+      kind,
+      tierId,
+      soulCost,
+      soul: divine.soul,
+      skillPointsGained: resolved.skillPoints,
+      skillPoints: divine.skillPoints,
+      chance: resolved.tier.chance,
+      hits: resolved.hits,
+      count: resolved.count,
     };
   }
   const soulCost = amount;

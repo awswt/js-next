@@ -29,7 +29,12 @@ import { formatNumber, formatReward } from '../../../lib/format';
 import { FloatingDrawer, SealButton, StatLine } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
 import { DIFFICULTY_META } from './campaign-constants';
+import {
+  CAMPAIGN_AUTO_DEFAULT_COUNT,
+  StageAutoConfig,
+} from './StageAutoConfig';
 import { StageStars } from './StageStars';
+import type { CampaignAutoTask } from '@js/shared';
 
 interface StageBriefingDrawerProps {
   open: boolean;
@@ -46,12 +51,19 @@ interface StageBriefingDrawerProps {
   bounties?: readonly CampaignBountyView[];
   conditions?: readonly CampaignConditionStateView[];
   claimingBountyId?: string | null;
+  autoCount?: number;
+  autoStarting?: boolean;
+  autoIntervalSec?: number;
+  autoStamina?: number;
+  autoTask?: CampaignAutoTask | null;
   onClose: () => void;
   onFormation: () => void;
   onReplay: (stageId: string) => void;
   onSweep: (stageId: string) => void;
   onChallenge: (stageId: string) => void;
   onClaimBounty?: (bountyId: string) => void;
+  onAutoCountChange?: (count: number) => void;
+  onAutoStart?: (stageId: string, count: number) => void;
 }
 
 function EnemyRibbonItem({
@@ -164,12 +176,19 @@ export function StageBriefingDrawer({
   bounties = [],
   conditions = [],
   claimingBountyId = null,
+  autoCount = CAMPAIGN_AUTO_DEFAULT_COUNT,
+  autoStarting = false,
+  autoIntervalSec,
+  autoStamina = 0,
+  autoTask = null,
   onClose,
   onFormation,
   onReplay,
   onSweep,
   onChallenge,
   onClaimBounty,
+  onAutoCountChange,
+  onAutoStart,
 }: StageBriefingDrawerProps) {
   if (!stage) return null;
 
@@ -307,6 +326,20 @@ export function StageBriefingDrawer({
           <RewardLine label="首通奖励" rewards={stage.firstClearRewards} />
           <RewardLine label="常规掉落" rewards={stage.normalRewards} />
         </section>
+
+        <StageAutoConfig
+          stageId={stage.stageId}
+          staminaCost={stage.staminaCost}
+          stamina={autoStamina}
+          count={autoCount}
+          intervalSec={autoIntervalSec}
+          stageCleared={stageCleared}
+          selectedStars={selectedStars}
+          starting={autoStarting}
+          runningTask={autoTask?.stageId === stage.stageId ? autoTask : null}
+          onCountChange={onAutoCountChange}
+          onStart={onAutoStart}
+        />
 
         {conditions.length > 0 ? (
           <section aria-labelledby="briefing-conditions-title">

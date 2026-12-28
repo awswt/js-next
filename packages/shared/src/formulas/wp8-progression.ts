@@ -249,6 +249,134 @@ export interface ShengjieDrawOutcome {
   template: Wp8GeneralShengjieTemplateRow;
 }
 
+/** 圣阶保底阈值：累计 50 次未出高阶后下一次必出高阶。 */
+export const SHENGJIE_BAODI_THRESHOLD = 50;
+/** 圣阶高阶卡牌稀有度：chances 权重越大越常见，rank 4 权重 16 为最稀有档。 */
+export const SHENGJIE_HIGH_RANK = 4;
+/** 圣阶分解/购卡使用的货币 key（将印/圣阶碎片）。 */
+export const SHENGJIE_SEAL_CURRENCY = 'general_seal';
+
+export interface OrangeSoulTierView {
+  tierId: number;
+  orangeCost: number;
+  skillPoint: number;
+  chance: number;
+}
+
+export function getOrangeSoulExchangeTiers(tables: Wp8ProgressionTables): OrangeSoulTierView[] {
+  return [...(tables.orange_soul_exchanges ?? [])]
+    .sort((a, b) => a.id - b.id)
+    .map((row) => ({
+      tierId: row.id,
+      orangeCost: row.orange_cost,
+      skillPoint: row.skill_point,
+      chance: row.chance,
+    }));
+}
+
+export function resolveOrangeSoulTierExchange(
+  tables: Wp8ProgressionTables,
+  tierId: number,
+  amount: number,
+  seed: number,
+): { tier: OrangeSoulTierView; count: number; orangeCost: number; skillPoints: number; hits: number } | null {
+  const row = (tables.orange_soul_exchanges ?? []).find((item) => item.id === tierId);
+  if (!row) return null;
+  const count = Math.max(1, Math.floor(amount));
+  const rng = createSeededRng((seed >>> 0) ^ 0x7f4a7c15);
+  let hits = 0;
+  for (let index = 0; index < count; index += 1) {
+    // 原版概率 roll*100 < chance：chance=100 必中给全额 skill_point。
+    if (rng.next() * 100 < row.chance) hits += 1;
+  }
+  return {
+    tier: {
+      tierId: row.id,
+      orangeCost: row.orange_cost,
+      skillPoint: row.skill_point,
+      chance: row.chance,
+    },
+    count,
+    orangeCost: row.orange_cost * count,
+    skillPoints: row.skill_point * hits,
+    hits,
+  };
+}
+
+export function listShengjieBagIds(tables: Wp8ProgressionTables): number[] {
+  return Array.from(new Set(tables.general_shengjie_bags.map((row) => row.bag_id))).sort((a, b) => a - b);
+}
+
+export function resolveShengjieBagDraw(
+  tables: Wp8ProgressionTables,
+  bagId: number,
+  seed: number,
+): ShengjieDrawOutcome | null {
+  const rows = tables.general_shengjie_bags
+    .filter((bag) => bag.bag_id === bagId)
+    .sort((a, b) => a.id - b.id);
+  if (rows.length === 0) return null;
+  const bagIndex = weightedPickIndex(
+    rows.map((bag) => bag.chance),
+    (Math.imul(seed >>> 0, 1664525) + 1013904223) ^ bagId,
+  );
+  const bag = rows[bagIndex];
+  if (!bag) return null;
+  const template = findShengjieTemplateForBag(tables, bag);
+  if (!template) return null;
+  return {
+    rank: bag.card_rank,
+    bagId,
+    templateId: wp8ShengjieTemplateId(template.upgrade_start_id),
+    template,
+  };
+}
+
+/** 保底抽卡：优先在所选卡包内出 card_rank=4，否则从全表 card_rank=4 模板中选。 */
+export function resolveShengjieBaodiDraw(
+  tables: Wp8ProgressionTables,
+  bagId: number | undefined,
+  seed: number,
+): ShengjieDrawOutcome | null {
+  const poolBagRows = tables.general_shengjie_bags
+    .filter((bag) => bag.card_rank === SHENGJIE_HIGH_RANK && (bagId === undefined || bag.bag_id === bagId))
+    .sort((a, b) => a.id - b.id);
+  const bagRows = poolBagRows.length > 0
+    ? poolBagRows
+    : tables.general_shengjie_bags
+        .filter((bag) => bag.card_rank === SHENGJIE_HIGH_RANK)
+        .sort((a, b) => a.id - b.id);
+  if (bagRows.length > 0) {
+    const bagIndex = weightedPickIndex(
+      bagRows.map((bag) => bag.chance),
+      (seed >>> 0) ^ 0x85ebca6b,
+    );
+    const bag = bagRows[bagIndex];
+    if (bag) {
+      const template = findShengjieTemplateForBag(tables, bag);
+      if (template) {
+        return {
+          rank: template.card_rank,
+          bagId: bagId ?? bag.bag_id,
+          templateId: wp8ShengjieTemplateId(template.upgrade_start_id),
+          template,
+        };
+      }
+    }
+  }
+  const templates = tables.general_shengjie_templates
+    .filter((row) => row.card_rank === SHENGJIE_HIGH_RANK)
+    .sort((a, b) => a.upgrade_start_id - b.upgrade_start_id);
+  if (templates.length === 0) return null;
+  const template = templates[weightedPickIndex(templates.map(() => 1), seed >>> 0)] ?? templates[0]!;
+  return {
+    rank: template.card_rank,
+    bagId: bagId ?? 0,
+    templateId: wp8ShengjieTemplateId(template.upgrade_start_id),
+    template,
+  };
+}
+
 export function findShengjieTemplateForBag(
   tables: Wp8ProgressionTables,
   bag: Wp8GeneralShengjieBagRow,

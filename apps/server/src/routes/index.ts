@@ -38,6 +38,10 @@ import { p97PaymentRoutes } from './p97-payment.js';
 import { p10OpsAdminRoutes } from './p10-ops-admin.js';
 import { p10PlayerMallRoutes } from './p10-player-mall.js';
 import { resolveP97RuntimeDefaultWindows } from '../services/p97-runtime-event-windows.js';
+import { wave6aCampaignAutoRoutes } from './wave6a-campaign-auto.js';
+import { wave6aPracticeExchangeRoutes } from './wave6a-practice-exchange.js';
+import { wave6aHeroSwitchRoutes } from './wave6a-hero-switch.js';
+import { wave6aDivinityRoutes } from './wave6a-divinity.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(authRoutes);
@@ -79,4 +83,8 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(p10PlayerMallRoutes);
   await app.register(shopRoutes);
   await app.register(wp12ContentRoutes);
+  await app.register(wave6aCampaignAutoRoutes);
+  await app.register(wave6aPracticeExchangeRoutes);
+  await app.register(wave6aHeroSwitchRoutes);
+  await app.register(wave6aDivinityRoutes);
 };

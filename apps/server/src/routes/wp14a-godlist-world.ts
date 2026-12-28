@@ -19,12 +19,15 @@ import {
   Wp14aConvoyStartResponseSchema,
   Wp14aConvoyViewResponseSchema,
   Wp14aGodAchievementClaimResponseSchema,
+  Wp14aGodAchievementGroupActivateResponseSchema,
+  Wp14aGodAchievementGroupParamsSchema,
   Wp14aGodAchievementParamsSchema,
   Wp14aGodEmptyRequestSchema,
   Wp14aGodEquipRequestSchema,
   Wp14aGodListStateResponseSchema,
   Wp14aGodSlotMutationResponseSchema,
   Wp14aGodSlotParamsSchema,
+  Wp14aGodSlotUpgradeRequestSchema,
   Wp14aWorldCityActionResponseSchema,
   Wp14aWorldCityParamsSchema,
   Wp14aWorldMapResponseSchema,
@@ -38,6 +41,7 @@ import { getAuth } from '../lib/auth.js';
 import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import { parseInput } from '../lib/errors.js';
 import {
+  activateGodAchievementGroup,
   claimConvoy,
   claimConvoyRank,
   claimGodAchievement,
@@ -103,12 +107,14 @@ export const wp14aGodListWorldRoutes: FastifyPluginAsync = async (app) => {
   app.post('/god-list/slots/:slotId/upgrade', { preHandler: godListGuard }, async (request) => {
     const auth = getAuth(request);
     const params = parseInput(Wp14aGodSlotParamsSchema, request.params);
-    parseInput(Wp14aGodEmptyRequestSchema, request.body ?? {});
+    const body = parseInput(Wp14aGodSlotUpgradeRequestSchema, request.body ?? {});
     const now = ctx.now();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
       return Wp14aGodSlotMutationResponseSchema.parse(
-        await upgradeGodSlot(repos, ctx.tables, auth.playerId, params.slotId, now),
+        await upgradeGodSlot(repos, ctx.tables, auth.playerId, params.slotId, now, {
+          useStone: body.useStone,
+        }),
       );
     });
   });
@@ -122,6 +128,20 @@ export const wp14aGodListWorldRoutes: FastifyPluginAsync = async (app) => {
       const repos = createRepositories(tx);
       return Wp14aGodAchievementClaimResponseSchema.parse(
         await claimGodAchievement(repos, ctx.tables, auth.playerId, params.id, now),
+      );
+    });
+  });
+
+  // R3-C Ch.27 / Wave 6A T6A-8：原版 CSGodListChengJiuActive_0x81D(group) —— 按分组逐阶一键激活。
+  app.post('/god-list/achievements/groups/:group/activate', { preHandler: godListGuard }, async (request) => {
+    const auth = getAuth(request);
+    const params = parseInput(Wp14aGodAchievementGroupParamsSchema, request.params);
+    parseInput(Wp14aGodEmptyRequestSchema, request.body ?? {});
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return Wp14aGodAchievementGroupActivateResponseSchema.parse(
+        await activateGodAchievementGroup(repos, ctx.tables, auth.playerId, params.group, now),
       );
     });
   });

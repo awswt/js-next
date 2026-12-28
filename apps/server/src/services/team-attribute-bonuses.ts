@@ -8,6 +8,11 @@
  *
  * 汇聚结果由 `computeRoster` → `PlayerModifierSet.teamAttributeBonuses` →
  * `computeHeroStatsForRow` 并入面板属性与战斗单位（与 WP10 词条同口径）。
+ *
+ * 注意（Wave 6A T6A-8 核查结论）：封神榜神格槽/成就加成（`god_list_chengjius` 216 条，
+ * 经 `summarizeGodListBonuses` 汇总）不属于本汇聚点。它由 `loadWp14aGodListBonuses` 单独加载，
+ * 在 `buildPlayerModifierSet` 中经 `applyGodListModifiers` 直接并入 `mods.teamBonuses` 与百分比词条，
+ * 并在 `settlePlayerState` → `computeRoster` 同步结算战力；此处绝不可重复登记，否则会双倍计入。
  */
 import {
   emptyWp10Percentage,

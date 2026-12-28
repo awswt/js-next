@@ -489,6 +489,9 @@ function Wp10EquipmentPanelBody() {
           artifactDownTarget.level,
         )
       : null;
+  // D1b 文案百分比由配置推导（默认 0.9 / 1.0 → 90% / 100%），不在前端写死
+  const artifactFreePercent = catalog ? Math.round(catalog.artifact.downgrade.freeReturnRate * 100) : 90;
+  const artifactPaidPercent = catalog ? Math.round(catalog.artifact.downgrade.paidReturnRate * 100) : 100;
   const orangeGemTarget = orangeGemTargetId
     ? state?.gems.find((gem) => gem.id === orangeGemTargetId) ?? null
     : null;
@@ -1510,13 +1513,13 @@ function Wp10EquipmentPanelBody() {
               法宝降级 · {artifactDownTarget.name} Lv.{artifactDownTarget.level} → Lv.1
             </h3>
             <p className="mt-1 text-[11px] leading-relaxed text-[#a9b8cf]">
-              原版规则：降级后等级重置为 1 级；免费仅返还累计消耗材料的 90%，消耗 {artifactDownQuote.goldCost}{' '}
-              元宝可全额返还。
+              原版规则：降级后等级重置为 1 级；免费仅返还累计消耗材料的 {artifactFreePercent}%，消耗{' '}
+              {artifactDownQuote.goldCost} 元宝可返还 {artifactPaidPercent}%。
             </p>
             <div className="mt-2 flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.04] p-2">
                 <div className="text-[11px] text-[#c9d4e5]">
-                  <div className="font-semibold text-[#e8eef8]">免费降级（90%）</div>
+                  <div className="font-semibold text-[#e8eef8]">免费降级（{artifactFreePercent}%）</div>
                   <div className={NUM}>
                     返还 铜钱 {artifactDownQuote.freeCopper} · 灵石 {artifactDownQuote.freeSpirit}
                   </div>
@@ -1537,7 +1540,7 @@ function Wp10EquipmentPanelBody() {
               </div>
               <div className="flex items-center justify-between gap-2 rounded-lg border border-[#d9b96f]/30 bg-[#d9b96f]/[0.08] p-2">
                 <div className="text-[11px] text-[#c9d4e5]">
-                  <div className="font-semibold text-[#ffe9b8]">元宝降级（100%）</div>
+                  <div className="font-semibold text-[#ffe9b8]">元宝降级（{artifactPaidPercent}%）</div>
                   <div className={NUM}>
                     返还 铜钱 {artifactDownQuote.paidCopper} · 灵石 {artifactDownQuote.paidSpirit} · 消耗{' '}
                     {artifactDownQuote.goldCost} 元宝

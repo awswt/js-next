@@ -368,6 +368,9 @@ export function summarizeGodListBonuses(
   };
 }
 
+/** Wave 6A（T6A-4 闭环）：显式勾选「使用神格石补足」时，每 1 点缺失神格元素材料折算的神格石（铭石 stone）单价。 */
+export const GOD_SLOT_STONE_PER_ELEMENT_UNIT = 10;
+
 export function buildGodSlotView(
   config: Wp14aGodListWorldConfig,
   slot: Wp14aGodSlotTemplate,
@@ -390,6 +393,7 @@ export function buildGodSlotView(
             param: row.param,
           })),
           materials,
+          stoneUnitPrice: GOD_SLOT_STONE_PER_ELEMENT_UNIT,
         }
       : null;
   return {

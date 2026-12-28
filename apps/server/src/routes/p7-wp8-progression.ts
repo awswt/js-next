@@ -17,22 +17,27 @@ import {
   Wp8GeneralStarReviveRequestSchema,
   Wp8GeneralStarSelectRequestSchema,
   Wp8GeneralUpgradeRequestSchema,
+  Wp8ShengjieBuyRequestSchema,
   Wp8ShengjieDrawRequestSchema,
+  Wp8ShengjieDisassembleRequestSchema,
   Wp8ShengjieExchangeRequestSchema,
   Wp8ShengjieResolveRequestSchema,
   Wp8ShengjieUpgradeRequestSchema,
 } from '@js/shared';
 import type { DbExecutor } from '../db/client.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
+import { ensureWave6aGrowthSchema } from '../db/wave6a-growth.schema.js';
 import { getAuth } from '../lib/auth.js';
 import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
 import { parseInput } from '../lib/errors.js';
 import {
   acquireGeneralBook,
+  buyShengjieCard,
   buildWp8ActionResponse,
   challengeGeneralStar,
   claimBookCopy,
   deployGeneralBook,
+  disassembleShengjieCard,
   drawShengjieCard,
   exchangeDivineGeneral,
   exchangeShengjieCard,
@@ -61,6 +66,7 @@ const GeneralRecordQuerySchema = z.object({
 
 export const p7Wp8ProgressionRoutes: FastifyPluginAsync = async (app) => {
   const ctx = app.context;
+  await ensureWave6aGrowthSchema(ctx.db);
   // Ch.75：WP8 将星录/兵书/圣阶/神将星盘 路由级等级硬锁。
   const authGuard = requireAuthAndUnlock(ctx, 'wp8-progression');
 
@@ -74,7 +80,7 @@ export const p7Wp8ProgressionRoutes: FastifyPluginAsync = async (app) => {
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
       const result = await fn(repos, tx, auth.playerId, now);
-      const state = await getWp8ProgressionState(repos, ctx.tables, auth.playerId, now);
+      const state = await getWp8ProgressionState(repos, ctx.tables, auth.playerId, now, tx);
       return buildWp8ActionResponse(action, result, state);
     });
   }
@@ -82,7 +88,13 @@ export const p7Wp8ProgressionRoutes: FastifyPluginAsync = async (app) => {
   app.get('/p7/progression/state', { preHandler: authGuard }, async (request) => {
     const auth = getAuth(request);
     const now = ctx.now();
-    return getWp8ProgressionState(createRepositories(ctx.db.db), ctx.tables, auth.playerId, now);
+    return getWp8ProgressionState(
+      createRepositories(ctx.db.db),
+      ctx.tables,
+      auth.playerId,
+      now,
+      ctx.db.db,
+    );
   });
 
   app.get('/p7/general-book', { preHandler: authGuard }, async (request) => {
@@ -117,8 +129,22 @@ export const p7Wp8ProgressionRoutes: FastifyPluginAsync = async (app) => {
   app.post('/p7/shengjie/draw', { preHandler: authGuard }, async (request) => {
     const body = parseInput(Wp8ShengjieDrawRequestSchema, request.body ?? {});
     const seed = ctx.nextSeed();
-    return mutate(request, 'shengjie/draw', (repos, _tx, playerId, now) =>
-      drawShengjieCard(repos, ctx.tables, playerId, now, seed, body.mode ?? 'free'),
+    return mutate(request, 'shengjie/draw', (repos, tx, playerId, now) =>
+      drawShengjieCard(repos, ctx.tables, playerId, now, seed, body.mode ?? 'free', body.bagId, tx),
+    );
+  });
+
+  app.post('/p7/shengjie/disassemble', { preHandler: authGuard }, async (request) => {
+    const body = parseInput(Wp8ShengjieDisassembleRequestSchema, request.body ?? {});
+    return mutate(request, 'shengjie/disassemble', (repos, _tx, playerId, now) =>
+      disassembleShengjieCard(repos, ctx.tables, playerId, body, now),
+    );
+  });
+
+  app.post('/p7/shengjie/buy', { preHandler: authGuard }, async (request) => {
+    const body = parseInput(Wp8ShengjieBuyRequestSchema, request.body ?? {});
+    return mutate(request, 'shengjie/buy', (repos, _tx, playerId, now) =>
+      buyShengjieCard(repos, ctx.tables, playerId, body, now),
     );
   });
 
@@ -154,7 +180,7 @@ export const p7Wp8ProgressionRoutes: FastifyPluginAsync = async (app) => {
   app.post('/p7/general-star/select', { preHandler: authGuard }, async (request) => {
     const body = parseInput(Wp8GeneralStarSelectRequestSchema, request.body ?? {});
     return mutate(request, 'general-star/select', (repos, _tx, playerId, now) =>
-      selectGeneralStarGeneral(repos, ctx.tables, playerId, body.poolId, now),
+      selectGeneralStarGeneral(repos, ctx.tables, playerId, body, now),
     );
   });
 
@@ -170,7 +196,7 @@ export const p7Wp8ProgressionRoutes: FastifyPluginAsync = async (app) => {
     const body = parseInput(Wp8GeneralStarReviveRequestSchema, request.body ?? {});
     const seeds = Array.from({ length: 10 }, () => ctx.nextSeed());
     return mutate(request, 'general-star/revive', (repos, _tx, playerId, now) =>
-      reviveGeneralStarChallenge(repos, ctx.tables, playerId, now, seeds, body.challengeId),
+      reviveGeneralStarChallenge(repos, ctx.tables, playerId, now, seeds, body),
     );
   });
 
@@ -190,8 +216,9 @@ export const p7Wp8ProgressionRoutes: FastifyPluginAsync = async (app) => {
 
   app.post('/p7/divine-general/exchange', { preHandler: authGuard }, async (request) => {
     const body = parseInput(Wp8DivineExchangeRequestSchema, request.body ?? {});
+    const seed = body.tierId !== undefined && body.kind === 'skill' ? ctx.nextSeed() : 1;
     return mutate(request, 'divine-general/exchange', (repos, _tx, playerId, now) =>
-      exchangeDivineGeneral(repos, ctx.tables, playerId, now, body.kind, body.amount ?? 1),
+      exchangeDivineGeneral(repos, ctx.tables, playerId, now, body.kind, body.amount ?? 1, body.tierId, seed),
     );
   });
 
