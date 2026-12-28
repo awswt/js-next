@@ -403,11 +403,26 @@ export function HeroSwitchModal({
       return;
     }
 
-    if (heroIdA && !validIds.has(heroIdA)) {
-      setHeroIdA(switchableHeroes[0]?.id ?? null);
+    const resolvedA =
+      heroIdA && validIds.has(heroIdA)
+        ? heroIdA
+        : (initialHeroIdA && validIds.has(initialHeroIdA) ? initialHeroIdA : null) ??
+          switchableHeroes[0]?.id ??
+          null;
+    if (resolvedA !== heroIdA) {
+      setHeroIdA(resolvedA);
     }
-    if (heroIdB && !validIds.has(heroIdB)) {
-      setHeroIdB(switchableHeroes.find((hero) => hero.id !== heroIdA)?.id ?? null);
+
+    const resolvedB =
+      heroIdB && validIds.has(heroIdB)
+        ? heroIdB
+        : (initialHeroIdB && validIds.has(initialHeroIdB) && initialHeroIdB !== resolvedA
+            ? initialHeroIdB
+            : null) ??
+          switchableHeroes.find((hero) => hero.id !== resolvedA)?.id ??
+          null;
+    if (resolvedB !== heroIdB) {
+      setHeroIdB(resolvedB);
     }
   }, [open, switchableHeroes, initialHeroIdA, initialHeroIdB, heroIdA, heroIdB]);
 

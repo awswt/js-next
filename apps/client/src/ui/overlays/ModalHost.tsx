@@ -293,7 +293,7 @@ function renderModalContent(entry: ModalEntry) {
     case 'wp13':
       return <Wp13GuildNationPanel initialTab={entry.initialTab} />;
     case 'god-list':
-      return <Wp14aGodListPanel />;
+      return <Wp14aGodListPanel initialTab={entry.initialTab} />;
     case 'world-map':
       return <Wp14aWorldMapPanel />;
     case 'convoy':

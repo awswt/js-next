@@ -91,5 +91,17 @@ describe('万宝天阁（新商店面板）与工坊入口接线', () => {
     expect(source).not.toContain('godCollect');
     expect(source).not.toContain('godState');
     expect(source).not.toContain('practiceCatalog');
+    expect(source).toContain("openModal({ type: 'god-list', initialTab: 'divinity' })");
+    expect(source).toContain('<PracticeExchangeSection tone="scroll" />');
+    expect(source).not.toContain('bg-[#141c2c]');
+  });
+
+  it('openModal({ type: "god-list", initialTab: "divinity" }) 支持直达神格采矿页签', () => {
+    useUiStore.getState().openModal({ type: 'god-list', initialTab: 'divinity' });
+    expect(useUiStore.getState().modalStack[0]).toMatchObject({
+      type: 'god-list',
+      initialTab: 'divinity',
+    });
+    useUiStore.getState().closeModal();
   });
 });

@@ -542,7 +542,7 @@ export function WanbaoMallPanel({
   };
 
   const handleOpenDivinityMine = () => {
-    openModal({ type: 'god-list' });
+    openModal({ type: 'god-list', initialTab: 'divinity' });
   };
 
   const handleMallCdkSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -1313,9 +1313,8 @@ export function WanbaoMallPanel({
                     <section
                       aria-label="修为兑换"
                       data-testid="mall-practice-exchange-section"
-                      className="rounded-[12px] border border-[rgba(168,134,72,0.34)] bg-[#141c2c] p-2 text-[#f2ecdd]"
                     >
-                      <PracticeExchangeSection />
+                      <PracticeExchangeSection tone="scroll" />
                     </section>
                   </div>
                 ) : (

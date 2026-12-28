@@ -121,5 +121,7 @@ describe('T6A-8 封神榜成就分组视图与神格石互通入口', () => {
     expect(panelSource).toContain('god-slot-stone-upgrade-');
     expect(panelSource).toContain('wp14aApi.godListActivateAchievementGroup(group.group)');
     expect(panelSource).toContain('wp14aApi.godListUpgrade(slot.id, useStone)');
+    expect(panelSource).toContain('组内槽位最低 Lv.{item.needLevel}');
+    expect(panelSource).not.toContain('累计神格等级');
   });
 });

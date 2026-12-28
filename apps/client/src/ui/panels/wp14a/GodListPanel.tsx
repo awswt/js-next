@@ -15,7 +15,13 @@ import { FOCUS_RING } from '../../lib/styles';
 import { GodAchievementGroupsSection } from './GodAchievementGroupsSection';
 import { DivinityMinePanel } from './DivinityMinePanel';
 
-export function GodListPanel() {
+export type GodListPanelTab = 'god' | 'divinity';
+
+export interface GodListPanelProps {
+  initialTab?: GodListPanelTab;
+}
+
+export function GodListPanel({ initialTab = 'god' }: GodListPanelProps = {}) {
   const closeModal = useUiStore((state) => state.closeModal);
   const snapshot = usePlayerStore((state) => state.snapshot);
   const applySnapshot = usePlayerStore((state) => state.applySnapshot);
@@ -27,7 +33,11 @@ export function GodListPanel() {
   const [achievementFilter, setAchievementFilter] = useState<'all' | 'claimable'>('all');
   const [achievementMode, setAchievementMode] = useState<'groups' | 'single'>('groups');
   const [groupFilter, setGroupFilter] = useState<'all' | 'ready'>('all');
-  const [viewTab, setViewTab] = useState<'god' | 'divinity'>('god');
+  const [viewTab, setViewTab] = useState<GodListPanelTab>(initialTab);
+
+  useEffect(() => {
+    setViewTab(initialTab);
+  }, [initialTab]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -412,7 +422,7 @@ export function GodListPanel() {
                                 成就 #{item.id} · 组{item.group}-档{item.index}
                               </div>
                               <div className="text-[12px] text-mist-400">
-                                累计神格等级 {item.needLevel} · {formatStatLabel(item.type)} +{formatNumber(item.param)}
+                                组内槽位最低 Lv.{item.needLevel} · {formatStatLabel(item.type)} +{formatNumber(item.param)}
                               </div>
                             </div>
                             {item.claimed ? (
