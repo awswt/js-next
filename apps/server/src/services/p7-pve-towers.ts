@@ -676,7 +676,18 @@ async function loadPlayerUnits(
   };
 }
 
-function weightedPickChestItem(pool: readonly TowerChestItem[], seed: number): TowerChestItem {
+/** 已剔除项过滤后的候选奖池（纯函数；WP11 八卦塔 5 选 1 抽奖复用）。 */
+export function filterTowerLotteryCandidates<T extends { id: string }>(
+  pool: readonly T[],
+  removedIds: readonly string[],
+): T[] {
+  const removed = new Set(removedIds);
+  const remaining = pool.filter((item) => !removed.has(item.id));
+  return remaining.length > 0 ? remaining : [...pool];
+}
+
+/** 按权重抽签（确定性种子；WP11 八卦塔 5 选 1 抽奖复用）。 */
+export function weightedPickChestItem<T extends { weight: number }>(pool: readonly T[], seed: number): T {
   if (pool.length === 0) {
     throw appError('INTERNAL_ERROR', '宝箱抽奖池为空');
   }

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Check, Flame, Gift, Lock, RefreshCw, Sparkles } from 'lucide-react';
 import type {
   BattleReport,
   Reward,
+  Wp11ActionRequest,
   Wp11ModeAction,
   Wp11ModeDetailResponse,
   Wp11ModeStateView,
@@ -37,6 +38,8 @@ function stageLocked(mode: Wp11ModeStateView, stage: Wp11StageView): boolean {
   return mode.tower && stage.index > mode.maxCleared + 1;
 }
 
+const CHIP_BTN = `inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[rgba(236,217,173,0.32)] px-2 text-[11px] text-[#e8c982] disabled:opacity-45 ${D9_TRANSITION} ${FOCUS_RING}`;
+
 export interface Wp11PveBoardProps {
   state: Wp11PveStateResponse;
   activeMode: Wp11PveMode;
@@ -46,7 +49,7 @@ export interface Wp11PveBoardProps {
   onChallenge: (stage: Wp11StageView) => void;
   onSweep: () => void;
   onClaim: (claimKey: string) => void;
-  onAction: (action: Wp11ModeAction) => void;
+  onAction: (action: Wp11ModeAction, payload?: Omit<Wp11ActionRequest, 'action'>) => void;
 }
 
 /** 纯展示看板（SSR 可测）：所有数值来自服务端状态投影，不在前端计算进度或发奖。 */
@@ -178,6 +181,175 @@ export function Wp11PveBoard({
           </div>
         </div>
 
+        {activeMode === 'zhenyaota' && mode.zhenyaota ? (
+          <div
+            data-testid="wp11-zhenyaota-panel"
+            className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-[rgba(236,217,173,0.2)] bg-ink-950/32 px-3 py-2 text-[12px] text-[#d5dceb]/85"
+          >
+            <span>
+              体力 <span className="tabular text-[#5ec4b6]">{mode.zhenyaota.tili}/{mode.zhenyaota.tiliMax}</span>
+            </span>
+            <button
+              type="button"
+              data-testid="wp11-action-add_tili"
+              disabled={
+                busy ||
+                !mode.unlocked ||
+                mode.zhenyaota.tili >= mode.zhenyaota.tiliMax ||
+                mode.zhenyaota.tiliBoughtToday >= mode.zhenyaota.tiliBuyLimit
+              }
+              onClick={() => onAction('add_tili', { num: 1 })}
+              className={CHIP_BTN}
+            >
+              <Flame size={12} aria-hidden="true" />
+              补充体力（{mode.zhenyaota.tiliBuyPrice} 元宝）
+            </button>
+            <span className="text-[11px] text-[#d5dceb]/65">
+              今日已购 {mode.zhenyaota.tiliBoughtToday}/{mode.zhenyaota.tiliBuyLimit} · 已重置 {mode.zhenyaota.refreshesToday}/{mode.zhenyaota.refreshLimit} 层
+            </span>
+          </div>
+        ) : null}
+
+        {activeMode === 'bagua' && mode.bagua ? (
+          <div
+            data-testid="wp11-bagua-panel"
+            className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-[rgba(236,217,173,0.2)] bg-ink-950/32 px-3 py-2 text-[12px] text-[#d5dceb]/85"
+          >
+            <span>回血药 <span className="tabular text-[#5ec4b6]">{mode.bagua.hpRecoverNum}</span></span>
+            <span>复活药 <span className="tabular text-[#5ec4b6]">{mode.bagua.reviveNum}</span></span>
+            <span className="text-[11px] text-[#d5dceb]/65">武将生命</span>
+            {mode.bagua.heroes.length === 0 ? (
+              <span className="text-[11px] text-[#d5dceb]/60">尚无出战武将记录</span>
+            ) : null}
+            {mode.bagua.heroes.map((hero) => (
+              <span
+                key={hero.heroId}
+                data-testid={`wp11-bagua-hero-${hero.heroId}`}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] ${
+                  hero.dead
+                    ? 'border-[rgba(224,90,71,0.45)] text-[#e05a47]'
+                    : 'border-[rgba(94,196,182,0.36)] text-[#5ec4b6]'
+                }`}
+              >
+                <span>{hero.name}</span>
+                <span className="tabular">
+                  {hero.dead ? '阵亡' : `${hero.hp}/${hero.maxHp}`}
+                </span>
+                {hero.dead ? (
+                  <button
+                    type="button"
+                    data-testid={`wp11-bagua-revive-${hero.heroId}`}
+                    disabled={busy || (mode.bagua?.reviveNum ?? 0) <= 0}
+                    onClick={() => onAction('use_potion', { potion: 'revive', heroId: hero.heroId })}
+                    className="rounded-md bg-[#e8c982]/16 px-1.5 py-0.5 text-[10px] text-[#e8c982] disabled:opacity-40"
+                  >
+                    复活
+                  </button>
+                ) : hero.hp < hero.maxHp ? (
+                  <button
+                    type="button"
+                    data-testid={`wp11-bagua-recover-${hero.heroId}`}
+                    disabled={busy || (mode.bagua?.hpRecoverNum ?? 0) <= 0}
+                    onClick={() => onAction('use_potion', { potion: 'recover', heroId: hero.heroId })}
+                    className="rounded-md bg-[#e8c982]/16 px-1.5 py-0.5 text-[10px] text-[#e8c982] disabled:opacity-40"
+                  >
+                    回血
+                  </button>
+                ) : null}
+              </span>
+            ))}
+          </div>
+        ) : null}
+
+        {activeMode === 'earthPavilion' && mode.earthPavilion ? (
+          <div
+            data-testid="wp11-earth-panel"
+            className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-[rgba(236,217,173,0.2)] bg-ink-950/32 px-3 py-2 text-[12px] text-[#d5dceb]/85"
+          >
+            <span>
+              登阶进度 <span className="tabular text-[#5ec4b6]">{mode.earthPavilion.step}/{mode.earthPavilion.stepMax}</span>
+            </span>
+            {mode.earthPavilion.isDead ? (
+              <>
+                <span data-testid="wp11-earth-dead" className="text-[#e05a47]">
+                  战败挂起 · 复活需 {mode.earthPavilion.reviveGold} 元宝（保留登阶进度）或放弃本轮
+                </span>
+                <button
+                  type="button"
+                  data-testid="wp11-earth-revive"
+                  disabled={busy}
+                  onClick={() => onAction('revive', { doRevive: true })}
+                  className={CHIP_BTN}
+                >
+                  复活（{mode.earthPavilion.reviveGold} 元宝）
+                </button>
+                <button
+                  type="button"
+                  data-testid="wp11-earth-giveup"
+                  disabled={busy}
+                  onClick={() => onAction('revive', { doRevive: false })}
+                  className={CHIP_BTN}
+                >
+                  放弃重来
+                </button>
+              </>
+            ) : (
+              <span className="text-[11px] text-[#d5dceb]/65">状态正常 · 可继续登阶</span>
+            )}
+          </div>
+        ) : null}
+
+        {activeMode === 'lakeTemple' && mode.lakeTemple ? (
+          <div
+            data-testid="wp11-lake-panel"
+            className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-[rgba(236,217,173,0.2)] bg-ink-950/32 px-3 py-2 text-[12px] text-[#d5dceb]/85"
+          >
+            <span>
+              当前阶位 <span className="tabular text-[#e8c982]">{mode.lakeTemple.tier}/{mode.totalStages}</span>
+            </span>
+            {mode.lakeTemple.conditionType !== undefined ? (
+              <span className="text-[11px] text-[#d5dceb]/75">
+                条件：{CONDITION_TEXT[mode.lakeTemple.conditionType] ?? `类型${mode.lakeTemple.conditionType}`}(
+                {mode.lakeTemple.conditionParam}) · 升阶上限 {mode.lakeTemple.maxConditionLevel}
+              </span>
+            ) : null}
+            <span>
+              奖励加成 <span className="tabular text-[#5ec4b6]">×{mode.lakeTemple.bonusMult.toFixed(2)}</span>
+              （{mode.lakeTemple.bonusRank}/{5}）
+            </span>
+            {mode.lakeTemple.isLevelup ? <span className="text-[#5ec4b6]">上次达成升阶</span> : null}
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="wp11-lake-bonus_refresh"
+                disabled={busy || !mode.unlocked || mode.lakeTemple.refreshedCount >= mode.lakeTemple.refreshMax}
+                onClick={() => onAction('bonus_refresh')}
+                className={CHIP_BTN}
+              >
+                刷新加成（{mode.lakeTemple.refreshGold} 元宝 · {mode.lakeTemple.refreshedCount}/{mode.lakeTemple.refreshMax}）
+              </button>
+              <button
+                type="button"
+                data-testid="wp11-lake-degrade"
+                disabled={busy || !mode.unlocked || mode.lakeTemple.tier <= 1}
+                onClick={() => onAction('degrade')}
+                className={CHIP_BTN}
+              >
+                降阶
+              </button>
+              <button
+                type="button"
+                data-testid="wp11-lake-giveup"
+                disabled={busy || !mode.unlocked}
+                onClick={() => onAction('giveup')}
+                className={CHIP_BTN}
+              >
+                放弃本轮
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         {detail && detail.milestones.length > 0 ? (
           <div data-testid="wp11-milestones" className="mt-2 flex flex-wrap gap-2">
             {detail.milestones.map((milestone) => (
@@ -233,10 +405,33 @@ export function Wp11PveBoard({
           <div className="mt-2 space-y-1.5 pb-2">
             {stages.map((stage) => {
               const locked = stageLocked(mode, stage) || !mode.unlocked;
-              const canChallenge = !locked && dailyRemain > 0 && !busy;
+              const zhenyaota = activeMode === 'zhenyaota' ? mode.zhenyaota ?? null : null;
+              const bagua = activeMode === 'bagua' ? mode.bagua ?? null : null;
+              const earth = activeMode === 'earthPavilion' ? mode.earthPavilion ?? null : null;
+              const lake = activeMode === 'lakeTemple' ? mode.lakeTemple ?? null : null;
+              const canChallenge =
+                !locked &&
+                dailyRemain > 0 &&
+                !busy &&
+                (zhenyaota ? zhenyaota.tili > 0 : true) &&
+                !earth?.isDead &&
+                !(bagua && bagua.heroes.length > 0 && bagua.heroes.every((hero) => hero.dead));
               const canClaimChest =
                 activeMode === 'bagua' && stage.cleared && !stage.chestClaimed && (stage.chestPool?.length ?? 0) > 0;
+              const oneKillGold = bagua?.oneKillGold ?? earth?.oneKillGold ?? lake?.oneKillGold ?? null;
+              const canOneKill =
+                oneKillGold !== null && !locked && dailyRemain > 0 && !busy && !(earth?.isDead ?? false);
+              const canRefreshFloor =
+                zhenyaota !== null && stage.cleared && !busy && zhenyaota.refreshesToday < zhenyaota.refreshLimit;
+              const lottery = bagua && bagua.lottery?.stageId === stage.id ? bagua.lottery : null;
+              const lotteryCandidates =
+                bagua && stage.cleared && !stage.chestClaimed && (stage.chestPool?.length ?? 0) > 0
+                  ? lottery?.candidates ?? stage.chestPool!.slice(0, 5)
+                  : [];
+              const removedIds = lottery?.removedIds ?? [];
+              const remainingCount = lotteryCandidates.filter((item) => !removedIds.includes(item.id)).length;
               return (
+                <Fragment key={stage.id}>
                 <article
                   key={stage.id}
                   data-testid={`wp11-stage-${stage.id}`}
@@ -273,7 +468,31 @@ export function Wp11PveBoard({
                       </div>
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                    {zhenyaota ? (
+                      <button
+                        type="button"
+                        data-testid={`wp11-refresh_floor-${stage.id}`}
+                        disabled={!canRefreshFloor}
+                        onClick={() => onAction('refresh_floor', { level: stage.index })}
+                        className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[rgba(236,217,173,0.32)] px-2.5 text-[12px] text-[#d5dceb] disabled:opacity-45 ${FOCUS_RING}`}
+                      >
+                        <RefreshCw size={12} aria-hidden="true" />
+                        重置
+                      </button>
+                    ) : null}
+                    {oneKillGold !== null ? (
+                      <button
+                        type="button"
+                        data-testid={`wp11-one_kill-${stage.id}`}
+                        disabled={!canOneKill}
+                        onClick={() => onAction('one_kill', { stageId: stage.id })}
+                        className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[rgba(224,90,71,0.45)] px-2.5 text-[12px] text-[#f0a08f] disabled:opacity-45 ${FOCUS_RING}`}
+                      >
+                        <Flame size={12} aria-hidden="true" />
+                        一击必杀（{oneKillGold} 元宝）
+                      </button>
+                    ) : null}
                     {canClaimChest ? (
                       <button
                         type="button"
@@ -301,6 +520,48 @@ export function Wp11PveBoard({
                     </button>
                   </div>
                 </article>
+                {lotteryCandidates.length > 0 ? (
+                  <div
+                    data-testid={`wp11-lottery-${stage.id}`}
+                    className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-[rgba(236,217,173,0.2)] bg-ink-950/28 px-3 py-2 text-[11px] text-[#d5dceb]/85"
+                  >
+                    <span className="text-[#e8c982]">奖池（剩余 {remainingCount} 件）</span>
+                    {lotteryCandidates.map((item) => {
+                      const removed = removedIds.includes(item.id);
+                      return (
+                        <span
+                          key={item.id}
+                          data-testid={`wp11-lottery-item-${item.id}`}
+                          className={`inline-flex items-center gap-1 rounded-lg border border-[rgba(236,217,173,0.22)] px-1.5 py-0.5 ${
+                            removed ? 'opacity-40 line-through' : ''
+                          }`}
+                        >
+                          {rewardSummary([item.reward])}
+                          <button
+                            type="button"
+                            data-testid={`wp11-lottery-remove-${item.id}`}
+                            disabled={busy || removed || remainingCount <= 1}
+                            onClick={() => onAction('lottery_remove', { stageId: stage.id, itemId: item.id })}
+                            className="rounded-md bg-[#e8c982]/16 px-1.5 py-0.5 text-[10px] text-[#e8c982] disabled:opacity-40"
+                          >
+                            移除
+                          </button>
+                        </span>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      data-testid={`wp11-lottery-draw-${stage.id}`}
+                      disabled={busy || remainingCount <= 0}
+                      onClick={() => onAction('lottery_draw', { stageId: stage.id })}
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#e8c982]/55 px-2.5 text-[12px] font-semibold text-[#e8c982] disabled:opacity-45"
+                    >
+                      <Gift size={12} aria-hidden="true" />
+                      抽取 1 件
+                    </button>
+                  </div>
+                ) : null}
+                </Fragment>
               );
             })}
           </div>
@@ -466,19 +727,44 @@ export function Wp11PvePanel({ initialMode, onLaunchBattle }: Wp11PvePanelProps)
     });
   };
 
-  const handleAction = (action: Wp11ModeAction) => {
+  const ACTION_TITLES: Record<Wp11ModeAction, string> = {
+    inspire: '鼓舞成功',
+    refresh: '鼓舞已刷新',
+    buy_attempts: '已购买挑战次数',
+    add_tili: '体力已补充',
+    refresh_floor: '楼层已重置',
+    use_potion: '丹药已使用',
+    lottery_remove: '已移除奖池物品',
+    lottery_draw: '奖池已抽取',
+    one_kill: '一击必杀完成',
+    revive: '已处理战败状态',
+    degrade: '已降阶',
+    giveup: '已放弃本轮',
+    bonus_refresh: '加成已刷新',
+  };
+
+  const handleAction = (action: Wp11ModeAction, payload?: Omit<Wp11ActionRequest, 'action'>) => {
     void runAction(`action:${action}`, async () => {
-      const res = await wp11PveApi.action(activeMode, action);
+      const res = await wp11PveApi.action(activeMode, action, payload);
       applySnapshot(res.playerState);
       setState((prev) =>
         prev ? { ...prev, modes: prev.modes.map((item) => (item.mode === res.modeState.mode ? res.modeState : item)) } : prev,
       );
       pushToast({
-        tone: 'success',
-        title: action === 'inspire' ? '鼓舞成功' : action === 'refresh' ? '鼓舞已刷新' : '已购买挑战次数',
-        message: res.costGold > 0 ? `消耗 ${res.costGold} 元宝` : '本次免费',
+        tone: action === 'lottery_draw' || action === 'one_kill' ? 'reward' : 'success',
+        title: ACTION_TITLES[action],
+        message:
+          action === 'lottery_draw' && res.rewards
+            ? rewardSummary(res.rewards)
+            : res.costGold > 0
+              ? `消耗 ${res.costGold} 元宝${res.rewards && res.rewards.length > 0 ? ` · ${rewardSummary(res.rewards)}` : ''}`
+              : '本次免费',
       });
       await loadDetail(activeMode);
+      if (res.battleReport) {
+        const name = res.stage?.name ?? '高阶副本';
+        launchBattle(res.battleReport, `高阶副本 · ${name}`, name);
+      }
     });
   };
 

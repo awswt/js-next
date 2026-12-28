@@ -1,0 +1,670 @@
+{
+  "version": 1,
+  "source": "heavens+heaven_campaigns+heaven_drops+campaign_troops",
+  "heavens": [
+    {
+      "id": 1,
+      "name": "无限幻境",
+      "unlockLevel": 20,
+      "campaignCount": 10,
+      "goldResetCost": 50,
+      "layers": [
+        {
+          "level": 1,
+          "campaignId": 25,
+          "name": "无限幻境·第1层",
+          "recommendedLevel": 22,
+          "enemies": [
+            {
+              "heroId": "hero_gen_76",
+              "level": 22,
+              "slot": 4,
+              "star": 2
+            },
+            {
+              "heroId": "hero_gen_66",
+              "level": 22,
+              "slot": 0,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_216",
+              "level": 22,
+              "slot": 1,
+              "star": 1
+            }
+          ],
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 6000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 80
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 2
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_orig_main_18",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "level": 2,
+          "campaignId": 26,
+          "name": "无限幻境·第2层",
+          "recommendedLevel": 25,
+          "enemies": [
+            {
+              "heroId": "hero_gen_76",
+              "level": 25,
+              "slot": 4,
+              "star": 2
+            },
+            {
+              "heroId": "hero_gen_8",
+              "level": 25,
+              "slot": 0,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_7",
+              "level": 25,
+              "slot": 1,
+              "star": 1
+            }
+          ],
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 8000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 100
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 3
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_orig_acc_11",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "level": 3,
+          "campaignId": 31,
+          "name": "无限幻境·第3层",
+          "recommendedLevel": 28,
+          "enemies": [
+            {
+              "heroId": "hero_gen_76",
+              "level": 28,
+              "slot": 4,
+              "star": 2
+            },
+            {
+              "heroId": "hero_gen_7",
+              "level": 28,
+              "slot": 0,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_6",
+              "level": 28,
+              "slot": 1,
+              "star": 1
+            }
+          ],
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 10000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 120
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 1
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_orig_main_24",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "level": 4,
+          "campaignId": 32,
+          "name": "无限幻境·第4层",
+          "recommendedLevel": 31,
+          "enemies": [
+            {
+              "heroId": "hero_gen_76",
+              "level": 31,
+              "slot": 4,
+              "star": 2
+            },
+            {
+              "heroId": "hero_gen_6",
+              "level": 31,
+              "slot": 0,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_2",
+              "level": 31,
+              "slot": 1,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_15",
+              "level": 31,
+              "slot": 2,
+              "star": 1
+            }
+          ],
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 12000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 140
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 2
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_orig_acc_31",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "level": 5,
+          "campaignId": 33,
+          "name": "无限幻境·第5层",
+          "recommendedLevel": 34,
+          "enemies": [
+            {
+              "heroId": "hero_gen_76",
+              "level": 34,
+              "slot": 4,
+              "star": 2
+            },
+            {
+              "heroId": "hero_gen_2",
+              "level": 34,
+              "slot": 0,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_15",
+              "level": 34,
+              "slot": 1,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_1246",
+              "level": 34,
+              "slot": 2,
+              "star": 1
+            }
+          ],
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 14000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 160
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 3
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_orig_main_18",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "level": 6,
+          "campaignId": 34,
+          "name": "无限幻境·第6层",
+          "recommendedLevel": 37,
+          "enemies": [
+            {
+              "heroId": "hero_gen_15",
+              "level": 37,
+              "slot": 4,
+              "star": 2
+            },
+            {
+              "heroId": "hero_gen_276",
+              "level": 37,
+              "slot": 0,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_1246",
+              "level": 37,
+              "slot": 1,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_1203",
+              "level": 37,
+              "slot": 2,
+              "star": 1
+            }
+          ],
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 16000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 180
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 1
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_orig_acc_11",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "level": 7,
+          "campaignId": 35,
+          "name": "无限幻境·第7层",
+          "recommendedLevel": 40,
+          "enemies": [
+            {
+              "heroId": "hero_gen_1246",
+              "level": 40,
+              "slot": 4,
+              "star": 2
+            },
+            {
+              "heroId": "hero_gen_1208",
+              "level": 40,
+              "slot": 0,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_276",
+              "level": 40,
+              "slot": 1,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_1207",
+              "level": 40,
+              "slot": 2,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_1203",
+              "level": 40,
+              "slot": 3,
+              "star": 1
+            }
+          ],
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 18000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 200
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 2
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_orig_main_24",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "level": 8,
+          "campaignId": 36,
+          "name": "无限幻境·第8层",
+          "recommendedLevel": 43,
+          "enemies": [
+            {
+              "heroId": "hero_gen_276",
+              "level": 43,
+              "slot": 4,
+              "star": 2
+            },
+            {
+              "heroId": "hero_gen_1203",
+              "level": 43,
+              "slot": 0,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_1208",
+              "level": 43,
+              "slot": 1,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_14",
+              "level": 43,
+              "slot": 2,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_1207",
+              "level": 43,
+              "slot": 3,
+              "star": 1
+            }
+          ],
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 20000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 220
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 3
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_orig_acc_31",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "level": 9,
+          "campaignId": 37,
+          "name": "无限幻境·第9层",
+          "recommendedLevel": 46,
+          "enemies": [
+            {
+              "heroId": "hero_gen_1208",
+              "level": 46,
+              "slot": 4,
+              "star": 2
+            },
+            {
+              "heroId": "hero_gen_1207",
+              "level": 46,
+              "slot": 0,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_1203",
+              "level": 46,
+              "slot": 1,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_48",
+              "level": 46,
+              "slot": 2,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_14",
+              "level": 46,
+              "slot": 3,
+              "star": 1
+            }
+          ],
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 22000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 240
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 1
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_orig_main_18",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "level": 10,
+          "campaignId": 38,
+          "name": "无限幻境·第10层",
+          "recommendedLevel": 49,
+          "enemies": [
+            {
+              "heroId": "hero_gen_1203",
+              "level": 49,
+              "slot": 4,
+              "star": 2
+            },
+            {
+              "heroId": "hero_gen_14",
+              "level": 49,
+              "slot": 0,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_1207",
+              "level": 49,
+              "slot": 1,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_265",
+              "level": 49,
+              "slot": 2,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_48",
+              "level": 49,
+              "slot": 3,
+              "star": 1
+            }
+          ],
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 24000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 260
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_mat_enhance_stone",
+              "amount": 2
+            },
+            {
+              "type": "ITEM",
+              "itemId": "item_orig_acc_11",
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "无限幻境·试炼",
+      "unlockLevel": 1,
+      "campaignCount": 3,
+      "goldResetCost": 20,
+      "layers": [
+        {
+          "level": 1,
+          "campaignId": 39,
+          "name": "无限幻境·试炼·第1层",
+          "recommendedLevel": 10,
+          "enemies": [
+            {
+              "heroId": "hero_gen_76",
+              "level": 10,
+              "slot": 4,
+              "star": 2
+            },
+            {
+              "heroId": "hero_gen_66",
+              "level": 10,
+              "slot": 0,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_216",
+              "level": 10,
+              "slot": 1,
+              "star": 1
+            }
+          ],
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 6000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 140
+            },
+            {
+              "type": "HERO_EXP",
+              "amount": 500
+            }
+          ]
+        },
+        {
+          "level": 2,
+          "campaignId": 40,
+          "name": "无限幻境·试炼·第2层",
+          "recommendedLevel": 13,
+          "enemies": [
+            {
+              "heroId": "hero_gen_76",
+              "level": 13,
+              "slot": 4,
+              "star": 2
+            },
+            {
+              "heroId": "hero_gen_8",
+              "level": 13,
+              "slot": 0,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_7",
+              "level": 13,
+              "slot": 1,
+              "star": 1
+            }
+          ],
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 9000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 200
+            },
+            {
+              "type": "HERO_EXP",
+              "amount": 700
+            }
+          ]
+        },
+        {
+          "level": 3,
+          "campaignId": 41,
+          "name": "无限幻境·试炼·第3层",
+          "recommendedLevel": 16,
+          "enemies": [
+            {
+              "heroId": "hero_gen_76",
+              "level": 16,
+              "slot": 4,
+              "star": 2
+            },
+            {
+              "heroId": "hero_gen_7",
+              "level": 16,
+              "slot": 0,
+              "star": 1
+            },
+            {
+              "heroId": "hero_gen_6",
+              "level": 16,
+              "slot": 1,
+              "star": 1
+            }
+          ],
+          "rewards": [
+            {
+              "type": "COPPER",
+              "amount": 12000
+            },
+            {
+              "type": "SPIRIT",
+              "amount": 260
+            },
+            {
+              "type": "HERO_EXP",
+              "amount": 900
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

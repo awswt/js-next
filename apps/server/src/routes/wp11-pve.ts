@@ -152,9 +152,10 @@ export const wp11PveRoutes: FastifyPluginAsync = async (app) => {
     const { mode } = parseInput(Wp11PveModeParamSchema, request.params ?? {});
     const body = parseInput(Wp11ActionRequestSchema, request.body ?? {});
     const now = ctx.now();
+    const seed = ctx.nextSeed();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return applyWp11ModeAction(tx, repos, ctx.tables, session.playerId, mode, body.action, now);
+      return applyWp11ModeAction(tx, repos, ctx.tables, session.playerId, mode, body, now, seed);
     });
   });
 };

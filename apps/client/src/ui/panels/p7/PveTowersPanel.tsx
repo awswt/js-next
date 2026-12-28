@@ -28,6 +28,9 @@ import {
   SecondaryActionButton,
 } from './pve-towers-parts';
 import { Wp11PvePanel } from './Wp11PvePanel';
+import { AnecdotePanel } from './AnecdotePanel';
+import { TrialMazePanel } from './TrialMazePanel';
+import { HeavenExpeditionPanel } from './HeavenExpeditionPanel';
 import { SealDevilGroupPanel, type SealDevilGroupBattlePayload } from './seal-devil-group-panel';
 
 export type PveTowersTab = 'tower' | 'sealDevil' | 'trials' | 'dungeons';
@@ -43,6 +46,15 @@ const TABS: ReadonlyArray<{ key: PveTowersTab; label: string }> = [
   { key: 'sealDevil', label: '封魔降魔' },
   { key: 'trials', label: '精英试炼' },
   { key: 'dungeons', label: '高阶副本' },
+];
+
+type DungeonPane = 'wp11' | 'anecdote' | 'maze' | 'heaven';
+
+const DUNGEON_PANES: ReadonlyArray<{ key: DungeonPane; label: string }> = [
+  { key: 'wp11', label: '高阶副本' },
+  { key: 'anecdote', label: '外传战役' },
+  { key: 'maze', label: '试炼迷宫' },
+  { key: 'heaven', label: '天界征战' },
 ];
 
 const DIFFICULTY_TEXT: Record<'NORMAL' | 'ELITE' | 'BOSS', string> = {
@@ -78,6 +90,7 @@ export function PveTowersPanel({
   const [tab, setTab] = useState<PveTowersTab>(() =>
     playerLevel >= PVE_TOWERS_TAB_UNLOCKS[initialTab] ? initialTab : 'trials',
   );
+  const [dungeonPane, setDungeonPane] = useState<DungeonPane>('wp11');
   const [state, setState] = useState<P7PveTowersStateResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -450,7 +463,45 @@ export function PveTowersPanel({
               : 'relative flex min-h-0 flex-1 overflow-hidden'
           }
         >
-          {tab === 'dungeons' ? <Wp11PvePanel onLaunchBattle={onLaunchBattle} /> : null}
+          {tab === 'dungeons' ? (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <nav
+                aria-label="高阶副本分区"
+                className="flex shrink-0 items-stretch gap-1 border-b border-[rgba(236,217,173,0.16)] px-3 sm:gap-3 sm:px-5"
+              >
+                {DUNGEON_PANES.map((pane) => {
+                  const active = dungeonPane === pane.key;
+                  return (
+                    <button
+                      key={pane.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      data-testid={`p7-dungeon-pane-${pane.key}`}
+                      onClick={() => setDungeonPane(pane.key)}
+                      className={`relative inline-flex min-h-[40px] items-center px-2 text-[12px] font-bold tracking-wide ${D9_TRANSITION} ${FOCUS_RING} ${
+                        active ? 'text-[#e8c982]' : 'text-[#d5dceb]/70 hover:text-[#f8f5ec]'
+                      }`}
+                    >
+                      <span>{pane.label}</span>
+                      {active ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-x-1.5 bottom-0 h-[2px] rounded-full bg-[#e8c982]"
+                        />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </nav>
+              <div className="relative flex min-h-0 flex-1 overflow-hidden">
+                {dungeonPane === 'wp11' ? <Wp11PvePanel onLaunchBattle={onLaunchBattle} /> : null}
+                {dungeonPane === 'anecdote' ? <AnecdotePanel onLaunchBattle={onLaunchBattle} /> : null}
+                {dungeonPane === 'maze' ? <TrialMazePanel onLaunchBattle={onLaunchBattle} /> : null}
+                {dungeonPane === 'heaven' ? <HeavenExpeditionPanel onLaunchBattle={onLaunchBattle} /> : null}
+              </div>
+            </div>
+          ) : null}
           {/* ============================================================== */}
           {/* 页签 1：通天塔                                                   */}
           {/* ============================================================== */}

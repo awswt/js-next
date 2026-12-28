@@ -731,6 +731,9 @@ export interface P7ExploreResult {
   firstClear?: boolean;
   chestUnlocked?: boolean;
   battleReport?: BattleReport;
+  /** 0x345 Auto 自动卖蓝：本次被折算为铜钱的蓝品道具数量与所得铜钱。 */
+  soldCount?: number;
+  soldCopper?: number;
   progress?: {
     cleared: boolean;
     clears: number;
@@ -1103,6 +1106,7 @@ export async function challengeGrave(
   graveId: string,
   now: number,
   seed: number,
+  options?: { autoSellBlue?: boolean },
 ): Promise<P7ExploreResult> {
   const config = await loadP7DongtianGraveConfig(tables);
   const index = config.graves.findIndex((g) => g.id === graveId);
@@ -1182,13 +1186,35 @@ export async function challengeGrave(
   const existing = await r.graveClears.findByPlayerGrave(playerId, graveId);
   const firstClear = won && existing?.firstClearedAt == null;
 
-  const rewards: Reward[] = won
+  let rewards: Reward[] = won
     ? mergeRewards([
         ...(firstClear ? grave.firstClearRewards : []),
         ...grave.clearRewards,
         ...rollDrops(grave.dropTable, seed),
       ])
     : [];
+  // 0x345 Auto `autosell + sellblue`：胜场掉落的蓝品（BLUE）道具按坊市出售比例折算为铜钱，
+  // 不再进入背包；其余品质原样保留。与 phase5 背包出售同一 `sellRatePct` 公式。
+  let soldCount = 0;
+  let soldCopper = 0;
+  if (won && options?.autoSellBlue && rewards.length > 0) {
+    const sellRatePct = tables.gameConfig.equipment.sellRatePct;
+    const kept: Reward[] = [];
+    for (const reward of rewards) {
+      if (reward.type === 'ITEM' && reward.itemId) {
+        const item = tables.itemsById.get(reward.itemId);
+        if (item && item.quality === 'BLUE') {
+          const unitCopper = Math.max(1, Math.floor((item.basePrice * sellRatePct) / 100));
+          soldCount += reward.amount;
+          soldCopper += unitCopper * reward.amount;
+          continue;
+        }
+      }
+      kept.push(reward);
+    }
+    if (soldCopper > 0) kept.push({ type: 'COPPER', amount: soldCopper });
+    rewards = mergeRewards(kept);
+  }
 
   const prevClears = Number(existing?.clears ?? 0);
   const prevFirstClearedAt = existing?.firstClearedAt != null ? Number(existing.firstClearedAt) : null;
@@ -1238,6 +1264,8 @@ export async function challengeGrave(
     chestUnlocked,
     battleReport,
     rewards,
+    soldCount,
+    soldCopper,
     rewardCopper: sumReward(rewards, 'COPPER'),
     rewardSpirit: sumReward(rewards, 'SPIRIT'),
     dailyUsed: used + 1,

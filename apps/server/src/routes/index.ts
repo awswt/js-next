@@ -42,6 +42,9 @@ import { wave6aCampaignAutoRoutes } from './wave6a-campaign-auto.js';
 import { wave6aPracticeExchangeRoutes } from './wave6a-practice-exchange.js';
 import { wave6aHeroSwitchRoutes } from './wave6a-hero-switch.js';
 import { wave6aDivinityRoutes } from './wave6a-divinity.js';
+import { wave6bAnecdoteRoutes } from './wave6b-anecdote.js';
+import { wave6bHeavenRoutes } from './wave6b-heaven.js';
+import { wave6bMazeRoutes } from './wave6b-maze.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(authRoutes);
@@ -87,4 +90,7 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(wave6aPracticeExchangeRoutes);
   await app.register(wave6aHeroSwitchRoutes);
   await app.register(wave6aDivinityRoutes);
+  await app.register(wave6bAnecdoteRoutes);
+  await app.register(wave6bMazeRoutes);
+  await app.register(wave6bHeavenRoutes);
 };
