@@ -6,6 +6,7 @@ import {
   INITIAL_MAIN_HERO_DIVINE_SOUL,
   INITIAL_MAIN_HERO_PRACTICE,
   calcVipLevelFromGrowth,
+  canonicalizeHeroCurrencyId,
   parseWp10InstanceCurrencyId,
   type Reward,
 } from '@js/shared';
@@ -27,17 +28,21 @@ export function playerExpToNext(level: number): number {
 export function mergeRewards(rewards: readonly Reward[]): Reward[] {
   const merged = new Map<string, Reward>();
   for (const reward of rewards) {
+    const currencyId =
+      reward.type === 'CURRENCY' && reward.currencyId
+        ? canonicalizeHeroCurrencyId(reward.currencyId)
+        : reward.currencyId;
     const key =
       reward.type === 'ITEM'
         ? `ITEM:${reward.itemId ?? ''}`
         : reward.type === 'CURRENCY'
-          ? `CURRENCY:${reward.currencyId ?? ''}`
+          ? `CURRENCY:${currencyId ?? ''}`
           : reward.type;
     const existing = merged.get(key);
     if (existing) {
       merged.set(key, { ...existing, amount: existing.amount + reward.amount });
     } else {
-      merged.set(key, { ...reward });
+      merged.set(key, currencyId === reward.currencyId ? { ...reward } : { ...reward, currencyId });
     }
   }
   return [...merged.values()].filter((reward) => reward.amount > 0);
@@ -91,6 +96,9 @@ export async function applyRewards(
 
   for (const raw of rewards) {
     const reward = { ...raw };
+    if (reward.type === 'CURRENCY' && reward.currencyId) {
+      reward.currencyId = canonicalizeHeroCurrencyId(reward.currencyId);
+    }
     if (reward.amount <= 0) continue;
     switch (reward.type) {
       case 'COPPER':
@@ -243,7 +251,13 @@ export async function applyRewards(
   if (reputationDelta > 0) {
     await addPlayerReputation(repos, playerId, reputationDelta, now);
   }
-  return rewards.map((reward) => ({ ...reward }));
+  return rewards.map((reward) => {
+    const copy = { ...reward };
+    if (copy.type === 'CURRENCY' && copy.currencyId) {
+      copy.currencyId = canonicalizeHeroCurrencyId(copy.currencyId);
+    }
+    return copy;
+  });
 }
 
 export interface LedgeredRewardOptions {
@@ -267,16 +281,21 @@ export async function applyRewardsWithLedger(
   options: LedgeredRewardOptions,
 ): Promise<Reward[]> {
   if (rewards.length === 0) return [];
+  const canonicalRewards = rewards.map((reward) =>
+    reward.type === 'CURRENCY' && reward.currencyId
+      ? { ...reward, currencyId: canonicalizeHeroCurrencyId(reward.currencyId) }
+      : { ...reward },
+  );
   const inserted = await repos.rewardLedger.insertIfAbsent({
     playerId,
     sourceType: options.sourceType,
     sourceId: options.sourceId,
     idempotencyKey: options.idempotencyKey,
-    rewardsJson: JSON.stringify(rewards),
+    rewardsJson: JSON.stringify(canonicalRewards),
     createdAt: now,
   });
   if (!inserted) {
     throw appError('EVENT_ALREADY_CLAIMED', '该奖励已结算，请勿重复领取');
   }
-  return applyRewards(repos, tables, playerId, rewards, now, options.vipConfig);
+  return applyRewards(repos, tables, playerId, canonicalRewards, now, options.vipConfig);
 }

@@ -77,3 +77,4 @@ export const SHARED_KERNEL_VERSION = '0.2.0';
 export * from './schemas/r3c-progression.schema.js';
 export * from './schemas/main-hero-star-progression.schema.js';
 export * from './formulas/main-hero-star-progression.js';
+export * from './heroes/canonical-hero-id.js';

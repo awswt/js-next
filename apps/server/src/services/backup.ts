@@ -23,6 +23,7 @@ import {
   type BackupTableName,
   type BackupTableRows,
 } from '../db/backup-repository.js';
+import { canonicalizeBackupRows } from '../db/hero-id-migration.js';
 import { appError } from '../lib/errors.js';
 import { getPlayerState } from './player-state.js';
 
@@ -188,6 +189,7 @@ export async function importPlayerBackup(
       for (const column of autoColumns) delete row[column];
     }
   }
+  canonicalizeBackupRows(rows as unknown as Record<string, Record<string, unknown>[]>);
 
   const heroIds = new Set<string>();
   for (const [index, hero] of rows.heroes.entries()) {

@@ -264,7 +264,7 @@ describe('Phase 9 WP8 深度养成 E2E', () => {
       const row = await repos.wp8.generalStar.findByPlayerId(auth.playerId);
       const active = {
         id: 'wp8-failed-challenge',
-        enemyTemplateIds: ['hero_guanyu', 'hero_zhangfei'],
+        enemyTemplateIds: ['hero_gen_67', 'hero_gen_68'],
         seed: 123,
         round: 1,
         usedRevives: 0,

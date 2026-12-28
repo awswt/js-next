@@ -99,7 +99,7 @@ describe('GET /api/v1/campaign/stages', () => {
       unlockAfter: null,
     });
     expect(first?.enemies.map((enemy) => enemy.name)).toEqual(['典韦', '貂蝉']);
-    expect(first?.enemies.map((enemy) => enemy.heroId)).toEqual(['hero_dianwei', 'hero_diaochan']);
+    expect(first?.enemies.map((enemy) => enemy.heroId)).toEqual(['hero_gen_95', 'hero_gen_99']);
     expect(first?.enemies.every((enemy) => enemy.slot >= 0 && enemy.slot <= 8)).toBe(true);
     expect(first?.firstClearRewards.length).toBeGreaterThan(0);
     expect(first?.normalRewards.length).toBeGreaterThan(0);

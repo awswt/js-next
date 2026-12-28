@@ -237,7 +237,7 @@ export function HeroPreview3D({ hero = null, templateId, className, showCaption 
 
       const rawScene = gltf.scene;
       applyStylizedPbrMaterial(rawScene);
-      const isMountedLvbu = heroId === 'hero_lvbu' && candidate.kind !== 'baseline';
+      const isMountedLvbu = heroId === 'hero_gen_86' && candidate.kind !== 'baseline';
       if (candidate.kind !== 'baseline') {
         sanitizeHeroRigScene(rawScene);
         // 骑乘/长兵器高模（如吕布 lvbu.glb）略高于步战但控制在台座比例内，统一脚底落在 Y=0

@@ -19,7 +19,7 @@
  *     → battle_effects.name（stem）→ VFX 目录条目 → 已内置 GLB；
  *   - skill_sounds.id === skill_animations.id；handle/attack/fly_effect/hit_effect 四段音效名；
  *   - `winds_07` 为源表悬空引用，别名回退 `winds_06`；`"-"` 表示静音；
- *   - 不臆造映射：现代命名技能（如 `skill_guanyu_ult`「武圣·青龙横斩」）若在 skills.json 与
+ *   - 不臆造映射：现代命名技能（如 `skill_gen_ult_67`）若在 skills.json 与
  *     battle-parity.skills 中找不到同名或 `skill_<num>` 关联，则不进入索引，由核心武将 VFX/音频档案兜底。
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';

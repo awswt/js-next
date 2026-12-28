@@ -6054,7 +6054,7 @@
                 "star": 1
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 4,
                 "slot": 5,
                 "star": 1
@@ -6104,7 +6104,7 @@
                 "star": 1
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 8,
                 "slot": 3,
                 "star": 1
@@ -6154,7 +6154,7 @@
                 "star": 1
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 12,
                 "slot": 6,
                 "star": 1
@@ -6215,7 +6215,7 @@
                 "star": 1
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 11,
                 "slot": 6,
                 "star": 1
@@ -6265,7 +6265,7 @@
                 "star": 1
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 15,
                 "slot": 5,
                 "star": 1
@@ -6321,7 +6321,7 @@
                 "star": 1
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 19,
                 "slot": 5,
                 "star": 1
@@ -6394,7 +6394,7 @@
                 "star": 1
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 18,
                 "slot": 8,
                 "star": 1
@@ -6450,7 +6450,7 @@
                 "star": 1
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 22,
                 "slot": 6,
                 "star": 1
@@ -6506,7 +6506,7 @@
                 "star": 1
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 26,
                 "slot": 8,
                 "star": 1
@@ -6567,7 +6567,7 @@
                 "star": 1
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 25,
                 "slot": 2,
                 "star": 1
@@ -6629,7 +6629,7 @@
                 "star": 1
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 29,
                 "slot": 6,
                 "star": 1
@@ -6667,13 +6667,13 @@
                 "star": 5
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 33,
                 "slot": 0,
                 "star": 1
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 33,
                 "slot": 3,
                 "star": 1
@@ -6752,7 +6752,7 @@
                 "star": 1
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 32,
                 "slot": 6,
                 "star": 1
@@ -6808,7 +6808,7 @@
                 "star": 1
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 36,
                 "slot": 3,
                 "star": 1
@@ -7289,7 +7289,7 @@
                 "star": 1
               },
               {
-                "heroId": "hero_diaochan",
+                "heroId": "hero_gen_99",
                 "level": 53,
                 "slot": 7,
                 "star": 1
@@ -7589,26 +7589,26 @@
         "name": "精英张辽",
         "category": "ELITE",
         "difficulty": "ELITE",
-        "bossHeroId": "hero_zhangliao",
+        "bossHeroId": "hero_gen_76",
         "recommendedLevel": 4,
         "recommendedPower": 2900,
         "staminaCost": 5,
         "dailyLimit": 3,
         "enemies": [
           {
-            "heroId": "hero_zhangliao",
+            "heroId": "hero_gen_76",
             "level": 7,
             "slot": 4,
             "star": 2
           },
           {
-            "heroId": "hero_huangzhong",
+            "heroId": "hero_gen_96",
             "level": 6,
             "slot": 0,
             "star": 1
           },
           {
-            "heroId": "hero_zhangliao",
+            "heroId": "hero_gen_76",
             "level": 6,
             "slot": 1,
             "star": 1
@@ -7668,7 +7668,7 @@
             "star": 1
           },
           {
-            "heroId": "hero_dianwei",
+            "heroId": "hero_gen_95",
             "level": 8,
             "slot": 3,
             "star": 1
@@ -7722,25 +7722,25 @@
             "star": 2
           },
           {
-            "heroId": "hero_zhangliao",
+            "heroId": "hero_gen_76",
             "level": 10,
             "slot": 0,
             "star": 1
           },
           {
-            "heroId": "hero_zhangliao",
+            "heroId": "hero_gen_76",
             "level": 10,
             "slot": 3,
             "star": 1
           },
           {
-            "heroId": "hero_diaochan",
+            "heroId": "hero_gen_99",
             "level": 10,
             "slot": 5,
             "star": 1
           },
           {
-            "heroId": "hero_zhangliao",
+            "heroId": "hero_gen_76",
             "level": 10,
             "slot": 8,
             "star": 1
@@ -7794,19 +7794,19 @@
             "star": 2
           },
           {
-            "heroId": "hero_zhaoyun",
+            "heroId": "hero_gen_69",
             "level": 13,
             "slot": 0,
             "star": 1
           },
           {
-            "heroId": "hero_zhangliao",
+            "heroId": "hero_gen_76",
             "level": 13,
             "slot": 1,
             "star": 1
           },
           {
-            "heroId": "hero_zhangliao",
+            "heroId": "hero_gen_76",
             "level": 13,
             "slot": 5,
             "star": 1
@@ -7938,7 +7938,7 @@
             "star": 2
           },
           {
-            "heroId": "hero_zhaoyun",
+            "heroId": "hero_gen_69",
             "level": 18,
             "slot": 0,
             "star": 1
@@ -7956,7 +7956,7 @@
             "star": 1
           },
           {
-            "heroId": "hero_huangzhong",
+            "heroId": "hero_gen_96",
             "level": 18,
             "slot": 5,
             "star": 1
@@ -8010,19 +8010,19 @@
             "star": 2
           },
           {
-            "heroId": "hero_dianwei",
+            "heroId": "hero_gen_95",
             "level": 20,
             "slot": 0,
             "star": 1
           },
           {
-            "heroId": "hero_dianwei",
+            "heroId": "hero_gen_95",
             "level": 20,
             "slot": 1,
             "star": 1
           },
           {
-            "heroId": "hero_huangzhong",
+            "heroId": "hero_gen_96",
             "level": 20,
             "slot": 2,
             "star": 1
@@ -8069,14 +8069,14 @@
         "name": "精英周瑜",
         "category": "ELITE",
         "difficulty": "ELITE",
-        "bossHeroId": "hero_zhouyu",
+        "bossHeroId": "hero_gen_77",
         "recommendedLevel": 21,
         "recommendedPower": 9550,
         "staminaCost": 5,
         "dailyLimit": 3,
         "enemies": [
           {
-            "heroId": "hero_zhouyu",
+            "heroId": "hero_gen_77",
             "level": 24,
             "slot": 4,
             "star": 2
@@ -8088,7 +8088,7 @@
             "star": 1
           },
           {
-            "heroId": "hero_huangzhong",
+            "heroId": "hero_gen_96",
             "level": 23,
             "slot": 1,
             "star": 1
@@ -8141,20 +8141,20 @@
         "name": "精英孙尚香",
         "category": "ELITE",
         "difficulty": "ELITE",
-        "bossHeroId": "hero_sunshangxiang",
+        "bossHeroId": "hero_gen_3003",
         "recommendedLevel": 24,
         "recommendedPower": 10500,
         "staminaCost": 5,
         "dailyLimit": 3,
         "enemies": [
           {
-            "heroId": "hero_sunshangxiang",
+            "heroId": "hero_gen_3003",
             "level": 27,
             "slot": 4,
             "star": 2
           },
           {
-            "heroId": "hero_huangzhong",
+            "heroId": "hero_gen_96",
             "level": 26,
             "slot": 0,
             "star": 1
@@ -8166,7 +8166,7 @@
             "star": 1
           },
           {
-            "heroId": "hero_diaochan",
+            "heroId": "hero_gen_99",
             "level": 26,
             "slot": 5,
             "star": 1
@@ -8238,7 +8238,7 @@
             "star": 1
           },
           {
-            "heroId": "hero_diaochan",
+            "heroId": "hero_gen_99",
             "level": 28,
             "slot": 3,
             "star": 1
@@ -8310,13 +8310,13 @@
             "star": 1
           },
           {
-            "heroId": "hero_diaochan",
+            "heroId": "hero_gen_99",
             "level": 30,
             "slot": 5,
             "star": 1
           },
           {
-            "heroId": "hero_diaochan",
+            "heroId": "hero_gen_99",
             "level": 30,
             "slot": 8,
             "star": 1
@@ -8370,7 +8370,7 @@
             "star": 2
           },
           {
-            "heroId": "hero_dianwei",
+            "heroId": "hero_gen_95",
             "level": 33,
             "slot": 0,
             "star": 1
@@ -8382,7 +8382,7 @@
             "star": 1
           },
           {
-            "heroId": "hero_zhangliao",
+            "heroId": "hero_gen_76",
             "level": 33,
             "slot": 2,
             "star": 1
@@ -8442,7 +8442,7 @@
             "star": 2
           },
           {
-            "heroId": "hero_dianwei",
+            "heroId": "hero_gen_95",
             "level": 36,
             "slot": 0,
             "star": 1
@@ -8532,7 +8532,7 @@
             "star": 1
           },
           {
-            "heroId": "hero_huangzhong",
+            "heroId": "hero_gen_96",
             "level": 38,
             "slot": 6,
             "star": 1
@@ -8586,7 +8586,7 @@
             "star": 2
           },
           {
-            "heroId": "hero_diaochan",
+            "heroId": "hero_gen_99",
             "level": 40,
             "slot": 0,
             "star": 1
@@ -8664,7 +8664,7 @@
             "star": 1
           },
           {
-            "heroId": "hero_huangzhong",
+            "heroId": "hero_gen_96",
             "level": 43,
             "slot": 1,
             "star": 1
@@ -8730,7 +8730,7 @@
             "star": 2
           },
           {
-            "heroId": "hero_huangzhong",
+            "heroId": "hero_gen_96",
             "level": 46,
             "slot": 0,
             "star": 1
@@ -8952,13 +8952,13 @@
             "star": 1
           },
           {
-            "heroId": "hero_dianwei",
+            "heroId": "hero_gen_95",
             "level": 53,
             "slot": 1,
             "star": 1
           },
           {
-            "heroId": "hero_zhangliao",
+            "heroId": "hero_gen_76",
             "level": 53,
             "slot": 2,
             "star": 1
@@ -9018,13 +9018,13 @@
             "star": 2
           },
           {
-            "heroId": "hero_zhangliao",
+            "heroId": "hero_gen_76",
             "level": 56,
             "slot": 0,
             "star": 1
           },
           {
-            "heroId": "hero_zhangliao",
+            "heroId": "hero_gen_76",
             "level": 56,
             "slot": 2,
             "star": 1
@@ -9090,7 +9090,7 @@
             "star": 2
           },
           {
-            "heroId": "hero_zhangliao",
+            "heroId": "hero_gen_76",
             "level": 58,
             "slot": 1,
             "star": 1
@@ -9108,7 +9108,7 @@
             "star": 1
           },
           {
-            "heroId": "hero_huangzhong",
+            "heroId": "hero_gen_96",
             "level": 58,
             "slot": 5,
             "star": 1
@@ -9149,20 +9149,20 @@
         "name": "精英张飞",
         "category": "ELITE",
         "difficulty": "BOSS",
-        "bossHeroId": "hero_zhangfei",
+        "bossHeroId": "hero_gen_68",
         "recommendedLevel": 58,
         "recommendedPower": 23800,
         "staminaCost": 5,
         "dailyLimit": 3,
         "enemies": [
           {
-            "heroId": "hero_zhangfei",
+            "heroId": "hero_gen_68",
             "level": 61,
             "slot": 4,
             "star": 2
           },
           {
-            "heroId": "hero_dianwei",
+            "heroId": "hero_gen_95",
             "level": 60,
             "slot": 0,
             "star": 1

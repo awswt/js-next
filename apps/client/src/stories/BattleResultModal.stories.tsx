@@ -7,7 +7,7 @@ import { SkyStage } from './helpers/StoryFrames';
 
 const templateByUnitId: Record<string, string> = {
   [DEMO_UNITS.yunce]: 'hero_main',
-  [DEMO_UNITS.guanyu]: 'hero_guanyu',
+  [DEMO_UNITS.guanyu]: 'hero_gen_67',
 };
 
 const victorySession: BattleSession = {

@@ -1257,7 +1257,7 @@ describe('Phase 2 鉴权传输与持久化配置（真实 SQLite + HTTP + WS）'
       );
 
       expect(state.heroes.map((hero) => hero.templateId).sort()).toEqual(
-        ['hero_guanyu', 'hero_main', 'hero_zhangfei'].sort(),
+        ['hero_gen_67', 'hero_main', 'hero_gen_68'].sort(),
       );
       expect(state.heroes.filter((hero) => hero.isMainHero)).toHaveLength(1);
       expect(state.heroes.every((hero) => hero.level === 1 && hero.star === 1)).toBe(true);

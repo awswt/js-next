@@ -31,7 +31,7 @@ export interface AscensionTierMeta {
 }
 
 /**
- * 全量 395 位武将通用三阶升阶/突破/封神形态体系：
+ * 全量 394 位已落盘美术武将通用三阶升阶/突破/封神形态体系：
  * - 一阶（初阶战装）：1-2 星
  * - 二阶（升阶华服）：3-4 星（流光羽纹 + 灵气增幅 + 进阶光环）
  * - 三阶（封神觉醒）：5-6 星（炽金神格光轮 + 星穹圣辉 + 觉醒光效）
@@ -216,46 +216,61 @@ export interface HeroVisualCatalogEntry {
 }
 
 /**
- * 早期 13 核心试点过渡集合（Phase 2 全量 395 武将三阶立绘落盘后已由 PRODUCED_TIERED_ART_IDS 全面取代）。
+ * 早期 13 核心试点过渡集合（Phase 2 全量三阶立绘落盘后已由 PRODUCED_TIERED_ART_IDS 全面取代）。
  */
 export const TRANSITION_13_ART_IDS: ReadonlySet<string> = new Set([]);
 
 /**
- * 全量 395 位武将新产线三阶立绘 (`_t1/_t2/_t3.webp`) 与 1:1 头像 (`avatars/<heroId>.webp`) 落盘集合。
+ * 全量 394 位武将新产线三阶立绘 (`_t1/_t2/_t3.webp`) 与 1:1 头像 (`avatars/<heroId>.webp`) 落盘集合。
  * 由 hero-design-cards.generated.json 权威键驱动，严禁跨武将借图。
  */
 export const PRODUCED_TIERED_ART_IDS: ReadonlySet<string> = new Set<string>(
   PRODUCED_ART_IDS_RAW as string[],
 );
 
+/** 早期手工 cut-in 随武将 id 规范化保留的索引（质量下降后仍保留已落盘特写）。 */
+const PRESERVED_CUTIN_ART_IDS: ReadonlySet<string> = new Set([
+  'hero_gen_101',
+  'hero_gen_102',
+  'hero_gen_77',
+  'hero_gen_86',
+]);
+
+/** 3003 孙尚香由手写种子美术升级为 GOD，但没有独立落盘的 cut-in 文件。 */
+const NO_CUTIN_ART_IDS: ReadonlySet<string> = new Set(['hero_gen_3003']);
+
 /**
- * 已落盘立绘的 RED / GOD 70 位高阶武将宽屏必杀 Cut-in (`cutins/<heroId>.webp`) 落盘集合。
- * 仅统计真实落盘美术的武将，新补录 53 将不伪造特写 URL。
+ * 已落盘立绘的 70 位宽屏必杀 Cut-in (`cutins/<heroId>.webp`) 落盘集合。
+ * 仅统计真实落盘美术的武将，新补录 27 将不伪造特写 URL。
  */
 export const PRODUCED_CUTIN_ART_IDS: ReadonlySet<string> = new Set<string>(
-  Object.entries(HERO_DESIGN_CARDS_RAW as Record<string, { quality: string }>)
-    .filter(
-      ([id, card]) =>
-        (card.quality === 'RED' || card.quality === 'GOD') &&
-        (PRODUCED_ART_IDS_RAW as string[]).includes(id),
-    )
-    .map(([id]) => id),
+  [
+    ...Object.entries(HERO_DESIGN_CARDS_RAW as Record<string, { quality: string }>)
+      .filter(
+        ([id, card]) =>
+          (card.quality === 'RED' || card.quality === 'GOD') &&
+          (PRODUCED_ART_IDS_RAW as string[]).includes(id) &&
+          !NO_CUTIN_ART_IDS.has(id),
+      )
+      .map(([id]) => id),
+    ...PRESERVED_CUTIN_ART_IDS,
+  ],
 );
 
 const CORE_OVERRIDES: Record<string, { weaponLabel: string; quote: string }> = {
   hero_main: { weaponLabel: '琉璃星穹剑', quote: '云海万千，皆归剑下星芒。' },
-  hero_zhaoyun: { weaponLabel: '龙胆亮银枪', quote: '银枪所指，七进七出未尝一败。' },
-  hero_zhugeliang: { weaponLabel: '八卦白羽扇', quote: '羽扇轻摇，星河万象尽在掌中。' },
-  hero_guanyu: { weaponLabel: '青龙偃月刀', quote: '青龙偃月一出，群邪皆俯首。' },
-  hero_diaochan: { weaponLabel: '月华流光环', quote: '落英随袖舞，明月照归心。' },
-  hero_lvbu: { weaponLabel: '方天画戟', quote: '天下英雄何在，且接我无双一戟。' },
-  hero_sunshangxiang: { weaponLabel: '朱雀赤金弓', quote: '箭如流火，谁敢轻视东吴郡主？' },
-  hero_zhouyu: { weaponLabel: '赤壁火羽剑', quote: '曲有误，周郎顾；焰既起，万里焦土。' },
-  hero_caocao: { weaponLabel: '倚天玄紫剑', quote: '对酒当歌，紫微星下尽为孤土。' },
-  hero_zhangfei: { weaponLabel: '丈八玄蛇矛', quote: '燕人张翼德在此，何人敢越雷池一步！' },
-  hero_huangzhong: { weaponLabel: '落日金雕弓', quote: '宝刀未老，百步穿杨犹在今日。' },
-  hero_dianwei: { weaponLabel: '双铁玄雷戟', quote: '只要我尚立于此，便无人能伤主公分毫。' },
-  hero_zhangliao: { weaponLabel: '逍遥雷弧戟', quote: '疾电奔袭，片刻之间便破敌阵。' },
+  hero_gen_69: { weaponLabel: '龙胆亮银枪', quote: '银枪所指，七进七出未尝一败。' },
+  hero_gen_101: { weaponLabel: '八卦白羽扇', quote: '羽扇轻摇，星河万象尽在掌中。' },
+  hero_gen_67: { weaponLabel: '青龙偃月刀', quote: '青龙偃月一出，群邪皆俯首。' },
+  hero_gen_99: { weaponLabel: '月华流光环', quote: '落英随袖舞，明月照归心。' },
+  hero_gen_86: { weaponLabel: '方天画戟', quote: '天下英雄何在，且接我无双一戟。' },
+  hero_gen_3003: { weaponLabel: '朱雀赤金弓', quote: '箭如流火，谁敢轻视东吴郡主？' },
+  hero_gen_77: { weaponLabel: '赤壁火羽剑', quote: '曲有误，周郎顾；焰既起，万里焦土。' },
+  hero_gen_102: { weaponLabel: '倚天玄紫剑', quote: '对酒当歌，紫微星下尽为孤土。' },
+  hero_gen_68: { weaponLabel: '丈八玄蛇矛', quote: '燕人张翼德在此，何人敢越雷池一步！' },
+  hero_gen_96: { weaponLabel: '落日金雕弓', quote: '宝刀未老，百步穿杨犹在今日。' },
+  hero_gen_95: { weaponLabel: '双铁玄雷戟', quote: '只要我尚立于此，便无人能伤主公分毫。' },
+  hero_gen_76: { weaponLabel: '逍遥雷弧戟', quote: '疾电奔袭，片刻之间便破敌阵。' },
 };
 
 interface CompactDesignCard {
@@ -299,7 +314,7 @@ function defaultWeaponFamilyForClass(heroClass: HeroClassKey): WeaponFamily {
 }
 
 /**
- * Wave R3-C 补录 53 名同名武将的显式美术复用映射（只映射到 395 名已落盘自有美术的同名基准武将）。
+ * Wave R3-C 补录同名武将的显式美术复用映射（只映射到 394 名已落盘自有美术的同名基准武将）。
  * 未知 ID 不在此表内，依然严格返回 `null`。
  */
 export const HERO_ART_ALIASES: Readonly<Record<string, string>> =
@@ -336,7 +351,7 @@ interface RawCatalogRow {
 }
 
 /**
- * 全量 395 位武将视觉档案（由 data/tables/seed/hero-design-cards.json 权威字段驱动，
+ * 全量 421 位武将视觉档案（由 data/tables/seed/hero-design-cards.json 权威字段驱动，
  * 严禁跨武将借图与正则猜性别）。
  */
 export const HERO_VISUAL_CATALOG: readonly HeroVisualCatalogEntry[] = (

@@ -10,13 +10,13 @@
     "staminaCost": 5,
     "enemies": [
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 1,
         "slot": 0,
         "star": 1
       },
       {
-        "heroId": "hero_diaochan",
+        "heroId": "hero_gen_99",
         "level": 1,
         "slot": 2,
         "star": 1
@@ -56,13 +56,13 @@
     "staminaCost": 5,
     "enemies": [
       {
-        "heroId": "hero_diaochan",
+        "heroId": "hero_gen_99",
         "level": 2,
         "slot": 0,
         "star": 1
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 2,
         "slot": 1,
         "star": 1
@@ -98,19 +98,19 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 1,
         "slot": 0,
         "star": 1
       },
       {
-        "heroId": "hero_diaochan",
+        "heroId": "hero_gen_99",
         "level": 1,
         "slot": 1,
         "star": 1
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 1,
         "slot": 3,
         "star": 1
@@ -151,13 +151,13 @@
     "staminaCost": 5,
     "enemies": [
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 1,
         "slot": 0,
         "star": 1
       },
       {
-        "heroId": "hero_diaochan",
+        "heroId": "hero_gen_99",
         "level": 1,
         "slot": 1,
         "star": 1
@@ -193,13 +193,13 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_diaochan",
+        "heroId": "hero_gen_99",
         "level": 3,
         "slot": 0,
         "star": 1
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 3,
         "slot": 1,
         "star": 1
@@ -240,19 +240,19 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 1,
         "slot": 0,
         "star": 2
       },
       {
-        "heroId": "hero_diaochan",
+        "heroId": "hero_gen_99",
         "level": 1,
         "slot": 1,
         "star": 2
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 1,
         "slot": 3,
         "star": 2
@@ -292,13 +292,13 @@
     "staminaCost": 5,
     "enemies": [
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 6,
         "slot": 0,
         "star": 1
       },
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 6,
         "slot": 1,
         "star": 1
@@ -339,13 +339,13 @@
     "staminaCost": 5,
     "enemies": [
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 7,
         "slot": 0,
         "star": 1
       },
       {
-        "heroId": "hero_zhouyu",
+        "heroId": "hero_gen_77",
         "level": 7,
         "slot": 1,
         "star": 1
@@ -381,19 +381,19 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 8,
         "slot": 0,
         "star": 1
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 8,
         "slot": 1,
         "star": 1
       },
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 8,
         "slot": 3,
         "star": 1
@@ -434,13 +434,13 @@
     "staminaCost": 5,
     "enemies": [
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 9,
         "slot": 0,
         "star": 1
       },
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 9,
         "slot": 1,
         "star": 1
@@ -476,19 +476,19 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 10,
         "slot": 0,
         "star": 1
       },
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 10,
         "slot": 1,
         "star": 1
       },
       {
-        "heroId": "hero_zhouyu",
+        "heroId": "hero_gen_77",
         "level": 10,
         "slot": 3,
         "star": 1
@@ -529,19 +529,19 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 11,
         "slot": 0,
         "star": 2
       },
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 11,
         "slot": 1,
         "star": 2
       },
       {
-        "heroId": "hero_diaochan",
+        "heroId": "hero_gen_99",
         "level": 11,
         "slot": 3,
         "star": 2
@@ -1923,7 +1923,7 @@
         "star": 2
       },
       {
-        "heroId": "hero_gen_249",
+        "heroId": "hero_gen_256",
         "level": 18,
         "slot": 4,
         "star": 2
@@ -2740,7 +2740,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_gen_278",
+        "heroId": "hero_gen_1119",
         "level": 21,
         "slot": 4,
         "star": 3
@@ -2851,7 +2851,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 22,
         "slot": 0,
         "star": 2
@@ -2925,7 +2925,7 @@
         "star": 2
       },
       {
-        "heroId": "hero_diaochan",
+        "heroId": "hero_gen_99",
         "level": 22,
         "slot": 4,
         "star": 2
@@ -3294,7 +3294,7 @@
         "star": 2
       },
       {
-        "heroId": "hero_diaochan",
+        "heroId": "hero_gen_99",
         "level": 24,
         "slot": 3,
         "star": 2
@@ -3675,7 +3675,7 @@
         "star": 2
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 25,
         "slot": 4,
         "star": 2
@@ -3780,7 +3780,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 26,
         "slot": 0,
         "star": 2
@@ -3982,7 +3982,7 @@
         "star": 2
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 27,
         "slot": 1,
         "star": 2
@@ -4032,7 +4032,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 27,
         "slot": 0,
         "star": 2
@@ -4222,7 +4222,7 @@
     "staminaCost": 10,
     "enemies": [
       {
-        "heroId": "hero_diaochan",
+        "heroId": "hero_gen_99",
         "level": 28,
         "slot": 0,
         "star": 3
@@ -4240,7 +4240,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 28,
         "slot": 4,
         "star": 3
@@ -4413,7 +4413,7 @@
         "star": 2
       },
       {
-        "heroId": "hero_diaochan",
+        "heroId": "hero_gen_99",
         "level": 28,
         "slot": 1,
         "star": 2
@@ -4861,7 +4861,7 @@
         "star": 2
       },
       {
-        "heroId": "hero_zhaoyun",
+        "heroId": "hero_gen_69",
         "level": 30,
         "slot": 3,
         "star": 2
@@ -4911,7 +4911,7 @@
         "star": 2
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 31,
         "slot": 1,
         "star": 2
@@ -5113,7 +5113,7 @@
         "star": 2
       },
       {
-        "heroId": "hero_zhaoyun",
+        "heroId": "hero_gen_69",
         "level": 31,
         "slot": 3,
         "star": 2
@@ -5163,7 +5163,7 @@
         "star": 2
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 32,
         "slot": 1,
         "star": 2
@@ -5371,7 +5371,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 32,
         "slot": 7,
         "star": 3
@@ -5728,7 +5728,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 34,
         "slot": 1,
         "star": 4
@@ -5913,7 +5913,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 35,
         "slot": 1,
         "star": 3
@@ -5974,7 +5974,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 35,
         "slot": 0,
         "star": 3
@@ -6551,7 +6551,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 37,
         "slot": 1,
         "star": 3
@@ -6798,7 +6798,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 39,
         "slot": 4,
         "star": 3
@@ -6926,7 +6926,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 39,
         "slot": 1,
         "star": 3
@@ -7105,7 +7105,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_diaochan",
+        "heroId": "hero_gen_99",
         "level": 40,
         "slot": 1,
         "star": 3
@@ -7173,7 +7173,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 40,
         "slot": 4,
         "star": 3
@@ -7307,7 +7307,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 41,
         "slot": 3,
         "star": 3
@@ -7486,7 +7486,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_diaochan",
+        "heroId": "hero_gen_99",
         "level": 41,
         "slot": 3,
         "star": 3
@@ -8101,7 +8101,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 44,
         "slot": 0,
         "star": 3
@@ -8236,7 +8236,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_zhaoyun",
+        "heroId": "hero_gen_69",
         "level": 45,
         "slot": 3,
         "star": 3
@@ -8286,7 +8286,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 45,
         "slot": 1,
         "star": 3
@@ -8371,7 +8371,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 45,
         "slot": 7,
         "star": 4
@@ -8488,7 +8488,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 46,
         "slot": 3,
         "star": 3
@@ -8667,7 +8667,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_zhouyu",
+        "heroId": "hero_gen_77",
         "level": 46,
         "slot": 3,
         "star": 3
@@ -8728,7 +8728,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 47,
         "slot": 1,
         "star": 4
@@ -8795,7 +8795,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 47,
         "slot": 0,
         "star": 3
@@ -8919,7 +8919,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 48,
         "slot": 3,
         "star": 3
@@ -8980,7 +8980,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 48,
         "slot": 1,
         "star": 3
@@ -9115,7 +9115,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 48,
         "slot": 4,
         "star": 4
@@ -9182,7 +9182,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 49,
         "slot": 3,
         "star": 3
@@ -9226,7 +9226,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 49,
         "slot": 0,
         "star": 3
@@ -9472,7 +9472,7 @@
     "staminaCost": 10,
     "enemies": [
       {
-        "heroId": "hero_zhaoyun",
+        "heroId": "hero_gen_69",
         "level": 50,
         "slot": 0,
         "star": 4
@@ -9675,7 +9675,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 51,
         "slot": 4,
         "star": 3
@@ -9780,7 +9780,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 51,
         "slot": 0,
         "star": 3
@@ -9865,7 +9865,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhouyu",
+        "heroId": "hero_gen_77",
         "level": 52,
         "slot": 4,
         "star": 4
@@ -9982,7 +9982,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 52,
         "slot": 1,
         "star": 3
@@ -10032,7 +10032,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 52,
         "slot": 0,
         "star": 3
@@ -10167,7 +10167,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 53,
         "slot": 3,
         "star": 3
@@ -10222,7 +10222,7 @@
     "staminaCost": 10,
     "enemies": [
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 53,
         "slot": 0,
         "star": 4
@@ -10413,7 +10413,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 54,
         "slot": 1,
         "star": 3
@@ -10726,7 +10726,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 55,
         "slot": 0,
         "star": 3
@@ -10861,7 +10861,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_zhaoyun",
+        "heroId": "hero_gen_69",
         "level": 56,
         "slot": 3,
         "star": 3
@@ -10911,7 +10911,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 56,
         "slot": 1,
         "star": 3
@@ -10996,7 +10996,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 56,
         "slot": 7,
         "star": 4
@@ -11113,7 +11113,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 57,
         "slot": 3,
         "star": 3
@@ -11292,7 +11292,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_zhouyu",
+        "heroId": "hero_gen_77",
         "level": 58,
         "slot": 3,
         "star": 3
@@ -11353,7 +11353,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 58,
         "slot": 1,
         "star": 4
@@ -11599,7 +11599,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhaoyun",
+        "heroId": "hero_gen_69",
         "level": 59,
         "slot": 0,
         "star": 3
@@ -11734,7 +11734,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 59,
         "slot": 2,
         "star": 4
@@ -11801,7 +11801,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhaoyun",
+        "heroId": "hero_gen_69",
         "level": 60,
         "slot": 1,
         "star": 4
@@ -11851,7 +11851,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 60,
         "slot": 0,
         "star": 4
@@ -11925,7 +11925,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 60,
         "slot": 4,
         "star": 4
@@ -11986,7 +11986,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 61,
         "slot": 3,
         "star": 4
@@ -12030,7 +12030,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_zhouyu",
+        "heroId": "hero_gen_77",
         "level": 61,
         "slot": 0,
         "star": 4
@@ -12121,7 +12121,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 61,
         "slot": 7,
         "star": 5
@@ -12232,7 +12232,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhouyu",
+        "heroId": "hero_gen_77",
         "level": 62,
         "slot": 1,
         "star": 4
@@ -12282,7 +12282,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 62,
         "slot": 0,
         "star": 4
@@ -12478,7 +12478,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 63,
         "slot": 1,
         "star": 5
@@ -12545,7 +12545,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 63,
         "slot": 0,
         "star": 4
@@ -12669,7 +12669,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 63,
         "slot": 3,
         "star": 4
@@ -12865,7 +12865,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 64,
         "slot": 4,
         "star": 5
@@ -13161,7 +13161,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 66,
         "slot": 1,
         "star": 4
@@ -13222,7 +13222,7 @@
     "staminaCost": 10,
     "enemies": [
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 66,
         "slot": 0,
         "star": 5
@@ -13246,7 +13246,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_zhouyu",
+        "heroId": "hero_gen_77",
         "level": 66,
         "slot": 7,
         "star": 5
@@ -13307,7 +13307,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 66,
         "slot": 3,
         "star": 4
@@ -13357,7 +13357,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 66,
         "slot": 1,
         "star": 4
@@ -13536,7 +13536,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 67,
         "slot": 1,
         "star": 4
@@ -13738,7 +13738,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 68,
         "slot": 3,
         "star": 4
@@ -13849,7 +13849,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 69,
         "slot": 0,
         "star": 4
@@ -13984,7 +13984,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_zhaoyun",
+        "heroId": "hero_gen_69",
         "level": 69,
         "slot": 2,
         "star": 5
@@ -14051,7 +14051,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 69,
         "slot": 1,
         "star": 4
@@ -14175,7 +14175,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhaoyun",
+        "heroId": "hero_gen_69",
         "level": 70,
         "slot": 4,
         "star": 4
@@ -14236,7 +14236,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 70,
         "slot": 3,
         "star": 4
@@ -14371,7 +14371,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 71,
         "slot": 7,
         "star": 5
@@ -14532,7 +14532,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 71,
         "slot": 0,
         "star": 4
@@ -14667,7 +14667,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 72,
         "slot": 3,
         "star": 4
@@ -14728,7 +14728,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 72,
         "slot": 1,
         "star": 5
@@ -14795,7 +14795,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 73,
         "slot": 0,
         "star": 4
@@ -14919,7 +14919,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 73,
         "slot": 3,
         "star": 4
@@ -14974,7 +14974,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 73,
         "slot": 0,
         "star": 4
@@ -15170,7 +15170,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhouyu",
+        "heroId": "hero_gen_77",
         "level": 74,
         "slot": 0,
         "star": 4
@@ -15294,7 +15294,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 75,
         "slot": 3,
         "star": 4
@@ -15405,7 +15405,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 75,
         "slot": 0,
         "star": 4
@@ -15607,7 +15607,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 76,
         "slot": 1,
         "star": 4
@@ -15792,7 +15792,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 77,
         "slot": 3,
         "star": 4
@@ -16099,7 +16099,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 78,
         "slot": 0,
         "star": 4
@@ -16173,7 +16173,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhouyu",
+        "heroId": "hero_gen_77",
         "level": 78,
         "slot": 4,
         "star": 4
@@ -16234,7 +16234,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 79,
         "slot": 2,
         "star": 5
@@ -16301,7 +16301,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 79,
         "slot": 1,
         "star": 4
@@ -16351,7 +16351,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 79,
         "slot": 0,
         "star": 4
@@ -16425,7 +16425,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 79,
         "slot": 4,
         "star": 4
@@ -16486,7 +16486,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 80,
         "slot": 3,
         "star": 4
@@ -16530,7 +16530,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 80,
         "slot": 0,
         "star": 4
@@ -16621,7 +16621,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 80,
         "slot": 7,
         "star": 5
@@ -16855,7 +16855,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 81,
         "slot": 1,
         "star": 4
@@ -17230,7 +17230,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhaoyun",
+        "heroId": "hero_gen_69",
         "level": 83,
         "slot": 1,
         "star": 4
@@ -17280,7 +17280,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 83,
         "slot": 0,
         "star": 4
@@ -17365,7 +17365,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_lvbu",
+        "heroId": "hero_gen_86",
         "level": 83,
         "slot": 4,
         "star": 5
@@ -17974,7 +17974,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhaoyun",
+        "heroId": "hero_gen_69",
         "level": 86,
         "slot": 0,
         "star": 4
@@ -18109,7 +18109,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_lvbu",
+        "heroId": "hero_gen_86",
         "level": 87,
         "slot": 2,
         "star": 5
@@ -18736,7 +18736,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhaoyun",
+        "heroId": "hero_gen_69",
         "level": 89,
         "slot": 3,
         "star": 4
@@ -18786,7 +18786,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 89,
         "slot": 1,
         "star": 4
@@ -18871,7 +18871,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_lvbu",
+        "heroId": "hero_gen_86",
         "level": 90,
         "slot": 7,
         "star": 5
@@ -18926,7 +18926,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 90,
         "slot": 1,
         "star": 4
@@ -18976,7 +18976,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 90,
         "slot": 0,
         "star": 4
@@ -19050,7 +19050,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhugeliang",
+        "heroId": "hero_gen_101",
         "level": 91,
         "slot": 4,
         "star": 4
@@ -19155,7 +19155,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 91,
         "slot": 0,
         "star": 4
@@ -19246,7 +19246,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 91,
         "slot": 7,
         "star": 5
@@ -19357,7 +19357,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 92,
         "slot": 1,
         "star": 5
@@ -19670,7 +19670,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhouyu",
+        "heroId": "hero_gen_77",
         "level": 93,
         "slot": 0,
         "star": 5
@@ -19800,7 +19800,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 94,
         "slot": 4,
         "star": 5
@@ -19905,7 +19905,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 94,
         "slot": 0,
         "star": 5
@@ -19990,7 +19990,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 95,
         "slot": 4,
         "star": 5
@@ -20045,7 +20045,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 95,
         "slot": 0,
         "star": 5
@@ -20169,7 +20169,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_zhugeliang",
+        "heroId": "hero_gen_101",
         "level": 95,
         "slot": 3,
         "star": 5
@@ -20365,7 +20365,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 96,
         "slot": 4,
         "star": 5
@@ -20795,7 +20795,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 98,
         "slot": 0,
         "star": 5
@@ -20919,7 +20919,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_zhugeliang",
+        "heroId": "hero_gen_101",
         "level": 99,
         "slot": 3,
         "star": 5
@@ -21115,7 +21115,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 99,
         "slot": 4,
         "star": 5
@@ -21294,7 +21294,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 100,
         "slot": 3,
         "star": 5
@@ -21557,7 +21557,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 101,
         "slot": 3,
         "star": 5
@@ -21607,7 +21607,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 101,
         "slot": 1,
         "star": 5
@@ -21786,7 +21786,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 102,
         "slot": 1,
         "star": 5
@@ -22222,7 +22222,7 @@
     "staminaCost": 10,
     "enemies": [
       {
-        "heroId": "hero_zhaoyun",
+        "heroId": "hero_gen_69",
         "level": 104,
         "slot": 0,
         "star": 5
@@ -22351,7 +22351,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 105,
         "slot": 0,
         "star": 5
@@ -22425,7 +22425,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_zhouyu",
+        "heroId": "hero_gen_77",
         "level": 105,
         "slot": 4,
         "star": 5
@@ -22486,7 +22486,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_zhugeliang",
+        "heroId": "hero_gen_101",
         "level": 105,
         "slot": 3,
         "star": 5
@@ -22782,7 +22782,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 106,
         "slot": 0,
         "star": 5
@@ -22923,7 +22923,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 107,
         "slot": 4,
         "star": 5
@@ -23051,7 +23051,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 108,
         "slot": 1,
         "star": 5
@@ -23230,7 +23230,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_zhouyu",
+        "heroId": "hero_gen_77",
         "level": 108,
         "slot": 1,
         "star": 5
@@ -23280,7 +23280,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_zhugeliang",
+        "heroId": "hero_gen_101",
         "level": 109,
         "slot": 0,
         "star": 5
@@ -23371,7 +23371,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 109,
         "slot": 7,
         "star": 5
@@ -23550,7 +23550,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 110,
         "slot": 4,
         "star": 5
@@ -23655,7 +23655,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 110,
         "slot": 0,
         "star": 5
@@ -23740,7 +23740,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_zhouyu",
+        "heroId": "hero_gen_77",
         "level": 110,
         "slot": 4,
         "star": 5
@@ -23857,7 +23857,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_lvbu",
+        "heroId": "hero_gen_86",
         "level": 111,
         "slot": 1,
         "star": 5
@@ -24042,7 +24042,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 112,
         "slot": 3,
         "star": 5
@@ -24103,7 +24103,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_zhangliao",
+        "heroId": "hero_gen_76",
         "level": 112,
         "slot": 1,
         "star": 5
@@ -24724,7 +24724,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_zhaoyun",
+        "heroId": "hero_gen_69",
         "level": 115,
         "slot": 0,
         "star": 5
@@ -24859,7 +24859,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_lvbu",
+        "heroId": "hero_gen_86",
         "level": 115,
         "slot": 2,
         "star": 5
@@ -24988,7 +24988,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 116,
         "slot": 3,
         "star": 5
@@ -25038,7 +25038,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 116,
         "slot": 1,
         "star": 5
@@ -25357,7 +25357,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 117,
         "slot": 1,
         "star": 5
@@ -25732,7 +25732,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 119,
         "slot": 1,
         "star": 5
@@ -25782,7 +25782,7 @@
     "staminaCost": 8,
     "enemies": [
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 119,
         "slot": 0,
         "star": 5
@@ -26045,7 +26045,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 12,
         "slot": 0,
         "star": 2
@@ -26317,7 +26317,7 @@
         "star": 2
       },
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 41,
         "slot": 1,
         "star": 2
@@ -26536,7 +26536,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 26,
         "slot": 3,
         "star": 3
@@ -26595,7 +26595,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_sunshangxiang",
+        "heroId": "hero_gen_3003",
         "level": 35,
         "slot": 1,
         "star": 3
@@ -26814,7 +26814,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 60,
         "slot": 4,
         "star": 4
@@ -26885,7 +26885,7 @@
         "star": 3
       },
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 25,
         "slot": 3,
         "star": 3
@@ -26938,7 +26938,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 35,
         "slot": 0,
         "star": 3
@@ -27151,13 +27151,13 @@
         "star": 3
       },
       {
-        "heroId": "hero_caocao",
+        "heroId": "hero_gen_102",
         "level": 65,
         "slot": 3,
         "star": 3
       },
       {
-        "heroId": "hero_zhaoyun",
+        "heroId": "hero_gen_69",
         "level": 65,
         "slot": 4,
         "star": 3
@@ -27216,7 +27216,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 75,
         "slot": 1,
         "star": 4
@@ -27565,7 +27565,7 @@
         "star": 4
       },
       {
-        "heroId": "hero_zhangfei",
+        "heroId": "hero_gen_68",
         "level": 84,
         "slot": 3,
         "star": 4
@@ -27624,7 +27624,7 @@
     "staminaCost": 10,
     "enemies": [
       {
-        "heroId": "hero_guanyu",
+        "heroId": "hero_gen_67",
         "level": 95,
         "slot": 0,
         "star": 5
@@ -27843,7 +27843,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_dianwei",
+        "heroId": "hero_gen_95",
         "level": 84,
         "slot": 3,
         "star": 5
@@ -27902,7 +27902,7 @@
     "staminaCost": 6,
     "enemies": [
       {
-        "heroId": "hero_huangzhong",
+        "heroId": "hero_gen_96",
         "level": 96,
         "slot": 0,
         "star": 5
@@ -28062,7 +28062,7 @@
         "star": 5
       },
       {
-        "heroId": "hero_lvbu",
+        "heroId": "hero_gen_86",
         "level": 120,
         "slot": 7,
         "star": 5

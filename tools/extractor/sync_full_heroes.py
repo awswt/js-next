@@ -3,8 +3,9 @@
 并生成前端只读视觉目录 apps/client/src/assets/full-hero-catalog.generated.json。
 
 约束：
-- 100% 保留现有 seed/heroes.json 中的 13 位核心武将与 seed/skills.json 中的原有技能，确保既有存档与测试零破坏；
-- 剔除 old* 废弃数据与测试/系统占位行，保留原版 448 行中的同名武将（按 gid 生成唯一 hero_gen_<gid>，对齐原版 448 将）；
+- 保留 seed/heroes.json 中现有武将（hero_main 与已去重后的原版 hero_gen_<gid>）与 seed/skills.json 中的原有技能；
+- 剔除 old* 废弃数据与测试/系统占位行；同名去重映射见 data/tables/seed/hero-dedupe-map.json：
+  被移除的 15 行原版占位/同品质脏数据不再补回，跨品质同名武将（如低阶战役版与高阶可收集版）保留；
 - 所有输出严格符合 packages/shared/src/schemas/tables.schema.ts 的 Zod 约束。
 """
 
@@ -25,6 +26,7 @@ PKL_CANDIDATES = (
 PKL_PATH = next((path for path in PKL_CANDIDATES if path.exists()), PKL_CANDIDATES[0])
 SEED_DIR = ROOT / "data" / "tables" / "seed"
 CLIENT_GEN_PATH = ROOT / "apps" / "client" / "src" / "assets" / "full-hero-catalog.generated.json"
+DEDUPE_MAP_PATH = SEED_DIR / "hero-dedupe-map.json"
 
 COLOR_TAG_RE = re.compile(r"#c=[0-9a-fA-F]{6}|#n|#r|\r|\n")
 
@@ -143,6 +145,11 @@ def main() -> None:
     existing_hero_ids = {h["id"] for h in seed_heroes}
     existing_hero_names = {h["name"] for h in seed_heroes}
     existing_skill_ids = {s["id"] for s in seed_skills}
+    dedupe_map = json.loads(DEDUPE_MAP_PATH.read_text(encoding="utf-8"))
+    removed_hero_ids = {entry["oldId"] for entry in dedupe_map["entries"]}
+    removed_gids = {
+        int(entry["oldGid"]) for entry in dedupe_map["entries"] if isinstance(entry.get("oldGid"), int)
+    }
 
     raw_skills_by_id: dict[int, dict[str, Any]] = {}
     for sk in decoded.get("skills", []):
@@ -210,6 +217,8 @@ def main() -> None:
 
         hero_id = f"hero_gen_{gid}"
         if hero_id in existing_hero_ids:
+            continue
+        if hero_id in removed_hero_ids:
             continue
 
         color = int(g.get("color") or 2)

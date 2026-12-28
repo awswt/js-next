@@ -12,7 +12,7 @@ const ultAction: TurnActionFrame = {
   actorSide: 'PLAYER',
   actorSlot: 0,
   actionType: 'ULTIMATE_SKILL',
-  skillId: 'skill_zhaoyun_ult',
+  skillId: 'skill_gen_ult_69',
   skillName: '龙胆破阵',
   targetIds: ['enemy_unit'],
   events: [
@@ -203,10 +203,10 @@ describe('观战回放适配层（P5-5 / P5-6）', () => {
   it('模板映射优先使用本人武将实例 id，对手按战报单位名回退到立绘目录', () => {
     const report = makeReport();
     const map = buildSpectateTemplateMap(report, [
-      { id: 'ph_1', templateId: 'hero_zhaoyun' },
-      { id: 'ph_other', templateId: 'hero_guanyu' },
+      { id: 'ph_1', templateId: 'hero_gen_69' },
+      { id: 'ph_other', templateId: 'hero_gen_67' },
     ]);
-    expect(map).toEqual({ ph_1: 'hero_zhaoyun', enemy_unit: 'hero_diaochan' });
+    expect(map).toEqual({ ph_1: 'hero_gen_69', enemy_unit: 'hero_gen_99' });
   });
 
   it('未知名称单位不写入映射（舞台侧回退默认模板），无实例快照时本人按名回退立绘目录', () => {
@@ -220,8 +220,8 @@ describe('观战回放适配层（P5-5 / P5-6）', () => {
   it('带 enemy_ 前缀的 B 方单位可剥离前缀后直接命中本人武将实例 id', () => {
     const report = makeReport();
     report.finalUnits[1] = { ...report.finalUnits[1]!, id: 'enemy_ph_b1', name: '自定义昵称' };
-    const map = buildSpectateTemplateMap(report, [{ id: 'ph_b1', templateId: 'hero_diaochan' }]);
-    expect(map.enemy_ph_b1).toBe('hero_diaochan');
+    const map = buildSpectateTemplateMap(report, [{ id: 'ph_b1', templateId: 'hero_gen_99' }]);
+    expect(map.enemy_ph_b1).toBe('hero_gen_99');
   });
 
   it('实时 PK 结果构建观战会话：赢家副本与战报一致，附带标题/对手/奖励/模板映射', () => {
@@ -241,7 +241,7 @@ describe('观战回放适配层（P5-5 / P5-6）', () => {
         formation: [{ slot: 0, heroId: 'diaochan' }],
       },
     };
-    const session = buildPvpSpectateSession(result, [{ id: 'ph_1', templateId: 'hero_zhaoyun' }]);
+    const session = buildPvpSpectateSession(result, [{ id: 'ph_1', templateId: 'hero_gen_69' }]);
     expect(session.source).toBe('pvp');
     expect(session.won).toBe(false);
     expect(session.opponentName).toBe('江东小霸王');
@@ -251,7 +251,7 @@ describe('观战回放适配层（P5-5 / P5-6）', () => {
     // 权威战报保持原始视角
     expect(session.authoritativeReport).toBe(report);
     expect(session.authoritativeReport.summary.winnerSide).toBe('PLAYER');
-    expect(session.templateByUnitId).toEqual({ ph_1: 'hero_zhaoyun', enemy_unit: 'hero_diaochan' });
+    expect(session.templateByUnitId).toEqual({ ph_1: 'hero_gen_69', enemy_unit: 'hero_gen_99' });
   });
 
   it('神将榜挑战结果构建观战会话：玩家视角原样复用，标题包含名次变化', () => {

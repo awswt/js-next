@@ -29,7 +29,7 @@ describe('战斗特效缺席时的容错', () => {
 
   it('dispose 后再触发生成也安全返回，不创建悬挂加载任务', () => {
     const player = new OriginalFxProPlayer();
-    const profile = getHeroVfxProfile('hero_zhaoyun');
+    const profile = getHeroVfxProfile('hero_gen_69');
     player.dispose();
 
     expect(() => player.spawnNormal(profile, 0, 0, 0, 0, 1)).not.toThrow();
@@ -48,8 +48,8 @@ describe('战斗特效缺席时的容错', () => {
   it('collectFxUrlsForProfiles 仅收集本场参战武将所需特效并去重，远少于全量 32 个 GLB', () => {
     const profiles = [
       getHeroVfxProfile('hero_main'),
-      getHeroVfxProfile('hero_zhaoyun'),
-      getHeroVfxProfile('hero_zhaoyun'),
+      getHeroVfxProfile('hero_gen_69'),
+      getHeroVfxProfile('hero_gen_69'),
     ];
     const urls = collectFxUrlsForProfiles(profiles);
     expect(urls.length).toBeGreaterThan(0);

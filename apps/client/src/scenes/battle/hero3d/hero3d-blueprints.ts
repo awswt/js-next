@@ -90,8 +90,8 @@ export const HERO_3D_BLUEPRINTS: Readonly<Record<string, Hero3DBlueprint>> = {
       eye: '#60a5fa',
     },
   },
-  hero_zhaoyun: {
-    templateId: 'hero_zhaoyun',
+  hero_gen_69: {
+    templateId: 'hero_gen_69',
     quality: 'GOLD',
     gender: 'male',
     bodyScale: [1.0, 1.05, 1.0],
@@ -112,16 +112,16 @@ export const HERO_3D_BLUEPRINTS: Readonly<Record<string, Hero3DBlueprint>> = {
       eye: '#38bdf8',
     },
   },
-  hero_zhugeliang: {
-    templateId: 'hero_zhugeliang',
-    quality: 'GOD',
+  hero_gen_101: {
+    templateId: 'hero_gen_101',
+    quality: 'GOLD',
     gender: 'male',
     bodyScale: [0.96, 1.06, 0.96],
     weapon: 'feather_fan',
     headgear: 'jade_topknot',
     attackPose: 'fan_cast',
     isMelee: false,
-    hasBackHalo: true,
+    hasBackHalo: false,
     palette: {
       skin: '#f8e0cc',
       hair: '#1e293b',
@@ -134,8 +134,8 @@ export const HERO_3D_BLUEPRINTS: Readonly<Record<string, Hero3DBlueprint>> = {
       eye: '#2dd4bf',
     },
   },
-  hero_guanyu: {
-    templateId: 'hero_guanyu',
+  hero_gen_67: {
+    templateId: 'hero_gen_67',
     quality: 'GOLD',
     gender: 'male',
     bodyScale: [1.08, 1.1, 1.06],
@@ -156,9 +156,9 @@ export const HERO_3D_BLUEPRINTS: Readonly<Record<string, Hero3DBlueprint>> = {
       eye: '#fbbf24',
     },
   },
-  hero_diaochan: {
-    templateId: 'hero_diaochan',
-    quality: 'PURPLE',
+  hero_gen_99: {
+    templateId: 'hero_gen_99',
+    quality: 'GOLD',
     gender: 'female',
     bodyScale: [0.88, 0.96, 0.88],
     weapon: 'lunar_ribbons',
@@ -178,16 +178,16 @@ export const HERO_3D_BLUEPRINTS: Readonly<Record<string, Hero3DBlueprint>> = {
       eye: '#ec4899',
     },
   },
-  hero_lvbu: {
-    templateId: 'hero_lvbu',
-    quality: 'GOD',
+  hero_gen_86: {
+    templateId: 'hero_gen_86',
+    quality: 'GOLD',
     gender: 'male',
     bodyScale: [1.14, 1.15, 1.12],
     weapon: 'sky_halberd',
     headgear: 'lvbu_plumes',
     attackPose: 'halberd_smash',
     isMelee: true,
-    hasBackHalo: true,
+    hasBackHalo: false,
     palette: {
       skin: '#e8c0a8',
       hair: '#18181b',
@@ -200,16 +200,16 @@ export const HERO_3D_BLUEPRINTS: Readonly<Record<string, Hero3DBlueprint>> = {
       eye: '#f87171',
     },
   },
-  hero_sunshangxiang: {
-    templateId: 'hero_sunshangxiang',
-    quality: 'GOLD',
+  hero_gen_3003: {
+    templateId: 'hero_gen_3003',
+    quality: 'GOD',
     gender: 'female',
     bodyScale: [0.88, 0.96, 0.88],
     weapon: 'phoenix_bow',
     headgear: 'twin_tails',
     attackPose: 'bow_quickshot',
     isMelee: false,
-    hasBackHalo: false,
+    hasBackHalo: true,
     palette: {
       skin: '#fbdcc8',
       hair: '#3b1518',
@@ -222,16 +222,16 @@ export const HERO_3D_BLUEPRINTS: Readonly<Record<string, Hero3DBlueprint>> = {
       eye: '#f97316',
     },
   },
-  hero_zhouyu: {
-    templateId: 'hero_zhouyu',
-    quality: 'RED',
+  hero_gen_77: {
+    templateId: 'hero_gen_77',
+    quality: 'GOLD',
     gender: 'male',
     bodyScale: [0.98, 1.05, 0.98],
     weapon: 'flame_sword',
     headgear: 'commander_crown',
     attackPose: 'sword_combo',
     isMelee: false,
-    hasBackHalo: true,
+    hasBackHalo: false,
     palette: {
       skin: '#f7decb',
       hair: '#2a1618',
@@ -244,16 +244,16 @@ export const HERO_3D_BLUEPRINTS: Readonly<Record<string, Hero3DBlueprint>> = {
       eye: '#fb923c',
     },
   },
-  hero_caocao: {
-    templateId: 'hero_caocao',
-    quality: 'RED',
+  hero_gen_102: {
+    templateId: 'hero_gen_102',
+    quality: 'GOLD',
     gender: 'male',
     bodyScale: [1.04, 1.06, 1.04],
     weapon: 'imperial_sword',
     headgear: 'emperor_crown',
     attackPose: 'imperial_decree',
     isMelee: false,
-    hasBackHalo: true,
+    hasBackHalo: false,
     palette: {
       skin: '#efd0ba',
       hair: '#1e1b4b',
@@ -266,8 +266,8 @@ export const HERO_3D_BLUEPRINTS: Readonly<Record<string, Hero3DBlueprint>> = {
       eye: '#c084fc',
     },
   },
-  hero_zhangfei: {
-    templateId: 'hero_zhangfei',
+  hero_gen_68: {
+    templateId: 'hero_gen_68',
     quality: 'GOLD',
     gender: 'male',
     bodyScale: [1.18, 1.08, 1.16],
@@ -288,8 +288,8 @@ export const HERO_3D_BLUEPRINTS: Readonly<Record<string, Hero3DBlueprint>> = {
       eye: '#fcd34d',
     },
   },
-  hero_huangzhong: {
-    templateId: 'hero_huangzhong',
+  hero_gen_96: {
+    templateId: 'hero_gen_96',
     quality: 'GOLD',
     gender: 'elder',
     bodyScale: [1.02, 1.04, 1.02],
@@ -310,9 +310,9 @@ export const HERO_3D_BLUEPRINTS: Readonly<Record<string, Hero3DBlueprint>> = {
       eye: '#fef08a',
     },
   },
-  hero_dianwei: {
-    templateId: 'hero_dianwei',
-    quality: 'GOLD',
+  hero_gen_95: {
+    templateId: 'hero_gen_95',
+    quality: 'PURPLE',
     gender: 'male',
     bodyScale: [1.16, 1.08, 1.14],
     weapon: 'twin_halberds',
@@ -332,8 +332,8 @@ export const HERO_3D_BLUEPRINTS: Readonly<Record<string, Hero3DBlueprint>> = {
       eye: '#a5b4fc',
     },
   },
-  hero_zhangliao: {
-    templateId: 'hero_zhangliao',
+  hero_gen_76: {
+    templateId: 'hero_gen_76',
     quality: 'GOLD',
     gender: 'male',
     bodyScale: [1.02, 1.05, 1.02],

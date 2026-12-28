@@ -42,7 +42,7 @@ function readGlbJsonHeader(absPath: string): {
 }
 
 describe('Wave R3-D：36–47 骨原版武将共享骨架入库与运行时映射', () => {
-  it('索引契约：136 套去重骨架 / 122 套契约可用 / 280 将映射 / 264 将可切高骨数骨架', () => {
+  it('索引契约：136 套去重骨架 / 122 套契约可用 / 279 将映射 / 264 将可切高骨数骨架', () => {
     expect(index.schemaVersion).toBe(1);
     expect(index.compression).toMatchObject({ draco: false, meshopt: false, textureCompress: 'webp' });
     const rigEntries = Object.entries(index.rigs);
@@ -54,7 +54,7 @@ describe('Wave R3-D：36–47 骨原版武将共享骨架入库与运行时映�
 
     const heroIds = Object.keys(index.heroes);
     expect(heroIds.length).toBe(index.stats.heroesMapped);
-    expect(heroIds.length).toBeGreaterThanOrEqual(280);
+    expect(heroIds.length).toBeGreaterThanOrEqual(279);
     const usableHeroIds = heroIds.filter((id) => index.rigs[index.heroes[id]!.stem]?.usable);
     expect(usableHeroIds.length).toBe(index.stats.heroesUsable);
     expect(usableHeroIds.length).toBeGreaterThanOrEqual(260);
@@ -206,7 +206,7 @@ describe('Wave R3-D：36–47 骨原版武将共享骨架入库与运行时映�
 
   it('Wave R4-Art-6：修复后的 9 套骑兵/弓兵/孙权骨架全部恢复可用并命中高骨数共享骨架', () => {
     expect(RUNTIME_EXCLUDED_RIG_STEMS.size).toBe(0);
-    for (const heroId of ['hero_caocao', 'hero_zhangliao', 'hero_huangzhong', 'hero_gen_123']) {
+    for (const heroId of ['hero_gen_102', 'hero_gen_76', 'hero_gen_96', 'hero_gen_123']) {
       expect(getHeroRigBinding(heroId), heroId).not.toBeNull();
       expect(resolveHeroGlbCandidates(heroId, { preferPilot: false, preferRig: true })[0]?.kind).toBe('rig');
     }

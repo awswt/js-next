@@ -1252,19 +1252,19 @@
           "rank": 1,
           "heroes": [
             {
-              "templateId": "hero_lvbu",
+              "templateId": "hero_gen_86",
               "level": 40,
               "star": 5,
               "slot": 0
             },
             {
-              "templateId": "hero_zhugeliang",
+              "templateId": "hero_gen_101",
               "level": 40,
               "star": 5,
               "slot": 3
             },
             {
-              "templateId": "hero_zhaoyun",
+              "templateId": "hero_gen_69",
               "level": 40,
               "star": 5,
               "slot": 6
@@ -1278,19 +1278,19 @@
           "rank": 2,
           "heroes": [
             {
-              "templateId": "hero_guanyu",
+              "templateId": "hero_gen_67",
               "level": 30,
               "star": 4,
               "slot": 0
             },
             {
-              "templateId": "hero_zhouyu",
+              "templateId": "hero_gen_77",
               "level": 30,
               "star": 4,
               "slot": 3
             },
             {
-              "templateId": "hero_sunshangxiang",
+              "templateId": "hero_gen_3003",
               "level": 30,
               "star": 4,
               "slot": 6
@@ -1304,19 +1304,19 @@
           "rank": 3,
           "heroes": [
             {
-              "templateId": "hero_dianwei",
+              "templateId": "hero_gen_95",
               "level": 22,
               "star": 3,
               "slot": 0
             },
             {
-              "templateId": "hero_caocao",
+              "templateId": "hero_gen_102",
               "level": 22,
               "star": 3,
               "slot": 3
             },
             {
-              "templateId": "hero_zhangliao",
+              "templateId": "hero_gen_76",
               "level": 22,
               "star": 3,
               "slot": 6
@@ -1330,19 +1330,19 @@
           "rank": 4,
           "heroes": [
             {
-              "templateId": "hero_zhangfei",
+              "templateId": "hero_gen_68",
               "level": 15,
               "star": 2,
               "slot": 0
             },
             {
-              "templateId": "hero_zhaoyun",
+              "templateId": "hero_gen_69",
               "level": 15,
               "star": 2,
               "slot": 3
             },
             {
-              "templateId": "hero_huangzhong",
+              "templateId": "hero_gen_96",
               "level": 15,
               "star": 2,
               "slot": 6
@@ -1356,19 +1356,19 @@
           "rank": 5,
           "heroes": [
             {
-              "templateId": "hero_dianwei",
+              "templateId": "hero_gen_95",
               "level": 8,
               "star": 1,
               "slot": 0
             },
             {
-              "templateId": "hero_diaochan",
+              "templateId": "hero_gen_99",
               "level": 8,
               "star": 1,
               "slot": 3
             },
             {
-              "templateId": "hero_huangzhong",
+              "templateId": "hero_gen_96",
               "level": 8,
               "star": 1,
               "slot": 6
@@ -1555,13 +1555,13 @@
       ],
       "guardPool": [
         {
-          "templateId": "hero_huangzhong",
+          "templateId": "hero_gen_96",
           "level": 5,
           "star": 1,
           "slot": 0
         },
         {
-          "templateId": "hero_diaochan",
+          "templateId": "hero_gen_99",
           "level": 5,
           "star": 1,
           "slot": 1

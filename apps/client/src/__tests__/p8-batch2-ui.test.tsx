@@ -11,7 +11,7 @@ import { StageBriefingDrawer } from '../ui/panels/campaign/StageBriefingDrawer';
 import { HeroStagePanel } from '../ui/panels/HeroStagePanel';
 
 const ENEMY: CampaignStageEnemy = {
-  heroId: 'hero_guanyu',
+  heroId: 'hero_gen_67',
   name: '关羽',
   title: '武圣',
   faction: 'SHU',

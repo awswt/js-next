@@ -1,4 +1,4 @@
-// R3-C 武将图鉴补全脚本：为 448 武将中后 53 位补齐定妆设计卡（配置数据，不是美术资产），
+// R3-C 武将图鉴补全脚本：为 421 武将中后 27 位补齐定妆设计卡（配置数据，不是美术资产），
 // 并同步派生产物：client 设计卡索引、音频画像表、VFX 画像表、已落盘立绘集合。
 // 不生成/不修改任何美术文件。重复执行幂等。
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
 const SEED = path.join(ROOT, 'data/tables/seed');
 const CLIENT = path.join(ROOT, 'apps/client/src');
-const BASE_COUNT = 395; // 已落盘立绘/音频/VFX 的原始 395 将
+const BASE_COUNT = 394; // 已落盘立绘/音频/VFX 的 394 将（Stage-5 同名去重后）
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 const writeJson = (p, v) => fs.writeFileSync(p, `${JSON.stringify(v, null, 2)}\n`, 'utf8');
@@ -23,7 +23,7 @@ const oldCards = cards.slice(0, BASE_COUNT);
 const oldCardIds = new Set(oldCards.map((c) => c.heroId));
 
 if (heroes.length < BASE_COUNT) throw new Error(`heroes.json 少于 ${BASE_COUNT}`);
-// 幂等：仅保留原始 395 张设计卡，再重建 53 张
+// 幂等：仅保留 394 张已落盘设计卡，再重建 27 张
 cards.length = BASE_COUNT;
 
 const byName = new Map();
@@ -131,7 +131,7 @@ for (const hero of heroes.slice(BASE_COUNT)) {
 }
 writeJson(cardsPath, cards);
 
-// 1) client 设计卡紧凑索引（448）
+// 1) client 设计卡紧凑索引（421）
 const compact = {};
 for (const c of cards) {
   compact[c.heroId] = {
@@ -144,10 +144,10 @@ for (const c of cards) {
 }
 writeJson(path.join(CLIENT, 'assets/hero-design-cards.generated.json'), compact);
 
-// 2) 已落盘立绘集合（仅原始 395，绝不伪造新将立绘 URL）
+// 2) 已落盘立绘集合（仅 394，绝不伪造新将立绘 URL）
 writeJson(path.join(CLIENT, 'assets/hero-produced-art-ids.generated.json'), oldCards.map((c) => c.heroId));
 
-// 3) 音频画像表：保留原有 395 行，删除旧的新将行后按派生规则追加
+// 3) 音频画像表：保留原有 394 行，删除旧的新将行后按派生规则追加
 const audioPath = path.join(CLIENT, 'audio/hero-audio-profiles.ts');
 let audioSrc = fs.readFileSync(audioPath, 'utf8').replace(/\r\n/g, '\n');
 const oldHeroIds = new Set(heroes.slice(0, BASE_COUNT).map((h) => h.id));
@@ -197,7 +197,7 @@ if (!audioSrc.includes(footerAnchor)) throw new Error('未找到 HERO_AUDIO_PROF
 audioSrc = audioSrc.replace(footerAnchor, `${newAudioLines.join('\n')}\n};\n\nexport const HERO_AUDIO_PROFILE_COUNT`);
 fs.writeFileSync(audioPath, audioSrc, 'utf8');
 
-// 4) VFX 画像表：保留 395 条，追加 53 条并满足唯一性与相邻差异约束
+// 4) VFX 画像表：保留 394 条，追加 27 条并满足唯一性与相邻差异约束
 const vfxPath = path.join(CLIENT, 'scenes/battle/vfx/hero-vfx-profiles.generated.json');
 const vfx = readJson(vfxPath);
 for (const k of Object.keys(vfx)) if (!oldHeroIds.has(k)) delete vfx[k];
