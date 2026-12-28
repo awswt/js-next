@@ -6,7 +6,6 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "assets:heroes": "node scripts/build-hero-glb.mjs",
     "assets:validate-voice": "node scripts/validate-voice-manifest.mjs",
     "build": "vite build",
     "check:webview-css": "node scripts/check-webview-css.mjs",

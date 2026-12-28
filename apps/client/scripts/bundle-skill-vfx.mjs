@@ -2,7 +2,7 @@
 /**
  * Wave A2 / Ch.80：技能级 VFX 精选批次构建器（`gltf-transform optimize` 压缩 + 紧凑 unity_meta + 粒子贴图内容寻址）。
  *
- * 背景与红线（见 docs/HANDOFF-20261226-WAVE-A1-DONE.md 下一步 Wave A2）：
+ * 背景与红线（见 docs/art/ASSET-COMPRESSION-AND-LOADING-NORM.md）：
  *   - 780 套目录裸塞 APK 不可接受；仅按「技能引用热度」精选小批次内置，且必须经 gltf-transform 压缩 + 体积预算门禁；
  *   - 不启用 Draco / Meshopt 解码依赖（GLTFLoader 零新增 decoder），只做 WebP 贴图压缩与尺寸收敛；
  *   - 保持节点/动画轨道名不变（UnityVfxRuntime 依赖节点路径烘焙粒子与 bvh node tracks）。
