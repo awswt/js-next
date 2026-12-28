@@ -11,7 +11,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   createSeededRng,
@@ -447,7 +447,7 @@ export async function loadP7DongtianGraveConfig(tables: LoadedTables): Promise<D
 /* 2. 数据访问                                                                  */
 /* -------------------------------------------------------------------------- */
 
-function parseNumberMap(raw: string | null | undefined): Record<string, number> {
+export function parseNumberMap(raw: string | null | undefined): Record<string, number> {
   if (!raw) return {};
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -812,11 +812,11 @@ export interface P7DongtianGraveStateResult {
 /* 5. 视图构造                                                                  */
 /* -------------------------------------------------------------------------- */
 
-function parseEventRow(row: {
+export function parseEventRow(row: {
   eventType: string;
   rollBp: number;
   extraRewardsJson: string;
-  battleReportJson: string | null;
+  battleReportJson?: string | null;
 }): P7DispatchEventView {
   const type: P7DispatchEventType =
     row.eventType === 'EXTRA_CHEST' || row.eventType === 'GUARD_BATTLE' ? row.eventType : 'NONE';
@@ -838,7 +838,7 @@ function parseEventRow(row: {
   const view: P7DispatchEventView = { type, rollBp: Number(row.rollBp), extraRewards };
   if (battleReport) {
     view.battleReport = battleReport;
-    view.guardWon = extraRewards.length > 0;
+    view.guardWon = battleReport.summary.winnerSide === 'PLAYER';
   }
   return view;
 }
@@ -910,25 +910,47 @@ export async function getP7DongtianGraveState(
   const today = utcDateString(now);
   const r = createDGRepos(exec);
   const t = getP7DongtianGraveTables();
-  const [progressRow, clearRows, dispatchRows, researchRow, exploreRow, eventRows] = await Promise.all([
+  const [progressRow, clearRows, dispatchRows, researchRow, exploreRow, graveInfoRows] = await Promise.all([
     r.graveProgress.findByPlayer(playerId),
     r.graveClears.listByPlayer(playerId),
     r.dispatches.listByPlayer(playerId),
     r.research.findByPlayer(playerId),
     r.exploreDaily.findByPlayerDate(playerId, today),
-    exec.select().from(t.dispatchEvents).where(eq(t.dispatchEvents.playerId, playerId)),
+    exec.select().from(t.graveInfo).where(eq(t.graveInfo.playerId, playerId)).limit(1),
   ]);
+  const visibleDispatches = dispatchRows.slice(0, 30);
+  const activeDispatches = dispatchRows.filter((row) => row.status === 'ACTIVE');
+  const neededDispatchIds = [
+    ...new Set([...visibleDispatches, ...activeDispatches].map((row) => Number(row.id))),
+  ];
+  const eventRows =
+    neededDispatchIds.length > 0
+      ? await exec
+          .select({
+            dispatchId: t.dispatchEvents.dispatchId,
+            eventType: t.dispatchEvents.eventType,
+            rollBp: t.dispatchEvents.rollBp,
+            extraRewardsJson: t.dispatchEvents.extraRewardsJson,
+          })
+          .from(t.dispatchEvents)
+          .where(inArray(t.dispatchEvents.dispatchId, neededDispatchIds))
+      : [];
   const eventsByDispatch = new Map(eventRows.map((row) => [Number(row.dispatchId), parseEventRow(row)]));
   const levels = parseNumberMap(researchRow?.levelsJson);
   const clearsByGrave = new Map(clearRows.map((row) => [row.graveId, row]));
   const graveUsed =
     progressRow && progressRow.dateKey === today ? Number(progressRow.dailyChallengesUsed) : 0;
+  const graveInfoRow = graveInfoRows[0];
+  const graveBuytimes =
+    graveInfoRow && graveInfoRow.dateKey === today
+      ? Math.max(0, Math.floor(Number(graveInfoRow.buytimes) || 0))
+      : 0;
+  const graveLimit = config.rules.graveDailyLimit + graveBuytimes;
   const dongtianUsed = exploreRow ? Number(exploreRow.usedCount) : 0;
 
-  const dispatchViews = dispatchRows
-    .slice(0, 30)
-    .map((row) => toDispatchView(row, config, levels, now, eventsByDispatch.get(Number(row.id)) ?? null));
-  const activeDispatches = dispatchRows.filter((row) => row.status === 'ACTIVE');
+  const dispatchViews = visibleDispatches.map((row) =>
+    toDispatchView(row, config, levels, now, eventsByDispatch.get(Number(row.id)) ?? null),
+  );
 
   const dongtians = config.dongtians.map((dt) => {
     const activeRow = activeDispatches.find((row) => row.dongtianId === dt.id) ?? null;
@@ -971,8 +993,8 @@ export async function getP7DongtianGraveState(
       firstClearedAt,
       pendingChests: Number(clear?.pendingChests ?? 0),
       chestsClaimed: Number(clear?.chestsClaimed ?? 0),
-      canChallenge: unlocked && graveUsed < config.rules.graveDailyLimit,
-      dailyLimit: config.rules.graveDailyLimit,
+      canChallenge: unlocked && graveUsed < graveLimit,
+      dailyLimit: graveLimit,
       enemyCount: grave.enemies.length,
     };
   });
@@ -986,7 +1008,7 @@ export async function getP7DongtianGraveState(
     playerLevel: player.level,
     dispatchMaxHeroes: config.rules.dispatchMaxHeroes,
     dongtianDaily: { used: dongtianUsed, limit: config.rules.dongtianExploreDailyLimit },
-    graveDaily: { used: graveUsed, limit: config.rules.graveDailyLimit },
+    graveDaily: { used: graveUsed, limit: graveLimit },
     dongtians,
     graves,
     dispatches: dispatchViews,
@@ -1010,7 +1032,7 @@ export async function exploreDongtian(
   const config = await loadP7DongtianGraveConfig(tables);
   const dt = config.dongtians.find((d) => d.id === dongtianId);
   if (!dt) throw appError('NOT_FOUND', `未找到洞天：${dongtianId}`);
-  const player = await repos.players.findById(playerId);
+  const player = await repos.players.findByIdForUpdate(playerId);
   if (!player) throw appError('NOT_FOUND', '玩家不存在');
   if (player.level < dt.unlockLevel) {
     throw new AppError(
@@ -1295,6 +1317,7 @@ async function createDongtianDispatchEvent(
   config: DongtianGraveConfig,
   playerId: string,
   playerLevel: number,
+  fairyId: string | null,
   dispatchId: number,
   dt: DongtianConfig,
   levels: Record<string, number>,
@@ -1323,7 +1346,7 @@ async function createDongtianDispatchEvent(
       star: 1,
     };
     const techSpirit = parseTechSpiritRow(await repos.techSpirit.findByPlayerId(playerId));
-    const battleCtx = await loadPlayerBattleContext(repos, tables, playerId, techSpirit, { fairyId: null });
+    const battleCtx = await loadPlayerBattleContext(repos, tables, playerId, techSpirit, { fairyId });
     if (battleCtx.units.length > 0) {
       const enemyUnits = buildEnemyUnits(
         [{ heroId: guardSpec.heroId, level: Math.max(1, Math.min(300, playerLevel)), slot: 4, star: guardSpec.star }],
@@ -1338,6 +1361,8 @@ async function createDongtianDispatchEvent(
       if (battleReport.summary.winnerSide === 'PLAYER') {
         extraRewards = halfRewards();
       }
+    } else {
+      type = 'NONE';
     }
   }
 
@@ -1355,7 +1380,7 @@ async function createDongtianDispatchEvent(
     type,
     rollBp,
     extraRewards,
-    ...(battleReport ? { battleReport, guardWon: extraRewards.length > 0 } : {}),
+    ...(battleReport ? { battleReport, guardWon: battleReport.summary.winnerSide === 'PLAYER' } : {}),
   };
 }
 
@@ -1441,6 +1466,7 @@ export async function startDongtianDispatch(
       config,
       playerId,
       player.level,
+      player.fairyId ?? null,
       Number(inserted.id),
       dt,
       levels,
@@ -1536,16 +1562,11 @@ export async function cancelDongtianDispatch(
   const researchRow = await r.research.findByPlayer(playerId);
   const levels = parseNumberMap(researchRow?.levelsJson);
   const t = getP7DongtianGraveTables();
-  const eventRows = await exec
-    .select()
-    .from(t.dispatchEvents)
-    .where(eq(t.dispatchEvents.dispatchId, dispatchId))
-    .limit(1);
-  const event = eventRows[0] ? parseEventRow(eventRows[0]) : null;
+  await exec.delete(t.dispatchEvents).where(eq(t.dispatchEvents.dispatchId, dispatchId));
   const playerState = await settlePlayerState(repos, tables, playerId, now);
   const updated = await r.dispatches.findById(dispatchId);
   return {
-    dispatch: toDispatchView(updated ?? { ...row, status: 'CANCELLED' }, config, levels, now, event),
+    dispatch: toDispatchView(updated ?? { ...row, status: 'CANCELLED' }, config, levels, now, null),
     playerState,
   };
 }

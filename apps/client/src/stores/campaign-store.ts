@@ -130,7 +130,7 @@ export function buildBeastTemplateMap(
   return map;
 }
 
-/** 地宫皇陵战役：我方按快照武将 id → templateId，敌方按战报单位名匹配视觉目录（未命中回退 hero_main）。 */
+/** 地宫皇陵战役：我方按快照武将 id → templateId，敌方优先解析 enemy_<slot>_<heroId>，再按单位名匹配目录（未命中回退 hero_main）。 */
 export function buildGraveTemplateMap(
   report: BattleReport,
   snapshot: PlayerStateResponse | null,
@@ -143,8 +143,9 @@ export function buildGraveTemplateMap(
       const templateId = heroById.get(unit.id);
       if (templateId) map[unit.id] = templateId;
     } else {
-      const templateId = catalogByName.get(unit.name);
-      if (templateId) map[unit.id] = templateId;
+      const idMatch = /^enemy_\d+_(.+)$/.exec(unit.id);
+      const templateId = idMatch?.[1] ?? catalogByName.get(unit.name) ?? 'hero_main';
+      map[unit.id] = templateId;
     }
   }
   return map;
@@ -387,8 +388,8 @@ export const useCampaignStore = create<CampaignState>()((set, get) => ({
     useBattleStore.getState().clear();
     const ui = useUiStore.getState();
     ui.setScene('capital');
-    if (session?.source === 'grave') {
-      ui.openModal({ type: 'adventure' });
+    if (reopenCampaign && session?.source === 'grave') {
+      ui.openModal({ type: 'adventure', initialTab: 'dongtian' });
     } else if (reopenCampaign && session?.source === 'campaign') {
       ui.openModal({ type: 'campaign' });
     }

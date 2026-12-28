@@ -254,7 +254,7 @@ function renderModalContent(entry: ModalEntry) {
     case 'p97-liveops':
       return <FestivalHubPanel initialTab={entry.initialTab} />;
     case 'adventure':
-      return <AdventurePanel />;
+      return <AdventurePanel initialTab={entry.initialTab} />;
     case 'artifact-gem':
       // 旧 P7 神器/宝石/符文面板已随 Wave R3 下线：统一落到 WP10 炼器阁面板（内置 wp10-equipment-tech 等级门禁）。
       return <Wp10EquipmentPanel />;

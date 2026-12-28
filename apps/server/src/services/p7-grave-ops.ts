@@ -52,6 +52,8 @@ import { applyRewards, mergeRewards } from './rewards.js';
 import {
   challengeGrave,
   loadP7DongtianGraveConfig,
+  parseEventRow,
+  parseNumberMap,
   rollDrops,
   toDispatchView,
   type DongtianGraveConfig,
@@ -150,6 +152,20 @@ function loadRawGraveTables(tables: LoadedTables): Promise<RawGraveTables> {
             .map((i) => `${i.path.join('.')}: ${i.message}`)
             .join('; ')}`,
         );
+      }
+      for (const [k, def] of Object.entries(parsed.data.rules.disenchantRewards ?? {})) {
+        if (!tables.itemsById.has(def.itemId)) {
+          throw new TableLoadError(
+            `p7-dongtian-grave.json disenchantRewards.${k} 引用未知道具: ${def.itemId}`,
+          );
+        }
+      }
+      for (const [k, def] of Object.entries(parsed.data.treasureRewards)) {
+        if (def.kind === 'item' && !tables.itemsById.has(def.itemId)) {
+          throw new TableLoadError(
+            `p7-dongtian-grave.json treasureRewards.${k} 引用未知道具: ${def.itemId}`,
+          );
+        }
       }
       return parsed.data;
     });
@@ -313,10 +329,12 @@ function stateFromRow(row: P7GraveInfoRow, today: string, chestSize: number): Gr
       nextPocketId: Math.max(1, toCount(row.nextPocketId)),
     };
   }
-  // 跨天：每日计数与宝箱轮次重置，口袋物品与自增 id 保留。
+  // 跨天：每日计数与普通/超级宝箱轮次重置；活动宝箱累计进度与口袋物品跨天保留。
   const fresh = defaultGraveInfo(today);
   return {
     ...fresh,
+    eventChestTimes: toCount(row.eventChestTimes),
+    eventMilestoneIdx: toCount(row.eventMilestoneIdx),
     pocket: parsePocket(row.pocketJson),
     nextPocketId: Math.max(1, toCount(row.nextPocketId)),
   };
@@ -768,6 +786,40 @@ export async function getGraveStatus(
 /* 6. 0x341 LoadCampaign                                                        */
 /* -------------------------------------------------------------------------- */
 
+async function assertGraveUnlocked(
+  exec: DbExecutor,
+  config: DongtianGraveConfig,
+  playerId: string,
+  playerLevel: number,
+  graveId: string,
+): Promise<DongtianGraveConfig['graves'][number]> {
+  const index = config.graves.findIndex((g) => g.id === graveId);
+  if (index < 0) throw appError('NOT_FOUND', `未找到皇陵：${graveId}`);
+  const grave = config.graves[index] as DongtianGraveConfig['graves'][number];
+  if (playerLevel < grave.minLevel) {
+    throw appError(
+      'PREREQUISITE_NOT_MET',
+      `主公等级不足，进入「${grave.name}」需要 Lv.${grave.minLevel}（当前 Lv.${playerLevel}）`,
+      {
+        graveId,
+        requiredLevel: grave.minLevel,
+        currentLevel: playerLevel,
+      },
+    );
+  }
+  if (index > 0) {
+    const prev = config.graves[index - 1] as DongtianGraveConfig['graves'][number];
+    const prevClear = await findGraveClear(exec, playerId, prev.id);
+    if (prevClear.firstClearedAt === null) {
+      throw appError('STAGE_LOCKED', `请先通关「${prev.name}」后再进入「${grave.name}」`, {
+        requiredGraveId: prev.id,
+        graveId,
+      });
+    }
+  }
+  return grave;
+}
+
 export async function loadGraveCampaign(
   exec: DbExecutor,
   repos: Repositories,
@@ -779,28 +831,8 @@ export async function loadGraveCampaign(
 ): Promise<P7GraveCampaignLoadResult> {
   const config = await loadP7DongtianGraveConfig(tables);
   const raw = await loadRawGraveTables(tables);
-  const index = config.graves.findIndex((g) => g.id === graveId);
-  if (index < 0) throw appError('NOT_FOUND', `未找到皇陵：${graveId}`);
-  const grave = config.graves[index] as DongtianGraveConfig['graves'][number];
   const player = await requirePlayer(repos, playerId);
-
-  if (player.level < grave.minLevel) {
-    throw appError('PREREQUISITE_NOT_MET', `主公等级不足，挑战「${grave.name}」需要 Lv.${grave.minLevel}（当前 Lv.${player.level}）`, {
-      graveId,
-      requiredLevel: grave.minLevel,
-      currentLevel: player.level,
-    });
-  }
-  if (index > 0) {
-    const prev = config.graves[index - 1] as DongtianGraveConfig['graves'][number];
-    const prevClear = await findGraveClear(exec, playerId, prev.id);
-    if (prevClear.firstClearedAt === null) {
-      throw appError('STAGE_LOCKED', `请先通关「${prev.name}」后再挑战「${grave.name}」`, {
-        requiredGraveId: prev.id,
-        graveId,
-      });
-    }
-  }
+  const grave = await assertGraveUnlocked(exec, config, playerId, player.level, graveId);
 
   const today = utcDateString(now);
   const chestSize = raw.rules.graveChestsPerRound;
@@ -1090,6 +1122,8 @@ export async function autoGraveExpedition(
   const config = await loadP7DongtianGraveConfig(tables);
   const raw = await loadRawGraveTables(tables);
   const grave = requireGrave(config, graveId);
+  // 事务内先独占玩家行锁，防止并发自动出征在读 state/used 时发生 TOCTOU 超限扣元宝。
+  await requirePlayer(repos, playerId);
   const today = utcDateString(now);
   const maxRuns = Math.max(1, Math.min(raw.rules.maxRounds, Math.floor(params.times)));
   const baseLimit = config.rules.graveDailyLimit;
@@ -1189,11 +1223,14 @@ export async function openGraveChest(
 ): Promise<P7GraveChestOpenResult> {
   const config = await loadP7DongtianGraveConfig(tables);
   const raw = await loadRawGraveTables(tables);
-  const grave = requireGrave(config, graveId);
   const player = await requirePlayer(repos, playerId);
+  const grave = await assertGraveUnlocked(exec, config, playerId, player.level, graveId);
   const today = utcDateString(now);
   const chestSize = raw.rules.graveChestsPerRound;
   const state = await readGraveInfo(exec, playerId, today, chestSize);
+  if (state.chests.every((c) => c === 0) && state.chestOpen === 0) {
+    state.chests = rollChests(raw, state.chestTimes, seed);
+  }
   if (state.chestOpen >= chestSize) {
     throw appError('CONFLICT', '本轮宝箱已全部开启，请等待刷新或刷新宝箱', { chestOpen: state.chestOpen, chestSize });
   }
@@ -1267,7 +1304,6 @@ export async function refreshGraveChests(
   now: number,
   seed: number,
 ): Promise<P7GraveChestRefreshResult> {
-  const config = await loadP7DongtianGraveConfig(tables);
   const raw = await loadRawGraveTables(tables);
   const player = await requirePlayer(repos, playerId);
   const today = utcDateString(now);
@@ -1300,6 +1336,7 @@ export async function refreshGraveChests(
   await recordGraveGoldSpend(repos, playerId, price.gold, 'p7_grave_refresh_chests', today, now);
   state.buytimes += 1;
   state.chestOpen = 0;
+  state.chestTimes = 0;
   state.chests = rollChests(raw, state.chestTimes, seed);
   await writeGraveInfo(exec, playerId, state, now);
   const playerState = await settlePlayerState(repos, tables, playerId, now);
@@ -1329,8 +1366,8 @@ export async function openGraveSuperChest(
 ): Promise<P7GraveSuperChestResult> {
   const config = await loadP7DongtianGraveConfig(tables);
   const raw = await loadRawGraveTables(tables);
-  const grave = requireGrave(config, graveId);
   const player = await requirePlayer(repos, playerId);
+  const grave = await assertGraveUnlocked(exec, config, playerId, player.level, graveId);
   const today = utcDateString(now);
   const state = await readGraveInfo(exec, playerId, today, raw.rules.graveChestsPerRound);
   if (state.pocket.length >= raw.rules.gravePocketMax) {
@@ -1390,8 +1427,8 @@ export async function openGraveEventChest(
 ): Promise<P7GraveEventChestResult> {
   const config = await loadP7DongtianGraveConfig(tables);
   const raw = await loadRawGraveTables(tables);
-  const grave = requireGrave(config, graveId);
   const player = await requirePlayer(repos, playerId);
+  const grave = await assertGraveUnlocked(exec, config, playerId, player.level, graveId);
   if (!raw.rules.graveEventOpen || !raw.rules.graveEventOrigIds.includes(grave.origId)) {
     throw appError('CONFLICT', `「${grave.name}」未开放地宫活动宝箱`, { graveId });
   }
@@ -1465,7 +1502,6 @@ export async function disenchantGravePocketItem(
   pocketId: number,
   now: number,
 ): Promise<P7GraveDisenchantResult> {
-  const config = await loadP7DongtianGraveConfig(tables);
   const raw = await loadRawGraveTables(tables);
   await requirePlayer(repos, playerId);
   const today = utcDateString(now);
@@ -1505,7 +1541,6 @@ export async function lootAllGravePocket(
   playerId: string,
   now: number,
 ): Promise<P7GraveLootAllResult> {
-  const config = await loadP7DongtianGraveConfig(tables);
   const raw = await loadRawGraveTables(tables);
   await requirePlayer(repos, playerId);
   const today = utcDateString(now);
@@ -1576,47 +1611,13 @@ export async function speedupDongtianDispatch(
     .from(t.dongtianResearch)
     .where(eq(t.dongtianResearch.playerId, playerId))
     .limit(1);
-  let levels: Record<string, number> = {};
-  try {
-    const parsed: unknown = JSON.parse(researchRows[0]?.levelsJson ?? '{}');
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
-        if (typeof v === 'number' && Number.isFinite(v) && v >= 0) levels[k] = Math.floor(v);
-      }
-    }
-  } catch {
-    levels = {};
-  }
+  const levels = parseNumberMap(researchRows[0]?.levelsJson);
   const eventRows = await exec
     .select()
     .from(t.dispatchEvents)
     .where(eq(t.dispatchEvents.dispatchId, dispatchId))
     .limit(1);
-  let event: P7DispatchEventView | null = null;
-  const ev = eventRows[0];
-  if (ev) {
-    let extraRewards: Reward[] = [];
-    try {
-      const parsed: unknown = JSON.parse(ev.extraRewardsJson);
-      if (Array.isArray(parsed)) extraRewards = parsed as Reward[];
-    } catch {
-      extraRewards = [];
-    }
-    let battleReport: BattleReport | undefined;
-    if (ev.battleReportJson) {
-      try {
-        battleReport = JSON.parse(ev.battleReportJson) as BattleReport;
-      } catch {
-        battleReport = undefined;
-      }
-    }
-    event = {
-      type: ev.eventType === 'EXTRA_CHEST' || ev.eventType === 'GUARD_BATTLE' ? ev.eventType : 'NONE',
-      rollBp: Number(ev.rollBp),
-      extraRewards,
-      ...(battleReport ? { battleReport, guardWon: extraRewards.length > 0 } : {}),
-    };
-  }
+  const event: P7DispatchEventView | null = eventRows[0] ? parseEventRow(eventRows[0]) : null;
   const updatedRows = await exec
     .select()
     .from(t.dongtianDispatches)

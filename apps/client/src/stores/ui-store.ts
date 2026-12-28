@@ -96,7 +96,7 @@ export type ModalEntry =
   | { id: string; type: 'social'; initialTab?: 'chat' | 'welfare' }
   | { id: string; type: 'wp14b-social'; initialTab?: Wp14bSocialTab }
   | { id: string; type: 'p97-liveops'; initialTab?: LiveOpsTab | FestivalHubTab }
-  | { id: string; type: 'adventure' }
+  | { id: string; type: 'adventure'; initialTab?: 'maze' | 'yabiao' | 'quiz' | 'dongtian' | 'guildnation' }
   | { id: string; type: 'artifact-gem' }
   | { id: string; type: 'wp10-equipment' }
   | { id: string; type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' | 'dungeons' }
@@ -133,7 +133,7 @@ export type ModalInput =
   | { type: 'social'; initialTab?: 'chat' | 'welfare' }
   | { type: 'wp14b-social'; initialTab?: Wp14bSocialTab }
   | { type: 'p97-liveops'; initialTab?: LiveOpsTab | FestivalHubTab }
-  | { type: 'adventure' }
+  | { type: 'adventure'; initialTab?: 'maze' | 'yabiao' | 'quiz' | 'dongtian' | 'guildnation' }
   | { type: 'artifact-gem' }
   | { type: 'wp10-equipment' }
   | { type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' | 'dungeons' }

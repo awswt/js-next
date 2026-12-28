@@ -108,6 +108,10 @@ function validateRowsShape(rows: BackupTableRows): BackupTableCount {
     rows[key] = list;
     counts[key] = list.length;
     for (const [index, row] of list.entries()) {
+      // 向后兼容：Wave R5 新增的 starTechLevel 默认值为 0，旧版导出存档缺该列时自动补齐。
+      if (key === 'mainHeroCurrencies' && !('starTechLevel' in row)) {
+        row.starTechLevel = 0;
+      }
       const allowed = new Set(columns[key]);
       for (const field of Object.keys(row)) {
         if (!allowed.has(field)) invalid(`${key}[${index}] 含未知字段 ${field}`);
@@ -161,7 +165,7 @@ export async function importPlayerBackup(
 
   // 在结构副本上清理自增 id，避免修改入参对象影响后续逻辑或日志。
   const rows = structuredClone(backup.tables) as unknown as BackupTableRows;
-  const counts = validateRowsShape(rows);
+  validateRowsShape(rows);
   const playerRow = rows.players[0] as BackupRow | undefined;
   if (!playerRow || playerRow.id !== auth.playerId) invalid('players 行与当前玩家不一致');
   if (typeof playerRow.name !== 'string' || playerRow.name.length < 1 || playerRow.name.length > 24) {
@@ -175,8 +179,15 @@ export async function importPlayerBackup(
   assertIntRange(playerRow.friendship, 0, MAX_BACKUP_RESOURCE, 'players[0].friendship');
   assertIntRange(playerRow.stamina, 0, 100_000, 'players[0].stamina');
   assertIntRange(playerRow.maxStamina, 1, 100_000, 'players[0].maxStamina');
+  for (const [index, row] of (rows.mainHeroCurrencies ?? []).entries()) {
+    assertIntRange((row as BackupRow).starTechLevel, 0, 10_000, `mainHeroCurrencies[${index}].starTechLevel`);
+  }
 
   // 每张表只允许出现当前玩家的行；清除跨账号引用。
+  // 在剔除自增 id 前先记录洞天派遣的旧 id，供恢复时重映射 dispatchEvents.dispatchId。
+  const oldDongtianDispatchIds = (rows.dongtianDispatches ?? []).map((raw) =>
+    Number((raw as BackupRow).id),
+  );
   const autoColumnsByKey = getBackupAutoColumns();
   for (const key of Object.keys(rows) as BackupTableName[]) {
     const list = rows[key];
@@ -190,6 +201,13 @@ export async function importPlayerBackup(
     }
   }
   canonicalizeBackupRows(rows as unknown as Record<string, Record<string, unknown>[]>);
+  const countsRaw: Record<string, number> = {};
+  for (const key of Object.keys(getBackupColumnKeys()) as BackupTableName[]) {
+    countsRaw[key] = (rows[key] ?? []).length;
+  }
+  const countsParsed = BackupTableCountSchema.safeParse(countsRaw);
+  if (!countsParsed.success) invalid('各表行数超出允许范围');
+  const counts = countsParsed.data;
 
   const heroIds = new Set<string>();
   for (const [index, hero] of rows.heroes.entries()) {
@@ -247,7 +265,7 @@ export async function importPlayerBackup(
   validateJsonFields(rows, 'maze', ['stateJson']);
 
   await db.withTransaction(async (tx) => {
-    await replacePlayerBackupRows(tx, auth.playerId, rows);
+    await replacePlayerBackupRows(tx, auth.playerId, rows, { oldDongtianDispatchIds });
   });
 
   const playerState = await getPlayerState(db, tables, auth.playerId, now);

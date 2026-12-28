@@ -582,10 +582,30 @@ describe('T6B-5 地宫 12 协议 + 洞天加速客户端接线', () => {
     expect(useUiStore.getState().activeScene).toBe('battle');
     expect(useUiStore.getState().modalStack).toHaveLength(0);
 
-    useCampaignStore.getState().endBattle();
+    useCampaignStore.getState().endBattle(true);
     expect(useCampaignStore.getState().session).toBeNull();
     expect(useBattleStore.getState().report).toBeNull();
     expect(useUiStore.getState().activeScene).toBe('capital');
-    expect(useUiStore.getState().modalStack.some((entry) => entry.type === 'adventure')).toBe(true);
+    expect(
+      useUiStore
+        .getState()
+        .modalStack.some((entry) => entry.type === 'adventure' && entry.initialTab === 'dongtian'),
+    ).toBe(true);
+
+    // 点击「返回主城」或原生返回键（reopenCampaign=false）直接回到主城，不再强拉进历练弹窗
+    useUiStore.setState({ activeScene: 'capital', modalStack: [] });
+    useCampaignStore.getState().startGraveBattle({
+      graveId: 'grave_1',
+      graveName: '梁孝王冢',
+      idtroop: 2,
+      isBoss: false,
+      battleReport: victoryReport,
+      rewards: [{ type: 'COPPER', amount: 8000 }],
+      won: true,
+      playerState: snapshot as unknown as PlayerStateResponse,
+    });
+    useCampaignStore.getState().endBattle(false);
+    expect(useUiStore.getState().activeScene).toBe('capital');
+    expect(useUiStore.getState().modalStack).toHaveLength(0);
   });
 });

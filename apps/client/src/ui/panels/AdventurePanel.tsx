@@ -154,11 +154,28 @@ export function DongtianGraveBoard({
       return [...valid, heroId];
     });
   };
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const hasActiveDispatch = state.dongtians.some(
+    (item) => item.activeDispatch && item.activeDispatch.status === 'ACTIVE' && item.activeDispatch.finishAt > nowTick,
+  );
+  useEffect(() => {
+    setNowTick(Date.now());
+  }, [state.dongtians]);
+  useEffect(() => {
+    if (!hasActiveDispatch) return;
+    setNowTick(Date.now());
+    const timer = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [hasActiveDispatch]);
+
   const campaign = graveStatus?.campaign ?? null;
+  const unlockedGraves = state.graves.filter((g) => g.unlocked);
   const eventGrave = graveStatus?.eventAvailable
-    ? state.graves.find((g) => graveStatus.eventOrigIds.includes(g.origId))
+    ? unlockedGraves.find((g) => graveStatus.eventOrigIds.includes(g.origId)) ??
+      state.graves.find((g) => graveStatus.eventOrigIds.includes(g.origId))
     : undefined;
-  const chestGraveId = campaign?.graveId ?? state.graves.find((g) => g.unlocked)?.id ?? 'grave_1';
+  const chestGraveId =
+    campaign?.graveId ?? unlockedGraves[unlockedGraves.length - 1]?.id ?? 'grave_1';
   const pocketCount = graveStatus?.pocket.length ?? 0;
   const pocketMax = graveStatus?.pocketMax ?? 10;
   const pocketFull = pocketCount >= pocketMax;
@@ -258,7 +275,7 @@ export function DongtianGraveBoard({
         </div>
         {state.dongtians.map((item) => {
           const dispatch = item.activeDispatch;
-          const remainingSec = dispatch ? (dispatch.finishAt - Date.now()) / 1000 : 0;
+          const remainingSec = dispatch ? (dispatch.finishAt - nowTick) / 1000 : 0;
           const claimable = dispatch ? dispatch.status === 'ACTIVE' && remainingSec <= 0 : false;
           return (
             <div
@@ -498,7 +515,7 @@ export function DongtianGraveBoard({
                       disabled={
                         busy !== null ||
                         !eventGrave ||
-                        pocketFull ||
+                        !eventGrave.unlocked ||
                         graveStatus.eventChestTimes >= graveStatus.eventCap
                       }
                       onClick={() => eventGrave && onOpenGraveEventChest(eventGrave.id, 1)}
@@ -512,7 +529,7 @@ export function DongtianGraveBoard({
                       disabled={
                         busy !== null ||
                         !eventGrave ||
-                        pocketFull ||
+                        !eventGrave.unlocked ||
                         graveStatus.eventChestTimes + 10 > graveStatus.eventCap
                       }
                       onClick={() => eventGrave && onOpenGraveEventChest(eventGrave.id, 10)}
@@ -583,7 +600,7 @@ export function DongtianGraveBoard({
                       <SealButton
                         variant="secondary"
                         loading={busy === `grave-surrender:${campaign.graveId}`}
-                        disabled={busy !== null}
+                        disabled={busy !== null || campaign.reseted}
                         onClick={() => onSurrenderGrave(campaign.graveId)}
                         className="min-w-[64px] px-2"
                       >
@@ -623,7 +640,7 @@ export function DongtianGraveBoard({
                       <ToggleSwitch
                         checked={autoSell}
                         onCheckedChange={setAutoSell}
-                        label={<span className="text-[12px]">卖白绿</span>}
+                        label={<span className="text-[12px]">卖白绿（仅记录选项）</span>}
                       />
                     </div>
                     <div data-testid="p7-grave-auto-sellblue">
@@ -633,7 +650,7 @@ export function DongtianGraveBoard({
                           setAutoSellBlue(checked);
                           if (checked) setAutoSell(true);
                         }}
-                        label={<span className="text-[12px]">含蓝</span>}
+                        label={<span className="text-[12px]">含蓝（仅记录选项）</span>}
                       />
                     </div>
                   </div>
@@ -717,7 +734,7 @@ export function DongtianGraveBoard({
                     loading={busy === `grave-event:${item.id}:1`}
                     disabled={
                       busy !== null ||
-                      pocketFull ||
+                      !item.unlocked ||
                       graveStatus.eventChestTimes >= graveStatus.eventCap
                     }
                     onClick={() => onOpenGraveEventChest(item.id, 1)}
@@ -730,7 +747,7 @@ export function DongtianGraveBoard({
                     loading={busy === `grave-event:${item.id}:10`}
                     disabled={
                       busy !== null ||
-                      pocketFull ||
+                      !item.unlocked ||
                       graveStatus.eventChestTimes + 10 > graveStatus.eventCap
                     }
                     onClick={() => onOpenGraveEventChest(item.id, 10)}
@@ -840,7 +857,7 @@ const TILE_META: Record<string, { label: string; className: string }> = {
 export function AdventurePanel({
   initialTab = 'maze',
 }: {
-  initialTab?: 'maze';
+  initialTab?: 'maze' | 'yabiao' | 'quiz' | 'dongtian' | 'guildnation';
 } = {}) {
   const closeModal = useUiStore((state) => state.closeModal);
   const applySnapshot = usePlayerStore((state) => state.applySnapshot);
@@ -957,7 +974,7 @@ export function AdventurePanel({
         `探索「${response.name}」成功`,
         `铜钱 +${formatNumber(response.rewardCopper)} · 灵晶 +${formatNumber(response.rewardSpirit)} · ${formatRewards(response.rewards)}`,
       );
-      await reloadDongtianState();
+      await reloadGraveViews();
     });
 
   const challengeGrave = (id: string) =>
@@ -978,7 +995,7 @@ export function AdventurePanel({
           `${response.firstClear ? '首次通关！' : ''}${formatRewards(response.rewards)}`,
         );
       }
-      await reloadDongtianState();
+      await reloadGraveViews();
     });
 
   const claimGraveChest = (graveId: string) =>
@@ -1034,7 +1051,7 @@ export function AdventurePanel({
         `研究「${response.school.name}」提升至 Lv.${response.school.level}`,
         `当前流派加成 +${response.school.currentBonusPct}%`,
       );
-      await reloadDongtianState();
+      await reloadGraveViews();
     });
 
   // T6B-5：原版地宫 12 协议 + 洞天元宝加速
@@ -1059,7 +1076,7 @@ export function AdventurePanel({
         `元宝加速完成（-${formatNumber(response.goldCost)} 元宝）`,
         `「${response.dispatch.dongtianName}」驻守已可领取`,
       );
-      await reloadDongtianState();
+      await reloadGraveViews();
     });
 
   const enterGrave = (graveId: string) =>
@@ -1085,7 +1102,6 @@ export function AdventurePanel({
           ? `${response.firstClear ? '首次通关！' : ''}${formatRewards(response.rewards)}`
           : '调整阵容或提升战力后再来挑战',
       );
-      await reloadGraveViews();
       useCampaignStore.getState().startGraveBattle({
         graveId: response.graveId,
         graveName: response.name,

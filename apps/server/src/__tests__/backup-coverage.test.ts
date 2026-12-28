@@ -23,9 +23,11 @@ import { buildApp } from '../app.js';
 import {
   p9Wp11Progress,
   p9Wp15Profiles,
+  playerMainHeroCurrencies,
   playerQuests,
   wp7Depot,
 } from '../db/schema.js';
+import { getP7DongtianGraveTables } from '../db/p7-dongtian-grave.schema.js';
 import { getWp10Tables } from '../db/wp10-equipment-tech.schema.js';
 
 const SECRET = 'backup-coverage-test-secret-0123456789abcdef';
@@ -221,5 +223,73 @@ describe('存档覆盖：WP7~P97 新系统表自动纳入', () => {
     const finalBackup = BackupExportResponseSchema.parse((await app.inject({ method: 'GET', url: '/api/v1/backup/export', headers })).json());
     expect(tableRows(finalBackup, 'wp7Depot')[0]?.purchasedTiers).toBe(3);
     expect(tableRows(finalBackup, 'p9Wp11Progress')[0]?.bestScore).toBe(999);
+
+    // 8) 洞天派遣与派遣事件自增外键重映射 + 旧版缺失 starTechLevel 向后兼容。
+    const dgTables = getP7DongtianGraveTables();
+    await app.context.db.withTransaction(async (tx) => {
+      await tx
+        .insert(playerMainHeroCurrencies)
+        .values({ playerId, practice: 500, divineSoul: 80, starTechLevel: 12, updatedAt: NOW })
+        .onConflictDoUpdate({
+          target: playerMainHeroCurrencies.playerId,
+          set: { practice: 500, divineSoul: 80, starTechLevel: 12, updatedAt: NOW },
+        });
+      const inserted = await tx
+        .insert(dgTables.dongtianDispatches)
+        .values({
+          playerId,
+          dongtianId: 'dongtian_1',
+          heroIdsJson: '[]',
+          startedAt: NOW,
+          finishAt: NOW + 60_000,
+          status: 'ACTIVE',
+          claimedAt: null,
+          updatedAt: NOW,
+        })
+        .returning({ id: dgTables.dongtianDispatches.id });
+      const dispatchId = inserted[0]!.id;
+      await tx.insert(dgTables.dispatchEvents).values({
+        dispatchId,
+        playerId,
+        eventType: 'EXTRA_CHEST',
+        rollBp: 1000,
+        extraRewardsJson: '[{"type":"COPPER","amount":500}]',
+        battleReportJson: null,
+        claimed: 0,
+        createdAt: NOW,
+      });
+    });
+
+    const dgExport = BackupExportResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/backup/export', headers })).json(),
+    );
+    expect(tableRows(dgExport, 'dongtianDispatches')).toHaveLength(1);
+    expect(tableRows(dgExport, 'dispatchEvents')).toHaveLength(1);
+    const oldDispatchId = Number(tableRows(dgExport, 'dongtianDispatches')[0]?.id);
+    expect(Number(tableRows(dgExport, 'dispatchEvents')[0]?.dispatchId)).toBe(oldDispatchId);
+
+    // 模拟旧版导出存档缺失 mainHeroCurrencies.starTechLevel 列
+    const compatBackup = structuredClone(dgExport) as PlayerBackup;
+    const mhRows = tableRows(compatBackup, 'mainHeroCurrencies');
+    expect(mhRows).toHaveLength(1);
+    delete mhRows[0]!.starTechLevel;
+
+    const compatImport = await app.inject({
+      method: 'POST',
+      url: '/api/v1/backup/import',
+      headers,
+      payload: { backup: compatBackup },
+    });
+    expect(compatImport.statusCode, compatImport.body).toBe(200);
+
+    const afterDgRestore = BackupExportResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/backup/export', headers })).json(),
+    );
+    expect(tableRows(afterDgRestore, 'mainHeroCurrencies')[0]?.starTechLevel).toBe(0);
+    expect(tableRows(afterDgRestore, 'dongtianDispatches')).toHaveLength(1);
+    expect(tableRows(afterDgRestore, 'dispatchEvents')).toHaveLength(1);
+    const newDispatchId = Number(tableRows(afterDgRestore, 'dongtianDispatches')[0]?.id);
+    expect(newDispatchId).not.toBe(oldDispatchId);
+    expect(Number(tableRows(afterDgRestore, 'dispatchEvents')[0]?.dispatchId)).toBe(newDispatchId);
   }, 60_000);
 });

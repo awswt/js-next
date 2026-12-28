@@ -53,11 +53,11 @@
   },
   "disenchantRewards": {
    "42": {
-    "itemId": "item_mat_orig_45",
+    "itemId": "gem_shard",
     "amount": 1
    },
    "43": {
-    "itemId": "item_mat_orig_46",
+    "itemId": "gem_essence",
     "amount": 1
    }
   }
@@ -76,24 +76,24 @@
    "currency": "SPIRIT"
   },
   "30": {
-   "kind": "item",
-   "itemId": "item_mat_orig_30"
+   "kind": "currency",
+   "currency": "stone"
   },
   "36": {
    "kind": "instance",
    "instanceKind": "artifact"
   },
   "39": {
-   "kind": "item",
-   "itemId": "item_mat_orig_39"
+   "kind": "currency",
+   "currency": "soul_purple"
   },
   "40": {
-   "kind": "item",
-   "itemId": "item_mat_orig_40"
+   "kind": "currency",
+   "currency": "soul_orange"
   },
   "41": {
-   "kind": "item",
-   "itemId": "item_mat_orig_41"
+   "kind": "currency",
+   "currency": "soul_red"
   },
   "42": {
    "kind": "instance",
@@ -105,15 +105,15 @@
   },
   "45": {
    "kind": "item",
-   "itemId": "item_mat_orig_45"
+   "itemId": "gem_shard"
   },
   "46": {
    "kind": "item",
-   "itemId": "item_mat_orig_46"
+   "itemId": "gem_essence"
   },
   "50": {
-   "kind": "item",
-   "itemId": "item_treasure_orig_50"
+   "kind": "currency",
+   "currency": "fruit3"
   },
   "54": {
    "kind": "instance",
@@ -125,11 +125,15 @@
   },
   "61": {
    "kind": "currency",
-   "currency": "GOLD"
+   "currency": "diamond"
   },
   "63": {
-   "kind": "item",
-   "itemId": "item_mat_orig_63"
+   "kind": "currency",
+   "currency": "high_stone"
+  },
+  "91": {
+   "kind": "currency",
+   "currency": "god_list_element"
   }
  },
  "graveBuyPrices": [

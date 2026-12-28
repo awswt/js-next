@@ -264,6 +264,7 @@ export function BattleResultModal({
   const playerAlive = players.filter((unit) => unit.alive).length;
   const enemyAlive = enemies.filter((unit) => unit.alive).length;
   const isCampaign = session.source === 'campaign';
+  const isGrave = session.source === 'grave';
   const canNext = isCampaign && won && session.nextStageId !== null;
   const rewardText = formatRewards(session.rewards);
   const litStars = won ? Math.max(0, Math.min(3, stars)) : 0;
@@ -575,6 +576,17 @@ export function BattleResultModal({
               >
                 <Swords size={12} aria-hidden="true" />
                 <span>{busy ? '演算中…' : '再战一次'}</span>
+              </button>
+            ) : isGrave ? (
+              <button
+                type="button"
+                onClick={onReturnCampaign}
+                disabled={busy}
+                className={primaryBtn}
+                data-testid="battle-return-grave-btn"
+              >
+                <Map size={12} aria-hidden="true" />
+                <span>返回地宫</span>
               </button>
             ) : (
               <button

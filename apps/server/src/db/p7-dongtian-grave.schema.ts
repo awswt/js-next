@@ -127,18 +127,24 @@ export const p7GraveCampaignSqlite = sqliteTable('p7_grave_campaign', {
 });
 
 /** 洞天派遣期间的确定性突发事件（额外宝箱 / 守卫战），随派遣记录一并结算。 */
-export const p7DongtianDispatchEventsSqlite = sqliteTable('p7_dongtian_dispatch_events', {
-  dispatchId: integer('dispatch_id').primaryKey(),
-  playerId: text('player_id')
-    .notNull()
-    .references(() => sqliteCoreSchema.players.id, { onDelete: 'cascade' }),
-  eventType: text('event_type').notNull().default('NONE'),
-  rollBp: integer('roll_bp').notNull().default(0),
-  extraRewardsJson: text('extra_rewards_json').notNull().default('[]'),
-  battleReportJson: text('battle_report_json'),
-  claimed: integer('claimed').notNull().default(0),
-  createdAt: integer('created_at').notNull(),
-});
+export const p7DongtianDispatchEventsSqlite = sqliteTable(
+  'p7_dongtian_dispatch_events',
+  {
+    dispatchId: integer('dispatch_id')
+      .primaryKey()
+      .references(() => p7DongtianDispatchesSqlite.id, { onDelete: 'cascade' }),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => sqliteCoreSchema.players.id, { onDelete: 'cascade' }),
+    eventType: text('event_type').notNull().default('NONE'),
+    rollBp: integer('roll_bp').notNull().default(0),
+    extraRewardsJson: text('extra_rewards_json').notNull().default('[]'),
+    battleReportJson: text('battle_report_json'),
+    claimed: integer('claimed').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('idx_p7_dongtian_dispatch_events_player').on(t.playerId)],
+);
 
 /** 既有表 p7_explore_daily 的只读/写 Drizzle 映射（表结构由 routes/p7-systems.ts 建表，本文件不重复建表）。 */
 export const p7ExploreDailySqlite = sqliteTable('p7_explore_daily', {
@@ -240,18 +246,24 @@ export const p7GraveCampaignPg = pgTable('p7_grave_campaign', {
   updatedAt: int64('updated_at').notNull(),
 });
 
-export const p7DongtianDispatchEventsPg = pgTable('p7_dongtian_dispatch_events', {
-  dispatchId: int64('dispatch_id').primaryKey(),
-  playerId: pgText('player_id')
-    .notNull()
-    .references(() => pgCoreSchema.players.id, { onDelete: 'cascade' }),
-  eventType: pgText('event_type').notNull().default('NONE'),
-  rollBp: int64('roll_bp').notNull().default(0),
-  extraRewardsJson: pgText('extra_rewards_json').notNull().default('[]'),
-  battleReportJson: pgText('battle_report_json'),
-  claimed: int64('claimed').notNull().default(0),
-  createdAt: int64('created_at').notNull(),
-});
+export const p7DongtianDispatchEventsPg = pgTable(
+  'p7_dongtian_dispatch_events',
+  {
+    dispatchId: int64('dispatch_id')
+      .primaryKey()
+      .references(() => p7DongtianDispatchesPg.id, { onDelete: 'cascade' }),
+    playerId: pgText('player_id')
+      .notNull()
+      .references(() => pgCoreSchema.players.id, { onDelete: 'cascade' }),
+    eventType: pgText('event_type').notNull().default('NONE'),
+    rollBp: int64('roll_bp').notNull().default(0),
+    extraRewardsJson: pgText('extra_rewards_json').notNull().default('[]'),
+    battleReportJson: pgText('battle_report_json'),
+    claimed: int64('claimed').notNull().default(0),
+    createdAt: int64('created_at').notNull(),
+  },
+  (t) => [pgIndex('idx_p7_dongtian_dispatch_events_player').on(t.playerId)],
+);
 
 export const p7ExploreDailyPg = pgTable('p7_explore_daily', {
   playerId: pgText('player_id').notNull(),
@@ -367,7 +379,7 @@ export const P7_DONGTIAN_GRAVE_SQLITE_DDL: readonly string[] = [
     updated_at INTEGER NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS p7_dongtian_dispatch_events (
-    dispatch_id INTEGER PRIMARY KEY,
+    dispatch_id INTEGER PRIMARY KEY REFERENCES p7_dongtian_dispatches(id) ON DELETE CASCADE,
     player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     event_type TEXT NOT NULL DEFAULT 'NONE',
     roll_bp INTEGER NOT NULL DEFAULT 0,
@@ -376,6 +388,7 @@ export const P7_DONGTIAN_GRAVE_SQLITE_DDL: readonly string[] = [
     claimed INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL
   )`,
+  `CREATE INDEX IF NOT EXISTS idx_p7_dongtian_dispatch_events_player ON p7_dongtian_dispatch_events(player_id)`,
 ];
 
 export const P7_DONGTIAN_GRAVE_PG_DDL: readonly string[] = [
@@ -440,7 +453,7 @@ export const P7_DONGTIAN_GRAVE_PG_DDL: readonly string[] = [
     updated_at BIGINT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS p7_dongtian_dispatch_events (
-    dispatch_id BIGINT PRIMARY KEY,
+    dispatch_id BIGINT PRIMARY KEY REFERENCES p7_dongtian_dispatches(id) ON DELETE CASCADE,
     player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     event_type TEXT NOT NULL DEFAULT 'NONE',
     roll_bp BIGINT NOT NULL DEFAULT 0,
@@ -449,6 +462,7 @@ export const P7_DONGTIAN_GRAVE_PG_DDL: readonly string[] = [
     claimed BIGINT NOT NULL DEFAULT 0,
     created_at BIGINT NOT NULL
   )`,
+  `CREATE INDEX IF NOT EXISTS idx_p7_dongtian_dispatch_events_player ON p7_dongtian_dispatch_events(player_id)`,
 ];
 
 const initializedHandles = new WeakSet<DatabaseHandle>();

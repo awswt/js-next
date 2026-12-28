@@ -132,8 +132,8 @@ describe('R3-B 双端 DB Schema 与鉴权边界', () => {
       expect(sqCfg.name).toBe(pgCfg.name);
       expect(sqCfg.columns.map((c) => c.name)).toEqual(pgCfg.columns.map((c) => c.name));
     }
-    expect(P7_DONGTIAN_GRAVE_SQLITE_DDL).toHaveLength(11);
-    expect(P7_DONGTIAN_GRAVE_PG_DDL).toHaveLength(11);
+    expect(P7_DONGTIAN_GRAVE_SQLITE_DDL).toHaveLength(12);
+    expect(P7_DONGTIAN_GRAVE_PG_DDL).toHaveLength(12);
   });
 
   it('未登录访问状态与操作端点一律 401', async () => {

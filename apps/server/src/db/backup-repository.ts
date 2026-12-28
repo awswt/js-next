@@ -22,7 +22,6 @@ import { getP7Tables } from './p7-artifact-gem.schema.js';
 import { getP7PveTowersTables } from './p7-pve-towers.schema.js';
 import { getP7DongtianGraveTables } from './p7-dongtian-grave.schema.js';
 import { getOnboardingTables } from './p96-onboarding.schema.js';
-import { canonicalizeBackupRows } from './hero-id-migration.js';
 import { lockPlayerRowForUpdate } from './repositories.js';
 import * as schema from './schema.js';
 import { getWp10Tables } from './wp10-equipment-tech.schema.js';
@@ -285,9 +284,9 @@ export async function replacePlayerBackupRows(
   exec: DbExecutor,
   playerId: string,
   rows: BackupTableRows,
+  options?: { oldDongtianDispatchIds?: readonly number[] },
 ): Promise<void> {
-  canonicalizeBackupRows(rows as unknown as Record<string, Record<string, unknown>[]>);
-  // 先独占玩家行，再删改任何子表；与正常玩法写入按同一玩家行锁串行化。
+  // 调用方 importPlayerBackup 已完成英雄 ID 与表行规范化；此处先独占玩家行再删改子表。
   await lockPlayerRowForUpdate(exec, playerId);
   const allSpecs = listBackupTables();
   const childSpecs = allSpecs.filter((spec) => spec.key !== 'players');
@@ -304,8 +303,41 @@ export async function replacePlayerBackupRows(
     await exec.update(schema.players).set(patch as never).where(eq(schema.players.id, playerId));
   }
 
+  const dongtianDispatchIdMap = new Map<number, number>();
+  const oldDispatchIds = options?.oldDongtianDispatchIds;
   for (const spec of childSpecs) {
     const tableRows = rows[spec.key] ?? [];
+    if (spec.key === 'dongtianDispatches' && tableRows.length > 0 && oldDispatchIds && oldDispatchIds.length > 0) {
+      const dispatchTable = getP7DongtianGraveTables().dongtianDispatches;
+      for (let i = 0; i < tableRows.length; i += 1) {
+        const inserted = (await exec
+          .insert(dispatchTable)
+          .values(tableRows[i] as never)
+          .returning({ id: dispatchTable.id })) as Array<{ id: number }>;
+        const oldId = oldDispatchIds[i];
+        const newId = inserted[0]?.id;
+        if (oldId !== undefined && Number.isFinite(oldId) && newId !== undefined) {
+          dongtianDispatchIdMap.set(oldId, Number(newId));
+        }
+      }
+      continue;
+    }
+    if (spec.key === 'dispatchEvents' && tableRows.length > 0) {
+      if (!oldDispatchIds) continue;
+      const remapped: Record<string, unknown>[] = [];
+      const seenDispatchIds = new Set<number>();
+      for (const row of tableRows) {
+        const mapped = dongtianDispatchIdMap.get(Number(row.dispatchId));
+        if (mapped === undefined || seenDispatchIds.has(mapped)) continue;
+        seenDispatchIds.add(mapped);
+        remapped.push({ ...row, dispatchId: mapped });
+      }
+      for (let i = 0; i < remapped.length; i += 25) {
+        const chunk = remapped.slice(i, i + 25);
+        await exec.insert(spec.table).values(chunk as never);
+      }
+      continue;
+    }
     // 单条 SQLite 语句绑定变量上限 999：宽行小批分片写入。
     for (let i = 0; i < tableRows.length; i += 25) {
       const chunk = tableRows.slice(i, i + 25);

@@ -443,6 +443,12 @@ describe('T6B-5 地宫 12 条原版协议', () => {
     const lc = await post(guest, '/api/v1/p7/dongtian-grave/grave/load-campaign', { graveId: 'grave_1' });
     expect(lc.statusCode, lc.body).toBe(200);
 
+    // 未解锁高层陵冢（grave_23）禁止直接开宝箱或超级宝箱
+    const lockedChest = await post(guest, '/api/v1/p7/dongtian-grave/grave/chest/open', { graveId: 'grave_23' });
+    expect([400, 403]).toContain(lockedChest.statusCode);
+    const lockedSuper = await post(guest, '/api/v1/p7/dongtian-grave/grave/chest/super', { graveId: 'grave_23' });
+    expect([400, 403]).toContain(lockedSuper.statusCode);
+
     // 未满 3 轮时刷新被拒绝
     const refreshEarly = await post(guest, '/api/v1/p7/dongtian-grave/grave/chest/refresh', {});
     expect(refreshEarly.statusCode).toBe(409);
@@ -511,9 +517,18 @@ describe('T6B-5 地宫 12 条原版协议', () => {
       goldCost: number;
       gold: number;
     };
-    expect(refreshed).toMatchObject({ chestOpen: 0, chestTimes: 3, buytimes: 1, goldCost: 400, gold: 9600 });
+    expect(refreshed).toMatchObject({ chestOpen: 0, chestTimes: 0, buytimes: 1, goldCost: 400, gold: 9600 });
     expect(refreshed.chests).toHaveLength(5);
     for (const c of refreshed.chests) expect([1, 2, 3]).toContain(c);
+
+    // 刷新宝箱增加 buytimes 后，/state 的 graveDaily.limit 必须同步反映
+    const stateAfterBuy = await app.inject({
+      method: 'GET',
+      url: '/api/v1/p7/dongtian-grave/state',
+      headers: guest.headers,
+    });
+    expect(stateAfterBuy.statusCode).toBe(200);
+    expect(JSON.parse(stateAfterBuy.body).graveDaily.limit).toBe(11);
 
     // 0x35B SuperChest：第 1 次 50 元宝、第 2 次 100 元宝，口袋增加可分解宝石/护符实例
     const super1 = await post(guest, '/api/v1/p7/dongtian-grave/grave/chest/super', { graveId: 'grave_1' });
@@ -535,15 +550,22 @@ describe('T6B-5 地宫 12 条原版协议', () => {
     expect(super2.statusCode, super2.body).toBe(200);
     expect(JSON.parse(super2.body)).toMatchObject({ tier: 2, goldCost: 100, gold: 9450, superchestTimes: 2 });
 
-    // 口袋已 5 + 2 = 7 件；0x350 Disenchant 超级宝箱口袋物品 → 原版 disenchantRewards 材料
+    // 口袋已 5 + 2 = 7 件；0x350 Disenchant 超级宝箱口袋物品 → 原版 disenchantRewards 材料（真实落库背包）
     const dis = await post(guest, '/api/v1/p7/dongtian-grave/grave/pocket/disenchant', {
       pocketId: sc1.pocketItem.id,
     });
     expect(dis.statusCode, dis.body).toBe(200);
-    const disenchanted = JSON.parse(dis.body) as { bonus: RewardLike[]; pocket: Array<{ id: number }> };
+    const disenchanted = JSON.parse(dis.body) as {
+      bonus: RewardLike[];
+      pocket: Array<{ id: number }>;
+      playerState: { inventory: Array<{ itemId: string; quantity: number }> };
+    };
     expect(disenchanted.bonus).toHaveLength(1);
-    expect(['item_mat_orig_45', 'item_mat_orig_46']).toContain(disenchanted.bonus[0]?.itemId);
+    const grantedMatId = disenchanted.bonus[0]?.itemId;
+    expect(['gem_shard', 'gem_essence']).toContain(grantedMatId);
     expect(disenchanted.bonus[0]?.amount).toBe(1);
+    const invRow = disenchanted.playerState.inventory.find((r) => r.itemId === grantedMatId);
+    expect(invRow?.quantity).toBeGreaterThanOrEqual(1);
     expect(disenchanted.pocket.some((p) => p.id === sc1.pocketItem.id)).toBe(false);
 
     // 不可分解的普通宝箱物品 → 400 VALIDATION_ERROR
@@ -557,7 +579,7 @@ describe('T6B-5 地宫 12 条原版协议', () => {
     expect(unknown.statusCode).toBe(404);
   });
 
-  it('0x3DC EventChest：仅活动冢（origId 21~23）开放，阶梯计费 + 十连 + 里程碑奖励', async () => {
+  it('0x3DC EventChest：仅活动冢（origId 21~23）解锁后开放，阶梯计费 + 十连 + 里程碑发金钻非元宝 + 跨天不重置', async () => {
     const guest = await createGuest(200, 100_000);
     // 非活动冢被拒绝
     const notEvent = await post(guest, '/api/v1/p7/dongtian-grave/grave/chest/event', {
@@ -565,6 +587,23 @@ describe('T6B-5 地宫 12 条原版协议', () => {
       draws: 1,
     });
     expect(notEvent.statusCode).toBe(409);
+
+    // 未通关前置冢时，活动冢 grave_21 拒绝越权抽取
+    const lockedEvent = await post(guest, '/api/v1/p7/dongtian-grave/grave/chest/event', {
+      graveId: 'grave_21',
+      draws: 1,
+    });
+    expect(lockedEvent.statusCode).toBe(400);
+    expect(errCode(lockedEvent)).toBe('STAGE_LOCKED');
+
+    // 解锁 grave_1..22 首通，使 grave_21~23 合法解锁
+    for (let idx = 1; idx <= 22; idx += 1) {
+      await execSql(
+        `INSERT INTO p7_grave_clears (player_id, grave_id, clears, first_cleared_at, pending_chests, chests_claimed, updated_at)
+         VALUES (?, ?, 1, ?, 0, 0, ?)`,
+        [guest.playerId, `grave_${idx}`, currentNowMs, currentNowMs],
+      );
+    }
 
     // 活动冢 grave_21（origId 21）：非法 draws 拒绝
     const badDraws = await post(guest, '/api/v1/p7/dongtian-grave/grave/chest/event', {
@@ -574,6 +613,7 @@ describe('T6B-5 地宫 12 条原版协议', () => {
     expect(badDraws.statusCode).toBe(400);
 
     // 十连：counter 0→10；前 3 次免费，4~10 每次 10 元宝 → 70 元宝；跨过 times=10 里程碑
+    // 宝藏 61 映射为金钻（diamond），绝不得反手发元宝（GOLD）造成无限刷元宝漏洞
     const ten = await post(guest, '/api/v1/p7/dongtian-grave/grave/chest/event', {
       graveId: 'grave_21',
       draws: 10,
@@ -586,12 +626,23 @@ describe('T6B-5 地宫 12 条原版协议', () => {
       otherBonus: RewardLike[];
       milestoneReached: number[];
       bonus: RewardLike[];
+      playerState: { player: { gold: number } };
     };
     expect(t10).toMatchObject({ draws: 10, times: 10, goldCost: 70 });
     expect(t10.bonus).toEqual([]);
     expect(t10.milestoneReached).toContain(10);
     expect(t10.otherBonus.length).toBeGreaterThan(0);
     expect(t10.otherBonus.every((r) => r.amount > 0)).toBe(true);
+    expect(t10.otherBonus.some((r) => r.type === 'GOLD')).toBe(false);
+    expect(t10.otherBonus.some((r) => r.currencyId === 'diamond')).toBe(true);
+    expect(t10.playerState.player.gold).toBe(100_000 - 70);
+
+    // 跨天时活动宝箱累计次数保留（不可每日重置重复领里程碑）
+    currentNowMs += 24 * 60 * 60 * 1000;
+    const nextDayStatus = JSON.parse(
+      (await post(guest, '/api/v1/p7/dongtian-grave/grave/load', {})).body,
+    ) as { eventChestTimes: number };
+    expect(nextDayStatus.eventChestTimes).toBe(10);
 
     // 11 连抽：counter 10→11，落在 11~30 档（50 元宝）
     const single = await post(guest, '/api/v1/p7/dongtian-grave/grave/chest/event', {
