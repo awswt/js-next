@@ -57,10 +57,12 @@ import {
   getGemColor,
   getGemDisassembleRefund,
   getGemDisassembleMaterial,
+  getOrangeGemRemoveQuote,
   getGemNextLevelExp,
   getGemSynthesisRecipe,
   getGemTrainMaterial,
   getGemTrainQuote,
+  resolveArtifactDowngradeRefund,
   getEnchantHarvestGoldCost,
   getEnchantSilverPurchase,
   getEnchantVipLimit,
@@ -68,6 +70,7 @@ import {
   resolveEnchantDigChance,
   applyEnchantPhaseDig,
   WP10_ENCHANT_PROTECT_CHANCE_ID,
+  WP10_ORANGE_GEM_COLOR,
   getEnchantEquipmentQuote,
   getEnchantStoneItemId,
   getEnchantTimeWindow,
@@ -193,6 +196,7 @@ export async function loadWp10Catalog(tablesDir: string): Promise<Wp10CatalogRes
       attribParams: t.artifact_attrib_params,
       luckChances: t.artifact_luck_chances,
       upgrades: t.artifact_upgrades,
+      downgrade: t.artifactDowngrade,
       forgeInfos: t.artifact_forge_infos,
       forgeGrowups: t.artifact_forge_growups,
       forgeRequirements: t.artifact_forge_requirements,
@@ -213,6 +217,7 @@ export async function loadWp10Catalog(tablesDir: string): Promise<Wp10CatalogRes
       trains: t.gem_trains,
       grows: t.gem_grows,
       typeRatios: t.gem_type_ratios,
+      orangeRemove: t.orangeGemRemove,
     },
     rune: {
       templates: t.rune_templates,
@@ -1497,25 +1502,37 @@ export async function downgradeArtifact(
   playerId: string,
   artifactId: string,
   now: number,
+  useGold = false,
 ): Promise<Wp10ActionOutcome> {
   const row = await requireArtifact(repos, playerId, artifactId);
-  const quote = getArtifactDowngradeQuote(tables, row.level);
+  const quote = getArtifactDowngradeQuote(tables.artifact_upgrades, tables.artifactDowngrade, row.level);
   if (!quote) throw appError('CONFLICT', '1 级法宝无法降级');
-  await chargePlayer(repos, playerId, {}, now);
+  const refund = resolveArtifactDowngradeRefund(quote, useGold);
+  if (refund.goldCost > 0) {
+    await chargePlayer(repos, playerId, { gold: refund.goldCost }, now, {
+      productKind: 'wp10_artifact_downgrade',
+      productRefId: row.id,
+    });
+  }
   await repos.wp10.artifacts.update(playerId, row.id, {
     level: quote.targetLevel,
     exp: 0,
     updatedAt: now,
   });
-  await grantPlayer(repos, playerId, { copper: quote.refundCopper, spirit: quote.refundSpirit }, now);
+  await grantPlayer(repos, playerId, { copper: refund.copper, spirit: refund.spirit }, now);
   return {
-    message: '法宝降级完成，已返还部分材料',
+    message: useGold
+      ? `法宝降级完成，已消耗 ${refund.goldCost} 元宝全额返还材料`
+      : '法宝降级完成，已返还 90% 材料',
     result: {
       kind: 'artifact-downgrade',
       artifactId: row.id,
       level: quote.targetLevel,
-      refundCopper: quote.refundCopper,
-      refundSpirit: quote.refundSpirit,
+      fromLevel: quote.currentLevel,
+      useGold,
+      goldCost: refund.goldCost,
+      refundCopper: refund.copper,
+      refundSpirit: refund.spirit,
     },
   };
 }
@@ -1782,6 +1799,9 @@ export async function disassembleGem(
   now: number,
 ): Promise<Wp10ActionOutcome> {
   const gem = await requireGem(repos, playerId, gemId);
+  if (getGemColor(tables, gem.templateId) === WP10_ORANGE_GEM_COLOR) {
+    throw appError('CONFLICT', '煌彩宝石需使用橙宝石摘除');
+  }
   if (gem.equippedAmuletId) throw appError('CONFLICT', '请先卸下宝石再拆解');
   const copper = getGemDisassembleRefund(tables, gem.quality, gem.level);
   // R3-B：宝石拆解产出的宝石碎片（gem_disassemble_materials 按品质配置数量）
@@ -1797,6 +1817,63 @@ export async function disassembleGem(
       copperGain: copper,
       materialId: material?.materialId ?? null,
       materialCount: material?.count ?? 0,
+    },
+  };
+}
+
+/**
+ * 橙宝石（煌彩）摘除（原版 AmuletUI.cs `cs_remove_orange_gem` / `canOrangeGemDisassembly`）：
+ * 仅煌彩宝石、须未镶嵌、且背包内未镶嵌的煌彩宝石数量达到阈值（原版 > 8，即 ≥ 9）时可摘除；
+ * 免费返还 `成长值 × 5` 宝石碎片，消耗 10 元宝返还 `成长值 × 6.5` 宝石碎片（向下取整），不返还精华。
+ */
+export async function removeOrangeGem(
+  repos: Repositories,
+  tables: Wp10Tables,
+  playerId: string,
+  gemId: string,
+  useGold: boolean,
+  now: number,
+): Promise<Wp10ActionOutcome> {
+  const gem = await requireGem(repos, playerId, gemId);
+  if (getGemColor(tables, gem.templateId) !== WP10_ORANGE_GEM_COLOR) {
+    throw appError('VALIDATION_ERROR', '仅煌彩宝石可进行橙宝石摘除');
+  }
+  if (gem.equippedAmuletId) throw appError('CONFLICT', '请先卸下宝石再摘除');
+  const config = tables.orangeGemRemove;
+  const owned = await repos.wp10.gems.listByPlayer(playerId);
+  // 原版按背包内未镶嵌的煌彩宝石计数（已镶嵌在护符上的不计入“持有 > 8 颗”）
+  const orangeCount = owned.filter(
+    (entry) => !entry.equippedAmuletId && getGemColor(tables, entry.templateId) === WP10_ORANGE_GEM_COLOR,
+  ).length;
+  if (orangeCount < config.minOwnedCount) {
+    throw appError('PREREQUISITE_NOT_MET', `需持有至少 ${config.minOwnedCount} 颗未镶嵌的煌彩宝石才可摘除（当前 ${orangeCount} 颗）`);
+  }
+  const quote = getOrangeGemRemoveQuote(
+    tables.gem_grows,
+    config,
+    { quality: gem.quality, level: gem.level, exp: gem.exp },
+    useGold,
+  );
+  if (quote.goldCost > 0) {
+    await chargePlayer(repos, playerId, { gold: quote.goldCost }, now, {
+      productKind: 'wp10_orange_gem_remove',
+      productRefId: gem.id,
+    });
+  }
+  await repos.wp10.gems.remove(playerId, gem.id);
+  if (quote.shards > 0) await grantMaterial(repos, playerId, 'gem_shard', quote.shards, now);
+  return {
+    message: useGold && quote.goldCost > 0
+      ? `橙宝石摘除完成，消耗 ${quote.goldCost} 元宝，获得宝石碎片 ×${quote.shards}`
+      : `橙宝石摘除完成，获得宝石碎片 ×${quote.shards}`,
+    result: {
+      kind: 'orange-gem-remove',
+      gemId: gem.id,
+      useGold,
+      goldCost: quote.goldCost,
+      growValue: quote.growValue,
+      materialId: 'gem_shard',
+      materialCount: quote.shards,
     },
   };
 }

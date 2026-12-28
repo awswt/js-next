@@ -20,6 +20,7 @@ import type {
   Wp10AmuletSlotOpenRow,
   Wp10AmuletSpecialRow,
   Wp10AmuletTemplateRow,
+  Wp10ArtifactDowngradeConfig,
   Wp10ArtifactAttribParamRow,
   Wp10ArtifactAttributeRow,
   Wp10ArtifactExpBandRow,
@@ -42,6 +43,7 @@ import type {
   Wp10GemSuitRow,
   Wp10GemTemplateRow,
   Wp10GemTrainRow,
+  Wp10OrangeGemRemoveConfig,
   Wp10RuneSetRow,
   Wp10RuneTemplateRow,
   Wp10Tables,
@@ -61,6 +63,8 @@ import type {
 export const WP10_EQUIPMENT_SET_REQUIRED_PIECES = 4;
 export const WP10_AMULET_MAX_RANK = 4;
 export const WP10_GEM_MAX_LEVEL = 10;
+/** 煌彩（橙）宝石在原版 `gem_type` 中的编号：js-next 以 `gem_templates.color === 3`（万能色）表达。 */
+export const WP10_ORANGE_GEM_COLOR = 3;
 export const WP10_RUNE_MAX_RANK = 10;
 export const WP10_TECH_MAX_FORGE_LEVEL = 50;
 /** equipment_forge_chances / equipment_forge_exps 以偶数等级 2..100 标定，装备炼化等级 1..50 映射 ×2。 */
@@ -1042,23 +1046,62 @@ export function getArtifactAttributeBonuses(
 
 export interface Wp10ArtifactDowngradeQuote {
   currentLevel: number;
+  /** 原版降级固定重置回 1 级（ArtifactDowngradeUI：`artifact.level = 1`）。 */
   targetLevel: number;
-  refundCopper: number;
-  refundSpirit: number;
+  /** 从 1 级升到当前等级累计消耗的铜钱（= 原版 `Artifact.GetCost(0, level)` 强化石总和）。 */
+  totalCopper: number;
+  /** 从 1 级升到当前等级累计消耗的灵石（每级 `ceil(stones / 20)`）。 */
+  totalSpirit: number;
+  /** 免费降级返还（原版 × 9 / 10）。 */
+  freeCopper: number;
+  freeSpirit: number;
+  /** 消耗元宝降级返还（原版 100%）。 */
+  paidCopper: number;
+  paidSpirit: number;
+  /** 消耗元宝降级的元宝价格（原版 `ConsumeUI.setConsume(10, 17, ...)`）。 */
+  goldCost: number;
 }
 
-/** 法宝降级：至少 2 级可降；返还当前等级 `artifact_upgrades` 行 stones 的 50% 铜钱与 25% 灵石。 */
-export function getArtifactDowngradeQuote(tables: Wp10Tables, currentLevel: number): Wp10ArtifactDowngradeQuote | null {
+/**
+ * 法宝降级报价（原版 ArtifactDowngradeUI.cs + Artifact.GetCost(0, level)）：
+ * 累计消耗 = Σ_{lv=2..currentLevel} `artifact_upgrades[lv].stones`，降级后等级重置为 1；
+ * 免费返还 × `freeReturnRate`（原版 9/10），消耗 `goldCost` 元宝（原版 10）返还 × `paidReturnRate`（原版 100%）。
+ */
+export function getArtifactDowngradeQuote(
+  upgrades: ReadonlyArray<Wp10ArtifactUpgradeRow>,
+  config: Wp10ArtifactDowngradeConfig,
+  currentLevel: number,
+): Wp10ArtifactDowngradeQuote | null {
   const level = toInt(currentLevel, 1);
   if (level <= 1) return null;
-  const row = tables.artifact_upgrades.find((entry) => entry.level === level);
-  const stones = row?.stones ?? 0;
+  let totalCopper = 0;
+  let totalSpirit = 0;
+  for (let target = 2; target <= level; target += 1) {
+    const row = upgrades.find((entry) => entry.level === target);
+    const stones = Math.max(0, toInt(row?.stones ?? 0, 0));
+    totalCopper += stones;
+    totalSpirit += Math.ceil(stones / 20);
+  }
   return {
     currentLevel: level,
-    targetLevel: level - 1,
-    refundCopper: Math.floor(stones * 0.5),
-    refundSpirit: Math.floor(stones / 80),
+    targetLevel: 1,
+    totalCopper,
+    totalSpirit,
+    freeCopper: Math.floor(totalCopper * config.freeReturnRate),
+    freeSpirit: Math.floor(totalSpirit * config.freeReturnRate),
+    paidCopper: Math.floor(totalCopper * config.paidReturnRate),
+    paidSpirit: Math.floor(totalSpirit * config.paidReturnRate),
+    goldCost: config.goldCost,
   };
+}
+
+/** 按是否消耗元宝挑选法宝降级实际返还。 */
+export function resolveArtifactDowngradeRefund(
+  quote: Wp10ArtifactDowngradeQuote,
+  useGold: boolean,
+): { copper: number; spirit: number; goldCost: number } {
+  if (useGold) return { copper: quote.paidCopper, spirit: quote.paidSpirit, goldCost: quote.goldCost };
+  return { copper: quote.freeCopper, spirit: quote.freeSpirit, goldCost: 0 };
 }
 
 export interface Wp10ArtifactInheritQuote {
@@ -1204,6 +1247,55 @@ export function getGemColor(tables: Wp10Tables, templateId: number): number {
   if (template.color !== undefined) return template.color;
   const property = tables.gem_propertys.find((row) => row.id === template.idproperty1);
   return property?.color ?? 0;
+}
+
+/**
+ * 宝石成长值：当前等级累计投入的培养经验（Σ grow2..growLevel + 当前 exp），
+ * 对应原版 `Gem.grow_value` 的累计成长语义（原版按三条属性成长累计，js-next 适配为累计培养经验）。
+ */
+export function getGemGrowthValue(
+  grows: ReadonlyArray<Wp10GemGrowRow>,
+  quality: number,
+  level: number,
+  exp: number,
+): number {
+  const row = grows.find((entry) => toInt(entry.quality, 0) === toInt(quality, 2)) ?? grows[0];
+  if (!row) return 0;
+  const lv = clamp(toInt(level, 1), 1, WP10_GEM_MAX_LEVEL);
+  let total = Math.max(0, toInt(exp, 0));
+  for (let step = 2; step <= lv; step += 1) {
+    total += Math.max(0, toInt(recordNum(row, `grow${step}`, 0), 0));
+  }
+  return total;
+}
+
+export interface Wp10OrangeGemRemoveQuote {
+  /** 宝石成长值（累计培养经验）。 */
+  growValue: number;
+  /** 摘除返还的宝石碎片数量。 */
+  shards: number;
+  /** 需消耗的元宝（免费路径为 0；成长值为 0 时原版直接摘除且不扣元宝）。 */
+  goldCost: number;
+}
+
+/**
+ * 煌彩（橙）宝石摘除报价（原版 AmuletUI.cs / Gem.cs `cs_remove_orange_gem`）：
+ * 免费返还 `growValue × freeShardRate`（原版 5）宝石碎片，无精华；
+ * 消耗 `goldCost` 元宝（原版 10）返还 `growValue × paidShardRate`（原版 6.5，向下取整）宝石碎片。
+ */
+export function getOrangeGemRemoveQuote(
+  grows: ReadonlyArray<Wp10GemGrowRow>,
+  config: Wp10OrangeGemRemoveConfig,
+  gem: { quality: number; level: number; exp: number },
+  useGold: boolean,
+): Wp10OrangeGemRemoveQuote {
+  const growValue = getGemGrowthValue(grows, gem.quality, gem.level, gem.exp);
+  const rate = useGold ? config.paidShardRate : config.freeShardRate;
+  return {
+    growValue,
+    shards: Math.max(0, Math.floor(growValue * rate)),
+    goldCost: useGold && growValue > 0 ? config.goldCost : 0,
+  };
 }
 
 /** 单颗宝石提供的套装颜色点数：Lv.1-2=1，每 2 级 +1，最高 5。 */

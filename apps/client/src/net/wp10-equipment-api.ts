@@ -155,10 +155,11 @@ export const wp10EquipmentApi = {
       schema: Wp10MutationResponseSchema,
     }),
 
-  artifactDowngrade: (artifactId: string): Promise<Wp10MutationResponse> =>
+  /** T6A-9：法宝降级（useGold=false 免费 90% 返还；true 消耗元宝 100% 返还并重置为 1 级）。 */
+  artifactDowngrade: (artifactId: string, useGold = false): Promise<Wp10MutationResponse> =>
     apiRequest(`/artifacts/${encodeURIComponent(artifactId)}/downgrade`, {
       method: 'POST',
-      body: {},
+      body: { useGold },
       schema: Wp10MutationResponseSchema,
     }),
 
@@ -224,6 +225,14 @@ export const wp10EquipmentApi = {
     apiRequest(`/gems/${encodeURIComponent(gemId)}/disassemble`, {
       method: 'POST',
       body: {},
+      schema: Wp10MutationResponseSchema,
+    }),
+
+  /** T6A-9：橙宝石（煌彩）摘除（useGold=false 免费 ×5 碎片；true 消耗元宝 ×6.5 碎片）。 */
+  gemRemoveOrange: (gemId: string, useGold: boolean): Promise<Wp10MutationResponse> =>
+    apiRequest(`/gems/${encodeURIComponent(gemId)}/remove-orange`, {
+      method: 'POST',
+      body: { useGold },
       schema: Wp10MutationResponseSchema,
     }),
 

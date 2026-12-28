@@ -21,6 +21,10 @@ import {
   getArtifactInheritQuote,
   getArtifactUpgradeQuote,
   getArtifactZhihengQuote,
+  getGemGrowthValue,
+  getOrangeGemRemoveQuote,
+  resolveArtifactDowngradeRefund,
+  WP10_ORANGE_GEM_COLOR,
   getAmuletForgeToolCost,
   getArtifactForgeBonusPct,
   getArtifactForgeQuote,
@@ -142,8 +146,11 @@ describe('WP10 配置表提取与 Zod 契约', () => {
 
   it('meta.tableCounts 与实际行数一致，空占位行被剔除并记录', () => {
     for (const [name, rows] of Object.entries(tables)) {
+      if (!Array.isArray(rows)) continue;
       expect(seed.meta.tableCounts[name], name).toBe(rows.length);
     }
+    expect(tables.artifactDowngrade).toEqual({ freeReturnRate: 0.9, paidReturnRate: 1.0, goldCost: 10 });
+    expect(tables.orangeGemRemove).toEqual({ freeShardRate: 5, paidShardRate: 6.5, goldCost: 10, minOwnedCount: 9 });
     expect(seed.meta.skippedEmptyRows.equipment_sets).toBe(1);
     expect(seed.meta.tableCounts.tech_tree_node_templates).toBe(1200);
   });
@@ -432,10 +439,32 @@ describe('WP10 法宝升级 / 降级 / 继承 / 制衡', () => {
     expect(exp.level).toBe(3);
     expect(exp.exp).toBe(0);
     expect(exp.levelsGained).toBe(2);
-    const down = getArtifactDowngradeQuote(tables, 5);
-    expect(down?.targetLevel).toBe(4);
-    expect(down?.refundCopper).toBe(300);
-    expect(getArtifactDowngradeQuote(tables, 1)).toBeNull();
+    const down = getArtifactDowngradeQuote(tables.artifact_upgrades, tables.artifactDowngrade, 5);
+    expect(down).toEqual({
+      currentLevel: 5,
+      targetLevel: 1,
+      totalCopper: 1300,
+      totalSpirit: 65,
+      freeCopper: 1170,
+      freeSpirit: 58,
+      paidCopper: 1300,
+      paidSpirit: 65,
+      goldCost: 10,
+    });
+    expect(resolveArtifactDowngradeRefund(down!, false)).toEqual({ copper: 1170, spirit: 58, goldCost: 0 });
+    expect(resolveArtifactDowngradeRefund(down!, true)).toEqual({ copper: 1300, spirit: 65, goldCost: 10 });
+    // 原版 Artifact.GetCost(0, level)：(uint)(0.9 × 累计强化石) 与免费 9/10 在全部等级一致；降级固定重置为 1 级
+    for (const row of tables.artifact_upgrades) {
+      if (row.level <= 1) {
+        expect(getArtifactDowngradeQuote(tables.artifact_upgrades, tables.artifactDowngrade, row.level)).toBeNull();
+        continue;
+      }
+      const quote = getArtifactDowngradeQuote(tables.artifact_upgrades, tables.artifactDowngrade, row.level)!;
+      expect(quote.targetLevel).toBe(1);
+      expect(quote.paidCopper).toBe(quote.totalCopper);
+      expect(quote.freeCopper).toBe(Math.floor((quote.totalCopper * 9) / 10));
+    }
+    expect(getArtifactDowngradeQuote(tables.artifact_upgrades, tables.artifactDowngrade, 32)?.totalCopper).toBe(488300);
     expect(getArtifactInheritQuote(tables, 5)).toEqual({ copper: 2500, spirit: 250 });
     const zhiheng = getArtifactZhihengQuote(tables);
     expect(zhiheng?.gold).toBe(2000);
@@ -465,6 +494,31 @@ describe('WP10 宝石培养 / 拆解 / 套装', () => {
         { templateId: yellowGem.id, level: 1 },
       ]),
     ).toBe(true);
+  });
+
+  it('橙宝石（煌彩）摘除：成长值按累计培养经验，免费 ×5 碎片 / 10 元宝 ×6.5 碎片', () => {
+    expect(WP10_ORANGE_GEM_COLOR).toBe(3);
+    expect(tables.gem_templates.filter((row) => row.color === 3).map((row) => row.id)).toEqual([43]);
+    // q5 grow2..grow10 = 200..1800：Lv.3 = 200 + 400 = 600，再加当前 exp 50 → 650
+    expect(getGemGrowthValue(tables.gem_grows, 5, 3, 50)).toBe(650);
+    expect(getGemGrowthValue(tables.gem_grows, 5, 1, 0)).toBe(0);
+    const gem = { quality: 5, level: 3, exp: 50 };
+    expect(getOrangeGemRemoveQuote(tables.gem_grows, tables.orangeGemRemove, gem, false)).toEqual({
+      growValue: 650,
+      shards: 3250,
+      goldCost: 0,
+    });
+    expect(getOrangeGemRemoveQuote(tables.gem_grows, tables.orangeGemRemove, gem, true)).toEqual({
+      growValue: 650,
+      shards: 4225,
+      goldCost: 10,
+    });
+    // 成长值为 0 的宝石原版直接免费摘除，不扣元宝
+    expect(getOrangeGemRemoveQuote(tables.gem_grows, tables.orangeGemRemove, { quality: 5, level: 1, exp: 0 }, true)).toEqual({
+      growValue: 0,
+      shards: 0,
+      goldCost: 0,
+    });
   });
 });
 

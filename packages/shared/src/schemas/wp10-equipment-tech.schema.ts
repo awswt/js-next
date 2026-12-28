@@ -733,6 +733,32 @@ export const Wp10SeedMetaSchema = z.object({
 });
 export type Wp10SeedMeta = z.infer<typeof Wp10SeedMetaSchema>;
 
+/**
+ * 12 法宝降级规则（原版 ArtifactDowngradeUI.cs）：
+ * 降级后等级重置回 1；免费返还累计升级消耗的 `freeReturnRate`（原版 90%），
+ * 消耗 `goldCost` 元宝（原版 10）则按 `paidReturnRate`（原版 100%）全额返还。
+ */
+export const Wp10ArtifactDowngradeConfigSchema = z.object({
+  freeReturnRate: z.number().min(0).max(1),
+  paidReturnRate: z.number().min(0).max(1),
+  goldCost: NonNegInt,
+});
+export type Wp10ArtifactDowngradeConfig = z.infer<typeof Wp10ArtifactDowngradeConfigSchema>;
+
+/**
+ * 09 煌彩（橙）宝石摘除规则（原版 AmuletUI.cs `canOrangeGemDisassembly` / `cs_remove_orange_gem`）：
+ * 持有煌彩宝石数量 ≥ `minOwnedCount`（原版 count > 8）且目标宝石未镶嵌时可摘除；
+ * 免费返还 `成长值 × freeShardRate` 宝石碎片（原版 ×5），
+ * 消耗 `goldCost` 元宝（原版 10）返还 `成长值 × paidShardRate` 宝石碎片（原版 ×6.5）。
+ */
+export const Wp10OrangeGemRemoveConfigSchema = z.object({
+  freeShardRate: z.number().nonnegative(),
+  paidShardRate: z.number().nonnegative(),
+  goldCost: NonNegInt,
+  minOwnedCount: PosInt,
+});
+export type Wp10OrangeGemRemoveConfig = z.infer<typeof Wp10OrangeGemRemoveConfigSchema>;
+
 export const Wp10TablesSchema = z.object({
   equipment_sets: z.array(Wp10EquipmentSetRowSchema),
   equipment_specialitys: z.array(Wp10EquipmentSpecialityRowSchema),
@@ -809,6 +835,8 @@ gem_synthesis_recipes: z.array(Wp10GemSynthesisRecipeRowSchema),
 rune_slot_rules: z.array(Wp10RuneSlotRuleRowSchema),
 artifact_material_exchange: z.array(Wp10ArtifactMaterialExchangeRowSchema),
 artifact_forge_levels: z.array(Wp10ArtifactForgeLevelRowSchema),
+  artifactDowngrade: Wp10ArtifactDowngradeConfigSchema,
+  orangeGemRemove: Wp10OrangeGemRemoveConfigSchema,
 });
 export type Wp10Tables = z.infer<typeof Wp10TablesSchema>;
 
@@ -862,6 +890,7 @@ export const Wp10ArtifactSectionSchema = z.object({
   attribParams: z.array(Wp10ArtifactAttribParamRowSchema),
   luckChances: z.array(Wp10ArtifactLuckChanceRowSchema),
   upgrades: z.array(Wp10ArtifactUpgradeRowSchema),
+  downgrade: Wp10ArtifactDowngradeConfigSchema,
   forgeInfos: z.array(Wp10ArtifactForgeInfoRowSchema),
   forgeGrowups: z.array(Wp10ArtifactForgeGrowupRowSchema),
   forgeRequirements: z.array(Wp10ArtifactForgeRequirementRowSchema),
@@ -884,6 +913,7 @@ export const Wp10GemSectionSchema = z.object({
   trains: z.array(Wp10GemTrainRowSchema),
   grows: z.array(Wp10GemGrowRowSchema),
   typeRatios: z.array(Wp10GemTypeRatioRowSchema),
+  orangeRemove: Wp10OrangeGemRemoveConfigSchema,
 });
 export type Wp10GemSection = z.infer<typeof Wp10GemSectionSchema>;
 
@@ -1271,6 +1301,16 @@ export const Wp10ArtifactEquipRequestSchema = z
   .object({ heroId: IdSchema.nullable() })
   .strict();
 export type Wp10ArtifactEquipRequest = z.infer<typeof Wp10ArtifactEquipRequestSchema>;
+
+/** 12 法宝降级：`useGold=true` 消耗元宝按原版 100% 返还；缺省 false 走免费 90% 返还。 */
+export const Wp10ArtifactDowngradeRequestSchema = z
+  .object({ useGold: z.boolean().optional() })
+  .strict();
+export type Wp10ArtifactDowngradeRequest = z.infer<typeof Wp10ArtifactDowngradeRequestSchema>;
+
+/** 09 煌彩宝石摘除：必须显式选择免费（×5 碎片）或消耗元宝（×6.5 碎片）。 */
+export const Wp10OrangeGemRemoveRequestSchema = z.object({ useGold: z.boolean() }).strict();
+export type Wp10OrangeGemRemoveRequest = z.infer<typeof Wp10OrangeGemRemoveRequestSchema>;
 
 export const Wp10GemTrainRequestSchema = z
   .object({ trainId: PosInt.optional() })
