@@ -431,7 +431,7 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
     const id = parseIdParam(request);
     const body = parseInput(Wp10OrangeGemRemoveRequestSchema, request.body ?? {});
     return mutate(request, ({ repos, tables, playerId, now }) =>
-      removeOrangeGem(repos, tables, playerId, id, body.useGold, now),
+      removeOrangeGem(repos, tables, playerId, id, body.useGold === true, now),
     );
   });
 

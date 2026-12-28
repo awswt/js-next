@@ -407,10 +407,26 @@ export const Wp14aGodAchievementParamsSchema = z.object({
 });
 export type Wp14aGodAchievementParams = z.infer<typeof Wp14aGodAchievementParamsSchema>;
 
+export const Wp14aGodAchievementGroupParamsSchema = z.object({
+  group: z.coerce.number().int().positive(),
+});
+export type Wp14aGodAchievementGroupParams = z.infer<typeof Wp14aGodAchievementGroupParamsSchema>;
+
 export const Wp14aGodEquipRequestSchema = z.object({ heroId: IdSchema }).strict();
 export type Wp14aGodEquipRequest = z.infer<typeof Wp14aGodEquipRequestSchema>;
 export const Wp14aGodEmptyRequestSchema = z.object({}).strict();
 export type Wp14aGodEmptyRequest = z.infer<typeof Wp14aGodEmptyRequestSchema>;
+
+/**
+ * 神格槽升级请求：默认 useStone=false 严格只扣原版 god_element 元素材料（对齐 R3-C Ch.27）；
+ * Wave 6A T6A-4 闭环允许玩家显式传 useStone=true 用神格石（stone）补足缺口。
+ */
+export const Wp14aGodSlotUpgradeRequestSchema = z
+  .object({
+    useStone: z.boolean().optional().default(false),
+  })
+  .strict();
+export type Wp14aGodSlotUpgradeRequest = z.infer<typeof Wp14aGodSlotUpgradeRequestSchema>;
 
 export const Wp14aGodBonusSummarySchema = z.object({
   hp: NonNegativeInt,
@@ -479,6 +495,7 @@ export const Wp14aGodSlotViewSchema = z.object({
       cost: Wp14aGodCostSchema,
       effectSummary: z.array(z.object({ type: z.string(), param: z.number() })),
       materials: z.array(Wp14aGodMaterialNeedSchema),
+      stoneUnitPrice: PositiveInt.optional(),
     })
     .nullable(),
 });
@@ -495,6 +512,47 @@ export const Wp14aGodAchievementViewSchema = z.object({
   claimable: z.boolean(),
 });
 export type Wp14aGodAchievementView = z.infer<typeof Wp14aGodAchievementViewSchema>;
+
+/** 原版 CSGodListChengJiuActive_0x81D(group)：按分组逐阶激活，单阶状态四态。 */
+export const Wp14aGodAchievementTierStateSchema = z.enum([
+  'ACTIVATED',
+  'READY',
+  'LOCKED_PREV',
+  'LOCKED_LEVEL',
+]);
+export type Wp14aGodAchievementTierState = z.infer<typeof Wp14aGodAchievementTierStateSchema>;
+
+export const Wp14aGodAchievementGroupTierViewSchema = z.object({
+  index: PositiveInt,
+  needLevel: PositiveInt,
+  achievementIds: z.array(PositiveInt),
+  state: Wp14aGodAchievementTierStateSchema,
+});
+export type Wp14aGodAchievementGroupTierView = z.infer<typeof Wp14aGodAchievementGroupTierViewSchema>;
+
+export const Wp14aGodAchievementGroupViewSchema = z.object({
+  group: PositiveInt,
+  /** 已连续激活的阶数（原版 m_group.level） */
+  level: NonNegativeInt,
+  maxLevel: PositiveInt,
+  /** 原版 getGodListSlotMinLvl(group)：组内各神格槽类型等级最小值 */
+  minSlotLevel: NonNegativeInt,
+  nextNeedLevel: PositiveInt.nullable(),
+  /** 下一阶是否可一键激活（客户端红点依据） */
+  canActivate: z.boolean(),
+  tiers: z.array(Wp14aGodAchievementGroupTierViewSchema),
+});
+export type Wp14aGodAchievementGroupView = z.infer<typeof Wp14aGodAchievementGroupViewSchema>;
+
+export const Wp14aGodAchievementTierActivationViewSchema = z.object({
+  index: PositiveInt,
+  needLevel: PositiveInt,
+  achievementIds: z.array(PositiveInt),
+  achievements: z.array(Wp14aGodAchievementViewSchema),
+});
+export type Wp14aGodAchievementTierActivationView = z.infer<
+  typeof Wp14aGodAchievementTierActivationViewSchema
+>;
 
 export const Wp14aGodElementViewSchema = z.object({
   id: PositiveInt,
@@ -517,6 +575,7 @@ export const Wp14aGodListStateResponseSchema = z.object({
   summary: Wp14aGodBonusSummarySchema,
   slots: z.array(Wp14aGodSlotViewSchema),
   achievements: z.array(Wp14aGodAchievementViewSchema),
+  achievementGroups: z.array(Wp14aGodAchievementGroupViewSchema),
   elements: z.array(Wp14aGodElementViewSchema),
   materials: z.array(Wp14aGodMaterialHoldingSchema),
   framePositions: z.array(Wp14aGodPositionViewSchema),
@@ -530,6 +589,7 @@ export const Wp14aGodSlotMutationResponseSchema = z.object({
   summary: Wp14aGodBonusSummarySchema,
   cost: Wp14aGodCostSchema.nullable(),
   materials: z.array(Wp14aGodMaterialNeedSchema),
+  stoneSpent: NonNegativeInt.optional(),
   playerState: PlayerStateResponseSchema,
 });
 export type Wp14aGodSlotMutationResponse = z.infer<typeof Wp14aGodSlotMutationResponseSchema>;
@@ -540,6 +600,16 @@ export const Wp14aGodAchievementClaimResponseSchema = z.object({
   playerState: PlayerStateResponseSchema,
 });
 export type Wp14aGodAchievementClaimResponse = z.infer<typeof Wp14aGodAchievementClaimResponseSchema>;
+
+export const Wp14aGodAchievementGroupActivateResponseSchema = z.object({
+  group: Wp14aGodAchievementGroupViewSchema,
+  tier: Wp14aGodAchievementTierActivationViewSchema,
+  summary: Wp14aGodBonusSummarySchema,
+  playerState: PlayerStateResponseSchema,
+});
+export type Wp14aGodAchievementGroupActivateResponse = z.infer<
+  typeof Wp14aGodAchievementGroupActivateResponseSchema
+>;
 
 /* -------------------------------------------------------------------------- */
 /* 4. 世界 16 城 / 资源点 API Schema                                            */

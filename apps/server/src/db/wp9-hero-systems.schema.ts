@@ -605,6 +605,12 @@ export function createWp9Repositories(exec: DbExecutor) {
         .set(patch)
         .where(and(eq(playerSouls.playerId, playerId), eq(playerSouls.heroId, heroId)));
     },
+    async deleteByPlayerHero(playerId: string, heroId: string): Promise<void> {
+      const { playerSouls } = tables();
+      await exec
+        .delete(playerSouls)
+        .where(and(eq(playerSouls.playerId, playerId), eq(playerSouls.heroId, heroId)));
+    },
   };
 
   const transforms = {

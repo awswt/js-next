@@ -35,7 +35,7 @@ const FestivalHubPanel = lazy(() =>
   import('../panels/events-v2/FestivalHubPanel').then((m) => ({ default: m.FestivalHubPanel })),
 );
 import type { WanbaoMallTab } from '../panels/mall-v2/WanbaoMallPanel';
-import { mapLegacyShopTab } from './legacy-tab-map';
+import { mapLegacyShopExchangeSubTab, mapLegacyShopTab } from './legacy-tab-map';
 
 function mapLegacyMallTab(tab?: string): WanbaoMallTab {
   switch (tab) {
@@ -293,13 +293,18 @@ function renderModalContent(entry: ModalEntry) {
     case 'wp13':
       return <Wp13GuildNationPanel initialTab={entry.initialTab} />;
     case 'god-list':
-      return <Wp14aGodListPanel />;
+      return <Wp14aGodListPanel initialTab={entry.initialTab} />;
     case 'world-map':
       return <Wp14aWorldMapPanel />;
     case 'convoy':
       return <Wp14aConvoyPanel />;
     case 'shop':
-      return <WanbaoMallPanel initialTab={mapLegacyShopTab(entry.initialTab)} />;
+      return (
+        <WanbaoMallPanel
+          initialTab={mapLegacyShopTab(entry.initialTab)}
+          initialExchangeSubTab={mapLegacyShopExchangeSubTab(entry.initialTab)}
+        />
+      );
     case 'player-mall':
       if (entry.initialTab === 'egg') {
         return <FestivalHubPanel initialTab="egg" />;

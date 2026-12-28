@@ -1,0 +1,356 @@
+{
+  "version": 1,
+  "currencyId": "stone",
+  "currencyLabel": "铭石",
+  "cooldownMs": 60000,
+  "battleMaxRounds": 10,
+  "killallMineLevelBonus": 5,
+  "minYieldLevel": 15,
+  "harvestGoldCosts": [
+    0,
+    10,
+    20
+  ],
+  "guardHeroCount": 5,
+  "guardFormationSlots": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "vipTemplates": [
+    {
+      "level": 0,
+      "godHarvestTimes": 1
+    },
+    {
+      "level": 1,
+      "godHarvestTimes": 2
+    },
+    {
+      "level": 2,
+      "godHarvestTimes": 2
+    },
+    {
+      "level": 3,
+      "godHarvestTimes": 3
+    },
+    {
+      "level": 4,
+      "godHarvestTimes": 3
+    },
+    {
+      "level": 5,
+      "godHarvestTimes": 4
+    },
+    {
+      "level": 6,
+      "godHarvestTimes": 4
+    },
+    {
+      "level": 7,
+      "godHarvestTimes": 5
+    },
+    {
+      "level": 8,
+      "godHarvestTimes": 5
+    },
+    {
+      "level": 9,
+      "godHarvestTimes": 6
+    },
+    {
+      "level": 10,
+      "godHarvestTimes": 6
+    }
+  ],
+  "godYields": [
+    {
+      "level": 15,
+      "stone": 600
+    },
+    {
+      "level": 20,
+      "stone": 800
+    },
+    {
+      "level": 25,
+      "stone": 1000
+    },
+    {
+      "level": 30,
+      "stone": 1200
+    },
+    {
+      "level": 35,
+      "stone": 1400
+    },
+    {
+      "level": 40,
+      "stone": 1600
+    },
+    {
+      "level": 45,
+      "stone": 1800
+    },
+    {
+      "level": 50,
+      "stone": 2000
+    },
+    {
+      "level": 55,
+      "stone": 2200
+    },
+    {
+      "level": 60,
+      "stone": 2400
+    },
+    {
+      "level": 65,
+      "stone": 2600
+    },
+    {
+      "level": 70,
+      "stone": 2800
+    },
+    {
+      "level": 75,
+      "stone": 3000
+    },
+    {
+      "level": 80,
+      "stone": 3200
+    },
+    {
+      "level": 85,
+      "stone": 3400
+    },
+    {
+      "level": 90,
+      "stone": 3600
+    },
+    {
+      "level": 95,
+      "stone": 3800
+    },
+    {
+      "level": 100,
+      "stone": 4000
+    },
+    {
+      "level": 105,
+      "stone": 4200
+    },
+    {
+      "level": 110,
+      "stone": 4400
+    },
+    {
+      "level": 115,
+      "stone": 4600
+    },
+    {
+      "level": 120,
+      "stone": 4800
+    },
+    {
+      "level": 125,
+      "stone": 5000
+    },
+    {
+      "level": 130,
+      "stone": 5200
+    },
+    {
+      "level": 135,
+      "stone": 5400
+    },
+    {
+      "level": 140,
+      "stone": 5600
+    },
+    {
+      "level": 145,
+      "stone": 5800
+    },
+    {
+      "level": 150,
+      "stone": 6000
+    },
+    {
+      "level": 155,
+      "stone": 6200
+    },
+    {
+      "level": 160,
+      "stone": 6400
+    },
+    {
+      "level": 165,
+      "stone": 6600
+    },
+    {
+      "level": 170,
+      "stone": 6800
+    },
+    {
+      "level": 175,
+      "stone": 7000
+    },
+    {
+      "level": 180,
+      "stone": 7200
+    },
+    {
+      "level": 185,
+      "stone": 7400
+    },
+    {
+      "level": 190,
+      "stone": 7600
+    },
+    {
+      "level": 195,
+      "stone": 7800
+    },
+    {
+      "level": 200,
+      "stone": 8000
+    },
+    {
+      "level": 205,
+      "stone": 8200
+    },
+    {
+      "level": 210,
+      "stone": 8400
+    },
+    {
+      "level": 215,
+      "stone": 8600
+    },
+    {
+      "level": 220,
+      "stone": 8800
+    },
+    {
+      "level": 225,
+      "stone": 9000
+    },
+    {
+      "level": 230,
+      "stone": 9200
+    },
+    {
+      "level": 235,
+      "stone": 9400
+    },
+    {
+      "level": 240,
+      "stone": 9600
+    },
+    {
+      "level": 245,
+      "stone": 9800
+    },
+    {
+      "level": 250,
+      "stone": 10000
+    }
+  ],
+  "godBonuss": [
+    {
+      "idtroop": 0,
+      "stone": 50,
+      "stoneRank": 10,
+      "levelDown": 16
+    },
+    {
+      "idtroop": 2,
+      "stone": 50,
+      "stoneRank": 10,
+      "levelDown": 12
+    },
+    {
+      "idtroop": 4,
+      "stone": 50,
+      "stoneRank": 10,
+      "levelDown": 8
+    },
+    {
+      "idtroop": 6,
+      "stone": 50,
+      "stoneRank": 10,
+      "levelDown": 4
+    },
+    {
+      "idtroop": 8,
+      "stone": 150,
+      "stoneRank": 30,
+      "levelDown": 0
+    }
+  ],
+  "campaignTroops": [
+    {
+      "campaignTroopId": 1,
+      "name": "巡游天兵",
+      "position": {
+        "x": 1.0196599960327148,
+        "y": 4.650000095367432,
+        "z": -4.067910194396973
+      },
+      "nextTroops": "2",
+      "idmodel": 47,
+      "boss": false
+    },
+    {
+      "campaignTroopId": 2,
+      "name": "巡游天兵",
+      "position": {
+        "x": 5.521080017089844,
+        "y": 4.650000095367432,
+        "z": -2.9163999557495117
+      },
+      "nextTroops": "1,3",
+      "idmodel": 47,
+      "boss": false
+    },
+    {
+      "campaignTroopId": 3,
+      "name": "巡游天兵",
+      "position": {
+        "x": -4.157609939575195,
+        "y": 4.650000095367432,
+        "z": 0.8342519998550415
+      },
+      "nextTroops": "2,4",
+      "idmodel": 47,
+      "boss": false
+    },
+    {
+      "campaignTroopId": 4,
+      "name": "巡游天兵",
+      "position": {
+        "x": -2.7010200023651123,
+        "y": 4.650000095367432,
+        "z": 5.893320083618164
+      },
+      "nextTroops": "3,5",
+      "idmodel": 47,
+      "boss": false
+    },
+    {
+      "campaignTroopId": 5,
+      "name": "巡游天神",
+      "position": {
+        "x": 5.871140003204346,
+        "y": 4.5933098793029785,
+        "z": 3.780550003051758
+      },
+      "nextTroops": "4",
+      "idmodel": 39,
+      "boss": true
+    }
+  ]
+}

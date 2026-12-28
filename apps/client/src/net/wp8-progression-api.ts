@@ -46,10 +46,29 @@ export const wp8ProgressionApi = {
       schema: Wp8ActionResponseSchema,
     }),
 
-  drawShengjie: (mode: 'free' | 'money' | 'gold' = 'free'): Promise<Wp8ActionResponse> =>
+  drawShengjie: (mode: 'free' | 'money' | 'gold' = 'free', bagId?: number): Promise<Wp8ActionResponse> =>
     apiRequest('/p7/shengjie/draw', {
       method: 'POST',
-      body: { mode },
+      body: bagId !== undefined ? { mode, bagId } : { mode },
+      schema: Wp8ActionResponseSchema,
+    }),
+
+  disassembleShengjie: (input: {
+    cardId?: string;
+    templateId?: string;
+    originId?: number;
+    count?: number;
+  }): Promise<Wp8ActionResponse> =>
+    apiRequest('/p7/shengjie/disassemble', {
+      method: 'POST',
+      body: input,
+      schema: Wp8ActionResponseSchema,
+    }),
+
+  buyShengjie: (input: { templateId?: string; originId?: number }): Promise<Wp8ActionResponse> =>
+    apiRequest('/p7/shengjie/buy', {
+      method: 'POST',
+      body: input,
       schema: Wp8ActionResponseSchema,
     }),
 
@@ -81,10 +100,10 @@ export const wp8ProgressionApi = {
       schema: Wp8ActionResponseSchema,
     }),
 
-  selectGeneralStar: (poolId: string): Promise<Wp8ActionResponse> =>
+  selectGeneralStar: (poolIdOrIds: string | string[]): Promise<Wp8ActionResponse> =>
     apiRequest('/p7/general-star/select', {
       method: 'POST',
-      body: { poolId },
+      body: Array.isArray(poolIdOrIds) ? { poolIds: poolIdOrIds } : { poolId: poolIdOrIds },
       schema: Wp8ActionResponseSchema,
     }),
 
@@ -95,10 +114,17 @@ export const wp8ProgressionApi = {
       schema: Wp8ActionResponseSchema,
     }),
 
-  reviveGeneralStar: (challengeId?: string): Promise<Wp8ActionResponse> =>
+  reviveGeneralStar: (
+    challengeIdOrInput?: string | { challengeId?: string; heroId?: string; poolId?: string },
+  ): Promise<Wp8ActionResponse> =>
     apiRequest('/p7/general-star/revive', {
       method: 'POST',
-      body: challengeId ? { challengeId } : {},
+      body:
+        typeof challengeIdOrInput === 'string'
+          ? challengeIdOrInput
+            ? { challengeId: challengeIdOrInput }
+            : {}
+          : (challengeIdOrInput ?? {}),
       schema: Wp8ActionResponseSchema,
     }),
 
@@ -119,10 +145,11 @@ export const wp8ProgressionApi = {
   exchangeDivine: (
     kind: 'soul' | 'skill',
     amount = 1,
+    tierId?: number,
   ): Promise<Wp8ActionResponse> =>
     apiRequest('/p7/divine-general/exchange', {
       method: 'POST',
-      body: { kind, amount },
+      body: tierId !== undefined ? { kind, amount, tierId } : { kind, amount },
       schema: Wp8ActionResponseSchema,
     }),
 

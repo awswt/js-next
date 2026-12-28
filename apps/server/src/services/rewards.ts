@@ -5,9 +5,12 @@
 import {
   INITIAL_MAIN_HERO_DIVINE_SOUL,
   INITIAL_MAIN_HERO_PRACTICE,
+  MAX_PLAYER_LEVEL,
+  applyPlayerExpGain,
   calcVipLevelFromGrowth,
   canonicalizeHeroCurrencyId,
   parseWp10InstanceCurrencyId,
+  playerExpToNext,
   type Reward,
 } from '@js/shared';
 import type { LoadedTables } from '../config/table-loader.js';
@@ -17,12 +20,7 @@ import type { VipConfigStore } from './vip-config.js';
 import { addPlayerReputation } from './player-reputation.js';
 import { grantWp10InstanceRewards, type Wp10InstanceGrant } from './wp10-instance-grants.js';
 
-export const MAX_PLAYER_LEVEL = 999;
-
-/** 玩家升级所需经验：level * 100。 */
-export function playerExpToNext(level: number): number {
-  return Math.max(1, Math.floor(level)) * 100;
-}
+export { MAX_PLAYER_LEVEL, applyPlayerExpGain, playerExpToNext };
 
 /** 按 type（ITEM 再按 itemId）合并同种奖励，保留首次出现顺序。 */
 export function mergeRewards(rewards: readonly Reward[]): Reward[] {
@@ -127,12 +125,9 @@ export async function applyRewards(
         break;
       }
       case 'PLAYER_EXP': {
-        exp += reward.amount;
-        while (level < MAX_PLAYER_LEVEL && exp >= playerExpToNext(level)) {
-          exp -= playerExpToNext(level);
-          level += 1;
-        }
-        if (level >= MAX_PLAYER_LEVEL) exp = Math.max(0, exp);
+        const next = applyPlayerExpGain(level, exp, reward.amount);
+        level = next.level;
+        exp = next.exp;
         touched = true;
         break;
       }

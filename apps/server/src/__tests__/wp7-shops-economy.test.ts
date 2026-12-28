@@ -7,10 +7,6 @@ import {
   Wp7BuybackResponseSchema,
   Wp7DepotExpandResponseSchema,
   Wp7DepotStateResponseSchema,
-  Wp7GodCollectResponseSchema,
-  Wp7GodCollectStateResponseSchema,
-  Wp7PracticeExchangeCatalogResponseSchema,
-  Wp7PracticeExchangeResponseSchema,
   Wp7ShopActionResponseSchema,
   Wp7ShopCatalogResponseSchema,
   Wp7TablesDataSchema,
@@ -621,192 +617,26 @@ describe('Phase 9.5 WP7 多商店 / 兑换 / 天神赐宝 / 回购 / 仓库 / VI
     }
   });
 
-  it('战魂兑换：铜钱/经验/金币三模式、等级门槛、每日次数与幂等', async () => {
+  it('旧版战魂兑换与天神赐宝路由已下线（统一由 Wave 6A 权威接口承载，防双刷）', async () => {
     const app = await createTestApp();
     try {
-      const auth = await register(app, 'wp7_practice_buyer');
+      const auth = await register(app, 'wp7_legacy_routes_removed');
       const h = headers(auth.token);
-      const playerId = auth.playerId;
 
-      // 新号 Lv.1 未达门槛
-      const lowCatalog = Wp7PracticeExchangeCatalogResponseSchema.parse(
-        (await app.inject({ method: 'GET', url: '/api/v1/exchange/practice', headers: h })).json(),
-      );
-      expect(lowCatalog.modes.every((mode) => !mode.available)).toBe(true);
-      const lowRes = await app.inject({
-        method: 'POST',
-        url: '/api/v1/exchange/practice',
-        headers: h,
-        payload: { mode: 'money', requestId: 'wp7-practice-req-0000' },
-      });
-      expect(lowRes.statusCode).toBe(400);
-      expect(lowRes.json().code).toBe('PREREQUISITE_NOT_MET');
-
-      await setPlayer(app, playerId, {
-        level: 90,
-        copper: 5_000_000,
-        gold: 50_000,
-        exp: 5_000_000,
-      });
-      const catalog = Wp7PracticeExchangeCatalogResponseSchema.parse(
-        (await app.inject({ method: 'GET', url: '/api/v1/exchange/practice', headers: h })).json(),
-      );
-      expect(catalog.modes.map((mode) => mode.mode)).toEqual(['money', 'exp', 'gold']);
-      const moneyMode = catalog.modes.find((mode) => mode.mode === 'money')!;
-      expect(moneyMode.available).toBe(true);
-      expect(moneyMode.reward).toMatchObject({ kind: 'PRACTICE', key: 'practice' });
-      expect(catalog.goldSchedule).toHaveLength(10);
-      const startPractice = catalog.wallet.practice;
-
-      // 铜钱换战魂
-      const moneyRes = await app.inject({
-        method: 'POST',
-        url: '/api/v1/exchange/practice',
-        headers: h,
-        payload: { mode: 'money', requestId: 'wp7-practice-req-0001' },
-      });
-      expect(moneyRes.statusCode).toBe(200);
-      const money = Wp7PracticeExchangeResponseSchema.parse(moneyRes.json());
-      expect(money.used).toBe(1);
-      expect(money.cost).toMatchObject({ kind: 'COPPER' });
-      expect(money.reward).toMatchObject({ kind: 'PRACTICE' });
-      expect(money.wallet.practice).toBe(
-        startPractice + (money.reward as { amount: number }).amount,
-      );
-
-      // 经验换战魂（每日 1 次，第 2 次拒绝）
-      const expRes = await app.inject({
-        method: 'POST',
-        url: '/api/v1/exchange/practice',
-        headers: h,
-        payload: { mode: 'exp', requestId: 'wp7-practice-req-0002' },
-      });
-      expect(expRes.statusCode).toBe(200);
-      const expResult = Wp7PracticeExchangeResponseSchema.parse(expRes.json());
-      expect(expResult.cost).toMatchObject({ kind: 'PLAYER_EXP' });
-      expect(expResult.used).toBe(1);
-      expect(expResult.remaining).toBe(0);
-      const expAgain = await app.inject({
-        method: 'POST',
-        url: '/api/v1/exchange/practice',
-        headers: h,
-        payload: { mode: 'exp', requestId: 'wp7-practice-req-0003' },
-      });
-      expect(expAgain.statusCode).toBe(409);
-      expect(expAgain.json().code).toBe('SHOP_LIMIT_REACHED');
-
-      // 金币换战魂
-      const goldRes = await app.inject({
-        method: 'POST',
-        url: '/api/v1/exchange/practice',
-        headers: h,
-        payload: { mode: 'gold', requestId: 'wp7-practice-req-0004' },
-      });
-      expect(goldRes.statusCode).toBe(200);
-      const goldResult = Wp7PracticeExchangeResponseSchema.parse(goldRes.json());
-      expect(goldResult.cost).toMatchObject({ kind: 'GOLD' });
-      expect(goldResult.used).toBe(1);
-
-      // 幂等重放
-      const replay = Wp7PracticeExchangeResponseSchema.parse(
-        (
-          await app.inject({
-            method: 'POST',
-            url: '/api/v1/exchange/practice',
-            headers: h,
-            payload: { mode: 'money', requestId: 'wp7-practice-req-0001' },
-          })
-        ).json(),
-      );
-      expect(replay.idempotentReplay).toBe(true);
-      expect(replay.used).toBe(1);
-    } finally {
-      await app.close();
-    }
-  });
-
-  it('天神赐宝：26 级开放、按等级档位产铭石、每日 VIP 次数、幂等与落库', async () => {
-    const app = await createTestApp();
-    try {
-      const auth = await register(app, 'wp7_god_collector');
-      const h = headers(auth.token);
-      const playerId = auth.playerId;
-
-      const lockedState = Wp7GodCollectStateResponseSchema.parse(
-        (await app.inject({ method: 'GET', url: '/api/v1/god-collect', headers: h })).json(),
-      );
-      expect(lockedState.unlocked).toBe(false);
-      const lockedRes = await app.inject({
-        method: 'POST',
-        url: '/api/v1/god-collect',
-        headers: h,
-        payload: { requestId: 'wp7-god-req-0000' },
-      });
-      expect(lockedRes.statusCode).toBe(400);
-      expect(lockedRes.json().code).toBe('PREREQUISITE_NOT_MET');
-
-      await setPlayer(app, playerId, { level: 30, vipGrowth: 0 });
-      const state = Wp7GodCollectStateResponseSchema.parse(
-        (await app.inject({ method: 'GET', url: '/api/v1/god-collect', headers: h })).json(),
-      );
-      expect(state.unlocked).toBe(true);
-      expect(state.baseStone).toBe(1200);
-      expect(state.dailyLimit).toBeGreaterThanOrEqual(1);
-      expect(state.bonusTiers).toHaveLength(5);
-
-      const collectRes = await app.inject({
-        method: 'POST',
-        url: '/api/v1/god-collect',
-        headers: h,
-        payload: { requestId: 'wp7-god-req-0001' },
-      });
-      expect(collectRes.statusCode).toBe(200);
-      const collected = collectRes.json() as { stone: number; wallet: { currencies: Record<string, number> } };
-      expect(collected.stone).toBe(1200);
-      expect(collected.wallet.currencies.stone ?? 0).toBeGreaterThanOrEqual(1200);
-
-      const replay = Wp7GodCollectResponseSchema.parse(
-        (
-          await app.inject({
-            method: 'POST',
-            url: '/api/v1/god-collect',
-            headers: h,
-            payload: { requestId: 'wp7-god-req-0001' },
-          })
-        ).json(),
-      );
-      expect(replay.idempotentReplay).toBe(true);
-      expect(replay.stone).toBe(1200);
-
-      // 用尽当日次数
-      for (let i = 2; i <= state.dailyLimit; i += 1) {
+      for (const req of [
+        { method: 'GET' as const, url: '/api/v1/exchange/practice' },
+        { method: 'POST' as const, url: '/api/v1/exchange/practice', payload: { mode: 'money', requestId: 'wp7-removed-0001' } },
+        { method: 'GET' as const, url: '/api/v1/god-collect' },
+        { method: 'POST' as const, url: '/api/v1/god-collect', payload: { requestId: 'wp7-removed-0002' } },
+      ]) {
         const res = await app.inject({
-          method: 'POST',
-          url: '/api/v1/god-collect',
+          method: req.method,
+          url: req.url,
           headers: h,
-          payload: { requestId: `wp7-god-req-000${i}` },
+          ...(req.payload ? { payload: req.payload } : {}),
         });
-        expect(res.statusCode).toBe(200);
+        expect(res.statusCode).toBe(404);
       }
-      const overRes = await app.inject({
-        method: 'POST',
-        url: '/api/v1/god-collect',
-        headers: h,
-        payload: { requestId: 'wp7-god-req-0099' },
-      });
-      expect(overRes.statusCode).toBe(409);
-      expect(overRes.json().code).toBe('SHOP_LIMIT_REACHED');
-
-      // 提升 VIP 后次数上限提升
-      await setPlayer(app, playerId, { vipGrowth: 2100 });
-      const vipState = Wp7GodCollectStateResponseSchema.parse(
-        (await app.inject({ method: 'GET', url: '/api/v1/god-collect', headers: h })).json(),
-      );
-      expect(vipState.dailyLimit).toBeGreaterThan(state.dailyLimit);
-      const rows = await app.context.db.withTransaction(async (tx) => {
-        return createWp7Repositories(tx).godCollects.listByPlayer(playerId);
-      });
-      expect(rows.length).toBe(state.dailyLimit);
     } finally {
       await app.close();
     }

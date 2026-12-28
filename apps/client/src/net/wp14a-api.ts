@@ -13,6 +13,7 @@ import {
   Wp14aConvoyStartResponseSchema,
   Wp14aConvoyViewResponseSchema,
   Wp14aGodAchievementClaimResponseSchema,
+  Wp14aGodAchievementGroupActivateResponseSchema,
   Wp14aGodListStateResponseSchema,
   Wp14aGodSlotMutationResponseSchema,
   Wp14aWorldCityActionResponseSchema,
@@ -30,6 +31,7 @@ import {
   type Wp14aConvoyStartResponse,
   type Wp14aConvoyViewResponse,
   type Wp14aGodAchievementClaimResponse,
+  type Wp14aGodAchievementGroupActivateResponse,
   type Wp14aGodListStateResponse,
   type Wp14aGodSlotMutationResponse,
   type Wp14aWorldCityActionResponse,
@@ -58,11 +60,23 @@ export const wp14aApi = {
       schema: Wp14aGodSlotMutationResponseSchema,
     }),
 
-  godListUpgrade: (slotId: number): Promise<Wp14aGodSlotMutationResponse> =>
+  godListUpgrade: (
+    slotId: number,
+    useStone = false,
+  ): Promise<Wp14aGodSlotMutationResponse> =>
     apiRequest(`/god-list/slots/${slotId}/upgrade`, {
       method: 'POST',
-      body: {},
+      body: { useStone },
       schema: Wp14aGodSlotMutationResponseSchema,
+    }),
+
+  godListActivateAchievementGroup: (
+    group: number,
+  ): Promise<Wp14aGodAchievementGroupActivateResponse> =>
+    apiRequest(`/god-list/achievements/groups/${group}/activate`, {
+      method: 'POST',
+      body: {},
+      schema: Wp14aGodAchievementGroupActivateResponseSchema,
     }),
 
   godListClaimAchievement: (achievementId: number): Promise<Wp14aGodAchievementClaimResponse> =>

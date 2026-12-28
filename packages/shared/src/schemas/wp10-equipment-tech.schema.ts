@@ -1308,8 +1308,10 @@ export const Wp10ArtifactDowngradeRequestSchema = z
   .strict();
 export type Wp10ArtifactDowngradeRequest = z.infer<typeof Wp10ArtifactDowngradeRequestSchema>;
 
-/** 09 煌彩宝石摘除：必须显式选择免费（×5 碎片）或消耗元宝（×6.5 碎片）。 */
-export const Wp10OrangeGemRemoveRequestSchema = z.object({ useGold: z.boolean() }).strict();
+/** 09 煌彩宝石摘除：`useGold=true` 消耗元宝（×6.5 碎片）；缺省 false 走免费档（×5 碎片，向后兼容）。 */
+export const Wp10OrangeGemRemoveRequestSchema = z
+  .object({ useGold: z.boolean().optional() })
+  .strict();
 export type Wp10OrangeGemRemoveRequest = z.infer<typeof Wp10OrangeGemRemoveRequestSchema>;
 
 export const Wp10GemTrainRequestSchema = z

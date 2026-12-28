@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
+  ArrowLeftRight,
   ArrowUpCircle,
   BookOpen,
   ChevronUp,
@@ -41,6 +42,7 @@ import {
   type HeroOwnershipFilter,
   type HeroQualityFilter,
 } from './hero/HeroCollectionDrawer';
+import { HeroSwitchModal } from './hero-switch/HeroSwitchModal';
 import { MainHeroFormSection } from './hero/MainHeroFormSection';
 import {
   Wp9BondSection,
@@ -126,6 +128,7 @@ export function HeroStagePanel({
   const [requestedStageMode, setRequestedStageMode] = useState<ShowcaseMode | null>(initialMode);
   const [tierFallback, setTierFallback] = useState<Record<string, boolean>>({});
   const [collectionOpen, setCollectionOpen] = useState(initialCollectionOpen);
+  const [heroSwitchOpen, setHeroSwitchOpen] = useState(false);
   const [inspectOpen, setInspectOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [codex, setCodex] = useState<CodexResponse | null>(null);
@@ -421,6 +424,18 @@ export function HeroStagePanel({
         >
           <BookOpen size={16} aria-hidden="true" />
           图鉴
+        </SealButton>
+
+        <SealButton
+          variant="secondary"
+          data-testid="hero-switch-entry"
+          onClick={() => setHeroSwitchOpen(true)}
+          aria-label="打开武将互换与培养转换"
+          title="武将互换 / 培养无损转换"
+          className="min-w-[96px] shrink-0 px-3"
+        >
+          <ArrowLeftRight size={16} aria-hidden="true" />
+          互换
         </SealButton>
       </header>
 
@@ -902,6 +917,14 @@ export function HeroStagePanel({
           setRequestedStageMode('model3d');
           setCollectionOpen(false);
         }}
+      />
+
+      <HeroSwitchModal
+        open={heroSwitchOpen}
+        onClose={() => setHeroSwitchOpen(false)}
+        initialHeroIdA={
+          current.ownedState && !current.ownedState.isMainHero ? current.ownedState.id : null
+        }
       />
 
       {inspectOpen && activePortraitUrl ? (

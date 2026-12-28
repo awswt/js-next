@@ -304,6 +304,16 @@ export const Wp8DivineGeneralTrainingRowSchema = z
   .strict();
 export type Wp8DivineGeneralTrainingRow = z.infer<typeof Wp8DivineGeneralTrainingRowSchema>;
 
+export const Wp8OrangeSoulExchangeRowSchema = z
+  .object({
+    id: z.number().int(),
+    orange_cost: z.number().int().min(0),
+    skill_point: z.number().int().min(0),
+    chance: z.number().min(0).max(100),
+  })
+  .passthrough();
+export type Wp8OrangeSoulExchangeRow = z.infer<typeof Wp8OrangeSoulExchangeRowSchema>;
+
 const Wp8UnknownTableSchema = z.array(z.record(z.string(), z.unknown())).optional();
 
 export const Wp8ProgressionTablesSchema = z
@@ -339,6 +349,7 @@ export const Wp8ProgressionTablesSchema = z
     divine_trial_stages: z.array(Wp8DivineTrialStageRowSchema).optional(),
     divine_general_settings: z.array(Wp8DivineGeneralSettingsRowSchema).optional(),
     divine_general_training: z.array(Wp8DivineGeneralTrainingRowSchema).optional(),
+    orange_soul_exchanges: z.array(Wp8OrangeSoulExchangeRowSchema).optional(),
   })
   .passthrough();
 
@@ -383,7 +394,10 @@ const emptyBody = z.object({}).strict();
 
 export const Wp8EmptyRequestSchema = emptyBody;
 export const Wp8ShengjieDrawRequestSchema = z
-  .object({ mode: z.enum(['free', 'money', 'gold']).optional() })
+  .object({
+    mode: z.enum(['free', 'money', 'gold']).optional(),
+    bagId: z.number().int().positive().optional(),
+  })
   .strict();
 export const Wp8ShengjieUpgradeRequestSchema = z
   .object({
@@ -401,11 +415,50 @@ export const Wp8ShengjieResolveRequestSchema = z
   })
   .strict();
 export const Wp8ShengjieExchangeRequestSchema = z.object({ cardId: trimmedId }).strict();
-export const Wp8GeneralStarSelectRequestSchema = z.object({ poolId: trimmedId }).strict();
+export const Wp8ShengjieDisassembleRequestSchema = z
+  .object({
+    cardId: trimmedId.optional(),
+    templateId: trimmedId.optional(),
+    originId: z.number().int().positive().optional(),
+    count: z.number().int().min(1).max(999).optional(),
+  })
+  .strict()
+  .refine(
+    (value) => value.cardId !== undefined || value.templateId !== undefined || value.originId !== undefined,
+    { message: '请指定 cardId、templateId 或 originId' },
+  );
+export type Wp8ShengjieDisassembleRequest = z.infer<typeof Wp8ShengjieDisassembleRequestSchema>;
+export const Wp8ShengjieBuyRequestSchema = z
+  .object({
+    templateId: trimmedId.optional(),
+    originId: z.number().int().positive().optional(),
+  })
+  .strict()
+  .refine((value) => value.templateId !== undefined || value.originId !== undefined, {
+    message: '请指定 templateId 或 originId',
+  });
+export type Wp8ShengjieBuyRequest = z.infer<typeof Wp8ShengjieBuyRequestSchema>;
+export const Wp8GeneralStarSelectRequestSchema = z
+  .object({
+    poolId: trimmedId.optional(),
+    poolIds: z.array(trimmedId).min(1).max(5).optional(),
+  })
+  .strict()
+  .refine((value) => value.poolId !== undefined || (value.poolIds !== undefined && value.poolIds.length > 0), {
+    message: '请指定 poolId 或 poolIds',
+  });
+export type Wp8GeneralStarSelectRequest = z.infer<typeof Wp8GeneralStarSelectRequestSchema>;
 export const Wp8GeneralStarChallengeRequestSchema = z
   .object({ poolId: trimmedId.optional() })
   .strict();
-export const Wp8GeneralStarReviveRequestSchema = z.object({ challengeId: trimmedId.optional() }).strict();
+export const Wp8GeneralStarReviveRequestSchema = z
+  .object({
+    challengeId: trimmedId.optional(),
+    heroId: trimmedId.optional(),
+    poolId: trimmedId.optional(),
+  })
+  .strict();
+export type Wp8GeneralStarReviveRequest = z.infer<typeof Wp8GeneralStarReviveRequestSchema>;
 export const Wp8DivineTrainRequestSchema = z
   .object({ count: z.number().int().min(1).max(10).optional() })
   .strict();
@@ -414,8 +467,14 @@ export const Wp8DivineExchangeRequestSchema = z
   .object({
     kind: z.enum(['soul', 'skill']),
     amount: z.number().int().min(1).max(100).optional(),
+    tierId: z.number().int().positive().optional(),
   })
-  .strict();
+  .strict()
+  .refine((value) => value.kind === 'skill' || value.tierId === undefined, {
+    message: '仅 kind=skill 时支持指定 tierId 橙魂档位',
+    path: ['tierId'],
+  });
+export type Wp8DivineExchangeRequest = z.infer<typeof Wp8DivineExchangeRequestSchema>;
 export const Wp8DivineFinishQuestRequestSchema = z.object({ questId: trimmedId }).strict();
 export const Wp8BookCopyClaimRequestSchema = z.object({ jobId: trimmedId.optional() }).strict();
 export const Wp8GeneralUpgradeRequestSchema = z.object({ generalId: idOrNumber }).strict();
@@ -451,7 +510,7 @@ export const Wp8ShengjieCardViewSchema = z.object({
   cardRank: z.number().int(),
   upgradeId: z.number().int(),
   maxUpgradeId: z.number().int(),
-  source: z.enum(['free', 'money', 'gold', 'seed']),
+  source: z.enum(['free', 'money', 'gold', 'seed', 'buy']),
   acquiredDateKey: z.string(),
   bonuses: z.array(Wp8BonusViewSchema),
 });
@@ -476,6 +535,8 @@ export const Wp8ActiveChallengeSchema = z.object({
   won: z.boolean(),
   rounds: z.number().int(),
   createdAt: z.number().int(),
+  deadPoolIds: z.array(z.string()).optional(),
+  lineupPoolIds: z.array(z.string()).optional(),
 });
 export type Wp8ActiveChallenge = z.infer<typeof Wp8ActiveChallengeSchema>;
 
@@ -534,6 +595,9 @@ export const Wp8ProgressionStateSchema = z.object({
     reviveFreeLimit: z.number().int(),
     reviveGoldCost: z.number().int(),
     breakthroughChancePct: z.number(),
+    lineupPoolIds: z.array(z.string()).optional(),
+    deadPoolIds: z.array(z.string()).optional(),
+    currentRound: z.number().int().optional(),
   }),
   shengjie: z.object({
     cards: z.array(Wp8ShengjieCardViewSchema),
@@ -553,6 +617,11 @@ export const Wp8ProgressionStateSchema = z.object({
         active: z.boolean(),
       }),
     ),
+    bagId: z.number().int().optional(),
+    bags: z.array(z.number().int()).optional(),
+    baodiTimes: z.number().int().optional(),
+    baodiThreshold: z.number().int().optional(),
+    generalSeal: z.number().int().optional(),
   }),
   divineGeneral: z.object({
     level: z.number().int(),
@@ -608,6 +677,16 @@ export const Wp8ProgressionStateSchema = z.object({
           completed: z.boolean(),
           soulReward: z.number().int(),
           skillPointReward: z.number().int(),
+        }),
+      )
+      .optional(),
+    orangeSoulTiers: z
+      .array(
+        z.object({
+          tierId: z.number().int(),
+          orangeCost: z.number().int(),
+          skillPoint: z.number().int(),
+          chance: z.number(),
         }),
       )
       .optional(),

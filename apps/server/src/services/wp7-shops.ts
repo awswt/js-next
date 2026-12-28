@@ -1,6 +1,6 @@
 /**
  * Phase 9.5 WP7 权威服务端逻辑：多商店 / 神秘商店 / 兑换商店 / 回购 /
- * 招财（金币→铜钱）/ 战魂兑换 / 天神赐宝 / 仓库扩容 / VIP 权益。
+ * 招财（金币→铜钱）/ 仓库扩容 / VIP 权益。
  *
  * 约定：
  * - 所有写操作都在 `withTransaction` 中先锁定玩家行，再校验幂等 requestId；
@@ -14,13 +14,11 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import {
-  GOD_COLLECT_UNLOCK_LEVEL,
   INITIAL_MAIN_HERO_DIVINE_SOUL,
   INITIAL_MAIN_HERO_PRACTICE,
   MYSTERY_DAILY_REFRESH_LIMIT,
   MYSTERY_SPECIAL_STOCK_SIZE,
   MYSTERY_STOCK_SIZE,
-  PRACTICE_EXCHANGE_DAILY_LIMITS,
   WEALTH_EXCHANGE_BASE_COPPER,
   WEALTH_EXCHANGE_BASE_CRIT_CHANCE,
   WEALTH_EXCHANGE_GOLD_COST,
@@ -31,8 +29,6 @@ import {
   Wp7BuyResponseSchema,
   Wp7BuybackResponseSchema,
   Wp7DepotExpandResponseSchema,
-  Wp7GodCollectResponseSchema,
-  Wp7PracticeExchangeResponseSchema,
   Wp7ShopActionResponseSchema,
   Wp7TablesDataSchema,
   Wp7WealthExchangeResponseSchema,
@@ -42,10 +38,7 @@ import {
   mysterySpecialDayOffsetForTime,
   parseWp10InstanceCurrencyId,
   resolveActiveMysterySpecialDay,
-  resolveGodYield,
   resolveNextMysterySpecialDay,
-  resolvePracticeExchange,
-  resolvePracticeMoneyExchange,
   resolveTreasureCost,
   resolveTreasureReward,
   rollMysteryStock,
@@ -60,19 +53,11 @@ import {
   type Wp7DepotExpandResponse,
   type Wp7DepotStateResponse,
   type Wp7DepotTier,
-  type Wp7GodCollectRequest,
-  type Wp7GodCollectResponse,
-  type Wp7GodCollectStateResponse,
   type Wp7MysteryRefreshRequest,
   type Wp7MysteryShopItemTemplate,
   type Wp7MysteryShopSpecialDay,
   type Wp7MysteryShopSpecialItemTemplate,
   type Wp7MysteryStateView,
-  type Wp7PracticeExchangeCatalogResponse,
-  type Wp7PracticeExchangeMode,
-  type Wp7PracticeExchangeModeView,
-  type Wp7PracticeExchangeRequest,
-  type Wp7PracticeExchangeResponse,
   type Wp7RewardGrantView,
   type Wp7ShopActionResponse,
   type Wp7ShopCatalogResponse,
@@ -1777,324 +1762,6 @@ export async function exchangeWealth(
       quantity: 1,
       cost: [{ kind: 'GOLD', key: 'gold', label: '金币', amount: outcome.goldCost }],
       rewards: [{ kind: 'COPPER', key: 'copper', label: `铜钱${outcome.crit ? '（暴击）' : ''}`, amount: outcome.copperGained }],
-      result: response,
-      dateKey,
-      now,
-    });
-    return response;
-  });
-}
-
-/* -------------------------------------------------------------------------- */
-/* 9. 战魂兑换                                                                 */
-/* -------------------------------------------------------------------------- */
-
-interface PracticeModeComputation {
-  mode: Wp7PracticeExchangeMode;
-  label: string;
-  description: string;
-  available: boolean;
-  unavailableReason?: string;
-  dailyLimit: number;
-  used: number;
-  remaining: number;
-  cost: Wp7RewardGrantView | null;
-  reward: Wp7RewardGrantView | null;
-}
-
-function computePracticeMode(
-  seed: Wp7TablesData,
-  mode: Wp7PracticeExchangeMode,
-  level: number,
-  used: number,
-): PracticeModeComputation {
-  if (mode === 'money') {
-    const dailyLimit = PRACTICE_EXCHANGE_DAILY_LIMITS.money;
-    const remaining = Math.max(0, dailyLimit - used);
-    const row = resolvePracticeMoneyExchange(seed.practiceMoneyExchanges, level, Math.min(dailyLimit, used + 1));
-    const base = {
-      mode,
-      label: '铜钱换战魂',
-      description: `按当前等级档位消耗铜钱换取战魂（每日 ${dailyLimit} 次）`,
-      dailyLimit,
-      used,
-      remaining,
-    } as const;
-    if (!row) {
-      return { ...base, available: false, unavailableReason: '主公等级需达到 Lv.88', cost: null, reward: null };
-    }
-    const cost: Wp7RewardGrantView = { kind: 'COPPER', key: 'copper', label: '铜钱', amount: row.money };
-    const reward: Wp7RewardGrantView = { kind: 'PRACTICE', key: 'practice', label: '战魂', amount: row.practice };
-    if (remaining <= 0) {
-      return { ...base, available: false, unavailableReason: '今日次数已用尽', cost, reward };
-    }
-    return { ...base, available: true, cost, reward };
-  }
-
-  const row = resolvePracticeExchange(seed.practiceExchanges, level);
-  if (mode === 'exp') {
-    const dailyLimit = PRACTICE_EXCHANGE_DAILY_LIMITS.exp;
-    const remaining = Math.max(0, dailyLimit - used);
-    const base = {
-      mode,
-      label: '经验换战魂',
-      description: `消耗主公经验换取战魂（每日 ${dailyLimit} 次）`,
-      dailyLimit,
-      used,
-      remaining,
-    } as const;
-    if (!row) {
-      return { ...base, available: false, unavailableReason: '主公等级需达到 Lv.60', cost: null, reward: null };
-    }
-    const cost: Wp7RewardGrantView = { kind: 'PLAYER_EXP', key: 'exp', label: '经验值', amount: row.exp };
-    const reward: Wp7RewardGrantView = { kind: 'PRACTICE', key: 'practice', label: '战魂', amount: row.practice };
-    if (remaining <= 0) {
-      return { ...base, available: false, unavailableReason: '今日次数已用尽', cost, reward };
-    }
-    return { ...base, available: true, cost, reward };
-  }
-
-  const dailyLimit = PRACTICE_EXCHANGE_DAILY_LIMITS.gold;
-  const remaining = Math.max(0, dailyLimit - used);
-  const base = {
-    mode: 'gold' as const,
-    label: '金币换战魂',
-    description: `消耗金币换取战魂（每日 ${dailyLimit} 次）`,
-    dailyLimit,
-    used,
-    remaining,
-  };
-  if (!row) {
-    return { ...base, available: false, unavailableReason: '主公等级需达到 Lv.60', cost: null, reward: null };
-  }
-  const cost: Wp7RewardGrantView = { kind: 'GOLD', key: 'gold', label: '金币', amount: row.practiceGold };
-  const reward: Wp7RewardGrantView = { kind: 'PRACTICE', key: 'practice', label: '战魂', amount: row.practice };
-  if (remaining <= 0) {
-    return { ...base, available: false, unavailableReason: '今日次数已用尽', cost, reward };
-  }
-  return { ...base, available: true, cost, reward };
-}
-
-export async function getPracticeExchangeCatalog(
-  ctx: AppContext,
-  playerId: string,
-  now: number,
-): Promise<Wp7PracticeExchangeCatalogResponse> {
-  const seed = await loadWp7Tables(ctx.tables.dir);
-  return ctx.db.withTransaction(async (tx) => {
-    const repos = createRepos(tx);
-    const player = await repos.players.findById(playerId);
-    if (!player) throw appError('NOT_FOUND', '玩家不存在');
-    const vipLevel = ctx.vipConfig.calcLevelFromGrowth(player.vipGrowth);
-    const dateKey = utcDateKey(now);
-    const wallet = await buildWalletSnapshot(ctx, repos, playerId, player);
-    const modes: Wp7PracticeExchangeModeView[] = [];
-    for (const mode of ['money', 'exp', 'gold'] as const) {
-      const used = await repos.wp7.counters.get(playerId, dateKey, `practice:${mode}`);
-      const computed = computePracticeMode(seed, mode, player.level, used);
-      const view: Wp7PracticeExchangeModeView = {
-        mode: computed.mode,
-        label: computed.label,
-        description: computed.description,
-        available: computed.available,
-        dailyLimit: computed.dailyLimit,
-        used: computed.used,
-        remaining: computed.remaining,
-        cost: computed.cost,
-        reward: computed.reward,
-      };
-      if (computed.unavailableReason) view.unavailableReason = computed.unavailableReason;
-      modes.push(view);
-    }
-    return {
-      level: player.level,
-      vipLevel,
-      wallet,
-      modes,
-      goldSchedule: seed.practiceExchangeGolds.map((row) => ({ times: row.times, gold: row.gold })),
-    };
-  });
-}
-
-export async function exchangePractice(
-  ctx: AppContext,
-  playerId: string,
-  body: Wp7PracticeExchangeRequest,
-  now: number,
-): Promise<Wp7PracticeExchangeResponse> {
-  const seed = await loadWp7Tables(ctx.tables.dir);
-  return ctx.db.withTransaction(async (tx) => {
-    const repos = createRepos(tx);
-    const player = await repos.players.findByIdForUpdate(playerId);
-    if (!player) throw appError('NOT_FOUND', '玩家不存在');
-    const replay = await repos.wp7.purchases.findByRequest(playerId, body.requestId);
-    if (replay) {
-      return { ...parseStoredResult(replay, Wp7PracticeExchangeResponseSchema), idempotentReplay: true };
-    }
-    const dateKey = utcDateKey(now);
-    const counterKey = `practice:${body.mode}`;
-    const used = await repos.wp7.counters.get(playerId, dateKey, counterKey);
-    const computed = computePracticeMode(seed, body.mode, player.level, used);
-    if (!computed.available || !computed.cost || !computed.reward) {
-      if (computed.remaining <= 0) {
-        throw appError('SHOP_LIMIT_REACHED', '今日兑换次数已用尽', {
-          mode: body.mode,
-          dailyLimit: computed.dailyLimit,
-          used: computed.used,
-        });
-      }
-      throw appError('PREREQUISITE_NOT_MET', computed.unavailableReason ?? '当前无法兑换', { mode: body.mode });
-    }
-    await deductCosts(tx, repos, player, [computed.cost], now, {
-      productKind: 'wp7_practice',
-      productRefId: `mode:${body.mode}`,
-      idempotencyKey: `wp7:practice:${body.mode}:${body.requestId}`,
-    });
-    await applyGrants(tx, repos, ctx, playerId, [computed.reward], now);
-    const newUsed = await repos.wp7.counters.increment(playerId, dateKey, counterKey, 1, now);
-    const wallet = await buildWalletSnapshot(ctx, repos, playerId);
-    const response: Wp7PracticeExchangeResponse = {
-      requestId: body.requestId,
-      mode: body.mode,
-      used: newUsed,
-      dailyLimit: computed.dailyLimit,
-      remaining: Math.max(0, computed.dailyLimit - newUsed),
-      cost: computed.cost,
-      reward: computed.reward,
-      wallet,
-      idempotentReplay: false,
-    };
-    await recordPurchase(repos, {
-      id: randomUUID(),
-      playerId,
-      requestId: body.requestId,
-      shopType: 'practice',
-      offerId: `practice:${body.mode}`,
-      quantity: 1,
-      cost: [computed.cost],
-      rewards: [computed.reward],
-      result: response,
-      dateKey,
-      now,
-    });
-    return response;
-  });
-}
-
-/* -------------------------------------------------------------------------- */
-/* 10. 天神赐宝                                                                */
-/* -------------------------------------------------------------------------- */
-
-export async function getGodCollectState(
-  ctx: AppContext,
-  playerId: string,
-  now: number,
-): Promise<Wp7GodCollectStateResponse> {
-  const seed = await loadWp7Tables(ctx.tables.dir);
-  return ctx.db.withTransaction(async (tx) => {
-    const repos = createRepos(tx);
-    const player = await repos.players.findById(playerId);
-    if (!player) throw appError('NOT_FOUND', '玩家不存在');
-    const vipLevel = ctx.vipConfig.calcLevelFromGrowth(player.vipGrowth);
-    const template = findVipTemplate(seed, vipLevel);
-    const dailyLimit = Math.max(1, template.godHarvestTimes);
-    const used = await repos.wp7.counters.get(playerId, utcDateKey(now), 'god_collect');
-    const yieldRow = resolveGodYield(seed.godYields, player.level);
-    const wallet = await buildWalletSnapshot(ctx, repos, playerId, player);
-    return {
-      unlocked: player.level >= GOD_COLLECT_UNLOCK_LEVEL,
-      unlockLevel: GOD_COLLECT_UNLOCK_LEVEL,
-      level: player.level,
-      vipLevel,
-      baseStone: yieldRow?.stone ?? 0,
-      bonusStone: 0,
-      totalStone: yieldRow?.stone ?? 0,
-      timesUsed: used,
-      dailyLimit,
-      remaining: Math.max(0, dailyLimit - used),
-      wallet,
-      bonusTiers: seed.godBonuss.map((row) => ({
-        stone: row.stone,
-        stoneRank: row.stoneRank,
-        ...(row.levelDown !== undefined ? { levelDown: row.levelDown } : {}),
-        ...(row.idTroop !== undefined ? { idTroop: row.idTroop } : {}),
-      })),
-    };
-  });
-}
-
-export async function collectGod(
-  ctx: AppContext,
-  playerId: string,
-  body: Wp7GodCollectRequest,
-  now: number,
-): Promise<Wp7GodCollectResponse> {
-  const seed = await loadWp7Tables(ctx.tables.dir);
-  return ctx.db.withTransaction(async (tx) => {
-    const repos = createRepos(tx);
-    const player = await repos.players.findByIdForUpdate(playerId);
-    if (!player) throw appError('NOT_FOUND', '玩家不存在');
-    const replay = await repos.wp7.purchases.findByRequest(playerId, body.requestId);
-    if (replay) {
-      return { ...parseStoredResult(replay, Wp7GodCollectResponseSchema), idempotentReplay: true };
-    }
-    if (player.level < GOD_COLLECT_UNLOCK_LEVEL) {
-      throw appError('PREREQUISITE_NOT_MET', `天神赐宝需主公等级 Lv.${GOD_COLLECT_UNLOCK_LEVEL} 开放`, {
-        unlockLevel: GOD_COLLECT_UNLOCK_LEVEL,
-        level: player.level,
-      });
-    }
-    const dateKey = utcDateKey(now);
-    const vipLevel = ctx.vipConfig.calcLevelFromGrowth(player.vipGrowth);
-    const template = findVipTemplate(seed, vipLevel);
-    const dailyLimit = Math.max(1, template.godHarvestTimes);
-    const used = await repos.wp7.counters.get(playerId, dateKey, 'god_collect');
-    if (used >= dailyLimit) {
-      throw appError('SHOP_LIMIT_REACHED', '今日天神赐宝次数已用尽，提升仙缘等级可增加次数', {
-        dailyLimit,
-        used,
-      });
-    }
-    const yieldRow = resolveGodYield(seed.godYields, player.level);
-    if (!yieldRow || yieldRow.stone <= 0) {
-      throw appError('PREREQUISITE_NOT_MET', '当前等级没有可领取的天神铭石产量');
-    }
-    const grant: Wp7RewardGrantView = { kind: 'CURRENCY', key: 'stone', label: '铭石', amount: yieldRow.stone };
-    await applyGrants(tx, repos, ctx, playerId, [grant], now);
-    const newUsed = await repos.wp7.counters.increment(playerId, dateKey, 'god_collect', 1, now);
-    const collectId = randomUUID();
-    await repos.wp7.godCollects.insert({
-      id: collectId,
-      playerId,
-      requestId: body.requestId,
-      dateKey,
-      level: player.level,
-      stone: yieldRow.stone,
-      bonusStone: 0,
-      createdAt: now,
-    });
-    const wallet = await buildWalletSnapshot(ctx, repos, playerId);
-    const response: Wp7GodCollectResponse = {
-      requestId: body.requestId,
-      dateKey,
-      level: player.level,
-      stone: yieldRow.stone,
-      bonusStone: 0,
-      timesUsed: newUsed,
-      dailyLimit,
-      remaining: Math.max(0, dailyLimit - newUsed),
-      wallet,
-      idempotentReplay: false,
-    };
-    await recordPurchase(repos, {
-      id: collectId,
-      playerId,
-      requestId: body.requestId,
-      shopType: 'god_collect',
-      offerId: 'god_collect',
-      quantity: 1,
-      cost: [],
-      rewards: [grant],
       result: response,
       dateKey,
       now,

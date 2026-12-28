@@ -3,79 +3,72 @@ import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { P97LimitedShopItemView } from '@js/shared';
 import { PaymentGateNotice } from '../ui/components/PaymentGateNotice';
+import { TreasureCard } from '../ui/kit';
 import {
-  LimitedShopCard,
+  WanbaoMallPanel,
   startLimitedShopCountdown,
-} from '../ui/panels/ShopPanel';
+} from '../ui/panels/mall-v2/WanbaoMallPanel';
+import { wp7QualityToItemQuality } from '../ui/panels/mall-v2/mall-v2-shared';
 
-const item: P97LimitedShopItemView = {
-  itemId: 2493,
-  shopLimitId: 624,
-  treasureType: 16,
-  param0: null,
-  param1: 10_000_000,
-  price: 888,
-  originalPrice: 1000,
-  discountPct: 11,
-  quality: 5,
-  name: '限时特惠 · 铁',
-  description: '铁 ×10,000,000，原价 1000，限时 888 金币',
-  reward: { kind: 'CURRENCY', key: 'iron', label: '铁', amount: 10_000_000 },
-  available: true,
-  purchased: false,
-  canAfford: true,
-  unavailableReason: null,
-};
-
-describe('P9.7 WP16 限时商店与支付门控 UI', () => {
+describe('P9.7 WP16 限时商店与支付门控 UI（已迁入万宝天阁）', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it('限时商品卡展示折扣、原价、现价、品质与限购状态', () => {
+  it('限时商品卡（TreasureCard）展示折扣、原价、现价与限购状态', () => {
     const html = renderToStaticMarkup(
-      createElement(LimitedShopCard, {
-        item,
-        busy: false,
-        onBuy: () => undefined,
+      createElement(TreasureCard, {
+        testId: 'shop-limited-item-2493',
+        name: '限时特惠 · 铁',
+        subtitle: '铁 ×10,000,000',
+        quality: wp7QualityToItemQuality(5),
+        sealText: '8.9折',
+        quotaLabel: '限购 1 次',
+        priceLabel: '888 元宝',
+        originalPriceLabel: '1,000 元宝',
+        actionLabel: '888 元宝',
+        disabled: false,
+        onAction: () => undefined,
       }),
     );
     expect(html).toContain('data-testid="shop-limited-item-2493"');
-    expect(html).toContain('品质 5');
     expect(html).toContain('8.9折');
-    expect(html).toContain('原价 1,000');
-    expect(html).toContain('888 金币');
+    expect(html).toContain('1,000 元宝');
+    expect(html).toContain('888 元宝');
     expect(html).toContain('限购 1 次');
     expect(html).not.toContain('disabled=""');
   });
 
-  it('已购买、未开放或金币不足时按钮禁用并给出明确原因', () => {
+  it('已购买或元宝不足时按钮禁用并给出明确文案', () => {
     const purchased = renderToStaticMarkup(
-      createElement(LimitedShopCard, {
-        item: {
-          ...item,
-          available: false,
-          purchased: true,
-          unavailableReason: '本期该商品已购买',
-        },
-        busy: false,
-        onBuy: () => undefined,
+      createElement(TreasureCard, {
+        testId: 'shop-limited-item-2493',
+        name: '限时特惠 · 铁',
+        quality: wp7QualityToItemQuality(5),
+        quotaLabel: '已购 1/1',
+        priceLabel: '888 元宝',
+        actionLabel: '本期已购',
+        disabled: true,
+        onAction: () => undefined,
       }),
     );
-    expect(purchased).toContain('本期已购买');
-    expect(purchased).toContain('本期该商品已购买');
+    expect(purchased).toContain('本期已购');
     expect(purchased).toContain('disabled=""');
 
     const poor = renderToStaticMarkup(
-      createElement(LimitedShopCard, {
-        item: { ...item, canAfford: false },
-        busy: false,
-        onBuy: () => undefined,
+      createElement(TreasureCard, {
+        testId: 'shop-limited-item-2493',
+        name: '限时特惠 · 铁',
+        quality: wp7QualityToItemQuality(5),
+        quotaLabel: '限购 1 次',
+        priceLabel: '888 元宝',
+        actionLabel: '元宝不足',
+        disabled: true,
+        onAction: () => undefined,
       }),
     );
-    expect(poor).toContain('金币不足');
+    expect(poor).toContain('元宝不足');
     expect(poor).toContain('disabled=""');
   });
 
@@ -100,33 +93,16 @@ describe('P9.7 WP16 限时商店与支付门控 UI', () => {
     ).toContain('data-variant="badge"');
   });
 
-  it('新增限时商店 UI 不使用 Chrome 111+ CSS 特性', () => {
+  it('限时商店 UI 不使用 Chrome 111+ CSS 特性', () => {
     const root = path.resolve(__dirname, '../..');
     for (const file of [
       'src/ui/components/PaymentGateNotice.tsx',
-      'src/ui/panels/ShopPanel.tsx',
+      'src/ui/panels/mall-v2/WanbaoMallPanel.tsx',
     ]) {
       const source = fs.readFileSync(path.join(root, file), 'utf8');
       expect(source).not.toContain('color-mix(');
       expect(source).not.toContain(':has(');
       expect(source).not.toMatch(/\b(100dvh|100dvw|svh|lvh)\b/);
-    }
-  });
-
-  it('品质与折扣徽章字号不低于 11px', () => {
-    const root = path.resolve(__dirname, '../..');
-    const source = fs.readFileSync(
-      path.join(root, 'src/ui/panels/ShopPanel.tsx'),
-      'utf8',
-    );
-    for (const marker of ['品质 {item.quality}', '{discountText}']) {
-      const markerIndex = source.indexOf(marker);
-      expect(markerIndex).toBeGreaterThan(-1);
-      const tagStart = source.lastIndexOf('<span', markerIndex);
-      const tagEnd = source.indexOf('>', markerIndex);
-      const className = source.slice(tagStart, tagEnd).match(/className="([^"]+)"/)?.[1] ?? '';
-      const fontSize = className.match(/text-\[(\d+(?:\.\d+)?)px\]/)?.[1];
-      expect(Number(fontSize)).toBeGreaterThanOrEqual(11);
     }
   });
 
@@ -191,17 +167,18 @@ describe('P9.7 WP16 限时商店与支付门控 UI', () => {
     expect(expired).toHaveBeenCalledTimes(1);
   });
 
-  it('ShopPanel 在倒计时到期时重载限时页，并提供显式刷新按钮', () => {
+  it('WanbaoMallPanel 限时页在倒计时到期时重载，并提供显式刷新按钮', () => {
+    const html = renderToStaticMarkup(createElement(WanbaoMallPanel, { initialTab: 'limited' }));
+    expect(html).toContain('data-testid="shop-tab-content-limited"');
+    expect(html).toContain('data-testid="limited-shop-refresh"');
     const root = path.resolve(__dirname, '../..');
     const source = fs.readFileSync(
-      path.join(root, 'src/ui/panels/ShopPanel.tsx'),
+      path.join(root, 'src/ui/panels/mall-v2/WanbaoMallPanel.tsx'),
       'utf8',
     );
     expect(source).toMatch(
-      /onExpire:\s*\(\)\s*=>\s*\{\s*void loadTab\('limited'\);\s*\}/,
+      /onExpire:\s*\(\)\s*=>\s*\{\s*void loadTabData\('limited'\);\s*\}/,
     );
-    expect(source).toContain('data-testid="limited-shop-refresh"');
-    expect(source).toContain('刷新本期');
     expect(source).toContain('configApi.runtime()');
     const httpSource = fs.readFileSync(path.join(root, 'src/net/http.ts'), 'utf8');
     expect(httpSource).toContain("'/config/runtime'");

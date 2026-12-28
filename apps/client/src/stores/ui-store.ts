@@ -57,7 +57,7 @@ export type ActiveScene = (typeof ACTIVE_SCENES)[number];
 export type WsStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
 export type PlayerHubTab = 'account' | 'audio-video' | 'cdk' | 'vip' | 'ledger';
-export type GrowthTabKey = 'star' | 'fairy' | 'tech' | 'progression';
+export type GrowthTabKey = 'star' | 'fairy' | 'tech' | 'progression' | 'practice-exchange';
 export type Wp14bSocialTab = 'events' | 'friends' | 'chat' | 'lottery';
 
 export type ShopModalTab =
@@ -107,7 +107,7 @@ export type ModalEntry =
   | { id: string; type: 'wp12'; initialTab?: Wp12Tab }
   | { id: string; type: 'wp15-social'; initialTab?: Wp15SocialTab }
   | { id: string; type: 'wp13'; initialTab?: Wp13PanelTab }
-  | { id: string; type: 'god-list' }
+  | { id: string; type: 'god-list'; initialTab?: 'god' | 'divinity' }
   | { id: string; type: 'world-map' }
   | { id: string; type: 'convoy' };
 
@@ -144,7 +144,7 @@ export type ModalInput =
   | { type: 'wp12'; initialTab?: Wp12Tab }
   | { type: 'wp15-social'; initialTab?: Wp15SocialTab }
   | { type: 'wp13'; initialTab?: Wp13PanelTab }
-  | { type: 'god-list' }
+  | { type: 'god-list'; initialTab?: 'god' | 'divinity' }
   | { type: 'world-map' }
   | { type: 'convoy' }
   | { type: 'more' };

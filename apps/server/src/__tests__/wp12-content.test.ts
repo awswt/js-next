@@ -764,9 +764,9 @@ describe('WP12 服务端：主城建筑 / 城市事件 / 巡查 / 翻牌 / 好�
     expect(step3.event.score).toBe(6);
     expect(step3.event.result).toEqual({ id: 16, desc: '要想获得更多的胜利，你需要掌握更多知识', score: 3 });
     expect(step3.rewards).toEqual([{ type: 'PLAYER_EXP', amount: 2000 }]);
-    // 200 + 2000 经验触发升级：Lv.10(需1000) → Lv.12，余 100
-    expect(step3.wallet.level).toBe(12);
-    expect(step3.wallet.exp).toBe(100);
+    // 200 + 2000 经验按原版表触发升级：Lv.10→Lv.11 需 1120，升至 Lv.11 余 1080（距 Lv.12 需 1995）
+    expect(step3.wallet.level).toBe(11);
+    expect(step3.wallet.exp).toBe(1080);
   });
 
   it('巡查与翻牌：巡查权重抽取/结算防重/非法选项回滚；翻牌每日 3 槽、购买上限、刷新、保底特殊牌', async () => {

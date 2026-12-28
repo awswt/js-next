@@ -1520,10 +1520,12 @@ export async function downgradeArtifact(
     updatedAt: now,
   });
   await grantPlayer(repos, playerId, { copper: refund.copper, spirit: refund.spirit }, now);
+  // 文案百分比由配置推导（默认 freeReturnRate=0.9 → 90%），避免配置调整后文案失真
+  const freePercent = Math.round(tables.artifactDowngrade.freeReturnRate * 100);
   return {
     message: useGold
       ? `法宝降级完成，已消耗 ${refund.goldCost} 元宝全额返还材料`
-      : '法宝降级完成，已返还 90% 材料',
+      : `法宝降级完成，已返还 ${freePercent}% 材料`,
     result: {
       kind: 'artifact-downgrade',
       artifactId: row.id,

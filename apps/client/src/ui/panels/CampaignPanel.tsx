@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -13,17 +13,26 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import type { ScenarioEntry } from '@js/shared';
+import {
+  CAMPAIGN_AUTO_FINISH_GOLD_PER_ROUND,
+  CAMPAIGN_AUTO_INTERVAL_SEC,
+  type CampaignAutoActionResponse,
+  type CampaignAutoStateResponse,
+  type ScenarioEntry,
+} from '@js/shared';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
-import { formatNumber } from '../../lib/format';
+import { formatNumber, formatRewards } from '../../lib/format';
 import { getChapterMapUrl } from '../../lib/p7-assets';
+import { campaignAutoApi } from '../../net/campaign-auto-api';
 import { p7ScenariosApi } from '../../net/p7-scenarios-api';
 import { FloatingDrawer, SealButton } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
+import { CampaignAutoSection } from './campaign/CampaignAutoSection';
 import { CampaignMapStage } from './campaign/CampaignMapStage';
 import { CampaignStarAwardsModal } from './campaign/CampaignStarAwardsModal';
 import { SAGA_RANGES } from './campaign/campaign-constants';
+import { CAMPAIGN_AUTO_DEFAULT_COUNT } from './campaign/StageAutoConfig';
 import { StageBriefingDrawer } from './campaign/StageBriefingDrawer';
 import { useCampaignPanel } from './campaign/useCampaignPanel';
 import { FormationPanel } from './FormationPanel';
@@ -32,24 +41,54 @@ import { ScenarioOverlay } from './p7/ScenarioOverlay';
 const NAV_BUTTON =
   `inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full text-mist-100 hover:bg-white/10 hover:text-gold-100 disabled:cursor-not-allowed disabled:opacity-30 ${FOCUS_RING}`;
 
+function summarizeAutoResponse(result: CampaignAutoActionResponse): string {
+  const parts = [`本次结算 ${result.roundsSettled} 轮`];
+  if (result.staminaSpent > 0) parts.push(`消耗体力 ${result.staminaSpent}`);
+  if (result.goldSpent > 0) parts.push(`消耗元宝 ${result.goldSpent}`);
+  if (result.rewards.length > 0) parts.push(`奖励 ${formatRewards(result.rewards)}`);
+  return parts.join(' · ');
+}
+
+function autoErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+}
+
 export function CampaignPanel({
   initialMode = 'map',
 }: {
   initialMode?: 'map' | 'formation';
 } = {}) {
   const closeModal = useUiStore((state) => state.closeModal);
+  const pushToast = useUiStore((state) => state.pushToast);
   const playerName = usePlayerStore((state) => state.snapshot?.player.name ?? '云策');
+  const playerSnapshot = usePlayerStore((state) => state.snapshot);
+  const gold = usePlayerStore((state) => state.snapshot?.player.gold ?? 0);
   const [showFormation, setShowFormation] = useState(initialMode === 'formation');
   const [briefingOpen, setBriefingOpen] = useState(false);
   const autoOpenedRef = useRef(false);
   const [chapterChooserOpen, setChapterChooserOpen] = useState(false);
   const [starAwardsOpen, setStarAwardsOpen] = useState(false);
+  const [autoState, setAutoState] = useState<CampaignAutoStateResponse | null>(null);
+  const [autoLoading, setAutoLoading] = useState(false);
+  const [autoSectionOpen, setAutoSectionOpen] = useState(true);
+  const [autoTickMs, setAutoTickMs] = useState(0);
+  const [autoCount, setAutoCount] = useState(CAMPAIGN_AUTO_DEFAULT_COUNT);
+  const [autoStarting, setAutoStarting] = useState(false);
+  const [autoBusyStageId, setAutoBusyStageId] = useState<string | null>(null);
+  const [autoConfirmStopStageId, setAutoConfirmStopStageId] = useState<string | null>(null);
+  const [autoActionText, setAutoActionText] = useState<string | null>(null);
+  const autoRefreshingRef = useRef(false);
+  const autoActionLockRef = useRef(false);
+  const autoSeqRef = useRef(0);
+  const autoAnchorLocalMsRef = useRef(0);
+  const mountedRef = useRef(true);
   const [pendingScenario, setPendingScenario] = useState<{
     stageId: string;
     scenarios: ScenarioEntry[];
   } | null>(null);
 
   const {
+    catalog,
     catalogStatus,
     catalogError,
     loadCatalog,
@@ -92,6 +131,257 @@ export function CampaignPanel({
     sweep,
     watchReplay,
   } = useCampaignPanel();
+
+  const autoTasks = autoState?.tasks ?? [];
+  const autoRunningCount = autoTasks.filter((task) => task.status === 'RUNNING').length;
+  const hasRunningAuto = autoRunningCount > 0;
+  const autoRunningTask =
+    autoTasks.find(
+      (task) => task.stageId === selectedStage?.stageId && task.status === 'RUNNING',
+    ) ?? null;
+  const displayStamina = playerSnapshot ? stamina : (autoState?.stamina ?? stamina);
+  const displayMaxStamina = playerSnapshot ? maxStamina : (autoState?.maxStamina ?? maxStamina);
+  const autoServerTime = autoState?.serverTime ?? 0;
+  const autoIntervalSec = autoState?.intervalSec ?? CAMPAIGN_AUTO_INTERVAL_SEC;
+  const autoFinishGoldPerRound =
+    autoState?.finishGoldPerRound ?? CAMPAIGN_AUTO_FINISH_GOLD_PER_ROUND;
+  const autoStaminaCostByStage = useMemo(
+    () =>
+      Object.fromEntries(
+        (catalog?.stages ?? []).map((stage) => [stage.stageId, stage.staminaCost]),
+      ),
+    [catalog],
+  );
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const applyAutoResponse = useCallback((result: CampaignAutoActionResponse, seq?: number) => {
+    if (!mountedRef.current) return;
+    if (seq !== undefined && seq !== autoSeqRef.current) return;
+    usePlayerStore.getState().applySnapshot(result.playerState);
+    autoAnchorLocalMsRef.current = Date.now();
+    setAutoState((prev) => ({
+      tasks: result.tasks,
+      stamina: result.playerState.player.stamina,
+      maxStamina: result.playerState.player.maxStamina,
+      serverTime: result.serverTime,
+      intervalSec: prev?.intervalSec ?? CAMPAIGN_AUTO_INTERVAL_SEC,
+      finishGoldPerRound: prev?.finishGoldPerRound ?? CAMPAIGN_AUTO_FINISH_GOLD_PER_ROUND,
+    }));
+    setAutoTickMs(0);
+  }, []);
+
+  // 挂载时拉取托管任务状态；若有已到期的 RUNNING 任务立即刷新一次结算，失败静默降级
+  useEffect(() => {
+    let cancelled = false;
+    const seq = ++autoSeqRef.current;
+    setAutoLoading(true);
+    void campaignAutoApi
+      .getState()
+      .then((state) => {
+        if (cancelled || !mountedRef.current || seq !== autoSeqRef.current) return;
+        autoAnchorLocalMsRef.current = Date.now();
+        setAutoState(state);
+        setAutoTickMs(0);
+        const hasDueRunning = state.tasks.some(
+          (task) =>
+            task.status === 'RUNNING' &&
+            task.nextTickAt !== null &&
+            task.nextTickAt <= state.serverTime,
+        );
+        if (hasDueRunning && !autoRefreshingRef.current) {
+          autoRefreshingRef.current = true;
+          const refreshSeq = autoSeqRef.current;
+          void campaignAutoApi
+            .refresh()
+            .then((result) => applyAutoResponse(result, refreshSeq))
+            .catch(() => {})
+            .finally(() => {
+              autoRefreshingRef.current = false;
+            });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled && mountedRef.current) setAutoLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [applyAutoResponse]);
+
+  // 有 RUNNING 任务时每 10s 结算一次到期轮次，组件卸载或有新手动操作时自动作废过期轮询结果
+  useEffect(() => {
+    if (!hasRunningAuto) return;
+    const timer = window.setInterval(() => {
+      if (autoRefreshingRef.current || autoActionLockRef.current) return;
+      autoRefreshingRef.current = true;
+      const pollSeq = autoSeqRef.current;
+      void campaignAutoApi
+        .refresh()
+        .then((result) => applyAutoResponse(result, pollSeq))
+        .catch(() => {})
+        .finally(() => {
+          autoRefreshingRef.current = false;
+        });
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [hasRunningAuto, applyAutoResponse]);
+
+  // 本地 1Hz tick：基于本地单调锚点差值计算，切后台恢复后立刻对齐不滞后
+  useEffect(() => {
+    if (!hasRunningAuto) return;
+    const syncTick = () => {
+      if (autoAnchorLocalMsRef.current > 0) {
+        setAutoTickMs(Math.max(0, Date.now() - autoAnchorLocalMsRef.current));
+      }
+    };
+    const timer = window.setInterval(syncTick, 1000);
+    document.addEventListener('visibilitychange', syncTick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', syncTick);
+    };
+  }, [hasRunningAuto]);
+
+  const handleAutoStart = useCallback(
+    async (stageId: string, count: number) => {
+      if (autoActionLockRef.current) return;
+      autoActionLockRef.current = true;
+      const seq = ++autoSeqRef.current;
+      const safeCount = Math.max(1, Math.min(100, Math.round(count)));
+      setAutoStarting(true);
+      setAutoActionText(null);
+      try {
+        const result = await campaignAutoApi.start({ stageId, count: safeCount });
+        applyAutoResponse(result, seq);
+        if (!mountedRef.current) return;
+        setAutoSectionOpen(true);
+        const startSummary = `已开启 ${safeCount} 轮自动征战，每 ${autoIntervalSec} 秒结算 1 轮`;
+        setAutoActionText(startSummary);
+        pushToast({
+          tone: 'success',
+          title: '自动征战已开启',
+          message: `共 ${safeCount} 轮，每 ${autoIntervalSec} 秒结算 1 轮`,
+        });
+      } catch (error) {
+        if (!mountedRef.current) return;
+        const message = autoErrorMessage(error);
+        setAutoActionText(message);
+        pushToast({ tone: 'error', title: '开启托管失败', message });
+      } finally {
+        autoActionLockRef.current = false;
+        if (mountedRef.current) setAutoStarting(false);
+      }
+    },
+    [applyAutoResponse, autoIntervalSec, pushToast],
+  );
+
+  const handleAutoRefresh = useCallback(
+    async (stageId: string) => {
+      if (autoActionLockRef.current) return;
+      autoActionLockRef.current = true;
+      const seq = ++autoSeqRef.current;
+      setAutoBusyStageId(stageId);
+      try {
+        const result = await campaignAutoApi.refresh(stageId);
+        applyAutoResponse(result, seq);
+        if (!mountedRef.current) return;
+        const summary = `[${result.task?.stageName ?? '托管任务'}] ${summarizeAutoResponse(result)}`;
+        setAutoActionText(summary);
+        pushToast({
+          tone: result.roundsSettled > 0 ? 'reward' : 'info',
+          title: result.roundsSettled > 0 ? '刷新结算成功' : '暂未到结算时间',
+          message: summary,
+        });
+      } catch (error) {
+        if (!mountedRef.current) return;
+        const message = autoErrorMessage(error);
+        setAutoActionText(message);
+        pushToast({ tone: 'error', title: '结算失败', message });
+      } finally {
+        autoActionLockRef.current = false;
+        if (mountedRef.current) setAutoBusyStageId(null);
+      }
+    },
+    [applyAutoResponse, pushToast],
+  );
+
+  const handleAutoStop = useCallback(
+    async (stageId: string) => {
+      if (autoActionLockRef.current) return;
+      autoActionLockRef.current = true;
+      const seq = ++autoSeqRef.current;
+      setAutoBusyStageId(stageId);
+      try {
+        const result = await campaignAutoApi.stop(stageId);
+        applyAutoResponse(result, seq);
+        if (!mountedRef.current) return;
+        setAutoConfirmStopStageId(null);
+        const summary = `[${result.task?.stageName ?? '托管任务'}] 已停止托管（不扣剩余体力） · ${summarizeAutoResponse(result)}`;
+        setAutoActionText(summary);
+        pushToast({ tone: 'success', title: '托管已停止', message: summary });
+      } catch (error) {
+        if (!mountedRef.current) return;
+        const message = autoErrorMessage(error);
+        setAutoActionText(message);
+        pushToast({ tone: 'error', title: '停止托管失败', message });
+      } finally {
+        autoActionLockRef.current = false;
+        if (mountedRef.current) setAutoBusyStageId(null);
+      }
+    },
+    [applyAutoResponse, pushToast],
+  );
+
+  const handleAutoFinish = useCallback(
+    async (stageId: string) => {
+      if (autoActionLockRef.current) return;
+      const task = autoTasks.find((item) => item.stageId === stageId);
+      if (!task || task.status !== 'RUNNING') return;
+      const goldCost = task.remainingCount * autoFinishGoldPerRound;
+      const staminaCost = task.remainingCount * (autoStaminaCostByStage[stageId] ?? 0);
+      if (gold < goldCost || displayStamina < staminaCost) {
+        const message = gold < goldCost ? '元宝不足，无法立即完成' : '体力不足，无法立即完成';
+        setAutoActionText(message);
+        pushToast({ tone: 'error', title: '无法立即完成', message });
+        return;
+      }
+      autoActionLockRef.current = true;
+      const seq = ++autoSeqRef.current;
+      setAutoBusyStageId(stageId);
+      try {
+        const result = await campaignAutoApi.finish(stageId);
+        applyAutoResponse(result, seq);
+        if (!mountedRef.current) return;
+        const summary = `[${result.task?.stageName ?? '托管任务'}] ${summarizeAutoResponse(result)}`;
+        setAutoActionText(summary);
+        pushToast({ tone: 'reward', title: '元宝立即完成', message: summary });
+      } catch (error) {
+        if (!mountedRef.current) return;
+        const message = autoErrorMessage(error);
+        setAutoActionText(message);
+        pushToast({ tone: 'error', title: '立即完成失败', message });
+      } finally {
+        autoActionLockRef.current = false;
+        if (mountedRef.current) setAutoBusyStageId(null);
+      }
+    },
+    [
+      autoTasks,
+      autoFinishGoldPerRound,
+      autoStaminaCostByStage,
+      gold,
+      displayStamina,
+      applyAutoResponse,
+      pushToast,
+    ],
+  );
 
   const handleChallengeWithScenario = useCallback(
     async (stageId: string) => {
@@ -208,9 +498,25 @@ export function CampaignPanel({
               className="tabular hidden min-h-[36px] items-center gap-1.5 rounded-full bg-ink-950/42 px-3 text-[12px] text-mist-100 backdrop-blur-md sm:inline-flex"
             >
               <Zap size={14} className="text-gold-300" aria-hidden="true" />
-              <b className="font-semibold text-gold-200">{stamina}</b>
-              <span className="text-mist-300">/{maxStamina}</span>
+              <b className="font-semibold text-gold-200">{displayStamina}</b>
+              <span className="text-mist-300">/{displayMaxStamina}</span>
             </span>
+            <button
+              type="button"
+              data-testid="campaign-auto-toggle"
+              onClick={() => setAutoSectionOpen((open) => !open)}
+              aria-label={`${autoSectionOpen ? '收起' : '展开'}托管任务，托管中 ${autoRunningCount} 个`}
+              title="托管任务"
+              className={`pointer-events-auto inline-flex min-h-[36px] items-center gap-1 rounded-full bg-ink-950/42 px-2.5 text-[12px] font-semibold text-gold-100 backdrop-blur-md hover:bg-ink-900/60 ${FOCUS_RING}`}
+            >
+              <List size={14} className="text-jade-300" aria-hidden="true" />
+              <span>托管任务</span>
+              {autoRunningCount > 0 ? (
+                <span className="rounded-full bg-jade-500/25 px-1.5 text-jade-300">
+                  {autoRunningCount}
+                </span>
+              ) : null}
+            </button>
             <span
               data-testid="campaign-chapter-stars"
               className="tabular inline-flex min-h-[36px] items-center gap-1 rounded-full bg-ink-950/42 px-2.5 text-[12px] text-mist-100 backdrop-blur-md"
@@ -262,6 +568,31 @@ export function CampaignPanel({
               <X size={20} aria-hidden="true" />
             </button>
           </header>
+
+          {autoSectionOpen ? (
+            <div className="pointer-events-none absolute left-2 top-[64px] z-30 max-h-[66%] w-[min(360px,calc(100vw-24px))] overflow-y-auto pr-1 sm:left-4">
+              <CampaignAutoSection
+                tasks={autoTasks}
+                stamina={displayStamina}
+                maxStamina={displayMaxStamina}
+                gold={gold}
+                serverTime={autoServerTime}
+                clockMs={autoServerTime + autoTickMs}
+                intervalSec={autoIntervalSec}
+                finishGoldPerRound={autoFinishGoldPerRound}
+                staminaCostByStage={autoStaminaCostByStage}
+                loading={autoLoading}
+                busyStageId={autoBusyStageId}
+                confirmingStopStageId={autoConfirmStopStageId}
+                lastActionText={autoActionText}
+                onRefresh={(stageId) => void handleAutoRefresh(stageId)}
+                onStop={(stageId) => setAutoConfirmStopStageId(stageId)}
+                onConfirmStop={(stageId) => void handleAutoStop(stageId)}
+                onCancelStop={() => setAutoConfirmStopStageId(null)}
+                onFinish={(stageId) => void handleAutoFinish(stageId)}
+              />
+            </div>
+          ) : null}
 
           {catalogStatus === 'loading' && chapterStages.length === 0 ? (
             <div className="relative z-20 flex flex-1 flex-col items-center justify-center gap-3 text-mist-200">
@@ -366,6 +697,11 @@ export function CampaignPanel({
             bounties={extrasForChapter?.bounties ?? []}
             conditions={selectedStageExtras?.conditions ?? []}
             claimingBountyId={claimingBountyId}
+            autoCount={autoCount}
+            autoStarting={autoStarting}
+            autoIntervalSec={autoIntervalSec}
+            autoStamina={displayStamina}
+            autoTask={autoRunningTask}
             onClose={() => setBriefingOpen(false)}
             onFormation={openFormation}
             onReplay={(stageId) => {
@@ -380,6 +716,8 @@ export function CampaignPanel({
             onClaimBounty={(bountyId) => {
               void claimBounty(bountyId);
             }}
+            onAutoCountChange={setAutoCount}
+            onAutoStart={(stageId, count) => void handleAutoStart(stageId, count)}
           />
 
           <FloatingDrawer

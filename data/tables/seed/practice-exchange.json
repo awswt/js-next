@@ -1,0 +1,3616 @@
+{
+  "practice_exchanges": [
+    {
+      "level": 60,
+      "exp": 80000,
+      "practice": 100,
+      "practice_gold": 300
+    },
+    {
+      "level": 61,
+      "exp": 83000,
+      "practice": 105,
+      "practice_gold": 315
+    },
+    {
+      "level": 62,
+      "exp": 86000,
+      "practice": 110,
+      "practice_gold": 330
+    },
+    {
+      "level": 63,
+      "exp": 89000,
+      "practice": 115,
+      "practice_gold": 345
+    },
+    {
+      "level": 64,
+      "exp": 92000,
+      "practice": 120,
+      "practice_gold": 360
+    },
+    {
+      "level": 65,
+      "exp": 95000,
+      "practice": 125,
+      "practice_gold": 375
+    },
+    {
+      "level": 66,
+      "exp": 98000,
+      "practice": 130,
+      "practice_gold": 390
+    },
+    {
+      "level": 67,
+      "exp": 101000,
+      "practice": 135,
+      "practice_gold": 405
+    },
+    {
+      "level": 68,
+      "exp": 104000,
+      "practice": 140,
+      "practice_gold": 420
+    },
+    {
+      "level": 69,
+      "exp": 107000,
+      "practice": 145,
+      "practice_gold": 435
+    },
+    {
+      "level": 70,
+      "exp": 110000,
+      "practice": 150,
+      "practice_gold": 450
+    },
+    {
+      "level": 71,
+      "exp": 113000,
+      "practice": 155,
+      "practice_gold": 465
+    },
+    {
+      "level": 72,
+      "exp": 116000,
+      "practice": 160,
+      "practice_gold": 480
+    },
+    {
+      "level": 73,
+      "exp": 119000,
+      "practice": 165,
+      "practice_gold": 495
+    },
+    {
+      "level": 74,
+      "exp": 122000,
+      "practice": 170,
+      "practice_gold": 510
+    },
+    {
+      "level": 75,
+      "exp": 125000,
+      "practice": 175,
+      "practice_gold": 525
+    },
+    {
+      "level": 76,
+      "exp": 128000,
+      "practice": 180,
+      "practice_gold": 540
+    },
+    {
+      "level": 77,
+      "exp": 131000,
+      "practice": 185,
+      "practice_gold": 555
+    },
+    {
+      "level": 78,
+      "exp": 134000,
+      "practice": 190,
+      "practice_gold": 570
+    },
+    {
+      "level": 79,
+      "exp": 137000,
+      "practice": 195,
+      "practice_gold": 585
+    },
+    {
+      "level": 80,
+      "exp": 140000,
+      "practice": 200,
+      "practice_gold": 600
+    },
+    {
+      "level": 81,
+      "exp": 143000,
+      "practice": 205,
+      "practice_gold": 615
+    },
+    {
+      "level": 82,
+      "exp": 146000,
+      "practice": 210,
+      "practice_gold": 630
+    },
+    {
+      "level": 83,
+      "exp": 149000,
+      "practice": 215,
+      "practice_gold": 645
+    },
+    {
+      "level": 84,
+      "exp": 152000,
+      "practice": 220,
+      "practice_gold": 660
+    },
+    {
+      "level": 85,
+      "exp": 155000,
+      "practice": 225,
+      "practice_gold": 675
+    },
+    {
+      "level": 86,
+      "exp": 158000,
+      "practice": 230,
+      "practice_gold": 690
+    },
+    {
+      "level": 87,
+      "exp": 161000,
+      "practice": 235,
+      "practice_gold": 705
+    },
+    {
+      "level": 88,
+      "exp": 164000,
+      "practice": 240,
+      "practice_gold": 720
+    },
+    {
+      "level": 89,
+      "exp": 167000,
+      "practice": 245,
+      "practice_gold": 735
+    },
+    {
+      "level": 90,
+      "exp": 170000,
+      "practice": 250,
+      "practice_gold": 750
+    },
+    {
+      "level": 91,
+      "exp": 173000,
+      "practice": 255,
+      "practice_gold": 765
+    },
+    {
+      "level": 92,
+      "exp": 176000,
+      "practice": 260,
+      "practice_gold": 780
+    },
+    {
+      "level": 93,
+      "exp": 179000,
+      "practice": 265,
+      "practice_gold": 795
+    },
+    {
+      "level": 94,
+      "exp": 182000,
+      "practice": 270,
+      "practice_gold": 810
+    },
+    {
+      "level": 95,
+      "exp": 185000,
+      "practice": 275,
+      "practice_gold": 825
+    },
+    {
+      "level": 96,
+      "exp": 188000,
+      "practice": 280,
+      "practice_gold": 840
+    },
+    {
+      "level": 97,
+      "exp": 191000,
+      "practice": 285,
+      "practice_gold": 855
+    },
+    {
+      "level": 98,
+      "exp": 194000,
+      "practice": 290,
+      "practice_gold": 870
+    },
+    {
+      "level": 99,
+      "exp": 197000,
+      "practice": 295,
+      "practice_gold": 885
+    },
+    {
+      "level": 100,
+      "exp": 200000,
+      "practice": 300,
+      "practice_gold": 900
+    },
+    {
+      "level": 101,
+      "exp": 203000,
+      "practice": 305,
+      "practice_gold": 915
+    },
+    {
+      "level": 102,
+      "exp": 206000,
+      "practice": 310,
+      "practice_gold": 930
+    },
+    {
+      "level": 103,
+      "exp": 209000,
+      "practice": 315,
+      "practice_gold": 945
+    },
+    {
+      "level": 104,
+      "exp": 212000,
+      "practice": 320,
+      "practice_gold": 960
+    },
+    {
+      "level": 105,
+      "exp": 215000,
+      "practice": 325,
+      "practice_gold": 975
+    },
+    {
+      "level": 106,
+      "exp": 218000,
+      "practice": 330,
+      "practice_gold": 990
+    },
+    {
+      "level": 107,
+      "exp": 221000,
+      "practice": 335,
+      "practice_gold": 1005
+    },
+    {
+      "level": 108,
+      "exp": 224000,
+      "practice": 340,
+      "practice_gold": 1020
+    },
+    {
+      "level": 109,
+      "exp": 227000,
+      "practice": 345,
+      "practice_gold": 1035
+    },
+    {
+      "level": 110,
+      "exp": 230000,
+      "practice": 350,
+      "practice_gold": 1050
+    }
+  ],
+  "practice_exchange_golds": [
+    {
+      "times": 2,
+      "gold": 50
+    },
+    {
+      "times": 4,
+      "gold": 100
+    },
+    {
+      "times": 6,
+      "gold": 100
+    },
+    {
+      "times": 8,
+      "gold": 200
+    },
+    {
+      "times": 10,
+      "gold": 200
+    },
+    {
+      "times": 12,
+      "gold": 200
+    },
+    {
+      "times": 14,
+      "gold": 400
+    },
+    {
+      "times": 16,
+      "gold": 400
+    },
+    {
+      "times": 18,
+      "gold": 400
+    },
+    {
+      "times": 20,
+      "gold": 400
+    }
+  ],
+  "practice_exchange_rates": [
+    {
+      "id": 2,
+      "rate": 20
+    },
+    {
+      "id": 4,
+      "rate": 60
+    },
+    {
+      "id": 6,
+      "rate": 100
+    },
+    {
+      "id": 8,
+      "rate": 140
+    },
+    {
+      "id": 10,
+      "rate": 200
+    },
+    {
+      "id": 12,
+      "rate": 260
+    },
+    {
+      "id": 14,
+      "rate": 320
+    },
+    {
+      "id": 16,
+      "rate": 380
+    },
+    {
+      "id": 18,
+      "rate": 440
+    },
+    {
+      "id": 20,
+      "rate": 500
+    }
+  ],
+  "practice_money_exchanges": [
+    {
+      "id": 1,
+      "level": 89,
+      "times": 1,
+      "money": 240000,
+      "practice": 1700
+    },
+    {
+      "id": 2,
+      "level": 89,
+      "times": 2,
+      "money": 250000,
+      "practice": 1700
+    },
+    {
+      "id": 3,
+      "level": 89,
+      "times": 3,
+      "money": 260000,
+      "practice": 1700
+    },
+    {
+      "id": 4,
+      "level": 89,
+      "times": 4,
+      "money": 270000,
+      "practice": 1700
+    },
+    {
+      "id": 5,
+      "level": 89,
+      "times": 5,
+      "money": 280000,
+      "practice": 1700
+    },
+    {
+      "id": 6,
+      "level": 89,
+      "times": 6,
+      "money": 290000,
+      "practice": 1700
+    },
+    {
+      "id": 7,
+      "level": 89,
+      "times": 7,
+      "money": 300000,
+      "practice": 1700
+    },
+    {
+      "id": 8,
+      "level": 89,
+      "times": 8,
+      "money": 310000,
+      "practice": 1700
+    },
+    {
+      "id": 9,
+      "level": 89,
+      "times": 9,
+      "money": 320000,
+      "practice": 1700
+    },
+    {
+      "id": 10,
+      "level": 89,
+      "times": 10,
+      "money": 330000,
+      "practice": 1700
+    },
+    {
+      "id": 11,
+      "level": 89,
+      "times": 11,
+      "money": 340000,
+      "practice": 1700
+    },
+    {
+      "id": 12,
+      "level": 89,
+      "times": 12,
+      "money": 350000,
+      "practice": 1700
+    },
+    {
+      "id": 13,
+      "level": 89,
+      "times": 13,
+      "money": 360000,
+      "practice": 1700
+    },
+    {
+      "id": 14,
+      "level": 89,
+      "times": 14,
+      "money": 370000,
+      "practice": 1700
+    },
+    {
+      "id": 15,
+      "level": 89,
+      "times": 15,
+      "money": 380000,
+      "practice": 1700
+    },
+    {
+      "id": 16,
+      "level": 89,
+      "times": 16,
+      "money": 390000,
+      "practice": 1700
+    },
+    {
+      "id": 17,
+      "level": 89,
+      "times": 17,
+      "money": 400000,
+      "practice": 1700
+    },
+    {
+      "id": 18,
+      "level": 89,
+      "times": 18,
+      "money": 410000,
+      "practice": 1700
+    },
+    {
+      "id": 19,
+      "level": 89,
+      "times": 19,
+      "money": 420000,
+      "practice": 1700
+    },
+    {
+      "id": 20,
+      "level": 89,
+      "times": 20,
+      "money": 430000,
+      "practice": 1700
+    },
+    {
+      "id": 21,
+      "level": 90,
+      "times": 1,
+      "money": 260000,
+      "practice": 1800
+    },
+    {
+      "id": 22,
+      "level": 90,
+      "times": 2,
+      "money": 270000,
+      "practice": 1800
+    },
+    {
+      "id": 23,
+      "level": 90,
+      "times": 3,
+      "money": 280000,
+      "practice": 1800
+    },
+    {
+      "id": 24,
+      "level": 90,
+      "times": 4,
+      "money": 290000,
+      "practice": 1800
+    },
+    {
+      "id": 25,
+      "level": 90,
+      "times": 5,
+      "money": 300000,
+      "practice": 1800
+    },
+    {
+      "id": 26,
+      "level": 90,
+      "times": 6,
+      "money": 310000,
+      "practice": 1800
+    },
+    {
+      "id": 27,
+      "level": 90,
+      "times": 7,
+      "money": 320000,
+      "practice": 1800
+    },
+    {
+      "id": 28,
+      "level": 90,
+      "times": 8,
+      "money": 330000,
+      "practice": 1800
+    },
+    {
+      "id": 29,
+      "level": 90,
+      "times": 9,
+      "money": 340000,
+      "practice": 1800
+    },
+    {
+      "id": 30,
+      "level": 90,
+      "times": 10,
+      "money": 350000,
+      "practice": 1800
+    },
+    {
+      "id": 31,
+      "level": 90,
+      "times": 11,
+      "money": 360000,
+      "practice": 1800
+    },
+    {
+      "id": 32,
+      "level": 90,
+      "times": 12,
+      "money": 370000,
+      "practice": 1800
+    },
+    {
+      "id": 33,
+      "level": 90,
+      "times": 13,
+      "money": 380000,
+      "practice": 1800
+    },
+    {
+      "id": 34,
+      "level": 90,
+      "times": 14,
+      "money": 390000,
+      "practice": 1800
+    },
+    {
+      "id": 35,
+      "level": 90,
+      "times": 15,
+      "money": 400000,
+      "practice": 1800
+    },
+    {
+      "id": 36,
+      "level": 90,
+      "times": 16,
+      "money": 410000,
+      "practice": 1800
+    },
+    {
+      "id": 37,
+      "level": 90,
+      "times": 17,
+      "money": 420000,
+      "practice": 1800
+    },
+    {
+      "id": 38,
+      "level": 90,
+      "times": 18,
+      "money": 430000,
+      "practice": 1800
+    },
+    {
+      "id": 39,
+      "level": 90,
+      "times": 19,
+      "money": 440000,
+      "practice": 1800
+    },
+    {
+      "id": 40,
+      "level": 90,
+      "times": 20,
+      "money": 450000,
+      "practice": 1800
+    },
+    {
+      "id": 41,
+      "level": 91,
+      "times": 1,
+      "money": 280000,
+      "practice": 1900
+    },
+    {
+      "id": 42,
+      "level": 91,
+      "times": 2,
+      "money": 290000,
+      "practice": 1900
+    },
+    {
+      "id": 43,
+      "level": 91,
+      "times": 3,
+      "money": 300000,
+      "practice": 1900
+    },
+    {
+      "id": 44,
+      "level": 91,
+      "times": 4,
+      "money": 310000,
+      "practice": 1900
+    },
+    {
+      "id": 45,
+      "level": 91,
+      "times": 5,
+      "money": 320000,
+      "practice": 1900
+    },
+    {
+      "id": 46,
+      "level": 91,
+      "times": 6,
+      "money": 330000,
+      "practice": 1900
+    },
+    {
+      "id": 47,
+      "level": 91,
+      "times": 7,
+      "money": 340000,
+      "practice": 1900
+    },
+    {
+      "id": 48,
+      "level": 91,
+      "times": 8,
+      "money": 350000,
+      "practice": 1900
+    },
+    {
+      "id": 49,
+      "level": 91,
+      "times": 9,
+      "money": 360000,
+      "practice": 1900
+    },
+    {
+      "id": 50,
+      "level": 91,
+      "times": 10,
+      "money": 370000,
+      "practice": 1900
+    },
+    {
+      "id": 51,
+      "level": 91,
+      "times": 11,
+      "money": 380000,
+      "practice": 1900
+    },
+    {
+      "id": 52,
+      "level": 91,
+      "times": 12,
+      "money": 390000,
+      "practice": 1900
+    },
+    {
+      "id": 53,
+      "level": 91,
+      "times": 13,
+      "money": 400000,
+      "practice": 1900
+    },
+    {
+      "id": 54,
+      "level": 91,
+      "times": 14,
+      "money": 410000,
+      "practice": 1900
+    },
+    {
+      "id": 55,
+      "level": 91,
+      "times": 15,
+      "money": 420000,
+      "practice": 1900
+    },
+    {
+      "id": 56,
+      "level": 91,
+      "times": 16,
+      "money": 430000,
+      "practice": 1900
+    },
+    {
+      "id": 57,
+      "level": 91,
+      "times": 17,
+      "money": 440000,
+      "practice": 1900
+    },
+    {
+      "id": 58,
+      "level": 91,
+      "times": 18,
+      "money": 450000,
+      "practice": 1900
+    },
+    {
+      "id": 59,
+      "level": 91,
+      "times": 19,
+      "money": 460000,
+      "practice": 1900
+    },
+    {
+      "id": 60,
+      "level": 91,
+      "times": 20,
+      "money": 470000,
+      "practice": 1900
+    },
+    {
+      "id": 61,
+      "level": 92,
+      "times": 1,
+      "money": 300000,
+      "practice": 2000
+    },
+    {
+      "id": 62,
+      "level": 92,
+      "times": 2,
+      "money": 310000,
+      "practice": 2000
+    },
+    {
+      "id": 63,
+      "level": 92,
+      "times": 3,
+      "money": 320000,
+      "practice": 2000
+    },
+    {
+      "id": 64,
+      "level": 92,
+      "times": 4,
+      "money": 330000,
+      "practice": 2000
+    },
+    {
+      "id": 65,
+      "level": 92,
+      "times": 5,
+      "money": 340000,
+      "practice": 2000
+    },
+    {
+      "id": 66,
+      "level": 92,
+      "times": 6,
+      "money": 350000,
+      "practice": 2000
+    },
+    {
+      "id": 67,
+      "level": 92,
+      "times": 7,
+      "money": 360000,
+      "practice": 2000
+    },
+    {
+      "id": 68,
+      "level": 92,
+      "times": 8,
+      "money": 370000,
+      "practice": 2000
+    },
+    {
+      "id": 69,
+      "level": 92,
+      "times": 9,
+      "money": 380000,
+      "practice": 2000
+    },
+    {
+      "id": 70,
+      "level": 92,
+      "times": 10,
+      "money": 390000,
+      "practice": 2000
+    },
+    {
+      "id": 71,
+      "level": 92,
+      "times": 11,
+      "money": 400000,
+      "practice": 2000
+    },
+    {
+      "id": 72,
+      "level": 92,
+      "times": 12,
+      "money": 410000,
+      "practice": 2000
+    },
+    {
+      "id": 73,
+      "level": 92,
+      "times": 13,
+      "money": 420000,
+      "practice": 2000
+    },
+    {
+      "id": 74,
+      "level": 92,
+      "times": 14,
+      "money": 430000,
+      "practice": 2000
+    },
+    {
+      "id": 75,
+      "level": 92,
+      "times": 15,
+      "money": 440000,
+      "practice": 2000
+    },
+    {
+      "id": 76,
+      "level": 92,
+      "times": 16,
+      "money": 450000,
+      "practice": 2000
+    },
+    {
+      "id": 77,
+      "level": 92,
+      "times": 17,
+      "money": 460000,
+      "practice": 2000
+    },
+    {
+      "id": 78,
+      "level": 92,
+      "times": 18,
+      "money": 470000,
+      "practice": 2000
+    },
+    {
+      "id": 79,
+      "level": 92,
+      "times": 19,
+      "money": 480000,
+      "practice": 2000
+    },
+    {
+      "id": 80,
+      "level": 92,
+      "times": 20,
+      "money": 490000,
+      "practice": 2000
+    },
+    {
+      "id": 81,
+      "level": 93,
+      "times": 1,
+      "money": 320000,
+      "practice": 2100
+    },
+    {
+      "id": 82,
+      "level": 93,
+      "times": 2,
+      "money": 330000,
+      "practice": 2100
+    },
+    {
+      "id": 83,
+      "level": 93,
+      "times": 3,
+      "money": 340000,
+      "practice": 2100
+    },
+    {
+      "id": 84,
+      "level": 93,
+      "times": 4,
+      "money": 350000,
+      "practice": 2100
+    },
+    {
+      "id": 85,
+      "level": 93,
+      "times": 5,
+      "money": 360000,
+      "practice": 2100
+    },
+    {
+      "id": 86,
+      "level": 93,
+      "times": 6,
+      "money": 370000,
+      "practice": 2100
+    },
+    {
+      "id": 87,
+      "level": 93,
+      "times": 7,
+      "money": 380000,
+      "practice": 2100
+    },
+    {
+      "id": 88,
+      "level": 93,
+      "times": 8,
+      "money": 390000,
+      "practice": 2100
+    },
+    {
+      "id": 89,
+      "level": 93,
+      "times": 9,
+      "money": 400000,
+      "practice": 2100
+    },
+    {
+      "id": 90,
+      "level": 93,
+      "times": 10,
+      "money": 410000,
+      "practice": 2100
+    },
+    {
+      "id": 91,
+      "level": 93,
+      "times": 11,
+      "money": 420000,
+      "practice": 2100
+    },
+    {
+      "id": 92,
+      "level": 93,
+      "times": 12,
+      "money": 430000,
+      "practice": 2100
+    },
+    {
+      "id": 93,
+      "level": 93,
+      "times": 13,
+      "money": 440000,
+      "practice": 2100
+    },
+    {
+      "id": 94,
+      "level": 93,
+      "times": 14,
+      "money": 450000,
+      "practice": 2100
+    },
+    {
+      "id": 95,
+      "level": 93,
+      "times": 15,
+      "money": 460000,
+      "practice": 2100
+    },
+    {
+      "id": 96,
+      "level": 93,
+      "times": 16,
+      "money": 470000,
+      "practice": 2100
+    },
+    {
+      "id": 97,
+      "level": 93,
+      "times": 17,
+      "money": 480000,
+      "practice": 2100
+    },
+    {
+      "id": 98,
+      "level": 93,
+      "times": 18,
+      "money": 490000,
+      "practice": 2100
+    },
+    {
+      "id": 99,
+      "level": 93,
+      "times": 19,
+      "money": 500000,
+      "practice": 2100
+    },
+    {
+      "id": 100,
+      "level": 93,
+      "times": 20,
+      "money": 510000,
+      "practice": 2100
+    },
+    {
+      "id": 101,
+      "level": 94,
+      "times": 1,
+      "money": 340000,
+      "practice": 2200
+    },
+    {
+      "id": 102,
+      "level": 94,
+      "times": 2,
+      "money": 350000,
+      "practice": 2200
+    },
+    {
+      "id": 103,
+      "level": 94,
+      "times": 3,
+      "money": 360000,
+      "practice": 2200
+    },
+    {
+      "id": 104,
+      "level": 94,
+      "times": 4,
+      "money": 370000,
+      "practice": 2200
+    },
+    {
+      "id": 105,
+      "level": 94,
+      "times": 5,
+      "money": 380000,
+      "practice": 2200
+    },
+    {
+      "id": 106,
+      "level": 94,
+      "times": 6,
+      "money": 390000,
+      "practice": 2200
+    },
+    {
+      "id": 107,
+      "level": 94,
+      "times": 7,
+      "money": 400000,
+      "practice": 2200
+    },
+    {
+      "id": 108,
+      "level": 94,
+      "times": 8,
+      "money": 410000,
+      "practice": 2200
+    },
+    {
+      "id": 109,
+      "level": 94,
+      "times": 9,
+      "money": 420000,
+      "practice": 2200
+    },
+    {
+      "id": 110,
+      "level": 94,
+      "times": 10,
+      "money": 430000,
+      "practice": 2200
+    },
+    {
+      "id": 111,
+      "level": 94,
+      "times": 11,
+      "money": 440000,
+      "practice": 2200
+    },
+    {
+      "id": 112,
+      "level": 94,
+      "times": 12,
+      "money": 450000,
+      "practice": 2200
+    },
+    {
+      "id": 113,
+      "level": 94,
+      "times": 13,
+      "money": 460000,
+      "practice": 2200
+    },
+    {
+      "id": 114,
+      "level": 94,
+      "times": 14,
+      "money": 470000,
+      "practice": 2200
+    },
+    {
+      "id": 115,
+      "level": 94,
+      "times": 15,
+      "money": 480000,
+      "practice": 2200
+    },
+    {
+      "id": 116,
+      "level": 94,
+      "times": 16,
+      "money": 490000,
+      "practice": 2200
+    },
+    {
+      "id": 117,
+      "level": 94,
+      "times": 17,
+      "money": 500000,
+      "practice": 2200
+    },
+    {
+      "id": 118,
+      "level": 94,
+      "times": 18,
+      "money": 510000,
+      "practice": 2200
+    },
+    {
+      "id": 119,
+      "level": 94,
+      "times": 19,
+      "money": 520000,
+      "practice": 2200
+    },
+    {
+      "id": 120,
+      "level": 94,
+      "times": 20,
+      "money": 530000,
+      "practice": 2200
+    },
+    {
+      "id": 121,
+      "level": 95,
+      "times": 1,
+      "money": 360000,
+      "practice": 2300
+    },
+    {
+      "id": 122,
+      "level": 95,
+      "times": 2,
+      "money": 370000,
+      "practice": 2300
+    },
+    {
+      "id": 123,
+      "level": 95,
+      "times": 3,
+      "money": 380000,
+      "practice": 2300
+    },
+    {
+      "id": 124,
+      "level": 95,
+      "times": 4,
+      "money": 390000,
+      "practice": 2300
+    },
+    {
+      "id": 125,
+      "level": 95,
+      "times": 5,
+      "money": 400000,
+      "practice": 2300
+    },
+    {
+      "id": 126,
+      "level": 95,
+      "times": 6,
+      "money": 410000,
+      "practice": 2300
+    },
+    {
+      "id": 127,
+      "level": 95,
+      "times": 7,
+      "money": 420000,
+      "practice": 2300
+    },
+    {
+      "id": 128,
+      "level": 95,
+      "times": 8,
+      "money": 430000,
+      "practice": 2300
+    },
+    {
+      "id": 129,
+      "level": 95,
+      "times": 9,
+      "money": 440000,
+      "practice": 2300
+    },
+    {
+      "id": 130,
+      "level": 95,
+      "times": 10,
+      "money": 450000,
+      "practice": 2300
+    },
+    {
+      "id": 131,
+      "level": 95,
+      "times": 11,
+      "money": 460000,
+      "practice": 2300
+    },
+    {
+      "id": 132,
+      "level": 95,
+      "times": 12,
+      "money": 470000,
+      "practice": 2300
+    },
+    {
+      "id": 133,
+      "level": 95,
+      "times": 13,
+      "money": 480000,
+      "practice": 2300
+    },
+    {
+      "id": 134,
+      "level": 95,
+      "times": 14,
+      "money": 490000,
+      "practice": 2300
+    },
+    {
+      "id": 135,
+      "level": 95,
+      "times": 15,
+      "money": 500000,
+      "practice": 2300
+    },
+    {
+      "id": 136,
+      "level": 95,
+      "times": 16,
+      "money": 510000,
+      "practice": 2300
+    },
+    {
+      "id": 137,
+      "level": 95,
+      "times": 17,
+      "money": 520000,
+      "practice": 2300
+    },
+    {
+      "id": 138,
+      "level": 95,
+      "times": 18,
+      "money": 530000,
+      "practice": 2300
+    },
+    {
+      "id": 139,
+      "level": 95,
+      "times": 19,
+      "money": 540000,
+      "practice": 2300
+    },
+    {
+      "id": 140,
+      "level": 95,
+      "times": 20,
+      "money": 550000,
+      "practice": 2300
+    },
+    {
+      "id": 141,
+      "level": 96,
+      "times": 1,
+      "money": 380000,
+      "practice": 2400
+    },
+    {
+      "id": 142,
+      "level": 96,
+      "times": 2,
+      "money": 390000,
+      "practice": 2400
+    },
+    {
+      "id": 143,
+      "level": 96,
+      "times": 3,
+      "money": 400000,
+      "practice": 2400
+    },
+    {
+      "id": 144,
+      "level": 96,
+      "times": 4,
+      "money": 410000,
+      "practice": 2400
+    },
+    {
+      "id": 145,
+      "level": 96,
+      "times": 5,
+      "money": 420000,
+      "practice": 2400
+    },
+    {
+      "id": 146,
+      "level": 96,
+      "times": 6,
+      "money": 430000,
+      "practice": 2400
+    },
+    {
+      "id": 147,
+      "level": 96,
+      "times": 7,
+      "money": 440000,
+      "practice": 2400
+    },
+    {
+      "id": 148,
+      "level": 96,
+      "times": 8,
+      "money": 450000,
+      "practice": 2400
+    },
+    {
+      "id": 149,
+      "level": 96,
+      "times": 9,
+      "money": 460000,
+      "practice": 2400
+    },
+    {
+      "id": 150,
+      "level": 96,
+      "times": 10,
+      "money": 470000,
+      "practice": 2400
+    },
+    {
+      "id": 151,
+      "level": 96,
+      "times": 11,
+      "money": 480000,
+      "practice": 2400
+    },
+    {
+      "id": 152,
+      "level": 96,
+      "times": 12,
+      "money": 490000,
+      "practice": 2400
+    },
+    {
+      "id": 153,
+      "level": 96,
+      "times": 13,
+      "money": 500000,
+      "practice": 2400
+    },
+    {
+      "id": 154,
+      "level": 96,
+      "times": 14,
+      "money": 510000,
+      "practice": 2400
+    },
+    {
+      "id": 155,
+      "level": 96,
+      "times": 15,
+      "money": 520000,
+      "practice": 2400
+    },
+    {
+      "id": 156,
+      "level": 96,
+      "times": 16,
+      "money": 530000,
+      "practice": 2400
+    },
+    {
+      "id": 157,
+      "level": 96,
+      "times": 17,
+      "money": 540000,
+      "practice": 2400
+    },
+    {
+      "id": 158,
+      "level": 96,
+      "times": 18,
+      "money": 550000,
+      "practice": 2400
+    },
+    {
+      "id": 159,
+      "level": 96,
+      "times": 19,
+      "money": 560000,
+      "practice": 2400
+    },
+    {
+      "id": 160,
+      "level": 96,
+      "times": 20,
+      "money": 570000,
+      "practice": 2400
+    },
+    {
+      "id": 161,
+      "level": 97,
+      "times": 1,
+      "money": 400000,
+      "practice": 2500
+    },
+    {
+      "id": 162,
+      "level": 97,
+      "times": 2,
+      "money": 410000,
+      "practice": 2500
+    },
+    {
+      "id": 163,
+      "level": 97,
+      "times": 3,
+      "money": 420000,
+      "practice": 2500
+    },
+    {
+      "id": 164,
+      "level": 97,
+      "times": 4,
+      "money": 430000,
+      "practice": 2500
+    },
+    {
+      "id": 165,
+      "level": 97,
+      "times": 5,
+      "money": 440000,
+      "practice": 2500
+    },
+    {
+      "id": 166,
+      "level": 97,
+      "times": 6,
+      "money": 450000,
+      "practice": 2500
+    },
+    {
+      "id": 167,
+      "level": 97,
+      "times": 7,
+      "money": 460000,
+      "practice": 2500
+    },
+    {
+      "id": 168,
+      "level": 97,
+      "times": 8,
+      "money": 470000,
+      "practice": 2500
+    },
+    {
+      "id": 169,
+      "level": 97,
+      "times": 9,
+      "money": 480000,
+      "practice": 2500
+    },
+    {
+      "id": 170,
+      "level": 97,
+      "times": 10,
+      "money": 490000,
+      "practice": 2500
+    },
+    {
+      "id": 171,
+      "level": 97,
+      "times": 11,
+      "money": 500000,
+      "practice": 2500
+    },
+    {
+      "id": 172,
+      "level": 97,
+      "times": 12,
+      "money": 510000,
+      "practice": 2500
+    },
+    {
+      "id": 173,
+      "level": 97,
+      "times": 13,
+      "money": 520000,
+      "practice": 2500
+    },
+    {
+      "id": 174,
+      "level": 97,
+      "times": 14,
+      "money": 530000,
+      "practice": 2500
+    },
+    {
+      "id": 175,
+      "level": 97,
+      "times": 15,
+      "money": 540000,
+      "practice": 2500
+    },
+    {
+      "id": 176,
+      "level": 97,
+      "times": 16,
+      "money": 550000,
+      "practice": 2500
+    },
+    {
+      "id": 177,
+      "level": 97,
+      "times": 17,
+      "money": 560000,
+      "practice": 2500
+    },
+    {
+      "id": 178,
+      "level": 97,
+      "times": 18,
+      "money": 570000,
+      "practice": 2500
+    },
+    {
+      "id": 179,
+      "level": 97,
+      "times": 19,
+      "money": 580000,
+      "practice": 2500
+    },
+    {
+      "id": 180,
+      "level": 97,
+      "times": 20,
+      "money": 590000,
+      "practice": 2500
+    },
+    {
+      "id": 181,
+      "level": 98,
+      "times": 1,
+      "money": 420000,
+      "practice": 2600
+    },
+    {
+      "id": 182,
+      "level": 98,
+      "times": 2,
+      "money": 430000,
+      "practice": 2600
+    },
+    {
+      "id": 183,
+      "level": 98,
+      "times": 3,
+      "money": 440000,
+      "practice": 2600
+    },
+    {
+      "id": 184,
+      "level": 98,
+      "times": 4,
+      "money": 450000,
+      "practice": 2600
+    },
+    {
+      "id": 185,
+      "level": 98,
+      "times": 5,
+      "money": 460000,
+      "practice": 2600
+    },
+    {
+      "id": 186,
+      "level": 98,
+      "times": 6,
+      "money": 470000,
+      "practice": 2600
+    },
+    {
+      "id": 187,
+      "level": 98,
+      "times": 7,
+      "money": 480000,
+      "practice": 2600
+    },
+    {
+      "id": 188,
+      "level": 98,
+      "times": 8,
+      "money": 490000,
+      "practice": 2600
+    },
+    {
+      "id": 189,
+      "level": 98,
+      "times": 9,
+      "money": 500000,
+      "practice": 2600
+    },
+    {
+      "id": 190,
+      "level": 98,
+      "times": 10,
+      "money": 510000,
+      "practice": 2600
+    },
+    {
+      "id": 191,
+      "level": 98,
+      "times": 11,
+      "money": 520000,
+      "practice": 2600
+    },
+    {
+      "id": 192,
+      "level": 98,
+      "times": 12,
+      "money": 530000,
+      "practice": 2600
+    },
+    {
+      "id": 193,
+      "level": 98,
+      "times": 13,
+      "money": 540000,
+      "practice": 2600
+    },
+    {
+      "id": 194,
+      "level": 98,
+      "times": 14,
+      "money": 550000,
+      "practice": 2600
+    },
+    {
+      "id": 195,
+      "level": 98,
+      "times": 15,
+      "money": 560000,
+      "practice": 2600
+    },
+    {
+      "id": 196,
+      "level": 98,
+      "times": 16,
+      "money": 570000,
+      "practice": 2600
+    },
+    {
+      "id": 197,
+      "level": 98,
+      "times": 17,
+      "money": 580000,
+      "practice": 2600
+    },
+    {
+      "id": 198,
+      "level": 98,
+      "times": 18,
+      "money": 590000,
+      "practice": 2600
+    },
+    {
+      "id": 199,
+      "level": 98,
+      "times": 19,
+      "money": 600000,
+      "practice": 2600
+    },
+    {
+      "id": 200,
+      "level": 98,
+      "times": 20,
+      "money": 610000,
+      "practice": 2600
+    },
+    {
+      "id": 201,
+      "level": 99,
+      "times": 1,
+      "money": 440000,
+      "practice": 2700
+    },
+    {
+      "id": 202,
+      "level": 99,
+      "times": 2,
+      "money": 450000,
+      "practice": 2700
+    },
+    {
+      "id": 203,
+      "level": 99,
+      "times": 3,
+      "money": 460000,
+      "practice": 2700
+    },
+    {
+      "id": 204,
+      "level": 99,
+      "times": 4,
+      "money": 470000,
+      "practice": 2700
+    },
+    {
+      "id": 205,
+      "level": 99,
+      "times": 5,
+      "money": 480000,
+      "practice": 2700
+    },
+    {
+      "id": 206,
+      "level": 99,
+      "times": 6,
+      "money": 490000,
+      "practice": 2700
+    },
+    {
+      "id": 207,
+      "level": 99,
+      "times": 7,
+      "money": 500000,
+      "practice": 2700
+    },
+    {
+      "id": 208,
+      "level": 99,
+      "times": 8,
+      "money": 510000,
+      "practice": 2700
+    },
+    {
+      "id": 209,
+      "level": 99,
+      "times": 9,
+      "money": 520000,
+      "practice": 2700
+    },
+    {
+      "id": 210,
+      "level": 99,
+      "times": 10,
+      "money": 530000,
+      "practice": 2700
+    },
+    {
+      "id": 211,
+      "level": 99,
+      "times": 11,
+      "money": 540000,
+      "practice": 2700
+    },
+    {
+      "id": 212,
+      "level": 99,
+      "times": 12,
+      "money": 550000,
+      "practice": 2700
+    },
+    {
+      "id": 213,
+      "level": 99,
+      "times": 13,
+      "money": 560000,
+      "practice": 2700
+    },
+    {
+      "id": 214,
+      "level": 99,
+      "times": 14,
+      "money": 570000,
+      "practice": 2700
+    },
+    {
+      "id": 215,
+      "level": 99,
+      "times": 15,
+      "money": 580000,
+      "practice": 2700
+    },
+    {
+      "id": 216,
+      "level": 99,
+      "times": 16,
+      "money": 590000,
+      "practice": 2700
+    },
+    {
+      "id": 217,
+      "level": 99,
+      "times": 17,
+      "money": 600000,
+      "practice": 2700
+    },
+    {
+      "id": 218,
+      "level": 99,
+      "times": 18,
+      "money": 610000,
+      "practice": 2700
+    },
+    {
+      "id": 219,
+      "level": 99,
+      "times": 19,
+      "money": 620000,
+      "practice": 2700
+    },
+    {
+      "id": 220,
+      "level": 99,
+      "times": 20,
+      "money": 630000,
+      "practice": 2700
+    },
+    {
+      "id": 221,
+      "level": 100,
+      "times": 1,
+      "money": 460000,
+      "practice": 2800
+    },
+    {
+      "id": 222,
+      "level": 100,
+      "times": 2,
+      "money": 470000,
+      "practice": 2800
+    },
+    {
+      "id": 223,
+      "level": 100,
+      "times": 3,
+      "money": 480000,
+      "practice": 2800
+    },
+    {
+      "id": 224,
+      "level": 100,
+      "times": 4,
+      "money": 490000,
+      "practice": 2800
+    },
+    {
+      "id": 225,
+      "level": 100,
+      "times": 5,
+      "money": 500000,
+      "practice": 2800
+    },
+    {
+      "id": 226,
+      "level": 100,
+      "times": 6,
+      "money": 510000,
+      "practice": 2800
+    },
+    {
+      "id": 227,
+      "level": 100,
+      "times": 7,
+      "money": 520000,
+      "practice": 2800
+    },
+    {
+      "id": 228,
+      "level": 100,
+      "times": 8,
+      "money": 530000,
+      "practice": 2800
+    },
+    {
+      "id": 229,
+      "level": 100,
+      "times": 9,
+      "money": 540000,
+      "practice": 2800
+    },
+    {
+      "id": 230,
+      "level": 100,
+      "times": 10,
+      "money": 550000,
+      "practice": 2800
+    },
+    {
+      "id": 231,
+      "level": 100,
+      "times": 11,
+      "money": 560000,
+      "practice": 2800
+    },
+    {
+      "id": 232,
+      "level": 100,
+      "times": 12,
+      "money": 570000,
+      "practice": 2800
+    },
+    {
+      "id": 233,
+      "level": 100,
+      "times": 13,
+      "money": 580000,
+      "practice": 2800
+    },
+    {
+      "id": 234,
+      "level": 100,
+      "times": 14,
+      "money": 590000,
+      "practice": 2800
+    },
+    {
+      "id": 235,
+      "level": 100,
+      "times": 15,
+      "money": 600000,
+      "practice": 2800
+    },
+    {
+      "id": 236,
+      "level": 100,
+      "times": 16,
+      "money": 610000,
+      "practice": 2800
+    },
+    {
+      "id": 237,
+      "level": 100,
+      "times": 17,
+      "money": 620000,
+      "practice": 2800
+    },
+    {
+      "id": 238,
+      "level": 100,
+      "times": 18,
+      "money": 630000,
+      "practice": 2800
+    },
+    {
+      "id": 239,
+      "level": 100,
+      "times": 19,
+      "money": 640000,
+      "practice": 2800
+    },
+    {
+      "id": 240,
+      "level": 100,
+      "times": 20,
+      "money": 650000,
+      "practice": 2800
+    },
+    {
+      "id": 241,
+      "level": 101,
+      "times": 1,
+      "money": 480000,
+      "practice": 2900
+    },
+    {
+      "id": 242,
+      "level": 101,
+      "times": 2,
+      "money": 490000,
+      "practice": 2900
+    },
+    {
+      "id": 243,
+      "level": 101,
+      "times": 3,
+      "money": 500000,
+      "practice": 2900
+    },
+    {
+      "id": 244,
+      "level": 101,
+      "times": 4,
+      "money": 510000,
+      "practice": 2900
+    },
+    {
+      "id": 245,
+      "level": 101,
+      "times": 5,
+      "money": 520000,
+      "practice": 2900
+    },
+    {
+      "id": 246,
+      "level": 101,
+      "times": 6,
+      "money": 530000,
+      "practice": 2900
+    },
+    {
+      "id": 247,
+      "level": 101,
+      "times": 7,
+      "money": 540000,
+      "practice": 2900
+    },
+    {
+      "id": 248,
+      "level": 101,
+      "times": 8,
+      "money": 550000,
+      "practice": 2900
+    },
+    {
+      "id": 249,
+      "level": 101,
+      "times": 9,
+      "money": 560000,
+      "practice": 2900
+    },
+    {
+      "id": 250,
+      "level": 101,
+      "times": 10,
+      "money": 570000,
+      "practice": 2900
+    },
+    {
+      "id": 251,
+      "level": 101,
+      "times": 11,
+      "money": 580000,
+      "practice": 2900
+    },
+    {
+      "id": 252,
+      "level": 101,
+      "times": 12,
+      "money": 590000,
+      "practice": 2900
+    },
+    {
+      "id": 253,
+      "level": 101,
+      "times": 13,
+      "money": 600000,
+      "practice": 2900
+    },
+    {
+      "id": 254,
+      "level": 101,
+      "times": 14,
+      "money": 610000,
+      "practice": 2900
+    },
+    {
+      "id": 255,
+      "level": 101,
+      "times": 15,
+      "money": 620000,
+      "practice": 2900
+    },
+    {
+      "id": 256,
+      "level": 101,
+      "times": 16,
+      "money": 630000,
+      "practice": 2900
+    },
+    {
+      "id": 257,
+      "level": 101,
+      "times": 17,
+      "money": 640000,
+      "practice": 2900
+    },
+    {
+      "id": 258,
+      "level": 101,
+      "times": 18,
+      "money": 650000,
+      "practice": 2900
+    },
+    {
+      "id": 259,
+      "level": 101,
+      "times": 19,
+      "money": 660000,
+      "practice": 2900
+    },
+    {
+      "id": 260,
+      "level": 101,
+      "times": 20,
+      "money": 670000,
+      "practice": 2900
+    },
+    {
+      "id": 261,
+      "level": 102,
+      "times": 1,
+      "money": 500000,
+      "practice": 3000
+    },
+    {
+      "id": 262,
+      "level": 102,
+      "times": 2,
+      "money": 510000,
+      "practice": 3000
+    },
+    {
+      "id": 263,
+      "level": 102,
+      "times": 3,
+      "money": 520000,
+      "practice": 3000
+    },
+    {
+      "id": 264,
+      "level": 102,
+      "times": 4,
+      "money": 530000,
+      "practice": 3000
+    },
+    {
+      "id": 265,
+      "level": 102,
+      "times": 5,
+      "money": 540000,
+      "practice": 3000
+    },
+    {
+      "id": 266,
+      "level": 102,
+      "times": 6,
+      "money": 550000,
+      "practice": 3000
+    },
+    {
+      "id": 267,
+      "level": 102,
+      "times": 7,
+      "money": 560000,
+      "practice": 3000
+    },
+    {
+      "id": 268,
+      "level": 102,
+      "times": 8,
+      "money": 570000,
+      "practice": 3000
+    },
+    {
+      "id": 269,
+      "level": 102,
+      "times": 9,
+      "money": 580000,
+      "practice": 3000
+    },
+    {
+      "id": 270,
+      "level": 102,
+      "times": 10,
+      "money": 590000,
+      "practice": 3000
+    },
+    {
+      "id": 271,
+      "level": 102,
+      "times": 11,
+      "money": 600000,
+      "practice": 3000
+    },
+    {
+      "id": 272,
+      "level": 102,
+      "times": 12,
+      "money": 610000,
+      "practice": 3000
+    },
+    {
+      "id": 273,
+      "level": 102,
+      "times": 13,
+      "money": 620000,
+      "practice": 3000
+    },
+    {
+      "id": 274,
+      "level": 102,
+      "times": 14,
+      "money": 630000,
+      "practice": 3000
+    },
+    {
+      "id": 275,
+      "level": 102,
+      "times": 15,
+      "money": 640000,
+      "practice": 3000
+    },
+    {
+      "id": 276,
+      "level": 102,
+      "times": 16,
+      "money": 650000,
+      "practice": 3000
+    },
+    {
+      "id": 277,
+      "level": 102,
+      "times": 17,
+      "money": 660000,
+      "practice": 3000
+    },
+    {
+      "id": 278,
+      "level": 102,
+      "times": 18,
+      "money": 670000,
+      "practice": 3000
+    },
+    {
+      "id": 279,
+      "level": 102,
+      "times": 19,
+      "money": 680000,
+      "practice": 3000
+    },
+    {
+      "id": 280,
+      "level": 102,
+      "times": 20,
+      "money": 690000,
+      "practice": 3000
+    },
+    {
+      "id": 281,
+      "level": 103,
+      "times": 1,
+      "money": 520000,
+      "practice": 3100
+    },
+    {
+      "id": 282,
+      "level": 103,
+      "times": 2,
+      "money": 530000,
+      "practice": 3100
+    },
+    {
+      "id": 283,
+      "level": 103,
+      "times": 3,
+      "money": 540000,
+      "practice": 3100
+    },
+    {
+      "id": 284,
+      "level": 103,
+      "times": 4,
+      "money": 550000,
+      "practice": 3100
+    },
+    {
+      "id": 285,
+      "level": 103,
+      "times": 5,
+      "money": 560000,
+      "practice": 3100
+    },
+    {
+      "id": 286,
+      "level": 103,
+      "times": 6,
+      "money": 570000,
+      "practice": 3100
+    },
+    {
+      "id": 287,
+      "level": 103,
+      "times": 7,
+      "money": 580000,
+      "practice": 3100
+    },
+    {
+      "id": 288,
+      "level": 103,
+      "times": 8,
+      "money": 590000,
+      "practice": 3100
+    },
+    {
+      "id": 289,
+      "level": 103,
+      "times": 9,
+      "money": 600000,
+      "practice": 3100
+    },
+    {
+      "id": 290,
+      "level": 103,
+      "times": 10,
+      "money": 610000,
+      "practice": 3100
+    },
+    {
+      "id": 291,
+      "level": 103,
+      "times": 11,
+      "money": 620000,
+      "practice": 3100
+    },
+    {
+      "id": 292,
+      "level": 103,
+      "times": 12,
+      "money": 630000,
+      "practice": 3100
+    },
+    {
+      "id": 293,
+      "level": 103,
+      "times": 13,
+      "money": 640000,
+      "practice": 3100
+    },
+    {
+      "id": 294,
+      "level": 103,
+      "times": 14,
+      "money": 650000,
+      "practice": 3100
+    },
+    {
+      "id": 295,
+      "level": 103,
+      "times": 15,
+      "money": 660000,
+      "practice": 3100
+    },
+    {
+      "id": 296,
+      "level": 103,
+      "times": 16,
+      "money": 670000,
+      "practice": 3100
+    },
+    {
+      "id": 297,
+      "level": 103,
+      "times": 17,
+      "money": 680000,
+      "practice": 3100
+    },
+    {
+      "id": 298,
+      "level": 103,
+      "times": 18,
+      "money": 690000,
+      "practice": 3100
+    },
+    {
+      "id": 299,
+      "level": 103,
+      "times": 19,
+      "money": 700000,
+      "practice": 3100
+    },
+    {
+      "id": 300,
+      "level": 103,
+      "times": 20,
+      "money": 710000,
+      "practice": 3100
+    },
+    {
+      "id": 301,
+      "level": 104,
+      "times": 1,
+      "money": 540000,
+      "practice": 3200
+    },
+    {
+      "id": 302,
+      "level": 104,
+      "times": 2,
+      "money": 550000,
+      "practice": 3200
+    },
+    {
+      "id": 303,
+      "level": 104,
+      "times": 3,
+      "money": 560000,
+      "practice": 3200
+    },
+    {
+      "id": 304,
+      "level": 104,
+      "times": 4,
+      "money": 570000,
+      "practice": 3200
+    },
+    {
+      "id": 305,
+      "level": 104,
+      "times": 5,
+      "money": 580000,
+      "practice": 3200
+    },
+    {
+      "id": 306,
+      "level": 104,
+      "times": 6,
+      "money": 590000,
+      "practice": 3200
+    },
+    {
+      "id": 307,
+      "level": 104,
+      "times": 7,
+      "money": 600000,
+      "practice": 3200
+    },
+    {
+      "id": 308,
+      "level": 104,
+      "times": 8,
+      "money": 610000,
+      "practice": 3200
+    },
+    {
+      "id": 309,
+      "level": 104,
+      "times": 9,
+      "money": 620000,
+      "practice": 3200
+    },
+    {
+      "id": 310,
+      "level": 104,
+      "times": 10,
+      "money": 630000,
+      "practice": 3200
+    },
+    {
+      "id": 311,
+      "level": 104,
+      "times": 11,
+      "money": 640000,
+      "practice": 3200
+    },
+    {
+      "id": 312,
+      "level": 104,
+      "times": 12,
+      "money": 650000,
+      "practice": 3200
+    },
+    {
+      "id": 313,
+      "level": 104,
+      "times": 13,
+      "money": 660000,
+      "practice": 3200
+    },
+    {
+      "id": 314,
+      "level": 104,
+      "times": 14,
+      "money": 670000,
+      "practice": 3200
+    },
+    {
+      "id": 315,
+      "level": 104,
+      "times": 15,
+      "money": 680000,
+      "practice": 3200
+    },
+    {
+      "id": 316,
+      "level": 104,
+      "times": 16,
+      "money": 690000,
+      "practice": 3200
+    },
+    {
+      "id": 317,
+      "level": 104,
+      "times": 17,
+      "money": 700000,
+      "practice": 3200
+    },
+    {
+      "id": 318,
+      "level": 104,
+      "times": 18,
+      "money": 710000,
+      "practice": 3200
+    },
+    {
+      "id": 319,
+      "level": 104,
+      "times": 19,
+      "money": 720000,
+      "practice": 3200
+    },
+    {
+      "id": 320,
+      "level": 104,
+      "times": 20,
+      "money": 730000,
+      "practice": 3200
+    },
+    {
+      "id": 321,
+      "level": 105,
+      "times": 1,
+      "money": 560000,
+      "practice": 3300
+    },
+    {
+      "id": 322,
+      "level": 105,
+      "times": 2,
+      "money": 570000,
+      "practice": 3300
+    },
+    {
+      "id": 323,
+      "level": 105,
+      "times": 3,
+      "money": 580000,
+      "practice": 3300
+    },
+    {
+      "id": 324,
+      "level": 105,
+      "times": 4,
+      "money": 590000,
+      "practice": 3300
+    },
+    {
+      "id": 325,
+      "level": 105,
+      "times": 5,
+      "money": 600000,
+      "practice": 3300
+    },
+    {
+      "id": 326,
+      "level": 105,
+      "times": 6,
+      "money": 610000,
+      "practice": 3300
+    },
+    {
+      "id": 327,
+      "level": 105,
+      "times": 7,
+      "money": 620000,
+      "practice": 3300
+    },
+    {
+      "id": 328,
+      "level": 105,
+      "times": 8,
+      "money": 630000,
+      "practice": 3300
+    },
+    {
+      "id": 329,
+      "level": 105,
+      "times": 9,
+      "money": 640000,
+      "practice": 3300
+    },
+    {
+      "id": 330,
+      "level": 105,
+      "times": 10,
+      "money": 650000,
+      "practice": 3300
+    },
+    {
+      "id": 331,
+      "level": 105,
+      "times": 11,
+      "money": 660000,
+      "practice": 3300
+    },
+    {
+      "id": 332,
+      "level": 105,
+      "times": 12,
+      "money": 670000,
+      "practice": 3300
+    },
+    {
+      "id": 333,
+      "level": 105,
+      "times": 13,
+      "money": 680000,
+      "practice": 3300
+    },
+    {
+      "id": 334,
+      "level": 105,
+      "times": 14,
+      "money": 690000,
+      "practice": 3300
+    },
+    {
+      "id": 335,
+      "level": 105,
+      "times": 15,
+      "money": 700000,
+      "practice": 3300
+    },
+    {
+      "id": 336,
+      "level": 105,
+      "times": 16,
+      "money": 710000,
+      "practice": 3300
+    },
+    {
+      "id": 337,
+      "level": 105,
+      "times": 17,
+      "money": 720000,
+      "practice": 3300
+    },
+    {
+      "id": 338,
+      "level": 105,
+      "times": 18,
+      "money": 730000,
+      "practice": 3300
+    },
+    {
+      "id": 339,
+      "level": 105,
+      "times": 19,
+      "money": 740000,
+      "practice": 3300
+    },
+    {
+      "id": 340,
+      "level": 105,
+      "times": 20,
+      "money": 750000,
+      "practice": 3300
+    },
+    {
+      "id": 341,
+      "level": 106,
+      "times": 1,
+      "money": 580000,
+      "practice": 3400
+    },
+    {
+      "id": 342,
+      "level": 106,
+      "times": 2,
+      "money": 590000,
+      "practice": 3400
+    },
+    {
+      "id": 343,
+      "level": 106,
+      "times": 3,
+      "money": 600000,
+      "practice": 3400
+    },
+    {
+      "id": 344,
+      "level": 106,
+      "times": 4,
+      "money": 610000,
+      "practice": 3400
+    },
+    {
+      "id": 345,
+      "level": 106,
+      "times": 5,
+      "money": 620000,
+      "practice": 3400
+    },
+    {
+      "id": 346,
+      "level": 106,
+      "times": 6,
+      "money": 630000,
+      "practice": 3400
+    },
+    {
+      "id": 347,
+      "level": 106,
+      "times": 7,
+      "money": 640000,
+      "practice": 3400
+    },
+    {
+      "id": 348,
+      "level": 106,
+      "times": 8,
+      "money": 650000,
+      "practice": 3400
+    },
+    {
+      "id": 349,
+      "level": 106,
+      "times": 9,
+      "money": 660000,
+      "practice": 3400
+    },
+    {
+      "id": 350,
+      "level": 106,
+      "times": 10,
+      "money": 670000,
+      "practice": 3400
+    },
+    {
+      "id": 351,
+      "level": 106,
+      "times": 11,
+      "money": 680000,
+      "practice": 3400
+    },
+    {
+      "id": 352,
+      "level": 106,
+      "times": 12,
+      "money": 690000,
+      "practice": 3400
+    },
+    {
+      "id": 353,
+      "level": 106,
+      "times": 13,
+      "money": 700000,
+      "practice": 3400
+    },
+    {
+      "id": 354,
+      "level": 106,
+      "times": 14,
+      "money": 710000,
+      "practice": 3400
+    },
+    {
+      "id": 355,
+      "level": 106,
+      "times": 15,
+      "money": 720000,
+      "practice": 3400
+    },
+    {
+      "id": 356,
+      "level": 106,
+      "times": 16,
+      "money": 730000,
+      "practice": 3400
+    },
+    {
+      "id": 357,
+      "level": 106,
+      "times": 17,
+      "money": 740000,
+      "practice": 3400
+    },
+    {
+      "id": 358,
+      "level": 106,
+      "times": 18,
+      "money": 750000,
+      "practice": 3400
+    },
+    {
+      "id": 359,
+      "level": 106,
+      "times": 19,
+      "money": 760000,
+      "practice": 3400
+    },
+    {
+      "id": 360,
+      "level": 106,
+      "times": 20,
+      "money": 770000,
+      "practice": 3400
+    },
+    {
+      "id": 361,
+      "level": 107,
+      "times": 1,
+      "money": 600000,
+      "practice": 3500
+    },
+    {
+      "id": 362,
+      "level": 107,
+      "times": 2,
+      "money": 610000,
+      "practice": 3500
+    },
+    {
+      "id": 363,
+      "level": 107,
+      "times": 3,
+      "money": 620000,
+      "practice": 3500
+    },
+    {
+      "id": 364,
+      "level": 107,
+      "times": 4,
+      "money": 630000,
+      "practice": 3500
+    },
+    {
+      "id": 365,
+      "level": 107,
+      "times": 5,
+      "money": 640000,
+      "practice": 3500
+    },
+    {
+      "id": 366,
+      "level": 107,
+      "times": 6,
+      "money": 650000,
+      "practice": 3500
+    },
+    {
+      "id": 367,
+      "level": 107,
+      "times": 7,
+      "money": 660000,
+      "practice": 3500
+    },
+    {
+      "id": 368,
+      "level": 107,
+      "times": 8,
+      "money": 670000,
+      "practice": 3500
+    },
+    {
+      "id": 369,
+      "level": 107,
+      "times": 9,
+      "money": 680000,
+      "practice": 3500
+    },
+    {
+      "id": 370,
+      "level": 107,
+      "times": 10,
+      "money": 690000,
+      "practice": 3500
+    },
+    {
+      "id": 371,
+      "level": 107,
+      "times": 11,
+      "money": 700000,
+      "practice": 3500
+    },
+    {
+      "id": 372,
+      "level": 107,
+      "times": 12,
+      "money": 710000,
+      "practice": 3500
+    },
+    {
+      "id": 373,
+      "level": 107,
+      "times": 13,
+      "money": 720000,
+      "practice": 3500
+    },
+    {
+      "id": 374,
+      "level": 107,
+      "times": 14,
+      "money": 730000,
+      "practice": 3500
+    },
+    {
+      "id": 375,
+      "level": 107,
+      "times": 15,
+      "money": 740000,
+      "practice": 3500
+    },
+    {
+      "id": 376,
+      "level": 107,
+      "times": 16,
+      "money": 750000,
+      "practice": 3500
+    },
+    {
+      "id": 377,
+      "level": 107,
+      "times": 17,
+      "money": 760000,
+      "practice": 3500
+    },
+    {
+      "id": 378,
+      "level": 107,
+      "times": 18,
+      "money": 770000,
+      "practice": 3500
+    },
+    {
+      "id": 379,
+      "level": 107,
+      "times": 19,
+      "money": 780000,
+      "practice": 3500
+    },
+    {
+      "id": 380,
+      "level": 107,
+      "times": 20,
+      "money": 790000,
+      "practice": 3500
+    },
+    {
+      "id": 381,
+      "level": 108,
+      "times": 1,
+      "money": 620000,
+      "practice": 3600
+    },
+    {
+      "id": 382,
+      "level": 108,
+      "times": 2,
+      "money": 630000,
+      "practice": 3600
+    },
+    {
+      "id": 383,
+      "level": 108,
+      "times": 3,
+      "money": 640000,
+      "practice": 3600
+    },
+    {
+      "id": 384,
+      "level": 108,
+      "times": 4,
+      "money": 650000,
+      "practice": 3600
+    },
+    {
+      "id": 385,
+      "level": 108,
+      "times": 5,
+      "money": 660000,
+      "practice": 3600
+    },
+    {
+      "id": 386,
+      "level": 108,
+      "times": 6,
+      "money": 670000,
+      "practice": 3600
+    },
+    {
+      "id": 387,
+      "level": 108,
+      "times": 7,
+      "money": 680000,
+      "practice": 3600
+    },
+    {
+      "id": 388,
+      "level": 108,
+      "times": 8,
+      "money": 690000,
+      "practice": 3600
+    },
+    {
+      "id": 389,
+      "level": 108,
+      "times": 9,
+      "money": 700000,
+      "practice": 3600
+    },
+    {
+      "id": 390,
+      "level": 108,
+      "times": 10,
+      "money": 710000,
+      "practice": 3600
+    },
+    {
+      "id": 391,
+      "level": 108,
+      "times": 11,
+      "money": 720000,
+      "practice": 3600
+    },
+    {
+      "id": 392,
+      "level": 108,
+      "times": 12,
+      "money": 730000,
+      "practice": 3600
+    },
+    {
+      "id": 393,
+      "level": 108,
+      "times": 13,
+      "money": 740000,
+      "practice": 3600
+    },
+    {
+      "id": 394,
+      "level": 108,
+      "times": 14,
+      "money": 750000,
+      "practice": 3600
+    },
+    {
+      "id": 395,
+      "level": 108,
+      "times": 15,
+      "money": 760000,
+      "practice": 3600
+    },
+    {
+      "id": 396,
+      "level": 108,
+      "times": 16,
+      "money": 770000,
+      "practice": 3600
+    },
+    {
+      "id": 397,
+      "level": 108,
+      "times": 17,
+      "money": 780000,
+      "practice": 3600
+    },
+    {
+      "id": 398,
+      "level": 108,
+      "times": 18,
+      "money": 790000,
+      "practice": 3600
+    },
+    {
+      "id": 399,
+      "level": 108,
+      "times": 19,
+      "money": 800000,
+      "practice": 3600
+    },
+    {
+      "id": 400,
+      "level": 108,
+      "times": 20,
+      "money": 810000,
+      "practice": 3600
+    },
+    {
+      "id": 401,
+      "level": 109,
+      "times": 1,
+      "money": 640000,
+      "practice": 3700
+    },
+    {
+      "id": 402,
+      "level": 109,
+      "times": 2,
+      "money": 650000,
+      "practice": 3700
+    },
+    {
+      "id": 403,
+      "level": 109,
+      "times": 3,
+      "money": 660000,
+      "practice": 3700
+    },
+    {
+      "id": 404,
+      "level": 109,
+      "times": 4,
+      "money": 670000,
+      "practice": 3700
+    },
+    {
+      "id": 405,
+      "level": 109,
+      "times": 5,
+      "money": 680000,
+      "practice": 3700
+    },
+    {
+      "id": 406,
+      "level": 109,
+      "times": 6,
+      "money": 690000,
+      "practice": 3700
+    },
+    {
+      "id": 407,
+      "level": 109,
+      "times": 7,
+      "money": 700000,
+      "practice": 3700
+    },
+    {
+      "id": 408,
+      "level": 109,
+      "times": 8,
+      "money": 710000,
+      "practice": 3700
+    },
+    {
+      "id": 409,
+      "level": 109,
+      "times": 9,
+      "money": 720000,
+      "practice": 3700
+    },
+    {
+      "id": 410,
+      "level": 109,
+      "times": 10,
+      "money": 730000,
+      "practice": 3700
+    },
+    {
+      "id": 411,
+      "level": 109,
+      "times": 11,
+      "money": 740000,
+      "practice": 3700
+    },
+    {
+      "id": 412,
+      "level": 109,
+      "times": 12,
+      "money": 750000,
+      "practice": 3700
+    },
+    {
+      "id": 413,
+      "level": 109,
+      "times": 13,
+      "money": 760000,
+      "practice": 3700
+    },
+    {
+      "id": 414,
+      "level": 109,
+      "times": 14,
+      "money": 770000,
+      "practice": 3700
+    },
+    {
+      "id": 415,
+      "level": 109,
+      "times": 15,
+      "money": 780000,
+      "practice": 3700
+    },
+    {
+      "id": 416,
+      "level": 109,
+      "times": 16,
+      "money": 790000,
+      "practice": 3700
+    },
+    {
+      "id": 417,
+      "level": 109,
+      "times": 17,
+      "money": 800000,
+      "practice": 3700
+    },
+    {
+      "id": 418,
+      "level": 109,
+      "times": 18,
+      "money": 810000,
+      "practice": 3700
+    },
+    {
+      "id": 419,
+      "level": 109,
+      "times": 19,
+      "money": 820000,
+      "practice": 3700
+    },
+    {
+      "id": 420,
+      "level": 109,
+      "times": 20,
+      "money": 830000,
+      "practice": 3700
+    },
+    {
+      "id": 421,
+      "level": 110,
+      "times": 1,
+      "money": 660000,
+      "practice": 3800
+    },
+    {
+      "id": 422,
+      "level": 110,
+      "times": 2,
+      "money": 670000,
+      "practice": 3800
+    },
+    {
+      "id": 423,
+      "level": 110,
+      "times": 3,
+      "money": 680000,
+      "practice": 3800
+    },
+    {
+      "id": 424,
+      "level": 110,
+      "times": 4,
+      "money": 690000,
+      "practice": 3800
+    },
+    {
+      "id": 425,
+      "level": 110,
+      "times": 5,
+      "money": 700000,
+      "practice": 3800
+    },
+    {
+      "id": 426,
+      "level": 110,
+      "times": 6,
+      "money": 710000,
+      "practice": 3800
+    },
+    {
+      "id": 427,
+      "level": 110,
+      "times": 7,
+      "money": 720000,
+      "practice": 3800
+    },
+    {
+      "id": 428,
+      "level": 110,
+      "times": 8,
+      "money": 730000,
+      "practice": 3800
+    },
+    {
+      "id": 429,
+      "level": 110,
+      "times": 9,
+      "money": 740000,
+      "practice": 3800
+    },
+    {
+      "id": 430,
+      "level": 110,
+      "times": 10,
+      "money": 750000,
+      "practice": 3800
+    },
+    {
+      "id": 431,
+      "level": 110,
+      "times": 11,
+      "money": 760000,
+      "practice": 3800
+    },
+    {
+      "id": 432,
+      "level": 110,
+      "times": 12,
+      "money": 770000,
+      "practice": 3800
+    },
+    {
+      "id": 433,
+      "level": 110,
+      "times": 13,
+      "money": 780000,
+      "practice": 3800
+    },
+    {
+      "id": 434,
+      "level": 110,
+      "times": 14,
+      "money": 790000,
+      "practice": 3800
+    },
+    {
+      "id": 435,
+      "level": 110,
+      "times": 15,
+      "money": 800000,
+      "practice": 3800
+    },
+    {
+      "id": 436,
+      "level": 110,
+      "times": 16,
+      "money": 810000,
+      "practice": 3800
+    },
+    {
+      "id": 437,
+      "level": 110,
+      "times": 17,
+      "money": 820000,
+      "practice": 3800
+    },
+    {
+      "id": 438,
+      "level": 110,
+      "times": 18,
+      "money": 830000,
+      "practice": 3800
+    },
+    {
+      "id": 439,
+      "level": 110,
+      "times": 19,
+      "money": 840000,
+      "practice": 3800
+    },
+    {
+      "id": 440,
+      "level": 110,
+      "times": 20,
+      "money": 850000,
+      "practice": 3800
+    },
+    {
+      "id": 441,
+      "level": 88,
+      "times": 1,
+      "money": 220000,
+      "practice": 1600
+    },
+    {
+      "id": 442,
+      "level": 88,
+      "times": 2,
+      "money": 230000,
+      "practice": 1600
+    },
+    {
+      "id": 443,
+      "level": 88,
+      "times": 3,
+      "money": 240000,
+      "practice": 1600
+    },
+    {
+      "id": 444,
+      "level": 88,
+      "times": 4,
+      "money": 250000,
+      "practice": 1600
+    },
+    {
+      "id": 445,
+      "level": 88,
+      "times": 5,
+      "money": 260000,
+      "practice": 1600
+    },
+    {
+      "id": 446,
+      "level": 88,
+      "times": 6,
+      "money": 270000,
+      "practice": 1600
+    },
+    {
+      "id": 447,
+      "level": 88,
+      "times": 7,
+      "money": 280000,
+      "practice": 1600
+    },
+    {
+      "id": 448,
+      "level": 88,
+      "times": 8,
+      "money": 290000,
+      "practice": 1600
+    },
+    {
+      "id": 449,
+      "level": 88,
+      "times": 9,
+      "money": 300000,
+      "practice": 1600
+    },
+    {
+      "id": 450,
+      "level": 88,
+      "times": 10,
+      "money": 310000,
+      "practice": 1600
+    },
+    {
+      "id": 451,
+      "level": 88,
+      "times": 11,
+      "money": 320000,
+      "practice": 1600
+    },
+    {
+      "id": 452,
+      "level": 88,
+      "times": 12,
+      "money": 330000,
+      "practice": 1600
+    },
+    {
+      "id": 453,
+      "level": 88,
+      "times": 13,
+      "money": 340000,
+      "practice": 1600
+    },
+    {
+      "id": 454,
+      "level": 88,
+      "times": 14,
+      "money": 350000,
+      "practice": 1600
+    },
+    {
+      "id": 455,
+      "level": 88,
+      "times": 15,
+      "money": 360000,
+      "practice": 1600
+    },
+    {
+      "id": 456,
+      "level": 88,
+      "times": 16,
+      "money": 370000,
+      "practice": 1600
+    },
+    {
+      "id": 457,
+      "level": 88,
+      "times": 17,
+      "money": 380000,
+      "practice": 1600
+    },
+    {
+      "id": 458,
+      "level": 88,
+      "times": 18,
+      "money": 390000,
+      "practice": 1600
+    },
+    {
+      "id": 459,
+      "level": 88,
+      "times": 19,
+      "money": 400000,
+      "practice": 1600
+    },
+    {
+      "id": 460,
+      "level": 88,
+      "times": 20,
+      "money": 410000,
+      "practice": 1600
+    }
+  ]
+}

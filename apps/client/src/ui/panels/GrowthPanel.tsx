@@ -13,6 +13,7 @@ import { SpiritPanel } from './spirit/SpiritPanel';
 import { Wp8ProgressionPanel } from './p7/Wp8ProgressionPanel';
 import { TechTreeCanvas } from './growth/TechTreeCanvas';
 import { TechScrollBoard } from './growth/TechScrollBoard';
+import { PracticeExchangeSection } from './practice/PracticeExchangeSection';
 
 const FOUR_SYMBOLS: ReadonlyArray<{ key: string; label: string; patterns: readonly string[] }> = [
   { key: 'AZURE_DRAGON', label: '东方青龙', patterns: ['青龙', '角', '亢', '氐', '房', '心', '尾', '箕'] },
@@ -35,6 +36,7 @@ const TABS: readonly StageTab[] = [
   { key: 'fairy', label: '灵兽' },
   { key: 'tech', label: '科技树' },
   { key: 'progression', label: '兵书·升阶·星盘' },
+  { key: 'practice-exchange', label: '修为兑换' },
 ];
 
 interface SpiritDef {
@@ -85,7 +87,7 @@ export function GrowthPanel({
   initialTab,
   playerLevel,
 }: {
-  initialTab?: GrowthTabKey;
+  initialTab?: GrowthTabKey | 'practice-exchange';
   /** 可选：显式指定主公等级（未传时读取 player-store 当前快照） */
   playerLevel?: number | null;
 } = {}) {
@@ -569,6 +571,8 @@ export function GrowthPanel({
             <Wp8ProgressionPanel />
           </FeatureGate>
         ) : null}
+
+        {tab === 'practice-exchange' ? <PracticeExchangeSection /> : null}
       </StageShell>
     </div>
   );

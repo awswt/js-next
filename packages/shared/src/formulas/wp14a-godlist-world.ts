@@ -348,7 +348,6 @@ export function summarizeGodListBonuses(
   let claimedAchievementCount = 0;
   for (const achievement of config.chengjius) {
     if (!claimed.has(achievement.id)) continue;
-    if (totalSlotLevels < achievement.needlevel) continue;
     claimedAchievementCount += 1;
     addEffect(total, achievement.type, achievement.param);
   }
@@ -367,6 +366,9 @@ export function summarizeGodListBonuses(
     claimedAchievementCount,
   };
 }
+
+/** Wave 6A（T6A-4 闭环）：显式勾选「使用神格石补足」时，每 1 点缺失神格元素材料折算的神格石（铭石 stone）单价。 */
+export const GOD_SLOT_STONE_PER_ELEMENT_UNIT = 10;
 
 export function buildGodSlotView(
   config: Wp14aGodListWorldConfig,
@@ -390,6 +392,7 @@ export function buildGodSlotView(
             param: row.param,
           })),
           materials,
+          stoneUnitPrice: GOD_SLOT_STONE_PER_ELEMENT_UNIT,
         }
       : null;
   return {
@@ -410,7 +413,8 @@ export function buildGodSlotView(
 export function buildGodAchievementView(
   achievement: Wp14aGodChengjiu,
   claimedIds: readonly number[],
-  totalSlotLevels: number,
+  effectiveSlotLevel: number,
+  prevTierClaimed = true,
 ): Wp14aGodAchievementView {
   const claimed = claimedIds.includes(achievement.id);
   return {
@@ -421,7 +425,7 @@ export function buildGodAchievementView(
     type: achievement.type,
     param: achievement.param,
     claimed,
-    claimable: !claimed && totalSlotLevels >= achievement.needlevel,
+    claimable: !claimed && prevTierClaimed && effectiveSlotLevel >= achievement.needlevel,
   };
 }
 
