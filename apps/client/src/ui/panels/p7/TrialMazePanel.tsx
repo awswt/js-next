@@ -35,11 +35,100 @@ const TILE_ICON: Record<number, string> = {
 };
 
 const DIR_LABELS: Record<number, string> = { 0: '左', 1: '右', 2: '上', 3: '下' };
-const TYPE_ORDER = [2, 4, 8, 6];
-const TYPE_FALLBACK: Record<number, string> = { 2: '寻游迷宫', 4: '隐藏迷宫', 8: '资源迷宫', 6: '限时试炼' };
+const TYPE_ORDER = [1, 2, 4, 3];
+const TYPE_FALLBACK: Record<number, string> = { 1: '寻游迷宫', 2: '隐藏迷宫', 4: '资源迷宫', 3: '限时活动' };
+const LIST_STATUS_LABEL: Record<string, string> = {
+  WINDOW_CLOSED: '未开启',
+  LOCKED: '未解锁',
+  IN_PROGRESS: '探索中',
+  FINISHED: '已通关',
+  ABANDONED: '已放弃',
+  HP_0: '生命耗尽',
+  TURN_0: '回合用尽',
+};
+
+function listStatusLabel(item: TrialMazeListResponse['mazes'][number]): string {
+  return LIST_STATUS_LABEL[item.status] ?? `Lv.${item.level}`;
+}
+
+type ListItemStatus = TrialMazeListResponse['mazes'][number]['status'];
+
+/** 本地列表状态与服务端 `GET /maze/list` 保持一致：ACTIVE→IN_PROGRESS，其余终态原样映射。 */
+function toListStatus(status: TrialMazeRunView['status']): ListItemStatus {
+  return status === 'ACTIVE' ? 'IN_PROGRESS' : status;
+}
+
+const RESULT_COPY: Record<Exclude<TrialMazeRunView['status'], 'ACTIVE'>, { title: string; desc: (run: TrialMazeRunView) => string }> = {
+  FINISHED: {
+    title: '迷宫已通关/结算',
+    desc: (run) => `共经历 ${run.player.turn} 回合，奖励已由服务端发放。`,
+  },
+  HP_0: {
+    title: '生命耗尽，探索中止',
+    desc: () => '生命值归零，本局结束；可再次进入重新生成一轮棋盘。',
+  },
+  ABANDONED: {
+    title: '已退出迷宫（未通关）',
+    desc: () => '主动退出不会解锁下一座迷宫；可再次进入重新挑战。',
+  },
+  TURN_0: {
+    title: '回合用尽，探索中止',
+    desc: (run) => `本局 ${run.turnLimit} 回合已用尽且未抵达出口；可再次进入重新生成一轮棋盘。`,
+  },
+};
 
 const CHIP_BTN = `inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[rgba(236,217,173,0.32)] px-2.5 text-[11px] text-[#e8c982] disabled:opacity-45 ${FOCUS_RING}`;
 const GOLD_BTN = `inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg border border-[#e8c982]/55 bg-[#e8c982]/12 px-3 text-[12px] font-semibold text-[#e8c982] disabled:opacity-45 ${FOCUS_RING}`;
+
+/** 购买类动作：服务端会扣元宝并写 player_consume_ledger 幂等流水。 */
+const MAZE_PURCHASE_ACTIONS: ReadonlySet<number> = new Set([
+  TRIAL_MAZE_ACTION.BUY_STAMINA,
+  TRIAL_MAZE_ACTION.BUY_REMOTE_DICE,
+  TRIAL_MAZE_ACTION.BUY_STAMINA_MOVE,
+  TRIAL_MAZE_ACTION.BUY_STAMINA_REMOTE_DICE,
+]);
+
+export function isMazePurchaseAction(action: number): boolean {
+  return MAZE_PURCHASE_ACTIONS.has(action);
+}
+
+let mazePurchaseKeySequence = 0;
+
+/** 生成一次购买意图的幂等键（1..128 字符，全局唯一）。 */
+export function createMazePurchaseIntentKey(trialId: number, action: number): string {
+  mazePurchaseKeySequence += 1;
+  const randomPart =
+    typeof globalThis.crypto?.randomUUID === 'function'
+      ? globalThis.crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}-${mazePurchaseKeySequence}`;
+  return `maze:${trialId}:${action}:${randomPart}`;
+}
+
+export interface MazePurchaseIntentTracker {
+  /**
+   * 同一 (trialId, action) 的失败重试复用同一 key；切换迷宫/动作或上次已拿到服务端响应后生成新 key。
+   * 服务端对「同 key 不同用途/不同迷宫」会返回 CONFLICT，因此复用前必须同时匹配 trialId 与 action。
+   */
+  keyFor(trialId: number, action: number): string;
+  /** 服务端已返回明确响应（含业务失败）：结束本次意图；HTTP/网络异常时不要调用，以便重试复用同一 key。 */
+  complete(): void;
+}
+
+export function createMazePurchaseIntentTracker(
+  createKey: (trialId: number, action: number) => string = createMazePurchaseIntentKey,
+): MazePurchaseIntentTracker {
+  let pending: { trialId: number; action: number; key: string } | null = null;
+  return {
+    keyFor(trialId, action) {
+      if (pending && pending.trialId === trialId && pending.action === action) return pending.key;
+      pending = { trialId, action, key: createKey(trialId, action) };
+      return pending.key;
+    },
+    complete() {
+      pending = null;
+    },
+  };
+}
 
 function tileClass(cell: TrialMazeBoardCell): string {
   switch (cell.type) {
@@ -120,6 +209,9 @@ export function TrialMazeBoard({
     }
   }
   const cells = currentRun ? [...currentRun.board.cells].sort((a, b) => a.y - b.y || a.x - b.x) : [];
+  // 服务端下发坐标已归一化到 0 起，这里再按实际最小坐标做一次偏移，避免任何负坐标/稀疏坐标直接当网格索引。
+  const minCellX = cells.length > 0 ? Math.min(...cells.map((cell) => cell.x)) : 0;
+  const minCellY = cells.length > 0 ? Math.min(...cells.map((cell) => cell.y)) : 0;
   const gridStyle = currentRun
     ? {
         display: 'grid',
@@ -175,16 +267,11 @@ export function TrialMazeBoard({
                       {locked ? <Lock size={11} aria-hidden="true" className="shrink-0" /> : null}
                       <span className="truncate">{item.name}</span>
                     </span>
-                    <span className="shrink-0 text-[10px] tabular text-[#d5dceb]/55">
-                      {item.status === 'WINDOW_CLOSED'
-                        ? '未开启'
-                        : item.status === 'LOCKED'
-                          ? '未解锁'
-                          : item.status === 'IN_PROGRESS'
-                            ? '探索中'
-                            : item.status === 'FINISHED'
-                              ? '已完成'
-                              : `Lv.${item.level}`}
+                    <span
+                      data-testid={`maze-list-status-${item.trialId}`}
+                      className="shrink-0 text-[10px] tabular text-[#d5dceb]/55"
+                    >
+                      {listStatusLabel(item)}
                     </span>
                   </button>
                 );
@@ -208,18 +295,36 @@ export function TrialMazeBoard({
                   </span>
                 </div>
                 <div className="text-[11px] text-[#d5dceb]/70">
-                  推荐等级 Lv.{activeItem.level} · 进入等级 Lv.{activeItem.enterLevel}
-                  {currentRun ? ` · 第 ${currentRun.player.turn} 回合 · 种子 ${currentRun.seed}` : ''}
+                  <span>
+                    推荐等级 Lv.{activeItem.level} · 进入等级 Lv.{activeItem.enterLevel}
+                  </span>
+                  {currentRun ? (
+                    <>
+                      {' · '}
+                      <span data-testid="maze-turn-info" className="tabular text-[#e8c982]">
+                        {currentRun.turnLimit > 0
+                          ? `回合 ${currentRun.player.turn} / ${currentRun.turnLimit}（剩余 ${currentRun.turnRemaining ?? 0}）`
+                          : `回合 ${currentRun.player.turn} · 不限回合`}
+                      </span>
+                      {` · 种子 ${currentRun.seed}`}
+                    </>
+                  ) : null}
                 </div>
               </div>
               <div className="ml-auto flex flex-wrap items-center gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-lg bg-[#e8c982]/10 px-2 py-1 text-[11px]">
                   体力 <span className="tabular text-[#e8c982]">{stamina.stamina}/{stamina.limit}</span>
                 </span>
+                {/* 迷宫体力是全局资源：任何已有本局的终态（含 ABANDONED / HP_0 / TURN_0 / FINISHED）下仍可购买。 */}
                 <button
                   type="button"
                   data-testid="maze-buy-stamina-btn"
-                  disabled={busy || !currentRun || stamina.stamina >= stamina.limit || stamina.buyTimes >= stamina.buyLimit}
+                  disabled={
+                    busy ||
+                    !currentRun ||
+                    stamina.stamina >= stamina.limit ||
+                    stamina.buyTimes >= stamina.buyLimit
+                  }
                   onClick={onBuyStamina}
                   className={CHIP_BTN}
                 >
@@ -234,7 +339,7 @@ export function TrialMazeBoard({
                 >
                   购买遥控骰子（30 元宝）
                 </button>
-                {currentRun && currentRun.status !== 'FINISHED' ? (
+                {currentRun && currentRun.status === 'ACTIVE' ? (
                   <button
                     type="button"
                     data-testid="maze-settle-btn"
@@ -242,7 +347,7 @@ export function TrialMazeBoard({
                     onClick={onSettle}
                     className={CHIP_BTN}
                   >
-                    结算离开
+                  退出并放弃本局
                   </button>
                 ) : null}
               </div>
@@ -319,7 +424,7 @@ export function TrialMazeBoard({
                           data-testid={`maze-tile-${cell.x}-${cell.y}`}
                           data-block-type={cell.type}
                           title={`${TRIAL_MAZE_BLOCK_LABELS[cell.type] ?? '未知格'} (${cell.x},${cell.y})`}
-                          style={{ gridColumn: cell.x + 1, gridRow: cell.y + 1 }}
+                          style={{ gridColumn: cell.x - minCellX + 1, gridRow: cell.y - minCellY + 1 }}
                           className={`relative flex min-h-[46px] flex-col items-center justify-center rounded-lg border text-[10px] leading-tight ${tileClass(
                             cell,
                           )} ${isDirTarget ? 'ring-2 ring-[#5ec4b6]/80' : ''}`}
@@ -345,16 +450,15 @@ export function TrialMazeBoard({
                 {currentRun.status !== 'ACTIVE' ? (
                   <div
                     data-testid="maze-result"
+                    data-status={currentRun.status}
                     className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e8c982]/45 bg-[#e8c982]/10 px-3 py-2.5"
                   >
                     <div>
-                      <div className="text-[13px] font-semibold text-[#f8f5ec]">
-                        {currentRun.status === 'FINISHED' ? '迷宫探索已结算' : '体力耗尽，探索中止'}
+                      <div data-testid="maze-result-title" className="text-[13px] font-semibold text-[#f8f5ec]">
+                        {RESULT_COPY[currentRun.status].title}
                       </div>
                       <div className="text-[11px] text-[#d5dceb]/70">
-                        {currentRun.status === 'FINISHED'
-                          ? `共经历 ${currentRun.player.turn} 回合，奖励已由服务端发放。`
-                          : '可再次进入重新生成一轮棋盘，或先去购买体力。'}
+                        {RESULT_COPY[currentRun.status].desc(currentRun)}
                       </div>
                     </div>
                     <SealButton variant="primary" data-testid="maze-reenter-btn" disabled={busy} onClick={onEnter} className="px-4">
@@ -572,6 +676,10 @@ export function TrialMazePanel({ initialTrialId, onLaunchBattle }: TrialMazePane
   const [loadError, setLoadError] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const busyRef = useRef(false);
+  const purchaseTrackerRef = useRef<MazePurchaseIntentTracker | null>(null);
+  if (purchaseTrackerRef.current === null) {
+    purchaseTrackerRef.current = createMazePurchaseIntentTracker();
+  }
 
   const launchBattle = useCallback(
     (report: BattleReport, title: string, stageName: string) => {
@@ -625,7 +733,7 @@ export function TrialMazePanel({ initialTrialId, onLaunchBattle }: TrialMazePane
                 stamina: res.run.stamina,
                 mazes: prev.mazes.map((item) =>
                   item.trialId === trialId
-                    ? { ...item, status: res.run.status === 'ACTIVE' ? 'IN_PROGRESS' : 'FINISHED' }
+                    ? { ...item, status: toListStatus(res.run.status) }
                     : item,
                 ),
               }
@@ -669,7 +777,14 @@ export function TrialMazePanel({ initialTrialId, onLaunchBattle }: TrialMazePane
       if (activeTrialId === null) return;
       const trialId = activeTrialId;
       void runAction(key, async () => {
-        const res = await trialMazeApi.action(trialId, request);
+        const isPurchase = isMazePurchaseAction(request.action);
+        const tracker = purchaseTrackerRef.current;
+        // 购买意图携带稳定幂等键：网络/HTTP 失败后同一 (trialId, action) 的重试复用同一 key，
+        // 服务端据此去重不重复扣费；拿到明确响应后 complete()，下一次新购买生成新 key。
+        const payload: TrialMazeActionRequest =
+          isPurchase && tracker ? { ...request, idempotencyKey: tracker.keyFor(trialId, request.action) } : request;
+        const res = await trialMazeApi.action(trialId, payload);
+        if (isPurchase) tracker?.complete();
         applySnapshot(res.playerState);
         setRun(res.run);
         setList((prev) =>
@@ -679,7 +794,7 @@ export function TrialMazePanel({ initialTrialId, onLaunchBattle }: TrialMazePane
                 stamina: res.run.stamina,
                 mazes: prev.mazes.map((item) =>
                   item.trialId === trialId
-                    ? { ...item, status: res.run.status === 'ACTIVE' ? 'IN_PROGRESS' : 'FINISHED' }
+                    ? { ...item, status: toListStatus(res.run.status) }
                     : item,
                 ),
               }

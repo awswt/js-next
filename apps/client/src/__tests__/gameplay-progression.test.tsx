@@ -33,12 +33,18 @@ describe('Phase 9.6 WP1+WP2: 玩法渐进开放与动态抽屉尺寸', () => {
     setGameplayLevelProvider(() => usePlayerStore.getState().snapshot?.player?.level ?? 1);
   });
 
-  it('Lv.1-3 无任何已开放抽屉玩法时隐藏右侧玩法触发键', () => {
+  it('Lv.1-3 仅开放天界征战入口时仍显示玩法触发键', () => {
     for (const lv of [1, 2, 3]) {
       const html = renderToStaticMarkup(
         createElement(GameplayMenuDock, { open: false, playerLevel: lv }),
       );
-      expect(html, `Lv.${lv} 应隐藏玩法触发键`).toBe('');
+      expect(html, `Lv.${lv} 应显示玩法触发键`).toContain('data-testid="gameplay-menu-toggle"');
+      const openHtml = renderToStaticMarkup(
+        createElement(GameplayMenuDock, { open: true, playerLevel: lv }),
+      );
+      expect(openHtml).toContain('data-testid="gameplay-group-wave6b"');
+      expect(openHtml).toContain('data-testid="more-entry-heaven-expedition"');
+      expect(openHtml).not.toContain('data-testid="gameplay-group-core"');
     }
   });
 

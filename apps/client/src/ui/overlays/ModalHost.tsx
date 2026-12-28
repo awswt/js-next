@@ -28,6 +28,9 @@ const Wp10EquipmentPanel = lazy(() =>
 const PveTowersPanel = lazy(() =>
   import('../panels/p7/PveTowersPanel').then((m) => ({ default: m.PveTowersPanel })),
 );
+const HeavenExpeditionPanel = lazy(() =>
+  import('../panels/p7/HeavenExpeditionPanel').then((m) => ({ default: m.HeavenExpeditionPanel })),
+);
 const WanbaoMallPanel = lazy(() =>
   import('../panels/mall-v2/WanbaoMallPanel').then((m) => ({ default: m.WanbaoMallPanel })),
 );
@@ -110,6 +113,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   'artifact-gem': 'h-[88%] max-h-[540px] max-w-[820px]',
   'wp10-equipment': 'h-[88%] max-h-[560px] max-w-[860px]',
   'p7-pve-towers': 'h-[88%] max-h-[540px] max-w-[820px]',
+  'heaven-expedition': 'h-[88%] max-h-[620px] max-w-[860px]',
   shop: 'h-full max-w-none',
   'player-mall': 'h-full max-w-none',
   'wp9-hub': 'max-w-[860px]',
@@ -132,6 +136,7 @@ const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'artifact-gem',
   'wp10-equipment',
   'p7-pve-towers',
+  'heaven-expedition',
   'shop',
   'player-mall',
   'wp12',
@@ -191,6 +196,8 @@ function getModalLabel(entry: ModalEntry): string {
       return '神兵 · 护符 · 法宝 · 科技树';
     case 'p7-pve-towers':
       return '通天降魔录';
+    case 'heaven-expedition':
+      return '天界征战 · 无限幻境';
     case 'mail':
       return '传书信箱';
     case 'shop':
@@ -275,6 +282,27 @@ function renderModalContent(entry: ModalEntry) {
               won: report.summary.winnerSide === 'PLAYER',
               rewards: [],
               opponentName: '镇守妖将',
+              report,
+              authoritativeReport: report,
+              templateByUnitId: buildSpectateTemplateMap(report, heroes),
+            });
+          }}
+        />
+      );
+    case 'heaven-expedition':
+      return (
+        <HeavenExpeditionPanel
+          onLaunchBattle={(report) => {
+            const heroes = usePlayerStore.getState().snapshot?.heroes ?? [];
+            useSpectateStore.getState().open({
+              source: 'arena',
+              title: '天界征战 · 战报',
+              chapterName: '无限幻境',
+              stageName: '天界试炼',
+              difficulty: 'ELITE',
+              won: report.summary.winnerSide === 'PLAYER',
+              rewards: [],
+              opponentName: '天界守军',
               report,
               authoritativeReport: report,
               templateByUnitId: buildSpectateTemplateMap(report, heroes),

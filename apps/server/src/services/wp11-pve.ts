@@ -27,6 +27,8 @@ import {
   WP11_LAKE_REFRESH_GOLD,
   WP11_ZHENYAOTA_REFRESH_LIMIT,
   WP11_ZHENYAOTA_TILI_BUY_LIMIT,
+  WP11_ZHENYAOTA_TILI_ITEM_ID,
+  WP11_ZHENYAOTA_TILI_ITEM_PER_UNIT,
   WP11_ZHENYAOTA_TILI_MAX,
   WP11_ZHENYAOTA_TILI_PRICE,
   wp11BaguaRemoveCost,
@@ -47,7 +49,6 @@ import {
   wp11SelectRewards,
   wp11SealMonsterExp,
   wp11SweepRewards,
-  wp11WeightedPick,
   Wp11PveSeedSchema,
   type BattleSpiritBeastSnapshot,
   type BattleUnitSnapshot,
@@ -70,6 +71,7 @@ import {
   type Wp11PveSeed,
   type Wp11PveStateResponse,
   type Wp11StageConfig,
+  type Wp11StageCondition,
   type Wp11StageView,
   type Wp11SweepResponse,
 } from '@js/shared';
@@ -93,6 +95,7 @@ import {
   loadSpiritsParity,
 } from './spirits-config.js';
 import { loadPlayerBattleContext } from './battle-context.js';
+import { recordPlayerConsumeInTx } from './p97-consume-ledger.js';
 import { settlePlayerState, utcDateString } from './player-state.js';
 import { applyRewards } from './rewards.js';
 import { filterTowerLotteryCandidates, weightedPickChestItem } from './p7-pve-towers.js';
@@ -259,6 +262,7 @@ interface StoredLakeState {
   bonusRank: number;
   isLevelup: boolean;
   refreshedCount: number;
+  condition: Wp11StageCondition | null;
 }
 
 interface StoredModeState {
@@ -356,8 +360,42 @@ function readEarthState(state: StoredModeState): StoredEarthState {
   };
 }
 
-function readLakeState(state: StoredModeState, maxCleared: number, totalStages: number): StoredLakeState {
+function parseStoredLakeCondition(raw: unknown): Wp11StageCondition | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const value = raw as Record<string, unknown>;
+  const type = Number(value.type);
+  const param = Number(value.param);
+  const levelupType = Number(value.levelupType);
+  const levelupParam = Number(value.levelupParam);
+  const maxLevel = Number(value.maxLevel);
+  if (
+    !Number.isInteger(type) ||
+    type < 1 ||
+    !Number.isInteger(param) ||
+    param < 0 ||
+    !Number.isInteger(levelupType) ||
+    levelupType < 1 ||
+    !Number.isInteger(levelupParam) ||
+    levelupParam < 0 ||
+    !Number.isInteger(maxLevel) ||
+    maxLevel < 1
+  ) {
+    return null;
+  }
+  return { type, param, levelupType, levelupParam, maxLevel };
+}
+
+function lakeConditionSignature(condition: Wp11StageCondition): string {
+  return `${condition.type}:${condition.param}:${condition.levelupType}:${condition.levelupParam}:${condition.maxLevel}`;
+}
+
+function readLakeState(
+  state: StoredModeState,
+  maxCleared: number,
+  stages: readonly Wp11StageConfig[],
+): StoredLakeState {
   const raw = state.lake;
+  const totalStages = stages.length;
   const last = Math.max(1, totalStages);
   const fallbackTier = clampInt(Math.max(1, maxCleared + 1), 1, last);
   const tier =
@@ -370,7 +408,54 @@ function readLakeState(state: StoredModeState, maxCleared: number, totalStages: 
     raw && typeof raw.refreshedCount === 'number' && Number.isFinite(raw.refreshedCount)
       ? Math.max(0, Math.floor(raw.refreshedCount))
       : 0;
-  return { tier, bonusRank, isLevelup: raw?.isLevelup === true, refreshedCount };
+  const stageCondition = stages[tier - 1]?.condition;
+  const condition =
+    parseStoredLakeCondition(raw?.condition) ?? (stageCondition ? { ...stageCondition } : null);
+  return { tier, bonusRank, isLevelup: raw?.isLevelup === true, refreshedCount, condition };
+}
+
+function lakeConditionPool(seed: Wp11PveSeed): Wp11StageCondition[] {
+  const rows = (seed.tables.lake_temple_condition_templates ?? []) as ReadonlyArray<Record<string, unknown>>;
+  const pool: Wp11StageCondition[] = [];
+  for (const row of rows) {
+    const type = Number(row.cond_type1);
+    const param = Number(row.cond_param1);
+    const levelupType = Number(row.levelup_cond_type);
+    const levelupParam = Number(row.levelup_cond_param);
+    const maxLevel = Number(row.max_level);
+    if (
+      Number.isInteger(type) &&
+      type >= 1 &&
+      Number.isInteger(param) &&
+      param >= 0 &&
+      Number.isInteger(levelupType) &&
+      levelupType >= 1 &&
+      Number.isInteger(levelupParam) &&
+      levelupParam >= 0 &&
+      Number.isInteger(maxLevel) &&
+      maxLevel >= 1
+    ) {
+      pool.push({ type, param, levelupType, levelupParam, maxLevel });
+    }
+  }
+  return pool;
+}
+
+function rerollLakeCondition(
+  seed: Wp11PveSeed,
+  tier: number,
+  rollSeed: number,
+  previous: Wp11StageCondition | null,
+): Wp11StageCondition | null {
+  const pool = lakeConditionPool(seed);
+  if (pool.length === 0) return previous ? { ...previous } : null;
+  const previousSignature = previous ? lakeConditionSignature(previous) : null;
+  const filtered = previousSignature ? pool.filter((item) => lakeConditionSignature(item) !== previousSignature) : pool;
+  const candidates = filtered.length > 0 ? filtered : pool;
+  const rng = createSeededRng((rollSeed ^ Math.imul(tier, 0x9e3779b1)) >>> 0);
+  const index = Math.min(candidates.length - 1, Math.floor(rng.next() * candidates.length));
+  const picked = candidates[index];
+  return picked ? { ...picked } : null;
 }
 
 function lakeBonusMult(bonusRank: number): number {
@@ -390,6 +475,63 @@ function baguaDropPercent(seed: Wp11PveSeed, stageIndex: number): number | null 
     }
   }
   return null;
+}
+
+function earthRawRewardToReward(type: unknown, param: unknown): Reward | null {
+  const rawType = Number(type);
+  const rawParam = Number(param);
+  if (!Number.isFinite(rawType) || !Number.isFinite(rawParam) || rawParam <= 0) return null;
+  if (rawType === 126) {
+    return { type: 'CURRENCY', currencyId: 'event_points', amount: Math.max(1, Math.floor(rawParam)) };
+  }
+  if (rawType === 72) {
+    return { type: 'ITEM', itemId: 'item_mat_xingchen', amount: Math.max(1, Math.floor(rawParam / 20)) };
+  }
+  return null;
+}
+
+function earthRewardRow(seed: Wp11PveSeed, stage: Wp11StageConfig): Record<string, unknown> | null {
+  const rows = (seed.tables.earthpavilion_rewards ?? []) as ReadonlyArray<Record<string, unknown>>;
+  const level = stage.sourceLevel ?? stage.sourceId;
+  if (typeof level === 'number') {
+    const found = rows.find((row) => Number(row.level) === level);
+    if (found) return found;
+  }
+  return rows[stage.index - 1] ?? null;
+}
+
+function earthStepRewards(seed: Wp11PveSeed, stage: Wp11StageConfig, step: number): Reward[] {
+  const row = earthRewardRow(seed, stage);
+  if (!row) return [];
+  const rewards: Reward[] = [];
+  const stepReward = earthRawRewardToReward(row[`reward${step}`], row[`param${step}`]);
+  if (stepReward) rewards.push(stepReward);
+  if (step === WP11_EARTH_STEP_MAX) {
+    const levelReward = earthRawRewardToReward(row.level_reward, row.level_reward_param0);
+    if (levelReward) rewards.push(levelReward);
+  }
+  return rewards;
+}
+
+function earthFloorSummaryRewards(seed: Wp11PveSeed, stage: Wp11StageConfig): Reward[] {
+  const merged = new Map<string, Reward>();
+  for (let step = 1; step <= WP11_EARTH_STEP_MAX; step += 1) {
+    for (const reward of earthStepRewards(seed, stage, step)) {
+      const key =
+        reward.type === 'ITEM'
+          ? `ITEM:${reward.itemId}`
+          : reward.type === 'CURRENCY'
+            ? `CURRENCY:${reward.currencyId}`
+            : reward.type;
+      const existing = merged.get(key);
+      if (existing) {
+        merged.set(key, { ...existing, amount: existing.amount + reward.amount });
+      } else {
+        merged.set(key, { ...reward });
+      }
+    }
+  }
+  return [...merged.values()].map((reward) => ({ ...reward }));
 }
 
 interface ModeRuntime {
@@ -631,15 +773,16 @@ function buildModeState(
       oneKillGold: WP11_EARTH_ONE_KILL_GOLD,
     };
   } else if (mode === 'lakeTemple') {
-    const ls = readLakeState(rt.modeState, maxCleared, stages.length);
+    const ls = readLakeState(rt.modeState, maxCleared, stages);
     const stage = stages[ls.tier - 1];
+    const condition = ls.condition ?? stage?.condition;
     base.lakeTemple = {
       tier: ls.tier,
-      ...(stage?.condition
+      ...(condition
         ? {
-            conditionType: stage.condition.type,
-            conditionParam: stage.condition.param,
-            maxConditionLevel: stage.condition.maxLevel,
+            conditionType: condition.type,
+            conditionParam: condition.param,
+            maxConditionLevel: condition.maxLevel,
           }
         : {}),
       bonusRank: ls.bonusRank,
@@ -658,6 +801,8 @@ function buildStageView(
   stage: Wp11StageConfig,
   rt: ModeRuntime,
   heroNameById: ReadonlyMap<string, string>,
+  conditionOverride?: Wp11StageCondition,
+  earthRewards?: Reward[],
 ): Wp11StageView {
   const row = rt.progress.find((item) => item.targetKey === stage.id);
   const claimed = new Set(rt.claims.map((item) => item.claimKey));
@@ -669,15 +814,21 @@ function buildStageView(
     recommendedPower: stage.recommendedPower,
     staminaCost: stage.staminaCost,
     enemies: wp11BuildEnemyViews(stage.enemies, heroNameById),
-    firstClearRewards: stage.firstClearRewards.map((reward) => ({ ...reward })),
-    repeatRewards: stage.repeatRewards.map((reward) => ({ ...reward })),
+    firstClearRewards: (earthRewards ?? stage.firstClearRewards).map((reward) => ({ ...reward })),
+    repeatRewards: (earthRewards ?? stage.repeatRewards).map((reward) => ({ ...reward })),
     cleared: (row?.cleared ?? 0) > 0,
     clears: row?.clears ?? 0,
     bestScore: row?.bestScore ?? 0,
     firstClearClaimed: claimed.has(wp11ClaimKey('first', stage.id)),
     chestClaimed: claimed.has(wp11ClaimKey('chest', stage.id)),
     ...(stage.maxTurn !== undefined ? { maxTurn: stage.maxTurn } : {}),
-    ...(stage.condition !== undefined ? { condition: stage.condition } : {}),
+    ...(
+      conditionOverride !== undefined
+        ? { condition: conditionOverride }
+        : stage.condition !== undefined
+          ? { condition: stage.condition }
+          : {}
+    ),
     ...(stage.chestPool !== undefined
       ? { chestPool: stage.chestPool.map((item) => ({ ...item, reward: { ...item.reward } })) }
       : {}),
@@ -815,10 +966,20 @@ export async function getWp11ModeDetail(
         }))
       : [];
   const section = rt.section;
+  const lakeState =
+    mode === 'lakeTemple' ? readLakeState(rt.modeState, modeState.maxCleared, rt.stages) : null;
   return {
     date: today,
     mode: modeState,
-    stages: rt.stages.map((stage) => buildStageView(stage, rt, names)),
+    stages: rt.stages.map((stage) =>
+      buildStageView(
+        stage,
+        rt,
+        names,
+        lakeState && stage.index === lakeState.tier && lakeState.condition ? lakeState.condition : undefined,
+        mode === 'earthPavilion' ? earthFloorSummaryRewards(seed, stage) : undefined,
+      ),
+    ),
     milestones,
     ...(mode === 'lakeTemple'
       ? { conditionTypes: (section as import('@js/shared').Wp11LakeTempleConfig).conditionTypes.map((c) => ({ ...c })) }
@@ -891,6 +1052,7 @@ interface Wp11RunOptions {
   goldCost?: { amount: number; productKind: string; productRefId: string };
   powerBoost?: boolean;
   forceConditionMet?: boolean;
+  earthOneKill?: boolean;
 }
 
 async function runWp11Challenge(
@@ -922,6 +1084,33 @@ async function runWp11Challenge(
   const modeStateBefore = buildModeState(mode, player.level, rt);
   const maxClearedBefore = modeStateBefore.maxCleared;
   const modeState = rt.modeState;
+  const earthBefore = mode === 'earthPavilion' ? readEarthState(modeState) : null;
+  const earthStepBefore =
+    earthBefore && earthBefore.floorStageId === stage.id
+      ? Math.min(WP11_EARTH_STEP_MAX - 1, earthBefore.step)
+      : 0;
+  const lakeBefore = mode === 'lakeTemple' ? readLakeState(modeState, maxClearedBefore, stages) : null;
+  const lakeCondition = mode === 'lakeTemple' ? (lakeBefore?.condition ?? stage.condition ?? null) : null;
+
+  if (mode === 'earthPavilion') {
+    const activeStage = stages[maxClearedBefore];
+    if (!activeStage) {
+      throw appError('STAGE_LOCKED', '地阁已全部通关，没有可挑战的层数', { maxCleared: maxClearedBefore });
+    }
+    if (stage.index !== activeStage.index) {
+      throw appError('STAGE_LOCKED', `地阁仅可挑战当前层（第 ${activeStage.index} 层）`, {
+        activeFloor: activeStage.index,
+        stageIndex: stage.index,
+      });
+    }
+  } else if (mode === 'lakeTemple' && lakeBefore) {
+    if (stage.index !== lakeBefore.tier) {
+      throw appError('STAGE_LOCKED', `兑泽寺仅可挑战当前第 ${lakeBefore.tier} 层`, {
+        activeTier: lakeBefore.tier,
+        stageIndex: stage.index,
+      });
+    }
+  }
 
   // Wave 6B 模式专属前置校验
   let zhenyaotaTiliAfter: number | null = null;
@@ -932,11 +1121,10 @@ async function runWp11Challenge(
     }
     zhenyaotaTiliAfter = zs.tili - 1;
   } else if (mode === 'earthPavilion') {
-    const es = readEarthState(modeState);
-    if (es.isDead) {
+    if (earthBefore?.isDead) {
       throw appError('CONFLICT', '地阁战败挂起中，请先选择复活或放弃本轮', {
-        pendingStageId: es.pendingStageId,
-        retryTime: es.retryTime,
+        pendingStageId: earthBefore.pendingStageId,
+        retryTime: earthBefore.retryTime,
       });
     }
   } else if (mode === 'bagua') {
@@ -1039,10 +1227,10 @@ async function runWp11Challenge(
     const dummyEval = wp11EvaluateDummyReport(battleReport, maxRounds);
     completed = dummyEval.completed;
     conditionMet = dummyEval.withinTurnLimit;
-  } else if (mode === 'lakeTemple' && stage.condition) {
+  } else if (mode === 'lakeTemple' && lakeCondition) {
     conditionMet = opts.forceConditionMet
       ? true
-      : wp11EvaluateLakeTempleCondition(stage.condition, battleReport, {
+      : wp11EvaluateLakeTempleCondition(lakeCondition, battleReport, {
           playerUnitCount: playerUnits.length,
           enemyUnitCount: enemyUnits.length,
         });
@@ -1054,46 +1242,69 @@ async function runWp11Challenge(
   const firstKey = wp11ClaimKey('first', stage.id);
   let firstClear = false;
   const rewards: Reward[] = [];
-  const lakeBefore = mode === 'lakeTemple' ? readLakeState(modeState, maxClearedBefore, stages.length) : null;
-  if (completed) {
-    const alreadyClaimed = await hasClaim(exec, playerId, mode, firstKey);
-    firstClear = !alreadyClaimed;
-    if (!alreadyClaimed) await insertClaim(exec, playerId, mode, firstKey, now);
-    rewards.push(...wp11SelectRewards(stage, firstClear));
-    if (mode === 'sealMonster' && stage.expReward) {
-      const buffStacks = Math.max(0, Math.floor(rt.dailyExtra.buffStacks ?? 0));
-      const expResult = wp11SealMonsterExp(stage.expReward, buffStacks, (section as import('@js/shared').Wp11SealMonsterConfig).buffs);
-      if (expResult.bonusExp > 0) rewards.push({ type: 'HERO_EXP', amount: expResult.bonusExp });
-    }
-    if (lakeBefore) {
-      const mult = lakeBonusMult(lakeBefore.bonusRank);
-      if (mult > 1) {
-        const scaled = rewards.map((reward) => ({
-          ...reward,
-          amount: Math.max(1, Math.round(reward.amount * mult)),
-        }));
-        rewards.length = 0;
-        rewards.push(...scaled);
+  let earthNextStep = earthStepBefore;
+  let earthClearedFloor = false;
+  let nextProgress: { cleared: boolean; clears: number; bestScore: number };
+  if (mode === 'earthPavilion') {
+    if (completed) {
+      earthNextStep = opts.earthOneKill ? WP11_EARTH_STEP_MAX : Math.min(WP11_EARTH_STEP_MAX, earthStepBefore + 1);
+      for (let step = earthStepBefore + 1; step <= earthNextStep; step += 1) {
+        rewards.push(...earthStepRewards(seed, stage, step));
+      }
+      earthClearedFloor = earthNextStep >= WP11_EARTH_STEP_MAX;
+      if (earthClearedFloor) {
+        const alreadyClaimed = await hasClaim(exec, playerId, mode, firstKey);
+        firstClear = !alreadyClaimed;
+        if (!alreadyClaimed) await insertClaim(exec, playerId, mode, firstKey, now);
       }
     }
+    nextProgress = {
+      cleared: (progressRow?.cleared ?? 0) > 0 || earthClearedFloor,
+      clears:
+        (progressRow?.clears ?? 0) +
+        (completed ? Math.max(1, earthNextStep - earthStepBefore) : 0),
+      bestScore: wp11BestScore(progressRow?.bestScore ?? 0, baseEval.damageDealt),
+    };
+  } else {
+    if (completed) {
+      const alreadyClaimed = await hasClaim(exec, playerId, mode, firstKey);
+      firstClear = !alreadyClaimed;
+      if (!alreadyClaimed) await insertClaim(exec, playerId, mode, firstKey, now);
+      rewards.push(...wp11SelectRewards(stage, firstClear));
+      if (mode === 'sealMonster' && stage.expReward) {
+        const buffStacks = Math.max(0, Math.floor(rt.dailyExtra.buffStacks ?? 0));
+        const expResult = wp11SealMonsterExp(stage.expReward, buffStacks, (section as import('@js/shared').Wp11SealMonsterConfig).buffs);
+        if (expResult.bonusExp > 0) rewards.push({ type: 'HERO_EXP', amount: expResult.bonusExp });
+      }
+      if (lakeBefore) {
+        const mult = lakeBonusMult(lakeBefore.bonusRank);
+        if (mult > 1) {
+          const scaled = rewards.map((reward) => ({
+            ...reward,
+            amount: Math.max(1, Math.round(reward.amount * mult)),
+          }));
+          rewards.length = 0;
+          rewards.push(...scaled);
+        }
+      }
+    }
+    nextProgress = {
+      cleared: (progressRow?.cleared ?? 0) > 0 || completed,
+      clears: (progressRow?.clears ?? 0) + (completed ? 1 : 0),
+      bestScore: wp11BestScore(progressRow?.bestScore ?? 0, baseEval.damageDealt),
+    };
   }
-
-  const nextProgress = {
-    cleared: (progressRow?.cleared ?? 0) > 0 || completed,
-    clears: (progressRow?.clears ?? 0) + (completed ? 1 : 0),
-    bestScore: wp11BestScore(progressRow?.bestScore ?? 0, baseEval.damageDealt),
-  };
   await saveProgress(exec, playerId, mode, stage.id, nextProgress, progressRow, now);
 
   // 兑泽寺：条件跳级（满足 levelup 条件时直接标记下一层已通关）
   let lakeLevelup = false;
-  if (mode === 'lakeTemple' && completed && stage.condition) {
+  if (mode === 'lakeTemple' && completed && lakeCondition) {
     const levelupMet = wp11EvaluateLakeTempleCondition(
-      { type: stage.condition.levelupType, param: stage.condition.levelupParam },
+      { type: lakeCondition.levelupType, param: lakeCondition.levelupParam },
       battleReport,
       { playerUnitCount: playerUnits.length, enemyUnitCount: enemyUnits.length },
     );
-    const nextStage = stage.index < stage.condition.maxLevel ? stages.find((item) => item.index === stage.index + 1) : undefined;
+    const nextStage = stage.index < lakeCondition.maxLevel ? stages.find((item) => item.index === stage.index + 1) : undefined;
     if (levelupMet && nextStage) {
       const nextRow = await findProgress(exec, playerId, mode, nextStage.id);
       if (!nextRow || nextRow.cleared <= 0) {
@@ -1131,9 +1342,8 @@ async function runWp11Challenge(
     }
     await saveModeState(exec, playerId, mode, { ...modeState, bagua: baguaState }, now);
   } else if (mode === 'earthPavilion') {
-    const es = readEarthState(modeState);
+    const es = earthBefore ?? readEarthState(modeState);
     if (completed) {
-      const sameFloor = es.floorStageId === stage.id;
       await saveModeState(
         exec,
         playerId,
@@ -1145,14 +1355,13 @@ async function runWp11Challenge(
             isDead: false,
             retryTime: 0,
             pendingStageId: null,
-            floorStageId: stage.id,
-            step: sameFloor ? Math.min(WP11_EARTH_STEP_MAX, es.step + 1) : 1,
+            floorStageId: earthClearedFloor ? null : stage.id,
+            step: earthClearedFloor ? 0 : earthNextStep,
           },
         },
         now,
       );
     } else {
-      const sameFloor = es.floorStageId === stage.id;
       await saveModeState(
         exec,
         playerId,
@@ -1165,7 +1374,7 @@ async function runWp11Challenge(
             retryTime: now,
             pendingStageId: stage.id,
             floorStageId: stage.id,
-            step: sameFloor ? es.step : 0,
+            step: earthStepBefore,
           },
         },
         now,
@@ -1173,8 +1382,13 @@ async function runWp11Challenge(
     }
   } else if (mode === 'lakeTemple' && lakeBefore) {
     let tier = lakeBefore.tier;
+    let condition = lakeBefore.condition ?? lakeCondition ?? null;
     if (completed) {
-      tier = Math.min(stages.length, Math.max(tier, stage.index + 1 + (lakeLevelup ? 1 : 0)));
+      const nextTier = Math.min(stages.length, Math.max(tier, stage.index + 1 + (lakeLevelup ? 1 : 0)));
+      if (nextTier !== tier) {
+        condition = rerollLakeCondition(seed, nextTier, battleSeed, condition);
+        tier = nextTier;
+      }
     }
     await saveModeState(
       exec,
@@ -1187,6 +1401,7 @@ async function runWp11Challenge(
           bonusRank: lakeBefore.bonusRank,
           isLevelup: lakeLevelup,
           refreshedCount: lakeBefore.refreshedCount,
+          condition,
         },
       },
       now,
@@ -1225,6 +1440,9 @@ async function runWp11Challenge(
 
   const rtAfter = await loadRuntime(exec, seed, playerId, mode, today);
   const names = heroNameMap(tables);
+  const modeStateAfter = buildModeState(mode, playerState.player.level, rtAfter);
+  const lakeAfter =
+    mode === 'lakeTemple' ? readLakeState(rtAfter.modeState, modeStateAfter.maxCleared, stages) : null;
   return {
     mode,
     targetId: stage.id,
@@ -1237,8 +1455,14 @@ async function runWp11Challenge(
     battleReport,
     rewards,
     unlockedMilestoneIds,
-    modeState: buildModeState(mode, playerState.player.level, rtAfter),
-    stage: buildStageView(stage, rtAfter, names),
+    modeState: modeStateAfter,
+    stage: buildStageView(
+      stage,
+      rtAfter,
+      names,
+      lakeAfter && stage.index === lakeAfter.tier && lakeAfter.condition ? lakeAfter.condition : undefined,
+      mode === 'earthPavilion' ? earthFloorSummaryRewards(seed, stage) : undefined,
+    ),
     playerState,
   };
 }
@@ -1324,7 +1548,7 @@ export async function sweepWp11Stages(
 }
 
 /* -------------------------------------------------------------------------- */
-/* 4. 领奖：木人巷里程碑 / 八卦塔宝箱                                           */
+/* 4. 领奖：木人巷里程碑                                                        */
 /* -------------------------------------------------------------------------- */
 
 export async function claimWp11Reward(
@@ -1335,7 +1559,7 @@ export async function claimWp11Reward(
   mode: Wp11PveMode,
   claimKey: string,
   now: number,
-  rollSeed: number,
+  _rollSeed: number,
 ): Promise<Wp11ClaimResponse> {
   await settlePlayerState(repos, tables, playerId, now);
   const seed = await loadWp11PveSeed(tables);
@@ -1367,26 +1591,6 @@ export async function claimWp11Reward(
     }
     await insertClaim(exec, playerId, mode, normalizedKey, now);
     rewards = milestone.rewards.map((reward) => ({ ...reward }));
-  } else if (mode === 'bagua' && claimKey.startsWith('chest:')) {
-    const stageId = claimKey.slice('chest:'.length);
-    const stage = stages.find((item) => item.id === stageId);
-    if (!stage) throw appError('NOT_FOUND', `未找到八卦塔宝箱关卡 ${stageId}`);
-    if (!stage.chestPool || stage.chestPool.length === 0) {
-      throw appError('NOT_FOUND', `第 ${stage.index} 层没有可抽取的宝箱`);
-    }
-    const progress = rt.progress.find((item) => item.targetKey === stage.id);
-    if (!progress || progress.cleared <= 0) {
-      throw appError('STAGE_LOCKED', `请先通关第 ${stage.index} 层再开启宝箱`);
-    }
-    normalizedKey = wp11ClaimKey('chest', stage.id);
-    if (await hasClaim(exec, playerId, mode, normalizedKey)) {
-      throw appError('CONFLICT', '该层宝箱奖励已领取');
-    }
-    await insertClaim(exec, playerId, mode, normalizedKey, now);
-    const rng = createSeededRng(rollSeed >>> 0);
-    const picked = wp11WeightedPick(stage.chestPool, rng.next());
-    if (!picked) throw appError('INTERNAL_ERROR', '宝箱抽奖池为空');
-    rewards = [{ ...picked.reward }];
   } else {
     throw appError('NOT_FOUND', `未找到可领取奖励 ${claimKey}`);
   }
@@ -1459,6 +1663,7 @@ export async function applyWp11ModeAction(
         goldCost: { amount: quote.amount, productKind: quote.productKind, productRefId: stage.id },
         powerBoost: true,
         forceConditionMet: mode === 'lakeTemple',
+        earthOneKill: mode === 'earthPavilion',
       },
     );
     return {
@@ -1549,6 +1754,13 @@ export async function applyWp11ModeAction(
     } else if (action === 'lottery_remove') {
       const stage = resolveTargetStage();
       if (!stage) throw appError('NOT_FOUND', '未找到宝箱关卡');
+      const progressRow = rt.progress.find((item) => item.targetKey === stage.id);
+      if (!progressRow || progressRow.cleared <= 0) {
+        throw appError('STAGE_LOCKED', `请先通关第 ${stage.index} 层再剔除宝箱项`);
+      }
+      if (await hasClaim(exec, playerId, mode, wp11ClaimKey('chest', stage.id))) {
+        throw appError('CONFLICT', '该层宝箱奖励已领取');
+      }
       const candidates = (stage.chestPool ?? []).slice(0, Math.max(1, cfg.lotteryItemNum));
       if (candidates.length === 0) throw appError('NOT_FOUND', `第 ${stage.index} 层没有可抽取的宝箱`);
       const bs = readBaguaState(rt.modeState);
@@ -1608,11 +1820,47 @@ export async function applyWp11ModeAction(
         throw appError('CONFLICT', '镇妖塔体力已满', { tili, max: WP11_ZHENYAOTA_TILI_MAX });
       }
       const added = Math.min(Math.floor(body.num), WP11_ZHENYAOTA_TILI_MAX - tili);
-      costGold = added * WP11_ZHENYAOTA_TILI_PRICE;
-      await chargeGold(repos, playerId, costGold, now, {
-        productKind: 'wp11_zhenyaota_tili',
-        productRefId: `tili:${bought + 1}`,
-      });
+      const payWith = body.payWith ?? 'gold';
+      if (payWith === 'item') {
+        if (body.itemId !== WP11_ZHENYAOTA_TILI_ITEM_ID) {
+          throw appError('PREREQUISITE_NOT_MET', '请指定可用于补充体力的道具', {
+            itemId: WP11_ZHENYAOTA_TILI_ITEM_ID,
+          });
+        }
+        const requiredItems = added * WP11_ZHENYAOTA_TILI_ITEM_PER_UNIT;
+        const row = await repos.inventory.findByPlayerItem(playerId, WP11_ZHENYAOTA_TILI_ITEM_ID);
+        if (!row || row.quantity < requiredItems) {
+          throw appError('INSUFFICIENT_RESOURCES', `道具不足（需要 ${requiredItems}，当前 ${row?.quantity ?? 0}）`, {
+            resource: 'ITEM',
+            itemId: WP11_ZHENYAOTA_TILI_ITEM_ID,
+            required: requiredItems,
+            available: row?.quantity ?? 0,
+          });
+        }
+        const remaining = row.quantity - requiredItems;
+        if (remaining <= 0) {
+          await repos.p5.growth.deleteInventoryRow(playerId, row.id);
+        } else {
+          await repos.p5.growth.updateInventoryQuantity(playerId, row.id, remaining, now);
+        }
+        await recordPlayerConsumeInTx(
+          exec,
+          playerId,
+          requiredItems,
+          'item',
+          'wp11_zhenyaota_tili',
+          `tili:${bought + 1}:item:${WP11_ZHENYAOTA_TILI_ITEM_ID}`,
+          `p97-consume:wp11:${randomUUID()}`,
+          now,
+        );
+        costGold = 0;
+      } else {
+        costGold = added * WP11_ZHENYAOTA_TILI_PRICE;
+        await chargeGold(repos, playerId, costGold, now, {
+          productKind: 'wp11_zhenyaota_tili',
+          productRefId: `tili:${bought + 1}`,
+        });
+      }
       await saveModeState(exec, playerId, mode, { ...rt.modeState, tili: tili + added }, now);
       extra.tiliBought = bought + 1;
       applied = true;
@@ -1677,6 +1925,33 @@ export async function applyWp11ModeAction(
         now,
       );
     } else {
+      const abandonedStageId = es.pendingStageId ?? es.floorStageId;
+      if (abandonedStageId) {
+        const abandonedStage = stages.find((stage) => stage.id === abandonedStageId);
+        if (abandonedStage) {
+          const progressRow = await findProgress(exec, playerId, mode, abandonedStage.id);
+          if (progressRow) {
+            await saveProgress(
+              exec,
+              playerId,
+              mode,
+              abandonedStage.id,
+              { cleared: false, clears: 0, bestScore: progressRow.bestScore },
+              progressRow,
+              now,
+            );
+          }
+          await exec
+            .delete(p9Wp11Claims)
+            .where(
+              and(
+                eq(p9Wp11Claims.playerId, playerId),
+                eq(p9Wp11Claims.mode, mode),
+                eq(p9Wp11Claims.claimKey, wp11ClaimKey('first', abandonedStage.id)),
+              ),
+            );
+        }
+      }
       await saveModeState(
         exec,
         playerId,
@@ -1688,18 +1963,27 @@ export async function applyWp11ModeAction(
     applied = true;
   } else if (mode === 'lakeTemple') {
     const maxCleared = buildModeState(mode, player.level, rt).maxCleared;
-    const ls = readLakeState(rt.modeState, maxCleared, stages.length);
+    const ls = readLakeState(rt.modeState, maxCleared, stages);
     if (action === 'degrade') {
       const tier = Math.max(1, ls.tier - 1);
-      await saveModeState(exec, playerId, mode, { ...rt.modeState, lake: { ...ls, tier, isLevelup: false } }, now);
-      applied = tier < ls.tier || ls.isLevelup;
-    } else if (action === 'giveup') {
-      const tier = Math.max(1, Math.min(stages.length, maxCleared + 1));
+      const lowered = tier < ls.tier;
+      const condition = lowered ? rerollLakeCondition(seed, tier, rollSeed, ls.condition) : ls.condition;
       await saveModeState(
         exec,
         playerId,
         mode,
-        { ...rt.modeState, lake: { tier, bonusRank: 1, isLevelup: false, refreshedCount: 0 } },
+        { ...rt.modeState, lake: { ...ls, tier, isLevelup: false, condition } },
+        now,
+      );
+      applied = lowered || ls.isLevelup;
+    } else if (action === 'giveup') {
+      const tier = Math.max(1, Math.min(stages.length, maxCleared + 1));
+      const condition = rerollLakeCondition(seed, tier, rollSeed, ls.condition);
+      await saveModeState(
+        exec,
+        playerId,
+        mode,
+        { ...rt.modeState, lake: { tier, bonusRank: 1, isLevelup: false, refreshedCount: 0, condition } },
         now,
       );
       applied = true;

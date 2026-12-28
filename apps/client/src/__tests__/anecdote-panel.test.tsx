@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type {
+  AnecdoteAutoActionResponse,
   AnecdoteAutoTask,
   AnecdoteMode,
   AnecdoteRecordsResponse,
@@ -18,7 +19,14 @@ import {
 } from '@js/shared';
 import { apiRequest } from '../net/http';
 import { anecdoteApi } from '../net/anecdote-api';
-import { AnecdoteBoard, type AnecdoteBoardProps } from '../ui/panels/p7/AnecdotePanel';
+import {
+  ANECDOTE_AUTO_POLL_MS,
+  AnecdoteBoard,
+  createAnecdoteAutoPoller,
+  hasDueRunningAnecdoteAuto,
+  mergeAnecdoteAutoResponse,
+  type AnecdoteBoardProps,
+} from '../ui/panels/p7/AnecdotePanel';
 
 vi.mock('../net/http', () => ({ apiRequest: vi.fn(async () => ({})) }));
 
@@ -61,7 +69,7 @@ function makeStage(
     rewardRewards: [],
     rewardClaimed: false,
     rewardClaimable: false,
-    consumesHeroTry: mode === 'anecdote',
+    consumesHeroTry: mode === 'anecdote' && !(overrides.progress?.cleared ?? false),
     ...overrides,
   };
 }
@@ -128,7 +136,6 @@ function defaultStages(): AnecdoteStageView[] {
       ],
       rewardClaimed: false,
       rewardClaimable: true,
-      consumesHeroTry: false,
     }),
     makeStage(135, 'elite', '精英·卧龙试炼', { level: 30 }),
     makeStage(62, 'elite', '精英·许褚', { level: 44 }),
@@ -189,6 +196,34 @@ describe('外传与精英战役面板（T6B-6）', () => {
     expect(isDisabled(html, 'anecdote-hero-buy')).toBe(false);
   });
 
+  it('已通关英雄外传关卡在 0 次数时仍可复战，不显示次数消耗；未通关关卡被禁用', () => {
+    const clearedReplay = makeStage(441, 'anecdote', '英雄·张角1星', {
+      level: 36,
+      progress: {
+        campaignId: 441,
+        mode: 'anecdote',
+        cleared: true,
+        bestRounds: 6,
+        bestClearMs: 6000,
+        rewardClaimed: false,
+        clearedAt: BASE_NOW - 3600_000,
+      },
+    });
+    const uncleared = makeStage(450, 'anecdote', '英雄·卧龙初试1重', { level: 30 });
+    // 契约：consumesHeroTry = mode === 'anecdote' && !progress.cleared
+    expect(clearedReplay.consumesHeroTry).toBe(false);
+    expect(uncleared.consumesHeroTry).toBe(true);
+    const html = renderBoard({
+      state: makeState({ hero: { tries: 0 }, campaigns: [clearedReplay, uncleared] }),
+      activeMode: 'anecdote',
+      selectedId: 441,
+    });
+    expect(html).toContain('再次挑战');
+    expect(html).toContain('挑战（-1 次数）');
+    expect(isDisabled(html, 'anecdote-challenge-441')).toBe(false);
+    expect(isDisabled(html, 'anecdote-challenge-450')).toBe(true);
+  });
+
   it('外传奖励：可领取按钮可点击，已领取显示已领取，未达成时禁用', () => {
     const claimable = renderBoard({ state: makeState(), activeMode: 'anecdote' });
     expect(claimable).toContain('data-testid="anecdote-reward-441"');
@@ -210,7 +245,6 @@ describe('外传与精英战役面板（T6B-6）', () => {
       rewardRewards: [{ type: 'COPPER', amount: 200000 }],
       rewardClaimed: true,
       rewardClaimable: false,
-      consumesHeroTry: false,
     });
     const lockedStage = makeStage(385, 'anecdote', '英雄·于吉1星', {
       rewardId: 385,
@@ -243,7 +277,6 @@ describe('外传与精英战役面板（T6B-6）', () => {
         rewardClaimed: false,
         clearedAt: BASE_NOW - 1000,
       },
-      consumesHeroTry: false,
     });
     const task = makeTask(eliteRunning);
     const state = makeState({
@@ -410,5 +443,89 @@ describe('外传与精英战役面板（T6B-6）', () => {
       body: { campaignId: 135 },
       schema: AnecdoteAutoActionResponseSchema,
     });
+  });
+
+  it('到期判定与刷新结果合并：只标记 nextTickAt 已到的 RUNNING 任务，并回写任务与关卡视图', () => {
+    const running = makeTask(makeStage(135, 'elite', '精英·卧龙试炼'), { nextTickAt: BASE_NOW });
+    expect(hasDueRunningAnecdoteAuto(makeState({ auto: [running] }))).toBe(true);
+
+    const notDue = { ...running, nextTickAt: BASE_NOW + 1 };
+    expect(hasDueRunningAnecdoteAuto(makeState({ auto: [notDue] }))).toBe(false);
+    const noTick = { ...running, nextTickAt: null };
+    expect(hasDueRunningAnecdoteAuto(makeState({ auto: [noTick] }))).toBe(false);
+    const finished = { ...running, status: 'FINISHED' as const };
+    expect(hasDueRunningAnecdoteAuto(makeState({ auto: [finished] }))).toBe(false);
+
+    const stage = makeStage(135, 'elite', '精英·卧龙试炼');
+    const other = makeStage(62, 'elite', '精英·许褚');
+    const prev = makeState({ campaigns: [{ ...stage, auto: running }, other], auto: [running] });
+    const settled: AnecdoteAutoTask = {
+      ...running,
+      completedCount: 3,
+      remainingCount: 2,
+      nextTickAt: BASE_NOW + 30_000,
+    };
+    const res: AnecdoteAutoActionResponse = {
+      task: settled,
+      tasks: [settled],
+      rewards: [],
+      staminaSpent: 1,
+      goldSpent: 0,
+      roundsSettled: 1,
+      serverTime: BASE_NOW + 1000,
+      playerState: PLAYER_STATE,
+    };
+    const merged = mergeAnecdoteAutoResponse(prev, res);
+    expect(merged.serverTime).toBe(BASE_NOW + 1000);
+    expect(merged.auto).toEqual([settled]);
+    expect(merged.campaigns.find((c) => c.id === 135)?.auto?.completedCount).toBe(3);
+    expect(merged.campaigns.find((c) => c.id === 62)?.auto).toBeNull();
+  });
+
+  it('托管轮询：每 10s 静默刷新，在途期间不重入，dispose 后停止', async () => {
+    vi.useFakeTimers();
+    try {
+      const pending: Array<() => void> = [];
+      const refresh = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            pending.push(resolve);
+          }),
+      );
+      const poller = createAnecdoteAutoPoller(refresh);
+      expect(refresh).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(ANECDOTE_AUTO_POLL_MS - 1);
+      expect(refresh).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(refresh).toHaveBeenCalledTimes(1);
+
+      // 首个请求仍在途：继续到点也不重入。
+      await vi.advanceTimersByTimeAsync(ANECDOTE_AUTO_POLL_MS * 2);
+      expect(refresh).toHaveBeenCalledTimes(1);
+
+      pending.shift()?.();
+      await vi.advanceTimersByTimeAsync(ANECDOTE_AUTO_POLL_MS);
+      expect(refresh).toHaveBeenCalledTimes(2);
+      pending.shift()?.();
+
+      // dispose 后停止轮询。
+      poller.dispose();
+      await vi.advanceTimersByTimeAsync(ANECDOTE_AUTO_POLL_MS * 3);
+      expect(refresh).toHaveBeenCalledTimes(2);
+
+      // 手动操作占用期间（isBlocked）跳过本轮，解除后恢复。
+      let blocked = true;
+      const blockedRefresh = vi.fn(async () => {});
+      const blockedPoller = createAnecdoteAutoPoller(blockedRefresh, { isBlocked: () => blocked });
+      await vi.advanceTimersByTimeAsync(ANECDOTE_AUTO_POLL_MS);
+      expect(blockedRefresh).not.toHaveBeenCalled();
+      blocked = false;
+      await vi.advanceTimersByTimeAsync(ANECDOTE_AUTO_POLL_MS);
+      expect(blockedRefresh).toHaveBeenCalledTimes(1);
+      blockedPoller.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

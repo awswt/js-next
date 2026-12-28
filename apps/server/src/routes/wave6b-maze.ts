@@ -57,6 +57,7 @@ export const wave6bMazeRoutes: FastifyPluginAsync = async (app) => {
       input,
       ctx.now(),
       () => ctx.nextSeed(),
+      { idempotencyKey: input.idempotencyKey },
     );
   });
 };

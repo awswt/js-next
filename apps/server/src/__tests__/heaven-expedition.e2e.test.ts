@@ -421,4 +421,86 @@ describe('轴 6B · T6B-8 天界征战 / 无限幻境', () => {
     expect(heavenById(daily.state, 1).currentLayer).toBe(1);
     expect(heavenById(daily.state, 1).clearedLayers).toEqual([]);
   });
+
+  it('战斗响应里的其它天界同样经过跨日校正（buildState 顺序刷新）', async () => {
+    clock.now = BASE_NOW;
+    const guest = await createGuest();
+    await setPlayer(guest.playerId, { level: 300, heroLevel: 200 });
+    const start1 = await app.inject({ method: 'POST', url: '/api/v1/heaven/1/start', headers: guest.headers });
+    expect(start1.statusCode).toBe(200);
+    const start2 = await app.inject({ method: 'POST', url: '/api/v1/heaven/2/start', headers: guest.headers });
+    expect(start2.statusCode).toBe(200);
+
+    // 试炼（天界 2）先清掉第 1 层
+    seedBox.value = 6101;
+    const cleared2 = parseJson(
+      Wave6bHeavenBattleResponseSchema,
+      await app.inject({ method: 'POST', url: '/api/v1/heaven/2/battle', headers: guest.headers, payload: {} }),
+    );
+    expect(cleared2.won).toBe(true);
+    expect(heavenById(cleared2.state, 2).currentLayer).toBe(2);
+    expect(heavenById(cleared2.state, 2).clearedLayers).toEqual([1]);
+
+    // 跨日之后再打天界 1：响应中天界 2 应已回卷，而不是旧快照
+    clock.now = NEXT_UTC_MIDNIGHT;
+    seedBox.value = 6102;
+    const cleared1 = parseJson(
+      Wave6bHeavenBattleResponseSchema,
+      await app.inject({ method: 'POST', url: '/api/v1/heaven/1/battle', headers: guest.headers, payload: {} }),
+    );
+    expect(cleared1.won).toBe(true);
+    expect(heavenById(cleared1.state, 1).currentLayer).toBe(2);
+    expect(heavenById(cleared1.state, 1).clearedLayers).toEqual([1]);
+    const refreshed2 = heavenById(cleared1.state, 2);
+    expect(refreshed2.started).toBe(true);
+    expect(refreshed2.currentLayer).toBe(1);
+    expect(refreshed2.clearedLayers).toEqual([]);
+    expect(refreshed2.nextRefreshAt).toBe(Date.UTC(2026, 11, 30, 0, 0, 0));
+  });
+
+  it('并发两次元宝重置只扣一次费（锁内重读进度）', async () => {
+    clock.now = BASE_NOW;
+    const guest = await createGuest();
+    await setPlayer(guest.playerId, { level: 300, heroLevel: 200, gold: 20 });
+    const start = await app.inject({ method: 'POST', url: '/api/v1/heaven/2/start', headers: guest.headers });
+    expect(start.statusCode).toBe(200);
+    seedBox.value = 6201;
+    const cleared = parseJson(
+      Wave6bHeavenBattleResponseSchema,
+      await app.inject({ method: 'POST', url: '/api/v1/heaven/2/battle', headers: guest.headers, payload: {} }),
+    );
+    expect(cleared.won).toBe(true);
+
+    const [resA, resB] = await Promise.all([
+      app.inject({ method: 'POST', url: '/api/v1/heaven/2/reset', headers: guest.headers, payload: { mode: 'gold' } }),
+      app.inject({ method: 'POST', url: '/api/v1/heaven/2/reset', headers: guest.headers, payload: { mode: 'gold' } }),
+    ]);
+    expect(resA.statusCode).toBe(200);
+    expect(resB.statusCode).toBe(200);
+    const a = parseJson(Wave6bHeavenResetResponseSchema, resA);
+    const b = parseJson(Wave6bHeavenResetResponseSchema, resB);
+    // 只允许扣费一次：恰好一个请求真正执行重置并扣 20 元宝，另一个在锁内看到无进度、不扣费
+    expect([a.reset, b.reset].filter(Boolean)).toHaveLength(1);
+    expect(a.goldSpent + b.goldSpent).toBe(20);
+    expect(heavenById(a.state, 2).currentLayer).toBe(1);
+    expect(heavenById(a.state, 2).clearedLayers).toEqual([]);
+    expect(heavenById(b.state, 2).clearedLayers).toEqual([]);
+    // 扣费后的余额只有 0：两次请求若都判断「可重置」并扣费，第二次会因元宝不足失败而非返回 200
+    const paid = a.reset ? a : b;
+    expect(paid.playerState.player.gold).toBe(0);
+    // 再次重置：已无进度可重置，不再扣费
+    const repeated = parseJson(
+      Wave6bHeavenResetResponseSchema,
+      await app.inject({ method: 'POST', url: '/api/v1/heaven/2/reset', headers: guest.headers, payload: { mode: 'gold' } }),
+    );
+    expect(repeated.reset).toBe(false);
+    expect(repeated.goldSpent).toBe(0);
+    expect(repeated.playerState.player.gold).toBe(0);
+    const after = parseJson(
+      Wave6bHeavenStateResponseSchema,
+      await app.inject({ method: 'GET', url: '/api/v1/heaven/state', headers: guest.headers }),
+    );
+    expect(heavenById(after, 2).currentLayer).toBe(1);
+    expect(heavenById(after, 2).clearedLayers).toEqual([]);
+  });
 });

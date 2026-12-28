@@ -14,7 +14,8 @@ import { RewardSchema } from './tables.schema.js';
 /* 配置表 Schema（data/tables/seed/trial-maze.json）                           */
 /* -------------------------------------------------------------------------- */
 
-export const TRIAL_MAZE_TRIAL_TYPES = [2, 4, 6, 8] as const;
+/** 解码后的逻辑类型：1 寻游、2 隐藏、3 限时活动、4 资源迷宫。 */
+export const TRIAL_MAZE_TRIAL_TYPES = [1, 2, 3, 4] as const;
 export const TRIAL_MAZE_FILES = 'trial-maze.json' as const;
 
 const IntSchema = z.number().int();
@@ -38,14 +39,16 @@ export const TrialMazeInfoSchema = z.object({
   settingId: PositiveIntSchema,
   startHp: PositiveIntSchema,
   godTurnNum: PositiveIntSchema,
-  turnLimit: PositiveIntSchema,
+  /** -1 表示不限回合；正数表示可用的掷骰回合上限。 */
+  turnLimit: IntSchema.min(-1),
   schedule: TrialMazeScheduleSchema.nullable(),
 });
 export type TrialMazeInfo = z.infer<typeof TrialMazeInfoSchema>;
 
 export const TrialMazeLayoutCellSchema = z.object({
-  x: NonNegIntSchema,
-  y: NonNegIntSchema,
+  /** 原始模板坐标有符号，服务端生成棋盘时按 minX/minY 归一化。 */
+  x: IntSchema,
+  y: IntSchema,
   connect: NonNegIntSchema,
   type: IntSchema,
 });
@@ -220,6 +223,7 @@ function tokenizeMazeExpression(source: string): MazeExprToken[] {
  *
  * 文法：expr := term (('+'|'-') term)*；term := unary (('*'|'/') unary)*；
  * unary := ('+'|'-') unary | power；power := primary ('^' unary)?；
+ * 优先级：一元 +/- 低于幂（-2^2 = -4），幂右结合且指数可带一元负号（2^-2 = 0.25）。
  * primary := number | `l` | '(' expr ')' | func '(' args ')'。
  * 仅允许变量 `l` 与函数 floor/ceil/round/abs/min/max/pow。
  */
@@ -280,10 +284,10 @@ export function evaluateMazeExpression(expression: string, level: number): numbe
   };
 
   const parseTerm = (): number => {
-    let value = parsePower();
+    let value = parseUnary();
     while (peek().kind === 'op' && (peek().text === '*' || peek().text === '/')) {
       const op = consume().text;
-      const right = parsePower();
+      const right = parseUnary();
       if (op === '*') value *= right;
       else {
         if (right === 0) throw new MazeExpressionError('除数不能为 0');
@@ -294,12 +298,12 @@ export function evaluateMazeExpression(expression: string, level: number): numbe
   };
 
   const parsePower = (): number => {
-    const base = parseUnary();
+    const base = parsePrimary();
     if (peek().kind === 'op' && peek().text === '^') {
       consume();
       depth += 1;
       if (depth > MAZE_EXPR_MAX_DEPTH) throw new MazeExpressionError('表达式嵌套过深');
-      const exponent = parsePower();
+      const exponent = parseUnary();
       depth -= 1;
       return Math.pow(base, exponent);
     }
@@ -316,7 +320,7 @@ export function evaluateMazeExpression(expression: string, level: number): numbe
       depth -= 1;
       return token.text === '-' ? -value : value;
     }
-    return parsePrimary();
+    return parsePower();
   };
 
   const parsePrimary = (): number => {
@@ -487,7 +491,7 @@ export const TrialMazePendingEventSchema = z.discriminatedUnion('kind', [
 ]);
 export type TrialMazePendingEvent = z.infer<typeof TrialMazePendingEventSchema>;
 
-export const TrialMazeRunStatusSchema = z.enum(['ACTIVE', 'FINISHED', 'HP_0']);
+export const TrialMazeRunStatusSchema = z.enum(['ACTIVE', 'FINISHED', 'ABANDONED', 'HP_0', 'TURN_0']);
 export type TrialMazeRunStatus = z.infer<typeof TrialMazeRunStatusSchema>;
 
 export const TrialMazeStaminaViewSchema = z.object({
@@ -525,6 +529,10 @@ export const TrialMazeRunViewSchema = z.object({
   phase: z.enum(['IDLE', 'DIRECTION', 'BATTLE', 'CHANCE', 'EXCHANGE']),
   pending: TrialMazePendingEventSchema.nullable(),
   selectDirMask: NonNegIntSchema,
+  /** -1 表示不限回合 */
+  turnLimit: IntSchema.min(-1),
+  /** 剩余可掷骰回合；不限回合时为 null */
+  turnRemaining: NonNegIntSchema.nullable(),
   stamina: TrialMazeStaminaViewSchema,
 });
 export type TrialMazeRunView = z.infer<typeof TrialMazeRunViewSchema>;
@@ -541,7 +549,16 @@ export const TrialMazeListItemSchema = z.object({
   unlockHint: z.string(),
   windowOpen: z.boolean(),
   schedule: TrialMazeScheduleSchema.nullable(),
-  status: z.enum(['AVAILABLE', 'LOCKED', 'WINDOW_CLOSED', 'IN_PROGRESS', 'FINISHED']),
+  status: z.enum([
+    'AVAILABLE',
+    'LOCKED',
+    'WINDOW_CLOSED',
+    'IN_PROGRESS',
+    'FINISHED',
+    'ABANDONED',
+    'HP_0',
+    'TURN_0',
+  ]),
 });
 export type TrialMazeListItem = z.infer<typeof TrialMazeListItemSchema>;
 
@@ -562,6 +579,8 @@ export const TrialMazeActionRequestSchema = z.object({
   diceNum: z.number().int().min(1).max(6).optional(),
   selectDir: z.number().int().min(0).max(3).optional(),
   offerId: z.number().int().min(1).max(100000).optional(),
+  /** 购买类动作（买体力/遥控骰子/体力礼包）的幂等键；缺省时由服务端为每次真实购买生成唯一键。 */
+  idempotencyKey: z.string().trim().min(1).max(128).optional(),
 });
 export type TrialMazeActionRequest = z.infer<typeof TrialMazeActionRequestSchema>;
 

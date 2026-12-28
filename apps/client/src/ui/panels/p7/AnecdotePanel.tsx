@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Coins, Crown, Gift, RefreshCw, Sparkles, Swords, Trophy } from 'lucide-react';
 import type {
+  AnecdoteAutoActionResponse,
   AnecdoteAutoStatus,
   AnecdoteMode,
   AnecdoteRecordsResponse,
@@ -423,6 +424,71 @@ export function AnecdoteBoard({
   );
 }
 
+export const ANECDOTE_AUTO_POLL_MS = 10_000;
+
+/** 是否存在已到期（nextTickAt <= serverTime）的进行中托管任务。 */
+export function hasDueRunningAnecdoteAuto(
+  state: Pick<AnecdoteStateResponse, 'auto' | 'serverTime'>,
+): boolean {
+  return state.auto.some(
+    (task) =>
+      task.status === 'RUNNING' && task.nextTickAt !== null && task.nextTickAt <= state.serverTime,
+  );
+}
+
+/** 把托管刷新结果并回面板状态：刷新服务端时间、任务列表与对应关卡的 auto。 */
+export function mergeAnecdoteAutoResponse(
+  prev: AnecdoteStateResponse,
+  res: AnecdoteAutoActionResponse,
+): AnecdoteStateResponse {
+  const byCampaign = new Map(res.tasks.map((task) => [task.campaignId, task]));
+  return {
+    ...prev,
+    serverTime: res.serverTime,
+    auto: res.tasks,
+    campaigns: prev.campaigns.map((stage) => {
+      const task = byCampaign.get(stage.id);
+      return task ? { ...stage, auto: task } : stage;
+    }),
+  };
+}
+
+export interface AnecdoteAutoPoller {
+  trigger: () => void;
+  dispose: () => void;
+}
+
+/**
+ * 托管轮询器：按固定间隔静默结算到期轮次，同一时刻最多一个在途请求；
+ * dispose 后不再触发并清理定时器（组件卸载时调用）。
+ */
+export function createAnecdoteAutoPoller(
+  refresh: () => Promise<void>,
+  options: { intervalMs?: number; isBlocked?: () => boolean } = {},
+): AnecdoteAutoPoller {
+  const intervalMs = options.intervalMs ?? ANECDOTE_AUTO_POLL_MS;
+  const isBlocked = options.isBlocked ?? (() => false);
+  let inFlight = false;
+  let disposed = false;
+  const trigger = () => {
+    if (disposed || inFlight || isBlocked()) return;
+    inFlight = true;
+    void refresh()
+      .catch(() => {})
+      .finally(() => {
+        inFlight = false;
+      });
+  };
+  const timer = globalThis.setInterval(trigger, intervalMs);
+  return {
+    trigger,
+    dispose: () => {
+      disposed = true;
+      globalThis.clearInterval(timer);
+    },
+  };
+}
+
 export interface AnecdotePanelProps {
   initialMode?: AnecdoteMode;
   onLaunchBattle?: (report: BattleReport) => void;
@@ -442,6 +508,10 @@ export function AnecdotePanel({ initialMode, onLaunchBattle }: AnecdotePanelProp
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  const autoRefreshInFlightRef = useRef(false);
+  const busyRef = useRef(false);
+  const stateGenerationRef = useRef(0);
 
   const stages = useMemo(
     () => (state ? state.campaigns.filter((stage) => stage.mode === activeMode) : []),
@@ -449,23 +519,62 @@ export function AnecdotePanel({ initialMode, onLaunchBattle }: AnecdotePanelProp
   );
   const selectedStage = stages.find((stage) => stage.id === selectedId) ?? stages[0] ?? null;
   const selectedStageId = selectedStage?.id ?? null;
+  const hasRunningAuto = state?.auto.some((task) => task.status === 'RUNNING') ?? false;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // 静默结算到期托管轮次：不弹提示，失败降级等待下一轮轮询或手动刷新。
+  const silentAutoRefresh = useCallback(async () => {
+    if (autoRefreshInFlightRef.current) return;
+    autoRefreshInFlightRef.current = true;
+    const requestGeneration = stateGenerationRef.current;
+    try {
+      const res = await anecdoteApi.autoRefresh();
+      if (!mountedRef.current || requestGeneration !== stateGenerationRef.current) return;
+      applySnapshot(res.playerState);
+      setState((prev) => (prev ? mergeAnecdoteAutoResponse(prev, res) : prev));
+      setRefreshTick((tick) => tick + 1);
+    } catch {
+      // 静默降级：网络或服务端错误不打断面板操作。
+    } finally {
+      autoRefreshInFlightRef.current = false;
+    }
+  }, [applySnapshot]);
 
   const loadAll = useCallback(async () => {
+    const requestGeneration = stateGenerationRef.current + 1;
+    stateGenerationRef.current = requestGeneration;
     setLoading(true);
     setLoadError(false);
     try {
       const next = await anecdoteApi.getState();
+      if (requestGeneration !== stateGenerationRef.current) return;
       setState(next);
+      if (hasDueRunningAnecdoteAuto(next)) void silentAutoRefresh();
     } catch {
-      setLoadError(true);
+      if (requestGeneration === stateGenerationRef.current) setLoadError(true);
     } finally {
-      setLoading(false);
+      if (requestGeneration === stateGenerationRef.current) setLoading(false);
     }
-  }, []);
+  }, [silentAutoRefresh]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  // 有 RUNNING 托管时每 10s 静默结算一次；卸载或任务全部结束时清理定时器。
+  useEffect(() => {
+    if (!hasRunningAuto) return;
+    const poller = createAnecdoteAutoPoller(silentAutoRefresh, {
+      isBlocked: () => !mountedRef.current || busyRef.current,
+    });
+    return () => poller.dispose();
+  }, [hasRunningAuto, silentAutoRefresh]);
 
   useEffect(() => {
     if (selectedStageId === null) {
@@ -512,17 +621,20 @@ export function AnecdotePanel({ initialMode, onLaunchBattle }: AnecdotePanelProp
 
   const runAction = useCallback(
     async (key: string, fn: () => Promise<void>) => {
-      if (busyKey) return;
+      if (busyRef.current) return;
+      busyRef.current = true;
+      stateGenerationRef.current += 1;
       setBusyKey(key);
       try {
         await fn();
       } catch {
         // apiRequest 已统一提示错误
       } finally {
+        busyRef.current = false;
         setBusyKey(null);
       }
     },
-    [busyKey],
+    [],
   );
 
   const afterWrite = useCallback(async () => {

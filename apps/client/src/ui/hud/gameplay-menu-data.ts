@@ -21,6 +21,7 @@ export type GameplayModalType =
   | 'growth'
   | 'artifact-gem'
   | 'p7-pve-towers'
+  | 'heaven-expedition'
   | 'adventure'
   | 'arena'
   | 'pvp'
@@ -148,6 +149,20 @@ export const MORE_MENU: readonly MoreMenuEntry[] = [
     fallbackIcon: UsersRound,
     icon: UsersRound,
     iconAsset: '/assets/ui/gameplay/social.webp',
+    tone: 'gold',
+  },
+];
+
+/** Wave 6B 天界征战：独立于原玩法解锁表，Lv.1 即可进入无限幻境·试炼。 */
+export const WAVE6B_DRAWER_ENTRIES: readonly MoreMenuEntry[] = [
+  {
+    modal: 'heaven-expedition',
+    title: '天界征战',
+    shortTitle: '天界',
+    description: '无限幻境 · 天界试炼',
+    unlockLevel: 1,
+    fallbackIcon: Sparkles,
+    icon: Sparkles,
     tone: 'gold',
   },
 ];

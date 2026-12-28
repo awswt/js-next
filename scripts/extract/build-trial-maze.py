@@ -40,11 +40,11 @@ TABLES = [
     "maze_worship_infos",
 ]
 
-# 原版布局模板中仅出现的三种标记：
-# 2 = 起点标记（位于底部边缘，原版 MazeUI 记为特殊格），4 = 终点（出口）标记，
-# 6 = 普通占位格（运行时由 maze_template_block_settings 按权重替换为真实格子）。
-TEMPLATE_ENTRANCE_TYPE = 2
-TEMPLATE_EXIT_TYPE = 4
+# 原版布局模板中仅出现的三种标记（ZigZag 解码后的逻辑值）：
+# 1 = 起点标记（ENTRY），2 = 终点（EXIT）标记，3 = 普通占位格
+# （运行时由 maze_template_block_settings 按权重替换为真实格子）。
+TEMPLATE_ENTRANCE_TYPE = 1
+TEMPLATE_EXIT_TYPE = 2
 
 # 原版迷宫体力（自然恢复 30 分钟 +1；满上限 5；元宝购买 20 金/次、日限 5 次）。
 STAMINA = {
@@ -86,6 +86,22 @@ def _int(value: Any, default: int = 0) -> int:
     return int(value)
 
 
+def _zz(value: Any) -> int:
+    """解码 protobuf DataFormat.ZigZag 编码的 int32：x = (n >>> 1) ^ -(n & 1)。
+
+    原始抽取表 `js-origin/extracted/tables/device/*.json` 保存的是未解码的 varint，
+    凡 C# proto 字段标注 DataFormat.ZigZag 的（坐标/类型/模板 id）都必须先解码。
+    connect 位掩码为 TwosComplement 无符号位，不做 ZigZag 解码。
+    """
+    n = _int(value)
+    return (n >> 1) ^ -(n & 1)
+
+
+def _zz_opt(value: Any) -> int | None:
+    decoded = _zz(value)
+    return decoded if decoded != 0 else None
+
+
 def build(origin: Path) -> dict[str, Any]:
     tables = {name: _load(origin, name) for name in TABLES}
 
@@ -111,7 +127,7 @@ def build(origin: Path) -> dict[str, Any]:
         maze: dict[str, Any] = {
             "trialId": trial_id,
             "name": str(row.get("name", "")),
-            "type": _int(row.get("type")),
+            "type": _zz(row.get("type")),
             "level": _int(row.get("level"), 1),
             "enterLevel": _int(row.get("enter_level"), 1),
             "nextTrial": _int(row.get("next_maze")) if row.get("next_maze") not in (None, 0) else None,
@@ -119,7 +135,7 @@ def build(origin: Path) -> dict[str, Any]:
             "settingId": _int(setting.get("idsetting")),
             "startHp": _int(setting.get("start_hp"), 5),
             "godTurnNum": _int(setting.get("god_turn_num"), 5),
-            "turnLimit": _int(setting.get("turn_limit"), 1),
+            "turnLimit": _zz(setting.get("turn_limit")),
             "schedule": schedules.get(trial_id),
         }
         mazes.append(maze)
@@ -129,10 +145,10 @@ def build(origin: Path) -> dict[str, Any]:
         template_id = _int(row.get("idmaze_template"))
         templates.setdefault(str(template_id), []).append(
             {
-                "x": _int(row.get("x")),
-                "y": _int(row.get("y")),
+                "x": _zz(row.get("x")),
+                "y": _zz(row.get("y")),
                 "connect": _int(row.get("connect")),
-                "type": _int(row.get("type")),
+                "type": _zz(row.get("type")),
             }
         )
     for cells in templates.values():
@@ -157,7 +173,7 @@ def build(origin: Path) -> dict[str, Any]:
         setting_id = str(_int(row.get("idsetting")))
         block_settings.setdefault(setting_id, []).append(
             {
-                "assetType": _int(row.get("block_type")) // 2,
+                "assetType": _zz(row.get("block_type")),
                 "weight": _int(row.get("rnd_ratio"), 10),
                 "resourceId": _int(row.get("idresource")) if row.get("idresource") not in (None, 0) else None,
             }
@@ -179,7 +195,7 @@ def build(origin: Path) -> dict[str, Any]:
         {
             "id": _int(row.get("id")),
             "name": str(row.get("desc", "")),
-            "type": _int(row.get("type")),
+            "type": _zz(row.get("type")),
         }
         for row in tables["maze_resources"]
     ]
@@ -189,9 +205,9 @@ def build(origin: Path) -> dict[str, Any]:
         {
             "id": _int(row.get("id")),
             "resourceId": _int(row.get("idresource")),
-            "type": _int(row.get("type")),
-            "idtemplate": _int(row.get("idtemplate")) if row.get("idtemplate") is not None else None,
-            "param0": _int(row.get("param0")) if row.get("param0") not in (None, 0) else None,
+            "type": _zz(row.get("type")),
+            "idtemplate": _zz_opt(row.get("idtemplate")),
+            "param0": _zz_opt(row.get("param0")),
             "minExpr": str(row.get("param1_min_expr", "0")),
             "maxExpr": str(row.get("param1_max_expr", "0")),
             "weight": max(1, _int(row.get("rnd_ratio"), 1)),

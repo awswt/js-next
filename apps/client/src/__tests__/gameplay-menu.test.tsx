@@ -122,6 +122,16 @@ describe('Batch 1 非对称主城 HUD', () => {
     expect(html).toContain('/assets/ui/gameplay/campaign.webp');
   });
 
+  it('1 级玩家可在玩法抽屉直接进入天界征战，不依赖通天降魔解锁', () => {
+    const html = renderToStaticMarkup(
+      createElement(GameplayMenuDock, { open: true, playerLevel: 1 }),
+    );
+    expect(html).toContain('data-testid="gameplay-menu-toggle"');
+    expect(html).toContain('data-testid="gameplay-group-wave6b"');
+    expect(html).toContain('data-testid="more-entry-heaven-expedition"');
+    expect(html).not.toContain('data-testid="more-entry-p7-pve-towers"');
+  });
+
   it('状态联动：toggle、旧 more 重定向、进入玩法后自动收起', () => {
     const ui = useUiStore.getState();
     expect(ui.gameplayMenuOpen).toBe(false);

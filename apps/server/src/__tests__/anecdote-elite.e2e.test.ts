@@ -312,6 +312,26 @@ describe('Wave 6B · T6B-6 外传与精英战役', () => {
     expect(errorCode(rejected)).toBe('PREREQUISITE_NOT_MET');
     expect((await readWallet(h.app, h.playerId)).stamina).toBe(walletBeforeReject.stamina);
 
+    // 已通关关卡在 0 次数时仍可复战，且状态视图不再标记为消耗次数。
+    const zeroTriesState = await getState(h);
+    expect(
+      zeroTriesState.campaigns.find((c) => c.id === ANECDOTE_STAGE)?.consumesHeroTry,
+    ).toBe(false);
+    expect(
+      zeroTriesState.campaigns.find((c) => c.id === 456)?.consumesHeroTry,
+    ).toBe(true);
+    const replayRes = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/anecdote/challenge',
+      headers: h.headers,
+      payload: { campaignId: ANECDOTE_STAGE },
+    });
+    expect(replayRes.statusCode).toBe(200);
+    const replay = AnecdoteChallengeResponseSchema.parse(replayRes.json());
+    expect(replay.won).toBe(true);
+    expect(replay.heroTriesRemaining).toBe(0);
+    expect((await getState(h)).hero.tries).toBe(0);
+
     // 元宝购买次数：10 元宝 / 次。
     const buy1Res = await h.app.inject({
       method: 'POST',

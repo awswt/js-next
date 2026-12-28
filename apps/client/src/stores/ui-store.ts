@@ -100,6 +100,7 @@ export type ModalEntry =
   | { id: string; type: 'artifact-gem' }
   | { id: string; type: 'wp10-equipment' }
   | { id: string; type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' | 'dungeons' }
+  | { id: string; type: 'heaven-expedition' }
   | { id: string; type: 'mail' }
   | { id: string; type: 'shop'; initialTab?: ShopModalTab }
   | { id: string; type: 'player-mall'; initialTab?: 'goods' | 'recharge' | 'privilege' | 'vip' | 'activity' | 'egg' }
@@ -137,6 +138,7 @@ export type ModalInput =
   | { type: 'artifact-gem' }
   | { type: 'wp10-equipment' }
   | { type: 'p7-pve-towers'; initialTab?: 'tower' | 'sealDevil' | 'trials' | 'dungeons' }
+  | { type: 'heaven-expedition' }
   | { type: 'mail' }
   | { type: 'shop'; initialTab?: ShopModalTab }
   | { type: 'player-mall'; initialTab?: 'goods' | 'recharge' | 'privilege' | 'vip' | 'activity' | 'egg' }

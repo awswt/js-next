@@ -657,7 +657,7 @@ function toStageView(
     rewardRewards: reward?.rewards ?? [],
     rewardClaimed,
     rewardClaimable,
-    consumesHeroTry: stage.mode === 'anecdote',
+    consumesHeroTry: stage.mode === 'anecdote' && !progress.cleared,
   };
 }
 
@@ -1355,4 +1355,3 @@ export async function refreshAnecdoteAuto(
     });
   });
 }
-

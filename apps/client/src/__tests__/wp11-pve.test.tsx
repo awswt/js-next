@@ -141,7 +141,7 @@ describe('WP11 Wp11PveBoard 高阶副本看板', () => {
     expect(html).not.toMatch(/color-mix\(|:has\(|\bdvh\b|\bsvh\b/);
   });
 
-  it('八卦塔已通关层显示开宝箱按钮与购买次数入口', () => {
+  it('八卦塔保留购买次数入口且不再渲染旧开宝箱旁路按钮', () => {
     const baguaMode = modeState('bagua', {
       totalStages: 50,
       maxCleared: 3,
@@ -190,7 +190,7 @@ describe('WP11 Wp11PveBoard 高阶副本看板', () => {
         onAction={noop}
       />,
     );
-    expect(html).toContain('data-testid="wp11-chest-bagua_3"');
+    expect(html).not.toContain('data-testid="wp11-chest-bagua_3"');
     expect(html).toContain('data-testid="wp11-action-buy_attempts"');
     expect(html).toContain('购买挑战次数');
     expect(html).toContain('乾天塔');
@@ -294,6 +294,8 @@ describe('WP11 Wp11PveBoard 高阶副本看板', () => {
     );
     expect(html).toContain('data-testid="wp11-zhenyaota-panel"');
     expect(html).toContain('data-testid="wp11-action-add_tili"');
+    expect(html).toContain('data-testid="wp11-action-add_tili_item"');
+    expect(html).toContain('道具补充（军粮丸×1）');
     expect(html).toContain('0/10');
     expect(html).toContain('补充体力（20 元宝）');
     expect(html).toContain('已重置 1/3 层');
@@ -374,8 +376,58 @@ describe('WP11 Wp11PveBoard 高阶副本看板', () => {
     expect(html).toContain('剩余 5 件');
     // 一击必杀：已解锁的 4 层可点，未解锁的 5 层禁用
     expect(html).toContain('data-testid="wp11-one_kill-bagua_4"');
+    const unlockedKill = html.slice(html.indexOf('data-testid="wp11-one_kill-bagua_4"'));
+    expect(unlockedKill.slice(0, 300)).not.toContain('disabled=""');
     const lockedKill = html.slice(html.indexOf('data-testid="wp11-one_kill-bagua_5"'));
-    expect(lockedKill.slice(0, 300)).toContain('disabled');
+    expect(lockedKill.slice(0, 300)).toContain('disabled=""');
+  });
+
+  it('八卦塔全灭时禁用普通挑战与一击必杀', () => {
+    const baguaMode = modeState('bagua', {
+      totalStages: 50,
+      maxCleared: 3,
+      nextIndex: 4,
+      nextStageId: 'bagua_4',
+      dailyLimit: 6,
+      bagua: {
+        heroes: [
+          { heroId: 'hero_1', name: '关羽', hp: 0, maxHp: 100, dead: true },
+          { heroId: 'hero_2', name: '张飞', hp: 0, maxHp: 100, dead: true },
+        ],
+        hpRecoverNum: 1,
+        reviveNum: 1,
+        oneKillGold: 50,
+        lottery: null,
+      },
+    });
+    const detail: Wp11ModeDetailResponse = {
+      date: '2026-12-22',
+      mode: baguaMode,
+      stages: [
+        stageView('bagua_1', 1, { cleared: true }),
+        stageView('bagua_2', 2, { cleared: true }),
+        stageView('bagua_3', 3, { cleared: true }),
+        stageView('bagua_4', 4),
+      ],
+      milestones: [],
+    };
+    const html = renderToStaticMarkup(
+      <Wp11PveBoard
+        state={{ ...baseState, modes: baseState.modes.map((m) => (m.mode === 'bagua' ? baguaMode : m)) }}
+        activeMode="bagua"
+        detail={detail}
+        busyKey={null}
+        onSelectMode={noop}
+        onChallenge={noop}
+        onSweep={noop}
+        onClaim={noop}
+        onAction={noop}
+      />,
+    );
+    const challenge = html.slice(html.indexOf('data-testid="wp11-challenge-bagua_4"'));
+    expect(challenge.slice(0, 300)).toContain('disabled=""');
+    const oneKill = html.slice(html.indexOf('data-testid="wp11-one_kill-bagua_4"'));
+    expect(oneKill.slice(0, 300)).toContain('disabled=""');
   });
 
   it('地阁展示登阶进度与战败挂起操作，兑泽寺展示阶位/加成与降阶/放弃/刷新入口', () => {

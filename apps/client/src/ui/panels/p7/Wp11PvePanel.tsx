@@ -11,6 +11,7 @@ import type {
   Wp11PveStateResponse,
   Wp11StageView,
 } from '@js/shared';
+import { WP11_ZHENYAOTA_TILI_ITEM_ID } from '@js/shared';
 import { wp11PveApi } from '../../../net/wp11-pve-api';
 import { formatNumber, formatRewards } from '../../../lib/format';
 import { buildSpectateTemplateMap } from '../../../scenes/battle/spectate';
@@ -34,8 +35,11 @@ function rewardSummary(rewards: readonly Reward[]): string {
   return rewards.length > 0 ? formatRewards(rewards) : '无奖励';
 }
 
-function stageLocked(mode: Wp11ModeStateView, stage: Wp11StageView): boolean {
-  return mode.tower && stage.index > mode.maxCleared + 1;
+function stageLocked(mode: Wp11ModeStateView, stage: Wp11StageView, activeMode: Wp11PveMode): boolean {
+  if (!mode.tower) return false;
+  if (activeMode === 'earthPavilion') return stage.index !== mode.maxCleared + 1;
+  if (activeMode === 'lakeTemple' && mode.lakeTemple) return stage.index !== mode.lakeTemple.tier;
+  return stage.index > mode.maxCleared + 1;
 }
 
 const CHIP_BTN = `inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[rgba(236,217,173,0.32)] px-2 text-[11px] text-[#e8c982] disabled:opacity-45 ${D9_TRANSITION} ${FOCUS_RING}`;
@@ -203,6 +207,27 @@ export function Wp11PveBoard({
             >
               <Flame size={12} aria-hidden="true" />
               补充体力（{mode.zhenyaota.tiliBuyPrice} 元宝）
+            </button>
+            <button
+              type="button"
+              data-testid="wp11-action-add_tili_item"
+              disabled={
+                busy ||
+                !mode.unlocked ||
+                mode.zhenyaota.tili >= mode.zhenyaota.tiliMax ||
+                mode.zhenyaota.tiliBoughtToday >= mode.zhenyaota.tiliBuyLimit
+              }
+              onClick={() =>
+                onAction('add_tili', {
+                  num: 1,
+                  payWith: 'item',
+                  itemId: WP11_ZHENYAOTA_TILI_ITEM_ID,
+                })
+              }
+              className={CHIP_BTN}
+            >
+              <Flame size={12} aria-hidden="true" />
+              道具补充（军粮丸×1）
             </button>
             <span className="text-[11px] text-[#d5dceb]/65">
               今日已购 {mode.zhenyaota.tiliBoughtToday}/{mode.zhenyaota.tiliBuyLimit} · 已重置 {mode.zhenyaota.refreshesToday}/{mode.zhenyaota.refreshLimit} 层
@@ -404,23 +429,28 @@ export function Wp11PveBoard({
         ) : (
           <div className="mt-2 space-y-1.5 pb-2">
             {stages.map((stage) => {
-              const locked = stageLocked(mode, stage) || !mode.unlocked;
+              const locked = stageLocked(mode, stage, activeMode) || !mode.unlocked;
               const zhenyaota = activeMode === 'zhenyaota' ? mode.zhenyaota ?? null : null;
               const bagua = activeMode === 'bagua' ? mode.bagua ?? null : null;
               const earth = activeMode === 'earthPavilion' ? mode.earthPavilion ?? null : null;
               const lake = activeMode === 'lakeTemple' ? mode.lakeTemple ?? null : null;
+              const baguaAllDead =
+                bagua !== null && bagua.heroes.length > 0 && bagua.heroes.every((hero) => hero.dead);
               const canChallenge =
                 !locked &&
                 dailyRemain > 0 &&
                 !busy &&
                 (zhenyaota ? zhenyaota.tili > 0 : true) &&
                 !earth?.isDead &&
-                !(bagua && bagua.heroes.length > 0 && bagua.heroes.every((hero) => hero.dead));
-              const canClaimChest =
-                activeMode === 'bagua' && stage.cleared && !stage.chestClaimed && (stage.chestPool?.length ?? 0) > 0;
+                !baguaAllDead;
               const oneKillGold = bagua?.oneKillGold ?? earth?.oneKillGold ?? lake?.oneKillGold ?? null;
               const canOneKill =
-                oneKillGold !== null && !locked && dailyRemain > 0 && !busy && !(earth?.isDead ?? false);
+                oneKillGold !== null &&
+                !locked &&
+                dailyRemain > 0 &&
+                !busy &&
+                !(earth?.isDead ?? false) &&
+                !baguaAllDead;
               const canRefreshFloor =
                 zhenyaota !== null && stage.cleared && !busy && zhenyaota.refreshesToday < zhenyaota.refreshLimit;
               const lottery = bagua && bagua.lottery?.stageId === stage.id ? bagua.lottery : null;
@@ -491,18 +521,6 @@ export function Wp11PveBoard({
                       >
                         <Flame size={12} aria-hidden="true" />
                         一击必杀（{oneKillGold} 元宝）
-                      </button>
-                    ) : null}
-                    {canClaimChest ? (
-                      <button
-                        type="button"
-                        data-testid={`wp11-chest-${stage.id}`}
-                        disabled={busy}
-                        onClick={() => onClaim(`chest:${stage.id}`)}
-                        className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#e8c982]/50 px-2.5 text-[12px] font-semibold text-[#e8c982] disabled:opacity-45 ${FOCUS_RING}`}
-                      >
-                        <Gift size={13} aria-hidden="true" />
-                        开宝箱
                       </button>
                     ) : null}
                     <button

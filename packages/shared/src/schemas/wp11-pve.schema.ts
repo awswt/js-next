@@ -378,6 +378,8 @@ export const WP11_ZHENYAOTA_TILI_MAX = 10;
 export const WP11_ZHENYAOTA_TILI_PRICE = 20;
 export const WP11_ZHENYAOTA_TILI_BUY_LIMIT = 5;
 export const WP11_ZHENYAOTA_REFRESH_LIMIT = 3;
+export const WP11_ZHENYAOTA_TILI_ITEM_ID = 'item_consumable_stamina';
+export const WP11_ZHENYAOTA_TILI_ITEM_PER_UNIT = 1;
 
 export const Wp11ZhenyaotaStateViewSchema = z.object({
   tili: NonNegativeInt,
@@ -639,6 +641,7 @@ export const Wp11ActionRequestSchema = z
     stageId: IdSchema.optional(),
     targetIndex: PositiveInt.optional(),
     itemId: IdSchema.optional(),
+    payWith: z.enum(['gold', 'item']).optional(),
     doRevive: z.boolean().optional(),
   })
   .strict();

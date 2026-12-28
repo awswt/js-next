@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { TRIAL_MAZE_ACTION } from '@js/shared';
 import type {
   TrialMazeExchangeOffer,
   TrialMazeListItem,
@@ -9,7 +10,13 @@ import type {
   TrialMazePendingEvent,
   TrialMazeRunView,
 } from '@js/shared';
-import { TrialMazeBoard, type TrialMazeBoardProps } from '../ui/panels/p7/TrialMazePanel';
+import {
+  TrialMazeBoard,
+  createMazePurchaseIntentKey,
+  createMazePurchaseIntentTracker,
+  isMazePurchaseAction,
+  type TrialMazeBoardProps,
+} from '../ui/panels/p7/TrialMazePanel';
 
 const noop = () => {};
 
@@ -17,7 +24,7 @@ function mazeItem(trialId: number, patch: Partial<TrialMazeListItem> = {}): Tria
   return {
     trialId,
     name: `试炼迷宫${trialId}`,
-    type: 2,
+    type: 1,
     typeLabel: '寻游迷宫',
     level: 25,
     enterLevel: 25,
@@ -44,12 +51,12 @@ const list: TrialMazeListResponse = {
   mazes: [
     mazeItem(1, { name: '寻游迷宫1', status: 'IN_PROGRESS' }),
     mazeItem(2, { name: '寻游迷宫2', unlocked: false, status: 'LOCKED', unlockHint: '需先通关寻游迷宫1' }),
-    mazeItem(16, { name: '隐藏迷宫1', type: 4, typeLabel: '隐藏迷宫' }),
-    mazeItem(31, { name: '资源迷宫1', type: 8, typeLabel: '资源迷宫' }),
+    mazeItem(16, { name: '隐藏迷宫1', type: 2, typeLabel: '隐藏迷宫' }),
+    mazeItem(31, { name: '资源迷宫1', type: 4, typeLabel: '资源迷宫' }),
     mazeItem(46, {
       name: '清明节日关卡',
-      type: 6,
-      typeLabel: '限时试炼',
+      type: 3,
+      typeLabel: '限时活动',
       windowOpen: false,
       status: 'WINDOW_CLOSED',
       schedule: { start: 1787616000, end: 1788642800 },
@@ -97,6 +104,8 @@ function makeRun(patch: Partial<TrialMazeRunView> = {}): TrialMazeRunView {
     pending: null,
     selectDirMask: 0,
     stamina: list.stamina,
+    turnLimit: -1,
+    turnRemaining: null,
     ...patch,
   };
 }
@@ -218,19 +227,155 @@ describe('T6B-7 大富翁迷宫面板', () => {
     expect(exchangeHtml).not.toContain('data-testid="maze-dice-btn"');
   });
 
-  it('结算与体力耗尽状态展示结果条与再次进入入口，隐藏骰子操作', () => {
+  it('FINISHED / ABANDONED / HP_0 / TURN_0 终态各自展示不同结果文案，隐藏骰子与结算按钮', () => {
     const finishedHtml = renderBoard({
       run: makeRun({ status: 'FINISHED', phase: 'IDLE', pending: null, finishedAt: 1700000500 }),
     });
     expect(finishedHtml).toContain('data-testid="maze-result"');
     expect(finishedHtml).toContain('data-testid="maze-reenter-btn"');
-    expect(finishedHtml).toContain('迷宫探索已结算');
+    expect(finishedHtml).toContain('data-status="FINISHED"');
+    expect(finishedHtml).toContain('迷宫已通关/结算');
     expect(finishedHtml).not.toContain('data-testid="maze-dice-btn"');
     expect(finishedHtml).not.toContain('data-testid="maze-settle-btn"');
+    expect(finishedHtml).not.toContain('生命耗尽');
+    expect(finishedHtml).not.toContain('回合用尽');
 
     const deadHtml = renderBoard({ run: makeRun({ status: 'HP_0', player: { ...makeRun().player, hp: 0 } }) });
-    expect(deadHtml).toContain('体力耗尽');
+    expect(deadHtml).toContain('data-status="HP_0"');
+    expect(deadHtml).toContain('生命耗尽，探索中止');
     expect(deadHtml).toContain('data-testid="maze-reenter-btn"');
+    expect(deadHtml).not.toContain('迷宫已通关/结算');
+    expect(deadHtml).not.toContain('回合用尽');
+    expect(deadHtml).not.toContain('data-testid="maze-dice-btn"');
+    expect(deadHtml).not.toContain('data-testid="maze-settle-btn"');
+    // 体力为全局资源：终态仍可购买体力（不依赖 ACTIVE）
+    expect(openTag(deadHtml, 'maze-buy-stamina-btn')).not.toContain('disabled=""');
+
+    const abandonedHtml = renderBoard({
+      run: makeRun({ status: 'ABANDONED', phase: 'IDLE', pending: null, finishedAt: 1700000600 }),
+    });
+    expect(abandonedHtml).toContain('data-status="ABANDONED"');
+    expect(abandonedHtml).toContain('已退出迷宫（未通关）');
+    expect(abandonedHtml).toContain('主动退出不会解锁下一座迷宫');
+    expect(abandonedHtml).not.toContain('迷宫已通关/结算');
+    expect(abandonedHtml).not.toContain('生命耗尽');
+    expect(abandonedHtml).not.toContain('回合用尽');
+    expect(abandonedHtml).toContain('data-testid="maze-reenter-btn"');
+    expect(abandonedHtml).not.toContain('data-testid="maze-dice-btn"');
+    expect(abandonedHtml).not.toContain('data-testid="maze-settle-btn"');
+    expect(openTag(finishedHtml, 'maze-buy-stamina-btn')).not.toContain('disabled=""');
+    expect(openTag(abandonedHtml, 'maze-buy-stamina-btn')).not.toContain('disabled=""');
+
+    const outOfTurnsHtml = renderBoard({
+      run: makeRun({ status: 'TURN_0', turnLimit: 5, turnRemaining: 0, player: { ...makeRun().player, turn: 5 } }),
+    });
+    expect(outOfTurnsHtml).toContain('data-status="TURN_0"');
+    expect(outOfTurnsHtml).toContain('回合用尽，探索中止');
+    expect(outOfTurnsHtml).toContain('本局 5 回合已用尽');
+    expect(outOfTurnsHtml).not.toContain('生命耗尽');
+    expect(outOfTurnsHtml).not.toContain('迷宫已通关/结算');
+    expect(outOfTurnsHtml).not.toContain('data-testid="maze-dice-btn"');
+    expect(outOfTurnsHtml).not.toContain('data-testid="maze-settle-btn"');
+  });
+
+  it('图鉴列表对 FINISHED / ABANDONED / HP_0 / TURN_0 展示各自独立的状态标签', () => {
+    const statusList: TrialMazeListResponse = {
+      ...list,
+      mazes: [
+        mazeItem(1, { name: '已通关迷宫', status: 'FINISHED' }),
+        mazeItem(2, { name: '阵亡迷宫', status: 'HP_0' }),
+        mazeItem(3, { name: '超时迷宫', status: 'TURN_0' }),
+        mazeItem(4, { name: '已放弃迷宫', status: 'ABANDONED' }),
+        mazeItem(5, { name: '未解锁迷宫', unlocked: false, status: 'LOCKED' }),
+      ],
+    };
+    const html = renderBoard({ list: statusList, run: null });
+    const statusText = (trialId: number): string => {
+      const match = new RegExp(`data-testid="maze-list-status-${trialId}"[^>]*>([^<]*)<`).exec(html);
+      return match?.[1] ?? '';
+    };
+    expect(statusText(1)).toBe('已通关');
+    expect(statusText(2)).toBe('生命耗尽');
+    expect(statusText(3)).toBe('回合用尽');
+    expect(statusText(4)).toBe('已放弃');
+    expect(statusText(5)).toBe('未解锁');
+    expect(new Set([statusText(1), statusText(2), statusText(3), statusText(4)]).size).toBe(4);
+  });
+
+  it('购买体力按钮：无 run 或体力已满/次数用尽时禁用，任何终态下仍可用', () => {
+    const noRunHtml = renderBoard({ run: null });
+    expect(openTag(noRunHtml, 'maze-buy-stamina-btn')).toContain('disabled=""');
+
+    const fullStamina: TrialMazeListResponse = {
+      ...list,
+      stamina: { ...list.stamina, stamina: 5 },
+    };
+    expect(
+      openTag(renderBoard({ run: makeRun({ stamina: fullStamina.stamina }), list: fullStamina }), 'maze-buy-stamina-btn'),
+    ).toContain('disabled=""');
+
+    const noBuyTimes: TrialMazeListResponse = {
+      ...list,
+      stamina: { ...list.stamina, buyTimes: 5 },
+    };
+    expect(
+      openTag(renderBoard({ run: makeRun({ stamina: noBuyTimes.stamina }), list: noBuyTimes }), 'maze-buy-stamina-btn'),
+    ).toContain('disabled=""');
+
+    for (const status of ['FINISHED', 'ABANDONED', 'HP_0', 'TURN_0'] as const) {
+      const html = renderBoard({ run: makeRun({ status }) });
+      expect(openTag(html, 'maze-buy-stamina-btn'), status).not.toContain('disabled=""');
+      expect(openTag(html, 'maze-buy-remote-btn'), status).toContain('disabled=""');
+    }
+  });
+
+  it('回合上限展示：有限回合显示 当前/上限 与剩余，不限回合显示 不限回合', () => {
+    const limited = renderBoard({
+      run: makeRun({
+        turnLimit: 5,
+        turnRemaining: 3,
+        player: { ...makeRun().player, turn: 2 },
+      }),
+    });
+    expect(limited).toContain('data-testid="maze-turn-info"');
+    expect(limited).toContain('回合 2 / 5（剩余 3）');
+    expect(limited).not.toContain('不限回合');
+
+    const unlimited = renderBoard({ run: makeRun() });
+    expect(unlimited).toContain('data-testid="maze-turn-info"');
+    expect(unlimited).toContain('回合 2 · 不限回合');
+  });
+
+  it('负坐标/偏移坐标按归一化偏移渲染，不把原始 x 直接当网格列索引', () => {
+    const base = makeRun();
+    const shifted = makeRun({
+      board: {
+        width: 4,
+        height: 3,
+        cells: [
+          { id: 1, x: -2, y: -1, connect: 3, type: 1, resourceId: null, param0: null },
+          { id: 2, x: 1, y: -1, connect: 3, type: 2, resourceId: null, param0: null },
+          { id: 3, x: -1, y: 1, connect: 15, type: 3, resourceId: 701, param0: 6 },
+          { id: 4, x: 1, y: 1, connect: 12, type: 9, resourceId: 1001, param0: null },
+        ],
+      },
+      player: { ...base.player, x: -1, y: 1, cellId: 3 },
+    });
+    const html = renderBoard({ run: shifted });
+    const minTile = openTag(html, 'maze-tile--2--1');
+    expect(minTile).toContain('grid-column:1');
+    expect(minTile).toContain('grid-row:1');
+    const topRight = openTag(html, 'maze-tile-1--1');
+    expect(topRight).toContain('grid-column:4');
+    expect(topRight).toContain('grid-row:1');
+    const middle = openTag(html, 'maze-tile--1-1');
+    expect(middle).toContain('grid-column:2');
+    expect(middle).toContain('grid-row:3');
+    // 网格模板列数仍按 board.width 渲染
+    expect(html).toContain('repeat(4, minmax(38px, 1fr))');
+    // 玩家标记落在偏移后的 (2,3) 格内
+    const playerAt = html.indexOf('data-testid="maze-tile-player"');
+    expect(playerAt).toBeGreaterThan(html.indexOf('data-testid="maze-tile--1-1"'));
   });
 
   it('图鉴列表禁用未解锁与限时关闭的迷宫，选中项展示进入入口', () => {
@@ -259,6 +404,16 @@ describe('T6B-7 大富翁迷宫面板', () => {
     expect(panelSource).toContain('TRIAL_MAZE_ACTION.CHANCE_LOTTERY');
     expect(panelSource).toContain('TRIAL_MAZE_ACTION.FIGHT');
     expect(panelSource).toContain('TRIAL_MAZE_ACTION.SELECT_EXCHANGE');
+    // 本地列表状态必须保留服务端终态（FINISHED / HP_0 / TURN_0），不能一律折叠成 FINISHED
+    expect(panelSource).toContain('status: toListStatus(res.run.status)');
+    expect(panelSource).not.toContain("res.run.status === 'ACTIVE' ? 'IN_PROGRESS' : 'FINISHED'");
+    // ABANDONED 独立文案/徽标，购买体力不再依赖 ACTIVE
+    expect(panelSource).toContain("ABANDONED: '已放弃'");
+    expect(panelSource).toContain('已退出迷宫（未通关）');
+    const buyStaminaStart = panelSource.indexOf('data-testid="maze-buy-stamina-btn"');
+    const buyStaminaBlock = panelSource.slice(buyStaminaStart, panelSource.indexOf('onClick={onBuyStamina}', buyStaminaStart));
+    expect(buyStaminaBlock).toContain('!currentRun');
+    expect(buyStaminaBlock).not.toContain('!isActive');
 
     const schemaSource = fs.readFileSync(
       path.resolve(__dirname, '../../../../packages/shared/src/schemas/wave6b-maze.schema.ts'),
@@ -267,5 +422,52 @@ describe('T6B-7 大富翁迷宫面板', () => {
     expect(schemaSource).not.toMatch(/\beval\s*\(/);
     expect(schemaSource).not.toMatch(/\bnew\s+Function\s*\(/);
     expect(schemaSource).toContain('evaluateMazeExpression');
+  });
+
+  it('购买意图幂等键：同一 (trialId, action) 的失败重试复用同一 key，完成后下一次购买生成新 key', () => {
+    expect(isMazePurchaseAction(TRIAL_MAZE_ACTION.BUY_STAMINA)).toBe(true);
+    expect(isMazePurchaseAction(TRIAL_MAZE_ACTION.BUY_REMOTE_DICE)).toBe(true);
+    expect(isMazePurchaseAction(TRIAL_MAZE_ACTION.BUY_STAMINA_MOVE)).toBe(true);
+    expect(isMazePurchaseAction(TRIAL_MAZE_ACTION.BUY_STAMINA_REMOTE_DICE)).toBe(true);
+    expect(isMazePurchaseAction(TRIAL_MAZE_ACTION.DICE)).toBe(false);
+    expect(isMazePurchaseAction(TRIAL_MAZE_ACTION.SETTLE)).toBe(false);
+
+    let sequence = 0;
+    const tracker = createMazePurchaseIntentTracker((trialId, action) => `k-${trialId}-${action}-${(sequence += 1)}`);
+    const first = tracker.keyFor(1, TRIAL_MAZE_ACTION.BUY_REMOTE_DICE);
+    // 模拟网络/HTTP 失败：未调用 complete()，重试复用同一个 key
+    expect(tracker.keyFor(1, TRIAL_MAZE_ACTION.BUY_REMOTE_DICE)).toBe(first);
+    // 不同动作 / 不同迷宫不复用同一 key（服务端会对跨用途/跨迷宫复用返回 CONFLICT）
+    const otherAction = tracker.keyFor(1, TRIAL_MAZE_ACTION.BUY_STAMINA);
+    expect(otherAction).not.toBe(first);
+    const otherTrial = tracker.keyFor(16, TRIAL_MAZE_ACTION.BUY_STAMINA);
+    expect(otherTrial).not.toBe(otherAction);
+    // 上一次购买已得到明确响应（complete）→ 下一次同动作购买是新意图，必须换新 key
+    tracker.complete();
+    expect(tracker.keyFor(16, TRIAL_MAZE_ACTION.BUY_STAMINA)).not.toBe(otherTrial);
+    // 一次购买成功后再次购买（即使动作/迷宫相同）也换新 key
+    const second = tracker.keyFor(16, TRIAL_MAZE_ACTION.BUY_STAMINA);
+    tracker.complete();
+    expect(tracker.keyFor(16, TRIAL_MAZE_ACTION.BUY_STAMINA)).not.toBe(second);
+  });
+
+  it('购买请求随请求体发送 idempotencyKey；真实生成的 key 满足 1..128 字符且每次新意图唯一', () => {
+    const keyA = createMazePurchaseIntentKey(1, TRIAL_MAZE_ACTION.BUY_STAMINA);
+    const keyB = createMazePurchaseIntentKey(1, TRIAL_MAZE_ACTION.BUY_STAMINA);
+    expect(keyA.length).toBeGreaterThan(0);
+    expect(keyA.length).toBeLessThanOrEqual(128);
+    expect(keyA).toContain(`:1:${TRIAL_MAZE_ACTION.BUY_STAMINA}:`);
+    expect(keyB).not.toBe(keyA);
+
+    const panelSource = fs.readFileSync(path.resolve(__dirname, '../ui/panels/p7/TrialMazePanel.tsx'), 'utf8');
+    expect(panelSource).toContain('idempotencyKey: tracker.keyFor(trialId, request.action)');
+    expect(panelSource).toContain('const isPurchase = isMazePurchaseAction(request.action);');
+    expect(panelSource).toContain('if (isPurchase) tracker?.complete();');
+    expect(panelSource).toContain('trialMazeApi.action(trialId, payload)');
+    // 幂等键只能出现在购买类动作上；非购买动作不携带（服务端会把购买 key 用于其他动作判为 CONFLICT）
+    expect(panelSource).toContain('isPurchase && tracker ? { ...request, idempotencyKey: tracker.keyFor(trialId, request.action) } : request');
+
+    const apiSource = fs.readFileSync(path.resolve(__dirname, '../net/trial-maze-api.ts'), 'utf8');
+    expect(apiSource).toContain('TrialMazeActionRequestSchema.parse(request)');
   });
 });

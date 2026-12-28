@@ -17,6 +17,7 @@ import { GameplayIcon, type GameplayIconTone } from './GameplayIcon';
 import {
   computeGameplayDrawerLayout,
   GAMEPLAY_DRAWER_GROUPS,
+  WAVE6B_DRAWER_ENTRIES,
   WP14A_DRAWER_ENTRIES,
   type GameplayModalType,
   type Wp14aDrawerModalType,
@@ -82,6 +83,7 @@ export function GameplayMenuDock({
 
   const {
     visibleCoreGroups,
+    visibleWave6bEntries,
     unlockedWp14aEntries,
     upcomingPreviews,
     totalUnlockedCount,
@@ -97,6 +99,9 @@ export function GameplayMenuDock({
 
     const wp14aUnlocked = WP14A_DRAWER_ENTRIES.filter((entry) =>
       isGameplayUnlocked(entry.modal, playerLevel),
+    );
+    const wave6bUnlocked = WAVE6B_DRAWER_ENTRIES.filter(
+      (entry) => playerLevel >= entry.unlockLevel,
     );
 
     const previews: UpcomingPreviewEntry[] = [];
@@ -129,8 +134,10 @@ export function GameplayMenuDock({
     }
     previews.sort((a, b) => a.unlockLevel - b.unlockLevel);
 
-    const unlockedTotal =
-      coreGroups.reduce((sum, group) => sum + group.entries.length, 0) + wp14aUnlocked.length;
+    const legacyUnlockedTotal =
+      coreGroups.reduce((sum, group) => sum + group.entries.length, 0) +
+      wp14aUnlocked.length;
+    const unlockedTotal = legacyUnlockedTotal + wave6bUnlocked.length;
 
     const subtitleParts = coreGroups.map((group) => group.label);
     if (wp14aUnlocked.length > 0) {
@@ -139,15 +146,21 @@ export function GameplayMenuDock({
 
     return {
       visibleCoreGroups: coreGroups,
+      visibleWave6bEntries: wave6bUnlocked,
       unlockedWp14aEntries: wp14aUnlocked,
       upcomingPreviews: previews.slice(0, 2),
       totalUnlockedCount: unlockedTotal,
-      layout: computeGameplayDrawerLayout(unlockedTotal),
-      drawerSubtitle: subtitleParts.length > 0 ? subtitleParts.join(' · ') : '即将解锁新玩法',
+      layout: computeGameplayDrawerLayout(legacyUnlockedTotal),
+      drawerSubtitle:
+        subtitleParts.length > 0
+          ? subtitleParts.join(' · ')
+          : wave6bUnlocked.length > 0
+            ? '天界征战'
+            : '即将解锁新玩法',
     };
   }, [playerLevel]);
 
-  // Phase 9.6 WP2: Lv.1-3 尚无任何已开放抽屉玩法时隐藏右侧「玩法」按钮，避免点开空抽屉
+  // Lv.1-3 has the standalone Lv.1 heaven trial entry, so the drawer is no longer empty.
   if (totalUnlockedCount === 0 && !open) {
     return null;
   }
@@ -178,6 +191,11 @@ export function GameplayMenuDock({
       return;
     }
     markFeatureSeen(modal);
+    changeOpen(false);
+    useUiStore.getState().openModal({ type: modal });
+  };
+
+  const handleWave6bClick = (modal: GameplayModalType) => {
     changeOpen(false);
     useUiStore.getState().openModal({ type: modal });
   };
@@ -241,6 +259,49 @@ export function GameplayMenuDock({
         onClose={() => changeOpen(false)}
       >
         <div className="space-y-4">
+          {visibleWave6bEntries.length > 0 ? (
+            <section
+              data-testid="gameplay-group-wave6b"
+              aria-labelledby="gameplay-group-title-wave6b"
+            >
+              <div className="mb-2 flex items-baseline gap-2 px-1">
+                <h3
+                  id="gameplay-group-title-wave6b"
+                  className="font-display text-[14px] font-semibold tracking-wider text-gold-200"
+                >
+                  天界
+                </h3>
+                <span className="text-[12px] text-mist-400">无限幻境 · 天界试炼</span>
+              </div>
+              <div className={`grid ${layout.gridColsClass} gap-3`}>
+                {visibleWave6bEntries.map((entry) => (
+                  <button
+                    key={entry.modal}
+                    type="button"
+                    title={`${entry.title}：${entry.description}`}
+                    aria-label={`${entry.title}，${entry.description}`}
+                    data-testid={`more-entry-${entry.modal}`}
+                    onClick={() => handleWave6bClick(entry.modal)}
+                    className={`group relative flex min-h-[96px] min-w-[64px] flex-col items-center justify-start gap-1.5 rounded-2xl p-1.5 text-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-[0.96] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 ${FOCUS_RING}`}
+                  >
+                    <GameplayIcon
+                      fallbackIcon={entry.fallbackIcon}
+                      label={entry.title}
+                      size={72}
+                      tone={entry.tone}
+                      className="group-hover:ring-gold-200/70"
+                    />
+                    <span
+                      className={`block w-full truncate font-display text-[14px] font-semibold leading-tight text-mist-100 ${HUD_LABEL_SHADOW}`}
+                    >
+                      {entry.title}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
           {visibleCoreGroups.map((group) => (
             <section
               key={group.key}

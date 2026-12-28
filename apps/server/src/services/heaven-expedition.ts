@@ -409,7 +409,9 @@ export async function getHeavenState(
   const seed = await loadHeavenSeed(deps.tables);
   return deps.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
-    const player = await repos.players.findById(playerId);
+    // 懒结算会写回进度（每日到点回卷），必须先锁玩家行，与战斗/开启/重置的事务加锁顺序一致，
+    // 避免 READ COMMITTED 下用旧快照覆盖并发战斗刚写入的进度。
+    const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
     const heavens: HeavenView[] = [];
     for (const heaven of seed.heavens) {
@@ -523,13 +525,12 @@ export async function battleHeavenLayer(
     };
     let rewards: Reward[] = [];
     let firstClear = false;
-    let nextRow: HeavenProgressRow = baseRow;
     if (won) {
       firstClear = !baseRow.clearedLayers.includes(currentLayer);
       const clearedLayers = firstClear ? [...baseRow.clearedLayers, currentLayer].sort((a, b) => a - b) : baseRow.clearedLayers;
       const nextLayer = currentLayer + 1;
       const finished = clearedLayers.length >= heaven.layers.length || nextLayer > heaven.layers.length;
-      nextRow = {
+      const nextRow: HeavenProgressRow = {
         ...baseRow,
         finished,
         currentLayer: finished ? heaven.layers.length : nextLayer,
@@ -545,17 +546,8 @@ export async function battleHeavenLayer(
       }
     }
     const playerState: PlayerStateResponse = await settlePlayerState(repos, deps.tables, playerId, now);
-    const state: Wave6bHeavenStateResponse = {
-      heavens: [],
-      serverTime: now,
-      resetHourUtc: HEAVEN_DAILY_RESET_HOUR_UTC,
-    };
-    state.heavens = await Promise.all(
-      seed.heavens.map(async (item) => {
-        const itemRow = item.id === heavenId ? nextRow : await findProgressRow(tx, playerId, item.id);
-        return buildHeavenView(item, itemRow, playerState.player.level);
-      }),
-    );
+    // 其余天界同样需要经过每日到点校正，复用 buildState 顺序刷新全部天界后返回。
+    const state = await buildState(tx, seed, playerId, playerState.player.level, now);
     return {
       heavenId,
       layer: currentLayer,
@@ -612,9 +604,11 @@ export async function resetHeavenExpedition(
   const heaven = requireHeaven(seed, heavenId);
   return deps.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
+    // 先结算并锁住玩家行：后续的进度读取/可重置判断/元宝扣费都基于锁内最新行，
+    // 防止 READ COMMITTED 下两个并发 gold 重置都读到「可重置」而重复扣费。
+    await settlePlayerState(repos, deps.tables, playerId, now);
     const existing = await findProgressRow(tx, playerId, heavenId);
     const { row, refreshed } = await refreshIfDue(tx, playerId, existing, now);
-    let finalRow = row;
     let reset = false;
     let goldSpent = 0;
     if (input.mode === 'daily') {
@@ -639,9 +633,9 @@ export async function resetHeavenExpedition(
         nextRefreshAt: nextHeavenRefreshAt(now),
       };
       await saveProgressRow(tx, playerId, next, existing, now);
-      finalRow = { ...next, updatedAt: now };
       reset = true;
     }
+    // 结算以拿到扣费后的最新余额（同一 now 下重复结算幂等）
     const playerState = await settlePlayerState(repos, deps.tables, playerId, now);
     const state: Wave6bHeavenStateResponse = await buildState(tx, seed, playerId, playerState.player.level, now);
     return { heavenId, mode: input.mode, reset, goldSpent, state, playerState };
