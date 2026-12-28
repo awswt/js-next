@@ -178,8 +178,8 @@ export const CITY_EVENT_TEMPLATES: readonly CityEventTemplate[] = Object.freeze(
     payload: Object.freeze({
       rewards: Object.freeze([copper(180), spirit(20)]),
       enemies: Object.freeze([
-        { heroId: 'hero_dianwei', level: 1, slot: 0, star: 1 },
-        { heroId: 'hero_diaochan', level: 1, slot: 1, star: 1 },
+        { heroId: 'hero_gen_95', level: 1, slot: 0, star: 1 },
+        { heroId: 'hero_gen_99', level: 1, slot: 1, star: 1 },
       ]),
     }),
   }),

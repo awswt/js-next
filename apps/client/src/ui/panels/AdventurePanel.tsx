@@ -11,15 +11,17 @@ import { PlayerStateResponseSchema } from '@js/shared';
 import type { MazeMoveResponse } from '@js/shared';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
+import { useCampaignStore } from '../../stores/campaign-store';
 import { phase5Api } from '../../net/phase5-api';
 import { apiRequest } from '../../net/http';
 import {
   p7GraveApi,
   type P7DongtianGraveState,
   type P7ExploreResponse,
+  type P7GraveStatus,
 } from '../../net/p7-grave-api';
 import { formatNumber, formatRewards } from '../../lib/format';
-import { SealButton, StageShell, StatLine, type StageTab } from '../kit';
+import { QuantityStepper, SealButton, StageShell, StatLine, ToggleSwitch, type StageTab } from '../kit';
 import { BattleReportView } from '../phase5/BattleReportView';
 import { FOCUS_RING } from '../lib/styles';
 import { Wp13EntryAction } from './wp13/Wp13GuildNationPanel';
@@ -61,7 +63,32 @@ export interface DongtianGraveBoardProps {
   onClaimDispatch: (dispatchId: number) => void;
   onCancelDispatch: (dispatchId: number) => void;
   onResearch: (schoolId: string) => void;
+  /** T6B-5：地宫 12 协议 / 洞天加速（可选，未提供时保持旧版极简视图） */
+  graveStatus?: P7GraveStatus | null;
+  onLoadGraveStatus?: () => void;
+  onEnterGrave?: (graveId: string) => void;
+  onGraveBattle?: (graveId: string, idtroop: number) => void;
+  onAutoGrave?: (
+    graveId: string,
+    params: { autobuy: boolean; autosell: boolean; sellblue: boolean; times: number },
+  ) => void;
+  onBuyGraveTimes?: () => void;
+  onSurrenderGrave?: (graveId: string) => void;
+  onOpenGraveChest?: (graveId: string) => void;
+  onRefreshGraveChest?: () => void;
+  onOpenGraveSuperChest?: (graveId: string) => void;
+  onOpenGraveEventChest?: (graveId: string, draws: 1 | 10) => void;
+  onDisenchantPocket?: (pocketId: number) => void;
+  onLootAllPocket?: () => void;
+  onSpeedupDispatch?: (dispatchId: number) => void;
 }
+
+const GRAVE_CHEST_QUALITY_LABELS: Readonly<Record<number, string>> = {
+  0: '空',
+  1: '青铜',
+  2: '白银',
+  3: '黄金',
+};
 
 /**
  * R3-B 32 洞天福地 + 31 皇陵探宝 纯展示面板：
@@ -78,8 +105,26 @@ export function DongtianGraveBoard({
   onClaimDispatch,
   onCancelDispatch,
   onResearch,
+  graveStatus = null,
+  onLoadGraveStatus,
+  onEnterGrave,
+  onGraveBattle,
+  onAutoGrave,
+  onBuyGraveTimes,
+  onSurrenderGrave,
+  onOpenGraveChest,
+  onRefreshGraveChest,
+  onOpenGraveSuperChest,
+  onOpenGraveEventChest,
+  onDisenchantPocket,
+  onLootAllPocket,
+  onSpeedupDispatch,
 }: DongtianGraveBoardProps) {
   const [pickedHeroIds, setPickedHeroIds] = useState<string[]>([]);
+  const [autoTimes, setAutoTimes] = useState<number>(1);
+  const [autoBuy, setAutoBuy] = useState<boolean>(false);
+  const [autoSell, setAutoSell] = useState<boolean>(false);
+  const [autoSellBlue, setAutoSellBlue] = useState<boolean>(false);
   const stationedHeroIds = useMemo(() => {
     const set = new Set<string>();
     for (const dispatch of state.dispatches) {
@@ -109,6 +154,16 @@ export function DongtianGraveBoard({
       return [...valid, heroId];
     });
   };
+  const campaign = graveStatus?.campaign ?? null;
+  const eventGrave = graveStatus?.eventAvailable
+    ? state.graves.find((g) => graveStatus.eventOrigIds.includes(g.origId))
+    : undefined;
+  const chestGraveId = campaign?.graveId ?? state.graves.find((g) => g.unlocked)?.id ?? 'grave_1';
+  const pocketCount = graveStatus?.pocket.length ?? 0;
+  const pocketMax = graveStatus?.pocketMax ?? 10;
+  const pocketFull = pocketCount >= pocketMax;
+  const nextTroop = campaign ? Math.min(campaign.finish + 1, campaign.troopCount) : 1;
+  const autoTimesClamped = Math.max(1, Math.min(100, Math.round(autoTimes) || 1));
 
   return (
     <div
@@ -232,12 +287,29 @@ export function DongtianGraveBoard({
                       ? '驻守完成，可领取'
                       : `驻守中 · 剩余 ${formatRemainingSeconds(remainingSec)}`}
                     {` · ${dispatch.heroIds.length} 名武将`}
+                    {dispatch.eventType === 'EXTRA_CHEST'
+                      ? ' · 奇遇：额外宝箱'
+                      : dispatch.eventType === 'GUARD_BATTLE'
+                        ? ' · 奇遇：守卫战'
+                        : ''}
                   </div>
                 ) : null}
               </div>
               <div className="flex flex-none items-center gap-1.5">
                 {item.unlocked && dispatch ? (
                   <>
+                    {dispatch.status === 'ACTIVE' && !claimable && onSpeedupDispatch ? (
+                      <SealButton
+                        variant="secondary"
+                        data-testid={`p7-dt-speedup-${dispatch.id}`}
+                        loading={busy === `dt-speedup:${dispatch.id}`}
+                        disabled={busy !== null}
+                        onClick={() => onSpeedupDispatch(dispatch.id)}
+                        className="min-w-[60px] px-2"
+                      >
+                        加速
+                      </SealButton>
+                    ) : null}
                     <SealButton
                       variant="secondary"
                       loading={busy === `dt-claim:${dispatch.id}`}
@@ -297,6 +369,279 @@ export function DongtianGraveBoard({
             今日挑战 {state.graveDaily.used}/{state.graveDaily.limit}
           </span>
         </h3>
+        {onLoadGraveStatus ? (
+          <div
+            className="mb-2 rounded-md border border-gold-100/15 bg-ink-900/40 p-2"
+            data-testid="p7-grave-ops"
+          >
+            <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[12px]">
+              <span className="font-semibold text-gold-100/90">地宫军情</span>
+              {graveStatus ? (
+                <span className="text-[11px] text-mist-300" data-testid="p7-grave-status-summary">
+                  今日 {graveStatus.dailyUsed}/{graveStatus.dailyLimit} · 已购 {graveStatus.buytimes}/
+                  {graveStatus.vipBuyCap} · 元宝 {formatNumber(graveStatus.playerState.player.gold)} ·
+                  铜钱 {formatNumber(graveStatus.playerState.player.copper)}
+                </span>
+              ) : (
+                <span className="text-[11px] text-mist-300">点击刷新读取地宫状态</span>
+              )}
+              <SealButton
+                variant="secondary"
+                loading={busy === 'grave-load'}
+                disabled={busy !== null}
+                onClick={() => onLoadGraveStatus()}
+                className="min-w-[64px] px-2"
+              >
+                刷新
+              </SealButton>
+              {onBuyGraveTimes ? (
+                <SealButton
+                  variant="secondary"
+                  loading={busy === 'grave-buy'}
+                  disabled={
+                    busy !== null ||
+                    !graveStatus ||
+                    graveStatus.nextBuytimesCost === null ||
+                    graveStatus.buytimes >= graveStatus.vipBuyCap
+                  }
+                  onClick={() => onBuyGraveTimes()}
+                  className="min-w-[96px] px-2"
+                >
+                  购买次数
+                  {graveStatus?.nextBuytimesCost != null
+                    ? `（${graveStatus.nextBuytimesCost} 元宝）`
+                    : ''}
+                </SealButton>
+              ) : null}
+            </div>
+            {graveStatus ? (
+              <>
+                <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[11px] text-mist-300">
+                  <span data-testid="p7-grave-chests">
+                    本轮宝箱：
+                    {graveStatus.chests.map((q, index) => (
+                      <span
+                        key={index}
+                        className={
+                          index < graveStatus.chestOpen ? 'text-mist-500 line-through' : 'text-gold-100'
+                        }
+                      >
+                        {index > 0 ? ' · ' : ''}
+                        {GRAVE_CHEST_QUALITY_LABELS[q] ?? '空'}
+                      </span>
+                    ))}
+                    （已开 {graveStatus.chestOpen}/{graveStatus.chestSize} · 第{' '}
+                    {graveStatus.chestTimes + 1} 轮）
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {onOpenGraveChest ? (
+                    <SealButton
+                      variant="secondary"
+                      loading={busy === 'grave-chest-open'}
+                      disabled={
+                        busy !== null ||
+                        graveStatus.nextChestCost === null ||
+                        graveStatus.chestOpen >= graveStatus.chestSize ||
+                        pocketFull
+                      }
+                      onClick={() => onOpenGraveChest(chestGraveId)}
+                      className="min-w-[110px] px-2"
+                    >
+                      开宝箱
+                      {graveStatus.nextChestCost !== null
+                        ? `（${graveStatus.nextChestCost} 铜钱）`
+                        : ''}
+                    </SealButton>
+                  ) : null}
+                  {onRefreshGraveChest ? (
+                    <SealButton
+                      variant="secondary"
+                      loading={busy === 'grave-chest-refresh'}
+                      disabled={
+                        busy !== null ||
+                        graveStatus.chestTimes < 3 ||
+                        graveStatus.chestOpen !== 0 ||
+                        graveStatus.nextBuytimesCost === null ||
+                        graveStatus.buytimes >= graveStatus.vipBuyCap
+                      }
+                      onClick={() => onRefreshGraveChest()}
+                      className="min-w-[110px] px-2"
+                    >
+                      刷新宝箱
+                      {graveStatus.nextBuytimesCost !== null
+                        ? `（${graveStatus.nextBuytimesCost} 元宝）`
+                        : ''}
+                    </SealButton>
+                  ) : null}
+                  {onOpenGraveSuperChest ? (
+                    <SealButton
+                      variant="secondary"
+                      loading={busy === 'grave-chest-super'}
+                      disabled={busy !== null || pocketFull}
+                      onClick={() => onOpenGraveSuperChest(chestGraveId)}
+                      className="min-w-[120px] px-2"
+                    >
+                      超级宝箱（{graveStatus.nextSuperChestCost} 元宝）
+                    </SealButton>
+                  ) : null}
+                </div>
+                {graveStatus.eventAvailable && onOpenGraveEventChest ? (
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-mist-300" data-testid="p7-grave-event-status">
+                      活动宝箱 {graveStatus.eventChestTimes}/{graveStatus.eventCap} · 下次{' '}
+                      {graveStatus.nextEventChestCost} 元宝
+                    </span>
+                    <SealButton
+                      variant="secondary"
+                      loading={eventGrave ? busy === `grave-event:${eventGrave.id}:1` : false}
+                      disabled={
+                        busy !== null ||
+                        !eventGrave ||
+                        pocketFull ||
+                        graveStatus.eventChestTimes >= graveStatus.eventCap
+                      }
+                      onClick={() => eventGrave && onOpenGraveEventChest(eventGrave.id, 1)}
+                      className="min-w-[64px] px-2"
+                    >
+                      活动单抽
+                    </SealButton>
+                    <SealButton
+                      variant="secondary"
+                      loading={eventGrave ? busy === `grave-event:${eventGrave.id}:10` : false}
+                      disabled={
+                        busy !== null ||
+                        !eventGrave ||
+                        pocketFull ||
+                        graveStatus.eventChestTimes + 10 > graveStatus.eventCap
+                      }
+                      onClick={() => eventGrave && onOpenGraveEventChest(eventGrave.id, 10)}
+                      className="min-w-[64px] px-2"
+                    >
+                      活动十连
+                    </SealButton>
+                  </div>
+                ) : null}
+                <div className="mt-1 flex flex-wrap items-center gap-1.5" data-testid="p7-grave-pocket">
+                  <span className="text-[11px] text-mist-300">
+                    口袋 {pocketCount}/{pocketMax}
+                  </span>
+                  {graveStatus.pocket.map((entry) => (
+                    <span
+                      key={entry.id}
+                      className="inline-flex items-center gap-1 rounded border border-gold-100/20 bg-ink-950/40 px-1.5 py-0.5 text-[11px] text-mist-200"
+                      data-testid={`p7-grave-pocket-item-${entry.id}`}
+                    >
+                      {entry.label}
+                      {entry.disenchantable && onDisenchantPocket ? (
+                        <button
+                          type="button"
+                          className="text-gold-100 underline-offset-2 hover:underline"
+                          data-testid={`p7-grave-disenchant-${entry.id}`}
+                          disabled={busy !== null}
+                          onClick={() => onDisenchantPocket(entry.id)}
+                        >
+                          分解
+                        </button>
+                      ) : null}
+                    </span>
+                  ))}
+                  {onLootAllPocket ? (
+                    <SealButton
+                      variant="secondary"
+                      loading={busy === 'grave-loot-all'}
+                      disabled={busy !== null || pocketCount === 0}
+                      onClick={() => onLootAllPocket()}
+                      className="min-w-[84px] px-2"
+                    >
+                      一键拾取
+                    </SealButton>
+                  ) : null}
+                </div>
+                {campaign ? (
+                  <div
+                    className="mt-1 flex flex-wrap items-center gap-1.5 rounded border border-gold-100/20 bg-ink-950/40 px-2 py-1"
+                    data-testid="p7-grave-campaign"
+                  >
+                    <span className="text-[12px] text-mist-100">
+                      战役：{campaign.name} · 进度 {campaign.finish}/{campaign.troopCount} · 兵力{' '}
+                      {formatNumber(campaign.soldier)}
+                      {campaign.reseted ? ' · 已投降重置' : ''}
+                    </span>
+                    {onGraveBattle ? (
+                      <SealButton
+                        variant="secondary"
+                        loading={busy === `grave-battle:${campaign.graveId}`}
+                        disabled={busy !== null || campaign.reseted}
+                        onClick={() => onGraveBattle(campaign.graveId, nextTroop)}
+                        className="min-w-[96px] px-2"
+                      >
+                        挑战第 {nextTroop} 阵
+                      </SealButton>
+                    ) : null}
+                    {onSurrenderGrave ? (
+                      <SealButton
+                        variant="secondary"
+                        loading={busy === `grave-surrender:${campaign.graveId}`}
+                        disabled={busy !== null}
+                        onClick={() => onSurrenderGrave(campaign.graveId)}
+                        className="min-w-[64px] px-2"
+                      >
+                        投降
+                      </SealButton>
+                    ) : null}
+                  </div>
+                ) : null}
+                <div
+                  className="mt-1.5 space-y-1.5 rounded-lg border border-gold-100/20 bg-ink-950/40 px-2 py-1.5"
+                  data-testid="p7-grave-auto-config"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] text-mist-300">自动出征次数（1–100）</span>
+                    <div className="min-w-[180px] flex-1" data-testid="p7-grave-auto-times">
+                      <QuantityStepper
+                        value={autoTimesClamped}
+                        min={1}
+                        max={100}
+                        tone="stage"
+                        showSlider={false}
+                        showMaxButton={false}
+                        ariaLabel="自动出征次数"
+                        onChange={setAutoTimes}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-3">
+                    <div data-testid="p7-grave-auto-buy">
+                      <ToggleSwitch
+                        checked={autoBuy}
+                        onCheckedChange={setAutoBuy}
+                        label={<span className="text-[12px]">自动买次数</span>}
+                      />
+                    </div>
+                    <div data-testid="p7-grave-auto-sell">
+                      <ToggleSwitch
+                        checked={autoSell}
+                        onCheckedChange={setAutoSell}
+                        label={<span className="text-[12px]">卖白绿</span>}
+                      />
+                    </div>
+                    <div data-testid="p7-grave-auto-sellblue">
+                      <ToggleSwitch
+                        checked={autoSellBlue}
+                        onCheckedChange={(checked) => {
+                          setAutoSellBlue(checked);
+                          if (checked) setAutoSell(true);
+                        }}
+                        label={<span className="text-[12px]">含蓝</span>}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : null}
+          </div>
+        ) : null}
         {state.graves.map((item) => (
           <div
             key={item.id}
@@ -322,7 +667,7 @@ export function DongtianGraveBoard({
                 </div>
               ) : null}
             </div>
-            <div className="flex flex-none items-center gap-1.5">
+            <div className="flex flex-none flex-wrap items-center justify-end gap-1.5">
               {item.pendingChests > 0 ? (
                 <SealButton
                   variant="secondary"
@@ -333,6 +678,67 @@ export function DongtianGraveBoard({
                 >
                   开箱
                 </SealButton>
+              ) : null}
+              {onEnterGrave && item.unlocked ? (
+                <SealButton
+                  variant="secondary"
+                  loading={busy === `grave-enter:${item.id}`}
+                  disabled={busy !== null || state.graveDaily.used >= state.graveDaily.limit}
+                  onClick={() => onEnterGrave(item.id)}
+                  className="min-w-[84px] px-2"
+                >
+                  进入地宫
+                </SealButton>
+              ) : null}
+              {onAutoGrave && item.unlocked ? (
+                <SealButton
+                  variant="secondary"
+                  loading={busy === `grave-auto:${item.id}`}
+                  disabled={busy !== null}
+                  onClick={() =>
+                    onAutoGrave(item.id, {
+                      autobuy: autoBuy,
+                      autosell: autoSell,
+                      sellblue: autoSellBlue,
+                      times: autoTimesClamped,
+                    })
+                  }
+                  className="min-w-[68px] px-2"
+                >
+                  自动
+                </SealButton>
+              ) : null}
+              {onOpenGraveEventChest &&
+              graveStatus?.eventAvailable &&
+              graveStatus.eventOrigIds.includes(item.origId) ? (
+                <>
+                  <SealButton
+                    variant="secondary"
+                    loading={busy === `grave-event:${item.id}:1`}
+                    disabled={
+                      busy !== null ||
+                      pocketFull ||
+                      graveStatus.eventChestTimes >= graveStatus.eventCap
+                    }
+                    onClick={() => onOpenGraveEventChest(item.id, 1)}
+                    className="min-w-[68px] px-2"
+                  >
+                    活动抽
+                  </SealButton>
+                  <SealButton
+                    variant="secondary"
+                    loading={busy === `grave-event:${item.id}:10`}
+                    disabled={
+                      busy !== null ||
+                      pocketFull ||
+                      graveStatus.eventChestTimes + 10 > graveStatus.eventCap
+                    }
+                    onClick={() => onOpenGraveEventChest(item.id, 10)}
+                    className="min-w-[64px] px-2"
+                  >
+                    十连
+                  </SealButton>
+                </>
               ) : null}
               <SealButton
                 variant="secondary"
@@ -453,6 +859,7 @@ export function AdventurePanel({
   } | null>(null);
   const [dongtianState, setDongtianState] = useState<P7DongtianGraveState | null>(null);
   const [graveResult, setGraveResult] = useState<P7ExploreResponse | null>(null);
+  const [graveStatus, setGraveStatus] = useState<P7GraveStatus | null>(null);
   const [guildNation, setGuildNation] = useState<z.infer<
     typeof GuildNationResponseSchema
   > | null>(null);
@@ -484,6 +891,12 @@ export function AdventurePanel({
         .then(setDongtianState)
         .catch(() => setLoadErrors((previous) => ({ ...previous, dongtian: true })));
     }
+    if (tab === 'dongtian' && !graveStatus) {
+      void p7GraveApi
+        .loadGrave()
+        .then(setGraveStatus)
+        .catch(() => undefined);
+    }
     if (tab === 'guildnation') {
       setLoadErrors((previous) => ({ ...previous, guildnation: false }));
       if (!guildNation) {
@@ -501,7 +914,7 @@ export function AdventurePanel({
           .catch(() => setLoadErrors((previous) => ({ ...previous, guildnation: true })));
       }
     }
-  }, [dongtianState, guildNation, maze, pvpCoop, quizList, retryTick, tab]);
+  }, [dongtianState, graveStatus, guildNation, maze, pvpCoop, quizList, retryTick, tab]);
 
   const run = async (key: string, fn: () => Promise<void>) => {
     if (busy) return;
@@ -622,6 +1035,164 @@ export function AdventurePanel({
         `当前流派加成 +${response.school.currentBonusPct}%`,
       );
       await reloadDongtianState();
+    });
+
+  // T6B-5：原版地宫 12 协议 + 洞天元宝加速
+  const reloadGraveStatus = async () => {
+    setGraveStatus(await p7GraveApi.loadGrave());
+  };
+  const reloadGraveViews = async () => {
+    await Promise.all([reloadDongtianState(), reloadGraveStatus()]);
+  };
+
+  const loadGraveStatus = () =>
+    void run('grave-load', async () => {
+      await reloadGraveStatus();
+    });
+
+  const speedupDispatch = (dispatchId: number) =>
+    void run(`dt-speedup:${dispatchId}`, async () => {
+      const response = await p7GraveApi.speedupDispatch(dispatchId);
+      applySnapshot(response.playerState);
+      showDongtianToast(
+        'success',
+        `元宝加速完成（-${formatNumber(response.goldCost)} 元宝）`,
+        `「${response.dispatch.dongtianName}」驻守已可领取`,
+      );
+      await reloadDongtianState();
+    });
+
+  const enterGrave = (graveId: string) =>
+    void run(`grave-enter:${graveId}`, async () => {
+      const response = await p7GraveApi.loadCampaign(graveId);
+      applySnapshot(response.playerState);
+      showDongtianToast(
+        'info',
+        `进入地宫「${response.name}」`,
+        `第 ${Math.min(response.finish + 1, response.troopCount)}/${response.troopCount} 阵 · 兵力 ${formatNumber(response.soldier)}`,
+      );
+      await reloadGraveViews();
+    });
+
+  const graveBattle = (graveId: string, idtroop: number) =>
+    void run(`grave-battle:${graveId}`, async () => {
+      const response = await p7GraveApi.graveBattle(graveId, idtroop);
+      applySnapshot(response.playerState);
+      showDongtianToast(
+        response.won ? 'reward' : 'error',
+        `地宫「${response.name}」第 ${response.idtroop} 阵${response.won ? '胜利' : '失败'}`,
+        response.won
+          ? `${response.firstClear ? '首次通关！' : ''}${formatRewards(response.rewards)}`
+          : '调整阵容或提升战力后再来挑战',
+      );
+      await reloadGraveViews();
+      useCampaignStore.getState().startGraveBattle({
+        graveId: response.graveId,
+        graveName: response.name,
+        idtroop: response.idtroop,
+        isBoss: response.isBoss,
+        battleReport: response.battleReport,
+        rewards: response.rewards,
+        won: response.won,
+        playerState: response.playerState,
+      });
+    });
+
+  const autoGrave = (
+    graveId: string,
+    params: { autobuy: boolean; autosell: boolean; sellblue: boolean; times: number },
+  ) =>
+    void run(`grave-auto:${graveId}`, async () => {
+      const response = await p7GraveApi.autoGrave({ graveId, ...params });
+      applySnapshot(response.playerState);
+      showDongtianToast(
+        response.runtimes > 0 ? 'reward' : 'error',
+        `自动出征「${response.name}」×${response.runtimes}`,
+        `${formatRewards(response.totalRewards)}${response.goldSpent > 0 ? ` · 元宝 -${formatNumber(response.goldSpent)}` : ''}`,
+      );
+      await reloadGraveViews();
+    });
+
+  const buyGraveTimes = () =>
+    void run('grave-buy', async () => {
+      const response = await p7GraveApi.buyGraveTimes();
+      applySnapshot(response.playerState);
+      showDongtianToast(
+        'success',
+        `购买地宫次数成功（-${formatNumber(response.goldCost)} 元宝）`,
+        `今日可用 ${response.dailyUsed}/${response.dailyLimit} 次 · 已购 ${response.buytimes} 次`,
+      );
+      await reloadGraveViews();
+    });
+
+  const surrenderGrave = (graveId: string) =>
+    void run(`grave-surrender:${graveId}`, async () => {
+      const response = await p7GraveApi.surrenderGrave(graveId);
+      applySnapshot(response.playerState);
+      showDongtianToast('info', '已投降并重置地宫战役', `「${response.campaign?.name ?? graveId}」可重新进入`);
+      await reloadGraveViews();
+    });
+
+  const openGraveChest = (graveId: string) =>
+    void run('grave-chest-open', async () => {
+      const response = await p7GraveApi.openGraveChest(graveId);
+      applySnapshot(response.playerState);
+      showDongtianToast(
+        'reward',
+        `开启${GRAVE_CHEST_QUALITY_LABELS[response.quality === 'gold' ? 3 : response.quality === 'silver' ? 2 : 1] ?? ''}宝箱`,
+        `${formatRewards(response.pocketItem?.rewards ?? [])} · 铜钱 -${formatNumber(response.cost)}`,
+      );
+      await reloadGraveViews();
+    });
+
+  const refreshGraveChest = () =>
+    void run('grave-chest-refresh', async () => {
+      const response = await p7GraveApi.refreshGraveChest();
+      applySnapshot(response.playerState);
+      showDongtianToast('success', `已刷新本轮宝箱（-${formatNumber(response.goldCost)} 元宝）`, '5 个宝箱品质已重置');
+      await reloadGraveViews();
+    });
+
+  const openGraveSuperChest = (graveId: string) =>
+    void run('grave-chest-super', async () => {
+      const response = await p7GraveApi.openGraveSuperChest(graveId);
+      applySnapshot(response.playerState);
+      showDongtianToast(
+        'reward',
+        `开启超级宝箱 ×${response.tier}（-${formatNumber(response.goldCost)} 元宝）`,
+        formatRewards(response.pocketItem.rewards),
+      );
+      await reloadGraveViews();
+    });
+
+  const openGraveEventChest = (graveId: string, draws: 1 | 10) =>
+    void run(`grave-event:${graveId}:${draws}`, async () => {
+      const response = await p7GraveApi.openGraveEventChest(graveId, draws);
+      applySnapshot(response.playerState);
+      showDongtianToast(
+        response.otherBonus.length > 0 ? 'reward' : 'info',
+        `活动宝箱${draws === 10 ? '十连' : '单抽'}（-${formatNumber(response.goldCost)} 元宝）`,
+        response.otherBonus.length > 0
+          ? `累计 ${response.times} 次 · 里程碑奖励：${formatRewards(response.otherBonus)}`
+          : `累计 ${response.times} 次`,
+      );
+      await reloadGraveViews();
+    });
+
+  const disenchantPocket = (pocketId: number) =>
+    void run(`grave-disenchant:${pocketId}`, async () => {
+      const response = await p7GraveApi.disenchantGravePocket(pocketId);
+      applySnapshot(response.playerState);
+      showDongtianToast('reward', '口袋物品分解成功', formatRewards(response.bonus));
+      await reloadGraveViews();
+    });
+
+  const lootAllPocket = () =>
+    void run('grave-loot-all', async () => {
+      const response = await p7GraveApi.lootAllGravePocket();
+      applySnapshot(response.playerState);
+      showDongtianToast('reward', '口袋物品已全部拾取', formatRewards(response.rewards));
+      await reloadGraveViews();
     });
 
   const mazeCells = useMemo(() => {
@@ -981,6 +1552,20 @@ export function AdventurePanel({
                 onClaimDispatch={claimDongtianDispatch}
                 onCancelDispatch={cancelDongtianDispatch}
                 onResearch={researchDongtian}
+                graveStatus={graveStatus}
+                onLoadGraveStatus={loadGraveStatus}
+                onEnterGrave={enterGrave}
+                onGraveBattle={graveBattle}
+                onAutoGrave={autoGrave}
+                onBuyGraveTimes={buyGraveTimes}
+                onSurrenderGrave={surrenderGrave}
+                onOpenGraveChest={openGraveChest}
+                onRefreshGraveChest={refreshGraveChest}
+                onOpenGraveSuperChest={openGraveSuperChest}
+                onOpenGraveEventChest={openGraveEventChest}
+                onDisenchantPocket={disenchantPocket}
+                onLootAllPocket={lootAllPocket}
+                onSpeedupDispatch={speedupDispatch}
               />
             </div>
           )

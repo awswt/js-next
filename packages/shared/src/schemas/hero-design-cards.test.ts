@@ -20,9 +20,9 @@ const cards: HeroDesignCard[] = HeroDesignCardsFileSchema.parse(
 );
 
 describe('Phase 0 hero-design-cards.json 单一事实源校验', () => {
-  it('与 heroes.json 448 名武将主键/姓名/品阶/阵营 1-to-1 对齐', () => {
+  it('与 heroes.json 421 名武将主键/姓名/品阶/阵营 1-to-1 对齐', () => {
     expect(cards).toHaveLength(heroes.length);
-    expect(cards).toHaveLength(448);
+    expect(cards).toHaveLength(421);
     for (let i = 0; i < heroes.length; i += 1) {
       expect(cards[i]!.heroId).toBe(heroes[i]!.id);
       expect(cards[i]!.name).toBe(heroes[i]!.name);
@@ -31,9 +31,9 @@ describe('Phase 0 hero-design-cards.json 单一事实源校验', () => {
     }
   });
 
-  it('78 名 RED + GOD 武将全部具备 cutinView 与 cutinStingId', () => {
+  it('74 名 RED + GOD 武将全部具备 cutinView 与 cutinStingId', () => {
     const redGod = cards.filter((c) => c.quality === 'RED' || c.quality === 'GOD');
-    expect(redGod).toHaveLength(78);
+    expect(redGod).toHaveLength(74);
     for (const c of redGod) {
       expect(c.cutinView).toBeTruthy();
       expect(c.audioProfile.cutinStingId).toBeTruthy();
@@ -44,7 +44,7 @@ describe('Phase 0 hero-design-cards.json 单一事实源校验', () => {
     const females = cards.filter((c) => c.genderProfile === 'FEMALE');
     const males = cards.filter((c) => c.genderProfile === 'MALE');
     expect(females.length).toBeGreaterThan(0);
-    expect(females.length + males.length).toBe(448);
+    expect(females.length + males.length).toBe(421);
     const hooks = new Set<string>();
     for (const f of females) {
       expect(f.hosiery).toBeTruthy();

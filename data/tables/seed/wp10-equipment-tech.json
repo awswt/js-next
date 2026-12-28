@@ -249433,6 +249433,17 @@
     "source_currency": "enchant_stone",
     "material_id": "item_mat_enhance_stone"
    }
-  ]
+  ],
+  "artifactDowngrade": {
+   "freeReturnRate": 0.9,
+   "paidReturnRate": 1.0,
+   "goldCost": 10
+  },
+  "orangeGemRemove": {
+   "freeShardRate": 5,
+   "paidShardRate": 6.5,
+   "goldCost": 10,
+   "minOwnedCount": 9
+  }
  }
 }

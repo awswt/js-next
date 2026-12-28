@@ -77,7 +77,8 @@ describe('战场 3D 场景 DrawCall 预算（<= 80）', () => {
 
   it('武将 GLB 模型图元数与灵兽 GLB 绘制数受控（无 2× 透明双面回退）', () => {
     const heroFiles = fs.readdirSync(HERO_MODELS_DIR).filter((f) => f.endsWith('.glb'));
-    expect(heroFiles.length).toBe(397);
+    // 阶段 5 全量武将同名去重（448→421 将）移除了脏行 hero_gen_278，其模型一并下线（397→396）。
+    expect(heroFiles.length).toBe(396);
     const primitiveHistogram = new Map<number, number>();
     let heaviest = { file: '', primitives: 0 };
     for (const file of heroFiles) {
@@ -86,9 +87,9 @@ describe('战场 3D 场景 DrawCall 预算（<= 80）', () => {
       primitiveHistogram.set(primitives, (primitiveHistogram.get(primitives) ?? 0) + 1);
       if (primitives > heaviest.primitives) heaviest = { file, primitives };
     }
-    // 395 个单图元 + 主角女（2）+ 主角女法（4）；stabilizeHeroGlbMaterials 对透明双面材质设置
+    // 394 个单图元 + 主角女（2）+ 主角女法（4）；stabilizeHeroGlbMaterials 对透明双面材质设置
     // forceSinglePass 后，每个图元只提交 1 次绘制。
-    expect(primitiveHistogram.get(1)).toBe(395);
+    expect(primitiveHistogram.get(1)).toBe(394);
     expect(heaviest.primitives).toBe(4);
     expect(heaviest.file).toBe('hero_main_female_mage.glb');
 

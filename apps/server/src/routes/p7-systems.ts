@@ -34,6 +34,21 @@ import {
   researchDongtianSchool,
   startDongtianDispatch,
 } from '../services/p7-dongtian-grave.js';
+import {
+  autoGraveExpedition,
+  battleGraveTroop,
+  buyGraveTimes,
+  disenchantGravePocketItem,
+  getGraveStatus,
+  loadGraveCampaign,
+  lootAllGravePocket,
+  openGraveChest,
+  openGraveEventChest,
+  openGraveSuperChest,
+  refreshGraveChests,
+  speedupDongtianDispatch,
+  surrenderGrave,
+} from '../services/p7-grave-ops.js';
 
 const GenderBodySchema = z.object({
   gender: z.enum(['MALE', 'FEMALE']),
@@ -59,6 +74,28 @@ const DispatchActionBodySchema = z.object({
 
 const DongtianResearchBodySchema = z.object({
   school: z.string().min(1).max(64),
+});
+
+const GraveBattleBodySchema = z.object({
+  graveId: z.string().min(1).max(64),
+  idtroop: z.number().int().positive().max(16),
+});
+
+const GraveAutoBodySchema = z.object({
+  graveId: z.string().min(1).max(64),
+  autobuy: z.boolean().optional(),
+  autosell: z.boolean().optional(),
+  sellblue: z.boolean().optional(),
+  times: z.number().int().positive().max(100),
+});
+
+const GraveEventChestBodySchema = z.object({
+  graveId: z.string().min(1).max(64),
+  draws: z.union([z.literal(1), z.literal(10)]),
+});
+
+const GravePocketDisenchantBodySchema = z.object({
+  pocketId: z.number().int().positive(),
 });
 
 const systemTablesInitialized = new WeakSet<DatabaseHandle>();
@@ -230,9 +267,10 @@ export const p7SystemsRoutes: FastifyPluginAsync = async (app) => {
     const auth = getAuth(request);
     const body = parseInput(DongtianDispatchBodySchema, request.body ?? {});
     const now = ctx.now();
+    const seed = ctx.nextSeed();
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      return startDongtianDispatch(tx, repos, ctx.tables, auth.playerId, body.dongtianId, body.heroIds, now);
+      return startDongtianDispatch(tx, repos, ctx.tables, auth.playerId, body.dongtianId, body.heroIds, now, seed);
     });
   });
 
@@ -269,6 +307,183 @@ export const p7SystemsRoutes: FastifyPluginAsync = async (app) => {
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
       return researchDongtianSchool(tx, repos, ctx.tables, auth.playerId, body.school, now);
+    });
+  });
+
+  // 洞天派遣元宝加速：按剩余时间折算元宝（ceil(剩余秒/60)，至少 1），立即完成派遣。
+  app.post('/p7/dongtian-grave/dongtian/speedup', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const body = parseInput(DispatchActionBodySchema, request.body ?? {});
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return speedupDongtianDispatch(tx, repos, ctx.tables, auth.playerId, body.dispatchId, now);
+    });
+  });
+
+  /* ------------------------- 0x341~0x3DC 地宫原版协议 ------------------------- */
+
+  // 0x343 Load：地宫全局状态（购买次数 / 宝箱 / 口袋 / 活动宝箱 / 进行中战役）。
+  app.post('/p7/dongtian-grave/grave/load', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return getGraveStatus(tx, repos, ctx.tables, auth.playerId, now);
+    });
+  });
+
+  // 0x341 LoadCampaign：消耗 1 次今日次数进入指定皇陵战役，随机生成 5 格宝箱。
+  app.post('/p7/dongtian-grave/grave/load-campaign', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const body = parseInput(GraveChestClaimBodySchema, request.body ?? {});
+    const now = ctx.now();
+    const seed = ctx.nextSeed();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return loadGraveCampaign(tx, repos, ctx.tables, auth.playerId, body.graveId, now, seed);
+    });
+  });
+
+  // 0x342 Battle：挑战战役中当前部队（顺序 1..6），返回标准 battleReport 供 3D 回放。
+  app.post('/p7/dongtian-grave/grave/battle', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const body = parseInput(GraveBattleBodySchema, request.body ?? {});
+    const now = ctx.now();
+    const seed = ctx.nextSeed();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return battleGraveTroop(tx, repos, ctx.tables, auth.playerId, body.graveId, body.idtroop, now, seed);
+    });
+  });
+
+  // 0x344 BuyTimes：元宝购买今日地宫挑战次数。
+  app.post('/p7/dongtian-grave/grave/buy-times', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    parseInput(z.object({}), request.body ?? {});
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return buyGraveTimes(tx, repos, ctx.tables, auth.playerId, now);
+    });
+  });
+
+  // 0x345 Auto：自动连续出征（支持自动买次数 autobuy、自动卖白绿/蓝 autosell/sellblue）。
+  app.post('/p7/dongtian-grave/grave/auto', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const body = parseInput(GraveAutoBodySchema, request.body ?? {});
+    const now = ctx.now();
+    const seed = ctx.nextSeed();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return autoGraveExpedition(
+        tx,
+        repos,
+        ctx.tables,
+        auth.playerId,
+        body.graveId,
+        {
+          autobuy: body.autobuy ?? false,
+          autosell: body.autosell ?? false,
+          sellblue: body.sellblue ?? false,
+          times: body.times,
+        },
+        now,
+        seed,
+      );
+    });
+  });
+
+  // 0x34D Surrender：放弃当前皇陵战役。
+  app.post('/p7/dongtian-grave/grave/surrender', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const body = parseInput(GraveChestClaimBodySchema, request.body ?? {});
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return surrenderGrave(tx, repos, ctx.tables, auth.playerId, body.graveId, now);
+    });
+  });
+
+  // 0x34E OpenChest：花费铜钱开启当前宝箱（青铜/白银/黄金按概率表生成）。
+  app.post('/p7/dongtian-grave/grave/chest/open', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const body = parseInput(GraveChestClaimBodySchema, request.body ?? {});
+    const now = ctx.now();
+    const seed = ctx.nextSeed();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return openGraveChest(tx, repos, ctx.tables, auth.playerId, body.graveId, now, seed);
+    });
+  });
+
+  // 0x34F RefreshChest：3 轮后且本轮开满 5 格时花费一次购买次数价格刷新宝箱。
+  app.post('/p7/dongtian-grave/grave/chest/refresh', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    parseInput(z.object({}), request.body ?? {});
+    const now = ctx.now();
+    const seed = ctx.nextSeed();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return refreshGraveChests(tx, repos, ctx.tables, auth.playerId, now, seed);
+    });
+  });
+
+  // 0x35B SuperChest：按原版递增表花费元宝开启超级宝箱。
+  app.post('/p7/dongtian-grave/grave/chest/super', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const body = parseInput(GraveChestClaimBodySchema, request.body ?? {});
+    const now = ctx.now();
+    const seed = ctx.nextSeed();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return openGraveSuperChest(tx, repos, ctx.tables, auth.playerId, body.graveId, now, seed);
+    });
+  });
+
+  // 0x3DC EventChest：活动冢（原版 origId 21~23）活动宝箱单抽/十连 + 里程碑奖励。
+  app.post('/p7/dongtian-grave/grave/chest/event', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const body = parseInput(GraveEventChestBodySchema, request.body ?? {});
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return openGraveEventChest(tx, repos, ctx.tables, auth.playerId, body.graveId, body.draws, now);
+    });
+  });
+
+  // 0x350 Disenchant：分解口袋中的宝石/护符实例为原版材料。
+  app.post('/p7/dongtian-grave/grave/pocket/disenchant', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    const body = parseInput(GravePocketDisenchantBodySchema, request.body ?? {});
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return disenchantGravePocketItem(tx, repos, ctx.tables, auth.playerId, body.pocketId, now);
+    });
+  });
+
+  // 0x351 LootAll：一键拾取地宫口袋全部物品。
+  app.post('/p7/dongtian-grave/grave/pocket/loot-all', { preHandler: adventureGuard }, async (request) => {
+    await ensureP7DongtianGraveTables(ctx.db);
+    const auth = getAuth(request);
+    parseInput(z.object({}), request.body ?? {});
+    const now = ctx.now();
+    return ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return lootAllGravePocket(tx, repos, ctx.tables, auth.playerId, now);
     });
   });
 

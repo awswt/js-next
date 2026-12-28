@@ -42,7 +42,7 @@ function pickStarterHeroes(tables: LoadedTables): HeroTableRow[] {
   const mainHero = tables.heroes.find((hero) => hero.isMainHero) ?? tables.heroes[0];
   if (!mainHero) throw new Error('配置表 heroes 为空，无法初始化新玩家');
   const picked: HeroTableRow[] = [mainHero];
-  const preferredIds = ['hero_guanyu', 'hero_zhangfei'];
+  const preferredIds = ['hero_gen_67', 'hero_gen_68'];
   for (const id of preferredIds) {
     if (picked.length >= 3) break;
     const hero = tables.heroesById.get(id);

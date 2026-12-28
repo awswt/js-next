@@ -261,7 +261,7 @@ export const victoryReport: BattleReport = BattleReportSchema.parse({
           actorSide: 'PLAYER',
           actorSlot: 1,
           actionType: 'ULTIMATE_SKILL',
-          skillId: 'skill_guanyu_ult',
+          skillId: 'skill_gen_ult_67',
           skillName: '武圣·青龙偃月',
           targetIds: [BANDIT],
           events: [

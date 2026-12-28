@@ -14,8 +14,8 @@
     "usable": 123,
     "unusable": 13,
     "totalBytes": 85891100,
-    "heroesMapped": 280,
-    "heroesUsable": 265,
+    "heroesMapped": 279,
+    "heroesUsable": 264,
     "rigCount": 136
   },
   "rigs": {
@@ -3627,40 +3627,40 @@
     "hero_main": {
       "stem": "hero03"
     },
-    "hero_guanyu": {
+    "hero_gen_67": {
       "stem": "guanyu"
     },
-    "hero_zhangfei": {
+    "hero_gen_68": {
       "stem": "shield-soldier01b"
     },
-    "hero_zhaoyun": {
+    "hero_gen_69": {
       "stem": "zhaoyun01"
     },
-    "hero_zhugeliang": {
+    "hero_gen_101": {
       "stem": "swordmaster03"
     },
-    "hero_huangzhong": {
+    "hero_gen_96": {
       "stem": "archer03"
     },
-    "hero_caocao": {
+    "hero_gen_102": {
       "stem": "cavalry01b"
     },
-    "hero_dianwei": {
+    "hero_gen_95": {
       "stem": "pikeman01b"
     },
-    "hero_zhangliao": {
+    "hero_gen_76": {
       "stem": "archer01b"
     },
-    "hero_zhouyu": {
+    "hero_gen_77": {
       "stem": "swordmaster01b"
     },
-    "hero_sunshangxiang": {
+    "hero_gen_3003": {
       "stem": "sunshangxiang01b"
     },
-    "hero_lvbu": {
+    "hero_gen_86": {
       "stem": "lvbu"
     },
-    "hero_diaochan": {
+    "hero_gen_99": {
       "stem": "dancer01b"
     },
     "hero_gen_2": {
@@ -4118,9 +4118,6 @@
     },
     "hero_gen_277": {
       "stem": "masterb"
-    },
-    "hero_gen_278": {
-      "stem": "shield-soldier01b"
     },
     "hero_gen_1101": {
       "stem": "wizard08"

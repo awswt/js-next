@@ -36,7 +36,7 @@ const SAMPLE_SCENARIOS: ScenarioEntry[] = [
         index: 1,
         speakerKind: 'HERO',
         speakerName: '诸葛亮',
-        heroId: 'hero_zhugeliang',
+        heroId: 'hero_gen_101',
         faction: 'SHU',
         side: 'RIGHT',
         text: '这禳命之术乃上古秘法，{player}且去加强守卫。',
@@ -58,7 +58,7 @@ const SAMPLE_SCENARIOS: ScenarioEntry[] = [
         index: 0,
         speakerKind: 'HERO',
         speakerName: '曹操',
-        heroId: 'hero_caocao',
+        heroId: 'hero_gen_102',
         faction: 'WEI',
         side: 'RIGHT',
         text: '紫微星动，且看谁能定鼎天下。',
@@ -85,7 +85,7 @@ describe('p7 ScenarioOverlay 清透 AVG 剧情演绎组件', () => {
 
       const p1 = resolveDualPortraits(SAMPLE_SCENARIOS, step1.nextCursor, '云策');
       expect(p1.left?.heroId).toBe('hero_main');
-      expect(p1.right?.heroId).toBe('hero_zhugeliang');
+      expect(p1.right?.heroId).toBe('hero_gen_101');
       expect(p1.activeSide).toBe('RIGHT');
 
       const hist1 = collectHistoryUpTo(SAMPLE_SCENARIOS, step1.nextCursor, '天命云策');

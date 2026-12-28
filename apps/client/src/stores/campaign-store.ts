@@ -20,8 +20,8 @@ export type CatalogStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 /** 一次进行中的战斗回放会话（数据全部来自服务端权威挑战响应） */
 export interface BattleSession {
-  /** campaign = 征战关卡；beast = 主城「灵兽来袭」快捷战斗（同一套 3D 战场播放器） */
-  source: 'campaign' | 'beast';
+  /** campaign = 征战关卡；beast = 主城「灵兽来袭」快捷战斗；grave = 地宫皇陵战役（同一套 3D 战场播放器） */
+  source: 'campaign' | 'beast' | 'grave';
   stageId: string;
   stageName: string;
   chapterName: string;
@@ -59,6 +59,8 @@ interface CampaignState {
   sweep: (stageId: string, count?: number) => Promise<boolean>;
   /** 把主城「灵兽来袭」返回的权威 battleReport 接入同一套 3D 战场播放器 */
   startBeastBattle: (event: CityEventState, response: CityEventInteractResponse) => boolean;
+  /** 把地宫皇陵战役（0x342）返回的权威 battleReport 接入同一套 3D 战场播放器 */
+  startGraveBattle: (input: GraveBattleReplayInput) => boolean;
   /** 结算面板「再战一次」：重新向权威服务端发起当前关卡挑战 */
   retryCurrent: () => Promise<boolean>;
   /** 结算面板「下一关」：挑战当前关卡在目录中的下一关 */
@@ -68,6 +70,18 @@ interface CampaignState {
   /** 结束回放并回到主城；reopenCampaign=true 时自动重新打开征战面板 */
   endBattle: (reopenCampaign?: boolean) => void;
   reset: () => void;
+}
+
+/** 地宫皇陵战役 3D 回放入参（全部来自服务端权威 0x342 响应） */
+export interface GraveBattleReplayInput {
+  graveId: string;
+  graveName: string;
+  idtroop: number;
+  isBoss: boolean;
+  battleReport: BattleReport;
+  rewards: Reward[];
+  won: boolean;
+  playerState: PlayerStateResponse;
 }
 
 /** 根据权威战报 + 关卡敌方配置 + 玩家武将列表，推导每个战斗单位对应的英雄模板 ID。 */
@@ -110,6 +124,26 @@ export function buildBeastTemplateMap(
     } else {
       const enemy = event.enemies?.find((item) => item.slot === unit.slot);
       const templateId = enemy?.heroId ?? catalogByName.get(unit.name);
+      if (templateId) map[unit.id] = templateId;
+    }
+  }
+  return map;
+}
+
+/** 地宫皇陵战役：我方按快照武将 id → templateId，敌方按战报单位名匹配视觉目录（未命中回退 hero_main）。 */
+export function buildGraveTemplateMap(
+  report: BattleReport,
+  snapshot: PlayerStateResponse | null,
+): Record<string, string> {
+  const map: Record<string, string> = {};
+  const heroById = new Map((snapshot?.heroes ?? []).map((hero) => [hero.id, hero.templateId]));
+  const catalogByName = new Map(HERO_VISUAL_CATALOG.map((entry) => [entry.name, entry.templateId]));
+  for (const unit of report.finalUnits) {
+    if (unit.side === 'PLAYER') {
+      const templateId = heroById.get(unit.id);
+      if (templateId) map[unit.id] = templateId;
+    } else {
+      const templateId = catalogByName.get(unit.name);
       if (templateId) map[unit.id] = templateId;
     }
   }
@@ -269,6 +303,34 @@ export const useCampaignStore = create<CampaignState>()((set, get) => ({
     return true;
   },
 
+  startGraveBattle: (input) => {
+    const report = input.battleReport;
+    if (!report) return false;
+    const snapshot = input.playerState ?? usePlayerStore.getState().snapshot;
+    const templateByUnitId = buildGraveTemplateMap(report, snapshot);
+    set({
+      session: {
+        source: 'grave',
+        stageId: `grave:${input.graveId}:${input.idtroop}`,
+        stageName: `${input.graveName} · 第${input.idtroop}阵${input.isBoss ? '（首领）' : ''}`,
+        chapterName: '皇陵探宝',
+        difficulty: input.isBoss ? 'BOSS' : 'NORMAL',
+        nextStageId: null,
+        report,
+        replayId: null,
+        rewards: input.rewards,
+        won: input.won,
+        stars: report.summary.stars,
+        templateByUnitId,
+      },
+    });
+    useBattleStore.getState().start(report, { templateByUnitId });
+    const ui = useUiStore.getState();
+    ui.closeAllModals();
+    ui.setScene('battle');
+    return true;
+  },
+
   retryCurrent: async () => {
     const session = get().session;
     if (!session || session.source !== 'campaign') return false;
@@ -325,7 +387,11 @@ export const useCampaignStore = create<CampaignState>()((set, get) => ({
     useBattleStore.getState().clear();
     const ui = useUiStore.getState();
     ui.setScene('capital');
-    if (reopenCampaign && session?.source === 'campaign') ui.openModal({ type: 'campaign' });
+    if (session?.source === 'grave') {
+      ui.openModal({ type: 'adventure' });
+    } else if (reopenCampaign && session?.source === 'campaign') {
+      ui.openModal({ type: 'campaign' });
+    }
   },
 
   reset: () => {

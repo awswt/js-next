@@ -15,6 +15,8 @@ import {
   PAYMENT_DISABLED_REASON,
   P97MonetizationSeedSchema,
   PaymentOrderIntentSchema,
+  canonicalizeHeroGid,
+  canonicalizeHeroTemplateId,
   createSeededRng,
   goldToRechargeCents,
   pickByChance,
@@ -1334,7 +1336,7 @@ export async function getLiveOpsState(
     if (!packShop || !packTime) throw appError('INTERNAL_ERROR', '限时神将礼包配置缺失');
     const packTemplateId =
       PACK_GENERAL_HERO_TEMPLATES[packShop.iconid ?? 0] ??
-      `hero_gen_${packShop.iconid}`;
+      `hero_gen_${canonicalizeHeroGid(packShop.iconid ?? 0)}`;
     const packHero = ctx.tables.heroesById.get(packTemplateId);
     if (!packHero) {
       throw appError('INTERNAL_ERROR', `限时礼包武将模板 ${packTemplateId} 不存在`);
@@ -2773,16 +2775,17 @@ async function grantHeroOrFragment(
   templateId: string,
   now: number,
 ): Promise<boolean> {
-  const existing = await repos.heroes.findByPlayerAndTemplate(playerId, templateId);
+  const canonicalTemplateId = canonicalizeHeroTemplateId(templateId);
+  const existing = await repos.heroes.findByPlayerAndTemplate(playerId, canonicalTemplateId);
   if (existing) {
-    await repos.p5.fragments.add(playerId, templateId, 1, now);
+    await repos.p5.fragments.add(playerId, canonicalTemplateId, 1, now);
     return false;
   }
   await repos.heroes.createMany([
     {
       id: `hero_${randomUUID()}`,
       playerId,
-      templateId,
+      templateId: canonicalTemplateId,
       level: 1,
       star: 1,
       exp: 0,
@@ -2829,7 +2832,8 @@ export async function drawSpGeneral(
           : 1;
   const goldCost = Math.ceil(shop.price * discountRate);
   const templateId =
-    SP_GENERAL_HERO_TEMPLATES[setting.generalid] ?? `hero_gen_${setting.generalid}`;
+    SP_GENERAL_HERO_TEMPLATES[setting.generalid] ??
+    `hero_gen_${canonicalizeHeroGid(setting.generalid)}`;
   if (!ctx.tables.heroesById.has(templateId)) {
     throw appError('INTERNAL_ERROR', `限时神将模板 ${templateId} 不存在`);
   }
@@ -2986,7 +2990,8 @@ export async function purchasePackGeneral(
     const repos = createRepositories(tx);
     await repos.players.findByIdForUpdate(playerId);
     const templateId =
-      PACK_GENERAL_HERO_TEMPLATES[shop.iconid ?? 0] ?? `hero_gen_${shop.iconid}`;
+      PACK_GENERAL_HERO_TEMPLATES[shop.iconid ?? 0] ??
+      `hero_gen_${canonicalizeHeroGid(shop.iconid ?? 0)}`;
     if (!ctx.tables.heroesById.has(templateId)) {
       throw appError('INTERNAL_ERROR', `限时礼包武将模板 ${templateId} 不存在`);
     }

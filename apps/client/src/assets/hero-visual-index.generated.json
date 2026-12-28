@@ -2,18 +2,18 @@
   "schemaVersion": 1,
   "generatedAt": "2026-12-19T15:41:40.040Z",
   "heroes": {
-    "hero_caocao": {
+    "hero_gen_102": {
       "revision": "legacy-89ae6aabf6046ba3",
       "source": "legacy-scan",
       "portrait2d": {
-        "tier1": "/anime-heroes/portraits/hero_caocao_t1.webp",
-        "tier2": "/anime-heroes/portraits/hero_caocao_t2.webp",
-        "tier3": "/anime-heroes/portraits/hero_caocao_t3.webp",
-        "avatar": "/anime-heroes/avatars/hero_caocao.webp",
-        "cutin": "/anime-heroes/cutins/hero_caocao.webp"
+        "tier1": "/anime-heroes/portraits/hero_gen_102_t1.webp",
+        "tier2": "/anime-heroes/portraits/hero_gen_102_t2.webp",
+        "tier3": "/anime-heroes/portraits/hero_gen_102_t3.webp",
+        "avatar": "/anime-heroes/avatars/hero_gen_102.webp",
+        "cutin": "/anime-heroes/cutins/hero_gen_102.webp"
       },
       "model3d": {
-        "entry": "/assets/models/heroes/hero_caocao.glb",
+        "entry": "/assets/models/heroes/hero_gen_102.glb",
         "actions": {
           "idle": {
             "clip": "idle"
@@ -33,17 +33,17 @@
         }
       }
     },
-    "hero_dianwei": {
+    "hero_gen_95": {
       "revision": "legacy-ad08f75f9d19b26f",
       "source": "legacy-scan",
       "portrait2d": {
-        "tier1": "/anime-heroes/portraits/hero_dianwei_t1.webp",
-        "tier2": "/anime-heroes/portraits/hero_dianwei_t2.webp",
-        "tier3": "/anime-heroes/portraits/hero_dianwei_t3.webp",
-        "avatar": "/anime-heroes/avatars/hero_dianwei.webp"
+        "tier1": "/anime-heroes/portraits/hero_gen_95_t1.webp",
+        "tier2": "/anime-heroes/portraits/hero_gen_95_t2.webp",
+        "tier3": "/anime-heroes/portraits/hero_gen_95_t3.webp",
+        "avatar": "/anime-heroes/avatars/hero_gen_95.webp"
       },
       "model3d": {
-        "entry": "/assets/models/heroes/hero_dianwei.glb",
+        "entry": "/assets/models/heroes/hero_gen_95.glb",
         "actions": {
           "idle": {
             "clip": "idle"
@@ -63,17 +63,17 @@
         }
       }
     },
-    "hero_diaochan": {
+    "hero_gen_99": {
       "revision": "legacy-3b6f4e3516cc4967",
       "source": "legacy-scan",
       "portrait2d": {
-        "tier1": "/anime-heroes/portraits/hero_diaochan_t1.webp",
-        "tier2": "/anime-heroes/portraits/hero_diaochan_t2.webp",
-        "tier3": "/anime-heroes/portraits/hero_diaochan_t3.webp",
-        "avatar": "/anime-heroes/avatars/hero_diaochan.webp"
+        "tier1": "/anime-heroes/portraits/hero_gen_99_t1.webp",
+        "tier2": "/anime-heroes/portraits/hero_gen_99_t2.webp",
+        "tier3": "/anime-heroes/portraits/hero_gen_99_t3.webp",
+        "avatar": "/anime-heroes/avatars/hero_gen_99.webp"
       },
       "model3d": {
-        "entry": "/assets/models/heroes/hero_diaochan.glb",
+        "entry": "/assets/models/heroes/hero_gen_99.glb",
         "actions": {
           "idle": {
             "clip": "idle"
@@ -8287,17 +8287,17 @@
         }
       }
     },
-    "hero_gen_249": {
+    "hero_gen_256": {
       "revision": "legacy-72a5c17ac5882d0e",
       "source": "legacy-scan",
       "portrait2d": {
-        "tier1": "/anime-heroes/portraits/hero_gen_249_t1.webp",
-        "tier2": "/anime-heroes/portraits/hero_gen_249_t2.webp",
-        "tier3": "/anime-heroes/portraits/hero_gen_249_t3.webp",
-        "avatar": "/anime-heroes/avatars/hero_gen_249.webp"
+        "tier1": "/anime-heroes/portraits/hero_gen_256_t1.webp",
+        "tier2": "/anime-heroes/portraits/hero_gen_256_t2.webp",
+        "tier3": "/anime-heroes/portraits/hero_gen_256_t3.webp",
+        "avatar": "/anime-heroes/avatars/hero_gen_256.webp"
       },
       "model3d": {
-        "entry": "/assets/models/heroes/hero_gen_249.glb",
+        "entry": "/assets/models/heroes/hero_gen_256.glb",
         "actions": {
           "idle": {
             "clip": "idle"
@@ -9138,36 +9138,6 @@
       },
       "model3d": {
         "entry": "/assets/models/heroes/hero_gen_277.glb",
-        "actions": {
-          "idle": {
-            "clip": "idle"
-          },
-          "attack": {
-            "clip": "attack"
-          },
-          "hit": {
-            "clip": "hit"
-          },
-          "ultimate": {
-            "clip": "ultimate"
-          },
-          "die": {
-            "clip": "die"
-          }
-        }
-      }
-    },
-    "hero_gen_278": {
-      "revision": "legacy-9ffad763f825550c",
-      "source": "legacy-scan",
-      "portrait2d": {
-        "tier1": "/anime-heroes/portraits/hero_gen_278_t1.webp",
-        "tier2": "/anime-heroes/portraits/hero_gen_278_t2.webp",
-        "tier3": "/anime-heroes/portraits/hero_gen_278_t3.webp",
-        "avatar": "/anime-heroes/avatars/hero_gen_278.webp"
-      },
-      "model3d": {
-        "entry": "/assets/models/heroes/hero_gen_278.glb",
         "actions": {
           "idle": {
             "clip": "idle"
@@ -11622,17 +11592,17 @@
         }
       }
     },
-    "hero_guanyu": {
+    "hero_gen_67": {
       "revision": "legacy-ac0215257372e8c1",
       "source": "legacy-scan",
       "portrait2d": {
-        "tier1": "/anime-heroes/portraits/hero_guanyu_t1.webp",
-        "tier2": "/anime-heroes/portraits/hero_guanyu_t2.webp",
-        "tier3": "/anime-heroes/portraits/hero_guanyu_t3.webp",
-        "avatar": "/anime-heroes/avatars/hero_guanyu.webp"
+        "tier1": "/anime-heroes/portraits/hero_gen_67_t1.webp",
+        "tier2": "/anime-heroes/portraits/hero_gen_67_t2.webp",
+        "tier3": "/anime-heroes/portraits/hero_gen_67_t3.webp",
+        "avatar": "/anime-heroes/avatars/hero_gen_67.webp"
       },
       "model3d": {
-        "entry": "/assets/models/heroes/hero_guanyu.glb",
+        "entry": "/assets/models/heroes/hero_gen_67.glb",
         "actions": {
           "idle": {
             "clip": "idle"
@@ -11652,17 +11622,17 @@
         }
       }
     },
-    "hero_huangzhong": {
+    "hero_gen_96": {
       "revision": "legacy-0214c00c6a64d950",
       "source": "legacy-scan",
       "portrait2d": {
-        "tier1": "/anime-heroes/portraits/hero_huangzhong_t1.webp",
-        "tier2": "/anime-heroes/portraits/hero_huangzhong_t2.webp",
-        "tier3": "/anime-heroes/portraits/hero_huangzhong_t3.webp",
-        "avatar": "/anime-heroes/avatars/hero_huangzhong.webp"
+        "tier1": "/anime-heroes/portraits/hero_gen_96_t1.webp",
+        "tier2": "/anime-heroes/portraits/hero_gen_96_t2.webp",
+        "tier3": "/anime-heroes/portraits/hero_gen_96_t3.webp",
+        "avatar": "/anime-heroes/avatars/hero_gen_96.webp"
       },
       "model3d": {
-        "entry": "/assets/models/heroes/hero_huangzhong.glb",
+        "entry": "/assets/models/heroes/hero_gen_96.glb",
         "actions": {
           "idle": {
             "clip": "idle"
@@ -11682,18 +11652,18 @@
         }
       }
     },
-    "hero_lvbu": {
+    "hero_gen_86": {
       "revision": "legacy-ea1cb6016a4e8880",
       "source": "legacy-scan",
       "portrait2d": {
-        "tier1": "/anime-heroes/portraits/hero_lvbu_t1.webp",
-        "tier2": "/anime-heroes/portraits/hero_lvbu_t2.webp",
-        "tier3": "/anime-heroes/portraits/hero_lvbu_t3.webp",
-        "avatar": "/anime-heroes/avatars/hero_lvbu.webp",
-        "cutin": "/anime-heroes/cutins/hero_lvbu.webp"
+        "tier1": "/anime-heroes/portraits/hero_gen_86_t1.webp",
+        "tier2": "/anime-heroes/portraits/hero_gen_86_t2.webp",
+        "tier3": "/anime-heroes/portraits/hero_gen_86_t3.webp",
+        "avatar": "/anime-heroes/avatars/hero_gen_86.webp",
+        "cutin": "/anime-heroes/cutins/hero_gen_86.webp"
       },
       "model3d": {
-        "entry": "/assets/models/heroes/hero_lvbu.glb",
+        "entry": "/assets/models/heroes/hero_gen_86.glb",
         "actions": {
           "idle": {
             "clip": "idle"
@@ -11744,17 +11714,17 @@
         }
       }
     },
-    "hero_sunshangxiang": {
+    "hero_gen_3003": {
       "revision": "legacy-148d88f005465ffd",
       "source": "legacy-scan",
       "portrait2d": {
-        "tier1": "/anime-heroes/portraits/hero_sunshangxiang_t1.webp",
-        "tier2": "/anime-heroes/portraits/hero_sunshangxiang_t2.webp",
-        "tier3": "/anime-heroes/portraits/hero_sunshangxiang_t3.webp",
-        "avatar": "/anime-heroes/avatars/hero_sunshangxiang.webp"
+        "tier1": "/anime-heroes/portraits/hero_gen_3003_t1.webp",
+        "tier2": "/anime-heroes/portraits/hero_gen_3003_t2.webp",
+        "tier3": "/anime-heroes/portraits/hero_gen_3003_t3.webp",
+        "avatar": "/anime-heroes/avatars/hero_gen_3003.webp"
       },
       "model3d": {
-        "entry": "/assets/models/heroes/hero_sunshangxiang.glb",
+        "entry": "/assets/models/heroes/hero_gen_3003.glb",
         "actions": {
           "idle": {
             "clip": "idle"
@@ -11774,17 +11744,17 @@
         }
       }
     },
-    "hero_zhangfei": {
+    "hero_gen_68": {
       "revision": "legacy-c7c043ce7e035d6b",
       "source": "legacy-scan",
       "portrait2d": {
-        "tier1": "/anime-heroes/portraits/hero_zhangfei_t1.webp",
-        "tier2": "/anime-heroes/portraits/hero_zhangfei_t2.webp",
-        "tier3": "/anime-heroes/portraits/hero_zhangfei_t3.webp",
-        "avatar": "/anime-heroes/avatars/hero_zhangfei.webp"
+        "tier1": "/anime-heroes/portraits/hero_gen_68_t1.webp",
+        "tier2": "/anime-heroes/portraits/hero_gen_68_t2.webp",
+        "tier3": "/anime-heroes/portraits/hero_gen_68_t3.webp",
+        "avatar": "/anime-heroes/avatars/hero_gen_68.webp"
       },
       "model3d": {
-        "entry": "/assets/models/heroes/hero_zhangfei.glb",
+        "entry": "/assets/models/heroes/hero_gen_68.glb",
         "actions": {
           "idle": {
             "clip": "idle"
@@ -11804,17 +11774,17 @@
         }
       }
     },
-    "hero_zhangliao": {
+    "hero_gen_76": {
       "revision": "legacy-f43b184c80a56764",
       "source": "legacy-scan",
       "portrait2d": {
-        "tier1": "/anime-heroes/portraits/hero_zhangliao_t1.webp",
-        "tier2": "/anime-heroes/portraits/hero_zhangliao_t2.webp",
-        "tier3": "/anime-heroes/portraits/hero_zhangliao_t3.webp",
-        "avatar": "/anime-heroes/avatars/hero_zhangliao.webp"
+        "tier1": "/anime-heroes/portraits/hero_gen_76_t1.webp",
+        "tier2": "/anime-heroes/portraits/hero_gen_76_t2.webp",
+        "tier3": "/anime-heroes/portraits/hero_gen_76_t3.webp",
+        "avatar": "/anime-heroes/avatars/hero_gen_76.webp"
       },
       "model3d": {
-        "entry": "/assets/models/heroes/hero_zhangliao.glb",
+        "entry": "/assets/models/heroes/hero_gen_76.glb",
         "actions": {
           "idle": {
             "clip": "idle"
@@ -11834,17 +11804,17 @@
         }
       }
     },
-    "hero_zhaoyun": {
+    "hero_gen_69": {
       "revision": "legacy-faae79a6b3f11180",
       "source": "legacy-scan",
       "portrait2d": {
-        "tier1": "/anime-heroes/portraits/hero_zhaoyun_t1.webp",
-        "tier2": "/anime-heroes/portraits/hero_zhaoyun_t2.webp",
-        "tier3": "/anime-heroes/portraits/hero_zhaoyun_t3.webp",
-        "avatar": "/anime-heroes/avatars/hero_zhaoyun.webp"
+        "tier1": "/anime-heroes/portraits/hero_gen_69_t1.webp",
+        "tier2": "/anime-heroes/portraits/hero_gen_69_t2.webp",
+        "tier3": "/anime-heroes/portraits/hero_gen_69_t3.webp",
+        "avatar": "/anime-heroes/avatars/hero_gen_69.webp"
       },
       "model3d": {
-        "entry": "/assets/models/heroes/hero_zhaoyun.glb",
+        "entry": "/assets/models/heroes/hero_gen_69.glb",
         "actions": {
           "idle": {
             "clip": "idle"
@@ -11864,18 +11834,18 @@
         }
       }
     },
-    "hero_zhouyu": {
+    "hero_gen_77": {
       "revision": "legacy-eefa8e6940751233",
       "source": "legacy-scan",
       "portrait2d": {
-        "tier1": "/anime-heroes/portraits/hero_zhouyu_t1.webp",
-        "tier2": "/anime-heroes/portraits/hero_zhouyu_t2.webp",
-        "tier3": "/anime-heroes/portraits/hero_zhouyu_t3.webp",
-        "avatar": "/anime-heroes/avatars/hero_zhouyu.webp",
-        "cutin": "/anime-heroes/cutins/hero_zhouyu.webp"
+        "tier1": "/anime-heroes/portraits/hero_gen_77_t1.webp",
+        "tier2": "/anime-heroes/portraits/hero_gen_77_t2.webp",
+        "tier3": "/anime-heroes/portraits/hero_gen_77_t3.webp",
+        "avatar": "/anime-heroes/avatars/hero_gen_77.webp",
+        "cutin": "/anime-heroes/cutins/hero_gen_77.webp"
       },
       "model3d": {
-        "entry": "/assets/models/heroes/hero_zhouyu.glb",
+        "entry": "/assets/models/heroes/hero_gen_77.glb",
         "actions": {
           "idle": {
             "clip": "idle"
@@ -11895,18 +11865,18 @@
         }
       }
     },
-    "hero_zhugeliang": {
+    "hero_gen_101": {
       "revision": "legacy-e7fdaf4fa996d895",
       "source": "legacy-scan",
       "portrait2d": {
-        "tier1": "/anime-heroes/portraits/hero_zhugeliang_t1.webp",
-        "tier2": "/anime-heroes/portraits/hero_zhugeliang_t2.webp",
-        "tier3": "/anime-heroes/portraits/hero_zhugeliang_t3.webp",
-        "avatar": "/anime-heroes/avatars/hero_zhugeliang.webp",
-        "cutin": "/anime-heroes/cutins/hero_zhugeliang.webp"
+        "tier1": "/anime-heroes/portraits/hero_gen_101_t1.webp",
+        "tier2": "/anime-heroes/portraits/hero_gen_101_t2.webp",
+        "tier3": "/anime-heroes/portraits/hero_gen_101_t3.webp",
+        "avatar": "/anime-heroes/avatars/hero_gen_101.webp",
+        "cutin": "/anime-heroes/cutins/hero_gen_101.webp"
       },
       "model3d": {
-        "entry": "/assets/models/heroes/hero_zhugeliang.glb",
+        "entry": "/assets/models/heroes/hero_gen_101.glb",
         "actions": {
           "idle": {
             "clip": "idle"

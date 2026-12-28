@@ -22,6 +22,7 @@ import {
   calcTrainingSessionExp,
   applyHeroExpGain,
   clampStageEnemyLevel,
+  canonicalizeHeroGid,
   getHeroExpRequirement,
   resolveHeroBattleStage,
   HERO_EXP_LEVEL_CAP,
@@ -2160,7 +2161,8 @@ export async function getGeneralQuestsState(
   }
 
   const heroGeneralName = (templateId: number): string =>
-    loadedTables?.heroesById.get(`hero_gen_${templateId}`)?.name ?? `武将 #${templateId}`;
+    loadedTables?.heroesById.get(`hero_gen_${canonicalizeHeroGid(templateId)}`)?.name ??
+    `武将 #${templateId}`;
 
   const premiumChainModels: Wp9PremiumChainView[] = [];
   for (const row of data.tables.premium_general_quests
@@ -2431,7 +2433,7 @@ async function unlockGeneralTemplate(
   generalTemplateId: number,
   now: number,
 ): Promise<string> {
-  const templateId = `hero_gen_${generalTemplateId}`;
+  const templateId = `hero_gen_${canonicalizeHeroGid(generalTemplateId)}`;
   if (!loadedTables.heroesById.has(templateId)) {
     throw appError('INTERNAL_ERROR', `橙将模板不存在：${templateId}`);
   }
@@ -2467,7 +2469,8 @@ async function grantPremiumGeneralAward(
   award: PremiumGeneralAward,
   now: number,
 ): Promise<{ reward: Reward; unlockedHeroTemplateId: string | null }> {
-  const templateId = `hero_gen_${award.templateId}`;
+  const awardGid = canonicalizeHeroGid(award.templateId);
+  const templateId = `hero_gen_${awardGid}`;
   const existing = await repos.heroes.findByPlayerAndTemplate(playerId, templateId);
   if (existing) {
     await repos.p5.fragments.add(playerId, templateId, award.amount, now);
@@ -2485,7 +2488,7 @@ async function grantPremiumGeneralAward(
     repos,
     loadedTables,
     playerId,
-    award.templateId,
+    awardGid,
     now,
   );
   if (award.amount > 1) {
@@ -2992,19 +2995,21 @@ export async function activatePremiumChain(
   now: number,
 ): Promise<Omit<Wp9QuestSupportActionResult, 'playerState'>> {
   await lockPlayer(repos, playerId);
+  const canonicalTemplateId = canonicalizeHeroGid(generalTemplateId);
   const row = data.tables.premium_general_quests.find(
-    (candidate) => candidate.idgeneral_template === generalTemplateId,
+    (candidate) => canonicalizeHeroGid(candidate.idgeneral_template) === canonicalTemplateId,
   );
   if (!row) throw appError('NOT_FOUND', '至尊任务链不存在');
+  const templateGid = canonicalizeHeroGid(row.idgeneral_template);
   const claimKind = 'premium_chain';
   const existing = await repos.wp9.claims.find(
     playerId,
     claimKind,
-    String(row.idgeneral_template),
+    String(templateGid),
   );
   if (existing) throw appError('EVENT_ALREADY_CLAIMED', '该至尊任务链已激活');
-  const heroTemplateId = `hero_gen_${row.idgeneral_template}`;
-  const heroName = loadedTables.heroesById.get(heroTemplateId)?.name ?? `武将 #${row.idgeneral_template}`;
+  const heroTemplateId = `hero_gen_${templateGid}`;
+  const heroName = loadedTables.heroesById.get(heroTemplateId)?.name ?? `武将 #${templateGid}`;
   const ownedHero = await repos.heroes.findByPlayerAndTemplate(playerId, heroTemplateId);
   if (!ownedHero) {
     throw appError('PREREQUISITE_NOT_MET', `需先拥有武将「${heroName}」才能激活至尊任务链`);
@@ -3019,10 +3024,10 @@ export async function activatePremiumChain(
     id: randomUUID(),
     playerId,
     claimKind,
-    claimKey: String(row.idgeneral_template),
+    claimKey: String(templateGid),
     claimedAt: now,
     payloadJson: JSON.stringify({
-      generalTemplateId: row.idgeneral_template,
+      generalTemplateId: templateGid,
       startQuestId,
       maxStep,
       questIds,
@@ -3031,7 +3036,7 @@ export async function activatePremiumChain(
   const state = await getGeneralQuestsState(repos, data, playerId, loadedTables);
   return {
     kind: 'premium_chain',
-    targetId: row.idgeneral_template,
+    targetId: templateGid,
     rewards: [],
     unappliedRewards: [],
     reputationGained: 0,
@@ -3051,19 +3056,22 @@ export async function claimPurpleFreeGen(
   now: number,
 ): Promise<Omit<Wp9QuestSupportActionResult, 'playerState'>> {
   await lockPlayer(repos, playerId);
+  const canonicalTemplateId = canonicalizeHeroGid(generalTemplateId);
   const row = data.tables.purple_gen_frees.find(
-    (candidate) => candidate.idgeneral_template === generalTemplateId,
+    (candidate) => canonicalizeHeroGid(candidate.idgeneral_template) === canonicalTemplateId,
   );
   if (!row) throw appError('NOT_FOUND', '免费紫将配置不存在');
+  const templateGid = canonicalizeHeroGid(row.idgeneral_template);
+  const originGid = canonicalizeHeroGid(row.origin);
   const claimKind = 'purple_gen_free';
   const existing = await repos.wp9.claims.find(
     playerId,
     claimKind,
-    String(row.idgeneral_template),
+    String(templateGid),
   );
   if (existing) throw appError('EVENT_ALREADY_CLAIMED', '该免费紫将已领取');
-  const originTemplateId = `hero_gen_${row.origin}`;
-  const originName = loadedTables.heroesById.get(originTemplateId)?.name ?? `武将 #${row.origin}`;
+  const originTemplateId = `hero_gen_${originGid}`;
+  const originName = loadedTables.heroesById.get(originTemplateId)?.name ?? `武将 #${originGid}`;
   const originOwned = await repos.heroes.findByPlayerAndTemplate(playerId, originTemplateId);
   if (!originOwned) {
     throw appError('PREREQUISITE_NOT_MET', `需先拥有武将「${originName}」才能领取对应免费紫将`);
@@ -3072,27 +3080,27 @@ export async function claimPurpleFreeGen(
     repos,
     loadedTables,
     playerId,
-    row.idgeneral_template,
+    templateGid,
     now,
   );
   const generalName =
-    loadedTables.heroesById.get(unlockedHeroTemplateId)?.name ?? `武将 #${row.idgeneral_template}`;
+    loadedTables.heroesById.get(unlockedHeroTemplateId)?.name ?? `武将 #${templateGid}`;
   await repos.wp9.claims.insert({
     id: randomUUID(),
     playerId,
     claimKind,
-    claimKey: String(row.idgeneral_template),
+    claimKey: String(templateGid),
     claimedAt: now,
     payloadJson: JSON.stringify({
-      origin: row.origin,
-      generalTemplateId: row.idgeneral_template,
+      origin: originGid,
+      generalTemplateId: templateGid,
       unlockedHeroTemplateId,
     }),
   });
   const state = await getGeneralQuestsState(repos, data, playerId, loadedTables);
   return {
     kind: 'purple_free_gen',
-    targetId: row.idgeneral_template,
+    targetId: templateGid,
     rewards: [],
     unappliedRewards: [],
     reputationGained: 0,
@@ -3167,8 +3175,9 @@ export async function handleGeneralQuestAction(
     await repos.players.update(playerId, { stamina: player.stamina - 10, updatedAt: now });
     const battleCtx = await buildBattleContext(repos, loadedTables, playerId);
     const stageResolved = resolveHeroBattleStage(data, 'general_quest', String(quest.id));
-    const fallbackHeroId = loadedTables.heroesById.has(`hero_gen_${conditionInfo.param0 ?? quest.id}`)
-      ? `hero_gen_${conditionInfo.param0 ?? quest.id}`
+    const fallbackTemplateId = `hero_gen_${canonicalizeHeroGid(conditionInfo.param0 ?? quest.id)}`;
+    const fallbackHeroId = loadedTables.heroesById.has(fallbackTemplateId)
+      ? fallbackTemplateId
       : loadedTables.heroes[(quest.id * 11) % loadedTables.heroes.length]!.id;
     const stage = stageResolved ?? {
       stageKey: `fallback:general_quest:${quest.id}`,
@@ -3240,7 +3249,7 @@ export async function handleGeneralQuestAction(
         conditionInfo.param0 !== null &&
         (await repos.heroes.findByPlayerAndTemplate(
           playerId,
-          `hero_gen_${conditionInfo.param0}`,
+          `hero_gen_${canonicalizeHeroGid(conditionInfo.param0)}`,
         )) !== null;
       if (!hasHero) {
         throw appError('PREREQUISITE_NOT_MET', `需要拥有武将 #${conditionInfo.param0 ?? '?'}`);

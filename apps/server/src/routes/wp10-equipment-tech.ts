@@ -10,6 +10,7 @@ import {
   Wp10AmuletExchangeRequestSchema,
   Wp10AmuletSwapRequestSchema,
   Wp10ArtifactEquipRequestSchema,
+  Wp10ArtifactDowngradeRequestSchema,
   Wp10ArtifactExchangeRequestSchema,
   Wp10ArtifactForgeRequestSchema,
   Wp10ArtifactInheritRequestSchema,
@@ -25,6 +26,7 @@ import {
   Wp10ForgeEquipmentRequestSchema,
   Wp10ForgeExchangeRequestSchema,
   Wp10GemPlaceRequestSchema,
+  Wp10OrangeGemRemoveRequestSchema,
   Wp10GemSuitActivateRequestSchema,
   Wp10GemSynthesizeRequestSchema,
   Wp10GemTrainRequestSchema,
@@ -85,6 +87,7 @@ import {
   openRuneSlot,
   placeGem,
   rapidUpRune,
+  removeOrangeGem,
   researchTechNode,
   swapAmulet,
   synthesizeGem,
@@ -349,7 +352,10 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
 
   app.post('/artifacts/:id/downgrade', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
-    return mutate(request, ({ repos, tables, playerId, now }) => downgradeArtifact(repos, tables, playerId, id, now));
+    const body = parseInput(Wp10ArtifactDowngradeRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) =>
+      downgradeArtifact(repos, tables, playerId, id, now, body.useGold === true),
+    );
   });
 
   app.post('/artifacts/:id/inherit', { preHandler: auth }, async (request) => {
@@ -418,6 +424,15 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   app.post('/gems/:id/disassemble', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
     return mutate(request, ({ repos, tables, playerId, now }) => disassembleGem(repos, tables, playerId, id, now));
+  });
+
+  // 09 橙宝石（煌彩）摘除：原版需持有 ≥9 颗煌彩宝石、未镶嵌，免费得成长值×5 碎片，10 元宝得成长值×6.5 碎片
+  app.post('/gems/:id/remove-orange', { preHandler: auth }, async (request) => {
+    const id = parseIdParam(request);
+    const body = parseInput(Wp10OrangeGemRemoveRequestSchema, request.body ?? {});
+    return mutate(request, ({ repos, tables, playerId, now }) =>
+      removeOrangeGem(repos, tables, playerId, id, body.useGold, now),
+    );
   });
 
   app.post('/gems/suits/activate', { preHandler: auth }, async (request) => {

@@ -26,7 +26,7 @@ const STAGE: CampaignStage = {
   unlockAfter: null,
   enemies: [
     {
-      heroId: 'hero_guanyu',
+      heroId: 'hero_gen_67',
       name: '关羽',
       title: '武圣',
       faction: 'SHU',

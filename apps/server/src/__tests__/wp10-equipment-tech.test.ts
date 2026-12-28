@@ -409,9 +409,20 @@ describe('WP10 完整养成闭环（单玩家事务）', () => {
     b = a;
     const down = await expectMutation(`/api/v1/artifacts/${artifact.id}/downgrade`, guest.headers);
     a = await balances(guest.playerId);
-    expect(a.copper - b.copper).toBe(50);
-    expect(a.spirit - b.spirit).toBe(1);
+    // T6A-9 原版对齐：免费降级返还累计消耗的 90%（100 铜钱 → 90，5 灵石 → 4），重置为 1 级
+    expect(a.copper - b.copper).toBe(90);
+    expect(a.spirit - b.spirit).toBe(4);
+    expect(a.gold).toBe(b.gold);
     expect(down.state.artifacts.find((row) => row.id === artifact.id)?.level).toBe(1);
+    expect(down.result).toMatchObject({
+      kind: 'artifact-downgrade',
+      fromLevel: 2,
+      level: 1,
+      useGold: false,
+      goldCost: 0,
+      refundCopper: 90,
+      refundSpirit: 4,
+    });
 
     await expectMutation(`/api/v1/artifacts/${artifact.id}/upgrade`, guest.headers);
     const up3 = await expectMutation(`/api/v1/artifacts/${artifact.id}/upgrade`, guest.headers);
@@ -454,6 +465,162 @@ describe('WP10 完整养成闭环（单玩家事务）', () => {
     expect(selfInherit.statusCode).toBe(400);
     const lowDown = await postMutation(`/api/v1/artifacts/${artifact.id}/downgrade`, guest.headers);
     expect(lowDown.statusCode).toBe(409);
+  });
+
+  it('T6A-9 原版对齐：法宝降级 90% / 10 元宝 100%，橙宝石摘除 10 元宝 6.5 碎片且需 ≥9 颗煌彩', async () => {
+    // ---------- 法宝降级：原版 ArtifactDowngradeUI.cs + Artifact.GetCost(0, level) ----------
+    const guest = await createGuest();
+    await topUp(guest.playerId);
+    const state = await getState(guest.headers);
+    const artifact = state.artifacts[0]!;
+    // 升到 3 级：累计消耗 100 + 200 = 300 铜钱，5 + 10 = 15 灵石
+    await expectMutation(`/api/v1/artifacts/${artifact.id}/upgrade`, guest.headers);
+    await expectMutation(`/api/v1/artifacts/${artifact.id}/upgrade`, guest.headers);
+
+    let before = await balances(guest.playerId);
+    const freeDown = await expectMutation(`/api/v1/artifacts/${artifact.id}/downgrade`, guest.headers, { useGold: false });
+    let after = await balances(guest.playerId);
+    // 免费档：90% → floor(300 × 0.9) = 270 铜钱，floor(15 × 0.9) = 13 灵石，不扣元宝
+    expect(after.copper - before.copper).toBe(270);
+    expect(after.spirit - before.spirit).toBe(13);
+    expect(after.gold).toBe(before.gold);
+    expect(freeDown.state.artifacts.find((row) => row.id === artifact.id)?.level).toBe(1);
+    expect(freeDown.result).toMatchObject({
+      kind: 'artifact-downgrade',
+      fromLevel: 3,
+      level: 1,
+      useGold: false,
+      goldCost: 0,
+      refundCopper: 270,
+      refundSpirit: 13,
+    });
+
+    // 再升到 2 级后走 10 元宝档：全额返还 100 铜钱 / 5 灵石
+    await expectMutation(`/api/v1/artifacts/${artifact.id}/upgrade`, guest.headers);
+    before = await balances(guest.playerId);
+    const paidDown = await expectMutation(`/api/v1/artifacts/${artifact.id}/downgrade`, guest.headers, { useGold: true });
+    after = await balances(guest.playerId);
+    expect(before.gold - after.gold).toBe(10);
+    expect(after.copper - before.copper).toBe(100);
+    expect(after.spirit - before.spirit).toBe(5);
+    expect(paidDown.state.artifacts.find((row) => row.id === artifact.id)?.level).toBe(1);
+    expect(paidDown.result).toMatchObject({
+      kind: 'artifact-downgrade',
+      fromLevel: 2,
+      level: 1,
+      useGold: true,
+      goldCost: 10,
+      refundCopper: 100,
+      refundSpirit: 5,
+    });
+
+    // 元宝不足：整事务回滚，等级保持 2 级且不返还
+    await expectMutation(`/api/v1/artifacts/${artifact.id}/upgrade`, guest.headers);
+    const balBeforePoor = await balances(guest.playerId);
+    await app.context.db.client.execute({ sql: 'UPDATE players SET gold = 0 WHERE id = ?', args: [guest.playerId] });
+    const poor = await postMutation(`/api/v1/artifacts/${artifact.id}/downgrade`, guest.headers, { useGold: true });
+    expect(poor.statusCode).toBe(400);
+    expect((await getState(guest.headers)).artifacts.find((row) => row.id === artifact.id)?.level).toBe(2);
+    expect(await balances(guest.playerId)).toMatchObject({ copper: balBeforePoor.copper, spirit: balBeforePoor.spirit });
+
+    // ---------- 橙宝石（煌彩）摘除：原版 AmuletUI.cs cs_remove_orange_gem ----------
+    const gemsGuest = await createGuest();
+    await topUp(gemsGuest.playerId);
+    const insertGem = async (id: string, level: number, exp: number) => {
+      await app.context.db.client.execute({
+        sql: `INSERT INTO p9_wp10_player_gems (id, player_id, template_id, name, quality, level, exp, equipped_amulet_id, socket_index, created_at, updated_at)
+              VALUES (?, ?, 43, '煌彩宝石', 5, ?, ?, NULL, NULL, ?, ?)`,
+        args: [id, gemsGuest.playerId, level, exp, clock, clock],
+      });
+    };
+    await insertGem('orange-1', 3, 50);
+    const gemsState = await getState(gemsGuest.headers);
+    const orange1 = gemsState.gems.find((row) => row.id === 'orange-1');
+    // 模板 43（q5）是唯一 color=3 的煌彩模板；Lv.3 exp50 → 成长值 200 + 400 + 50 = 650
+    expect(orange1).toMatchObject({ templateId: 43, quality: 5, color: 3, level: 3, exp: 50 });
+    const normalGem = gemsState.gems[0]!;
+
+    // 普通宝石不可走橙宝石摘除；煌彩宝石不可走普通拆解
+    const notOrange = await postMutation(`/api/v1/gems/${normalGem.id}/remove-orange`, gemsGuest.headers, { useGold: false });
+    expect(notOrange.statusCode).toBe(400);
+    const orangeDisassemble = await postMutation('/api/v1/gems/orange-1/disassemble', gemsGuest.headers);
+    expect(orangeDisassemble.statusCode).toBe(409);
+
+    // 仅 1 颗煌彩 → 未达原版“持有 > 8 颗”门槛（≥9）
+    const notEnough = await postMutation('/api/v1/gems/orange-1/remove-orange', gemsGuest.headers, { useGold: false });
+    expect(notEnough.statusCode).toBe(400);
+    expect((await getState(gemsGuest.headers)).gems.some((row) => row.id === 'orange-1')).toBe(true);
+
+    // 补到 10 颗煌彩；orange-2、orange-3 为 Lv.2（成长值 200），其余 Lv.1（成长值 0）
+    for (let index = 2; index <= 10; index += 1) {
+      await insertGem(`orange-${index}`, index <= 3 ? 2 : 1, 0);
+    }
+
+    // 免费档：650 × 5 = 3250 宝石碎片，无精华、不扣元宝
+    const shardsBeforeFree = await materialQuantity(gemsGuest.playerId, 'gem_shard');
+    const essenceBeforeFree = await materialQuantity(gemsGuest.playerId, 'gem_essence');
+    const balBeforeFree = await balances(gemsGuest.playerId);
+    const removedFree = await expectMutation('/api/v1/gems/orange-1/remove-orange', gemsGuest.headers, { useGold: false });
+    const balAfterFree = await balances(gemsGuest.playerId);
+    expect(await materialQuantity(gemsGuest.playerId, 'gem_shard')).toBe(shardsBeforeFree + 3250);
+    expect(await materialQuantity(gemsGuest.playerId, 'gem_essence')).toBe(essenceBeforeFree);
+    expect(balAfterFree.gold).toBe(balBeforeFree.gold);
+    expect(removedFree.state.gems.some((row) => row.id === 'orange-1')).toBe(false);
+    expect(removedFree.result).toMatchObject({
+      kind: 'orange-gem-remove',
+      gemId: 'orange-1',
+      useGold: false,
+      goldCost: 0,
+      growValue: 650,
+      materialId: 'gem_shard',
+      materialCount: 3250,
+    });
+
+    // 余 9 颗，orange-2 走 10 元宝档：200 × 6.5 = 1300 宝石碎片，扣 10 元宝
+    const shardsBeforePaid = await materialQuantity(gemsGuest.playerId, 'gem_shard');
+    const balBeforePaid = await balances(gemsGuest.playerId);
+    const removedPaid = await expectMutation('/api/v1/gems/orange-2/remove-orange', gemsGuest.headers, { useGold: true });
+    const balAfterPaid = await balances(gemsGuest.playerId);
+    expect(balBeforePaid.gold - balAfterPaid.gold).toBe(10);
+    expect(await materialQuantity(gemsGuest.playerId, 'gem_shard')).toBe(shardsBeforePaid + 1300);
+    expect(removedPaid.result).toMatchObject({
+      kind: 'orange-gem-remove',
+      gemId: 'orange-2',
+      useGold: true,
+      goldCost: 10,
+      growValue: 200,
+      materialId: 'gem_shard',
+      materialCount: 1300,
+    });
+
+    // 余 8 颗，低于“> 8”门槛 → 拒绝
+    const blockedAgain = await postMutation('/api/v1/gems/orange-3/remove-orange', gemsGuest.headers, { useGold: false });
+    expect(blockedAgain.statusCode).toBe(400);
+    expect((await getState(gemsGuest.headers)).gems.some((row) => row.id === 'orange-3')).toBe(true);
+
+    // 成长值为 0 的煌彩宝石：原版直接免费摘除，即使传 useGold=true 也不扣元宝、不返还碎片
+    for (let index = 11; index <= 12; index += 1) {
+      await insertGem(`orange-${index}`, 1, 0);
+    }
+    const balBeforeZero = await balances(gemsGuest.playerId);
+    const shardsBeforeZero = await materialQuantity(gemsGuest.playerId, 'gem_shard');
+    const removedZero = await expectMutation('/api/v1/gems/orange-11/remove-orange', gemsGuest.headers, { useGold: true });
+    expect((await balances(gemsGuest.playerId)).gold).toBe(balBeforeZero.gold);
+    expect(await materialQuantity(gemsGuest.playerId, 'gem_shard')).toBe(shardsBeforeZero);
+    expect(removedZero.result).toMatchObject({
+      kind: 'orange-gem-remove',
+      gemId: 'orange-11',
+      useGold: true,
+      goldCost: 0,
+      growValue: 0,
+      materialCount: 0,
+    });
+
+    // 元宝不足走元宝档：拒绝且宝石保留（余 9 颗，含成长值 200 的 orange-3）
+    await app.context.db.client.execute({ sql: 'UPDATE players SET gold = 0 WHERE id = ?', args: [gemsGuest.playerId] });
+    const poorOrange = await postMutation('/api/v1/gems/orange-3/remove-orange', gemsGuest.headers, { useGold: true });
+    expect(poorOrange.statusCode).toBe(400);
+    expect((await getState(gemsGuest.headers)).gems.some((row) => row.id === 'orange-3')).toBe(true);
   });
 
   it('宝石培养 / 镶嵌 / 卸下 / 套装激活 / 拆解', async () => {

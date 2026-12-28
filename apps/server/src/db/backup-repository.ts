@@ -22,6 +22,7 @@ import { getP7Tables } from './p7-artifact-gem.schema.js';
 import { getP7PveTowersTables } from './p7-pve-towers.schema.js';
 import { getP7DongtianGraveTables } from './p7-dongtian-grave.schema.js';
 import { getOnboardingTables } from './p96-onboarding.schema.js';
+import { canonicalizeBackupRows } from './hero-id-migration.js';
 import { lockPlayerRowForUpdate } from './repositories.js';
 import * as schema from './schema.js';
 import { getWp10Tables } from './wp10-equipment-tech.schema.js';
@@ -285,6 +286,7 @@ export async function replacePlayerBackupRows(
   playerId: string,
   rows: BackupTableRows,
 ): Promise<void> {
+  canonicalizeBackupRows(rows as unknown as Record<string, Record<string, unknown>[]>);
   // 先独占玩家行，再删改任何子表；与正常玩法写入按同一玩家行锁串行化。
   await lockPlayerRowForUpdate(exec, playerId);
   const allSpecs = listBackupTables();

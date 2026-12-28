@@ -15,6 +15,11 @@ import type {
   Wp10TechBranchesResponse,
 } from '@js/shared';
 import {
+  WP10_ORANGE_GEM_COLOR,
+  getArtifactDowngradeQuote,
+  getOrangeGemRemoveQuote,
+} from '@js/shared';
+import {
   getWp10AmuletIconUrl,
   getWp10ArtifactIconUrl,
   getWp10EquipIconUrl,
@@ -287,6 +292,8 @@ function Wp10EquipmentPanelBody() {
   const [inheritSourceByTarget, setInheritSourceByTarget] = useState<Record<string, string>>({});
   const [gemSynthQuality, setGemSynthQuality] = useState(2);
   const [runeExchangeType, setRuneExchangeType] = useState(1);
+  const [artifactDownTargetId, setArtifactDownTargetId] = useState<string | null>(null);
+  const [orangeGemTargetId, setOrangeGemTargetId] = useState<string | null>(null);
 
   const [branches, setBranches] = useState<Wp10TechBranchesResponse | null>(null);
   const [techBranch, setTechBranch] = useState<number | null>(null);
@@ -470,11 +477,44 @@ function Wp10EquipmentPanelBody() {
   }
 
   const player = snapshot?.player;
+  const artifactDownTarget = artifactDownTargetId
+    ? state?.artifacts.find((artifact) => artifact.id === artifactDownTargetId) ?? null
+    : null;
+  const artifactDownQuote =
+    artifactDownTarget && catalog
+      ? getArtifactDowngradeQuote(
+          catalog.artifact.upgrades,
+          catalog.artifact.downgrade,
+          artifactDownTarget.level,
+        )
+      : null;
+  const orangeGemTarget = orangeGemTargetId
+    ? state?.gems.find((gem) => gem.id === orangeGemTargetId) ?? null
+    : null;
+  const orangeGemOwnedCount = state
+    ? state.gems.filter((gem) => !gem.equippedAmuletId && gem.color === WP10_ORANGE_GEM_COLOR).length
+    : 0;
+  const orangeGemFreeQuote =
+    orangeGemTarget && catalog
+      ? getOrangeGemRemoveQuote(catalog.gem.grows, catalog.gem.orangeRemove, orangeGemTarget, false)
+      : null;
+  const orangeGemPaidQuote =
+    orangeGemTarget && catalog
+      ? getOrangeGemRemoveQuote(catalog.gem.grows, catalog.gem.orangeRemove, orangeGemTarget, true)
+      : null;
+  const orangeGemBlockedReason =
+    orangeGemTarget && catalog
+      ? orangeGemTarget.equippedAmuletId
+        ? '请先卸下已镶嵌的宝石再摘除'
+        : orangeGemOwnedCount < catalog.gem.orangeRemove.minOwnedCount
+          ? `背包内未镶嵌的煌彩宝石不足（需 ≥ ${catalog.gem.orangeRemove.minOwnedCount} 颗，当前 ${orangeGemOwnedCount} 颗）`
+          : null
+      : null;
 
   return (
     <div
       data-testid="wp10-equipment-panel"
-      className="flex h-full w-full flex-col overflow-hidden bg-[#0a1424] text-[#f4efe3]"
+      className="relative flex h-full w-full flex-col overflow-hidden bg-[#0a1424] text-[#f4efe3]"
     >
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[#d9b96f]/25 bg-[#0d1930] px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
@@ -961,10 +1001,8 @@ function Wp10EquipmentPanelBody() {
                       <button
                         type="button"
                         className={BTN}
-                        disabled={busy !== null}
-                        onClick={() =>
-                          void run(`artifact-down-${artifact.id}`, () => wp10EquipmentApi.artifactDowngrade(artifact.id))
-                        }
+                        disabled={busy !== null || artifact.level <= 1}
+                        onClick={() => setArtifactDownTargetId(artifact.id)}
                       >
                         降级
                       </button>
@@ -1178,16 +1216,27 @@ function Wp10EquipmentPanelBody() {
                     >
                       卸下
                     </button>
-                    <button
-                      type="button"
-                      className={BTN}
-                      disabled={busy !== null || Boolean(gem.equippedAmuletId)}
-                      onClick={() =>
-                        void run(`gem-dis-${gem.id}`, () => wp10EquipmentApi.gemDisassemble(gem.id))
-                      }
-                    >
-                      拆解
-                    </button>
+                    {gem.color === WP10_ORANGE_GEM_COLOR ? (
+                      <button
+                        type="button"
+                        className={BTN}
+                        disabled={busy !== null}
+                        onClick={() => setOrangeGemTargetId(gem.id)}
+                      >
+                        摘除
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className={BTN}
+                        disabled={busy !== null || Boolean(gem.equippedAmuletId)}
+                        onClick={() =>
+                          void run(`gem-dis-${gem.id}`, () => wp10EquipmentApi.gemDisassemble(gem.id))
+                        }
+                      >
+                        拆解
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1444,6 +1493,156 @@ function Wp10EquipmentPanelBody() {
           </div>
         ) : null}
       </main>
+
+      {artifactDownTarget && artifactDownQuote ? (
+        <div
+          className="absolute inset-0 z-20 flex items-center justify-center bg-black/60 p-3"
+          data-testid="wp10-artifact-downgrade-dialog"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="法宝降级"
+            className="w-full max-w-[420px] rounded-xl border border-[#d9b96f]/40 bg-[#0d1930] p-3 text-[#eef2f8] shadow-2xl"
+          >
+            <h3 className="text-[13px] font-semibold text-[#f2d58f]">
+              法宝降级 · {artifactDownTarget.name} Lv.{artifactDownTarget.level} → Lv.1
+            </h3>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#a9b8cf]">
+              原版规则：降级后等级重置为 1 级；免费仅返还累计消耗材料的 90%，消耗 {artifactDownQuote.goldCost}{' '}
+              元宝可全额返还。
+            </p>
+            <div className="mt-2 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.04] p-2">
+                <div className="text-[11px] text-[#c9d4e5]">
+                  <div className="font-semibold text-[#e8eef8]">免费降级（90%）</div>
+                  <div className={NUM}>
+                    返还 铜钱 {artifactDownQuote.freeCopper} · 灵石 {artifactDownQuote.freeSpirit}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={BTN}
+                  disabled={busy !== null}
+                  data-testid="wp10-artifact-downgrade-free"
+                  onClick={() => {
+                    const id = artifactDownTarget.id;
+                    setArtifactDownTargetId(null);
+                    void run(`artifact-down-${id}`, () => wp10EquipmentApi.artifactDowngrade(id, false));
+                  }}
+                >
+                  免费降级
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#d9b96f]/30 bg-[#d9b96f]/[0.08] p-2">
+                <div className="text-[11px] text-[#c9d4e5]">
+                  <div className="font-semibold text-[#ffe9b8]">元宝降级（100%）</div>
+                  <div className={NUM}>
+                    返还 铜钱 {artifactDownQuote.paidCopper} · 灵石 {artifactDownQuote.paidSpirit} · 消耗{' '}
+                    {artifactDownQuote.goldCost} 元宝
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={BTN_PRIMARY}
+                  disabled={busy !== null}
+                  data-testid="wp10-artifact-downgrade-paid"
+                  onClick={() => {
+                    const id = artifactDownTarget.id;
+                    setArtifactDownTargetId(null);
+                    void run(`artifact-down-${id}`, () => wp10EquipmentApi.artifactDowngrade(id, true));
+                  }}
+                >
+                  元宝降级（{artifactDownQuote.goldCost} 元宝）
+                </button>
+              </div>
+            </div>
+            <div className="mt-3 flex justify-end">
+              <button type="button" className={BTN} onClick={() => setArtifactDownTargetId(null)}>
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {orangeGemTarget && orangeGemFreeQuote && orangeGemPaidQuote && catalog ? (
+        <div
+          className="absolute inset-0 z-20 flex items-center justify-center bg-black/60 p-3"
+          data-testid="wp10-orange-remove-dialog"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="橙宝石摘除"
+            className="w-full max-w-[420px] rounded-xl border border-[#d9b96f]/40 bg-[#0d1930] p-3 text-[#eef2f8] shadow-2xl"
+          >
+            <h3 className="text-[13px] font-semibold text-[#f2d58f]">
+              橙宝石摘除 · {orangeGemTarget.name} Lv.{orangeGemTarget.level}
+            </h3>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#a9b8cf]">
+              原版规则：背包内未镶嵌的煌彩宝石多于 8 颗（≥ {catalog.gem.orangeRemove.minOwnedCount}{' '}
+              颗）才可摘除；免费按成长值 ×{catalog.gem.orangeRemove.freeShardRate} 返还宝石碎片，消耗{' '}
+              {catalog.gem.orangeRemove.goldCost} 元宝按成长值 ×{catalog.gem.orangeRemove.paidShardRate}{' '}
+              返还。
+            </p>
+            <p className={`mt-1 text-[11px] text-[#c9d4e5] ${NUM}`}>
+              成长值 {orangeGemFreeQuote.growValue} · 未镶嵌煌彩宝石 {orangeGemOwnedCount} /{' '}
+              {catalog.gem.orangeRemove.minOwnedCount}
+            </p>
+            {orangeGemBlockedReason ? (
+              <p className="mt-1 text-[11px] text-[#f3b7a8]">{orangeGemBlockedReason}</p>
+            ) : null}
+            <div className="mt-2 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.04] p-2">
+                <div className="text-[11px] text-[#c9d4e5]">
+                  <div className="font-semibold text-[#e8eef8]">免费摘除</div>
+                  <div className={NUM}>返还 宝石碎片 ×{orangeGemFreeQuote.shards}</div>
+                </div>
+                <button
+                  type="button"
+                  className={BTN}
+                  disabled={busy !== null || Boolean(orangeGemBlockedReason)}
+                  data-testid="wp10-orange-remove-free"
+                  onClick={() => {
+                    const id = orangeGemTarget.id;
+                    setOrangeGemTargetId(null);
+                    void run(`gem-orange-${id}`, () => wp10EquipmentApi.gemRemoveOrange(id, false));
+                  }}
+                >
+                  免费摘除
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#d9b96f]/30 bg-[#d9b96f]/[0.08] p-2">
+                <div className="text-[11px] text-[#c9d4e5]">
+                  <div className="font-semibold text-[#ffe9b8]">元宝摘除</div>
+                  <div className={NUM}>
+                    消耗 {orangeGemPaidQuote.goldCost} 元宝 · 返还 宝石碎片 ×{orangeGemPaidQuote.shards}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={BTN_PRIMARY}
+                  disabled={busy !== null || Boolean(orangeGemBlockedReason)}
+                  data-testid="wp10-orange-remove-paid"
+                  onClick={() => {
+                    const id = orangeGemTarget.id;
+                    setOrangeGemTargetId(null);
+                    void run(`gem-orange-${id}`, () => wp10EquipmentApi.gemRemoveOrange(id, true));
+                  }}
+                >
+                  元宝摘除（{orangeGemPaidQuote.goldCost} 元宝）
+                </button>
+              </div>
+            </div>
+            <div className="mt-3 flex justify-end">
+              <button type="button" className={BTN} onClick={() => setOrangeGemTargetId(null)}>
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

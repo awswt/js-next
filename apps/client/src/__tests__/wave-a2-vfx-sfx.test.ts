@@ -239,8 +239,8 @@ describe('Wave A2 Ch.80：技能级 VFX 索引与分档资产', () => {
 });
 
 describe('Wave A2 Ch.80：dispatchSkillVfx 按 skill_animations 四槽真实派发', () => {
-  it('skill_zhaoyun_ult / 七进七出 → 动画 2010 → 压缩批次 physcial_luanwu（按 skillId 或 skillName 等价命中）', () => {
-    const byId = dispatchSkillVfx('skill_zhaoyun_ult', null);
+  it('skill_gen_ult_1107 → 动画 2010 → 压缩批次 physcial_luanwu（canonical 技能 id 与旧名 七进七出 等价命中）', () => {
+    const byId = dispatchSkillVfx('skill_gen_ult_1107', null);
     expect(byId).not.toBeNull();
     expect(byId!.animationId).toBe(2010);
     expect(byId!.cues).toHaveLength(1);
@@ -264,8 +264,8 @@ describe('Wave A2 Ch.80：dispatchSkillVfx 按 skill_animations 四槽真实派�
     expect(dispatchSkillVfx('sk_1', '技能')).toBeNull();
   });
 
-  it('skill_huangzhong_normal / 百步穿杨 → 动画 2013 → handle + fly 两槽及 skill_animations 时间延迟', () => {
-    const dispatch = dispatchSkillVfx('skill_huangzhong_normal', '百步穿杨');
+  it('skill_gen_ult_73 / 百步穿杨 → 动画 2013 → handle + fly 两槽及 skill_animations 时间延迟', () => {
+    const dispatch = dispatchSkillVfx('skill_gen_ult_73', '百步穿杨');
     expect(dispatch?.animationId).toBe(2013);
     expect(dispatch?.cues.map((c) => c.role)).toEqual(['handle', 'fly']);
     expect(dispatch?.cues.map((c) => c.stem)).toEqual(['duomingjujicast', 'duomingjuji']);
@@ -359,7 +359,7 @@ describe('Wave A2 Ch.80：dispatchSkillVfx 按 skill_animations 四槽真实派�
   it('OriginalFxProPlayer 在无浏览器环境/资产尚未就绪时安全返回 false，dispose 后亦不抛异常', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const player = new OriginalFxProPlayer();
-    const profile = getHeroVfxProfile('hero_zhaoyun');
+    const profile = getHeroVfxProfile('hero_gen_69');
     try {
       expect(() =>
         player.spawnSkillCatalog('skill_guanyu_ult', '武圣·青龙横斩', 'ULTIMATE_SKILL', profile, -3.5, 0, 0, 3, 0, 0, 0, 1),
@@ -421,11 +421,11 @@ describe('Wave A2 Ch.79：原版 skill_sounds / 88 战斗 SFX / 经典 BGM / VO 
   });
 
   it('legacyBattleCuesForSkill 按 skill_animations 时间给出四槽 cue（含别名残留清理、无臆造）', () => {
-    expect(resolveSkillSfxAnimationId('skill_huangzhong_normal', '百步穿杨')).toBe(2013);
+    expect(resolveSkillSfxAnimationId('skill_gen_ult_73', '百步穿杨')).toBe(2013);
     expect(resolveSkillSfxAnimationId(null, '百步穿杨')).toBe(2013);
     expect(resolveSkillSfxAnimationId('skill_guanyu_ult', '武圣·青龙横斩')).toBeNull();
 
-    const hz = legacyBattleCuesForSkill('skill_huangzhong_normal', null);
+    const hz = legacyBattleCuesForSkill('skill_gen_ult_73', null);
     expect(hz).toEqual<ScheduledSfxCue[]>([
       { name: 'legacy.care_01', delayMs: 2000, volumeScale: 0.9 },
       { name: 'legacy.thunder_07', delayMs: 500, volumeScale: 0.92 },
@@ -433,7 +433,7 @@ describe('Wave A2 Ch.79：原版 skill_sounds / 88 战斗 SFX / 经典 BGM / VO 
     // 同一技能按中文名查询得到相同计划（skillId 优先，其次 skillName）
     expect(legacyBattleCuesForSkill(null, '百步穿杨')).toEqual(hz);
 
-    expect(legacyBattleCuesForSkill('skill_zhaoyun_ult', null)).toEqual<ScheduledSfxCue[]>([
+    expect(legacyBattleCuesForSkill('skill_gen_ult_1107', null)).toEqual<ScheduledSfxCue[]>([
       { name: 'legacy.chop_03', delayMs: 120, volumeScale: 0.92 },
     ]);
 
@@ -443,7 +443,7 @@ describe('Wave A2 Ch.79：原版 skill_sounds / 88 战斗 SFX / 经典 BGM / VO 
     expect(legacyBattleCuesForSkill('sk_1', '技能')).toEqual([]);
 
     // 每条 legacy cue 名都能还原为原版 sfx_v2 路径
-    for (const cue of [...hz, ...legacyBattleCuesForSkill('skill_zhaoyun_ult', null)]) {
+    for (const cue of [...hz, ...legacyBattleCuesForSkill('skill_gen_ult_1107', null)]) {
       const source = legacySfxSourceFromCueName(String(cue.name));
       expect(source).not.toBeNull();
       const path = legacyBattleSfxPath(source!);
@@ -455,12 +455,12 @@ describe('Wave A2 Ch.79：原版 skill_sounds / 88 战斗 SFX / 经典 BGM / VO 
   it('soundPlanForHeroAction 只为命中 skill_sounds 的技能叠加原版层，既有三段计划与早退分支保持不变', () => {
     const events = [{ kind: 'DAMAGE', critical: false, blocked: false, killed: false }];
     const unknownAction = actionOf('NORMAL_ATTACK', events, 'sk_1', '技能');
-    const basePlan = soundPlanForHeroAction(unknownAction, 'hero_huangzhong');
+    const basePlan = soundPlanForHeroAction(unknownAction, 'hero_gen_96');
     expect(basePlan.length).toBeGreaterThan(0);
     expect(basePlan.every((c) => !String(c.name).startsWith('legacy.'))).toBe(true);
 
     const knownAction = actionOf('NORMAL_ATTACK', events, 'skill_huangzhong_normal', '百步穿杨');
-    const knownPlan = soundPlanForHeroAction(knownAction, 'hero_huangzhong');
+    const knownPlan = soundPlanForHeroAction(knownAction, 'hero_gen_96');
     expect(knownPlan.slice(0, basePlan.length)).toEqual(basePlan);
     expect(knownPlan.slice(basePlan.length)).toEqual(legacyBattleCuesForSkill('skill_huangzhong_normal', '百步穿杨'));
 
@@ -471,12 +471,12 @@ describe('Wave A2 Ch.79：原版 skill_sounds / 88 战斗 SFX / 经典 BGM / VO 
     // STUN_SKIP / DEFEATED_BY_DOT 早退分支不变
     const stunPlan = soundPlanForHeroAction(
       actionOf('STUN_SKIP', [], 'skill_huangzhong_normal', '百步穿杨'),
-      'hero_huangzhong',
+      'hero_gen_96',
     );
     expect(stunPlan.map((c) => c.name)).toEqual(['battle.stun']);
     const dotPlan = soundPlanForHeroAction(
       actionOf('DEFEATED_BY_DOT', [], 'skill_huangzhong_normal', '百步穿杨'),
-      'hero_huangzhong',
+      'hero_gen_96',
     );
     expect(dotPlan.map((c) => c.name)).toEqual(['battle.dot', 'battle.death']);
   });
