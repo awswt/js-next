@@ -8,6 +8,7 @@ import { AppError, appError } from '../lib/errors.js';
 import {
   autoPickCraftBetChoice,
   computeBetPointsForRank,
+  CraftBetIdSchema,
   craftBetSeasonKey,
   getCraftBetWindowState,
   resolveCraftBetWindow,
@@ -20,6 +21,7 @@ import {
   type CraftBetMatchReplayResponse,
   type CraftBetMatchSummary,
   type CraftBetRoundView,
+  type CraftBetScoreRules,
   type CraftBetStateResponse,
   type CraftBetSubmitResponse,
   type CraftBetTimeRule,
@@ -55,7 +57,10 @@ export const CraftBetSeedSchema = z.object({
       enabled: z.boolean(),
     }),
   ).length(7),
-  enabledBetIds: z.array(z.number().int()).length(5),
+  enabledBetIds: z
+    .array(CraftBetIdSchema)
+    .length(5)
+    .refine((ids) => new Set(ids).size === ids.length, { message: 'enabledBetIds 不允许重复' }),
   bet4Candidates: z.array(z.object({ choice: z.number().int(), name: z.string().min(1) })).length(8),
   bet5Candidates: z
     .array(z.object({ choice: z.number().int(), name: z.string().min(1), heroTemplateId: z.string().min(1) }))
@@ -102,7 +107,6 @@ export const CraftBetSeedSchema = z.object({
     maxSelectFour: z.string(),
     roundScoreFmt: z.string(),
     canClaim: z.string(),
-    supportSuccess: z.string(),
     supportClosed: z.string(),
     supportMoneyWan: z.string(),
   }),
@@ -131,18 +135,33 @@ export function loadCraftBetSeed(tablesDir: string): Promise<CraftBetSeed> {
 }
 
 function timeRulesOf(seed: CraftBetSeed): CraftBetTimeRule[] {
-  return seed.betDefs
-    .filter((b) => b.enabled)
-    .map((b) => ({ betId: b.id, startHour: b.startHour, endHour: b.endHour }));
+  // enabledBetIds 是启用的竞猜轮次唯一真源，betDefs 只提供各轮排期小时
+  return seed.enabledBetIds.map((betId) => {
+    const def = seed.betDefs.find((b) => b.id === betId && b.enabled);
+    if (!def) throw new Error(`缺少启用竞猜轮次 betId=${betId} 的排期时间规则`);
+    return { betId, startHour: def.startHour, endHour: def.endHour };
+  });
 }
 
-export function getCraftBetClockOffsetMs(): number {
-  const n = Number(process.env.WAVE7_BET_CLOCK_OFFSET_MS ?? '0');
+/** 计分配置的唯一入口：所有分值来自种子 rules，不在服务层硬编码。 */
+function scoreRulesOf(seed: CraftBetSeed): CraftBetScoreRules {
+  return {
+    scorePerSetItem: seed.rules.scorePerSetItem,
+    scorePerExactPosItem: seed.rules.scorePerExactPosItem,
+    extraBonusByExactPos: seed.rules.extraBonusByExactPos,
+    scorelineFullPoint: seed.rules.scorelineFullPoint,
+    maxSingleBetPoint: seed.rules.maxSingleBetPoint,
+  };
+}
+
+export function getCraftBetClockOffsetMs(seed: CraftBetSeed): number {
+  const envName = seed.rules.clockOffsetEnvVar;
+  const n = Number(process.env[envName] ?? '0');
   return Number.isFinite(n) ? Math.floor(n) : 0;
 }
 
-export function resolveCraftBetSeasonKeyForNow(nowMs: number): string {
-  return craftBetSeasonKey(nowMs + getCraftBetClockOffsetMs());
+function resolveSeasonKey(seed: CraftBetSeed, nowMs: number): string {
+  return craftBetSeasonKey(nowMs, seed.rules.seasonWeekMode);
 }
 
 const RANK_LEVEL_MAP: Record<number, number> = { 41: 1, 42: 2, 43: 3, 44: 4, 45: 5 };
@@ -225,14 +244,15 @@ export async function ensureTournamentSimulatedTx(
   }
   type SignRow = { player_id: string; battle_score: number | string; name: string | null; level: number | string | null };
   let signRows: SignRow[];
+  const contestantCount = seed.rules.topFourContestantCount;
   try {
     signRows = await queryCraftBetRaw<SignRow>(
       exec,
       `SELECT s.player_id AS player_id, s.battle_score AS battle_score, p.name AS name, p.level AS level
        FROM p9_wp13_craft_signups s JOIN players p ON p.id = s.player_id
        WHERE s.season_key = ? AND s.match_type = 1
-       ORDER BY s.battle_score DESC, s.player_id ASC LIMIT 16`,
-      [teamfightSeasonKey(nowMs)],
+       ORDER BY s.battle_score DESC, s.player_id ASC LIMIT ?`,
+      [teamfightSeasonKey(nowMs), contestantCount],
     );
   } catch {
     // 尚未有任何跨服争霸报名的空服降级为纯武将 NPC 赛
@@ -246,6 +266,7 @@ export async function ensureTournamentSimulatedTx(
     bet5: seed.bet5Candidates,
     bet6: seed.bet6Candidates,
     maxRoundsPerGame: seed.rules.maxRoundsPerGame,
+    contestantCount,
   });
   const tournament: CraftBetTournamentSnapshot = {
     contestants: sim.contestants,
@@ -310,7 +331,8 @@ export async function ensureSeasonSettled(
   nowMs: number,
 ): Promise<void> {
   const timeRules = timeRulesOf(seed);
-  const window5End = resolveCraftBetWindow(8, seasonKey, timeRules).windowEndMs;
+  const enabledBetIds = seed.enabledBetIds;
+  const window5End = resolveCraftBetWindow(8, seasonKey, timeRules, enabledBetIds).windowEndMs;
   if (nowMs < window5End) return;
 
   await ctx.db.withTransaction(async (tx) => {
@@ -334,7 +356,7 @@ export async function ensureSeasonSettled(
     const participants = [...new Set(entryRows.filter((e) => e.isAuto === 0).map((e) => e.memberId))];
     if (participants.length === 0) return;
 
-    const enabledBetIds = seed.enabledBetIds;
+    const scoreRules = scoreRulesOf(seed);
     const memberStats: Array<{
       memberId: string;
       totalPoint: number;
@@ -351,7 +373,7 @@ export async function ensureSeasonSettled(
         if (myEntries.has(betId)) continue;
         const pool = validationPoolForBet(seed, tournament, betId);
         const autoChoice = autoPickCraftBetChoice(seasonKey, memberId, betId, pool);
-        const wEnd = resolveCraftBetWindow(betId, seasonKey, timeRules).windowEndMs;
+        const wEnd = resolveCraftBetWindow(betId, seasonKey, timeRules, enabledBetIds).windowEndMs;
         const submittedAt = wEnd - 1;
         await tx
           .insert(entriesT)
@@ -368,24 +390,26 @@ export async function ensureSeasonSettled(
           .onConflictDoNothing({ target: [entriesT.seasonKey, entriesT.betId, entriesT.memberId] });
         myEntries.set(betId, { betChoice: autoChoice, isAuto: 1, submittedAt });
       }
-      let totalPoint = 0;
+      let rawTotalPoint = 0;
       let manualCount = 0;
       let firstSubmittedAt = Number.MAX_SAFE_INTEGER;
       for (const betId of enabledBetIds) {
         const ent = myEntries.get(betId)!;
         const correct = tournament.answers[String(betId)] ?? '';
-        const point = scoreCraftBetAnswer(betId, ent.betChoice, correct).point;
+        const point = scoreCraftBetAnswer(betId, ent.betChoice, correct, scoreRules).point;
         await tx
           .update(entriesT)
           .set({ point })
           .where(and(eq(entriesT.seasonKey, seasonKey), eq(entriesT.betId, betId), eq(entriesT.memberId, memberId)));
-        totalPoint += point;
+        rawTotalPoint += point;
         if (ent.isAuto === 0) {
           manualCount += 1;
           if (ent.submittedAt < firstSubmittedAt) firstSubmittedAt = ent.submittedAt;
         }
       }
       if (!Number.isFinite(firstSubmittedAt)) firstSubmittedAt = Number.MAX_SAFE_INTEGER;
+      // 赛季总分上限由种子 rules.maxTotalSeasonPoint 驱动
+      const totalPoint = Math.max(0, Math.min(rawTotalPoint, seed.rules.maxTotalSeasonPoint));
       memberStats.push({ memberId, totalPoint, manualCount, firstSubmittedAt });
     }
 
@@ -482,13 +506,12 @@ function roundTexts(seed: CraftBetSeed, betId: number): {
   extraTipText?: string;
   scopeNote: string;
 } {
-  void seed.texts.extraRule;
   if (betId === 1) {
     return {
       questionText: seed.texts.q1_1,
       orderTipText: seed.texts.q1_2,
       extraTipText: seed.texts.extraRule,
-      scopeNote: '从本届武道会 16 名参赛选手中选出最终四强并排列名次',
+      scopeNote: `从本届武道会 ${seed.rules.topFourContestantCount} 名参赛选手中选出最终四强并排列名次`,
     };
   }
   if (betId === 4) {
@@ -529,8 +552,8 @@ const STAGE_LABELS: Record<string, string> = {
   FINAL: '总决赛',
 };
 
-function resolveNow(ctx: AppContext, override?: number): number {
-  return override ?? ctx.now() + getCraftBetClockOffsetMs();
+function resolveNow(ctx: AppContext, seed: CraftBetSeed, override?: number): number {
+  return override ?? ctx.now() + getCraftBetClockOffsetMs(seed);
 }
 
 export async function getCraftBetState(
@@ -540,10 +563,11 @@ export async function getCraftBetState(
 ): Promise<CraftBetStateResponse> {
   const seed = await loadCraftBetSeed(ctx.tables.dir);
   const parity = await loadSpiritsParity(ctx.tables.dir);
-  const nowMs = resolveNow(ctx, nowMsOverride);
-  const seasonKey = craftBetSeasonKey(nowMs);
+  const nowMs = resolveNow(ctx, seed, nowMsOverride);
+  const seasonKey = resolveSeasonKey(seed, nowMs);
   const timeRules = timeRulesOf(seed);
-  const finalSettleAtMs = resolveCraftBetWindow(8, seasonKey, timeRules).windowEndMs;
+  const enabledBetIds = seed.enabledBetIds;
+  const finalSettleAtMs = resolveCraftBetWindow(8, seasonKey, timeRules, enabledBetIds).windowEndMs;
 
   let simulated: CraftBetSeasonRowParsed;
   await ctx.db.withTransaction(async (tx) => {
@@ -579,10 +603,11 @@ export async function getCraftBetState(
     for (const e of entryRows) {
       if (e.memberId === playerId) myEntries.set(e.betId, e);
     }
-    const roundIds: Array<CraftBetId> = [1, 4, 5, 6, 8];
+    const scoreRules = scoreRulesOf(seed);
+    const roundIds: readonly CraftBetId[] = seed.enabledBetIds;
     const rounds: CraftBetRoundView[] = roundIds.map((betId, roundIndex) => {
-      const w = resolveCraftBetWindow(betId, seasonKey, timeRules);
-      const baseState = getCraftBetWindowState(betId, seasonKey, nowMs, timeRules);
+      const w = resolveCraftBetWindow(betId, seasonKey, timeRules, enabledBetIds);
+      const baseState = getCraftBetWindowState(betId, seasonKey, nowMs, timeRules, enabledBetIds);
       const windowStatus = seasonSettled ? 'REWARDED' : baseState;
       const closed = baseState === 'CLOSED' || seasonSettled;
       const ent = myEntries.get(betId);
@@ -603,7 +628,7 @@ export async function getCraftBetState(
         myChoice: ent ? ent.betChoice : null,
         isAuto: ent ? ent.isAuto === 1 : false,
         correctChoice: closed ? correct : null,
-        myPoint: closed ? (ent ? scoreCraftBetAnswer(betId, ent.betChoice, correct).point : 0) : null,
+        myPoint: closed ? (ent ? scoreCraftBetAnswer(betId, ent.betChoice, correct, scoreRules).point : 0) : null,
         submittedCount: entryRows.filter((r) => r.betId === betId).length,
       };
     });
@@ -615,7 +640,7 @@ export async function getCraftBetState(
       .where(eq(t.wave7CraftBetMatches.seasonKey, seasonKey));
     const matches: CraftBetMatchSummary[] = [...matchRows]
       .sort((a, b) => a.matchIndex - b.matchIndex)
-      .slice(0, 16)
+      .slice(0, seed.rules.topFourContestantCount)
       .map((m) => {
         const stage = m.stage as CraftBetMatchSummary['stage'];
         return {
@@ -707,7 +732,7 @@ export async function getCraftBetState(
       unlocked,
       requiredLevel,
       currentLevel,
-      seasonStartMs: resolveCraftBetWindow(1, seasonKey, timeRules).windowStartMs - 17 * 3_600_000,
+      seasonStartMs: resolveCraftBetWindow(1, seasonKey, timeRules, enabledBetIds).windowStartMs - 17 * 3_600_000,
       finalSettleAtMs,
       seasonSettled,
       serverTimeMs: nowMs,
@@ -734,10 +759,11 @@ export async function submitCraftBet(
 ): Promise<CraftBetSubmitResponse> {
   const seed = await loadCraftBetSeed(ctx.tables.dir);
   const parity = await loadSpiritsParity(ctx.tables.dir);
-  const nowMs = resolveNow(ctx, nowMsOverride);
-  const seasonKey = craftBetSeasonKey(nowMs);
+  const nowMs = resolveNow(ctx, seed, nowMsOverride);
+  const seasonKey = resolveSeasonKey(seed, nowMs);
   const timeRules = timeRulesOf(seed);
-  if (!seed.enabledBetIds.includes(input.betId)) {
+  const enabledBetIds = seed.enabledBetIds;
+  if (!(seed.enabledBetIds as readonly number[]).includes(input.betId)) {
     throw appError('VALIDATION_ERROR', '该轮竞猜题目暂未开放');
   }
   await ensureSeasonSimulated(ctx, seed, parity, seasonKey, nowMs);
@@ -762,9 +788,9 @@ export async function submitCraftBet(
     if (seasonsRows.length === 0) throw appError('CONFLICT', '本赛季锦标赛尚未准备完成，请稍后再试');
     const tournament = JSON.parse(seasonsRows[0]!.tournamentJson) as CraftBetTournamentSnapshot;
     const pool = validationPoolForBet(seed, tournament, input.betId);
-    const v = validateCraftBetSubmission(input.betId, input.betChoice, pool);
+    const v = validateCraftBetSubmission(input.betId, input.betChoice, pool, enabledBetIds);
     if (!v.ok) throw appError('VALIDATION_ERROR', v.reason ?? '押注内容不合法');
-    const state = getCraftBetWindowState(input.betId, seasonKey, nowMs, timeRules);
+    const state = getCraftBetWindowState(input.betId, seasonKey, nowMs, timeRules, enabledBetIds);
     if (state === 'NOT_OPEN') {
       throw appError('CONFLICT', '本轮押注尚未开启，请留意开启倒计时', { reason: 'BET_WINDOW_NOT_OPEN', betId: input.betId });
     }
@@ -811,9 +837,9 @@ export async function claimCraftBetSeasonGift(
   nowMsOverride?: number,
 ): Promise<CraftBetClaimSeasonGiftResponse> {
   const seed = await loadCraftBetSeed(ctx.tables.dir);
-  const nowMs = resolveNow(ctx, nowMsOverride);
-  void input.requestId;
-  const window5End = resolveCraftBetWindow(8, input.seasonKey, timeRulesOf(seed)).windowEndMs;
+  const nowMs = resolveNow(ctx, seed, nowMsOverride);
+  // requestId 为路由层幂等/追踪契约字段；发奖防重由 gift_claimed CAS 保证，无需额外持久化 requestId
+  const window5End = resolveCraftBetWindow(8, input.seasonKey, timeRulesOf(seed), seed.enabledBetIds).windowEndMs;
   if (nowMs >= window5End) {
     await ensureSeasonSettled(ctx, seed, input.seasonKey, nowMs);
   }
@@ -868,14 +894,9 @@ export async function claimCraftBetSeasonGift(
     if (triples.length > 0) {
       await grantOriginalTreasureTriples(repos, ctx.tables, playerId, triples, nowMs);
     }
-    const rewardLabels = triples.map((tr) => {
-      if (tr.treasureType === 60) {
-        const level = RANK_LEVEL_MAP[tr.param0 ?? 0] ?? tr.param0 ?? 0;
-        return `${level}级符石×${tr.param1}`;
-      }
-      if (tr.treasureType === 61) return `金钻×${tr.param1}`;
-      return `奖励${tr.treasureType}×${tr.param1}`;
-    });
+    const rewardLabels = triples.map((tr) =>
+      giftTextFromRow({ treasureType: tr.treasureType, param0: tr.param0 ?? 0, param1: tr.param1 }),
+    );
     await tx
       .update(settleT)
       .set({ giftLabelsJson: JSON.stringify(rewardLabels) })
@@ -893,19 +914,17 @@ export async function claimCraftBetSeasonGift(
 
 export async function getCraftBetMatchReplay(
   ctx: AppContext,
-  playerId: string,
   matchIndex: number,
   seasonKeyInput?: string,
 ): Promise<CraftBetMatchReplayResponse> {
-  void playerId;
   if (!Number.isInteger(matchIndex) || matchIndex < 0 || matchIndex > 15) {
     throw appError('VALIDATION_ERROR', '比赛场次序号不合法');
   }
   const seed = await loadCraftBetSeed(ctx.tables.dir);
   const parity = await loadSpiritsParity(ctx.tables.dir);
-  const nowMs = resolveNow(ctx);
-  const seasonKey = seasonKeyInput ?? craftBetSeasonKey(nowMs);
-  const window5End = resolveCraftBetWindow(8, seasonKey, timeRulesOf(seed)).windowEndMs;
+  const nowMs = resolveNow(ctx, seed);
+  const seasonKey = seasonKeyInput ?? resolveSeasonKey(seed, nowMs);
+  const window5End = resolveCraftBetWindow(8, seasonKey, timeRulesOf(seed), seed.enabledBetIds).windowEndMs;
   if (nowMs < window5End) {
     throw appError('CONFLICT', '武道会尚未结束，全部赛果与战报将在总决赛竞猜封盘后统一公开观战', {
       reason: 'BET_TOURNAMENT_NOT_FINISHED',
@@ -932,4 +951,3 @@ export async function getCraftBetMatchReplay(
     reports,
   };
 }
-

@@ -859,7 +859,6 @@
     "maxSelectFour": "最多选取四个",
     "roundScoreFmt": "第{0}轮题共获得{1}分。",
     "canClaim": "可领取",
-    "supportSuccess": "支持成功。如果您支持的选手获胜，您将获得支持奖励。",
     "supportClosed": "比赛已经开始，无法支持。",
     "supportMoneyWan": "{0}万钱币"
   },

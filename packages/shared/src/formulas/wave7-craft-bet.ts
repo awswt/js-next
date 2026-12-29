@@ -1,5 +1,9 @@
 export const ENABLED_CRAFT_BET_IDS = [1, 4, 5, 6, 8] as const;
 export type EnabledCraftBetId = (typeof ENABLED_CRAFT_BET_IDS)[number];
+export const DEFAULT_CRAFT_BET_ENABLED_IDS: readonly number[] = ENABLED_CRAFT_BET_IDS;
+
+/** 竞猜周赛季模式（ref: data/tables/seed/wave7-craft-bet.json rules.seasonWeekMode）。 */
+export const CRAFT_BET_SEASON_WEEK_MODE = 'weekly_utc8_monday' as const;
 
 export type CraftBetWindowState = 'NOT_OPEN' | 'OPEN' | 'CLOSED';
 
@@ -24,12 +28,33 @@ export interface SingleBetScoreDetail {
   readonly extraPoint: number;
 }
 
+/** 单题计分配置（由服务端从种子 rules 传入，禁止在公式内硬编码分值）。 */
+export interface CraftBetScoreRules {
+  readonly scorePerSetItem: number;
+  readonly scorePerExactPosItem: number;
+  readonly extraBonusByExactPos: Readonly<Record<string, number>>;
+  readonly scorelineFullPoint: number;
+  readonly maxSingleBetPoint: number;
+}
+
+/** 与原版 texts 33100~33118 一致的默认计分配置（仅作为未传配置时的兼容缺省）。 */
+export const DEFAULT_CRAFT_BET_SCORE_RULES: CraftBetScoreRules = {
+  scorePerSetItem: 1,
+  scorePerExactPosItem: 2,
+  extraBonusByExactPos: { '2': 1, '3': 2, '4': 4 },
+  scorelineFullPoint: 5,
+  maxSingleBetPoint: 16,
+};
+
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 const UTC8_OFFSET_MS = 8 * HOUR_MS;
 
 /** 计算某个 UTC+8 周（周一 00:00 起算）的 seasonKey（周一北京时间日期 YYYY-MM-DD）。 */
-export function craftBetSeasonKey(nowMs: number): string {
+export function craftBetSeasonKey(nowMs: number, seasonWeekMode: string = CRAFT_BET_SEASON_WEEK_MODE): string {
+  if (seasonWeekMode !== CRAFT_BET_SEASON_WEEK_MODE) {
+    throw new Error(`不支持的竞猜周赛季模式 seasonWeekMode=${seasonWeekMode}`);
+  }
   const safe = Number.isFinite(nowMs) ? Math.floor(nowMs) : 0;
   const pseudo = safe + UTC8_OFFSET_MS;
   const dayIndexUtc = Math.floor(pseudo / DAY_MS);
@@ -50,8 +75,11 @@ export function craftBetSeasonStartMs(seasonKey: string): number {
   return utcMs - UTC8_OFFSET_MS;
 }
 
-export function isEnabledCraftBetId(betId: number): betId is EnabledCraftBetId {
-  return (ENABLED_CRAFT_BET_IDS as readonly number[]).includes(betId);
+export function isEnabledCraftBetId(
+  betId: number,
+  enabledBetIds: readonly number[] = DEFAULT_CRAFT_BET_ENABLED_IDS,
+): betId is EnabledCraftBetId {
+  return enabledBetIds.includes(betId);
 }
 
 /** 计算某轮押注窗口（第 1 轮周一 17:00~周二 17:00，其余第 k 天 21:00~次日 17:00，均由 timeRule 驱动）。 */
@@ -59,13 +87,14 @@ export function resolveCraftBetWindow(
   betId: number,
   seasonKey: string,
   timeRules: readonly CraftBetTimeRule[],
+  enabledBetIds: readonly number[] = DEFAULT_CRAFT_BET_ENABLED_IDS,
 ): CraftBetWindowInfo {
-  if (!isEnabledCraftBetId(betId)) {
+  if (!isEnabledCraftBetId(betId, enabledBetIds)) {
     throw new Error(`未启用的竞猜轮次 betId=${betId}`);
   }
   const rule = timeRules.find((r) => r.betId === betId);
   if (!rule) throw new Error(`缺少 betId=${betId} 的排期时间规则`);
-  const dayIndex = (ENABLED_CRAFT_BET_IDS as readonly number[]).indexOf(betId);
+  const dayIndex = enabledBetIds.indexOf(betId);
   const seasonStart = craftBetSeasonStartMs(seasonKey);
   const start = seasonStart + dayIndex * DAY_MS + rule.startHour * HOUR_MS;
   const end = seasonStart + (dayIndex + 1) * DAY_MS + rule.endHour * HOUR_MS;
@@ -78,8 +107,9 @@ export function getCraftBetWindowState(
   seasonKey: string,
   nowMs: number,
   timeRules: readonly CraftBetTimeRule[],
+  enabledBetIds: readonly number[] = DEFAULT_CRAFT_BET_ENABLED_IDS,
 ): CraftBetWindowState {
-  const w = resolveCraftBetWindow(betId, seasonKey, timeRules);
+  const w = resolveCraftBetWindow(betId, seasonKey, timeRules, enabledBetIds);
   if (nowMs < w.windowStartMs) return 'NOT_OPEN';
   if (nowMs >= w.windowEndMs) return 'CLOSED';
   return 'OPEN';
@@ -116,10 +146,14 @@ export function validateCraftBetSubmission(
   betId: number,
   rawChoice: string,
   pool: CraftBetValidationPool,
+  enabledBetIds: readonly number[] = DEFAULT_CRAFT_BET_ENABLED_IDS,
 ): CraftBetValidationResult {
   const values = parseCraftBetChoiceCsv(rawChoice);
   if (!values) {
     return { ok: false, normalizedChoice: '', values: [], reason: '答案格式不正确，请按规则选择选项' };
+  }
+  if (!enabledBetIds.includes(betId)) {
+    return { ok: false, normalizedChoice: '', values: [], reason: '该竞猜题目未开放' };
   }
   if (betId === 8) {
     if (values.length !== 2) {
@@ -131,9 +165,6 @@ export function validateCraftBetSubmission(
       return { ok: false, normalizedChoice: '', values: [], reason: '总决赛比分不在可选范围内' };
     }
     return { ok: true, normalizedChoice: serializeCraftBetChoice(values), values };
-  }
-  if (!isEnabledCraftBetId(betId)) {
-    return { ok: false, normalizedChoice: '', values: [], reason: '该竞猜题目未开放' };
   }
   if (values.length !== 4) {
     return { ok: false, normalizedChoice: '', values, reason: '请选满 4 个答案并按名次排序（最多选取四个）' };
@@ -148,13 +179,19 @@ export function validateCraftBetSubmission(
   return { ok: true, normalizedChoice: serializeCraftBetChoice(values), values };
 }
 
-/** 单题计分：排序题 hitCount*1 + exactPos*2 + 额外分；比分题中 5 分否则 0。 */
-export function scoreCraftBetAnswer(betId: number, playerCsv: string, correctCsv: string): SingleBetScoreDetail {
+/** 单题计分：分值全部取自 rules（排序题集合分 + 顺位分 + 顺位额外分；比分题命中得 scorelineFullPoint），并受 maxSingleBetPoint 封顶。 */
+export function scoreCraftBetAnswer(
+  betId: number,
+  playerCsv: string,
+  correctCsv: string,
+  rules: CraftBetScoreRules = DEFAULT_CRAFT_BET_SCORE_RULES,
+): SingleBetScoreDetail {
   const p = parseCraftBetChoiceCsv(playerCsv) ?? [];
   const c = parseCraftBetChoiceCsv(correctCsv) ?? [];
   if (betId === 8) {
     const hit = p.length === 2 && c.length === 2 && p[0] === c[0] && p[1] === c[1];
-    return { point: hit ? 5 : 0, hitCount: hit ? 1 : 0, exactPos: hit ? 1 : 0, extraPoint: 0 };
+    const point = hit ? Math.max(0, Math.min(rules.scorelineFullPoint, rules.maxSingleBetPoint)) : 0;
+    return { point, hitCount: hit ? 1 : 0, exactPos: hit ? 1 : 0, extraPoint: 0 };
   }
   if (p.length !== 4 || c.length !== 4) {
     return { point: 0, hitCount: 0, exactPos: 0, extraPoint: 0 };
@@ -166,8 +203,10 @@ export function scoreCraftBetAnswer(betId: number, playerCsv: string, correctCsv
     if (c.includes(pv)) hitCount += 1;
     if (c[i] === pv) exactPos += 1;
   }
-  const extraPoint = exactPos === 4 ? 4 : exactPos === 3 ? 2 : exactPos === 2 ? 1 : 0;
-  return { point: hitCount + exactPos * 2 + extraPoint, hitCount, exactPos, extraPoint };
+  const extraPoint = rules.extraBonusByExactPos[String(exactPos)] ?? 0;
+  const rawPoint = hitCount * rules.scorePerSetItem + exactPos * rules.scorePerExactPosItem + extraPoint;
+  const point = Math.max(0, Math.min(rawPoint, rules.maxSingleBetPoint));
+  return { point, hitCount, exactPos, extraPoint };
 }
 
 /** 确定性字符串哈希（FNV-1a 32bit），用于自动代选种子。 */

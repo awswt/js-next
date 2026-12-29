@@ -10,6 +10,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { recordQuestEvent } from './quests.js';
+import { loadCraftBetSeed } from './wave7-craft-bet.js';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sql, type SQL } from 'drizzle-orm';
@@ -6522,6 +6523,8 @@ export async function supportCraftPlayer(
 ): Promise<Wp13CraftSupportResponse> {
   await ensureCraftRuntimeSchema(ctx.db);
   const catalog = await loadWp13Catalog(ctx);
+  // ref: PHASE-7-TASK-LIST.md L5273-5275 / L5365：不改本函数签名与返回字段，消费竞猜种子的助威门槛与阶段关闭文案
+  const betSeed = await loadCraftBetSeed(ctx.tables.dir).catch(() => null);
   const now = ctx.now();
   const seasonKey = teamfightSeasonKey(now);
   const matchType: Wp13CraftSupportMatchType = input.matchType ?? 1;
@@ -6530,6 +6533,14 @@ export async function supportCraftPlayer(
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    const minSupportLevel = betSeed?.rules.supportMinPlayerLevel ?? 1;
+    if (player.level < minSupportLevel) {
+      throw appError('PREREQUISITE_NOT_MET', `需要主公达到 Lv.${minSupportLevel} 解锁争霸助威`, {
+        requiredLevel: minSupportLevel,
+        currentLevel: player.level,
+        feature: 'craft',
+      });
+    }
     if (input.targetPlayerId === playerId) {
       throw appError('VALIDATION_ERROR', '不能给自己助威');
     }
@@ -6550,7 +6561,10 @@ export async function supportCraftPlayer(
     const round = Math.max(0, Math.floor(num(context, 'round')));
     const craftType = craftSupportCraftType(matchType, status);
     if (craftType === null || round !== 0 || turn < 0 || turn > 4) {
-      throw appError('PREREQUISITE_NOT_MET', '当前争霸赛阶段暂未开放助威');
+      throw appError(
+        'PREREQUISITE_NOT_MET',
+        betSeed?.texts.supportClosed ?? '当前争霸赛阶段暂未开放助威',
+      );
     }
     const bonus = selectCraftSupportBonus(
       bonusRows,

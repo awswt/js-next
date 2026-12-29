@@ -31,6 +31,8 @@ export interface CraftBetSeedForSim {
   readonly bet5: readonly Bet5CandidateInput[];
   readonly bet6: readonly Bet6CandidateInput[];
   readonly maxRoundsPerGame: number;
+  /** 参赛选手数（由种子 rules.topFourContestantCount 驱动，当前 16 强标准签表）。 */
+  readonly contestantCount?: number;
 }
 
 export interface TournamentContestant {
@@ -194,9 +196,13 @@ export function simulateCraftBetTournament(
   if (cfg.bet4.length === 0 || cfg.bet5.length === 0 || cfg.bet6.length === 0) {
     throw new Error('竞猜候选池配置不完整（bet4/bet5/bet6 均须非空）');
   }
+  const contestantCount = cfg.contestantCount ?? SNAKE_SEED_ORDER.length;
+  if (contestantCount !== SNAKE_SEED_ORDER.length) {
+    throw new Error(`当前赛制仅支持 ${SNAKE_SEED_ORDER.length} 名参赛选手，收到 contestantCount=${contestantCount}`);
+  }
   // 1. 组装并洗牌 16 名参赛选手（真实报名玩家优先，不足由武将 NPC 补满）
   const rawContestants: Array<Omit<TournamentContestant, 'contestantId'>> = [];
-  for (const rp of realPlayers.slice(0, 16)) {
+  for (const rp of realPlayers.slice(0, contestantCount)) {
     rawContestants.push({
       displayName: rp.name || `主公${rp.playerId.slice(0, 4)}`,
       isRealPlayer: true,
@@ -206,7 +212,7 @@ export function simulateCraftBetTournament(
     });
   }
   let fallbackCursor = 0;
-  while (rawContestants.length < 16) {
+  while (rawContestants.length < contestantCount) {
     const fb = FALLBACK_HERO_POOL[fallbackCursor % FALLBACK_HERO_POOL.length]!;
     rawContestants.push({
       displayName: fb.name,

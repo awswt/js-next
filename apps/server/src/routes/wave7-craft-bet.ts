@@ -79,7 +79,7 @@ export const wave7CraftBetRoutes: FastifyPluginAsync = async (app) => {
     const auth = getAuth(request);
     const params = parseInput(MatchReplayParamsSchema, request.params ?? {});
     const query = parseInput(MatchReplayQuerySchema, request.query ?? {});
-    const response = await getCraftBetMatchReplay(ctx, auth.playerId, Number(params.matchIndex), query.seasonKey);
+  const response = await getCraftBetMatchReplay(ctx, Number(params.matchIndex), query.seasonKey);
     return CraftBetMatchReplayResponseSchema.parse(response);
   });
 

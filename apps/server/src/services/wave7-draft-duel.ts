@@ -613,6 +613,28 @@ export async function inviteDraftDuel(
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const t = getWave7DraftDuelTables().wave7DraftSessions;
+    // 先只读解析目标，再按 id 升序同时锁定邀请者与目标玩家行（固定顺序防死锁）
+    let target: { id: string; name: string; level: number } | null = null;
+    if (input.targetPlayerId) {
+      const row = await repos.players.findById(input.targetPlayerId);
+      if (row) target = { id: row.id, name: row.name, level: row.level };
+    } else {
+      const rows = await tx
+        .select()
+        .from(players)
+        .where(eq(players.name, String(input.name ?? '').trim()))
+        .limit(1);
+      const row = rows[0];
+      if (row) target = { id: row.id, name: row.name, level: row.level };
+    }
+    const lockIds = [...new Set([inviterId, ...(target && target.id !== inviterId ? [target.id] : [])])].sort();
+    let inviter: Awaited<ReturnType<typeof repos.players.findByIdForUpdate>> = null;
+    for (const pid of lockIds) {
+      const row = await repos.players.findByIdForUpdate(pid);
+      if (pid === inviterId) inviter = row;
+      else target = row ? { id: row.id, name: row.name, level: row.level } : null;
+    }
+    if (!inviter) throw appError('NOT_FOUND', '玩家不存在');
     const existing = await tx
       .select()
       .from(t)
@@ -628,8 +650,6 @@ export async function inviteDraftDuel(
         session: toSessionView(s, inviterId, presetPool, now),
       };
     }
-    const inviter = await repos.players.findByIdForUpdate(inviterId);
-    if (!inviter) throw appError('NOT_FOUND', '玩家不存在');
 
     // 推进邀请者与目标玩家的过期会话，避免过期邀请永久占位 BUSY
     const staleRows = await tx
@@ -659,15 +679,7 @@ export async function inviteDraftDuel(
       };
     }
 
-    let target: { id: string; name: string; level: number } | null = null;
-    if (input.targetPlayerId) {
-      const row = await repos.players.findById(input.targetPlayerId);
-      if (row) target = { id: row.id, name: row.name, level: row.level };
-    } else {
-      const rows = await tx.select().from(players).where(eq(players.name, String(input.name ?? '').trim())).limit(1);
-      const row = rows[0];
-      if (row) target = { id: row.id, name: row.name, level: row.level };
-    }
+    // target 已在加锁阶段解析并锁定
     if (!target) {
       return { result: 4 as DraftInviteResult, minLvl, duelId: null, message: '未找到该玩家，请确认昵称是否正确', session: null };
     }
@@ -753,13 +765,20 @@ export async function inviteDraftDuel(
       updatedAt: now,
       finishedAt: 0,
     };
-    await tx.insert(t).values(row);
-    const s = parseState(row);
+    await tx.insert(t).values(row).onConflictDoNothing({ target: [t.hostId, t.requestId] });
+    const afterRows = await tx
+      .select()
+      .from(t)
+      .where(and(eq(t.hostId, inviterId), eq(t.requestId, input.requestId)))
+      .limit(1);
+    const stored = afterRows[0] ?? row;
+    const s = parseState(stored);
+    const created = stored.id === id;
     return {
       result: 1 as DraftInviteResult,
-      minLvl,
-      duelId: id,
-      message: '邀请已发出，等待对方接受',
+      minLvl: s.minLvl,
+      duelId: s.id,
+      message: created ? '邀请已发出，等待对方接受' : '已发出邀请',
       session: toSessionView(s, inviterId, presetPool, now),
     };
   });
