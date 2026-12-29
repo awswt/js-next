@@ -93,3 +93,4 @@ export * from './schemas/wave6c-guild.schema.js';
 export * from './schemas/wave6c-guild-boss.schema.js';
 export * from './schemas/wave6c-premium-quests.schema.js';
 export * from './schemas/wave7-report-mgr.schema.js';
+export * from './schemas/wave7-inspect.schema.js';

@@ -20,6 +20,7 @@ import { Wp12HudEntry } from './Wp12HudEntry';
 import { FeatureUnlockBanner } from '../onboarding/FeatureUnlockBanner';
 import { UnlockFlyToSlot } from '../onboarding/UnlockFlyToSlot';
 import { GuideSpotlightOverlay } from '../onboarding/GuideSpotlightOverlay';
+import { Wave7cOverlays } from '../wave7/Wave7cOverlays';
 
 export function HudRoot() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -124,6 +125,8 @@ export function HudRoot() {
       <FeatureUnlockBanner />
       <UnlockFlyToSlot />
       <GuideSpotlightOverlay />
+      {/* T7-C2 63 好友详情只读查看弹窗宿主 */}
+      <Wave7cOverlays />
     </div>
   );
 }
