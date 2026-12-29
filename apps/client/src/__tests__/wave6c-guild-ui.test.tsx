@@ -6,6 +6,7 @@ import type {
   Wave6cGuildTreeStateResponse,
 } from '@js/shared';
 import { wave6cGuildApi } from '../net/wave6c-guild-api';
+import { wave6cGuildBossApi } from '../net/wave6c-guild-boss-api';
 import { usePlayerStore } from '../stores/player-store';
 import { useUiStore } from '../stores/ui-store';
 import { Wp13GuildNationPanel } from '../ui/panels/wp13/Wp13GuildNationPanel';
@@ -227,6 +228,126 @@ describe('Wave 6C 同盟许愿树与帮派抽奖 UI', () => {
     expect(html).toContain('灵气 +500');
     // 1 级成长 0 / 50 → 进度 0%
     expect(html).toContain('aria-valuenow="0"');
+    // 激活树灵 Boss 渲染挑战与领奖入口（未击破时领奖禁用）
+    expect(html).toContain('data-testid="wp13-tree-boss-challenge"');
+    expect(html).toContain('data-testid="wp13-tree-boss-claim"');
+  });
+
+  it('许愿树满级禁用浇水按钮；树灵 Boss 击破后展示已击破并开放领奖入口', () => {
+    const maxAndKilledState: Wave6cGuildTreeStateResponse = {
+      ...TREE_STATE,
+      level: 10,
+      maxLevel: 10,
+      growth: 5000,
+      growthToNext: null,
+      water: { ...TREE_STATE.water, wateredToday: false },
+      boss: {
+        campaignId: 9001,
+        bossId: 91001,
+        hp: 0,
+        maxHp: 500_000,
+        validUntil: 1_766_998_400_000,
+        active: false,
+        rewards: [
+          { type: 'COPPER', amount: 100_000 },
+          { type: 'SPIRIT', amount: 500 },
+        ],
+      },
+    };
+    const html = renderToStaticMarkup(<Wp13TreeSection initialState={maxAndKilledState} />);
+    const tagOf = (markup: string, testId: string): string => {
+      const marker = `data-testid="${testId}"`;
+      const idx = markup.indexOf(marker);
+      if (idx < 0) return '';
+      return markup.slice(markup.lastIndexOf('<', idx), markup.indexOf('>', idx) + 1);
+    };
+    const isDisabled = (markup: string, testId: string): boolean =>
+      /\sdisabled(=|\s|>)/.test(tagOf(markup, testId));
+
+    // 满级时浇水按钮文案切换为「已满级」且禁用
+    expect(html).toContain('已满级');
+    expect(isDisabled(html, 'wp13-tree-water')).toBe(true);
+    // 树灵 Boss 生命归零 → 显示「已击破」，挑战禁用，领奖可用
+    expect(html).toContain('已击破');
+    expect(isDisabled(html, 'wp13-tree-boss-challenge')).toBe(true);
+    expect(html).toContain('data-testid="wp13-tree-boss-claim"');
+    expect(isDisabled(html, 'wp13-tree-boss-claim')).toBe(false);
+  });
+
+  it('树灵 Boss（campaignId=9001）挑战与领奖 API 按 /api/v1/guild/boss/* 契约透传 campaignId', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/v1/guild/boss/challenge' && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            campaignId: 9001,
+            bossRowId: 91001,
+            bossName: '神树守卫',
+            damage: 500_000,
+            hpBefore: 500_000,
+            hpAfter: 0,
+            maxHp: 500_000,
+            killed: true,
+            remainingChallenges: 2,
+            rewards: [],
+            recordId: 'tree-boss-rec-1',
+            report: {
+              engineVersion: '1.0.0',
+              mode: 'PVE',
+              seed: 1,
+              firstMover: 'PLAYER',
+              maxRounds: 20,
+              maxRage: 100,
+              setupEvents: [],
+              rounds: [],
+              finalUnits: [],
+              summary: {
+                winnerSide: 'PLAYER',
+                loserSide: 'ENEMY',
+                outcomeReason: 'ANNIHILATION',
+                roundsPlayed: 1,
+                stars: 3,
+                firstMover: 'PLAYER',
+                playerSurvivors: 1,
+                enemySurvivors: 0,
+                playerHpPct: 100,
+                enemyHpPct: 0,
+                playerTotalDamage: 500_000,
+                enemyTotalDamage: 0,
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/v1/guild/boss/claim' && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            campaignId: 9001,
+            rewards: [
+              { type: 'COPPER', amount: 100_000 },
+              { type: 'SPIRIT', amount: 500 },
+            ],
+            claimedAt: 1_766_998_400_000,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ code: 'NOT_FOUND', message: '未知路由' }), {
+        status: 404,
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(wave6cGuildBossApi.challenge({ campaignId: 9001 })).resolves.toMatchObject({
+      campaignId: 9001,
+      killed: true,
+    });
+    await expect(wave6cGuildBossApi.claim(9001)).resolves.toMatchObject({
+      campaignId: 9001,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ campaignId: 9001 }));
+    expect(fetchMock.mock.calls[1]?.[1]?.body).toBe(JSON.stringify({ campaignId: 9001 }));
   });
 
   it('抽奖面板展示今日次数、消耗、奖池权重、本次结果与最近记录', () => {

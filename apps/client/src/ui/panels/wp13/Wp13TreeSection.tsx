@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Droplets, Send, Sparkles, Sprout, UserPlus, Users } from 'lucide-react';
+import { Award, Droplets, Send, Sparkles, Sprout, Swords, UserPlus, Users } from 'lucide-react';
 import type { PlayerStateResponse, Wave6cGuildTreeStateResponse } from '@js/shared';
 import { formatNumber } from '../../../lib/format';
 import { wave6cGuildApi } from '../../../net/wave6c-guild-api';
+import { wave6cGuildBossApi } from '../../../net/wave6c-guild-boss-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { SealButton } from '../../kit';
+import { defaultBossReplay } from './Wp13BossSection';
 import {
   WP13_CARD,
   WP13_SUBCARD,
@@ -38,6 +40,7 @@ export function Wp13TreeSection({
   const [inviteeId, setInviteeId] = useState('');
   const [noticeText, setNoticeText] = useState('');
   const [lastMessage, setLastMessage] = useState<string | null>(null);
+  const [claimedBossKey, setClaimedBossKey] = useState<string | null>(null);
 
   const load = async () => {
     setStatus((previous) => (previous === 'ready' ? previous : 'loading'));
@@ -136,6 +139,46 @@ export function Wp13TreeSection({
       useUiStore.getState().pushToast({ tone: 'success', title: '公告已发布' });
     });
 
+  const challengeBoss = () => {
+    const boss = state?.boss;
+    if (!boss || !boss.active) return;
+    return run('boss-challenge', async () => {
+      const result = await wave6cGuildBossApi.challenge({ campaignId: boss.campaignId });
+      setLastMessage(
+        `对「${result.bossName}」造成 ${formatNumber(result.damage)} 点伤害${
+          result.killed ? '，树灵已被击破！' : ''
+        }`,
+      );
+      useUiStore.getState().pushToast({
+        tone: 'reward',
+        title: result.killed ? '树灵已被击破！' : '挑战树灵完成',
+        message: `造成 ${formatNumber(result.damage)} 点伤害`,
+      });
+      try {
+        defaultBossReplay(result);
+      } catch {
+        // 回放失败不影响战果刷新
+      }
+      await load();
+    });
+  };
+
+  const claimBossReward = () => {
+    const boss = state?.boss;
+    if (!boss || boss.hp > 0) return;
+    const bossKey = `${boss.campaignId}:${boss.validUntil}`;
+    return run('boss-claim', async () => {
+      const result = await wave6cGuildBossApi.claim(boss.campaignId);
+      setClaimedBossKey(bossKey);
+      useUiStore.getState().pushToast({
+        tone: 'reward',
+        title: '树灵奖励已领取',
+        message: result.rewards.length > 0 ? `获得 ${result.rewards.length} 项奖励` : '奖励已发放到账',
+      });
+      await load();
+    });
+  };
+
   if (status === 'loading') return <Wp13Loading label="正在读取许愿树…" />;
   if (status === 'error' || !state) {
     return <Wp13Error message="许愿树数据加载失败" onRetry={() => void load()} />;
@@ -144,7 +187,11 @@ export function Wp13TreeSection({
   const nextTotal = state.growthToNext === null ? null : state.growth + state.growthToNext;
   const progressPct =
     nextTotal && nextTotal > 0 ? Math.min(100, Math.round((state.growth / nextTotal) * 100)) : 100;
-  const canWater = !state.water.wateredToday && !busy;
+  const isMaxLevel = state.level >= state.maxLevel;
+  const canWater = !state.water.wateredToday && !isMaxLevel && !busy;
+  const bossKilled = Boolean(state.boss && state.boss.hp <= 0);
+  const bossKey = state.boss ? `${state.boss.campaignId}:${state.boss.validUntil}` : null;
+  const bossClaimed = bossKey !== null && claimedBossKey === bossKey;
 
 
   return (
@@ -242,9 +289,11 @@ export function Wp13TreeSection({
               onClick={() => void water()}
             >
               <Droplets size={15} aria-hidden="true" />
-              {state.water.wateredToday ? '今日已浇水' : '浇水'}
+              {isMaxLevel ? '已满级' : state.water.wateredToday ? '今日已浇水' : '浇水'}
             </SealButton>
-            {state.water.wateredToday ? (
+            {isMaxLevel ? (
+              <span className="text-[11px] text-mist-300">许愿树已达最高等级，无需继续浇水</span>
+            ) : state.water.wateredToday ? (
               <span className="text-[11px] text-mist-300">今日已计次，重复浇水不再发奖</span>
             ) : null}
           </div>
@@ -347,10 +396,12 @@ export function Wp13TreeSection({
                 className={`rounded-full px-2 py-0.5 text-[11px] ${
                   state.boss.active
                     ? 'bg-gold-300/15 text-gold-100'
-                    : 'bg-white/8 text-mist-300'
+                    : bossKilled
+                      ? 'bg-emerald-400/15 text-emerald-200'
+                      : 'bg-white/8 text-mist-300'
                 }`}
               >
-                {state.boss.active ? '讨伐中' : '已失效'}
+                {state.boss.active ? '讨伐中' : bossKilled ? '已击破' : '已失效'}
               </span>
             </div>
             <div className="mt-1 text-[12px] text-mist-200 tabular-nums">
@@ -359,6 +410,28 @@ export function Wp13TreeSection({
             <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-mist-400">
               <span>击破奖励</span>
               <Wp13RewardText rewards={state.boss.rewards} />
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <SealButton
+                variant="primary"
+                data-testid="wp13-tree-boss-challenge"
+                loading={busy === 'boss-challenge'}
+                disabled={Boolean(busy) || !state.boss.active}
+                onClick={() => void challengeBoss()}
+              >
+                <Swords size={15} aria-hidden="true" />
+                挑战树灵
+              </SealButton>
+              <SealButton
+                variant="secondary"
+                data-testid="wp13-tree-boss-claim"
+                loading={busy === 'boss-claim'}
+                disabled={Boolean(busy) || !bossKilled || bossClaimed}
+                onClick={() => void claimBossReward()}
+              >
+                <Award size={15} aria-hidden="true" />
+                {bossClaimed ? '已领取奖励' : '领取击破奖励'}
+              </SealButton>
             </div>
           </div>
         ) : (
