@@ -957,6 +957,8 @@ export function createRepositories(exec: DbExecutor) {
     },
     onboarding: createOnboardingRepository(exec),
     p97Consume,
+    /** 阶段 7：供外部 Drizzle 表模块（如阵核效果 loader）复用同一事务执行器，不绕过 Repository 层写 SQL。 */
+    exec,
   };
 }
 
