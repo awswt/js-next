@@ -1,0 +1,397 @@
+{
+  "teamfightPoints": [
+    {
+      "type": 1,
+      "point": 10
+    },
+    {
+      "type": 2,
+      "point": 1
+    },
+    {
+      "type": 3,
+      "point": 100
+    },
+    {
+      "type": 4,
+      "point": 12
+    },
+    {
+      "type": 5,
+      "point": 4
+    },
+    {
+      "type": 6,
+      "point": 20
+    },
+    {
+      "type": 7,
+      "point": 1
+    },
+    {
+      "type": 8,
+      "point": 5
+    },
+    {
+      "type": 9,
+      "point": 10
+    },
+    {
+      "type": 10,
+      "point": 2
+    },
+    {
+      "type": 11,
+      "point": 3
+    },
+    {
+      "type": 12,
+      "point": 4
+    },
+    {
+      "type": 13,
+      "point": 5
+    },
+    {
+      "type": 14,
+      "point": 6
+    },
+    {
+      "type": 15,
+      "point": 7
+    },
+    {
+      "type": 16,
+      "point": 8
+    },
+    {
+      "type": 17,
+      "point": 9
+    },
+    {
+      "type": 18,
+      "point": 10
+    }
+  ],
+  "teamfightBonuses": [
+    {
+      "rank": -2,
+      "money": 40000,
+      "reputation": 200,
+      "honor_point": 200
+    },
+    {
+      "rank": -1,
+      "money": 120000,
+      "reputation": 600,
+      "honor_point": 600
+    },
+    {
+      "rank": 1,
+      "money": 200000,
+      "reputation": 1000,
+      "honor_point": 1600
+    },
+    {
+      "rank": 2,
+      "money": 160000,
+      "reputation": 800,
+      "honor_point": 1200
+    },
+    {
+      "rank": 3,
+      "money": 120000,
+      "reputation": 600,
+      "honor_point": 800
+    },
+    {
+      "rank": 4,
+      "money": 116000,
+      "reputation": 580,
+      "honor_point": 600
+    },
+    {
+      "rank": 5,
+      "money": 112000,
+      "reputation": 560,
+      "honor_point": 480
+    },
+    {
+      "rank": 6,
+      "money": 108000,
+      "reputation": 540,
+      "honor_point": 440
+    },
+    {
+      "rank": 7,
+      "money": 104000,
+      "reputation": 520,
+      "honor_point": 400
+    },
+    {
+      "rank": 8,
+      "money": 100000,
+      "reputation": 500,
+      "honor_point": 360
+    },
+    {
+      "rank": 9,
+      "money": 96000,
+      "reputation": 480,
+      "honor_point": 320
+    },
+    {
+      "rank": 10,
+      "money": 92000,
+      "reputation": 460,
+      "honor_point": 280
+    },
+    {
+      "rank": 11,
+      "money": 88000,
+      "reputation": 440,
+      "honor_point": 240
+    },
+    {
+      "rank": 12,
+      "money": 84000,
+      "reputation": 420,
+      "honor_point": 200
+    },
+    {
+      "rank": 13,
+      "money": 80000,
+      "reputation": 400,
+      "honor_point": 180
+    },
+    {
+      "rank": 14,
+      "money": 78000,
+      "reputation": 390,
+      "honor_point": 160
+    },
+    {
+      "rank": 15,
+      "money": 76000,
+      "reputation": 380,
+      "honor_point": 140
+    },
+    {
+      "rank": 16,
+      "money": 74000,
+      "reputation": 370,
+      "honor_point": 120
+    },
+    {
+      "rank": 17,
+      "money": 72000,
+      "reputation": 360,
+      "honor_point": 100
+    },
+    {
+      "rank": 18,
+      "money": 70000,
+      "reputation": 350,
+      "honor_point": 80
+    },
+    {
+      "rank": 19,
+      "money": 68000,
+      "reputation": 340,
+      "honor_point": 60
+    },
+    {
+      "rank": 20,
+      "money": 66000,
+      "reputation": 330,
+      "honor_point": 40
+    },
+    {
+      "rank": 21,
+      "money": 64000,
+      "reputation": 320,
+      "honor_point": 20
+    },
+    {
+      "rank": 22,
+      "money": 62000,
+      "reputation": 310,
+      "honor_point": 20
+    },
+    {
+      "rank": 23,
+      "money": 60000,
+      "reputation": 300,
+      "honor_point": 20
+    },
+    {
+      "rank": 24,
+      "money": 58000,
+      "reputation": 290,
+      "honor_point": 20
+    },
+    {
+      "rank": 25,
+      "money": 56000,
+      "reputation": 280,
+      "honor_point": 20
+    },
+    {
+      "rank": 26,
+      "money": 54000,
+      "reputation": 270,
+      "honor_point": 20
+    },
+    {
+      "rank": 27,
+      "money": 52000,
+      "reputation": 260,
+      "honor_point": 20
+    },
+    {
+      "rank": 28,
+      "money": 50000,
+      "reputation": 250,
+      "honor_point": 20
+    },
+    {
+      "rank": 29,
+      "money": 48000,
+      "reputation": 240,
+      "honor_point": 20
+    },
+    {
+      "rank": 30,
+      "money": 46000,
+      "reputation": 230,
+      "honor_point": 20
+    },
+    {
+      "rank": 31,
+      "money": 44000,
+      "reputation": 220,
+      "honor_point": 20
+    },
+    {
+      "rank": 32,
+      "money": 42000,
+      "reputation": 210,
+      "honor_point": 20
+    },
+    {
+      "rank": 33,
+      "money": 40000,
+      "reputation": 200,
+      "honor_point": 20
+    },
+    {
+      "rank": 34,
+      "money": 38000,
+      "reputation": 190,
+      "honor_point": 20
+    },
+    {
+      "rank": 35,
+      "money": 36000,
+      "reputation": 180,
+      "honor_point": 20
+    },
+    {
+      "rank": 36,
+      "money": 34000,
+      "reputation": 170,
+      "honor_point": 20
+    },
+    {
+      "rank": 37,
+      "money": 32000,
+      "reputation": 160,
+      "honor_point": 20
+    },
+    {
+      "rank": 38,
+      "money": 30000,
+      "reputation": 150,
+      "honor_point": 20
+    },
+    {
+      "rank": 39,
+      "money": 28000,
+      "reputation": 140,
+      "honor_point": 20
+    },
+    {
+      "rank": 40,
+      "money": 26000,
+      "reputation": 130,
+      "honor_point": 20
+    },
+    {
+      "rank": 41,
+      "money": 24000,
+      "reputation": 120,
+      "honor_point": 20
+    },
+    {
+      "rank": 42,
+      "money": 22000,
+      "reputation": 110,
+      "honor_point": 20
+    },
+    {
+      "rank": 43,
+      "money": 20000,
+      "reputation": 100,
+      "honor_point": 20
+    },
+    {
+      "rank": 44,
+      "money": 18000,
+      "reputation": 90,
+      "honor_point": 20
+    },
+    {
+      "rank": 45,
+      "money": 16000,
+      "reputation": 80,
+      "honor_point": 20
+    },
+    {
+      "rank": 46,
+      "money": 14000,
+      "reputation": 70,
+      "honor_point": 20
+    },
+    {
+      "rank": 47,
+      "money": 12000,
+      "reputation": 60,
+      "honor_point": 20
+    },
+    {
+      "rank": 48,
+      "money": 10000,
+      "reputation": 50,
+      "honor_point": 20
+    },
+    {
+      "rank": 49,
+      "money": 8000,
+      "reputation": 40,
+      "honor_point": 20
+    },
+    {
+      "rank": 50,
+      "money": 6000,
+      "reputation": 30,
+      "honor_point": 20
+    }
+  ],
+  "rules": {
+    "maxRankForRankReward": 50,
+    "honorMinPoints": 500,
+    "rewardRankForHonor": -1,
+    "rewardRankForBase": -2,
+    "tierNote": "前50名按名次查 rank=1..50 原表；第51名及以后积分>=honorMinPoints(500)者发 rank=-1 荣誉档，其余参与玩家发 rank=-2 参与档（-2/-1 档位含义为自研拍板约定，奖励数值严格取自原表）。"
+  }
+}

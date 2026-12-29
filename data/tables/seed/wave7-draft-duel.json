@@ -1,0 +1,23 @@
+{
+  "sourceNote": "62 校场夺帅：复用 WP15 presetDuelGenerals 81将池与 computeHeroStats 公平属性；原版 0x2A7/0x2A8 协议字段名与提示文案照抄，时间阈值与最低等级为自研配置参数。",
+  "pickCountPerPlayer": 3,
+  "minPlayerLevel": 20,
+  "rewardCopper": 0,
+  "rejectOfflineInvite": false,
+  "timeouts": {
+    "inviteWaitSec": 90,
+    "selectOrderSec": 30,
+    "pickHeroTurnSec": 25,
+    "pickFormationSec": 30,
+    "setFormationSec": 45
+  },
+  "texts": {
+    "busy": "对方正忙",
+    "canceled": "切磋已取消",
+    "cannotStart": "当前状态不能发起切磋",
+    "underLevelSelf": "你的等级未到{0}级，{0}级后才可进行校场夺帅切磋。",
+    "underLevelOther": "对方的等级未到{0}级，{0}级后才可进行校场夺帅切磋。",
+    "offline": "对方已下线",
+    "winBanner": "%s在切磋【校场夺帅】中战胜了%s！"
+  }
+}

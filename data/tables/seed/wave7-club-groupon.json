@@ -1,0 +1,532 @@
+{
+  "version": 1,
+  "sourceNote": "71 俱乐部福利会（groupon_new_templates 40行 + groupon_templates 11行，ZigZag 真值；规则分支依据 ClubUI.cs 逐行核实）",
+  "activeEdition": "new",
+  "newTemplates": [
+    {
+      "id": 1,
+      "grouponType": 1,
+      "rank": 1,
+      "awardType": 10,
+      "awardParam": 100,
+      "needNum": 10,
+      "selfNeedNum": 0,
+      "spectator": false
+    },
+    {
+      "id": 2,
+      "grouponType": 1,
+      "rank": 2,
+      "awardType": 4,
+      "awardParam": 100000,
+      "needNum": 20,
+      "selfNeedNum": 0,
+      "spectator": false
+    },
+    {
+      "id": 3,
+      "grouponType": 1,
+      "rank": 3,
+      "awardType": 30,
+      "awardParam": 3000,
+      "needNum": 50,
+      "selfNeedNum": 0,
+      "spectator": false
+    },
+    {
+      "id": 4,
+      "grouponType": 1,
+      "rank": 4,
+      "awardType": 5,
+      "awardParam": 5000,
+      "needNum": 100,
+      "selfNeedNum": 0,
+      "spectator": false
+    },
+    {
+      "id": 5,
+      "grouponType": 2,
+      "rank": 1,
+      "awardType": 9,
+      "awardParam": 30,
+      "needNum": 1,
+      "selfNeedNum": 1,
+      "spectator": false
+    },
+    {
+      "id": 6,
+      "grouponType": 2,
+      "rank": 2,
+      "awardType": 51,
+      "awardParam": 20,
+      "needNum": 3,
+      "selfNeedNum": 1,
+      "spectator": false
+    },
+    {
+      "id": 7,
+      "grouponType": 2,
+      "rank": 3,
+      "awardType": 52,
+      "awardParam": 5,
+      "needNum": 6,
+      "selfNeedNum": 1,
+      "spectator": false
+    },
+    {
+      "id": 8,
+      "grouponType": 3,
+      "rank": 1,
+      "awardType": 6,
+      "awardParam": 400,
+      "needNum": 30,
+      "selfNeedNum": 2,
+      "spectator": false
+    },
+    {
+      "id": 9,
+      "grouponType": 3,
+      "rank": 2,
+      "awardType": 6,
+      "awardParam": 500,
+      "needNum": 45,
+      "selfNeedNum": 3,
+      "spectator": false
+    },
+    {
+      "id": 10,
+      "grouponType": 4,
+      "rank": 1,
+      "awardType": 6,
+      "awardParam": 500,
+      "needNum": 45,
+      "selfNeedNum": 3,
+      "spectator": false
+    },
+    {
+      "id": 11,
+      "grouponType": 4,
+      "rank": 2,
+      "awardType": 6,
+      "awardParam": 600,
+      "needNum": 60,
+      "selfNeedNum": 4,
+      "spectator": false
+    },
+    {
+      "id": 12,
+      "grouponType": 1,
+      "rank": 1,
+      "awardType": 4,
+      "awardParam": 20000,
+      "needNum": 10,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 13,
+      "grouponType": 1,
+      "rank": 2,
+      "awardType": 4,
+      "awardParam": 40000,
+      "needNum": 20,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 14,
+      "grouponType": 1,
+      "rank": 3,
+      "awardType": 4,
+      "awardParam": 60000,
+      "needNum": 50,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 15,
+      "grouponType": 1,
+      "rank": 4,
+      "awardType": 4,
+      "awardParam": 80000,
+      "needNum": 100,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 16,
+      "grouponType": 2,
+      "rank": 1,
+      "awardType": 4,
+      "awardParam": 20000,
+      "needNum": 1,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 17,
+      "grouponType": 2,
+      "rank": 2,
+      "awardType": 4,
+      "awardParam": 40000,
+      "needNum": 3,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 18,
+      "grouponType": 2,
+      "rank": 3,
+      "awardType": 4,
+      "awardParam": 60000,
+      "needNum": 6,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 19,
+      "grouponType": 3,
+      "rank": 1,
+      "awardType": 4,
+      "awardParam": 30000,
+      "needNum": 30,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 20,
+      "grouponType": 3,
+      "rank": 2,
+      "awardType": 4,
+      "awardParam": 60000,
+      "needNum": 45,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 21,
+      "grouponType": 4,
+      "rank": 1,
+      "awardType": 4,
+      "awardParam": 30000,
+      "needNum": 45,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 22,
+      "grouponType": 4,
+      "rank": 2,
+      "awardType": 4,
+      "awardParam": 60000,
+      "needNum": 60,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 23,
+      "grouponType": 5,
+      "rank": 1,
+      "awardType": 50,
+      "awardParam": 30,
+      "needNum": 20,
+      "selfNeedNum": 3,
+      "spectator": false
+    },
+    {
+      "id": 24,
+      "grouponType": 5,
+      "rank": 2,
+      "awardType": 51,
+      "awardParam": 20,
+      "needNum": 10,
+      "selfNeedNum": 4,
+      "spectator": false
+    },
+    {
+      "id": 25,
+      "grouponType": 5,
+      "rank": 3,
+      "awardType": 52,
+      "awardParam": 5,
+      "needNum": 2,
+      "selfNeedNum": 5,
+      "spectator": false
+    },
+    {
+      "id": 26,
+      "grouponType": 5,
+      "rank": 1,
+      "awardType": 4,
+      "awardParam": 20000,
+      "needNum": 20,
+      "selfNeedNum": 3,
+      "spectator": true
+    },
+    {
+      "id": 27,
+      "grouponType": 5,
+      "rank": 2,
+      "awardType": 4,
+      "awardParam": 40000,
+      "needNum": 10,
+      "selfNeedNum": 4,
+      "spectator": true
+    },
+    {
+      "id": 28,
+      "grouponType": 5,
+      "rank": 3,
+      "awardType": 4,
+      "awardParam": 60000,
+      "needNum": 2,
+      "selfNeedNum": 5,
+      "spectator": true
+    },
+    {
+      "id": 29,
+      "grouponType": 6,
+      "rank": 1,
+      "awardType": 65,
+      "awardParam": 500,
+      "needNum": 5,
+      "selfNeedNum": 1,
+      "spectator": false
+    },
+    {
+      "id": 30,
+      "grouponType": 6,
+      "rank": 2,
+      "awardType": 65,
+      "awardParam": 1000,
+      "needNum": 10,
+      "selfNeedNum": 1,
+      "spectator": false
+    },
+    {
+      "id": 31,
+      "grouponType": 6,
+      "rank": 3,
+      "awardType": 65,
+      "awardParam": 2000,
+      "needNum": 20,
+      "selfNeedNum": 1,
+      "spectator": false
+    },
+    {
+      "id": 32,
+      "grouponType": 6,
+      "rank": 1,
+      "awardType": 4,
+      "awardParam": 30000,
+      "needNum": 5,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 33,
+      "grouponType": 6,
+      "rank": 2,
+      "awardType": 4,
+      "awardParam": 60000,
+      "needNum": 10,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 34,
+      "grouponType": 6,
+      "rank": 3,
+      "awardType": 4,
+      "awardParam": 90000,
+      "needNum": 20,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 35,
+      "grouponType": 7,
+      "rank": 1,
+      "awardType": 65,
+      "awardParam": 500,
+      "needNum": 5,
+      "selfNeedNum": 1,
+      "spectator": false
+    },
+    {
+      "id": 36,
+      "grouponType": 7,
+      "rank": 2,
+      "awardType": 65,
+      "awardParam": 1000,
+      "needNum": 10,
+      "selfNeedNum": 1,
+      "spectator": false
+    },
+    {
+      "id": 37,
+      "grouponType": 7,
+      "rank": 3,
+      "awardType": 65,
+      "awardParam": 2000,
+      "needNum": 20,
+      "selfNeedNum": 1,
+      "spectator": false
+    },
+    {
+      "id": 38,
+      "grouponType": 7,
+      "rank": 1,
+      "awardType": 4,
+      "awardParam": 30000,
+      "needNum": 5,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 39,
+      "grouponType": 7,
+      "rank": 2,
+      "awardType": 4,
+      "awardParam": 60000,
+      "needNum": 10,
+      "selfNeedNum": 0,
+      "spectator": true
+    },
+    {
+      "id": 40,
+      "grouponType": 7,
+      "rank": 3,
+      "awardType": 4,
+      "awardParam": 90000,
+      "needNum": 20,
+      "selfNeedNum": 0,
+      "spectator": true
+    }
+  ],
+  "legacyTemplates": [
+    {
+      "id": 1,
+      "grouponType": 1,
+      "rank": 1,
+      "awardType": 10,
+      "awardParam": 100,
+      "needNum": 10,
+      "selfNeedNum": 0,
+      "spectator": false
+    },
+    {
+      "id": 2,
+      "grouponType": 1,
+      "rank": 2,
+      "awardType": 4,
+      "awardParam": 100000,
+      "needNum": 20,
+      "selfNeedNum": 0,
+      "spectator": false
+    },
+    {
+      "id": 3,
+      "grouponType": 1,
+      "rank": 3,
+      "awardType": 30,
+      "awardParam": 3000,
+      "needNum": 50,
+      "selfNeedNum": 0,
+      "spectator": false
+    },
+    {
+      "id": 4,
+      "grouponType": 1,
+      "rank": 4,
+      "awardType": 5,
+      "awardParam": 5000,
+      "needNum": 100,
+      "selfNeedNum": 0,
+      "spectator": false
+    },
+    {
+      "id": 5,
+      "grouponType": 2,
+      "rank": 1,
+      "awardType": 50,
+      "awardParam": 30,
+      "needNum": 1,
+      "selfNeedNum": 0,
+      "spectator": false
+    },
+    {
+      "id": 6,
+      "grouponType": 2,
+      "rank": 2,
+      "awardType": 51,
+      "awardParam": 20,
+      "needNum": 3,
+      "selfNeedNum": 0,
+      "spectator": false
+    },
+    {
+      "id": 7,
+      "grouponType": 2,
+      "rank": 3,
+      "awardType": 52,
+      "awardParam": 5,
+      "needNum": 6,
+      "selfNeedNum": 0,
+      "spectator": false
+    },
+    {
+      "id": 8,
+      "grouponType": 3,
+      "rank": 1,
+      "awardType": 6,
+      "awardParam": 400,
+      "needNum": 50,
+      "selfNeedNum": 2,
+      "spectator": false
+    },
+    {
+      "id": 9,
+      "grouponType": 3,
+      "rank": 2,
+      "awardType": 6,
+      "awardParam": 500,
+      "needNum": 75,
+      "selfNeedNum": 3,
+      "spectator": false
+    },
+    {
+      "id": 10,
+      "grouponType": 4,
+      "rank": 1,
+      "awardType": 6,
+      "awardParam": 500,
+      "needNum": 75,
+      "selfNeedNum": 3,
+      "spectator": false
+    },
+    {
+      "id": 11,
+      "grouponType": 4,
+      "rank": 2,
+      "awardType": 6,
+      "awardParam": 600,
+      "needNum": 100,
+      "selfNeedNum": 4,
+      "spectator": false
+    }
+  ],
+  "spiritBeastNames": {
+    "3": "角龙",
+    "4": "蟠龙",
+    "5": "应龙"
+  },
+  "rules": {
+    "minPlayerLevel": 20,
+    "scheduleMode": "all_open",
+    "buildingTypeForTree": "SPIRIT_SPRING",
+    "buildingTypeForShop": "BANK",
+    "mingyueHeroTemplateId": "hero_gen_211",
+    "statsCacheTtlMs": 5000
+  }
+}

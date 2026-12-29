@@ -1,0 +1,135 @@
+{
+  "cooldowns": [
+    {
+      "idcooldown": 1,
+      "idconsume_tip": 1,
+      "name": "battle",
+      "desc": "战斗",
+      "gold_consume": 3
+    },
+    {
+      "idcooldown": 2,
+      "idconsume_tip": 2,
+      "name": "enchant",
+      "desc": "强化",
+      "gold_consume": 1
+    },
+    {
+      "idcooldown": 3,
+      "idconsume_tip": 6,
+      "name": "challenge",
+      "desc": "竞技场",
+      "gold_consume": 1
+    },
+    {
+      "idcooldown": 4,
+      "idconsume_tip": null,
+      "name": "monster_help",
+      "desc": "协助降妖",
+      "gold_consume": null
+    },
+    {
+      "idcooldown": 5,
+      "idconsume_tip": null,
+      "name": "demon",
+      "desc": "魔王的逆袭",
+      "gold_consume": null
+    },
+    {
+      "idcooldown": 6,
+      "idconsume_tip": 74,
+      "name": "pointrace",
+      "desc": "分组积分赛",
+      "gold_consume": 1
+    }
+  ],
+  "battleCds": [
+    {
+      "id": 21,
+      "cd_time": 10
+    },
+    {
+      "id": 22,
+      "cd_time": 20
+    },
+    {
+      "id": 23,
+      "cd_time": 30
+    },
+    {
+      "id": 24,
+      "cd_time": 40
+    },
+    {
+      "id": 25,
+      "cd_time": 50
+    },
+    {
+      "id": 26,
+      "cd_time": 60
+    },
+    {
+      "id": 27,
+      "cd_time": 120
+    },
+    {
+      "id": 28,
+      "cd_time": 180
+    },
+    {
+      "id": 29,
+      "cd_time": 300
+    },
+    {
+      "id": 30,
+      "cd_time": 600
+    },
+    {
+      "id": 31,
+      "cd_time": 900
+    },
+    {
+      "id": 32,
+      "cd_time": 1800
+    },
+    {
+      "id": 33,
+      "cd_time": 3600
+    },
+    {
+      "id": 34,
+      "cd_time": 5400
+    },
+    {
+      "id": 35,
+      "cd_time": 7200
+    }
+  ],
+  "hooks": {
+    "battle": {
+      "mode": "FAIL_COUNT",
+      "failThreshold": 3
+    },
+    "enchant": {
+      "mode": "SUCCESS_INTERVAL",
+      "successThreshold": 8,
+      "cdTierIndex": 0
+    },
+    "challenge": {
+      "mode": "FAIL_COUNT",
+      "failThreshold": 3
+    },
+    "monster_help": {
+      "mode": "EXTERNAL_TRIGGER",
+      "clearable": false
+    },
+    "demon": {
+      "mode": "EXTERNAL_TRIGGER",
+      "clearable": false
+    },
+    "pointrace": {
+      "mode": "FAIL_COUNT",
+      "failThreshold": 3
+    }
+  }
+}

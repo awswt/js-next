@@ -1,0 +1,78 @@
+{
+  "items": [
+    {
+      "id": 1,
+      "shop_type": 2,
+      "treasure_type": 4,
+      "param1": 200000,
+      "cost_type": 99,
+      "cost_param1": 100,
+      "quality": 5
+    },
+    {
+      "id": 2,
+      "shop_type": 2,
+      "treasure_type": 4,
+      "param1": 2000000,
+      "cost_type": 99,
+      "cost_param1": 1000,
+      "quality": 5
+    },
+    {
+      "id": 3,
+      "shop_type": 2,
+      "treasure_type": 18,
+      "param1": 200,
+      "cost_type": 99,
+      "cost_param1": 100,
+      "quality": 5
+    },
+    {
+      "id": 4,
+      "shop_type": 2,
+      "treasure_type": 18,
+      "param1": 2000,
+      "cost_type": 99,
+      "cost_param1": 1000,
+      "quality": 5
+    },
+    {
+      "id": 5,
+      "shop_type": 2,
+      "treasure_type": 88,
+      "param1": 1,
+      "cost_type": 99,
+      "cost_param1": 9000,
+      "quality": 5
+    },
+    {
+      "id": 6,
+      "shop_type": 1,
+      "treasure_type": 4,
+      "param1": 20000,
+      "cost_type": 79,
+      "cost_param1": 1000,
+      "quality": 5
+    }
+  ],
+  "rules": {
+    "betShopType": 1,
+    "ladderShopType": 2,
+    "currencyByCostType": {
+      "79": {
+        "currencyId": "craft_bet_point",
+        "label": "争霸竞猜积分"
+      },
+      "99": {
+        "currencyId": "ladder_gift",
+        "label": "神赐"
+      }
+    }
+  },
+  "ladderGiftIncome": {
+    "enabled": true,
+    "winAmount": 50,
+    "loseAmount": 15,
+    "note": "为 ladder_gift（神赐，treasure_type=99「用于天梯密店消费使用」）提供日常天梯对战产出（js-next 原 playLadderMatch 仅发铜钱）。"
+  }
+}

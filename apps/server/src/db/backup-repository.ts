@@ -24,6 +24,7 @@ import { getP7DongtianGraveTables } from './p7-dongtian-grave.schema.js';
 import { getOnboardingTables } from './p96-onboarding.schema.js';
 import { lockPlayerRowForUpdate } from './repositories.js';
 import * as schema from './schema.js';
+import { getWave7FormationCoreBackupTables } from './wave7-formation-core.schema.js';
 import { getWp10Tables } from './wp10-equipment-tech.schema.js';
 
 export type BackupTableName = string;
@@ -93,6 +94,27 @@ const BACKUP_TABLE_EXCLUSIONS: Readonly<Record<string, string>> = {
   p9_wp13_craft_contexts: '跨服争霸赛赛程上下文：全服公共赛程状态',
   p9_wp13_craft_supports: '跨服争霸赛助威记录：关联跨玩家选手与赛程结算',
   p9_wp13_craft_signups: '跨服争霸赛报名快照：全服公共匹配与排名池',
+  // 阶段 7 新增表存档备份排除项（防回档刷冷却/重复领奖/篡改竞技与公共赛季状态）
+  'wave7_player_cooldowns': '战斗冷却计时状态，回档抹除冷却可绕过挑战间隔',
+  'wave7_cooldown_clear_orders': '元宝清除冷却订单凭证，资金核销不可随存档回滚',
+  'wave7_wood_war_profiles': '木人桩日榜成绩与领奖状态，回档可篡改排行或重复领奖',
+  'wave7_wood_war_daily_best': '木人桩跨玩家每日排行榜公共数据，不回滚',
+  'wave7_wood_war_settlements': '木人桩日结发奖防重凭证，回滚会导致重复发奖',
+  'wave7_idle_meditation': '打坐冥想挂机计时器，排除回档重置挂机时长重刷经验',
+  'wave7_formation_core_orders': '洛书阵核扣费/分解/凝练幂等订单凭证，防回档重刷',
+  'wave7_battle_report_chat_cards': '聊天战报卡片关联表，聊天消息与战报本身不回滚',
+  'wave7_draft_sessions': '双人 Draft 实时对局公共状态，单方回档破坏对手对局',
+  'wave7_teamfight_member_points': '团队争霸赛季积分公共竞技数据，不随个人存档回滚',
+  'wave7_teamfight_point_logs': '团队争霸积分事件流水审计，不可回滚重刷',
+  'wave7_teamfight_point_settlements': '团队争霸赛季奖励发放防重凭证',
+  'wave7_shop_purchase_orders': '旧商店购买幂等订单凭证，防回档重买重领',
+  'wave7_craft_bet_seasons': '武道会押注赛季赛程与锦标赛公共数据，全服共享不回滚',
+  'wave7_craft_bet_entries': '押注竞猜答题记录，绑定公共赛季答案不可回滚篡改',
+  'wave7_craft_bet_matches': '押注竞猜锦标赛战报与结果公共数据，不回滚',
+  'wave7_craft_bet_season_settlements': '押注竞猜赛季结算与礼包领取防重凭证',
+  'wave7_craft_support_reward_claims': '争霸助威获胜奖励核销凭证，防回档重复领奖',
+  'wave7_club_groupon_claims': '俱乐部团购福利会领奖凭证，回滚可重复领取团购奖励',
+  'wave7_anti_addiction_daily': '防沉迷每日在线累计与锁定状态，合规要求不可回档绕过',
 };
 
 const PLAYER_TABLE_NAME = 'players';
@@ -218,6 +240,9 @@ function listBackupTables(): BackupTableSpec[] {
   for (const [key, value] of Object.entries(getP7PveTowersTables())) consider(key, value);
   for (const [key, value] of Object.entries(getP7DongtianGraveTables())) consider(key, value);
   for (const [key, value] of Object.entries(getOnboardingTables())) consider(key, value);
+  for (const [key, value] of Object.entries(getWave7FormationCoreBackupTables())) {
+    consider(key, value);
+  }
 
   const root = ordered.find((spec) => spec.key === 'players');
   const rest = ordered.filter((spec) => spec.key !== 'players');

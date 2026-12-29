@@ -1,0 +1,2659 @@
+{
+  "achievements": [
+    {
+      "idachievement": 1,
+      "name": "天下第一",
+      "desc": "赢得争霸赛冠军",
+      "color": 5,
+      "param0": 1,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 2,
+      "name": "万王之王",
+      "desc": "在天下第一武道会中击败来自所有服务器的争霸赛冠军们，夺得总冠军所获的终极称号",
+      "color": 5,
+      "param0": 1,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 3,
+      "name": "将神神策",
+      "desc": "在将神战术精英赛中击败来自所有服务器的争霸赛冠军们，夺得总冠军所获的终极称号",
+      "color": 5,
+      "param0": 1,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 4,
+      "name": "盖世英雄",
+      "desc": "在天下第一武道会中获得亚军",
+      "color": 5,
+      "param0": 1,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 5,
+      "name": "登峰造极",
+      "desc": "在天下第一武道会中获得第3到第4名",
+      "color": 5,
+      "param0": 1,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 6,
+      "name": "超凡入圣",
+      "desc": "在天下第一武道会中获得第5到第8名",
+      "color": 5,
+      "param0": 1,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 7,
+      "name": "威震八方",
+      "desc": "在天下第一武道会中获得第9到第16名",
+      "color": 5,
+      "param0": 1,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 8,
+      "name": "王者之师",
+      "desc": "在天下第一武道会中获得第17到第32名",
+      "color": 5,
+      "param0": 1,
+      "time_limit": 2592000
+    },
+    {
+      "idachievement": 9,
+      "name": "巅峰主宰",
+      "desc": "在全网巅峰赛中击败来自所有服务器的争霸赛冠军们，夺得总冠军所获的终极称号",
+      "color": 5,
+      "param0": 1,
+      "time_limit": 31536000
+    },
+    {
+      "idachievement": 10,
+      "name": "独领风骚",
+      "desc": "在全网巅峰赛中获得亚军",
+      "color": 5,
+      "param0": 1,
+      "time_limit": 31536000
+    },
+    {
+      "idachievement": 11,
+      "name": "威震寰宇",
+      "desc": "在全网巅峰赛中获得第3到第4名",
+      "color": 5,
+      "param0": 1,
+      "time_limit": 31536000
+    },
+    {
+      "idachievement": 12,
+      "name": "旷世英豪",
+      "desc": "在全网巅峰赛中获得第5到第8名",
+      "color": 5,
+      "param0": 1,
+      "time_limit": 31536000
+    },
+    {
+      "idachievement": 13,
+      "name": "一代豪杰",
+      "desc": "在全网巅峰赛中获得第9到第16名",
+      "color": 5,
+      "param0": 1,
+      "time_limit": 31536000
+    },
+    {
+      "idachievement": 14,
+      "name": "天降雄狮",
+      "desc": "在全网巅峰赛中获得第17到第32名",
+      "color": 5,
+      "param0": 1,
+      "time_limit": 31536000
+    }
+  ],
+  "runeTemplateNames": {
+    "1": "1级伤害符石",
+    "2": "2级伤害符石",
+    "3": "3级伤害符石",
+    "4": "4级伤害符石",
+    "5": "5级伤害符石",
+    "6": "6级伤害符石",
+    "7": "7级伤害符石",
+    "8": "8级伤害符石",
+    "9": "9级伤害符石",
+    "10": "10级伤害符石",
+    "11": "1级免伤符石",
+    "12": "2级免伤符石",
+    "13": "3级免伤符石",
+    "14": "4级免伤符石",
+    "15": "5级免伤符石",
+    "16": "6级免伤符石",
+    "17": "7级免伤符石",
+    "18": "8级免伤符石",
+    "19": "9级免伤符石",
+    "20": "10级免伤符石",
+    "21": "1级固伤符石",
+    "22": "2级固伤符石",
+    "23": "3级固伤符石",
+    "24": "4级固伤符石",
+    "25": "5级固伤符石",
+    "26": "6级固伤符石",
+    "27": "7级固伤符石",
+    "28": "8级固伤符石",
+    "29": "9级固伤符石",
+    "30": "10级固伤符石",
+    "31": "1级固免符石",
+    "32": "2级固免符石",
+    "33": "3级固免符石",
+    "34": "4级固免符石",
+    "35": "5级固免符石",
+    "36": "6级固免符石",
+    "37": "7级固免符石",
+    "38": "8级固免符石",
+    "39": "9级固免符石",
+    "40": "10级固免符石",
+    "41": "1级武力符石",
+    "42": "2级武力符石",
+    "43": "3级武力符石",
+    "44": "4级武力符石",
+    "45": "5级武力符石",
+    "46": "6级武力符石",
+    "47": "7级武力符石",
+    "48": "8级武力符石",
+    "49": "9级武力符石",
+    "50": "10级武力符石",
+    "51": "1级统帅符石",
+    "52": "2级统帅符石",
+    "53": "3级统帅符石",
+    "54": "4级统帅符石",
+    "55": "5级统帅符石",
+    "56": "6级统帅符石",
+    "57": "7级统帅符石",
+    "58": "8级统帅符石",
+    "59": "9级统帅符石",
+    "60": "10级统帅符石",
+    "61": "1级智力符石",
+    "62": "2级智力符石",
+    "63": "3级智力符石",
+    "64": "4级智力符石",
+    "65": "5级智力符石",
+    "66": "6级智力符石",
+    "67": "7级智力符石",
+    "68": "8级智力符石",
+    "69": "9级智力符石",
+    "70": "10级智力符石",
+    "71": "1级英勇符石",
+    "72": "2级英勇符石",
+    "73": "3级英勇符石",
+    "74": "4级英勇符石",
+    "75": "5级英勇符石",
+    "76": "6级英勇符石",
+    "77": "7级英勇符石",
+    "78": "8级英勇符石",
+    "79": "9级英勇符石",
+    "80": "10级英勇符石",
+    "81": "1级韧性符石",
+    "82": "2级韧性符石",
+    "83": "3级韧性符石",
+    "84": "4级韧性符石",
+    "85": "5级韧性符石",
+    "86": "6级韧性符石",
+    "87": "7级韧性符石",
+    "88": "8级韧性符石",
+    "89": "9级韧性符石",
+    "90": "10级韧性符石"
+  },
+  "starSpiritNodeNames": {
+    "spirit_qinglong": "青龙星灵",
+    "spirit_baihu": "白虎星灵",
+    "spirit_zhuque": "朱雀星灵",
+    "spirit_xuanwu": "玄武星灵",
+    "spirit_qinglong_core": "青龙·心宿",
+    "spirit_xuanwu_core": "玄武·斗宿",
+    "spirit_orig_2": "角宿一",
+    "spirit_orig_4": "角宿二",
+    "spirit_orig_6": "角宿三",
+    "spirit_orig_8": "角宿四",
+    "spirit_orig_10": "角宿五",
+    "spirit_orig_12": "角宿六",
+    "spirit_orig_14": "角宿七",
+    "spirit_orig_16": "亢宿一",
+    "spirit_orig_18": "亢宿二",
+    "spirit_orig_20": "亢宿三",
+    "spirit_orig_22": "亢宿四",
+    "spirit_orig_24": "亢宿五",
+    "spirit_orig_26": "亢宿六",
+    "spirit_orig_28": "亢宿七",
+    "spirit_orig_30": "氐宿一",
+    "spirit_orig_32": "氐宿二",
+    "spirit_orig_34": "氐宿三",
+    "spirit_orig_36": "氐宿四",
+    "spirit_orig_38": "氐宿五",
+    "spirit_orig_40": "氐宿六",
+    "spirit_orig_42": "氐宿七",
+    "spirit_orig_44": "房宿一",
+    "spirit_orig_46": "房宿二",
+    "spirit_orig_48": "房宿三",
+    "spirit_orig_50": "房宿四",
+    "spirit_orig_52": "房宿五",
+    "spirit_orig_54": "房宿六",
+    "spirit_orig_56": "房宿七",
+    "spirit_orig_58": "心宿一",
+    "spirit_orig_60": "心宿二",
+    "spirit_orig_62": "心宿三",
+    "spirit_orig_64": "心宿四",
+    "spirit_orig_66": "心宿五",
+    "spirit_orig_68": "心宿六",
+    "spirit_orig_70": "心宿七",
+    "spirit_orig_72": "尾宿一",
+    "spirit_orig_74": "尾宿二",
+    "spirit_orig_76": "尾宿三",
+    "spirit_orig_78": "尾宿四",
+    "spirit_orig_80": "尾宿五",
+    "spirit_orig_82": "尾宿六",
+    "spirit_orig_84": "尾宿七",
+    "spirit_orig_86": "箕宿一",
+    "spirit_orig_88": "箕宿二",
+    "spirit_orig_90": "箕宿三",
+    "spirit_orig_92": "箕宿四",
+    "spirit_orig_94": "箕宿五",
+    "spirit_orig_96": "箕宿六",
+    "spirit_orig_98": "箕宿七",
+    "spirit_orig_100": "斗宿一",
+    "spirit_orig_102": "斗宿二",
+    "spirit_orig_104": "斗宿三",
+    "spirit_orig_106": "斗宿四",
+    "spirit_orig_108": "斗宿五",
+    "spirit_orig_110": "斗宿六",
+    "spirit_orig_112": "斗宿七",
+    "spirit_orig_114": "牛宿一",
+    "spirit_orig_116": "牛宿二",
+    "spirit_orig_118": "牛宿三",
+    "spirit_orig_120": "牛宿四",
+    "spirit_orig_122": "牛宿五",
+    "spirit_orig_124": "牛宿六",
+    "spirit_orig_126": "牛宿七",
+    "spirit_orig_128": "女宿一",
+    "spirit_orig_130": "女宿二",
+    "spirit_orig_132": "女宿三",
+    "spirit_orig_134": "女宿四",
+    "spirit_orig_136": "女宿五",
+    "spirit_orig_138": "女宿六",
+    "spirit_orig_140": "女宿七",
+    "spirit_orig_142": "虚宿一",
+    "spirit_orig_144": "虚宿二",
+    "spirit_orig_146": "虚宿三",
+    "spirit_orig_148": "虚宿四",
+    "spirit_orig_150": "虚宿五",
+    "spirit_orig_152": "虚宿六",
+    "spirit_orig_154": "虚宿七",
+    "spirit_orig_156": "危宿一",
+    "spirit_orig_158": "危宿二",
+    "spirit_orig_160": "危宿三",
+    "spirit_orig_162": "危宿四",
+    "spirit_orig_164": "危宿五",
+    "spirit_orig_166": "危宿六",
+    "spirit_orig_168": "危宿七",
+    "spirit_orig_170": "室宿一",
+    "spirit_orig_172": "室宿二",
+    "spirit_orig_174": "室宿三",
+    "spirit_orig_176": "室宿四",
+    "spirit_orig_178": "室宿五",
+    "spirit_orig_180": "室宿六",
+    "spirit_orig_182": "室宿七",
+    "spirit_orig_184": "壁宿一",
+    "spirit_orig_186": "壁宿二",
+    "spirit_orig_188": "壁宿三",
+    "spirit_orig_190": "壁宿四",
+    "spirit_orig_192": "壁宿五",
+    "spirit_orig_194": "壁宿六",
+    "spirit_orig_196": "壁宿七",
+    "spirit_orig_198": "奎宿一",
+    "spirit_orig_200": "奎宿二",
+    "spirit_orig_202": "奎宿三",
+    "spirit_orig_204": "奎宿四",
+    "spirit_orig_206": "奎宿五",
+    "spirit_orig_208": "奎宿六",
+    "spirit_orig_210": "奎宿七",
+    "spirit_orig_212": "娄宿一",
+    "spirit_orig_214": "娄宿二",
+    "spirit_orig_216": "娄宿三",
+    "spirit_orig_218": "娄宿四",
+    "spirit_orig_220": "娄宿五",
+    "spirit_orig_222": "娄宿六",
+    "spirit_orig_224": "娄宿七",
+    "spirit_orig_226": "胃宿一",
+    "spirit_orig_228": "胃宿二",
+    "spirit_orig_230": "胃宿三",
+    "spirit_orig_232": "胃宿四",
+    "spirit_orig_234": "胃宿五",
+    "spirit_orig_236": "胃宿六",
+    "spirit_orig_238": "胃宿七",
+    "spirit_orig_240": "昴宿一",
+    "spirit_orig_242": "昴宿二",
+    "spirit_orig_244": "昴宿三",
+    "spirit_orig_246": "昴宿四",
+    "spirit_orig_248": "昴宿五",
+    "spirit_orig_250": "昴宿六",
+    "spirit_orig_252": "昴宿七",
+    "spirit_orig_254": "毕宿一",
+    "spirit_orig_256": "毕宿二",
+    "spirit_orig_258": "毕宿三",
+    "spirit_orig_260": "毕宿四",
+    "spirit_orig_262": "毕宿五",
+    "spirit_orig_264": "毕宿六",
+    "spirit_orig_266": "毕宿七",
+    "spirit_orig_268": "觜宿一",
+    "spirit_orig_270": "觜宿二",
+    "spirit_orig_272": "觜宿三",
+    "spirit_orig_274": "觜宿四",
+    "spirit_orig_276": "觜宿五",
+    "spirit_orig_278": "觜宿六",
+    "spirit_orig_280": "觜宿七",
+    "spirit_orig_282": "参宿一",
+    "spirit_orig_284": "参宿二",
+    "spirit_orig_286": "参宿三",
+    "spirit_orig_288": "参宿四",
+    "spirit_orig_290": "参宿五",
+    "spirit_orig_292": "参宿六",
+    "spirit_orig_294": "参宿七",
+    "spirit_orig_296": "井宿一",
+    "spirit_orig_298": "井宿二",
+    "spirit_orig_300": "井宿三",
+    "spirit_orig_302": "井宿四",
+    "spirit_orig_304": "井宿五",
+    "spirit_orig_306": "井宿六",
+    "spirit_orig_308": "井宿七",
+    "spirit_orig_310": "鬼宿一",
+    "spirit_orig_312": "鬼宿二",
+    "spirit_orig_314": "鬼宿三",
+    "spirit_orig_316": "鬼宿四",
+    "spirit_orig_318": "鬼宿五",
+    "spirit_orig_320": "鬼宿六",
+    "spirit_orig_322": "鬼宿七",
+    "spirit_orig_324": "柳宿一",
+    "spirit_orig_326": "柳宿二",
+    "spirit_orig_328": "柳宿三",
+    "spirit_orig_330": "柳宿四",
+    "spirit_orig_332": "柳宿五",
+    "spirit_orig_334": "柳宿六",
+    "spirit_orig_336": "柳宿七",
+    "spirit_orig_338": "星宿一",
+    "spirit_orig_340": "星宿二",
+    "spirit_orig_342": "星宿三",
+    "spirit_orig_344": "星宿四",
+    "spirit_orig_346": "星宿五",
+    "spirit_orig_348": "星宿六",
+    "spirit_orig_350": "星宿七",
+    "spirit_orig_352": "张宿一",
+    "spirit_orig_354": "张宿二",
+    "spirit_orig_356": "张宿三",
+    "spirit_orig_358": "张宿四",
+    "spirit_orig_360": "张宿五",
+    "spirit_orig_362": "张宿六",
+    "spirit_orig_364": "张宿七",
+    "spirit_orig_366": "翼宿一",
+    "spirit_orig_368": "翼宿二",
+    "spirit_orig_370": "翼宿三",
+    "spirit_orig_372": "翼宿四",
+    "spirit_orig_374": "翼宿五",
+    "spirit_orig_376": "翼宿六",
+    "spirit_orig_378": "翼宿七",
+    "spirit_orig_380": "轸宿一",
+    "spirit_orig_382": "轸宿二",
+    "spirit_orig_384": "轸宿三",
+    "spirit_orig_386": "轸宿四",
+    "spirit_orig_388": "轸宿五",
+    "spirit_orig_390": "轸宿六",
+    "spirit_orig_392": "轸宿七"
+  },
+  "techTreeNodeNames": {
+    "tech_military_atk": "兵器锻造",
+    "tech_military_def": "甲胄工艺",
+    "tech_military_hp": "兵员整编",
+    "tech_economy_copper": "通商理财",
+    "tech_economy_spirit": "聚灵阵",
+    "tech_spirit_crit": "星辉淬体",
+    "tech_spirit_rage": "凝神聚气",
+    "tech_orig_1": "护命符",
+    "tech_orig_2": "磨砺兵器",
+    "tech_orig_3": "加厚盔甲",
+    "tech_orig_4": "精工法器",
+    "tech_orig_5": "佩饰附魔",
+    "tech_orig_6": "武器附魔",
+    "tech_orig_7": "盔甲附魔",
+    "tech_orig_8": "法器附魔",
+    "tech_orig_9": "突击训练",
+    "tech_orig_10": "结阵训练",
+    "tech_orig_11": "武术",
+    "tech_orig_12": "兵法",
+    "tech_orig_13": "仙术",
+    "tech_orig_14": "千里眼",
+    "tech_orig_15": "雾隐术",
+    "tech_orig_16": "天覆阵",
+    "tech_orig_17": "地载阵",
+    "tech_orig_18": "龙飞阵",
+    "tech_orig_19": "蛇蟠阵",
+    "tech_orig_20": "风扬阵",
+    "tech_orig_21": "虎翼阵",
+    "tech_orig_22": "鸟翔阵",
+    "tech_orig_23": "云垂阵",
+    "tech_orig_32": "天神加护",
+    "tech_orig_33": "撒豆成兵",
+    "tech_orig_34": "事必亲躬",
+    "tech_orig_35": "百战不殆",
+    "tech_orig_36": "寓教于战",
+    "tech_orig_37": "读书百卷",
+    "tech_orig_38": "木遁大法",
+    "tech_orig_39": "真火练法",
+    "tech_orig_40": "天眼通智",
+    "tech_orig_41": "巡查强化",
+    "tech_orig_42": "海纳百川"
+  },
+  "spiritBeastNames": {
+    "1": "虬龙",
+    "2": "蛟龙",
+    "3": "角龙",
+    "4": "蟠龙",
+    "5": "应龙",
+    "6": "黑龙",
+    "7": "白龙",
+    "8": "红龙",
+    "9": "青龙",
+    "10": "黄龙"
+  },
+  "spiritSkillInfo": {
+    "1": {
+      "name": "全军鼓舞",
+      "skillId": 3001,
+      "quality": 2,
+      "skillTypeName": "鼓舞"
+    },
+    "2": {
+      "name": "毁灭波动",
+      "skillId": 3002,
+      "quality": 2,
+      "skillTypeName": "固定伤害"
+    },
+    "3": {
+      "name": "再生神术",
+      "skillId": 3003,
+      "quality": 2,
+      "skillTypeName": "全体回血"
+    },
+    "4": {
+      "name": "战意高扬",
+      "skillId": 3004,
+      "quality": 3,
+      "skillTypeName": "振奋"
+    },
+    "5": {
+      "name": "破坏波动",
+      "skillId": 3005,
+      "quality": 2,
+      "skillTypeName": "碎甲伤害"
+    },
+    "7": {
+      "name": "毁灭波动·贰",
+      "skillId": 3012,
+      "quality": 2,
+      "skillTypeName": "固定伤害"
+    },
+    "8": {
+      "name": "毁灭波动·弎",
+      "skillId": 3013,
+      "quality": 3,
+      "skillTypeName": "固定伤害"
+    },
+    "9": {
+      "name": "毁灭波动·肆",
+      "skillId": 3014,
+      "quality": 3,
+      "skillTypeName": "固定伤害"
+    },
+    "10": {
+      "name": "毁灭波动·伍",
+      "skillId": 3015,
+      "quality": 4,
+      "skillTypeName": "固定伤害"
+    },
+    "11": {
+      "name": "毁灭波动·陆",
+      "skillId": 3016,
+      "quality": 4,
+      "skillTypeName": "固定伤害"
+    },
+    "12": {
+      "name": "毁灭波动·柒",
+      "skillId": 3017,
+      "quality": 4,
+      "skillTypeName": "固定伤害"
+    },
+    "13": {
+      "name": "毁灭波动·捌",
+      "skillId": 3018,
+      "quality": 5,
+      "skillTypeName": "固定伤害"
+    },
+    "14": {
+      "name": "毁灭波动·玖",
+      "skillId": 3019,
+      "quality": 5,
+      "skillTypeName": "固定伤害"
+    },
+    "15": {
+      "name": "毁灭波动·拾",
+      "skillId": 3020,
+      "quality": 5,
+      "skillTypeName": "固定伤害"
+    },
+    "16": {
+      "name": "寒冰波动",
+      "skillId": 3021,
+      "quality": 2,
+      "skillTypeName": "法术伤害"
+    },
+    "17": {
+      "name": "寒冰波动·贰",
+      "skillId": 3022,
+      "quality": 2,
+      "skillTypeName": "法术伤害"
+    },
+    "18": {
+      "name": "寒冰波动·弎",
+      "skillId": 3023,
+      "quality": 3,
+      "skillTypeName": "法术伤害"
+    },
+    "19": {
+      "name": "寒冰波动·肆",
+      "skillId": 3024,
+      "quality": 3,
+      "skillTypeName": "法术伤害"
+    },
+    "20": {
+      "name": "寒冰波动·伍",
+      "skillId": 3025,
+      "quality": 4,
+      "skillTypeName": "法术伤害"
+    },
+    "21": {
+      "name": "寒冰波动·陆",
+      "skillId": 3026,
+      "quality": 4,
+      "skillTypeName": "法术伤害"
+    },
+    "22": {
+      "name": "寒冰波动·柒",
+      "skillId": 3027,
+      "quality": 4,
+      "skillTypeName": "法术伤害"
+    },
+    "23": {
+      "name": "寒冰波动·捌",
+      "skillId": 3028,
+      "quality": 5,
+      "skillTypeName": "法术伤害"
+    },
+    "24": {
+      "name": "寒冰波动·玖",
+      "skillId": 3029,
+      "quality": 5,
+      "skillTypeName": "法术伤害"
+    },
+    "25": {
+      "name": "寒冰波动·拾",
+      "skillId": 3030,
+      "quality": 5,
+      "skillTypeName": "法术伤害"
+    },
+    "26": {
+      "name": "飞沙走石",
+      "skillId": 3031,
+      "quality": 2,
+      "skillTypeName": "物理伤害"
+    },
+    "27": {
+      "name": "飞沙走石·贰",
+      "skillId": 3032,
+      "quality": 2,
+      "skillTypeName": "物理伤害"
+    },
+    "28": {
+      "name": "飞沙走石·弎",
+      "skillId": 3033,
+      "quality": 3,
+      "skillTypeName": "物理伤害"
+    },
+    "29": {
+      "name": "飞沙走石·肆",
+      "skillId": 3034,
+      "quality": 3,
+      "skillTypeName": "物理伤害"
+    },
+    "30": {
+      "name": "飞沙走石·伍",
+      "skillId": 3035,
+      "quality": 4,
+      "skillTypeName": "物理伤害"
+    },
+    "31": {
+      "name": "飞沙走石·陆",
+      "skillId": 3036,
+      "quality": 4,
+      "skillTypeName": "物理伤害"
+    },
+    "32": {
+      "name": "飞沙走石·柒",
+      "skillId": 3037,
+      "quality": 4,
+      "skillTypeName": "物理伤害"
+    },
+    "33": {
+      "name": "飞沙走石·捌",
+      "skillId": 3038,
+      "quality": 5,
+      "skillTypeName": "物理伤害"
+    },
+    "34": {
+      "name": "飞沙走石·玖",
+      "skillId": 3039,
+      "quality": 5,
+      "skillTypeName": "物理伤害"
+    },
+    "35": {
+      "name": "飞沙走石·拾",
+      "skillId": 3040,
+      "quality": 5,
+      "skillTypeName": "物理伤害"
+    },
+    "36": {
+      "name": "毁天灭地",
+      "skillId": 3041,
+      "quality": 2,
+      "skillTypeName": "固定伤害"
+    },
+    "37": {
+      "name": "毁天灭地·贰",
+      "skillId": 3042,
+      "quality": 2,
+      "skillTypeName": "固定伤害"
+    },
+    "38": {
+      "name": "毁天灭地·弎",
+      "skillId": 3043,
+      "quality": 3,
+      "skillTypeName": "固定伤害"
+    },
+    "39": {
+      "name": "毁天灭地·肆",
+      "skillId": 3044,
+      "quality": 3,
+      "skillTypeName": "固定伤害"
+    },
+    "40": {
+      "name": "毁天灭地·伍",
+      "skillId": 3045,
+      "quality": 4,
+      "skillTypeName": "固定伤害"
+    },
+    "41": {
+      "name": "毁天灭地·陆",
+      "skillId": 3046,
+      "quality": 4,
+      "skillTypeName": "固定伤害"
+    },
+    "42": {
+      "name": "毁天灭地·柒",
+      "skillId": 3047,
+      "quality": 4,
+      "skillTypeName": "固定伤害"
+    },
+    "43": {
+      "name": "毁天灭地·捌",
+      "skillId": 3048,
+      "quality": 5,
+      "skillTypeName": "固定伤害"
+    },
+    "44": {
+      "name": "毁天灭地·玖",
+      "skillId": 3049,
+      "quality": 5,
+      "skillTypeName": "固定伤害"
+    },
+    "45": {
+      "name": "毁天灭地·拾",
+      "skillId": 3050,
+      "quality": 5,
+      "skillTypeName": "固定伤害"
+    },
+    "46": {
+      "name": "神龙缚",
+      "skillId": 3051,
+      "quality": 3,
+      "skillTypeName": "封技"
+    },
+    "47": {
+      "name": "神龙缚·贰",
+      "skillId": 3052,
+      "quality": 3,
+      "skillTypeName": "封技"
+    },
+    "48": {
+      "name": "神龙缚·弎",
+      "skillId": 3053,
+      "quality": 3,
+      "skillTypeName": "封技"
+    },
+    "49": {
+      "name": "神龙缚·肆",
+      "skillId": 3054,
+      "quality": 3,
+      "skillTypeName": "封技"
+    },
+    "50": {
+      "name": "神龙缚·伍",
+      "skillId": 3055,
+      "quality": 4,
+      "skillTypeName": "封技"
+    },
+    "51": {
+      "name": "神龙缚·陆",
+      "skillId": 3056,
+      "quality": 4,
+      "skillTypeName": "封技"
+    },
+    "52": {
+      "name": "神龙缚·柒",
+      "skillId": 3057,
+      "quality": 4,
+      "skillTypeName": "封技"
+    },
+    "53": {
+      "name": "神龙缚·捌",
+      "skillId": 3058,
+      "quality": 5,
+      "skillTypeName": "封技"
+    },
+    "54": {
+      "name": "神龙缚·玖",
+      "skillId": 3059,
+      "quality": 5,
+      "skillTypeName": "封技"
+    },
+    "55": {
+      "name": "神龙缚·拾",
+      "skillId": 3060,
+      "quality": 5,
+      "skillTypeName": "封技"
+    },
+    "57": {
+      "name": "破坏波动·贰",
+      "skillId": 3062,
+      "quality": 2,
+      "skillTypeName": "碎甲伤害"
+    },
+    "58": {
+      "name": "破坏波动·弎",
+      "skillId": 3063,
+      "quality": 3,
+      "skillTypeName": "碎甲伤害"
+    },
+    "59": {
+      "name": "破坏波动·肆",
+      "skillId": 3064,
+      "quality": 3,
+      "skillTypeName": "碎甲伤害"
+    },
+    "60": {
+      "name": "破坏波动·伍",
+      "skillId": 3065,
+      "quality": 4,
+      "skillTypeName": "碎甲伤害"
+    },
+    "61": {
+      "name": "破坏波动·陆",
+      "skillId": 3066,
+      "quality": 4,
+      "skillTypeName": "碎甲伤害"
+    },
+    "62": {
+      "name": "破坏波动·柒",
+      "skillId": 3067,
+      "quality": 4,
+      "skillTypeName": "碎甲伤害"
+    },
+    "63": {
+      "name": "破坏波动·捌",
+      "skillId": 3068,
+      "quality": 5,
+      "skillTypeName": "碎甲伤害"
+    },
+    "64": {
+      "name": "破坏波动·玖",
+      "skillId": 3069,
+      "quality": 5,
+      "skillTypeName": "碎甲伤害"
+    },
+    "65": {
+      "name": "破坏波动·拾",
+      "skillId": 3070,
+      "quality": 5,
+      "skillTypeName": "碎甲伤害"
+    },
+    "66": {
+      "name": "破法波动",
+      "skillId": 3071,
+      "quality": 2,
+      "skillTypeName": "破法伤害"
+    },
+    "67": {
+      "name": "破法波动·贰",
+      "skillId": 3072,
+      "quality": 2,
+      "skillTypeName": "破法伤害"
+    },
+    "68": {
+      "name": "破法波动·弎",
+      "skillId": 3073,
+      "quality": 3,
+      "skillTypeName": "破法伤害"
+    },
+    "69": {
+      "name": "破法波动·肆",
+      "skillId": 3074,
+      "quality": 3,
+      "skillTypeName": "破法伤害"
+    },
+    "70": {
+      "name": "破法波动·伍",
+      "skillId": 3075,
+      "quality": 4,
+      "skillTypeName": "破法伤害"
+    },
+    "71": {
+      "name": "破法波动·陆",
+      "skillId": 3076,
+      "quality": 4,
+      "skillTypeName": "破法伤害"
+    },
+    "72": {
+      "name": "破法波动·柒",
+      "skillId": 3077,
+      "quality": 4,
+      "skillTypeName": "破法伤害"
+    },
+    "73": {
+      "name": "破法波动·捌",
+      "skillId": 3078,
+      "quality": 5,
+      "skillTypeName": "破法伤害"
+    },
+    "74": {
+      "name": "破法波动·玖",
+      "skillId": 3079,
+      "quality": 5,
+      "skillTypeName": "破法伤害"
+    },
+    "75": {
+      "name": "破法波动·拾",
+      "skillId": 3080,
+      "quality": 5,
+      "skillTypeName": "破法伤害"
+    },
+    "76": {
+      "name": "九霄龙吟",
+      "skillId": 3081,
+      "quality": 4,
+      "skillTypeName": "扣怒伤害"
+    },
+    "77": {
+      "name": "九霄龙吟·贰",
+      "skillId": 3082,
+      "quality": 4,
+      "skillTypeName": "扣怒伤害"
+    },
+    "78": {
+      "name": "九霄龙吟·弎",
+      "skillId": 3083,
+      "quality": 4,
+      "skillTypeName": "扣怒伤害"
+    },
+    "79": {
+      "name": "九霄龙吟·肆",
+      "skillId": 3084,
+      "quality": 5,
+      "skillTypeName": "扣怒伤害"
+    },
+    "80": {
+      "name": "九霄龙吟·伍",
+      "skillId": 3085,
+      "quality": 5,
+      "skillTypeName": "扣怒伤害"
+    },
+    "81": {
+      "name": "九霄龙吟·陆",
+      "skillId": 3086,
+      "quality": 5,
+      "skillTypeName": "扣怒伤害"
+    },
+    "82": {
+      "name": "九霄龙吟·柒",
+      "skillId": 3087,
+      "quality": 5,
+      "skillTypeName": "扣怒伤害"
+    },
+    "83": {
+      "name": "九霄龙吟·捌",
+      "skillId": 3088,
+      "quality": 5,
+      "skillTypeName": "扣怒伤害"
+    },
+    "84": {
+      "name": "九霄龙吟·玖",
+      "skillId": 3089,
+      "quality": 5,
+      "skillTypeName": "扣怒伤害"
+    },
+    "85": {
+      "name": "九霄龙吟·拾",
+      "skillId": 3090,
+      "quality": 5,
+      "skillTypeName": "扣怒伤害"
+    },
+    "87": {
+      "name": "再生神术·贰",
+      "skillId": 3092,
+      "quality": 2,
+      "skillTypeName": "全体回血"
+    },
+    "88": {
+      "name": "再生神术·弎",
+      "skillId": 3093,
+      "quality": 3,
+      "skillTypeName": "全体回血"
+    },
+    "89": {
+      "name": "再生神术·肆",
+      "skillId": 3094,
+      "quality": 3,
+      "skillTypeName": "全体回血"
+    },
+    "90": {
+      "name": "再生神术·伍",
+      "skillId": 3095,
+      "quality": 4,
+      "skillTypeName": "全体回血"
+    },
+    "91": {
+      "name": "再生神术·陆",
+      "skillId": 3096,
+      "quality": 4,
+      "skillTypeName": "全体回血"
+    },
+    "92": {
+      "name": "再生神术·柒",
+      "skillId": 3097,
+      "quality": 4,
+      "skillTypeName": "全体回血"
+    },
+    "93": {
+      "name": "再生神术·捌",
+      "skillId": 3098,
+      "quality": 5,
+      "skillTypeName": "全体回血"
+    },
+    "94": {
+      "name": "再生神术·玖",
+      "skillId": 3099,
+      "quality": 5,
+      "skillTypeName": "全体回血"
+    },
+    "95": {
+      "name": "再生神术·拾",
+      "skillId": 3100,
+      "quality": 5,
+      "skillTypeName": "全体回血"
+    },
+    "96": {
+      "name": "再生龙吼",
+      "skillId": 3101,
+      "quality": 3,
+      "skillTypeName": "鼓舞回血"
+    },
+    "97": {
+      "name": "再生龙吼·贰",
+      "skillId": 3102,
+      "quality": 3,
+      "skillTypeName": "鼓舞回血"
+    },
+    "98": {
+      "name": "再生龙吼·弎",
+      "skillId": 3103,
+      "quality": 3,
+      "skillTypeName": "鼓舞回血"
+    },
+    "99": {
+      "name": "再生龙吼·肆",
+      "skillId": 3104,
+      "quality": 3,
+      "skillTypeName": "鼓舞回血"
+    },
+    "100": {
+      "name": "再生龙吼·伍",
+      "skillId": 3105,
+      "quality": 4,
+      "skillTypeName": "鼓舞回血"
+    },
+    "101": {
+      "name": "再生龙吼·陆",
+      "skillId": 3106,
+      "quality": 4,
+      "skillTypeName": "鼓舞回血"
+    },
+    "102": {
+      "name": "再生龙吼·柒",
+      "skillId": 3107,
+      "quality": 4,
+      "skillTypeName": "鼓舞回血"
+    },
+    "103": {
+      "name": "再生龙吼·捌",
+      "skillId": 3108,
+      "quality": 5,
+      "skillTypeName": "鼓舞回血"
+    },
+    "104": {
+      "name": "再生龙吼·玖",
+      "skillId": 3109,
+      "quality": 5,
+      "skillTypeName": "鼓舞回血"
+    },
+    "105": {
+      "name": "再生龙吼·拾",
+      "skillId": 3110,
+      "quality": 5,
+      "skillTypeName": "鼓舞回血"
+    },
+    "106": {
+      "name": "神龙摆尾",
+      "skillId": 3111,
+      "quality": 3,
+      "skillTypeName": "闪避回血"
+    },
+    "107": {
+      "name": "神龙摆尾·贰",
+      "skillId": 3112,
+      "quality": 3,
+      "skillTypeName": "闪避回血"
+    },
+    "108": {
+      "name": "神龙摆尾·弎",
+      "skillId": 3113,
+      "quality": 3,
+      "skillTypeName": "闪避回血"
+    },
+    "109": {
+      "name": "神龙摆尾·肆",
+      "skillId": 3114,
+      "quality": 3,
+      "skillTypeName": "闪避回血"
+    },
+    "110": {
+      "name": "神龙摆尾·伍",
+      "skillId": 3115,
+      "quality": 4,
+      "skillTypeName": "闪避回血"
+    },
+    "111": {
+      "name": "神龙摆尾·陆",
+      "skillId": 3116,
+      "quality": 4,
+      "skillTypeName": "闪避回血"
+    },
+    "112": {
+      "name": "神龙摆尾·柒",
+      "skillId": 3117,
+      "quality": 4,
+      "skillTypeName": "闪避回血"
+    },
+    "113": {
+      "name": "神龙摆尾·捌",
+      "skillId": 3118,
+      "quality": 5,
+      "skillTypeName": "闪避回血"
+    },
+    "114": {
+      "name": "神龙摆尾·玖",
+      "skillId": 3119,
+      "quality": 5,
+      "skillTypeName": "闪避回血"
+    },
+    "115": {
+      "name": "神龙摆尾·拾",
+      "skillId": 3120,
+      "quality": 5,
+      "skillTypeName": "闪避回血"
+    },
+    "116": {
+      "name": "守护神术",
+      "skillId": 3121,
+      "quality": 3,
+      "skillTypeName": "被动减伤"
+    },
+    "117": {
+      "name": "守护神术·贰",
+      "skillId": 3122,
+      "quality": 3,
+      "skillTypeName": "被动减伤"
+    },
+    "118": {
+      "name": "守护神术·弎",
+      "skillId": 3123,
+      "quality": 3,
+      "skillTypeName": "被动减伤"
+    },
+    "119": {
+      "name": "守护神术·肆",
+      "skillId": 3124,
+      "quality": 3,
+      "skillTypeName": "被动减伤"
+    },
+    "120": {
+      "name": "守护神术·伍",
+      "skillId": 3125,
+      "quality": 4,
+      "skillTypeName": "被动减伤"
+    },
+    "121": {
+      "name": "守护神术·陆",
+      "skillId": 3126,
+      "quality": 4,
+      "skillTypeName": "被动减伤"
+    },
+    "122": {
+      "name": "守护神术·柒",
+      "skillId": 3127,
+      "quality": 4,
+      "skillTypeName": "被动减伤"
+    },
+    "123": {
+      "name": "守护神术·捌",
+      "skillId": 3128,
+      "quality": 5,
+      "skillTypeName": "被动减伤"
+    },
+    "124": {
+      "name": "守护神术·玖",
+      "skillId": 3129,
+      "quality": 5,
+      "skillTypeName": "被动减伤"
+    },
+    "125": {
+      "name": "守护神术·拾",
+      "skillId": 3130,
+      "quality": 5,
+      "skillTypeName": "被动减伤"
+    },
+    "126": {
+      "name": "龙威显赫",
+      "skillId": 3131,
+      "quality": 3,
+      "skillTypeName": "主动减伤"
+    },
+    "127": {
+      "name": "龙威显赫·贰",
+      "skillId": 3132,
+      "quality": 3,
+      "skillTypeName": "主动减伤"
+    },
+    "128": {
+      "name": "龙威显赫·弎",
+      "skillId": 3133,
+      "quality": 3,
+      "skillTypeName": "主动减伤"
+    },
+    "129": {
+      "name": "龙威显赫·肆",
+      "skillId": 3134,
+      "quality": 3,
+      "skillTypeName": "主动减伤"
+    },
+    "130": {
+      "name": "龙威显赫·伍",
+      "skillId": 3135,
+      "quality": 4,
+      "skillTypeName": "主动减伤"
+    },
+    "131": {
+      "name": "龙威显赫·陆",
+      "skillId": 3136,
+      "quality": 4,
+      "skillTypeName": "主动减伤"
+    },
+    "132": {
+      "name": "龙威显赫·柒",
+      "skillId": 3137,
+      "quality": 4,
+      "skillTypeName": "主动减伤"
+    },
+    "133": {
+      "name": "龙威显赫·捌",
+      "skillId": 3138,
+      "quality": 5,
+      "skillTypeName": "主动减伤"
+    },
+    "134": {
+      "name": "龙威显赫·玖",
+      "skillId": 3139,
+      "quality": 5,
+      "skillTypeName": "主动减伤"
+    },
+    "135": {
+      "name": "龙威显赫·拾",
+      "skillId": 3140,
+      "quality": 5,
+      "skillTypeName": "主动减伤"
+    },
+    "136": {
+      "name": "神龙逆鳞",
+      "skillId": 3141,
+      "quality": 2,
+      "skillTypeName": "背水"
+    },
+    "137": {
+      "name": "神龙逆鳞·贰",
+      "skillId": 3142,
+      "quality": 2,
+      "skillTypeName": "背水"
+    },
+    "138": {
+      "name": "神龙逆鳞·弎",
+      "skillId": 3143,
+      "quality": 3,
+      "skillTypeName": "背水"
+    },
+    "139": {
+      "name": "神龙逆鳞·肆",
+      "skillId": 3144,
+      "quality": 3,
+      "skillTypeName": "背水"
+    },
+    "140": {
+      "name": "神龙逆鳞·伍",
+      "skillId": 3145,
+      "quality": 4,
+      "skillTypeName": "背水"
+    },
+    "141": {
+      "name": "神龙逆鳞·陆",
+      "skillId": 3146,
+      "quality": 4,
+      "skillTypeName": "背水"
+    },
+    "142": {
+      "name": "神龙逆鳞·柒",
+      "skillId": 3147,
+      "quality": 4,
+      "skillTypeName": "背水"
+    },
+    "143": {
+      "name": "神龙逆鳞·捌",
+      "skillId": 3148,
+      "quality": 5,
+      "skillTypeName": "背水"
+    },
+    "144": {
+      "name": "神龙逆鳞·玖",
+      "skillId": 3149,
+      "quality": 5,
+      "skillTypeName": "背水"
+    },
+    "145": {
+      "name": "神龙逆鳞·拾",
+      "skillId": 3150,
+      "quality": 5,
+      "skillTypeName": "背水"
+    },
+    "146": {
+      "name": "嗜血神咒",
+      "skillId": 3151,
+      "quality": 2,
+      "skillTypeName": "吸血"
+    },
+    "147": {
+      "name": "嗜血神咒·贰",
+      "skillId": 3152,
+      "quality": 2,
+      "skillTypeName": "吸血"
+    },
+    "148": {
+      "name": "嗜血神咒·弎",
+      "skillId": 3153,
+      "quality": 3,
+      "skillTypeName": "吸血"
+    },
+    "149": {
+      "name": "嗜血神咒·肆",
+      "skillId": 3154,
+      "quality": 3,
+      "skillTypeName": "吸血"
+    },
+    "150": {
+      "name": "嗜血神咒·伍",
+      "skillId": 3155,
+      "quality": 4,
+      "skillTypeName": "吸血"
+    },
+    "151": {
+      "name": "嗜血神咒·陆",
+      "skillId": 3156,
+      "quality": 4,
+      "skillTypeName": "吸血"
+    },
+    "152": {
+      "name": "嗜血神咒·柒",
+      "skillId": 3157,
+      "quality": 4,
+      "skillTypeName": "吸血"
+    },
+    "153": {
+      "name": "嗜血神咒·捌",
+      "skillId": 3158,
+      "quality": 5,
+      "skillTypeName": "吸血"
+    },
+    "154": {
+      "name": "嗜血神咒·玖",
+      "skillId": 3159,
+      "quality": 5,
+      "skillTypeName": "吸血"
+    },
+    "155": {
+      "name": "嗜血神咒·拾",
+      "skillId": 3160,
+      "quality": 5,
+      "skillTypeName": "吸血"
+    },
+    "156": {
+      "name": "净化神术",
+      "skillId": 3161,
+      "quality": 4,
+      "skillTypeName": "净化"
+    },
+    "157": {
+      "name": "驱散波动",
+      "skillId": 3162,
+      "quality": 4,
+      "skillTypeName": "驱散"
+    },
+    "158": {
+      "name": "二龙戏珠",
+      "skillId": 3163,
+      "quality": 4,
+      "skillTypeName": "再动"
+    },
+    "160": {
+      "name": "战意高扬·贰",
+      "skillId": 3165,
+      "quality": 5,
+      "skillTypeName": "振奋"
+    },
+    "161": {
+      "name": "战意高扬·弎",
+      "skillId": 3166,
+      "quality": 5,
+      "skillTypeName": "振奋"
+    },
+    "163": {
+      "name": "全军鼓舞·贰",
+      "skillId": 3168,
+      "quality": 5,
+      "skillTypeName": "鼓舞"
+    },
+    "164": {
+      "name": "全军鼓舞·弎",
+      "skillId": 3169,
+      "quality": 5,
+      "skillTypeName": "鼓舞"
+    },
+    "165": {
+      "name": "驱散波动·破灭",
+      "skillId": 3172,
+      "quality": 5,
+      "skillTypeName": "伤害驱散"
+    },
+    "166": {
+      "name": "超神龙缚",
+      "skillId": 3180,
+      "quality": 5,
+      "skillTypeName": "封技"
+    },
+    "167": {
+      "name": "超神龙缚·贰",
+      "skillId": 3182,
+      "quality": 5,
+      "skillTypeName": "封技"
+    },
+    "168": {
+      "name": "超神龙缚·叁",
+      "skillId": 3184,
+      "quality": 5,
+      "skillTypeName": "封技"
+    },
+    "180": {
+      "name": "超再生龙吼",
+      "skillId": 3200,
+      "quality": 5,
+      "skillTypeName": "鼓舞回血"
+    },
+    "181": {
+      "name": "超再生龙吼·贰",
+      "skillId": 3202,
+      "quality": 5,
+      "skillTypeName": "鼓舞回血"
+    },
+    "182": {
+      "name": "超再生龙吼·叁",
+      "skillId": 3204,
+      "quality": 5,
+      "skillTypeName": "鼓舞回血"
+    },
+    "183": {
+      "name": "狂吼",
+      "skillId": 3206,
+      "quality": 3,
+      "skillTypeName": "加暴击"
+    },
+    "184": {
+      "name": "狂吼·贰",
+      "skillId": 3207,
+      "quality": 3,
+      "skillTypeName": "加暴击"
+    },
+    "185": {
+      "name": "狂吼·弎",
+      "skillId": 3208,
+      "quality": 3,
+      "skillTypeName": "加暴击"
+    },
+    "186": {
+      "name": "狂吼·肆",
+      "skillId": 3209,
+      "quality": 3,
+      "skillTypeName": "加暴击"
+    },
+    "187": {
+      "name": "狂吼·伍",
+      "skillId": 3210,
+      "quality": 4,
+      "skillTypeName": "加暴击"
+    },
+    "188": {
+      "name": "狂吼·陆",
+      "skillId": 3211,
+      "quality": 4,
+      "skillTypeName": "加暴击"
+    },
+    "189": {
+      "name": "狂吼·柒",
+      "skillId": 3212,
+      "quality": 4,
+      "skillTypeName": "加暴击"
+    },
+    "190": {
+      "name": "狂吼·捌",
+      "skillId": 3213,
+      "quality": 5,
+      "skillTypeName": "加暴击"
+    },
+    "191": {
+      "name": "狂吼·玖",
+      "skillId": 3214,
+      "quality": 5,
+      "skillTypeName": "加暴击"
+    },
+    "192": {
+      "name": "狂吼·拾",
+      "skillId": 3215,
+      "quality": 5,
+      "skillTypeName": "加暴击"
+    },
+    "193": {
+      "name": "坚毅",
+      "skillId": 3216,
+      "quality": 3,
+      "skillTypeName": "加免爆"
+    },
+    "194": {
+      "name": "坚毅·贰",
+      "skillId": 3217,
+      "quality": 3,
+      "skillTypeName": "加免爆"
+    },
+    "195": {
+      "name": "坚毅·弎",
+      "skillId": 3218,
+      "quality": 3,
+      "skillTypeName": "加免爆"
+    },
+    "196": {
+      "name": "坚毅·肆",
+      "skillId": 3219,
+      "quality": 3,
+      "skillTypeName": "加免爆"
+    },
+    "197": {
+      "name": "坚毅·伍",
+      "skillId": 3220,
+      "quality": 4,
+      "skillTypeName": "加免爆"
+    },
+    "198": {
+      "name": "坚毅·陆",
+      "skillId": 3221,
+      "quality": 4,
+      "skillTypeName": "加免爆"
+    },
+    "199": {
+      "name": "坚毅·柒",
+      "skillId": 3222,
+      "quality": 4,
+      "skillTypeName": "加免爆"
+    },
+    "200": {
+      "name": "坚毅·捌",
+      "skillId": 3223,
+      "quality": 5,
+      "skillTypeName": "加免爆"
+    },
+    "201": {
+      "name": "坚毅·玖",
+      "skillId": 3224,
+      "quality": 5,
+      "skillTypeName": "加免爆"
+    },
+    "202": {
+      "name": "坚毅·拾",
+      "skillId": 3225,
+      "quality": 5,
+      "skillTypeName": "加免爆"
+    },
+    "203": {
+      "name": "怒吼",
+      "skillId": 3226,
+      "quality": 3,
+      "skillTypeName": "加攻击"
+    },
+    "204": {
+      "name": "怒吼·贰",
+      "skillId": 3227,
+      "quality": 3,
+      "skillTypeName": "加攻击"
+    },
+    "205": {
+      "name": "怒吼·弎",
+      "skillId": 3228,
+      "quality": 3,
+      "skillTypeName": "加攻击"
+    },
+    "206": {
+      "name": "怒吼·肆",
+      "skillId": 3229,
+      "quality": 3,
+      "skillTypeName": "加攻击"
+    },
+    "207": {
+      "name": "怒吼·伍",
+      "skillId": 3230,
+      "quality": 4,
+      "skillTypeName": "加攻击"
+    },
+    "208": {
+      "name": "怒吼·陆",
+      "skillId": 3231,
+      "quality": 4,
+      "skillTypeName": "加攻击"
+    },
+    "209": {
+      "name": "怒吼·柒",
+      "skillId": 3232,
+      "quality": 4,
+      "skillTypeName": "加攻击"
+    },
+    "210": {
+      "name": "怒吼·捌",
+      "skillId": 3233,
+      "quality": 5,
+      "skillTypeName": "加攻击"
+    },
+    "211": {
+      "name": "怒吼·玖",
+      "skillId": 3234,
+      "quality": 5,
+      "skillTypeName": "加攻击"
+    },
+    "212": {
+      "name": "怒吼·拾",
+      "skillId": 3235,
+      "quality": 5,
+      "skillTypeName": "加攻击"
+    },
+    "213": {
+      "name": "麟甲",
+      "skillId": 3236,
+      "quality": 3,
+      "skillTypeName": "加免伤"
+    },
+    "214": {
+      "name": "麟甲·贰",
+      "skillId": 3237,
+      "quality": 3,
+      "skillTypeName": "加免伤"
+    },
+    "215": {
+      "name": "麟甲·弎",
+      "skillId": 3238,
+      "quality": 3,
+      "skillTypeName": "加免伤"
+    },
+    "216": {
+      "name": "麟甲·肆",
+      "skillId": 3239,
+      "quality": 3,
+      "skillTypeName": "加免伤"
+    },
+    "217": {
+      "name": "麟甲·伍",
+      "skillId": 3240,
+      "quality": 4,
+      "skillTypeName": "加免伤"
+    },
+    "218": {
+      "name": "麟甲·陆",
+      "skillId": 3241,
+      "quality": 4,
+      "skillTypeName": "加免伤"
+    },
+    "219": {
+      "name": "麟甲·柒",
+      "skillId": 3242,
+      "quality": 4,
+      "skillTypeName": "加免伤"
+    },
+    "220": {
+      "name": "麟甲·捌",
+      "skillId": 3243,
+      "quality": 5,
+      "skillTypeName": "加免伤"
+    },
+    "221": {
+      "name": "麟甲·玖",
+      "skillId": 3244,
+      "quality": 5,
+      "skillTypeName": "加免伤"
+    },
+    "222": {
+      "name": "麟甲·拾",
+      "skillId": 3245,
+      "quality": 5,
+      "skillTypeName": "加免伤"
+    },
+    "223": {
+      "name": "庇护",
+      "skillId": 3246,
+      "quality": 3,
+      "skillTypeName": "加血物盾"
+    },
+    "224": {
+      "name": "庇护·贰",
+      "skillId": 3247,
+      "quality": 3,
+      "skillTypeName": "加血物盾"
+    },
+    "225": {
+      "name": "庇护·弎",
+      "skillId": 3248,
+      "quality": 3,
+      "skillTypeName": "加血物盾"
+    },
+    "226": {
+      "name": "庇护·肆",
+      "skillId": 3249,
+      "quality": 3,
+      "skillTypeName": "加血物盾"
+    },
+    "227": {
+      "name": "庇护·伍",
+      "skillId": 3250,
+      "quality": 4,
+      "skillTypeName": "加血物盾"
+    },
+    "228": {
+      "name": "庇护·陆",
+      "skillId": 3251,
+      "quality": 4,
+      "skillTypeName": "加血物盾"
+    },
+    "229": {
+      "name": "庇护·柒",
+      "skillId": 3252,
+      "quality": 4,
+      "skillTypeName": "加血物盾"
+    },
+    "230": {
+      "name": "庇护·捌",
+      "skillId": 3253,
+      "quality": 5,
+      "skillTypeName": "加血物盾"
+    },
+    "231": {
+      "name": "庇护·玖",
+      "skillId": 3254,
+      "quality": 5,
+      "skillTypeName": "加血物盾"
+    },
+    "232": {
+      "name": "庇护·拾",
+      "skillId": 3255,
+      "quality": 5,
+      "skillTypeName": "加血物盾"
+    },
+    "233": {
+      "name": "庇佑",
+      "skillId": 3256,
+      "quality": 3,
+      "skillTypeName": "加血法盾"
+    },
+    "234": {
+      "name": "庇佑·贰",
+      "skillId": 3257,
+      "quality": 3,
+      "skillTypeName": "加血法盾"
+    },
+    "235": {
+      "name": "庇佑·弎",
+      "skillId": 3258,
+      "quality": 3,
+      "skillTypeName": "加血法盾"
+    },
+    "236": {
+      "name": "庇佑·肆",
+      "skillId": 3259,
+      "quality": 3,
+      "skillTypeName": "加血法盾"
+    },
+    "237": {
+      "name": "庇佑·伍",
+      "skillId": 3260,
+      "quality": 4,
+      "skillTypeName": "加血法盾"
+    },
+    "238": {
+      "name": "庇佑·陆",
+      "skillId": 3261,
+      "quality": 4,
+      "skillTypeName": "加血法盾"
+    },
+    "239": {
+      "name": "庇佑·柒",
+      "skillId": 3262,
+      "quality": 4,
+      "skillTypeName": "加血法盾"
+    },
+    "240": {
+      "name": "庇佑·捌",
+      "skillId": 3263,
+      "quality": 5,
+      "skillTypeName": "加血法盾"
+    },
+    "241": {
+      "name": "庇佑·玖",
+      "skillId": 3264,
+      "quality": 5,
+      "skillTypeName": "加血法盾"
+    },
+    "242": {
+      "name": "庇佑·拾",
+      "skillId": 3265,
+      "quality": 5,
+      "skillTypeName": "加血法盾"
+    },
+    "243": {
+      "name": "荆棘",
+      "skillId": 3266,
+      "quality": 3,
+      "skillTypeName": "物理反弹"
+    },
+    "244": {
+      "name": "荆棘·贰",
+      "skillId": 3267,
+      "quality": 3,
+      "skillTypeName": "物理反弹"
+    },
+    "245": {
+      "name": "荆棘·弎",
+      "skillId": 3268,
+      "quality": 3,
+      "skillTypeName": "物理反弹"
+    },
+    "246": {
+      "name": "荆棘·肆",
+      "skillId": 3269,
+      "quality": 3,
+      "skillTypeName": "物理反弹"
+    },
+    "247": {
+      "name": "荆棘·伍",
+      "skillId": 3270,
+      "quality": 4,
+      "skillTypeName": "物理反弹"
+    },
+    "248": {
+      "name": "荆棘·陆",
+      "skillId": 3271,
+      "quality": 4,
+      "skillTypeName": "物理反弹"
+    },
+    "249": {
+      "name": "荆棘·柒",
+      "skillId": 3272,
+      "quality": 4,
+      "skillTypeName": "物理反弹"
+    },
+    "250": {
+      "name": "荆棘·捌",
+      "skillId": 3273,
+      "quality": 5,
+      "skillTypeName": "物理反弹"
+    },
+    "251": {
+      "name": "荆棘·玖",
+      "skillId": 3274,
+      "quality": 5,
+      "skillTypeName": "物理反弹"
+    },
+    "252": {
+      "name": "荆棘·拾",
+      "skillId": 3275,
+      "quality": 5,
+      "skillTypeName": "物理反弹"
+    },
+    "253": {
+      "name": "反射",
+      "skillId": 3276,
+      "quality": 3,
+      "skillTypeName": "法术反弹"
+    },
+    "254": {
+      "name": "反射·贰",
+      "skillId": 3277,
+      "quality": 3,
+      "skillTypeName": "法术反弹"
+    },
+    "255": {
+      "name": "反射·弎",
+      "skillId": 3278,
+      "quality": 3,
+      "skillTypeName": "法术反弹"
+    },
+    "256": {
+      "name": "反射·肆",
+      "skillId": 3279,
+      "quality": 3,
+      "skillTypeName": "法术反弹"
+    },
+    "257": {
+      "name": "反射·伍",
+      "skillId": 3280,
+      "quality": 4,
+      "skillTypeName": "法术反弹"
+    },
+    "258": {
+      "name": "反射·陆",
+      "skillId": 3281,
+      "quality": 4,
+      "skillTypeName": "法术反弹"
+    },
+    "259": {
+      "name": "反射·柒",
+      "skillId": 3282,
+      "quality": 4,
+      "skillTypeName": "法术反弹"
+    },
+    "260": {
+      "name": "反射·捌",
+      "skillId": 3283,
+      "quality": 5,
+      "skillTypeName": "法术反弹"
+    },
+    "261": {
+      "name": "反射·玖",
+      "skillId": 3284,
+      "quality": 5,
+      "skillTypeName": "法术反弹"
+    },
+    "262": {
+      "name": "反射·拾",
+      "skillId": 3285,
+      "quality": 5,
+      "skillTypeName": "法术反弹"
+    },
+    "263": {
+      "name": "奋起",
+      "skillId": 3286,
+      "quality": 3,
+      "skillTypeName": "新背水"
+    },
+    "264": {
+      "name": "奋起·贰",
+      "skillId": 3287,
+      "quality": 3,
+      "skillTypeName": "新背水"
+    },
+    "265": {
+      "name": "奋起·弎",
+      "skillId": 3288,
+      "quality": 3,
+      "skillTypeName": "新背水"
+    },
+    "266": {
+      "name": "奋起·肆",
+      "skillId": 3289,
+      "quality": 3,
+      "skillTypeName": "新背水"
+    },
+    "267": {
+      "name": "奋起·伍",
+      "skillId": 3290,
+      "quality": 4,
+      "skillTypeName": "新背水"
+    },
+    "268": {
+      "name": "奋起·陆",
+      "skillId": 3291,
+      "quality": 4,
+      "skillTypeName": "新背水"
+    },
+    "269": {
+      "name": "奋起·柒",
+      "skillId": 3292,
+      "quality": 4,
+      "skillTypeName": "新背水"
+    },
+    "270": {
+      "name": "奋起·捌",
+      "skillId": 3293,
+      "quality": 5,
+      "skillTypeName": "新背水"
+    },
+    "271": {
+      "name": "奋起·玖",
+      "skillId": 3294,
+      "quality": 5,
+      "skillTypeName": "新背水"
+    },
+    "272": {
+      "name": "奋起·拾",
+      "skillId": 3295,
+      "quality": 5,
+      "skillTypeName": "新背水"
+    },
+    "273": {
+      "name": "嗜血",
+      "skillId": 3296,
+      "quality": 3,
+      "skillTypeName": "新吸血"
+    },
+    "274": {
+      "name": "嗜血·贰",
+      "skillId": 3297,
+      "quality": 3,
+      "skillTypeName": "新吸血"
+    },
+    "275": {
+      "name": "嗜血·弎",
+      "skillId": 3298,
+      "quality": 3,
+      "skillTypeName": "新吸血"
+    },
+    "276": {
+      "name": "嗜血·肆",
+      "skillId": 3299,
+      "quality": 3,
+      "skillTypeName": "新吸血"
+    },
+    "277": {
+      "name": "嗜血·伍",
+      "skillId": 3300,
+      "quality": 4,
+      "skillTypeName": "新吸血"
+    },
+    "278": {
+      "name": "嗜血·陆",
+      "skillId": 3301,
+      "quality": 4,
+      "skillTypeName": "新吸血"
+    },
+    "279": {
+      "name": "嗜血·柒",
+      "skillId": 3302,
+      "quality": 4,
+      "skillTypeName": "新吸血"
+    },
+    "280": {
+      "name": "嗜血·捌",
+      "skillId": 3303,
+      "quality": 5,
+      "skillTypeName": "新吸血"
+    },
+    "281": {
+      "name": "嗜血·玖",
+      "skillId": 3304,
+      "quality": 5,
+      "skillTypeName": "新吸血"
+    },
+    "282": {
+      "name": "嗜血·拾",
+      "skillId": 3305,
+      "quality": 5,
+      "skillTypeName": "新吸血"
+    },
+    "283": {
+      "name": "净化",
+      "skillId": 3306,
+      "quality": 5,
+      "skillTypeName": "新净化"
+    },
+    "284": {
+      "name": "驱散",
+      "skillId": 3307,
+      "quality": 5,
+      "skillTypeName": "新驱散"
+    },
+    "285": {
+      "name": "破甲",
+      "skillId": 3308,
+      "quality": 3,
+      "skillTypeName": "破甲"
+    },
+    "286": {
+      "name": "破甲·贰",
+      "skillId": 3309,
+      "quality": 3,
+      "skillTypeName": "破甲"
+    },
+    "287": {
+      "name": "破甲·弎",
+      "skillId": 3310,
+      "quality": 3,
+      "skillTypeName": "破甲"
+    },
+    "288": {
+      "name": "破甲·肆",
+      "skillId": 3311,
+      "quality": 3,
+      "skillTypeName": "破甲"
+    },
+    "289": {
+      "name": "破甲·伍",
+      "skillId": 3312,
+      "quality": 4,
+      "skillTypeName": "破甲"
+    },
+    "290": {
+      "name": "破甲·陆",
+      "skillId": 3313,
+      "quality": 4,
+      "skillTypeName": "破甲"
+    },
+    "291": {
+      "name": "破甲·柒",
+      "skillId": 3314,
+      "quality": 4,
+      "skillTypeName": "破甲"
+    },
+    "292": {
+      "name": "破甲·捌",
+      "skillId": 3315,
+      "quality": 5,
+      "skillTypeName": "破甲"
+    },
+    "293": {
+      "name": "破甲·玖",
+      "skillId": 3316,
+      "quality": 5,
+      "skillTypeName": "破甲"
+    },
+    "294": {
+      "name": "破甲·拾",
+      "skillId": 3317,
+      "quality": 5,
+      "skillTypeName": "破甲"
+    },
+    "295": {
+      "name": "破法",
+      "skillId": 3318,
+      "quality": 3,
+      "skillTypeName": "破法"
+    },
+    "296": {
+      "name": "破法·贰",
+      "skillId": 3319,
+      "quality": 3,
+      "skillTypeName": "破法"
+    },
+    "297": {
+      "name": "破法·弎",
+      "skillId": 3320,
+      "quality": 3,
+      "skillTypeName": "破法"
+    },
+    "298": {
+      "name": "破法·肆",
+      "skillId": 3321,
+      "quality": 3,
+      "skillTypeName": "破法"
+    },
+    "299": {
+      "name": "破法·伍",
+      "skillId": 3322,
+      "quality": 4,
+      "skillTypeName": "破法"
+    },
+    "300": {
+      "name": "破法·陆",
+      "skillId": 3323,
+      "quality": 4,
+      "skillTypeName": "破法"
+    },
+    "301": {
+      "name": "破法·柒",
+      "skillId": 3324,
+      "quality": 4,
+      "skillTypeName": "破法"
+    },
+    "302": {
+      "name": "破法·捌",
+      "skillId": 3325,
+      "quality": 5,
+      "skillTypeName": "破法"
+    },
+    "303": {
+      "name": "破法·玖",
+      "skillId": 3326,
+      "quality": 5,
+      "skillTypeName": "破法"
+    },
+    "304": {
+      "name": "破法·拾",
+      "skillId": 3327,
+      "quality": 5,
+      "skillTypeName": "破法"
+    },
+    "305": {
+      "name": "沙暴",
+      "skillId": 3328,
+      "quality": 3,
+      "skillTypeName": "飞沙"
+    },
+    "306": {
+      "name": "沙暴·贰",
+      "skillId": 3329,
+      "quality": 3,
+      "skillTypeName": "飞沙"
+    },
+    "307": {
+      "name": "沙暴·弎",
+      "skillId": 3330,
+      "quality": 3,
+      "skillTypeName": "飞沙"
+    },
+    "308": {
+      "name": "沙暴·肆",
+      "skillId": 3331,
+      "quality": 3,
+      "skillTypeName": "飞沙"
+    },
+    "309": {
+      "name": "沙暴·伍",
+      "skillId": 3332,
+      "quality": 4,
+      "skillTypeName": "飞沙"
+    },
+    "310": {
+      "name": "沙暴·陆",
+      "skillId": 3333,
+      "quality": 4,
+      "skillTypeName": "飞沙"
+    },
+    "311": {
+      "name": "沙暴·柒",
+      "skillId": 3334,
+      "quality": 4,
+      "skillTypeName": "飞沙"
+    },
+    "312": {
+      "name": "沙暴·捌",
+      "skillId": 3335,
+      "quality": 5,
+      "skillTypeName": "飞沙"
+    },
+    "313": {
+      "name": "沙暴·玖",
+      "skillId": 3336,
+      "quality": 5,
+      "skillTypeName": "飞沙"
+    },
+    "314": {
+      "name": "沙暴·拾",
+      "skillId": 3337,
+      "quality": 5,
+      "skillTypeName": "飞沙"
+    },
+    "315": {
+      "name": "极风",
+      "skillId": 3338,
+      "quality": 3,
+      "skillTypeName": "寒冰"
+    },
+    "316": {
+      "name": "极风·贰",
+      "skillId": 3339,
+      "quality": 3,
+      "skillTypeName": "寒冰"
+    },
+    "317": {
+      "name": "极风·弎",
+      "skillId": 3340,
+      "quality": 3,
+      "skillTypeName": "寒冰"
+    },
+    "318": {
+      "name": "极风·肆",
+      "skillId": 3341,
+      "quality": 3,
+      "skillTypeName": "寒冰"
+    },
+    "319": {
+      "name": "极风·伍",
+      "skillId": 3342,
+      "quality": 4,
+      "skillTypeName": "寒冰"
+    },
+    "320": {
+      "name": "极风·陆",
+      "skillId": 3343,
+      "quality": 4,
+      "skillTypeName": "寒冰"
+    },
+    "321": {
+      "name": "极风·柒",
+      "skillId": 3344,
+      "quality": 4,
+      "skillTypeName": "寒冰"
+    },
+    "322": {
+      "name": "极风·捌",
+      "skillId": 3345,
+      "quality": 5,
+      "skillTypeName": "寒冰"
+    },
+    "323": {
+      "name": "极风·玖",
+      "skillId": 3346,
+      "quality": 5,
+      "skillTypeName": "寒冰"
+    },
+    "324": {
+      "name": "极风·拾",
+      "skillId": 3347,
+      "quality": 5,
+      "skillTypeName": "寒冰"
+    },
+    "325": {
+      "name": "折刃",
+      "skillId": 3348,
+      "quality": 3,
+      "skillTypeName": "减伤"
+    },
+    "326": {
+      "name": "折刃·贰",
+      "skillId": 3349,
+      "quality": 3,
+      "skillTypeName": "减伤"
+    },
+    "327": {
+      "name": "折刃·弎",
+      "skillId": 3350,
+      "quality": 3,
+      "skillTypeName": "减伤"
+    },
+    "328": {
+      "name": "折刃·肆",
+      "skillId": 3351,
+      "quality": 3,
+      "skillTypeName": "减伤"
+    },
+    "329": {
+      "name": "折刃·伍",
+      "skillId": 3352,
+      "quality": 4,
+      "skillTypeName": "减伤"
+    },
+    "330": {
+      "name": "折刃·陆",
+      "skillId": 3353,
+      "quality": 4,
+      "skillTypeName": "减伤"
+    },
+    "331": {
+      "name": "折刃·柒",
+      "skillId": 3354,
+      "quality": 4,
+      "skillTypeName": "减伤"
+    },
+    "332": {
+      "name": "折刃·捌",
+      "skillId": 3355,
+      "quality": 5,
+      "skillTypeName": "减伤"
+    },
+    "333": {
+      "name": "折刃·玖",
+      "skillId": 3356,
+      "quality": 5,
+      "skillTypeName": "减伤"
+    },
+    "334": {
+      "name": "折刃·拾",
+      "skillId": 3357,
+      "quality": 5,
+      "skillTypeName": "减伤"
+    },
+    "335": {
+      "name": "毒液",
+      "skillId": 3358,
+      "quality": 3,
+      "skillTypeName": "毒攻击"
+    },
+    "336": {
+      "name": "毒液·贰",
+      "skillId": 3359,
+      "quality": 3,
+      "skillTypeName": "毒攻击"
+    },
+    "337": {
+      "name": "毒液·弎",
+      "skillId": 3360,
+      "quality": 3,
+      "skillTypeName": "毒攻击"
+    },
+    "338": {
+      "name": "毒液·肆",
+      "skillId": 3361,
+      "quality": 3,
+      "skillTypeName": "毒攻击"
+    },
+    "339": {
+      "name": "毒液·伍",
+      "skillId": 3362,
+      "quality": 4,
+      "skillTypeName": "毒攻击"
+    },
+    "340": {
+      "name": "毒液·陆",
+      "skillId": 3363,
+      "quality": 4,
+      "skillTypeName": "毒攻击"
+    },
+    "341": {
+      "name": "毒液·柒",
+      "skillId": 3364,
+      "quality": 4,
+      "skillTypeName": "毒攻击"
+    },
+    "342": {
+      "name": "毒液·捌",
+      "skillId": 3365,
+      "quality": 5,
+      "skillTypeName": "毒攻击"
+    },
+    "343": {
+      "name": "毒液·玖",
+      "skillId": 3366,
+      "quality": 5,
+      "skillTypeName": "毒攻击"
+    },
+    "344": {
+      "name": "毒液·拾",
+      "skillId": 3367,
+      "quality": 5,
+      "skillTypeName": "毒攻击"
+    },
+    "345": {
+      "name": "破胆",
+      "skillId": 3368,
+      "quality": 3,
+      "skillTypeName": "虚弱"
+    },
+    "346": {
+      "name": "破胆·贰",
+      "skillId": 3369,
+      "quality": 3,
+      "skillTypeName": "虚弱"
+    },
+    "347": {
+      "name": "破胆·弎",
+      "skillId": 3370,
+      "quality": 3,
+      "skillTypeName": "虚弱"
+    },
+    "348": {
+      "name": "破胆·肆",
+      "skillId": 3371,
+      "quality": 3,
+      "skillTypeName": "虚弱"
+    },
+    "349": {
+      "name": "破胆·伍",
+      "skillId": 3372,
+      "quality": 4,
+      "skillTypeName": "虚弱"
+    },
+    "350": {
+      "name": "破胆·陆",
+      "skillId": 3374,
+      "quality": 4,
+      "skillTypeName": "虚弱"
+    },
+    "351": {
+      "name": "破胆·柒",
+      "skillId": 3376,
+      "quality": 4,
+      "skillTypeName": "虚弱"
+    },
+    "352": {
+      "name": "破胆·捌",
+      "skillId": 3378,
+      "quality": 5,
+      "skillTypeName": "虚弱"
+    },
+    "353": {
+      "name": "破胆·玖",
+      "skillId": 3381,
+      "quality": 5,
+      "skillTypeName": "虚弱"
+    },
+    "354": {
+      "name": "破胆·拾",
+      "skillId": 3384,
+      "quality": 5,
+      "skillTypeName": "虚弱"
+    },
+    "355": {
+      "name": "禁锢",
+      "skillId": 3387,
+      "quality": 3,
+      "skillTypeName": "束缚"
+    },
+    "356": {
+      "name": "禁锢·贰",
+      "skillId": 3388,
+      "quality": 3,
+      "skillTypeName": "束缚"
+    },
+    "357": {
+      "name": "禁锢·弎",
+      "skillId": 3389,
+      "quality": 3,
+      "skillTypeName": "束缚"
+    },
+    "358": {
+      "name": "禁锢·肆",
+      "skillId": 3390,
+      "quality": 3,
+      "skillTypeName": "束缚"
+    },
+    "359": {
+      "name": "禁锢·伍",
+      "skillId": 3391,
+      "quality": 4,
+      "skillTypeName": "束缚"
+    },
+    "360": {
+      "name": "禁锢·陆",
+      "skillId": 3393,
+      "quality": 4,
+      "skillTypeName": "束缚"
+    },
+    "361": {
+      "name": "禁锢·柒",
+      "skillId": 3395,
+      "quality": 4,
+      "skillTypeName": "束缚"
+    },
+    "362": {
+      "name": "禁锢·捌",
+      "skillId": 3397,
+      "quality": 5,
+      "skillTypeName": "束缚"
+    },
+    "363": {
+      "name": "禁锢·玖",
+      "skillId": 3400,
+      "quality": 5,
+      "skillTypeName": "束缚"
+    },
+    "364": {
+      "name": "禁锢·拾",
+      "skillId": 3403,
+      "quality": 5,
+      "skillTypeName": "束缚"
+    },
+    "365": {
+      "name": "超再生神术",
+      "skillId": 3406,
+      "quality": 5,
+      "skillTypeName": "全体回血"
+    },
+    "366": {
+      "name": "超再生神术·贰",
+      "skillId": 3407,
+      "quality": 5,
+      "skillTypeName": "全体回血"
+    },
+    "367": {
+      "name": "超再生神术·叁",
+      "skillId": 3408,
+      "quality": 5,
+      "skillTypeName": "全体回血"
+    },
+    "368": {
+      "name": "超神龙摆尾",
+      "skillId": 3409,
+      "quality": 5,
+      "skillTypeName": "闪避回血"
+    },
+    "369": {
+      "name": "超神龙摆尾·贰",
+      "skillId": 3410,
+      "quality": 5,
+      "skillTypeName": "闪避回血"
+    },
+    "370": {
+      "name": "超神龙摆尾·叁",
+      "skillId": 3411,
+      "quality": 5,
+      "skillTypeName": "闪避回血"
+    },
+    "371": {
+      "name": "撕裂",
+      "skillId": 3412,
+      "quality": 3,
+      "skillTypeName": "易伤"
+    },
+    "372": {
+      "name": "撕裂·贰",
+      "skillId": 3413,
+      "quality": 3,
+      "skillTypeName": "易伤"
+    },
+    "373": {
+      "name": "撕裂·弎",
+      "skillId": 3414,
+      "quality": 3,
+      "skillTypeName": "易伤"
+    },
+    "374": {
+      "name": "撕裂·肆",
+      "skillId": 3415,
+      "quality": 3,
+      "skillTypeName": "易伤"
+    },
+    "375": {
+      "name": "撕裂·伍",
+      "skillId": 3416,
+      "quality": 4,
+      "skillTypeName": "易伤"
+    },
+    "376": {
+      "name": "撕裂·陆",
+      "skillId": 3417,
+      "quality": 4,
+      "skillTypeName": "易伤"
+    },
+    "377": {
+      "name": "撕裂·柒",
+      "skillId": 3418,
+      "quality": 4,
+      "skillTypeName": "易伤"
+    },
+    "378": {
+      "name": "撕裂·捌",
+      "skillId": 3419,
+      "quality": 5,
+      "skillTypeName": "易伤"
+    },
+    "379": {
+      "name": "撕裂·玖",
+      "skillId": 3420,
+      "quality": 5,
+      "skillTypeName": "易伤"
+    },
+    "380": {
+      "name": "撕裂·拾",
+      "skillId": 3421,
+      "quality": 5,
+      "skillTypeName": "易伤"
+    },
+    "381": {
+      "name": "免疫混乱",
+      "skillId": 8000,
+      "quality": 5,
+      "skillTypeName": "安魂"
+    }
+  }
+}

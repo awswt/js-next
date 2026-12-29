@@ -22,6 +22,7 @@ import { wp8ProgressionApi } from '../../../net/wp8-progression-api';
 import { formatStatLabel } from '../../../lib/zh-labels';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
+import { useWp8ViewNavStore } from '../../../stores/wp8-view-nav-store';
 import { QuantityStepper, SealButton, SelectMenu, StatLine } from '../../kit';
 import { FOCUS_RING } from '../../lib/styles';
 import { openReportReplay } from '../wp15/Wp15Shared';
@@ -122,6 +123,15 @@ export function Wp8ProgressionPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [view, setView] = useState<Wp8View>('general-star');
+  const externalPendingView = useWp8ViewNavStore((s) => s.pendingView);
+  const externalNavNonce = useWp8ViewNavStore((s) => s.nonce);
+  const consumeExternalView = useWp8ViewNavStore((s) => s.consumeView);
+  useEffect(() => {
+    if (!externalPendingView) return;
+    setView(externalPendingView);
+    consumeExternalView();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalPendingView, externalNavNonce]);
   const [busy, setBusy] = useState<string | null>(null);
   const [bookPage, setBookPage] = useState(1);
   const [cardPage, setCardPage] = useState(1);
