@@ -25,6 +25,7 @@ import { FormationCoreModalHost } from '../wave7/FormationCoreModalHost';
 import { Wave7cOverlays } from '../wave7/Wave7cOverlays';
 import { Wave7dOverlays } from '../wave7/Wave7dOverlays';
 import { Wave7HubOverlays } from '../wave7/Wave7HubOverlays';
+import { AntiAddictionHost } from '../wave7/AntiAddictionHost';
 
 export function HudRoot() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -135,6 +136,7 @@ export function HudRoot() {
       <Wave7cOverlays />
       <Wave7dOverlays />
       <Wave7HubOverlays />
+      <AntiAddictionHost />
     </div>
   );
 }

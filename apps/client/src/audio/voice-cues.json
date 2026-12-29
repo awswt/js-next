@@ -1,5 +1,559 @@
 {
   "schemaVersion": 1,
-  "cues": [],
-  "bindings": []
+  "cues": [
+    {
+      "cueId": "vo_hero_main_normal",
+      "assetPath": "audio/voice_v2/hero_main_normal.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_main_ult",
+      "assetPath": "audio/voice_v2/hero_main_ult.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_main_stun",
+      "assetPath": "audio/voice_v2/hero_main_stun.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_main_defeat",
+      "assetPath": "audio/voice_v2/hero_main_defeat.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_67_normal",
+      "assetPath": "audio/voice_v2/hero_gen_67_normal.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_67_ult",
+      "assetPath": "audio/voice_v2/hero_gen_67_ult.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_67_stun",
+      "assetPath": "audio/voice_v2/hero_gen_67_stun.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_67_defeat",
+      "assetPath": "audio/voice_v2/hero_gen_67_defeat.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_69_normal",
+      "assetPath": "audio/voice_v2/hero_gen_69_normal.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_69_ult",
+      "assetPath": "audio/voice_v2/hero_gen_69_ult.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_69_stun",
+      "assetPath": "audio/voice_v2/hero_gen_69_stun.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_69_defeat",
+      "assetPath": "audio/voice_v2/hero_gen_69_defeat.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_68_normal",
+      "assetPath": "audio/voice_v2/hero_gen_68_normal.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_68_ult",
+      "assetPath": "audio/voice_v2/hero_gen_68_ult.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_68_stun",
+      "assetPath": "audio/voice_v2/hero_gen_68_stun.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_68_defeat",
+      "assetPath": "audio/voice_v2/hero_gen_68_defeat.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_101_normal",
+      "assetPath": "audio/voice_v2/hero_gen_101_normal.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_101_ult",
+      "assetPath": "audio/voice_v2/hero_gen_101_ult.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_101_stun",
+      "assetPath": "audio/voice_v2/hero_gen_101_stun.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_101_defeat",
+      "assetPath": "audio/voice_v2/hero_gen_101_defeat.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_115_normal",
+      "assetPath": "audio/voice_v2/hero_gen_115_normal.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_115_ult",
+      "assetPath": "audio/voice_v2/hero_gen_115_ult.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_115_stun",
+      "assetPath": "audio/voice_v2/hero_gen_115_stun.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_115_defeat",
+      "assetPath": "audio/voice_v2/hero_gen_115_defeat.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_102_normal",
+      "assetPath": "audio/voice_v2/hero_gen_102_normal.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_102_ult",
+      "assetPath": "audio/voice_v2/hero_gen_102_ult.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_102_stun",
+      "assetPath": "audio/voice_v2/hero_gen_102_stun.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_102_defeat",
+      "assetPath": "audio/voice_v2/hero_gen_102_defeat.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_86_normal",
+      "assetPath": "audio/voice_v2/hero_gen_86_normal.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_86_ult",
+      "assetPath": "audio/voice_v2/hero_gen_86_ult.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_86_stun",
+      "assetPath": "audio/voice_v2/hero_gen_86_stun.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_86_defeat",
+      "assetPath": "audio/voice_v2/hero_gen_86_defeat.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_77_normal",
+      "assetPath": "audio/voice_v2/hero_gen_77_normal.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_77_ult",
+      "assetPath": "audio/voice_v2/hero_gen_77_ult.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_77_stun",
+      "assetPath": "audio/voice_v2/hero_gen_77_stun.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_77_defeat",
+      "assetPath": "audio/voice_v2/hero_gen_77_defeat.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_99_normal",
+      "assetPath": "audio/voice_v2/hero_gen_99_normal.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_99_ult",
+      "assetPath": "audio/voice_v2/hero_gen_99_ult.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_99_stun",
+      "assetPath": "audio/voice_v2/hero_gen_99_stun.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_99_defeat",
+      "assetPath": "audio/voice_v2/hero_gen_99_defeat.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_91_normal",
+      "assetPath": "audio/voice_v2/hero_gen_91_normal.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_91_ult",
+      "assetPath": "audio/voice_v2/hero_gen_91_ult.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_91_stun",
+      "assetPath": "audio/voice_v2/hero_gen_91_stun.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_91_defeat",
+      "assetPath": "audio/voice_v2/hero_gen_91_defeat.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_211_normal",
+      "assetPath": "audio/voice_v2/hero_gen_211_normal.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_211_ult",
+      "assetPath": "audio/voice_v2/hero_gen_211_ult.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_211_stun",
+      "assetPath": "audio/voice_v2/hero_gen_211_stun.mp3",
+      "format": "mp3"
+    },
+    {
+      "cueId": "vo_hero_gen_211_defeat",
+      "assetPath": "audio/voice_v2/hero_gen_211_defeat.mp3",
+      "format": "mp3"
+    }
+  ],
+  "bindings": [
+    {
+      "heroId": "hero_main",
+      "actionType": "NORMAL_ATTACK",
+      "cueId": "vo_hero_main_normal",
+      "volumeScale": 0.95
+    },
+    {
+      "heroId": "hero_main",
+      "actionType": "ULTIMATE_SKILL",
+      "cueId": "vo_hero_main_ult",
+      "volumeScale": 1.0,
+      "skillId": "skill_main_ult",
+      "delayMs": 80
+    },
+    {
+      "heroId": "hero_main",
+      "actionType": "STUN_SKIP",
+      "cueId": "vo_hero_main_stun",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_main",
+      "actionType": "DEFEATED_BY_DOT",
+      "cueId": "vo_hero_main_defeat",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_67",
+      "actionType": "NORMAL_ATTACK",
+      "cueId": "vo_hero_gen_67_normal",
+      "volumeScale": 0.95
+    },
+    {
+      "heroId": "hero_gen_67",
+      "actionType": "ULTIMATE_SKILL",
+      "cueId": "vo_hero_gen_67_ult",
+      "volumeScale": 1.0,
+      "skillId": "skill_gen_ult_67",
+      "delayMs": 80
+    },
+    {
+      "heroId": "hero_gen_67",
+      "actionType": "STUN_SKIP",
+      "cueId": "vo_hero_gen_67_stun",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_67",
+      "actionType": "DEFEATED_BY_DOT",
+      "cueId": "vo_hero_gen_67_defeat",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_69",
+      "actionType": "NORMAL_ATTACK",
+      "cueId": "vo_hero_gen_69_normal",
+      "volumeScale": 0.95
+    },
+    {
+      "heroId": "hero_gen_69",
+      "actionType": "ULTIMATE_SKILL",
+      "cueId": "vo_hero_gen_69_ult",
+      "volumeScale": 1.0,
+      "skillId": "skill_gen_ult_69",
+      "delayMs": 80
+    },
+    {
+      "heroId": "hero_gen_69",
+      "actionType": "STUN_SKIP",
+      "cueId": "vo_hero_gen_69_stun",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_69",
+      "actionType": "DEFEATED_BY_DOT",
+      "cueId": "vo_hero_gen_69_defeat",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_68",
+      "actionType": "NORMAL_ATTACK",
+      "cueId": "vo_hero_gen_68_normal",
+      "volumeScale": 0.95
+    },
+    {
+      "heroId": "hero_gen_68",
+      "actionType": "ULTIMATE_SKILL",
+      "cueId": "vo_hero_gen_68_ult",
+      "volumeScale": 1.0,
+      "skillId": "skill_gen_ult_68",
+      "delayMs": 80
+    },
+    {
+      "heroId": "hero_gen_68",
+      "actionType": "STUN_SKIP",
+      "cueId": "vo_hero_gen_68_stun",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_68",
+      "actionType": "DEFEATED_BY_DOT",
+      "cueId": "vo_hero_gen_68_defeat",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_101",
+      "actionType": "NORMAL_ATTACK",
+      "cueId": "vo_hero_gen_101_normal",
+      "volumeScale": 0.95
+    },
+    {
+      "heroId": "hero_gen_101",
+      "actionType": "ULTIMATE_SKILL",
+      "cueId": "vo_hero_gen_101_ult",
+      "volumeScale": 1.0,
+      "skillId": "skill_gen_ult_101",
+      "delayMs": 80
+    },
+    {
+      "heroId": "hero_gen_101",
+      "actionType": "STUN_SKIP",
+      "cueId": "vo_hero_gen_101_stun",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_101",
+      "actionType": "DEFEATED_BY_DOT",
+      "cueId": "vo_hero_gen_101_defeat",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_115",
+      "actionType": "NORMAL_ATTACK",
+      "cueId": "vo_hero_gen_115_normal",
+      "volumeScale": 0.95
+    },
+    {
+      "heroId": "hero_gen_115",
+      "actionType": "ULTIMATE_SKILL",
+      "cueId": "vo_hero_gen_115_ult",
+      "volumeScale": 1.0,
+      "skillId": "skill_gen_ult_115",
+      "delayMs": 80
+    },
+    {
+      "heroId": "hero_gen_115",
+      "actionType": "STUN_SKIP",
+      "cueId": "vo_hero_gen_115_stun",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_115",
+      "actionType": "DEFEATED_BY_DOT",
+      "cueId": "vo_hero_gen_115_defeat",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_102",
+      "actionType": "NORMAL_ATTACK",
+      "cueId": "vo_hero_gen_102_normal",
+      "volumeScale": 0.95
+    },
+    {
+      "heroId": "hero_gen_102",
+      "actionType": "ULTIMATE_SKILL",
+      "cueId": "vo_hero_gen_102_ult",
+      "volumeScale": 1.0,
+      "skillId": "skill_gen_ult_102",
+      "delayMs": 80
+    },
+    {
+      "heroId": "hero_gen_102",
+      "actionType": "STUN_SKIP",
+      "cueId": "vo_hero_gen_102_stun",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_102",
+      "actionType": "DEFEATED_BY_DOT",
+      "cueId": "vo_hero_gen_102_defeat",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_86",
+      "actionType": "NORMAL_ATTACK",
+      "cueId": "vo_hero_gen_86_normal",
+      "volumeScale": 0.95
+    },
+    {
+      "heroId": "hero_gen_86",
+      "actionType": "ULTIMATE_SKILL",
+      "cueId": "vo_hero_gen_86_ult",
+      "volumeScale": 1.0,
+      "skillId": "skill_gen_ult_86",
+      "delayMs": 80
+    },
+    {
+      "heroId": "hero_gen_86",
+      "actionType": "STUN_SKIP",
+      "cueId": "vo_hero_gen_86_stun",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_86",
+      "actionType": "DEFEATED_BY_DOT",
+      "cueId": "vo_hero_gen_86_defeat",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_77",
+      "actionType": "NORMAL_ATTACK",
+      "cueId": "vo_hero_gen_77_normal",
+      "volumeScale": 0.95
+    },
+    {
+      "heroId": "hero_gen_77",
+      "actionType": "ULTIMATE_SKILL",
+      "cueId": "vo_hero_gen_77_ult",
+      "volumeScale": 1.0,
+      "skillId": "skill_gen_ult_77",
+      "delayMs": 80
+    },
+    {
+      "heroId": "hero_gen_77",
+      "actionType": "STUN_SKIP",
+      "cueId": "vo_hero_gen_77_stun",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_77",
+      "actionType": "DEFEATED_BY_DOT",
+      "cueId": "vo_hero_gen_77_defeat",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_99",
+      "actionType": "NORMAL_ATTACK",
+      "cueId": "vo_hero_gen_99_normal",
+      "volumeScale": 0.95
+    },
+    {
+      "heroId": "hero_gen_99",
+      "actionType": "ULTIMATE_SKILL",
+      "cueId": "vo_hero_gen_99_ult",
+      "volumeScale": 1.0,
+      "skillId": "skill_gen_ult_99",
+      "delayMs": 80
+    },
+    {
+      "heroId": "hero_gen_99",
+      "actionType": "STUN_SKIP",
+      "cueId": "vo_hero_gen_99_stun",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_99",
+      "actionType": "DEFEATED_BY_DOT",
+      "cueId": "vo_hero_gen_99_defeat",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_91",
+      "actionType": "NORMAL_ATTACK",
+      "cueId": "vo_hero_gen_91_normal",
+      "volumeScale": 0.95
+    },
+    {
+      "heroId": "hero_gen_91",
+      "actionType": "ULTIMATE_SKILL",
+      "cueId": "vo_hero_gen_91_ult",
+      "volumeScale": 1.0,
+      "skillId": "skill_gen_ult_91",
+      "delayMs": 80
+    },
+    {
+      "heroId": "hero_gen_91",
+      "actionType": "STUN_SKIP",
+      "cueId": "vo_hero_gen_91_stun",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_91",
+      "actionType": "DEFEATED_BY_DOT",
+      "cueId": "vo_hero_gen_91_defeat",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_211",
+      "actionType": "NORMAL_ATTACK",
+      "cueId": "vo_hero_gen_211_normal",
+      "volumeScale": 0.95
+    },
+    {
+      "heroId": "hero_gen_211",
+      "actionType": "ULTIMATE_SKILL",
+      "cueId": "vo_hero_gen_211_ult",
+      "volumeScale": 1.0,
+      "skillId": "skill_gen_ult_211",
+      "delayMs": 80
+    },
+    {
+      "heroId": "hero_gen_211",
+      "actionType": "STUN_SKIP",
+      "cueId": "vo_hero_gen_211_stun",
+      "volumeScale": 1.0
+    },
+    {
+      "heroId": "hero_gen_211",
+      "actionType": "DEFEATED_BY_DOT",
+      "cueId": "vo_hero_gen_211_defeat",
+      "volumeScale": 1.0
+    }
+  ]
 }
