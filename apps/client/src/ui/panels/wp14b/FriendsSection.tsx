@@ -3,6 +3,7 @@ import { RefreshCw, UsersRound } from 'lucide-react';
 import type { SocialFriendsResponse } from '@js/shared';
 import { wp14bSocialEventsApi } from '../../../net/wp14b-social-events-api';
 import { SealButton } from '../../kit';
+import { useWave7cOverlayStore } from '../../wave7/wave7c-overlay-store';
 import { ACTION_BUTTON } from './social-shared';
 import { FriendCardView } from './FriendCardView';
 
@@ -85,6 +86,16 @@ export function FriendsSection() {
             }
           >
             关注
+          </button>
+          {/* ref: T7-C2 3264 行：输入玩家 ID 后「查看该玩家」入口 */}
+          <button
+            type="button"
+            data-testid="wp14b-friend-inspect-target"
+            className={ACTION_BUTTON}
+            disabled={targetId.length === 0}
+            onClick={() => useWave7cOverlayStore.getState().openInspect(targetId)}
+          >
+            查看该玩家
           </button>
         </div>
         <div className="mt-3 flex flex-wrap gap-1.5">

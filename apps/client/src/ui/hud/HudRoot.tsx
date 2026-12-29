@@ -22,6 +22,7 @@ import { UnlockFlyToSlot } from '../onboarding/UnlockFlyToSlot';
 import { GuideSpotlightOverlay } from '../onboarding/GuideSpotlightOverlay';
 import { Wave7aOverlays } from '../wave7/Wave7aOverlays';
 import { FormationCoreModalHost } from '../wave7/FormationCoreModalHost';
+import { Wave7cOverlays } from '../wave7/Wave7cOverlays';
 
 export function HudRoot() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -128,6 +129,8 @@ export function HudRoot() {
       <GuideSpotlightOverlay />
       <Wave7aOverlays />
       <FormationCoreModalHost />
+      {/* T7-C2 63 好友详情只读查看弹窗宿主 */}
+      <Wave7cOverlays />
     </div>
   );
 }

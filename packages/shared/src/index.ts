@@ -100,3 +100,5 @@ export * from './schemas/wave7-meditation.schema.js';
 export * from './formulas/wave7-meditation.js';
 export * from './schemas/wave7-wood-war.schema.js';
 export * from './formulas/wave7-wood-war.js';
+export * from './schemas/wave7-report-mgr.schema.js';
+export * from './schemas/wave7-inspect.schema.js';

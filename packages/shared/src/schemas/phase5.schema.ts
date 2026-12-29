@@ -12,6 +12,7 @@ import {
   PlayerStateResponseSchema,
   RewardListSchema,
   TimestampSchema,
+  ChatBattleReportCardSchema,
 } from './api.schema.js';
 import { AffixSchema, GameConfigSchema } from './game-config.schema.js';
 
@@ -280,6 +281,9 @@ export const AchievementClaimResponseSchema = z.object({
 });
 export type AchievementClaimResponse = z.infer<typeof AchievementClaimResponseSchema>;
 
+// ref: PHASE-7-TASK-LIST §四 T7-C1 5. 聊天战报卡片（定义于 api.schema 避免循环依赖，此处再导出）
+export { ChatBattleReportCardSchema, type ChatBattleReportCard } from './api.schema.js';
+
 export const ChatMessageStateSchema = z.object({
   id: PosInt,
   channel: z.literal('world'),
@@ -287,6 +291,7 @@ export const ChatMessageStateSchema = z.object({
   senderName: z.string().min(1),
   content: z.string().min(1),
   createdAt: TimestampSchema,
+  battleReport: ChatBattleReportCardSchema.nullable().optional(),
 });
 export type ChatMessageState = z.infer<typeof ChatMessageStateSchema>;
 

@@ -3,10 +3,14 @@ import { MessageCircle, RefreshCw, Send } from 'lucide-react';
 import type { P97CreationAnnouncement, P97CreationWelcomeResponse } from '@js/shared';
 import { formatTimeOfDay } from '../../lib/format';
 import { playerApi } from '../../net/http';
+import { wp15SocialApi } from '../../net/wp15-social-api';
 import { useAuthStore } from '../../stores/auth-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useSocialStore } from '../../stores/social-store';
+import { useUiStore } from '../../stores/ui-store';
 import { FloatingDrawer, SealButton } from '../kit';
+import { ChatBattleReportCard } from '../wave7/ChatBattleReportCard';
+import { openReportReplay } from './wp15/Wp15Shared';
 
 export interface ChatDrawerProps {
   open: boolean;
@@ -162,6 +166,28 @@ export function ChatDrawer({ open, onClose }: ChatDrawerProps) {
     if (sendChat(content)) setText('');
   };
 
+  // ref: PHASE-7-TASK-LIST §四 T7-C1 7.C：聊天战报卡片点击观看回放（带分享 token）
+  const watchChatReport = async (reportId: string, token: string) => {
+    try {
+      const response = await wp15SocialApi.viewReport(reportId, token);
+      if (response.status === 'OK' && response.report) {
+        openReportReplay(response.report, {
+          won: response.report.summary.winnerSide === 'PLAYER',
+          title: '好友分享的战报',
+          opponentName: '对手',
+        });
+      } else {
+        useUiStore.getState().pushToast({
+          tone: 'info',
+          title: response.status === 'EXPIRED' ? '分享链接已过期' : '战报无法回放',
+          message: response.message || '战报不存在',
+        });
+      }
+    } catch {
+      useUiStore.getState().pushToast({ tone: 'error', title: '战报不存在', message: '链接已失效或战报不可观看' });
+    }
+  };
+
   return (
     <FloatingDrawer
       open={open}
@@ -282,6 +308,12 @@ export function ChatDrawer({ open, onClose }: ChatDrawerProps) {
               <p className="mt-0.5 break-words text-[14px] leading-5 text-mist-100">
                 {message.content}
               </p>
+              {message.battleReport ? (
+                <ChatBattleReportCard
+                  card={message.battleReport}
+                  onWatch={(reportId, token) => void watchChatReport(reportId, token)}
+                />
+              ) : null}
             </article>
           ))}
         </div>

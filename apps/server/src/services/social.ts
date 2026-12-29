@@ -22,12 +22,14 @@ import {
 import type { LoadedTables } from '../config/table-loader.js';
 import type { Repositories } from '../db/repositories.js';
 import type { PlayerMazeRow, PlayerRow } from '../db/schema.js';
+import type { DbExecutor } from '../db/client.js';
 import { buildConfiguredEnemyUnits } from './arena.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { getTechLevel, parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
 import { applyRewards } from './rewards.js';
 import { settle, utcDay } from './phase5.js';
+import { findChatReportCards } from './wave7-report-mgr.js';
 
 const MAZE_WEIGHT_KEYS: readonly MazeTileType[] = ['EMPTY', 'TREASURE', 'BLESSING', 'GUARD'];
 
@@ -128,17 +130,23 @@ export async function claimAchievement(repos: Repositories, tables: LoadedTables
 
 /* ------------------------------ 世界聊天 ---------------------------------- */
 
-export async function getChatHistory(repos: Repositories, tables: LoadedTables): Promise<ChatHistoryResponse> {
+export async function getChatHistory(repos: Repositories, tables: LoadedTables, exec?: DbExecutor): Promise<ChatHistoryResponse> {
   const rows = await repos.p5.chat.listRecentAsc('world', tables.gameConfig.chat.historyLimit);
+  // ref: PHASE-7-TASK-LIST §四 T7-C1 6. 聊天历史附带查询战报卡片关联表
+  const cardMap = exec ? await findChatReportCards(exec, rows.map((row) => row.id)) : new Map<number, { reportId: string; shareToken: string; title: string }>();
   return {
-    messages: rows.map((row) => ({
-      id: row.id,
-      channel: 'world' as const,
-      senderPlayerId: row.senderId,
-      senderName: row.senderName,
-      content: row.content,
-      createdAt: row.createdAt,
-    })),
+    messages: rows.map((row) => {
+      const card = cardMap.get(row.id);
+      return {
+        id: row.id,
+        channel: 'world' as const,
+        senderPlayerId: row.senderId,
+        senderName: row.senderName,
+        content: row.content,
+        createdAt: row.createdAt,
+        battleReport: card ? { reportId: card.reportId, shareToken: card.shareToken, title: card.title } : null,
+      };
+    }),
   };
 }
 
