@@ -20,6 +20,7 @@ import { Wp12HudEntry } from './Wp12HudEntry';
 import { FeatureUnlockBanner } from '../onboarding/FeatureUnlockBanner';
 import { UnlockFlyToSlot } from '../onboarding/UnlockFlyToSlot';
 import { GuideSpotlightOverlay } from '../onboarding/GuideSpotlightOverlay';
+import { AntiAddictionHost } from '../wave7/AntiAddictionHost';
 
 export function HudRoot() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -124,6 +125,7 @@ export function HudRoot() {
       <FeatureUnlockBanner />
       <UnlockFlyToSlot />
       <GuideSpotlightOverlay />
+      <AntiAddictionHost />
     </div>
   );
 }
