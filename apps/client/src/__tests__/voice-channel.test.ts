@@ -145,15 +145,36 @@ function createMemoryStorage(): Storage {
 }
 
 describe('VO 注册表与显式绑定', () => {
-  it('生产注册表保持显式空表，原版无语音资产时不猜测绑定', () => {
-    expect(VOICE_CUE_CATALOG).toEqual({ schemaVersion: 1, cues: [], bindings: [] });
-    expect(voiceCueCatalogIndex().size).toBe(0);
+  it('生产注册表已登记阶段7核心12武将VO资产（48 cues / 48 bindings）', () => {
+    // 契约变更 CC-02：原断言 voice-channel.test.ts 空注册表/0 cues（未录制期）→ 新权威 BACKLOG L48 / ROADMAP L59 外部录制 VO 入包
+    expect(VOICE_CUE_CATALOG.schemaVersion).toBe(1);
+    expect(VOICE_CUE_CATALOG.cues).toHaveLength(48);
+    expect(VOICE_CUE_CATALOG.bindings).toHaveLength(48);
+    expect(voiceCueCatalogIndex().size).toBe(48);
+    // 校验 12 名核心武将每人恰好有 4 种合法动作绑定，且普攻无 skillId、大招有精确 skillId
+    const coreHeroIds = [
+      'hero_main', 'hero_gen_67', 'hero_gen_69', 'hero_gen_68', 'hero_gen_101', 'hero_gen_115',
+      'hero_gen_102', 'hero_gen_86', 'hero_gen_77', 'hero_gen_99', 'hero_gen_91', 'hero_gen_211',
+    ];
+    for (const heroId of coreHeroIds) {
+      const mine = VOICE_CUE_CATALOG.bindings.filter((b) => b.heroId === heroId);
+      expect(mine).toHaveLength(4);
+      expect(mine.map((b) => b.actionType).sort()).toEqual(
+        ['DEFEATED_BY_DOT', 'NORMAL_ATTACK', 'STUN_SKIP', 'ULTIMATE_SKILL'].sort(),
+      );
+      for (const b of mine) {
+        if (b.actionType === 'ULTIMATE_SKILL') {
+          expect(typeof b.skillId).toBe('string');
+          expect(b.skillId?.length).toBeGreaterThan(0);
+        } else {
+          expect(b.skillId).toBeUndefined();
+        }
+      }
+    }
+    // 负向安全断言仍然成立：非 12 名核心武将的其他武将或未匹配动作不会命中我们的专属绑定
+    const outsiderHero = { actionType: 'NORMAL_ATTACK', skillId: null } as Parameters<typeof voiceCuesForHeroAction>[0];
+    expect(voiceCuesForHeroAction(outsiderHero, 'hero_gen_999999_nonexistent')).toEqual([]);
     expect(resolveVoiceCueAsset('guanyu.ult.1')).toBeNull();
-    const ultimate = {
-      actionType: 'ULTIMATE_SKILL',
-      skillId: 'skill_qinglong',
-    } as TurnActionFrame;
-    expect(voiceCuesForHeroAction(ultimate, 'hero_gen_67')).toEqual([]);
   });
 
   it('只按 heroId/actionType/skillId 精确解析 JSON 绑定，并拒绝路径穿越', () => {
@@ -190,13 +211,33 @@ describe('VO 注册表与显式绑定', () => {
     ).toEqual([{ cueId: 'guanyu.normal.1' }]);
   });
 
-  it('校验脚本接受空注册表，并保持 public manifest 不虚增语音条目', () => {
+  it('校验脚本接受阶段7核心 VO 注册表（48 cues / 48 bindings）', () => {
     const output = execFileSync(
       process.execPath,
       [resolve(process.cwd(), 'scripts', 'validate-voice-manifest.mjs')],
       { encoding: 'utf-8' },
     );
-    expect(output).toContain('0 cues, 0 bindings');
+    // 契约变更 CC-02：空表校验输出断言更新为阶段7核心VO入包后的精确数量
+    expect(output).toContain('voice manifest valid: 48 cues, 48 bindings');
+  });
+
+  it('真实资产按 heroId + 精确 skillId 匹配，不串武将台词', () => {
+    // ref: CC-02 / 任务书 T7-E78 voiceCuesForHeroAction 精确匹配门禁
+    const guanyuUlt = { actionType: 'ULTIMATE_SKILL', skillId: 'skill_gen_ult_67' } as TurnActionFrame;
+    const ultHits = voiceCuesForHeroAction(guanyuUlt, 'hero_gen_67');
+    expect(ultHits).toHaveLength(1);
+    expect(ultHits[0]?.cueId).toBe('vo_hero_gen_67_ult');
+
+    const guanyuNormal = voiceCuesForHeroAction(
+      { actionType: 'NORMAL_ATTACK', skillId: null } as TurnActionFrame,
+      'hero_gen_67',
+    );
+    expect(guanyuNormal).toHaveLength(1);
+    expect(guanyuNormal[0]?.cueId).toBe('vo_hero_gen_67_normal');
+
+    // 负向：关羽的大招动作携带赵云大招 skillId → 不命中任何绑定（不串线）
+    const crossed = { actionType: 'ULTIMATE_SKILL', skillId: 'skill_gen_ult_69' } as TurnActionFrame;
+    expect(voiceCuesForHeroAction(crossed, 'hero_gen_67')).toEqual([]);
   });
 });
 

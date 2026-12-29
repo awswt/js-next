@@ -92,7 +92,9 @@ export const VOICE_BUS_RESERVATION = {
   maxConcurrent: 2,
 } as const;
 export const VOICE_ASSET_PREFIX = 'audio/voice_v2/';
-export const VOICE_CUE_CATALOG: VoiceCueCatalog = VOICE_CUES_JSON;
+// JSON 模块导入会把 format / actionType / skillId 等字面量 widen 成 string；
+// 运行时仍由 isSafeVoiceAssetPath 与 voiceCuesForHeroAction 的精确匹配做校验（CC-02 非空注册表）。
+export const VOICE_CUE_CATALOG: VoiceCueCatalog = VOICE_CUES_JSON as unknown as VoiceCueCatalog;
 
 export function isSafeVoiceAssetPath(assetPath: string): boolean {
   if (!assetPath.startsWith(VOICE_ASSET_PREFIX) || !assetPath.endsWith('.mp3')) return false;
