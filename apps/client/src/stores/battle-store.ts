@@ -103,9 +103,11 @@ export const useBattleStore = create<BattleStoreState>()((set, get) => ({
       set({ director: next });
       const nextFrame = currentFrame(next);
       if (nextFrame.action) {
+        // SFX 保留 hero_main 兜底；语音仅对真实映射到模板的单位播放，避免未映射单位误播云策台词
         const tplId = templateByUnitId[nextFrame.action.actorId] ?? 'hero_main';
+        const voiceTplId = templateByUnitId[nextFrame.action.actorId];
         const plan = soundPlanForHeroAction(nextFrame.action, tplId);
-        const voicePlan = voiceCuesForHeroAction(nextFrame.action, tplId);
+        const voicePlan = voiceTplId ? voiceCuesForHeroAction(nextFrame.action, voiceTplId) : [];
         audioManager.playVoicePlan(voicePlan, next.speed);
         if (plan.length > 0) {
           audioManager.playSfxPlan(plan, next.speed);

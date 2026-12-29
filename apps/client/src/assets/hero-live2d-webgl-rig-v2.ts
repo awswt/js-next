@@ -18,6 +18,28 @@ interface MountedLayer {
 }
 
 /**
+ * 并发加载全部图层纹理并按 manifest 下标落位（贴图乱序完成不得错配图层）。
+ * 任一失败则等待全部 settle 后释放已加载贴图并返回 null（避免泄漏晚到贴图）。
+ */
+export async function loadRigLayerTextures<T extends { dispose(): void }>(
+  layers: ReadonlyArray<{ src: string }>,
+  resolvedRigUrl: string,
+  load: (url: string) => Promise<T>,
+): Promise<Array<T | undefined> | null> {
+  const loadedTextures: Array<T | undefined> = new Array(layers.length);
+  const settled = await Promise.allSettled(
+    layers.map(async (layer, index) => {
+      loadedTextures[index] = await load(new URL(layer.src, resolvedRigUrl).href);
+    }),
+  );
+  if (settled.some((r) => r.status === 'rejected')) {
+    for (const t of loadedTextures) t?.dispose();
+    return null;
+  }
+  return loadedTextures;
+}
+
+/**
  * 挂载自研 WebGL2 分层网格动态立绘运行时 `webgl-rig-v2`（SPEC D-01，零商业 SDK 授权费）。
  * - 使用项目已有依赖 three（动态 import 按需分包，不增大首屏 bundle）；
  * - 各图层独立 pivot/呼吸/发丝裙摆柔性摆动/眼部独立眨眼/嘴部微动/指针视差；
@@ -132,25 +154,21 @@ export async function mountWebglRigV2(
     const materials: Array<InstanceType<typeof THREE.MeshBasicMaterial>> = [];
     resources = { geometries, materials, renderer };
 
-    // 3. 预加载所有图层纹理（失败整批降级并清理）
+    // 3. 预加载所有图层纹理（失败整批降级并清理）；按 manifest 下标落位，避免乱序完成导致贴图错配
     const textureLoader = new THREE.TextureLoader();
     const resolvedRigUrl = new URL(binding.entry, window.location.href).href;
-    const loadedTextures: Array<InstanceType<typeof THREE.Texture>> = [];
-    try {
-      await Promise.all(manifest.layers.map(async (layer) => {
-        const texUrl = new URL(layer.src, resolvedRigUrl).href;
-        const tex = await textureLoader.loadAsync(texUrl);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        loadedTextures.push(tex);
-      }));
-    } catch {
-      for (const t of loadedTextures) t.dispose();
+    const loadedTextures = await loadRigLayerTextures(manifest.layers, resolvedRigUrl, async (texUrl) => {
+      const tex = await textureLoader.loadAsync(texUrl);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    });
+    if (!loadedTextures) {
       disposeResources(resources);
       disposeDomAndTimers();
       return { ok: false, reason: 'layer-texture-load-failed' };
     }
     if (destroyed) {
-      for (const t of loadedTextures) t.dispose();
+      for (const t of loadedTextures) t?.dispose();
       disposeResources(resources);
       disposeDomAndTimers();
       return { ok: false, reason: 'destroyed' };
@@ -165,7 +183,7 @@ export async function mountWebglRigV2(
       geo.translate(-pivotX, -pivotY, 0);
 
       const mat = new THREE.MeshBasicMaterial({
-        map: loadedTextures[index],
+        map: loadedTextures[index]!,
         transparent: true,
         opacity: layer.opacity,
         depthTest: false,

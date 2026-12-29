@@ -7,6 +7,10 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { SERVER_ROOT } from '../config/table-loader.js';
 import {
   AuthResponseSchema,
   ClubGrouponClaimResponseSchema,
@@ -626,6 +630,46 @@ describe('T7-E71 俱乐部团购福利会服务端', () => {
     } finally {
       if (prevTz === undefined) delete process.env.TZ;
       else process.env.TZ = prevTz;
+    }
+  });
+
+  it('legacy 种子（activeEdition=legacy）仅输出有档位的 1~4 类页签，空页签不触发 items min(1) 校验失败', async () => {
+    // ref: data/tables/seed/wave7-club-groupon.json legacyTemplates 仅 grouponType 1×4 + 2×3 + 3×2 + 4×2 = 11 档（无 5/6/7 类）
+    // ref: packages/shared ClubGrouponTabSchema.items min(1)；PHASE-7-TASK-LIST T7-E71 响应 Schema
+    const root = await mkdtemp(path.join(tmpdir(), 'wave7-club-legacy-'));
+    const tablesDir = path.join(root, 'seed');
+    try {
+      await cp(path.resolve(SERVER_ROOT, '../../data/tables/seed'), tablesDir, { recursive: true });
+      const seedPath = path.join(tablesDir, 'wave7-club-groupon.json');
+      const seed = JSON.parse(await readFile(seedPath, 'utf-8')) as { activeEdition: string; legacyTemplates: unknown[] };
+      seed.activeEdition = 'legacy';
+      await writeFile(seedPath, JSON.stringify(seed, null, 2), 'utf-8');
+      const app = await buildApp({
+        logger: false,
+        databaseUrl: ':memory:',
+        tablesDir,
+        jwtSecret: TEST_SECRET,
+        now: () => BASE_NOW,
+        authRateLimit: false,
+        gmEnabled: false,
+        gmAccount: false,
+        redisUrl: null,
+      });
+      apps.add(app);
+      await ensureWave7ClubGrouponSchema(app.context.db);
+      await ensureWp10Schema(app.context.db);
+      const h = await guest(app);
+      await exec(h, 'UPDATE players SET level = ? WHERE id = ?', [20, h.playerId]);
+      const res = await app.inject({ method: 'GET', url: '/api/v1/club-groupon/state', headers: h.headers });
+      expect(res.statusCode, res.body).toBe(200);
+      const state = ClubGrouponStateResponseSchema.parse(res.json());
+      expect(state.edition).toBe('legacy');
+      expect(state.tabs.map((tab) => tab.grouponType)).toEqual([1, 2, 3, 4]);
+      expect(state.tabs.map((tab) => tab.items.length)).toEqual([4, 3, 2, 2]);
+      expect(seed.legacyTemplates.length).toBe(11);
+      for (const tab of state.tabs) expect(tab.items.length).toBeGreaterThan(0);
+    } finally {
+      await rm(root, { recursive: true, force: true });
     }
   });
 });

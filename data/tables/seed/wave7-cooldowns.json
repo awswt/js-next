@@ -121,7 +121,8 @@
     },
     "monster_help": {
       "mode": "EXTERNAL_TRIGGER",
-      "clearable": false
+      "clearable": false,
+      "cdTierIndex": 5
     },
     "demon": {
       "mode": "EXTERNAL_TRIGGER",

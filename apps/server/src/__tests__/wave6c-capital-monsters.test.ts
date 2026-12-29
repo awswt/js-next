@@ -817,6 +817,8 @@ describe('Wave 6C T6C-3 主城清剿怪物 e2e', () => {
     expect(list.monsters).toHaveLength(5);
     const helperBefore = await readResources(h.app, helper.playerId);
     for (const monster of list.monsters) {
+      // ref: wave7-cooldowns.json hooks.monster_help.cdTierIndex=5 → battleCds 第 6 档 60 秒（阶段7连接件）
+      if (monster !== list.monsters[0]) h.advance(60_000);
       const assist = await assistMonster(h, helper, owner.playerId, monster.id);
       expect(assist.won).toBe(true);
       expect(rewardMap(assist.rewards)).toEqual({ SPIRIT: 30, COPPER: 2 });
@@ -837,6 +839,8 @@ describe('Wave 6C T6C-3 主城清剿怪物 e2e', () => {
       'UPDATE player_building_monsters SET hp = 30, cleared_at = 0 WHERE player_id = ? AND monster_id = ?',
       [owner.playerId, revivedId],
     );
+    // 越过阶段7协助降妖冷却（60 秒），确保第 6 次仅验证每日上限语义
+    h.advance(60_000);
     const sixthRes = await h.app.inject({
       method: 'POST',
       url: `/api/v1/capital/friends/${owner.playerId}/monsters/${revivedId}/assist`,
@@ -881,5 +885,82 @@ describe('Wave 6C T6C-3 主城清剿怪物 e2e', () => {
     expect(day2Assist.won).toBe(true);
     expect(day2Assist.assistsToday).toBe(1);
     expect(day2Assist.remainingAssists).toBe(4);
+  });
+
+  it('阶段7接缝 01 冷却 × 6C 协助降妖：首次成功启动 60s 冷却，冷却内二次被拒且零副作用，冷却结束恢复', async () => {
+    // ref: wave7-cooldowns.json hooks.monster_help { mode: EXTERNAL_TRIGGER, cdTierIndex: 5 } → battleCds 第 6 档 cd_time=60
+    // ref: PHASE-7-TASK-LIST.md T7-A1 §6「6C 已在分支时补接缝」：两次紧邻协助第一次成功启动冷却、第二次被 01 冷却拦截、推进超过冷却后第三次成功
+    const h = await openApp();
+    const owner = await h.guest();
+    const helper = await h.guest();
+    await refreshMonsters(h, owner);
+    await makeFriends(h, helper, owner);
+    await execSql(
+      h.app,
+      "UPDATE player_building_monsters SET type = '0', hp = 30, max_hp = 30, cleared_at = 0 WHERE player_id = ?",
+      [owner.playerId],
+    );
+    const list = await friendMonsters(h, helper, owner.playerId);
+    expect(list.monsters).toHaveLength(5);
+    const first = list.monsters[0]!;
+    const second = list.monsters[1]!;
+
+    const ok1 = await assistMonster(h, helper, owner.playerId, first.id);
+    expect(ok1.won).toBe(true);
+    expect(ok1.rewards).toHaveLength(2);
+    expect(ok1.assistsToday).toBe(1);
+    const helperBefore = await readResources(h.app, helper.playerId);
+
+    // 紧邻第二次协助：被 01 冷却拦截（409 CONFLICT / details.reason COOLDOWN_ACTIVE）
+    const blocked = await h.app.inject({
+      method: 'POST',
+      url: `/api/v1/capital/friends/${owner.playerId}/monsters/${second.id}/assist`,
+      headers: helper.headers,
+      payload: {},
+    });
+    expect(blocked.statusCode).toBe(409);
+    const blockedBody = JSON.parse(blocked.body) as {
+      code?: string;
+      details?: { reason?: string; cooldownId?: number; remainingSec?: number };
+    };
+    expect(blockedBody.code).toBe('CONFLICT');
+    expect(blockedBody.details).toMatchObject({ reason: 'COOLDOWN_ACTIVE', cooldownId: 4, remainingSec: 60 });
+    // 被拒请求零副作用：资源不变、目标怪仍存活、协助次数不 +1
+    expect(await readResources(h.app, helper.playerId)).toEqual(helperBefore);
+    const targetRows = await queryRows(
+      h.app,
+      'SELECT hp, cleared_at FROM player_building_monsters WHERE player_id = ? AND monster_id = ?',
+      [owner.playerId, second.id],
+    );
+    expect(Number(targetRows[0]?.hp)).toBe(30);
+    expect(Number(targetRows[0]?.cleared_at)).toBe(0);
+    const assistsRows = await queryRows(
+      h.app,
+      'SELECT assists FROM player_friend_monster_assists WHERE player_id = ? AND friend_id = ? AND date_key = ?',
+      [helper.playerId, owner.playerId, '2026-06-15'],
+    );
+    expect(Number(assistsRows[0]?.assists)).toBe(1);
+
+    // 59 秒仍在冷却
+    h.advance(59_000);
+    const stillBlocked = await h.app.inject({
+      method: 'POST',
+      url: `/api/v1/capital/friends/${owner.playerId}/monsters/${second.id}/assist`,
+      headers: helper.headers,
+      payload: {},
+    });
+    expect(stillBlocked.statusCode).toBe(409);
+    expect((JSON.parse(stillBlocked.body) as { details?: { reason?: string; remainingSec?: number } }).details).toMatchObject({
+      reason: 'COOLDOWN_ACTIVE',
+      remainingSec: 1,
+    });
+
+    // 冷却结束（满 60 秒）后第三次协助成功
+    h.advance(1_000);
+    const ok3 = await assistMonster(h, helper, owner.playerId, second.id);
+    expect(ok3.won).toBe(true);
+    expect(ok3.rewards).toHaveLength(2);
+    expect(ok3.assistsToday).toBe(2);
+    expect(ok3.monster.status).toBe('defeated');
   });
 });

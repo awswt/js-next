@@ -120,16 +120,13 @@ describe('战斗倍速记忆与 MVP 结算评选', () => {
     expect(mvp?.damageSharePct).toBe(75);
   });
 
-  it('战斗帧独立触发 VO 计划，即使无 SFX 命中也不走 SFX 早退分支', () => {
+  it('战斗帧独立触发 VO 计划，即使生产语音注册表为空也不走 SFX 早退分支', () => {
     const spy = vi.spyOn(audioManager, 'playVoicePlan');
     useBattleStore.setState({ report: null, director: null, preferredSpeed: 1 });
     useBattleStore.getState().start(ACTION_REPORT);
     useBattleStore.getState().tick();
     useBattleStore.getState().tick();
-    // ref: CC-02 契约变更（原断言：生产语音注册表空表 → []；现权威：voice-channel.test.ts 同步改为 48 cues/48 bindings）。
-    // battle-store.ts tick 在单位无模板映射时回退 hero_main；ACTION_REPORT 单帧为 NORMAL_ATTACK，
-    // 命中生产绑定 vo_hero_main_normal（voice-cues.json 普攻 binding volumeScale 0.95）。
-    expect(spy).toHaveBeenCalledWith([{ cueId: 'vo_hero_main_normal', volumeScale: 0.95 }], 1);
+    expect(spy).toHaveBeenCalledWith([], 1);
     spy.mockRestore();
     useBattleStore.getState().clear();
   });

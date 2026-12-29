@@ -9,7 +9,7 @@ import {
   computeEyeBlinkScaleY,
   computeMouthMotionScaleY,
 } from '../assets/hero-live2d-webgl-rig-v2-manifest';
-import { installWebglRigV2Runtime, mountWebglRigV2 } from '../assets/hero-live2d-webgl-rig-v2';
+import { installWebglRigV2Runtime, loadRigLayerTextures, mountWebglRigV2 } from '../assets/hero-live2d-webgl-rig-v2';
 
 /**
  * Node 测试环境 DOM 垫片：本仓库未安装 jsdom 且任务约束零新增 npm 依赖，
@@ -205,6 +205,46 @@ describe('眼部与嘴部独立运动曲线（非整体同变换）', () => {
     expect(v0).toBeCloseTo(1.0387, 3);
     expect(v1).toBeGreaterThan(v0);
     expect(Math.abs(v1 - v0)).toBeGreaterThan(0.001);
+  });
+});
+
+describe('loadRigLayerTextures（贴图乱序完成不得错配图层）', () => {
+  it('后发先至：贴图按下标落位到各自图层，material.map 不错配', async () => {
+    const pending: Array<{ url: string; resolve: (t: { url: string; dispose(): void }) => void; reject: (e: Error) => void }> = [];
+    const layers = [{ src: 'layers/body.webp' }, { src: 'layers/mouth.webp' }, { src: 'layers/eyes.webp' }];
+    const promise = loadRigLayerTextures(layers, 'http://localhost/anime-heroes/a/rig.json', (url) =>
+      new Promise<{ url: string; dispose(): void }>((resolve, reject) => pending.push({ url, resolve, reject })),
+    );
+    expect(pending.map((p) => p.url)).toEqual([
+      'http://localhost/anime-heroes/a/layers/body.webp',
+      'http://localhost/anime-heroes/a/layers/mouth.webp',
+      'http://localhost/anime-heroes/a/layers/eyes.webp',
+    ]);
+    // 乱序完成：eyes(2) → body(0) → mouth(1)
+    pending[2]!.resolve({ url: pending[2]!.url, dispose: () => undefined });
+    await Promise.resolve();
+    pending[0]!.resolve({ url: pending[0]!.url, dispose: () => undefined });
+    await Promise.resolve();
+    pending[1]!.resolve({ url: pending[1]!.url, dispose: () => undefined });
+    const result = await promise;
+    expect(result).not.toBeNull();
+    expect(result!.map((t) => t?.url)).toEqual(layers.map((l) => `http://localhost/anime-heroes/a/${l.src}`));
+  });
+
+  it('任一贴图加载失败：等待全部 settle 后释放已加载贴图并返回 null', async () => {
+    const disposed: string[] = [];
+    const pending: Array<{ url: string; resolve: (t: { url: string; dispose(): void }) => void; reject: (e: Error) => void }> = [];
+    const layers = [{ src: 'a.webp' }, { src: 'b.webp' }, { src: 'c.webp' }];
+    const promise = loadRigLayerTextures(layers, 'http://localhost/rig.json', (url) =>
+      new Promise<{ url: string; dispose(): void }>((resolve, reject) => pending.push({ url, resolve, reject })),
+    );
+    pending[0]!.resolve({ url: pending[0]!.url, dispose: () => disposed.push(pending[0]!.url) });
+    pending[1]!.reject(new Error('404'));
+    // 失败先至时，晚到的成功贴图必须回收，不能泄漏
+    pending[2]!.resolve({ url: pending[2]!.url, dispose: () => disposed.push(pending[2]!.url) });
+    const result = await promise;
+    expect(result).toBeNull();
+    expect(disposed.sort()).toEqual(['http://localhost/a.webp', 'http://localhost/c.webp']);
   });
 });
 

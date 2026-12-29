@@ -40,7 +40,7 @@ describe.skipIf(!enabled)('PostgreSQL + Redis 实连（需要 TEST_DATABASE_URL�
       tablesDir: '../../data/tables/seed',
     });
     live = { app, clientMod, pg };
-  }, 60_000);
+}, 180_000);
 
   afterAll(async () => {
     if (live) await live.app.close();

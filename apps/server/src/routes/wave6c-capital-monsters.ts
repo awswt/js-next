@@ -16,6 +16,7 @@ import {
   CapitalMonsterRefreshRequestSchema,
 } from '@js/shared';
 import { ensureWave6cGuildCitySchema } from '../db/wave6c-guild-city.schema.js';
+import { ensureWave7CooldownSchema } from '../db/wave7-cooldown.schema.js';
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { parseInput } from '../lib/errors.js';
 import {
@@ -62,6 +63,7 @@ export const wave6cCapitalMonstersRoutes: FastifyPluginAsync = async (app) => {
 
   app.post('/capital/friends/:friendId/monsters/:id/assist', { preHandler: guard }, async (request) => {
     await ensureWave6cGuildCitySchema(ctx.db);
+    await ensureWave7CooldownSchema(ctx.db);
     const params = parseInput(CapitalFriendMonsterAssistParamsSchema, request.params);
     return assistFriendCapitalMonster(ctx, getAuth(request).playerId, params.friendId, params.id);
   });

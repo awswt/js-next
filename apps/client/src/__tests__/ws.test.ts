@@ -29,7 +29,12 @@ class FakeSocket implements WebSocketLike {
 
   drop(): void {
     this.readyState = 3;
-    this.onclose?.(new CloseEvent('close'));
+    // 兼容 Node 22：无全局 CloseEvent 时用 Event + 关闭字段模拟
+    const event =
+      typeof CloseEvent !== 'undefined'
+        ? new CloseEvent('close')
+        : Object.assign(new Event('close'), { code: 1006, reason: '', wasClean: false });
+    this.onclose?.(event as CloseEvent);
   }
 
   receive(message: WsServerMessage): void {

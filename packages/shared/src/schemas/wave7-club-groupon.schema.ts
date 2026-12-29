@@ -46,7 +46,8 @@ export const ClubGrouponStateResponseSchema = z.object({
   scheduleMode: z.enum(['all_open', 'origin']),
   scheduleBannerText: z.string().min(1),
   rulesText: z.string().min(1),
-  tabs: z.array(ClubGrouponTabViewSchema).length(7),
+  // new 版本 7 类页签全出；legacy 种子仅 1~4 类 11 档，空页签不输出（每 tab items min(1)）
+  tabs: z.array(ClubGrouponTabViewSchema).min(1).max(7),
   serverTimeMs: z.number().int(),
 });
 export type ClubGrouponStateResponse = z.infer<typeof ClubGrouponStateResponseSchema>;

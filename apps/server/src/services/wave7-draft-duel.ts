@@ -520,20 +520,12 @@ export async function getDraftSession(
     const s = await loadSessionRow(tx, id);
     if (!s) throw appError('NOT_FOUND', '对局不存在');
     assertParticipant(s, playerId);
-    const beforeVersion = s.version;
+    const beforePatch = JSON.stringify(rowToPatch(s));
     await advanceDraftSessionTx(tx, tables, seed, presetPool, s, now);
-    if (s.version === beforeVersion && s.updatedAt !== now) {
-      // 推进后写回（即使无推进也不改版本）
-    }
-    if (JSON.stringify(s) !== JSON.stringify(await loadSessionRow(tx, id))) {
-      const prev = beforeVersion;
-      const updated = await tx
-        .update(getWave7DraftDuelTables().wave7DraftSessions)
-        .set({ ...rowToPatch(s), updatedAt: now, version: prev + 1 })
-        .where(and(eq(getWave7DraftDuelTables().wave7DraftSessions.id, s.id), eq(getWave7DraftDuelTables().wave7DraftSessions.version, prev)))
-        .returning({ id: getWave7DraftDuelTables().wave7DraftSessions.id });
-      if (updated.length === 0) throw appError('CONFLICT', '对局状态已变化，请刷新后重试', { reason: 'VERSION_CONFLICT' });
-      s.version = prev + 1;
+    // 以推进前后的落库字段快照判断是否需要 CAS 写回，避免二次 SELECT
+    if (JSON.stringify(rowToPatch(s)) !== beforePatch) {
+      s.updatedAt = now;
+      await saveDraftStateCas(tx, s, s.version);
     }
     return { session: toSessionView(s, playerId, presetPool, now) };
   });
@@ -549,12 +541,6 @@ export async function getCurrentDraft(
   return ctx.db.withTransaction(async (tx) => {
     const t = getWave7DraftDuelTables().wave7DraftSessions;
     const involved = or(eq(t.hostId, playerId), eq(t.guestId, playerId));
-    const activeRows = await tx
-      .select()
-      .from(t)
-      .where(and(involved, eq(t.status, 'INVITED')))
-      .orderBy(desc(t.updatedAt))
-      .limit(5);
     // 查询全部非终态会话并推进（数量有限：每玩家同时最多一个活跃；历史已完成不受影响）
     const openRows = await tx
       .select()
@@ -562,27 +548,13 @@ export async function getCurrentDraft(
       .where(and(involved, or(eq(t.status, 'INVITED'), eq(t.status, 'SELECT_ORDER'), eq(t.status, 'PICK_HERO'), eq(t.status, 'PICK_FORMATION'), eq(t.status, 'SET_FORMATION'))))
       .orderBy(desc(t.updatedAt))
       .limit(5);
-    void activeRows;
     let active: DraftState | null = null;
     for (const row of openRows) {
       const s = parseState(row);
+      const beforePatch = JSON.stringify(rowToPatch(s));
       const prevVersion = s.version;
       await advanceDraftSessionTx(tx, tables, seed, presetPool, s, now);
-      const changed =
-        s.status !== row.status ||
-        s.pickStep !== row.pickStep ||
-        JSON.stringify(s.hostPicks) !== row.hostPicksJson ||
-        JSON.stringify(s.guestPicks) !== row.guestPicksJson ||
-        s.firstSide !== row.firstSide ||
-        s.hostFormationId !== row.hostFormationId ||
-        s.guestFormationId !== row.guestFormationId ||
-        JSON.stringify(s.hostPlace) !== row.hostPlaceJson ||
-        JSON.stringify(s.guestPlace) !== row.guestPlaceJson ||
-        s.stageDeadlineMs !== row.stageDeadlineMs ||
-        s.hostReplayId !== row.hostReplayId ||
-        s.cancelReason !== row.cancelReason ||
-        s.winnerSide !== row.winnerSide;
-      if (changed) {
+      if (JSON.stringify(rowToPatch(s)) !== beforePatch) {
         await saveDraftStateCas(tx, s, prevVersion);
         s.updatedAt = now;
       }

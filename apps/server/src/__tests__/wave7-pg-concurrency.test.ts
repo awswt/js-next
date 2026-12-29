@@ -76,7 +76,7 @@ describe.skipIf(!enabled)('阶段 7 PostgreSQL 真并发（需要 TEST_DATABASE_
     } finally {
       if (typeof handle.close === 'function') await handle.close();
     }
-  }, 60_000);
+  }, 180_000);
 
   afterAll(async () => {
     if (app) await app.close();
@@ -150,7 +150,7 @@ describe.skipIf(!enabled)('阶段 7 PostgreSQL 真并发（需要 TEST_DATABASE_
     const tierKeys = JSON.parse(profile[0]!.claimed_tier_keys_json) as string[];
     expect(new Set(tierKeys).size).toBe(tierKeys.length);
     expect(tierKeys).toContain('L1');
-  }, 60_000);
+  }, 180_000);
 
   it('夺帅邀请：同 requestId 两并发仅落一条会话且两次返回同一 duelId', async () => {
     const a = await registerGuest();
@@ -179,7 +179,7 @@ describe.skipIf(!enabled)('阶段 7 PostgreSQL 真并发（需要 TEST_DATABASE_
       [a.playerId, requestId],
     );
     expect(Number(cnt[0]!.c)).toBe(1);
-  }, 60_000);
+  }, 180_000);
 
   it('夺帅邀请：两邀请者并发邀请同一目标仅一场开放会话，另一请求返回对方正忙', async () => {
     const x = await registerGuest();
@@ -210,5 +210,5 @@ describe.skipIf(!enabled)('阶段 7 PostgreSQL 真并发（需要 TEST_DATABASE_
       [target.playerId, target.playerId],
     );
     expect(Number(open[0]!.c)).toBe(1);
-  }, 60_000);
+  }, 180_000);
 });

@@ -52,6 +52,19 @@ export function loadWave7CooldownConfig(tablesDir: string): Promise<Wave7Cooldow
   return loadWave7Seed(tablesDir, 'wave7-cooldowns.json', Wave7CooldownSeedSchema);
 }
 
+/**
+ * 外部触发型冷却（如 6C 协助降妖 / monster_help）的时长：读种子 hooks[name].cdTierIndex 映射 battleCds 档位（秒）。
+ * 时长由种子真值驱动，禁止在业务服务中硬编码秒数。
+ */
+export function resolveWave7ExternalCooldownSec(
+  cfg: Wave7CooldownConfig,
+  cooldownId: Wave7CooldownId,
+): number {
+  const item = cooldownCfg(cfg, cooldownId);
+  const tierIndex = item ? Math.max(0, cfg.hooks[item.name]?.cdTierIndex ?? 0) : 0;
+  return Math.max(0, resolveCooldownTierSec(cfg.battleCds, tierIndex));
+}
+
 function cooldownCfg(cfg: Wave7CooldownConfig, cooldownId: number) {
   return cfg.cooldowns.find((c) => c.idcooldown === cooldownId);
 }

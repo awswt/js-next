@@ -544,8 +544,8 @@ function ClassicPresetTab() {
  * 预设对决页签包装：顶部「经典预设对决 / 校场夺帅（公平夺将）」双页签。
  * ref: PHASE-7-TASK-LIST.md §六 T7-D1 §8.2（行 6044-6066）
  */
-export function PresetTab() {
-  const [subTab, setSubTab] = useState<'classic' | 'draft'>('classic');
+export function PresetTab({ initialSubTab = 'classic' }: { initialSubTab?: 'classic' | 'draft' } = {}) {
+  const [subTab, setSubTab] = useState<'classic' | 'draft'>(initialSubTab);
   return (
     <div data-testid="preset-tab-wrapper" className="space-y-3">
       <div className="flex gap-2" role="tablist" aria-label="预设对决模式">

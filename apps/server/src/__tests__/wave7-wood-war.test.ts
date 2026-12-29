@@ -470,7 +470,9 @@ describe('T7-A2 §7/§9 木人机关服务端', () => {
     const ok = await postFast(h);
     expect(ok.statusCode).toBe(200);
     const fast = WoodWarFastCompleteResponseSchema.parse(ok.json());
-    expect(fast.state).toBe('FINISH');
+    // ref: PHASE-7-TASK-LIST T6 #4 L1796-1797：首战刷新出可领里程碑（首层+波次档位）→ REWARD；与 levelFinished 无关
+    expect(fast.state).toBe('REWARD');
+    expect(fast.status.player.canTake).toBe(true);
     expect(fast.waveCount).toBeGreaterThanOrEqual(5);
     expect(fast.levelFinished).toBe(true);
     expect(fast.status.player.fastChallengeLeftTimes).toBe(0);
@@ -493,6 +495,35 @@ describe('T7-A2 §7/§9 木人机关服务端', () => {
     const nextInfo = await getInfo(h);
     expect(nextInfo.status.player.fastChallengeLeftTimes).toBe(1);
     expect(nextInfo.status.player.nextChallengeLevel).toBe(35);
+  });
+
+  it('#8b 快速挑战：同日先快速再领奖（canTake 变 false）后重置次数重打同层 → state=FINISH（levelFinished 不决定 state）', async () => {
+    // ref: PHASE-7-TASK-LIST T6 #4 L1796-1797（can_take 是否存在新可领里程碑决定 REWARD/FINISH）；L2058（FORM/Failed 只走组阵异常，不产出 FAILED）
+    const h = await openHarness();
+    await setPlayerLevel(h, 30);
+    await deployHeroes(h, 300, 6);
+    await setVip(h, 3);
+    const first = await postFast(h);
+    expect(first.statusCode).toBe(200);
+    const fast1 = WoodWarFastCompleteResponseSchema.parse(first.json());
+    expect(fast1.state).toBe('REWARD');
+    expect(fast1.status.player.canTake).toBe(true);
+    const claim = await postClaim(h);
+    expect(claim.claimed).toBe(true);
+    expect(claim.expGranted).toBeGreaterThan(0);
+    expect(claim.bonuses.length).toBeGreaterThan(0);
+    const infoAfterClaim = await getInfo(h);
+    expect(infoAfterClaim.status.player.canTake).toBe(false);
+    // 重置快速次数并把挑战层拨回 30，同一测试种子 42 重打同一层：里程碑已领完 → 无新可领 → FINISH
+    await sql(h, 'UPDATE wave7_wood_war_profiles SET fast_used = 0 WHERE player_id = ?', [h.playerId]);
+    await sql(h, 'UPDATE wave7_wood_war_profiles SET next_challenge_level = 30 WHERE player_id = ?', [h.playerId]);
+    h.clock.now += 1000;
+    const second = await postFast(h);
+    expect(second.statusCode).toBe(200);
+    const fast2 = WoodWarFastCompleteResponseSchema.parse(second.json());
+    expect(fast2.state).toBe('FINISH');
+    expect(fast2.waveCount).toBe(fast1.waveCount);
+    expect(fast2.status.player.canTake).toBe(false);
   });
 
   it('#9 日结惰性结算：跨业务日触发一次排名奖励（300000exp+1000声望 / 240000exp+800声望），重复 GET 不双发', async () => {

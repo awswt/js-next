@@ -101,11 +101,7 @@ export const woodWarRoutes: FastifyPluginAsync = async (app) => {
   app.get('/wood-war/last-replay', { preHandler: gate }, async (request) => {
     const auth = getAuth(request);
     await ensureWave7WoodWarSchema(ctx.db);
-    const now = ctx.now();
-    const result = await ctx.db.withTransaction(async (tx) => {
-      const repos = createRepositories(tx);
-      return getWoodWarLastReplay(tx, cfg, auth.playerId, now, repos);
-    });
+    const result = await ctx.db.withTransaction(async (tx) => getWoodWarLastReplay(tx, auth.playerId));
     return WoodWarLastReplayResponseSchema.parse(result);
   });
 };

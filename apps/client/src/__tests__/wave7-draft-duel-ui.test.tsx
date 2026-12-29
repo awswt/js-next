@@ -3,20 +3,24 @@
  * 约束：项目客户端测试环境未安装 jsdom/testing-library，沿用现有「renderToStaticMarkup + API 契约」方式。
  * ref: PHASE-7-TASK-LIST.md §六 T7-D1 §9（行 6202-6207）
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DraftPoolItemView, DraftSessionView } from '@js/shared';
 
 const apiRequestMock = vi.hoisted(() => vi.fn());
+const draftInviteHostSpy = vi.hoisted(() => vi.fn(() => null));
 vi.mock('../net/http', () => ({ apiRequest: apiRequestMock }));
+vi.mock('../ui/wave7/DraftInvitePopupHost', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../ui/wave7/DraftInvitePopupHost')>();
+  return { ...actual, DraftInvitePopupHost: draftInviteHostSpy };
+});
 
 import { draftDuelApi } from '../net/wave7-draft-duel-api';
 import { DraftDuelSection } from '../ui/wave7/DraftDuelSection';
 import { shouldShowDraftInvitePopup } from '../ui/wave7/DraftInvitePopupHost';
-
-const SRC = path.resolve(__dirname, '..');
+import { Wave7dOverlays } from '../ui/wave7/Wave7dOverlays';
+import { Wave7dDockButtons } from '../ui/wave7/Wave7dDockButtons';
+import { PresetTab } from '../ui/panels/wp15/PresetTab';
 
 function makeView(overrides: Partial<DraftSessionView> = {}): DraftSessionView {
   const pool: DraftPoolItemView[] = Array.from({ length: 81 }, (_, i) => ({
@@ -195,17 +199,23 @@ describe('62 校场夺帅 客户端 UI', () => {
     expect(shouldShowDraftInvitePopup(null, '')).toBe(false);
   });
 
-  it('入口接线：Wave7dOverlays 挂载 DraftInvitePopupHost，Wave7dDockButtons 提供校场夺帅兜底，PresetTab 双页签', () => {
-    // ref: PHASE-7-TASK-LIST.md §六 T7-D1 §8.2/#17（行 6044, 6207）
-    const overlays = fs.readFileSync(path.join(SRC, 'ui/wave7/Wave7dOverlays.tsx'), 'utf8');
-    expect(overlays).toContain('<DraftInvitePopupHost />');
-    const dock = fs.readFileSync(path.join(SRC, 'ui/wave7/Wave7dDockButtons.tsx'), 'utf8');
+  it('入口接线（真实渲染断言）：Wave7dOverlays 挂载 DraftInvitePopupHost；DockButtons 提供校场夺帅按钮；PresetTab 双页签可切换', () => {
+    // ref: PHASE-7-TASK-LIST.md §六 T7-D1 §8.2/#17（行 6044, 6207）；反锚定规则：行为断言，不读实现源码
+    draftInviteHostSpy.mockClear();
+    const overlays = renderToStaticMarkup(<Wave7dOverlays />);
+    expect(draftInviteHostSpy).toHaveBeenCalledTimes(1);
+    expect(overlays).not.toContain('undefined');
+    const dock = renderToStaticMarkup(<Wave7dDockButtons />);
     expect(dock).toContain('data-testid="wave7d-dock-draft-duel"');
-    expect(dock).toContain("type: 'wp15-social', initialTab: 'preset'");
-    const preset = fs.readFileSync(path.join(SRC, 'ui/panels/wp15/PresetTab.tsx'), 'utf8');
-    expect(preset).toContain('data-testid="preset-subtab-classic"');
-    expect(preset).toContain('data-testid="preset-subtab-draft"');
-    expect(preset).toContain('<DraftDuelSection />');
+    expect(dock).toContain('校场夺帅');
+    const classic = renderToStaticMarkup(<PresetTab />);
+    expect(classic).toContain('data-testid="preset-subtab-classic"');
+    expect(classic).toContain('data-testid="preset-subtab-draft"');
+    expect(classic).not.toContain('data-testid="draft-duel-section"');
+    const draft = renderToStaticMarkup(<PresetTab initialSubTab="draft" />);
+    expect(draft).toContain('data-testid="draft-duel-section"');
+    const backClassic = renderToStaticMarkup(<PresetTab initialSubTab="classic" />);
+    expect(backClassic).not.toContain('data-testid="draft-duel-section"');
   });
 });
 

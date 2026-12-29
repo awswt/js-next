@@ -775,11 +775,9 @@ export async function fastCompleteWoodWar(
     throw new AppError('CONFLICT', '快速挑战次数已变化，请重试', 409, { reason: 'WOOD_WAR_STATE_CHANGED' });
   }
   const out = await runSuccessfulWoodWarBattle(exec, repos, tables, cfg, playerId, now, seed);
-  const state: WoodWarFastCompleteResponse['state'] = out.sim.playerWipedOut
-    ? 'FAILED'
-    : out.levelFinished
-      ? 'FINISH'
-      : 'REWARD';
+  const status = await buildStatus(exec, cfg, playerId, player.name, out.profile);
+  // ref: PHASE-7-TASK-LIST T6 #4 L1796-1797：快速挑战按“战后是否刷新出新的可领里程碑(canTake)”决定 REWARD/FINISH，不以 levelFinished 判定
+  const state: WoodWarFastCompleteResponse['state'] = status.player.canTake ? 'REWARD' : 'FINISH';
   return {
     state,
     levelFinished: out.levelFinished,
@@ -788,7 +786,7 @@ export async function fastCompleteWoodWar(
     waveCount: out.sim.waveCount,
     enemyCount: out.sim.enemyCount,
     totalDamage: out.sim.totalDamage,
-    status: await buildStatus(exec, cfg, playerId, player.name, out.profile),
+    status,
   };
 }
 
@@ -815,13 +813,11 @@ export async function getWoodWarRanking(
 
 export async function getWoodWarLastReplay(
   exec: DbExecutor,
-  cfg: WoodWarConfig,
   playerId: string,
-  now: number,
-  repos: Repositories = createRepositories(exec),
 ): Promise<WoodWarLastReplayResponse> {
-  const profile = await loadOrInitProfile(exec, repos, playerId, now, cfg);
-  if (!profile.lastBattleJson) {
+  // 纯读查询：GET 不得建档、不得加锁，未参与过木人战的玩家返回无回放
+  const profile = await readProfile(exec, playerId);
+  if (!profile?.lastBattleJson) {
     return { hasReplay: false, reports: [], startTurnIndices: [], waveCount: 0, challengeLevel: 0 };
   }
   try {

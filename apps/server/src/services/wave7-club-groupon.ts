@@ -500,7 +500,8 @@ function buildTabs(
       serverValue,
       items,
     };
-  });
+  }).filter((tab) => tab.items.length > 0);
+  // ref: ClubGrouponTabSchema.items min(1) + T7-E71：legacy 种子仅 1~4 类 11 档，无档位的页签不输出
 }
 
 export async function getClubGrouponState(

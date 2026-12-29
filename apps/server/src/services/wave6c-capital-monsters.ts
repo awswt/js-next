@@ -47,12 +47,21 @@ import { loadPlayerBattleContext } from './battle-context.js';
 import { settlePlayerState } from './player-state.js';
 import { applyRewardsWithLedger } from './rewards.js';
 import { getSocialRelations } from './wp15-social.js';
+import { ensureWave7CooldownSchema } from '../db/wave7-cooldown.schema.js';
+import {
+  assertWave7CooldownReady,
+  loadWave7CooldownConfig,
+  resolveWave7ExternalCooldownSec,
+  triggerExternalWave7Cooldown,
+} from './wave7-cooldowns.js';
 
 export const CAPITAL_MONSTERS_SEED_FILE = 'wave6c-capital-monsters.json';
 
 const REWARD_SOURCE_CLEAR = 'capital_monster';
 const REWARD_SOURCE_ASSIST = 'capital_friend_monster_assist';
 const ASSIST_DAILY_LIMIT = 'ASSIST_DAILY_LIMIT';
+/** 阶段7连接件：01 战斗冷却中 monster_help（协助降妖）对应的 cooldowns.idcooldown。 */
+const COOLDOWN_MONSTER_HELP = 4;
 
 export interface CapitalMonstersCtx {
   db: DatabaseHandle;
@@ -841,6 +850,9 @@ export async function assistFriendCapitalMonster(
   if (friendId === playerId) {
     throw appError('FORBIDDEN', '不能协助自己的主城', { code: 'CANNOT_ASSIST_SELF' });
   }
+  // 阶段7连接件：协助降妖接入 01 战斗冷却（monster_help），时长由种子 hooks.cdTierIndex → battleCds 决定
+  await ensureWave7CooldownSchema(ctx.db);
+  const cooldownCfg = await loadWave7CooldownConfig(ctx.tables.dir);
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const friend = await requireFriend(repos, playerId, friendId, now);
@@ -863,6 +875,9 @@ export async function assistFriendCapitalMonster(
     const assistsBefore = await readAssistsToday(tx, playerId, friendId, dateKey);
     const type = seed.types.get(row.typeId);
     if (!type) throw appError('INTERNAL_ERROR', `主城怪物类型配置缺失: ${row.typeId}`);
+
+    // 等级/次数/目标校验之后、战斗演算之前检查冷却：冷却中直接拒绝，不消耗演算与存档
+    await assertWave7CooldownReady(tx, playerId, COOLDOWN_MONSTER_HELP, cooldownCfg, now);
 
     const plan = await runMonsterBattle(ctx, repos, seed, playerId, row.typeId, now);
 
@@ -894,6 +909,14 @@ export async function assistFriendCapitalMonster(
           idempotencyKey: `${REWARD_SOURCE_ASSIST}:${friendId}:${monsterId}:${dateKey}`,
         });
       }
+      // 4) 阶段7连接件：协助胜利并写结算后，同一事务内启动 01 外部触发冷却（时长读种子）
+      await triggerExternalWave7Cooldown(
+        tx,
+        playerId,
+        COOLDOWN_MONSTER_HELP,
+        resolveWave7ExternalCooldownSec(cooldownCfg, COOLDOWN_MONSTER_HELP),
+        now,
+      );
     }
 
     // 助战战报同样落库供 3D 回放（reward 记录在 rewardsJson，供回放结算展示）
