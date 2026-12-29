@@ -50,6 +50,7 @@ import {
 import { YuanbaoIcon } from '../../kit/YuanbaoIcon';
 import { FOCUS_RING } from '../../lib/styles';
 import { PracticeExchangeSection } from '../practice/PracticeExchangeSection';
+import { BlackMarketShelf } from './BlackMarketShelf';
 import { MallFeaturedView } from './MallFeaturedView';
 import { MallPrivilegeScrollView } from './MallPrivilegeScrollView';
 import { MallTreasureVaultView } from './MallTreasureVaultView';
@@ -454,6 +455,13 @@ export function WanbaoMallPanel({
         title: options?.auto ? `自动兑换 ×${result.quantity} 成功` : `已购入 ${offer.name}`,
         message: formatRewardsSummary(result.rewards),
       });
+      // Wave 6C T6C-2：黑市折扣购买后以服务端返回的最新黑市状态（限购/售罄）即时刷新货架
+      if (result.blackMarket !== undefined) {
+        const blackMarket = result.blackMarket;
+        setCatalogs((prev) =>
+          prev.mystery ? { ...prev, mystery: { ...prev.mystery, blackMarket } } : prev,
+        );
+      }
       refreshPlayer();
       await loadTabData(tab);
     });
@@ -478,10 +486,17 @@ export function WanbaoMallPanel({
     void runAction('mystery:refresh', async () => {
       const res = await wp7ShopApi.refreshMystery(makeRequestId('mystery-refresh'));
       setCatalogs((prev) => ({ ...prev, mystery: res.catalog }));
+      const blackMarket = res.catalog.blackMarket;
       pushToast({
         tone: 'info',
         title: '神秘行商已换新',
-        message: `今日已刷新 ${res.catalog.mystery?.refreshCount ?? 0}/${res.catalog.mystery?.maxRefreshes ?? 0} 次`,
+        message: `今日已刷新 ${res.catalog.mystery?.refreshCount ?? 0}/${res.catalog.mystery?.maxRefreshes ?? 0} 次${
+          blackMarket
+            ? blackMarket.active
+              ? ` · 黑市开市：${blackMarket.offers.length} 件限时折扣`
+              : ' · 本批黑市未开市'
+            : ''
+        }`,
       });
       refreshPlayer();
     });
@@ -1183,6 +1198,15 @@ export function WanbaoMallPanel({
                         </h4>
                         {renderOfferGrid('mystery', mysterySpecialOffers, '暂无奇遇限定商品。')}
                       </div>
+                    ) : null}
+
+                    {catalogs.mystery?.blackMarket ? (
+                      <BlackMarketShelf
+                        state={catalogs.mystery.blackMarket}
+                        busyKey={busyKey}
+                        onSelectOffer={(shopType, offer) => openOfferConfirm(shopType, offer)}
+                        renderFallbackIcon={(name) => pickOfferFallbackIcon(name)}
+                      />
                     ) : null}
 
                     {loading && !catalogs.mystery ? (

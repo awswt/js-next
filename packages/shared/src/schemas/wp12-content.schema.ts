@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { BattleReportSchema } from '../battle/types.js';
 import { REWARD_TYPES } from '../types/enums.js';
 import { RewardSchema } from './tables.schema.js';
+import { Wave6cPatrolSlotsViewSchema, Wave6cTrainingStateSchema } from './wave6c-patrol.schema.js';
 
 /* -------------------------------------------------------------------------- */
 /* 常量与枚举                                                                  */
@@ -1069,6 +1070,10 @@ export const Wp12PatrolStateResponseSchema = z.object({
   recentSessions: z.array(Wp12PatrolSessionViewSchema),
   flip: Wp12FlipStateViewSchema,
   wallet: Wp12WalletSchema,
+  /** Wave 6C T6C-1：巡查槽位状态（配置文件缺失时省略，保持旧行为）。 */
+  patrolSlots: Wave6cPatrolSlotsViewSchema.optional(),
+  /** Wave 6C T6C-1：练功房特训/特训符状态（配置文件缺失时省略，保持旧行为）。 */
+  training: Wave6cTrainingStateSchema.optional(),
 });
 export type Wp12PatrolStateResponse = z.infer<typeof Wp12PatrolStateResponseSchema>;
 

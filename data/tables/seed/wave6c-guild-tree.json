@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "levels": [
+    { "level": 1, "requiredGrowth": 0 },
+    { "level": 2, "requiredGrowth": 50 },
+    { "level": 3, "requiredGrowth": 150 },
+    { "level": 4, "requiredGrowth": 300 },
+    { "level": 5, "requiredGrowth": 500 },
+    { "level": 6, "requiredGrowth": 750 },
+    { "level": 7, "requiredGrowth": 1050 },
+    { "level": 8, "requiredGrowth": 1400 },
+    { "level": 9, "requiredGrowth": 1800 },
+    { "level": 10, "requiredGrowth": 2250 }
+  ],
+  "recovery": {
+    "dailyResetUtcHour": 0,
+    "resetGrowth": true
+  },
+  "water": {
+    "dailyLimitPerPlayer": 1,
+    "cost": [{ "type": "COPPER", "amount": 1000 }],
+    "growth": 50,
+    "reward": [{ "type": "SPIRIT", "amount": 10 }]
+  },
+  "invite": {
+    "maxParticipants": 8,
+    "reward": [{ "type": "COPPER", "amount": 200 }]
+  },
+  "join": {
+    "reward": [{ "type": "SPIRIT", "amount": 5 }]
+  },
+  "summon": {
+    "cost": [{ "type": "GOLD", "amount": 10 }],
+    "cooldownMs": 21600000,
+    "minLevel": 2,
+    "minParticipants": 2,
+    "reward": [{ "type": "COPPER", "amount": 3000 }]
+  },
+  "boss": {
+    "campaignId": 9001,
+    "bossId": 91001,
+    "hp": 500000,
+    "durationMs": 86400000,
+    "rewards": [
+      { "type": "COPPER", "amount": 100000 },
+      { "type": "SPIRIT", "amount": 500 }
+    ]
+  }
+}

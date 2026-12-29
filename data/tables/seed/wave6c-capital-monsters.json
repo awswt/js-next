@@ -1,0 +1,152 @@
+{
+  "meta": {
+    "wave": "6C",
+    "task": "T6C-3",
+    "source": "js-origin/extracted/tables/device/building_monsters.json + building_monster_types.json（逐字节照搬原始表行，未改字段名/数值）",
+    "notes": "building_monsters/building_monster_types 为原版完整原表；refresh/combat/rewards/friendAssist 为 6C 自设配置（原版未在表内给出的周期、敌方强度与次数上限），全部可在本文件调整，服务端只读配置。",
+    "islandMapping": "原表 position 是原版大世界坐标（数十米级，如 88.87,59.47,65.79），本仓浮岛半径仅 ISLAND_RADIUS=11.5（apps/client/src/scenes/capital/layout.ts:7），直接使用会漂在岛外。island_position 是本仓浮岛的可站立锚点：按 5 个刷新点在浮岛前/左/右/后扇区人工选点，|(x,z)| < 11.5，距各建筑占地（MAIN_HALL 半径 3.1，其余 2.55）、WP12 席位（2.15）、事件点（1.5）、溪流/瀑布口/广场均保留正余量（layout.ts:247-254），且位于主城初始相机（[0,7.55,22.2]→[0,2.45,0]，fov 46°，CapitalScene.tsx CAMERA_CONFIG）16:9/4:3 视锥内。island_rotation 取自原表 rotation 的 Y 轴角度（度），服务端映射为弧度（deg × π/180）下发客户端。原表 position/rotation 字段原样保留。"
+  },
+  "building_monsters": [
+    {
+      "id": 1,
+      "idarea": 1,
+      "position": "88.87188,59.46643,65.79469",
+      "rotation": "0,31.00021,0",
+      "island_position": "-1.5,0,5.2",
+      "island_rotation": "0,31.00021,0"
+    },
+    {
+      "id": 2,
+      "idarea": 1,
+      "position": "60.06602,56.42745,99.99427",
+      "rotation": "0,38.0002,0",
+      "island_position": "3.2,0,-5.6",
+      "island_rotation": "0,38.0002,0"
+    },
+    {
+      "id": 3,
+      "idarea": 1,
+      "position": "3.092458,51.92921,90.49274",
+      "rotation": "0,48.00435,0",
+      "island_position": "-9.0,0,4.3",
+      "island_rotation": "0,48.00435,0"
+    },
+    {
+      "id": 5,
+      "idarea": 1,
+      "position": "37.55698,65.92605,5.699905",
+      "rotation": "0,46.00009,0",
+      "island_position": "8.5,0,-5.5",
+      "island_rotation": "0,46.00009,0"
+    },
+    {
+      "id": 6,
+      "idarea": 1,
+      "position": "79.14984,59.46643,87.64999",
+      "rotation": "0,31.00003,0",
+      "island_position": "-3.9,0,-5.2",
+      "island_rotation": "0,31.00003,0"
+    }
+  ],
+  "building_monster_types": [
+    {
+      "name": "小妖",
+      "bonus_ratio": 100,
+      "model_name": "battle/beast02",
+      "mana_min": 20,
+      "mana_max": 30,
+      "food_max": 2
+    },
+    {
+      "id": 1,
+      "name": "老妖",
+      "bonus_ratio": 200,
+      "model_name": "battle/birdman01",
+      "mana_min": 30,
+      "mana_max": 50,
+      "food_max": 2
+    },
+    {
+      "id": 2,
+      "name": "魔王",
+      "bonus_ratio": 300,
+      "model_name": "battle/fire01",
+      "mana_min": 60,
+      "mana_max": 80,
+      "food_max": 2
+    },
+    {
+      "id": 3,
+      "name": "变异魔王",
+      "bonus_ratio": 1000,
+      "model_name": "battle/fire02",
+      "mana_min": 90,
+      "mana_max": 110,
+      "food_min": 3,
+      "food_max": 3
+    }
+  ],
+  "refresh": {
+    "cycleMs": 86400000,
+    "guaranteeTypeId": 0,
+    "typeWeights": [
+      {
+        "typeId": 0,
+        "weight": 45
+      },
+      {
+        "typeId": 1,
+        "weight": 30
+      },
+      {
+        "typeId": 2,
+        "weight": 18
+      },
+      {
+        "typeId": 3,
+        "weight": 7
+      }
+    ],
+    "notes": "每个刷新周期（UTC 自然日，cycleStart=floor(now/cycleMs)*cycleMs）按周期序号作种子确定性生成 5 个刷新点的怪物类型；若 5 个点都未抽到 guaranteeTypeId（小妖），强制把首个刷新点替换为小妖，保证当日至少有 1 个可清剿的小妖。"
+  },
+  "combat": {
+    "maxRounds": 20,
+    "enemySlot": 4,
+    "hpField": "mana_max",
+    "types": [
+      {
+        "typeId": 0,
+        "heroId": "hero_gen_287",
+        "level": 1,
+        "star": 1
+      },
+      {
+        "typeId": 1,
+        "heroId": "hero_gen_163",
+        "level": 10,
+        "star": 1
+      },
+      {
+        "typeId": 2,
+        "heroId": "hero_gen_214",
+        "level": 25,
+        "star": 2
+      },
+      {
+        "typeId": 3,
+        "heroId": "hero_gen_7",
+        "level": 60,
+        "star": 4
+      }
+    ],
+    "notes": "building_monster_types.model_name 对应原版怪物外观包；服务端战斗演算使用同表同级 heroId 作为敌方模板（新建玩家初始阵容可稳定击败 0 号小妖，3 号变异魔王为高危目标）。"
+  },
+  "rewards": {
+    "bonusRatioDivisor": 100,
+    "notes": "清剿奖励=floor(mana_max*bonus_ratio/100) 灵气 + floor(food_max*bonus_ratio/100) 铜钱；好友协助胜利奖励同公式。"
+  },
+  "friendAssist": {
+    "dailyLimit": 5,
+    "notes": "同一协助者对同一好友每日（UTC 日）前 5 次协助击杀发奖励，超限仍可协助击杀但不再获得奖励（原版文案 20186：协助击杀已达5次，不再获得奖励）。"
+  }
+}

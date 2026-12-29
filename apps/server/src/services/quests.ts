@@ -359,6 +359,10 @@ function ownedEquipmentCount(tables: LoadedTables, snapshot: PlayerGameplaySnaps
   return instanceCount + inventoryEquipment;
 }
 
+/**
+ * 快照推导任务条件进度；其余条件类型的进度由 gameplay 事件埋点通过 recordQuestEvent
+ * 写入 player_quests，再由 questProgressOnRow 与快照推导值取 max 合并。
+ */
 function deriveQuestProgress(
   tables: LoadedTables,
   snapshot: PlayerGameplaySnapshot,
@@ -842,6 +846,8 @@ export interface QuestEventInput {
   uiButtonId?: number;
   conditionType?: number;
   conditionTypes?: readonly number[];
+  /** 任务粒度定向：只累加这些 quests.id；缺省时按 conditionType 广播到该类型下全部任务。 */
+  questIds?: readonly number[];
   newbieType?: number;
   delta?: number;
   now: number;
@@ -904,6 +910,7 @@ export async function recordQuestEvent(
   for (const conditionType of conditionTypes) {
     for (const def of index.parity.quests) {
       if (def.condition_type !== conditionType) continue;
+      if (input.questIds && !input.questIds.includes(def.id)) continue;
       const periodKey = questPeriodKey(
         def.refresh_type,
         index.refreshTypesById.get(def.refresh_type),

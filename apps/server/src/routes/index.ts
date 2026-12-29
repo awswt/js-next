@@ -45,6 +45,11 @@ import { wave6aDivinityRoutes } from './wave6a-divinity.js';
 import { wave6bAnecdoteRoutes } from './wave6b-anecdote.js';
 import { wave6bHeavenRoutes } from './wave6b-heaven.js';
 import { wave6bMazeRoutes } from './wave6b-maze.js';
+import { wave6cCapitalMonstersRoutes } from './wave6c-capital-monsters.js';
+import { wave6cGuildBossRoutes } from './wave6c-guild-boss.js';
+import { wave6cGuildLotteryRoutes } from './wave6c-guild-lottery.js';
+import { wave6cGuildTreeRoutes } from './wave6c-guild-tree.js';
+import { wave6cPremiumQuestsRoutes } from './wave6c-premium-quests.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(authRoutes);
@@ -93,4 +98,9 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(wave6bAnecdoteRoutes);
   await app.register(wave6bMazeRoutes);
   await app.register(wave6bHeavenRoutes);
+  await app.register(wave6cCapitalMonstersRoutes);
+  await app.register(wave6cGuildBossRoutes);
+  await app.register(wave6cGuildTreeRoutes);
+  await app.register(wave6cGuildLotteryRoutes);
+  await app.register(wave6cPremiumQuestsRoutes);
 };

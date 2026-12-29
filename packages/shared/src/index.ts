@@ -87,3 +87,8 @@ export * from './schemas/wave6b-anecdote.schema.js';
 export * from './schemas/wave6b-maze.schema.js';
 export * from './schemas/wave6b-heaven.schema.js';
 export * from './formulas/wave7-common.js';
+export * from './schemas/wave6c-patrol.schema.js';
+export * from './schemas/wave6c-capital-monsters.schema.js';
+export * from './schemas/wave6c-guild.schema.js';
+export * from './schemas/wave6c-guild-boss.schema.js';
+export * from './schemas/wave6c-premium-quests.schema.js';

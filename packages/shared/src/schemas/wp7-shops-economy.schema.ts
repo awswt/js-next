@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { WP7_REWARD_KINDS } from '../formulas/wp7-economy.js';
+import { Wave6cBlackMarketStateSchema } from './wave6c-patrol.schema.js';
 
 const NonNegInt = z.number().int().min(0);
 const PosInt = z.number().int().positive();
@@ -350,6 +351,8 @@ export const Wp7ShopCatalogResponseSchema = z.object({
   offers: z.array(Wp7ShopOfferSchema),
   specialOffers: z.array(Wp7ShopOfferSchema).default([]),
   mystery: Wp7MysteryStateSchema.optional(),
+  /** Wave 6C T6C-2：商店刷新触发的黑市访问信息；配置缺失或未启用时省略（向后兼容）。 */
+  blackMarket: Wave6cBlackMarketStateSchema.optional(),
 });
 export type Wp7ShopCatalogResponse = z.infer<typeof Wp7ShopCatalogResponseSchema>;
 
@@ -382,6 +385,8 @@ export const Wp7BuyResponseSchema = z.object({
   purchasedToday: NonNegInt,
   remainingToday: NonNegInt.nullable(),
   idempotentReplay: z.boolean().default(false),
+  /** Wave 6C T6C-2：购买黑市折扣商品后返回的最新黑市状态（非黑市购买时省略）。 */
+  blackMarket: Wave6cBlackMarketStateSchema.optional(),
 });
 export type Wp7BuyResponse = z.infer<typeof Wp7BuyResponseSchema>;
 

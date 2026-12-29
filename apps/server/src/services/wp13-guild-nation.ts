@@ -16,6 +16,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   BattleReportSchema,
+  GuildTasksFileSchema,
   WP13_ASSAULT_DAILY_BATTLES,
   WP13_ASSAULT_DOUBLE_GOLD_COST,
   WP13_ASSAULT_MAX_LEVEL,
@@ -182,6 +183,9 @@ import {
   type Wp13TeamfightStateResponse,
   type Wp13UpgradeTechResponse,
   type Wp13GodListSummaryResponse,
+  type GuildTaskDef,
+  type GuildTaskMetric,
+  type GuildTaskResetPeriod,
 } from '@js/shared';
 import type { AppContext } from '../context.js';
 import { SERVER_ROOT } from '../config/table-loader.js';
@@ -220,6 +224,109 @@ type PlayerState = Awaited<ReturnType<typeof settle>>;
 
 const CATALOG_FILENAME = 'wp13-guild-nation.json';
 const catalogCache = new Map<string, Promise<Wp13Catalog>>();
+
+/* -------------------------------------------------------------------------- */
+/* T6C-4 同盟任务表驱动                                                         */
+/* -------------------------------------------------------------------------- */
+
+const GUILD_TASKS_FILENAME = 'guild-tasks.json';
+const guildTasksCache = new Map<string, Promise<GuildTaskDef[]>>();
+
+/** 内置兜底：与改造前 buildGuildTasks 硬编码 4 条任务逐字段一致。 */
+const BUILTIN_GUILD_TASKS: readonly GuildTaskDef[] = GuildTasksFileSchema.parse([
+  {
+    id: 'donate_1',
+    title: '同盟捐献 I',
+    description: '今日向同盟捐献 1 次资源。',
+    metric: 'donations_today',
+    target: 1,
+    resetPeriod: 'DAILY',
+    rewards: [
+      { type: 'COPPER', amount: 500 },
+      { type: 'SPIRIT', amount: 5 },
+    ],
+  },
+  {
+    id: 'donate_3',
+    title: '同盟捐献 III',
+    description: '今日完成 3 次同盟捐献。',
+    metric: 'donations_today',
+    target: 3,
+    resetPeriod: 'DAILY',
+    rewards: [
+      { type: 'COPPER', amount: 1200 },
+      { type: 'SPIRIT', amount: 12 },
+    ],
+  },
+  {
+    id: 'tech_1',
+    title: '共研同盟科技',
+    description: '同盟任意科技达到 1 级。',
+    metric: 'max_tech_level',
+    target: 1,
+    resetPeriod: 'DAILY',
+    rewards: [
+      { type: 'COPPER', amount: 800 },
+      { type: 'SPIRIT', amount: 10 },
+    ],
+  },
+  {
+    id: 'nation_win_1',
+    title: '国战首胜',
+    description: '本赛季在国战中取得 1 场胜利。',
+    metric: 'nation_wins',
+    target: 1,
+    resetPeriod: 'DAILY',
+    rewards: [
+      { type: 'COPPER', amount: 2000 },
+      { type: 'SPIRIT', amount: 20 },
+    ],
+  },
+]);
+
+export interface LoadGuildTaskDefsOptions {
+  /** 表缺失/损坏时的告警回调，缺省为 console.warn */
+  warn?: (message: string) => void;
+}
+
+/**
+ * 读取 <tablesDir>/guild-tasks.json。缺失、JSON 损坏或 schema 非法时回退内置 4 条并告警。
+ * 同一 tablesDir 结果缓存（含失败回退结果）。
+ */
+export async function loadGuildTaskDefs(
+  tablesDir: string,
+  options: LoadGuildTaskDefsOptions = {},
+): Promise<GuildTaskDef[]> {
+  const cacheKey = path.resolve(tablesDir);
+  let cached = guildTasksCache.get(cacheKey);
+  if (!cached) {
+    cached = loadGuildTaskDefsUncached(cacheKey, options.warn);
+    guildTasksCache.set(cacheKey, cached);
+  }
+  const defs = await cached;
+  return defs.map((def) => ({ ...def, rewards: def.rewards.map((reward) => ({ ...reward })) }));
+}
+
+async function loadGuildTaskDefsUncached(
+  tablesDir: string,
+  warn?: (message: string) => void,
+): Promise<GuildTaskDef[]> {
+  try {
+    const raw = await readFile(path.join(tablesDir, GUILD_TASKS_FILENAME), 'utf8');
+    const parsed = GuildTasksFileSchema.parse(JSON.parse(raw) as unknown);
+    return parsed;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    const emit = warn ?? ((message: string) => console.warn(message));
+    emit(`[guild-tasks] 读取 ${GUILD_TASKS_FILENAME} 失败，回退内置同盟任务: ${reason}`);
+    return BUILTIN_GUILD_TASKS.map((def) => ({ ...def, rewards: def.rewards.map((reward) => ({ ...reward })) }));
+  }
+}
+
+/** 仅供测试：清空任务表缓存。 */
+export function resetGuildTaskCatalogCacheForTests(): void {
+  guildTasksCache.clear();
+}
 
 function buildParameterizedSql(text: string, params: readonly unknown[]): SQL {
   const chunks = text.split('?');
@@ -613,93 +720,183 @@ async function loadGuildSummary(
   };
 }
 
-async function buildGuildTasks(
+/**
+ * 任务领取周期键：DAILY→UTC 日（YYYY-MM-DD），WEEKLY→ISO 周（YYYY-Www），NONE→终身固定键 ALL。
+ * ref: 任务单 T6C-4 第 1 条 resetPeriod 字段（WAVE-6C-TASK-LIST.md）；契约 date_key=UTC YYYY-MM-DD
+ */
+export function guildTaskPeriodKey(resetPeriod: GuildTaskResetPeriod, now: number): string {
+  if (resetPeriod === 'NONE') return 'ALL';
+  if (resetPeriod === 'WEEKLY') return isoWeekKey(now);
+  return utcDay(now);
+}
+
+function isoWeekKey(now: number): string {
+  const date = new Date(now);
+  const day = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const weekday = day.getUTCDay() || 7; // 周一=1 ... 周日=7
+  day.setUTCDate(day.getUTCDate() + 4 - weekday); // 当周周四决定 ISO 周年
+  const isoYear = day.getUTCFullYear();
+  const yearStart = Date.UTC(isoYear, 0, 1);
+  const week = Math.ceil(((day.getTime() - yearStart) / 86_400_000 + 1) / 7);
+  return `${isoYear}-W${String(week).padStart(2, '0')}`;
+}
+
+/** now 所在 UTC 周的周一与当日 YYYY-MM-DD（用于 WEEKLY 周期按 date_key 区间过滤）。 */
+function isoWeekRange(now: number): { start: string; end: string } {
+  const date = new Date(now);
+  const day = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const weekday = day.getUTCDay() || 7;
+  day.setUTCDate(day.getUTCDate() - (weekday - 1));
+  return { start: utcDay(day.getTime()), end: utcDay(now) };
+}
+
+interface GuildTaskMetricRequest {
+  metric: GuildTaskMetric;
+  resetPeriod: GuildTaskResetPeriod;
+}
+
+/**
+ * 按 (metric, resetPeriod) 组合计算任务进度：
+ * - guild_lottery_draws / guild_tree_water 保持当日过滤（date_key = UTC 今日）
+ * - guild_boss_hits 按 resetPeriod 统计 guild_boss_records.created_at（每次命中一行，UTC 毫秒）：
+ *   DAILY=当日命中次数，WEEKLY=本周一 00:00 起 7 日内命中次数，NONE=该玩家全部命中次数
+ *   （与 wave6c-guild-boss.ts 的 countTodayHits 同源，不再依赖 guild_boss_damage.hits 的累计展示字段，
+ *    避免跨日后 date_key 为最近命中日的累计行被误当作当日次数）
+ * - 其余指标（donations_today / max_tech_level / nation_wins）与 resetPeriod 无关，按当前值填给所有请求周期
+ */
+async function loadGuildTaskProgress(
+  tx: DbExecutor,
+  playerId: string,
+  guildId: string,
+  member: Row | null,
+  now: number,
+  requests: readonly GuildTaskMetricRequest[],
+): Promise<Map<string, number>> {
+  const dateKey = utcDay(now);
+  const progress = new Map<string, number>();
+  const metrics = new Set(requests.map((request) => request.metric));
+  const periodsOf = (metric: GuildTaskMetric): Set<GuildTaskResetPeriod> =>
+    new Set(
+      requests.filter((request) => request.metric === metric).map((request) => request.resetPeriod),
+    );
+  const setAllPeriods = (metric: GuildTaskMetric, value: number): void => {
+    for (const period of periodsOf(metric)) progress.set(`${metric}:${period}`, value);
+  };
+
+  if (metrics.has('donations_today')) {
+    setAllPeriods(
+      'donations_today',
+      str(member, 'last_donate_date') === dateKey ? num(member, 'donations_today') : 0,
+    );
+  }
+  if (metrics.has('max_tech_level')) {
+    const techRows = await dbQuery(
+      tx,
+      'SELECT COALESCE(MAX(level), 0) AS max_level FROM p9_wp13_guild_techs WHERE guild_id = ?',
+      [guildId],
+    );
+    setAllPeriods('max_tech_level', num(techRows[0], 'max_level'));
+  }
+  if (metrics.has('nation_wins')) {
+    const seasonKey = arenaSeasonKey(now);
+    const nationRows = await dbQuery(
+      tx,
+      'SELECT wins FROM p9_wp13_nation_participants WHERE player_id = ? AND season_key = ?',
+      [playerId, seasonKey],
+    );
+    setAllPeriods('nation_wins', num(nationRows[0], 'wins'));
+  }
+  if (metrics.has('guild_lottery_draws')) {
+    // ref: 任务单 T6C-4 第 3 条 guild_lottery_draws；表列 guild_lottery_draws(guild_id, player_id, date_key, draws)
+    const lotteryRows = await dbQuery(
+      tx,
+      'SELECT COALESCE(SUM(draws), 0) AS total FROM guild_lottery_draws WHERE guild_id = ? AND player_id = ? AND date_key = ?',
+      [guildId, playerId, dateKey],
+    );
+    setAllPeriods('guild_lottery_draws', num(lotteryRows[0], 'total'));
+  }
+  if (metrics.has('guild_tree_water')) {
+    // ref: 任务单 T6C-4 第 3 条 guild_tree_water；表列 guild_tree_participants(guild_id, player_id, date_key, water_times)
+    const treeRows = await dbQuery(
+      tx,
+      'SELECT COALESCE(SUM(water_times), 0) AS total FROM guild_tree_participants WHERE guild_id = ? AND player_id = ? AND date_key = ?',
+      [guildId, playerId, dateKey],
+    );
+    setAllPeriods('guild_tree_water', num(treeRows[0], 'total'));
+  }
+  if (metrics.has('guild_boss_hits')) {
+    // ref: 任务单 T6C-4 第 3 条 guild_boss_hits（当日命中次数）+ wave6c-guild-boss.ts countTodayHits（guild_boss_records 按 created_at 统计）
+    const dayStart = Math.floor(now / 86_400_000) * 86_400_000;
+    const dayEnd = dayStart + 86_400_000;
+    for (const period of periodsOf('guild_boss_hits')) {
+      let total = 0;
+      if (period === 'DAILY') {
+        const rows = await dbQuery(
+          tx,
+          'SELECT COUNT(*) AS total FROM guild_boss_records WHERE guild_id = ? AND player_id = ? AND created_at >= ? AND created_at < ?',
+          [guildId, playerId, dayStart, dayEnd],
+        );
+        total = num(rows[0], 'total');
+      } else if (period === 'WEEKLY') {
+        const range = isoWeekRange(now);
+        const weekStart = Date.parse(`${range.start}T00:00:00.000Z`);
+        const weekEnd = weekStart + 7 * 86_400_000;
+        const rows = await dbQuery(
+          tx,
+          'SELECT COUNT(*) AS total FROM guild_boss_records WHERE guild_id = ? AND player_id = ? AND created_at >= ? AND created_at < ?',
+          [guildId, playerId, weekStart, weekEnd],
+        );
+        total = num(rows[0], 'total');
+      } else {
+        const rows = await dbQuery(
+          tx,
+          'SELECT COUNT(*) AS total FROM guild_boss_records WHERE guild_id = ? AND player_id = ?',
+          [guildId, playerId],
+        );
+        total = num(rows[0], 'total');
+      }
+      progress.set(`guild_boss_hits:${period}`, total);
+    }
+  }
+  return progress;
+}
+
+/** 导出供测试：按给定任务定义（缺省内置 4 条）计算任务进度与可领取状态。 */
+export async function buildGuildTasks(
   tx: DbExecutor,
   playerId: string,
   guildId: string,
   guild: Wp13GuildSummary,
   member: Row | null,
   now: number,
+  taskDefs: readonly GuildTaskDef[] = BUILTIN_GUILD_TASKS,
 ): Promise<Wp13GuildTask[]> {
-  const dateKey = utcDay(now);
-  const donationsToday =
-    str(member, 'last_donate_date') === dateKey ? num(member, 'donations_today') : 0;
-  const techRows = await dbQuery(
-    tx,
-    'SELECT COALESCE(MAX(level), 0) AS max_level FROM p9_wp13_guild_techs WHERE guild_id = ?',
-    [guildId],
-  );
-  const maxTechLevel = num(techRows[0], 'max_level');
-  const seasonKey = arenaSeasonKey(now);
-  const nationRows = await dbQuery(
-    tx,
-    'SELECT wins FROM p9_wp13_nation_participants WHERE player_id = ? AND season_key = ?',
-    [playerId, seasonKey],
-  );
-  const nationWins = num(nationRows[0], 'wins');
   const claimed = await claimedKeys(tx, playerId, 'guild_task');
-  const tasks: Array<{
-    id: string;
-    title: string;
-    description: string;
-    progress: number;
-    target: number;
-    rewards: Reward[];
-  }> = [
-    {
-      id: 'donate_1',
-      title: '同盟捐献 I',
-      description: '今日向同盟捐献 1 次资源。',
-      progress: donationsToday,
-      target: 1,
-      rewards: [
-        { type: 'COPPER', amount: 500 },
-        { type: 'SPIRIT', amount: 5 },
-      ],
-    },
-    {
-      id: 'donate_3',
-      title: '同盟捐献 III',
-      description: '今日完成 3 次同盟捐献。',
-      progress: donationsToday,
-      target: 3,
-      rewards: [
-        { type: 'COPPER', amount: 1200 },
-        { type: 'SPIRIT', amount: 12 },
-      ],
-    },
-    {
-      id: 'tech_1',
-      title: '共研同盟科技',
-      description: '同盟任意科技达到 1 级。',
-      progress: maxTechLevel,
-      target: 1,
-      rewards: [
-        { type: 'COPPER', amount: 800 },
-        { type: 'SPIRIT', amount: 10 },
-      ],
-    },
-    {
-      id: 'nation_win_1',
-      title: '国战首胜',
-      description: '本赛季在国战中取得 1 场胜利。',
-      progress: nationWins,
-      target: 1,
-      rewards: [
-        { type: 'COPPER', amount: 2000 },
-        { type: 'SPIRIT', amount: 20 },
-      ],
-    },
-  ];
-  return tasks.map((task) => {
-    const claimKey = `${dateKey}:${task.id}`;
+  const progressByKey = await loadGuildTaskProgress(
+    tx,
+    playerId,
+    guildId,
+    member,
+    now,
+    taskDefs.map((def) => ({ metric: def.metric, resetPeriod: def.resetPeriod })),
+  );
+  // 任务定义中 guild 仅用于保持既有调用签名兼容；进度按 (metric, resetPeriod) 解析。
+  void guild;
+  return taskDefs.map((def) => {
+    // ref: 任务单 T6C-4 第 1 条字段 resetPeriod；DAILY 用 utcDay(now)、NONE 用固定键 ALL
+    const claimKey = `${guildTaskPeriodKey(def.resetPeriod, now)}:${def.id}`;
     const isClaimed = claimed.has(claimKey);
-    const progress = Math.max(0, Math.min(task.target, Math.floor(task.progress)));
+    const rawProgress = progressByKey.get(`${def.metric}:${def.resetPeriod}`) ?? 0;
+    const progress = Math.max(0, Math.min(def.target, Math.floor(rawProgress)));
     return {
-      ...task,
+      id: def.id,
+      title: def.title,
+      description: def.description,
       progress,
+      target: def.target,
       claimed: isClaimed,
-      claimable: !isClaimed && progress >= task.target,
+      claimable: !isClaimed && progress >= def.target,
+      rewards: def.rewards.map((reward) => ({ ...reward })),
     };
   });
 }
@@ -807,7 +1004,8 @@ async function getGuildStateTx(
   const dateKey = utcDay(now);
   const donationsToday =
     str(member, 'last_donate_date') === dateKey ? num(member, 'donations_today') : 0;
-  const tasks = await buildGuildTasks(tx, playerId, guildId, guild, member, now);
+  const taskDefs = await loadGuildTaskDefs(ctx.tables.dir);
+  const tasks = await buildGuildTasks(tx, playerId, guildId, guild, member, now, taskDefs);
   return {
     guild,
     membership: {
@@ -1257,6 +1455,7 @@ export async function donateGuild(
        WHERE id = ?`,
       [nextExp, nextLevel, contribution, now, member.guildId],
     );
+    // 活跃行为「同盟捐献」按次计（delta 固定 1，活动积分 = 次数 × cond_param）。
     await recordQuestEvent(repos, ctx.tables, playerId, { activityId: 20, now });
     const playerState = await settle(repos, ctx.tables, playerId, now);
     const guild = await loadGuildSummary(tx, catalog, member.guildId);
@@ -1358,6 +1557,7 @@ export async function claimGuildTask(
   taskId: string,
 ): Promise<Wp13GuildTaskClaimResponse> {
   const catalog = await loadWp13Catalog(ctx);
+  const taskDefs = await loadGuildTaskDefs(ctx.tables.dir);
   const now = ctx.now();
   return ctx.db.withTransaction(async (tx) => {
     const stateBefore = await getGuildStateTx(tx, ctx, playerId, now, catalog);
@@ -1371,7 +1571,10 @@ export async function claimGuildTask(
       });
     }
     const member = await requireMembership(tx, playerId);
-    const claimKey = `${utcDay(now)}:${taskId}`;
+    // ref: 任务单 T6C-4 第 1 条 resetPeriod —— 领取幂等键按周期切换（DAILY=utcDay / WEEKLY=ISO 周 / NONE=ALL）
+    const taskDef = taskDefs.find((def) => def.id === taskId);
+    if (!taskDef) throw appError('NOT_FOUND', '同盟任务定义不存在');
+    const claimKey = `${guildTaskPeriodKey(taskDef.resetPeriod, now)}:${taskId}`;
     const granted = await grantClaim(
       tx,
       ctx,

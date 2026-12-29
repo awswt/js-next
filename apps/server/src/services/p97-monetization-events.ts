@@ -457,7 +457,8 @@ async function buildWallet(
       createdAt: playerConsumeLedger.createdAt,
     })
     .from(playerConsumeLedger)
-    .where(eq(playerConsumeLedger.playerId, playerId));
+    // ref: audit P1-1 — 消费返利账本只统计真实元宝（gold）消费；非元宝资源（铜钱/战魂/道具）不得计入消费返利。
+    .where(and(eq(playerConsumeLedger.playerId, playerId), eq(playerConsumeLedger.spendKind, 'gold')));
   const rechargeRows = await tx
     .select({
       amount: playerRechargeLedger.amountCents,
@@ -778,6 +779,8 @@ async function consumeStatsInTx(
     .where(
       and(
         eq(playerConsumeLedger.playerId, playerId),
+        // ref: audit P1-1 — 消费返利档位判定仅累计 spendKind='gold' 的元宝消费。
+        eq(playerConsumeLedger.spendKind, 'gold'),
         gte(playerConsumeLedger.createdAt, period.start),
         lt(playerConsumeLedger.createdAt, period.end),
       ),
@@ -3047,4 +3050,3 @@ export async function purchasePackGeneral(
     return response;
   });
 }
-

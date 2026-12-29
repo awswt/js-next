@@ -386,6 +386,9 @@ const ITEM_EXACT_MAP: Readonly<Record<string, number | string>> = {
   item_orig_acc_34: 2104,
   item_orig_acc_35: 2105,
   item_orig_acc_36: 2106,
+  // Wave 6C T6C-2 特训符（原版无对应道具表，复用原版符咒图标 hufu3_2）
+  item_training_talisman: 'hufu3_2',
+  training_talisman: 'hufu3_2',
 };
 
 export const DEFAULT_ITEM_ID = 0;

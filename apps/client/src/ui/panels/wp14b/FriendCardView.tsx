@@ -2,6 +2,7 @@ import { Heart, UserPlus } from 'lucide-react';
 import type { Wp14bFriendCard } from '@js/shared';
 import { useUiStore } from '../../../stores/ui-store';
 import { wp14bSocialEventsApi } from '../../../net/wp14b-social-events-api';
+import { openCapitalFriendAssistModal } from '../capital/capital-monsters-bus';
 import { ACTION_BUTTON, CHIP, refreshAfterPlayerState } from './social-shared';
 
 export function FriendCardView({
@@ -133,6 +134,14 @@ export function FriendCardView({
                 {label}
               </button>
             ))}
+            <button
+              type="button"
+              data-testid={`wp14b-friend-capital-assist-${card.playerId}`}
+              onClick={() => openCapitalFriendAssistModal(card.playerId, card.name)}
+              className={ACTION_BUTTON}
+            >
+              助战主城
+            </button>
           </>
         ) : null}
         {!card.following && !card.blocked ? (
