@@ -154,4 +154,53 @@ describe('T7-D3 共享纯公式', () => {
     expect(r1Many).toBeGreaterThan(r1);
     expect(computeBetPointsForRank(16, BET_POINT_PARAMS, 1, opts)).toBe(50);
   });
+
+  it('计分分值由传入 rules 驱动并受 maxSingleBetPoint 封顶', () => {
+    // ref: PHASE-7-TASK-LIST.md L4206-4226 / data/tables/seed/wave7-craft-bet.json rules（默认 1/2/额外4,2,1/5）
+    const custom = {
+      scorePerSetItem: 2,
+      scorePerExactPosItem: 3,
+      extraBonusByExactPos: { '2': 2, '3': 5, '4': 10 },
+      scorelineFullPoint: 7,
+      maxSingleBetPoint: 100,
+    };
+    // hit=4*2=8, exact=4*3=12, extra=10 → 30
+    expect(scoreCraftBetAnswer(4, '1,2,3,4', '1,2,3,4', custom)).toMatchObject({
+      point: 30,
+      hitCount: 4,
+      exactPos: 4,
+      extraPoint: 10,
+    });
+    // exact=2: hit=4*2=8 + exact=2*3=6 + extra=2 → 16
+    expect(scoreCraftBetAnswer(4, '1,2,4,3', '1,2,3,4', custom).point).toBe(16);
+    // ref: 总决赛比分题分值由 scorelineFullPoint 驱动
+    expect(scoreCraftBetAnswer(8, '3,2', '3,2', custom).point).toBe(7);
+    // maxSingleBetPoint=10 封顶：30 → 10
+    expect(scoreCraftBetAnswer(4, '1,2,3,4', '1,2,3,4', { ...custom, maxSingleBetPoint: 10 }).point).toBe(10);
+    expect(scoreCraftBetAnswer(8, '3,2', '3,2', { ...custom, maxSingleBetPoint: 5 }).point).toBe(5);
+    // 未命中仍为 0
+    expect(scoreCraftBetAnswer(4, '5,6,7,8', '1,2,3,4', custom).point).toBe(0);
+  });
+
+  it('竞猜周模式与启用轮次列表由参数驱动', () => {
+    // ref: wave7-craft-bet.json rules.seasonWeekMode='weekly_utc8_monday'
+    expect(() => craftBetSeasonKey(Date.UTC(2026, 7, 3, 9, 0, 0), 'unknown_mode')).toThrow(
+      '不支持的竞猜周赛季模式',
+    );
+    expect(craftBetSeasonKey(Date.UTC(2026, 7, 3, 9, 0, 0), 'weekly_utc8_monday')).toBe('2026-08-03');
+    // ref: enabledBetIds 为启用轮次单一真源；未在列表内的轮次不可投注
+    const withoutBet1 = [4, 5, 6, 8] as const;
+    const rejected = validateCraftBetSubmission(1, '1,2,3,4', POOL, withoutBet1);
+    expect(rejected.ok).toBe(false);
+    expect(rejected.reason).toBe('该竞猜题目未开放');
+    expect(validateCraftBetSubmission(1, '1,2,3,4', POOL).ok).toBe(true);
+    // 传入列表顺序决定 dayIndex：betId=1 位于第 1 位（周二 17:00 开启）
+    const seasonStart = craftBetSeasonStartMs('2026-08-03');
+    const swapped = resolveCraftBetWindow(1, '2026-08-03', RULES, [4, 1, 5, 6, 8]);
+    expect(swapped.dayIndex).toBe(1);
+    expect(swapped.windowStartMs).toBe(seasonStart + DAY + 17 * HOUR);
+    expect(getCraftBetWindowState(1, '2026-08-03', swapped.windowStartMs, RULES, [4, 1, 5, 6, 8])).toBe(
+      'OPEN',
+    );
+  });
 });

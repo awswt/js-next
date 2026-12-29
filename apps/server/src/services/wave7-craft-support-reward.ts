@@ -15,18 +15,16 @@ import {
   type CraftSupportRewardItem,
   type CraftSupportRewardListResponse,
   type CraftSupportRewardReplayResponse,
-  type SpiritsParityData,
 } from '@js/shared';
 import type { AppContext } from '../context.js';
 import type { DbExecutor } from '../db/client.js';
 import { ensureCraftRuntimeSchema } from '../db/wp13-craft-runtime.schema.js';
-import { getWave7CraftBetTables } from '../db/wave7-craft-bet.schema.js';
+import { getWave7CraftBetTables, queryCraftBetRaw } from '../db/wave7-craft-bet.schema.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
 import { buildConfiguredEnemyUnits } from './arena.js';
 import { loadPlayerBattleContext } from './battle-context.js';
-import { loadSpiritsParity } from './spirits-config.js';
 import { loadCraftBetSeed, type CraftBetSeed } from './wave7-craft-bet.js';
 import { grantOriginalTreasureTriples } from './wave7-rewards.js';
 import type { LoadedTables } from '../config/table-loader.js';
@@ -80,7 +78,7 @@ async function readCurrentStage(
   nowMs: number,
 ): Promise<{ status: number; turn: number }> {
   try {
-    const rows = await queryRows<{ status: number | string; turn: number | string }>(
+    const rows = await queryCraftBetRaw<{ status: number | string; turn: number | string }>(
       exec,
       `SELECT status, turn FROM p9_wp13_craft_contexts WHERE season_key = ? AND match_type = ? LIMIT 1`,
       [seasonKey, matchType],
@@ -94,23 +92,6 @@ async function readCurrentStage(
   const stage = resolveCraftSchedule(nowMs);
   return { status: stage.status, turn: stage.turn };
 }
-
-type RawExecLike = {
-  execute?: (query: unknown) => Promise<{ rows: Record<string, unknown>[] }>;
-  run?: (query: unknown) => Promise<{ rows: Record<string, unknown>[] }>;
-};
-
-async function queryRows<T extends Record<string, unknown>>(
-  exec: DbExecutor,
-  text: string,
-  params: readonly unknown[],
-): Promise<T[]> {
-  // dynamic import avoids coupling to drizzle sql helpers here
-  const { queryCraftBetRaw } = await import('../db/wave7-craft-bet.schema.js');
-  return queryCraftBetRaw<T>(exec, text, params);
-}
-
-void (null as unknown as RawExecLike);
 
 function makeNpcUnits(
   tables: LoadedTables,
@@ -161,14 +142,13 @@ async function settlePendingRewardsTx(
   tx: DbExecutor,
   repos: Repositories,
   tables: LoadedTables,
-  parity: SpiritsParityData,
   memberId: string,
   nowMs: number,
   simulate: typeof simulateBattle,
 ): Promise<void> {
   let supportRows: SupportRawRow[];
   try {
-    supportRows = await queryRows<SupportRawRow>(
+    supportRows = await queryCraftBetRaw<SupportRawRow>(
       tx,
       `SELECT id, season_key, match_type, player_id, target_player_id, target_name, craft_type, turn, battle_status,
               money_bonus, diamond_bonus, idcraft, created_at
@@ -212,7 +192,7 @@ async function settlePendingRewardsTx(
 
     let oppPlayerId: string | null = null;
     try {
-      const oppRows = await queryRows<{ player_id: string }>(
+      const oppRows = await queryCraftBetRaw<{ player_id: string }>(
         tx,
         `SELECT player_id FROM p9_wp13_craft_signups
          WHERE season_key = ? AND match_type = 1 AND player_id <> ?
@@ -279,11 +259,11 @@ async function settlePendingRewardsTx(
       .onConflictDoNothing({ target: claimsT.supportId });
     existingIds.add(supportId);
   }
-  void parity;
 }
 
-function previewText(moneyBonus: number, diamondBonus: number): string {
-  return `${Math.floor(moneyBonus / 10000)}万钱币（${moneyBonus.toLocaleString('en-US')} 铜钱）+ 金钻 ${diamondBonus}`;
+function previewText(moneyBonus: number, diamondBonus: number, texts: CraftBetSeed['texts']): string {
+  const wanText = texts.supportMoneyWan.replace('{0}', String(Math.floor(moneyBonus / 10000)));
+  return `${wanText}（${moneyBonus.toLocaleString('en-US')} 铜钱）+ 金钻 ${diamondBonus}`;
 }
 
 export async function listCraftSupportRewards(
@@ -293,19 +273,18 @@ export async function listCraftSupportRewards(
   options: { simulate?: typeof simulateBattle } = {},
 ): Promise<CraftSupportRewardListResponse> {
   await ensureCraftRuntimeSchema(ctx.db);
-  const parity = await loadSpiritsParity(ctx.tables.dir);
+  const seed = await loadCraftBetSeed(ctx.tables.dir);
   const nowMs = nowMsOverride ?? ctx.now();
-  void (await loadCraftBetSeed(ctx.tables.dir));
 
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
-    await settlePendingRewardsTx(tx, repos, ctx.tables, parity, playerId, nowMs, options.simulate ?? simulateBattle);
+    await settlePendingRewardsTx(tx, repos, ctx.tables, playerId, nowMs, options.simulate ?? simulateBattle);
     const t = getWave7CraftBetTables();
     const claimsT = t.wave7CraftSupportRewardClaims;
     const claimRows = (await tx.select().from(claimsT).where(eq(claimsT.memberId, playerId))) as ClaimRow[];
     let supportRows: SupportRawRow[] = [];
     try {
-      supportRows = await queryRows<SupportRawRow>(
+      supportRows = await queryCraftBetRaw<SupportRawRow>(
         tx,
         `SELECT id, season_key, match_type, player_id, target_player_id, target_name, craft_type, turn, battle_status,
                 money_bonus, diamond_bonus, idcraft, created_at
@@ -340,7 +319,7 @@ export async function listCraftSupportRewards(
           claimed,
           canClaim,
           statusLabel: !won ? '选手本轮惜败，未获支持奖励' : claimed ? '奖励已领取' : '选手获胜！奖励待领取',
-          rewardPreviewText: previewText(c.moneyBonus, c.diamondBonus),
+          rewardPreviewText: previewText(c.moneyBonus, c.diamondBonus, seed.texts),
           settledAt: c.settledAt,
         },
       });
@@ -365,7 +344,7 @@ export async function listCraftSupportRewards(
           claimed: false,
           canClaim: false,
           statusLabel: '本轮比赛进行中，结束后揭晓胜负',
-          rewardPreviewText: previewText(moneyBonus, diamondBonus),
+          rewardPreviewText: previewText(moneyBonus, diamondBonus, seed.texts),
           settledAt: 0,
         },
       });
@@ -389,14 +368,13 @@ export async function claimCraftSupportRewards(
   options: { simulate?: typeof simulateBattle } = {},
 ): Promise<CraftSupportRewardClaimResponse> {
   await ensureCraftRuntimeSchema(ctx.db);
-  const parity = await loadSpiritsParity(ctx.tables.dir);
   const nowMs = nowMsOverride ?? ctx.now();
 
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
-    await settlePendingRewardsTx(tx, repos, ctx.tables, parity, playerId, nowMs, options.simulate ?? simulateBattle);
+    await settlePendingRewardsTx(tx, repos, ctx.tables, playerId, nowMs, options.simulate ?? simulateBattle);
     const t = getWave7CraftBetTables();
     const claimsT = t.wave7CraftSupportRewardClaims;
     const rows = (await tx
@@ -409,7 +387,7 @@ export async function claimCraftSupportRewards(
     let sumDiamond = 0;
     for (const row of rows) {
       if (wanted && !wanted.has(row.supportId)) continue;
-      const cas = await queryRows<{ support_id: string }>(
+      const cas = await queryCraftBetRaw<{ support_id: string }>(
         tx,
         `UPDATE wave7_craft_support_reward_claims SET claimed = 1
          WHERE support_id = ? AND member_id = ? AND won = 1 AND claimed = 0 RETURNING support_id`,
@@ -467,5 +445,3 @@ export async function getCraftSupportRewardReplay(
     report,
   };
 }
-
-void (null as unknown as CraftBetSeed);

@@ -580,4 +580,64 @@ describe('62 校场夺帅（公平 Draft PvP）后端契约', () => {
     const blocked = await inviteAs(d, { targetPlayerId: c.playerId });
     expect(blocked.result).toBe(3);
   });
+
+  it('同 requestId 并发邀请幂等：仅落一条会话且两次返回同一 duelId', async () => {
+    const a = await createPlayer();
+    const b = await createPlayer();
+    const requestId = 'draft_same_req_concurrent_1';
+    const fire = () =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/draft-duels/invite',
+        headers: a.headers,
+        payload: { requestId, targetPlayerId: b.playerId },
+      });
+    const [r1, r2] = await Promise.all([fire(), fire()]);
+    expect([r1.statusCode, r2.statusCode]).toEqual([200, 200]);
+    const v1 = DraftInviteResponseSchema.parse(JSON.parse(r1.body) as unknown);
+    const v2 = DraftInviteResponseSchema.parse(JSON.parse(r2.body) as unknown);
+    expect(v1.result).toBe(1);
+    expect(v2.result).toBe(1);
+    expect(v1.duelId).toBeTruthy();
+    expect(v2.duelId).toBe(v1.duelId);
+    // ref: wave7-draft-duel.schema.ts 唯一索引 uq_w7_draft_host_req(host_id, request_id)
+    const cnt = await app.context.db.client.execute({
+      sql: 'SELECT COUNT(*) AS c FROM wave7_draft_sessions WHERE host_id = ? AND request_id = ?',
+      args: [a.playerId, requestId],
+    });
+    expect(Number(cnt.rows[0]!.c)).toBe(1);
+  });
+
+  it('两邀请者并发邀请同一目标：仅一场开放会话，另一请求返回对方正忙', async () => {
+    const x = await createPlayer();
+    const y = await createPlayer();
+    const target = await createPlayer();
+    const fire = (inviter: Player, requestId: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/draft-duels/invite',
+        headers: inviter.headers,
+        payload: { requestId, targetPlayerId: target.playerId },
+      });
+    const [r1, r2] = await Promise.all([
+      fire(x, 'draft_race_x_1'),
+      fire(y, 'draft_race_y_1'),
+    ]);
+    expect([r1.statusCode, r2.statusCode]).toEqual([200, 200]);
+    const results = [
+      DraftInviteResponseSchema.parse(JSON.parse(r1.body) as unknown),
+      DraftInviteResponseSchema.parse(JSON.parse(r2.body) as unknown),
+    ]
+      .map((r) => r.result)
+      .sort();
+    // ref: 任务书 T7-D1 result=1 邀请成功 / result=2 对方正忙
+    expect(results).toEqual([1, 2]);
+    const open = await app.context.db.client.execute({
+      sql: `SELECT COUNT(*) AS c FROM wave7_draft_sessions
+            WHERE (host_id = ? OR guest_id = ?)
+              AND status IN ('INVITED','SELECT_ORDER','PICK_HERO','PICK_FORMATION','SET_FORMATION')`,
+      args: [target.playerId, target.playerId],
+    });
+    expect(Number(open.rows[0]!.c)).toBe(1);
+  });
 });

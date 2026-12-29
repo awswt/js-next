@@ -18,7 +18,7 @@ export const DRAFT_PICK_STEPS_TOTAL = 6; // 1-2-2-1 共 6 手，每手选 1 个�
 export const DRAFT_DEFAULT_SLOTS: readonly number[] = [0, 1, 3];
 
 export function isDraftTerminal(status: string): boolean {
-  return status === 'FIGHT' || status === 'CANCELED';
+  return (DRAFT_TERMINAL_STATUSES as readonly string[]).includes(status);
 }
 
 export function otherDraftSide(side: DraftSideKey): DraftSideKey {

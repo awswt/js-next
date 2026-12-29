@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -17,6 +17,7 @@ import {
   computeBetPointsForRank,
 } from '@js/shared';
 import { buildApp } from '../app.js';
+import { ensureSeasonSettled, loadCraftBetSeed } from '../services/wave7-craft-bet.js';
 
 const TEST_JWT_SECRET = 'wave7-craft-bet-test-secret-0123456789';
 let app: FastifyInstance;
@@ -400,4 +401,100 @@ describe('T7-D3 跨服争霸竞猜', () => {
       expect(repo).toContain(t);
     }
   });
+
+  it('单题与赛季积分上限由种子 rules 驱动（自定义 4 / 3 生效）', async () => {
+    // ref: PHASE-7-TASK-LIST.md L5202-5203 rules.maxSingleBetPoint / maxTotalSeasonPoint；
+    // ref: data/tables/seed/wave7-craft-bet.json rules（默认 16 / 69，本用例克隆临时表目录改写为 4 / 3）
+    const dir = await mkdtemp(path.join(tmpdir(), 'js-wave7d-cb-cfg-'));
+    const tablesDir = path.join(dir, 'seed');
+    await cp(app.context.tables.dir, tablesDir, { recursive: true });
+    const seedPath = path.join(tablesDir, 'wave7-craft-bet.json');
+    const raw = JSON.parse(await readFile(seedPath, 'utf8')) as SeedLike & {
+      rules: Record<string, unknown>;
+    };
+    raw.rules.maxSingleBetPoint = 4;
+    raw.rules.maxTotalSeasonPoint = 3;
+    await writeFile(seedPath, JSON.stringify(raw), 'utf8');
+    let cfgNow = Date.UTC(2026, 7, 10, 9, 30, 0); // 2026-08-10 周一 17:30 UTC+8（第1轮 OPEN）
+    const app2 = await buildApp({
+      logger: false,
+      databaseUrl: `file:${path.join(dir, 'cfg.db')}`,
+      tablesDir,
+      jwtSecret: TEST_JWT_SECRET,
+      now: () => cfgNow,
+      seedGenerator: () => {
+        seedCounter += 7919;
+        return seedCounter >>> 0;
+      },
+      authRateLimit: false,
+      gmAccount: false,
+      redisUrl: null,
+    });
+    try {
+      const reg = await app2.inject({ method: 'POST', url: '/api/v1/auth/guest', payload: {} });
+      expect(reg.statusCode).toBe(201);
+      const auth = AuthResponseSchema.parse(JSON.parse(reg.body) as unknown);
+      await app2.context.db.client.execute({
+        sql: 'UPDATE players SET level = ? WHERE id = ?',
+        args: [45, auth.playerId],
+      });
+      const headers = { authorization: `Bearer ${auth.token}` };
+      const st = await app2.inject({ method: 'GET', url: '/api/v1/craft-bet/state', headers });
+      expect(st.statusCode, st.body).toBe(200);
+      const seasonRow = await app2.context.db.client.execute({
+        sql: 'SELECT tournament_json FROM wave7_craft_bet_seasons WHERE season_key = ?',
+        args: ['2026-08-10'],
+      });
+      const tournament = JSON.parse(String(seasonRow.rows[0]!.tournament_json)) as {
+        answers: Record<string, string>;
+      };
+      // 五题全部按正确答案手动提交（原始分 16+16+16+16+5=69）
+      for (const betId of [1, 4, 5, 6, 8]) {
+        await app2.context.db.client.execute({
+          sql: `INSERT INTO wave7_craft_bet_entries
+                (season_key, bet_id, member_id, bet_choice, is_auto, point, submitted_at, updated_at)
+                VALUES (?, ?, ?, ?, 0, 0, ?, ?)`,
+          args: ['2026-08-10', betId, auth.playerId, tournament.answers[String(betId)]!, cfgNow, cfgNow],
+        });
+      }
+      // 2026-08-15 20:00 UTC+8：总决赛竞猜已封盘，触发统一结算
+      cfgNow = Date.UTC(2026, 7, 15, 12, 0, 0);
+      const cfgSeed = await loadCraftBetSeed(tablesDir);
+      await ensureSeasonSettled(app2.context, cfgSeed, '2026-08-10', cfgNow);
+      const entries = await app2.context.db.client.execute({
+        sql: 'SELECT bet_id, point FROM wave7_craft_bet_entries WHERE season_key = ? AND member_id = ? ORDER BY bet_id',
+        args: ['2026-08-10', auth.playerId],
+      });
+      expect(entries.rows.map((r) => Number(r.point))).toEqual([4, 4, 4, 4, 4]);
+      const settle = await app2.context.db.client.execute({
+        sql: `SELECT final_rank, total_point, bet_points_granted FROM wave7_craft_bet_season_settlements
+              WHERE season_key = ? AND member_id = ?`,
+        args: ['2026-08-10', auth.playerId],
+      });
+      expect(Number(settle.rows[0]!.final_rank)).toBe(1);
+      expect(Number(settle.rows[0]!.total_point)).toBe(3);
+      // ref: 押注积分公式不受单题/总分上限影响，仍由 betPointParams 与参赛人数计算
+      const expectedPoints = computeBetPointsForRank(
+        1,
+        cfgSeed.betPointParams,
+        1,
+        cfgSeed.rules,
+      );
+      expect(Number(settle.rows[0]!.bet_points_granted)).toBe(expectedPoints);
+      const st2 = await app2.inject({ method: 'GET', url: '/api/v1/craft-bet/state', headers });
+      expect(st2.statusCode, st2.body).toBe(200);
+      const stateAfter = CraftBetStateResponseSchema.parse(JSON.parse(st2.body) as unknown);
+      expect(stateAfter.rounds.map((r) => r.myPoint)).toEqual([4, 4, 4, 4, 4]);
+      expect(stateAfter.rounds.map((r) => r.windowStatus)).toEqual([
+        'REWARDED',
+        'REWARDED',
+        'REWARDED',
+        'REWARDED',
+        'REWARDED',
+      ]);
+    } finally {
+      await app2.close().catch(() => undefined);
+      await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
+    }
+  }, 30_000);
 });
