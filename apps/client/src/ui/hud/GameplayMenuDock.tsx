@@ -14,6 +14,7 @@ import { useUiStore } from '../../stores/ui-store';
 import { FloatingDrawer } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
 import { GameplayIcon, type GameplayIconTone } from './GameplayIcon';
+import { Wave7aDockButtons } from '../wave7/Wave7aDockButtons';
 import {
   computeGameplayDrawerLayout,
   GAMEPLAY_DRAWER_GROUPS,
@@ -364,6 +365,8 @@ export function GameplayMenuDock({
               </div>
             </section>
           ))}
+
+          <Wave7aDockButtons />
 
           {unlockedWp14aEntries.length > 0 ? (
             <section

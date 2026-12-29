@@ -99,6 +99,13 @@ import {
   type Wp10ActionOutcome,
 } from '../services/wp10-equipment-tech.js';
 import { recordQuestEvent } from '../services/quests.js';
+import type { DbExecutor } from '../db/client.js';
+import { ensureWave7CooldownSchema } from '../db/wave7-cooldown.schema.js';
+import {
+  assertWave7CooldownReady,
+  loadWave7CooldownConfig,
+  recordWave7CooldownOutcome,
+} from '../services/wave7-cooldowns.js';
 
 type AuthRepoRunner = <T>(
   request: FastifyRequest,
@@ -108,6 +115,7 @@ type AuthRepoRunner = <T>(
     playerId: string;
     now: number;
     nextRandom: () => number;
+    tx: DbExecutor;
   }) => Promise<T>,
 ) => Promise<T>;
 
@@ -148,6 +156,7 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
         playerId,
         now,
         nextRandom: () => ctx.nextSeed() / 0x1_0000_0000,
+        tx,
       });
     });
   };
@@ -160,6 +169,7 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
       playerId: string;
       now: number;
       nextRandom: () => number;
+      tx: DbExecutor;
     }) => Promise<Wp10ActionOutcome>,
   ): Promise<Wp10MutationResponse> =>
     runAuth(request, async (params) => {
@@ -235,8 +245,12 @@ export const wp10EquipmentTechRoutes: FastifyPluginAsync = async (app) => {
   app.post('/equipment/:id/enchant', { preHandler: auth }, async (request) => {
     const id = parseIdParam(request);
     parseInput(Wp10EnchantEquipmentRequestSchema, request.body ?? {});
-    return mutate(request, async ({ repos, tables, playerId, now }) => {
+    await ensureWave7CooldownSchema(ctx.db);
+    const cdCfg = await loadWave7CooldownConfig(ctx.tables.dir);
+    return mutate(request, async ({ repos, tables, playerId, now, tx }) => {
+      await assertWave7CooldownReady(tx, playerId, 2, cdCfg, now);
       const outcome = await enchantEquipment(repos, tables, playerId, id, now);
+      await recordWave7CooldownOutcome(tx, playerId, 2, { kind: 'SUCCESS_OP' }, cdCfg, now);
       await recordQuestEvent(repos, ctx.tables, playerId, {
         conditionType: 41,
         newbieType: 3,

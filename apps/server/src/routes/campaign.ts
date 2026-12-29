@@ -48,6 +48,12 @@ import { loadPlayerBattleContext } from '../services/battle-context.js';
 import { settlePlayerState, utcDateString } from '../services/player-state.js';
 import { applyRewards, mergeRewards, multiplyRewards } from '../services/rewards.js';
 import { recordQuestEvent } from '../services/quests.js';
+import { ensureWave7CooldownSchema } from '../db/wave7-cooldown.schema.js';
+import {
+  assertWave7CooldownReady,
+  loadWave7CooldownConfig,
+  recordWave7CooldownOutcome,
+} from '../services/wave7-cooldowns.js';
 
 function stageOrder(chapter: number, index: number): number {
   return chapter * 1000 + index;
@@ -152,6 +158,8 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
     const auth = getAuth(request);
     const body = parseInput(CampaignChallengeRequestSchema, request.body);
     const now = ctx.now();
+    await ensureWave7CooldownSchema(ctx.db);
+    const cdCfg = await loadWave7CooldownConfig(ctx.tables.dir);
 
     const response: CampaignResultResponse = await ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
@@ -161,6 +169,7 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
 
       const stage = ctx.tables.stagesById.get(body.stageId);
       if (!stage) throw appError('NOT_FOUND', '关卡不存在');
+      await assertWave7CooldownReady(tx, auth.playerId, 1, cdCfg, now);
 
       if (stage.unlockAfter) {
         const previous = await repos.campaign.findByPlayerAndStage(auth.playerId, stage.unlockAfter);
@@ -191,6 +200,7 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
         ...(battleContext.spiritBeast ? { spiritBeasts: { PLAYER: battleContext.spiritBeast } } : {}),
       });
       const won = battleReport.summary.winnerSide === 'PLAYER';
+      await recordWave7CooldownOutcome(tx, auth.playerId, 1, { kind: won ? 'WIN' : 'FAIL' }, cdCfg, now);
       const stageConditions = getStageSpecialConditions(ctx.tables, stage.id);
       const conditionEvaluation = evaluateCampaignConditions(stageConditions, {
         report: battleReport,
