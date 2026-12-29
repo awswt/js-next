@@ -963,12 +963,3 @@ export async function forgeFormationCorePiece(
   await saveCoreOrder(deps, playerId, input.requestId, 'forge', snapshot, now);
   return snapshot;
 }
-
-/** 供测试/诊断：读取某玩家当前已放置棋子汇总后的战斗加成（无加成返回 null）。 */
-export async function loadPlayerFormationCoreEffectsForTest(
-  deps: FormationCoreDeps,
-  playerId: string,
-): Promise<ReturnType<typeof computeFormationCoreEffects> | null> {
-  const { loadPlayerFormationCoreEffects } = await import('./formation-core-effects-loader.js');
-  return loadPlayerFormationCoreEffects(deps.repos, playerId, deps.tables.dir);
-}

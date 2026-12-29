@@ -31,8 +31,6 @@ function clamp01(v: number): number {
   return Math.min(1, Math.max(0, v));
 }
 
-export type Coord = readonly [number, number];
-
 /** 顺时针旋转 rotated 次（0..3），并归一化使最小 x、最小 y 为 0（屏幕坐标 x 向右、y 向下）。 */
 export function rotateShapeOffsets(shape: readonly (readonly [number, number])[], rotated: number): Array<[number, number]> {
   const turns = ((Math.floor(rotated) % 4) + 4) % 4;
