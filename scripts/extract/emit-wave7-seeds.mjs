@@ -243,6 +243,8 @@ function parseArgs(argv) {
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const bundle = JSON.parse(inflateSync(Buffer.from(PAYLOAD_B64, 'base64')).toString('utf8'));
+  // T7-E71（任务书 L7219）：全服统计事务内实时计算、不加缓存；种子不再携带未消费的 statsCacheTtlMs。
+  delete bundle['wave7-club-groupon.json'].rules.statsCacheTtlMs;
   const keys = Object.keys(bundle).sort();
 
   if (JSON.stringify(keys) !== JSON.stringify(EXPECTED_FILES)) {

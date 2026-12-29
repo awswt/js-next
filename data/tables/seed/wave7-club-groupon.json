@@ -526,7 +526,6 @@
     "scheduleMode": "all_open",
     "buildingTypeForTree": "SPIRIT_SPRING",
     "buildingTypeForShop": "BANK",
-    "mingyueHeroTemplateId": "hero_gen_211",
-    "statsCacheTtlMs": 5000
+    "mingyueHeroTemplateId": "hero_gen_211"
   }
 }
