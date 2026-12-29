@@ -16,6 +16,7 @@ import {
   Swords,
   UsersRound,
 } from 'lucide-react';
+import { TeamfightPointsCard } from '../../wave7/TeamfightPointsCard';
 import type {
   Wp13CraftSupportMatchType,
   Wp13CraftSupportResponse,
@@ -365,6 +366,7 @@ export function Wp13CrossServerSection({
                 </div>
               ) : null}
             </div>
+            <TeamfightPointsCard />
             {!teamfight.signed || !profile ? (
               <div className="mt-2 flex flex-wrap gap-2">
                 <SealButton

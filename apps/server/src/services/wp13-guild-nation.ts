@@ -201,6 +201,13 @@ import { ensureAssaultRuntimeSchema } from '../db/wp13-assault-runtime.schema.js
 import { ensureNationRuntimeSchema } from '../db/wp13-nation-runtime.schema.js';
 import { ensureTeamfightRuntimeSchema } from '../db/wp13-teamfight-runtime.schema.js';
 import { ensureCraftRuntimeSchema } from '../db/wp13-craft-runtime.schema.js';
+import { ensureWave7CompetePointsShopSchema } from '../db/wave7-compete-points-shop.schema.js';
+import {
+  awardTeamfightAttackPointsTx,
+  awardTeamfightMineCompleteTx,
+  awardTeamfightOccupyCompleteTx,
+} from './wave7-teamfight-points.js';
+import { loadSimpleShopSeed } from './wave7-simple-shop.js';
 import {
   addPlayerReputationInTransaction,
   ensurePlayerReputationInTransaction,
@@ -3072,6 +3079,23 @@ export async function playLadderMatch(
           { type: 'COPPER', amount: 120 },
           { type: 'SPIRIT', amount: 2 },
         ];
+    // ref: PHASE-7-TASK-LIST.md T7-D2 §8 CC-05 天梯对战产出神赐（行 3602-3607）
+    {
+      const simpleShopCfg = await loadSimpleShopSeed(ctx.tables.dir);
+      if (simpleShopCfg.ladderGiftIncome.enabled) {
+        const giftAmount = won
+          ? simpleShopCfg.ladderGiftIncome.winAmount
+          : simpleShopCfg.ladderGiftIncome.loseAmount;
+        if (giftAmount > 0) {
+          matchRewards.push({
+            type: 'CURRENCY',
+            currencyId: 'ladder_gift',
+            currencyLabel: '神赐',
+            amount: giftAmount,
+          });
+        }
+      }
+    }
     const appliedRewards = await applyRewards(repos, ctx.tables, playerId, matchRewards, now);
     await dbQuery(
       tx,
@@ -5138,12 +5162,29 @@ async function settleTeamfightProfile(
     changed = true;
   }
   if (status === 4 && statusUntil !== null && season.now >= statusUntil) {
+    const completedUntilMs = statusUntil;
     minedCount += 1;
     status = 0;
     statusUntil = null;
     changed = true;
+    // ref: PHASE-7-TASK-LIST.md T7-D2 §4 采集完成发积分（行 3446-3455）
+    const mineCityRows = await dbQuery(
+      tx,
+      'SELECT owner_side FROM p9_wp13_teamfight_cities WHERE season_key = ? AND city_id = ? LIMIT 1',
+      [season.seasonKey, stationCityId],
+    );
+    const mineOwnerSide = mineCityRows[0] ? Math.floor(num(mineCityRows[0], 'owner_side', 0)) : 0;
+    const mySide = Math.floor(num(row, 'side'));
+    await awardTeamfightMineCompleteTx(tx, ctx.tables.dir, {
+      seasonKey: season.seasonKey,
+      playerId,
+      completedUntil: completedUntilMs,
+      isEnemyMine: mineOwnerSide !== 0 && mineOwnerSide !== 1 && mineOwnerSide !== mySide,
+      now: season.now,
+    });
   }
   if (status === 5 && statusUntil !== null && season.now >= statusUntil) {
+    const completedUntilMs = statusUntil;
     const template = season.templateById.get(stationCityId);
     if (template && teamfightCityType(template) !== WP13_TEAMFIGHT_CITY_TYPE.GRAVE) {
       const side = Math.floor(num(row, 'side'));
@@ -5162,6 +5203,13 @@ async function settleTeamfightProfile(
         ],
       );
     }
+    // ref: PHASE-7-TASK-LIST.md T7-D2 §4 占领完成发积分（行 3458-3459）
+    await awardTeamfightOccupyCompleteTx(tx, ctx.tables.dir, {
+      seasonKey: season.seasonKey,
+      playerId,
+      completedUntil: completedUntilMs,
+      now: season.now,
+    });
     status = 0;
     statusUntil = null;
     changed = true;
@@ -5327,6 +5375,7 @@ export async function getTeamfightState(
   playerId?: string,
 ): Promise<Wp13TeamfightStateResponse> {
   await ensureTeamfightRuntimeSchema(ctx.db);
+  await ensureWave7CompetePointsShopSchema(ctx.db);
   const catalog = await loadWp13Catalog(ctx);
   const now = ctx.now();
   const season = teamfightContext(ctx, catalog, now);
@@ -5349,6 +5398,7 @@ export async function signTeamfight(
   withGuildRequested: boolean,
 ): Promise<Wp13TeamfightSignResponse> {
   await ensureTeamfightRuntimeSchema(ctx.db);
+  await ensureWave7CompetePointsShopSchema(ctx.db);
   const catalog = await loadWp13Catalog(ctx);
   const season = teamfightContext(ctx, catalog, ctx.now());
   return ctx.db.withTransaction(async (tx) => {
@@ -5478,6 +5528,7 @@ export async function commandTeamfight(
   input: Wp13TeamfightCommandRequest,
 ): Promise<Wp13TeamfightCommandResponse> {
   await ensureTeamfightRuntimeSchema(ctx.db);
+  await ensureWave7CompetePointsShopSchema(ctx.db);
   const catalog = await loadWp13Catalog(ctx);
   const season = teamfightContext(ctx, catalog, ctx.now());
   return ctx.db.withTransaction(async (tx) => {
@@ -5628,6 +5679,25 @@ export async function commandTeamfight(
           targetCityId,
           { won, seed, garrisonRemaining, replayId, opponentPlayerId: ownerPlayerId },
           season.now,
+        );
+        // ref: PHASE-7-TASK-LIST.md T7-D2 §4 ATTACK 积分挂钩（行 3426-3440）
+        await awardTeamfightAttackPointsTx(
+          tx,
+          ctx.tables.dir,
+          {
+            seasonKey: season.seasonKey,
+            playerId,
+            actionId,
+            won,
+            opponentPlayerId: ownerPlayerId,
+            cityType: teamfightCityType(targetTemplate),
+            now: season.now,
+          },
+          {
+            basecampType: WP13_TEAMFIGHT_CITY_TYPE.BASECAMP,
+            fortressType: WP13_TEAMFIGHT_CITY_TYPE.FORTRESS,
+            townType: WP13_TEAMFIGHT_CITY_TYPE.TOWN,
+          },
         );
         await recordQuestEvent(repos, ctx.tables, playerId, {
           conditionType: 60,
@@ -5834,6 +5904,7 @@ export async function buyTeamfightShopItem(
   input: Wp13TeamfightShopBuyRequest,
 ): Promise<Wp13TeamfightShopBuyResponse> {
   await ensureTeamfightRuntimeSchema(ctx.db);
+  await ensureWave7CompetePointsShopSchema(ctx.db);
   const catalog = await loadWp13Catalog(ctx);
   const season = teamfightContext(ctx, catalog, ctx.now());
   return ctx.db.withTransaction(async (tx) => {

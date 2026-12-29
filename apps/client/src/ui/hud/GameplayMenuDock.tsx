@@ -13,6 +13,7 @@ import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
 import { FloatingDrawer } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
+import { Wave7dDockButtons } from '../wave7/Wave7dDockButtons';
 import { GameplayIcon, type GameplayIconTone } from './GameplayIcon';
 import {
   computeGameplayDrawerLayout,
@@ -462,6 +463,7 @@ export function GameplayMenuDock({
               </div>
             </section>
           ) : null}
+          <Wave7dDockButtons />
         </div>
       </FloatingDrawer>
     </div>
