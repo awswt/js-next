@@ -846,6 +846,8 @@ export interface QuestEventInput {
   uiButtonId?: number;
   conditionType?: number;
   conditionTypes?: readonly number[];
+  /** 任务粒度定向：只累加这些 quests.id；缺省时按 conditionType 广播到该类型下全部任务。 */
+  questIds?: readonly number[];
   newbieType?: number;
   delta?: number;
   now: number;
@@ -908,6 +910,7 @@ export async function recordQuestEvent(
   for (const conditionType of conditionTypes) {
     for (const def of index.parity.quests) {
       if (def.condition_type !== conditionType) continue;
+      if (input.questIds && !input.questIds.includes(def.id)) continue;
       const periodKey = questPeriodKey(
         def.refresh_type,
         index.refreshTypesById.get(def.refresh_type),

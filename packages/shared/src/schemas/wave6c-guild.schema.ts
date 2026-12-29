@@ -21,8 +21,8 @@ import { RewardSchema } from './tables.schema.js';
  * - nation_wins：玩家本赛季国战胜场（p9_wp13_nation_participants.wins）
  * - guild_lottery_draws：玩家今日在同盟的抽奖次数（guild_lottery_draws.draws，按 date_key 当日过滤）
  * - guild_tree_water：玩家今日许愿树浇水次数（guild_tree_participants.water_times，按 date_key 当日过滤）
- * - guild_boss_hits：玩家在同盟 Boss 战的命中次数（guild_boss_damage.hits 合计；
- *   resetPeriod=DAILY 时按 ISO 日期 date_key 只统计当日命中，WEEKLY 统计本周一至今，NONE 统计全历史）
+ * - guild_boss_hits：玩家在同盟 Boss 战的命中次数（guild_boss_records.created_at 计数；
+ *   resetPeriod=DAILY 时统计 UTC 当日区间 [dayStart, dayStart+24h)，WEEKLY 统计所在 UTC ISO 周区间，NONE 统计全历史）
  *
  * ref: docs/plans/WAVE-6-PRODUCT-DECISIONS.md D4（guild-tasks 字段 id/title/description/metric/target/rewards/resetPeriod）
  * ref: docs/plans/WAVE-6-SCHEMA-CONTRACT.md（date_key 一律 UTC YYYY-MM-DD）

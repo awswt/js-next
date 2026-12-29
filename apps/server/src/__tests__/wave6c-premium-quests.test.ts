@@ -694,7 +694,7 @@ describe('Wave 6C T6C-8 高级招募任务线（2026-12-29 重导真源）', () 
     expect(zhaoyunKey).toBe('2026-12-30');
   });
 
-  it('P1-3 去重：WP21 先领原表行 2 后，6C 普通/元宝档均拒绝且不扣费不发奖', async () => {
+  it('P1-3/R2-4 去重：WP21 先领原表行 2 后，6C 普通推进跳过该行（不扣费不发奖不卡步），后续步骤正常', async () => {
     const h = await openHarness();
     await adminGrant(h, [
       { type: 'COPPER', amount: 400_000 },
@@ -721,18 +721,20 @@ describe('Wave 6C T6C-8 高级招募任务线（2026-12-29 重导真源）', () 
     expect(await readPlayerColumn(h, 'copper')).toBe(copperStart - 300000);
     expect(await readReputation(h)).toBe(1500);
 
-    // 6C 明月第 2 步（原表行 2）命中 WP21 已写 claim 键 '2' → 拒绝，不扣强化石、不发经验
-    expectError(await advance(h, 'mingyue'), 'EVENT_ALREADY_CLAIMED');
-    expect(await readItem(h, 'item_mat_enhance_stone')).toBe(500);
+    // 6C 明月第 2 步（原表行 2）命中 WP21 已写 claim 键 '2'：跳过该行（不报错、不扣强化石、不发经验），step 推进到 2
+    const stoneBefore = await readItem(h, 'item_mat_enhance_stone');
+    const m2 = parseAction(await advance(h, 'mingyue'));
+    expect(m2.step).toBe(2);
+    expect(m2.rewards).toEqual([]);
+    expect(await readItem(h, 'item_mat_enhance_stone')).toBe(stoneBefore);
     expect(await readReputation(h)).toBe(1500);
+    expect(await readPlayerColumn(h, 'copper')).toBe(copperStart - 300000);
     expect((await playerSnapshot(h)).player.gold).toBe(goldStart - 100);
-
-    // 6C 元宝档（原表行 2，gold_cost=100）命中同一 claim 键 → 拒绝，不扣元宝不发奖
-    const goldBeforeGold = await readPlayerColumn(h, 'gold');
-    expectError(await payGold(h, 'mingyue'), 'EVENT_ALREADY_CLAIMED');
-    expect(await readPlayerColumn(h, 'gold')).toBe(goldBeforeGold);
-    expect(await readReputation(h)).toBe(1500);
-    expect(lineOf(await getState(h), 'mingyue').currentStep).toBe(1);
+    const lineAfter = lineOf(m2.state, 'mingyue');
+    expect(lineAfter.currentStep).toBe(2);
+    expect(lineAfter.steps[1]?.done).toBe(true);
+    expect(lineOf(await getState(h), 'mingyue').currentStep).toBe(2);
+    // claim 键 '2' 仍只有 WP21 写入的 1 行，未重复发奖
     expect(
       await scalar(
         h,
@@ -740,7 +742,39 @@ describe('Wave 6C T6C-8 高级招募任务线（2026-12-29 重导真源）', () 
         [h.playerId],
       ),
     ).toBe(1);
-  });
+  }, 120_000);
+
+  it('P1-3/R2-4 去重：WP21 先领原表行 2 后，6C 元宝档命中已领行跳过（不扣元宝、不记 goldPaid、不发奖），下一步恢复正常', async () => {
+    const h = await openHarness();
+    await adminGrant(h, [
+      { type: 'COPPER', amount: 300_000 },
+      { type: 'GOLD', amount: 5_000 },
+      { type: 'ITEM', itemId: 'item_mat_enhance_stone', amount: 200 },
+    ]);
+    // ref: WP21 旧表 row.id=2 → questId 100002；领取需扣 200000 铜钱/100 元宝并发 1000 声望
+    const wpClaim = await wp21GeneralAction(h, 100002, 'claim');
+    expect(wpClaim.statusCode, wpClaim.body).toBe(200);
+
+    // 6C 明月行 1 正常推进（premium_quests#1：铜钱 100000 → 声望 500）
+    expect(parseAction(await advance(h, 'mingyue')).step).toBe(1);
+    const goldBefore = await readPlayerColumn(h, 'gold');
+    const repBefore = await readReputation(h);
+
+    // 元宝档指向同一行 2（gold_cost=100）：已被 WP21 领取 → 不扣元宝（goldSpent=0）、不发奖、不记 goldPaid，仅 step+1
+    const skipped = parseAction(await payGold(h, 'mingyue'));
+    expect(skipped).toMatchObject({ step: 2, goldSpent: 0, rewards: [] });
+    expect(await readPlayerColumn(h, 'gold')).toBe(goldBefore);
+    expect(await readReputation(h)).toBe(repBefore);
+    const line = lineOf(skipped.state, 'mingyue');
+    expect(line.currentStep).toBe(2);
+    expect(line.steps[1]?.goldPaid).toBe(false);
+
+    // 下一步（行 3，ref: premium_quests#3 gold_cost=1600、award_param=211 明月仙子×1）恢复正常元宝扣费与发奖
+    const paid = parseAction(await payGold(h, 'mingyue'));
+    expect(paid).toMatchObject({ step: 3, goldSpent: 1600, completed: true });
+    expect(await readPlayerColumn(h, 'gold')).toBe(goldBefore - 1600);
+    expect((await playerSnapshot(h)).heroes.some((hero) => hero.templateId === 'hero_gen_211')).toBe(true);
+  }, 120_000);
 
   it('P1-3 去重反向：6C 先领原表行 2 后，WP21 同 row.id 领取拒绝且不发奖不扣费', async () => {
     const h = await openHarness();
@@ -776,8 +810,12 @@ describe('Wave 6C T6C-8 高级招募任务线（2026-12-29 重导真源）', () 
     const h = await openHarness();
     await prepareStrongAccount(h);
 
-    // 通过真实聚贤馆招募（pool_gold 十连 880 元宝）拿到 ≥3 名紫品及以上武将
+    // ref: PremiumUI.cs:4372-4378 color>=4 && idgeneral_template!=0；新号初始 3 将里主角云策(hero_main/GOD/isMainHero)不计，
+    //      仅关羽/张飞（GOLD，非主角）计入 → 2 名
     let state = await getState(h);
+    expect(state.purpleMilestone.ownedEligibleGenerals).toBe(2);
+
+    // 通过真实聚贤馆招募（pool_gold 十连 880 元宝）拿到 ≥3 名金色及以上（非主角）武将
     let pulls = 0;
     while (state.purpleMilestone.ownedEligibleGenerals < 3 && pulls < 25) {
       const res = await h.app.inject({
@@ -841,5 +879,96 @@ describe('Wave 6C T6C-8 高级招募任务线（2026-12-29 重导真源）', () 
       args: [h.playerId],
     });
     expect(claimKeys.rows.map((row) => String((row as { claim_key?: unknown }).claim_key))).toEqual(['1', '2', '3']);
+  }, 180_000);
+
+  it('R2-1 资格口径：原版 color>=4 且 idgeneral_template!=0，PURPLE 与主角不计入；仅 2 名可计武将时第 3 档拒绝', async () => {
+    const h = await openHarness();
+    // ref: seed/heroes.json 新号初始 3 将：hero_main(云策, isMainHero=true, GOD)、hero_gen_67(关羽, GOLD)、hero_gen_68(张飞, GOLD)
+    // ref: PremiumUI.cs:4372-4378 仅统计 value.template.color >= 4 && value.idgeneral_template != 0
+    //      → 主角（原版 idgeneral_template=0）不计；新号可计 2 名（金 2 名，足够领 1/2 档，不足第 3 档）
+    // 解锁聚贤馆招募（主公 Lv.10）并注入元宝
+    await adminGrant(h, [
+      { type: 'GOLD', amount: 20_000 },
+      { type: 'PLAYER_EXP', amount: 100_000_000 },
+    ]);
+    expect((await playerSnapshot(h)).player.level).toBeGreaterThanOrEqual(10);
+    let state = await getState(h);
+    expect(state.purpleMilestone.ownedEligibleGenerals).toBe(2);
+
+    // 真实聚贤馆 pool_gold 单抽直到拿到一名新 PURPLE 武将（原版 color 3，不属于 color>=4）；
+    // 途中若顺带抽到新 GOLD/RED/GOD 武将（原版 color>=4）属可计武将，记录数量用于精确对账。
+    let purpleTemplateId = '';
+    let recruitedEligible = 0;
+    for (let pull = 0; pull < 80 && !purpleTemplateId; pull += 1) {
+      const res = await h.app.inject({
+        method: 'POST',
+        url: '/api/v1/recruit',
+        headers: h.headers,
+        payload: { poolId: 'pool_gold', count: 1 },
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      const recruited = RecruitResponseSchema.parse(res.json());
+      for (const item of recruited.results) {
+        if (item.isNew && ['GOLD', 'RED', 'GOD'].includes(item.quality)) recruitedEligible += 1;
+      }
+      const hit = recruited.results.find((item) => item.quality === 'PURPLE' && item.isNew);
+      if (hit) purpleTemplateId = hit.templateId;
+    }
+    expect(purpleTemplateId, '应能经真实招募拿到新 PURPLE 武将').toBeTruthy();
+    expect(h.app.context.tables.heroesById.get(purpleTemplateId)?.quality).toBe('PURPLE');
+    expect((await playerSnapshot(h)).heroes.some((hero) => hero.templateId === purpleTemplateId)).toBe(true);
+
+    // PURPLE 不计入：owned 只等于初始 2 + 抽到的新 GOLD/RED/GOD 数量（不含该 PURPLE）
+    state = await getState(h);
+    expect(state.purpleMilestone.ownedEligibleGenerals).toBe(2 + recruitedEligible);
+
+    // 仅 2 名可计武将的账号（h2）：领完 1、2 档后第 3 档要求 owned > 2 → 拒绝且不写 claim '3'
+    const h2 = await openHarness();
+    await adminGrant(h2, [
+      { type: 'GOLD', amount: 20_000 },
+      { type: 'PLAYER_EXP', amount: 100_000_000 },
+    ]);
+    expect((await playerSnapshot(h2)).player.level).toBeGreaterThanOrEqual(10);
+    let s2 = await getState(h2);
+    expect(s2.purpleMilestone.ownedEligibleGenerals).toBe(2);
+    expect(parseAction(await claimPurple(h2, 'mingyue')).state.purpleMilestone).toMatchObject({
+      claimedTiers: 1,
+      canClaim: true,
+    });
+    expect(parseAction(await claimPurple(h2, 'zhaoyun')).state.purpleMilestone).toMatchObject({
+      claimedTiers: 2,
+      canClaim: false,
+    });
+    expectError(await claimPurple(h2, 'mingyue'), 'PREREQUISITE_NOT_MET');
+    expect(
+      await scalar(
+        h2,
+        "SELECT COUNT(*) AS c FROM wp9_claims WHERE player_id = ? AND claim_kind = 'premium_purple_gen'",
+        [h2.playerId],
+      ),
+    ).toBe(2);
+
+    // 对照组：h2 再经真实招募拿到 1 名新的 GOLD/RED/GOD 非主角武将（单抽，命中即停）→ owned=3 → 第 3 档可领
+    let eligibleTemplateId = '';
+    for (let pull = 0; pull < 80 && !eligibleTemplateId; pull += 1) {
+      const res = await h2.app.inject({
+        method: 'POST',
+        url: '/api/v1/recruit',
+        headers: h2.headers,
+        payload: { poolId: 'pool_gold', count: 1 },
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      const recruited = RecruitResponseSchema.parse(res.json());
+      const hit = recruited.results.find(
+        (item) => item.isNew && ['GOLD', 'RED', 'GOD'].includes(item.quality),
+      );
+      if (hit) eligibleTemplateId = hit.templateId;
+    }
+    expect(eligibleTemplateId, '应能经真实招募拿到新的 GOLD/RED/GOD 武将').toBeTruthy();
+    s2 = await getState(h2);
+    expect(s2.purpleMilestone.ownedEligibleGenerals).toBe(3);
+    expect(s2.purpleMilestone.canClaim).toBe(true);
+    const t3 = parseAction(await claimPurple(h2, 'zhaoyun'));
+    expect(t3.state.purpleMilestone).toMatchObject({ claimedTiers: 3, allClaimed: true });
   }, 180_000);
 });

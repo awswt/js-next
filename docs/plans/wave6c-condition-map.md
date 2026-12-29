@@ -1,7 +1,7 @@
 # Wave 6C · T6C-9 quest condition_type 全量映射表
 
 - 生成日期：2026-12-29
-- 真源：`data/tables/extracted/device/quest_condition_types.json`（原版 63 类条件定义，字段 `name` / `param0_name` / `param1_name`）与 `quests-parity.json`（159 条任务，实际引用 40 个 `condition_type`）
+- 真源：`js-origin/extracted/tables/device/quest_condition_types.json`（原版 63 类条件定义，字段 `name` / `param0_name` / `param1_name`）与 `quests-parity.json`（159 条任务，实际引用 40 个 `condition_type`）
 - 实现：`apps/server/src/services/quests.ts`（`deriveQuestProgress` + `recordQuestEvent` + `questProgressOnRow`）
 - 合并规则：`effectiveProgress = max(player_quests 存储进度, deriveQuestProgress 快照推导)`；快照推导类不写 `player_quests`，事件埋点类在 `deriveQuestProgress` 的 `default` 分支返回 0（不导出分类常量、不产生告警副作用）、由 `recordQuestEvent` 累加并落库
 
@@ -39,7 +39,7 @@
 | 36 | dongtian_clear | 通关洞天副本（param1 次数） | 73、80、1005（3） | `p7-dongtian-grave.ts:1076/1246`、`p7-grave-ops.ts:1022` 埋点 `conditionType: 36` | 事件埋点 |
 | 37 | money_tournament | 参加钱币擂台（param1 次数） | 66、1008（2） | `services/wp13-guild-nation.ts:3314`（activity 13 配套）埋点 `conditionType: 37` | 事件埋点 |
 | 38 | gold_tournament | 参加金币擂台（param1 次数） | 67、82、1007、1012…1015（7） | `services/wp13-guild-nation.ts:3056/4605` 埋点 `conditionType: 38` | 事件埋点 |
-| 39 | cost_practice | 消耗历练（向师门捐献/换取特训符，param1 数量） | 2003、2006、3003（3） | `POST /api/v1/wp12/training/talisman/exchange`（`services/wp12-content.ts` `exchangeWp12TrainingTalisman`）成功扣减主将战魂（practice，历练）后同事务上报 `recordQuestEvent({ conditionType: 39, delta: costPaid })`，delta=实际消耗量 | 事件埋点 |
+| 39 | cost_practice | 消耗历练（向师门捐献/换取特训符，param1 数量） | 2003、2006、3003（3） | `POST /api/v1/wp12/training/talisman/exchange`（`services/wp12-content.ts` `exchangeWp12TrainingTalisman`）成功扣减主将战魂（practice，历练）后同事务上报 `recordQuestEvent({ conditionType: 39, questIds: [2006], delta: costPaid })`，delta=实际消耗量；按任务粒度仅定向 #2006（历练兑换），#2003（师门捐献历练）/#3003（国家捐献历练）保持 0 | 事件埋点 |
 | 40 | equip_general | 上阵/装备武将 | 40、58、5012（3） | 快照 `equippedHeroCount(snapshot)`；另 `routes/wp10-equipment-tech.ts:226` 埋点 `conditionType: 40` | 快照推导 |
 | 41 | enchant_equipment | 强化装备（param0 装备 id、param1 等级） | 41、54、55、57（4） | 快照 `maxEquipmentEnhance(snapshot)`；另 `routes/wp10-equipment-tech.ts:241` 埋点 | 快照推导 |
 | 42 | faction_lottery | 门派抽奖（param1 次数） | 47、65（2） | `services/wp14b-social-events.ts:1502`（activity 18 配套）埋点 `conditionType: 42` | 事件埋点 |
@@ -67,6 +67,6 @@
 
 1. **事件埋点类**：进度累加发生在既有 gameplay 写路径内，与资源扣减同事务；`recordQuestEvent` 按 `refresh_type` 计算周期键，已领取任务不再累加；`deriveQuestProgress` 对此类返回 0，`questProgressOnRow` 取 `max(stored, derived)`，不会与快照推导重复计数。
 2. **cost_types（2/6/7）未接通**：原版任务描述为「向师门/国家捐献钱币/元宝/灵气」，与 wp13 同盟捐献（`POST /api/v1/wp13/guilds/me/donate`）不是同一玩法；同盟捐献只记 `activityId: 20` 活跃次数，不再向这三类任务条件上报进度。
-3. **type 39 已接通**：历练兑换特训符接口每成功扣减 `costAmount × quantity` 的 practice 后，同事务按实际消耗量累加 type=39 任务进度（失败/回滚不计数，按 target 封顶）；任务 2003/2006 可在未达 target 时保持 `ACTIVE`、达 target 后 `COMPLETE` 可领。
+3. **type 39 已接通（仅任务 2006）**：历练兑换特训符接口每成功扣减 `costAmount × quantity` 的 practice 后，同事务按实际消耗量以 `questIds: [2006]` 累加 type=39 任务进度（失败/回滚不计数，按 target 封顶）；任务 #2006（「用1000历练向师门换取特训符。」）未达 target 时保持 `ACTIVE`、达 target 后 `COMPLETE` 可领。同类型的 #2003（「向师门捐献1000历练」）与 #3003（「向国家捐献1000历练」）是独立捐献动作，兑换特训符不得推进其进度（保持 0）；js-next 当前无师门/国家捐献接口，二者留待对应入口接入。
 4. **未接通/不可达（2/6/7/5/66）**：`deriveQuestProgress` 不保留独立分类分支、`default` 直接返回 0，不抛错、不输出告警日志；相关任务在 `GET /api/v1/quests` 中仍正常返回 `ACTIVE`，不影响领取其它任务。
-5. **测试反锚定**：`apps/server/src/__tests__/wave6c-quest-conditions.test.ts` 的期望取自原版 `quest_condition_types` 与 `quests.json` 的任务引用/描述（`// ref:` 已标注），并经由真实 HTTP 接口验证：新号初始进度、`recordQuestEvent` 封顶持久化、战魂兑换特训符实际消耗计入任务 2003/2006、同盟捐献不得计入师门/国家捐献任务（2001/2002/2004/3001/3002/3004 保持 0）。
+5. **测试反锚定**：`apps/server/src/__tests__/wave6c-quest-conditions.test.ts` 的期望取自原版 `quest_condition_types` 与 `quests.json` 的任务引用/描述（`// ref:` 已标注），并经由真实 HTTP 接口验证：新号初始进度、`recordQuestEvent` 封顶持久化、战魂兑换特训符实际消耗仅计入任务 2006（2003/3003 保持 0）、同盟捐献不得计入师门/国家捐献任务（2001/2002/2004/3001/3002/3004 保持 0）。

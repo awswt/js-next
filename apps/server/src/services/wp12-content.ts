@@ -2442,9 +2442,13 @@ export async function exchangeWp12TrainingTalisman(
       now,
     );
     // P1-6 hook：按实际消耗的战魂总额上报任务 39（历练消耗）事件，同事务提交/回滚。
+    // ref: 原版 quests.json #2006「用1000历练向师门换取特训符。」condition_type=39；
+    //      #2003「向师门捐献1000历练」、#3003「向国家捐献1000历练」是独立捐献动作，兑换特训符不代表捐献，
+    //      因此按 questIds 只定向 #2006，不推进 #2003/#3003。
     // P1-1：战魂（practice）兑换不写元宝消费返利账本 player_consume_ledger。
     await recordQuestEvent(repos, ctx.tables, playerId, {
       conditionType: 39,
+      questIds: [2006],
       delta: costPaid,
       now,
     });

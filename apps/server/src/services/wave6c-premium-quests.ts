@@ -54,11 +54,14 @@ export const PREMIUM_QUESTS_SEED_FILE = 'wave6c-premium-quests.json';
 const PREMIUM_POINTS_KEY = 'premium_quest_points';
 /** 原版精彩活动累计进度任务 ID（WP21 incrementPremiumActivity 写入的同一 quest）。 */
 export const PREMIUM_PROGRESS_QUEST_ID = 100999;
-/** 原版武将品质 color>=4：重制版 quality 枚举 PURPLE/GOLD/RED/GOD（seed/heroes.json）。 */
-const ELIGIBLE_GENERAL_QUALITIES = new Set(['PURPLE', 'GOLD', 'RED', 'GOD']);
+/**
+ * 原版 cs_premium_gen 计数口径（PremiumUI.cs:4372-4378）：`value.template.color >= 4 && value.idgeneral_template != 0`。
+ * 重制版 heroes.json quality 枚举：原版 color 4/5/7 → GOLD/RED/GOD；原版 color 3（PURPLE，含明月 hero_gen_22）不计入；
+ * 主角（原版 idgeneral_template=0，重制版 isMainHero=true 的 hero_main）同样不计入（由 buildMilestone 跳过）。
+ */
+const ELIGIBLE_GENERAL_QUALITIES = new Set(['GOLD', 'RED', 'GOD']);
 const CLAIM_KIND_GENERAL = 'premium_general_quest';
 const CLAIM_KIND_PURPLE = 'premium_purple_gen';
-const DAY_MS = 86_400_000;
 
 interface RawSqlExecutor {
   all?(query: SQL): Promise<Array<Record<string, unknown>>>;
@@ -182,7 +185,6 @@ interface QuestRowState {
   step: number;
   goldPaid: number;
   goldQuestIds: number[];
-  claimedAt: number;
 }
 
 async function readLineState(
@@ -192,11 +194,11 @@ async function readLineState(
 ): Promise<QuestRowState> {
   const rows = await selectRawRows(
     exec,
-    sql`SELECT step, gold_paid, gold_claims_json, claimed_at FROM player_premium_quests
+    sql`SELECT step, gold_paid, gold_claims_json FROM player_premium_quests
         WHERE player_id = ${playerId} AND quest_line = ${line}`,
   );
   const row = rows[0];
-  if (!row) return { step: 0, goldPaid: 0, goldQuestIds: [], claimedAt: 0 };
+  if (!row) return { step: 0, goldPaid: 0, goldQuestIds: [] };
   let ids: number[] = [];
   try {
     const parsed: unknown = JSON.parse(String(row.gold_claims_json ?? '[]') || '[]');
@@ -208,7 +210,6 @@ async function readLineState(
     step: num(row.step),
     goldPaid: num(row.gold_paid),
     goldQuestIds: ids,
-    claimedAt: num(row.claimed_at),
   };
 }
 
@@ -219,7 +220,7 @@ async function writeLineState(
   state: QuestRowState,
   now: number,
 ): Promise<void> {
-  // P2-1：date_key 统一 UTC ISO YYYY-MM-DD。
+  // P2-1：date_key 统一 UTC ISO YYYY-MM-DD；claimed_at 属契约保留列（DEFAULT 0），代码不再读写。
   const dateKey = utcDay(now);
   const rows = await selectRawRows(
     exec,
@@ -229,14 +230,14 @@ async function writeLineState(
   if (rows.length === 0) {
     await runRawStatement(
       exec,
-      sql`INSERT INTO player_premium_quests (player_id, quest_line, step, gold_paid, gold_claims_json, claimed_at, date_key, updated_at)
-          VALUES (${playerId}, ${line}, ${state.step}, ${state.goldPaid}, ${goldJson}, ${state.claimedAt}, ${dateKey}, ${now})`,
+      sql`INSERT INTO player_premium_quests (player_id, quest_line, step, gold_paid, gold_claims_json, date_key, updated_at)
+          VALUES (${playerId}, ${line}, ${state.step}, ${state.goldPaid}, ${goldJson}, ${dateKey}, ${now})`,
     );
   } else {
     await runRawStatement(
       exec,
       sql`UPDATE player_premium_quests SET step = ${state.step}, gold_paid = ${state.goldPaid}, gold_claims_json = ${goldJson},
-          claimed_at = ${state.claimedAt}, date_key = ${dateKey}, updated_at = ${now}
+          date_key = ${dateKey}, updated_at = ${now}
           WHERE player_id = ${playerId} AND quest_line = ${line}`,
     );
   }
@@ -361,6 +362,8 @@ async function buildMilestone(
   const heroes = await repos.heroes.listByPlayer(playerId);
   let owned = 0;
   for (const hero of heroes) {
+    // 原版 idgeneral_template != 0：主角（重制版 hero_main / isMainHero）不参与计数。
+    if (hero.isMainHero) continue;
     const quality = (tables.heroesById.get(hero.templateId) as { quality?: unknown } | undefined)?.quality;
     if (typeof quality === 'string' && ELIGIBLE_GENERAL_QUALITIES.has(quality)) owned += 1;
   }
@@ -437,6 +440,20 @@ async function reserveClaim(
   if (rows.length === 0 || String(rows[0]!.id) !== claimId) {
     throw appError('EVENT_ALREADY_CLAIMED', '该奖励已领取，不可重复领取');
   }
+}
+
+/** 该原表行是否已由其它入口（WP21 /api/v1/general-quests claim）领取并占用同一幂等键。 */
+async function hasClaim(
+  exec: DbExecutor,
+  playerId: string,
+  claimKind: string,
+  claimKey: string,
+): Promise<boolean> {
+  const rows = await selectRawRows(
+    exec,
+    sql`SELECT 1 AS ok FROM wp9_claims WHERE player_id = ${playerId} AND claim_kind = ${claimKind} AND claim_key = ${claimKey}`,
+  );
+  return rows.length > 0;
 }
 
 function totalSouls(
@@ -609,9 +626,14 @@ export async function advancePremiumQuest(
     const state = await readLineState(tx, playerId, def.line);
     if (state.step >= def.steps.length) throw appError('PREREQUISITE_NOT_MET', '任务线已完成，无法继续推进');
     const row = def.steps[state.step]!;
-    await reserveClaim(tx, playerId, CLAIM_KIND_GENERAL, String(row.id), now);
-    await deductAdvanceRequirement(repos, playerId, player, row, now);
-    const rewards = await settleRowRewards(repos, ctx.tables, playerId, row, now);
+    // R2-4：该原表行已由另一入口（WP21 /api/v1/general-quests claim）领取、wp9_claims 已占用同一
+    // (premium_general_quest, row.id) 幂等键时：不重复扣费/发奖，也不让 6C 线永久卡步，仅推进本线步数。
+    let rewards: Reward[] = [];
+    if (!(await hasClaim(tx, playerId, CLAIM_KIND_GENERAL, String(row.id)))) {
+      await reserveClaim(tx, playerId, CLAIM_KIND_GENERAL, String(row.id), now);
+      await deductAdvanceRequirement(repos, playerId, player, row, now);
+      rewards = await settleRowRewards(repos, ctx.tables, playerId, row, now);
+    }
     state.step += 1;
     await writeLineState(tx, playerId, def.line, state, now);
     const responseState = await buildResponse(tx, repos, seed, defs, ctx.tables, playerId, now);
@@ -642,27 +664,32 @@ export async function payPremiumQuestWithGold(
     const state = await readLineState(tx, playerId, def.line);
     if (state.step >= def.steps.length) throw appError('PREREQUISITE_NOT_MET', '任务线已完成，无需付费');
     const row = def.steps[state.step]!;
-    // 原表 gold_cost 缺省表示该步没有元宝档（不是 0 元宝免费）。
-    if (row.gold_cost === undefined || row.gold_cost <= 0) {
-      throw appError('PREREQUISITE_NOT_MET', '该步骤原表未配置元宝价格，不支持元宝领取');
+    // R2-4：已被 WP21 领取的行直接跳步：不校验元宝价格/余额、不扣元宝、不写消费账本、不发奖。
+    let goldCost = 0;
+    let rewards: Reward[] = [];
+    if (!(await hasClaim(tx, playerId, CLAIM_KIND_GENERAL, String(row.id)))) {
+      // 原表 gold_cost 缺省表示该步没有元宝档（不是 0 元宝免费）。
+      if (row.gold_cost === undefined || row.gold_cost <= 0) {
+        throw appError('PREREQUISITE_NOT_MET', '该步骤原表未配置元宝价格，不支持元宝领取');
+      }
+      goldCost = Math.floor(row.gold_cost);
+      if (player.gold < goldCost) {
+        throw appError('INSUFFICIENT_RESOURCES', `元宝不足（需要 ${goldCost}，当前 ${player.gold}）`);
+      }
+      await reserveClaim(tx, playerId, CLAIM_KIND_GENERAL, String(row.id), now);
+      await repos.players.update(playerId, { gold: player.gold - goldCost, updatedAt: now });
+      await repos.p97Consume.recordGold(playerId, {
+        amount: goldCost,
+        productKind: 'premium_quest_gold',
+        productRefId: String(row.id),
+        idempotencyKey: `premium_quest_gold:${playerId}:${def.line}:${row.id}`,
+        now,
+      });
+      rewards = await settleRowRewards(repos, ctx.tables, playerId, row, now);
+      state.goldPaid += goldCost;
+      state.goldQuestIds = [...state.goldQuestIds, row.id];
     }
-    const goldCost = Math.floor(row.gold_cost);
-    if (player.gold < goldCost) {
-      throw appError('INSUFFICIENT_RESOURCES', `元宝不足（需要 ${goldCost}，当前 ${player.gold}）`);
-    }
-    await reserveClaim(tx, playerId, CLAIM_KIND_GENERAL, String(row.id), now);
-    await repos.players.update(playerId, { gold: player.gold - goldCost, updatedAt: now });
-    await repos.p97Consume.recordGold(playerId, {
-      amount: goldCost,
-      productKind: 'premium_quest_gold',
-      productRefId: String(row.id),
-      idempotencyKey: `premium_quest_gold:${playerId}:${def.line}:${row.id}`,
-      now,
-    });
-    const rewards = await settleRowRewards(repos, ctx.tables, playerId, row, now);
     state.step += 1;
-    state.goldPaid += goldCost;
-    state.goldQuestIds = [...state.goldQuestIds, row.id];
     await writeLineState(tx, playerId, def.line, state, now);
     const responseState = await buildResponse(tx, repos, seed, defs, ctx.tables, playerId, now);
     return PremiumQuestActionResponseSchema.parse({
@@ -722,11 +749,3 @@ export async function claimPremiumPurple(
     });
   });
 }
-
-/** 供兼容旧测试/诊断读取玩家最近一次 premium 引导写入的 date_key 格式（UTC ISO）。 */
-export function premiumDateKey(now: number): string {
-  return utcDay(now);
-}
-
-/** 保留 DAY_MS 常量供未来周期任务引用（当前刷新按 UTC 日键，不用毫秒窗口切分）。 */
-export const PREMIUM_DAY_MS = DAY_MS;

@@ -794,10 +794,11 @@ describe('主城驱怪 HUD 入口 → ui-store → ModalHost 真实链路（P0-1
   });
 
   it('主城场景模块导出同一 HUD 入口组件（CapitalScene 复用，不另造入口）', async () => {
+    // 动态 import 整条 CapitalScene 依赖链在本机满载时约 5.3–5.6s，显式放宽超时避免误红。
     const sceneModule = await import('../scenes/capital/CapitalScene');
     expect(sceneModule.CapitalMonsterEntryButton).toBe(CapitalMonsterEntryButton);
     expect(typeof sceneModule.CapitalScene).toBe('function');
-  });
+  }, 20_000);
 });
 
 describe('好友面板「助战」入口（P0-1）', () => {

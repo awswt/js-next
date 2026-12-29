@@ -123,7 +123,7 @@ function step(
 }
 
 // 明月线 3 步（general_quests [22] start_id=1 maxstep=3 → premium_quests id 1..3）。
-// ref: data/tables/extracted/device/premium_quests.json id 1..3；ORIGINAL_TREASURE_REWARD_SPECS 4=铜钱/10=强化石/39=紫魂/18=声望/8=玩家经验
+// ref: js-origin/extracted/tables/device/premium_quests.json id 1..3；ORIGINAL_TREASURE_REWARD_SPECS 4=铜钱/10=强化石/39=紫魂/18=声望/8=玩家经验
 const MINGYUE_STEPS: PremiumQuestStep[] = [
   step(
     0, 1,

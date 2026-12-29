@@ -167,7 +167,7 @@ describe('Wave 6C T6C-9 quest condition_type 收口', () => {
     }
   });
 
-  it('真实接口：战魂兑换特训符消耗的历练按 type=39 累加并封顶任务 2003/2006 target', async () => {
+  it('真实接口：战魂兑换特训符按 type=39 定向累加并封顶任务 2006，同类型 2003/3003 保持 0', async () => {
     const app = await createTestApp();
     try {
       const auth = await registerPlayer(app, 't6c9_exchange');
@@ -186,15 +186,16 @@ describe('Wave 6C T6C-9 quest condition_type 收口', () => {
         );
       });
 
-      // ref: 原版 quests.json 2003/2006 condition_type=39（用历练向师门捐献/换取特训符），condition_param1=2000
-      //      → target=ceil(2000/2)=1000；历练兑换比 1000 战魂 → 1 张特训符（wave6c-patrol.json trainingTalisman.exchange）
-      for (const id of [2003, 2006] as const) {
+      // ref: 原版 quests.json 2003/2006/3003 condition_type=39：
+      //      #2006「用1000历练向师门换取特训符。」、#2003「向师门捐献1000历练」、#3003「向国家捐献1000历练」；
+      //      condition_param1=2000 → target=ceil(2000/2)=1000；历练兑换比 1000 战魂 → 1 张特训符（wave6c-patrol.json trainingTalisman.exchange）
+      for (const id of [2003, 2006, 3003] as const) {
         const row = seedQuests.find((item) => item.id === id);
         expect(row?.condition_type).toBe(39);
         expect(questTargetFromCondition(row?.condition_param1 ?? null)).toBe(1000);
       }
 
-      // 首次兑换：消耗 1000 历练 → 2003/2006 进度 = 1000（达 target），step 状态 COMPLETE 可领
+      // 首次兑换：消耗 1000 历练 → 仅 #2006 进度 = 1000（达 target），status COMPLETE 可领
       const first = await app.inject({
         method: 'POST',
         url: '/api/v1/wp12/training/talisman/exchange',
@@ -209,14 +210,16 @@ describe('Wave 6C T6C-9 quest condition_type 收口', () => {
         status: 'COMPLETE',
         claimable: true,
       });
-      expect(firstView.quests.find((quest) => quest.id === '2003')).toMatchObject({
-        progress: 1000,
-        target: 1000,
-        status: 'COMPLETE',
-        claimable: true,
-      });
+      // 兑换特训符不是「向师门/国家捐献历练」：同类型 #2003/#3003 不得推进
+      for (const id of ['2003', '3003'] as const) {
+        expect(firstView.quests.find((quest) => quest.id === id), `quest=${id}`).toMatchObject({
+          progress: 0,
+          status: 'ACTIVE',
+          claimable: false,
+        });
+      }
 
-      // 第二次兑换：购 2 张消耗 2000 历练（余额 5000→3000）→ 进度封顶 target=1000 不超发
+      // 第二次兑换：购 2 张消耗 2000 历练（余额 5000→3000）→ #2006 进度封顶 target=1000 不超发
       const second = await app.inject({
         method: 'POST',
         url: '/api/v1/wp12/training/talisman/exchange',
@@ -226,6 +229,9 @@ describe('Wave 6C T6C-9 quest condition_type 收口', () => {
       expect(second.statusCode, second.body).toBe(200);
       const secondView = await fetchQuests(app, auth.token);
       expect(secondView.quests.find((quest) => quest.id === '2006')?.progress).toBe(1000);
+      for (const id of ['2003', '3003'] as const) {
+        expect(secondView.quests.find((quest) => quest.id === id)?.progress, `quest=${id}`).toBe(0);
+      }
 
       // 负向：余额 3000 不足以支付 4 张所需的 4000 历练 → 400 拒绝，任务进度不变
       const third = await app.inject({
@@ -238,8 +244,8 @@ describe('Wave 6C T6C-9 quest condition_type 收口', () => {
       const thirdView = await fetchQuests(app, auth.token);
       expect(thirdView.quests.find((quest) => quest.id === '2006')?.progress).toBe(1000);
 
-      // 负向交叉：兑换历练不得推进无关的同名 id 语义任务 2001/2002/2004（type 2/7/6 与捐献相关）
-      for (const id of ['2001', '2002', '2004'] as const) {
+      // 负向交叉：兑换历练不得推进无关的同名 id 语义任务 2001/2002/2004（type 2/7/6 与捐献相关）及 2003/3003
+      for (const id of ['2001', '2002', '2004', '2003', '3003'] as const) {
         expect(thirdView.quests.find((quest) => quest.id === id)?.progress, `quest=${id}`).toBe(0);
       }
     } finally {

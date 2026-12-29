@@ -109,7 +109,7 @@ export const PremiumPurpleMilestoneTierSchema = z.object({
 export type PremiumPurpleMilestoneTier = z.infer<typeof PremiumPurpleMilestoneTierSchema>;
 
 export const PremiumPurpleMilestoneStateSchema = z.object({
-  /** 玩家拥有的紫品及以上武将数（quality ∈ PURPLE/GOLD/RED/GOD）。 */
+  /** 玩家拥有的非主角紫品及以上武将数（原版 color>=4 且 idgeneral_template!=0：quality ∈ GOLD/RED/GOD，不含 PURPLE 与主角）。 */
   ownedEligibleGenerals: NonNegInt,
   claimedTiers: NonNegInt,
   totalTiers: NonNegInt,
