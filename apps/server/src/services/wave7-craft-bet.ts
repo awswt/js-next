@@ -107,6 +107,8 @@ export const CraftBetSeedSchema = z.object({
     maxSelectFour: z.string(),
     roundScoreFmt: z.string(),
     canClaim: z.string(),
+    /** 任务书 texts 契约字段（赞助成功提示原文），当前响应契约无承载字段，仅种子保留。 */
+    supportSuccess: z.string(),
     supportClosed: z.string(),
     supportMoneyWan: z.string(),
   }),
@@ -119,7 +121,9 @@ export const CraftBetSeedSchema = z.object({
     scorePerExactPosItem: z.number().int(),
     extraBonusByExactPos: z.record(z.string(), z.number().int()),
     scorelineFullPoint: z.number().int(),
+    /** 任务书 L5194 契约数据字段（原版预留/展示口径）；任务书 L3844-3857 单题公式无封顶，计分不使用。 */
     maxSingleBetPoint: z.number().int(),
+    /** 任务书 L5195 契约数据字段（原版预留/展示口径）；赛季总分为 5 题之和 0..69，计分不使用。 */
     maxTotalSeasonPoint: z.number().int(),
     participantBonusMultiplier: z.number().positive(),
     consolationBetPoints: z.number().int().nonnegative(),
@@ -127,6 +131,15 @@ export const CraftBetSeedSchema = z.object({
     supportMinPlayerLevel: z.number().int(),
     clockOffsetEnvVar: z.string(),
   }),
+}).superRefine((seed, ctx) => {
+  // 16 强标准签表由 SNAKE_SEED_ORDER 固定为 16 人，非法种子在加载期拒绝
+  if (seed.rules.topFourContestantCount !== 16) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['rules', 'topFourContestantCount'],
+      message: `签表固定 16 名参赛选手，收到 topFourContestantCount=${seed.rules.topFourContestantCount}`,
+    });
+  }
 });
 export type CraftBetSeed = z.infer<typeof CraftBetSeedSchema>;
 
@@ -150,7 +163,6 @@ function scoreRulesOf(seed: CraftBetSeed): CraftBetScoreRules {
     scorePerExactPosItem: seed.rules.scorePerExactPosItem,
     extraBonusByExactPos: seed.rules.extraBonusByExactPos,
     scorelineFullPoint: seed.rules.scorelineFullPoint,
-    maxSingleBetPoint: seed.rules.maxSingleBetPoint,
   };
 }
 
@@ -266,7 +278,6 @@ export async function ensureTournamentSimulatedTx(
     bet5: seed.bet5Candidates,
     bet6: seed.bet6Candidates,
     maxRoundsPerGame: seed.rules.maxRoundsPerGame,
-    contestantCount,
   });
   const tournament: CraftBetTournamentSnapshot = {
     contestants: sim.contestants,
@@ -390,7 +401,7 @@ export async function ensureSeasonSettled(
           .onConflictDoNothing({ target: [entriesT.seasonKey, entriesT.betId, entriesT.memberId] });
         myEntries.set(betId, { betChoice: autoChoice, isAuto: 1, submittedAt });
       }
-      let rawTotalPoint = 0;
+      let totalPoint = 0;
       let manualCount = 0;
       let firstSubmittedAt = Number.MAX_SAFE_INTEGER;
       for (const betId of enabledBetIds) {
@@ -401,15 +412,14 @@ export async function ensureSeasonSettled(
           .update(entriesT)
           .set({ point })
           .where(and(eq(entriesT.seasonKey, seasonKey), eq(entriesT.betId, betId), eq(entriesT.memberId, memberId)));
-        rawTotalPoint += point;
+        totalPoint += point;
         if (ent.isAuto === 0) {
           manualCount += 1;
           if (ent.submittedAt < firstSubmittedAt) firstSubmittedAt = ent.submittedAt;
         }
       }
       if (!Number.isFinite(firstSubmittedAt)) firstSubmittedAt = Number.MAX_SAFE_INTEGER;
-      // 赛季总分上限由种子 rules.maxTotalSeasonPoint 驱动
-      const totalPoint = Math.max(0, Math.min(rawTotalPoint, seed.rules.maxTotalSeasonPoint));
+      // ref: PHASE-7-TASK-LIST.md L3857 赛季总分 = 5 道题得分之和（0..69，无封顶）
       memberStats.push({ memberId, totalPoint, manualCount, firstSubmittedAt });
     }
 

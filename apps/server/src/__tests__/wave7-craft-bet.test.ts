@@ -10,11 +10,13 @@ import {
   CraftBetMatchReplayResponseSchema,
   CraftBetStateResponseSchema,
   CraftBetSubmitResponseSchema,
+  ENABLED_CRAFT_BET_IDS,
   craftBetSeasonKey,
   craftBetSeasonStartMs,
   resolveCraftBetWindow,
   scoreCraftBetAnswer,
   computeBetPointsForRank,
+  type CraftBetScoreRules,
 } from '@js/shared';
 import { buildApp } from '../app.js';
 import { ensureSeasonSettled, loadCraftBetSeed } from '../services/wave7-craft-bet.js';
@@ -67,14 +69,23 @@ async function submitBet(g: Guest, betId: number, betChoice: string) {
   });
 }
 
+const ENABLED_BET_IDS = ENABLED_CRAFT_BET_IDS;
+
 interface SeedLike {
   betDefs: Array<{ id: number; startHour: number; endHour: number; enabled: boolean }>;
+  enabledBetIds: number[];
   bet4Candidates: Array<{ choice: number }>;
   bet5Candidates: Array<{ choice: number }>;
   bet6Candidates: Array<{ choice: number }>;
   bet8ScoreOptions: Array<[number, number]>;
   betPointParams: Array<{ rank: number; top: number; adjust: number }>;
-  rules: { pointRankThreshold: number; consolationBetPoints: number; participantBonusMultiplier: number };
+  rules: CraftBetScoreRules & {
+    seasonWeekMode: string;
+    topFourContestantCount: number;
+    pointRankThreshold: number;
+    consolationBetPoints: number;
+    participantBonusMultiplier: number;
+  };
 }
 
 let seed: SeedLike;
@@ -201,8 +212,8 @@ describe('T7-D3 跨服争霸竞猜', () => {
 
   it('封盘右端点拒绝提交，随后防剧透解锁并返回真实得分', async () => {
     const g = await createGuest(41);
-    const seasonKey = craftBetSeasonKey(currentNow);
-    const w1 = resolveCraftBetWindow(1, seasonKey, timeRules());
+    const seasonKey = craftBetSeasonKey(currentNow, seed.rules.seasonWeekMode);
+    const w1 = resolveCraftBetWindow(1, seasonKey, timeRules(), ENABLED_BET_IDS);
     currentNow = w1.windowStartMs + 3600_000;
     expect((await submitBet(g, 1, '1,2,3,4')).statusCode).toBe(200);
     currentNow = w1.windowEndMs;
@@ -220,14 +231,14 @@ describe('T7-D3 跨服争霸竞猜', () => {
     const r1 = st.rounds.find((r) => r.betId === 1)!;
     expect(r1.windowStatus).toBe('CLOSED');
     expect(r1.correctChoice).toBe(correct);
-    expect(r1.myPoint).toBe(scoreCraftBetAnswer(1, '1,2,3,4', correct).point);
+    expect(r1.myPoint).toBe(scoreCraftBetAnswer(1, '1,2,3,4', correct, seed.rules).point);
   });
 
   it('第五轮结束后统一结算：代选、积分发放、前15礼包领取幂等与押注商店闭环', async () => {
     const a = await createGuest(45);
     const b = await createGuest(45);
     const spectator = await createGuest(45);
-    const seasonKey = craftBetSeasonKey(currentNow);
+    const seasonKey = craftBetSeasonKey(currentNow, seed.rules.seasonWeekMode);
     const rules = timeRules();
     const picksA: Record<number, string> = {
       1: '1,2,3,4',
@@ -237,15 +248,15 @@ describe('T7-D3 跨服争霸竞猜', () => {
       8: seed.bet8ScoreOptions[0]!.join(','),
     };
     for (const betId of [1, 4, 5, 6, 8]) {
-      const w = resolveCraftBetWindow(betId, seasonKey, rules);
+      const w = resolveCraftBetWindow(betId, seasonKey, rules, ENABLED_BET_IDS);
       currentNow = Math.floor((w.windowStartMs + w.windowEndMs) / 2);
       const r = await submitBet(a, betId, picksA[betId]!);
       expect(r.statusCode).toBe(200);
     }
     // B 只在第 1 题窗口内提交，其余 4 题逾期由系统确定性代选
-    const w1 = resolveCraftBetWindow(1, seasonKey, rules);
-    const w24 = resolveCraftBetWindow(4, seasonKey, rules);
-    const w8 = resolveCraftBetWindow(8, seasonKey, rules);
+    const w1 = resolveCraftBetWindow(1, seasonKey, rules, ENABLED_BET_IDS);
+    const w24 = resolveCraftBetWindow(4, seasonKey, rules, ENABLED_BET_IDS);
+    const w8 = resolveCraftBetWindow(8, seasonKey, rules, ENABLED_BET_IDS);
     // 回到第 1 题窗口内替 B 提交（结算前允许，过期窗口已不能改，因此直接写库模拟 B 在窗口内提交）
     await app.context.db.client.execute({
       sql: `INSERT INTO wave7_craft_bet_entries (season_key, bet_id, member_id, bet_choice, is_auto, point, submitted_at, updated_at)
@@ -402,18 +413,38 @@ describe('T7-D3 跨服争霸竞猜', () => {
     }
   });
 
-  it('单题与赛季积分上限由种子 rules 驱动（自定义 4 / 3 生效）', async () => {
-    // ref: PHASE-7-TASK-LIST.md L5202-5203 rules.maxSingleBetPoint / maxTotalSeasonPoint；
-    // ref: data/tables/seed/wave7-craft-bet.json rules（默认 16 / 69，本用例克隆临时表目录改写为 4 / 3）
+  it('种子规则校验：默认 seed 合法且保留 supportSuccess 契约文案，topFourContestantCount≠16 被加载期拒绝', async () => {
+    // ref: PHASE-7-TASK-LIST.md L3900/L5181 texts.supportSuccess 契约键与 L3779 原文
+    const loaded = await loadCraftBetSeed(app.context.tables.dir);
+    expect(loaded.rules.topFourContestantCount).toBe(16);
+    expect(loaded.texts.supportSuccess).toBe('支持成功。如果您支持的选手获胜，您将获得支持奖励。');
+    // ref: PHASE-7-TASK-LIST.md L4392 SNAKE_SEED_ORDER 固定 16 强签表，非法 seed 加载期拒绝
+    const dir = await mkdtemp(path.join(tmpdir(), 'js-wave7d-cb-badseed-'));
+    try {
+      const tablesDir = path.join(dir, 'seed');
+      await cp(app.context.tables.dir, tablesDir, { recursive: true });
+      const seedPath = path.join(tablesDir, 'wave7-craft-bet.json');
+      const raw = JSON.parse(await readFile(seedPath, 'utf8')) as { rules: Record<string, unknown> };
+      raw.rules.topFourContestantCount = 15;
+      await writeFile(seedPath, JSON.stringify(raw), 'utf8');
+      await expect(loadCraftBetSeed(tablesDir)).rejects.toThrow('签表固定 16');
+    } finally {
+      await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
+    }
+  });
+
+  it('计分系数由种子 rules 驱动且无封顶（自定义 2/3/额外 4,2,1/比分 7 生效）', async () => {
+    // ref: PHASE-7-TASK-LIST.md L3844-3857 原版公式 point = hitCount*scorePerSetItem + exactPos*scorePerExactPosItem + extra，总分 = 5 题之和无 cap
+    // ref: PHASE-7-TASK-LIST.md L5194-5195 rules.maxSingleBetPoint/maxTotalSeasonPoint 为契约数据字段，不参与计分
     const dir = await mkdtemp(path.join(tmpdir(), 'js-wave7d-cb-cfg-'));
     const tablesDir = path.join(dir, 'seed');
     await cp(app.context.tables.dir, tablesDir, { recursive: true });
     const seedPath = path.join(tablesDir, 'wave7-craft-bet.json');
-    const raw = JSON.parse(await readFile(seedPath, 'utf8')) as SeedLike & {
-      rules: Record<string, unknown>;
-    };
-    raw.rules.maxSingleBetPoint = 4;
-    raw.rules.maxTotalSeasonPoint = 3;
+      const raw = JSON.parse(await readFile(seedPath, 'utf8')) as { rules: Record<string, unknown> };
+    raw.rules.scorePerSetItem = 2;
+    raw.rules.scorePerExactPosItem = 3;
+    raw.rules.extraBonusByExactPos = { '4': 4, '3': 2, '2': 1 };
+    raw.rules.scorelineFullPoint = 7;
     await writeFile(seedPath, JSON.stringify(raw), 'utf8');
     let cfgNow = Date.UTC(2026, 7, 10, 9, 30, 0); // 2026-08-10 周一 17:30 UTC+8（第1轮 OPEN）
     const app2 = await buildApp({
@@ -448,8 +479,8 @@ describe('T7-D3 跨服争霸竞猜', () => {
       const tournament = JSON.parse(String(seasonRow.rows[0]!.tournament_json)) as {
         answers: Record<string, string>;
       };
-      // 五题全部按正确答案手动提交（原始分 16+16+16+16+5=69）
-      for (const betId of [1, 4, 5, 6, 8]) {
+      // 五题全部按正确答案手动提交：排序题 hit=4*2 + exact=4*3 + extra=4 = 24 分；比分题 7 分
+      for (const betId of [...ENABLED_BET_IDS]) {
         await app2.context.db.client.execute({
           sql: `INSERT INTO wave7_craft_bet_entries
                 (season_key, bet_id, member_id, bet_choice, is_auto, point, submitted_at, updated_at)
@@ -465,15 +496,17 @@ describe('T7-D3 跨服争霸竞猜', () => {
         sql: 'SELECT bet_id, point FROM wave7_craft_bet_entries WHERE season_key = ? AND member_id = ? ORDER BY bet_id',
         args: ['2026-08-10', auth.playerId],
       });
-      expect(entries.rows.map((r) => Number(r.point))).toEqual([4, 4, 4, 4, 4]);
+      // ref: L3849 每道排序题 4*2 + 4*3 + 4 = 24，比分题 7
+      expect(entries.rows.map((r) => Number(r.point))).toEqual([24, 24, 24, 24, 7]);
       const settle = await app2.context.db.client.execute({
         sql: `SELECT final_rank, total_point, bet_points_granted FROM wave7_craft_bet_season_settlements
               WHERE season_key = ? AND member_id = ?`,
         args: ['2026-08-10', auth.playerId],
       });
       expect(Number(settle.rows[0]!.final_rank)).toBe(1);
-      expect(Number(settle.rows[0]!.total_point)).toBe(3);
-      // ref: 押注积分公式不受单题/总分上限影响，仍由 betPointParams 与参赛人数计算
+      // ref: L3857 赛季总分 = 5 题之和 = 24*4 + 7 = 103（无封顶）
+      expect(Number(settle.rows[0]!.total_point)).toBe(103);
+      // ref: 押注积分公式由 betPointParams 与参赛人数计算
       const expectedPoints = computeBetPointsForRank(
         1,
         cfgSeed.betPointParams,
@@ -484,7 +517,7 @@ describe('T7-D3 跨服争霸竞猜', () => {
       const st2 = await app2.inject({ method: 'GET', url: '/api/v1/craft-bet/state', headers });
       expect(st2.statusCode, st2.body).toBe(200);
       const stateAfter = CraftBetStateResponseSchema.parse(JSON.parse(st2.body) as unknown);
-      expect(stateAfter.rounds.map((r) => r.myPoint)).toEqual([4, 4, 4, 4, 4]);
+      expect(stateAfter.rounds.map((r) => r.myPoint)).toEqual([24, 24, 24, 24, 7]);
       expect(stateAfter.rounds.map((r) => r.windowStatus)).toEqual([
         'REWARDED',
         'REWARDED',
