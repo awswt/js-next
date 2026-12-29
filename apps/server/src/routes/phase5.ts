@@ -25,6 +25,7 @@ import {
   type MazeStateResponse,
 } from '@js/shared';
 import { createRepositories } from '../db/repositories.js';
+import { ensureWave7ReportCardSchema } from '../db/wave7-report-card.schema.js';
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { parseInput } from '../lib/errors.js';
 import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
@@ -272,8 +273,10 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
   app.get('/chat/history', { preHandler: requireAuth(ctx) }, async (request) => {
     const auth = getAuth(request);
     void auth;
+    // ref: PHASE-7-TASK-LIST §四 T7-C1 6. 聊天历史读取战报卡片关联表前先幂等 ensure 建表，避免新库/测试库 500
+    await ensureWave7ReportCardSchema(ctx.db);
     const repos = createRepositories(ctx.db.db);
-    return getChatHistory(repos, ctx.tables);
+    return getChatHistory(repos, ctx.tables, ctx.db.db);
   });
 
   /* ------------------------------ 秘宝迷宫 -------------------------------- */

@@ -21,6 +21,7 @@ import { useUiStore } from '../../../stores/ui-store';
 import { BattleReportView } from '../../phase5/BattleReportView';
 import { SealButton } from '../../kit';
 import { errorMessage, openReportReplay, Wp15Card, Wp15StatusPill } from './Wp15Shared';
+import { ReportManagerSection } from './ReportManagerSection';
 
 const SCOPES: ReadonlyArray<{ key: ReportScope; label: string }> = [
   { key: 'all', label: '全部' },
@@ -109,6 +110,7 @@ export function ReportsTab() {
   return (
     <div className="thin-scroll h-full min-h-0 overflow-y-auto p-3" data-testid="wp15-reports-tab">
       <div className="space-y-3">
+        <ReportManagerSection />
         <Wp15Card>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>

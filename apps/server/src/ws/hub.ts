@@ -11,6 +11,7 @@ import {
   WsClientMessageSchema,
   WsServerMessageSchema,
   type WsChannel,
+  type ChatMessageState,
   type WsClientMessage,
   type WsServerMessage,
 } from '@js/shared';
@@ -48,6 +49,8 @@ export interface WsHub {
   sendToPlayer(playerId: string, channel: WsChannel, event: string, payload: unknown): number;
   /** 向订阅某频道的全部在线连接广播事件；返回实际发送连接数。 */
   broadcast(channel: WsChannel, event: string, payload: unknown): number;
+  /** 向订阅 'world' 频道的全部在线连接广播世界聊天消息（带战报卡片）；返回实际发送连接数。 */
+  broadcastChatMessage(message: ChatMessageState): number;
   /** 在线连接数（观测/测试用）。 */
   connectionCount(): number;
   /** 返回当前所有在线玩家 ID（去重）。 */
@@ -365,6 +368,12 @@ export function createWsHub(options: WsHubOptions = {}): WsHub {
 
     broadcast(channel: WsChannel, event: string, payload: unknown): number {
       return pushNotification((entry) => entry.channels.has(channel), channel, event, payload);
+    },
+
+    broadcastChatMessage(message: ChatMessageState): number {
+      // 与既有 chat:send 的世界聊天广播口径一致：chat:message 推送给全部在线连接
+      // （WsChannel 仅为 arena/chat/battle/notifications，无 'world' 频道订阅；见 hub.ts chat:send → sendToAll）
+      return sendToAll({ type: 'chat:message', message });
     },
 
     connectionCount(): number {
