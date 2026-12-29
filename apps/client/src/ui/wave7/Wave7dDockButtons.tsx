@@ -5,6 +5,20 @@
 import { useSimpleShopModalStore } from './SimpleShopModalHost';
 import { CraftBetStandaloneLauncher } from '../panels/wp13/CraftBetSection';
 import { FOCUS_RING } from '../lib/styles';
+import { useUiStore } from '../../stores/ui-store';
+
+function DraftDuelDockButton() {
+  return (
+    <button
+      type="button"
+      data-testid="wave7d-dock-draft-duel"
+      onClick={() => useUiStore.getState().openModal({ type: 'wp15-social', initialTab: 'preset' })}
+      className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border border-emerald-300/30 bg-emerald-500/10 px-3 text-[13px] font-semibold text-emerald-100 ${FOCUS_RING}`}
+    >
+      校场夺帅
+    </button>
+  );
+}
 
 export function Wave7dDockButtons() {
   return (
@@ -33,7 +47,9 @@ export function Wave7dDockButtons() {
           竞猜押注商店
         </button>
         <CraftBetStandaloneLauncher />
+        <DraftDuelDockButton />
       </div>
     </section>
   );
 }
+

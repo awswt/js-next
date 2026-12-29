@@ -96,3 +96,6 @@ export * from './schemas/wave7-teamfight-points.schema.js';
 export * from './schemas/wave7-simple-shop.schema.js';
 export * from './schemas/wave7-craft-bet.schema.js';
 export * from './formulas/wave7-craft-bet.js';
+
+export * from './schemas/wave7-draft-duel.schema.js';
+export * from './formulas/wave7-draft-duel.js';

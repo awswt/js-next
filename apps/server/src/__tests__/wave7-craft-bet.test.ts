@@ -71,6 +71,7 @@ interface SeedLike {
   bet4Candidates: Array<{ choice: number }>;
   bet5Candidates: Array<{ choice: number }>;
   bet6Candidates: Array<{ choice: number }>;
+  bet8ScoreOptions: Array<[number, number]>;
   betPointParams: Array<{ rank: number; top: number; adjust: number }>;
   rules: { pointRankThreshold: number; consolationBetPoints: number; participantBonusMultiplier: number };
 }
