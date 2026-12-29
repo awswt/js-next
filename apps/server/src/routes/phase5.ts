@@ -53,6 +53,12 @@ import {
   moveMaze,
 } from '../services/social.js';
 import { sendPlayerMail } from '../services/mail.js';
+import { ensureWave7CooldownSchema } from '../db/wave7-cooldown.schema.js';
+import {
+  assertWave7CooldownReady,
+  loadWave7CooldownConfig,
+  recordWave7CooldownOutcome,
+} from '../services/wave7-cooldowns.js';
 import { recordQuestEvent } from '../services/quests.js';
 
 export const phase5Routes: FastifyPluginAsync = async (app) => {
@@ -202,9 +208,13 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     const body = parseInput(ArenaChallengeRequestSchema, request.body);
     const now = ctx.now();
     const seed = ctx.nextSeed();
+    await ensureWave7CooldownSchema(ctx.db);
+    const cdCfg = await loadWave7CooldownConfig(ctx.tables.dir);
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
+      await assertWave7CooldownReady(tx, auth.playerId, 3, cdCfg, now);
       const result = await challengeArena(repos, ctx.tables, auth.playerId, body.defenderKind, body.defenderId, now, seed);
+      await recordWave7CooldownOutcome(tx, auth.playerId, 3, { kind: result.won ? 'WIN' : 'FAIL' }, cdCfg, now);
       await recordQuestEvent(repos, ctx.tables, auth.playerId, {
         activityId: 9,
         uiButtonId: 21,

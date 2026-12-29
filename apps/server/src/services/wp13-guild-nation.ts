@@ -196,6 +196,12 @@ import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError, parseStoredJson } from '../lib/errors.js';
 import { buildConfiguredEnemyUnits, ensurePlayerEntry, loadOpponentUnits } from './arena.js';
 import { loadPlayerBattleContext } from './battle-context.js';
+import { ensureWave7CooldownSchema } from '../db/wave7-cooldown.schema.js';
+import {
+  assertWave7CooldownReady,
+  loadWave7CooldownConfig,
+  recordWave7CooldownOutcome,
+} from './wave7-cooldowns.js';
 import { chargeRewards, settle, utcDay } from './phase5.js';
 import { ensureAssaultRuntimeSchema } from '../db/wp13-assault-runtime.schema.js';
 import { ensureNationRuntimeSchema } from '../db/wp13-nation-runtime.schema.js';
@@ -4522,6 +4528,8 @@ export async function challengePointRace(
   const now = ctx.now();
   const seasonKey = arenaSeasonKey(now);
   const dateKey = utcDay(now);
+  await ensureWave7CooldownSchema(ctx.db);
+  const cdCfg = await loadWave7CooldownConfig(ctx.tables.dir);
   return ctx.db.withTransaction(async (tx) => {
     if (requestId) {
       const priorRows = await dbQuery(
@@ -4559,6 +4567,7 @@ export async function challengePointRace(
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
+    await assertWave7CooldownReady(tx, playerId, 6, cdCfg, now);
     const row = await ensurePointRaceProfile(tx, playerId, seasonKey, now);
     const fightsToday = Math.max(0, Math.floor(num(row, 'fights_today')));
     if (fightsToday >= WP13_POINTRACE_DAILY_FIGHTS) {
@@ -4612,6 +4621,7 @@ export async function challengePointRace(
         : {}),
     });
     const won = battleReport.summary.winnerSide === 'PLAYER';
+    await recordWave7CooldownOutcome(tx, playerId, 6, { kind: won ? 'WIN' : 'FAIL' }, cdCfg, now);
     const pointsDelta = pointRacePointsDelta({
       won,
       playerLevel: player.level,
