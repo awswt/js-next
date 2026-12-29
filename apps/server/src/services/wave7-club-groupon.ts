@@ -20,7 +20,6 @@ import {
   isGrouponItemClaimable,
   resolveGrouponWindow,
   type ClubGrouponStateResponse,
-  type GrouponEditionKey,
   type GrouponScheduleMode,
   type GrouponTemplateLike,
 } from '@js/shared';
@@ -65,7 +64,6 @@ const ClubGrouponSeedSchema = z.object({
     buildingTypeForTree: z.string().min(1),
     buildingTypeForShop: z.string().min(1),
     mingyueHeroTemplateId: z.string().min(1),
-    statsCacheTtlMs: z.number().int().min(0),
   }),
 });
 
@@ -308,7 +306,6 @@ function resolveServerCurrent(row: GrouponTemplateLike, world: WorldCounts): num
 function resolveSelfView(
   row: GrouponTemplateLike,
   self: SelfSnapshot,
-  rules: ClubGrouponRules,
   spiritBeastNames: Readonly<Record<string, string>>,
 ): { selfDone: boolean; selfLabel: string; selfCurrentText: string } {
   if (row.spectator) {
@@ -382,18 +379,24 @@ function resolveSelfView(
     default:
       return { selfDone: false, selfLabel: '个人条件', selfCurrentText: '未满足' };
   }
-  // rules 参数保留以便后续按配置扩展（当前个人条件均为固定原版语义）
-  void rules;
 }
 
-function formatWindowText(windowStartMs: number, windowEndMs: number): string {
-  const start = new Date(windowStartMs);
-  const end = new Date(windowEndMs);
-  // ref: 原版 texts 21437「{0}月{1}日5点——{2}月{3}日5点」
-  return `${start.getMonth() + 1}月${start.getDate()}日5点——${end.getMonth() + 1}月${end.getDate()}日5点`;
+/**
+ * 活动窗口文案（原版 texts 21437「{0}月{1}日5点——{2}月{3}日5点」）。
+ * 日期一律按 UTC+8 日历取分量（与 getUtc8BusinessDayKey 的业务日口径一致），不依赖服务器本地时区。
+ * ref: 任务单 T7-E71 §4B-3 窗口规则（origin 模式 3 天周期，type 5 偏移 +3 天；开服日 05:00 起算）。
+ */
+export function formatGrouponWindowText(windowStartMs: number, windowEndMs: number): string {
+  const toUtc8MonthDay = (ms: number): { month: number; day: number } => {
+    const d = new Date(ms + 8 * 3_600_000);
+    return { month: d.getUTCMonth() + 1, day: d.getUTCDate() };
+  };
+  const start = toUtc8MonthDay(windowStartMs);
+  const end = toUtc8MonthDay(windowEndMs);
+  return `${start.month}月${start.day}日5点——${end.month}月${end.day}日5点`;
 }
 
-function resolveScheduleText(
+export function resolveGrouponScheduleText(
   nowMs: number,
   openServerTimeMs: number,
   mode: GrouponScheduleMode,
@@ -403,7 +406,7 @@ function resolveScheduleText(
   }
   const window = resolveGrouponWindow(nowMs, openServerTimeMs, 1, 'origin');
   if (window.windowEndMs === null) return '福利活动长期开放中（每档奖励每位主公限领一次）';
-  return `本期活动时间：${formatWindowText(window.windowStartMs, window.windowEndMs)}`;
+  return `本期活动时间：${formatGrouponWindowText(window.windowStartMs, window.windowEndMs)}`;
 }
 
 function buildRulesText(minPlayerLevel: number): string {
@@ -431,7 +434,6 @@ function buildTabs(
   world: WorldCounts,
   self: SelfSnapshot,
   rules: ClubGrouponRules,
-  edition: GrouponEditionKey,
   nowMs: number,
   openServerTimeMs: number,
   spiritBeastNames: Readonly<Record<string, string>>,
@@ -445,7 +447,7 @@ function buildTabs(
     const items = rows.map((row) => {
       const serverCurrent = resolveServerCurrent(row, world);
       const serverDone = serverCurrent >= row.needNum;
-      const selfView = resolveSelfView(row, self, rules, spiritBeastNames);
+      const selfView = resolveSelfView(row, self, spiritBeastNames);
       const claimed = claimsByTemplate.has(row.id);
       const windowOpen = resolveGrouponWindow(
         nowMs,
@@ -491,7 +493,6 @@ function buildTabs(
     const first = rows[0];
     const serverValue =
       first === undefined ? 0 : resolveServerCurrent(first, world);
-    void edition;
     return {
       grouponType,
       title: meta?.title ?? `福利${grouponType}`,
@@ -560,7 +561,6 @@ export async function getClubGrouponState(
       world,
       self,
       seed.rules,
-      edition,
       nowMs,
       openServerTimeMs,
       seed.spiritBeastNames,
@@ -572,7 +572,11 @@ export async function getClubGrouponState(
       currentLevel: playerLevel,
       edition,
       scheduleMode: seed.rules.scheduleMode,
-      scheduleBannerText: resolveScheduleText(nowMs, openServerTimeMs, seed.rules.scheduleMode),
+      scheduleBannerText: resolveGrouponScheduleText(
+        nowMs,
+        openServerTimeMs,
+        seed.rules.scheduleMode,
+      ),
       rulesText: buildRulesText(seed.rules.minPlayerLevel),
       tabs,
       serverTimeMs: nowMs,
@@ -683,7 +687,7 @@ export async function claimClubGrouponAward(
       );
     }
     const self = await readSelfSnapshot(tx, playerId, seed.rules);
-    const selfView = resolveSelfView(row, self, seed.rules, seed.spiritBeastNames);
+    const selfView = resolveSelfView(row, self, seed.spiritBeastNames);
     if (!row.spectator && !selfView.selfDone) {
       throw appError('PREREQUISITE_NOT_MET', clubSelfFailMessage(row.grouponType), {
         reason: 'SELF_TARGET_NOT_MET',

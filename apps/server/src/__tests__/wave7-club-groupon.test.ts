@@ -11,6 +11,8 @@ import {
   AuthResponseSchema,
   ClubGrouponClaimResponseSchema,
   ClubGrouponStateResponseSchema,
+  getUtc8BusinessDayKey,
+  resolveGrouponWindow,
   type ClubGrouponItemView,
   type ClubGrouponStateResponse,
 } from '@js/shared';
@@ -18,6 +20,7 @@ import { buildApp } from '../app.js';
 import { createRepositories } from '../db/repositories.js';
 import { ensureWave7ClubGrouponSchema } from '../db/wave7-club-groupon.schema.js';
 import { ensureWp10Schema } from '../db/wp10-equipment-tech.schema.js';
+import { resolveGrouponScheduleText } from '../services/wave7-club-groupon.js';
 import { grantClubAward } from '../services/wave7-rewards.js';
 
 const TEST_SECRET = 'wave7-club-groupon-test-secret-0123456789';
@@ -115,7 +118,6 @@ async function addBuilding(
   h: Harness,
   buildingType: 'SPIRIT_SPRING' | 'BANK',
   level: number,
-  tag: string,
   playerId: string = h.playerId,
 ): Promise<void> {
   await exec(
@@ -125,7 +127,6 @@ async function addBuilding(
      ON CONFLICT(player_id, building_type) DO UPDATE SET level = excluded.level`,
     [playerId, buildingType, level, BASE_NOW, BASE_NOW, BASE_NOW],
   );
-  void tag;
 }
 
 async function addAmulets(h: Harness, count: number, prefix: string): Promise<void> {
@@ -502,12 +503,12 @@ describe('T7-E71 俱乐部团购福利会服务端', () => {
     expect(await readPractice(h)).toBe(1100);
 
     // —— 灵泉：4 座不足，补第 5 座后 id=29 可领建材×500 ——
-    await addBuilding(h, 'SPIRIT_SPRING', 1, 'tree-0', h.playerId);
+    await addBuilding(h, 'SPIRIT_SPRING', 1, h.playerId);
     state = (await fetchState(h)).body!;
     expect(findItem(state, 29)).toMatchObject({ serverCurrent: 1, serverDone: false, canClaim: false });
     for (let i = 0; i < 4; i += 1) {
       const other = await guest(app);
-      await addBuilding(h, 'SPIRIT_SPRING', 1, `tree-${i + 1}`, other.playerId);
+      await addBuilding(h, 'SPIRIT_SPRING', 1, other.playerId);
     }
     state = (await fetchState(h)).body!;
     expect(findItem(state, 29)).toMatchObject({
@@ -524,10 +525,10 @@ describe('T7-E71 俱乐部团购福利会服务端', () => {
     // —— 钱庄：5 座后 id=35 可领建材×500（累计 1000） ——
     // 新建角色自带初始建筑（含 BANK Lv.1）；先把既有玩家钱庄归零，使全服计数只反映本次 5 座
     await exec(h, "UPDATE player_buildings SET level = 0 WHERE building_type = 'BANK'");
-    await addBuilding(h, 'BANK', 1, 'bank-0', h.playerId);
+    await addBuilding(h, 'BANK', 1, h.playerId);
     for (let i = 0; i < 4; i += 1) {
       const other = await guest(app);
-      await addBuilding(h, 'BANK', 1, `bank-${i + 1}`, other.playerId);
+      await addBuilding(h, 'BANK', 1, other.playerId);
     }
     state = (await fetchState(h)).body!;
     expect(findItem(state, 35)).toMatchObject({
@@ -600,5 +601,31 @@ describe('T7-E71 俱乐部团购福利会服务端', () => {
     expect(
       await scalar(h, 'SELECT COUNT(*) AS c FROM wave7_club_groupon_claims WHERE player_id = ?', [h.playerId]),
     ).toBe(1);
+  });
+
+  // ref: 任务单 T7-E71 §4B-3 窗口规则 + L7211（origin 模式 texts 21437「{0}月{1}日5点——{2}月{3}日5点」）
+  it('TZ=UTC 下活动时间文案日期取 UTC+8 分量，与 UTC+8 业务日键一致', () => {
+    const prevTz = process.env.TZ;
+    process.env.TZ = 'UTC';
+    try {
+      // UTC+8 2027-01-01 05:00（UTC 2026-12-31 21:00）：本地 UTC 日期为 12-31，UTC+8 业务日为 2027-01-01
+      const openServerTimeMs = Date.UTC(2026, 11, 31, 21, 0, 0);
+      expect(new Date(openServerTimeMs).getTimezoneOffset()).toBe(0);
+      expect(getUtc8BusinessDayKey(openServerTimeMs)).toBe('2027-01-01');
+      const window = resolveGrouponWindow(openServerTimeMs + 1000, openServerTimeMs, 1, 'origin');
+      expect(window.open).toBe(true);
+      expect(window.windowEndMs).not.toBeNull();
+      expect(getUtc8BusinessDayKey(window.windowEndMs!)).toBe('2027-01-04');
+      expect(resolveGrouponScheduleText(openServerTimeMs + 1000, openServerTimeMs, 'origin')).toBe(
+        '本期活动时间：1月1日5点——1月4日5点',
+      );
+      // all_open 文案不变
+      expect(resolveGrouponScheduleText(openServerTimeMs + 1000, openServerTimeMs, 'all_open')).toBe(
+        '福利活动长期开放中（每档奖励每位主公限领一次）',
+      );
+    } finally {
+      if (prevTz === undefined) delete process.env.TZ;
+      else process.env.TZ = prevTz;
+    }
   });
 });
