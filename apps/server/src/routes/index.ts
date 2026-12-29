@@ -58,6 +58,8 @@ import { idleMeditationRoutes } from './idle-meditation.js';
 import { woodWarRoutes } from './wood-war.js';
 import { wave7FormationCoreRoutes } from './wave7-formation-core.js';
 import { inspectPlayerRoutes } from './inspect-player.js';
+import { wave7DianjiangtaiRoutes } from './dianjiangtai.js';
+import { wave7ClubGrouponRoutes } from './wave7-club-groupon.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(authRoutes);
@@ -119,4 +121,6 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(wave7TeamfightShopRoutes);
   await app.register(wave7CraftBetRoutes);
   await app.register(wave7DraftDuelRoutes);
+  await app.register(wave7DianjiangtaiRoutes);
+  await app.register(wave7ClubGrouponRoutes);
 };

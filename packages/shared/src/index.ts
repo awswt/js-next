@@ -109,3 +109,6 @@ export * from './formulas/wave7-craft-bet.js';
 
 export * from './schemas/wave7-draft-duel.schema.js';
 export * from './formulas/wave7-draft-duel.js';
+export * from './schemas/wave7-dianjiangtai.schema.js';
+export * from './schemas/wave7-club-groupon.schema.js';
+export * from './formulas/wave7-club-groupon.js';

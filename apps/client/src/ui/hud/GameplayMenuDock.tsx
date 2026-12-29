@@ -15,6 +15,7 @@ import { FloatingDrawer } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
 import { FormationCoreDockButton } from '../wave7/FormationCoreModalHost';
 import { Wave7dDockButtons } from '../wave7/Wave7dDockButtons';
+import { Wave7HubDockButtons } from '../wave7/Wave7HubDockButtons';
 import { GameplayIcon, type GameplayIconTone } from './GameplayIcon';
 import { Wave7aDockButtons } from '../wave7/Wave7aDockButtons';
 import {
@@ -472,6 +473,7 @@ export function GameplayMenuDock({
           </div>
           <Wave7dDockButtons />
         </div>
+          <Wave7HubDockButtons />
       </FloatingDrawer>
     </div>
   );
