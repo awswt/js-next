@@ -3,6 +3,7 @@
  * ref: PHASE-7-TASK-LIST.md T7-D2 §9（行 3633）
  */
 import { useSimpleShopModalStore } from './SimpleShopModalHost';
+import { CraftBetStandaloneLauncher } from '../panels/wp13/CraftBetSection';
 import { FOCUS_RING } from '../lib/styles';
 
 export function Wave7dDockButtons() {
@@ -31,6 +32,7 @@ export function Wave7dDockButtons() {
         >
           竞猜押注商店
         </button>
+        <CraftBetStandaloneLauncher />
       </div>
     </section>
   );
