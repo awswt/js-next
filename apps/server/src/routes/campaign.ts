@@ -169,7 +169,6 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
 
       const stage = ctx.tables.stagesById.get(body.stageId);
       if (!stage) throw appError('NOT_FOUND', '关卡不存在');
-      await assertWave7CooldownReady(tx, auth.playerId, 1, cdCfg, now);
 
       if (stage.unlockAfter) {
         const previous = await repos.campaign.findByPlayerAndStage(auth.playerId, stage.unlockAfter);
@@ -190,6 +189,8 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
       if (battleContext.units.length === 0) {
         throw appError('FORMATION_INVALID', '请先布阵再挑战关卡');
       }
+      // 解锁/前置校验全部通过后再判冷却，避免失败冷却掩盖 STAGE_LOCKED 等前置错误
+      await assertWave7CooldownReady(tx, auth.playerId, 1, cdCfg, now);
       const enemyUnits = buildEnemyUnits(stage.enemies, ctx.tables);
       // seed 只能由权威服务端生成（生产为 crypto 随机 uint32，测试可注入确定性种子源）。
       const seed = ctx.nextSeed();

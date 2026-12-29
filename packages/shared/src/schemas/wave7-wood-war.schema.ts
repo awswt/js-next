@@ -93,6 +93,9 @@ export const WoodWarInfoResponseSchema = z.object({
   waveMilestones: z.array(WoodWarWaveMilestoneSchema),
   passWavesRequired: z.number().int().min(1),
   maxLayer: z.number().int().min(1),
+  // ref: data/tables/seed/wave7-wood-war.json settings.start_level / level_increase（由服务端下发，客户端不再硬编码）
+  startLevel: z.number().int().min(1),
+  levelIncrease: z.number().int().min(1),
 });
 export type WoodWarInfoResponse = z.infer<typeof WoodWarInfoResponseSchema>;
 

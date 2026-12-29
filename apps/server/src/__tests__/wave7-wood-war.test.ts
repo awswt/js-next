@@ -618,4 +618,143 @@ describe('T7-A2 §7/§9 木人机关服务端', () => {
     expect(keys).not.toContain('wave7_wood_war_daily_best');
     expect(keys).not.toContain('wave7_wood_war_settlements');
   });
+
+  it('审查修复：info 下发 startLevel/levelIncrease，排名层号按模板数量上限 32 计算（不硬编码）', async () => {
+    // ref: data/tables/seed/wave7-wood-war.json settings.start_level=30 / level_increase=5 / templates.length=32
+    // ref: WoodWarUI.cs:613-638 calcChallengeUILevel
+    const h = await openHarness();
+    await setPlayerLevel(h, 30);
+    const info = await getInfo(h);
+    expect(info.startLevel).toBe(30);
+    expect(info.levelIncrease).toBe(5);
+    expect(info.maxLayer).toBe(32);
+    await sql(
+      h,
+      'INSERT INTO wave7_wood_war_daily_best (day_key, player_id, player_name, wave_count, challenge_level, enemy_count, total_damage, achieved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [getWoodWarDayKey(BASE_NOW), h.playerId, '测试主公', 10, 185, 30, 9999, BASE_NOW],
+    );
+    const rankRes = await h.app.inject({ method: 'GET', url: '/api/v1/wood-war/ranking?limit=5', headers: h.headers });
+    expect(rankRes.statusCode).toBe(200);
+    const ranking = WoodWarRankingResponseSchema.parse(rankRes.json());
+    expect(ranking.myEntry?.challengeLevel).toBe(185);
+    expect(ranking.myEntry?.layer).toBe(32);
+  });
+
+  it('审查修复：并发两次领取里程碑仅一次成功发经验（行锁内读改写+已领键）', async () => {
+    // ref: PHASE-7-TASK-LIST.md:2030 写路径先锁玩家行；§5.7 幂等不双发
+    const h = await openHarness();
+    await setPlayerLevel(h, 30);
+    await deployHeroes(h, 300, 6);
+    const { res, body } = await postChallenge(h);
+    expect(res.statusCode).toBe(200);
+    const waveCount = body!.waveCount;
+    const expBefore = await playerExp(h);
+    const levelBefore = await playerLevel(h);
+    const expected = expectedClaimExp(1, waveCount);
+    const [r1, r2] = await Promise.all([
+      h.app.inject({
+        method: 'POST',
+        url: '/api/v1/wood-war/claim',
+        headers: h.headers,
+        payload: { requestId: 'claim-concurrent-a' },
+      }),
+      h.app.inject({
+        method: 'POST',
+        url: '/api/v1/wood-war/claim',
+        headers: h.headers,
+        payload: { requestId: 'claim-concurrent-b' },
+      }),
+    ]);
+    expect(r1.statusCode).toBe(200);
+    expect(r2.statusCode).toBe(200);
+    const c1 = WoodWarClaimResponseSchema.parse(r1.json());
+    const c2 = WoodWarClaimResponseSchema.parse(r2.json());
+    const granted = [c1, c2].filter((c) => c.claimed);
+    expect(granted).toHaveLength(1);
+    expect(granted[0]!.expGranted).toBe(expected);
+    const rejected = [c1, c2].find((c) => !c.claimed)!;
+    expect(rejected.expGranted).toBe(0);
+    const expectedGain = applyPlayerExpGain(levelBefore, expBefore, expected);
+    expect(await playerLevel(h)).toBe(expectedGain.level);
+    expect(await playerExp(h)).toBe(expectedGain.exp);
+    const profileRows = await queryRows<{ claimed_tier_keys_json: string }>(
+      h,
+      'SELECT claimed_tier_keys_json FROM wave7_wood_war_profiles WHERE player_id = ?',
+      [h.playerId],
+    );
+    const tierKeys = JSON.parse(profileRows[0]!.claimed_tier_keys_json) as string[];
+    expect(tierKeys.filter((k) => k === 'L1')).toHaveLength(1);
+  });
+
+  it('审查修复：并发两次快速挑战仅一次成功，fastUsed 仅 +1 且层数只推进一次', async () => {
+    // ref: settings.fast_challenge_vip=3 / fast_challenge_times=1 / level_increase=5
+    const h = await openHarness();
+    await setPlayerLevel(h, 30);
+    await setVip(h, 3);
+    await deployHeroes(h, 300, 6);
+    const [a, b] = await Promise.all([
+      h.app.inject({
+        method: 'POST',
+        url: '/api/v1/wood-war/fast-complete',
+        headers: h.headers,
+        payload: { requestId: 'fast-concurrent-a' },
+      }),
+      h.app.inject({
+        method: 'POST',
+        url: '/api/v1/wood-war/fast-complete',
+        headers: h.headers,
+        payload: { requestId: 'fast-concurrent-b' },
+      }),
+    ]);
+    const codes = [a.statusCode, b.statusCode].sort((x, y) => x - y);
+    expect(codes).toEqual([200, 403]);
+    const denied = a.statusCode === 403 ? a : b;
+    expect(denied.json().details?.reason).toBe('FAST_CHALLENGE_EXHAUSTED');
+    const info = await getInfo(h);
+    expect(info.status.player.fastChallengeLeftTimes).toBe(0);
+    expect(info.status.player.nextChallengeLevel).toBe(35);
+    const rows = await queryRows<{ fast_used: number }>(
+      h,
+      'SELECT fast_used FROM wave7_wood_war_profiles WHERE player_id = ?',
+      [h.playerId],
+    );
+    expect(Number(rows[0]!.fast_used)).toBe(1);
+  });
+
+  it('审查修复：跨日并发触发日结只发一次排名奖励与一条结算记录', async () => {
+    // ref: rules.rankRewardTiers 第 1 档 exp=300000 / reputation=1000；settlement 主键 day_key+player_id
+    const t1 = Date.UTC(2026, 11, 29, 11, 30, 0); // UTC+8 2026-12-29 19:30 → 业务日 2026-12-28
+    expect(getWoodWarDayKey(t1)).toBe('2026-12-28');
+    const h = await openHarness(t1);
+    await setPlayerLevel(h, 30);
+    await deployHeroes(h, 300, 6);
+    const { res } = await postChallenge(h);
+    expect(res.statusCode).toBe(200);
+    const expBefore = await playerExp(h);
+    const levelBefore = await playerLevel(h);
+    const repBefore = await reputation(h);
+    h.clock.now = Date.UTC(2026, 11, 29, 12, 30, 0); // UTC+8 2026-12-29 20:30 → 业务日 2026-12-29
+    expect(getWoodWarDayKey(h.clock.now)).toBe('2026-12-29');
+    const [raw1, raw2] = await Promise.all([
+      h.app.inject({ method: 'GET', url: '/api/v1/wood-war/info', headers: h.headers }),
+      h.app.inject({ method: 'GET', url: '/api/v1/wood-war/info', headers: h.headers }),
+    ]);
+    if (raw1.statusCode !== 200 || raw2.statusCode !== 200) {
+      throw new Error(`concurrent info failed: ${raw1.statusCode} ${raw1.body} | ${raw2.statusCode} ${raw2.body}`);
+    }
+    const i1 = WoodWarInfoResponseSchema.parse(raw1.json());
+    const i2 = WoodWarInfoResponseSchema.parse(raw2.json());
+    expect(i1.lastSettledRankReward).toEqual({ dayKey: '2026-12-28', rank: 1, exp: 300000, reputation: 1000 });
+    expect(i2.lastSettledRankReward).toEqual({ dayKey: '2026-12-28', rank: 1, exp: 300000, reputation: 1000 });
+    const expectedGain = applyPlayerExpGain(levelBefore, expBefore, 300000);
+    expect(await playerLevel(h)).toBe(expectedGain.level);
+    expect(await playerExp(h)).toBe(expectedGain.exp);
+    expect((await reputation(h)) - repBefore).toBe(1000);
+    const rows = await queryRows<{ n: number }>(
+      h,
+      'SELECT COUNT(*) AS n FROM wave7_wood_war_settlements WHERE day_key = ? AND player_id = ?',
+      ['2026-12-28', h.playerId],
+    );
+    expect(Number(rows[0]!.n)).toBe(1);
+  });
 });

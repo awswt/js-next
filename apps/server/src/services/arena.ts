@@ -341,6 +341,14 @@ export async function saveArenaDefense(repos: Repositories, tables: LoadedTables
 
 /* ------------------------------ 挑战 -------------------------------------- */
 
+export interface ChallengeArenaOptions {
+  /**
+   * 在双方玩家行锁已获取后、任何状态写入前调用。
+   * 供账号级前置（如战斗冷却 assert）与挑战写串行执行，避免阈值边界并发绕过。
+   */
+  onPlayersLocked?: () => Promise<void>;
+}
+
 export async function challengeArena(
   repos: Repositories,
   tables: LoadedTables,
@@ -349,6 +357,7 @@ export async function challengeArena(
   defenderId: string,
   now: number,
   seed: number,
+  options?: ChallengeArenaOptions,
 ): Promise<ArenaChallengeResponse> {
   if (defenderKind === 'PLAYER' && defenderId === playerId) throw appError('CONFLICT', '不能挑战自己');
   // 双方玩家行先按固定顺序锁定，排名交换及双方其他写入在同账号并发挑战下串行执行。
@@ -356,9 +365,11 @@ export async function challengeArena(
     repos,
     defenderKind === 'PLAYER' ? [playerId, defenderId] : [playerId],
   );
-  await settle(repos, tables, playerId, now);
   const challenger = lockedPlayers.get(playerId);
   if (!challenger) throw appError('NOT_FOUND', '玩家不存在');
+  // ref: 审计要求：冷却 assert 必须在玩家行锁内、扣费/开打前执行
+  if (options?.onPlayersLocked) await options.onPlayersLocked();
+  await settle(repos, tables, playerId, now);
   const myEntry = await ensurePlayerEntry(repos, tables, challenger, now);
   const rankBefore = myEntry.rank;
   const range = tables.gameConfig.arena.targetRange;

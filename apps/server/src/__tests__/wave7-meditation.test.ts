@@ -327,4 +327,30 @@ describe('T7-A3 42 打坐冥想 · 服务端', () => {
     const after = await readWp9();
     expect(after).toEqual(before);
   });
+
+  it('审查修复：start 重开新一轮不清零累计 total_claimed_exp（upsert 仅更新计时列）', async () => {
+    // ref: 任务卡 T7-A3 §4 状态列 total_claimed_exp 只由 claim 累加；§5.7 重进/重开不丢既得权益
+    const h = await openHarness();
+    await sql(h, 'UPDATE players SET level = 1, exp = 0 WHERE id = ?', [h.playerId]);
+    await postStart(h);
+    h.clock.now = BASE_NOW + 120_000; // 2 分钟
+    const first = await postClaim(h);
+    expect(first.exp).toBe(2 * 151);
+    const t2 = h.clock.now;
+    const restarted = await postStart(h);
+    expect(restarted.meditationStartMs).toBe(t2);
+    // 首轮领取后主公升级，每分钟经验随等级变化（seed meditationExps），用服务端当前级值断言
+    const stateAtT2 = await getState(h);
+    h.clock.now = t2 + 60_000; // 再 1 分钟
+    const second = await postClaim(h);
+    expect(second.exp).toBe(stateAtT2.perMinuteExp);
+    expect(second.exp).not.toBe(0);
+    const rs = await h.app.context.db.client.execute({
+      sql: 'SELECT total_claimed_exp, last_claim_at_ms FROM wave7_idle_meditation WHERE player_id = ?',
+      args: [h.playerId],
+    });
+    const row = rs.rows[0] as Record<string, unknown>;
+    expect(Number(row.total_claimed_exp)).toBe(first.exp + second.exp);
+    expect(Number(row.last_claim_at_ms)).toBe(h.clock.now);
+  });
 });

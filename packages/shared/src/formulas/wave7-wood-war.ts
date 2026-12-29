@@ -17,12 +17,6 @@ export function getWoodWarNextRefreshMs(nowMs: number, refreshTimeSec = 72000): 
   return nextDailyHourMsUtc8(nowMs, hour);
 }
 
-/** 给定业务日键返回前一个日历日键（纯 UTC 解析，无夏令时问题）。 */
-export function prevWoodWarDayKey(dayKey: string): string {
-  const ms = Date.parse(`${dayKey}T12:00:00Z`);
-  return new Date(ms - 86_400_000).toISOString().slice(0, 10);
-}
-
 /** WoodWarUI.cs:613-638 calcChallengeUILevel 原版公式。 */
 export function calcWoodWarUiLevel(
   challengeLevel: number,

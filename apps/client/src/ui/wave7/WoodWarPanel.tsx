@@ -331,7 +331,8 @@ export class WoodWarController {
       this.deps.pushToast({ tone: 'info', title: '木人机关', message: '暂无可回放的连斩战报' });
       return;
     }
-    const layer = Math.max(1, calcWoodWarUiLevel(challengeLevel));
+    const info = this.snap.info;
+    const layer = info ? Math.max(1, woodWarLayerFor(info, challengeLevel)) : 1;
     this.set({
       overlay: null,
       replayChain: {
@@ -403,7 +404,12 @@ export function woodWarPlayState(info: WoodWarInfoResponse): 'init' | 'no' | 'ok
 
 export function woodWarTargetLevel(info: WoodWarInfoResponse): number {
   const player = info.status.player;
-  return player.nextChallengeLevel > 0 ? player.nextChallengeLevel : 30;
+  return player.nextChallengeLevel > 0 ? player.nextChallengeLevel : info.startLevel;
+}
+
+/** 层号统一由服务端下发的模板参数（startLevel/levelIncrease/maxLayer）计算，客户端不硬编码 30/5。 */
+export function woodWarLayerFor(info: WoodWarInfoResponse, challengeLevel: number): number {
+  return calcWoodWarUiLevel(challengeLevel, info.startLevel, info.levelIncrease, info.maxLayer);
 }
 
 function bonusPrefix(name: string): string {
@@ -456,16 +462,18 @@ function OverlayActionButtons({
 
 export function WoodWarResultDialog({
   result,
+  info,
   passWavesRequired,
   onReplay,
   onClose,
 }: {
   readonly result: WoodWarChallengeResponse;
+  readonly info: WoodWarInfoResponse;
   readonly passWavesRequired: number;
   readonly onReplay: () => void;
   readonly onClose: () => void;
 }) {
-  const nextLayer = Math.max(1, calcWoodWarUiLevel(result.nextChallengeLevel));
+  const nextLayer = Math.max(1, woodWarLayerFor(info, result.nextChallengeLevel));
   return (
     <Wave7Dialog title="连斩战绩结算" subtitle="木人机关 · 本次连斩战报" testId="wood-war-result" onClose={onClose}>
       <div className="flex flex-col gap-3">
@@ -499,16 +507,18 @@ export function WoodWarResultDialog({
 
 export function WoodWarFastResultDialog({
   result,
+  info,
   passWavesRequired,
   onReplay,
   onClose,
 }: {
   readonly result: WoodWarFastCompleteResponse;
+  readonly info: WoodWarInfoResponse;
   readonly passWavesRequired: number;
   readonly onReplay: () => void;
   readonly onClose: () => void;
 }) {
-  const nextLayer = Math.max(1, calcWoodWarUiLevel(result.status.player.nextChallengeLevel));
+  const nextLayer = Math.max(1, woodWarLayerFor(info, result.status.player.nextChallengeLevel));
   return (
     <Wave7Dialog title="快速挑战战绩" subtitle="木人机关 · 快速挑战结算" testId="wood-war-fast-result" onClose={onClose}>
       <div className="flex flex-col gap-3">
@@ -713,6 +723,7 @@ export function WoodWarPanelView({
       {overlay?.kind === 'result' && info ? (
         <WoodWarResultDialog
           result={overlay.result}
+          info={info}
           passWavesRequired={info.passWavesRequired}
           onReplay={onResultReplay}
           onClose={onCloseOverlay}
@@ -721,6 +732,7 @@ export function WoodWarPanelView({
       {overlay?.kind === 'fast' && info ? (
         <WoodWarFastResultDialog
           result={overlay.result}
+          info={info}
           passWavesRequired={info.passWavesRequired}
           onReplay={onResultReplay}
           onClose={onCloseOverlay}
@@ -771,9 +783,9 @@ function WoodWarPanelBody({
   const player = info.status.player;
   const state = woodWarPlayState(info);
   const targetLevel = woodWarTargetLevel(info);
-  const targetLayer = Math.max(1, calcWoodWarUiLevel(targetLevel));
+  const targetLayer = Math.max(1, woodWarLayerFor(info, targetLevel));
   const bestLevel = player.challengeLevel > 0 ? player.challengeLevel : targetLevel;
-  const bestLayer = Math.max(1, calcWoodWarUiLevel(bestLevel));
+  const bestLayer = Math.max(1, woodWarLayerFor(info, bestLevel));
   const fastLeft = player.fastChallengeLeftTimes;
   const remainingSec = Math.max(0, Math.floor((info.finishTimestamp - nowMs) / 1000));
   const rank = info.status.rank;
@@ -951,7 +963,7 @@ function WoodWarPanelBody({
         </div>
         {rows.slice(0, 10).map((row) => {
           const highlight = row.rank <= 3;
-          const rowLayer = Math.max(1, row.layer > 0 ? row.layer : calcWoodWarUiLevel(row.challengeLevel));
+          const rowLayer = Math.max(1, row.layer > 0 ? row.layer : woodWarLayerFor(info, row.challengeLevel));
           return (
             <div
               key={`rank-${row.rank}-${row.playerId}`}

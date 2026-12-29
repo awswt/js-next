@@ -157,13 +157,16 @@ async function readProfile(exec: DbExecutor, playerId: string): Promise<Wave7Woo
 
 export async function loadOrInitProfile(
   exec: DbExecutor,
+  repos: Repositories,
   playerId: string,
   now: number,
   cfg: WoodWarConfig,
 ): Promise<Wave7WoodWarProfileRow> {
   const t = getWave7WoodWarTables().wave7WoodWarProfiles;
   const dayKey = getWoodWarDayKey(now);
-  const existing = await readProfile(exec, playerId);
+  // ref: PHASE-7-TASK-LIST.md:2030 写路径必须先锁玩家行，杜绝并发双发/覆盖
+  await lockPlayerOrThrow(repos, playerId);
+  let existing = await readProfile(exec, playerId);
   if (!existing) {
     const row: Wave7WoodWarProfileRow = {
       playerId,
@@ -181,8 +184,10 @@ export async function loadOrInitProfile(
       lastBattleJson: '',
       updatedAt: now,
     };
-    await exec.insert(t).values(row);
-    return row;
+    await exec.insert(t).values(row).onConflictDoNothing();
+    const loaded = await readProfile(exec, playerId);
+    if (!loaded) throw appError('INTERNAL_ERROR', '木人机关档案初始化失败');
+    return loaded;
   }
   if (existing.dayKey !== dayKey) {
     const patch = {
@@ -198,8 +203,16 @@ export async function loadOrInitProfile(
       fastUsed: 0,
       updatedAt: now,
     };
-    await exec.update(t).set(patch).where(eq(t.playerId, playerId));
-    return { ...existing, ...patch };
+    // day_key 条件 CAS：并发跨日只允许一个写入者重置当日状态
+    const updated = await exec
+      .update(t)
+      .set(patch)
+      .where(and(eq(t.playerId, playerId), eq(t.dayKey, existing.dayKey)))
+      .returning();
+    if (updated.length > 0) return updated[0]!;
+    existing = await readProfile(exec, playerId);
+    if (!existing) throw appError('INTERNAL_ERROR', '木人机关档案读取失败');
+    return existing;
   }
   return existing;
 }
@@ -210,30 +223,17 @@ async function readBoard(exec: DbExecutor, dayKey: string): Promise<Wave7WoodWar
   return [...rows].sort(compareWoodWarRank);
 }
 
-function rankingItem(row: Wave7WoodWarDailyBestRow, rank: number): WoodWarRankingItem {
+function rankingItem(row: Wave7WoodWarDailyBestRow, rank: number, cfg: WoodWarConfig): WoodWarRankingItem {
   return {
     rank,
     playerId: row.playerId,
     name: row.playerName,
-    layer: woodWarLayerIndexFromRow(row.challengeLevel),
+    layer: woodWarLayerIndex(cfg, row.challengeLevel),
     challengeLevel: row.challengeLevel,
     waveCount: row.waveCount,
     enemyCount: row.enemyCount,
     totalDamage: row.totalDamage,
   };
-}
-
-let defaultStartLevel = 30;
-let defaultLevelIncrease = 5;
-
-/** 默认层号计算（与配置缺省一致：30 级起、每 5 级一层）；调用前需由 configureLayerDefaults 设置。 */
-function woodWarLayerIndexFromRow(challengeLevel: number): number {
-  return calcWoodWarUiLevel(challengeLevel, defaultStartLevel, defaultLevelIncrease, 32);
-}
-
-export function configureWoodWarLayerDefaults(cfg: WoodWarConfig): void {
-  defaultStartLevel = cfg.settings.start_level;
-  defaultLevelIncrease = cfg.settings.level_increase;
 }
 
 /**
@@ -260,17 +260,6 @@ export async function settleEndedWoodWarDays(
       const rank = i + 1;
       if (rank > cfg.rules.maxRankRewarded) break;
       const row = board[i]!;
-      const existing = await exec
-        .select()
-        .from(tb.wave7WoodWarSettlements)
-        .where(
-          and(
-            eq(tb.wave7WoodWarSettlements.dayKey, dayKey),
-            eq(tb.wave7WoodWarSettlements.playerId, row.playerId),
-          ),
-        )
-        .limit(1);
-      if (existing.length > 0) continue;
       const tier = cfg.rules.rankRewardTiers.find((tr) => tr.from <= rank && rank <= tr.to);
       if (!tier) continue;
       const rewards: Reward[] = [];
@@ -278,9 +267,6 @@ export async function settleEndedWoodWarDays(
       if (tier.reputation > 0) {
         const repReward = resolveOriginalTreasureReward(18, tier.reputation);
         if (repReward) rewards.push(repReward);
-      }
-      if (rewards.length > 0) {
-        await applyRewards(repos, tables, row.playerId, rewards, now);
       }
       const settlement: Wave7WoodWarSettlementRow = {
         dayKey,
@@ -291,7 +277,16 @@ export async function settleEndedWoodWarDays(
         rewardsJson: JSON.stringify(rewards),
         settledAt: now,
       };
-      await exec.insert(tb.wave7WoodWarSettlements).values(settlement);
+      // 先 insert 占位（主键 day_key+player_id），只有成功插入者发奖；并发触发由唯一键收敛不报错
+      const inserted = await exec
+        .insert(tb.wave7WoodWarSettlements)
+        .values(settlement)
+        .onConflictDoNothing()
+        .returning();
+      if (inserted.length === 0) continue;
+      if (rewards.length > 0) {
+        await applyRewards(repos, tables, row.playerId, rewards, now);
+      }
     }
   }
 }
@@ -375,6 +370,12 @@ async function requirePlayer(repos: Repositories, playerId: string) {
   return player;
 }
 
+async function lockPlayerOrThrow(repos: Repositories, playerId: string) {
+  const player = await repos.players.findByIdForUpdate(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  return player;
+}
+
 export async function getWoodWarInfo(
   exec: DbExecutor,
   repos: Repositories,
@@ -383,13 +384,12 @@ export async function getWoodWarInfo(
   playerId: string,
   now: number,
 ): Promise<WoodWarInfoResponse> {
-  configureWoodWarLayerDefaults(cfg);
   await settleEndedWoodWarDays(exec, repos, tables, now, cfg);
-  const player = await requirePlayer(repos, playerId);
-  const profile = await loadOrInitProfile(exec, playerId, now, cfg);
+  const player = await lockPlayerOrThrow(repos, playerId);
+  const profile = await loadOrInitProfile(exec, repos, playerId, now, cfg);
   const status = await buildStatus(exec, cfg, playerId, player.name, profile);
   const board = await readBoard(exec, profile.dayKey);
-  const topRankings = board.slice(0, 10).map((r, i) => rankingItem(r, i + 1));
+  const topRankings = board.slice(0, 10).map((r, i) => rankingItem(r, i + 1, cfg));
   const tb = getWave7WoodWarTables();
   const settlements = await exec
     .select()
@@ -440,13 +440,14 @@ export async function getWoodWarInfo(
     waveMilestones: cfg.rules.waveMilestones,
     passWavesRequired: cfg.rules.passWavesRequired,
     maxLayer: cfg.templates.length,
+    startLevel: cfg.settings.start_level,
+    levelIncrease: cfg.settings.level_increase,
   };
 }
 
 
 async function insertOrImproveDailyBest(
   exec: DbExecutor,
-  cfg: WoodWarConfig,
   dayKey: string,
   playerId: string,
   playerName: string,
@@ -459,14 +460,10 @@ async function insertOrImproveDailyBest(
   },
 ): Promise<void> {
   const t = getWave7WoodWarTables().wave7WoodWarDailyBest;
-  const existing = await exec
-    .select()
-    .from(t)
-    .where(and(eq(t.dayKey, dayKey), eq(t.playerId, playerId)))
-    .limit(1);
   const candRank = { ...candidate, playerId };
-  if (existing.length === 0) {
-    await exec.insert(t).values({
+  const inserted = await exec
+    .insert(t)
+    .values({
       dayKey,
       playerId,
       playerName,
@@ -475,10 +472,17 @@ async function insertOrImproveDailyBest(
       enemyCount: candidate.enemyCount,
       totalDamage: candidate.totalDamage,
       achievedAt: candidate.achievedAt,
-    });
-    return;
-  }
-  const cur = existing[0]!;
+    })
+    .onConflictDoNothing()
+    .returning();
+  if (inserted.length > 0) return;
+  const existing = await exec
+    .select()
+    .from(t)
+    .where(and(eq(t.dayKey, dayKey), eq(t.playerId, playerId)))
+    .limit(1);
+  const cur = existing[0];
+  if (!cur) return;
   const curRank = {
     waveCount: cur.waveCount,
     challengeLevel: cur.challengeLevel,
@@ -498,9 +502,18 @@ async function insertOrImproveDailyBest(
         totalDamage: candidate.totalDamage,
         achievedAt: candidate.achievedAt,
       })
-      .where(and(eq(t.dayKey, dayKey), eq(t.playerId, playerId)));
+      .where(
+        and(
+          eq(t.dayKey, dayKey),
+          eq(t.playerId, playerId),
+          eq(t.waveCount, cur.waveCount),
+          eq(t.challengeLevel, cur.challengeLevel),
+          eq(t.totalDamage, cur.totalDamage),
+          eq(t.enemyCount, cur.enemyCount),
+          eq(t.achievedAt, cur.achievedAt),
+        ),
+      );
   }
-  void cfg;
 }
 
 interface RunBattleOutcome {
@@ -521,10 +534,9 @@ async function runSuccessfulWoodWarBattle(
   now: number,
   seed: number,
 ): Promise<RunBattleOutcome> {
-  configureWoodWarLayerDefaults(cfg);
-  const player = await requirePlayer(repos, playerId);
+  const player = await lockPlayerOrThrow(repos, playerId);
   await settlePlayerState(repos, tables, playerId, now);
-  const profile = await loadOrInitProfile(exec, playerId, now, cfg);
+  const profile = await loadOrInitProfile(exec, repos, playerId, now, cfg);
   const maxLevel = woodWarMaxChallengeLevel(cfg);
   const challengeLevel = Math.min(maxLevel, profile.nextChallengeLevel);
   const tpl = woodWarTemplateForLevel(cfg, challengeLevel);
@@ -595,9 +607,21 @@ async function runSuccessfulWoodWarBattle(
         bestAchievedAt: now,
       }
     : profilePatch;
-  await exec.update(tb.wave7WoodWarProfiles).set(finalPatch).where(eq(tb.wave7WoodWarProfiles.playerId, playerId));
+  const saved = await exec
+    .update(tb.wave7WoodWarProfiles)
+    .set(finalPatch)
+    .where(
+      and(
+        eq(tb.wave7WoodWarProfiles.playerId, playerId),
+        eq(tb.wave7WoodWarProfiles.dayKey, profile.dayKey),
+      ),
+    )
+    .returning();
+  if (saved.length === 0) {
+    throw new AppError('CONFLICT', '木人机关档案已变化，请重试', 409, { reason: 'WOOD_WAR_STATE_CHANGED' });
+  }
 
-  await insertOrImproveDailyBest(exec, cfg, profile.dayKey, playerId, player.name, {
+  await insertOrImproveDailyBest(exec, profile.dayKey, playerId, player.name, {
     waveCount: sim.waveCount,
     challengeLevel,
     enemyCount: sim.enemyCount,
@@ -660,9 +684,8 @@ export async function claimWoodWarRewards(
   playerId: string,
   now: number,
 ): Promise<WoodWarClaimResponse> {
-  configureWoodWarLayerDefaults(cfg);
-  const player = await requirePlayer(repos, playerId);
-  const profile = await loadOrInitProfile(exec, playerId, now, cfg);
+  const player = await lockPlayerOrThrow(repos, playerId);
+  const profile = await loadOrInitProfile(exec, repos, playerId, now, cfg);
   const claim = claimableFor(cfg, profile);
   if (claim.totalExp <= 0) {
     return {
@@ -684,7 +707,15 @@ export async function claimWoodWarRewards(
     claimedWaveKeysJson: JSON.stringify([...claimedWaves]),
     updatedAt: now,
   };
-  await exec.update(tb.wave7WoodWarProfiles).set(patch).where(eq(tb.wave7WoodWarProfiles.playerId, playerId));
+  await exec
+    .update(tb.wave7WoodWarProfiles)
+    .set(patch)
+    .where(
+      and(
+        eq(tb.wave7WoodWarProfiles.playerId, playerId),
+        eq(tb.wave7WoodWarProfiles.dayKey, profile.dayKey),
+      ),
+    );
   const updated = { ...profile, ...patch };
   const catalog = buildWoodWarMilestoneCatalog(cfg.rules, cfg.templates.length);
   const bonuses = [
@@ -714,8 +745,7 @@ export async function fastCompleteWoodWar(
   now: number,
   seed: number,
 ): Promise<WoodWarFastCompleteResponse> {
-  configureWoodWarLayerDefaults(cfg);
-  const player = await requirePlayer(repos, playerId);
+  const player = await lockPlayerOrThrow(repos, playerId);
   if (player.vipLevel < cfg.settings.fast_challenge_vip) {
     throw new AppError('PREREQUISITE_NOT_MET', `需要 VIP${cfg.settings.fast_challenge_vip} 解锁快速挑战`, 403, {
         reason: 'VIP_REQUIRED',
@@ -723,17 +753,27 @@ export async function fastCompleteWoodWar(
         currentVipLevel: player.vipLevel,
       });
   }
-  const profile = await loadOrInitProfile(exec, playerId, now, cfg);
+  const profile = await loadOrInitProfile(exec, repos, playerId, now, cfg);
   if (profile.fastUsed >= cfg.settings.fast_challenge_times) {
     throw new AppError('PREREQUISITE_NOT_MET', '今日已用完快速挑战，每天20:00刷新快速挑战', 403, {
       reason: 'FAST_CHALLENGE_EXHAUSTED',
     });
   }
   const tb = getWave7WoodWarTables();
-  await exec
+  const bumped = await exec
     .update(tb.wave7WoodWarProfiles)
     .set({ fastUsed: profile.fastUsed + 1, updatedAt: now })
-    .where(eq(tb.wave7WoodWarProfiles.playerId, playerId));
+    .where(
+      and(
+        eq(tb.wave7WoodWarProfiles.playerId, playerId),
+        eq(tb.wave7WoodWarProfiles.dayKey, profile.dayKey),
+        eq(tb.wave7WoodWarProfiles.fastUsed, profile.fastUsed),
+      ),
+    )
+    .returning();
+  if (bumped.length === 0) {
+    throw new AppError('CONFLICT', '快速挑战次数已变化，请重试', 409, { reason: 'WOOD_WAR_STATE_CHANGED' });
+  }
   const out = await runSuccessfulWoodWarBattle(exec, repos, tables, cfg, playerId, now, seed);
   const state: WoodWarFastCompleteResponse['state'] = out.sim.playerWipedOut
     ? 'FAILED'
@@ -759,7 +799,6 @@ export async function getWoodWarRanking(
   now: number,
   limit = 10,
 ): Promise<WoodWarRankingResponse> {
-  configureWoodWarLayerDefaults(cfg);
   const dayKey = getWoodWarDayKey(now);
   const board = await readBoard(exec, dayKey);
   const myIdx = board.findIndex((r) => r.playerId === playerId);
@@ -769,8 +808,8 @@ export async function getWoodWarRanking(
     dayKey,
     finishTimestamp: Math.floor(getWoodWarNextRefreshMs(now, cfg.settings.refresh_time) / 1000),
     myRank,
-    myEntry: myIdx >= 0 ? rankingItem(board[myIdx]!, myRank) : null,
-    list: board.slice(0, cap).map((r, i) => rankingItem(r, i + 1)),
+    myEntry: myIdx >= 0 ? rankingItem(board[myIdx]!, myRank, cfg) : null,
+    list: board.slice(0, cap).map((r, i) => rankingItem(r, i + 1, cfg)),
   };
 }
 
@@ -779,9 +818,9 @@ export async function getWoodWarLastReplay(
   cfg: WoodWarConfig,
   playerId: string,
   now: number,
+  repos: Repositories = createRepositories(exec),
 ): Promise<WoodWarLastReplayResponse> {
-  configureWoodWarLayerDefaults(cfg);
-  const profile = await loadOrInitProfile(exec, playerId, now, cfg);
+  const profile = await loadOrInitProfile(exec, repos, playerId, now, cfg);
   if (!profile.lastBattleJson) {
     return { hasReplay: false, reports: [], startTurnIndices: [], waveCount: 0, challengeLevel: 0 };
   }
