@@ -386,7 +386,7 @@ function resolveSelfView(
  * 日期一律按 UTC+8 日历取分量（与 getUtc8BusinessDayKey 的业务日口径一致），不依赖服务器本地时区。
  * ref: 任务单 T7-E71 §4B-3 窗口规则（origin 模式 3 天周期，type 5 偏移 +3 天；开服日 05:00 起算）。
  */
-export function formatGrouponWindowText(windowStartMs: number, windowEndMs: number): string {
+function formatGrouponWindowText(windowStartMs: number, windowEndMs: number): string {
   const toUtc8MonthDay = (ms: number): { month: number; day: number } => {
     const d = new Date(ms + 8 * 3_600_000);
     return { month: d.getUTCMonth() + 1, day: d.getUTCDate() };
