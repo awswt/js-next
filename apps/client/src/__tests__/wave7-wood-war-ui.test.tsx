@@ -106,6 +106,9 @@ function makeInfo(over: Partial<WoodWarInfoResponse> = {}): WoodWarInfoResponse 
     ],
     passWavesRequired: 5,
     maxLayer: 32,
+    // ref: data/tables/seed/wave7-wood-war.json settings.start_level=30 / level_increase=5
+    startLevel: 30,
+    levelIncrease: 5,
     ...over,
   };
 }

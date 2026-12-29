@@ -213,8 +213,12 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     const cdCfg = await loadWave7CooldownConfig(ctx.tables.dir);
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      await assertWave7CooldownReady(tx, auth.playerId, 3, cdCfg, now);
-      const result = await challengeArena(repos, ctx.tables, auth.playerId, body.defenderKind, body.defenderId, now, seed);
+      // 冷却 assert 移入 challengeArena 的玩家行锁之后执行，防止 failCount 阈值边界并发绕过
+      const result = await challengeArena(repos, ctx.tables, auth.playerId, body.defenderKind, body.defenderId, now, seed, {
+        onPlayersLocked: async () => {
+          await assertWave7CooldownReady(tx, auth.playerId, 3, cdCfg, now);
+        },
+      });
       await recordWave7CooldownOutcome(tx, auth.playerId, 3, { kind: result.won ? 'WIN' : 'FAIL' }, cdCfg, now);
       await recordQuestEvent(repos, ctx.tables, auth.playerId, {
         activityId: 9,

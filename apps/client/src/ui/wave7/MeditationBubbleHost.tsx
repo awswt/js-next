@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import {
+  computeMeditationExp,
   formatDurationHms,
   type MeditationClaimResponse,
   type MeditationStateResponse,
@@ -114,7 +115,7 @@ export class MeditationController {
   snapshot(): MeditationUiSnapshot {
     const now = this.deps.now();
     const effectiveSec = this.computeEffectiveSec(now);
-    const claimableExp = this.perMinuteExp * Math.floor(effectiveSec / 60);
+    const claimableExp = computeMeditationExp(effectiveSec, this.perMinuteExp);
     const minimized = now < this.minimizedUntil;
     const bubbleVisible =
       this.active &&

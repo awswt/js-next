@@ -220,6 +220,70 @@ describe('T7-A1 战斗冷却', () => {
     CampaignResultResponseSchema.parse(retry.json());
   });
 
+  it('6b 冷却中挑战未解锁关卡：先返回 STAGE_LOCKED（不扣体力，冷却不被前置错误掩盖）', async () => {
+    // ref: 任务卡 T7-A1 §6 前置校验顺序：stage 解锁校验 → 冷却 → 扣体力；stage_1_2 unlockAfter=stage_1_1
+    const h = await openHarness();
+    await h.app.context.db.client.execute({
+      sql: 'UPDATE players SET stamina = 80, max_stamina = 120 WHERE id = ?',
+      args: [h.playerId],
+    });
+    await failTimes(h, 1, 3);
+    const res = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/campaign/challenge',
+      headers: h.headers,
+      payload: { stageId: 'stage_1_2' },
+    });
+    // ref: apps/server/src/lib/errors.ts:42 STAGE_LOCKED -> 400
+    expect(res.statusCode).toBe(400);
+    expect((res.json() as { code: string }).code).toBe('STAGE_LOCKED');
+    const rs = await h.app.context.db.client.execute({
+      sql: 'SELECT stamina FROM players WHERE id = ?',
+      args: [h.playerId],
+    });
+    expect(Number((rs.rows[0] as Record<string, unknown>).stamina)).toBe(80);
+    const item = await readItem(h, 1);
+    expect(item.inCd).toBe(true);
+    expect(item.failCount).toBe(3);
+  });
+
+  it('9 竞技场冷却与挑战串行：failCount=2 阈值边界并发两次仅一次进入战斗，另一请求收到 COOLDOWN_ACTIVE', async () => {
+    // ref: wave7-cooldowns.json hooks.challenge FAIL_COUNT failThreshold=3，第 3 次失败触发 10s 冷却；
+    // ref: GAMEPLAY_UNLOCKS arena minLevel=13（gameplay-unlocks.ts:188-195）
+    // 目标 NPC 第 1 名（npc_arena_1 40 级 5 星），新号必败；玩家排第 3 名在 targetRange=2 内。
+    const h = await openHarness();
+    await h.app.context.db.client.execute({
+      sql: 'UPDATE players SET level = 13 WHERE id = ?',
+      args: [h.playerId],
+    });
+    const ranking = await h.app.inject({ method: 'GET', url: '/api/v1/arena/ranking', headers: h.headers });
+    expect(ranking.statusCode).toBe(200);
+    await h.app.context.db.client.execute({
+      sql: 'UPDATE arena_rankings SET rank = 3 WHERE player_id = ?',
+      args: [h.playerId],
+    });
+    await failTimes(h, 3, 2);
+    const payload = { defenderKind: 'NPC', defenderId: 'npc_arena_1' };
+    const [a, b] = await Promise.all([
+      h.app.inject({ method: 'POST', url: '/api/v1/arena/challenge', headers: h.headers, payload }),
+      h.app.inject({ method: 'POST', url: '/api/v1/arena/challenge', headers: h.headers, payload }),
+    ]);
+    const codes = [a.statusCode, b.statusCode].sort((x, y) => x - y);
+    expect(codes).toEqual([200, 409]);
+    const blocked = a.statusCode === 409 ? a : b;
+    const blockedBody = blocked.json() as { code: string; details?: { reason?: string; remainingSec?: number } };
+    expect(blockedBody.code).toBe('CONFLICT');
+    expect(blockedBody.details?.reason).toBe('COOLDOWN_ACTIVE');
+    expect(blockedBody.details?.remainingSec).toBe(10);
+    const ok = a.statusCode === 200 ? a : b;
+    expect((ok.json() as { won: boolean }).won).toBe(false);
+    const item = await readItem(h, 3);
+    // 只记录一次失败：2 + 1 = 3（如果并发绕过冷却会变成 4）
+    expect(item.failCount).toBe(3);
+    expect(item.inCd).toBe(true);
+    expect(item.remainingSec).toBe(10);
+  });
+
   it('7 元宝清除成功、扣费准确且保留 failCount', async () => {
     const h = await openHarness();
     await addGold(h.app, h.playerId, 25);

@@ -59,20 +59,17 @@ async function readRow(
 
 async function upsertRow(exec: DbExecutor, row: Wave7IdleMeditationRow): Promise<void> {
   const t = getWave7IdleMeditationTables();
-  const existing = await readRow(exec, row.playerId);
-  if (existing) {
-    await exec
-      .update(t.wave7IdleMeditation)
-      .set({
+  // 冲突更新只改开始计时/心跳列，绝不以旧快照覆盖 claim 累加的 total_claimed_exp/last_claim_at_ms
+  await exec
+    .insert(t.wave7IdleMeditation)
+    .values(row)
+    .onConflictDoUpdate({
+      target: t.wave7IdleMeditation.playerId,
+      set: {
         meditationStartMs: row.meditationStartMs,
-        lastClaimAtMs: row.lastClaimAtMs,
-        totalClaimedExp: row.totalClaimedExp,
         updatedAt: row.updatedAt,
-      })
-      .where(eq(t.wave7IdleMeditation.playerId, row.playerId));
-    return;
-  }
-  await exec.insert(t.wave7IdleMeditation).values(row);
+      },
+    });
 }
 
 async function requirePlayer(repos: Repositories, playerId: string) {
@@ -124,7 +121,9 @@ export async function startMeditation(
   nowMs: number,
 ): Promise<MeditationStateResponse> {
   const repos = createRepositories(exec);
-  const player = await requirePlayer(repos, playerId);
+  // ref: 任务卡 T7-A3 §8 #8 事务内先锁玩家行；避免 start 与 claim 并发互相覆盖累计值
+  const player = await repos.players.findByIdForUpdate(playerId);
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
   if (player.level < cfg.rules.userOpenLevel) {
     throw appError('PREREQUISITE_NOT_MET', '主公等级不足，尚未开启打坐冥想');
   }
