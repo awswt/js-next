@@ -1,5 +1,6 @@
 import { useWave7HubModalStore } from './wave7-hub-modal-store';
 import { SecretaryModal } from './SecretaryModal';
+import { DianJiangTaiModal } from './DianJiangTaiModal';
 
 export function Wave7HubOverlays() {
   const kind = useWave7HubModalStore((s) => s.kind);
@@ -8,6 +9,7 @@ export function Wave7HubOverlays() {
   return (
     <>
       <SecretaryModal open={kind === 'secretary'} onClose={close} />
+      <DianJiangTaiModal open={kind === 'dianjiangtai'} onClose={close} />
     </>
   );
 }

@@ -15,6 +15,14 @@ export function Wave7HubDockButtons() {
         >
           小秘书
         </button>
+        <button
+          type="button"
+          data-testid="dock-btn-dianjiangtai"
+          onClick={() => openModalKind('dianjiangtai')}
+          className="min-h-[44px] rounded-lg border border-gold-300/40 bg-gold-500/15 px-3 py-2 text-[13px] font-semibold text-gold-100 hover:bg-gold-500/25"
+        >
+          点将台
+        </button>
       </div>
     </section>
   );
