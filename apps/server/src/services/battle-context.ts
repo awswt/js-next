@@ -4,6 +4,7 @@
 import {
   DEFAULT_MAIN_HERO_ACTIVE_SKILL_ID,
   DEFAULT_MAIN_HERO_FORM_ID,
+  applyFormationCoreEffectsToUnit,
   normalizeFormationTemplateId,
   resolveMainHeroBattleSkills,
   type BattleSpiritBeastSnapshot,
@@ -32,6 +33,7 @@ import { loadWp8ModifierSummary } from './wp8-modifiers.js';
 import { loadWp9ModifierSet } from './wp9-modifier-loader.js';
 import type { Wp9ModifierSet } from '../domain/wp9-modifiers.js';
 import { loadWp10HeroBonusesMap } from './wp10-equipment-tech.js';
+import { loadPlayerFormationCoreEffects } from './formation-core-effects-loader.js';
 import {
   computeRoster,
   type ComputedPlayerRoster,
@@ -188,5 +190,12 @@ export async function loadPlayerBattleContext(
     mainHeroProgressionConfig.activeSkillCombat,
   );
   const spiritBeast = spiritRow ? buildPlayerSpiritBeastSnapshot(parity, spiritRow) : undefined;
-  return spiritBeast ? { ...context, spiritBeast } : context;
+  const coreEffects = await loadPlayerFormationCoreEffects(repos, playerId, tables.dir);
+  const mergedContext = coreEffects
+    ? {
+        ...context,
+        units: context.units.map((u) => applyFormationCoreEffectsToUnit(u, coreEffects)),
+      }
+    : context;
+  return spiritBeast ? { ...mergedContext, spiritBeast } : mergedContext;
 }

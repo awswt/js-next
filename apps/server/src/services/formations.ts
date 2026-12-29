@@ -48,8 +48,7 @@ import { AppError, appError } from '../lib/errors.js';
 import { settlePlayerState } from './player-state.js';
 import { getWp14aConfig } from './wp14a-config.js';
 
-const LUOSHU_RESERVED_NOTE =
-  '洛书等级仅持久化预留：dbdata.dll 的 formation_core_* 5 类 schema 在当前客户端无调用点，尚未启用额外战斗加成。';
+const LUOSHU_RESERVED_NOTE = '洛书阵核已开放，可在阵容面板「洛书·阵核」页签摆放与升级棋子激活战斗加成。';
 
 function requireFormationUnlocked(
   playerLevel: number,
@@ -162,7 +161,7 @@ export function buildFormationOptions(
     unlockSource: FORMATION_UNLOCK_SOURCE,
     formations,
     newbieFormations,
-    luoshu: { level: luoshuLevel, reserved: true, note: LUOSHU_RESERVED_NOTE },
+    luoshu: { level: luoshuLevel, reserved: false, note: LUOSHU_RESERVED_NOTE },
   };
 }
 
