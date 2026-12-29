@@ -927,10 +927,14 @@ export async function getCraftBetMatchReplay(
   matchIndex: number,
   seasonKeyInput?: string,
 ): Promise<CraftBetMatchReplayResponse> {
-  if (!Number.isInteger(matchIndex) || matchIndex < 0 || matchIndex > 15) {
+  const seed = await loadCraftBetSeed(ctx.tables.dir);
+  // 签表总场次（含季军赛）= 参赛人数 N：R16 8 + Q8 4 + SEMI 2 + BRONZE 1 + FINAL 1 = 16（N=16），
+  // 合法 matchIndex 为 0..N-1，上界由种子 rules.topFourContestantCount 驱动（由 CraftBetSeedSchema 校验固定为 16）。
+  // ref: PHASE-7-TASK-LIST.md §59 签表阶段 R16/Q8/SEMI/BRONZE/FINAL。
+  const maxMatchIndex = seed.rules.topFourContestantCount - 1;
+  if (!Number.isInteger(matchIndex) || matchIndex < 0 || matchIndex > maxMatchIndex) {
     throw appError('VALIDATION_ERROR', '比赛场次序号不合法');
   }
-  const seed = await loadCraftBetSeed(ctx.tables.dir);
   const parity = await loadSpiritsParity(ctx.tables.dir);
   const nowMs = resolveNow(ctx, seed);
   const seasonKey = seasonKeyInput ?? resolveSeasonKey(seed, nowMs);
