@@ -205,10 +205,17 @@ function lockSuffix(ctx: AppContext): string {
   return ctx.db.dialect === 'postgres' ? ' FOR UPDATE' : '';
 }
 
-async function readTreeState(tx: DbExecutor, guildId: string, ctx: AppContext): Promise<TreeStateRow | null> {
+async function readTreeState(
+  tx: DbExecutor,
+  guildId: string,
+  ctx: AppContext,
+  forUpdate = true,
+): Promise<TreeStateRow | null> {
   const rows = await dbQuery(
     tx,
-    `SELECT level, growth, water_count, summon_ready_at, date_key FROM guild_tree_state WHERE guild_id = ?${lockSuffix(ctx)}`,
+    `SELECT level, growth, water_count, summon_ready_at, date_key FROM guild_tree_state WHERE guild_id = ?${
+      forUpdate ? lockSuffix(ctx) : ''
+    }`,
     [guildId],
   );
   const row = rows[0];
@@ -232,9 +239,10 @@ async function ensureTreeState(
   pack: Wave6cGuildTreePack,
   guild: GuildRow,
   now: number,
+  forUpdate = true,
 ): Promise<{ state: TreeStateRow; dateKey: string }> {
   const dateKey = treeDateKey(now, pack.recovery.dailyResetUtcHour);
-  let state = await readTreeState(tx, guild.id, ctx);
+  let state = await readTreeState(tx, guild.id, ctx, forUpdate);
   if (!state) {
     await dbQuery(
       tx,
@@ -242,7 +250,7 @@ async function ensureTreeState(
        VALUES (?, ?, 0, 0, 0, ?, ?) ON CONFLICT (guild_id) DO NOTHING`,
       [guild.id, pack.levels[0]!.level, dateKey, now],
     );
-    state = await readTreeState(tx, guild.id, ctx);
+    state = await readTreeState(tx, guild.id, ctx, forUpdate);
   }
   if (!state) throw appError('INTERNAL_ERROR', '许愿树状态初始化失败');
 
@@ -464,7 +472,7 @@ async function buildTreeState(
 /* 对外操作                                                                     */
 /* -------------------------------------------------------------------------- */
 
-/** GET /guild/tree/state */
+/** GET /guild/tree/state（稳态不加排他行锁，仅缺失/跨日时懒初始化） */
 export async function getWave6cGuildTreeState(
   ctx: AppContext,
   pack: Wave6cGuildTreePack,
@@ -474,12 +482,12 @@ export async function getWave6cGuildTreeState(
   return ctx.db.withTransaction(async (tx) => {
     const member = await requireMembership(tx, playerId);
     const guild = await requireGuild(tx, member.guildId);
-    const { state, dateKey } = await ensureTreeState(tx, ctx, pack, guild, now);
+    const { state, dateKey } = await ensureTreeState(tx, ctx, pack, guild, now, false);
     return buildTreeState(tx, pack, { guild, state, dateKey, viewerPlayerId: playerId, now });
   });
 }
 
-/** POST /guild/tree/water：同玩家每日仅首次浇水计次并发奖。 */
+/** POST /guild/tree/water：同玩家每日仅首次浇水计次并发奖；满级拒绝。 */
 export async function waterWave6cGuildTree(
   ctx: AppContext,
   pack: Wave6cGuildTreePack,
@@ -490,6 +498,11 @@ export async function waterWave6cGuildTree(
     const member = await requireMembership(tx, playerId);
     const guild = await requireGuild(tx, member.guildId);
     const { state, dateKey } = await ensureTreeState(tx, ctx, pack, guild, now);
+
+    const maxLevel = pack.levels[pack.levels.length - 1]!.level;
+    if (state.level >= maxLevel) {
+      throw appError('PREREQUISITE_NOT_MET', '许愿树已达满级，无法继续浇水');
+    }
 
     const participantRows = await dbQuery(
       tx,
@@ -755,7 +768,19 @@ export async function summonWave6cGuildTree(
 
     const repos = createRepositories(tx);
     await chargeRewards(repos, playerId, pack.summon.cost, now);
-    const rewards = await applyRewards(repos, ctx.tables, playerId, pack.summon.reward, now);
+    // 全团收益：向同盟全体成员发放召唤奖励（召唤者结果随响应返回）
+    const guildMemberRows = await dbQuery(
+      tx,
+      'SELECT player_id FROM p9_wp13_guild_members WHERE guild_id = ? ORDER BY player_id ASC',
+      [guild.id],
+    );
+    let rewards: Reward[] = [];
+    const recipientIds = guildMemberRows.map((row) => str(row, 'player_id')).filter((id) => id.length > 0);
+    if (!recipientIds.includes(playerId)) recipientIds.push(playerId);
+    for (const recipientId of recipientIds) {
+      const granted = await applyRewards(repos, ctx.tables, recipientId, pack.summon.reward, now);
+      if (recipientId === playerId) rewards = granted;
+    }
 
     const validUntil = now + pack.boss.durationMs;
     const cooldownUntil = now + pack.summon.cooldownMs;
@@ -781,6 +806,19 @@ export async function summonWave6cGuildTree(
         now,
       ],
     );
+    // 重新召唤树灵 Boss 时同步清理该命名空间旧伤害/领奖/战报记录
+    await dbQuery(tx, 'DELETE FROM guild_boss_damage WHERE guild_id = ? AND campaign_id = ?', [
+      guild.id,
+      pack.boss.campaignId,
+    ]);
+    await dbQuery(tx, 'DELETE FROM guild_boss_claims WHERE guild_id = ? AND campaign_id = ?', [
+      guild.id,
+      pack.boss.campaignId,
+    ]);
+    await dbQuery(tx, 'DELETE FROM guild_boss_records WHERE guild_id = ? AND campaign_id = ?', [
+      guild.id,
+      pack.boss.campaignId,
+    ]);
     await dbQuery(
       tx,
       'UPDATE guild_tree_state SET summon_ready_at = ?, updated_at = ? WHERE guild_id = ?',

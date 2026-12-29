@@ -1,10 +1,22 @@
 {
   "source": "js-origin extracted/tables/device/buy_patrol_slots.json + 自设 Wave 6C 训练与黑市字段（见 docs/plans/WAVE-6C-PRODUCT-DECISIONS.md）",
   "buyPatrolSlots": [
-    { "slot": 2, "cost": 100 },
-    { "slot": 4, "cost": 200 },
-    { "slot": 6, "cost": 400 },
-    { "slot": 8, "cost": 800 }
+    {
+      "slot": 1,
+      "cost": 50
+    },
+    {
+      "slot": 2,
+      "cost": 100
+    },
+    {
+      "slot": 3,
+      "cost": 200
+    },
+    {
+      "slot": 4,
+      "cost": 400
+    }
   ],
   "patrol": {
     "baseSlots": 1,

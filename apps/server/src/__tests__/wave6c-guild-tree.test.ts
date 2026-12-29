@@ -550,10 +550,10 @@ describe('T6C-6 同盟许愿树', () => {
     });
     expect(stateRes.statusCode, stateRes.body).toBe(200);
     const bossState = GuildBossStateResponseSchema.parse(stateRes.json());
-    // ref: js-origin/extracted/tables/device/guild_campaigns.json（仅战役 1/2）+ js-origin/extracted/tables/device/guild_campaign_bosss.json（hitpoint ∈ {4000,10000,18000,19000,28000}）
+    // ref: js-origin/extracted/tables/device/guild_campaigns.json（仅战役 1/2）+ js-origin/extracted/tables/device/guild_campaign_bosss.json（hitpoint ∈ {2000,5000,9000,9500,14000}，解码真值）
     expect([1, 2]).toContain(bossState.campaignId);
     expect(bossState.bossId).not.toBe(91001);
-    expect([4000, 10000, 18000, 19000, 28000]).toContain(bossState.maxHp);
+    expect([2000, 5000, 9000, 9500, 14000]).toContain(bossState.maxHp);
 
     // 让军团 Boss 当前战役过期，触发 refresh 按自身战役重建状态（不得删除许愿树 Boss 行）
     await app.context.db.client.execute({
@@ -570,5 +570,81 @@ describe('T6C-6 同盟许愿树', () => {
     expect(rowsAfter).toHaveLength(1);
     expect(Number((rowsAfter[0] as unknown as { boss_id: number }).boss_id)).toBe(91001);
     expect(Number((rowsAfter[0] as unknown as { hp: number }).hp)).toBe(500000);
+  });
+
+  it('P1-1 满级拒绝浇水；召唤向全同盟发奖，且树灵 Boss(9001) 可通过显式 campaignId 挑战与领奖', async () => {
+    const app = await openApp();
+    const leader = await guest(app);
+    const member = await guest(app);
+    const bystander = await guest(app);
+    const guildId = await createGuild(app, leader);
+    await joinGuild(app, member, guildId);
+    await joinGuild(app, bystander, guildId);
+
+    // 1) 满级拒绝浇水（不扣费不发奖）
+    expect((await water(app, leader)).statusCode).toBe(200);
+    await rawExec(
+      app,
+      'UPDATE guild_tree_state SET level = 10, growth = 2250, water_count = 0 WHERE guild_id = ?',
+      [guildId],
+    );
+    await rawExec(
+      app,
+      'UPDATE guild_tree_participants SET water_times = 0 WHERE guild_id = ? AND player_id = ?',
+      [guildId, leader.playerId],
+    );
+    const beforeMaxWater = await balances(app, leader.playerId);
+    const maxWaterRes = await water(app, leader);
+    expect(maxWaterRes.statusCode, maxWaterRes.body).toBe(400);
+    expect(maxWaterRes.json().code).toBe('PREREQUISITE_NOT_MET');
+    expect(await balances(app, leader.playerId)).toEqual(beforeMaxWater);
+
+    // 2) 邀请加入后召唤：全同盟成员（含未加入许愿树的 bystander）均获得 COPPER 3000
+    expect((await invite(app, leader, member.playerId)).statusCode).toBe(200);
+    expect((await joinTree(app, member)).statusCode).toBe(200);
+    const memberBefore = await balances(app, member.playerId);
+    const bystanderBefore = await balances(app, bystander.playerId);
+    const summoned = await summon(app, leader);
+    expect(summoned.statusCode, summoned.body).toBe(200);
+    expect((await balances(app, member.playerId)).copper).toBe(memberBefore.copper + 3000);
+    expect((await balances(app, bystander.playerId)).copper).toBe(bystanderBefore.copper + 3000);
+
+    // 3) 树灵 Boss（campaignId=9001）可挑战并击败领奖，不串台军团战役 1/2
+    await rawExec(
+      app,
+      'UPDATE guild_boss_state SET hp = 1 WHERE guild_id = ? AND campaign_id = 9001',
+      [guildId],
+    );
+    const challengeRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/guild/boss/challenge',
+      headers: leader.headers,
+      payload: { campaignId: 9001 },
+    });
+    expect(challengeRes.statusCode, challengeRes.body).toBe(200);
+    expect(challengeRes.json().campaignId).toBe(9001);
+    expect(challengeRes.json().killed).toBe(true);
+
+    const beforeClaim = await balances(app, leader.playerId);
+    const claimRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/guild/boss/claim',
+      headers: leader.headers,
+      payload: { campaignId: 9001 },
+    });
+    expect(claimRes.statusCode, claimRes.body).toBe(200);
+    const afterClaim = await balances(app, leader.playerId);
+    expect(afterClaim.copper).toBe(beforeClaim.copper + 100000);
+    expect(afterClaim.spirit).toBe(beforeClaim.spirit + 500);
+
+    // 重复领取拒绝
+    const dupClaim = await app.inject({
+      method: 'POST',
+      url: '/api/v1/guild/boss/claim',
+      headers: leader.headers,
+      payload: { campaignId: 9001 },
+    });
+    expect(dupClaim.statusCode).toBe(409);
+    expect(dupClaim.json().code).toBe('EVENT_ALREADY_CLAIMED');
   });
 });

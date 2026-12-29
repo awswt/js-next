@@ -93,8 +93,8 @@ async function addMember(app: FastifyInstance, playerId: string): Promise<void> 
   );
 }
 
-async function strengthenHero(app: FastifyInstance, playerId: string): Promise<void> {
-  await execSql(app, 'UPDATE player_heroes SET level = 200, star = 5 WHERE player_id = ?', [playerId]);
+async function strengthenHero(app: FastifyInstance, playerId: string, level = 200, star = 5): Promise<void> {
+  await execSql(app, 'UPDATE player_heroes SET level = ?, star = ? WHERE player_id = ?', [level, star, playerId]);
 }
 
 function errorCode(res: { body: string }): string {
@@ -124,10 +124,10 @@ describe('Wave 6C T6C-5 帮派 Boss', () => {
     const res = await h.app.inject({ method: 'GET', url: '/api/v1/guild/boss/state', headers: h.headers });
     expect(res.statusCode).toBe(200);
     const state = GuildBossStateResponseSchema.parse(res.json());
-    // ref: wave6c-guild-boss.json guild_campaigns(2): id ∈ {1,2}；guild_campaign_bosss hp ∈ {4000,10000,18000,19000,28000}
+    // ref: wave6c-guild-boss.json guild_campaigns(2): id ∈ {1,2}；guild_campaign_bosss hp ∈ {2000,5000,9000,9500,14000}（原表 ZigZag 解码真值）
     expect(state.campaignIds).toEqual([1, 2]);
     expect([1, 2]).toContain(state.campaignId);
-    expect([4000, 10000, 18000, 19000, 28000]).toContain(state.maxHp);
+    expect([2000, 5000, 9000, 9500, 14000]).toContain(state.maxHp);
     expect(state.hp).toBe(state.maxHp);
     expect(state.killed).toBe(false);
     expect(state.dailyChallenges).toBe(3);
@@ -140,7 +140,8 @@ describe('Wave 6C T6C-5 帮派 Boss', () => {
   it('challenge 扣次数、按共享血量结算且不为负、写战报与加权掉落；claim/refresh 正反成双', async () => {
     const h = await openHarness();
     await joinGuild(h.app, h.playerId);
-    await strengthenHero(h.app, h.playerId);
+    // 原表解码后 Boss 血量为 2000~14000；首击使用适中等级避免一击秒杀，从而完整验证未击杀→压至 1 血击杀链路
+    await strengthenHero(h.app, h.playerId, 1, 1);
 
     const initial = GuildBossStateResponseSchema.parse(
       (await h.app.inject({ method: 'GET', url: '/api/v1/guild/boss/state', headers: h.headers })).json(),
@@ -162,9 +163,9 @@ describe('Wave 6C T6C-5 帮派 Boss', () => {
     expect(first.damage).toBeGreaterThan(0);
     expect(first.killed).toBe(false);
     expect(BattleReportSchema.parse(first.report)).toBeTruthy();
-    // ref: wave6c-guild-boss.json guild_raid_bonuss 5 行 count=2、treasure_type ∈ {15,16,17,9,10}
+    // ref: wave6c-guild-boss.json guild_raid_bonuss 5 行 count=1、treasure_type ∈ {15,16,17,9,10}（原表 ZigZag 解码真值）
     expect(first.rewards).toHaveLength(1);
-    expect(first.rewards[0]?.amount).toBe(2);
+    expect(first.rewards[0]?.amount).toBe(1);
     expect(['jade', 'iron', 'glass', 'spirit_food', 'enchant_stone']).toContain(first.rewards[0]?.currencyId);
 
     // 战报持久化供 3D 回放
@@ -194,6 +195,7 @@ describe('Wave 6C T6C-5 帮派 Boss', () => {
     expect(errorCode(claimBeforeKill)).toBe('PREREQUISITE_NOT_MET');
 
     // 将共享血量压到 1，下一击伤害钳制到剩余血量并标记击杀（不得为负）
+    await strengthenHero(h.app, h.playerId, 200, 5);
     await execSql(h.app, 'UPDATE guild_boss_state SET hp = 1 WHERE guild_id = ? AND campaign_id = ?', [GUILD_ID, initial.campaignId]);
     const res2 = await h.app.inject({ method: 'POST', url: challengeUrl, headers: h.headers, payload: {} });
     expect(res2.statusCode).toBe(200);
@@ -212,10 +214,10 @@ describe('Wave 6C T6C-5 帮派 Boss', () => {
     const claim1 = await h.app.inject({ method: 'POST', url: '/api/v1/guild/boss/claim', headers: h.headers, payload: {} });
     expect(claim1.statusCode).toBe(200);
     const claimed = GuildBossClaimResponseSchema.parse(claim1.json());
-    // ref: wave6c-guild-boss.json guild_raid_win_bonuss：campaign 每行 param1=2（非 reserve）；reserve 行 param1=20/40
+    // ref: wave6c-guild-boss.json guild_raid_win_bonuss：campaign 每行 param1=1（非 reserve）；reserve 行 param1=10/20（原表 ZigZag 解码真值）
     expect(claimed.campaignId).toBe(initial.campaignId);
     expect(claimed.rewards).toHaveLength(1);
-    expect([2, 20, 40]).toContain(claimed.rewards[0]?.amount);
+    expect([1, 10, 20]).toContain(claimed.rewards[0]?.amount);
     expect(claimed.claimedAt).toBe(BASE_NOW);
 
     const claimDup = await h.app.inject({ method: 'POST', url: '/api/v1/guild/boss/claim', headers: h.headers, payload: {} });
@@ -235,16 +237,16 @@ describe('Wave 6C T6C-5 帮派 Boss', () => {
     expect(refreshBlocked.statusCode).toBe(429);
     expect(errorCode(refreshBlocked)).toBe('RATE_LIMITED');
 
-    // 超过 refresh_cd（campaign1=172800s / campaign2=1209600s）后刷新成功并重置共享血量/次数
-    h.advance(1209600 * 1000 + 1);
-    // 令牌有效期短于 14 天冷却，跨天推进后重新登录取新令牌
+    // 超过 refresh_cd（campaign1=86400s / campaign2=604800s，原表解码真值）后刷新成功并重置共享血量/次数
+    h.advance(604800 * 1000 + 1);
+    // 令牌有效期短于 7 天冷却，跨天推进后重新登录取新令牌
     const relogin = await login(h.app);
     await addMember(h.app, relogin.playerId);
     h.headers = relogin.headers;
     const refresh = await h.app.inject({ method: 'POST', url: '/api/v1/guild/boss/refresh', headers: h.headers, payload: {} });
     expect(refresh.statusCode).toBe(200);
     const refreshed = GuildBossStateResponseSchema.parse(refresh.json());
-    expect([4000, 10000, 18000, 19000, 28000]).toContain(refreshed.maxHp);
+    expect([2000, 5000, 9000, 9500, 14000]).toContain(refreshed.maxHp);
     expect(refreshed.hp).toBe(refreshed.maxHp);
     expect(refreshed.killed).toBe(false);
     expect(refreshed.claimed).toBe(false);
@@ -271,7 +273,12 @@ describe('Wave 6C T6C-5 帮派 Boss', () => {
     expect(errorCode(fourth)).toBe('PREREQUISITE_NOT_MET');
 
     h.advance(86_400_000);
-    await execSql(h.app, 'UPDATE guild_boss_state SET hp = max_hp WHERE guild_id = ?', [GUILD_ID]);
+    // 原表 campaign 1 valid_time=86400s（1 天），跨日测试需同时延长夹具活动有效期以隔离测试“次日次数重置”
+    await execSql(
+      h.app,
+      'UPDATE guild_boss_state SET hp = max_hp, valid_until = ? WHERE guild_id = ?',
+      [BASE_NOW + 3 * 86_400_000, GUILD_ID],
+    );
     const nextDay = await h.app.inject({ method: 'POST', url: challengeUrl, headers: h.headers, payload: {} });
     expect(nextDay.statusCode).toBe(200);
     expect(GuildBossChallengeResponseSchema.parse(nextDay.json()).remainingChallenges).toBe(2);
@@ -311,8 +318,12 @@ describe('Wave 6C T6C-5 帮派 Boss', () => {
       return String(r.rows[0]?.date_key ?? '');
     };
     const challenge = async (): Promise<void> => {
-      // 仅保持 BOSS 存活以连续观察 date_key，不涉及货币/进度注入
-      await execSql(h.app, 'UPDATE guild_boss_state SET hp = max_hp WHERE guild_id = ?', [GUILD_ID]);
+      // 仅保持 BOSS 存活且未过期以连续观察 date_key，不涉及货币/进度注入（原表 campaign 1 valid_time=86400s）
+      await execSql(
+        h.app,
+        'UPDATE guild_boss_state SET hp = max_hp, valid_until = ? WHERE guild_id = ?',
+        [BASE_NOW + 3 * 86_400_000, GUILD_ID],
+      );
       const res = await h.app.inject({ method: 'POST', url: '/api/v1/guild/boss/challenge', headers: h.headers, payload: {} });
       expect(res.statusCode, res.body).toBe(200);
     };
@@ -332,5 +343,60 @@ describe('Wave 6C T6C-5 帮派 Boss', () => {
     const nextDayKey = await readDateKey();
     expect(nextDayKey).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(nextDayKey).toBe('2026-12-30');
+  });
+
+  it('P1-5 并发领奖原子预占不报 500，且刷新切换战役时清理旧战役残留记录', async () => {
+    const h = await openHarness();
+    await joinGuild(h.app, h.playerId);
+    await strengthenHero(h.app, h.playerId);
+
+    const state = GuildBossStateResponseSchema.parse(
+      (await h.app.inject({ method: 'GET', url: '/api/v1/guild/boss/state', headers: h.headers })).json(),
+    );
+    await execSql(h.app, 'UPDATE guild_boss_state SET hp = 1 WHERE guild_id = ? AND campaign_id = ?', [GUILD_ID, state.campaignId]);
+    const kill = await h.app.inject({ method: 'POST', url: '/api/v1/guild/boss/challenge', headers: h.headers, payload: {} });
+    expect(kill.statusCode, kill.body).toBe(200);
+
+    // 模拟另一个同盟战役的残留旧数据，验证刷新会清理全部自有战役（1/2）
+    const otherCampaign = state.campaignId === 1 ? 2 : 1;
+    await execSql(
+      h.app,
+      `INSERT INTO guild_boss_damage (guild_id, campaign_id, player_id, damage, hits, date_key, updated_at)
+       VALUES (?, ?, ?, 500, 1, '2026-12-28', ?)`,
+      [GUILD_ID, otherCampaign, h.playerId, BASE_NOW],
+    );
+    await execSql(
+      h.app,
+      `INSERT INTO guild_boss_claims (guild_id, campaign_id, player_id, claim_kind, claimed_at)
+       VALUES (?, ?, ?, 'win', ?)`,
+      [GUILD_ID, otherCampaign, h.playerId, BASE_NOW],
+    );
+
+    // 并发领奖：恰好 1 次 200 成功，其余 409 EVENT_ALREADY_CLAIMED（绝不触发主键冲突 500）
+    const claims = await Promise.all([
+      h.app.inject({ method: 'POST', url: '/api/v1/guild/boss/claim', headers: h.headers, payload: {} }),
+      h.app.inject({ method: 'POST', url: '/api/v1/guild/boss/claim', headers: h.headers, payload: {} }),
+      h.app.inject({ method: 'POST', url: '/api/v1/guild/boss/claim', headers: h.headers, payload: {} }),
+    ]);
+    expect(claims.filter((r) => r.statusCode === 200)).toHaveLength(1);
+    expect(claims.filter((r) => r.statusCode === 409 && errorCode(r) === 'EVENT_ALREADY_CLAIMED')).toHaveLength(2);
+
+    // 超过冷却刷新：旧战役 otherCampaign 的 damage / claims 残留记录应被清理
+    h.advance(604800 * 1000 + 1);
+    const relogin = await login(h.app);
+    await addMember(h.app, relogin.playerId);
+    const refresh = await h.app.inject({ method: 'POST', url: '/api/v1/guild/boss/refresh', headers: relogin.headers, payload: {} });
+    expect(refresh.statusCode, refresh.body).toBe(200);
+
+    const dmgLeft = await h.app.context.db.client.execute({
+      sql: 'SELECT COUNT(*) AS c FROM guild_boss_damage WHERE guild_id = ? AND campaign_id IN (1, 2)',
+      args: [GUILD_ID],
+    });
+    const claimLeft = await h.app.context.db.client.execute({
+      sql: 'SELECT COUNT(*) AS c FROM guild_boss_claims WHERE guild_id = ? AND campaign_id IN (1, 2)',
+      args: [GUILD_ID],
+    });
+    expect(Number(dmgLeft.rows[0]?.c)).toBe(0);
+    expect(Number(claimLeft.rows[0]?.c)).toBe(0);
   });
 });

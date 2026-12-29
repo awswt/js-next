@@ -34,7 +34,8 @@ export const GuildCampaignBossRowSchema = z.object({
   idarmy_category: z.number().int().min(0).optional(),
   name: z.string().min(1),
   hitpoint: z.number().int().min(0),
-  count: z.number().int().min(0),
+  /** 原版 -1 表示无限数量（最终 Boss），正整数表示限量。 */
+  count: z.number().int().min(-1),
   /** 该 Boss 行的战斗等级（自设字段，进表落地，避免服务端硬编码）。 */
   level: z.number().int().min(1).optional(),
 });

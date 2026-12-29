@@ -245,9 +245,10 @@ export const wp12ContentRoutes: FastifyPluginAsync = async (app) => {
   );
 
   // Wave 6C T6C-1：特训符兑换（战魂 → 特训符，兑换比进配置表）
+  // ref: 与 GET /wp12/training/state 及 POST /heroes/:id/training 保持一致，仅要求登录鉴权，不挂 Lv5 巡查门禁。
   app.post(
     '/wp12/training/talisman/exchange',
-    { preHandler: requireAuthAndUnlock(ctx, 'city-patrol') },
+    { preHandler: requireAuth(ctx) },
     async (request) => {
       const auth = getAuth(request);
       const body = parseInput(Wave6cTalismanExchangeRequestSchema, request.body ?? {});

@@ -231,8 +231,8 @@ describe('Wave 6C T6C-1 巡查槽位购买与练功房特训', () => {
     const { playerId, headers } = await register(app, 'wave6c_slot_buyer');
     await patchPlayer(app, playerId, { level: 10, copper: 5000 });
 
-    // ref: docs/plans/WAVE-6C-TASK-LIST.md T6C-1 + data/tables/seed/wave6c-patrol.json buyPatrolSlots
-    // 初始状态：基础槽位 1，四档期望 2/100、4/200、6/400、8/800
+    // ref: docs/plans/WAVE-6C-TASK-LIST.md T6C-1 + data/tables/seed/wave6c-patrol.json buyPatrolSlots（原表 ZigZag 解码真值）
+    // 初始状态：基础槽位 1，四档期望 1/50、2/100、3/200、4/400
     const initialRes = await app.inject({ method: 'GET', url: '/api/v1/wp12/patrol', headers });
     expect(initialRes.statusCode, initialRes.body).toBe(200);
     const initial = Wp12PatrolStateResponseSchema.parse(initialRes.json());
@@ -242,10 +242,10 @@ describe('Wave 6C T6C-1 巡查槽位购买与练功房特训', () => {
     expect(initial.patrolSlots?.purchasedSlot).toBeNull();
     expect(initial.patrolSlots?.currency).toBe('copper');
     expect(initial.patrolSlots?.tiers.map((tier) => [tier.slot, tier.cost])).toEqual([
+      [1, 50],
       [2, 100],
-      [4, 200],
-      [6, 400],
-      [8, 800],
+      [3, 200],
+      [4, 400],
     ]);
     expect(initial.patrolSlots?.tiers.map((tier) => tier.status)).toEqual([
       'next',
@@ -253,25 +253,25 @@ describe('Wave 6C T6C-1 巡查槽位购买与练功房特训', () => {
       'locked',
       'locked',
     ]);
-    expect(initial.patrolSlots?.nextSlot).toBe(2);
-    expect(initial.patrolSlots?.nextCost).toBe(100);
+    expect(initial.patrolSlots?.nextSlot).toBe(1);
+    expect(initial.patrolSlots?.nextCost).toBe(50);
 
-    // ref: 配置仅含 2/4/6/8 四档 → 非法档位 3 返回 VALIDATION_ERROR
+    // ref: 配置仅含 1/2/3/4 四档 → 非法档位 5 返回 VALIDATION_ERROR
     const invalidRes = await app.inject({
       method: 'POST',
       url: '/api/v1/wp12/patrol/slots/buy',
       headers,
-      payload: { slot: 3 },
+      payload: { slot: 5 },
     });
     expect(invalidRes.statusCode).toBe(400);
     expect(invalidRes.json().code).toBe('VALIDATION_ERROR');
 
-    // ref: T6C-1 必须按档位递增购买 → 未购 2 直接买 4 越档拒绝 409 CONFLICT，且不扣费
+    // ref: T6C-1 必须按档位递增购买 → 未购 1 直接买 2 越档拒绝 409 CONFLICT，且不扣费
     const skipRes = await app.inject({
       method: 'POST',
       url: '/api/v1/wp12/patrol/slots/buy',
       headers,
-      payload: { slot: 4 },
+      payload: { slot: 2 },
     });
     expect(skipRes.statusCode).toBe(409);
     expect(skipRes.json().code).toBe('CONFLICT');
@@ -281,7 +281,7 @@ describe('Wave 6C T6C-1 巡查槽位购买与练功房特训', () => {
       expect(await createRepositories(tx).wp7.currencies.get(playerId, WAVE6C_PATROL_SLOT_KEY)).toBe(0);
     });
 
-    // ref: 依次购买 2/4/6/8，扣费 100/200/400/800（合计 1500）
+    // ref: 依次购买 1/2/3/4，扣费 50/100/200/400（合计 750）
     let expectedCopper = 5000;
     const grantedAmounts: number[] = [];
     for (const tier of DEFAULT_CONFIG.buyPatrolSlots) {
@@ -310,14 +310,14 @@ describe('Wave 6C T6C-1 巡查槽位购买与练功房特训', () => {
         ).toBe(tier.slot);
       });
     }
-    expect(expectedCopper).toBe(3500);
+    expect(expectedCopper).toBe(4250);
 
     // ref: 重复购买已拥有档位 → CONFLICT；全部档位购毕后再购 → CONFLICT，不扣费
     const dupRes = await app.inject({
       method: 'POST',
       url: '/api/v1/wp12/patrol/slots/buy',
       headers,
-      payload: { slot: 2 },
+      payload: { slot: 1 },
     });
     expect(dupRes.statusCode).toBe(409);
     expect(dupRes.json().code).toBe('CONFLICT');
@@ -325,7 +325,7 @@ describe('Wave 6C T6C-1 巡查槽位购买与练功房特训', () => {
       method: 'POST',
       url: '/api/v1/wp12/patrol/slots/buy',
       headers,
-      payload: { slot: 8 },
+      payload: { slot: 4 },
     });
     expect(allRes.statusCode).toBe(409);
     expect(allRes.json().code).toBe('CONFLICT');
@@ -333,33 +333,33 @@ describe('Wave 6C T6C-1 巡查槽位购买与练功房特训', () => {
     // ref: 审计 P1-1 — 铜钱是非元宝资源，购买巡查槽位不得写入元宝消费返利账本 player_consume_ledger
     const ledger = await readConsumeLedger(app, playerId);
     expect(ledger).toHaveLength(0);
-    expect(grantedAmounts).toEqual([100, 200, 400, 800]);
+    expect(grantedAmounts).toEqual([50, 100, 200, 400]);
   });
 
   it('巡查槽位购买：铜钱不足拒绝且不落库、不写账本', async () => {
     const { app } = await createTestApp(7);
     const { playerId, headers } = await register(app, 'wave6c_slot_poor');
-    await patchPlayer(app, playerId, { level: 10, copper: 99 });
+    await patchPlayer(app, playerId, { level: 10, copper: 49 });
 
-    // ref: data/tables/seed/wave6c-patrol.json buyPatrolSlots[0].cost=100 > 当前 99 → INSUFFICIENT_RESOURCES
+    // ref: data/tables/seed/wave6c-patrol.json buyPatrolSlots[0].cost=50 > 当前 49 → INSUFFICIENT_RESOURCES
     const res = await app.inject({
       method: 'POST',
       url: '/api/v1/wp12/patrol/slots/buy',
       headers,
-      payload: { slot: 2 },
+      payload: { slot: 1 },
     });
     expect(res.statusCode).toBe(400);
     expect(res.json().code).toBe('INSUFFICIENT_RESOURCES');
     await app.context.db.withTransaction(async (tx) => {
       const player = await createRepositories(tx).players.findById(playerId);
-      expect(player?.copper).toBe(99);
+      expect(player?.copper).toBe(49);
       expect(await createRepositories(tx).wp7.currencies.get(playerId, WAVE6C_PATROL_SLOT_KEY)).toBe(0);
     });
     const ledger = await readConsumeLedger(app, playerId);
     expect(ledger).toHaveLength(0);
   });
 
-  it('巡查派发上限：未购槽位旧存档保持无每日上限基线；购买槽位后按已购槽位即时限次（2→4）', async () => {
+  it('巡查派发上限：未购槽位旧存档保持无每日上限基线；购买槽位后按已购槽位即时限次（1→2）', async () => {
     const { app, now } = await createTestApp(11);
     // ref: 审计 P1-4 + T6C-1「未购时保持现有默认槽位行为，兼容旧存档」：
     // 未购槽位玩家不启用新增每日派发上限，当天可顺序完成多次派发（基线仅约束同一时间只有 1 个进行中巡查）
@@ -382,61 +382,57 @@ describe('Wave 6C T6C-1 巡查槽位购买与练功房特训', () => {
       expect(state.patrolSlots?.dispatchesUsedToday).toBe(round);
     }
 
-    // ref: T6C-1「购买槽位后派发上限即时提升」+ data/tables/seed/wave6c-patrol.json buyPatrolSlots 2/4/6/8
+    // ref: T6C-1「购买槽位后派发上限即时提升」+ data/tables/seed/wave6c-patrol.json buyPatrolSlots 1/2/3/4
     const buyer = await register(app, 'wave6c_patrol_limit');
     await patchPlayer(app, buyer.playerId, { level: 10, copper: 500 });
     const buyRes = await app.inject({
       method: 'POST',
       url: '/api/v1/wp12/patrol/slots/buy',
       headers: buyer.headers,
-      payload: { slot: 2 },
+      payload: { slot: 1 },
     });
     expect(buyRes.statusCode, buyRes.body).toBe(200);
 
-    // ref: 已购 2 槽位 → 每日派发上限 2；第 1、2 次派发成功，剩余次数 1→0
-    const remainingAfterRound: number[] = [];
-    for (let round = 1; round <= 2; round += 1) {
-      const startRes = await app.inject({
-        method: 'POST',
-        url: '/api/v1/wp12/patrol/start',
-        headers: buyer.headers,
-      });
-      expect(startRes.statusCode, startRes.body).toBe(200);
-      const started = Wp12PatrolStartResponseSchema.parse(startRes.json());
-      await finishPatrolSession(app, started.session.id, now.value);
-      const stateRes = await app.inject({ method: 'GET', url: '/api/v1/wp12/patrol', headers: buyer.headers });
-      const state = Wp12PatrolStateResponseSchema.parse(stateRes.json());
-      expect(state.patrolSlots?.currentSlots).toBe(2);
-      expect(state.patrolSlots?.purchasedSlot).toBe(2);
-      expect(state.patrolSlots?.dailyLimitEnabled).toBe(true);
-      expect(state.patrolSlots?.dispatchesUsedToday).toBe(round);
-      remainingAfterRound.push(state.patrolSlots?.dispatchesRemainingToday ?? -1);
-    }
-    expect(remainingAfterRound).toEqual([1, 0]);
+    // ref: 已购 1 槽位 → 每日派发上限 1；第 1 次派发成功，剩余次数 0
+    const start1 = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp12/patrol/start',
+      headers: buyer.headers,
+    });
+    expect(start1.statusCode, start1.body).toBe(200);
+    await finishPatrolSession(app, Wp12PatrolStartResponseSchema.parse(start1.json()).session.id, now.value);
+    const state1 = Wp12PatrolStateResponseSchema.parse(
+      (await app.inject({ method: 'GET', url: '/api/v1/wp12/patrol', headers: buyer.headers })).json(),
+    );
+    expect(state1.patrolSlots?.currentSlots).toBe(1);
+    expect(state1.patrolSlots?.purchasedSlot).toBe(1);
+    expect(state1.patrolSlots?.dailyLimitEnabled).toBe(true);
+    expect(state1.patrolSlots?.dispatchesUsedToday).toBe(1);
+    expect(state1.patrolSlots?.dispatchesRemainingToday).toBe(0);
 
-    // ref: 第 3 次达到已购槽位上限 2 → 409 CONFLICT
-    const thirdRes = await app.inject({ method: 'POST', url: '/api/v1/wp12/patrol/start', headers: buyer.headers });
-    expect(thirdRes.statusCode).toBe(409);
-    expect(thirdRes.json().code).toBe('CONFLICT');
-    expect(String(thirdRes.json().message)).toContain('今日巡查派发次数已达上限（2 次）');
+    // ref: 第 2 次达到已购槽位上限 1 → 409 CONFLICT
+    const blockedRes = await app.inject({ method: 'POST', url: '/api/v1/wp12/patrol/start', headers: buyer.headers });
+    expect(blockedRes.statusCode).toBe(409);
+    expect(blockedRes.json().code).toBe('CONFLICT');
+    expect(String(blockedRes.json().message)).toContain('今日巡查派发次数已达上限（1 次）');
 
-    // ref: T6C-1「购买后派发上限即时增加」：再购 4 槽位（200 铜钱）→ 上限 2→4，第 3 次派发恢复成功
+    // ref: T6C-1「购买后派发上限即时增加」：再购 2 槽位（100 铜钱）→ 上限 1→2，第 2 次派发恢复成功
     const buyNextRes = await app.inject({
       method: 'POST',
       url: '/api/v1/wp12/patrol/slots/buy',
       headers: buyer.headers,
-      payload: { slot: 4 },
+      payload: { slot: 2 },
     });
     expect(buyNextRes.statusCode, buyNextRes.body).toBe(200);
-    const fourthRes = await app.inject({ method: 'POST', url: '/api/v1/wp12/patrol/start', headers: buyer.headers });
-    expect(fourthRes.statusCode, fourthRes.body).toBe(200);
-    const fourthStarted = Wp12PatrolStartResponseSchema.parse(fourthRes.json());
-    await finishPatrolSession(app, fourthStarted.session.id, now.value);
+    const secondRes = await app.inject({ method: 'POST', url: '/api/v1/wp12/patrol/start', headers: buyer.headers });
+    expect(secondRes.statusCode, secondRes.body).toBe(200);
+    const secondStarted = Wp12PatrolStartResponseSchema.parse(secondRes.json());
+    await finishPatrolSession(app, secondStarted.session.id, now.value);
     const raisedRes = await app.inject({ method: 'GET', url: '/api/v1/wp12/patrol', headers: buyer.headers });
     const raised = Wp12PatrolStateResponseSchema.parse(raisedRes.json());
-    expect(raised.patrolSlots?.currentSlots).toBe(4);
-    expect(raised.patrolSlots?.dispatchesUsedToday).toBe(3);
-    expect(raised.patrolSlots?.dispatchesRemainingToday).toBe(1);
+    expect(raised.patrolSlots?.currentSlots).toBe(2);
+    expect(raised.patrolSlots?.dispatchesUsedToday).toBe(2);
+    expect(raised.patrolSlots?.dispatchesRemainingToday).toBe(0);
   });
 
   it('练功房特训：真实练功房训练入口每日前 N=3 次免费，第 4 次起每次消耗 1 张特训符，不足拒绝', async () => {
@@ -777,12 +773,12 @@ describe('Wave 6C T6C-1 巡查槽位购买与练功房特训', () => {
     expect(exchanged.costPaid).toBe(10000);
     expect(exchanged.received).toBe(10);
 
-    // 非元宝消费 2：真实接口用铜钱购买巡查槽位 2（100 铜钱）
+    // 非元宝消费 2：真实接口用铜钱购买巡查槽位 1（50 铜钱）
     const buyRes = await app.inject({
       method: 'POST',
       url: '/api/v1/wp12/patrol/slots/buy',
       headers,
-      payload: { slot: 2 },
+      payload: { slot: 1 },
     });
     expect(buyRes.statusCode, buyRes.body).toBe(200);
 
@@ -1194,5 +1190,27 @@ describe('Wave 6C T6C-2 商店黑市刷新与限购', () => {
     expect(soldNew?.purchased).toBe(1);
     expect(soldNew?.remaining).toBe(0);
     expect(soldNew?.soldOut).toBe(true);
+  });
+
+  it('P1-4 Lv1 玩家也可兑换特训符（门禁与 /wp12/training/state 及 /heroes/:id/training 一致）', async () => {
+    const { app } = await createTestApp(13);
+    const { playerId, headers } = await register(app, 'wave6c_lv1_exchange');
+    await patchPlayer(app, playerId, { level: 1 });
+    await setHeroCurrencies(app, playerId, 1000, INITIAL_MAIN_HERO_DIVINE_SOUL);
+
+    const stateRes = await app.inject({ method: 'GET', url: '/api/v1/wp12/training/state', headers });
+    expect(stateRes.statusCode, stateRes.body).toBe(200);
+
+    const exchangeRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/wp12/training/talisman/exchange',
+      headers,
+      payload: { quantity: 1 },
+    });
+    expect(exchangeRes.statusCode, exchangeRes.body).toBe(200);
+    const exchanged = Wave6cTalismanExchangeResultSchema.parse(exchangeRes.json());
+    expect(exchanged.costPaid).toBe(1000);
+    expect(exchanged.received).toBe(1);
+    expect(exchanged.training.talismanOwned).toBe(1);
   });
 });

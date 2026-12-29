@@ -29,6 +29,7 @@ import { appError } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { utcDay } from './phase5.js';
 import { applyRewards } from './rewards.js';
+import { loadWave6cGuildTreePack } from './wave6c-guild-tree.js';
 import {
   Wave6cGuildBossSeedSchema,
   type GuildCampaignBossRow,
@@ -169,6 +170,31 @@ async function readStateRow(exec: DbExecutor, guildId: string, seed: Wave6cGuild
   };
 }
 
+async function readStateRowByCampaign(
+  exec: DbExecutor,
+  guildId: string,
+  campaignId: number,
+): Promise<BossStateRow | null> {
+  const rows = await selectRawRows(
+    exec,
+    sql`SELECT guild_id, campaign_id, boss_id, hp, max_hp, valid_until, last_refresh_at, updated_at
+        FROM guild_boss_state WHERE guild_id = ${guildId} AND campaign_id = ${campaignId}
+        LIMIT 1`,
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    guildId: str(r.guild_id),
+    campaignId: num(r.campaign_id),
+    bossRowId: num(r.boss_id),
+    hp: num(r.hp),
+    maxHp: num(r.max_hp),
+    validUntil: num(r.valid_until),
+    lastRefreshAt: num(r.last_refresh_at),
+    updatedAt: num(r.updated_at),
+  };
+}
+
 function pickCampaign(seed: Wave6cGuildBossSeed, seedVal: number, playerLevel: number): GuildCampaignRow {
   const eligible = [...seed.guild_campaigns]
     .filter((c) => (c.start_level ?? 1) <= playerLevel)
@@ -212,9 +238,10 @@ async function writeFreshState(
     sql`INSERT INTO guild_boss_state (guild_id, campaign_id, boss_id, hp, max_hp, valid_until, last_refresh_at, updated_at)
         VALUES (${guildId}, ${spec.campaign.id}, ${spec.bossRow.id}, ${spec.hp}, ${spec.maxHp}, ${spec.validUntil}, ${spec.lastRefreshAt}, ${now})`,
   );
-  await runRawStatement(exec, sql`DELETE FROM guild_boss_damage WHERE guild_id = ${guildId} AND campaign_id = ${spec.campaign.id}`);
-  await runRawStatement(exec, sql`DELETE FROM guild_boss_claims WHERE guild_id = ${guildId} AND campaign_id = ${spec.campaign.id}`);
-  await runRawStatement(exec, sql`DELETE FROM guild_boss_records WHERE guild_id = ${guildId} AND campaign_id = ${spec.campaign.id}`);
+  // 清理本同盟全部演习战役（1/2）旧记录，防止战役切换后残留前场数据；不触碰许愿树 Boss（9001）等其它命名空间
+  await runRawStatement(exec, sql`DELETE FROM guild_boss_damage WHERE guild_id = ${guildId} AND campaign_id IN (${ownCampaignIdList(seed)})`);
+  await runRawStatement(exec, sql`DELETE FROM guild_boss_claims WHERE guild_id = ${guildId} AND campaign_id IN (${ownCampaignIdList(seed)})`);
+  await runRawStatement(exec, sql`DELETE FROM guild_boss_records WHERE guild_id = ${guildId} AND campaign_id IN (${ownCampaignIdList(seed)})`);
 }
 
 async function ensureActiveState(
@@ -413,26 +440,47 @@ export async function challengeGuildBoss(
   input: GuildBossChallengeRequest,
 ): Promise<GuildBossChallengeResponse> {
   const seed = await readSeed(ctx.tables);
+  const isOwnCampaign =
+    input.campaignId === undefined || seed.guild_campaigns.some((c) => c.id === input.campaignId);
+  const treePack = isOwnCampaign ? null : await loadWave6cGuildTreePack(ctx.tables.dir);
+  const isTreeBoss =
+    input.campaignId !== undefined && treePack !== null && input.campaignId === treePack.boss.campaignId;
   const now = ctx.now();
   return ctx.db.withTransaction(async (tx) => {
     const member = await requireMembership(tx, playerId);
     const playerLevel = await resolvePlayerLevel(tx, playerId);
-    const state = await ensureActiveState(tx, ctx, seed, member.guildId, playerLevel, now);
-    if (input.campaignId !== undefined && input.campaignId !== state.campaignId) {
+    const state = isTreeBoss
+      ? await readStateRowByCampaign(tx, member.guildId, treePack!.boss.campaignId)
+      : await ensureActiveState(tx, ctx, seed, member.guildId, playerLevel, now);
+    if (!state) {
+      throw appError('NOT_FOUND', '许愿树 BOSS 尚未召唤');
+    }
+    if (!isTreeBoss && input.campaignId !== undefined && input.campaignId !== state.campaignId) {
       throw appError('CONFLICT', '当前活动不是指定的同盟演习');
     }
-    const campaign = seed.guild_campaigns.find((c) => c.id === state.campaignId);
-    if (!campaign) throw new TableLoadError(`${GUILD_BOSS_SEED_FILE}: 未知 campaign ${state.campaignId}`);
-    const bossRow = seed.guild_campaign_bosss.find(
-      (b) => b.id === state.bossRowId && b.idguild_campaign === campaign.id,
-    );
-    if (!bossRow) {
-      throw new TableLoadError(`${GUILD_BOSS_SEED_FILE}: campaign ${campaign.id} 不存在 Boss 行 ${state.bossRowId}`);
+    const campaign = isTreeBoss
+      ? null
+      : seed.guild_campaigns.find((c) => c.id === state.campaignId) ?? null;
+    if (!isTreeBoss && !campaign) {
+      throw new TableLoadError(`${GUILD_BOSS_SEED_FILE}: 未知 campaign ${state.campaignId}`);
     }
+    const bossRow = isTreeBoss
+      ? null
+      : seed.guild_campaign_bosss.find(
+          (b) => b.id === state.bossRowId && b.idguild_campaign === campaign!.id,
+        ) ?? null;
+    if (!isTreeBoss && !bossRow) {
+      throw new TableLoadError(`${GUILD_BOSS_SEED_FILE}: campaign ${campaign!.id} 不存在 Boss 行 ${state.bossRowId}`);
+    }
+    const bossRowId = isTreeBoss ? treePack!.boss.bossId : bossRow!.id;
+    const bossName = isTreeBoss ? '许愿树灵' : bossRow!.name;
+    const bossLevel = isTreeBoss ? Math.max(1, playerLevel) : Math.max(1, bossRow!.level ?? campaign!.start_level ?? 1);
+    const dailyChallenges = isTreeBoss
+      ? GUILD_BOSS_DAILY_CHALLENGES_DEFAULT
+      : (campaign!.daily_challenges ?? GUILD_BOSS_DAILY_CHALLENGES_DEFAULT);
     if (state.hp <= 0) throw appError('CONFLICT', 'BOSS 已被击败，请刷新后再次挑战');
     if (now >= state.validUntil) throw appError('PREREQUISITE_NOT_MET', '活动已过期，请刷新后再次挑战');
 
-    const dailyChallenges = campaign.daily_challenges ?? GUILD_BOSS_DAILY_CHALLENGES_DEFAULT;
     const hitsToday = await countTodayHits(tx, member.guildId, state.campaignId, playerId, now);
     if (hitsToday >= dailyChallenges) {
       throw appError('PREREQUISITE_NOT_MET', '今日挑战次数已用完');
@@ -447,8 +495,8 @@ export async function challengeGuildBoss(
     }
     const enemySpec = {
       heroId: enemyHeroId,
-      name: bossRow.name,
-      level: Math.max(1, bossRow.level ?? campaign.start_level ?? 1),
+      name: bossName,
+      level: bossLevel,
       star: seed.combat.enemyStar,
       slot: seed.combat.enemySlot,
     } as unknown as StageEnemy;
@@ -521,14 +569,14 @@ export async function challengeGuildBoss(
     await runRawStatement(
       tx,
       sql`INSERT INTO guild_boss_records (id, guild_id, campaign_id, player_id, boss_id, damage, killed, report_json, created_at)
-          VALUES (${recordId}, ${member.guildId}, ${state.campaignId}, ${playerId}, ${bossRow.id}, ${damage}, ${hpAfter <= 0 ? 1 : 0}, ${JSON.stringify(report)}, ${now})`,
+          VALUES (${recordId}, ${member.guildId}, ${state.campaignId}, ${playerId}, ${bossRowId}, ${damage}, ${hpAfter <= 0 ? 1 : 0}, ${JSON.stringify(report)}, ${now})`,
     );
 
     const remainingChallenges = Math.max(0, dailyChallenges - (hitsToday + 1));
     return {
       campaignId: state.campaignId,
-      bossRowId: bossRow.id,
-      bossName: bossRow.name,
+      bossRowId,
+      bossName,
       hpBefore,
       hpAfter,
       maxHp: state.maxHp,
@@ -548,12 +596,20 @@ export async function claimGuildBossReward(
   campaignId?: number,
 ): Promise<GuildBossClaimResponse> {
   const seed = await readSeed(ctx.tables);
+  const isOwnCampaign =
+    campaignId === undefined || seed.guild_campaigns.some((c) => c.id === campaignId);
+  const treePack = isOwnCampaign ? null : await loadWave6cGuildTreePack(ctx.tables.dir);
+  const isTreeBoss =
+    campaignId !== undefined && treePack !== null && campaignId === treePack.boss.campaignId;
   const now = ctx.now();
   return ctx.db.withTransaction(async (tx) => {
     const member = await requireMembership(tx, playerId);
     const playerLevel = await resolvePlayerLevel(tx, playerId);
-    const state = await ensureActiveState(tx, ctx, seed, member.guildId, playerLevel, now);
-    if (campaignId !== undefined && campaignId !== state.campaignId) {
+    const state = isTreeBoss
+      ? await readStateRowByCampaign(tx, member.guildId, treePack!.boss.campaignId)
+      : await ensureActiveState(tx, ctx, seed, member.guildId, playerLevel, now);
+    if (!state) throw appError('NOT_FOUND', '许愿树 BOSS 尚未召唤');
+    if (!isTreeBoss && campaignId !== undefined && campaignId !== state.campaignId) {
       throw appError('CONFLICT', '当前活动不是指定的同盟演习');
     }
     if (state.hp > 0) throw appError('PREREQUISITE_NOT_MET', 'BOSS 尚未被击败，无法领取奖励');
@@ -565,38 +621,42 @@ export async function claimGuildBossReward(
     if (num(damageRows[0]?.damage) <= 0) {
       throw appError('PREREQUISITE_NOT_MET', '未参与本次讨伐，无法领取奖励');
     }
-    const existing = await selectRawRows(
+    // 原子预占领奖记录：PG 并发下第二个请求直接走 EVENT_ALREADY_CLAIMED，不触发主键冲突 500
+    const reservedRows = await selectRawRows(
       tx,
-      sql`SELECT 1 AS ok FROM guild_boss_claims
-          WHERE guild_id = ${member.guildId} AND campaign_id = ${state.campaignId} AND player_id = ${playerId} AND claim_kind = ${WIN_CLAIM_KIND}`,
+      sql`INSERT INTO guild_boss_claims (guild_id, campaign_id, player_id, claim_kind, claimed_at)
+          VALUES (${member.guildId}, ${state.campaignId}, ${playerId}, ${WIN_CLAIM_KIND}, ${now})
+          ON CONFLICT (guild_id, campaign_id, player_id, claim_kind) DO NOTHING
+          RETURNING claim_kind`,
     );
-    if (existing.length > 0) throw appError('EVENT_ALREADY_CLAIMED', '奖励已领取，不可重复领取');
+    if (reservedRows.length === 0) {
+      throw appError('EVENT_ALREADY_CLAIMED', '奖励已领取，不可重复领取');
+    }
 
-    const campaignRows: GuildRaidWinBonusRow[] = seed.guild_raid_win_bonuss
-      .filter((r) => r.idguild_campaign === state.campaignId && !r.reserve)
-      .sort((a, b) => a.id - b.id);
-    const fallbackRows: GuildRaidWinBonusRow[] = seed.guild_raid_win_bonuss
-      .filter((r) => r.idguild_campaign === state.campaignId && r.reserve)
-      .sort((a, b) => a.id - b.id);
-    const pool = campaignRows.length > 0 ? campaignRows : fallbackRows;
-    const picked = weightedPick(pool, (r) => r.ratio, ctx.nextSeed());
     const pendingRewards: Reward[] = [];
-    if (picked) {
-      const reward = rewardFromGrant(
-        picked.idtreasure_type,
-        picked.param1 ?? 1,
-        picked.param0,
-        ctx.tables,
-      );
-      if (reward) pendingRewards.push(reward);
+    if (isTreeBoss) {
+      pendingRewards.push(...treePack!.boss.rewards);
+    } else {
+      const campaignRows: GuildRaidWinBonusRow[] = seed.guild_raid_win_bonuss
+        .filter((r) => r.idguild_campaign === state.campaignId && !r.reserve)
+        .sort((a, b) => a.id - b.id);
+      const fallbackRows: GuildRaidWinBonusRow[] = seed.guild_raid_win_bonuss
+        .filter((r) => r.idguild_campaign === state.campaignId && r.reserve)
+        .sort((a, b) => a.id - b.id);
+      const pool = campaignRows.length > 0 ? campaignRows : fallbackRows;
+      const picked = weightedPick(pool, (r) => r.ratio, ctx.nextSeed());
+      if (picked) {
+        const reward = rewardFromGrant(
+          picked.idtreasure_type,
+          picked.param1 ?? 1,
+          picked.param0,
+          ctx.tables,
+        );
+        if (reward) pendingRewards.push(reward);
+      }
     }
     const repos = createRepositories(tx);
     const rewards = await applyRewards(repos, ctx.tables, playerId, pendingRewards, now);
-    await runRawStatement(
-      tx,
-      sql`INSERT INTO guild_boss_claims (guild_id, campaign_id, player_id, claim_kind, claimed_at)
-          VALUES (${member.guildId}, ${state.campaignId}, ${playerId}, ${WIN_CLAIM_KIND}, ${now})`,
-    );
     return { campaignId: state.campaignId, rewards, claimedAt: now };
   });
 }

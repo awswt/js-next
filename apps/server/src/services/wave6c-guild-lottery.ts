@@ -295,6 +295,21 @@ async function loadDrawCount(
   };
 }
 
+async function loadWeekDraws(
+  tx: DbExecutor,
+  guildId: string,
+  playerId: string,
+  weekKey: string,
+): Promise<number> {
+  const rows = await dbQuery(
+    tx,
+    `SELECT COALESCE(SUM(draws), 0) AS total FROM guild_lottery_draws
+     WHERE guild_id = ? AND player_id = ? AND week_key = ?`,
+    [guildId, playerId, weekKey],
+  );
+  return num(rows[0], 'total');
+}
+
 async function loadPlayerName(tx: DbExecutor, playerId: string): Promise<string> {
   const rows = await dbQuery(tx, 'SELECT name FROM players WHERE id = ?', [playerId]);
   return str(rows[0], 'name', '侠客');
@@ -347,7 +362,7 @@ export async function getWave6cGuildLotteryState(
     const drawRow = await loadDrawCount(tx, ctx, member.guildId, playerId, dateKey);
     const dailyUsed = drawRow?.draws ?? 0;
     const dailyRemaining = Math.max(0, pack.meta.dailyLimit - dailyUsed);
-    const weekDraws = drawRow && drawRow.weekKey === weekKey ? drawRow.weekDraws : 0;
+    const weekDraws = await loadWeekDraws(tx, member.guildId, playerId, weekKey);
     const recent = await loadRecentHistory(tx, member.guildId);
     return {
       guildId: guild.id,
@@ -403,6 +418,7 @@ export async function drawWave6cGuildLottery(
     const dateKey = utcDay(now);
     const weekKey = guildLotteryWeekKey(now);
     const drawRow = await loadDrawCount(tx, ctx, member.guildId, playerId, dateKey, true);
+    const weekDrawsBefore = await loadWeekDraws(tx, member.guildId, playerId, weekKey);
     const usedToday = drawRow?.draws ?? 0;
     if (usedToday + times > meta.dailyLimit) {
       const remaining = Math.max(0, meta.dailyLimit - usedToday);
@@ -441,7 +457,8 @@ export async function drawWave6cGuildLottery(
       now,
     );
 
-    // 计数（UPSERT：日期键唯一，周计数按 ISO 周切分累加）
+    // 计数（UPSERT：日期键唯一，周计数写入跨日汇总后的权威累加值）
+    const nextWeekDraws = weekDrawsBefore + times;
     await dbQuery(
       tx,
       `INSERT INTO guild_lottery_draws
@@ -451,10 +468,10 @@ export async function drawWave6cGuildLottery(
          week_key = excluded.week_key,
          draws = guild_lottery_draws.draws + excluded.draws,
          week_draws = CASE WHEN guild_lottery_draws.week_key = excluded.week_key
-           THEN guild_lottery_draws.week_draws + excluded.week_draws ELSE excluded.week_draws END,
+           THEN guild_lottery_draws.week_draws + excluded.draws ELSE excluded.week_draws END,
          last_draw_at = excluded.last_draw_at,
          updated_at = excluded.updated_at`,
-      [member.guildId, playerId, dateKey, weekKey, times, times, now, now],
+      [member.guildId, playerId, dateKey, weekKey, times, nextWeekDraws, now, now],
     );
 
     // 通知（按原表 message 规则：message=true 的抽取结果写入同盟通知）
@@ -480,8 +497,7 @@ export async function drawWave6cGuildLottery(
 
     const playerState: PlayerStateResponse = await settle(repos, ctx.tables, playerId, now);
     const dailyUsed = usedToday + times;
-    const weekDraws =
-      (drawRow && drawRow.weekKey === weekKey ? drawRow.weekDraws : 0) + times;
+    const weekDraws = nextWeekDraws;
     return {
       results,
       rewards,

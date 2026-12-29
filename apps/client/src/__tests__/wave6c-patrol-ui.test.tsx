@@ -83,12 +83,12 @@ function segmentUntil(html: string, fromTestId: string, endMarker: string): stri
 /* 权威夹具：data/tables/seed/wave6c-patrol.json                              */
 /* -------------------------------------------------------------------------- */
 
-/** ref: data/tables/seed/wave6c-patrol.json buyPatrolSlots（原版 buy_patrol_slots 4 档）。 */
+/** ref: data/tables/seed/wave6c-patrol.json buyPatrolSlots（原版 buy_patrol_slots 4 档解码真值）。 */
 const PATROL_TIER_CONFIG = [
+  { slot: 1, cost: 50 },
   { slot: 2, cost: 100 },
-  { slot: 4, cost: 200 },
-  { slot: 6, cost: 400 },
-  { slot: 8, cost: 800 },
+  { slot: 3, cost: 200 },
+  { slot: 4, cost: 400 },
 ] as const;
 
 function buildSlots(opts: {
@@ -203,9 +203,9 @@ beforeEach(() => {
 /* -------------------------------------------------------------------------- */
 
 describe('T6C-1 巡查槽位档位状态推导', () => {
-  const tierNext = buildSlots({ purchasedSlot: null }).tiers[0]!; // 槽位 2 可购
-  const tierLocked = buildSlots({ purchasedSlot: null }).tiers[1]!; // 槽位 4 越档未解锁
-  const tierOwned = buildSlots({ purchasedSlot: 2 }).tiers[0]!; // 槽位 2 已开
+  const tierNext = buildSlots({ purchasedSlot: null }).tiers[0]!; // 槽位 1 可购
+  const tierLocked = buildSlots({ purchasedSlot: null }).tiers[1]!; // 槽位 2 越档未解锁
+  const tierOwned = buildSlots({ purchasedSlot: 1 }).tiers[0]!; // 槽位 1 已开
 
   it('已开档位禁用且提示已开启；越档未解锁禁用并要求先开上一档', () => {
     // ref: T6C-1「必须按档位递增购买（越档/重复→冲突类错误）」「前端显示已开/可购」
@@ -261,13 +261,13 @@ describe('T6C-1 巡查槽位档位状态推导', () => {
 });
 
 describe('T6C-1 巡查槽位面板渲染', () => {
-  it('未购买时 4 档齐全：2 档可购、其余未解锁；沿用默认行为不设每日上限，价格/效果齐全且按钮可触达 44px', () => {
-    // ref: data/tables/seed/wave6c-patrol.json buyPatrolSlots=[2:100,4:200,6:400,8:800], patrol.baseSlots=1
+  it('未购买时 4 档齐全：1 档可购、其余未解锁；沿用默认行为不设每日上限，价格/效果齐全且按钮可触达 44px', () => {
+    // ref: data/tables/seed/wave6c-patrol.json buyPatrolSlots=[1:50,2:100,3:200,4:400], patrol.baseSlots=1
     // ref: 任务单 T6C-1 第 3 条「未购时保持现有默认槽位行为，兼容旧存档」/ audit P1-4
     const html = render(
       <Wp12PatrolSlotsSection
         slots={buildSlots({ purchasedSlot: null, dispatchesUsedToday: 1 })}
-        wallet={{ copper: 150, spirit: 0 }}
+        wallet={{ copper: 75, spirit: 0 }}
         busy={false}
         confirmSlot={null}
         onRequestBuy={() => {}}
@@ -280,49 +280,49 @@ describe('T6C-1 巡查槽位面板渲染', () => {
     expect(html).not.toContain('data-testid="wp12-patrol-slots-used"');
     expect(html).not.toContain('data-testid="wp12-patrol-slots-remaining"');
     expect(html).toContain('尚未购买扩展槽位。');
-    expect(html).toContain('下一档：槽位 +2，需 100 铜钱');
+    expect(html).toContain('下一档：槽位 +1，需 50 铜钱');
 
-    expect(tagOf(html, 'wp12-patrol-slot-tier-2')).toContain('data-status="next"');
+    expect(tagOf(html, 'wp12-patrol-slot-tier-1')).toContain('data-status="next"');
+    expect(tagOf(html, 'wp12-patrol-slot-tier-2')).toContain('data-status="locked"');
+    expect(tagOf(html, 'wp12-patrol-slot-tier-3')).toContain('data-status="locked"');
     expect(tagOf(html, 'wp12-patrol-slot-tier-4')).toContain('data-status="locked"');
-    expect(tagOf(html, 'wp12-patrol-slot-tier-6')).toContain('data-status="locked"');
-    expect(tagOf(html, 'wp12-patrol-slot-tier-8')).toContain('data-status="locked"');
 
-    const tier2 = segmentOf(html, 'wp12-patrol-slot-tier-2', 'wp12-patrol-slot-tier-4');
-    expect(tier2).toContain('槽位 +2');
-    expect(tier2).toContain('100 铜钱');
-    expect(tier2).toContain('效果：每日巡查派发上限提升至 2 次');
-    expect(tier2).toContain('可购买');
+    const tier1 = segmentOf(html, 'wp12-patrol-slot-tier-1', 'wp12-patrol-slot-tier-2');
+    expect(tier1).toContain('槽位 +1');
+    expect(tier1).toContain('50 铜钱');
+    expect(tier1).toContain('效果：每日巡查派发上限提升至 1 次');
+    expect(tier1).toContain('可购买');
 
-    const buy2 = tagOf(html, 'wp12-patrol-slot-buy-2');
-    expect(buy2).not.toContain(' disabled=""');
-    expect(html).toContain('data-testid="wp12-patrol-slot-buy-2"');
-    const buy2Start = html.indexOf('data-testid="wp12-patrol-slot-buy-2"');
-    expect(html.slice(buy2Start, html.indexOf('</button>', buy2Start))).toContain('立即购买');
+    const buy1 = tagOf(html, 'wp12-patrol-slot-buy-1');
+    expect(buy1).not.toContain(' disabled=""');
+    expect(html).toContain('data-testid="wp12-patrol-slot-buy-1"');
+    const buy1Start = html.indexOf('data-testid="wp12-patrol-slot-buy-1"');
+    expect(html.slice(buy1Start, html.indexOf('</button>', buy1Start))).toContain('立即购买');
 
-    for (const slot of [4, 6, 8]) {
+    for (const slot of [2, 3, 4]) {
       const btn = tagOf(html, `wp12-patrol-slot-buy-${slot}`);
       expect(btn, `槽位 +${slot} 越档未解锁必须禁用`).toContain(' disabled=""');
       const start = html.indexOf(`data-testid="wp12-patrol-slot-buy-${slot}"`);
       expect(html.slice(start, html.indexOf('</button>', start))).toContain('需先开启上一档');
     }
 
-    const tier4 = segmentOf(html, 'wp12-patrol-slot-tier-4', 'wp12-patrol-slot-tier-6');
-    expect(tier4).toContain('200 铜钱');
+    const tier2 = segmentOf(html, 'wp12-patrol-slot-tier-2', 'wp12-patrol-slot-tier-3');
+    expect(tier2).toContain('100 铜钱');
+    expect(tier2).toContain('效果：每日巡查派发上限提升至 2 次');
+    const tier4 = segmentUntil(html, 'wp12-patrol-slot-tier-4', '下一档：');
+    expect(tier4).toContain('400 铜钱');
     expect(tier4).toContain('效果：每日巡查派发上限提升至 4 次');
-    const tier8 = segmentUntil(html, 'wp12-patrol-slot-tier-8', '下一档：');
-    expect(tier8).toContain('800 铜钱');
-    expect(tier8).toContain('效果：每日巡查派发上限提升至 8 次');
 
     // 4 个档位按钮均带 min-h-[44px] 触控目标
     expect((html.match(/min-h-\[44px\]/g) ?? []).length).toBeGreaterThanOrEqual(4);
   });
 
-  it('已开 1 档（槽位 2）且铜钱不足下一档：已开禁用、下一档显示货币不足、派发上限即时为 2', () => {
+  it('已开 1 档（槽位 1）且铜钱不足下一档：已开禁用、下一档显示货币不足、派发上限即时为 1', () => {
     // ref: T6C-1「已开/可购/价格/效果」「购买后派发上限即时增加」「货币不足拒绝」
     const html = render(
       <Wp12PatrolSlotsSection
-        slots={buildSlots({ purchasedSlot: 2, dispatchesUsedToday: 1 })}
-        wallet={{ copper: 150, spirit: 0 }}
+        slots={buildSlots({ purchasedSlot: 1, dispatchesUsedToday: 0 })}
+        wallet={{ copper: 75, spirit: 0 }}
         busy={false}
         confirmSlot={null}
         onRequestBuy={() => {}}
@@ -330,56 +330,56 @@ describe('T6C-1 巡查槽位面板渲染', () => {
         onCancelBuy={() => {}}
       />,
     );
-    expect(tagOf(html, 'wp12-patrol-slot-tier-2')).toContain('data-status="owned"');
-    expect(tagOf(html, 'wp12-patrol-slot-tier-4')).toContain('data-status="next"');
-    expect(html).toContain('每日巡查派发上限 2 次');
-    expect(html).toContain('今日已派发 1/2');
+    expect(tagOf(html, 'wp12-patrol-slot-tier-1')).toContain('data-status="owned"');
+    expect(tagOf(html, 'wp12-patrol-slot-tier-2')).toContain('data-status="next"');
+    expect(html).toContain('每日巡查派发上限 1 次');
+    expect(html).toContain('今日已派发 0/1');
     expect(html).toContain('今日剩余 1 次');
-    expect(html).toContain('已购至 +2 档。');
-    expect(html).toContain('下一档：槽位 +4，需 200 铜钱');
+    expect(html).toContain('已购至 +1 档。');
+    expect(html).toContain('下一档：槽位 +2，需 100 铜钱');
+
+    const buy1 = tagOf(html, 'wp12-patrol-slot-buy-1');
+    expect(buy1).toContain(' disabled=""');
 
     const buy2 = tagOf(html, 'wp12-patrol-slot-buy-2');
     expect(buy2).toContain(' disabled=""');
-
-    const buy4 = tagOf(html, 'wp12-patrol-slot-buy-4');
-    expect(buy4).toContain(' disabled=""');
-    const buy4Start = html.indexOf('data-testid="wp12-patrol-slot-buy-4"');
-    expect(html.slice(buy4Start, html.indexOf('</button>', buy4Start))).toContain('货币不足');
+    const buy2Start = html.indexOf('data-testid="wp12-patrol-slot-buy-2"');
+    expect(html.slice(buy2Start, html.indexOf('</button>', buy2Start))).toContain('货币不足');
   });
 
   it('购买确认态：主购买按钮替换为取消 + 确认购买（含价格），忙碌时确认按钮变购买中', () => {
     // ref: T6C-1「显示槽位档位列表与购买确认」
     const baseProps = {
       slots: buildSlots({ purchasedSlot: null }),
-      wallet: { copper: 150, spirit: 0 },
-      confirmSlot: 2,
+      wallet: { copper: 75, spirit: 0 },
+      confirmSlot: 1,
       onRequestBuy: () => {},
       onConfirmBuy: () => {},
       onCancelBuy: () => {},
     };
     const html = render(<Wp12PatrolSlotsSection {...baseProps} busy={false} />);
-    expect(html).not.toContain('data-testid="wp12-patrol-slot-buy-2"');
-    expect(html).toContain('data-testid="wp12-patrol-slot-cancel-2"');
-    expect(tagOf(html, 'wp12-patrol-slot-confirm-2')).not.toContain(' disabled=""');
-    const confirmStart = html.indexOf('data-testid="wp12-patrol-slot-confirm-2"');
+    expect(html).not.toContain('data-testid="wp12-patrol-slot-buy-1"');
+    expect(html).toContain('data-testid="wp12-patrol-slot-cancel-1"');
+    expect(tagOf(html, 'wp12-patrol-slot-confirm-1')).not.toContain(' disabled=""');
+    const confirmStart = html.indexOf('data-testid="wp12-patrol-slot-confirm-1"');
     expect(html.slice(confirmStart, html.indexOf('</button>', confirmStart))).toContain(
-      '确认购买 · 100 铜钱',
+      '确认购买 · 50 铜钱',
     );
 
     const busyHtml = render(<Wp12PatrolSlotsSection {...baseProps} busy />);
-    expect(tagOf(busyHtml, 'wp12-patrol-slot-confirm-2')).toContain(' disabled=""');
-    expect(tagOf(busyHtml, 'wp12-patrol-slot-cancel-2')).toContain(' disabled=""');
-    const busyConfirmStart = busyHtml.indexOf('data-testid="wp12-patrol-slot-confirm-2"');
+    expect(tagOf(busyHtml, 'wp12-patrol-slot-confirm-1')).toContain(' disabled=""');
+    expect(tagOf(busyHtml, 'wp12-patrol-slot-cancel-1')).toContain(' disabled=""');
+    const busyConfirmStart = busyHtml.indexOf('data-testid="wp12-patrol-slot-confirm-1"');
     expect(busyHtml.slice(busyConfirmStart, busyHtml.indexOf('</button>', busyConfirmStart))).toContain('购买中…');
     // 忙碌时其它档位按钮同样禁用
-    expect(tagOf(busyHtml, 'wp12-patrol-slot-buy-4')).toContain(' disabled=""');
+    expect(tagOf(busyHtml, 'wp12-patrol-slot-buy-2')).toContain(' disabled=""');
   });
 
   it('四档全开：全部已开启且提示已全部开启；关闭每日上限时隐藏派发计数', () => {
     // ref: data/tables/seed/wave6c-patrol.json patrol.enforceDailyLimit
     const allOwned = render(
       <Wp12PatrolSlotsSection
-        slots={buildSlots({ purchasedSlot: 8, dispatchesUsedToday: 3 })}
+        slots={buildSlots({ purchasedSlot: 4, dispatchesUsedToday: 3 })}
         wallet={{ copper: 99999, spirit: 0 }}
         busy={false}
         confirmSlot={null}
@@ -388,10 +388,10 @@ describe('T6C-1 巡查槽位面板渲染', () => {
         onCancelBuy={() => {}}
       />,
     );
-    expect(allOwned).toContain('每日巡查派发上限 8 次');
+    expect(allOwned).toContain('每日巡查派发上限 4 次');
     expect(allOwned).toContain('全部巡查槽位档位已开启。');
     expect(allOwned).not.toContain('下一档：');
-    for (const slot of [2, 4, 6, 8]) {
+    for (const slot of [1, 2, 3, 4]) {
       expect(tagOf(allOwned, `wp12-patrol-slot-tier-${slot}`)).toContain('data-status="owned"');
       expect(tagOf(allOwned, `wp12-patrol-slot-buy-${slot}`)).toContain(' disabled=""');
     }

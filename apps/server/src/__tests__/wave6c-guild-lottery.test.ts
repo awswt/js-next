@@ -15,6 +15,7 @@ import { ensureWave6cGuildCitySchema } from '../db/wave6c-guild-city.schema.js';
 import { loadWp13Catalog } from '../services/wp13-guild-nation.js';
 import {
   drawWave6cGuildLottery,
+  getWave6cGuildLotteryState,
   guildLotteryWeekKey,
   loadWave6cGuildLotteryPack,
   pickWeightedLotteryRow,
@@ -290,19 +291,19 @@ describe('T6C-7 同盟抽奖配置导出与概率规则', () => {
     for (let level = 1; level <= 10; level += 1) {
       expect(levels.get(level), `level ${level}`).toHaveLength(8);
     }
-    // ref: js-origin/extracted/tables/device/guild_lotterys.json 各 level ratio 合计（L1/L2=310，L3-L6=270，L7=330，L8-L10=270）
+    // ref: js-origin/extracted/tables/device/guild_lotterys.json 各 level ratio 合计（L1/L2=155，L3-L6=135，L7=165，L8-L10=135，解码真值）
     const ratioSum = (level: number): number =>
       (levels.get(level) ?? []).reduce((sum, row) => sum + row.ratio, 0);
     expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(ratioSum)).toEqual([
-      310, 310, 270, 270, 270, 270, 330, 270, 270, 270,
+      155, 155, 135, 135, 135, 135, 165, 135, 135, 135,
     ]);
     // ref: js-origin/extracted/tables/device/guild_lotterys.json 首行与末行原样字段（id,level,idtreasure_type,param1,ratio,message,quality）
     expect(pack.rows[0]).toEqual({
       id: 1,
       level: 1,
       idtreasure_type: 4,
-      param1: 40000,
-      ratio: 100,
+      param1: 20000,
+      ratio: 50,
       message: true,
       quality: 3,
     });
@@ -310,21 +311,21 @@ describe('T6C-7 同盟抽奖配置导出与概率规则', () => {
       id: 80,
       level: 10,
       idtreasure_type: 6,
-      param1: 800,
-      ratio: 10,
+      param1: 400,
+      ratio: 5,
       message: true,
       quality: 4,
     });
-    // ref: guild_lotterys level=1 全部 8 行（逐字段）
+    // ref: guild_lotterys level=1 全部 8 行（逐字段解码真值）
     expect(levels.get(1)).toEqual([
-      { id: 1, level: 1, idtreasure_type: 4, param1: 40000, ratio: 100, message: true, quality: 3 },
-      { id: 2, level: 1, idtreasure_type: 6, param1: 100, ratio: 40, message: true, quality: 3 },
-      { id: 3, level: 1, idtreasure_type: 7, param1: 20, ratio: 20, message: true, quality: 4 },
-      { id: 4, level: 1, idtreasure_type: 8, param1: 10000, ratio: 40, message: true, quality: 3 },
-      { id: 5, level: 1, idtreasure_type: 9, param1: 4, ratio: 40, message: true, quality: 3 },
-      { id: 6, level: 1, idtreasure_type: 10, param1: 50, ratio: 40, message: true, quality: 3 },
-      { id: 7, level: 1, idtreasure_type: 4, param1: 100000, ratio: 20, message: true, quality: 4 },
-      { id: 8, level: 1, idtreasure_type: 6, param1: 400, ratio: 10, message: true, quality: 4 },
+      { id: 1, level: 1, idtreasure_type: 4, param1: 20000, ratio: 50, message: true, quality: 3 },
+      { id: 2, level: 1, idtreasure_type: 6, param1: 50, ratio: 20, message: true, quality: 3 },
+      { id: 3, level: 1, idtreasure_type: 7, param1: 10, ratio: 10, message: true, quality: 4 },
+      { id: 4, level: 1, idtreasure_type: 8, param1: 5000, ratio: 20, message: true, quality: 3 },
+      { id: 5, level: 1, idtreasure_type: 9, param1: 2, ratio: 20, message: true, quality: 3 },
+      { id: 6, level: 1, idtreasure_type: 10, param1: 25, ratio: 20, message: true, quality: 3 },
+      { id: 7, level: 1, idtreasure_type: 4, param1: 50000, ratio: 10, message: true, quality: 4 },
+      { id: 8, level: 1, idtreasure_type: 6, param1: 200, ratio: 5, message: true, quality: 4 },
     ]);
   });
 
@@ -346,12 +347,12 @@ describe('T6C-7 同盟抽奖配置导出与概率规则', () => {
     }
     expect(covered).toBe(80);
 
-    // 2) 大样本分布：level 1 奖池（total ratio 310）抽 31000 次，逐行校验抽样频次落在二项分布容忍带内
-    //    ref: guild_lotterys.ratio（每级 8 行，level 1 合计 310）决定命中概率 p=ratio/total；大样本期望 = N*p
+    // 2) 大样本分布：level 1 奖池（total ratio 155）抽 31000 次，逐行校验抽样频次落在二项分布容忍带内
+    //    ref: guild_lotterys.ratio（每级 8 行，level 1 合计 155）决定命中概率 p=ratio/total；大样本期望 = N*p
     //    容忍带 = max(6σ, 期望×8%)：6σ = 6*sqrt(N*p*(1-p))，比固定 ±2%×N（620）更紧，能拒绝错误权重
     const level1 = resolveLotteryPool(pack, 1);
     const total1 = level1.reduce((sum, row) => sum + row.ratio, 0);
-    expect(total1).toBe(310);
+    expect(total1).toBe(155);
     const N = 31_000;
     const nextRoll = mulberry32Ref(20261228);
     const counts = new Map<number, number>();
@@ -367,9 +368,9 @@ describe('T6C-7 同盟抽奖配置导出与概率规则', () => {
       return Math.abs(observed - expected) <= bandOf(expected, ratio / total);
     };
     for (const row of level1) {
-      // ref: guild_lotterys.ratio → 期望频次 = ratio/310 × 31000 = ratio × 100（原表值直接推导）
-      const expected = expectedOf(row.ratio, total1); // = ratio * 100
-      expect(expected).toBe(row.ratio * 100);
+      // ref: guild_lotterys.ratio → 期望频次 = ratio/155 × 31000 = ratio × 200（原表解码值直接推导）
+      const expected = expectedOf(row.ratio, total1); // = ratio * 200
+      expect(expected).toBe(row.ratio * 200);
       const observed = counts.get(row.id) ?? 0;
       const band = bandOf(expected, row.ratio / total1);
       expect(
@@ -378,11 +379,11 @@ describe('T6C-7 同盟抽奖配置导出与概率规则', () => {
       ).toBeLessThanOrEqual(band);
     }
     // 变异自检（P2-8）：容忍带必须能拒绝错误实现，而不是恒真
-    // (a) 第 8 行（ratio=10）被误写为 ratio=5：其期望 N×5/305≈508，距正确期望 1000 远超容忍带
-    const mutantHalfRatio = Math.round((5 / (total1 - 10 + 5)) * N);
-    expect(inBand(mutantHalfRatio, 10, total1)).toBe(false);
-    // (b) 退化为全部命中第一行（ratio=100 行观测 31000 次）也必须被拒绝
-    expect(inBand(N, 100, total1)).toBe(false);
+    // (a) 第 8 行（ratio=5）被误写为 ratio=2.5：其期望 N×2.5/152.5≈508，距正确期望 1000 远超容忍带
+    const mutantHalfRatio = Math.round((2.5 / (total1 - 5 + 2.5)) * N);
+    expect(inBand(mutantHalfRatio, 5, total1)).toBe(false);
+    // (b) 退化为全部命中第一行（ratio=50 行观测 31000 次）也必须被拒绝
+    expect(inBand(N, 50, total1)).toBe(false);
 
     // 3) 固定种子确定性：同 seed 两次生成的 200 连抽序列逐项一致（Mulberry32）
     const seqA = expectedSequence(pack, 1, SEED, 200).map((row) => row.id);
@@ -426,12 +427,12 @@ describe('T6C-7 同盟抽奖路由（服务端权威）', () => {
       rowId: 1,
       level: 1,
       treasureType: 4,
-      param1: 40000,
+      param1: 20000,
       quality: 3,
       message: true,
-      ratio: 100,
+      ratio: 50,
     // ref: apps/server/src/services/wp12-content.ts:18 ORIGINAL_TREASURE_REWARD_SPECS（idtreasure_type 4 → COPPER）
-      reward: { type: 'COPPER', amount: 40000 },
+      reward: { type: 'COPPER', amount: 20000 },
     });
     // ref: js-origin/source/Assembly-CSharp-firstpass/GuildUI_3.cs:14 lottery_cost=400 + 每日 5 次；data/tables/seed/wave6c-guild-lottery.json meta（costPerDraw 400 / dailyLimit 5 / singleDrawCount 1 / multiDrawCount 5）
     expect(state.costPerDraw).toBe(400);
@@ -448,18 +449,18 @@ describe('T6C-7 同盟抽奖路由（服务端权威）', () => {
     expect(state.recent).toEqual([]);
   });
 
-  it('单抽：扣贡献 400、按 ratio 确定性命中 row 8、发战魂 400、次数+1、写 1 条 guild_lottery 通知', async () => {
+  it('单抽：扣贡献 400、按 ratio 确定性命中 row 8、发战魂 200、次数+1、写 1 条 guild_lottery 通知', async () => {
     const app = await openApp();
     const leader = await guest(app);
     const guildId = await createGuild(app, leader);
     await setContribution(app, leader.playerId, 5000);
     const pack = await loadWave6cGuildLotteryPack(SEED_DIR);
-    // ref: 测试侧独立 Mulberry32 参考实现，seed 12345 首抽 = 0.979728；js-origin/extracted/tables/device/guild_lotterys.json level 1 累计 ratio id1..id7=300，id8 占 [300,310)
-    //      → 0.979728 × 310 = 303.72 命中 row 8（type 6 practice 400 / ratio 10 / quality 4 / message true）
+    // ref: 测试侧独立 Mulberry32 参考实现，seed 12345 首抽 = 0.979728；js-origin/extracted/tables/device/guild_lotterys.json level 1 累计 ratio id1..id7=150，id8 占 [150,155)
+    //      → 0.979728 × 155 = 151.86 命中 row 8（type 6 practice 200 / ratio 5 / quality 4 / message true）
     const expected = expectedSequence(pack, 1, SEED, 1)[0]!;
     expect(expected.id).toBe(8);
     const expectedReward = resolveOriginalTreasureReward(expected.idtreasure_type, expected.param1);
-    expect(expectedReward).toMatchObject({ type: 'CURRENCY', currencyId: 'practice', amount: 400 });
+    expect(expectedReward).toMatchObject({ type: 'CURRENCY', currencyId: 'practice', amount: 200 });
 
     const beforeWallet = await walletOf(app, leader.playerId);
     const beforePractice = await practiceOf(app, leader.playerId);
@@ -472,7 +473,7 @@ describe('T6C-7 同盟抽奖路由（服务端权威）', () => {
         rowId: 8,
         level: 1,
         treasureType: 6,
-        param1: 400,
+        param1: 200,
         quality: 4,
         message: true,
         reward: expectedReward,
@@ -491,8 +492,8 @@ describe('T6C-7 同盟抽奖路由（服务端权威）', () => {
 
     // 扣贡献落库
     expect(await contributionOf(app, leader.playerId)).toBe(4600);
-    // 发奖落库：战魂（practice）+400
-    expect(await practiceOf(app, leader.playerId)).toBe(beforePractice + 400);
+    // 发奖落库：战魂（practice）+200
+    expect(await practiceOf(app, leader.playerId)).toBe(beforePractice + 200);
     // 未诱导其它钱包变化
     const afterWallet = await walletOf(app, leader.playerId);
     expect(afterWallet.copper).toBe(beforeWallet.copper);
@@ -525,7 +526,7 @@ describe('T6C-7 同盟抽奖路由（服务端权威）', () => {
     expect(payload.playerName).toBe(beforeWallet.name);
     expect(payload.result.rowId).toBe(8);
     expect(payload.result.quality).toBe(4);
-    expect(payload.result.reward).toMatchObject({ type: 'CURRENCY', currencyId: 'practice', amount: 400 });
+    expect(payload.result.reward).toMatchObject({ type: 'CURRENCY', currencyId: 'practice', amount: 200 });
 
     // state 反映：次数/贡献/最近记录
     const stateRes = await getState(app, leader);
@@ -549,7 +550,7 @@ describe('T6C-7 同盟抽奖路由（服务端权威）', () => {
     await setContribution(app, leader.playerId, 5000);
     const pack = await loadWave6cGuildLotteryPack(SEED_DIR);
     // ref: 测试侧独立 Mulberry32 参考实现，seed 12345 前 5 抽 = 0.979728 / 0.306752 / 0.484205 / 0.817934 / 0.509428
-    //      × 310 = 303.72(id8) / 95.09(id1, [0,100)) / 150.10(id3, [140,160)) / 253.56(id6, [240,280)) / 157.92(id3)
+    //      × 155 = 151.86(id8) / 47.55(id1, [0,50)) / 75.05(id3, [70,80)) / 126.78(id6, [120,140)) / 78.96(id3)
     const expectedRows = expectedSequence(pack, 1, SEED, 5);
     expect(expectedRows.map((row) => row.id)).toEqual([8, 1, 3, 6, 3]);
 
@@ -563,7 +564,7 @@ describe('T6C-7 同盟抽奖路由（服务端权威）', () => {
     expect(body.results.map((result) => result.reward)).toEqual(
       expectedRows.map((row) => resolveOriginalTreasureReward(row.idtreasure_type, row.param1)),
     );
-    // 发奖合并：战魂 400（id8）+ 铜钱 40000（id1）+ 元宝 20×2（id3×2）+ 强化石 50（id6）
+    // 发奖合并：战魂 200（id8）+ 铜钱 20000（id1）+ 元宝 10×2（id3×2）+ 强化石 25（id6）
     // （applyRewards 返回顺序以 canonical 顺序为准，此处按多重集合比对）
     const canonicalize = (value: unknown): unknown => {
       if (Array.isArray(value)) return value.map(canonicalize);
@@ -581,11 +582,11 @@ describe('T6C-7 同盟抽奖路由（服务端权威）', () => {
       list.map((item) => JSON.stringify(canonicalize(item))).sort();
     expect(sortRewards(body.rewards)).toEqual(
       sortRewards([
-        resolveOriginalTreasureReward(6, 400),
-        resolveOriginalTreasureReward(4, 40000),
-        resolveOriginalTreasureReward(7, 20),
-        resolveOriginalTreasureReward(7, 20),
-        resolveOriginalTreasureReward(10, 50),
+        resolveOriginalTreasureReward(6, 200),
+        resolveOriginalTreasureReward(4, 20000),
+        resolveOriginalTreasureReward(7, 10),
+        resolveOriginalTreasureReward(7, 10),
+        resolveOriginalTreasureReward(10, 25),
       ]),
     );
     expect(body.contributionSpent).toBe(2000);
@@ -597,10 +598,10 @@ describe('T6C-7 同盟抽奖路由（服务端权威）', () => {
     expect(body.noticesWritten).toBe(5);
 
     expect(await contributionOf(app, leader.playerId)).toBe(3000);
-    expect(await practiceOf(app, leader.playerId)).toBe(beforePractice + 400);
+    expect(await practiceOf(app, leader.playerId)).toBe(beforePractice + 200);
     const afterWallet = await walletOf(app, leader.playerId);
-    expect(afterWallet.copper).toBe(beforeWallet.copper + 40000);
-    expect(afterWallet.gold).toBe(beforeWallet.gold + 40);
+    expect(afterWallet.copper).toBe(beforeWallet.copper + 20000);
+    expect(afterWallet.gold).toBe(beforeWallet.gold + 20);
     expect(afterWallet.spirit).toBe(beforeWallet.spirit);
     expect(await countNotices(app, guildId, 'guild_lottery')).toBe(5);
     const localDrawRows = await drawRows(app, guildId, leader.playerId);
@@ -612,7 +613,7 @@ describe('T6C-7 同盟抽奖路由（服务端权威）', () => {
     expect(again.statusCode).toBe(400);
     expect(again.json().code).toBe('PREREQUISITE_NOT_MET');
     expect(await contributionOf(app, leader.playerId)).toBe(3000);
-    expect(await practiceOf(app, leader.playerId)).toBe(beforePractice + 400);
+    expect(await practiceOf(app, leader.playerId)).toBe(beforePractice + 200);
     expect(await countNotices(app, guildId, 'guild_lottery')).toBe(5);
     expect(Number((await drawRows(app, guildId, leader.playerId))[0]!.draws)).toBe(5);
   });
@@ -759,8 +760,41 @@ describe('T6C-7 同盟抽奖路由（服务端权威）', () => {
     expect(Number((await drawRows(app, guildId, leader.playerId))[0]!.draws)).toBe(5);
     expect(Number((await drawRows(app, guildId, leader.playerId))[0]!.week_draws)).toBe(5);
     expect(await countNotices(app, guildId, 'guild_lottery')).toBe(5);
-    // 每抽固定命中 row 8 → 战魂 +400 × 5 = +2000
-    expect(await practiceOf(app, leader.playerId)).toBe(beforePractice + 2000);
+    // 每抽固定命中 row 8 → 战魂 +200 × 5 = +1000
+    expect(await practiceOf(app, leader.playerId)).toBe(beforePractice + 1000);
+  });
+
+  it('P1-3 周累计次数 weekDraws 跨 UTC 自然日同周累加不归零', async () => {
+    const app = await openApp();
+    const leader = await guest(app);
+    await createGuild(app, leader);
+    await setContribution(app, leader.playerId, 10000);
+    const pack = await loadWave6cGuildLotteryPack(SEED_DIR);
+
+    // 周一 2026-12-28 抽 2 次
+    const day1 = NOW;
+    const d1 = await drawWave6cGuildLottery(app.context, pack, leader.playerId, 1, day1);
+    const d2 = await drawWave6cGuildLottery(app.context, pack, leader.playerId, 1, day1);
+    expect(d1.weekKey).toBe('2026-W53');
+    expect(d2.weekDraws).toBe(2);
+
+    // 周二 2026-12-29（同 ISO 周 2026-W53）：state 与 draw 均应累计为 2 → 3，不得归零
+    const day2 = day1 + 86_400_000;
+    const stateDay2 = await getWave6cGuildLotteryState(app.context, pack, leader.playerId, day2);
+    expect(stateDay2.weekKey).toBe('2026-W53');
+    expect(stateDay2.dailyUsed).toBe(0);
+    expect(stateDay2.weekDraws).toBe(2);
+
+    const d3 = await drawWave6cGuildLottery(app.context, pack, leader.playerId, 1, day2);
+    expect(d3.weekKey).toBe('2026-W53');
+    expect(d3.dailyUsed).toBe(1);
+    expect(d3.weekDraws).toBe(3);
+
+    // 跨入下一 ISO 周 2027-W01（2027-01-04）：weekDraws 归零重新统计
+    const nextWeek = Date.UTC(2027, 0, 4, 12, 0, 0);
+    const stateNextWeek = await getWave6cGuildLotteryState(app.context, pack, leader.playerId, nextWeek);
+    expect(stateNextWeek.weekKey).toBe('2027-W01');
+    expect(stateNextWeek.weekDraws).toBe(0);
   });
 });
 

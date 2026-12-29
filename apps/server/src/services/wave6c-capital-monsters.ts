@@ -868,8 +868,8 @@ export async function assistFriendCapitalMonster(
 
     let rewards: Reward[] = [];
     let assistsToday = assistsBefore;
-    // 原版 0x4C1 / texts 20186：超过每日 5 次后仍可协助战斗并击杀怪物，只是不再获得奖励
-    const rewardBlocked = plan.won && assistsBefore >= dailyLimit;
+    let rewardBlocked = false;
+    // 原版 0x4C1 / texts 20186：超过每日上限后仍可协助战斗并击杀怪物，只是不再获得奖励
     if (plan.won) {
       // 1) 协助击杀：好友主城怪物转 defeated（房主后续自行 clear 领奖）
       const updatedRows = await selectRawRows(
@@ -883,8 +883,9 @@ export async function assistFriendCapitalMonster(
         throw appError('CONFLICT', '该怪物已被击杀', { code: 'MONSTER_ALREADY_DEFEATED' });
       }
       row.hp = 0;
-      // 2) 占用一次当日协助计数（超限仍累计次数，仅不再发奖）
+      // 2) 原子占用一次当日协助计数，按自增后的权威返回值判定是否超限（消除 PG READ COMMITTED 并发竞态）
       assistsToday = await claimAssistSlot(tx, playerId, friendId, dateKey, now);
+      rewardBlocked = assistsToday > dailyLimit;
       // 3) 0x4C1：前 dailyLimit 次协助击杀奖励（bonuses）归协助者，经 reward_ledger 幂等入账
       if (!rewardBlocked) {
         rewards = await applyRewardsWithLedger(repos, ctx.tables, playerId, computeRewards(seed, type), now, {
@@ -919,7 +920,7 @@ export async function assistFriendCapitalMonster(
       replayId,
       rewards,
       rewardBlocked,
-      message: rewardBlocked ? '协助击杀已达5次，不再获得奖励' : null,
+      message: rewardBlocked ? `协助击杀已达${dailyLimit}次，不再获得奖励` : null,
       assistsToday,
       dailyLimit,
       remainingAssists: Math.max(0, dailyLimit - assistsToday),
