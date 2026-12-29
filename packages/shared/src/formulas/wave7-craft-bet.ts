@@ -1,9 +1,5 @@
 export const ENABLED_CRAFT_BET_IDS = [1, 4, 5, 6, 8] as const;
 export type EnabledCraftBetId = (typeof ENABLED_CRAFT_BET_IDS)[number];
-export const DEFAULT_CRAFT_BET_ENABLED_IDS: readonly number[] = ENABLED_CRAFT_BET_IDS;
-
-/** 竞猜周赛季模式（ref: data/tables/seed/wave7-craft-bet.json rules.seasonWeekMode）。 */
-export const CRAFT_BET_SEASON_WEEK_MODE = 'weekly_utc8_monday' as const;
 
 export type CraftBetWindowState = 'NOT_OPEN' | 'OPEN' | 'CLOSED';
 
@@ -34,25 +30,15 @@ export interface CraftBetScoreRules {
   readonly scorePerExactPosItem: number;
   readonly extraBonusByExactPos: Readonly<Record<string, number>>;
   readonly scorelineFullPoint: number;
-  readonly maxSingleBetPoint: number;
 }
-
-/** 与原版 texts 33100~33118 一致的默认计分配置（仅作为未传配置时的兼容缺省）。 */
-export const DEFAULT_CRAFT_BET_SCORE_RULES: CraftBetScoreRules = {
-  scorePerSetItem: 1,
-  scorePerExactPosItem: 2,
-  extraBonusByExactPos: { '2': 1, '3': 2, '4': 4 },
-  scorelineFullPoint: 5,
-  maxSingleBetPoint: 16,
-};
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 const UTC8_OFFSET_MS = 8 * HOUR_MS;
 
 /** 计算某个 UTC+8 周（周一 00:00 起算）的 seasonKey（周一北京时间日期 YYYY-MM-DD）。 */
-export function craftBetSeasonKey(nowMs: number, seasonWeekMode: string = CRAFT_BET_SEASON_WEEK_MODE): string {
-  if (seasonWeekMode !== CRAFT_BET_SEASON_WEEK_MODE) {
+export function craftBetSeasonKey(nowMs: number, seasonWeekMode: string): string {
+  if (seasonWeekMode !== 'weekly_utc8_monday') {
     throw new Error(`不支持的竞猜周赛季模式 seasonWeekMode=${seasonWeekMode}`);
   }
   const safe = Number.isFinite(nowMs) ? Math.floor(nowMs) : 0;
@@ -77,7 +63,7 @@ export function craftBetSeasonStartMs(seasonKey: string): number {
 
 export function isEnabledCraftBetId(
   betId: number,
-  enabledBetIds: readonly number[] = DEFAULT_CRAFT_BET_ENABLED_IDS,
+  enabledBetIds: readonly number[],
 ): betId is EnabledCraftBetId {
   return enabledBetIds.includes(betId);
 }
@@ -87,7 +73,7 @@ export function resolveCraftBetWindow(
   betId: number,
   seasonKey: string,
   timeRules: readonly CraftBetTimeRule[],
-  enabledBetIds: readonly number[] = DEFAULT_CRAFT_BET_ENABLED_IDS,
+  enabledBetIds: readonly number[],
 ): CraftBetWindowInfo {
   if (!isEnabledCraftBetId(betId, enabledBetIds)) {
     throw new Error(`未启用的竞猜轮次 betId=${betId}`);
@@ -107,7 +93,7 @@ export function getCraftBetWindowState(
   seasonKey: string,
   nowMs: number,
   timeRules: readonly CraftBetTimeRule[],
-  enabledBetIds: readonly number[] = DEFAULT_CRAFT_BET_ENABLED_IDS,
+  enabledBetIds: readonly number[],
 ): CraftBetWindowState {
   const w = resolveCraftBetWindow(betId, seasonKey, timeRules, enabledBetIds);
   if (nowMs < w.windowStartMs) return 'NOT_OPEN';
@@ -146,7 +132,7 @@ export function validateCraftBetSubmission(
   betId: number,
   rawChoice: string,
   pool: CraftBetValidationPool,
-  enabledBetIds: readonly number[] = DEFAULT_CRAFT_BET_ENABLED_IDS,
+  enabledBetIds: readonly number[],
 ): CraftBetValidationResult {
   const values = parseCraftBetChoiceCsv(rawChoice);
   if (!values) {
@@ -179,18 +165,21 @@ export function validateCraftBetSubmission(
   return { ok: true, normalizedChoice: serializeCraftBetChoice(values), values };
 }
 
-/** 单题计分：分值全部取自 rules（排序题集合分 + 顺位分 + 顺位额外分；比分题命中得 scorelineFullPoint），并受 maxSingleBetPoint 封顶。 */
+/**
+ * 单题计分：分值全部取自 rules（排序题集合分 + 顺位分 + 顺位额外分；比分题命中得 scorelineFullPoint）。
+ * ref: PHASE-7-TASK-LIST.md L3844-3857 原版公式 point = hitCount + exactPos*2 + extra（无封顶）。
+ */
 export function scoreCraftBetAnswer(
   betId: number,
   playerCsv: string,
   correctCsv: string,
-  rules: CraftBetScoreRules = DEFAULT_CRAFT_BET_SCORE_RULES,
+  rules: CraftBetScoreRules,
 ): SingleBetScoreDetail {
   const p = parseCraftBetChoiceCsv(playerCsv) ?? [];
   const c = parseCraftBetChoiceCsv(correctCsv) ?? [];
   if (betId === 8) {
     const hit = p.length === 2 && c.length === 2 && p[0] === c[0] && p[1] === c[1];
-    const point = hit ? Math.max(0, Math.min(rules.scorelineFullPoint, rules.maxSingleBetPoint)) : 0;
+    const point = hit ? Math.max(0, rules.scorelineFullPoint) : 0;
     return { point, hitCount: hit ? 1 : 0, exactPos: hit ? 1 : 0, extraPoint: 0 };
   }
   if (p.length !== 4 || c.length !== 4) {
@@ -204,8 +193,7 @@ export function scoreCraftBetAnswer(
     if (c[i] === pv) exactPos += 1;
   }
   const extraPoint = rules.extraBonusByExactPos[String(exactPos)] ?? 0;
-  const rawPoint = hitCount * rules.scorePerSetItem + exactPos * rules.scorePerExactPosItem + extraPoint;
-  const point = Math.max(0, Math.min(rawPoint, rules.maxSingleBetPoint));
+  const point = Math.max(0, hitCount * rules.scorePerSetItem + exactPos * rules.scorePerExactPosItem + extraPoint);
   return { point, hitCount, exactPos, extraPoint };
 }
 

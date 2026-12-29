@@ -14,7 +14,6 @@ export type DraftStatusKey =
   | 'CANCELED';
 
 export const DRAFT_TERMINAL_STATUSES: readonly DraftStatusKey[] = ['FIGHT', 'CANCELED'];
-export const DRAFT_PICK_STEPS_TOTAL = 6; // 1-2-2-1 共 6 手，每手选 1 个将，双方各 3 个
 export const DRAFT_DEFAULT_SLOTS: readonly number[] = [0, 1, 3];
 
 export function isDraftTerminal(status: string): boolean {

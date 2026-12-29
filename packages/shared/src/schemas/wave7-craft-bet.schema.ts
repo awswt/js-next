@@ -36,7 +36,8 @@ export const CraftBetRoundViewSchema = z.object({
   isAuto: z.boolean(),
   /** 仅在该题窗口关闭（CLOSED/REWARDED）后才下发正确答案与我的得分；押注窗口 OPEN 时恒为 null，防抓包剧透！ */
   correctChoice: z.string().nullable(),
-  myPoint: z.number().int().min(0).max(16).nullable(),
+  // ref: PHASE-7-TASK-LIST.md L3849 单题得分由 seed rules 计分系数驱动，不按默认 16 分写死上限
+  myPoint: z.number().int().min(0).nullable(),
   submittedCount: z.number().int().min(0),
 });
 export type CraftBetRoundView = z.infer<typeof CraftBetRoundViewSchema>;
