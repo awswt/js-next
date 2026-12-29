@@ -25,6 +25,7 @@ import {
   type MazeStateResponse,
 } from '@js/shared';
 import { createRepositories } from '../db/repositories.js';
+import { ensureWave7ReportCardSchema } from '../db/wave7-report-card.schema.js';
 import { getAuth, requireAuth } from '../lib/auth.js';
 import { parseInput } from '../lib/errors.js';
 import { requireAuthAndUnlock } from '../lib/gameplay-unlock.js';
@@ -53,6 +54,12 @@ import {
   moveMaze,
 } from '../services/social.js';
 import { sendPlayerMail } from '../services/mail.js';
+import { ensureWave7CooldownSchema } from '../db/wave7-cooldown.schema.js';
+import {
+  assertWave7CooldownReady,
+  loadWave7CooldownConfig,
+  recordWave7CooldownOutcome,
+} from '../services/wave7-cooldowns.js';
 import { recordQuestEvent } from '../services/quests.js';
 
 export const phase5Routes: FastifyPluginAsync = async (app) => {
@@ -202,9 +209,17 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
     const body = parseInput(ArenaChallengeRequestSchema, request.body);
     const now = ctx.now();
     const seed = ctx.nextSeed();
+    await ensureWave7CooldownSchema(ctx.db);
+    const cdCfg = await loadWave7CooldownConfig(ctx.tables.dir);
     return ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
-      const result = await challengeArena(repos, ctx.tables, auth.playerId, body.defenderKind, body.defenderId, now, seed);
+      // 冷却 assert 移入 challengeArena 的玩家行锁之后执行，防止 failCount 阈值边界并发绕过
+      const result = await challengeArena(repos, ctx.tables, auth.playerId, body.defenderKind, body.defenderId, now, seed, {
+        onPlayersLocked: async () => {
+          await assertWave7CooldownReady(tx, auth.playerId, 3, cdCfg, now);
+        },
+      });
+      await recordWave7CooldownOutcome(tx, auth.playerId, 3, { kind: result.won ? 'WIN' : 'FAIL' }, cdCfg, now);
       await recordQuestEvent(repos, ctx.tables, auth.playerId, {
         activityId: 9,
         uiButtonId: 21,
@@ -272,8 +287,10 @@ export const phase5Routes: FastifyPluginAsync = async (app) => {
   app.get('/chat/history', { preHandler: requireAuth(ctx) }, async (request) => {
     const auth = getAuth(request);
     void auth;
+    // ref: PHASE-7-TASK-LIST §四 T7-C1 6. 聊天历史读取战报卡片关联表前先幂等 ensure 建表，避免新库/测试库 500
+    await ensureWave7ReportCardSchema(ctx.db);
     const repos = createRepositories(ctx.db.db);
-    return getChatHistory(repos, ctx.tables);
+    return getChatHistory(repos, ctx.tables, ctx.db.db);
   });
 
   /* ------------------------------ 秘宝迷宫 -------------------------------- */

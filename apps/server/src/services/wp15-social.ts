@@ -2195,6 +2195,7 @@ function inspectReport(raw: string): ReportInspection {
 function describeReportSource(stageId: string | null): { source: string; label: string } {
   if (stageId === WP15_DUEL_STAGE_ID) return { source: 'wp15_duel', label: '好友切磋' };
   if (stageId === WP15_PRESET_DUEL_STAGE_ID) return { source: 'wp15_preset_duel', label: '预设对决' };
+  if (stageId && stageId.startsWith('draft_duel')) return { source: 'wp15_draft_duel', label: '校场夺帅' };
   if (stageId === 'arena') return { source: 'arena', label: '神将榜' };
   if (!stageId) return { source: 'other', label: '综合战报' };
   if (stageId.startsWith('stage_')) return { source: 'campaign', label: '征战天下' };
@@ -2343,6 +2344,25 @@ export async function setReportFavorite(
     if (!publicLink) throw appError('FORBIDDEN', '该战报未公开分享，无法收藏');
   }
   const existing = await repos.wp15.reportLinks.findByReportAndPlayer(reportId, playerId);
+  if (favorite) {
+    if (existing?.favorite) {
+      // 已收藏重复请求：幂等短路返回，不触发收藏上限（保持旧测试幂等语义）
+      return { reportId, favorite: true, updatedAt: existing.updatedAt };
+    }
+    // ref: battle_report_storages.character_saved_limit = 5；收藏名额按近 72h 内有效收藏记录计算
+    const myLinks = await repos.wp15.reportLinks.listByPlayer(playerId);
+    const retentionFloor = now - 72 * 3600 * 1000;
+    const favCount = myLinks.filter((link) => link.favorite && link.updatedAt >= retentionFloor).length;
+    // ref: battle_report_storages.character_saved_limit = 5
+    const savedLimit = 5;
+    if (favCount >= savedLimit) {
+      throw appError('CONFLICT', '保存战报数量已满，无法继续保存', {
+        reason: 'SAVED_LIMIT',
+        limit: savedLimit,
+        textId: 745,
+      });
+    }
+  }
   if (existing) {
     await repos.wp15.reportLinks.updateById(existing.id, { favorite, updatedAt: now });
   } else if (favorite) {

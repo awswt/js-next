@@ -170,7 +170,7 @@ export const FormationOptionsResponseSchema = z.object({
   newbieFormations: z.array(NewbieFormationPreviewSchema).length(16),
   luoshu: z.object({
     level: NonNegInt,
-    reserved: z.literal(true),
+    reserved: z.boolean(), // CC-01：阶段7洛书阵核上线，预留标记改为布尔
     note: z.string().min(1),
   }),
 });

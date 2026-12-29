@@ -1,0 +1,1241 @@
+{
+  "sourceNote": "阵型阵核拼图为自研玩法（原版仅5个db镜像schema无配置无协议）；attribute键严格对齐js-next FormationEffectKey 9键，货币93为分解产出->突破消耗的洛书精华。",
+  "board": {
+    "width": 4,
+    "height": 4,
+    "maxBagSize": 60,
+    "mainNodeMultiplier": 1.25,
+    "cells": [
+      {
+        "x": 0,
+        "y": 0,
+        "location": 1,
+        "isMain": true
+      },
+      {
+        "x": 1,
+        "y": 0,
+        "location": 2,
+        "isMain": true
+      },
+      {
+        "x": 2,
+        "y": 0,
+        "location": 3,
+        "isMain": true
+      },
+      {
+        "x": 3,
+        "y": 0,
+        "location": 4,
+        "isMain": true
+      },
+      {
+        "x": 0,
+        "y": 1,
+        "location": 5,
+        "isMain": true
+      },
+      {
+        "x": 1,
+        "y": 1,
+        "location": 6,
+        "isMain": true
+      },
+      {
+        "x": 2,
+        "y": 1,
+        "location": 7,
+        "isMain": true
+      },
+      {
+        "x": 3,
+        "y": 1,
+        "location": 8,
+        "isMain": true
+      },
+      {
+        "x": 0,
+        "y": 2,
+        "location": 0,
+        "isMain": false
+      },
+      {
+        "x": 1,
+        "y": 2,
+        "location": 0,
+        "isMain": false
+      },
+      {
+        "x": 2,
+        "y": 2,
+        "location": 0,
+        "isMain": false
+      },
+      {
+        "x": 3,
+        "y": 2,
+        "location": 0,
+        "isMain": false
+      },
+      {
+        "x": 0,
+        "y": 3,
+        "location": 0,
+        "isMain": false
+      },
+      {
+        "x": 1,
+        "y": 3,
+        "location": 0,
+        "isMain": false
+      },
+      {
+        "x": 2,
+        "y": 3,
+        "location": 0,
+        "isMain": false
+      },
+      {
+        "x": 3,
+        "y": 3,
+        "location": 0,
+        "isMain": false
+      }
+    ]
+  },
+  "pieces": [
+    {
+      "id": 1,
+      "pieceType": 1,
+      "rank": 1,
+      "name": "破军残片",
+      "attribute": "dmgBonus",
+      "baseValue": 0.015,
+      "shape": [
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "id": 2,
+      "pieceType": 2,
+      "rank": 1,
+      "name": "玄龟甲片",
+      "attribute": "dmgReduction",
+      "baseValue": 0.012,
+      "shape": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "id": 3,
+      "pieceType": 3,
+      "rank": 1,
+      "name": "疾风灵片",
+      "attribute": "hitRate",
+      "baseValue": 0.015,
+      "shape": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 4,
+      "pieceType": 4,
+      "rank": 2,
+      "name": "嗜血魔核",
+      "attribute": "critRate",
+      "baseValue": 0.018,
+      "shape": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 5,
+      "pieceType": 5,
+      "rank": 2,
+      "name": "金刚盾魂",
+      "attribute": "blockRate",
+      "baseValue": 0.018,
+      "shape": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 6,
+      "pieceType": 6,
+      "rank": 2,
+      "name": "幻影流光",
+      "attribute": "dodgeRate",
+      "baseValue": 0.015,
+      "shape": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 7,
+      "pieceType": 7,
+      "rank": 2,
+      "name": "洞察玄晶",
+      "attribute": "critResist",
+      "baseValue": 0.016,
+      "shape": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          0
+        ]
+      ]
+    },
+    {
+      "id": 8,
+      "pieceType": 8,
+      "rank": 3,
+      "name": "龙威神玉",
+      "attribute": "initiative",
+      "baseValue": 0.02,
+      "shape": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 9,
+      "pieceType": 9,
+      "rank": 3,
+      "name": "无双战魂",
+      "attribute": "dmgBonus",
+      "baseValue": 0.024,
+      "shape": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 10,
+      "pieceType": 10,
+      "rank": 3,
+      "name": "混元道印",
+      "attribute": "counterRate",
+      "baseValue": 0.022,
+      "shape": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          0
+        ]
+      ]
+    }
+  ],
+  "initialization": [
+    {
+      "pieceType": 1,
+      "initialParam": 1,
+      "count": 2
+    },
+    {
+      "pieceType": 2,
+      "initialParam": 1,
+      "count": 2
+    },
+    {
+      "pieceType": 3,
+      "initialParam": 1,
+      "count": 2
+    },
+    {
+      "pieceType": 4,
+      "initialParam": 1,
+      "count": 2
+    },
+    {
+      "pieceType": 5,
+      "initialParam": 1,
+      "count": 2
+    },
+    {
+      "pieceType": 6,
+      "initialParam": 1,
+      "count": 2
+    },
+    {
+      "pieceType": 7,
+      "initialParam": 1,
+      "count": 2
+    },
+    {
+      "pieceType": 8,
+      "initialParam": 1,
+      "count": 1
+    },
+    {
+      "pieceType": 9,
+      "initialParam": 1,
+      "count": 1
+    },
+    {
+      "pieceType": 10,
+      "initialParam": 1,
+      "count": 1
+    }
+  ],
+  "firstUnlockBonus": {
+    "formationSetCurrency": 100
+  },
+  "upgrades": [
+    {
+      "idlevel": 1,
+      "piece_type": 1,
+      "param": 1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 2,
+      "piece_type": 1,
+      "param": 1.25,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 3,
+      "piece_type": 1,
+      "param": 1.5,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 4,
+      "piece_type": 1,
+      "param": 1.8,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 5,
+      "piece_type": 1,
+      "param": 2.1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 6,
+      "piece_type": 1,
+      "param": 2.5,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 7,
+      "piece_type": 1,
+      "param": 2.9,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 8,
+      "piece_type": 1,
+      "param": 3.4,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 9,
+      "piece_type": 1,
+      "param": 4,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 10,
+      "piece_type": 1,
+      "param": 4.7,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 1,
+      "piece_type": 2,
+      "param": 1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 2,
+      "piece_type": 2,
+      "param": 1.25,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 3,
+      "piece_type": 2,
+      "param": 1.5,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 4,
+      "piece_type": 2,
+      "param": 1.8,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 5,
+      "piece_type": 2,
+      "param": 2.1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 6,
+      "piece_type": 2,
+      "param": 2.5,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 7,
+      "piece_type": 2,
+      "param": 2.9,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 8,
+      "piece_type": 2,
+      "param": 3.4,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 9,
+      "piece_type": 2,
+      "param": 4,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 10,
+      "piece_type": 2,
+      "param": 4.7,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 1,
+      "piece_type": 3,
+      "param": 1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 2,
+      "piece_type": 3,
+      "param": 1.25,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 3,
+      "piece_type": 3,
+      "param": 1.5,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 4,
+      "piece_type": 3,
+      "param": 1.8,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 5,
+      "piece_type": 3,
+      "param": 2.1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 6,
+      "piece_type": 3,
+      "param": 2.5,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 7,
+      "piece_type": 3,
+      "param": 2.9,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 8,
+      "piece_type": 3,
+      "param": 3.4,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 9,
+      "piece_type": 3,
+      "param": 4,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 10,
+      "piece_type": 3,
+      "param": 4.7,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 1,
+      "piece_type": 4,
+      "param": 1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 2,
+      "piece_type": 4,
+      "param": 1.25,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 3,
+      "piece_type": 4,
+      "param": 1.5,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 4,
+      "piece_type": 4,
+      "param": 1.8,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 5,
+      "piece_type": 4,
+      "param": 2.1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 6,
+      "piece_type": 4,
+      "param": 2.5,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 7,
+      "piece_type": 4,
+      "param": 2.9,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 8,
+      "piece_type": 4,
+      "param": 3.4,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 9,
+      "piece_type": 4,
+      "param": 4,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 10,
+      "piece_type": 4,
+      "param": 4.7,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 1,
+      "piece_type": 5,
+      "param": 1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 2,
+      "piece_type": 5,
+      "param": 1.25,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 3,
+      "piece_type": 5,
+      "param": 1.5,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 4,
+      "piece_type": 5,
+      "param": 1.8,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 5,
+      "piece_type": 5,
+      "param": 2.1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 6,
+      "piece_type": 5,
+      "param": 2.5,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 7,
+      "piece_type": 5,
+      "param": 2.9,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 8,
+      "piece_type": 5,
+      "param": 3.4,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 9,
+      "piece_type": 5,
+      "param": 4,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 10,
+      "piece_type": 5,
+      "param": 4.7,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 1,
+      "piece_type": 6,
+      "param": 1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 2,
+      "piece_type": 6,
+      "param": 1.25,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 3,
+      "piece_type": 6,
+      "param": 1.5,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 4,
+      "piece_type": 6,
+      "param": 1.8,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 5,
+      "piece_type": 6,
+      "param": 2.1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 6,
+      "piece_type": 6,
+      "param": 2.5,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 7,
+      "piece_type": 6,
+      "param": 2.9,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 8,
+      "piece_type": 6,
+      "param": 3.4,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 9,
+      "piece_type": 6,
+      "param": 4,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 10,
+      "piece_type": 6,
+      "param": 4.7,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 1,
+      "piece_type": 7,
+      "param": 1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 2,
+      "piece_type": 7,
+      "param": 1.25,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 3,
+      "piece_type": 7,
+      "param": 1.5,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 4,
+      "piece_type": 7,
+      "param": 1.8,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 5,
+      "piece_type": 7,
+      "param": 2.1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 6,
+      "piece_type": 7,
+      "param": 2.5,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 7,
+      "piece_type": 7,
+      "param": 2.9,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 8,
+      "piece_type": 7,
+      "param": 3.4,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 9,
+      "piece_type": 7,
+      "param": 4,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 10,
+      "piece_type": 7,
+      "param": 4.7,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 1,
+      "piece_type": 8,
+      "param": 1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 2,
+      "piece_type": 8,
+      "param": 1.25,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 3,
+      "piece_type": 8,
+      "param": 1.5,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 4,
+      "piece_type": 8,
+      "param": 1.8,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 5,
+      "piece_type": 8,
+      "param": 2.1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 6,
+      "piece_type": 8,
+      "param": 2.5,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 7,
+      "piece_type": 8,
+      "param": 2.9,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 8,
+      "piece_type": 8,
+      "param": 3.4,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 9,
+      "piece_type": 8,
+      "param": 4,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 10,
+      "piece_type": 8,
+      "param": 4.7,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 1,
+      "piece_type": 9,
+      "param": 1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 2,
+      "piece_type": 9,
+      "param": 1.25,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 3,
+      "piece_type": 9,
+      "param": 1.5,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 4,
+      "piece_type": 9,
+      "param": 1.8,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 5,
+      "piece_type": 9,
+      "param": 2.1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 6,
+      "piece_type": 9,
+      "param": 2.5,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 7,
+      "piece_type": 9,
+      "param": 2.9,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 8,
+      "piece_type": 9,
+      "param": 3.4,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 9,
+      "piece_type": 9,
+      "param": 4,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 10,
+      "piece_type": 9,
+      "param": 4.7,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 1,
+      "piece_type": 10,
+      "param": 1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 2,
+      "piece_type": 10,
+      "param": 1.25,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 3,
+      "piece_type": 10,
+      "param": 1.5,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 4,
+      "piece_type": 10,
+      "param": 1.8,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 5,
+      "piece_type": 10,
+      "param": 2.1,
+      "active_limit_break": 0
+    },
+    {
+      "idlevel": 6,
+      "piece_type": 10,
+      "param": 2.5,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 7,
+      "piece_type": 10,
+      "param": 2.9,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 8,
+      "piece_type": 10,
+      "param": 3.4,
+      "active_limit_break": 1
+    },
+    {
+      "idlevel": 9,
+      "piece_type": 10,
+      "param": 4,
+      "active_limit_break": 2
+    },
+    {
+      "idlevel": 10,
+      "piece_type": 10,
+      "param": 4.7,
+      "active_limit_break": 2
+    }
+  ],
+  "upgradeResources": [
+    {
+      "id": 1,
+      "level": 1,
+      "need_treasure": 4,
+      "param0": 0,
+      "param1": 8000
+    },
+    {
+      "id": 2,
+      "level": 1,
+      "need_treasure": 5,
+      "param0": 0,
+      "param1": 200
+    },
+    {
+      "id": 3,
+      "level": 2,
+      "need_treasure": 4,
+      "param0": 0,
+      "param1": 16000
+    },
+    {
+      "id": 4,
+      "level": 2,
+      "need_treasure": 5,
+      "param0": 0,
+      "param1": 400
+    },
+    {
+      "id": 5,
+      "level": 3,
+      "need_treasure": 4,
+      "param0": 0,
+      "param1": 24000
+    },
+    {
+      "id": 6,
+      "level": 3,
+      "need_treasure": 5,
+      "param0": 0,
+      "param1": 600
+    },
+    {
+      "id": 7,
+      "level": 4,
+      "need_treasure": 4,
+      "param0": 0,
+      "param1": 32000
+    },
+    {
+      "id": 8,
+      "level": 4,
+      "need_treasure": 5,
+      "param0": 0,
+      "param1": 800
+    },
+    {
+      "id": 9,
+      "level": 5,
+      "need_treasure": 4,
+      "param0": 0,
+      "param1": 40000
+    },
+    {
+      "id": 10,
+      "level": 5,
+      "need_treasure": 5,
+      "param0": 0,
+      "param1": 1000
+    },
+    {
+      "id": 11,
+      "level": 6,
+      "need_treasure": 4,
+      "param0": 0,
+      "param1": 48000
+    },
+    {
+      "id": 12,
+      "level": 6,
+      "need_treasure": 5,
+      "param0": 0,
+      "param1": 1200
+    },
+    {
+      "id": 13,
+      "level": 7,
+      "need_treasure": 4,
+      "param0": 0,
+      "param1": 56000
+    },
+    {
+      "id": 14,
+      "level": 7,
+      "need_treasure": 5,
+      "param0": 0,
+      "param1": 1400
+    },
+    {
+      "id": 15,
+      "level": 8,
+      "need_treasure": 4,
+      "param0": 0,
+      "param1": 64000
+    },
+    {
+      "id": 16,
+      "level": 8,
+      "need_treasure": 5,
+      "param0": 0,
+      "param1": 1600
+    },
+    {
+      "id": 17,
+      "level": 9,
+      "need_treasure": 4,
+      "param0": 0,
+      "param1": 72000
+    },
+    {
+      "id": 18,
+      "level": 9,
+      "need_treasure": 5,
+      "param0": 0,
+      "param1": 1800
+    }
+  ],
+  "maxPieceLevel": 10,
+  "maxLimitBreak": 5,
+  "limitBreakEffectMultPerStage": 0.1,
+  "limitBreakResources": [
+    {
+      "id": 101,
+      "targetStage": 1,
+      "need_treasure": 93,
+      "param0": 0,
+      "param1": 50
+    },
+    {
+      "id": 102,
+      "targetStage": 1,
+      "need_treasure": 4,
+      "param0": 0,
+      "param1": 50000
+    },
+    {
+      "id": 103,
+      "targetStage": 2,
+      "need_treasure": 93,
+      "param0": 0,
+      "param1": 100
+    },
+    {
+      "id": 104,
+      "targetStage": 2,
+      "need_treasure": 4,
+      "param0": 0,
+      "param1": 100000
+    },
+    {
+      "id": 105,
+      "targetStage": 3,
+      "need_treasure": 93,
+      "param0": 0,
+      "param1": 180
+    },
+    {
+      "id": 106,
+      "targetStage": 3,
+      "need_treasure": 4,
+      "param0": 0,
+      "param1": 180000
+    },
+    {
+      "id": 107,
+      "targetStage": 4,
+      "need_treasure": 93,
+      "param0": 0,
+      "param1": 300
+    },
+    {
+      "id": 108,
+      "targetStage": 4,
+      "need_treasure": 4,
+      "param0": 0,
+      "param1": 300000
+    },
+    {
+      "id": 109,
+      "targetStage": 5,
+      "need_treasure": 93,
+      "param0": 0,
+      "param1": 500
+    },
+    {
+      "id": 110,
+      "targetStage": 5,
+      "need_treasure": 4,
+      "param0": 0,
+      "param1": 500000
+    }
+  ],
+  "decomposeRule": {
+    "baseByRank": 20,
+    "perLevelExtra": 5
+  },
+  "forgeCost": {
+    "copper": 30000,
+    "spirit": 300
+  },
+  "forgeWeights": [
+    {
+      "pieceId": 1,
+      "weight": 18
+    },
+    {
+      "pieceId": 2,
+      "weight": 18
+    },
+    {
+      "pieceId": 3,
+      "weight": 18
+    },
+    {
+      "pieceId": 4,
+      "weight": 12
+    },
+    {
+      "pieceId": 5,
+      "weight": 12
+    },
+    {
+      "pieceId": 6,
+      "weight": 12
+    },
+    {
+      "pieceId": 7,
+      "weight": 10
+    },
+    {
+      "pieceId": 8,
+      "weight": 8
+    },
+    {
+      "pieceId": 9,
+      "weight": 7
+    },
+    {
+      "pieceId": 10,
+      "weight": 5
+    }
+  ],
+  "unlockFeature": "formation",
+  "unlockMinLevel": 1
+}

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "sourceNote": "74 防沉迷系统（anti_addicteds 4行忠告 + texts 20004/20005/20006/21660 原文；注意原版 texts 914 为空行故提供 fallbackOneHourText 兜底）",
+  "adviceRows": [
+    {
+      "id": 1,
+      "content": "抵制不良游戏  拒绝盗版游戏"
+    },
+    {
+      "id": 2,
+      "content": "注意自我保护  谨防上当受骗"
+    },
+    {
+      "id": 3,
+      "content": "适度游戏益脑  沉迷游戏伤身"
+    },
+    {
+      "id": 4,
+      "content": "合理安排时间  享受健康生活"
+    }
+  ],
+  "texts": {
+    "title": "防沉迷",
+    "curfew": "未成年人在22:00到次日8:00之间无法进行游戏，请下线休息",
+    "onlineHourFmt": "您累计在线时间已满{0}小时。",
+    "fatigue": "您已经进入疲劳游戏时间，您的游戏收益将降为正常值的50％，为了您的健康，请尽快下线休息，做适当身体活动，合理安排学习生活。",
+    "fallbackOneHourText": "您已连续在线满1小时，请注意适当休息，保护身心健康。",
+    "source914IsEmpty": true
+  },
+  "rules": {
+    "defaultEnabled": false,
+    "defaultMode": "standard",
+    "envEnabledVar": "ANTI_ADDICTION_ENABLED",
+    "envModeVar": "ANTI_ADDICTION_MODE",
+    "envFcmUrlVar": "ANTI_ADDICTION_FCM_URL",
+    "curfewStartSec": 79200,
+    "curfewEndSec": 28800,
+    "nonHolidayRemindSec": 3600,
+    "nonHolidayLockSec": 5400,
+    "holidayRemindStage1Sec": 3600,
+    "holidayRemindStage2Sec": 7200,
+    "holidayLockSec": 10800,
+    "maxHeartbeatDeltaSec": 60,
+    "maxActiveSecondsCap": 86400,
+    "clientHeartbeatIntervalSec": 20,
+    "holidayDates": []
+  }
+}

@@ -84,6 +84,7 @@ import {
 } from '../services/hero-systems.js';
 import { loadWp9Tables } from '../services/wp9-modifier-loader.js';
 import { settlePlayerState } from '../services/player-state.js';
+import { consumeTrainingTalismanGate, loadWave6cPatrolConfig } from '../services/wp12-content.js';
 
 const HeroParamsSchema = z.object({ id: z.string().min(1) });
 
@@ -244,6 +245,22 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
       const now = ctx.now();
       const result = await ctx.db.withTransaction(async (tx) => {
         const repos = createRepositories(tx);
+        // Wave 6C T6C-2：练功房训练入口消耗特训符（每日前 N 次 0 消耗，之后每次消耗 perTrainingCost 张；
+        // 不足即 INSUFFICIENT_RESOURCES 回滚整个事务）。配置缺失 fail-closed。
+        if (body.action === 'train') {
+          const patrolConfig = await loadWave6cPatrolConfig(ctx.tables.dir);
+          if (!patrolConfig) {
+            throw appError('INTERNAL_ERROR', '未找到 Wave 6C 巡查配置 wave6c-patrol.json');
+          }
+          await consumeTrainingTalismanGate(
+            tx,
+            repos,
+            playerId,
+            body.times ?? 1,
+            patrolConfig,
+            now,
+          );
+        }
         const outcome = await handleTrainingAction(
           repos,
           data,

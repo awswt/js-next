@@ -1,7 +1,9 @@
-import { Heart, UserPlus } from 'lucide-react';
+import { Eye, Heart, UserPlus } from 'lucide-react';
 import type { Wp14bFriendCard } from '@js/shared';
 import { useUiStore } from '../../../stores/ui-store';
 import { wp14bSocialEventsApi } from '../../../net/wp14b-social-events-api';
+import { openCapitalFriendAssistModal } from '../capital/capital-monsters-bus';
+import { useWave7cOverlayStore } from '../../wave7/wave7c-overlay-store';
 import { ACTION_BUTTON, CHIP, refreshAfterPlayerState } from './social-shared';
 
 export function FriendCardView({
@@ -30,6 +32,16 @@ export function FriendCardView({
         <span className={CHIP}>{card.friend ? '好友' : card.online ? '在线' : '离线'}</span>
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
+        {/* ref: T7-C2 3264 行：好友/玩家卡上「查看详情」入口，打开只读详情弹窗 */}
+        <button
+          type="button"
+          data-testid={`wp14b-friend-inspect-${card.playerId}`}
+          onClick={() => useWave7cOverlayStore.getState().openInspect(card.playerId, card.name)}
+          className={ACTION_BUTTON}
+        >
+          <Eye size={14} aria-hidden="true" />
+          查看详情
+        </button>
         {card.friend ? (
           <>
             {([1, 9, 99] as const).map((count) => (
@@ -133,6 +145,14 @@ export function FriendCardView({
                 {label}
               </button>
             ))}
+            <button
+              type="button"
+              data-testid={`wp14b-friend-capital-assist-${card.playerId}`}
+              onClick={() => openCapitalFriendAssistModal(card.playerId, card.name)}
+              className={ACTION_BUTTON}
+            >
+              助战主城
+            </button>
           </>
         ) : null}
         {!card.following && !card.blocked ? (

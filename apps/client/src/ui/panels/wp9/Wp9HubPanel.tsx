@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Crown, Dumbbell, HandCoins, Landmark, Moon, ScrollText, Sparkles } from 'lucide-react';
 import type {
+  Wave6cTrainingState,
   Wp9FactionStateResponse,
   Wp9MeditationStateResponse,
   Wp9ReputationStateResponse,
@@ -9,6 +10,7 @@ import type {
 import { formatNumber } from '../../../lib/format';
 import { formatStatLabel } from '../../../lib/zh-labels';
 import { wp9Api } from '../../../net/wp9-api';
+import { wp12Api } from '../../../net/wp12-content-api';
 import { usePlayerStore } from '../../../stores/player-store';
 import { useUiStore } from '../../../stores/ui-store';
 import { ModalHeader } from '../../components/ModalChrome';
@@ -326,6 +328,8 @@ function TrainingTab() {
   const heroes = usePlayerStore((store) => store.snapshot?.heroes ?? []);
   const [heroId, setHeroId] = useState(heroes[0]?.id ?? '');
   const [state, setState] = useState<Wp9TrainingStateResponse | null>(null);
+  // Wave 6C T6C-2：练功房训练入口展示当日免费训练剩余次数与特训符持有量（服务端权威状态，静默降级）。
+  const [talismanState, setTalismanState] = useState<Wave6cTrainingState | null>(null);
   const [templateId, setTemplateId] = useState(1);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -360,6 +364,17 @@ function TrainingTab() {
     load();
   }, [load]);
 
+  const reloadTalisman = useCallback(() => {
+    void wp12Api
+      .trainingState()
+      .then(setTalismanState)
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    reloadTalisman();
+  }, [reloadTalisman]);
+
   const act = async (
     key: string,
     action: Parameters<typeof wp9Api.trainingAction>[1],
@@ -370,6 +385,7 @@ function TrainingTab() {
     try {
       const result = await wp9Api.trainingAction(heroId, action);
       setState(result.state);
+      if (action.action === 'train') reloadTalisman();
       setLastResult({
         heroExpGained: result.heroExpGained,
         eventName: result.eventName,
@@ -463,6 +479,16 @@ function TrainingTab() {
           <p className="mt-1 text-mist-400">当前槽位等级未触发修炼事件，经验加成为 0%。</p>
         )}
       </div>
+      {talismanState ? (
+        <div
+          className="rounded-xl border border-gold-300/25 bg-gold-300/10 p-2.5 text-[11px] leading-5 text-mist-200"
+          data-testid="wp9-training-talisman-hint"
+        >
+          今日免费训练剩余 {talismanState.freeRemaining}/{talismanState.freePerDay} 次 · 持有{' '}
+          {talismanState.talismanName} {talismanState.talismanOwned} 张（免费次数用尽后每次训练消耗{' '}
+          {talismanState.perTrainingCost} 张，不足时无法训练）
+        </div>
+      ) : null}
       {lastResult ? (
         <div
           className="rounded-xl border border-gold-300/30 bg-gold-300/10 p-2.5 text-[11px] leading-5 text-gold-100"

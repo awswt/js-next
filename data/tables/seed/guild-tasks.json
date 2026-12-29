@@ -1,0 +1,50 @@
+[
+  {
+    "id": "donate_1",
+    "title": "同盟捐献 I",
+    "description": "今日向同盟捐献 1 次资源。",
+    "metric": "donations_today",
+    "target": 1,
+    "rewards": [
+      { "type": "COPPER", "amount": 500 },
+      { "type": "SPIRIT", "amount": 5 }
+    ],
+    "resetPeriod": "DAILY"
+  },
+  {
+    "id": "donate_3",
+    "title": "同盟捐献 III",
+    "description": "今日完成 3 次同盟捐献。",
+    "metric": "donations_today",
+    "target": 3,
+    "rewards": [
+      { "type": "COPPER", "amount": 1200 },
+      { "type": "SPIRIT", "amount": 12 }
+    ],
+    "resetPeriod": "DAILY"
+  },
+  {
+    "id": "tech_1",
+    "title": "共研同盟科技",
+    "description": "同盟任意科技达到 1 级。",
+    "metric": "max_tech_level",
+    "target": 1,
+    "rewards": [
+      { "type": "COPPER", "amount": 800 },
+      { "type": "SPIRIT", "amount": 10 }
+    ],
+    "resetPeriod": "DAILY"
+  },
+  {
+    "id": "nation_win_1",
+    "title": "国战首胜",
+    "description": "本赛季在国战中取得 1 场胜利。",
+    "metric": "nation_wins",
+    "target": 1,
+    "rewards": [
+      { "type": "COPPER", "amount": 2000 },
+      { "type": "SPIRIT", "amount": 20 }
+    ],
+    "resetPeriod": "DAILY"
+  }
+]

@@ -22,8 +22,11 @@ export async function assertGameplayUnlocked(
   const requiredLevel = getGameplayUnlockLevel(feature);
   if (requiredLevel <= 1) return;
 
-  const repos = createRepositories(ctx.db.db);
-  const player = await repos.players.findById(playerId);
+  // 通过事务队列读取，避免与正在执行的写事务在同一 SQLite 连接上并发争用（与 withTransaction 共用写队列）
+  const player = await ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    return repos.players.findById(playerId);
+  });
   if (!player) {
     throw appError('NOT_FOUND', '玩家不存在');
   }
@@ -89,8 +92,10 @@ export function requireAuthAndResolvedMinLevel(
     const auth = getAuth(request);
     const { minLevel, label, feature } = await resolve(request);
     if (minLevel <= 1) return;
-    const repos = createRepositories(ctx.db.db);
-    const player = await repos.players.findById(auth.playerId);
+    const player = await ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return repos.players.findById(auth.playerId);
+    });
     if (!player) {
       throw appError('NOT_FOUND', '玩家不存在');
     }

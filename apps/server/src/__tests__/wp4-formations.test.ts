@@ -116,7 +116,8 @@ describe('Phase 9.5 WP4 八大阵型 + 多套阵容预设', () => {
       expect(options.formations[0]).toMatchObject({ modifierKey: 'critRate', modifierValue: 0.15, addition: 15 });
       expect(options.newbieFormations).toHaveLength(16);
       expect(options.newbieFormations.find((item) => item.id === 2)?.spots).toEqual([null, 208, 1, 1, 1, 1, 1, 1]);
-      expect(options.luoshu.reserved).toBe(true);
+      // CC-01 契约变更：阶段7洛书阵核上线解除 reserved=true 预留标记；下方 luoshuLevel===0 与 formationEffects 断言保持不变
+      expect(options.luoshu.reserved).toBe(false);
 
       // 1 级切 2 号阵（需先研习鸟翔阵科技 tech_orig_22）→ 403 PREREQUISITE_NOT_MET
       const locked = await call(app, 'PUT', '/api/v1/formation', guest.token, {

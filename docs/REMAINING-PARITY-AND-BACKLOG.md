@@ -94,3 +94,8 @@
 - **72 点将台**：`DianJiangTaiUI`。
 - **73 小秘书**：`SecretaryUI`。
 - **74 防沉迷系统**：`anti_addicteds`（仅合规上架需要时开启）。
+
+> **阶段 7 落地状态（2026-12-30 代码/三端测试/PG16 实连/独立审计复验 PASS；MuMu 16 项真机证据待补录）**：本阶段 12 项已全部落地并完成 SQLite/PG16 双栈测试与两轮独立审计收敛。
+> - 12 项对应任务卡与详细验收步骤见 [`plans/PHASE-7-TASK-LIST.md`](./plans/PHASE-7-TASK-LIST.md)：`01 → T7-A1`、`06 → T7-B1`、`41 → T7-A2`、`42 → T7-A3`、`59 → T7-D3`、`62 → T7-D1`、`63 → T7-C2`、`70 → T7-C1`、`71 → T7-E71`、`72 → T7-E72`、`73 → T7-E73`、`74 → T7-E74`。
+> - 同阶段补充项（见 `docs/ROADMAP.md` §四）：`57/58 → T7-D2`（含 `59` 联动与 `CC-03` 助威文案纠偏、`CC-05` 神赐产出）、`78 语音 → T7-E78`（`CC-02` 非空生产目录，48 条 MP3）、`D-01 视听专项 → T7-ED01`（三阶立绘差异化 + `webgl-rig-v2` Live2D 运行时扩展，严格按 SPEC D-01 白名单落地首批样板）。
+> - 6C 外部触发接缝状态：已与 `feat/wave-6c-guild-city` 完成 `monster_help` (id=4) 外部冷却接缝接线（`wave6c-capital-monsters.ts` 接入 `assertWave7CooldownReady` / `triggerExternalWave7Cooldown`，并由 `wave6c-capital-monsters.test.ts` 回归锁定）。

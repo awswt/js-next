@@ -624,6 +624,14 @@ export const WsClientMessageSchema = z.discriminatedUnion('type', [
 ]);
 export type WsClientMessage = z.infer<typeof WsClientMessageSchema>;
 
+// ref: PHASE-7-TASK-LIST §四 T7-C1 5. 聊天战报卡片（定义在 api.schema 以避免与 phase5.schema 循环依赖；phase5 处再导出）
+export const ChatBattleReportCardSchema = z.object({
+  reportId: z.string().min(1),
+  shareToken: z.string().min(1),
+  title: z.string().min(1),
+});
+export type ChatBattleReportCard = z.infer<typeof ChatBattleReportCardSchema>;
+
 export const WsServerMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('hello'),
@@ -666,6 +674,7 @@ export const WsServerMessageSchema = z.discriminatedUnion('type', [
       senderName: z.string().min(1),
       content: z.string().min(1),
       createdAt: TimestampSchema,
+      battleReport: ChatBattleReportCardSchema.nullable().optional(),
     }),
   }),
   z.object({

@@ -30,6 +30,10 @@ import {
   ReportFavoriteResponseSchema,
   ReportListQuerySchema,
   ReportListResponseSchema,
+  ReportManagerBoardResponseSchema,
+  EnsureReportShareResponseSchema,
+  PublishReportChatRequestSchema,
+  PublishReportChatResponseSchema,
   ReportShareRequestSchema,
   ReportShareResponseSchema,
   ReportViewQuerySchema,
@@ -43,6 +47,12 @@ import {
 import { createRepositories } from '../db/repositories.js';
 import { authenticateToken, extractBearerToken, getAuth, requireAuth } from '../lib/auth.js';
 import { parseInput } from '../lib/errors.js';
+import { ensureWave7ReportCardSchema } from '../db/wave7-report-card.schema.js';
+import {
+  ensureReportShareLink,
+  getReportManagerBoard,
+  publishReportToChat,
+} from '../services/wave7-report-mgr.js';
 import {
   acceptDuel,
   cancelDuel,
@@ -487,6 +497,44 @@ export const wp15SocialRoutes: FastifyPluginAsync = async (app) => {
       return shareReport(repos, auth.playerId, params.id, body, now);
     });
     return ReportShareResponseSchema.parse(response);
+  });
+
+  app.get('/reports/manager', { preHandler: authOnly }, async (request) => {
+    const auth = getAuth(request);
+    await ensureWave7ReportCardSchema(ctx.db);
+    const now = ctx.now();
+    const repos = createRepositories(ctx.db.db);
+    const response = await getReportManagerBoard(repos, auth.playerId, now);
+    return ReportManagerBoardResponseSchema.parse(response);
+  });
+
+  app.post('/reports/:id/ensure-share', { preHandler: authOnly }, async (request) => {
+    const auth = getAuth(request);
+    const params = parseInput(IdParamsSchema, request.params);
+    const now = ctx.now();
+    const response = await ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return ensureReportShareLink(repos, auth.playerId, params.id, now);
+    });
+    return EnsureReportShareResponseSchema.parse(response);
+  });
+
+  app.post('/reports/:id/publish-chat', { preHandler: authOnly }, async (request) => {
+    const auth = getAuth(request);
+    const params = parseInput(IdParamsSchema, request.params);
+    const body = parseInput(PublishReportChatRequestSchema, request.body ?? {});
+    await ensureWave7ReportCardSchema(ctx.db);
+    const now = ctx.now();
+    const response = await ctx.db.withTransaction(async (tx) => {
+      const repos = createRepositories(tx);
+      return publishReportToChat(tx, repos, ctx.tables, auth.playerId, params.id, body, now);
+    });
+    try {
+      app.wsHub.broadcastChatMessage(response.chatMessage);
+    } catch {
+      // 广播失败不影响已落库的战报分享，玩家拉历史仍可看到
+    }
+    return PublishReportChatResponseSchema.parse(response);
   });
 
   app.get('/reports/:id/view', async (request) => {

@@ -48,6 +48,12 @@ import { loadPlayerBattleContext } from '../services/battle-context.js';
 import { settlePlayerState, utcDateString } from '../services/player-state.js';
 import { applyRewards, mergeRewards, multiplyRewards } from '../services/rewards.js';
 import { recordQuestEvent } from '../services/quests.js';
+import { ensureWave7CooldownSchema } from '../db/wave7-cooldown.schema.js';
+import {
+  assertWave7CooldownReady,
+  loadWave7CooldownConfig,
+  recordWave7CooldownOutcome,
+} from '../services/wave7-cooldowns.js';
 
 function stageOrder(chapter: number, index: number): number {
   return chapter * 1000 + index;
@@ -152,6 +158,8 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
     const auth = getAuth(request);
     const body = parseInput(CampaignChallengeRequestSchema, request.body);
     const now = ctx.now();
+    await ensureWave7CooldownSchema(ctx.db);
+    const cdCfg = await loadWave7CooldownConfig(ctx.tables.dir);
 
     const response: CampaignResultResponse = await ctx.db.withTransaction(async (tx) => {
       const repos = createRepositories(tx);
@@ -181,6 +189,8 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
       if (battleContext.units.length === 0) {
         throw appError('FORMATION_INVALID', '请先布阵再挑战关卡');
       }
+      // 解锁/前置校验全部通过后再判冷却，避免失败冷却掩盖 STAGE_LOCKED 等前置错误
+      await assertWave7CooldownReady(tx, auth.playerId, 1, cdCfg, now);
       const enemyUnits = buildEnemyUnits(stage.enemies, ctx.tables);
       // seed 只能由权威服务端生成（生产为 crypto 随机 uint32，测试可注入确定性种子源）。
       const seed = ctx.nextSeed();
@@ -191,6 +201,7 @@ export const campaignRoutes: FastifyPluginAsync = async (app) => {
         ...(battleContext.spiritBeast ? { spiritBeasts: { PLAYER: battleContext.spiritBeast } } : {}),
       });
       const won = battleReport.summary.winnerSide === 'PLAYER';
+      await recordWave7CooldownOutcome(tx, auth.playerId, 1, { kind: won ? 'WIN' : 'FAIL' }, cdCfg, now);
       const stageConditions = getStageSpecialConditions(ctx.tables, stage.id);
       const conditionEvaluation = evaluateCampaignConditions(stageConditions, {
         report: battleReport,

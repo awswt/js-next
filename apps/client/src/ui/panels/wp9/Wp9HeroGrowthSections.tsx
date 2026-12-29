@@ -354,6 +354,21 @@ export function Wp9OrangeQuestSection() {
         </div>
       </div>
 
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-gold-300/25 bg-gold-300/8 p-2.5">
+        <div className="min-w-0 text-[11px] leading-5 text-mist-200">
+          <b className="text-[12px] text-gold-100">高级招募任务线 · 明月 / 赵云</b>
+          <span className="ml-2 text-mist-300">按步推进，领元宝档与紫将奖励</span>
+        </div>
+        <button
+          type="button"
+          data-testid="wp9-open-premium-quests"
+          onClick={() => useUiStore.getState().openModal({ type: 'premium-quests' })}
+          className={`min-h-[44px] shrink-0 rounded-xl border border-gold-300/45 bg-gold-300/15 px-3 text-[12px] font-semibold text-gold-100 ${FOCUS_RING}`}
+        >
+          进入任务线
+        </button>
+      </div>
+
       <div className="grid grid-cols-2 gap-1.5" role="tablist" aria-label="橙将任务链">
         {data.chains.map((chain) => {
           const active = chain.key === activeChain?.key;

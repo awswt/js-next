@@ -16,6 +16,9 @@ import {
   Swords,
   UsersRound,
 } from 'lucide-react';
+import { TeamfightPointsCard } from '../../wave7/TeamfightPointsCard';
+import { CraftBetEntrySection } from './CraftBetSection';
+import { CraftSupportRewardCard } from './CraftSupportRewardCard';
 import type {
   Wp13CraftSupportMatchType,
   Wp13CraftSupportResponse,
@@ -297,7 +300,8 @@ export function Wp13CrossServerSection({
       useUiStore.getState().pushToast({
         tone: 'success',
         title: '争霸赛助威成功',
-        message: `第 ${response.support.turn + 1} 回合助威 ${response.support.targetName} · 加成 +${response.support.bonusRate.toFixed(1)}%`,
+        // ref: 契约变更 CC-03：原断言 WP13 早期误读 bonusRate 为加成百分比 → 原版 texts 20738/20740 助威获胜奖励文案
+        message: `支持成功。如果您支持的选手获胜，您将获得支持奖励（${Math.floor(response.support.moneyBonus / 10000)}万钱币 + 金钻 ${response.support.diamondBonus}）。`,
       });
     });
 
@@ -365,6 +369,7 @@ export function Wp13CrossServerSection({
                 </div>
               ) : null}
             </div>
+            <TeamfightPointsCard />
             {!teamfight.signed || !profile ? (
               <div className="mt-2 flex flex-wrap gap-2">
                 <SealButton
@@ -504,7 +509,7 @@ export function Wp13CrossServerSection({
                 <span className="text-[11px] text-gold-200">
                   {context.craftType === null
                     ? '当前阶段未开放助威'
-                    : `阶段 ${context.status} · 预览加成 +${context.bonusRate.toFixed(1)}%`}
+                    : `阶段 ${context.status} · 预览获胜奖励约 ${Number(context.bonusRate.toFixed(1))}万钱币`}
                 </span>
               </div>
             ))}
@@ -597,16 +602,18 @@ export function Wp13CrossServerSection({
             ) : null}
             {lastCraftSupport ? (
               <div className="text-[11px] text-gold-200">
-                本次助威：{lastCraftSupport.targetName}
-                {lastCraftSupport.targetPlayerId} · +{lastCraftSupport.bonusRate.toFixed(1)}%
+                本次助威：{lastCraftSupport.targetName} · 获胜奖励{' '}
+                {Math.floor(lastCraftSupport.moneyBonus / 10000)}万钱币 + 金钻 {lastCraftSupport.diamondBonus}
               </div>
             ) : null}
             {(craft.mySupports ?? []).slice(0, 6).map((support) => (
               <div key={support.id} className="text-[11px] text-mist-400">
-                回合 {support.turn + 1} · {support.targetName} · +
-                {support.bonusRate.toFixed(1)}% · {formatDateTime(support.supportedAt)}
+                回合 {support.turn + 1} · {support.targetName} · 获胜奖励{' '}
+                {Math.floor(support.moneyBonus / 10000)}万钱币 · {formatDateTime(support.supportedAt)}
               </div>
             ))}
+            <CraftSupportRewardCard />
+            <CraftBetEntrySection />
             {(craft.supportRank ?? []).slice(0, 8).map((entry) => (
               <div
                 key={`${entry.matchType}:${entry.playerId}`}
@@ -617,7 +624,7 @@ export function Wp13CrossServerSection({
                   {entry.name}
                 </span>
                 <span className="text-gold-200">
-                  +{entry.bonusRate.toFixed(1)}% · {entry.supportCount} 次助威
+                  支持热度 {Number(entry.bonusRate.toFixed(1)).toLocaleString('en-US')} · {entry.supportCount} 次助威
                 </span>
               </div>
             ))}

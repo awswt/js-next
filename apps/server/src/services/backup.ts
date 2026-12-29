@@ -24,6 +24,7 @@ import {
   type BackupTableRows,
 } from '../db/backup-repository.js';
 import { canonicalizeBackupRows } from '../db/hero-id-migration.js';
+import { ensureWave7FormationCoreSchema } from '../db/wave7-formation-core.schema.js';
 import { appError } from '../lib/errors.js';
 import { getPlayerState } from './player-state.js';
 
@@ -132,6 +133,8 @@ export async function exportPlayerBackup(
   now: number,
   jwtSecret?: string,
 ): Promise<PlayerBackup> {
+  // 洛书阵核两张个人养成表走阶段 7 运行时 ensure 建表；备份导出前确保它们已存在。
+  await ensureWave7FormationCoreSchema(db);
   const rows = await db.withTransaction((tx) => exportPlayerRows(tx, playerId));
   if (rows.players.length === 0) throw appError('NOT_FOUND', '玩家不存在');
   const payload = { schemaVersion: 1 as const, exportedAt: now, playerId, tables: rows } as PlayerBackup;
@@ -154,6 +157,8 @@ export async function importPlayerBackup(
   now: number,
   security: BackupImportSecurityOptions = {},
 ): Promise<BackupImportResponse> {
+  // 空库恢复旧存档时两张阵核养成表可能尚未建表，恢复前先幂等 ensure。
+  await ensureWave7FormationCoreSchema(db);
   if (backup.playerId !== auth.playerId) invalid('存档不属于当前账号');
 
   // 生产模式（ENABLE_GM=false）强制验签：防止任意玩家手改导出 JSON 刷资源/等级绕过 GM 开关。
