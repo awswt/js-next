@@ -1,6 +1,6 @@
 /**
  * T7-C1 70 全服战报管理 后端测试（先红后绿）。
- * ref: PHASE-7-TASK-LIST §四 T7-C1 8. 先红后绿测试清单（#1~#9）
+ * ref: PHASE-7-TASK-LIST §四 T7-C1 8. 先红后绿测试清单（#1~#9；#10 锁定 WS 订阅/广播口径）
  * ref: battle_report_storages (character_recent_limit=5, character_saved_limit=5, store_period_length=259200s)
  */
 import { describe, expect, it } from 'vitest';
@@ -15,6 +15,8 @@ import {
   ReportManagerBoardResponseSchema,
   ReportShareResponseSchema,
   ReportViewResponseSchema,
+  WS_CHANNELS,
+  WsClientMessageSchema,
   WsServerMessageSchema,
 } from '@js/shared';
 import { buildApp } from '../app.js';
@@ -480,6 +482,135 @@ describe('Wave 7C T7-C1 battle report manager', () => {
     const forged = await ctx.app.inject({ method: 'GET', url: '/api/v1/reports/rp_url/view?token=wrong_token_123' });
     expect(forged.statusCode).toBeGreaterThanOrEqual(400);
     expect((forged.json() as { report?: unknown }).report ?? null).toBeNull();
+    await ctx.app.close();
+  });
+
+  it('#10 WS 集成：publishReportToChat 的 chat:message 战报卡片对订阅 chat 与未订阅连接均送达（WS_CHANNELS 无 world，chat:message 走 sendToAll）', async () => {
+    // ref: packages/shared/src/schemas/api.schema.ts:594 WS_CHANNELS = ['notifications','chat','arena','battle']（无 'world'）
+    // ref: apps/server/src/ws/hub.ts:134-140 sendToAll 与 hub.ts:196 chat:send → sendToAll（既有世界聊天广播口径）
+    // ref: apps/client/src/net/ws.ts:33 DEFAULT_CHANNELS = ['notifications']（客户端默认只订阅 notifications，不订阅 chat/world）
+    // ref: 任务书 PHASE-7-TASK-LIST.md:2671-2681 片段要求 entry.channels.has('world')，
+    //      但 WsChannel 无 world 订阅频道（world 只是 ChatMessageState.channel 字段值），按频道过滤会让所有真实客户端收不到战报卡片；
+    //      故选定语义：与 chat:send 一致 sendToAll，全部在线连接广播。
+    expect([...WS_CHANNELS]).toEqual(['notifications', 'chat', 'arena', 'battle']);
+    expect((WS_CHANNELS as readonly string[]).includes('world')).toBe(false);
+    expect(WsClientMessageSchema.safeParse({ type: 'subscribe', channels: ['world'] }).success).toBe(false);
+    expect(WsClientMessageSchema.safeParse({ type: 'subscribe', channels: ['chat'] }).success).toBe(true);
+
+    const ctx = await createTestApp();
+    const a = await registerPlayer(ctx.app, 'rmgr_ws_chat_a');
+    const b = await registerPlayer(ctx.app, 'rmgr_ws_chat_b');
+    await insertReport(ctx.app, a.playerId, 'rp_ws_chat', ctx.now());
+    const address = await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+
+    interface WsFrame {
+      type: string;
+      message?: { id?: number; battleReport?: { reportId?: string; shareToken?: string; title?: string } | null };
+    }
+    const openWs = (token: string) => {
+      const ws = new WebSocket(`${address.replace(/^http/, 'ws')}/ws?token=${encodeURIComponent(token)}`);
+      const frames: WsFrame[] = [];
+      const waiters: Array<{ pred: (f: WsFrame) => boolean; resolve: (f: WsFrame) => void }> = [];
+      ws.addEventListener('message', (ev) => {
+        let parsed: WsFrame;
+        try {
+          parsed = WsServerMessageSchema.parse(JSON.parse(String(ev.data))) as WsFrame;
+        } catch {
+          return;
+        }
+        frames.push(parsed);
+        for (const w of [...waiters]) {
+          if (w.pred(parsed)) {
+            waiters.splice(waiters.indexOf(w), 1);
+            w.resolve(parsed);
+          }
+        }
+      });
+      const waitFor = (pred: (f: WsFrame) => boolean, label: string, timeoutMs = 3000): Promise<WsFrame> => {
+        const hit = frames.find(pred);
+        if (hit) return Promise.resolve(hit);
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error(`WS 等待超时：${label}`)), timeoutMs);
+          waiters.push({
+            pred,
+            resolve: (f) => {
+              clearTimeout(timer);
+              resolve(f);
+            },
+          });
+        });
+      };
+      const open = new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('WS open timeout')), 3000);
+        ws.addEventListener('open', () => {
+          clearTimeout(timer);
+          resolve();
+        });
+        ws.addEventListener('error', () => {
+          clearTimeout(timer);
+          reject(new Error('WS error'));
+        });
+      });
+      const close = (): Promise<void> =>
+        new Promise((resolve) => {
+          if (ws.readyState === 3) {
+            resolve();
+            return;
+          }
+          ws.addEventListener('close', () => resolve());
+          ws.close();
+        });
+      return { ws, frames, open, waitFor, close };
+    };
+
+    const wsChat = openWs(a.token);
+    const wsDefault = openWs(b.token);
+    await Promise.all([wsChat.open, wsDefault.open]);
+
+    // 连接 1 显式订阅 chat 频道并收到确认。
+    wsChat.ws.send(JSON.stringify({ type: 'subscribe', channels: ['chat'] }));
+    const subscribed = await wsChat.waitFor((f) => f.type === 'subscribed', 'subscribed ack');
+    expect(subscribed).toEqual({ type: 'subscribed', channels: ['chat'] });
+    // 顺序屏障：两个连接各自 ping→pong，确保握手/订阅处理完毕。
+    for (const conn of [wsChat, wsDefault]) {
+      conn.ws.send(JSON.stringify({ type: 'ping', clientTime: 7 }));
+      const pong = await conn.waitFor((f) => f.type === 'pong', 'pong');
+      expect(pong).toMatchObject({ type: 'pong', clientTime: 7 });
+    }
+    // wsDefault（仅默认 notifications，未订阅 chat）保持在线。
+    expect(wsDefault.ws.readyState).toBe(1);
+
+    const published = await inject(ctx.app, PublishReportChatResponseSchema, {
+      method: 'POST',
+      url: '/api/v1/reports/rp_ws_chat/publish-chat',
+      headers: a.headers,
+      payload: { requestId: 'req-ws-chat-001' },
+    });
+    expect(published.chatMessage.battleReport?.reportId).toBe('rp_ws_chat');
+
+    // 正向：订阅 chat 的连接收到 publishReportToChat 广播的 chat:message 战报卡片负载。
+    const frameChat = await wsChat.waitFor((f) => f.type === 'chat:message', 'wsChat chat:message');
+    expect(frameChat.message).toEqual(published.chatMessage);
+    expect(frameChat.message?.battleReport?.reportId).toBe('rp_ws_chat');
+    expect(frameChat.message?.battleReport?.shareToken).toBe(published.chatMessage.battleReport?.shareToken);
+
+    // 选定语义（sendToAll）：未订阅 chat 的默认连接同样收到 chat:message 战报卡片（与 chat:send 一致）。
+    const frameDefault = await wsDefault.waitFor((f) => f.type === 'chat:message', 'wsDefault chat:message');
+    expect(frameDefault.message).toEqual(published.chatMessage);
+
+    // 边界：未订阅/已断开连接不再计入投递数——断开 wsDefault 后 broadcastChatMessage 仅投递给剩余 1 个在线连接。
+    await wsDefault.close();
+    let connected = ctx.app.wsHub.connectionCount();
+    for (let i = 0; i < 40 && connected !== 1; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      connected = ctx.app.wsHub.connectionCount();
+    }
+    expect(connected).toBe(1);
+    expect(ctx.app.wsHub.broadcastChatMessage(published.chatMessage)).toBe(1);
+    const second = await wsChat.waitFor((f) => f.type === 'chat:message' && f !== frameChat, 'wsChat second chat:message');
+    expect(second.message).toEqual(published.chatMessage);
+
+    await wsChat.close();
     await ctx.app.close();
   });
 });
