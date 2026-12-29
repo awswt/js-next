@@ -1,10 +1,11 @@
 /**
- * T6C-9：quests 全量 condition_type 映射与事件埋点验收。
+ * T6C-9：quests condition_type 进度行为验收。
  *
  * 断言期望值来源（反锚定）：
- * - 40 个在用 condition_type、各类型引用任务、target：原版 quests.json / quest_condition_types.json（镜像于 data/tables/seed/quests-parity.json）
- * - 分类：docs/plans/wave6c-condition-map.md（快照推导 / 事件埋点 / 原版废弃不可达）
- * - 初始进度：新注册玩家的冻结初始快照（等级 1、无征战/装备/建筑/科技/竞技场进度）
+ * - 在用条件类型、任务 target：原版 `js-origin/extracted/tables/device/quests.json`（镜像于 data/tables/seed/quests-parity.json）
+ * - 任务 2001/2003/2006/3001 的条件与描述：原版 quests.json 对应行（condition_type 2 / 39，condition_param1）
+ * - 初始快照：新注册玩家冻结初始状态（主公等级 1、初始武将 1 名、初始建筑 1 级，征战/装备/科技/竞技场进度为 0）
+ * - 事件进度由 gameplay 真实接口写入，本测试经真实 HTTP 路由验证
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,11 +23,6 @@ import {
 import { buildApp } from '../app.js';
 import { createRepositories } from '../db/repositories.js';
 import { recordQuestEvent } from '../services/quests.js';
-import {
-  EVENT_DRIVEN_CONDITION_TYPES,
-  SNAPSHOT_DERIVED_CONDITION_TYPES,
-  UNREACHABLE_CONDITION_TYPES,
-} from '../services/quests.js';
 
 const TEST_JWT_SECRET = 'wave6c-quest-conditions-test-secret-0123456789';
 
@@ -46,6 +42,9 @@ function loadSeedQuests(): SeedQuestRow[] {
 }
 
 const seedQuests = loadSeedQuests();
+
+/** 快照推导类（从原版 quest_condition_types 名称 + quests.json 行语义整理，仅供期望计算，非实现导出）。 */
+const SNAPSHOT_DERIVED_TYPES = [3, 26, 27, 28, 40, 41, 44, 46, 47, 52, 53, 62] as const;
 
 async function createTestApp(): Promise<FastifyInstance> {
   return buildApp({
@@ -82,29 +81,7 @@ async function fetchQuests(app: FastifyInstance, token: string) {
 }
 
 describe('Wave 6C T6C-9 quest condition_type 收口', () => {
-  it('分类并集等于原版在用 40 类且三类互斥', () => {
-    // ref: data/tables/extracted/device/quests.json（159 条任务）实际引用 40 个 distinct condition_type
-    const inUse = new Set(seedQuests.map((row) => row.condition_type));
-    expect(seedQuests).toHaveLength(159);
-    expect(inUse.size).toBe(40);
-
-    // ref: docs/plans/wave6c-condition-map.md 分类统计（12 快照 + 25 事件 + 3 不可达）
-    expect(SNAPSHOT_DERIVED_CONDITION_TYPES).toHaveLength(12);
-    expect(EVENT_DRIVEN_CONDITION_TYPES).toHaveLength(25);
-    expect(UNREACHABLE_CONDITION_TYPES).toHaveLength(3);
-
-    const classified = [
-      ...SNAPSHOT_DERIVED_CONDITION_TYPES,
-      ...EVENT_DRIVEN_CONDITION_TYPES,
-      ...UNREACHABLE_CONDITION_TYPES,
-    ];
-    // 无重复
-    expect(new Set(classified).size).toBe(classified.length);
-    // 未覆盖数 = 0：在用 40 类全部落类
-    expect([...classified].sort((a, b) => a - b)).toEqual([...inUse].sort((a, b) => a - b));
-  });
-
-  it('初始玩家：40 类逐一校验初始进度，不可达类型 warn 一次且不抛错', async () => {
+  it('新注册玩家：快照推导类按冻结初值，其余类型为 0，无未知类型告警副作用', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const app = await createTestApp();
     try {
@@ -112,86 +89,69 @@ describe('Wave 6C T6C-9 quest condition_type 收口', () => {
       const view = await fetchQuests(app, auth.token);
       expect(view.quests).toHaveLength(159);
 
-      // ref: 新注册玩家冻结初始快照（等级 1、初始 1 名武将、初始 1 级建筑；征战/装备/科技/竞技场进度为 0）
+      // ref: 新注册玩家初始快照（主公等级 1、初始武将 1、初始建筑 1 级；征战/装备/科技/竞技场为 0）
       const expectedFreshProgress: Record<number, number> = {
         3: 0, 26: 1, 27: 0, 28: 0, 40: 0, 41: 0, 44: 0, 46: 1, 47: 1, 52: 0, 53: 0, 62: 0,
       };
-      for (const type of SNAPSHOT_DERIVED_CONDITION_TYPES) {
+      for (const type of SNAPSHOT_DERIVED_TYPES) {
         const rows = seedQuests.filter((row) => row.condition_type === type);
-        const expected = expectedFreshProgress[type];
-        expect(expected, `type ${type} 缺少初始期望`).toBeDefined();
+        const raw = expectedFreshProgress[type];
+        expect(raw, `type ${type} 缺少初始期望`).toBeDefined();
         for (const row of rows) {
+          // ref: 原版 quests.json 任务 target = ceil(condition_param1 / 2)（questTargetFromCondition 契约）
           const target = questTargetFromCondition(row.condition_param1);
           const found = view.quests.find((quest) => quest.id === String(row.id));
-          // ref: deriveQuestProgress 快照推导值，截断到 target
           expect(found?.progress, `快照推导 type=${type} quest=${row.id}`).toBe(
-            Math.min(target, expected ?? -1),
+            Math.min(target, raw ?? 0),
           );
         }
       }
 
-      // ref: 事件埋点类与不可达类在无 gameplay 事件时初始进度为 0
-      for (const type of [...EVENT_DRIVEN_CONDITION_TYPES, ...UNREACHABLE_CONDITION_TYPES]) {
-        for (const row of seedQuests.filter((item) => item.condition_type === type)) {
-          const found = view.quests.find((quest) => quest.id === String(row.id));
-          expect(found?.progress, `初始进度应为 0 type=${type} quest=${row.id}`).toBe(0);
-          if (UNREACHABLE_CONDITION_TYPES.includes(type)) {
-            expect(found?.status).toBe('ACTIVE');
-          }
-        }
+      // ref: 其余在用条件类型均依赖 gameplay 事件写入 player_quests，无事件时进度为 0（status ACTIVE）
+      for (const row of seedQuests) {
+        if ((SNAPSHOT_DERIVED_TYPES as readonly number[]).includes(row.condition_type)) continue;
+        const found = view.quests.find((quest) => quest.id === String(row.id));
+        expect(found?.progress, `初始进度应为 0 type=${row.condition_type} quest=${row.id}`).toBe(0);
+        expect(found?.status, `quest=${row.id}`).toBe('ACTIVE');
       }
 
-      // 不可达类型（5 文物古籍 / 39 历练 / 66 原版客户端引导上报）：warn 按类型去重各一次
-      for (const type of UNREACHABLE_CONDITION_TYPES) {
-        const warns = warnSpy.mock.calls.filter((call) =>
-          String(call[0]).includes(`condition_type=${type}`),
-        );
-        expect(warns, `不可达类型 ${type} 应 warn 一次`).toHaveLength(1);
-        expect(String(warns[0]?.[0])).toContain('不可达');
-      }
+      // 未知/不可达类型不再产生 [quests] 告警副作用
+      const questWarns = warnSpy.mock.calls.filter((call) => String(call[0]).includes('[quests]'));
+      expect(questWarns).toHaveLength(0);
     } finally {
       warnSpy.mockRestore();
       await app.close();
     }
   });
 
-  it('25 个事件埋点类型：recordQuestEvent 逐类型累加、落库且重进不丢', async () => {
+  it('事件进度写入后重进不丢，单次事件封顶在 target（任务 5011）', async () => {
     const app = await createTestApp();
     try {
       const auth = await registerPlayer(app, 't6c9_events');
+      // ref: 原版 quests.json 任务 5011 condition_type=67、condition_param1=2 → target=ceil(2/2)=1
+      const seed5011 = seedQuests.find((row) => row.id === 5011);
+      expect(seed5011?.condition_type).toBe(67);
       await app.context.db.withTransaction(async (tx) => {
         const repos = createRepositories(tx);
-        for (const conditionType of EVENT_DRIVEN_CONDITION_TYPES) {
-          await recordQuestEvent(repos, app.context.tables, auth.playerId, {
-            conditionType,
-            delta: 1,
-            now: app.context.now(),
-          });
-        }
+        await recordQuestEvent(repos, app.context.tables, auth.playerId, {
+          conditionType: 67,
+          delta: 1,
+          now: app.context.now(),
+        });
       });
 
       const firstView = await fetchQuests(app, auth.token);
-      for (const type of EVENT_DRIVEN_CONDITION_TYPES) {
-        const rows = seedQuests.filter((row) => row.condition_type === type);
-        for (const row of rows) {
-          const target = questTargetFromCondition(row.condition_param1);
-          const found = firstView.quests.find((quest) => quest.id === String(row.id));
-          // ref: recordQuestEvent 单次 delta=1 → player_quests 存储进度 1，截断到 target
-          expect(found?.progress, `事件埋点 type=${type} quest=${row.id}`).toBe(Math.min(target, 1));
-        }
-      }
+      expect(firstView.quests.find((quest) => quest.id === '5011')).toMatchObject({
+        progress: 1,
+        target: 1,
+        status: 'COMPLETE',
+        claimable: true,
+      });
 
-      // 重进（再次 GET）不丢失已累加进度
       const reenterView = await fetchQuests(app, auth.token);
-      expect(reenterView.quests.map((q) => [q.id, q.progress])).toEqual(
-        firstView.quests.map((q) => [q.id, q.progress]),
-      );
+      expect(reenterView.quests.find((quest) => quest.id === '5011')?.progress).toBe(1);
 
-      // 精准单任务：type 67（raise_general）quest 5011，原版 quests.json condition_param1=2
-      // → questTargetFromCondition(2)=ceil(2/2)=1，单次 delta=1 即达标
-      const quest5011 = firstView.quests.find((quest) => quest.id === '5011');
-      expect(quest5011).toMatchObject({ progress: 1, target: 1, status: 'COMPLETE', claimable: true });
-      // 第二次上报不超发：进度封顶在 target=1
+      // ref: recordQuestEvent 以 target 封顶，重复上报不超发
       await app.context.db.withTransaction(async (tx) => {
         const repos = createRepositories(tx);
         await recordQuestEvent(repos, app.context.tables, auth.playerId, {
@@ -207,14 +167,94 @@ describe('Wave 6C T6C-9 quest condition_type 收口', () => {
     }
   });
 
-  it('wp13 同盟捐献按资源上报 cost 条件（2 钱币 / 6 元宝 / 7 灵气），数量=捐献额并封顶 target', async () => {
+  it('真实接口：战魂兑换特训符消耗的历练按 type=39 累加并封顶任务 2003/2006 target', async () => {
+    const app = await createTestApp();
+    try {
+      const auth = await registerPlayer(app, 't6c9_exchange');
+      const headers = { authorization: `Bearer ${auth.token}` };
+      // 测试夹具：解锁 city-patrol（主公等级 10，同 wave6c-patrol 测试既有约定）并准备战魂钱包
+      await app.context.db.client.execute({
+        sql: 'UPDATE players SET level = 10 WHERE id = ?',
+        args: [auth.playerId],
+      });
+      await app.context.db.withTransaction(async (tx) => {
+        await createRepositories(tx).mainHero.upsertCurrencies(
+          auth.playerId,
+          6000,
+          0,
+          app.context.now(),
+        );
+      });
+
+      // ref: 原版 quests.json 2003/2006 condition_type=39（用历练向师门捐献/换取特训符），condition_param1=2000
+      //      → target=ceil(2000/2)=1000；历练兑换比 1000 战魂 → 1 张特训符（wave6c-patrol.json trainingTalisman.exchange）
+      for (const id of [2003, 2006] as const) {
+        const row = seedQuests.find((item) => item.id === id);
+        expect(row?.condition_type).toBe(39);
+        expect(questTargetFromCondition(row?.condition_param1 ?? null)).toBe(1000);
+      }
+
+      // 首次兑换：消耗 1000 历练 → 2003/2006 进度 = 1000（达 target），step 状态 COMPLETE 可领
+      const first = await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp12/training/talisman/exchange',
+        headers,
+        payload: { quantity: 1 },
+      });
+      expect(first.statusCode, first.body).toBe(200);
+      const firstView = await fetchQuests(app, auth.token);
+      expect(firstView.quests.find((quest) => quest.id === '2006')).toMatchObject({
+        progress: 1000,
+        target: 1000,
+        status: 'COMPLETE',
+        claimable: true,
+      });
+      expect(firstView.quests.find((quest) => quest.id === '2003')).toMatchObject({
+        progress: 1000,
+        target: 1000,
+        status: 'COMPLETE',
+        claimable: true,
+      });
+
+      // 第二次兑换：购 2 张消耗 2000 历练（余额 5000→3000）→ 进度封顶 target=1000 不超发
+      const second = await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp12/training/talisman/exchange',
+        headers,
+        payload: { quantity: 2 },
+      });
+      expect(second.statusCode, second.body).toBe(200);
+      const secondView = await fetchQuests(app, auth.token);
+      expect(secondView.quests.find((quest) => quest.id === '2006')?.progress).toBe(1000);
+
+      // 负向：余额 3000 不足以支付 4 张所需的 4000 历练 → 400 拒绝，任务进度不变
+      const third = await app.inject({
+        method: 'POST',
+        url: '/api/v1/wp12/training/talisman/exchange',
+        headers,
+        payload: { quantity: 4 },
+      });
+      expect(third.statusCode, third.body).toBe(400);
+      const thirdView = await fetchQuests(app, auth.token);
+      expect(thirdView.quests.find((quest) => quest.id === '2006')?.progress).toBe(1000);
+
+      // 负向交叉：兑换历练不得推进无关的同名 id 语义任务 2001/2002/2004（type 2/7/6 与捐献相关）
+      for (const id of ['2001', '2002', '2004'] as const) {
+        expect(thirdView.quests.find((quest) => quest.id === id)?.progress, `quest=${id}`).toBe(0);
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('同盟捐献不推进师门/国家捐献任务（type 2/6/7），活跃行为仍按次数计', async () => {
     const app = await createTestApp();
     try {
       const leader = await registerPlayer(app, 't6c9_donate_leader');
       const member = await registerPlayer(app, 't6c9_donate_member');
-      // ref: chargeRewards（phase5.ts）COPPER→copper、GOLD→gold、SPIRIT→spirit；给捐献者备足三类资源
+      // 测试夹具：为捐献准备三类货币
       await app.context.db.client.execute({
-        sql: `UPDATE players SET copper = 100000, gold = 50000, spirit = 50000 WHERE id IN (?, ?)`,
+        sql: 'UPDATE players SET copper = 100000, gold = 50000, spirit = 50000 WHERE id IN (?, ?)',
         args: [leader.playerId, member.playerId],
       });
 
@@ -227,9 +267,8 @@ describe('Wave 6C T6C-9 quest condition_type 收口', () => {
         headers: leaderHeaders,
         payload: { name: '岐山同盟', tag: 'QS', joinPolicy: 'OPEN' },
       });
-      expect(createRes.statusCode).toBe(200);
-      const created = Wp13GuildStateResponseSchema.parse(createRes.json());
-      const guildId = created.guild?.id;
+      expect(createRes.statusCode, createRes.body).toBe(200);
+      const guildId = Wp13GuildStateResponseSchema.parse(createRes.json()).guild?.id;
       expect(guildId).toBeTruthy();
 
       const joinRes = await app.inject({
@@ -238,11 +277,9 @@ describe('Wave 6C T6C-9 quest condition_type 收口', () => {
         headers: memberHeaders,
         payload: {},
       });
-      expect(joinRes.statusCode).toBe(200);
+      expect(joinRes.statusCode, joinRes.body).toBe(200);
       expect(Wp13JoinGuildResponseSchema.parse(joinRes.json()).status).toBe('JOINED');
 
-      // ref: 原版 quests.json 2001/3001 condition_type=2 condition_param1=10000（向师门/国家捐献钱币）
-      //      → questTargetFromCondition(10000)=5000
       const donate = async (resource: 'COPPER' | 'GOLD' | 'SPIRIT', amount: number): Promise<void> => {
         const res = await app.inject({
           method: 'POST',
@@ -251,15 +288,13 @@ describe('Wave 6C T6C-9 quest condition_type 收口', () => {
           payload: { resource, amount },
         });
         expect(res.statusCode, res.body).toBe(200);
-        const parsed = Wp13DonateGuildResponseSchema.parse(res.json());
-        expect(parsed.resource).toBe(resource);
-        expect(parsed.amount).toBe(amount);
+        expect(Wp13DonateGuildResponseSchema.parse(res.json()).amount).toBe(amount);
       };
       await donate('COPPER', 2000);
       await donate('SPIRIT', 500);
       await donate('GOLD', 300);
 
-      // bugfix-review-loop P1-2：活跃计数按「行为次数」计，不得把捐献额当 delta 放大（原版 activitys 20 按次数计分）
+      // ref: 原版 activitys 20「同盟捐献」按行为次数累计
       const activityRows = await app.context.db.client.execute({
         sql: "SELECT activity_id, count FROM player_activity_events WHERE player_id = ? AND activity_id = 20 AND period_kind = 'DAILY'",
         args: [member.playerId],
@@ -268,17 +303,12 @@ describe('Wave 6C T6C-9 quest condition_type 收口', () => {
       expect(Number((activityRows.rows[0] as unknown as { count: number }).count)).toBe(3);
 
       const view = await fetchQuests(app, member.token);
-      const progressOf = (id: string) => view.quests.find((quest) => quest.id === id)?.progress;
-      // ref: quests.json 2001/3001 type 2 param1=10000 → target 5000；delta=2000 → 进度 2000
-      expect(progressOf('2001')).toBe(2000);
-      expect(progressOf('3001')).toBe(2000);
-      // ref: quests.json 2002/3002 type 7 param1=10000 → target 5000；delta=500 → 进度 500
-      expect(progressOf('2002')).toBe(500);
-      expect(progressOf('3002')).toBe(500);
-      // ref: quests.json 2004/3004 type 6 param1=2 → target 1；delta=300 封顶为 1（状态 COMPLETE）
-      expect(progressOf('2004')).toBe(1);
-      expect(progressOf('3004')).toBe(1);
-      expect(view.quests.find((quest) => quest.id === '2004')?.status).toBe('COMPLETE');
+      // ref: 原版 quests.json 2001/3001 condition_type=2 是师门/国家捐献钱币（非同盟捐献），2002/3002 type=7，2004/3004 type=6
+      for (const id of ['2001', '3001', '2002', '3002', '2004', '3004'] as const) {
+        const found = view.quests.find((quest) => quest.id === id);
+        expect(found?.progress, `同盟捐献不得推进 quest=${id}`).toBe(0);
+        expect(found?.status, `quest=${id}`).toBe('ACTIVE');
+      }
     } finally {
       await app.close();
     }

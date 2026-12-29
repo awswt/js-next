@@ -154,6 +154,12 @@ function parseVec3(raw: unknown, label: string): Vec3 {
   return { x: parts[0] as number, y: parts[1] as number, z: parts[2] as number };
 }
 
+/** 渲染旋转度 → 弧度（three.js rotation 使用弧度；原表与浮岛锚点旋转均以度存储） */
+function degToRadVec3(deg: Vec3): Vec3 {
+  const factor = Math.PI / 180;
+  return { x: deg.x * factor, y: deg.y * factor, z: deg.z * factor };
+}
+
 function asRecord(raw: unknown, label: string): Record<string, unknown> {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) failSeed(`${label} 必须为对象`);
   return raw as Record<string, unknown>;
@@ -187,11 +193,21 @@ function parseSeedConfig(raw: unknown): CapitalMonsterSeed {
     const id = requirePositiveInt(rec.id, `building_monsters[${index}].id`);
     if (spawnIds.has(id)) failSeed(`building_monsters 出现重复 id: ${id}`);
     spawnIds.add(id);
+    // 原表 `position`/`rotation` 属于原版大场景（坐标量级数十~百，远超 js-next 浮岛半径 11.5）。
+    // `island_position`/`island_rotation` 是本仓浮岛锚点（按 layout.ts 建筑 / 槽位 / 溪流避让校验），
+    // 下发到客户端渲染层时优先使用浮岛锚点；原表字段保持原样保留在本配置中仅供对照。
+    const rawRotation =
+      rec.island_rotation !== undefined
+        ? parseVec3(rec.island_rotation, `building_monsters[${index}].island_rotation`)
+        : parseVec3(rec.rotation, `building_monsters[${index}].rotation`);
     spawns.push({
       id,
       areaId: requireNonNegativeInt(rec.idarea, `building_monsters[${index}].idarea`),
-      position: parseVec3(rec.position, `building_monsters[${index}].position`),
-      rotation: parseVec3(rec.rotation, `building_monsters[${index}].rotation`),
+      position:
+        rec.island_position !== undefined
+          ? parseVec3(rec.island_position, `building_monsters[${index}].island_position`)
+          : parseVec3(rec.position, `building_monsters[${index}].position`),
+      rotation: degToRadVec3(rawRotation),
     });
   });
 
@@ -759,8 +775,8 @@ async function readAssistsToday(
 }
 
 /**
- * 原子占用一次当日协助名额（单条 upsert + RETURNING）：
- * 行不存在 → 插入 assists=1；行已存在且 assists < limit → +1；已达上限 → 不更新、无返回行。
+ * 原子累计一次当日协助次数（单条 upsert + RETURNING）：
+ * 行不存在 → 插入 assists=1；行已存在 → +1。奖励上限由调用方按 assistsBefore 判定。
  */
 async function claimAssistSlot(
   exec: DbExecutor,
@@ -768,7 +784,6 @@ async function claimAssistSlot(
   friendId: string,
   dateKey: string,
   now: number,
-  limit: number,
 ): Promise<number> {
   const rows = await selectRawRows(
     exec,
@@ -777,13 +792,10 @@ async function claimAssistSlot(
         ON CONFLICT (player_id, friend_id, date_key) DO UPDATE SET
           assists = player_friend_monster_assists.assists + 1,
           updated_at = excluded.updated_at
-        WHERE player_friend_monster_assists.assists < ${limit}
         RETURNING assists`,
   );
   const row = rows[0];
-  if (!row) {
-    throw appError('CONFLICT', '今日协助击杀次数已达上限，不再获得奖励', { code: ASSIST_DAILY_LIMIT });
-  }
+  if (!row) throw appError('INTERNAL_ERROR', '协助次数写入失败');
   return num(row.assists);
 }
 
@@ -849,9 +861,6 @@ export async function assistFriendCapitalMonster(
 
     const dailyLimit = seed.friendDailyLimit;
     const assistsBefore = await readAssistsToday(tx, playerId, friendId, dateKey);
-    if (assistsBefore >= dailyLimit) {
-      throw appError('CONFLICT', '今日协助击杀次数已达上限，不再获得奖励', { code: ASSIST_DAILY_LIMIT });
-    }
     const type = seed.types.get(row.typeId);
     if (!type) throw appError('INTERNAL_ERROR', `主城怪物类型配置缺失: ${row.typeId}`);
 
@@ -859,6 +868,8 @@ export async function assistFriendCapitalMonster(
 
     let rewards: Reward[] = [];
     let assistsToday = assistsBefore;
+    // 原版 0x4C1 / texts 20186：超过每日 5 次后仍可协助战斗并击杀怪物，只是不再获得奖励
+    const rewardBlocked = plan.won && assistsBefore >= dailyLimit;
     if (plan.won) {
       // 1) 协助击杀：好友主城怪物转 defeated（房主后续自行 clear 领奖）
       const updatedRows = await selectRawRows(
@@ -872,14 +883,16 @@ export async function assistFriendCapitalMonster(
         throw appError('CONFLICT', '该怪物已被击杀', { code: 'MONSTER_ALREADY_DEFEATED' });
       }
       row.hp = 0;
-      // 2) 占用一次当日协助名额（达到上限则抛 ASSIST_DAILY_LIMIT 并回滚整笔事务）
-      assistsToday = await claimAssistSlot(tx, playerId, friendId, dateKey, now, dailyLimit);
-      // 3) 0x4C1：协助击杀奖励（bonuses）归协助者，经 reward_ledger 幂等入账
-      rewards = await applyRewardsWithLedger(repos, ctx.tables, playerId, computeRewards(seed, type), now, {
-        sourceType: REWARD_SOURCE_ASSIST,
-        sourceId: `${friendId}:${monsterId}:${dateKey}`,
-        idempotencyKey: `${REWARD_SOURCE_ASSIST}:${friendId}:${monsterId}:${dateKey}`,
-      });
+      // 2) 占用一次当日协助计数（超限仍累计次数，仅不再发奖）
+      assistsToday = await claimAssistSlot(tx, playerId, friendId, dateKey, now);
+      // 3) 0x4C1：前 dailyLimit 次协助击杀奖励（bonuses）归协助者，经 reward_ledger 幂等入账
+      if (!rewardBlocked) {
+        rewards = await applyRewardsWithLedger(repos, ctx.tables, playerId, computeRewards(seed, type), now, {
+          sourceType: REWARD_SOURCE_ASSIST,
+          sourceId: `${friendId}:${monsterId}:${dateKey}`,
+          idempotencyKey: `${REWARD_SOURCE_ASSIST}:${friendId}:${monsterId}:${dateKey}`,
+        });
+      }
     }
 
     // 助战战报同样落库供 3D 回放（reward 记录在 rewardsJson，供回放结算展示）
@@ -905,6 +918,8 @@ export async function assistFriendCapitalMonster(
       battleReport: plan.battleReport,
       replayId,
       rewards,
+      rewardBlocked,
+      message: rewardBlocked ? '协助击杀已达5次，不再获得奖励' : null,
       assistsToday,
       dailyLimit,
       remainingAssists: Math.max(0, dailyLimit - assistsToday),

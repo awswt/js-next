@@ -57,15 +57,27 @@ export type Wave6cPremiumQuestsSeed = z.infer<typeof Wave6cPremiumQuestsSeedSche
 export const PremiumQuestLineIdSchema = z.enum(['mingyue', 'zhaoyun']);
 export type PremiumQuestLineId = z.infer<typeof PremiumQuestLineIdSchema>;
 
+/** 条件语义：原版 treasure 编号的口径（254/缺省=只读累计进度，255=扣活动积分，其余=扣对应资源）。 */
+export const PremiumQuestNeedKindSchema = z.enum(['spend', 'points', 'progress', 'none']);
+export type PremiumQuestNeedKind = z.infer<typeof PremiumQuestNeedKindSchema>;
+
+/** 奖励语义：none=原版空奖励哨兵 255；general=武将；artifact=法宝实例；resource=常规资源。 */
+export const PremiumQuestAwardKindSchema = z.enum(['none', 'general', 'artifact', 'resource']);
+export type PremiumQuestAwardKind = z.infer<typeof PremiumQuestAwardKindSchema>;
+
 /** 单步展示/状态。need_treasure=null 时原版按累计活动进度 254 读取（need_amount>=1）。 */
 export const PremiumQuestStepSchema = z.object({
   index: z.number().int().min(0),
   questId: z.number().int().positive(),
   needTreasure: z.number().int().min(0).nullable(),
   needAmount: NonNegInt,
+  needKind: PremiumQuestNeedKindSchema,
+  needLabel: z.string().min(1),
   awardTreasure: z.number().int().min(0).nullable(),
   awardParam: z.number().int().min(0).nullable(),
   awardAmount: NonNegInt,
+  awardKind: PremiumQuestAwardKindSchema,
+  awardLabel: z.string().min(1),
   descId: z.number().int().min(0).nullable(),
   friendship: NonNegInt,
   goldCost: NonNegInt,
@@ -82,16 +94,39 @@ export const PremiumQuestLineStateSchema = z.object({
   steps: z.array(PremiumQuestStepSchema),
   currentStep: z.number().int().min(0),
   completed: z.boolean(),
-  purpleClaimed: z.boolean(),
-  claimedAt: NonNegInt,
-  canClaim: z.boolean(),
 });
 export type PremiumQuestLineState = z.infer<typeof PremiumQuestLineStateSchema>;
+
+/** 账号级紫将里程碑（原版 CSPremiumGen_0x338 / type 9/10/30 逐档领取）。 */
+export const PremiumPurpleMilestoneTierSchema = z.object({
+  num: z.number().int().positive(),
+  type: z.number().int().min(0),
+  typeLabel: z.string().min(1),
+  amount: z.number().int().positive(),
+  claimed: z.boolean(),
+  claimedAt: NonNegInt,
+});
+export type PremiumPurpleMilestoneTier = z.infer<typeof PremiumPurpleMilestoneTierSchema>;
+
+export const PremiumPurpleMilestoneStateSchema = z.object({
+  /** 玩家拥有的紫品及以上武将数（quality ∈ PURPLE/GOLD/RED/GOD）。 */
+  ownedEligibleGenerals: NonNegInt,
+  claimedTiers: NonNegInt,
+  totalTiers: NonNegInt,
+  nextNum: z.number().int().positive().nullable(),
+  nextTypeLabel: z.string().min(1).nullable(),
+  nextAmount: NonNegInt,
+  canClaim: z.boolean(),
+  allClaimed: z.boolean(),
+  tiers: z.array(PremiumPurpleMilestoneTierSchema),
+});
+export type PremiumPurpleMilestoneState = z.infer<typeof PremiumPurpleMilestoneStateSchema>;
 
 export const PremiumQuestStateResponseSchema = z.object({
   serverTime: NonNegInt,
   lines: z.array(PremiumQuestLineStateSchema),
   purpleGens: z.array(PremiumPurpleGenRowSchema),
+  purpleMilestone: PremiumPurpleMilestoneStateSchema,
 });
 export type PremiumQuestStateResponse = z.infer<typeof PremiumQuestStateResponseSchema>;
 

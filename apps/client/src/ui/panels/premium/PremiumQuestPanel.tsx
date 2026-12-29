@@ -1,7 +1,7 @@
 /**
  * Wave 6C · T6C-8 高级招募任务线面板（明月 / 赵云）。
- * - 双页签：明月（idgeneral_template 44，6 步）与赵云（idgeneral_template 138，10 步）。
- * - 服务端权威：推进扣条件、元宝领取扣费与发奖、紫将完成奖励领取全部由 /api/v1/premium-quests/* 裁决。
+ * - 双页签：明月（general_template 22，3 步）与赵云（general_template 69，5 步）。
+ * - 服务端权威：推进扣条件、元宝领取扣费与发奖、紫将里程碑领取全部由 /api/v1/premium-quests/* 裁决。
  * - 本组件独立可注入 api / initialState，便于单元测试静态渲染各状态。
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -60,17 +60,21 @@ function formatClaimTime(epochMs: number): string {
 }
 
 function requirementText(step: PremiumQuestStep): string {
-  if (step.needTreasure === null) {
-    return `活动累计进度 ${formatQuestNumber(step.needAmount)}`;
+  const amount = formatQuestNumber(step.needAmount);
+  switch (step.needKind) {
+    case 'progress':
+      return `活动累计进度达到 ${amount}（只读校验，不扣除进度）`;
+    case 'points':
+      return `消耗${step.needLabel} × ${amount}`;
+    case 'spend':
+      return `消耗 ${step.needLabel} × ${amount}`;
+    default:
+      return '无条件';
   }
-  return `条件类型 #${step.needTreasure} × ${formatQuestNumber(step.needAmount)}`;
 }
 
 function awardText(step: PremiumQuestStep): string {
-  if (step.awardTreasure === null) {
-    return `奖励 × ${formatQuestNumber(step.awardAmount)}`;
-  }
-  return `奖励 #${step.awardTreasure} × ${formatQuestNumber(step.awardAmount)}`;
+  return step.awardLabel;
 }
 
 function stepStatusLabel(stepIndex: number, line: PremiumQuestLineState): 'done' | 'current' | 'locked' {
@@ -175,7 +179,7 @@ export function PremiumQuestPanel({
           `「${title}」已消耗 ${formatQuestNumber(result.goldSpent)} 元宝完成本步：当前进度 ${progress}${rewardSuffix}`,
         );
       } else {
-        setNotice(`「${title}」紫将奖励领取成功${rewardSuffix}`);
+        setNotice(`账号级紫将里程碑奖励领取成功${rewardSuffix}`);
       }
     } catch (err) {
       if (aliveRef.current) setError(messageOf(err));
@@ -248,10 +252,11 @@ export function PremiumQuestPanel({
       </div>
     );
   } else {
+    const milestone = state.purpleMilestone;
     const goldCost = currentStep?.goldCost ?? 0;
     const goldDisabled = busy !== null || !currentStep || goldCost <= 0;
     const advanceDisabled = busy !== null || !currentStep;
-    const claimDisabled = busy !== null || !line.completed || line.purpleClaimed;
+    const claimDisabled = busy !== null || !milestone.canClaim;
     const progressPercent =
       line.steps.length > 0
         ? Math.min(100, Math.max(0, Math.round((line.currentStep / line.steps.length) * 100)))
@@ -266,7 +271,8 @@ export function PremiumQuestPanel({
                 {line.generalName === line.title ? line.title : `${line.generalName} · ${line.title}`}
               </h3>
               <p className="mt-0.5 text-[12px] text-mist-300">
-                共 {line.steps.length} 步 · 当前进度第 {Math.min(line.currentStep + 1, line.steps.length)} 步
+                共 {line.steps.length} 步 · 武将 {line.generalName} · 当前进度第{' '}
+                {Math.min(line.currentStep + 1, line.steps.length)} 步
               </p>
             </div>
             <span
@@ -322,10 +328,10 @@ export function PremiumQuestPanel({
             <>
               <div className="text-[12px] leading-relaxed text-mist-200">
                 <div className="font-semibold text-mist-100">
-                  第 {currentStep.index + 1} 步 · 任务 #{currentStep.questId}
+                  第 {currentStep.index + 1} 步
                 </div>
-                <div className="mt-1 break-words">达成条件：{requirementText(currentStep)}</div>
-                <div className="break-words">完成奖励：{awardText(currentStep)}</div>
+                <div className="mt-1 break-words">条件：{requirementText(currentStep)}</div>
+                <div className="break-words">奖励：{awardText(currentStep)}</div>
                 {currentStep.friendship > 0 ? (
                   <div>好感度 +{formatQuestNumber(currentStep.friendship)}</div>
                 ) : null}
@@ -345,7 +351,9 @@ export function PremiumQuestPanel({
                     推进任务
                   </SealButton>
                   <p className="mt-1 text-[11px] leading-snug text-mist-300">
-                    扣除本步所需条件后领取奖励，并进入下一步；不可跳过或越序。
+                    {currentStep.needKind === 'progress'
+                      ? '本步仅只读校验活动累计进度，不消耗进度；达标后领取奖励并进入下一步，不可跳过或越序。'
+                      : '扣除本步所需资源后领取奖励，并进入下一步；不可跳过或越序。'}
                   </p>
                 </div>
                 <div className="min-w-0">
@@ -371,7 +379,7 @@ export function PremiumQuestPanel({
             </>
           ) : (
             <p className="text-[12px] leading-relaxed text-mist-200">
-              本线全部 {line.steps.length} 步已完成，可在下方领取紫将奖励。
+              本线全部 {line.steps.length} 步已完成。
             </p>
           )}
         </section>
@@ -401,7 +409,7 @@ export function PremiumQuestPanel({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="text-[12px] font-semibold text-mist-100">
-                      第 {step.index + 1} 步 · 任务 #{step.questId}
+                      第 {step.index + 1} 步
                     </span>
                     <span className="flex shrink-0 flex-wrap items-center gap-1">
                       {step.goldPaid ? (
@@ -446,27 +454,37 @@ export function PremiumQuestPanel({
           <div className="flex items-center justify-between gap-2">
             <h4 className="flex items-center gap-1.5 text-[13px] font-semibold text-gold-100">
               <Gift size={14} className="shrink-0 text-gold-200" aria-hidden="true" />
-              紫将奖励
+              紫将里程碑奖励（账号级）
             </h4>
-            {line.purpleClaimed ? (
+            {milestone.claimedTiers > 0 ? (
               <span
                 className="shrink-0 rounded-full border border-jade-300/45 bg-jade-400/15 px-2 py-0.5 text-[11px] font-bold text-jade-100"
                 data-testid="premium-claimed-badge"
               >
-                已领取
+                已领 {milestone.claimedTiers}/{milestone.totalTiers}
               </span>
             ) : null}
           </div>
-          {state.purpleGens.length > 0 ? (
+          <p className="text-[11px] leading-snug text-mist-300" data-testid="premium-purple-owned">
+            已拥有紫品及以上武将 {milestone.ownedEligibleGenerals} 名；每档需要拥有数量大于已领档位数，账号三档每档仅可领取一次。
+          </p>
+          {milestone.tiers.length > 0 ? (
             <ul className="flex flex-wrap gap-1.5" data-testid="premium-purple-rewards">
-              {[...state.purpleGens]
+              {[...milestone.tiers]
                 .sort((a, b) => a.num - b.num)
-                .map((gen) => (
+                .map((tier) => (
                   <li
-                    key={gen.num}
-                    className="rounded-full border border-gold-300/25 bg-white/[0.04] px-2 py-0.5 text-[11px] text-mist-200"
+                    key={tier.num}
+                    className={`rounded-full border px-2 py-0.5 text-[11px] ${
+                      tier.claimed
+                        ? 'border-jade-300/40 bg-jade-400/12 text-jade-100'
+                        : 'border-gold-300/25 bg-white/[0.04] text-mist-200'
+                    }`}
+                    data-testid={`premium-purple-tier-${tier.num}`}
+                    data-claimed={tier.claimed ? 'true' : 'false'}
                   >
-                    奖励 #{gen.num}：类型 #{gen.type} × {formatQuestNumber(gen.amount)}
+                    第 {tier.num} 档：{tier.typeLabel} × {formatQuestNumber(tier.amount)}
+                    {tier.claimed ? '（已领取）' : ''}
                   </li>
                 ))}
             </ul>
@@ -481,16 +499,18 @@ export function PremiumQuestPanel({
             data-testid="premium-claim-btn"
           >
             <Gift size={15} aria-hidden="true" />
-            {line.purpleClaimed ? '紫将奖励已领取' : '领取紫将奖励'}
+            {milestone.allClaimed
+              ? '紫将里程碑奖励已全部领取'
+              : milestone.canClaim && milestone.nextNum !== null
+                ? `领取第 ${milestone.nextNum} 档奖励`
+                : '暂不可领取紫将里程碑奖励'}
           </SealButton>
           <p className="text-[11px] leading-snug text-mist-300" data-testid="premium-claim-hint">
-            {line.purpleClaimed
-              ? line.claimedAt > 0
-                ? `已于 ${formatClaimTime(line.claimedAt)} 领取，不可重复领取。`
-                : '已领取，不可重复领取。'
-              : line.completed
-                ? '全部步骤已完成，可领取紫将奖励；每线仅可领取一次。'
-                : `完成全部 ${line.steps.length} 步后可领取紫将奖励。`}
+            {milestone.allClaimed
+              ? `全部 ${milestone.totalTiers} 档里程碑奖励已领取，不可重复领取。`
+              : milestone.canClaim && milestone.nextNum !== null
+                ? `可领取第 ${milestone.nextNum} 档：${milestone.nextTypeLabel ?? '里程碑奖励'} × ${formatQuestNumber(milestone.nextAmount)}。账号级每档仅一次，明月/赵云两线共用。`
+                : `当前已领 ${milestone.claimedTiers} 档、拥有紫品及以上武将 ${milestone.ownedEligibleGenerals} 名；拥有数量需大于已领档位数方可领取下一档。`}
           </p>
         </section>
       </div>

@@ -177,37 +177,40 @@ $proto | ForEach-Object { $f = "E:\google\workspace\js\js-origin\source\pbdata\g
 ## 附录A：高级招募任务线缺口表（T6C-8 审计，2026-12-29）
 
 > 审计范围：原版 `PremiumUI.cs` 的 7 条协议（0x365 / 0x367 / 0x376 / 0x377 / 0x3B4 / 0x3B5 / 0x729）与 4 张 premium 表；本仓 `apps/server/src/services/hero-systems.ts`、`apps/server/src/routes/heroes-growth.ts`、`apps/client/src/ui/panels/wp9/Wp9HeroGrowthSections.tsx`、`apps/client/src/net/wp9-api.ts`。本附录只追加，不改任务单正文。
+>
+> **2026-12-29 复审计修订**：依据 `js-origin/README`（旧提取值未做 ZigZag 解码）及 2026-12-29 10:34 重导后的 `js-origin/extracted/tables/{device,apk}`（两者一致）重写。旧值 `quest_lines` 44/138、`premium_purple_gens` 20/200/2000（type 18/20/60）、旧步 id/阈值与“步距 2/交集”口径全部作废；以本节修订值为准。
 
 ### A.1 协议链路缺口（原版 `PremiumUI.cs`）
 
 | 原版协议与语义（行号） | 现有覆盖 | 缺口 | 本次补齐（T6C-8） | 不补原因 |
 | --- | --- | --- | --- | --- |
-| `CSMingyueQuest_0x365`（`Send(869)` L5890-5891；回包 `sc_mingyue_quest` L5895-5995：OK 写 `quest22 = step`，按 `premium_quests` 发奖，`award_treasure != 0` 转 0x367） | `hero-systems.ts` L1488-1505 仅有 `premium_quest_progress/points` 活动积分路径与至尊任务链；无 `quest22` 进度 | 缺明月线进度持久化、状态查询、推进端点与面板 | `GET /api/v1/premium-quests/state`、`POST /api/v1/premium-quests/mingyue/advance`；`player_premium_quests` 持久化 `step/gold_paid/gold_claims_json/claimed_at`；新增 `PremiumQuestPanel` | — |
-| `CSMingyueQuestGold_0x367`（`Send(871)` L5945-5946；`sc_mingyue_quest_gold` L5950-6010：写 `quest22 = step`，扣 `premium_quests[id].gold_cost`，发奖，`award_treasure != 0` 弹奖励） | 无 | 缺元宝付费推进档 | `POST /api/v1/premium-quests/mingyue/gold`：校验 `gold_cost>0`、走服务端既有扣费、发奖、写 `gold_paid/gold_claims_json`，同档不重复 | — |
-| `CSZhaoyunQuest_0x376`（`Send(886)` L6227-6228；`sc_zhaoyun_quest` L6232-6310：写 `quest69 = step`，按 `quest_startid + step - 1` 取 `premium_quests` 行；`step == 5` 有界面特判） | 无 | 缺赵云线进度持久化、推进与面板 | 同一状态机 `line=zhaoyun`（`premium_general_quests` 138：`quest_startid=8, quest_maxstep=10` → 步 id 8..26） | 原版 `step==5` 的引导/页签切换是表现层分支，非资源规则，本波不复刻原版 UI 引导 |
-| `CSZhaoyunQuestGold_0x377`（`Send(887)` L6309-6310；`sc_zhaoyun_quest_gold` L6314-6375：扣 `premium_quests[id].gold_cost` 发奖，按开服天数展示） | 无 | 缺赵云元宝档 | `POST /api/v1/premium-quests/zhaoyun/gold` 共用 gold 分支；`premium_quests#16` 无 `gold_cost` → 视为 0、前端禁用并提示 | 开服天数展示文案不补（无对应 UI 资产/真源文案） |
-| `CSZhaoyunQuestNew_0x3B4`（`Send(948)` L8472-8474；`sc_zhaoyun_quest_new` L8478-8565：新兵活动版，写 `quest69`） | 无 | 新兵活动窗口分支 | 并入 `zhaoyun` 主线状态机（同一进度与奖励表） | 原版 `isNewNewbieActivity` 仅控制活动入口开关，无独立奖励规则；新兵活动时间线超本波范围 |
-| `CSZhaoyunQuestGoldNew_0x3B5`（`Send(949)` L8566-8568；`sc_zhaoyun_quest_gold_new` L8572+：兼容 `premium_quest_new` 与 `premium_quest` 两表） | 无 | 新兵活动元宝档 | 并入 `zhaoyun` gold 分支；`premium_quest_news` 6 行已导出到 seed 表 | 同上；不额外建 `premium_quest_new` 端点 |
+| `CSMingyueQuest_0x365`（`Send(869)` L5890-5891；回包 `sc_mingyue_quest` L5895-5995：OK 写 `quest22 = step`，按 `premium_quests` 发奖，`award_treasure != 0` 转 0x367） | `hero-systems.ts` L1488-1505 仅有 `premium_quest_progress/points` 活动积分路径与至尊任务链；无 `quest22` 进度 | 缺明月线进度持久化、状态查询、推进端点与面板 | `GET /api/v1/premium-quests/state`、`POST /api/v1/premium-quests/mingyue/advance`；`player_premium_quests` 持久化 `step/gold_paid/gold_claims_json/claimed_at`；新增 `PremiumQuestPanel`。明月线 template 22、`quest_startid=1/maxstep=3` → 步 id 1..3 | — |
+| `CSMingyueQuestGold_0x367`（`Send(871)` L5945-5946；`sc_mingyue_quest_gold` L5950-6010：写 `quest22 = step`，扣 `premium_quests[id].gold_cost`，发奖，`award_treasure != 0` 弹奖励） | 无 | 缺元宝付费推进档 | `POST /api/v1/premium-quests/mingyue/gold`：仅 `gold_cost>0` 可用（id1/2/3 = 50/100/1600），走服务端既有元宝扣费、按原版 treasure 发奖、写 `gold_paid/gold_claims_json` 并以 `wp9_claims('premium_general_quest', String(id))` 与 WP21 去重 | — |
+| `CSZhaoyunQuest_0x376`（`Send(886)` L6227-6228；`sc_zhaoyun_quest` L6232-6310：写 `quest69 = step`，按 `quest_startid + step - 1` 取 `premium_quests` 行） | 无 | 缺赵云线进度持久化、推进与面板 | 同一状态机 `line=zhaoyun`（`premium_general_quests` template 69：`quest_startid=4, quest_maxstep=5` → 步 id 4..8） | — |
+| `CSZhaoyunQuestGold_0x377`（`Send(887)` L6309-6310；`sc_zhaoyun_quest_gold` L6314-6375：扣 `premium_quests[id].gold_cost` 发奖，按开服天数展示） | 无 | 缺赵云元宝档 | `POST /api/v1/premium-quests/zhaoyun/gold` 共用 gold 分支；id4/5/6/7 = 500/500/1000/2000，id8 无 `gold_cost` → 元宝档禁用（不得当 0 免费） | 开服天数展示文案不补（无对应 UI 资产/真源文案） |
+| `CSZhaoyunQuestNew_0x3B4`（`Send(948)` L8472-8474；`sc_zhaoyun_quest_new` L8478-8565：新兵活动版，写 `quest69`） | 无 | 新兵活动窗口分支 | 未单独实现 | `premium_quest_new` 表族不在本波 4 表范围内，登记后续缺口 |
+| `CSZhaoyunQuestGoldNew_0x3B5`（`Send(949)` L8566-8568；`sc_zhaoyun_quest_gold_new` L8572+：兼容 `premium_quest_new` 与 `premium_quest` 两表） | 无 | 新兵活动元宝档 | 未单独实现；`premium_quest_news` 6 行已导出到 seed 表 | 同上；不额外建 `premium_quest_new` 端点 |
 | `CSZhaoyunQuestGoldNewer_0x729`（`Send(1833)` L3582-3584；`sc_zhaoyun_quest_gold_newer` L3588-3625：写 `quest69`，扣 `premium_quest_new.gold_cost`，发 `bonuses`） | 无 | 新版活动元宝档 | 未单独建端点 | `premium_quest_new` 表族不在 T6C-8 指定的 4 张表 / 9 行 `premium_quests` 范围内，登记为后续缺口 |
 
 ### A.2 表与既有实现缺口
 
 | 原表（行数） | 原版字段/语义 | 现有覆盖 | 缺口 | 本次处理 |
 | --- | --- | --- | --- | --- |
-| `premium_quests`（9） | `id, need_treasure, need_amount, award_treasure, award_param, award_amount, desc, friendship, gold_cost`；`award_treasure` 缺省按 type 0(general) 读 | 旧 `hero-systems.ts` 只用它做活动积分/至尊链展示，无顺序步骤状态机 | 缺主线步骤推进、元宝档、持久化状态 | 整表导出 `data/tables/seed/wave6c-premium-quests.json`；新服务按行驱动：步 id 从 `quest_startid` 起、步距 2、最多 `quest_maxstep` 步，并与表内实际行取交集 → 明月 6 步（2,4,6,8,10,12）；赵云上限 10 步（8..26），原表行仅到 18 故实际 6 步（8,10,12,14,16,18） |
-| `premium_general_quests`（2） | `idgeneral_template, quest_startid, quest_maxstep` | `activatePremiumChain`（`hero-systems.ts` L2991-3044）只做“拥有橙将→激活”写 `claims premium_chain`；路由 `/general-quests/premium-chain/activate`（`heroes-growth.ts` L524） | 缺按 `startid+step` 推进 | 本波复用之解析两条线定义；原链路冻结不动，不复刻 |
+| `premium_quests`（9） | `id, need_treasure, need_amount, award_treasure, award_param, award_amount, desc, friendship, gold_cost`；`award_treasure` 缺省且 `award_param>0` 按武将奖励读 | 旧 `hero-systems.ts` 只用它做活动积分/至尊链展示，无顺序步骤状态机 | 缺主线步骤推进、元宝档、持久化状态 | 整表导出 `data/tables/seed/wave6c-premium-quests.json`；新服务按行连续驱动：步 id 从 `quest_startid` 起连续取 `quest_maxstep` 行（`>=start && <start+maxstep`）→ 明月 id 1..3（3 步）、赵云 id 4..8（5 步） |
+| `premium_general_quests`（2） | 新真源：template 22 `{quest_startid:1, quest_maxstep:3}`（明月）/ template 69 `{quest_startid:4, quest_maxstep:5}`（赵云） | `activatePremiumChain`（`hero-systems.ts` L2991-3044）只做“拥有橙将→激活”写 `claims premium_chain`；路由 `/general-quests/premium-chain/activate`（`heroes-growth.ts` L524） | 缺按 `startid+step` 推进 | 本波复用之解析两条线定义；原链路冻结不动，不复刻 |
 | `premium_quest_news`（6） | 活动新闻目标/奖励表 | `claimPremiumNews`（`hero-systems.ts` L2864-2990）+ 路由 `/general-quests/premium-news/claim`（L500）+ `Wp9HeroGrowthSections.tsx` L565 + `wp9-api.ts` | 已覆盖 | 仅导出完整表到 seed；不重复实现 |
-| `premium_purple_gens`（3） | `num, type, amount`（20 / 200 / 2000） | 无整线通线领取 | 缺紫将首通奖励领取 | `POST /api/v1/premium-quests/:line/claim`：整线完成后按 `num` 顺序发奖，`type=60` 走符石实例发放（`grantWp10InstanceRewards`），其余走 `rewardFromGrant` + `applyRewards`；写 `claimed_at`，重复领取拒绝 |
+| `premium_purple_gens`（3） | 新真源：`num 1/2/3` → `type 9/10/30`、`amount 10/100/1000`（对应 灵兽仙果/强化石/铭石） | 无整线通线领取 | 缺账号级紫将里程碑领取 | 按 `PremiumUI.cs` L4323-4435 `CSPremiumGen_0x338` 语义：账号级 `wp9_claims('premium_purple_gen','1'/'2'/'3')` 逐档领取；解锁 = 拥有紫品及以上武将数（quality PURPLE/GOLD/RED/GOD）> 已领档位数；每次只发下一档一行；三档领完永久拒绝；两线共用不翻倍。`POST /api/v1/premium-quests/:line/claim` 语义为账号级领下一档（两线等价）；type9/10 走 `applyRewards` 发道具实例（`item_consumable_spirit_food`/`item_mat_enhance_stone`），type30 走扩展货币 `stone` 入账；写 `wp9_claims` 账本（含 claimed_at） |
 | `Wp9HeroGrowthSections.tsx`（客户端） | 原版至尊链/新闻入口 | 只有 `premiumChains` + `premiumNews` 区块（L530/L565），无明月/赵云步骤列表 | 缺两线页签、步骤进度、推进/元宝/领紫将 | 新建 `PremiumQuestPanel.tsx`（独立组件，未改 Wp9 面板与 ModalHost）；由主代理按报告追加 ModalHost 注册行 |
 
 ### A.3 本次口径与自设字段
 
-- seed 自设顶层 `quest_lines: [{ line, title, general_name, general_template }]`（2 条：mingyue/明月/44，zhaoyun/赵云/138）；原 4 张表字段逐字保留、行数由共享 Zod 校验锁定 9/2/6/3。
-- 步进：`currentStep` 为已完成步数（0..steps.length）；`advance` 仅当 `currentStep < steps.length` 时完成当前步，先按原表扣本步所需资源（`need_treasure=255` 扣 `premium_quest_points` 钱包；`254` 或缺省扣 `premium_quest_progress` 钱包；其余走 `resolveTreasureCost` 映射铜钱/元宝/将魂/活动钱包/道具，不足一律 `INSUFFICIENT_RESOURCES`），再发本步奖励并写进度；响应 `step` 为完成后进度数。
-- 行奖励：`award_treasure=255` 为空奖励哨兵；`36` 按 `award_param` 发 wp10 神器实例；缺省/0 且 `award_param=422` 发武将 3003 孙尚香（已有则转 `hero_fragment:hero_gen_3003` 碎片，数量按 `award_amount`）；`468` 仅原版“获得武将”弹窗展示、不发资产；其余走 `rewardFromGrant` + `applyRewards`；`friendship` 累加到 `players.friendship`（响应展示为友情点）。
-- 元宝档：仅当当前步 `gold_cost > 0` 允许；扣费走服务端既有元宝扣减，余额不足 `INSUFFICIENT_RESOURCES`；同一档通过 `gold_claims_json` + `gold_paid` 记账，重复扣费拒绝。
-- 紫将领取：`currentStep >= steps.length && claimed_at == 0` 才可领；未完成 `PREREQUISITE_NOT_MET`，重复 `EVENT_ALREADY_CLAIMED`；领后 `purpleClaimed=true`、`canClaim=false`；紫将三档按 `num` 顺序发放（`type=60` 走 `grantWp10InstanceRewards` 符石实例；其余走 `rewardFromGrant`/`applyRewards`），已有同名角色按既有发奖器转碎片，不拦截。
-- 每日重置：原版 `0x365/0x367/0x376/0x377` 写角色持久字段 `quest22/quest69`（`PremiumUI.cs` L5900/L5958/L6239/L6321），无按日清零；故主线进度不重置。`player_premium_quests.date_key` 仅记录最近写入的服务端日序号 `floor(now/86400000)`，不参与校验或清零。原版与“每日”相关的逻辑仅存在于 `0x3B4/0x3B5/0x729` 新兵活动窗口，不在本波实现范围（见 A.1）。
+- seed 自设顶层 `quest_lines: [{ line, title, general_name, general_template }]`（2 条：mingyue/明月/22，zhaoyun/赵云/69，与 `heroes.json` 的 `hero_gen_22` 明月 PURPLE、`hero_gen_69` 赵云 GOLD 一致）；原 4 张表字段逐字保留（缺省字段省略）、行数由共享 Zod 校验锁定 9/2/6/3。
+- 条件语义（原版 `PremiumUI.cs` `checkQuestNeed` 系列）：`need_treasure=254` 或缺省 → 只读校验 WP21 真实累计进度 `repos.wp9.quests` questId=100999 的 `progress >= need_amount`（id5 为 69），不扣任何进度；`need_treasure=255` → 扣 `premium_quest_points` 钱包（id4/id8 各 70）；其余按 `resolveTreasureCost` 走原版 treasure 消耗通道（id1 铜钱 100000、id2 强化石 200、id3 紫魂 6000、id6 强化石 3000、id7 橙魂 2000），不足一律 `INSUFFICIENT_RESOURCES`。
+- 行奖励：统一委托 `hero-systems.ts` 的 `applyQuestRewardGrant` / `grantPremiumGeneralAward` / `grantWp10ArtifactInstance`（`ORIGINAL_TREASURE_REWARD_SPECS` 语义）。`award_treasure=255` 或空 → 原版空奖励，不造资产（id7）；`36` → 法宝实例（若有）；缺省/0 且 `award_param>0` → 武将模板奖励（id3→211 明月仙子、id8→234 赵子龙；已有同名角色由既有发奖器转碎片）；id1/id2/id4/id5/id6 → 声望/经验等常规资源；`friendship`（id1/2/3 = 30/20/10）走既有结算；任何一行都不得静默只记数字。
+- 防重复：6C 推进（含元宝档）在事务内先写/占用 `wp9_claims('premium_general_quest', String(row.id))`（唯一约束兜底，冲突/已存在 → `EVENT_ALREADY_CLAIMED`），不扣费不发奖；WP21 `handlePremiumQuestAction` 使用同一 claimKind/claimKey，两套入口对同一原表行（含 id1/2/3/4/5/6）跨入口累计仅发一次。`player_premium_quests` 仍记录步骤进度、`gold_paid/gold_claims_json`。
+- 元宝档：仅当 `gold_cost !== undefined && gold_cost > 0` 允许；`gold_cost` 缺省（id8）不等于 0 免费，前端禁用并提示“原表未配置元宝价格”；扣费走服务端既有元宝钱包扣减，余额不足 `INSUFFICIENT_RESOURCES`；同档由 claim 账本去重，已领过的行不得再次扣费/发奖。
+- 紫将里程碑（P1-2）：账号级 `wp9_claims('premium_purple_gen','1'/'2'/'3')`，与明月/赵云单线是否通关解耦、两线共用；解锁条件 = 玩家拥有 `quality ∈ {PURPLE,GOLD,RED,GOD}`（color>=4，紫品及以上）的武将数量 > 已领档位数；每次只发下一档一行（10/100/1000）；三档领完永久拒绝；`GET /state` 与前端展示账号级 `purpleMilestone`（ownedEligibleGenerals/claimedTiers/nextNum/nextTier typeLabel/amount/canClaim/allClaimed/tiers）；`POST /:line/claim` 两线调用等价且不翻倍。
+- 每日重置：原版 `0x365/0x367/0x376/0x377` 写角色持久字段 `quest22/quest69`（`PremiumUI.cs` L5900/L5958/L6239/L6321），无按日清零；故主线进度不重置。`player_premium_quests.date_key` 统一为 `utcDay(now)` 的 UTC ISO `YYYY-MM-DD`，仅记录最近写入日、不参与校验或清零。原版与“每日”相关的逻辑仅存在于 `0x3B4/0x3B5/0x729` 新兵活动窗口，不在本波实现范围（见 A.1）。
 - 既有旧 `premium_news / premium_chain` 端点继续由 `hero-systems.ts` 提供，本波不合并、不修改其冻结区域。
 
 ### A.4 复核命令（T6C-8）

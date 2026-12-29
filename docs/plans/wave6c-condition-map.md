@@ -3,16 +3,18 @@
 - 生成日期：2026-12-29
 - 真源：`data/tables/extracted/device/quest_condition_types.json`（原版 63 类条件定义，字段 `name` / `param0_name` / `param1_name`）与 `quests-parity.json`（159 条任务，实际引用 40 个 `condition_type`）
 - 实现：`apps/server/src/services/quests.ts`（`deriveQuestProgress` + `recordQuestEvent` + `questProgressOnRow`）
-- 合并规则：`effectiveProgress = max(player_quests 存储进度, deriveQuestProgress 快照推导)`；快照推导类不写 `player_quests`，事件埋点类在 `deriveQuestProgress` 中返回 0、由 `recordQuestEvent` 累加并落库
+- 合并规则：`effectiveProgress = max(player_quests 存储进度, deriveQuestProgress 快照推导)`；快照推导类不写 `player_quests`，事件埋点类在 `deriveQuestProgress` 的 `default` 分支返回 0（不导出分类常量、不产生告警副作用）、由 `recordQuestEvent` 累加并落库
 
-## 分类统计（未覆盖数 23 → 0）
+## 分类统计（按权威数据来源标注）
 
 | 分类 | 数量 | 说明 |
 | --- | --- | --- |
-| 快照推导（SNAPSHOT_DERIVED_CONDITION_TYPES） | 12 | `deriveQuestProgress` 直接读 `loadSnapshot` 的玩家状态 |
-| 事件埋点（EVENT_DRIVEN_CONDITION_TYPES） | 25 | 服务端 gameplay 路径调用 `recordQuestEvent({ conditionType, delta })` 写入 `player_quests`，`deriveQuestProgress` 返回 0 |
-| 原版废弃/不可达（UNREACHABLE_CONDITION_TYPES） | 3 | 原版存在但 js-next 无对应玩法或数据源，`deriveQuestProgress` 显式保留分支、warn 一次、返回 0，不抛错 |
-| 未登记（default） | 0 | 未知类型保留 default 分支并 warn 一次、返回 0 |
+| 快照推导 | 12 | `deriveQuestProgress` 直接读 `loadSnapshot` 的玩家状态 |
+| 事件埋点（已接通） | 23 | 服务端 gameplay 真实写路径调用 `recordQuestEvent({ conditionType, delta })` 写入 `player_quests`，`deriveQuestProgress` 返回 0，经真实接口可达 |
+| 事件埋点（未接通：2/6/7） | 3 | 原版为「师门/国家捐献」钱币/元宝/灵气，js-next 当前无该业务入口；**同盟捐献不是师门/国家捐献，不得映射到这三类**；事件进度为 0 |
+| 原版废弃/不可达（5/66） | 2 | 原版存在但 js-next 无对应玩法或数据源，`deriveQuestProgress` 返回 0，不抛错、不告警 |
+
+> 合计 40 个在用类型（12 + 23 + 3 + 2 = 40）。原版 63 类中其余 23 类无任务引用。
 
 > 注：`condition_type = 1`（mainchar_levelup）在原版定义中存在、历史代码 `deriveQuestProgress` 有 `case 1` 分支，但 quests-parity 159 条任务无任何引用，不计入在用 40 类。
 
@@ -20,11 +22,11 @@
 
 | type | 原版 name | 原版语义 / 条件参数 | 引用任务 id（条数） | 数据来源 | 分类 |
 | --- | --- | --- | --- | --- | --- |
-| 2 | cost_money | 消耗钱币（param1 数量） | 2001、3001（2） | `wp13-guild-nation.ts` `donateGuild` 同盟捐献 COPPER，`delta = body.amount` → `recordQuestEvent({ conditionType: 2, delta })` | 事件埋点 |
+| 2 | cost_money | 向师门/国家捐献钱币（param1 数量） | 2001、3001（2） | 未接通：js-next 无师门/国家捐献接口；同盟捐献（COPPER）不属于该语义，不上报 | 事件埋点（未接通） |
 | 3 | campaign_battle_win | 剧情地图征战胜利（param0 地图、param1 次数） | 47 条（6、8…） | 快照 `clearedCampaignCount(snapshot)`；另 `routes/campaign.ts:258/351`、`services/campaign-auto.ts:271` 埋点 `conditionType: 3` 累加通关次数 | 快照推导 |
 | 5 | cost_relic | 消耗文物古籍（param1 数量） | 2005、3005（2） | 无数据源：js-next 无「文物古籍」资源与师门/国家捐献接口（`chargeRewards` 仅支持 COPPER/GOLD/SPIRIT/FRIENDSHIP） | 不可达 |
-| 6 | cost_gem | 消耗元宝/珠宝（param1 数量） | 2004、3004（2） | `donateGuild` 同盟捐献 GOLD（`chargeRewards` 中 GOLD=元宝），`delta = body.amount` | 事件埋点 |
-| 7 | cost_mana | 消耗灵气（param1 数量） | 2002、3002（2） | `donateGuild` 同盟捐献 SPIRIT（灵气），`delta = body.amount` | 事件埋点 |
+| 6 | cost_gem | 向师门/国家捐献元宝/珠宝（param1 数量） | 2004、3004（2） | 未接通：js-next 无师门/国家捐献接口；同盟捐献（GOLD）不属于该语义，不上报 | 事件埋点（未接通） |
+| 7 | cost_mana | 向师门/国家捐献灵气（param1 数量） | 2002、3002（2） | 未接通：js-next 无师门/国家捐献接口；同盟捐献（SPIRIT）不属于该语义，不上报 | 事件埋点（未接通） |
 | 26 | mainchar_level | 主角等级达到（param1 等级） | 9 条（1、2、31、32…） | 快照 `snapshot.player.level` | 快照推导 |
 | 27 | campaign_battle | 剧情地图征战次数（param1 次数） | 1001（1） | 快照 `clearedCampaignCount(snapshot)`；另 `routes/campaign.ts:263/357`、`services/campaign-auto.ts:277` 埋点 `conditionType: 27` | 快照推导 |
 | 28 | have_equipment | 拥有装备（param0 装备 id） | 7 条（7、34…） | 快照 `ownedEquipmentCount`（装备实例 + 背包 EQUIPMENT 数量） | 快照推导 |
@@ -37,7 +39,7 @@
 | 36 | dongtian_clear | 通关洞天副本（param1 次数） | 73、80、1005（3） | `p7-dongtian-grave.ts:1076/1246`、`p7-grave-ops.ts:1022` 埋点 `conditionType: 36` | 事件埋点 |
 | 37 | money_tournament | 参加钱币擂台（param1 次数） | 66、1008（2） | `services/wp13-guild-nation.ts:3314`（activity 13 配套）埋点 `conditionType: 37` | 事件埋点 |
 | 38 | gold_tournament | 参加金币擂台（param1 次数） | 67、82、1007、1012…1015（7） | `services/wp13-guild-nation.ts:3056/4605` 埋点 `conditionType: 38` | 事件埋点 |
-| 39 | cost_practice | 消耗历练（param1 数量） | 2003、2006、3003（3） | 无数据源：js-next 无「历练」货币与师门/国家捐献/兑换接口（`chargeRewards` 不支持 practice） | 不可达 |
+| 39 | cost_practice | 消耗历练（向师门捐献/换取特训符，param1 数量） | 2003、2006、3003（3） | `POST /api/v1/wp12/training/talisman/exchange`（`services/wp12-content.ts` `exchangeWp12TrainingTalisman`）成功扣减主将战魂（practice，历练）后同事务上报 `recordQuestEvent({ conditionType: 39, delta: costPaid })`，delta=实际消耗量 | 事件埋点 |
 | 40 | equip_general | 上阵/装备武将 | 40、58、5012（3） | 快照 `equippedHeroCount(snapshot)`；另 `routes/wp10-equipment-tech.ts:226` 埋点 `conditionType: 40` | 快照推导 |
 | 41 | enchant_equipment | 强化装备（param0 装备 id、param1 等级） | 41、54、55、57（4） | 快照 `maxEquipmentEnhance(snapshot)`；另 `routes/wp10-equipment-tech.ts:241` 埋点 | 快照推导 |
 | 42 | faction_lottery | 门派抽奖（param1 次数） | 47、65（2） | `services/wp14b-social-events.ts:1502`（activity 18 配套）埋点 `conditionType: 42` | 事件埋点 |
@@ -64,7 +66,7 @@
 ## 语义说明
 
 1. **事件埋点类**：进度累加发生在既有 gameplay 写路径内，与资源扣减同事务；`recordQuestEvent` 按 `refresh_type` 计算周期键，已领取任务不再累加；`deriveQuestProgress` 对此类返回 0，`questProgressOnRow` 取 `max(stored, derived)`，不会与快照推导重复计数。
-2. **cost_types（2/6/7）**：原版任务描述为「向师门/国家捐献钱币/元宝/灵气」。js-next 现存唯一捐献入口为 wp13 同盟捐献 `POST /api/v1/wp13/guilds/me/donate`（资源枚举 `COPPER`/`GOLD`/`SPIRIT`），在 `donateGuild` 事务内按捐献数量上报 `delta = body.amount`，与 `activityId: 20`（同盟捐献活跃行为）并存。
-3. **不可达类（5/39/66）**：保留显式分支、`console.warn` 一次（按类型去重）、进度返回 0，不抛错；相关任务在 `GET /api/v1/quests` 中仍正常返回 `ACTIVE`，不影响领取其它任务。
-4. **未知类型**：`deriveQuestProgress` 的 `default` 分支保留兜底，warn 一次并返回 0，不抛错。
-5. **测试反锚定**：`apps/server/src/__tests__/wave6c-quest-conditions.test.ts` 的分类期望取自原版 `quest_condition_types` 与 `quests.json` 的任务引用（`// ref:` 已标注），三类并集必须等于在用 40 类。
+2. **cost_types（2/6/7）未接通**：原版任务描述为「向师门/国家捐献钱币/元宝/灵气」，与 wp13 同盟捐献（`POST /api/v1/wp13/guilds/me/donate`）不是同一玩法；同盟捐献只记 `activityId: 20` 活跃次数，不再向这三类任务条件上报进度。
+3. **type 39 已接通**：历练兑换特训符接口每成功扣减 `costAmount × quantity` 的 practice 后，同事务按实际消耗量累加 type=39 任务进度（失败/回滚不计数，按 target 封顶）；任务 2003/2006 可在未达 target 时保持 `ACTIVE`、达 target 后 `COMPLETE` 可领。
+4. **未接通/不可达（2/6/7/5/66）**：`deriveQuestProgress` 不保留独立分类分支、`default` 直接返回 0，不抛错、不输出告警日志；相关任务在 `GET /api/v1/quests` 中仍正常返回 `ACTIVE`，不影响领取其它任务。
+5. **测试反锚定**：`apps/server/src/__tests__/wave6c-quest-conditions.test.ts` 的期望取自原版 `quest_condition_types` 与 `quests.json` 的任务引用/描述（`// ref:` 已标注），并经由真实 HTTP 接口验证：新号初始进度、`recordQuestEvent` 封顶持久化、战魂兑换特训符实际消耗计入任务 2003/2006、同盟捐献不得计入师门/国家捐献任务（2001/2002/2004/3001/3002/3004 保持 0）。

@@ -1,19 +1,34 @@
 /**
- * Wave 6C · T6C-8 高级招募任务线（明月 / 赵云）。
- * 原表：premium_quests / premium_general_quests / premium_purple_gens。
- * 顺序推进、金币付费推进（同档不重复）、紫将奖励领取（写 claimed_at）。
+ * Wave 6C · T6C-8 高级招募任务线（明月 / 赵云）与账号级紫将里程碑。
+ *
+ * 原版真源（2026-12-29 重导，见 js-origin/extracted/tables/README）：
+ * - premium_quests：id1..3 属明月（general_template 22），id4..8 属赵云（general_template 69）；
+ * - premium_general_quests：quest_startid + quest_maxstep 是连续任务行范围（原文 for 循环 no<=start+maxstep）；
+ * - PremiumUI.cs 0x365/0x367/0x376/0x377/0x3B4/0x3B5/0x729：
+ *   254/缺省 need_treasure 只读校验累计活动进度（questId=100999），255 扣 premium_quest_points，
+ *   其余按原版 treasure 语义扣资源/将魂；gold_cost 缺省不视为 0 免费档（该步无元宝档），仅 >0 才可付费；
+ * - premium_purple_gens：type 9/10/30 三档账号级里程碑（CSPremiumGen_0x338），按已领档位逐档领取。
+ *
+ * 与 WP21 去重：推进/元宝领取先占用 wp9_claims('premium_general_quest', String(row.id))，
+ * 与 hero-systems.ts handlePremiumQuestAction 共用同一唯一键，任何一入口领取后另一入口不得再发奖/扣费。
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import {
-  resolveTreasureCost,
   resolveTreasureReward,
+  PremiumQuestActionResponseSchema,
+  Wave6cPremiumQuestsSeedSchema,
+  type PremiumPurpleGenRow,
+  type PremiumPurpleMilestoneState,
+  type PremiumPurpleMilestoneTier,
   type PremiumQuestActionResponse,
+  type PremiumQuestAwardKind,
   type PremiumQuestLineConfig,
   type PremiumQuestLineId,
   type PremiumQuestLineState,
+  type PremiumQuestNeedKind,
   type PremiumQuestRow,
   type PremiumQuestStateResponse,
   type PremiumQuestStep,
@@ -24,15 +39,26 @@ import { DEFAULT_TABLES_DIR, SERVER_ROOT, TableLoadError, type LoadedTables } fr
 import type { DatabaseHandle, DbExecutor } from '../db/client.js';
 import { createRepositories, type Repositories } from '../db/repositories.js';
 import { appError } from '../lib/errors.js';
-import { applyRewards } from './rewards.js';
-import { grantWp10ArtifactInstance, grantWp10InstanceRewards } from './wp10-instance-grants.js';
-import { Wave6cPremiumQuestsSeedSchema } from '@js/shared';
+import { utcDay } from './phase5.js';
+import { grantWp10ArtifactInstance } from './wp10-instance-grants.js';
+import {
+  analyzePremiumReward,
+  applyQuestRewardGrant,
+  consumeTotalSoul,
+  deductPremiumGrants,
+  grantPremiumGeneralAward,
+  resolvePremiumRequirement,
+} from './hero-systems.js';
 
 export const PREMIUM_QUESTS_SEED_FILE = 'wave6c-premium-quests.json';
-const DAY_MS = 86_400_000;
 const PREMIUM_POINTS_KEY = 'premium_quest_points';
-const PREMIUM_PROGRESS_KEY = 'premium_quest_progress';
-const HERO_AWARD_422 = { templateId: 3003, label: '孙尚香' } as const;
+/** 原版精彩活动累计进度任务 ID（WP21 incrementPremiumActivity 写入的同一 quest）。 */
+export const PREMIUM_PROGRESS_QUEST_ID = 100999;
+/** 原版武将品质 color>=4：重制版 quality 枚举 PURPLE/GOLD/RED/GOD（seed/heroes.json）。 */
+const ELIGIBLE_GENERAL_QUALITIES = new Set(['PURPLE', 'GOLD', 'RED', 'GOD']);
+const CLAIM_KIND_GENERAL = 'premium_general_quest';
+const CLAIM_KIND_PURPLE = 'premium_purple_gen';
+const DAY_MS = 86_400_000;
 
 interface RawSqlExecutor {
   all?(query: SQL): Promise<Array<Record<string, unknown>>>;
@@ -64,7 +90,6 @@ const num = (v: unknown): number => {
   const n = Number(v ?? 0);
   return Number.isFinite(n) ? n : 0;
 };
-const str = (v: unknown): string => (v == null ? '' : String(v));
 
 const seedCache = new WeakMap<LoadedTables, Promise<Wave6cPremiumQuestsSeed>>();
 
@@ -112,21 +137,37 @@ interface LineDef {
   steps: PremiumQuestRow[];
 }
 
-function resolveLineDefs(seed: Wave6cPremiumQuestsSeed): LineDef[] {
+/** 原版 hero_gen_<template> 名称（seed/heroes.json 的 id/name/quality）。 */
+function generalNameForTemplate(tables: LoadedTables, template: number): string | null {
+  const hero = tables.heroesById.get(`hero_gen_${template}`);
+  if (!hero) return null;
+  const name = (hero as { name?: unknown }).name;
+  return typeof name === 'string' && name.length > 0 ? name : null;
+}
+
+function resolveLineDefs(seed: Wave6cPremiumQuestsSeed, tables: LoadedTables): LineDef[] {
   return [...seed.quest_lines]
     .sort((a, b) => (a.line === b.line ? 0 : a.line === 'mingyue' ? -1 : 1))
     .map((config) => {
       const general = seed.premium_general_quests.find((g) => g.idgeneral_template === config.general_template);
       if (!general) throw new TableLoadError(`${PREMIUM_QUESTS_SEED_FILE}: ${config.line} 缺少 premium_general_quests 行`);
+      // 原版 PremiumUI.cs 0x365/0x729：从 quest_startid 开始连续取 quest_maxstep 行（new_..._generals）。
       const start = general.quest_startid;
-      // bugfix-review-loop P2-1：quest_maxstep 是「步数」而非 id 跨度；premium_quests 行 id 以 2 递增
-      // （原表 2,4,...,18），故步范围 = [quest_startid, quest_startid + quest_maxstep * 2)，并与表内实际行取交集
-      // （明月 6 步 2/4/6/8/10/12；赵云上限 10 步 8..26，原表仅到行 18，实际 8/10/12/14/16/18）。
-      const end = start + general.quest_maxstep * 2;
+      const endExclusive = start + general.quest_maxstep;
       const steps = seed.premium_quests
-        .filter((q) => q.id >= start && q.id < end)
+        .filter((q) => q.id >= start && q.id < endExclusive)
         .sort((a, b) => a.id - b.id);
-      if (steps.length === 0) throw new TableLoadError(`${PREMIUM_QUESTS_SEED_FILE}: ${config.line} 无任务步骤`);
+      if (steps.length !== general.quest_maxstep) {
+        throw new TableLoadError(
+          `${PREMIUM_QUESTS_SEED_FILE}: ${config.line} 需要 ${general.quest_maxstep} 步（id ${start}..${endExclusive - 1}），实际 ${steps.length} 步`,
+        );
+      }
+      const heroName = generalNameForTemplate(tables, config.general_template);
+      if (!heroName || heroName !== config.general_name) {
+        throw new TableLoadError(
+          `${PREMIUM_QUESTS_SEED_FILE}: ${config.line} general_name「${config.general_name}」与 heroes.json hero_gen_${config.general_template}「${heroName ?? '缺失'}」不一致`,
+        );
+      }
       return { line: config.line, config, steps };
     });
 }
@@ -158,7 +199,7 @@ async function readLineState(
   if (!row) return { step: 0, goldPaid: 0, goldQuestIds: [], claimedAt: 0 };
   let ids: number[] = [];
   try {
-    const parsed: unknown = JSON.parse(str(row.gold_claims_json) || '[]');
+    const parsed: unknown = JSON.parse(String(row.gold_claims_json ?? '[]') || '[]');
     if (Array.isArray(parsed)) ids = parsed.map((v) => Number(v)).filter((v) => Number.isFinite(v));
   } catch {
     ids = [];
@@ -178,7 +219,8 @@ async function writeLineState(
   state: QuestRowState,
   now: number,
 ): Promise<void> {
-  const dateKey = String(Math.floor(now / DAY_MS));
+  // P2-1：date_key 统一 UTC ISO YYYY-MM-DD。
+  const dateKey = utcDay(now);
   const rows = await selectRawRows(
     exec,
     sql`SELECT 1 AS ok FROM player_premium_quests WHERE player_id = ${playerId} AND quest_line = ${line}`,
@@ -200,23 +242,92 @@ async function writeLineState(
   }
 }
 
-function buildLineState(def: LineDef, state: QuestRowState): PremiumQuestLineState {
-  const steps: PremiumQuestStep[] = def.steps.map((row, index) => ({
-    index,
-    questId: row.id,
-    needTreasure: row.need_treasure ?? null,
-    needAmount: Math.max(0, Math.floor(row.need_amount ?? 0)),
-    awardTreasure: row.award_treasure ?? null,
-    awardParam: row.award_param ?? null,
-    awardAmount: Math.max(0, Math.floor(row.award_amount ?? 0)),
-    descId: row.desc ?? null,
-    friendship: Math.max(0, Math.floor(row.friendship ?? 0)),
-    goldCost: Math.max(0, Math.floor(row.gold_cost ?? 0)),
-    goldPaid: state.goldQuestIds.includes(row.id),
-    done: index < state.step,
-  }));
+function treasureRewardLabel(type: number, param: number | undefined, tables: LoadedTables): string {
+  if (type === 254) return '活动累计进度';
+  if (type === 255) return '活动积分';
+  if (type === 36) return '法宝';
+  if (type === 0) {
+    const name = param !== undefined ? generalNameForTemplate(tables, param) : null;
+    return name ? `武将 ${name}` : '原表未映射奖励';
+  }
+  const resolved = resolveTreasureReward(type, 1, param);
+  if (resolved.ok) return resolved.grant.label;
+  return '资源奖励';
+}
+
+function stepNeeds(row: PremiumQuestRow, tables: LoadedTables): {
+  needKind: PremiumQuestNeedKind;
+  needLabel: string;
+  needAmount: number;
+} {
+  const needAmount = Math.max(0, Math.floor(row.need_amount ?? 0));
+  if (row.need_treasure === 255) return { needKind: 'points', needLabel: '活动积分', needAmount };
+  if (row.need_treasure === 254 || row.need_treasure === undefined) {
+    return { needKind: 'progress', needLabel: '活动累计进度', needAmount };
+  }
+  return { needKind: 'spend', needLabel: treasureRewardLabel(row.need_treasure, undefined, tables), needAmount };
+}
+
+function stepAward(row: PremiumQuestRow, tables: LoadedTables): {
+  awardKind: PremiumQuestAwardKind;
+  awardLabel: string;
+} {
+  const amount = Math.max(0, Math.floor(row.award_amount ?? 0));
+  if (row.award_treasure === 255) return { awardKind: 'none', awardLabel: '无（原版空奖励）' };
+  if (row.award_treasure === 36) {
+    if (amount > 0 && row.award_param !== undefined && row.award_param > 0) {
+      return { awardKind: 'artifact', awardLabel: `法宝（1 级） × ${amount}` };
+    }
+    return { awardKind: 'none', awardLabel: '无' };
+  }
+  const isGeneralSlot =
+    (row.award_treasure === undefined || row.award_treasure === 0) &&
+    row.award_param !== undefined &&
+    row.award_param > 0;
+  if (isGeneralSlot) {
+    const name = generalNameForTemplate(tables, row.award_param!);
+    if (name && amount > 0) {
+      return {
+        awardKind: 'general',
+        awardLabel: amount > 1 ? `武将 ${name} × ${amount}` : `武将 ${name}`,
+      };
+    }
+    if (amount <= 0) return { awardKind: 'none', awardLabel: '无' };
+    return { awardKind: 'resource', awardLabel: `原表额外奖励 × ${amount}` };
+  }
+  if (row.award_treasure !== undefined && row.award_treasure !== 0 && amount > 0) {
+    return {
+      awardKind: 'resource',
+      awardLabel: `${treasureRewardLabel(row.award_treasure, row.award_param, tables)} × ${amount}`,
+    };
+  }
+  return { awardKind: 'none', awardLabel: '无' };
+}
+
+function buildLineState(def: LineDef, state: QuestRowState, tables: LoadedTables): PremiumQuestLineState {
+  const steps: PremiumQuestStep[] = def.steps.map((row, index) => {
+    const need = stepNeeds(row, tables);
+    const award = stepAward(row, tables);
+    return {
+      index,
+      questId: row.id,
+      needTreasure: row.need_treasure ?? null,
+      needAmount: need.needAmount,
+      needKind: need.needKind,
+      needLabel: need.needLabel,
+      awardTreasure: row.award_treasure ?? null,
+      awardParam: row.award_param ?? null,
+      awardAmount: Math.max(0, Math.floor(row.award_amount ?? 0)),
+      awardKind: award.awardKind,
+      awardLabel: award.awardLabel,
+      descId: row.desc ?? null,
+      friendship: Math.max(0, Math.floor(row.friendship ?? 0)),
+      goldCost: Math.max(0, Math.floor(row.gold_cost ?? 0)),
+      goldPaid: state.goldQuestIds.includes(row.id),
+      done: index < state.step,
+    };
+  });
   const step = Math.min(state.step, steps.length);
-  const completed = step >= steps.length;
   return {
     line: def.line,
     title: def.config.title,
@@ -224,97 +335,122 @@ function buildLineState(def: LineDef, state: QuestRowState): PremiumQuestLineSta
     generalTemplateId: def.config.general_template,
     steps,
     currentStep: step,
-    completed,
-    purpleClaimed: state.claimedAt > 0,
-    claimedAt: state.claimedAt,
-    canClaim: completed && state.claimedAt <= 0,
+    completed: step >= steps.length,
+  };
+}
+
+async function readPurpleClaims(
+  exec: DbExecutor,
+  playerId: string,
+): Promise<Array<{ claimKey: string; claimedAt: number }>> {
+  const rows = await selectRawRows(
+    exec,
+    sql`SELECT claim_key, claimed_at FROM wp9_claims
+        WHERE player_id = ${playerId} AND claim_kind = ${CLAIM_KIND_PURPLE}`,
+  );
+  return rows.map((row) => ({ claimKey: String(row.claim_key ?? ''), claimedAt: num(row.claimed_at) }));
+}
+
+async function buildMilestone(
+  repos: Repositories,
+  exec: DbExecutor,
+  seed: Wave6cPremiumQuestsSeed,
+  tables: LoadedTables,
+  playerId: string,
+): Promise<PremiumPurpleMilestoneState> {
+  const heroes = await repos.heroes.listByPlayer(playerId);
+  let owned = 0;
+  for (const hero of heroes) {
+    const quality = (tables.heroesById.get(hero.templateId) as { quality?: unknown } | undefined)?.quality;
+    if (typeof quality === 'string' && ELIGIBLE_GENERAL_QUALITIES.has(quality)) owned += 1;
+  }
+  const claimRows = await readPurpleClaims(exec, playerId);
+  const claimedAtByNum = new Map<number, number>();
+  for (const row of claimRows) {
+    const n = Number(row.claimKey);
+    if (Number.isInteger(n) && n > 0) claimedAtByNum.set(n, row.claimedAt);
+  }
+  const tiers: PremiumPurpleMilestoneTier[] = [...seed.premium_purple_gens]
+    .sort((a, b) => a.num - b.num)
+    .map((row) => ({
+      num: row.num,
+      type: row.type,
+      typeLabel: treasureRewardLabel(row.type, undefined, tables),
+      amount: row.amount,
+      claimed: claimedAtByNum.has(row.num),
+      claimedAt: claimedAtByNum.get(row.num) ?? 0,
+    }));
+  const claimedTiers = tiers.filter((tier) => tier.claimed).length;
+  const nextTier = tiers.find((tier) => !tier.claimed) ?? null;
+  return {
+    ownedEligibleGenerals: owned,
+    claimedTiers,
+    totalTiers: tiers.length,
+    nextNum: nextTier?.num ?? null,
+    nextTypeLabel: nextTier?.typeLabel ?? null,
+    nextAmount: nextTier?.amount ?? 0,
+    canClaim: nextTier !== null && owned > claimedTiers,
+    allClaimed: claimedTiers >= tiers.length,
+    tiers,
   };
 }
 
 async function buildResponse(
   exec: DbExecutor,
+  repos: Repositories,
   seed: Wave6cPremiumQuestsSeed,
   defs: readonly LineDef[],
+  tables: LoadedTables,
   playerId: string,
   now: number,
 ): Promise<PremiumQuestStateResponse> {
   const lines: PremiumQuestLineState[] = [];
   for (const def of defs) {
-    lines.push(buildLineState(def, await readLineState(exec, playerId, def.line)));
+    lines.push(buildLineState(def, await readLineState(exec, playerId, def.line), tables));
   }
-  return { serverTime: now, lines, purpleGens: seed.premium_purple_gens };
+  const purpleMilestone = await buildMilestone(repos, exec, seed, tables, playerId);
+  return { serverTime: now, lines, purpleGens: seed.premium_purple_gens, purpleMilestone };
 }
 
-function rewardFromGrant(
-  treasureType: number,
-  amount: number,
-  param0: number | undefined,
-  tables: LoadedTables,
-): Reward | null {
-  const resolved = resolveTreasureReward(treasureType, amount, param0);
-  if (!resolved.ok) return null;
-  const grant = resolved.grant;
-  const qty = Math.max(1, Math.floor(grant.amount));
-  switch (grant.kind) {
-    case 'CURRENCY':
-      return { type: 'CURRENCY', amount: qty, currencyId: grant.key, currencyLabel: grant.label };
-    case 'COPPER':
-      return { type: 'COPPER', amount: qty };
-    case 'GOLD':
-      return { type: 'GOLD', amount: qty };
-    case 'SPIRIT':
-      return { type: 'SPIRIT', amount: qty };
-    case 'PLAYER_EXP':
-      return { type: 'PLAYER_EXP', amount: qty };
-    case 'ITEM':
-      return tables.itemsById.has(grant.key) ? { type: 'ITEM', amount: qty, itemId: grant.key } : null;
-    default:
-      return null;
-  }
-}
-
-async function grantHeroAward(
-  repos: Repositories,
-  tables: LoadedTables,
+/**
+ * 占用 WP21 同款幂等键：wp9_claims(player_id, claim_kind, claim_key) 唯一。
+ * ON CONFLICT DO NOTHING 后用本次生成的 id 校验归属；已存在行（无论由 WP21 还是 6C 先写）一律拒绝。
+ */
+async function reserveClaim(
+  exec: DbExecutor,
   playerId: string,
-  templateId: number,
-  label: string,
-  amount: number,
+  claimKind: string,
+  claimKey: string,
   now: number,
-): Promise<Reward[]> {
-  const gid = `hero_gen_${templateId}`;
-  if (!tables.heroesById.has(gid)) return [];
-  const existing = await repos.heroes.findByPlayerAndTemplate(playerId, gid);
-  if (existing) {
-    await repos.p5.fragments.add(playerId, gid, amount, now);
-    return [{ type: 'CURRENCY', currencyId: `hero_fragment:${gid}`, currencyLabel: `${label}碎片`, amount }];
+): Promise<void> {
+  const claimId = randomUUID();
+  await runRawStatement(
+    exec,
+    sql`INSERT INTO wp9_claims (id, player_id, claim_kind, claim_key, claimed_at, payload_json)
+        VALUES (${claimId}, ${playerId}, ${claimKind}, ${claimKey}, ${now}, '{}')
+        ON CONFLICT (player_id, claim_kind, claim_key) DO NOTHING`,
+  );
+  const rows = await selectRawRows(
+    exec,
+    sql`SELECT id FROM wp9_claims WHERE player_id = ${playerId} AND claim_kind = ${claimKind} AND claim_key = ${claimKey}`,
+  );
+  if (rows.length === 0 || String(rows[0]!.id) !== claimId) {
+    throw appError('EVENT_ALREADY_CLAIMED', '该奖励已领取，不可重复领取');
   }
-  await repos.heroes.createMany([
-    {
-      id: randomUUID(),
-      playerId,
-      templateId: gid,
-      level: 1,
-      star: 1,
-      exp: 0,
-      isMainHero: false,
-      equipmentJson: '{}',
-      amuletId: null,
-      createdAt: now,
-      updatedAt: now,
-    },
-  ]);
-  const rewards: Reward[] = [
-    { type: 'CURRENCY', currencyId: `hero:${gid}`, currencyLabel: label, amount: 1 },
-  ];
-  if (amount > 1) {
-    await repos.p5.fragments.add(playerId, gid, amount - 1, now);
-    rewards.push({ type: 'CURRENCY', currencyId: `hero_fragment:${gid}`, currencyLabel: `${label}碎片`, amount: amount - 1 });
-  }
-  return rewards;
 }
 
-async function grantRowRewards(
+function totalSouls(
+  rows: ReadonlyArray<{ blue: number; purple: number; orange: number; red: number }>,
+  color: 'blue' | 'purple' | 'orange' | 'red',
+): number {
+  return rows.reduce((sum, row) => sum + Math.max(0, Math.floor(row[color] ?? 0)), 0);
+}
+
+/**
+ * 按原版 treasure 语义结算本步奖励：复用 hero-systems.ts 的 analyzePremiumReward / applyQuestRewardGrant /
+ * grantPremiumGeneralAward / grantWp10ArtifactInstance，不保留平行发奖逻辑。
+ */
+async function settleRowRewards(
   repos: Repositories,
   tables: LoadedTables,
   playerId: string,
@@ -323,140 +459,138 @@ async function grantRowRewards(
 ): Promise<Reward[]> {
   const rewards: Reward[] = [];
   const amount = Math.max(0, Math.floor(row.award_amount ?? 0));
-  // 原版 _Treasure.make 空奖励哨兵
-  if (row.award_treasure === 255) return rewards;
-  if (row.award_treasure === 36 && row.award_param !== undefined && amount > 0) {
-    for (let i = 0; i < amount; i += 1) {
-      const granted = await grantWp10ArtifactInstance(repos, tables, playerId, row.award_param, 1, now);
-      rewards.push({
-        type: 'CURRENCY',
-        currencyId: `wp10_artifact:${granted.templateId}`,
-        currencyLabel: granted.name,
-        amount: 1,
-      });
-    }
-  } else if ((row.award_treasure === undefined || row.award_treasure === 0) && row.award_param === 422) {
-    if (amount > 0) {
-      rewards.push(
-        ...(await grantHeroAward(repos, tables, playerId, HERO_AWARD_422.templateId, HERO_AWARD_422.label, amount, now)),
+  const generalParam = row.award_param;
+  const isGeneralSlot =
+    (row.award_treasure === undefined || row.award_treasure === 0) &&
+    generalParam !== undefined &&
+    generalParam > 0;
+  if (isGeneralSlot) {
+    const heroName = generalNameForTemplate(tables, generalParam!);
+    if (heroName && amount > 0) {
+      const granted = await grantPremiumGeneralAward(
+        repos,
+        tables,
+        playerId,
+        { templateId: generalParam!, label: heroName, amount },
+        now,
       );
-    }
-  } else if ((row.award_treasure === undefined || row.award_treasure === 0) && row.award_param === 468) {
-    // 原版 468 仅用于“获得武将”弹窗展示，模板目录无 468，不产生资产（与既有 hero-systems 语义一致）
-  } else if (row.award_treasure !== undefined && row.award_treasure !== 0 && amount > 0) {
-    const reward = rewardFromGrant(row.award_treasure, amount, row.award_param, tables);
-    if (reward) rewards.push(reward);
-  }
-  const applied = await applyRewards(repos, tables, playerId, rewards, now);
-  const friendship = Math.max(0, Math.floor(row.friendship ?? 0));
-  if (friendship > 0) {
-    const player = await repos.players.findByIdForUpdate(playerId);
-    if (player) await repos.players.update(playerId, { friendship: player.friendship + friendship, updatedAt: now });
-  }
-  const result: Reward[] = [...applied];
-  if (friendship > 0) {
-    result.push({ type: 'CURRENCY', currencyId: 'friendship', currencyLabel: '友情点', amount: friendship });
-  }
-  return result;
-}
-
-async function deductRequirement(
-  repos: Repositories,
-  tables: LoadedTables,
-  playerId: string,
-  row: PremiumQuestRow,
-  now: number,
-): Promise<void> {
-  const needAmount = Math.max(0, Math.floor(row.need_amount ?? 0));
-  const needTreasure = row.need_treasure;
-  if (needTreasure === 255) {
-    const target = Math.max(1, needAmount);
-    const ok = await repos.wp7.currencies.trySpend(playerId, PREMIUM_POINTS_KEY, target, now);
-    if (!ok) throw appError('INSUFFICIENT_RESOURCES', '高级招募积分不足');
-    return;
-  }
-  if (needTreasure === 254 || needTreasure === undefined) {
-    const target = Math.max(1, needAmount);
-    const ok = await repos.wp7.currencies.trySpend(playerId, PREMIUM_PROGRESS_KEY, target, now);
-    if (!ok) throw appError('INSUFFICIENT_RESOURCES', '高级招募活动进度不足');
-    return;
-  }
-  if (needAmount <= 0) return;
-  const resolved = resolveTreasureCost(needTreasure, needAmount);
-  if (!resolved.ok) {
-    throw appError('INTERNAL_ERROR', `高级招募任务 #${row.id} 费用类型 ${needTreasure} 尚未映射: ${resolved.reason}`);
-  }
-  const grant = resolved.grant;
-  const player = await repos.players.findByIdForUpdate(playerId);
-  if (!player) throw appError('NOT_FOUND', '玩家不存在');
-  switch (grant.kind) {
-    case 'COPPER': {
-      if (player.copper < grant.amount) throw appError('INSUFFICIENT_RESOURCES', '铜钱不足');
-      await repos.players.update(playerId, { copper: player.copper - grant.amount, updatedAt: now });
-      return;
-    }
-    case 'GOLD': {
-      if (player.gold < grant.amount) throw appError('INSUFFICIENT_RESOURCES', '元宝不足');
-      await repos.players.update(playerId, { gold: player.gold - grant.amount, updatedAt: now });
-      return;
-    }
-    case 'SPIRIT': {
-      if (player.spirit < grant.amount) throw appError('INSUFFICIENT_RESOURCES', '将魂不足');
-      await repos.players.update(playerId, { spirit: player.spirit - grant.amount, updatedAt: now });
-      return;
-    }
-    case 'CURRENCY': {
-      const ok = await repos.wp7.currencies.trySpend(playerId, grant.key, grant.amount, now);
-      if (!ok) throw appError('INSUFFICIENT_RESOURCES', `活动钱包余额不足：${grant.label}`);
-      return;
-    }
-    case 'ITEM': {
-      if (!tables.itemsById.has(grant.key)) throw appError('INTERNAL_ERROR', `道具不存在：${grant.key}`);
-      const itemRow = await repos.inventory.findByPlayerItem(playerId, grant.key);
-      if (!itemRow || itemRow.quantity < grant.amount) {
-        throw appError('INSUFFICIENT_RESOURCES', `道具不足：${grant.label}`);
+      rewards.push(granted.reward);
+      const friendship = Math.max(0, Math.floor(row.friendship ?? 0));
+      if (friendship > 0) {
+        const applied = await applyQuestRewardGrant(
+          repos,
+          tables,
+          playerId,
+          { kind: 'FRIENDSHIP', key: 'friendship', label: '友情点', amount: friendship },
+          now,
+        );
+        rewards.push(applied.reward);
       }
-      await repos.p5.growth.updateInventoryQuantity(playerId, itemRow.id, itemRow.quantity - grant.amount, now);
-      return;
+      return rewards;
     }
-    default:
-      throw appError('INTERNAL_ERROR', `高级招募任务 #${row.id} 费用类型尚未支持`);
   }
-}
 
-async function grantPurpleGens(
-  repos: Repositories,
-  tables: LoadedTables,
-  seed: Wave6cPremiumQuestsSeed,
-  playerId: string,
-  now: number,
-): Promise<Reward[]> {
-  const rewards: Reward[] = [];
-  for (const row of [...seed.premium_purple_gens].sort((a, b) => a.num - b.num)) {
-    if (row.type === 60) {
-      const granted = await grantWp10InstanceRewards(repos, tables, playerId, [{ kind: 'rune', amount: row.amount }], now);
-      rewards.push({
-        type: 'CURRENCY',
-        currencyId: 'instance:rune',
-        currencyLabel: '符石',
-        amount: granted.length,
-      });
-      continue;
-    }
-    const reward = rewardFromGrant(row.type, row.amount, undefined, tables);
-    if (reward) {
-      const applied = await applyRewards(repos, tables, playerId, [reward], now);
-      rewards.push(...applied);
-    }
+  const analysis = analyzePremiumReward(row);
+  if (analysis.pending.length > 0) {
+    throw appError(
+      'INTERNAL_ERROR',
+      `高级招募任务 #${row.id} 奖励尚未映射到发放通道：${analysis.pending.map((item) => item.reason).join('；')}`,
+    );
+  }
+  for (const grant of analysis.grants) {
+    const applied = await applyQuestRewardGrant(repos, tables, playerId, grant, now);
+    rewards.push(applied.reward);
+  }
+  for (const artifact of analysis.artifacts) {
+    const granted = await grantWp10ArtifactInstance(repos, tables, playerId, artifact.templateId, artifact.level, now);
+    rewards.push({
+      type: 'CURRENCY',
+      currencyId: `wp10_artifact:${granted.templateId}`,
+      currencyLabel: granted.name,
+      amount: 1,
+    });
+  }
+  for (const general of analysis.generals) {
+    const granted = await grantPremiumGeneralAward(repos, tables, playerId, general, now);
+    rewards.push(granted.reward);
   }
   return rewards;
 }
 
+/**
+ * 扣除普通推进条件：复用 WP21 resolvePremiumRequirement / deductPremiumGrants / consumeTotalSoul。
+ * - 254/缺省：只读校验 questId 100999 累计进度，绝不扣进度；
+ * - 255：扣 premium_quest_points；
+ * - 39/40 等将魂：按 WP21 语义扣 wp9.souls 总量；
+ * - 4/10 等：按 resolveTreasureCost 走玩家/钱包/道具扣费；
+ * - 元宝档为独立替代路径，普通推进不扣 gold_cost。
+ */
+async function deductAdvanceRequirement(
+  repos: Repositories,
+  playerId: string,
+  player: Awaited<ReturnType<Repositories['players']['findByIdForUpdate']>>,
+  row: PremiumQuestRow,
+  now: number,
+): Promise<void> {
+  if (!player) throw appError('NOT_FOUND', '玩家不存在');
+  const requirement = resolvePremiumRequirement(row);
+  const goldCost = Math.max(0, Math.floor(row.gold_cost ?? 0));
+  const costGrants = requirement.grants.filter(
+    (grant) =>
+      !(
+        grant.kind === 'GOLD' &&
+        grant.key === 'gold' &&
+        goldCost > 0 &&
+        grant.amount === goldCost &&
+        row.need_treasure !== 7
+      ),
+  );
+  let points = 0;
+  if (requirement.activitySource === 'points') {
+    const target = Math.max(1, requirement.activityTarget ?? 1);
+    points = await repos.wp7.currencies.get(playerId, PREMIUM_POINTS_KEY);
+    if (points < target) {
+      throw appError('INSUFFICIENT_RESOURCES', `活动积分不足（需要 ${target}，当前 ${points}）`);
+    }
+  } else if (requirement.activitySource === 'progress') {
+    const target = Math.max(1, requirement.activityTarget ?? 1);
+    const progress = (await repos.wp9.quests.findByPlayerQuest(playerId, PREMIUM_PROGRESS_QUEST_ID))?.progress ?? 0;
+    if (progress < target) {
+      throw appError('PREREQUISITE_NOT_MET', `活动累计进度不足（需要 ${target}，当前 ${progress}）`);
+    }
+  }
+  if (requirement.soulCost) {
+    const rows = await repos.wp9.souls.listByPlayer(playerId);
+    const have = totalSouls(rows, requirement.soulCost.color);
+    if (have < requirement.soulCost.amount) {
+      throw appError('INSUFFICIENT_RESOURCES', `将魂不足（需要 ${requirement.soulCost.amount}，当前 ${have}）`);
+    }
+  }
+  if (costGrants.length > 0) {
+    await deductPremiumGrants(repos, playerId, player, costGrants, now, `premium-quest:${row.id}`);
+  }
+  if (requirement.activitySource === 'points' && requirement.activityTarget !== null) {
+    const spent = await repos.wp7.currencies.trySpend(
+      playerId,
+      PREMIUM_POINTS_KEY,
+      Math.max(1, requirement.activityTarget),
+      now,
+    );
+    if (!spent) throw appError('INSUFFICIENT_RESOURCES', '活动积分不足');
+  }
+  if (requirement.soulCost) {
+    await consumeTotalSoul(repos, playerId, requirement.soulCost.color, requirement.soulCost.amount, now);
+  }
+}
+
 export async function getPremiumQuestState(ctx: Ctx, playerId: string): Promise<PremiumQuestStateResponse> {
   const seed = await readSeed(ctx.tables);
-  const defs = resolveLineDefs(seed);
+  const defs = resolveLineDefs(seed, ctx.tables);
   const now = ctx.now();
-  return ctx.db.withTransaction(async (tx) => buildResponse(tx, seed, defs, playerId, now));
+  return ctx.db.withTransaction(async (tx) => {
+    const repos = createRepositories(tx);
+    return buildResponse(tx, repos, seed, defs, ctx.tables, playerId, now);
+  });
 }
 
 export async function advancePremiumQuest(
@@ -465,7 +599,7 @@ export async function advancePremiumQuest(
   line: string,
 ): Promise<PremiumQuestActionResponse> {
   const seed = await readSeed(ctx.tables);
-  const defs = resolveLineDefs(seed);
+  const defs = resolveLineDefs(seed, ctx.tables);
   const def = requireLine(defs, line);
   const now = ctx.now();
   return ctx.db.withTransaction(async (tx) => {
@@ -475,19 +609,20 @@ export async function advancePremiumQuest(
     const state = await readLineState(tx, playerId, def.line);
     if (state.step >= def.steps.length) throw appError('PREREQUISITE_NOT_MET', '任务线已完成，无法继续推进');
     const row = def.steps[state.step]!;
-    await deductRequirement(repos, ctx.tables, playerId, row, now);
-    const rewards = await grantRowRewards(repos, ctx.tables, playerId, row, now);
+    await reserveClaim(tx, playerId, CLAIM_KIND_GENERAL, String(row.id), now);
+    await deductAdvanceRequirement(repos, playerId, player, row, now);
+    const rewards = await settleRowRewards(repos, ctx.tables, playerId, row, now);
     state.step += 1;
     await writeLineState(tx, playerId, def.line, state, now);
-    const responseState = await buildResponse(tx, seed, defs, playerId, now);
-    return {
+    const responseState = await buildResponse(tx, repos, seed, defs, ctx.tables, playerId, now);
+    return PremiumQuestActionResponseSchema.parse({
       line: def.line,
       step: state.step,
       completed: state.step >= def.steps.length,
       goldSpent: 0,
       rewards,
       state: responseState,
-    };
+    });
   });
 }
 
@@ -497,7 +632,7 @@ export async function payPremiumQuestWithGold(
   line: string,
 ): Promise<PremiumQuestActionResponse> {
   const seed = await readSeed(ctx.tables);
-  const defs = resolveLineDefs(seed);
+  const defs = resolveLineDefs(seed, ctx.tables);
   const def = requireLine(defs, line);
   const now = ctx.now();
   return ctx.db.withTransaction(async (tx) => {
@@ -507,12 +642,15 @@ export async function payPremiumQuestWithGold(
     const state = await readLineState(tx, playerId, def.line);
     if (state.step >= def.steps.length) throw appError('PREREQUISITE_NOT_MET', '任务线已完成，无需付费');
     const row = def.steps[state.step]!;
-    const goldCost = Math.max(0, Math.floor(row.gold_cost ?? 0));
-    if (goldCost <= 0) throw appError('PREREQUISITE_NOT_MET', '该步骤不支持元宝支付');
-    if (state.goldQuestIds.includes(row.id)) throw appError('EVENT_ALREADY_CLAIMED', '该步骤已使用元宝领取，不可重复支付');
+    // 原表 gold_cost 缺省表示该步没有元宝档（不是 0 元宝免费）。
+    if (row.gold_cost === undefined || row.gold_cost <= 0) {
+      throw appError('PREREQUISITE_NOT_MET', '该步骤原表未配置元宝价格，不支持元宝领取');
+    }
+    const goldCost = Math.floor(row.gold_cost);
     if (player.gold < goldCost) {
       throw appError('INSUFFICIENT_RESOURCES', `元宝不足（需要 ${goldCost}，当前 ${player.gold}）`);
     }
+    await reserveClaim(tx, playerId, CLAIM_KIND_GENERAL, String(row.id), now);
     await repos.players.update(playerId, { gold: player.gold - goldCost, updatedAt: now });
     await repos.p97Consume.recordGold(playerId, {
       amount: goldCost,
@@ -521,20 +659,20 @@ export async function payPremiumQuestWithGold(
       idempotencyKey: `premium_quest_gold:${playerId}:${def.line}:${row.id}`,
       now,
     });
-    const rewards = await grantRowRewards(repos, ctx.tables, playerId, row, now);
+    const rewards = await settleRowRewards(repos, ctx.tables, playerId, row, now);
     state.step += 1;
     state.goldPaid += goldCost;
     state.goldQuestIds = [...state.goldQuestIds, row.id];
     await writeLineState(tx, playerId, def.line, state, now);
-    const responseState = await buildResponse(tx, seed, defs, playerId, now);
-    return {
+    const responseState = await buildResponse(tx, repos, seed, defs, ctx.tables, playerId, now);
+    return PremiumQuestActionResponseSchema.parse({
       line: def.line,
       step: state.step,
       completed: state.step >= def.steps.length,
       goldSpent: goldCost,
       rewards,
       state: responseState,
-    };
+    });
   });
 }
 
@@ -544,27 +682,51 @@ export async function claimPremiumPurple(
   line: string,
 ): Promise<PremiumQuestActionResponse> {
   const seed = await readSeed(ctx.tables);
-  const defs = resolveLineDefs(seed);
+  const defs = resolveLineDefs(seed, ctx.tables);
   const def = requireLine(defs, line);
   const now = ctx.now();
   return ctx.db.withTransaction(async (tx) => {
     const repos = createRepositories(tx);
     const player = await repos.players.findByIdForUpdate(playerId);
     if (!player) throw appError('NOT_FOUND', '玩家不存在');
-    const state = await readLineState(tx, playerId, def.line);
-    if (state.step < def.steps.length) throw appError('PREREQUISITE_NOT_MET', '任务线尚未完成，无法领取紫将奖励');
-    if (state.claimedAt > 0) throw appError('EVENT_ALREADY_CLAIMED', '紫将奖励已领取，不可重复领取');
-    const rewards = await grantPurpleGens(repos, ctx.tables, seed, playerId, now);
-    state.claimedAt = now;
-    await writeLineState(tx, playerId, def.line, state, now);
-    const responseState = await buildResponse(tx, seed, defs, playerId, now);
-    return {
+    const milestone = await buildMilestone(repos, tx, seed, ctx.tables, playerId);
+    if (milestone.allClaimed) {
+      throw appError('EVENT_ALREADY_CLAIMED', '紫将里程碑奖励已全部领取，不可重复领取');
+    }
+    const nextTier: PremiumPurpleGenRow | undefined = [...seed.premium_purple_gens]
+      .sort((a, b) => a.num - b.num)
+      .find((tier) => !milestone.tiers.find((item) => item.num === tier.num)?.claimed);
+    if (!nextTier) throw appError('EVENT_ALREADY_CLAIMED', '紫将里程碑奖励已全部领取，不可重复领取');
+    if (milestone.ownedEligibleGenerals <= milestone.claimedTiers) {
+      throw appError(
+        'PREREQUISITE_NOT_MET',
+        `拥有紫品及以上武将 ${milestone.ownedEligibleGenerals} 名，领取第 ${nextTier.num} 档需多于已领 ${milestone.claimedTiers} 档`,
+      );
+    }
+    await reserveClaim(tx, playerId, CLAIM_KIND_PURPLE, String(nextTier.num), now);
+    const resolved = resolveTreasureReward(nextTier.type, nextTier.amount);
+    if (!resolved.ok) {
+      throw appError('INTERNAL_ERROR', `紫将里程碑第 ${nextTier.num} 档奖励类型尚未映射：${resolved.reason}`);
+    }
+    const applied = await applyQuestRewardGrant(repos, ctx.tables, playerId, resolved.grant, now);
+    const rewards: Reward[] = [applied.reward];
+    const lineState = await readLineState(tx, playerId, def.line);
+    const responseState = await buildResponse(tx, repos, seed, defs, ctx.tables, playerId, now);
+    return PremiumQuestActionResponseSchema.parse({
       line: def.line,
-      step: state.step,
-      completed: true,
+      step: Math.min(lineState.step, def.steps.length),
+      completed: lineState.step >= def.steps.length,
       goldSpent: 0,
       rewards,
       state: responseState,
-    };
+    });
   });
 }
+
+/** 供兼容旧测试/诊断读取玩家最近一次 premium 引导写入的 date_key 格式（UTC ISO）。 */
+export function premiumDateKey(now: number): string {
+  return utcDay(now);
+}
+
+/** 保留 DAY_MS 常量供未来周期任务引用（当前刷新按 UTC 日键，不用毫秒窗口切分）。 */
+export const PREMIUM_DAY_MS = DAY_MS;

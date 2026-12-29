@@ -36,7 +36,14 @@ const DAY2_CYCLE_START = CYCLE_START + DAY_MS;
 const DAY2_NEXT_CYCLE_AT = DAY2_CYCLE_START + DAY_MS;
 
 interface SeedFile {
-  building_monsters: Array<{ id: number; idarea: number; position: string; rotation: string }>;
+  building_monsters: Array<{
+    id: number;
+    idarea: number;
+    position: string;
+    rotation: string;
+    island_position: string;
+    island_rotation: string;
+  }>;
   building_monster_types: Array<{
     id?: number;
     name: string;
@@ -275,8 +282,43 @@ describe('Wave 6C T6C-3 主城清剿怪物 e2e', () => {
       expect(origin).toBeDefined();
       expect(monster.spawnId).toBe(origin!.id);
       expect(monster.areaId).toBe(origin!.idarea); // ref: building_monsters.idarea=1
-      expect(monster.position).toEqual(parseVec3(origin!.position)); // ref: building_monsters.position
-      expect(monster.rotation).toEqual(parseVec3(origin!.rotation)); // ref: building_monsters.rotation
+      // ref: building_monsters.island_position / island_rotation（本仓浮岛锚点；原表大场景坐标原样保留）
+      expect(monster.position).toEqual(parseVec3(origin!.island_position));
+      const deg = parseVec3(origin!.island_rotation);
+      const rad = (v: number): number => v * Math.PI / 180;
+      expect(monster.rotation.x).toBeCloseTo(rad(deg.x), 10);
+      expect(monster.rotation.y).toBeCloseTo(rad(deg.y), 10);
+      expect(monster.rotation.z).toBeCloseTo(rad(deg.z), 10);
+      // ref: apps/client/src/scenes/capital/layout.ts:7 ISLAND_RADIUS=11.5 —— 5 只怪物都必须落在浮岛半径内
+      expect(Math.hypot(monster.position.x, monster.position.z)).toBeLessThan(11.5);
+      // ref: apps/client/src/scenes/capital/layout.ts:247-254 建筑/席位/事件点占地 —— 怪物锚点不得与任何占地重叠
+      //      （MAIN_HALL 3.1，其余建筑 2.55，WP12 席位 2.15，事件点 1.5）
+      const footprints: Array<[number, number, number]> = [
+        [0, -3.5, 3.1],
+        [-6.9, -2.1, 2.55],
+        [7.0, -2.5, 2.55],
+        [-5.6, 3.7, 2.55],
+        [5.4, 5.2, 2.55],
+        [7.4, 1.4, 2.55],
+        [-7.09, -5.54, 2.15],
+        [-4.36, -7.87, 2.15],
+        [-0.94, -8.95, 2.15],
+        [2.63, -8.61, 2.15],
+        [5.79, -6.89, 2.15],
+        [2.98, 8.17, 2.15],
+        [0, 8.7, 2.15],
+        [-2.98, 8.17, 2.15],
+        [-8.62, 1.21, 2.15],
+        [-5.2, 3.1, 1.5],
+        [4.5, -2.5, 1.5],
+        [2.4, 5.3, 1.5],
+      ];
+      for (const [fx, fz, fr] of footprints) {
+        const gap = Math.hypot(monster.position.x - fx, monster.position.z - fz) - fr;
+        expect(gap, `monster ${monster.id} overlaps footprint at ${fx},${fz}`).toBeGreaterThan(0.3);
+      }
+      // ref: data/tables/seed/wave6c-capital-monsters.json building_monsters.island_position y=0（地面高度由客户端叠加 GROUND_Y）
+      expect(monster.position.y).toBe(0);
 
       const typeRow = SEED.building_monster_types.find((row) => (row.id ?? 0) === monster.typeId);
       expect(typeRow).toBeDefined();
@@ -759,7 +801,7 @@ describe('Wave 6C T6C-3 主城清剿怪物 e2e', () => {
     expect(ownerAfterClear.copper - ownerBefore.copper).toBe(2);
   });
 
-  it('好友协助每日上限 5 次：前 5 次成功发奖，第 6 次超限拒绝且不改状态不发奖；跨日额度重置', async () => {
+  it('好友协助每日奖励上限 5 次：第 6 次仍可协助击杀但不再发奖（原版 20186）；跨日额度重置', async () => {
     const h = await openApp();
     const owner = await h.guest();
     const helper = await h.guest();
@@ -788,7 +830,7 @@ describe('Wave 6C T6C-3 主城清剿怪物 e2e', () => {
     expect(helperAfterFive.spirit - helperBefore.spirit).toBe(5 * 30);
     expect(helperAfterFive.copper - helperBefore.copper).toBe(5 * 2);
 
-    // 第 6 次：fixture 复活一只怪，助战被每日上限拒绝
+    // 第 6 次：fixture 复活一只怪，仍可协助击杀，但 rewardBlocked=true、不发奖励（原版 texts 20186）
     const revivedId = list.monsters[0]!.id;
     await execSql(
       h.app,
@@ -801,13 +843,22 @@ describe('Wave 6C T6C-3 主城清剿怪物 e2e', () => {
       headers: helper.headers,
       payload: {},
     });
-    expectApiError(sixthRes, 409, 'CONFLICT', 'ASSIST_DAILY_LIMIT');
+    expect(sixthRes.statusCode).toBe(200);
+    const sixth = CapitalFriendMonsterAssistResponseSchema.parse(sixthRes.json());
+    expect(sixth.won).toBe(true);
+    expect(sixth.rewardBlocked).toBe(true);
+    expect(sixth.rewards).toEqual([]);
+    expect(sixth.message).toBe('协助击杀已达5次，不再获得奖励');
+    expect(sixth.monster.status).toBe('defeated');
+    expect(sixth.monster.hp).toBe(0);
+    expect(sixth.assistsToday).toBe(6);
+    expect(sixth.remainingAssists).toBe(0);
     const rowsAfterSixth = await queryRows(
       h.app,
       'SELECT hp, cleared_at FROM player_building_monsters WHERE player_id = ? AND monster_id = ?',
       [owner.playerId, revivedId],
     );
-    expect(Number(rowsAfterSixth[0]?.hp)).toBe(30);
+    expect(Number(rowsAfterSixth[0]?.hp)).toBe(0);
     expect(Number(rowsAfterSixth[0]?.cleared_at)).toBe(0);
     expect(await readResources(h.app, helper.playerId)).toEqual(helperAfterFive);
     const assistRowAfterSixth = await queryRows(
@@ -815,7 +866,7 @@ describe('Wave 6C T6C-3 主城清剿怪物 e2e', () => {
       'SELECT assists FROM player_friend_monster_assists WHERE player_id = ? AND friend_id = ? AND date_key = ?',
       [helper.playerId, owner.playerId, '2026-06-15'],
     );
-    expect(Number(assistRowAfterSixth[0]?.assists)).toBe(5);
+    expect(Number(assistRowAfterSixth[0]?.assists)).toBe(6);
 
     // 跨日：额度按 date_key 重置，可再次协助好友当日新刷新的怪物
     h.advance(DAY_MS);

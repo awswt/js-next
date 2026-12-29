@@ -6,6 +6,7 @@ import type { ModalEntry } from '../../stores/ui-store';
 import { usePlayerStore } from '../../stores/player-store';
 import { useSpectateStore } from '../../stores/spectate-store';
 import { buildSpectateTemplateMap } from '../../scenes/battle/spectate';
+import { publishCapitalMonsters } from '../panels/capital/capital-monsters-bus';
 import { AuthModal } from '../panels/AuthModal';
 import { BuildingModal } from '../panels/BuildingModal';
 import { CheckinModal } from '../panels/CheckinModal';
@@ -83,6 +84,24 @@ const PremiumQuestPanel = lazy(() =>
 const Wp14bSocialEventsPanel = lazy(() =>
   import('../panels/wp14b/SocialEventsPanel').then((m) => ({ default: m.Wp14bSocialEventsPanel })),
 );
+const CapitalMonstersPanel = lazy(() =>
+  import('../panels/capital/CapitalMonstersPanel').then((m) => ({ default: m.CapitalMonstersPanel })),
+);
+
+/**
+ * Wave 6C · T6C-3 主城驱怪：宿主在 ModalHost 注册的模态条目。
+ * 不扩展 ui-store 的 ModalEntry 联合（ui-store 不在 T6C-3 可改范围），openModal 以
+ * `{ type: 'capital-monsters' }` 打开后会原样入栈，由 ModalHost 按本类型渲染。
+ */
+export type CapitalMonstersModalEntry = {
+  id: string;
+  type: 'capital-monsters';
+  /** 从好友面板「助战」进入时直接定位该好友的协助视图 */
+  initialFriendId?: string;
+  initialFriendName?: string;
+};
+
+type HostModalEntry = ModalEntry | CapitalMonstersModalEntry;
 
 function ModalLazyFallback() {
   return (
@@ -101,7 +120,7 @@ function ModalLazyFallback() {
   );
 }
 
-const MODAL_SIZE: Record<ModalEntry['type'], string> = {
+const MODAL_SIZE: Record<HostModalEntry['type'], string> = {
   auth: 'max-w-[400px]',
   'player-hub': 'max-w-[560px]',
   building: 'max-w-[460px]',
@@ -117,6 +136,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
   pvp: 'h-[86%] max-h-[480px] max-w-[740px]',
   social: 'h-[86%] max-h-[480px] max-w-[720px]',
   'wp14b-social': 'h-full max-w-[960px]',
+  'capital-monsters': 'h-full max-w-none',
   'p97-liveops': 'h-full max-w-[1040px]',
   adventure: 'h-[86%] max-h-[480px] max-w-[720px]',
   'artifact-gem': 'h-[88%] max-h-[540px] max-w-[820px]',
@@ -139,7 +159,7 @@ const MODAL_SIZE: Record<ModalEntry['type'], string> = {
 };
 
 /** 沉浸式玩法、抽屉式详情与轻量弹窗以外的设置/提示仍使用居中悬浮窗。 */
-const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
+const FULLSCREEN_TYPES: ReadonlyArray<HostModalEntry['type']> = [
   'hero-stage',
   'campaign',
   'recruit',
@@ -167,9 +187,10 @@ const FULLSCREEN_TYPES: ReadonlyArray<ModalEntry['type']> = [
   'p97-liveops',
   'adventure',
   'building',
+  'capital-monsters',
 ];
 
-function getModalLabel(entry: ModalEntry): string {
+function getModalLabel(entry: HostModalEntry): string {
   switch (entry.type) {
     case 'auth':
       return '入籍浮空城';
@@ -238,10 +259,12 @@ function getModalLabel(entry: ModalEntry): string {
       return '世界 · 16 城与资源点';
     case 'convoy':
       return '镖局 · 完整押运';
+    case 'capital-monsters':
+      return '主城驱怪';
   }
 }
 
-function renderModalContent(entry: ModalEntry) {
+function renderModalContent(entry: HostModalEntry) {
   switch (entry.type) {
     case 'auth':
       return <AuthModal />;
@@ -406,13 +429,33 @@ function renderModalContent(entry: ModalEntry) {
         return <FestivalHubPanel initialTab="crown" />;
       }
       return <WanbaoMallPanel initialTab={mapLegacyMallTab(entry.initialTab)} />;
+    case 'capital-monsters':
+      return (
+        <div
+          data-testid="capital-monsters-overlay"
+          className="pointer-events-auto flex h-full w-full items-start justify-center overflow-y-auto bg-black/60 p-3"
+        >
+          <div className="my-auto w-full max-w-[760px]">
+            <CapitalMonstersPanel
+              friends={
+                entry.initialFriendId
+                  ? [{ id: entry.initialFriendId, name: entry.initialFriendName ?? '好友' }]
+                  : undefined
+              }
+              initialFriendId={entry.initialFriendId ?? null}
+              onChanged={publishCapitalMonsters}
+              onClose={() => useUiStore.getState().closeModal()}
+            />
+          </div>
+        </div>
+      );
   }
 }
 
 export function ModalHost() {
   const modalStack = useUiStore((state) => state.modalStack);
   const closeModal = useUiStore((state) => state.closeModal);
-  const active = modalStack[modalStack.length - 1];
+  const active = modalStack[modalStack.length - 1] as HostModalEntry | undefined;
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {

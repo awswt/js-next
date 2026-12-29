@@ -8,7 +8,12 @@ import { disposeProceduralTextures } from '../../assets/procedural-textures';
 import { capitalMonstersApi } from '../../net/capital-monsters-api';
 import { usePlayerStore } from '../../stores/player-store';
 import { useUiStore } from '../../stores/ui-store';
-import { CapitalMonstersPanel } from '../../ui/panels/capital/CapitalMonstersPanel';
+import {
+  openCapitalMonstersModal,
+  publishCapitalMonsters,
+  subscribeCapitalMonsters,
+} from '../../ui/panels/capital/capital-monsters-bus';
+import { CapitalMonsterEntryButton } from '../../ui/panels/capital/CapitalMonsterEntryButton';
 import { createGameRenderer } from '../renderer-factory';
 import { BuildingNode, BuildingRingsLayer } from './BuildingNode';
 import { CapitalLandmarksLayer } from './CapitalLandmarksLayer';
@@ -33,6 +38,9 @@ export interface CapitalSceneProps {
   /** 进入战斗或观战时暂停主城渲染循环，但保留 WebGL 上下文与全部已编译资源，回城零重建。 */
   paused?: boolean;
 }
+
+// 兼容旧引用：HUD 入口按钮从独立文件导出（便于单测渲染真实按钮）
+export { CapitalMonsterEntryButton };
 
 /** 低角度电影级广角仰拍初始机位：白玉长阶蜿蜒入云，九柱盘龙主殿高耸凌霄且顶部留足呼吸感。 */
 const CAMERA_CONFIG = {
@@ -112,7 +120,6 @@ export function CapitalScene({ onReady, paused = false }: CapitalSceneProps) {
 
   // Wave 6C · T6C-3 主城清剿怪物：名单与 3D 标记均来自服务端权威接口（GET /capital/monsters）
   const [monsterState, setMonsterState] = useState<CapitalMonstersResponse | null>(null);
-  const [monsterPanelOpen, setMonsterPanelOpen] = useState(false);
   const monstersAliveRef = useRef(true);
   useEffect(() => {
     monstersAliveRef.current = true;
@@ -129,6 +136,8 @@ export function CapitalScene({ onReady, paused = false }: CapitalSceneProps) {
       .then((response) => {
         if (cancelled || !monstersAliveRef.current) return;
         setMonsterState(response);
+        // 广播给气泡/其它订阅者（与 3D 层同源）
+        publishCapitalMonsters(response.monsters);
       })
       .catch(() => {
         // 名单拉取失败不阻塞主城渲染；面板打开时会自行请求并展示错误态
@@ -138,11 +147,19 @@ export function CapitalScene({ onReady, paused = false }: CapitalSceneProps) {
     };
   }, [playerId, paused]);
 
+  // 面板（ModalHost 内的 capital-monsters）刷新/战斗/清剿后把最新名单广播回来，同步 3D 怪物标记与气泡
+  useEffect(
+    () =>
+      subscribeCapitalMonsters((next) => {
+        if (!monstersAliveRef.current) return;
+        setMonsterState((prev) => (prev ? { ...prev, monsters: [...next] } : prev));
+      }),
+    [],
+  );
+
   const monsters: readonly CapitalMonster[] = monsterState?.monsters ?? [];
-  const openMonsterPanel = useCallback(() => setMonsterPanelOpen(true), []);
-  const closeMonsterPanel = useCallback(() => setMonsterPanelOpen(false), []);
-  const handleMonstersChanged = useCallback((next: readonly CapitalMonster[]) => {
-    setMonsterState((prev) => (prev ? { ...prev, monsters: [...next] } : prev));
+  const openMonsterPanel = useCallback(() => {
+    openCapitalMonstersModal();
   }, []);
 
   return (
@@ -199,19 +216,10 @@ export function CapitalScene({ onReady, paused = false }: CapitalSceneProps) {
       {/* 主城怪物气泡层：与事件气泡同策略，暂停/切战斗时卸载 */}
       {!paused ? <CapitalMonsterBubbles monsters={monsters} onSelect={openMonsterPanel} /> : null}
 
-      {/* 主城怪物面板（名单 / 刷新 / 挑战 / 清剿 / 好友协助 / 3D 战报回放入口） */}
-      {monsterPanelOpen ? (
-        <div
-          data-testid="capital-monsters-overlay"
-          className="pointer-events-auto absolute inset-0 z-30 flex items-start justify-center overflow-y-auto bg-black/60 p-3"
-        >
-          <div className="my-auto w-full max-w-[760px]">
-            <CapitalMonstersPanel
-              initialState={monsterState}
-              onChanged={handleMonstersChanged}
-              onClose={closeMonsterPanel}
-            />
-          </div>
+      {/* 主城驱怪 HUD 入口：面板未开时也可直达（覆盖自己被击败怪物与好友助战） */}
+      {playerId && !paused ? (
+        <div className="pointer-events-none absolute right-3 top-3 z-20">
+          <CapitalMonsterEntryButton activeCount={monsters.filter((m) => m.status === 'active').length} />
         </div>
       ) : null}
     </div>

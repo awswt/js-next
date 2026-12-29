@@ -222,7 +222,7 @@ export const wp12ContentRoutes: FastifyPluginAsync = async (app) => {
     },
   );
 
-  // Wave 6C T6C-1：按档位递增购买巡查槽位（服务端权威校验 + 事务扣费 + 消费账本）
+  // Wave 6C T6C-1：按档位递增购买巡查槽位（服务端权威校验 + 事务扣费；非元宝资源不写消费返利账本）
   app.post(
     '/wp12/patrol/slots/buy',
     { preHandler: requireAuthAndUnlock(ctx, 'city-patrol') },
@@ -235,7 +235,9 @@ export const wp12ContentRoutes: FastifyPluginAsync = async (app) => {
 
   app.get(
     '/wp12/training/state',
-    { preHandler: requireAuthAndUnlock(ctx, 'city-patrol') },
+    // ref: audit P2-7 — 状态查询与练功房训练路由一致，仅要求登录鉴权，不挂城市巡逻 Lv5 解锁门禁。
+    // ref: 练功房训练路由 routes/heroes-growth.ts POST /heroes/:id/training 仅 preHandler: auth。
+    { preHandler: requireAuth(ctx) },
     async (request) => {
       const auth = getAuth(request);
       return getWp12TrainingState(ctx, auth.playerId);

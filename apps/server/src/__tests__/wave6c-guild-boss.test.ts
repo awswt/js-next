@@ -294,4 +294,43 @@ describe('Wave 6C T6C-5 帮派 Boss', () => {
     expect(res.statusCode).toBe(409);
     expect(errorCode(res)).toBe('CONFLICT');
   });
+
+  it('P2-1 guild_boss_damage.date_key 为 UTC ISO YYYY-MM-DD（utcDay），跨 UTC 日后随挑战更新', async () => {
+    const h = await openHarness();
+    await joinGuild(h.app, h.playerId);
+    await strengthenHero(h.app, h.playerId);
+    const state = GuildBossStateResponseSchema.parse(
+      (await h.app.inject({ method: 'GET', url: '/api/v1/guild/boss/state', headers: h.headers })).json(),
+    );
+    const readDateKey = async (): Promise<string> => {
+      const r = await h.app.context.db.client.execute({
+        sql: 'SELECT date_key FROM guild_boss_damage WHERE guild_id = ? AND campaign_id = ? AND player_id = ?',
+        args: [GUILD_ID, state.campaignId, h.playerId],
+      });
+      expect(r.rows).toHaveLength(1);
+      return String(r.rows[0]?.date_key ?? '');
+    };
+    const challenge = async (): Promise<void> => {
+      // 仅保持 BOSS 存活以连续观察 date_key，不涉及货币/进度注入
+      await execSql(h.app, 'UPDATE guild_boss_state SET hp = max_hp WHERE guild_id = ?', [GUILD_ID]);
+      const res = await h.app.inject({ method: 'POST', url: '/api/v1/guild/boss/challenge', headers: h.headers, payload: {} });
+      expect(res.statusCode, res.body).toBe(200);
+    };
+
+    // ref: BASE_NOW = Date.UTC(2026, 11, 29, 8, 0, 0)；date_key 契约 UTC ISO YYYY-MM-DD
+    await challenge();
+    expect(await readDateKey()).toBe('2026-12-29');
+
+    // 同日 +12h（20:00 UTC）仍为 2026-12-29，不得变成时间戳数字
+    h.advance(12 * 3600 * 1000);
+    await challenge();
+    expect(await readDateKey()).toBe('2026-12-29');
+
+    // 再 +12h 跨入 2026-12-30（08:00 UTC）
+    h.advance(12 * 3600 * 1000);
+    await challenge();
+    const nextDayKey = await readDateKey();
+    expect(nextDayKey).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(nextDayKey).toBe('2026-12-30');
+  });
 });

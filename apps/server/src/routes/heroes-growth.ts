@@ -259,7 +259,6 @@ export const heroesGrowthRoutes: FastifyPluginAsync = async (app) => {
             body.times ?? 1,
             patrolConfig,
             now,
-            ctx.db.dialect,
           );
         }
         const outcome = await handleTrainingAction(

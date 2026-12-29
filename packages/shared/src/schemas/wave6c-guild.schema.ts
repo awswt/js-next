@@ -19,9 +19,13 @@ import { RewardSchema } from './tables.schema.js';
  * - donations_today：玩家今日同盟捐献次数（p9_wp13_guild_members.donations_today）
  * - max_tech_level：同盟科技最高等级（p9_wp13_guild_techs.level）
  * - nation_wins：玩家本赛季国战胜场（p9_wp13_nation_participants.wins）
- * - guild_lottery_draws：玩家今日在同盟的抽奖次数（guild_lottery_draws.draws）
- * - guild_tree_water：玩家今日许愿树浇水次数（guild_tree_participants.water_times）
- * - guild_boss_hits：玩家在同盟 Boss 战的累计命中次数（guild_boss_damage.hits 合计）
+ * - guild_lottery_draws：玩家今日在同盟的抽奖次数（guild_lottery_draws.draws，按 date_key 当日过滤）
+ * - guild_tree_water：玩家今日许愿树浇水次数（guild_tree_participants.water_times，按 date_key 当日过滤）
+ * - guild_boss_hits：玩家在同盟 Boss 战的命中次数（guild_boss_damage.hits 合计；
+ *   resetPeriod=DAILY 时按 ISO 日期 date_key 只统计当日命中，WEEKLY 统计本周一至今，NONE 统计全历史）
+ *
+ * ref: docs/plans/WAVE-6-PRODUCT-DECISIONS.md D4（guild-tasks 字段 id/title/description/metric/target/rewards/resetPeriod）
+ * ref: docs/plans/WAVE-6-SCHEMA-CONTRACT.md（date_key 一律 UTC YYYY-MM-DD）
  */
 export const GuildTaskMetricSchema = z.enum([
   'donations_today',
@@ -32,6 +36,15 @@ export const GuildTaskMetricSchema = z.enum([
   'guild_boss_hits',
 ]);
 export type GuildTaskMetric = z.infer<typeof GuildTaskMetricSchema>;
+
+/**
+ * 任务领取周期：
+ * - DAILY：按 UTC 日轮换（claim key 前缀 YYYY-MM-DD）
+ * - WEEKLY：按 ISO 周轮换（claim key 前缀 YYYY-Www）
+ * - NONE：终身一次（claim key 前缀 ALL）
+ */
+export const GuildTaskResetPeriodSchema = z.enum(['DAILY', 'WEEKLY', 'NONE']);
+export type GuildTaskResetPeriod = z.infer<typeof GuildTaskResetPeriodSchema>;
 
 export const GuildTaskDefSchema = z.object({
   id: z
@@ -45,6 +58,8 @@ export const GuildTaskDefSchema = z.object({
   metric: GuildTaskMetricSchema,
   target: z.number().int().min(1).max(1_000_000),
   rewards: z.array(RewardSchema).min(1).max(8),
+  /** 领取周期；缺省 DAILY 以保持改造前 4 条任务的每日轮换行为。 */
+  resetPeriod: GuildTaskResetPeriodSchema.default('DAILY'),
 });
 export type GuildTaskDef = z.infer<typeof GuildTaskDefSchema>;
 

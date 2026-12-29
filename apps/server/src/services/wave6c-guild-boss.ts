@@ -27,6 +27,7 @@ import { buildEnemyUnits } from '../domain/battle-units.js';
 import { parseTechSpiritRow } from '../domain/player-modifiers.js';
 import { appError } from '../lib/errors.js';
 import { loadPlayerBattleContext } from './battle-context.js';
+import { utcDay } from './phase5.js';
 import { applyRewards } from './rewards.js';
 import {
   Wave6cGuildBossSeedSchema,
@@ -491,7 +492,8 @@ export async function challengeGuildBoss(
       sql`SELECT damage, hits, date_key FROM guild_boss_damage
           WHERE guild_id = ${member.guildId} AND campaign_id = ${state.campaignId} AND player_id = ${playerId}`,
     );
-    const dateKey = String(Math.floor(now / DAY_MS));
+    // date_key 统一为 UTC ISO YYYY-MM-DD（与 premium_quests 等用途一致，便于按日历日直接比较）
+    const dateKey = utcDay(now);
     if (damageRows.length === 0) {
       await runRawStatement(
         tx,

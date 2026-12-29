@@ -126,6 +126,10 @@ export const CapitalFriendMonsterAssistResponseSchema = z.object({
   battleReport: BattleReportSchema,
   replayId: z.string().min(1),
   rewards: RewardListSchema,
+  /** 当日协助击杀已达上限（前 5 次）：本次仍可击杀怪物，但不再发放奖励 */
+  rewardBlocked: z.boolean(),
+  /** 超限提示（原版文案 20186），未超限为 null */
+  message: z.string().min(1).nullable(),
   assistsToday: z.number().int().nonnegative(),
   dailyLimit: z.number().int().positive(),
   remainingAssists: z.number().int().nonnegative(),

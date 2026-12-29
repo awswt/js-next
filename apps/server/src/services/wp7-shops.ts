@@ -1008,9 +1008,26 @@ function buildMysteryOfferDraft(
 const BLACK_MARKET_OFFER_PREFIX = 'black:';
 const BLACK_MARKET_COUNTER_PREFIX = 'black:';
 
-function utcDayStart(now: number): number {
-  const [year, month, day] = utcDateKey(now).split('-').map(Number) as [number, number, number];
-  return Date.UTC(year, month - 1, day);
+/**
+ * P2-5：黑市周期由配置 refreshHours 真实驱动（不再固定为 UTC 日切）：
+ * periodStart = floor(now / periodMs) * periodMs，expiresAt = periodStart + periodMs，
+ * 恒满足 now < expiresAt；24h 周期与 UTC 日切边界等价。
+ */
+function blackMarketCycle(cfg: { refreshHours: number }, now: number): {
+  periodIndex: number;
+  periodStart: number;
+  expiresAt: number;
+  dateKey: string;
+} {
+  const periodMs = cfg.refreshHours * 3_600_000;
+  const periodIndex = Math.floor(now / periodMs);
+  const periodStart = periodIndex * periodMs;
+  return {
+    periodIndex,
+    periodStart,
+    expiresAt: periodStart + periodMs,
+    dateKey: `cycle-${periodIndex}`,
+  };
 }
 
 function mixBlackMarketSeed(seed: number, salt: number): number {
@@ -1049,10 +1066,11 @@ function buildBlackMarketState(
 ): BuiltBlackMarketState {
   const costsByOfferId = new Map<string, Wp7RewardGrantView[]>();
   const rewardsByOfferId = new Map<string, Wp7RewardGrantView[]>();
-  const dateKey = utcDateKey(now);
-  const expiresAt = utcDayStart(now) + cfg.refreshHours * 3_600_000;
-  // 刷新次数一并混入种子：即使底层 rollSeed 没变（同值种子源），刷新后也必然重掷货架。
-  const epochSeed = mixBlackMarketSeed(rollSeed, (refreshCount + 1) >>> 0);
+  const cycle = blackMarketCycle(cfg, now);
+  const { dateKey, expiresAt } = cycle;
+  // 周期索引 + 刷新次数一并混入种子：跨周期（过期）或刷新后即使底层 rollSeed 不变也必然重掷触发/货架。
+  const periodSeed = mixBlackMarketSeed(rollSeed, cycle.periodIndex >>> 0);
+  const epochSeed = mixBlackMarketSeed(periodSeed, (refreshCount + 1) >>> 0);
   const triggerSeed = mixBlackMarketSeed(epochSeed, 0x626c6163);
   const triggerRng = createSeededRng(triggerSeed);
   const active = triggerRng.chance(cfg.triggerRate ?? 1);
@@ -1068,7 +1086,8 @@ function buildBlackMarketState(
       shelfSeed,
     );
     picked.forEach((template, index) => {
-      const stockId = `b-${refreshCount}-${index}-${template.id}`;
+      // 周期索引进入 stockId：过期进入新周期后限购计数键自动换新（重置该周期限购库存）。
+      const stockId = `b-${cycle.periodIndex}-${refreshCount}-${index}-${template.id}`;
       const entry: MysteryStockEntry = { stockId, templateId: template.id, purchased: false };
       const base = buildMysteryOfferDraft(entry, seed, labels);
       if (!base) return;
@@ -1130,16 +1149,17 @@ async function resolveBlackMarketForCatalog(
   const cfg = wave6cConfig?.blackMarket;
   if (!cfg) return undefined;
   if (!cfg.enabled) {
+    const cycle = blackMarketCycle(cfg, now);
     return Wave6cBlackMarketStateSchema.parse({
       active: false,
       trigger: cfg.trigger,
-      dateKey: utcDateKey(now),
+      dateKey: cycle.dateKey,
       refreshCount: state.row.refreshCount,
       rollSeed: state.row.rollSeed,
       discountRate: cfg.discountRate,
       stockLimit: cfg.stockLimit,
       refreshHours: cfg.refreshHours,
-      expiresAt: utcDayStart(now) + cfg.refreshHours * 3_600_000,
+      expiresAt: cycle.expiresAt,
       offers: [],
     });
   }

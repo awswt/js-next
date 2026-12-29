@@ -16,10 +16,8 @@
     "itemId": "item_training_talisman",
     "name": "特训符",
     "desc": "每日免费特训次数用尽后，每次练功房特训消耗 1 张特训符；也可用战魂兑换。",
-    "sourceQuestId": 2006,
     "perTrainingCost": 1,
     "freePerDay": 3,
-    "practiceReward": 200,
     "exchange": {
       "costCurrency": "practice",
       "costCurrencyLabel": "战魂",

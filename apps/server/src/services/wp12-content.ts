@@ -9,7 +9,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, gte, inArray, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import {
   INITIAL_MAIN_HERO_DIVINE_SOUL,
   INITIAL_MAIN_HERO_PRACTICE,
@@ -158,7 +158,6 @@ import { buildConfiguredEnemyUnits } from './arena.js';
 import { loadPlayerBattleContext } from './battle-context.js';
 import { settlePlayerState, utcDateString } from './player-state.js';
 import { applyRewards } from './rewards.js';
-import { recordPlayerConsumeInTx } from './p97-consume-ledger.js';
 
 type Repos = ReturnType<typeof createRepositories>;
 
@@ -1617,18 +1616,23 @@ export async function startWp12Patrol(ctx: AppContext, playerId: string): Promis
       throw appError('CONFLICT', '已有进行中的城市巡查', { sessionId: existing[0].id });
     }
     if (wave6cConfig && wave6cConfig.patrol.enforceDailyLimit) {
-      const tiers = sortedPatrolTiers(wave6cConfig);
       const rawPurchased = await repos.wp7.currencies.get(playerId, WAVE6C_PATROL_SLOT_KEY);
       const purchased = normalizePurchasedSlot(wave6cConfig, rawPurchased);
-      const limit = Math.max(wave6cConfig.patrol.baseSlots, purchased);
-      const usedToday = await countPatrolDispatchesToday(tx, playerId, now);
-      if (usedToday >= limit) {
-        const nextTier = tiers.find((tier) => tier.slot > purchased) ?? null;
-        throw appError(
-          'CONFLICT',
-          `今日巡查派发次数已达上限（${limit} 次），购买巡查槽位可提升派发上限`,
-          { usedToday, limit, nextSlot: nextTier?.slot ?? null, nextCost: nextTier?.cost ?? null },
-        );
+      // ref: audit P1-4 + T6C-1「未购时保持现有默认槽位行为，兼容旧存档」：
+      // 未购买任何槽位（purchased=0）沿用基线行为（无新增每日次数上限，当天可顺序多次派发）；
+      // 仅已购槽位玩家以「已购档位槽位数」作为每日派发上限。
+      if (purchased > 0) {
+        const tiers = sortedPatrolTiers(wave6cConfig);
+        const limit = purchased;
+        const usedToday = await countPatrolDispatchesToday(tx, playerId, now);
+        if (usedToday >= limit) {
+          const nextTier = tiers.find((tier) => tier.slot > purchased) ?? null;
+          throw appError(
+            'CONFLICT',
+            `今日巡查派发次数已达上限（${limit} 次），购买巡查槽位可提升派发上限`,
+            { usedToday, limit, nextSlot: nextTier?.slot ?? null, nextCost: nextTier?.cost ?? null },
+          );
+        }
       }
     }
     const roll = seedToRoll(ctx.nextSeed());
@@ -2067,6 +2071,49 @@ function normalizePurchasedSlot(config: Wave6cPatrolConfig, raw: number): number
   return sortedPatrolTiers(config).some((tier) => tier.slot === value) ? value : 0;
 }
 
+interface RawWriteOutcome {
+  changes?: number | bigint;
+  rowsAffected?: number;
+  rowCount?: number | null;
+}
+
+/** 执行一条原生写入并返回受影响行数（兼容 SQLite run 的 changes 与 PostgreSQL execute 的 rowsAffected/rowCount）。 */
+async function runRawAffecting(tx: DbExecutor, query: SQL): Promise<number> {
+  const raw = tx as unknown as {
+    run?: (q: SQL) => Promise<unknown>;
+    execute?: (q: SQL) => Promise<unknown>;
+  };
+  let result: unknown;
+  if (typeof raw.run === 'function') result = await raw.run(query);
+  else if (typeof raw.execute === 'function') result = await raw.execute(query);
+  else throw appError('INTERNAL_ERROR', '当前数据库事务执行器不支持原生写入');
+  const outcome = (result ?? {}) as RawWriteOutcome;
+  return Number(outcome.rowsAffected ?? outcome.changes ?? outcome.rowCount ?? 0);
+}
+
+/** 条件式相对原子扣减库存：仅当 `quantity >= amount` 时扣减，返回是否命中实际行。 */
+async function decrementInventoryAtomic(
+  tx: DbExecutor,
+  playerId: string,
+  inventoryId: number,
+  itemId: string,
+  amount: number,
+  now: number,
+): Promise<boolean> {
+  const affected = await runRawAffecting(
+    tx,
+    sql`UPDATE player_inventory SET quantity = quantity - ${amount}, updated_at = ${now} WHERE id = ${inventoryId} AND player_id = ${playerId} AND item_id = ${itemId} AND quantity >= ${amount}`,
+  );
+  return affected >= 1;
+}
+
+async function deleteEmptyInventoryRow(tx: DbExecutor, playerId: string, inventoryId: number): Promise<void> {
+  await runRawAffecting(
+    tx,
+    sql`DELETE FROM player_inventory WHERE id = ${inventoryId} AND player_id = ${playerId} AND quantity <= 0`,
+  );
+}
+
 function wave6cDayBounds(now: number): { dayStart: number; dayEnd: number } {
   const [year, month, day] = utcDateString(now).split('-').map(Number) as [number, number, number];
   const dayStart = Date.UTC(year, month - 1, day);
@@ -2114,9 +2161,13 @@ async function buildWp12PatrolSlotsView(
     purchasedSlot: purchasedSlot > 0 ? purchasedSlot : null,
     currency,
     currencyLabel,
-    dailyLimitEnabled: config.patrol.enforceDailyLimit,
+    // ref: audit P1-4 — 未购槽位的玩家不启用新增每日派发上限；已购后以已购槽位数为上限。
+    dailyLimitEnabled: config.patrol.enforceDailyLimit && purchasedSlot > 0,
     dispatchesUsedToday: usedToday,
-    dispatchesRemainingToday: Math.max(0, currentSlots - usedToday),
+    dispatchesRemainingToday:
+      config.patrol.enforceDailyLimit && purchasedSlot > 0
+        ? Math.max(0, currentSlots - usedToday)
+        : 0,
     tiers: tiers.map((tier) => ({
       slot: tier.slot,
       cost: tier.cost,
@@ -2162,7 +2213,6 @@ async function buildWp12TrainingState(
     freePerDay: cfg.freePerDay,
     freeUsed,
     freeRemaining: Math.max(0, cfg.freePerDay - used),
-    practiceReward: cfg.practiceReward,
     practiceBalance: Math.max(0, hero.practice),
     exchange: {
       costCurrency: cfg.exchange.costCurrency,
@@ -2235,19 +2285,6 @@ export async function buyWp12PatrolSlot(
         });
       }
     }
-    if (tier.cost > 0) {
-      await recordPlayerConsumeInTx(
-        tx,
-        playerId,
-        tier.cost,
-        currency,
-        'wp12_patrol_slot',
-        `slot:${tier.slot}`,
-        `wp12:patrol-slot:${playerId}:${tier.slot}`,
-        now,
-        ctx.db.dialect,
-      );
-    }
     await repos.wp7.currencies.add(playerId, WAVE6C_PATROL_SLOT_KEY, tier.slot - purchased, now);
     const patrolSlots = await buildWp12PatrolSlotsView(tx, repos, playerId, config, now);
     return Wave6cPatrolSlotBuyResponseSchema.parse({
@@ -2295,7 +2332,9 @@ export interface TrainingTalismanGateResult {
  *
  * - 每日前 freePerDay 次训练 0 消耗（按 times 逐次计，可跨免费/付费两段）；
  * - 超出后每次训练消耗 perTrainingCost 张特训符，库存不足抛 INSUFFICIENT_RESOURCES；
- * - 逐次扣减写 `recordPlayerConsumeInTx` 消费账本，幂等键按玩家+日期+当日已用次数定位。
+ * - P2-2：先取玩家行锁（与 handleTrainingAction 内部同一把玩家锁），库存/计数读写全在锁内串行；
+ * - P1-1：特训符是非元宝道具，不写元宝消费返利账本 `player_consume_ledger`；
+ * - 库存扣减使用条件式相对原子更新（`quantity >= N` 才扣并校验影响行数），不做绝对值覆盖。
  */
 export async function consumeTrainingTalismanGate(
   tx: DbExecutor,
@@ -2304,9 +2343,10 @@ export async function consumeTrainingTalismanGate(
   times: number,
   config: Wave6cPatrolConfig,
   now: number,
-  dialect?: Parameters<typeof recordPlayerConsumeInTx>[8],
 ): Promise<TrainingTalismanGateResult> {
   const cfg = config.trainingTalisman;
+  const lockedPlayer = await repos.players.findByIdForUpdate(playerId);
+  if (!lockedPlayer) toWalletOnMissing();
   const dateKey = utcDateString(now);
   const used = await repos.wp7.counters.get(playerId, dateKey, WAVE6C_TRAINING_COUNTER_KEY);
   const freeLeft = Math.max(0, cfg.freePerDay - used);
@@ -2325,27 +2365,19 @@ export async function consumeTrainingTalismanGate(
         { required: talismanNeeded, current: talismanOwned, itemId: cfg.itemId },
       );
     }
-    if (talismanOwned - talismanNeeded <= 0) {
-      await repos.p5.growth.deleteInventoryRow(playerId, row.id);
-    } else {
-      await repos.p5.growth.updateInventoryQuantity(
-        playerId,
-        row.id,
-        talismanOwned - talismanNeeded,
-        now,
+    const decremented = await decrementInventoryAtomic(tx, playerId, row.id, cfg.itemId, talismanNeeded, now);
+    if (!decremented) {
+      const latest = await repos.inventory.findByPlayerItem(playerId, cfg.itemId, 0);
+      const current = latest?.quantity ?? 0;
+      throw appError(
+        'INSUFFICIENT_RESOURCES',
+        `特训符不足（今日免费训练次数已用完，本次训练需要 ${talismanNeeded} 张，当前 ${current} 张）`,
+        { required: talismanNeeded, current, itemId: cfg.itemId },
       );
     }
-    await recordPlayerConsumeInTx(
-      tx,
-      playerId,
-      talismanNeeded,
-      'item',
-      'wp9_training',
-      cfg.itemId,
-      `wp9:training:${playerId}:${dateKey}:${used}`,
-      now,
-      dialect,
-    );
+    if (talismanOwned - talismanNeeded <= 0) {
+      await deleteEmptyInventoryRow(tx, playerId, row.id);
+    }
     talismanSpent = talismanNeeded;
     talismanOwned -= talismanNeeded;
   } else {
@@ -2363,8 +2395,9 @@ export async function consumeTrainingTalismanGate(
 }
 
 /**
- * POST /wp12/training/talisman/exchange：用战魂按配置兑换比兑换特训符（任务 2006 奖励亦发放同款道具）。
- * 配置的 costCurrency 目前只支持主将战魂（practice）。
+ * POST /wp12/training/talisman/exchange：用战魂按配置兑换比兑换特训符。
+ * 配置的 costCurrency 目前只支持主将战魂（practice）；
+ * 事务内按实际消耗的战魂总额上报任务事件 conditionType=39（真实历练消耗，供任务 2006 等使用）。
  */
 export async function exchangeWp12TrainingTalisman(
   ctx: AppContext,
@@ -2408,17 +2441,13 @@ export async function exchangeWp12TrainingTalisman(
       [{ type: 'ITEM', itemId: cfg.itemId, amount: received }],
       now,
     );
-    await recordPlayerConsumeInTx(
-      tx,
-      playerId,
-      costPaid,
-      'practice',
-      'wp12_talisman_exchange',
-      cfg.itemId,
-      `wp12:talisman-exchange:${randomUUID()}`,
+    // P1-6 hook：按实际消耗的战魂总额上报任务 39（历练消耗）事件，同事务提交/回滚。
+    // P1-1：战魂（practice）兑换不写元宝消费返利账本 player_consume_ledger。
+    await recordQuestEvent(repos, ctx.tables, playerId, {
+      conditionType: 39,
+      delta: costPaid,
       now,
-      ctx.db.dialect,
-    );
+    });
     const training = await buildWp12TrainingState(repos, playerId, config, now);
     return Wave6cTalismanExchangeResultSchema.parse({
       quantity,

@@ -145,7 +145,9 @@ export function Wp12PatrolSlotsSection({
         <h3 className="font-display text-[15px] font-semibold text-gold-100">巡查槽位扩展</h3>
         <div className="flex flex-wrap gap-1.5">
           <span className={CHIP} data-testid="wp12-patrol-slots-current">
-            每日巡查派发上限 {slots.currentSlots} 次
+            {slots.dailyLimitEnabled || slots.purchasedSlot !== null
+              ? `每日巡查派发上限 ${slots.currentSlots} 次`
+              : '未购扩展槽位：每日派发不限次数'}
           </span>
           {slots.dailyLimitEnabled ? (
             <>

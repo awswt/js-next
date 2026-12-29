@@ -34,10 +34,8 @@ export const Wave6cPatrolConfigSchema = z
       itemId: z.string().min(1).max(96),
       name: z.string().min(1).max(32),
       desc: z.string().min(1).max(200),
-      sourceQuestId: PosInt.optional(),
       perTrainingCost: PosInt.max(99),
       freePerDay: NonNegInt.max(99),
-      practiceReward: PosInt,
       exchange: z.object({
         costCurrency: z.string().min(1).max(64),
         costCurrencyLabel: z.string().min(1).max(32),
@@ -151,7 +149,6 @@ export const Wave6cTrainingStateSchema = z.object({
   freePerDay: NonNegInt,
   freeUsed: NonNegInt,
   freeRemaining: NonNegInt,
-  practiceReward: PosInt,
   practiceBalance: NonNegInt,
   exchange: Wave6cTrainingExchangeViewSchema,
 });

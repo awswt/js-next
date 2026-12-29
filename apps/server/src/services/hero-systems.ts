@@ -272,7 +272,7 @@ async function totalSoulCount(
   return rows.reduce((sum, row) => sum + Math.max(0, row[color]), 0);
 }
 
-async function consumeTotalSoul(
+export async function consumeTotalSoul(
   repos: Repositories,
   playerId: string,
   color: Wp9SoulColor,
@@ -1550,20 +1550,20 @@ export const WP21_ORANGE_QUEST_CHAINS: readonly OrangeQuestChainDefinition[] = [
 
 type PremiumQuestRow = Wp9HeroSystemsTablesData['tables']['premium_quests'][number];
 
-interface PremiumRequirement {
+export interface PremiumRequirement {
   activitySource: 'progress' | 'points' | null;
   activityTarget: number | null;
   grants: Wp7RewardGrant[];
   soulCost: { color: Wp9SoulColor; amount: number } | null;
 }
 
-interface PremiumGeneralAward {
+export interface PremiumGeneralAward {
   templateId: number;
   label: string;
   amount: number;
 }
 
-interface PremiumRewardAnalysis {
+export interface PremiumRewardAnalysis {
   grants: Wp7RewardGrant[];
   artifacts: { templateId: number; level: number }[];
   generals: PremiumGeneralAward[];
@@ -1658,7 +1658,7 @@ function buildPremiumQuestView(
   };
 }
 
-function resolvePremiumRequirement(row: PremiumQuestRow): PremiumRequirement {
+export function resolvePremiumRequirement(row: PremiumQuestRow): PremiumRequirement {
   const needAmount = Math.max(0, Math.floor(row.need_amount ?? 0));
   const grants: Wp7RewardGrant[] = [];
   let soulCost: { color: Wp9SoulColor; amount: number } | null = null;
@@ -1707,7 +1707,7 @@ function resolvePremiumRequirement(row: PremiumQuestRow): PremiumRequirement {
   };
 }
 
-function analyzePremiumReward(row: PremiumQuestRow): PremiumRewardAnalysis {
+export function analyzePremiumReward(row: PremiumQuestRow): PremiumRewardAnalysis {
   const pending: Wp9GeneralQuestUnappliedReward[] = [];
   const grants: Wp7RewardGrant[] = [];
   const artifacts: { templateId: number; level: number }[] = [];
@@ -2278,7 +2278,7 @@ async function grantCurrencyReward(
   };
 }
 
-async function applyQuestRewardGrant(
+export async function applyQuestRewardGrant(
   repos: Repositories,
   loadedTables: LoadedTables,
   playerId: string,
@@ -2349,7 +2349,7 @@ async function applyQuestRewardGrant(
   }
 }
 
-async function deductPremiumGrants(
+export async function deductPremiumGrants(
   repos: Repositories,
   playerId: string,
   player: PlayerRow,
@@ -2465,7 +2465,7 @@ async function unlockGeneralTemplate(
  * 至尊任务「general」类奖励（原版 `_Treasure.make(0=general, general_template id, amount)`）：
  * 首份解锁武将本体，重复份数按现有武将重复约定折算为碎片（同 grantHeroOrFragment）。
  */
-async function grantPremiumGeneralAward(
+export async function grantPremiumGeneralAward(
   repos: Repositories,
   loadedTables: LoadedTables,
   playerId: string,

@@ -1105,6 +1105,6 @@
     "stackable": true,
     "enhanceGrowthPct": 0,
     "icon": "training_talisman",
-    "description": "练功房特训所需消耗品。每日免费次数用尽后每次特训消耗 1 张，可通过任务 2006 或战魂兑换获得。"
+    "description": "每日免费特训次数用完后消耗：每次练功房特训消耗 1 张特训符；可通过战魂兑换获得。"
   }
 ]

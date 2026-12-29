@@ -18,6 +18,9 @@ import {
   type GuildBossChallengeResponse,
   type GuildBossStateResponse,
   type PremiumQuestLineState,
+  type PremiumQuestNeedKind,
+  type PremiumQuestAwardKind,
+  type PremiumPurpleMilestoneState,
   type PremiumQuestStateResponse,
   type PremiumQuestStep,
 } from '@js/shared';
@@ -85,60 +88,148 @@ function bossState(overrides: Partial<GuildBossStateResponse> = {}): GuildBossSt
   };
 }
 
-// 明月线 6 步（premium_quests id 2/4/6/8/10/12）——数值取自 wave6c-premium-quests.json 原表。
+function step(
+  index: number,
+  questId: number,
+  need: { treasure: number | null; amount: number; kind: PremiumQuestNeedKind; label: string },
+  award: {
+    treasure: number | null;
+    param: number | null;
+    amount: number;
+    kind: PremiumQuestAwardKind;
+    label: string;
+  },
+  extra: Partial<PremiumQuestStep> = {},
+): PremiumQuestStep {
+  return {
+    index,
+    questId,
+    needTreasure: need.treasure,
+    needAmount: need.amount,
+    needKind: need.kind,
+    needLabel: need.label,
+    awardTreasure: award.treasure,
+    awardParam: award.param,
+    awardAmount: award.amount,
+    awardKind: award.kind,
+    awardLabel: award.label,
+    descId: null,
+    friendship: 0,
+    goldCost: 0,
+    goldPaid: false,
+    done: false,
+    ...extra,
+  };
+}
+
+// 明月线 3 步（general_quests [22] start_id=1 maxstep=3 → premium_quests id 1..3）。
+// ref: data/tables/extracted/device/premium_quests.json id 1..3；ORIGINAL_TREASURE_REWARD_SPECS 4=铜钱/10=强化石/39=紫魂/18=声望/8=玩家经验
 const MINGYUE_STEPS: PremiumQuestStep[] = [
-  {
-    index: 0, questId: 2, needTreasure: 4, needAmount: 200_000, awardTreasure: 18, awardParam: 18,
-    awardAmount: 1000, descId: null, friendship: 60, goldCost: 100, goldPaid: false, done: false,
-  },
-  {
-    index: 1, questId: 4, needTreasure: 10, needAmount: 400, awardTreasure: 8, awardParam: 8,
-    awardAmount: 300_000, descId: null, friendship: 40, goldCost: 200, goldPaid: false, done: false,
-  },
-  {
-    index: 2, questId: 6, needTreasure: 39, needAmount: 12_000, awardTreasure: 422, awardParam: 422,
-    awardAmount: 2, descId: null, friendship: 20, goldCost: 3200, goldPaid: false, done: false,
-  },
-  {
-    index: 3, questId: 8, needTreasure: 255, needAmount: 140, awardTreasure: 18, awardParam: 18,
-    awardAmount: 2000, descId: null, friendship: 0, goldCost: 1000, goldPaid: false, done: false,
-  },
-  {
-    index: 4, questId: 10, needTreasure: null, needAmount: 138, awardTreasure: 18, awardParam: 18,
-    awardAmount: 2000, descId: null, friendship: 0, goldCost: 1000, goldPaid: false, done: false,
-  },
-  {
-    index: 5, questId: 12, needTreasure: 10, needAmount: 6000, awardTreasure: 18, awardParam: 18,
-    awardAmount: 10_000, descId: null, friendship: 0, goldCost: 2000, goldPaid: false, done: false,
-  },
+  step(
+    0, 1,
+    { treasure: 4, amount: 100_000, kind: 'spend', label: '铜钱' },
+    { treasure: 18, param: null, amount: 500, kind: 'resource', label: '声望 × 500' },
+    { descId: 20625, friendship: 30, goldCost: 50 },
+  ),
+  step(
+    1, 2,
+    { treasure: 10, amount: 200, kind: 'spend', label: '强化石' },
+    { treasure: 8, param: null, amount: 150_000, kind: 'resource', label: '玩家经验 × 150,000' },
+    { descId: 20626, friendship: 20, goldCost: 100 },
+  ),
+  step(
+    2, 3,
+    { treasure: 39, amount: 6000, kind: 'spend', label: '紫魂' },
+    { treasure: null, param: 211, amount: 1, kind: 'general', label: '武将 明月仙子' },
+    { descId: 20627, friendship: 10, goldCost: 1600 },
+  ),
 ];
 
-// 赵云线 10 步（general_quests id138 start_id=8 maxstep=10 → premium_quests id 8..26 步）。仅前 5 步用于断言 goldCost=0 的原表行 id16。
-const ZHAOYUN_STEPS: PremiumQuestStep[] = Array.from({ length: 10 }, (_, index) => ({
-  index,
-  questId: 8 + index * 2,
-  needTreasure: 4,
-  needAmount: 100,
-  awardTreasure: 18,
-  awardParam: 18,
-  awardAmount: 100,
-  descId: null,
-  friendship: 0,
-  goldCost: 100,
-  goldPaid: false,
-  done: false,
-}));
-// ref: data/tables/extracted/device/premium_quests.json id=16 无 gold_cost 字段（元宝档缺失）
-ZHAOYUN_STEPS[4] = {
-  index: 4, questId: 16, needTreasure: 255, needAmount: 140, awardTreasure: 468, awardParam: 468,
-  awardAmount: 2, descId: null, friendship: 0, goldCost: 0, goldPaid: false, done: false,
-};
+// 赵云线 5 步（general_quests [69] start_id=4 maxstep=5 → premium_quests id 4..8）。
+// ref: premium_quests id4 need255×70/gold500；id5 无 need_treasure/progress69/gold500；id6 need10×3000/gold1000；
+// id7 need40×2000/award255/gold2000；id8 need255×70/award_param234/gold_cost 缺省（元宝档禁用）
+const ZHAOYUN_STEPS: PremiumQuestStep[] = [
+  step(
+    0, 4,
+    { treasure: 255, amount: 70, kind: 'points', label: '活动积分' },
+    { treasure: 18, param: null, amount: 1000, kind: 'resource', label: '声望 × 1,000' },
+    { descId: 20855, goldCost: 500 },
+  ),
+  step(
+    1, 5,
+    { treasure: null, amount: 69, kind: 'progress', label: '活动累计进度' },
+    { treasure: 18, param: null, amount: 1000, kind: 'resource', label: '声望 × 1,000' },
+    { descId: 20856, goldCost: 500 },
+  ),
+  step(
+    2, 6,
+    { treasure: 10, amount: 3000, kind: 'spend', label: '强化石' },
+    { treasure: 18, param: null, amount: 5000, kind: 'resource', label: '声望 × 5,000' },
+    { descId: 20857, goldCost: 1000 },
+  ),
+  step(
+    3, 7,
+    { treasure: 40, amount: 2000, kind: 'spend', label: '橙魂' },
+    { treasure: 255, param: null, amount: 0, kind: 'none', label: '无（原版空奖励）' },
+    { descId: 20858, goldCost: 2000 },
+  ),
+  step(
+    4, 8,
+    { treasure: 255, amount: 70, kind: 'points', label: '活动积分' },
+    { treasure: null, param: 234, amount: 1, kind: 'general', label: '武将 赵子龙' },
+  ),
+];
 
+// ref: 2026-12-29 重导真源 premium_purple_gens：{num1,type9,amount10}/{num2,type10,amount100}/{num3,type30,amount1000}
 const PURPLE_GENS = [
-  { num: 1, type: 18, amount: 20 },
-  { num: 2, type: 20, amount: 200 },
-  { num: 3, type: 60, amount: 2000 },
+  { num: 1, type: 9, amount: 10 },
+  { num: 2, type: 10, amount: 100 },
+  { num: 3, type: 30, amount: 1000 },
 ];
+
+function milestoneState(
+  overrides: Partial<PremiumPurpleMilestoneState> = {},
+): PremiumPurpleMilestoneState {
+  const claimedTiers = overrides.claimedTiers ?? 0;
+  const tiers = [
+    { num: 1, type: 9, typeLabel: '灵兽仙果', amount: 10 },
+    { num: 2, type: 10, typeLabel: '强化石', amount: 100 },
+    { num: 3, type: 30, typeLabel: '铭石', amount: 1000 },
+  ].map((tier) => ({
+    ...tier,
+    claimed: tier.num <= claimedTiers,
+    claimedAt: tier.num <= claimedTiers ? FIXED_NOW : 0,
+  }));
+  const next = tiers.find((tier) => !tier.claimed) ?? null;
+  const ownedEligibleGenerals = overrides.ownedEligibleGenerals ?? 3;
+  const totalTiers = overrides.totalTiers ?? tiers.length;
+  return {
+    ownedEligibleGenerals,
+    claimedTiers,
+    totalTiers,
+    nextNum: next?.num ?? null,
+    nextTypeLabel: next?.typeLabel ?? null,
+    nextAmount: next?.amount ?? 0,
+    canClaim: next !== null && ownedEligibleGenerals > claimedTiers,
+    allClaimed: claimedTiers >= totalTiers,
+    tiers,
+    ...overrides,
+  };
+}
+
+function emptyMilestone(): PremiumPurpleMilestoneState {
+  return {
+    ownedEligibleGenerals: 0,
+    claimedTiers: 0,
+    totalTiers: 0,
+    nextNum: null,
+    nextTypeLabel: null,
+    nextAmount: 0,
+    canClaim: false,
+    allClaimed: false,
+    tiers: [],
+  };
+}
 
 function markProgress(steps: PremiumQuestStep[], currentStep: number, goldPaidIndex = -1): PremiumQuestStep[] {
   return steps.map((step, index) => ({
@@ -158,21 +249,19 @@ function lineState(
         line,
         title: '明月',
         generalName: '明月',
-        generalTemplateId: 44,
+        generalTemplateId: 22,
         steps: MINGYUE_STEPS,
-        currentStep: 2,
+        currentStep: 1,
       }
     : {
         line,
         title: '赵云',
         generalName: '赵云',
-        generalTemplateId: 138,
+        generalTemplateId: 69,
         steps: ZHAOYUN_STEPS,
-        currentStep: 4,
+        currentStep: 3,
       };
   const currentStep = overrides.currentStep ?? base.currentStep;
-  const purpleClaimed = overrides.purpleClaimed ?? false;
-  const claimedAt = overrides.claimedAt ?? 0;
   const steps = (overrides.steps ?? base.steps).map((step, index) => ({
     ...step,
     done: index < currentStep,
@@ -186,10 +275,6 @@ function lineState(
     steps,
     currentStep,
     completed,
-    purpleClaimed,
-    claimedAt,
-    // ref: Service state：canClaim = completed && claimedAt<=0（purple_claimed_at 未写入）
-    canClaim: overrides.canClaim ?? (completed && claimedAt <= 0),
   };
 }
 
@@ -198,6 +283,7 @@ function premiumState(overrides: Partial<PremiumQuestStateResponse> = {}): Premi
     serverTime: FIXED_NOW,
     lines: [lineState('mingyue'), lineState('zhaoyun')],
     purpleGens: PURPLE_GENS,
+    purpleMilestone: milestoneState(),
     ...overrides,
   };
 }
@@ -250,11 +336,11 @@ describe('Wp13BossSection · 帮派 Boss 展示与按钮态', () => {
     expect(html).toContain('data-testid="boss-rank-1"');
     expect(html).toContain('data-testid="boss-rank-2"');
     expect(html.indexOf('player-b')).toBeLessThan(html.indexOf('player-a'));
-    // ref: service getState canClaim = 未领取 且 (killed 或 expired) 且 myDamage>=maxHp*ratio；此处未击杀 → 领奖禁用
+    // ref: GuildBossStateResponseSchema.canClaim / T6C-5 未击杀且未过期时不可领奖 → 前端按 canClaim=false 禁用领奖
     expect(isDisabled(html, 'boss-challenge-btn')).toBe(false);
     expect(isDisabled(html, 'boss-claim-btn')).toBe(true);
     expect(html).toContain('领取讨伐奖励');
-    // ref: service canRefresh = now>=readyAt；此处 now<nextRefreshAt(1h) → 刷新禁用并提示冷却
+    // ref: GuildBossStateResponseSchema.canRefresh（T6C-5 refresh 校验冷却与有效期）；此处 canRefresh=false 且 nextRefreshAt 未到 → 刷新禁用并提示冷却
     expect(isDisabled(html, 'boss-refresh-btn')).toBe(true);
     expect(html).toContain('刷新冷却中，约 1 小时 0 分 后可刷新。');
     expect(html).not.toContain('boss-killed-badge');
@@ -270,7 +356,7 @@ describe('Wp13BossSection · 帮派 Boss 展示与按钮态', () => {
     // ref: T6C-5「血量归零标记击杀」；GuildBossStateResponseSchema.killed
     expect(html).toContain('data-testid="boss-killed-badge"');
     expect(html).toContain('0 / 1,000,000');
-    // ref: service challenge 拒绝 killed 状态（活动已结束）；领奖条件 canClaim=true
+    // ref: GuildBossStateResponseSchema.killed/canClaim；T6C-5 已击杀后挑战禁用、进入可领奖状态
     expect(isDisabled(html, 'boss-challenge-btn')).toBe(true);
     expect(isDisabled(html, 'boss-claim-btn')).toBe(false);
   });
@@ -312,7 +398,7 @@ describe('Wp13BossSection · 帮派 Boss 展示与按钮态', () => {
         api={stubBossApi()}
       />,
     );
-    // ref: T6C-5 refresh 校验冷却与有效期；state.canRefresh 由服务端计算
+    // ref: T6C-5 refresh 校验冷却与有效期；GuildBossStateResponseSchema.canRefresh=true 表示服务端已放行刷新
     expect(isDisabled(html, 'boss-challenge-btn')).toBe(true);
     expect(isDisabled(html, 'boss-refresh-btn')).toBe(false);
     expect(html).toContain('过期');
@@ -387,105 +473,152 @@ describe('Wp13BossSection · 帮派 Boss 展示与按钮态', () => {
   });
 });
 
-describe('PremiumQuestPanel · 高级招募任务线（明月 / 赵云）', () => {
-  it('明月线首屏：两页签、6 步进度、当前步条件/奖励/元宝档，紫将领取禁用并提示', () => {
+describe('PremiumQuestPanel · 高级招募任务线（明月 / 赵云）与账号级紫将里程碑', () => {
+  it('明月线首屏：两页签、3 步进度、语义化条件/奖励，无 raw 枚举与内部 ID 黑话', () => {
     const state = premiumState({
-      lines: [lineState('mingyue', { currentStep: 2 }), lineState('zhaoyun')],
+      lines: [lineState('mingyue', { currentStep: 1 }), lineState('zhaoyun')],
     });
     const html = renderToStaticMarkup(
       <PremiumQuestPanel initialState={state} api={stubPremiumApi()} />,
     );
-    // ref: general_quests id44（明月，premium_quests id 2..12 共 6 步）
+    // ref: premium_general_quests hero_gen_22 行 {quest_startid:1, quest_maxstep:3}；premium_quests id 1..3
     expect(html).toContain('data-testid="premium-line-mingyue"');
     expect(html).toContain('data-testid="premium-line-zhaoyun"');
     expect(html).toContain('data-testid="premium-line-header"');
     expect(html).toContain('明月');
-    expect(tagOf(html, 'premium-progress-bar')).toContain('aria-valuenow="2"');
-    expect(tagOf(html, 'premium-progress-bar')).toContain('aria-valuemax="6"');
-    for (let index = 0; index < 6; index += 1) {
+    expect(tagOf(html, 'premium-progress-bar')).toContain('aria-valuenow="1"');
+    expect(tagOf(html, 'premium-progress-bar')).toContain('aria-valuemax="3"');
+    for (let index = 0; index < 3; index += 1) {
       expect(html).toContain(`data-testid="premium-step-${index}"`);
     }
     expect(tagOf(html, 'premium-step-0')).toContain('data-status="done"');
-    expect(tagOf(html, 'premium-step-1')).toContain('data-status="done"');
-    expect(tagOf(html, 'premium-step-2')).toContain('data-status="current"');
-    expect(tagOf(html, 'premium-step-3')).toContain('data-status="locked"');
-    // ref: premium_quests id=6：need39×12000 / award422×2 / friendship20 / gold_cost3200
-    expect(html).toContain('任务 #6');
-    expect(html).toContain('条件类型 #39 × 12,000');
-    expect(html).toContain('奖励 #422 × 2');
+    expect(tagOf(html, 'premium-step-1')).toContain('data-status="current"');
+    expect(tagOf(html, 'premium-step-2')).toContain('data-status="locked"');
+    // ref: premium_quests id=2 need_treasure=10×200 / award_treasure=8×150000 / friendship=20 / gold_cost=100
+    expect(html).toContain('条件：消耗 强化石 × 200');
+    expect(html).toContain('奖励：玩家经验 × 150,000');
     expect(html).toContain('好感度 +20');
-    expect(html).toContain('元宝领取 · 3,200');
+    expect(html).toContain('元宝领取 · 100');
     expect(isDisabled(html, 'premium-advance-btn')).toBe(false);
     expect(isDisabled(html, 'premium-gold-btn')).toBe(false);
-    // ref: T6C-8 紫将奖励须完成整条线才可领取；Service claim 校验 completed
-    expect(isDisabled(html, 'premium-claim-btn')).toBe(true);
-    expect(html).toContain('完成全部 6 步后可领取紫将奖励。');
+    // ref: P1-2/P2-6 不得展示 raw 枚举编号（条件类型/奖励/类型 #N）与内部 questId
+    expect(html).not.toContain('条件类型 #');
+    expect(html).not.toContain('奖励 #');
+    expect(html).not.toContain('类型 #');
+    expect(html).not.toContain('任务 #');
+    // ref: P1-2 紫将里程碑为账号级，与单条任务线是否通关解耦：明月未完成但账号可领 → 按钮可用
+    expect(isDisabled(html, 'premium-claim-btn')).toBe(false);
+    expect(html).toContain('领取第 1 档奖励');
+    expect(html).not.toContain('data-testid="premium-claimed-badge"');
   });
 
-  it('赵云线（initialLine=zhaoyun）：10 步进度，第 5 步原表无元宝档时元宝按钮禁用', () => {
+  it('赵云线（initialLine=zhaoyun）：5 步进度，id5 只读进度/id7 空奖励/id8 无元宝档禁用', () => {
     const state = premiumState({
       lines: [lineState('mingyue'), lineState('zhaoyun', { currentStep: 4 })],
     });
     const html = renderToStaticMarkup(
       <PremiumQuestPanel initialState={state} initialLine="zhaoyun" api={stubPremiumApi()} />,
     );
-    // ref: general_quests id138（赵云，start_id=8 maxstep=10 → 10 步）
+    // ref: premium_general_quests hero_gen_69 行 {quest_startid:4, quest_maxstep:5}；premium_quests id 4..8
     expect(html).toContain('赵云');
-    expect(tagOf(html, 'premium-progress-bar')).toContain('aria-valuemax="10"');
-    for (let index = 0; index < 10; index += 1) {
+    expect(tagOf(html, 'premium-progress-bar')).toContain('aria-valuemax="5"');
+    for (let index = 0; index < 5; index += 1) {
       expect(html).toContain(`data-testid="premium-step-${index}"`);
     }
     expect(tagOf(html, 'premium-step-4')).toContain('data-status="current"');
-    // ref: premium_quests id=16 无 gold_cost → goldCost=0 → 元宝领取禁用，推进仍可用
+    // ref: premium_quests id=7 {need_treasure:40, need_amount:2000, award_treasure:255, gold_cost:2000}
+    //      40 按 ORIGINAL_TREASURE_REWARD_SPECS=橙魂；award 255=原版空奖励
+    expect(html).toContain('条件：消耗 橙魂 × 2,000');
+    expect(html).toContain('奖励：无（原版空奖励）');
+    // ref: premium_quests id=5 无 need_treasure → 只读累计进度 69（不扣进度）
+    expect(html).toContain('活动累计进度达到 69（只读校验，不扣除进度）');
+    // ref: premium_quests id=4/id8 need_treasure=255 need_amount=70 → 扣活动积分 70
+    expect(html).toContain('消耗活动积分 × 70');
+    // ref: premium_quests id=8 award_param=234 → heroes.json hero_gen_234 赵子龙
+    expect(html).toContain('武将 赵子龙');
+    // ref: premium_quests id=8 无 gold_cost 字段 → goldCost=0 → 元宝档禁用，推进仍可用
     expect(isDisabled(html, 'premium-gold-btn')).toBe(true);
     expect(html).toContain('该步不可元宝领取');
     expect(html).toContain('原表未配置元宝价格');
     expect(isDisabled(html, 'premium-advance-btn')).toBe(false);
+    expect(html).not.toContain('条件类型 #');
+    expect(html).not.toContain('奖励 #');
   });
 
-  it('整线完成未领紫将：无当前步操作按钮，紫将领取可用且展示三档紫将奖励', () => {
-    const completedLine = lineState('mingyue', { currentStep: 6 });
+  it('整线完成且账号里程碑可领：无当前步操作按钮，三档按新真源语义展示', () => {
+    const completedLine = lineState('mingyue', { currentStep: 3 });
     const state = premiumState({ lines: [completedLine, lineState('zhaoyun')] });
     const html = renderToStaticMarkup(
       <PremiumQuestPanel initialState={state} api={stubPremiumApi()} />,
     );
-    // ref: Service state：completed = currentStep>=steps.length；currentStep=6 时无当前步可操作
+    // ref: T6C-8 顺序推进（越序/超上限拒绝）与 PremiumQuestLineSchema.currentStep=steps.length 表示整线完成 → 无当前步可操作
     expect(html).not.toContain('data-testid="premium-advance-btn"');
     expect(html).not.toContain('data-testid="premium-gold-btn"');
-    expect(html).toContain('本线全部 6 步已完成');
-    // ref: service canClaim = completed && claimedAt<=0；此处未领取 → 可领
+    expect(html).toContain('本线全部 3 步已完成');
     expect(isDisabled(html, 'premium-claim-btn')).toBe(false);
-    expect(html).toContain('领取紫将奖励');
-    // ref: premium_purple_gens 三档：{num1,type18,amount20}/{num2,type20,amount200}/{num3,type60,amount2000}
-    expect(html).toContain('奖励 #1：类型 #18 × 20');
-    expect(html).toContain('奖励 #2：类型 #20 × 200');
-    expect(html).toContain('奖励 #3：类型 #60 × 2,000');
+    expect(html).toContain('领取第 1 档奖励');
+    // ref: 2026-12-29 重导 premium_purple_gens 三档：type9×10 灵兽仙果 / type10×100 强化石 / type30×1000 铭石
+    expect(html).toContain('第 1 档：灵兽仙果 × 10');
+    expect(html).toContain('第 2 档：强化石 × 100');
+    expect(html).toContain('第 3 档：铭石 × 1,000');
     expect(html).not.toContain('data-testid="premium-claimed-badge"');
+    expect(html).not.toContain('类型 #');
   });
 
-  it('紫将奖励已领取：领取按钮禁用显示「紫将奖励已领取」，显示已领取徽标与时间，不可重复领取', () => {
-    const completedLine = lineState('mingyue', {
-      currentStep: 6,
-      purpleClaimed: true,
-      claimedAt: FIXED_NOW,
-      canClaim: false,
+  it('账号级里程碑已领 1 档：跨线共用，未通关的明月线也可领取下一档（不翻倍）', () => {
+    const state = premiumState({
+      lines: [lineState('mingyue', { currentStep: 1 }), lineState('zhaoyun')],
+      purpleMilestone: milestoneState({ claimedTiers: 1, ownedEligibleGenerals: 3 }),
     });
-    const state = premiumState({ lines: [completedLine, lineState('zhaoyun')] });
     const html = renderToStaticMarkup(
       <PremiumQuestPanel initialState={state} api={stubPremiumApi()} />,
     );
-    // ref: T6C-8 重复领取幂等拒绝；service 以 player_premium_quests.purple_claimed_at>0 判定
-    expect(isDisabled(html, 'premium-claim-btn')).toBe(true);
-    expect(html).toContain('紫将奖励已领取');
+    // ref: P1-2 账号级 claims premium_purple_gen 已领 1 档，拥将数 3>1 → 可领第 2 档
     expect(html).toContain('data-testid="premium-claimed-badge"');
-    expect(html).toContain('已于');
-    expect(html).toContain('不可重复领取');
+    expect(html).toContain('已领 1/3');
+    expect(tagOf(html, 'premium-purple-tier-1')).toContain('data-claimed="true"');
+    expect(tagOf(html, 'premium-purple-tier-2')).toContain('data-claimed="false"');
+    expect(isDisabled(html, 'premium-claim-btn')).toBe(false);
+    expect(html).toContain('领取第 2 档奖励');
+    expect(html).toContain('账号级每档仅一次，明月/赵云两线共用');
+    expect(html).not.toContain('类型 #');
+  });
+
+  it('三档全部领取：永久拒绝，按钮禁用并说明不可重复领取', () => {
+    const completedLine = lineState('mingyue', { currentStep: 3 });
+    const state = premiumState({
+      lines: [completedLine, lineState('zhaoyun')],
+      purpleMilestone: milestoneState({ claimedTiers: 3, ownedEligibleGenerals: 5 }),
+    });
+    const html = renderToStaticMarkup(
+      <PremiumQuestPanel initialState={state} api={stubPremiumApi()} />,
+    );
+    // ref: P1-2 三档领完永久拒绝（原版 CSPremiumGen_0x338 逐档轮次上限 totalTiers）
+    expect(isDisabled(html, 'premium-claim-btn')).toBe(true);
+    expect(html).toContain('紫将里程碑奖励已全部领取');
+    expect(html).toContain('已领 3/3');
+    expect(html).toContain('全部 3 档里程碑奖励已领取，不可重复领取。');
+    expect(tagOf(html, 'premium-purple-tier-3')).toContain('data-claimed="true"');
+  });
+
+  it('拥将数不大于已领档位：不可领取下一档，提示当前拥有数与已领数', () => {
+    const state = premiumState({
+      purpleMilestone: milestoneState({ claimedTiers: 1, ownedEligibleGenerals: 1 }),
+    });
+    const html = renderToStaticMarkup(
+      <PremiumQuestPanel initialState={state} api={stubPremiumApi()} />,
+    );
+    // ref: P1-2 解锁条件 = 紫品及以上武将数 > 已领档位数；1 不大于 1 → 拒绝领取
+    expect(isDisabled(html, 'premium-claim-btn')).toBe(true);
+    expect(html).toContain('暂不可领取紫将里程碑奖励');
+    expect(html).toContain('当前已领 1 档');
+    expect(html).toContain('拥有紫品及以上武将 1 名');
   });
 
   it('沉没元宝领取记录展示：已用元宝完成的步骤带「元宝领取」标记', () => {
     const steps = markProgress(MINGYUE_STEPS, 2, 1);
     const state = premiumState({
-      lines: [lineState('mingyue', { steps, currentStep: 2, completed: false, canClaim: false }), lineState('zhaoyun')],
+      lines: [lineState('mingyue', { steps, currentStep: 2, completed: false }), lineState('zhaoyun')],
     });
     const html = renderToStaticMarkup(
       <PremiumQuestPanel initialState={state} api={stubPremiumApi()} />,
@@ -502,8 +635,14 @@ describe('PremiumQuestPanel · 高级招募任务线（明月 / 赵云）', () =
     expect(loading).not.toContain('data-testid="premium-line-header"');
     expect(loading).not.toContain('data-testid="premium-step-0"');
 
+    const emptyState: PremiumQuestStateResponse = {
+      serverTime: FIXED_NOW,
+      lines: [],
+      purpleGens: [],
+      purpleMilestone: emptyMilestone(),
+    };
     const empty = renderToStaticMarkup(
-      <PremiumQuestPanel initialState={{ serverTime: FIXED_NOW, lines: [], purpleGens: [] }} api={stubPremiumApi()} />,
+      <PremiumQuestPanel initialState={emptyState} api={stubPremiumApi()} />,
     );
     expect(empty).toContain('data-testid="premium-empty"');
     expect(empty).toContain('data-testid="premium-retry"');
@@ -511,7 +650,7 @@ describe('PremiumQuestPanel · 高级招募任务线（明月 / 赵云）', () =
 
     const failed = renderToStaticMarkup(
       <PremiumQuestPanel
-        initialState={{ serverTime: FIXED_NOW, lines: [], purpleGens: [] }}
+        initialState={emptyState}
         initialError="任务线配置缺失"
         api={stubPremiumApi()}
       />,
@@ -525,7 +664,6 @@ describe('PremiumQuestPanel · 高级招募任务线（明月 / 赵云）', () =
     expect(banner).toContain('元宝不足');
   });
 });
-
 describe('Wave 6C 客户端网络层 · 路径 / 方法 / 请求体 / Zod Schema', () => {
   it('帮派 Boss：state GET，challenge/claim/refresh POST 且绑定共享 Schema', async () => {
     await wave6cGuildBossApi.getState();

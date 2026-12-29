@@ -61,6 +61,8 @@ export interface CapitalMonstersPanelProps {
   loadFriends?: () => Promise<readonly CapitalFriendSummary[]>;
   /** 预置好友主城怪物视图（单测用） */
   initialFriendView?: CapitalFriendMonstersResponse | null;
+  /** 直接定位到某个好友的协助视图（好友面板「助战」入口传入）；列表就绪后自动拉取该好友怪物 */
+  initialFriendId?: string | null;
   /** 3D 战报回放打开函数；默认 `openReportReplay(source: 'city')` */
   replay?: (payload: CapitalMonsterReplayPayload) => void;
   /** 本人怪物列表变化后回调（供主城 3D 场景同步怪物标记） */
@@ -103,10 +105,12 @@ export function canClearMonster(monster: CapitalMonster): boolean {
   return monster.status === 'defeated';
 }
 
-/** 好友协助：怪物存活且当日剩余协助次数 > 0 */
-// ref: apps/server/src/services/wave6c-capital-monsters.ts:840-852 0x4C1 已被击杀拒绝 + 每日协助上限
-export function canAssistMonster(monster: CapitalMonster, remainingAssists: number): boolean {
-  return monster.status === 'active' && remainingAssists > 0;
+/**
+ * 好友协助：怪物存活即可协助；超过每日 5 次奖励上限后仍可击杀怪物，只是不再获得奖励。
+ * ref: 原版 Source/BuildingMonsterScript.cs 0x4C1 BattleEnd；texts.json 20186「协助击杀已达5次，不再获得奖励」
+ */
+export function canAssistMonster(monster: CapitalMonster, _remainingAssists: number): boolean {
+  return monster.status === 'active';
 }
 
 export function monsterStatusLabel(status: CapitalMonster['status']): string {
@@ -156,14 +160,14 @@ export function defaultMonsterReplay(payload: CapitalMonsterReplayPayload): void
 function assistHintFor(monster: CapitalMonster, remaining: number): string {
   if (monster.status === 'cleared') return '好友已清剿该怪物';
   if (monster.status === 'defeated') return '该怪物已被击败，等候房主清剿';
-  if (remaining <= 0) return '今日协助次数已用完';
+  if (remaining <= 0) return '协助击杀已达5次，仍可协助击杀但不再获得奖励';
   return `协助击杀后奖励归你，今日还可协助 ${remaining} 次`;
 }
 
 function assistLabelFor(monster: CapitalMonster, remaining: number): string {
   if (monster.status === 'cleared') return '已清剿';
   if (monster.status === 'defeated') return '已击败';
-  if (remaining <= 0) return '次数已用完';
+  if (remaining <= 0) return '协助击杀（无奖励）';
   return '协助讨伐';
 }
 
@@ -392,6 +396,7 @@ export function CapitalMonstersPanel({
   friends,
   loadFriends = loadSocialFriends,
   initialFriendView = null,
+  initialFriendId = null,
   replay = defaultMonsterReplay,
   onChanged,
   onClose,
@@ -418,7 +423,7 @@ export function CapitalMonstersPanel({
   const [friendsError, setFriendsError] = useState<string | null>(null);
   const [friendReloadNonce, setFriendReloadNonce] = useState(0);
   const [selectedFriendId, setSelectedFriendId] = useState<string | null>(
-    initialFriendView?.friendId ?? null,
+    initialFriendView?.friendId ?? initialFriendId ?? null,
   );
   const [friendView, setFriendView] = useState<CapitalFriendMonstersResponse | null>(
     initialFriendView,
@@ -651,6 +656,20 @@ export function CapitalMonstersPanel({
     });
   };
 
+  /** 「助战」直达：好友列表就绪后自动加载 initialFriendId 对应的怪物视图（每个 id 只尝试一次，失败留在好友视图错误提示） */
+  const autoFriendTriedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialFriendId) return;
+    if (autoFriendTriedRef.current === initialFriendId) return;
+    if (!friendList) return;
+    const target = friendList.find((friend) => friend.id === initialFriendId);
+    if (!target) return;
+    autoFriendTriedRef.current = initialFriendId;
+    if (friendView?.friendId === initialFriendId) return;
+    handleSelectFriend(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFriendId, friendList, friendView]);
+
   const handleAssist = (friendId: string, monster: CapitalMonster): void => {
     if (inFlightRef.current !== null) return;
     const view = activeFriendView;
@@ -683,7 +702,12 @@ export function CapitalMonstersPanel({
         setLastReplay(payload);
         setNotice(
           res.won
-            ? {
+            ? res.rewardBlocked
+              ? {
+                  tone: 'warn',
+                  text: res.message ?? `协助 ${res.friendName} 击败 ${res.monster.typeName}：协助击杀已达5次，不再获得奖励`,
+                }
+              : {
                 tone: 'ok',
                 text: `协助 ${res.friendName} 击败 ${res.monster.typeName}：${formatRewards(res.rewards)}（今日剩余 ${res.remainingAssists}/${res.dailyLimit} 次）`,
               }
@@ -973,7 +997,7 @@ export function CapitalMonstersPanel({
                     data-testid="capital-friend-limit-reached"
                     className="mt-2 rounded-xl border border-gold-300/40 bg-gold-300/12 px-3 py-2 text-[12px] text-gold-100"
                   >
-                    今日协助次数已用完，明日再来。
+                  今日协助奖励次数已用完，仍可协助击杀但不再获得奖励。
                   </div>
                 ) : null}
 

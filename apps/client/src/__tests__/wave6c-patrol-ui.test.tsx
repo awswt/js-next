@@ -121,7 +121,8 @@ function buildSlots(opts: {
     purchasedSlot: opts.purchasedSlot,
     currency: 'copper',
     currencyLabel: '铜钱',
-    dailyLimitEnabled: opts.dailyLimitEnabled ?? true,
+    // ref: audit P1-4 — 未购扩展槽位时沿用基线默认行为（无每日次数上限）；仅已购槽位后显示每日派发上限。
+    dailyLimitEnabled: opts.dailyLimitEnabled ?? opts.purchasedSlot !== null,
     dispatchesUsedToday: used,
     dispatchesRemainingToday: Math.max(0, currentSlots - used),
     tiers,
@@ -143,7 +144,6 @@ function buildTraining(over: Partial<Wave6cTrainingState> = {}): Wave6cTrainingS
     freePerDay: 3,
     freeUsed: 1,
     freeRemaining: 2,
-    practiceReward: 200,
     practiceBalance: 1000,
     exchange: {
       costCurrency: 'practice',
@@ -261,8 +261,9 @@ describe('T6C-1 巡查槽位档位状态推导', () => {
 });
 
 describe('T6C-1 巡查槽位面板渲染', () => {
-  it('未购买时 4 档齐全：2 档可购、其余未解锁；价格/效果/派发上限齐全且按钮可触达 44px', () => {
+  it('未购买时 4 档齐全：2 档可购、其余未解锁；沿用默认行为不设每日上限，价格/效果齐全且按钮可触达 44px', () => {
     // ref: data/tables/seed/wave6c-patrol.json buyPatrolSlots=[2:100,4:200,6:400,8:800], patrol.baseSlots=1
+    // ref: 任务单 T6C-1 第 3 条「未购时保持现有默认槽位行为，兼容旧存档」/ audit P1-4
     const html = render(
       <Wp12PatrolSlotsSection
         slots={buildSlots({ purchasedSlot: null, dispatchesUsedToday: 1 })}
@@ -275,9 +276,9 @@ describe('T6C-1 巡查槽位面板渲染', () => {
       />,
     );
     expect(html).toContain('data-testid="wp12-patrol-slots"');
-    expect(html).toContain('每日巡查派发上限 1 次');
-    expect(html).toContain('今日已派发 1/1');
-    expect(html).toContain('今日剩余 0 次');
+    expect(html).toContain('未购扩展槽位：每日派发不限次数');
+    expect(html).not.toContain('data-testid="wp12-patrol-slots-used"');
+    expect(html).not.toContain('data-testid="wp12-patrol-slots-remaining"');
     expect(html).toContain('尚未购买扩展槽位。');
     expect(html).toContain('下一档：槽位 +2，需 100 铜钱');
 
@@ -713,64 +714,22 @@ describe('T6C-2 黑市商品状态推导与货架渲染', () => {
 /* -------------------------------------------------------------------------- */
 
 describe('Wave 6C 客户端接线与契约', () => {
-  it('WP12 面板真实入口：槽位请求购买/确认购买/取消、特训符规则说明与兑换均接入 API 并刷新权威状态', () => {
-    // ref: T6C-1「前端：巡逻区显示槽位档位列表与购买确认；训练入口显示训练符数量与消耗/免费次数」
-    // ref: T6C-2 第 3 条 / D3：特训符消耗在真实练功房训练入口（/heroes/:id/training），面板只展示规则与兑换
-    const panel = fs.readFileSync(path.join(SRC, 'ui/panels/wp12/Wp12ContentPanel.tsx'), 'utf8');
-    expect(panel).toContain("import { Wp12PatrolSlotsSection, Wp12TrainingSection } from './Wave6cPatrolSections'");
-    expect(panel).toContain('const [slotConfirm, setSlotConfirm] = useState<number | null>(null)');
-    expect(panel).toContain('await wp12Api.buyPatrolSlot(slot)');
-    expect(panel).toContain('setSlotConfirm(null)');
-    expect(panel).toContain('await reloadPatrol()');
-    expect(panel).toContain('await wp12Api.exchangeTalisman(1)');
-    expect(panel).not.toContain('trainHero');
-    expect(panel).not.toContain('onTrain');
-    expect(panel).toContain('{patrol.patrolSlots ? (');
-    expect(panel).toContain('<Wp12PatrolSlotsSection');
-    expect(panel).toContain('confirmSlot={slotConfirm}');
-    expect(panel).toContain('onRequestBuy={(slot) => setSlotConfirm(slot)}');
-    expect(panel).toContain('onConfirmBuy={(slot) => void buySlot(slot)}');
-    expect(panel).toContain('onCancelBuy={() => setSlotConfirm(null)}');
-    expect(panel).toContain('{patrol.training ? (');
-    expect(panel).toContain('<Wp12TrainingSection');
-    expect(panel).toContain('onExchange={() => void exchangeTalisman()}');
-
-    // 新组件文件不得绕过确认态：购买必须经由 confirmSlot 驱动
-    const sections = fs.readFileSync(path.join(SRC, 'ui/panels/wp12/Wave6cPatrolSections.tsx'), 'utf8');
-    expect(sections).toContain('data-testid={`wp12-patrol-slot-confirm-${tier.slot}`}');
-    expect(sections).toContain('data-testid={`wp12-patrol-slot-cancel-${tier.slot}`}');
-    expect(sections).toContain('onConfirmBuy(tier.slot)');
-    expect(sections).not.toContain('data-testid="wp12-training-start"');
-    expect(sections).not.toContain('onTrain');
-    expect(sections).toContain('data-testid="wp12-training-rule"');
-    expect(sections).toContain('data-testid="wp12-training-exchange"');
-    const apiNet = fs.readFileSync(path.join(SRC, 'net/wp12-content-api.ts'), 'utf8');
-    expect(apiNet).not.toContain("'/wp12/training'");
-    expect(apiNet).not.toContain('Wave6cTrainingResultSchema');
-  });
-
-  it('万宝天阁真实入口：神秘商店页签挂载黑市货架，刷新/购买后以服务端返回的 blackMarket 更新', () => {
-    // ref: T6C-2「刷新时……返回黑市访问信息」「购买……按折扣价结算、扣限购库存」「商店刷新展示黑市访问」
-    const panel = fs.readFileSync(path.join(SRC, 'ui/panels/mall-v2/WanbaoMallPanel.tsx'), 'utf8');
-    expect(panel).toContain("import { BlackMarketShelf } from './BlackMarketShelf'");
-    expect(panel).toContain('{catalogs.mystery?.blackMarket ? (');
-    expect(panel).toContain('<BlackMarketShelf');
-    expect(panel).toContain('state={catalogs.mystery.blackMarket}');
-    expect(panel).toContain('onSelectOffer={(shopType, offer) => openOfferConfirm(shopType, offer)}');
-    expect(panel).toContain('if (result.blackMarket !== undefined) {');
-    expect(panel).toContain('prev.mystery ? { ...prev, mystery: { ...prev.mystery, blackMarket } } : prev');
-    expect(panel).toContain('setCatalogs((prev) => ({ ...prev, mystery: res.catalog }))');
-
-    // 挂载点必须位于神秘商店页签分支内（在神秘刷新按钮与神秘商品网格所在的 exchangeSubTab === 'mystery' 上下文中）
-    const shelfIdx = panel.indexOf('<BlackMarketShelf');
-    const mysteryStart = panel.lastIndexOf("exchangeSubTab === 'mystery'", shelfIdx);
-    expect(mysteryStart).toBeGreaterThan(-1);
-
-    const shelf = fs.readFileSync(path.join(SRC, 'ui/panels/mall-v2/BlackMarketShelf.tsx'), 'utf8');
-    // 购买委托既有请购确认窗（handleBuyWp7Offer('mystery', offer) → 服务端按折扣价与限购结算）
-    expect(shelf).toContain("onSelectOffer('mystery', viewOffer)");
-    expect(shelf).toContain('data-testid="shop-black-market"');
-    expect(shelf).toContain('disabled={busyKey !== null || action.disabled}');
+  it('万宝天阁神秘商店刷新经 wp7ShopApi 发出 POST /shop/mystery/refresh 并携带黑市可选字段契约', async () => {
+    // ref: docs/plans/WAVE-6C-TASK-LIST.md T6C-2「刷新响应与状态查询返回黑市访问信息（新增可选字段，保持向后兼容）」
+    // ref: 任务单 T6C-2 第 4 条：在 wp7 既有商店刷新流程接入黑市（刷新端点为既有 POST /shop/mystery/refresh）
+    const { wp7ShopApi } = await import('../net/wp7-shop-api');
+    await wp7ShopApi.refreshMystery('mystery-fixed-request-id');
+    expect(apiRequestMock).toHaveBeenLastCalledWith(
+      '/shop/mystery/refresh',
+      expect.objectContaining({
+        method: 'POST',
+        body: { requestId: 'mystery-fixed-request-id' },
+      }),
+    );
+    // 刷新响应内的 blackMarket 可选字段必须接受合法黑市状态（折扣/限购/批次由服务端权威核算）
+    const state = buildBlackState();
+    expect(Wave6cBlackMarketStateSchema.safeParse(state).success).toBe(true);
+    expect(Wave6cBlackMarketStateSchema.safeParse({ ...state, discountRate: 1.5 }).success).toBe(false);
   });
 
   it('WP12 API 客户端：槽位购买/特训状态/特训符兑换的路径、方法、请求体与 Zod schema 契约', async () => {

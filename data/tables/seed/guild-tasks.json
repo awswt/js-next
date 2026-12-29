@@ -8,7 +8,8 @@
     "rewards": [
       { "type": "COPPER", "amount": 500 },
       { "type": "SPIRIT", "amount": 5 }
-    ]
+    ],
+    "resetPeriod": "DAILY"
   },
   {
     "id": "donate_3",
@@ -19,7 +20,8 @@
     "rewards": [
       { "type": "COPPER", "amount": 1200 },
       { "type": "SPIRIT", "amount": 12 }
-    ]
+    ],
+    "resetPeriod": "DAILY"
   },
   {
     "id": "tech_1",
@@ -30,7 +32,8 @@
     "rewards": [
       { "type": "COPPER", "amount": 800 },
       { "type": "SPIRIT", "amount": 10 }
-    ]
+    ],
+    "resetPeriod": "DAILY"
   },
   {
     "id": "nation_win_1",
@@ -41,6 +44,7 @@
     "rewards": [
       { "type": "COPPER", "amount": 2000 },
       { "type": "SPIRIT", "amount": 20 }
-    ]
+    ],
+    "resetPeriod": "DAILY"
   }
 ]

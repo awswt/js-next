@@ -17,7 +17,8 @@ import { ensureWave6cGuildCitySchema } from '../db/wave6c-guild-city.schema.js';
 /**
  * T6C-6 同盟许愿树（服务端权威）。
  *
- * 权威配置：data/tables/seed/wave6c-guild-tree.json
+ * 权威配置：WAVE-6C-TASK-LIST.md T6C-6「wave6c-guild-tree.json 自设配置（等级成长/浇水消耗与奖励/恢复/邀请与加入奖励/召唤消耗与冷却/Boss 奖励等）」
+ * → data/tables/seed/wave6c-guild-tree.json：
  * - water: dailyLimitPerPlayer 1 / cost COPPER 1000 / growth 50 / reward SPIRIT 10
  * - invite: maxParticipants 8 / reward COPPER 200；join: reward SPIRIT 5
  * - summon: cost GOLD 10 / cooldownMs 21600000 / minLevel 2 / minParticipants 2 / reward COPPER 3000
@@ -181,7 +182,7 @@ describe('T6C-6 同盟许愿树', () => {
     const guildId = await createGuild(app, leader);
 
     const state = await getState(app, leader);
-    // ref: data/tables/seed/wave6c-guild-tree.json
+    // ref: WAVE-6C-TASK-LIST.md T6C-6 + data/tables/seed/wave6c-guild-tree.json（levels L1=0/maxLevel 10、participantLimit 8、water.dailyLimitPerPlayer 1、water.cost COPPER 1000、water.growth 50、water.reward SPIRIT 10、invite.reward COPPER 200、join.reward SPIRIT 5）
     expect(state.guildId).toBe(guildId);
     expect(state.guildName).toBe('许愿同盟');
     expect(state.dateKey).toBe(DATE_KEY);
@@ -201,11 +202,11 @@ describe('T6C-6 同盟许愿树', () => {
     });
     expect(state.inviteReward).toEqual([{ type: 'COPPER', amount: 200 }]);
     expect(state.joinReward).toEqual([{ type: 'SPIRIT', amount: 5 }]);
-    // ref: 盟主自动加入今日参与者
+    // ref: WAVE-6C-TASK-LIST.md T6C-6「state 返回等级/成长值/参与者/浇水记录/冷却」——新建同盟的盟主自动成为今日参与者
     expect(state.participants).toHaveLength(1);
     expect(state.participants[0]!.playerId).toBe(leader.playerId);
     expect(state.participants[0]!.waterTimes).toBe(0);
-    // ref: 1 级 < summon.minLevel 2 → LEVEL_TOO_LOW
+    // ref: WAVE-6C-TASK-LIST.md T6C-6 + data/tables/seed/wave6c-guild-tree.json summon（minLevel 2 / minParticipants 2）——1 级 < 2 → LEVEL_TOO_LOW
     expect(state.summon.blockedReason).toBe('LEVEL_TOO_LOW');
     expect(state.summon.canSummon).toBe(false);
     expect(state.summon.cooldownRemainingMs).toBe(0);
@@ -232,7 +233,7 @@ describe('T6C-6 同盟许愿树', () => {
     const first = await water(app, leader);
     expect(first.statusCode, first.body).toBe(200);
     const body = Wave6cGuildTreeWaterResponseSchema.parse(first.json());
-    // ref: wave6c-guild-tree.json water.cost/growth/reward + levels L2=50
+    // ref: WAVE-6C-TASK-LIST.md T6C-6 + data/tables/seed/wave6c-guild-tree.json water（cost COPPER 1000 / growth 50 / reward SPIRIT 10）+ levels（L2=50 / L3=100）
     expect(body.rewarded).toBe(true);
     expect(body.duplicate).toBe(false);
     expect(body.growthGained).toBe(50);
@@ -250,7 +251,7 @@ describe('T6C-6 同盟许愿树', () => {
     expect(after.spirit).toBe(before.spirit + 10);
     expect(after.gold).toBe(before.gold);
 
-    // ref: 浇水写 guild_notices kind=tree_water
+    // ref: WAVE-6C-TASK-LIST.md T6C-6「浇水扣货币加成长发奖写通知」——guild_notices kind=tree_water
     expect(await countNotices(app, guildId, 'tree_water')).toBe(1);
     const payloads = await noticePayloads(app, guildId, 'tree_water');
     expect(payloads[0]).toMatchObject({
@@ -324,7 +325,7 @@ describe('T6C-6 同盟许愿树', () => {
     const inv = await invite(app, leader, member.playerId);
     expect(inv.statusCode, inv.body).toBe(200);
     const invBody = Wave6cGuildTreeInviteResponseSchema.parse(inv.json());
-    // ref: wave6c-guild-tree.json invite.reward COPPER 200
+    // ref: WAVE-6C-TASK-LIST.md T6C-6 邀请奖励 + data/tables/seed/wave6c-guild-tree.json invite.reward（COPPER 200）
     expect(invBody.inviteeId).toBe(member.playerId);
     expect(invBody.rewards).toEqual([{ type: 'COPPER', amount: 200 }]);
     const leaderAfterInv = await balances(app, leader.playerId);
@@ -347,7 +348,7 @@ describe('T6C-6 同盟许愿树', () => {
     const joined = await joinTree(app, member);
     expect(joined.statusCode, joined.body).toBe(200);
     const joinBody = Wave6cGuildTreeJoinResponseSchema.parse(joined.json());
-    // ref: wave6c-guild-tree.json join.reward SPIRIT 5
+    // ref: WAVE-6C-TASK-LIST.md T6C-6 加入奖励 + data/tables/seed/wave6c-guild-tree.json join.reward（SPIRIT 5）
     expect(joinBody.rewards).toEqual([{ type: 'SPIRIT', amount: 5 }]);
     expect(joinBody.state.hasJoined).toBe(true);
     expect(joinBody.state.participants).toHaveLength(2);
@@ -408,14 +409,15 @@ describe('T6C-6 同盟许愿树', () => {
     const ok = await summon(app, leader);
     expect(ok.statusCode, ok.body).toBe(200);
     const body = Wave6cGuildTreeSummonResponseSchema.parse(ok.json());
-    // ref: wave6c-guild-tree.json summon.cost GOLD 10 / reward COPPER 3000 / cooldownMs 21600000
+    // ref: WAVE-6C-TASK-LIST.md T6C-6 召唤消耗与冷却 + data/tables/seed/wave6c-guild-tree.json summon（cost GOLD 10 / reward COPPER 3000 / cooldownMs 21600000）
     expect(body.rewards).toEqual([{ type: 'COPPER', amount: 3000 }]);
     const after = await balances(app, leader.playerId);
     expect(after.gold).toBe(before.gold - 10);
     expect(after.copper).toBe(before.copper + 3000);
-  // ref: boss campaignId 9001（独立命名空间，避开军团 Boss 战役 1/2） / bossId 91001 / hp 500000 / durationMs 86400000
+    // ref: WAVE-6C-TASK-LIST.md T6C-6 Boss 奖励 + data/tables/seed/wave6c-guild-tree.json boss（campaignId 9001 独立命名空间 / bossId 91001 / hp 500000 / durationMs 86400000 / rewards COPPER 100000 + SPIRIT 500）
+    //      js-origin/extracted/tables/device/guild_campaigns.json 仅战役 1/2，故树 Boss 用 9001 避让
     expect(body.boss).toEqual({
-    campaignId: 9001,
+      campaignId: 9001,
       bossId: 91001,
       hp: 500000,
       maxHp: 500000,
@@ -438,7 +440,7 @@ describe('T6C-6 同盟许愿树', () => {
     // guild_boss_state 已落库
     const bossRows = await app.context.db.client.execute({
       sql: 'SELECT boss_id, hp, max_hp, valid_until FROM guild_boss_state WHERE guild_id = ? AND campaign_id = ?',
-      // ref: wave6c-guild-tree.json boss.campaignId 9001（独立命名空间）
+      // ref: WAVE-6C-TASK-LIST.md T6C-6「召唤校验冷却与门槛并生成 Boss」+ data/tables/seed/wave6c-guild-tree.json boss.campaignId 9001
       args: [guildId, 9001],
     });
     expect(bossRows.rows).toHaveLength(1);
@@ -495,7 +497,7 @@ describe('T6C-6 同盟许愿树', () => {
       expect(res.statusCode, res.body).toBe(200);
       return Wave6cGuildTreeWaterResponseSchema.parse(res.json());
     });
-    // ref: 每日仅首次浇水计次并发奖
+    // ref: WAVE-6C-TASK-LIST.md T6C-6「同玩家对同一棵树每日仅首次浇水计次并发奖」+ data/tables/seed/wave6c-guild-tree.json water.dailyLimitPerPlayer 1
     expect(parsed.filter((r) => r.rewarded).length).toBe(1);
     expect(parsed.filter((r) => r.duplicate).length).toBe(2);
     const after = await balances(app, leader.playerId);
@@ -530,7 +532,7 @@ describe('T6C-6 同盟许愿树', () => {
     expect((await joinTree(app, member)).statusCode).toBe(200);
     const summoned = await summon(app, leader);
     expect(summoned.statusCode, summoned.body).toBe(200);
-    // ref: wave6c-guild-tree.json boss.campaignId=9001 bossId=91001 hp=500000
+    // ref: data/tables/seed/wave6c-guild-tree.json boss（campaignId 9001 / bossId 91001 / hp 500000）+ WAVE-6C-TASK-LIST.md T6C-6
     const treeRows = async () =>
       (
         await app.context.db.client.execute({
@@ -548,7 +550,7 @@ describe('T6C-6 同盟许愿树', () => {
     });
     expect(stateRes.statusCode, stateRes.body).toBe(200);
     const bossState = GuildBossStateResponseSchema.parse(stateRes.json());
-    // ref: wave6c-guild-boss.json guild_campaigns 仅 1/2；guild_campaign_bosss hp ∈ {4000,10000,18000,19000,28000}
+    // ref: js-origin/extracted/tables/device/guild_campaigns.json（仅战役 1/2）+ js-origin/extracted/tables/device/guild_campaign_bosss.json（hitpoint ∈ {4000,10000,18000,19000,28000}）
     expect([1, 2]).toContain(bossState.campaignId);
     expect(bossState.bossId).not.toBe(91001);
     expect([4000, 10000, 18000, 19000, 28000]).toContain(bossState.maxHp);

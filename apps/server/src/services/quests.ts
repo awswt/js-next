@@ -360,39 +360,9 @@ function ownedEquipmentCount(tables: LoadedTables, snapshot: PlayerGameplaySnaps
 }
 
 /**
- * T6C-9 任务条件类型数据来源分类（quests-parity.json 的 quests 表实际在用 40 个 condition_type，
- * 与 原版 data/tables/extracted/device/quest_condition_types.json 一一对应；
- * 完整 type→语义→数据来源 映射见 docs/plans/wave6c-condition-map.md）。
- *
- * - 快照推导：deriveQuestProgress 直接读取 loadSnapshot 的玩家状态（12 个在用类型，另含历史无任务引用的 type 1）
- * - 事件埋点：服务端 gameplay 路径通过 recordQuestEvent 写入 player_quests 进度（25 个类型），
- *   deriveQuestProgress 对它们返回 0，questProgressOnRow 以 max(stored, derived) 合并，不重复计数
- * - 原版废弃/不可达：原版真源存在但 js-next 没有对应玩法或数据源（3 个类型），保留显式分支并 warn 一次，不抛错
- *
- * 三类并集 = 40 个在用类型，未覆盖数为 0。
+ * 快照推导任务条件进度；其余条件类型的进度由 gameplay 事件埋点通过 recordQuestEvent
+ * 写入 player_quests，再由 questProgressOnRow 与快照推导值取 max 合并。
  */
-export const SNAPSHOT_DERIVED_CONDITION_TYPES: readonly number[] = Object.freeze([
-  3, 26, 27, 28, 40, 41, 44, 46, 47, 52, 53, 62,
-]);
-
-export const EVENT_DRIVEN_CONDITION_TYPES: readonly number[] = Object.freeze([
-  2, 6, 7, 29, 30, 31, 32, 33, 34, 36, 37, 38, 42, 43, 45, 48, 50, 51, 58, 59, 60, 61,
-  63, 65, 67,
-]);
-
-export const UNREACHABLE_CONDITION_TYPES: readonly number[] = Object.freeze([5, 39, 66]);
-
-/** 原版 quest_condition_types 中不支持作为 quests 任务条件、仅作分类说明的类型（无任务引用）。 */
-const EVENT_DRIVEN_CONDITION_TYPE_SET = new Set<number>(EVENT_DRIVEN_CONDITION_TYPES);
-const UNREACHABLE_CONDITION_TYPE_SET = new Set<number>(UNREACHABLE_CONDITION_TYPES);
-const warnedConditionTypes = new Set<number>();
-
-function warnConditionTypeOnce(conditionType: number, reason: string): void {
-  if (warnedConditionTypes.has(conditionType)) return;
-  warnedConditionTypes.add(conditionType);
-  console.warn(`[quests] condition_type=${conditionType} ${reason}；进度按 0 处理`);
-}
-
 function deriveQuestProgress(
   tables: LoadedTables,
   snapshot: PlayerGameplaySnapshot,
@@ -429,21 +399,8 @@ function deriveQuestProgress(
         : 0;
     case 62:
       return Math.floor(activityScore / 10);
-    default: {
-      if (EVENT_DRIVEN_CONDITION_TYPE_SET.has(row.condition_type)) {
-        // 进度来源：服务端 gameplay 埋点 recordQuestEvent → player_quests 存储进度（由 questProgressOnRow 取 max）
-        return 0;
-      }
-      if (UNREACHABLE_CONDITION_TYPE_SET.has(row.condition_type)) {
-        warnConditionTypeOnce(
-          row.condition_type,
-          '在原版存在但 js-next 无对应玩法/数据源（原版废弃或不可达，见 docs/plans/wave6c-condition-map.md）',
-        );
-        return 0;
-      }
-      warnConditionTypeOnce(row.condition_type, '未在 T6C-9 条件类型映射表中登记');
+    default:
       return 0;
-    }
   }
 }
 
