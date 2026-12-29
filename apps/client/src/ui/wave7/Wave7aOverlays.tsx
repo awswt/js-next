@@ -4,6 +4,7 @@
  */
 import { CooldownStatusDialog, CooldownStatusPill } from './CooldownStatusWidget';
 import { MeditationBubbleHost } from './MeditationBubbleHost';
+import { WoodWarPanel } from './WoodWarPanel';
 import { useWave7aUiStore } from './wave7a-ui-store';
 
 export function Wave7aOverlays() {
@@ -14,6 +15,7 @@ export function Wave7aOverlays() {
       <CooldownStatusPill />
       {cooldownPanelOpen ? <CooldownStatusDialog /> : null}
       <MeditationBubbleHost />
+      <WoodWarPanel />
     </>
   );
 }

@@ -52,6 +52,7 @@ import { wave6cGuildTreeRoutes } from './wave6c-guild-tree.js';
 import { wave6cPremiumQuestsRoutes } from './wave6c-premium-quests.js';
 import { wave7CooldownsRoutes } from './wave7-cooldowns.js';
 import { idleMeditationRoutes } from './idle-meditation.js';
+import { woodWarRoutes } from './wood-war.js';
 
 export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(authRoutes);
@@ -107,4 +108,5 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(wave6cPremiumQuestsRoutes);
   await app.register(wave7CooldownsRoutes);
   await app.register(idleMeditationRoutes);
+  await app.register(woodWarRoutes);
 };
