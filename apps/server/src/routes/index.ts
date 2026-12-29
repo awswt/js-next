@@ -27,6 +27,9 @@ import { shopRoutes } from './shop.js';
 import { wp11PveRoutes } from './wp11-pve.js';
 import { wp12ContentRoutes } from './wp12-content.js';
 import { wp15SocialRoutes } from './wp15-social.js';
+import { wave7TeamfightShopRoutes } from './wave7-teamfight-shop.js';
+import { wave7CraftBetRoutes } from './wave7-craft-bet.js';
+import { wave7DraftDuelRoutes } from './wave7-draft-duel.js';
 import { wp14aGodListWorldRoutes } from './wp14a-godlist-world.js';
 import { r3cProgressionRoutes } from './r3c-progression.js';
 import { wp14bSocialEventsRoutes } from './wp14b-social-events.js';
@@ -113,4 +116,7 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(woodWarRoutes);
   await app.register(wave7FormationCoreRoutes);
   await app.register(inspectPlayerRoutes);
+  await app.register(wave7TeamfightShopRoutes);
+  await app.register(wave7CraftBetRoutes);
+  await app.register(wave7DraftDuelRoutes);
 };

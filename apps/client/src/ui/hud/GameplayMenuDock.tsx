@@ -14,6 +14,7 @@ import { useUiStore } from '../../stores/ui-store';
 import { FloatingDrawer } from '../kit';
 import { FOCUS_RING } from '../lib/styles';
 import { FormationCoreDockButton } from '../wave7/FormationCoreModalHost';
+import { Wave7dDockButtons } from '../wave7/Wave7dDockButtons';
 import { GameplayIcon, type GameplayIconTone } from './GameplayIcon';
 import { Wave7aDockButtons } from '../wave7/Wave7aDockButtons';
 import {
@@ -469,6 +470,7 @@ export function GameplayMenuDock({
           <div className="border-t border-white/10 px-1 pt-3">
             <FormationCoreDockButton playerLevel={playerLevel} />
           </div>
+          <Wave7dDockButtons />
         </div>
       </FloatingDrawer>
     </div>

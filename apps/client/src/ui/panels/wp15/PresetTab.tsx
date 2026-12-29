@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { DraftDuelSection } from '../../wave7/DraftDuelSection';
 import {
   Ban,
   Dices,
@@ -37,7 +38,7 @@ function statusTone(status: string): 'neutral' | 'good' | 'warn' | 'bad' {
   return 'bad';
 }
 
-export function PresetTab() {
+function ClassicPresetTab() {
   const [list, setList] = useState<PresetDuelListResponse | null>(null);
   const [inviteCode, setInviteCode] = useState('');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -535,6 +536,41 @@ export function PresetTab() {
           </div>
         </Wp15Card>
       </div>
+    </div>
+  );
+}
+
+/**
+ * 预设对决页签包装：顶部「经典预设对决 / 校场夺帅（公平夺将）」双页签。
+ * ref: PHASE-7-TASK-LIST.md §六 T7-D1 §8.2（行 6044-6066）
+ */
+export function PresetTab() {
+  const [subTab, setSubTab] = useState<'classic' | 'draft'>('classic');
+  return (
+    <div data-testid="preset-tab-wrapper" className="space-y-3">
+      <div className="flex gap-2" role="tablist" aria-label="预设对决模式">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'classic'}
+          data-testid="preset-subtab-classic"
+          onClick={() => setSubTab('classic')}
+          className={`min-h-[44px] flex-1 rounded-xl border px-3 text-[13px] font-semibold ${subTab === 'classic' ? 'border-gold-300 bg-gold-500/20 text-gold-100' : 'border-mist-500/30 bg-ink-900 text-mist-300'}`}
+        >
+          经典预设对决
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'draft'}
+          data-testid="preset-subtab-draft"
+          onClick={() => setSubTab('draft')}
+          className={`min-h-[44px] flex-1 rounded-xl border px-3 text-[13px] font-semibold ${subTab === 'draft' ? 'border-gold-300 bg-gold-500/20 text-gold-100' : 'border-mist-500/30 bg-ink-900 text-mist-300'}`}
+        >
+          校场夺帅（公平夺将）
+        </button>
+      </div>
+      {subTab === 'classic' ? <ClassicPresetTab /> : <DraftDuelSection />}
     </div>
   );
 }

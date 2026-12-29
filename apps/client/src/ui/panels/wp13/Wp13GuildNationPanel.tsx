@@ -14,6 +14,7 @@ import { Wp13NationSection } from './Wp13NationSection';
 import { Wp13PointRaceSection } from './Wp13PointRaceSection';
 import { Wp13RescueSection } from './Wp13RescueSection';
 import { Wp13TreeSection } from './Wp13TreeSection';
+import { useSimpleShopModalStore } from '../../wave7/SimpleShopModalHost';
 
 export const WP13_PANEL_TABS = [
   'guild',
@@ -136,7 +137,21 @@ export function Wp13GuildNationPanel({
           {tab === 'boss' ? <Wp13BossSection /> : null}
           {tab === 'nation' ? <Wp13NationSection /> : null}
           {tab === 'arena' ? <Wp13ArenaSection /> : null}
-          {tab === 'ladder' ? <Wp13LadderSection /> : null}
+          {tab === 'ladder' ? (
+            <div className="h-full min-h-0 overflow-y-auto">
+              <div className="px-3 pt-2">
+                <button
+                  type="button"
+                  data-testid="open-ladder-secret-shop"
+                  onClick={() => useSimpleShopModalStore.getState().openShop(2)}
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-gold-300/40 bg-gold-500/15 px-4 text-[13px] font-semibold text-gold-100"
+                >
+                  天梯密店
+                </button>
+              </div>
+              <Wp13LadderSection />
+            </div>
+          ) : null}
           {tab === 'brawl' ? <Wp13BrawlSection /> : null}
           {tab === 'assault' ? <Wp13AssaultSection /> : null}
           {tab === 'pointrace' ? <Wp13PointRaceSection /> : null}

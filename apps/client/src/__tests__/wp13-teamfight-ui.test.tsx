@@ -177,11 +177,13 @@ describe('WP13 团战 UI', () => {
     );
     expect(html).toContain('跨服争霸赛 &amp; 助威');
     expect(html).toContain('赛季 2026-W52');
-    expect(html).toContain('预览加成 +2.0%');
+    // ref: 契约变更 CC-03 / 原版 texts 20738/20740：bonusRate 为热度/预览获胜奖励（万钱币），非百分比加成
+    expect(html).toContain('预览获胜奖励约 2万钱币');
     expect(html).toContain('被助威玩家ID');
     expect(html).toContain('助威');
     expect(html).toContain('对手乙');
-    expect(html).toContain('+4.0% · 2 次助威');
+    // ref: 契约变更 CC-03：助威榜单展示支持热度与助威次数，不再渲染虚假百分比加成
+    expect(html).toContain('支持热度 4 · 2 次助威');
   });
 
   it('争霸赛展示报名阶段、战力快照与保存阵容入口', () => {

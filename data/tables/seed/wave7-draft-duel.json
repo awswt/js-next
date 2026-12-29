@@ -1,4 +1,5 @@
 {
+  "version": 1,
   "sourceNote": "62 校场夺帅：复用 WP15 presetDuelGenerals 81将池与 computeHeroStats 公平属性；原版 0x2A7/0x2A8 协议字段名与提示文案照抄，时间阈值与最低等级为自研配置参数。",
   "pickCountPerPlayer": 3,
   "minPlayerLevel": 20,
@@ -21,3 +22,4 @@
     "winBanner": "%s在切磋【校场夺帅】中战胜了%s！"
   }
 }
+

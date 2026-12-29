@@ -2195,6 +2195,7 @@ function inspectReport(raw: string): ReportInspection {
 function describeReportSource(stageId: string | null): { source: string; label: string } {
   if (stageId === WP15_DUEL_STAGE_ID) return { source: 'wp15_duel', label: '好友切磋' };
   if (stageId === WP15_PRESET_DUEL_STAGE_ID) return { source: 'wp15_preset_duel', label: '预设对决' };
+  if (stageId && stageId.startsWith('draft_duel')) return { source: 'wp15_draft_duel', label: '校场夺帅' };
   if (stageId === 'arena') return { source: 'arena', label: '神将榜' };
   if (!stageId) return { source: 'other', label: '综合战报' };
   if (stageId.startsWith('stage_')) return { source: 'campaign', label: '征战天下' };
