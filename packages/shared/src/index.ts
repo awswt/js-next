@@ -94,3 +94,5 @@ export * from './schemas/wave6c-guild-boss.schema.js';
 export * from './schemas/wave6c-premium-quests.schema.js';
 export * from './schemas/wave7-cooldown.schema.js';
 export * from './formulas/wave7-cooldown.js';
+export * from './schemas/wave7-meditation.schema.js';
+export * from './formulas/wave7-meditation.js';

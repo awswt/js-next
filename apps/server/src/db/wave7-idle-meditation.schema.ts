@@ -4,11 +4,12 @@ import { getActiveSchemaDialect } from './schema.js';
 import { ensureWave7ModuleSchema, type Wave7DdlDialectTypes } from './wave7-ddl.js';
 import type { DatabaseHandle } from './client.js';
 
-const pgInt = (name: string) => pgBigint(name, { mode: 'number' });
-
-/** 阶段 7 · 42 打坐冥想（T7-A3）主城挂机冥想计时器（每人一行）。 */
+/**
+ * 阶段 7 · 42 打坐冥想（T7-A3）独立表，与 WP9 府邸 `player_meditation` 完全隔离。
+ * 防止回档重置计时重刷经验，加入 backup-repository 排除项。
+ */
 const wave7IdleMeditationSqlite = sqliteTable('wave7_idle_meditation', {
-  playerId: sqliteText('player_id').primaryKey().notNull(),
+  playerId: sqliteText('player_id').notNull().primaryKey(),
   meditationStartMs: sqliteInteger('meditation_start_ms').notNull().default(0),
   lastClaimAtMs: sqliteInteger('last_claim_at_ms').notNull().default(0),
   totalClaimedExp: sqliteInteger('total_claimed_exp').notNull().default(0),
@@ -16,11 +17,11 @@ const wave7IdleMeditationSqlite = sqliteTable('wave7_idle_meditation', {
 });
 
 const wave7IdleMeditationPg = pgTable('wave7_idle_meditation', {
-  playerId: pgText('player_id').primaryKey().notNull(),
-  meditationStartMs: pgInt('meditation_start_ms').notNull().default(0),
-  lastClaimAtMs: pgInt('last_claim_at_ms').notNull().default(0),
-  totalClaimedExp: pgInt('total_claimed_exp').notNull().default(0),
-  updatedAt: pgInt('updated_at').notNull(),
+  playerId: pgText('player_id').notNull().primaryKey(),
+  meditationStartMs: pgBigint('meditation_start_ms', { mode: 'number' }).notNull().default(0),
+  lastClaimAtMs: pgBigint('last_claim_at_ms', { mode: 'number' }).notNull().default(0),
+  totalClaimedExp: pgBigint('total_claimed_exp', { mode: 'number' }).notNull().default(0),
+  updatedAt: pgBigint('updated_at', { mode: 'number' }).notNull(),
 });
 
 export type Wave7IdleMeditationRow = typeof wave7IdleMeditationSqlite.$inferSelect;

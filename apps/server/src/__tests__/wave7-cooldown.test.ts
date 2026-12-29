@@ -15,6 +15,7 @@ import {
   Wave7CooldownClearResponseSchema,
   Wave7CooldownListResponseSchema,
   computeCooldownClearGold,
+  type Wave7CooldownId,
 } from '@js/shared';
 import { buildApp } from '../app.js';
 import {
@@ -86,7 +87,7 @@ async function readGold(app: FastifyInstance, playerId: string): Promise<number>
   return Number((rs.rows[0] as Record<string, unknown>).gold);
 }
 
-async function failTimes(h: Harness, cooldownId: number, times: number): Promise<{ triggeredSec: number; failCount: number }> {
+async function failTimes(h: Harness, cooldownId: Wave7CooldownId, times: number): Promise<{ triggeredSec: number; failCount: number }> {
   const cfg = await loadWave7CooldownConfig(h.app.context.tables.dir);
   let last = { triggeredSec: 0, failCount: 0 };
   for (let i = 0; i < times; i += 1) {
